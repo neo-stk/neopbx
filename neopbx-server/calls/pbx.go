@@ -1336,7 +1336,11 @@ func (p *PBX) leftovers(ctx context.Context) string {
 		return err.Error()
 	}
 	if !strings.Contains(out, "0 active channels") {
-		parts = append(parts, "Asterisk: "+strings.Join(strings.Fields(out), " "))
+		names, err := p.Asterisk.CLI(ctx, "core show channels concise")
+		if err != nil {
+			return err.Error()
+		}
+		parts = append(parts, "Asterisk: "+strings.Join(strings.Fields(out), " ")+": "+strings.Join(strings.Fields(names), " | "))
 	}
 	br, err := p.Asterisk.CLI(ctx, "bridge show all")
 	if err != nil {

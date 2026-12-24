@@ -235,9 +235,14 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		switch {
 		case t.done:
 		case t.asked && t.started.IsZero() && !t.askedAt.IsZero():
-			t.started = t.askedAt
 			// Silent already when the former server heard of the start
 			unmuted := r.svc.mute(t.name, false)
+			if !unmuted && c.Unconfirmed(t.name) {
+				// It may still begin: RecordingStarted says when
+				c.AwaitRecording(t.name, t.snoop)
+				continue
+			}
+			t.started = t.askedAt
 			if (sp.paused || r.secret) && (!unmuted || !r.svc.mute(t.name, true)) {
 				failed = true
 			}
@@ -505,6 +510,11 @@ func (r *recorder) endLeft(c *engine.Call, runs []started) {
 		if w != nil {
 			if w.End != nil {
 				e = *w.End
+			}
+			if !slices.ContainsFunc(m.Tracks, func(name string) bool { return !c.Unconfirmed(name) }) {
+				// The former server stopped before it knew that it began: the
+				// engine removes it
+				e.Empty = true
 			}
 			if e.Result == "stopped" {
 				r.stopped = true

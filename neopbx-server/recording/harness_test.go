@@ -57,6 +57,8 @@ func newEngineHarness(t *testing.T, rules []Rule, engineChange func(*engine.Conf
 	t.Helper()
 	h := &harness{t: t, clk: clock.NewManual(start), done: make(chan struct{})}
 	h.ast = fake.New(h.clk, fake.Options{MediaLength: 4 * time.Second})
+	// Asterisk does not always report the end of a recording whose call is over
+	h.ast.LoseRecordingEnds()
 	h.dir = engine.NewMemoryDirectory()
 	h.journal = engine.NewMemoryJournal()
 	h.db = storetest.Migrated(t)
@@ -100,6 +102,9 @@ func newEngineHarness(t *testing.T, rules []Rule, engineChange func(*engine.Conf
 	}
 	if engineChange != nil {
 		engineChange(&cfg)
+	}
+	if cfg.Recordings == nil {
+		cfg.Recordings = h.ast // as on a server, also when a test wraps the port
 	}
 	h.cfg = cfg
 	h.runEngine()

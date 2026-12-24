@@ -689,8 +689,15 @@ func (r *roomRecorder) startSpan(l *engine.LiveRoom) {
 	}
 	if err != nil {
 		l.Logger().Warn("could not record the conference", "err", err)
+		for _, c := range l.Calls() {
+			if !r.leftOut(c) {
+				// As in a call: it never ran (neverRan)
+				c.AddSpan(engine.Segment{Kind: "recording", RecordingID: sp.id, StartedAt: now, EndedAt: now, Result: "failed"})
+				c.SaveNow()
+			}
+		}
 		if kept {
-			forgetSpan(l, sp.id)
+			r.svc.enqueue(notRecorded{sp.id})
 		}
 		r.failed = true
 		return
@@ -776,7 +783,8 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 			e.Cut.Reason = CutNoticeMissed
 		}
 	}
-	if e.Empty = heldNothing(sp.began, sp.start, now, result); e.Empty {
+	gaveUp := sp.began.IsZero() && l.GaveUp(sp.track)
+	if e.Empty = gaveUp || heldNothing(sp.began, sp.start, now, result); e.Empty {
 		// The file before it is the last one of this conference
 		e.Tracks = []trackInfo{{Name: sp.track}}
 		if r.halted {
@@ -797,7 +805,11 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 	}
 	for _, c := range l.Calls() {
 		if i, ok := sp.segments[c.ID]; ok {
-			c.UpdateSpan(i, func(s *engine.Segment) { s.EndedAt, s.Result = now, result })
+			c.UpdateSpan(i, func(s *engine.Segment) {
+				if s.EndedAt, s.Result = now, result; gaveUp {
+					s.EndedAt = s.StartedAt
+				}
+			})
 		}
 	}
 	e.NoTranscript = sp.never
@@ -818,6 +830,9 @@ func (r *roomRecorder) stop(l *engine.LiveRoom, track string) {
 	r.stopping, r.stuck = track, false
 	r.tries++
 	l.StopRecordingLater(track, func(err error) {
+		if err == nil || errors.Is(err, asterisk.ErrNotFound) {
+			r.svc.trackDone(track, false)
+		}
 		if r.stopping != track {
 			return
 		}
@@ -1074,6 +1089,7 @@ func (r *roomRecorder) Event(l *engine.LiveRoom, ev asterisk.Event) {
 
 // trackDone follows a recording Asterisk ended, also one it ended itself.
 func (r *roomRecorder) trackDone(l *engine.LiveRoom, name string) {
+	r.svc.trackDone(name, true) // the engine may know it from no event of Asterisk
 	if sp := r.span; sp != nil && sp.track == name {
 		sp.done, r.failed = true, true
 		r.endSpan(l, "failed")

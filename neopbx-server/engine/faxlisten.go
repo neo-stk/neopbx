@@ -300,15 +300,15 @@ func (c *Call) DiscardRecording(name string) {
 		// Not found means it ended and was stored: the file goes below. Any
 		// other error may leave it running, and its file comes later.
 		c.Logger().Warn("a discarded recording was not cancelled", "recording", name, "err", err)
+		if unconfirmed(err) && c.caller != nil {
+			e.giveUp(name, recordingTarget{Channel: c.caller.Channel})
+			return
+		}
 	}
 	remove := func() {
-		rec := e.cfg.Recordings
+		rec := e.recordings()
 		if rec == nil {
-			r, ok := e.cfg.Asterisk.(asterisk.Recordings)
-			if !ok {
-				return
-			}
-			rec = r
+			return
 		}
 		ctx, cancel := e.command()
 		defer cancel()

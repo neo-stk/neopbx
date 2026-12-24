@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -144,10 +145,12 @@ type Service struct {
 	writing   chan struct{}
 	wake      chan struct{}
 	pend      map[string]*pending
-	lost      []LostMessage   // not in the event log yet (tellLost)
-	early     map[string]bool // tracks that finished before their span was known
-	status    StorageStatus
-	alerted   time.Time
+	lost      []LostMessage // not in the event log yet (tellLost)
+	// early are the tracks that finished before their span was known, over the
+	// spans that are done, each since when.
+	early, over map[string]time.Time
+	status      StorageStatus
+	alerted     time.Time
 
 	transcriber atomic.Pointer[transcriberBox]
 	rooms       atomic.Pointer[func()]
@@ -327,7 +330,7 @@ func New(o Options) (*Service, error) {
 		o.QueuesOf = QueuesInJournal
 	}
 	s := &Service{o: o, queuesOf: o.QueuesOf, log: o.Logger.With("part", "recording"), wake: make(chan struct{}, 1),
-		pend: map[string]*pending{}, early: map[string]bool{}}
+		pend: map[string]*pending{}, early: map[string]time.Time{}, over: map[string]time.Time{}}
 	if o.Secret != "" {
 		k, err := NewKey(o.Secret)
 		if err != nil {
@@ -608,6 +611,9 @@ func (s *Service) drain(ctx context.Context) {
 			s.handle(ctx, roomLimit{id, p.start.LimitMS})
 		}
 	}
+	for _, m := range []map[string]time.Time{s.early, s.over} {
+		maps.DeleteFunc(m, func(_ string, at time.Time) bool { return now.Sub(at) > time.Hour })
+	}
 	if all {
 		s.seeRooms(ctx, at)
 	}
@@ -626,10 +632,7 @@ func (s *Service) handle(ctx context.Context, m any) {
 		}
 		p.start = &m
 		for _, t := range m.Tracks {
-			if s.early[t] {
-				delete(s.early, t)
-				p.done[t] = true
-			}
+			s.takeEarly(p, t)
 		}
 	case adopted:
 		// A span a former server started: its row is there, unless that
@@ -647,10 +650,7 @@ func (s *Service) handle(ctx context.Context, m any) {
 			p.done[t] = true
 		}
 		for _, t := range m.Tracks {
-			if s.early[t] {
-				delete(s.early, t)
-				p.done[t] = true
-			}
+			s.takeEarly(p, t)
 		}
 	case checked:
 		p, ok := s.pend[m.ID]
@@ -709,10 +709,7 @@ func (s *Service) handle(ctx context.Context, m any) {
 		p := s.pendingFor(m.ID)
 		p.end, p.endedAt = &m, s.o.Now()
 		for _, t := range m.Tracks {
-			if s.early[t.Name] {
-				delete(s.early, t.Name)
-				p.done[t.Name] = true
-			}
+			s.takeEarly(p, t.Name)
 		}
 		p.noEnd = !m.saved
 		s.endRow(ctx, m.ID, p)
@@ -725,16 +722,36 @@ func (s *Service) handle(ctx context.Context, m any) {
 		}
 	case dropTrack:
 		s.dropMessageCopy(ctx, m.track)
+	case notRecorded:
+		s.dropSpan(ctx, m.id)
 	case trackDone:
 		id := spanOf(m.Name)
 		p, ok := s.pend[id]
 		if !ok {
-			s.early[m.Name] = true
+			// Its start may still wait in the queue. The end of a recording is
+			// told more than once
+			if _, over := s.over[id]; !over {
+				s.early[m.Name] = s.o.Now()
+			}
 			return
 		}
 		p.done[m.Name] = true
 		s.maybeFinish(ctx, id, p)
 	}
+}
+
+// takeEarly counts the end of a track that was told before its span.
+func (s *Service) takeEarly(p *pending, track string) {
+	if _, ok := s.early[track]; ok {
+		delete(s.early, track)
+		p.done[track] = true
+	}
+}
+
+// done drops a span whose file is made, or that has none.
+func (s *Service) done(id string) {
+	delete(s.pend, id)
+	s.over[id] = s.o.Now()
 }
 
 func (s *Service) pendingFor(id string) *pending {
@@ -782,7 +799,7 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		return
 	}
 	if p.finished {
-		delete(s.pend, id)
+		s.done(id)
 		return
 	}
 	if p.end.Empty {
@@ -793,20 +810,29 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		for _, t := range p.end.Tracks {
 			names = append(names, t.Name)
 		}
-		if p.noEnd && !p.noRow || s.anyLive(ctx, names) {
+		if p.noEnd && !p.noRow {
+			return // tried again
+		}
+		if asked, err := s.unconfirmed(ctx, names); err == nil && asked {
+			// The engine of this or the next server removes it
+			s.dropSpan(ctx, id)
+			s.done(id)
+			return
+		}
+		if s.anyLive(ctx, names) {
 			return // tried again
 		}
 		if !s.dropEmpty(ctx, id, names) {
 			p.endedAt = s.o.Now() // tried again in a while
 			return
 		}
-		delete(s.pend, id)
+		s.done(id)
 		return
 	}
 	if p.noRow {
 		if err := s.lateRow(ctx, p); err != nil {
 			if s.o.Now().Sub(p.endedAt) > rowGiveUp {
-				delete(s.pend, id)
+				s.done(id)
 				s.recovered = false
 				s.log.Error("a recording has no entry in the database; it is looked for in Asterisk's folder until the database takes one", "recording", id, "err", err)
 				s.notKept(p)
@@ -817,7 +843,7 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 	} else if p.noEnd {
 		s.endRow(ctx, id, p)
 	}
-	delete(s.pend, id)
+	s.done(id)
 	var keep *time.Time
 	var start time.Time
 	if p.start != nil {
@@ -1218,9 +1244,27 @@ type liveRecordings interface {
 	LiveRecording(ctx context.Context, name string) (bool, error)
 }
 
-// anyLive reports whether Asterisk still writes one of the tracks, or
-// cannot say.
+// unconfirmed reports whether nobody knows yet that one of the tracks began, or
+// the engine is still removing one that must not (engine.AskedVar).
+func (s *Service) unconfirmed(ctx context.Context, tracks []string) (bool, error) {
+	g, ok := s.recordings().(globals)
+	if !ok {
+		return false, nil
+	}
+	for _, t := range tracks {
+		if v, err := g.GlobalVariable(ctx, engine.AskedVar(t)); v != "" || err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			return v != "", err
+		}
+	}
+	return false, nil
+}
+
+// anyLive reports whether Asterisk still writes one of the tracks, or may
+// (unconfirmed), or cannot say.
 func (s *Service) anyLive(ctx context.Context, tracks []string) bool {
+	if asked, err := s.unconfirmed(ctx, tracks); asked || err != nil {
+		return true
+	}
 	lr, ok := s.recordings().(liveRecordings)
 	if !ok {
 		return false

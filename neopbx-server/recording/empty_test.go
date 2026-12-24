@@ -102,6 +102,7 @@ func TestACallsRecordingThatHeldNothingLeavesNothing(t *testing.T) {
 	a.HangUp()
 	h.settle()
 	h.nothingLeft("after the call", 0)
+	h.advance(5 * time.Second)
 	h.assertClean()
 }
 
@@ -222,8 +223,9 @@ func (k *keepsFiles) DeleteStoredRecording(ctx context.Context, name string) err
 // again, also by the next server, and never becomes a recording.
 func TestAudioThatCannotBeRemovedBecomesNoRecording(t *testing.T) {
 	for _, restarted := range []bool{false, true} {
-		h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(s *Settings) { s.Stereo = false })
-		k := &keepsFiles{Fake: h.ast, keeps: true}
+		k := &keepsFiles{keeps: true}
+		h := newEngineHarness(t, []Rule{serverRule(ModeAlways)}, func(cfg *engine.Config) { cfg.Recordings = k }, func(s *Settings) { s.Stereo = false })
+		k.Fake = h.ast
 		h.svc.SetPort(k)
 		h.ast.DelayRecordingStarts(true)
 		a := h.phone(h.ext("1", "201", "1"), "a1", fake.Behaviour{})
