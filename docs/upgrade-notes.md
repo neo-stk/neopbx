@@ -38,6 +38,13 @@ Yealink desk phones on firmware 83, 84 or 86, Snom desk phones, Mitel and Panaso
 intercom calls by themselves, and take calls from your server alone. They do so from the next time they fetch their
 settings. To have it at once, choose **Resync** for the phone.
 
+## Calls of the web caller go on without a camera
+
+With this version's Asterisk image, a call of the web caller stays up for as long as audio arrives, also when nobody has a
+camera on. Before, it ended after 45 seconds when **Video calls between colleagues** was on for the department, as it is by
+default. If you switched that off because of it, you can switch it on again. On an older image the call still ends, and Admin
+home says that the image is older.
+
 ## The external address
 
 Behind a router without an external address, Admin home now says that calls may have no sound, also when your provider

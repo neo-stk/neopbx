@@ -115,8 +115,14 @@ apply end-subscriptions.patch
 # Any other call on a line keeps the caller ID it went out with (#2950).
 apply hidden-caller.patch
 
+# A call goes on while media arrives on any of its streams, so a web call
+# with a video line that gets no picture stays up (#3016). A backport: drop it
+# with the first Asterisk release that has the commit its header names.
+apply rtp-timeout-any-stream.patch
+
 # A line that sends nothing on an answered call is asked whether the call is
-# still there, and only a line that does not answer loses it (#2959).
+# still there, and only a line that does not answer loses it (#2959). It
+# changes the check rtp-timeout-any-stream.patch writes, so it comes after it.
 apply silent-line.patch
 
 # The file of a recorded bridge keeps its time while a digit is pressed, so a

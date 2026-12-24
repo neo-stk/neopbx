@@ -495,7 +495,10 @@ func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 				rec, err := pbx.WaitEnded(ctx, fmt.Sprintf("c%d", i+1))
 				must(t, err)
 				took := rec.EndedAt.Sub(start)
-				if took < 30*time.Second || took > testSilence*time.Second+55*time.Second {
+				// Over TLS Asterisk may miss that the connection was refused. The last
+				// question, after 32 seconds, and the BYE then wait like ones without
+				// an answer.
+				if took < 30*time.Second || took > testSilence*time.Second+32*time.Second+noAnswerTime {
 					t.Errorf("%s: ended after %s", tc.name, took)
 				}
 				t.Logf("%s: ended after %s", tc.name, took)
@@ -527,4 +530,37 @@ func waitAnswered(ctx context.Context, pbx *calls.PBX, id string) error {
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
+}
+
+// Only the line itself ends its call, never the time without media: also not
+// when the call was marked meanwhile, or lost the seconds it is asked after
+// (#3016).
+func TestTheTimeWithoutMediaNeverEndsALinesCall(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, silenceSetup())
+	ctx := pbx.WaitRegistered()
+	var silent []*silentCaller
+	for i, c := range []struct{ id, did, phone, set string }{
+		{"marked", carriersim.AddressDID(1), "a1", `NPBX_LINE_STAYS 1`},
+		{"unusable", carriersim.AddressDID(2), "b1", `NPBX_LINE_SILENCE_SECONDS none`},
+		{"lost", carriersim.AddressDID(4), "c1", `NPBX_LINE_SILENCE_SECONDS ""`},
+	} {
+		silent = append(silent, callInSilence(ctx, pbx, c.id, c.did, takesUpdate, "sendrecv"))
+		phone, err := pbx.Phone(c.phone).WaitCall(ctx)
+		must(t, err)
+		must(t, phone.Answer(ctx))
+		_, err = pbx.Asterisk.CLI(ctx, fmt.Sprintf("dialplan set chanvar PJSIP/trk-addr-%08x %s", 2*i, c.set))
+		must(t, err)
+	}
+	time.Sleep(5 * testSilence * time.Second)
+	for i, c := range silent {
+		if rec, ok := pbx.Journal.Get(fmt.Sprintf("c%d", i+1)); !ok || rec.Ended() || rec.AnsweredAt.IsZero() {
+			t.Errorf("%s: the call ended: %+v", c.id, rec)
+		}
+	}
+	for _, c := range silent {
+		c.becomes(t, ctx, pbx, "end")
+		c.asked(t, ctx, 0)
+	}
+	pbx.AssertIdle(ctx)
 }
