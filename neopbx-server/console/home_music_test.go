@@ -1,11 +1,14 @@
 package console
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 )
 
 // The home page names the default music on hold when Asterisk cannot
@@ -45,6 +48,27 @@ func TestTheHomePageSaysWhenAsteriskCannotReadTheMusicOnHold(t *testing.T) {
 		}
 		if item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["music_unreadable"]; item != nil {
 			t.Errorf("the item stays after the folder is readable again: %v", item)
+		}
+	})
+}
+
+// The home page names a sound pack the start could not install (#3065).
+func TestTheHomePageNamesSoundPacksThatDidNotInstall(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServerWith(t, db, map[string]string{"NEOPBX_DATA_DIR": t.TempDir()}, func(o *Options) {
+			o.Config.SoundPacksDir = t.TempDir()
+			if err := os.WriteFile(filepath.Join(o.Config.SoundPacksDir, "en-broken-000000000001.tar.gz"), []byte("no archive"), 0o640); err != nil {
+				t.Fatal(err)
+			}
+			m, err := media.Open(context.Background(), o.Config, db, prompts.MustLoad())
+			if err != nil {
+				t.Fatal(err)
+			}
+			o.Media = m
+		})
+		item := homeAttentionMap(t, s.setup().do("GET", "/api/console/home", nil).want(t, 200, "home").data())["sound_packs_missing"]
+		if item == nil || item["details"].(map[string]any)["packs"] != "en-broken-000000000001" {
+			t.Fatalf("the pack that did not install: %v", item)
 		}
 	})
 }
