@@ -1877,6 +1877,14 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopLinkTitle => 'Soita puhelinlinkistä';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX ei kirjoita lokia, koska se ei voi tehdä tästä kansiosta yksityistä. Poista kansio ja käynnistä NeoPBX uudelleen.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX ei kirjoita lokia, koska se ei voi kirjoittaa tähän kansioon. Tarkista vapaa levytila ja käynnistä NeoPBX uudelleen.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX tarvitsee mikrofonia puheluiden soittamiseen ja vastaanottamiseen. Salli mikrofoni NeoPBX:lle tietokoneen asetuksissa ja palaa sitten takaisin.';
 

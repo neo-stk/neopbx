@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "Adaugă mai întâi un sistem telefonic, apoi deschide din nou linkul.",
   "desktopLinkPrefill": "Pune în tastatură",
   "desktopLinkTitle": "Apelează dintr-un link de telefon",
+  "desktopLogNotPrivate": "NeoPBX nu scrie niciun jurnal, deoarece nu poate face privat acest folder. Ștergeți folderul, apoi reporniți NeoPBX.",
+  "desktopLogNotWritten": "NeoPBX nu scrie niciun jurnal, deoarece nu poate scrie în acest folder. Verificați spațiul liber pe disc, apoi reporniți NeoPBX.",
   "desktopMicText": "NeoPBX are nevoie de microfon pentru a face și a primi apeluri. Permite microfonul pentru NeoPBX în setările computerului, apoi revino.",
   "desktopMoveBack": "Mută înapoi pe acest computer",
   "desktopNameOnComputer": "Nume pe acest computer",

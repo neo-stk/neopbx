@@ -1864,6 +1864,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopLinkTitle => 'โทรจากลิงก์โทรศัพท์';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX ไม่ได้เขียนบันทึก เพราะทำให้โฟลเดอร์นี้เป็นส่วนตัวไม่ได้ ลบโฟลเดอร์ แล้วเริ่ม NeoPBX ใหม่';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX ไม่ได้เขียนบันทึก เพราะเขียนลงในโฟลเดอร์นี้ไม่ได้ ตรวจสอบพื้นที่ว่างในดิสก์ แล้วเริ่ม NeoPBX ใหม่';
+
+  @override
   String get desktopMicText =>
       'NeoPBX ต้องใช้ไมโครโฟนเพื่อโทรออกและรับสาย อนุญาตไมโครโฟนให้ NeoPBX ในการตั้งค่าของคอมพิวเตอร์ แล้วกลับมา';
 

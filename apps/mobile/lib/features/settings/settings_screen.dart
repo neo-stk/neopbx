@@ -879,6 +879,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           key: const ValueKey('open-log-folder'),
           icon: NeoIcons.folder,
           title: l10n.desktopOpenLogFolder,
+          subtitle: switch (appLog!.problem) {
+            null => null,
+            'write' || 'writer_stalled' || 'writer_not_started' || 'folder_not_made' => l10n.desktopLogNotWritten,
+            _ => l10n.desktopLogNotPrivate,
+          },
           onPressed: () => unawaited(openFolder(appLog!.directory)),
         ),
       if (config.showGallery && isDesktopPlatform)

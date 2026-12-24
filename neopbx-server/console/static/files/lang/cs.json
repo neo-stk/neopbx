@@ -7652,6 +7652,8 @@
       "link_no_system": "Nejdřív přidej telefonní systém a pak odkaz otevři znovu.",
       "link_prefill": "Vložit do číselníku",
       "link_title": "Volat z telefonního odkazu",
+      "log_not_private": "NeoPBX nezapisuje protokol, protože tuto složku nemůže nastavit jako soukromou. Smažte složku a restartujte NeoPBX.",
+      "log_not_written": "NeoPBX nezapisuje protokol, protože do této složky nemůže zapisovat. Zkontrolujte volné místo na disku a restartujte NeoPBX.",
       "mic_text": "NeoPBX potřebuje mikrofon, aby mohl volat a přijímat hovory. Povolte mikrofon pro NeoPBX v nastavení počítače a pak se vraťte.",
       "move_back": "Přesunout zpět na tento počítač",
       "name_on_computer": "Název na tomto počítači",

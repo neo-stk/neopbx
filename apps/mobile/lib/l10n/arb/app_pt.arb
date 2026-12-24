@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "Adiciona primeiro um sistema telefónico e depois abre a ligação de novo.",
   "desktopLinkPrefill": "Colocar no teclado",
   "desktopLinkTitle": "Ligar a partir de link telefónico",
+  "desktopLogNotPrivate": "O NeoPBX não escreve nenhum registo porque não consegue tornar esta pasta privada. Elimine a pasta e reinicie o NeoPBX.",
+  "desktopLogNotWritten": "O NeoPBX não escreve nenhum registo porque não consegue escrever nesta pasta. Verifique o espaço livre em disco e reinicie o NeoPBX.",
   "desktopMicText": "O NeoPBX precisa do microfone para fazer e receber chamadas. Permita o microfone para o NeoPBX nas definições do computador e volte.",
   "desktopMoveBack": "Voltar para este computador",
   "desktopNameOnComputer": "Nome neste computador",

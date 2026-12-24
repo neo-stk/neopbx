@@ -778,6 +778,7 @@ test('documents printed while the app is closed wait for the app, which starts w
 	await w.getByRole('button', { name: 'Discard' }).click();
 	await expect(w.locator('#offer')).toBeHidden();
 	if (win) {
+		await afterBacklog();
 		printText(path.join(work, 'offer.txt'));
 		await sender();
 		await expect(w.locator('#files li')).toHaveCount(1);

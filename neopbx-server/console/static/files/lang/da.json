@@ -7652,6 +7652,8 @@
       "link_no_system": "Tilføj først et telefonsystem, og åbn så linket igen.",
       "link_prefill": "Sæt ind i tastaturet",
       "link_title": "Ring op fra telefonlink",
+      "log_not_private": "NeoPBX skriver ingen log, fordi det ikke kan gøre denne mappe privat. Slet mappen, og genstart NeoPBX.",
+      "log_not_written": "NeoPBX skriver ingen log, fordi det ikke kan skrive i denne mappe. Kontrollér den ledige diskplads, og genstart NeoPBX.",
       "mic_text": "NeoPBX skal bruge mikrofonen for at foretage og modtage opkald. Tillad mikrofonen for NeoPBX i computerens indstillinger, og kom så tilbage.",
       "move_back": "Flyt tilbage til denne computer",
       "name_on_computer": "Navn på denne computer",

@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "请先添加电话系统，然后重新打开链接。",
   "desktopLinkPrefill": "填入拨号盘",
   "desktopLinkTitle": "通过电话链接拨号",
+  "desktopLogNotPrivate": "NeoPBX 无法将此文件夹设为私有，因此没有写入日志。请删除该文件夹，然后重新启动 NeoPBX。",
+  "desktopLogNotWritten": "NeoPBX 无法写入此文件夹，因此没有写入日志。请检查可用磁盘空间，然后重新启动 NeoPBX。",
   "desktopMicText": "NeoPBX 需要麦克风才能拨打和接听电话。请在电脑设置中允许 NeoPBX 使用麦克风，然后返回。",
   "desktopMoveBack": "移回此电脑",
   "desktopNameOnComputer": "在此电脑上的名称",

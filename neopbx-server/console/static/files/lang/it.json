@@ -7652,6 +7652,8 @@
       "link_no_system": "Aggiungi prima un centralino, poi apri di nuovo il link.",
       "link_prefill": "Inserisci nel tastierino",
       "link_title": "Chiama da link telefonico",
+      "log_not_private": "NeoPBX non scrive alcun log perché non può rendere privata questa cartella. Elimina la cartella, poi riavvia NeoPBX.",
+      "log_not_written": "NeoPBX non scrive alcun log perché non può scrivere in questa cartella. Controlla lo spazio libero su disco, poi riavvia NeoPBX.",
       "mic_text": "NeoPBX ha bisogno del microfono per fare e ricevere chiamate. Consenti il microfono per NeoPBX nelle impostazioni del computer, poi torna qui.",
       "move_back": "Riporta su questo computer",
       "name_on_computer": "Nome su questo computer",

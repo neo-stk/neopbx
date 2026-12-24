@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "Hãy thêm một hệ thống điện thoại trước, rồi mở lại liên kết.",
   "desktopLinkPrefill": "Đưa vào bàn phím số",
   "desktopLinkTitle": "Gọi từ liên kết điện thoại",
+  "desktopLogNotPrivate": "NeoPBX không ghi nhật ký vì không thể đặt thư mục này thành riêng tư. Hãy xóa thư mục rồi khởi động lại NeoPBX.",
+  "desktopLogNotWritten": "NeoPBX không ghi nhật ký vì không thể ghi vào thư mục này. Hãy kiểm tra dung lượng đĩa còn trống rồi khởi động lại NeoPBX.",
   "desktopMicText": "NeoPBX cần micrô để gọi và nhận cuộc gọi. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi quay lại.",
   "desktopMoveBack": "Chuyển lại về máy tính này",
   "desktopNameOnComputer": "Tên trên máy tính này",

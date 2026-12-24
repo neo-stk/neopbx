@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "Füge zuerst eine Telefonanlage hinzu und öffne den Link dann noch einmal.",
   "desktopLinkPrefill": "Ins Tastenfeld übernehmen",
   "desktopLinkTitle": "Über Telefonlink anrufen",
+  "desktopLogNotPrivate": "NeoPBX schreibt kein Protokoll, weil es diesen Ordner nicht für andere sperren kann. Lösche den Ordner und starte NeoPBX neu.",
+  "desktopLogNotWritten": "NeoPBX schreibt kein Protokoll, weil es in diesen Ordner nicht schreiben kann. Prüfe den freien Speicherplatz und starte NeoPBX neu.",
   "desktopMicText": "NeoPBX braucht das Mikrofon, um Anrufe zu führen und anzunehmen. Erlaube das Mikrofon für NeoPBX in den Einstellungen des Computers und komm dann zurück.",
   "desktopMoveBack": "Zurück auf diesen Computer",
   "desktopNameOnComputer": "Name auf diesem Computer",
