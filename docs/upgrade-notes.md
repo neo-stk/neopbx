@@ -31,6 +31,13 @@ call, so a call on hold, a muted person and a fax stay up. Without one the call 
 away, and the call log says "the other side was gone". Emergency calls are never asked. There is no setting for it. On an
 older image such a call stays up until somebody hangs up, as before, and Admin home says that the image is older.
 
+## Calls of the web caller go on without a camera
+
+With this version's Asterisk image, a call of the web caller stays up for as long as audio arrives, also when nobody has a
+camera on. Before, it ended after 45 seconds when **Video calls between colleagues** was on for the department, as it is by
+default. If you switched that off because of it, you can switch it on again. On an older image the call still ends, and Admin
+home says that the image is older.
+
 ## The external address
 
 Behind a router without an external address, Admin home now says that calls may have no sound, also when your provider

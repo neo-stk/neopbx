@@ -5,7 +5,7 @@ The question is a refresh of the session (UPDATE where the other side takes it, 
 re-INVITE). Any answer keeps the call up, and the question comes again after the same time.
 Without an answer, or with 481, PJSIP ends the call. A channel with NPBX_LINE_STAYS is never
 asked. An endpoint with rtp_timeout and without the variables is cut as before.
-Applies to the pristine release on its own.
+Applies after rtp-timeout-any-stream.patch, whose check of a whole call it extends.
 
 --- a/res/res_pjsip_sdp_rtp.c
 +++ b/res/res_pjsip_sdp_rtp.c
@@ -18,11 +18,11 @@ Applies to the pristine release on its own.
  
  #include "asterisk/res_pjsip.h"
  #include "asterisk/res_pjsip_session.h"
-@@ -101,6 +103,81 @@
- 	return (keepalive - interval) * 1000;
+@@ -102,7 +104,81 @@
  }
  
-+/*!
+ /*!
+- * \brief Get the lowest positive value between rtp.timeout and rtp.timeout_hold, zero otherwise
 + * \brief Channel variable the endpoint of a line has: the seconds without media after which
 + * the line is asked whether the call is still there
 + */
@@ -57,16 +57,32 @@ Applies to the pristine release on its own.
 +}
 +
 +/*!
++ * \brief Get the seconds between two looks at the media of a line's call, 0 when it is not
++ * one of a line
++ *
++ * A call that is marked while it is up (LINE_STAYS_VAR) is looked at on, and not asked.
++ */
++static int line_check_seconds(struct ast_channel *chan)
++{
++	unsigned int seconds;
++
++	ast_channel_lock(chan);
++	if (ast_str_to_uint(pbx_builtin_getvar_helper(chan, LINE_SILENCE_VAR), &seconds)) {
++		seconds = 0;
++	}
++	ast_channel_unlock(chan);
++	return seconds;
++}
++
++/*!
 + * \brief Ask a line that sends no media whether the call is still there
 + *
 + * The question is a refresh of the session, which every SIP system has to answer. Whatever
 + * the answer is, the call goes on: a call may be silent for good reasons. Only when there is
 + * none, or when the other side says that it knows no such call (481), PJSIP ends the call.
 + */
-+static int ask_silent_line(void *data)
++static void ask_silent_line(struct ast_sip_session *session)
 +{
-+	struct ast_sip_session *session = data;
-+
 +	if (session->inv_session && session->inv_session->state == PJSIP_INV_STATE_CONFIRMED) {
 +		if (session->inv_session->options & PJSIP_INV_SUPPORT_UPDATE) {
 +			ast_sip_session_refresh(session, NULL, NULL, NULL,
@@ -77,69 +93,63 @@ Applies to the pristine release on its own.
 +				AST_SIP_SESSION_REFRESH_METHOD_INVITE, 1, NULL);
 +		}
 +	}
-+	ao2_ref(session, -1);
-+	return 0;
 +}
 +
-+static void push_ask_silent_line(struct ast_channel *chan)
-+{
-+	struct ast_sip_session *session = NULL;
-+
-+	ast_channel_lock(chan);
-+	if (!strcmp(ast_channel_tech(chan)->type, "PJSIP") && ast_channel_tech_pvt(chan)) {
-+		struct ast_sip_channel_pvt *pvt = ast_channel_tech_pvt(chan);
-+
-+		session = ao2_bump(pvt->session);
-+	}
-+	ast_channel_unlock(chan);
-+	if (session && ast_sip_push_task(session->serializer, ask_silent_line, session)) {
-+		ao2_ref(session, -1);
-+	}
-+}
-+
- /*! \brief Check whether RTP is being received or not */
- static int rtp_check_timeout(const void *data)
- {
-@@ -110,6 +187,7 @@
- 	int elapsed;
- 	int now;
- 	int timeout;
-+	unsigned int silence;
++/*!
++ * \brief Get the lowest positive value between rtp.timeout and rtp.timeout_hold, the seconds
++ * of a line without either (LINE_SILENCE_VAR), zero otherwise
+  *
+  * \note Assumes session has been NULL-checked beforehand
+  */
+@@ -116,7 +192,7 @@
+ 	} else if (session->endpoint->media.rtp.timeout_hold > 0) {
+ 		return session->endpoint->media.rtp.timeout_hold;
+ 	} else {
+-		return 0;
++		return session->channel ? line_check_seconds(session->channel) : 0;
+ 	}
+ }
  
- 	if (!rtp) {
- 		return 0;
-@@ -143,6 +221,17 @@
- 		return (timeout - elapsed) * 1000;
+@@ -130,6 +206,7 @@
+ 	int lowest_elapsed = -1; /* The lowest elapsed time if we did not receive RTP on any instance */
+ 	int schedule_again = 0; /* Set if we should reschedule this task; canceled otherwise */
+ 	int rtp_count = 0; /* Tracks the number of RTP instances that are present */
++	unsigned int silence;
+ 	struct ast_sip_session *session = data;
+ 
+ 	/* The scheduled task will be cleaned up by session termination */
+@@ -222,6 +299,18 @@
+ 		}
  	}
  
-+	if (line_silence(chan, &silence)) {
++	/* A line without media is asked, and its call goes on until the line does not answer. The
++	 * time of the last media stays: it says whether some came since the question.
++	 */
++	if (lowest_elapsed != -1 && line_silence(session->channel, &silence)) {
 +		if (silence) {
 +			ast_debug(1, "%s: no media for %d seconds, asking the line whether the call is still there\n",
-+				ast_channel_name(chan), elapsed);
-+			push_ask_silent_line(chan);
++				ast_channel_name(session->channel), lowest_elapsed);
++			ask_silent_line(session);
 +		}
-+		ast_rtp_instance_set_last_rx(rtp, now);
-+		ast_channel_unref(chan);
-+		return timeout * 1000;
++		schedule_again = 1;
 +	}
 +
- 	ast_log(LOG_NOTICE, "Disconnecting channel '%s' for lack of %s RTP activity in %d seconds\n",
- 		ast_channel_name(chan), ast_codec_media_type2str(session_media->type), elapsed);
+ 	/* If there were no RTP instances to check, go ahead and reschedule.
+ 	 * This prevents cases where RTP started and then stopped (such as
+ 	 * switching over to T.38) but we don't want to terminate the call.
+@@ -2505,6 +2594,15 @@
+ 		ast_rtp_instance_set_timeout(session_media->rtp, session->endpoint->media.rtp.timeout_hold);
+ 	}
  
-@@ -2405,6 +2494,16 @@
- 
- 	rtp_timeout = ast_rtp_instance_get_timeout(session_media->rtp);
- 
-+	if (!rtp_timeout && media_type == AST_MEDIA_TYPE_AUDIO) {
++	if (media_type == AST_MEDIA_TYPE_AUDIO && !ast_rtp_instance_get_timeout(session_media->rtp)) {
 +		unsigned int silence;
 +
 +		/* A line's call, held or not */
 +		if (line_silence(session->channel, &silence) && silence) {
-+			rtp_timeout = silence;
-+			ast_rtp_instance_set_timeout(session_media->rtp, rtp_timeout);
++			ast_rtp_instance_set_timeout(session_media->rtp, silence);
 +		}
 +	}
 +
- 	if (rtp_timeout) {
- 		session_media->timeout_sched_id = ast_sched_add_variable(sched,	rtp_timeout*1000, rtp_check_timeout,
- 			session_media, 1);
+ 	/* If we don't have a scheduled task for RTP timeout, go ahead and schedule one.
+ 	 * Use the smaller of the two timeout values between rtp.timeout and rtp.timeout_hold
+ 	 * for the initial scheduling, then let the callback handle reschedule timing.

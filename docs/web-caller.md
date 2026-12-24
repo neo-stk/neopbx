@@ -346,7 +346,7 @@ while the other goes on. What Asterisk does, and what NeoPBX sets for it:
 
 | Setting on a web device's endpoint | Value | Why |
 |---|---|---|
-| `rtp_timeout` | 45 | Asterisk hangs up a call that sent it no audio for this long: a tab that was closed or a laptop that went to sleep. The web caller restarts ICE within 30 seconds of a network change, so a call that recovers is never hit. Without it such a call stayed up on Asterisk's side until the far end hung up. |
+| `rtp_timeout` | 45 | Asterisk hangs up a call that sent it nothing on any of its streams for this long, neither audio nor video: a tab that was closed or a laptop that went to sleep. The web caller restarts ICE within 30 seconds of a network change, so a call that recovers is never hit. Without it such a call stayed up on Asterisk's side until the far end hung up. |
 | `rtp_timeout_hold` | 300 | The same on hold. The browser keeps sending audio on hold, but the far end may hold a call for long. |
 | `timers` | `no` | The web caller never asks for session timers. With them Asterisk may send its own refresh re-INVITE, and one that meets a socket that is reconnecting ends the call. Liveness comes from `rtp_timeout` and the socket instead. |
 
@@ -822,7 +822,10 @@ small in a corner, as in a mirror. When the call stops carrying video the camera
 call goes on with audio. Every call of the web caller offers a video line that only receives, so
 no camera is asked for; turning the camera on sends its picture on that line and changes the
 line's direction with one re-INVITE, so Asterisk never has to add a stream to the other leg
-(`lib/softphone/jssip.ts`). The department page has the switch Video calls between colleagues.
+(`lib/softphone/jssip.ts`). While no picture comes on it the audio alone keeps the call up: Asterisk's
+`rtp_timeout` looks at all streams of a call (build level 13,
+`docker/asterisk/rtp-timeout-any-stream.patch`, #3016). The department page has the switch Video
+calls between colleagues.
 
 Video uses the same media path and security as audio: DTLS-SRTP between each browser and Asterisk,
 which passes the video through without transcoding it. There is no direct path between the two
@@ -882,8 +885,10 @@ sandbox network (internal: no route out)
   specs: Ada and Dana see each other, each camera only by its own click, Hold turns Ada's off, and
   on a phone the pictures leave Hang up above the tab bars; a browser with its camera on calls Ben's
   desk phone, both hear each other, and the INVITE to the phone has no video line; a call with
-  Erik stays audio and his camera cannot go on. With `-calls.shots` it saves the call screen with
-  both pictures in light and dark.
+  Erik stays audio and his camera cannot go on. Two more go on past Asterisk's 45 seconds without a
+  picture (#3016): a call to a desk phone without a camera and one on hold beside it, and a video call
+  whose camera went off, which then ends after those 45 seconds once the browser process is killed.
+  With `-calls.shots` it saves the call screen with both pictures in light and dark.
 - After these specs a second run puts Chromium on a network of its own: the test process (console
   and control API) and a coturn container (`coturn/coturn:4.7.0`, a test tool only) stand in both
   networks, Asterisk only in the first. The console hands out the relay with credentials from its

@@ -59,10 +59,15 @@ const LevelHiddenNumbers = 8
 // (#2959, docker/asterisk/silent-line.patch).
 const LevelLines = 9
 
+// LevelAnyStream is the first level of NeoPBX's Asterisk build that keeps a
+// web caller's call up while media arrives on any of its streams (#3016,
+// docker/asterisk/rtp-timeout-any-stream.patch).
+const LevelAnyStream = 13
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
-const ExpectedAsteriskLevel = LevelLines
+const ExpectedAsteriskLevel = LevelAnyStream
 
 // AsteriskBuild is which build of Asterisk the server talks to, from the
 // build user NeoPBX's build sets: "neopbx level <level> <recipe ref>".

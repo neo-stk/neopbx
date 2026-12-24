@@ -421,6 +421,9 @@
 - A call over a line ends by itself when the provider is gone without ending it, and the call log says that the other
   side was gone. After a minute without audio NeoPBX asks the other side, and an answer keeps the call. Emergency
   calls never end this way. It needs the new Asterisk image (#2959).
+- A call of the web caller no longer ends after 45 seconds while both sides hear each other and nobody has a camera on.
+  It happened with **Video calls between colleagues** on for the department, which is the default. It needs the new
+  Asterisk image (#3016).
 - An emergency call back reaches the person who called also while the new holder of their old extension is on an
   emergency call (#2882), and says which extension it came in for (#2881). Both hold when the server restarts
   while it rings (#2900).
