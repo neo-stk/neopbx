@@ -347,7 +347,7 @@ while the other goes on. What Asterisk does, and what NeoPBX sets for it:
 | Setting on a web device's endpoint | Value | Why |
 |---|---|---|
 | `rtp_timeout` | 45 | Asterisk hangs up a call that sent it nothing on any of its streams for this long, neither audio nor video: a tab that was closed or a laptop that went to sleep. The web caller restarts ICE within 30 seconds of a network change, so a call that recovers is never hit. Without it such a call stayed up on Asterisk's side until the far end hung up. |
-| `rtp_timeout_hold` | 300 | The same on hold. The browser keeps sending audio on hold, but the far end may hold a call for long. |
+| `rtp_timeout_hold` | 300 | The same on hold. The browser keeps sending audio on hold, but the far end may hold a call for long. After a hold the 45 seconds count from the resume. |
 | `timers` | `no` | The web caller never asks for session timers. With them Asterisk may send its own refresh re-INVITE, and one that meets a socket that is reconnecting ends the call. Liveness comes from `rtp_timeout` and the socket instead. |
 
 What happens when the socket closes and the client may come back:
@@ -887,7 +887,8 @@ sandbox network (internal: no route out)
   desk phone, both hear each other, and the INVITE to the phone has no video line; a call with
   Erik stays audio and his camera cannot go on. Two more go on past Asterisk's 45 seconds without a
   picture (#3016): a call to a desk phone without a camera and one on hold beside it, and a video call
-  whose camera went off, which then ends after those 45 seconds once the browser process is killed.
+  whose camera went off. The held one, once resumed, and the video call then end after those 45 seconds
+  when the browser process is killed.
   With `-calls.shots` it saves the call screen with both pictures in light and dark.
 - After these specs a second run puts Chromium on a network of its own: the test process (console
   and control API) and a coturn container (`coturn/coturn:4.7.0`, a test tool only) stand in both

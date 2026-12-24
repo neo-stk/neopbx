@@ -219,13 +219,14 @@ test('a call with a colleague whose department has video calls off stays audio',
 /** Longer than Asterisk waits for media of a web call (rtp_timeout, 45 seconds), with room to spare. */
 const PAST_THE_TIMEOUT = 65_000;
 
-test('a web call without a camera goes on past the audio timeout, talking and on hold (#3016)', async ({
-	page,
-	browser
+test('a web call without a camera goes on past the audio timeout, talking and on hold, and ends in time once the browser is gone (#3016)', async ({
+	page
 }) => {
-	test.setTimeout(180_000);
+	test.setTimeout(240_000);
 	await open(page, ADA);
-	const dana = await colleague(browser, DANA);
+	// A browser process of its own for Dana, to be killed
+	const process = await chromium.launchServer(test.info().project.use.launchOptions);
+	const dana = await colleague(await chromium.connect(process.wsEndpoint()), DANA);
 	const ben = phone('b1');
 	const benTone = await ben.tone();
 	const id = await dial(page, '202');
@@ -252,9 +253,22 @@ test('a web call without a camera goes on past the audio timeout, talking and on
 
 	await benCall.do('hangup');
 	await expectCallState(page, id, 'ended');
-	await cleoCall.do('hangup');
-	await expectCallState(dana, danaId, 'ended');
-	await dana.context().close();
+
+	// Dana's browser is killed soon after the hold: Cleo's call ends as fast as
+	// one that was never held, not after the longer time for a hold
+	const gone = Date.now();
+	await process.kill();
+	await expect
+		.poll(
+			() =>
+				cleoCall.do('wait-ended').then(
+					() => true,
+					() => false
+				),
+			{ timeout: 75_000 }
+		)
+		.toBe(true);
+	expect(Date.now() - gone).toBeGreaterThan(40_000);
 });
 
 test('a video call goes on once the camera is off, and ends when the browser is gone (#3016)', async ({

@@ -528,3 +528,36 @@ func waitAnswered(ctx context.Context, pbx *calls.PBX, id string) error {
 		}
 	}
 }
+
+// Only the line itself ends its call, never the time without media: also not
+// when the call was marked meanwhile, or lost the seconds it is asked after
+// (#3016).
+func TestTheTimeWithoutMediaNeverEndsALinesCall(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, silenceSetup())
+	ctx := pbx.WaitRegistered()
+	var silent []*silentCaller
+	for i, c := range []struct{ id, did, phone, set string }{
+		{"marked", carriersim.AddressDID(1), "a1", `NPBX_LINE_STAYS 1`},
+		{"unusable", carriersim.AddressDID(2), "b1", `NPBX_LINE_SILENCE_SECONDS none`},
+		{"lost", carriersim.AddressDID(4), "c1", `NPBX_LINE_SILENCE_SECONDS ""`},
+	} {
+		silent = append(silent, callInSilence(ctx, pbx, c.id, c.did, takesUpdate, "sendrecv"))
+		phone, err := pbx.Phone(c.phone).WaitCall(ctx)
+		must(t, err)
+		must(t, phone.Answer(ctx))
+		_, err = pbx.Asterisk.CLI(ctx, fmt.Sprintf("dialplan set chanvar PJSIP/trk-addr-%08x %s", 2*i, c.set))
+		must(t, err)
+	}
+	time.Sleep(5 * testSilence * time.Second)
+	for i, c := range silent {
+		if rec, ok := pbx.Journal.Get(fmt.Sprintf("c%d", i+1)); !ok || rec.Ended() || rec.AnsweredAt.IsZero() {
+			t.Errorf("%s: the call ended: %+v", c.id, rec)
+		}
+	}
+	for _, c := range silent {
+		c.becomes(t, ctx, pbx, "end")
+		c.asked(t, ctx, 0)
+	}
+	pbx.AssertIdle(ctx)
+}
