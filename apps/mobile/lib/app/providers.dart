@@ -1154,15 +1154,25 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
 /// It is made again only when the system's address, sign-in, user or install
 /// key changes.
 final connectionProvider = FutureProvider.family<ServerConnection?, String>((ref, id) async {
-  final key = await ref.watch(
-    phoneSystemsProvider.selectAsync((v) {
-      final s = v.byId(id);
+  if (!ref.read(phoneSystemsProvider).hasValue) {
+    try {
+      await ref.read(phoneSystemsProvider.future);
+    } on Object {
+      // Made again once the phone systems could be read
+      ref.watch(phoneSystemsProvider.select((v) => v.hasValue));
+      rethrow;
+    }
+  }
+  // Not selectAsync, which says a change a moment later: whoever asked right after a sign-in got the
+  // connection of before, null after a sign-out, and the phone never registered (#3059)
+  final key = ref.watch(
+    phoneSystemsProvider.select((v) {
+      final s = v.value?.byId(id);
       return s == null ? null : (s.address.origin, s.signedIn, s.username, s.installKeyId);
     }),
   );
   if (key == null || !key.$2) return null;
-  final systems = await ref.read(phoneSystemsProvider.future);
-  final system = systems.byId(id)!;
+  final system = ref.read(phoneSystemsProvider).requireValue.byId(id)!;
   final repo = ref.read(phoneSystemsRepositoryProvider);
   final appSession = await repo.appSession(system);
   if (appSession == null) return null;

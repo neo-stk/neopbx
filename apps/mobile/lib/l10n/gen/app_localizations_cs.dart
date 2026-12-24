@@ -199,9 +199,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callEndUnavailable => 'Nikoho se nepodařilo zastihnout.';
 
   @override
-  String get callErrorDeviceDisabled => 'Tvůj webový telefon je vypnutý. Požádej správce, aby ho zapnul.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Už používáte tolik zařízení, kolik smíte. Odeberte jedno v nastavení v části Vaše zařízení.';
 
@@ -3145,6 +3142,22 @@ class AppLocalizationsCs extends AppLocalizations {
   String get password => 'Heslo';
 
   @override
+  String get phoneDeviceDisabled => 'Toto zařízení je pro hovory vypnuté. Požádej správce, aby ho zapnul.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Toto zařízení bylo odebráno. Připojte se znovu, abyste zde mohli volat a přijímat hovory.';
+
+  @override
+  String get phoneNoCalls => 'Na tomto zařízení teď nejde volat.';
+
+  @override
+  String get phoneReplaced => 'Telefon byl otevřen v jiné kopii této aplikace.';
+
+  @override
+  String get phoneServerRefused => 'Server toto zařízení nepřijal.';
+
+  @override
   String get phoneSetupCopy => 'Zkopírovat odkaz';
 
   @override
@@ -3170,6 +3183,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Nastavit aplikaci v telefonu';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Aplikace nemůže přečíst uložené přihlášení. Odemkni klíčenku nebo se přihlas znovu.';
 
   @override
   String get pushCheckBattery => 'Úspora baterie může bránit vyzvánění hovorů, když běží NeoPBX na pozadí.';

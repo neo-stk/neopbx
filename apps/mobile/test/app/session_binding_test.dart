@@ -158,6 +158,33 @@ void _tests() {
     return c;
   }
 
+  // Asked for in the same moment, as the call service does; with a page that holds it, and with none
+  for (final held in [true, false]) {
+    for (final signOut in [true, false]) {
+      test('the connection right after signing in again is the new session\'s (${held ? 'held' : 'not held'}, '
+          '${signOut ? 'signed out before' : 'signed in before'}) (#3059)', () async {
+        final c = containerWith([fernhill()]);
+        await keys.ensureKey('key-fernhill');
+        await keys.ensureKey('key-new');
+        if (held) c.listen(connectionProvider('fernhill'), (_, _) {});
+        expect((await c.read(connectionProvider('fernhill').future))!.appSessionId, 'sess-1');
+        final systems = c.read(phoneSystemsProvider.notifier);
+        if (signOut) await systems.signOut('fernhill');
+        await _settle();
+
+        Future<ServerConnection?>? asked;
+        c.listen(phoneSystemsProvider, (_, _) {
+          asked ??= Future.microtask(() => c.read(connectionProvider('fernhill').future));
+        });
+        await systems.addAppSession(
+          fernhill().copyWith(installKeyId: 'key-new'),
+          testAppSession(sessionId: 'sess-new', keyId: 'key-new'),
+        );
+        expect((await asked)?.appSessionId, 'sess-new');
+      });
+    }
+  }
+
   test(
     'a sign-out is signed out in the list before anything is deleted, and does not wait for a renewal at the keyring',
     () async {
