@@ -95,9 +95,19 @@ func (c *Client) DeleteStoredRecording(ctx context.Context, name string) error {
 // LiveRecording reports whether Asterisk still writes a recording (GET
 // /recordings/live/{name}).
 func (c *Client) LiveRecording(ctx context.Context, name string) (bool, error) {
-	err := c.do(ctx, "get live recording", http.MethodGet, "recordings/live/"+seg(name), nil, nil, nil, nil)
+	_, err := c.RecordingState(ctx, name)
 	if errors.Is(err, asterisk.ErrNotFound) {
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// RecordingState is the state of a recording Asterisk was asked for: queued
+// until it begins. ErrNotFound once it is over.
+func (c *Client) RecordingState(ctx context.Context, name string) (asterisk.RecordingState, error) {
+	var live struct {
+		State asterisk.RecordingState `json:"state"`
+	}
+	err := c.do(ctx, "get live recording", http.MethodGet, "recordings/live/"+seg(name), nil, nil, &live, nil)
+	return live.State, err
 }

@@ -185,6 +185,18 @@ One side of a stereo recording that begins late is different: the call says that
 taken from when it begins, unless the recording ended before. A side that never began holds nothing up: the file is
 made of the other one.
 
+### A start the server does not hear of
+
+Asterisk says yes to a recording, the people on the call or in the conference are told that they are recorded, and the
+event of its start is lost, as when the connection for events breaks in that moment. The engine then asks Asterisk for
+the recording's state (`GET /recordings/live/{name}`, `engine/unheard.go`, #2983): a quarter of a second after the
+request, then every two seconds at the latest, at once after a reconnect, and at once when somebody pauses it or the
+code of a door goes out. It asks beside the call, which goes on meanwhile. A recording that runs counts as begun, so
+it is kept and a pause silences it. When it was waiting in Asterisk, or Asterisk never answered the request, it counts
+from the answer on, so the file of a recording somebody stops may lack its last moments and never holds more than it
+should. One that never ran, or that had not begun when it ended, leaves no audio. A recording that was given up is not asked
+for: people were told that there is none.
+
 A recording's file is made as soon as Asterisk reported its end or answered its stop, whichever comes first, and
 has closed the file: it answers the stop a moment before that (#2951). On a slow disk the service waits up to five
 minutes for that. When Asterisk says nothing of the end, it takes what is there after half a minute.

@@ -2,6 +2,7 @@ package recording
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -236,8 +237,9 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		case t.done:
 		case t.asked && t.started.IsZero() && !t.askedAt.IsZero():
 			// Silent already when the former server heard of the start
-			unmuted := r.svc.mute(t.name, false)
-			if !unmuted && c.Unconfirmed(t.name) {
+			err := r.svc.setMute(t.name, false)
+			unmuted := err == nil || errors.Is(err, asterisk.ErrNotFound)
+			if err != nil && c.Unconfirmed(t.name) {
 				// It may still begin: RecordingStarted says when
 				c.AwaitRecording(t.name, t.snoop)
 				continue

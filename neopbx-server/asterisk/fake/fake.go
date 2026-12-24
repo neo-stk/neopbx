@@ -101,7 +101,9 @@ type Fake struct {
 	endsLost, startsLate bool
 	// recordsLate and lateRecords: LateRecordings, BeginLate.
 	recordsLate int
-	lateRecords []asterisk.RecordRequest
+	// lateQueued: QueueRecordings, startsLost: LoseRecordingStarts.
+	lateQueued, startsLost bool
+	lateRecords            []asterisk.RecordRequest
 	// phoneStartDelay holds back the StasisStart of a phone's new call
 	// while its channel is already in the application, as Asterisk shows
 	// a channel a moment before the engine hears of it (SetPhoneStartDelay).

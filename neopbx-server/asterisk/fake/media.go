@@ -111,6 +111,9 @@ func (f *Fake) Record(ctx context.Context, req asterisk.RecordRequest) error {
 	if f.recordsLate > 0 {
 		f.recordsLate--
 		f.lateRecords = append(f.lateRecords, req)
+		if f.lateQueued {
+			return nil
+		}
 		return &asterisk.Error{Op: op, Kind: asterisk.ErrUnavailable, Err: context.DeadlineExceeded}
 	}
 	return f.recordNowLocked(ctx, op, req)
@@ -121,7 +124,22 @@ func (f *Fake) Record(ctx context.Context, req asterisk.RecordRequest) error {
 func (f *Fake) LateRecordings(n int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.recordsLate = n
+	f.recordsLate, f.lateQueued = n, false
+}
+
+// QueueRecordings has Asterisk answer the next n requests to record at once and
+// begin none of them before BeginLate.
+func (f *Fake) QueueRecordings(n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.recordsLate, f.lateQueued = n, true
+}
+
+// LoseRecordingStarts has nobody hear that a recording began.
+func (f *Fake) LoseRecordingStarts(lost bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.startsLost = lost
 }
 
 // BeginLate carries out the requests LateRecordings kept, and returns how many
@@ -171,7 +189,7 @@ func (f *Fake) recordNowLocked(ctx context.Context, op string, req asterisk.Reco
 		started:   f.clock.Now(),
 	}
 	f.recordings[req.Name] = r
-	if r.late = f.startsLate; !r.late {
+	if r.late = f.startsLate && !f.startsLost; !r.late && !f.startsLost {
 		f.emitLocked(asterisk.RecordingStarted{At: f.at(), Recording: r.Recording})
 	}
 	if req.MaxDuration > 0 {
@@ -200,6 +218,11 @@ func (f *Fake) endRecording(ctx context.Context, op, action, name string, state 
 	defer f.mu.Unlock()
 	if err := f.checkLocked(ctx, op); err != nil {
 		return err
+	}
+	if i := f.queuedLocked(name); i >= 0 {
+		f.recordLocked("%s %s", action, name)
+		f.lateRecords = slices.Delete(f.lateRecords, i, i+1)
+		return nil
 	}
 	if _, ok := f.recordings[name]; !ok {
 		return &asterisk.Error{Op: op, Kind: asterisk.ErrNotFound, Status: 404, Message: "Recording not found"}

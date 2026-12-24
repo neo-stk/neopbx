@@ -255,10 +255,13 @@ type Engine struct {
 	// givenUp are the recordings that must not be, late those that may begin
 	// later than asked for, settled the ones whose variable is being removed
 	// (unconfirmed.go).
-	givenUp   map[string]*givenUp
-	late      map[string]recordingTarget
-	settled   map[string]int
-	settles   int
+	givenUp map[string]*givenUp
+	late    map[string]recordingTarget
+	settled map[string]int
+	settles int
+	// unheard are the recordings whose start was asked for and not reported
+	// (unheard.go).
+	unheard   map[string]*unheard
 	snoops    map[asterisk.ChannelID]*snoopRef
 	timers    map[*timer]struct{}
 	connected bool
@@ -723,6 +726,9 @@ func (e *Engine) handle(ev asterisk.Event) {
 		e.snaps.next()
 		for name, g := range e.givenUp {
 			e.lookFor(name, g) // it may have begun unseen
+		}
+		for name, u := range e.unheard {
+			e.askRuns(name, u)
 		}
 		for _, fn := range e.connectWatchers {
 			fn()

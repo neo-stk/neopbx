@@ -836,6 +836,9 @@ func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 		return
 	}
 	for _, t := range r.span.tracks {
+		if t.started.IsZero() && sending {
+			c.AskRecording(t.name)
+		}
 		if !t.started.IsZero() && !t.done {
 			if !r.svc.mute(t.name, sending) {
 				r.tellResumed = false
@@ -1013,6 +1016,9 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		r.span.paused, r.span.pausedAt = true, c.Now()
 		kept := r.keepWord(c)
 		for _, t := range r.span.tracks {
+			if t.started.IsZero() {
+				c.AskRecording(t.name) // it is silenced once it is known to run
+			}
 			if !t.started.IsZero() && !t.done && !r.secret && !r.svc.mute(t.name, true) { // silent already while a door's code goes out
 				// Paused is what Asterisk silenced, not what somebody asked
 				// for: the person who hears that it is paused says what
