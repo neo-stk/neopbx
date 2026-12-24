@@ -39,10 +39,10 @@ const (
 // Why a fax is not printed (yet), each with the text fax.print.reason.<code>.
 const (
 	PrintUnreachable = "unreachable"
-	PrintNoPaper     = "no_paper"
-	PrintJam         = "jam"
-	PrintNoToner     = "no_toner"
-	PrintOpen        = "open"
+	PrintNoPaper     = ipp.NoPaper
+	PrintJam         = ipp.Jam
+	PrintNoToner     = ipp.NoToner
+	PrintOpen        = ipp.Open
 	PrintStopped     = "stopped"
 	PrintBusy        = "busy"
 	PrintLogin       = "login"
@@ -326,6 +326,9 @@ func (s *Service) print(ctx context.Context, j printJob) error {
 	p, err := GetPrinter(ctx, s.o.DB, j.printer.Int64)
 	if err != nil {
 		return err
+	}
+	if p.computerID != "" {
+		return s.onComputer(ctx, p, &j)
 	}
 	c, err := s.client(p)
 	if err != nil {
@@ -683,13 +686,8 @@ func reasonOfPrinter(err error, info ipp.Info) string {
 	case errors.Is(err, ipp.ErrUnreachable):
 		return PrintUnreachable
 	}
-	for _, x := range []struct{ word, reason string }{
-		{"media-jam", PrintJam}, {"media-empty", PrintNoPaper}, {"media-needed", PrintNoPaper}, {"toner-empty", PrintNoToner}, {"marker-supply-empty", PrintNoToner},
-		{"cover-open", PrintOpen}, {"door-open", PrintOpen}, {"interlock-open", PrintOpen}, {"input-tray-missing", PrintNoPaper},
-	} {
-		if slices.ContainsFunc(info.Reasons, func(r string) bool { return strings.HasPrefix(r, x.word) }) {
-			return x.reason
-		}
+	if r := ipp.ReasonOf(info.Reasons); r != "" {
+		return r
 	}
 	if err != nil {
 		return PrintBusy

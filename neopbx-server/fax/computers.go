@@ -1,0 +1,373 @@
+package fax
+
+import (
+	"context"
+	"database/sql"
+	"net/http"
+	"regexp"
+	"slices"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/live"
+)
+
+// Printers of a computer (docs/fax.md, Through a computer): a server that
+// reaches no printer hands its faxes to the desktop app of a computer that
+// does. The app reports in one request which printers the computer has and how
+// far the jobs are that it holds, and the answer names what to print. The
+// app writes a job down before the computer's print system gets it, so an answer
+// that repeats a job prints it once.
+
+// Computer is what the desktop app of a computer reports.
+type Computer struct {
+	// ID is the app's own, made with its list of jobs: a computer that lost
+	// the list is a new one.
+	ID   string
+	Name string
+	// AccountID is the person signed in on it.
+	AccountID int64
+	// DepartmentID is the department whose boxes may use its printers, 0 for
+	// all.
+	DepartmentID int64
+	Printers     []ComputerPrinter
+	Jobs         []ComputerJob
+}
+
+// ComputerPrinter is a printer of the computer by the name its system knows.
+type ComputerPrinter struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	Model string `json:"model"`
+}
+
+// ComputerJob is how far a job is that the computer took.
+type ComputerJob struct {
+	ID string `json:"id"`
+	// State is printing, printed, failed or unsure.
+	State  string `json:"state"`
+	Reason string `json:"reason"`
+}
+
+// ComputerWork is a fax for the computer to print.
+type ComputerWork struct {
+	ID       string `json:"id"`
+	Printer  string `json:"printer"`
+	TwoSided bool   `json:"two_sided"`
+	Copies   int    `json:"copies"`
+}
+
+// PrintComputerOff: the computer with the printer is off, or the app is not
+// running on it. PrintMissing: the computer has the printer no more.
+const (
+	PrintComputerOff = "computer_off"
+	PrintMissing     = "missing"
+)
+
+// ErrComputerInvalid refuses a report that does not read, ErrComputerNotFound a
+// computer another account reports, or a job it does not have.
+var (
+	ErrComputerInvalid  = problem(http.StatusUnprocessableEntity, "fax_computer_invalid")
+	ErrComputerNotFound = problem(http.StatusNotFound, "fax_computer_not_found")
+)
+
+const (
+	maxComputerPrinters = 50
+	maxComputerJobs     = 500
+	// computerAway is how long after its last report a computer counts as
+	// off; the app reports every minute.
+	computerAway = 3 * time.Minute
+)
+
+var reComputer = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+func (c Computer) check() bool {
+	if !reComputer.MatchString(c.ID) || !checkText(c.Name, 80, true) || len(c.Printers) > maxComputerPrinters || len(c.Jobs) > maxComputerJobs {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, p := range c.Printers {
+		if !checkText(p.Name, 200, true) || !checkText(p.Label, 80, true) || !checkText(p.Model, 120, false) || seen[p.Name] {
+			return false
+		}
+		seen[p.Name] = true
+	}
+	for _, j := range c.Jobs {
+		if _, ok := parseID(j.ID); !ok || !slices.Contains([]string{PrintPrinting, PrintPrinted, PrintFailed, PrintUnsure}, j.State) || !knownReason(j.Reason) {
+			return false
+		}
+	}
+	return true
+}
+
+// knownReason: a computer names a reason of the list or none, so nothing it
+// sends is shown as it came.
+func knownReason(r string) bool {
+	return slices.Contains([]string{"", PrintUnreachable, PrintNoPaper, PrintJam, PrintNoToner, PrintOpen, PrintStopped, PrintBusy, PrintFormat, PrintGaveUp,
+		PrintCancelledThere, PrintNoDocument, PrintMissing}, r)
+}
+
+// ReportComputer takes the report of a computer's app: it keeps the list of its
+// printers, notes how its jobs went and answers what the computer shall
+// print. A job stays in the answer until the computer reports it. added runs in
+// the transaction with the names of the printers that are new.
+func (s *Service) ReportComputer(ctx context.Context, c Computer, added func(tx *store.Tx, names []string) error) ([]ComputerWork, error) {
+	if !c.check() {
+		return nil, ErrComputerInvalid
+	}
+	now := s.now()
+	known := map[string]int64{}
+	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
+		clear(known)
+		rows, err := tx.Query(ctx, `SELECT id, system_name, account_id FROM fax_printers WHERE computer_id = ?`, c.ID)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var id int64
+			var name string
+			var account sql.NullInt64
+			if err := rows.Scan(&id, &name, &account); err != nil {
+				rows.Close()
+				return err
+			}
+			if account.Int64 != c.AccountID {
+				rows.Close()
+				return ErrComputerNotFound
+			}
+			known[name] = id
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		at := store.TimeValue(now)
+		var names []string
+		for _, p := range c.Printers {
+			if id, ok := known[p.Name]; ok {
+				if _, err := tx.Exec(ctx, `UPDATE fax_printers SET computer_name = ?, model = ?, seen_at = ? WHERE id = ?`, c.Name, p.Model, at, id); err != nil {
+					return err
+				}
+				continue
+			}
+			id, err := tx.Insert(ctx, `INSERT INTO fax_printers (name, department_id, host, port, path, model, computer_id, computer_name, system_name, account_id,
+				seen_at, created_at, updated_at) VALUES (?, ?, '', 0, '', ?, ?, ?, ?, ?, ?, ?, ?)`, p.Label, extensionValue(orNil(c.DepartmentID)), p.Model, c.ID, c.Name, p.Name, c.AccountID, at, at, at)
+			if err != nil {
+				return err
+			}
+			known[p.Name] = id
+			names = append(names, p.Label)
+		}
+		if len(names) > 0 {
+			if err := added(tx, names); err != nil {
+				return err
+			}
+		}
+		for name, id := range known {
+			if slices.ContainsFunc(c.Printers, func(p ComputerPrinter) bool { return p.Name == name }) {
+				continue
+			}
+			// Gone from the computer: it goes from the list too, unless a box
+			// prints on it
+			res, err := tx.Exec(ctx, `DELETE FROM fax_printers WHERE id = ? AND NOT EXISTS (SELECT 1 FROM fax_boxes b WHERE b.printer_id = fax_printers.id)`, id)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				delete(known, name)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	reported := map[int64]bool{}
+	for _, r := range c.Jobs {
+		id, _ := parseID(r.ID)
+		j, err := s.computerJob(ctx, c.ID, id)
+		if isNoRows(err) {
+			continue // ended or deleted meanwhile: the answer leaves it out
+		}
+		if err != nil {
+			return nil, err
+		}
+		reported[id] = true
+		if err := s.computerReport(ctx, &j, r); err != nil {
+			return nil, err
+		}
+	}
+	for name, id := range known {
+		problem := ""
+		if !slices.ContainsFunc(c.Printers, func(p ComputerPrinter) bool { return p.Name == name }) {
+			problem = PrintMissing
+		}
+		s.computerState(ctx, id, problem)
+	}
+	work, err := s.computerWork(ctx, c.ID, reported)
+	return work, err
+}
+
+func orNil(id int64) *int64 {
+	if id == 0 {
+		return nil
+	}
+	return &id
+}
+
+// computerState sets or lifts what the server itself knows of a computer's
+// printer. What a job said of paper or toner stays until a job says otherwise.
+func (s *Service) computerState(ctx context.Context, id int64, problem string) {
+	p, err := GetPrinter(ctx, s.o.DB, id)
+	if err != nil || problem == "" && p.Problem != PrintComputerOff && p.Problem != PrintMissing {
+		return
+	}
+	s.printerState(ctx, id, problem)
+}
+
+func (s *Service) computerJob(ctx context.Context, computer string, id int64) (printJob, error) {
+	return scanPrint(s.o.DB.QueryRow(ctx, `SELECT `+printColumns+` FROM fax_prints WHERE id = ? AND state IN ('waiting', 'sending', 'printing')
+		AND printer_id IN (SELECT id FROM fax_printers WHERE computer_id = ?)`, id, computer))
+}
+
+// computerReport writes how far a job is that the computer holds.
+func (s *Service) computerReport(ctx context.Context, j *printJob, r ComputerJob) error {
+	j.seenAt = httpx.TimeOf(s.now())
+	if r.State == PrintPrinting {
+		s.printerState(ctx, j.printer.Int64, r.Reason)
+		j.state = PrintPrinting
+		return s.keep(ctx, j, r.Reason, time.Minute)
+	}
+	if r.State == PrintPrinted {
+		s.printerState(ctx, j.printer.Int64, "")
+	}
+	return s.end(ctx, j, r.State, r.Reason)
+}
+
+// computerWork are the jobs a computer has not reported yet, one for each
+// printer. They count as with the computer from here on.
+func (s *Service) computerWork(ctx context.Context, computer string, reported map[int64]bool) ([]ComputerWork, error) {
+	rows, err := s.o.DB.Query(ctx, `SELECT x.id, x.printer_id, p.system_name, p.two_sided, p.copies FROM fax_prints x JOIN fax_printers p ON p.id = x.printer_id
+		WHERE p.computer_id = ? AND x.fax_id IS NOT NULL AND x.state IN ('waiting', 'sending', 'printing') AND p.problem <> ? ORDER BY x.printer_id, x.id`, computer, PrintMissing)
+	if err != nil {
+		return nil, err
+	}
+	out := []ComputerWork{}
+	var ids []int64
+	last := int64(0)
+	for rows.Next() {
+		var id, printer int64
+		var w ComputerWork
+		var two int
+		if err := rows.Scan(&id, &printer, &w.Printer, &two, &w.Copies); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		first := printer != last
+		if last = printer; !first || reported[id] {
+			continue
+		}
+		w.ID, w.TwoSided = idText(id), two != 0
+		out, ids = append(out, w), append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		j, err := s.computerJob(ctx, computer, id)
+		if err != nil {
+			continue
+		}
+		j.state, j.seenAt = PrintSending, httpx.TimeOf(s.now())
+		if err := s.keep(ctx, &j, "", computerAway); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// ComputerDocument is the document of a job the computer of an account got.
+func (s *Service) ComputerDocument(ctx context.Context, computer string, account, job int64) ([]byte, error) {
+	var faxID int64
+	err := s.o.DB.QueryRow(ctx, `SELECT x.fax_id FROM fax_prints x JOIN fax_printers p ON p.id = x.printer_id
+		WHERE x.id = ? AND p.computer_id = ? AND p.account_id = ? AND x.fax_id IS NOT NULL AND x.state IN ('sending', 'printing')`, job, computer, account).Scan(&faxID)
+	if isNoRows(err) {
+		return nil, ErrComputerNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	f, err := GetFax(ctx, s.o.DB, faxID)
+	if err != nil {
+		return nil, err
+	}
+	return s.Document(ctx, f)
+}
+
+// RemoveComputer takes a computer's printers out of the list.
+func RemoveComputer(ctx context.Context, tx *store.Tx, computer string, account int64, now time.Time) (int, error) {
+	rows, err := tx.Query(ctx, `SELECT id FROM fax_printers WHERE computer_id = ? AND computer_id <> '' AND account_id = ?`, computer, account)
+	if err != nil {
+		return 0, err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, id := range ids {
+		if err := DeletePrinter(ctx, tx, id, now); err != nil {
+			return 0, err
+		}
+	}
+	return len(ids), nil
+}
+
+// onComputer moves a print on a computer's printer: the app takes it with its
+// next report, which a message brings at once.
+func (s *Service) onComputer(ctx context.Context, p Printer, j *printJob) error {
+	if !j.fax.Valid && j.state != PrintWaiting {
+		// The computer may be printing it; its report finds the job gone
+		_, err := s.o.DB.Exec(ctx, `DELETE FROM fax_prints WHERE id = ?`, j.id)
+		return err
+	}
+	if !j.fax.Valid {
+		return s.takeBack(ctx, nil, *j)
+	}
+	if s.now().Sub(j.createdAt.Time) > printWait {
+		if j.state == PrintWaiting {
+			return s.end(ctx, j, PrintFailed, PrintTooLate)
+		}
+		return s.end(ctx, j, PrintUnsure, "")
+	}
+	reason := p.Problem
+	if s.now().Sub(p.SeenAt.Time) > computerAway {
+		reason = PrintComputerOff
+		s.printerState(ctx, p.ID, reason)
+	} else if j.state == PrintWaiting && s.o.Bus != nil && p.accountID != 0 {
+		live.PublishFaxPrintWaiting(s.o.Bus, p.accountID, p.computerID)
+	}
+	return s.keep(ctx, j, reason, time.Minute)
+}
+
+// ComputerDepartment is the department whose boxes may use the printers of an
+// account's computer: all for who changes the server's fax settings, else the
+// account's own in multi-company mode.
+func ComputerDepartment(ctx context.Context, q store.Querier, server bool, edit access.Scope) (int64, error) {
+	multi, err := access.MultiCompany(ctx, q)
+	if err != nil || server || !multi || edit.All || len(edit.IDs) == 0 {
+		return 0, err
+	}
+	return edit.IDs[0], nil
+}

@@ -2,6 +2,7 @@ package fax
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -27,6 +28,9 @@ func registerPrinters(d *kit.Deps, h *handlers) {
 	r.Post("/api/fax/printers/{id}/test", h.testPrinter, need)
 	r.Post("/api/fax/printers/{id}/trust", h.trustPrinter, need, h.a.StepUpForSessions)
 	r.Post("/api/faxes/{id}/print", h.printFax, d.RequireAuth)
+	r.Put("/api/fax/computers/{computer}", h.reportComputer, d.RequireAuth)
+	r.Delete("/api/fax/computers/{computer}", h.removeComputer, d.RequireAuth)
+	r.Get("/api/fax/computers/{computer}/jobs/{job}/document", h.computerDocument, d.RequireAuth)
 }
 
 // printerView is a printer with its problem as a sentence.
@@ -269,4 +273,89 @@ func (h *handlers) printFax(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.answerFax(w, r, http.StatusOK, got)
+}
+
+// Through a computer (docs/fax.md): the desktop app offers the printers of its
+// computer, for who changes the fax settings or edits fax boxes, and gets the
+// faxes to print on them.
+
+type computerBody struct {
+	Name     string                `json:"name"`
+	Printers []fax.ComputerPrinter `json:"printers"`
+	Jobs     []fax.ComputerJob     `json:"jobs"`
+}
+
+// offersPrinters checks that the request may offer a computer's printers.
+func offersPrinters(w http.ResponseWriter, r *http.Request) bool {
+	if g := authn.Grants(r); g.HasSystem("server.config") || !g.Scope("fax.edit").None() {
+		return true
+	}
+	routeutil.Forbidden(w, r, "fax.edit")
+	return false
+}
+
+func (h *handlers) reportComputer(w http.ResponseWriter, r *http.Request) {
+	if !offersPrinters(w, r) {
+		return
+	}
+	var in computerBody
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	g := authn.Grants(r)
+	dept, err := fax.ComputerDepartment(r.Context(), h.d.Store, g.HasSystem("server.config"), g.Scope("fax.edit"))
+	if err != nil {
+		routeutil.Internal(w, r, "report computer", err)
+		return
+	}
+	work, err := h.s.ReportComputer(r.Context(), fax.Computer{ID: r.PathValue("computer"), Name: in.Name, AccountID: accountID(r), DepartmentID: dept,
+		Printers: in.Printers, Jobs: in.Jobs}, func(tx *store.Tx, names []string) error {
+		return audit(r, tx, auditlog.Entry{Action: "fax_printer.computer_offered", TargetType: "fax_printer", TargetID: "", DepartmentID: dept,
+			Details: map[string]any{"computer": in.Name, "printers": names}})
+	})
+	if err != nil {
+		fail(w, r, "report computer", err)
+		return
+	}
+	kit.OK(w, r, map[string]any{"jobs": work})
+}
+
+func (h *handlers) removeComputer(w http.ResponseWriter, r *http.Request) {
+	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		n, err := fax.RemoveComputer(r.Context(), tx, r.PathValue("computer"), accountID(r), h.a.Now())
+		if err != nil || n == 0 {
+			return err
+		}
+		return audit(r, tx, auditlog.Entry{Action: "fax_printer.computer_removed", TargetType: "fax_printer", TargetID: "", Details: map[string]any{"printers": n}})
+	})
+	if err != nil {
+		fail(w, r, "remove computer", err)
+		return
+	}
+	h.s.Changed(r.Context())
+	kit.OK(w, r, nil)
+}
+
+func (h *handlers) computerDocument(w http.ResponseWriter, r *http.Request) {
+	if !offersPrinters(w, r) {
+		return
+	}
+	job, ok := routeutil.ParseID(r.PathValue("job"))
+	if !ok {
+		fail(w, r, "", fax.ErrComputerNotFound)
+		return
+	}
+	data, err := h.s.ComputerDocument(r.Context(), r.PathValue("computer"), accountID(r), job)
+	if err != nil {
+		fail(w, r, "computer document", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(data)
+	}
 }
