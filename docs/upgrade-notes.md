@@ -6,10 +6,17 @@ release notes of each version repeat its paragraph.
 ## Algo devices prove themselves with their factory certificate
 
 NeoPBX now checks the certificate Algo has put into its devices since 2019 when one fetches its settings from the phones'
-own port, as it does for Snom phones. A device that proved itself once needs the certificate from then on. Two kinds of
-Algo devices get no settings after the update: one with a certificate of your own in place of Algo's (delete
-`sipclient.pem` in its `certs` folder), and, if **Device certificates** is set to **Require**, one made before 2019,
-which has none.
+own port, as it does for Snom phones. A device that proved itself once needs the certificate from then on.
+
+With **Device certificates** on **Require**, Algo devices without Algo's certificate get no settings after the update:
+those made before 2019, and those with a certificate of your own in place of Algo's (delete `sipclient.pem` in the
+device's `certs` folder). With **Check when sent**, the default, nothing changes for them.
+
+For Snom and Algo devices alike, a certificate that is not the maker's now counts as none. Before, a Snom phone with
+one was always refused. The fetch log says what each certificate was.
+
+Algo's certificate authority ends on 14 December 2028. Admin Home reminds you from a year before. Without a NeoPBX
+version that has the next one, Algo devices then count as devices without a certificate.
 
 ## Desk phones check the server, and a new certificate waits for them
 

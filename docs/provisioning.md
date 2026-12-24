@@ -1044,7 +1044,8 @@ Every request of a phone goes into the fetch log: time, address, User-Agent, fil
 reason (`config`, `bootstrap`, `placeholder`, `address_locked`, `rate_limited`, `unknown_phone`,
 `wrong_token`, `unknown_file`, `user_agent_mismatch`, `mac_mismatch`, `certificate_invalid`,
 `certificate_required`, `needs_https`, `first_contact`, `not_ready`, `identity_changed`, `error`,
-`tls_refused`), whether it came over HTTPS, what the device certificate was, and whether the phone
+`tls_refused`), whether it came over HTTPS, what the device certificate was
+([Device certificates](#device-certificates)), and whether the phone
 identified itself differently from its last fetch (`identity_changed`, shown under the answer). On the phones' own HTTPS listener a connection
 that ends before its TLS handshake did is a `tls_refused` line with the address and nothing else: the
 client sent no request, so there is no file, User-Agent or phone. That is a firmware without TLS 1.2
@@ -1122,16 +1123,36 @@ last time it happened (`untrusted_proxy_seen_at`), and the console warns with it
 
 Snom and Algo build a certificate with the device's MAC address into their devices, issued by an
 authority of their own. When a phone sends it in the TLS handshake, NeoPBX checks that it chains to the
-vendor's authority in `vendors/snom/ca/` or `vendors/algo/ca/` and names the phone's MAC address; a
-certificate that does not is refused, also one an admin loaded onto the device in place of the
-vendor's. Algo's units have one since 2019 (firmware 1.7.1); an older unit counts as a phone without
-one.
-With `client_certificates = require`, a phone of a vendor with a known authority must send one. A
-phone that once fetched with a valid certificate needs it from then on, in its window too, whatever
-the setting says. The server keeps the MAC address it was
-proven for (`certified_mac`), so another phone on the same entry starts without the rule. A
-certificate signed with SHA-1 (older Snom phones) cannot be checked, since Go refuses such
-signatures, and counts as no certificate rather than a forged one.
+vendor's authority in `vendors/snom/ca/` or `vendors/algo/ca/` and names the phone's MAC address.
+Algo's units have one since 2019 (firmware 1.7.1); an older unit counts as a phone without one.
+With `client_certificates = require`, a phone of a vendor with a known authority must send a valid
+one. A phone that once fetched with a valid certificate needs it from then on, in its window too,
+whatever the setting says. The server keeps the MAC address it was proven for (`certified_mac`), so
+another phone on the same entry starts without the rule.
+
+What the certificate was is in the fetch log (`certificate`) and decides what the request gets:
+
+| Certificate | `certificate` | `verify` (default) | A phone that proved itself, under `verify` | `require` |
+|---|---|---|---|---|
+| the vendor's for this phone | `verified` | the file | the file | the file |
+| none | `none` | the first-contact rules | refused, `certificate_required` | refused, `certificate_required` |
+| not the vendor's, such as one an admin loaded onto the phone | `unknown` | as none | as none | as none |
+| the vendor's for this phone, the vendor's authority has ended | `authority_expired` | the first-contact rules | the first-contact rules | refused, `certificate_required` |
+| the vendor's for this phone, which has ended itself | `expired` | refused, `certificate_invalid` | the same | the same |
+| the vendor's for another phone, or not valid yet | `invalid` | refused, `certificate_invalid` | the same | the same |
+
+- A certificate signed with SHA-1 (older Snom phones) cannot be checked, since Go refuses such
+  signatures, and counts as `none`.
+- With `authority_expired` no refusal counts towards the lockout of the address: on the day an
+  authority ends, every phone of the vendor is in that state, and they share the address with the
+  office's other phones.
+- For a certificate that did not prove the phone, the audit entry of the fetch has its subject and
+  SHA-256 fingerprint (`certificate_subject`, `certificate_sha256`), and the server's log says why.
+  The certificate itself is in neither.
+- Admin Home names a vendor whose authority ends within a year, or has ended, while phones of it are
+  set up (`phone_maker_authority_ending`). The first of the vendor's authorities to end counts
+  (`Vendor.ClientCAEnds`): Algo's on 2028-12-14, Snom's on 2037-12-31. A version that ships the
+  vendor's next authority clears it once the old one's file is gone.
 
 If a proxy now ends TLS before the request reaches NeoPBX, check the phone and its network first.
 On that phone's page choose **Reset certificate requirement** and confirm your identity. This
@@ -1492,9 +1513,9 @@ in the maker's format (`YealinkIPPhoneDirectory`, Grandstream's `AddressBook`). 
 - The request passes every check of a file with a password: the token of the phone's URL, HTTPS, the
   model and the MAC address of the user agent, the device certificate, and the first-contact rules. A
   new URL for the phone ends the old address of the phonebook too. There is no phonebook on the MAC
-  path. A request with the right token that names another model or MAC address, or shows a certificate that
-  is not the phone's, counts towards the lockout of its address as for every file; one with another
-  program or without the certificate does not, because phones may load the phonebook that way.
+  path. A request with the right token that names another model or MAC address, or shows the maker's certificate
+  of another phone or an expired one, counts towards the lockout of its address as for every file; one with
+  another program or without the maker's certificate does not, because phones may load the phonebook that way.
 - A phone loads it at most ten times a minute, then the answer is 429. The limit of the address
   counts as for every file.
 - The audit log (`phone.config_fetched` with the file) has an entry when another list went out, or the
