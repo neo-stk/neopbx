@@ -5,6 +5,7 @@ package calls_test
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -112,4 +113,123 @@ func TestACallerCannotMakeAPhoneAnswerByItself(t *testing.T) {
 		})
 		asksRaw(t, pbx.Context(), pbx, pbx, 5083, "202", astconf.TrunkEndpoint(bridge.TrunkID()), bridgePassword, pbx.Phone("b1"))
 	})
+}
+
+// Nor does one that arrives inside a call: on a re-INVITE or a REFER, in the
+// address a transfer or a phone's forward key names, or while a call changes
+// hands. Asterisk's own log has every request it sent (#315).
+func TestNothingInACallMakesAPhoneAnswerByItself(t *testing.T) {
+	t.Parallel()
+	for road, take := range map[string]func(t *testing.T, r *roads){
+		"re-INVITE and blind transfer": func(t *testing.T, r *roads) {
+			out, in := r.call(t)
+			must(t, in.Answer(r.ctx))
+			must(t, out.WaitAnswered(r.ctx))
+			must(t, out.Hold(r.ctx))
+			must(t, out.Resume(r.ctx))
+			must(t, in.Hold(r.ctx))
+			must(t, in.Resume(r.ctx))
+			must(t, out.TransferWith(r.ctx, "<"+r.toCarol+">"))
+			got := r.carolRings(t)
+			must(t, got.Answer(r.ctx))
+			must(t, got.HearsOnly(r.ctx, r.pbx.Phone("b1").Tone()))
+			must(t, got.Hangup(r.ctx))
+			must(t, in.WaitEnded(r.ctx))
+		},
+		"attended transfer": func(t *testing.T, r *roads) {
+			out, in := r.call(t)
+			must(t, in.Answer(r.ctx))
+			must(t, out.WaitAnswered(r.ctx))
+			must(t, out.Hold(r.ctx))
+			consult, err := r.pbx.Phone("a1").Dial(r.ctx, "203")
+			must(t, err)
+			got := r.carolRings(t)
+			must(t, got.Answer(r.ctx))
+			must(t, consult.WaitAnswered(r.ctx))
+			must(t, out.AttendedTransfer(r.ctx, consult))
+			must(t, got.HearsOnly(r.ctx, r.pbx.Phone("b1").Tone()))
+			must(t, got.Hangup(r.ctx))
+			must(t, in.WaitEnded(r.ctx))
+		},
+		"forward key": func(t *testing.T, r *roads) {
+			out, in := r.call(t)
+			must(t, in.Redirect(r.ctx, r.toCarol))
+			must(t, r.carolRings(t).Reject(r.ctx, 486))
+			must(t, out.WaitEnded(r.ctx))
+		},
+	} {
+		t.Run(road, func(t *testing.T) {
+			t.Parallel()
+			// Over TLS, as an INVITE with every header is too long for UDP
+			asks := func(c *phonefarm.Config) { c.Headers = answerHeaders }
+			pbx := calls.Start(t, calls.Setup{Extensions: []calls.Extension{
+				{ID: "alice", Number: "201", Name: "Alice Example", Devices: []calls.Device{{ID: "a1", SRTP: true, Configure: asks}}},
+				{ID: "bob", Number: "202", Name: "Bob Example", Devices: []calls.Device{{ID: "b1", SRTP: true, Configure: asks}}},
+				{ID: "carol", Number: "203", Name: "Carol Example", Devices: []calls.Device{{ID: "c1"}}},
+			}})
+			r := &roads{pbx: pbx, ctx: pbx.Context()}
+			_, err := pbx.Asterisk.CLI(r.ctx, "pjsip set logger on")
+			must(t, err)
+			// What an address carries for the call it leads to (RFC 3261,
+			// 19.1.1)
+			var headers []string
+			for _, h := range answerHeaders {
+				name, value, _ := strings.Cut(h, ": ")
+				headers = append(headers, name+"="+url.QueryEscape(value))
+			}
+			r.toCarol = "sip:203@" + pbx.Asterisk.IP + "?" + strings.Join(headers, "&")
+			take(t, r)
+			r.nothingSentAsks(t)
+		})
+	}
+}
+
+// roads is one phone system of TestNothingInACallMakesAPhoneAnswerByItself.
+type roads struct {
+	pbx     *calls.PBX
+	ctx     context.Context
+	toCarol string
+}
+
+func (r *roads) call(t *testing.T) (out, in *phonefarm.Call) {
+	t.Helper()
+	out, err := r.pbx.Phone("a1").Dial(r.ctx, "202")
+	must(t, err)
+	in, err = r.pbx.Phone("b1").WaitCall(r.ctx)
+	must(t, err)
+	return out, in
+}
+
+func (r *roads) carolRings(t *testing.T) *phonefarm.Call {
+	t.Helper()
+	in, err := r.pbx.Phone("c1").WaitCall(r.ctx)
+	must(t, err)
+	if got := askedToAnswer(in); len(got) != 0 {
+		t.Errorf("the phone was asked to answer by itself: %v", got)
+	}
+	return in
+}
+
+// nothingSentAsks reads Asterisk's log: it got the headers and sent none.
+func (r *roads) nothingSentAsks(t *testing.T) {
+	t.Helper()
+	log, err := r.pbx.Asterisk.ReadFile(r.ctx, sandbox.LogDir+"/full.log")
+	must(t, err)
+	for _, h := range answerHeaders {
+		if !strings.Contains(log, "\n"+h) {
+			t.Errorf("no request carried %q", h)
+		}
+	}
+	sent := strings.Split(log, "<--- Transmitting SIP request")[1:]
+	if len(sent) < 2 {
+		t.Fatalf("the log has %d requests Asterisk sent", len(sent))
+	}
+	for _, s := range sent {
+		request, _, _ := strings.Cut(s, "<--- ")
+		for _, name := range []string{"\nCall-Info:", "\nAlert-Info:", "\nAnswer-Mode:", "\nPriv-Answer-Mode:", "\nP-Auto-Answer:", "answer-after", "auto-answer"} {
+			if strings.Contains(request, name) {
+				t.Errorf("Asterisk sent %q in:\n%s", name, request)
+			}
+		}
+	}
 }
