@@ -40,7 +40,10 @@
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="NeoPBX">
-        <Files Include="$(var.Build)\**" />
+        <Files Include="$(var.Build)\**">
+          <!-- The runner's own test program stays out -->
+          <Exclude Files="$(var.Build)\desktop_sound_test.exe" />
+        </Files>
         <!-- Which package this is, for the updater. -->
         <Component Id="PackageKind" Guid="E3806085-3AD0-498F-A72A-C60A3048A422">
           <File Id="PackageKind" Source="$(var.Kind)\package-kind" Name="package-kind" KeyPath="yes" />

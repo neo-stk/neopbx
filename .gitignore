@@ -74,3 +74,4 @@ neopbx-server/console/static/files/.embedfs-times.json
 
 # Python bytecode of the CI scripts
 __pycache__/
+neopbx-server/cmd/neopbx-fax-printer/*.syso

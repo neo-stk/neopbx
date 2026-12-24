@@ -25,7 +25,7 @@ if [ ! -f "$build/neopbx.exe" ]; then
   exit 1
 fi
 # The fax printer program of this commit next to the app (docs/desktop-fax.md)
-bash tool/fax_printer.sh "$build" windows
+NEOPBX_VERSION="$version" bash tool/fax_printer.sh "$build" windows
 out="$PWD/build/packages"
 mkdir -p "$out"
 work="$(mktemp -d)"
