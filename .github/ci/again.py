@@ -21,9 +21,9 @@ In CI the first try of the Go tests keeps its temporary files in memory
 (memory_folder): SQLite waits for the disk at every commit, which was most of
 what many packages took. The second try uses the disk.
 
-A test that guards emergency calls, permissions, hidden numbers or the consent
-to a recording is repeated like the others, but its first failure is listed
-with its log.
+A test that guards emergency calls, permissions, hidden numbers, the consent to
+a recording or whose certificates are trusted is repeated like the others, but
+its first failure is listed with its log.
 """
 
 import atexit
@@ -36,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 
@@ -50,6 +51,9 @@ GUARDS = re.compile(
 )
 BROWSER_GUARDS = re.compile(
     r"emergency|112|permission|not allowed|no access|role|hidden|withh|anonym|consent|recording notice", re.I)
+# The names of commands. "authority" is the native engine's test that a
+# certificate of an authority the system does not know is refused
+COMMAND_GUARDS = re.compile(r"emergency|authority", re.I)
 GUARD_PACKAGES = ("console/access", "auth", "engine/hiddencases")
 LOG_LIMIT = 6000
 # A package or a job that used this share of its time limit is reported
@@ -568,15 +572,35 @@ def run_browser(args, reset=None):
 
 
 def run_command(name, command):
-    for i in (1, 2):
-        code = subprocess.call(command)
-        if i == 2 or code:
-            if i == 2:
-                record("command", name, code == 0, guard="emergency" in name.lower())
-                return code
-            print("::warning::%s failed with %d; the second try" % (name, code), flush=True)
-        else:
-            return 0
+    code, log = shown(command)
+    if code == 0:
+        return 0
+    print("::warning::%s failed with %d; the second try" % (name, code), flush=True)
+    code = subprocess.call(command)
+    record("command", name, code == 0, log, bool(COMMAND_GUARDS.search(name)))
+    return code
+
+
+def shown(command):
+    """Runs a command, shows what it prints as it comes, and returns its exit
+    code and the end of its output."""
+    p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    end = bytearray()
+
+    def read():
+        while data := p.stdout.read1(65536):
+            sys.stdout.buffer.write(data)
+            sys.stdout.buffer.flush()
+            end.extend(data)
+            del end[:-4 * LOG_LIMIT]
+
+    sys.stdout.flush()
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    code = p.wait()
+    # A process the command left behind can hold the pipe open
+    reader.join(5)
+    return code, bytes(end).decode("utf-8", "replace")
 
 
 def main(argv):
