@@ -514,8 +514,9 @@ test.describe('call flows as the owner', () => {
 		await openFlow(page, 'Order line');
 		await page.getByRole('button', { name: 'Try it' }).click();
 		const tryIt = panel(page, 'Try it');
+		const heard = tryIt.getByRole('list', { name: 'What the caller hears' });
 		await expect(
-			tryIt.getByText('“Please enter the number on your keypad, then press the hash key.”')
+			heard.getByText('“Please enter the number on your keypad, then press the hash key.”')
 		).toBeVisible();
 		const here = flow(page).locator('.is-here');
 		await expect(here).toContainText('Ask for 4 to 10 digits');
@@ -523,12 +524,12 @@ test.describe('call flows as the owner', () => {
 		const req = nextRequest(page, 'POST', /\/api\/call-flows\/\d+\/test$/);
 		await tryIt.getByRole('button', { name: '#', exact: true }).click();
 		expect((bodyOf(await req).script as { inputs: string[] }).inputs).toEqual(['4711#']);
-		await expect(tryIt.getByText('Presses 4711#')).toBeVisible();
+		await expect(heard.getByText('Presses 4711#')).toBeVisible();
 		// The shop's answer is asked once the call is at the request
 		await expect(here).toContainText('Ask shop.example');
 		await tryIt.getByRole('textbox', { name: /^Answer to/ }).fill('{"state":"shipped"}');
 		await tryIt.getByRole('button', { name: 'Send this answer' }).click();
-		await expect(tryIt.getByText('“Your order has been shipped and is on its way to you.”')).toBeVisible();
+		await expect(heard.getByText('“Your order has been shipped and is on its way to you.”')).toBeVisible();
 		await expect(tryIt.getByText('Ended the call')).toBeVisible();
 		await expect(flow(page).locator('.is-passed')).toHaveCount(6);
 		await expectNoAxeViolations(page);
