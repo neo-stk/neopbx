@@ -1,12 +1,16 @@
 package fax
 
 import (
+	"bytes"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
 )
 
 // A computer's printer: the computer gets the fax with its report, an answer
@@ -46,7 +50,7 @@ func TestAFaxIsPrintedThroughAComputer(t *testing.T) {
 		if len(first) != 1 || len(second) != 1 || first[0] != second[0] || first[0].Printer != "HP_Office" {
 			t.Fatalf("the work: %v, then %v", first, second)
 		}
-		job, _ := parseID(first[0].ID)
+		job := first[0].ID
 		if _, err := f.s.ComputerDocument(f.ctx, "0123456789abcdef0123456789abcdef", f.jana, job); !errors.Is(err, ErrComputerNotFound) {
 			t.Errorf("another account got the document: %v", err)
 		}
@@ -87,12 +91,113 @@ func TestAComputersReportIsChecked(t *testing.T) {
 	}
 	for name, change := range map[string]func(c *Computer){
 		"another id": func(c *Computer) { c.ID = "../x" }, "two of a name": func(c *Computer) { c.Printers = append(c.Printers, c.Printers[0]) },
-		"its own words":         func(c *Computer) { c.Jobs = []ComputerJob{{ID: "1", State: PrintPrinting, Reason: "<b>hi</b>"}} },
-		"a state of the server": func(c *Computer) { c.Jobs = []ComputerJob{{ID: "1", State: PrintWaiting}} },
+		"a number alone": func(c *Computer) { c.Jobs = []ComputerJob{{ID: "1", State: PrintPrinted}} },
+		"its own words": func(c *Computer) {
+			c.Jobs = []ComputerJob{{ID: "1-0123456789ab", State: PrintPrinting, Reason: "<b>hi</b>"}}
+		},
+		"a state of the server": func(c *Computer) { c.Jobs = []ComputerJob{{ID: "1-0123456789ab", State: PrintWaiting}} },
 	} {
 		c := good
 		if change(&c); c.check() {
 			t.Errorf("%s is taken", name)
 		}
+	}
+}
+
+const frontDesk = "0123456789abcdef0123456789abcdef"
+
+// offer is a report of a computer with one printer.
+func (f *printing) offer(account int64, departments []int64, jobs ...ComputerJob) []ComputerWork {
+	f.t.Helper()
+	work, err := f.s.ReportComputer(f.ctx, Computer{ID: frontDesk, Name: "Front desk", AccountID: account, Departments: departments,
+		Printers: []ComputerPrinter{{Name: "HP_Office", Label: "HP Office"}}, Jobs: jobs}, func(*store.Tx, []string) error { return nil })
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return work
+}
+
+// throughComputer makes the box print on a computer of clara.
+func (f *printing) throughComputer(departments []int64) (clara int64) {
+	f.t.Helper()
+	clara = f.account("clara", "clara@fernhill.example", f.main)
+	f.offer(clara, departments)
+	b := f.box
+	b.PrinterID = new(int64)
+	if err := f.db.QueryRow(f.ctx, `SELECT id FROM fax_printers WHERE computer_id = ?`, frontDesk).Scan(b.PrinterID); err != nil {
+		f.t.Fatal(err)
+	}
+	f.tx(func(tx *store.Tx) error { return UpdateBox(f.ctx, tx, b, f.now) })
+	return clara
+}
+
+// Whoever goes to another company, or administers the server no more, gets no
+// further fax of the boxes that printed on their computer.
+func TestAComputerWhosePersonMayServeTheBoxNoMore(t *testing.T) {
+	for name, administrator := range map[string]bool{"another company": false, "no administrator any more": true} {
+		t.Run(name, func(t *testing.T) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+				f := newPrinting(t, db)
+				before := []int64{f.main}
+				if administrator {
+					before = nil
+				}
+				other := []int64{0}
+				f.tx(func(tx *store.Tx) error {
+					var err error
+					other[0], err = tx.Insert(f.ctx, `INSERT INTO departments (name, created_at, updated_at) VALUES ('Birch & Co', ?, ?)`, store.TimeValue(f.now), store.TimeValue(f.now))
+					return errors.Join(err, access.SetMultiCompany(f.ctx, tx, true))
+				})
+				clara := f.throughComputer(before)
+				f.arrives()
+				if work := f.offer(clara, before); len(work) != 1 {
+					t.Fatalf("the box's fax: %v", work)
+				}
+				waits := f.arrives()
+				if work := f.offer(clara, other); len(work) != 0 {
+					t.Errorf("still got %v", work)
+				}
+				f.want(waits.ID, PrintFailed, PrintBoxChanged, 0)
+				if b, err := GetBox(f.ctx, db, f.box.ID); err != nil || b.PrinterID != nil {
+					t.Errorf("the box still prints there: %v %v", b.PrinterID, err)
+				}
+			})
+		})
+	}
+}
+
+// The number of a print comes again after a restored backup; what the computer
+// printed under it before is not this fax.
+func TestAReportAboutAnotherPrintWithTheSameNumber(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	clara := f.throughComputer(nil)
+	x := f.arrives()
+	work := f.offer(clara, nil)
+	id, token, ok := parseJob(work[0].ID)
+	if !ok || token == "ba9876543210" {
+		t.Fatal(work[0].ID)
+	}
+	if again := f.offer(clara, nil, ComputerJob{ID: idText(id) + "-ba9876543210", State: PrintPrinted}); len(again) != 1 {
+		t.Errorf("the fax is not handed out: %v", again)
+	}
+	f.want(x.ID, PrintSending, "", 0)
+}
+
+// A document of another writer, as of a fax taken back from a copy, reaches the
+// computer as one it reads.
+func TestAComputerReadsEveryDocument(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.s.o.Rasterizer = fakePDF{}
+	clara := f.throughComputer(nil)
+	x := f.arrives()
+	if err := os.WriteFile(f.s.document(x.file), []byte("%PDF-1.4 %pages=1"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	pdf, err := f.s.ComputerDocument(f.ctx, frontDesk, clara, f.offer(clara, nil)[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pages, err := document.OpenPDF(bytes.NewReader(pdf), int64(len(pdf)), document.ReceiveLimits); err != nil || pages.Len() != 1 {
+		t.Errorf("the computer reads %v, %v", pages, err)
 	}
 }

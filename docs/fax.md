@@ -1031,7 +1031,9 @@ The protocol is one request, `PUT /api/fax/computers/{computer}`, once a minute 
 
 The program writes the job into a journal in the app's folder before the computer's print system gets it
 (`faxprinter/local.go`). A job that comes again is followed there and never printed twice, also after the app
-or the computer stopped in the middle. The computer's id lives beside the journal: a computer without its journal is
+or the computer stopped in the middle, or two programs run at once. The job's id has a random part, since another
+phone system, or this one after a restore, gives the number again. Three tries that end the program end the job.
+The computer's id lives beside the journal: a computer without its journal is
 a new one, and what the old one had ends as `unsure`. On Linux and macOS the program prints through CUPS with
 the client the server uses (`faxprinter/local_cups.go`), on Windows it draws the pages with GDI into the print
 spooler (`faxprinter/local_windows.go`). It offers neither NeoPBX Fax itself nor printers that write files.

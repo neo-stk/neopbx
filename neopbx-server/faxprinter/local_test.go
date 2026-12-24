@@ -5,10 +5,13 @@ package faxprinter
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"net"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,8 +24,20 @@ import (
 func localOn(t *testing.T, dir string) (*Local, *ipptest.Printer) {
 	t.Helper()
 	p := ipptest.New(t, false)
-	p.Handler = func(_ http.ResponseWriter, r *http.Request) bool {
-		r.URL.Path = strings.Replace(r.URL.Path, "/printers/office", "/ipp/print", 1)
+	p.Handler = func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path == "/" { // CUPS-Get-Printers
+			raw, _ := io.ReadAll(r.Body)
+			m, _ := ipp.Decode(raw)
+			out := &ipp.Message{Major: 2, RequestID: m.RequestID, Groups: []ipp.Group{{Tag: ipp.TagOperation, Attrs: []ipp.Attr{
+				ipp.ACharset("attributes-charset", "utf-8"), ipp.ALang("attributes-natural-language", "en")}}}}
+			for _, name := range []string{"office", "NeoPBX_Fax"} {
+				out.Groups = append(out.Groups, ipp.Group{Tag: ipp.TagPrinter, Attrs: []ipp.Attr{ipp.AName("printer-name", name)}})
+			}
+			w.Header().Set("Content-Type", "application/ipp")
+			_, _ = w.Write(ipp.Encode(out))
+			return true
+		}
+		r.URL.Path = strings.Replace(strings.Replace(r.URL.Path, "/printers/office", "/ipp/print", 1), "/printers/NeoPBX_Fax", "/ipp/print", 1)
 		return false
 	}
 	dial := func(ctx context.Context) (net.Conn, error) {
@@ -52,7 +67,7 @@ func printLocal(t *testing.T, l *Local, d time.Duration) []LocalState {
 	ctx, cancel := context.WithTimeout(context.Background(), d)
 	defer cancel()
 	var got []LocalState
-	_ = l.Print(ctx, LocalJob{ID: "7", Printer: "office", Copies: 1, PDF: faxPDF(t)}, func(s LocalState) { got = append(got, s) })
+	_ = l.Print(ctx, LocalJob{ID: "7-0123456789ab", Printer: "office", Copies: 1, PDF: faxPDF(t)}, func(s LocalState) { got = append(got, s) })
 	return got
 }
 
@@ -127,5 +142,74 @@ func TestAFaxTheComputerRefusesEnds(t *testing.T) {
 	p.Set(func(p *ipptest.Printer) { p.Refuse[ipp.OpSendDocument] = 0x0507 })
 	if got := printLocal(t, busy, 400*time.Millisecond); len(got) == 0 || got[len(got)-1].final() {
 		t.Errorf("busy: %v", got)
+	}
+}
+
+// Two phone systems number their jobs alike, and so does one after a backup was
+// restored.
+func TestAnotherFaxWithTheSameNumberIsPrinted(t *testing.T) {
+	l, p := localOn(t, t.TempDir())
+	printLocal(t, l, 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := l.Print(ctx, LocalJob{ID: "7-ba9876543210", Printer: "office", Copies: 1, PDF: faxPDF(t)}, func(LocalState) {}); err != nil || p.Count() != 2 {
+		t.Errorf("%d came out, %v", p.Count(), err)
+	}
+}
+
+// The program of an app that ended goes on beside the one the next app starts.
+func TestTwoProgramsPrintAJobOnce(t *testing.T) {
+	dir := t.TempDir()
+	l, p := localOn(t, dir)
+	p.Set(func(p *ipptest.Printer) { p.State, p.Reasons = 5, []string{"paused"} })
+	var both sync.WaitGroup
+	for _, one := range []*Local{l, {Dir: dir, system: l.system, pause: l.pause}} {
+		both.Go(func() { printLocal(t, one, 5*time.Second) })
+	}
+	time.Sleep(200 * time.Millisecond)
+	p.Set(func(p *ipptest.Printer) { p.State, p.Reasons = 3, nil })
+	if both.Wait(); p.Count() != 1 {
+		t.Errorf("%d came out", p.Count())
+	}
+}
+
+func TestAPrinterThatIsNotOfferedGetsNothing(t *testing.T) {
+	l, p := localOn(t, t.TempDir())
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	var got []LocalState
+	_ = l.Print(ctx, LocalJob{ID: "8-0123456789ab", Printer: "NeoPBX_Fax", Copies: 1, PDF: faxPDF(t)}, func(s LocalState) { got = append(got, s) })
+	if !slices.Equal(got, []LocalState{{localPrinting, "missing"}}) || len(p.Jobs) != 0 {
+		t.Errorf("%v, %d jobs", got, len(p.Jobs))
+	}
+}
+
+// endsTheProgram is a print system over which the program ends.
+type endsTheProgram struct{ given int }
+
+func (*endsTheProgram) Printers(context.Context) ([]LocalPrinter, error) {
+	return []LocalPrinter{{Name: "office"}}, nil
+}
+func (*endsTheProgram) Ready(context.Context, string) string { return "" }
+func (e *endsTheProgram) Give(context.Context, LocalJob, string, func(uint32) error) (bool, error) {
+	e.given++
+	panic(errors.New("the program ends"))
+}
+func (*endsTheProgram) Follow(context.Context, localEntry) (LocalState, bool, error) {
+	return LocalState{}, true, nil
+}
+
+func TestAFaxThatEndsTheProgramIsGivenUp(t *testing.T) {
+	dir, system := t.TempDir(), &endsTheProgram{}
+	var last LocalState
+	for range 6 {
+		func() {
+			defer func() { _ = recover() }()
+			_ = (&Local{Dir: dir, system: system, pause: time.Millisecond}).Print(context.Background(),
+				LocalJob{ID: "7-0123456789ab", Printer: "office", Copies: 1}, func(s LocalState) { last = s })
+		}()
+	}
+	if system.given != 3 || last != (LocalState{localFailed, "gave_up"}) {
+		t.Errorf("given %d times, then %v", system.given, last)
 	}
 }

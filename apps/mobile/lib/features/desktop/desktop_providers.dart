@@ -45,7 +45,7 @@ class DesktopSettings {
     this.faxPrinter = true,
     this.faxBackground = true,
     this.faxPreviewReady = true,
-    this.paperPrinters = false,
+    this.paperPrinters,
     this.startAtSignIn = false,
     this.edge = DockEdge.right,
     this.askBeforeStripCall = false,
@@ -67,8 +67,9 @@ class DesktopSettings {
   /// it holds about 100 MB while the printer runs (on by default).
   final bool faxPreviewReady;
 
-  /// This computer's printers print the faxes of the phone system.
-  final bool paperPrinters;
+  /// The phone system whose faxes this computer's printers print; null for none. Another one the person
+  /// signs in to gets nothing of them until they turn it on there.
+  final String? paperPrinters;
 
   /// The app starts hidden when the person signs in to the computer.
   final bool startAtSignIn;
@@ -98,7 +99,7 @@ class DesktopSettings {
     bool? faxPrinter,
     bool? faxBackground,
     bool? faxPreviewReady,
-    bool? paperPrinters,
+    String? Function()? paperPrinters,
     bool? startAtSignIn,
     DockEdge? edge,
     bool? askBeforeStripCall,
@@ -111,7 +112,7 @@ class DesktopSettings {
     faxPrinter: faxPrinter ?? this.faxPrinter,
     faxBackground: faxBackground ?? this.faxBackground,
     faxPreviewReady: faxPreviewReady ?? this.faxPreviewReady,
-    paperPrinters: paperPrinters ?? this.paperPrinters,
+    paperPrinters: paperPrinters == null ? this.paperPrinters : paperPrinters(),
     startAtSignIn: startAtSignIn ?? this.startAtSignIn,
     edge: edge ?? this.edge,
     askBeforeStripCall: askBeforeStripCall ?? this.askBeforeStripCall,
@@ -163,7 +164,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     final faxPrinter = await prefs.getString(_faxPrinterKey) != 'false';
     final faxBackground = await prefs.getString(_faxBackgroundKey) != 'false';
     final faxPreviewReady = await prefs.getString(_faxPreviewReadyKey) != 'false';
-    final paperPrinters = await prefs.getString(_paperPrintersKey) == 'true';
+    final paperPrinters = await prefs.getString(_paperPrintersKey);
     final edge = await prefs.getString(_edgeKey) == 'left' ? DockEdge.left : DockEdge.right;
     final ask = await prefs.getString(_askKey) == 'true';
     final dock = await prefs.getString(_dockKey) == 'true';
@@ -291,10 +292,11 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     state = AsyncData(current.copyWith(faxPreviewReady: on));
   }
 
-  Future<void> setPaperPrinters(bool on) async {
+  Future<void> setPaperPrinters(String? system) async {
     final current = await future;
-    await ref.read(preferencesProvider).setString(_paperPrintersKey, '$on');
-    state = AsyncData(current.copyWith(paperPrinters: on));
+    final prefs = ref.read(preferencesProvider);
+    system == null ? await prefs.remove(_paperPrintersKey) : await prefs.setString(_paperPrintersKey, system);
+    state = AsyncData(current.copyWith(paperPrinters: () => system));
   }
 
   Future<void> setEdge(DockEdge edge) async {

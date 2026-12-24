@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,7 +34,8 @@ type LocalPrinter struct {
 
 // LocalJob is a fax to print.
 type LocalJob struct {
-	// ID is the server's.
+	// ID is the server's: its number and a part no other server and no restored
+	// one gives again.
 	ID       string
 	Printer  string
 	Copies   int
@@ -69,6 +71,10 @@ type localEntry struct {
 	At  time.Time `json:"at"`
 	// Taken: the print system has the document for certain.
 	Taken bool `json:"taken"`
+	// Waits: nothing of it is with the print system. Tries counts how often it
+	// was given, also when the program ended over it.
+	Waits bool `json:"waits,omitempty"`
+	Tries int  `json:"tries,omitempty"`
 	// End is how it ended, nil while it goes on.
 	End *LocalState `json:"end,omitempty"`
 }
@@ -99,7 +105,7 @@ func NewLocal(dir string) *Local {
 
 func (l *Local) folder() string { return filepath.Join(l.Dir, "paper") }
 
-var reLocalJob = regexp.MustCompile(`^[0-9]{1,19}$`)
+var reLocalJob = regexp.MustCompile(`^[0-9]{1,19}-[0-9a-f]{12}$`)
 
 func (l *Local) entryFile(id string) string { return filepath.Join(l.folder(), id+".json") }
 
@@ -163,7 +169,7 @@ func (l *Local) Offer(ctx context.Context) (id, name string, printers []LocalPri
 	}
 	entries, _ := os.ReadDir(l.folder())
 	for _, e := range entries {
-		if info, err := e.Info(); err == nil && strings.HasSuffix(e.Name(), ".json") && time.Since(info.ModTime()) > localKeep {
+		if info, err := e.Info(); err == nil && (strings.HasSuffix(e.Name(), ".json") || strings.HasSuffix(e.Name(), ".lock")) && time.Since(info.ModTime()) > localKeep {
 			_ = os.Remove(filepath.Join(l.folder(), e.Name()))
 		}
 	}
@@ -173,8 +179,17 @@ func (l *Local) Offer(ctx context.Context) (id, name string, printers []LocalPri
 	return id, name, printers, err
 }
 
-// localRefusals is how often a print system may refuse a fax.
-const localRefusals = 3
+// localTries is how often a fax is given to the print system that refuses it, or
+// that ends the program.
+const localTries = 3
+
+// offers reports whether this computer offers a printer. The server names only
+// what the computer offered; another name could be the printer that sends faxes,
+// one that writes files, or one on a computer elsewhere.
+func (l *Local) offers(ctx context.Context, printer string) (bool, error) {
+	list, err := l.system.Printers(ctx)
+	return slices.ContainsFunc(list, func(p LocalPrinter) bool { return p.Name == printer }), err
+}
 
 // refusedLocally reports a refusal of this fax and no trouble with the printer.
 func refusedLocally(err error) bool {
@@ -209,7 +224,23 @@ func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) 
 			return nil
 		}
 	}
-	refusals := 0
+	if err := os.MkdirAll(l.folder(), 0o700); err != nil {
+		return err
+	}
+	for {
+		// A program of an app that ended may still be at it
+		lock, err := lockFile(filepath.Join(l.folder(), j.ID+".lock"))
+		if err != nil {
+			return err
+		}
+		if lock != nil {
+			defer lock.Close()
+			break
+		}
+		if err := wait(l.pause); err != nil {
+			return err
+		}
+	}
 	for {
 		e, there, err := l.read(j.ID)
 		if err != nil {
@@ -219,15 +250,25 @@ func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) 
 			tell(*e.End)
 			return nil
 		}
-		if !there {
-			if reason := l.system.Ready(ctx, j.Printer); reason != "" {
+		if !there || e.Waits {
+			if e.Tries >= localTries {
+				return end(e, LocalState{localFailed, "gave_up"})
+			}
+			offered, err := l.offers(ctx, j.Printer)
+			reason := "stopped"
+			if err == nil && !offered {
+				reason = "missing"
+			} else if err == nil {
+				reason = l.system.Ready(ctx, j.Printer)
+			}
+			if reason != "" {
 				tell(LocalState{localPrinting, reason})
 				if err := wait(10 * l.pause); err != nil {
 					return err
 				}
 				continue
 			}
-			e = localEntry{Printer: j.Printer, Name: "NeoPBX fax " + j.ID, At: time.Now().UTC()}
+			e = localEntry{Printer: j.Printer, Name: "NeoPBX fax " + j.ID, At: time.Now().UTC(), Tries: e.Tries + 1}
 			if err := l.write(j.ID, e); err != nil {
 				return err
 			}
@@ -244,13 +285,14 @@ func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) 
 			case again:
 				// Nothing of it was printed: it starts anew, unless the print
 				// system refuses this fax each time, which holds up the next one
-				if refusedLocally(err) {
-					if refusals++; refusals == localRefusals {
-						return end(e, LocalState{localFailed, "gave_up"})
-					}
+				if !refusedLocally(err) {
+					e.Tries--
 				}
-				if err := os.Remove(l.entryFile(j.ID)); err != nil {
+				if err := l.write(j.ID, localEntry{Waits: true, Tries: e.Tries}); err != nil {
 					return err
+				}
+				if e.Tries >= localTries {
+					continue
 				}
 				tell(LocalState{localPrinting, "busy"})
 				if err := wait(10 * l.pause); err != nil {
@@ -266,7 +308,7 @@ func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) 
 		case err != nil:
 			tell(LocalState{localPrinting, "stopped"})
 		case nothing:
-			if err := os.Remove(l.entryFile(j.ID)); err != nil {
+			if err := l.write(j.ID, localEntry{Waits: true, Tries: e.Tries}); err != nil {
 				return err
 			}
 			continue
@@ -281,7 +323,10 @@ func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) 
 	}
 }
 
+// localLimits are the server's for a document to print: a fax with its cover.
+var localLimits = document.Limits{MaxPages: 400, MaxPagePixels: document.ReceiveLimits.MaxPagePixels}
+
 // localPages are the pages of a job, read one at a time.
 func localPages(j LocalJob) (document.Pages, error) {
-	return document.OpenPDF(bytes.NewReader(j.PDF), int64(len(j.PDF)), document.ReceiveLimits)
+	return document.OpenPDF(bytes.NewReader(j.PDF), int64(len(j.PDF)), localLimits)
 }

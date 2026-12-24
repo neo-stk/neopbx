@@ -14,6 +14,11 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
 )
 
+// intoAFile offers the printer that writes files too, which the tests print on.
+type intoAFile struct{ localWindows }
+
+func (w intoAFile) Printers(context.Context) ([]LocalPrinter, error) { return w.list(printerEnumLocal) }
+
 // A fax goes through the Windows print system onto paper: here into a file,
 // with the driver every Windows has.
 func TestWindowsPrintsAFax(t *testing.T) {
@@ -44,11 +49,11 @@ func TestWindowsPrintsAFax(t *testing.T) {
 	if err := pdf.Close("Fax", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
-	l := &Local{Dir: t.TempDir(), system: w, pause: 200 * time.Millisecond}
+	l := &Local{Dir: t.TempDir(), system: intoAFile{w}, pause: 200 * time.Millisecond}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	var got []LocalState
-	if err := l.Print(ctx, LocalJob{ID: "9", Printer: printer, Copies: 1, PDF: fax.Bytes()}, func(s LocalState) { got = append(got, s) }); err != nil {
+	if err := l.Print(ctx, LocalJob{ID: "9-0123456789ab", Printer: printer, Copies: 1, PDF: fax.Bytes()}, func(s LocalState) { got = append(got, s) }); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) == 0 || got[len(got)-1].State != localPrinted {

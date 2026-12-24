@@ -303,12 +303,16 @@ func (h *handlers) reportComputer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g := authn.Grants(r)
-	dept, err := fax.ComputerDepartment(r.Context(), h.d.Store, g.HasSystem("server.config"), g.Scope("fax.edit"))
+	depts, err := fax.ComputerDepartments(r.Context(), h.d.Store, g.HasSystem("server.config"), g.Scope("fax.edit"))
 	if err != nil {
 		routeutil.Internal(w, r, "report computer", err)
 		return
 	}
-	work, err := h.s.ReportComputer(r.Context(), fax.Computer{ID: r.PathValue("computer"), Name: in.Name, AccountID: accountID(r), DepartmentID: dept,
+	var dept int64 // that a new printer is for
+	if len(depts) > 0 {
+		dept = depts[0]
+	}
+	work, err := h.s.ReportComputer(r.Context(), fax.Computer{ID: r.PathValue("computer"), Name: in.Name, AccountID: accountID(r), Departments: depts,
 		Printers: in.Printers, Jobs: in.Jobs}, func(tx *store.Tx, names []string) error {
 		return audit(r, tx, auditlog.Entry{Action: "fax_printer.computer_offered", TargetType: "fax_printer", TargetID: "", DepartmentID: dept,
 			Details: map[string]any{"computer": in.Name, "printers": names}})
@@ -340,12 +344,7 @@ func (h *handlers) computerDocument(w http.ResponseWriter, r *http.Request) {
 	if !offersPrinters(w, r) {
 		return
 	}
-	job, ok := routeutil.ParseID(r.PathValue("job"))
-	if !ok {
-		fail(w, r, "", fax.ErrComputerNotFound)
-		return
-	}
-	data, err := h.s.ComputerDocument(r.Context(), r.PathValue("computer"), accountID(r), job)
+	data, err := h.s.ComputerDocument(r.Context(), r.PathValue("computer"), accountID(r), r.PathValue("job"))
 	if err != nil {
 		fail(w, r, "computer document", err)
 		return

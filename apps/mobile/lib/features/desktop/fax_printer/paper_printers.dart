@@ -83,32 +83,54 @@ class LocalPaperProgram implements PaperProgram {
   }
 
   @override
-  Stream<PaperState> print(PaperWork work, Uint8List pdf) async* {
-    final process = await Process.start(program, [
-      'paper-print',
-      '--dir',
-      directory,
-      '--job',
-      work.id,
-      '--printer',
-      work.printer,
-      '--copies',
-      '${work.copies}',
-      if (work.twoSided) '--two-sided',
-    ]);
-    unawaited(process.stderr.drain<void>());
-    process.stdin.add(pdf);
-    // A program that ended early closes the pipe: its exit says so
-    unawaited(process.stdin.close().then<void>((_) {}, onError: (Object _) {}));
-    try {
-      await for (final line in process.stdout.transform(utf8.decoder).transform(const LineSplitter())) {
-        final j = jsonDecode(line) as Map<String, Object?>;
-        yield PaperState(j['state'] as String? ?? '', j['reason'] as String? ?? '');
+  Stream<PaperState> print(PaperWork work, Uint8List pdf) {
+    Process? process;
+    var ended = false;
+    late final StreamController<PaperState> out;
+    Future<void> run() async {
+      try {
+        final p = process = await Process.start(program, [
+          'paper-print',
+          '--dir',
+          directory,
+          '--job',
+          work.id,
+          '--printer',
+          work.printer,
+          '--copies',
+          '${work.copies}',
+          if (work.twoSided) '--two-sided',
+        ]);
+        if (ended) {
+          p.kill();
+          return;
+        }
+        unawaited(p.stderr.drain<void>());
+        p.stdin.add(pdf);
+        // A program that ended early closes the pipe: its exit says so
+        unawaited(p.stdin.close().then<void>((_) {}, onError: (Object _) {}));
+        await for (final line in p.stdout.transform(utf8.decoder).transform(const LineSplitter())) {
+          if (ended) return;
+          final j = jsonDecode(line) as Map<String, Object?>;
+          out.add(PaperState(j['state'] as String? ?? '', j['reason'] as String? ?? ''));
+        }
+      } on Object catch (e) {
+        if (!ended) out.addError(e);
+      } finally {
+        if (!ended) unawaited(out.close());
       }
-    } finally {
-      // Ending it prints nothing twice: what it gave away stands in its journal
-      process.kill();
     }
+
+    out = StreamController<PaperState>(
+      onListen: () => unawaited(run()),
+      onCancel: () {
+        // Also while it waits for the printer and says nothing. Ending it prints nothing twice: what it gave
+        // away stands in its journal
+        ended = true;
+        process?.kill();
+      },
+    );
+    return out.stream;
   }
 }
 
@@ -125,6 +147,9 @@ final paperProgramProvider = Provider<PaperProgram?>((ref) {
 
 /// The phone system's side.
 abstract interface class PaperServer {
+  /// Which phone system it is.
+  String get system;
+
   /// Whether the person may offer this computer's printers.
   Future<bool> allowed();
 
@@ -134,8 +159,10 @@ abstract interface class PaperServer {
 }
 
 class ApiPaperServer implements PaperServer {
-  ApiPaperServer(this._api);
+  ApiPaperServer(this.system, this._api);
 
+  @override
+  final String system;
   final api.NeoPbxApi _api;
 
   @override
@@ -185,7 +212,7 @@ final paperServerProvider = FutureProvider<PaperServer?>((ref) async {
   final id = systems.activeId;
   if (id == null) return null;
   final connection = await ref.watch(connectionProvider(id).future);
-  return connection == null ? null : ApiPaperServer(connection.api);
+  return connection == null ? null : ApiPaperServer(id, connection.api);
 });
 
 /// Whether the switch shows: for who changes the fax settings or edits boxes.
@@ -195,7 +222,7 @@ final paperAllowedProvider = FutureProvider<bool>((ref) async {
   return server != null && await server.allowed();
 });
 
-/// Whether the computer's printers could be read; null while it is off.
+/// Whether the computer's printers could be read; null while they print nothing for this phone system.
 final paperPrintersProvider = NotifierProvider<PaperPrinters, bool?>(PaperPrinters.new);
 
 class PaperPrinters extends Notifier<bool?> {
@@ -203,6 +230,7 @@ class PaperPrinters extends Notifier<bool?> {
 
   final _jobs = <String, PaperState>{};
   final _running = <String>{};
+  final _ends = <String, void Function()>{};
   Timer? _timer;
   bool _busy = false;
   bool _again = false;
@@ -210,10 +238,13 @@ class PaperPrinters extends Notifier<bool?> {
 
   @override
   bool? build() {
-    final on = ref.watch(desktopSettingsProvider.select((s) => s.value?.paperPrinters ?? false));
+    final system = ref.watch(desktopSettingsProvider.select((s) => s.value?.paperPrinters));
+    final before = _server?.system;
     _server = ref.watch(paperServerProvider).value;
+    final on = system != null && system == _server?.system;
+    if (!on || before != system) _endAll();
     ref.onDispose(() => _timer?.cancel());
-    if (!on || _server == null) return null;
+    if (!on) return null;
     ref.listen(liveEventMessagesProvider, (_, next) {
       final m = next.value;
       if (m != null && (m.type == 'fax.print_waiting' || m.type == 'resync')) unawaited(report());
@@ -223,7 +254,20 @@ class PaperPrinters extends Notifier<bool?> {
     return true;
   }
 
-  bool get _on => ref.mounted && (ref.read(desktopSettingsProvider).value?.paperPrinters ?? false);
+  bool get _on {
+    if (!ref.mounted) return false;
+    final system = ref.read(desktopSettingsProvider).value?.paperPrinters;
+    return system != null && system == _server?.system;
+  }
+
+  /// Ends what this computer still prints for a phone system it prints for no more: a fax that waits for the
+  /// printer would come out whenever the printer is back.
+  void _endAll() {
+    for (final end in [..._ends.values]) {
+      end();
+    }
+    _jobs.clear();
+  }
 
   /// Tells the phone system about this computer and prints what it answers.
   Future<void> report() async {
@@ -261,7 +305,7 @@ class PaperPrinters extends Notifier<bool?> {
     } on Object {
       return; // the next minute tries again, and the server counts it as off meanwhile
     }
-    if (!_on) return;
+    if (!_on || !identical(server, _server)) return;
     state = true;
     // The server has their end: it asks for them no more
     for (final e in told.entries) {
@@ -275,17 +319,34 @@ class PaperPrinters extends Notifier<bool?> {
   Future<void> _print(PaperServer server, PaperProgram program, String computer, PaperWork w) async {
     try {
       final pdf = await server.document(computer, w.id);
-      await for (final s in program.print(w, pdf)) {
-        if (!ref.mounted) return;
-        _jobs[w.id] = s;
-        unawaited(report());
+      if (!_on || _server?.system != server.system) return;
+      final ended = Completer<void>();
+      late final StreamSubscription<PaperState> states;
+      void end() {
+        unawaited(states.cancel());
+        if (!ended.isCompleted) ended.complete();
       }
+
+      states = program
+          .print(w, pdf)
+          .listen(
+            (s) {
+              if (!ref.mounted) return end();
+              _jobs[w.id] = s;
+              unawaited(report());
+            },
+            onError: (Object e) => ended.isCompleted ? null : ended.completeError(e),
+            onDone: () => ended.isCompleted ? null : ended.complete(),
+          );
+      _ends[w.id] = end;
+      await ended.future;
       // The program ended without an end: the server hands the job out again
       if (!(_jobs[w.id]?.ended ?? false)) _jobs.remove(w.id);
     } on Object {
       if (!(_jobs[w.id]?.ended ?? false)) _jobs.remove(w.id);
       appLog?.log('fax_printer', {'step': 'paper', 'kind': 'print_failed'});
     } finally {
+      _ends.remove(w.id);
       _running.remove(w.id);
     }
   }
@@ -293,7 +354,8 @@ class PaperPrinters extends Notifier<bool?> {
   /// Turns it on or off; off takes the printers out of the phone system.
   Future<void> turn({required bool on}) async {
     final server = _server ?? await ref.read(paperServerProvider.future);
-    await ref.read(desktopSettingsProvider.notifier).setPaperPrinters(on);
+    if (on && server == null) return;
+    await ref.read(desktopSettingsProvider.notifier).setPaperPrinters(on ? server!.system : null);
     if (on || server == null) return;
     try {
       final offer = await ref.read(paperProgramProvider)?.printers();

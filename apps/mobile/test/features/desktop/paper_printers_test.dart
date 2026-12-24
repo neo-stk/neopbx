@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,10 @@ import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/fax_printer/paper_printers.dart';
 
 class _Server implements PaperServer {
+  _Server([this.system = 'fernhill']);
+
+  @override
+  final String system;
   final waiting = <PaperWork>[];
   final reports = <Map<String, PaperState>>[];
   final removed = <String>[];
@@ -125,4 +130,59 @@ void main() {
     await container.read(paperPrintersProvider.notifier).report();
     expect(server.reports, hasLength(before));
   });
+
+  test('another phone system hears nothing of the printers until somebody turns it on there', () async {
+    await container.read(paperPrintersProvider.notifier).turn(on: true);
+    server.waiting.add(const PaperWork(id: '7', printer: 'office'));
+    await container.read(paperPrintersProvider.notifier).report();
+    await settle();
+    var ended = false;
+    program.states['7']!.onCancel = () => ended = true;
+    server = _Server('birch');
+    container.invalidate(paperServerProvider);
+    await container.read(paperServerProvider.future);
+    await settle();
+    await container.read(paperPrintersProvider.notifier).report();
+    expect(server.reports, isEmpty);
+    expect(container.read(paperPrintersProvider), isNull);
+    expect(ended, isTrue);
+  });
+
+  test('switched off, a fax that waits here for the printer is not printed later', () async {
+    await container.read(paperPrintersProvider.notifier).turn(on: true);
+    server.waiting.add(const PaperWork(id: '7', printer: 'office'));
+    await container.read(paperPrintersProvider.notifier).report();
+    await settle();
+    var ended = false;
+    program.states['7']!.onCancel = () => ended = true;
+    program.states['7']!.add(const PaperState('printing', 'stopped'));
+    await settle();
+    await container.read(paperPrintersProvider.notifier).turn(on: false);
+    await settle();
+    expect(ended, isTrue);
+  });
+
+  // The program says nothing while it waits, and ends all the same
+  test('a program that waits is ended', () async {
+    final folder = await Directory.systemTemp.createTemp('paper');
+    addTearDown(() => folder.delete(recursive: true));
+    final script = File('${folder.path}/program')
+      ..writeAsStringSync('#!/bin/sh\necho \$\$ > "\$3/pid"\nexec sleep 30\n');
+    await Process.run('chmod', ['+x', script.path]);
+    final states = LocalPaperProgram(
+      script.path,
+      folder.path,
+    ).print(const PaperWork(id: '7', printer: 'office'), Uint8List(1)).listen((_) {});
+    final pid = File('${folder.path}/pid');
+    for (var i = 0; i < 200 && !(pid.existsSync() && pid.readAsStringSync().endsWith('\n')); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    await states.cancel();
+    var there = true;
+    for (var i = 0; i < 200 && there; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      there = (await Process.run('kill', ['-0', pid.readAsStringSync().trim()])).exitCode == 0;
+    }
+    expect(there, isFalse);
+  }, skip: Platform.isWindows);
 }
