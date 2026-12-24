@@ -144,6 +144,9 @@ type Client struct {
 	Roots *x509.CertPool
 
 	id atomic.Int32
+	// reached is the address the last connection went to; byIP names it in
+	// the request instead of the printer's name (do).
+	reached, byIP atomic.Pointer[string]
 }
 
 // PinOf names a certificate by the SHA-256 of its public key, so one the
@@ -168,6 +171,7 @@ func (c *Client) transport() *http.Transport {
 		if err != nil || neverPrinter(ap.Addr()) {
 			return ErrAddress
 		}
+		c.reached.Store(&address)
 		return nil
 	}}
 	t := &http.Transport{DialContext: dialer.DialContext, TLSHandshakeTimeout: dialTimeout, DisableKeepAlives: true,
@@ -228,7 +232,7 @@ func (c *Client) do(ctx context.Context, m *Message) (answer *Message, sent bool
 	client := &http.Client{Transport: t, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	raw := Encode(m)
 	login := ""
-	for try := 0; ; try++ {
+	for {
 		body := &countingReader{r: bytes.NewReader(raw), size: int64(len(raw))}
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.Address.url(), io.NopCloser(body))
 		if err != nil {
@@ -238,6 +242,9 @@ func (c *Client) do(ctx context.Context, m *Message) (answer *Message, sent bool
 		req.Header.Set("Content-Type", "application/ipp")
 		req.Header.Set("Accept", "application/ipp")
 		req.Header.Set("User-Agent", "NeoPBX")
+		if ip := c.byIP.Load(); ip != nil {
+			req.Host = *ip
+		}
 		if c.Address.User != "" {
 			// The printer may ask for the login before it takes the document
 			req.Header.Set("Expect", "100-continue")
@@ -249,7 +256,14 @@ func (c *Client) do(ctx context.Context, m *Message) (answer *Message, sent bool
 		if err != nil {
 			return nil, body.done.Load(), c.failure(err)
 		}
-		if res.StatusCode == http.StatusUnauthorized && try == 0 && c.Address.User != "" {
+		if ip := c.reached.Load(); res.StatusCode == http.StatusBadRequest && c.byIP.Load() == nil && ip != nil {
+			// CUPS and others answer only to names they know as their own, and
+			// always to their address
+			c.byIP.Store(ip)
+			drain(res)
+			continue
+		}
+		if res.StatusCode == http.StatusUnauthorized && login == "" && c.Address.User != "" {
 			login, err = httplogin.Answer(res.Header.Values("WWW-Authenticate"), http.MethodPost, req.URL.RequestURI(), c.Address.User, c.Address.Password)
 			drain(res)
 			if err != nil {

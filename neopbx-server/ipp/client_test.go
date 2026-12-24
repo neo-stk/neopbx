@@ -151,6 +151,24 @@ func TestALostAnswerSaysThePrinterMayHaveIt(t *testing.T) {
 	}
 }
 
+// CUPS refuses a request that names it by an alias it does not know, and takes
+// one that names its address.
+func TestAPrinterThatKnowsOnlyItsAddress(t *testing.T) {
+	p := ipptest.New(t, false)
+	p.Handler = func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.Host, "127.0.0.1:") {
+			return false
+		}
+		w.WriteHeader(http.StatusBadRequest)
+		return true
+	}
+	_, port, _ := strings.Cut(p.Address(), ":")
+	a, _, err := ipp.Find(context.Background(), "localhost:"+port, "", "")
+	if err != nil || a.Host != "localhost" {
+		t.Errorf("%+v %v", a, err)
+	}
+}
+
 func TestClean(t *testing.T) {
 	if got := ipp.Clean(" Tray 2\r\n\x1b[31m <b>empty</b>\x00 ", 40); got != "Tray 2 [31m <b>empty</b>" {
 		t.Errorf("%q", got)
