@@ -30,7 +30,9 @@ case "${1:-}" in
         for status in queued pending in_progress; do
             while read -r id; do
                 [[ "$id" =~ ^[0-9]+$ ]] || continue
-                if run gh run cancel "$id" -R "$repo"; then
+                # --force: a plain cancel leaves "CI passed", which always runs,
+                # in the queue, and GitHub starts a run again only once it ended
+                if run gh run cancel --force "$id" -R "$repo"; then
                     ids+=("$id")
                 else
                     echo "::warning::Run $id could not be cancelled"
