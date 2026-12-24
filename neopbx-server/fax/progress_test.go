@@ -448,10 +448,15 @@ func TestARunningFaxIsSentToTheSocketAtMostOnceASecond(t *testing.T) {
 	})
 }
 
-// fakeSessions says which files Asterisk still runs a fax on.
-type fakeSessions map[string]bool
+// fakeSessions are the faxes Asterisk still runs, by file.
+type fakeSessions map[string]*engine.FaxSessionState
 
-func (s fakeSessions) FaxRunning(ctx context.Context, file string) (bool, error) { return s[file], nil }
+func (s fakeSessions) FaxState(ctx context.Context, file string) (engine.FaxSessionState, bool, error) {
+	if st := s[file]; st != nil {
+		return *st, true, nil
+	}
+	return engine.FaxSessionState{}, false, nil
+}
 
 func TestARestartFinishesFaxesWhoseCallEndedAndWaitsForTheOthers(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
@@ -480,7 +485,7 @@ func TestARestartFinishesFaxesWhoseCallEndedAndWaitsForTheOthers(t *testing.T) {
 		sendFile := filepath.Join(f.s.folder(running.file), tifName)
 		f.now = f.now.Add(time.Minute)
 		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: func() time.Time { return f.now },
-			Sessions: fakeSessions{sendFile: true}})
+			Sessions: fakeSessions{sendFile: {}}})
 		_ = f.s.Reload(f.ctx)
 		f.s.Attach(&fakeSender{})
 		f.s.runStart = f.now

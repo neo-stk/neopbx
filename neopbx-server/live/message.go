@@ -11,6 +11,7 @@ package live
 import (
 	"encoding/json"
 	"strconv"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -346,15 +347,23 @@ type CallFax struct {
 	PageCount int  `json:"page_count"`
 	RateBPS   int  `json:"rate_bps"`
 	T38       bool `json:"t38"`
+	// How far the page is when the answer or message is made, how long it
+	// takes in all and how long the fax still takes, as Fax has them.
+	PageElapsedMS  int64 `json:"page_elapsed_ms"`
+	PageEstimateMS int64 `json:"page_estimate_ms"`
+	LeftMS         int64 `json:"left_ms"`
 }
 
-// CallFaxOf is a fax call's fax from the engine's, nil for a voice call.
+// CallFaxOf is a fax call's fax from the engine's, nil for a voice
+// call.
 func CallFaxOf(f *engine.FaxCall) *CallFax {
 	if f == nil {
 		return nil
 	}
+	now := time.Now()
 	return &CallFax{BoxID: f.BoxID, Direction: f.Direction, Stage: string(f.Stage), Page: f.Page, PagesDone: f.PagesDone,
-		PageCount: f.PageCount, RateBPS: f.RateBPS, T38: f.T38}
+		PageCount: f.PageCount, RateBPS: f.RateBPS, T38: f.T38, PageElapsedMS: f.Pace.Elapsed(now).Milliseconds(),
+		PageEstimateMS: f.Pace.Page.Milliseconds(), LeftMS: f.Pace.Left(now).Milliseconds()}
 }
 
 // KindOf is the kind of a call with the engine's fax.

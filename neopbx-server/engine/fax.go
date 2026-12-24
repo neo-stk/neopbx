@@ -399,7 +399,7 @@ func (a *FaxReceive) finish(c *Call, by EndedBy) {
 	c.stopFaxPolls(a.polls)
 	a.s.read(c)
 	a.s.result.Outcome = OutcomeAnswered
-	a.s.result.PageStarted = a.s.result.Pages > 0 || c.faxPageBegan
+	a.s.result.PageStarted = a.s.result.Pages > 0 || c.faxFollow.began
 	c.closeSegment(faxSegmentResult(a.s.result))
 	c.endFax(a.s.result, a.spec.Progress)
 	a.s.settle(c)
@@ -426,7 +426,7 @@ func (a *FaxReceive) Leave(c *Call) {
 	if a.s != nil && !a.s.settled {
 		a.s.read(c)
 		a.s.result.Outcome = OutcomeAnswered
-		a.s.result.PageStarted = a.s.result.Pages > 0 || c.faxPageBegan
+		a.s.result.PageStarted = a.s.result.Pages > 0 || c.faxFollow.began
 		c.endFax(a.s.result, a.spec.Progress)
 		a.s.settle(c)
 	}
@@ -458,6 +458,10 @@ type FaxSendRequest struct {
 	// Pages its number of pages.
 	BoxID string
 	Pages int
+	// PageBits gives the size of each page once it is known, nil before:
+	// how long a page takes follows from it. It is called in the engine's
+	// loop and must not block. Optional.
+	PageBits func() []FaxPageBits
 	// CallerID is the number the fax goes out from (E.164), the fax box's;
 	// empty uses the extension's outbound caller ID. As for every call it
 	// goes out only when it is a number of the trunk.
@@ -592,7 +596,7 @@ func (e *Engine) sendFax(req FaxSendRequest) (string, error) {
 	// A fax call from its first moment: it is never recorded, and the
 	// journal counts it as a fax, also when it never connects.
 	c.markFax(req.BoxID, FaxOut)
-	c.faxCall.PageCount = req.Pages
+	c.faxCall.PageCount, c.faxPageBits = req.Pages, req.PageBits
 	c.openSegment(SegmentFax, "", "")
 	c.rec.Segments[c.segment].Target = Ref{Kind: DestinationFax, ID: req.BoxID}
 	app := &faxSend{d: d, vars: vars, req: req}

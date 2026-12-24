@@ -83134,7 +83134,10 @@
           "pages_done",
           "page_count",
           "rate_bps",
-          "t38"
+          "t38",
+          "page_elapsed_ms",
+          "page_estimate_ms",
+          "left_ms"
         ],
         "additionalProperties": false,
         "properties": {
@@ -83182,6 +83185,21 @@
           "t38": {
             "type": "boolean",
             "description": "Set once the fax runs over T.38."
+          },
+          "page_elapsed_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the page going over is under way when the answer or message is made, in milliseconds, on the scale of page_estimate_ms; 0 while no page goes over. After a change of speed the page goes on from the share it had."
+          },
+          "page_estimate_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the page going over takes in all, in milliseconds: a sent page from its size and the speed, a received one from the pages before it. An estimate: a page is over only when pages_done says so. 0 while no page goes over."
+          },
+          "left_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the fax still takes, in milliseconds, when the answer or message is made. An estimate, known for a sent fax while a page goes over; 0 when it is not known, as for every received fax, whose page count nobody knows before its end."
           }
         }
       },
@@ -96309,6 +96327,21 @@
             "type": "integer",
             "minimum": 0,
             "description": "The page going over now, 1 for the first; 0 when none does. A sent fax's page never goes past pages."
+          },
+          "page_elapsed_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the page going over is under way when the answer or message is made, in milliseconds, on the scale of page_estimate_ms; 0 while no page goes over. After a change of speed the page goes on from the share it had."
+          },
+          "page_estimate_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the page going over takes in all, in milliseconds: a sent page from its size and the speed, a received one from the pages before it. An estimate: a page is over only when pages_done says so. 0 while no page goes over."
+          },
+          "left_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the fax still takes, in milliseconds, when the answer or message is made. An estimate, known for a sent fax while a page goes over; 0 when it is not known, as for every received fax, whose page count nobody knows before its end."
           },
           "retryable": {
             "type": "boolean",
