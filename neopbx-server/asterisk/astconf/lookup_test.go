@@ -124,3 +124,39 @@ func TestANameLeadsWhereAsteriskGoes(t *testing.T) {
 		})
 	}
 }
+
+// The check of a line's names finds an address of this server wherever
+// Asterisk may take one from: at any server of the SRV records, also when
+// another of them gives no answer, and at the name itself, where a line with a
+// port sends to.
+func TestTheCheckOfALinesNamesSeesEveryAddressAsteriskGoesBy(t *testing.T) {
+	lookup := LookupBy(zone{
+		addrs: map[string][]string{"good.example": {"198.51.100.1"}, "sip1.example": {"198.51.100.3"}, "inside.example": {"127.0.0.1"},
+			"mapped.example": {"::1"}, "half.example": {"198.51.100.4"}, "self.example": {"127.0.0.1"}, "six.example": {"198.51.100.5"}},
+		srv: map[string][]string{"_sip._udp.good.example": {"sip1.example"}, "_sip._udp.half.example": {"inside.example", "gone.example"},
+			"_sip._udp.self.example": {"sip1.example"}, "_sips._tcp.six.example": {"sip1.example", "mapped.example"}},
+		silent: map[string]bool{"gone.example": true},
+	}.resolver(t))
+	for _, tc := range []struct {
+		title, host string
+		port        int
+		want        string
+	}{
+		{"servers outside", "good.example", 0, ""},
+		{"servers outside, with a port", "good.example", 5060, ""},
+		{"one server here, one without an answer", "half.example", 0, "127.0.0.1"},
+		{"the second server here, over IPv6", "six.example", 0, "::1"},
+		{"the name itself here, with a port", "self.example", 5060, "127.0.0.1"},
+	} {
+		t.Run(tc.title, func(t *testing.T) {
+			t.Parallel()
+			got := ""
+			for _, p := range TrunkNameProblems(context.Background(), Config{Trunks: []Trunk{{ID: "7", Mode: TrunkAddress, Host: tc.host, Port: tc.port}}}, Remember(lookup)) {
+				got += p.Address.String()
+			}
+			if got != tc.want {
+				t.Errorf("%s leads to %q here, want %q", tc.host, got, tc.want)
+			}
+		})
+	}
+}

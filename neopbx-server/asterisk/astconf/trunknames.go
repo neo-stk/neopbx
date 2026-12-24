@@ -67,13 +67,18 @@ func LookupBy(r *net.Resolver) Lookup {
 		if err != nil {
 			return nil, err
 		}
+		// A server without an answer does not hide where the others lead
 		var out []netip.Addr
+		var silent error
 		for _, s := range records {
 			got, err := host(ctx, s.Target)
 			if err != nil && !notFound(err) {
-				return nil, err
+				silent = err
 			}
 			out = append(out, got...)
+		}
+		if silent != nil {
+			return out, silent
 		}
 		if len(out) == 0 {
 			return nil, &net.DNSError{Err: "no server has an address", Name: name, IsNotFound: true}
@@ -251,9 +256,23 @@ func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNa
 	ctx, cancel := context.WithTimeout(ctx, trunkNamesBudget)
 	defer cancel()
 	var out []TrunkNameProblem
-	resolved := resolveNames(ctx, cfg.Trunks, lookup)
-	check := func(id, field, v string) {
-		for _, a := range resolved[v] {
+	// Asterisk sends to the name itself when the line has a port, whatever
+	// its SRV records say. Asked side by side: they share one budget
+	var resolved, hosts map[string][]netip.Addr
+	var wg sync.WaitGroup
+	wg.Go(func() { resolved = resolveNames(ctx, cfg.Trunks, lookup) })
+	wg.Go(func() {
+		hosts = resolveNames(ofHost(ctx), slices.DeleteFunc(slices.Clone(cfg.Trunks), func(t Trunk) bool {
+			return t.Port == 0 && (t.Second == nil || t.Second.Port == 0)
+		}), lookup)
+	})
+	wg.Wait()
+	check := func(id, field, v string, port int) {
+		addrs := resolved[v]
+		if port != 0 {
+			addrs = slices.Concat(addrs, hosts[v])
+		}
+		for _, a := range addrs {
 			a = a.Unmap().WithZone("")
 			p := TrunkNameProblem{TrunkID: id, Field: field, Name: v, Address: a}
 			if what := notTrunkSource(netip.PrefixFrom(a, a.BitLen())); what != "" {
@@ -270,13 +289,13 @@ func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNa
 	for i, t := range cfg.Trunks {
 		f := fmt.Sprintf("trunks[%d]", i)
 		if t.Mode != TrunkPeer {
-			check(t.ID, f+".host", t.Host)
+			check(t.ID, f+".host", t.Host, t.Port)
 		}
 		for j, m := range t.Match {
-			check(t.ID, fmt.Sprintf("%s.match[%d]", f, j), m)
+			check(t.ID, fmt.Sprintf("%s.match[%d]", f, j), m, 0)
 		}
 		if t.Second != nil {
-			check(t.ID, f+".second.host", t.Second.Host)
+			check(t.ID, f+".second.host", t.Second.Host, t.Second.Port)
 		}
 	}
 	return out
