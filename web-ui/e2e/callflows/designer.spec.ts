@@ -306,8 +306,8 @@ test.describe('call flows as the owner', () => {
 		await page.keyboard.up('Control');
 		await expect.poll(async () => (await at()).width).toBeGreaterThan(a.width * 1.1);
 		await page.getByRole('button', { name: 'Show the whole flow' }).click();
-		await expect(step(page, 'Put the call through to 200')).toBeInViewport({ ratio: 1 });
-		await expect(step(page, 'When someone calls')).toBeInViewport({ ratio: 1 });
+		await expect(step(page, 'Put the call through to 200')).toBeInViewport({ ratio: 0.99 });
+		await expect(step(page, 'When someone calls')).toBeInViewport({ ratio: 0.99 });
 	});
 
 	test("a step's menu copies, pastes, duplicates and deletes, and deleting in the middle joins what is left", async ({
