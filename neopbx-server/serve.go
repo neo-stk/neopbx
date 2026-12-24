@@ -161,7 +161,8 @@ type serveHooks struct {
 //  3. the configuration from the environment; the log as configured
 //  4. the port check, the data folder, its lock and a restore that waits
 //     for this start (package backup)
-//  5. the store, migrated, the sessions ended after a restore, then the configuration again with the saved
+//  5. the store, at the first start of a new version a copy of it
+//     (serve_update.go), migrated, the sessions ended after a restore, then the configuration again with the saved
 //     settings
 //  6. the secret, the languages, the web app, the metrics, the event bus,
 //     the jobs and the clock check
@@ -174,7 +175,17 @@ type serveHooks struct {
 // The stop waits up to console.ShutdownTimeout for requests, sockets and
 // jobs to end, disconnects from Asterisk without telling it anything, and
 // closes the store.
-func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
+func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int) {
+	// systemd refuses the sixth start within ten seconds, and the version
+	// before may need one of them: a start that fails takes its time. A
+	// panic counts, it leaves code as it is here.
+	began, up := time.Now(), false
+	code = exitFailed
+	defer func() {
+		if !up && code == exitFailed {
+			slowDown(began)
+		}
+	}()
 	logging.Setup("text", "info")
 	if err := applyFlags(args, stderr); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -187,8 +198,9 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	// previous binary back when the new one never became ready
 	// (docs/updates.md).
 	var startup updater.Startup
-	if exe, err := os.Executable(); err == nil {
-		startup = updater.StartupCheck(exe, log.Printf, time.Now())
+	exe, err := os.Executable()
+	if err == nil {
+		startup = updater.StartupCheck(exe, log.Printf, time.Now(), putDatabaseBack)
 		if startup.RolledBack {
 			return exitRestart
 		}
@@ -229,7 +241,17 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		return exitFailed
 	}
 	defer lock.Release()
-	db, err := openStore(ctx, cfg)
+	// The first start of a new version runs on a copy of the database until
+	// it is through (docs/updates.md)
+	signals := make(chan os.Signal, 1)
+	defer signal.Stop(signals)
+	first, err := beginFirstStart(ctx, cfg, exe, startup.Pending, signals)
+	if err != nil {
+		log.Printf("FATAL: %v", err)
+		return exitFailed
+	}
+	defer first.end()
+	db, err := openStore(ctx, first.config(cfg))
 	if err != nil {
 		log.Printf("FATAL: open the database: %v", err)
 		return exitFailed
@@ -240,6 +262,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		log.Printf("FATAL: %v", err)
 		return exitFailed
 	}
+	first.migrated()
 	// Before the restore's result is taken: a start that stops in between
 	// looks again
 	if err := lookForOlderDatabase(ctx, cfg, db, backup.PendingResult(cfg.DataDir)); err != nil {
@@ -552,7 +575,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	srv, err := console.New(console.Options{
 		Config: cfg, Store: db, Bus: bus, I18n: bundle, WebUI: ui, Metrics: mc, Jobs: registry, PBX: link, Live: hub, Calling: calls, Forwarding: statuses, Presence: pres, Queues: queueService, Supervisor: sup, Voicemail: vm, Fax: faxes, Certs: certManager, Clock: clockCheck, Media: mediaFolder, Push: push, MobilePush: mobile, Notifier: notifier, Recording: rec, Lookup: lookups,
 		Security: sec, CallLimits: callLimits, Webhooks: webhookService, RoutePoints: points, Sites: siteSrv.svc, Widgets: widgets,
-		PhoneStore: phones, Meetings: meetingService, CallFlows: flows, Readings: readings, Discord: discordService, Secret: secret, Version: version(), Commit: Commit, BuildDate: BuildDate, Restart: askRestart,
+		PhoneStore: phones, Meetings: meetingService, CallFlows: flows, Readings: readings, Discord: discordService, Secret: secret, Version: version(), Commit: Commit, BuildDate: BuildDate, Restart: askRestart, StartCheck: first.startCheck(),
 	})
 	if err != nil {
 		log.Printf("FATAL: %v", err)
@@ -624,12 +647,29 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		link.Stop()
 		return exitFailed
 	}
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
+	// An update is through once the server answers: its database takes its
+	// place before the jobs start, which also delete
+	if err := finishFirstStart(ctx, first, ln.Addr(), db, signals, hooks.stop); err != nil {
+		log.Printf("FATAL: the update to %s: %v", version(), err)
+		certManager.Stop()
+		phoneSrv.shutdown(context.Background())
+		web.shutdown(context.Background())
+		httpSrv.Close()
+		link.Stop()
+		return exitFailed
+	}
+	up = true
+	go first.keepSettled(ctx, cfg.DataDir)
 	registry.Start(ctx)
 	siteSrv.listenQUIC(ctx, cfg, certManager)
 
 	log.Printf("NeoPBX %s on http://%s, database %s at migration %04d, data in %s", version(), ln.Addr(), db.Dialect(), res.To, cfg.DataDir)
 	if m := startup.Ready(time.Now()); m != nil {
 		log.Printf("The update from %s to %s is complete", m.From, m.To)
+	}
+	if err := updater.WriteRan(cfg.DataDir, version()); err != nil {
+		log.Printf("WARN: update: note the version that runs: %v", err)
 	}
 	reloads := reload.NewHandler()
 	reloads.OnReload(func() error {
@@ -663,14 +703,11 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	reloads.ListenSIGHUP(stopReload)
 	defer close(stopReload)
 
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
-	defer signal.Stop(signals)
 	if hooks.ready != nil {
 		hooks.ready(ln.Addr().String(), askRestart)
 	}
 
-	code := exitOK
+	code = exitOK
 	select {
 	case sig := <-signals:
 		log.Printf("Stopping on %s", sig)
@@ -689,6 +726,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		log.Printf("ERROR: a listener for desk phones stopped: %v", err)
 		code = exitFailed
 	}
+	first.stopNow()
 	shutdown, done := context.WithTimeout(context.Background(), console.ShutdownTimeout)
 	defer done()
 	if err := httpSrv.Shutdown(shutdown); err != nil {

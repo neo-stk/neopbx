@@ -7277,7 +7277,7 @@
         "operationId": "getHealth",
         "tags": ["system"],
         "summary": "Check that the server and its database answer",
-        "description": "Needs no sign-in and holds no secrets. A load balancer or a container health check calls it. 200 when the database answers, 503 when it does not.",
+        "description": "Needs no sign-in and holds no secrets. A load balancer or a container health check calls it. 200 when the database answers, 503 when it does not, and 503 with `update_unfinished` in the first seconds of a new version, until its database is in place.",
         "security": [],
         "responses": {
           "200": {
@@ -67848,7 +67848,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "409": {
-            "description": "Nothing to install or not here: `update_none`, `update_by_manager`, `update_no_key`, `update_busy`, `update_not_writable`, `update_requested`, `update_no_platform`.",
+            "description": "Nothing to install or not here: `update_none`, `update_by_manager`, `update_no_key`, `update_busy`, `update_not_writable`, `update_no_space`, `update_requested`, `update_no_platform`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -102497,7 +102497,10 @@
           "progress",
           "previous_version",
           "can_upload",
-          "audio_ports_short"
+          "audio_ports_short",
+          "database_copy",
+          "space_short",
+          "database_kept_until"
         ],
         "additionalProperties": false,
         "properties": {
@@ -102613,9 +102616,39 @@
               }
             ],
             "description": "The audio port range carries fewer calls at once than the enabled trunks' and bridges' call limits add up to (decision P96); null when it carries them all. Admin Home names the same state (rtp_too_small)."
+          },
+          "database_copy": {
+            "enum": ["server", "manager", "none"],
+            "description": "Who keeps the database from before an update: server, the new version at its first start; manager, the Docker install's or the VM image's, with a backup; none, the database is PostgreSQL and needs a backup of your own first."
+          },
+          "space_short": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpdateSpaceShort"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The disk has no room for the copy of the database the new version makes, so nothing installs; null otherwise."
+          },
+          "database_kept_until": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the database kept from before the last update is deleted, 14 days after the new version came up; null when none is kept."
           }
         },
         "description": "The running version, what is available and how it gets installed."
+      },
+      "UpdateSpaceShort": {
+        "type": "object",
+        "required": ["need_bytes", "free_bytes"],
+        "additionalProperties": false,
+        "properties": {
+          "need_bytes": { "type": "integer", "description": "The bytes an update needs free." },
+          "free_bytes": { "type": "integer", "description": "The bytes that are free." }
+        },
+        "description": "A disk without room for the copy of the database at an update."
       },
       "AudioPortsShort": {
         "type": "object",

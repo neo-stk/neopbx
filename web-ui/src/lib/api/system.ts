@@ -74,7 +74,13 @@ export const UpdateStatus = v.object({
 	/** The VM image takes an update file */
 	can_upload: v.boolean(),
 	/** The audio port range carries fewer calls at once than the call limits add up to, null when it carries them all */
-	audio_ports_short: v.nullable(v.object({ calls: v.number(), limits: v.number() }))
+	audio_ports_short: v.nullable(v.object({ calls: v.number(), limits: v.number() })),
+	/** Who keeps the database from before an update; none is PostgreSQL */
+	database_copy: v.picklist(['server', 'manager', 'none']),
+	/** The disk has no room for that copy, so nothing installs */
+	space_short: v.nullable(v.object({ need_bytes: v.number(), free_bytes: v.number() })),
+	/** When the database kept from before the last update is deleted */
+	database_kept_until: nullableTime
 });
 export type UpdateStatus = v.InferOutput<typeof UpdateStatus>;
 

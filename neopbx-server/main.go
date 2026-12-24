@@ -23,6 +23,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/envfile"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
@@ -58,8 +59,13 @@ func main() {
 // run is the command line: it takes the arguments after the program's
 // name and returns the exit status.
 func run(args []string, stdout, stderr io.Writer) int {
+	began := time.Now()
 	if err := loadEnvFile(); err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		if len(args) == 0 {
+			// The unit starts it again (serve)
+			slowDown(began)
+		}
 		return exitFailed
 	}
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {

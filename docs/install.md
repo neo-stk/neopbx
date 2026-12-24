@@ -800,11 +800,13 @@ sudo bash install/neopbx.sh update --download              # from a newer checko
 Run from a newer checkout, the script first puts itself into `/opt/neopbx`. Then it adds the
 settings the file lacks, checks the folders and:
 
-1. The server, when its binary changed (`--force`: also when not): it stops the server, keeps a
-   copy of the SQLite database in `/var/lib/neopbx/before-update`, puts the new binary in place
-   and keeps the one before as `neopbx-server.prev`, and starts it. When the server does not
+1. The server, when its binary changed (`--force`: also when not): it checks that the disk has room
+   for a copy of the SQLite database, stops the server, puts the new binary in place and keeps the
+   one before as `neopbx-server.prev`, and starts it. The new server works on a copy of the
+   database until it is healthy, and then keeps the one from before in
+   `/var/lib/neopbx/before-update` ([updates.md](updates.md#the-database-at-an-update)). When the server does not
    answer `GET /api/health` within `--timeout` (240 seconds), or systemd restarted it three
-   times, it rolls back: the binary before and the database copy go back, the server starts
+   times, it rolls back: the binary before goes back, with the database from before the update, the server starts
    again, and the update ends with an error that says so. Calls that are up go on while the
    server is away; new calls take the failsafe for those seconds.
 2. Asterisk, only when its tarball changed and no call is up. Asterisk counts its calls itself
@@ -832,7 +834,10 @@ restore finds room in its lock table ([backup.md](backup.md#postgresql)).
 `rollback` swaps `neopbx-server` and `neopbx-server.prev`, so a second rollback goes forward
 again. The database stays as it is, which works while the newer binary added no migration; the
 older one refuses a database that is newer than itself and says so. `rollback --with-database`
-also puts back the copy from before the last update, and every change since then is lost. When
+also puts back the database from before the last update, whether `neopbx.sh` or the Updates page
+installed it. It names the copy, its version and its time and asks first. What came since then is
+lost: settings, accounts, the call log, and the entries of new recordings, voicemail messages and
+faxes. The copy is used up by that, and the server deletes it 14 days after the update. When
 the update that brought the running version also changed Asterisk, the rollback puts the Asterisk
 tree from before back in its place too (the two trees change places like the binaries). That ends
 calls, so while calls are up the rollback changes nothing and says so; `--force` goes back anyway.

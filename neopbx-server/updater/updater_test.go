@@ -347,12 +347,12 @@ func TestStartupRollsBackAfterThreeFailedStarts(t *testing.T) {
 	logf := func(string, ...any) {}
 	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	for i := 1; i <= updater.MaxStarts; i++ {
-		st := updater.StartupCheck(exe, logf, now)
+		st := updater.StartupCheck(exe, logf, now, nil)
 		if st.RolledBack || st.Pending == nil || st.Pending.Starts != i {
 			t.Fatalf("start %d: %+v", i, st)
 		}
 	}
-	st := updater.StartupCheck(exe, logf, now)
+	st := updater.StartupCheck(exe, logf, now, nil)
 	if !st.RolledBack {
 		t.Fatal("the fourth start did not roll back")
 	}
@@ -363,7 +363,7 @@ func TestStartupRollsBackAfterThreeFailedStarts(t *testing.T) {
 	if r := updater.LastResult(data); r == nil || r.Outcome != updater.OutcomeRolledBack || r.To != "1.2.0" {
 		t.Fatalf("result %+v", r)
 	}
-	if st := updater.StartupCheck(exe, logf, now); st.Pending != nil || st.RolledBack {
+	if st := updater.StartupCheck(exe, logf, now, nil); st.Pending != nil || st.RolledBack {
 		t.Fatalf("the marker stayed: %+v", st)
 	}
 }
@@ -380,14 +380,14 @@ func TestReadyEndsThePendingUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
-	st := updater.StartupCheck(exe, func(string, ...any) {}, now)
+	st := updater.StartupCheck(exe, func(string, ...any) {}, now, nil)
 	if m := st.Ready(now); m == nil || m.To != "1.2.0" {
 		t.Fatalf("Ready = %+v", m)
 	}
 	if r := updater.LastResult(data); r == nil || r.Outcome != updater.OutcomeInstalled {
 		t.Fatalf("result %+v", r)
 	}
-	if st := updater.StartupCheck(exe, func(string, ...any) {}, now); st.Pending != nil {
+	if st := updater.StartupCheck(exe, func(string, ...any) {}, now, nil); st.Pending != nil {
 		t.Fatal("the marker stayed after Ready")
 	}
 }

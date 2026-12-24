@@ -136,6 +136,9 @@ type Options struct {
 
 	// Restart asks the process to restart (exit status 3).
 	Restart func()
+	// StartCheck holds the health check back while an update is not
+	// through; nil holds nothing.
+	StartCheck *kit.StartCheck
 
 	// Now is the clock of sign-in and sessions; nil is time.Now.
 	Now func() time.Time
@@ -516,6 +519,7 @@ func New(o Options) (*Server, error) {
 		BuildDate:    o.BuildDate,
 		Permitted:    o.Seams.Permitted,
 		Restart:      o.Restart,
+		StartCheck:   o.StartCheck,
 	}
 	d.Router.ReadJSONBodies(cfg.BodyLimitBytes)
 	var phones *provisioning.Service

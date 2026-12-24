@@ -138,6 +138,9 @@ var matrixVolatile = map[string][]string{
 	"GET /api/recordings/settings":   {"data.storage.free_bytes"},
 	"PATCH /api/recordings/settings": {"data.storage.free_bytes"},
 	"GET /api/recordings":            {"data.items[*].sha256"},
+	// Who keeps the database at an update depends on the stack's
+	"GET /api/system/updates":        {"data.database_copy"},
+	"POST /api/system/updates/check": {"data.database_copy"},
 	// The disks of the machine and what the instance's data takes
 	"GET /api/system/storage":          {"data.measured_at", "data.disks", "data.areas"},
 	"POST /api/system/storage/measure": {"data.measured_at", "data.disks", "data.areas"},
