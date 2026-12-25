@@ -975,7 +975,7 @@ func (h *handlers) provisioningOf(w http.ResponseWriter, r *http.Request, ph pro
 	}
 	mac, _ := h.svc.MACURL(set)
 	v := provisioningView{URL: url, MACURL: mac, WindowUntil: routeutil.TimeOrNil(ph.WindowUntil),
-		KnownAddresses: append([]string{}, ph.KnownAddresses...), AdminUser: "admin", AdminPassword: ph.AdminPassword}
+		KnownAddresses: append([]string{}, ph.KnownAddresses...), AdminUser: "admin", AdminPassword: ph.AdminPasswordOn(h.svc.Catalog.Model(ph.Model))}
 	v.Manual.Handsets = []manualHandset{}
 	if p, err := h.svc.Profile(ctx, set, ph); err == nil {
 		v.Manual = manualView{SIPServer: p.Server.Host, SIPPort: p.Server.Port, Transport: p.Server.Transport,
