@@ -294,6 +294,9 @@ sign-in: memberships the groups no longer give are removed (`account.roles_synce
 rules a new account gets the default and an existing one keeps what an admin gave it. The owner
 role is never given or taken this way.
 
+When the directory cannot say a person's groups (the group search fails), the sign-in goes on and
+the roles stay as they are. A person without an account cannot sign in until the groups can be read.
+
 A directory group matches a rule by its full DN (when the rule is written as a DN of several
 parts), by its CN, or by the group name a group search found. A provider group matches by its
 name in the groups claim.

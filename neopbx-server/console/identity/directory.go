@@ -323,6 +323,9 @@ func (d directory) SignIn(ctx context.Context, username, password, ip string) (a
 		d.s.log("directory sign-in: %v", err)
 		return authn.Account{}, authn.ErrDirectoryDown
 	}
+	if person.GroupsErr != nil && len(set.GroupMap) > 0 {
+		d.s.log("directory sign-in: the groups of %s could not be read, the roles stay as they are: %v", person.Username, person.GroupsErr)
+	}
 	p := personOfEntry(person)
 	var a authn.Account
 	var out Outcome

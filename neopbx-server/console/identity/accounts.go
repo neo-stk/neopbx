@@ -49,6 +49,9 @@ type Person struct {
 	// Matches reports whether a group map entry names one of the person's
 	// groups.
 	Matches func(group string) bool
+	// GroupsUnknown: the source could not say which groups the person is
+	// in, so Matches proves nothing and roles stay as they are.
+	GroupsUnknown bool
 }
 
 // Rules are what a source allows.
@@ -383,7 +386,7 @@ type Outcome struct {
 //     its entry's DN in any spelling; findExternal)
 //     is the person's. Its e-mail address (a provider's only when
 //     verified) and name follow the source; with a group map its roles
-//     follow the groups.
+//     follow the groups, unless those could not be read.
 //  2. Else with LinkByEmail and a verified address: the one local account
 //     with that address as a confirmed one (an admin set it, or the
 //     person confirmed it by mail: authn.Account.EmailConfirmed) becomes
@@ -391,7 +394,8 @@ type Outcome struct {
 //     (lifecycle.EndCredentials) and rules.Linked tells it. An account
 //     with a system role is never linked this way.
 //  3. Else with Create: a new account, unless the name is taken
-//     (authn.ErrCollision).
+//     (authn.ErrCollision) or its roles hang on groups that could not be
+//     read (authn.ErrDirectoryDown).
 //  4. Else authn.ErrNoAccount.
 //
 // A disabled account is authn.ErrDisabled.
@@ -550,7 +554,7 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 				}
 			}
 		}
-		if len(rules.Mapping.Rules) > 0 {
+		if len(rules.Mapping.Rules) > 0 && !p.GroupsUnknown {
 			had := a.SystemRole
 			if out.RolesChanged, err = apply(ctx, tx, proof, a, desired); err != nil {
 				return authn.Account{}, out, err
@@ -582,6 +586,9 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 	}
 	if !rules.Create {
 		return authn.Account{}, out, authn.ErrNoAccount
+	}
+	if len(rules.Mapping.Rules) > 0 && p.GroupsUnknown {
+		return authn.Account{}, out, authn.ErrDirectoryDown
 	}
 	if _, taken, err := authn.FindAccount(ctx, tx, p.Username); err != nil {
 		return authn.Account{}, out, err
