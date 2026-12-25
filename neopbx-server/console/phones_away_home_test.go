@@ -2,7 +2,8 @@ package console
 
 import (
 	"context"
-	"path/filepath"
+	"strconv"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -23,8 +24,11 @@ func TestTheHomePageCountsThePhonesThatAreNotBack(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		dir := t.TempDir()
 		src := &controlSource{dir: dir}
+		phones := map[string]*fake.Phone{}
+		online := &sync.Map{} // the endpoints Asterisk has a contact of
+		contacts := &contactsControl{online: online}
 		ast := fake.New(intclock.Real(), fake.Options{})
-		svc, err := pbx.New(pbx.Options{ConfigDir: filepath.Join(dir, "asterisk"), Source: src, Link: controlLink{ast}})
+		svc, err := pbx.New(pbx.Options{ConfigDir: dir, Source: src, Link: controlLink{ast}, Control: contacts})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -35,19 +39,32 @@ func TestTheHomePageCountsThePhonesThatAreNotBack(t *testing.T) {
 		})
 		owner := s.setup()
 		main := defaultDepartment(t, owner)
-		phones := map[string]*fake.Phone{}
+		endpoint := map[string]string{}
+		set := func(number string, on bool) {
+			if on {
+				online.Store(endpoint[number], true)
+			} else {
+				online.Delete(endpoint[number])
+			}
+			phones[number].SetOnline(on)
+		}
 		for _, x := range []struct{ number, name, kind string }{{"201", "Uma Berg", "desk_phone"}, {"202", "Bob Lind", "sip"}, {"203", "Ida Holm", "desk_phone"}, {"204", "Per Dahl", "web"}} {
 			ext := owner.do("POST", "/api/extensions", map[string]any{"number": x.number, "name": x.name, "department_id": main}).want(t, 201, "extension").data()["id"].(string)
 			var id string
-			if err := db.QueryRow(t.Context(), `INSERT INTO devices (extension_id, name, kind, sip_password, created_at, updated_at) VALUES (?, ?, ?, '', '', '') RETURNING CAST(id AS TEXT)`,
-				ext, x.name, x.kind).Scan(&id); err != nil {
+			if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+				n, err := tx.Insert(t.Context(), `INSERT INTO devices (extension_id, name, kind, sip_password, created_at, updated_at) VALUES (?, ?, ?, '', '', '')`, ext, x.name, x.kind)
+				id = strconv.FormatInt(n, 10)
+				return err
+			}); err != nil {
 				t.Fatal(err)
 			}
 			src.users = append(src.users, engine.Extension{ID: ext, Number: x.number, Name: x.name})
 			src.devices = append(src.devices, engine.Device{ID: id, ExtensionID: ext})
+			endpoint[x.number] = "dev-" + id
 			phones[x.number] = ast.AddPhone("dev-"+id, asterisk.Party{Number: x.number}, fake.Behaviour{})
+			set(x.number, true)
 		}
-		phones["203"].SetOnline(false) // off before
+		set("203", false) // off before
 		svc.Start(context.Background())
 		t.Cleanup(svc.Stop)
 		if _, err := svc.Apply(context.Background()); err != nil {
@@ -74,23 +91,41 @@ func TestTheHomePageCountsThePhonesThatAreNotBack(t *testing.T) {
 		// controlLink's Asterisk has a new start time at each connect
 		ast.Disconnect()
 		for _, n := range []string{"201", "202", "204"} {
-			phones[n].SetOnline(false)
+			set(n, false)
 		}
 		ast.Reconnect()
 		registered(0)
 		if got := item(); got == nil || got["count"] != float64(2) || got["details"].(map[string]any)["names"] != nil {
 			t.Errorf("right after the restart: %v", got)
 		}
-		phones["201"].SetOnline(true)
+		set("201", true)
 		registered(1)
 		later.Store(int64(6 * time.Minute))
 		if got := item(); got == nil || got["count"] != float64(1) || got["details"].(map[string]any)["names"] != "202 Bob Lind" {
 			t.Errorf("one not back after some minutes: %v", got)
 		}
-		phones["202"].SetOnline(true)
+		set("202", true)
 		registered(2)
 		if got := item(); got != nil {
 			t.Errorf("all are back: %v", got)
 		}
 	})
+}
+
+// contactsControl lists the endpoints in online as Asterisk's contacts.
+type contactsControl struct {
+	pbxControl
+	online *sync.Map
+}
+
+func (c *contactsControl) Command(ctx context.Context, cmd string) (string, error) {
+	if cmd != "pjsip show contacts" {
+		return c.pbxControl.Command(ctx, cmd)
+	}
+	out := "No objects found.\n"
+	c.online.Range(func(r, _ any) bool {
+		out += "  Contact:  " + r.(string) + "/sip:phone@192.0.2.20 0123456789 Avail 1.234\n"
+		return true
+	})
+	return out, nil
 }
