@@ -343,6 +343,17 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 						detail: t('home.att_phone_refused_detail_names', { names: d.names ?? '' }),
 						actionLabel: t('home.att_phone_refused_action_all')
 					};
+		case 'phone_certificate_ended':
+			return {
+				title: tn('home.att_phone_cert_ended_one', 'home.att_phone_cert_ended_other', item.count),
+				detail: t(
+					d.required === 'true' ? 'home.att_phone_cert_ended_required' : 'home.att_phone_cert_ended_detail',
+					{ names: d.names ?? '' }
+				),
+				actionLabel: t(
+					item.count === 1 ? 'home.att_phone_refused_action' : 'home.att_phone_refused_action_all'
+				)
+			};
 		case 'chat_archive_behind': {
 			// Days behind; the last run's error only for readers with
 			// backup.view, as on Chat settings (#519)
@@ -656,6 +667,15 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_certificate_waits_detail'),
 				actionLabel: t('home.att_cert_action')
 			};
+		case 'phones_not_back':
+			return {
+				title: tn('home.att_phones_away_one', 'home.att_phones_away_other', item.count),
+				detail:
+					d.late === 'true'
+						? t('home.att_phones_away_detail_late', { names: d.names ?? '' })
+						: t('home.att_phones_away_detail'),
+				actionLabel: t('home.att_phone_refused_action_all')
+			};
 		case 'phones_without_authority':
 			return {
 				title: tn(
@@ -678,13 +698,20 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 		case 'phone_maker_authority_ending': {
 			const ended = d.ended === 'true';
 			const values = { maker: d.maker ?? '', date: formatDate(d.ends ?? '', { style: 'long' }) };
+			if (d.newer === 'true')
+				return {
+					title: tn('home.att_maker_phones_one', 'home.att_maker_phones_other', item.count, values),
+					detail: t('home.att_maker_phones_detail', { ...values, names: d.names ?? '' }),
+					actionLabel: t('home.att_phone_refused_action_all')
+				};
 			return {
 				title: ended
 					? t('home.att_maker_authority_ended', values)
 					: t('home.att_maker_authority_title', values),
 				detail: [
 					t(ended ? 'home.att_maker_authority_ended_detail' : 'home.att_maker_authority_detail', values),
-					d.required === 'true' ? t('home.att_maker_authority_required') : ''
+					d.required === 'true' ? t('home.att_maker_authority_required') : '',
+					d.names ? t('home.att_maker_authority_names', { names: d.names }) : ''
 				]
 					.filter(Boolean)
 					.join(' '),

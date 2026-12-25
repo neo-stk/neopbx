@@ -329,3 +329,33 @@ func TestSomeoneWhoLeftCannotDecryptTheCallers(t *testing.T) {
 		t.Fatalf("alice after bob left: %v", err)
 	}
 }
+
+// Discord makes no group for one member, so a caller who is alone in the channel stays
+// however long nobody comes, and the bot asks for nothing. Whoever joins and the
+// caller hear each other, also after everybody left and somebody else came (#2704).
+func TestACallerAloneInTheChannelWaits(t *testing.T) {
+	t.Parallel()
+	audioSlot(t)
+	f := startFake(t, discordfake.Options{})
+	m := startManager(t, f, discordfake.Token)
+	if err := m.Test(t.Context(), 1, discordfake.GuildID, discordfake.ChannelSupport, 0); err != nil {
+		t.Fatalf("the test of an empty channel: %v", err)
+	}
+	joins := f.BotJoins()
+	l := open(t, m, discordfake.ChannelSupport)
+	p := newPhone(t, l, 1100)
+	time.Sleep(discord.DaveFirstReadyWait + time.Second)
+	for i, id := range []string{"1600000000000000001", "1600000000000000002"} {
+		if i > 0 {
+			time.Sleep(discord.DaveReadyWait + 500*time.Millisecond)
+		}
+		s := f.AddSpeaker(discordfake.GuildID, discordfake.ChannelSupport, id, 700+400*float64(2*i))
+		if _, err := bothWays(p, []*discordfake.Speaker{s}, 10*time.Second, time.Second); err != nil {
+			t.Fatalf("person %d: %v; %s", i, err, f.Debug())
+		}
+		s.Leave()
+	}
+	if n, inv := f.BotJoins()-joins, f.BotInvalids(); n != 1 || inv != 0 || l.Err() != nil {
+		t.Errorf("the bot joined %d times and asked %d times to be added again: %v", n, inv, l.Err())
+	}
+}

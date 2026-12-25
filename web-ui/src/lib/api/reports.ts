@@ -147,6 +147,8 @@ export const ReportRun = v.object({
 	row_count: v.number(),
 	recipient_count: v.number(),
 	error: v.string(),
+	/** The names of those who did not get what the others got */
+	failed_recipients: v.array(v.string()),
 	started_at: v.string(),
 	finished_at: TimeOrNull
 });

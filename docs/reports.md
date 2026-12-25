@@ -220,9 +220,11 @@ A schedule mails a report with its parameters to accounts as a CSV or PDF file:
   hour for every recipient. An hour in which nothing happened sends no mail; its run has the status
   `empty` and no audit entry. It counts the calls that ended in its hour, whenever they started, so every
   call that ended is in exactly one hourly report; the other reports count a call on the day it
-  started. The mail goes out half a minute after the full hour. A server that was away for less than
-  a day sends the mails of the hours it missed one after the other, half a minute apart; after a longer
-  time only the one of the last hour. So that nobody's
+  started. The mail goes out half a minute after the full hour. After the server was away, for however
+  long, one mail covers all the hours it missed. So does the next one after a run in which nobody could get a
+  report, for seven days back at most. A call whose
+  end the server learnt of late (a restart cut it off, or the database took no records) counts in the hour the
+  server learnt of it, since the report of its own hour has gone out. So that nobody's
   mailbox floods, an hourly report has at most 10 recipients and a department at most 5 of them
   switched on;
 - the report runs with what the schedule's **owner** (the account that made it or changed it
@@ -234,9 +236,13 @@ A schedule mails a report with its parameters to accounts as a CSV or PDF file:
   account without a mail address gets nothing;
 - a schedule belongs to a department, which decides who sees and changes it (`report.schedule`).
 
+Each recipient's mail stands for itself. When one report cannot be made or its address is refused, the others get
+theirs, and the run (`recipients_failed` with `failed_recipients`), an event and the audit entry name who got none.
+They do not get that period again, also not with the next hourly report.
+
 Each run is a row of the run history: `sent`, `failed`, `skipped` or `empty`, the period, the rows, the
 mails queued and why it sent nothing (`owner_gone`, `owner_no_permission`, `mail_not_configured`,
-`no_recipients`, `report_failed`). A failed run also writes an event. The job "scheduled reports"
+`no_recipients`, `report_failed`, `recipients_failed`). A failed run also writes an event. The job "scheduled reports"
 looks for due schedules every 30 seconds; a run sets the next time first, so a failing report is not
 tried again at once. `POST /api/report-schedules/{id}/send` runs a schedule now; a schedule is
 sent by hand at most 3 times in 10 minutes, and one more answers 429 (`report_send_rate_limited`)
@@ -262,6 +268,7 @@ Each event has a time, a level, a source, a stable code and the values its sente
 | `backup.failed` | error | a backup or its upload failed |
 | `security.address_blocked` | warning | the attack protection blocked an address ([security.md](security.md)) |
 | `reports.schedule_failed` | warning | a scheduled report could not be sent |
+| `reports.recipients_failed` | warning | a scheduled report went out, but not to everybody; it names them and the period |
 
 The watcher (job "event log") writes the start, follows the event bus for the link, the trunks and
 failed backups and blocked addresses, and looks at the certificate every minute. A part that has an event of its own

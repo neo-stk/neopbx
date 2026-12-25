@@ -44,3 +44,9 @@ func ResyncDAVE(l *Link) {
 	d.mu.Unlock()
 	d.resync(tid, version)
 }
+
+// How long the guard waits for a session that is not ready.
+const (
+	DaveFirstReadyWait = daveFirstReadyWait
+	DaveReadyWait      = daveReadyWait
+)

@@ -77,7 +77,9 @@ test('a report goes out every hour, without an hour to pick', async ({ page }) =
 	await sheet.getByRole('textbox', { name: 'Name' }).fill(name);
 	await sheet.getByRole('combobox', { name: 'How often' }).selectOption({ label: 'Every hour' });
 	await expect(sheet.getByRole('combobox', { name: 'At', exact: true })).toHaveCount(0);
-	await expect(sheet.getByText('Each mail covers the hour before.')).toBeVisible();
+	await expect(
+		sheet.getByText('Each mail covers the hour before and counts the calls that ended in it.')
+	).toBeVisible();
 	await sheet.getByRole('button', { name: 'Schedule a report' }).click();
 	await expect(sheet).toHaveCount(0);
 	await open(page, '/reports?tab=scheduled', 'Reports');

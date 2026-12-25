@@ -169,7 +169,7 @@ export function scriptOf(caller: Caller, given: readonly Answer[], live = false)
 		start_at: caller.when ? new Date(caller.when).toISOString() : undefined,
 		inputs,
 		live_requests: live,
-		silent_caller: of('record').some((a) => a.how === 'silent'),
+		recordings: of('record').map((a) => (a.how === 'silent' ? 'silent' : 'speak')),
 		speech: of('speech').at(-1)?.heard || undefined,
 		responses: of('request').map((a) => ({ node_id: a.node, status: a.status, body: a.body, fail: a.fail })),
 		lookups: of('lookup').map((a) => ({ node_id: a.node, found: a.found })),

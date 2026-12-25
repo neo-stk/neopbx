@@ -21,10 +21,20 @@ data class ManagedCall(
     fun resolvedDisplayName(fallback: String): String {
         val name = displayName?.trim()
         if (!name.isNullOrEmpty()) return name
-        val cleanHandle = handle.trim()
+        val cleanHandle = shownHandle.trim()
         if (cleanHandle.isNotEmpty()) return cleanHandle
         return fallback
     }
+
+    /**
+     * The handle as a person knows it: a number without the server after it, which the app
+     * adds where Android would take the number alone for an emergency number.
+     */
+    val shownHandle: String
+        get() {
+            val number = handle.substringBeforeLast('@')
+            return if (number.isNotEmpty() && number.all { it.isDigit() || it in "*#+" }) number else handle
+        }
 }
 
 /** Schedules a delayed callback for unconnected-call timeouts. */
@@ -305,6 +315,7 @@ class TelecomCoordinator(
         telecomPort.updateConnection(
             callId = snapshot.callId,
             displayName = snapshot.displayName,
+            // As the call was placed: the number alone may be an emergency number to Android
             handle = snapshot.handle,
             hasVideo = snapshot.hasVideo,
             supportsHolding = update.supportsHolding,
@@ -427,7 +438,7 @@ class TelecomCoordinator(
             notificationPort.showIncomingCallNotification(
                 callId = snapshot.callId,
                 callerName = snapshot.resolvedDisplayName(fallback),
-                handle = snapshot.handle,
+                handle = snapshot.shownHandle,
                 hasVideo = snapshot.hasVideo,
                 picture = snapshot.picture,
             )
@@ -932,7 +943,7 @@ class TelecomCoordinator(
             notificationPort.showIncomingCallNotification(
                 callId = snapshot.callId,
                 callerName = callerName,
-                handle = snapshot.handle,
+                handle = snapshot.shownHandle,
                 hasVideo = snapshot.hasVideo,
                 picture = snapshot.picture,
             )
@@ -940,7 +951,7 @@ class TelecomCoordinator(
             notificationPort.showOngoingCallNotification(
                 callId = snapshot.callId,
                 callerName = callerName,
-                handle = snapshot.handle,
+                handle = snapshot.shownHandle,
                 isHeld = snapshot.isHeld,
                 isMuted = snapshot.isMuted,
                 picture = snapshot.picture,

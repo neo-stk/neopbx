@@ -96,6 +96,9 @@ phone ── Asterisk mixing bridge ── externalMedia (AudioSocket, 16 kHz) �
   was lost and their calls end. Frames that cannot be decrypted are the
   exception: one member with a broken client looks the same, so after two resyncs the bot waits
   for a frame it can decrypt instead of resyncing again or leaving.
+- A caller who is alone in the channel stays and waits. Discord's voice server makes no DAVE group for
+  one member, so the encryption starts once somebody joins (#2704); until then the bot sends nothing,
+  and none of the limits above count. The channel's Test in the console passes in an empty channel too.
 - The server logs one warning per room in which the encryption fell out of step: how often, what
   happened each time (the transition, the resyncs, a rejoin) and whether it came back, with the
   counts of commits and welcomes that failed and frames that could not be decrypted. The room's
@@ -259,6 +262,9 @@ cd neopbx-server
 NEOPBX_DISCORD_LIVE_TOKEN=... NEOPBX_DISCORD_LIVE_GUILD=... NEOPBX_DISCORD_LIVE_CHANNEL=... \
   go test ./discord/ -run TestALiveDiscordChannel -count=1 -v
 ```
+
+The test needs nobody in the channel. By hand: call an empty channel, stay a minute, then have somebody
+join and talk both ways, leave and join again.
 
 Put the token into the environment from a password manager, not on the command line. The test
 runs the console's Test, then plays a phone over AudioSocket: two seconds of a quiet 440 Hz tone,

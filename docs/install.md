@@ -205,7 +205,9 @@ The Helm chart makes the owner from its owner Secret in the pod's startup probe,
 asks for that Secret's password as its code, so nobody who reaches the pod first can make the
 owner ([kubernetes.md](kubernetes.md)).
 
-A lost password: `docker exec -it -u neopbx neopbx-server neopbx-server reset-password owner`.
+A lost password: `docker exec -it -u neopbx neopbx-server neopbx-server reset-password owner`. For an owner
+who signs in through a provider or the directory and cannot any more, add `--sign-in-here`
+([identity.md](identity.md#an-owner-who-cannot-sign-in-there)).
 
 ## HTTPS
 
@@ -787,7 +789,9 @@ without the Docker ones (`SERVER_IMAGE`, `DATA_ROOT`, ...).
 
 The command line is `neopbx` ([cli.md](cli.md)). `neopbx local ...` runs the server's own commands
 with the settings file and, started by root, as the user `neopbx`, so the files they write keep
-their owner. A lost password: `sudo neopbx local reset-password owner`.
+their owner. A lost password: `sudo neopbx local reset-password owner`. For an owner who signs in through a
+provider or the directory and cannot any more, add `--sign-in-here`
+([identity.md](identity.md#an-owner-who-cannot-sign-in-there)).
 
 ### Update and rollback
 

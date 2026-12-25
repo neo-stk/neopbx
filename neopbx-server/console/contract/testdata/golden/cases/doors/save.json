@@ -43,6 +43,8 @@
     "kind": "json",
     "json": {
      "data": {
+      "camera_certificate": "",
+      "camera_changed_at": null,
       "camera_url": "https://camera.example.com/snap.jpg",
       "camera_user": "",
       "created_at": "<time>",

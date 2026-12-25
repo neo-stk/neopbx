@@ -131,7 +131,7 @@ screen controls the VM anyway.
 |---|---|
 | Network | DHCP, or a fixed address with prefix length, gateway and DNS servers. The change applies at once. |
 | Time zone | The system's time zone, such as `Europe/Berlin`. The window for security updates follows it. The time zone NeoPBX shows in the console is its own setting (Settings > Server). |
-| New password for an account | A new random password for the user name you enter, shown once on the screen. Every session of the account ends. Use it when the owner is locked out. |
+| New password for an account | A new random password for the user name you enter, shown once on the screen. Every session of the account ends. Use it when the owner is locked out. For an owner who signs in through a provider or the directory it asks first whether they are to sign in with a password here from now on ([identity.md](identity.md#an-owner-who-cannot-sign-in-there)). |
 | Switch SSH off | Always there; the screen says when SSH is on. Switching it on again happens in the console. |
 | Restart, Shut down | After asking. Calls that are up end. |
 

@@ -328,10 +328,12 @@ func EndAccess(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id in
 
 // Ended counts what EndCredentials ended.
 type Ended struct {
-	Sessions     int64
-	AppSessions  int64
-	Tokens       int64
-	Passkeys     int64
+	Sessions    int64
+	AppSessions int64
+	Tokens      int64
+	Passkeys    int64
+	// Invitations are the open app invitations.
+	Invitations  int64
 	SecondFactor bool
 	// VoicemailPIN and HotDeskPIN say whether the extension's voicemail
 	// PIN and its PIN for shared phones were reset.
@@ -380,6 +382,43 @@ func PhoneNames(phones []Phone) string {
 // a new password would take its line down. Ended.Phones names them, so an
 // admin can set them up again.
 func EndCredentials(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) (Ended, error) {
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return Ended{}, err
+	}
+	e, err := EndWaysIn(ctx, tx, proof, id, now)
+	if err != nil {
+		return e, err
+	}
+	var factor string
+	if err := tx.QueryRow(ctx, `SELECT second_factor FROM accounts WHERE id = ?`, id).Scan(&factor); err != nil {
+		return e, err
+	}
+	e.SecondFactor = factor != ""
+	if _, err := tx.Exec(ctx, `UPDATE accounts SET password_hash = '', second_factor = '', totp_secret = '', totp_pending_secret = '',
+		recovery_codes = '', updated_at = ? WHERE id = ?`, store.TimeValue(now), id); err != nil {
+		return e, err
+	}
+	for _, query := range []string{
+		`DELETE FROM push_subscriptions WHERE account_id = ?`,
+		// The former holder's face, and what the server saw of their
+		// provider's or directory's picture, so the new holder's is taken
+		`DELETE FROM account_pictures WHERE account_id = ?`,
+	} {
+		if _, err := tx.Exec(ctx, query, id); err != nil {
+			return e, err
+		}
+	}
+	err = endExtensionSecrets(ctx, tx, id, &e)
+	return e, err
+}
+
+// EndWaysIn is the part of EndCredentials for an account that stays the same
+// person's: its sessions, passkeys, API tokens, open links and invitations
+// end, and the provider's refresh token goes. The password, the
+// extension's PINs and the picture stay, and so does accounts.second_factor:
+// the caller brings it in line with the passkeys that went
+// (authn.SyncSecondFactor, which this package cannot import).
+func EndWaysIn(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) (Ended, error) {
 	var e Ended
 	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
 		return e, err
@@ -410,37 +449,24 @@ func EndCredentials(ctx context.Context, tx *store.Tx, proof signinproof.Proof, 
 	if e.Passkeys, err = count(`DELETE FROM passkeys WHERE account_id = ?`); err != nil {
 		return e, err
 	}
-	var factor string
-	if err := tx.QueryRow(ctx, `SELECT second_factor FROM accounts WHERE id = ?`, id).Scan(&factor); err != nil {
-		return e, err
-	}
-	e.SecondFactor = factor != ""
-	if _, err := tx.Exec(ctx, `UPDATE accounts SET password_hash = '', second_factor = '', totp_secret = '', totp_pending_secret = '',
-		recovery_codes = '', updated_at = ? WHERE id = ?`, store.TimeValue(now), id); err != nil {
-		return e, err
-	}
-	if _, err := tx.Exec(ctx, `UPDATE app_invitations SET state = 'withdrawn', ended_at = ? WHERE account_id = ? AND state = 'open'`,
+	if res, err = tx.Exec(ctx, `UPDATE app_invitations SET state = 'withdrawn', ended_at = ? WHERE account_id = ? AND state = 'open'`,
 		store.TimeValue(now), id); err != nil {
 		return e, err
 	}
+	e.Invitations, _ = res.RowsAffected()
 	for _, query := range []string{
 		`DELETE FROM password_links WHERE account_id = ?`,
 		`DELETE FROM email_confirmations WHERE account_id = ?`,
-		`DELETE FROM push_subscriptions WHERE account_id = ?`,
 		`DELETE FROM oidc_refresh_tokens WHERE account_id = ?`,
 		`DELETE FROM fax_mail_secrets WHERE account_id = ?`,
 		// A pairing approved but not yet polled would make a token
 		`DELETE FROM click_to_call_pairings WHERE account_id = ?`,
-		// The former holder's face, and what the server saw of their
-		// provider's or directory's picture, so the new holder's is taken
-		`DELETE FROM account_pictures WHERE account_id = ?`,
 	} {
 		if _, err := tx.Exec(ctx, query, id); err != nil {
 			return e, err
 		}
 	}
-	err = endExtensionSecrets(ctx, tx, id, &e)
-	return e, err
+	return e, nil
 }
 
 // endExtensionSecrets resets the PINs of the account's extension and lists
