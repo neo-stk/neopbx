@@ -70,7 +70,10 @@ void main() {
     final sample = FakeChatRepository.fernhill(referenceNow: fixedNow);
     addTearDown(sample.dispose);
     final first = (await sample.listConversations()).items.first;
-    final named = ChatConversation.fromJson({...first.toJson(), 'title': 'Nord\u202Elicht\nBäckerei'});
+    final named = ChatConversation.fromJson({
+      ...first.toJson(),
+      'title': 'Nord\u202Elicht\u2028Bäckerei\u2029Ost\nWest',
+    });
     final repo = FakeChatRepository(conversations: [named]);
     addTearDown(repo.dispose);
     final container = await pumpApp(tester, chatRepositoryFor: (_) => repo);
@@ -80,9 +83,9 @@ void main() {
     final ref = shell as WidgetRef;
 
     for (final (open, heading) in [
-      (showMembersSheet, 'Members of Nordlicht Bäckerei'),
-      (showTransferSheet, 'Hand on Nordlicht Bäckerei'),
-      (showCloseConversationSheet, 'Mark Nordlicht Bäckerei dealt with?'),
+      (showMembersSheet, 'Members of Nordlicht Bäckerei Ost West'),
+      (showTransferSheet, 'Hand on Nordlicht Bäckerei Ost West'),
+      (showCloseConversationSheet, 'Mark Nordlicht Bäckerei Ost West dealt with?'),
     ]) {
       unawaited(open(shell, ref, named));
       await tester.pumpAndSettle();
