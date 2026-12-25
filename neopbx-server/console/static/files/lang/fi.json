@@ -6182,7 +6182,7 @@
   },
   "impersonation": {
     "banner": "Katsot NeoPBXiä käyttäjänä {username}.",
-    "banner_read_only": "Et voi muuttaa mitään.",
+    "banner_read_only": "Täällä tekemäsi muutokset koskevat tätä tiliä.",
     "extend": "Jatka {minutes} minuuttia",
     "left_out": "Ei käytettävissä täällä, koska sinulla ei ole näitä oikeuksia: {rights}.",
     "stop": "Lopeta",

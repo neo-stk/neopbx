@@ -9,19 +9,19 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
 
-// A bridge that let the other side call out before 0138 goes on with the
+// A bridge that let the other side call out before 0137 goes on with the
 // limits it had, any other starts with three calls at once; and a webhook gets
 // its maker from the event log.
-func TestMigration0138KeepsBridgesWorkingAndFindsTheMakersOfWebhooks(t *testing.T) {
+func TestMigration0137KeepsBridgesWorkingAndFindsTheMakersOfWebhooks(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		ctx := t.Context()
 		all, err := store.Migrations(db.Dialect())
 		if err != nil {
 			t.Fatal(err)
 		}
-		at := slices.IndexFunc(all, func(m store.Migration) bool { return m.Version == 138 })
+		at := slices.IndexFunc(all, func(m store.Migration) bool { return m.Version == 137 })
 		if at < 0 {
-			t.Fatal("migration 0138 not found")
+			t.Fatal("migration 0137 not found")
 		}
 		if _, err := db.MigrateWith(ctx, all[:at]); err != nil {
 			t.Fatal(err)
@@ -43,7 +43,7 @@ func TestMigration0138KeepsBridgesWorkingAndFindsTheMakersOfWebhooks(t *testing.
 			exec(`INSERT INTO audit_log (at, actor_id, via, action, target_type, target_id) VALUES (?, ?, 'session', ?, 'webhook', '1')`, now, actor, action)
 		}
 		if _, err := db.MigrateWith(ctx, all[:at+1]); err != nil {
-			t.Fatalf("migrate 0138: %v", err)
+			t.Fatalf("migrate 0137: %v", err)
 		}
 		for id, want := range map[int]int{1: 0, 2: 3} {
 			var minutes, calls int

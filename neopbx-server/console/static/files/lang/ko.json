@@ -6182,7 +6182,7 @@
   },
   "impersonation": {
     "banner": "{username}(으)로 NeoPBX를 보고 있습니다.",
-    "banner_read_only": "아무것도 변경할 수 없습니다.",
+    "banner_read_only": "여기서 변경한 내용은 이 계정에 적용됩니다.",
     "extend": "{minutes}분 연장",
     "left_out": "다음 권한이 없어 여기에서는 사용할 수 없습니다: {rights}.",
     "stop": "중지",

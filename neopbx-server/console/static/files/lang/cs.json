@@ -6182,7 +6182,7 @@
   },
   "impersonation": {
     "banner": "Vidíte NeoPBX jako {username}.",
-    "banner_read_only": "Nic nemůžete měnit.",
+    "banner_read_only": "Co tu změníte, platí pro tento účet.",
     "extend": "Prodloužit o {minutes} min",
     "left_out": "Tady není k dispozici, protože tato práva nemáte: {rights}.",
     "stop": "Ukončit",

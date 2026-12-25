@@ -6182,7 +6182,7 @@
   },
   "impersonation": {
     "banner": "Está a ver o NeoPBX como {username}.",
-    "banner_read_only": "Não pode alterar nada.",
+    "banner_read_only": "O que você alterar aqui vale para esta conta.",
     "extend": "Prolongar {minutes} minutos",
     "left_out": "Não incluído aqui, porque você não tem estes direitos: {rights}.",
     "stop": "Parar",

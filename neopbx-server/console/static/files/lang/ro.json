@@ -6182,7 +6182,7 @@
   },
   "impersonation": {
     "banner": "Vedeți NeoPBX ca {username}.",
-    "banner_read_only": "Nu puteți schimba nimic.",
+    "banner_read_only": "Ce modifici aici se aplică acestui cont.",
     "extend": "Prelungiți cu {minutes} minute",
     "left_out": "Nu este inclus aici, deoarece nu ai aceste drepturi: {rights}.",
     "stop": "Opriți",

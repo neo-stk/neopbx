@@ -6182,7 +6182,7 @@
   },
   "impersonation": {
     "banner": "NeoPBX'i {username} olarak görüntülüyorsunuz.",
-    "banner_read_only": "Hiçbir şeyi değiştiremezsiniz.",
+    "banner_read_only": "Burada yaptığın değişiklikler bu hesap için geçerlidir.",
     "extend": "{minutes} dakika uzat",
     "left_out": "Bu haklara sahip olmadığın için burada yok: {rights}.",
     "stop": "Durdur",

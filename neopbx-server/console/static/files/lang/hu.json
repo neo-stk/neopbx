@@ -6182,7 +6182,7 @@
   },
   "impersonation": {
     "banner": "A NeoPBXet {username} nevében nézi.",
-    "banner_read_only": "Semmit sem módosíthat.",
+    "banner_read_only": "Amit itt módosítasz, erre a fiókra vonatkozik.",
     "extend": "Hosszabbítás {minutes} perccel",
     "left_out": "Itt nem érhető el, mert nincs meg hozzá a jogod: {rights}.",
     "stop": "Befejezés",

@@ -6182,7 +6182,7 @@
   },
   "impersonation": {
     "banner": "Bạn đang xem NeoPBX dưới danh nghĩa {username}.",
-    "banner_read_only": "Bạn không thể thay đổi gì.",
+    "banner_read_only": "Những gì bạn thay đổi ở đây áp dụng cho tài khoản này.",
     "extend": "Kéo dài {minutes} phút",
     "left_out": "Không có ở đây vì bạn không có các quyền này: {rights}.",
     "stop": "Dừng",
