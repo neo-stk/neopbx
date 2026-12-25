@@ -149,8 +149,6 @@
 
 	/** The call asked another system, with an answer made up here */
 	const requests = $derived(call.events.some((e) => e.type === 'http_request'));
-	/** The made-up caller speaks at every recording or at none */
-	const spoke = $derived(call.given.find((a) => a.kind === 'record')?.how);
 	const good = (r: string) => r === 'transfer' || r === 'disconnect' || r === 'went_back';
 	const facts = $derived(
 		Object.entries(call.run?.variables ?? {}).map(([k, v]) => ({ label: k, value: String(v) || '–' }))
@@ -294,19 +292,15 @@
 				</div>
 			{:else if kind === 'record'}
 				<div class="choices">
-					{#if spoke !== 'silent'}
-						<Button disabled={call.busy} onclick={() => give({ kind: 'record', how: 'speak' })}
-							>{t('callflows.try_speak')}</Button
-						>
-						<Button disabled={call.busy} onclick={() => give({ kind: 'record', how: 'hang_up' })}
-							>{t('callflows.try_speak_hang_up')}</Button
-						>
-					{/if}
-					{#if !spoke || spoke === 'silent'}
-						<Button disabled={call.busy} onclick={() => give({ kind: 'record', how: 'silent' })}
-							>{t('callflows.try_silent')}</Button
-						>
-					{/if}
+					<Button disabled={call.busy} onclick={() => give({ kind: 'record', how: 'speak' })}
+						>{t('callflows.try_speak')}</Button
+					>
+					<Button disabled={call.busy} onclick={() => give({ kind: 'record', how: 'hang_up' })}
+						>{t('callflows.try_speak_hang_up')}</Button
+					>
+					<Button disabled={call.busy} onclick={() => give({ kind: 'record', how: 'silent' })}
+						>{t('callflows.try_silent')}</Button
+					>
 				</div>
 			{:else if kind === 'speech'}
 				<form

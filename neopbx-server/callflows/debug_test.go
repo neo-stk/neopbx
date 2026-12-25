@@ -251,22 +251,44 @@ func TestATestRunPlaysPromptsAsLongAsACall(t *testing.T) {
 }
 
 // The try's caller speaks into a recording unless the script makes them
-// stay silent; then the recording is no message, as on a call.
+// stay silent; then the recording is no message, as on a call. Each recording takes
+// its own answer (#3041), and the ones the script names none for the old one member.
 func TestATestRunsCallerSpeaksUnlessToldToStaySilent(t *testing.T) {
 	d := newFlow().variable("message", "string", "").node("start", TypeStart, StartConfig{}).
 		node("rec", TypeRecord, RecordConfig{Prompts: prompt("flow.record_after_tone"), Variable: "message", MaxSeconds: 8,
 			SilenceSeconds: 5, Beep: true, StopKey: "#"}).
 		node("mail", TypeEmail, EmailConfig{To: "office@fernhill.example", Subject: "Message", Body: "{{message}}"}).
+		node("name", TypeRecord, RecordConfig{Prompts: prompt("flow.record_after_tone"), Variable: "message", MaxSeconds: 8,
+			SilenceSeconds: 5, Beep: true, StopKey: "#"}).
 		node("bye", TypeDisconnect, bye()).node("empty", TypeDisconnect, DisconnectConfig{}).
-		edge("start", "next", "rec").edge("rec", "recorded", "mail").edge("rec", "empty", "empty").
+		edge("start", "next", "name").edge("name", "recorded", "rec").edge("name", "empty", "rec").
+		edge("rec", "recorded", "mail").edge("rec", "empty", "empty").
 		edge("mail", "sent", "bye").edge("mail", "failed", "bye").Document
+	message, none := []string{"start", "name", "rec", "mail", "bye"}, []string{"start", "name", "rec", "empty"}
 	for _, tc := range []struct {
-		silent bool
-		path   []string
-	}{{false, []string{"start", "rec", "mail", "bye"}}, {true, []string{"start", "rec", "empty"}}} {
-		run := testRun(t, d, Script{Inputs: []string{""}, SilentCaller: tc.silent})
-		if !slices.Equal(run.Path, tc.path) {
-			t.Errorf("silent %v: path %v", tc.silent, run.Path)
+		recordings []string
+		silent     bool
+		path       []string
+		quiet      int // recordings that hold nothing
+	}{
+		{nil, false, message, 0},
+		{nil, true, none, 2},
+		{[]string{ScriptSpeak, ScriptSilent}, false, none, 1},
+		{[]string{ScriptSilent, ScriptSpeak}, true, message, 1},
+		{[]string{ScriptSilent}, false, message, 1},
+	} {
+		run := testRun(t, d, Script{Inputs: []string{"", ""}, Recordings: tc.recordings, SilentCaller: tc.silent})
+		quiet := 0
+		for _, e := range run.Events {
+			if e.Port == "empty" {
+				quiet++
+			}
 		}
+		if !slices.Equal(run.Path, tc.path) || quiet != tc.quiet {
+			t.Errorf("%v, silent %v: path %v, %d without a word", tc.recordings, tc.silent, run.Path, quiet)
+		}
+	}
+	if err := (&Script{Recordings: []string{"hum"}}).Check(); err == nil {
+		t.Error("a script with an unknown answer at a recording was taken")
 	}
 }

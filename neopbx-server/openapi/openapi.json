@@ -91822,9 +91822,20 @@
             "minimum": 0,
             "maximum": 3600
           },
+          "recordings": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "enum": [
+                "speak",
+                "silent"
+              ]
+            },
+            "description": "What the caller does at each recording, in the order the flow records. silent takes \"if nothing was recorded\"."
+          },
           "silent_caller": {
             "type": "boolean",
-            "description": "The caller says nothing when the flow records: the recording takes \"if nothing was recorded\". By default the caller speaks."
+            "description": "The caller says nothing at the recordings that recordings has no entry for. By default the caller speaks."
           }
         }
       },
