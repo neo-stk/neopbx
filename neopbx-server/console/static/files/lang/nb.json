@@ -10582,6 +10582,19 @@
       "mobile_plain": "Mobilapp",
       "web_plain": "Nettleser"
     },
+    "emergency_notice": {
+      "callback": "Ring tilbake",
+      "floor": "Etasje {floor}",
+      "footer": "Du får denne e-posten fordi en administrator har valgt denne adressen for nødanrop.",
+      "lead": "{who} ringte {number}.",
+      "phone": "Telefon",
+      "place": "Sted",
+      "roams": "Anropet kom fra en app eller en nettleser, så stedet er ikke kjent.",
+      "room": "Rom {room}",
+      "subject": "Nødanrop til {number}: {who}",
+      "title": "Nødanrop",
+      "unknown": "Ingen har oppgitt hvor denne telefonen er."
+    },
     "eventlog": {
       "accounts_directory_check_held": "Katalogen sier at {gone} av {accounts} oppføringer for katalogkontoer er borte. Det ser ut som en feil i katalogen eller innstillingene, så ingen konto ble deaktivert.",
       "accounts_directory_disabled": "{count} katalogkontoer ble deaktivert fordi katalogen ikke lenger har oppføringen deres: {names}.",

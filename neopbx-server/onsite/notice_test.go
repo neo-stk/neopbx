@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -39,11 +40,13 @@ func TestThePeopleOfThePlaceAreToldEachByEveryWay(t *testing.T) {
 		var broken error
 		n := &Notifier{Places: func(context.Context) (Places, error) { return p, broken },
 			// One way that hangs and one that fails hold up nobody
-			Ways: Ways{Call: func(ctx context.Context, to string, _ Notice) error {
-				r.way("call", nil)(ctx, to, Notice{})
+			Ways: Ways{Call: func(ctx context.Context, to string, n Notice) error {
+				r.way("call", nil)(ctx, to, n)
 				<-ctx.Done()
 				return ctx.Err()
-			}, Message: r.way("message", errors.New("no chat")), Mail: r.way("mail", nil)}}
+			}, Message: func(ctx context.Context, people []string, n Notice) error {
+				return r.way("message", errors.New("no chat"))(ctx, strings.Join(people, "+"), n)
+			}, Mail: r.way("mail", nil)}}
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go n.Run(ctx)

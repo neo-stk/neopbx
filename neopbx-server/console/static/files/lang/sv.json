@@ -10582,6 +10582,19 @@
       "mobile_plain": "Mobilapp",
       "web_plain": "Webbläsare"
     },
+    "emergency_notice": {
+      "callback": "Ring tillbaka",
+      "floor": "Våning {floor}",
+      "footer": "Du får det här mejlet eftersom en administratör har valt den här adressen för nödsamtal.",
+      "lead": "{who} ringde {number}.",
+      "phone": "Telefon",
+      "place": "Plats",
+      "roams": "Samtalet kom från en app eller en webbläsare, så platsen är inte känd.",
+      "room": "Rum {room}",
+      "subject": "Nödsamtal till {number}: {who}",
+      "title": "Nödsamtal",
+      "unknown": "Ingen har angett var den här telefonen finns."
+    },
     "eventlog": {
       "accounts_directory_check_held": "Katalogen säger att {gone} av {accounts} poster för katalogkonton är borta. Det ser ut som ett fel i katalogen eller dess inställningar, så inget konto inaktiverades.",
       "accounts_directory_disabled": "{count} katalogkonton inaktiverades eftersom katalogen inte längre har deras post: {names}.",

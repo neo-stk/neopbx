@@ -10583,6 +10583,19 @@
       "mobile_plain": "Aplikace v telefonu",
       "web_plain": "Webový prohlížeč"
     },
+    "emergency_notice": {
+      "callback": "Zpětné volání",
+      "floor": "Patro {floor}",
+      "footer": "Tento e-mail dostáváte, protože správce vybral tuto adresu pro tísňová volání.",
+      "lead": "{who} volá {number}.",
+      "phone": "Telefon",
+      "place": "Místo",
+      "roams": "Volání přišlo z aplikace nebo prohlížeče, místo proto není známé.",
+      "room": "Místnost {room}",
+      "subject": "Tísňové volání na {number}: {who}",
+      "title": "Tísňová volání",
+      "unknown": "Nikdo nezadal, kde tento telefon je."
+    },
     "eventlog": {
       "accounts_directory_check_held": "Adresář hlásí, že {gone} z {accounts} záznamů účtů z adresáře zmizelo. Vypadá to na chybu adresáře nebo jeho nastavení, proto nebyl zakázán žádný účet.",
       "accounts_directory_disabled": "{count} účtů z adresáře bylo zakázáno, protože adresář už nemá jejich záznam: {names}.",

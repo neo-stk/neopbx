@@ -10582,6 +10582,19 @@
       "mobile_plain": "Puhelinsovellus",
       "web_plain": "Verkkoselain"
     },
+    "emergency_notice": {
+      "callback": "Takaisinsoitto",
+      "floor": "Kerros {floor}",
+      "footer": "Saat tämän viestin, koska järjestelmänvalvoja on valinnut tämän osoitteen hätäpuheluita varten.",
+      "lead": "{who} soitti numeroon {number}.",
+      "phone": "Puhelin",
+      "place": "Paikka",
+      "roams": "Puhelu tuli sovelluksesta tai selaimesta, joten paikka ei ole tiedossa.",
+      "room": "Huone {room}",
+      "subject": "Hätäpuhelu numeroon {number}: {who}",
+      "title": "Hätäpuhelut",
+      "unknown": "Kukaan ei ole merkinnyt, missä tämä puhelin on."
+    },
     "eventlog": {
       "accounts_directory_check_held": "Hakemiston mukaan {gone}/{accounts} hakemistotilien merkinnöistä on poissa. Se näyttää hakemiston tai sen asetusten vialta, joten yhtään tiliä ei poistettu käytöstä.",
       "accounts_directory_disabled": "{count} hakemistotiliä poistettiin käytöstä, koska hakemistossa ei enää ole niiden merkintää: {names}.",

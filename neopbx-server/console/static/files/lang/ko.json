@@ -10582,6 +10582,19 @@
       "mobile_plain": "휴대폰 앱",
       "web_plain": "웹 브라우저"
     },
+    "emergency_notice": {
+      "callback": "회신 번호",
+      "floor": "{floor}층",
+      "footer": "관리자가 이 주소를 긴급 전화 알림용으로 선택했기 때문에 이 메일을 받습니다.",
+      "lead": "{who} 님이 {number}에 전화했습니다.",
+      "phone": "전화기",
+      "place": "장소",
+      "roams": "앱이나 브라우저에서 건 전화라 장소를 알 수 없습니다.",
+      "room": "{room}호",
+      "subject": "{number} 긴급 전화: {who}",
+      "title": "긴급 전화",
+      "unknown": "이 전화기가 어디에 있는지 입력되지 않았습니다."
+    },
     "eventlog": {
       "accounts_directory_check_held": "디렉터리에 따르면 디렉터리 계정 항목 {accounts}개 중 {gone}개가 없어졌습니다. 디렉터리나 그 설정의 오류로 보여 어떤 계정도 비활성화하지 않았습니다.",
       "accounts_directory_disabled": "디렉터리에 항목이 더 이상 없어 디렉터리 계정 {count}개를 비활성화했습니다: {names}.",

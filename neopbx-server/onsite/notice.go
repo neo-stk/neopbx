@@ -2,6 +2,7 @@ package onsite
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -38,8 +39,8 @@ type Notice struct {
 type Ways struct {
 	// Call rings a person's devices.
 	Call func(ctx context.Context, extensionID string, n Notice) error
-	// Message writes to a person in the app.
-	Message func(ctx context.Context, extensionID string, n Notice) error
+	// Message writes to the people in the app, in one chat.
+	Message func(ctx context.Context, people []string, n Notice) error
 	// Mail writes to an address.
 	Mail func(ctx context.Context, address string, n Notice) error
 }
@@ -60,7 +61,10 @@ const (
 type Notifier struct {
 	// Places reads the places; the last ones read count when it fails.
 	Places func(ctx context.Context) (Places, error)
-	Ways   Ways
+	// Describe fills in who called and from where. When it fails the people
+	// of the main office are told what is known. Nil leaves a notice as it is.
+	Describe func(ctx context.Context, n *Notice) error
+	Ways     Ways
 
 	once  sync.Once
 	queue chan Notice
@@ -103,6 +107,13 @@ func (n *Notifier) tell(ctx context.Context, wg *sync.WaitGroup, notice Notice) 
 		places = n.last
 	}
 	n.last = places
+	if n.Describe != nil {
+		read, cancel := context.WithTimeout(ctx, placesTimeout)
+		if err := n.Describe(read, &notice); err != nil {
+			logging.Logf("emergency", "WARN: call %s: who made this emergency call could not be read: %v", notice.CallID, err)
+		}
+		cancel()
+	}
 	place := places.Of(notice.Site)
 	if !place.Tells() {
 		return
@@ -120,13 +131,15 @@ func (n *Notifier) tell(ctx context.Context, wg *sync.WaitGroup, notice Notice) 
 			}
 		})
 	}
-	for _, id := range place.Extensions {
-		// The caller is told nothing about their own call
-		if id == notice.ExtensionID {
-			continue
-		}
+	// The caller is told nothing about their own call
+	people := slices.DeleteFunc(slices.Clone(place.Extensions), func(id string) bool { return id == notice.ExtensionID })
+	for _, id := range people {
 		start("call", id, n.Ways.Call)
-		start("message", id, n.Ways.Message)
+	}
+	if message := n.Ways.Message; message != nil && len(people) > 0 {
+		start("message", "the people on site", func(ctx context.Context, _ string, notice Notice) error {
+			return message(ctx, people, notice)
+		})
 	}
 	for _, a := range place.Addresses {
 		start("mail", a, n.Ways.Mail)

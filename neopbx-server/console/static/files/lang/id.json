@@ -10582,6 +10582,19 @@
       "mobile_plain": "Aplikasi ponsel",
       "web_plain": "Browser web"
     },
+    "emergency_notice": {
+      "callback": "Telepon balik",
+      "floor": "Lantai {floor}",
+      "footer": "Anda menerima email ini karena administrator memilih alamat ini untuk panggilan darurat.",
+      "lead": "{who} menelepon {number}.",
+      "phone": "Telepon",
+      "place": "Tempat",
+      "roams": "Panggilan datang dari aplikasi atau browser, jadi tempatnya tidak diketahui.",
+      "room": "Ruang {room}",
+      "subject": "Panggilan darurat ke {number}: {who}",
+      "title": "Panggilan darurat",
+      "unknown": "Belum ada yang mengisi di mana telepon ini berada."
+    },
     "eventlog": {
       "accounts_directory_check_held": "Direktori menyatakan {gone} dari {accounts} entri akun direktori hilang. Itu tampak seperti kesalahan direktori atau pengaturannya, jadi tidak ada akun yang dinonaktifkan.",
       "accounts_directory_disabled": "{count} akun direktori dinonaktifkan karena direktori tidak lagi memiliki entrinya: {names}.",

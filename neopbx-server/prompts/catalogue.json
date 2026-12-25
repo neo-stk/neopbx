@@ -79,6 +79,14 @@
  ],
  "prompts": [
   {
+   "id": "general.emergency_notice",
+   "group": "general",
+   "about": "To somebody on site while a colleague is on an emergency call.",
+   "vars": {
+    "extension": "digits"
+   }
+  },
+  {
    "id": "general.welcome",
    "group": "general",
    "about": "A short greeting."

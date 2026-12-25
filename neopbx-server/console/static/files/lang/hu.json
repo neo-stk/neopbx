@@ -10582,6 +10582,19 @@
       "mobile_plain": "Telefonos alkalmazás",
       "web_plain": "Webböngésző"
     },
+    "emergency_notice": {
+      "callback": "Visszahívás",
+      "floor": "{floor}. emelet",
+      "footer": "Azért kapod ezt a levelet, mert egy rendszergazda ezt a címet választotta a segélyhívásokhoz.",
+      "lead": "{who} a(z) {number} számot hívta.",
+      "phone": "Telefon",
+      "place": "Hely",
+      "roams": "A hívás egy alkalmazásból vagy böngészőből jött, ezért a hely nem ismert.",
+      "room": "{room}. szoba",
+      "subject": "Segélyhívás a(z) {number} számra: {who}",
+      "title": "Segélyhívások",
+      "unknown": "Senki sem adta meg, hol van ez a telefon."
+    },
     "eventlog": {
       "accounts_directory_check_held": "A címtár szerint a címtárfiókok {accounts} bejegyzéséből {gone} eltűnt. Ez a címtár vagy a beállításai hibájának tűnik, ezért egyetlen fiók sem lett letiltva.",
       "accounts_directory_disabled": "{count} címtárfiók le lett tiltva, mert a címtárban már nincs meg a bejegyzésük: {names}.",

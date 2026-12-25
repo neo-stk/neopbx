@@ -10582,6 +10582,19 @@
       "mobile_plain": "手機應用程式",
       "web_plain": "網頁瀏覽器"
     },
+    "emergency_notice": {
+      "callback": "回撥",
+      "floor": "{floor} 樓",
+      "footer": "您收到此郵件，是因為管理員為緊急電話選擇了此地址。",
+      "lead": "{who} 撥打了 {number}。",
+      "phone": "電話機",
+      "place": "地點",
+      "roams": "此電話來自應用程式或瀏覽器，因此地點不明。",
+      "room": "{room} 室",
+      "subject": "撥往 {number} 的緊急電話：{who}",
+      "title": "緊急電話",
+      "unknown": "尚未填寫這部電話機的位置。"
+    },
     "eventlog": {
       "accounts_directory_check_held": "目錄表示目錄帳號的 {accounts} 個項目中有 {gone} 個不見了。這看來是目錄或其設定的故障，因此沒有停用任何帳號。",
       "accounts_directory_disabled": "已停用 {count} 個目錄帳號，因為目錄中已沒有它們的項目：{names}。",

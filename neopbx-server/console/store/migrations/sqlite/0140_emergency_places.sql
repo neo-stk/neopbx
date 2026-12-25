@@ -2,12 +2,14 @@
 -- (docs/calling.md, Emergency calls): one row per site, and the row without a
 -- site for the main office, whose phones are at no site. location is the
 -- address as JSON, '{}' for none; extensions and addresses are JSON arrays of
--- the people who are called and get a message, and of mail addresses.
+-- the people who are called and get a message, and of mail addresses. chat_id
+-- is the group chat the messages go to, 0 before the first.
 CREATE TABLE emergency_places (
     site_id INTEGER UNIQUE REFERENCES sites (id) ON DELETE CASCADE,
     location TEXT NOT NULL DEFAULT '{}',
     extensions TEXT NOT NULL DEFAULT '[]',
     addresses TEXT NOT NULL DEFAULT '[]',
+    chat_id INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL
 );
 

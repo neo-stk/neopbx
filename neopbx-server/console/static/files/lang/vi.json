@@ -10582,6 +10582,19 @@
       "mobile_plain": "Ứng dụng điện thoại",
       "web_plain": "Trình duyệt web"
     },
+    "emergency_notice": {
+      "callback": "Gọi lại",
+      "floor": "Tầng {floor}",
+      "footer": "Bạn nhận được thư này vì quản trị viên đã chọn địa chỉ này cho các cuộc gọi khẩn cấp.",
+      "lead": "{who} đã gọi {number}.",
+      "phone": "Điện thoại",
+      "place": "Địa điểm",
+      "roams": "Cuộc gọi đến từ ứng dụng hoặc trình duyệt nên không rõ địa điểm.",
+      "room": "Phòng {room}",
+      "subject": "Cuộc gọi khẩn cấp đến {number}: {who}",
+      "title": "Cuộc gọi khẩn cấp",
+      "unknown": "Chưa ai nhập điện thoại này ở đâu."
+    },
     "eventlog": {
       "accounts_directory_check_held": "Thư mục cho biết {gone} trên {accounts} mục của các tài khoản thư mục đã mất. Có vẻ đó là lỗi của thư mục hoặc phần cài đặt, nên không tài khoản nào bị tắt.",
       "accounts_directory_disabled": "Đã tắt {count} tài khoản thư mục vì thư mục không còn mục của chúng: {names}.",

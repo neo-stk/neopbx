@@ -10582,6 +10582,19 @@
       "mobile_plain": "Mobilapp",
       "web_plain": "Webbrowser"
     },
+    "emergency_notice": {
+      "callback": "Tilbagekald",
+      "floor": "Etage {floor}",
+      "footer": "Du får denne mail, fordi en administrator har valgt denne adresse til nødopkald.",
+      "lead": "{who} ringede til {number}.",
+      "phone": "Telefon",
+      "place": "Sted",
+      "roams": "Opkaldet kom fra en app eller en browser, så stedet er ikke kendt.",
+      "room": "Lokale {room}",
+      "subject": "Nødopkald til {number}: {who}",
+      "title": "Nødopkald",
+      "unknown": "Ingen har angivet, hvor denne telefon er."
+    },
     "eventlog": {
       "accounts_directory_check_held": "Kataloget siger, at {gone} af {accounts} poster for katalogkonti er væk. Det ligner en fejl i kataloget eller dets indstillinger, så ingen konto blev deaktiveret.",
       "accounts_directory_disabled": "{count} katalogkonti blev deaktiveret, fordi kataloget ikke længere har deres post: {names}.",

@@ -10582,6 +10582,19 @@
       "mobile_plain": "Telefon uygulaması",
       "web_plain": "Web tarayıcısı"
     },
+    "emergency_notice": {
+      "callback": "Geri arama",
+      "floor": "Kat {floor}",
+      "footer": "Bu e-postayı, bir yönetici bu adresi acil aramalar için seçtiği için alıyorsunuz.",
+      "lead": "{who} {number} numarasını aradı.",
+      "phone": "Telefon",
+      "place": "Yer",
+      "roams": "Arama bir uygulamadan veya tarayıcıdan geldi, bu yüzden yer bilinmiyor.",
+      "room": "Oda {room}",
+      "subject": "{number} numarasına acil arama: {who}",
+      "title": "Acil aramalar",
+      "unknown": "Bu telefonun nerede olduğunu kimse girmedi."
+    },
     "eventlog": {
       "accounts_directory_check_held": "Dizin, dizin hesaplarının {accounts} kaydından {gone} tanesinin gittiğini söylüyor. Bu, dizinin ya da ayarlarının bir hatası gibi görünüyor, bu yüzden hiçbir hesap devre dışı bırakılmadı.",
       "accounts_directory_disabled": "Dizin artık kayıtlarını içermediği için {count} dizin hesabı devre dışı bırakıldı: {names}.",

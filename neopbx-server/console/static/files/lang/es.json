@@ -10582,6 +10582,19 @@
       "mobile_plain": "App del móvil",
       "web_plain": "Navegador web"
     },
+    "emergency_notice": {
+      "callback": "Devolver llamada",
+      "floor": "Planta {floor}",
+      "footer": "Recibes este correo porque un administrador eligió esta dirección para las llamadas de emergencia.",
+      "lead": "{who} ha llamado al {number}.",
+      "phone": "Teléfono",
+      "place": "Lugar",
+      "roams": "La llamada vino de una aplicación o un navegador, así que no se conoce el lugar.",
+      "room": "Sala {room}",
+      "subject": "Llamada de emergencia al {number}: {who}",
+      "title": "Llamadas de emergencia",
+      "unknown": "Nadie ha indicado dónde está este teléfono."
+    },
     "eventlog": {
       "accounts_directory_check_held": "El directorio dice que faltan {gone} de {accounts} entradas de cuentas del directorio. Parece un fallo del directorio o de su configuración, así que no se desactivó ninguna cuenta.",
       "accounts_directory_disabled": "Se desactivaron {count} cuentas del directorio porque el directorio ya no tiene su entrada: {names}.",

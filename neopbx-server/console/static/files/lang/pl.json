@@ -10584,6 +10584,19 @@
       "mobile_plain": "Aplikacja na telefon",
       "web_plain": "Przeglądarka internetowa"
     },
+    "emergency_notice": {
+      "callback": "Oddzwonienie",
+      "floor": "Piętro {floor}",
+      "footer": "Otrzymujesz tę wiadomość, ponieważ administrator wybrał ten adres dla połączeń alarmowych.",
+      "lead": "{who} dzwoni pod {number}.",
+      "phone": "Telefon",
+      "place": "Miejsce",
+      "roams": "Połączenie pochodzi z aplikacji lub przeglądarki, więc miejsce nie jest znane.",
+      "room": "Pokój {room}",
+      "subject": "Połączenie alarmowe z {number}: {who}",
+      "title": "Połączenia alarmowe",
+      "unknown": "Nikt nie wpisał, gdzie jest ten telefon."
+    },
     "eventlog": {
       "accounts_directory_check_held": "Katalog podaje, że brakuje {gone} z {accounts} wpisów kont z katalogu. Wygląda to na błąd katalogu lub jego ustawień, więc nie wyłączono żadnego konta.",
       "accounts_directory_disabled": "Wyłączono {count} kont z katalogu, bo katalog nie ma już ich wpisu: {names}.",

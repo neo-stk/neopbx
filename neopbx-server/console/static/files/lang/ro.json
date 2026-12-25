@@ -10583,6 +10583,19 @@
       "mobile_plain": "Aplicație pentru telefon",
       "web_plain": "Browser web"
     },
+    "emergency_notice": {
+      "callback": "Apel înapoi",
+      "floor": "Etajul {floor}",
+      "footer": "Primești acest mail pentru că un administrator a ales această adresă pentru apelurile de urgență.",
+      "lead": "{who} a sunat la {number}.",
+      "phone": "Telefon",
+      "place": "Loc",
+      "roams": "Apelul a venit dintr-o aplicație sau dintr-un browser, deci locul nu este cunoscut.",
+      "room": "Camera {room}",
+      "subject": "Apel de urgență la {number}: {who}",
+      "title": "Apeluri de urgență",
+      "unknown": "Nimeni nu a introdus unde se află acest telefon."
+    },
     "eventlog": {
       "accounts_directory_check_held": "Directorul spune că lipsesc {gone} din {accounts} intrări ale conturilor din director. Pare o defecțiune a directorului sau a setărilor lui, așa că niciun cont nu a fost dezactivat.",
       "accounts_directory_disabled": "{count} conturi din director au fost dezactivate, pentru că directorul nu mai are intrarea lor: {names}.",
