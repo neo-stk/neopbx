@@ -848,6 +848,10 @@ func (a *app) recordingPrefix() string {
 	return prefix + "/" + a.ref.ID + "-"
 }
 
+// HeardMark begins the name of a speech input step's recording after its
+// flow: "7-heard-<call>-1". What the server left of one is nobody's message.
+const HeardMark = "heard-"
+
 // ownRecording reports whether a name is one of this flow's recordings.
 // A flow plays back nothing else from Asterisk's recording folder: not
 // voicemail, not call recordings, not another flow's.
@@ -860,6 +864,9 @@ func (a *app) startRecording(c *engine.Call, req asterisk.RecordRequest) {
 	a.recorded++
 	req.Name = fmt.Sprintf("%s%s-%d", a.recordingPrefix(), safeName(c.ID), a.recorded)
 	a.messageID = ""
+	if _, ok := a.node.Config.(*SpeechInputConfig); ok {
+		req.Name = fmt.Sprintf("%s%s%s-%d", a.recordingPrefix(), HeardMark, safeName(c.ID), a.recorded)
+	}
 	if _, ok := a.node.Config.(*RecordConfig); ok && a.r.Recorder != nil {
 		// The name holds the id of the recording it becomes, so later
 		// steps, also after a restart, know which one it is (messageIn)
