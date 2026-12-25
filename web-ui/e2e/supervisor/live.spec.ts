@@ -7,6 +7,7 @@
  * in the queue monitor, and sees the call on the switchboard.
  */
 import type { BrowserContext } from '@playwright/test';
+import { ALONE_WAIT, holdAlone } from '../alone.ts';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { confirm } from '../people/actions.ts';
 import { ROLES } from '../roles.ts';
@@ -30,8 +31,11 @@ test.describe.configure({ mode: 'serial' });
 test.use({ role: 'anonymous', baseURL: LIVE });
 
 let owner: ApiSession;
+let giveBack = () => {};
 
 test.beforeAll(async () => {
+	test.setTimeout(ALONE_WAIT + 30_000);
+	giveBack = await holdAlone('calls of the simulated Asterisk');
 	owner = await signInApi(LIVE, ROLES.owner, LIVE_PASSWORD);
 	await endAll(owner);
 });
@@ -39,6 +43,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
 	await endAll(owner);
 	await owner.ctx.dispose();
+	giveBack();
 });
 
 async function signIn(context: BrowserContext, role: keyof typeof ROLES): Promise<void> {
