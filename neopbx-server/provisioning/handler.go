@@ -518,9 +518,12 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 		logging.Logf("provisioning", "WARN: %s sent a device certificate that does not prove it: %s, subject %q, SHA-256 %s",
 			ph, certificateFault(base.cert, v.Name), base.certSubject, base.certSHA256)
 	}
-	// Every phone of the vendor gets here on the day its authority ends:
-	// their refusals must not lock out the address they share
-	defer func() { base.failure = base.failure && base.cert != CertAuthorityExpired }()
+	// The vendor's certificate for this phone, out of date: the handshake shows
+	// that the phone has its key. It gives no settings by itself. Every phone of
+	// the vendor gets here on the day its authority ends: their refusals must not
+	// lock out the address they share
+	ended := base.cert == CertAuthorityExpired || base.cert == CertExpired
+	defer func() { base.failure = base.failure && !ended }()
 	// The version the phone's settings tell it to install is an update the
 	// server itself asked for: its new firmware line is no other phone
 	pushed := ""
@@ -529,17 +532,17 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 	}
 	base.identityChanged = identityChanged(d, ph.LastFetch, req.UserAgent, ua, pushed)
 	switch {
-	case base.cert == CertInvalid || base.cert == CertExpired:
+	case base.cert == CertInvalid:
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertInvalid, true
 		return base
 	case base.cert != CertVerified && v.HasClientCA() && set.ClientCertificates == CertificatesRequire:
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertRequired, true
 		return base
-	case (base.cert == CertNone || base.cert == CertUnknown) && ph.CertificateBound():
+	case !ended && base.cert != CertVerified && ph.CertificateBound():
 		// The phone proved itself with its factory certificate before: a
 		// phone does not lose it, so a request without it is not the phone.
-		// One whose vendor's authority ended still sends it, and goes on by
-		// the rules below
+		// One whose certificate or vendor's authority ended still sends it,
+		// and goes on by the rules below
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertRequired, true
 		return base
 	}
@@ -585,7 +588,7 @@ func certificateFault(result, vendor string) string {
 	case CertAuthorityExpired:
 		return vendor + "'s authority that signed it has expired, so it counts as none"
 	case CertExpired:
-		return "it has expired"
+		return "it has expired, so it counts as none"
 	}
 	return "it is " + vendor + "'s, but names another MAC address or is not valid yet"
 }

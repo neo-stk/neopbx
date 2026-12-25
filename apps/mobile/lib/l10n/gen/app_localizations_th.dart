@@ -2601,6 +2601,12 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'พิมพ์ที่เครื่องพิมพ์อื่น';
+
+  @override
+  String get faxPrintElsewhereNone => 'ไม่มีเครื่องพิมพ์อื่นที่พร้อมใช้งาน';
+
+  @override
   String faxPrintFailed(String printer) {
     return 'ไม่ได้พิมพ์ที่ $printer';
   }

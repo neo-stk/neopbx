@@ -305,6 +305,9 @@ type Allowed struct {
 	Forward bool `json:"forward"`
 	// Print faxes of the box on its printer.
 	Print bool `json:"print"`
+	// PickPrinter: print a fax of the box on another printer the box may use;
+	// false while there is only one.
+	PickPrinter bool `json:"pick_printer"`
 	// Edit the box: change it, and delete it unless it is automatic.
 	Edit bool `json:"edit"`
 }

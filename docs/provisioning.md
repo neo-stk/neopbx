@@ -1138,14 +1138,17 @@ What the certificate was is in the fetch log (`certificate`) and decides what th
 | none | `none` | the first-contact rules | refused, `certificate_required` | refused, `certificate_required` |
 | not the vendor's, such as one an admin loaded onto the phone | `unknown` | as none | as none | as none |
 | the vendor's for this phone, the vendor's authority has ended | `authority_expired` | the first-contact rules | the first-contact rules | refused, `certificate_required` |
-| the vendor's for this phone, which has ended itself | `expired` | refused, `certificate_invalid` | the same | the same |
+| the vendor's for this phone, which has ended itself | `expired` | the first-contact rules | the first-contact rules | refused, `certificate_required` |
 | the vendor's for another phone, or not valid yet | `invalid` | refused, `certificate_invalid` | the same | the same |
 
 - A certificate signed with SHA-1 (older Snom phones) cannot be checked, since Go refuses such
   signatures, and counts as `none`.
-- With `authority_expired` no refusal counts towards the lockout of the address: on the day an
-  authority ends, every phone of the vendor is in that state, and they share the address with the
-  office's other phones.
+- `authority_expired` and `expired` give no settings by themselves. The phone showed in the handshake
+  that it has the certificate's key, and still needs an open window or an address it is known at. To
+  give one its settings again, open its window; **Reset certificate requirement** is not needed.
+- With `authority_expired` and `expired` no refusal counts towards the lockout of the address: on the
+  day an authority ends, every phone of the vendor is in that state, and they share the address with
+  the office's other phones.
 - When the certificate and the vendor's authority have both ended, the authority counts
   (`authority_expired`).
 - NeoPBX looks at the first three certificates a phone sends behind its own, as many as the longest
@@ -1154,9 +1157,10 @@ What the certificate was is in the fetch log (`certificate`) and decides what th
   the fetch has its subject and SHA-256 fingerprint (`certificate_subject`, `certificate_sha256`), and
   the server's log says why. The certificate itself is in neither.
 - Admin Home names a vendor whose authority ends within a year, or has ended, while phones of it are
-  set up (`phone_maker_authority_ending`). The first of the vendor's authorities to end counts
-  (`Vendor.ClientCAEnds`): Algo's on 2028-12-14, Snom's on 2037-12-31. An authority renewed with
-  the same key clears it; next to one with a new key it stays for now (#3020).
+  set up (`phone_maker_authority_ending`). The last to end of the authorities that sign the vendor's
+  devices counts (`Vendor.ClientCAEnds`): Algo's on 2028-12-14, Snom's on 2037-12-31. A version that
+  ships the vendor's next authority clears it, whether that has the same key or a new one. The phones
+  with a certificate of the ended one then show `authority_expired` in their fetch log.
 - The file of an ended authority stays when the vendor's next one comes. Without it the certificates
   it signed are `unknown`, and a phone that proved itself with one is refused.
 

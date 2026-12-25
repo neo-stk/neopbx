@@ -768,6 +768,8 @@
   "faxPrint": "Skriv ut",
   "faxPrintAgain": "Skriv ut igjen",
   "faxPrintCancelled": "Ikke skrevet ut: {printer} ble fjernet.",
+  "faxPrintElsewhere": "Skriv ut på en annen skriver",
+  "faxPrintElsewhereNone": "Ingen annen skriver er klar.",
   "faxPrintFailed": "Ikke skrevet ut på {printer}.",
   "faxPrintPrinted": "Skrevet ut på {printer}.",
   "faxPrintPrinting": "Skrives ut på {printer}.",

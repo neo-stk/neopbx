@@ -2620,6 +2620,12 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'Cetak di printer lain';
+
+  @override
+  String get faxPrintElsewhereNone => 'Tidak ada printer lain yang siap.';
+
+  @override
   String faxPrintFailed(String printer) {
     return 'Tidak dicetak di $printer.';
   }

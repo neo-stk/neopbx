@@ -418,7 +418,7 @@ func TestAPrintSentToAComputerKeepsToItsDepartment(t *testing.T) {
 			t.Helper()
 			f.p.Set(func(p *ipptest.Printer) { p.State, p.Reasons = 5, []string{"media-empty-error"} })
 			x := f.arrives()
-			if _, err := f.s.PrintFax(f.ctx, x, f.jana, printer, func(*store.Tx, string) error { return nil }); err != nil {
+			if _, err := f.s.PrintFax(f.ctx, x, f.jana, printer, func(*store.Tx, string, string) error { return nil }); err != nil {
 				t.Fatal(err)
 			}
 			return x
@@ -462,13 +462,13 @@ func TestAnotherPrinterWhileOneHasTheFax(t *testing.T) {
 		clara := f.throughComputer(nil)
 		x := f.arrives()
 		f.report(clara, nil)
-		_, err := f.s.PrintFax(f.ctx, x, f.jana, f.printer.ID, func(*store.Tx, string) error { return nil })
+		_, err := f.s.PrintFax(f.ctx, x, f.jana, f.printer.ID, func(*store.Tx, string, string) error { return nil })
 		if !errors.Is(err, ErrStillPrinting) {
 			t.Errorf("while the computer has it: %v", err)
 		}
 		f.want(x.ID, PrintSending, "", 0)
 		f.later(25 * time.Hour)
-		if _, err := f.s.PrintFax(f.ctx, x, f.jana, f.printer.ID, func(*store.Tx, string) error { return nil }); err != nil {
+		if _, err := f.s.PrintFax(f.ctx, x, f.jana, f.printer.ID, func(*store.Tx, string, string) error { return nil }); err != nil {
 			t.Fatal(err)
 		}
 		var details string
@@ -521,7 +521,7 @@ func TestAFaxOfAComputerThatIsGone(t *testing.T) {
 		id := f.report(clara, nil).Jobs[0].ID
 		again := func(printer int64) {
 			t.Helper()
-			if _, err := f.s.PrintFax(f.ctx, x, f.jana, printer, func(*store.Tx, string) error { return nil }); err != nil {
+			if _, err := f.s.PrintFax(f.ctx, x, f.jana, printer, func(*store.Tx, string, string) error { return nil }); err != nil {
 				t.Fatal(err)
 			}
 		}

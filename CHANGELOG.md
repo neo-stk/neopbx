@@ -12,6 +12,9 @@
 - The certificate of a door camera can be pinned: **Take the one it shows now** in the door's settings. The camera's login
   then goes to no other certificate, and the page says when the camera shows another one. On the command line:
   `neopbx doors camera-certificate` and `neopbx doors set --camera-certificate` (#2784).
+- **Print on another printer** on a fax, in the console, the web caller and the apps, for everyone who reads the fax, also
+  in their own fax box. It shows when the fax box may use more than one printer. On the command line:
+  `neopbx fax printers` and `neopbx fax print --printer` (#3049).
 
 ### Fixed
 - Phone app: an extension such as 142 can be called while the phone is in a country that has a help line with these

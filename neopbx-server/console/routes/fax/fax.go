@@ -34,6 +34,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
@@ -46,6 +47,8 @@ type handlers struct {
 	s *fax.Service
 	// backups keeps the targets of the archive.
 	backups *backup.Service
+	// prints counts the faxes each person prints.
+	prints *limits.Limiter
 }
 
 // uploadLimit is the largest body POST /api/faxes takes: the largest

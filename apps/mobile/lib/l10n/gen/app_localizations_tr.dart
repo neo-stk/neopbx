@@ -2616,6 +2616,12 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'Başka yazıcıda yazdır';
+
+  @override
+  String get faxPrintElsewhereNone => 'Hazır başka yazıcı yok.';
+
+  @override
   String faxPrintFailed(String printer) {
     return '$printer üzerinde yazdırılmadı.';
   }

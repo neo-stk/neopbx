@@ -768,6 +768,8 @@
   "faxPrint": "印刷",
   "faxPrintAgain": "もう一度印刷",
   "faxPrintCancelled": "印刷されませんでした。{printer} は削除されました。",
+  "faxPrintElsewhere": "別のプリンターで印刷",
+  "faxPrintElsewhereNone": "使用できる別のプリンターがありません。",
   "faxPrintFailed": "{printer} で印刷されませんでした。",
   "faxPrintPrinted": "{printer} で印刷しました。",
   "faxPrintPrinting": "{printer} で印刷中です。",

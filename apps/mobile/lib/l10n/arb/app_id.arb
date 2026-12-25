@@ -768,6 +768,8 @@
   "faxPrint": "Cetak",
   "faxPrintAgain": "Cetak lagi",
   "faxPrintCancelled": "Tidak dicetak: {printer} dihapus.",
+  "faxPrintElsewhere": "Cetak di printer lain",
+  "faxPrintElsewhereNone": "Tidak ada printer lain yang siap.",
   "faxPrintFailed": "Tidak dicetak di {printer}.",
   "faxPrintPrinted": "Dicetak di {printer}.",
   "faxPrintPrinting": "Sedang dicetak di {printer}.",

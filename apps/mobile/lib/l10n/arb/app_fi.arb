@@ -768,6 +768,8 @@
   "faxPrint": "Tulosta",
   "faxPrintAgain": "Tulosta uudelleen",
   "faxPrintCancelled": "Ei tulostettu: {printer} poistettiin.",
+  "faxPrintElsewhere": "Tulosta toisella tulostimella",
+  "faxPrintElsewhereNone": "Mikään muu tulostin ei ole valmiina.",
   "faxPrintFailed": "Ei tulostettu: {printer}.",
   "faxPrintPrinted": "Tulostettu: {printer}.",
   "faxPrintPrinting": "Tulostetaan: {printer}.",
