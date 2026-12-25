@@ -196,7 +196,7 @@ AREAS = {
         "web": [],
         "words": ["adopt", "app_snapshot", "snapstore", "conference_takeover", "emergency_takeover", "unheard",
                   "unconfirmed", "background", "pending", "engine", "service"],
-        "calls": ["adopt", "deaf_connection", "late_*", "orphan_scan", "crash_report", "connection",
+        "calls": ["adopt", "deaf_connection", "silent_connect", "late_*", "orphan_scan", "crash_report", "connection",
                   "restart_*"],
         "browser": [],
         "contract": [],
