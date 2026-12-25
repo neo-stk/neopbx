@@ -1271,6 +1271,22 @@ class TelecomCoordinatorTest {
             assertEquals(n + 1, audio.focusAbandonCount)
         }
 
+        // One a car or a watch started is marked once the app knows its number
+        coordinator.onSystemOutgoingCallCreated("car", "142", false)
+        assertEquals(1, scheduled.size)
+        val limit = scheduled.single()
+        coordinator.updateCall(WireCallUpdate("car", goesOnWhenRefused = true))
+        assertTrue(scheduled.isEmpty())
+        coordinator.onSystemDisconnect("car", WireEndReason.FAILED)
+        assertNotNull(coordinator.getCall("car"))
+        coordinator.onSystemDisconnect("car")
+        assertNull(coordinator.getCall("car"))
+        coordinator.onSystemOutgoingCallCreated("car-2", "201", false)
+        assertFalse(scheduled.single() === limit)
+        coordinator.updateCall(WireCallUpdate("car-2", displayName = "Fernhill IT"))
+        assertEquals(1, scheduled.size)
+        coordinator.onSystemDisconnect("car-2")
+
         // Any other call ends with the refusal
         for ((n, refuse) in refusals.withIndex()) {
             place("o$n", goesOn = false)

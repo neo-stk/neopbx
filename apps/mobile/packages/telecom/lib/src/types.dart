@@ -225,6 +225,7 @@ class CallUpdate {
     this.supportsGrouping,
     this.supportsDtmf,
     this.picture,
+    this.goesOnWhenRefused,
   });
 
   final String callId;
@@ -240,6 +241,10 @@ class CallUpdate {
   /// the call notification; CallKit takes none.
   final Uint8List? picture;
 
+  /// As in [OutgoingCallRequest], for a call the phone's call system started
+  /// itself (a car, a watch, its call list).
+  final bool? goesOnWhenRefused;
+
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
@@ -252,7 +257,8 @@ class CallUpdate {
             other.supportsHolding == supportsHolding &&
             other.supportsGrouping == supportsGrouping &&
             other.supportsDtmf == supportsDtmf &&
-            identical(other.picture, picture);
+            identical(other.picture, picture) &&
+            other.goesOnWhenRefused == goesOnWhenRefused;
   }
 
   @override
@@ -266,6 +272,7 @@ class CallUpdate {
     supportsGrouping,
     supportsDtmf,
     picture,
+    goesOnWhenRefused,
   );
 }
 

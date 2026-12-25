@@ -18,7 +18,7 @@ data class ManagedCall(
     /** The caller's picture for the call notification, from the app. */
     var picture: ByteArray? = null,
     /** The app goes on with the call when Telecom refuses it: an emergency call, for one. */
-    val goesOnWhenRefused: Boolean = false,
+    var goesOnWhenRefused: Boolean = false,
 ) {
     fun resolvedDisplayName(fallback: String): String {
         val name = displayName?.trim()
@@ -312,6 +312,9 @@ class TelecomCoordinator(
             update.handleType?.let { call.handleType = it }
             update.hasVideo?.let { call.hasVideo = it }
             update.picture?.let { call.picture = it }
+            update.goesOnWhenRefused?.let { call.goesOnWhenRefused = it }
+            // The app alone ends such a call, however long it rings
+            if (call.goesOnWhenRefused) unconnectedTimeouts.remove(update.callId)?.close()
             snapshot = call.copy()
         }
 

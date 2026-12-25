@@ -1998,17 +1998,20 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         ..extensionBeforeHelpLine = extension;
       final resolved = _resolvedParties[EmergencyNumbers.normalize(target)];
       if (resolved != null) meta.displayParty = resolved;
+      final own = emergency || extension;
       final String telecomId;
       if (existingTelecomCallId != null) {
         telecomId = existingTelecomCallId;
         _bindTelecomId(key, telecomId);
         meta.telecomReported = true;
+        // Started by a car, a watch or the phone's call list, it is as much
+        // a full call as one started here (#3162)
+        if (own) unawaited(_goesOnWhenRefused(telecomId));
         if (resolved != null) {
           unawaited(_safeUpdateTelecomCall(telecomId, resolved));
         }
       } else {
         telecomId = _ensureTelecomId(key);
-        final own = emergency || extension;
         final asAddress = own && refusesEmergencyNumbers;
         try {
           await _telecom.startOutgoingCall(
@@ -4018,6 +4021,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       await _telecom.updateCall(tc.CallUpdate(callId: telecomId, picture: picture));
     } on Object {
       // The call may have left the call screen meanwhile; the initials stay.
+    }
+  }
+
+  Future<void> _goesOnWhenRefused(String telecomId) async {
+    try {
+      await _telecom.updateCall(tc.CallUpdate(callId: telecomId, goesOnWhenRefused: true));
+    } on Object {
+      // The call may have ended meanwhile
     }
   }
 

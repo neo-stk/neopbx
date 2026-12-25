@@ -2497,6 +2497,17 @@ void main() {
         await _pumpMicrotasks();
         expect(abroadTelecom.calls.values.last.handle, '202');
         expect(abroadTelecom.calls.values.last.goesOnWhenRefused, isFalse);
+        localUas['fernhill']!.sessions.last.simulateRemoteEnd();
+        await _pumpMicrotasks();
+        // The same for a call that a car or a watch started
+        for (final (handle, goesOn) in [('115', true), ('203', false)]) {
+          abroadTelecom.simulateSystemOutgoingCall(callId: 'car-$handle', handle: handle);
+          await _pumpMicrotasks();
+          expect(localUas['fernhill']!.dialedTargets.last, handle);
+          expect(abroadTelecom.calls['car-$handle']!.goesOnWhenRefused, goesOn);
+          localUas['fernhill']!.sessions.last.simulateRemoteEnd();
+          await _pumpMicrotasks();
+        }
       });
     }
 

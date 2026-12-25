@@ -441,6 +441,8 @@ struct WireCallUpdate: Hashable, CustomStringConvertible {
   /// The caller's picture (PNG or JPEG, about 96 px) for the call
   /// notification; Android shows it, CallKit takes none.
   var picture: FlutterStandardTypedData? = nil
+  /// As in [WireOutgoingCallRequest], for a call the system started itself.
+  var goesOnWhenRefused: Bool? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -454,6 +456,7 @@ struct WireCallUpdate: Hashable, CustomStringConvertible {
     let supportsGrouping: Bool? = nilOrValue(pigeonVar_list[6])
     let supportsDtmf: Bool? = nilOrValue(pigeonVar_list[7])
     let picture: FlutterStandardTypedData? = nilOrValue(pigeonVar_list[8])
+    let goesOnWhenRefused: Bool? = nilOrValue(pigeonVar_list[9])
 
     return WireCallUpdate(
       callId: callId,
@@ -464,7 +467,8 @@ struct WireCallUpdate: Hashable, CustomStringConvertible {
       supportsHolding: supportsHolding,
       supportsGrouping: supportsGrouping,
       supportsDtmf: supportsDtmf,
-      picture: picture
+      picture: picture,
+      goesOnWhenRefused: goesOnWhenRefused
     )
   }
   func toList() -> [Any?] {
@@ -478,13 +482,14 @@ struct WireCallUpdate: Hashable, CustomStringConvertible {
       supportsGrouping,
       supportsDtmf,
       picture,
+      goesOnWhenRefused,
     ]
   }
   static func == (lhs: WireCallUpdate, rhs: WireCallUpdate) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.callId, rhs.callId) && MessagesPigeonInternal.deepEquals(lhs.displayName, rhs.displayName) && MessagesPigeonInternal.deepEquals(lhs.handle, rhs.handle) && MessagesPigeonInternal.deepEquals(lhs.handleType, rhs.handleType) && MessagesPigeonInternal.deepEquals(lhs.hasVideo, rhs.hasVideo) && MessagesPigeonInternal.deepEquals(lhs.supportsHolding, rhs.supportsHolding) && MessagesPigeonInternal.deepEquals(lhs.supportsGrouping, rhs.supportsGrouping) && MessagesPigeonInternal.deepEquals(lhs.supportsDtmf, rhs.supportsDtmf) && MessagesPigeonInternal.deepEquals(lhs.picture, rhs.picture)
+    return MessagesPigeonInternal.deepEquals(lhs.callId, rhs.callId) && MessagesPigeonInternal.deepEquals(lhs.displayName, rhs.displayName) && MessagesPigeonInternal.deepEquals(lhs.handle, rhs.handle) && MessagesPigeonInternal.deepEquals(lhs.handleType, rhs.handleType) && MessagesPigeonInternal.deepEquals(lhs.hasVideo, rhs.hasVideo) && MessagesPigeonInternal.deepEquals(lhs.supportsHolding, rhs.supportsHolding) && MessagesPigeonInternal.deepEquals(lhs.supportsGrouping, rhs.supportsGrouping) && MessagesPigeonInternal.deepEquals(lhs.supportsDtmf, rhs.supportsDtmf) && MessagesPigeonInternal.deepEquals(lhs.picture, rhs.picture) && MessagesPigeonInternal.deepEquals(lhs.goesOnWhenRefused, rhs.goesOnWhenRefused)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -498,10 +503,11 @@ struct WireCallUpdate: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: supportsGrouping, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: supportsDtmf, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: picture, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: goesOnWhenRefused, hasher: &hasher)
   }
 
   public var description: String {
-    return "WireCallUpdate(callId: \(String(describing: callId)), displayName: \(String(describing: displayName)), handle: \(String(describing: handle)), handleType: \(String(describing: handleType)), hasVideo: \(String(describing: hasVideo)), supportsHolding: \(String(describing: supportsHolding)), supportsGrouping: \(String(describing: supportsGrouping)), supportsDtmf: \(String(describing: supportsDtmf)), picture: \(String(describing: picture)))"
+    return "WireCallUpdate(callId: \(String(describing: callId)), displayName: \(String(describing: displayName)), handle: \(String(describing: handle)), handleType: \(String(describing: handleType)), hasVideo: \(String(describing: hasVideo)), supportsHolding: \(String(describing: supportsHolding)), supportsGrouping: \(String(describing: supportsGrouping)), supportsDtmf: \(String(describing: supportsDtmf)), picture: \(String(describing: picture)), goesOnWhenRefused: \(String(describing: goesOnWhenRefused)))"
   }
 }
 

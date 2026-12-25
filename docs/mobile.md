@@ -744,10 +744,10 @@ PushKit and Android self-managed `ConnectionService`).
   note says so. Android's call system gets it as `112@<the server>` for the whole call, because Android
   refuses the number alone from any app but the dialer. When it refuses the call all the same, the call
   goes on as one the call system does not carry: sound, notification with its hang-up and running in
-  the background stay, and only the person or the server ends it (`goesOnWhenRefused`, #3162). It goes
-  out on any signed-in phone system that is registered, the one on screen first, and waits up to 20
-  seconds for one to register; when none can, the note says "The emergency call did not go out. Use
-  another phone."
+  the background stay, and only the person or the server ends it (`goesOnWhenRefused`, #3162), also when
+  a car, a watch or the phone's call list started it. It goes out on any signed-in phone system that is
+  registered, the one on screen first, and waits up to 20 seconds for one to register; when none can, the
+  note says "The emergency call did not go out. Use another phone."
   Once the dialer was offered the number the app places nothing more, also when the dialer says no:
   on iOS that may be the person cancelling "Call 112?" (P158c, P158d). A transfer or an added
   person moves the phone system's own call, so its target always goes to the phone system, an

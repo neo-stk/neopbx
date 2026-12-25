@@ -136,6 +136,7 @@ class PlatformTelecom implements Telecom {
           supportsGrouping: update.supportsGrouping,
           supportsDtmf: update.supportsDtmf,
           picture: update.picture,
+          goesOnWhenRefused: update.goesOnWhenRefused,
         ),
       ),
     );

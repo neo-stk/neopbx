@@ -39,7 +39,7 @@ class FakeCallRecord {
   bool hasVideo;
   String? serverId;
   final bool isOutgoing;
-  final bool goesOnWhenRefused;
+  bool goesOnWhenRefused;
   FakeCallState state;
   bool muted;
   String? groupWithCallId;
@@ -237,6 +237,9 @@ class FakeTelecom implements Telecom {
     }
     if (update.picture != null) {
       call.picture = update.picture;
+    }
+    if (update.goesOnWhenRefused != null) {
+      call.goesOnWhenRefused = update.goesOnWhenRefused!;
     }
   }
 
