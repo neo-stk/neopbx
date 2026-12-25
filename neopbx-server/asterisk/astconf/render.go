@@ -523,6 +523,9 @@ func renderDevices(cfg Config) *confWriter {
 			max = 0
 		}
 		w.setInt("max_contacts", max)
+		if d.Transport == TransportTCP || d.Transport == TransportTLS {
+			w.setInt("maximum_expiration", StreamRegisterSeconds)
+		}
 		w.setBool("remove_existing", true)
 		w.setBool("remove_unavailable", true)
 		w.setInt("qualify_frequency", 60)

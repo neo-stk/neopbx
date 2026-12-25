@@ -2,11 +2,13 @@ package calling
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"io/fs"
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -510,9 +512,6 @@ func (h *handlers) trunkStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := trunkStatus{TrunkID: idText(t.ID), Enabled: t.Enabled, Asterisk: "off"}
-	st := lines.Reader{PBX: h.d.PBX, Live: h.d.Live}.Of(t)
-	out.State, out.Reason, out.Since, out.SinceAtLeast = st.State, st.Reason, st.Since, st.SinceAtLeast
-	out.Server, out.ServerSince = st.Server, st.ServerSince
 	var err error
 	if out.SameProvider, err = h.providerMates(r, t); err != nil {
 		routeutil.Internal(w, r, "read the lines of the provider", err)
@@ -540,6 +539,13 @@ func (h *handlers) trunkStatus(w http.ResponseWriter, r *http.Request) {
 				up := reg.Status == "Registered"
 				out.Registered = &up
 			}
+			// The live state takes the same answer, so the state below does not
+			// contradict it
+			if h.d.Live != nil {
+				ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+				_ = h.d.Live.Sync(ctx)
+				cancel()
+			}
 		}
 		if states, err := h.d.PBX.TrunkStates(r.Context()); err == nil {
 			s := states[idText(t.ID)]
@@ -547,6 +553,9 @@ func (h *handlers) trunkStatus(w http.ResponseWriter, r *http.Request) {
 			out.LastErrorAt = routeutil.TimeOrNil(s.LastFailureAt)
 		}
 	}
+	st := lines.Reader{PBX: h.d.PBX, Live: h.d.Live}.Of(t)
+	out.State, out.Reason, out.Since, out.SinceAtLeast = st.State, st.Reason, st.Since, st.SinceAtLeast
+	out.Server, out.ServerSince = st.Server, st.ServerSince
 	if out.NamesUnanswered, err = h.s.Directory().NamesUnanswered(r.Context(), t); err != nil {
 		routeutil.Internal(w, r, "read the line's names", err)
 		return

@@ -146,6 +146,11 @@ const (
 	// came in on the line has none, so its messages name nobody here
 	// (docker/asterisk/hidden-caller.patch, #2950).
 	NumberKeptVar = "NPBX_NUMBER_KEPT"
+	// StreamRegisterSeconds is the longest registration a phone on TCP or TLS
+	// gets, whatever it asks for. Its connection ends with Asterisk, which then
+	// forgets the phone: it is back with its next registration at the latest
+	// (#3077).
+	StreamRegisterSeconds = 90
 	// LineSilenceVar is set on the endpoint of a line or bridge: the
 	// seconds without audio after which Asterisk asks the other side
 	// whether an answered call is still there. Any answer keeps the call;

@@ -271,20 +271,15 @@ func (s *Service) pollRegistrations(ctx context.Context) (map[string]string, err
 }
 
 // PollSignIns is one look of the background poll: it reads which trunks
-// Asterisk does not qualify and the registrations, keeps them for trunkDown and the live listener, and
+// Asterisk does not qualify, which it reaches and the registrations, keeps them for trunkDown and the live listener, and
 // starts a watch for every sign-in Asterisk dropped (resumeDropped).
 func (s *Service) PollSignIns(ctx context.Context) error {
 	if s == nil || s.o.Control == nil {
 		return ErrNotRunning
 	}
-	// Which trunks Asterisk does not qualify, before the registrations
-	// pass the trunks' state on
-	if text, err := s.o.Control.Command(ctx, listContacts); err == nil {
-		unq := unqualifiedTrunks(ParseContacts(text))
-		s.mu.Lock()
-		s.st.trunkUnqualified = unq
-		s.mu.Unlock()
-	}
+	// Which trunks Asterisk does not qualify and which it reaches, before the
+	// registrations pass the trunks' state on
+	s.readTrunkReach(ctx)
 	_, lines, err := s.pollRegistrationLines(ctx)
 	if err != nil {
 		return err

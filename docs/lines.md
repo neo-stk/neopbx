@@ -18,7 +18,7 @@ Connect a line done once a line is `up`; a line that is only switched on is not 
 | `down` | `not_registered` | Down: no answer to the sign-in | the registration lapsed and nothing says the provider is unreachable |
 | `down` | `host_is_local` | Down: the line's host name now leads to this server itself | the line's host or a provider address is a name that resolved to a loopback, link-local or other refused address, or to Asterisk's HTTP server, at the last apply; the line is left out of Asterisk (not registered, not dialled) and comes back at the first apply that finds the name right again |
 | `off` | | Off | the line is turned off; it carries no calls |
-| `waiting` | | Waiting for the phone engine | Asterisk has said nothing about the line yet |
+| `waiting` | | Waiting for the phone engine | Asterisk has said nothing about the line yet; for a line that signs in, also until the provider answered its sign-in after a start of Asterisk, for a minute and the next look of the poll at most, about 75 seconds (#3106) |
 | `testing` | | Testing | a connection test of the line runs; the line still carries calls |
 | `no_engine` | `engine_off`, `engine_lost` | Not known | the phone engine is off (`NEOPBX_ASTERISK`) or not connected; an old registration is not shown as the line's state |
 
@@ -50,6 +50,17 @@ reachability only when it changes, so an address line whose provider never answe
 in the live state: the background poll (every 15 seconds) reads the contacts too, and an endpoint
 event of such a line passes on no reachability (#510). Its endpoint says offline after Asterisk
 starts and online after a reload, which tells nothing about the provider.
+
+A provider that answers Asterisk's checks does not make a line `up` that signs in: only its sign-in does. When
+Asterisk has started again, the server forgets what the last one said about the sign-ins, asks for them at
+once and shows such a line as `waiting` until the provider answered. Live events and webhooks (`trunk.state`) say
+`unknown` meanwhile. `GET /api/trunks/{id}/status` asks Asterisk
+first and takes `state` from the same answer, so `state` and `registered` agree (#3106).
+
+Whom Asterisk reached before its restart stays known until it says otherwise, so a line on its second server
+stays there, and an emergency call does not try a dead first server first. Asterisk sends no event for a server
+that is dead from its start on: the background poll reads that from the contacts, also when the server started
+together with Asterisk.
 
 A number whose line is off or carries no incoming calls refuses its calls
 (`lines.RefusesIncoming`); `GET /api/incoming-paths` shows that as "line off".

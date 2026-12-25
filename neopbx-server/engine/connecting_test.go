@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -88,23 +89,178 @@ func lateBridgeComes(t *testing.T, h *harness, id asterisk.BridgeID) {
 		t.Fatal(err)
 	}
 	h.advance(2 * giveUpLast)
-	if left := h.ast.Leftovers(); len(left) != 0 {
-		t.Errorf("the late bridge stays: %v", left)
+	if _, err := h.ast.Bridge(context.Background(), id); !errors.Is(err, asterisk.ErrNotFound) {
+		t.Errorf("the late bridge %s stays: %v", id, h.ast.Leftovers())
 	}
 }
 
-// The same for the bridge of a conference (#3026).
-func TestALateConferenceBridgeDoesNotStay(t *testing.T) {
-	h := newConfWorld(t, openRoom(), [2]string{}, false)
-	h.cfg.CommandTimeout = 50 * time.Millisecond
-	h.stopEngine()
-	h.startEngine()
-	h.ast.Stall("create bridge", 1)
-	h.a1.Dial("800")
-	h.advance(5 * time.Second)
+// The same for the bridges of a caller who waits, a conference, its recording and
+// a Discord channel (#3026).
+func TestALateBridgeOfAnotherKindDoesNotStay(t *testing.T) {
+	// asked makes the engine ask for the bridge; Asterisk does not answer
+	quick := func(h *harness, asked func()) {
+		h.stopEngine()
+		h.cfg.CommandTimeout = 50 * time.Millisecond
+		h.startEngine()
+		h.ast.Stall("create bridge", 1)
+		asked()
+		h.advance(5 * time.Second)
+		if !h.ast.Did("stalled create bridge") {
+			t.Fatal("no bridge was asked for")
+		}
+	}
+	over := func(t *testing.T, h *harness) {
+		h.advance(2 * lateBridgeFor)
+		h.assertClean()
+	}
+	t.Run("waiting", func(t *testing.T) {
+		h, carrier := waitingCall(t, 0)
+		carrier.HangUp()
+		h.advance(5 * time.Second)
+		quick(h, func() { carrier.CallIn("+493023125005", asterisk.Party{Number: "+493023125100"}, nil) })
+		lateBridgeComes(t, h, "c2-hold")
+		over(t, h)
+	})
+	t.Run("conference", func(t *testing.T) {
+		w := newConfWorld(t, openRoom(), [2]string{}, false)
+		quick(w.harness, func() { w.a1.Dial("800") })
+		w.a1.HangUp()
+		w.settle()
+		lateBridgeComes(t, w.harness, asterisk.BridgeID(fmt.Sprintf("conf-r1-%d", start.Unix()+1)))
+		over(t, w.harness)
+	})
+	t.Run("recording of a conference", func(t *testing.T) {
+		w := newConfWorld(t, openRoom(), [2]string{}, false)
+		w.a1.Dial("800")
+		w.settle()
+		w.a1.HangUp()
+		w.settle()
+		w.stopEngine()
+		w.cfg.CommandTimeout = 50 * time.Millisecond
+		w.startEngine()
+		w.a1.Dial("800")
+		w.settle()
+		w.ast.Stall("create bridge", 1)
+		if err := w.eng.WithConference(t.Context(), "r1", func(l *LiveRoom, _ ConferenceCompanion) error { return l.RecordPeople("rec1", l.Calls()) }); err == nil {
+			t.Fatal("the recording began without a bridge")
+		}
+		w.settle()
+		lateBridgeComes(t, w.harness, "mix-rec1")
+		w.a1.HangUp()
+		over(t, w.harness)
+	})
+	t.Run("discord", func(t *testing.T) {
+		ch := supportChannel()
+		w := newDiscordWorld(t, ch)
+		quick(w.harness, func() {
+			w.a1.Dial("850")
+			w.until("the room's bridge", func() bool { return w.ast.Did("stalled create bridge") })
+		})
+		w.until("the call to end", w.ended("c1"))
+		lateBridgeComes(t, w.harness, asterisk.BridgeID("discord-"+ch.ID+"-1"))
+		over(t, w.harness)
+	})
+}
+
+// A call asks for its bridge again after Asterisk made the first one without
+// saying so: "it exists" is the bridge it wanted.
+func TestABridgeAsteriskMadeUnheardIsTheCalls(t *testing.T) {
+	h := newRoutingHarnessWith(t, quickCommands)
+	h.a1.Dial("202")
+	h.settle()
+	h.ast.LoseAnswers("create bridge", 1)
+	var first, second error
+	done := make(chan struct{})
+	h.eng.post(func() {
+		c := h.eng.calls["c1"]
+		first, second = c.ensureBridge(), c.ensureBridge()
+		close(done)
+	})
+	<-done
+	if first == nil || second != nil {
+		t.Errorf("the first request: %v, the second: %v", first, second)
+	}
+	h.b1.Answer()
+	h.settle()
+	if !h.a1.TalksTo(h.b1) {
+		t.Errorf("they do not talk: %v", h.ast.Leftovers())
+	}
 	h.a1.HangUp()
 	h.settle()
-	lateBridgeComes(t, h.harness, asterisk.BridgeID(fmt.Sprintf("conf-r1-%d", start.Unix()+1)))
+	h.assertClean()
+}
+
+// While Asterisk connects the two, nobody sends the call elsewhere or answers it
+// a second time.
+func TestACallThatIsBeingConnectedIsNobodyElses(t *testing.T) {
+	h := newRoutingHarnessWith(t, quickCommands)
+	h.a1.Dial("202")
+	h.settle()
+	h.ast.Stall("add channel to bridge", 1000)
+	h.b1.Answer()
+	h.advance(2 * time.Second)
+	if err := h.eng.Divert(t.Context(), "c1", "201", ""); !errors.Is(err, ErrNotWaiting) {
+		t.Errorf("a divert: %v", err)
+	}
+	if _, err := h.eng.AnswerPending(t.Context(), AnswerPendingRequest{CallID: "c1", ExtensionID: "bob", DeviceID: "b1"}); !errors.Is(err, ErrCallNotRinging) {
+		t.Errorf("a second answer: %v", err)
+	}
+	h.ast.Stall("add channel to bridge", -1000)
+	h.advance(3 * time.Second)
+	if !h.a1.TalksTo(h.b1) {
+		t.Errorf("they do not talk: %v", h.ast.Leftovers())
+	}
+	h.a1.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
+// A caller on a number that listens for faxes turns out to be a fax machine while
+// Asterisk connects them: whoever answered is let go.
+func TestAFaxTakesACallThatIsBeingConnected(t *testing.T) {
+	h := newFaxHarness(t, listenDID)
+	h.restart(quickCommands)
+	ch := h.carrierA.CallIn("03023125001", asterisk.Party{Number: "03023125950"}, nil)
+	h.settle()
+	h.ast.Stall("add channel to bridge", 1000)
+	h.a1.Answer()
+	h.advance(2 * time.Second)
+	if h.a1.Calls() != 1 {
+		t.Fatal("Alice's phone was hung up while Asterisk did not answer")
+	}
+	h.ast.FaxTone(ch)
+	h.settle()
+	if h.a1.Calls() != 0 {
+		t.Errorf("Alice's phone stays in the fax's call: %v", h.ast.Leftovers())
+	}
+	h.ast.Stall("add channel to bridge", -1000)
+	h.carrierA.HangUp()
+	h.advance(2 * lateBridgeFor)
+	h.assertClean()
+}
+
+// Both lines of an emergency call ring after a restart, one answers, and Asterisk
+// does not say that the caller is in the bridge: the other line goes on ringing
+// until they talk, for it may be the only one that works.
+func TestTheOtherLineRingsUntilTheEmergencyCallIsConnected(t *testing.T) {
+	h := newRoutingHarnessWith(t, quickCommands)
+	behindTheDial(t, h, func() { strayLeg(t, h) })
+	h.advance(time.Second)
+	if h.carrierA.Calls() != 1 || h.carrierB.Calls() != 1 {
+		t.Fatalf("line 1 has %d calls, line 2 %d", h.carrierA.Calls(), h.carrierB.Calls())
+	}
+	h.ast.Stall("add channel to bridge", 1000)
+	h.carrierB.Answer()
+	h.advance(5 * time.Second)
+	if !h.carrierA.Ringing() || h.a1.Calls() != 1 {
+		t.Errorf("line 1 rings: %v, the caller has %d calls, while nobody is connected", h.carrierA.Ringing(), h.a1.Calls())
+	}
+	h.ast.Stall("add channel to bridge", -1000)
+	h.advance(3 * time.Second)
+	if !h.a1.TalksTo(h.carrierB) || h.carrierA.Calls() != 0 {
+		t.Errorf("the caller talks: %v, line 1 has %d calls", h.a1.TalksTo(h.carrierB), h.carrierA.Calls())
+	}
+	h.a1.HangUp()
 	h.advance(2 * lateBridgeFor)
 	h.assertClean()
 }
@@ -160,5 +316,27 @@ func TestACallOverTheOnlyLineWaitsForAsterisk(t *testing.T) {
 			h.settle()
 			h.assertClean()
 		})
+	}
+}
+
+// The only line's dial gets no answer, Asterisk answers a question, and the next
+// dial gets none either: the call gives up. A dial holds up every other call for
+// as long as it waits.
+func TestASilentLineIsDialledOnceMore(t *testing.T) {
+	for _, number := range []string{"04066969123", "112"} {
+		h := newRoutingHarnessWith(t, quickCommands, func(r *Routing) {
+			delete(r.Trunks, "2")
+			r.Outbound = []OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}}
+		})
+		h.ast.Stall("originate", 1000)
+		h.a1.Dial(number)
+		h.advance(2 * dialAgainFor)
+		if n := h.ast.Count("stalled originate"); n != 2 {
+			t.Errorf("%s: the line was dialled %d times, want 2", number, n)
+		}
+		if rec := h.call("c1"); !rec.Ended() || rec.Outcome != OutcomeTrunksFailed {
+			t.Errorf("%s: record %+v", number, rec)
+		}
+		h.assertClean()
 	}
 }

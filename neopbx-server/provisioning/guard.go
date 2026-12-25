@@ -159,7 +159,7 @@ const (
 	// authority has ended. It counts as none.
 	CertAuthorityExpired = "authority_expired"
 	// CertExpired: the vendor's certificate for this phone, which has ended
-	// itself.
+	// itself. It counts as none.
 	CertExpired = "expired"
 	// CertInvalid: the vendor's certificate for another phone, or one that
 	// is not valid yet.

@@ -520,10 +520,14 @@ func TestRestartedEngineWaitsForAnAnswerAboutACall(t *testing.T) {
 // Asterisk says of neither channel whether it is an emergency call's, nor which
 // call it is part of: the call goes on and is the engine's once it does (#3028).
 func TestRestartedEngineTakesACallAsteriskSaidNothingAbout(t *testing.T) {
-	for _, reads := range []int{1, 5} {
+	for _, c := range []struct{ globals, reads int }{
+		{5, 1}, {5, 5}, // the marker, both snapshots and the index
+		{3, 1}, {3, 5}, // the index is read, which names the snapshots to keep
+	} {
+		reads := c.reads
 		s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
 			s.cfg.CommandTimeout = 20 * time.Millisecond
-			s.ast.Stall("get global variable", 5) // the marker, both snapshots, the index
+			s.ast.Stall("get global variable", c.globals)
 			for _, id := range chans {
 				s.ast.FailVariableReads(id, reads)
 			}

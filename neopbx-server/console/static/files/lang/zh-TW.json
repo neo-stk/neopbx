@@ -9216,7 +9216,7 @@
     "reason_address_locked": "被拒絕的請求過多，該地址已被鎖定。",
     "reason_authority": "話機已取得伺服器憑證的簽發機構。",
     "reason_bootstrap": "話機獲得了把它轉到自身 URL 的檔案。",
-    "reason_certificate_invalid": "裝置證書寫的是另一個 MAC 地址、已到期或尚未生效。",
+    "reason_certificate_invalid": "裝置證書寫的是另一個 MAC 地址或尚未生效。",
     "reason_certificate_required": "話機需要廠商頒發的裝置證書，但沒有傳送有效的證書。如果伺服器允許，管理員可以在電話頁面選擇「重設憑證要求」。",
     "reason_config": "話機獲得了它的配置。",
     "reason_error": "伺服器無法響應。",

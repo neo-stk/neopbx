@@ -9216,7 +9216,7 @@
     "reason_address_locked": "A cím túl sok elutasított kérés után zárolva van.",
     "reason_authority": "A telefon megkapta a szerver tanúsítványának hitelesítőjét.",
     "reason_bootstrap": "A telefon megkapta a fájlt, amely a saját URL-jére költözteti.",
-    "reason_certificate_invalid": "Az eszköztanúsítvány más MAC-címet nevez meg, lejárt vagy még nem érvényes.",
+    "reason_certificate_invalid": "Az eszköztanúsítvány más MAC-címet nevez meg, vagy még nem érvényes.",
     "reason_certificate_required": "A telefonnak a gyártó eszköztanúsítványára van szüksége, és nem küldött érvényeset. Ha a kiszolgáló engedi, a rendszergazda a telefon oldalán választhatja a „Tanúsítványkövetelmény visszaállítása” lehetőséget.",
     "reason_config": "A telefon megkapta a konfigurációját.",
     "reason_error": "A szerver nem tudott válaszolni.",

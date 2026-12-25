@@ -90,7 +90,10 @@ func TestHostileAnswers(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := ipptest.New(t, false)
 			c, _ := find(t, p)
-			c.Wait = 150 * time.Millisecond
+			if name == "slow" {
+				// Only here: a busy machine takes longer to read the huge one
+				c.Wait = 150 * time.Millisecond
+			}
 			p.Set(func(p *ipptest.Printer) {
 				p.Handler = func(w http.ResponseWriter, r *http.Request) bool { tc.answer(w, r); return true }
 			})

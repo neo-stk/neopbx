@@ -234,3 +234,58 @@ func TestAnEmergencyCallReachesTheLinesSecondServerWithAndWithoutTheEngine(t *te
 	}
 	p.AssertIdle(ctx)
 }
+
+// Asterisk restarts while a line that does not sign in runs on its second server,
+// since the first is dead. The line stays there: an emergency call right after it
+// does not wait half a minute for the first (#3106).
+func TestAnEmergencyCallAfterARestartGoesToTheServerThatAnswers(t *testing.T) {
+	t.Parallel()
+	s, _, _ := startNamedLines(t, "second-restart", nil)
+	silent, err := s.sys.Sandbox.NewIP(s.sys.Context())
+	must(t, err)
+	for i := range s.model.Asterisk.Trunks {
+		if tr := &s.model.Asterisk.Trunks[i]; tr.ID == calls.TrunkAddress {
+			tr.Host, tr.Port, tr.Second = silent, 5060, &astconf.TrunkServer{Host: s.sys.Carrier.IP(), Port: 5060}
+		}
+	}
+	routing := s.routing
+	s.routing = func() *engine.Routing {
+		r := routing()
+		tr := r.Trunks[calls.TrunkAddress]
+		tr.Second = true
+		r.Trunks[calls.TrunkAddress] = tr
+		delete(r.Trunks, calls.TrunkRegistration)
+		r.Emergency.TrunkID = calls.TrunkAddress
+		return r
+	}
+	s.start()
+	// Asterisk starts with these servers. It sends no event for one that is dead
+	// from its start on: the server learns it from the contacts.
+	s.restarted(true)
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(100 * time.Millisecond) {
+		if server, _ := s.svc.ServerOf(calls.TrunkAddress); server == pbx.ServerSecond {
+			break
+		} else if time.Now().After(deadline) {
+			t.Fatal("the line does not move to its second server")
+		}
+	}
+	emergency := func(when string) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		start := time.Now()
+		out, err := s.sys.Phone("a1").Dial(ctx, "112")
+		must(t, err)
+		must(t, out.WaitAnswered(ctx))
+		took := time.Since(start)
+		must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+		must(t, out.Hangup(ctx))
+		t.Logf("%s: 112 was answered after %s", when, took.Round(time.Millisecond))
+		if took > 15*time.Second {
+			t.Errorf("%s: the emergency call waited %s for the dead server", when, took)
+		}
+	}
+	emergency("before the restart")
+	s.restarted(true)
+	emergency("after the restart")
+}
