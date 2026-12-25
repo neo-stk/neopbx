@@ -17,6 +17,7 @@
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import Btn from './Btn.svelte';
 	import DetailHead from './DetailHead.svelte';
+	import FaxPrint from '#lib/fax/FaxPrint.svelte';
 	import FaxState from '#lib/fax/FaxState.svelte';
 	import { boxName, callerFax, nameOf } from './fax.svelte.ts';
 	import Sheet from './Sheet.svelte';
@@ -122,6 +123,7 @@
 	</DetailHead>
 
 	<FaxState fax={f} store={callerFax} />
+	<FaxPrint fax={f} />
 
 	<div class="actions">
 		{#if callerFax.allows(f, 'cancel')}
@@ -147,6 +149,11 @@
 		{/if}
 		{#if f.has_document && viewport.layout !== 'phone'}
 			<Btn glyph="download" href={documentURL(f.id, true)}>{t('caller.fax.download')}</Btn>
+		{/if}
+		{#if callerFax.allows(f, 'print')}
+			<Btn glyph="print" onclick={() => void act(() => callerFax.print(f))}
+				>{t(f.print ? 'fax.print.again' : 'fax.print.action')}</Btn
+			>
 		{/if}
 		<span class="apart">
 			<Btn

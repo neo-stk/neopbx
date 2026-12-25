@@ -11,7 +11,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures.ts';
 import { findFlatViolations, type FlatAllow } from '../flat/flat-rules.ts';
-import { flow, openFlow, panel, picker, plus, show, step } from './actions.ts';
+import { SEEDED_FLOWS, flow, openFlow, panel, picker, plus, show, step } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
@@ -38,9 +38,11 @@ const RUNS = [
 
 for (const run of RUNS) {
 	test(`the editor at ${run.width} px in ${run.scheme} has no bars, cards or outlined buttons in any state`, async ({
-		page
+		page,
+		alone
 	}) => {
 		test.setTimeout(120_000);
+		await alone(SEEDED_FLOWS);
 		await page.setViewportSize({ width: run.width, height: run.height });
 		await page.emulateMedia({ colorScheme: run.scheme, reducedMotion: 'reduce' });
 		const found: string[] = [];
@@ -75,7 +77,11 @@ for (const run of RUNS) {
 	});
 }
 
-test('one filled action on the page: Save draft while there are changes, else Publish', async ({ page }) => {
+test('one filled action on the page: Save draft while there are changes, else Publish', async ({
+	page,
+	alone
+}) => {
+	await alone(SEEDED_FLOWS);
 	await openFlow(page, 'Order line');
 	const filled = page.locator('main .btn-primary');
 	// Publish is filled while the draft has something to publish; another
@@ -97,7 +103,8 @@ test('one filled action on the page: Save draft while there are changes, else Pu
 	await expect(filled).toHaveText(/Save draft/);
 });
 
-test('steps, lines and add buttons are large enough to hit at 390 px', async ({ page }) => {
+test('steps, lines and add buttons are large enough to hit at 390 px', async ({ page, alone }) => {
+	await alone(SEEDED_FLOWS);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await openFlow(page, 'Order line');
 	for (const target of [

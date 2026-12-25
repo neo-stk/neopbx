@@ -390,6 +390,7 @@ func New(o Options) (*Server, error) {
 			}
 		})
 		o.Jobs.Add("fax", o.Fax.Run)
+		o.Jobs.Add("fax print", o.Fax.RunPrints)
 		if auth != nil {
 			o.Fax.SetSealer(auth.Sealer())
 			o.Jobs.Add("fax mail", o.Fax.RunMail)

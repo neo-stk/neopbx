@@ -2607,6 +2607,42 @@ class AppLocalizationsNl extends AppLocalizations {
   String get faxPreviewTo => 'Typ een faxnummer of een naam om te beginnen.';
 
   @override
+  String get faxPrint => 'Afdrukken';
+
+  @override
+  String get faxPrintAgain => 'Opnieuw afdrukken';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Niet afgedrukt: $printer is verwijderd.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'Niet afgedrukt op $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'Afgedrukt op $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'Wordt afgedrukt op $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'Mogelijk al afgedrukt op $printer. Kijk daar voordat je opnieuw afdrukt.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'Wacht op $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'Verwijderen';
 
   @override

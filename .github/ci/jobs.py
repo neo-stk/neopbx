@@ -12,8 +12,9 @@ A pull request runs what its changes can break, and no more:
   request; one runs there only when its own block of ci.yml changes.
 
 A merge to main, the nightly run and a run by hand run every job of OWN and
-FULL (NIGHTLY only the last two), whatever changed; a merge of nothing but
-documents runs as a pull request does. A change of a file no rule knows
+FULL, whatever changed, but a merge leaves out the jobs of NIGHTLY and
+NOT_ON_MERGE; a merge of nothing but documents runs as a pull request does. A
+release waits for a run by hand (docs/updates.md). A change of a file no rule knows
 (EVERYTHING) runs the planned jobs with every package, every spec and every
 contract case. "CI passed" fails when a job this script names did not succeed
 (.github/ci/passed.py), and prints for every other job why it did not run.
@@ -166,6 +167,15 @@ NIGHTLY = {
     "desktop-calls": "#785",
 }
 
+# Jobs a merge to main leaves out: the pull request that touched them ran them,
+# and they build nothing but the example app of the one package they belong to,
+# so no other change breaks them. What comes from outside, a new Mac image or a
+# downloaded package, shows in the nightly run, which opens an issue. All are
+# macOS jobs: the organisation has 5 such runners, and these four took two
+# thirds of the time a merge held them.
+NOT_ON_MERGE = ["sip-core-macos", "sip-core-ios", "mobile-car-ios", "mobile-telecom-ios"]
+AT_NIGHT = "a pull request that changes its package runs it, else the night and a run by hand"
+
 # Files that decide nothing but what the static checks read
 DOCS_ONLY = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "TRADEMARKS.md", "NOTICE.md", "LICENSE",
              "THIRD_PARTY_NOTICES.md", "VERSION"]
@@ -212,6 +222,7 @@ GROUPS = {
     "@helper": [
         "neopbx-server/cmd/neopbx-fax-printer/**",
         "neopbx-server/faxprinter/**",
+        "neopbx-server/ipp/**",
         "neopbx-server/winfiles/**",
         "neopbx-server/fax/ccitt/**",
         "neopbx-server/fax/document/**",
@@ -420,10 +431,11 @@ def pick(files, event="pull_request", workflow=None, keys=None, root=".", diff="
     if whole(event) or not files:
         why = {"push": "every merge runs the whole suite", "schedule": "every night runs everything",
                "workflow_dispatch": "a run by hand runs everything"}.get(event, "nobody knows what changed")
-        run = {j: why for j in JOBS if j not in PLANNED and not (event == "push" and j in NIGHTLY)}
+        run = {j: why for j in JOBS if j not in PLANNED and not (event == "push" and (j in NIGHTLY or j in NOT_ON_MERGE))}
         skipped = {j: "the whole suites run instead: " + ", ".join(f for f, p in FULL.items() if p == j) for j in PLANNED}
         if event == "push":
             skipped.update({j: "only at night and by hand (%s)" % why for j, why in NIGHTLY.items()})
+            skipped.update({j: AT_NIGHT for j in NOT_ON_MERGE})
         return {"jobs": run, "skipped": skipped, "plan": None, "files": files, "whole": True}
     import plan as planner
 
@@ -468,7 +480,8 @@ def pick(files, event="pull_request", workflow=None, keys=None, root=".", diff="
         elif j in NIGHTLY:
             skipped[j] = "only at night and by hand (%s)" % NIGHTLY[j]
         else:
-            skipped[j] = "none of its own files changed; it runs on main"
+            skipped[j] = "none of its own files changed; it runs %s" % (
+                "at night and by hand" if j in NOT_ON_MERGE else "on main")
     return {"jobs": {j: run[j] for j in JOBS if j in run}, "skipped": skipped, "plan": plan, "files": files, "whole": False}
 
 
@@ -590,7 +603,8 @@ def table():
         out += ["#   %-*s  %s" % (width, job if i == 0 else "", l) for i, l in enumerate(lines)]
     out += ["#", "#   In a pull request for changes under, and always elsewhere:"]
     for job in OWN:
-        out += _rows(job, width, _names(OWN[job]) + (["only at night and by hand (%s)" % NIGHTLY[job]] if job in NIGHTLY else []))
+        out += _rows(job, width, _names(OWN[job]) + (["only at night and by hand (%s)" % NIGHTLY[job]] if job in NIGHTLY else
+                                                     ["not on a merge to main"] if job in NOT_ON_MERGE else []))
     out.append("#")
     for name, ps in GROUPS.items():
         out += _rows(name, width, _names(ps))

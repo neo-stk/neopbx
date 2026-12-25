@@ -65,7 +65,7 @@ func TestIPPMessagesRoundTripAndHostileOnesAreRefused(t *testing.T) {
 	when := time.Date(2026, 12, 10, 8, 30, 15, 300_000_000, time.UTC)
 	m := &Message{Major: 2, Code: 2, RequestID: 42, Groups: []Group{{Tag: tagOperation, Attrs: []Attr{
 		aCharset("attributes-charset", "utf-8"), aInt("copies", 1, 2), aBool("last-document", true),
-		aRes("printer-resolution", Resolution{300, 300, 3}), aRange("copies-supported", Range{1, 9}), aDate("date", when),
+		aRes("printer-resolution", Resolution{X: 300, Y: 300, Units: 3}), aRange("copies-supported", Range{Lower: 1, Upper: 9}), aDate("date", when),
 		aCol("media-col", []Attr{aCol("media-size", []Attr{aInt("x-dimension", 21000), aInt("y-dimension", 29700)}), aKw("media-source", "auto")}),
 		aNoValue("nothing"),
 	}}}, Data: []byte("DOC")}
@@ -131,7 +131,7 @@ func TestAPrintoutReachesTheAppPlainAndCompressed(t *testing.T) {
 	_ = z.Close()
 	decoded(t, p.Handle(request(opPrintJob, []Attr{aKw("compression", "gzip")}, nil, gz.Bytes()), ctx))
 	created := decoded(t, p.Handle(request(opCreateJob, nil, nil, nil), ctx))
-	id := toInt32(created.Find(tagJob, "job-id").first())
+	id := toInt32(created.Find(tagJob, "job-id").First())
 	var fl bytes.Buffer
 	fw, _ := flate.NewWriter(&fl, 5)
 	_, _ = fw.Write(doc)
@@ -208,7 +208,7 @@ func TestBadRequestsAreAnsweredAsRFC8011Asks(t *testing.T) {
 
 func TestJobsAreCancelledOnlyWhileOpenAndListedToTheirOwner(t *testing.T) {
 	p := testPrinter(&docs{}, 1<<20)
-	id := toInt32(decoded(t, p.Handle(request(opCreateJob, nil, nil, nil), ctx)).Find(tagJob, "job-id").first())
+	id := toInt32(decoded(t, p.Handle(request(opCreateJob, nil, nil, nil), ctx)).Find(tagJob, "job-id").First())
 	if got := decoded(t, p.Handle(request(opCancelJob, []Attr{aInt("job-id", id)}, nil, nil), ctx)).Code; got != statusOK {
 		t.Fatalf("cancel: 0x%x", got)
 	}

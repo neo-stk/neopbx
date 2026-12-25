@@ -63,6 +63,7 @@ class FaxItem {
     this.hasDocument = false,
     this.sentBy,
     this.serverRetryable,
+    this.print,
     this.pace = const FaxPace(),
   });
 
@@ -99,6 +100,7 @@ class FaxItem {
       hasDocument: j['has_document'] == true,
       sentBy: j['sent_by'] == null ? null : '${j['sent_by']}',
       serverRetryable: j['retryable'] is bool ? j['retryable']! as bool : null,
+      print: j['print'] is Map ? FaxPrintout.fromJson((j['print']! as Map).cast()) : null,
       pace: _paceOf(
         j,
         stage: FaxStage.parse(j['stage'] as String?),
@@ -184,6 +186,10 @@ class FaxItem {
   /// extension, the pages kept); null from a server without the member.
   final bool? serverRetryable;
 
+  /// The newest print of the fax on its box's printer; null when it was
+  /// never to be printed.
+  final FaxPrintout? print;
+
   /// How far the page going over is, and when the server said so.
   final FaxPace pace;
 
@@ -238,6 +244,7 @@ class FaxItem {
       hasDocument: m.containsKey('has_document') ? m['has_document'] == true : hasDocument,
       sentBy: sentBy,
       serverRetryable: m['retryable'] is bool ? m['retryable']! as bool : serverRetryable,
+      print: print,
       pace: m.containsKey('page') || m.containsKey('stage') || m.containsKey('status')
           ? _paceOf(
               m,
@@ -251,7 +258,9 @@ class FaxItem {
     );
   }
 
-  FaxItem copyWith({DateTime? readAt, bool clearRead = false}) => FaxItem(
+  FaxItem withPrint(FaxPrintout print) => copyWith(print: print);
+
+  FaxItem copyWith({DateTime? readAt, bool clearRead = false, FaxPrintout? print}) => FaxItem(
     id: id,
     boxId: boxId,
     boxName: boxName,
@@ -275,6 +284,7 @@ class FaxItem {
     hasDocument: hasDocument,
     sentBy: sentBy,
     serverRetryable: serverRetryable,
+    print: print ?? this.print,
     pace: pace,
   );
 
@@ -317,6 +327,7 @@ class FaxItem {
       other.nextAttemptAt == nextAttemptAt &&
       other.readAt == readAt &&
       other.serverRetryable == serverRetryable &&
+      other.print == print &&
       other.remoteName == remoteName &&
       other.remoteNumber == remoteNumber &&
       other.hasDocument == hasDocument &&
@@ -326,13 +337,55 @@ class FaxItem {
   int get hashCode => Object.hash(id, status, stage, page, pagesDone, pages, error, attempts, readAt);
 }
 
+/// A fax on its way to the paper (docs/fax.md, "Printing").
+@immutable
+class FaxPrintout {
+  const FaxPrintout({required this.state, this.printer = '', this.reason = ''});
+
+  factory FaxPrintout.fromJson(Map<String, Object?> j) => FaxPrintout(
+    state: j['state'] as String? ?? '',
+    printer: j['printer_name'] as String? ?? '',
+    reason: j['reason_text'] as String? ?? '',
+  );
+
+  /// waiting, sending, printing, printed, failed, unsure or cancelled.
+  final String state;
+  final String printer;
+
+  /// What holds it up or why it failed, a sentence of the server.
+  final String reason;
+
+  /// It waits for the printer or is there: printing again waits for its end.
+  bool get running => state == 'waiting' || state == 'sending' || state == 'printing';
+
+  @override
+  bool operator ==(Object other) =>
+      other is FaxPrintout && other.state == state && other.printer == printer && other.reason == reason;
+
+  @override
+  int get hashCode => Object.hash(state, printer, reason);
+}
+
 /// A fax box the person reads or may send from.
 @immutable
 class FaxBoxInfo {
-  const FaxBoxInfo({required this.id, required this.name, this.kind = 'user', this.faxNumber = '', this.number = ''});
+  const FaxBoxInfo({
+    required this.id,
+    required this.name,
+    this.kind = 'user',
+    this.faxNumber = '',
+    this.number = '',
+    this.prints = false,
+  });
 
-  factory FaxBoxInfo.fromApi(api.FaxBox b) =>
-      FaxBoxInfo(id: b.id, name: b.name, kind: b.kind, faxNumber: b.faxNumber, number: b.number);
+  factory FaxBoxInfo.fromApi(api.FaxBox b) => FaxBoxInfo(
+    id: b.id,
+    name: b.name,
+    kind: b.kind,
+    faxNumber: b.faxNumber,
+    number: b.number,
+    prints: b.allowed?.print ?? false,
+  );
 
   final String id;
   final String name;
@@ -342,10 +395,14 @@ class FaxBoxInfo {
   final String faxNumber;
   final String number;
 
+  /// The box has a printer the person may print its faxes on.
+  final bool prints;
+
   bool get personal => kind == 'user';
 
   @override
-  bool operator ==(Object other) => other is FaxBoxInfo && other.id == id && other.name == name;
+  bool operator ==(Object other) =>
+      other is FaxBoxInfo && other.id == id && other.name == name && other.prints == prints;
 
   @override
   int get hashCode => Object.hash(id, name);

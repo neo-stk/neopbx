@@ -11,6 +11,7 @@
  * and each starts from an empty list.
  */
 import type { BrowserContext, Page } from '@playwright/test';
+import { ALONE_WAIT, holdAlone } from '../alone.ts';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { ROLES } from '../roles.ts';
 import { signInApi, type ApiSession } from '../stack.ts';
@@ -35,8 +36,11 @@ test.describe.configure({ mode: 'serial' });
 test.use({ role: 'anonymous', baseURL: LIVE });
 
 let owner: ApiSession;
+let giveBack = () => {};
 
 test.beforeAll(async () => {
+	test.setTimeout(ALONE_WAIT + 30_000);
+	giveBack = await holdAlone('calls of the simulated Asterisk');
 	owner = await signInApi(LIVE, ROLES.owner, LIVE_PASSWORD);
 	await endAll(owner);
 });
@@ -44,6 +48,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
 	await endAll(owner);
 	await owner.ctx.dispose();
+	giveBack();
 });
 
 /** Signs the page's context in as a role of the simulated server */

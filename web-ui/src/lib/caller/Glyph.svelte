@@ -57,6 +57,7 @@
 		check: 'check',
 		bell: 'notifications',
 		send: 'send',
+		print: 'print',
 		reply: 'quickreply',
 		swap: 'swap_horiz',
 		merge: 'call_merge',

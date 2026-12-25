@@ -17,6 +17,7 @@ abstract final class FaxIcons {
   static const up = Icons.arrow_upward;
   static const downward = Icons.arrow_downward;
   static const share = Icons.ios_share;
+  static const print = Icons.print_outlined;
   static const pages = Icons.view_agenda_outlined;
 }
 
@@ -325,4 +326,20 @@ class MessagesSwitch extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Where the paper of a fax is, in words; empty for one that was never to be
+/// printed.
+String faxPrintText(AppLocalizations l10n, FaxPrintout? p) {
+  if (p == null) return '';
+  final state = switch (p.state) {
+    'waiting' => l10n.faxPrintWaiting(p.printer),
+    'sending' || 'printing' => l10n.faxPrintPrinting(p.printer),
+    'printed' => l10n.faxPrintPrinted(p.printer),
+    'failed' => l10n.faxPrintFailed(p.printer),
+    'unsure' => l10n.faxPrintUnsure(p.printer),
+    'cancelled' => l10n.faxPrintCancelled(p.printer),
+    _ => '',
+  };
+  return [state, p.reason].where((s) => s.isNotEmpty).join(' ');
 }

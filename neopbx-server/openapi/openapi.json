@@ -54209,6 +54209,10 @@
                     "type": "boolean",
                     "description": "Mail received faxes to the people who read the box too."
                   },
+                  "printer_id": {
+                    "type": "string",
+                    "description": "The printer received faxes are printed on, from GET /api/fax/printers; empty for none. 422 `fax_printer_other_department` in multi-company mode."
+                  },
                   "member_ids": {
                     "type": "array",
                     "items": {
@@ -54411,6 +54415,10 @@
                   "mail_members": {
                     "type": "boolean",
                     "description": "Mail received faxes to the people who read the box too."
+                  },
+                  "printer_id": {
+                    "type": "string",
+                    "description": "The printer received faxes are printed on, from GET /api/fax/printers; empty for none. 422 `fax_printer_other_department` in multi-company mode."
                   },
                   "member_ids": {
                     "type": "array",
@@ -55326,6 +55334,75 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/faxes/{id}/print": {
+      "post": {
+        "operationId": "printFax",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Print a fax",
+        "description": "Prints a received or sent fax on its box's printer. Who may read the fax may print it. One that waits for the printer or is being printed is not printed twice. 409 `fax_no_printer` when the box has none, `fax_not_printable` for a fax without pages.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Fax"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -56738,6 +56815,623 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/fax/printers": {
+      "get": {
+        "operationId": "listFaxPrinters",
+        "tags": [
+          "fax"
+        ],
+        "summary": "List the printers for faxes",
+        "description": "By name. With server.config every printer with its address; with fax.edit the printers a box of its departments may print on, with `address` and `username` empty.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/FaxPrinterPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createFaxPrinter",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Add a printer",
+        "description": "The server asks the printer at the address before it stores it, and trusts the certificate it sees there from then on. A browser session needs a step-up; an API token does not (decision P26). 422 `fax_printer_address_invalid`, `fax_printer_unreachable`, `fax_printer_none_there` (something else answers), `fax_printer_login_refused`, `fax_printer_plain_login` (the password would go out unencrypted: an address entered with ipp:// or http:// allows that), `fax_printer_local_port` (on the server itself only port 631 can be a printer), `fax_printer_format` (it takes neither PDF nor PWG raster nor Apple raster), `fax_printer_password_required` or `fax_printer_invalid`.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "address"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Up to 80 characters; empty on a new printer takes the name it gives itself."
+                  },
+                  "address": {
+                    "type": "string",
+                    "description": "A name or IP address: the server finds the port and the path itself, IPPS first. With a port, or as a whole address (ipp, ipps, http, https), only that is tried."
+                  },
+                  "username": {
+                    "type": "string",
+                    "description": "The login the printer asks for; empty for none."
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Kept sealed and never answered. It goes only to the printer it was entered for: another address or user name needs it again."
+                  },
+                  "department_id": {
+                    "type": "string",
+                    "description": "The department whose fax boxes may print on it; empty for all. It counts in multi-company mode."
+                  },
+                  "two_sided": {
+                    "type": "boolean",
+                    "description": "Print on both sides, where the printer can."
+                  },
+                  "copies": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "Copies of each fax."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/FaxPrinter"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/fax/printers/found": {
+      "get": {
+        "operationId": "findFaxPrinters",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Look for printers in the network",
+        "description": "Printers that announce themselves in the server's network (DNS-SD), by name. Empty where the network has none or carries no announcements, as in a data centre. Takes about three seconds.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "items"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/FaxPrinterFound"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/fax/printers/{id}": {
+      "get": {
+        "operationId": "getFaxPrinter",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Read a printer",
+        "description": "",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/FaxPrinter"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateFaxPrinter",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Change a printer",
+        "description": "Only what is sent changes. The server asks the printer again when the address or the login changes. A browser session needs a step-up. 409 `fax_printer_in_use` when it goes to one department while boxes of others print on it. 422 `fax_printer_address_invalid`, `fax_printer_unreachable`, `fax_printer_none_there` (something else answers), `fax_printer_login_refused`, `fax_printer_plain_login` (the password would go out unencrypted: an address entered with ipp:// or http:// allows that), `fax_printer_local_port` (on the server itself only port 631 can be a printer), `fax_printer_format` (it takes neither PDF nor PWG raster nor Apple raster), `fax_printer_password_required` or `fax_printer_invalid`.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Up to 80 characters; empty on a new printer takes the name it gives itself."
+                  },
+                  "address": {
+                    "type": "string",
+                    "description": "A name or IP address: the server finds the port and the path itself, IPPS first. With a port, or as a whole address (ipp, ipps, http, https), only that is tried."
+                  },
+                  "username": {
+                    "type": "string",
+                    "description": "The login the printer asks for; empty for none."
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Kept sealed and never answered. It goes only to the printer it was entered for: another address or user name needs it again."
+                  },
+                  "department_id": {
+                    "type": "string",
+                    "description": "The department whose fax boxes may print on it; empty for all. It counts in multi-company mode."
+                  },
+                  "two_sided": {
+                    "type": "boolean",
+                    "description": "Print on both sides, where the printer can."
+                  },
+                  "copies": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "Copies of each fax."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/FaxPrinter"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteFaxPrinter",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Delete a printer",
+        "description": "Its boxes print no more, and faxes that wait for it are not printed. A browser session needs a step-up.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/fax/printers/{id}/test": {
+      "post": {
+        "operationId": "testFaxPrinter",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Print a test page",
+        "description": "Prints a page and follows it for up to 12 seconds. The answer says how it went, also when the printer does not print.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/FaxPrinterTest"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/fax/printers/{id}/trust": {
+      "post": {
+        "operationId": "trustFaxPrinter",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Trust a printer's new certificate",
+        "description": "Pins the certificate the printer shows now; until then the server prints nothing on a printer whose certificate changed. A browser session needs a step-up. 422 `fax_printer_unreachable`.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/FaxPrinter"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -86571,6 +87265,7 @@
               "chat_archive_behind",
               "voicemail_archive_failed",
               "fax_archive_failed",
+              "fax_printer_stopped",
               "recording_archive_failed",
               "recordings_not_archived",
               "recordings_not_deleted",
@@ -95942,6 +96637,286 @@
         },
         "description": "How many days each log is kept, and the bounds."
       },
+      "FaxPrinter": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "department_id",
+          "address",
+          "username",
+          "password_set",
+          "model",
+          "two_sided",
+          "copies",
+          "problem",
+          "problem_text",
+          "problem_since",
+          "waiting",
+          "boxes",
+          "created_at",
+          "updated_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "department_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The department whose boxes may print on it, null for all. It counts in multi-company mode."
+          },
+          "address": {
+            "type": "string",
+            "description": "Where the server reaches it; empty without server.config. Without ipp:// in front the connection is unencrypted and no password goes over it."
+          },
+          "username": {
+            "type": "string",
+            "description": "Its login; empty for none and without server.config."
+          },
+          "password_set": {
+            "type": "boolean",
+            "description": "Whether a password is stored."
+          },
+          "model": {
+            "type": "string",
+            "description": "The make and model it names. The printer's own text."
+          },
+          "two_sided": {
+            "type": "boolean"
+          },
+          "copies": {
+            "type": "integer"
+          },
+          "problem": {
+            "type": "string",
+            "enum": [
+              "",
+              "unreachable",
+              "no_paper",
+              "jam",
+              "no_toner",
+              "open",
+              "stopped",
+              "busy",
+              "login",
+              "login_plain",
+              "certificate",
+              "not_a_printer",
+              "format"
+            ],
+            "description": "Why it does not print now; empty for nothing."
+          },
+          "problem_text": {
+            "type": "string",
+            "description": "The same as a sentence in the reader's language."
+          },
+          "problem_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when; null without a problem."
+          },
+          "waiting": {
+            "type": "integer",
+            "description": "The faxes that wait for it, of the departments whose fax boxes the reader may edit."
+          },
+          "boxes": {
+            "type": "integer",
+            "description": "The fax boxes that print on it, of the departments whose boxes the reader may edit."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          }
+        },
+        "description": "A network printer for faxes (IPP or IPPS)."
+      },
+      "FaxPrinterPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FaxPrinter"
+            }
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "FaxPrinterFound": {
+        "type": "object",
+        "required": [
+          "name",
+          "model",
+          "address",
+          "added"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "description": "What to send as `address`."
+          },
+          "added": {
+            "type": "boolean",
+            "description": "Whether it is one of the server's printers already."
+          }
+        },
+        "description": "A printer that announces itself in the network. Its texts are its own."
+      },
+      "FaxPrinterTest": {
+        "type": "object",
+        "required": [
+          "printed",
+          "reason",
+          "reason_text",
+          "message",
+          "model",
+          "paper"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "printed": {
+            "type": "boolean",
+            "description": "The page came out. False with an empty `reason` while the printer still works on it."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "",
+              "unreachable",
+              "no_paper",
+              "jam",
+              "no_toner",
+              "open",
+              "stopped",
+              "busy",
+              "login",
+              "login_plain",
+              "certificate",
+              "not_a_printer",
+              "format",
+              "gave_up",
+              "cancelled_there"
+            ],
+            "description": "What kept it from printing; empty for nothing."
+          },
+          "reason_text": {
+            "type": "string",
+            "description": "The same as a sentence in the reader's language."
+          },
+          "message": {
+            "type": "string",
+            "description": "The printer's own words; empty for none."
+          },
+          "model": {
+            "type": "string"
+          },
+          "paper": {
+            "type": "string",
+            "description": "The paper the page was laid out for, such as A4."
+          }
+        },
+        "description": "How a test page went."
+      },
+      "FaxPrint": {
+        "type": "object",
+        "required": [
+          "state",
+          "reason",
+          "reason_text",
+          "printer_name",
+          "created_at",
+          "finished_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "sending",
+              "printing",
+              "printed",
+              "failed",
+              "unsure",
+              "cancelled"
+            ],
+            "description": "`waiting` for the printer, `sending` to it, `printing` (it has the fax), `printed`, `failed`, `unsure` (it may have come out: the server lost track of it and does not print it again by itself) or `cancelled` (its printer was deleted)."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "",
+              "unreachable",
+              "no_paper",
+              "jam",
+              "no_toner",
+              "open",
+              "stopped",
+              "busy",
+              "login",
+              "login_plain",
+              "certificate",
+              "not_a_printer",
+              "format",
+              "gave_up",
+              "cancelled_there",
+              "no_document",
+              "too_late",
+              "box_changed",
+              "other_department"
+            ],
+            "description": "What holds it up or why it failed; empty for nothing."
+          },
+          "reason_text": {
+            "type": "string",
+            "description": "The same as a sentence in the reader's language; empty in events and webhooks."
+          },
+          "printer_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it ended; null before."
+          }
+        },
+        "description": "The newest print of a fax."
+      },
       "FaxAllowed": {
         "type": "object",
         "required": [
@@ -95983,6 +96958,10 @@
           "forward": {
             "type": "boolean",
             "description": "Forward faxes of the box by mail; never while an admin is signed in as the person."
+          },
+          "print": {
+            "type": "boolean",
+            "description": "Print faxes of the box; false while it has no printer."
           },
           "edit": {
             "type": "boolean",
@@ -96075,6 +97054,17 @@
           "mail_members": {
             "type": "boolean",
             "description": "Mail received faxes to the people who read the box too."
+          },
+          "printer_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The printer received faxes are printed on; null for none."
+          },
+          "printer_name": {
+            "type": "string",
+            "description": "Its name; empty for none."
           },
           "member_ids": {
             "type": "array",
@@ -96322,6 +97312,17 @@
             "type": "integer",
             "minimum": 0,
             "description": "The page going over now, 1 for the first; 0 when none does. A sent fax's page never goes past pages."
+          },
+          "print": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaxPrint"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest print of the fax; null when it was never to be printed."
           },
           "page_elapsed_ms": {
             "type": "integer",

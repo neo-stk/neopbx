@@ -2592,6 +2592,42 @@ class AppLocalizationsCs extends AppLocalizations {
   String get faxPreviewTo => 'Začni zadáním faxového čísla nebo jména.';
 
   @override
+  String get faxPrint => 'Tisknout';
+
+  @override
+  String get faxPrintAgain => 'Vytisknout znovu';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Nevytištěno: tiskárna $printer byla odebrána.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'Nevytištěno na $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'Vytištěno na $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'Tiskne se na $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'Možná už vytištěno na $printer. Než vytiskneš znovu, podívej se tam.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'Čeká na tiskárnu $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'Zahodit';
 
   @override

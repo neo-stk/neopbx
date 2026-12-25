@@ -55,6 +55,8 @@ export function textsOf(tree: Tree, prefix = '', out = new Map<string, string>()
 const DYNAMIC: readonly RegExp[] = [
 	// AccountMenu: chat.presence_${status}
 	/^chat\.presence_(online|away|busy|offline)$/,
+	// Home: fax.print.reason.${reason}, which the server also writes into its answers
+	/^fax\.print\.reason\.[a-z_]+$/,
 	// ErrorView: errors.${kind}_title and _message
 	/^errors\.(forbidden|not_found|server_error)_(title|message)$/
 ];

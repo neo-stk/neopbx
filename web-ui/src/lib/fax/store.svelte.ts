@@ -24,6 +24,7 @@ import {
 	listFaxes,
 	markRead,
 	markUnread,
+	printFax,
 	retryFax,
 	type Fax,
 	type FaxBox
@@ -79,7 +80,7 @@ const LIVE_MEMBERS = [
 ] as const;
 
 /** What can be done with a fax */
-export type FaxAction = 'cancel' | 'retry' | 'answer' | 'forward' | 'unread' | 'new_to' | 'delete';
+export type FaxAction = 'cancel' | 'retry' | 'answer' | 'forward' | 'unread' | 'new_to' | 'print' | 'delete';
 
 export interface FaxScope {
 	/** Only the boxes the person reads themselves (the Fax tab) instead of every box in reach */
@@ -99,6 +100,7 @@ const STALE_CODES = new Set([
 	'fax_sender_left',
 	'fax_no_extension',
 	'fax_forward_off',
+	'fax_no_printer',
 	'not_while_impersonating'
 ]);
 
@@ -209,7 +211,8 @@ export class FaxStore {
 	 */
 	private allowedByBox(f: Fax, action: FaxAction): boolean {
 		const a = this.boxes.find((b) => b.id === f.box_id)?.allowed;
-		if (!a) return true;
+		// A server without the member prints nothing
+		if (!a) return action !== 'print';
 		switch (action) {
 			case 'cancel':
 				return a.cancel;
@@ -219,6 +222,8 @@ export class FaxStore {
 				return a.forward;
 			case 'unread':
 				return a.unread;
+			case 'print':
+				return a.print ?? false;
 			case 'delete':
 				return a.delete;
 			default:
@@ -258,6 +263,11 @@ export class FaxStore {
 				return f.has_document && this.forward !== 'off';
 			case 'unread':
 				return f.direction === 'in' && !!f.read_at;
+			case 'print':
+				// One on its way to the printer is not printed twice
+				return (
+					f.has_document && !live && !(f.print && ['waiting', 'sending', 'printing'].includes(f.print.state))
+				);
 			case 'new_to':
 				return f.direction === 'out' && f.status === 'sent' && !!f.remote_number && this.canSend;
 			case 'delete':
@@ -470,6 +480,15 @@ export class FaxStore {
 		} catch (err) {
 			this.items = before;
 			if (wasOpen) this.openId = f.id;
+			throw await this.refused(err, [f.id]);
+		}
+	}
+
+	/** Prints a fax on its box's printer */
+	async print(f: Fax): Promise<void> {
+		try {
+			this.replace(await printFax(f.id));
+		} catch (err) {
 			throw await this.refused(err, [f.id]);
 		}
 	}

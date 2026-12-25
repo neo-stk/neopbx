@@ -20162,6 +20162,13 @@
           "type": "list",
           "help": "the accounts that read a shared box, comma separated ids",
           "field": "member_ids"
+        },
+        {
+          "name": "printer",
+          "in": "body",
+          "type": "string",
+          "help": "the printer received faxes are printed on, its id from neopbx fax printer-list; empty for none",
+          "field": "printer_id"
         }
       ],
       "examples": [
@@ -20271,6 +20278,13 @@
           "type": "list",
           "help": "the accounts that read a shared box, comma separated ids",
           "field": "member_ids"
+        },
+        {
+          "name": "printer",
+          "in": "body",
+          "type": "string",
+          "help": "the printer received faxes are printed on, its id from neopbx fax printer-list; empty for none",
+          "field": "printer_id"
         }
       ],
       "examples": [
@@ -20768,6 +20782,229 @@
       "destructive": true,
       "examples": [
         "neopbx fax detection-line-remove 2 --yes"
+      ]
+    },
+    {
+      "name": "fax print",
+      "summary": "Print a fax on its box's printer.",
+      "description": "One that waits for the printer or is being printed is not printed twice.",
+      "route": "POST /api/faxes/{id}/print",
+      "args": [
+        {
+          "name": "id",
+          "help": "the fax's id, from neopbx fax list"
+        }
+      ],
+      "examples": [
+        "neopbx fax print 17"
+      ]
+    },
+    {
+      "name": "fax printer-list",
+      "summary": "List the printers for faxes with what keeps them from printing.",
+      "route": "GET /api/fax/printers",
+      "list": true,
+      "columns": [
+        "id",
+        "name",
+        "model",
+        "address",
+        "waiting",
+        "problem_text"
+      ],
+      "examples": [
+        "neopbx fax printer-list"
+      ]
+    },
+    {
+      "name": "fax printer-find",
+      "summary": "Look for printers in the server's network.",
+      "route": "GET /api/fax/printers/found",
+      "permission": "server.config",
+      "examples": [
+        "neopbx fax printer-find"
+      ]
+    },
+    {
+      "name": "fax printer-add",
+      "summary": "Add a printer. The server finds its port and path itself.",
+      "route": "POST /api/fax/printers",
+      "permission": "server.config",
+      "flags": [
+        {
+          "name": "address",
+          "in": "body",
+          "type": "string",
+          "help": "its name or IP address, or a whole address such as ipps://printer.example.com/ipp/print",
+          "required": true
+        },
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "help": "its name; a new printer takes the one it gives itself"
+        },
+        {
+          "name": "username",
+          "in": "body",
+          "type": "string",
+          "help": "the login the printer asks for"
+        },
+        {
+          "name": "password",
+          "in": "body",
+          "type": "string",
+          "help": "its password",
+          "secret": true
+        },
+        {
+          "name": "department",
+          "in": "body",
+          "type": "string",
+          "help": "the department whose boxes may print on it; empty for all",
+          "field": "department_id"
+        },
+        {
+          "name": "two-sided",
+          "in": "body",
+          "type": "bool",
+          "help": "print on both sides",
+          "field": "two_sided"
+        },
+        {
+          "name": "copies",
+          "in": "body",
+          "type": "int",
+          "help": "copies of each fax, 1 to 10"
+        }
+      ],
+      "examples": [
+        "neopbx fax printer-add --address printer.example.com",
+        "neopbx fax printer-add --address 192.0.2.20 --name Office --two-sided"
+      ]
+    },
+    {
+      "name": "fax printer-show",
+      "summary": "Show a printer.",
+      "route": "GET /api/fax/printers/{id}",
+      "permission": "server.config",
+      "args": [
+        {
+          "name": "id",
+          "help": "the printer's id, from neopbx fax printer-list"
+        }
+      ],
+      "examples": [
+        "neopbx fax printer-show 2"
+      ]
+    },
+    {
+      "name": "fax printer-update",
+      "summary": "Change a printer. Give only what changes.",
+      "route": "PATCH /api/fax/printers/{id}",
+      "permission": "server.config",
+      "args": [
+        {
+          "name": "id",
+          "help": "the printer's id, from neopbx fax printer-list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "address",
+          "in": "body",
+          "type": "string",
+          "help": "its name or IP address, or a whole address such as ipps://printer.example.com/ipp/print"
+        },
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "help": "its name; a new printer takes the one it gives itself"
+        },
+        {
+          "name": "username",
+          "in": "body",
+          "type": "string",
+          "help": "the login the printer asks for"
+        },
+        {
+          "name": "password",
+          "in": "body",
+          "type": "string",
+          "help": "its password",
+          "secret": true
+        },
+        {
+          "name": "department",
+          "in": "body",
+          "type": "string",
+          "help": "the department whose boxes may print on it; empty for all",
+          "field": "department_id"
+        },
+        {
+          "name": "two-sided",
+          "in": "body",
+          "type": "bool",
+          "help": "print on both sides",
+          "field": "two_sided"
+        },
+        {
+          "name": "copies",
+          "in": "body",
+          "type": "int",
+          "help": "copies of each fax, 1 to 10"
+        }
+      ],
+      "examples": [
+        "neopbx fax printer-update 2 --copies 2"
+      ]
+    },
+    {
+      "name": "fax printer-test",
+      "summary": "Print a test page and show what the printer answers.",
+      "route": "POST /api/fax/printers/{id}/test",
+      "permission": "server.config",
+      "args": [
+        {
+          "name": "id",
+          "help": "the printer's id, from neopbx fax printer-list"
+        }
+      ],
+      "examples": [
+        "neopbx fax printer-test 2"
+      ]
+    },
+    {
+      "name": "fax printer-trust",
+      "summary": "Trust the new certificate of a printer.",
+      "description": "Only when you changed or reset the printer.",
+      "route": "POST /api/fax/printers/{id}/trust",
+      "permission": "server.config",
+      "args": [
+        {
+          "name": "id",
+          "help": "the printer's id, from neopbx fax printer-list"
+        }
+      ],
+      "examples": [
+        "neopbx fax printer-trust 2"
+      ]
+    },
+    {
+      "name": "fax printer-remove",
+      "summary": "Delete a printer. Its boxes print no more.",
+      "route": "DELETE /api/fax/printers/{id}",
+      "permission": "server.config",
+      "args": [
+        {
+          "name": "id",
+          "help": "the printer's id, from neopbx fax printer-list"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx fax printer-remove 2 --yes"
       ]
     },
     {

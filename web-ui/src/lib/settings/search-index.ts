@@ -1322,6 +1322,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		['settings.recordings.archive_mode_help'],
 		'server.config'
 	],
+	['fax', 'fax-printers', 'settings.fax.printers_title', 'settings.fax.title', [], 'server.config'],
 	[
 		'fax',
 		'fax-ecm',

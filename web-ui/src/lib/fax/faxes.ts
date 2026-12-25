@@ -282,3 +282,22 @@ export function startShare(f: Fax, p?: FaxProgress): number | null {
 	if (p.phase === 'pages' || p.phase === 'dialling') return 0;
 	return p.phase === 'connected' ? 0.02 : null;
 }
+
+/** The words of a print's states, named literally for the language check */
+const PRINT_KEY = {
+	waiting: 'fax.print.state.waiting',
+	sending: 'fax.print.state.printing',
+	printing: 'fax.print.state.printing',
+	printed: 'fax.print.state.printed',
+	failed: 'fax.print.state.failed',
+	unsure: 'fax.print.state.unsure',
+	cancelled: 'fax.print.state.cancelled'
+} as const;
+
+/** Where the paper of a fax is, in words; '' for a fax that was never to be printed */
+export function printText(f: Fax): string {
+	if (!f.print) return '';
+	return [t(PRINT_KEY[f.print.state], { printer: f.print.printer_name }), f.print.reason_text]
+		.filter(Boolean)
+		.join(' ');
+}

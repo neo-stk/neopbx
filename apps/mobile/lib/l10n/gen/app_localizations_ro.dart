@@ -2604,6 +2604,42 @@ class AppLocalizationsRo extends AppLocalizations {
   String get faxPreviewTo => 'Scrie un număr de fax sau un nume ca să începi.';
 
   @override
+  String get faxPrint => 'Tipărește';
+
+  @override
+  String get faxPrintAgain => 'Tipărește din nou';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Netipărit: $printer a fost eliminată.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'Netipărit la $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'Tipărit la $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'Se tipărește la $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'Poate a fost deja tipărit la $printer. Verifică acolo înainte să tipărești din nou.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'Așteaptă $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'Aruncă';
 
   @override

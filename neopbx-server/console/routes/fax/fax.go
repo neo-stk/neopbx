@@ -102,6 +102,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	// token with server.config does not (decision P26).
 	r.Patch("/api/fax/settings", h.setSettings, need, a.StepUpForSessions)
 	registerMail(d, h)
+	registerPrinters(d, h)
 }
 
 // fail answers an error: a refusal of the fax or calling store with its
@@ -301,6 +302,8 @@ type boxFields struct {
 	MailTo       *[]string `json:"mail_to"`
 	MailMembers  *bool     `json:"mail_members"`
 	MemberIDs    *[]string `json:"member_ids"`
+	// PrinterID is the printer received faxes are printed on, "" for none.
+	PrinterID *string `json:"printer_id"`
 }
 
 func (f boxFields) apply(b *fax.Box) error {
@@ -348,6 +351,15 @@ func (f boxFields) apply(b *fax.Box) error {
 	}
 	if f.MemberIDs != nil {
 		b.MemberIDs = *f.MemberIDs
+	}
+	if f.PrinterID != nil {
+		if b.PrinterID = nil; *f.PrinterID != "" {
+			id, ok := routeutil.ParseID(*f.PrinterID)
+			if !ok {
+				return fax.ErrPrinterNotFound
+			}
+			b.PrinterID = &id
+		}
 	}
 	return nil
 }
@@ -436,6 +448,7 @@ func (h *handlers) updateBox(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "update box", err)
 		return
 	}
+	h.s.WakePrints()
 	h.s.Changed(r.Context())
 	got, err := fax.GetBox(r.Context(), h.d.Store, b.ID)
 	if err != nil {

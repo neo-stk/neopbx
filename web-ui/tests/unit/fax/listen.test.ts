@@ -52,6 +52,7 @@ function box(over: Partial<FaxBox>): FaxBox {
 			delete: true,
 			unread: true,
 			forward: true,
+			print: false,
 			edit: true
 		},
 		...over

@@ -987,6 +987,11 @@ const FILE_PAIRS: Record<string, string[]> = {
 	'fax.ts': [
 		'FaxPreview=POST /api/faxes/preview > data',
 		'FaxAllowed',
+		'FaxPrint',
+		'FaxPrinter',
+		'FaxPrinterPage',
+		'FaxPrinterFound',
+		'FaxPrinterTest',
 		'FaxLineDetection',
 		'FaxLineDetectionPage',
 		'DIDFax',
