@@ -189,6 +189,7 @@ class FaxItem {
   /// The newest print of the fax on its box's printer; null when it was
   /// never to be printed.
   final FaxPrintout? print;
+
   /// How far the page going over is, and when the server said so.
   final FaxPace pace;
 
