@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/winfiles"
@@ -14,6 +15,7 @@ import (
 //	log-folder DIR FILE...  makes the log's folder and files the account's alone: OK, or a code
 //	policy MAX              the administrator's policy file: OK and its bytes in base64, NONE, or REFUSED and a code
 //	administrator           exit code 0 when the account is an administrator of this computer
+//	drop-entries            takes out the account's links and start at sign-in of the app beside this program (the .msi)
 func windowsCmd(name string, args []string) int {
 	switch {
 	case name == "log-folder" && len(args) > 0:
@@ -35,6 +37,16 @@ func windowsCmd(name string, args []string) int {
 			fmt.Println("NONE")
 		default:
 			fmt.Println("REFUSED", why)
+		}
+		return 0
+	case name == "drop-entries" && len(args) == 0:
+		self, err := os.Executable()
+		if err == nil {
+			err = winfiles.DropEntries(filepath.Join(filepath.Dir(self), "neopbx.exe"))
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
 		}
 		return 0
 	case name == "administrator":
