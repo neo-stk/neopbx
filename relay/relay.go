@@ -43,7 +43,7 @@ type Service struct {
 	o              Options
 	epoch          string
 	registerIP     limiter
-	registerGlobal limiter
+	registerGlobal *registrations
 	wakes          *admission
 	nonces         nonceSet
 	inFlight       chan struct{}
@@ -68,7 +68,7 @@ func New(o Options) (*Service, error) {
 	nonces := int(wakes.globalCap+o.Limits.WakesPerSecond*(pastWindow+futureWindow).Seconds()) + 1024
 	return &Service{o: o, epoch: protocol.Handle(), inFlight: make(chan struct{}, inFlightCalls),
 		registerIP:     limiter{burst: 5, perSecond: o.Limits.SourceRegistrationsPerHour / 3600, capacity: mapCapacity},
-		registerGlobal: limiter{burst: 60, perSecond: 1, capacity: 1},
+		registerGlobal: newRegistrations(),
 		wakes:          wakes,
 		nonces:         nonceSet{capacity: nonces},
 	}, nil
@@ -150,7 +150,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !s.registerGlobal.allow("", now) {
+	if !s.registerGlobal.admit(ip, now) {
 		s.reject(w, "register", http.StatusTooManyRequests, protocol.Limited)
 		return
 	}

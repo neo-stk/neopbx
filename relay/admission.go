@@ -41,8 +41,15 @@ func (l Limits) withDefaults() Limits {
 }
 
 const (
-	// fairWindow is the time constant of a network's recent use.
+	// fairWindow is the time constant of a network's recent wakes.
 	fairWindow = 5 * time.Second
+	// The whole relay's budget for new server ids. A registration costs one
+	// HMAC and leaves nothing behind, so it is wide.
+	registrationsPerSecond = 20.0
+	registrationBurst      = 3600.0
+	// registrationWindow is the time constant of a network's recent
+	// registrations. A phone system registers once, so it is longer.
+	registrationWindow = time.Minute
 	// fairPart is the part of the relay's rate that networks share while it is
 	// short. The rest refills the budget, so it never stays empty.
 	fairPart = 0.5
@@ -73,9 +80,52 @@ type admission struct {
 	global    bucket
 	sources   buckets
 	servers   buckets
-	networks  map[string]use
+	networks  uses
 	swept     time.Time
 	globalCap float64
+}
+
+// registrations admits new server ids. While the budget is below half, only
+// networks below an equal share of half its rate get one, as with wakes. Below
+// a quarter the same holds for the IPv6 /32 a network is in: a provider's
+// customers share one, so it counts only once the shares by network are not
+// enough.
+type registrations struct {
+	mu       sync.Mutex
+	global   bucket
+	networks uses
+	blocks   uses
+	swept    time.Time
+}
+
+func newRegistrations() *registrations {
+	return &registrations{
+		networks: uses{window: registrationWindow, by: make(map[string]use)},
+		blocks:   uses{window: registrationWindow, by: make(map[string]use)},
+	}
+}
+
+func (r *registrations) admit(source string, now time.Time) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if now.Sub(r.swept) >= 10*time.Second {
+		r.networks.sweep(now)
+		r.blocks.sweep(now)
+		r.swept = now
+	}
+	r.global = r.global.refill(now, registrationBurst, registrationsPerSecond)
+	net, block := network(source), ipv6Block(source)
+	if r.global.tokens < 1 ||
+		r.global.tokens < registrationBurst/2 && r.networks.hadShare(net, registrationsPerSecond, now) ||
+		r.global.tokens < registrationBurst/4 && block != "" && r.blocks.hadShare(block, registrationsPerSecond, now) {
+		return false
+	}
+	r.global.tokens--
+	r.networks.take(net, now)
+	if block != "" {
+		r.blocks.take(block, now)
+	}
+	return true
 }
 
 type use struct {
@@ -83,11 +133,57 @@ type use struct {
 	at     time.Time
 }
 
-func (u use) value(now time.Time) float64 {
+func (u use) value(now time.Time, window time.Duration) float64 {
 	if !now.After(u.at) {
 		return u.amount
 	}
-	return u.amount * math.Exp(-now.Sub(u.at).Seconds()/fairWindow.Seconds())
+	return u.amount * math.Exp(-now.Sub(u.at).Seconds()/window.Seconds())
+}
+
+// uses are the recent uses of one budget by network, with their time constant.
+type uses struct {
+	window time.Duration
+	by     map[string]use
+}
+
+// hadShare says whether net's recent use reached an equal share of fairPart
+// of the budget's rate.
+func (u uses) hadShare(net string, perSecond float64, now time.Time) bool {
+	active := len(u.by)
+	if _, ok := u.by[net]; !ok {
+		active++
+	}
+	return u.by[net].value(now, u.window) >= fairPart*perSecond*u.window.Seconds()/float64(active)
+}
+
+func (u uses) take(net string, now time.Time) {
+	used := u.by[net].value(now, u.window)
+	if _, ok := u.by[net]; !ok && len(u.by) >= mapCapacity {
+		u.evict(now)
+	}
+	u.by[net] = use{amount: used + 1, at: now}
+}
+
+func (u uses) evict(now time.Time) {
+	var victim string
+	least, seen := math.Inf(1), 0
+	for k, e := range u.by {
+		if v := e.value(now, u.window); v < least {
+			victim, least = k, v
+		}
+		if seen++; seen == evictSample {
+			break
+		}
+	}
+	delete(u.by, victim)
+}
+
+func (u uses) sweep(now time.Time) {
+	for k, e := range u.by {
+		if e.value(now, u.window) < 0.05 {
+			delete(u.by, k)
+		}
+	}
 }
 
 type buckets struct {
@@ -148,7 +244,7 @@ func newAdmission(l Limits) *admission {
 		global:    bucket{tokens: g},
 		sources:   buckets{burst: 4 * l.SourceWakesPerSecond, perSecond: l.SourceWakesPerSecond},
 		servers:   buckets{burst: 4 * l.ServerWakesPerSecond, perSecond: l.ServerWakesPerSecond},
-		networks:  make(map[string]use),
+		networks:  uses{window: fairWindow, by: make(map[string]use)},
 	}
 }
 
@@ -161,6 +257,15 @@ func network(source string) string {
 		return netip.PrefixFrom(a, 24).Masked().String()
 	}
 	return source
+}
+
+// ipv6Block is the /32 of an IPv6 source, what one provider usually holds;
+// "" for IPv4.
+func ipv6Block(source string) string {
+	if p, err := netip.ParsePrefix(source); err == nil {
+		return netip.PrefixFrom(p.Addr(), 32).Masked().String()
+	}
+	return ""
 }
 
 func (a *admission) admit(source, server string, call bool, now time.Time) bool {
@@ -185,25 +290,15 @@ func (a *admission) admit(source, server string, call bool, now time.Time) bool 
 		return false
 	}
 	net := network(source)
-	used := a.networks[net].value(now)
-	if a.global.tokens < a.globalCap/2 {
-		active := len(a.networks)
-		if _, ok := a.networks[net]; !ok {
-			active++
-		}
-		if used >= fairPart*a.limits.WakesPerSecond*fairWindow.Seconds()/float64(active) {
-			a.keep(source, server, src, srv)
-			return false
-		}
+	if a.global.tokens < a.globalCap/2 && a.networks.hadShare(net, a.limits.WakesPerSecond, now) {
+		a.keep(source, server, src, srv)
+		return false
 	}
 	src.tokens--
 	srv.tokens--
 	a.global.tokens--
 	a.keep(source, server, src, srv)
-	if _, ok := a.networks[net]; !ok && len(a.networks) >= mapCapacity {
-		a.evictNetwork(now)
-	}
-	a.networks[net] = use{amount: used + 1, at: now}
+	a.networks.take(net, now)
 	return true
 }
 
@@ -222,28 +317,10 @@ func (a *admission) charge(source, server string, cost float64, now time.Time) {
 	a.keep(source, server, src, srv)
 }
 
-func (a *admission) evictNetwork(now time.Time) {
-	var victim string
-	least, seen := math.Inf(1), 0
-	for k, u := range a.networks {
-		if v := u.value(now); v < least {
-			victim, least = k, v
-		}
-		if seen++; seen == evictSample {
-			break
-		}
-	}
-	delete(a.networks, victim)
-}
-
 func (a *admission) sweep(now time.Time) {
 	a.sources.sweep(now)
 	a.servers.sweep(now)
-	for k, u := range a.networks {
-		if u.value(now) < 0.05 {
-			delete(a.networks, k)
-		}
-	}
+	a.networks.sweep(now)
 	a.swept = now
 }
 
