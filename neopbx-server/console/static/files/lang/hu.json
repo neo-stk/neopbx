@@ -623,6 +623,7 @@
     "fax_pages_yours": "A többi oldalad még készül. Próbáld újra egy kicsit később.",
     "fax_pdf_unsupported": "Ez a szerver nem tud PDF-fájlokat olvasni. Küldj képet, vagy kérd meg egy rendszergazdát, hogy telepítse a poppler-utils csomagot.",
     "fax_person_no_extension": "Ennek a személynek nincs melléke, így egyetlen szám sem vezet hozzá.",
+    "fax_print_rate_limited": "Rövid idő alatt sok faxot nyomtattál. Várj néhány percet, és próbáld újra.",
     "fax_printer_address_invalid": "Nyomtatónak nem lehet ilyen címe.",
     "fax_printer_format": "A nyomtató sem PDF-et, sem PWG- vagy Apple-rasztert nem fogad.",
     "fax_printer_in_use": "Más részlegek faxfiókjai nyomtatnak ezen a nyomtatón. Előbb adj nekik másikat.",

@@ -768,6 +768,8 @@
   "faxPrint": "Tipărește",
   "faxPrintAgain": "Tipărește din nou",
   "faxPrintCancelled": "Netipărit: {printer} a fost eliminată.",
+  "faxPrintElsewhere": "Tipărește la altă imprimantă",
+  "faxPrintElsewhereNone": "Nicio altă imprimantă nu este pregătită.",
   "faxPrintFailed": "Netipărit la {printer}.",
   "faxPrintPrinted": "Tipărit la {printer}.",
   "faxPrintPrinting": "Se tipărește la {printer}.",

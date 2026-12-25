@@ -623,6 +623,7 @@
     "fax_pages_yours": "你的其他頁面仍在繪製中。請稍後再試。",
     "fax_pdf_unsupported": "此伺服器無法讀取 PDF 檔案。請傳送圖片，或請管理員安裝 poppler-utils。",
     "fax_person_no_extension": "此人沒有分機，因此沒有號碼通往他。",
+    "fax_print_rate_limited": "你在短時間內列印了很多傳真。請等幾分鐘後再試。",
     "fax_printer_address_invalid": "印表機不能使用此位址。",
     "fax_printer_format": "印表機不接受 PDF，也不接受 PWG 或 Apple 點陣格式。",
     "fax_printer_in_use": "其他部門的傳真信箱正在使用此印表機。請先為它們指定另一台。",

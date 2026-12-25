@@ -623,6 +623,7 @@
     "fax_pages_yours": "Vos autres pages sont encore en cours d’affichage. Réessayez dans un instant.",
     "fax_pdf_unsupported": "Ce serveur ne peut pas lire les fichiers PDF. Envoyez une image ou demandez à un administrateur d'installer poppler-utils.",
     "fax_person_no_extension": "Cette personne n'a pas de poste, donc aucun numéro ne mène à elle.",
+    "fax_print_rate_limited": "Vous avez imprimé beaucoup de fax en peu de temps. Attendez quelques minutes et réessayez.",
     "fax_printer_address_invalid": "Une imprimante ne peut pas avoir cette adresse.",
     "fax_printer_format": "L'imprimante n'accepte ni le PDF, ni les formats raster PWG ou Apple.",
     "fax_printer_in_use": "Des boîtes de fax d'autres services impriment sur cette imprimante. Attribuez-leur d'abord une autre.",

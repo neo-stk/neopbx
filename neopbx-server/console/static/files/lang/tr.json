@@ -623,6 +623,7 @@
     "fax_pages_yours": "Diğer sayfaların hâlâ çiziliyor. Birazdan yeniden dene.",
     "fax_pdf_unsupported": "Bu sunucu PDF dosyalarını okuyamıyor. Bir görsel gönder veya bir yöneticiden poppler-utils kurmasını iste.",
     "fax_person_no_extension": "Bu kişinin dahili hattı yok, bu yüzden ona giden bir numara yok.",
+    "fax_print_rate_limited": "Kısa sürede çok sayıda faks yazdırdınız. Birkaç dakika bekleyip yeniden deneyin.",
     "fax_printer_address_invalid": "Bir yazıcının böyle bir adresi olamaz.",
     "fax_printer_format": "Yazıcı ne PDF ne de PWG veya Apple raster kabul ediyor.",
     "fax_printer_in_use": "Başka departmanların faks kutuları bu yazıcıda yazdırıyor. Önce onlara başka bir yazıcı ver.",

@@ -768,6 +768,8 @@
   "faxPrint": "打印",
   "faxPrintAgain": "重新打印",
   "faxPrintCancelled": "未打印：{printer} 已被移除。",
+  "faxPrintElsewhere": "用其他打印机打印",
+  "faxPrintElsewhereNone": "没有其他可用的打印机。",
   "faxPrintFailed": "未在 {printer} 上打印。",
   "faxPrintPrinted": "已在 {printer} 上打印。",
   "faxPrintPrinting": "正在 {printer} 上打印。",

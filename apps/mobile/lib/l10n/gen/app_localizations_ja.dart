@@ -2578,6 +2578,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => '別のプリンターで印刷';
+
+  @override
+  String get faxPrintElsewhereNone => '使用できる別のプリンターがありません。';
+
+  @override
   String faxPrintFailed(String printer) {
     return '$printer で印刷されませんでした。';
   }

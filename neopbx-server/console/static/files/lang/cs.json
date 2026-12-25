@@ -623,6 +623,7 @@
     "fax_pages_yours": "Tvoje další stránky se ještě vykreslují. Zkus to za chvíli znovu.",
     "fax_pdf_unsupported": "Tento server neumí číst soubory PDF. Pošli obrázek nebo požádej správce o instalaci poppler-utils.",
     "fax_person_no_extension": "Tato osoba nemá linku, takže k ní nevede žádné číslo.",
+    "fax_print_rate_limited": "Za krátkou dobu jste vytiskli mnoho faxů. Počkejte pár minut a zkuste to znovu.",
     "fax_printer_address_invalid": "Tiskárna nemůže mít tuto adresu.",
     "fax_printer_format": "Tiskárna nepřijímá PDF ani rastr PWG či Apple.",
     "fax_printer_in_use": "Na této tiskárně tisknou faxové schránky jiných oddělení. Nejdřív jim přiřaď jinou.",

@@ -768,6 +768,8 @@
   "faxPrint": "Stampa",
   "faxPrintAgain": "Stampa di nuovo",
   "faxPrintCancelled": "Non stampato: {printer} è stata rimossa.",
+  "faxPrintElsewhere": "Stampa su un'altra stampante",
+  "faxPrintElsewhereNone": "Nessun'altra stampante è pronta.",
   "faxPrintFailed": "Non stampato su {printer}.",
   "faxPrintPrinted": "Stampato su {printer}.",
   "faxPrintPrinting": "In stampa su {printer}.",

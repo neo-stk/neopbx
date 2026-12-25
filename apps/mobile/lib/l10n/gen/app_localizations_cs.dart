@@ -2614,6 +2614,12 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'Vytisknout na jiné tiskárně';
+
+  @override
+  String get faxPrintElsewhereNone => 'Žádná jiná tiskárna není připravena.';
+
+  @override
   String faxPrintFailed(String printer) {
     return 'Nevytištěno na $printer.';
   }

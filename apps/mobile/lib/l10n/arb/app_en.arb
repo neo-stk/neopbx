@@ -3784,6 +3784,14 @@
       }
     }
   },
+  "faxPrintElsewhere": "Print on another printer",
+  "@faxPrintElsewhere": {
+    "description": "Product key fax.print.elsewhere"
+  },
+  "faxPrintElsewhereNone": "No other printer is ready.",
+  "@faxPrintElsewhereNone": {
+    "description": "Product key fax.print.elsewhere_none"
+  },
   "faxPrintFailed": "Not printed on {printer}.",
   "@faxPrintFailed": {
     "description": "Product key fax.print.state.failed",

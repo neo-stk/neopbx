@@ -623,6 +623,7 @@
     "fax_pages_yours": "Muita sivujasi piirretään vielä. Yritä hetken päästä uudelleen.",
     "fax_pdf_unsupported": "Tämä palvelin ei osaa lukea PDF-tiedostoja. Lähetä kuva tai pyydä ylläpitäjää asentamaan poppler-utils.",
     "fax_person_no_extension": "Tällä henkilöllä ei ole alanumeroa, joten mikään numero ei johda hänelle.",
+    "fax_print_rate_limited": "Tulostit monta faksia lyhyessä ajassa. Odota muutama minuutti ja yritä uudelleen.",
     "fax_printer_address_invalid": "Tulostimella ei voi olla tätä osoitetta.",
     "fax_printer_format": "Tulostin ei hyväksy PDF:ää eikä PWG- tai Apple-rasteria.",
     "fax_printer_in_use": "Muiden osastojen faksilaatikot tulostavat tällä tulostimella. Anna niille ensin toinen.",

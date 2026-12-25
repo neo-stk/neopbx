@@ -2626,6 +2626,12 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'Nyomtatás másik nyomtatón';
+
+  @override
+  String get faxPrintElsewhereNone => 'Nincs másik kész nyomtató.';
+
+  @override
   String faxPrintFailed(String printer) {
     return 'Nem lett kinyomtatva itt: $printer.';
   }

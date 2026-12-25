@@ -259,4 +259,30 @@ describe('printing a fax', () => {
 		await store.load();
 		expect(store.allows(store.items[0]!, 'print')).toBe(want);
 	});
+
+	// #3049: whoever reads the fax, where the box may use more than one printer
+	test.each([
+		[true, true, undefined, false, true],
+		[true, true, 'printed', false, true],
+		[true, true, 'waiting', false, true],
+		[true, true, 'printing', false, false],
+		[true, false, undefined, false, false],
+		[false, true, undefined, false, false],
+		// Its computer never came back: the server says so on the fax
+		[true, true, 'printing', true, true]
+	])(
+		'box prints %s, picks a printer %s, last print %s, its computer gone %s: another printer %s',
+		async (print, pick, state, gone, want) => {
+			api.listBoxes.mockResolvedValue(
+				page([{ ...box('2'), allowed: { ...allowed(print), pick_printer: pick } }])
+			);
+			const f = fax(state);
+			api.listFaxes.mockResolvedValue(
+				page([{ ...f, print: f.print && { ...f.print, ...(gone ? { elsewhere: true } : {}) } }])
+			);
+			const store = new FaxStore({ mine: true });
+			await store.load();
+			expect(store.allows(store.items[0]!, 'print_elsewhere')).toBe(want);
+		}
+	);
 });

@@ -623,6 +623,7 @@
     "fax_pages_yours": "Le tue altre pagine sono ancora in preparazione. Riprova tra un momento.",
     "fax_pdf_unsupported": "Questo server non può leggere file PDF. Invia un'immagine o chiedi a un amministratore di installare poppler-utils.",
     "fax_person_no_extension": "Questa persona non ha un interno, quindi nessun numero porta a lei.",
+    "fax_print_rate_limited": "Hai stampato molti fax in poco tempo. Attendi qualche minuto e riprova.",
     "fax_printer_address_invalid": "Una stampante non può avere questo indirizzo.",
     "fax_printer_format": "La stampante non accetta né PDF né raster PWG o Apple.",
     "fax_printer_in_use": "Caselle fax di altri reparti stampano su questa stampante. Assegna loro prima un'altra.",

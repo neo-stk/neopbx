@@ -623,6 +623,7 @@
     "fax_pages_yours": "ほかのページをまだ描画中です。少ししてからもう一度お試しください。",
     "fax_pdf_unsupported": "このサーバーは PDF ファイルを読めません。画像を送るか、管理者に poppler-utils のインストールを依頼してください。",
     "fax_person_no_extension": "この人には内線がないため、つながる番号がありません。",
+    "fax_print_rate_limited": "短い時間に多くの FAX を印刷しました。数分待ってからもう一度お試しください。",
     "fax_printer_address_invalid": "プリンターにこのアドレスは使えません。",
     "fax_printer_format": "プリンターは PDF も PWG や Apple のラスターも受け付けません。",
     "fax_printer_in_use": "ほかの部署のファックスボックスがこのプリンターで印刷しています。先に別のプリンターを割り当ててください。",

@@ -99,6 +99,7 @@
        "delete": true,
        "edit": true,
        "forward": true,
+       "pick_printer": false,
        "print": false,
        "read": true,
        "retry": true,

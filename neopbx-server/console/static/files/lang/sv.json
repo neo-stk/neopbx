@@ -623,6 +623,7 @@
     "fax_pages_yours": "Dina andra sidor ritas fortfarande. Försök igen om en stund.",
     "fax_pdf_unsupported": "Den här servern kan inte läsa pdf-filer. Skicka en bild eller be en administratör installera poppler-utils.",
     "fax_person_no_extension": "Den här personen har ingen anknytning, så inget nummer går till personen.",
+    "fax_print_rate_limited": "Du har skrivit ut många fax på kort tid. Vänta några minuter och försök igen.",
     "fax_printer_address_invalid": "En skrivare kan inte ha den här adressen.",
     "fax_printer_format": "Skrivaren tar varken PDF eller PWG- eller Apple-raster.",
     "fax_printer_in_use": "Faxlådor i andra avdelningar skriver ut på den här skrivaren. Ge dem en annan först.",

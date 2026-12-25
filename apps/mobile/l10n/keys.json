@@ -767,6 +767,8 @@
   "faxPrint": "fax.print.action",
   "faxPrintAgain": "fax.print.again",
   "faxPrintCancelled": "fax.print.state.cancelled",
+  "faxPrintElsewhere": "fax.print.elsewhere",
+  "faxPrintElsewhereNone": "fax.print.elsewhere_none",
   "faxPrintFailed": "fax.print.state.failed",
   "faxPrintPrinted": "fax.print.state.printed",
   "faxPrintPrinting": "fax.print.state.printing",

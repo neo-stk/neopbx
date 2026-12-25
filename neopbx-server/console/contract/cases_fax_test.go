@@ -247,6 +247,8 @@ func init() {
 		contract.Case{Name: "fax-page-bad-width", Path: "/api/faxes/{fax_in}/pages/1", Query: url.Values{"width": {"50"}}, Roles: contract.Roles("owner")},
 		contract.Case{Name: "fax-mark-unread", Method: "POST", Path: "/api/faxes/{fax_in}/unread"},
 		contract.Case{Name: "fax-print-no-printer", Method: "POST", Path: "/api/faxes/{fax_in}/print"},
+		contract.Case{Name: "fax-printers", Path: "/api/faxes/{fax_in}/printers"},
+		contract.Case{Name: "fax-print-no-such-printer", Method: "POST", Path: "/api/faxes/{fax_in}/print", Body: map[string]any{"printer_id": "999999"}},
 		contract.Case{Name: "fax-forward", Method: "POST", Path: "/api/faxes/{fax_in}/forward", Body: map[string]any{"to": []string{"accounting@fernhill.example"}}},
 		contract.Case{Name: "fax-forward-too-many", Method: "POST", Path: "/api/faxes/{fax_in}/forward", Roles: contract.Roles("owner"),
 			Body:    map[string]any{"to": []string{"a@fernhill.example", "b@fernhill.example", "c@fernhill.example", "d@fernhill.example", "e@fernhill.example", "f@fernhill.example"}},
