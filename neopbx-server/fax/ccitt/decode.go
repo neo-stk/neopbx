@@ -215,6 +215,9 @@ func (d *decoder) row1D() ([]int, error) {
 		if pos > d.width {
 			return nil, errRange
 		}
+		if len(changes) > 2*d.width+4 {
+			return nil, errLoop
+		}
 		changes = append(changes, pos)
 		black = !black
 	}

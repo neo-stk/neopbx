@@ -490,7 +490,11 @@ them together. The server:
 Two uploads are turned into pages at a time, and one per account with all its sessions and API
 tokens (an admin signed in as someone uses the admin's turn), so one person's large files cannot
 hold every turn; another upload waits up to 30 seconds for its turn and is then refused with
-`fax_busy` (503, `Retry-After`); the preview and mail to fax wait for the same turn. A person sends at
+`fax_busy` (503, `Retry-After`); the preview and mail to fax wait for the same turn. A conversion
+takes at most two minutes and 15 seconds for each page `max_pages` allows (14.5 minutes for 50
+pages, 52 for 200), and one picture or one PDF page at most a minute, or the file is refused as
+`fax_upload_too_many_pages`. When the request is gone, its conversion ends. A TIFF whose strips add
+up to more than the file is refused as `fax_upload_corrupt`. A person sends at
 most `max_faxes_per_10_minutes` faxes (30 by default) in 10 minutes from the console or the API
 (`fax_rate_limited`, 429, `Retry-After`); mail to fax has its own limit. Only a fax the server takes
 counts, in the same transaction that stores it, so a refused number or file uses up nothing. The

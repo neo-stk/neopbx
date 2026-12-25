@@ -254,6 +254,47 @@ func TestOnlyAFewUploadsAreConvertedAtOnce(t *testing.T) {
 	})
 }
 
+// endlessPDF draws until its context ends.
+type endlessPDF struct{ started chan struct{} }
+
+func (p endlessPDF) Rasterize(ctx context.Context, pdf []byte, dpi, maxPages int, maxInches float64, each func(*document.Gray) error) error {
+	p.started <- struct{}{}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// An upload that takes too long to convert is refused, one whose request
+// is gone stops, and both give their turn back.
+func TestAConversionEndsInTime(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		jana, b := f.sender()
+		pdf := endlessPDF{started: make(chan struct{}, 1)}
+		f.s.o.Rasterizer = pdf
+		f.s.o.ConvertTime = 50 * time.Millisecond
+		if _, err := f.submit(jana, b, "03023125950", fakePDFData(1), false); !errors.Is(err, ErrUploadTooManyPage) {
+			t.Fatalf("a conversion without an end: %v", err)
+		}
+		<-pdf.started
+		f.s.o.ConvertTime = time.Minute
+		ctx, cancel := context.WithCancel(f.ctx)
+		done := make(chan error, 1)
+		go func() {
+			_, err := f.s.Submit(ctx, SendInput{Box: b, AccountID: jana, Language: "en", Number: "03023125950", Upload: fakePDFData(1)},
+				func(tx *store.Tx, x Fax) error { return nil })
+			done <- err
+		}()
+		<-pdf.started
+		cancel()
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Fatalf("a request that is gone: %v", err)
+		}
+		if n := len(f.s.converting); n != 0 {
+			t.Fatalf("%d converters are still taken", n)
+		}
+	})
+}
+
 // A person sends at most the setting max_faxes_per_10_minutes in
 // SendWindow from the console or the API, counted in the database: only
 // faxes the server took count, the count survives a restart (another

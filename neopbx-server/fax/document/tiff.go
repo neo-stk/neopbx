@@ -57,6 +57,9 @@ const (
 type tiffReader struct {
 	data  []byte
 	order binary.ByteOrder
+	// left is how much of the file no strip has named yet. Strips never
+	// share data, so all of them together are no larger than the file.
+	left uint64
 }
 
 type ifdEntry struct {
@@ -68,8 +71,9 @@ type ifdEntry struct {
 // ReadTIFF reads a bilevel TIFF (a received fax) page by page and hands
 // each page to each, which may keep it. It reads uncompressed, RLE, T.4
 // one- and two-dimensional and T.6 data, never outside the file, and
-// refuses anything over the limits. A page with damaged rows still reads;
-// TIFFInfo counts them.
+// refuses anything over the limits, and with ErrCorrupt strips that add up
+// to more than the file. A page with damaged rows still reads; TIFFInfo
+// counts them.
 func ReadTIFF(data []byte, lim Limits, each func(*Page) error) (TIFFInfo, error) {
 	var info TIFFInfo
 	if lim.MaxBytes > 0 && len(data) > lim.MaxBytes {
@@ -78,7 +82,7 @@ func ReadTIFF(data []byte, lim Limits, each func(*Page) error) (TIFFInfo, error)
 	if len(data) < 8 {
 		return info, fmt.Errorf("%w: too short", ErrNotFax)
 	}
-	r := &tiffReader{data: data}
+	r := &tiffReader{data: data, left: uint64(len(data))}
 	switch string(data[:4]) {
 	case "II*\x00":
 		r.order = binary.LittleEndian
@@ -191,6 +195,7 @@ func (r *tiffReader) one(entries map[uint16]ifdEntry, tag uint16, def uint64) ui
 	if !ok {
 		return def
 	}
+	e.value = e.value[:min(len(e.value), 4)]
 	v := r.ints(e)
 	if len(v) == 0 {
 		return def
@@ -280,6 +285,10 @@ func (r *tiffReader) page(entries map[uint16]ifdEntry, lim Limits) (*Page, int, 
 		if !ok {
 			return nil, 0, false, fmt.Errorf("%w: strip %d lies outside the file", ErrNotFax, i+1)
 		}
+		if counts[i] > r.left {
+			return nil, 0, false, fmt.Errorf("%w: the strips name more data than the file has", ErrCorrupt)
+		}
+		r.left -= counts[i]
 		first := uint64(i) * rowsPerStrip
 		rows := min(rowsPerStrip, height-first)
 		dst := page.Bits[first*uint64(page.Stride) : (first+rows)*uint64(page.Stride)]

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
 	"math/rand/v2"
 	"os"
@@ -14,6 +15,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	xtiff "golang.org/x/image/tiff"
 )
 
 func TestMain(m *testing.M) {
@@ -353,5 +356,109 @@ func TestCoverShowsItsText(t *testing.T) {
 	}
 	if bytes.Equal(a.Bits, b.Bits) {
 		t.Fatal("different text gave the same cover")
+	}
+}
+
+// tiffOfStrips writes a TIFF of 8 pixels wide pages with one row per
+// strip, one page for each list of strips.
+func tiffOfStrips(compression uint32, pages ...[][2]uint32) func(blocks ...[]byte) []byte {
+	return func(blocks ...[]byte) []byte {
+		le := binary.LittleEndian
+		var b bytes.Buffer
+		b.WriteString("II*\x00\x00\x00\x00\x00")
+		at := make([]uint32, len(blocks))
+		for i, block := range blocks {
+			at[i] = uint32(b.Len())
+			b.Write(block)
+		}
+		next := 4
+		for _, strips := range pages {
+			offsets := uint32(b.Len())
+			for _, s := range strips {
+				_ = binary.Write(&b, le, at[s[0]])
+			}
+			counts := uint32(b.Len())
+			for _, s := range strips {
+				_ = binary.Write(&b, le, s[1])
+			}
+			n := uint32(len(strips))
+			if n == 1 { // A single value stands in the tag
+				offsets, counts = at[strips[0][0]], strips[0][1]
+			}
+			le.PutUint32(b.Bytes()[next:], uint32(b.Len()))
+			tags := [][3]uint32{{tagImageWidth, 1, 8}, {tagImageLength, 1, n}, {tagCompression, 1, compression},
+				{tagStripOffsets, n, offsets}, {tagRowsPerStrip, 1, 1}, {tagStripByteCounts, n, counts}}
+			_ = binary.Write(&b, le, uint16(len(tags)))
+			for _, tag := range tags {
+				_ = binary.Write(&b, le, uint16(tag[0]))
+				_ = binary.Write(&b, le, uint16(4))
+				_ = binary.Write(&b, le, tag[1:])
+			}
+			next = b.Len()
+			b.Write([]byte{0, 0, 0, 0})
+		}
+		return b.Bytes()
+	}
+}
+
+// Every strip of a TIFF has data of its own: a scan with a strip per row
+// and several pages reads, and a file whose strips add up to more than it
+// holds is refused, on one page and over all pages.
+func TestTheStripsOfATIFFAreNoLargerThanTheFile(t *testing.T) {
+	read := func(data []byte) ([]*Page, error) {
+		return FromUpload(context.Background(), data, UploadOptions{MaxPages: 50})
+	}
+	rows := make([][]byte, 200)
+	var first, second [][2]uint32
+	for i := range rows {
+		rows[i] = []byte{byte(i)}
+		if i < 100 {
+			first = append(first, [2]uint32{uint32(i), 1})
+		} else {
+			second = append(second, [2]uint32{uint32(i), 1})
+		}
+	}
+	if pages, err := read(tiffOfStrips(1, first, second)(rows...)); err != nil || len(pages) != 2 {
+		t.Fatalf("two pages with a strip per row: %d pages, %v", len(pages), err)
+	}
+	const block = 64 << 10
+	many := make([][2]uint32, 1000)
+	for i := range many {
+		many[i] = [2]uint32{0, block}
+	}
+	one := [][2]uint32{{0, block}}
+	for name, pages := range map[string][][][2]uint32{"one page": {many}, "all pages": {one, one, one}} {
+		for _, compression := range []uint32{1, 3} {
+			if _, err := read(tiffOfStrips(compression, pages...)(make([]byte, block))); !errors.Is(err, ErrCorrupt) {
+				t.Errorf("%s, compression %d: %v", name, compression, err)
+			}
+		}
+	}
+}
+
+// A conversion ends with its context, for every kind the server decodes
+// itself.
+func TestAConversionEndsWithItsContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	fax, err := WriteTIFF([]*Page{testPage(1, NormalYRes)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := image.NewGray(image.Rect(0, 0, 40, 40))
+	var jpg, gray bytes.Buffer
+	if err := jpeg.Encode(&jpg, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := xtiff.Encode(&gray, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{"fax TIFF": fax, "PNG": pngOf(t, img), "JPEG": jpg.Bytes(), "gray TIFF": gray.Bytes()} {
+		if pages, err := FromUpload(ctx, data, UploadOptions{MaxPages: 5}); err == nil {
+			t.Errorf("%s: %d pages after the end", name, len(pages))
+		}
+		if pages, err := FromUpload(context.Background(), data, UploadOptions{MaxPages: 5}); err != nil || len(pages) != 1 {
+			t.Errorf("%s: %d pages, %v", name, len(pages), err)
+		}
 	}
 }

@@ -119,16 +119,20 @@ func (s *Service) pagesOf(ctx context.Context, in SendInput, set Settings, ext c
 		}
 		defer release()
 	}
+	convert, cancel := context.WithTimeout(ctx, s.convertTime(set))
+	defer cancel()
 	for _, u := range uploads {
 		room := set.MaxPages - len(pages)
 		if room <= 0 {
 			return nil, ErrUploadTooManyPage
 		}
-		got, err := document.FromUpload(ctx, u, document.UploadOptions{
+		got, err := document.FromUpload(convert, u, document.UploadOptions{
 			MaxBytes: set.MaxUploadBytes, MaxPages: room, YRes: set.YRes(), Rasterizer: s.o.Rasterizer,
 		})
 		switch {
-		case errors.Is(err, document.ErrTooLarge):
+		case err != nil && ctx.Err() != nil:
+			return nil, ctx.Err()
+		case errors.Is(err, document.ErrTooLarge), err != nil && convert.Err() != nil:
 			return nil, ErrUploadTooManyPage
 		case errors.Is(err, document.ErrUnsupported):
 			return nil, ErrUploadUnsupported
