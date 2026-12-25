@@ -142,9 +142,14 @@ func (s *Service) adoptOrphans(ctx context.Context) bool {
 		if _, waiting := s.pend[id]; waiting {
 			continue
 		}
-		var one int
-		err := s.o.Store.QueryRow(ctx, `SELECT 1 FROM recordings WHERE id = ?`, id).Scan(&one)
+		var state string
+		err := s.o.Store.QueryRow(ctx, `SELECT state FROM recordings WHERE id = ?`, id).Scan(&state)
 		if err == nil {
+			if _, seen := s.over[id]; !seen && state != StateRecording && state != StateProcessing {
+				// The former server stopped before it removed what it kept
+				s.dropSpan(ctx, id)
+				s.over[id] = s.o.Now()
+			}
 			continue
 		}
 		if !noRows(err) || s.anyLive(ctx, tracks) {

@@ -99,6 +99,9 @@ type Options struct {
 	// DataDir is the server's data folder, where recordings wait while the
 	// drive with the others is away; "" is MediaDir.
 	DataDir string
+	// SpoolDir is Asterisk's spool folder, "" when the server does not see it: a
+	// track's file there says when Asterisk ended it (overOf).
+	SpoolDir string
 	// Secret is the server secret, for encrypted recordings.
 	Secret string
 	// Library speaks the notices in Language (the server's default
@@ -819,22 +822,34 @@ func (s *Service) endRow(ctx context.Context, id string, p *pending) {
 // recorded before it is cut.
 func (e *ended) measured() bool { return e.LimitMS > 0 && !e.Began.IsZero() }
 
-// leftCut is where the file of a recording ends that a former server ended.
-func (s *Service) leftCut(e *ended) fileCut {
-	over := e.Over
-	if over.IsZero() {
-		// It ended since this server listens
-		for _, t := range e.Tracks {
-			at := s.early[t.Name].At
-			if at.IsZero() {
-				return e.cutAt(time.Time{})
-			}
-			if at.After(over) {
-				over = at
+// fileTimeStep is more than a file's time runs behind the clock: the kernel
+// takes it from its last tick.
+const fileTimeStep = 10 * time.Millisecond
+
+// overOf is when Asterisk ended the last track of a recording a former server
+// ended, zero when nothing says: as that server kept it, as this one heard it, or
+// when Asterisk wrote the file last. It writes a file's header as it closes it, a
+// moment after the end, so with fileTimeStep that is never too early and the file
+// never too long. The tracks must be over.
+func (s *Service) overOf(e *ended) (over time.Time) {
+	if !e.Over.IsZero() {
+		return e.Over
+	}
+	for _, t := range e.Tracks {
+		at := s.early[t.Name].At
+		if at.IsZero() && s.o.SpoolDir != "" {
+			if info, err := os.Stat(filepath.Join(s.o.SpoolDir, "recording", filepath.Base(t.Name)+".wav")); err == nil {
+				at = info.ModTime().Add(fileTimeStep)
 			}
 		}
+		if at.IsZero() {
+			return time.Time{}
+		}
+		if at.After(over) {
+			over = at
+		}
 	}
-	return e.cutAt(over)
+	return over
 }
 
 // keepOver keeps in Asterisk when it ended a recording whose file is cut: a
@@ -918,6 +933,9 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		age <= closeGiveUp && p.over() && !s.closed(ctx, p.end.Tracks, 0) {
 		return // tried again
 	}
+	if p.end.left && !p.overSaid {
+		p.overAt = s.overOf(p.end) // the files are closed now
+	}
 	if p.noRow {
 		if err := s.lateRow(ctx, p); err != nil {
 			if s.o.Now().Sub(p.endedAt) > rowGiveUp {
@@ -946,7 +964,7 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), id)
 		s.notKept(p)
 	}
-	if p.end.measured() {
+	if err != nil {
 		s.dropSpan(ctx, id)
 	}
 	s.CheckStorage(ctx)
@@ -1080,6 +1098,7 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 		fetched = append(fetched, t.Name)
 	}
 	if len(parts) == 0 {
+		s.dropSpan(ctx, id) // before the entry says so, as below
 		return ErrNoAudio
 	}
 	if len(lost) > 0 {
@@ -1142,6 +1161,9 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 		os.Remove(final)
 		return err
 	}
+	// Before the tracks: a server that stops in between leaves both, and the next
+	// one finds the word by the tracks (adoptOrphans)
+	s.dropSpan(ctx, id)
 	if n, err := res.RowsAffected(); err == nil && n == 0 {
 		// Deleted before its file was made: nothing of it stays
 		os.Remove(final)
@@ -1295,7 +1317,7 @@ func (s *Service) recover(ctx context.Context) bool {
 				continue
 			}
 			if w != nil && w.End != nil {
-				cut = s.leftCut(w.End)
+				cut = w.End.cutAt(s.overOf(w.End))
 				if len(w.End.Tracks) > 0 {
 					tracks = w.End.Tracks
 				}
@@ -1323,7 +1345,7 @@ func (s *Service) recover(ctx context.Context) bool {
 						continue
 					}
 					l.state, l.limit = StateProcessing, w.End.LimitMS
-					cut = s.leftCut(w.End)
+					cut = w.End.cutAt(s.overOf(w.End))
 					if len(w.End.Tracks) > 0 {
 						tracks = w.End.Tracks
 					}
