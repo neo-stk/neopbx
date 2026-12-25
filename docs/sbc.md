@@ -115,11 +115,19 @@ type (1 byte) | length (3 bytes, big endian) | body
 | `stats` | gateway to server | JSON: phones, calls, packets and bytes each way, every 30 seconds |
 | `refused` | server to gateway | JSON: a flow and why its request was refused, for the gateway's log |
 | `prov-open`, `prov-data`, `prov-close` | both | a provisioning connection: its id, bytes, the end |
+| `prov-window` | both | a provisioning connection's id and how many more bytes its reader has room for (4 bytes each) |
 | `ping`, `pong` | both | an 8-byte number; the gateway pings every 15 seconds and counts the round trip |
 
 On QUIC a `media` frame is a datagram with the same body (session id, RTCP flag, packet); it is
 dropped when it does not fit, as a router drops a packet that is too big. A provisioning
 connection is its own QUIC stream on QUIC, and `prov-*` frames on the WebSocket.
+
+On the WebSocket each end grants 256 KiB when a provisioning connection opens and more as it
+reads, and the other end waits for that, so a phone that downloads slowly holds up nothing else of
+its site. An end from before `prov-window` ignores the frame and sends without waiting. A connection
+that then has more than 4 MiB unread is closed, as is one that brings what all connections of the
+tunnel have unread over 16 MiB. The gateway opens at most 256 at once, and further phones wait up to
+10 seconds for their turn. It ends the connection of a phone that takes nothing for 30 seconds.
 
 On both transports the server accepts at most 4 KiB for the `hello` body. It reads the next
 frame only after it has verified the gateway and checked that the site is enabled.

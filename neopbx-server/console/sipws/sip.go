@@ -3,6 +3,8 @@ package sipws
 import (
 	"bytes"
 	"errors"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -17,7 +19,8 @@ var (
 	errMissingTo    = errors.New("a request without To")
 	errHeaderFolded = errors.New("a folded header line")
 	errLineEnd      = errors.New("a header line that does not end in CRLF")
-	errTwice        = errors.New("a request with From or To twice")
+	errTwice        = errors.New("a message with From, To or Content-Length twice")
+	errFrame        = errors.New("a frame that is not one whole message")
 )
 
 // methods are the requests a web caller sends. Everything else is refused
@@ -26,6 +29,40 @@ var methods = map[string]bool{
 	"REGISTER": true, "INVITE": true, "ACK": true, "BYE": true, "CANCEL": true, "OPTIONS": true,
 	"INFO": true, "UPDATE": true, "REFER": true, "NOTIFY": true, "SUBSCRIBE": true, "MESSAGE": true,
 	"PRACK": true,
+}
+
+// contentLength is a Content-Length header line as it has to look.
+var contentLength = regexp.MustCompile(`(?i)^(?:content-length|l)[ \t]*:[ \t]*([0-9]{1,9})[ \t]*$`)
+
+// oneMessage splits a frame into its first line and its header lines. A frame
+// holds one whole message (RFC 7118); line breaks behind it are allowed.
+func oneMessage(frame []byte) (first string, headers []string, err error) {
+	head, body, _ := bytes.Cut(frame, []byte("\r\n\r\n"))
+	// Asterisk's parser also ends a line at a bare LF or CR. A header
+	// hidden behind one would reach Asterisk unchecked.
+	if n := bytes.Count(head, []byte("\r\n")); bytes.Count(head, []byte("\n")) != n || bytes.Count(head, []byte("\r")) != n {
+		return "", nil, errLineEnd
+	}
+	lines := strings.Split(string(head), "\r\n")
+	length := -1
+	for _, line := range lines[1:] {
+		name := strings.ToLower(line[:min(len(line), len("content-length"))])
+		if name != "content-length" && !strings.HasPrefix(name, "l:") && !strings.HasPrefix(name, "l ") && !strings.HasPrefix(name, "l\t") {
+			continue
+		}
+		m := contentLength.FindStringSubmatch(line)
+		if m == nil {
+			return "", nil, errNotSIP
+		}
+		if length >= 0 {
+			return "", nil, errTwice
+		}
+		length, _ = strconv.Atoi(m[1])
+	}
+	if max(length, 0) > len(body) || len(bytes.Trim(body[max(length, 0):], "\r\n")) > 0 {
+		return "", nil, errFrame
+	}
+	return lines[0], lines[1:], nil
 }
 
 // checkFromBrowser decides whether a message the browser sent may go to
@@ -44,16 +81,12 @@ func checkFromBrowser(msg []byte, username string) error {
 	if len(msg) > 0 && len(bytes.Trim(msg, "\r\n")) == 0 && len(msg) <= 4 {
 		return nil
 	}
-	head, _, _ := bytes.Cut(msg, []byte("\r\n\r\n"))
-	lines := strings.Split(string(head), "\r\n")
-	first := lines[0]
+	first, headers, err := oneMessage(msg)
+	if err != nil {
+		return err
+	}
 	if strings.HasPrefix(first, "SIP/2.0 ") {
 		return nil
-	}
-	// Asterisk's parser also ends a line at a bare LF or CR. A header
-	// hidden behind one would reach Asterisk unchecked.
-	if n := bytes.Count(head, []byte("\r\n")); bytes.Count(head, []byte("\n")) != n || bytes.Count(head, []byte("\r")) != n {
-		return errLineEnd
 	}
 	method, rest, ok := strings.Cut(first, " ")
 	if !ok || !strings.HasSuffix(rest, " SIP/2.0") {
@@ -64,7 +97,7 @@ func checkFromBrowser(msg []byte, username string) error {
 	}
 	var from, to string
 	var haveFrom, haveTo bool
-	for _, line := range lines[1:] {
+	for _, line := range headers {
 		if line == "" {
 			continue
 		}

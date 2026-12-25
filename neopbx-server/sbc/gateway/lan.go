@@ -358,10 +358,28 @@ func (s *lanSide) provLoop(ctx context.Context, ln net.Listener, kind byte) {
 			}
 			defer st.Close()
 			s.g.log().Debugf("a provisioning connection from %s", c.RemoteAddr())
-			done := make(chan struct{}, 2)
-			go func() { _, _ = io.Copy(st, c); done <- struct{}{} }()
-			go func() { _, _ = io.Copy(c, st); done <- struct{}{} }()
-			<-done
+			passBoth(c, st)
 		}()
 	}
+}
+
+// provStall is how long a provisioning connection waits for a phone that takes
+// nothing.
+const provStall = 30 * time.Second
+
+// passBoth passes what the phone and the server send each other until one of
+// them ends.
+func passBoth(phone, server net.Conn) {
+	done := make(chan struct{}, 2)
+	go func() { _, _ = io.Copy(server, phone); done <- struct{}{} }()
+	go func() { _, _ = io.Copy(stallWriter{phone}, server); done <- struct{}{} }()
+	<-done
+}
+
+// stallWriter gives every write to a connection provStall.
+type stallWriter struct{ c net.Conn }
+
+func (w stallWriter) Write(b []byte) (int, error) {
+	_ = w.c.SetWriteDeadline(time.Now().Add(provStall))
+	return w.c.Write(b)
 }

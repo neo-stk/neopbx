@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +28,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/httplogin"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -142,6 +144,9 @@ func CheckCamera(raw string) error {
 // neverCamera: the server itself, link-local addresses (a cloud's metadata
 // service is one) and what is no single machine.
 func neverCamera(ip netip.Addr) bool {
+	if slices.ContainsFunc(ssrfguard.Embedded(ip), neverCamera) {
+		return true
+	}
 	ip = ip.Unmap()
 	return !ip.IsValid() || ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 		ip == netip.AddrFrom4([4]byte{255, 255, 255, 255})

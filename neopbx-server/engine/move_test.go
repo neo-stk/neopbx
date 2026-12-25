@@ -426,6 +426,28 @@ func TestOwnCallsCarryTheCallIDOfTheDevicesInvite(t *testing.T) {
 	s.assertClean()
 }
 
+// While an emergency call rings, the caller's own call says that it is one,
+// with the Call-ID of its INVITE: the phone app then never ends it, also when
+// it did not know the number as one, as with an outside line before it (#3167).
+func TestOwnCallsSayWhichRingingCallIsAnEmergencyCall(t *testing.T) {
+	for _, number := range []string{"112", "0112"} {
+		h := newRoutingHarness(t)
+		h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Minute})
+		ch := h.a1.Dial(number)
+		h.settle()
+		h.advance(time.Second)
+		oc, err := h.eng.OwnCalls(context.Background(), Person{{ExtensionID: "alice"}})
+		if err != nil || len(oc) != 1 || oc[0].Call.State != CallRinging {
+			t.Fatalf("%s: the caller's calls %+v, %v", number, oc, err)
+		}
+		if !oc[0].Call.Emergency || oc[0].SIPCallID != fake.SIPCallID(ch) {
+			t.Errorf("%s: emergency %v, Call-ID %q, want %q", number, oc[0].Call.Emergency, oc[0].SIPCallID, fake.SIPCallID(ch))
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	}
+}
+
 // A call from outside moves from a desk phone to another device, and an
 // outside call moves to the person's mobile through their outbound rules;
 // an emergency number is refused.

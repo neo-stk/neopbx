@@ -54,6 +54,8 @@ type handlers struct {
 	s *vm.Service
 	// backups keeps the targets of the archive.
 	backups *backup.Service
+	// listened is who has an entry of a listen
+	listened routeutil.Listens
 }
 
 // Register adds the group's routes and gives the service what it needs of
@@ -341,37 +343,10 @@ func (h *handlers) forwardTargets(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read the boxes", err)
 		return
 	}
-	multi, err := access.MultiCompany(ctx, h.d.Store)
+	scope, multi, err := h.forwardScope(r)
 	if err != nil {
-		routeutil.Internal(w, r, "settings", err)
+		routeutil.Internal(w, r, "forward targets", err)
 		return
-	}
-	published, err := access.PublishedDepartments(ctx, h.d.Store)
-	if err != nil {
-		routeutil.Internal(w, r, "departments", err)
-		return
-	}
-	dir := g.Directory(published, multi)
-	var scope access.Scope
-	if dir.All || viewScope.All || editScope.All {
-		scope = access.Scope{All: true}
-	} else {
-		seen := map[int64]bool{}
-		for _, id := range dir.IDs {
-			seen[id] = true
-		}
-		for _, id := range viewScope.IDs {
-			seen[id] = true
-		}
-		for _, id := range editScope.IDs {
-			seen[id] = true
-		}
-		ids := make([]int64, 0, len(seen))
-		for id := range seen {
-			ids = append(ids, id)
-		}
-		slices.Sort(ids)
-		scope = access.Scope{IDs: ids}
 	}
 	list, total, err := vm.ListForwardTargets(ctx, h.d.Store, scope, ext, multi, source, query.Get("search"), limit, offset)
 	if err != nil {
@@ -379,6 +354,41 @@ func (h *handlers) forwardTargets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, kit.Page[vm.ForwardTarget]{Items: list, Total: total, Limit: limit, Offset: offset})
+}
+
+// forwardScope is the departments whose boxes the account may forward to,
+// besides its own box and its shared ones (vm.ListForwardTargets), and
+// whether the server runs in multi-company mode.
+func (h *handlers) forwardScope(r *http.Request) (access.Scope, bool, error) {
+	ctx, g := r.Context(), authn.Grants(r)
+	multi, err := access.MultiCompany(ctx, h.d.Store)
+	if err != nil {
+		return access.Scope{}, false, err
+	}
+	published, err := access.PublishedDepartments(ctx, h.d.Store)
+	if err != nil {
+		return access.Scope{}, false, err
+	}
+	dir, viewScope, editScope := g.Directory(published, multi), g.Scope(PermView), g.Scope(PermEdit)
+	if dir.All || viewScope.All || editScope.All {
+		return access.Scope{All: true}, multi, nil
+	}
+	seen := map[int64]bool{}
+	for _, id := range dir.IDs {
+		seen[id] = true
+	}
+	for _, id := range viewScope.IDs {
+		seen[id] = true
+	}
+	for _, id := range editScope.IDs {
+		seen[id] = true
+	}
+	ids := make([]int64, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return access.Scope{IDs: ids}, multi, nil
 }
 
 func (h *handlers) listBoxes(w http.ResponseWriter, r *http.Request) {
@@ -835,7 +845,7 @@ func (h *handlers) member(r *http.Request, b vm.Box) bool {
 }
 
 // messageAudio streams a message's recording (16-bit WAV), with ranges so
-// a player can seek. The first request of a listen writes an audit entry.
+// a player can seek. A listen writes one audit entry, whatever it asks for.
 func (h *handlers) messageAudio(w http.ResponseWriter, r *http.Request) {
 	m, b, ok := h.message(w, r, reachListen)
 	if !ok {
@@ -856,7 +866,7 @@ func (h *handlers) messageAudio(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "open the recording", err)
 		return
 	}
-	if rg := r.Header.Get("Range"); r.Method == http.MethodGet && (rg == "" || strings.HasPrefix(rg, "bytes=0-")) {
+	if now := h.s.Now(); h.listened.Due(r, routeutil.IDText(m.ID), now) {
 		err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 			return audit(r, tx, "voicemail.message_listened", b, map[string]any{"message_id": routeutil.IDText(m.ID)})
 		})
@@ -864,6 +874,7 @@ func (h *handlers) messageAudio(w http.ResponseWriter, r *http.Request) {
 			routeutil.Internal(w, r, "audit", err)
 			return
 		}
+		h.listened.Written(r, routeutil.IDText(m.ID), now)
 	}
 	w.Header().Set("Content-Type", "audio/wav")
 	w.Header().Set("Content-Disposition", `inline; filename="voicemail-`+strconv.FormatInt(m.ID, 10)+`.wav"`)
@@ -920,8 +931,8 @@ func (h *handlers) moveMessage(w http.ResponseWriter, r *http.Request) {
 	h.answerMessage(w, r, m.ID)
 }
 
-// forwardMessage puts a copy of a message into another box: any box of the
-// directory, in multi-company mode one of the same company.
+// forwardMessage puts a copy of a message into another box, one that
+// forwardTargets lists for the message's box.
 func (h *handlers) forwardMessage(w http.ResponseWriter, r *http.Request) {
 	m, from, ok := h.message(w, r, reachListen)
 	if !ok {
@@ -932,12 +943,17 @@ func (h *handlers) forwardMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	multi, err := access.MultiCompany(ctx, h.d.Store)
+	scope, multi, err := h.forwardScope(r)
 	if err != nil {
-		routeutil.Internal(w, r, "settings", err)
+		routeutil.Internal(w, r, "forward targets", err)
 		return
 	}
-	if (multi && to.DepartmentID != from.DepartmentID) || !to.Enabled {
+	offered, err := vm.IsForwardTarget(ctx, h.d.Store, scope, h.ownExtension(r), multi, &from, to.ID)
+	if err != nil {
+		routeutil.Internal(w, r, "forward targets", err)
+		return
+	}
+	if !offered {
 		fail(w, r, "", vm.ErrTargetBox)
 		return
 	}

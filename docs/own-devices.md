@@ -138,7 +138,8 @@ mobile number of their forwarding settings:
   as the right calls; without the header it falls back to the caller's number.
 - **Call-ID of a call the device made**: for a call the person's device placed, `GET /api/me/calls`
   gives the Call-ID of the device's INVITE (`sip_call_id`), so the phone app finds its own call
-  among two to the same number; it is empty for a call the server rang the device with.
+  among two to the same number; it is empty for a call the server rang the device with. By the same
+  Call-ID it learns from `emergency` that its call is an emergency call, whatever was dialled (#3167).
 - **Answer a pending ringing call**: a waking phone app, or a browser its push opened, calls
   `POST /api/me/calls/{id}/answer` with its `device_id` to take the exact ringing call it showed from
   push. The engine checks that the device belongs to the signed-in person's extension and that the call
