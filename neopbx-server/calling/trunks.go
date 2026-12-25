@@ -419,10 +419,32 @@ func (s *Store) writeTrunk(ctx context.Context, tx *store.Tx, t Trunk, sealed st
 	return t.ID, err
 }
 
+// checkShortHosts refuses a host in a short form of an IPv4 address, except one
+// the trunk had before, in old.
+func checkShortHosts(t Trunk, old []string) error {
+	for _, h := range shortHosts(t) {
+		if !slices.Contains(old, h) {
+			return ErrTrunkHostShort
+		}
+	}
+	return nil
+}
+
+func shortHosts(t Trunk) []string {
+	at, _, err := TrunkConfig(t, "host-check", nil)
+	if err != nil {
+		return nil
+	}
+	return astconf.ShortHosts(at)
+}
+
 // CreateTrunk adds a trunk with its password, sealed.
 func (s *Store) CreateTrunk(ctx context.Context, tx *store.Tx, t Trunk, password string) (int64, error) {
 	settleBulkRegistration(&t)
 	if err := checkTrunk(t, password); err != nil {
+		return 0, err
+	}
+	if err := checkShortHosts(t, nil); err != nil {
 		return 0, err
 	}
 	if err := checkDestination(ctx, tx, t.DefaultDestination); err != nil {
@@ -461,6 +483,9 @@ func (s *Store) UpdateTrunk(ctx context.Context, tx *store.Tx, t Trunk, password
 		}
 	}
 	if err := checkTrunk(t, plain); err != nil {
+		return err
+	}
+	if err := checkShortHosts(t, shortHosts(old)); err != nil {
 		return err
 	}
 	// An emergency line keeps carrying the emergency caller ID: a change

@@ -85,9 +85,11 @@ var (
 	ErrTrunkNameTaken                    = conflict("trunk_name_taken")
 	ErrTrunkInvalid                      = invalid("trunk_invalid")
 	ErrTrunkHostIsLocal                  = invalid("trunk_host_is_local")
-	ErrTrunkIPv6Off                      = invalid("trunk_ipv6_off")
-	ErrTemplateNotFound                  = notFound("template_not_found")
-	ErrTrunkInUse                        = conflict("trunk_in_use")
+	// ErrTrunkHostShort: a host in a short form of an IPv4 address (astconf.ShortHosts)
+	ErrTrunkHostShort   = invalid("trunk_host_short")
+	ErrTrunkIPv6Off     = invalid("trunk_ipv6_off")
+	ErrTemplateNotFound = notFound("template_not_found")
+	ErrTrunkInUse       = conflict("trunk_in_use")
 	// ErrEmergencyLineHidesCallerID: a line that sets the user in From
 	// without P-Asserted-Identity cannot carry the emergency caller ID,
 	// so it cannot be an emergency line (#921).
@@ -165,6 +167,7 @@ var Refusals = []error{
 	ErrTrunkNameTaken,
 	ErrTrunkInvalid,
 	ErrTrunkHostIsLocal,
+	ErrTrunkHostShort,
 	ErrTrunkIPv6Off,
 	ErrTemplateNotFound,
 	ErrTrunkInUse,

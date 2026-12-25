@@ -135,15 +135,17 @@ func conflict(code string) error { return &Problem{Status: http.StatusConflict, 
 
 // The refusals of the package.
 var (
-	ErrNotFound          = &Problem{Status: http.StatusNotFound, Code: "bridge_not_found"}
-	ErrName              = invalid("bridge_name_invalid")
-	ErrNameTaken         = conflict("bridge_name_taken")
-	ErrMode              = invalid("bridge_mode_invalid")
-	ErrPrefix            = invalid("bridge_prefix_invalid")
-	ErrPrefixTaken       = conflict("bridge_prefix_taken")
-	ErrPrefixNumber      = conflict("bridge_prefix_number")
-	ErrExposed           = invalid("bridge_exposed_invalid")
-	ErrHost              = invalid("bridge_host_invalid")
+	ErrNotFound     = &Problem{Status: http.StatusNotFound, Code: "bridge_not_found"}
+	ErrName         = invalid("bridge_name_invalid")
+	ErrNameTaken    = conflict("bridge_name_taken")
+	ErrMode         = invalid("bridge_mode_invalid")
+	ErrPrefix       = invalid("bridge_prefix_invalid")
+	ErrPrefixTaken  = conflict("bridge_prefix_taken")
+	ErrPrefixNumber = conflict("bridge_prefix_number")
+	ErrExposed      = invalid("bridge_exposed_invalid")
+	ErrHost         = invalid("bridge_host_invalid")
+	// ErrHostShort: the host is a short form of an IPv4 address, such as 10.1
+	ErrHostShort         = invalid("bridge_host_short")
 	ErrHostUnknown       = invalid("bridge_host_unknown")
 	ErrTransport         = invalid("bridge_transport_invalid")
 	ErrCodecs            = invalid("bridge_codecs_invalid")
@@ -165,7 +167,7 @@ var (
 
 // Refusals lists every refusal, for the test that each has its text.
 var Refusals = []error{ErrNotFound, ErrName, ErrNameTaken, ErrMode, ErrPrefix, ErrPrefixTaken, ErrPrefixNumber, ErrExposed,
-	ErrHost, ErrHostUnknown, ErrTransport, ErrCodecs, ErrSRTP, ErrLimit, ErrCode, ErrOwnCode, ErrNoCode, ErrNoPassword, ErrDepartment,
+	ErrHost, ErrHostShort, ErrHostUnknown, ErrTransport, ErrCodecs, ErrSRTP, ErrLimit, ErrCode, ErrOwnCode, ErrNoCode, ErrNoPassword, ErrDepartment,
 	ErrNumberIsPrefix, ErrSendPrepend, ErrPrefixOutsideLine, ErrCountryPrefixes}
 
 var (
@@ -603,6 +605,9 @@ func Create(ctx context.Context, tx *store.Tx, s Sealer, b Bridge, password stri
 	if err := b.check(); err != nil {
 		return 0, err
 	}
+	if astconf.IsShortAddress(b.Host) {
+		return 0, ErrHostShort
+	}
 	if err := checkStore(ctx, tx, b, true); err != nil {
 		return 0, err
 	}
@@ -642,11 +647,14 @@ func Update(ctx context.Context, tx *store.Tx, b Bridge) error {
 	if err := b.check(); err != nil {
 		return err
 	}
-	var saved string
-	if err := tx.QueryRow(ctx, `SELECT prefix FROM bridges WHERE id = ?`, b.ID).Scan(&saved); errors.Is(err, sql.ErrNoRows) {
+	var saved, host string
+	if err := tx.QueryRow(ctx, `SELECT prefix, host FROM bridges WHERE id = ?`, b.ID).Scan(&saved, &host); errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	} else if err != nil {
 		return err
+	}
+	if b.Host != host && astconf.IsShortAddress(b.Host) {
+		return ErrHostShort
 	}
 	if err := checkStore(ctx, tx, b, b.Prefix != saved); err != nil {
 		return err

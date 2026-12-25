@@ -380,6 +380,9 @@ type Service struct {
 	// withoutAddress are the lines that take emergency calls only while
 	// the external address is unknown (noteLinesWithoutAddress).
 	withoutAddress atomic.Pointer[[]string]
+	// linesCut are the lines whose names lead to more addresses than Asterisk
+	// takes (astconf.LinesCut).
+	linesCut atomic.Pointer[[]string]
 	// lastDevices holds the devices of the last model Asterisk got, by id, and
 	// keptDevices those of them that left the phone system and stay for an
 	// emergency call (keepEmergencyDevices). Only applies touch them.
@@ -1244,6 +1247,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 
 	// The files are in place.
 	s.noteLinesWithoutAddress(withoutAddress)
+	s.noteLinesCut(astconf.LinesCut(model.Asterisk))
 	s.lastDevices = devicesNow
 	s.keptEndpoints(devicesNow)
 	now := s.clock.Now().UTC()

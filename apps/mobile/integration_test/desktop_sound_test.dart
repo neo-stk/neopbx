@@ -62,7 +62,14 @@ void main() {
     await tester.runAsync(() async {
       final tone = File('${dir.path}/tone.wav')..writeAsBytesSync(_sine());
       final now = DateTime.now;
-      Future<void> heard(String name, Duration length, {required bool chosen, required bool byDefault}) async {
+      // [once]: a sound that ends by itself after that time, somewhere in [length]
+      Future<void> heard(
+        String name,
+        Duration length, {
+        required bool chosen,
+        required bool byDefault,
+        Duration? once,
+      }) async {
         final from = now().millisecondsSinceEpoch;
         await Future<void>.delayed(length);
         cases.add({
@@ -71,6 +78,7 @@ void main() {
           'to': now().millisecondsSinceEpoch,
           'BlackHole 2ch': chosen,
           'BlackHole 16ch': byDefault,
+          'once': ?once?.inMilliseconds,
         });
       }
 
@@ -207,9 +215,10 @@ void main() {
       expect(app.fellBack.value, isFalse, reason: 'the test tone played on the chosen output, not on the backup');
       await heard(
         'the test tone of Settings on the chosen output',
-        const Duration(milliseconds: 800),
+        const Duration(seconds: 2),
         chosen: true,
         byDefault: false,
+        once: const Duration(milliseconds: 850),
       );
       await tones.stopTestTone();
       await tones.dispose();

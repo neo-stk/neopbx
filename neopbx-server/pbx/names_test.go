@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
@@ -71,24 +72,27 @@ func TestALineKeepsTheAddressOfItsNameOverARestart(t *testing.T) {
 // A server that starts without an answer tells Asterisk that nothing is known,
 // and has the first answer in the configuration by itself (#2991).
 func TestALineGetsTheFirstAnswerOfItsName(t *testing.T) {
-	var says atomic.Value
-	says.Store("")
-	h := newHarness(t, func(o *Options) { o.Lookup = lineAt(&says) })
-	namedLine(&h.src.model)
-	h.start()
-	if names, trunks := h.file(astconf.FileNames), h.file(astconf.FilePJSIPTrunks); !strings.Contains(names, "name = "+lineName+"\ncomplete = yes\n") ||
-		!strings.Contains(trunks, "[trk-7]") || strings.Contains(trunks, "endpoint = trk-7") {
-		t.Fatalf("nothing is known, and Asterisk is told:\n%s\n%s", names, trunks)
-	}
-	says.Store("203.0.113.20")
-	asked := h.clk.Now()
-	h.eventually("the first answer is written", func() bool {
-		h.clk.Advance(time.Second)
-		return h.knows("203.0.113.20")
+	// In the bubble the clock moves on only once the server has nothing left to do
+	synctest.Test(t, func(t *testing.T) {
+		var says atomic.Value
+		says.Store("")
+		h := newHarness(t, func(o *Options) { o.Lookup = lineAt(&says) })
+		namedLine(&h.src.model)
+		h.start()
+		if names, trunks := h.file(astconf.FileNames), h.file(astconf.FilePJSIPTrunks); !strings.Contains(names, "name = "+lineName+"\ncomplete = yes\n") ||
+			!strings.Contains(trunks, "[trk-7]") || strings.Contains(trunks, "endpoint = trk-7") {
+			t.Fatalf("nothing is known, and Asterisk is told:\n%s\n%s", names, trunks)
+		}
+		says.Store("203.0.113.20")
+		asked := h.clk.Now()
+		h.eventually("the first answer is written", func() bool {
+			h.clk.Advance(time.Second)
+			return h.knows("203.0.113.20")
+		})
+		if d := h.clk.Now().Sub(asked); d > time.Minute {
+			t.Errorf("it took %s", d)
+		}
 	})
-	if d := h.clk.Now().Sub(asked); d > time.Minute {
-		t.Errorf("it took %s", d)
-	}
 }
 
 // Between two applies a name that leads to this server leaves the line at its

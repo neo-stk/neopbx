@@ -379,22 +379,35 @@ func TestTheFailsafeLeavesOutANumberOverALineWithoutAnAddress(t *testing.T) {
 	}
 }
 
-// The module refuses a file over its limit as a whole, so the server does
-// not write one.
+// The module refuses a file over its limit as a whole, so the names with the
+// most addresses get fewer, and the lines at them are named (#3031).
 func TestTheNamesFileHasNoMoreLinesThanTheModuleTakes(t *testing.T) {
 	many := make([]netip.Addr, maxNamesLines-2)
 	for i := range many {
 		many[i] = netip.AddrFrom4([4]byte{198, 18, byte(i >> 8), byte(i)})
 	}
-	render := func(addrs []netip.Addr) error {
-		_, err := renderNames(Config{Names: map[string]NameRecords{"sip.example.net": {Host: addrs}}}).bytes()
-		return err
+	written := func(names map[string]NameRecords) (map[string]NameRecords, string) {
+		t.Helper()
+		cfg := Config{Names: names, Trunks: []Trunk{{ID: "1", Host: "SIP.example.net"}, {ID: "2", Host: "small.example.net"}}}
+		b, err := renderNames(cfg).bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(string(b), " = "); n > maxNamesLines {
+			t.Errorf("%d lines", n)
+		}
+		return writtenNames(b), fmt.Sprint(LinesCut(cfg))
 	}
-	if err := render(many); err != nil {
-		t.Errorf("as many lines as the module takes: %v", err)
+	if got, cut := written(map[string]NameRecords{"sip.example.net": {Host: many}}); len(got["sip.example.net"].Host) != len(many) || cut != "[]" {
+		t.Errorf("as many lines as the module takes: %d of %d addresses, cut %s", len(got["sip.example.net"].Host), len(many), cut)
 	}
-	if err := render(append(many, many[0])); err == nil {
-		t.Error("one line too many was written")
+	few := many[:3]
+	got, cut := written(map[string]NameRecords{"sip.example.net": {Host: many}, "small.example.net": {Host: few, Sources: few}})
+	if big := got["sip.example.net"].Host; len(big) != len(many)-1-2*len(few) || !slices.Equal(big, many[:len(big)]) || cut != "[1]" {
+		t.Errorf("%d of %d addresses of the big name, cut %s", len(big), len(many), cut)
+	}
+	if small := got["small.example.net"]; !slices.Equal(small.Host, few) || !slices.Equal(small.Sources, few) {
+		t.Errorf("the small name lost addresses: %+v", small)
 	}
 }
 

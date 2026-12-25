@@ -258,6 +258,8 @@ GROUPS = {
         "apps/mobile/tool/ci_desktop_smoke.sh",
         "apps/mobile/tool/package_macos.sh",
         "apps/mobile/tool/ci_desktop_sound_macos.sh",
+        "apps/mobile/tool/ci_sound_heard.py",
+        "apps/mobile/integration_test/desktop_sound_test.dart",
     ]
     + APPLE,
     "@android": [

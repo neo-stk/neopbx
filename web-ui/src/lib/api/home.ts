@@ -42,6 +42,7 @@ export const ATTENTION_KINDS = [
 	'directory_accounts_unchecked',
 	'rtp_blocked_port',
 	'nat_address',
+	'line_addresses_cut',
 	'rtp_too_small',
 	'music_unreadable',
 	'sound_packs_missing',

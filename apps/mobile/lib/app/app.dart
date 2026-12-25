@@ -170,6 +170,9 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
             statusBarColor: c.bg,
             systemNavigationBarColor: c.bg,
             systemNavigationBarDividerColor: c.line,
+            // Android 15 lays a bar of its own over the app's edge, in the
+            // colours the app was started with
+            systemNavigationBarContrastEnforced: false,
           ),
           child: AppLockGate(child: child ?? const SizedBox.shrink()),
         );

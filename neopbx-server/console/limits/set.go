@@ -16,6 +16,9 @@
 //	        second-factor codes and step-ups, 10 per address per 5 minutes
 //	PasswordChange
 //	        password changes, 3 per person (else address) per 5 minutes
+//	MailTest
+//	        tests of the mail settings and of the mail to fax mailbox,
+//	        10 per person per 5 minutes
 //	Invitation
 //	        uses of an app invitation, 10 per account per 15 minutes, on
 //	        top of Login per address (ForAccount names the account)
@@ -105,6 +108,7 @@ type Set struct {
 	// lock the installer out (#135)
 	Setup                        *Limiter
 	SecondFactor, PasswordChange *Limiter
+	MailTest                     *Limiter
 	Invitation                   *Limiter
 	Picture                      *Limiter
 	// BackupPassphrase counts wrong passphrases of backups to restore
@@ -163,6 +167,11 @@ func NewSet(o Options) *Set {
 			},
 			MessageFor: func(r *http.Request) any {
 				return newRefusal(r, "password_change_rate_limited", "Too many password changes. Wait 5 minutes and try again.")
+			}}),
+		MailTest: New(Config{Name: "mail_test", WindowMs: (5 * time.Minute).Milliseconds(), Max: 10, Key: userKey, Now: o.Now,
+			KeyKind: "person", OnRefused: o.OnRefused,
+			MessageFor: func(r *http.Request) any {
+				return newRefusal(r, "mail_test_rate_limited", "Too many mail tests. Wait 5 minutes and try again.")
 			}}),
 		Invitation: New(Config{Name: "invitation", WindowMs: (15 * time.Minute).Milliseconds(), Max: 10, Now: o.Now, OnRefused: o.OnRefused,
 			Key: func(r *http.Request) string {
