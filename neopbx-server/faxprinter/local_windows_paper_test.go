@@ -486,12 +486,18 @@ func TestWindowsAProgramKilledInTheMiddleOfAJob(t *testing.T) {
 	if e, _, _ = l.read(job.ID); e.Job == 0 || e.Taken {
 		t.Fatalf("it was not killed in the middle: %+v", e)
 	}
+	// What the killed program left in the queue is its own: a copy it had just
+	// begun stands there, being deleted, until Windows has cleaned up
+	left := map[uint32]bool{e.Job: true}
+	for _, j := range queued(t, name) {
+		left[j.ID] = true
+	}
 	job.Printer, job.PDF = name, manyPages(t)
 	if got := onWindows(t, dir, job, 40*time.Second); got[len(got)-1] != (LocalState{localUnsure, ""}) {
 		t.Errorf("it went %v", got)
 	}
 	for _, j := range queued(t, name) {
-		if j.ID != e.Job {
+		if !left[j.ID] {
 			t.Errorf("printed a second time: %+v", j)
 		}
 	}
