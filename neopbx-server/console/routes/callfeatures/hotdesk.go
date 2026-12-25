@@ -151,15 +151,29 @@ func (h *handlers) loginDesk(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "read", err)
 		return
 	}
-	if !authn.Grants(r).HasIn("extension.view", ext.DepartmentID) && !authn.Grants(r).HasIn("device.edit", ext.DepartmentID) {
-		fail(w, r, "", calling.ErrExtensionNotFound)
+	// The phone becomes a device of the extension: for somebody else's that
+	// takes what adding a device to it takes
+	mine, found, err := routeutil.OwnExtension(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own extension", err)
+		return
+	}
+	own := found && mine.ID == ext.ID && authn.From(r).Impersonator == nil
+	if !own && !reach(w, r, "extension.view", "device.edit", ext.DepartmentID, calling.ErrExtensionNotFound) {
 		return
 	}
 	var moved int64
 	if !h.write(w, r, "login", func(tx *store.Tx) error {
-		// Their own PIN at the phone is theirs to use; this login asks for none
-		err := doors.MayActFor(r.Context(), tx, ext.ID)
+		// It may have moved to another department or person since
+		now, err := calling.GetExtension(r.Context(), tx, ext.ID)
 		if err != nil {
+			return err
+		}
+		if now.DepartmentID != ext.DepartmentID || own && (now.AccountID == nil || *now.AccountID != authn.From(r).Account.ID) {
+			return calling.ErrExtensionNotFound
+		}
+		// Their own PIN at the phone is theirs to use; this login asks for none
+		if err := doors.MayActFor(r.Context(), tx, ext.ID); err != nil {
 			return err
 		}
 		if moved, err = h.desks.Login(r.Context(), tx, dev.ID, ext.ID); err != nil {
@@ -168,6 +182,13 @@ func (h *handlers) loginDesk(w http.ResponseWriter, r *http.Request) {
 		details := map[string]any{"extension": ext.Number, "extension_id": idText(ext.ID), "via": "api"}
 		if moved != 0 {
 			details["moved_from_device_id"] = idText(moved)
+		}
+		// Whoever reads the log of the extension's department sees it too
+		if ext.DepartmentID != dev.DepartmentID {
+			if err := audit(r, tx, auditlog.Entry{Action: "hotdesk.logged_in", TargetType: "extension", TargetID: idText(ext.ID),
+				DepartmentID: ext.DepartmentID, Details: map[string]any{"extension": ext.Number, "device_id": idText(dev.ID), "via": "api"}}); err != nil {
+				return err
+			}
 		}
 		return audit(r, tx, auditlog.Entry{Action: "hotdesk.logged_in", TargetType: "device", TargetID: idText(dev.ID),
 			DepartmentID: dev.DepartmentID, Details: details})

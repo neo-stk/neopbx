@@ -6822,7 +6822,7 @@
           "hotdesk"
         ],
         "summary": "Log an extension in at a shared phone",
-        "description": "The extension must be allowed to log in at shared phones (and in multi-company mode belong to the phone's company). A login at another phone ends there. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
+        "description": "The extension must be allowed to log in at shared phones (and in multi-company mode belong to the phone's company). A login at another phone ends there. Somebody else's extension needs device.edit in its department too. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           {
