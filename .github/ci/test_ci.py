@@ -203,7 +203,7 @@ class Rules(unittest.TestCase):
             self.assertLessEqual(PLANNED, changed(old, new))
 
     def test_main_the_night_and_a_run_by_hand_run_everything(self):
-        nightly = set(jobs.NIGHTLY)
+        nightly = set(jobs.NIGHTLY) | set(jobs.NOT_ON_MERGE)
         for files in (("neopbx-server/engine/call.go",), ("web-ui/src/app.html",), ()):
             self.assertEqual(run(*files, event="push"), WHOLE - nightly)
             for event in ("schedule", "workflow_dispatch"):
@@ -213,6 +213,34 @@ class Rules(unittest.TestCase):
         self.assertEqual(run("README.md", "docs/people.md", event="push"), set())
         # Every whole suite has a planned job that stands for it
         self.assertEqual(set(jobs.FULL.values()), PLANNED)
+
+    def test_the_macs_of_one_package_run_in_its_pull_request_and_at_night_but_not_on_a_merge(self):
+        macs = {"sip-core-macos", "sip-core-ios", "mobile-car-ios", "mobile-telecom-ios"}
+        self.assertEqual(set(jobs.NOT_ON_MERGE), macs)
+        packages = {"sip_core": {"sip-core-macos", "sip-core-ios"}, "car": {"mobile-car-ios"}, "telecom": {"mobile-telecom-ios"}}
+        _, blocks = jobs.blocks(ci_yml())
+        for package, own in packages.items():
+            f = "apps/mobile/packages/%s/lib/x.dart" % package
+            self.assertEqual(run(f) & macs, own)
+            self.assertEqual(run(f, event="push") & macs, set())
+            self.assertLessEqual(macs, run(f, event="schedule") & run(f, event="workflow_dispatch"))
+            self.assertIn("night", pick(f, event="push")["skipped"][min(own)])
+            for job in own:
+                # Nothing but its own package can break it
+                self.assertEqual(jobs.OWN[job], ["apps/mobile/packages/%s/**" % package])
+                self.assertIn("runs-on: macos", blocks[job])
+                self.assertEqual(set(re.findall(r"apps/mobile/packages/(\w+)", blocks[job])) - {package}, set())
+                self.assertNotRegex(blocks[job], r"working-directory: apps/mobile\n|neopbx-server/|web-ui/")
+
+    def test_a_night_that_fails_a_mac_job_opens_its_issue_and_a_merge_does_not_close_it(self):
+        name, repo = "sip core on iOS", "o/r"
+        bad = main_issues.plan({name: "failure"}, {}, lambda c: "good0", repo, "bad1", "https://run/9", mode="schedule")
+        self.assertEqual([a[:2] for a in bad], [("create", "Nightly CI: sip core on iOS fails")])
+        opened = {bad[0][1]: 7}
+        known = main_issues.known_checks(os.path.join(ROOT, ".github/workflows/ci.yml"))
+        for result, mode, want in (("skipped", "push", []), ("success", "schedule", [("close", 7)])):
+            got = main_issues.plan({name: result}, opened, lambda c: None, repo, "sha", "https://run/10", mode=mode, known=known)
+            self.assertEqual([a[:2] for a in got], want)
 
     def test_every_job_that_does_not_run_says_why(self):
         for event in ("pull_request", "push", "schedule"):

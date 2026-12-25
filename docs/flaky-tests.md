@@ -68,7 +68,8 @@ the step that failed.
 6. A check that depends on a limit of GitHub's runners, or on a part that is about to be
    removed, may move to the nightly run instead: its job goes into NIGHTLY in
    `.github/ci/jobs.py` with the issue that says why. Neither a pull request nor a merge runs it
-   then, and a failed nightly run opens an issue.
+   then, and a failed nightly run opens an issue. A job that only its own package can break and
+   that takes a scarce runner goes into NOT_ON_MERGE there: its pull request and the night run it.
 
 ## Patterns seen so far
 
