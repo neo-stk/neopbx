@@ -40,7 +40,7 @@ func TestThePeopleOfThePlaceAreToldEachByEveryWay(t *testing.T) {
 		var broken error
 		n := &Notifier{Places: func(context.Context) (Places, error) { return p, broken },
 			// One way that hangs and one that fails hold up nobody
-			Ways: Ways{Call: func(ctx context.Context, to string, n Notice) error {
+			Ways: Ways{Call: func(ctx context.Context, to string, n Notice, _ func()) error {
 				r.way("call", nil)(ctx, to, n)
 				<-ctx.Done()
 				return ctx.Err()
@@ -83,4 +83,46 @@ func TestTellNeverWaits(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Tell waited")
 	}
+}
+
+// The same person dials 911 again a moment later: whose phone rang about them is
+// not rung again for two minutes, the message comes each time. A phone that did
+// not ring, and one about somebody else, does (#2696).
+func TestASecondCallOfTheSamePersonRingsNobodyAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		r := &told{}
+		n := &Notifier{Places: func(context.Context) (Places, error) {
+			return Places{Main: Place{Extensions: []string{"4", "5"}}}, nil
+		}, Ways: Ways{Call: func(ctx context.Context, to string, n Notice, rang func()) error {
+			if to == "4" {
+				rang()
+			}
+			return r.way("call", nil)(ctx, to, n)
+		}, Message: func(ctx context.Context, people []string, n Notice) error {
+			return r.way("message", nil)(ctx, strings.Join(people, "+"), n)
+		}}}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		go n.Run(ctx)
+		for _, c := range []struct {
+			name, caller string
+			after        time.Duration
+			want         []string
+		}{
+			{"the first call", "7", 0, []string{"call 4", "call 5", "message 4+5"}},
+			{"again", "7", time.Minute, []string{"call 5", "message 4+5"}},
+			{"somebody else", "8", 0, []string{"call 4", "call 5", "message 4+5"}},
+			{"again after two minutes", "7", time.Minute, []string{"call 4", "call 5", "message 4+5"}},
+		} {
+			time.Sleep(c.after)
+			r.mu.Lock()
+			r.got = nil
+			r.mu.Unlock()
+			n.Tell(Notice{CallID: "c", Number: "911", ExtensionID: c.caller})
+			synctest.Wait()
+			if got := r.sorted(); !slices.Equal(got, c.want) {
+				t.Errorf("%s: told %v, want %v", c.name, got, c.want)
+			}
+		}
+	})
 }

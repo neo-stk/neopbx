@@ -22,10 +22,10 @@ import (
 // locationProviderPerl is a provider on a TCP port that takes every call, but
 // for the ones with a location: it answers the first after seven seconds
 // without a word before, says after six that it tries the second, and works on
-// the third for eight seconds, which it says at once. A call with a location
-// has the first tone, one without the second. It writes what comes in to
-// /tmp/location.log: the seconds, the call's number, with or without its
-// location, and the request.
+// the third for eight seconds, which it says at once, and refuses the fourth with
+// 403. A call with a location has the first tone, one without the second. It
+// writes what comes in to /tmp/location.log: the seconds, the call's number, with
+// or without its location, and the request.
 const locationProviderPerl = `use strict; use IO::Socket::INET; use IO::Select;
 sub now { open(my $f, "<", "/proc/uptime") or die; return (split / /, <$f>)[0]; }
 my ($ip, $port, @tones) = @ARGV; @tones = map { pack("H*", $_) } @tones;
@@ -48,6 +48,7 @@ sub took { my ($sock, $m) = @_; my ($id) = $m =~ /^Call-ID:\s*([^\r\n]+)/mi; my 
     $located++;
     if ($located == 1) { push @later, [now() + 7, sub { take($d) }]; }
     elsif ($located == 2) { push @later, [now() + 6, sub { note($d, "tries"); answer($d, $m, "100 Trying"); }]; }
+    elsif ($located == 4) { answer($d, $m, "403 Forbidden"); }
     else { answer($d, $m, "100 Trying"); push @later, [now() + 8, sub { take($d) }]; }
     return; }
   return if !$d; note($d, $what);
@@ -81,7 +82,8 @@ func aLawSecond(hz float64) string {
 // the first is given up: when its answer comes after all it ends at once, and
 // the caller keeps the one call that has sound. Asterisk may cancel a call only
 // once the provider said something, so it does with its first word. A provider
-// that says it works on the call keeps it, also for longer (#2696).
+// that says it works on the call keeps it, also for longer, and one that refuses
+// it gets it without the location (#2696).
 func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
 	t.Parallel()
 	const port = 5070
@@ -186,7 +188,20 @@ func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
 	if got := what(6); len(got) > 0 {
 		t.Errorf("a line that works on the call got it once more: %q", got)
 	}
-	for _, id := range []string{"c1", "c2", "c3"} {
+
+	// It refuses the call outright: the same line gets it without the location
+	start = time.Now()
+	out, err = pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("answered %s after a refusal", took)
+	}
+	must(t, out.HearsOnly(ctx, plain))
+	must(t, out.Hangup(ctx))
+	waitFor(6, "with INVITE", "with ACK")
+	waitFor(7, "without INVITE", "without answers", "without ACK", "without BYE")
+	for _, id := range []string{"c1", "c2", "c3", "c4"} {
 		rec, err := pbx.WaitEnded(ctx, id)
 		must(t, err)
 		if !rec.Emergency || rec.TrunkID != calls.TrunkAddress || rec.Outcome != engine.OutcomeAnswered {

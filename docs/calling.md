@@ -705,6 +705,11 @@ one group chat.
   for it, and a notice that fails changes nothing about the call.
 - One emergency call gives one notice, however many lines it tries, also when the caller hangs up
   at once.
+- The notice's calls wait for Asterisk beside the engine's loop, in which the emergency call's own
+  timers run. They stand in nobody's call list, and an engine that starts again takes none over.
+- Somebody who is on an emergency call themselves is not called; they get the message.
+- Whose phone rang about a caller is not called again when the same person dials an emergency number
+  within two minutes. The message and the mail come each time.
 - Help lines such as 988 give no notice, and no place goes out with them.
 
 A single phone can have a place of its own (`PUT /api/emergency/phones/{id}`,
@@ -724,13 +729,20 @@ the setting, and one that goes back to UDP loses it.
 
 The place never costs the call its way out:
 
-- a line that refuses the call with the place, fails on it (400, 406, 415, 420, 488, 5xx) or has no
-  such endpoint gets it again at once without the place;
-- so does a line from which nothing comes back within four seconds, not even 100 Trying. A line that
-  answered anything keeps the call for its whole time;
+- a line that refuses the call with the place gets it again at once without it, whatever it answered:
+  403, 404 or 603 may mean only the place. So does one that fails on it (4xx, 5xx, 6xx), and one for
+  which Asterisk has no such endpoint;
+- so does a line from which nothing comes back within four seconds, not even 100 Trying;
+- busy (486, 600), and a line that rang and got no answer, go to the next line, as always;
 - both attempts share the line's one ring time, so the next line is reached no later than without a
-  place;
-- busy goes to the next line, as always.
+  place.
+
+Two things remain, so try the setting together with the provider before you rely on it:
+
+- A line that says 100 Trying and then nothing more keeps the call for its whole ring time, as it does
+  without a place. Only then the call goes to the next line.
+- When a provider was silent for four seconds and takes the first call after all, that one ends at
+  once. The emergency service may then see a call that was given up beside the one that is up.
 
 While the server is down, the failsafe places the emergency call without the place, since nobody
 could tell whether the line takes it, and nobody is told.

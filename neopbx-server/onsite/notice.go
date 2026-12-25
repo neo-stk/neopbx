@@ -37,8 +37,8 @@ type Notice struct {
 // Ways are how somebody is told. Each may be nil, and none may wait for
 // another.
 type Ways struct {
-	// Call rings a person's devices.
-	Call func(ctx context.Context, extensionID string, n Notice) error
+	// Call rings a person's devices, and calls rang once one of them rings.
+	Call func(ctx context.Context, extensionID string, n Notice, rang func()) error
 	// Message writes to the people in the app, in one chat.
 	Message func(ctx context.Context, people []string, n Notice) error
 	// Mail writes to an address.
@@ -53,6 +53,10 @@ const (
 	// placesTimeout bounds the read of the places: after it the last ones read
 	// count.
 	placesTimeout = 3 * time.Second
+	// rungFor is how long a person who was rung about a caller is not rung
+	// about the same one again: whoever dials 911 a second time is no news,
+	// and the first ring may still go on. Messages and mails come each time.
+	rungFor = 2 * time.Minute
 )
 
 // Notifier tells the people of a place about emergency calls from there. It
@@ -69,6 +73,34 @@ type Notifier struct {
 	once  sync.Once
 	queue chan Notice
 	last  Places
+
+	mu   sync.Mutex
+	rung map[ring]time.Time
+}
+
+// ring is a person who was rung about a caller, by extension.
+type ring struct{ person, caller string }
+
+// again reports whether the person was rung about the caller a moment ago.
+func (n *Notifier) again(r ring) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for k, at := range n.rung {
+		if time.Since(at) >= rungFor {
+			delete(n.rung, k)
+		}
+	}
+	_, ok := n.rung[r]
+	return ok
+}
+
+func (n *Notifier) noteRing(r ring) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.rung == nil {
+		n.rung = map[ring]time.Time{}
+	}
+	n.rung[r] = time.Now()
 }
 
 func (n *Notifier) init() { n.once.Do(func() { n.queue = make(chan Notice, waiting) }) }
@@ -134,7 +166,13 @@ func (n *Notifier) tell(ctx context.Context, wg *sync.WaitGroup, notice Notice) 
 	// The caller is told nothing about their own call
 	people := slices.DeleteFunc(slices.Clone(place.Extensions), func(id string) bool { return id == notice.ExtensionID })
 	for _, id := range people {
-		start("call", id, n.Ways.Call)
+		r := ring{id, notice.ExtensionID}
+		if n.Ways.Call == nil || r.caller != "" && n.again(r) {
+			continue
+		}
+		start("call", id, func(ctx context.Context, id string, notice Notice) error {
+			return n.Ways.Call(ctx, id, notice, func() { n.noteRing(r) })
+		})
 	}
 	if message := n.Ways.Message; message != nil && len(people) > 0 {
 		start("message", "the people on site", func(ctx context.Context, _ string, notice Notice) error {

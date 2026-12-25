@@ -64,7 +64,8 @@ func TestAnEmergencyCallCarriesTheCallersLocation(t *testing.T) {
 }
 
 // A provider that does not take the call with the location gets it once more
-// without, at once and before the next line; busy goes to the next line.
+// without, at once and before the next line, whatever it answered: a refusal of
+// the whole call may mean only the location. Busy goes to the next line.
 func TestALineThatRefusesTheLocationGetsTheCallWithoutIt(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -73,10 +74,16 @@ func TestALineThatRefusesTheLocationGetsTheCallWithoutIt(t *testing.T) {
 	}{
 		{"415", fake.Behaviour{FailCause: asterisk.CauseInterworking}, true},
 		{"420", fake.Behaviour{FailCause: asterisk.CauseNoRoute}, true},
-		{"488", fake.Behaviour{FailCause: causeNotAcceptable}, true},
+		{"488", fake.Behaviour{FailCause: 58}, true},
 		{"503", fake.Behaviour{FailCause: asterisk.CauseCongestion}, true},
+		{"501", fake.Behaviour{FailCause: 29}, true},
+		{"403, 603, 401", fake.Behaviour{FailCause: asterisk.CauseRejected}, true},
+		{"404, 604", fake.Behaviour{FailCause: asterisk.CauseUnallocated}, true},
+		{"484", fake.Behaviour{FailCause: 28}, true},
+		{"410", fake.Behaviour{FailCause: 22}, true},
+		{"480 before anything rang", fake.Behaviour{FailCause: asterisk.CauseNoAnswer}, true},
 		{"busy", fake.Behaviour{Busy: true}, false},
-		{"403", fake.Behaviour{FailCause: asterisk.CauseRejected}, false},
+		{"486", fake.Behaviour{FailCause: asterisk.CauseBusy}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h, withLocation := locationHarness(t)
@@ -215,6 +222,40 @@ func TestASilentLineIsLeftAfterATakeover(t *testing.T) {
 	h.advance(7 * time.Second)
 	if !h.a1.TalksTo(h.carrierA) || len(h.carrierB.Dials()) != 0 {
 		t.Fatalf("with the location %v, without %v, next line %v", withLocation.Dials(), h.carrierA.Dials(), h.carrierB.Dials())
+	}
+	h.a1.HangUp()
+	h.assertClean()
+}
+
+// The only line refuses the call with the location: the caller reaches the
+// emergency service over it all the same, and hears no announcement (#2696).
+func TestTheOnlyLineRefusesTheLocation(t *testing.T) {
+	h, withLocation := locationHarness(t)
+	other := h.r.Trunks["2"]
+	other.Enabled = false
+	h.r.Trunks["2"] = other
+	withLocation.SetNumber("112", fake.Behaviour{FailCause: asterisk.CauseRejected})
+	h.a1.Dial("112")
+	h.advance(2 * time.Second)
+	if len(withLocation.Dials()) != 1 || !h.a1.TalksTo(h.carrierA) || len(h.carrierA.Dials()) != 1 {
+		t.Fatalf("with the location %v, without %v", withLocation.Dials(), h.carrierA.Dials())
+	}
+	h.a1.HangUp()
+	h.assertClean()
+}
+
+// A line that rang and got no answer is no refusal: once is enough there.
+func TestALineThatRangGetsNoSecondAttempt(t *testing.T) {
+	h, withLocation := locationHarness(t)
+	withLocation.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+	h.a1.Dial("112")
+	h.advance(2 * time.Second)
+	if !withLocation.Refuse(asterisk.CauseNoAnswer) {
+		t.Fatal("the line has no call")
+	}
+	h.advance(2 * time.Second)
+	if len(h.carrierA.Dials()) != 0 || !h.a1.TalksTo(h.carrierB) {
+		t.Fatalf("without the location %v, the next line %v", h.carrierA.Dials(), h.carrierB.Dials())
 	}
 	h.a1.HangUp()
 	h.assertClean()

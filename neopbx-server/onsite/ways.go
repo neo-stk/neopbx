@@ -2,8 +2,10 @@ package onsite
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
@@ -43,6 +45,10 @@ type Teller struct {
 	Ring func(ctx context.Context, req engine.CallRequest) (string, error)
 	// Player speaks to an extension.
 	Player func(ctx context.Context, extensionID string) prompts.Player
+
+	// chats has one message at a time look for its place's chat and make it
+	// when there is none, so two first ones make one.
+	chats sync.Mutex
 }
 
 func (t *Teller) text(key string, vars i18n.Vars) string {
@@ -112,6 +118,8 @@ func (t *Teller) Message(ctx context.Context, people []string, n Notice) error {
 	if err != nil || len(accounts) == 0 {
 		return err
 	}
+	t.chats.Lock()
+	defer t.chats.Unlock()
 	places, err := Read(ctx, t.DB)
 	if err != nil {
 		return err
@@ -147,10 +155,15 @@ func (t *Teller) SendMail(ctx context.Context, address string, n Notice) error {
 }
 
 // Call rings a person and says from which extension the call came, twice. The
-// phone shows that extension.
-func (t *Teller) Call(ctx context.Context, extensionID string, n Notice) error {
+// phone shows that extension. Somebody who is on an emergency call themselves
+// is left alone: they get the message.
+func (t *Teller) Call(ctx context.Context, extensionID string, n Notice, rang func()) error {
 	said := prompts.Say("general.emergency_notice", map[string]prompts.Value{"extension": prompts.Digits(n.Extension)})
-	_, err := t.Ring(ctx, engine.CallRequest{ExtensionID: extensionID, Number: n.Extension, Then: t.Player(ctx, extensionID).Announce(said, said)})
+	_, err := t.Ring(ctx, engine.CallRequest{ExtensionID: extensionID, Number: n.Extension, Notice: true, Rang: rang,
+		Then: t.Player(ctx, extensionID).Announce(said, said)})
+	if errors.Is(err, engine.ErrInEmergencyCall) {
+		return nil
+	}
 	return err
 }
 

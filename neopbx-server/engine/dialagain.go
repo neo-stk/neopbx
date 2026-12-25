@@ -45,6 +45,25 @@ func (c *Call) dialAgain(l *Leg, req asterisk.OriginateRequest) {
 	c.e.after(dialAgainWait, func() { c.tryDial(l, req, until) })
 }
 
+// dialBeside dials a leg without the loop waiting for Asterisk at all, not even
+// for the first try (CallRequest.Notice).
+func (c *Call) dialBeside(l *Leg, req asterisk.OriginateRequest) {
+	c.held++
+	l.unmade = true
+	c.tryDial(l, req, c.e.now().Add(dialAgainFor))
+}
+
+// reachable asks whether a device can be dialled, as endpointState does, beside
+// the loop. waits says that it may have a contact Asterisk has not checked yet
+// (waitsForQualify).
+func reachable(ctx context.Context, p asterisk.Port, resource string, waits bool) error {
+	ep, err := p.Endpoint(ctx, "PJSIP", resource)
+	if errors.Is(err, asterisk.ErrNotFound) || err == nil && ep.State == asterisk.EndpointOffline && !waits {
+		return ErrNotRegistered
+	}
+	return nil // any other error: the dial decides
+}
+
 // renameLeg gives a leg the name of its next channel. Asterisk may still make the
 // one before, whose events and end are not the leg's any more.
 func (c *Call) renameLeg(l *Leg) asterisk.ChannelID {
@@ -66,9 +85,16 @@ func (c *Call) tryDial(l *Leg, req asterisk.OriginateRequest, until time.Time) {
 	l.asking = true
 	port, parent, timeout := e.port, e.runCtx, e.cfg.CommandTimeout
 	answer := e.later(func(handle func()) { handle() })
+	ask, resource, waits := c.notice, l.Device.Resource(), e.waitsForQualify(l.Device.Resource())
 	go func() {
 		ctx, cancel := context.WithTimeout(parent, timeout)
-		_, err := port.Originate(ctx, req)
+		var err error
+		if ask {
+			err = reachable(ctx, port, resource, waits)
+		}
+		if err == nil {
+			_, err = port.Originate(ctx, req)
+		}
 		cancel()
 		answer(func() { c.dialled(l, req, until, err) })
 	}()
@@ -96,7 +122,9 @@ func (c *Call) dialled(l *Leg, req asterisk.OriginateRequest, until time.Time, e
 		if over {
 			return
 		}
-		c.Logger().Warn("Asterisk did not make a channel; its phone counts as out of reach", "device", l.Device.ID, "err", err)
+		if !errors.Is(err, ErrNotRegistered) {
+			c.Logger().Warn("Asterisk did not make a channel; its phone counts as out of reach", "device", l.Device.ID, "err", err)
+		}
 		l.Result = LegUnavailable
 		c.e.dispatch(l, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: asterisk.CauseSubscriberAbsent})
 	}

@@ -2,7 +2,9 @@ package onsite
 
 import (
 	"context"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -70,9 +72,13 @@ func TestANoticeSaysWhoCalledFromWhereAndTheNumberToCallBack(t *testing.T) {
 		}
 		var posted []string
 		var asked []int64
+		var mu sync.Mutex
 		w := &Teller{DB: db, I18n: bundle, Language: func() string { return "en" }, Mail: mail.New(mail.Options{Store: db, Sealer: sealer}),
 			Post: func(_ context.Context, id int64, title string, accounts []int64, text string) (int64, error) {
+				mu.Lock()
 				posted, asked = append(posted, title+"\n"+text), append(asked, id)
+				mu.Unlock()
+				time.Sleep(20 * time.Millisecond) // as a database takes
 				if len(accounts) != 1 || accounts[0] != ids["Ben"] {
 					t.Errorf("written to %v", accounts)
 				}
@@ -105,6 +111,23 @@ func TestANoticeSaysWhoCalledFromWhereAndTheNumberToCallBack(t *testing.T) {
 		}
 		if len(asked) != 2 || asked[0] != 0 || asked[1] != 77 {
 			t.Errorf("the group of the first notice is not used again: %v", asked)
+		}
+		// Two first notices at once for a place without a group make one
+		if err := SaveChat(ctx, db, 0, 0); err != nil {
+			t.Fatal(err)
+		}
+		asked = nil
+		var both sync.WaitGroup
+		for range 2 {
+			both.Go(func() {
+				if err := w.Message(ctx, []string{idText(ids["202"])}, notice("iPhone")); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		both.Wait()
+		if !slices.Equal(asked, []int64{0, 77}) {
+			t.Errorf("two notices at once asked for the groups %v, want a new one and the same again", asked)
 		}
 		if err := w.SendMail(ctx, "front.desk@fernhill.example", notice("Reception phone")); err != nil {
 			t.Fatal(err)

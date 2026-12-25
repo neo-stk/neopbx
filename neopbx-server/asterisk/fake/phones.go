@@ -409,6 +409,21 @@ func (p *Phone) HangUp() bool {
 	return true
 }
 
+// Refuse ends the phone's newest call with a hangup cause of its own, as a
+// provider that rang and then gave up does (19 for SIP 480). It reports false
+// when the phone has no call.
+func (p *Phone) Refuse(cause asterisk.Cause) bool {
+	f := p.f
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c := p.currentLocked()
+	if c == nil {
+		return false
+	}
+	f.hangupLocked(c, cause, false)
+	return true
+}
+
 // IsGone ends the phone's newest call as Asterisk does when its other side
 // is gone: sip is 408 when a request of the call got no answer, 481 when the
 // answer was that there is no such call. It reports false when the phone has

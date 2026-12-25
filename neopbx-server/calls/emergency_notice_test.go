@@ -174,6 +174,16 @@ func TestPeopleOnSiteAreToldWhileTheEmergencyCallIsUp(t *testing.T) {
 	until("messages", messages, 2)
 	_ = out.Hangup(ctx)
 	until("mails", mails, 2)
+	// The colleague's phone rang about it a moment ago, and no call list shows
+	// that: only the click to call and the two emergency calls are in it
+	if n := count(`SELECT COUNT(*) FROM calls`); n != 3 {
+		t.Errorf("%d calls in the journal, want 3", n)
+	}
+	brief, over := context.WithTimeout(ctx, 3*time.Second)
+	defer over()
+	if _, err := phones["202"].WaitCall(brief); err == nil {
+		t.Error("the colleague's phone rings again about the same caller")
+	}
 	if strings.Contains(s.log.String(), "Fifth Avenue") {
 		t.Error("the address stands in the server's log")
 	}

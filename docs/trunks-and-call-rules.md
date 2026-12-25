@@ -163,8 +163,9 @@ made, a number to call back and the place, and it may not delay the call. For bo
 1. On the Emergency calls page, enter the address of the main office and of each site, and the people
    and mail addresses to tell. The page names each place in the United States that lacks one of them.
 2. Give phones on another floor or in a room of their own that floor and room there.
-3. Set the line your emergency calls use to TCP or TLS and turn on **Send the place with emergency
-   calls**, if the provider takes a location in the call. Telnyx
+3. Ask the provider whether it takes a location in the call. If so, set the line your emergency calls
+   use to TCP or TLS, turn on **Send the place with emergency calls** and try it together with the
+   provider. Telnyx
    ([dynamic E911](https://developers.telnyx.com/docs/voice/sip-trunking/emergency-calling-dynamic-e911))
    and Twilio ([emergency calling](https://www.twilio.com/docs/sip-trunking/emergency-calling))
    describe what they need for it. With other providers, register the address of your number with them.

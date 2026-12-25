@@ -175,19 +175,20 @@ func (l *Leg) Failover() bool {
 }
 
 // refusesLocation reports whether a leg that carried the caller's location
-// failed in a way the location may be the reason for: the provider could not
-// read the call (400, 406, 415, 420, 488), failed (5xx) or did not answer it.
-// Busy, a refusal of the caller and a hang-up have nothing to do with it.
+// failed in a way the location may be the reason for. No provider says so in
+// one way, and a refusal of the whole call (403, 404, 603) may mean only the
+// location, so every failure counts but two: busy (486, 600), and a line that
+// rang and got no answer. Asterisk says "no answer" for 480 and 483 as well;
+// before anything rang those are refusals.
 func refusesLocation(l *Leg) bool {
-	if l.Result == LegNoAnswer || l.Result == LegCancelled {
+	switch {
+	case l.Result == LegBusy, l.DialStatus == asterisk.DialBusy, l.Cause == asterisk.CauseBusy:
 		return false
+	case l.Result == LegNoAnswer:
+		return l.RingingAt.IsZero() && !l.progress
 	}
-	return l.Failover() || l.Cause == asterisk.CauseNoRoute || l.Cause == causeNotAcceptable
+	return true
 }
-
-// causeNotAcceptable is what Asterisk makes of 488: the bearer capability is
-// not available.
-const causeNotAcceptable asterisk.Cause = 58
 
 // locationSilence is how long a provider may stay silent on a call with the
 // location: whoever takes a call says so at once (100 Trying). A silent one, or
