@@ -7,8 +7,10 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth/oidc"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -18,17 +20,24 @@ import (
 // the provider answers that it no longer takes it (invalid_grant), the
 // person was disabled there, or their token ran out: the account's sign-ins
 // end and its last sign-in at the provider counts as never, as after a
-// logout token for the person. It stays an active account, since the answer
-// does not prove that the person left; they sign in again if they can. Any
-// other answer, and a provider that cannot be reached, changes nothing.
+// logout token for the person. Unlike after a logout token, nothing else lets
+// them in until they sign in at the provider again: no passkey, API token or app
+// sign-in (accounts.provider_sign_in_due, authn.ProviderStale). It stays an
+// active account, since the answer does not prove that the person left; they
+// sign in again if they can. Any other answer, and a provider that cannot be
+// reached, changes nothing. The last owner who can sign in stays signed in.
 //
 // When an answer is lost on the way, the provider may have replaced the
 // token by one the server never got. If it refuses the old one then, the
-// server only forgets it: the person stays signed in, and is asked about
-// again after their next sign-in.
+// server forgets it and cannot ask any more: the person stays signed in for
+// lostAnswerDays, and then signs in at the provider again.
 
 // MaxRefreshCheckHours is the longest RefreshCheckHours: a week.
 const MaxRefreshCheckHours = 168
+
+// lostAnswerDays is how long an account goes on after an answer that replaced
+// its token was lost.
+const lostAnswerDays = 7
 
 // refreshTick is how often the job looks for tokens that are due, and
 // refreshBatch how many it uses at once at most, so a large provider's
@@ -98,6 +107,9 @@ type RefreshChecked struct {
 	// those it no longer takes.
 	Asked     int
 	SignedOut []string
+	// LastOwner names an account the provider no longer takes that goes on,
+	// as no other owner can sign in.
+	LastOwner string
 }
 
 // dueToken is a refresh token whose turn it is.
@@ -117,6 +129,9 @@ func (s *Service) CheckPeople(ctx context.Context) (RefreshChecked, error) {
 	}
 	var failed error
 	for _, p := range list {
+		if err := s.endOverdue(ctx, p, &out); err != nil {
+			failed = errors.Join(failed, err)
+		}
 		if !p.Enabled || p.RefreshCheckHours == 0 {
 			continue
 		}
@@ -167,18 +182,19 @@ func (s *Service) checkPeopleOf(ctx context.Context, p Provider, out *RefreshChe
 		now := s.now()
 		switch {
 		case errors.Is(err, oidc.ErrGrantEnded) && d.answerLost:
-			if _, err := s.db.Exec(asked, `DELETE FROM oidc_refresh_tokens WHERE account_id = ? AND sealed_token = ?`, d.account, d.sealed); err != nil {
+			if err := s.answerWasLost(asked, p, d, now); err != nil {
 				return err
 			}
-			s.log("provider %d: the refresh token of %s was replaced in an answer that was lost; the next sign-in brings a new one", p.ID, d.username)
 			out.Asked++
 		case errors.Is(err, oidc.ErrGrantEnded):
-			ended, did, err := s.refreshRefused(asked, p, d, now)
+			ended, did, last, err := s.refreshRefused(asked, p, d, now)
 			if err != nil {
 				return err
 			}
 			out.Asked++
-			if did {
+			if last {
+				out.LastOwner = d.username
+			} else if did {
 				out.SignedOut = append(out.SignedOut, d.username)
 			}
 			apps = apps || ended.AppSessions > 0
@@ -246,12 +262,97 @@ func (s *Service) dueTokens(ctx context.Context, p Provider) ([]dueToken, error)
 	return out, rows.Err()
 }
 
+// answerWasLost forgets a token the provider replaced in an answer that was
+// lost, and has the account sign in there again lostAnswerDays from now.
+func (s *Service) answerWasLost(ctx context.Context, p Provider, d dueToken, now time.Time) error {
+	due := now.AddDate(0, 0, lostAnswerDays)
+	return s.db.InTx(ctx, func(tx *store.Tx) error {
+		if err := lockProvider(ctx, tx, p.ID, true); err != nil {
+			return err
+		}
+		ok, err := claim(ctx, tx, `DELETE FROM oidc_refresh_tokens WHERE account_id = ? AND sealed_token = ?`, d.account, d.sealed)
+		if err != nil || !ok {
+			return err
+		}
+		if err := setSignInDue(ctx, tx, d.account, due); err != nil {
+			return err
+		}
+		s.log("provider %d: the refresh token of %s was replaced in an answer that was lost; the account signs in there again by %s", p.ID, d.username, due.UTC().Format(time.RFC3339))
+		return nil
+	})
+}
+
+func setSignInDue(ctx context.Context, tx *store.Tx, account int64, due time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE accounts SET provider_sign_in_due = ? WHERE id = ?`, store.TimeValue(due), account)
+	return err
+}
+
+// endOverdue ends the sign-ins of the provider's accounts whose new sign-in
+// there is due. authn.ProviderStale refuses them already; this closes them in
+// the audit log and for what goes by the sessions themselves. The last owner
+// keeps theirs until there is another.
+func (s *Service) endOverdue(ctx context.Context, p Provider, out *RefreshChecked) error {
+	now := s.now()
+	rows, err := s.db.Query(ctx, `SELECT id, username FROM accounts a WHERE identity_source = 'oidc' AND identity_provider_id = ?
+		AND provider_sign_in_due <= ? AND (EXISTS (SELECT 1 FROM sessions WHERE account_id = a.id) OR EXISTS (SELECT 1 FROM app_sessions WHERE account_id = a.id))
+		ORDER BY id LIMIT ?`, p.ID, store.TimeValue(now), refreshBatch)
+	if err != nil {
+		return err
+	}
+	var due []dueToken
+	for rows.Next() {
+		var d dueToken
+		if err := rows.Scan(&d.account, &d.username); err != nil {
+			rows.Close()
+			return err
+		}
+		due = append(due, d)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	apps := false
+	for _, d := range due {
+		var ended SignedOut
+		did := false
+		if err := s.db.InTx(ctx, func(tx *store.Tx) error {
+			did = false
+			if err := lockProvider(ctx, tx, p.ID, true); err != nil {
+				return err
+			}
+			// Unless the person signed in there meanwhile
+			ok, err := claim(ctx, tx, `UPDATE accounts SET provider_signed_in_at = NULL WHERE id = ? AND provider_sign_in_due <= ?`, d.account, store.TimeValue(now))
+			if err != nil || !ok {
+				return err
+			}
+			if last, err := lifecycle.LastOwner(ctx, tx, d.account); err != nil || last {
+				return err
+			}
+			did = true
+			ended, err = endProviderSignIns(ctx, tx, p, d.account, "", false, "provider_sign_in_due", "", now)
+			return err
+		}); err != nil {
+			return err
+		}
+		if did {
+			out.SignedOut = append(out.SignedOut, d.username)
+		}
+		apps = apps || ended.AppSessions > 0
+	}
+	if apps && s.endedApps != nil {
+		s.endedApps()
+	}
+	return nil
+}
+
 // refreshRefused ends the sign-ins of an account whose refresh token the
-// provider no longer takes, unless the person signed in with a newer one
-// meanwhile. It reports whether it did.
-func (s *Service) refreshRefused(ctx context.Context, p Provider, d dueToken, now time.Time) (SignedOut, bool, error) {
+// provider no longer takes, and has it sign in there again before anything else
+// lets it in, unless the person signed in with a newer one meanwhile. It reports
+// whether it did, and whether the account is the last owner's, which goes on.
+func (s *Service) refreshRefused(ctx context.Context, p Provider, d dueToken, now time.Time) (SignedOut, bool, bool, error) {
 	var ended SignedOut
-	did := false
+	did, last := false, false
 	err := s.db.InTx(ctx, func(tx *store.Tx) error {
 		did = false
 		// In lockProvider's order: the provider, the account, its token
@@ -266,10 +367,21 @@ func (s *Service) refreshRefused(ctx context.Context, p Provider, d dueToken, no
 			return err
 		}
 		did = true
+		if err := setSignInDue(ctx, tx, d.account, now); err != nil {
+			return err
+		}
+		if last, err = lifecycle.LastOwner(ctx, tx, d.account); err != nil {
+			return err
+		}
+		if last {
+			return auditlog.WriteForAccount(ctx, tx, auditlog.Actor{Name: p.Name, Via: auditlog.ViaSystem}, d.account,
+				auditlog.Entry{Action: "auth.provider_logout", TargetType: "account", TargetID: itoa(d.account), Details: map[string]any{
+					"username": d.username, "provider_id": itoa(p.ID), "reason": "refresh_refused", "scope": "none", "last_owner": true}})
+		}
 		ended, err = endProviderSignIns(ctx, tx, p, d.account, "", false, "refresh_refused", "", now)
 		return err
 	})
-	return ended, did, err
+	return ended, did, last, err
 }
 
 // RunPeopleChecks runs CheckPeople every refreshTick.
@@ -287,7 +399,10 @@ func (s *Service) RunPeopleChecks(ctx context.Context) {
 				s.log("WARN: provider people: %v", err)
 			}
 			if len(got.SignedOut) > 0 {
-				s.log("Signed out %d accounts whose provider no longer takes their refresh token: %v", len(got.SignedOut), got.SignedOut)
+				s.log("Signed out %d accounts until they sign in at their provider again: %v", len(got.SignedOut), got.SignedOut)
+			}
+			if got.LastOwner != "" {
+				s.log("WARN: the provider no longer takes the sign-in of %s, who goes on because no other owner can sign in", got.LastOwner)
 			}
 		}
 	}

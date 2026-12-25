@@ -134,6 +134,7 @@ describe('permissions', () => {
 		expect(groups.at(-1)?.permissions.map((p) => p.name)).toEqual([
 			'presence.view',
 			'status.edit',
+			'forwarding.edit',
 			'discord.use',
 			'metrics.view'
 		]);

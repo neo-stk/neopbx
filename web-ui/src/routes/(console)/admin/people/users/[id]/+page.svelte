@@ -9,7 +9,7 @@
     /api/users/{id}), the extension's number, department and outbound caller
     ID (extension.edit, PATCH /api/extensions/{id}), where calls go when
     nobody answers, the line is busy or no device is online (the rules of
-    the status Available; status.edit or extension.edit, PATCH
+    the status Available; forwarding.edit or extension.edit, PATCH
     .../forwarding), and the voicemail box on or off with its mail
     (voicemail.edit, PATCH /api/voicemail/boxes/{id}). Each part is sent only
     when it changed, through the route the old page used, so the server
@@ -117,10 +117,12 @@
 	/** What the server lets the caller change of this person, for its departments */
 	let may = $state.raw<PersonDetail['may']>({
 		edit_account: false,
+		manage_sign_in: false,
 		delete_account: false,
 		release_directory_entry: false,
 		edit_extension: false,
 		delete_extension: false,
+		edit_status: false,
 		edit_forwarding: false,
 		edit_voicemail: false
 	});
@@ -156,7 +158,7 @@
 
 	async function loadForwarding(p: Person) {
 		forwarding = null;
-		if (!p.extension || !(can('status.edit') || can('extension.view') || self)) return;
+		if (!p.extension || !(can('status.edit') || can('forwarding.edit') || can('extension.view') || self)) return;
 		try {
 			forwarding = await getForwarding(p.extension.id);
 		} catch {
@@ -263,6 +265,8 @@
 	/* ── What the person may do here: the server says it for this person's departments (may) ── */
 
 	const canEditAccount = $derived(canWrite('account.edit') && !self && may.edit_account);
+	// How the person signs in: for somebody who can open a door that takes the right to set doors up
+	const canManageSignIn = $derived(canEditAccount && may.manage_sign_in);
 	const canEditExtension = $derived(canWrite('extension.edit') && may.edit_extension);
 	const canDeleteExtension = $derived(canWrite('extension.delete') && may.delete_extension);
 	const canDeleteAccount = $derived(canWrite('account.delete') && !self && may.delete_account);
@@ -270,7 +274,7 @@
 		canWrite('account.impersonate') && !self && person?.user.status === 'active'
 	);
 	const canEditForwarding = $derived(
-		may.edit_forwarding && (self || canWrite('status.edit') || canWrite('extension.edit'))
+		may.edit_forwarding && (self || canWrite('forwarding.edit') || canWrite('extension.edit'))
 	);
 	// The queues, ring groups, menus and other places a rule may name
 	let places = $state.raw<DestinationOption[]>([]);
@@ -826,12 +830,12 @@
 				</p>
 			</div>
 			<MenuButton class="more-actions" label={t('users.more')}>
-				{#if canEditAccount && p.user.identity_source === 'local'}
+				{#if canManageSignIn && p.user.identity_source === 'local'}
 					<MenuItem class="act-link" icon={ICONS.link} haspopup="dialog" onselect={() => void makeLink()}
 						>{t('users.password_link_menu')}</MenuItem
 					>
 				{/if}
-				{#if canEditAccount && p.user.identity_source === 'local' && !p.user.last_sign_in_at && !p.user.has_password}
+				{#if canManageSignIn && p.user.identity_source === 'local' && !p.user.last_sign_in_at && !p.user.has_password}
 					<MenuItem class="act-invite" icon={ICONS.add} haspopup="dialog" onselect={() => inviteRequest++}
 						>{t('people.invite_menu')}</MenuItem
 					>
@@ -859,7 +863,7 @@
 						onselect={() => (sourceOpen = true)}>{t('users.source_menu')}</MenuItem
 					>
 				{/if}
-				{#if canEditAccount && p.user.second_factor}
+				{#if canManageSignIn && p.user.second_factor}
 					<MenuItem class="act-factor" icon={ICONS.password} onselect={() => void dropFactor()}
 						>{t('users.remove_factor_menu')}</MenuItem
 					>
@@ -872,7 +876,7 @@
 						onselect={() => (signInAs = true)}>{t('users.sign_in_as_menu')}</MenuItem
 					>
 				{/if}
-				{#if p.extension && (can('status.edit') || can('extension.view'))}
+				{#if p.extension && (can('status.edit') || can('forwarding.edit') || can('extension.view'))}
 					<MenuItem
 						class="act-statuses"
 						icon={ICONS.settings}
@@ -911,7 +915,7 @@
 		{#if band}
 			{@const sendLink =
 				(p.reach === 'unreachable' || p.reach === 'no_device') &&
-				canEditAccount &&
+				canManageSignIn &&
 				p.user.identity_source === 'local'}
 			<div class="band" role="status">
 				{#if band.tone === 'warn'}
@@ -965,17 +969,20 @@
 								id="p-email"
 								type="email"
 								autocomplete="off"
-								readonly={!canEditAccount}
+								readonly={!canManageSignIn}
 								aria-describedby={p.user.email && !p.user.email_confirmed ? 'p-email-unconfirmed' : undefined}
 								bind:value={values.email}
 							/>
 							{#if p.user.email && !p.user.email_confirmed && values.email === p.user.email}
 								<span id="p-email-unconfirmed" class="muted">{t('users.email_unconfirmed')}</span>
-								{#if canEditAccount}
+								{#if canManageSignIn}
 									<Button size="sm" busy={actionBusy === 'email'} onclick={() => void confirmAddress()}
 										>{t('users.email_mark_confirmed')}</Button
 									>
 								{/if}
+							{/if}
+							{#if canEditAccount && !canManageSignIn}
+								<span class="muted sign-in-needs-door">{t('api_errors.account_opens_door')}</span>
 							{/if}
 						</span>
 					</div>
@@ -1166,13 +1173,13 @@
 		{/if}
 
 		{#if !self}
-			<InvitationsSection user={p.user} canEdit={canEditAccount} {inviteRequest} />
+			<InvitationsSection user={p.user} canEdit={canEditAccount} canInvite={canManageSignIn} {inviteRequest} />
 		{/if}
 
 		<AccessSection user={p.user} {departments} {self} onchanged={() => void load()} />
 
 		{#if canEditAccount && !self}
-			<PasskeysSection user={p.user} onchanged={() => void load()} />
+			<PasskeysSection user={p.user} mayDropFactor={canManageSignIn} onchanged={() => void load()} />
 		{/if}
 
 		{#if canEditAccount || canDeleteAccount || (p.extension && (canEditExtension || canDeleteExtension))}

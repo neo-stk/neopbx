@@ -264,15 +264,17 @@ export function statusCodes(
 	return out;
 }
 
-/**
- * Whether the page offers changes to another person's status and rules:
- * status.edit or extension.edit. The server checks the department.
- */
-export function mayEditOthers(canWrite: (permission: string) => boolean): boolean {
+/** Whether the page sets another person's status. The server checks the department. */
+export function maySetStatusOfOthers(canWrite: (permission: string) => boolean): boolean {
 	return canWrite('status.edit') || canWrite('extension.edit');
+}
+
+/** Whether the page changes another person's rules, exceptions and status schedule */
+export function mayEditOthers(canWrite: (permission: string) => boolean): boolean {
+	return canWrite('forwarding.edit') || canWrite('extension.edit');
 }
 
 /** Whether the list of statuses opens an extension's page: the account may read its rules */
 export function mayOpenOthers(can: (permission: string) => boolean): boolean {
-	return can('status.edit') || can('extension.view') || can('extension.edit');
+	return can('status.edit') || can('forwarding.edit') || can('extension.view') || can('extension.edit');
 }

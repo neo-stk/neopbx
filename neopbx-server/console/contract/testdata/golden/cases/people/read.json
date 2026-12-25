@@ -169,7 +169,9 @@
        "edit_account": true,
        "edit_extension": true,
        "edit_forwarding": true,
+       "edit_status": true,
        "edit_voicemail": true,
+       "manage_sign_in": true,
        "release_directory_entry": false
       },
       "presence": {
@@ -295,7 +297,9 @@
        "edit_account": true,
        "edit_extension": true,
        "edit_forwarding": true,
+       "edit_status": true,
        "edit_voicemail": true,
+       "manage_sign_in": true,
        "release_directory_entry": true
       },
       "presence": {

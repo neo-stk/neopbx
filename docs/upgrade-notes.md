@@ -3,6 +3,28 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Setting a status and changing forwarding are two rights
+
+**Set the status of others** used to cover their forwarding too. Forwarding, exceptions and the status schedule of others
+now have a right of their own, **Change the forwarding of others**. Managers, custom roles and API tokens that had the
+old right have both after the update. The built-in **Receptionist** role sets the status alone. If your receptionists
+also change where a colleague's calls go, tick the new right for that role under **Roles**. A script that gives a role
+or a token `status.edit` and needs forwarding adds `forwarding.edit`.
+
+## Managing how somebody signs in who can open a door
+
+Only with door stations. For a person whose extension opens a door, a password link, an app invitation, another mail
+address, another sign-in source and turning off the second factor need the right **Set up doors and who may open them**
+as well. Managers do not have it by default: the owner or a system administrator helps those people, or gives managers
+the right. Links and invitations a manager made for them before stop working.
+
+## Whoever the identity provider no longer lets in is stopped everywhere
+
+Only with **Ask the provider about each person every (hours)** set. When the provider refuses a person, their passkeys,
+app sign-ins and API tokens now stop too, until they sign in at the provider again. A script that runs with the API token of
+such an account stops with it. When the provider's answer was lost, the person signs in there again within 7 days. The
+last owner who can sign in is not stopped.
+
 ## The highest fax speed now holds
 
 **Settings**, **Mail and fax**, **Highest speed** had no effect: faxes ran as fast as both machines could. Now they keep to

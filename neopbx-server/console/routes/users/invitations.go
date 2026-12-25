@@ -99,7 +99,7 @@ func (h *handlers) createInvitation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, ok := h.manageable(w, r, "account.edit")
-	if !ok {
+	if !ok || !h.maySignIn(w, r, a) {
 		return
 	}
 	if p := authn.From(r); p.Impersonator != nil {

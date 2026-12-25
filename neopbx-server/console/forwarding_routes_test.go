@@ -69,9 +69,12 @@ func TestStatusAndForwardingRoutesFollowOwnershipAndDepartments(t *testing.T) {
 			t.Errorf("una has no extension: %d %s", a.status, a.raw)
 		}
 
-		// Rita, receptionist with status.edit in Sales, sets Uma's status.
+		// Rita, receptionist with status.edit in Sales, sets Uma's status and
+		// changes no rules (#2722).
 		r.do("PUT", "/api/extensions/"+mine+"/status", map[string]any{"status": "dnd"}).want(t, 200, "receptionist sets status")
-		r.do("PATCH", "/api/extensions/"+other+"/forwarding", map[string]any{"mobile_confirm": true}).want(t, 200, "receptionist sets rules")
+		if a := r.do("PATCH", "/api/extensions/"+other+"/forwarding", map[string]any{"mobile_confirm": true}); a.status != 403 {
+			t.Errorf("a receptionist changes rules: %d %s", a.status, a.raw)
+		}
 
 		// Gus, group admin of Support, reaches nothing in Sales: 404.
 		for _, path := range []string{"/api/extensions/" + mine + "/status", "/api/extensions/" + mine + "/forwarding"} {

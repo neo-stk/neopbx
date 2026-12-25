@@ -273,11 +273,11 @@ dial-codes set`.
 |---|---|
 | `GET /api/me/status` | the signed-in account's own extension; 404 `no_extension` without one |
 | `GET /api/statuses` | the extensions the presence list shows ([presence.md](presence.md#who-may-see-whom)) |
-| `GET /api/extensions/{id}/status` | own extension; else those the presence list shows, or extension.view, status.edit or extension.edit in its department |
+| `GET /api/extensions/{id}/status` | own extension; else those the presence list shows, or extension.view, status.edit, forwarding.edit or extension.edit in its department |
 | `PUT /api/extensions/{id}/status` | own extension; else status.edit or extension.edit in its department |
-| `GET /api/extensions/{id}/forwarding`, `.../forwarding/exceptions`, `.../status-schedule` | own extension; else status.edit, extension.view or extension.edit |
-| `PATCH /api/extensions/{id}/forwarding`, `POST`, `PATCH`, `DELETE` of exceptions and schedule entries | own extension; else status.edit or extension.edit |
-| `GET /api/extensions/{id}/forwarding/targets` | own extension; else status.edit or extension.edit; the departments the account's directory shows, in multi-company mode the extension's |
+| `GET /api/extensions/{id}/forwarding`, `.../forwarding/exceptions`, `.../status-schedule` | own extension; else status.edit, forwarding.edit, extension.view or extension.edit: whoever sets a status sees where the calls go with it |
+| `PATCH /api/extensions/{id}/forwarding`, `POST`, `PATCH`, `DELETE` of exceptions and schedule entries | own extension; else forwarding.edit or extension.edit in its department |
+| `GET /api/extensions/{id}/forwarding/targets` | own extension; else forwarding.edit or extension.edit; the departments the account's directory shows, in multi-company mode the extension's |
 | `GET /api/feature-codes`, `GET /api/status-settings` | any signed-in account |
 | `PATCH /api/feature-codes/{id}`, `PATCH /api/status-settings` | server.config; a browser session needs a step-up first, an API token does not (#370) |
 
@@ -312,7 +312,7 @@ neopbx dial-codes set 3 --code "*78"
   form that sets a new one for a while, the rules per status (one tab each), my mobile, the names
   of the own statuses, the exceptions and the status schedule.
 - **Statuses** (`/supervisor/live/statuses`, presence.view): who is available, away or busy, filtered by status,
-  every 15 seconds. An account with status.edit, extension.view or extension.edit opens an
+  every 15 seconds. An account with status.edit, forwarding.edit, extension.view or extension.edit opens an
   extension's page (`/supervisor/live/statuses/{id}`), the same parts for that extension.
 
 ## Seams for later parts

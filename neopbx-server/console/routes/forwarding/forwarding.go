@@ -87,6 +87,9 @@ const (
 	readStatus = iota
 	writeStatus
 	readForwarding
+	// writeRules is the status schedule and what a rule may name
+	writeRules
+	// writeForwarding decides where calls go, which may open a door
 	writeForwarding
 )
 
@@ -116,15 +119,18 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 		}
 		return false
 	}
-	sees := has("presence.view", "extension.view", "status.edit", "extension.edit")
+	sees := has("presence.view", "extension.view", "status.edit", "forwarding.edit", "extension.edit")
 	ok := false
 	switch need {
 	case readStatus:
-		ok = has("presence.view", "extension.view", "status.edit", "extension.edit")
+		ok = has("presence.view", "extension.view", "status.edit", "forwarding.edit", "extension.edit")
 	case readForwarding:
-		ok = has("status.edit", "extension.view", "extension.edit")
-	case writeStatus, writeForwarding:
+		// Whoever sets a status sees where the calls go with it
+		ok = has("status.edit", "forwarding.edit", "extension.view", "extension.edit")
+	case writeStatus:
 		ok = has("status.edit", "extension.edit")
+	case writeRules, writeForwarding:
+		ok = has("forwarding.edit", "extension.edit")
 	}
 	if !ok && !sees {
 		// A status in the account's directory is seen, also without a
@@ -147,7 +153,11 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 	case ok:
 		return x, true
 	case sees:
-		routeutil.Forbidden(w, r, "status.edit")
+		if need == writeForwarding || need == writeRules {
+			routeutil.Forbidden(w, r, "forwarding.edit")
+		} else {
+			routeutil.Forbidden(w, r, "status.edit")
+		}
 	default:
 		fail(w, r, "", calling.ErrExtensionNotFound)
 	}
@@ -427,7 +437,7 @@ var targetViews = []string{"number.view", "route.view", "trunk.view", "extension
 // their directory shows and their permissions reach, in multi-company mode
 // of the extension's company only.
 func (h *handlers) listTargets(w http.ResponseWriter, r *http.Request) {
-	x, ok := h.extension(w, r, writeStatus)
+	x, ok := h.extension(w, r, writeRules)
 	if !ok {
 		return
 	}
@@ -733,7 +743,7 @@ func (h *handlers) listSchedule(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) createSchedule(w http.ResponseWriter, r *http.Request) {
-	ext, ok := h.extension(w, r, writeStatus)
+	ext, ok := h.extension(w, r, writeRules)
 	if !ok {
 		return
 	}
@@ -766,7 +776,7 @@ func (h *handlers) createSchedule(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) deleteSchedule(w http.ResponseWriter, r *http.Request) {
-	ext, ok := h.extension(w, r, writeStatus)
+	ext, ok := h.extension(w, r, writeRules)
 	if !ok {
 		return
 	}

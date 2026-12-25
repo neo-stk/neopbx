@@ -39,8 +39,22 @@ The door station's own extension takes the same right for all but the forwarding
 file bring the code, and so does moving it to another department (`calling.DepartmentChange`): `door.edit` there
 decides about the door from then on.
 
-The right does not reach a person's sign-in. Whoever signs in as a person has their extension, so give `account.edit`
-in a department with people on a door's list only to somebody who may let people in.
+Whoever signs in as a person has their extension. So for somebody whose extension is on a door's list, managing how they sign in needs `door.edit` in the door's department next to `account.edit`
+(`access.OpensDoorBeyond`). Without it the request is refused with 403 `account_opens_door`, and nothing changes:
+
+| What | Where |
+|---|---|
+| A password link | `POST /api/users/{id}/password-link` |
+| An app invitation | `POST /api/users/{id}/app-invitations` |
+| Another mail address, or confirming the one they have | `PATCH /api/users/{id}`, `POST /api/users/email-confirmations` (skipped with `account_opens_door`) |
+| The sign-in source, or letting a directory entry go | `PUT /api/users/{id}/sign-in-source`, `POST /api/users/{id}/directory-entry/release` |
+| Turning off the second factor, also by removing the passkey that is it | `DELETE /api/users/{id}/second-factor`, `DELETE /api/users/{id}/passkeys/{passkey_id}` |
+
+A password link or an app invitation made before the person got onto the list stops working while its maker may not
+change that door. Everything else about the account stays with `account.edit`: the name, the language, ending sessions,
+disabling and enabling. A manager who should help such people back into their account needs `door.edit`; otherwise the
+owner or a system administrator does it. `GET /api/people/{id}` says so in `may.manage_sign_in`, and the console leaves
+those controls out.
 
 What people do for themselves needs nothing more: their own phones and apps, their own PIN, a login at a shared
 phone with it, their own mobile. A manager who should set up phones for people on a door's list needs `door.edit`.

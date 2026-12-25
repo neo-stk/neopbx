@@ -22,14 +22,17 @@
 
 	interface Props {
 		user: User;
+		/** Whether the caller may turn off the person's second factor, and so remove a passkey that is it */
+		mayDropFactor: boolean;
 		/** The account changed (its second factor): the page loads it again */
 		onchanged: () => void;
 	}
 
-	let { user, onchanged }: Props = $props();
+	let { user, mayDropFactor, onchanged }: Props = $props();
 
 	let items = $state.raw<UserPasskey[]>([]);
 	let busy = $state('');
+	const removable = $derived(mayDropFactor || items.length > 1 || user.second_factor !== 'passkey');
 
 	async function load() {
 		try {
@@ -94,9 +97,11 @@
 				{/snippet}
 				<ListRow title={p.name} sub={rowSub}>
 					{#snippet actions()}
-						<Button size="sm" class="passkey-remove" busy={busy === p.id} onclick={() => void remove(p)}
-							>{t('account.passkey_remove_menu')}</Button
-						>
+						{#if removable}
+							<Button size="sm" class="passkey-remove" busy={busy === p.id} onclick={() => void remove(p)}
+								>{t('account.passkey_remove_menu')}</Button
+							>
+						{/if}
 					{/snippet}
 				</ListRow>
 			{/each}

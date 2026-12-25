@@ -57,17 +57,33 @@ func waysIn(ctx context.Context, q store.Querier) (string, error) {
 	return ways, nil
 }
 
+// notDue leaves out the accounts whose provider's word asks for a new sign-in
+// there (authn.ProviderStale), now or soon: whether they can is not known.
+const notDue = ` AND (identity_source <> 'oidc' OR provider_sign_in_due IS NULL)`
+
 // otherOwners counts the active owners besides the account who have a
-// working way to sign in (waysIn).
-func otherOwners(ctx context.Context, q store.Querier, id int64) (int, error) {
+// working way to sign in (waysIn) and meet the condition more.
+func otherOwners(ctx context.Context, q store.Querier, id int64, more string) (int, error) {
 	ways, err := waysIn(ctx, q)
 	if err != nil {
 		return 0, err
 	}
 	var n int
-	err = q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ? AND (`+ways+`)`,
+	err = q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ? AND (`+ways+`)`+more,
 		auth.RoleOwner, id).Scan(&n)
 	return n, err
+}
+
+// LastOwner reports whether the account is an active owner and no other active
+// owner is known to have a way in. A provider's word about people does not
+// stop such an account.
+func LastOwner(ctx context.Context, q store.Querier, id int64) (bool, error) {
+	owner, err := isActiveOwner(ctx, q, id)
+	if err != nil || !owner {
+		return false, err
+	}
+	n, err := otherOwners(ctx, q, id, notDue)
+	return n == 0, err
 }
 
 func isActiveOwner(ctx context.Context, q store.Querier, id int64) (bool, error) {
@@ -97,7 +113,7 @@ func GuardOwner(ctx context.Context, tx *store.Tx, id int64) error {
 	if err := lockOwners(ctx, tx); err != nil {
 		return err
 	}
-	n, err := otherOwners(ctx, tx, id)
+	n, err := otherOwners(ctx, tx, id, notDue)
 	if err != nil || n > 0 {
 		return err
 	}
@@ -120,7 +136,13 @@ func GuardOwner(ctx context.Context, tx *store.Tx, id int64) error {
 // with ErrLastOwner when it takes the last way in of the active owners.
 // Where none of them had one before, it takes nothing.
 func KeepOwner(ctx context.Context, tx *store.Tx, change func() error) error {
-	before, err := otherOwners(ctx, tx, 0)
+	count := func() (all, sure int, err error) {
+		if all, err = otherOwners(ctx, tx, 0, ""); err == nil {
+			sure, err = otherOwners(ctx, tx, 0, notDue)
+		}
+		return all, sure, err
+	}
+	before, sure, err := count()
 	if err != nil {
 		return err
 	}
@@ -131,8 +153,8 @@ func KeepOwner(ctx context.Context, tx *store.Tx, change func() error) error {
 	if err := lockOwners(ctx, tx); err != nil {
 		return err
 	}
-	after, err := otherOwners(ctx, tx, 0)
-	if err == nil && after == 0 {
+	after, still, err := count()
+	if err == nil && (after == 0 || sure > 0 && still == 0) {
 		err = ErrLastOwner
 	}
 	return err

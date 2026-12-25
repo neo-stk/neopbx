@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -18,6 +19,11 @@ import (
 // (ErrProviderSignInNeeded), sessions, app sessions, API tokens and their
 // sockets (Usable). A person the provider no longer has cannot sign in
 // there, so the account stops within that many days of leaving.
+//
+// A provider the server asks about each person (refresh_check_hours) stops the
+// same things by its word, whatever the days: Account.ProviderSignInDue. The
+// last owner who can sign in is let in all the same, for as long as there is no
+// other (lifecycle.LastOwner), so a provider's answer never locks a server.
 
 // ErrProviderSignInNeeded: a provider account whose last sign-in at its
 // provider is older than the provider allows.
@@ -29,6 +35,15 @@ var ErrProviderSignInNeeded = errors.New("authn: sign in at the identity provide
 func (s *Service) ProviderStale(ctx context.Context, a Account) bool {
 	if a.IdentitySource != SourceOIDC || a.IdentityProviderID == 0 {
 		return false
+	}
+	if auth.ProviderSignInDue(a.ProviderSignInDue.Time, s.now()) {
+		last, err := lifecycle.LastOwner(ctx, s.db, a.ID)
+		if err != nil {
+			logging.Logf("authn", "ERROR: read whether %s is the last owner: %v", a.Username, err)
+		}
+		if err != nil || !last {
+			return true
+		}
 	}
 	var days int
 	err := s.db.QueryRow(ctx, `SELECT fresh_sign_in_days FROM oidc_providers WHERE id = ?`, a.IdentityProviderID).Scan(&days)

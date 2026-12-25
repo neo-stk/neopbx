@@ -82,10 +82,12 @@
 		"engine": "connected",
 		"may": {
 			"edit_account": true,
+			"manage_sign_in": true,
 			"delete_account": true,
 			"release_directory_entry": true,
 			"edit_extension": true,
 			"delete_extension": true,
+			"edit_status": true,
 			"edit_forwarding": true,
 			"edit_voicemail": true
 		}

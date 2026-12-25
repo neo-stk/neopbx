@@ -147,8 +147,8 @@ func PeekEnd(ctx context.Context, q store.Querier, token string, now time.Time) 
 // makerReaches reports whether the admin who made a link may still manage
 // its account with the permission it was made with: when the account got
 // a role at or above the maker's, moved to a department outside the
-// maker's reach, or the maker lost the permission, was disabled or
-// deleted, the link does not work.
+// maker's reach, or on a door's list the maker may not change, or the
+// maker lost the permission, was disabled or deleted, the link does not work.
 func makerReaches(ctx context.Context, q store.Querier, by sql.NullInt64, permission string, account int64) (bool, error) {
 	if !by.Valid {
 		return false, nil
@@ -167,7 +167,11 @@ func makerReaches(ctx context.Context, q store.Querier, by sql.NullInt64, permis
 	if err != nil {
 		return false, err
 	}
-	return maker.CanManage(target, permission), nil
+	if !maker.CanManage(target, permission) {
+		return false, nil
+	}
+	beyond, err := access.OpensDoorBeyond(ctx, q, maker, account)
+	return !beyond, err
 }
 
 // Use marks a live link used and returns its account. Of two requests
