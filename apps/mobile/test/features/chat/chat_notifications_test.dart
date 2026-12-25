@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -242,6 +243,12 @@ void main() {
     expect(notifier.shown.last.title, 'Jonas Weber');
     expect(notifier.shown.last.body, 'Confidential server code 9911');
     expect(notifier.shown.last.hidePreview, isFalse);
+  });
+
+  test("the iPhone's reply action asks for the unlock on a locked phone", () {
+    final swift = File('ios/Runner/AppDelegate.swift').readAsStringSync();
+    final action = RegExp(r'UNTextInputNotificationAction\([^)]*\)').allMatches(swift).single.group(0);
+    expect(action, contains('options: [.authenticationRequired]'));
   });
 
   test('PlatformChatLocalNotifier forwards hidePreview over the method channel', () async {

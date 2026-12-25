@@ -460,7 +460,8 @@ SMS where the server and permissions allow it).
   (`chatNotificationHandlerProvider`): `handleIncomingWake(systemId:, conversationId:, messageId:)`
   fetches the conversation and newest messages from that phone system, updates its cache and shows
   a local notification with inline reply unless the person is already looking at that conversation
-  in the foreground. When the app is backgrounded while still connected to `/ws/console-events`,
+  in the foreground. A locked phone asks for its unlock before a reply. When the app is
+  backgrounded while still connected to `/ws/console-events`,
   incoming `chat.message` events call `handleBackgroundLiveMessage`. Inline replies send directly
   when online or enter that phone system's outbox when offline. When "Hide sender and message text"
   is turned on under Settings (`NotificationSettings.hideMessagePreview`), chat notifications show

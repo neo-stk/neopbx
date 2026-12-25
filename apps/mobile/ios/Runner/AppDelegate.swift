@@ -1107,7 +1107,8 @@ class ChatNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotificationCenter
       let replyAction = UNTextInputNotificationAction(
         identifier: Self.replyActionId,
         title: replyLabel,
-        options: [],
+        // On a locked phone it asks for Face ID or the code first, as on Android
+        options: [.authenticationRequired],
         textInputButtonTitle: replyLabel,
         textInputPlaceholder: replyHint
       )
