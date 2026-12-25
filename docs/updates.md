@@ -193,7 +193,8 @@ the kept database of A.
 | B runs, the copy's time is over | `rollback --with-database` | Refused: the copy is gone, a backup is the way |
 | Any rollback, the power goes in the middle | The machine starts | The newer server with either database, or A with the copy. Each of them starts. The newest database lies beside unless it is the one in place |
 | After that | `rollback --undo` | The newest database is back, with the server that opens it. It says since when the one in place ran and what goes with it, and sets that one aside |
-| After that | Any command of the script | It finishes what the cut left of the binaries first, and says where the newest database lies |
+| After that | Any command of the script | It says where the newest database lies, until when, and how to take it back. A command that changes something first finishes what the cut left of the binaries |
+| B comes up only after the script gave up, and A does not say whether it opens the database | Update | B stays with all data. It kept no copy, and the message says so |
 
 The same step twice gives the row for where the first one led. `install/test/native-walk.sh` walks every way of
 up to four steps through the script, with a power cut before each change of a file, 1.0.0's own script, a server

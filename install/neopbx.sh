@@ -3576,6 +3576,25 @@ only_a_name() {
 	rm -f "$1"
 }
 
+# asides_note: where a rollback that was cut off left the newest database, until
+# when, and how to take it back. It changes nothing (status).
+asides_note() {
+	local db f until
+	db=$(db_file) || return 0
+	# put_right gives 1.1.0-rc.2's name another one first
+	while read -r f; do
+		if [ ! -f "$f" ] || [ "$f" -ef "$db" ] || [ -n "$(find "$f" -maxdepth 0 -ctime +13)" ]; then
+			continue
+		fi
+		until=$(date -u -d "@$(($(stat -c %Z "$f") + 14 * 24 * 3600))" +%Y-%m-%d)
+		if [ -n "$(opener "$f")" ]; then
+			warn "A rollback was cut off, and the server runs on an older database. The one from before the rollback is in $f and stays there until $until. To take it back: sudo bash $OPT/neopbx.sh rollback --undo"
+		else
+			warn "A rollback was cut off, and the server runs on an older database. The one from before the rollback is in $f and stays there until $until. It is of a newer version than the servers here."
+		fi
+	done <<<"$(asides)"$'\n'"$db.undo"
+}
+
 # put_right: finishes what a cut left of an update or a rollback, before
 # anything else is done
 put_right() {
@@ -3632,12 +3651,9 @@ put_right() {
 			only_a_name "$f" "$db"
 		elif [ -n "$(find "$f" -maxdepth 0 -ctime +13)" ]; then
 			rm -f "$f" "$f-wal"
-		elif [ -n "$(opener "$f")" ]; then
-			warn "A rollback was cut off. The database from before it is in $f and stays there for 14 days. To take it back: sudo bash $OPT/neopbx.sh rollback --undo"
-		else
-			warn "A rollback was cut off. The database from before it is in $f and stays there for 14 days. It is of a newer version than the servers here."
 		fi
 	done <<<"$(asides)"
+	asides_note
 	# What --undo put away: it said so then, and it goes by itself
 	for f in "$db".before-rollback-*.undone; do
 		[ -f "$f" ] || continue
@@ -3711,6 +3727,16 @@ rollback_server() {
 	[ "$STAYS" = false ]
 }
 
+# running_version: the version a healthy server answers with, empty for none
+running_version() { api /api/health 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'; }
+
+# came_late: the new server answers after all, and it kept no copy, because the
+# one before does not say whether the database is its own. That one may not
+# open the database any more, so there is nothing to go back to (#3130).
+came_late() {
+	[ "$SNAPSHOT_MADE" = false ] && [ "$(copy_info at)" = "$COPY_BEFORE" ] && [ "$(running_version)" = "$NEW_SERVER_VERSION" ]
+}
+
 # update_server: the new binary, and back to the old one when it does not
 # come up
 update_server() {
@@ -3765,6 +3791,11 @@ update_server() {
 	if wait_server "$base"; then
 		rm -f "$bin.older"
 		ok "The server runs $NEW_SERVER_VERSION; the binary before is $OPT/bin/neopbx-server.prev"
+		return
+	fi
+	if came_late; then
+		rm -f "$bin.older"
+		warn "The server $NEW_SERVER_VERSION came up only now. It stays: it has changed the database, and there is no copy to go back to."
 		return
 	fi
 	journal "$SERVER_UNIT"
@@ -3938,7 +3969,7 @@ cmd_update() {
 	audio_ports_note
 	[ -z "$WORK" ] || rm -rf "$WORK"
 	local have
-	have=$(api /api/health | sed -n 's/.*"version":"\([^"]*\)".*/\1/p') || true
+	have=$(running_version) || true
 	[ "$have" = "$NEW_SERVER_VERSION" ] ||
 		die "The update did not end on $NEW_SERVER_VERSION: the server that runs says ${have:-no version}." \
 			"Restart it: systemctl restart $SERVER_UNIT; its log: sudo bash $OPT/neopbx.sh logs server"
@@ -4043,6 +4074,10 @@ cmd_undo() {
 			note_ran "$with"
 			wait_link
 			ok "The server runs $with with the database from before the rollback. The one that was in place is in $mine and goes by itself after 14 days."
+			# The rollback had put that server's build back before the cut
+			if [ -f "$bin.prev" ] && asterisk_goes_back "$(binary_version "$bin.prev" || echo unknown)"; then
+				warn "Asterisk is still the build of $(binary_version "$bin.prev"). To put in the one that belongs to $with: sudo bash $OPT/neopbx.sh update --download"
+			fi
 			return
 		fi
 		journal "$SERVER_UNIT"
@@ -4217,6 +4252,7 @@ cmd_status() {
 	say "Console:  $(console_url)"
 	console_note
 	say "Settings: $ENV_FILE"
+	asides_note
 	warn_setup_open
 	audio_ports_note
 	if [ -f "$(at "$DATA/$FIRST_PASSWORD_FILE")" ]; then
