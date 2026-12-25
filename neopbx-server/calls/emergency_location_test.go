@@ -1,0 +1,197 @@
+//go:build calls
+
+package calls_test
+
+import (
+	"context"
+	"encoding/hex"
+	"fmt"
+	"math"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/audio"
+	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/onsite"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+)
+
+// locationProviderPerl is a provider on a TCP port that takes every call, but
+// for the ones with a location: it answers the first after seven seconds
+// without a word before, says after six that it tries the second, and works on
+// the third for eight seconds, which it says at once. A call with a location
+// has the first tone, one without the second. It writes what comes in to
+// /tmp/location.log: the seconds, the call's number, with or without its
+// location, and the request.
+const locationProviderPerl = `use strict; use IO::Socket::INET; use IO::Select;
+sub now { open(my $f, "<", "/proc/uptime") or die; return (split / /, <$f>)[0]; }
+my ($ip, $port, @tones) = @ARGV; @tones = map { pack("H*", $_) } @tones;
+my $l = IO::Socket::INET->new(LocalAddr=>$ip, LocalPort=>$port, Listen=>5, ReuseAddr=>1, Proto=>"tcp") or die "listen $!";
+open(my $log, ">", "/tmp/location.log") or die; $log->autoflush(1);
+my ($n, $located, $start, $s, %buf, %d, @later) = (0, 0, now(), IO::Select->new($l));
+sub note { my ($d, $what) = @_; printf $log "%.1f %d %s %s\n", now() - $start, $d->{n}, $d->{loc} ? "with" : "without", $what; }
+sub answer { my ($d, $m, $code, $body) = @_; my ($via) = $m =~ /^((?:Via:[^\r\n]*\r\n)+)/mi; my ($f) = $m =~ /^(From:[^\r\n]*\r\n)/mi; my ($t) = $m =~ /^(To:[^\r\n]*)\r\n/mi; my ($cs) = $m =~ /^(CSeq:[^\r\n]*\r\n)/mi;
+  $t .= ";tag=p$d->{n}" unless $t =~ /;tag=/ || $code =~ /^100/; $body //= "";
+  syswrite($d->{sock}, "SIP/2.0 $code\r\n$via$f$t\r\n${cs}Call-ID: $d->{id}\r\nContact: <sip:p\@$ip:$port;transport=tcp>\r\n".($body ? "Content-Type: application/sdp\r\n" : "")."Content-Length: ".length($body)."\r\n\r\n$body"); }
+sub take { my ($d) = @_; $d->{rtp} = IO::Socket::INET->new(LocalAddr=>$ip, Proto=>"udp") or die; note($d, "answers");
+  answer($d, $d->{invite}, "200 OK", "v=0\r\no=- 1 1 IN IP4 $ip\r\ns=-\r\nc=IN IP4 $ip\r\nt=0 0\r\nm=audio ".$d->{rtp}->sockport." RTP/AVP 8\r\na=rtpmap:8 PCMA/8000\r\na=sendrecv\r\n"); }
+sub took { my ($sock, $m) = @_; my ($id) = $m =~ /^Call-ID:\s*([^\r\n]+)/mi; my ($what) = $m =~ /^(\w+) /; return if $m =~ /^SIP/;
+  my $d = $d{$id};
+  if ($what eq "OPTIONS") { answer({ sock => $sock, id => $id, n => 0 }, $m, "200 OK"); return; }
+  if ($what eq "INVITE" && !$d) { my $loc = $m =~ /^Geolocation:/mi && $m =~ /Fifth Avenue/;
+    $d = $d{$id} = { sock => $sock, id => $id, n => ++$n, loc => $loc, invite => $m, open => 1 }; note($d, "INVITE");
+    ($d->{host}) = $m =~ /^c=IN IP4 (\S+)/m; ($d->{media}) = $m =~ /^m=audio (\d+)/m;
+    if (!$loc) { answer($d, $m, "100 Trying"); take($d); return; }
+    $located++;
+    if ($located == 1) { push @later, [now() + 7, sub { take($d) }]; }
+    elsif ($located == 2) { push @later, [now() + 6, sub { note($d, "tries"); answer($d, $m, "100 Trying"); }]; }
+    else { answer($d, $m, "100 Trying"); push @later, [now() + 8, sub { take($d) }]; }
+    return; }
+  return if !$d; note($d, $what);
+  if ($what eq "CANCEL") { answer($d, $m, "200 OK"); answer($d, $d->{invite}, "487 Request Terminated"); }
+  elsif ($what eq "BYE") { answer($d, $m, "200 OK"); $d->{rtp} = undef; } }
+my $next = now();
+while (now() - $start < 170) {
+  for my $r ($s->can_read(0.004)) {
+    if ($r == $l) { $s->add(scalar $l->accept); next; }
+    if (!sysread($r, $buf{$r}, 65535, length($buf{$r} // ""))) { $s->remove($r); next; }
+    while ($buf{$r} =~ /^\s*(\S.*?\r\n\r\n)/s) { my $h = $1; $buf{$r} =~ s/^\s+//; my ($len) = $h =~ /^(?:Content-Length|l):\s*(\d+)/mi; $len ||= 0;
+      last if length($buf{$r}) < length($h) + $len; took($r, substr($buf{$r}, 0, length($h) + $len, "")); } }
+  my @due = grep { $_->[0] <= now() } @later; @later = grep { my $x = $_; !grep { $_ == $x } @due } @later; $_->[1]->() for @due;
+  while ($next <= now()) { $next += 0.02;
+    for my $d (values %d) { next if !$d->{rtp}; my $q = $d->{seq}++; my $at = $q * 160 % 8000;
+      send($d->{rtp}, pack("CCnNN", 128, 8, $q & 65535, $q * 160, $d->{n}).substr($tones[$d->{loc} ? 0 : 1], $at, 160), 0, sockaddr_in($d->{media}, inet_aton($d->{host}))); } }
+}
+`
+
+// aLawSecond is a second of a tone in A-law, in hex.
+func aLawSecond(hz float64) string {
+	b := make([]byte, 8000)
+	for i := range b {
+		b[i] = audio.ALaw(int16(8000 * math.Sin(2*math.Pi*hz*float64(i)/8000)))
+	}
+	return hex.EncodeToString(b)
+}
+
+// An emergency call with the caller's location over a line that sends nothing
+// back goes out again without it after four seconds, over the same line, and
+// the first is given up: when its answer comes after all it ends at once, and
+// the caller keeps the one call that has sound. Asterisk may cancel a call only
+// once the provider said something, so it does with its first word. A provider
+// that says it works on the call keeps it, also for longer (#2696).
+func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
+	t.Parallel()
+	const port = 5070
+	office := onsite.Location{HouseNumber: "350", Street: "Fifth Avenue", City: "New York", State: "NY", PostalCode: "10118", Country: "US", Floor: "3"}
+	setup := outsideSetup(func(r *engine.Routing) {
+		line := r.Trunks[calls.TrunkAddress]
+		line.SendsLocation = true
+		r.Trunks[line.ID] = line
+	})
+	setup.Configure = func(p *calls.PBX, cfg *astconf.Config) error {
+		for i := range cfg.Trunks {
+			if tr := &cfg.Trunks[i]; tr.ID == calls.TrunkAddress {
+				tr.Host, tr.Port, tr.Transport, tr.QualifySeconds, tr.SendsLocation = p.Carrier.IP(), port, astconf.TransportTCP, -1, true
+			}
+		}
+		return nil
+	}
+	setup.Engine = func(_ *calls.PBX, cfg *engine.Config) {
+		cfg.EmergencyLocation = func(string) string { return office.CivicAddress() }
+	}
+	pbx := calls.Start(t, setup)
+	pbx.WaitRegistered()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	located, plain := phonefarm.Tones[0], phonefarm.Tones[1]
+	provider := pbx.Carrier.Asterisk()
+	done := make(chan string, 1)
+	go func() {
+		out, errOut, err := provider.Exec(ctx, "perl", "-e", locationProviderPerl, pbx.Carrier.IP(), fmt.Sprint(port), aLawSecond(located), aLawSecond(plain))
+		done <- fmt.Sprint(out, errOut, err)
+	}()
+	// what is the provider's log of one call, without the times
+	what := func(call int) []string {
+		text, err := provider.ReadFile(ctx, "/tmp/location.log")
+		must(t, err)
+		var out []string
+		for _, l := range strings.Split(text, "\n") {
+			var at float64
+			var n int
+			var loc, w string
+			if _, err := fmt.Sscan(l, &at, &n, &loc, &w); err == nil && n == call {
+				out = append(out, loc+" "+w)
+			}
+		}
+		return out
+	}
+	waitFor := func(call int, want ...string) {
+		t.Helper()
+		var got []string
+		for end := time.Now().Add(6 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+			if got = what(call); strings.Join(got, ", ") == strings.Join(want, ", ") {
+				return
+			}
+		}
+		text, _ := provider.ReadFile(ctx, "/tmp/location.log")
+		t.Fatalf("the provider's call %d: %q, want %q; its log:\n%s", call, got, want, text)
+	}
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		if _, err := provider.ReadFile(ctx, "/tmp/location.log"); err == nil {
+			break
+		} else if time.Now().After(end) {
+			select {
+			case out := <-done:
+				t.Fatalf("the provider ended: %s", out)
+			default:
+				t.Fatal(err)
+			}
+		}
+	}
+
+	// The provider answers the call it was silent on after all
+	start := time.Now()
+	out, err := pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	if took := time.Since(start); took < 3500*time.Millisecond || took > 7*time.Second {
+		t.Errorf("answered after %s, want about four seconds", took)
+	}
+	must(t, out.HearsOnly(ctx, plain))
+	waitFor(1, "with INVITE", "with answers", "with ACK", "with BYE")
+	must(t, out.HearsOnly(ctx, plain))
+	waitFor(2, "without INVITE", "without answers", "without ACK")
+	must(t, out.Hangup(ctx))
+	waitFor(2, "without INVITE", "without answers", "without ACK", "without BYE")
+
+	// It says that it tries, once nobody waits for it any more
+	out, err = pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	waitFor(3, "with INVITE", "with tries", "with CANCEL", "with ACK")
+	must(t, out.HearsOnly(ctx, plain))
+	must(t, out.Hangup(ctx))
+	waitFor(4, "without INVITE", "without answers", "without ACK", "without BYE")
+
+	// It works on the call for longer than four seconds
+	out, err = pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, located))
+	must(t, out.Hangup(ctx))
+	waitFor(5, "with INVITE", "with answers", "with ACK", "with BYE")
+	if got := what(6); len(got) > 0 {
+		t.Errorf("a line that works on the call got it once more: %q", got)
+	}
+	for _, id := range []string{"c1", "c2", "c3"} {
+		rec, err := pbx.WaitEnded(ctx, id)
+		must(t, err)
+		if !rec.Emergency || rec.TrunkID != calls.TrunkAddress || rec.Outcome != engine.OutcomeAnswered {
+			t.Errorf("%s: emergency %v, line %q, %s", id, rec.Emergency, rec.TrunkID, rec.Outcome)
+		}
+	}
+	pbx.AssertIdle(ctx)
+}
