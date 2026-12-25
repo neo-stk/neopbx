@@ -172,8 +172,8 @@ func TestAReportAboutAnotherPrintWithTheSameNumber(t *testing.T) {
 	clara := f.throughComputer(nil)
 	x := f.arrives()
 	work := f.offer(clara, nil)
-	id, token, ok := parseJob(work[0].ID)
-	if !ok || token == "ba9876543210" {
+	id, random, ok := parseJob(work[0].ID)
+	if !ok || random == "ba9876543210" {
 		t.Fatal(work[0].ID)
 	}
 	if again := f.offer(clara, nil, ComputerJob{ID: idText(id) + "-ba9876543210", State: PrintPrinted}); len(again) != 1 {
