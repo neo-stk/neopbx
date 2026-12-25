@@ -658,15 +658,18 @@ make_users() {
 
 # folder PATH OWNER:GROUP MODE: the folder exists with that owner and mode;
 # a folder whose top had another owner (a restored backup) gets the owner
-# for everything below it too
+# for everything below it too. A service may put a link in a folder of its
+# own, so its account sets the mode: that reaches nothing but its own.
 folder() {
-	local path
+	local path user=${2%%:*} group
 	path=$(at "$1")
-	mkdir -p "$path"
+	mkdir -p "$path" || die "Could not make $path."
 	if [ "$(stat -c '%U:%G' "$path")" != "$2" ]; then
-		chown -R "$2" "$path"
+		chown -hR "$2" "$path"
 	fi
-	chmod "$3" "$path"
+	group=$(getent group "${2#*:}" | cut -d: -f3)
+	(cd "$(dirname "$path")" && setpriv --reuid="$(id -u "$user")" --regid="$(id -g "$user")" --groups "$group" \
+		chmod "$3" "$(basename "$path")") || die "Could not set the rights of $path." "Is it a link? It has to be a folder."
 }
 
 # make_folders gives every folder the owner and mode docs/install.md names
@@ -2926,6 +2929,15 @@ as_server() {
 	setpriv --reuid="$(id -u "$SERVER_USER")" --regid="$(id -g "$SERVER_USER")" --clear-groups "$@"
 }
 
+# server_reads FILE...: the server's account may read those that are there.
+# Asked before root copies a file of the data folder for the server.
+server_reads() {
+	local f
+	for f in "$@"; do
+		[ ! -f "$f" ] || as_server test -r "$f" || return 1
+	done
+}
+
 # write_as_server FILE: standard input into FILE, as the server's account,
 # mode 0600 before anything goes in, through a new file and a rename
 write_as_server() {
@@ -3257,7 +3269,7 @@ migrations_of() {
 	free=$(free_bytes "${TMPDIR:-/var/tmp}")
 	[ -n "$best" ] && [ "$size" -le $((512 * 1024 * 1024)) ] && [ "${free:-0}" -ge $((size + 64 * 1024 * 1024)) ] || return 0
 	dir=$(mktemp -d "${TMPDIR:-/var/tmp}/neopbx-copy.XXXXXX") || return 0
-	if cp "$1" "$dir/db" && { [ ! -f "$1-wal" ] || cp "$1-wal" "$dir/db-wal"; }; then
+	if server_reads "$1" "$1-wal" && cp "$1" "$dir/db" && { [ ! -f "$1-wal" ] || cp "$1-wal" "$dir/db-wal"; }; then
 		chown -R "$SERVER_USER:$SERVER_USER" "$dir"
 		listed "$most" as_server env -i PATH=/usr/bin:/bin NEOPBX_DATA_DIR="$dir" NEOPBX_DATABASE_URL="sqlite://$dir/db" timeout 60 "$best"
 	fi
@@ -3376,7 +3388,7 @@ snapshot_db() {
 	rm -rf "$snap"
 	mkdir -p "$snap"
 	for f in "$db" "$db-wal" "$db-shm"; do
-		if [ -f "$f" ] && ! cp -p "$f" "$snap/"; then
+		if [ -f "$f" ] && ! { server_reads "$f" && cp -p "$f" "$snap/"; }; then
 			rm -rf "$snap"
 			warn "The copy of the database failed."
 			return 1

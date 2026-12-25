@@ -853,7 +853,7 @@ make_folders() {
 	root=$(data_root)
 	# spool/recording is where Asterisk records voicemail and calls; it does not make
 	# the folder itself
-	mkdir -p "$root/neopbx" "$root/neopbx/media" "$root/asterisk/etc" "$root/asterisk/spool" "$root/asterisk/spool/recording" "$root/asterisk/lib"
+	mkdir -p "$root/neopbx" "$root/asterisk/etc" "$root/asterisk/spool" "$root/asterisk/lib"
 	# The server's group passes through to its own folder: the installer
 	# does the file work there as the server's account (as_server), and
 	# nobody else gets in
@@ -863,12 +863,22 @@ make_folders() {
 	chown "$SERVER_ID:$SERVER_ID" "$root/neopbx"
 	chmod 0700 "$root/neopbx"
 	ensure_updates_dir
-	chown "$SERVER_ID:$ASTERISK_ID" "$root/neopbx/media"
-	chmod 2750 "$root/neopbx/media"
+	service_folder "$root/neopbx/media" "$SERVER_ID" 2750
 	chown "$SERVER_ID:$ASTERISK_ID" "$root/asterisk/etc"
 	chmod 2750 "$root/asterisk/etc"
-	chown "$ASTERISK_ID:$ASTERISK_ID" "$root/asterisk/spool" "$root/asterisk/spool/recording" "$root/asterisk/lib"
-	chmod 0750 "$root/asterisk/spool" "$root/asterisk/spool/recording" "$root/asterisk/lib"
+	chown "$ASTERISK_ID:$ASTERISK_ID" "$root/asterisk/spool" "$root/asterisk/lib"
+	chmod 0750 "$root/asterisk/spool" "$root/asterisk/lib"
+	service_folder "$root/asterisk/spool/recording" "$ASTERISK_ID" 0750
+}
+
+# service_folder PATH ID MODE: a folder, in Asterisk's group, inside one that
+# belongs to the account ID. The service may put a link there, so its account
+# sets the mode: that reaches nothing but its own.
+service_folder() {
+	mkdir -p "$1" || die "Could not make $1."
+	chown -h "$2:$ASTERISK_ID" "$1"
+	(cd "$(dirname "$1")" && setpriv --reuid="$2" --regid="$2" --groups "$ASTERISK_ID" \
+		chmod "$3" "$(basename "$1")") || die "Could not set the rights of $1." "Is it a link? It has to be a folder."
 }
 
 # copy_files puts compose.yml and this script into the install folder when
@@ -2839,9 +2849,11 @@ ensure_updates_dir() {
 		mkdir -m 0750 "$dir"
 	fi
 	if [ "$(id -u)" = 0 ]; then
-		chown "$SERVER_ID:$SERVER_ID" "$dir"
+		chown -h "$SERVER_ID:$SERVER_ID" "$dir"
+		as_server chmod 0750 "$dir"
+	else
+		chmod 0750 "$dir"
 	fi
-	chmod 0750 "$dir"
 }
 
 # json_str TEXT: prints TEXT as a valid JSON string literal.

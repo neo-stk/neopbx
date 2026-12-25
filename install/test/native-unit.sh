@@ -1563,6 +1563,50 @@ for script in "$install/neopbx.sh" "$install/neopbx-docker.sh" "$install/install
 		"$(grep -q 'This is a fault in the installer' <<<"$out" && echo yes || echo no)"
 done
 
+# --- The data folders and the database's copy, as root ---
+
+# as_root COMMAND...: with root's rights; CI's runners have sudo without a password
+as_root() {
+	if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi
+}
+
+# folders_run BODY: BODY as root, with the manager's functions, on a scratch folder as / with the
+# folders made for two accounts every system has; "theirs" is a folder of root's outside of them
+folders_run() {
+	# shellcheck disable=SC2016 # the body runs in that shell
+	as_root bash -c '. "$1"; set +e
+		top=$(mktemp -d) && trap "rm -rf \"$top\"" EXIT
+		chmod 0755 "$top"
+		ROOT=$top/root SERVER_USER=daemon ASTERISK_USER=games
+		mkdir -p "$ROOT" "$top/theirs"
+		chmod 0755 "$top/theirs"
+		make_folders >/dev/null || exit 1
+		rights() { stat -c "%U:%G %a" "$@" | paste -sd" "; }
+		eval "$2"' _ "$install/neopbx.sh" "$1" 2>&1
+}
+if as_root true 2>/dev/null; then
+	# shellcheck disable=SC2016 # the bodies run in that shell
+	check "the folders get their owners and rights" "daemon:daemon 700 daemon:games 2750 root:root 755 games:games 2770 games:games 750" \
+		"$(folders_run 'rights "$ROOT$DATA" "$ROOT$MEDIA" "$ROOT$SOUNDS" "$ROOT$AST_SPOOL/fax" "$ROOT$AST_SPOOL/recording"')"
+	# shellcheck disable=SC2016
+	check "a folder from a restored backup gets them again, with what it holds" "daemon:games 2750 daemon:games 644" \
+		"$(folders_run 'm=$ROOT$MEDIA; touch "$m/f"; chown -R 0:0 "$m"; chmod 0644 "$m/f"; chmod 0700 "$m"; make_folders >/dev/null; rights "$m" "$m/f"')"
+	for inside in fax recording; do
+		# shellcheck disable=SC2016
+		check "$inside as a link changes nothing outside the folders" "refused root:root 755" \
+			"$(folders_run 'f=$ROOT$AST_SPOOL/'"$inside"'; rm -r "$f"; ln -s "$top/theirs" "$f"
+				(make_folders) >/dev/null 2>&1 || printf "refused "; rights "$top/theirs"')"
+	done
+	# shellcheck disable=SC2016
+	check "the copy of the database holds only what the server's account may read" "kept refused none" \
+		"$(folders_run 'opens() { echo yes; }; sqlite_db() { echo "$DATA/neopbx.db"; }; copies() { cat "$ROOT$DATA/before-update/neopbx.db" 2>/dev/null || echo none; }
+			db=$ROOT$DATA/neopbx.db; echo kept >"$db"; chown daemon "$db"; snapshot_db >/dev/null 2>&1; copies
+			rm -r "$ROOT$DATA/before-update" "$db"; echo secret >"$top/secret"; chmod 0600 "$top/secret"; ln -s "$top/secret" "$db"
+			snapshot_db >/dev/null 2>&1 || echo refused; copies' | paste -sd" ")"
+else
+	printf 'skip the data folders: no root here\n'
+fi
+
 # --- The audio ports against the call limits (#1815) ---
 
 ap_bin=$(at "$OPT/bin/neopbx-server")
