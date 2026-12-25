@@ -84,3 +84,61 @@ func TestABackupTargetInUseIsNotDeleted(t *testing.T) {
 		deleted(standby, "the target of a server that is no standby any more")
 	})
 }
+
+// A target that is switched off gets no recordings: the archive stops and
+// says why, and it is not chosen anew. What was moved there before still
+// plays and can be deleted.
+func TestATargetThatIsOffGetsNoRecordings(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := t.Context()
+		s := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": t.TempDir()})
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		owner.stepUp(ownerPassword)
+		folders := map[string]map[string]any{}
+		newTarget := func(name string) string {
+			t.Helper()
+			form := map[string]any{"name": name, "kind": "folder", "path": t.TempDir()}
+			id := owner.do("POST", "/api/backup-targets", form).want(t, 201, name).data()["id"].(string)
+			folders[id] = form
+			return id
+		}
+		due := func(id string) {
+			t.Helper()
+			addRecording(t, s, id, main)
+			if _, err := db.Exec(ctx, `UPDATE recordings SET started_at = '2020-01-01T00:00:00.000Z' WHERE id = ?`, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		set, other := newTarget("Recordings"), newTarget("Other")
+		owner.do("PATCH", "/api/recordings/settings", map[string]any{"archive_target_id": set, "archive_after_days": 1, "archive_mode": "move"}).
+			want(t, 200, "recordings archive")
+		const moved, waits = "00000000000000f1", "00000000000000f2"
+		due(moved)
+		if n, err := s.srv.deps.Recording.RunArchive(ctx, nil); err != nil || n != 1 {
+			t.Fatalf("archived %d: %v", n, err)
+		}
+		for id, form := range folders {
+			form["enabled"] = false
+			owner.do("PATCH", "/api/backup-targets/"+id, form).want(t, 200, "off")
+		}
+		due(waits)
+		if n, err := s.srv.deps.Recording.RunArchive(ctx, nil); err == nil || !strings.Contains(err.Error(), "switched off") || n != 0 {
+			t.Fatalf("archived %d to a target that is off: %v", n, err)
+		}
+		var location string
+		if err := db.QueryRow(ctx, `SELECT location FROM recordings WHERE id = ?`, waits).Scan(&location); err != nil || location != "local" {
+			t.Errorf("the one that waits is at %q: %v", location, err)
+		}
+		if a := owner.do("PATCH", "/api/recordings/settings", map[string]any{"archive_target_id": other}); a.status != 400 || a.code() != "recording_setting_invalid" {
+			t.Errorf("another target that is off: %d %s", a.status, a.raw)
+		}
+		owner.do("PATCH", "/api/recordings/settings", map[string]any{"archive_target_id": set, "archive_after_days": 2}).want(t, 200, "the target that is set")
+		if a := owner.do("GET", "/api/recordings/"+moved+"/audio", nil); a.status != 200 {
+			t.Errorf("a moved recording does not play: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("DELETE", "/api/recordings/"+moved, nil); a.status != 200 {
+			t.Errorf("a moved recording is not deleted: %d %s", a.status, a.raw)
+		}
+	})
+}

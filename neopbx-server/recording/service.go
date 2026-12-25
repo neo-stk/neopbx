@@ -115,6 +115,10 @@ type Options struct {
 	Alert func(ctx context.Context, full bool, st StorageStatus)
 	// Target opens the settings of a backup target, for the archive.
 	Target func(ctx context.Context, id int64) (target.Settings, error)
+	// TakesCopies answers why a backup target gets no new copies, such as
+	// one that is switched off. What is there already still plays and goes
+	// through Target; nil lets every target take them.
+	TakesCopies func(ctx context.Context, id int64) error
 	// TargetOptions are the archive's dialer options.
 	TargetOptions target.Options
 	// QueuesOf names the queues a call went through, for queue rules;
@@ -406,10 +410,11 @@ func (s *Service) recordings() asterisk.Recordings {
 }
 
 // SetTarget sets how the archive opens a backup target's settings (the
-// backup part's store); it replaces Options.Target. Call it before Run and
-// RunJobs.
-func (s *Service) SetTarget(fn func(ctx context.Context, id int64) (target.Settings, error), o target.Options) {
-	s.o.Target, s.o.TargetOptions = fn, o
+// backup part's store) and which targets take new copies; it replaces
+// Options.Target and Options.TakesCopies. Call it before Run and RunJobs.
+func (s *Service) SetTarget(fn func(ctx context.Context, id int64) (target.Settings, error),
+	takes func(ctx context.Context, id int64) error, o target.Options) {
+	s.o.Target, s.o.TakesCopies, s.o.TargetOptions = fn, takes, o
 }
 
 // SetTranscriber sets the speech part's transcriber.

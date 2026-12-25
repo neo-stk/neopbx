@@ -212,6 +212,11 @@ func (s *Service) runArchive(ctx context.Context, audit Audit) (archived int, st
 	}
 	cutoff := s.o.Now().AddDate(0, 0, -set.ArchiveAfterDays)
 	targetID, _ := strconv.ParseInt(set.ArchiveTargetID, 10, 64)
+	if s.o.TakesCopies != nil {
+		if err := s.o.TakesCopies(ctx, targetID); err != nil {
+			return 0, stayed, err
+		}
+	}
 	// Opened without a recording to copy too, so a target that is gone shows
 	// before the first one needs it
 	dir, err := s.ownCopies(ctx)
