@@ -19,7 +19,8 @@ import {
 	extensionId,
 	liveCalls,
 	makeCall,
-	open
+	open,
+	stopFaxes
 } from '../call-pages/actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -37,6 +38,7 @@ test.beforeAll(async () => {
 	test.setTimeout(ALONE_WAIT + 30_000);
 	giveBack = await holdAlone('calls of the simulated Asterisk');
 	owner = await signInApi(LIVE, ROLES.owner, LIVE_PASSWORD);
+	await stopFaxes(owner);
 	await endAll(owner);
 });
 
@@ -143,7 +145,7 @@ test('a call is held, gets a third person and merges with another from the live 
 
 	// Two calls of Jonas become one
 	const first = await talkingCall();
-	const second = await makeCall(owner, '204', await extensionId(owner, '201'));
+	const second = await makeCall(owner, '301', await extensionId(owner, '201'));
 	await expect
 		.poll(async () => (await liveCalls(owner)).find((c) => c.id === second)?.state, { timeout: 30_000 })
 		.toBe('talking');
