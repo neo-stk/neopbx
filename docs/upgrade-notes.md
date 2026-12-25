@@ -3,6 +3,17 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Site gateways need the update too
+
+A slow download at a remote site, such as a phone's firmware, no longer holds up the site's calls. This takes the new
+version on the server and on the gateway. An old gateway goes on working as before.
+
+## Networks with only IPv6
+
+Only if your network reaches IPv4 addresses through NAT64 with a prefix of its own from `64:ff9b:1::/48`. Mail relays, IMAP
+mailboxes, printers, door cameras and webhooks at such an address are refused unless the allowed networks name it.
+Addresses under `64:ff9b:1::/96` go on as before.
+
 ## Setting a status and changing forwarding are two rights
 
 **Set the status of others** used to cover their forwarding too. Forwarding, exceptions and the status schedule of others
