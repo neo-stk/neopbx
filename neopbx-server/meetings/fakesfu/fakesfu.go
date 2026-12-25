@@ -36,6 +36,8 @@ type Track struct {
 	SID    string `json:"sid"`
 	Source string `json:"source"`
 	Muted  bool   `json:"muted"`
+	// Gone is a track that ended after it was listed
+	Gone bool `json:"-"`
 }
 
 // Call is one request the fake took.
@@ -229,12 +231,14 @@ func (f *SFU) serve(w http.ResponseWriter, r *http.Request) {
 		sid, _ := body["track_sid"].(string)
 		if p, ok := f.rooms[room][id]; ok {
 			for i := range p.Tracks {
-				if p.Tracks[i].SID == sid {
+				if p.Tracks[i].SID == sid && !p.Tracks[i].Gone {
 					p.Tracks[i].Muted = true
+					answer(map[string]any{})
+					return
 				}
 			}
 		}
-		answer(map[string]any{})
+		notFound()
 	case "UpdateParticipant":
 		id, _ := body["identity"].(string)
 		p, ok := f.rooms[room][id]

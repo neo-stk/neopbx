@@ -451,6 +451,76 @@ func TestRemovedParticipantsAreDroppedAndKeptOutOfTheRoom(t *testing.T) {
 	}
 }
 
+// A removal the SFU did not hear of is told again: the person stays listed as
+// in the room, and the next try takes them out.
+func TestARemovalThatFailedCanBeRepeated(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	m := w.instant(anna, Input{})
+	org, _ := w.join(m, "Anna", &anna, "")
+	kai, _ := w.join(m, "Kai", nil, "")
+	room := kai.Connection.Room
+	w.sfu.Join(room, fakesfu.Participant{Identity: kai.Connection.Identity, Name: "Kai"})
+	if err := setInRoom(w.ctx, w.db, m.id, kai.Participant.id, true); err != nil {
+		t.Fatal(err)
+	}
+	m, _ = Get(w.ctx, w.db, m.id)
+	remove := func() error {
+		_, err := w.svc.ActOnParticipant(w.ctx, m, ParticipantActor(org.Participant, ""), org.Participant.id, kai.Participant.id, ActionRemove)
+		return err
+	}
+	w.sfu.SetDown(true)
+	for range 2 {
+		if err := remove(); !errors.Is(err, ErrSFUUnavailable) {
+			t.Fatalf("a removal while the SFU is down: %v", err)
+		}
+	}
+	if p, err := GetParticipant(w.ctx, w.db, m.id, kai.Participant.id); err != nil || p.State != StateRemoved || !p.InRoom {
+		t.Fatalf("after the failed removal: %+v %v", p, err)
+	}
+	w.sfu.SetDown(false)
+	if err := remove(); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := GetParticipant(w.ctx, w.db, m.id, kai.Participant.id); err != nil || p.InRoom || len(w.sfu.Room(room)) != 0 {
+		t.Fatalf("kai is still in the room: %+v %v", p, err)
+	}
+}
+
+// Rights the SFU did not take away are an error, and the next try takes them.
+// The camera ends with its right, which is what was asked for.
+func TestADemotionThatFailedCanBeRepeated(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	m := w.instant(anna, Input{Profile: str(ProfileWebinar)})
+	org, _ := w.join(m, "Anna", &anna, "")
+	kai, _ := w.join(m, "Kai", nil, "")
+	w.sfu.Join(kai.Connection.Room, fakesfu.Participant{Identity: kai.Connection.Identity,
+		Tracks: []fakesfu.Track{{SID: "TR_cam", Source: "camera", Gone: true}}})
+	m, _ = Get(w.ctx, w.db, m.id)
+	act := func(action string) error {
+		_, err := w.svc.ActOnParticipant(w.ctx, m, ParticipantActor(org.Participant, ""), org.Participant.id, kai.Participant.id, action)
+		return err
+	}
+	if err := act(ActionPromote); err != nil {
+		t.Fatal(err)
+	}
+	w.sfu.SetDown(true)
+	if err := act(ActionDemote); !errors.Is(err, ErrSFUUnavailable) {
+		t.Fatalf("a demotion while the SFU is down: %v", err)
+	}
+	w.sfu.SetDown(false)
+	if err := act(ActionDemote); err != nil {
+		t.Fatal(err)
+	}
+	if p := w.sfu.Room(kai.Connection.Room)[0]; p.Permission["can_publish"] != false {
+		t.Errorf("after the demotion: %+v", p)
+	}
+	if n := w.audit("meeting.participant_demoted"); n != 1 {
+		t.Errorf("%d audit entries of one demotion", n)
+	}
+}
+
 func TestMuteStopsOnlyTheNamedSource(t *testing.T) {
 	w := newWorld(t)
 	anna := w.person("anna", w.department("Sales"), "user")
