@@ -162,6 +162,7 @@ It is asked on every internal call path:
 
 - `engine.Decide`: an internal number of another company is `unknown_number`, also with the
   intercom code in front of it;
+- the dial code that leaves a message (`*4`): a box of another company is `unknown_number`;
 - `Destinations.Application`, through which DIDs, inbound rules, forwards, menu keys, queue and
   ring group overflows and every later destination resolve: `ErrUnreachable`;
 - `Call.Forward`: the forward is refused with the segment result `refused` when the target lies
