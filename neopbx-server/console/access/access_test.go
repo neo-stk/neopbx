@@ -787,7 +787,7 @@ func TestNavRoleAndPanelSectionParity(t *testing.T) {
 		// Test custom roles with single panel sections across all 30 sections at both read and write levels.
 		var allWithoutStatusEdit []string
 		for _, p := range auth.Permissions {
-			if p.Name != "status.edit" {
+			if p.Name != "status.edit" && p.Name != "forwarding.edit" {
 				allWithoutStatusEdit = append(allWithoutStatusEdit, p.Name)
 			}
 		}

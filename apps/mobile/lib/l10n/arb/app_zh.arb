@@ -665,6 +665,7 @@
   "errorAddressBlocked": "来自你的地址的请求已被阻止。",
   "errorCertificateAuthority": "此设备不信任签发此地址证书的机构，因此应用不会连接。",
   "errorCertificateExpired": "此地址的证书已过期或尚未生效，因此应用不会连接。",
+  "errorCertificateManaged": "如果你的组织有自己的证书颁发机构，管理员会在设备管理中为 NeoPBX 添加它。",
   "errorCertificateName": "此地址的证书属于另一台服务器，因此应用不会连接。",
   "errorNetwork": "无法连接到服务器。请检查网络连接后重试。",
   "errorNoPermission": "您没有执行此操作的权限。请联系管理员。",

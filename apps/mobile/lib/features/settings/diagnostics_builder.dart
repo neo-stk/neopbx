@@ -20,6 +20,7 @@ String buildRedactedDiagnostics({
   required PermissionsSnapshot? permissions,
   List<String> recentEvents = const [],
   List<String> desktop = const [],
+  List<String> authorities = const [],
   String? sessionNotes,
 }) {
   final sensitive = <String>[
@@ -73,6 +74,14 @@ String buildRedactedDiagnostics({
     ..writeln('App lock: enabled=${appLockSettings.enabled}, timeout_seconds=${appLockSettings.timeoutSeconds}')
     // The notes of spent refresh tokens (#1189): what went wrong, in words.
     ..writeln('Session notes: ${sessionNotes ?? 'ok'}');
+
+  // What the device management entered (docs/mobile.md, Certificates)
+  if (authorities.isNotEmpty) {
+    buf.writeln('Certificate authorities of the device management:');
+    for (final line in authorities) {
+      buf.writeln('  - ${redactDiagnosticsText(line, sensitiveValues: sensitive)}');
+    }
+  }
 
   if (desktop.isNotEmpty) {
     buf.writeln('Desktop:');

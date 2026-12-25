@@ -66,7 +66,7 @@ the voicemail box.
 - One form with one Save: name, address, language and time zone (account.edit,
   `PATCH /api/users/{id}`); the extension's number, department and outbound caller ID
   (extension.edit, `PATCH /api/extensions/{id}`); where calls go when nobody answers, the line is
-  busy or no device is online, for the status Available (status.edit or extension.edit,
+  busy or no device is online, for the status Available (forwarding.edit or extension.edit,
   `PATCH /api/extensions/{id}/forwarding`); the voicemail box on or off and its mail
   (voicemail.edit, `PATCH /api/voicemail/boxes/{id}`). Only the fields that changed are sent,
   and only the forwarding profile the page edits. Each part goes with the `updated_at` of the copy the page loaded in `If-Match` (account, extension,

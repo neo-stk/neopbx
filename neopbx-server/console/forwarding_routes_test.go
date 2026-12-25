@@ -4,13 +4,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 // The routes of statuses and forwarding, through the whole pipeline: a
 // person changes their own extension without a permission, an admin
-// changes the extensions of the departments status.edit or extension.edit
-// reaches, and nobody else.
+// changes the extensions of the departments status.edit, forwarding.edit or
+// extension.edit reaches, and nobody else.
 func TestStatusAndForwardingRoutesFollowOwnershipAndDepartments(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
@@ -69,9 +70,12 @@ func TestStatusAndForwardingRoutesFollowOwnershipAndDepartments(t *testing.T) {
 			t.Errorf("una has no extension: %d %s", a.status, a.raw)
 		}
 
-		// Rita, receptionist with status.edit in Sales, sets Uma's status.
+		// Rita, receptionist with status.edit in Sales, sets Uma's status and
+		// changes no rules (#2722).
 		r.do("PUT", "/api/extensions/"+mine+"/status", map[string]any{"status": "dnd"}).want(t, 200, "receptionist sets status")
-		r.do("PATCH", "/api/extensions/"+other+"/forwarding", map[string]any{"mobile_confirm": true}).want(t, 200, "receptionist sets rules")
+		if a := r.do("PATCH", "/api/extensions/"+other+"/forwarding", map[string]any{"mobile_confirm": true}); a.status != 403 {
+			t.Errorf("a receptionist changes rules: %d %s", a.status, a.raw)
+		}
 
 		// Gus, group admin of Support, reaches nothing in Sales: 404.
 		for _, path := range []string{"/api/extensions/" + mine + "/status", "/api/extensions/" + mine + "/forwarding"} {
@@ -208,7 +212,10 @@ func TestAForwardNamesOnlyPeopleAndMailboxesTheAccountSees(t *testing.T) {
 		owner := s.setup()
 		sales, support := s.department(owner, "Sales"), s.department(owner, "Support")
 		uma := s.addUser(owner, "uma", sales, "user")
-		s.addUser(owner, "rita", sales, "receptionist")
+		reception, _ := auth.BuiltIn("receptionist")
+		owner.do("POST", "/api/roles", map[string]any{"key": "front_desk", "name": "Front desk", "base_role": "receptionist",
+			"permissions": append([]string{"forwarding.edit"}, reception.Defaults...)}).want(t, 201, "role")
+		s.addUser(owner, "rita", sales, "front_desk")
 		extension := func(number, department string, more map[string]any) string {
 			body := map[string]any{"number": number, "name": "Extension " + number, "department_id": department}
 			for k, v := range more {

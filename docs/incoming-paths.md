@@ -50,6 +50,6 @@ departments the destination pickers show (`number.view`, `route.view`, `trunk.vi
 `extension.view`); outside them only its kind is told, and nothing of what it does next. A
 menu's keys, a ring group's, a queue's and a person's next step need the view permission of
 their own page in their department (`ivr.view`, `ringgroup.view`, `queue.view`, and
-`extension.view`, `extension.edit` or `status.edit`). A person shows as offline only when the
+`extension.view`, `extension.edit`, `forwarding.edit` or `status.edit`). A person shows as offline only when the
 signed-in person sees their presence; office hours are named with `officehours.view`; the reason
 "line off" when `trunk.view` reaches the line.

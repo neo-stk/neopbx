@@ -378,6 +378,18 @@ func TestAPersonOnACallWithADoorOpensItAndSeesItsCamera(t *testing.T) {
 		}
 		umasPhone.Answer()
 		waitFor(t, func() bool { c := own(u); return c != nil && c["door"].(map[string]any)["can_open"] == true })
+		// An admin without the right who is signed in as Uma opens nothing
+		owner.stepUp(ownerPassword)
+		makeClerk(t, s, owner, defaultDepartment(t, owner))
+		clerk := s.login("clerk", "clerk-password", "192.0.2.196")
+		if _, err := db.Exec(context.Background(), `UPDATE sessions SET impersonating_id = (SELECT id FROM accounts WHERE username = 'uma'), impersonation_reason = 'x',
+			impersonation_started_at = ?, impersonation_expires_at = ? WHERE account_id = (SELECT id FROM accounts WHERE username = 'clerk')`,
+			store.TimeValue(s.clock.Now()), store.TimeValue(s.clock.Now().Add(time.Hour))); err != nil {
+			t.Fatal(err)
+		}
+		if a := clerk.do("POST", open, nil); a.status != 404 || bell.ReceivedDTMF() != "" {
+			t.Errorf("signed in as Uma without the right: %d %s, the station got %q", a.status, a.raw, bell.ReceivedDTMF())
+		}
 		u.do("POST", open, nil).want(t, 200, "open")
 		waitFor(t, func() bool { return bell.ReceivedDTMF() == "7391" })
 		if a := u.do("POST", open, nil); a.status != 429 || a.code() != "door_too_fast" {

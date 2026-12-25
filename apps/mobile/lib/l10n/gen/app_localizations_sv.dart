@@ -2277,6 +2277,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Certifikatet för den här adressen har gått ut eller gäller inte ännu, så appen ansluter inte.';
 
   @override
+  String get errorCertificateManaged =>
+      'Har din organisation en egen utfärdare lägger administratören in den för NeoPBX i enhetshanteringen.';
+
+  @override
   String get errorCertificateName =>
       'Certifikatet på den här adressen tillhör en annan server, så appen ansluter inte.';
 

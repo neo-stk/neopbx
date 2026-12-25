@@ -591,7 +591,7 @@ func (b *builder) extension(id int64, first *Step) (*Step, error) {
 			first.Offline = !online && !wake
 		}
 	}
-	if !b.may("extension.view", x.DepartmentID) && !b.may("status.edit", x.DepartmentID) && !b.may("extension.edit", x.DepartmentID) {
+	if !b.may("extension.view", x.DepartmentID) && !b.may("status.edit", x.DepartmentID) && !b.may("forwarding.edit", x.DepartmentID) && !b.may("extension.edit", x.DepartmentID) {
 		return nil, nil
 	}
 	st := forwarding.DefaultState(idText(x.ID))

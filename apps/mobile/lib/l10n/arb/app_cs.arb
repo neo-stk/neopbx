@@ -665,6 +665,7 @@
   "errorAddressBlocked": "Požadavky z vaší adresy jsou blokovány.",
   "errorCertificateAuthority": "Toto zařízení nedůvěřuje autoritě, která vydala certifikát této adresy, proto se aplikace nepřipojí.",
   "errorCertificateExpired": "Certifikát této adresy vypršel nebo ještě neplatí, proto se aplikace nepřipojí.",
+  "errorCertificateManaged": "Má-li vaše organizace vlastní autoritu, její správce ji zadá pro NeoPBX ve správě zařízení.",
   "errorCertificateName": "Certifikát na této adrese patří jinému serveru, proto se aplikace nepřipojí.",
   "errorNetwork": "Server není dostupný. Zkontrolujte připojení a zkuste to znovu.",
   "errorNoPermission": "K této akci nemáte oprávnění. Obraťte se na správce.",

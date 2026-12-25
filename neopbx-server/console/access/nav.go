@@ -379,6 +379,7 @@ func HasSupervisorRole(g *Grants) bool {
 		{permission: "fax.view", panel: "fax"},
 		{permission: "report.view", panel: "reports"},
 		{permission: "status.edit"},
+		{permission: "forwarding.edit"},
 	} {
 		if checkAllowed(g, c.permission, c.panel) {
 			return true

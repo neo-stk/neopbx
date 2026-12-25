@@ -3286,6 +3286,10 @@
   "@errorCertificateExpired": {
     "description": "Product key mobile.add.error_certificate_expired"
   },
+  "errorCertificateManaged": "If your organisation has its own authority, its administrator enters it for NeoPBX in the device management.",
+  "@errorCertificateManaged": {
+    "description": "Product key mobile.add.error_certificate_managed"
+  },
   "errorCertificateName": "The certificate at this address belongs to another server, so the app does not connect.",
   "@errorCertificateName": {
     "description": "Product key mobile.add.error_certificate_name"

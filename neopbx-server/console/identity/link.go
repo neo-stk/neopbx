@@ -153,7 +153,7 @@ func LinkAccount(ctx context.Context, db *store.DB, proof signinproof.Proof, sea
 		// Only while it signs in where the admin saw it: a sign-in may have
 		// linked it meanwhile
 		if ok, err := claim(ctx, tx, `UPDATE accounts SET identity_source = ?, identity_provider_id = ?, external_id = ?, directory_dn_key = ?,
-			directory_entry_id = ?, provider_signed_in_at = NULL, directory_gone_since = NULL, directory_unchecked_since = NULL,
+			directory_entry_id = ?, provider_signed_in_at = NULL, provider_sign_in_due = NULL, directory_gone_since = NULL, directory_unchecked_since = NULL,
 			directory_unchecked_late = 0, directory_disabled_at = CASE WHEN identity_source = ? THEN directory_disabled_at ELSE NULL END, updated_at = ? WHERE id = ? AND identity_source = ? AND external_id = ?`,
 			to.Source, provider, external, key, entryID, to.Source, store.TimeValue(now), id, a.IdentitySource, a.ExternalID); err != nil {
 			return err

@@ -657,7 +657,7 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 // SignedInAtProvider records that a provider account signed in or
 // stepped up at its provider now (authn.ProviderStale).
 func SignedInAtProvider(ctx context.Context, q store.Querier, id int64, now time.Time) error {
-	_, err := q.Exec(ctx, `UPDATE accounts SET provider_signed_in_at = ? WHERE id = ? AND identity_source = 'oidc'`, store.TimeValue(now), id)
+	_, err := q.Exec(ctx, `UPDATE accounts SET provider_signed_in_at = ?, provider_sign_in_due = NULL WHERE id = ? AND identity_source = 'oidc'`, store.TimeValue(now), id)
 	return err
 }
 

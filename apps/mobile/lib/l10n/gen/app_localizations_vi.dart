@@ -2273,6 +2273,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chứng chỉ của địa chỉ này đã hết hạn hoặc chưa có hiệu lực nên ứng dụng không kết nối.';
 
   @override
+  String get errorCertificateManaged =>
+      'Nếu tổ chức của bạn có tổ chức cấp chứng chỉ riêng, quản trị viên sẽ nhập nó cho NeoPBX trong phần quản lý thiết bị.';
+
+  @override
   String get errorCertificateName => 'Chứng chỉ tại địa chỉ này thuộc về máy chủ khác nên ứng dụng không kết nối.';
 
   @override

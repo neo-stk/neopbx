@@ -1,9 +1,9 @@
 <!--
   Status and forwarding of one extension (/statuses/<id>): the same parts
-  as My status, for an admin. Changing them needs status.edit or
-  extension.edit in the extension's department; reading the rules needs
-  status.edit, extension.view or extension.edit. The server decides; a
-  404 or 403 shows the server's sentence.
+  as My status, for an admin. Setting the status needs status.edit, changing
+  the rules forwarding.edit, or extension.edit for both, in the extension's
+  department; reading the rules needs one of them or extension.view. The
+  server decides; a 404 or 403 shows the server's sentence.
 -->
 <script lang="ts">
 	import { page } from '$app/state';
@@ -15,11 +15,12 @@
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import { ICONS } from '#lib/util/display.ts';
-	import { mayEditOthers } from '#lib/forwarding/forwarding.ts';
+	import { mayEditOthers, maySetStatusOfOthers } from '#lib/forwarding/forwarding.ts';
 
 	const id = $derived(page.params.id ?? '');
 	let status = $state.raw<ExtensionStatus | null>(null);
 	const writable = mayEditOthers(canWrite);
+	const statusWritable = maySetStatusOfOthers(canWrite);
 
 	$effect(() =>
 		setPageTitle(status ? t('forwarding.of_extension', { number: status.number, name: status.name }) : null)
@@ -38,6 +39,6 @@
 		<Button href={link('/supervisor/live/statuses')} icon={ICONS.open}>{t('forwarding.back_to_list')}</Button>
 	</p>
 	{#key id}
-		<ForwardingEditor extensionId={id} {writable} onstatus={(s) => (status = s)} />
+		<ForwardingEditor extensionId={id} {writable} {statusWritable} onstatus={(s) => (status = s)} />
 	{/key}
 </div>

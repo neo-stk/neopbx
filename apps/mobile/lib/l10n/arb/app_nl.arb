@@ -665,6 +665,7 @@
   "errorAddressBlocked": "Verzoeken vanaf je adres zijn geblokkeerd.",
   "errorCertificateAuthority": "Dit apparaat vertrouwt de instantie niet die het certificaat van dit adres heeft uitgegeven, dus de app maakt geen verbinding.",
   "errorCertificateExpired": "Het certificaat van dit adres is verlopen of nog niet geldig, dus de app maakt geen verbinding.",
+  "errorCertificateManaged": "Heeft je organisatie een eigen instantie, dan voert de beheerder die voor NeoPBX in het apparaatbeheer in.",
   "errorCertificateName": "Het certificaat op dit adres hoort bij een andere server, dus de app maakt geen verbinding.",
   "errorNetwork": "De server is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
   "errorNoPermission": "U hebt geen toestemming om dit te doen. Vraag het een beheerder.",

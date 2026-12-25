@@ -152,11 +152,12 @@ add new ones to the list, a role's defaults and this table in the same change.
 | `extension.view` | extensions | department | See extensions. |
 | `extension.edit` | extensions | department | Add and change extensions. |
 | `extension.delete` | extensions | department | Delete extensions. |
-| `door.edit` | extensions | department | Set up door stations: the code, the camera and who may open the door; also needed to give an extension of a door's list to somebody or to set up a phone for it ([doors.md](doors.md)). Only the owner and the system administrator hold it by default. |
+| `door.edit` | extensions | department | Set up door stations: the code, the camera and who may open the door; also needed to give an extension of a door's list to somebody or to set up a phone for it, and to manage how its person signs in ([doors.md](doors.md)). Only the owner and the system administrator hold it by default. |
 | `device.view` | phones | department | See phones and other devices. |
 | `device.edit` | phones | department | Add, change, provision and restart devices. |
 | `presence.view` | - | department | See the status and presence of others. |
-| `status.edit` | - | department | Set the status and forwarding of others. |
+| `status.edit` | - | department | Set the status of others. |
+| `forwarding.edit` | - | department | Change the forwarding, exceptions and status schedule of others. |
 | `officehours.view` | office_hours | department | See office hours and holidays. |
 | `officehours.edit` | office_hours | department | Change office hours and holidays. |
 | `officehours.override` | office_hours | department | Switch a department to open, closed or break by hand. |
@@ -374,7 +375,7 @@ minutes.
 
 **Sign in as**: `POST /api/impersonation/start` (account.impersonate, a step-up, an account the
 admin may manage, a reason) makes the admin's session speak for the account for 30 minutes,
-extendable once by 15. The bootstrap carries the banner data; audit entries name the admin as
+extendable once by 15. For a person on a door's list it takes `door.edit` too ([doors.md](doors.md)). The bootstrap carries the banner data; audit entries name the admin as
 impersonator. Session-only routes refuse while it lasts. The rule is the API's: while it lasts,
 every route checks the permissions of the account the admin signed in as, route by route, and
 not the admin's own. The console shows only the controls that account may use, because it takes
@@ -393,7 +394,8 @@ Whoever holds a link an admin made sets the account's password, so the link work
 admin who made it may still manage the account: it stops working when the account gets a role at
 or above the maker's or a department outside the maker's reach, and when the maker loses the
 permission (account.edit, or account.create for the first link of a new account), is disabled or
-deleted. It works again if that changes back before it expires. A link made with an API token is
+deleted, and while the account's extension is on the list of a door the maker may not change
+([doors.md](doors.md)). It works again if that changes back before it expires. A link made with an API token is
 its account's. Such a link answers 404 `link_invalid` like any unknown, used or expired one. A link
 the person asked for with "Forgot password" has no maker and is not affected.
 
