@@ -349,6 +349,8 @@ class CallEngine {
       call.recoveryTimer = null;
       call.retentionTimer?.cancel();
       call.retentionTimer = null;
+      call.holdTimer?.cancel();
+      call.holdTimer = null;
     }
     await stop();
     await _stateController.close();
@@ -594,12 +596,24 @@ class CallEngine {
   }
 
   /// Puts a talking call on hold via an in-dialog re-INVITE (`sendonly`/`inactive`).
-  Future<void> hold(String callId) async {
+  ///
+  /// When the server refuses it, the call goes on as before and this throws.
+  /// With [forAnotherCall] the person talks in another call now: this one
+  /// stays on hold here, without microphone and sound, whatever the server
+  /// answers. A refused hold is sent once more a second later. An emergency
+  /// call always goes on as before: whoever took it keeps hearing the person.
+  Future<void> hold(String callId, {bool forAnotherCall = false}) async {
     _ensureNotDisposed();
     final call = _requireLiveCall(callId);
-    if (call.localHold ||
-        (call.state != CallState.answered &&
-            call.state != CallState.heldByRemote)) {
+    if (!call.localHold &&
+        call.state != CallState.answered &&
+        call.state != CallState.heldByRemote) {
+      return;
+    }
+    if (forAnotherCall) {
+      call.putAside = true;
+    }
+    if (call.localHold) {
       return;
     }
     final pc = call.peerConnection;
@@ -613,15 +627,17 @@ class CallEngine {
     await pc.attachLocalTrack(null);
     _emit();
 
-    final dir =
-        call.remoteHold ? SdpDirection.inactive : SdpDirection.sendonly;
     try {
-      final offer = await pc.createReInviteOffer(direction: dir);
-      final answer = await call.session.sendReInvite(offer);
-      if (!call.isEnded && answer.isNotEmpty) {
-        await pc.setRemoteAnswer(answer);
-      }
+      await _sendHold(call, pc);
     } catch (e) {
+      if (!call.isEnded && !call.localHold) {
+        // Resumed while the hold was on its way
+        return;
+      }
+      if (call.putAside && !call.microphoneOptional) {
+        _sendHoldAgain(call, pc);
+        return;
+      }
       if (!call.isEnded) {
         call.localHold = false;
         call.state = previousState;
@@ -636,7 +652,45 @@ class CallEngine {
     }
   }
 
+  Future<void> _sendHold(_ManagedCall call, CallPeerConnection pc) {
+    final sent = () async {
+      final offer =
+          await pc.createReInviteOffer(direction: _desiredOfferDirection(call));
+      final answer = await call.session.sendReInvite(offer);
+      call.holdTaken = true;
+      if (!call.isEnded && answer.isNotEmpty) {
+        await pc.setRemoteAnswer(answer);
+      }
+    }();
+    call.holdUnderWay = sent.catchError((Object _) {});
+    return sent;
+  }
+
+  /// Sends the refused hold of a call put aside once more, unless it was
+  /// resumed or ended by then. A call that reconnects sends its hold with that.
+  void _sendHoldAgain(_ManagedCall call, CallPeerConnection pc) {
+    if (_disposed || call.isEnded || !call.localHold) {
+      return;
+    }
+    call.holdTimer?.cancel();
+    call.holdTimer = Timer(const Duration(seconds: 1), () async {
+      call.holdTimer = null;
+      if (call.isEnded || !call.localHold || call.recovering) {
+        return;
+      }
+      try {
+        await _sendHold(call, pc);
+      } on Object {
+        // It stays on hold here.
+      }
+    });
+  }
+
   /// Resumes a locally held call via re-INVITE (`sendrecv`/`recvonly`), holding other calls.
+  ///
+  /// A call whose hold the server never took comes back whatever the server
+  /// answers. One it holds and does not give back stays on hold, this throws,
+  /// and the call that was left for it goes on if the server still has it.
   Future<void> resume(String callId) async {
     _ensureNotDisposed();
     final call = _requireLiveCall(callId);
@@ -647,8 +701,11 @@ class CallEngine {
     if (pc == null) {
       return;
     }
+    call.putAside = false;
+    call.holdTimer?.cancel();
+    call.holdTimer = null;
 
-    await _holdOthers(exceptId: call.id);
+    final left = await _holdOthers(exceptId: call.id);
     if (call.isEnded || !_started || _disposed) {
       return;
     }
@@ -664,24 +721,54 @@ class CallEngine {
     await pc.setRemoteAudioEnabled(enabled: true);
     _emit();
 
+    // The server takes one re-INVITE at a time
+    await call.holdUnderWay;
+    if (call.isEnded || call.localHold) {
+      return;
+    }
     final dir =
         call.remoteHold ? SdpDirection.recvonly : SdpDirection.sendrecv;
     try {
       final offer = await pc.createReInviteOffer(direction: dir);
       final answer = await call.session.sendReInvite(offer);
+      call.holdTaken = false;
       if (!call.isEnded && answer.isNotEmpty) {
         await pc.setRemoteAnswer(answer);
       }
     } catch (e) {
+      if (!call.isEnded && !call.holdTaken) {
+        return;
+      }
       if (!call.isEnded) {
         call.localHold = true;
         call.state = CallState.heldByMe;
         await pc.attachLocalTrack(null);
         await pc.setRemoteAudioEnabled(enabled: false);
+        await _goBackTo(left);
         _emit();
       }
       _throwIfConnectionLost(e, 'The resume did not reach the server');
       rethrow;
+    }
+  }
+
+  /// Gives back the calls [left] for one that could not be resumed, unless
+  /// the server holds them: nobody is left without a call.
+  Future<void> _goBackTo(List<_ManagedCall> left) async {
+    for (final call in left) {
+      call.holdTimer?.cancel();
+      call.holdTimer = null;
+      await call.holdUnderWay;
+      final pc = call.peerConnection;
+      if (call.isEnded || !call.localHold || call.holdTaken || pc == null) {
+        continue;
+      }
+      call.putAside = false;
+      call.localHold = false;
+      call.state = _talkingState(call);
+      _activeCallId = call.id;
+      await pc.attachLocalTrack(_micTrack);
+      await pc.setRemoteAudioEnabled(enabled: true);
     }
   }
 
@@ -1479,6 +1566,8 @@ class CallEngine {
             iceRestart: true,
           );
           final answer = await call.session.sendReInvite(offer);
+          call.holdTaken =
+              dir == SdpDirection.sendonly || dir == SdpDirection.inactive;
           if (call.isEnded) {
             return;
           }
@@ -1811,6 +1900,8 @@ class CallEngine {
     }
     call.recoveryTimer?.cancel();
     call.recoveryTimer = null;
+    call.holdTimer?.cancel();
+    call.holdTimer = null;
     call.recovering = false;
     call.transferring = false;
     call.state = CallState.ended;
@@ -1859,20 +1950,29 @@ class CallEngine {
     });
   }
 
-  Future<void> _holdOthers({required String? exceptId}) async {
+  /// Puts the other calls aside and answers with those talked in until now.
+  Future<List<_ManagedCall>> _holdOthers({required String? exceptId}) async {
+    final left = <_ManagedCall>[];
     for (final other in _liveCalls()) {
-      if (other.id == exceptId || other.localHold) {
+      if (other.id == exceptId) {
+        continue;
+      }
+      if (other.localHold) {
+        // Also one whose hold the server has not answered yet
+        other.putAside = true;
         continue;
       }
       if (other.state == CallState.answered ||
           other.state == CallState.heldByRemote) {
+        left.add(other);
         try {
-          await hold(other.id);
+          await hold(other.id, forAnotherCall: true);
         } catch (_) {
           // Keep proceeding with the new call if hold fails on an older leg.
         }
       }
     }
+    return left;
   }
 
   CallState _talkingState(_ManagedCall call) {
@@ -2520,6 +2620,19 @@ class _ManagedCall {
   int iceRestartAttempts = 0;
   Timer? recoveryTimer;
   Timer? retentionTimer;
+
+  /// The person went on with another call: it stays on hold here until it is
+  /// resumed, whatever the server answers ([CallEngine.hold]).
+  bool putAside = false;
+
+  /// The server has the call on hold: it took the last hold and no resume since.
+  bool holdTaken = false;
+
+  /// The last hold sent; it completes with the server's answer, also a refusal.
+  Future<void>? holdUnderWay;
+
+  /// Sends a refused hold once more ([CallEngine.hold]).
+  Timer? holdTimer;
 
   CallStatistics? statistics;
   CallPeerConnection? peerConnection;

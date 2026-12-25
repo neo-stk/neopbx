@@ -242,6 +242,9 @@ class FakeSipServer {
   /// Optional status code to reject the next client re-INVITE (for example 481 or 503).
   final List<int> nextReInviteErrorStatuses = <int>[];
 
+  /// How long the server takes to answer a client re-INVITE.
+  Duration reInviteDelay = Duration.zero;
+
   /// Reject REGISTER with this status code even when password matches.
   int? forceRegisterErrorStatus;
 
@@ -877,7 +880,11 @@ class FakeSipServer {
     );
   }
 
-  void _handleClientInvite(FakeSipSocket socket, SipRequest req) {
+  void _handleClientInvite(
+    FakeSipSocket socket,
+    SipRequest req, {
+    bool late = false,
+  }) {
     final callId = req.callId ?? '';
     final isReInvite = req.to?.tag != null && req.to!.tag!.isNotEmpty;
 
@@ -885,14 +892,23 @@ class FakeSipServer {
       final dir = readAudioDirection(req.body);
       final ufragMatch = RegExp(r'^a=ice-ufrag:(\S+)', multiLine: true)
           .firstMatch(req.body);
-      clientReInvites.add(
-        RecordedReInvite(
-          callId: callId,
-          sdp: req.body,
-          direction: dir,
-          iceUfrag: ufragMatch?.group(1),
-        ),
-      );
+      if (!late) {
+        clientReInvites.add(
+          RecordedReInvite(
+            callId: callId,
+            sdp: req.body,
+            direction: dir,
+            iceUfrag: ufragMatch?.group(1),
+          ),
+        );
+        if (reInviteDelay > Duration.zero) {
+          Timer(
+            reInviteDelay,
+            () => _handleClientInvite(socket, req, late: true),
+          );
+          return;
+        }
+      }
       if (nextReInviteErrorStatuses.isNotEmpty) {
         final code = nextReInviteErrorStatuses.removeAt(0);
         _sendResponse(socket, req, code, 'Re-INVITE Error');

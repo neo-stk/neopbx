@@ -1821,6 +1821,53 @@ void main() {
       expect(notices.map((x) => x.kind), [CallNoticeKind.actionNotSent]);
     });
 
+    test('a hold from the phone while a second call only rings goes back when the server refuses', () async {
+      await sync([_system('fernhill')]);
+      await service.call('201');
+      await _pumpMicrotasks();
+      final first = uas['fernhill']!.sessions.last;
+      await first.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      uas['fernhill']!.simulateIncoming(number: '203', displayName: 'Mara');
+      await _pumpMicrotasks();
+      first.reInviteError = const ce.SipTransactionException('SIP WebSocket is not open', connectionLost: true);
+      final id = telecom.activeCalls.firstWhere((c) => c.handle == '201').callId;
+      telecom.simulateSystemHold(id, held: true);
+      await _pumpMicrotasks();
+      expect(notices.map((x) => x.kind), [CallNoticeKind.actionNotSent]);
+      expect(telecom.calls[id]?.state, tc.FakeCallState.active);
+    });
+
+    for (final fromTheSystem in [false, true]) {
+      test('a call of another phone system answered ${fromTheSystem ? 'on the lock screen' : 'in the app'} '
+          'keeps the first one on hold when its server refuses', () async {
+        final s1 = _system('fernhill', host: 'pbx1.fernhill.example', ext: '200');
+        final s2 = _system('branch', host: 'pbx2.fernhill.example', ext: '300');
+        callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+        callers['branch'] = _FakeApiCaller()..deviceId = 'dev-2';
+        await sync([s1, s2], activeId: 'fernhill');
+        await service.call('201');
+        await _pumpMicrotasks();
+        final first = uas['fernhill']!.sessions.last;
+        await first.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        first.reInviteError = const ce.SipTransactionException('re-INVITE rejected', statusCode: 491);
+        uas['branch']!.simulateIncoming(number: '305', displayName: 'Branch Reception');
+        await _pumpMicrotasks();
+
+        if (fromTheSystem) {
+          telecom.simulateSystemHold(telecom.activeCalls.firstWhere((c) => c.handle == '201').callId, held: true);
+          telecom.simulateSystemAnswer(telecom.activeCalls.firstWhere((c) => c.handle != '201').callId);
+        } else {
+          service.holdAndAnswer();
+        }
+        await _pumpMicrotasks();
+        expect(service.current?.party.number, '305');
+        expect(service.current?.onHoldCall?.number, '201');
+        expect(telecom.activeCalls.firstWhere((c) => c.handle == '201').state, tc.FakeCallState.held);
+      });
+    }
+
     // A system in a server's restart stays in the emergency call's wait and
     // takes the call the moment its socket is back (#2311 review 93).
     test(

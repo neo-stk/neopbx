@@ -2220,6 +2220,222 @@ void main() {
     });
   });
 
+  group('A call put aside for another one', () {
+    // The first call talks and a second one rings; the server refuses the
+    // next hold requests with [refusals].
+    ({_TestHarness h, String first, String second, FakePeerConnection media})
+        talkingAndRinging(
+      FakeAsync async,
+      List<int> refusals, {
+      bool emergency = false,
+    }) {
+      final h = _TestHarness(
+        clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+      );
+      unawaited(h.engine.start());
+      async.flushMicrotasks();
+      late String first;
+      unawaited(
+        h.engine
+            .dial(emergency ? '112' : '201', microphoneOptional: emergency)
+            .then((id) => first = id),
+      );
+      async.flushMicrotasks();
+      final second = h.server.sendIncomingInvite(callId: 'in-second');
+      async.flushMicrotasks();
+      h.server.nextReInviteErrorStatuses.addAll(refusals);
+      return (
+        h: h,
+        first: first,
+        second: second,
+        media: h.media.createdPeers.first,
+      );
+    }
+
+    void expectAside(_TestHarness h, String call, FakePeerConnection media) {
+      expect(h.engine.state.callById(call)?.state, CallState.heldByMe);
+      expect(media.attachedTrack, isNull);
+      expect(media.remoteAudioEnabled, isFalse);
+    }
+
+    void answer(_TestHarness h, String call, FakeAsync async) {
+      unawaited(h.engine.answer(call));
+      async.flushMicrotasks();
+      h.server.sendAckForIncoming(call);
+      async.flushMicrotasks();
+    }
+
+    void done(_TestHarness h, FakeAsync async) {
+      unawaited(h.dispose());
+      async.flushMicrotasks();
+    }
+
+    test('stays on hold when the server refuses it, asks once more and resumes',
+        () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) =
+            talkingAndRinging(async, [491, 491]);
+        answer(h, second, async);
+        expectAside(h, first, media);
+        expect(h.engine.state.callById(second)?.state, CallState.answered);
+        expect(h.media.createdPeers.last.attachedTrack, isNotNull);
+        expect(h.server.clientReInvites, hasLength(1));
+
+        async.elapse(const Duration(seconds: 1));
+        expect(h.server.clientReInvites, hasLength(2));
+        expect(h.server.clientReInvites.last.direction, SdpDirection.sendonly);
+        async.elapse(const Duration(seconds: 10));
+        expect(h.server.clientReInvites, hasLength(2));
+        expectAside(h, first, media);
+
+        unawaited(h.engine.resume(first));
+        async.flushMicrotasks();
+        expect(h.engine.state.callById(first)?.state, CallState.answered);
+        expect(media.attachedTrack, isNotNull);
+        expect(media.remoteAudioEnabled, isTrue);
+        expectAside(h, second, h.media.createdPeers.last);
+        done(h, async);
+      });
+    });
+
+    test('is not asked for again once it was resumed', () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) = talkingAndRinging(async, [500]);
+        answer(h, second, async);
+        unawaited(h.engine.resume(first));
+        async.elapse(const Duration(seconds: 5));
+        expect(h.engine.state.callById(first)?.state, CallState.answered);
+        expect(media.attachedTrack, isNotNull);
+        expect(
+          h.server.clientReInvites
+              .where((r) => r.direction == SdpDirection.sendonly),
+          hasLength(2),
+          reason: 'one for each call that was put aside',
+        );
+        done(h, async);
+      });
+    });
+
+    test('the hold button of a single call gives the call back when refused',
+        () {
+      fakeAsync((async) {
+        final (:h, :first, second: _, :media) =
+            talkingAndRinging(async, [491]);
+        Object? failed;
+        unawaited(h.engine.hold(first).catchError((Object e) => failed = e));
+        async.elapse(const Duration(seconds: 5));
+        expect(failed, isNotNull);
+        expect(h.engine.state.callById(first)?.state, CallState.answered);
+        expect(media.attachedTrack, isNotNull);
+        expect(h.server.clientReInvites, hasLength(1));
+        done(h, async);
+      });
+    });
+
+    test('an emergency call keeps its microphone when the server refuses', () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) =
+            talkingAndRinging(async, [491], emergency: true);
+        answer(h, second, async);
+        async.elapse(const Duration(seconds: 5));
+        expect(h.engine.state.callById(first)?.state, CallState.answered);
+        expect(media.attachedTrack, isNotNull);
+        expect(media.remoteAudioEnabled, isTrue);
+        expect(h.engine.state.callById(second)?.state, CallState.answered);
+        done(h, async);
+      });
+    });
+
+    void expectTalking(
+        _TestHarness h, String call, FakePeerConnection media) {
+      expect(h.engine.state.callById(call)?.state, CallState.answered);
+      expect(media.attachedTrack, isNotNull);
+      expect(media.remoteAudioEnabled, isTrue);
+    }
+
+    test('comes back also when the server refuses every request', () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) =
+            talkingAndRinging(async, List<int>.filled(20, 488));
+        answer(h, second, async);
+        async.elapse(const Duration(seconds: 2));
+        final other = h.media.createdPeers.last;
+        expectAside(h, first, media);
+        expectTalking(h, second, other);
+
+        // Back and forth: one of the two always talks
+        for (var i = 0; i < 2; i++) {
+          unawaited(h.engine.resume(first));
+          async.elapse(const Duration(seconds: 2));
+          expectTalking(h, first, media);
+          expectAside(h, second, other);
+          expect(h.engine.state.activeCallId, first);
+
+          unawaited(h.engine.swap());
+          async.elapse(const Duration(seconds: 2));
+          expectTalking(h, second, other);
+          expectAside(h, first, media);
+          expect(h.engine.state.activeCallId, second);
+        }
+        done(h, async);
+      });
+    });
+
+    test('the call left for one the server does not give back goes on', () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) = talkingAndRinging(async, []);
+        answer(h, second, async);
+        final other = h.media.createdPeers.last;
+        expectAside(h, first, media);
+
+        h.server.nextReInviteErrorStatuses.addAll([488, 488]);
+        Object? failed;
+        unawaited(h.engine.resume(first).catchError((Object e) => failed = e));
+        async.elapse(const Duration(seconds: 2));
+        expect(failed, isNotNull);
+        expectAside(h, first, media);
+        expectTalking(h, second, other);
+        expect(h.engine.state.activeCallId, second);
+
+        unawaited(h.engine.resume(first));
+        async.elapse(const Duration(seconds: 2));
+        expectTalking(h, first, media);
+        done(h, async);
+      });
+    });
+
+    test('a resume talks at once and asks the server after the hold on its way',
+        () {
+      fakeAsync((async) {
+        final (:h, :first, second: _, :media) = talkingAndRinging(async, [491]);
+        h.server.reInviteDelay = const Duration(milliseconds: 300);
+        unawaited(h.engine.hold(first, forAnotherCall: true));
+        async.elapse(const Duration(milliseconds: 100));
+        unawaited(h.engine.resume(first));
+        async.elapse(const Duration(milliseconds: 100));
+        expectTalking(h, first, media);
+        expect(h.server.clientReInvites.map((r) => r.direction),
+            [SdpDirection.sendonly]);
+        async.elapse(const Duration(seconds: 3));
+        expect(h.server.clientReInvites.map((r) => r.direction),
+            [SdpDirection.sendonly, SdpDirection.sendrecv]);
+        expectTalking(h, first, media);
+        done(h, async);
+      });
+    });
+
+    test('stays on hold when the button asked and the answer comes after', () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) = talkingAndRinging(async, [491]);
+        unawaited(h.engine.hold(first).catchError((Object _) {}));
+        answer(h, second, async);
+        expectAside(h, first, media);
+        expect(h.engine.state.callById(second)?.state, CallState.answered);
+        done(h, async);
+      });
+    });
+  });
+
   group('Transfers, three-way merge and DTMF', () {
     test('blind transfer succeeds on NOTIFY 200 and keeps call alive on NOTIFY 603',
         () {

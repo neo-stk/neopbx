@@ -81,7 +81,7 @@ await engine.dispose();
 
 - Registration: `start()`, `stop()`, `dispose()`, `setIceServers(servers)`.
 - Calls: `dial(input)`, `answer(callId)`, `decline(callId)`, `hangup(callId)`.
-- Hold and multiple calls: `hold(callId)`, `resume(callId)`, `switchTo(callId)`, `swap()`.
+- Hold and multiple calls: `hold(callId)`, `resume(callId)`, `switchTo(callId)`, `swap()`. A call that is put aside for another one (`hold(callId, forAnotherCall: true)`, and every other call when one is answered, resumed or placed) stays on hold in the app until it is resumed, whatever the server answers; a refused hold is sent once more after a second. A call whose hold the server never took comes back on resume, whatever the server answers to that; if a call the server does hold can't be resumed, the one left for it goes on. An emergency call whose hold is refused goes on with its microphone. A refused `hold(callId)` gives the call back and throws.
 - Transfers and merge: `blindTransfer(callId, target)`, `attendedTransfer(callId, consultCallId)`,
   `mergeCalls(firstCallId, secondCallId)`.
 - Tones and audio: `sendDtmf(callId, tones)`, `setMuted(muted: ...)`, `setAudioRoute(route)`,

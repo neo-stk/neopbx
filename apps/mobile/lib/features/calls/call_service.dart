@@ -2633,7 +2633,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         final toHold = _lookupByTelecomId(heldCallId);
         final toResume = _lookupByTelecomId(activeCallId);
         if (toHold != null) {
-          unawaited(_reconcileEngineHold(toHold, held: true));
+          unawaited(_reconcileEngineHold(toHold, held: true, forAnotherCall: true));
         }
         if (toResume != null) {
           unawaited(_reconcileEngineHold(toResume, held: false));
@@ -2674,6 +2674,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       unawaited(slot.engine.decline(engineCallId, statusCode: 480, reasonPhrase: 'Temporarily Unavailable'));
       return;
     }
+    if (slot.engine.state.callById(engineCallId)?.state == ce.CallState.ringingIn) _putOthersAside(slot);
     try {
       await slot.engine.answer(engineCallId);
     } on ce.CallEngineException catch (e) {
@@ -2831,10 +2832,27 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
   }
 
+  /// Whether the person is in another call than [key]; one that only rings or
+  /// is on hold is none.
+  bool _inAnotherCall(String key) => _allLiveCalls().any(
+    (c) => c.key != key && c.snapshot.state != ce.CallState.ringingIn && c.snapshot.state != ce.CallState.heldByMe,
+  );
+
+  /// Puts the calls of the other phone systems aside for one answered on
+  /// [slot]; the engine does so with those of its own. An emergency call is
+  /// left as it is.
+  void _putOthersAside(_SystemSlot slot) {
+    for (final c in _allLiveCalls()) {
+      if (identical(c.slot, slot) || (_callMeta[c.key]?.emergency ?? false)) continue;
+      unawaited(c.slot.engine.hold(c.snapshot.id, forAnotherCall: true).catchError((Object _) {}));
+    }
+  }
+
   Future<void> _reconcileEngineHold(
     ({_SystemSlot slot, String engineCallId, String key}) ref, {
     required bool held,
     String? revertTelecomIdOnFailure,
+    bool forAnotherCall = false,
   }) async {
     final inFlight = _inFlightEngineHold[ref.key];
     if (inFlight == held) return;
@@ -2845,7 +2863,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _inFlightEngineHold[ref.key] = held;
     try {
       if (held) {
-        await ref.slot.engine.hold(ref.engineCallId);
+        await ref.slot.engine.hold(ref.engineCallId, forAnotherCall: forAnotherCall || _inAnotherCall(ref.key));
       } else {
         await ref.slot.engine.resume(ref.engineCallId);
       }
@@ -3206,7 +3224,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (pair.active.slot.system.id == pair.held.slot.system.id) {
       unawaited(pair.active.slot.engine.swap());
     } else {
-      unawaited(pair.active.slot.engine.hold(pair.active.snapshot.id));
+      unawaited(pair.active.slot.engine.hold(pair.active.snapshot.id, forAnotherCall: true));
       unawaited(pair.held.slot.engine.resume(pair.held.snapshot.id));
     }
     return pair;
@@ -3401,7 +3419,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final active = _primaryCall();
     if (active != null && active.key != waiting.key) {
       if (active.slot.system.id != waiting.slot.system.id) {
-        unawaited(active.slot.engine.hold(active.snapshot.id));
+        unawaited(active.slot.engine.hold(active.snapshot.id, forAnotherCall: true));
       }
       final activeTid = _keyToTelecom[active.key];
       if (activeTid != null) {
