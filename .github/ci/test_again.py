@@ -235,12 +235,14 @@ class Browser(unittest.TestCase):
         code, records, calls, reset = self.play({"a": "expected", "b": "unexpected", "chat": "expected"},
                                                 {"a": "expected", "b": "expected"})
         self.assertEqual((code, reset), (0, True))
-        self.assertEqual(calls[1], "playwright test --project=chromium e2e/fax/fax.spec.ts")
+        self.assertEqual(calls[1], "playwright test e2e/fax/fax.spec.ts --project=chromium")
         self.assertEqual(records, {"(chromium) e2e/fax/fax.spec.ts › as the owner › b": "passed"})
-        # Firefox's runs keep their project, given as two words
+        # --project takes every word behind it, so no file may follow it
+        _, _, calls, _ = self.play({"b": "unexpected"}, {"b": "expected"}, args=("--project", "chromium", "--shard=2/3"))
+        self.assertEqual(calls[1], "playwright test e2e/fax/fax.spec.ts --project chromium")
         _, _, calls, _ = self.play({"b": "unexpected"}, {"b": "expected"},
                                    args=("e2e/fax/fax.spec.ts", "e2e/chat", "--project", "firefox", "--workers=1"))
-        self.assertEqual(calls[1], "playwright test --project firefox --workers=1 e2e/fax/fax.spec.ts")
+        self.assertEqual(calls[1], "playwright test e2e/fax/fax.spec.ts --project firefox --workers=1")
 
     def test_what_fails_twice_or_is_not_reached_again_is_red(self):
         self.assertEqual(self.play({"b": "unexpected"}, {"b": "unexpected"})[0], 1)

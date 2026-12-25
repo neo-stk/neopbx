@@ -554,7 +554,8 @@ def run_browser(args, reset=None):
                 skip = True
     files = sorted({"e2e/" + file for _, file, _ in failed})
     print("::group::The second try of %s" % ", ".join(files), flush=True)
-    subprocess.call([*PLAYWRIGHT, *options, *files])
+    # The files first: --project takes every word behind it for a project
+    subprocess.call([*PLAYWRIGHT, *files, *options])
     print("::endgroup::", flush=True)
     second, bad = browser_results(folder), 0
     for key, (status, error) in sorted(second.items()):
