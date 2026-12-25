@@ -194,6 +194,11 @@ const (
 	// encryption than the base's own (#2628). count is the handsets,
 	// details names.
 	AttentionHandsetsDiffer = "handsets_differ"
+	// AttentionPhonesAway: phones that were registered before Asterisk started
+	// the last time and are not back (#3149). It goes once they are, and after
+	// a day. count is the phones, details late "true" once phonesLate is over,
+	// with names from then on.
+	AttentionPhonesAway = "phones_not_back"
 	// AttentionPhonesUntrusting: phones that do not have the authority of
 	// the server's certificate, which is not from a public one, so they
 	// refuse the server once they check it (#110). count is the phones.
@@ -609,6 +614,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 					Kind: AttentionAsteriskOutdated, Severity: SeverityWarning, Count: 1,
 					Href: "/admin/settings/network#phone-engine", Details: map[string]string{"build": b.User},
 				})
+			}
+			if item, ok, err := h.phonesAwayAttention(ctx, now); err != nil {
+				routeutil.Internal(w, r, "home phones not back", err)
+				return
+			} else if ok {
+				attention = append(attention, item)
 			}
 			if h.d.PBX.OpusMissing() {
 				attention = append(attention, AttentionItem{
@@ -1361,7 +1372,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionLineAddressesCut, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong, AttentionPhonesAway:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -1714,6 +1725,51 @@ func (h *homeHandlers) tlsAttention(ctx context.Context) (AttentionItem, bool, e
 	}
 	if h.d.Calling.TLSWaitsForRestart() {
 		item.Href, item.Details["cause"] = "/admin/settings/network#phone-engine", "restart"
+	}
+	return item, true, nil
+}
+
+// phonesLate is when a phone that is not back after a restart of Asterisk is
+// named: phones on TCP and TLS come back within some 90 seconds (#3077).
+const phonesLate = 5 * time.Minute
+
+// phonesAwayAttention says how many phones are not back since Asterisk started
+// again. Apps and browsers are left out: they come and go by themselves.
+func (h *homeHandlers) phonesAwayAttention(ctx context.Context, now time.Time) (AttentionItem, bool, error) {
+	away, since := h.d.PBX.DevicesAway()
+	if len(away) == 0 {
+		return AttentionItem{}, false, nil
+	}
+	rows, err := h.d.Store.Query(ctx, `SELECT d.id, e.number, e.name FROM devices d JOIN extensions e ON e.id = d.extension_id
+		WHERE d.enabled = 1 AND e.enabled = 1 AND d.kind IN (?, ?, ?) ORDER BY length(e.number), e.number, d.id`,
+		calling.DeviceDeskPhone, calling.DeviceAdapter, calling.DeviceSIP)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	defer rows.Close()
+	var names []string
+	count := 0
+	for rows.Next() {
+		var id int64
+		var number, name string
+		if err := rows.Scan(&id, &number, &name); err != nil {
+			return AttentionItem{}, false, err
+		}
+		if _, ok := slices.BinarySearch(away, engine.EndpointPrefix+strconv.FormatInt(id, 10)); !ok {
+			continue
+		}
+		count++
+		// A person with two phones is named once
+		if label := strings.TrimSpace(number + " " + name); !slices.Contains(names, label) {
+			names = append(names, label)
+		}
+	}
+	if err := rows.Err(); err != nil || count == 0 {
+		return AttentionItem{}, false, err
+	}
+	item := AttentionItem{Kind: AttentionPhonesAway, Severity: SeverityWarning, Count: count, Href: "/admin/devices", Details: map[string]string{"late": "false"}}
+	if now.Sub(since) >= phonesLate {
+		item.Details["late"], item.Details["names"] = "true", joinTop(names, 3)
 	}
 	return item, true, nil
 }

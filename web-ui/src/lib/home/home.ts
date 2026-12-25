@@ -656,6 +656,15 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_certificate_waits_detail'),
 				actionLabel: t('home.att_cert_action')
 			};
+		case 'phones_not_back':
+			return {
+				title: tn('home.att_phones_away_one', 'home.att_phones_away_other', item.count),
+				detail:
+					d.late === 'true'
+						? t('home.att_phones_away_detail_late', { names: d.names ?? '' })
+						: t('home.att_phones_away_detail'),
+				actionLabel: t('home.att_phone_refused_action_all')
+			};
 		case 'phones_without_authority':
 			return {
 				title: tn(

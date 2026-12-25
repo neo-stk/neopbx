@@ -231,6 +231,7 @@ func (s *Service) takeContacts(ev asterisk.ContactsListed) {
 	for _, c := range ev.Contacts {
 		if c.Status == asterisk.ContactReachable && strings.HasPrefix(c.Resource, engine.EndpointPrefix) && !s.st.heard[c.Resource] {
 			s.st.online[c.Resource] = true
+			delete(s.st.away, c.Resource)
 		}
 	}
 	s.st.devicesKnown = true
