@@ -45494,6 +45494,10 @@
                   "open_key": { "type": "string", "description": "The key a person presses in the call: 0-9, * or #. # for a new door." },
                   "tones": { "enum": ["rfc4733", "info"], "description": "How the station gets the code: telephone events in the audio stream (the default), or SIP INFO." },
                   "outside": { "type": "boolean", "description": "Whether the phone number a listed person's call goes on to, their mobile or a transfer of theirs, may open the door with the key too. Off for a new door." },
+                  "camera_certificate": {
+                    "type": "string",
+                    "description": "The SHA-256 of the only certificate the camera is asked with, in hex, with or without colons; for an https address. The server sends nothing, no login either, to one with another certificate. Empty takes any that is valid for the address, and any at all at an IP address inside the server's networks."
+                  },
                   "camera_url": { "type": "string", "maxLength": 512, "description": "Where the server fetches the camera's picture, a JPEG, PNG or MJPEG stream: https, or http inside the server's networks. Empty for no camera. Another host drops the saved password and the certificate." },
                   "camera_user": { "type": "string", "maxLength": 128 },
                   "camera_password": { "type": "string", "maxLength": 128, "writeOnly": true, "description": "Empty removes it." },
@@ -45515,10 +45519,6 @@
                   "properties": {
                     "success": { "const": true },
                     "data": { "$ref": "#/components/schemas/Door" }
-                  },
-                  "camera_certificate": {
-                    "type": "string",
-                    "description": "The SHA-256 of the only certificate the camera is asked with, in hex, with or without colons; for an https address. The server sends nothing, no login either, to one with another certificate. Empty takes any that is valid for the address, and any at all at an IP address inside the server's networks."
                   }
                 }
               }
