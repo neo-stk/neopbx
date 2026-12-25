@@ -371,6 +371,7 @@ func (a *app) Enter(c *engine.Call) {
 		a.refuse(c, ReasonNoCall)
 		return
 	}
+	a.extensionID = ext
 	t, err := c.TargetOf(a.callID, ext)
 	if err != nil {
 		reason := ReasonNoCall
@@ -385,8 +386,11 @@ func (a *app) Enter(c *engine.Call) {
 	}
 	a.target = t
 	// Marked at once, so the live events of this call go only to those
-	// who may listen in.
-	c.SetMonitor(&engine.Monitor{Mode: string(a.mode), CallID: t.CallID, ExtensionID: t.Party.ExtensionID, DepartmentID: t.DepartmentID})
+	// who may listen in. At another company's extension Authorize comes
+	// first (Timer)
+	if a.authorized || a.reaches(c) {
+		a.mark(c)
+	}
 	if a.authorized {
 		a.connect(c)
 		return
@@ -410,10 +414,24 @@ func (a *app) Timer(c *engine.Call, name string) {
 			a.refuse(c, ReasonNotAllowed)
 			return
 		}
+		if c.MonitorOf() == nil {
+			a.mark(c)
+		}
 		a.connect(c)
 	case timerPrompt:
 		c.End(engine.OutcomeFeature, engine.EndedBySystem, asterisk.CauseRejected)
 	}
+}
+
+// reaches reports whether the extension belongs to the supervisor's own
+// company; outside multi-company mode every one does.
+func (a *app) reaches(c *engine.Call) bool {
+	return c.MayReach(engine.Ref{Kind: engine.DestinationExtension, ID: a.extensionID})
+}
+
+// mark makes the call a monitoring call for its live events.
+func (a *app) mark(c *engine.Call) {
+	c.SetMonitor(&engine.Monitor{Mode: string(a.mode), CallID: a.target.CallID, ExtensionID: a.target.Party.ExtensionID, DepartmentID: a.target.DepartmentID})
 }
 
 // session is the session as Options.Record gets it.
@@ -647,7 +665,8 @@ func (a *app) Leave(c *engine.Call) {
 func (a *app) refuse(c *engine.Call, reason string) {
 	a.record(c, Change{Kind: "refused", Reason: reason})
 	key := PromptRefused
-	if reason == ReasonNoCall {
+	// One answer for every refusal at another company's extension
+	if reason == ReasonNoCall || !a.active && (reason == ReasonNotAllowed || reason == ReasonEmergency) && !a.reaches(c) {
 		key = PromptNoCall
 	}
 	var media []string
