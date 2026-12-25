@@ -719,3 +719,165 @@ func TestAParkedCallWaitsForSlotsThatCannotBeReadAtTheStart(t *testing.T) {
 	w.settle()
 	w.assertClean()
 }
+
+// A parked call whose time is up and whose parker has no phone that can be reached
+// stays on its slot with the music, and comes back every minute until a phone is
+// there (#3014).
+func TestAParkedCallWaitsForAPhoneThatCanBeReached(t *testing.T) {
+	slots := twoSlots()
+	slots[0].MusicClass = "front-desk"
+	w := newParkWorld(t, slots)
+	w.talking()
+	w.b1.Transfer("701")
+	w.settle()
+	parkedAt := w.parked("s1")[0].ParkedAt
+	w.b1.SetBehaviour(fake.Behaviour{})
+	w.b1.SetOnline(false)
+	music := w.ast.Count("bridge-moh")
+	w.mu.Lock()
+	w.changes = nil
+	w.mu.Unlock()
+	w.advance(3*time.Minute + 30*time.Second)
+	calls := w.parked("s1")
+	if len(calls) != 1 || !calls[0].ParkedAt.Equal(parkedAt) || !calls[0].ReturnsAt.Equal(parkedAt.Add(4*time.Minute)) {
+		t.Fatalf("on the slot: %+v", calls)
+	}
+	if live := w.liveCalls(); len(live) != 1 || live[0].State != CallRouting {
+		t.Errorf("live calls %+v", live)
+	}
+	if got := w.a1.Hears(); got != "moh" || w.ast.Count("bridge-moh") != music {
+		t.Errorf("the caller hears %q, and the music began %d times more", got, w.ast.Count("bridge-moh")-music)
+	}
+	w.mu.Lock()
+	for _, c := range w.changes {
+		if c != "701=c1" {
+			t.Errorf("the slot changed to %q", c)
+		}
+	}
+	w.mu.Unlock()
+	if n := w.ast.Count("device-state ext-701 NOT_INUSE"); n != 0 {
+		t.Errorf("the slot's lamp went out %d times", n)
+	}
+	w.b1.SetOnline(true)
+	w.advance(40 * time.Second)
+	if !w.b1.Ringing() || len(w.parked("s1")) != 0 {
+		t.Fatalf("the phone that is back rings: %v, on the slot: %v", w.b1.Ringing(), w.parked("s1"))
+	}
+	w.b1.Answer()
+	w.settle()
+	if !w.a1.TalksTo(w.b1) {
+		t.Fatal("the parker and the parked party do not talk")
+	}
+	w.a1.HangUp()
+	w.settle()
+	wantSegments(t, w.call("c1"), "ring:bob:answered", "talk:bob:transferred", "park:bob:timeout", "ring:bob:answered", "talk:bob:answered")
+	w.assertClean()
+}
+
+// Ten minutes after the call first came back it ends as it did before, also when the
+// server restarts meanwhile (#3014).
+func TestAParkedCallNobodyCanTakeEndsAfterTenMinutes(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		w := newParkWorld(t, twoSlots())
+		w.talking()
+		w.b1.Transfer("701")
+		w.settle()
+		w.b1.SetOnline(false)
+		w.advance(5*time.Minute + 30*time.Second)
+		if restart {
+			w.stopEngine()
+			w.startEngine()
+			w.ast.Disconnect()
+			w.ast.Reconnect()
+			w.settle()
+		}
+		// Asterisk ends the music for somebody added to the bridge they are in
+		added, music := w.ast.Count("bridge-add"), w.ast.Count("bridge-moh")
+		w.advance(5*time.Minute + 20*time.Second)
+		if w.ast.Count("bridge-add") != added || w.ast.Count("bridge-moh") != music {
+			t.Errorf("restart %v: the caller was moved or the music began again: %v", restart, w.ast.Actions())
+		}
+		if len(w.parked("s1")) != 1 || w.a1.Hears() != "moh" {
+			t.Fatalf("restart %v: after 10:50 on the slot: %v, the caller hears %q", restart, w.parked("s1"), w.a1.Hears())
+		}
+		w.advance(15 * time.Second)
+		if w.a1.Calls() != 0 {
+			t.Fatalf("restart %v: the caller still waits: %v", restart, w.parked("s1"))
+		}
+		rec := w.call("c1")
+		if rec.Outcome != OutcomeAnswered || rec.EndedBy != EndedBySystem {
+			t.Errorf("restart %v: outcome %s ended by %s", restart, rec.Outcome, rec.EndedBy)
+		}
+		if n := strings.Count(strings.Join(segmentKinds(rec), " "), "park"); !restart && n != 1 {
+			t.Errorf("%d park segments, want one: %v", n, segmentKinds(rec))
+		}
+		w.advance(5 * time.Second)
+		w.assertClean()
+	}
+}
+
+// Voicemail still takes the call at once, and a person who takes it through the API
+// without a phone leaves it where it was, with its time (#3014).
+func TestAParkedCallThatVoicemailOrNobodyTakes(t *testing.T) {
+	t.Run("voicemail", func(t *testing.T) {
+		w := newParkWorldWith(t, twoSlots(), func(c *Config) {
+			c.Next = func(*Call, Outcome) Application { return &announce{media: "sound:box"} }
+		})
+		w.talking()
+		w.b1.Transfer("701")
+		w.settle()
+		w.b1.SetOnline(false)
+		w.advance(61 * time.Second)
+		if len(w.parked("s1")) != 0 || !w.ast.Did("play ") {
+			t.Fatalf("on the slot: %v", w.parked("s1"))
+		}
+		w.advance(time.Minute)
+		w.assertClean()
+	})
+	t.Run("back from a wait elsewhere", func(t *testing.T) {
+		slots := twoSlots()
+		slots[0].Return = Ref{Kind: "wait", ID: "1"}
+		w := newParkWorldWith(t, slots, func(c *Config) {
+			c.Destinations = NewDestinations(30 * time.Second)
+			c.Destinations.Register("wait", ResolverFunc(func(*Call, Ref) (Application, error) { return waitThenNobody{}, nil }))
+		})
+		w.talking()
+		w.b1.Transfer("701")
+		w.settle()
+		music := w.ast.Count("bridge-moh c1 ")
+		w.advance(70 * time.Second)
+		if len(w.parked("s1")) != 1 || w.a1.Hears() != "moh" || w.ast.BridgeOf(callerChannel(w.harness, "c1")) != "c1" || w.ast.Count("bridge-moh c1 ") != music+1 {
+			t.Fatalf("on the slot: %v, the caller hears %q in bridge %q; %v", w.parked("s1"), w.a1.Hears(), w.ast.BridgeOf(callerChannel(w.harness, "c1")), w.ast.Actions())
+		}
+		w.a1.HangUp()
+		w.settle()
+		w.assertClean()
+	})
+	t.Run("taken without a phone", func(t *testing.T) {
+		w := newParkWorld(t, twoSlots())
+		w.talking()
+		w.b1.Transfer("701")
+		w.settle()
+		before := w.parked("s1")[0]
+		w.c1.SetOnline(false)
+		w.advance(20 * time.Second)
+		if err := w.eng.RetrieveParked(t.Context(), "carol", "c1"); err != nil {
+			t.Fatal(err)
+		}
+		w.settle()
+		if after := w.parked("s1"); len(after) != 1 || !after[0].ReturnsAt.Equal(before.ReturnsAt) || w.a1.Hears() != "moh" {
+			t.Fatalf("on the slot: %+v, before %+v; the caller hears %q", after, before, w.a1.Hears())
+		}
+		w.a1.HangUp()
+		w.settle()
+		w.assertClean()
+	})
+}
+
+// waitThenNobody has the caller wait as a queue does and then finds nobody.
+type waitThenNobody struct{ waitThenAnnounce }
+
+func (waitThenNobody) Timer(c *Call, _ string) {
+	c.ReleaseHold()
+	c.GiveUp(OutcomeUnavailable, asterisk.CauseSubscriberAbsent)
+}

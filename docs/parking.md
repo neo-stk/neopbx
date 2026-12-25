@@ -72,6 +72,13 @@ When Asterisk makes no channel for that call, or the phones cannot be read, nobo
 goes back to its slot, the caller keeps the music, and the return is tried again ten seconds later (#2995). The same
 goes for a parked call that a person takes through the API or the console.
 
+When no phone of whoever it comes back to can be reached and nothing else takes it, such as voicemail, the call stays on
+its slot (#3014): the caller keeps the music, the slot's lamp and the lists show it as parked, and it comes back every
+minute. A phone that is there again by then rings. Ten minutes after its time was first up the call ends. A server
+restart in between changes nothing. This holds for a return destination that reaches nobody as well. Once a phone rang,
+it is a call nobody answered. A phone app that sleeps and gets a push counts as asked, since the server can't tell
+whether it rang. A person without a phone who takes a parked call through the API leaves it on its slot with its time.
+
 ### Across a restart
 
 A call parked when the server restarts or updates stays on its slot (#2016). The parked party

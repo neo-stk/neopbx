@@ -1506,7 +1506,8 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 	}
 	c.dropWaits()
 	c.closeSegment(string(outcome))
-	if a := c.offSlot; a != nil && a.back(c, outcome) {
+	slot := c.offSlot
+	if slot != nil && slot.back(c, outcome) {
 		return
 	}
 	if c.Rebound(outcome) {
@@ -1524,6 +1525,9 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 			c.Enter(next)
 			return
 		}
+	}
+	if slot != nil && slot.stays(c, outcome) {
+		return
 	}
 	if c.giveUpWithTone(outcome) {
 		c.refusalTone = true
