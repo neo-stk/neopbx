@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -263,8 +264,8 @@ func (s *Service) ServePhone(w http.ResponseWriter, r *http.Request, req PhoneRe
 		s.audit(ctx, AuditEvent{Action: "provisioning.address_locked", Address: req.Address,
 			Details: map[string]any{"minutes": int(s.Guard.Lockout / time.Minute)}})
 	}
-	f := Fetch{At: s.now().UTC(), MAC: o.mac, Address: req.Address, UserAgent: truncate(req.UserAgent, 256),
-		File: truncate(req.File, 128), Status: o.status, Reason: o.reason, Secure: req.Secure, Certificate: o.cert, Result: "refused",
+	f := Fetch{At: s.now().UTC(), MAC: o.mac, Address: req.Address, UserAgent: cleantext.Cut(req.UserAgent, 256),
+		File: cleantext.Cut(req.File, 128), Status: o.status, Reason: o.reason, Secure: req.Secure, Certificate: o.cert, Result: "refused",
 		IdentityChanged: o.identityChanged}
 	if o.status == http.StatusOK {
 		f.Result = "served"
@@ -647,7 +648,7 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	if s.windowOpen(ph, req.Address) && !req.Proxied {
 		remember = addressKey(req.Address)
 	}
-	last := LastFetch{At: now.UTC(), Address: req.Address, UserAgent: truncate(req.UserAgent, 256), Firmware: o.firmware,
+	last := LastFetch{At: now.UTC(), Address: req.Address, UserAgent: cleantext.Cut(req.UserAgent, 256), Firmware: o.firmware,
 		Certified: o.cert == CertVerified}
 	switch {
 	case reason == ReasonConfig:
@@ -679,13 +680,6 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	}
 	o.status, o.reason, o.body, o.ctype = http.StatusOK, reason, body, ctype
 	return o
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }
 
 func sortedKeys[V any](m map[string]V) []string {

@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 )
 
 // A feed is a list of addresses to block that the server fetches from an
@@ -316,7 +317,7 @@ func (s *Service) FetchFeed(ctx context.Context, id int64, keep ...string) (Feed
 		}
 	}
 	if ferr != nil {
-		msg := truncate(ferr.Error(), 500)
+		msg := cleantext.Cut(ferr.Error(), 500)
 		_ = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 			if _, err := tx.Exec(ctx, `UPDATE security_feeds SET last_error = ?, fetched_at = ? WHERE id = ?`, msg, store.TimeValue(now), id); err != nil {
 				return err

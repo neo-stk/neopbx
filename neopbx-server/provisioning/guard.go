@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 )
 
 // Guard limits the requests of one address and locks an address out after
@@ -245,7 +246,7 @@ func sentCertificate(state *tls.ConnectionState) (subject, fingerprint string) {
 		}
 		return r
 	}, c.Subject.String())
-	return strings.ToValidUTF8(truncate(subject, 256), ""), certs.Fingerprint(c)
+	return cleantext.Cut(subject, 256), certs.Fingerprint(c)
 }
 
 // certificateNamesMAC looks for the MAC address in the subject's common

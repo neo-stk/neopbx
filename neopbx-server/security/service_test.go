@@ -553,3 +553,16 @@ func TestWeakPasswordsAreFlaggedUntilThePasswordChanges(t *testing.T) {
 		t.Fatal("a changed password is still listed")
 	}
 }
+
+// An event keeps what is text of a user name.
+func TestAnEventHoldsTextOnly(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s := newService(t, db, newClock(), func(set *Settings) { set.WebFailures = 1 })
+		s.HandleSignIn(ctx, "ad\x00m\xffin", "203.0.113.9", false)
+		list, _, err := ListEvents(ctx, db, EventFilter{Kind: EventKindBlocked}, 10, 0)
+		if err != nil || len(list) != 1 || list[0].Username != "admin" || !s.Check("203.0.113.9").Blocked() {
+			t.Errorf("%d events %v", len(list), err)
+		}
+	})
+}

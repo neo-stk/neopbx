@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -342,7 +343,7 @@ func (s *Service) deliver(ctx context.Context, set Settings, d due) {
 // errorText is an error as the outbox shows it: one line, at most 300
 // characters.
 func errorText(err error) string {
-	t := oneLine(err.Error())
+	t := oneLine(cleantext.Cut(err.Error(), 1200))
 	if utf8.RuneCountInString(t) > 300 {
 		t = string([]rune(t)[:300])
 	}
