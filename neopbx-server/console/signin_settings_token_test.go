@@ -1,11 +1,13 @@
 package console
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/mailtest"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeldap"
 )
@@ -97,6 +99,42 @@ func TestSignInSettingsFromATokenNeedTheServerSetting(t *testing.T) {
 		}
 		if notices != 3 {
 			t.Errorf("the owner got %d notices for three changes by a token", notices)
+		}
+	})
+}
+
+// The owners are told of a change that is stored although the request then
+// fails, and of none when nothing was stored.
+func TestTheOwnersHearOfAStoredChangeWhoseAnswerFails(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, relay := mailServer(t, db)
+		owner := s.setup()
+		configureMail(t, owner, relay)
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 1 WHERE username = 'olivia'`); err != nil {
+			t.Fatal(err)
+		}
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"api_tokens_change_sign_in": true}).want(t, 200, "allow tokens")
+		script := s.client("192.0.2.146")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "provisioning",
+			"permissions": []string{"server.config"}}).want(t, 201, "token").data()["token"].(string)
+		d := s.srv.deps
+		for path, stores := range map[string]bool{"/api/settings/test-stored": true, "/api/settings/test-refused": false} {
+			d.Router.Post(path, func(w http.ResponseWriter, r *http.Request) {
+				if stores {
+					if err := db.InTx(r.Context(), func(*store.Tx) error { return nil }); err != nil {
+						t.Error(err)
+					}
+				}
+				w.WriteHeader(http.StatusInternalServerError)
+			}, d.RequirePermission("server.config"), signinsettings.Changes(d, s.srv.auth, signinsettings.AreaDirectory))
+			s.deliver()
+			before := len(relay.Mails())
+			script.do("POST", path, map[string]any{}).want(t, 500, path)
+			s.deliver()
+			if told := len(relay.Mails()) > before; told != stores {
+				t.Errorf("%s: the owner was told %v, want %v", path, told, stores)
+			}
 		}
 	})
 }

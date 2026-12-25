@@ -133,6 +133,9 @@ type change struct {
 	h        *declared
 	answered bool
 	tell     bool
+	// stored: a transaction of the request was committed since the rules
+	// were applied
+	stored atomic.Bool
 	// about is the account a change of a system role is about, for the
 	// owners' notice (About)
 	about int64
@@ -214,10 +217,12 @@ func (h *declared) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rec := &status{ResponseWriter: w}
-	h.next.ServeHTTP(rec, r)
-	if c.tell && rec.code >= 200 && rec.code < 300 {
-		// The change holds, so the owners hear of it although the caller
-		// did not wait for the answer
+	// A change that began also ends, and is told, when the caller does not
+	// wait for the answer
+	own := store.OnCommit(context.WithoutCancel(r.Context()), func() { c.stored.Store(true) })
+	h.next.ServeHTTP(rec, r.WithContext(own))
+	// The change holds although the answer that follows it may have failed
+	if c.tell && (rec.code >= 200 && rec.code < 300 || c.stored.Load()) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), noticeTimeout)
 		defer cancel()
 		notify(ctx, h.d, h.a, r, h.area)
@@ -310,6 +315,7 @@ func (c *change) apply(w http.ResponseWriter, r *http.Request, before *pbxmail.S
 	if !byToken(r) && c.h.area == AreaRoles {
 		c.tell = true
 	}
+	c.stored.Store(false)
 	c.answered = true
 	return true
 }
