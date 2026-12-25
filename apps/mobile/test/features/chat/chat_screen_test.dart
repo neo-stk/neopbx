@@ -766,6 +766,52 @@ void main() {
     await tester.pump(const Duration(seconds: 7));
   });
 
+  testWidgets('a conversation has no messages only once the server said so (#3057)', (tester) async {
+    final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repo.dispose);
+    const none = 'No messages yet. Write the first one.';
+    const loading = 'Loading messages.';
+
+    await pumpApp(
+      tester,
+      chatRepositoryFor: (_) => repo,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+
+    // Opened from the list, the conversation is known before its messages
+    repo.delay = const Duration(seconds: 3);
+    await tester.tap(find.text('Jonas Weber'));
+    await tester.pump();
+    for (var i = 0; i < 28; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text(none), findsNothing);
+      // A quick server shows no text that is gone again
+      if (i < 2) expect(find.text(loading), findsNothing);
+      if (i > 4) expect(find.text(loading), findsOneWidget);
+    }
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.text(loading), findsNothing);
+    expect(find.textContaining('Morning Clara.'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Back').first);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+
+    // An answer that never came is no empty conversation either
+    repo
+      ..delay = Duration.zero
+      ..failMessages = const ApiException(ApiFailure.network, message: 'Server unreachable.');
+    await tester.tap(find.text('Support team'));
+    await tester.pumpAndSettle();
+    expect(find.text(none), findsNothing);
+    expect(find.text('Server unreachable.'), findsOneWidget);
+    repo.failMessages = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Server unreachable.'), findsNothing);
+    expect(find.text(none), findsNothing);
+  });
+
   testWidgets('shows error state with Retry and 403 forbidden state', (tester) async {
     final repo = FakeChatRepository.fernhill(referenceNow: fixedNow)
       ..failList = const ApiException(ApiFailure.network, message: 'Server unreachable.');

@@ -289,32 +289,27 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
       return Column(
         children: [
           if (widget.showBack) _SimpleBackBar(onBack: widget.onBack),
-          Expanded(
-            child: Center(
-              child: Text(l10n.chatLoadingMessages, style: NeoText.body.copyWith(color: c.ink2)),
-            ),
-          ),
+          Expanded(child: _LoadingMessages(text: l10n.chatLoadingMessages)),
         ],
       );
     }
 
+    final loadFailed = Center(
+      child: EmptyState(
+        icon: NeoIcons.problem,
+        title: l10n.chatLoadFailed,
+        text: thread.error ?? '',
+        action: NeoButton(
+          label: l10n.chatRetry,
+          onPressed: () => ref.read(chatThreadProvider(widget.conversationId).notifier).reload(),
+        ),
+      ),
+    );
     if (thread.error != null && thread.messages.isEmpty && conv == null) {
       return Column(
         children: [
           if (widget.showBack) _SimpleBackBar(onBack: widget.onBack),
-          Expanded(
-            child: Center(
-              child: EmptyState(
-                icon: NeoIcons.problem,
-                title: l10n.chatLoadFailed,
-                text: thread.error!,
-                action: NeoButton(
-                  label: l10n.chatRetry,
-                  onPressed: () => ref.read(chatThreadProvider(widget.conversationId).notifier).reload(),
-                ),
-              ),
-            ),
-          ),
+          Expanded(child: loadFailed),
         ],
       );
     }
@@ -404,7 +399,12 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
           Expanded(
             child: Semantics(
               label: conv != null ? l10n.chatMessagesLabel(conv.title) : l10n.tabsChat,
-              child: totalEntries == 0
+              // "No messages yet" only once the server said so (#3057)
+              child: totalEntries == 0 && thread.loading
+                  ? _LoadingMessages(text: l10n.chatLoadingMessages)
+                  : totalEntries == 0 && thread.error != null
+                  ? loadFailed
+                  : totalEntries == 0
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(NeoSpace.s5),
@@ -594,6 +594,41 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
       ),
     );
   }
+}
+
+/// Says that the messages are loading, but only when that takes a moment, so
+/// opening a conversation on a quick server shows no text that is gone again.
+class _LoadingMessages extends StatefulWidget {
+  const _LoadingMessages({required this.text});
+
+  final String text;
+
+  @override
+  State<_LoadingMessages> createState() => _LoadingMessagesState();
+}
+
+class _LoadingMessagesState extends State<_LoadingMessages> {
+  bool _slow = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(milliseconds: 300), () => setState(() => _slow = true));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _slow
+      ? Center(
+          child: Text(widget.text, style: NeoText.body.copyWith(color: context.neo.ink2)),
+        )
+      : const SizedBox.expand();
 }
 
 class _SimpleBackBar extends StatelessWidget {
