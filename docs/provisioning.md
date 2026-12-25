@@ -1159,8 +1159,13 @@ What the certificate was is in the fetch log (`certificate`) and decides what th
 - Admin Home names a vendor whose authority ends within a year, or has ended, while phones of it are
   set up (`phone_maker_authority_ending`). The last to end of the authorities that sign the vendor's
   devices counts (`Vendor.ClientCAEnds`): Algo's on 2028-12-14, Snom's on 2037-12-31. A version that
-  ships the vendor's next authority clears it, whether that has the same key or a new one. The phones
-  with a certificate of the ended one then show `authority_expired` in their fetch log.
+  ships the vendor's next authority clears it, whether that has the same key or a new one, except for
+  the phones that still have a certificate of the earlier one: Admin Home names those until that one
+  ends. With each verified fetch the server keeps when the authority ends (`certificate_ends`).
+- Admin Home names the phones that get no settings since their certificate or its authority has ended
+  (`phone_certificate_ended`): the last answer was a refusal with `expired` or `authority_expired`, and
+  no file was served since. Opening the phone's window lets it in; with `require` another setting is
+  needed first. The vendor's item gives way to it while it names phones of that vendor.
 - The file of an ended authority stays when the vendor's next one comes. Without it the certificates
   it signed are `unknown`, and a phone that proved itself with one is refused.
 
