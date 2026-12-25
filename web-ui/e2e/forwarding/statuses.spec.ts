@@ -3,10 +3,12 @@
  * (e2e_user, extension 301) changes his own status, rules, exceptions and
  * schedule and puts everything back; Clara Fernhill (owner) reads the
  * list of statuses and opens extension 200, whose rules the seed set.
+ * Everything that changes Ben's status or forwarding belongs in this file.
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test e2e/forwarding
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
+import { bodyOf, nextRequest, open } from '../people/actions.ts';
 import { expectToast } from '../ringgroups/actions.ts';
 import { UI } from '../roles.ts';
 
@@ -69,6 +71,37 @@ test.describe('my status', () => {
 		await expect(page.getByText('Forwarding saved.')).toBeVisible();
 	});
 
+	test('forwards unanswered calls to the shared mailbox, and back', async ({ page }) => {
+		await open(page, '/phone/status', 'Status and forwarding');
+		const rules = page.locator('.forwarding-form');
+		await rules.getByRole('checkbox', { name: 'Same for all callers' }).first().check();
+		const noAnswer = rules.getByRole('combobox', {
+			name: 'Where calls go for When nobody answers: all callers'
+		});
+		await noAnswer.selectOption('voicemail');
+		const box = rules.getByRole('combobox', { name: 'Mailbox for When nobody answers: all callers' });
+		await expect(box.locator('option')).toContainText([
+			'Choose a mailbox',
+			'301 Ben Schulz',
+			'690 Support mailbox'
+		]);
+		await page.getByRole('button', { name: 'Save forwarding' }).click();
+		await expect(page.getByText('A rule of Available misses its extension or number.')).toBeVisible();
+		await box.selectOption({ label: '690 Support mailbox' });
+		const saved = nextRequest(page, 'PATCH', /\/forwarding$/);
+		await page.getByRole('button', { name: 'Save forwarding' }).click();
+		expect(JSON.stringify(bodyOf(await saved))).toContain('"kind":"voicemail"');
+		await expect(page.getByText('Forwarding saved.')).toBeVisible();
+
+		await page.reload();
+		await expect(noAnswer).toHaveValue('voicemail');
+		await expect(box.locator('option:checked')).toHaveText('690 Support mailbox');
+		await expectNoAxeViolations(page);
+
+		await noAnswer.selectOption('');
+		await page.getByRole('button', { name: 'Save forwarding' }).click();
+		await expect(page.getByText('Forwarding saved.')).toBeVisible();
+	});
 	test('adds an exception and a schedule time, and deletes both', async ({ page }) => {
 		await page.goto(`${UI}/status`);
 		await page.getByRole('button', { name: 'Add exception' }).click();
