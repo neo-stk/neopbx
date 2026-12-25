@@ -2258,6 +2258,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get errorCertificateExpired => 'ใบรับรองของที่อยู่นี้หมดอายุหรือยังไม่เริ่มใช้ได้ แอปจึงไม่เชื่อมต่อ';
 
   @override
+  String get errorCertificateManaged =>
+      'หากองค์กรของคุณมีหน่วยงานออกใบรับรองของตนเอง ผู้ดูแลระบบจะเพิ่มให้ NeoPBX ในการจัดการอุปกรณ์';
+
+  @override
   String get errorCertificateName => 'ใบรับรองที่ที่อยู่นี้เป็นของเซิร์ฟเวอร์อื่น แอปจึงไม่เชื่อมต่อ';
 
   @override

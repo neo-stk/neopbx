@@ -2289,6 +2289,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Zertifikat dieser Adresse ist abgelaufen oder gilt noch nicht, deshalb verbindet sich die App nicht.';
 
   @override
+  String get errorCertificateManaged =>
+      'Hat deine Organisation eine eigene Zertifizierungsstelle, trägt ihr Administrator sie in der Geräteverwaltung für NeoPBX ein.';
+
+  @override
   String get errorCertificateName =>
       'Das Zertifikat unter dieser Adresse gehört zu einem anderen Server, deshalb verbindet sich die App nicht.';
 

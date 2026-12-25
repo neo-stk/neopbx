@@ -7430,6 +7430,7 @@
       "error_certificate": "此地址的证书无效，因此应用不会连接。",
       "error_certificate_authority": "此设备不信任签发此地址证书的机构，因此应用不会连接。",
       "error_certificate_expired": "此地址的证书已过期或尚未生效，因此应用不会连接。",
+      "error_certificate_managed": "如果你的组织有自己的证书颁发机构，管理员会在设备管理中为 NeoPBX 添加它。",
       "error_certificate_name": "此地址的证书属于另一台服务器，因此应用不会连接。",
       "error_empty": "请先输入地址。",
       "error_http": "应用只通过 https 连接。",

@@ -2237,6 +2237,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get errorCertificateExpired => '이 주소의 인증서가 만료되었거나 아직 유효하지 않아 앱이 연결하지 않습니다.';
 
   @override
+  String get errorCertificateManaged => '조직에 자체 인증 기관이 있으면 관리자가 기기 관리에서 NeoPBX용으로 등록합니다.';
+
+  @override
   String get errorCertificateName => '이 주소의 인증서는 다른 서버의 것이어서 앱이 연결하지 않습니다.';
 
   @override

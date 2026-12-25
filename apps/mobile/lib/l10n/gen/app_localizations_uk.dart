@@ -2276,6 +2276,10 @@ class AppLocalizationsUk extends AppLocalizations {
       'Термін дії сертифіката цієї адреси закінчився або ще не почався, тому застосунок не під’єднується.';
 
   @override
+  String get errorCertificateManaged =>
+      'Якщо ваша організація має власний центр сертифікації, її адміністратор додає його для NeoPBX у керуванні пристроями.';
+
+  @override
   String get errorCertificateName =>
       'Сертифікат за цією адресою належить іншому серверу, тому застосунок не під’єднується.';
 

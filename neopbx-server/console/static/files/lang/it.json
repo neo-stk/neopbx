@@ -7430,6 +7430,7 @@
       "error_certificate": "Il certificato di questo indirizzo non è valido, quindi l’app non si collega.",
       "error_certificate_authority": "Questo dispositivo non considera attendibile l’autorità che ha emesso il certificato di questo indirizzo, quindi l’app non si collega.",
       "error_certificate_expired": "Il certificato di questo indirizzo è scaduto o non è ancora valido, quindi l’app non si collega.",
+      "error_certificate_managed": "Se la tua organizzazione ha una propria autorità, il suo amministratore la inserisce per NeoPBX nella gestione dei dispositivi.",
       "error_certificate_name": "Il certificato a questo indirizzo appartiene a un altro server, quindi l’app non si collega.",
       "error_empty": "Digita prima l’indirizzo.",
       "error_http": "L’app si collega solo tramite https.",

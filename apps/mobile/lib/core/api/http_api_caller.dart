@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../platform/managed_authorities.dart';
 import 'api_caller.dart';
 import 'certificate_problem.dart';
 import 'cookie_jar.dart';
@@ -14,14 +15,31 @@ import 'server_address.dart';
 /// a build without it.
 const appVersion = String.fromEnvironment('NEOPBX_VERSION', defaultValue: '0.0.1');
 
-/// An HTTP client for the app: only valid certificates (the platform's
-/// trust store decides; there is no switch to accept others), no redirects.
+/// The HTTP client for connections to a NeoPBX server, its WebSockets
+/// included, and to nothing else: only valid certificates (the platform's trust
+/// store decides, on Android together with the authorities its device
+/// management gave the app; there is no switch to accept others), no redirects.
 HttpClient secureHttpClient() {
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 15)
     ..idleTimeout = const Duration(seconds: 30)
     ..userAgent = 'NeoPBX-App/$appVersion';
-  return client..badCertificateCallback = refuseCertificate(client);
+  final refuse = refuseCertificate(client);
+  if (managedAuthorities.supported) {
+    // Asked for at every connection, so a change by the management counts from
+    // the next one on
+    client.connectionFactory = (uri, proxyHost, proxyPort) async {
+      if (proxyHost != null) return Socket.startConnect(proxyHost, proxyPort!);
+      if (!uri.isScheme('https')) return Socket.startConnect(uri.host, uri.port);
+      return SecureSocket.startConnect(
+        uri.host,
+        uri.port,
+        context: await managedAuthorities.context(),
+        onBadCertificate: (certificate) => refuse(certificate, uri.host, uri.port),
+      );
+    };
+  }
+  return client..badCertificateCallback = refuse;
 }
 
 /// The [ApiFailure.certificate] for a handshake of [client] with [host] that

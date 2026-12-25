@@ -7430,6 +7430,7 @@
       "error_certificate": "Sertifikatet for denne adressen er ikke gyldig, så appen kobler ikke til.",
       "error_certificate_authority": "Denne enheten stoler ikke på utstederen av sertifikatet for denne adressen, så appen kobler ikke til.",
       "error_certificate_expired": "Sertifikatet for denne adressen er utløpt eller ikke gyldig ennå, så appen kobler ikke til.",
+      "error_certificate_managed": "Har organisasjonen din en egen utsteder, legger administratoren den inn for NeoPBX i enhetsadministrasjonen.",
       "error_certificate_name": "Sertifikatet på denne adressen tilhører en annen server, så appen kobler ikke til.",
       "error_empty": "Skriv adressen først.",
       "error_http": "Appen kobler til bare over https.",

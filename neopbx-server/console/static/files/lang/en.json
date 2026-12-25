@@ -7430,6 +7430,7 @@
       "error_certificate": "The certificate of this address is not valid, so the app does not connect.",
       "error_certificate_authority": "This device does not trust the authority that issued the certificate of this address, so the app does not connect.",
       "error_certificate_expired": "The certificate of this address has expired or is not valid yet, so the app does not connect.",
+      "error_certificate_managed": "If your organisation has its own authority, its administrator enters it for NeoPBX in the device management.",
       "error_certificate_name": "The certificate at this address belongs to another server, so the app does not connect.",
       "error_empty": "Type the address first.",
       "error_http": "The app only connects over https.",

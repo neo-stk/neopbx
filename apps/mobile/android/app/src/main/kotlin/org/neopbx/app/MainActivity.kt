@@ -137,6 +137,7 @@ class MainActivity : FlutterFragmentActivity() {
         val voicemailAudio = RecordingAudio(appContext, RecordingAudio.VOICEMAIL_CHANNEL, ownsRoute = false)
         val installKey = InstallKey(appContext)
         val phonePlatform = PhonePlatform(appContext)
+        val managedAuthorities = ManagedAuthorities(appContext)
 
         fun attach(engine: FlutterEngine) {
             val messenger = engine.dartExecutor.binaryMessenger
@@ -149,6 +150,7 @@ class MainActivity : FlutterFragmentActivity() {
             voicemailAudio.attach(messenger)
             installKey.attach(messenger)
             phonePlatform.attach(messenger)
+            managedAuthorities.attach(messenger)
         }
 
         fun bindActivity(activity: MainActivity) {

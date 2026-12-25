@@ -7430,6 +7430,7 @@
       "error_certificate": "Certifikát této adresy není platný, proto se aplikace nepřipojí.",
       "error_certificate_authority": "Toto zařízení nedůvěřuje autoritě, která vydala certifikát této adresy, proto se aplikace nepřipojí.",
       "error_certificate_expired": "Certifikát této adresy vypršel nebo ještě neplatí, proto se aplikace nepřipojí.",
+      "error_certificate_managed": "Má-li vaše organizace vlastní autoritu, její správce ji zadá pro NeoPBX ve správě zařízení.",
       "error_certificate_name": "Certifikát na této adrese patří jinému serveru, proto se aplikace nepřipojí.",
       "error_empty": "Nejdřív zadej adresu.",
       "error_http": "Aplikace se připojuje jen přes https.",

@@ -2274,6 +2274,10 @@ class AppLocalizationsDa extends AppLocalizations {
       'Certifikatet for denne adresse er udløbet eller gælder ikke endnu, så appen forbinder ikke.';
 
   @override
+  String get errorCertificateManaged =>
+      'Har din organisation sin egen myndighed, indtaster administratoren den for NeoPBX i enhedsadministrationen.';
+
+  @override
   String get errorCertificateName => 'Certifikatet på denne adresse tilhører en anden server, så appen forbinder ikke.';
 
   @override

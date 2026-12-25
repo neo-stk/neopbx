@@ -2271,6 +2271,10 @@ class AppLocalizationsCs extends AppLocalizations {
       'Certifikát této adresy vypršel nebo ještě neplatí, proto se aplikace nepřipojí.';
 
   @override
+  String get errorCertificateManaged =>
+      'Má-li vaše organizace vlastní autoritu, její správce ji zadá pro NeoPBX ve správě zařízení.';
+
+  @override
   String get errorCertificateName => 'Certifikát na této adrese patří jinému serveru, proto se aplikace nepřipojí.';
 
   @override

@@ -665,6 +665,7 @@
   "errorAddressBlocked": "Permintaan dari alamat Anda diblokir.",
   "errorCertificateAuthority": "Perangkat ini tidak memercayai otoritas yang menerbitkan sertifikat alamat ini, jadi aplikasi tidak terhubung.",
   "errorCertificateExpired": "Sertifikat alamat ini sudah kedaluwarsa atau belum berlaku, jadi aplikasi tidak terhubung.",
+  "errorCertificateManaged": "Jika organisasi Anda punya otoritas sendiri, administratornya memasukkannya untuk NeoPBX di manajemen perangkat.",
   "errorCertificateName": "Sertifikat di alamat ini milik server lain, jadi aplikasi tidak terhubung.",
   "errorNetwork": "Tidak dapat menjangkau server. Periksa koneksi Anda dan coba lagi.",
   "errorNoPermission": "Anda tidak punya izin untuk melakukan ini. Minta bantuan administrator.",

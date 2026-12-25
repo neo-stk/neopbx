@@ -7430,6 +7430,7 @@
       "error_certificate": "Tämän osoitteen varmenne ei ole kelvollinen, joten sovellus ei muodosta yhteyttä.",
       "error_certificate_authority": "Tämä laite ei luota tämän osoitteen varmenteen myöntäjään, joten sovellus ei muodosta yhteyttä.",
       "error_certificate_expired": "Tämän osoitteen varmenne on vanhentunut tai ei ole vielä voimassa, joten sovellus ei muodosta yhteyttä.",
+      "error_certificate_managed": "Jos organisaatiollasi on oma varmenteiden myöntäjä, ylläpitäjä lisää sen NeoPBX:lle laitehallinnassa.",
       "error_certificate_name": "Tämän osoitteen varmenne kuuluu toiselle palvelimelle, joten sovellus ei muodosta yhteyttä.",
       "error_empty": "Kirjoita ensin osoite.",
       "error_http": "Sovellus muodostaa yhteyden vain https:n kautta.",

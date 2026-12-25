@@ -7430,6 +7430,7 @@
       "error_certificate": "Het certificaat van dit adres is niet geldig, dus de app maakt geen verbinding.",
       "error_certificate_authority": "Dit apparaat vertrouwt de instantie niet die het certificaat van dit adres heeft uitgegeven, dus de app maakt geen verbinding.",
       "error_certificate_expired": "Het certificaat van dit adres is verlopen of nog niet geldig, dus de app maakt geen verbinding.",
+      "error_certificate_managed": "Heeft je organisatie een eigen instantie, dan voert de beheerder die voor NeoPBX in het apparaatbeheer in.",
       "error_certificate_name": "Het certificaat op dit adres hoort bij een andere server, dus de app maakt geen verbinding.",
       "error_empty": "Typ eerst het adres.",
       "error_http": "De app maakt alleen verbinding via https.",

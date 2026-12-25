@@ -2281,6 +2281,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Certificatul acestei adrese a expirat sau nu este încă valid, așa că aplicația nu se conectează.';
 
   @override
+  String get errorCertificateManaged =>
+      'Dacă organizația ta are propria autoritate, administratorul o introduce pentru NeoPBX în gestionarea dispozitivelor.';
+
+  @override
   String get errorCertificateName =>
       'Certificatul de la această adresă aparține altui server, așa că aplicația nu se conectează.';
 

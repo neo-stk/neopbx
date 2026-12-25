@@ -665,6 +665,7 @@
   "errorAddressBlocked": "Las solicitudes desde tu dirección están bloqueadas.",
   "errorCertificateAuthority": "Este dispositivo no confía en la autoridad que emitió el certificado de esta dirección, así que la app no se conecta.",
   "errorCertificateExpired": "El certificado de esta dirección ha caducado o aún no es válido, así que la app no se conecta.",
+  "errorCertificateManaged": "Si tu organización tiene su propia autoridad, su administrador la introduce para NeoPBX en la gestión de dispositivos.",
   "errorCertificateName": "El certificado de esta dirección pertenece a otro servidor, así que la app no se conecta.",
   "errorNetwork": "No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
   "errorNoPermission": "No tiene permiso para hacer esto. Pídalo a un administrador.",

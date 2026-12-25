@@ -2277,6 +2277,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'Tämän osoitteen varmenne on vanhentunut tai ei ole vielä voimassa, joten sovellus ei muodosta yhteyttä.';
 
   @override
+  String get errorCertificateManaged =>
+      'Jos organisaatiollasi on oma varmenteiden myöntäjä, ylläpitäjä lisää sen NeoPBX:lle laitehallinnassa.';
+
+  @override
   String get errorCertificateName =>
       'Tämän osoitteen varmenne kuuluu toiselle palvelimelle, joten sovellus ei muodosta yhteyttä.';
 

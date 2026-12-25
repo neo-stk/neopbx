@@ -12,6 +12,9 @@
 - **Print on another printer** on a fax, in the console, the web caller and the apps, for everyone who reads the fax, also
   in their own fax box. It shows when the fax box may use more than one printer. On the command line:
   `neopbx fax printers` and `neopbx fax print --printer` (#3049).
+- Android app: it trusts your organisation's own certificate authority when an administrator enters it for NeoPBX in the
+  device management, as the managed configuration `certificate_authorities`. The message about a certificate the app does
+  not trust says so (#2807).
 
 ### Fixed
 - Windows Firewall no longer asks for permission in the middle of the first call, in both desktop apps (#3111).
