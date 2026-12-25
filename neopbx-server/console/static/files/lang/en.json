@@ -10737,12 +10737,15 @@
         "subject_out": "Fax to {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Ask your administrator to have it report a DKIM or SPF pass, or to turn on personal secrets.",
+        "dmarc_only_secret": "Write to your personal fax address instead. You find it in the form to send a fax.",
         "how_address": "To send a fax, write to {address} with the fax number in place of <number> and attach the document as a PDF or an image.",
         "how_subject": "To send a fax, write to {address} with the fax number as the subject and attach the document as a PDF or an image.",
         "lead": "Your mail to the fax mailbox was not sent as a fax.",
         "lead_named": "Your mail \"{subject}\" was not sent as a fax.",
         "reason": {
           "corrupt": "An attachment could not be read.",
+          "dmarc_only": "The mail server did not report enough to prove that the mail is yours.",
           "no_document": "The mail has nothing to send. Attach a PDF or an image.",
           "not_allowed": "Your account may not send faxes. It needs a fax box and an extension.",
           "number_missing": "The mail does not say which number the fax goes to.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Address of the fax mailbox",
       "mail_address_help": "Such as fax@example.com. With the number in the address, people write to fax+03023125417@example.com.",
       "mail_authserv_id": "Trusted mail server",
-      "mail_authserv_id_help": "The name your mail server writes into the Authentication-Results header of the mails it receives, such as mx.example.com. Its DMARC, DKIM and SPF results prove the sender. Empty trusts no header.",
+      "mail_authserv_id_help": "The name your mail server writes into the Authentication-Results header of the mails it receives, such as mx.example.com. A DKIM or SPF pass for the sender's domain in it proves the sender, a DMARC pass alone does not. Empty trusts no header.",
       "mail_box_title": "Mailbox",
       "mail_check": "Check the mailbox",
       "mail_check_failed": "The check did not work.",

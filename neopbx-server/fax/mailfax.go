@@ -54,6 +54,7 @@ const (
 	MailMalformed     = "malformed"
 	MailNoSender      = "no_sender"
 	MailUnproven      = "unproven"
+	MailDMARCOnly     = "dmarc_only"
 	MailAutomatic     = "automatic"
 	MailUnknownSender = "unknown_sender"
 	MailNotAllowed    = "not_allowed"
@@ -545,17 +546,22 @@ const (
 	// byConnection: SPF passed for the From domain, so the server that
 	// handed the mail over may send for it, envelope included.
 	byConnection
-	// bySignature: DKIM, or DMARC through it, passed for the From domain.
-	// A signature stays valid when the mail is sent again to another
-	// address, so it proves only the header lines it covers.
+	// bySignature: DKIM passed for the From domain. A signature stays valid
+	// when the mail is sent again to another address, so it proves only the
+	// header lines it covers.
 	bySignature
+	// dmarcOnly proves nothing here (#2567): DMARC passed, but neither of the
+	// checks it rests on is named, so nobody can say what it proved.
+	dmarcOnly
 )
 
 // serverProof reads what the receiving mail server's checks prove of the
 // domain of a mail's From address: SPF for exactly that domain, else DKIM
-// for it or DMARC for it. Only the top header written by the trusted
-// server counts: the receiving server writes its headers above every one
-// the mail came with.
+// for it. DKIM of a domain inside it, or of one it is inside, counts when
+// DMARC passed too: DMARC is what says that the two belong together. A
+// DMARC pass without either is dmarcOnly. Only the top header written by
+// the trusted server counts: the receiving server writes its headers above
+// every one the mail came with.
 //
 // With all (NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS, #2566) the trusted server's
 // headers below that one count too, one per filter, up to the first
@@ -575,6 +581,7 @@ func serverProof(servID string, all bool, m *inbound.Message) (how proof, why st
 	// By check (dmarc, dkim, spf): how many of the server's headers
 	// report it, and how many of them passed it for the From domain.
 	reported, passed := map[string]int{}, map[string]int{}
+	related := 0 // headers with a DKIM pass of a related domain
 	seen := false
 	for _, h := range m.Auth {
 		if h.ServID != servID {
@@ -585,6 +592,7 @@ func serverProof(servID string, all bool, m *inbound.Message) (how proof, why st
 		}
 		seen = true
 		here, ok := map[string]bool{}, map[string]bool{}
+		relatedHere := false
 		for _, r := range h.Results {
 			here[r.Method] = true
 			if r.Result != "pass" {
@@ -594,7 +602,14 @@ func serverProof(servID string, all bool, m *inbound.Message) (how proof, why st
 			case "dmarc":
 				ok["dmarc"] = ok["dmarc"] || r.Props["header.from"] == domain
 			case "dkim":
-				ok["dkim"] = ok["dkim"] || r.Props["header.d"] == domain || inbound.Domain(r.Props["header.i"]) == domain
+				// Some servers (Google) name the signer only in header.i, which
+				// may be a domain inside the one that signed
+				signer := r.Props["header.d"]
+				if signer == "" {
+					signer = inbound.Domain(r.Props["header.i"])
+				}
+				ok["dkim"] = ok["dkim"] || signer == domain
+				relatedHere = relatedHere || sameOrganisation(signer, domain)
 			case "spf":
 				mf := r.Props["smtp.mailfrom"]
 				ok["spf"] = ok["spf"] || mf == domain || inbound.Domain(mf) == domain
@@ -605,6 +620,9 @@ func serverProof(servID string, all bool, m *inbound.Message) (how proof, why st
 			if ok[method] {
 				passed[method]++
 			}
+		}
+		if ok["dkim"] || relatedHere {
+			related++
 		}
 		if !all {
 			break
@@ -621,10 +639,12 @@ func serverProof(servID string, all bool, m *inbound.Message) (how proof, why st
 	switch {
 	case passed["spf"] > 0:
 		return byConnection, ""
-	case passed["dkim"] > 0 || passed["dmarc"] > 0:
+	case passed["dkim"] > 0, passed["dmarc"] > 0 && related > 0 && related == reported["dkim"]:
 		return bySignature, ""
+	case passed["dmarc"] > 0:
+		return dmarcOnly, "the trusted server reports a DMARC pass, but neither an SPF nor a DKIM pass for the From domain"
 	}
-	return unproven, "the trusted server's checks passed neither SPF, DKIM nor DMARC for the From domain"
+	return unproven, "the trusted server's checks passed neither SPF nor DKIM for the From domain"
 }
 
 // signedMailAge is how old the Date of a mail proven by its signature may
@@ -806,11 +826,11 @@ type taken struct {
 	subject string
 	outcome string
 	// answer says a refusal may go back to the sender: the sender is
-	// proven and the mail is no automatic one.
+	// proven, or known and MailDMARCOnly, and the mail is no automatic one.
 	answer bool
 	faxID  int64
-	// why says which part of the proof was missing (MailUnproven), for
-	// the log only.
+	// why says which part of the proof was missing (MailUnproven,
+	// MailDMARCOnly), for the log only.
 	why string
 }
 
@@ -863,14 +883,14 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 		how = bySecret
 	} else {
 		how, t.why = serverProof(set.AuthServID, s.o.MailAllAuthHeaders, m)
-		if set.Secrets && how == unproven {
+		if set.Secrets && (how == unproven || how == dmarcOnly) {
 			t.why += "; no matching secret"
 		}
 	}
 	if how == bySignature {
 		signed, ok, why := signedAddress(set, m, s.now())
 		if !ok {
-			how, t.why = unproven, "the trusted server passed DKIM or DMARC, but "+why
+			how, t.why = unproven, "the trusted server passed DKIM, but "+why
 		} else if signed != addr {
 			addr = signed
 			number = faxNumber(set, m, addr)
@@ -882,6 +902,19 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 	}
 	if how == unproven {
 		t.outcome = MailUnproven
+		return false, s.refuse(ctx, set, t)
+	}
+	if how == dmarcOnly {
+		t.outcome = MailDMARCOnly
+		// A person whose mails were taken until now hears why they no longer
+		// are. The answer goes only where one went before: to a mail that DMARC
+		// passed and that the person signed for the fax address, once per mail.
+		if signed, ok, _ := signedAddress(set, m, s.now()); ok && acc.id != 0 && !m.Automatic {
+			t.key, t.answer = sentKey(m, faxNumber(set, m, signed), raw), true
+			if done, err := s.takenBefore(ctx, t.key); err != nil || done {
+				return false, err
+			}
+		}
 		return false, s.refuse(ctx, set, t)
 	}
 	if screen {
@@ -916,8 +949,8 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 	// send (an out-of-office reply to the fax address).
 	var n int
 	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM fax_mail_messages WHERE account_id = ? AND received_at > ?
-		AND outcome NOT IN (?, ?, ?, ?, ?)`, acc.id, store.TimeValue(s.now().Add(-time.Hour)),
-		MailUnproven, MailMalformed, MailNoSender, MailTooMany, MailAutomatic).Scan(&n); err != nil {
+		AND outcome NOT IN (?, ?, ?, ?, ?, ?)`, acc.id, store.TimeValue(s.now().Add(-time.Hour)),
+		MailUnproven, MailDMARCOnly, MailMalformed, MailNoSender, MailTooMany, MailAutomatic).Scan(&n); err != nil {
 		return false, err
 	}
 	if n >= set.MaxPerHour {
@@ -1086,12 +1119,12 @@ func (s *Service) insertTaken(ctx context.Context, q store.Querier, t taken, rep
 // server's log: they are what anyone can send, and answering them would
 // mail strangers.
 func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
+	if t.why != "" {
+		logging.Logf("fax", "mail to fax: mail from %q refused: %s (%s)", t.sender, t.outcome, t.why)
+	} else if !t.answer {
+		logging.Logf("fax", "mail to fax: mail from %q refused: %s", t.sender, t.outcome)
+	}
 	if !t.answer {
-		if t.why != "" {
-			logging.Logf("fax", "mail to fax: mail from %q refused: %s (%s)", t.sender, t.outcome, t.why)
-		} else {
-			logging.Logf("fax", "mail to fax: mail from %q refused: %s", t.sender, t.outcome)
-		}
 		return s.o.DB.InTx(ctx, func(tx *store.Tx) error { return s.insertTaken(ctx, tx, t, false) })
 	}
 	var recent int
@@ -1132,9 +1165,9 @@ func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
 	return err
 }
 
-// MailAnswered are the refusals a proven sender hears about, with the
-// codes of a number the routing refuses (engine.DecisionKind).
-var MailAnswered = []string{MailUnknownSender, MailNotAllowed, MailTooMany, MailTooLarge, MailNumberMissing, MailNoDocument,
+// MailAnswered are the refusals a sender hears about, with the codes of a
+// number the routing refuses (engine.DecisionKind).
+var MailAnswered = []string{MailDMARCOnly, MailUnknownSender, MailNotAllowed, MailTooMany, MailTooLarge, MailNumberMissing, MailNoDocument,
 	MailUnsupported, MailTooManyPages, MailCorrupt, MailPDFOff, MailRecipient, "barred", "blocked", "refused", "no_route", "unknown_number"}
 
 // MailErrors are the refusals of the routes of mail to fax and the errors
@@ -1145,7 +1178,7 @@ var MailErrors = []*Problem{ErrMailSettingsInvalid, ErrMailProofRequired, ErrMai
 // MailReasonKey is the language key of a refusal's reason.
 func MailReasonKey(code string) string {
 	switch code {
-	case MailUnknownSender, MailNotAllowed, MailTooMany, MailTooLarge, MailNumberMissing, MailNoDocument, MailUnsupported,
+	case MailDMARCOnly, MailUnknownSender, MailNotAllowed, MailTooMany, MailTooLarge, MailNumberMissing, MailNoDocument, MailUnsupported,
 		MailTooManyPages, MailCorrupt, MailPDFOff:
 		return "server.mail.fax_mail_refused.reason." + code
 	}
@@ -1162,6 +1195,13 @@ func (s *Service) refusalMail(set MailSettings, t taken) (mail.Mail, error) {
 	how := s.t(lang, "server.mail.fax_mail_refused.how_address", i18n.Vars{"address": PersonalAddress(set, "")})
 	if set.NumberIn == NumberInSubject {
 		how = s.t(lang, "server.mail.fax_mail_refused.how_subject", i18n.Vars{"address": PersonalAddress(set, "")})
+	}
+	if t.outcome == MailDMARCOnly {
+		// How to write the number does not help here: what proves the mail does
+		how = s.t(lang, "server.mail.fax_mail_refused.dmarc_only_admin", nil)
+		if set.Secrets {
+			how = s.t(lang, "server.mail.fax_mail_refused.dmarc_only_secret", nil)
+		}
 	}
 	reason := s.t(lang, MailReasonKey(t.outcome), nil)
 	c := brandmail.Content{Lang: lang, RTL: rtl(lang), Heading: subject, Paragraphs: []string{lead, reason, how}, Preheader: reason,

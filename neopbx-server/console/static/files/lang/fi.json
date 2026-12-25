@@ -10737,12 +10737,15 @@
         "subject_out": "Faksi numeroon {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Pyydä ylläpitäjää huolehtimaan, että palvelin ilmoittaa hyväksytyn DKIM- tai SPF-tuloksen, tai ottamaan henkilökohtaiset salaisuudet käyttöön.",
+        "dmarc_only_secret": "Kirjoita sen sijaan omaan faksiosoitteeseesi. Löydät sen faksin lähetyslomakkeesta.",
         "how_address": "Lähetä faksi kirjoittamalla osoitteeseen {address} niin, että faksinumero on kohdan <number> paikalla, ja liitä asiakirja PDF:nä tai kuvana.",
         "how_subject": "Lähetä faksi kirjoittamalla osoitteeseen {address} niin, että faksinumero on aiheena, ja liitä asiakirja PDF:nä tai kuvana.",
         "lead": "Faksipostilaatikkoon lähettämääsi sähköpostia ei lähetetty faksina.",
         "lead_named": "Sähköpostiasi \"{subject}\" ei lähetetty faksina.",
         "reason": {
           "corrupt": "Liitettä ei voitu lukea.",
+          "dmarc_only": "Sähköpostipalvelin ei ilmoittanut tarpeeksi todistaakseen, että viesti on sinulta.",
           "no_document": "Sähköpostissa ei ole mitään lähetettävää. Liitä PDF tai kuva.",
           "not_allowed": "Tilisi ei saa lähettää fakseja. Se tarvitsee faksilaatikon ja alanumeron.",
           "number_missing": "Sähköpostista ei käy ilmi, mihin numeroon faksi lähtee.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Faksipostilaatikon osoite",
       "mail_address_help": "Esimerkiksi fax@example.com. Kun numero on osoitteessa, kirjoitetaan osoitteeseen fax+03023125417@example.com.",
       "mail_authserv_id": "Luotettu sähköpostipalvelin",
-      "mail_authserv_id_help": "Nimi, jonka sähköpostipalvelimesi kirjoittaa vastaanottamiensa viestien Authentication-Results-otsakkeeseen, esimerkiksi mx.example.com. Sen DMARC-, DKIM- ja SPF-tulokset todentavat lähettäjän. Tyhjä ei luota mihinkään otsakkeeseen.",
+      "mail_authserv_id_help": "Nimi, jonka sähköpostipalvelimesi kirjoittaa vastaanottamiensa viestien Authentication-Results-otsakkeeseen, esimerkiksi mx.example.com. Lähettäjän verkkotunnuksen hyväksytty DKIM tai SPF todentaa lähettäjän, pelkkä hyväksytty DMARC ei. Tyhjä ei luota mihinkään otsakkeeseen.",
       "mail_box_title": "Postilaatikko",
       "mail_check": "Tarkista postilaatikko",
       "mail_check_failed": "Tarkistus ei onnistunut.",

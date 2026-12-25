@@ -10737,12 +10737,15 @@
         "subject_out": "{to} numarasına faks"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Yöneticinden sunucunun geçerli bir DKIM veya SPF sonucu bildirmesini sağlamasını ya da kişisel gizli anahtarları açmasını iste.",
+        "dmarc_only_secret": "Bunun yerine kişisel faks adresine yaz. Adresi faks gönderme formunda bulursun.",
         "how_address": "Faks göndermek için {address} adresine, <number> yerine faks numarasıyla yaz ve belgeyi PDF ya da görsel olarak ekle.",
         "how_subject": "Faks göndermek için {address} adresine, konu olarak faks numarasıyla yaz ve belgeyi PDF ya da görsel olarak ekle.",
         "lead": "Faks posta kutusuna gönderdiğin e-posta faks olarak gönderilmedi.",
         "lead_named": "\"{subject}\" konulu e-postan faks olarak gönderilmedi.",
         "reason": {
           "corrupt": "Bir ek okunamadı.",
+          "dmarc_only": "Posta sunucusu, e-postanın senden geldiğini kanıtlamaya yetecek kadar bilgi bildirmedi.",
           "no_document": "E-postada gönderilecek bir şey yok. Bir PDF ya da görsel ekle.",
           "not_allowed": "Hesabın faks gönderemez. Bir faks kutusu ve bir dahili numara gerekir.",
           "number_missing": "E-posta, faksın hangi numaraya gideceğini söylemiyor.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Faks posta kutusunun adresi",
       "mail_address_help": "Örneğin fax@example.com. Numara adresteyse fax+03023125417@example.com adresine yazılır.",
       "mail_authserv_id": "Güvenilen posta sunucusu",
-      "mail_authserv_id_help": "Posta sunucunun aldığı e-postaların Authentication-Results başlığına yazdığı ad, örneğin mx.example.com. Onun DMARC, DKIM ve SPF sonuçları göndereni kanıtlar. Boş bırakılırsa hiçbir başlığa güvenilmez.",
+      "mail_authserv_id_help": "Posta sunucunun aldığı e-postaların Authentication-Results başlığına yazdığı ad, örneğin mx.example.com. Gönderenin alan adı için geçerli bir DKIM veya SPF sonucu göndereni kanıtlar, tek başına geçerli bir DMARC kanıtlamaz. Boş bırakılırsa hiçbir başlığa güvenilmez.",
       "mail_box_title": "Posta kutusu",
       "mail_check": "Posta kutusunu denetle",
       "mail_check_failed": "Denetim olmadı.",

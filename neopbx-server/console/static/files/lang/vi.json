@@ -10737,12 +10737,15 @@
         "subject_out": "Fax tới {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Hãy nhờ quản trị viên cho máy chủ báo kết quả DKIM hoặc SPF đạt, hoặc bật bí mật cá nhân.",
+        "dmarc_only_secret": "Thay vào đó, hãy gửi tới địa chỉ fax cá nhân của bạn. Bạn thấy địa chỉ này trong biểu mẫu gửi fax.",
         "how_address": "Để gửi fax, hãy viết tới {address} với số fax thay cho <number> và đính kèm tài liệu dạng PDF hoặc hình ảnh.",
         "how_subject": "Để gửi fax, hãy viết tới {address} với số fax làm tiêu đề và đính kèm tài liệu dạng PDF hoặc hình ảnh.",
         "lead": "Email bạn gửi tới hộp thư fax chưa được gửi dưới dạng fax.",
         "lead_named": "Email \"{subject}\" của bạn chưa được gửi dưới dạng fax.",
         "reason": {
           "corrupt": "Không đọc được một tệp đính kèm.",
+          "dmarc_only": "Máy chủ email không báo đủ thông tin để chứng minh email là của bạn.",
           "no_document": "Email không có gì để gửi. Hãy đính kèm PDF hoặc hình ảnh.",
           "not_allowed": "Tài khoản của bạn không được gửi fax. Cần có hộp fax và số máy lẻ.",
           "number_missing": "Email không cho biết fax gửi tới số nào.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Địa chỉ hộp thư fax",
       "mail_address_help": "Ví dụ fax@example.com. Khi số nằm trong địa chỉ, mọi người viết tới fax+03023125417@example.com.",
       "mail_authserv_id": "Máy chủ email tin cậy",
-      "mail_authserv_id_help": "Tên mà máy chủ email của bạn ghi vào tiêu đề Authentication-Results của các email nhận được, ví dụ mx.example.com. Kết quả DMARC, DKIM và SPF của nó chứng minh người gửi. Để trống thì không tin tiêu đề nào.",
+      "mail_authserv_id_help": "Tên mà máy chủ email của bạn ghi vào tiêu đề Authentication-Results của các email nhận được, ví dụ mx.example.com. Kết quả DKIM hoặc SPF đạt cho tên miền của người gửi chứng minh người gửi, chỉ riêng DMARC đạt thì không. Để trống thì không tin tiêu đề nào.",
       "mail_box_title": "Hộp thư",
       "mail_check": "Kiểm tra hộp thư",
       "mail_check_failed": "Kiểm tra không thành công.",

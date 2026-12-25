@@ -10738,12 +10738,15 @@
         "subject_out": "Fax pro {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Požádejte správce, aby server hlásil úspěšný výsledek DKIM nebo SPF, nebo aby zapnul osobní tajemství.",
+        "dmarc_only_secret": "Napište místo toho na svou osobní faxovou adresu. Najdete ji ve formuláři pro odeslání faxu.",
         "how_address": "Fax odešlete tak, že napíšete na {address} s faxovým číslem místo <number> a přiložíte dokument jako PDF nebo obrázek.",
         "how_subject": "Fax odešlete tak, že napíšete na {address} s faxovým číslem jako předmětem a přiložíte dokument jako PDF nebo obrázek.",
         "lead": "Váš e-mail do faxové schránky nebyl odeslán jako fax.",
         "lead_named": "Váš e-mail „{subject}“ nebyl odeslán jako fax.",
         "reason": {
           "corrupt": "Přílohu se nepodařilo přečíst.",
+          "dmarc_only": "Poštovní server nenahlásil dost na to, aby bylo prokázáno, že je e-mail od vás.",
           "no_document": "E-mail neobsahuje nic k odeslání. Přiložte PDF nebo obrázek.",
           "not_allowed": "Váš účet nesmí odesílat faxy. Potřebuje faxovou schránku a linku.",
           "number_missing": "E-mail neuvádí, na jaké číslo má fax jít.",
@@ -11619,7 +11622,7 @@
       "mail_address": "Adresa faxové schránky",
       "mail_address_help": "Například fax@example.com. S číslem v adrese se píše na fax+03023125417@example.com.",
       "mail_authserv_id": "Důvěryhodný poštovní server",
-      "mail_authserv_id_help": "Název, který váš poštovní server zapisuje do hlavičky Authentication-Results přijatých e-mailů, například mx.example.com. Jeho výsledky DMARC, DKIM a SPF prokazují odesílatele. Prázdné nedůvěřuje žádné hlavičce.",
+      "mail_authserv_id_help": "Název, který váš poštovní server zapisuje do hlavičky Authentication-Results přijatých e-mailů, například mx.example.com. Úspěšný výsledek DKIM nebo SPF pro doménu odesílatele prokazuje odesílatele, samotný úspěšný DMARC ne. Prázdné nedůvěřuje žádné hlavičce.",
       "mail_box_title": "Poštovní schránka",
       "mail_check": "Zkontrolovat schránku",
       "mail_check_failed": "Kontrola se nezdařila.",

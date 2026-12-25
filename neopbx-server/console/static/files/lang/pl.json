@@ -10739,12 +10739,15 @@
         "subject_out": "Faks do {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Poproś administratora, aby serwer zgłaszał pozytywny wynik DKIM lub SPF, albo aby włączył osobiste sekrety.",
+        "dmarc_only_secret": "Napisz zamiast tego na swój osobisty adres faksowy. Znajdziesz go w formularzu wysyłania faksu.",
         "how_address": "Aby wysłać faks, napisz na {address} z numerem faksu w miejscu <number> i załącz dokument jako PDF lub obraz.",
         "how_subject": "Aby wysłać faks, napisz na {address} z numerem faksu jako tematem i załącz dokument jako PDF lub obraz.",
         "lead": "Twój e-mail do skrzynki faksowej nie został wysłany jako faks.",
         "lead_named": "Twój e-mail „{subject}” nie został wysłany jako faks.",
         "reason": {
           "corrupt": "Nie udało się odczytać załącznika.",
+          "dmarc_only": "Serwer poczty nie zgłosił wystarczająco dużo, aby potwierdzić, że e-mail jest od Ciebie.",
           "no_document": "E-mail nie zawiera nic do wysłania. Załącz PDF lub obraz.",
           "not_allowed": "Twoje konto nie może wysyłać faksów. Potrzebuje skrzynki faksowej i numeru wewnętrznego.",
           "number_missing": "E-mail nie mówi, na jaki numer ma iść faks.",
@@ -11620,7 +11623,7 @@
       "mail_address": "Adres skrzynki faksowej",
       "mail_address_help": "Na przykład fax@example.com. Z numerem w adresie pisze się na fax+03023125417@example.com.",
       "mail_authserv_id": "Zaufany serwer poczty",
-      "mail_authserv_id_help": "Nazwa, którą Twój serwer poczty wpisuje w nagłówek Authentication-Results odbieranych e-maili, na przykład mx.example.com. Jego wyniki DMARC, DKIM i SPF potwierdzają nadawcę. Puste nie ufa żadnemu nagłówkowi.",
+      "mail_authserv_id_help": "Nazwa, którą Twój serwer poczty wpisuje w nagłówek Authentication-Results odbieranych e-maili, na przykład mx.example.com. Pozytywny wynik DKIM lub SPF dla domeny nadawcy potwierdza nadawcę, sam pozytywny wynik DMARC nie. Puste nie ufa żadnemu nagłówkowi.",
       "mail_box_title": "Skrzynka pocztowa",
       "mail_check": "Sprawdź skrzynkę",
       "mail_check_failed": "Sprawdzenie się nie udało.",

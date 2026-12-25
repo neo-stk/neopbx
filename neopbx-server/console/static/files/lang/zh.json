@@ -10737,12 +10737,15 @@
         "subject_out": "发往 {to} 的传真"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "请管理员让该服务器报告 DKIM 或 SPF 通过，或启用个人密钥。",
+        "dmarc_only_secret": "请改为发送到你的个人传真地址。可在发送传真的表单中找到。",
         "how_address": "要发送传真，请写信到 {address}，把 <number> 换成传真号码，并以 PDF 或图片附上文档。",
         "how_subject": "要发送传真，请写信到 {address}，以传真号码作为主题，并以 PDF 或图片附上文档。",
         "lead": "你发送到传真邮箱的邮件未作为传真发送。",
         "lead_named": "你的邮件“{subject}”未作为传真发送。",
         "reason": {
           "corrupt": "无法读取某个附件。",
+          "dmarc_only": "邮件服务器报告的信息不足以证明该邮件是你发送的。",
           "no_document": "邮件中没有可发送的内容。请附上 PDF 或图片。",
           "not_allowed": "你的账户不能发送传真。需要传真箱和分机。",
           "number_missing": "邮件没有说明传真发往哪个号码。",
@@ -11618,7 +11621,7 @@
       "mail_address": "传真邮箱地址",
       "mail_address_help": "例如 fax@example.com。号码写在地址中时，写信到 fax+03023125417@example.com。",
       "mail_authserv_id": "受信任的邮件服务器",
-      "mail_authserv_id_help": "你的邮件服务器写入所收邮件 Authentication-Results 头的名称，例如 mx.example.com。它的 DMARC、DKIM 和 SPF 结果用于证明发件人。留空则不信任任何邮件头。",
+      "mail_authserv_id_help": "你的邮件服务器写入所收邮件 Authentication-Results 头的名称，例如 mx.example.com。其中发件人域名的 DKIM 或 SPF 通过即可证明发件人，仅 DMARC 通过则不能。留空则不信任任何邮件头。",
       "mail_box_title": "邮箱",
       "mail_check": "检查邮箱",
       "mail_check_failed": "检查未成功。",

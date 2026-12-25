@@ -10737,12 +10737,15 @@
         "subject_out": "Fax a {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Pide a tu administrador que el servidor informe un resultado DKIM o SPF correcto, o que active los secretos personales.",
+        "dmarc_only_secret": "Escribe en su lugar a tu dirección de fax personal. La encuentras en el formulario para enviar un fax.",
         "how_address": "Para enviar un fax, escribe a {address} con el número de fax en lugar de <number> y adjunta el documento como PDF o imagen.",
         "how_subject": "Para enviar un fax, escribe a {address} con el número de fax como asunto y adjunta el documento como PDF o imagen.",
         "lead": "Tu correo al buzón de fax no se envió como fax.",
         "lead_named": "Tu correo «{subject}» no se envió como fax.",
         "reason": {
           "corrupt": "No se pudo leer un adjunto.",
+          "dmarc_only": "El servidor de correo no informó lo suficiente para probar que el correo es tuyo.",
           "no_document": "El correo no tiene nada que enviar. Adjunta un PDF o una imagen.",
           "not_allowed": "Tu cuenta no puede enviar faxes. Necesita un buzón de fax y una extensión.",
           "number_missing": "El correo no dice a qué número va el fax.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Dirección del buzón de fax",
       "mail_address_help": "Por ejemplo fax@example.com. Con el número en la dirección, se escribe a fax+03023125417@example.com.",
       "mail_authserv_id": "Servidor de correo de confianza",
-      "mail_authserv_id_help": "El nombre que tu servidor de correo escribe en la cabecera Authentication-Results de los correos que recibe, por ejemplo mx.example.com. Sus resultados de DMARC, DKIM y SPF prueban el remitente. Vacío no confía en ninguna cabecera.",
+      "mail_authserv_id_help": "El nombre que tu servidor de correo escribe en la cabecera Authentication-Results de los correos que recibe, por ejemplo mx.example.com. Un resultado DKIM o SPF correcto para el dominio del remitente prueba el remitente; un DMARC correcto por sí solo no. Vacío no confía en ninguna cabecera.",
       "mail_box_title": "Buzón de correo",
       "mail_check": "Comprobar el buzón",
       "mail_check_failed": "La comprobación no funcionó.",

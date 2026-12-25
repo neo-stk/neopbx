@@ -10737,12 +10737,15 @@
         "subject_out": "Fax an {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Bitte deine Administration, dass er ein bestandenes DKIM oder SPF meldet oder dass sie persönliche Geheimnisse einschaltet.",
+        "dmarc_only_secret": "Schreib stattdessen an deine persönliche Faxadresse. Du findest sie im Formular zum Faxsenden.",
         "how_address": "Für ein Fax schreibst du an {address}, mit der Faxnummer statt <number>, und hängst das Dokument als PDF oder Bild an.",
         "how_subject": "Für ein Fax schreibst du an {address}, mit der Faxnummer als Betreff, und hängst das Dokument als PDF oder Bild an.",
         "lead": "Deine Mail an das Faxpostfach wurde nicht als Fax gesendet.",
         "lead_named": "Deine Mail „{subject}“ wurde nicht als Fax gesendet.",
         "reason": {
           "corrupt": "Ein Anhang konnte nicht gelesen werden.",
+          "dmarc_only": "Der Mailserver hat nicht genug gemeldet, um nachzuweisen, dass die Mail von dir ist.",
           "no_document": "Die Mail enthält nichts zum Senden. Häng ein PDF oder ein Bild an.",
           "not_allowed": "Dein Konto darf keine Faxe senden. Es braucht ein Faxpostfach und eine Nebenstelle.",
           "number_missing": "Die Mail sagt nicht, an welche Nummer das Fax geht.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Adresse des Faxpostfachs",
       "mail_address_help": "Zum Beispiel fax@example.com. Steht die Nummer in der Adresse, schreiben Personen an fax+03023125417@example.com.",
       "mail_authserv_id": "Vertrauenswürdiger Mailserver",
-      "mail_authserv_id_help": "Der Name, den dein Mailserver in den Header Authentication-Results der empfangenen Mails schreibt, zum Beispiel mx.example.com. Seine Ergebnisse für DMARC, DKIM und SPF weisen den Absender nach. Leer vertraut keinem Header.",
+      "mail_authserv_id_help": "Der Name, den dein Mailserver in den Header Authentication-Results der empfangenen Mails schreibt, zum Beispiel mx.example.com. Ein bestandenes DKIM oder SPF für die Domain des Absenders in diesem Header weist den Absender nach, ein bestandenes DMARC allein nicht. Leer vertraut keinem Header.",
       "mail_box_title": "Postfach",
       "mail_check": "Postfach prüfen",
       "mail_check_failed": "Die Prüfung hat nicht geklappt.",

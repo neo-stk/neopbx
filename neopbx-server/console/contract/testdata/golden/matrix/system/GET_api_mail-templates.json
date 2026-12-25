@@ -153,7 +153,7 @@
        },
        {
         "changed": 0,
-        "keys": 15,
+        "keys": 18,
         "name": "fax_mail_refused",
         "subject": "Your mail was not sent as a fax"
        },

@@ -10737,12 +10737,15 @@
         "subject_out": "Fax a {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Chiedi al tuo amministratore di far riportare al server un esito DKIM o SPF positivo, o di attivare i segreti personali.",
+        "dmarc_only_secret": "Scrivi invece al tuo indirizzo fax personale. Lo trovi nel modulo per inviare un fax.",
         "how_address": "Per inviare un fax, scrivi a {address} con il numero di fax al posto di <number> e allega il documento come PDF o immagine.",
         "how_subject": "Per inviare un fax, scrivi a {address} con il numero di fax come oggetto e allega il documento come PDF o immagine.",
         "lead": "La tua mail alla casella fax non è stata inviata come fax.",
         "lead_named": "La tua mail «{subject}» non è stata inviata come fax.",
         "reason": {
           "corrupt": "Non è stato possibile leggere un allegato.",
+          "dmarc_only": "Il server di posta non ha riportato abbastanza per dimostrare che la mail è tua.",
           "no_document": "La mail non ha nulla da inviare. Allega un PDF o un'immagine.",
           "not_allowed": "Il tuo account non può inviare fax. Gli servono una casella fax e un interno.",
           "number_missing": "La mail non dice a quale numero va il fax.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Indirizzo della casella fax",
       "mail_address_help": "Per esempio fax@example.com. Con il numero nell'indirizzo, si scrive a fax+03023125417@example.com.",
       "mail_authserv_id": "Server di posta fidato",
-      "mail_authserv_id_help": "Il nome che il tuo server di posta scrive nell'intestazione Authentication-Results delle mail ricevute, per esempio mx.example.com. I suoi risultati DMARC, DKIM e SPF dimostrano il mittente. Vuoto non si fida di nessuna intestazione.",
+      "mail_authserv_id_help": "Il nome che il tuo server di posta scrive nell'intestazione Authentication-Results delle mail ricevute, per esempio mx.example.com. Un esito DKIM o SPF positivo per il dominio del mittente dimostra il mittente, un esito DMARC positivo da solo no. Vuoto non si fida di nessuna intestazione.",
       "mail_box_title": "Casella di posta",
       "mail_check": "Controlla la casella",
       "mail_check_failed": "Il controllo non ha funzionato.",

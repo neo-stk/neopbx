@@ -10737,12 +10737,15 @@
         "subject_out": "Faks ke {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Minta administrator agar server melaporkan hasil DKIM atau SPF yang lulus, atau mengaktifkan rahasia pribadi.",
+        "dmarc_only_secret": "Tulislah ke alamat faks pribadi Anda. Anda menemukannya di formulir kirim faks.",
         "how_address": "Untuk mengirim faks, tulis ke {address} dengan nomor faks menggantikan <number> dan lampirkan dokumen sebagai PDF atau gambar.",
         "how_subject": "Untuk mengirim faks, tulis ke {address} dengan nomor faks sebagai subjek dan lampirkan dokumen sebagai PDF atau gambar.",
         "lead": "Email Anda ke kotak surat faks tidak dikirim sebagai faks.",
         "lead_named": "Email Anda \"{subject}\" tidak dikirim sebagai faks.",
         "reason": {
           "corrupt": "Ada lampiran yang tidak dapat dibaca.",
+          "dmarc_only": "Server email tidak melaporkan cukup bukti bahwa email itu dari Anda.",
           "no_document": "Email tidak berisi apa pun untuk dikirim. Lampirkan PDF atau gambar.",
           "not_allowed": "Akun Anda tidak boleh mengirim faks. Akun memerlukan kotak faks dan ekstensi.",
           "number_missing": "Email tidak menyebutkan nomor tujuan faks.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Alamat kotak surat faks",
       "mail_address_help": "Misalnya fax@example.com. Jika nomor ada di alamat, orang menulis ke fax+03023125417@example.com.",
       "mail_authserv_id": "Server email tepercaya",
-      "mail_authserv_id_help": "Nama yang ditulis server email Anda di header Authentication-Results pada email yang diterimanya, misalnya mx.example.com. Hasil DMARC, DKIM, dan SPF-nya membuktikan pengirim. Kosong berarti tidak memercayai header apa pun.",
+      "mail_authserv_id_help": "Nama yang ditulis server email Anda di header Authentication-Results pada email yang diterimanya, misalnya mx.example.com. Hasil DKIM atau SPF yang lulus untuk domain pengirim membuktikan pengirim, DMARC yang lulus saja tidak. Kosong berarti tidak memercayai header apa pun.",
       "mail_box_title": "Kotak surat",
       "mail_check": "Periksa kotak surat",
       "mail_check_failed": "Pemeriksaan tidak berhasil.",

@@ -1235,8 +1235,12 @@ A mail becomes a fax only when all of this holds, in this order:
 
 1. It has one sender in `From`, and the mail is proven to come from that address's domain:
    - the receiving mail server's checks: the top `Authentication-Results` header written by the
-     trusted server (`authserv_id`) says `dmarc=pass` for the From domain, or `dkim=pass` with
-     `header.d` equal to it, or `spf=pass` with `smtp.mailfrom` in it. Headers of other servers
+     trusted server (`authserv_id`) says `dkim=pass` with `header.d` equal to the From domain, or
+     `spf=pass` with `smtp.mailfrom` in it. With `dmarc=pass` for the From domain in the same header,
+     `header.d` may also be a domain inside it or one it is inside (`mail.example.com` for
+     `example.com`). A header that names the signer only in `header.i`, as Google's does, is read by
+     that. A `dmarc=pass` without such a DKIM or SPF pass proves nothing
+     ([below](#a-mail-server-that-reports-only-dmarc)). Headers of other servers
      and every header below the trusted server's top one are ignored, since the receiving server
      writes its header above the ones a mail arrives with. The mail server must write that header
      on every mail and remove ones with its own name that a mail arrives with (RFC 8601).
@@ -1253,8 +1257,7 @@ A mail becomes a fax only when all of this holds, in this order:
    A From line alone proves nothing. Turning the mailbox on needs at least one of the two.
 
    A signature proves only the header lines it covers, since a signed mail stays valid when it is
-   sent again to another address. So when DKIM (or DMARC without an SPF pass) is the only proof,
-   the mail must also show that the person wrote it to the fax address:
+   sent again to another address. So when DKIM is the only proof, the mail must also show that the person wrote it to the fax address:
    - every DKIM signature of the From domain (the same domain, or one inside the other) covers the
      Date and Message-ID lines and the To or Cc line with the fax address, and the Subject when
      the number is there; each of these lines is in the mail once, and no signature covers only
@@ -1272,6 +1275,8 @@ A mail becomes a fax only when all of this holds, in this order:
      send a fax in the name of any person of it: every mailbox of the domain, and for SPF every
      server the domain's SPF record allows, shared mail services included. Trust the checks only
      for domains whose mail you run or trust.
+   - Below a shared host that is not on the public suffix list, everybody counts as related to everybody
+     else there, since DMARC says so. A person with an address at such a host needs the personal secret.
    - A signed mail sent again goes to the number the person signed, once, within the 29 days of
      its Date, and to no other number.
    - The secret proves the mail on its own, whatever the server's checks say. It is in the To line
@@ -1294,9 +1299,25 @@ A mail becomes a fax only when all of this holds, in this order:
    mails, such as an out-of-office reply that anyone can have sent to the fax address.
 
 Mails that fail 1 or 2 are only logged by the server: anyone can send them, and an answer would mail
-strangers or start a loop. Every later refusal is answered by mail, in the person's language (the
+strangers or start a loop. The one exception is a mail with only a DMARC pass that shows, as described
+above, that the person wrote it to the fax address, from the address of an account: its sender is told
+once what helps. A mail refused because the fax address is only in Bcc, or in no signed line, is not
+answered, since whoever has a signed mail of a person could cause such answers. Every later refusal is answered by mail, in the person's language (the
 server's default for an unknown address), at most once an hour per sender, with the reason in a
-sentence and how to send a fax. An answer goes only to an address that passed the proof.
+sentence and how to send a fax. Except for that one, an answer goes only to an address that passed the proof.
+
+#### A mail server that reports only DMARC
+
+A DMARC pass says that DKIM or SPF passed for the domain, but not which one, and a signature needs the
+checks above while SPF does not. So the server wants to see the pass itself, next to DMARC's. The
+log says so for each refused mail: "reports a DMARC pass, but neither an SPF nor a DKIM pass". Any one
+of these helps:
+
+- Have the last mail filter write every result into one header, DKIM and SPF next to DMARC.
+- When DKIM, SPF and DMARC are separate filters that write one header each, such as OpenDKIM and
+  OpenDMARC, set `NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS=on`, under the conditions above.
+- Turn on **Personal secrets prove senders** (`secrets`). Each person then writes to their own
+  address, and the checks of the mail server no longer matter for them.
 
 ### What is sent
 
@@ -1337,7 +1358,7 @@ set aside: marked read, not deleted, with an entry in the server's log, and the 
 is `fax_mail_skipped`. Mark it unread to have it tried again. A mail whose header alone is larger
 than that limit is set aside the same way at once, and the reading goes on. A refused mail's log
 line says which part of the proof was missing: no header of the trusted server, no check that
-passed, the trusted server's headers disagreeing, or the line a signature did not cover.
+passed, only a DMARC pass, the trusted server's headers disagreeing, or the line a signature did not cover.
 
 Deleting removes only the mails the reading took when the mail server offers UIDPLUS (RFC 4315) or
 is IMAP4rev2 (`UID EXPUNGE`). Without it IMAP has only `EXPUNGE`, which removes every mail of the

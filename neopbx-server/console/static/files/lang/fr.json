@@ -10737,12 +10737,15 @@
         "subject_out": "Fax à {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Demandez à votre administrateur que le serveur signale un résultat DKIM ou SPF réussi, ou d'activer les secrets personnels.",
+        "dmarc_only_secret": "Écrivez plutôt à votre adresse de fax personnelle. Vous la trouvez dans le formulaire d'envoi de fax.",
         "how_address": "Pour envoyer un fax, écrivez à {address} avec le numéro de fax à la place de <number> et joignez le document en PDF ou en image.",
         "how_subject": "Pour envoyer un fax, écrivez à {address} avec le numéro de fax comme objet et joignez le document en PDF ou en image.",
         "lead": "Votre mail à la boîte de fax n'a pas été envoyé comme fax.",
         "lead_named": "Votre mail « {subject} » n'a pas été envoyé comme fax.",
         "reason": {
           "corrupt": "Une pièce jointe n'a pas pu être lue.",
+          "dmarc_only": "Le serveur de mail n'a pas signalé assez d'éléments pour prouver que le mail vient de vous.",
           "no_document": "Le mail n'a rien à envoyer. Joignez un PDF ou une image.",
           "not_allowed": "Votre compte ne peut pas envoyer de fax. Il lui faut une boîte de fax et un poste.",
           "number_missing": "Le mail n'indique pas à quel numéro envoyer le fax.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Adresse de la boîte de fax",
       "mail_address_help": "Par exemple fax@example.com. Avec le numéro dans l'adresse, on écrit à fax+03023125417@example.com.",
       "mail_authserv_id": "Serveur de mail de confiance",
-      "mail_authserv_id_help": "Le nom que votre serveur de mail écrit dans l'en-tête Authentication-Results des mails reçus, par exemple mx.example.com. Ses résultats DMARC, DKIM et SPF prouvent l'expéditeur. Vide ne fait confiance à aucun en-tête.",
+      "mail_authserv_id_help": "Le nom que votre serveur de mail écrit dans l'en-tête Authentication-Results des mails reçus, par exemple mx.example.com. Un résultat DKIM ou SPF réussi pour le domaine de l'expéditeur y prouve l'expéditeur, un DMARC réussi seul ne suffit pas. Vide ne fait confiance à aucun en-tête.",
       "mail_box_title": "Boîte mail",
       "mail_check": "Vérifier la boîte",
       "mail_check_failed": "La vérification n'a pas fonctionné.",

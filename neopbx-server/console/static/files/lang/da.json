@@ -10737,12 +10737,15 @@
         "subject_out": "Fax til {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Bed din administrator om, at serveren melder et bestået DKIM eller SPF, eller om at slå personlige hemmeligheder til.",
+        "dmarc_only_secret": "Skriv i stedet til din personlige faxadresse. Du finder den i formularen til at sende en fax.",
         "how_address": "Skriv til {address} for at sende en fax, med faxnummeret i stedet for <number>, og vedhæft dokumentet som PDF eller billede.",
         "how_subject": "Skriv til {address} for at sende en fax, med faxnummeret som emne, og vedhæft dokumentet som PDF eller billede.",
         "lead": "Din mail til faxpostkassen blev ikke sendt som fax.",
         "lead_named": "Din mail \"{subject}\" blev ikke sendt som fax.",
         "reason": {
           "corrupt": "En vedhæftning kunne ikke læses.",
+          "dmarc_only": "Mailserveren meldte ikke nok til at bevise, at mailen er din.",
           "no_document": "Mailen har intet at sende. Vedhæft en PDF eller et billede.",
           "not_allowed": "Din konto må ikke sende fax. Den skal have en faxboks og et lokalnummer.",
           "number_missing": "Mailen siger ikke, hvilket nummer faxen skal til.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Faxpostkassens adresse",
       "mail_address_help": "For eksempel fax@example.com. Med nummeret i adressen skriver man til fax+03023125417@example.com.",
       "mail_authserv_id": "Betroet mailserver",
-      "mail_authserv_id_help": "Det navn, din mailserver skriver i headeren Authentication-Results på de mails, den modtager, for eksempel mx.example.com. Dens resultater for DMARC, DKIM og SPF beviser afsenderen. Tom stoler ikke på nogen header.",
+      "mail_authserv_id_help": "Det navn, din mailserver skriver i headeren Authentication-Results på de mails, den modtager, for eksempel mx.example.com. Et bestået DKIM eller SPF for afsenderens domæne beviser afsenderen, et bestået DMARC alene gør ikke. Tom stoler ikke på nogen header.",
       "mail_box_title": "Postkasse",
       "mail_check": "Tjek postkassen",
       "mail_check_failed": "Tjekket virkede ikke.",
