@@ -158,7 +158,8 @@
 
 	async function loadForwarding(p: Person) {
 		forwarding = null;
-		if (!p.extension || !(can('status.edit') || can('forwarding.edit') || can('extension.view') || self)) return;
+		if (!p.extension || !(can('status.edit') || can('forwarding.edit') || can('extension.view') || self))
+			return;
 		try {
 			forwarding = await getForwarding(p.extension.id);
 		} catch {
@@ -1173,7 +1174,12 @@
 		{/if}
 
 		{#if !self}
-			<InvitationsSection user={p.user} canEdit={canEditAccount} canInvite={canManageSignIn} {inviteRequest} />
+			<InvitationsSection
+				user={p.user}
+				canEdit={canEditAccount}
+				canInvite={canManageSignIn}
+				{inviteRequest}
+			/>
 		{/if}
 
 		<AccessSection user={p.user} {departments} {self} onchanged={() => void load()} />
