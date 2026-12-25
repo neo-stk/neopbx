@@ -502,6 +502,16 @@ func TestAWaitingSummaryIsCheckedAgain(t *testing.T) {
 		}
 		run(func(want string) string { return want }, 3)
 
+		all := wait
+		wait = []struct{ what, source, id, want string }{all[2]}
+		e.exec(`ALTER TABLE sites RENAME TO sites_away`)
+		if err := e.svc.RequestSummary(e.ctx, wait[0].source, wait[0].id, "1"); err == nil {
+			t.Error("a message: a summary was queued without the countries read")
+		}
+		run(func(string) string { return SummaryFailed }, 0)
+		e.exec(`ALTER TABLE sites_away RENAME TO sites`)
+		wait = all
+
 		e.exec(`ALTER TABLE calls RENAME TO calls_away`)
 		defer e.exec(`ALTER TABLE calls_away RENAME TO calls`)
 		for _, w := range wait[:3] {
