@@ -404,6 +404,49 @@ func TestTheLogoutTimeLogsThePhoneOutOnceADay(t *testing.T) {
 	}
 }
 
+// A phone whose logout fails keeps no other phone logged in, and the phone
+// system hears of those that were logged out.
+func TestTheAutomaticLogoutGoesOnAfterAPhoneItFailsFor(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.share(f.desk, "18:00")
+		f.share(f.desk2, "18:00")
+		f.allow(f.alice, "4711")
+		f.allow(f.bob, "4712")
+		f.tx(func(tx *store.Tx) error { _, err := f.s.Login(f.ctx, tx, f.desk, f.alice); return err })
+		f.tx(func(tx *store.Tx) error { _, err := f.s.Login(f.ctx, tx, f.desk2, f.bob); return err })
+		changes := 0
+		f.calls.OnChange(func() { changes++ })
+		exec := func(q string) {
+			t.Helper()
+			if _, err := db.Exec(f.ctx, q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if db.Dialect() == store.Postgres {
+			exec(`CREATE FUNCTION refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'write refused'; END; $$`)
+		}
+		refused, other := f.deskID, f.desk2ID
+		for range 2 {
+			exec(`CREATE TRIGGER refuse_change BEFORE UPDATE ON hotdesk_devices FOR EACH ROW WHEN (OLD.device_id = ` + refused + `) ` +
+				db.Pick(`BEGIN SELECT RAISE(ABORT, 'write refused'); END`, `EXECUTE FUNCTION refuse_change()`))
+			changes = 0
+			n, err := f.s.AutoLogout(f.ctx, time.Now().Add(48*time.Hour))
+			if err == nil || !strings.Contains(err.Error(), "shared phone "+refused) || n != 1 || changes != 1 {
+				t.Errorf("logged out %d with %d changes told, %v", n, changes, err)
+			}
+			if got := f.s.LoggedIn(f.ctx, other); got != "" {
+				t.Errorf("phone %s is still logged in as %s", other, got)
+			}
+			exec(`DROP TRIGGER refuse_change` + db.Pick("", " ON hotdesk_devices"))
+			// The same with the other phone, whichever comes first
+			f.tx(func(tx *store.Tx) error { _, err := f.s.Login(f.ctx, tx, mustID(other), f.bob); return err })
+			refused, other = other, refused
+			f.tx(func(tx *store.Tx) error { _, err := f.s.Login(f.ctx, tx, mustID(other), f.alice); return err })
+		}
+	})
+}
+
 // The dial code is a row of the feature code table: a code that would hide
 // another there is refused, "" switches it off, and the engine's directory
 // follows the table.
