@@ -344,6 +344,36 @@ func TestARefusedPickupLooksTheSameWhetherOrNotItRings(t *testing.T) {
 	o.assertClean()
 }
 
+// In multi-company mode a pickup at an extension of another company ends
+// like one at an unknown number, unless the rule lets the caller pick up
+// there.
+func TestAPickupAtAnotherCompanysExtensionEndsLikeAtAnUnknownNumber(t *testing.T) {
+	allowed := false
+	o := newPickupOffice(t, func(c *Config) {
+		c.Routing = StaticRouting{R: &Routing{MultiCompany: true,
+			Departments:     map[Ref]string{{Kind: DestinationExtension, ID: "bob"}: "d1", {Kind: DestinationExtension, ID: "erik"}: "d2"},
+			DepartmentKinds: map[DestinationKind]bool{DestinationExtension: true}}}
+		c.Pickup.Allowed = func(context.Context, Extension, Extension) bool { return allowed }
+	})
+	o.e1.Dial("*20*202")
+	o.settle()
+	o.e1.Dial("*20*999")
+	o.settle()
+	for i, dialled := range []string{"*20*202", "*20*999"} {
+		rec := o.call([]string{"c1", "c2"}[i])
+		if rec.Outcome != OutcomeNothingToPickUp || rec.Cause != asterisk.CauseUnallocated || rec.To != (Party{Number: dialled}) {
+			t.Errorf("%s: %s %v to %+v", dialled, rec.Outcome, rec.Cause, rec.To)
+		}
+	}
+	allowed = true
+	o.e1.Dial("*20*202")
+	o.settle()
+	if rec := o.call("c3"); rec.Outcome != OutcomeNothingToPickUp || rec.To.Name != "Bob" || rec.To.Number != "*20*202" {
+		t.Errorf("allowed there: %s to %+v", rec.Outcome, rec.To)
+	}
+	o.assertClean()
+}
+
 // A pickup code is matched by its start, but never takes an emergency
 // number that starts like it: #31#112 is an emergency call also with the
 // pickup code #3.
