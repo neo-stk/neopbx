@@ -5,6 +5,8 @@
   --np-bg); and a compact Quiet composer at the bottom. A chat a queue
   offers the reader shows Take and Decline. A website visitor's
   conversation (channel "web") shows who the visitor is from the actions.
+  Whoever draws it keys it by the open chat: the draft and a file that
+  arrives late belong to the chat they were made in.
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
@@ -176,13 +178,6 @@
 	let uploading = $state(false);
 	let sendError = $state('');
 	let fileInput = $state<HTMLInputElement | null>(null);
-
-	$effect(() => {
-		void c?.id;
-		draft = '';
-		attached = [];
-		sendError = '';
-	});
 
 	const canSend = $derived(
 		Boolean(c?.can.write) && !sending && !uploading && (draft.trim().length > 0 || attached.length > 0)

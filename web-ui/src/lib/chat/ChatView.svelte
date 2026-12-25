@@ -33,6 +33,7 @@
 	import ConversationHeader from './ConversationHeader.svelte';
 	import BusyWidgets from '#lib/livechat/BusyWidgets.svelte';
 	import ConversationList from './ConversationList.svelte';
+	import { ChatDraft } from './draft.svelte.ts';
 	import { acceptOf, conversationTitle, SHOW_KEY } from './logic.ts';
 	import MembersSheet from './MembersSheet.svelte';
 	import NewConversationSheet from './NewConversationSheet.svelte';
@@ -78,6 +79,15 @@
 	let quickReplies = $state.raw<ChatQuickReply[]>([]);
 	let accept = $state('');
 	let prefs = $state.raw<ChatPreferences | null>(null);
+
+	// What is being written, by conversation. Only looked up, never drawn from
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const drafts = new Map<string, ChatDraft>();
+	function draftOf(id: string): ChatDraft {
+		const d = drafts.get(id) ?? new ChatDraft();
+		drafts.set(id, d);
+		return d;
+	}
 
 	const shows = $derived<Show[]>(
 		agent ? ['', 'team', 'external', 'waiting', 'mine', 'closed'] : ['', 'team']
@@ -232,20 +242,23 @@
 		aria-label={chat.current ? undefined : t('chat.no_conversation')}
 	>
 		{#if chat.current}
-			<ConversationHeader
-				conversation={chat.current}
-				{me}
-				back={() => open(null)}
-				onchange={(c) => chat.replace(c)}
-				ongone={() => {
-					void chat.loadList(t('chat.load_failed'));
-					open(null);
-				}}
-				onmembers={() => (membersOf = chat.current)}
-				ontransfer={() => (transferOf = chat.current)}
-				archived={prefs?.team_chats_archived ?? false}
-			/>
-			<Thread {chat} {me} {accept} {quickReplies} />
+			<!-- Nothing begun in one conversation goes on in the next -->
+			{#key chat.current.id}
+				<ConversationHeader
+					conversation={chat.current}
+					{me}
+					back={() => open(null)}
+					onchange={(c) => chat.replace(c)}
+					ongone={() => {
+						void chat.loadList(t('chat.load_failed'));
+						open(null);
+					}}
+					onmembers={() => (membersOf = chat.current)}
+					ontransfer={() => (transferOf = chat.current)}
+					archived={prefs?.team_chats_archived ?? false}
+				/>
+				<Thread {chat} {me} {accept} {quickReplies} draft={draftOf(chat.current.id)} />
+			{/key}
 		{:else if selected && chat.threadError}
 			<Notice tone="danger" class="pick" message={chat.threadError} />
 		{:else}
