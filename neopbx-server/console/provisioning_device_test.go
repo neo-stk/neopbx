@@ -298,6 +298,7 @@ func TestAPhoneThatGetsASIPLoginNeedsAStepUpFromSessions(t *testing.T) {
 
 		refused("another device", owner.do("PATCH", "/api/phones/"+id, map[string]any{"device_id": other}))
 		refused("the window", owner.do("POST", "/api/phones/"+id+"/provisioning/window", nil))
+		refused("the redirect service", owner.do("POST", "/api/phones/"+id+"/redirect", nil))
 		owner.do("PATCH", "/api/phones/"+id, map[string]any{"device_id": desk, "keys": []map[string]any{}}).
 			want(t, 200, "the same device and other keys need no step-up")
 		script.do("PATCH", "/api/phones/"+id, map[string]any{"device_id": other}).want(t, 200, "a token moves the phone")

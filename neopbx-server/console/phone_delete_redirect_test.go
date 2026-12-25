@@ -174,3 +174,34 @@ func TestARefusedRedirectLeavesNothingAtTheService(t *testing.T) {
 		}
 	})
 }
+
+// A phone at a redirect service takes a step-up for another MAC address, as
+// the redirect itself does. One at no service takes the change as any other.
+func TestANewMACOfARedirectedPhoneTakesAStepUp(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		fake := provisioning.NewFakeRedirector()
+		server := newServerWith(t, db, nil, func(options *Options) {
+			options.PhoneRedirector = func(context.Context, string) (provisioning.Redirector, error) { return fake, nil }
+		})
+		owner := server.setup()
+		device, _ := storeDevice(t, owner, defaultDepartment(t, owner), "201")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example"}).want(t, 200, "settings")
+		path := "/api/phones/" + owner.do("POST", "/api/phones", map[string]any{"mac": "001565aabb02", "model": "yealink-t54w", "device_id": device}).
+			want(t, 201, "phone").data()["id"].(string)
+		fresh := server.login("olivia", ownerPassword, "192.0.2.62")
+		fresh.do("PATCH", path, map[string]any{"mac": "001565aabb03"}).want(t, 200, "a phone at no service")
+		owner.do("POST", path+"/redirect", nil).want(t, 200, "redirect")
+		if a := fresh.do("PATCH", path, map[string]any{"mac": "001565aabb04"}); a.status != 403 || a.code() != "step_up_required" || fake.URL("001565aabb04") != "" {
+			t.Errorf("without a step-up: %d %s, the service has %q", a.status, a.raw, fake.URL("001565aabb04"))
+		}
+		if got := owner.do("GET", path, nil).want(t, 200, "phone").data(); got["mac"] != "00:15:65:aa:bb:03" || fake.URL("001565aabb03") == "" {
+			t.Errorf("the phone changed: %v", got["mac"])
+		}
+		fresh.stepUp(ownerPassword)
+		fresh.do("PATCH", path, map[string]any{"mac": "001565aabb04"}).want(t, 200, "after a step-up")
+		if fake.URL("001565aabb04") == "" || fake.URL("001565aabb03") != "" {
+			t.Error("the service did not follow the phone")
+		}
+	})
+}

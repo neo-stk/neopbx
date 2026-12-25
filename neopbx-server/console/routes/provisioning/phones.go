@@ -704,6 +704,16 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if ph.MAC != before.MAC && !h.mayHandOut(w, r, ph.Devices()...) || ph.DeviceID != before.DeviceID && !h.mayHandOut(w, r, ph.DeviceID) {
 		return
 	}
+	// A redirected phone's new MAC address goes to the service
+	// (syncRedirect), with the checks of POST .../redirect
+	if ph.MAC != before.MAC && ph.Redirect != "" {
+		if !h.steppedUp(w, r) {
+			return
+		}
+		if _, ok := h.countLogins(w, r, ph, siplogins.PhoneWindow); !ok {
+			return
+		}
+	}
 	// A DECT base's handsets share its department: the base cannot move
 	// to a device of another department, or to none, while it has any. A
 	// handset whose own extension moved away does not stop other changes

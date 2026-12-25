@@ -19360,7 +19360,7 @@
         "operationId": "updatePhone",
         "tags": ["phones"],
         "summary": "Change a desk phone",
-        "description": "Members left out keep their value. Moving the phone to another device gives it a new URL, gives the old device a new SIP password (the phone still holds the old one) and needs a step-up from a browser session (403 `step_up_required`, #579); the new device's login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). The errors of POST /api/phones, and 404 `phone_not_found`. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
+        "description": "Members left out keep their value. Moving the phone to another device gives it a new URL, gives the old device a new SIP password (the phone still holds the old one) and needs a step-up from a browser session (403 `step_up_required`, #579); the new device's login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). Another MAC address of a phone at a redirect service needs the step-up and counts like POST /api/phones/{id}/redirect. The errors of POST /api/phones, and 404 `phone_not_found`. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -19943,7 +19943,7 @@
         "operationId": "redirectPhone",
         "tags": ["phones"],
         "summary": "Point the phone here through its vendor's redirect service",
-        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window, which counts like POST /api/phones/{id}/provisioning/window (429 `password_reveal_limited`, decision P98). 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
+        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window, which counts like POST /api/phones/{id}/provisioning/window (429 `password_reveal_limited`, decision P98) and needs a step-up from a browser session as it does (403 `step_up_required`). 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },

@@ -2,7 +2,11 @@
  "id": "phones/redirect-without-account",
  "request": {
   "method": "POST",
-  "path": "/api/phones/{phone}/redirect"
+  "path": "/api/phones/{phone}/redirect",
+  "notes": [
+   "header Authorization: Bearer {secret:phones_token}",
+   "no cookies"
+  ]
  },
  "answers": [
   {
