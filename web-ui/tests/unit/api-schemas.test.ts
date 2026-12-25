@@ -933,6 +933,9 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'EmergencyRoute',
 		'EmergencyCaller',
 		'EmergencySiteCallerID',
+		'EmergencyLocation',
+		'EmergencyPlace',
+		'EmergencyPlaces',
 		'CountryPlanPage'
 	],
 	'calls.ts': [

@@ -136,6 +136,8 @@
 		call_limit: string;
 		inbound: boolean;
 		outbound: boolean;
+		/** Sends the caller's place with emergency calls; a line over UDP cannot */
+		emergency_location: boolean;
 		default_destination: Destination | null;
 		/** Where a line made by hand reads the called number: '' (request, then P-Called-Party-ID or To), to, called_party */
 		called_from: string;
@@ -175,6 +177,7 @@
 			call_limit: tr.call_limit ? String(tr.call_limit) : '',
 			inbound: tr.inbound,
 			outbound: tr.outbound,
+			emergency_location: tr.emergency_location,
 			default_destination: tr.default_destination,
 			called_from: tr.settings ? calledFrom(tr.settings) : ''
 		};
@@ -198,6 +201,7 @@
 			call_limit: 0,
 			inbound: true,
 			outbound: true,
+			emergency_location: false,
 			default_destination: null
 		} as unknown as Trunk),
 		validate: (v) => {
@@ -234,6 +238,8 @@
 			if (Number(v.call_limit || 0) !== tr.call_limit) body.call_limit = Number(v.call_limit || 0);
 			if (v.inbound !== before.inbound) body.inbound = v.inbound;
 			if (v.outbound !== before.outbound) body.outbound = v.outbound;
+			const location = v.emergency_location && v.transport !== 'udp';
+			if (location !== before.emergency_location) body.emergency_location = location;
 			const dest = (d: Destination | null) => (d ? `${d.kind}:${d.id}` : '');
 			if (dest(v.default_destination) !== dest(before.default_destination))
 				body.default_destination = v.default_destination;
@@ -982,6 +988,25 @@
 								bind:checked={form.values.outbound}
 							/>
 						</span>
+					</div>
+					<div class="row">
+						<span class="label"
+							>{t('server.emergency_notice.title')}<span class="hint"
+								>{t(
+									form.values.transport === 'udp'
+										? 'trunks.emergency_location_udp'
+										: 'trunks.emergency_location_hint'
+								)}</span
+							></span
+						>
+						<Checkbox
+							label={t('trunks.emergency_location_send')}
+							disabled={!canEdit || form.values.transport === 'udp'}
+							bind:checked={
+								() => form.values.emergency_location && form.values.transport !== 'udp',
+								(on) => (form.values.emergency_location = on)
+							}
+						/>
 					</div>
 					{#if generic}
 						<div class="row">

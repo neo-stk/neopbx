@@ -88,7 +88,7 @@ func TestRegistrationAndContactLinesAreRead(t *testing.T) {
 
 // scriptControl answers "pjsip show registrations" from a script, one
 // answer per look (the last one stays), and counts the sign-ins sent. It
-// says it is the build in version, NeoPBX's level 13 when empty; failLooks
+// says it is the build in version, NeoPBX's level 14 when empty; failLooks
 // looks fail before the script goes on, and a send fails while failSend
 // is set.
 type scriptControl struct {

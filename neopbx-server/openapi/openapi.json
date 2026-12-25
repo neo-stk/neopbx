@@ -83596,6 +83596,41 @@
         },
         "description": "A street address needs a city and a country, in the United States also the state and the ZIP code."
       },
+      "EmergencyPlace": {
+        "type": "object",
+        "required": ["id", "name", "location", "people", "addresses"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The site's id, or main for the phones at no site."
+          },
+          "name": {
+            "type": "string",
+            "description": "The site's name, empty for the main office."
+          },
+          "location": { "$ref": "#/components/schemas/EmergencyLocation" },
+          "people": {
+            "type": "array",
+            "description": "Who is called and gets a message in the app when somebody there dials an emergency number.",
+            "items": {
+              "type": "object",
+              "required": ["extension_id", "number", "name"],
+              "additionalProperties": false,
+              "properties": {
+                "extension_id": { "type": "string" },
+                "number": { "type": "string" },
+                "name": { "type": "string" }
+              }
+            }
+          },
+          "addresses": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Mail addresses that get a mail about it."
+          }
+        }
+      },
       "EmergencyPlaces": {
         "type": "object",
         "required": ["places", "phones"],
@@ -83604,41 +83639,7 @@
           "places": {
             "type": "array",
             "description": "The main office first, then every site.",
-            "items": {
-              "type": "object",
-              "required": ["id", "name", "location", "people", "addresses"],
-              "additionalProperties": false,
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "description": "The site's id, or main for the phones at no site."
-                },
-                "name": {
-                  "type": "string",
-                  "description": "The site's name, empty for the main office."
-                },
-                "location": { "$ref": "#/components/schemas/EmergencyLocation" },
-                "people": {
-                  "type": "array",
-                  "description": "Who is called and gets a message in the app when somebody there dials an emergency number.",
-                  "items": {
-                    "type": "object",
-                    "required": ["extension_id", "number", "name"],
-                    "additionalProperties": false,
-                    "properties": {
-                      "extension_id": { "type": "string" },
-                      "number": { "type": "string" },
-                      "name": { "type": "string" }
-                    }
-                  }
-                },
-                "addresses": {
-                  "type": "array",
-                  "items": { "type": "string" },
-                  "description": "Mail addresses that get a mail about it."
-                }
-              }
-            }
+            "items": { "$ref": "#/components/schemas/EmergencyPlace" }
           },
           "phones": {
             "type": "array",
