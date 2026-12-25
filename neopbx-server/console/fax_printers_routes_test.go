@@ -185,7 +185,12 @@ func TestAComputerWithAFaxThatNeverComesBack(t *testing.T) {
 		if got := read(look); got["elsewhere"] != nil {
 			t.Errorf("a read-only token is offered %v", got)
 		}
-		// The one that has the fax is not among the others
+		// The one that has the fax is not among the others, nor is another one of
+		// its computer, which has no problem noted
+		if _, err := db.Exec(t.Context(), `INSERT INTO fax_printers (name, department_id, host, port, path, computer_id, computer_name, system_name, account_id, seen_at, created_at, updated_at)
+			SELECT 'Hall', department_id, '', 0, '', computer_id, computer_name, 'hall', account_id, seen_at, created_at, updated_at FROM fax_printers WHERE name = 'Upstairs'`); err != nil {
+			t.Fatal(err)
+		}
 		if got := w.tina.do("GET", "/api/faxes/"+w.salesFax+"/printers", nil).want(t, 200, "the others").items(); len(got) != 1 || got[0].(map[string]any)["name"] != "Office" {
 			t.Errorf("the other printers are %v", got)
 		}

@@ -268,7 +268,7 @@ func (h *handlers) otherPrinters(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := fax.OtherPrinters(r.Context(), h.d.Store, f, b)
+	list, err := h.s.OtherPrinters(r.Context(), f, b)
 	if err != nil {
 		routeutil.Internal(w, r, "list other printers", err)
 		return

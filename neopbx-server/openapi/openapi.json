@@ -55441,7 +55441,7 @@
           "fax"
         ],
         "summary": "List the printers a fax can go to instead",
-        "description": "The printers a fax can be printed on now instead of its box's, by name, for `printer_id` of POST /api/faxes/{id}/print. Who may read the fax sees them. Only those the box may use, without the ones in trouble and the one that has the fax already. 404 `fax_not_found`.",
+        "description": "The printers a fax can be printed on now instead of its box's, by name, for `printer_id` of POST /api/faxes/{id}/print. Who may read the fax sees them. Only those the box may use, without the ones in trouble, those of a computer that is off and the one that has the fax already. 404 `fax_not_found`.",
         "security": [
           {
             "session": []

@@ -39,6 +39,7 @@
 	let moreOpen = $state(false);
 	let moreButton = $state<HTMLElement | null>(null);
 	let printerOpen = $state(false);
+	let printerButton = $state<HTMLElement | null>(null);
 	let forwardOpen = $state(false);
 	let forwardTo = $state('');
 	let forwarding = $state(false);
@@ -157,7 +158,9 @@
 				>{t(f.print ? 'fax.print.again' : 'fax.print.action')}</Btn
 			>
 		{:else if f.print?.elsewhere}
-			<Btn glyph="print" haspopup onclick={() => (printerOpen = true)}>{t('fax.print.elsewhere')}</Btn>
+			<Btn glyph="print" haspopup bind:element={printerButton} onclick={() => (printerOpen = true)}
+				>{t('fax.print.elsewhere')}</Btn
+			>
 		{/if}
 		<span class="apart">
 			<Btn
@@ -217,7 +220,7 @@
 </section>
 
 {#if printerOpen}
-	<FaxPrinterSheet fax={f} anchor={moreButton} onclose={() => (printerOpen = false)} />
+	<FaxPrinterSheet fax={f} anchor={printerButton ?? moreButton} onclose={() => (printerOpen = false)} />
 {/if}
 
 <Sheet

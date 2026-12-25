@@ -217,9 +217,10 @@ type PrinterChoice struct {
 }
 
 // OtherPrinters are the printers a fax can be printed on now instead: those its
-// box may use, without the ones in trouble and the one that has the fax or
-// would print it anyway.
-func OtherPrinters(ctx context.Context, q store.Querier, f Fax, b Box) ([]PrinterChoice, error) {
+// box may use, without the ones in trouble or on a computer that is off and the
+// one that has the fax or would print it anyway.
+func (s *Service) OtherPrinters(ctx context.Context, f Fax, b Box) ([]PrinterChoice, error) {
+	q := s.o.DB
 	var has sql.NullInt64
 	err := q.QueryRow(ctx, `SELECT printer_id FROM fax_prints WHERE fax_id = ? AND state IN ('waiting', 'sending', 'printing') ORDER BY id DESC LIMIT 1`, f.ID).Scan(&has)
 	if err != nil && !isNoRows(err) {
@@ -234,7 +235,9 @@ func OtherPrinters(ctx context.Context, q store.Querier, f Fax, b Box) ([]Printe
 	}
 	out := []PrinterChoice{}
 	for _, p := range all {
-		if p.Problem == "" && (!has.Valid || p.ID != has.Int64) {
+		// A computer without a fax to print has no problem noted while it is off
+		off := p.computerID != "" && s.now().Sub(p.SeenAt.Time) > computerAway
+		if p.Problem == "" && !off && (!has.Valid || p.ID != has.Int64) {
 			out = append(out, PrinterChoice{ID: p.ID, Name: p.Name})
 		}
 	}
