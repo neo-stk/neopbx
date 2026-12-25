@@ -10,6 +10,7 @@
 import * as v from 'valibot';
 import { link } from '#lib/nav.ts';
 import { Ok, api, wrapped } from './client.ts';
+import { allItems } from './pages.ts';
 import { pageOf } from './users.ts';
 
 export const RecordingParty = v.object({ number: v.string(), name: v.string(), extension_id: v.string() });
@@ -299,12 +300,10 @@ export function deleteRule(id: string): Promise<unknown> {
 }
 
 /** Every trunk the account may see, for the rule sheet */
-export async function allTrunks(signal?: AbortSignal): Promise<TrunkChoice[]> {
-	const page = await api(wrapped(TrunkChoicePage), '/api/trunks', {
-		query: { limit: 500, offset: 0 },
-		signal
-	});
-	return page.items;
+export function allTrunks(signal?: AbortSignal): Promise<TrunkChoice[]> {
+	return allItems((limit, offset) =>
+		api(wrapped(TrunkChoicePage), '/api/trunks', { query: { limit, offset }, signal })
+	);
 }
 
 // A live call.

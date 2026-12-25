@@ -16,8 +16,9 @@
 		type ConferenceRoom,
 		type ConferenceSettings
 	} from '#lib/api/conferences.ts';
-	import { listDepartments } from '#lib/api/departments.ts';
+	import { allDepartments } from '#lib/api/departments.ts';
 	import { extensionChoices, type ExtensionChoice } from '#lib/api/hotdesk.ts';
+	import { allItems } from '#lib/api/pages.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
@@ -48,9 +49,9 @@
 	async function load() {
 		const gen = ++generation;
 		try {
-			const page = await listRooms({ limit: 500 });
+			const list = await allItems((limit, offset) => listRooms({ limit, offset }));
 			if (gen !== generation) return;
-			rows = page.items;
+			rows = list;
 			loadError = null;
 		} catch (err) {
 			if (gen !== generation) return;
@@ -96,8 +97,8 @@
 			() => (extensions = [])
 		);
 		if (can('department.view')) {
-			listDepartments({ limit: 200, offset: 0 }, ctrl.signal).then(
-				(page) => (departments = page.items.map((d) => ({ value: String(d.id), label: d.name }))),
+			allDepartments(ctrl.signal).then(
+				(list) => (departments = list.map((d) => ({ value: String(d.id), label: d.name }))),
 				() => (departments = [])
 			);
 		}

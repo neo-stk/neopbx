@@ -9,8 +9,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
-	import { listDepartments } from '#lib/api/departments.ts';
+	import { allDepartments } from '#lib/api/departments.ts';
 	import { extensionChoices, type ExtensionChoice } from '#lib/api/hotdesk.ts';
+	import { allItems } from '#lib/api/pages.ts';
 	import {
 		deleteSlot,
 		getParkingSettings,
@@ -69,10 +70,10 @@
 	async function load() {
 		const gen = ++generation;
 		try {
-			const page = await listSlots({ limit: 500 });
+			const list = await allItems((limit, offset) => listSlots({ limit, offset }));
 			if (gen !== generation) return;
-			slots = page.items;
-			total = page.total;
+			slots = list;
+			total = list.length;
 			loadError = null;
 		} catch (err) {
 			if (gen !== generation) return;
@@ -119,8 +120,8 @@
 			() => (extensions = [])
 		);
 		if (can('department.view')) {
-			listDepartments({ limit: 200, offset: 0 }, ctrl.signal).then(
-				(page) => (departments = page.items.map((d) => ({ value: String(d.id), label: d.name }))),
+			allDepartments(ctrl.signal).then(
+				(list) => (departments = list.map((d) => ({ value: String(d.id), label: d.name }))),
 				() => (departments = [])
 			);
 		}

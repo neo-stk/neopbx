@@ -8,6 +8,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { allItems } from './pages.ts';
 import { pageOf } from './users.ts';
 
 /** What the request may do with a box and its faxes (decision P107), from the same checks the routes run */
@@ -421,10 +422,9 @@ export function getLimits(signal?: AbortSignal): Promise<FaxLimits> {
 }
 
 export function listDetection(signal?: AbortSignal): Promise<FaxDetection[]> {
-	return api(wrapped(FaxDetectionPage), '/api/fax/detection', {
-		query: { limit: 500, offset: 0 },
-		signal
-	}).then((p) => p.items);
+	return allItems((limit, offset) =>
+		api(wrapped(FaxDetectionPage), '/api/fax/detection', { query: { limit, offset }, signal })
+	);
 }
 
 /** Lets a number take faxes; without a box the server picks it (the person's own or the department's) */
@@ -440,10 +440,9 @@ export function removeDetection(didId: string): Promise<unknown> {
 }
 
 export function listLineDetection(signal?: AbortSignal): Promise<FaxLineDetection[]> {
-	return api(wrapped(FaxLineDetectionPage), '/api/fax/detection/lines', {
-		query: { limit: 500, offset: 0 },
-		signal
-	}).then((p) => p.items);
+	return allItems((limit, offset) =>
+		api(wrapped(FaxLineDetectionPage), '/api/fax/detection/lines', { query: { limit, offset }, signal })
+	);
 }
 
 export function setLineDetection(trunkId: string, boxId: string): Promise<FaxLineDetection> {
