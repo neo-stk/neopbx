@@ -47,6 +47,13 @@ func TestASignOutDuringAnEmergencyCallLeavesTheSessionToThatCall(t *testing.T) {
 		if a := post("/api/webcaller/credentials"); a.status != 409 {
 			t.Errorf("the phone socket's credentials answer %d", a.status)
 		}
+		// Nobody sees it as a sign-in any more
+		if own, err := s.srv.Auth().Sessions().List(context.Background(), 1); err != nil || len(own) != 0 {
+			t.Errorf("the account's sessions: %+v %v", own, err)
+		}
+		if _, n, err := s.srv.Auth().Sessions().ListActive(context.Background(), "1 = 1", nil, 10, 0); err != nil || n != 0 {
+			t.Errorf("%d active sessions (%v)", n, err)
+		}
 		// Again during the call: nothing changes
 		post("/api/auth/logout").want(t, 200, "sign out twice")
 		if all, ending := rows(); all != 1 || ending != 1 {

@@ -58,33 +58,47 @@ type keptDevice struct {
 // call. An engine that cannot be asked counts as one: the next check asks
 // again.
 func (p *Proxy) staysForEmergency(ctx context.Context, deviceID string) (engine.EmergencyDevice, bool) {
+	d, ok, _ := p.askEngine(ctx, deviceID)
+	return d, ok
+}
+
+// askEngine is staysForEmergency that also says whether the engine answered.
+func (p *Proxy) askEngine(ctx context.Context, deviceID string) (d engine.EmergencyDevice, stays, answered bool) {
 	p.mu.Lock()
 	calls := p.deviceCalls
 	p.mu.Unlock()
 	if calls == nil {
-		return engine.EmergencyDevice{}, false
+		return engine.EmergencyDevice{}, false, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, askEngineTimeout)
 	defer cancel()
 	devices, err := calls.EmergencyDevices(ctx)
 	if err != nil {
 		logging.Logf("sipws", "WARN: device %s: the call engine could not say whether it is on an emergency call, so its socket stays open for now: %v", deviceID, err)
-		return engine.EmergencyDevice{OnCall: true}, true
+		return engine.EmergencyDevice{OnCall: true}, true, false
 	}
-	d, ok := devices[deviceID]
-	return d, ok
+	d, stays = devices[deviceID]
+	return d, stays, true
 }
 
 // keep reports whether a socket that is about to be closed for good stays
 // for an emergency call.
 func (p *Proxy) keep(ctx context.Context, dev Device, l *link, why int32) bool {
-	d, ok := p.staysForEmergency(ctx, dev.ID)
+	d, ok, answered := p.askEngine(ctx, dev.ID)
+	if answered && d.OnCall {
+		l.hadCall.Store(true)
+	}
 	if !ok && len(l.sip.openINVITEs()) > 0 {
 		// A call the client just placed may not be with the engine yet
 		now := p.now()
 		if l.inviteWait.CompareAndSwap(0, now.Add(inviteReaches).UnixNano()) || now.UnixNano() < l.inviteWait.Load() {
 			return true
 		}
+	}
+	if l.kept.Load() == keptSignedOut && why == keptSignedOut && !d.OnCall && !l.hadCall.Load() && p.now().Sub(p.started) < endingStart {
+		// The page of an emergency call came back after a start of the server,
+		// before the engine took the call over (mayReturn)
+		return true
 	}
 	if !ok || why == keptSignedOut && !d.OnCall {
 		p.mu.Lock()
@@ -213,6 +227,9 @@ type keptState struct {
 	// inviteWait is until when a call just placed is waited for, in
 	// nanoseconds; 0 before the first
 	inviteWait atomic.Int64
+	// hadCall: the engine said during this socket that its device is on the
+	// call it is kept for
+	hadCall atomic.Bool
 
 	dialogs sync.Mutex
 	// calls are the SIP Call-IDs of the calls the socket is kept for, and

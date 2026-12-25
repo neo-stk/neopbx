@@ -172,8 +172,8 @@ func (s *Store) Create(ctx context.Context, accountID int64, remember, mustEnrol
 		}
 		if p.MaxPerAccount > 0 {
 			// The newest MaxPerAccount stay
-			if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE account_id = ? AND id NOT IN
-				(SELECT id FROM sessions WHERE account_id = ? ORDER BY created_at DESC, id DESC LIMIT ?)`,
+			if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE account_id = ? AND ending_at IS NULL AND id NOT IN
+				(SELECT id FROM sessions WHERE account_id = ? AND ending_at IS NULL ORDER BY created_at DESC, id DESC LIMIT ?)`,
 				accountID, accountID, p.MaxPerAccount); err != nil {
 				return err
 			}
@@ -342,9 +342,10 @@ func (s *Store) DeleteAccount(ctx context.Context, q store.Querier, proof signin
 	return n, nil
 }
 
-// List lists the account's sessions, newest first.
+// List lists the account's sessions, newest first, without one that only
+// waits for the end of an emergency call: its person signed out.
 func (s *Store) List(ctx context.Context, accountID int64) ([]Session, error) {
-	rows, err := s.db.Query(ctx, `SELECT `+columns+` FROM sessions WHERE account_id = ? ORDER BY created_at DESC, id DESC`, accountID)
+	rows, err := s.db.Query(ctx, `SELECT `+columns+` FROM sessions WHERE account_id = ? AND ending_at IS NULL ORDER BY created_at DESC, id DESC`, accountID)
 	if err != nil {
 		return nil, err
 	}
@@ -361,11 +362,12 @@ func (s *Store) List(ctx context.Context, accountID int64) ([]Session, error) {
 }
 
 // ListActive lists a page of the unexpired sessions of the accounts the
-// condition picks, most recently seen first, and how many there are. The
+// condition picks, most recently seen first, and how many there are; like
+// List without those that are Ending. The
 // condition is on the accounts table named a, with its arguments, so the
 // database filters, counts and pages.
 func (s *Store) ListActive(ctx context.Context, accounts string, args []any, limit, offset int) ([]Session, int, error) {
-	where := `expires_at > ? AND account_id IN (SELECT a.id FROM accounts a WHERE ` + accounts + `)`
+	where := `expires_at > ? AND ending_at IS NULL AND account_id IN (SELECT a.id FROM accounts a WHERE ` + accounts + `)`
 	all := append([]any{store.TimeValue(s.now().UTC())}, args...)
 	var total int
 	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM sessions WHERE `+where, all...).Scan(&total); err != nil {

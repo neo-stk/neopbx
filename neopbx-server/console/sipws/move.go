@@ -624,6 +624,19 @@ func (s *sipState) openINVITEs() []string {
 	return ids
 }
 
+// placedSince reports whether the client sent an INVITE since at that has no
+// final answer yet.
+func (s *sipState) placedSince(at time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, sent := range s.fromClient {
+		if strings.HasSuffix(key, " INVITE") && !sent.Before(at) {
+			return true
+		}
+	}
+	return false
+}
+
 // pruneLocked drops requests older than SIP's timer B: their sender gave
 // them up, so one the client never answers (an OPTIONS it ignores) does
 // not keep the device in place for good.
