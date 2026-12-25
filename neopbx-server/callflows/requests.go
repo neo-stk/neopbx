@@ -201,7 +201,7 @@ func (h HTTPRequester) Do(ctx context.Context, req Request) Response {
 	if err != nil {
 		return Response{Err: err}
 	}
-	client := ssrfguard.Policy{Allowed: nets}.HTTPClient(req.Timeout)
+	client := ssrfguard.Policy{Allowed: nets, RedirectToHTTP: set.AllowHTTP}.HTTPClient(req.Timeout)
 	defer client.CloseIdleConnections()
 	if req.Host != "" {
 		// A secret bound to one host never follows a redirect elsewhere,

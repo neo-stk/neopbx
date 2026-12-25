@@ -86,6 +86,36 @@ func TestHTTPClientRefusesLoopbackAtConnectAndAfterRedirects(t *testing.T) {
 	}
 }
 
+// A request to an https address stays on https through every redirect,
+// unless http is allowed for the target.
+func TestHTTPClientStaysOnHTTPS(t *testing.T) {
+	plain := 0
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { plain++ }))
+	defer target.Close()
+	secure := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/twice" {
+			http.Redirect(w, r, "/", http.StatusFound)
+			return
+		}
+		http.Redirect(w, r, target.URL, http.StatusTemporaryRedirect)
+	}))
+	defer secure.Close()
+	for _, allowed := range []bool{false, true} {
+		c := Policy{Allowed: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, RedirectToHTTP: allowed}.HTTPClient(2 * time.Second)
+		c.Transport.(*http.Transport).TLSClientConfig = secure.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+		for _, path := range []string{"/", "/twice"} {
+			plain = 0
+			res, err := c.Get(secure.URL + path)
+			if err == nil {
+				_ = res.Body.Close()
+			}
+			if allowed && (err != nil || plain != 1) || !allowed && (!errors.Is(err, ErrBlocked) || plain != 0) {
+				t.Errorf("http allowed %v, %s: %v, %d requests over http", allowed, path, err, plain)
+			}
+		}
+	}
+}
+
 func TestCheckURLWantsHTTPSWithoutCredentials(t *testing.T) {
 	for _, s := range []string{"", "ftp://idp.example", "https://user:pw@idp.example", "https:///x", "idp.example/x", "https://idp.example/#frag"} {
 		if _, err := CheckURL(s, false); err == nil {

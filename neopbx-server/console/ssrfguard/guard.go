@@ -85,6 +85,9 @@ type Policy struct {
 	// Allowed are the networks the admin allowed for this target. An
 	// address inside one passes even when it is private or this host.
 	Allowed []netip.Prefix
+	// RedirectToHTTP lets HTTPClient follow a redirect from https to http:
+	// for a target the admin allowed http for.
+	RedirectToHTTP bool
 }
 
 // ParseNetworks reads a list of addresses and networks ("10.20.0.0/16",
@@ -190,7 +193,8 @@ const MaxRedirects = 3
 
 // HTTPClient is a client whose every connection goes through Dialer. It
 // uses no proxy (a proxy would connect for it), follows at most
-// MaxRedirects redirects and only to http and https.
+// MaxRedirects redirects and only to http and https. A request to an https
+// address is never sent on to http, unless the policy has RedirectToHTTP.
 func (p Policy) HTTPClient(timeout time.Duration) *http.Client {
 	dialer := p.Dialer(timeout)
 	transport := &http.Transport{
@@ -211,6 +215,9 @@ func (p Policy) HTTPClient(timeout time.Duration) *http.Client {
 			}
 			if req.URL.Scheme != "https" && req.URL.Scheme != "http" {
 				return &BlockedError{Address: req.URL.String(), Reason: "not http or https"}
+			}
+			if req.URL.Scheme == "http" && via[0].URL.Scheme == "https" && !p.RedirectToHTTP {
+				return &BlockedError{Address: req.URL.Host, Reason: "a redirect from https to http"}
 			}
 			return nil
 		},
