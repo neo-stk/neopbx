@@ -5,6 +5,8 @@ import {
 	copyDay,
 	groupSets,
 	holidayProblem,
+	nextSaturday,
+	normalHours,
 	nextRange,
 	overlaps,
 	overrideUntil,
@@ -84,6 +86,28 @@ describe('states and overrides', () => {
 		expect(overrideUntil('hours4', now)).toBe('2027-03-04T02:30:00.000Z');
 		expect(overrideUntil('today', now, 'Europe/Berlin')).toBe('2027-03-03T23:00:00.000Z');
 		expect(overrideUntil('today', now)).toBe('2027-03-04T00:00:00.000Z');
+	});
+});
+
+describe('open days', () => {
+	const open = (date: string) => ({ name: 'x', date, end_date: '', yearly: false, hours: [] });
+
+	test('a new one is on the next Saturday that has none yet', () => {
+		expect(nextSaturday('2026-12-16', [])).toBe('2026-12-19'); // a Wednesday
+		expect(nextSaturday('2026-12-19', [])).toBe('2026-12-26'); // a Saturday
+		expect(nextSaturday('2026-12-20', [open('2026-12-26'), open('2027-01-02')])).toBe('2027-01-09');
+	});
+
+	test('it starts with the hours of the first weekday that has some', () => {
+		const tuesday = { day: 'tuesday', start: '09:00', end: '18:00' } as const;
+		expect(normalHours([{ day: 'saturday', start: '10:00', end: '12:00' }, tuesday])).toEqual([
+			{ start: '09:00', end: '18:00' }
+		]);
+		expect(normalHours([mon('13:00', '17:00'), mon('08:00', '12:00'), tuesday])).toEqual([
+			{ start: '08:00', end: '12:00' },
+			{ start: '13:00', end: '17:00' }
+		]);
+		expect(normalHours([])).toEqual([{ start: '08:00', end: '17:00' }]);
 	});
 });
 

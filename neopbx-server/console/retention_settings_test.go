@@ -42,6 +42,8 @@ var keepsNothing = map[string]string{
 	"PATCH /api/recordings/settings archive_target_id":                           "a recording does not wait for its copy",
 	"POST /api/report-schedules frequency":                                       "when a report is mailed",
 	"PATCH /api/report-schedules/{id} frequency":                                 "when a report is mailed",
+	"POST /api/schedules open_days":                                              "dates with hours of their own",
+	"PATCH /api/schedules/{id} open_days":                                        "dates with hours of their own",
 	"POST /api/settings/call-records/test keep_days":                             "a test that saves nothing",
 	"POST /api/settings/call-records/test max_total_mb":                          "a test that saves nothing",
 }

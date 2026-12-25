@@ -1,7 +1,12 @@
 ## [Unreleased]
 
-### Changed
-- _(none yet)_
+### Added
+- Office hours take single open days with hours of their own, such as one Saturday before Christmas: **Add open day** on
+  the page of the office hours. A run of days works too, and a day can come back every year. On such a day only its hours
+  count, not the week, the breaks or a holiday. On the command line: `neopbx office-hours update 3 --open-days` (#3189).
+
+### Fixed
+- The page of the office hours no longer says that they open at midnight when a holiday comes next.
 
 ---
 

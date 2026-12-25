@@ -67,24 +67,25 @@ func (s *Store) Behind() (since time.Time, err error) { return s.cache.Behind() 
 func (s *Store) Reads() int64 { return s.cache.Reads() }
 
 const columns = `s.id, s.department_id, s.name, s.time_zone, s.department_hours, s.code, s.hours, s.breaks, s.holidays,
-	s.holiday_sets, s.override_state, s.override_until, s.override_by, s.override_at, s.created_at, s.updated_at`
+	s.holiday_sets, s.open_days, s.override_state, s.override_until, s.override_by, s.override_at, s.created_at, s.updated_at`
 
 func scan(row interface{ Scan(...any) error }) (Schedule, error) {
 	var x Schedule
 	var dh int
-	var hours, breaks, holidays, sets, oState, oBy string
+	var hours, breaks, holidays, sets, openDays, oState, oBy string
 	var oUntil, oAt httpx.Time
 	err := row.Scan(&x.ID, &x.DepartmentID, &x.Name, &x.TimeZone, &dh, &x.Code, &hours, &breaks, &holidays, &sets,
-		&oState, &oUntil, &oBy, &oAt, &x.CreatedAt, &x.UpdatedAt)
+		&openDays, &oState, &oUntil, &oBy, &oAt, &x.CreatedAt, &x.UpdatedAt)
 	if err != nil {
 		return x, err
 	}
 	x.DepartmentHours = dh == 1
 	x.Hours, x.Breaks, x.Holidays, x.HolidaySets = []Range{}, []Range{}, []Holiday{}, []string{}
+	x.OpenDays = []OpenDay{}
 	for _, f := range []struct {
 		raw string
 		to  any
-	}{{hours, &x.Hours}, {breaks, &x.Breaks}, {holidays, &x.Holidays}, {sets, &x.HolidaySets}} {
+	}{{hours, &x.Hours}, {breaks, &x.Breaks}, {holidays, &x.Holidays}, {sets, &x.HolidaySets}, {openDays, &x.OpenDays}} {
 		if err := json.Unmarshal([]byte(f.raw), f.to); err != nil {
 			return x, fmt.Errorf("schedule %d: %w", x.ID, err)
 		}
@@ -205,6 +206,9 @@ func check(ctx context.Context, q store.Querier, x *Schedule) error {
 	if x.Holidays, err = checkHolidays(x.Holidays); err != nil {
 		return err
 	}
+	if x.OpenDays, err = checkOpenDays(x.OpenDays); err != nil {
+		return err
+	}
 	for _, h := range x.Holidays {
 		if err := announcements.Check(ctx, q, x.DepartmentID, h.Prompt); errors.Is(err, announcements.ErrInvalid) {
 			return ErrAnnouncementInvalid
@@ -247,9 +251,9 @@ func (s *Store) Create(ctx context.Context, tx *store.Tx, x Schedule) (int64, er
 	}
 	now := store.TimeValue(s.now())
 	id, err := tx.Insert(ctx, `INSERT INTO schedules (department_id, name, time_zone, department_hours, code, hours, breaks,
-		holidays, holiday_sets, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		holidays, holiday_sets, open_days, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.DepartmentID, x.Name, x.TimeZone, boolInt(x.DepartmentHours), x.Code, jsonText(x.Hours), jsonText(x.Breaks),
-		jsonText(x.Holidays), jsonText(x.HolidaySets), now, now)
+		jsonText(x.Holidays), jsonText(x.HolidaySets), jsonText(x.OpenDays), now, now)
 	if err != nil {
 		return 0, err
 	}
@@ -274,9 +278,9 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, x Schedule) error {
 		return err
 	}
 	res, err := tx.Exec(ctx, `UPDATE schedules SET department_id = ?, name = ?, time_zone = ?, department_hours = ?, code = ?,
-		hours = ?, breaks = ?, holidays = ?, holiday_sets = ?, updated_at = ? WHERE id = ?`,
+		hours = ?, breaks = ?, holidays = ?, holiday_sets = ?, open_days = ?, updated_at = ? WHERE id = ?`,
 		x.DepartmentID, x.Name, x.TimeZone, boolInt(x.DepartmentHours), x.Code, jsonText(x.Hours), jsonText(x.Breaks),
-		jsonText(x.Holidays), jsonText(x.HolidaySets), store.TimeValue(s.now()), x.ID)
+		jsonText(x.Holidays), jsonText(x.HolidaySets), jsonText(x.OpenDays), store.TimeValue(s.now()), x.ID)
 	if err != nil {
 		return err
 	}
