@@ -1,7 +1,9 @@
 ## [Unreleased]
 
 ### Fixed
-- Windows Firewall no longer asks for permission in the middle of the desktop app's first call (#3111).
+- Windows Firewall no longer asks for permission in the middle of the first call, in both desktop apps (#3111).
+- Removing the desktop app installed from the .msi also takes out the phone links and the start at sign-in of the
+  account that removes it, as with the .exe (#3121).
 
 ---
 
