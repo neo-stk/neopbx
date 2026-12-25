@@ -186,6 +186,12 @@ export interface ProtectionValues {
 
 const minutes = (s: number) => Math.round(s / 60);
 
+/**
+ * A typed number as the server takes it, whole. Only 0 becomes 0, which
+ * turns a limit off; a negative number stays one and the server refuses it.
+ */
+const whole = (n: number) => Math.round(n) || Math.sign(n);
+
 export function toProtectionValues(s: SecuritySettings | null): ProtectionValues {
 	return {
 		sip_password_failures: s?.sip_password_failures ?? 10,
@@ -220,7 +226,6 @@ export function toProtectionChange(
 ): Partial<SecuritySettings> {
 	const out: Partial<SecuritySettings> = {};
 	const has = (f: string) => changed.includes(f);
-	const whole = (n: number) => Math.max(0, Math.round(n));
 	if (has('sip_password_failures')) out.sip_password_failures = whole(v.sip_password_failures);
 	if (has('sip_unknown_users')) out.sip_unknown_users = whole(v.sip_unknown_users);
 	if (has('sip_bad_requests')) out.sip_bad_requests = whole(v.sip_bad_requests);
@@ -266,7 +271,6 @@ export function toLimitValues(l: CallLimits | null): LimitValues {
 
 /** The whole limits the server's PUT takes */
 export function toCallLimits(v: LimitValues): CallLimits {
-	const whole = (n: number) => Math.max(0, Math.round(n));
 	return {
 		allowed_countries: [...v.allowed_countries].sort(),
 		max_outbound_calls: whole(v.max_outbound_calls),
@@ -306,16 +310,15 @@ export function toDepartmentValues(d: DepartmentLimits): DepartmentValues {
 }
 
 export function toDepartmentLimits(v: DepartmentValues): Omit<DepartmentLimits, 'department_id'> {
-	const whole = (n: number | null) => (n === null ? null : Math.max(0, Math.round(n)));
+	const own = (n: number | null, times = 1) => (n === null ? null : whole(n * times));
 	return {
 		allowed_countries: v.allowed_countries ? [...v.allowed_countries].sort() : null,
-		max_outbound_calls: whole(v.max_outbound_calls),
-		max_call_seconds: v.max_call_minutes === null ? null : Math.max(0, Math.round(v.max_call_minutes * 60)),
-		max_internal_call_seconds:
-			v.max_internal_call_minutes === null ? null : Math.max(0, Math.round(v.max_internal_call_minutes * 60)),
-		daily_national_minutes: whole(v.daily_national_minutes),
-		daily_mobile_minutes: whole(v.daily_mobile_minutes),
-		daily_international_minutes: whole(v.daily_international_minutes)
+		max_outbound_calls: own(v.max_outbound_calls),
+		max_call_seconds: own(v.max_call_minutes, 60),
+		max_internal_call_seconds: own(v.max_internal_call_minutes, 60),
+		daily_national_minutes: own(v.daily_national_minutes),
+		daily_mobile_minutes: own(v.daily_mobile_minutes),
+		daily_international_minutes: own(v.daily_international_minutes)
 	};
 }
 

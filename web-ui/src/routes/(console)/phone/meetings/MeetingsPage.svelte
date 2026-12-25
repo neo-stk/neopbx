@@ -24,7 +24,7 @@
 		type Meeting,
 		type Status as SFUStatus
 	} from '#lib/api/meetings.ts';
-	import { formatDateTime } from '#lib/i18n/format.ts';
+	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { KIND_KEY, meetingTitle } from '#lib/meetings/meetings.ts';
 	import { appPath, link } from '#lib/nav.ts';
@@ -198,6 +198,14 @@
 	let dialIn = $state('');
 	let settingsMsg = $state<{ text: string; tone: 'ok' | 'error' } | null>(null);
 	let savingSettings = $state(false);
+	/** The settings are read; before that the empty fields are not marked */
+	let settingsRead = $state(false);
+	const rangeError = (text: string, min: number, max: number) =>
+		/^\d+$/.test(text.trim()) && Number(text) >= min && Number(text) <= max
+			? ''
+			: t('logs.retention_range', { min: formatNumber(min), max: formatNumber(max) });
+	const maxError = $derived(rangeError(maxParticipants, 2, 1000));
+	const retentionError = $derived(rangeError(retention, 0, 3650));
 	$effect(() => {
 		if (!admin) return;
 		untrack(() => {
@@ -207,11 +215,16 @@
 					retention = String(s.recording_retention_days);
 					dialIn = s.dial_in_number;
 				})
-				.catch(() => (settingsMsg = { text: t('meetings.settings_load_failed'), tone: 'error' }));
+				.catch(() => (settingsMsg = { text: t('meetings.settings_load_failed'), tone: 'error' }))
+				.finally(() => (settingsRead = true));
 		});
 	});
 	async function saveSettings(e: SubmitEvent) {
 		e.preventDefault();
+		if (maxError || retentionError) {
+			settingsMsg = { text: t('certs.fix_fields'), tone: 'error' };
+			return;
+		}
 		savingSettings = true;
 		settingsMsg = null;
 		try {
@@ -388,7 +401,12 @@
 				/>
 			{/if}
 			<form class="settings" onsubmit={saveSettings}>
-				<Field label={t('meetings.field_max_participants')} effect={t('meetings.max_effect')} width="short">
+				<Field
+					label={t('meetings.field_max_participants')}
+					effect={t('meetings.max_effect')}
+					error={settingsRead ? maxError : ''}
+					width="short"
+				>
 					{#snippet children(f)}<Input
 							{...f}
 							class="set-max"
@@ -400,6 +418,7 @@
 					label={t('meetings.field_retention')}
 					hint={t('meetings.field_retention_hint')}
 					effect={t('logs.retention_effect')}
+					error={settingsRead ? retentionError : ''}
 					width="short"
 				>
 					{#snippet children(f)}<Input
