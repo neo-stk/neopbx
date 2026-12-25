@@ -53,6 +53,18 @@ export async function endAll(s: ApiSession): Promise<void> {
 	await expect.poll(async () => (await liveCalls(s)).length, { timeout: 20_000 }).toBe(0);
 }
 
+/**
+ * Stops the seeded faxes that wait to go out. The server tries them by itself every few minutes,
+ * and then they are calls: they fill the line and the live board moves.
+ */
+export async function stopFaxes(s: ApiSession): Promise<void> {
+	const res = await s.ctx.get('/api/faxes?direction=out&limit=100');
+	const body = (await res.json()) as { data: { items: { id: string; status: string }[] } };
+	for (const f of body.data.items.filter((f) => f.status === 'queued' || f.status === 'sending')) {
+		await s.ctx.post(`/api/faxes/${f.id}/cancel`, { headers: { 'X-CSRF-Token': s.csrf } });
+	}
+}
+
 /** The id of the extension with this number */
 export async function extensionId(s: ApiSession, number: string): Promise<string> {
 	const res = await s.ctx.get('/api/calls/filters');

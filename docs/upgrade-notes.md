@@ -3,6 +3,16 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Faxes show their box's number
+
+Only if an outbound rule sets the number its calls show. A fax now shows the number of its fax box where the line has
+it, so that answers arrive in the box. Before, it showed the rule's number.
+
+## No name from a lookup provider for an hour after an emergency call
+
+Only with a lookup provider. An incoming call in that hour may be the emergency service calling back, so its number is
+not sent to a provider. Contacts in the phonebooks still give names.
+
 ## The highest fax speed now holds
 
 **Settings**, **Mail and fax**, **Highest speed** had no effect: faxes ran as fast as both machines could. Now they keep to

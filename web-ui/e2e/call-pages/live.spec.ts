@@ -24,7 +24,8 @@ import {
 	main,
 	makeCall,
 	open,
-	pauseLiveUpdates
+	pauseLiveUpdates,
+	stopFaxes
 } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -42,6 +43,7 @@ test.beforeAll(async () => {
 	test.setTimeout(ALONE_WAIT + 30_000);
 	giveBack = await holdAlone('calls of the simulated Asterisk');
 	owner = await signInApi(LIVE, ROLES.owner, LIVE_PASSWORD);
+	await stopFaxes(owner);
 	await endAll(owner);
 });
 

@@ -80,33 +80,33 @@ func TestAFaxGoesOutAsThePersonAndTheCompany(t *testing.T) {
 		}
 		x.OutboundCallerID = "+493023125000"
 		f.tx(func(tx *store.Tx) error { _, err := f.calls.UpdateExtension(f.ctx, tx, x); return err })
-		check := func(name, caller, station, header string) {
+		check := func(name, caller, station, header string, box bool) {
 			t.Helper()
 			_, snd := f.sendOne(jana, f.ownBox(ext))
 			if len(snd.reqs) != 1 {
 				t.Fatalf("%s: %d requests", name, len(snd.reqs))
 			}
 			r := snd.reqs[0]
-			if r.CallerID != caller || r.Settings.StationID != station || r.Settings.Header != header {
-				t.Errorf("%s: caller %q, station %q, header %q; want %q, %q, %q", name, r.CallerID, r.Settings.StationID, r.Settings.Header,
+			if r.BoxNumber != box || r.CallerID != caller || r.Settings.StationID != station || r.Settings.Header != header {
+				t.Errorf("%s: the box's %v, caller %q, station %q, header %q; want %q, %q, %q", name, r.BoxNumber, r.CallerID, r.Settings.StationID, r.Settings.Header,
 					caller, station, header)
 			}
 		}
-		check("no number of her own", "+493023125000", "+493023125000", "Fernhill Muller & Sohne")
+		check("no number of her own", "+493023125000", "+493023125000", "Fernhill Muller & Sohne", false)
 
 		direct := f.did("+493023125021", f.main, &calling.Destination{Kind: calling.KindExtension, ID: idText(ext)})
-		check("her direct number", "+493023125021", "+493023125021", "Fernhill Muller & Sohne")
+		check("her direct number", "+493023125021", "+493023125021", "Fernhill Muller & Sohne", false)
 
 		// The number her faxes arrive on wins over her own.
 		faxLine := f.did("+493023125029", f.main, nil)
 		f.tx(func(tx *store.Tx) error { return SetDetection(f.ctx, tx, faxLine, own, f.now) })
-		check("the number that takes her faxes", "+493023125029", "+493023125029", "Fernhill Muller & Sohne")
+		check("the number that takes her faxes", "+493023125029", "+493023125029", "Fernhill Muller & Sohne", true)
 
 		// The box's own values win.
 		b := f.ownBox(ext)
 		b.FaxNumber, b.StationID, b.Header = "+493023125088", "+49 30 23125088", "Fernhill IT"
 		f.tx(func(tx *store.Tx) error { return UpdateBox(f.ctx, tx, b, f.now) })
-		check("the box's own", "+493023125088", "+49 30 23125088", "Fernhill IT")
+		check("the box's own", "+493023125088", "+49 30 23125088", "Fernhill IT", true)
 		if direct.Number == "" {
 			t.Fatal("no direct number")
 		}

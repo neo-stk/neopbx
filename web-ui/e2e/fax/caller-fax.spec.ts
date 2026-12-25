@@ -16,6 +16,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, open, stepUpIfAsked } from '../people/actions.ts';
 import { openMore } from '../settings/actions.ts';
+import { ALONE_WAIT, holdAlone } from '../alone.ts';
 import { LIVE, LIVE_PASSWORD } from '../call-pages/actions.ts';
 import { ROLES, UI, e2ePassword } from '../roles.ts';
 import { csrfOf, signInApi } from '../stack.ts';
@@ -927,7 +928,11 @@ test.describe('a fax on its way, against the simulated phone system', () => {
 	// The seeded server's main trunk is off: a rule of its own takes the test's one number out on the line
 	// that is on, and goes again afterwards
 	let rule = '';
+	// A fax on its way is a call: the specs that count and end those must not run meanwhile
+	let giveBack = () => {};
 	test.beforeAll(async () => {
+		test.setTimeout(ALONE_WAIT + 30_000);
+		giveBack = await holdAlone('calls of the simulated Asterisk');
 		const owner = await signInApi(LIVE, ROLES.owner, LIVE_PASSWORD);
 		const trunks = (await (await owner.ctx.get('/api/trunks?limit=100')).json()) as {
 			data: { items: { id: string; enabled: boolean }[] };
@@ -950,12 +955,14 @@ test.describe('a fax on its way, against the simulated phone system', () => {
 		await owner.ctx.dispose();
 	});
 	test.afterAll(async () => {
-		if (!rule) return;
-		const owner = await signInApi(LIVE, ROLES.owner, LIVE_PASSWORD);
-		await owner.ctx.delete(`/api/outbound-rules/${rule}`, {
-			headers: { 'X-CSRF-Token': await csrfOf(owner.ctx) }
-		});
-		await owner.ctx.dispose();
+		if (rule) {
+			const owner = await signInApi(LIVE, ROLES.owner, LIVE_PASSWORD);
+			await owner.ctx.delete(`/api/outbound-rules/${rule}`, {
+				headers: { 'X-CSRF-Token': await csrfOf(owner.ctx) }
+			});
+			await owner.ctx.dispose();
+		}
+		giveBack();
 	});
 
 	/** Sends a fax of three pages from the owner's own box to an outside number; it plays 2 s, then 4 s a page */
