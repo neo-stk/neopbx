@@ -7,6 +7,7 @@
     "ConferenceRoom.call_out_problem": "",
     "Department.prompt_set_id": "",
     "Emergency.ring_seconds": 30,
+    "EmergencyCheck.extension": false,
     "ForwardException.rebound": false,
     "ForwardHours.skip_holidays": false,
     "ForwardHours.when": "",

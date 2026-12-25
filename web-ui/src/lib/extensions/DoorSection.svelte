@@ -8,6 +8,7 @@
 	import { getDoor, removeDoor, type Door } from '#lib/api/doors.ts';
 	import type { Extension } from '#lib/api/extensions.ts';
 	import { extensionChoices, type ExtensionChoice } from '#lib/api/hotdesk.ts';
+	import { formatDateTime } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
@@ -99,7 +100,14 @@
 				items={[
 					{ label: t('doors.key'), value: door.has_code ? door.open_key : '', empty: t('doors.no_code') },
 					{ label: t('doors.people'), value: peopleFact },
-					{ label: t('doors.camera'), value: door.has_camera ? t('doors.camera_set') : '' }
+					{
+						label: t('doors.camera'),
+						value: door.camera_changed_at
+							? t('doors.camera_changed', { time: formatDateTime(door.camera_changed_at) })
+							: door.has_camera
+								? t('doors.camera_set')
+								: ''
+					}
 				]}
 			/>
 			<p class="note">{t('doors.server_down')}</p>

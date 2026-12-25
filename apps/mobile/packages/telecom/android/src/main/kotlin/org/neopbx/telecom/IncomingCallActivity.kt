@@ -137,7 +137,7 @@ class IncomingCallActivity : Activity() {
         val callerName = liveCall?.resolvedDisplayName(fallback)
             ?: intent.getStringExtra(EXTRA_CALLER_NAME)
             ?: fallback
-        val handle = liveCall?.handle ?: intent.getStringExtra(EXTRA_HANDLE) ?: ""
+        val handle = liveCall?.shownHandle ?: intent.getStringExtra(EXTRA_HANDLE) ?: ""
         val hasVideo = liveCall?.hasVideo ?: intent.getBooleanExtra(EXTRA_HAS_VIDEO, false)
 
         val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==

@@ -4,6 +4,7 @@
  *   GET    /api/doors                       the door stations, or an extension's alone (extension.view)
  *   GET    /api/doors/{extension_id}        one
  *   PUT    /api/doors/{extension_id}        make an extension one, or change it (extension.edit, step-up)
+ *   POST   /api/doors/{extension_id}/camera-certificate  the certificate its camera shows now (step-up)
  *   DELETE /api/doors/{extension_id}        make it an ordinary extension again
  *   POST   /api/calls/{id}/door/open        open the door on your call
  *   GET    /api/calls/{id}/door/picture     its camera's picture, one a second
@@ -32,6 +33,10 @@ export const Door = v.object({
 	camera_url: v.string(),
 	camera_user: v.string(),
 	has_camera_password: v.boolean(),
+	/** The SHA-256 of the only certificate the camera is asked with, '' for any */
+	camera_certificate: v.string(),
+	/** Since when it shows another one */
+	camera_changed_at: v.nullable(v.string()),
 	people: v.array(
 		v.object({
 			extension_id: v.string(),
@@ -60,6 +65,7 @@ export interface DoorInput {
 	camera_url?: string;
 	camera_user?: string;
 	camera_password?: string;
+	camera_certificate?: string;
 	people?: string[];
 }
 
@@ -73,6 +79,18 @@ export async function getDoor(extensionId: string, signal?: AbortSignal): Promis
 
 export function saveDoor(extensionId: string, body: DoorInput): Promise<Door> {
 	return api(wrapped(Door), path(extensionId), { method: 'PUT', body });
+}
+
+/** The SHA-256 of the certificate the camera at an address shows now; no login goes there */
+export function cameraCertificate(extensionId: string, url: string): Promise<string> {
+	return api(
+		wrapped(v.object({ camera_certificate: v.string() })),
+		`${path(extensionId)}/camera-certificate`,
+		{
+			method: 'POST',
+			body: { camera_url: url }
+		}
+	).then((d) => d.camera_certificate);
 }
 
 export function removeDoor(extensionId: string): Promise<unknown> {
