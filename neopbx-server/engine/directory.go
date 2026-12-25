@@ -47,6 +47,9 @@ type Extension struct {
 	// emergency call they are on with another one keeps their calls off
 	// (Call.ExtensionInEmergencyCall).
 	Person Person `json:"-"`
+	// faxNumber is the number of the fax box a fax goes out from, and faxDept the
+	// box's department (sendFax): it goes before an outbound rule's (#2642).
+	faxNumber, faxDept string
 }
 
 // The outbound call classes of Extension.OutboundCalls.

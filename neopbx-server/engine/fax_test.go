@@ -443,3 +443,38 @@ func TestASentFaxNamesItsStoredResult(t *testing.T) {
 		t.Errorf("received: %q", v[astconf.FaxVarDBKey])
 	}
 }
+
+// A fax shows its box's number on a line that has it, whatever number the outbound
+// rule sets; on another line, and when the box has no number of its own, the rule's
+// (#2642).
+func TestAFaxShowsItsBoxsNumberBeforeTheRules(t *testing.T) {
+	const box, rule = "+493023125002", "+493023125001"
+	for _, tc := range []struct {
+		name, number, dept string
+		own, companies     bool
+		want               string
+	}{
+		{"the box's number", box, "d1", true, false, box},
+		{"a number the line does not have", "+494066969002", "d1", true, false, rule},
+		{"the sender's number", box, "d1", false, false, rule},
+		{"the box's company", box, "d1", true, true, box},
+		{"another company's number", box, "d2", true, true, rule},
+	} {
+		h := newFaxHarness(t, func(r *Routing) {
+			r.Outbound = []OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}, Shown: ShownNumber, CallerID: rule}}
+			if r.MultiCompany = tc.companies; tc.companies {
+				tr := r.Trunks["1"]
+				tr.Departments = map[string]int{"d1": 0}
+				r.Trunks["1"] = tr
+			}
+		})
+		if _, err := h.eng.SendFax(t.Context(), FaxSendRequest{ExtensionID: "alice", Number: "03023125950", File: "/var/lib/neopbx/media/fax/out-1.tif",
+			CallerID: tc.number, BoxNumber: tc.own, BoxDepartment: tc.dept, Settings: FaxSettings{ECM: true}, Done: func(FaxResult) {}}); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		h.settle()
+		if got := h.call("c1").CallerIDPresented; got != tc.want {
+			t.Errorf("%s: the fax shows %s, want %s", tc.name, got, tc.want)
+		}
+	}
+}

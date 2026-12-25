@@ -501,7 +501,8 @@ func (s *Service) start(ctx context.Context, sender Sender, id int64) {
 	settings.StationID, settings.Header = who.StationID, who.Header
 	dir := s.folder(f.file)
 	req := engine.FaxSendRequest{
-		ExtensionID: idText(ext.ID), Number: f.RemoteNumber, CallerID: who.CallerID, File: filepath.Join(dir, tifName),
+		ExtensionID: idText(ext.ID), Number: f.RemoteNumber, CallerID: who.CallerID, BoxNumber: who.BoxNumber,
+		BoxDepartment: idText(b.DepartmentID), File: filepath.Join(dir, tifName),
 		BoxID: idText(b.ID), Pages: f.Pages, PageBits: countPages(filepath.Join(dir, tifName)),
 		Settings: settings,
 		Done:     func(r engine.FaxResult) { s.enqueue(job{kind: jobSent, faxID: id, result: r}) },

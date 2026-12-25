@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
 // slowNames answers a name only when the test lets it, as a lookup
@@ -23,8 +24,11 @@ func newSlowNames(name string) *slowNames {
 	return &slowNames{name: name, release: make(chan struct{}), done: make(chan struct{}, 8)}
 }
 
-func (s *slowNames) CallerName(ctx context.Context, department, number string) string {
+func (s *slowNames) CallerName(ctx context.Context, department, number string, onServer bool) string {
 	s.mu.Lock()
+	if onServer {
+		number += " on the server"
+	}
 	s.asked = append(s.asked, department+" "+number)
 	s.mu.Unlock()
 	defer func() { s.done <- struct{}{} }()
@@ -241,5 +245,46 @@ func TestANameTheCallShowsIsKeptAgainstALateLookup(t *testing.T) {
 	if rec := h.call("c1"); rec.From.Name != "VIP Hamburg" {
 		t.Errorf("record from %+v", rec.From)
 	}
+	h.assertClean()
+}
+
+// While the emergency service may call back, the number of an incoming call goes to
+// no lookup provider outside: only the phonebook on the server is asked. Before, an
+// hour later and for a call out they are (#2852).
+func TestACallBackIsLookedUpOnTheServerOnly(t *testing.T) {
+	h := newRoutingHarness(t)
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	names := newSlowNames("")
+	close(names.release)
+	withNames(h, names, time.Minute)
+	in := func(want string) {
+		t.Helper()
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		names.wait(t)
+		names.mu.Lock()
+		got := names.asked[len(names.asked)-1]
+		names.mu.Unlock()
+		if got != want {
+			t.Errorf("asked %q, want %q", got, want)
+		}
+		h.carrierA.HangUp()
+		h.advance(3 * time.Second)
+	}
+	in("d1 +494066969123")
+	h.a1.Dial("112")
+	h.advance(2 * time.Second)
+	h.a1.HangUp()
+	h.advance(3 * time.Second)
+	in("d1 +494066969123 on the server")
+	h.a1.Dial("04066969123")
+	h.settle()
+	names.wait(t)
+	if got := names.asked[len(names.asked)-1]; got != "d1 +494066969123" {
+		t.Errorf("a call out asked %q", got)
+	}
+	h.a1.HangUp()
+	h.advance(EmergencyCallBackWindow)
+	in("d1 +494066969123")
 	h.assertClean()
 }

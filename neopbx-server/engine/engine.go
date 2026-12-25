@@ -365,9 +365,12 @@ type Engine struct {
 	// that have people in them (conference.go). seq numbers playbacks
 	// that belong to no call.
 	park *parkState
-	conf *confState
-	dc   *discordState
-	seq  int
+	// parkLater collects the slots that changed while a parked call goes to ring
+	// somebody (parkApp.rings); nil tells of them at once.
+	parkLater map[string]ParkSlot
+	conf      *confState
+	dc        *discordState
+	seq       int
 
 	// places holds what the places of the called number carried on each
 	// trunk's last inbound calls (CalledPlaces); the console reads it.

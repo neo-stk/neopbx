@@ -18,8 +18,9 @@ import (
 type CallerNames interface {
 	// CallerName returns the name of an outside number (E.164) for a
 	// call of a department, "" when nobody knows it. It runs outside the
-	// engine's loop and must return when ctx ends.
-	CallerName(ctx context.Context, departmentID, number string) string
+	// engine's loop and must return when ctx ends. With onServer nobody outside
+	// the server may be asked.
+	CallerName(ctx context.Context, departmentID, number string, onServer bool) string
 }
 
 // DefaultCallerNameTimeout is how long the engine waits for a name when
@@ -38,10 +39,12 @@ func (c *Call) lookUpName(number string, inbound bool) {
 	if timeout <= 0 {
 		timeout = DefaultCallerNameTimeout
 	}
-	dept := c.rec.DepartmentID
+	// The number of the emergency service calling back leaves the server for
+	// nobody, and no incoming call can be told apart from that one (#2852)
+	dept, onServer := c.rec.DepartmentID, inbound && c.MayBeCallBack()
 	var name string
 	c.Background(timeout, func(ctx context.Context) error {
-		name = names.CallerName(ctx, dept, number)
+		name = names.CallerName(ctx, dept, number, onServer)
 		return nil
 	}, func(c *Call, _ error) {
 		if name != "" && !(inbound && c.nameShown) {

@@ -49,6 +49,12 @@ The web caller asks the providers that serve its extension's department.
 
 No provider is asked about a help line's number, and none takes one as a contact (decision P86).
 
+For an hour after an emergency call no provider is asked about an incoming call of the department, since it may be the
+emergency service calling back ([calling.md](calling.md), #2852). Its name comes from the phonebooks alone, in the
+engine, in the web caller and in a call flow's lookup step, which takes `not_found`. After the call has ended the web
+caller's lookup goes by the call log, where an emergency call of any department counts. A call the person makes is looked
+up as always, and the call journal of a provider still gets the call once it is over.
+
 A provider without departments serves all of them, except in multi-company mode, where a provider
 serves only the departments it names: nothing crosses companies. When the last department a provider
 names is deleted, the provider goes off, so it does not start to serve all of them.
