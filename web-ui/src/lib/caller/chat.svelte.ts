@@ -107,6 +107,12 @@ class CallerChat {
 		void goto(this.address({ c: id }), { reset: false });
 	}
 
+	/** The reader no longer has this conversation; another one that is open by now stays */
+	gone(id: string): void {
+		void this.state.loadList(t('chat.load_failed'));
+		if (page.url.searchParams.get('c') === id) this.open(null);
+	}
+
 	setShow(show: Show): void {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(this.address({ show, c: null }), { reset: false, replace: true });

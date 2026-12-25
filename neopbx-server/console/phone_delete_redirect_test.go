@@ -7,7 +7,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning/dbstore"
@@ -72,6 +74,103 @@ func TestAFailedPhoneDeleteSaysTheRedirectIsGoneAndOffersItAgain(t *testing.T) {
 		}
 		if reply := owner.do("DELETE", path, nil); reply.status != 200 || fake.URL(mac) != "" {
 			t.Errorf("the next delete answered %d %s, redirect %q", reply.status, reply.raw, fake.URL(mac))
+		}
+	})
+}
+
+// failingPhoneUpdate fails the next save of a phone once armed.
+type failingPhoneUpdate struct {
+	*dbstore.Store
+	armed atomic.Bool
+}
+
+func (s *failingPhoneUpdate) UpdatePhone(ctx context.Context, ph provisioning.Phone) error {
+	if s.armed.CompareAndSwap(true, false) {
+		return errors.New("the database went away")
+	}
+	return s.Store.UpdatePhone(ctx, ph)
+}
+
+// answeringRedirector answers with err, after it took the phone when took.
+type answeringRedirector struct {
+	*provisioning.FakeRedirector
+	took   bool
+	err    error
+	leaves bool
+}
+
+func (r *answeringRedirector) Assign(ctx context.Context, mac, url string) error {
+	_, r.leaves = ctx.Deadline()
+	if r.took || r.err == nil {
+		if err := r.FakeRedirector.Assign(ctx, mac, url); err != nil {
+			return err
+		}
+	}
+	return r.err
+}
+
+// A redirect that is refused, cannot be saved or gets no clear answer leaves
+// nothing at the vendor's redirect service. One the service refuses leaves
+// what is there.
+func TestARefusedRedirectLeavesNothingAtTheService(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		fake := &answeringRedirector{FakeRedirector: provisioning.NewFakeRedirector()}
+		server := newServerWith(t, db, nil, func(options *Options) {
+			options.PhoneRedirector = func(context.Context, string) (provisioning.Redirector, error) { return fake, nil }
+		})
+		owner := server.setup()
+		dept := defaultDepartment(t, owner)
+		server.addUser(owner, "mia", dept, "manager")
+		mia := server.login("mia", "mia-password", "192.0.2.61")
+		mia.stepUp("mia-password")
+		device, _ := storeDevice(t, owner, dept, "201")
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example"}).want(t, 200, "settings")
+		phone := func(mac, device string) string {
+			t.Helper()
+			return "/api/phones/" + owner.do("POST", "/api/phones", map[string]any{"mac": mac, "model": "yealink-t54w", "device_id": device}).
+				want(t, 201, "phone").data()["id"].(string)
+		}
+		const first, second = "001565aabb02", "001565aabb03"
+		path := phone(first, device)
+		failing := &failingPhoneUpdate{Store: server.srv.Phones().Store.(*dbstore.Store)}
+		server.srv.Phones().Store = failing
+		failing.armed.Store(true)
+		if reply := owner.do("POST", path+"/redirect", nil); reply.status < 500 || fake.URL(first) != "" {
+			t.Errorf("a redirect that is not saved: %d %s, the service has %q", reply.status, reply.raw, fake.URL(first))
+		}
+		fake.took, fake.err = true, errors.New("no answer")
+		owner.deadline = time.Hour
+		if reply := owner.do("POST", path+"/redirect", nil); reply.status < 500 || fake.URL(first) != "" {
+			t.Errorf("a redirect without an answer: %d %s, the service has %q", reply.status, reply.raw, fake.URL(first))
+		}
+		owner.deadline = 0
+		if fake.leaves {
+			t.Error("the service is asked only as long as the browser waits")
+		}
+		const byHand = "https://other.example/"
+		_ = fake.FakeRedirector.Assign(t.Context(), first, byHand)
+		fake.took, fake.err = false, &provisioning.RedirectError{Status: 200, Code: "900400"}
+		if reply := owner.do("POST", path+"/redirect", nil); reply.status < 500 || fake.URL(first) != byHand {
+			t.Errorf("a redirect the service refuses: %d %s, the service has %q", reply.status, reply.raw, fake.URL(first))
+		}
+		fake.err = nil
+		owner.do("POST", path+"/redirect", nil).want(t, 200, "the next try")
+		failing.armed.Store(true)
+		if reply := owner.do("POST", path+"/redirect", nil); reply.status < 500 || fake.URL(first) == "" {
+			t.Errorf("a saved redirect set again: %d %s, the service has %q", reply.status, reply.raw, fake.URL(first))
+		}
+
+		other, _ := deviceIn(t, owner, dept, "202")
+		path = phone(second, other)
+		for i := 0; ; i++ {
+			if reply := mia.do("POST", "/api/devices/"+device+"/password/reveal", nil); reply.status == 429 {
+				break
+			} else if reply.status != 200 || i > siplogins.LoginsPerHour {
+				t.Fatalf("Show password %d: %d %s", i, reply.status, reply.raw)
+			}
+		}
+		if reply := mia.do("POST", path+"/redirect", nil); reply.status != 429 || fake.URL(second) != "" {
+			t.Errorf("past the limit: %d %s, the service has %q", reply.status, reply.raw, fake.URL(second))
 		}
 	})
 }

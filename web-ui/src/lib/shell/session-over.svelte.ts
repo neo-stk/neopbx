@@ -9,7 +9,7 @@ import { emergencyHere, whenPageMayLeave } from '#lib/state/keep-page.ts';
 
 class SessionOver {
 	shown = $state(false);
-	/** The session itself lives until the call is over: the person signed out during it (sign-out.ts) */
+	/** The person signed out during the call (sign-out.ts): the server still takes its phone socket back after a lost connection */
 	signedIn = false;
 }
 

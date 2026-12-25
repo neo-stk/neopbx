@@ -744,10 +744,10 @@ type Schedule struct {
 	NextRunAt     *httpx.Time `json:"next_run_at"`
 }
 
-func (h *handlers) scheduleOf(r *http.Request, s backup.Schedule) Schedule {
+func (h *handlers) scheduleOf(s backup.Schedule, passphraseSet bool) Schedule {
 	out := Schedule{Enabled: s.Enabled, Frequency: s.Frequency, Time: s.Time, Weekday: s.Weekday, KeepCount: s.KeepCount,
 		KeepDays: s.KeepDays, LeaveOut: append([]string{}, s.LeaveOut...), TargetIDs: []string{},
-		PassphraseSet: h.svc.SchedulePassphraseSet(r.Context()), TimeZone: h.zone()}
+		PassphraseSet: passphraseSet, TimeZone: h.zone()}
 	for _, id := range s.TargetIDs {
 		out.TargetIDs = append(out.TargetIDs, routeutil.IDText(id))
 	}
@@ -770,7 +770,12 @@ func (h *handlers) schedule(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read the schedule", err)
 		return
 	}
-	kit.OK(w, r, h.scheduleOf(r, s))
+	passphraseSet, err := h.svc.SchedulePassphraseSet(r.Context())
+	if err != nil {
+		routeutil.Internal(w, r, "read the schedule's passphrase", err)
+		return
+	}
+	kit.OK(w, r, h.scheduleOf(s, passphraseSet))
 }
 
 type scheduleBody struct {
@@ -811,7 +816,12 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read the schedule", err)
 		return
 	}
-	if in.Passphrase == nil && h.svc.SchedulePassphraseSet(r.Context()) && !sameIDs(cur.TargetIDs, ids) && !needsRestore(w, r) {
+	passphraseSet, err := h.svc.SchedulePassphraseSet(r.Context())
+	if err != nil {
+		routeutil.Internal(w, r, "read the schedule's passphrase", err)
+		return
+	}
+	if in.Passphrase == nil && passphraseSet && !sameIDs(cur.TargetIDs, ids) && !needsRestore(w, r) {
 		return
 	}
 	next := backup.Schedule{Enabled: in.Enabled, Frequency: in.Frequency, Time: in.Time,
@@ -842,7 +852,10 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 		details["passphrase_changed"] = true
 		h.audit(r, "backup.schedule_changed", "settings", "backup.schedule", details)
 	}
-	kit.OK(w, r, h.scheduleOf(r, s))
+	if in.Passphrase != nil {
+		passphraseSet = *in.Passphrase != ""
+	}
+	kit.OK(w, r, h.scheduleOf(s, passphraseSet))
 }
 
 // sameIDs reports whether a and b name the same targets, in any order.

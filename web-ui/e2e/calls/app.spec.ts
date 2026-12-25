@@ -417,7 +417,12 @@ test('an emergency call outlives the sign-out: only the call with Mute and Hang 
 	await expect(page.getByRole('button')).toHaveCount(2);
 	await expect(page.getByRole('link')).toHaveCount(0);
 	const signedIn = () => page.evaluate(async () => (await fetch('/api/auth/verify')).status);
-	expect(await signedIn()).toBe(200);
+	// Signed out on the server at once, in this tab and in every other
+	expect(await signedIn()).toBe(401);
+	const second = await page.context().newPage();
+	await second.goto('/phone');
+	await expect(second).toHaveURL(/\/login/);
+	await second.close();
 	// The connection drops, as from Wi-Fi to mobile data: the call comes back
 	expect(await cutSockets(2)).toBe(1);
 	await expectCallState(page, id, 'recovering');

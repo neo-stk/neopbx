@@ -402,7 +402,7 @@
 			stopDesktopLists();
 			mini.hide();
 			caller.endSession(sessionOver.signedIn);
-			// Its requests still need the session until the call is over
+			// Its phone still asks for its credentials until the call is over
 			if (!sessionOver.signedIn) clearSession();
 		});
 	});

@@ -1216,7 +1216,7 @@ Who else can use the install key and the session on the same computer:
   meanwhile gets its phone once that call is over. When the person signs out themselves, the session
   ends on the server only after the call, out of their sight: until then its phone can connect again,
   as from Wi-Fi to mobile data, and the hang-up arrives. A restart in between carries the sign-out
-  out at the start. A sign-out that already waits for another call
+  out at the start. Signing in again takes it back. A sign-out that already waits for another call
   still waits for that one. While it is up, the app does not remove its phone system and says to hang
   up first.
 - **A sign-out reaches the server** also when the preferences refuse the note of it

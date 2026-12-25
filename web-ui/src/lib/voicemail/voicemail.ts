@@ -160,13 +160,15 @@ export function serverValues(s: Settings | null): ServerValues {
 	};
 }
 
+/** A quota in whole MiB; only 0 becomes 0, which is no quota */
+const quotaMiB = (n: number) => Math.round(n) || Math.sign(n);
+
 /** What a save of the server's settings sends: the changed fields, sizes back in bytes */
 export function serverChange(values: ServerValues, changed: readonly string[]): Partial<Settings> {
 	const out: Record<string, unknown> = {};
 	for (const f of changed) {
-		if (f === 'quota_mib') out.quota_bytes = Math.max(0, Math.round(Number(values.quota_mib))) * MiB;
-		else if (f === 'attach_max_mib')
-			out.attach_max_bytes = Math.max(0, Math.round(Number(values.attach_max_mib))) * MiB;
+		if (f === 'quota_mib') out.quota_bytes = quotaMiB(Number(values.quota_mib)) * MiB;
+		else if (f === 'attach_max_mib') out.attach_max_bytes = Number(values.attach_max_mib) * MiB;
 		else out[f] = values[f];
 	}
 	return out as Partial<Settings>;

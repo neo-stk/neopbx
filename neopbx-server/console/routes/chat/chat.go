@@ -1123,7 +1123,9 @@ func (h *handlers) settingsOf(r *http.Request) (settingsAnswer, error) {
 	if ans.Archive.ArchiveStatus, err = chat.ReadArchiveStatus(ctx, h.d.Store); err != nil {
 		return ans, err
 	}
-	ans.Archive.Encrypted = h.backups.SchedulePassphraseSet(ctx)
+	if ans.Archive.Encrypted, err = h.backups.SchedulePassphraseSet(ctx); err != nil {
+		return ans, err
+	}
 	ans.Archive.StaysEncrypted = st.ArchiveTargetID != "" && ans.Archive.SavedEncrypted
 	if ans.Archive.NotArchivedDays, err = h.s.NotArchivedDays(ctx); err != nil {
 		return ans, err
@@ -1341,7 +1343,10 @@ func (h *handlers) changeArchive(r *http.Request, tx *store.Tx, st *chat.Setting
 			return nil, false, chat.ErrArchiveTargetOff
 		}
 	}
-	encrypted := h.backups.SchedulePassphraseSet(ctx)
+	encrypted, err := h.backups.SchedulePassphraseSet(ctx)
+	if err != nil {
+		return nil, false, err
+	}
 	if st.ArchiveTargetID != "" {
 		was, err := chat.ReadArchiveStatus(ctx, tx)
 		if err != nil {

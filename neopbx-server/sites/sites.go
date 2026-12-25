@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 )
@@ -480,16 +481,12 @@ func Redeem(ctx context.Context, tx *store.Tx, code string, g Gateway, now time.
 }
 
 func clip(s string) string {
-	s = strings.Map(func(r rune) rune {
+	return cleantext.Cut(strings.Map(func(r rune) rune {
 		if r < 0x20 || r == 0x7f {
 			return -1
 		}
 		return r
-	}, s)
-	if len(s) > 120 {
-		s = s[:120]
-	}
-	return s
+	}, s), 120)
 }
 
 // Unpair forgets a site's gateway: its secret and any open code stop

@@ -150,6 +150,10 @@ const (
 type Sessions interface {
 	SessionOfSocket(r *http.Request) (authn.SocketSession, string, bool)
 	SocketSessionActive(ctx context.Context, ss authn.SocketSession) bool
+	// EndingSessions are the sessions whose person signed out during an
+	// emergency call, and EndSession ends one of them after it (ending.go).
+	EndingSessions(ctx context.Context) ([]authn.EndingSession, error)
+	EndSession(ctx context.Context, id int64) error
 }
 
 // Options configure the web caller's routes and socket.
@@ -408,6 +412,7 @@ func Register(d *kit.Deps, a *authn.Service, o Options) *Proxy {
 		return p
 	}
 	if a != nil {
+		a.SetOnEmergency(p.onEmergency)
 		d.Router.Post("/api/webcaller/credentials", p.credentials, d.RequireAuth, a.SessionOnly)
 		d.Router.Post("/api/app/sip-credentials", p.credentials, d.RequireAuth)
 		// Sessions, app sessions and API tokens: the phone apps send theirs too.
@@ -593,7 +598,15 @@ func (p *Proxy) credentials(w http.ResponseWriter, r *http.Request) {
 			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.client_invalid", "client_invalid")
 			return
 		}
+		// After a sign-out during an emergency call: only for that call's device
+		ending := ""
+		if pr.Session != nil {
+			ending = pr.Session.EndingDevice
+		}
 		c, err = p.devices.Issue(r.Context(), pr.Account.ID, client, func(tx *store.Tx, device Credential) error {
+			if ending != "" && device.DeviceID != ending {
+				return ErrNotYours
+			}
 			var writer store.Querier = tx
 			if tx == nil {
 				if p.d.Store == nil {
@@ -614,6 +627,9 @@ func (p *Proxy) credentials(w http.ResponseWriter, r *http.Request) {
 				Details: map[string]any{"expires_at": httpx.TimeOf(device.ExpiresAt)},
 			})
 		})
+	}
+	if err == nil && pr.Session != nil && pr.Session.EndingDevice != "" && c.DeviceID != pr.Session.EndingDevice {
+		err = ErrNotYours
 	}
 	if errors.Is(err, ErrNoExtension) || errors.Is(err, ErrDisabled) {
 		if kept, ok := p.keptCredential(r.Context(), pr); ok {
@@ -693,8 +709,15 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 		return
 	}
 	deviceID := r.URL.Query().Get("device")
+	if ss.Ending != "" && !p.mayReturn(r.Context(), ss, deviceID) {
+		p.refuse(u, http.StatusUnauthorized, "signed_out")
+		return
+	}
 	dev, err := p.socketDevice(r.Context(), ss, deviceID)
 	why := keptNot
+	if ss.Ending != "" {
+		why = keptSignedOut
+	}
 	if errors.Is(err, ErrNotYours) || errors.Is(err, ErrDisabled) {
 		if kept, ok := p.keptFor(r.Context(), deviceID, keeperOwner(ss)); ok {
 			dev, why, err = kept, keptRemoved, nil
@@ -1069,7 +1092,11 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 				if ctx.Err() != nil {
 					return false
 				}
-				return end(keptSignedOut, "signed_out", CloseSignedOut, "signed out")
+				if end(keptSignedOut, "signed_out", CloseSignedOut, "signed out") {
+					return true
+				}
+				p.endSession(ss.SessionID)
+				return false
 			}
 			_, err := p.socketDevice(ctx, ss, dev.ID)
 			if errors.Is(err, ErrDisabled) {

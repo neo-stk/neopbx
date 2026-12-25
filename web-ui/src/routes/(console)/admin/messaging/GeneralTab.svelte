@@ -13,7 +13,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { getChatSettings, saveChatSettings, type ChatSettings } from '#lib/api/chat.ts';
-	import { formatDate, formatWords } from '#lib/i18n/format.ts';
+	import { formatDate, formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -117,11 +117,31 @@
 	}
 	$effect(() => untrack(() => void load()));
 
-	/** Number inputs bind numbers, text inputs text */
-	const num = (s: string | number) => Math.max(0, Math.round(Number(String(s).trim() || '0')));
+	/** What each whole number may be, as the server takes it */
+	const RANGE = {
+		retention: [0, 36500],
+		visitors: [1, 3650],
+		closeAfter: [0, 3650],
+		edit: [0, 10080],
+		digest: [0, 10080]
+	} as const;
+	type NumberField = keyof typeof RANGE;
+	/** What is wrong with a number; an emptied field is null and not 0, which means for ever or off */
+	function rangeError(field: NumberField): string {
+		const [min, max] = RANGE[field];
+		const text = String(values[field] ?? '').trim();
+		return /^\d+$/.test(text) && Number(text) >= min && Number(text) <= max
+			? ''
+			: t('logs.retention_range', { min: formatNumber(min), max: formatNumber(max) });
+	}
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
+		if ((Object.keys(RANGE) as NumberField[]).some(rangeError)) {
+			status = t('certs.fix_fields');
+			tone = 'error';
+			return;
+		}
 		const behind = settings?.archive.not_archived_days ?? 0;
 		if (settings?.can_edit_archive && settings.archive_target_id && !values.archive && behind > 0) {
 			const yes = await confirm({
@@ -141,12 +161,12 @@
 		try {
 			const s = await withStepUp(() =>
 				saveChatSettings({
-					retention_days: num(values.retention),
-					visitor_retention_days: num(values.visitors),
-					close_after_days: num(values.closeAfter),
-					edit_minutes: num(values.edit),
+					retention_days: Number(values.retention),
+					visitor_retention_days: Number(values.visitors),
+					close_after_days: Number(values.closeAfter),
+					edit_minutes: Number(values.edit),
 					max_file_bytes: Math.round(Number(values.maxMB || 0) * 1024 * 1024),
-					digest_minutes: num(values.digest),
+					digest_minutes: Number(values.digest),
 					clamd_address: String(values.clamd).trim(),
 					...(settings?.can_edit_archive
 						? {
@@ -184,6 +204,7 @@
 		<fieldset disabled={!settings.can_edit}>
 			<Field
 				label={t('chat.settings.retention')}
+				error={rangeError('retention')}
 				hint={t('chat.settings.retention_hint')}
 				effect={t('chat.settings.applies_hourly')}
 				width="short"
@@ -191,14 +212,15 @@
 				{#snippet children(f)}<Input
 						{...f}
 						type="number"
-						min="0"
-						max="36500"
+						min={RANGE.retention[0]}
+						max={RANGE.retention[1]}
 						inputmode="numeric"
 						bind:value={values.retention}
 					/>{/snippet}
 			</Field>
 			<Field
 				label={t('chat.settings.visitor_retention')}
+				error={rangeError('visitors')}
 				hint={t('chat.settings.visitor_retention_hint')}
 				effect={t('chat.settings.applies_hourly')}
 				width="short"
@@ -206,14 +228,15 @@
 				{#snippet children(f)}<Input
 						{...f}
 						type="number"
-						min="1"
-						max="3650"
+						min={RANGE.visitors[0]}
+						max={RANGE.visitors[1]}
 						inputmode="numeric"
 						bind:value={values.visitors}
 					/>{/snippet}
 			</Field>
 			<Field
 				label={t('chat.settings.close_after')}
+				error={rangeError('closeAfter')}
 				hint={t('chat.settings.close_after_hint')}
 				effect={t('chat.settings.applies_hourly')}
 				width="short"
@@ -221,14 +244,15 @@
 				{#snippet children(f)}<Input
 						{...f}
 						type="number"
-						min="0"
-						max="3650"
+						min={RANGE.closeAfter[0]}
+						max={RANGE.closeAfter[1]}
 						inputmode="numeric"
 						bind:value={values.closeAfter}
 					/>{/snippet}
 			</Field>
 			<Field
 				label={t('chat.settings.edit_minutes')}
+				error={rangeError('edit')}
 				hint={t('chat.settings.edit_minutes_hint')}
 				effect={t('chat.settings.applies_now')}
 				width="short"
@@ -236,8 +260,8 @@
 				{#snippet children(f)}<Input
 						{...f}
 						type="number"
-						min="0"
-						max="10080"
+						min={RANGE.edit[0]}
+						max={RANGE.edit[1]}
 						inputmode="numeric"
 						bind:value={values.edit}
 					/>{/snippet}
@@ -273,6 +297,7 @@
 			</Field>
 			<Field
 				label={t('chat.settings.digest')}
+				error={rangeError('digest')}
 				hint={t('chat.settings.digest_hint')}
 				effect={t('chat.settings.applies_now')}
 				width="short"
@@ -280,8 +305,8 @@
 				{#snippet children(f)}<Input
 						{...f}
 						type="number"
-						min="0"
-						max="10080"
+						min={RANGE.digest[0]}
+						max={RANGE.digest[1]}
 						inputmode="numeric"
 						bind:value={values.digest}
 					/>{/snippet}

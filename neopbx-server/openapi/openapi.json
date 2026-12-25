@@ -19943,7 +19943,7 @@
         "operationId": "redirectPhone",
         "tags": ["phones"],
         "summary": "Point the phone here through its vendor's redirect service",
-        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window, which counts like POST /api/phones/{id}/provisioning/window (429 `password_reveal_limited`, decision P98). 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused.",
+        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window, which counts like POST /api/phones/{id}/provisioning/window (429 `password_reveal_limited`, decision P98). 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -80707,6 +80707,10 @@
           "may_be_callback": {
             "type": "boolean",
             "description": "The emergency service may be on the call, calling back after an emergency call: transferred to a colleague or with one added, it rings them in do not disturb too."
+          },
+          "outlives_session": {
+            "type": "boolean",
+            "description": "The call goes on when your session ends: an emergency call you made, or one that may be the emergency service calling back the device it is on. Left out when false."
           },
           "shown_number": {
             "type": "string",

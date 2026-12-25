@@ -235,6 +235,27 @@ describe('registration', () => {
 		expect(phone.snapshot().registration).toBe('registered');
 	});
 
+	test('signed out everywhere meanwhile, a lost connection ends the emergency call only once it hears nothing (#2598)', async () => {
+		vi.useFakeTimers();
+		await registered();
+		await phone.call('112');
+		const ua = r.ua();
+		const emergency = ua.sessions[0]!;
+		emergency.emit('accepted');
+		emergency.emit('confirmed');
+		phone.endSession(true);
+		// The server ended the session for good: no socket and no credentials
+		r.credentials = [{ status: 401, code: 'session_signed_out' }];
+		for (let i = 0; i < 5; i++) ua.emit('disconnected', 1006);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(ua.detached).toBe(true);
+		expect(phone.snapshot().calls[0]!.state).toBe('active');
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(phone.snapshot().calls[0]!.state).toBe('active');
+		phone.hangup(phone.snapshot().calls[0]!.id);
+		expect(phone.snapshot()).toMatchObject({ registration: 'failed', error: 'signed_out' });
+	});
+
 	test('a call that may be the emergency service calling back outlives the session too (#2598)', async () => {
 		await registered();
 		const back = r.ua().ring('030112');

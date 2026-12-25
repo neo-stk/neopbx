@@ -10,12 +10,10 @@ import (
 // The recorders of the server's internals. Each is nil while its group
 // is off, and every method is safe to call on nil.
 
-// DBMetrics are the database's query times and connection pool.
+// DBMetrics are the database's connection pool.
 type DBMetrics struct {
-	duration *prometheus.HistogramVec
-	errors   *prometheus.CounterVec
-	mu       sync.Mutex
-	pools    []func() PoolStats
+	mu    sync.Mutex
+	pools []func() PoolStats
 }
 
 // PoolStats is a connection pool's state.
@@ -32,30 +30,9 @@ var (
 )
 
 func newDBMetrics(reg prometheus.Registerer) *DBMetrics {
-	m := &DBMetrics{
-		duration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "neopbx_db_query_duration_seconds",
-			Help:    "Time of a database statement, by driver and operation: until its first result on SQLite, until its rows are read on PostgreSQL",
-			Buckets: []float64{0.0001, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5},
-		}, []string{"driver", "op"}),
-		errors: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "neopbx_db_query_errors_total",
-			Help: "Database statements that failed, by driver",
-		}, []string{"driver"}),
-	}
-	reg.MustRegister(m.duration, m.errors, dbPoolCollector{m})
+	m := &DBMetrics{}
+	reg.MustRegister(dbPoolCollector{m})
 	return m
-}
-
-// Query records a statement: op is "query" or "exec".
-func (m *DBMetrics) Query(driver, op string, d time.Duration, failed bool) {
-	if m == nil {
-		return
-	}
-	m.duration.WithLabelValues(driver, op).Observe(d.Seconds())
-	if failed {
-		m.errors.WithLabelValues(driver).Inc()
-	}
 }
 
 // AddPool reports a connection pool on every scrape.
@@ -106,7 +83,7 @@ func newAuthMetrics(reg prometheus.Registerer) *AuthMetrics {
 	m := &AuthMetrics{
 		logins: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "neopbx_auth_logins_total",
-			Help: "Sign-ins by result: success, failure (wrong credentials), locked (refused for too many failures)",
+			Help: "Sign-ins by result: success (a session was started), failure (wrong credentials, also when a change is confirmed with them), locked (refused for too many failures)",
 		}, []string{"result"}),
 		twoFAFailure: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "neopbx_auth_2fa_failures_total",

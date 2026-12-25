@@ -29,6 +29,7 @@
 		type StatusScheduleEntry,
 		type StatusValue
 	} from '#lib/api/forwarding.ts';
+	import { allItems } from '#lib/api/pages.ts';
 	import type { DestinationOption } from '#lib/api/trunks.ts';
 	import { listBoxes, listMyBoxes } from '#lib/api/voicemail.ts';
 	import { KIND_KEY } from '#lib/callrules/callrules.ts';
@@ -110,8 +111,8 @@
 			() => (codes = [])
 		);
 		// The extensions a rule may name: those whose status the account may see
-		listStatuses({ limit: 500, offset: 0 }).then(
-			(p) => (extensions = p.items.map((x) => ({ id: x.extension_id, number: x.number, name: x.name }))),
+		allItems((limit, offset) => listStatuses({ limit, offset })).then(
+			(list) => (extensions = list.map((x) => ({ id: x.extension_id, number: x.number, name: x.name }))),
 			() => (extensions = [])
 		);
 		// The queues, ring groups, menus and other places a rule may name
@@ -121,8 +122,11 @@
 				() => (places = [])
 			);
 		// The mailboxes a rule may name: every box with voicemail.view, else the account's own ones
-		(can('voicemail.view') ? listBoxes({ limit: 500, offset: 0 }) : listMyBoxes()).then(
-			(p) => (boxes = p.items.map((b) => ({ id: b.id, number: b.number, name: b.name }))),
+		(can('voicemail.view')
+			? allItems((limit, offset) => listBoxes({ limit, offset }))
+			: listMyBoxes().then((p) => p.items)
+		).then(
+			(list) => (boxes = list.map((b) => ({ id: b.id, number: b.number, name: b.name }))),
 			() => (boxes = [])
 		);
 	}

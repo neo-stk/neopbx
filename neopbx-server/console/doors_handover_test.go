@@ -1,12 +1,14 @@
 package console
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/doors"
+	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 )
 
 // Whoever has an extension of a door's list opens the door, so no way to
@@ -18,7 +20,11 @@ import (
 // other extension, stays as it was.
 func TestADoorNeedsARightOfItsOwnForEveryHandover(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
-		s := newServer(t, db, nil)
+		s := newServerWith(t, db, nil, func(options *Options) {
+			options.PhoneRedirector = func(context.Context, string) (provisioning.Redirector, error) {
+				return provisioning.NewFakeRedirector(), nil
+			}
+		})
 		owner := s.setup()
 		main := defaultDepartment(t, owner)
 		manager, _ := auth.BuiltIn("manager")
@@ -76,6 +82,7 @@ func TestADoorNeedsARightOfItsOwnForEveryHandover(t *testing.T) {
 			{"the phone's address as a picture", "GET", "/api/phones/" + phone + "/provisioning/qr", nil},
 			{"a new address for the phone", "POST", "/api/phones/" + phone + "/provisioning/rotate", nil},
 			{"the phone's window", "POST", "/api/phones/" + phone + "/provisioning/window", nil},
+			{"the phone's redirect", "POST", "/api/phones/" + phone + "/redirect", nil},
 			{"a DECT handset", "PUT", "/api/phones/" + base + "/handsets/2", map[string]any{"new_device": map[string]any{"extension_id": theirs}, "ipui": "02A1B2C3D4"}},
 			{"a login at a shared phone", "POST", "/api/hotdesk/devices/" + shared + "/login", map[string]any{"extension_id": theirs}},
 			{"a PIN for them", "PATCH", "/api/extensions/" + theirs + "/hotdesk", map[string]any{"pin": "5931"}},

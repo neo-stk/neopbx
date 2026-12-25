@@ -49,8 +49,9 @@ func newFlowRuntime(db *store.DB, secret string, voice *prompts.Library, extensi
 
 // What a call flow records goes to the recording part (#546), and
 // Asterisk's copy goes when the call ends. A server that stopped in the
-// middle of a call leaves copies behind; they go after a day. Recordings
-// from before that change belong to nobody else and stay their 30 days.
+// middle of a call leaves copies behind, and what a speech input step
+// heard; they go after a day. The messages of version 1.0.0 are in no
+// other place and stay their 30 days.
 const (
 	flowCopiesKept     = 24 * time.Hour
 	flowRecordingsKept = 30 * 24 * time.Hour
@@ -89,7 +90,7 @@ func removeOldRecordings(dir string, now time.Time) int {
 		}
 		kept := flowRecordingsKept
 		name := strings.TrimSuffix(d.Name(), filepath.Ext(d.Name()))
-		if _, id, ok := strings.Cut(name, "-"); ok && recording.IsMessageID(id) {
+		if _, id, ok := strings.Cut(name, "-"); ok && (recording.IsMessageID(id) || strings.HasPrefix(id, callflows.HeardMark)) {
 			kept = flowCopiesKept
 		}
 		if info, err := d.Info(); err == nil && info.ModTime().Before(now.Add(-kept)) {

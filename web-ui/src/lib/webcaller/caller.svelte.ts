@@ -156,10 +156,10 @@ class Caller {
 		this.stops.push(
 			own.subscribe((s) => {
 				this.own = s;
-				// One that may be the emergency service calling back outlives the session (#2598)
+				// The server says which call outlives the session: the emergency service calling back (#2598)
 				for (const c of phone.snapshot.calls) {
 					const engine = c.state === 'ended' ? null : own.engineCallOf(c);
-					if (engine) phone.phone.setCallBack(c.id, engine.may_be_callback === true);
+					if (engine) phone.phone.setCallBack(c.id, engine.outlives_session === true);
 				}
 			})
 		);
@@ -205,7 +205,7 @@ class Caller {
 	/**
 	 * The session ended while an emergency call is up here (#2598): that
 	 * call and its softphone stay, everything else of the person goes.
-	 * signedIn: it ends on the server only after the call (sign-out.ts).
+	 * signedIn: the server still takes the phone socket back (sign-out.ts).
 	 */
 	endSession(signedIn: boolean): void {
 		for (const s of this.stops.splice(0)) s();
@@ -283,7 +283,7 @@ class Caller {
 
 	private async loadSMS(): Promise<void> {
 		try {
-			this.hasSMS = (await listSMSNumbers()).items.some((n) => n.enabled);
+			this.hasSMS = (await listSMSNumbers()).some((n) => n.enabled);
 		} catch {
 			this.hasSMS = false;
 		}
