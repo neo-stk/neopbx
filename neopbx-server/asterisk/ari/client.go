@@ -324,11 +324,15 @@ func (c *Client) Run(ctx context.Context) error {
 			}
 			continue
 		}
-		if soon && errors.Is(err, errDeaf) && !heard {
-			// A call between devices waits some five seconds for the server
-			// (astconf.ServerWaitTries): no pause on top, once
-			hurried = true
-			continue
+		if errors.Is(err, errDeaf) {
+			// Asterisk is there: a pause that grew while it was not is over
+			pause = min(pause, ConnectPauseMax)
+			if soon && !heard {
+				// A call between devices waits some five seconds for the server
+				// (astconf.ServerWaitTries): hardly a pause on top, once
+				hurried = true
+				pause = min(pause, replacePause)
+			}
 		}
 		if !c.sleep(ctx, pause) {
 			return nil
@@ -512,6 +516,12 @@ const (
 	hearSoon  = 500 * time.Millisecond
 )
 
+// replacePause is between the end of a connection without events and the next dial
+// after Asterisk stood still. Asterisk switches an application off by its name as a
+// connection ends: one that registers before that would be without events too
+// (#2841).
+const replacePause = 100 * time.Millisecond
+
 // stoodStill is how long a dial takes when Asterisk stood still; else it takes
 // milliseconds.
 const stoodStill = time.Second
@@ -588,7 +598,9 @@ func (c *Client) hearsNothing(ctx context.Context, h *hearing, soon bool) bool {
 		case errors.Is(err, asterisk.ErrNotFound):
 			return true
 		case err != nil:
-			// Asterisk does not answer: the ping looks after that
+			// Asterisk does not answer: the ping looks after that. Later on
+			// the connection is no new one any more
+			wait = hearWait
 			continue
 		case c.hears(ctx, h, wait):
 			h.once.Store(true)

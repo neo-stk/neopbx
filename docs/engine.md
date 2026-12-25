@@ -123,7 +123,7 @@ first after 500 ms and then every 5 s. When it does not come within 2 s while no
 either, twice in a row, or when Asterisk answers 404, the client connects again. Asterisk refuses a
 call between devices after some five seconds without the server, so the client is quicker when
 Asterisk stood still for a dial (it was given up, or took a second): it waits 500 ms instead of 2 s
-for the first event, and connects again without a pause. It does so once (#3168), until a connection has
+for the first event, and connects again after 100 ms. It does so once (#3168), until a connection has
 brought an event.
 
 After every connect the engine compares its calls with Asterisk. A call whose channel is gone ends.

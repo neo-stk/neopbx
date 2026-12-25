@@ -201,7 +201,7 @@ func next(t *testing.T, c *Client) asterisk.Event {
 	select {
 	case ev := <-c.Events():
 		return ev
-	case <-time.After(5 * time.Second):
+	case <-time.After(20 * time.Second): // a connection without events ends after 4.5
 		t.Fatal("no event")
 		return nil
 	}
@@ -212,7 +212,7 @@ func accept(t *testing.T, s *ariServer) *websocket.Conn {
 	select {
 	case c := <-s.conns:
 		return c
-	case <-time.After(5 * time.Second):
+	case <-time.After(20 * time.Second):
 		t.Fatal("client did not connect")
 		return nil
 	}
@@ -598,7 +598,8 @@ func TestAConnectionWithoutEventsAfterAStandstillIsReplacedSoonOnce(t *testing.T
 	s := newARIServer(t)
 	s.hangWS, s.deafWS = 1, 2
 	c, err := New(Config{URL: s.srv.URL + "/ari", Username: "neopbx", Password: "example-secret",
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), PingInterval: time.Hour})
+		// The pause has grown to 16 s by the second connection
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), PingInterval: time.Hour, MinBackoff: 4 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -627,7 +628,7 @@ func TestAConnectionWithoutEventsAfterAStandstillIsReplacedSoonOnce(t *testing.T
 	if took := second.Sub(first); took > 3*time.Second {
 		t.Errorf("the connection without events stood for %v", took)
 	}
-	if took := third.Sub(second); took < hearFirst+2*hearWait {
+	if took := third.Sub(second); took < hearFirst+2*hearWait+ConnectPauseMax || took > hearFirst+2*hearWait+ConnectPauseMax+4*time.Second {
 		t.Errorf("the second one in a row was replaced after %v", took)
 	}
 }
