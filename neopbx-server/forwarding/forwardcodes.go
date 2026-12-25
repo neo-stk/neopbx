@@ -38,6 +38,9 @@ const (
 	ForwardOffTone     = 900
 	ForwardRefusedTone = 400
 	forwardToneTime    = time.Second
+	// forwardPromptTime ends the call when Asterisk never says that the
+	// prompt is over.
+	forwardPromptTime = 30 * time.Second
 )
 
 // forwardSaveTimeout bounds how long a dial code waits for the database.
@@ -85,6 +88,11 @@ func (a *forwardCode) Enter(c *engine.Call) {
 	}
 	ch := ForwardChange{ExtensionID: a.fc.From.ID, Case: a.name, On: a.on, Code: a.fc.Code.Code}
 	number := strings.TrimRight(a.fc.Arg, "#")
+	if number == a.fc.From.Number {
+		// The own number: the calls stay here. Phones whose # key sends what
+		// was dialled cannot dial the codes that start with it.
+		ch.On, number = false, ""
+	}
 	if number != "" {
 		routing, err := c.Routing()
 		if err == nil {
@@ -107,7 +115,7 @@ func (a *forwardCode) Enter(c *engine.Call) {
 		case a.left:
 		case err != nil:
 			a.refuse(c, err)
-		case a.on:
+		case ch.On:
 			a.say(c, engine.OutcomeFeature, ForwardOnTone, engine.Say{Key: "forward.on", Phones: map[string]string{"number": f.Number}})
 		default:
 			a.say(c, engine.OutcomeFeature, ForwardOffTone, engine.Say{Key: "forward.off"})
@@ -126,6 +134,8 @@ func (a *forwardCode) refuse(c *engine.Call, err error) {
 		key = "error.not_in_service"
 	case errors.Is(err, ErrTargetEmergency), errors.Is(err, ErrTargetHelpLine), errors.Is(err, ErrTargetBarred):
 		key = "error.number_blocked"
+	case errors.Is(err, ErrNobodysPhone):
+		key = "error.no_permission"
 	default:
 		if _, ok := calling.AsProblem(err); ok {
 			key = "error.no_permission"
@@ -144,6 +154,7 @@ func (a *forwardCode) say(c *engine.Call, outcome engine.Outcome, tone int, item
 	if a.speak != nil {
 		if media, err := a.speak(c, item); err == nil && len(media) > 0 {
 			if a.playback, err = c.Play(c.Caller(), media...); err == nil {
+				c.After("done", forwardPromptTime)
 				return
 			}
 		}

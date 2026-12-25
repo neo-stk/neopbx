@@ -26,7 +26,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/ivrmenus"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
@@ -193,7 +192,6 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	groups.Register(dests)
 	dialCodes := engine.NewDialCodes(statuses)
 	forwarding.RegisterFeatures(dialCodes, statuses, statuses.SetStatusByCode)
-	statuses.SetForwardGuard(doors.MayForward)
 	forwarding.RegisterForwardCodes(dialCodes, feats.speak, statuses.SetForwardByCode)
 	// Listen, whisper and barge by dial code (docs/supervisor.md).
 	sup.Monitor.RegisterFeatures(dialCodes)

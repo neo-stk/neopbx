@@ -45,6 +45,10 @@
 
 	async function save(c: ForwardCase, enabled: boolean) {
 		if (busy) return;
+		if (enabled && typed[c] !== undefined && !typed[c]?.trim()) {
+			errors = { ...errors, [c]: t('api_errors.forward_number_missing') };
+			return;
+		}
 		busy = c;
 		done = '';
 		errors = { ...errors, [c]: '' };

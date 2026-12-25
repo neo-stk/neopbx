@@ -127,11 +127,17 @@ status until they are switched off (table `call_forwards`, #3187):
 Each is on or off and keeps its number while it is off. The target is another extension or an
 outside number, typed as people dial it. `forwarding.ResolveForward` reads it as the extension would
 dial it: a number its barring, the block lists or the outbound rules do not let it call is refused
-(`forward_target_barred`), as are emergency numbers, help lines, the own number and every other number
+(`forward_target_barred`), as are emergency numbers, also those of another country behind its code
+(`+43133`), help lines, the own number and every other number
 of the phone system (`forward_target_invalid`). The call then goes through the same checks again, as
 any forward does.
 
-With `all` on, the one the calls go to still reaches the person: their call rings the devices. A call
+A forward that cannot take a call (two people forward to each other, the caller may only call inside, a
+call limit, no line, a target that is gone) leaves it as without the forward: all calls take the
+exceptions and the status, unanswered and busy ones the status's rule. The log says why.
+
+With `all` on, the one the calls go to still reaches the person, by calling them or by transferring a call
+back: the devices ring. A call
 that may be the emergency service calling back rings them too, and an emergency number a phone dials
 is never read as a dial code, so a forward changes nothing about a 112 call. Ring groups and queues go
 on ringing the person's devices, as they do past the status rules.
@@ -262,20 +268,23 @@ number and a number with the anonymous prefix are never dial codes.
 | `*53*` | `officehours.resume`: followed by a schedule's code, follows the schedule again |
 
 The codes that switch a call forward on take the number after them, and alone the number used last:
-`*21*0171 39200001` sends every call to that mobile, `#21` stops it. A person changes their own forwards
+`*21*0171 39200001` sends every call to that mobile, `#21` stops it. So does the on code with the own
+extension's number (`*21*201` from 201), for phones whose `#` key sends what was dialled. A person changes their own forwards
 this way and nobody else's: the engine refuses these codes to a call that was transferred or placed for
 somebody (P147a), and at a shared phone they act for who is logged in. The phone hears the number or that
 the forward is off, and without prompts a tone of one second: 1400 Hz for on, 900 Hz for off, 400 Hz for
 refused. The call log keeps the code without the number, which may be a help line's. The phone of an
-extension without a person that a door lets open it from outside can't set an outside number.
+extension without a person (reception, a door, a meeting room) sends its calls to an extension only; an
+administrator sets an outside number in the console.
 
 Many networks use `*67*` for busy. NeoPBX does not, because `*67` before an emergency number calls the
 emergency services in every country. Installations where one of these codes was taken get theirs switched off
 under a spare code (migration 0137).
 
 A phone sends what its own dial plan lets through. The plan NeoPBX sets on a Grandstream DP755 passes
-`*21*` with a number and neither `*21*` alone nor `#21`, so there the forward is switched off in the
-console, the web caller or an app, or an admin picks other codes.
+these codes, but its `#` key also sends, so there the own number after `*21*` is the sure way to switch
+a forward off. When an admin gives a forward another code that starts with `#`, that plan does not pass it,
+and the forward is switched off in the console, the web caller or an app.
 
 Parking, hot desking, intercom and office hours resolve their codes in the engine's directory instead of a handler, because a phone also transfers calls to them; their own settings change the same rows.
 

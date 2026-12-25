@@ -560,6 +560,9 @@ type Call struct {
 	// offSlot is the parking slot the call left to ring somebody, until they take
 	// it: it goes back there when Asterisk makes no channel (parkApp.back).
 	offSlot *parkApp
+	// transferredBy is the extension that handed the call on last, by a blind
+	// transfer (TransferredBy).
+	transferredBy string
 	// ringBackTo is the extension afterGiveUp rings again, for the
 	// adoption snapshot.
 	ringBackTo string
@@ -1037,6 +1040,10 @@ func (c *Call) DialledBy() string {
 	}
 	return ""
 }
+
+// TransferredBy is the extension that transferred the call to where it goes
+// now without asking there first, "" for none.
+func (c *Call) TransferredBy() string { return c.transferredBy }
 
 // HandedOn reports whether someone else put the call where it is (a
 // transfer, a forward, a pick-up, a park, or a call the server placed for

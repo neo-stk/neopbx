@@ -77,6 +77,12 @@ var (
 	ErrTargetBarred = &calling.Problem{Status: http.StatusBadRequest, Code: "forward_target_barred"}
 )
 
+// ErrNobodysPhone refuses a dial code that would send the calls of an
+// extension without a person outside: anybody can stand at a phone in
+// reception, at a door or in a meeting room. An administrator sets it in the
+// console.
+var ErrNobodysPhone = errors.New("forwarding: the phone of an extension without a person sends no calls outside")
+
 func init() {
 	calling.RegisterDestinationColumns(calling.DestinationColumns{Table: "call_forwards", KindColumn: "target_kind",
 		IDColumn: "target_id", OnRelease: calling.ReleaseDelete, Department: calling.ExtensionDepartment("call_forwards"),
@@ -93,21 +99,27 @@ func (s State) forward(name string) (Target, bool) {
 	return f.Target, f.Enabled && f.Target.Kind != ""
 }
 
-// rule is where a condition sends a caller: the person's call forward for it
-// while one is on, else the status's rule. A person none of whose devices is
-// online answers no call either, so without a rule of its own for that the
-// forward for unanswered calls takes it.
+// over is the person's call forward that takes a condition in place of the
+// status's rule. A person none of whose devices is online answers no call
+// either, so without a rule of its own for that the forward for unanswered
+// calls takes it.
+func (s State) over(p Profile, cond Condition, caller Caller) (Target, bool) {
+	if cond != Unregistered {
+		return s.forward(string(cond))
+	}
+	if p.Forward.For(cond).For(caller) != nil {
+		return Target{}, false
+	}
+	return s.forward(CaseNoAnswer)
+}
+
+// rule is where a condition sends a caller: the call forward for it while one
+// is on, else the status's rule.
 func (s State) rule(p Profile, cond Condition, caller Caller) *Target {
-	if t, on := s.forward(string(cond)); on && cond != Unregistered {
+	if t, on := s.over(p, cond, caller); on {
 		return &t
 	}
-	r := p.Forward.For(cond).For(caller)
-	if r == nil && cond == Unregistered {
-		if t, on := s.forward(CaseNoAnswer); on {
-			return &t
-		}
-	}
-	return r
+	return p.Forward.For(cond).For(caller)
 }
 
 // ResolveForward reads a number as the person of extension from dials it on
@@ -263,13 +275,6 @@ func ForwardAudit(extensionID, departmentID int64, name string, f ForwardInfo, d
 	return auditlog.Entry{Action: "extension.call_forward_changed", TargetType: "extension", TargetID: idText(extensionID), DepartmentID: departmentID, Details: d}
 }
 
-// SetForwardGuard gives the store the check a forward to an outside number
-// needs that a phone sets whose extension is nobody's: somebody at a phone in
-// the hallway must not take along what it opens (package doors).
-func (s *Store) SetForwardGuard(fn func(ctx context.Context, q store.Querier, extensionID int64) error) {
-	s.forwardGuard = fn
-}
-
 // SetForwardByCode saves a call forward somebody dialled and returns once the
 // next call follows it, with the forward as it is then. The engine's loop must
 // not run it (engine.Call.Background).
@@ -289,10 +294,8 @@ func (s *Store) SetForwardByCode(ctx context.Context, ch ForwardChange) (Forward
 		if f, err = s.SetForward(ctx, tx, id, ch.Case, ch.On, ch.Target); err != nil {
 			return err
 		}
-		if f.Enabled && f.Kind == KindExternal && x.AccountID == nil && s.forwardGuard != nil {
-			if err := s.forwardGuard(ctx, tx, id); err != nil {
-				return err
-			}
+		if f.Enabled && f.Kind == KindExternal && x.AccountID == nil {
+			return ErrNobodysPhone
 		}
 		return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, ForwardAudit(id, x.DepartmentID, ch.Case, f, map[string]any{"by": "dial_code", "dial_code": ch.Code}))
 	})

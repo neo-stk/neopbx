@@ -111,9 +111,6 @@ type Store struct {
 
 	onChange []func()
 
-	// forwardGuard is SetForwardGuard's check
-	forwardGuard func(ctx context.Context, q store.Querier, extensionID int64) error
-
 	// scheduleOff stops the status schedule (NEOPBX_STATUS_SCHEDULE=off);
 	// temporary statuses still end.
 	scheduleOff bool
@@ -1006,7 +1003,7 @@ func normalNumber(ctx context.Context, q store.Querier, n string) (string, error
 	if err != nil {
 		return "", err
 	}
-	if _, ok := plan.Emergency(plan.Format(e, numbering.FormatNational)); ok {
+	if _, ok := plan.Emergency(plan.Format(e, numbering.FormatNational)); ok || numbering.EmergencyAbroad(e) {
 		return "", ErrTargetEmergency
 	}
 	if calling.IsHelpLine(ctx, q, e) {

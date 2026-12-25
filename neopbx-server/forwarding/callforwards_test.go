@@ -68,17 +68,116 @@ func TestTheForwardForAllCallsGoesBeforeExceptionsAndStatus(t *testing.T) {
 	h.assertClean()
 }
 
-// Two people who forward to each other end the call instead of a loop.
-func TestForwardsForAllCallsToEachOtherEnd(t *testing.T) {
+// Two people who forward all calls to each other: the call comes back to the
+// first of them on its way round, and the last one rings.
+func TestForwardsForAllCallsToEachOtherRingTheLastPerson(t *testing.T) {
 	h := newHarness(t)
 	h.state("alice", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("extension", "bob")) })
 	h.state("bob", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("extension", "alice")) })
 	h.c1.Dial("201")
-	h.advance(time.Minute)
-	if h.c1.Calls() != 0 {
-		t.Error("the call goes on")
+	h.settle()
+	if h.a1.Ringing() || !h.b1.Ringing() {
+		t.Fatalf("alice rings %v, bob %v", h.a1.Ringing(), h.b1.Ringing())
+	}
+	h.b1.Answer()
+	h.settle()
+	h.c1.HangUp()
+	h.settle()
+	if got := segments(h.call("c1")); got != "forward:alice:all forward:bob:loop ring:bob:answered talk:bob:answered" {
+		t.Errorf("segments %s", got)
 	}
 	h.assertClean()
+}
+
+// A call forward that cannot take the call leaves it as without the forward:
+// all calls ring the person, unanswered and busy ones take the status's rule.
+func TestARefusedCallForwardLeavesTheCallAsWithoutIt(t *testing.T) {
+	outside := to("external_number", "+4917139200001")
+	for name, tc := range map[string]struct {
+		target  *forwarding.Target
+		routing func(*engine.Routing)
+		caller  string // what the caller's extension may call
+		person  string
+	}{
+		"the caller may only call inside": {target: outside, caller: engine.OutboundInternal},
+		"the person may only call inside": {target: outside, person: engine.OutboundInternal},
+		"the number is blocked":           {target: outside, routing: func(r *engine.Routing) { r.Refused = []string{"+49171"} }},
+		"no line takes it":                {target: outside, routing: func(r *engine.Routing) { r.Outbound = nil }},
+		"a call limit":                    {target: outside, routing: func(r *engine.Routing) { r.Guard = noOutsideCalls{} }},
+		"the target is gone":              {target: to("extension", "nobody")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var change []func(*engine.Routing)
+			if tc.routing != nil {
+				change = append(change, tc.routing)
+			}
+			h := newHarness(t, change...)
+			if tc.caller != "" {
+				h.carol.OutboundCalls = tc.caller
+				h.dir.AddExtension(h.carol)
+			}
+			if tc.person != "" {
+				h.alice.OutboundCalls = tc.person
+				h.dir.AddExtension(h.alice)
+			}
+			h.state("alice", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, tc.target) })
+			h.c1.Dial("201")
+			h.settle()
+			if !h.a1.Ringing() || len(h.carrier.Dials()) != 0 {
+				t.Errorf("all calls: alice rings %v, %d calls went out", h.a1.Ringing(), len(h.carrier.Dials()))
+			}
+			h.c1.HangUp()
+			h.settle()
+
+			h.state("alice", func(st *forwarding.State) {
+				profile(st, forwarding.Available, func(p *forwarding.Profile) {
+					p.NoAnswerSeconds = 10
+					p.Forward.NoAnswer.Internal, p.Forward.Busy.Internal = to("extension", "dave"), to("extension", "dave")
+				})
+				callForward(st, forwarding.CaseNoAnswer, tc.target)
+				st.Forwards[forwarding.CaseBusy] = st.Forwards[forwarding.CaseNoAnswer]
+			})
+			h.c1.Dial("201")
+			h.advance(11 * time.Second)
+			if !h.d1.Ringing() {
+				t.Error("no answer: the status's rule does not take the call")
+			}
+			h.c1.HangUp()
+			h.settle()
+			h.a1.SetBehaviour(fake.Behaviour{Busy: true})
+			h.c1.Dial("201")
+			h.settle()
+			if !h.d1.Ringing() {
+				t.Error("busy: the status's rule does not take the call")
+			}
+			h.c1.HangUp()
+			h.assertClean()
+		})
+	}
+}
+
+// noOutsideCalls is a call guard whose limits are spent.
+type noOutsideCalls struct{ engine.CallGuard }
+
+func (noOutsideCalls) CountryAllowed(engine.Extension, string) bool { return true }
+func (noOutsideCalls) Admit(engine.Extension, string, []engine.LiveOutside) string {
+	return engine.GuardTooManyCalls
+}
+
+// The one who takes the calls sends a caller back to the person with a blind
+// transfer: the person rings.
+func TestWhoTakesTheCallsCanTransferOneBack(t *testing.T) {
+	h := newHarness(t)
+	h.state("alice", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("extension", "bob")) })
+	h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	h.b1.Answer()
+	h.settle()
+	h.b1.Transfer("201")
+	h.settle()
+	if !h.a1.Ringing() || h.b1.Ringing() {
+		t.Errorf("alice rings %v, bob %v", h.a1.Ringing(), h.b1.Ringing())
+	}
 }
 
 // The forwards for unanswered and busy calls take the place of the status's
@@ -175,8 +274,8 @@ func codeHarness(t *testing.T) (*harness, func() []forwarding.ForwardChange) {
 }
 
 // *21* and a number switches the forward on for the person whose phone dials,
-// #21 off, each with its own tone. An emergency number, a help line, the own
-// number and one the extension may not call are refused. The number stays out
+// #21 or the own number off, each with its own tone. An emergency number, a help
+// line and one the extension may not call are refused. The number stays out
 // of the call log.
 func TestForwardDialCodes(t *testing.T) {
 	h, saved := codeHarness(t)
@@ -193,7 +292,7 @@ func TestForwardDialCodes(t *testing.T) {
 		{"#21#", "#21", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", Code: "#21"}, "900"},
 		{"*21*112", "*21*", nil, "400"},
 		{"*21*08001110111", "*21*", nil, "400"},
-		{"*21*201", "*21*", nil, "400"},
+		{"*21*201", "*21*", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", Code: "*21*"}, "900"},
 		{"*21*#31#04066969123", "*21*", nil, "400"},
 		{"*21*999", "*21*", nil, "400"},
 	} {
@@ -222,11 +321,20 @@ func TestForwardDialCodes(t *testing.T) {
 }
 
 // A forward keeps its number while it is off, and is on again without one. The
-// person's phone sets it with an audit entry; an extension of nobody that a
-// guard holds back changes nothing.
+// person's phone sets it with an audit entry; the phone of an extension
+// without a person sends no calls outside.
 func TestCallForwardsAreSaved(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
+		now := store.TimeValue(time.Now())
+		f.tx(func(tx *store.Tx) error {
+			ada, err := tx.Insert(f.ctx, `INSERT INTO accounts (username, created_at, updated_at) VALUES ('ada', ?, ?)`, now, now)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(f.ctx, `UPDATE extensions SET account_id = ? WHERE id = ?`, ada, f.alice)
+			return err
+		})
 		sub := f.bus.Subscribe(forwarding.EventForwardChanged)
 		defer f.bus.Unsubscribe(sub)
 		set := func(name string, on bool, target forwarding.Target) (forwarding.ForwardInfo, error) {
@@ -253,23 +361,29 @@ func TestCallForwardsAreSaved(t *testing.T) {
 		if got, err := set("busy", true, *to("extension", itoa(f.bob))); err != nil || got.Number != "202" {
 			t.Errorf("busy to bob: %+v %v", got, err)
 		}
-		if _, err := set("busy", true, *to("external_number", "+49112")); err == nil {
-			t.Error("an emergency number was saved")
+		for _, n := range []string{"+49112", "+43133", "+1911", "+330112"} {
+			if _, err := set("busy", true, *to("external_number", n)); !errors.Is(err, forwarding.ErrTargetEmergency) {
+				t.Errorf("the emergency number %s: %v", n, err)
+			}
 		}
 		var n int
 		if err := db.QueryRow(f.ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'extension.call_forward_changed'`).Scan(&n); err != nil || n != 4 {
 			t.Errorf("%d audit entries, %v", n, err)
 		}
-		refused := errors.New("opens a door")
-		f.s.SetForwardGuard(func(context.Context, store.Querier, int64) error { return refused })
-		if _, err := set("all", true, *to("external_number", "+494066969124")); !errors.Is(err, refused) {
-			t.Errorf("the guard: %v", err)
+		// Nobody's phone: a colleague may take its calls, nobody outside
+		if _, err := db.Exec(f.ctx, `UPDATE extensions SET account_id = NULL WHERE id = ?`, f.alice); err != nil {
+			t.Fatal(err)
 		}
-		if got, _ := forwarding.GetForwarding(f.ctx, db, f.alice); got.Forwards.All.Number != "+494066969123" || !got.Forwards.All.Enabled {
+		for _, target := range []forwarding.Target{*to("external_number", "+494066969124"), {}} {
+			if _, err := set("all", true, target); !errors.Is(err, forwarding.ErrNobodysPhone) {
+				t.Errorf("outside from nobody's phone: %v", err)
+			}
+		}
+		if got, _ := forwarding.GetForwarding(f.ctx, db, f.alice); got.Forwards.All.Number != "+494066969123" {
 			t.Errorf("after the refusal %+v", got.Forwards)
 		}
 		if _, err := set("busy", true, *to("extension", itoa(f.bob))); err != nil {
-			t.Errorf("the guard holds back a forward to a colleague: %v", err)
+			t.Errorf("a forward to a colleague: %v", err)
 		}
 	})
 }
