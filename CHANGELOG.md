@@ -1,6 +1,11 @@
 ## [Unreleased]
 
 ### Fixed
+- Native install: after a rollback that was cut off, `neopbx.sh status` says where the newest database lies, until when
+  it stays and how to take it back. `rollback --undo` names the command that puts in the right build of Asterisk when
+  the rollback had already put back the older one (#3133).
+- Native install: a new version that comes up only after `neopbx.sh update` has given up stays when there is no copy of
+  the database to go back to. Until now the older server could stay down (#3130).
 - Removing the desktop app installed from the .msi also takes out the phone links and the start at sign-in of the
   account that removes it, as with the .exe (#3121).
 

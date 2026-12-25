@@ -183,6 +183,7 @@ stubs() {
 	server_env_missing() { :; }
 	write_system_files() { :; }
 	active() { [ -s "$R/model/runs" ]; }
+	api() { active && printf '{"data":{"version":"%s"}}\n' "$(said runs)"; }
 	wait_server() {
 		# LATE is a new version that comes up right after the script gave up
 		[ "$(is "$B")" != "${LATE:-}" ] || { LATE="" && return 1; }
@@ -351,11 +352,7 @@ good() { # WAY RAN MARKS HELD KEPT NEWEST: what holds after each step
 		fail "$1: lost $(tr '\n' ' ' <<<"$gone")" "$OUT"
 	fi
 	if [ -z "$v" ]; then
-		if [ -n "$2" ] && mute "$2" && [ "$name" = "late update" ]; then
-			# The new version kept no copy, since the one before does not say
-			# whether it opens the database. The message has to name the way
-			grep -q 'neopbx\.sh rollback' <<<"$OUT" || fail "$1: nothing runs, and no message says what helps" "$OUT"
-		elif [ -n "$2" ]; then
+		if [ -n "$2" ]; then
 			fail "$1: nothing runs" "$OUT"
 		elif [[ $name != "cut "* && $name != "failed "* && $name != restart ]] && ! grep -q 'neopbx\.sh \(rollback\|update\)' <<<"$OUT"; then
 			fail "$1: it stays down, and no message says what helps" "$OUT"
