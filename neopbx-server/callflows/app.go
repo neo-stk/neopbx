@@ -1710,13 +1710,19 @@ func (a *app) httpDone(c *engine.Call, cfg *HTTPConfig, res Response) {
 }
 
 // scrubSecrets replaces every secret's value in a text with the mask, for
-// errors that may quote the URL.
+// errors that may quote the URL, also as Go quotes it. The longest go
+// first: one secret may hold another.
 func scrubSecrets(s string, secrets map[string]string) string {
+	var values []string
 	for _, v := range secrets {
 		if v != "" {
-			s = strings.ReplaceAll(s, v, expr.SecretMask)
-			s = strings.ReplaceAll(s, url.QueryEscape(v), expr.SecretMask)
+			quoted := strconv.Quote(v)
+			values = append(values, v, url.QueryEscape(v), quoted[1:len(quoted)-1])
 		}
+	}
+	slices.SortFunc(values, func(a, b string) int { return len(b) - len(a) })
+	for _, v := range values {
+		s = strings.ReplaceAll(s, v, expr.SecretMask)
 	}
 	return s
 }
