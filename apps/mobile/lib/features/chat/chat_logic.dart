@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -294,13 +295,61 @@ const _blockedOpenMimeTypes = {
   'application/x-sh',
 };
 
-/// Whether a received attachment is safe to hand to an OS viewer (`ACTION_VIEW` / preview).
-/// Blocks installer packages, configuration profiles, scripts and active HTML/SVG documents.
-bool isSafeToOpenAttachment({required String fileName, required String mimeType}) {
-  final cleaned = sanitizeChatSingleLine(fileName).trim().replaceAll(RegExp(r'[.\s]+$'), '');
-  final dot = cleaned.lastIndexOf('.');
-  final ext = dot >= 0 ? cleaned.substring(dot).toLowerCase() : '';
+/// What a computer opens: the documents and pictures the team chat takes
+/// (`chat.TeamFiles` on the server). The app's own list.
+const _desktopOpenExtensions = {
+  '.pdf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.txt',
+  '.log',
+  '.csv',
+  '.docx',
+  '.xlsx',
+  '.pptx',
+  '.odt',
+  '.ods',
+  '.odp',
+  '.doc',
+  '.xls',
+  '.ppt',
+};
+
+/// The ending of [name] with its dot, in lower case and in the characters a
+/// stored file's name has; '' without one.
+String _attachmentExtension(String name) =>
+    _storedExtension(sanitizeChatSingleLine(name).trim().replaceAll(RegExp(r'[.\s]+$'), ''));
+
+/// The ending of a stored file, taken from its name as it is on disk.
+String _storedExtension(String name) {
+  final dot = name.lastIndexOf('.');
+  if (dot < 0) return '';
+  return '.${name.substring(dot + 1).toLowerCase().replaceAll(RegExp('[^a-z0-9-]+'), '_')}';
+}
+
+/// Whether a received attachment is handed to the system's viewer.
+///
+/// A computer opens documents and pictures; anything else can be saved. A
+/// phone (`ACTION_VIEW` / preview) opens everything but installer packages,
+/// configuration profiles, scripts and active HTML/SVG documents. [path] is
+/// the stored file that would be opened: it ends as [fileName] does.
+bool isSafeToOpenAttachment({
+  required String fileName,
+  required String mimeType,
+  String? path,
+  TargetPlatform? platform,
+}) {
+  final ext = _attachmentExtension(fileName);
+  if (path != null && _storedExtension(path.split(RegExp(r'[/\\]')).last) != ext) return false;
   if (_blockedOpenExtensions.contains(ext)) return false;
+  final onComputer = switch (platform ?? defaultTargetPlatform) {
+    TargetPlatform.windows || TargetPlatform.macOS || TargetPlatform.linux => true,
+    _ => false,
+  };
+  if (onComputer && !_desktopOpenExtensions.contains(ext)) return false;
   final cleanMime = mimeType.split(';').first.trim().toLowerCase();
   if (_blockedOpenMimeTypes.contains(cleanMime)) return false;
   return true;

@@ -109,7 +109,7 @@ class PlatformChatPlatform implements ChatPlatform {
 
   @override
   Future<bool> openFile(String localPath, {required String mimeType, required String fileName}) async {
-    if (!isSafeToOpenAttachment(fileName: fileName, mimeType: mimeType)) return false;
+    if (!isSafeToOpenAttachment(fileName: fileName, mimeType: mimeType, path: localPath)) return false;
     try {
       final ok = await channel.invokeMethod<bool>('openFile', {
         'path': localPath,
@@ -285,7 +285,7 @@ class FakeChatPlatform implements ChatPlatform {
 
   @override
   Future<bool> openFile(String localPath, {required String mimeType, required String fileName}) async {
-    if (!isSafeToOpenAttachment(fileName: fileName, mimeType: mimeType)) return false;
+    if (!isSafeToOpenAttachment(fileName: fileName, mimeType: mimeType, path: localPath)) return false;
     openedFiles.add((localPath, mimeType, fileName));
     return openFileResult;
   }

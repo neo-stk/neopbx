@@ -135,7 +135,7 @@ class ChatPlatform(context: Context) {
                         return@setMethodCallHandler
                     }
                     val file = File(path)
-                    if (!file.exists() || !isSafeToOpen(fileName.ifEmpty { file.name }, mimeType)) {
+                    if (!file.exists() || !isSafeToOpen(fileName.ifEmpty { file.name }, mimeType, file.name)) {
                         result.success(false)
                         return@setMethodCallHandler
                     }
@@ -162,7 +162,7 @@ class ChatPlatform(context: Context) {
                         return@setMethodCallHandler
                     }
                     val file = File(path)
-                    if (!file.exists() || !isSafeToOpen(fileName.ifEmpty { file.name }, mimeType)) {
+                    if (!file.exists() || !isSafeToOpen(fileName.ifEmpty { file.name }, mimeType, file.name)) {
                         result.success(false)
                         return@setMethodCallHandler
                     }
@@ -486,10 +486,15 @@ class ChatPlatform(context: Context) {
             "application/x-sh",
         )
 
-        private fun isSafeToOpen(fileName: String, mimeType: String): Boolean {
-            val cleanName = fileName.trim().trimEnd('.', ' ')
-            val ext = cleanName.substringAfterLast('.', "").lowercase()
-            if (ext in BLOCKED_OPEN_EXT) return false
+        /** The ending of [name] in the characters a stored file's name has. */
+        private fun extensionOf(name: String): String =
+            name.substringAfterLast('.', "").lowercase().replace(Regex("[^a-z0-9-]+"), "_")
+
+        /** Whether another app may get the attachment; [stored], its file, ends as [fileName] does. */
+        internal fun isSafeToOpen(fileName: String, mimeType: String, stored: String): Boolean {
+            // The stored file's ending counts as it is on disk
+            val ext = extensionOf(fileName.trimEnd { it == '.' || it.isWhitespace() })
+            if (ext in BLOCKED_OPEN_EXT || extensionOf(stored) != ext) return false
             val cleanMime = mimeType.substringBefore(';').trim().lowercase()
             if (cleanMime in BLOCKED_OPEN_MIME) return false
             return true

@@ -192,6 +192,21 @@ void main() {
     expect(all['..']?.single.body, 'Safe path');
   });
 
+  test('a file with a long name keeps its ending on disk', () async {
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    String nameOf(String path) => File(path).uri.pathSegments.last;
+    for (final stem in ['a' * 200, '\u{1F4C4}' * 100]) {
+      final path = await cache.writeFile('fernhill', '55', '$stem.pdf', bytes);
+      expect(nameOf(path), endsWith('.pdf'), reason: stem);
+      expect(nameOf(path).length, '55_'.length + 120, reason: stem);
+      expect(await cache.cachedFilePath('fernhill', '55', '$stem.pdf'), path);
+      expect(await cache.readFile('fernhill', '55', '$stem.pdf'), bytes);
+    }
+    // An ending has its limit too, and a name that fits stays as it is
+    expect(nameOf(await cache.writeFile('fernhill', '55', 'a.${'x' * 200}', bytes)), '55_a.${'x' * 19}');
+    expect(nameOf(await cache.writeFile('fernhill', '55', '${'a' * 116}.pdf', bytes)), '55_${'a' * 116}.pdf');
+  });
+
   test('drafts and outbox survive OS eviction of the cache folder and are still wiped on sign-out', () async {
     final cacheDir = Directory.systemTemp.createTempSync('neopbx-chat-evict-cache-');
     final persistentDir = Directory.systemTemp.createTempSync('neopbx-chat-evict-persist-');

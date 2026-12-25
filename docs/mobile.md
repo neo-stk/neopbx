@@ -452,6 +452,10 @@ SMS where the server and permissions allow it).
   `isExcludedFromBackup = true` on iOS) so OS cache purging cannot drop unsent text. Signing out
   or removing a phone system deletes both directories recursively with no leftover database pages.
   Two phone systems never share a folder.
+- **Opening files.** A computer opens the documents and pictures the team chat takes; any other file
+  can only be saved. A phone hands every file but programs, scripts, configuration profiles and web
+  pages to its viewer (`isSafeToOpenAttachment`). The name on disk has at most 120 characters and
+  keeps its ending, and a file is opened only when that ending is the one of the name in the chat.
 - **Notifications and push handoff.** The push workstream calls `ChatNotificationHandler`
   (`chatNotificationHandlerProvider`): `handleIncomingWake(systemId:, conversationId:, messageId:)`
   fetches the conversation and newest messages from that phone system, updates its cache and shows

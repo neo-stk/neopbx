@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../../core/api/generated/neopbx_api.g.dart';
@@ -90,6 +91,18 @@ class FileChatCacheStore implements ChatCacheStore {
     if (cleaned.isEmpty || cleaned == '.' || cleaned == '..') return '_';
     return cleaned.length > 120 ? cleaned.substring(0, 120) : cleaned;
   }
+
+  /// The name of a received file on disk: a long one is shortened in front of
+  /// its ending, which stays.
+  static String _fileToken(String fileName) {
+    final cleaned = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final dot = cleaned.lastIndexOf('.');
+    if (cleaned.length <= 120 || dot < 0) return _safeToken(cleaned);
+    final ending = cleaned.substring(dot, min(cleaned.length, dot + 20));
+    return cleaned.substring(0, min(dot, 120 - ending.length)) + ending;
+  }
+
+  static String _fileKey(String fileId, String fileName) => '${_safeToken(fileId)}_${_fileToken(fileName)}';
 
   Future<Directory?> _systemDir(String systemId, {bool create = false}) async {
     final root = await _root();
@@ -312,8 +325,7 @@ class FileChatCacheStore implements ChatCacheStore {
   Future<String?> cachedFilePath(String systemId, String fileId, String fileName) async {
     final dir = await _systemDir(systemId);
     if (dir == null) return null;
-    final path =
-        '${dir.path}${Platform.pathSeparator}files${Platform.pathSeparator}${_safeToken(fileId)}_${_safeToken(fileName)}';
+    final path = '${dir.path}${Platform.pathSeparator}files${Platform.pathSeparator}${_fileKey(fileId, fileName)}';
     try {
       final length = await File(path).length();
       return length >= 0 ? path : null;
@@ -340,7 +352,7 @@ class FileChatCacheStore implements ChatCacheStore {
       throw const FileSystemException('Chat cache directory unavailable');
     }
     final file = File(
-      '${dir.path}${Platform.pathSeparator}files${Platform.pathSeparator}${_safeToken(fileId)}_${_safeToken(fileName)}',
+      '${dir.path}${Platform.pathSeparator}files${Platform.pathSeparator}${_fileKey(fileId, fileName)}',
     );
     await file.parent.create(recursive: true);
     await file.writeAsBytes(bytes, flush: true);

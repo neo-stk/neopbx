@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/core/api/generated/neopbx_api.g.dart';
 import 'package:neopbx/design/widgets/avatar.dart';
@@ -224,6 +225,39 @@ void main() {
     expect(isSafeToOpenAttachment(fileName: 'harmless.txt', mimeType: 'text/html; charset=utf-8'), isFalse);
     expect(isSafeToOpenAttachment(fileName: 'icon.svg', mimeType: 'image/svg+xml'), isFalse);
     expect(isSafeToOpenAttachment(fileName: 'vpn.mobileconfig', mimeType: 'application/octet-stream'), isFalse);
+  });
+
+  test('a computer opens the documents and pictures of the chat and nothing else', () {
+    bool opens(String name, TargetPlatform platform) =>
+        isSafeToOpenAttachment(fileName: name, mimeType: 'application/octet-stream', platform: platform);
+    for (final platform in [TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux]) {
+      for (final ending in [
+        'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'txt', 'log', 'csv', //
+        'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'doc', 'xls', 'ppt',
+      ]) {
+        expect(opens('offer.$ending', platform), isTrue, reason: '$ending on $platform');
+        expect(opens('OFFER.${ending.toUpperCase()}', platform), isTrue, reason: '$ending on $platform');
+      }
+      for (final ending in ['zip', 'mp3', 'json', 'exe', 'html']) {
+        expect(opens('offer.$ending', platform), isFalse, reason: '$ending on $platform');
+      }
+      expect(opens('offer', platform), isFalse);
+    }
+    // A phone's viewer takes more
+    expect(opens('offer.zip', TargetPlatform.android), isTrue);
+    expect(opens('offer.zip', TargetPlatform.iOS), isTrue);
+  });
+
+  test('the stored file ends as the name of the attachment does', () {
+    bool opens(String name, String path) =>
+        isSafeToOpenAttachment(fileName: name, mimeType: 'application/pdf', path: path);
+    expect(opens('Offer.PDF', '/data/files/7_Offer.PDF'), isTrue);
+    expect(opens('Angebot für März.pdf', r'C:\Users\clara\files\7_Angebot_f_r_M_rz.pdf'), isTrue);
+    expect(opens('offer.größe', '/data/files/7_offer.gr__e'), isTrue);
+    expect(opens('offer.pdf', '/data/files/7_offer.doc'), isFalse);
+    expect(opens('offer.pdf', '/data/files.pdf/7_offer'), isFalse);
+    expect(opens('offer.pdf.', '/data/files/7_offer.pdf.'), isFalse);
+    expect(opens('offer.pdf.', '/data/files/7_offer.pdf'), isTrue);
   });
 
   test('validateAttachment enforces count, size limit, svg/html block and extension allow list', () {
