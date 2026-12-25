@@ -360,6 +360,33 @@ func TestWrongPINsLockTheExtensionOut(t *testing.T) {
 	}
 }
 
+// Once a lockout is over there are as many tries as before the first one.
+func TestAfterALockoutTheTriesStartAgain(t *testing.T) {
+	w := newEngineWorld(t)
+	for {
+		w.phone.Dial("*77*201")
+		w.settle()
+		if w.phone.Calls() == 0 {
+			break
+		}
+		for w.phone.Calls() > 0 {
+			w.phone.SendDTMF("0000#")
+			w.settle()
+		}
+	}
+	later := time.Now().Add(LockoutTime + time.Minute)
+	w.s.now = func() time.Time { return later }
+	w.phone.Dial("*77*201")
+	w.settle()
+	for _, pin := range []string{"0000#", "8264#"} {
+		w.phone.SendDTMF(pin)
+		w.settle()
+	}
+	if got := w.s.LoggedIn(w.ctx, w.deskID); got != idText(w.alice) {
+		t.Fatal("one wrong PIN after the lockout locked alice out again")
+	}
+}
+
 func TestAnExtensionWithoutThePermissionCannotLogIn(t *testing.T) {
 	w := newEngineWorld(t)
 	no := false

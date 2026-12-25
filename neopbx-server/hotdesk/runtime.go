@@ -410,6 +410,10 @@ func (s *Store) phoneFailure(extensionID, dept string) bool {
 	snap, _ := s.load(ctx)
 	cancel()
 	u := snap.users[extensionID]
+	if !u.lockedUntil.IsZero() && !u.lockedUntil.After(s.now()) {
+		// The lockout is over: the count starts again
+		u.failures, u.lockedUntil = 0, time.Time{}
+	}
 	u.failures++
 	locked := u.failures >= MaxFailures
 	if locked {
