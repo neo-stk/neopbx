@@ -190,6 +190,10 @@ func TestRolesStayWhileTheDirectoryCannotSayTheGroups(t *testing.T) {
 		if a := s.client("192.0.2.102").do("POST", "/api/auth/login", ida); a.status != 503 || a.code() != "directory_unavailable" {
 			t.Errorf("a first sign-in without the groups: %d %s", a.status, a.raw)
 		}
+		if a := owner.do("POST", "/api/settings/ldap/test", map[string]any{"username": "ida"}); a.status != 502 ||
+			a.code() != "directory_unreachable" || !strings.Contains(a.errText(), "Busy") {
+			t.Errorf("a connection test without the groups: %d %s", a.status, a.raw)
+		}
 		d.AnswerSearches(nil)
 		reception()
 		if got := tomsRole(); got != "user" {

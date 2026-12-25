@@ -137,6 +137,9 @@ var (
 	// ErrDirectory: the directory could not be reached or refused the
 	// service account.
 	ErrDirectory = errors.New("ldap: the directory did not answer as expected")
+	// ErrGroups is an ErrDirectory of Test: the person was found, and the
+	// search of their groups failed.
+	ErrGroups = errors.New("group search")
 )
 
 // Dialer opens the TCP connection; console/identity passes ssrfguard's.
@@ -363,6 +366,10 @@ func groups(conn *ldapv3.Conn, c Config, p *Person, rebind bool) {
 	p.GroupsErr = searchGroups(conn, c, p)
 }
 
+// maxGroups is how many groups of one person the group search takes. A
+// person in more of them has groups that cannot be read.
+const maxGroups = 1000
+
 // searchGroups adds the groups the group filter finds for a person whose
 // entry has no memberOf.
 func searchGroups(conn *ldapv3.Conn, c Config, p *Person) error {
@@ -375,7 +382,7 @@ func searchGroups(conn *ldapv3.Conn, c Config, p *Person) error {
 	}
 	filter := strings.ReplaceAll(c.GroupFilter, "{dn}", ldapv3.EscapeFilter(p.DN))
 	filter = strings.ReplaceAll(filter, "{username}", ldapv3.EscapeFilter(p.Username))
-	sr, err := conn.Search(ldapv3.NewSearchRequest(base, ldapv3.ScopeWholeSubtree, ldapv3.NeverDerefAliases, 200, 10, false,
+	sr, err := conn.Search(ldapv3.NewSearchRequest(base, ldapv3.ScopeWholeSubtree, ldapv3.NeverDerefAliases, maxGroups, 10, false,
 		filter, []string{c.AttrGroupName}, nil))
 	if err != nil {
 		return err
@@ -426,6 +433,9 @@ func Test(ctx context.Context, c Config, d Dialer, username string) (TestResult,
 	p := Person{DN: entry.DN}
 	fill(&p, entry, c, username)
 	groups(conn, c, &p, false)
+	if p.GroupsErr != nil {
+		return TestResult{}, fmt.Errorf("%w: %w: %w", ErrDirectory, ErrGroups, p.GroupsErr)
+	}
 	return TestResult{Found: true, Person: p}, nil
 }
 

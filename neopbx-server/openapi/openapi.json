@@ -17137,7 +17137,7 @@
         "operationId": "testLDAPSettings",
         "tags": ["identity"],
         "summary": "Test the directory",
-        "description": "Connects with the settings sent over the saved ones, binds the service account and, with a username, finds that person and their groups. Nothing is saved. A test of another host, port, connection type, certificate check or certificate authority than the saved one needs `bind_password` in the request, else 400 `directory_password_required`: the stored password goes only to the server it was saved for (decision P151b). 502 `target_not_allowed`, `target_tls_failed`, `directory_bind_failed` or `directory_unreachable`, 504 `target_timeout`.",
+        "description": "Connects with the settings sent over the saved ones, binds the service account and, with a username, finds that person and their groups. Nothing is saved. A test of another host, port, connection type, certificate check or certificate authority than the saved one needs `bind_password` in the request, else 400 `directory_password_required`: the stored password goes only to the server it was saved for (decision P151b). 502 `target_not_allowed`, `target_tls_failed`, `directory_bind_failed` or `directory_unreachable` (also when the person is found and the search of their groups fails), 504 `target_timeout`.",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
