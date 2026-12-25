@@ -200,18 +200,28 @@ func (s *Service) Load(ctx context.Context) error {
 // without reading the list again: during a distributed scan that blocks
 // hundreds of addresses, each block costs a small copy instead of a read
 // of every entry and feed network (#462). The revision row is renewed so
-// other processes read the list again, and the listeners run.
+// other processes read the list again, and the listeners run. When the
+// row is not the one this list was read at, another process changed the
+// list, and it is read again as a whole.
 func (s *Service) block(ctx context.Context, r Rule) {
-	rev := newRevision()
-	if s.o.DB != nil {
-		if err := s.o.DB.SetConfig(ctx, keyRevision, rev); err != nil {
-			s.log.Warn("security: renew the list revision", "err", err)
-		}
-	}
 	s.listMu.Lock()
 	s.matcher.Store(s.matcher.Load().With(r))
-	s.revision.Store(rev)
+	ours := s.o.DB == nil
+	if !ours {
+		cur, _ := s.revision.Load().(string)
+		rev := newRevision()
+		var err error
+		if ours, err = store.SwapConfig(ctx, s.o.DB, keyRevision, cur, rev, s.now()); err != nil {
+			s.log.Warn("security: renew the list revision", "err", err)
+		} else if ours {
+			s.revision.Store(rev)
+		}
+	}
 	s.listMu.Unlock()
+	if !ours {
+		s.Changed(ctx)
+		return
+	}
 	s.fire()
 }
 
@@ -246,13 +256,15 @@ func (s *Service) Changed(ctx context.Context) {
 }
 
 // SettingsChanged reads the settings again after a save, and runs the
-// listeners when a limit changed that Asterisk's configuration holds.
+// listeners when a limit changed that Asterisk's configuration holds, or
+// when the list read with them is another one.
 func (s *Service) SettingsChanged(ctx context.Context) {
-	old := s.Settings()
+	old, rev := s.Settings(), s.revision.Load()
 	if err := s.Load(ctx); err != nil {
 		s.log.Warn("security: read the settings", "err", err)
 	}
-	if now := s.Settings(); now.SIPAddressRequests != old.SIPAddressRequests || now.SIPPhoneRequests != old.SIPPhoneRequests {
+	if now := s.Settings(); now.SIPAddressRequests != old.SIPAddressRequests || now.SIPPhoneRequests != old.SIPPhoneRequests ||
+		rev != s.revision.Load() {
 		s.fire()
 	}
 }

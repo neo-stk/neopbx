@@ -257,6 +257,41 @@ func TestTheLocalUnblockReachesARunningServer(t *testing.T) {
 	}
 }
 
+// A change another process made to the list reaches a running server also
+// when the server changes something itself before it looks at the list.
+func TestTheLocalUnblockIsTakenWithTheServersOwnChange(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		clk := newClock()
+		running := newService(t, db, clk, func(set *Settings) { set.WebFailures = 1 })
+		for i, change := range []func(){
+			func() { running.HandleSignIn(ctx, "admin", "198.51.100.9", false) },
+			func() { running.SettingsChanged(ctx) },
+		} {
+			addr := []string{"203.0.113.7", "203.0.113.8"}[i]
+			running.HandleSignIn(ctx, "admin", addr, false)
+			if !running.Check(addr).Blocked() {
+				t.Fatal("a failed sign-in did not block")
+			}
+			if _, err := LocalUnblock(ctx, db, clk.Now(), auditlog.Actor{Name: "root", Via: auditlog.ViaLocal}, addr, "me"); err != nil {
+				t.Fatal(err)
+			}
+			seen := false
+			running.OnChange(func() { seen = seen || running.Check(addr).Action == ActionAllow })
+			change()
+			if err := running.Expire(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if v := running.Check(addr); v.Action != ActionAllow || !seen {
+				t.Errorf("%s: %+v, the listeners saw it: %v", addr, v, seen)
+			}
+		}
+		if !running.Check("198.51.100.9").Blocked() {
+			t.Error("the server's own block is missing")
+		}
+	})
+}
+
 func TestWouldBlockSeesTheChangeBeforeItIsMade(t *testing.T) {
 	ctx := context.Background()
 	db := storetest.Migrated(t)
