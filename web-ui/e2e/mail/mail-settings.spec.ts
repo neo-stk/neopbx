@@ -25,15 +25,23 @@ test('shows the seeded mail server and outbox, and a test mail arrives', async (
 	).toBeVisible();
 	await openMore(page, 'More mail settings');
 	const outbox = page.getByRole('table', { name: 'Outbox' });
-	await expect(outbox.getByRole('row', { name: /lukas\.meyer@fernhill\.example/ })).toContainText('Sent');
 	// The seeded mails are the oldest, and the mails of other tests push them to a later page
-	const refused = outbox.getByRole('row', { name: /it-alt@fernhill\.example/ });
-	const later = page.getByRole('button', { name: 'Next page' });
-	await expect(async () => {
-		if (!(await refused.isVisible())) await later.click({ timeout: 1_000 });
-		await expect(refused).toBeVisible({ timeout: 1_000 });
-	}).toPass({ timeout: 15_000 });
-	await expect(refused).toContainText('Recipient address rejected');
+	await expect(outbox.getByRole('row').nth(1)).toBeVisible();
+	const seeded = async (address: RegExp) => {
+		const row = outbox.getByRole('row', { name: address });
+		const later = page.getByRole('button', { name: 'Next page' });
+		while (!(await row.isVisible()) && (await later.isVisible()) && (await later.isEnabled())) {
+			const listed = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/settings/mail/outbox');
+			const first = await outbox.getByRole('row').nth(1).textContent();
+			await later.click();
+			await listed;
+			await expect(outbox.getByRole('row').nth(1)).not.toHaveText(first ?? '');
+		}
+		return row;
+	};
+	// The newer one first: the list goes from new to old
+	await expect(await seeded(/it-alt@fernhill\.example/)).toContainText('Recipient address rejected');
+	await expect(await seeded(/lukas\.meyer@fernhill\.example/)).toContainText('Sent');
 	await expectNoAxeViolations(page);
 
 	const to = `${uniqueName('it')}@fernhill.example`;
