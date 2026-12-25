@@ -7,7 +7,7 @@
 
 import type { FaxMailChange, FaxMailSettings, FaxSettings } from '#lib/api/fax.ts';
 
-export const FAX_RATES = [2400, 4800, 7200, 9600, 12000, 14400] as const;
+export const FAX_RATES = [4800, 9600, 14400] as const;
 
 const MB = 1_000_000;
 
@@ -16,7 +16,6 @@ export interface FaxValues {
 	ecm: boolean;
 	t38: boolean;
 	adapter_t38: boolean;
-	min_rate_bps: number;
 	max_rate_bps: number;
 	resolution: 'fine' | 'normal';
 	attempts: number;
@@ -65,7 +64,6 @@ export function faxValues(s: FaxSettings | null, m: FaxMailSettings | null = nul
 		ecm: s?.ecm ?? true,
 		t38: s?.t38 ?? true,
 		adapter_t38: s?.adapter_t38 ?? true,
-		min_rate_bps: s?.min_rate_bps ?? 2400,
 		max_rate_bps: s?.max_rate_bps ?? 14400,
 		resolution: s?.resolution ?? 'fine',
 		attempts: s?.attempts ?? 3,
@@ -180,7 +178,6 @@ export const ADVANCED_FIELDS = [
 	'ecm',
 	't38',
 	'adapter_t38',
-	'min_rate_bps',
 	'max_rate_bps',
 	'resolution',
 	'attempts',

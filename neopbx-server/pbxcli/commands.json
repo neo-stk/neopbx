@@ -20792,32 +20792,14 @@
           "help": "error correction"
         },
         {
-          "name": "min-rate",
-          "in": "body",
-          "type": "int",
-          "help": "the lowest speed in bit/s",
-          "field": "min_rate_bps",
-          "enum": [
-            "2400",
-            "4800",
-            "7200",
-            "9600",
-            "12000",
-            "14400"
-          ]
-        },
-        {
           "name": "max-rate",
           "in": "body",
           "type": "int",
           "help": "the highest speed in bit/s",
           "field": "max_rate_bps",
           "enum": [
-            "2400",
             "4800",
-            "7200",
             "9600",
-            "12000",
             "14400"
           ]
         },

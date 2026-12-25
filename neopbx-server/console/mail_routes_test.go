@@ -139,6 +139,19 @@ func TestMailSettingsKeepThePasswordAndSendATestMail(t *testing.T) {
 		if a.status != 502 || a.code() != "mail_test_failed" || !strings.Contains(a.body["error"].(string), "no such user here") {
 			t.Fatalf("refused test mail: %d %s", a.status, a.raw)
 		}
+		// Trying the settings out has a limit of its own, which leaves the
+		// password changes alone (#3045)
+		for range 20 {
+			if a = owner.do("POST", "/api/settings/mail/test", map[string]any{}); a.status == 429 {
+				break
+			}
+		}
+		if a.code() != "mail_test_rate_limited" {
+			t.Errorf("one test mail too many: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("PUT", "/api/me/password", map[string]any{}); a.status == 429 {
+			t.Errorf("a password change after the test mails: %s", a.raw)
+		}
 		var n int
 		if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log WHERE action = 'settings.mail_changed'`).Scan(&n); err != nil || n != 2 {
 			t.Fatalf("audit entries %d %v", n, err)

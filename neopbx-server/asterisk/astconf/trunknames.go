@@ -357,6 +357,19 @@ func shortAddress(host string) (netip.Addr, bool) {
 	return netip.AddrFrom4([4]byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}), true
 }
 
+// ShortHosts are the hosts and match entries of a trunk that Asterisk takes for
+// an IPv4 address though they are not written as one, such as 10.1 for 10.0.0.1.
+// The rest of the server takes them for names (#3030).
+func ShortHosts(t Trunk) []string {
+	return slices.DeleteFunc(trunkNames(t), func(h string) bool { return !IsShortAddress(h) })
+}
+
+// IsShortAddress reports a host of ShortHosts.
+func IsShortAddress(h string) bool {
+	_, short := shortAddress(h)
+	return short && isHostName(h)
+}
+
 // direct is the trunk without its outbound proxy.
 func (t Trunk) direct() Trunk {
 	t.OutboundProxy, t.OutboundProxyPort = "", 0

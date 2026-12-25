@@ -611,6 +611,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: natProblemText(d.problem ?? '', d),
 				actionLabel: t('home.att_nat_action')
 			};
+		case 'line_addresses_cut':
+			return {
+				title: t('home.att_line_addresses_title'),
+				detail: t('home.att_line_addresses_detail', { names: d.names ?? '' }),
+				actionLabel: t('home.att_lines_action')
+			};
 		case 'plain_http_open':
 			return {
 				title: t('home.att_plain_http_title'),

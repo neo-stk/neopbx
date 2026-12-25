@@ -166,7 +166,6 @@ export const FaxLineDetectionPage = pageOf(FaxLineDetection);
 
 export const FaxSettings = v.object({
 	ecm: v.boolean(),
-	min_rate_bps: v.number(),
 	max_rate_bps: v.number(),
 	t38: v.boolean(),
 	adapter_t38: v.boolean(),

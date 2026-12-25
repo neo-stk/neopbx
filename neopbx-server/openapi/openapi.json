@@ -56827,25 +56827,12 @@
                     "type": "boolean",
                     "description": "Error correction for faxes in and out."
                   },
-                  "min_rate_bps": {
-                    "type": "integer",
-                    "enum": [
-                      2400,
-                      4800,
-                      7200,
-                      9600,
-                      12000,
-                      14400
-                    ]
-                  },
                   "max_rate_bps": {
                     "type": "integer",
+                    "description": "The top speed of a fax in bit/s.",
                     "enum": [
-                      2400,
                       4800,
-                      7200,
                       9600,
-                      12000,
                       14400
                     ]
                   },
@@ -71311,7 +71298,7 @@
         }
       },
       "RateLimited": {
-        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, avatar_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), device_add_limited when it added its devices of the hour, and lookup_search_limited when the person searched every lookup provider too often. The code rate_limited comes with limited_by: address when the limit counts the requests of one network address, which other people may share, and person when it counts those of the signed-in person.",
+        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, mail_test_rate_limited, avatar_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), device_add_limited when it added its devices of the hour, and lookup_search_limited when the person searched every lookup provider too often. The code rate_limited comes with limited_by: address when the limit counts the requests of one network address, which other people may share, and person when it counts those of the signed-in person.",
         "headers": {
           "Retry-After": {
             "description": "Seconds until a request may be sent again.",
@@ -86545,6 +86532,7 @@
               "directory_accounts_unchecked",
               "rtp_blocked_port",
               "nat_address",
+              "line_addresses_cut",
               "rtp_too_small",
               "music_unreadable",
               "sound_packs_missing",
@@ -96687,7 +96675,6 @@
         "type": "object",
         "required": [
           "ecm",
-          "min_rate_bps",
           "max_rate_bps",
           "t38",
           "adapter_t38",
@@ -96716,25 +96703,12 @@
             "type": "boolean",
             "description": "Error correction for faxes in and out."
           },
-          "min_rate_bps": {
-            "type": "integer",
-            "enum": [
-              2400,
-              4800,
-              7200,
-              9600,
-              12000,
-              14400
-            ]
-          },
           "max_rate_bps": {
             "type": "integer",
+            "description": "The top speed of a fax in bit/s.",
             "enum": [
-              2400,
               4800,
-              7200,
               9600,
-              12000,
               14400
             ]
           },

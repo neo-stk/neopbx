@@ -20,8 +20,7 @@ const SettingsKey = "fax.settings"
 type Settings struct {
 	// ECM turns on error correction for faxes in and out.
 	ECM bool `json:"ecm"`
-	// MinRateBPS and MaxRateBPS bound the speed: 2400 to 14400.
-	MinRateBPS int `json:"min_rate_bps"`
+	// MaxRateBPS is the top speed, one of rates.
 	MaxRateBPS int `json:"max_rate_bps"`
 	// T38 lets faxes use T.38 where the trunk and the other end offer it;
 	// off sends every fax as audio (G.711).
@@ -102,7 +101,7 @@ const DefaultDetectNewNumbers = DetectAll
 // DefaultSettings are the settings of a new server.
 func DefaultSettings() Settings {
 	return Settings{
-		ECM: true, MinRateBPS: 2400, MaxRateBPS: 14400, T38: true, AdapterT38: true, Resolution: "fine",
+		ECM: true, MaxRateBPS: 14400, T38: true, AdapterT38: true, Resolution: "fine",
 		RetentionDays: 365, MaxUploadBytes: 20_000_000, MaxPages: 50, Attempts: 3, RetryMinutes: 5, DetectSeconds: 5, MaxFaxesPer10Minutes: 30,
 		DetectNewNumbers: DefaultDetectNewNumbers,
 		Forward:          ForwardAny, ForwardDomainList: []string{}, ForwardAddresses: 5, ForwardsPerHour: 20,
@@ -116,12 +115,22 @@ const (
 	maxCoverTemplate    = 2000
 )
 
-var rates = map[int]bool{2400: true, 4800: true, 7200: true, 9600: true, 12000: true, 14400: true}
+// rates are the top speeds the modems hold a fax to (engine.faxModems).
+var rates = map[int]bool{4800: true, 9600: true, 14400: true}
+
+// heldRate is the top speed a fax ran at under an earlier version's setting.
+func heldRate(bps int) int {
+	switch bps {
+	case 2400, 7200, 12000:
+		return bps + 2400
+	}
+	return bps
+}
 
 // Check refuses settings out of range with ErrSettingsInvalid.
 func (s Settings) Check() error {
 	switch {
-	case !rates[s.MinRateBPS], !rates[s.MaxRateBPS], s.MinRateBPS > s.MaxRateBPS,
+	case !rates[s.MaxRateBPS],
 		s.Resolution != "fine" && s.Resolution != "normal",
 		s.RetentionDays < 0, s.RetentionDays > 3650,
 		s.MaxUploadBytes < 1_000_000, s.MaxUploadBytes > maxUploadBytesLimit,
@@ -291,7 +300,9 @@ func LoadSettings(ctx context.Context, q store.Querier) (Settings, error) {
 	// numbers off: only a new server lets them listen (decision P104).
 	s.DetectNewNumbers = DetectOff
 	saved := s
-	if json.Unmarshal([]byte(raw), &saved) == nil && saved.Check() == nil {
+	err = json.Unmarshal([]byte(raw), &saved)
+	saved.MaxRateBPS = heldRate(saved.MaxRateBPS)
+	if err == nil && saved.Check() == nil {
 		if saved.ForwardDomainList == nil {
 			saved.ForwardDomainList = []string{}
 		}

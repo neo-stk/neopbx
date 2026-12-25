@@ -19,7 +19,7 @@ func registerMail(d *kit.Deps, h *handlers) {
 	need := d.RequirePermission("server.config")
 	r.Get("/api/fax/mail-to-fax", h.getMail, need)
 	r.Patch("/api/fax/mail-to-fax", h.setMail, need, h.a.StepUpForSessions)
-	r.Post("/api/fax/mail-to-fax/check", h.checkMail, need, d.Limits.PasswordChange.Middleware)
+	r.Post("/api/fax/mail-to-fax/check", h.checkMail, need, d.Limits.MailTest.Middleware)
 	r.Get("/api/fax/mail-to-fax/me", h.myMail, d.RequireAuth)
 	r.Post("/api/fax/mail-to-fax/me/secret", h.renewSecret, d.RequireAuth)
 }

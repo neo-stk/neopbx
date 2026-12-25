@@ -81,7 +81,6 @@
 		ecm: { label: t('settings.fax.ecm') },
 		t38: { label: t('settings.fax.t38') },
 		adapter_t38: { label: t('settings.fax.adapter_t38') },
-		min_rate_bps: { label: t('settings.fax.min_rate') },
 		max_rate_bps: { label: t('settings.fax.max_rate') },
 		resolution: { label: t('settings.fax.resolution') },
 		attempts: { label: t('settings.fax.attempts') },
@@ -280,9 +279,6 @@
 		{ value: 'fine' as const, label: t('settings.fax.resolution_fine') },
 		{ value: 'normal' as const, label: t('settings.fax.resolution_normal') }
 	]);
-	const rateError = $derived(
-		draft.values.min_rate_bps <= draft.values.max_rate_bps ? '' : t('settings.fax.rate_invalid')
-	);
 	const range = (field: NumberField, min: number, max: number) => {
 		const v = Number(draft.values[field]);
 		return Number.isInteger(v) && v >= min && v <= max
@@ -680,21 +676,6 @@
 					onchange={(on) => draft.set('adapter_t38', on)}
 					changed={draft.isChanged('adapter_t38')}
 				/>
-				<SettingRow
-					id="fax-min-rate"
-					label={t('settings.fax.min_rate')}
-					changed={draft.isChanged('min_rate_bps')}
-					error={rateError}
-				>
-					{#snippet control(f)}<Select
-							id={f.id}
-							describedby={f.describedby}
-							width="medium"
-							options={rateOptions}
-							value={draft.values.min_rate_bps}
-							onchange={(e) => draft.set('min_rate_bps', Number(e.currentTarget.value))}
-						/>{/snippet}
-				</SettingRow>
 				<SettingRow
 					id="fax-max-rate"
 					label={t('settings.fax.max_rate')}

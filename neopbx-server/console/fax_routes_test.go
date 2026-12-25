@@ -245,8 +245,8 @@ func TestFaxBoxesFaxesAndTheirRules(t *testing.T) {
 		if got := owner.do("PATCH", "/api/fax/settings", map[string]any{"attempts": 5, "t38": false}).want(t, 200, "settings").data(); got["attempts"] != float64(5) || got["t38"] != false {
 			t.Errorf("settings %v", got)
 		}
-		if a := owner.do("PATCH", "/api/fax/settings", map[string]any{"max_rate_bps": 3000}); a.status != 422 || a.code() != "fax_settings_invalid" {
-			t.Errorf("a rate that does not exist: %d %s", a.status, a.raw)
+		if a := owner.do("PATCH", "/api/fax/settings", map[string]any{"max_rate_bps": 7200}); a.status != 422 || a.code() != "fax_settings_invalid" {
+			t.Errorf("a rate no fax is held to: %d %s", a.status, a.raw)
 		}
 		if got := b.do("GET", "/api/fax/limits", nil).want(t, 200, "limits").data(); got["max_pages"] != float64(50) {
 			t.Errorf("limits %v", got)

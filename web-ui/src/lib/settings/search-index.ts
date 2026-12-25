@@ -1346,7 +1346,6 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		['settings.fax.adapter_t38_help'],
 		'server.config'
 	],
-	['fax', 'fax-min-rate', 'settings.fax.min_rate', 'settings.fax.transfer_title', [], 'server.config'],
 	[
 		'fax',
 		'fax-max-rate',

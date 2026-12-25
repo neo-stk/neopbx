@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -620,6 +621,70 @@ func TrunkNames(trunks []Trunk) []string {
 // docker/asterisk/res_neopbx_names.c); it refuses a longer file as a whole.
 const maxNamesLines = 20000
 
+// namesLines is how many lines FileNames has for names, with at most most
+// addresses of each kind of a name.
+func namesLines(names map[string]NameRecords, most int) int {
+	lines := 1 // the last one
+	for _, r := range names {
+		lines += 1 + min(len(r.Host), most) + min(len(r.Sources), most)
+		for _, service := range nameServices {
+			lines += min(len(r.Servers[service]), most)
+		}
+	}
+	return lines
+}
+
+// fitNames is what FileNames gets of names: all of it, or when the module would
+// not take that many lines (maxNamesLines), fewer addresses of the names with the
+// most, those of the first servers. cut are the names whose requests lose an
+// address. The sources of a name stay in the SIP configuration all the same
+// (trunkSources); here they are for the next start of the server.
+func fitNames(names map[string]NameRecords) (fit map[string]NameRecords, cut []string) {
+	most := 1
+	for _, r := range names {
+		most = max(most, len(r.Host), len(r.Sources))
+		for _, t := range r.Servers {
+			most = max(most, len(t))
+		}
+	}
+	if namesLines(names, most) <= maxNamesLines {
+		return names, nil
+	}
+	// The most that fits, and one of each when nothing does
+	most = max(1, sort.Search(most, func(n int) bool { return namesLines(names, n+1) > maxNamesLines }))
+	fit = make(map[string]NameRecords, len(names))
+	for name, r := range names {
+		some := NameRecords{Known: r.Known, Host: r.Host[:min(len(r.Host), most)], Servers: map[string][]Target{}}
+		less := len(some.Host) < len(r.Host)
+		for service, t := range r.Servers {
+			some.Servers[service] = t[:min(len(t), most)]
+			less = less || len(t) > most
+		}
+		some.Sources = r.Sources[:min(len(r.Sources), most)]
+		if less {
+			cut = append(cut, name)
+		}
+		fit[name] = some
+	}
+	return fit, cut
+}
+
+// LinesCut are the ids of the trunks whose requests go to only some of the
+// addresses their names lead to, as FileNames has no room for all (#3031).
+func LinesCut(cfg Config) []string {
+	_, cut := fitNames(cfg.Names)
+	if len(cut) == 0 {
+		return nil
+	}
+	var out []string
+	for _, t := range cfg.Trunks {
+		if slices.ContainsFunc(trunkNames(t), func(n string) bool { return slices.Contains(cut, nameKey(n)) }) {
+			out = append(out, t.ID)
+		}
+	}
+	return out
+}
+
 func renderNames(cfg Config) *confWriter {
 	w := newConfWriter(FileNames)
 	w.comment("", "Where the lines' host names lead (docs/asterisk-config.md). The server looks",
@@ -627,13 +692,9 @@ func renderNames(cfg Config) *confWriter {
 		"A source is an address the name's calls come from.")
 	w.section("names")
 	addr := func(a netip.Addr) string { return a.String() }
-	lines := 1 // the last one
-	for _, name := range slices.Sorted(maps.Keys(cfg.Names)) {
-		r := cfg.Names[name]
-		lines += 1 + len(r.Host) + len(r.Sources)
-		for _, service := range nameServices {
-			lines += len(r.Servers[service])
-		}
+	names, _ := fitNames(cfg.Names)
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		r := names[name]
 		w.set("name", name)
 		for _, service := range nameServices {
 			for _, t := range r.Servers[service] {
@@ -647,8 +708,8 @@ func renderNames(cfg Config) *confWriter {
 			w.set("source", name+" "+addr(a))
 		}
 	}
-	if lines > maxNamesLines {
-		w.fail("the lines' host names lead to too many addresses: %d lines, Asterisk takes %d", lines, maxNamesLines)
+	if lines := namesLines(names, maxNamesLines); lines > maxNamesLines {
+		w.fail("the lines have too many host names: %d lines, Asterisk takes %d", lines, maxNamesLines)
 	}
 	// The module takes no file without it
 	w.setBool("complete", true)

@@ -1278,7 +1278,6 @@ func (h *handlers) answerSettings(w http.ResponseWriter, r *http.Request, set fa
 
 type settingsFields struct {
 	ECM            *bool   `json:"ecm"`
-	MinRateBPS     *int    `json:"min_rate_bps"`
 	MaxRateBPS     *int    `json:"max_rate_bps"`
 	T38            *bool   `json:"t38"`
 	AdapterT38     *bool   `json:"adapter_t38"`
@@ -1336,7 +1335,6 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	setBool(&set.ECM, in.ECM, "ecm")
-	setInt(&set.MinRateBPS, in.MinRateBPS, "min_rate_bps")
 	setInt(&set.MaxRateBPS, in.MaxRateBPS, "max_rate_bps")
 	setBool(&set.T38, in.T38, "t38")
 	setBool(&set.AdapterT38, in.AdapterT38, "adapter_t38")

@@ -712,6 +712,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'line_addresses_cut',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/lines',
+				details: { names: 'Main line, Backup line' }
+			},
+			title: "Calls use only some of the providers' addresses",
+			detail:
+				'The host names of these lines lead to more addresses than the phone system takes, so calls go out to only some of them: Main line, Backup line. Enter a host name with fewer addresses, or the address itself.',
+			action: 'Open lines'
+		},
+		{
+			item: {
 				kind: 'plain_http_open',
 				severity: 'warning',
 				count: 1,
