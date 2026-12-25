@@ -218,6 +218,8 @@ func TestRealAsterisk(t *testing.T) {
 			// with a contact user that starts with a letter (#34).
 			tr.Host, tr.Port, tr.Transport = provA.String(), 5061, TransportTLS
 			tr.ContactUser = "inbound-calls"
+			// It sends locations, so the modules for them load (#2696)
+			tr.SendsLocation = true
 		case "t2":
 			tr.Host, tr.Port, tr.Transport, tr.Match = provB.String(), 5099, TransportUDP, nil
 		case "t4":
@@ -227,7 +229,7 @@ func TestRealAsterisk(t *testing.T) {
 			tr.Host, tr.Port, tr.Transport = provB.String(), 5099, TransportUDP
 			tr.OutboundProxy, tr.OutboundProxyPort = provB.String(), 5099
 			tr.ClientDomain, tr.ClientPort = "", 0
-			tr.SRTPOptional = false
+			tr.SRTPOptional, tr.SendsLocation = false, false
 		case "b6":
 			// A bridge that registers at another system: provider B
 			// plays it.
