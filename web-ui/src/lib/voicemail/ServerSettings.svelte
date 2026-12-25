@@ -96,6 +96,10 @@
 	});
 
 	async function save() {
+		if (draft.changes.some((c) => problem(c.field))) {
+			draft.error = t('certs.fix_fields');
+			return;
+		}
 		const without = archive?.without_copy ?? 0;
 		if (without && draft.isChanged('archive_target_id') && !draft.values.archive_target_id) {
 			const yes = await confirm({

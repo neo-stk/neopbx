@@ -110,7 +110,7 @@
 	}
 	async function loadNumbers() {
 		try {
-			numbers = (await listSMSNumbers()).items;
+			numbers = await listSMSNumbers();
 			numbersError = '';
 		} catch (err) {
 			numbersError = err instanceof Error && err.message ? err.message : t('chat.sms.numbers_failed');

@@ -58,7 +58,7 @@
 		var from = '<sip:' + user + '@' + host + '>;tag=' + tag;
 		var target = 'sip:' + g.target + '@' + host;
 		var toHeader = '<' + target + '>';
-		var remote = target, cseq = 1, state = 'new', ws = null, pc = null, mic = null, audio = null, done = false;
+		var remote = target, cseq = 1, state = 'new', ws = null, pc = null, mic = null, audio = null, done = false, muted = false, answered = false;
 
 		function emit(s) {
 			if (state === s) return;
@@ -98,6 +98,10 @@
 			emit(s);
 		}
 
+		function hush() {
+			if (mic) mic.getAudioTracks().forEach(function (t) { t.enabled = !muted; });
+		}
+
 		function gathered() {
 			return new Promise(function (resolve) {
 				if (pc.iceGatheringState === 'complete') return resolve();
@@ -126,6 +130,7 @@
 				}
 				toHeader = h(msg, 'to');
 				if (msg.status < 300) {
+					answered = true;
 					if (h(msg, 'contact')) remote = uriOf(h(msg, 'contact'));
 					request('ACK', remote, 1);
 					if (done) {
@@ -166,6 +171,7 @@
 				return;
 			}
 			mic = stream;
+			hush();
 			pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
 			stream.getTracks().forEach(function (t) { pc.addTrack(t, stream); });
 			audio = new Audio();
@@ -179,11 +185,13 @@
 			return pc.createOffer({ offerToReceiveAudio: true }).then(function (offer) {
 				return pc.setLocalDescription(offer);
 			}).then(gathered).then(function () {
+				if (done) return;
 				var url = o.base.replace(/^http/, 'ws') + g.socket_path + '?grant=' + encodeURIComponent(g.token);
 				ws = new WebSocket(url, 'sip');
 				ws.onmessage = function (e) { onMessage(e.data); };
 				ws.onclose = function () { finish(state === 'connected' ? 'ended' : 'failed'); };
 				ws.onopen = function () {
+					if (done) return ws.close();
 					emit('calling');
 					request('INVITE', target, 1, ['Contact: <sip:' + user + '@' + via + ';transport=ws>', 'Allow: INVITE, ACK, CANCEL, BYE, OPTIONS, UPDATE'],
 						pc.localDescription.sdp, branch);
@@ -198,12 +206,13 @@
 		return {
 			hangup: function () {
 				if (done) return;
-				if (state === 'connected') request('BYE', remote, ++cseq);
+				if (answered) request('BYE', remote, ++cseq);
 				else if (ws && ws.readyState === 1) request('CANCEL', target, 1, null, null, branch);
 				finish('ended');
 			},
 			mute: function (on) {
-				if (mic) mic.getAudioTracks().forEach(function (t) { t.enabled = !on; });
+				muted = on;
+				hush();
 			},
 			state: function () { return state; }
 		};

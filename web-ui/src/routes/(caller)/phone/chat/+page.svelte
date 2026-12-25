@@ -47,7 +47,9 @@
 
 <h1 class="sr-only" tabindex="-1">{t('caller.tabs.chat')}</h1>
 {#if inlineThread}
-	<div class="thread-wrap"><CallerChatThread side={false} /></div>
+	<div class="thread-wrap">
+		{#key chat.selectedId}<CallerChatThread side={false} />{/key}
+	</div>
 {:else}
 	<CallerChatList />
 {/if}
