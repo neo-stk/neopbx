@@ -4,7 +4,15 @@ package calls_test
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
 	"fmt"
+	"math/big"
 	"regexp"
 	"slices"
 	"strconv"
@@ -392,7 +400,8 @@ func upChannels(concise string) string {
 // connection, and nothing listens on its port, so a new one is refused. With
 // /tmp/back-<...> it listens there again (TCP only) and answers, and with
 // /tmp/audio-<...> it sends audio. With /tmp/cert-<...> a TLS server takes
-// connections there whose certificate nobody accepts.
+// connections there whose certificate nobody accepts, or the one in
+// /tmp/c-<Call-ID>.
 const streamCallerPerl = `use strict; use IO::Socket::INET; use IO::Select; use IPC::Open2;
 sub now { open(my $f, "<", "/proc/uptime") or die; return (split / /, <$f>)[0]; }
 my ($host, $proto, $to, $cid, $allow, $port) = @ARGV; $| = 1;
@@ -418,7 +427,7 @@ req("INVITE", 1, sdp());
 while (now() < $until) {
   last if -e "/tmp/end-$cid";
   if ($in && !$listen && -e "/tmp/gone-$cid") { if ($pid) { kill 9, $pid; waitpid $pid, 0; } close $in; close $out if $out != $in; $in = $out = undef; print "closed\n"; }
-  if (!$other && -e "/tmp/cert-$cid") { system("openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=other.example -keyout /tmp/k-$cid -out /tmp/c-$cid 2>/dev/null");
+  if (!$other && -e "/tmp/cert-$cid") { -e "/tmp/c-$cid" or system("openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=other.example -keyout /tmp/k-$cid -out /tmp/c-$cid 2>/dev/null");
     $other = fork; if (!$other) { open(STDIN, "<", "/dev/zero"); open(STDOUT, ">", "/tmp/s-$cid"); open(STDERR, ">&", \*STDOUT); exec("openssl", "s_server", "-quiet", "-accept", "$ip:$port", "-cert", "/tmp/c-$cid", "-key", "/tmp/k-$cid"); } }
   if (!$listen && -e "/tmp/back-$cid") { $listen = IO::Socket::INET->new(LocalAddr=>$ip, LocalPort=>$port, Listen=>5, ReuseAddr=>1, Proto=>"tcp") or die "listen $!"; print "back\n"; }
   if ($media && -e "/tmp/audio-$cid") { send($rtp, pack("CCnNN", 128, 8, ++$seq & 65535, $seq * 160, 7).("\xd5" x 160), 0, sockaddr_in($media, inet_aton($host))) for 1; }
@@ -436,8 +445,8 @@ kill 9, $pid if $pid; kill 9, $other if $other; print "asked $asked\n";
 // A call over a line that takes no new connection ends like one whose line
 // gives no answer: after 32 seconds and several questions, not after one. It
 // stays when the line takes connections again or sends audio meanwhile, when
-// somebody takes the connection whose certificate Asterisk does not accept
-// (#3017), and when Asterisk cannot ask at all, because the call came over a
+// somebody takes the connection whose certificate Asterisk does not accept,
+// or which is good but names somebody else (#3017), and when Asterisk cannot ask at all, because the call came over a
 // connection the line is not set to (#2975).
 func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 	t.Parallel()
@@ -452,7 +461,8 @@ func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 		{astconf.TransportTCP, []caller{{"update", "tcp", takesUpdate, "", true}, {"invite", "tcp", takesNoUpdate, "", true},
 			{"back", "tcp", takesUpdate, "back", false}, {"audio", "tcp", takesUpdate, "audio", false}}},
 		{astconf.TransportTLS, []caller{{"update", "tls", takesUpdate, "", true}, {"invite", "tls", takesNoUpdate, "", true},
-			{"update2", "tls", takesUpdate, "", true}, {"invite2", "tls", takesNoUpdate, "", true}, {"cert", "tls", takesUpdate, "", false}}},
+			{"update2", "tls", takesUpdate, "", true}, {"invite2", "tls", takesNoUpdate, "", true}, {"cert", "tls", takesUpdate, "", false},
+			{"name", "tls", takesUpdate, "", false}}},
 		{astconf.TransportUDP, []caller{{"unaskable", "tcp", takesUpdate, "", false}}},
 	} {
 		t.Run(string(line.transport), func(t *testing.T) {
@@ -466,6 +476,9 @@ func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 					if tr := &cfg.Trunks[i]; tr.ID == calls.TrunkAddress {
 						tr.Transport, tr.QualifySeconds = line.transport, -1
 					}
+				}
+				if line.transport == astconf.TransportTLS {
+					cfg.System.TLSCAFile = calls.TLSCertPath
 				}
 				return configure(p, cfg)
 			}
@@ -483,10 +496,13 @@ func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 				// One after the other, so the call's id says which one it is
 				must(t, waitAnswered(ctx, pbx, fmt.Sprintf("c%d", i+1)))
 			}
+			if callers["name"] != nil {
+				certificateForAnother(t, ctx, pbx, "name")
+			}
 			time.Sleep(2*testSilence*time.Second + time.Second)
 			for name, c := range callers {
 				c.becomes(t, ctx, pbx, "gone")
-				if name == "cert" {
+				if name == "cert" || name == "name" {
 					c.becomes(t, ctx, pbx, "cert")
 				}
 			}
@@ -581,4 +597,26 @@ func TestTheTimeWithoutMediaNeverEndsALinesCall(t *testing.T) {
 		c.asked(t, ctx, 0)
 	}
 	pbx.AssertIdle(ctx)
+}
+
+// certificateForAnother gives a caller a certificate of the authority Asterisk
+// trusts, for a name that is not the caller's address.
+func certificateForAnother(t *testing.T, ctx context.Context, pbx *calls.PBX, id string) {
+	t.Helper()
+	keyPEM, err := pbx.Asterisk.ReadFile(ctx, calls.TLSKeyPath)
+	must(t, err)
+	authority, err := tls.X509KeyPair(pbx.TLSCertificate(), []byte(keyPEM))
+	must(t, err)
+	parent, err := x509.ParseCertificate(authority.Certificate[0])
+	must(t, err)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	must(t, err)
+	der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "somebody else"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), DNSNames: []string{"other.invalid"}}, parent, &key.PublicKey, authority.PrivateKey)
+	must(t, err)
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
+	must(t, err)
+	_, _, err = pbx.Carrier.Asterisk().Exec(ctx, "sh", "-c", `printf %s "$1" > /tmp/c-$0; printf %s "$2" > /tmp/k-$0`, id,
+		string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})))
+	must(t, err)
 }

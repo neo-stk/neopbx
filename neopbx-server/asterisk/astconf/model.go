@@ -151,7 +151,7 @@ const (
 	// forgets the phone: it is back with its next registration at the latest
 	// (#3077).
 	StreamRegisterSeconds = 90
-	// EmergencyAtVar is the global is set on the endpoint of a line or bridge: the
+	// LineSilenceVar is set on the endpoint of a line or bridge: the
 	// seconds without audio after which Asterisk asks the other side
 	// whether an answered call is still there. Any answer keeps the call;
 	// without one it ends (docker/asterisk/silent-line.patch, #2959).
