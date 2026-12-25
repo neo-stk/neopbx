@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
+	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
 
 func (e *env) exec(q string, args ...any) {
@@ -434,5 +435,81 @@ func TestTheSentimentScoreOfACall(t *testing.T) {
 		if err := db.QueryRow(e.ctx, `SELECT COUNT(*) FROM speech_results WHERE recording_id = ?`, r.SourceID).Scan(&n); err != nil || n != 0 {
 			t.Fatalf("%d results left, %v", n, err)
 		}
+	})
+}
+
+// A summary that waited, also over a restart, is made only when the
+// department still gets summaries and the call may have one. A check that
+// cannot be made sends nothing.
+func TestAWaitingSummaryIsCheckedAgain(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		e := newEnv(t, db, nil)
+		sales := e.department("Sales")
+		set := e.svc.Settings()
+		set.TextGeneration = "fake-text"
+		set.SummaryDepartmentIDs = []string{"1"}
+		// fake-text is no engine the settings know: set it past Check.
+		e.svc.Apply(set)
+		e.close()
+		off := e.extension("203", 1)
+		e.exec(`UPDATE extensions SET recording_transcripts = 'off' WHERE id = ?`, off)
+		call := func(dept int64, parties ...int64) string {
+			id := e.recording(dept, parties...)
+			e.exec(`UPDATE recordings SET transcript = 'from before', transcript_state = 'done' WHERE id = ?`, id)
+			return id
+		}
+		message := func(number string, dept int64) string {
+			return fmt.Sprint(e.message(e.box(e.extension(number, dept), dept, voicemail.DeliveryNone), 300, "Please call me back.").ID)
+		}
+		protected := call(1)
+		e.exec(`UPDATE recordings SET no_transcript = 1 WHERE id = ?`, protected)
+		wait := []struct{ what, source, id, want string }{
+			{"a call", SourceRecording, call(1), SummaryDone},
+			{"a call with transcripts off since", SourceRecording, call(1, off), SummaryDone},
+			{"a message", SourceVoicemail, message("201", 1), SummaryDone},
+			{"a protected call", SourceRecording, protected, SummaryNone},
+			{"a call of another department", SourceRecording, call(sales), SummaryNone},
+			{"a message of another department", SourceVoicemail, message("301", sales), SummaryNone},
+		}
+		run := func(want func(string) string, sent int) {
+			t.Helper()
+			e.text.mu.Lock()
+			e.text.inputs = nil
+			e.text.mu.Unlock()
+			for _, w := range wait {
+				if err := setSummary(e.ctx, db, w.source, w.id, SummaryPending, "", "", "", "", time.Now()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			state := func(source, id string) (state string) {
+				col, _ := sourceColumn(source)
+				if err := db.QueryRow(e.ctx, `SELECT summary_state FROM speech_results WHERE `+col+` = ?`, sourceKey(source, id)).Scan(&state); err != nil {
+					t.Fatal(err)
+				}
+				return state
+			}
+			e.start()
+			for _, w := range wait {
+				e.until(w.what, func() bool { return state(w.source, w.id) != SummaryPending })
+				if got := state(w.source, w.id); got != want(w.want) {
+					t.Errorf("%s: %q, want %q", w.what, got, want(w.want))
+				}
+			}
+			e.close()
+			if len(e.text.inputs) != sent {
+				t.Errorf("the engine got %q, want %d requests", e.text.inputs, sent)
+			}
+		}
+		run(func(want string) string { return want }, 3)
+
+		e.exec(`ALTER TABLE calls RENAME TO calls_away`)
+		defer e.exec(`ALTER TABLE calls_away RENAME TO calls`)
+		for _, w := range wait[:3] {
+			if err := e.svc.RequestSummary(e.ctx, w.source, w.id, "1"); err == nil {
+				t.Errorf("%s: a summary was queued without the check", w.what)
+			}
+		}
+		wait = wait[:3]
+		run(func(string) string { return SummaryFailed }, 0)
 	})
 }
