@@ -82,7 +82,7 @@ func TestFaxBoxesFaxesAndTheirRules(t *testing.T) {
 		main := defaultDepartment(t, owner)
 		sales := s.department(owner, "Sales")
 		owner.do("POST", "/api/roles", map[string]any{"key": "scripting_user", "name": "Scripting user", "base_role": "user",
-			"permissions": []string{"token.create"}}).want(t, 201, "a user who makes API tokens")
+			"permissions": []string{"token.create", "fax.view"}}).want(t, 201, "a user who makes API tokens")
 		ben := s.addUser(owner, "ben", main, "scripting_user")
 		s.addUser(owner, "tina", sales, "user")
 		benExt := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "account_id": ben}).want(t, 201, "ben's extension").data()["id"].(string)
@@ -179,7 +179,7 @@ func TestFaxBoxesFaxesAndTheirRules(t *testing.T) {
 		}
 		// A token of ben's without fax.send neither stops nor resends the fax waiting in his box (#1216)
 		script := s.client("192.0.2.183")
-		script.bearer = b.do("POST", "/api/tokens", map[string]any{"name": "tokens only", "permissions": []string{"token.create"}}).
+		script.bearer = b.do("POST", "/api/tokens", map[string]any{"name": "reader", "permissions": []string{"fax.view"}}).
 			want(t, 201, "a token without fax.send").data()["token"].(string)
 		for _, c := range []struct {
 			name, method, path string

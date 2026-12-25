@@ -59,7 +59,8 @@ box's mail addresses. A box the request may not reach answers 404 on every route
 leave it out. Sending also needs an extension of one's own, whose outbound rules decide whether the
 number may be dialled. A limited API token needs `fax.send` even for the person's own box.
 Someone without `fax.send` can send from their own box when signed in or with a full token,
-but cannot give a limited token that permission.
+but cannot give a limited token that permission. A limited token reads the person's boxes only when
+it names `fax.view`, `fax.send` or `fax.edit`.
 
 Every box answer (`GET /api/fax/boxes`, `GET/POST/PATCH /api/fax/boxes/{id}`) carries `allowed`: what
 the request may do with that box and its faxes (`read`, `send`, `retry`, `cancel`, `delete`,

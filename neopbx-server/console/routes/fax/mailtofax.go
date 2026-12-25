@@ -217,6 +217,7 @@ func (h *handlers) myMailAnswer(w http.ResponseWriter, r *http.Request, renew bo
 		routeutil.Internal(w, r, "mail to fax", err)
 		return
 	}
+	can = can && readerID(r) != 0
 	mine := holdsMailSecret(r)
 	if renew && (!can || !mine) {
 		routeutil.Forbidden(w, r, "fax.send")
