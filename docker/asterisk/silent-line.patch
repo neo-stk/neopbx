@@ -5,7 +5,9 @@ The question is a refresh of the session (UPDATE where the other side takes it, 
 re-INVITE). Any answer keeps the call up, and the question comes again after the same time.
 Without an answer, or with 481, PJSIP ends the call. A line that takes no connection for the
 question, over TCP or TLS, is asked again every 8 seconds, and after 32 seconds the call ends
-like one without an answer. A channel with NPBX_LINE_STAYS is never asked. An endpoint with rtp_timeout and without the variables is cut as before.
+like one without an answer. When somebody takes the connection whose certificate Asterisk
+does not accept, the call stays, and the question comes again after the same time (#3017).
+A channel with NPBX_LINE_STAYS is never asked. An endpoint with rtp_timeout and without the variables is cut as before.
 Applies after rtp-timeout-any-stream.patch, whose check of a whole call it extends. For an
 endpoint with rtp_timeout it adds two things: the next look is never further away than the
 shorter of rtp_timeout and rtp_timeout_hold, and when a call comes off hold its time without media
@@ -22,7 +24,7 @@ counts from then, as in 24.0.0 (#3016).
  
  #include "asterisk/res_pjsip.h"
  #include "asterisk/res_pjsip_session.h"
-@@ -102,7 +104,262 @@
+@@ -102,7 +104,292 @@
  }
  
  /*!
@@ -233,6 +235,10 @@ counts from then, as in 24.0.0 (#3016).
 +	} else if (now - line->unreachable < LINE_NO_ANSWER_SECONDS) {
 +		struct ast_sip_sched_task *again;
 +
++		if (line->unreachable == now) {
++			ast_log(LOG_NOTICE, "%s: the line takes no connection, the call ends if it takes none for %d seconds\n",
++				ast_channel_name(session->channel), LINE_NO_ANSWER_SECONDS);
++		}
 +		/* Without a name it gets one of its own: two tasks may not have the same */
 +		again = ast_sip_schedule_task(session->serializer, LINE_RETRY_MS, silent_line_again,
 +			NULL, session,
@@ -257,6 +263,31 @@ counts from then, as in 24.0.0 (#3016).
 +	return 0;
 +}
 +
++/*! \brief Somebody took the connection for a question that could not be sent */
++static int silent_line_taken(void *data)
++{
++	struct ast_sip_session *session = data;
++	struct silent_line *line = silent_line_get(session);
++
++	if (line) {
++		line->asked = 0;
++		line->unreachable = 0;
++	}
++	ao2_ref(session, -1);
++	return 0;
++}
++
++/*!
++ * \brief Whether somebody took the connection a request failed on
++ *
++ * So it is with a server whose certificate Asterisk does not accept, which does not say that
++ * the line is gone. A line that is gone refuses the connection or breaks it.
++ */
++static int silent_line_took(pj_status_t err)
++{
++	return err == PJ_STATUS_FROM_OS(ENOTCONN) || err == PJSIP_TLS_ECERTVERIF;
++}
++
 +/*!
 + * \brief Hear that a request of the call found no connection
 + *
@@ -275,7 +306,8 @@ counts from then, as in 24.0.0 (#3016).
 +		return;
 +	}
 +	session = ast_sip_dialog_get_session(dlg);
-+	if (session && ast_sip_push_task(session->serializer, silent_line_not_sent, session)) {
++	if (session && ast_sip_push_task(session->serializer,
++		silent_line_took(tsx->transport_err) ? silent_line_taken : silent_line_not_sent, session)) {
 +		ao2_ref(session, -1);
 +	}
 +}
@@ -286,7 +318,7 @@ counts from then, as in 24.0.0 (#3016).
   *
   * \note Assumes session has been NULL-checked beforehand
   */
-@@ -116,7 +373,7 @@
+@@ -116,7 +403,7 @@
  	} else if (session->endpoint->media.rtp.timeout_hold > 0) {
  		return session->endpoint->media.rtp.timeout_hold;
  	} else {
@@ -295,7 +327,7 @@ counts from then, as in 24.0.0 (#3016).
  	}
  }
  
-@@ -130,6 +387,9 @@
+@@ -130,6 +417,9 @@
  	int lowest_elapsed = -1; /* The lowest elapsed time if we did not receive RTP on any instance */
  	int schedule_again = 0; /* Set if we should reschedule this task; canceled otherwise */
  	int rtp_count = 0; /* Tracks the number of RTP instances that are present */
@@ -305,7 +337,7 @@ counts from then, as in 24.0.0 (#3016).
  	struct ast_sip_session *session = data;
  
  	/* The scheduled task will be cleaned up by session termination */
-@@ -222,6 +482,36 @@
+@@ -222,6 +512,36 @@
  		}
  	}
  
@@ -342,7 +374,7 @@ counts from then, as in 24.0.0 (#3016).
  	/* If there were no RTP instances to check, go ahead and reschedule.
  	 * This prevents cases where RTP started and then stopped (such as
  	 * switching over to T.38) but we don't want to terminate the call.
-@@ -2360,6 +2650,7 @@
+@@ -2360,6 +2680,7 @@
  	char host[NI_MAXHOST];
  	int res;
  	int rtp_timeout = 0;
@@ -350,7 +382,7 @@ counts from then, as in 24.0.0 (#3016).
  	struct ast_sip_session_media *session_media_transport;
  	SCOPE_ENTER(1, "%s Stream: %s\n", ast_sip_session_get_name(session),
  		ast_str_tmp(128, ast_stream_to_str(asterisk_stream, &STR_TMP)));
-@@ -2498,6 +2789,7 @@
+@@ -2498,6 +2819,7 @@
  	 * instance itself. The callback will automatically pick the lowest value across all
  	 * RTP instances on the session and use that to reschedule.
  	 */
@@ -358,7 +390,7 @@ counts from then, as in 24.0.0 (#3016).
  	ast_rtp_instance_set_timeout(session_media->rtp, 0);
  	if (session->endpoint->media.rtp.timeout && !session_media->remotely_held && !session_media->locally_held) {
  		ast_rtp_instance_set_timeout(session_media->rtp, session->endpoint->media.rtp.timeout);
-@@ -2505,6 +2797,23 @@
+@@ -2505,6 +2827,23 @@
  		ast_rtp_instance_set_timeout(session_media->rtp, session->endpoint->media.rtp.timeout_hold);
  	}
  
@@ -382,7 +414,7 @@ counts from then, as in 24.0.0 (#3016).
  	/* If we don't have a scheduled task for RTP timeout, go ahead and schedule one.
  	 * Use the smaller of the two timeout values between rtp.timeout and rtp.timeout_hold
  	 * for the initial scheduling, then let the callback handle reschedule timing.
-@@ -2626,6 +2935,7 @@
+@@ -2626,6 +2965,7 @@
  static int unload_module(void)
  {
  	ast_sip_session_unregister_supplement(&video_info_supplement);
@@ -390,7 +422,7 @@ counts from then, as in 24.0.0 (#3016).
  	ast_sip_session_unregister_sdp_handler(&video_sdp_handler, STR_VIDEO);
  	ast_sip_session_unregister_sdp_handler(&audio_sdp_handler, STR_AUDIO);
  
-@@ -2664,6 +2974,11 @@
+@@ -2664,6 +3004,11 @@
  		goto end;
  	}
  

@@ -45,16 +45,20 @@ type secondServer struct {
 	since    time.Time
 }
 
-// noteSecondServers takes the lines with a second server from the
-// configuration an apply is about to write, forgets the others, and
+// noteSecondServers takes the lines that sign in, and those with a second
+// server, from the configuration an apply is about to write, forgets the others, and
 // returns trunks with SecondRegisters set for each line on its second
 // server. trunks itself is not changed.
 func (s *Service) noteSecondServers(trunks []astconf.Trunk) []astconf.Trunk {
 	s.secMu.Lock()
 	defer s.secMu.Unlock()
 	seen := map[string]bool{}
+	s.signsIn = map[string]bool{}
 	var out []astconf.Trunk
 	for i, t := range trunks {
+		if t.Mode == astconf.TrunkRegister {
+			s.signsIn[astconf.TrunkEndpoint(t.ID)] = true
+		}
 		if t.Second == nil || t.Mode == astconf.TrunkPeer {
 			continue
 		}
@@ -107,6 +111,7 @@ func (s *Service) writtenSeconds() map[string]time.Time {
 // configuration applied again when one moves.
 func (s *Service) followSecondServers(regs map[string]string) {
 	now := s.now()
+	fresh := s.fresh()
 	moved := false
 	s.secMu.Lock()
 	for id, st := range s.seconds {
@@ -118,6 +123,10 @@ func (s *Service) followSecondServers(regs map[string]string) {
 			// Both register: the line is on the second only while that
 			// one holds and the first does not.
 			second := first != "Registered" && regs[astconf.SecondRegistration(id)] == "Registered"
+			if fresh && st.onSecond && first != "Registered" && regs[astconf.SecondRegistration(id)] != "Rejected" {
+				// Asterisk has just started: the sign-in there may have no answer yet
+				second = true
+			}
 			if second != st.onSecond {
 				st.onSecond, st.since = second, now
 			}

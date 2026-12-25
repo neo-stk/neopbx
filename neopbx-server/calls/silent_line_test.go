@@ -4,10 +4,19 @@ package calls_test
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
 	"fmt"
+	"math/big"
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -401,12 +410,14 @@ func upChannels(concise string) string {
 // and its own port. Once /tmp/gone-<Call-ID> is there it closes the
 // connection, and nothing listens on its port, so a new one is refused. With
 // /tmp/back-<...> it listens there again (TCP only) and answers, and with
-// /tmp/audio-<...> it sends audio.
+// /tmp/audio-<...> it sends audio. With /tmp/cert-<...> a TLS server takes
+// connections there whose certificate nobody accepts, or the one in
+// /tmp/c-<Call-ID>.
 const streamCallerPerl = `use strict; use IO::Socket::INET; use IO::Select; use IPC::Open2;
 sub now { open(my $f, "<", "/proc/uptime") or die; return (split / /, <$f>)[0]; }
 my ($host, $proto, $to, $cid, $allow, $port) = @ARGV; $| = 1;
 my $rtp = IO::Socket::INET->new(PeerAddr=>$host, PeerPort=>9, Proto=>"udp") or die "udp $!"; my $ip = $rtp->sockhost;
-my ($in, $out, $pid, $listen);
+my ($in, $out, $pid, $listen, $other);
 if ($proto eq "tls") { $pid = open2($in, $out, "openssl", "s_client", "-quiet", "-verify_quiet", "-bind", "$ip:$port", "-connect", "$host:5061") or die "tls $!"; }
 else { $in = $out = IO::Socket::INET->new(PeerAddr=>$host, PeerPort=>5060, LocalAddr=>$ip, LocalPort=>$port, ReuseAddr=>1, Proto=>"tcp") or die "tcp $!"; }
 my ($up, $me, $tag, $asked, $until, $buf, $media, $seq) = (uc $proto, "$ip:$port", "", 0, now() + 170, "", 0, 0);
@@ -427,6 +438,8 @@ req("INVITE", 1, sdp());
 while (now() < $until) {
   last if -e "/tmp/end-$cid";
   if ($in && !$listen && -e "/tmp/gone-$cid") { if ($pid) { kill 9, $pid; waitpid $pid, 0; } close $in; close $out if $out != $in; $in = $out = undef; print "closed\n"; }
+  if (!$other && -e "/tmp/cert-$cid") { -e "/tmp/c-$cid" or system("openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=other.example -keyout /tmp/k-$cid -out /tmp/c-$cid 2>/dev/null");
+    $other = fork; if (!$other) { open(STDIN, "<", "/dev/zero"); open(STDOUT, ">", "/tmp/s-$cid"); open(STDERR, ">&", \*STDOUT); exec("openssl", "s_server", "-quiet", "-accept", "$ip:$port", "-cert", "/tmp/c-$cid", "-key", "/tmp/k-$cid"); } }
   if (!$listen && -e "/tmp/back-$cid") { $listen = IO::Socket::INET->new(LocalAddr=>$ip, LocalPort=>$port, Listen=>5, ReuseAddr=>1, Proto=>"tcp") or die "listen $!"; print "back\n"; }
   if ($media && -e "/tmp/audio-$cid") { send($rtp, pack("CCnNN", 128, 8, ++$seq & 65535, $seq * 160, 7).("\xd5" x 160), 0, sockaddr_in($media, inet_aton($host))) for 1; }
   my $s = IO::Select->new(grep { $_ } $in, $listen); if (!$s->count) { select(undef, undef, undef, 0.02); next; }
@@ -437,14 +450,15 @@ while (now() < $until) {
       last if length($buf) < length($h) + $l; took(substr($buf, 0, length($h) + $l, "")) or $until = 0; }
   }
 }
-kill 9, $pid if $pid; print "asked $asked\n";
+kill 9, $pid if $pid; kill 9, $other if $other; print "asked $asked\n";
 `
 
 // A call over a line that takes no new connection ends like one whose line
 // gives no answer: after 32 seconds and several questions, not after one. It
-// stays when the line takes connections again or sends audio meanwhile, and
-// when Asterisk cannot ask at all, because the call came over a connection the
-// line is not set to (#2975).
+// stays when the line takes connections again or sends audio meanwhile, when
+// somebody takes the connection whose certificate Asterisk does not accept,
+// or which is good but names somebody else (#3017), and when Asterisk cannot ask at all, because the call came over a
+// connection the line is not set to (#2975).
 func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 	t.Parallel()
 	type caller struct {
@@ -457,7 +471,9 @@ func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 	}{
 		{astconf.TransportTCP, []caller{{"update", "tcp", takesUpdate, "", true}, {"invite", "tcp", takesNoUpdate, "", true},
 			{"back", "tcp", takesUpdate, "back", false}, {"audio", "tcp", takesUpdate, "audio", false}}},
-		{astconf.TransportTLS, []caller{{"update", "tls", takesUpdate, "", true}, {"invite", "tls", takesNoUpdate, "", true}}},
+		{astconf.TransportTLS, []caller{{"update", "tls", takesUpdate, "", true}, {"invite", "tls", takesNoUpdate, "", true},
+			{"update2", "tls", takesUpdate, "", true}, {"invite2", "tls", takesNoUpdate, "", true}, {"cert", "tls", takesUpdate, "", false},
+			{"name", "tls", takesUpdate, "", false}}},
 		{astconf.TransportUDP, []caller{{"unaskable", "tcp", takesUpdate, "", false}}},
 	} {
 		t.Run(string(line.transport), func(t *testing.T) {
@@ -471,6 +487,9 @@ func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 					if tr := &cfg.Trunks[i]; tr.ID == calls.TrunkAddress {
 						tr.Transport, tr.QualifySeconds = line.transport, -1
 					}
+				}
+				if line.transport == astconf.TransportTLS {
+					cfg.System.TLSCAFile = calls.TLSCertPath
 				}
 				return configure(p, cfg)
 			}
@@ -488,9 +507,15 @@ func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 				// One after the other, so the call's id says which one it is
 				must(t, waitAnswered(ctx, pbx, fmt.Sprintf("c%d", i+1)))
 			}
+			if callers["name"] != nil {
+				certificateForAnother(t, ctx, pbx, "name")
+			}
 			time.Sleep(2*testSilence*time.Second + time.Second)
-			for _, c := range callers {
+			for name, c := range callers {
 				c.becomes(t, ctx, pbx, "gone")
+				if name == "cert" || name == "name" {
+					c.becomes(t, ctx, pbx, "cert")
+				}
 			}
 			start := time.Now()
 			time.Sleep(testSilence*time.Second + 12*time.Second) // two questions at least could not be sent
@@ -514,6 +539,15 @@ func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 				}
 				t.Logf("%s: ended after %s", tc.name, took)
 				lostLine(t, tc.name, rec)
+			}
+			if line.transport != astconf.TransportUDP {
+				// Over TLS a question may pass for one without an answer, which ends the
+				// call too: that the refusal was heard is only in the log
+				log, err := pbx.Asterisk.Output(ctx)
+				must(t, err)
+				if !strings.Contains(log, "the line takes no connection, the call ends if") {
+					t.Error("Asterisk heard of no refused connection")
+				}
 			}
 			time.Sleep(time.Until(start.Add(65 * time.Second)))
 			for i, tc := range line.callers {
@@ -574,4 +608,26 @@ func TestTheTimeWithoutMediaNeverEndsALinesCall(t *testing.T) {
 		c.asked(t, ctx, 0)
 	}
 	pbx.AssertIdle(ctx)
+}
+
+// certificateForAnother gives a caller a certificate of the authority Asterisk
+// trusts, for a name that is not the caller's address.
+func certificateForAnother(t *testing.T, ctx context.Context, pbx *calls.PBX, id string) {
+	t.Helper()
+	keyPEM, err := pbx.Asterisk.ReadFile(ctx, calls.TLSKeyPath)
+	must(t, err)
+	authority, err := tls.X509KeyPair(pbx.TLSCertificate(), []byte(keyPEM))
+	must(t, err)
+	parent, err := x509.ParseCertificate(authority.Certificate[0])
+	must(t, err)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	must(t, err)
+	der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "somebody else"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), DNSNames: []string{"other.invalid"}}, parent, &key.PublicKey, authority.PrivateKey)
+	must(t, err)
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
+	must(t, err)
+	_, _, err = pbx.Carrier.Asterisk().Exec(ctx, "sh", "-c", `printf %s "$1" > /tmp/c-$0; printf %s "$2" > /tmp/k-$0`, id,
+		string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})))
+	must(t, err)
 }

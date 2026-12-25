@@ -28,8 +28,12 @@ type Lookup interface {
 // Registration is what Asterisk says about a trunk's registration.
 type Registration struct {
 	// Status is Asterisk's word ("Registered", "Unregistered",
-	// "Rejected"), "" for a trunk that does not register.
+	// "Rejected"), "" for a trunk that does not register, or, with SignsIn,
+	// while Asterisk has no word of the sign-in.
 	Status string
+	// SignsIn: the trunk registers, so a provider that answers Asterisk's
+	// checks does not make it up.
+	SignsIn bool
 	// Reachable is nil when Asterisk does not check the provider.
 	Reachable *bool
 }
@@ -115,8 +119,7 @@ func (h *Hub) Run(ctx context.Context) {
 	}
 }
 
-// Sync returns once every change queued before it has been handled, for
-// tests.
+// Sync returns once every change queued before it has been handled.
 func (h *Hub) Sync(ctx context.Context) error {
 	done := make(chan struct{})
 	select {
@@ -477,6 +480,9 @@ func trunkState(reg Registration) string {
 	}
 	if reg.Reachable != nil {
 		if *reg.Reachable {
+			if reg.SignsIn {
+				return TrunkUnknown
+			}
 			return TrunkUp
 		}
 		return TrunkDown

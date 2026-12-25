@@ -133,7 +133,7 @@ services:
     command: [neopbx-server, sip-keeper, --socket, /run/neopbx-sip-keeper/sock-b, --when-drained, idle]
 
   asterisk:
-    image: ${ASTERISK_IMAGE:-ghcr.io/neo-stk/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-ac865952ee2f}
+    image: ${ASTERISK_IMAGE:-ghcr.io/neo-stk/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-6ccabbb46980}
     container_name: neopbx-asterisk
     network_mode: host
     # Asterisk keeps running when the server stops, restarts or is updated:
