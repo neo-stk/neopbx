@@ -29,7 +29,7 @@ name: neopbx
 # The server's image, which the services that run it name by its anchor.
 # The tag is on this line alone, away from the services, so the version
 # bump on main does not touch lines a change to a service edits.
-x-server-image: &server-image ${SERVER_IMAGE:-ghcr.io/neo-stk/neopbx}:${SERVER_TAG:-1.1.1-dev.10}
+x-server-image: &server-image ${SERVER_IMAGE:-ghcr.io/neo-stk/neopbx}:${SERVER_TAG:-1.1.1-dev.11}
 
 services:
   server:
