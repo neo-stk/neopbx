@@ -27,7 +27,8 @@ turned into the fewest networks that cover it exactly.
   SIP and the console, for everybody, emergency calls included. `sip_password`, `sip_unknown_user` and
   `sip_bad_request`: SIP alone, so the console, the web caller and the apps stay open there, and their
   calls, emergency calls included, go out: they reach Asterisk through the server. `web_sign_in`: SIP
-  and the console. When sign-ins fail from an address that is blocked for SIP, its entry becomes
+  and the console, except for whoever is signed in there already
+  ([below](#where-it-is-enforced)). When sign-ins fail from an address that is blocked for SIP, its entry becomes
   `web_sign_in` and keeps the later of the two ends.
 - A desk phone at a blocked address calls as long as it registered from there within the last day
   ([below](#where-it-is-enforced)). One that is new there cannot call, emergency numbers included,
@@ -71,6 +72,17 @@ another process (the local command below) reaches a running server within 15 sec
    under `/api` and a plain 403 elsewhere. The web caller's and the console's WebSockets are checked
    the same way before the upgrade. A block after failed SIP requests is none here
    (`Service.CheckConsole`).
+
+   At an address blocked after failed sign-ins (`web_sign_in`), a request with a valid session of the
+   console or an app goes on, so the web caller and the app on a computer keep calling, emergency
+   numbers included, also after a restart of the server or a reload of the page. An app may renew its
+   sign-in there with a valid refresh token. The step "signed in" after the sign-in refuses everything
+   else: requests without a session, API tokens, every socket but the web caller's and the console's
+   events, and every route that signs in or proves a password, a code or a link, whoever calls it. The
+   one exception is a session's own step-up, so an admin who is signed in there can remove the entry.
+   The lockout of accounts.md counts wrong passwords there as elsewhere, and once it holds the whole
+   address, a step-up waits for it. Somebody who steps up through a provider removes the entry from
+   another address or with `neopbx-server security unblock` on the server.
 
 3. **The firewall set**, where the firewall helper runs (decisions P154, P154a, P154b). The
    helper keeps one nftables table, `inet neopbx_sip_<instance>`, named after the server's instance
@@ -297,7 +309,8 @@ bits; nobody can choose one.
 
 Every failed sign-in that authn records counts against its address (`web_sign_in`); a successful
 one makes the address known. The account and address lockouts of authn stay as they are; the web
-block reaches further: the console, the API and the web caller refuse the address entirely.
+block reaches further: the console, the API and the web caller refuse everybody there who is not
+signed in already.
 
 ### Settings
 
@@ -551,7 +564,8 @@ NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/security
   counting.
 - `console/security_routes_test.go`: through the whole pipeline: the address list cannot lock the
   admin out, blocked addresses get 403 everywhere, one blocked after failed SIP requests keeps the
-  console and the web caller, failed sign-ins block an address, the routes need
+  console and the web caller, one blocked after failed sign-ins keeps whoever is signed in there and
+  lets an admin remove the block, failed sign-ins block an address, the routes need
   server.config and a step-up, and the password rules on every path that sets a password.
 - `calls/attack`: a scanner in its own container registers with wrong passwords and unknown users
   through the real Asterisk, over UDP without a block and then over TCP; its security events arrive over AMI, its address is blocked in the

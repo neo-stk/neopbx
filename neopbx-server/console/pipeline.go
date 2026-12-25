@@ -26,6 +26,8 @@ type step struct {
 //	address list       a blocked address gets 403 (docs/security.md)
 //	CORS               /api only; OPTIONS /api/... ends here
 //	sign-in            seam: Seams.Identify sets kit.Who
+//	signed in          an address blocked after failed sign-ins: 403 for
+//	                   everybody who is not signed in there already
 //	CSRF token         GET, HEAD and OPTIONS get the token and its cookie
 //	access             seam: Seams.Access loads and checks what the identity may do
 //	request language   account, cookie, Accept-Language, default
@@ -56,6 +58,7 @@ func (s *Server) steps(o Options, protector *csrf.Protector) []step {
 		{"address list", secroutes.Middleware(s.security)},
 		{"CORS", middleware.CORS(cfg.CORSOrigins)},
 		{"sign-in", seam(o.Seams.Identify)},
+		{"signed in", secroutes.SignedIn(s.security)},
 		{"CSRF token", s.csrfProvider(protector)},
 		{"access", seam(o.Seams.Access)},
 		{"request language", s.language},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
 )
 
@@ -292,4 +294,142 @@ func socketFrom(t *testing.T, base string, c *client, path string) int {
 	}
 	_ = conn.CloseNow()
 	return resp.StatusCode
+}
+
+// After failed sign-ins from an address, whoever is signed in there goes on
+// with the console, the web caller and the app, which also renews its
+// sign-in. Nobody signs in or proves a password from there, with a session
+// or without one. An admin's block shuts everybody out.
+func TestFailedSignInsLeaveInWhoeverIsSignedInAtTheAddress(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, devices, _ := webCallerServer(t, db)
+		web := httptest.NewServer(s.srv)
+		t.Cleanup(web.Close)
+		owner := s.setup()
+		dept := defaultDepartment(t, owner)
+		s.addUser(owner, "mia", dept, "user")
+		s.addUser(owner, "ben", dept, "user")
+		mia, ben := s.login("mia", "mia-password", "192.0.2.60"), s.login("ben", "ben-password", "192.0.2.60")
+		devices.Add(accountID(t, mia), "web7", "207", "Mia", "pw-web7")
+		app := newPhoneApp(s)
+		app.ip = "192.0.2.60"
+		pair := passwordTokens(t, app.password("mia", "mia-password"))
+		script := s.client("192.0.2.60")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "script", "full": true}).want(t, 201, "token").data()["token"].(string)
+		ben.do("POST", "/api/auth/logout", nil).want(t, 200, "sign out")
+		block := func(address, source string) {
+			t.Helper()
+			ctx := context.Background()
+			if err := db.InTx(ctx, func(tx *store.Tx) error {
+				_, err := security.CreateEntry(ctx, tx, s.clock.Now(), security.NewEntry{Action: security.ActionBlock, Address: address, Source: source})
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			s.srv.security.Changed(ctx)
+		}
+		refused := func(what string, a answer) {
+			t.Helper()
+			if a.status != 403 || a.code() != "address_blocked" {
+				t.Errorf("%s: %d %s, want 403 address_blocked", what, a.status, a.raw)
+			}
+		}
+		block("192.0.2.60", security.SourceWebSignIn)
+
+		mia.do("GET", "/api/me", nil).want(t, 200, "signed in")
+		mia.send("GET", "/phone", nil, "").want(t, 200, "a page while signed in")
+		mia.do("POST", "/api/webcaller/credentials", nil).want(t, 200, "the web caller's credentials")
+		if status := socketFrom(t, web.URL, mia, "/ws/sip?device=web7"); status != http.StatusSwitchingProtocols {
+			t.Errorf("the web caller's socket: %d", status)
+		}
+		app.request("GET", "/api/me", pair.AccessToken, "", nil).want(t, 200, "the app")
+		app.refresh(pair.RefreshToken).want(t, 200, "the app renews its sign-in")
+		if a := app.refresh("not-a-refresh-token"); a.status != 401 {
+			t.Errorf("a renewal without a refresh token that holds: %d %s", a.status, a.raw)
+		}
+
+		login := map[string]any{"username": "olivia", "password": ownerPassword}
+		stranger, stale := s.client("192.0.2.60"), s.client("192.0.2.60")
+		stale.cookies["neopbx.sid"] = &http.Cookie{Name: "neopbx.sid", Value: "no-session"}
+		for what, c := range map[string]*client{"nobody signed in": stranger, "a cookie without a session": stale, "signed out": ben} {
+			refused(what, c.send("GET", "/api/auth/state", nil, ""))
+			refused(what+", sign-in", c.send("POST", "/api/auth/login", login, ""))
+			if a := c.send("GET", "/phone", nil, ""); a.status != 403 {
+				t.Errorf("%s, a page: %d", what, a.status)
+			}
+			if status := socketFrom(t, web.URL, c, "/ws/sip?device=web7"); status == http.StatusSwitchingProtocols {
+				t.Errorf("%s: the web caller's socket opened", what)
+			}
+		}
+		refused("a step-up through a provider", mia.send("GET", "/api/auth/oidc/step-up", nil, ""))
+		refused("a password change", mia.do("PUT", "/api/me/password", map[string]any{"current_password": "mia-password", "new_password": "mia-password-2"}))
+		refused("an API token", script.do("GET", "/api/me", nil))
+		script.cookies["neopbx.sid"] = mia.cookies["neopbx.sid"]
+		refused("an API token beside a session's cookie", script.do("GET", "/api/me", nil))
+		script.bearer = "npt_none_none"
+		refused("a wrong API token beside a session's cookie", script.do("GET", "/api/me", nil))
+		refused("an app's sign-in", app.password("mia", "mia-password"))
+		if status := socketFrom(t, web.URL, mia, sbc.SocketPath); status != 403 {
+			t.Errorf("another socket: %d", status)
+		}
+		token := mia.token()
+		for path, body := range map[string]any{
+			"/api/auth/login": login, "/api/auth/password-reset": map[string]any{"username": "olivia"},
+			"/api/app/step-up": map[string]any{"password": "mia-password"}, "/api/app/sign-in/password": login,
+			"/api//auth/login": login, "/api/setup": login, "/api/auth/password-links/x": map[string]any{"password": "mia-password-2"},
+		} {
+			if a := mia.send("POST", path, body, token); a.status != 403 || a.code() != "address_blocked" {
+				t.Errorf("%s while signed in: %d %s, want 403 address_blocked", path, a.status, a.raw)
+			}
+		}
+
+		block("192.0.2.0/26", security.SourceManual)
+		refused("signed in at an address an admin blocked", mia.send("GET", "/api/me", nil, ""))
+		refused("the app there", app.request("GET", "/api/me", pair.AccessToken, "", nil))
+		if status := socketFrom(t, web.URL, mia, "/ws/sip?device=web7"); status != 403 {
+			t.Errorf("the web caller's socket there: %d", status)
+		}
+	})
+}
+
+// An admin who is signed in at an address blocked after failed sign-ins
+// removes the block from there with a step-up. Wrong passwords of a step-up
+// lock the account there as they do anywhere else.
+func TestAStepUpAtABlockedAddressRemovesTheBlockAndCountsWrongPasswords(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServerWith(t, db, map[string]string{"NEOPBX_LOGIN_MAX_FAILURES": "3"}, nil)
+		s.setup()
+		here, elsewhere := s.login("olivia", ownerPassword, "192.0.2.60"), s.login("olivia", ownerPassword, "192.0.2.61")
+		ctx := context.Background()
+		var id int64
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			var err error
+			id, err = security.CreateEntry(ctx, tx, s.clock.Now(), security.NewEntry{Action: security.ActionBlock, Address: "192.0.2.60", Source: security.SourceWebSignIn})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		s.srv.security.Changed(ctx)
+		entry := "/api/security/addresses/" + strconv.FormatInt(id, 10)
+		if a := here.do("DELETE", entry, nil); a.status != 403 || a.code() != "step_up_required" {
+			t.Fatalf("without a step-up: %d %s", a.status, a.raw)
+		}
+		// The lockout counts from the last sign-in that worked
+		s.clock.Add(time.Minute)
+		for what, c := range map[string]*client{"at the blocked address": here, "elsewhere": elsewhere} {
+			wrong := map[string]any{"password": "guess"}
+			for i := range 3 {
+				if a := c.do("POST", "/api/auth/step-up", wrong); a.status != 403 || a.code() != "step_up_failed" {
+					t.Errorf("%s, wrong password %d: %d %s", what, i+1, a.status, a.raw)
+				}
+			}
+			if a := c.do("POST", "/api/auth/step-up", map[string]any{"password": ownerPassword}); a.status != 429 || a.code() != "account_locked" {
+				t.Errorf("%s, the right password after three wrong ones: %d %s, want 429 account_locked", what, a.status, a.raw)
+			}
+		}
+		s.clock.Add(20 * time.Minute)
+		here.stepUp(ownerPassword)
+		here.do("DELETE", entry, nil).want(t, 200, "remove the block")
+		s.login("olivia", ownerPassword, "192.0.2.60")
+	})
 }

@@ -62,6 +62,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/livepush"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/livechat"
 	secroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/security"
 	"github.com/neodeskapp/neopbx/neopbx-server/mobilepush"
@@ -722,7 +723,7 @@ func (s *Server) Sockets() *ws.Registry { return s.sockets }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.sockets.Serves(r) {
 		r = kit.Begin(r, s.trust, s.deps.I18n)
-		if s.security != nil && s.security.CheckConsole(kit.ClientIP(r)).Blocked() {
+		if s.security != nil && socketBlocked(s.security.CheckConsole(kit.ClientIP(r)), r.URL.Path) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte("Forbidden\n"))
@@ -736,6 +737,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.handler.ServeHTTP(w, r)
+}
+
+// socketBlocked reports whether a socket is refused for its address. After
+// failed sign-ins the web caller's and the console's event sockets go on:
+// both take nobody but who is signed in.
+func socketBlocked(v security.Verdict, path string) bool {
+	return v.Blocked() && !(v.Reach == security.ReachSignIn && (path == sipws.Path || path == livepush.Path))
 }
 
 // measured puts the HTTP metrics in front of the pipeline. The route label
