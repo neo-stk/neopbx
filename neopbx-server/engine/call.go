@@ -59,6 +59,9 @@ type Leg struct {
 	// DialStatus is the last status of the dial, for legs the engine
 	// dialled.
 	DialStatus asterisk.DialStatus
+	// progress is set once the far end answered the dial with SIP 183: a
+	// phone may ring without ever saying so with a 180.
+	progress bool
 	// SIPCallID is the Call-ID of the INVITE a device sent for its own
 	// call (the caller leg of a device's call), "" until Asterisk told it.
 	// The phone app finds its call among the person's by it (#761).
@@ -203,6 +206,8 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 		switch ev.Status {
 		case asterisk.DialRinging:
 			l.ringing(now)
+		case asterisk.DialProgress:
+			l.progress = true
 		case asterisk.DialAnswer:
 			l.up(now)
 		}
@@ -1435,6 +1440,7 @@ func (c *Call) Enter(app Application) {
 		return
 	}
 	c.endAdd("")
+	c.freeSlot(app)
 	if c.app != nil {
 		old := c.app
 		c.app = nil

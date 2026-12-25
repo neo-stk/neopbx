@@ -75,13 +75,14 @@ goes for a parked call that a person takes through the API or the console.
 When no phone of whoever it comes back to rings and nothing else takes it, such as voicemail, the call stays on its slot
 (#3014): the caller keeps the music, and it comes back a minute later. That is so when no phone is registered, when a
 registered one gives no sign of life (its power or network is gone), and when a phone app that got a push does not come.
-Ten minutes after its time was first up the call ends. It holds for a return destination that reaches nobody as well.
-Once a phone rang, or the app came, it is a call nobody answered. A number outside counts as rung when nobody answers
+The last try begins within ten minutes after its time was first up and may ring on past them; then the call ends. It holds for a return destination that reaches nobody as well.
+Once a phone rang or sent a session progress (SIP 183), or the app came, it is a call nobody answered. A number outside counts as rung when nobody answers
 there, since a line may give the ringing as sound alone.
 
 A dead phone is tried for a whole ring time. From the second try on the call keeps its slot meanwhile: the lamp and the
-lists show it as parked, nobody else parks there, and whoever dials the slot takes the call, which ends the try. On the
-first try the slot is free, as for every call that comes back.
+lists show it as parked, nobody else parks there, and whoever dials the slot takes the call, which ends the try. It
+gives the slot up as soon as it is with something that has the caller for itself, such as a queue, a menu or an
+announcement, or somebody sends it on. On the first try the slot is free, as for every call that comes back.
 
 A person who takes a parked call through the API and has no phone that rings leaves it on its slot with its time.
 

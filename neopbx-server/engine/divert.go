@@ -237,7 +237,6 @@ func (c *Call) divertTo(dest Destination, byExtensionID string) error {
 	if byExtensionID != "" {
 		c.DeclineWake(byExtensionID)
 	}
-	c.leaveSlot()
 	c.closeSegment("diverted")
 	c.state = CallRouting
 	c.dest = dest

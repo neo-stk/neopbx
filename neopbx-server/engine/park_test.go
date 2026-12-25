@@ -1089,3 +1089,110 @@ func TestANumberOutsideThatNobodyAnswersCountsAsRung(t *testing.T) {
 		t.Error("a number outside that nobody answers does not count as rung, or one that was not reached does")
 	}
 }
+
+// During the second try the call goes on to something else: a colleague sends it on, or
+// the return destination enters an announcement or a queue, at once or after it rang.
+// It gives its slot up, and nobody who dials the slot takes the caller away (#3014).
+func TestAParkedCallThatGoesOnGivesItsSlotUp(t *testing.T) {
+	bye := func() Application { return &announce{media: "sound:bye"} }
+	for _, tc := range []struct {
+		name string
+		app  func() Application // the second try of the return destination
+		at   time.Duration      // when to look, after that try began
+	}{
+		{"diverted to a number", nil, 2 * time.Second},
+		{"an announcement", bye, 500 * time.Millisecond},
+		{"an announcement after a ring", func() Application { return &ringThen{next: bye} }, 1500 * time.Millisecond},
+		{"a queue", func() Application { return waitThenAnnounce{} }, 500 * time.Millisecond},
+		{"a queue after a ring", func() Application { return &ringThen{next: func() Application { return waitThenAnnounce{} }} }, 1500 * time.Millisecond},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			slots, tries := twoSlots(), 0
+			if tc.app != nil {
+				slots[0].Return = Ref{Kind: "back", ID: "1"}
+			}
+			w := newParkWorldWith(t, slots, func(c *Config) {
+				c.Destinations = NewDestinations(30 * time.Second)
+				c.Destinations.Register("back", ResolverFunc(func(*Call, Ref) (Application, error) {
+					if tries++; tries == 1 {
+						return waitThenNobody{}, nil
+					}
+					return tc.app(), nil
+				}))
+			})
+			w.talking()
+			w.b1.Transfer("701")
+			w.settle()
+			w.b1.SetBehaviour(fake.Behaviour{Unreachable: true})
+			w.advance(2*time.Minute + tc.at)
+			if tc.app == nil {
+				if len(w.parked("s1")) != 1 {
+					t.Fatal("not on its slot during the second try")
+				}
+				if err := w.eng.Divert(t.Context(), "c1", "203", "bob"); err != nil {
+					t.Fatal(err)
+				}
+				w.advance(time.Second)
+				if !w.c1.Ringing() {
+					t.Fatal("carol's phone does not ring")
+				}
+			}
+			if live := w.liveCalls(); len(live) != 1 || w.a1.Calls() != 1 {
+				t.Fatalf("live calls %+v", live)
+			}
+			if len(w.parked("s1")) != 0 || w.ast.DeviceState("ext-701") != asterisk.DeviceNotInUse {
+				t.Errorf("on the slot: %v, its lamp %q", w.parked("s1"), w.ast.DeviceState("ext-701"))
+			}
+			w.a1.HangUp()
+			w.advance(40 * time.Second)
+			w.assertClean()
+		})
+	}
+}
+
+// ringThen only rings, for a second and nobody, then goes on by itself, as a rule of the
+// forwarding does.
+type ringThen struct {
+	waitThenAnnounce
+	next func() Application
+}
+
+func (*ringThen) KeepsBridgeMusic() bool    { return true }
+func (*ringThen) Enter(c *Call)             { c.After("go", time.Second) }
+func (r *ringThen) Timer(c *Call, _ string) { c.Enter(r.next()) }
+
+// A phone that sends a session progress and never says that it rings was asked.
+func TestAPhoneThatOnlySendsProgressCountsAsRung(t *testing.T) {
+	w := newParkWorld(t, twoSlots())
+	w.talking()
+	w.b1.Transfer("701")
+	w.settle()
+	w.b1.SetBehaviour(fake.Behaviour{Progress: true})
+	w.advance(95 * time.Second)
+	if len(w.parked("s1")) != 0 || w.a1.Calls() != 0 {
+		t.Errorf("on the slot: %v, the caller has %d calls", w.parked("s1"), w.a1.Calls())
+	}
+	w.assertClean()
+}
+
+// Asterisk does not say whether the app that was woken came: the caller stays.
+func TestAParkedCallStaysWhenAsteriskDoesNotSayWhetherTheAppCame(t *testing.T) {
+	w := newParkWorldWith(t, twoSlots(), func(c *Config) {
+		quickCommands(c)
+		c.Wakeable = func(id string) bool { return id == "b1" }
+	})
+	w.talking()
+	w.b1.Transfer("701")
+	w.settle()
+	w.b1.SetOnline(false)
+	w.advance(70 * time.Second)
+	w.ast.Stall("get endpoint", 100)
+	w.advance(25 * time.Second)
+	w.ast.Stall("get endpoint", -1000)
+	if len(w.parked("s1")) != 1 || w.a1.Hears() != "moh" || !w.ast.Did("stalled get endpoint") {
+		t.Errorf("on the slot: %v, the caller hears %q", w.parked("s1"), w.a1.Hears())
+	}
+	w.a1.HangUp()
+	w.settle()
+	w.assertClean()
+}

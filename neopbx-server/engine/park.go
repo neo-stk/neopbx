@@ -463,12 +463,15 @@ func (a *parkApp) closeSegment(result string) {
 	c.closeSegment(result)
 }
 
-// rings has app ring somebody for the call. After a try that reached nobody it keeps
-// its slot meanwhile: the lamp stays on, nobody else parks there, and whoever dials
-// the slot takes the call.
+// rings has app ring somebody for the call. When its time was up before and reached
+// nobody, it keeps its slot while app only rings phones: the lamp stays on, nobody else
+// parks there, and whoever dials the slot takes the call. A queue, a menu or an
+// announcement has the caller for itself (freeSlot too).
 func (a *parkApp) rings(c *Call, app Application) {
 	c.e.parkStep(func() {
-		a.held = !a.unreached.IsZero()
+		if k, ok := app.(BridgeMusicKeeper); ok && k.KeepsBridgeMusic() && a.returning && !a.unreached.IsZero() {
+			a.held = true
+		}
 		c.offSlot, a.legs = a, len(c.legs)
 		c.Enter(app)
 	})
@@ -502,9 +505,26 @@ func (a *parkApp) take() {
 func (c *Call) leaveSlot() {
 	a := c.offSlot
 	c.offSlot = nil
-	if a != nil && a.held {
+	if a != nil {
+		a.free()
+	}
+}
+
+// freeSlot gives the slot up that the call kept while it rings, as the application that
+// rang goes on to next by itself. When next reaches nobody, the call still goes back.
+func (c *Call) freeSlot(next Application) {
+	_, from := c.app.(*parkApp)
+	_, to := next.(*parkApp)
+	if c.offSlot != nil && !from && !to {
+		c.offSlot.free()
+	}
+}
+
+// free gives the slot up that the call kept (rings).
+func (a *parkApp) free() {
+	if a.held {
 		a.held = false
-		a.Leave(c)
+		a.Leave(a.call)
 	}
 }
 
@@ -528,12 +548,12 @@ func (a *parkApp) again(c *Call, returnsAt, unreached time.Time) {
 }
 
 // rang reports whether somebody could have taken the call since it left the slot: a
-// phone rang or answered, or a phone app that a push woke came. For a number outside
+// phone rang, sent a session progress or answered, or a phone app that a push woke came. For a number outside
 // nobody knows, as a line may give the ringing as sound alone.
 func (a *parkApp) rang(c *Call, outcome Outcome) bool {
 	dialled := map[string]bool{}
 	for _, l := range c.legs[min(a.legs, len(c.legs)):] {
-		if !l.RingingAt.IsZero() || !l.AnsweredAt.IsZero() || l.Trunk != "" && outcome == OutcomeNoAnswer {
+		if !l.RingingAt.IsZero() || !l.AnsweredAt.IsZero() || l.progress || l.Trunk != "" && outcome == OutcomeNoAnswer {
 			return true
 		}
 		dialled[l.Device.ID] = true
@@ -545,10 +565,14 @@ func (a *parkApp) rang(c *Call, outcome Outcome) bool {
 		if dialled[id] {
 			continue
 		}
-		// It was not registered as it was woken, else it had been dialled
-		_, on := endpointState(c, dev)
-		c.e.offlineChecked = ""
-		if on {
+		// It was not registered as it was woken, else it had been dialled. When Asterisk
+		// does not say, it did not come: the caller stays
+		var ep asterisk.Endpoint
+		err := c.Do("get endpoint", func(ctx context.Context, p asterisk.Port) (err error) {
+			ep, err = p.Endpoint(ctx, "PJSIP", dev.Resource())
+			return err
+		})
+		if err == nil && ep.State != asterisk.EndpointOffline {
 			return true
 		}
 	}
