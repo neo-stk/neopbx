@@ -1,7 +1,8 @@
 # Waits up to -Seconds for the fax window of a NeoPBX the caller starts next and prints, in ms after the
 # first neopbx.exe process started, when "NeoPBX Fax" became visible: "fax_window_visible_ms=<n>", or
 # "fax_window_visible_ms=none". Looks about every 30 ms from one PowerShell (the Windows package test, #2401).
-param([int]$Seconds = 15)
+# It makes the file -Ready once it looks: an app started earlier would seem slow by the time this took to start.
+param([int]$Seconds = 15, [string]$Ready = '')
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
 public class NeoFaxWindow {
@@ -26,6 +27,9 @@ public class NeoFaxWindow {
   }
 }
 '@
+# Once for nothing: the first look compiles what the later ones use
+[void][NeoFaxWindow]::Visible((New-Object 'System.Collections.Generic.HashSet[uint32]'))
+if ($Ready) { [void](New-Item -ItemType File -Force -Path $Ready) }
 $deadline = (Get-Date).AddSeconds($Seconds)
 $start = $null
 while ((Get-Date) -lt $deadline) {

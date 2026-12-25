@@ -152,6 +152,11 @@ if (profile) app.setPath('userData', path.resolve(profile));
 
 protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: { standard: true, secure: true } }]);
 app.enableSandbox();
+// In a call Chromium answers for made-up names of the computer (mDNS), which hide its address from
+// web pages until they may use the microphone. That makes Windows Firewall ask during the first call,
+// and the only pages with calls here are the person's own phone systems.
+if (process.platform === 'win32')
+	app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
 
 const PAGES = path.join(__dirname, 'pages');
 const CSP =
