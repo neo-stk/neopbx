@@ -1001,7 +1001,10 @@ func (e *Engine) confAnnounce(r *confRoom, a *confApp, joined bool) {
 // moderator did it: the person cannot unmute with a key then.
 func (e *Engine) confMute(r *confRoom, a *confApp, mute, forced bool) {
 	if a.muted == mute {
-		a.forced = mute && (forced || a.forced)
+		if keep := mute && (forced || a.forced); keep != a.forced {
+			a.forced = keep
+			e.confChanged(r)
+		}
 		return
 	}
 	id := a.call.caller.Channel

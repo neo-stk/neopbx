@@ -41,6 +41,9 @@ type attempt struct {
 	result protocol.Result
 	retry  bool
 	after  time.Duration
+	// device marks an answer about the limit of this one device. The provider
+	// itself works, so it says nothing about wakes to other devices.
+	device bool
 }
 
 // provider bounds retries and cuts off a failing upstream. After a pause a
@@ -64,7 +67,8 @@ func (p *provider) Send(ctx context.Context, w protocol.Wake, server string) pro
 	p.probe = wasOpen
 	p.mu.Unlock()
 
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	// A wake has four seconds, whatever its caller does
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 4*time.Second)
 	defer cancel()
 	res := p.send(ctx, w, server)
 	for _, backoff := range []time.Duration{200 * time.Millisecond, 400 * time.Millisecond} {
@@ -85,7 +89,7 @@ func (p *provider) Send(ctx context.Context, w protocol.Wake, server string) pro
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if wasOpen || p.until.IsZero() {
-		if res.result == protocol.Unavailable {
+		if res.result == protocol.Unavailable && !res.device {
 			p.failures++
 			if p.failures >= 5 {
 				p.until = p.now().Add(max(30*time.Second, res.after))
@@ -270,7 +274,10 @@ func appleResult(status int, reason string, after time.Duration) attempt {
 	case status == http.StatusGone && (reason == "Unregistered" || reason == "ExpiredToken"):
 		return attempt{result: protocol.Gone}
 	case status == http.StatusTooManyRequests:
-		return attempt{result: protocol.Unavailable, retry: reason == "TooManyRequests", after: after}
+		// TooManyRequests is the limit of one device token, the other reasons
+		// are about the whole provider account.
+		device := reason == "TooManyRequests"
+		return attempt{result: protocol.Unavailable, retry: device, after: after, device: device}
 	case status >= 500 || status == http.StatusForbidden:
 		// APNs asks senders to wait 15 minutes after a 5xx. Wakes expire first.
 		return attempt{result: protocol.Unavailable, after: after}
@@ -417,7 +424,13 @@ type googleReply struct {
 }
 
 func googleResult(status int, reply googleReply, after time.Duration) attempt {
+	device := false
 	for _, detail := range reply.Error.Details {
+		// QUOTA_EXCEEDED is the limit of the message's target. Google uses it for
+		// the project too, but that quota is far above the relay's own budget.
+		if detail.Type == "type.googleapis.com/google.firebase.fcm.v1.FcmError" && detail.Code == "QUOTA_EXCEEDED" {
+			device = true
+		}
 		if status == http.StatusNotFound && detail.Type == "type.googleapis.com/google.firebase.fcm.v1.FcmError" && detail.Code == "UNREGISTERED" {
 			return attempt{result: protocol.Gone}
 		}
@@ -429,7 +442,7 @@ func googleResult(status int, reply googleReply, after time.Duration) attempt {
 	case status == http.StatusOK:
 		return attempt{result: protocol.Sent}
 	case status == http.StatusTooManyRequests:
-		return attempt{result: protocol.Unavailable, after: max(after, time.Minute)}
+		return attempt{result: protocol.Unavailable, after: max(after, time.Minute), device: device}
 	case status >= 500:
 		return attempt{result: protocol.Unavailable, retry: true, after: after}
 	case status == http.StatusUnauthorized:

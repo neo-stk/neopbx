@@ -103,20 +103,7 @@ func (s *Service) folder(id int64) string {
 }
 
 func (s *Service) recordings(ctx context.Context, where string, args ...any) ([]*Recording, error) {
-	rows, err := s.db.Query(ctx, `SELECT `+recordingColumns+` FROM meeting_recordings WHERE `+where+` ORDER BY id`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*Recording
-	for rows.Next() {
-		r, err := scanRecording(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	return out, rows.Err()
+	return queryRecordings(ctx, s.db, where, args...)
 }
 
 // WatchRunning looks after the recordings that run: it keeps their folder open
