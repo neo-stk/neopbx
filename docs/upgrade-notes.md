@@ -14,9 +14,9 @@ or a token `status.edit` and needs forwarding adds `forwarding.edit`.
 ## Managing how somebody signs in who can open or set up a door
 
 For a person whose extension opens a door, or who has the right **Set up doors and who may open them**, that right is
-now needed for a password link, an app invitation, another mail address, another sign-in source, turning off the second
-factor and **Sign in as**, as well. Managers do not have it by default: the owner or a system administrator helps those people, or gives managers
-the right. Links and invitations a manager made for them before stop working.
+now also needed for a password link, an app invitation, another mail address, another sign-in source, turning off the
+second factor and **Sign in as**. Managers do not have it by default: the owner or a system administrator helps those
+people, or gives managers the right. Links and invitations a manager made for them before stop working.
 
 ## Whoever the identity provider no longer lets in is stopped everywhere
 
