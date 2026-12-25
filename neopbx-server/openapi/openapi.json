@@ -59548,7 +59548,7 @@
           "meetings"
         ],
         "summary": "Download a recording",
-        "description": "The MP4 file of a finished recording. 404 `meeting_recording_not_found`.",
+        "description": "The MP4 file of a finished recording. A download writes the audit entry `meeting.recording_downloaded`. 404 `meeting_recording_not_found`.",
         "security": [
           {
             "session": []
