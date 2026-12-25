@@ -14,6 +14,10 @@
   `neopbx doors camera-certificate` and `neopbx doors set --camera-certificate` (#2784).
 
 ### Fixed
+- Phone app: an extension such as 142 can be called while the phone is in a country that has a help line with these
+  digits. Police, fire, ambulance and 112 always go to the phone's own dialer, and so does the help line while the app
+  cannot ask the server. Before the app knows its server's emergency numbers, extensions such as 102 to 108 are no
+  emergency calls anymore because Belgium has help lines there (#2692).
 - After the server was away, one mail brings the hourly report of all the hours it missed, also after more than a day.
   Every call that ended is in exactly one hourly report, also one that a restart cut off (#2800).
 - Windows Firewall no longer asks for permission in the middle of the first call, in both desktop apps (#3111).

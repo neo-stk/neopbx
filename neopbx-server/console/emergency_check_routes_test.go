@@ -28,6 +28,7 @@ func TestTheServerSaysWhichDialledStringsAreEmergencyCallsForThePerson(t *testin
 			"name": "Outside line", "department_id": berlin, "prefix": "9", "strip_digits": 1, "trunk_ids": []string{trunk},
 		}).want(t, 201, "outside line")
 		owner.do("PUT", "/api/emergency/departments/"+vienna, map[string]any{"trunk_id": trunk, "caller_id": "+431034567"}).want(t, 200, "Vienna's line")
+		owner.do("POST", "/api/extensions", map[string]any{"number": "143", "name": "Workshop", "department_id": berlin}).want(t, 201, "extension 143")
 		site := owner.do("POST", "/api/sites", map[string]any{"name": "Vienna", "department_id": vienna}).want(t, 201, "site").data()["id"].(string)
 		owner.do("PATCH", "/api/sites/"+site, map[string]any{"country": "AT"}).want(t, 200, "Austria")
 
@@ -52,6 +53,12 @@ func TestTheServerSaysWhichDialledStringsAreEmergencyCallsForThePerson(t *testin
 		check := func(c *client, device, number, want string) {
 			t.Helper()
 			got := c.do("POST", "/api/emergency/check", map[string]any{"number": number, "device_id": device}).want(t, 200, number).data()
+			if want == "extension" || got["extension"] != false {
+				if want != "extension" || got["extension"] != true || got["emergency"] != false || got["number"] != nil {
+					t.Fatalf("%q from %s: %v, want %q", number, device, got, want)
+				}
+				return
+			}
 			if want == "" {
 				if got["emergency"] != false || got["number"] != nil {
 					t.Fatalf("%q from %s: %v, want no emergency call", number, device, got)
@@ -69,7 +76,13 @@ func TestTheServerSaysWhichDialledStringsAreEmergencyCallsForThePerson(t *testin
 		check(udo, udoDev, "112 ext 5", "112")
 		check(udo, udoDev, "3651112", "")
 		check(udo, udoDev, "144", "")
-		check(udo, udoDev, "202", "")
+		check(udo, udoDev, "202", "extension")
+		check(udo, udoDev, "299", "")
+		// Switzerland's help line 143 is Berlin's extension 143; one of a country
+		// the server has a site in is no extension, but the emergency call
+		check(udo, udoDev, "143", "extension")
+		check(ulla, ullaDev, "142", "142")
+		check(udo, udoDev, "0143", "")
 		check(udo, "", "9112", "112")
 		check(udo, udoDev, strings.Repeat("#31#", 20)+"112", "")
 		// Vienna: Austria's numbers before the server's, and Berlin's line
@@ -78,6 +91,12 @@ func TestTheServerSaysWhichDialledStringsAreEmergencyCallsForThePerson(t *testin
 		check(ulla, ullaDev, "133", "133")
 		check(ulla, ullaDev, "110", "110")
 		check(ulla, ullaDev, "9112", "")
+
+		// In multi-company mode another company's extension is none
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "multi-company on")
+		check(ulla, ullaDev, "201", "")
+		check(udo, udoDev, "143", "extension")
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": false}).want(t, 200, "multi-company off")
 
 		// Another person's device is none of theirs
 		if got := udo.do("POST", "/api/emergency/check", map[string]any{"number": "112", "device_id": ullaDev}).want(t, 404, "Ulla's device").code(); got != "device_not_found" {

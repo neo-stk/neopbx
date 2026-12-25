@@ -1765,7 +1765,40 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final countries = unknown
         ? EmergencyNumbers.serverCountries
         : {for (final s in _slots.values) ?s.emergencyCountry, if (checkSlot != null) ?checkSlot.emergencyCountry};
-    return EmergencyNumbers.match(trimmed, countryIso: countryIso, countries: countries, extraNumbers: extraEmergency);
+    final matched = EmergencyNumbers.match(
+      trimmed,
+      countryIso: countryIso,
+      countries: countries,
+      extraNumbers: extraEmergency,
+    );
+    // Without a list, the digits of a help line of some country are an
+    // extension like any other (100 to 110 in an office), unless the phone is
+    // in that country (#2692)
+    if (unknown &&
+        matched == trimmed &&
+        EmergencyNumbers.isHelpLineOnly(trimmed) &&
+        !extraEmergency.contains(trimmed) &&
+        !EmergencyNumbers.isOwnNumberOf(countryIso, trimmed)) {
+      return null;
+    }
+    return matched;
+  }
+
+  /// Whether [target] calls the extension with these digits, though the
+  /// country the phone is in has a help line with them (#2692). Only the
+  /// digits alone, on the phone system the call goes out on, and only when
+  /// its server says so ([_askServer]) and no signed-in phone system lists
+  /// them as an emergency number: in every doubt the emergency number wins.
+  Future<bool> _isExtensionBeforeHelpLine(String target, _SystemSlot? slot) async {
+    if (slot == null || !EmergencyNumbers.isHelpLineIn(await _currentCountry(), target)) return false;
+    if ({
+      ..._slots.values,
+      slot,
+    }.any((s) => s.emergencyNumbers.contains(target) || s.emergencyForms.containsKey(target))) {
+      return false;
+    }
+    final answer = await _askServer(target, slot);
+    return answer != null && !answer.emergency && answer.extension;
   }
 
   /// The country the phone is in now (P95), read at every emergency check:
@@ -1856,7 +1889,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     // own dialer takes them. Without a dialer they go through the phone
     // system as the bare number.
     final activeSlot = _activeSlot();
-    final handoff = await _handoffEmergencyIfMatched(target.trim());
+    final extension = await _isExtensionBeforeHelpLine(target.trim(), activeSlot);
+    final handoff = extension
+        ? (handed: false, fallback: false, target: target.trim())
+        : await _handoffEmergencyIfMatched(target.trim());
     if (handoff.handed) {
       if (existingTelecomCallId != null) {
         await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
@@ -1864,7 +1900,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       return;
     }
     var trimmed = handoff.target;
-    var emergency = handoff.fallback || await _matchEmergency(trimmed, slot: activeSlot) != null;
+    var emergency = handoff.fallback || (!extension && await _matchEmergency(trimmed, slot: activeSlot) != null);
 
     // 2. Ensure microphone permission before starting an outgoing call. An
     // emergency call is never refused for the microphone (P84): it is
@@ -1927,20 +1963,22 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       }
     }
 
-    await _placeCallOnSlot(activeSlot, trimmed, existingTelecomCallId: existingTelecomCallId);
+    await _placeCallOnSlot(activeSlot, trimmed, existingTelecomCallId: existingTelecomCallId, extension: extension);
   }
 
   /// Places [target] on [slot] through the phone system; the phone's dialer
   /// is the caller's matter (_startCall). [emergencyCall] says the caller
-  /// tells the person itself when the call does not go out.
+  /// tells the person itself when the call does not go out, [extension] that
+  /// the target is one, whatever the number lists say.
   Future<String?> _placeCallOnSlot(
     _SystemSlot slot,
     String target, {
     String? existingTelecomCallId,
     bool emergencyCall = false,
+    bool extension = false,
   }) async {
     _clearMovedCall();
-    final emergency = emergencyCall || await _matchEmergency(target, slot: slot) != null;
+    final emergency = emergencyCall || (!extension && await _matchEmergency(target, slot: slot) != null);
     try {
       // An emergency call never waits for a socket that dropped: the person
       // is told at once (#2311)
@@ -2065,13 +2103,19 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   Future<String?> _askServerEmergency(String target, _SystemSlot? slot) async {
     final s = slot ?? _activeSlot();
     if (s == null) return null;
+    final answer = await _askServer(target, s);
+    return answer != null && answer.emergency ? answer.number : null;
+  }
+
+  /// What the server of [slot] reads [target] as; null without an answer
+  /// within [emergencyCheckWait].
+  Future<api.EmergencyCheck?> _askServer(String target, _SystemSlot slot) async {
     try {
-      final answer = await s.connection.api
+      return await slot.connection.api
           .checkEmergencyNumber(
-            body: api.CheckEmergencyNumberBody(number: target, deviceId: s.deviceId),
+            body: api.CheckEmergencyNumberBody(number: target, deviceId: slot.deviceId),
           )
           .timeout(emergencyCheckWait);
-      return answer.emergency ? answer.number : null;
     } on Object {
       return null;
     }

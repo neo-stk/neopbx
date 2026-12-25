@@ -26794,7 +26794,7 @@
         "operationId": "checkEmergencyNumber",
         "tags": ["call_rules"],
         "summary": "Say whether a dialled string is an emergency call",
-        "description": "Whether the server places the dialled string as an emergency call when the signed-in person dials it from one of their devices, and to which number. It reads the string as the call engine does: the outside lines of the person's department, the country of the device's site or department and the server's country, codes that hide or show the number, pauses and the send key. The web caller asks before it places a call without a microphone. device_id is one of the person's own devices; without it the person's extension decides. A string over 80 characters is none. Needs no permission; at most 60 a minute per person.",
+        "description": "Whether the server places the dialled string as an emergency call when the signed-in person dials it from one of their devices, and to which number. It reads the string as the call engine does: the outside lines of the person's department, the country of the device's site or department and the server's country, codes that hide or show the number, pauses and the send key. The web caller asks before it places a call without a microphone. device_id is one of the person's own devices; without it the person's extension decides. A string over 80 characters is none. The phone app asks before it hands a help line of the country it is in to the phone's dialer: `extension` says that the digits are an extension here. Needs no permission; at most 60 a minute per person.",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -83177,11 +83177,12 @@
       },
       "EmergencyCheck": {
         "type": "object",
-        "required": ["emergency", "number"],
+        "required": ["emergency", "number", "extension"],
         "additionalProperties": false,
         "properties": {
           "emergency": { "type": "boolean", "description": "The server places the string as an emergency call" },
-          "number": { "type": ["string", "null"], "description": "The emergency number the call goes to, null for none" }
+          "number": { "type": ["string", "null"], "description": "The emergency number the call goes to, null for none" },
+          "extension": { "type": "boolean", "description": "The string is an extension the person calls with it, and no emergency call" }
         }
       },
       "EmergencyNumbers": {

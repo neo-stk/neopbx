@@ -49,6 +49,37 @@ class EmergencyNumbers {
     'VN': {'113', '114', '115'},
   };
 
+  /// Numbers of [byCountry] that are only help lines: counselling, children,
+  /// medical advice, not police, fire, ambulance or rescue. The server's number
+  /// plans say which (help_lines with emergency; emergency_forms_test.dart
+  /// fails when they differ). They stay emergency numbers, but an extension
+  /// with the same digits comes first (#2692).
+  static const Map<String, Set<String>> helpLines = {
+    'AT': {'141', '142', '147'},
+    'BE': {'102', '103', '104', '106', '107', '108', '110', '1813', '1712'},
+    'CH': {'142', '143', '145', '147'},
+    'FR': {'115', '119', '116000', '116117'},
+    'IT': {'114'},
+    'LI': {'143', '145', '147'},
+    'US': {'988'},
+  };
+
+  /// Whether [number], the digits as dialled, is only a help line in
+  /// [countryIso], the country the phone is in. 110, 112 and 911 never are,
+  /// whatever a country uses them for: somebody from abroad dials them for
+  /// help.
+  static bool isHelpLineIn(String? countryIso, String number) =>
+      !universal.contains(number) && (helpLines[_cleanIso(countryIso)]?.contains(number) ?? false);
+
+  /// Whether [number] is a help line in one of [serverCountries] and no
+  /// emergency number in any other.
+  static bool isHelpLineOnly(String number) =>
+      !universal.contains(number) &&
+      serverCountries.any((c) => helpLines[c]?.contains(number) ?? false) &&
+      !serverCountries.any(
+        (c) => (byCountry[c]?.contains(number) ?? false) && !(helpLines[c]?.contains(number) ?? false),
+      );
+
   /// The countries a NeoPBX server can be in: its number plans in
   /// neopbx-server/numbering/countries, whose emergency numbers [byCountry]
   /// and anonymous prefixes [anonymousPrefixes] hold the same
