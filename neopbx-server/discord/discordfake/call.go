@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -76,6 +77,11 @@ type transition struct {
 	committed bool
 	waiting   map[string]bool
 	timer     *time.Timer
+	// founding: the group is not established yet. Each of adds has a group of
+	// its own and got the others' add proposals (founders: the references each
+	// one got); whose commit wins founds the group.
+	founding bool
+	founders map[string][]byte
 }
 
 func newCall(v *voiceServer, guild, channel string) *call {
@@ -382,10 +388,12 @@ func (c *call) propose(mayReset bool) {
 			continue
 		}
 		if len(c.inGroup) == 0 {
-			c.dbg("first member, transition 0", "user", u)
-			c.inGroup[u], c.leaves[u], c.epoch = true, 0, 0
-			delete(c.kps, u)
-			m.sendJSON(21, map[string]any{"transition_id": 0, "protocol_version": 1})
+			if !c.found(u) {
+				// Alone: there is no group until somebody else is there, and
+				// Discord says nothing (#2704).
+				c.queue = append([]string{u}, c.queue...)
+				return
+			}
 			continue
 		}
 		key, err := keypackages.UnmarshalKeyPackage(kp)
@@ -406,9 +414,49 @@ func (c *call) propose(mayReset bool) {
 	}
 }
 
+// found proposes the group's first two members to each other (Discord's DAVE
+// protocol, "Initial Group Creation"): u and the next one who waits. It reports
+// false when nobody else waits.
+func (c *call) found(u string) bool {
+	c.epoch = 0
+	var with string
+	for _, q := range c.queue {
+		if q != u && c.member(q) != nil && c.kps[q] != nil {
+			with = q
+			break
+		}
+	}
+	if with == "" {
+		return false
+	}
+	t := &transition{adds: []string{u, with}, founding: true, founders: map[string][]byte{}}
+	props := map[string][]byte{}
+	for _, id := range t.adds {
+		key, err := keypackages.UnmarshalKeyPackage(c.kps[id])
+		if err != nil {
+			c.dbg("bad key package", "user", id, "err", err)
+			delete(c.kps, id)
+			return false
+		}
+		other := u
+		if id == u {
+			other = with
+		}
+		props[other], t.founders[other] = c.proposal(group.NewAddProposal(key))
+	}
+	c.unqueue(with)
+	c.dbg("the first two are proposed to each other", "users", t.adds)
+	c.pending = t
+	c.armTimeout(t)
+	for id, prop := range props {
+		c.toMembers([]string{id}, 27, append([]byte{0}, vl(prop)...))
+	}
+	return true
+}
+
 // resetGroup replaces the group with a new, unestablished one; the one
 // member left gets the sole member reset (Discord's DAVE protocol, "Sole
-// member reset") and joins it with its next key package.
+// member reset") and waits with its next key package for somebody to join.
 func (c *call) resetGroup(stay []string) {
 	c.inGroup, c.leaves, c.epoch, c.removals = map[string]bool{}, map[string]uint32{}, 0, nil
 	for _, last := range stay {
@@ -418,6 +466,7 @@ func (c *call) resetGroup(stay []string) {
 		if m := c.member(last); m != nil {
 			m.sendJSON(24, map[string]any{"epoch": 1, "protocol_version": 1})
 			m.sendBinary(25, c.extPkg)
+			m.sendJSON(21, map[string]any{"transition_id": 0, "protocol_version": 1})
 		}
 	}
 }
@@ -476,6 +525,9 @@ func (c *call) abandon(t *transition) {
 		}
 		c.toMembers(c.staying(), 27, append([]byte{1}, vl(refs)...))
 	}
+	for id, ref := range t.founders {
+		c.toMembers([]string{id}, 27, append([]byte{1}, vl(ref)...))
+	}
 	c.pending = nil
 	for _, a := range t.adds {
 		if c.member(a) != nil && c.kps[a] != nil && !contains(c.queue, a) {
@@ -514,7 +566,8 @@ func (c *call) commitWelcome(u string, payload []byte) {
 	c.post(func() {
 		t := c.pending
 		c.dbg("commit in", "from", u, "pending", t != nil, "committed", t != nil && t.committed, "in", c.inGroup[u], "len", len(payload))
-		if t == nil || t.committed || !c.inGroup[u] || contains(t.removes, u) || contains(c.removals, u) {
+		founder := t != nil && t.founding && contains(t.adds, u)
+		if t == nil || t.committed || !c.inGroup[u] && !founder || contains(t.removes, u) || contains(c.removals, u) {
 			return
 		}
 		msg, commit := splitCommit(payload)
@@ -526,6 +579,11 @@ func (c *call) commitWelcome(u string, payload []byte) {
 		if len(t.adds) > 0 && len(welcome) == 0 {
 			c.dbg("commit refused: no welcome", "from", u)
 			return
+		}
+		if founder {
+			c.inGroup[u], c.leaves[u] = true, 0
+			delete(c.kps, u)
+			t.adds, t.founders = without(t.adds, u), nil
 		}
 		t.committed = true
 		if t.timer != nil {
@@ -565,6 +623,10 @@ func (c *call) commitWelcome(u string, payload []byte) {
 			c.process()
 		}
 	})
+}
+
+func without(list []string, x string) []string {
+	return slices.DeleteFunc(slices.Clone(list), func(s string) bool { return s == x })
 }
 
 func (c *call) freeLeaf(self string) uint32 {

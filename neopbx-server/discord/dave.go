@@ -41,6 +41,9 @@ const (
 	daveDecryptWait = time.Second
 	// daveResyncWait: how long a resync gets before the next step.
 	daveResyncWait = 2500 * time.Millisecond
+	// daveAloneWait: a voice server that names nobody else for that long
+	// has nobody else in the channel.
+	daveAloneWait = time.Second
 	// daveResyncs: resyncs in one episode before the link leaves and
 	// joins again.
 	daveResyncs = 2
@@ -61,8 +64,8 @@ const (
 //   - drops a commit or welcome that comes twice for one transition;
 //   - holds an execute_transition that came before its commit or welcome
 //     and executes it once they came;
-//   - watches for a transition never executed, a session that stays not
-//     ready and frames from the channel that cannot be decrypted, and
+//   - watches, while somebody else is in the channel, for a transition
+//     never executed, a session that stays not ready and frames from the channel that cannot be decrypted, and
 //     then resyncs as the protocol's "Recovery from Invalid Commit or
 //     Welcome" says: invalid_commit_welcome to the gateway, a local reset
 //     and a new key package, so the gateway removes the bot and adds it
@@ -91,6 +94,9 @@ type dave struct {
 	early     map[uint16]time.Time
 	readyFor  map[uint16]time.Time
 	since     time.Time // the connection's start
+	// alone is since when nobody else is in the channel and the voice server
+	// told its part, zero while somebody is.
+	alone     time.Time
 	everReady bool
 	epoch     uint64 // the session's epoch at the last check
 	notReady  time.Time
@@ -355,6 +361,10 @@ func (d *dave) check(now time.Time) bool {
 		d.mu.Unlock()
 		return false
 	}
+	if d.aloneNow(now) {
+		d.mu.Unlock()
+		return false
+	}
 	if st.Ready {
 		d.everReady = true
 		d.notReady = time.Time{}
@@ -453,6 +463,45 @@ func (d *dave) check(now time.Time) bool {
 	d.mu.Unlock()
 	d.resync(tid, version)
 	return false
+}
+
+// aloneNow reports whether nobody else is in the channel. The group is made when
+// the second member comes (Discord's DAVE protocol, "Initial Group Creation"): until
+// then the voice server sends nothing and the session does not get ready, however
+// long the callers wait there (#2704). What waits for an answer waits anew once
+// somebody joins.
+func (d *dave) aloneNow(now time.Time) bool {
+	for u := range d.users {
+		if u != d.v.p.UserID {
+			d.alone = time.Time{}
+			return false
+		}
+	}
+	if d.alone.IsZero() && d.extSender != nil {
+		d.alone = now
+	}
+	if d.ep != nil {
+		d.ep.end(false, "everybody else left the channel")
+		d.rep.add(d.ep)
+		d.ep = nil
+	}
+	d.resyncs, d.decryptResyncs, d.decryptGaveUp = 0, 0, false
+	d.notReady, d.failing, d.healthy = now, time.Time{}, time.Time{}
+	for tid := range d.early {
+		d.early[tid] = now
+	}
+	for tid := range d.readyFor {
+		d.readyFor[tid] = now
+	}
+	return true
+}
+
+// waitsAlone reports whether the connection is up as far as it gets in a channel
+// nobody else is in.
+func (d *dave) waitsAlone() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return !d.alone.IsZero() && time.Since(d.alone) > daveAloneWait
 }
 
 // resync asks the gateway to remove the bot from the group and add it
