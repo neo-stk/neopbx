@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"maps"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -312,33 +314,78 @@ func (s *Service) ListenQUIC(ctx context.Context, addr string, tlsConf *tls.Conf
 	return ln.Addr(), nil
 }
 
-// maxFailures is how many failed hellos an address may send in 15
-// minutes.
-const maxFailures = 10
+const (
+	// maxFailures is how many failed hellos an address (an IPv6 network
+	// /64 counts as one) may send in failureWindow.
+	maxFailures   = 10
+	failureWindow = 15 * time.Minute
+	// maxFailedHosts is how many addresses are counted at most: when the
+	// list is full, the ones whose last failures are the oldest go first.
+	maxFailedHosts = 10000
+)
 
-func (s *Service) failed(addr string, record bool) bool {
+// failureHost is the part of an address its failures count for.
+func failureHost(addr string) string {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
 		host = addr
 	}
+	a, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	if a = a.Unmap().WithZone(""); a.Is6() {
+		p, _ := a.Prefix(64)
+		return p.String()
+	}
+	return a.String()
+}
+
+func (s *Service) failed(addr string, record bool) bool {
+	host := failureHost(addr)
 	now := s.o.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	list := s.fails[host][:0]
-	for _, t := range s.fails[host] {
-		if now.Sub(t) < 15*time.Minute {
-			list = append(list, t)
-		}
-	}
+	list := s.recentFailures(host, now)
 	if record {
+		if len(list) == 0 && len(s.fails) >= maxFailedHosts {
+			s.dropFailures(now)
+		}
 		list = append(list, now)
-	}
-	if len(list) == 0 {
-		delete(s.fails, host)
-	} else {
 		s.fails[host] = list
 	}
 	return len(list) >= maxFailures
+}
+
+// recentFailures is a host's failures within the window; the host goes
+// from the list when none are left. s.mu is held.
+func (s *Service) recentFailures(host string, now time.Time) []time.Time {
+	list := s.fails[host]
+	for len(list) > 0 && now.Sub(list[0]) >= failureWindow {
+		list = list[1:]
+	}
+	if len(list) == 0 {
+		delete(s.fails, host)
+		return nil
+	}
+	s.fails[host] = list
+	return list
+}
+
+// dropFailures makes room in a full list. s.mu is held.
+func (s *Service) dropFailures(now time.Time) {
+	for host := range s.fails {
+		s.recentFailures(host, now)
+	}
+	if len(s.fails) < maxFailedHosts {
+		return
+	}
+	// A tenth at once, so a full list is not sorted for every address
+	last := func(host string) time.Time { return s.fails[host][len(s.fails[host])-1] }
+	hosts := slices.SortedFunc(maps.Keys(s.fails), func(a, b string) int { return last(a).Compare(last(b)) })
+	for _, host := range hosts[:maxFailedHosts/10] {
+		delete(s.fails, host)
+	}
 }
 
 // Serve runs one link until it ends: the hello, then frames, media and

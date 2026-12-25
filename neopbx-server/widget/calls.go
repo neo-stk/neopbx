@@ -156,7 +156,8 @@ func guestName(w Widget, x Session) string {
 }
 
 // StartCall gives a visitor a grant for one call to the widget's call
-// destination.
+// destination. A session has one grant at a time: a new one takes the place
+// of one whose socket never opened, as after a hang-up before the call.
 func (s *Service) StartCall(ctx context.Context, w Widget, x Session, v Visitor) (Grant, error) {
 	if !s.CallOnline(ctx, w) {
 		return Grant{}, ErrCallsOff
@@ -170,15 +171,20 @@ func (s *Service) StartCall(ctx context.Context, w Widget, x Session, v Visitor)
 	now := s.now()
 	s.calls.mu.Lock()
 	s.calls.sweep(now, s.o.GrantTTL)
+	var unused *grant
 	for _, g := range s.calls.bySlot {
-		if g.sessionID == sid {
+		if g.sessionID != sid {
+			continue
+		}
+		if g.opened {
 			s.calls.mu.Unlock()
 			return Grant{}, ErrBusy
 		}
+		unused = g
 	}
 	slot := ""
 	for n := 1; n <= w.Limits.CallsAtOnce; n++ {
-		if _, taken := s.calls.bySlot[SlotName(wid, n)]; !taken {
+		if g := s.calls.bySlot[SlotName(wid, n)]; g == nil || g == unused {
 			slot = SlotName(wid, n)
 			break
 		}
@@ -190,6 +196,11 @@ func (s *Service) StartCall(ctx context.Context, w Widget, x Session, v Visitor)
 	if !s.limits.take("call|"+w.ID+"|"+addressKey(v.Address), w.Limits.CallsPerHour, time.Hour) {
 		s.calls.mu.Unlock()
 		return Grant{}, ErrRateLimited
+	}
+	if unused != nil {
+		unused.finish()
+		delete(s.calls.bySlot, unused.slot)
+		delete(s.calls.byHash, unused.hash)
 	}
 	token := newToken()
 	addrKey, _ := BlockAddress(v.Address)

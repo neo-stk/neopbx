@@ -63,7 +63,8 @@
 			const body: Partial<Settings> = {};
 			for (const c of changes) {
 				const n = limitOf(draft.values[c.field as LimitKey]);
-				if (n !== null) body[c.field as LimitKey] = n;
+				if (n === null) throw new Error(t('certs.fix_fields'));
+				body[c.field as LimitKey] = n;
 			}
 			draft.load(valuesOf(await withStepUp(() => saveSettings(body))));
 		});

@@ -1,5 +1,31 @@
 ## [Unreleased]
 
+### Changed
+- _(none yet)_
+
+---
+
+## [1.2.0-rc.1] — 2026-12-25
+
+This is a release candidate: it is only offered to servers on the pre-release update channel.
+
+It has a new build of Asterisk, so read
+[Upgrading from 1.1.0](https://github.com/neo-stk/neopbx/blob/v1.2.0-rc.1/CHANGELOG.md#upgrading-from-110) first.
+
+The changes most people will notice:
+
+- **Faxes on paper:** a fax box prints what it receives, on a network printer or through a computer with the desktop app,
+  and everyone who reads a fax can print it on another printer.
+- **Parked calls:** a caller stays on the slot with the music while no phone of whoever parked them can be reached. The
+  call comes back every minute, for ten minutes.
+- **After a standstill or a restart of Asterisk:** calls that are up stay up, new ones ring sooner, desk phones on TCP and
+  TLS are back within about 90 seconds, and Admin Home names those that are not.
+- **Emergency calls in the phone app:** a call the app places itself keeps its sound and its notification, and no limit of
+  the app ends it.
+- **Rights:** setting a colleague's status and changing their forwarding are two rights now, and whoever the identity
+  provider refuses is stopped everywhere.
+- **Locked out:** one command on the server lets an owner back in who signs in through a provider.
+
 ### Added
 - A fax box can print each fax it receives, on a network printer you add once under **Settings**, **Mail and fax**.
   The server finds printers in its network or takes a name or IP address. Every fax comes out once, also after a
@@ -18,6 +44,36 @@
 - Android app: it trusts your organisation's own certificate authority when an administrator enters it for NeoPBX in the
   device management, as the managed configuration `certificate_authorities`. The message about a certificate the app does
   not trust says so (#2807).
+- A right of its own for the forwarding of others: **Change the forwarding of others**. **Set the status of others** sets
+  the status alone (#2722).
+- `neopbx-server reset-password USERNAME --sign-in-here` lets an owner who signs in through a provider or the directory
+  sign in with a password on this server. The VM image asks for it on its screen (#3160).
+- Admin Home says how many desk phones are not back after a restart of Asterisk, and names them after five minutes (#3149).
+- Admin Home names the phones that get no settings since their certificate expired, and beforehand those whose maker's
+  authority ends within a year (#3155).
+- Trying a call flow: each recording takes its own answer, `recordings` in the script (#3041).
+
+### Changed
+- A fax shows the number of its fax box where the line has it, also when an outbound rule sets another one (#2642).
+- For an hour after an emergency call no lookup provider is asked about the department's incoming calls (#2852).
+- When the identity provider refuses a person, their passkeys, app sign-ins, API tokens and faxes by mail stop too, until
+  they sign in there again. After an answer that was lost, the person signs in there again within 7 days. The last owner
+  who can sign in is not stopped (#2643, #2659).
+- For somebody who can open or set up a door, managing how they sign in and **Sign in as** take the right to set up doors
+  too (#2799).
+- **Highest speed** for faxes offers 4.8, 9.6 and 14.4 kbit/s, the three speeds Asterisk holds a fax to. **Lowest speed**
+  is gone (#3035).
+- The host of a line or a bridge is an IPv4 address in full. Short forms such as 10.1 are refused (#3030).
+- When the directory or the sign-in provider cannot name a person's groups at a sign-in, their roles stay as they are, and
+  somebody without an account yet signs in for the first time only once it can. The connection test says when groups
+  cannot be read (#3174).
+- The audit log has an entry for every play of a recording or voicemail message and for the download of a meeting
+  recording. Managers see there when a directory or provider made an account in their department or changed its roles
+  (#3174).
+- Voicemail messages can be forwarded only to the mailboxes the list offers, and a Discord channel lets a person in from
+  their own mobile only while their extension is on (#3174).
+- The console's allow list also ends web caller connections that are open. An emergency call goes on (#3174).
+- The phone sockets take only whole SIP messages, as the web caller, the widget and the apps send them (#3173).
 
 ### Fixed
 - Phone app: an extension such as 142 can be called while the phone is in a country that has a help line with these
@@ -30,7 +86,7 @@
   such as one with the prefix of an outside line (#3167).
 - After the server was away, one mail brings the hourly report of all the hours it missed, also after more than a day.
   Every call that ended is in exactly one hourly report, also one that a restart cut off (#2800).
-- Windows Firewall no longer asks for permission in the middle of the first call, in both desktop apps (#3111).
+- Windows Firewall no longer asks for permission in the middle of the desktop app's first call (#3111).
 - Native install: after a rollback that was cut off, `neopbx.sh status` says where the newest database lies, until when
   it stays and how to take it back. `rollback --undo` names the command that puts in the right build of Asterisk when
   the rollback had already put back the older one (#3133).
@@ -40,6 +96,51 @@
   account that removes it, as with the .exe (#3121).
 - Apps: a conversation says that its messages are loading, or why they could not be loaded. "No messages yet" shows only
   when there are none (#3057).
+- A parked caller is no longer hung up when no phone of whoever parked them can be reached (#3014).
+- Calls stay up when Asterisk does not answer the server for a moment, and go back to the server after a restart in that
+  moment (#3015, #3028).
+- A call right after Asterisk stood still goes through instead of being refused (#3168).
+- A line shows as up only once its provider has answered its sign-in (#3106), and desk phones on TCP and TLS are back
+  within about 90 seconds after a restart of Asterisk (#3077).
+- Hanging up in the browser during a long outage of the server ends the call for the other side as soon as the server is
+  back (#3042).
+- A caller who is alone in a Discord channel stays connected and waits (#2704).
+- Site gateways: a slow download at a site, such as a phone's firmware, holds up only itself, no longer the site's calls
+  (#3173).
+- Recordings end exactly at the stop, also over a restart of the server (#3027, #3054).
+- With very many provider addresses, the server still applies its configuration and names the lines with the most (#3031).
+- A Snom or Algo phone whose own certificate has expired gets its settings in its window (#3021), and the notice about a
+  maker's authority goes once the next one is shipped (#3020).
+- A moderator's mute in a conference stays after a restart (#3173).
+- Meetings: somebody who could not be removed because the media server did not answer stays in the People list, and
+  **Remove** can be pressed again. Only one recording runs at a time, and one **Stop** ends all that run (#3173).
+- Every owner is told about each stored change to a sign-in setting or a system role (#3174).
+- Shared phones are all logged out at their logout time, also when one of them fails. After a lockout, a shared phone's
+  sign-in has all its tries again (#3174).
+- The test mail and the check of the mail to fax mailbox have a limit of their own (#3045).
+- Android: the navigation bar follows the phone's change to dark (#3044).
+- Long file names in the chat are shortened with their ending kept (#3173).
+- For a push relay of your own: a caller who hangs up, or one phone over its limit, no longer pauses a whole provider
+  (#3173).
+
+### Upgrading from 1.1.0
+The [upgrade notes](https://github.com/neo-stk/neopbx/blob/v1.2.0-rc.1/docs/upgrade-notes.md) have more on each point.
+
+- **Asterisk:** this version has a new build. With Docker it comes with the update. A native install puts it in with
+  `sudo bash /opt/neopbx/neopbx.sh update --download`, while no call is up. Calls end when Asterisk is replaced, so pick a
+  quiet moment.
+- **Site gateways:** update them too. An old one works with the new server, but a slow download still holds up its calls.
+- **Receptionists:** the built-in **Receptionist** role sets a colleague's status, but no longer changes their forwarding. Tick
+  **Change the forwarding of others** for the role if yours need it. Managers, your own roles and API tokens keep both.
+- **Doors:** managers can no longer send password links or app invitations to somebody who opens a door, unless they have
+  the right to set up doors.
+- **Identity provider:** with **Ask the provider about each person every (hours)** set, a script that runs with the API
+  token of somebody the provider refuses stops.
+- **Networks with only IPv6:** addresses under `64:ff9b:1::/48` are refused for mail relays, IMAP, printers, door cameras
+  and webhooks unless the allowed networks name them. `64:ff9b:1::/96` goes on as before.
+- **Fax speed:** a saved **Highest speed** of 2400, 7200 or 12000 becomes the speed faxes ran at with it: 4800, 9600 or
+  14400. In the API `min_rate_bps` is gone, on the command line `--min-rate`.
+- **Going back:** the update makes a backup of the database first, and 1.1.0 needs that one.
 
 ---
 
@@ -971,3 +1072,4 @@ console, a web caller and apps, on top of NeoPBX's own Asterisk build.
 [1.1.0-rc.2]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.2
 [1.1.0-rc.3]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.3
 [1.1.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0
+[1.2.0-rc.1]: https://github.com/neo-stk/neopbx/releases/tag/v1.2.0-rc.1

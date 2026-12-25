@@ -541,3 +541,19 @@ func TestOnlyTheEndpointsOwnSpellingNamesADevice(t *testing.T) {
 		}
 	}
 }
+
+// What a phone says about itself is cut to whole characters.
+func TestAPhonesLongNameIsCutToWholeCharacters(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		site, dev := f.site("Branch", nil), f.device("201", "desk_phone", f.dept)
+		name := strings.Repeat("a", 119)
+		if err := SawPhone(f.ctx, db, site.ID, dev, "192.0.2.10", name+"ü", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		if err := db.QueryRow(f.ctx, `SELECT user_agent FROM site_phones WHERE device_id = ?`, dev).Scan(&got); err != nil || got != name {
+			t.Errorf("%q %v, want %q", got, err, name)
+		}
+	})
+}

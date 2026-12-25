@@ -510,3 +510,21 @@ func TestAStopWritesNoError(t *testing.T) {
 
 // owner may read every event: the tests of the delivery itself.
 var owner = &access.Grants{Owner: true}
+
+// The outcome of a delivery is saved whatever the receiver answers: its
+// log keeps what is text.
+func TestAReceiversAnswerIsKeptAsText(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		r := newRig(t, db)
+		recv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte("o\x00k\xff"))
+		}))
+		defer recv.Close()
+		w, _ := r.create("Binary", recv.URL, []string{TypeCallStarted}, 0)
+		r.s.Emit(context.Background(), TypeCallStarted, "1", exampleCall(TypeCallStarted))
+		r.step()
+		if d := r.deliveries(w)[0]; d.Status != StatusSucceeded || d.Response.Body != "ok" {
+			t.Errorf("status %s, body %q", d.Status, d.Response.Body)
+		}
+	})
+}

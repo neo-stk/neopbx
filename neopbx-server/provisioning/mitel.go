@@ -227,7 +227,7 @@ func mitelView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...an
 		d.Keys = append(d.Keys, k)
 	}
 	if p.AdminPassword != "" {
-		if mitelAdminPassword.MatchString(p.AdminPassword) {
+		if p.AdminPassword == redactedPassword || mitelAdminPassword.MatchString(p.AdminPassword) {
 			d.AdminPassword = p.AdminPassword
 		} else {
 			warn("Mitel takes an admin password of up to 15 letters and digits; the phone keeps its own")

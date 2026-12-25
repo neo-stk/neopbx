@@ -257,6 +257,41 @@ func TestTheLocalUnblockReachesARunningServer(t *testing.T) {
 	}
 }
 
+// A change another process made to the list reaches a running server also
+// when the server changes something itself before it looks at the list.
+func TestTheLocalUnblockIsTakenWithTheServersOwnChange(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		clk := newClock()
+		running := newService(t, db, clk, func(set *Settings) { set.WebFailures = 1 })
+		for i, change := range []func(){
+			func() { running.HandleSignIn(ctx, "admin", "198.51.100.9", false) },
+			func() { running.SettingsChanged(ctx) },
+		} {
+			addr := []string{"203.0.113.7", "203.0.113.8"}[i]
+			running.HandleSignIn(ctx, "admin", addr, false)
+			if !running.Check(addr).Blocked() {
+				t.Fatal("a failed sign-in did not block")
+			}
+			if _, err := LocalUnblock(ctx, db, clk.Now(), auditlog.Actor{Name: "root", Via: auditlog.ViaLocal}, addr, "me"); err != nil {
+				t.Fatal(err)
+			}
+			seen := false
+			running.OnChange(func() { seen = seen || running.Check(addr).Action == ActionAllow })
+			change()
+			if err := running.Expire(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if v := running.Check(addr); v.Action != ActionAllow || !seen {
+				t.Errorf("%s: %+v, the listeners saw it: %v", addr, v, seen)
+			}
+		}
+		if !running.Check("198.51.100.9").Blocked() {
+			t.Error("the server's own block is missing")
+		}
+	})
+}
+
 func TestWouldBlockSeesTheChangeBeforeItIsMade(t *testing.T) {
 	ctx := context.Background()
 	db := storetest.Migrated(t)
@@ -378,7 +413,10 @@ func TestAFeedBlocksItsAddressesButNeverAKnownOrTheCreatorsOne(t *testing.T) {
 		}
 		// A feed switched off blocks nothing.
 		off := false
-		if err := db.InTx(ctx, func(tx *store.Tx) error { return UpdateFeed(ctx, tx, clk.Now(), id, FeedFields{Enabled: &off}) }); err != nil {
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			_, err := UpdateFeed(ctx, tx, clk.Now(), id, FeedFields{Enabled: &off})
+			return err
+		}); err != nil {
 			t.Fatal(err)
 		}
 		s.Changed(ctx)
@@ -516,5 +554,85 @@ func TestWeakPasswordsAreFlaggedUntilThePasswordChanges(t *testing.T) {
 	}
 	if _, total, _ := ListWeakPasswords(ctx, db, 10, 0); total != 0 {
 		t.Fatal("a changed password is still listed")
+	}
+}
+
+// An event keeps what is text of a user name.
+func TestAnEventHoldsTextOnly(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s := newService(t, db, newClock(), func(set *Settings) { set.WebFailures = 1 })
+		s.HandleSignIn(ctx, "ad\x00m\xffin", "203.0.113.9", false)
+		list, _, err := ListEvents(ctx, db, EventFilter{Kind: EventKindBlocked}, 10, 0)
+		if err != nil || len(list) != 1 || list[0].Username != "admin" || !s.Check("203.0.113.9").Blocked() {
+			t.Errorf("%d events %v", len(list), err)
+		}
+	})
+}
+
+// feedOf makes a feed that has fetched body.
+func feedOf(t *testing.T, db *store.DB, clk *clock, body string) (*Service, int64) {
+	t.Helper()
+	ctx := context.Background()
+	s := New(Options{DB: db, Now: clk.Now, Fetch: func(context.Context, string) ([]byte, error) { return []byte(body), nil }})
+	name, url := "Test list", "https://lists.example.com/sip.txt"
+	var id int64
+	err := db.InTx(ctx, func(tx *store.Tx) error {
+		var err error
+		id, err = CreateFeed(ctx, tx, clk.Now(), FeedFields{Name: &name, URL: &url})
+		return err
+	})
+	if err == nil {
+		_, err = s.FetchFeed(ctx, id)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, id
+}
+
+// A feed keeps its addresses through every change but one of its own
+// address.
+func TestAFeedKeepsItsAddressesWhenItIsRenamed(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		clk := newClock()
+		s, id := feedOf(t, db, clk, "203.0.113.0/26\n")
+		update := func(name, url string) bool {
+			t.Helper()
+			fetch, on := false, true
+			if err := db.InTx(ctx, func(tx *store.Tx) error {
+				var err error
+				fetch, err = UpdateFeed(ctx, tx, clk.Now(), id, FeedFields{Name: &name, URL: &url, Enabled: &on})
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			s.Changed(ctx)
+			return fetch
+		}
+		fetch := update("Scanners", " https://lists.example.com/sip.txt ")
+		if f, err := GetFeed(ctx, db, id); err != nil || fetch || f.Name != "Scanners" || f.EntryCount != 1 || f.FetchedAt == nil || !s.Check("203.0.113.5").Blocked() {
+			t.Errorf("renamed: %+v %v, fetch again %v", f, err, fetch)
+		}
+		if !update("Scanners", "https://lists.example.com/other.txt") || s.Check("203.0.113.5").Blocked() {
+			t.Error("a new address keeps the addresses of the old one")
+		}
+	})
+}
+
+// A list that cannot be read to its end is a failed fetch.
+func TestAFeedWithALineTooLongKeepsItsLastGoodList(t *testing.T) {
+	ctx := context.Background()
+	db := storetest.Migrated(t)
+	s, id := feedOf(t, db, newClock(), "203.0.113.0/26\n198.51.100.7\n")
+	s.o.Fetch = func(context.Context, string) ([]byte, error) {
+		return []byte("198.51.100.8\n# " + strings.Repeat("x", 70000) + "\n203.0.113.0/26\n"), nil
+	}
+	if _, err := s.FetchFeed(ctx, id); !errors.Is(err, ErrFeedLine) {
+		t.Errorf("the fetch: %v", err)
+	}
+	if f, err := GetFeed(ctx, db, id); err != nil || f.EntryCount != 2 || f.LastError == "" || !s.Check("203.0.113.5").Blocked() {
+		t.Errorf("the feed: %+v %v", f, err)
 	}
 }

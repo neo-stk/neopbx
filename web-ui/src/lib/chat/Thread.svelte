@@ -18,6 +18,7 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import type { ChatState } from './chat.svelte.ts';
 	import Composer from './Composer.svelte';
+	import type { ChatDraft } from './draft.svelte.ts';
 	import {
 		canDelete,
 		canEdit,
@@ -33,14 +34,14 @@
 	interface Props {
 		chat: ChatState;
 		me: string;
+		/** What the reader is writing in this conversation */
+		draft: ChatDraft;
 		accept?: string;
 		quickReplies?: ChatQuickReply[];
 	}
 
-	let { chat, me, accept = '', quickReplies = [] }: Props = $props();
+	let { chat, me, draft, accept = '', quickReplies = [] }: Props = $props();
 
-	let replyTo = $state.raw<ChatMessage | null>(null);
-	let editing = $state.raw<ChatMessage | null>(null);
 	let list = $state<HTMLElement | null>(null);
 	let now = $state(Date.now());
 	let olderBusy = $state(false);
@@ -111,14 +112,12 @@
 	}
 
 	async function send(body: string, fileIds: string[]) {
-		await chat.send({ body, reply_to_id: replyTo?.id, file_ids: fileIds.length ? fileIds : undefined });
-		replyTo = null;
+		await chat.send({ body, reply_to_id: draft.replyTo?.id, file_ids: fileIds.length ? fileIds : undefined });
 		atBottom = true;
 	}
 
 	async function saveEdit(m: ChatMessage, body: string) {
 		chat.put(await editMessage(m.id, body));
-		editing = null;
 		toast.success(t('chat.message_changed'));
 	}
 
@@ -183,14 +182,8 @@
 				edit={!!c?.can.write && canEdit(m, me, now)}
 				remove={canDelete(m, me, moderator)}
 				seen={m.id === seenId}
-				onreply={() => {
-					editing = null;
-					replyTo = m;
-				}}
-				onedit={() => {
-					replyTo = null;
-					editing = m;
-				}}
+				onreply={() => draft.reply(m)}
+				onedit={() => draft.edit(m)}
 				ondelete={() => void remove(m)}
 			/>
 		{/each}
@@ -203,14 +196,9 @@
 			{accept}
 			{maxRunes}
 			quickReplies={c.kind === 'external' ? quickReplies : []}
-			{replyTo}
-			{editing}
+			{draft}
 			onsend={send}
 			onedit={saveEdit}
-			oncancel={() => {
-				replyTo = null;
-				editing = null;
-			}}
 			ontype={() => chat.typed()}
 		/>
 	{:else if c && c.kind === 'external' && c.state === 'closed'}

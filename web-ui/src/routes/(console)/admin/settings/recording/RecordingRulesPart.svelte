@@ -11,6 +11,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { listRooms } from '#lib/api/conferences.ts';
+	import { allItems } from '#lib/api/pages.ts';
 	import { allQueues } from '#lib/api/queues.ts';
 	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import {
@@ -61,9 +62,9 @@
 		const gen = ++generation;
 		loading = true;
 		try {
-			const result = await listRules({ limit: 1000, offset: 0 });
+			const list = await allItems((limit, offset) => listRules({ limit, offset }));
 			if (gen !== generation) return;
-			rows = result.items;
+			rows = list;
 			loadError = null;
 		} catch (err) {
 			if (gen !== generation) return;
@@ -86,7 +87,7 @@
 			can('trunk.view') ? allTrunks() : none,
 			can('department.view') ? allDepartments() : none,
 			can('queue.view') ? allQueues() : none,
-			can('conference.view') ? listRooms({ limit: 500 }).then((p) => p.items) : none
+			can('conference.view') ? allItems((limit, offset) => listRooms({ limit, offset })) : none
 		]);
 		extensions = x.status === 'fulfilled' ? x.value : [];
 		trunks = tr.status === 'fulfilled' ? tr.value : [];

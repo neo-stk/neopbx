@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 )
 
 // The limit of SIP requests (#409). Asterisk counts them in a module of
@@ -156,7 +157,7 @@ func (s *Service) HandleRequestLimit(ctx context.Context, r LimitReport) {
 			return
 		}
 		id, err := s.o.DB.Insert(ctx, `INSERT INTO security_events (at, kind, service, address, username, attempts, detail)
-			VALUES (?, ?, 'sip', ?, ?, ?, ?)`, store.TimeValue(now), EventKindLimited, address, truncate(r.User, 200), total, r.Limit)
+			VALUES (?, ?, 'sip', ?, ?, ?, ?)`, store.TimeValue(now), EventKindLimited, address, cleantext.Cut(r.User, 200), total, r.Limit)
 		if err != nil {
 			s.log.Warn("security: write an event", "err", err)
 			return

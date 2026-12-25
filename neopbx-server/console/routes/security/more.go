@@ -127,8 +127,10 @@ func (h *handlers) updateFeed(w http.ResponseWriter, r *http.Request) {
 			changed = append(changed, name)
 		}
 	}
+	fetch := false
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := security.UpdateFeed(ctx, tx, h.now(), id, in.fields()); err != nil {
+		var err error
+		if fetch, err = security.UpdateFeed(ctx, tx, h.now(), id, in.fields()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "security.feed_changed", TargetType: "security_feed",
@@ -140,7 +142,7 @@ func (h *handlers) updateFeed(w http.ResponseWriter, r *http.Request) {
 	}
 	h.s.Changed(ctx)
 	// A new address or a feed switched on is fetched at once.
-	h.answerFeed(w, r, id, http.StatusOK, in.URL != nil || (in.Enabled != nil && *in.Enabled))
+	h.answerFeed(w, r, id, http.StatusOK, fetch)
 }
 
 func (h *handlers) deleteFeed(w http.ResponseWriter, r *http.Request) {
