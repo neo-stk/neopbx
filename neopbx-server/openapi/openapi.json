@@ -274,7 +274,7 @@
           "users"
         ],
         "summary": "Invite a person to set up the phone app",
-        "description": "Only for a local account that never signed in and has no password or passkey (409 `invitation_not_possible`). Needs a step-up in a browser. hours is 1, 24 (the default), 72 or 168. The account's open invitation ends. With send_mail the link also goes to the account's address.",
+        "description": "Only for a local account that never signed in and has no password or passkey (409 `invitation_not_possible`). Needs a step-up in a browser. hours is 1, 24 (the default), 72 or 168. The account's open invitation ends. With send_mail the link also goes to the account's address. For a person whose extension is on a door's list or who holds door.edit there this also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           {
@@ -8602,7 +8602,7 @@
         "operationId": "extendImpersonation",
         "tags": ["auth"],
         "summary": "Extend sign in as once by 15 minutes",
-        "description": "409 when it was extended before or is not active.",
+        "description": "409 when it was extended before or is not active, also when it ended for the reason the start names.",
         "security": [
           { "session": [] }
         ],
@@ -8635,7 +8635,7 @@
         "operationId": "startImpersonation",
         "tags": ["auth"],
         "summary": "Sign in as another account",
-        "description": "Needs a step-up and an account the caller may manage. Lasts 30 minutes; every change is audited with the admin's name.",
+        "description": "Needs a step-up and an account the caller may manage. Lasts 30 minutes; every change is audited with the admin's name. For a person whose extension is on a door's list or who holds door.edit there it also needs door.edit in the door's department (403 `account_opens_door`); it ends when that becomes so meanwhile.",
         "x-permission": "account.impersonate",
         "security": [
           { "session": [] }
@@ -12339,7 +12339,7 @@
         "operationId": "confirmUserEmails",
         "tags": ["users"],
         "summary": "Mark the addresses of many accounts as confirmed",
-        "description": "For an admin who checked that the addresses belong to their people, such as the addresses from before migration 0050, which link no provider's person until they are confirmed. Needs a step-up in a browser. Each account is checked as `PATCH /api/users/{id}` with `email_confirmed` checks it: one the admin may manage (never the own, never an owner), with an address that no other local account has as a confirmed one. Each confirmation is audited on its own (`account.updated`). The others are answered in `skipped` with the reason: `account_not_found`, `cannot_manage_account`, `owner_account`, `email_missing`, `email_already_confirmed`, `email_confirmed_elsewhere`.",
+        "description": "For an admin who checked that the addresses belong to their people, such as the addresses from before migration 0050, which link no provider's person until they are confirmed. Needs a step-up in a browser. Each account is checked as `PATCH /api/users/{id}` with `email_confirmed` checks it: one the admin may manage (never the own, never an owner), with an address that no other local account has as a confirmed one. Each confirmation is audited on its own (`account.updated`). The others are answered in `skipped` with the reason: `account_not_found`, `cannot_manage_account`, `account_opens_door`, `owner_account`, `email_missing`, `email_already_confirmed`, `email_confirmed_elsewhere`.",
         "x-permission": "account.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "requestBody": {
@@ -12828,7 +12828,7 @@
         "operationId": "updateUser",
         "tags": ["users"],
         "summary": "Change an account's profile",
-        "description": "Only the members sent change. An address set here counts as confirmed: the admin may manage the account and vouches for it. `email_confirmed` true confirms the address the account has, false takes the confirmation back. An address another local account has as a confirmed one is never confirmed twice: `email_confirmed` true is refused with 409 `email_confirmed_elsewhere`, and an address set here stays unconfirmed.",
+        "description": "Only the members sent change. An address set here counts as confirmed: the admin may manage the account and vouches for it. `email_confirmed` true confirms the address the account has, false takes the confirmation back. An address another local account has as a confirmed one is never confirmed twice: `email_confirmed` true is refused with 409 `email_confirmed_elsewhere`, and an address set here stays unconfirmed. For a person whose extension is on a door's list or who holds door.edit there a new or confirmed address also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           { "session": [] },
@@ -13182,7 +13182,7 @@
           "users"
         ],
         "summary": "Let a disabled directory account's entry go",
-        "description": "Clears the DN and the entry id of a disabled directory account, so the person whose entry is at that DN now (one whose entry moved there) signs in and takes it. The account stays disabled; neopbx-server forget-directory-entry gives it an entry again. Writes account.directory_entry_released. A browser session with a step-up only; 409 `directory_release_needs_disabled` for an account that is not disabled, 409 `not_directory_account` for one that does not sign in through the directory.",
+        "description": "Clears the DN and the entry id of a disabled directory account, so the person whose entry is at that DN now (one whose entry moved there) signs in and takes it. The account stays disabled; neopbx-server forget-directory-entry gives it an entry again. Writes account.directory_entry_released. A browser session with a step-up only; 409 `directory_release_needs_disabled` for an account that is not disabled, 409 `not_directory_account` for one that does not sign in through the directory. For a person whose extension is on a door's list or who holds door.edit there this also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           {
@@ -13355,7 +13355,7 @@
         "operationId": "createPasswordLink",
         "tags": ["users"],
         "summary": "Make a one-time password link",
-        "description": "Older links of the account end. Needs a step-up in a browser. The link works only while the account making it may still manage the account. With send_mail the link also goes to the account's address; mail_queued in the answer says whether it did.",
+        "description": "Older links of the account end. Needs a step-up in a browser. The link works only while the account making it may still manage the account. With send_mail the link also goes to the account's address; mail_queued in the answer says whether it did. For a person whose extension is on a door's list or who holds door.edit there this also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           { "session": [] },
@@ -13460,7 +13460,7 @@
         "operationId": "removeUserPasskey",
         "tags": ["users"],
         "summary": "Remove one passkey of an account",
-        "description": "Needs a step-up in a browser session. The account's other passkeys stay. Its sessions stay too: end them with DELETE /api/users/{id}/sessions. The passkey that is the account's only way to sign in is refused with 409 `passkey_only_sign_in` unless allow_no_sign_in is true. The person gets a mail; writes account.passkey_removed.",
+        "description": "Needs a step-up in a browser session. The account's other passkeys stay. Its sessions stay too: end them with DELETE /api/users/{id}/sessions. The passkey that is the account's only way to sign in is refused with 409 `passkey_only_sign_in` unless allow_no_sign_in is true. The person gets a mail; writes account.passkey_removed. For a person whose extension is on a door's list or who holds door.edit there removing the last second factor also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           { "session": [] }
@@ -13516,7 +13516,7 @@
         "operationId": "removeUserSecondFactor",
         "tags": ["users"],
         "summary": "Turn an account's second factor off",
-        "description": "Needs a step-up. Turns the authenticator app off and removes every passkey and the recovery codes of the account.",
+        "description": "Needs a step-up. Turns the authenticator app off and removes every passkey and the recovery codes of the account. For a person whose extension is on a door's list or who holds door.edit there this also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           { "session": [] }
@@ -13761,7 +13761,7 @@
         "operationId": "setUserSignInSource",
         "tags": ["users"],
         "summary": "Change where an account signs in",
-        "description": "Links the account to a person of an identity provider (source oidc: the provider and its ID of the person, the sub claim), to an entry of the directory (ldap: the entry's DN, or without one the only entry that signs in with the account's username), or lets it sign in with a password here again (local; it has none until a password link sets one). Every way into the account that existed before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. The person gets a mail, and the audit log has account.identity_linked or account.identity_unlinked with who linked what. It takes account.edit in every department and a step-up in a browser session. The same link again changes nothing. 409: `provider_subject_taken`, `directory_entry_taken` (another account's), `directory_entry_missing`, `directory_entries_several`, `directory_entry_other_name`, `provider_not_enabled`, `directory_off`, `last_local_owner` (one active owner keeps a password here), or `last_owner` (back to a password, while no other active owner can sign in); 503 `directory_unavailable`.",
+        "description": "Links the account to a person of an identity provider (source oidc: the provider and its ID of the person, the sub claim), to an entry of the directory (ldap: the entry's DN, or without one the only entry that signs in with the account's username), or lets it sign in with a password here again (local; it has none until a password link sets one). Every way into the account that existed before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. The person gets a mail, and the audit log has account.identity_linked or account.identity_unlinked with who linked what. It takes account.edit in every department and a step-up in a browser session. The same link again changes nothing. 409: `provider_subject_taken`, `directory_entry_taken` (another account's), `directory_entry_missing`, `directory_entries_several`, `directory_entry_other_name`, `provider_not_enabled`, `directory_off`, `last_local_owner` (one active owner keeps a password here), or `last_owner` (back to a password, while no other active owner can sign in); 503 `directory_unavailable`. For a person whose extension is on a door's list or who holds door.edit there this also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           { "session": [] },
@@ -16434,7 +16434,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 168,
-                    "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout); the account stays active."
+                    "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout), and their passkeys, app sign-ins and API tokens stop (provider_sign_in_needed) until they sign in at the provider again; the account stays active. The last owner who can sign in goes on while there is no other. When the answer that replaced a token is lost, the account signs in at the provider again within 7 days."
                   },
                   "client_secret": {
                     "type": "string",
@@ -16722,7 +16722,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 168,
-                    "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout); the account stays active."
+                    "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout), and their passkeys, app sign-ins and API tokens stop (provider_sign_in_needed) until they sign in at the provider again; the account stays active. The last owner who can sign in goes on while there is no other. When the answer that replaced a token is lost, the account signs in at the provider again within 7 days."
                   },
                   "client_secret": {
                     "type": "string",
@@ -28504,7 +28504,7 @@
           "statuses"
         ],
         "summary": "Read an extension's status",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, presence.view, extension.view, status.edit or extension.edit.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, presence.view, extension.view, status.edit, forwarding.edit or extension.edit.",
         "security": [
           {
             "session": []
@@ -28685,7 +28685,7 @@
           "statuses"
         ],
         "summary": "Read an extension's forwarding settings",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit, extension.view or extension.edit.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit, forwarding.edit, extension.view or extension.edit.",
         "security": [
           {
             "session": []
@@ -28749,7 +28749,7 @@
           "statuses"
         ],
         "summary": "Change an extension's forwarding settings",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, changed_meanwhile. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, changed_meanwhile. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -28938,7 +28938,7 @@
           "statuses"
         ],
         "summary": "List an extension's forwarding exceptions",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit, extension.view or extension.edit. In order; at most 50.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit, forwarding.edit, extension.view or extension.edit. In order; at most 50.",
         "security": [
           {
             "session": []
@@ -29002,7 +29002,7 @@
           "statuses"
         ],
         "summary": "Add a forwarding exception",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. It goes last. Codes: hours_invalid, pattern_invalid, forward_target_invalid, forward_target_emergency, forward_target_help_line, too_many_exceptions. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. It goes last. Codes: hours_invalid, pattern_invalid, forward_target_invalid, forward_target_emergency, forward_target_help_line, too_many_exceptions. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -29111,7 +29111,7 @@
           "statuses"
         ],
         "summary": "Change a forwarding exception",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -29224,7 +29224,7 @@
           "statuses"
         ],
         "summary": "Delete a forwarding exception",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -29295,7 +29295,7 @@
           "statuses"
         ],
         "summary": "List an extension's status schedule",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit, extension.view or extension.edit. By time; at most 50.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit, forwarding.edit, extension.view or extension.edit. By time; at most 50.",
         "security": [
           {
             "session": []
@@ -29359,7 +29359,7 @@
           "statuses"
         ],
         "summary": "Add a status change at a time of the week",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. Codes: status_invalid, hours_invalid, too_many_schedule_entries.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. Codes: status_invalid, hours_invalid, too_many_schedule_entries.",
         "security": [
           {
             "session": []
@@ -29469,7 +29469,7 @@
           "statuses"
         ],
         "summary": "Delete a status schedule entry",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit.",
         "security": [
           {
             "session": []
@@ -75221,21 +75221,25 @@
             "description": "What the caller may change of this person, as the route that changes it decides for the person and their departments.",
             "required": [
               "edit_account",
+              "manage_sign_in",
               "delete_account",
               "release_directory_entry",
               "edit_extension",
               "delete_extension",
+              "edit_status",
               "edit_forwarding",
               "edit_voicemail"
             ],
             "additionalProperties": false,
             "properties": {
               "edit_account": { "type": "boolean", "description": "PATCH /api/users/{id} and the account's actions: account.edit in every department of the person and a rank above theirs. Never for oneself." },
+              "manage_sign_in": { "type": "boolean", "description": "With edit_account, how the person signs in: a password link, an app invitation, the mail address, the sign-in source and turning off the second factor. For somebody whose extension opens a door, or who holds door.edit there, it also takes door.edit in the door's department (403 account_opens_door)." },
               "delete_account": { "type": "boolean", "description": "DELETE /api/users/{id}, decided the same way with account.delete." },
-              "release_directory_entry": { "type": "boolean", "description": "POST /api/users/{id}/directory-entry/release and PUT /api/users/{id}/sign-in-source: edit_account, and account.edit in every department." },
+              "release_directory_entry": { "type": "boolean", "description": "POST /api/users/{id}/directory-entry/release and PUT /api/users/{id}/sign-in-source: manage_sign_in, and account.edit in every department." },
               "edit_extension": { "type": "boolean", "description": "PATCH /api/extensions/{id}: extension.edit in the extension's department." },
               "delete_extension": { "type": "boolean", "description": "DELETE /api/extensions/{id}: extension.delete in the extension's department." },
-              "edit_forwarding": { "type": "boolean", "description": "The extension's status and forwarding: one's own, or status.edit or extension.edit in its department." },
+              "edit_status": { "type": "boolean", "description": "The extension's status: one's own, or status.edit or extension.edit in its department." },
+              "edit_forwarding": { "type": "boolean", "description": "The extension's forwarding, exceptions and status schedule: one's own, or forwarding.edit or extension.edit in its department." },
               "edit_voicemail": { "type": "boolean", "description": "The settings of the extension's box: voicemail.edit in the box's department." }
             }
           }
@@ -77944,7 +77948,7 @@
           },
           "refresh_check_hours": {
             "type": "integer",
-            "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout); the account stays active."
+            "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout), and their passkeys, app sign-ins and API tokens stop (provider_sign_in_needed) until they sign in at the provider again; the account stays active. The last owner who can sign in goes on while there is no other. When the answer that replaced a token is lost, the account signs in at the provider again within 7 days."
           },
           "backchannel_logout_url": {
             "type": "string",

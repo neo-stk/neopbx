@@ -65,7 +65,7 @@ var Roles = []Role{
 		"account.view", "account.create", "account.edit", "account.delete", "account.sessions",
 		"department.view", "department.members", "role.view", "role.assign",
 		"extension.view", "extension.edit", "extension.delete", "device.view", "device.edit",
-		"presence.view", "status.edit", "officehours.view", "officehours.edit", "officehours.override",
+		"presence.view", "status.edit", "forwarding.edit", "officehours.view", "officehours.edit", "officehours.override",
 		"ringgroup.view", "ringgroup.edit", "queue.view", "queue.edit", "queue.agents",
 		"ivr.view", "ivr.edit", "callflow.view", "callflow.edit", "prompt.view", "prompt.edit",
 		"phonebook.view", "phonebook.edit", "lookup.search", "trunk.view", "number.view", "route.view",

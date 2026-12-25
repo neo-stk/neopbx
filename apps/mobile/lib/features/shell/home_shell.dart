@@ -8,6 +8,7 @@ import '../../app/providers.dart';
 import '../../core/api/app_session.dart';
 import '../../core/api/certificate_problem.dart';
 import '../../core/phone_systems/phone_system.dart';
+import '../../core/platform/managed_authorities.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_overlay.dart';
@@ -360,7 +361,10 @@ String phoneSystemReachabilityText(AppLocalizations l10n, AppReachabilityBlock b
 String certificateText(AppLocalizations l10n, CertificateProblem? problem) => switch (problem) {
   CertificateProblem.expired => l10n.errorCertificateExpired,
   CertificateProblem.name => l10n.errorCertificateName,
-  CertificateProblem.authority => l10n.errorCertificateAuthority,
+  CertificateProblem.authority =>
+    managedAuthorities.supported
+        ? '${l10n.errorCertificateAuthority} ${l10n.errorCertificateManaged}'
+        : l10n.errorCertificateAuthority,
   null => l10n.addErrorCertificate,
 };
 

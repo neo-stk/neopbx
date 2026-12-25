@@ -2280,6 +2280,10 @@ class AppLocalizationsHu extends AppLocalizations {
       'Ennek a címnek a tanúsítványa lejárt vagy még nem érvényes, ezért az alkalmazás nem csatlakozik.';
 
   @override
+  String get errorCertificateManaged =>
+      'Ha a szervezetednek saját hitelesítésszolgáltatója van, a rendszergazda adja meg a NeoPBX számára az eszközkezelőben.';
+
+  @override
   String get errorCertificateName =>
       'Az ezen a címen lévő tanúsítvány egy másik kiszolgálóé, ezért az alkalmazás nem csatlakozik.';
 

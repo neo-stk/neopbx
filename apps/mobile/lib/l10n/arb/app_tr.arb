@@ -665,6 +665,7 @@
   "errorAddressBlocked": "Adresinizden gelen istekler engellendi.",
   "errorCertificateAuthority": "Bu cihaz, bu adresin sertifikasını veren makama güvenmiyor, bu yüzden uygulama bağlanmaz.",
   "errorCertificateExpired": "Bu adresin sertifikasının süresi dolmuş veya henüz başlamamış, bu yüzden uygulama bağlanmaz.",
+  "errorCertificateManaged": "Kuruluşunuzun kendi sertifika makamı varsa yöneticisi bunu cihaz yönetiminde NeoPBX için ekler.",
   "errorCertificateName": "Bu adresteki sertifika başka bir sunucuya ait, bu yüzden uygulama bağlanmaz.",
   "errorNetwork": "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.",
   "errorNoPermission": "Bunu yapma izniniz yok. Bir yöneticiye başvurun.",

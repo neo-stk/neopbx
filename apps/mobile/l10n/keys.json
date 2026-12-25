@@ -663,6 +663,7 @@
   "dialStar": "mobile.dial.star",
   "errorAddressBlocked": "api_errors.address_blocked",
   "errorCertificateAuthority": "mobile.add.error_certificate_authority",
+  "errorCertificateManaged": "mobile.add.error_certificate_managed",
   "errorCertificateExpired": "mobile.add.error_certificate_expired",
   "errorCertificateName": "mobile.add.error_certificate_name",
   "errorNetwork": "errors.network",

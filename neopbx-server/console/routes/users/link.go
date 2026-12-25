@@ -64,6 +64,9 @@ func (h *handlers) setSource(w http.ResponseWriter, r *http.Request) {
 		routeutil.ForbiddenServer(w, r, "account.edit")
 		return
 	}
+	if !h.maySignIn(w, r, a) {
+		return
+	}
 	// How one signs in as an account with a system role (P151d)
 	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
 		return

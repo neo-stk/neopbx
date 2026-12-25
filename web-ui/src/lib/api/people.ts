@@ -111,10 +111,12 @@ export const PersonDetail = v.object({
 	/** What the caller may change of this person, as the server decides it for their departments */
 	may: v.object({
 		edit_account: v.boolean(),
+		manage_sign_in: v.boolean(),
 		delete_account: v.boolean(),
 		release_directory_entry: v.boolean(),
 		edit_extension: v.boolean(),
 		delete_extension: v.boolean(),
+		edit_status: v.boolean(),
 		edit_forwarding: v.boolean(),
 		edit_voicemail: v.boolean()
 	})

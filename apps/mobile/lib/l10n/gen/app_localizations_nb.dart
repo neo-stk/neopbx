@@ -2273,6 +2273,10 @@ class AppLocalizationsNb extends AppLocalizations {
       'Sertifikatet for denne adressen er utløpt eller ikke gyldig ennå, så appen kobler ikke til.';
 
   @override
+  String get errorCertificateManaged =>
+      'Har organisasjonen din en egen utsteder, legger administratoren den inn for NeoPBX i enhetsadministrasjonen.';
+
+  @override
   String get errorCertificateName =>
       'Sertifikatet på denne adressen tilhører en annen server, så appen kobler ikke til.';
 

@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/imap"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/inbound"
@@ -406,7 +407,8 @@ type sender struct {
 // accountByMail finds the one active account with an address; none when
 // no account or several have it.
 func accountByMail(ctx context.Context, q store.Querier, address string, now time.Time) (sender, error) {
-	rows, err := q.Query(ctx, `SELECT a.id, a.username, a.language, a.provider_signed_in_at, COALESCE(p.fresh_sign_in_days, 0)
+	rows, err := q.Query(ctx, `SELECT a.id, a.username, a.language, a.provider_signed_in_at, COALESCE(p.fresh_sign_in_days, 0),
+		CASE WHEN a.identity_source = 'oidc' THEN a.provider_sign_in_due END
 		FROM accounts a LEFT JOIN oidc_providers p ON a.identity_source = 'oidc' AND p.id = a.identity_provider_id
 		WHERE LOWER(a.email) = ? AND a.status = 'active' ORDER BY a.id LIMIT 2`,
 		strings.ToLower(address))
@@ -415,11 +417,11 @@ func accountByMail(ctx context.Context, q store.Querier, address string, now tim
 	}
 	defer rows.Close()
 	var found []sender
-	var signedInAt httpx.Time
+	var signedInAt, due httpx.Time
 	var days int
 	for rows.Next() {
 		var a sender
-		if err := rows.Scan(&a.id, &a.name, &a.language, &signedInAt, &days); err != nil {
+		if err := rows.Scan(&a.id, &a.name, &a.language, &signedInAt, &days, &due); err != nil {
 			return sender{}, err
 		}
 		found = append(found, a)
@@ -429,6 +431,11 @@ func accountByMail(ctx context.Context, q store.Querier, address string, now tim
 	}
 	if len(found) != 1 || auth.ProviderSignInStale(signedInAt.Time, now, days) {
 		return sender{}, nil
+	}
+	if auth.ProviderSignInDue(due.Time, now) {
+		if last, err := lifecycle.LastOwner(ctx, q, found[0].id, now); err != nil || !last {
+			return sender{}, err
+		}
 	}
 	return found[0], nil
 }

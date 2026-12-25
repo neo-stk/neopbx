@@ -29,6 +29,8 @@ const (
 	skipNotFound     = "account_not_found"
 	skipCannotManage = "cannot_manage_account"
 	skipOwner        = "owner_account"
+	// Somebody on a door's list, while the admin may not set that door up
+	skipOpensDoor = "account_opens_door"
 	// An account with another system role: its address decides where a
 	// password reset goes, a sign-in setting confirmed on its own page
 	// under those rules (decision P151d)
@@ -116,6 +118,14 @@ func (h *handlers) confirmEmails(w http.ResponseWriter, r *http.Request) {
 				continue
 			case a.EmailConfirmed:
 				skip(skipConfirmed)
+				continue
+			}
+			beyond, err := access.OpensDoorBeyond(ctx, tx, g, id)
+			if err != nil {
+				return err
+			}
+			if beyond {
+				skip(skipOpensDoor)
 				continue
 			}
 			elsewhere, err := authn.ConfirmedElsewhere(ctx, tx, id, a.Email)

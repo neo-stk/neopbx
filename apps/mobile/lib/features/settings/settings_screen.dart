@@ -14,6 +14,7 @@ import '../../core/platform/app_permissions.dart';
 import '../../core/platform/app_security.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../core/platform/diagnostics_exporter.dart';
+import '../../core/platform/managed_authorities.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
@@ -380,6 +381,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       permissions: ref.read(permissionsProvider).value,
       recentEvents: await _callDiagnostics(),
       desktop: isDesktopPlatform ? await _desktopDiagnostics() : const [],
+      authorities: managedAuthorities.notes,
       sessionNotes: ref.read(spentTokenNotesProvider)?.problem,
     );
     final stamp = now.toUtc().toIso8601String().replaceAll(':', '-').split('.').first;

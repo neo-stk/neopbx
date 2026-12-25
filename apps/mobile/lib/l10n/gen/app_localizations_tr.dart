@@ -2272,6 +2272,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu adresin sertifikasının süresi dolmuş veya henüz başlamamış, bu yüzden uygulama bağlanmaz.';
 
   @override
+  String get errorCertificateManaged =>
+      'Kuruluşunuzun kendi sertifika makamı varsa yöneticisi bunu cihaz yönetiminde NeoPBX için ekler.';
+
+  @override
   String get errorCertificateName => 'Bu adresteki sertifika başka bir sunucuya ait, bu yüzden uygulama bağlanmaz.';
 
   @override

@@ -665,6 +665,7 @@
   "errorAddressBlocked": "Cererile de la adresa ta sunt blocate.",
   "errorCertificateAuthority": "Acest dispozitiv nu are încredere în autoritatea care a emis certificatul acestei adrese, așa că aplicația nu se conectează.",
   "errorCertificateExpired": "Certificatul acestei adrese a expirat sau nu este încă valid, așa că aplicația nu se conectează.",
+  "errorCertificateManaged": "Dacă organizația ta are propria autoritate, administratorul o introduce pentru NeoPBX în gestionarea dispozitivelor.",
   "errorCertificateName": "Certificatul de la această adresă aparține altui server, așa că aplicația nu se conectează.",
   "errorNetwork": "Serverul nu poate fi accesat. Verifică conexiunea și încearcă din nou.",
   "errorNoPermission": "Nu aveți permisiunea să faceți acest lucru. Cereți-o unui administrator.",

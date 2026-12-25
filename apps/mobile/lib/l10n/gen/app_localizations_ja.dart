@@ -2237,6 +2237,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get errorCertificateExpired => 'このアドレスの証明書は期限切れか、まだ有効になっていないため、アプリは接続しません。';
 
   @override
+  String get errorCertificateManaged => '組織が独自の認証局を持っている場合は、管理者がデバイス管理で NeoPBX 用に登録します。';
+
+  @override
   String get errorCertificateName => 'このアドレスの証明書は別のサーバーのものなので、アプリは接続しません。';
 
   @override

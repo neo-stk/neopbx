@@ -2235,6 +2235,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorCertificateExpired => '此地址的证书已过期或尚未生效，因此应用不会连接。';
 
   @override
+  String get errorCertificateManaged => '如果你的组织有自己的证书颁发机构，管理员会在设备管理中为 NeoPBX 添加它。';
+
+  @override
   String get errorCertificateName => '此地址的证书属于另一台服务器，因此应用不会连接。';
 
   @override
@@ -7005,6 +7008,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get errorCertificateExpired => '這個位址的憑證已過期或尚未生效，因此 App 不會連線。';
+
+  @override
+  String get errorCertificateManaged => '如果你的組織有自己的憑證機構，管理員會在裝置管理中為 NeoPBX 加入它。';
 
   @override
   String get errorCertificateName => '這個位址的憑證屬於另一台伺服器，因此 App 不會連線。';

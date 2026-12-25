@@ -12,6 +12,7 @@ const REASON_KEYS = {
 	email_missing: 'people.skip_email_missing',
 	owner_account: 'people.skip_owner_account',
 	system_role_account: 'people.skip_system_role_account',
+	account_opens_door: 'people.skip_account_opens_door',
 	cannot_manage_account: 'people.skip_cannot_manage_account',
 	account_not_found: 'people.skip_account_not_found'
 } as const;

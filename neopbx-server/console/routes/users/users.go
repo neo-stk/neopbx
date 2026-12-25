@@ -139,6 +139,24 @@ func (h *handlers) manageable(w http.ResponseWriter, r *http.Request, permission
 	return a, true
 }
 
+// maySignIn checks that the actor may manage how the account signs in: for
+// somebody who can open or set up a door that takes the right to set it up too (access.OpensDoorBeyond).
+func (h *handlers) maySignIn(w http.ResponseWriter, r *http.Request, a authn.Account) bool {
+	beyond, err := access.OpensDoorBeyond(r.Context(), h.d.Store, authn.Grants(r), a.ID)
+	if err != nil {
+		routeutil.Internal(w, r, "doors", err)
+		return false
+	}
+	if beyond {
+		opensDoor(w, r)
+	}
+	return !beyond
+}
+
+func opensDoor(w http.ResponseWriter, r *http.Request) {
+	routeutil.Fail(w, r, http.StatusForbidden, "api_errors.account_opens_door", "account_opens_door")
+}
+
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	limit, offset, ok := kit.PageParams(w, r, 50, 500)
 	if !ok {
@@ -570,6 +588,11 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.email_confirmed_by_holder_only", "email_confirmed_by_holder_only")
 		return
 	}
+	// A password reset goes to the address, and a provider's person with a
+	// confirmed one may take the account
+	if (p.Email != a.Email || confirmed && !a.EmailConfirmed) && !h.maySignIn(w, r, a) {
+		return
+	}
 	if a.SystemRole != "" && (p.Email != a.Email || confirmed != a.EmailConfirmed) && !signinsettings.ChangeRoles(w, r) {
 		return
 	}
@@ -742,6 +765,9 @@ func (h *handlers) releaseEntry(w http.ResponseWriter, r *http.Request) {
 		routeutil.ForbiddenServer(w, r, "account.edit")
 		return
 	}
+	if !h.maySignIn(w, r, a) {
+		return
+	}
 	// How one signs in as an account with a system role (P151d)
 	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
 		return
@@ -884,6 +910,9 @@ func (h *handlers) passwordLink(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !h.maySignIn(w, r, a) {
+		return
+	}
 	if a.IdentitySource != authn.SourceLocal {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.not_local_account", "not_local_account")
 		return
@@ -925,7 +954,7 @@ func (h *handlers) passwordLink(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) removeFactor(w http.ResponseWriter, r *http.Request) {
 	a, ok := h.manageable(w, r, "account.edit")
-	if !ok {
+	if !ok || !h.maySignIn(w, r, a) {
 		return
 	}
 	ctx := r.Context()

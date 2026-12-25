@@ -4129,6 +4129,12 @@ abstract class AppLocalizations {
   /// **'The certificate of this address has expired or is not valid yet, so the app does not connect.'**
   String get errorCertificateExpired;
 
+  /// Product key mobile.add.error_certificate_managed
+  ///
+  /// In en, this message translates to:
+  /// **'If your organisation has its own authority, its administrator enters it for NeoPBX in the device management.'**
+  String get errorCertificateManaged;
+
   /// Product key mobile.add.error_certificate_name
   ///
   /// In en, this message translates to:

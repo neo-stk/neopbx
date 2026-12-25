@@ -421,8 +421,9 @@ func Peek(ctx context.Context, q store.Querier, secret string, now time.Time) (I
 // makerReaches reports whether the admin who made the invitation may still
 // manage its account. Whoever holds the code becomes the account, so a code
 // must not outlive the maker's reach: when the account got a role above the
-// maker's after the invitation was made, or the maker lost theirs, was
-// disabled or deleted, the invitation does not work.
+// maker's after the invitation was made, or a place on a door's list the maker
+// may not change, or the maker lost theirs, was disabled or deleted, the
+// invitation does not work.
 func makerReaches(ctx context.Context, q store.Querier, inv Invitation, account int64) (bool, error) {
 	if !inv.createdBy.Valid {
 		return false, nil
@@ -438,7 +439,11 @@ func makerReaches(ctx context.Context, q store.Querier, inv Invitation, account 
 	if err != nil {
 		return false, err
 	}
-	return maker.CanManage(target, "account.edit"), nil
+	if !maker.CanManage(target, "account.edit") {
+		return false, nil
+	}
+	beyond, err := access.DoorBeyond(ctx, q, maker, target)
+	return !beyond, err
 }
 
 // Use is what Take records about the use.

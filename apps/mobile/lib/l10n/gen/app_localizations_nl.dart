@@ -2284,6 +2284,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Het certificaat van dit adres is verlopen of nog niet geldig, dus de app maakt geen verbinding.';
 
   @override
+  String get errorCertificateManaged =>
+      'Heeft je organisatie een eigen instantie, dan voert de beheerder die voor NeoPBX in het apparaatbeheer in.';
+
+  @override
   String get errorCertificateName =>
       'Het certificaat op dit adres hoort bij een andere server, dus de app maakt geen verbinding.';
 

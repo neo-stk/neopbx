@@ -58,6 +58,10 @@ type Account struct {
 	// ProviderSignedInAt is a provider account's last sign-in or step-up
 	// at its provider (provider_age.go), zero for none.
 	ProviderSignedInAt httpx.Time
+	// ProviderSignInDue is from when on a provider account needs a new
+	// sign-in at its provider by the provider's own word (ProviderStale),
+	// zero for no.
+	ProviderSignInDue httpx.Time
 	// DirectoryEntryID is a directory account's entry id ("entryuuid:…",
 	// "objectguid:…"), "" until it is read (console/identity).
 	DirectoryEntryID string
@@ -103,7 +107,7 @@ const accountColumns = `id, username, email, first_name, last_name, language, ti
 	identity_source, external_id, system_role, password_hash, password_changed_at, second_factor, totp_secret,
 	totp_pending_secret, totp_last_step, recovery_codes, accessibility, theme, last_sign_in_at, last_sign_in_ip,
 	disabled_at, created_at, updated_at, identity_provider_id, app_auth_version, email_confirmed, directory_entry_id, provider_signed_in_at,
-	email_confirmed_by_holder`
+	email_confirmed_by_holder, provider_sign_in_due`
 
 func scanAccount(s interface{ Scan(...any) error }) (Account, error) {
 	var a Account
@@ -112,7 +116,7 @@ func scanAccount(s interface{ Scan(...any) error }) (Account, error) {
 		&a.Clock, &a.Status, &a.IdentitySource, &a.ExternalID, &a.SystemRole, &a.PasswordHash, &a.PasswordChangedAt,
 		&a.SecondFactor, &a.TOTPSecret, &a.TOTPPending, &a.TOTPLastStep, &a.RecoveryCodes, &a.Accessibility, &a.Theme,
 		&a.LastSignInAt, &a.LastSignInIP, &a.DisabledAt, &a.CreatedAt, &a.UpdatedAt, &provider, &a.AppAuthVersion, &a.EmailConfirmed,
-		&a.DirectoryEntryID, &a.ProviderSignedInAt, &a.EmailByHolder)
+		&a.DirectoryEntryID, &a.ProviderSignedInAt, &a.EmailByHolder, &a.ProviderSignInDue)
 	a.IdentityProviderID = provider.Int64
 	return a, err
 }

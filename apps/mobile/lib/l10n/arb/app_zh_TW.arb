@@ -665,6 +665,7 @@
   "errorAddressBlocked": "來自你的位址的請求已被封鎖。",
   "errorCertificateAuthority": "這部裝置不信任簽發這個位址憑證的機構，因此 App 不會連線。",
   "errorCertificateExpired": "這個位址的憑證已過期或尚未生效，因此 App 不會連線。",
+  "errorCertificateManaged": "如果你的組織有自己的憑證機構，管理員會在裝置管理中為 NeoPBX 加入它。",
   "errorCertificateName": "這個位址的憑證屬於另一台伺服器，因此 App 不會連線。",
   "errorNetwork": "無法連線到伺服器。請檢查網路連線後再試一次。",
   "errorNoPermission": "您沒有執行此操作的權限。請聯絡管理員。",

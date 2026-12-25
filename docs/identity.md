@@ -417,11 +417,29 @@ each person every (hours)** set (`refresh_check_hours`, 0 to 168, 0 by default: 
 the scope `offline_access`, and the server keeps the refresh token of each account's last sign-in,
 sealed with its secret (`oidc_refresh_tokens`). It uses each one that often. When the provider answers
 `invalid_grant`, the account's sign-ins end as with a `sub` alone, audited with the reason
-`refresh_refused`. The account is not disabled: a provider also ends refresh tokens after times of its
-own (Keycloak an offline session after 30 idle days), and the person then only signs in again. Any
-other answer, and a provider that is down, change nothing. When an answer is lost on the way, the
-provider may have replaced the token: if it refuses the old one then, the server forgets the token and
-the person stays signed in until their sign-ins end by themselves (an app's after a year at most), and is asked about again after their next sign-in. The tokens go when the setting is switched
+`refresh_refused`. Until the person signs in at the provider again, nothing else lets them in either,
+whether or not a sign-in age is set: passkeys, app sign-ins, API tokens and faxes sent by mail are
+refused as below (`accounts.provider_sign_in_due`). Desk phones keep working, as they do for every
+account that cannot sign in. The account is not disabled: a provider also ends refresh tokens after times
+of its own (Keycloak an offline session after 30 idle days), and the person then only signs in again. Any
+other answer, and a provider that is down, change nothing.
+
+When an answer is lost on the way, the provider may have replaced the token. If it refuses the old one
+then, the server forgets the token and cannot ask about the person any more. They stay signed in for 7
+days, and then sign in at the provider again as above (reason `provider_sign_in_due` in the audit log). A
+sign-in or step-up at the provider before that starts anew.
+
+The last owner is never locked out by this. While no other active owner is known to have a way in
+(`lifecycle.LastOwner`: a password here, the directory, or a provider that has not asked for a new
+sign-in), the owner's sign-ins, passkeys and tokens go on, the audit entry has `last_owner`, and the
+server's log warns. As soon as another owner can sign in, the provider's word counts for the first one too.
+The server knows only that the other owner has a password, or a provider that is on, not that they
+still know it or that the provider lets them in. A sign-in age, when one is set, counts for the last owner as
+for everybody. Should no owner get in, root on the server gives an owner who has a password here a new one with
+`neopbx-server reset-password USERNAME` ([install.md](install.md)). It refuses an account that signs in
+through a provider or the directory, so keep one owner with a password here.
+
+The tokens go when the setting is switched
 off, when the issuer, the client ID or the token address changes, and with everything else that ends
 when an account changes hands. `refresh_token_sent` says whether the last sign-in brought one; the
 provider's settings warn when it did not.
@@ -441,7 +459,8 @@ have signed in or stepped up at the provider within that many days
 - the person cannot send faxes by mail.
 
 A person the provider no longer has cannot sign in there, so their account stops within that many
-days of leaving. A logout token for the person and a refused refresh token stop it at once. Turn it on when people can leave the provider without an admin here hearing of it.
+days of leaving. A logout token for the person stops it at once, and a refused refresh token does without
+a sign-in age too. Turn it on when people can leave the provider without an admin here hearing of it.
 The shorter the days, the sooner the account stops, and the more often everyone signs in at the
 provider. The audit log records each refused passkey sign-in with `provider_sign_in_needed`. Local
 and directory accounts are never asked.

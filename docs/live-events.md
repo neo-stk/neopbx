@@ -78,7 +78,7 @@ is about.
 | `device.registration` | `device` | `device.view` in the device's department, and the owner of its extension |
 | `trunk.state`, `trunk.calls`, `trunk.testing` | `trunk` | `trunk.view` in a department the trunk is assigned to, as `GET /api/trunks` lists it; a trunk without departments only for system roles |
 | `extension.presence` | `extension` | whoever sees the extension in `GET /api/presence` ([presence.md](presence.md#who-may-see-whom)), and its owner; also for an extension hidden in the phonebook, which that list leaves out |
-| `extension.status` | `status` | whoever gets its `extension.presence`, and `extension.view`, `status.edit` or `extension.edit` in its department |
+| `extension.status` | `status` | whoever gets its `extension.presence`, and `extension.view`, `status.edit`, `forwarding.edit` or `extension.edit` in its department |
 | `pbx.link` | `link` | everyone signed in |
 | `settings.readings` | none | everyone signed in, when calls begin or stop to run on older settings because the database cannot be read; `GET /api/console/home` says since when |
 | `queue.changed` | `queue` | `queue.view` in the queue's department, the queue's supervisors (full view), and the queue's own agents (only `id`, `waiting`, `logged_in`, `state`) ([supervisor.md](supervisor.md#live-events)) |

@@ -2281,6 +2281,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Certyfikat tego adresu wygasł lub jeszcze nie obowiązuje, więc aplikacja się nie łączy.';
 
   @override
+  String get errorCertificateManaged =>
+      'Jeśli Twoja organizacja ma własny urząd certyfikacji, jej administrator dodaje go dla NeoPBX w zarządzaniu urządzeniami.';
+
+  @override
   String get errorCertificateName =>
       'Certyfikat pod tym adresem należy do innego serwera, więc aplikacja się nie łączy.';
 

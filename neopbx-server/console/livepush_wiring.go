@@ -185,7 +185,7 @@ func statusAudience(sight *presence.Sight, extID, deptID int64) live.Audience {
 	if sight != nil {
 		aud = sight.Audience(extID, deptID)
 	}
-	aud.Permissions = []string{"extension.view", "status.edit", "extension.edit"}
+	aud.Permissions = []string{"extension.view", "status.edit", "forwarding.edit", "extension.edit"}
 	aud.Department = deptID
 	return aud
 }

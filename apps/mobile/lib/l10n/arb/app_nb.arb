@@ -665,6 +665,7 @@
   "errorAddressBlocked": "Forespørsler fra adressen din er blokkert.",
   "errorCertificateAuthority": "Denne enheten stoler ikke på utstederen av sertifikatet for denne adressen, så appen kobler ikke til.",
   "errorCertificateExpired": "Sertifikatet for denne adressen er utløpt eller ikke gyldig ennå, så appen kobler ikke til.",
+  "errorCertificateManaged": "Har organisasjonen din en egen utsteder, legger administratoren den inn for NeoPBX i enhetsadministrasjonen.",
   "errorCertificateName": "Sertifikatet på denne adressen tilhører en annen server, så appen kobler ikke til.",
   "errorNetwork": "Får ikke kontakt med serveren. Sjekk tilkoblingen og prøv igjen.",
   "errorNoPermission": "Du har ikke tillatelse til dette. Spør en administrator.",
