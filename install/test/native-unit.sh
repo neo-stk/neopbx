@@ -1655,6 +1655,12 @@ if as_root true 2>/dev/null; then
 			o=$top/theirs/neopbx.db; echo outside >"$o"; ln -sf "$o" "$D/neopbx.db"; link=$(said)
 			echo "$(count "$link") $(count "$full")"')"
 	# shellcheck disable=SC2016
+	check "a kept copy of root's ends the rollback before the server stops, and the command it names helps" "1 0 0.0.9 new daemon before-update 0.0.8 old daemon " \
+		"$(back_run 'chown -R 0:0 "$D/before-update"; chmod 0600 "$D/before-update/neopbx.db"
+			out=$( (WITH_DATABASE=true ASSUME_YES=true; cmd_rollback) </dev/null 2>&1)
+			printf "%s %s %s " "$(grep -c "sudo chown -hR $SERVER_USER:$SERVER_USER $DATA/before-update" <<<"$out")" "$(wc -l <"$units")" "$(now)"
+			chown -hR daemon:daemon "$D/before-update"; go; now')"
+	# shellcheck disable=SC2016
 	check "--undo takes the set-aside database back as the server's own" "0.0.9 newest daemon 1" \
 		"$(back_run 'f=$D/neopbx.db.before-rollback-20261224T210000Z-0.0.9; echo newest >"$f"; chown daemon "$f"; rm -r "$D/before-update"
 			opener() { echo now; }; UNDO=true; go; echo "$(binary_version "$B") $(cat "$D/neopbx.db") $(stat -c %U "$D/neopbx.db") $(ls "$D"/neopbx.db.before-rollback-*.undone | wc -l)"')"

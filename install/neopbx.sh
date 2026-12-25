@@ -3435,9 +3435,18 @@ RESTORE_HINT=""
 # the server still runs, so no server ever starts on the only one. It prints
 # why it cannot.
 restore_prepare() {
-	local db copy need free
+	local db copy need free f
 	db=$(db_file) || return 1
 	copy=$(copy_file)
+	# Every version gives the copy to the server's account; one that came back
+	# with a backup may be root's, and no server could open it
+	for f in "$copy" "$copy-wal"; do
+		if [ -e "$f" ] && ! { as_server test -r "$f" && as_server test -w "$f"; }; then
+			RESTORE_HINT="Give the kept copy to it and run the rollback again: sudo chown -hR $SERVER_USER:$SERVER_USER $DATA/before-update"
+			warn "The server's account may not read and change $f."
+			return 1
+		fi
+	done
 	RESTORE_HINT="Put a file of the server's own there and run the rollback again."
 	own_database "$db" || return 1
 	RESTORE_HINT="Free some disk space and run the rollback again."
