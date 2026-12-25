@@ -581,3 +581,31 @@ func TestTheFetchLogHoldsTextOnly(t *testing.T) {
 		t.Errorf("the fetch log says %q", f.File)
 	}
 }
+
+// A phone whose header is not all text stays the same phone after its
+// window, also when an older version stored the header as it came.
+func TestAPhoneIsKnownAgainByTheTextOfItsHeader(t *testing.T) {
+	for _, agent := range []string{yealinkUAStr + " B\xfcro", yealinkUAStr + strings.Repeat(" x", 200)} {
+		e := newTestEnv(t)
+		req := e.own(e.phone("001565aabb01", "yealink-t54w", "17"), "001565aabb01.cfg", agent)
+		if got := e.get(req); got.status != 200 {
+			t.Fatalf("in the window: %d", got.status)
+		}
+		e.clock.Add(25 * time.Hour)
+		if got := e.get(req); got.status != 200 {
+			t.Errorf("after the window: %d (%s)", got.status, e.lastFetch().Reason)
+		}
+		ph := e.reload(req.PhoneID)
+		ph.LastFetch.UserAgent = agent[:min(len(agent), 256)]
+		if err := e.store.UpdatePhone(t.Context(), ph); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.get(req); got.status != 200 {
+			t.Errorf("with the header an older version stored: %d (%s)", got.status, e.lastFetch().Reason)
+		}
+		req.UserAgent = strings.Replace(agent, "SIP-T54W 96.86", "SIP-T54W 97.86", 1)
+		if got := e.get(req); got.status != 404 || e.lastFetch().Reason != ReasonIdentity {
+			t.Errorf("another header: %d (%s)", got.status, e.lastFetch().Reason)
+		}
+	}
+}

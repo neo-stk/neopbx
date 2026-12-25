@@ -253,6 +253,8 @@ type outcome struct {
 // the fetch log; requests that name a known phone also into the audit log.
 func (s *Service) ServePhone(w http.ResponseWriter, r *http.Request, req PhoneRequest) {
 	ctx := r.Context()
+	// Read, compared and stored as the same text
+	req.UserAgent = userAgentText(req.UserAgent)
 	o := s.decide(ctx, req)
 	if req.Proxied {
 		s.proxySeen.Store(s.now().UnixMilli())
@@ -264,7 +266,7 @@ func (s *Service) ServePhone(w http.ResponseWriter, r *http.Request, req PhoneRe
 		s.audit(ctx, AuditEvent{Action: "provisioning.address_locked", Address: req.Address,
 			Details: map[string]any{"minutes": int(s.Guard.Lockout / time.Minute)}})
 	}
-	f := Fetch{At: s.now().UTC(), MAC: o.mac, Address: req.Address, UserAgent: cleantext.Cut(req.UserAgent, 256),
+	f := Fetch{At: s.now().UTC(), MAC: o.mac, Address: req.Address, UserAgent: req.UserAgent,
 		File: cleantext.Cut(req.File, 128), Status: o.status, Reason: o.reason, Secure: req.Secure, Certificate: o.cert, Result: "refused",
 		IdentityChanged: o.identityChanged}
 	if o.status == http.StatusOK {
@@ -321,6 +323,9 @@ func (s *Service) audit(ctx context.Context, e AuditEvent) {
 		s.Audit(ctx, e)
 	}
 }
+
+// userAgentText is a User-Agent header as the server keeps it.
+func userAgentText(header string) string { return cleantext.Cut(header, 256) }
 
 func refuse(reason string, failure bool) outcome {
 	return outcome{status: http.StatusNotFound, reason: reason, failure: failure, cert: CertNone}
@@ -605,13 +610,15 @@ func identityChanged(d Driver, last *LastFetch, raw string, ua UserAgent, pushed
 	if last == nil || last.UserAgent == "" {
 		return false
 	}
-	before, ok := d.ParseUserAgent(last.UserAgent)
+	// An older version stored the header as it came
+	stored := userAgentText(last.UserAgent)
+	before, ok := d.ParseUserAgent(stored)
 	if !ok {
 		return true
 	}
 	return !strings.EqualFold(before.Model, ua.Model) || before.MAC != ua.MAC ||
 		firmwareLine(before.Firmware) != firmwareLine(ua.Firmware) && (pushed == "" || ua.Firmware != pushed) ||
-		userAgentForm(last.UserAgent, before) != userAgentForm(raw, ua)
+		userAgentForm(stored, before) != userAgentForm(raw, ua)
 }
 
 // firmwareLine is the line of a version: its parts but the last, two at
@@ -648,7 +655,7 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	if s.windowOpen(ph, req.Address) && !req.Proxied {
 		remember = addressKey(req.Address)
 	}
-	last := LastFetch{At: now.UTC(), Address: req.Address, UserAgent: cleantext.Cut(req.UserAgent, 256), Firmware: o.firmware,
+	last := LastFetch{At: now.UTC(), Address: req.Address, UserAgent: req.UserAgent, Firmware: o.firmware,
 		Certified: o.cert == CertVerified}
 	if last.Certified {
 		last.CertificateEnds = authorityEnds(req.TLS, s.Catalog.Vendor(s.Catalog.Model(ph.Model).VendorID), now)
