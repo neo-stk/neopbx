@@ -10737,12 +10737,15 @@
         "subject_out": "Fax ide: {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Kérd meg a rendszergazdát, hogy a szerver jelentsen sikeres DKIM- vagy SPF-eredményt, vagy kapcsolja be a személyes titkokat.",
+        "dmarc_only_secret": "Írj inkább a személyes faxcímedre. A faxküldő űrlapon találod.",
         "how_address": "Fax küldéséhez írj a(z) {address} címre úgy, hogy a <number> helyén a faxszám áll, és csatold a dokumentumot PDF-ként vagy képként.",
         "how_subject": "Fax küldéséhez írj a(z) {address} címre a faxszámmal a tárgyban, és csatold a dokumentumot PDF-ként vagy képként.",
         "lead": "A faxpostafióknak küldött leveled nem ment el faxként.",
         "lead_named": "A(z) „{subject}” leveled nem ment el faxként.",
         "reason": {
           "corrupt": "Egy mellékletet nem sikerült beolvasni.",
+          "dmarc_only": "A levelezőszerver nem jelentett eleget ahhoz, hogy igazolja, hogy a levél tőled jött.",
           "no_document": "A levélben nincs mit elküldeni. Csatolj egy PDF-et vagy képet.",
           "not_allowed": "A fiókod nem küldhet faxot. Faxpostafiók és mellék kell hozzá.",
           "number_missing": "A levélből nem derül ki, melyik számra menjen a fax.",
@@ -11618,7 +11621,7 @@
       "mail_address": "A faxpostafiók címe",
       "mail_address_help": "Például fax@example.com. Ha a szám a címben van, a fax+03023125417@example.com címre írnak.",
       "mail_authserv_id": "Megbízható levelezőszerver",
-      "mail_authserv_id_help": "Az a név, amelyet a levelezőszervered a kapott levelek Authentication-Results fejlécébe ír, például mx.example.com. A DMARC, DKIM és SPF eredményei igazolják a feladót. Üresen egyik fejlécben sem bízik.",
+      "mail_authserv_id_help": "Az a név, amelyet a levelezőszervered a kapott levelek Authentication-Results fejlécébe ír, például mx.example.com. A feladó tartományára sikeres DKIM vagy SPF igazolja a feladót, egy sikeres DMARC önmagában nem. Üresen egyik fejlécben sem bízik.",
       "mail_box_title": "Postafiók",
       "mail_check": "Postafiók ellenőrzése",
       "mail_check_failed": "Az ellenőrzés nem sikerült.",

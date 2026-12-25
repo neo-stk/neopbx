@@ -10737,12 +10737,15 @@
         "subject_out": "發往 {to} 的傳真"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "請管理員讓該伺服器回報 DKIM 或 SPF 通過，或啟用個人密鑰。",
+        "dmarc_only_secret": "請改寄到你的個人傳真地址。可在傳送傳真的表單中找到。",
         "how_address": "要傳送傳真，請寫信到 {address}，把 <number> 換成傳真號碼，並以 PDF 或圖片附上文件。",
         "how_subject": "要傳送傳真，請寫信到 {address}，以傳真號碼作為主旨，並以 PDF 或圖片附上文件。",
         "lead": "你寄到傳真信箱的郵件未以傳真送出。",
         "lead_named": "你的郵件「{subject}」未以傳真送出。",
         "reason": {
           "corrupt": "無法讀取某個附件。",
+          "dmarc_only": "郵件伺服器回報的資訊不足以證明該郵件是你寄的。",
           "no_document": "郵件中沒有可傳送的內容。請附上 PDF 或圖片。",
           "not_allowed": "你的帳號不能傳送傳真。需要傳真箱和分機。",
           "number_missing": "郵件沒有說明傳真要送到哪個號碼。",
@@ -11618,7 +11621,7 @@
       "mail_address": "傳真信箱地址",
       "mail_address_help": "例如 fax@example.com。號碼寫在地址中時，寫信到 fax+03023125417@example.com。",
       "mail_authserv_id": "受信任的郵件伺服器",
-      "mail_authserv_id_help": "你的郵件伺服器寫入所收郵件 Authentication-Results 標頭的名稱，例如 mx.example.com。它的 DMARC、DKIM 和 SPF 結果用來證明寄件者。留空則不信任任何標頭。",
+      "mail_authserv_id_help": "你的郵件伺服器寫入所收郵件 Authentication-Results 標頭的名稱，例如 mx.example.com。其中寄件者網域的 DKIM 或 SPF 通過即可證明寄件者，僅 DMARC 通過則不能。留空則不信任任何標頭。",
       "mail_box_title": "郵件信箱",
       "mail_check": "檢查信箱",
       "mail_check_failed": "檢查未成功。",

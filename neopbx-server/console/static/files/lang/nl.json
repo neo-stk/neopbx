@@ -10737,12 +10737,15 @@
         "subject_out": "Fax aan {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Vraag je beheerder om de server een geslaagde DKIM of SPF te laten melden, of om persoonlijke geheimen aan te zetten.",
+        "dmarc_only_secret": "Schrijf in plaats daarvan naar je persoonlijke faxadres. Je vindt het in het formulier om een fax te versturen.",
         "how_address": "Schrijf voor een fax naar {address} met het faxnummer in plaats van <number> en voeg het document toe als pdf of afbeelding.",
         "how_subject": "Schrijf voor een fax naar {address} met het faxnummer als onderwerp en voeg het document toe als pdf of afbeelding.",
         "lead": "Je mail aan de faxmailbox is niet als fax verstuurd.",
         "lead_named": "Je mail '{subject}' is niet als fax verstuurd.",
         "reason": {
           "corrupt": "Een bijlage kon niet worden gelezen.",
+          "dmarc_only": "De mailserver meldde niet genoeg om te bewijzen dat de mail van jou is.",
           "no_document": "De mail heeft niets om te versturen. Voeg een pdf of afbeelding toe.",
           "not_allowed": "Je account mag geen faxen versturen. Het heeft een faxbox en een toestel nodig.",
           "number_missing": "De mail zegt niet naar welk nummer de fax gaat.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Adres van de faxmailbox",
       "mail_address_help": "Bijvoorbeeld fax@example.com. Met het nummer in het adres schrijft men naar fax+03023125417@example.com.",
       "mail_authserv_id": "Vertrouwde mailserver",
-      "mail_authserv_id_help": "De naam die je mailserver in de header Authentication-Results van ontvangen mails schrijft, bijvoorbeeld mx.example.com. Zijn uitkomsten voor DMARC, DKIM en SPF bewijzen de afzender. Leeg vertrouwt geen enkele header.",
+      "mail_authserv_id_help": "De naam die je mailserver in de header Authentication-Results van ontvangen mails schrijft, bijvoorbeeld mx.example.com. Een geslaagde DKIM of SPF voor het domein van de afzender bewijst de afzender, een geslaagde DMARC alleen niet. Leeg vertrouwt geen enkele header.",
       "mail_box_title": "Mailbox",
       "mail_check": "Mailbox controleren",
       "mail_check_failed": "De controle is niet gelukt.",

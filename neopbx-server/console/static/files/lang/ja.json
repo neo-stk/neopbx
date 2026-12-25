@@ -10737,12 +10737,15 @@
         "subject_out": "{to} へのファクス"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "サーバーがDKIMまたはSPFの合格を報告するようにするか、個人のシークレットを有効にするよう、管理者に依頼してください。",
+        "dmarc_only_secret": "代わりに自分専用のFAXアドレスに送ってください。FAX送信フォームで確認できます。",
         "how_address": "FAXを送るには、<number> の部分をFAX番号にして {address} 宛てに書き、文書をPDFまたは画像で添付してください。",
         "how_subject": "FAXを送るには、件名をFAX番号にして {address} 宛てに書き、文書をPDFまたは画像で添付してください。",
         "lead": "FAXメールボックスへのメールはFAXとして送信されませんでした。",
         "lead_named": "メール「{subject}」はFAXとして送信されませんでした。",
         "reason": {
           "corrupt": "添付ファイルを読み取れませんでした。",
+          "dmarc_only": "メールサーバーの報告だけでは、メールがあなたからのものだと確認できませんでした。",
           "no_document": "メールに送るものがありません。PDFまたは画像を添付してください。",
           "not_allowed": "あなたのアカウントはFAXを送信できません。FAXボックスと内線が必要です。",
           "number_missing": "メールにFAXの宛先番号が書かれていません。",
@@ -11618,7 +11621,7 @@
       "mail_address": "FAXメールボックスのアドレス",
       "mail_address_help": "例: fax@example.com。番号をアドレスに入れる場合は fax+03023125417@example.com 宛てに書きます。",
       "mail_authserv_id": "信頼するメールサーバー",
-      "mail_authserv_id_help": "受信したメールの Authentication-Results ヘッダーにメールサーバーが書き込む名前です（例: mx.example.com）。そのDMARC、DKIM、SPFの結果で送信者を確認します。空欄の場合はどのヘッダーも信頼しません。",
+      "mail_authserv_id_help": "受信したメールの Authentication-Results ヘッダーにメールサーバーが書き込む名前です（例: mx.example.com）。その中で送信者のドメインについてDKIMまたはSPFが合格していれば送信者を確認できます。DMARCの合格だけでは確認できません。空欄の場合はどのヘッダーも信頼しません。",
       "mail_box_title": "メールボックス",
       "mail_check": "メールボックスを確認",
       "mail_check_failed": "確認できませんでした。",

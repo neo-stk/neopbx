@@ -19,6 +19,12 @@
   device management, as the managed configuration `certificate_authorities`. The message about a certificate the app does
   not trust says so (#2807).
 
+### Changed
+- Mail to fax: a DMARC pass alone no longer proves who sent a mail. The trusted mail server has to report a DKIM or SPF
+  pass for the sender's domain as well, or the mail goes to the person's own address with their secret. Whoever is refused for
+  that is told by mail what helps, and the log says what was missing. Some mail servers need a change, see
+  [upgrade-notes.md](docs/upgrade-notes.md) (#2567).
+
 ### Fixed
 - Phone app: an extension such as 142 can be called while the phone is in a country that has a help line with these
   digits. Police, fire, ambulance and 112 always go to the phone's own dialer, and so does the help line while the app

@@ -10738,12 +10738,15 @@
         "subject_out": "Fax către {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Cere administratorului ca serverul să raporteze un rezultat DKIM sau SPF reușit sau să activeze secretele personale.",
+        "dmarc_only_secret": "Scrie în schimb la adresa ta personală de fax. O găsești în formularul de trimitere a faxului.",
         "how_address": "Ca să trimiți un fax, scrie la {address} cu numărul de fax în locul lui <number> și atașează documentul ca PDF sau imagine.",
         "how_subject": "Ca să trimiți un fax, scrie la {address} cu numărul de fax ca subiect și atașează documentul ca PDF sau imagine.",
         "lead": "E-mailul tău către căsuța de fax nu a fost trimis ca fax.",
         "lead_named": "E-mailul tău „{subject}” nu a fost trimis ca fax.",
         "reason": {
           "corrupt": "Un atașament nu a putut fi citit.",
+          "dmarc_only": "Serverul de e-mail nu a raportat destul pentru a dovedi că e-mailul este al tău.",
           "no_document": "E-mailul nu are nimic de trimis. Atașează un PDF sau o imagine.",
           "not_allowed": "Contul tău nu poate trimite faxuri. Are nevoie de o căsuță de fax și de un interior.",
           "number_missing": "E-mailul nu spune la ce număr merge faxul.",
@@ -11619,7 +11622,7 @@
       "mail_address": "Adresa căsuței de fax",
       "mail_address_help": "De exemplu fax@example.com. Cu numărul în adresă, se scrie la fax+03023125417@example.com.",
       "mail_authserv_id": "Server de e-mail de încredere",
-      "mail_authserv_id_help": "Numele pe care serverul tău de e-mail îl scrie în antetul Authentication-Results al e-mailurilor primite, de exemplu mx.example.com. Rezultatele lui DMARC, DKIM și SPF dovedesc expeditorul. Gol nu are încredere în niciun antet.",
+      "mail_authserv_id_help": "Numele pe care serverul tău de e-mail îl scrie în antetul Authentication-Results al e-mailurilor primite, de exemplu mx.example.com. Un rezultat DKIM sau SPF reușit pentru domeniul expeditorului dovedește expeditorul, un DMARC reușit singur nu. Gol nu are încredere în niciun antet.",
       "mail_box_title": "Căsuța de e-mail",
       "mail_check": "Verifică căsuța",
       "mail_check_failed": "Verificarea nu a mers.",

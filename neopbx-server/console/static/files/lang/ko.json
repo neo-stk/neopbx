@@ -10737,12 +10737,15 @@
         "subject_out": "{to}(으)로 보낸 팩스"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "서버가 DKIM 또는 SPF 통과를 알리도록 하거나 개인 비밀값을 켜 달라고 관리자에게 요청하세요.",
+        "dmarc_only_secret": "대신 개인 팩스 주소로 보내세요. 팩스 보내기 양식에서 볼 수 있습니다.",
         "how_address": "팩스를 보내려면 <number> 자리에 팩스 번호를 넣어 {address}로 메일을 쓰고 문서를 PDF나 이미지로 첨부하세요.",
         "how_subject": "팩스를 보내려면 제목에 팩스 번호를 넣어 {address}로 메일을 쓰고 문서를 PDF나 이미지로 첨부하세요.",
         "lead": "팩스 메일함으로 보낸 메일이 팩스로 전송되지 않았습니다.",
         "lead_named": "\"{subject}\" 메일이 팩스로 전송되지 않았습니다.",
         "reason": {
           "corrupt": "첨부 파일을 읽을 수 없습니다.",
+          "dmarc_only": "메일 서버가 알려 준 내용만으로는 메일이 본인에게서 왔는지 확인할 수 없습니다.",
           "no_document": "메일에 보낼 내용이 없습니다. PDF나 이미지를 첨부하세요.",
           "not_allowed": "계정에서 팩스를 보낼 수 없습니다. 팩스함과 내선 번호가 필요합니다.",
           "number_missing": "메일에 팩스를 보낼 번호가 없습니다.",
@@ -11618,7 +11621,7 @@
       "mail_address": "팩스 메일함 주소",
       "mail_address_help": "예: fax@example.com. 번호를 주소에 넣으면 fax+03023125417@example.com으로 메일을 씁니다.",
       "mail_authserv_id": "신뢰하는 메일 서버",
-      "mail_authserv_id_help": "받은 메일의 Authentication-Results 헤더에 메일 서버가 쓰는 이름입니다(예: mx.example.com). 이 서버의 DMARC, DKIM, SPF 결과로 보낸 사람을 확인합니다. 비워 두면 어떤 헤더도 신뢰하지 않습니다.",
+      "mail_authserv_id_help": "받은 메일의 Authentication-Results 헤더에 메일 서버가 쓰는 이름입니다(예: mx.example.com). 이 헤더에서 보낸 사람의 도메인에 대한 DKIM 또는 SPF 통과가 보낸 사람을 확인해 주며, DMARC 통과만으로는 확인되지 않습니다. 비워 두면 어떤 헤더도 신뢰하지 않습니다.",
       "mail_box_title": "메일함",
       "mail_check": "메일함 확인",
       "mail_check_failed": "확인하지 못했습니다.",

@@ -56782,7 +56782,7 @@
                   "authserv_id": {
                     "type": "string",
                     "maxLength": 200,
-                    "description": "The name the receiving mail server writes into its Authentication-Results header. Only that header's DMARC, DKIM and SPF results prove a sender; empty trusts no header."
+                    "description": "The name the receiving mail server writes into its Authentication-Results header. Only a DKIM or SPF pass for the sender's domain in that header proves a sender, a DMARC pass alone does not; empty trusts no header."
                   },
                   "secrets": {
                     "type": "boolean",
@@ -98276,7 +98276,7 @@
           "authserv_id": {
             "type": "string",
             "maxLength": 200,
-            "description": "The name the receiving mail server writes into its Authentication-Results header. Only that header's DMARC, DKIM and SPF results prove a sender; empty trusts no header."
+            "description": "The name the receiving mail server writes into its Authentication-Results header. Only a DKIM or SPF pass for the sender's domain in that header proves a sender, a DMARC pass alone does not; empty trusts no header."
           },
           "secrets": {
             "type": "boolean",

@@ -10737,12 +10737,15 @@
         "subject_out": "Fax till {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Be administratören att låta servern rapportera ett godkänt DKIM eller SPF, eller att slå på personliga hemligheter.",
+        "dmarc_only_secret": "Skriv i stället till din personliga faxadress. Du hittar den i formuläret för att skicka fax.",
         "how_address": "Skicka ett fax genom att skriva till {address} med faxnumret i stället för <number> och bifoga dokumentet som PDF eller bild.",
         "how_subject": "Skicka ett fax genom att skriva till {address} med faxnumret som ämne och bifoga dokumentet som PDF eller bild.",
         "lead": "Ditt mejl till faxbrevlådan skickades inte som fax.",
         "lead_named": "Ditt mejl \"{subject}\" skickades inte som fax.",
         "reason": {
           "corrupt": "En bilaga kunde inte läsas.",
+          "dmarc_only": "Mejlservern rapporterade inte tillräckligt för att bevisa att mejlet är ditt.",
           "no_document": "Mejlet har inget att skicka. Bifoga en PDF eller en bild.",
           "not_allowed": "Ditt konto får inte skicka fax. Det behöver en faxlåda och en anknytning.",
           "number_missing": "Mejlet säger inte vilket nummer faxet ska till.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Faxbrevlådans adress",
       "mail_address_help": "Till exempel fax@example.com. Med numret i adressen skriver man till fax+03023125417@example.com.",
       "mail_authserv_id": "Betrodd mejlserver",
-      "mail_authserv_id_help": "Namnet som din mejlserver skriver i rubriken Authentication-Results i de mejl den tar emot, till exempel mx.example.com. Dess resultat för DMARC, DKIM och SPF bevisar avsändaren. Tomt litar inte på någon rubrik.",
+      "mail_authserv_id_help": "Namnet som din mejlserver skriver i rubriken Authentication-Results i de mejl den tar emot, till exempel mx.example.com. Ett godkänt DKIM eller SPF för avsändarens domän bevisar avsändaren, ett godkänt DMARC ensamt gör det inte. Tomt litar inte på någon rubrik.",
       "mail_box_title": "Brevlåda",
       "mail_check": "Kontrollera brevlådan",
       "mail_check_failed": "Kontrollen fungerade inte.",

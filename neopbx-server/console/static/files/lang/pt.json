@@ -10737,12 +10737,15 @@
         "subject_out": "Fax para {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Peça ao administrador que o servidor informe um resultado DKIM ou SPF aprovado, ou que ative os segredos pessoais.",
+        "dmarc_only_secret": "Escreva para seu endereço de fax pessoal. Você o encontra no formulário de envio de fax.",
         "how_address": "Para enviar um fax, escreva para {address} com o número de fax no lugar de <number> e anexe o documento como PDF ou imagem.",
         "how_subject": "Para enviar um fax, escreva para {address} com o número de fax como assunto e anexe o documento como PDF ou imagem.",
         "lead": "Seu e-mail para a caixa de fax não foi enviado como fax.",
         "lead_named": "Seu e-mail \"{subject}\" não foi enviado como fax.",
         "reason": {
           "corrupt": "Não foi possível ler um anexo.",
+          "dmarc_only": "O servidor de e-mail não informou o suficiente para comprovar que o e-mail é seu.",
           "no_document": "O e-mail não tem nada para enviar. Anexe um PDF ou uma imagem.",
           "not_allowed": "Sua conta não pode enviar faxes. Ela precisa de uma caixa de fax e de um ramal.",
           "number_missing": "O e-mail não diz para qual número vai o fax.",
@@ -11618,7 +11621,7 @@
       "mail_address": "Endereço da caixa de fax",
       "mail_address_help": "Por exemplo fax@example.com. Com o número no endereço, escreve-se para fax+03023125417@example.com.",
       "mail_authserv_id": "Servidor de e-mail confiável",
-      "mail_authserv_id_help": "O nome que seu servidor de e-mail escreve no cabeçalho Authentication-Results dos e-mails recebidos, por exemplo mx.example.com. Os resultados de DMARC, DKIM e SPF dele comprovam o remetente. Vazio não confia em nenhum cabeçalho.",
+      "mail_authserv_id_help": "O nome que seu servidor de e-mail escreve no cabeçalho Authentication-Results dos e-mails recebidos, por exemplo mx.example.com. Um resultado DKIM ou SPF aprovado para o domínio do remetente comprova o remetente; um DMARC aprovado sozinho não. Vazio não confia em nenhum cabeçalho.",
       "mail_box_title": "Caixa de correio",
       "mail_check": "Verificar a caixa",
       "mail_check_failed": "A verificação não funcionou.",

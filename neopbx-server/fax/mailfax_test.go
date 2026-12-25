@@ -347,7 +347,7 @@ func TestTheServersChecksProveOnlyTheFromDomain(t *testing.T) {
 			{"a name below the server's", []string{"a.mx.fax.example.com; spf=pass smtp.mailfrom=example.com"}, false},
 			{"the name as a second word", []string{"mx.elsewhere.example.org mx.fax.example.com; spf=pass smtp.mailfrom=example.com"}, false},
 			// Proven mails last: the reading refuses unproven ones first.
-			{"dmarc", []string{"mx.fax.example.com; dmarc=pass (p=reject) header.from=example.com"}, true},
+			{"dkim", []string{dkimPass}, true},
 			{"spf aligned", []string{"MX.Fax.Example.com; spf=pass smtp.mailfrom=jana@example.com"}, true},
 		}
 		for i, c := range cases {
@@ -377,6 +377,93 @@ func TestTheServersChecksProveOnlyTheFromDomain(t *testing.T) {
 	})
 }
 
+// A DMARC pass proves a mail only together with the DKIM or SPF pass it
+// rests on, in the same header (#2567). The person whose mails were taken
+// until now hears what helps; nobody else does.
+func TestADMARCPassAloneIsNoProof(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.set.Secrets = false
+		m.save()
+		png := []att{{"a.png", "image/png", pngUpload(t)}}
+		const dmarc = "mx.fax.example.com; dmarc=pass header.from=example.com"
+		const subdomain = "v=1; a=rsa-sha256; d=mail.example.com; s=sel; h=from:to:cc:subject:date:message-id; bh=A; b=B"
+		answered := 0
+		for _, c := range []struct {
+			name    string
+			x       msg
+			outcome string
+			answer  bool
+		}{
+			{"alone", msg{auth: []string{dmarc}, id: "alone@example.com"}, MailDMARCOnly, true},
+			{"with dkim that failed", msg{auth: []string{dmarc + "; dkim=fail header.d=example.com"}}, MailDMARCOnly, true},
+			{"with dkim of a stranger", msg{auth: []string{dmarc + "; dkim=pass header.d=example.org"}}, MailDMARCOnly, true},
+			{"with spf of a bounce domain", msg{auth: []string{dmarc + "; spf=pass smtp.mailfrom=bounce.example.com"}}, MailDMARCOnly, true},
+			{"dkim in a header below", msg{auth: []string{dmarc, dkimPass}}, MailDMARCOnly, true},
+			{"with dkim", msg{auth: []string{dmarc + "; dkim=pass header.d=example.com"}}, MailQueued, false},
+			{"with spf", msg{auth: []string{dmarc + "; spf=pass smtp.mailfrom=example.com"}, sig: "-"}, MailQueued, false},
+			{"with dkim of the mail subdomain", msg{auth: []string{dmarc + "; dkim=pass header.d=mail.example.com"}, sig: subdomain}, MailQueued, false},
+			{"that dkim without dmarc", msg{auth: []string{"mx.fax.example.com; dkim=pass header.d=mail.example.com"}, sig: subdomain}, MailUnproven, false},
+			// No answer where none went before
+			{"not signed", msg{auth: []string{dmarc}, sig: "-"}, MailDMARCOnly, false},
+			{"sent on to another number", msg{auth: []string{dmarc}, headers: []string{"Delivered-To: fax+03023125999@fax.example.com"}}, MailDMARCOnly, false},
+			{"from nobody known", msg{auth: []string{dmarc}, from: "nobody@example.com"}, MailDMARCOnly, false},
+			{"an automatic reply", msg{auth: []string{dmarc}, headers: []string{"Auto-Submitted: auto-replied"}}, MailDMARCOnly, false},
+		} {
+			// Past the one answer an hour
+			m.now = m.now.Add(2 * time.Hour)
+			x := c.x
+			x.subject, x.atts = c.name, png
+			m.add(x)
+			m.poll()
+			got := m.outcomes()
+			if got[len(got)-1] != c.outcome {
+				t.Errorf("%s: %s, want %s", c.name, got[len(got)-1], c.outcome)
+			}
+			if c.answer {
+				answered++
+			}
+			if n := len(refusals(m.sinkMails())); n != answered {
+				t.Fatalf("%s: %d answers, want %d", c.name, n, answered)
+			}
+		}
+		if last := refusals(m.sinkMails())[0]; last.To != "jana@example.com" ||
+			!strings.Contains(last.Text, m.s.t("en", "server.mail.fax_mail_refused.reason.dmarc_only", nil)) ||
+			!strings.Contains(last.Text, m.s.t("en", "server.mail.fax_mail_refused.dmarc_only_admin", nil)) {
+			t.Errorf("answer %+v", last)
+		}
+		// The same mail sent again by whoever has it brings no second answer.
+		m.now = m.now.Add(2 * time.Hour)
+		m.add(msg{auth: []string{dmarc}, id: "alone@example.com", subject: "alone", atts: png, headers: []string{"Received: from elsewhere"},
+			date: m.now.Add(-time.Hour).Format(time.RFC1123Z)})
+		m.poll()
+		if n := len(refusals(m.sinkMails())); n != answered {
+			t.Errorf("%d answers after the mail came again, want %d", n, answered)
+		}
+		// With personal secrets on, that is what helps, and it does.
+		m.set.Secrets = true
+		m.save()
+		m.now = m.now.Add(2 * time.Hour)
+		m.add(msg{auth: []string{dmarc}, atts: png})
+		m.poll()
+		personal := 0
+		for _, x := range refusals(m.sinkMails()) {
+			if strings.Contains(x.Text, m.s.t("en", "server.mail.fax_mail_refused.dmarc_only_secret", nil)) {
+				personal++
+			}
+		}
+		if personal != 1 {
+			t.Fatalf("%d answers name the personal address, want 1", personal)
+		}
+		secret, _ := m.s.MailSecret(m.ctx, db, m.jana, false)
+		m.add(msg{auth: []string{dmarc}, to: "fax+03023125417+" + secret + "@fax.example.com", atts: png})
+		m.poll()
+		if got := m.outcomes(); got[len(got)-1] != MailQueued {
+			t.Fatalf("with the secret: %v", got[len(got)-1])
+		}
+	})
+}
+
 // With NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS a server that writes one header
 // per filter is read whole, up to the first header of another server, and
 // a check counts only when every header that reports it passed it (#2566).
@@ -391,6 +478,7 @@ func TestEveryHeaderOfTheTrustedServerCountsWithTheSetting(t *testing.T) {
 		{"spf in the third header", []string{srv + "dkim=none", srv + "dmarc=none", srv + "spf=pass smtp.mailfrom=example.com"}, byConnection},
 		{"two headers disagree", []string{srv + "dkim=fail header.d=example.com", srv + "dkim=pass header.d=example.com"}, unproven},
 		{"a disagreement ends another check's pass too", []string{srv + "spf=fail smtp.mailfrom=example.com", srv + "dkim=pass header.d=example.com", srv + "spf=pass smtp.mailfrom=example.com"}, unproven},
+		{"dmarc and dkim in a header each", []string{srv + "dmarc=pass header.from=example.com", srv + "dkim=pass header.d=example.com"}, bySignature},
 		{"below another server's header", []string{srv + "spf=none", "mx.elsewhere.example.org; arc=none", srv + "dkim=pass header.d=example.com"}, unproven},
 	} {
 		m := &inbound.Message{From: "jana@example.com"}
@@ -401,7 +489,7 @@ func TestEveryHeaderOfTheTrustedServerCountsWithTheSetting(t *testing.T) {
 		if got, why := serverProof("mx.fax.example.com", true, m); got != c.want {
 			t.Errorf("%s: proof %v (%s), want %v", c.name, got, why, c.want)
 		}
-		if got, _ := serverProof("mx.fax.example.com", false, m); got != unproven {
+		if got, _ := serverProof("mx.fax.example.com", false, m); got != unproven && got != dmarcOnly {
 			t.Errorf("%s without the setting: proof %v", c.name, got)
 		}
 	}
