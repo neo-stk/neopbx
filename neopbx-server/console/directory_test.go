@@ -126,8 +126,8 @@ func TestDirectorySignInMakesTheAccountAndNeverTakesOverALocalOne(t *testing.T) 
 	})
 }
 
-// The managers of every department a new directory account is in see in the
-// audit log that it was made.
+// The managers of every department a directory account is or was in see in
+// the audit log that it was made and that its roles changed.
 func TestEveryDepartmentsManagerSeesTheNewDirectoryAccount(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
@@ -140,11 +140,18 @@ func TestEveryDepartmentsManagerSeesTheNewDirectoryAccount(t *testing.T) {
 			{"group": "reception", "role": "user", "department_id": sales}}})).want(t, 200, "save")
 		s.addUser(owner, "mia", office, "manager")
 		s.addUser(owner, "ulf", sales, "manager")
-		s.client("192.0.2.101").do("POST", "/api/auth/login", map[string]any{"username": "lea", "password": "lea-directory-pass"}).want(t, 200, "lea")
+		lea := map[string]any{"username": "lea", "password": "lea-directory-pass"}
+		s.client("192.0.2.101").do("POST", "/api/auth/login", lea).want(t, 200, "lea")
+		// Then the rules take her out of Sales
+		owner.do("PATCH", "/api/settings/ldap", map[string]any{"group_map": []map[string]any{
+			{"group": "reception", "role": "receptionist", "department_id": office}}}).want(t, 200, "save the rules")
+		s.client("192.0.2.101").do("POST", "/api/auth/login", lea).want(t, 200, "lea again")
 		for _, name := range []string{"mia", "ulf"} {
 			manager := s.login(name, name+"-password", "192.0.2.110")
-			if n := len(manager.do("GET", "/api/audit-log?action=account.created_at_sign_in", nil).want(t, 200, "audit").items()); n != 1 {
-				t.Errorf("%s sees %d entries of the new account, want 1", name, n)
+			for _, action := range []string{"account.created_at_sign_in", "account.roles_synced"} {
+				if n := len(manager.do("GET", "/api/audit-log?action="+action, nil).want(t, 200, "audit").items()); n != 1 {
+					t.Errorf("%s sees %d entries %s, want 1", name, n, action)
+				}
 			}
 		}
 	})

@@ -649,9 +649,9 @@ password, secret, token, code, hash or key are stored as `[redacted]`. `GET /api
 entries with filters, `limit`, `offset` and `total`: everything for a system role with audit.view,
 else the entries of the departments audit.view reaches. When an administrator changes an account,
 each department the person belongs to gets an entry. The same holds for an account a directory or
-provider makes, for the directory entries
-about an account, whether the directory check or the person's sign-in notices the change, for
-local commands such as `neopbx-server reset-password`, and for an administrator signing in as
+provider makes, for the roles their groups give or take (with the departments the person leaves),
+for the directory entries about an account, whether the directory check or the person's sign-in
+notices the change, for local commands such as `neopbx-server reset-password`, and for an administrator signing in as
 someone (`impersonation.started`, `.extended`, `.stopped`), so the person's managers see that too.
 Deletion uses the memberships before removal. Someone whose audit.view reaches only some
 departments reads who did what to their members, when, and the stated reason, but not the address

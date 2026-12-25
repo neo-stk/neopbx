@@ -146,6 +146,12 @@ func WriteForAccount(ctx context.Context, q store.Querier, a Actor, account int6
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	return WriteForDepartments(ctx, q, a, departments, e)
+}
+
+// WriteForDepartments stores an entry once for each of the departments, or
+// one for the whole server when there is none.
+func WriteForDepartments(ctx context.Context, q store.Querier, a Actor, departments []int64, e Entry) error {
 	if len(departments) == 0 {
 		departments = []int64{0}
 	}
