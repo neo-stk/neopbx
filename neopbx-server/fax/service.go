@@ -484,7 +484,7 @@ func (s *Service) engineSettings(set Settings, b Box) engine.FaxSettings {
 		station = b.FaxNumber
 	}
 	return engine.FaxSettings{
-		ECM: set.ECM, MinRate: set.MinRateBPS, MaxRate: set.MaxRateBPS, StationID: station,
+		ECM: set.ECM, MaxRate: set.MaxRateBPS, StationID: station,
 		Header: b.Header, AudioOnly: !set.T38, MaxDuration: time.Hour,
 	}
 }

@@ -2,8 +2,10 @@ package pbx
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -344,4 +346,35 @@ func TestOnlyAnUnreachableLineIsAskedAtItsNewAddress(t *testing.T) {
 			t.Errorf("the other line was asked %d times", n)
 		}
 	})
+}
+
+// Lines whose names lead to more addresses than Asterisk takes do not stop a
+// change: it applies with some of them, and Admin Home names the lines (#3031).
+func TestNamesWithVeryManyAddressesDoNotStopAnApply(t *testing.T) {
+	h := newHarness(t, func(o *Options) {
+		o.Lookup = func(_ context.Context, name string) ([]netip.Addr, error) {
+			if !strings.HasPrefix(name, "many") {
+				return []netip.Addr{netip.MustParseAddr("198.51.100.7")}, nil
+			}
+			var out []netip.Addr
+			for i := range 64 {
+				out = append(out, netip.AddrFrom4([4]byte{198, 51, 100, byte(1 + i)}))
+			}
+			return out, nil
+		}
+	})
+	line := func(id, host string) astconf.Trunk {
+		return astconf.Trunk{ID: id, Mode: astconf.TrunkAddress, Host: host, Transport: astconf.TransportUDP, Codecs: []string{"alaw"}}
+	}
+	for i := range 70 {
+		h.src.model.Asterisk.Trunks = append(h.src.model.Asterisk.Trunks, line(strconv.Itoa(100+i), fmt.Sprintf("many%d.example.net", i)))
+	}
+	h.src.model.Asterisk.Trunks = append(h.src.model.Asterisk.Trunks, line("7", "one.example.net"))
+	h.start()
+	if !strings.Contains(h.file(astconf.FileNames), "one.example.net") {
+		t.Fatal("the configuration was not applied")
+	}
+	if cut := h.svc.LinesCut(); len(cut) != 70 || slices.Contains(cut, "7") {
+		t.Errorf("the lines cut are %v, want the 70 with many addresses", cut)
+	}
 }

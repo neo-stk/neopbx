@@ -45,7 +45,9 @@ type harness struct {
 	alerts  []bool
 	// oldAsterisk writes nothing into a mixed file while a key is pressed.
 	oldAsterisk bool
-	cfg         engine.Config
+	// spool is Asterisk's spool folder as the next server sees it, "" for not.
+	spool string
+	cfg   engine.Config
 }
 
 func newHarness(t *testing.T, rules []Rule, change ...func(*Settings)) *harness {
@@ -161,7 +163,7 @@ func (h *harness) asteriskForgets() {
 // rules the running one has.
 func (h *harness) newService() *Service {
 	h.t.Helper()
-	svc, err := New(Options{Store: h.db, MediaDir: h.media, Secret: testSecret, Now: h.clk.Now,
+	svc, err := New(Options{Store: h.db, MediaDir: h.media, SpoolDir: h.spool, Secret: testSecret, Now: h.clk.Now,
 		Notice: func(key, objection string) ([]string, error) { return []string{"sound:" + key}, nil },
 		Logger: slog.New(slog.NewTextHandler(testLog{h.t}, nil))})
 	if err != nil {

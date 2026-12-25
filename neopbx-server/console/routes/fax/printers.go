@@ -2,6 +2,7 @@ package fax
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -27,6 +28,9 @@ func registerPrinters(d *kit.Deps, h *handlers) {
 	r.Post("/api/fax/printers/{id}/test", h.testPrinter, need)
 	r.Post("/api/fax/printers/{id}/trust", h.trustPrinter, need, h.a.StepUpForSessions)
 	r.Post("/api/faxes/{id}/print", h.printFax, d.RequireAuth)
+	r.Put("/api/fax/computers/{computer}", h.reportComputer, d.RequireAuth)
+	r.Delete("/api/fax/computers/{computer}", h.removeComputer, d.RequireAuth)
+	r.Get("/api/fax/computers/{computer}/jobs/{job}/document", h.computerDocument, d.RequireAuth)
 }
 
 // printerView is a printer with its problem as a sentence.
@@ -196,6 +200,9 @@ func (h *handlers) deletePrinter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		if err := fax.RefusePrinter(r.Context(), tx, p, h.a.Now()); err != nil {
+			return err
+		}
 		if err := fax.DeletePrinter(r.Context(), tx, p.ID, h.a.Now()); err != nil {
 			return err
 		}
@@ -253,14 +260,39 @@ func (h *handlers) trustPrinter(w http.ResponseWriter, r *http.Request) {
 	h.writePrinter(w, r, p, "fax_printer.trusted", http.StatusOK)
 }
 
-// printFax prints a fax on its box's printer. Who may read the fax may print
-// it; a read-only token is refused before the route runs.
+// picksPrinters: fax.edit in the department, or the fax settings.
+func picksPrinters(r *http.Request, department int64) bool {
+	g := authn.Grants(r)
+	return g.HasSystem("server.config") || g.HasIn("fax.edit", department)
+}
+
+// printFax prints a fax on its box's printer, or on another one the request
+// names. Who may read the fax may print it; a read-only token is refused before
+// the route runs.
 func (h *handlers) printFax(w http.ResponseWriter, r *http.Request) {
 	f, _, ok := h.pathFax(w, r)
 	if !ok {
 		return
 	}
-	got, err := h.s.PrintFax(r.Context(), f, accountID(r), func(tx *store.Tx, printer string) error {
+	var in struct {
+		PrinterID string `json:"printer_id"`
+	}
+	if !kit.BindOptional(w, r, &in) {
+		return
+	}
+	printer := int64(0)
+	if in.PrinterID != "" {
+		// Who may pick the box's printer may pick another one for its fax
+		if !picksPrinters(r, f.DepartmentID) {
+			routeutil.Forbidden(w, r, "fax.edit")
+			return
+		}
+		if printer, ok = routeutil.ParseID(in.PrinterID); !ok {
+			fail(w, r, "", fax.ErrPrinterNotFound)
+			return
+		}
+	}
+	got, err := h.s.PrintFax(r.Context(), f, accountID(r), printer, func(tx *store.Tx, printer string) error {
 		return audit(r, tx, auditlog.Entry{Action: "fax.print_requested", TargetType: "fax", TargetID: idText(f.ID), DepartmentID: f.DepartmentID,
 			Details: map[string]any{"box": f.BoxName, "printer": printer}})
 	})
@@ -269,4 +301,103 @@ func (h *handlers) printFax(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.answerFax(w, r, http.StatusOK, got)
+}
+
+// Through a computer (docs/fax.md): the desktop app offers the printers of its
+// computer, for who changes the fax settings or edits fax boxes, and gets the
+// faxes to print on them.
+
+type computerBody struct {
+	Name     string                `json:"name"`
+	Printers []fax.ComputerPrinter `json:"printers"`
+	Jobs     []fax.ComputerJob     `json:"jobs"`
+	Held     []string              `json:"held"`
+}
+
+// offersPrinters checks that the request may offer a computer's printers.
+func offersPrinters(w http.ResponseWriter, r *http.Request) bool {
+	if g := authn.Grants(r); g.HasSystem("server.config") || !g.Scope("fax.edit").None() {
+		return true
+	}
+	routeutil.Forbidden(w, r, "fax.edit")
+	return false
+}
+
+// computerOf is the computer a request speaks for, with the departments its
+// person may serve now.
+func (h *handlers) computerOf(w http.ResponseWriter, r *http.Request) (fax.Computer, bool) {
+	g := authn.Grants(r)
+	depts, err := fax.ComputerDepartments(r.Context(), h.d.Store, g.HasSystem("server.config"), g.Scope("fax.edit"))
+	if err != nil {
+		routeutil.Internal(w, r, "computer", err)
+		return fax.Computer{}, false
+	}
+	return fax.Computer{ID: r.PathValue("computer"), AccountID: accountID(r), Departments: depts}, true
+}
+
+func (h *handlers) reportComputer(w http.ResponseWriter, r *http.Request) {
+	if !offersPrinters(w, r) {
+		return
+	}
+	var in computerBody
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	c, ok := h.computerOf(w, r)
+	if !ok {
+		return
+	}
+	var dept int64 // that a new printer is for
+	if len(c.Departments) > 0 {
+		dept = c.Departments[0]
+	}
+	c.Name, c.Printers, c.Jobs, c.Held = in.Name, in.Printers, in.Jobs, in.Held
+	answer, err := h.s.ReportComputer(r.Context(), c, func(tx *store.Tx, names []string) error {
+		return audit(r, tx, auditlog.Entry{Action: "fax_printer.computer_offered", TargetType: "fax_printer", TargetID: "", DepartmentID: dept,
+			Details: map[string]any{"computer": in.Name, "printers": names}})
+	})
+	if err != nil {
+		fail(w, r, "report computer", err)
+		return
+	}
+	kit.OK(w, r, answer)
+}
+
+func (h *handlers) removeComputer(w http.ResponseWriter, r *http.Request) {
+	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		n, err := fax.RemoveComputer(r.Context(), tx, r.PathValue("computer"), accountID(r), h.a.Now())
+		if err != nil || n == 0 {
+			return err
+		}
+		return audit(r, tx, auditlog.Entry{Action: "fax_printer.computer_removed", TargetType: "fax_printer", TargetID: "", Details: map[string]any{"printers": n}})
+	})
+	if err != nil {
+		fail(w, r, "remove computer", err)
+		return
+	}
+	h.s.Changed(r.Context())
+	kit.OK(w, r, nil)
+}
+
+func (h *handlers) computerDocument(w http.ResponseWriter, r *http.Request) {
+	if !offersPrinters(w, r) {
+		return
+	}
+	c, ok := h.computerOf(w, r)
+	if !ok {
+		return
+	}
+	data, err := h.s.ComputerDocument(r.Context(), c, r.PathValue("job"))
+	if err != nil {
+		fail(w, r, "computer document", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(data)
+	}
 }

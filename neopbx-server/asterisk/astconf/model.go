@@ -166,6 +166,12 @@ const (
 	// EmergencyAtVar is the global variable the engine keeps for the
 	// failsafe: when an emergency call was last up, in seconds since 1970.
 	EmergencyAtVar = "NPBX_EMERGENCY_AT"
+	// EmergencyAtKey is the key of the same in Asterisk's database, which
+	// outlives Asterisk, in the family EmergencyAtFamily. The failsafe has an
+	// entry of its own (failsafeEmergencyKey), so neither overwrites a later call
+	// of the other.
+	EmergencyAtFamily = fallbackFamily
+	EmergencyAtKey    = "server-emergency"
 	// CallBackSeconds is how long after an emergency call an incoming call
 	// may be the emergency service calling back
 	// (engine.EmergencyCallBackWindow).

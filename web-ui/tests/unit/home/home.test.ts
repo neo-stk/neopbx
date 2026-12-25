@@ -355,6 +355,30 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'fax_printer_stopped',
+				severity: 'warning',
+				count: 1,
+				href: '/supervisor/calls/faxes?fax=17',
+				details: { printer: 'Office', reason: 'computer_gone', printers: '1' }
+			},
+			title: '1 fax waits for its printer',
+			detail: 'Office: The computer with this printer has been off for more than a day.',
+			action: 'Print on another printer'
+		},
+		{
+			item: {
+				kind: 'fax_printer_left',
+				severity: 'warning',
+				count: 2,
+				href: '/supervisor/calls/faxes?tab=boxes&edit=3',
+				details: { printer: 'Office', computer: 'Front desk' }
+			},
+			title: 'Office prints no more faxes',
+			detail: 'The account signed in on Front desk was deleted. Choose another printer for its fax boxes.',
+			action: 'Choose another printer'
+		},
+		{
+			item: {
 				kind: 'fax_archive_failed',
 				severity: 'warning',
 				count: 2,
@@ -721,6 +745,19 @@ describe('attentionCopy describes each condition', () => {
 			title: 'Some browser calls have no sound',
 			detail: 'The audio ports 10000 to 12000 include port 10080, which browsers never send to.',
 			action: 'Change the audio ports'
+		},
+		{
+			item: {
+				kind: 'line_addresses_cut',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/lines',
+				details: { names: 'Main line, Backup line' }
+			},
+			title: "Calls use only some of the providers' addresses",
+			detail:
+				'The host names of these lines lead to more addresses than the phone system takes, so calls go out to only some of them: Main line, Backup line. Enter a host name with fewer addresses, or the address itself.',
+			action: 'Open lines'
 		},
 		{
 			item: {

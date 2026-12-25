@@ -375,7 +375,13 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			return {
 				title: tn('home.att_fax_printer_title_one', 'home.att_fax_printer_title_other', item.count),
 				detail: d.reason ? `${d.printer}: ${t(`fax.print.reason.${d.reason}`)}` : (d.printer ?? ''),
-				actionLabel: t('home.att_fax_archive_action')
+				actionLabel: item.href.includes('?fax=') ? t('fax.print.elsewhere') : t('home.att_fax_archive_action')
+			};
+		case 'fax_printer_left':
+			return {
+				title: t('home.att_fax_printer_left_title', { printer: d.printer ?? '' }),
+				detail: t('home.att_fax_printer_left_detail', { computer: d.computer ?? '' }),
+				actionLabel: t('home.att_fax_printer_left_action')
 			};
 		case 'recording_archive_failed':
 			return {
@@ -616,6 +622,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 					d.problem === 'external_unresolved' ? t('home.att_nat_unresolved_title') : t('home.att_nat_title'),
 				detail: natProblemText(d.problem ?? '', d),
 				actionLabel: t('home.att_nat_action')
+			};
+		case 'line_addresses_cut':
+			return {
+				title: t('home.att_line_addresses_title'),
+				detail: t('home.att_line_addresses_detail', { names: d.names ?? '' }),
+				actionLabel: t('home.att_lines_action')
 			};
 		case 'plain_http_open':
 			return {

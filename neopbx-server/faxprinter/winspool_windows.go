@@ -120,7 +120,7 @@ func (p *spoolPrinter) Jobs() ([]SpoolJob, error) {
 			submitted = time.Date(int(stamp.Year), time.Month(stamp.Month), int(stamp.Day), int(stamp.Hour), int(stamp.Minute), int(stamp.Second), int(stamp.Milliseconds)*int(time.Millisecond), time.UTC)
 		}
 		out = append(out, SpoolJob{ID: j.JobID, Submitted: submitted, Document: windows.UTF16PtrToString(j.Document), User: windows.UTF16PtrToString(j.UserName),
-			Status: j.Status, StartTime: j.StartTime, UntilTime: j.UntilTime, Position: j.Position, Pages: j.TotalPages, Size: j.Size})
+			Status: j.Status, StartTime: j.StartTime, UntilTime: j.UntilTime, Position: j.Position, Pages: j.TotalPages, Printed: j.PagesPrinted, Size: j.Size})
 	}
 	return out, nil
 }

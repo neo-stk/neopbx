@@ -378,7 +378,9 @@ How to cut a release:
    neither is main's run: a merge leaves out the native engine on macOS and iOS and the car and
    telecom packages on iOS, which run here and at night only. When main moved on after the run, merge
    it into the branch and run everything again. `desktop-calls` can fail by chance (#785): read its
-   log, then start that job again.
+   log, then start that job again. "docker install from start to end" stops in its first seconds when
+   GitHub's runner holds port 443 or 80 itself: start it again too, since only this run and the night
+   insist on those ports.
 3. Merge nothing else until the tag is pushed. Merge the pull request that runs
    `go -C neopbx-server run ./cmd/repotool bump-version --set X.Y.Z` (or `X.Y.Z-rc.N` for a
    pre-release; `--release` in place of `--set X.Y.Z` takes the next feature release) and fills the

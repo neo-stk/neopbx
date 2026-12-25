@@ -1913,6 +1913,17 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Rendszerbeállítások megnyitása';
 
   @override
+  String get desktopPaperFailed => 'A számítógép nyomtatói nem olvashatók.';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return 'Egy rendszergazda eltávolította: $printers. Kapcsold ki, majd be ezt, hogy újra elérhetők legyenek.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'A fogadott faxok nyomtatása ennek a számítógépnek a nyomtatóin';
+
+  @override
   String get desktopPasskeyNone => 'Ezen a számítógépen nem található hozzáférési kulcs ehhez a telefonrendszerhez.';
 
   @override

@@ -8,6 +8,8 @@
 //     kept in the system's secret store
 //   - A second start of the app with a tel: link hands it to the running
 //     one and ends; the running one asks before it calls
+//   - A call offers UDP ports only, so that Windows Firewall has nothing to
+//     ask about
 //   - The app's WebRTC (libwebrtc of flutter_webrtc) opens the microphone and
 //     carries its audio from one peer connection to another over ICE and
 //     DTLS-SRTP, as in a call. A runner without an audio input device says
@@ -508,8 +510,20 @@ void main() {
     // stopped by then, for new credentials (#1352).
     await pumpWhileWaiting(tester, container.read(mobileCallServiceProvider).dispose());
 
-    // 5. Microphone audio from one peer connection to another.
     const engine = FlutterWebRtcMediaEngine();
+
+    // 5. A call opens UDP ports only: listening on TCP makes Windows Firewall
+    // ask in the middle of it (#3111). Linux asks nobody and offers both.
+    if (!Platform.isLinux) {
+      final pc = await pumpWhileWaiting(tester, engine.createPeerConnection(iceServers: const []));
+      await pumpWhileWaiting(tester, pc.addAudioTransceiver());
+      final sdp = await pumpWhileWaiting(tester, pc.createOffer());
+      final offered = RegExp(r'^a=candidate:\S+ \d+ (\w+) .*$', multiLine: true).allMatches(sdp);
+      await pc.close();
+      expect(offered.map((c) => c[1]!.toLowerCase()).toSet(), {'udp'});
+    }
+
+    // 6. Microphone audio from one peer connection to another.
     ce.LocalAudioTrack mic;
     try {
       mic = await pumpWhileWaiting(tester, engine.openMicrophone(const ce.AudioCaptureConfig()));

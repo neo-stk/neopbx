@@ -11,10 +11,11 @@ import (
 
 // spanWord is what Asterisk keeps of one recording, in a global variable of
 // its own: what its row says from the start and, once its stop was asked for,
-// where its file ends. It is written in the step that starts or ends the
+// where its file ends, and then when Asterisk ended it (keepOver). It is written in the step that starts or ends the
 // recording, as word is, and the row follows beside the step, so no call waits
 // for a disk (#2897). The next server reads it for a recording whose row does
-// not say it ended, or that has none. It goes once the row has the end.
+// not say it ended, or that has none. It goes once the row has the end, and of a file that is
+// cut once that is made.
 type spanWord struct {
 	Start started `json:"start"`
 	End   *ended  `json:"end,omitempty"`
@@ -53,6 +54,9 @@ func parseSpan(v, id string) *spanWord {
 	w := &spanWord{}
 	if json.Unmarshal([]byte(v), w) != nil || w.Start.ID != id || w.End != nil && w.End.ID != id {
 		return nil
+	}
+	if w.End != nil {
+		w.End.left = true
 	}
 	return w
 }

@@ -1910,6 +1910,17 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Avaa järjestelmäasetukset';
 
   @override
+  String get desktopPaperFailed => 'Tämän tietokoneen tulostimia ei voi lukea.';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return 'Ylläpitäjä poisti: $printers. Kytke tämä pois ja takaisin päälle, niin ne ovat taas tarjolla.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'Tulosta vastaanotetut faksit tämän tietokoneen tulostimilla';
+
+  @override
   String get desktopPasskeyNone => 'Tältä tietokoneelta ei löytynyt pääsyavainta tähän puhelinjärjestelmään.';
 
   @override

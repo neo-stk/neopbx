@@ -211,7 +211,8 @@ The names the call engine relies on (decision P8):
   /32 (IPv6), `localhost`, and any network that holds the address of Asterisk's HTTP server: the
   server proxies the web callers' WebSocket from there. Host names are resolved when a trunk is
   saved and again before every apply. At the save, a name with one of those addresses is refused
-  (`trunk_host_is_local`). At an apply, the trunk is left out (no endpoint, registration, DIDs,
+  (`trunk_host_is_local`). A host in a short form of an IPv4 address, such as `10.1` for 10.0.0.1, is
+  refused too (`trunk_host_short`, `bridge_host_short`); a line that had one before keeps it. At an apply, the trunk is left out (no endpoint, registration, DIDs,
   emergency hop or inbound fallback number) and everything else applies; the line shows as down
   with the reason `host_is_local` ([lines.md](lines.md)) and comes back at the first apply that
   finds the name right again. A name without an answer within three seconds passes: the line is
@@ -235,7 +236,9 @@ The names the call engine relies on (decision P8):
   soon as they resolve. A server the provider took out of its records gets no more requests from
   then on. A line that Asterisk holds for unreachable when its addresses change is asked again at
   once instead of at its next check, up to a minute later (#3024). The file has at most 20,000
-  lines; an apply that would write more fails, and Asterisk keeps the names it has. Asterisk follows its own SRV order and fails over to the next server as
+  lines. When the names lead to more, those with the most addresses get fewer, the first servers of
+  their records before the others, and the log and Admin Home (`line_addresses_cut`) name the lines;
+  their calls still come in from all addresses (#3031). Asterisk follows its own SRV order and fails over to the next server as
   before. Asterisk no longer asks for a line's NAPTR records, so a line's IP version never differs
   from where its calls go (#2998). An older Asterisk image ignores the file and resolves the names
   itself as before.

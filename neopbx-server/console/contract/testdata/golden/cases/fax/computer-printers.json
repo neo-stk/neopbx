@@ -1,0 +1,104 @@
+{
+ "id": "fax/computer-printers",
+ "request": {
+  "method": "GET",
+  "path": "/api/fax/printers"
+ },
+ "answers": [
+  {
+   "roles": [
+    "manager"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.items[*].seen_at"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "address": "",
+        "boxes": 0,
+        "computer": "Front desk",
+        "copies": 1,
+        "created_at": "<time>",
+        "department_id": null,
+        "id": "<id>",
+        "model": "HP LaserJet",
+        "name": "HP Office",
+        "password_set": false,
+        "problem": "",
+        "problem_since": null,
+        "problem_text": "",
+        "seen_at": "<volatile>",
+        "two_sided": false,
+        "updated_at": "<time>",
+        "username": "",
+        "waiting": 0
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 1
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.items[*].seen_at"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [],
+      "limit": 50,
+      "offset": 0,
+      "total": 0
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

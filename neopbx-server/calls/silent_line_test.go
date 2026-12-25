@@ -25,6 +25,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	neopbx "github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
 
@@ -330,10 +331,18 @@ func TestALineThatIsGoneEndsNoEmergencyCall(t *testing.T) {
 // With the server down the failsafe marks a call that may be the emergency
 // service calling back, so its line is never asked: within the hour after an
 // emergency call, of the server's or its own, also while that is up and after
-// Asterisk forgot its variables, and no other call (#2976).
+// Asterisk forgot its variables, and no other call (#2976, #3018).
 func TestTheFailsafeKnowsACallThatMayBeACallBack(t *testing.T) {
 	t.Parallel()
-	pbx := calls.Start(t, silenceSetup())
+	setup := silenceSetup()
+	was := setup.Engine
+	setup.Engine = func(p *calls.PBX, cfg *engine.Config) {
+		if was != nil {
+			was(p, cfg)
+		}
+		cfg.KeepEmergencyAt = neopbx.KeepEmergencyAt(cliControl{ast: p.Asterisk})
+	}
+	pbx := calls.Start(t, setup)
 	ctx := pbx.WaitRegistered()
 	cli := func(command string) string {
 		t.Helper()
@@ -369,6 +378,8 @@ func TestTheFailsafeKnowsACallThatMayBeACallBack(t *testing.T) {
 	pbx.StopEngine()
 	marked("after an emergency call the server placed", true)
 	cli("dialplan set global " + astconf.EmergencyAtVar + " " + ago(time.Hour+time.Minute))
+	marked("after it, when Asterisk started again since", true)
+	cli("database put neopbx-failsafe server-emergency " + ago(time.Hour+time.Minute))
 	marked("an hour after it", false)
 
 	help, err = pbx.Phone("a1").Dial(ctx, "112")

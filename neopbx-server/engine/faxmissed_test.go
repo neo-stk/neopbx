@@ -194,13 +194,13 @@ func TestAnUnansweredCallWithoutAnnouncementsHearsTheCongestionTone(t *testing.T
 // in silence while the caller hears the congestion tone (#1462).
 func TestNoLegStaysUpWhileARefusedCallerHearsTheTone(t *testing.T) {
 	h := newFaxHarness(t, listenDID)
-	h.restart(func(c *Config) { c.CommandTimeout = 50 * time.Millisecond })
+	h.restart(func(c *Config) { c.CommandTimeout = 5 * time.Millisecond })
 	h.a2.SetOnline(false)
-	h.ast.Stall("create bridge", 1)
+	h.ast.Stall("create bridge", 1000)
 	h.carrierA.CallIn("03023125001", asterisk.Party{Number: "03023125950"}, nil)
 	h.settle()
 	h.a1.Answer()
-	h.settle()
+	h.advance(connectFor + 2*time.Second)
 	if !strings.Contains(strings.Join(h.ast.Actions(), "\n"), "tone:congestion") {
 		t.Fatalf("the failed call does not sound: %v", h.ast.Actions())
 	}
@@ -214,6 +214,6 @@ func TestNoLegStaysUpWhileARefusedCallerHearsTheTone(t *testing.T) {
 	if rec := h.call("c1"); rec.Outcome != OutcomeFailed {
 		t.Fatalf("record %+v", rec)
 	}
-	h.advance(leftGrace)
+	h.advance(2 * lateBridgeFor)
 	h.assertClean()
 }

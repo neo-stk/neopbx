@@ -55349,7 +55349,7 @@
           "fax"
         ],
         "summary": "Print a fax",
-        "description": "Prints a received or sent fax on its box's printer. Who may read the fax may print it. One that waits for the printer or is being printed is not printed twice. 409 `fax_no_printer` when the box has none, `fax_not_printable` for a fax without pages.",
+        "description": "Prints a received or sent fax on its box's printer. Who may read the fax may print it. One that waits for the printer or is being printed is not printed twice. `printer_id` prints it on another printer the box may use, for who may edit the box: one that waits moves there, and one on a computer that has been off for more than a day is printed there again, since nobody knows whether it came out; that computer drops it when it comes back. 404 `fax_printer_not_found`, 409 `fax_still_printing` while another printer than `printer_id` has the fax, `fax_no_printer` when the box has none, `fax_not_printable` for a fax without pages, 422 `fax_printer_other_department`.",
         "security": [
           {
             "session": []
@@ -55369,6 +55369,23 @@
             "description": "The record's id."
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "printer_id": {
+                    "type": "string",
+                    "description": "Another printer than the box's."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Done.",
@@ -55393,6 +55410,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
           "401": {
             "$ref": "#/components/responses/SignInRequired"
           },
@@ -55403,6 +55423,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -57440,6 +57463,329 @@
         }
       }
     },
+    "/api/fax/computers/{computer}": {
+      "put": {
+        "operationId": "reportFaxComputer",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Offer a computer's printers and get the faxes to print",
+        "description": "For the desktop app of a computer that reaches printers the server does not. The body names the computer's printers and how far the jobs are that it holds; printers that are new appear among the printers for faxes, ones that are gone leave it unless a box prints on them. The answer lists the faxes to print, at most one for each printer. A job stays in the answer until the computer reports it, so the app writes a job down before the computer's print system gets it and prints none twice. `drop` names jobs the computer has that are not to be printed any more, because the fax was deleted or is printed elsewhere, and `refused` the printers an administrator deleted: they are offered again after DELETE of the computer. Each account has printers of its own at a computer: those of a deleted account stay with their boxes until somebody picks others, and no other account takes them over. Needs server.config or fax.edit, and in multi-company mode the printers of someone without server.config are for their department only. 422 `fax_computer_invalid`. The live message `fax.print_waiting` says when to ask again; without it once a minute, or the printers count as off after three minutes.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "computer",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "description": "The app's own id of the computer."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "printers",
+                  "jobs"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "The computer's name, up to 80 characters."
+                  },
+                  "printers": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "label",
+                        "model"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "description": "The printer's name in the computer's system."
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "What people see."
+                        },
+                        "model": {
+                          "type": "string",
+                          "description": "Its make and model or driver; may be empty."
+                        }
+                      }
+                    }
+                  },
+                  "jobs": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "state",
+                        "reason"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "The job's id."
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "printing",
+                            "printed",
+                            "failed",
+                            "unsure"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "",
+                            "unreachable",
+                            "no_paper",
+                            "jam",
+                            "no_toner",
+                            "open",
+                            "stopped",
+                            "busy",
+                            "format",
+                            "gave_up",
+                            "cancelled_there",
+                            "no_document",
+                            "missing"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "held": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The jobs in the app's list without an end, also those it does not follow now."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "jobs",
+                        "drop",
+                        "refused"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "jobs": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/FaxComputerJob"
+                          }
+                        },
+                        "drop": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Jobs the computer has to take back."
+                        },
+                        "refused": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Printers an administrator deleted, by the names people see."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeFaxComputer",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Stop offering a computer's printers",
+        "description": "Takes the printers the signed-in account offers from this computer out of the list. Their boxes print no more. Printers an administrator had deleted may be offered again.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "computer",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "description": "The app's own id of the computer."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/fax/computers/{computer}/jobs/{job}/document": {
+      "get": {
+        "operationId": "getFaxComputerDocument",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Get the document of a job",
+        "description": "The fax as PDF, for the computer that got the job, while its account may serve the fax's box and only until it reported its end. 404 `fax_computer_not_found` otherwise.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "computer",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "description": "The app's own id of the computer."
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The job's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/fax/settings": {
       "get": {
         "operationId": "getFaxSettings",
@@ -57521,25 +57867,12 @@
                     "type": "boolean",
                     "description": "Error correction for faxes in and out."
                   },
-                  "min_rate_bps": {
-                    "type": "integer",
-                    "enum": [
-                      2400,
-                      4800,
-                      7200,
-                      9600,
-                      12000,
-                      14400
-                    ]
-                  },
                   "max_rate_bps": {
                     "type": "integer",
+                    "description": "The top speed of a fax in bit/s.",
                     "enum": [
-                      2400,
                       4800,
-                      7200,
                       9600,
-                      12000,
                       14400
                     ]
                   },
@@ -72005,7 +72338,7 @@
         }
       },
       "RateLimited": {
-        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, avatar_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), device_add_limited when it added its devices of the hour, and lookup_search_limited when the person searched every lookup provider too often. The code rate_limited comes with limited_by: address when the limit counts the requests of one network address, which other people may share, and person when it counts those of the signed-in person.",
+        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, mail_test_rate_limited, avatar_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), device_add_limited when it added its devices of the hour, and lookup_search_limited when the person searched every lookup provider too often. The code rate_limited comes with limited_by: address when the limit counts the requests of one network address, which other people may share, and person when it counts those of the signed-in person.",
         "headers": {
           "Retry-After": {
             "description": "Seconds until a request may be sent again.",
@@ -87239,6 +87572,7 @@
               "directory_accounts_unchecked",
               "rtp_blocked_port",
               "nat_address",
+              "line_addresses_cut",
               "rtp_too_small",
               "music_unreadable",
               "sound_packs_missing",
@@ -87278,6 +87612,7 @@
               "voicemail_archive_failed",
               "fax_archive_failed",
               "fax_printer_stopped",
+              "fax_printer_left",
               "recording_archive_failed",
               "recordings_not_archived",
               "recordings_not_deleted",
@@ -96665,6 +97000,8 @@
           "problem_text",
           "problem_since",
           "waiting",
+          "computer",
+          "seen_at",
           "boxes",
           "created_at",
           "updated_at"
@@ -96721,6 +97058,9 @@
               "login_plain",
               "certificate",
               "not_a_printer",
+              "computer_off",
+              "computer_gone",
+              "missing",
               "format"
             ],
             "description": "Why it does not print now; empty for nothing."
@@ -96736,6 +97076,18 @@
             ],
             "format": "date-time",
             "description": "Since when; null without a problem."
+          },
+          "computer": {
+            "type": "string",
+            "description": "The computer whose desktop app prints on it; empty for a printer the server reaches itself."
+          },
+          "seen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The app's last report; null for a printer the server reaches itself."
           },
           "waiting": {
             "type": "integer",
@@ -96757,6 +97109,32 @@
           }
         },
         "description": "A network printer for faxes (IPP or IPPS)."
+      },
+      "FaxComputerJob": {
+        "type": "object",
+        "required": [
+          "id",
+          "printer",
+          "two_sided",
+          "copies"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "printer": {
+            "type": "string",
+            "description": "The printer's name in the computer's system."
+          },
+          "two_sided": {
+            "type": "boolean"
+          },
+          "copies": {
+            "type": "integer"
+          }
+        },
+        "description": "A fax for a computer to print."
       },
       "FaxPrinterPage": {
         "allOf": [
@@ -96832,6 +97210,9 @@
               "login_plain",
               "certificate",
               "not_a_printer",
+              "computer_off",
+              "computer_gone",
+              "missing",
               "format",
               "gave_up",
               "cancelled_there"
@@ -96896,6 +97277,9 @@
               "login_plain",
               "certificate",
               "not_a_printer",
+              "computer_off",
+              "computer_gone",
+              "missing",
               "format",
               "gave_up",
               "cancelled_there",
@@ -96925,6 +97309,10 @@
             ],
             "format": "date-time",
             "description": "When it ended; null before."
+          },
+          "elsewhere": {
+            "type": "boolean",
+            "description": "Whether the request may print it on another printer now (`printer_id` of POST /api/faxes/{id}/print): the computer that has it has been off for more than a day, and nobody knows whether it came out. Left out when not."
           }
         },
         "description": "The newest print of a fax."
@@ -97688,7 +98076,6 @@
         "type": "object",
         "required": [
           "ecm",
-          "min_rate_bps",
           "max_rate_bps",
           "t38",
           "adapter_t38",
@@ -97717,25 +98104,12 @@
             "type": "boolean",
             "description": "Error correction for faxes in and out."
           },
-          "min_rate_bps": {
-            "type": "integer",
-            "enum": [
-              2400,
-              4800,
-              7200,
-              9600,
-              12000,
-              14400
-            ]
-          },
           "max_rate_bps": {
             "type": "integer",
+            "description": "The top speed of a fax in bit/s.",
             "enum": [
-              2400,
               4800,
-              7200,
               9600,
-              12000,
               14400
             ]
           },

@@ -231,6 +231,9 @@ func (c *Call) WaitWithMusic(class string) error {
 			_, err := p.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeHolding, Name: "wait " + c.ID})
 			return err
 		}); err != nil {
+			if unanswered(err) {
+				c.e.lateBridge(id)
+			}
 			return err
 		}
 		c.holdBridge, c.holdBridgeAlive = id, true

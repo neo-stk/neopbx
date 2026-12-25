@@ -381,6 +381,29 @@ func (s *Service) noteLinesWithoutAddress(ids []string) {
 	}
 }
 
+// noteLinesCut keeps the lines whose calls go to only some of the addresses
+// their host names lead to (astconf.LinesCut).
+func (s *Service) noteLinesCut(ids []string) {
+	was := s.linesCut.Swap(&ids)
+	switch {
+	case len(ids) > 0 && (was == nil || !slices.Equal(*was, ids)):
+		logging.Logf("pbx", "WARN: the lines' host names lead to more addresses than Asterisk takes: lines %v go to only some of theirs", ids)
+	case len(ids) == 0 && was != nil && len(*was) > 0:
+		logging.Logf("pbx", "Lines %v go to all addresses of their host names again", *was)
+	}
+}
+
+// LinesCut are the lines of noteLinesCut.
+func (s *Service) LinesCut() []string {
+	if s == nil {
+		return nil
+	}
+	if ids := s.linesCut.Load(); ids != nil {
+		return *ids
+	}
+	return nil
+}
+
 // addressRouting takes calls out, except emergency calls, off the lines
 // without an address to name (noteLinesWithoutAddress): the provider would
 // send their sound to a private address. A call that comes in still rings.

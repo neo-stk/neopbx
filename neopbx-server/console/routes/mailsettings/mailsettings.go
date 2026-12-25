@@ -36,7 +36,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	// (signinsettings, decisions P148 and P151b)
 	d.Router.Put("/api/settings/mail", h.save, d.RequirePermission("server.config"), a.StepUpForSessions,
 		signinsettings.ChangesPart(d, a, signinsettings.AreaMail))
-	d.Router.Post("/api/settings/mail/test", h.test, d.RequirePermission("server.config"), d.Limits.PasswordChange.Middleware,
+	d.Router.Post("/api/settings/mail/test", h.test, d.RequirePermission("server.config"), d.Limits.MailTest.Middleware,
 		signinsettings.Tests(signinsettings.AreaMail))
 	d.Router.Get("/api/settings/mail/outbox", h.outbox, d.RequirePermission("server.config"))
 }

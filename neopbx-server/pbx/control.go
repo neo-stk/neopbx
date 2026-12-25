@@ -12,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 )
 
 // Controller runs commands on Asterisk's remote console.
@@ -66,6 +68,18 @@ func (c Control) Command(ctx context.Context, command string) (string, error) {
 		return string(out), fmt.Errorf("control socket %s: %w", c.Path, err)
 	}
 	return string(out), nil
+}
+
+// KeepEmergencyAt writes engine.Config.KeepEmergencyAt's entry. ARI may not
+// write to Asterisk's database.
+func KeepEmergencyAt(c Controller) func(ctx context.Context, at time.Time) error {
+	return func(ctx context.Context, at time.Time) error {
+		out, err := c.Command(ctx, fmt.Sprintf("database put %s %s %d", astconf.EmergencyAtFamily, astconf.EmergencyAtKey, at.Unix()))
+		if err == nil && !strings.Contains(out, "successfully") {
+			err = fmt.Errorf("asterisk: %s", strings.TrimSpace(out))
+		}
+		return err
+	}
 }
 
 // listEndpoints is the command that lists the PJSIP endpoints, one line

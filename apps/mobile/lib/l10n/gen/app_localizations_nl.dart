@@ -1917,6 +1917,17 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Systeeminstellingen openen';
 
   @override
+  String get desktopPaperFailed => 'De printers van deze computer kunnen niet worden gelezen.';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return 'Een beheerder heeft $printers verwijderd. Zet dit uit en weer aan om ze opnieuw aan te bieden.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'Ontvangen faxen afdrukken op de printers van deze computer';
+
+  @override
   String get desktopPasskeyNone => 'Er is op deze computer geen toegangssleutel voor deze telefooncentrale gevonden.';
 
   @override

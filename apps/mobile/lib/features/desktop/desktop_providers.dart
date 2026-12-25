@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Rect;
@@ -46,6 +47,7 @@ class DesktopSettings {
     this.faxBackground = true,
     this.faxAtSignIn = true,
     this.faxPreviewReady = true,
+    this.paperPrinters = const {},
     this.startAtSignIn = false,
     this.edge = DockEdge.right,
     this.askBeforeStripCall = false,
@@ -76,6 +78,10 @@ class DesktopSettings {
   /// it holds about 100 MB while the printer runs (on by default).
   final bool faxPreviewReady;
 
+  /// The phone systems, each with the account there (PaperServer.key), whose faxes this computer's printers
+  /// print. Another one, or another person who signs in, offers nothing until they turn it on themselves.
+  final Set<String> paperPrinters;
+
   /// The app starts hidden when the person signs in to the computer.
   final bool startAtSignIn;
 
@@ -105,6 +111,7 @@ class DesktopSettings {
     bool? faxBackground,
     bool? faxAtSignIn,
     bool? faxPreviewReady,
+    Set<String>? paperPrinters,
     bool? startAtSignIn,
     DockEdge? edge,
     bool? askBeforeStripCall,
@@ -118,6 +125,7 @@ class DesktopSettings {
     faxBackground: faxBackground ?? this.faxBackground,
     faxAtSignIn: faxAtSignIn ?? this.faxAtSignIn,
     faxPreviewReady: faxPreviewReady ?? this.faxPreviewReady,
+    paperPrinters: paperPrinters ?? this.paperPrinters,
     startAtSignIn: startAtSignIn ?? this.startAtSignIn,
     edge: edge ?? this.edge,
     askBeforeStripCall: askBeforeStripCall ?? this.askBeforeStripCall,
@@ -133,6 +141,7 @@ const _faxPrinterKey = 'desktop.fax_printer';
 const _faxBackgroundKey = 'desktop.fax_background';
 const _faxUsedKey = 'desktop.fax_used';
 const _faxPreviewReadyKey = 'desktop.fax_preview_ready';
+const _paperPrintersKey = 'desktop.paper_printers';
 const _edgeKey = 'desktop.strip_edge';
 const _askKey = 'desktop.strip_ask_before_call';
 const _widthKey = 'desktop.column_width';
@@ -169,6 +178,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     final faxPrinter = await prefs.getString(_faxPrinterKey) != 'false';
     final faxBackground = await prefs.getString(_faxBackgroundKey) != 'false';
     final faxPreviewReady = await prefs.getString(_faxPreviewReadyKey) != 'false';
+    final paperPrinters = {...LineSplitter.split(await prefs.getString(_paperPrintersKey) ?? '')}..remove('');
     // Somebody who comes from 1.0.0 has the entry already and keeps it
     final faxUsed =
         defaultTargetPlatform != TargetPlatform.windows ||
@@ -232,6 +242,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
       faxBackground: faxBackground,
       faxAtSignIn: faxUsed || policy.faxPrinter == true,
       faxPreviewReady: faxPreviewReady,
+      paperPrinters: paperPrinters,
       startAtSignIn: start,
       edge: edge,
       askBeforeStripCall: ask,
@@ -311,6 +322,14 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     final current = await future;
     await ref.read(preferencesProvider).setString(_faxPreviewReadyKey, '$on');
     state = AsyncData(current.copyWith(faxPreviewReady: on));
+  }
+
+  Future<void> setPaperPrinters(String key, {required bool on}) async {
+    final current = await future;
+    final next = {...current.paperPrinters}..remove(key);
+    if (on) next.add(key);
+    await ref.read(preferencesProvider).setString(_paperPrintersKey, next.join('\n'));
+    state = AsyncData(current.copyWith(paperPrinters: next));
   }
 
   Future<void> setEdge(DockEdge edge) async {

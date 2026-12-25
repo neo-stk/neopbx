@@ -517,6 +517,27 @@ func TestRestartedEngineWaitsForAnAnswerAboutACall(t *testing.T) {
 	}
 }
 
+// Asterisk says of neither channel whether it is an emergency call's, nor which
+// call it is part of: the call goes on and is the engine's once it does (#3028).
+func TestRestartedEngineTakesACallAsteriskSaidNothingAbout(t *testing.T) {
+	for _, reads := range []int{1, 5} {
+		s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
+			s.cfg.CommandTimeout = 20 * time.Millisecond
+			s.ast.Stall("get global variable", 5) // the marker, both snapshots, the index
+			for _, id := range chans {
+				s.ast.FailVariableReads(id, reads)
+			}
+		})
+		s.advance(2 * time.Minute)
+		if live := s.liveCalls(); len(live) != 1 || live[0].ID != "c1" || live[0].State != CallTalking || !s.a1.TalksTo(s.b1) {
+			t.Fatalf("live calls %+v: %v", live, s.ast.Leftovers())
+		}
+		s.a1.HangUp()
+		s.settle()
+		s.assertClean()
+	}
+}
+
 // A call that ended while Asterisk was silent about it leaves nobody behind
 // (#3022).
 func TestACallInDoubtThatEndedLeavesNobody(t *testing.T) {

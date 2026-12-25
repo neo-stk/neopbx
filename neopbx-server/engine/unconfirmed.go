@@ -345,6 +345,39 @@ func (e *Engine) lateChannel(id asterisk.ChannelID, kind string) {
 	})
 }
 
+// lateBridgeFor is how long Asterisk has to say that it knows no such bridge
+// before the engine believes that it will not make it any more. An Asterisk that
+// answers again carries out what it was asked before within moments.
+const lateBridgeFor = 15 * time.Second
+
+// lateBridge removes a bridge nobody needs any more, whenever Asterisk makes it:
+// it did not answer the request in time (#3026). An empty bridge is in no list of
+// the application, so the orphan check does not find it.
+func (e *Engine) lateBridge(id asterisk.BridgeID) {
+	pause, unknown := giveUpFirst, time.Time{}
+	var look func()
+	look = func() {
+		e.beside(func(ctx context.Context, p asterisk.Port) error {
+			return p.DestroyBridge(ctx, id)
+		}, func(err error) {
+			switch {
+			case err == nil:
+				e.log.Warn("removed a bridge that came after it was given up", "bridge", id)
+				return
+			case !errors.Is(err, asterisk.ErrNotFound):
+				unknown = time.Time{}
+			case unknown.IsZero():
+				unknown = e.now()
+			case e.now().Sub(unknown) >= lateBridgeFor:
+				return
+			}
+			e.after(pause, look)
+			pause = min(2*pause, giveUpLast)
+		})
+	}
+	look()
+}
+
 // GiveUpRecording has the engine stop and remove a recording a companion asked
 // for and that had not begun when it ended it, should it still begin. of is the
 // channel it records, "" for the call's bridge.

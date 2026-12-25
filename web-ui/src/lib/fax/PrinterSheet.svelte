@@ -40,6 +40,8 @@
 
 	let { printer, onclose, onsaved }: Props = $props();
 	const editing = untrack(() => printer);
+	/** A computer's printer has no address and no login here */
+	const onComputer = !!editing?.computer;
 
 	const form = createForm({
 		initial: {
@@ -52,7 +54,7 @@
 			copies: editing?.copies ?? 1
 		},
 		validate: (v) => ({
-			address: v.address.trim() ? undefined : t('api_errors.fax_printer_address_invalid'),
+			address: onComputer || v.address.trim() ? undefined : t('api_errors.fax_printer_address_invalid'),
 			copies:
 				Number.isInteger(Number(v.copies)) && Number(v.copies) >= 1 && Number(v.copies) <= 10
 					? undefined
@@ -68,6 +70,10 @@
 				copies: Number(v.copies)
 			};
 			if (v.password) body.password = v.password;
+			if (onComputer) {
+				delete body.address;
+				delete body.username;
+			}
 			if (editing && !body.name) delete body.name;
 			try {
 				onsaved(await withStepUp(() => (editing ? updatePrinter(editing.id, body) : createPrinter(body))));
@@ -115,6 +121,66 @@
 	}
 </script>
 
+{#snippet fields()}
+	<div class="more">
+		<Field label={t('fax.box_name')} width="medium">
+			{#snippet children(f)}<Input
+					{...f}
+					class="fax-printer-name"
+					maxlength={80}
+					placeholder={editing?.model ?? ''}
+					bind:value={form.values.name}
+				/>{/snippet}
+		</Field>
+		{#if departments.length > 1}
+			<Field label={t('fax.box_department')} width="medium">
+				{#snippet children(f)}<Select
+						{...f}
+						options={departmentOptions}
+						bind:value={form.values.department_id}
+					/>{/snippet}
+			</Field>
+		{/if}
+		<Switch label={t('settings.fax.printer_two_sided')} bind:checked={form.values.two_sided} />
+		<Field label={t('settings.fax.printer_copies')} error={form.errors.copies} width="short">
+			{#snippet children(f)}<Input
+					{...f}
+					type="number"
+					min={1}
+					max={10}
+					bind:value={form.values.copies}
+				/>{/snippet}
+		</Field>
+		{#if !onComputer}
+			<Field
+				label={t('settings.fax.mail_username')}
+				hint={t('settings.fax.printer_login_hint')}
+				width="medium"
+			>
+				{#snippet children(f)}<Input
+						{...f}
+						autocomplete="off"
+						spellcheck={false}
+						bind:value={form.values.username}
+					/>{/snippet}
+			</Field>
+			<Field
+				label={t('settings.fax.mail_password')}
+				hint={editing?.password_set ? t('settings.fax.mail_password_stored') : undefined}
+				error={form.errors.password}
+				width="medium"
+			>
+				{#snippet children(f)}<Input
+						{...f}
+						type="password"
+						autocomplete="new-password"
+						bind:value={form.values.password}
+					/>{/snippet}
+			</Field>
+		{/if}
+	</div>
+{/snippet}
+
 <Sheet
 	class="fax-printer-sheet"
 	title={editing ? t('fax.box_title_edit', { name: editing.name }) : t('settings.fax.printers_add')}
@@ -146,75 +212,27 @@
 			{/if}
 		{/if}
 
-		<Field label={t('settings.fax.printer_address')} error={form.errors.address} required>
-			{#snippet children(f)}<Input
-					{...f}
-					class="fax-printer-address mono"
-					autocomplete="off"
-					spellcheck={false}
-					placeholder={t('settings.fax.printer_address_example')}
-					data-autofocus
-					bind:value={form.values.address}
-				/>{/snippet}
-		</Field>
+		{#if !onComputer}
+			<Field label={t('settings.fax.printer_address')} error={form.errors.address} required>
+				{#snippet children(f)}<Input
+						{...f}
+						class="fax-printer-address mono"
+						autocomplete="off"
+						spellcheck={false}
+						placeholder={t('settings.fax.printer_address_example')}
+						data-autofocus
+						bind:value={form.values.address}
+					/>{/snippet}
+			</Field>
+		{/if}
 
-		<Disclosure id="fax-printer-more" title={t('fax.box_more')} level={3} bind:open={more}>
-			<div class="more">
-				<Field label={t('fax.box_name')} width="medium">
-					{#snippet children(f)}<Input
-							{...f}
-							class="fax-printer-name"
-							maxlength={80}
-							placeholder={editing?.model ?? ''}
-							bind:value={form.values.name}
-						/>{/snippet}
-				</Field>
-				{#if departments.length > 1}
-					<Field label={t('fax.box_department')} width="medium">
-						{#snippet children(f)}<Select
-								{...f}
-								options={departmentOptions}
-								bind:value={form.values.department_id}
-							/>{/snippet}
-					</Field>
-				{/if}
-				<Switch label={t('settings.fax.printer_two_sided')} bind:checked={form.values.two_sided} />
-				<Field label={t('settings.fax.printer_copies')} error={form.errors.copies} width="short">
-					{#snippet children(f)}<Input
-							{...f}
-							type="number"
-							min={1}
-							max={10}
-							bind:value={form.values.copies}
-						/>{/snippet}
-				</Field>
-				<Field
-					label={t('settings.fax.mail_username')}
-					hint={t('settings.fax.printer_login_hint')}
-					width="medium"
-				>
-					{#snippet children(f)}<Input
-							{...f}
-							autocomplete="off"
-							spellcheck={false}
-							bind:value={form.values.username}
-						/>{/snippet}
-				</Field>
-				<Field
-					label={t('settings.fax.mail_password')}
-					hint={editing?.password_set ? t('settings.fax.mail_password_stored') : undefined}
-					error={form.errors.password}
-					width="medium"
-				>
-					{#snippet children(f)}<Input
-							{...f}
-							type="password"
-							autocomplete="new-password"
-							bind:value={form.values.password}
-						/>{/snippet}
-				</Field>
-			</div>
-		</Disclosure>
+		{#if onComputer}
+			{@render fields()}
+		{:else}
+			<Disclosure id="fax-printer-more" title={t('fax.box_more')} level={3} bind:open={more}>
+				{@render fields()}
+			</Disclosure>
+		{/if}
 	</form>
 	{#snippet footer()}
 		<Button class="sheet-footer-start" onclick={onclose}>{t('common.cancel')}</Button>

@@ -6,8 +6,12 @@
   restart. While the printer is off or out of paper, the fax waits, and the fax and Admin home say why. **Print** on
   an open fax prints it again, also in the web caller and the apps. On the command line: `neopbx fax printer-add` and
   `neopbx fax print` (#3036).
+- When the server cannot reach the printer, as from a data centre, a computer with the desktop app prints for it: turn on
+  **Print received faxes on this computer's printers** in the app's settings under Fax. While that computer is off,
+  the faxes wait, and after a day you can print them on another printer (#3036).
 
 ### Fixed
+- Windows Firewall no longer asks for permission in the middle of the first call, in both desktop apps (#3111).
 - Native install: after a rollback that was cut off, `neopbx.sh status` says where the newest database lies, until when
   it stays and how to take it back. `rollback --undo` names the command that puts in the right build of Asterisk when
   the rollback had already put back the older one (#3133).

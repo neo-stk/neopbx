@@ -411,10 +411,11 @@ func (st *snapStore) read(id asterisk.ChannelID) (string, error) {
 }
 
 // sweep removes the snapshots of channels that are there and that no call
-// took over or holds, after the adoption.
+// took over or holds, after the adoption. One that may still turn out to be an
+// ordinary call's keeps its own.
 func (st *snapStore) sweep() {
 	for id := range st.index {
-		if st.e.unknownChannel(id) {
+		if st.e.unknownChannel(id) && !st.e.unmarked[id] {
 			st.put(nil, id, "")
 		}
 	}

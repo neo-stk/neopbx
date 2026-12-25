@@ -25,7 +25,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
-	import { listDetection, listLineDetection, type Fax, type FaxBox } from '#lib/api/fax.ts';
+	import { getFax, listDetection, listLineDetection, type Fax, type FaxBox } from '#lib/api/fax.ts';
 	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import { listUsers, type User } from '#lib/api/users.ts';
 	import FaxReader from '#lib/fax/FaxReader.svelte';
@@ -95,8 +95,22 @@
 		});
 	});
 
+	/** A link to one fax, as Home has: it opens, also when it is not among the newest */
+	async function openLinked(id: string) {
+		const f = store.items.find((x) => x.id === id) ?? (await getFax(id).catch(() => null));
+		if (!f) return;
+		if (!store.items.includes(f)) store.add(f);
+		store.open(f);
+	}
+
 	onMount(() => {
-		void store.load();
+		const linked = page.url.searchParams.get('fax') ?? '';
+		const box = page.url.searchParams.get('edit') ?? '';
+		void store.load().then(() => {
+			// Home's link to a box that needs another printer opens the box
+			if (box && canEditBoxes) editing = store.boxes.find((b) => b.id === box);
+			if (/^\d+$/.test(linked)) return openLinked(linked);
+		});
 		const off = onConsoleEvents((e) => {
 			if (e.type === 'fax.changed' && e.fax && typeof e.fax === 'object')
 				void store.changed(e.fax as FaxEvent);

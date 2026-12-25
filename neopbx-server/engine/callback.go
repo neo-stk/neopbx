@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 )
 
@@ -95,7 +96,8 @@ func (e *Engine) noteEmergency(dept, trunk, shown string, at time.Time) {
 
 // tellFailsafe gives Asterisk the time of the last emergency call: with the
 // server down the failsafe takes the call back, and keeps it from ending for
-// silence (#2976).
+// silence (#2976). Asterisk's database has it too, for one that starts again while
+// the server is down (#3018): beside the loop, as an emergency call goes on.
 func (e *Engine) tellFailsafe() {
 	var last time.Time
 	for _, x := range e.emergencies {
@@ -106,10 +108,18 @@ func (e *Engine) tellFailsafe() {
 	if last.IsZero() || !e.connected {
 		return // told once connected (ConnectionRestored)
 	}
+	at := strconv.FormatInt(last.Unix(), 10)
 	ctx, cancel := e.command()
 	defer cancel()
-	if err := e.port.SetGlobalVariable(ctx, astconf.EmergencyAtVar, strconv.FormatInt(last.Unix(), 10)); err != nil {
+	if err := e.port.SetGlobalVariable(ctx, astconf.EmergencyAtVar, at); err != nil {
 		e.log.Warn("could not tell Asterisk when the last emergency call was", "err", err)
+	}
+	if keep := e.cfg.KeepEmergencyAt; keep != nil {
+		e.beside(func(ctx context.Context, _ asterisk.Port) error { return keep(ctx, last) }, func(err error) {
+			if err != nil {
+				e.log.Warn("Asterisk's database does not have when the last emergency call was", "err", err)
+			}
+		})
 	}
 }
 

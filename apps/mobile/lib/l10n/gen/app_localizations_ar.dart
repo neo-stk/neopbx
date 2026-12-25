@@ -1897,6 +1897,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopOpenSystemSettings => 'فتح إعدادات النظام';
 
   @override
+  String get desktopPaperFailed => 'تعذرت قراءة طابعات هذا الكمبيوتر.';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return 'أزال أحد المسؤولين $printers. أوقف هذا الخيار ثم شغّله لعرضها من جديد.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'طباعة الفاكسات المستلمة على طابعات هذا الكمبيوتر';
+
+  @override
   String get desktopPasskeyNone => 'لم يُعثر على مفتاح مرور لنظام الهاتف هذا على هذا الكمبيوتر.';
 
   @override

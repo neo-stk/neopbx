@@ -10,6 +10,7 @@ import '../core/platform/desktop_platform.dart';
 import '../design/design.dart';
 import '../features/desktop/desktop_link.dart';
 import '../features/desktop/desktop_providers.dart';
+import '../features/desktop/fax_printer/paper_printers.dart';
 import '../features/desktop/fax_printer/printer_controller.dart';
 import '../features/desktop/phone_link_sheet.dart';
 import '../features/desktop/policy.dart';
@@ -145,6 +146,8 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
   @override
   Widget build(BuildContext context) {
     if (isDesktopPlatform) ref.watch(faxPrinterProvider.notifier);
+    // This computer's printers print the phone system's faxes while the app runs
+    if (isDesktopPlatform) ref.watch(paperPrintersProvider.notifier);
     final mode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
     final locale = ref.watch(localeProvider).value;
     return MaterialApp.router(
@@ -167,6 +170,9 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
             statusBarColor: c.bg,
             systemNavigationBarColor: c.bg,
             systemNavigationBarDividerColor: c.line,
+            // Android 15 lays a bar of its own over the app's edge, in the
+            // colours the app was started with
+            systemNavigationBarContrastEnforced: false,
           ),
           child: AppLockGate(child: child ?? const SizedBox.shrink()),
         );

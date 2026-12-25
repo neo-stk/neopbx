@@ -2775,6 +2775,23 @@
   "@desktopOpenSystemSettings": {
     "description": "Product key mobile.desktop.open_system_settings"
   },
+  "desktopPaperFailed": "The printers of this computer cannot be read.",
+  "@desktopPaperFailed": {
+    "description": "Product key mobile.desktop.paper_failed"
+  },
+  "desktopPaperRefused": "An administrator removed {printers}. Turn this off and on to offer them again.",
+  "@desktopPaperRefused": {
+    "description": "Product key mobile.desktop.paper_refused",
+    "placeholders": {
+      "printers": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopPaperSwitch": "Print received faxes on this computer's printers",
+  "@desktopPaperSwitch": {
+    "description": "Product key mobile.desktop.paper_switch"
+  },
   "desktopPasskeyNone": "No passkey for this phone system was found on this computer.",
   "@desktopPasskeyNone": {
     "description": "Product key mobile.desktop.passkey_none"

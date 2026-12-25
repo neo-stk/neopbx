@@ -20786,8 +20786,8 @@
     },
     {
       "name": "fax print",
-      "summary": "Print a fax on its box's printer.",
-      "description": "One that waits for the printer or is being printed is not printed twice.",
+      "summary": "Print a fax on its box's printer, or on another one.",
+      "description": "One that waits for the printer or is being printed is not printed twice. With --printer a fax that waits moves there, and one on a computer that has been off for more than a day is printed there again; look first whether it came out.",
       "route": "POST /api/faxes/{id}/print",
       "args": [
         {
@@ -20795,8 +20795,18 @@
           "help": "the fax's id, from neopbx fax list"
         }
       ],
+      "flags": [
+        {
+          "name": "printer",
+          "in": "body",
+          "type": "string",
+          "help": "another printer's id, from neopbx fax printer-list",
+          "field": "printer_id"
+        }
+      ],
       "examples": [
-        "neopbx fax print 17"
+        "neopbx fax print 17",
+        "neopbx fax print 17 --printer 2"
       ]
     },
     {
@@ -21029,32 +21039,14 @@
           "help": "error correction"
         },
         {
-          "name": "min-rate",
-          "in": "body",
-          "type": "int",
-          "help": "the lowest speed in bit/s",
-          "field": "min_rate_bps",
-          "enum": [
-            "2400",
-            "4800",
-            "7200",
-            "9600",
-            "12000",
-            "14400"
-          ]
-        },
-        {
           "name": "max-rate",
           "in": "body",
           "type": "int",
           "help": "the highest speed in bit/s",
           "field": "max_rate_bps",
           "enum": [
-            "2400",
             "4800",
-            "7200",
             "9600",
-            "12000",
             "14400"
           ]
         },
@@ -25570,6 +25562,18 @@
     }
   ],
   "excluded": [
+    {
+      "route": "PUT /api/fax/computers/{computer}",
+      "reason": "For the desktop app of a computer: it reports the computer's printers and prints on them (docs/fax.md, Through a computer). Turn it on in the app; neopbx fax printer-list shows the printers and printer-remove takes one out."
+    },
+    {
+      "route": "DELETE /api/fax/computers/{computer}",
+      "reason": "For the desktop app of a computer: it reports the computer's printers and prints on them (docs/fax.md, Through a computer). Turn it on in the app; neopbx fax printer-list shows the printers and printer-remove takes one out."
+    },
+    {
+      "route": "GET /api/fax/computers/{computer}/jobs/{job}/document",
+      "reason": "For the desktop app of a computer: it reports the computer's printers and prints on them (docs/fax.md, Through a computer). Turn it on in the app; neopbx fax printer-list shows the printers and printer-remove takes one out."
+    },
     {
       "route": "PUT /api/system/ssh",
       "reason": "Switching SSH on on the VM image gives root on the machine, so an API token cannot do it: switch it on in the console (Settings, Backup and updates, Updates, SSH). neopbx ssh off switches it off."

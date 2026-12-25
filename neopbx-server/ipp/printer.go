@@ -365,3 +365,58 @@ func Find(ctx context.Context, typed, user, password string) (Address, Info, err
 	}
 	return Address{}, Info{}, worst
 }
+
+// Queue is a queue of a CUPS.
+type Queue struct {
+	Name, Info, Model, Device string
+	// Type are CUPS's printer-type bits.
+	Type int32
+}
+
+// Queues lists the queues of the CUPS at the address.
+func (c *Client) Queues(ctx context.Context) ([]Queue, error) {
+	const cupsGetPrinters = 0x4002
+	m, _, err := c.do(ctx, c.request(cupsGetPrinters, AName("requesting-user-name", c.user()),
+		AKw("requested-attributes", "printer-name", "printer-info", "printer-make-and-model", "device-uri", "printer-type")), nil)
+	if IsStatus(err, statusNotFound) {
+		return nil, nil // CUPS's answer without a queue
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []Queue
+	for _, g := range m.Groups {
+		if g.Tag != TagPrinter {
+			continue
+		}
+		one := &Message{Groups: []Group{g}}
+		get := func(n string) string { return Clean(one.Find(TagPrinter, n).Str(), 200) }
+		if q := (Queue{Name: get("printer-name"), Info: get("printer-info"), Model: Clean(get("printer-make-and-model"), 120), Device: get("device-uri"),
+			Type: ToInt32(one.Find(TagPrinter, "printer-type").First())}); q.Name != "" {
+			out = append(out, q)
+		}
+	}
+	return out, nil
+}
+
+// What is wrong with a printer, for people.
+const (
+	NoPaper = "no_paper"
+	Jam     = "jam"
+	NoToner = "no_toner"
+	Open    = "open"
+)
+
+// ReasonOf picks what a person has to look after from what a printer reports
+// (printer-state-reasons), "" for nothing of the kind.
+func ReasonOf(reasons []string) string {
+	for _, x := range []struct{ word, reason string }{
+		{"media-jam", Jam}, {"media-empty", NoPaper}, {"media-needed", NoPaper}, {"toner-empty", NoToner}, {"marker-supply-empty", NoToner},
+		{"cover-open", Open}, {"door-open", Open}, {"interlock-open", Open}, {"input-tray-missing", NoPaper},
+	} {
+		if slices.ContainsFunc(reasons, func(r string) bool { return strings.HasPrefix(r, x.word) }) {
+			return x.reason
+		}
+	}
+	return ""
+}

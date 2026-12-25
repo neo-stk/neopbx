@@ -46,13 +46,20 @@ type Printer struct {
 	ProblemSince httpx.Time `json:"problem_since"`
 	// Waiting counts the faxes that wait for it, Boxes the boxes that print on
 	// it.
-	Waiting   int        `json:"waiting"`
+	Waiting int `json:"waiting"`
+	// Computer is the computer whose desktop app prints on it, "" for a
+	// printer the server reaches itself; SeenAt is the app's last report.
+	Computer  string     `json:"computer"`
+	SeenAt    httpx.Time `json:"seen_at"`
 	Boxes     int        `json:"boxes"`
 	CreatedAt httpx.Time `json:"created_at"`
 	UpdatedAt httpx.Time `json:"updated_at"`
 
 	at     ipp.Address
 	sealed string
+
+	computerID string
+	accountID  int64
 }
 
 // MaxCopies is the most copies of a fax a printer makes.
@@ -74,6 +81,9 @@ var (
 	ErrPrinterLocalPort = problem(http.StatusUnprocessableEntity, "fax_printer_local_port")
 	ErrPrinterFormat    = problem(http.StatusUnprocessableEntity, "fax_printer_format")
 	ErrPrinterPassword  = problem(http.StatusUnprocessableEntity, "fax_printer_password_required")
+	// ErrPrinterOnComputer refuses what only a printer the server reaches
+	// itself has: an address, a login, a test page, a certificate.
+	ErrPrinterOnComputer = problem(http.StatusConflict, "fax_printer_on_computer")
 	// ErrPrinterInUse refuses giving a printer to one department while boxes
 	// of others print on it.
 	ErrPrinterInUse = problem(http.StatusConflict, "fax_printer_in_use")
@@ -81,6 +91,9 @@ var (
 	ErrPrinterOther = problem(http.StatusUnprocessableEntity, "fax_printer_other_department")
 	// ErrNoPrinter refuses printing a fax of a box without a printer.
 	ErrNoPrinter = problem(http.StatusConflict, "fax_no_printer")
+	// ErrStillPrinting refuses printing a fax on another printer while one has
+	// it.
+	ErrStillPrinting = problem(http.StatusConflict, "fax_still_printing")
 	// ErrNotPrintable refuses printing a fax without pages.
 	ErrNotPrintable = problem(http.StatusConflict, "fax_not_printable")
 )
@@ -89,23 +102,26 @@ var (
 // conditions on what is counted: the fax boxes b and the faxes f.
 func printerColumns(boxes, faxes string) string {
 	return `p.id, p.name, p.department_id, p.host, p.port, p.path, p.tls, p.plain_login, p.pin, p.username, p.password_sealed, p.model, p.two_sided,
-	p.copies, p.problem, p.problem_since, p.created_at, p.updated_at,
+	p.copies, p.problem, p.problem_since, p.created_at, p.updated_at, p.computer_id, p.computer_name, p.account_id, p.seen_at,
 	(SELECT COUNT(*) FROM fax_prints x JOIN faxes f ON f.id = x.fax_id WHERE x.printer_id = p.id AND x.state IN ('waiting', 'sending', 'printing') AND ` + faxes + `),
 	(SELECT COUNT(*) FROM fax_boxes b WHERE b.printer_id = p.id AND ` + boxes + `)`
 }
 
 func scanPrinter(s interface{ Scan(...any) error }) (Printer, error) {
 	var p Printer
-	var dept sql.NullInt64
+	var dept, account sql.NullInt64
 	var tls, plain, two int
 	err := s.Scan(&p.ID, &p.Name, &dept, &p.at.Host, &p.at.Port, &p.at.Path, &tls, &plain, &p.at.Pin, &p.Username, &p.sealed, &p.Model, &two,
-		&p.Copies, &p.Problem, &p.ProblemSince, &p.CreatedAt, &p.UpdatedAt, &p.Waiting, &p.Boxes)
+		&p.Copies, &p.Problem, &p.ProblemSince, &p.CreatedAt, &p.UpdatedAt,
+		&p.computerID, &p.Computer, &account, &p.SeenAt, &p.Waiting, &p.Boxes)
 	if dept.Valid {
 		p.DepartmentID = &dept.Int64
 	}
 	p.at.TLS, p.at.Plain, p.TwoSided = tls != 0, plain != 0, two != 0
 	p.at.User = p.Username
-	p.Address, p.PasswordSet = showAddress(p.at), p.sealed != ""
+	if p.PasswordSet, p.accountID = p.sealed != "", account.Int64; p.computerID == "" {
+		p.Address = showAddress(p.at)
+	}
 	return p, err
 }
 
@@ -212,6 +228,9 @@ const findWait = 25 * time.Second
 // writes nothing.
 func (s *Service) PreparePrinter(ctx context.Context, p Printer, in PrinterInput) (Printer, error) {
 	fresh := p.ID == 0
+	if p.computerID != "" && (in.Address != nil && *in.Address != "" || in.Username != nil && *in.Username != "" || in.Password != nil && *in.Password != "") {
+		return p, ErrPrinterOnComputer
+	}
 	if fresh {
 		p.Copies = 1
 	}
@@ -231,6 +250,12 @@ func (s *Service) PreparePrinter(ctx context.Context, p Printer, in PrinterInput
 	}
 	if p.Copies < 1 || p.Copies > MaxCopies || !checkText(p.Name, 80, false) {
 		return p, ErrPrinterInvalid
+	}
+	if p.computerID != "" {
+		if p.Name == "" {
+			return p, ErrPrinterInvalid
+		}
+		return p, nil
 	}
 	address := p.Address
 	moved := fresh || in.Address != nil && strings.TrimSpace(*in.Address) != p.Address
@@ -387,6 +412,9 @@ func checkBoxPrinter(ctx context.Context, q store.Querier, b Box) error {
 
 // client speaks to a printer; it trusts only the certificate pinned.
 func (s *Service) client(p Printer) (*ipp.Client, error) {
+	if p.computerID != "" {
+		return nil, ErrPrinterOnComputer
+	}
 	password, err := s.printerPassword(p)
 	if err != nil {
 		return nil, err
@@ -501,6 +529,9 @@ func paperName(media string) string {
 // TrustPrinter reads the certificate a printer shows now and answers the
 // printer with it pinned; the caller writes it.
 func (s *Service) TrustPrinter(ctx context.Context, p Printer) (Printer, error) {
+	if p.computerID != "" {
+		return p, ErrPrinterOnComputer
+	}
 	if !p.at.TLS {
 		return p, nil
 	}

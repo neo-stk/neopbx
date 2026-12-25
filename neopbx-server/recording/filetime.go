@@ -47,6 +47,9 @@ type fileCut struct {
 	// Began and Over are when Asterisk began the first track and ended the last,
 	// zero when nobody knows.
 	Began, Over time.Time
+	// Unseen: nobody saw the end of a room's recording. A file that reaches its
+	// limit is cut there, and its entry says so in the write that makes it ready.
+	Unseen bool
 }
 
 func (e *ended) cutAt(over time.Time) fileCut {

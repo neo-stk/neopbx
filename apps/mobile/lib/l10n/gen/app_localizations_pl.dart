@@ -1915,6 +1915,17 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Otwórz ustawienia systemu';
 
   @override
+  String get desktopPaperFailed => 'Nie można odczytać drukarek tego komputera.';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return 'Administrator usunął: $printers. Wyłącz i włącz tę opcję, aby znów je udostępnić.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'Drukuj odebrane faksy na drukarkach tego komputera';
+
+  @override
   String get desktopPasskeyNone => 'Na tym komputerze nie znaleziono klucza dostępu do tej centrali telefonicznej.';
 
   @override

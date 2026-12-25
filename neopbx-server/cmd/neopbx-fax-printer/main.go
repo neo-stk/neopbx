@@ -7,6 +7,9 @@
 //
 //	neopbx-fax-printer run --dir <the app's data>/fax-printer [--manage=false] [--media=letter] [--icons=DIR]
 //	neopbx-fax-printer serve --port=8631 --secret=<32 or more characters>   (the conformance tests)
+//	neopbx-fax-printer paper-printers --dir DIR --for WHOM                    (this computer's printers, as JSON)
+//	neopbx-fax-printer paper-print --dir DIR --for WHOM --job N --printer NAME < PDF (prints a fax, one line of JSON a change)
+//	neopbx-fax-printer paper-drop --dir DIR --for WHOM --job N                (takes a fax back that is not printed yet)
 //	neopbx-fax-printer remove --dir <the app's data>/fax-printer            (the uninstallers)
 package main
 
@@ -67,6 +70,12 @@ func main() {
 		os.Exit(checkUpdateCmd(os.Args[2:]))
 	case "update":
 		os.Exit(updateCmd(os.Args[2:]))
+	case "paper-printers":
+		os.Exit(paperPrintersCmd(os.Args[2:]))
+	case "paper-print":
+		os.Exit(paperPrintCmd(os.Args[2:]))
+	case "paper-drop":
+		os.Exit(paperDropCmd(os.Args[2:]))
 	case "proxy":
 		os.Exit(proxyCmd(os.Args[2:]))
 	case "render":

@@ -484,10 +484,10 @@ export class FaxStore {
 		}
 	}
 
-	/** Prints a fax on its box's printer */
-	async print(f: Fax): Promise<void> {
+	/** Prints a fax on its box's printer, or on another one */
+	async print(f: Fax, printer?: string): Promise<void> {
 		try {
-			this.replace(await printFax(f.id));
+			this.replace(await printFax(f.id, printer));
 		} catch (err) {
 			throw await this.refused(err, [f.id]);
 		}

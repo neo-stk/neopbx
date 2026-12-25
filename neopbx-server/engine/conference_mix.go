@@ -38,6 +38,9 @@ func (l *LiveRoom) RecordPeople(name string, who []*Call) error {
 		_, err := p.CreateBridge(ctx, asterisk.BridgeRequest{ID: m.bridge, Type: asterisk.BridgeMixing, Name: "recording " + l.r.room.Number, DTMFEvents: true})
 		return err
 	}); err != nil {
+		if unanswered(err) {
+			l.e.lateBridge(m.bridge)
+		}
 		return err
 	}
 	l.e.media[recordingKey(name)] = &mediaRef{room: l.r, bridge: m.bridge}

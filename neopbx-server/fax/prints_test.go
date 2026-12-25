@@ -130,10 +130,10 @@ func TestAReceivedFaxIsPrintedOnce(t *testing.T) {
 		f.want(x.ID, PrintPrinted, "", 1)
 		// A person prints it again
 		by := []string{}
-		if _, err := f.s.PrintFax(f.ctx, x, f.jana, func(_ *store.Tx, printer string) error { by = append(by, printer); return nil }); err != nil {
+		if _, err := f.s.PrintFax(f.ctx, x, f.jana, 0, func(_ *store.Tx, printer string) error { by = append(by, printer); return nil }); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.s.PrintFax(f.ctx, x, f.jana, func(_ *store.Tx, printer string) error { by = append(by, printer); return nil }); err != nil {
+		if _, err := f.s.PrintFax(f.ctx, x, f.jana, 0, func(_ *store.Tx, printer string) error { by = append(by, printer); return nil }); err != nil {
 			t.Fatal(err)
 		}
 		f.step()
@@ -560,7 +560,7 @@ func TestPrintTakesTheBoxsNewPrinter(t *testing.T) {
 	b := f.box
 	b.PrinterID = &np.ID
 	f.tx(func(tx *store.Tx) error { return UpdateBox(f.ctx, tx, b, f.now) })
-	if _, err := f.s.PrintFax(f.ctx, x, f.jana, func(*store.Tx, string) error { return nil }); err != nil {
+	if _, err := f.s.PrintFax(f.ctx, x, f.jana, 0, func(*store.Tx, string) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	for range 3 {
