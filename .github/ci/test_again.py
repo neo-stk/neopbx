@@ -82,6 +82,14 @@ class Go(unittest.TestCase):
         self.assertIn("-run=^(TestHiddenB)$", calls[1])
         self.assertNotIn("TestA", calls[1])
 
+    def test_a_long_log_keeps_what_the_test_itself_said(self):
+        log = "    x_test.go:93: Asterisk keeps [a]\n" + "        [22:37] VERBOSE asterisk.c\n" * 1000 + "--- FAIL: TestX\n"
+        kept = again.excerpt(log)
+        self.assertTrue(kept.startswith("    x_test.go:93: Asterisk keeps [a]\n[...]\n"))
+        self.assertTrue(kept.endswith("--- FAIL: TestX\n"))
+        self.assertLessEqual(len(kept), again.LOG_LIMIT)
+        self.assertEqual(again.excerpt("short"), "short")
+
     def test_a_test_that_fails_twice_is_red(self):
         code, records, _, _ = self.go(self.BAD, self.B_FAILS)
         self.assertEqual((code, records[0]["second"]), (1, "failed"))
@@ -166,6 +174,24 @@ class Go(unittest.TestCase):
             with open(os.path.join(d, "n")) as f:
                 self.assertEqual(len(f.readlines()), 2)
 
+    def test_an_authority_wrongly_trusted_is_a_guard_with_the_log_of_the_first_failure(self):
+        for name, guard, script, code in (
+                ("an unknown authority on iOS", True, "test -e seen || { touch seen; echo connected >&2; exit 1; }; echo fine", 0),
+                ("an unknown authority on iOS", True, "test -e seen && exit 1; touch seen; echo connected; exit 1", 1),
+                ("the native engine on iOS", False, "test -e seen || { touch seen; echo connected; exit 1; }", 0)):
+            with self.subTest(name=name, code=code), tempfile.TemporaryDirectory() as d:
+                env = dict(os.environ, CHANCE_DIR=os.path.join(d, "chance"))
+                env.pop("GITHUB_STEP_SUMMARY", None)
+                p = subprocess.run([sys.executable, "-I", os.path.join(HERE, "again.py"), "command", *name.split(), "--",
+                                    "sh", "-c", script], env=env, cwd=d, capture_output=True, text=True)
+                self.assertEqual(p.returncode, code)
+                self.assertIn("connected", p.stdout)
+                file, = os.listdir(env["CHANCE_DIR"])
+                with open(os.path.join(env["CHANCE_DIR"], file)) as f:
+                    r = json.load(f)
+                self.assertEqual((r["test"], r["guard"], r["log"], r["second"]),
+                                 (name, guard, "connected\n", "failed" if code else "passed"))
+
 
 class Browser(unittest.TestCase):
     """again.py browser with a Playwright that reports what the case scripts."""
@@ -209,12 +235,14 @@ class Browser(unittest.TestCase):
         code, records, calls, reset = self.play({"a": "expected", "b": "unexpected", "chat": "expected"},
                                                 {"a": "expected", "b": "expected"})
         self.assertEqual((code, reset), (0, True))
-        self.assertEqual(calls[1], "playwright test --project=chromium e2e/fax/fax.spec.ts")
+        self.assertEqual(calls[1], "playwright test e2e/fax/fax.spec.ts --project=chromium")
         self.assertEqual(records, {"(chromium) e2e/fax/fax.spec.ts › as the owner › b": "passed"})
-        # Firefox's runs keep their project, given as two words
+        # --project takes every word behind it, so no file may follow it
+        _, _, calls, _ = self.play({"b": "unexpected"}, {"b": "expected"}, args=("--project", "chromium", "--shard=2/3"))
+        self.assertEqual(calls[1], "playwright test e2e/fax/fax.spec.ts --project chromium")
         _, _, calls, _ = self.play({"b": "unexpected"}, {"b": "expected"},
                                    args=("e2e/fax/fax.spec.ts", "e2e/chat", "--project", "firefox", "--workers=1"))
-        self.assertEqual(calls[1], "playwright test --project firefox --workers=1 e2e/fax/fax.spec.ts")
+        self.assertEqual(calls[1], "playwright test e2e/fax/fax.spec.ts --project firefox --workers=1")
 
     def test_what_fails_twice_or_is_not_reached_again_is_red(self):
         self.assertEqual(self.play({"b": "unexpected"}, {"b": "unexpected"})[0], 1)

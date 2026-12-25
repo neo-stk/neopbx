@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/dbupdate"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 )
@@ -29,6 +30,28 @@ func lastRan(t *testing.T) dbupdate.Files {
 		t.Fatal(err)
 	}
 	return dbupdate.FilesOf(sqliteFile(cfg), cfg.DataDir)
+}
+
+// beside puts a server of an older version beside this one, as an update
+// leaves it, which has this one's migrations but for the last less of them.
+func beside(t *testing.T, less int) {
+	t.Helper()
+	known, err := store.Migrations(store.SQLite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := "#!/bin/sh\n[ \"$1\" != version ] || echo neopbx-server 0.0.1\n[ \"$1\" != migrate ] || cat <<EOF\n"
+	for _, m := range known[:len(known)-less] {
+		script += fmt.Sprintf("%04d_%s  pending\n", m.Version, m.Name)
+	}
+	if err := os.WriteFile(exe+".prev", []byte(script+"EOF\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Remove(exe + ".prev") })
 }
 
 // content is a database file without its header, where SQLite counts the
@@ -57,6 +80,7 @@ func sameFile(t *testing.T, a, b string) bool {
 
 func TestTheFirstStartOfANewVersionKeepsTheDatabaseBefore(t *testing.T) {
 	f := lastRan(t)
+	beside(t, 0)
 	second := filepath.Join(t.TempDir(), "before")
 	if err := os.Link(f.DB, second); err != nil {
 		t.Fatal(err)
@@ -92,6 +116,7 @@ func TestTheFirstStartOfANewVersionKeepsTheDatabaseBefore(t *testing.T) {
 
 func TestAFailedFirstStartLeavesTheDatabase(t *testing.T) {
 	f := lastRan(t)
+	beside(t, 0)
 	second := filepath.Join(t.TempDir(), "before")
 	if err := os.Link(f.DB, second); err != nil {
 		t.Fatal(err)
@@ -126,5 +151,33 @@ func TestAFailedFirstStartLeavesTheDatabase(t *testing.T) {
 	}
 	if v := updater.LastRan(f.DataDir); v != "0.0.1" {
 		t.Errorf("last ran %q", v)
+	}
+}
+
+// The database has the migrations of this version already, and the older one
+// beside it cannot open it: after a rollback of the binary alone, going forward
+// again. What was kept for the older one stays (#3101).
+func TestTheKeptDatabaseStaysWhenTheOneInPlaceIsNotOfTheVersionBefore(t *testing.T) {
+	f := lastRan(t)
+	beside(t, 1)
+	kept := updater.BeforeUpdateDir(f.DataDir)
+	if err := os.Mkdir(kept, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{filepath.Base(f.DB): "of 0.0.1", ".version.json": `{"from": "0.0.1", "to": "0.0.2", "at": "2026-12-24T12:00:00Z"}`} {
+		if err := os.WriteFile(filepath.Join(kept, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _, stop, exit := startServer(t)
+	close(stop)
+	if code := <-exit; code != exitOK {
+		t.Fatalf("exit %d", code)
+	}
+	if b, _ := os.ReadFile(filepath.Join(kept, filepath.Base(f.DB))); string(b) != "of 0.0.1" {
+		t.Errorf("the kept database holds %.20q", b)
+	}
+	if i := f.Kept(); i == nil || i.From != "0.0.1" || i.To != "0.0.2" || i.Settled == nil {
+		t.Errorf("kept %+v", i)
 	}
 }

@@ -3,64 +3,13 @@
 ### Fixed
 - Removing the desktop app installed from the .msi also takes out the phone links and the start at sign-in of the
   account that removes it, as with the .exe (#3121).
-- The tray menu of the desktop app on Linux shows its shortcut and its checkbox beside their own entries only (#3117).
-- Settings of the desktop app says when NeoPBX writes no log on this computer, why, and what to do about it (#3096).
-- The desktop and phone apps, the web caller and the console load what they could not load once the server answers
-  again, also when it could not be reached at their start: the status, the last calls, the badges and the fax list no
-  longer stay missing. In the fax window, **Send fax** says that it waits for the phone system and comes on as soon as
-  it answers (#3086).
-- Removing the desktop app installed from the .msi takes the fax printer along while a printout waits: its background
-  program, its start entry, the printer and the app's folder go, as with the .exe (#3082).
-- The fax printer of the Electron desktop app starts with Windows also when the person's folder has a space in its
-  name (#3091).
-- A policy file an account may not read counts as unreadable for the desktop app on Windows, whatever rights the app
-  runs with.
 
 ---
 
-## [1.1.0-rc.2] — 2026-12-24
+## [1.1.0] — 2026-12-25
 
-This is a release candidate: it is only offered to servers on the pre-release update channel. It fixes what the
-tests of 1.1.0-rc.1 found. Everything new since 1.0.0 is listed under
-[1.1.0-rc.1](https://github.com/neo-stk/neopbx/blob/v1.1.0-rc.2/CHANGELOG.md#110-rc1--2026-12-24), and
-[Upgrading from 1.0.0](https://github.com/neo-stk/neopbx/blob/v1.1.0-rc.2/CHANGELOG.md#upgrading-from-100)
-says what to look at.
-
-### Fixed
-- A native install always has a way back from an update with its SQLite database, also when the console installed it
-  and when 1.0.0 started it. The new version works on a copy until it is healthy, and the version before comes back
-  with its own database when it is not. `neopbx.sh rollback --with-database` works after every update and names the
-  copy, its version and what is lost. When it fails, the server runs on as before. The server deletes the database
-  from before 14 days after the update; the Updates page says until when it stays. Without room for the copy, or with
-  PostgreSQL, the Updates page says so first (#3051).
-- `neopbx.sh update` on a native install really checks the free disk space before it copies the database; the check never
-  took effect (#3051).
-- Calls to a phone whose registration Asterisk kept no longer go straight to voicemail for up to a minute after
-  Asterisk restarts, which every update that replaces it does. The phone rings at once, also as a member of a ring
-  group, and the console no longer shows it as offline for that time (#3064).
-- A Docker install made from release tarballs takes the new version when it is updated from the next release's
-  tarballs. It kept the old server and said "Updated". Docker and native updates now fail when the server that runs
-  afterwards is not the new version (#3055).
-- The desktop app on Windows is left alone by antivirus programs that watch what programs do: one took the app away
-  seconds after the first sign-in. NeoPBX now starts everything from the folder it is installed in, starts no
-  command-line tools of Windows, and its fax printer starts with the computer only once somebody uses it (#3060).
-- A policy file the desktop app cannot read never gives a managed computer more than its administrator allowed: the
-  policy read last applies, or the fax printer and the start at sign-in stay off, and Settings says so (#3060).
-- The desktop app's Windows packages no longer bring a test program along (#3058).
-- The desktop and phone apps take calls again right after signing out and in, without a restart. When an app's phone is
-  not registered for 15 seconds, the app says so with the reason on every page and keeps trying (#3059).
-- A native install installs its sound packs, so callers hear the spoken prompts, the tone after a voicemail greeting and
-  the music on hold. Installs that lack them get them at the first start after the update. Admin Home says when a
-  sound pack could not be installed (#3065).
-- The desktop and phone apps work with a server that has not been updated yet: forwarding, voicemail, the call list,
-  recordings, contacts and the team are read, and a forwarding exception can be saved (#3068).
-
----
-
-## [1.1.0-rc.1] — 2026-12-24
-
-This is a release candidate: it is only offered to servers on the pre-release update channel. It has a new build of
-Asterisk, so read [Upgrading from 1.0.0](#upgrading-from-100) first.
+NeoPBX 1.1.0 has a new build of Asterisk, so read
+[Upgrading from 1.0.0](https://github.com/neo-stk/neopbx/blob/v1.1.0/CHANGELOG.md#upgrading-from-100) first.
 
 The changes most people will notice:
 
@@ -449,6 +398,49 @@ The changes most people will notice:
   (#2827).
 
 ### Fixed
+- Native install: a `rollback` to a version that cannot open the database changes nothing any more. It says so before it
+  stops the server and names the way back with the older database. Until now the older server stayed down. `rollback --with-database` also works
+  right after such a rollback. When the version before does not come up, the newer one runs again with all its data,
+  and after a power cut in the middle `rollback --undo` takes the newest database back (#3101).
+- The tray menu of the desktop app on Linux shows its shortcut and its checkbox beside their own entries only (#3117).
+- Settings of the desktop app says when NeoPBX writes no log on this computer, why, and what to do about it (#3096).
+- The desktop and phone apps, the web caller and the console load what they could not load once the server answers
+  again, also when it could not be reached at their start: the status, the last calls, the badges and the fax list no
+  longer stay missing. In the fax window, **Send fax** says that it waits for the phone system and comes on as soon as
+  it answers (#3086).
+- Removing the desktop app installed from the .msi takes the fax printer along while a printout waits: its background
+  program, its start entry, the printer and the app's folder go, as with the .exe (#3082).
+- The fax printer of the Electron desktop app starts with Windows also when the person's folder has a space in its
+  name (#3091).
+- A policy file an account may not read counts as unreadable for the desktop app on Windows, whatever rights the app
+  runs with.
+- A native install always has a way back from an update with its SQLite database, also when the console installed it
+  and when 1.0.0 started it. The new version works on a copy until it is healthy, and the version before comes back
+  with its own database when it is not. `neopbx.sh rollback --with-database` works after every update and names the
+  copy, its version and what is lost. When it fails, the server runs on as before. The server deletes the database
+  from before 14 days after the update; the Updates page says until when it stays. Without room for the copy, or with
+  PostgreSQL, the Updates page says so first (#3051).
+- `neopbx.sh update` on a native install really checks the free disk space before it copies the database; the check never
+  took effect (#3051).
+- Calls to a phone whose registration Asterisk kept no longer go straight to voicemail for up to a minute after
+  Asterisk restarts, which every update that replaces it does. The phone rings at once, also as a member of a ring
+  group, and the console no longer shows it as offline for that time (#3064).
+- A Docker install made from release tarballs takes the new version when it is updated from the next release's
+  tarballs. It kept the old server and said "Updated". Docker and native updates now fail when the server that runs
+  afterwards is not the new version (#3055).
+- The desktop app on Windows is left alone by antivirus programs that watch what programs do: one took the app away
+  seconds after the first sign-in. NeoPBX now starts everything from the folder it is installed in, starts no
+  command-line tools of Windows, and its fax printer starts with the computer only once somebody uses it (#3060).
+- A policy file the desktop app cannot read never gives a managed computer more than its administrator allowed: the
+  policy read last applies, or the fax printer and the start at sign-in stay off, and Settings says so (#3060).
+- The desktop app's Windows packages no longer bring a test program along (#3058).
+- The desktop and phone apps take calls again right after signing out and in, without a restart. When an app's phone is
+  not registered for 15 seconds, the app says so with the reason on every page and keeps trying (#3059).
+- A native install installs its sound packs, so callers hear the spoken prompts, the tone after a voicemail greeting and
+  the music on hold. Installs that lack them get them at the first start after the update. Admin Home says when a
+  sound pack could not be installed (#3065).
+- The desktop and phone apps work with a server that has not been updated yet: forwarding, voicemail, the call list,
+  recordings, contacts and the team are read, and a forwarding exception can be saved (#3068).
 - After a restart of Asterisk, calls go out on a line that signs in within two seconds of its sign-in. It took up to 15
   seconds before. Emergency calls never waited.
 - The line under a chosen filter is straight. Its ends used to bend up.
@@ -818,7 +810,7 @@ The changes most people will notice:
 answers 403 now. GitHub forwards the old release and API addresses, so the update itself works.
 
 - Docker: update from the console's Updates page, or run
-  `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0-rc.2`. The 1.0.0 manager downloads and
+  `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0`. The 1.0.0 manager downloads and
   checks the release and hands over to the release's own manager, which puts its `compose.yml` and
   itself into `/opt/neopbx`, pulls the images from `ghcr.io/neo-stk` and fixes `.env`. Only
   `compose.yml.prev` keeps the old path, for the way back with `neopbx-docker.sh rollback`.
@@ -828,7 +820,9 @@ answers 403 now. GitHub forwards the old release and API addresses, so the updat
   (#2596). Nothing restarts for it. For the release's Asterisk build run
   `sudo bash /opt/neopbx/neopbx.sh update --download` afterwards; it changes Asterisk only while no
   call is up. Without the Updates page:
-  `curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/v1.1.0-rc.2/neopbx.sh && sudo bash neopbx.sh update --download`.
+  `curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/v1.1.0/neopbx.sh && sudo bash neopbx.sh update --download`.
+- Desktop app on Windows: 1.0.0 downloads the update by itself and installs it when you quit the app, or with the
+  button in Settings. Where Bitdefender removed 1.0.0, download the new version and install it by hand.
 - Desktop app on Linux: nothing to do. Once the new app replaces the fax printer's program, the
   program knows how the app was installed and goes with a removed deb or rpm.
 
@@ -836,7 +830,7 @@ After the update, look at these. [upgrade-notes.md](docs/upgrade-notes.md) has e
 
 - **Docker with HTTPS on, installed before 1.0.0-rc.1:** the plain HTTP port 3376 stays open on every address until
   `/opt/neopbx/.env` has `NEOPBX_PLAIN_HOST=127.0.0.1`. Admin Home warns about it. Add that line and run
-  `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0-rc.2`, unless a reverse proxy on another machine uses the
+  `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0`, unless a reverse proxy on another machine uses the
   port. Installs since 1.0.0-rc.1 have it closed (#857).
 - **External address:** behind a router without one, Admin Home says that calls may have no sound. Enter the router's
   public address or host name under **Settings**, **Network and certificates**.
@@ -846,6 +840,24 @@ After the update, look at these. [upgrade-notes.md](docs/upgrade-notes.md) has e
   line carries more.
 - **S3 backup targets with an archive:** the access key needs `s3:ListBucket`.
 - **Greetings of menus:** backups from before the update do not hold them, so make a new one.
+
+---
+
+## [1.1.0-rc.3] — 2026-12-25
+
+A release candidate of 1.1.0. What changed is listed under [1.1.0](#110--2026-12-25).
+
+---
+
+## [1.1.0-rc.2] — 2026-12-24
+
+A release candidate of 1.1.0. What changed is listed under [1.1.0](#110--2026-12-25).
+
+---
+
+## [1.1.0-rc.1] — 2026-12-24
+
+A release candidate of 1.1.0. What changed is listed under [1.1.0](#110--2026-12-25).
 
 ---
 
@@ -920,3 +932,5 @@ console, a web caller and apps, on top of NeoPBX's own Asterisk build.
 [1.0.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0
 [1.1.0-rc.1]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.1
 [1.1.0-rc.2]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.2
+[1.1.0-rc.3]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.3
+[1.1.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0

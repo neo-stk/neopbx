@@ -60,13 +60,14 @@ class Rules(unittest.TestCase):
 
     def test_an_install_a_package_and_another_system_run_for_their_own_files_alone(self):
         cases = {
-            "install/neopbx.sh": {"checks", "install", "native-install", "vm-image"},
+            "install/neopbx.sh": {"checks", "install", "native-install", "native-walk", "vm-image"},
             "docker/Dockerfile": {"checks", "install", "native-install", "helm"},
             "deploy/helm/neopbx/values.yaml": {"helm"},
             "appliance/build.sh": {"checks", "vm-image"},
             "docker/asterisk/versions.env": {"asterisk"},
-            "neopbx-server/updater/apply.go": {"native-install", "vm-image"},
-            "neopbx-server/subcommands_update.go": {"native-install", "vm-image"},
+            "neopbx-server/updater/apply.go": {"native-install", "native-walk", "vm-image"},
+            "neopbx-server/dbupdate/decide.go": {"native-install", "native-walk", "vm-image"},
+            "neopbx-server/subcommands_update.go": {"native-install", "native-walk", "vm-image"},
             "neopbx-server/meetings/store.go": {"meetings"},
             "neopbx-server/sites/sites.go": {"sbc"},
             "relay/relay.go": {"checks", "mobile-push-android"},
@@ -81,7 +82,7 @@ class Rules(unittest.TestCase):
             "apps/mobile/packages/sip_core/native/src/sipcore.c":
                 {"mobile", "desktop-app"} | {j for j in OWN if j.startswith("sip-core-")},
             "neopbx-server/openapi/openapi.json": {"mobile"},
-            "neopbx-server/updater/release-key.pub": {"mobile", "native-install", "vm-image"},
+            "neopbx-server/updater/release-key.pub": {"mobile", "native-install", "native-walk", "vm-image"},
         }
         for f, want in cases.items():
             with self.subTest(f=f):

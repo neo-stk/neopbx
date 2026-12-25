@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/dbupdate"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 )
 
@@ -67,6 +68,19 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 		if line := audioPortsLine(ctx); line != "" {
 			fmt.Fprintln(stdout, line)
 		}
+		return exitOK
+	case "migrations":
+		// Of a kept database, for install/neopbx.sh: nothing is written
+		if len(args) != 2 {
+			fmt.Fprintln(stderr, "usage: neopbx-server update migrations FILE")
+			return exitUsage
+		}
+		n, err := dbupdate.MigrationsOf(ctx, args[1])
+		if err != nil {
+			fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+			return exitFailed
+		}
+		fmt.Fprintln(stdout, n)
 		return exitOK
 	case "room":
 		return updateRoom(cfg, stdout, stderr)
@@ -131,6 +145,17 @@ func runUpdateInstall(ctx context.Context, cfg *config.Config, src updater.Sourc
 			return exitFailed
 		}
 		want, manager = req.Version, req.Action == updater.ActionManager
+	}
+	if *unit != "" {
+		release, err := lockManager()
+		if err != nil {
+			fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+			if !manager {
+				_ = updater.WriteResult(cfg.DataDir, updater.Result{From: version(), To: want, Outcome: updater.OutcomeFailed, At: time.Now().UTC(), Error: err.Error()})
+			}
+			return exitFailed
+		}
+		defer release()
 	}
 	a := updater.Apply{Source: src, DataDir: cfg.DataDir, Database: copiedDatabase(cfg), Binary: exe, Version: version(),
 		GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,

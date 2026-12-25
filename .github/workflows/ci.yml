@@ -48,6 +48,7 @@
 #   install                 install, @image
 #   native-install          install, docker/Dockerfile,
 #                           docker/fetch-sounds.sh, @update
+#   native-walk             install, @update
 #   vm-image                appliance, install, @update,
 #                           .github/workflows/vm-image.yml,
 #                           .github/actions/vm-image
@@ -113,7 +114,8 @@
 #   @image                  docker/Dockerfile, docker/Dockerfile.dockerignore,
 #                           docker/entrypoint.sh, docker/healthcheck.sh,
 #                           docker/fetch-sounds.sh, docker/whisper
-#   @update                 neopbx-server/updater,
+#   @update                 neopbx-server/updater, neopbx-server/dbupdate,
+#                           neopbx-server/serve_update.go,
 #                           neopbx-server/cmd/releasesign,
 #                           neopbx-server/subcommands_appliance*.go,
 #                           neopbx-server/subcommands_update*.go,
@@ -1233,6 +1235,23 @@ jobs:
         with:
           name: contract-${{ matrix.db }}
 
+  # Every way of up to four steps through updates and rollbacks of the native
+  # install, with servers that are scripts (docs/updates.md)
+  native-walk:
+    needs: [changes, static]
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'native-walk')
+    name: ways through updates and rollbacks (${{ matrix.parts }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ github.event_name == 'pull_request' && 10 || 2 }}
+      matrix:
+        parts: [same cuts-update, cuts-rollback, other, mute]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: WALK_JOBS=5 install/test/native-walk.sh ${{ matrix.parts }}
+
   # The native install from start to end on each supported system, in a
   # container that boots systemd (install/test/native-container.sh), with the
   # builds of the static checks (static.yml, job native)
@@ -2003,7 +2022,8 @@ jobs:
       queue: max
     name: mobile car (iOS)
     runs-on: macos-latest
-    timeout-minutes: 35
+    # 16 minutes on most Macs, 29 on a slow one
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -3989,7 +4009,7 @@ jobs:
       - name: Self-test and the patches' tests in the Asterisk image
         run: |
           bin="$RUNNER_TEMP/trixie/prefix/bin"
-          $NATIVE/selftest.sh docker run --rm --network none --entrypoint /b/sipcore-cli -v "$bin:/b:ro" neopbx-asterisk:dev
+          python3 -I .github/ci/again.py command the native engine on Linux -- $NATIVE/selftest.sh docker run --rm --network none --entrypoint /b/sipcore-cli -v "$bin:/b:ro" neopbx-asterisk:dev
           docker run --rm --network none --entrypoint /b/sipcore-patches-test -v "$bin:/b:ro" neopbx-asterisk:dev mwi
           docker run --rm --network none --entrypoint /b/sipcore-patches-test -v "$bin:/b:ro" neopbx-asterisk:dev hears
 
@@ -4047,6 +4067,11 @@ jobs:
           flutter analyze --fatal-infos
           xvfb-run -a flutter test integration_test -d linux
 
+      - uses: ./.github/actions/chance
+        if: ${{ !cancelled() }}
+        with:
+          name: sip-core-linux
+
   sip-core-macos:
     needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-macos')
@@ -4089,7 +4114,7 @@ jobs:
           SIPCORE_SELFTEST_NO_AEC: '1'
         run: |
           cli=$(find apps/mobile/packages/sip_core/.dart_tool -path '*sipcore-macos-*/prefix/bin/sipcore-cli' | head -1)
-          $NATIVE/selftest.sh "$cli"
+          python3 -I .github/ci/again.py command the native engine on macOS -- $NATIVE/selftest.sh "$cli"
           "$cli" --devices
 
       # See the Linux job; the runner's System keychain is the store.
@@ -4097,15 +4122,20 @@ jobs:
         run: |
           cli=$(find apps/mobile/packages/sip_core/.dart_tool -path '*sipcore-macos-*/prefix/bin/sipcore-cli' | head -1)
           $NATIVE/test/trust-ca.sh "$RUNNER_TEMP/trust"
-          $NATIVE/trusttest.sh before "$RUNNER_TEMP/trust" "$cli"
+          python3 -I .github/ci/again.py command an unknown authority on macOS -- $NATIVE/trusttest.sh before "$RUNNER_TEMP/trust" "$cli"
           sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$RUNNER_TEMP/trust/ca.pem"
-          $NATIVE/trusttest.sh after "$RUNNER_TEMP/trust" "$cli"
+          python3 -I .github/ci/again.py command a known authority on macOS -- $NATIVE/trusttest.sh after "$RUNNER_TEMP/trust" "$cli"
 
       - name: The example app's call on macOS
         working-directory: apps/mobile/packages/sip_core/example
         run: |
           flutter pub get
           flutter test integration_test -d macos
+
+      - uses: ./.github/actions/chance
+        if: ${{ !cancelled() }}
+        with:
+          name: sip-core-macos
 
   sip-core-windows:
     needs: [changes, static]
@@ -4303,7 +4333,7 @@ jobs:
           SIPCORE_SELFTEST_NO_AEC: '1'
         run: |
           cli=$(find apps/mobile/packages/sip_core/example/.dart_tool -path '*sipcore-ios-sim-*/prefix/bin/sipcore-cli' | head -1)
-          apps/mobile/packages/sip_core/native/selftest.sh xcrun simctl spawn "${{ steps.sim.outputs.id }}" "$PWD/$cli"
+          python3 -I .github/ci/again.py command the native engine on iOS -- apps/mobile/packages/sip_core/native/selftest.sh xcrun simctl spawn "${{ steps.sim.outputs.id }}" "$PWD/$cli"
 
       # See the Linux job; the simulator's own store.
       - name: TLS with the system's certificate store in the simulator
@@ -4312,12 +4342,17 @@ jobs:
           sim="${{ steps.sim.outputs.id }}"
           cli=$(find apps/mobile/packages/sip_core/example/.dart_tool -path '*sipcore-ios-sim-*/prefix/bin/sipcore-cli' | head -1)
           $native/test/trust-ca.sh "$RUNNER_TEMP/trust"
-          $native/trusttest.sh before "$RUNNER_TEMP/trust" xcrun simctl spawn "$sim" "$PWD/$cli"
+          python3 -I .github/ci/again.py command an unknown authority on iOS -- $native/trusttest.sh before "$RUNNER_TEMP/trust" xcrun simctl spawn "$sim" "$PWD/$cli"
           xcrun simctl keychain "$sim" add-root-cert "$RUNNER_TEMP/trust/ca.pem"
-          $native/trusttest.sh after "$RUNNER_TEMP/trust" xcrun simctl spawn "$sim" "$PWD/$cli"
+          python3 -I .github/ci/again.py command a known authority on iOS -- $native/trusttest.sh after "$RUNNER_TEMP/trust" xcrun simctl spawn "$sim" "$PWD/$cli"
+
+      - uses: ./.github/actions/chance
+        if: ${{ !cancelled() }}
+        with:
+          name: sip-core-ios
 
   passed:
-    needs: [changes, static, go-changed, calls-changed, screens-changed, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-android, sip-core-ios]
+    needs: [changes, static, go-changed, calls-changed, screens-changed, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-walk, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-android, sip-core-ios]
     if: always()
     name: CI passed
     runs-on: ubuntu-latest

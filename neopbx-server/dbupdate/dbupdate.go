@@ -14,8 +14,14 @@
 //	<database>            what a server opens
 //	<database>.update     the copy of a start that is not through; every
 //	                      start removes one it finds
-//	<database>.undo       install/neopbx.sh's way out of a rollback that fails;
-//	                      every start removes one it finds
+//	<database>.before-rollback-TIME
+//	                      the database install/neopbx.sh set aside for a
+//	                      rollback, its way out when the older version does
+//	                      not come up. The script removes it once that one
+//	                      runs. After a cut in between it may be the only one
+//	                      with the newest data, so a server leaves it alone for
+//	                      KeepFor. 1.1.0-rc.2 removes <database>.undo at every
+//	                      start, so nothing that matters has that name
 //	before-update.new     the database from before, until the rename
 //	before-update         the same after it, with .version.json: the versions,
 //	                      the time, and the inode of the database that took
@@ -44,6 +50,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -54,7 +61,9 @@ import (
 
 const (
 	workSuffix = ".update"
-	undoSuffix = ".undo"
+	// asideInfix is in install/neopbx.sh too
+	asideInfix = ".before-rollback-"
+	backSuffix = ".back"
 	newSuffix  = ".new"
 	infoFile   = ".version.json"
 )
@@ -78,6 +87,9 @@ type Info struct {
 	At   time.Time `json:"at"`
 	// File is the kept database's name in the folder.
 	File string `json:"file"`
+	// Migrations is how many the kept database has: a version with fewer
+	// refuses it. 0 is not noted.
+	Migrations int `json:"migrations,omitempty"`
 	// Inode is of the database that took its place.
 	Inode uint64 `json:"inode"`
 	// Settled is when a server first ran on that database, nil before.
@@ -131,8 +143,51 @@ func (f Files) Fresh(to string) bool {
 // kept one whose time is over. Every start that is through calls it, and the
 // running server from time to time. A kept database without .version.json is
 // of 1.0.0's neopbx.sh; its time counts from here.
-func Settle(dataDir string, now time.Time) error {
-	f := Files{DataDir: dataDir}
+func (f Files) Settle(now time.Time) error {
+	return errors.Join(f.settleKept(now), f.dropOldAsides(now))
+}
+
+// dropOldAsides removes the databases that rollbacks set aside and that nobody
+// asked for in KeepFor, and what a cut left of the script's own copying.
+func (f Files) dropOldAsides(now time.Time) error {
+	if f.DB == "" {
+		return nil
+	}
+	entries, err := os.ReadDir(filepath.Dir(f.DB))
+	if err != nil {
+		return err
+	}
+	base := filepath.Base(f.DB)
+	for _, e := range entries {
+		rest, ok := strings.CutPrefix(e.Name(), base)
+		limit := KeepFor
+		switch {
+		case !ok:
+			continue
+		case rest == backSuffix, rest == backSuffix+"-wal":
+			// The script writes it in minutes
+			limit = 24 * time.Hour
+		case strings.HasPrefix(rest, asideInfix), rest == ".undo", rest == ".undo-wal":
+		default:
+			continue
+		}
+		path := filepath.Join(filepath.Dir(f.DB), e.Name())
+		var st syscall.Stat_t
+		if err := syscall.Lstat(path, &st); err != nil {
+			continue
+		}
+		// The time of its last rename or write: the data may be older
+		if now.Sub(time.Unix(st.Ctim.Unix())) < limit {
+			continue
+		}
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (f Files) settleKept(now time.Time) error {
 	dir, now := f.kept(), now.UTC()
 	i := f.Kept()
 	if i == nil {
@@ -196,7 +251,7 @@ func (f Files) Interrupted() bool {
 // Clean tidies up after a start that ended in the middle: it finishes a
 // rename that happened and removes everything of one that did not.
 func (f Files) Clean() error {
-	if err := errors.Join(removeDB(f.work()), removeDB(f.DB+undoSuffix)); err != nil {
+	if err := removeDB(f.work()); err != nil {
 		return err
 	}
 	if _, err := os.Lstat(f.keptNew()); errors.Is(err, fs.ErrNotExist) {
@@ -220,8 +275,11 @@ func (f Files) finish() error {
 
 // Trial is the start of a new version on a copy of the database.
 type Trial struct {
-	f        Files
-	from, to string
+	f    Files
+	plan Plan
+	to   string
+	// migrations are those of the database from before
+	migrations int
 	// raw and old hold the database from before while the trial runs: old
 	// its write lock, so a command that would write to it gets an error and
 	// does not lose its change. raw is the file the copy was read from. It
@@ -239,7 +297,7 @@ func (t *Trial) Path() string { return t.f.work() }
 // Begin copies the database for the new version to. The error is
 // updater.ErrNoSpace when the disk has no room for the copy; then nothing
 // changed.
-func Begin(ctx context.Context, f Files, from, to string) (_ *Trial, err error) {
+func Begin(ctx context.Context, f Files, plan Plan, to string) (_ *Trial, err error) {
 	room, err := updater.DatabaseRoom(f.DB, f.DataDir)
 	if err != nil {
 		return nil, fmt.Errorf("measure the disk: %w", err)
@@ -251,7 +309,10 @@ func Begin(ctx context.Context, f Files, from, to string) (_ *Trial, err error) 
 	if err := settle(ctx, f.DB); err != nil {
 		return nil, fmt.Errorf("close the database's log: %w", err)
 	}
-	t := &Trial{f: f, from: from, to: to}
+	t := &Trial{f: f, plan: plan, to: to}
+	if t.migrations, err = Migrations(ctx, f.DB); err != nil {
+		return nil, err
+	}
 	defer func() {
 		if err != nil {
 			t.Drop()
@@ -266,8 +327,10 @@ func Begin(ctx context.Context, f Files, from, to string) (_ *Trial, err error) 
 	if _, err = t.old.ExecContext(ctx, `BEGIN IMMEDIATE`); err != nil {
 		return nil, fmt.Errorf("lock the database: %w", err)
 	}
-	if err = f.keep(t.raw); err != nil {
-		return nil, fmt.Errorf("keep the database from before: %w", noSpace(err))
+	if plan.Keep {
+		if err = f.keep(t.raw); err != nil {
+			return nil, fmt.Errorf("keep the database from before: %w", noSpace(err))
+		}
 	}
 	if err = copyTo(t.raw, f.work()); err != nil {
 		return nil, fmt.Errorf("copy the database: %w", noSpace(err))
@@ -322,8 +385,10 @@ func (t *Trial) Commit(ctx context.Context, db *store.DB, replaced func() bool) 
 		if err != nil {
 			return "", err
 		}
-		if err := writeInfo(t.f.keptNew(), Info{From: t.from, To: t.to, At: time.Now().UTC(), File: filepath.Base(t.f.DB), Inode: n}); err != nil {
-			return "", fmt.Errorf("keep the database from before: %w", err)
+		if t.plan.Keep {
+			if err := writeInfo(t.f.keptNew(), Info{From: t.plan.From, To: t.to, At: time.Now().UTC(), File: filepath.Base(t.f.DB), Migrations: t.migrations, Inode: n}); err != nil {
+				return "", fmt.Errorf("keep the database from before: %w", err)
+			}
 		}
 		if err := syncDir(t.f.DataDir); err != nil {
 			return "", err
@@ -338,8 +403,10 @@ func (t *Trial) Commit(ctx context.Context, db *store.DB, replaced func() bool) 
 		}
 		// The copy of an earlier update goes first, so none is there that
 		// does not belong to the database in place
-		if err := os.RemoveAll(t.f.kept()); err != nil {
-			return "", err
+		if t.plan.Keep {
+			if err := os.RemoveAll(t.f.kept()); err != nil {
+				return "", err
+			}
 		}
 		if replaced() {
 			return "", ErrReplaced
@@ -351,7 +418,9 @@ func (t *Trial) Commit(ctx context.Context, db *store.DB, replaced func() bool) 
 		// From here on the new version's database is in place. What fails
 		// now, the next start finishes (Clean).
 		_ = syncDir(filepath.Dir(t.f.DB))
-		_ = t.f.finish()
+		if t.plan.Keep {
+			_ = t.f.finish()
+		}
 		return t.f.DB, nil
 	})
 }
