@@ -517,9 +517,20 @@ void main() {
     }
 
     for (final p in [TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux]) {
-      expect(await openFolder('/logs', run: run, platform: p), isTrue);
+      expect(
+        await openFolder(
+          '/logs',
+          run: run,
+          platform: p,
+          openOnWindows: (target) async {
+            ran.add('Windows $target');
+            return true;
+          },
+        ),
+        isTrue,
+      );
     }
-    expect(ran, ['explorer.exe /logs', 'open /logs', 'xdg-open /logs']);
+    expect(ran, ['Windows /logs', 'open /logs', 'xdg-open /logs']);
   });
 
   test('the fax printer line keeps its steps and counts and nothing of a printout', () {

@@ -201,9 +201,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callEndUnavailable => 'Kimseye ulaşılamadı.';
 
   @override
-  String get callErrorDeviceDisabled => 'Web telefonunuz kapalı. Bir yöneticiden açmasını isteyin.';
-
-  @override
   String get callErrorDeviceLimit =>
       'İzin verilen sayıda cihazı zaten kullanıyorsun. Ayarlardaki Cihazların bölümünden birini kaldır.';
 
@@ -1877,6 +1874,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopLinkTitle => 'Telefon bağlantısından ara';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX bu klasörü özel yapamadığı için günlük yazmıyor. Klasörü silin, ardından NeoPBX\'i yeniden başlatın.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX bu klasöre yazamadığı için günlük yazmıyor. Boş disk alanını kontrol edin, ardından NeoPBX\'i yeniden başlatın.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX\'in arama yapmak ve almak için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra geri gel.';
 
@@ -1906,6 +1911,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Telefon bağlantılarını NeoPBX ile aç';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'Bu bilgisayardaki ilke okunamıyor: $reason. Okunabilene kadar faks yazıcısı ve oturum açılışında başlatma kapalı kalır.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Bu bilgisayardaki ilke okunamıyor: $reason. Son belirlediği ayarlar geçerli olmaya devam ediyor.';
+  }
 
   @override
   String get desktopPolicyNote => 'Yöneticiniz bu bilgisayar için bu ayarların bazılarını belirledi.';
@@ -2380,6 +2395,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Bu faks sırasında sunucu yeniden başladı, bu yüzden alıcıya ulaşmış olabilir. Yeniden göndermeden önce alıcıya sorun.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Faks cihazları nasıl gönderileceğinde anlaşamadı.';
 
   @override
@@ -2467,6 +2486,20 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get faxFrom => 'Gönderen';
+
+  @override
+  String get faxLeftMinute => 'yaklaşık 1 dakika kaldı';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'yaklaşık $count dakika kaldı';
+  }
+
+  @override
+  String get faxLeftSeconds => 'birkaç saniye kaldı';
+
+  @override
+  String get faxLeftUnderMinute => 'bir dakikadan az kaldı';
 
   @override
   String get faxLoadFailed => 'Fakslar yüklenemedi.';
@@ -2668,6 +2701,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Sayfa $page/$pages gönderiliyor';
+  }
+
+  @override
   String get faxProgressWaiting => 'Gönderilmeyi bekliyor';
 
   @override
@@ -2779,6 +2817,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get faxShare => 'PDF paylaş';
+
+  @override
+  String get faxStageDone => 'Tamam';
 
   @override
   String get faxStatusCancelled => 'İptal edildi';
@@ -3157,6 +3198,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get password => 'Parola';
 
   @override
+  String get phoneDeviceDisabled => 'Bu cihaz aramalar için kapalı. Bir yöneticiden açmasını isteyin.';
+
+  @override
+  String get phoneDeviceRemoved => 'Bu cihaz kaldırıldı. Burada arama yapmak ve almak için yeniden bağlanın.';
+
+  @override
+  String get phoneNoCalls => 'Şu anda bu cihazda arama yapılamıyor.';
+
+  @override
+  String get phoneReplaced => 'Telefon bu uygulamanın başka bir kopyasında açıldı.';
+
+  @override
+  String get phoneServerRefused => 'Sunucu bu cihazı kabul etmedi.';
+
+  @override
   String get phoneSetupCopy => 'Bağlantıyı kopyala';
 
   @override
@@ -3183,6 +3239,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Telefon uygulamasını kur';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Uygulama kayıtlı oturumu okuyamıyor. Anahtarlığın kilidini açın veya yeniden oturum açın.';
 
   @override
   String get pushCheckBattery => 'NeoPBX arka plandayken pil tasarrufu aramaların çalmasını engelleyebilir.';

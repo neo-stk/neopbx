@@ -203,9 +203,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callEndUnavailable => 'Nu a putut fi contactat nimeni.';
 
   @override
-  String get callErrorDeviceDisabled => 'Telefonul tău web este oprit. Cere unui administrator să îl pornească.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Folosești deja câte dispozitive ai voie. Elimină unul din Dispozitivele tale, în setări.';
 
@@ -1884,6 +1881,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopLinkTitle => 'Apelează dintr-un link de telefon';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX nu scrie niciun jurnal, deoarece nu poate face privat acest folder. Ștergeți folderul, apoi reporniți NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX nu scrie niciun jurnal, deoarece nu poate scrie în acest folder. Verificați spațiul liber pe disc, apoi reporniți NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX are nevoie de microfon pentru a face și a primi apeluri. Permite microfonul pentru NeoPBX în setările computerului, apoi revino.';
 
@@ -1914,6 +1919,16 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Deschide linkurile telefonice cu NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'Politica de pe acest computer nu poate fi citită: $reason. Imprimanta fax și pornirea la conectare rămân oprite până când poate fi citită.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Politica de pe acest computer nu poate fi citită: $reason. Rămâne valabil ce a stabilit ultima dată.';
+  }
 
   @override
   String get desktopPolicyNote => 'Administratorul a setat unele dintre aceste setări pentru acest computer.';
@@ -2390,6 +2405,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Serverul a repornit în timpul acestui fax, deci poate a ajuns la destinatar. Verifică la el înainte să îl trimiți din nou.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Faxurile nu au putut cădea de acord asupra trimiterii.';
 
   @override
@@ -2477,6 +2496,20 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get faxFrom => 'De la';
+
+  @override
+  String get faxLeftMinute => 'a mai rămas cam 1 minut';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'au mai rămas cam $count min';
+  }
+
+  @override
+  String get faxLeftSeconds => 'au mai rămas câteva secunde';
+
+  @override
+  String get faxLeftUnderMinute => 'a mai rămas sub un minut';
 
   @override
   String get faxLoadFailed => 'Faxurile nu au putut fi încărcate.';
@@ -2678,6 +2711,11 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Trimite pagina $page din $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Așteaptă trimiterea';
 
   @override
@@ -2789,6 +2827,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get faxShare => 'Partajează PDF';
+
+  @override
+  String get faxStageDone => 'Gata';
 
   @override
   String get faxStatusCancelled => 'Anulat';
@@ -3168,6 +3209,23 @@ class AppLocalizationsRo extends AppLocalizations {
   String get password => 'Parolă';
 
   @override
+  String get phoneDeviceDisabled =>
+      'Acest dispozitiv este oprit pentru apeluri. Cere unui administrator să îl pornească.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Acest dispozitiv a fost eliminat. Conectează-te din nou pentru a efectua și primi apeluri aici.';
+
+  @override
+  String get phoneNoCalls => 'Momentan nu sunt posibile apeluri pe acest dispozitiv.';
+
+  @override
+  String get phoneReplaced => 'Telefonul a fost deschis în altă copie a acestei aplicații.';
+
+  @override
+  String get phoneServerRefused => 'Serverul nu a acceptat acest dispozitiv.';
+
+  @override
   String get phoneSetupCopy => 'Copiază linkul';
 
   @override
@@ -3194,6 +3252,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Configurează aplicația pe telefon';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Aplicația nu poate citi autentificarea salvată. Deblochează portcheiul sau autentifică-te din nou.';
 
   @override
   String get pushCheckBattery =>

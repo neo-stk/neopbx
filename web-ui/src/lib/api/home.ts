@@ -44,6 +44,7 @@ export const ATTENTION_KINDS = [
 	'nat_address',
 	'rtp_too_small',
 	'music_unreadable',
+	'sound_packs_missing',
 	'call_records_not_written',
 	'lookup_sign_in_needed',
 	'recordings_behind',

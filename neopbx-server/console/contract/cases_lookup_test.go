@@ -97,6 +97,7 @@ func init() {
 		contract.Case{
 			Name: "test-no-email-lookup", Method: "POST", Path: "/api/lookup/providers/{provider}/test",
 			Body: map[string]any{"email": "pia@fernhill-it.example"}, Roles: owner, Headers: bearer, NoCookies: true,
+			Volatile: []string{"data.duration_ms", "data.requests[*].duration_ms"},
 		},
 		contract.Case{
 			Name: "order-incomplete", Method: "PUT", Path: "/api/lookup/providers/order",

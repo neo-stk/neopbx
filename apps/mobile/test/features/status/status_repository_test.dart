@@ -21,6 +21,9 @@ class _LocalStatusServer {
   int statusGetStatus = 200;
   String? statusGetErrorCode;
   int forwardingGetStatus = 200;
+
+  /// Answers forwarding as 1.0.0 does, which knows no office hours there.
+  bool olderForwarding = false;
   int statusPutStatus = 200;
   String? statusPutErrorCode;
   String? statusPutErrorMessage;
@@ -107,8 +110,9 @@ class _LocalStatusServer {
             'custom_1_name': 'Lunch',
             'custom_2_name': 'Home office',
             'profiles': profiles,
-            'office_hours': {'enabled': false, 'open': 'available', 'closed': 'dnd', 'break': 'away'},
-            'has_office_hours': false,
+            if (!olderForwarding)
+              'office_hours': {'enabled': false, 'open': 'available', 'closed': 'dnd', 'break': 'away'},
+            if (!olderForwarding) 'has_office_hours': false,
             'updated_at': '2026-12-01T08:00:00.000Z',
           },
         });
@@ -166,6 +170,19 @@ class _LocalStatusServer {
 void main() {
   setUp(() {
     HttpOverrides.global = null;
+  });
+
+  test('a status the server did not answer at the start is there once the live connection is', () async {
+    final server = await _LocalStatusServer.start();
+    addTearDown(server.close);
+    final conn = server.connection();
+    addTearDown(conn.close);
+    final repo = ServerStatusRepository(getConnection: () async => conn);
+    addTearDown(repo.dispose);
+    server.statusGetStatus = 503;
+    await expectLater(repo.load(), throwsA(isA<ApiException>()));
+    server.statusGetStatus = 200;
+    expect((await repo.watch().first.timeout(const Duration(seconds: 5))).hasExtension, isTrue);
   });
 
   test('loads status, custom names and profiles from the server', () async {
@@ -241,6 +258,16 @@ void main() {
     final loaded = await repo.load();
     expect(loaded.hasExtension, isTrue);
     expect(loaded.choices.length, 5);
+  });
+
+  test('a forwarding answer of an older server leaves the status readable (#3059)', () async {
+    final server = await _LocalStatusServer.start();
+    addTearDown(server.close);
+    server.olderForwarding = true;
+    final conn = server.connection();
+    final repo = ServerStatusRepository(getConnection: () async => conn);
+    addTearDown(repo.dispose);
+    expect((await repo.load()).status, 'available');
   });
 
   test('reloads live when the server pushes extension.status or resync, and on expiry', () async {

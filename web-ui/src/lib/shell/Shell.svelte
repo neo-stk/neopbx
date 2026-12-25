@@ -58,6 +58,8 @@
 		onreveal: (id: string) => window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: id }))
 	});
 
+	/** The call flow editor fills the window; its own bar leads back */
+	const wholeWindow = $derived(page.route.id === '/(console)/admin/incoming-calls/call-flows/[id]');
 	const inAdminArea = $derived(!embedded && shownArea?.id === 'admin');
 	const onAdminHome = $derived(appPath(page.url.pathname) === '/admin');
 
@@ -105,6 +107,8 @@
 	notifications={notificationFeed}
 	idle={{ guard, onstay: staySignedIn, ondismiss: dismissEnding }}
 	{title}
+	focus={wholeWindow}
+	immersive={wholeWindow}
 >
 	{#snippet banner()}{#if session.impersonation}<ViewingAs />{/if}{/snippet}
 	{@render children()}

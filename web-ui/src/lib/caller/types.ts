@@ -5,6 +5,7 @@
  * which member.
  */
 
+import type { CallFax } from '#lib/api/calls.ts';
 import type { QualityLevel } from './quality.ts';
 
 /** One call as the call screen draws it */
@@ -50,6 +51,8 @@ export interface FaxCallView {
 	page: number | null;
 	/** A sent fax's page count, 0 for a received one */
 	pages: number;
+	/** The server's own words for it: how far that page is (lib/fax/FaxCallPace.svelte) */
+	fax?: CallFax;
 }
 
 /** The call waiting on hold while another one is up */

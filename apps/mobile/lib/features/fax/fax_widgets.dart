@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:intl/intl.dart' as intl;
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import '../../core/display_time.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import 'fax_models.dart';
+import 'fax_pace.dart';
 import 'fax_progress.dart';
 
 /// The fax's icons: the outlined Material icons of the design's one pack.
@@ -27,56 +30,136 @@ String faxTimeLabel(AppLocalizations l10n, DateTime at, {DateTime? now}) {
   return intl.DateFormat.yMMMd(l10n.localeName).format(t);
 }
 
-/// Where a live fax stands, and its thin meter under the words. Failure in
-/// the words alone; nothing for a fax that is simply there.
+/// Draws again every second while a fax moves within its page, with the
+/// present on [FaxPace.steadyMs]. A fax that waits or rests runs no timer.
+class FaxClock extends StatefulWidget {
+  const FaxClock({required this.moves, required this.builder, super.key});
+
+  final bool moves;
+  final Widget Function(BuildContext context, int nowMs) builder;
+
+  @override
+  State<FaxClock> createState() => _FaxClockState();
+}
+
+class _FaxClockState extends State<FaxClock> {
+  Timer? _tick;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _set();
+  }
+
+  @override
+  void didUpdateWidget(FaxClock old) {
+    super.didUpdateWidget(old);
+    _set();
+  }
+
+  /// Off the screen (another tab) nothing needs drawing.
+  void _set() {
+    final on = widget.moves && TickerMode.valuesOf(context).enabled;
+    if (on == (_tick != null)) return;
+    _tick?.cancel();
+    _tick = on ? Timer.periodic(const Duration(seconds: 1), (_) => setState(() {})) : null;
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, FaxPace.steadyMs());
+}
+
+/// Where a live fax stands, and its thin meter under the words, moving with
+/// the page that goes over. Failure in the words alone; nothing for a fax
+/// that is simply there. Screen readers hear a new stage and a new page, not
+/// the time running down.
 class FaxProgressLine extends StatelessWidget {
   const FaxProgressLine({required this.fax, super.key, this.large = false});
 
   final FaxItem fax;
 
-  /// The opened fax: body text and a longer meter.
+  /// The opened fax: the time left on a line of its own, and the speed while
+  /// that is not known.
   final bool large;
 
   @override
   Widget build(BuildContext context) {
     final c = context.neo;
     final l10n = context.l10n;
-    final text = faxProgressText(l10n, fax);
-    if (text.isEmpty) return const SizedBox.shrink();
-    final share = faxShare(fax);
+    final said = faxProgressText(l10n, fax);
+    if (said.isEmpty) return const SizedBox.shrink();
     final failed = fax.stage == FaxStage.failed;
-    return Semantics(
-      liveRegion: fax.live,
-      label: text,
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            text,
-            key: ValueKey('fax-progress-${fax.id}'),
-            style: (large ? NeoText.body : NeoText.body).copyWith(color: failed ? c.ink : c.ink2),
-            maxLines: large ? 4 : 2,
-            overflow: TextOverflow.ellipsis,
+    return FaxClock(
+      moves: fax.pace.moves,
+      builder: (context, now) {
+        final share = faxShare(fax, nowMs: now);
+        final left = fax.pace.left(l10n, now);
+        return Semantics(
+          liveRegion: fax.live,
+          label: faxPageText(l10n, fax),
+          excludeSemantics: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                !large ? faxRowText(l10n, fax, nowMs: now) : (left.isEmpty ? said : faxPageText(l10n, fax)),
+                key: ValueKey('fax-progress-${fax.id}'),
+                style: NeoText.body.copyWith(color: failed ? c.ink : c.ink2),
+                maxLines: large ? 4 : 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (large && left.isNotEmpty)
+                Text(
+                  left,
+                  key: ValueKey('fax-left-${fax.id}'),
+                  style: NeoText.body.copyWith(color: c.ink2),
+                ),
+              if (fax.live && share != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: NeoSpace.s1 + 2),
+                  child: FaxMeter(
+                    key: ValueKey('fax-meter-${fax.id}'),
+                    share: share,
+                    line: fax.incoming ? fax.page : fax.attempts,
+                  ),
+                ),
+            ],
           ),
-          if (fax.live && share != null)
-            Padding(
-              padding: const EdgeInsets.only(top: NeoSpace.s1 + 2),
-              child: _Meter(share: share),
-            ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
-/// A 2 px line: how far the call and its pages are. None while nothing
-/// moves (waiting, a retry).
-class _Meter extends StatelessWidget {
-  const _Meter({required this.share});
+/// How far a running fax is: a straight 2 px line that never goes back.
+class FaxMeter extends StatefulWidget {
+  const FaxMeter({required this.share, super.key, this.line = 0});
 
-  final double? share;
+  final double share;
+
+  /// What the line measures: the try of a sent fax, the page of one coming
+  /// in. Another one starts again at its beginning.
+  final int line;
+
+  @override
+  State<FaxMeter> createState() => _FaxMeterState();
+}
+
+class _FaxMeterState extends State<FaxMeter> {
+  late double _share = widget.share;
+
+  @override
+  void didUpdateWidget(FaxMeter old) {
+    super.didUpdateWidget(old);
+    _share = old.line == widget.line && widget.share < _share ? _share : widget.share;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,15 +170,16 @@ class _Meter extends StatelessWidget {
         builder: (context, box) => Stack(
           children: [
             Positioned.fill(child: ColoredBox(color: c.line)),
-            if (share != null)
-              AnimatedPositionedDirectional(
-                duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 400),
-                start: 0,
-                top: 0,
-                bottom: 0,
-                width: box.maxWidth * share!.clamp(0.0, 1.0),
-                child: ColoredBox(color: c.ink),
-              ),
+            AnimatedPositionedDirectional(
+              key: ValueKey(widget.line),
+              // As long as the clock's step: the line moves evenly
+              duration: context.reduceMotion ? Duration.zero : const Duration(seconds: 1),
+              start: 0,
+              top: 0,
+              bottom: 0,
+              width: box.maxWidth * _share.clamp(0.0, 1.0),
+              child: ColoredBox(color: c.ink),
+            ),
           ],
         ),
       ),
@@ -118,7 +202,7 @@ class FaxRow extends StatelessWidget {
     final c = context.neo;
     final name = faxPartyName(l10n, fax);
     final time = faxTimeLabel(l10n, fax.createdAt, now: now);
-    final progress = faxProgressText(l10n, fax);
+    final progress = faxPageText(l10n, fax);
     final failed = fax.stage == FaxStage.failed;
     final pages = fax.pages > 0 ? faxPagesText(l10n, fax.pages) : '';
     final way = fax.incoming ? l10n.faxReceived : l10n.faxSent;

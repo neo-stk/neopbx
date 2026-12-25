@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The browser's contrast check finds exactly the pairs the server's does,
  * for every palette of neopbx-server/console/branding/testdata/

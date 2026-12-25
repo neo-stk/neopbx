@@ -4,7 +4,12 @@
  * serves itself: an admin adds it and signs in there in the browser, a
  * receptionist finds its contacts in the web caller, and once the CRM
  * takes the access back, the provider's row and Admin home say so. Signing
- * out ends the access at the CRM too.
+ * out ends the access at the CRM too. Then a provider from the generic
+ * template is moved, switched off and deleted.
+ *
+ * Every test that adds, moves or deletes a lookup provider belongs in this
+ * file: its tests run in order, and a new order names every provider, so it
+ * fails when another test changes the list at the same time.
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test lookup-oauth
  */
@@ -13,7 +18,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { confirm, dialog, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
+import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
 import { UI, authFile } from '../roles.ts';
 import { keptSession } from '../stack.ts';
 
@@ -234,4 +239,52 @@ test('a refused renewal shows on the provider and on Admin home, and an admin si
 	await rowMenu(page, `Actions for ${NAME}`, 'Delete…');
 	await confirm(page, 'Delete the lookup provider?', 'Delete');
 	await expect(row(page)).toHaveCount(0, { timeout: SLOW });
+});
+
+test('adds a provider from the generic template after a step-up, moves it, switches it off and deletes it', async ({
+	page
+}) => {
+	await open(page, '/admin/settings/integrations/lookup', 'Settings');
+	await page.getByRole('button', { name: 'Add provider' }).click();
+	const s = dialog(page, 'Add a lookup provider');
+	await s
+		.getByRole('combobox', { name: 'Template' })
+		.selectOption({ label: 'Contact API with JSON (example)' });
+	await s.getByRole('textbox', { name: /^Name/ }).fill('Ticket desk');
+	await s.getByRole('textbox', { name: /^Address/ }).fill('https://tickets.fernhill.example/api');
+	await s.getByLabel(/^Key, token or password/).fill('made-up-key');
+	await s.getByRole('checkbox', { name: 'Support' }).check();
+	await expectNoAxeViolations(page);
+	const sent = nextRequest(page, 'POST', /^\/api\/lookup\/providers$/);
+	await s.getByRole('button', { name: 'Add provider' }).click();
+	const body = bodyOf(await sent);
+	expect(body).toMatchObject({
+		template: 'rest_json',
+		name: 'Ticket desk',
+		auth_kind: 'api_key',
+		secret: 'made-up-key'
+	});
+	const added = toast(page, 'Ticket desk was added.');
+	await stepUpIfAsked(page, added);
+	await expect(added).toBeVisible({ timeout: SLOW });
+	const row = page.getByRole('row', { name: /Ticket desk/ });
+	await expect(row).toContainText('Support');
+	await expect(row).not.toContainText('made-up-key');
+
+	const ordered = nextRequest(page, 'PUT', /^\/api\/lookup\/providers\/order$/);
+	await rowMenu(page, 'Actions for Ticket desk', 'Move up');
+	const ids = bodyOf(await ordered).ids as string[];
+	await expect(toast(page, 'Ticket desk has a new place in the order.')).toBeVisible({ timeout: SLOW });
+	const rows = page.getByRole('table', { name: 'Providers' }).getByRole('row');
+	await expect(rows.nth(2)).toContainText('Ticket desk');
+	expect(ids).toHaveLength(3);
+
+	await rowMenu(page, 'Actions for Ticket desk', 'Switch off');
+	await expect(toast(page, 'Ticket desk is off.')).toBeVisible({ timeout: SLOW });
+	await expect(page.getByRole('row', { name: /Ticket desk/ })).toContainText('Off');
+
+	await rowMenu(page, 'Actions for Ticket desk', 'Delete…');
+	await confirm(page, 'Delete the lookup provider?', 'Delete');
+	await expect(toast(page, 'Ticket desk was deleted.')).toBeVisible({ timeout: SLOW });
+	await expect(page.getByRole('row', { name: /Ticket desk/ })).toHaveCount(0);
 });

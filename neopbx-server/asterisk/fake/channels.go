@@ -32,6 +32,13 @@ func (f *Fake) Originate(ctx context.Context, req asterisk.OriginateRequest) (as
 	if ph == nil || !ph.online {
 		return asterisk.Channel{}, &asterisk.Error{Op: op, Kind: asterisk.ErrFailed, Status: 500, Message: "Allocation failed"}
 	}
+	if f.lost[op] > 0 {
+		// As the ARI client does it: the channel is hung up once Asterisk made it
+		late := asterisk.Channel{ID: req.ID, Name: f.channelNameLocked(req.Endpoint), State: asterisk.StateDown}
+		f.emitLocked(asterisk.StasisStart{At: f.at(), Channel: late, Args: req.AppArgs})
+		f.emitLocked(asterisk.ChannelDestroyed{At: f.at(), Channel: late, Cause: asterisk.CauseFailure})
+		return asterisk.Channel{}, f.loseAnswerLocked(ctx, op)
+	}
 	c := &channel{
 		Channel: asterisk.Channel{
 			ID:        req.ID,

@@ -202,9 +202,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get callEndUnavailable => 'Tidak ada yang bisa dihubungi.';
 
   @override
-  String get callErrorDeviceDisabled => 'Telepon web Anda dimatikan. Minta administrator untuk menyalakannya.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Anda sudah memakai perangkat sebanyak yang diizinkan. Hapus satu di Perangkat Anda pada pengaturan.';
 
@@ -1881,6 +1878,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopLinkTitle => 'Telepon dari tautan telepon';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX tidak menulis log karena tidak dapat menjadikan folder ini pribadi. Hapus folder tersebut, lalu mulai ulang NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX tidak menulis log karena tidak dapat menulis ke folder ini. Periksa ruang disk yang kosong, lalu mulai ulang NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX memerlukan mikrofon untuk melakukan dan menerima panggilan. Izinkan mikrofon untuk NeoPBX di pengaturan komputer, lalu kembali.';
 
@@ -1910,6 +1915,16 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Buka tautan telepon dengan NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'Kebijakan di komputer ini tidak dapat dibaca: $reason. Printer faks dan mulai saat masuk tetap nonaktif sampai kebijakan dapat dibaca.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Kebijakan di komputer ini tidak dapat dibaca: $reason. Pengaturan yang ditetapkannya terakhir kali tetap berlaku.';
+  }
 
   @override
   String get desktopPolicyNote => 'Administrator Anda mengatur sebagian pengaturan ini untuk komputer ini.';
@@ -2384,6 +2399,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Server dimulai ulang saat faks ini, jadi faks mungkin sudah sampai ke penerima. Tanyakan kepada mereka sebelum Anda mengirimnya lagi.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Mesin faks tidak sepakat cara mengirim.';
 
   @override
@@ -2471,6 +2490,20 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get faxFrom => 'Dari';
+
+  @override
+  String get faxLeftMinute => 'sisa sekitar 1 menit';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'sisa sekitar $count menit';
+  }
+
+  @override
+  String get faxLeftSeconds => 'sisa beberapa detik';
+
+  @override
+  String get faxLeftUnderMinute => 'sisa kurang dari semenit';
 
   @override
   String get faxLoadFailed => 'Faks tidak dapat dimuat.';
@@ -2672,6 +2705,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Mengirim halaman $page dari $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Menunggu dikirim';
 
   @override
@@ -2784,6 +2822,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get faxShare => 'Bagikan PDF';
+
+  @override
+  String get faxStageDone => 'Selesai';
 
   @override
   String get faxStatusCancelled => 'Dibatalkan';
@@ -3162,6 +3203,22 @@ class AppLocalizationsId extends AppLocalizations {
   String get password => 'Kata sandi';
 
   @override
+  String get phoneDeviceDisabled => 'Perangkat ini dimatikan untuk panggilan. Minta administrator untuk menyalakannya.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Perangkat ini telah dihapus. Hubungkan kembali untuk melakukan dan menerima panggilan di sini.';
+
+  @override
+  String get phoneNoCalls => 'Saat ini tidak ada panggilan di perangkat ini.';
+
+  @override
+  String get phoneReplaced => 'Telepon dibuka di salinan lain aplikasi ini.';
+
+  @override
+  String get phoneServerRefused => 'Server tidak menerima perangkat ini.';
+
+  @override
   String get phoneSetupCopy => 'Salin tautan';
 
   @override
@@ -3188,6 +3245,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Siapkan aplikasi di ponsel';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Aplikasi tidak dapat membaca info masuk yang tersimpan. Buka kunci keyring atau masuk lagi.';
 
   @override
   String get pushCheckBattery =>

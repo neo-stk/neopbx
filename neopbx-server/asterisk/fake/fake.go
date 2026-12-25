@@ -523,7 +523,8 @@ func (f *Fake) Stall(op string, n int) {
 // LoseAnswers makes the next n operations named op do their work and then
 // lose the answer, the way a request whose answer does not come back in
 // time does: Asterisk made the change, and the caller waits until its
-// context ends and gets asterisk.ErrUnavailable. ExternalMedia honours it.
+// context ends and gets asterisk.ErrUnavailable. ExternalMedia honours it, and Originate, whose
+// channel is hung up at once.
 // The action log gets "lost the answer to <op>" for each.
 func (f *Fake) LoseAnswers(op string, n int) {
 	f.mu.Lock()
@@ -775,4 +776,12 @@ func (f *Fake) mutedLocked(c *channel) asterisk.Direction {
 		return asterisk.DirectionIn
 	}
 	return ""
+}
+
+// Tell puts an event on the stream that no phone or channel of the fake
+// causes, such as asterisk.ContactsListed.
+func (f *Fake) Tell(ev asterisk.Event) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.emitLocked(ev)
 }

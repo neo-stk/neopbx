@@ -33,6 +33,10 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.duration_ms",
+    "data.requests[*].duration_ms"
+   ],
    "body": {
     "kind": "json",
     "json": {

@@ -198,9 +198,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callEndUnavailable => '아무에게도 연결되지 않았습니다.';
 
   @override
-  String get callErrorDeviceDisabled => '웹 전화가 꺼져 있습니다. 관리자에게 켜 달라고 요청하세요.';
-
-  @override
   String get callErrorDeviceLimit => '허용된 만큼의 기기를 이미 사용하고 있습니다. 설정의 내 기기에서 하나를 제거하세요.';
 
   @override
@@ -1856,6 +1853,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopLinkTitle => '전화 링크에서 발신';
 
   @override
+  String get desktopLogNotPrivate => '이 폴더를 비공개로 만들 수 없어 NeoPBX가 로그를 기록하지 않습니다. 폴더를 삭제한 다음 NeoPBX를 다시 시작하세요.';
+
+  @override
+  String get desktopLogNotWritten => '이 폴더에 쓸 수 없어 NeoPBX가 로그를 기록하지 않습니다. 남은 디스크 공간을 확인한 다음 NeoPBX를 다시 시작하세요.';
+
+  @override
   String get desktopMicText => '전화를 걸고 받으려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 돌아오세요.';
 
   @override
@@ -1884,6 +1887,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'NeoPBX로 전화 링크 열기';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return '이 컴퓨터의 정책을 읽을 수 없습니다: $reason. 읽을 수 있을 때까지 팩스 프린터와 로그인 시 시작이 꺼진 상태로 유지됩니다.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return '이 컴퓨터의 정책을 읽을 수 없습니다: $reason. 마지막으로 정한 설정이 계속 적용됩니다.';
+  }
 
   @override
   String get desktopPolicyNote => '관리자가 이 컴퓨터의 일부 설정을 지정했습니다.';
@@ -2345,6 +2358,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent => '이 팩스를 보내는 중에 서버가 다시 시작되어 받는 사람에게 이미 도착했을 수 있습니다. 다시 보내기 전에 받는 사람에게 확인하세요.';
+
+  @override
   String get faxErrorNegotiationFailed => '팩스끼리 전송 방식을 맞추지 못했습니다.';
 
   @override
@@ -2432,6 +2448,20 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get faxFrom => '보내는 곳';
+
+  @override
+  String get faxLeftMinute => '약 1분 남음';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return '약 $count분 남음';
+  }
+
+  @override
+  String get faxLeftSeconds => '몇 초 남음';
+
+  @override
+  String get faxLeftUnderMinute => '1분 미만 남음';
 
   @override
   String get faxLoadFailed => '팩스를 불러올 수 없습니다.';
@@ -2633,6 +2663,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return '$pages페이지 중 $page페이지 보내는 중';
+  }
+
+  @override
   String get faxProgressWaiting => '보내기 대기 중';
 
   @override
@@ -2743,6 +2778,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get faxShare => 'PDF 공유';
+
+  @override
+  String get faxStageDone => '완료';
 
   @override
   String get faxStatusCancelled => '취소됨';
@@ -3110,6 +3148,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get password => '비밀번호';
 
   @override
+  String get phoneDeviceDisabled => '이 기기의 통화가 꺼져 있습니다. 관리자에게 켜 달라고 요청하세요.';
+
+  @override
+  String get phoneDeviceRemoved => '이 기기가 제거되었습니다. 여기서 전화를 걸고 받으려면 다시 연결하세요.';
+
+  @override
+  String get phoneNoCalls => '지금은 이 기기에서 통화할 수 없습니다.';
+
+  @override
+  String get phoneReplaced => '전화가 이 앱의 다른 사본에서 열렸습니다.';
+
+  @override
+  String get phoneServerRefused => '서버가 이 기기를 받아들이지 않았습니다.';
+
+  @override
   String get phoneSetupCopy => '링크 복사';
 
   @override
@@ -3135,6 +3188,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => '전화 앱 설정';
+
+  @override
+  String get phoneSignInUnreadable => '앱이 저장된 로그인을 읽을 수 없습니다. 키링의 잠금을 해제하거나 다시 로그인하세요.';
 
   @override
   String get pushCheckBattery => 'NeoPBX가 백그라운드에 있을 때 배터리 절약 기능 때문에 통화 벨이 울리지 않을 수 있습니다.';

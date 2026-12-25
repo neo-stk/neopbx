@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import ownerNav from '../../fixtures/nav-owner.json';
 import supervisorNav from '../../fixtures/nav-supervisor.json';

@@ -18,6 +18,7 @@ import (
 // not as the string the line sent (#1944): a readable number in it would
 // be one no block could see.
 func TestAnUnreadableCallerNumberReachesThePhoneAsAnonymous(t *testing.T) {
+	t.Parallel()
 	pbx := calls.Start(t, calls.Setup{
 		PhoneTimeout: 40 * time.Second,
 		Extensions:   failsafeUsers(),

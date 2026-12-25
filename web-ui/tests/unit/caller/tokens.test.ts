@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The caller's tokens are written twice: tokens.css for the web caller and
  * tokens.json for the phone apps (docs/caller-design.md). Every value of

@@ -199,9 +199,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callEndUnavailable => 'ติดต่อใครไม่ได้เลย';
 
   @override
-  String get callErrorDeviceDisabled => 'โทรศัพท์บนเว็บของคุณปิดอยู่ โปรดขอให้ผู้ดูแลระบบเปิดให้';
-
-  @override
   String get callErrorDeviceLimit =>
       'คุณใช้อุปกรณ์ครบจำนวนที่อนุญาตแล้ว โปรดนำออกหนึ่งเครื่องในอุปกรณ์ของคุณในการตั้งค่า';
 
@@ -1867,6 +1864,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopLinkTitle => 'โทรจากลิงก์โทรศัพท์';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX ไม่ได้เขียนบันทึก เพราะทำให้โฟลเดอร์นี้เป็นส่วนตัวไม่ได้ ลบโฟลเดอร์ แล้วเริ่ม NeoPBX ใหม่';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX ไม่ได้เขียนบันทึก เพราะเขียนลงในโฟลเดอร์นี้ไม่ได้ ตรวจสอบพื้นที่ว่างในดิสก์ แล้วเริ่ม NeoPBX ใหม่';
+
+  @override
   String get desktopMicText =>
       'NeoPBX ต้องใช้ไมโครโฟนเพื่อโทรออกและรับสาย อนุญาตไมโครโฟนให้ NeoPBX ในการตั้งค่าของคอมพิวเตอร์ แล้วกลับมา';
 
@@ -1896,6 +1901,16 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'เปิดลิงก์โทรศัพท์ด้วย NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'อ่านนโยบายบนคอมพิวเตอร์เครื่องนี้ไม่ได้: $reason เครื่องพิมพ์แฟกซ์และการเริ่มเมื่อลงชื่อเข้าใช้จะปิดอยู่จนกว่าจะอ่านได้';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'อ่านนโยบายบนคอมพิวเตอร์เครื่องนี้ไม่ได้: $reason สิ่งที่ตั้งไว้ครั้งล่าสุดยังมีผลอยู่';
+  }
 
   @override
   String get desktopPolicyNote => 'ผู้ดูแลระบบของคุณตั้งค่าบางรายการไว้สำหรับคอมพิวเตอร์เครื่องนี้';
@@ -2365,6 +2380,10 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'เซิร์ฟเวอร์เริ่มใหม่ระหว่างส่งแฟกซ์นี้ แฟกซ์จึงอาจถึงผู้รับแล้ว ตรวจสอบกับผู้รับก่อนส่งอีกครั้ง';
+
+  @override
   String get faxErrorNegotiationFailed => 'เครื่องแฟกซ์ตกลงวิธีส่งกันไม่ได้';
 
   @override
@@ -2452,6 +2471,20 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get faxFrom => 'จาก';
+
+  @override
+  String get faxLeftMinute => 'เหลือประมาณ 1 นาที';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'เหลือประมาณ $count นาที';
+  }
+
+  @override
+  String get faxLeftSeconds => 'เหลือไม่กี่วินาที';
+
+  @override
+  String get faxLeftUnderMinute => 'เหลือไม่ถึงหนึ่งนาที';
 
   @override
   String get faxLoadFailed => 'โหลดแฟกซ์ไม่ได้';
@@ -2653,6 +2686,11 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'กำลังส่งหน้า $page จาก $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'รอส่ง';
 
   @override
@@ -2764,6 +2802,9 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get faxShare => 'แชร์ PDF';
+
+  @override
+  String get faxStageDone => 'เสร็จแล้ว';
 
   @override
   String get faxStatusCancelled => 'ยกเลิกแล้ว';
@@ -3140,6 +3181,21 @@ class AppLocalizationsTh extends AppLocalizations {
   String get password => 'รหัสผ่าน';
 
   @override
+  String get phoneDeviceDisabled => 'อุปกรณ์นี้ปิดการโทรอยู่ โปรดขอให้ผู้ดูแลระบบเปิดให้';
+
+  @override
+  String get phoneDeviceRemoved => 'อุปกรณ์นี้ถูกลบแล้ว เชื่อมต่ออีกครั้งเพื่อโทรออกและรับสายที่นี่';
+
+  @override
+  String get phoneNoCalls => 'ขณะนี้โทรบนอุปกรณ์นี้ไม่ได้';
+
+  @override
+  String get phoneReplaced => 'มีการเปิดโทรศัพท์ในแอปนี้อีกสำเนาหนึ่ง';
+
+  @override
+  String get phoneServerRefused => 'เซิร์ฟเวอร์ไม่ยอมรับอุปกรณ์นี้';
+
+  @override
   String get phoneSetupCopy => 'คัดลอกลิงก์';
 
   @override
@@ -3165,6 +3221,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'ตั้งค่าแอปโทรศัพท์';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'แอปอ่านข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ไม่ได้ โปรดปลดล็อกพวงกุญแจหรือลงชื่อเข้าใช้อีกครั้ง';
 
   @override
   String get pushCheckBattery => 'การประหยัดแบตเตอรี่อาจทำให้สายไม่ดังเมื่อ NeoPBX ทำงานอยู่เบื้องหลัง';

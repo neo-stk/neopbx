@@ -4,6 +4,8 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -63,21 +65,11 @@ func Install(archive []byte, dir string) (*Installed, bool, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, false, err
 	}
-	tmp, err := os.MkdirTemp(dir, ".install-")
+	tmp, err := tempFolder(dir)
 	if err != nil {
 		return nil, false, err
 	}
 	defer os.RemoveAll(tmp)
-	// The media folder is setgid with Asterisk's group, so what is made in
-	// it can be read by Asterisk. A chmod without the bit would clear it,
-	// and the folders inside the pack would get the server's own group.
-	mode := os.FileMode(0o750)
-	if st, err := os.Stat(dir); err == nil && st.Mode()&os.ModeSetgid != 0 {
-		mode |= os.ModeSetgid
-	}
-	if err := os.Chmod(tmp, mode); err != nil {
-		return nil, false, err
-	}
 	paths := make([]string, 0, len(files))
 	for p := range files {
 		paths = append(paths, p)
@@ -99,6 +91,60 @@ func Install(archive []byte, dir string) (*Installed, bool, error) {
 		return nil, false, err
 	}
 	return &Installed{Manifest: m, Dir: final}, true, nil
+}
+
+// chmod is os.Chmod; a test refuses the setgid bit as the native unit does.
+var chmod = os.Chmod
+
+// tempFolder makes a new folder in dir that Asterisk can read. The media
+// folder is setgid with Asterisk's group, and a folder made in it gets the
+// group and the bit from it. Setting the bit by chmod is refused under the
+// native unit's RestrictSUIDSGID (#3065), and a chmod without it clears it,
+// so the folder is made with its mode and changed only where a umask or a
+// file system left another.
+func tempFolder(dir string) (string, error) {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	tmp := filepath.Join(dir, ".install-"+hex.EncodeToString(b[:]))
+	if err := os.Mkdir(tmp, 0o750); err != nil {
+		return "", err
+	}
+	want := os.FileMode(0o750)
+	if st, err := os.Stat(dir); err == nil {
+		want |= st.Mode() & os.ModeSetgid
+	}
+	st, err := os.Stat(tmp)
+	if err == nil && st.Mode()&(os.ModePerm|os.ModeSetgid) != want {
+		err = chmod(tmp, want)
+	}
+	if err != nil {
+		os.RemoveAll(tmp)
+		return "", err
+	}
+	return tmp, nil
+}
+
+// Missing names the archives of from whose pack is not installed in dir:
+// what Sync could not install.
+func Missing(from, dir string) []string {
+	entries, _ := os.ReadDir(from)
+	var out []string
+	for _, e := range entries {
+		name, isPack := strings.CutSuffix(e.Name(), ".tar.gz")
+		if e.IsDir() || !isPack {
+			continue
+		}
+		folder, err := peekFile(filepath.Join(from, e.Name()))
+		if err == nil {
+			_, err = os.Stat(filepath.Join(dir, folder, "manifest.json"))
+		}
+		if err != nil {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // List reads the packs installed in dir. A folder whose manifest does not

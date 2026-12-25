@@ -213,6 +213,9 @@ type Deps struct {
 	// Restart asks the process to stop and exit with status 3, which the
 	// service manager answers with a start. nil in tests.
 	Restart func()
+	// StartCheck holds the health check back while an update is not
+	// through; nil holds nothing.
+	StartCheck *StartCheck
 }
 
 // DefaultLanguage is the language of a request that names none: the one

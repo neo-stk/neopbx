@@ -203,10 +203,6 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callEndUnavailable => 'Senkit sem lehetett elérni.';
 
   @override
-  String get callErrorDeviceDisabled =>
-      'A webes telefonod ki van kapcsolva. Kérd meg egy rendszergazdát, hogy kapcsolja be.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Már annyi eszközt használsz, amennyit szabad. Távolíts el egyet a beállítások Saját eszközök részében.';
 
@@ -1884,6 +1880,14 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopLinkTitle => 'Hívás telefonhivatkozásból';
 
   @override
+  String get desktopLogNotPrivate =>
+      'A NeoPBX nem ír naplót, mert ezt a mappát nem tudja priváttá tenni. Törölje a mappát, majd indítsa újra a NeoPBX-et.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'A NeoPBX nem ír naplót, mert nem tud írni ebbe a mappába. Ellenőrizze a szabad lemezterületet, majd indítsa újra a NeoPBX-et.';
+
+  @override
   String get desktopMicText =>
       'A NeoPBX-nek mikrofon kell a hívások indításához és fogadásához. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd gyere vissza.';
 
@@ -1913,6 +1917,16 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Telefonhivatkozások megnyitása a NeoPBX-ben';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'A számítógép házirendje nem olvasható: $reason. A faxnyomtató és a bejelentkezéskori indítás kikapcsolva marad, amíg nem olvasható.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'A számítógép házirendje nem olvasható: $reason. Továbbra is érvényes, amit legutóbb beállított.';
+  }
 
   @override
   String get desktopPolicyNote => 'A rendszergazda ezen a számítógépen beállított néhányat ezek közül.';
@@ -2390,6 +2404,10 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'A szerver újraindult a fax közben, így lehet, hogy megérkezett a címzetthez. Mielőtt újra elküldöd, kérdezd meg őket.';
+
+  @override
   String get faxErrorNegotiationFailed => 'A faxok nem tudtak megegyezni a küldés módjáról.';
 
   @override
@@ -2477,6 +2495,20 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get faxFrom => 'Feladó';
+
+  @override
+  String get faxLeftMinute => 'még körülbelül 1 perc';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'még körülbelül $count perc';
+  }
+
+  @override
+  String get faxLeftSeconds => 'még néhány másodperc';
+
+  @override
+  String get faxLeftUnderMinute => 'még kevesebb mint egy perc';
 
   @override
   String get faxLoadFailed => 'A faxokat nem sikerült betölteni.';
@@ -2679,6 +2711,11 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return '$page. oldal küldése / $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Küldésre vár';
 
   @override
@@ -2790,6 +2827,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get faxShare => 'PDF megosztása';
+
+  @override
+  String get faxStageDone => 'Kész';
 
   @override
   String get faxStatusCancelled => 'Megszakítva';
@@ -3168,6 +3208,23 @@ class AppLocalizationsHu extends AppLocalizations {
   String get password => 'Jelszó';
 
   @override
+  String get phoneDeviceDisabled =>
+      'Ez az eszköz ki van kapcsolva a hívásokhoz. Kérd meg egy rendszergazdát, hogy kapcsolja be.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Ez az eszköz el lett távolítva. Csatlakozzon újra, ha innen szeretne hívásokat indítani és fogadni.';
+
+  @override
+  String get phoneNoCalls => 'Ezen az eszközön most nincsenek hívások.';
+
+  @override
+  String get phoneReplaced => 'A telefont az alkalmazás egy másik példányában nyitották meg.';
+
+  @override
+  String get phoneServerRefused => 'A szerver nem fogadta el ezt az eszközt.';
+
+  @override
   String get phoneSetupCopy => 'Hivatkozás másolása';
 
   @override
@@ -3194,6 +3251,10 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'A telefonos alkalmazás beállítása';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Az alkalmazás nem tudja olvasni a mentett bejelentkezést. Oldd fel a kulcstartót, vagy jelentkezz be újra.';
 
   @override
   String get pushCheckBattery =>

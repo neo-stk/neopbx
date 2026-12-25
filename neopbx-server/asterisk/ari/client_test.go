@@ -1086,6 +1086,7 @@ func TestInfo(t *testing.T) {
 	}
 	want := Info{
 		Version:    "24.0.0",
+		BuildUser:  "neopbx",
 		StartedAt:  time.Date(2026, 12, 5, 0, 25, 11, 853e6, time.UTC),
 		ReloadedAt: time.Date(2026, 12, 5, 1, 28, 10, 355e6, time.UTC),
 	}

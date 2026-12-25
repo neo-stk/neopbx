@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The Admin Home fixtures (tests/fixtures/home) have exactly the shape of
  * GET /api/console/home in neopbx-server/openapi/openapi.json, so unit tests

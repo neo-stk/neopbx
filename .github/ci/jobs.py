@@ -1,126 +1,155 @@
 #!/usr/bin/env python3
-"""Which jobs of ci.yml a pull request runs, from the files it changes.
+"""Which jobs of ci.yml a run has, and why.
 
-A job runs when a changed file matches one of its patterns, or when a
-changed file is shared (SHARED) or known to no rule at all: then every job
-runs, but for the jobs marked "!", which run for their own paths alone.
-Three files most pull requests change have rules of their own instead of
-the patterns: openapi.json (OPENAPI_JOBS), commands.json (COMMANDS_JOBS)
-and the language files (LANG_JOBS, and APP_JOBS for the texts the apps
-take). A file under .github runs the jobs whose block in ci.yml, or an
-action they use, names it (github_jobs). A push to main (a merge) runs
-ON_MAIN, and the jobs of ON_MAIN_IF whose paths the merged commits touch;
-the nightly run and a run by hand run every job. "CI passed" fails when a
-job this script names did not succeed (.github/ci/passed.py), so a skipped
-job can only be one no rule asked for.
+A pull request runs what its changes can break, and no more:
+
+- PLANNED: three jobs whose content .github/ci/plan.py picks for the changed
+  files (Go packages, calls through Asterisk, the console with its API), and
+  the web unit tests.
+- OWN: the jobs that install, package or build for another system, and the
+  app's. They run in a pull request when a file of their own changes.
+- FULL: the whole suites. The three planned jobs stand for them in a pull
+  request; one runs there only when its own block of ci.yml changes.
+
+A merge to main, the nightly run and a run by hand run every job of OWN and
+FULL (NIGHTLY only the last two), whatever changed; a merge of nothing but
+documents runs as a pull request does. A change of a file no rule knows
+(EVERYTHING) runs the planned jobs with every package, every spec and every
+contract case. "CI passed" fails when a job this script names did not succeed
+(.github/ci/passed.py), and prints for every other job why it did not run.
 
 A pattern is a path; "/**" at its end takes everything under it, and "*"
 stands for any part of a path.
 
   jobs.py [--event <name>] [--base-rev <rev>] < changed-files
-                                               one job id per line; with the
-                                               base, a change of ci.yml or of
-                                               the texts is read in detail
+                                               the outputs of the job changes
   jobs.py --table                              the table in ci.yml's head
 """
 
 import argparse
 import fnmatch
+import functools
 import glob
+import json
 import os
 import re
 import sys
+import textwrap
 
-# Every job runs when one of these changes: the images, the design tokens,
-# the server's modules and the files every part is built with.
-SHARED = [
-    "docker/**",
-    "design/**",
-    "neopbx-server/go.mod",
-    "neopbx-server/go.sum",
-    "VERSION",
-    ".node-version",
-    ".gitattributes",
-    ".gitignore",
-]
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 
 SERVER = "neopbx-server/**"
 WEB = "web-ui/**"
 DOCS = "docs/**"
 INSTALL = "install/**"
-APP = "apps/mobile/**"
 OPENAPI = "neopbx-server/openapi/openapi.json"
-COMMANDS = "neopbx-server/pbxcli/commands.json"
 LANG = "neopbx-server/console/static/files/lang/"
 APP_KEYS = "apps/mobile/l10n/keys.json"
-# The server's number plans: the apps' and the web caller's tests build
-# every emergency form from them and fail when a client refuses or misses
-# one, so a change to a plan runs them in its own pull request.
+# The server's number plans and every emergency form of every plan: the apps'
+# and the web caller's tests build each form from them and fail when a client
+# refuses or misses one, so a change to a plan runs them in its own pull
+# request, never first on main
 PLANS = "neopbx-server/numbering/countries/**"
-# Every emergency form of every plan and how the server reads dialled
-# strings (emergency_forms.json, emergency_readings.json): the clients' tests
-# read both
 FORMS = "neopbx-server/numbering/testdata/emergency_*.json"
-# Server parts a pull request tests where they are read. The jobs that
-# install, package or start the whole server (the docker and native
-# installs, the chart, the meetings, the Electron app and extension, the web
-# caller, the gateway) prove nothing about them that the jobs left do not,
-# so for these paths they run after the merge (ON_MAIN_IF) and at night.
-# - The phone provisioning: the Go tests, the contract, the browser tests of
-#   the phones pages, the calls suite (its phone farm is provisioned) and the
-#   gateway (it serves provisioning and builds the package) still run.
-# - The provider templates: the Go tests, the contract, the web unit tests,
-#   the browser tests and the calls suite (it makes a trunk from the generic
-#   template) still run; the gateway does not read them.
-LEAVES = {
-    "neopbx-server/provisioning/**": ["install", "native-install", "helm", "meetings", "apps", "browser-calls"],
-    "neopbx-server/providers/templates/**": [
-        "install", "native-install", "helm", "meetings", "apps", "browser-calls", "sbc",
-    ],
+
+# What every part is built with. A change here, or of a file no rule names,
+# runs the planned jobs with everything in them.
+EVERYTHING = ["neopbx-server/go.mod", "neopbx-server/go.sum", ".node-version", ".gitattributes", ".gitignore"]
+
+# The jobs whose content .github/ci/plan.py picks, and what each one stands for
+PLANNED = {
+    "go-changed": "the Go tests of the packages the change is built into, and of the tests that read a changed file",
+    "calls-changed": "calls through Asterisk: a core set of 38, and the tests of the areas that changed",
+    "screens-changed": "the console in a browser and its API: sign-in, one call, and the areas that changed",
 }
-# The native install runs on one system for a change of the server or the
-# web app: the binary and the console are the same on every system, and what
-# differs between them (the packages, the service, Asterisk's build) has its
-# own paths (NATIVE_ALL, the shared files, ci.yml). A merge, the nightly run
-# and a run by hand install on every system.
+# The whole suites and the planned job that stands for each in a pull request
+FULL = {
+    "go": "go-changed",
+    "go-foundation": "go-changed",
+    "calls": "calls-changed",
+    "browser-calls": "screens-changed",
+    "e2e": "screens-changed",
+    "contract": "screens-changed",
+}
+
+# The jobs that run in a pull request for their own files alone
+OWN = {
+    # The phone farm's self-tests five times in a row, the install scripts'
+    # tests, the push relay
+    "checks": ["neopbx-server/phonefarm/**", INSTALL, "appliance/**", "relay/**", "@image"],
+    "asterisk": ["docker/asterisk/**", ".github/workflows/asterisk-build.yml"],
+    # The web unit tests; also for the server's files they read (plan.py)
+    "web": [WEB, PLANS, FORMS, "design/**"],
+    "install": [INSTALL, "@image"],
+    "native-install": [INSTALL, "docker/Dockerfile", "docker/fetch-sounds.sh", "@update"],
+    "native-walk": [INSTALL, "@update"],
+    "vm-image": ["appliance/**", INSTALL, "@update", ".github/workflows/vm-image.yml", ".github/actions/vm-image/**"],
+    "helm": ["deploy/**", "@image"],
+    "meetings": ["neopbx-server/meetings/**", "neopbx-server/meetingsfence/**", "neopbx-server/console/routes/meetings/**",
+                 "web-ui/src/lib/meetings/**", "web-ui/src/routes/(meeting)/**", "web-ui/e2e/meetings/**"],
+    # The desktop app in Electron and the browser extension
+    "apps": ["apps/desktop/**", "apps/browser-extension/**", PLANS, FORMS],
+    "apps-macos": ["apps/desktop/**", "web-ui/static/fonts/**"],
+    # The fax printer on Windows and macOS: the desktop app, its printer
+    # program, the fax routes it sends through and the sender it opens (#1909)
+    "desktop-fax": ["apps/desktop/**", "@helper",
+                    "neopbx-server/console/routes/fax/**", "web-ui/src/lib/caller/FaxSendSheet.svelte",
+                    "web-ui/src/lib/caller/Sheet.svelte", "web-ui/src/lib/fax/printouts.svelte.ts",
+                    "web-ui/src/lib/api/fax.ts", "web-ui/src/routes/(caller)/phone/fax/**"],
+    "sbc": ["neopbx-server/sbc/**", "neopbx-server/sites/**", "neopbx-server/cmd/neopbx-sbc/**", "install/sbc/**"],
+    "desktop-calls": ["apps/desktop/**"],
+    # The phone app's unit, widget and golden tests: they read the server's
+    # country plans, the contract's cases, the smart paste numbers, the
+    # sign-in's vectors, the release key, and are built with the API client
+    # and texts made from the server's files
+    "mobile": ["apps/mobile/**", "neopbx-server/console/contract/testdata/golden/cases/**", PLANS, FORMS,
+               "web-ui/tests/fixtures/smart-paste.json", "neopbx-server/console/appsession/testdata/**",
+               "neopbx-server/updater/release-key.pub", OPENAPI, "design/**"],
+    "mobile-call-engine": ["apps/mobile/packages/call_engine/**", PLANS, FORMS],
+    "mobile-ios": ["@ios"],
+    "mobile-calling-android": ["@android", "apps/mobile/integration_test/calling_test.dart",
+                               "apps/mobile/tool/ci_android_calling.sh"],
+    "mobile-car-android": ["apps/mobile/packages/car/**"],
+    "mobile-car-ios": ["apps/mobile/packages/car/**"],
+    "mobile-car-e2e-android": ["apps/mobile/packages/car/**", "apps/mobile/integration_test/car_test.dart",
+                               "apps/mobile/tool/ci_android_car.sh"],
+    "mobile-push-android": ["relay/**", "neopbx-server/mobilepush/**", "apps/mobile/integration_test/push_test.dart",
+                            "apps/mobile/tool/ci_android_push.sh", "apps/mobile/tool/ci_android_fcm.py"],
+    "mobile-telecom-android": ["apps/mobile/packages/telecom/**"],
+    "mobile-telecom-ios": ["apps/mobile/packages/telecom/**"],
+    # The phone app on a desktop. Its Linux part places calls and sends a fax
+    # through Asterisk, so every change of the app runs it.
+    "desktop-app": ["apps/mobile/**", "@helper"],
+    "desktop-app-macos": ["@macos"],
+    "desktop-packages": ["apps/mobile/linux/**", "apps/mobile/windows/**", "apps/mobile/tool/package_*",
+                         "apps/mobile/tool/ci_desktop_packages.sh", "apps/mobile/tool/*fax_printer*",
+                         "@helper"],
+    "sip-core-linux": ["apps/mobile/packages/sip_core/**", "neopbx-server/calls/sipcore/**"],
+    "sip-core-macos": ["apps/mobile/packages/sip_core/**"],
+    "sip-core-windows": ["apps/mobile/packages/sip_core/**"],
+    "sip-core-android": ["apps/mobile/packages/sip_core/**"],
+    "sip-core-ios": ["apps/mobile/packages/sip_core/**"],
+}
+JOBS = list(PLANNED) + list(FULL) + list(OWN)
+
+# A job with parts: the part, the runner it takes, and the files a pull
+# request runs it for (None: whenever the job runs)
+PARTS = {
+    "mobile": [("checks", "ubuntu-latest", None), ("android", "ubuntu-latest", ["@android"])],
+    "desktop-app": [("linux", "ubuntu-latest", None),
+                    ("windows", "windows-latest", ["@windows", "@helper"])],
+}
+# The native install: one system in a pull request, every one elsewhere
 NATIVE_SYSTEMS = ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04"]
 NATIVE_ONE = ["debian:13"]
-NATIVE_ALL = ["install/**", "appliance/**", "deploy/**", ".github/**"]
 
-# openapi.json describes the API; the server serves it as it is and checks
-# nothing against it at run time. It is read by the repo checks (merge check),
-# the Go tests (the API description tests of the console and the call flows),
-# the contract suite (every answer against its schema), the web unit tests
-# (their fixtures against the schemas) and the phone app (its API client,
-# checked and built in "mobile"; the other app jobs build the same client
-# and test the server's behaviour, which has its own paths).
-OPENAPI_JOBS = ["checks", "go", "go-foundation", "contract", "web", "mobile"]
-# commands.json is the command line's and MCP's table: the repo checks, the
-# Go tests (pbxcli, the command reference in docs, the console's command and
-# MCP tests) read it. No other job runs the command line.
-COMMANDS_JOBS = ["checks", "go", "go-foundation"]
-# The language files: every job that shows or asserts the console's texts
-# (the web checks and unit tests, the browser tests, the web caller, the
-# meetings, the Electron app and extension, the desktop calls), the Go tests
-# (mails, the i18n check) and the contract suite (error messages).
-LANG_JOBS = [
-    "checks", "go", "go-foundation", "web", "browser-calls", "e2e", "contract",
-    "meetings", "apps", "desktop-calls",
-]
-# The phone app's jobs, which take only the keys of apps/mobile/l10n/keys.json
-# and show the server's error messages (api_errors, server): a change of other
-# texts cannot reach them.
-APP_JOBS = [
-    "mobile", "mobile-calling-android", "mobile-car-e2e-android", "mobile-push-android", "desktop-app",
-    "desktop-packages",
-]
+# The texts' files: the web unit tests read them, the plan finds the pages
+# that show a changed text, and the phone app takes the keys of
+# apps/mobile/l10n/keys.json and the server's error messages
 SERVER_TEXTS = ("api_errors.", "server.")
 # A .github file no job's block names (another workflow, the JavaScript
-# allow list): the repo checks, which run the repository tool's tests that
-# read the workflows and the allow list
-GITHUB_FALLBACK = ["checks"]
-# What an app's build for iOS or macOS takes beyond the Dart code: Flutter's
-# version and the plugins (pubspec), the plugins' native code
+# allow list): the static checks, which every run has, read it
 APPLE = [
     "apps/mobile/pubspec.yaml",
     "apps/mobile/pubspec.lock",
@@ -128,239 +157,124 @@ APPLE = [
     "apps/mobile/packages/*/darwin/**",
 ]
 
-# A merge to main runs these: what breaks when two pull requests that passed
-# alone meet (a route or a setting next to another one, a name both use, a
-# generated file), in a few runners. ON_MAIN_IF adds the jobs for what the
-# merged commits touch; the nightly run runs the rest.
-ON_MAIN = ["checks", "go", "web", "contract"]
-
-# The jobs on Apple's runners, of which GitHub gives a pull request far fewer
-# than of Linux ones, build only what their Linux, Android and Windows twins
-# cannot prove: the native code and settings of iOS and macOS. A pull request
-# runs them for that alone ("!" in JOBS); a change to the app's Dart code, to
-# the files it is generated from or to the server runs them on main after the
-# merge (here) and in the nightly run, whose failures open an issue.
-ON_MAIN_IF = {
-    "mobile-ios": [APP, "design/**", "neopbx-server/openapi/openapi.json",
-                   "neopbx-server/console/static/files/lang/**"],
-    "desktop-app-macos": [APP, "design/**", "neopbx-server/openapi/openapi.json",
-                          "neopbx-server/console/static/files/lang/**"],
-    "apps-macos": ["apps/desktop/**", WEB],
-    # The telecom package's Swift tests (RunnerTests) run only here and in
-    # its pull request; a merge that skipped its pull request's run (#2070)
-    # still runs them
-    "mobile-telecom-ios": ["apps/mobile/packages/telecom/**"],
-    # The phone app's checks (format, analyzer, unit and golden tests, its
-    # checks part alone on main) for what its pull request rule names and the
-    # files its client and texts are made from: two pull requests that were
-    # each green can meet in a test of the app (#1239 and #1265)
-    "mobile": ["@job:mobile", OPENAPI, LANG + "**", "design/**"],
-    # The jobs a pull request leaves out for the server parts of LEAVES, and
-    # the native install on every system (a pull request installs on one)
-    "install": list(LEAVES),
-    "native-install": [SERVER, WEB],
-    "helm": list(LEAVES),
-    "meetings": list(LEAVES),
-    "apps": list(LEAVES),
-    "browser-calls": list(LEAVES),
-    "sbc": ["neopbx-server/providers/templates/**"],
-    # The call farm, the Go tests on PostgreSQL and the browser tests with
-    # seeded data: pull requests merge without waiting for their checks, and
-    # two of them can meet in a call path, a query or a page
-    "calls": [SERVER],
-    "go-foundation": [SERVER],
-    "e2e": [SERVER, WEB],
-}
-
 # Jobs that only the nightly run and a run by hand run, never a pull request
 # or a merge, each with the reason. A failed nightly run opens an issue.
 NIGHTLY = {
     # The callee in the Electron app hears the caller quietly with its own
     # tone mixed in, one run in ten (#785); the app is being replaced by the
-    # Flutter desktop app (job desktop-app). Until it is gone, a pull request
-    # does not wait for this check.
+    # Flutter desktop app (job desktop-app).
     "desktop-calls": "#785",
 }
 
-# The paths of files no test reads: they run the repo checks alone.
-DOCS_ONLY = [
-    "README.md",
-    "CHANGELOG.md",
-    "CONTRIBUTING.md",
-    "TRADEMARKS.md",
-    "NOTICE.md",
-    "LICENSE",
-    "THIRD_PARTY_NOTICES.md",
-]
+# Files that decide nothing but what the static checks read
+DOCS_ONLY = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "TRADEMARKS.md", "NOTICE.md", "LICENSE",
+             "THIRD_PARTY_NOTICES.md", "VERSION"]
+
+# Files that name the version of something built elsewhere: a change of those
+# lines alone wakes no job of their folder. The tag follows the Asterisk recipe
+# (docker/asterisk), whose own job runs it on four systems while the static
+# checks compare the tag; main installs it.
+FOLLOWS = {
+    "install/compose.yml": r"\$\{ASTERISK_TAG:-",
+    "deploy/helm/neopbx/values.yaml": r"^\s*tag: \"[0-9.]+-[0-9a-f]{12}\"$",
+    "apps/mobile/pubspec.yaml": r"^version: ",
+}
+
+
+def followers(diff):
+    """The files of FOLLOWS of which a git diff changes no other line."""
+    lines, current = {}, None
+    for line in diff.split("\n"):
+        if line.startswith("+++ b/"):
+            current = lines.setdefault(line[6:], [])
+        elif line.startswith(("+", "-")) and not line.startswith(("+++", "---")) and current is not None:
+            current.append(line[1:])
+    return {f for f, changed in lines.items() if f in FOLLOWS and changed and all(re.search(FOLLOWS[f], c) for c in changed)}
+
 
 # A name that starts with "@" stands for a group of patterns
 GROUPS = {
-    # Where the phone app's sign-in is served and checked: its own routes
-    # (/api/app/sign-in, app sessions) and the browser's it shares
-    # (/api/auth). The emulator test in "mobile" signs in through them.
-    "@sign-in": [
-        "neopbx-server/auth/**",
-        "neopbx-server/console/authn/**",
-        "neopbx-server/console/appsession/**",
-        "neopbx-server/console/session/**",
-        "neopbx-server/console/identity/**",
-        "neopbx-server/console/passkeys/**",
-        "neopbx-server/console/passwordlinks/**",
-        "neopbx-server/console/allowfrom/**",
-        "neopbx-server/console/routes/appsignin/**",
-        "neopbx-server/console/routes/signin/**",
-        "neopbx-server/console/routes/identity/**",
-    ],
-    "@vm-image": [
+    # The server's image
+    "@image": ["docker/Dockerfile", "docker/Dockerfile.dockerignore", "docker/entrypoint.sh", "docker/healthcheck.sh",
+               "docker/fetch-sounds.sh", "docker/whisper/**"],
+    # The server's own update, which the installs and the VM image run
+    "@update": [
         "neopbx-server/updater/**",
+        "neopbx-server/dbupdate/**",
+        "neopbx-server/serve_update.go",
         "neopbx-server/cmd/releasesign/**",
-        "neopbx-server/subcommands_appliance.go",
-        "neopbx-server/subcommands_update.go",
+        "neopbx-server/subcommands_appliance*.go",
+        "neopbx-server/subcommands_update*.go",
         "neopbx-server/console/routes/sysadmin/updates.go",
+    ],
+    # The desktop apps' helper program and what it is built from: the fax
+    # printer, and on Windows the folders and files only the account may read
+    "@helper": [
+        "neopbx-server/cmd/neopbx-fax-printer/**",
+        "neopbx-server/faxprinter/**",
+        "neopbx-server/ipp/**",
+        "neopbx-server/winfiles/**",
+        "neopbx-server/fax/ccitt/**",
+        "neopbx-server/fax/document/**",
+    ],
+    # What is different on Windows in the phone app, and the tests its job runs there
+    "@windows": [
+        "apps/mobile/windows/**",
+        "apps/mobile/packages/*/windows/**",
+        "apps/mobile/pubspec.yaml",
+        "apps/mobile/pubspec.lock",
+        "apps/mobile/lib/core/api/app_session.dart",
+        "apps/mobile/lib/core/logging/**",
+        "apps/mobile/lib/core/platform/**",
+        "apps/mobile/lib/features/desktop/**",
+        "apps/mobile/integration_test/desktop_smoke_test.dart",
+        "apps/mobile/test/core/api/app_session_test.dart",
+        "apps/mobile/test/core/platform/windows_registry_test.dart",
+        "apps/mobile/test/features/desktop/update*",
+        "apps/mobile/test/features/desktop/windows*",
+        "apps/mobile/tool/ci_desktop_smoke.sh",
+        "apps/mobile/tool/fake_server.dart",
+        "apps/mobile/tool/fax_printer.sh",
+        "apps/mobile/tool/src/**",
     ],
     "@ios": ["apps/mobile/ios/**", "apps/mobile/packages/*/ios/**"] + APPLE,
     "@macos": [
         "apps/mobile/macos/**",
         "apps/mobile/packages/*/macos/**",
-        "apps/mobile/lib/core/platform/**",
-        "apps/mobile/lib/features/desktop/**",
         "apps/mobile/integration_test/desktop_smoke_test.dart",
-        "apps/mobile/integration_test/desktop_fax_printer_test.dart",
-        "apps/mobile/tool/ci_desktop_smoke.sh",
-        "apps/mobile/tool/fake_server.dart",
+        "apps/mobile/test/core/api/app_session_test.dart",
+        "apps/mobile/test/features/desktop/update*",
         "apps/mobile/tool/ci_desktop_packages.sh",
-        "apps/mobile/tool/fax_printer.sh",
-        "apps/mobile/tool/check_fax_printer.sh",
-        "apps/mobile/tool/fax_printer_icon_48.png",
-        "neopbx-server/faxprinter/**",
-        "neopbx-server/ipp/**",
-        "neopbx-server/cmd/neopbx-fax-printer/**",
+        "apps/mobile/tool/ci_desktop_smoke.sh",
         "apps/mobile/tool/package_macos.sh",
+        "apps/mobile/tool/ci_desktop_sound_macos.sh",
     ]
     + APPLE,
-    "@calls": [
-        "neopbx-server/calling/**",
-        "neopbx-server/engine/**",
-        "neopbx-server/console/sipws/**",
-        "neopbx-server/console/handlers/**",
-        "neopbx-server/asterisk/astconf/**",
-        "neopbx-server/phonefarm/**",
+    "@android": [
+        "apps/mobile/android/**",
+        "apps/mobile/packages/*/android/**",
+        "apps/mobile/pubspec.yaml",
+        "apps/mobile/pubspec.lock",
+        "apps/mobile/integration_test/sign_in_test.dart",
+        "apps/mobile/test_driver/**",
+        "apps/mobile/tool/ci_android_fcm.py",
     ],
 }
 
-# The job ids of ci.yml and what runs them. "checks" runs for every change.
-# A job whose list starts with "!" runs for its own paths alone, not for
-# shared files: the VM image (15 minutes with KVM) is built by a pull
-# request that changes what it is made of, and every night.
-JOBS = {
-    "checks": ["**"],
-    "go": [SERVER, WEB, DOCS, INSTALL],
-    "go-foundation": [SERVER, WEB, DOCS],
-    "asterisk": [],
-    # The web unit tests read the server's sources and data beside their own:
-    # the audit actions of the console's Go code, the permissions, the
-    # provider templates, the phone catalog, the chat widget, the formats
-    # and currencies the console is held to, and the texts the desktop app,
-    # the extension and the phone app take
-    "web": [
-        WEB,
-        "neopbx-server/console/**",
-        "neopbx-server/auth/permissions.go",
-        "neopbx-server/humanize/**",
-        "neopbx-server/money/iso4217.go",
-        "neopbx-server/providers/templates/**",
-        "neopbx-server/provisioning/catalog.go",
-        "neopbx-server/widget/assets/**",
-        "apps/desktop/src/**",
-        "apps/browser-extension/**",
-        "apps/mobile/l10n/keys.json",
-        PLANS,
-        FORMS,
-    ],
-    "calls": [SERVER],
-    "browser-calls": [SERVER, WEB],
-    "e2e": [SERVER, WEB],
-    "install": [SERVER, WEB, INSTALL],
-    "contract": [SERVER],
-    "native-install": [SERVER, WEB, INSTALL],
-    "vm-image": ["!", "appliance/**", INSTALL, "@vm-image", ".github/workflows/vm-image.yml", ".github/actions/vm-image/**"],
-    "helm": [SERVER, WEB, "deploy/**"],
-    "meetings": [SERVER, WEB],
-    "apps": [SERVER, WEB, "apps/desktop/**", "apps/browser-extension/**"],
-    "apps-macos": ["!", "apps/desktop/**", "web-ui/static/fonts/**"],
-    "sbc": [SERVER, INSTALL],
-    "mobile-call-engine": ["apps/mobile/packages/call_engine/**", "@calls", PLANS, FORMS],
-    "mobile-car-android": ["!", "apps/mobile/packages/car/**"],
-    "mobile-car-ios": ["!", "apps/mobile/packages/car/**"],
-    "desktop-calls": [SERVER, WEB, "apps/desktop/**"],
-    # The fax printer on Windows and macOS: the desktop app, its printer
-    # program, the server's fax code and routes it sends through, and the
-    # web caller's fax sender the app opens a printout in, with the sheet it
-    # sits in (the apps job runs its Linux part, #1909)
-    "desktop-fax": [
-        "!",
-        "apps/desktop/**",
-        "neopbx-server/faxprinter/**",
-        "neopbx-server/ipp/**",
-        "neopbx-server/cmd/neopbx-fax-printer/**",
-        "neopbx-server/fax/**",
-        "neopbx-server/console/routes/fax/**",
-        "web-ui/src/lib/caller/**",
-        "web-ui/src/lib/fax/**",
-        "web-ui/src/lib/api/fax*",
-        "web-ui/src/routes/(caller)/phone/fax/**",
-    ],
-    "mobile-telecom-android": ["!", "apps/mobile/packages/telecom/**"],
-    "mobile-telecom-ios": ["!", "apps/mobile/packages/telecom/**"],
-    # The app's tests read the server's country plans (emergency forms) and
-    # the console's number fixtures (smart paste) beside the golden cases,
-    # and the desktop app's update check holds the server's release key
-    "mobile": [
-        APP,
-        "neopbx-server/console/contract/testdata/golden/cases/**",
-        PLANS,
-        FORMS,
-        "web-ui/tests/fixtures/smart-paste.json",
-        "@sign-in",
-        "neopbx-server/updater/release-key.pub",
-    ],
-    "mobile-ios": ["!", "@ios"],
-    "mobile-calling-android": [APP, "@calls"],
-    # The desktop app is the phone app on Windows, macOS and Linux: its calls
-    # on Linux go through the server's calling stack like the emulator's.
-    "desktop-app": [APP, "@calls", "neopbx-server/faxprinter/**", "neopbx-server/ipp/**", "neopbx-server/cmd/neopbx-fax-printer/**"],
-    "desktop-app-macos": ["!", "@macos"],
-    # The desktop app's packages for Linux: built, installed, started and
-    # removed for every change of the app.
-    "desktop-packages": [APP, "neopbx-server/faxprinter/**", "neopbx-server/ipp/**", "neopbx-server/cmd/neopbx-fax-printer/**"],
-    "mobile-car-e2e-android": [APP, "@calls"],
-    "sip-core-linux": ["apps/mobile/packages/sip_core/**", "neopbx-server/calls/**", "neopbx-server/phonefarm/**"],
-    "sip-core-macos": ["!", "apps/mobile/packages/sip_core/**"],
-    "sip-core-windows": ["!", "apps/mobile/packages/sip_core/**"],
-    "sip-core-android": ["!", "apps/mobile/packages/sip_core/**"],
-    "sip-core-ios": ["!", "apps/mobile/packages/sip_core/**"],
-    "mobile-push-android": [
-        APP,
-        "relay/**",
-        "neopbx-server/mobilepush/**",
-        "neopbx-server/notifications/**",
-        "neopbx-server/console/routes/mobilepush/**",
-        "@calls",
-    ],
-}
 
-# The areas every path of the repository falls in; a path in none of them
-# is unknown and runs everything.
-def patterns(job):
+def expand(ps):
     out = []
-    for p in JOBS[job]:
-        if p != "!":
-            out += GROUPS.get(p, [p])
+    for p in ps:
+        out += GROUPS.get(p, [p])
     return out
 
 
+def patterns(job):
+    return expand(OWN.get(job, []))
+
+
 WORKFLOW = ".github/workflows/ci.yml"
-STATIC_PARTS = ["checks", "go", "web", "mobile"]
+STATIC = ".github/workflows/static.yml"
 
 
 def blocks(text):
@@ -406,11 +320,12 @@ def references(block, root="."):
 
 
 def github_jobs(path, workflow, root="."):
-    """The jobs a change of the file path under .github concerns. workflow is
-    the pair (base text, head text) of ci.yml, or None: then the head is read
-    from root, and a change of ci.yml itself runs every job but the VM image."""
-    if path == ".github/workflows/static.yml":
-        return STATIC_PARTS
+    """The jobs a change of the file path under .github concerns, as {job:
+    why}, and whether it concerns every job. workflow is the pair (base text,
+    head text) of ci.yml, or None: then the head is read from root."""
+    if path.startswith(".github/ci/"):
+        # What picks and runs the tests: tried with everything in the plan
+        return {}, True
     if workflow is None:
         try:
             with open(os.path.join(root, WORKFLOW), encoding="utf-8") as f:
@@ -418,33 +333,31 @@ def github_jobs(path, workflow, root="."):
         except OSError:
             workflow = (None, None)
     if workflow[1] is None or (path == WORKFLOW and workflow[0] is None):
-        return [j for j in JOBS if j != "vm-image"]
+        return {}, True
     head_head, head_jobs = blocks(workflow[1])
     if path == WORKFLOW:
         base_head, base_jobs = blocks(workflow[0])
         # The part before jobs: (triggers, permissions, concurrency) and the
         # job that picks the jobs concern every job
-        if base_head != head_head or base_jobs.get("changes") != head_jobs.get("changes"):
-            return [j for j in JOBS if j != "vm-image"]
-        out = [j for j in JOBS if base_jobs.get(j) != head_jobs.get(j)]
-        if base_jobs.get("static") != head_jobs.get("static"):
-            out.extend(STATIC_PARTS)
-        return out or ["checks"]
+        everything = base_head != head_head or base_jobs.get("changes") != head_jobs.get("changes")
+        return {j: "its block of ci.yml changed" for j in JOBS if base_jobs.get(j) != head_jobs.get(j)}, everything
     name = path.split("/")[-1]
     parts = path.split("/")
     # The file, or a folder it is in (.github/test-stack names every
     # script in it: they call each other)
     names = {path} | {"/".join(parts[:i]) for i in range(2, len(parts))}
     names -= {".github/workflows", ".github/actions"}
-    out = []
+    out = {}
     for j in JOBS:
         refs = references(head_jobs.get(j, ""), root)
         if path.startswith(".github/actions/"):
-            if parts[2] in actions_used(head_jobs.get(j, ""), root) or path in refs:
-                out.append(j)
-        elif any(n in refs for n in names) or (len(parts) == 2 and "/" + name in refs):
-            out.append(j)
-    return out or list(GITHUB_FALLBACK)
+            uses = parts[2] in actions_used(head_jobs.get(j, ""), root) or path in refs
+        else:
+            uses = any(n in refs for n in names) or (len(parts) == 2 and "/" + name in refs)
+        if uses:
+            # In a pull request the planned job tries it for a whole suite
+            out[FULL.get(j, j)] = "it uses " + path
+    return out, any(j in PLANNED for j in out)
 
 
 def flatten(tree, prefix=""):
@@ -466,34 +379,19 @@ def changed_keys(base, head):
 
 
 def app_keys(root="."):
-    import json
     with open(os.path.join(root, APP_KEYS), encoding="utf-8") as f:
         return set(json.load(f).values())
 
 
-def lang_jobs(keys, root="."):
-    """The jobs a change of the language files concerns. keys is the set of
-    changed keys, or None when unknown."""
-    out = list(LANG_JOBS)
-    if keys is None or any(k.startswith(SERVER_TEXTS) for k in keys) or keys & app_keys(root):
-        out += APP_JOBS
-    return out
+def app_shows(keys, root="."):
+    """Whether the phone app takes one of the changed texts. keys is the set
+    of changed keys, or None when unknown."""
+    return keys is None or any(k.startswith(SERVER_TEXTS) for k in keys) or bool(keys & app_keys(root))
 
 
-def on_main_patterns(job):
-    """The paths of ON_MAIN_IF[job]; "@job:<id>" takes that job's patterns."""
-    out = []
-    for p in ON_MAIN_IF[job]:
-        out += patterns(p[len("@job:"):]) if p.startswith("@job:") else [p]
-    return out
-
-
-def own_paths_only(job):
-    return JOBS[job][:1] == ["!"]
-
-
-KNOWN = sorted({p for j in JOBS for p in patterns(j) if p != "**"} | set(SHARED) | set(DOCS_ONLY))
-# Read per file before the patterns (jobs_for)
+@functools.lru_cache(maxsize=None)
+def known():
+    return sorted({p for j in OWN for p in patterns(j)} | {SERVER, WEB, DOCS} | set(EVERYTHING) | set(DOCS_ONLY))
 
 
 def matches(path, pattern):
@@ -505,50 +403,165 @@ def matches(path, pattern):
     return fnmatch.fnmatchcase(path, pattern)
 
 
-def jobs_for(files, event="pull_request", workflow=None, keys=None, root="."):
+def whole(event):
+    """Whether a run takes every job whatever changed."""
+    return event != "pull_request"
+
+
+def documents(files):
+    """Whether nothing but documents changed."""
+    return bool(files) and all(f.endswith(".md") or f in DOCS_ONLY or matches(f, DOCS) for f in files)
+
+
+def pick(files, event="pull_request", workflow=None, keys=None, root=".", diff="", follow=()):
+    """What a run has: {jobs: {job: why}, skipped: {job: why}, plan, ...}."""
     files = [f.strip() for f in files if f.strip()]
-    if event == "push":
-        # No list of the merged files: every job of ON_MAIN_IF
-        return list(ON_MAIN) + [
-            j for j in ON_MAIN_IF if not files or any(matches(f, p) for f in files for p in on_main_patterns(j))
-        ]
-    if event != "pull_request" or not files:
-        return list(JOBS)
-    picked = set()
-    everything = False
+    if event == "push" and documents(files):
+        event = "pull_request"
+    if whole(event) or not files:
+        why = {"push": "every merge runs the whole suite", "schedule": "every night runs everything",
+               "workflow_dispatch": "a run by hand runs everything"}.get(event, "nobody knows what changed")
+        run = {j: why for j in JOBS if j not in PLANNED and not (event == "push" and j in NIGHTLY)}
+        skipped = {j: "the whole suites run instead: " + ", ".join(f for f, p in FULL.items() if p == j) for j in PLANNED}
+        if event == "push":
+            skipped.update({j: "only at night and by hand (%s)" % why for j, why in NIGHTLY.items()})
+        return {"jobs": run, "skipped": skipped, "plan": None, "files": files, "whole": True}
+    import plan as planner
+
+    run, everything = {}, None
     for f in files:
         if f.startswith(".github/"):
-            picked.update(github_jobs(f, workflow, root))
-            picked.update(j for j in JOBS if any(matches(f, p) for p in patterns(j)))
-        elif f == OPENAPI:
-            picked.update(OPENAPI_JOBS)
-        elif f == COMMANDS:
-            picked.update(COMMANDS_JOBS)
-        elif f.startswith(LANG):
-            picked.update(lang_jobs(keys, root))
-        elif any(matches(f, p) for p in SHARED) or not any(matches(f, p) for p in KNOWN):
-            everything = True
+            mine, every = github_jobs(f, workflow, root)
+            for j, why in mine.items():
+                run.setdefault(j, why)
+            everything = everything or (f if every else None)
+        elif any(matches(f, p) for p in EVERYTHING) or not any(matches(f, p) for p in known()):
+            everything = everything or f
+        for j in OWN if f not in follow else ():
+            if any(matches(f, p) for p in patterns(j)):
+                run.setdefault(j, f)
+        if f.startswith(LANG) and app_shows(keys, root):
+            run.setdefault("mobile", "a text the app shows changed")
+    plan = planner.make(files, root, keys or (), diff, everything=bool(everything))
+    parts = {"go-changed": plan["go"], "calls-changed": plan["calls"], "screens-changed": plan["screens"]}
+    for j, content in parts.items():
+        if content:
+            run[j] = plan["why"][j]
         else:
-            later = next((js for leaf, js in LEAVES.items() if matches(f, leaf)), [])
-            picked.update(
-                j for j in JOBS if any(matches(f, p) for p in patterns(j) if not (p == SERVER and j in later))
-            )
-    return [
-        j
-        for j in JOBS
-        if j not in NIGHTLY and (j in picked or j == "checks" or (everything and not own_paths_only(j)))
-    ]
+            run.pop(j, None)
+    if everything:
+        run.setdefault("web", "%s concerns everything" % everything)
+        plan["web"] = "all"
+    if plan["web"] and "web" not in run:
+        run["web"] = "%d of its tests read these files" % len(plan["web"])
+    if "web" in run and not plan["web"]:
+        plan["web"] = "all"
+    for j in NIGHTLY:
+        run.pop(j, None)
+    skipped = {}
+    for j in JOBS:
+        if j in run:
+            continue
+        if j in PLANNED:
+            skipped[j] = plan["why"][j]
+        elif j in FULL:
+            skipped[j] = "%s stands for it here; the whole suite runs on main" % FULL[j]
+        elif j in NIGHTLY:
+            skipped[j] = "only at night and by hand (%s)" % NIGHTLY[j]
+        else:
+            skipped[j] = "none of its own files changed; it runs on main"
+    return {"jobs": {j: run[j] for j in JOBS if j in run}, "skipped": skipped, "plan": plan, "files": files, "whole": False}
 
 
-def native_systems(files, event="pull_request"):
-    """The systems the native install runs on (NATIVE_SYSTEMS)."""
-    files = [f.strip() for f in files if f.strip()]
-    if event != "pull_request" or not files:
-        return list(NATIVE_SYSTEMS)
-    for f in files:
-        if any(matches(f, p) for p in NATIVE_ALL + SHARED) or not any(matches(f, p) for p in KNOWN):
-            return list(NATIVE_SYSTEMS)
-    return list(NATIVE_ONE)
+def jobs_for(files, event="pull_request", workflow=None, keys=None, root="."):
+    return list(pick(files, event, workflow, keys, root)["jobs"])
+
+
+def job_parts(job, picked):
+    """The parts of a job with parts (PARTS) that this run has."""
+    own_block = picked["jobs"].get(job, "").startswith(("its block", "it uses"))
+    return [{"part": part, "os": system} for part, system, ps in PARTS[job]
+            if picked["whole"] or own_block or ps is None or any(matches(f, p) for f in picked["files"] for p in expand(ps))]
+
+
+# The organisation has 60 runners at once for all its repositories, 5 of them
+# macOS, and GitHub's queue knows no priority: a full run that takes them all
+# keeps a release waiting behind its tests. So outside a pull request the jobs
+# of OWN share these lanes, one job of a lane at a time and in turn (ci.yml,
+# concurrency), and of a job with parts one or two run at once (max-parallel).
+# With the whole suites a full run then holds about 40 runners at its start and
+# half of that after a quarter of an hour. The jobs of a lane take 30 to 40
+# minutes together.
+LANES = [
+    ["vm-image", "meetings", "checks"],
+    ["mobile-push-android", "install", "helm"],
+    ["mobile-calling-android", "mobile-car-e2e-android", "asterisk", "sip-core-linux"],
+    ["sip-core-android", "mobile-car-android", "mobile-telecom-android", "mobile-call-engine"],
+    ["desktop-calls", "sip-core-windows"],
+    # Two of the five macOS runners stay free for a release's packages
+    ["mobile-ios", "mobile-car-ios", "mobile-telecom-ios"],
+    ["desktop-app-macos", "sip-core-macos"],
+    ["sip-core-ios", "apps-macos"],
+]
+
+
+def lanes(everything):
+    """{job: its lane}; in a pull request each job has its own."""
+    of = {j: "lane-%d" % i for i, jobs in enumerate(LANES, 1) for j in jobs}
+    return {j: of.get(j, j) if everything else j for j in OWN}
+
+
+# The jobs that take the server built by the static checks (build), and those
+# that place calls, which need the Asterisk image of this commit's recipe
+BUILT = ["screens-changed", "desktop-calls", "contract", "e2e", "browser-calls", "meetings", "apps", "mobile", "desktop-app",
+         "mobile-call-engine", "mobile-calling-android", "mobile-car-e2e-android", "mobile-push-android"]
+ASTERISK = ["calls-changed", "screens-changed", "calls", "browser-calls", "install", "native-install", "vm-image", "helm",
+            "desktop-app", "mobile-call-engine", "mobile-calling-android", "mobile-car-e2e-android",
+            "mobile-push-android", "sip-core-linux", "desktop-calls"]
+
+
+def outputs(picked):
+    """The job's outputs, one name=JSON a line."""
+    run, plan = picked["jobs"], picked["plan"] or {"go": [], "calls": [], "screens": [], "web": "all"}
+    static = ["repo"]
+    files = picked["files"]
+    if picked["whole"] or any(matches(f, SERVER) for f in files) or "go-changed" in run:
+        static.append("go")
+    if picked["whole"] or "web" in run and plan["web"] == "all":
+        static.append("web")
+    if picked["whole"] or "mobile" in run:
+        static.append("mobile")
+    if any(j in run for j in BUILT):
+        static.append("build")
+    if "native-install" in run:
+        static.append("native")
+    out = {
+        "jobs": list(run),
+        "why": {"run": run, "skipped": picked["skipped"]},
+        "static": static,
+        "asterisk": any(j in run for j in ASTERISK),
+        "lanes": lanes(picked["whole"]),
+        "native_systems": NATIVE_SYSTEMS if picked["whole"] else NATIVE_ONE,
+        "mobile_parts": job_parts("mobile", picked),
+        "desktop_parts": job_parts("desktop-app", picked),
+        "go": plan["go"], "calls": plan["calls"], "screens": plan["screens"],
+        "web": "" if plan["web"] == "all" else " ".join(plan["web"]),
+    }
+    return "\n".join("%s=%s" % (k, v if isinstance(v, str) else json.dumps(v)) for k, v in out.items())
+
+
+def summary(run, skipped, results=None):
+    """The table people read: what runs, what does not, and why."""
+    def cell(text):
+        return str(text).replace("|", "\\|").replace("\n", " ")
+
+    lines = ["| Job | Result | Why |", "| --- | --- | --- |"] if results else ["| Job | Why it runs |", "| --- | --- |"]
+    for j, why in run.items():
+        lines.append("| %s | %s%s |" % (j, results.get(j, "?") + " | " if results else "", cell(why)))
+    lines += ["", "<details><summary>%d jobs do not run here</summary>" % len(skipped), "",
+              "| Job | Why not |", "| --- | --- |"]
+    lines += ["| %s | %s |" % (j, cell(why)) for j, why in skipped.items()]
+    return "\n".join(lines + ["", "</details>", ""])
 
 
 def _names(ps):
@@ -572,48 +585,29 @@ def _rows(label, width, words):
 def table():
     """The lines of the table in ci.yml's head comment."""
     width = max(len(j) for j in JOBS)
-    out = ["#   %-*s  %s" % (width, "job", "runs for changes under")]
-    for job, ps in JOBS.items():
-        words = ["every change"] if ps == ["**"] else (_names([p for p in ps if p != "!"]) or ["shared files only"])
-        if ps[:1] == ["!"]:
-            words.append("(not for shared files)")
-        out += _rows(job, width, words)
+    out = ["#   In a pull request, with what .github/ci/plan.py picks:"]
+    for job, what in PLANNED.items():
+        lines = textwrap.wrap(what, 78 - width - 6)
+        out += ["#   %-*s  %s" % (width, job if i == 0 else "", l) for i, l in enumerate(lines)]
+    out += ["#", "#   In a pull request for changes under, and always elsewhere:"]
+    for job in OWN:
+        out += _rows(job, width, _names(OWN[job]) + (["only at night and by hand (%s)" % NIGHTLY[job]] if job in NIGHTLY else []))
     out.append("#")
     for name, ps in GROUPS.items():
         out += _rows(name, width, _names(ps))
-    out.append("#")
-    out += _rows("openapi.json", width, OPENAPI_JOBS)
-    out += _rows("commands.json", width, COMMANDS_JOBS)
-    out += _rows("lang/*.json", width, LANG_JOBS)
-    pad = "#   %-*s  " % (width, "")
-    out.append(pad + "and for a key of apps/mobile/l10n/keys.json, api_errors.*")
-    out.append(pad + "or server.*:")
-    out += _rows("", width, APP_JOBS)
-    out.append("#   %-*s  %s" % (width, ".github", "the jobs whose block in ci.yml, or an action they"))
-    out.append(pad + "use, names the file or its folder; for ci.yml the jobs")
-    out.append(pad + "whose block changed, every job when the part before")
-    out.append(pad + "jobs: or the job changes changed; the repo checks for")
-    out.append(pad + "a file no job names")
-    out.append("#")
-    out.append("#   These run every job but the ones marked, and so does any path no")
-    out.append("#   rule names:")
-    out += _rows("", width, _names(SHARED))
-    out.append("#   These run the repo checks alone:")
-    out += _rows("", width, DOCS_ONLY)
-    out.append("#   Only the nightly run and a run by hand run:")
-    out += _rows("", width, ["%s (%s)" % (j, why) for j, why in NIGHTLY.items()])
-    out.append("#   A merge to main runs:")
-    out += _rows("", width, ON_MAIN)
-    out.append("#   and, when the merged commits touch their paths:")
-    for job, ps in ON_MAIN_IF.items():
-        out += _rows(job, width, _names([("its pull request paths" if p.startswith("@job:") else p) for p in ps]))
+    out += ["#", "#   On main, at night and by hand; in a pull request only when its block",
+            "#   of this file changes, else the job behind it stands for it:"]
+    for job, by in FULL.items():
+        out += _rows(job, width, [by])
+    out += ["#", "#   These, and any file no rule names, run the first three with every",
+            "#   package, spec and contract case:"]
+    out += _rows("", width, _names(EVERYTHING) + [".github/ci"])
     return out
 
 
 def from_git(rev, files):
     """ci.yml at rev and now, and the keys of the language files that changed
     since rev; None for what git cannot tell."""
-    import json
     import subprocess
 
     def at(path):
@@ -646,23 +640,24 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--event", default="pull_request")
     ap.add_argument("--table", action="store_true")
-    ap.add_argument("--native-systems", action="store_true", help="the systems of the native install, as JSON")
-    ap.add_argument("--base-rev", help="the commit the change is made on (git), to read ci.yml and the texts as they were")
+    ap.add_argument("--base-rev", help="the commit the change is made on (git), to read what changed in detail")
     args = ap.parse_args(argv)
     if args.table:
         print("\n".join(table()))
         return 0
     files = [f.strip() for f in sys.stdin.read().splitlines() if f.strip()]
-    if args.native_systems:
-        import json
-
-        print(json.dumps(native_systems(files, args.event)))
-        return 0
-    workflow, keys = None, None
+    workflow, keys, diff, follow = None, None, "", ()
     if args.base_rev:
+        import plan as planner
+
         workflow, keys = from_git(args.base_rev, files)
-    for job in jobs_for(files, args.event, workflow, keys):
-        print(job)
+        diff = planner.git_diff(args.base_rev)
+        follow = followers(planner.git_diff(args.base_rev, list(FOLLOWS), 0))
+    picked = pick(files, args.event, workflow, keys, diff=diff, follow=follow)
+    print(outputs(picked))
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write("%d changed files\n\n%s" % (len(files), summary(picked["jobs"], picked["skipped"])))
     return 0
 
 

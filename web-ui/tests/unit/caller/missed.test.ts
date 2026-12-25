@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The count of missed calls not seen yet comes from the server and is
  * shared by every device of the account: opening Recent marks them seen

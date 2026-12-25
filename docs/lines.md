@@ -224,10 +224,12 @@ server) has the choice **Internet protocol** (`ip_version` in `settings` or `inp
   IPv6 is off (400 `trunk_ipv6_off`).
 
 Sign-in, calls and audio go over the same version. The server decides it
-(`astconf.WithTrunkFamilies`), because Asterisk looks up only addresses of the transport the line is
-on. It goes by the addresses Asterisk will use: for a line without a port those of the name's SRV
-records for the line's transport (`_sip._udp`, `_sip._tcp` or `_sips._tcp`), and the name's own only
-without such records.
+(`astconf.WithTrunkFamilies`). It goes by the addresses the line's requests will go to: for a line
+without a port those of the name's SRV records for the line's transport (`_sip._udp`, `_sip._tcp` or
+`_sips._tcp`), and the name's own only without such records. The server writes those addresses for
+Asterisk (`neopbx_names.conf`, [asterisk-config.md](asterisk-config.md)), so Asterisk asks no name
+server for a line's name and never follows its NAPTR records; the line's version is the same whether
+or not the provider publishes NAPTR (#2991, #2998).
 
 The server looks again every minute. When the provider changed its records, or the server's own way to
 IPv4 came or went, and a second look 15 seconds later says the same, the line moves and signs in there.

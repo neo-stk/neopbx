@@ -24,13 +24,17 @@ import '../../dialpad/dial_controller.dart';
 import '../../dialpad/matching.dart';
 import '../../dialpad/number_format.dart';
 import '../../dialpad/real_dial_contacts.dart';
+import '../../fax/fax_models.dart';
 import '../../fax/fax_notifications.dart';
+import '../../fax/fax_progress.dart';
 import '../../fax/fax_providers.dart';
 import '../../fax/fax_sender.dart';
+import '../../fax/fax_shell.dart';
 import '../../fax/fax_widgets.dart';
 import '../../recent/recent_providers.dart';
 import '../../settings/settings_screen.dart';
 import '../../shell/home_shell.dart';
+import '../../status/status_view.dart';
 import '../../team/pictures.dart';
 import '../../team/team_models.dart';
 import '../../team/team_providers.dart';
@@ -389,6 +393,7 @@ class _Strip extends ConsumerWidget {
               icon: FaxIcons.fax,
               label: l10n.tabsFax,
               count: ref.watch(faxUnreadCountProvider),
+              sending: ref.watch(faxSendingProvider),
               selected: on(StripSection.fax),
               onPressed: () => controller.show(StripSection.fax),
             ),
@@ -479,12 +484,16 @@ class _StripButton extends StatelessWidget {
     required this.onPressed,
     super.key,
     this.count = 0,
+    this.sending,
     this.selected = false,
   });
 
   final IconData icon;
   final String label;
   final int count;
+
+  /// A fax being sent: how far it is, as a line under the word.
+  final FaxItem? sending;
   final bool selected;
   final VoidCallback onPressed;
 
@@ -494,7 +503,11 @@ class _StripButton extends StatelessWidget {
     final color = selected ? c.ink : c.ink2;
     return NeoPressable(
       onPressed: onPressed,
-      semanticLabel: count > 0 ? '$label, $count' : label,
+      semanticLabel: [
+        label,
+        if (count > 0) '$count',
+        if (sending case final fax?) faxPageText(context.l10n, fax),
+      ].join(', '),
       selected: selected,
       builder: (context, state) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -528,6 +541,22 @@ class _StripButton extends StatelessWidget {
               label,
               style: NeoText.caption.copyWith(color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
             ),
+            if (sending case final fax?)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: SizedBox(
+                  key: const ValueKey('strip-fax-sending'),
+                  width: 36,
+                  child: FaxClock(
+                    moves: fax.pace.moves,
+                    builder: (context, now) => FaxMeter(
+                      key: ValueKey('fax-meter-${fax.id}'),
+                      share: faxShare(fax, nowMs: now) ?? 0,
+                      line: fax.attempts,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -754,6 +783,16 @@ class _Column extends ConsumerWidget {
     final call = ref.watch(currentCallProvider).value;
     final source = ref.watch(callStateSourceProvider);
     final callView = call == null ? null : CallView(state: call, actions: source.actions);
+    // A fax being sent stays in sight outside the Fax section, as on a phone
+    final sending = strip.section == StripSection.fax && strip.query.isEmpty
+        ? null
+        : FaxSendingStrip(
+            onOpen: (fax) {
+              // The strip keeps which section is open, the address which fax
+              ref.read(stripProvider.notifier).show(StripSection.fax);
+              context.go(faxLocation(fax));
+            },
+          );
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= StripSize.split;
@@ -782,6 +821,8 @@ class _Column extends ConsumerWidget {
             body = Column(
               children: [
                 _Head(field: field, docks: docks, left: left, section: strip.section),
+                const PhoneProblemRow(),
+                ?sending,
                 Expanded(child: _content(ref, strip)),
               ],
             );
@@ -795,6 +836,8 @@ class _Column extends ConsumerWidget {
                 child: Column(
                   children: [
                     _Head(field: field, docks: docks, left: left, section: strip.section),
+                    const PhoneProblemRow(),
+                    ?sending,
                     Expanded(child: _content(ref, strip)),
                   ],
                 ),

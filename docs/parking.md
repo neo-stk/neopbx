@@ -68,6 +68,10 @@ When the slot's time is up, the call rings the parker's devices (or the return d
 the parked party's caller ID; the music goes on while they ring. When nobody answers, the engine
 asks what follows a call nobody answered (forwarding, voicemail), else the call ends.
 
+When Asterisk makes no channel for that call, or the phones cannot be read, nobody was asked to take it: the call
+goes back to its slot, the caller keeps the music, and the return is tried again ten seconds later (#2995). The same
+goes for a parked call that a person takes through the API or the console.
+
 ### Across a restart
 
 A call parked when the server restarts or updates stays on its slot (#2016). The parked party

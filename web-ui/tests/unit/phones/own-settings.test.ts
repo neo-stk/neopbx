@@ -1,3 +1,4 @@
+// @vitest-environment node
 /** The phone's own settings between the sheet's form and the API */
 import { describe, expect, test } from 'vitest';
 import type { PhoneSettings } from '../../../src/lib/api/phones.ts';

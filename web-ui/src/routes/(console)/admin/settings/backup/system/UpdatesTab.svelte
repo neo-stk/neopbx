@@ -26,7 +26,7 @@
 		uploadUpdate,
 		type UpdateStatus
 	} from '#lib/api/system.ts';
-	import { formatBytes } from '#lib/i18n/format.ts';
+	import { formatBytes, formatDate } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { link } from '#lib/nav.ts';
@@ -243,6 +243,18 @@
 				<a href={link('/admin/settings/network#rtp-group')}>{t('home.att_rtp_blocked_action')}</a>
 			</Notice>
 		{/if}
+		{#if status.space_short}
+			<Notice
+				tone="warning"
+				message={t('system.updates.space_short', {
+					free: formatBytes(status.space_short.free_bytes),
+					need: formatBytes(status.space_short.need_bytes)
+				})}
+			/>
+		{/if}
+		{#if status.available && status.database_copy === 'none'}
+			<Notice tone="warning" message={t('system.updates.no_copy')} />
+		{/if}
 		<Facts
 			label={t('system.updates.title')}
 			items={[
@@ -253,7 +265,15 @@
 					label: t('system.updates.last_install'),
 					value: status.last_result ? lastResult : null,
 					empty: t('system.none')
-				}
+				},
+				...(status.database_kept_until
+					? [
+							{
+								label: t('system.updates.kept'),
+								value: t('system.updates.kept_until', { date: formatDate(status.database_kept_until) })
+							}
+						]
+					: [])
 			]}
 		/>
 		{#if status.available}

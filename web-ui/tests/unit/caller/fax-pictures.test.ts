@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The page pictures of the open fax: the server sends them with no-store,
  * so the reader holds each one in memory while the fax is open, asks for

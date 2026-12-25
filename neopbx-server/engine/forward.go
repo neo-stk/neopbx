@@ -111,6 +111,10 @@ func (c *Call) ExtensionOnCall(userID string) bool {
 // false when Asterisk reports it offline. See endpointState.
 func (c *Call) EndpointState(dev Device) (known, on bool) { return endpointState(c, dev) }
 
+// Dialable reports whether Dial would dial a device that EndpointState just
+// found offline: it has a contact Asterisk has not checked yet.
+func (c *Call) Dialable(dev Device) bool { return c.e.waitsForQualify(dev.Resource()) }
+
 // DropLeg removes the newest leg when its dial failed at once, so a
 // device that never rang stays out of the record.
 func (c *Call) DropLeg(l *Leg) { c.dropLeg(l) }

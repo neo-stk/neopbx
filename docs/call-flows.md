@@ -3,8 +3,8 @@
 A call flow is a voice application built from components: prompts, menus, digit input,
 recordings, conditions, requests to other systems, mails and transfers. It has a number of the
 number space, so extensions dial it and DIDs, inbound rules, IVR options and other flows send calls
-to it as the destination kind `call_flow`. People build flows on the designer page, through the API
-or with `neopbx call-flows`. The plan for the designer is [flow-designer.md](flow-designer.md).
+to it as the destination kind `call_flow`. People build flows in the editor, through the API
+or with `neopbx call-flows`. How the editor is made is in [flow-designer.md](flow-designer.md).
 
 The code:
 
@@ -14,7 +14,7 @@ The code:
 | `neopbx-server/callflows` | The document, the components, the check, the store, the interpreter, the requester, the debugger and the ready-made flows |
 | `neopbx-server/console/routes/callflows` | The API |
 | `neopbx-server/serve_callflows.go` | Wires the interpreter to prompts, mail, the phonebook and the extension states |
-| `web-ui/src/lib/callflows`, `web-ui/src/routes/(console)/call-flows` | The designer and the list page |
+| `web-ui/src/lib/callflows`, `web-ui/src/routes/(console)/admin/incoming-calls/call-flows` | The editor and the list page |
 
 ## The document
 
@@ -111,7 +111,7 @@ waits for the caller. Ports are the outputs a node has; edges connect them.
 | `show_caller_as` | phone system | `next` | Sets the caller's name the phones show from here, a template such as `VIP {{caller.name}}`: in the record, on the live call, on the phones of the call and on those it rings later. Whitespace folds to one space and other control characters are dropped, at most 80 characters. A lookup provider's name that arrives afterwards does not replace it |
 | `record_call` | phone system | `next` | `yes` records each answered conversation separately, subject to the parties' recording protections. Recording stops before a survey. `no` overrides automatic recording and stays in force across flows until the caller agrees to a new question. Leaving a message (`record`) and speaking to a `speech_input` step make separate recordings. The check warns (`record_without_yes`) when a path from silence or a wrong key leads to a recording step |
 | `queue_status` | phone system | `available`, `busy`, `nobody`, `error` | Goes on by a queue's agents: one free, all logged-in ones busy, or nobody logged in; keeps the callers waiting and the longest wait in seconds. A queue out of the flow's reach (another company's in multi-company mode) takes `error` without being read, also on a draft called from one's own phone |
-| `agent_login` | phone system | `done`, `not_agent` | Logs an extension in to a queue (`action` `login`) or out of it (`logout`), or of every queue it is an agent of when `queue_id` is empty, as the agent codes `*62` and `*63` do; the change counts as `call_flow` in the queue's history, and the audit entry names the extension, the call and the flow. It acts only for the extension whose own phone dialled the flow, on a call that came there directly: a call that was transferred, diverted, forwarded, picked up or parked on the way, or that the server placed for someone, changes nobody's log-in and takes `not_agent` (its trace says the call was handed on), as do a caller from outside, an extension that is no agent there, and a queue out of the flow's reach. A try in the designer logs nobody in or out |
+| `agent_login` | phone system | `done`, `not_agent` | Logs an extension in to a queue (`action` `login`) or out of it (`logout`), or of every queue it is an agent of when `queue_id` is empty, as the agent codes `*62` and `*63` do; the change counts as `call_flow` in the queue's history, and the audit entry names the extension, the call and the flow. It acts only for the extension whose own phone dialled the flow, on a call that came there directly: a call that was transferred, diverted, forwarded, picked up or parked on the way, or that the server placed for someone, changes nobody's log-in and takes `not_agent` (its trace says the call was handed on), as do a caller from outside, an extension that is no agent there, and a queue out of the flow's reach. A try in the editor logs nobody in or out |
 | `extension_status` | phone system | `next` | Keeps what an extension is doing in a variable |
 
 Prompts come from the catalogue group `flow` (`flow.say_number`, `flow.say_digits`,
@@ -166,8 +166,9 @@ reader's language. Errors stop publishing and test runs; warnings do not. It fin
   destinations, extensions and office hours the department cannot reach, unknown secrets, headers
   that cannot be set, time zones, languages and numbers.
 
-`POST /api/call-flows/check` checks a document without saving it; the designer calls it 500 ms after
-each change and marks the findings on the nodes, in the outline and in the panel.
+`POST /api/call-flows/check` checks a document without saving it; the editor calls it 500 ms after
+each change and shows the findings at the steps, at the settings and at the ends of ways that lead
+nowhere.
 
 ## Drafts, versions and secrets
 
@@ -388,9 +389,9 @@ Adding or changing an SMS step, publishing a flow that has one, republishing a v
 and moving such a flow to another department need the permission to send texts there
 (`chat.view` in the flow's department) besides `callflow.edit`; otherwise the request answers 403
 `call_flow_sms_not_allowed`. On publish, the error names the first SMS step by its label or ID.
-The designer disables the SMS fields and the actions for a version with a text step. It names
+The editor disables the SMS fields and the actions for a version with a text step. It names
 the department in `sms_permission_required_in` on the flow and shows `sms_unavailable` from
-each restricted version. Before you import a file or move a flow, the designer checks the target
+each restricted version. Before you import a file or move a flow, the editor checks the target
 department. A move checks both the saved draft and the published version. You can undo removal
 of a text step until you save. After that, putting it back needs permission to send texts.
 You can still remove a text step or edit the rest of the flow with
@@ -414,7 +415,7 @@ version.
 The answer has the result, the path, every event with the time, node and port, the variables at the
 end, the inputs used, the duration on the call's clock, and the mails, SMS, team chat posts and
 webhook events the flow would have sent; a run sends none of them. The
-designer draws the path on the canvas and lists the trace.
+editor plays it step by step ([flow-designer.md](flow-designer.md#trying-it)).
 
 ## A real call with the draft
 
@@ -429,7 +430,7 @@ published version. It needs `callflow.edit`, an extension of one's own with a de
 `call_flow.tested` with the call's id, and the call is in the call log like any other.
 
 A person has one trial at a time. While their trial rings or runs, another one is refused with
-`call_flow_trial_running`, and the designer says to hang up first. A trial whose call never came
+`call_flow_trial_running`, and the editor says to hang up first. A trial whose call never came
 up (no device rang, the attempt failed) frees the person at once. There is no other waiting time.
 
 ## Figures
@@ -439,8 +440,8 @@ log's flow segments and their paths: how many calls came through each step, how 
 step straight to another, and how the flow's visits ended. A call counts once per step and way,
 also when it went round a menu twice or came back after a transfer. The journal cuts a path after
 1000 characters; the step cut in half is left out. A call that tried the draft from one's own
-phone has a segment of kind `call_flow_draft` and does not count. The story shows the counts at each step and way
-when "Calls" is set to the last 7 or 30 days.
+phone has a segment of kind `call_flow_draft` and does not count. The map and the list show the counts at each
+step and line when **More** is set to the calls of the last 7 or 30 days.
 
 ## The API
 
@@ -506,86 +507,65 @@ A test runs the menu and the flow made from it on the fake Asterisk with the sam
 the time-out, wrong keys up to the limit, a repeat, the back key, an extension's number) and
 compares what the caller hears and who rings: the only differences are those the list names.
 
-## The designer
+## The editor
 
-`/admin/incoming-calls/call-flows/{id}` shows the flow as a story ([flow-designer.md](flow-designer.md)):
-each step is one sentence that reads from top to bottom ("Check the office hours Head office",
-"Put the call through to Support line (600)"), and a step with several ways on shows each way as an
-indented branch headed by when it is taken ("When closed, on a break or on a holiday"). Ways that
-lead to the same step head one branch together.
+`/admin/incoming-calls/call-flows/{id}` shows the flow as a map that fills the window; why it is as
+it is stands in [flow-designer.md](flow-designer.md). The code in `web-ui/src/lib/callflows`:
 
-- A step is written once, under the way that reaches it with the least indentation; every other way
-  to it is a row "Go on at: …" that goes to it. A way that leads nowhere is a row "Nothing set here
-  yet", and steps no call reaches come last under their own heading.
-- Choosing a sentence opens its settings under it: the ones the step needs first, the rest and the
-  label under More settings. A variable named in a setting is made when the flow lacks it, and a new
-  step that keeps something (a recording, digits, speech) gets its variable at once.
-- Add step (the + of a row, or Insert) asks "What should happen?" with the steps in plain words, a
-  search, "Go on at another step" and the copied steps. A new step takes the place where it was
-  added, and each of its ways goes on to what came after it, so the flow works at once. A step
-  with several ways lists them in its settings under "Where it goes on": each way can go on at
-  another step or get a step of its own. Removing a step with one way on joins
-  the ways around it; removing one with branches removes what follows only from it too, after a
-  question.
-- Copy, cut and paste take a step with everything that follows only from it. The copy is kept in
-  the browser and written to the clipboard as JSON (`neopbx.call_flow_steps`), so it pastes into
-  another flow and another server; pasted steps get free ids and bring the variables they use.
-- The server's findings show at the step they are about, with a mark and the sentence; whole-flow
-  findings show above the story. "Changes not published" lists what the draft changes against the
-  published version, step by step.
-- Search finds sentences, prompts, labels and ids, unfolds the branch and goes to the step; Enter
-  goes to the next match.
-- By keyboard: Up and Down go from row to row, Left folds a branch or goes to the branch above,
-  Right unfolds, Enter or Space opens a step or follows a "go on at", Insert adds a step, Delete
-  removes one, Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, Ctrl+Z and Ctrl+Y undo and redo,
-  Ctrl+F searches.
-- Prompts are picked by what they say in the reader's language (`GET /api/prompts`, prompt.view);
+| File | What it is |
+|---|---|
+| `designer.svelte.ts` | The editor's one brain: the draft with undo, the names, the shape, and every edit; map, list, panel, picker and try-out work on it |
+| `lanes.ts`, `layout.ts` | The flow's shape (lines, where ways meet, ways back) and where everything stands on the map |
+| `list.ts` | The same shape as rows, for the list and the reading order of the map |
+| `edits.ts`, `model.ts` | The edits as functions that return a new document |
+| `sentence.ts`, `labels.ts`, `condition.ts` | Steps, lines and conditions in words |
+| `FlowMap.svelte`, `FlowList.svelte` | The two drawings |
+| `StepPanel.svelte`, `StepPicker.svelte`, `StepMenu.svelte` | The settings, "What should happen?", and a step's menu |
+| `try.ts`, `TryPanel.svelte` | The try-out |
+
+- The copy of a step is kept in the browser and written to the clipboard as JSON
+  (`neopbx.call_flow_steps`), so it pastes into another flow and another server; pasted steps get
+  free ids and bring the variables they use.
+- Prompts are offered by what they say in the reader's language (`GET /api/prompts`, prompt.view);
   without that permission they are typed as catalogue keys.
-- The map is the second tab: the same flow on a hand-written SVG canvas. Each node is a button named
-  by its content; the arrow keys go to the nearest node, Shift with an arrow moves it, Enter opens
-  the properties panel, whose outputs are selects, so every connection can be made without a
-  pointer. The map uses no third-party graph library: the ones considered draw with their own DOM
-  and CSS, which fights the console's tokens and dark mode, and none connects nodes from the
-  keyboard.
-- Try it saves the draft and opens the debugger: keys, the time of the call, the caller's number,
-  office hours (as they are at that time, or a state picked for the try), HTTP answers. The result
-  lists what the caller hears and presses, the path, and steps through it one by one; the story and
-  the map mark the path.
-- Call my phone with the draft (in More) rings one's own phone; answering runs the saved draft.
-- Calls, above the story of a published flow, shows how many real calls of the last 7 or 30 days
-  came through each step and way. Trying a draft from your phone does not count, even in a
+- Without `callflow.edit` the same map and settings are there to read.
+- **Publish…** lists what the draft changes against the published version, step by step.
+- Under **More**: Call my phone with the draft, search, the calls of the last 7 or 30 days at each
+  step and line, flow settings (variables, language, time zone, limits, fallback), name and number,
+  versions, secrets, import and export of the canonical document, the keys, and delete. The fallback
+  is also set at the start step. Trying a draft from your phone does not count as a call, even in a
   published flow the draft calls.
-- Import takes a file exported from any server into the draft; export saves the canonical document.
 
 ### A walk-through: the order line
 
-The sample company's order line (number 680, `devseed`) reads in the story as:
+The sample company's order line (number 680, `devseed`) reads as a list:
 
 ```text
 When someone calls
-  Ask for 4 to 10 digits and keep them in order
-    If the entry fits
-      Say "One moment, please. I am looking that up."
-      Ask shop.example (GET)
-        If it answers
-          Check which of these is true
-            If state == 'shipped'
-              Hang up, saying "Your order has been shipped and is on its way to you."
-            Otherwise
-              Go on at: Put the call through to 200
-        If it fails
-          Go on at: Put the call through to 200
-    If a wrong key comes
-      Put the call through to 200
-    If no key comes
-      Hang up, saying "Goodbye."
+Ask for 4 to 10 digits and keep them in order
+  Entry fits
+    Say "One moment, please. I am looking that up."
+    Ask shop.example (GET)
+      Answered
+        Check which of these is true
+          State is shipped
+            Hang up, saying "Your order has been shipped and is on its way to you."
+          Otherwise
+            Go on at: Put the call through to 200
+      Failed
+        Go on at: Put the call through to 200
+  Wrong entry
+    Go on at: Put the call through to 200
+  No key
+    Hang up, saying "Goodbye."
+Put the call through to 200
 ```
 
-To see it work without a call: Try it, keys `4711`, and the shop's answer with status 200 and the
-body `{"state":"shipped"}`. The caller hears the question, presses 4711, hears the wait sentence
-and the shipped sentence; the path lists the six steps and the variables `order`, `state` and
-`status` hold what was typed and answered. The pictures of each step of this walk-through are on
-the website's page for call flows (docs.neopbx.org, Phone system, Call flow designer); the
+To see it work without a call: Try it, press `4711#`, and when the call stands at the request, answer
+with the body `{"state":"shipped"}`. The caller hears the question, the wait sentence and the shipped
+sentence; the map marks the six steps, and the variables `order`, `state` and `status` hold what was
+typed and answered. The pictures of each step of this walk-through are on
+the website's page for call flows (docs.neopbx.org, Phone system, Call flow editor); the
 pictures live there, not in this repository.
 
 ## Tests
@@ -607,9 +587,7 @@ pictures live there, not in this repository.
   unknown one takes "not found"; and a draft called from one's own extension: Alice answers her
   phone, hears the draft's prompt and talks with Bob, while a call from outside to the same number
   still hears the published goodbye.
-- `web-ui`: unit tests of the model, the story (rows, folding, every edit, copy and paste, changes)
-  and the canvas keyboard; Playwright tests of the story, the map, a try, ready flows and the seeded
-  flows saved back unchanged against the seeded stack.
+- `web-ui`: see [flow-designer.md](flow-designer.md#tests).
 
 ## Not built yet
 
@@ -617,6 +595,6 @@ pictures live there, not in this repository.
 - Parallel branches (#543) and steps to log agents in or out of a queue (#544).
 - Power and predictive dialers (#547), call processing scripts per trunk or extension, route
   points and a holiday script type (#548).
-- Reports on the steps of a flow; the figures in the designer count its calls.
+- Reports on the steps of a flow; the figures in the editor count its calls.
 - Deleting a flow or another destination leaves published flows that name it as they are; their
   transfer fails at call time and takes the fallback (#592).

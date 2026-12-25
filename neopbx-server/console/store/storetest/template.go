@@ -8,12 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -104,20 +106,28 @@ func makeSQLiteTemplate() (string, error) {
 // directory.
 func sqliteMigrated(t testing.TB) *store.DB {
 	t.Helper()
-	src, err := sqliteTemplatePath()
-	if err != nil {
-		t.Fatalf("the migrated SQLite template: %v", err)
-	}
 	dst := filepath.Join(t.TempDir(), "neopbx.db")
-	if err := copyFile(src, dst); err != nil {
-		t.Fatalf("copy the migrated SQLite template: %v", err)
-	}
+	CopyMigrated(t, dst)
 	db, err := store.OpenSQLite(dst)
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	return db
+}
+
+// CopyMigrated puts a migrated SQLite database at path, where no file may
+// be yet, for tests of code that opens the file itself: a server's start,
+// a command, a restore.
+func CopyMigrated(t testing.TB, path string) {
+	t.Helper()
+	src, err := sqliteTemplatePath()
+	if err != nil {
+		t.Fatalf("the migrated SQLite template: %v", err)
+	}
+	if err := copyFile(src, path); err != nil {
+		t.Fatalf("copy the migrated SQLite template: %v", err)
+	}
 }
 
 func copyFile(src, dst string) error {
@@ -213,6 +223,66 @@ func postgresMigrated(t testing.TB, dsn string) *store.DB {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
+	name := copyPostgresTemplate(ctx, t, dsn)
+	if name == "" {
+		return nil
+	}
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.ConnConfig.Database = name
+	db, err := store.OpenPostgresConfig(ctx, cfg)
+	if err != nil {
+		t.Fatalf("open postgres: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return db
+}
+
+// PostgresMigratedSchema is a migrated PostgreSQL database for tests of
+// code that opens it by its address: a server's start, a command, a backup.
+// It returns the address of a database copied from the template, dropped
+// when the test ends, and the schema in it that holds the tables, which the
+// caller puts into the address as search_path. It skips the test when
+// NEOPBX_TEST_POSTGRES_DSN is not set. The account must be allowed to make
+// databases.
+func PostgresMigratedSchema(t testing.TB) (dsn, schema string) {
+	t.Helper()
+	server := os.Getenv(PostgresEnv)
+	if server == "" {
+		t.Skipf("%s is not set", PostgresEnv)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	name := copyPostgresTemplate(ctx, t, server)
+	if name == "" {
+		t.Fatalf("the account in %s may not make databases", PostgresEnv)
+	}
+	u, err := url.Parse(server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	conn, err := pgx.Connect(ctx, u.String())
+	if err != nil {
+		t.Fatalf("connect to postgres: %v", err)
+	}
+	defer conn.Close(ctx)
+	// The template has its tables in public. Renamed, that is a schema of the
+	// test's own, without what PostgreSQL gives public: an owner and a comment
+	if _, err := conn.Exec(ctx, "ALTER SCHEMA public OWNER TO CURRENT_USER; ALTER SCHEMA public RENAME TO "+name+
+		"; COMMENT ON SCHEMA "+name+" IS NULL; CREATE SCHEMA public"); err != nil {
+		t.Fatalf("name the schema: %v", err)
+	}
+	return u.String(), name
+}
+
+// copyPostgresTemplate makes a database from the migrated template, which
+// is dropped when the test ends, and returns its name; "" when the server
+// does not let this account make databases.
+func copyPostgresTemplate(ctx context.Context, t testing.TB, dsn string) string {
+	t.Helper()
 	admin, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Fatalf("connect to postgres: %v", err)
@@ -223,7 +293,7 @@ func postgresMigrated(t testing.TB, dsn string) *store.DB {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "42501" {
 			t.Logf("no migrated template (%v); migrating", err)
-			return nil
+			return ""
 		}
 		t.Fatalf("the migrated PostgreSQL template: %v", err)
 	}
@@ -236,23 +306,11 @@ func postgresMigrated(t testing.TB, dsn string) *store.DB {
 		admin.Close()
 		t.Fatalf("copy the migrated template: %v", err)
 	}
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		admin.Close()
-		t.Fatal(err)
-	}
-	cfg.ConnConfig.Database = name
-	db, err := store.OpenPostgresConfig(ctx, cfg)
-	if err != nil {
-		admin.Close()
-		t.Fatalf("open postgres: %v", err)
-	}
 	t.Cleanup(func() {
-		_ = db.Close()
 		dropCtx, dropCancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer dropCancel()
 		_, _ = admin.Exec(dropCtx, "DROP DATABASE "+name+" WITH (FORCE)")
 		admin.Close()
 	})
-	return db
+	return name
 }

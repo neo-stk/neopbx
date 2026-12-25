@@ -350,8 +350,9 @@ var fixedPorts = func() map[string]bool {
 	return out
 }()
 
-// portLabel names an output the way the designer labels it: "Key 1" for a
-// menu key, "No key" for timeout. A condition's branch keeps its own id.
+// portLabel names an output by its words on the editor's map: "Presses 1"
+// for a menu key, "No key" for timeout. A condition's branch keeps its own
+// id; the editor, which knows the step, puts the branch's words there.
 func portLabel(r *http.Request, port string) string {
 	for _, k := range callflows.Keys {
 		if port == k {

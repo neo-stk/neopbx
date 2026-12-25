@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test, vi } from 'vitest';
 import { announceImpersonationChange, onImpersonationChange } from '../../../src/lib/api/impersonation.ts';
 

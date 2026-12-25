@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Turning on the microphone of an emergency call that went out without it
  * says why it failed (P84b (4)): the browser blocks it, there is no

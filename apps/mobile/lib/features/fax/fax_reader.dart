@@ -250,7 +250,13 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
       );
     }
     final name = faxPartyName(l10n, f);
-    final count = f.hasDocument ? (f.pages > 0 ? f.pages : (f.incoming ? f.pagesDone : 0)) : 0;
+    // A fax coming in has the pages that arrived whole, before its document
+    // is written, and the paper of the one on its way
+    final arriving = f.stage == FaxStage.receiving && f.pace.told;
+    final count = f.hasDocument
+        ? (f.pages > 0 ? f.pages : (f.incoming ? f.pagesDone : 0))
+        : (arriving ? f.pagesDone : 0);
+    final coming = arriving && count > 0 && f.pace.page > count;
     final when = intl.DateFormat.yMMMd(l10n.localeName).add_Hm().format(toDisplayTime(f.createdAt));
     final facts = [when, if (f.boxName.isNotEmpty) f.boxName, if (f.pages > 0) faxPagesText(l10n, f.pages)].join(', ');
 
@@ -434,7 +440,7 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
               // The pages take the height of a page at this width, so the
               // page number sits under the page, not at the foot of the room
               final pageHeight = (box.maxWidth - 2 * NeoSpace.s3) * 1.414 + 2 * NeoSpace.s3;
-              if (!strip || count < 2) {
+              if (!strip || (count < 2 && !coming)) {
                 return Column(
                   mainAxisAlignment: MainAxisAlignment.start,
                   children: [
@@ -453,7 +459,13 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
                 children: [
                   SizedBox(
                     width: 120,
-                    child: _PageStrip(faxId: f.id, count: count, current: _page, onPick: (p) => _go(p, count)),
+                    child: _PageStrip(
+                      fax: f,
+                      count: count,
+                      coming: coming,
+                      current: _page,
+                      onPick: (p) => _go(p, count),
+                    ),
                   ),
                   Expanded(
                     child: Column(
@@ -640,38 +652,88 @@ class _PageViewer extends StatelessWidget {
 }
 
 class _PageStrip extends StatelessWidget {
-  const _PageStrip({required this.faxId, required this.count, required this.current, required this.onPick});
+  const _PageStrip({
+    required this.fax,
+    required this.count,
+    required this.coming,
+    required this.current,
+    required this.onPick,
+  });
 
-  final String faxId;
+  final FaxItem fax;
   final int count;
+
+  /// A page of a fax coming in is on its way: its paper ends the strip.
+  final bool coming;
   final int current;
   final ValueChanged<int> onPick;
+
+  /// How far the page going over is, under its picture.
+  Widget _going() => Padding(
+    padding: const EdgeInsets.only(top: NeoSpace.s1),
+    child: FaxClock(
+      moves: fax.pace.moves,
+      builder: (context, now) => FaxMeter(share: fax.pace.pageShare(now), line: fax.pace.page),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final c = context.neo;
     final l10n = context.l10n;
+    final pace = fax.pace;
+    final sending = fax.stage == FaxStage.sending;
+    bool over(int page) => sending && page <= pace.pagesDone;
     return Semantics(
       label: l10n.faxPagesStrip,
       container: true,
       child: ListView.builder(
         key: const ValueKey('fax-page-strip'),
         padding: const EdgeInsets.all(NeoSpace.s3),
-        itemCount: count,
+        itemCount: count + (coming ? 1 : 0),
         itemBuilder: (context, i) => Padding(
           padding: const EdgeInsets.only(bottom: NeoSpace.s3),
-          child: NeoPressable(
-            key: ValueKey('fax-strip-$i'),
-            onPressed: () => onPick(i),
-            selected: i == current,
-            semanticLabel: l10n.faxPageOf('${i + 1}', '$count'),
-            builder: (context, state) => DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border.all(color: i == current ? c.ink : c.line, width: i == current ? 2 : 1),
-              ),
-              child: _PageImage(faxId: faxId, page: i + 1, of: count, width: 320, fit: BoxFit.fitWidth),
-            ),
-          ),
+          child: i == count
+              ? Semantics(
+                  key: const ValueKey('fax-strip-coming'),
+                  label: l10n.faxPage('${i + 1}'),
+                  child: Column(
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: c.line),
+                        ),
+                        child: const AspectRatio(aspectRatio: 1 / 1.414),
+                      ),
+                      _going(),
+                    ],
+                  ),
+                )
+              : NeoPressable(
+                  key: ValueKey('fax-strip-$i'),
+                  onPressed: () => onPick(i),
+                  selected: i == current,
+                  semanticLabel: [l10n.faxPageOf('${i + 1}', '$count'), if (over(i + 1)) l10n.faxStageDone].join(', '),
+                  builder: (context, state) => Column(
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: i == current ? c.ink : c.line, width: i == current ? 2 : 1),
+                        ),
+                        child: _PageImage(faxId: fax.id, page: i + 1, of: count, width: 320, fit: BoxFit.fitWidth),
+                      ),
+                      if (over(i + 1))
+                        Padding(
+                          key: ValueKey('fax-strip-over-$i'),
+                          padding: const EdgeInsets.only(top: NeoSpace.s1),
+                          child: Icon(NeoIcons.check, size: 16, color: c.ink2),
+                        )
+                      else if (sending && i + 1 == pace.page)
+                        _going(),
+                    ],
+                  ),
+                ),
         ),
       ),
     );

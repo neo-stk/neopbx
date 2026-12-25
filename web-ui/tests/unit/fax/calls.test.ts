@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Fax calls in the console's call views (src/lib/fax/calls.ts): the word,
  * the box and direction, how far the fax got, and that a fax call keeps
@@ -30,6 +31,9 @@ function fax(over: Partial<CallFax> = {}): CallFax {
 		page_count: 7,
 		rate_bps: 14400,
 		t38: true,
+		page_elapsed_ms: 0,
+		page_estimate_ms: 0,
+		left_ms: 0,
 		...over
 	};
 }

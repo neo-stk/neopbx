@@ -4,6 +4,8 @@ import '../../../core/phone_systems/phone_system.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../calls/call_state.dart';
 import '../../dialpad/number_format.dart';
+import '../../fax/fax_models.dart';
+import '../../fax/fax_progress.dart';
 import '../../recent/recent_models.dart';
 import '../../status/status_repository.dart';
 import '../../status/status_view.dart';
@@ -86,6 +88,7 @@ abstract final class TrayAction {
   static const systemPrefix = 'system:';
   static const statusPrefix = 'status:';
   static const callPrefix = 'call:';
+  static const faxPrefix = 'fax:';
 }
 
 /// The statuses the tray offers, as concept C has them.
@@ -104,6 +107,7 @@ TrayView trayView({
   required List<RecentCallItem> recent,
   required int count,
   int printouts = 0,
+  FaxItem? sending,
   String showKeys = '',
   bool? docked,
 }) {
@@ -135,6 +139,12 @@ TrayView trayView({
           'printouts',
           printouts == 1 ? l10n.desktopFaxPrintoutsWaitingOne : l10n.desktopFaxPrintoutsWaitingOther('$printouts'),
           enabled: false,
+        ),
+      // A fax on its way: who and which page; a click opens it
+      if (sending != null)
+        TrayItem(
+          '${TrayAction.faxPrefix}${sending.id}',
+          '${l10n.tabsFax}: ${faxPartyName(l10n, sending)}, ${faxPageText(l10n, sending)}',
         ),
       if (systems.systems.isNotEmpty) ...[
         const TrayItem.separator(),

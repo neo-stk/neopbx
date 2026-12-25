@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { departmentHours, type HoursChoice } from '../../../src/lib/callflows/officehours.ts';
 

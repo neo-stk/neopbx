@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The logic of the status and forwarding pages: status words and marks,
  * target forms and back, profiles with "same for all callers", days and

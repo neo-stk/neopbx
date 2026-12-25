@@ -201,9 +201,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callEndUnavailable => 'Нікого не вдалося застати.';
 
   @override
-  String get callErrorDeviceDisabled => 'Твій вебтелефон вимкнено. Попроси адміністратора увімкнути його.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Ви вже використовуєте стільки пристроїв, скільки дозволено. Вилучіть один у розділі Ваші пристрої в налаштуваннях.';
 
@@ -1880,6 +1877,14 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopLinkTitle => 'Виклик за телефонним посиланням';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX не веде журнал, бо не може зробити цю теку приватною. Видаліть теку й перезапустіть NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX не веде журнал, бо не може записувати в цю теку. Перевірте вільне місце на диску й перезапустіть NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX потрібен мікрофон, щоб телефонувати й приймати дзвінки. Дозвольте мікрофон для NeoPBX у налаштуваннях комп\'ютера й поверніться.';
 
@@ -1909,6 +1914,16 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Відкривати телефонні посилання в NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'Не вдається прочитати політику на цьому комп’ютері: $reason. Факс-принтер і запуск під час входу залишаються вимкненими, доки це не вдасться.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Не вдається прочитати політику на цьому комп’ютері: $reason. Далі діє те, що вона встановила востаннє.';
+  }
 
   @override
   String get desktopPolicyNote => 'Адміністратор задав деякі з цих налаштувань для цього комп\'ютера.';
@@ -2385,6 +2400,10 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Під час цього факсу сервер перезапустився, тож факс міг дійти до одержувача. Перевірте в нього, перш ніж надсилати знову.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Факси не змогли домовитися, як надсилати.';
 
   @override
@@ -2472,6 +2491,20 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get faxFrom => 'Від';
+
+  @override
+  String get faxLeftMinute => 'залишилася приблизно 1 хвилина';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'залишилося приблизно $count хв';
+  }
+
+  @override
+  String get faxLeftSeconds => 'залишилося кілька секунд';
+
+  @override
+  String get faxLeftUnderMinute => 'залишилося менше хвилини';
 
   @override
   String get faxLoadFailed => 'Не вдалося завантажити факси.';
@@ -2673,6 +2706,11 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Надсилання сторінки $page з $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Чекає на надсилання';
 
   @override
@@ -2784,6 +2822,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get faxShare => 'Поділитися PDF';
+
+  @override
+  String get faxStageDone => 'Готово';
 
   @override
   String get faxStatusCancelled => 'Скасовано';
@@ -3160,6 +3201,21 @@ class AppLocalizationsUk extends AppLocalizations {
   String get password => 'Пароль';
 
   @override
+  String get phoneDeviceDisabled => 'Цей пристрій вимкнено для дзвінків. Попроси адміністратора увімкнути його.';
+
+  @override
+  String get phoneDeviceRemoved => 'Цей пристрій видалено. Підключіться знову, щоб здійснювати й приймати дзвінки тут.';
+
+  @override
+  String get phoneNoCalls => 'Зараз на цьому пристрої немає дзвінків.';
+
+  @override
+  String get phoneReplaced => 'Телефон відкрито в іншій копії цього застосунку.';
+
+  @override
+  String get phoneServerRefused => 'Сервер не прийняв цей пристрій.';
+
+  @override
   String get phoneSetupCopy => 'Копіювати посилання';
 
   @override
@@ -3185,6 +3241,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Налаштувати застосунок на телефоні';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Застосунок не може прочитати збережений вхід. Розблокуй сховище ключів або увійди знову.';
 
   @override
   String get pushCheckBattery => 'Економія заряду може заважати дзвінкам дзвонити, коли NeoPBX працює у фоні.';

@@ -90,6 +90,20 @@ var (
 	faxRates       = map[int]bool{2400: true, 4800: true, 7200: true, 9600: true, 12000: true, 14400: true}
 )
 
+// faxModems are the modems a fax may use for a top speed: V.27ter runs at
+// 2400 and 4800 bit/s, V.29 at 7200 and 9600, V.17 at 7200 to 14400. They
+// are what holds the speed down (astconf.renderFax), so a fax runs at most
+// at 4800, 9600 or 14400: a setting in between allows the next of them.
+func faxModems(maxRate int) string {
+	switch {
+	case maxRate <= 4800:
+		return "v27"
+	case maxRate <= 9600:
+		return "v27,v29"
+	}
+	return "v17,v27,v29"
+}
+
 // faxVars turns the settings into the helper's channel variables. A value
 // that does not fit is refused, because the helper's application takes
 // them as arguments.
@@ -138,6 +152,7 @@ func faxVars(file string, s FaxSettings, send bool) (map[string]string, error) {
 		astconf.FaxVarFile:      file,
 		astconf.FaxVarOptions:   options,
 		astconf.FaxVarECM:       ecm,
+		astconf.FaxVarModems:    faxModems(maxRate),
 		astconf.FaxVarMinRate:   strconv.Itoa(minRate),
 		astconf.FaxVarMaxRate:   strconv.Itoa(maxRate),
 		astconf.FaxVarStationID: station,
@@ -399,7 +414,7 @@ func (a *FaxReceive) finish(c *Call, by EndedBy) {
 	c.stopFaxPolls(a.polls)
 	a.s.read(c)
 	a.s.result.Outcome = OutcomeAnswered
-	a.s.result.PageStarted = a.s.result.Pages > 0 || c.faxPageBegan
+	a.s.result.PageStarted = a.s.result.Pages > 0 || c.faxFollow.began
 	c.closeSegment(faxSegmentResult(a.s.result))
 	c.endFax(a.s.result, a.spec.Progress)
 	a.s.settle(c)
@@ -426,7 +441,7 @@ func (a *FaxReceive) Leave(c *Call) {
 	if a.s != nil && !a.s.settled {
 		a.s.read(c)
 		a.s.result.Outcome = OutcomeAnswered
-		a.s.result.PageStarted = a.s.result.Pages > 0 || c.faxPageBegan
+		a.s.result.PageStarted = a.s.result.Pages > 0 || c.faxFollow.began
 		c.endFax(a.s.result, a.spec.Progress)
 		a.s.settle(c)
 	}
@@ -458,6 +473,10 @@ type FaxSendRequest struct {
 	// Pages its number of pages.
 	BoxID string
 	Pages int
+	// PageBits gives the size of each page once it is known, nil before:
+	// how long a page takes follows from it. It is called in the engine's
+	// loop and must not block. Optional.
+	PageBits func() []FaxPageBits
 	// CallerID is the number the fax goes out from (E.164), the fax box's;
 	// empty uses the extension's outbound caller ID. As for every call it
 	// goes out only when it is a number of the trunk.
@@ -592,7 +611,7 @@ func (e *Engine) sendFax(req FaxSendRequest) (string, error) {
 	// A fax call from its first moment: it is never recorded, and the
 	// journal counts it as a fax, also when it never connects.
 	c.markFax(req.BoxID, FaxOut)
-	c.faxCall.PageCount = req.Pages
+	c.faxCall.PageCount, c.faxPageBits = req.Pages, req.PageBits
 	c.openSegment(SegmentFax, "", "")
 	c.rec.Segments[c.segment].Target = Ref{Kind: DestinationFax, ID: req.BoxID}
 	app := &faxSend{d: d, vars: vars, req: req}

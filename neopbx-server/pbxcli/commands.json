@@ -20489,7 +20489,7 @@
     {
       "name": "fax show",
       "summary": "Show one fax and how far it got; --follow watches it until it ended.",
-      "description": "stage is queued, retry_wait, dialling, connected, sending, receiving, done, failed or cancelled. While it sends or receives, page is the page going over now and pages_done the pages that went over whole. A fax that waits for its next try names the reason in error (its code) and error_text (in words), the time in next_attempt_at and its try as attempts + 1 of max_attempts. With --follow it prints a line at each change until the fax is done (exit 0), failed or cancelled (exit 1).",
+      "description": "stage is queued, retry_wait, dialling, connected, sending, receiving, done, failed or cancelled. While it sends or receives, page is the page going over now and pages_done the pages that went over whole; with --json, page_elapsed_ms and page_estimate_ms say how far that page is and left_ms about how long a sent fax still takes. A fax that waits for its next try names the reason in error (its code) and error_text (in words), the time in next_attempt_at and its try as attempts + 1 of max_attempts. With --follow it prints a line at each change until the fax is done (exit 0), failed or cancelled (exit 1).",
       "route": "GET /api/faxes/{id}",
       "args": [
         {

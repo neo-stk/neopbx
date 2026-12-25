@@ -203,9 +203,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get callEndUnavailable => 'No se pudo contactar con nadie.';
 
   @override
-  String get callErrorDeviceDisabled => 'Tu teléfono web está desactivado. Pide a un administrador que lo active.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Ya usas tantos dispositivos como se permite. Quita uno en Tus dispositivos, en los ajustes.';
 
@@ -1885,6 +1882,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopLinkTitle => 'Llamar desde enlace de teléfono';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX no escribe ningún registro porque no puede hacer privada esta carpeta. Elimina la carpeta y reinicia NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX no escribe ningún registro porque no puede escribir en esta carpeta. Comprueba el espacio libre en disco y reinicia NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX necesita el micrófono para hacer y recibir llamadas. Permite el micrófono para NeoPBX en los ajustes del ordenador y vuelve.';
 
@@ -1914,6 +1919,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Abrir enlaces telefónicos con NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'No se puede leer la política de este ordenador: $reason. La impresora de fax y el inicio al iniciar sesión quedan desactivados hasta que se pueda.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'No se puede leer la política de este ordenador: $reason. Sigue vigente lo que estableció la última vez.';
+  }
 
   @override
   String get desktopPolicyNote => 'Tu administrador fijó algunos de estos ajustes para este ordenador.';
@@ -2391,6 +2406,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'El servidor se reinició durante este fax, así que puede haber llegado al destinatario. Compruébalo con él antes de volver a enviarlo.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Los faxes no pudieron ponerse de acuerdo para enviar.';
 
   @override
@@ -2478,6 +2497,20 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get faxFrom => 'De';
+
+  @override
+  String get faxLeftMinute => 'queda cerca de 1 minuto';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'quedan unos $count minutos';
+  }
+
+  @override
+  String get faxLeftSeconds => 'quedan unos segundos';
+
+  @override
+  String get faxLeftUnderMinute => 'queda menos de un minuto';
 
   @override
   String get faxLoadFailed => 'No se pudieron cargar los faxes.';
@@ -2679,6 +2712,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Enviando página $page de $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Esperando para enviarse';
 
   @override
@@ -2790,6 +2828,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get faxShare => 'Compartir PDF';
+
+  @override
+  String get faxStageDone => 'Hecho';
 
   @override
   String get faxStatusCancelled => 'Cancelado';
@@ -3168,6 +3209,23 @@ class AppLocalizationsEs extends AppLocalizations {
   String get password => 'Contraseña';
 
   @override
+  String get phoneDeviceDisabled =>
+      'Este dispositivo está desactivado para llamadas. Pide a un administrador que lo active.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Se eliminó este dispositivo. Vuelve a conectarlo para hacer y recibir llamadas aquí.';
+
+  @override
+  String get phoneNoCalls => 'Ahora mismo no hay llamadas en este dispositivo.';
+
+  @override
+  String get phoneReplaced => 'El teléfono se abrió en otra copia de esta aplicación.';
+
+  @override
+  String get phoneServerRefused => 'El servidor no aceptó este dispositivo.';
+
+  @override
   String get phoneSetupCopy => 'Copiar enlace';
 
   @override
@@ -3194,6 +3252,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Configurar la aplicación del teléfono';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'La aplicación no puede leer el inicio de sesión guardado. Desbloquea el llavero o vuelve a iniciar sesión.';
 
   @override
   String get pushCheckBattery =>

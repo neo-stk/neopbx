@@ -475,12 +475,6 @@ abstract class AppLocalizations {
   /// **'Nobody could be reached.'**
   String get callEndUnavailable;
 
-  /// Product key softphone.error.device_disabled
-  ///
-  /// In en, this message translates to:
-  /// **'Your web caller is switched off. Ask an administrator to switch it on.'**
-  String get callErrorDeviceDisabled;
-
   /// Product key softphone.error.device_limit
   ///
   /// In en, this message translates to:
@@ -3433,6 +3427,18 @@ abstract class AppLocalizations {
   /// **'Call from phone link'**
   String get desktopLinkTitle;
 
+  /// Product key mobile.desktop.log_not_private
+  ///
+  /// In en, this message translates to:
+  /// **'NeoPBX writes no log because it can\'t make this folder private. Delete the folder, then restart NeoPBX.'**
+  String get desktopLogNotPrivate;
+
+  /// Product key mobile.desktop.log_not_written
+  ///
+  /// In en, this message translates to:
+  /// **'NeoPBX writes no log because it can\'t write to this folder. Check the free disk space, then restart NeoPBX.'**
+  String get desktopLogNotWritten;
+
   /// Product key mobile.desktop.mic_text
   ///
   /// In en, this message translates to:
@@ -3492,6 +3498,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open phone links with NeoPBX'**
   String get desktopPhoneLinks;
+
+  /// Product key mobile.desktop.policy_closed
+  ///
+  /// In en, this message translates to:
+  /// **'The policy on this computer can\'t be read: {reason}. The fax printer and the start at sign-in stay off until it can.'**
+  String desktopPolicyClosed(String reason);
+
+  /// Product key mobile.desktop.policy_last_known
+  ///
+  /// In en, this message translates to:
+  /// **'The policy on this computer can\'t be read: {reason}. What it set last time still applies.'**
+  String desktopPolicyLastKnown(String reason);
 
   /// Product key mobile.desktop.policy_note
   ///
@@ -4345,6 +4363,12 @@ abstract class AppLocalizations {
   /// **'The line dropped at page {page}.'**
   String faxErrorLineDropped(String page);
 
+  /// Product key fax.error.maybe_sent
+  ///
+  /// In en, this message translates to:
+  /// **'The server restarted during this fax, so it may have reached the recipient. Check with them before you send it again.'**
+  String get faxErrorMaybeSent;
+
   /// Product key fax.error.negotiation_failed
   ///
   /// In en, this message translates to:
@@ -4506,6 +4530,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From'**
   String get faxFrom;
+
+  /// Product key caller.fax.progress.left_minute
+  ///
+  /// In en, this message translates to:
+  /// **'about 1 minute left'**
+  String get faxLeftMinute;
+
+  /// Product key caller.fax.progress.left_minutes
+  ///
+  /// In en, this message translates to:
+  /// **'about {count} minutes left'**
+  String faxLeftMinutes(String count);
+
+  /// Product key caller.fax.progress.left_seconds
+  ///
+  /// In en, this message translates to:
+  /// **'a few seconds left'**
+  String get faxLeftSeconds;
+
+  /// Product key caller.fax.progress.left_under_minute
+  ///
+  /// In en, this message translates to:
+  /// **'less than a minute left'**
+  String get faxLeftUnderMinute;
 
   /// Product key caller.fax.load_failed
   ///
@@ -4813,6 +4861,12 @@ abstract class AppLocalizations {
   /// **'Sending page {page} of {pages}, {speed} kbit/s'**
   String faxProgressSendingOf(String page, String pages, String speed);
 
+  /// Product key caller.fax.progress.sending_page
+  ///
+  /// In en, this message translates to:
+  /// **'Sending page {page} of {pages}'**
+  String faxProgressSendingPage(String page, String pages);
+
   /// Product key caller.fax.progress.waiting
   ///
   /// In en, this message translates to:
@@ -5016,6 +5070,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share PDF'**
   String get faxShare;
+
+  /// Product key fax.stage.done
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get faxStageDone;
 
   /// Product key fax.status_cancelled
   ///
@@ -5701,6 +5761,36 @@ abstract class AppLocalizations {
   /// **'Password'**
   String get password;
 
+  /// Product key mobile.phone.device_disabled
+  ///
+  /// In en, this message translates to:
+  /// **'This device is switched off for calls. Ask an administrator to switch it on.'**
+  String get phoneDeviceDisabled;
+
+  /// Product key softphone.error.device_removed
+  ///
+  /// In en, this message translates to:
+  /// **'This device was removed. Connect again to make and take calls here.'**
+  String get phoneDeviceRemoved;
+
+  /// Product key mobile.phone.no_calls
+  ///
+  /// In en, this message translates to:
+  /// **'No calls on this device right now.'**
+  String get phoneNoCalls;
+
+  /// Product key mobile.phone.replaced
+  ///
+  /// In en, this message translates to:
+  /// **'The phone was opened in another copy of this app.'**
+  String get phoneReplaced;
+
+  /// Product key mobile.phone.server
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept this device.'**
+  String get phoneServerRefused;
+
   /// Product key app_sign_in.copy
   ///
   /// In en, this message translates to:
@@ -5754,6 +5844,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set up the phone app'**
   String get phoneSetupTitle;
+
+  /// Product key mobile.phone.sign_in_unreadable
+  ///
+  /// In en, this message translates to:
+  /// **'The app can\'t read its saved sign-in. Unlock the keyring, or sign in again.'**
+  String get phoneSignInUnreadable;
 
   /// Product key mobile.push.check_battery
   ///

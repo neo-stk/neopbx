@@ -778,6 +778,7 @@ test('documents printed while the app is closed wait for the app, which starts w
 	await w.getByRole('button', { name: 'Discard' }).click();
 	await expect(w.locator('#offer')).toBeHidden();
 	if (win) {
+		await afterBacklog();
 		printText(path.join(work, 'offer.txt'));
 		await sender();
 		await expect(w.locator('#files li')).toHaveCount(1);
@@ -840,7 +841,7 @@ async function asAccount(name: string, pw: string, body: string): Promise<string
 	const id = Math.random().toString(36).slice(2, 10);
 	const out = path.join('C:\\Users\\Public', `neopbx-${id}.txt`);
 	const script = path.join('C:\\Users\\Public', `neopbx-${id}.ps1`);
-	fs.writeFileSync(script, `& {\r\n${body}\r\n} *>&1 | Out-File '${out}' -Encoding utf8\r\n'END-OF-RUN' | Out-File '${out}' -Append -Encoding utf8\r\n`);
+	fs.writeFileSync(script, `& {\r\ntry {\r\n${body}\r\n} catch { "failed: $_" }\r\n} *>&1 | Out-File '${out}' -Encoding utf8\r\n'END-OF-RUN' | Out-File '${out}' -Append -Encoding utf8\r\n`);
 	ps(
 		[
 			`schtasks /create /tn neopbx-${id} /tr "powershell -NoProfile -ExecutionPolicy Bypass -File ${script}" /sc once /st 23:59 /ru ${name} /rp '${pw}' /f | Out-Null`,
@@ -1168,7 +1169,9 @@ Set-Item -Path "$protocol\shell\open\command" -Value ('"' + $PSHOME + '\powershe
 try {
   & '${program}' background on --dir '${dir}' | Write-Output
   if ($LASTEXITCODE -ne 0) { throw 'background on failed' }
-  if ((Get-ItemPropertyValue $run 'NeoPBX Fax') -notlike '*run --background*') { throw 'missing sign-in entry' }
+  # The entry that starts it at sign-in is the app's work, not the program's
+  # (a new account may not have the key at all)
+  if ((Test-Path -LiteralPath $run) -and (Get-Item -LiteralPath $run).GetValue('NeoPBX Fax')) { throw 'the program made a sign-in entry' }
   'Waiting for the desktop app' | Out-Printer -Name '${name}'
   for ($attempt = 0; $attempt -lt 90 -and !(Test-Path $marker); $attempt++) { Start-Sleep 1 }
   'opened: ' + (Get-Content -LiteralPath $marker)
@@ -1178,8 +1181,6 @@ try {
   & '${program}' background off --dir '${dir}' | Write-Output
   Remove-Item -Recurse -Force -LiteralPath $protocol
 }
-# Get-ItemPropertyValue stops the script on a missing value whatever -ErrorAction says: the key's own GetValue does not
-if ((Get-Item -LiteralPath $run).GetValue('NeoPBX Fax')) { throw 'sign-in entry stayed' }
 'background stopped'
 `);
 		expect(wake).toContain('opened: neopbx-fax://printouts');

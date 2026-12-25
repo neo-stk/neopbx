@@ -56,6 +56,8 @@ type FaxCall struct {
 	RateBPS int
 	// T38 is set once the fax runs over T.38.
 	T38 bool
+	// Pace is how far the page is and how long it takes (faxpace.go).
+	Pace FaxPace
 }
 
 // FaxProgress is a change of a fax call's FaxCall.
@@ -192,6 +194,9 @@ type FaxSessionForgetter interface {
 type FaxSessionState struct {
 	Page, PagesDone, RateBPS int
 	Negotiated               bool
+	// ECM is set once the machines agreed on error correction, T38 while
+	// the fax runs over T.38.
+	ECM, T38 bool
 }
 
 // FaxSessionReader reads the state of the fax res_fax runs on a channel,
@@ -242,35 +247,76 @@ func (c *Call) pollFax(p *faxProgress) {
 // for about two seconds, while the machines say goodbye (docs/fax.md).
 const faxNextPageAfter = 3 * time.Second
 
-// noteFaxSession takes what a poll read. Until the machines agreed the fax
-// negotiates; from then on a page goes over. A sent fax's page never goes
-// past its page count; a received fax, whose count nobody knows, names its
-// next page faxNextPageAfter after a page ended.
+// FaxFollower turns what the polls of one fax read into its FaxCall. The
+// engine follows its calls with one, and the fax service a fax that ran on
+// in Asterisk while the server restarted.
+type FaxFollower struct {
+	// Resumed is set for a fax that ran before anyone followed it: when
+	// its page began is not known.
+	Resumed bool
+
+	pacer faxPacer
+	// ended is when the last page ended; began is set once the machines
+	// agreed how to send, so the first page began (FaxResult.PageStarted).
+	ended time.Time
+	began bool
+}
+
+// Note returns f with what a poll read at now. Until the machines agreed
+// the fax negotiates; from then on a page goes over. A sent fax's page
+// never goes past its page count; a received fax, whose count nobody
+// knows, names its next page faxNextPageAfter after a page ended. bits are
+// the sizes of a sent fax's pages, nil while nobody knows them.
+func (w *FaxFollower) Note(now time.Time, f FaxCall, st FaxSessionState, bits []FaxPageBits) FaxCall {
+	if st.PagesDone > f.PagesDone {
+		f.PagesDone = st.PagesDone
+		// The pages of a fax that ran on ended before anyone looked
+		if !w.Resumed {
+			w.ended = now
+		}
+	}
+	if !st.Negotiated {
+		return f
+	}
+	w.began = true
+	f.Stage = FaxTransferring
+	if st.RateBPS > 0 {
+		f.RateBPS = st.RateBPS
+	}
+	f.Page = max(st.Page, f.PagesDone+1)
+	if f.PageCount > 0 && f.Page > f.PageCount {
+		f.Page = f.PageCount
+	}
+	if f.Direction == FaxIn && f.PagesDone > 0 && now.Sub(w.ended) < faxNextPageAfter {
+		f.Page = f.PagesDone
+	}
+	// A page began when the one before it ended, the first one now
+	began, running := now, f.Page
+	if f.PagesDone > 0 && !w.ended.IsZero() {
+		began = w.ended
+	}
+	if f.Page <= f.PagesDone {
+		running = 0
+	}
+	w.pacer.in = f.Direction == FaxIn
+	f.Pace = w.pacer.next(now, began, running, f.PageCount, f.RateBPS, st.ECM, !w.Resumed, bits)
+	if running > 0 {
+		w.Resumed = false
+	}
+	return f
+}
+
+// noteFaxSession takes what a poll read.
 func (c *Call) noteFaxSession(st FaxSessionState, report func(FaxProgress)) {
 	f := c.faxCall
 	if f == nil || f.Stage == FaxEnded || f.Stage == FaxDialling {
 		return
 	}
-	next := *f
-	now := c.e.now()
-	if st.PagesDone > next.PagesDone {
-		next.PagesDone = st.PagesDone
-		c.faxPageEnded = now
+	var bits []FaxPageBits
+	if c.faxPageBits != nil {
+		bits = c.faxPageBits()
 	}
-	if st.Negotiated {
-		c.faxPageBegan = true
-		next.Stage = FaxTransferring
-		if st.RateBPS > 0 {
-			next.RateBPS = st.RateBPS
-		}
-		next.Page = max(st.Page, next.PagesDone+1)
-		if next.PageCount > 0 && next.Page > next.PageCount {
-			next.Page = next.PageCount
-		}
-		if f.Direction == FaxIn && next.PagesDone > 0 && now.Sub(c.faxPageEnded) < faxNextPageAfter {
-			next.Page = next.PagesDone
-		}
-	}
+	next := c.faxFollow.Note(c.e.now(), *f, st, bits)
 	if next == *f {
 		return
 	}
@@ -309,7 +355,7 @@ func (c *Call) endFax(r FaxResult, report func(FaxProgress)) {
 		f.RateBPS = r.RateBPS
 	}
 	f.T38 = f.T38 || r.T38
-	f.Page = 0
+	f.Page, f.Pace = 0, FaxPace{}
 	f.Stage = FaxEnded
 	c.faxChanged(report)
 }

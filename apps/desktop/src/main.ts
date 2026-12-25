@@ -47,7 +47,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import table from 'neopbx:strings';
-import { autostartEntry, autostartFile } from './autostart.ts';
+import { autostartEntry, autostartFile, FAX_ENTRY, faxSignInItem } from './autostart.ts';
 import { retryDelayMs } from './backoff.ts';
 import { renderOverlayBadgeBitmap, renderTrayIconBitmap } from './badge.ts';
 import {
@@ -973,6 +973,15 @@ const LETTER = new Set([
 	'BZ'
 ]);
 
+/**
+ * Whether the fax printer runs from the person's sign-in: on Windows only once somebody uses it, or
+ * when an earlier version made the entry; elsewhere always.
+ */
+function faxAtSignIn(): boolean {
+	if (process.platform !== 'win32' || settings.faxUsed || policy.faxPrinter === true) return true;
+	return app.getLoginItemSettings().launchItems.some((i) => i.name === FAX_ENTRY);
+}
+
 function startFaxService(): void {
 	const resources = process.resourcesPath ?? '';
 	const args: string[] = [];
@@ -984,17 +993,22 @@ function startFaxService(): void {
 	args.push(
 		`--icons=${app.isPackaged ? path.join(resources, 'fax-printer', 'icons') : path.join(__dirname, '..', 'build', 'icons')}`
 	);
+	const program = programPath({
+		packaged: app.isPackaged,
+		resources,
+		appDir: path.join(__dirname, '..'),
+		env: process.env,
+		platform: process.platform,
+		arch: process.arch
+	});
 	faxService = new FaxService({
 		dataDir: app.getPath('userData'),
-		program: programPath({
-			packaged: app.isPackaged,
-			resources,
-			appDir: path.join(__dirname, '..'),
-			env: process.env,
-			platform: process.platform,
-			arch: process.arch
-		}),
+		program,
 		programArgs: args,
+		startAtSignIn:
+			process.platform === 'win32' && !profile
+				? (start) => app.setLoginItemSettings(faxSignInItem(program, start))
+				: undefined,
 		tr: () => tr,
 		systems: () => settings.systems.map((s) => ({ id: s.id, name: s.name, origin: s.origin })),
 		fetchFor: (id) => {
@@ -1011,7 +1025,7 @@ function startFaxService(): void {
 		settingOn: () => settings.faxPrinter,
 		policyAllows: () => policy.faxPrinter !== false,
 		quiet: () => dndActive,
-		background: faxBackgroundAvailable ? () => settings.faxBackground : undefined,
+		background: faxBackgroundAvailable ? () => settings.faxBackground && faxAtSignIn() : undefined,
 		keepsPort: process.platform !== 'win32',
 		secret: faxSecretStore(path.join(app.getPath('userData'), 'fax-printer', 'secret.json'), safeStorage),
 		activeSystem: () => settings.activeSystemId ?? '',
@@ -1026,6 +1040,10 @@ function startFaxService(): void {
 		printoutsChanged: (count) => {
 			printoutsHeld = count;
 			updateTray();
+			if (count > 0 && !settings.faxUsed) {
+				settings = { ...settings, faxUsed: true };
+				config.save(settings);
+			}
 		}
 	});
 	void faxService.start().catch((e: Error) => diagnostics.warn('fax.start_failed', e.message.slice(0, 200)));
@@ -2195,12 +2213,14 @@ function handleIpc(): void {
 				if (typeof o.faxPrinter !== 'boolean') return { ok: false, error: 'invalid' };
 				faxChanged = next.faxPrinter !== o.faxPrinter;
 				next.faxPrinter = o.faxPrinter;
+				next.faxUsed ||= o.faxPrinter;
 			}
 			if ('faxBackground' in o) {
 				if (!faxBackgroundAvailable || typeof o.faxBackground !== 'boolean')
 					return { ok: false, error: 'invalid' };
 				faxChanged ||= next.faxBackground !== o.faxBackground;
 				next.faxBackground = o.faxBackground;
+				next.faxUsed ||= o.faxBackground;
 			}
 
 			settings = next;

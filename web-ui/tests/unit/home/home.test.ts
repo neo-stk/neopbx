@@ -1,3 +1,4 @@
+// @vitest-environment node
 import fs from 'node:fs';
 import path from 'node:path';
 import * as v from 'valibot';
@@ -797,6 +798,19 @@ describe('attentionCopy describes each condition', () => {
 			detail:
 				'Asterisk cannot read sounds/music-default-2/music in the media folder, so callers on hold and in queues hear nothing. The server puts its own files right when it starts; give anything else in the media folder the server as owner.',
 			action: 'Open music on hold'
+		},
+		{
+			item: {
+				kind: 'sound_packs_missing',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/incoming-calls/announcements',
+				details: { packs: 'en-cori-96b26e75257f' }
+			},
+			title: 'Prompts or music are missing in calls',
+			detail:
+				'The server could not install these sound packs: en-cori-96b26e75257f. It tries again each time it starts, and its log says why.',
+			action: 'Open announcements'
 		},
 		{
 			item: {

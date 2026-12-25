@@ -290,7 +290,10 @@ export const CallFax = v.object({
 	pages_done: v.number(),
 	page_count: v.number(),
 	rate_bps: v.number(),
-	t38: v.boolean()
+	t38: v.boolean(),
+	page_elapsed_ms: v.optional(v.number()),
+	page_estimate_ms: v.optional(v.number()),
+	left_ms: v.optional(v.number())
 });
 export type CallFax = v.InferOutput<typeof CallFax>;
 

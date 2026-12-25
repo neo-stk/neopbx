@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The keys of a device without DOM: which fields a kind takes, what the
  * console refuses before the server would, how the list moves, and what a

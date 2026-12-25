@@ -55,7 +55,11 @@ class DesktopSettingsSection extends ConsumerWidget {
             key: const ValueKey('desktop-policy-refused'),
             padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
             child: Text(
-              l10n.desktopPolicyRefused(switch (reason) {
+              switch (policy.unread) {
+                UnreadPolicy.closed => l10n.desktopPolicyClosed,
+                UnreadPolicy.lastKnown => l10n.desktopPolicyLastKnown,
+                null => l10n.desktopPolicyRefused,
+              }(switch (reason) {
                 'file_owner' => l10n.desktopPolicyReasonOwner,
                 'file_writable' || 'file_access_list' => l10n.desktopPolicyReasonWritable,
                 'file_link' => l10n.desktopPolicyReasonLink,

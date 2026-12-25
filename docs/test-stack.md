@@ -321,9 +321,12 @@ npx playwright test --project chromium
 - On a machine where other containers come and go, Chromium can abort a request with
   `ERR_NETWORK_CHANGED`; run the test again. CI does not see it.
 
-CI runs the same in the three jobs "browser tests against a seeded server (n of 3)", each with
-its own servers and a third of the specs (`--shard`), and keeps the screenshots of failed tests
-(not the traces, which hold the sign-ins) as the artifacts `e2e-report-1` to `e2e-report-3`.
+On main CI runs the same in the three jobs "browser tests against a seeded server (n of 3)", each
+with its own servers and a third of the specs (`--shard`). A pull request runs sign-in, the frame,
+one call and the specs of the areas it touches, in Chromium (`.github/ci/areas.py`, where a new spec
+gets its place). Both keep the screenshots of failed tests (not the traces, which hold the
+sign-ins) as the artifacts `e2e-report-<n>` and `screens-report-<n>`. The server and the web app
+are built once per run, by the static checks.
 
 ## Screenshots
 

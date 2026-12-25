@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import type { Queue, QueueLiveSummary } from '../../../src/lib/api/queues.ts';
 import {

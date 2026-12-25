@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,3 +43,5 @@ func lockFolder(dir string) (*os.File, error) {
 	}
 	return f, nil
 }
+
+func openLink(string) error { return errors.New("Windows only") }

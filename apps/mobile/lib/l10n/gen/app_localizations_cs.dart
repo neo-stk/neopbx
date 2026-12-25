@@ -199,9 +199,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callEndUnavailable => 'Nikoho se nepodařilo zastihnout.';
 
   @override
-  String get callErrorDeviceDisabled => 'Tvůj webový telefon je vypnutý. Požádej správce, aby ho zapnul.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Už používáte tolik zařízení, kolik smíte. Odeberte jedno v nastavení v části Vaše zařízení.';
 
@@ -1875,6 +1872,14 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopLinkTitle => 'Volat z telefonního odkazu';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX nezapisuje protokol, protože tuto složku nemůže nastavit jako soukromou. Smažte složku a restartujte NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX nezapisuje protokol, protože do této složky nemůže zapisovat. Zkontrolujte volné místo na disku a restartujte NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX potřebuje mikrofon, aby mohl volat a přijímat hovory. Povolte mikrofon pro NeoPBX v nastavení počítače a pak se vraťte.';
 
@@ -1904,6 +1909,16 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Otevírat telefonní odkazy v NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'Zásady na tomto počítači nelze přečíst: $reason. Faxová tiskárna a spouštění při přihlášení zůstanou vypnuté, dokud to nepůjde.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Zásady na tomto počítači nelze přečíst: $reason. Dál platí nastavení, která určily naposledy.';
+  }
 
   @override
   String get desktopPolicyNote => 'Správce nastavil některá z těchto nastavení pro tento počítač.';
@@ -2378,6 +2393,10 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Server se během tohoto faxu restartoval, takže mohl k příjemci dorazit. Než ho pošlete znovu, ověřte si to u něj.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Faxy se nedohodly, jak odesílat.';
 
   @override
@@ -2465,6 +2484,20 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get faxFrom => 'Od';
+
+  @override
+  String get faxLeftMinute => 'zbývá asi 1 minuta';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'zbývá asi $count min';
+  }
+
+  @override
+  String get faxLeftSeconds => 'zbývá pár sekund';
+
+  @override
+  String get faxLeftUnderMinute => 'zbývá méně než minuta';
 
   @override
   String get faxLoadFailed => 'Faxy se nepodařilo načíst.';
@@ -2667,6 +2700,11 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Odesílá stránku $page z $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Čeká na odeslání';
 
   @override
@@ -2778,6 +2816,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get faxShare => 'Sdílet PDF';
+
+  @override
+  String get faxStageDone => 'Hotovo';
 
   @override
   String get faxStatusCancelled => 'Zrušený';
@@ -3155,6 +3196,22 @@ class AppLocalizationsCs extends AppLocalizations {
   String get password => 'Heslo';
 
   @override
+  String get phoneDeviceDisabled => 'Toto zařízení je pro hovory vypnuté. Požádej správce, aby ho zapnul.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Toto zařízení bylo odebráno. Připojte se znovu, abyste zde mohli volat a přijímat hovory.';
+
+  @override
+  String get phoneNoCalls => 'Na tomto zařízení teď nejde volat.';
+
+  @override
+  String get phoneReplaced => 'Telefon byl otevřen v jiné kopii této aplikace.';
+
+  @override
+  String get phoneServerRefused => 'Server toto zařízení nepřijal.';
+
+  @override
   String get phoneSetupCopy => 'Zkopírovat odkaz';
 
   @override
@@ -3180,6 +3237,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Nastavit aplikaci v telefonu';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Aplikace nemůže přečíst uložené přihlášení. Odemkni klíčenku nebo se přihlas znovu.';
 
   @override
   String get pushCheckBattery => 'Úspora baterie může bránit vyzvánění hovorů, když běží NeoPBX na pozadí.';

@@ -5,13 +5,14 @@ import (
 	"maps"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 )
 
 // ServeNames answers DNS queries on port 53 of every address of the test
 // process: A and AAAA records of the names, the SRV records of
-// NameServer.Serve, and no records of any other kind or name. A container
+// NameServer.Serve, the NAPTR records of ServeNAPTR, and no records of any other kind or name. A container
 // asks it with AsteriskSpec.DNS. Tests that run side by side share the
 // server, so each takes names of its own.
 func ServeNames(names map[string][]netip.Addr) (*NameServer, error) {
@@ -22,8 +23,38 @@ func ServeNames(names map[string][]netip.Addr) (*NameServer, error) {
 type NameServer struct {
 	names map[string][]netip.Addr
 	srv   map[string][]net.SRV
+	naptr map[string]string
+	// gone are names Set took away, still counted in asked
+	gone  map[string]bool
+	asked []Question
 	// silent leaves every query for the names without an answer
 	silent bool
+}
+
+// Question is one query a name server got: from which address, for which
+// name and which kind of record.
+type Question struct{ From, Name, Kind string }
+
+// questionKinds are the kinds of records a Question names.
+var questionKinds = map[uint16]string{1: "A", 28: "AAAA", 33: "SRV", 35: "NAPTR"}
+
+// Asked are the queries for the names so far, in order, also those without
+// an answer.
+func (n *NameServer) Asked() []Question {
+	sharedNames.mu.Lock()
+	defer sharedNames.mu.Unlock()
+	return slices.Clone(n.asked)
+}
+
+// ServeNAPTR gives a name a NAPTR record for SIP over UDP that leads to the
+// SRV records of another name.
+func (n *NameServer) ServeNAPTR(name, service string) {
+	sharedNames.mu.Lock()
+	defer sharedNames.mu.Unlock()
+	if n.naptr == nil {
+		n.naptr = map[string]string{}
+	}
+	n.naptr[name] = service
 }
 
 // Set changes the addresses of a name; none takes the name away, so the
@@ -34,6 +65,11 @@ func (n *NameServer) Set(name string, addrs ...netip.Addr) {
 	names := maps.Clone(n.names)
 	if delete(names, name); len(addrs) > 0 {
 		names[name] = addrs
+	} else {
+		if n.gone == nil {
+			n.gone = map[string]bool{}
+		}
+		n.gone[name] = true
 	}
 	n.names = names
 }
@@ -63,7 +99,7 @@ func (n *NameServer) Close() error {
 }
 
 // answerNames is the answer to one DNS query, nil for one it cannot read.
-func answerNames(q []byte, names func(string) (nameAnswer, bool)) []byte {
+func answerNames(q []byte, names func(name string, kind uint16) (nameAnswer, bool)) []byte {
 	if len(q) < 17 || binary.BigEndian.Uint16(q[4:]) != 1 {
 		return nil
 	}
@@ -81,7 +117,7 @@ func answerNames(q []byte, names func(string) (nameAnswer, bool)) []byte {
 		return nil
 	}
 	kind := binary.BigEndian.Uint16(q[i+1:])
-	found, known := names(strings.ToLower(strings.Join(labels, ".")))
+	found, known := names(strings.ToLower(strings.Join(labels, ".")), kind)
 	if found.silent {
 		return nil
 	}
@@ -111,25 +147,38 @@ func answerNames(q []byte, names func(string) (nameAnswer, bool)) []byte {
 			data := binary.BigEndian.AppendUint16(nil, r.Priority)
 			data = binary.BigEndian.AppendUint16(data, r.Weight)
 			data = binary.BigEndian.AppendUint16(data, r.Port)
-			for _, l := range strings.Split(strings.TrimSuffix(r.Target, "."), ".") {
-				data = append(append(data, byte(len(l))), l...)
-			}
-			record(append(data, 0))
+			record(append(data, wireName(r.Target)...))
 		}
+	}
+	if kind == 35 && found.naptr != "" {
+		data := []byte{0, 10, 0, 10, 1, 's', 7}
+		data = append(append(data, "SIP+D2U"...), 0)
+		record(append(data, wireName(found.naptr)...))
 	}
 	binary.BigEndian.PutUint16(out[6:], uint16(count))
 	binary.BigEndian.PutUint32(out[8:], 0)
 	return out
 }
 
-func serveNames(c net.PacketConn, names func(string) (nameAnswer, bool)) {
+// wireName is a name as a DNS message has it.
+func wireName(name string) []byte {
+	var out []byte
+	for _, l := range strings.Split(strings.TrimSuffix(name, "."), ".") {
+		out = append(append(out, byte(len(l))), l...)
+	}
+	return append(out, 0)
+}
+
+func serveNames(c net.PacketConn, names func(from, name string, kind uint16) (nameAnswer, bool)) {
 	buf := make([]byte, 1500)
 	for {
 		n, from, err := c.ReadFrom(buf)
 		if err != nil {
 			return
 		}
-		if a := answerNames(buf[:n], names); a != nil {
+		host, _, _ := net.SplitHostPort(from.String())
+		asked := func(name string, kind uint16) (nameAnswer, bool) { return names(host, name, kind) }
+		if a := answerNames(buf[:n], asked); a != nil {
 			_, _ = c.WriteTo(a, from)
 		}
 	}
@@ -139,6 +188,7 @@ func serveNames(c net.PacketConn, names func(string) (nameAnswer, bool)) {
 type nameAnswer struct {
 	addrs  []netip.Addr
 	srv    []net.SRV
+	naptr  string
 	silent bool
 }
 
@@ -179,14 +229,26 @@ func (t *nameTable) remove(n *NameServer) {
 	}
 }
 
-func (t *nameTable) lookup(name string) (nameAnswer, bool) {
+func (t *nameTable) lookup(from, name string, kind uint16) (nameAnswer, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, s := range t.sets {
 		addrs, ok := s.names[name]
 		srv, isSRV := s.srv[name]
-		if ok || isSRV {
-			return nameAnswer{addrs, srv, s.silent}, true
+		naptr := s.naptr[name]
+		// A question for the SRV records of one of the names is about it
+		// too, also without any
+		host := name
+		for _, service := range []string{"_sip._udp.", "_sip._tcp.", "_sips._tcp."} {
+			host = strings.TrimPrefix(host, service)
+		}
+		_, about := s.names[host]
+		_, was := s.gone[host]
+		if ok || isSRV || naptr != "" || about || was {
+			if q := (Question{from, name, questionKinds[kind]}); len(s.asked) < 100000 {
+				s.asked = append(s.asked, q)
+			}
+			return nameAnswer{addrs, srv, naptr, s.silent}, ok || isSRV || naptr != ""
 		}
 	}
 	return nameAnswer{}, false

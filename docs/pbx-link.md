@@ -115,8 +115,9 @@ name server that is silent (48 s measured) and forget the address it had. So:
   the server's own address and may have no sound. Calls that come in ring. Phones outside may have no
   sound. The name is then looked up every 15 seconds.
 
-A line whose provider is a name still needs DNS for its own calls: Asterisk asks for the provider's
-address at each call, and at a reload for the addresses its calls come from.
+A line whose provider is a name is resolved by the server, which writes the addresses for Asterisk
+(`neopbx_names.conf`): with the Asterisk image of build level 11, Asterisk asks no name server for a
+line's name, so a line's calls keep working while DNS is away as the external address does (#2991).
 
 The port check at the start refuses a `NEOPBX_PORT` that is also the SIP, SIP over TLS or ARI port.
 
@@ -274,6 +275,8 @@ The server gives the service the store's journal, directory and routing data
 keeps the newest 1000 calls in memory and the directory follows the model. `pbx.Options.Sink`
 takes the live events for the push service. The service polls Asterisk's outbound registrations
 every 15 seconds over the control socket, so the engine skips a trunk whose registration is down.
+While one is down it asks every 2 seconds for the first minute, so calls go out on it soon after it is
+back.
 
 ## Tests
 

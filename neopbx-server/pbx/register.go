@@ -211,7 +211,7 @@ func (s *Service) RegistrationNow(ctx context.Context, resource string) (Registr
 		return RegistrationLine{}, err
 	}
 	m := ParseRegistrations(text)
-	s.regs.Store(&m)
+	s.keepRegistrations(m)
 	s.regMu.Unlock()
 	s.followSecondServers(m)
 	s.liveTrunks()
@@ -263,7 +263,7 @@ func (s *Service) ContactNow(ctx context.Context, resource string) (Contact, err
 	if s.o.Control == nil {
 		return Contact{}, ErrNotRunning
 	}
-	text, err := s.o.Control.Command(ctx, "pjsip show contacts")
+	text, err := s.o.Control.Command(ctx, listContacts)
 	if err != nil {
 		return Contact{}, err
 	}

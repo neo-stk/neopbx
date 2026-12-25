@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.0.1-dev.126"
+VERSION="1.1.0"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -943,33 +943,41 @@ tag_set_by() {
 		END { print who }' "$DIR/.env"
 }
 
-# unpin_tags MARKER: the pairs of lines the script wrote with that marker
-# leave .env
+# unpin_tags MARKER [TAG_KEY]: the pairs of lines the script wrote with that
+# marker leave .env, or only the one of TAG_KEY
 unpin_tags() {
 	[ -f "$DIR/.env" ] && grep -qxF "$1" "$DIR/.env" || return 0
 	local tmp
 	tmp=$(mktemp "$DIR/.env.XXXXXX")
-	awk -v pin="$1" '$0 == pin { skip = 1; next } skip { skip = 0; next } { print }' "$DIR/.env" >"$tmp"
+	awk -v pin="$1" -v key="${2:-}" '
+		held { held = 0; if (key == "" || index($0, key "=") == 1) next; print pin }
+		$0 == pin { held = 1; next }
+		{ print }' "$DIR/.env" >"$tmp"
 	chmod --reference="$DIR/.env" "$tmp" 2>/dev/null || chmod 0640 "$tmp"
 	chown --reference="$DIR/.env" "$tmp" 2>/dev/null || true
 	mv -f "$tmp" "$DIR/.env"
 }
 
-# pin_tag TAG_KEY MARKER: .env takes the image by its tag alone, as a
-# marked pair of lines; a tag the admin set stays as it is
+# pin_tag TAG_KEY MARKER: .env takes the image compose.yml names by its tag
+# alone, as a marked pair of lines, in place of the pair an update before
+# wrote for another version (#3055); a tag the admin set stays as it is
 pin_tag() {
-	pinned_default "$1" || return 0
 	local by tag
 	by=$(tag_set_by "$1")
+	tag=$(compose_default "$1")
+	tag=${tag%@sha256:*}
 	case "$by:$2" in
 	user:*) return 0 ;;
-	loaded:"$PIN_LOADED" | checked:"$PIN_LOADED_CHECKED" | rollback:"$PIN_ROLLBACK") return 0 ;;
+	loaded:"$PIN_LOADED" | checked:"$PIN_LOADED_CHECKED" | rollback:"$PIN_ROLLBACK")
+		[ "$(env_get "$1")" != "$tag" ] || return 0
+		unpin_tags "$2" "$1"
+		;;
 	esac
-	tag=$(compose_default "$1")
+	pinned_default "$1" || return 0
 	if [ -s "$DIR/.env" ] && [ -n "$(tail -c 1 "$DIR/.env")" ]; then
 		printf '\n' >>"$DIR/.env"
 	fi
-	printf '%s\n%s=%s\n' "$2" "$1" "${tag%@sha256:*}" >>"$DIR/.env"
+	printf '%s\n%s=%s\n' "$2" "$1" "$tag" >>"$DIR/.env"
 }
 
 # loaded_marker: the marker for images this run loads, by whether
@@ -2329,6 +2337,28 @@ update_to_release() {
 	exec bash "$dir/neopbx-docker.sh" "${args[@]}" --dir "$DIR"
 }
 
+# container_version: the version the server in the container is, as its own
+# binary says; empty when it does not say
+container_version() {
+	docker exec "$SERVER_CONTAINER" neopbx-server version 2>/dev/null | sed -n '1s/^neopbx-server \([^ ]*\).*/\1/p'
+}
+
+# check_updated: an update ends well only when the server that runs is this
+# script's version (#3055). A tag the admin set in .env keeps its image: by
+# hand that is said instead of "Updated", and a release the console asked
+# for was not installed.
+check_updated() {
+	local have
+	have=$(container_version) || true
+	[ "$have" != "$VERSION" ] || return 0
+	if [ "$(tag_set_by SERVER_TAG)" = user ] && [ -z "${DOCKER_UPDATE_PROGRESS_VERSION:-}" ]; then
+		KEPT_VERSION=${have:-unknown}
+		return 0
+	fi
+	die "The update did not install $VERSION: the server that runs is ${have:-one that does not say its version}." \
+		"Look at SERVER_IMAGE and SERVER_TAG in $DIR/.env: without them the update takes the image of $VERSION."
+}
+
 cmd_update() {
 	need_root
 	need_docker
@@ -2384,6 +2414,8 @@ cmd_update() {
 	fi
 	wait_healthy "$SERVER_CONTAINER"
 	WAIT_HINT=""
+	local KEPT_VERSION=""
+	check_updated
 	apply_meetings_fence
 	apply_meetings
 	restart_meetings_configs
@@ -2433,7 +2465,11 @@ cmd_update() {
 	remove_old_images "$replaced" "$(way_back_images)"
 	warn_setup_open
 	audio_ports_note
-	ok "Updated. Console: $(console_url)"
+	if [ -n "$KEPT_VERSION" ]; then
+		warn "The server runs $KEPT_VERSION, not $VERSION, because $DIR/.env sets SERVER_TAG. Remove SERVER_TAG and update again to run $VERSION. Console: $(console_url)"
+		return 0
+	fi
+	ok "Updated to $VERSION. Console: $(console_url)"
 }
 
 # running_images: the image IDs the server, Asterisk and the SIP keeper run

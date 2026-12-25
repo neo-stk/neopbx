@@ -39,6 +39,7 @@ func loseStarts(p asterisk.Port) asterisk.Port {
 // was told that it is recorded: its recording is there, without what was said
 // while it was paused (#2983).
 func TestARecordingWhoseStartWasNotHeardIsKept(t *testing.T) {
+	t.Parallel()
 	for _, stereo := range []bool{false, true} {
 		t.Run(map[bool]string{false: "mixed", true: "stereo"}[stereo], func(t *testing.T) {
 			t.Parallel()
@@ -88,7 +89,13 @@ func TestARecordingWhoseStartWasNotHeardIsKept(t *testing.T) {
 			if both != [2]bool{true, true} {
 				t.Errorf("heard before and after the pause: %v", both)
 			}
-			if names, err := pbx.ARI().StoredRecordings(ctx); err != nil || len(names) != 0 {
+			// The entry is ready before Asterisk's copies go, one after the other
+			names, err := pbx.ARI().StoredRecordings(ctx)
+			for until := time.Now().Add(5 * time.Second); err == nil && len(names) != 0 && time.Now().Before(until); {
+				time.Sleep(50 * time.Millisecond)
+				names, err = pbx.ARI().StoredRecordings(ctx)
+			}
+			if err != nil || len(names) != 0 {
 				t.Errorf("Asterisk keeps %v %v", names, err)
 			}
 			pbx.AssertIdle(ctx)

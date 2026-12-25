@@ -69,21 +69,45 @@ func (f *FaxSessions) Session(ctx context.Context, channel string) (FaxSession, 
 // Running reports whether a fax session runs on the file: the file a fax
 // is sent from or received into.
 func (f *FaxSessions) Running(ctx context.Context, file string) (bool, error) {
+	_, runs, err := f.onFile(ctx, file)
+	return runs, err
+}
+
+// OnFile returns the fax session that runs on the file, and false when none
+// does.
+func (f *FaxSessions) OnFile(ctx context.Context, file string) (FaxSession, bool, error) {
+	n, runs, err := f.onFile(ctx, file)
+	if err != nil || !runs {
+		return FaxSession{}, false, err
+	}
+	s, err := f.session(ctx, n)
+	if errors.Is(err, ErrNoFaxSession) {
+		// It ended between the two questions
+		return FaxSession{}, false, nil
+	}
+	return s, err == nil, err
+}
+
+// onFile lists the sessions (FAXSessions) and returns the number of the one
+// on the file.
+func (f *FaxSessions) onFile(ctx context.Context, file string) (int, bool, error) {
 	msgs, err := f.C.Action(ctx, "FAXSessions", func(m Event) bool { return m["EventList"] == "Complete" })
 	if err != nil {
-		return false, err
+		return 0, false, err
 	}
 	for _, m := range msgs {
 		if m.Name() != "FAXSessionsEntry" {
 			continue
 		}
 		for _, name := range strings.Split(m["Files"], ",") {
-			if strings.TrimSpace(name) == file {
-				return true, nil
+			if strings.TrimSpace(name) != file {
+				continue
 			}
+			n, err := strconv.Atoi(m["SessionNumber"])
+			return n, true, err
 		}
 	}
-	return false, nil
+	return 0, false, nil
 }
 
 // Forget drops what Session remembers of a channel, once its fax ended.

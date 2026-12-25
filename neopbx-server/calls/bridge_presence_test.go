@@ -39,10 +39,7 @@ type lampServer struct {
 func newLampServer(t *testing.T, b bridges.Bridge, exts []calls.Extension) *lampServer {
 	t.Helper()
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	insert := func(q string, args ...any) {
 		t.Helper()
 		now := store.TimeValue(time.Now())
@@ -81,6 +78,8 @@ func (l *lampServer) OnlineDevices() map[string]bool {
 }
 
 func (l *lampServer) Changed() {}
+
+func (l *lampServer) DevicesKnown() bool { return true }
 
 // both hands a call event to the harness and to the presence service.
 type both struct{ a, b engine.Sink }

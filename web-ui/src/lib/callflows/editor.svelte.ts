@@ -105,3 +105,11 @@ export function emptyDocument(): FlowDocument {
 		fallback: null
 	};
 }
+
+/** What a new flow starts with: the call comes in, and nothing happens yet */
+export function blankDocument(): FlowDocument {
+	return {
+		...emptyDocument(),
+		nodes: [{ id: 'start', type: 'start', label: '', x: 40, y: 40, config: {} }]
+	};
+}

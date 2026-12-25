@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * What the live chat pages decide without a browser: the sites a widget
  * answers, the form and the changes the widget sheet sends, a visitor's

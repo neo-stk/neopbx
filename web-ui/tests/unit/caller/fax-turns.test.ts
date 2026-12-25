@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The page's one line at the server's fax drawing (#1540): one request at
  * a time, what matters most first, a request that is no longer wanted out

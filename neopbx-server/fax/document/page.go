@@ -36,6 +36,8 @@ type Page struct {
 	Stride        int
 	XRes, YRes    float64
 	Bits          []byte
+	// Truncated is set when the page's data ended before its last row.
+	Truncated bool
 }
 
 // NewPage makes a white page.

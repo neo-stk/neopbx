@@ -197,7 +197,8 @@ void main() {
       repo.faxes[repo.faxes.indexOf(running)] = running.merge({'status': 'sent', 'stage': 'done', 'page': 0});
       live.add(LiveMessage(LiveMessage.resync, faxNow, const {'type': LiveMessage.resync}));
       await tester.pumpAndSettle();
-      expect(container.read(faxSendingProvider), isNull);
+      // Another one of theirs still waits for its next try: the line goes on to that
+      expect(container.read(faxSendingProvider)?.id, '39');
     });
 
     testWidgets('a fax of a box the person does not read themselves stays out of the list', (tester) async {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The extension pages' logic without DOM: the list's view in the address,
  * the CSV export in 3CX's layout, the softphone QR text, "Add several", the

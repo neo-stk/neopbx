@@ -14,6 +14,7 @@
 	import type { LookupContact } from '#lib/api/lookup.ts';
 	import { formatClock, formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import FaxCallPace from '#lib/fax/FaxCallPace.svelte';
 	import Avatar from './Avatar.svelte';
 	import Btn from './Btn.svelte';
 	import Control from './Control.svelte';
@@ -226,6 +227,7 @@
 					? t('fax.progress.page_of', { page: call.fax.page, pages: call.fax.pages })
 					: t('fax.progress.page', { page: call.fax.page })}
 			</p>
+			<FaxCallPace fax={call.fax.fax} />
 		{:else if reconnecting}
 			<p class="time quiet">
 				{t('caller.call.reconnecting', { seconds: formatNumber(call.reconnectingSeconds) })}

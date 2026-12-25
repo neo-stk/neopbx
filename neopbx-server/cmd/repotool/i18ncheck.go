@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -24,7 +25,8 @@ const langDir = "neopbx-server/console/static/files/lang"
 // neither text nor object, a file's name is no language of the console,
 // a language of the console has no file, a language lacks a key of
 // en.json or has one en.json lacks, a text is empty, or a plural form
-// (key#few) stands next to no key. A text that is still the English one is
+// (key#few) stands next to no key, or a German text says "Sie", as the
+// console says "du". A text that is still the English one is
 // reported as unfinished translation work and does not fail. The command
 // never writes. A folder without any file passes with a note: the
 // language files come with their own change.
@@ -106,6 +108,10 @@ func flatTexts(raw []byte) (map[string]string, error) {
 	return out, walk("", tree)
 }
 
+// formalGerman are the words of the formal address. "Sie" at the start of a
+// sentence can also mean "they": such a text names its subject instead.
+var formalGerman = regexp.MustCompile(`\b(Sie|Ihnen|Ihr|Ihre[mnrs]?)\b`)
+
 func auditLanguages(dir fs.FS) (languageReport, error) {
 	var r languageReport
 	entries, err := fs.ReadDir(dir, ".")
@@ -170,6 +176,9 @@ func auditLanguages(dir fs.FS) (languageReport, error) {
 		for k, v := range texts {
 			if strings.TrimSpace(v) == "" {
 				r.failures = append(r.failures, fmt.Sprintf("%s.json: %s is empty", l.Code, k))
+			}
+			if word := formalGerman.FindString(v); l.Code == "de" && word != "" {
+				r.failures = append(r.failures, fmt.Sprintf("de.json: %s says %q, the console says du", k, word))
 			}
 			if i18n.PluralForm(k) {
 				if stem, _, _ := strings.Cut(k, "#"); texts[stem] == "" && en[stem] == "" {

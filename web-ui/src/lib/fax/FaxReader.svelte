@@ -6,11 +6,17 @@
   server and are held while it is open), or pictures handed in (images:
   a fax being written, its small pages for the strip and large ones for
   the page in view). A tap on the large page zooms it when zoom is on.
+  While a fax runs, the strip shows which pages are over and moves with
+  the one going; a fax coming in shows each page once it arrived whole,
+  and the paper of the one on its way.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Fax } from '#lib/api/fax.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
+	import Glyph from '#lib/caller/Glyph.svelte';
+	import FaxMeter from './FaxMeter.svelte';
 	import { PRIORITY, faxPictures } from './pictures.svelte.ts';
 	import type { FaxStore } from './store.svelte.ts';
 	import PagePicture from './PagePicture.svelte';
@@ -41,9 +47,18 @@
 	let { fax: f, store, images, side, start = 1, zoom = false, autofocus = false }: Props = $props();
 
 	const uid = $props.id();
-	// A fax coming in counts its pages before its document is written: no pictures until it is
-	const count = $derived(images ? images.small.length : f?.has_document ? f.pages : 0);
-	const draws = $derived(images ? true : (store?.drawsPages ?? true));
+	const progress = $derived(f && store ? store.progressFor(f) : undefined);
+	/** Where the page going over stands, while the fax runs */
+	const pace = $derived(progress?.pace ?? null);
+	const arriving = $derived(f?.status === 'receiving');
+	// A fax coming in has the pictures of the pages that are over, before its document is written
+	const count = $derived(
+		images ? images.small.length : f?.has_document ? f.pages : arriving ? (f?.pages_done ?? 0) : 0
+	);
+	/** The page of a fax coming in that is on its way: its paper stands in the strip */
+	const coming = $derived(arriving && count > 0 && pace && pace.page > count ? pace.page : 0);
+	// The pages of a fax coming in need no PDF tools on the server
+	const draws = $derived(images || arriving ? true : (store?.drawsPages ?? true));
 	// svelte-ignore state_referenced_locally
 	let current = $state(Math.min(Math.max(start, 1), Math.max(count, 1)));
 	let zoomed = $state(false);
@@ -106,14 +121,14 @@
 	<!-- The reader takes the keys that move through the pages -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 	<div
-		class={['np-fax-reader', side && count > 1 && 'side']}
+		class={['np-fax-reader', side && (count > 1 || coming > 0) && 'side']}
 		role="region"
 		tabindex="0"
 		aria-label={pageLabel}
 		bind:this={region}
 		{onkeydown}
 	>
-		{#if count > 1}
+		{#if count > 1 || coming}
 			<ol class="strip" aria-label={t('caller.fax.pages_strip')}>
 				{#each pages as n (n)}
 					<li>
@@ -121,14 +136,28 @@
 							type="button"
 							id={`${uid}-p${n}`}
 							aria-current={n === current ? 'true' : undefined}
-							aria-label={t('caller.fax.page', { page: n })}
+							aria-label={pace && !arriving && n <= pace.pagesDone
+								? joinParts([t('caller.fax.page', { page: n }), t('fax.stage.done')])
+								: t('caller.fax.page', { page: n })}
 							onclick={() => go(n)}
 						>
 							{@render picture(n, '', false)}
-							<span class="n" aria-hidden="true">{n}</span>
+							<span class="n" aria-hidden="true"
+								>{n}{#if pace && !arriving && n <= pace.pagesDone}<Glyph name="check" size={16} />{/if}</span
+							>
+							{#if pace && !arriving && n === pace.page && n > pace.pagesDone}<span class="going"
+									><FaxMeter {pace} /></span
+								>{/if}
 						</button>
 					</li>
 				{/each}
+				{#if coming && pace}
+					<li class="coming">
+						<span class="np-page"></span>
+						<span class="n">{coming}</span>
+						<span class="going"><FaxMeter {pace} /></span>
+					</li>
+				{/if}
 			</ol>
 		{/if}
 		<div class={['big', zoomed && 'zoomed']} bind:clientWidth={bigWidth}>
@@ -179,6 +208,30 @@
 		flex-direction: column;
 		max-height: calc(100vh - 200px);
 		padding: 0 var(--np-space-2) 0 0;
+	}
+	/* The paper of the page on its way: as wide as the others', not to be chosen yet */
+	.coming {
+		display: grid;
+		justify-items: center;
+		align-content: start;
+		gap: var(--np-space-1);
+		width: 72px;
+		padding: 4px;
+		color: var(--np-ink-2);
+		font-size: var(--np-size-1);
+		font-variant-numeric: tabular-nums;
+	}
+	.side .coming {
+		width: 88px;
+	}
+	.n {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+	}
+	.going {
+		display: block;
+		width: 100%;
 	}
 	.strip button {
 		display: grid;

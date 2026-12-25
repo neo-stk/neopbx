@@ -304,6 +304,7 @@
 			>
 				<div class="source-actions">
 					<p class="source-line">{t('certs.waits_since', { date: formatDateTime(waits.since) })}</p>
+					<p class="source-line">{t('certs.waits_latest', { date: formatDateTime(waits.latest_at) })}</p>
 				</div>
 				<ul class="phones">
 					{#each waits.phones as p (p.id)}

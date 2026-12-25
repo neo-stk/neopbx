@@ -11,7 +11,10 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
 !include "StrFunc.nsh"
+!insertmacro un.GetParameters
+!insertmacro un.GetOptions
 ${UnStrStr}
 
 ; A link handler of this install goes on uninstall; another program's stays.
@@ -27,6 +30,7 @@ OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\NeoPBX"
 BrandingText "NeoPBX ${VERSION}"
 VIProductVersion "${NUMERIC}.0"
+VIAddVersionKey "CompanyName" "NeoPBX"
 VIAddVersionKey "ProductName" "NeoPBX"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileVersion" "${NUMERIC}"
@@ -60,7 +64,20 @@ Section "NeoPBX"
   SetOutPath "$INSTDIR"
   ; A new version replaces the old files: nothing of an older one stays.
   RMDir /r "$INSTDIR\data"
-  File /r "${BUILD}\*.*"
+  ; The fax printer at sign-in runs from here: an idle one ends, one that holds printouts goes on from its
+  ; renamed file. 1.0.0 ran it from a copy in the person's data, which the app replaces at its next start
+  Delete "$INSTDIR\neopbx-fax-printer.old"
+  IfFileExists "$INSTDIR\neopbx-fax-printer.exe" 0 printer_free
+    IfFileExists "$APPDATA\NeoPBX\fax-printer\agent\neopbx-fax-printer.exe" printer_free
+    ExecWait '"$INSTDIR\neopbx-fax-printer.exe" background off --dir "$APPDATA\NeoPBX\fax-printer"'
+    ClearErrors
+    Delete "$INSTDIR\neopbx-fax-printer.exe"
+    IfFileExists "$INSTDIR\neopbx-fax-printer.exe" 0 printer_free
+      Rename "$INSTDIR\neopbx-fax-printer.exe" "$INSTDIR\neopbx-fax-printer.old"
+  printer_free:
+  ClearErrors
+  ; The runner's own test program stays out
+  File /r /x desktop_sound_test.exe "${BUILD}\*.*"
   ; Which package this is, for the updater.
   FileOpen $0 "$INSTDIR\package-kind" w
   FileWrite $0 "exe$\r$\n"
@@ -79,6 +96,25 @@ Section "NeoPBX"
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
 SectionEnd
+
+; /TIDY: only the uninstaller itself and its folder are left, and go once the one that ran in place has ended
+Function un.onInit
+  ${un.GetParameters} $R0
+  ClearErrors
+  ${un.GetOptions} $R0 "/TIDY" $R1
+  IfErrors tidy_no
+    StrCpy $R2 0
+    tidy_wait:
+      Sleep 500
+      Delete "$INSTDIR\uninstall.exe"
+      IfFileExists "$INSTDIR\uninstall.exe" 0 tidy_done
+      IntOp $R2 $R2 + 1
+      IntCmp $R2 40 tidy_done tidy_wait tidy_done
+    tidy_done:
+    RMDir "$INSTDIR"
+    Quit
+  tidy_no:
+FunctionEnd
 
 Section "Uninstall"
   ; A running app quits first, as Quit does, and asks nothing. During a call, a fax being sent or a hang-up
@@ -139,8 +175,9 @@ Section "Uninstall"
     Goto uninstalled
   all_gone:
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
-  ; The uninstaller and its folder go a moment after it ended, from the temp folder
+  ; The uninstaller and its folder go a moment after it ended: started once more without _?=, it runs from
+  ; its own copy in the temp folder (un.onInit)
   SetOutPath "$TEMP"
-  ExecShell "open" "$SYSDIR\cmd.exe" '/c cd /d "$TEMP" & ping -n 3 127.0.0.1 >nul & del /f /q "$INSTDIR\uninstall.exe" & rmdir "$INSTDIR"' SW_HIDE
+  Exec '"$INSTDIR\uninstall.exe" /S /TIDY'
   uninstalled:
 SectionEnd

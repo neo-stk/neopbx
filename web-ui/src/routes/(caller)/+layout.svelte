@@ -401,6 +401,8 @@
 			if (ev.type === 'fax.changed' && ev.fax && typeof ev.fax === 'object') {
 				void callerFax.changed(ev.fax as FaxEvent);
 			} else if (ev.type === 'resync') {
+				void recent.reload();
+				if (caller.profile?.features.status) void myStatus.load();
 				void callerFax.loadBoxes();
 				if (callerFax.state === 'ready') void callerFax.load();
 			}
@@ -1247,7 +1249,6 @@
 		top: -1px;
 		width: 24px;
 		height: 2px;
-		border-radius: 1px;
 		background: var(--np-ink);
 		content: '';
 	}

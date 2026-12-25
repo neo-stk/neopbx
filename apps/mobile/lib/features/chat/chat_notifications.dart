@@ -17,6 +17,9 @@ const voicemailNotificationConversation = 'neopbx-voicemail';
 /// The notification "conversation" of faxes: a tap opens Fax.
 const faxNotificationConversation = 'neopbx-fax';
 
+/// The notification that shows how far a fax sent from here is.
+const faxProgressNotificationConversation = 'neopbx-fax-progress';
+
 /// The conversation id of a notification about a call that ended while the
 /// phone was offline (#870): tapping it opens Recent.
 const missedCallNotificationConversation = 'neopbx-missed-call';

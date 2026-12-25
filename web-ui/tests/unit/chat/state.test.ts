@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * ChatState with the API on fakes: opening a conversation, sending with a
  * pending message, and what the live events change (a message of the open

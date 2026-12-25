@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The fixtures of the people pages (tests/fixtures/accounts, answers
  * recorded from a real server with invented people) have exactly the

@@ -8,7 +8,9 @@
 import type { Fax } from '#lib/api/fax.ts';
 import { LANGUAGE_FORMATS, formatLocale, formatNumber, formatTime } from '#lib/i18n/format.ts';
 import { has, i18n, t } from '#lib/i18n/i18n.svelte.ts';
+import { joinParts } from '#lib/i18n/parts.ts';
 import { phoneText } from '#lib/i18n/phone.ts';
+import { leftOf, paceOf, type Left, type Pace, type PaceMembers } from './pace.ts';
 
 /**
  * Where a fax that goes out or comes in stands. The server reports the
@@ -32,15 +34,15 @@ export interface FaxProgress {
 	reason: string;
 	/** The pages that went over whole */
 	pagesDone: number;
+	/** How far the page is and how long it takes (pace.ts); null while no page goes over */
+	pace: Pace | null;
 }
 
 /** The members of a fax.changed message that say how far a fax got (docs/fax.md, Progress) */
-export interface FaxStageMembers {
+export interface FaxStageMembers extends PaceMembers {
 	direction?: 'in' | 'out';
 	stage?: string;
-	page?: number;
 	pages?: number;
-	pages_done?: number;
 	rate_bps?: number;
 	attempts?: number;
 	max_attempts?: number;
@@ -62,7 +64,8 @@ export function progressOf(m: FaxStageMembers): FaxProgress | null {
 		attempt: (m.attempts ?? 0) + 1,
 		attempts: m.max_attempts ?? 0,
 		reason: m.error ?? '',
-		pagesDone: m.pages_done ?? 0
+		pagesDone: m.pages_done ?? 0,
+		pace: null
 	};
 	switch (m.stage) {
 		case 'queued':
@@ -75,7 +78,7 @@ export function progressOf(m: FaxStageMembers): FaxProgress | null {
 			return { ...base, phase: 'connected' };
 		case 'sending':
 		case 'receiving':
-			return { ...base, phase: 'pages' };
+			return { ...base, phase: 'pages', pace: paceOf(m) };
 		default:
 			return null;
 	}
@@ -138,6 +141,34 @@ export function kbit(bps: number): string {
 	return formatNumber(bps / 1000, { maximumFractionDigits: 1, locale });
 }
 
+/** The time left in words: "about 3 minutes left" */
+export function leftText(left: Left | null): string {
+	switch (left?.words) {
+		case 'seconds':
+			return t('caller.fax.progress.left_seconds');
+		case 'under_minute':
+			return t('caller.fax.progress.left_under_minute');
+		case 'minute':
+			return t('caller.fax.progress.left_minute');
+		case 'minutes':
+			return t('caller.fax.progress.left_minutes', { count: formatNumber(left.count) });
+		default:
+			return '';
+	}
+}
+
+/** How long a running fax still takes at now, in rough words; '' while nobody can say */
+export function timeLeft(p: FaxProgress | undefined, now: number): string {
+	return p?.pace ? leftText(leftOf(p.pace, now)) : '';
+}
+
+/** The line of a list: where the fax stands, with the time left in place of the speed once it is known */
+export function rowText(f: Fax, p: FaxProgress | undefined, now: number): string {
+	const left = timeLeft(p, now);
+	if (!p || !left || !p.pages) return stateText(f, p);
+	return joinParts([t('caller.fax.progress.sending_page', { page: p.page, pages: p.pages }), left]);
+}
+
 /** The one line that says where a fax stands, in plain words; empty for a fax that is simply there */
 export function stateText(f: Fax, p?: FaxProgress): string {
 	if (p) {
@@ -157,7 +188,7 @@ export function stateText(f: Fax, p?: FaxProgress): string {
 						})
 					: t('caller.fax.progress.receiving', { page: p.page, speed: kbit(p.rateBps) });
 			case 'retry':
-				return retryText(p.reason, p.pagesDone, p.retryAt, p.attempt, p.attempts);
+				return retryText(p.reason, p.retryAt, p.attempt, p.attempts);
 			case 'done':
 				return '';
 			case 'failed':
@@ -167,7 +198,7 @@ export function stateText(f: Fax, p?: FaxProgress): string {
 	switch (f.status) {
 		case 'queued':
 			if (f.attempts > 0 && f.next_attempt_at)
-				return retryText(f.error, f.pages_done ?? 0, f.next_attempt_at, f.attempts + 1, f.max_attempts);
+				return retryText(f.error, f.next_attempt_at, f.attempts + 1, f.max_attempts);
 			return t('caller.fax.progress.waiting');
 		case 'sending':
 			return t('fax.status_sending');
@@ -217,15 +248,22 @@ export function retryable(code: string): boolean {
 	return !FINAL_REASONS.has(code);
 }
 
-function retryText(
-	code: string,
-	pagesDone: number,
-	at: string | null,
-	attempt: number,
-	attempts: number
-): string {
-	const when = t('fax.progress.retry_at', { time: at ? formatTime(at) : '', attempt, attempts });
-	return `${reasonText(code, pagesDone)} ${when}`;
+/** Codes whose reason in a word or two another code's says */
+const SHORT_REASON: Readonly<Record<string, string>> = {
+	negotiation_failed: 'fax_failed',
+	transmission_failed: 'fax_failed',
+	line_dropped: 'hung_up'
+};
+
+/** "Busy, trying again at 14:05 (2 of 3)": short enough that a list shows the time */
+function retryText(code: string, at: string | null, attempt: number, attempts: number): string {
+	const short = `caller.fax.reason.${SHORT_REASON[code] ?? code}`;
+	return t('caller.fax.progress.retry', {
+		reason: t(code && has(short) ? short : 'caller.fax.reason.failed'),
+		time: at ? formatTime(at) : '',
+		attempt,
+		attempts: Math.max(attempt, attempts)
+	});
 }
 
 function failedText(f: Fax, code: string): string {
@@ -234,13 +272,15 @@ function failedText(f: Fax, code: string): string {
 	});
 }
 
-/** How far the fax is, 0 to 1, for the meter of a live fax; null when nothing moves */
-export function share(f: Fax, p?: FaxProgress): number | null {
+/**
+ * What the bar of a live fax shows before its pages go over, 0 to 1; null
+ * when there is no bar: a fax that waits or rests. While pages go over
+ * FaxMeter draws the pace.
+ */
+export function startShare(f: Fax, p?: FaxProgress): number | null {
 	if (!p || !isLive(f, p)) return null;
-	if (p.phase === 'pages') return p.pages ? (p.page - 0.5) / p.pages : null;
-	if (p.phase === 'connected') return 0.02;
-	if (p.phase === 'dialling') return 0;
-	return null;
+	if (p.phase === 'pages' || p.phase === 'dialling') return 0;
+	return p.phase === 'connected' ? 0.02 : null;
 }
 
 /** The words of a print's states, named literally for the language check */

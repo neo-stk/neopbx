@@ -664,7 +664,8 @@ if [ -n "${E2E_FAILING_SERVER:-}" ]; then
 	server_image_before=$(docker inspect -f '{{.Image}}' $SERVER)
 	mkdir -p "$work/failing"
 	cp "$E2E_FAILING_SERVER" "$work/failing/server.tar"
-	if bash "$manager" update --timeout 60 --images-from "$work/failing" --load-unchecked-images >"$work/update-failing.out" 2>&1; then
+	# The server ends within a second or two, each time Docker starts it again
+	if bash "$manager" update --timeout 20 --images-from "$work/failing" --load-unchecked-images >"$work/update-failing.out" 2>&1; then
 		fail "an update whose migration fails went through: $(cat "$work/update-failing.out")"
 	fi
 	grep -q "neopbx-docker.sh rollback" "$work/update-failing.out" || fail "the failed update does not name the way back: $(cat "$work/update-failing.out")"

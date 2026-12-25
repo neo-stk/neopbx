@@ -26,16 +26,22 @@ type Fax struct {
 	// Progress): the stage, the page going over now, the pages done and
 	// the page count, the speed, the tries and the next one, the reason.
 	// A running fax's change comes at most once a second.
-	Stage         string      `json:"stage"`
-	Page          int         `json:"page"`
-	PagesDone     int         `json:"pages_done"`
-	Pages         int         `json:"pages"`
-	RateBPS       int         `json:"rate_bps"`
-	T38           bool        `json:"t38"`
-	Attempts      int         `json:"attempts"`
-	MaxAttempts   int         `json:"max_attempts"`
-	NextAttemptAt *httpx.Time `json:"next_attempt_at"`
-	Error         string      `json:"error"`
+	Stage     string `json:"stage"`
+	Page      int    `json:"page"`
+	PagesDone int    `json:"pages_done"`
+	Pages     int    `json:"pages"`
+	RateBPS   int    `json:"rate_bps"`
+	// How far the page is as the message goes out, how long it takes in
+	// all and how long the whole fax still takes, in milliseconds; 0 where
+	// it is not known. A client draws the movement from them.
+	PageElapsedMS  int64       `json:"page_elapsed_ms"`
+	PageEstimateMS int64       `json:"page_estimate_ms"`
+	LeftMS         int64       `json:"left_ms"`
+	T38            bool        `json:"t38"`
+	Attempts       int         `json:"attempts"`
+	MaxAttempts    int         `json:"max_attempts"`
+	NextAttemptAt  *httpx.Time `json:"next_attempt_at"`
+	Error          string      `json:"error"`
 }
 
 // PublishFax puts a fax event on the bus for whoever may read the fax

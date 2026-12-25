@@ -21,8 +21,11 @@ export default defineConfig({
 	expect: { timeout: 5_000 },
 	fullyParallel: true,
 	workers: process.env.CI ? 2 : 3,
+	// In CI .github/ci/again.py runs the file of a failed test once more, on
+	// servers put back to their seed (docs/flaky-tests.md). A repeat here would
+	// meet what the first try left on the server.
 	retries: 0,
-	reporter: [['list'], ['json', { outputFile: 'test-results/e2e.json' }]],
+	reporter: [['list'], ['json', { outputFile: 'test-results/e2e.json' }], ['./e2e/chance-reporter.ts']],
 	globalSetup: './e2e/global-setup.ts',
 	webServer: fixtures
 		? {
@@ -35,7 +38,9 @@ export default defineConfig({
 		baseURL: fixtures
 			? `http://localhost:${fixturePort}`
 			: (process.env.NEOPBX_URL ?? 'http://localhost:3376'),
-		trace: 'retain-on-failure',
+		// CI keeps no trace, as it holds the sign-ins, and recording one for every
+		// test takes a sixth of the time
+		trace: process.env.CI ? 'off' : 'retain-on-failure',
 		screenshot: 'only-on-failure'
 	},
 	projects: [

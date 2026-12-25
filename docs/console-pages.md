@@ -117,6 +117,9 @@ NEOPBX_KIT=1 npm run build
 NEOPBX_FIXTURES=1 npx playwright test e2e/people --project chromium
 ```
 
+A unit test that renders nothing starts with `// @vitest-environment node`: setting up a browser
+environment takes longer than most of these tests.
+
 ## Checklist for a new page
 
 - [ ] Navigation entry and `server.nav.<page>` in every language

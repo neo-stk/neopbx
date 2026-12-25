@@ -47,5 +47,5 @@ func (a *amiReader) FaxSession(ctx context.Context, channel string) (engine.FaxS
 	if st.Operation == "receive" {
 		done = st.PagesRecv
 	}
-	return engine.FaxSessionState{Page: st.Page, PagesDone: done, RateBPS: st.RateBPS, Negotiated: st.Negotiated}, nil
+	return engine.FaxSessionState{Page: st.Page, PagesDone: done, RateBPS: st.RateBPS, Negotiated: st.Negotiated, ECM: st.ECM}, nil
 }

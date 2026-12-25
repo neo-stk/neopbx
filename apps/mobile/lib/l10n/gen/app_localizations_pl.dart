@@ -202,10 +202,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callEndUnavailable => 'Nie udało się nikogo osiągnąć.';
 
   @override
-  String get callErrorDeviceDisabled =>
-      'Twój telefon w przeglądarce jest wyłączony. Poproś administratora o jego włączenie.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Używasz już tylu urządzeń, ile możesz. Usuń jedno w sekcji Twoje urządzenia w ustawieniach.';
 
@@ -1886,6 +1882,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopLinkTitle => 'Zadzwoń z linku telefonicznego';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX nie zapisuje dziennika, ponieważ nie może ustawić tego folderu jako prywatnego. Usuń folder i uruchom NeoPBX ponownie.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX nie zapisuje dziennika, ponieważ nie może zapisywać w tym folderze. Sprawdź wolne miejsce na dysku i uruchom NeoPBX ponownie.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX potrzebuje mikrofonu, aby dzwonić i odbierać połączenia. Zezwól NeoPBX na mikrofon w ustawieniach komputera, a potem wróć.';
 
@@ -1915,6 +1919,16 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Otwieraj linki telefoniczne w NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'Nie można odczytać zasad na tym komputerze: $reason. Drukarka faksowa i uruchamianie przy logowaniu pozostają wyłączone, dopóki nie będzie to możliwe.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Nie można odczytać zasad na tym komputerze: $reason. Nadal obowiązuje to, co ustawiły ostatnio.';
+  }
 
   @override
   String get desktopPolicyNote => 'Administrator ustawił część tych ustawień dla tego komputera.';
@@ -2390,6 +2404,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Serwer uruchomił się ponownie podczas tego faksu, więc mógł on dotrzeć do odbiorcy. Sprawdź u niego, zanim wyślesz go ponownie.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Faksy nie uzgodniły sposobu wysyłania.';
 
   @override
@@ -2477,6 +2495,20 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get faxFrom => 'Od';
+
+  @override
+  String get faxLeftMinute => 'została około 1 minuta';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'zostało około $count min';
+  }
+
+  @override
+  String get faxLeftSeconds => 'zostało kilka sekund';
+
+  @override
+  String get faxLeftUnderMinute => 'została niecała minuta';
 
   @override
   String get faxLoadFailed => 'Nie udało się wczytać faksów.';
@@ -2678,6 +2710,11 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Wysyłanie strony $page z $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Czeka na wysłanie';
 
   @override
@@ -2790,6 +2827,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get faxShare => 'Udostępnij PDF';
+
+  @override
+  String get faxStageDone => 'Gotowe';
 
   @override
   String get faxStatusCancelled => 'Anulowany';
@@ -3169,6 +3209,23 @@ class AppLocalizationsPl extends AppLocalizations {
   String get password => 'Hasło';
 
   @override
+  String get phoneDeviceDisabled =>
+      'To urządzenie jest wyłączone dla połączeń. Poproś administratora o jego włączenie.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'To urządzenie zostało usunięte. Połącz ponownie, aby dzwonić i odbierać połączenia tutaj.';
+
+  @override
+  String get phoneNoCalls => 'Na tym urządzeniu nie ma teraz połączeń.';
+
+  @override
+  String get phoneReplaced => 'Telefon otwarto w innej kopii tej aplikacji.';
+
+  @override
+  String get phoneServerRefused => 'Serwer nie przyjął tego urządzenia.';
+
+  @override
   String get phoneSetupCopy => 'Skopiuj link';
 
   @override
@@ -3194,6 +3251,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Skonfiguruj aplikację na telefonie';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Aplikacja nie może odczytać zapisanego logowania. Odblokuj pęk kluczy lub zaloguj się ponownie.';
 
   @override
   String get pushCheckBattery => 'Oszczędzanie baterii może blokować dzwonienie połączeń, gdy NeoPBX działa w tle.';

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The reports pages' fixtures (tests/fixtures/reports, recorded from a
  * seeded server) have exactly the shapes of

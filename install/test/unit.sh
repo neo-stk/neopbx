@@ -1045,6 +1045,20 @@ if [ "$has_compose" = true ]; then
 fi
 pin_loaded_images
 check "an update without --images-from takes the lines out, and only them" "$before" "$(cat "$DIR/.env")"
+# The next release's tarballs over an install made from tarballs (#3055):
+# 1.0.0 left its tags in .env
+new=$(compose_default SERVER_TAG | sed 's/@.*//')
+printf 'NEOPBX_PORT=3376\n%s\nSERVER_TAG=1.0.0\n%s\nASTERISK_TAG=24.0.0-4b9ae9a1162c\n%s\nVALKEY_TAG=v1\n' "$PIN_LOADED" "$PIN_LOADED" "$PIN_LOADED" >"$DIR/.env"
+updated() { (IMAGES_FROM=$work/images; pin_loaded_images; container_version() { echo "$ran"; }; check_updated) 2>&1; }
+ran=1.0.0
+out=$(updated)
+check "an update from tarballs takes the new release's tags in place of the old, and only those" "1 $new 1 yes v1" \
+	"$(grep -c '^SERVER_TAG=' "$DIR/.env") $(env_get SERVER_TAG) $(grep -c '^ASTERISK_TAG=' "$DIR/.env") $([ "$(env_get ASTERISK_TAG)" = "$(compose_default ASTERISK_TAG | sed 's/@.*//')" ] && echo yes) $(env_get VALKEY_TAG)"
+check "and it fails when the old server still runs, naming it" yes \
+	"$(grep -q "did not install $VERSION: the server that runs is 1.0.0" <<<"$out" && echo yes || echo no)"
+ran=$VERSION
+check "and says nothing when the new one runs" "" "$(updated)"
+printf '%s\n' "$before" >"$DIR/.env"
 # A rollback takes the image from before by tag until the next update
 pin_tag SERVER_TAG "$PIN_ROLLBACK"
 pin_tag SERVER_TAG "$PIN_ROLLBACK"

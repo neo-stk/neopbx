@@ -14,6 +14,7 @@ import { confirm, dialog, rowMenu, stepUpIfAsked } from '../people/actions.ts';
 import { UI, stackSecret } from '../roles.ts';
 import { nextRequest, openPage } from './actions.ts';
 import { openMore } from '../settings/actions.ts';
+import { sitIdle } from '../idle.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -163,15 +164,16 @@ test.describe('Supervisor live board: queues, supervisors and agents', () => {
 	});
 
 	test('stays quiet when idle without polling in a loop', async ({ page }) => {
+		await page.clock.install();
 		const liveRequests: string[] = [];
 		await openPage(page, '/supervisor/live', 'Live');
 		await expect(page.getByRole('heading', { name: 'Active calls' })).toBeVisible();
-		// Let initial mount requests finish, then observe 6 seconds idle
+		// Let initial mount requests finish, then let the page sit
 		await page.waitForTimeout(800);
 		page.on('request', (req) => {
 			if (req.url().includes('/api/')) liveRequests.push(`${req.method()} ${new URL(req.url()).pathname}`);
 		});
-		await page.waitForTimeout(6000);
+		await sitIdle(page, 15_000);
 		expect(liveRequests, 'API requests while Live board is idle').toEqual([]);
 	});
 

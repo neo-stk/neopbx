@@ -19,8 +19,10 @@ import (
 // Lines that reach their provider by name, with SIP over IPv6 on (#2657): a
 // name with an IPv6 address only runs over IPv6, one with both runs over
 // IPv4 unless the line is set to IPv6. The registration, the calls each way
-// and their audio are on that version, read from what the provider received.
+// and their audio are on that version, read from what the provider received,
+// and the line's first request is on it too.
 func TestALineReachesItsProviderByNameOverIPv6(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, host, addresses string
 		version               astconf.IPVersion
@@ -98,6 +100,15 @@ func TestALineReachesItsProviderByNameOverIPv6(t *testing.T) {
 				must(t, out.Hangup(ctx))
 				must(t, in.WaitEnded(ctx))
 				pbx.AssertIdle(ctx)
+			}
+			// Asterisk has the addresses of the line's version alone, so it
+			// never picks one its transport cannot send to (#3008)
+			full, err := pbx.Asterisk.ReadFile(ctx, sandbox.LogDir+"/full.log")
+			must(t, err)
+			for _, l := range strings.Split(full, "\n") {
+				if strings.Contains(l, "Unsuitable transport") {
+					t.Errorf("a request of the line was not sent: %s", l)
+				}
 			}
 			log, err := carrier.ReadFile(ctx, sandbox.LogDir+"/carrier.log")
 			must(t, err)

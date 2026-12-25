@@ -43,7 +43,9 @@ export default defineConfig({
 	expect: { timeout: 20_000 },
 	workers: 1,
 	fullyParallel: false,
-	retries: 0,
+	// As in web-ui/playwright.config.ts; .github/ci/again.py reads the tests
+	// that passed on the second try from the list below
+	retries: process.env.CI ? 1 : 0,
 	reporter: [['list']],
 	use: {
 		baseURL: url,

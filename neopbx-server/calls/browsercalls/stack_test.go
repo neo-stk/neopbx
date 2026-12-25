@@ -54,6 +54,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/sipws"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/static"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/webui"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
@@ -258,14 +259,13 @@ func (j teeJournal) Save(ctx context.Context, rec engine.CallRecord) error {
 
 func openStore(t *testing.T, dir string) *store.DB {
 	t.Helper()
-	db, err := store.OpenSQLite(filepath.Join(dir, "neopbx.db"))
+	path := filepath.Join(dir, "neopbx.db")
+	storetest.CopyMigrated(t, path)
+	db, err := store.OpenSQLite(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if _, err := db.Migrate(context.Background()); err != nil {
-		t.Fatal(err)
-	}
 	return db
 }
 

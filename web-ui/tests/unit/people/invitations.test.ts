@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import type { AppInvitation } from '../../../src/lib/api/users.ts';
 import { invitationLine } from '../../../src/lib/people/invitations.ts';

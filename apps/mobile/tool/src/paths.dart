@@ -13,6 +13,10 @@ const openApiPath = '../../neopbx-server/openapi/openapi.json';
 /// The typed API client made from [openApiPath].
 const apiDartPath = 'lib/core/api/generated/neopbx_api.g.dart';
 
+/// The members of the server's answers that a released server does not send, and what the app reads
+/// instead. Kept by `dart run tool/older_servers.dart`.
+const olderServersPath = 'tool/older_servers.json';
+
 /// The product's language files: the console, the web caller and the apps.
 const productLangDir = '../../neopbx-server/console/static/files/lang';
 

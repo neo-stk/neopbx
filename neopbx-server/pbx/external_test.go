@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
@@ -107,6 +108,9 @@ func TestAnExternalAddressThatChangesAllTheTimeIsFollowedLessOften(t *testing.T)
 	for range movesAnHour {
 		flip()
 		h.eventually("the new address is written", func() bool {
+			// On a busy machine the clock must not run through the hour the
+			// changes are counted in while the server is still writing one.
+			time.Sleep(15 * time.Millisecond)
 			h.clk.Advance(5 * time.Second)
 			return h.tells("203.0.113." + strconv.Itoa(turn))
 		})
@@ -296,4 +300,48 @@ func TestALineFollowsItsProvidersIPVersion(t *testing.T) {
 	if n := h.svc.applies.Load(); n != applies || over6() || gone.Load() > 0 {
 		t.Errorf("a route gone for a moment made %d applies, the line on IPv6: %v", n-applies, over6())
 	}
+}
+
+// Only a line that Asterisk holds for unreachable is asked again after its
+// name leads elsewhere, until it answers; one that is reachable is left alone
+// (#3024).
+func TestOnlyAnUnreachableLineIsAskedAtItsNewAddress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		contacts := func(one string) string {
+			return "  Contact:  trk-1/sip:sip.example.net  0a1b2c3d4e " + one + "  nan\n" +
+				"  Contact:  trk-2/sip:sip.example.com  0a1b2c3d4f Avail  1.5\n"
+		}
+		ctrl := &commandControl{}
+		ctrl.setAnswer("pjsip show contacts", contacts("Avail"))
+		s := &Service{o: Options{Control: ctrl}}
+		go s.askUnreachable(t.Context(), []string{"trk-1", "trk-2"})
+		asked := func(command string) (n int) {
+			ctrl.mu.Lock()
+			defer ctrl.mu.Unlock()
+			for _, c := range ctrl.commands {
+				if c == command {
+					n++
+				}
+			}
+			return n
+		}
+		time.Sleep(time.Second)
+		if n := asked("pjsip qualify trk-1"); n != 0 {
+			t.Errorf("a reachable line was asked %d times", n)
+		}
+		// Asterisk's own check comes back from the old address only now
+		ctrl.setAnswer("pjsip show contacts", contacts("Unavail"))
+		time.Sleep(2 * time.Second)
+		if n := asked("pjsip qualify trk-1"); n != 2 {
+			t.Errorf("the unreachable line was asked %d times, want 2", n)
+		}
+		ctrl.setAnswer("pjsip show contacts", contacts("Avail"))
+		time.Sleep(time.Minute)
+		if n := asked("pjsip qualify trk-1"); n != 2 {
+			t.Errorf("the line was asked %d times once it answered", n-2)
+		}
+		if n := asked("pjsip qualify trk-2"); n != 0 {
+			t.Errorf("the other line was asked %d times", n)
+		}
+	})
 }

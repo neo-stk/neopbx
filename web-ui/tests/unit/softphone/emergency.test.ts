@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The web caller's reading of an emergency number (#1883): by the server's
  * list it takes every form the server takes (numbering/testdata/

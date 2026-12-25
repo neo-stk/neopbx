@@ -78,6 +78,9 @@ type Options struct {
 	DataDir string
 	// Version is the running version.
 	Version string
+	// Database is the SQLite database the server copies at an update, ""
+	// when it copies none (PostgreSQL, or a manager that makes a backup).
+	Database string
 	// Exe finds the running binary; nil is os.Executable.
 	Exe func() (string, error)
 	// Restart asks the process to restart (exit status 3).
@@ -136,6 +139,9 @@ type Status struct {
 	// Progress is the step the root unit is at (VM image or Docker host
 	// updater), nil when it runs nothing.
 	Progress *Progress
+	// Room is the disk space for the copy of the database, nil when the
+	// server copies none or it cannot be measured.
+	Room *Room
 	// DockerHelper reports whether a Docker install's host path unit is
 	// active (DATA_DIR/updates/docker-updater.json).
 	DockerHelper bool
@@ -206,6 +212,11 @@ func (s *Service) Status() Status {
 	}
 	if st.Kind == KindDocker {
 		st.DockerHelper, _ = DockerHelperStatus(s.o.DataDir)
+	}
+	if s.o.Database != "" {
+		if room, err := DatabaseRoom(s.o.Database, s.o.DataDir); err == nil {
+			st.Room = &room
+		}
 	}
 	st.Last = LastResult(s.o.DataDir)
 	if r, err := ReadRequest(s.o.DataDir); err == nil && r.Action != ActionManager {
@@ -281,7 +292,7 @@ func (s *Service) Previous() string {
 		return ""
 	}
 	last := LastResult(s.o.DataDir)
-	if last == nil || last.Outcome != OutcomeInstalled || last.To != s.o.Version {
+	if last == nil || last.Outcome != OutcomeInstalled || last.To != s.o.Version || keptDeleted(s.o.DataDir) {
 		return ""
 	}
 	return last.From
@@ -341,6 +352,11 @@ func (s *Service) install(ctx context.Context, by string, byRoot bool) (*Release
 	}
 	if (s.o.Kind == KindAppliance || (s.o.Kind == KindDocker && byRoot)) && ReadProgress(s.o.DataDir) != nil {
 		return nil, ErrBusy
+	}
+	if s.o.Database != "" {
+		if room, err := DatabaseRoom(s.o.Database, s.o.DataDir); err == nil && room.Short() {
+			return nil, room.Err()
+		}
 	}
 	rel, err := s.o.Source.Newest(ctx, s.o.Channel, s.o.Version)
 	if err != nil {

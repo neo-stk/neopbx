@@ -87,7 +87,7 @@ func TestAFaxDIDReceivesThroughTheHelper(t *testing.T) {
 	}
 	for name, value := range map[string]string{
 		astconf.FaxVarFile: faxFile, astconf.FaxVarOptions: "f", astconf.FaxVarECM: "yes",
-		astconf.FaxVarMaxRate: "9600", astconf.FaxVarMinRate: "2400", astconf.FaxVarStationID: "+49 30 23125002",
+		astconf.FaxVarMaxRate: "9600", astconf.FaxVarModems: "v27,v29", astconf.FaxVarMinRate: "2400", astconf.FaxVarStationID: "+49 30 23125002",
 	} {
 		if !h.set(ch, name, value) {
 			t.Errorf("%s was not set to %q: %v", name, value, h.ast.Actions())

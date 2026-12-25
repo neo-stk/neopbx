@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The System page's logic (src/lib/system/system.ts): which tab an address
  * opens, what the Updates and Standby tabs say at the top, the words of an
@@ -42,6 +43,9 @@ const status = (over: Partial<UpdateStatus> = {}): UpdateStatus => ({
 	previous_version: '',
 	can_upload: false,
 	audio_ports_short: null,
+	database_copy: 'server',
+	space_short: null,
+	database_kept_until: null,
 	...over
 });
 

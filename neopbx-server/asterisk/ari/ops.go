@@ -762,6 +762,9 @@ func (c *Client) Application(ctx context.Context) (asterisk.Application, error) 
 type Info struct {
 	// Version is Asterisk's version, such as "24.0.0".
 	Version string
+	// BuildUser names who built it, for NeoPBX's own build with its level
+	// (pbx.AsteriskBuild).
+	BuildUser string
 	// StartedAt is when Asterisk started, ReloadedAt when it last
 	// reloaded its configuration. Both are UTC.
 	StartedAt  time.Time
@@ -772,6 +775,9 @@ type Info struct {
 // (GET /asterisk/info).
 func (c *Client) Info(ctx context.Context) (Info, error) {
 	var w struct {
+		Build struct {
+			User string `json:"user"`
+		} `json:"build"`
 		System struct {
 			Version string `json:"version"`
 		} `json:"system"`
@@ -785,6 +791,7 @@ func (c *Client) Info(ctx context.Context) (Info, error) {
 	}
 	return Info{
 		Version:    w.System.Version,
+		BuildUser:  w.Build.User,
 		StartedAt:  parseTime(w.Status.StartupTime),
 		ReloadedAt: parseTime(w.Status.LastReloadTime),
 	}, nil

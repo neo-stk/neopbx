@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,6 +39,10 @@ Future<void> showFaxNotification(
   }
   final strings = ref.read(chatNotificationStringsProvider);
   final notifier = ref.read(chatLocalNotifierProvider);
+  if (fax != null && !fax.incoming) {
+    // Its end takes the place of its progress, also when a push woke the app
+    await notifier.cancelConversation(systemId: systemId, conversationId: faxProgressNotificationConversation);
+  }
   await notifier.initialize(
     channelName: strings.channelName,
     replyLabel: strings.replyLabel,
@@ -80,3 +86,107 @@ final faxEndNotifierProvider = Provider<void>((ref) {
   };
   ref.onDispose(() => sending.onEnded = null);
 });
+
+/// Android's notification with a progress bar for a fax sent from here
+/// while the app is in the background. iOS has none without a widget
+/// extension of its own (Live Activities), and a computer has the tray and
+/// the strip: there it does nothing.
+class FaxProgressNotification {
+  const FaxProgressNotification();
+
+  static const _channel = MethodChannel('org.neopbx.app/chat_notifications');
+
+  bool get supported => defaultTargetPlatform == TargetPlatform.android;
+
+  /// [share] is 0 to 1, null while the fax waits; the system takes the
+  /// notification away after [forMs] if the app was stopped meanwhile.
+  Future<void> show({
+    required String systemId,
+    required String title,
+    required String text,
+    required String publicText,
+    required double? share,
+    required int forMs,
+  }) => _invoke('showProgress', {
+    'systemId': systemId,
+    'conversationId': faxProgressNotificationConversation,
+    'openConversationId': faxNotificationConversation,
+    'title': title,
+    'body': text,
+    'publicBody': publicText,
+    'progress': share == null ? -1 : (share * 100).round(),
+    'timeoutMs': forMs,
+  });
+
+  Future<void> cancel(String systemId) =>
+      _invoke('cancelConversation', {'systemId': systemId, 'conversationId': faxProgressNotificationConversation});
+
+  Future<void> _invoke(String method, Map<String, Object?> arguments) async {
+    try {
+      await _channel.invokeMethod<void>(method, arguments);
+    } on MissingPluginException {
+      // No native side.
+    } on PlatformException {
+      // Notifications blocked by the system.
+    }
+  }
+}
+
+final faxProgressNotificationProvider = Provider<FaxProgressNotification>((ref) => const FaxProgressNotification());
+
+/// Shows the progress notification while a fax sent from here runs and the
+/// app is in the background, with every message and every quarter of a
+/// minute while the system lets the app run.
+final faxProgressNotifierProvider = Provider<void>((ref) {
+  final notification = ref.watch(faxProgressNotificationProvider);
+  if (!notification.supported) return;
+  String? shownFor;
+  Timer? again;
+
+  Future<void> draw() async {
+    again?.cancel();
+    final state = WidgetsBinding.instance.lifecycleState;
+    final away = state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
+    final fax = ref.read(faxSendingProvider);
+    final system = ref.read(activeSystemProvider);
+    final wanted = (ref.read(notificationSettingsProvider).value ?? const NotificationSettings()).fax;
+    if (!away || fax == null || system == null || !wanted) {
+      if (shownFor case final id?) {
+        shownFor = null;
+        await notification.cancel(id);
+      }
+      return;
+    }
+    shownFor = system.id;
+    final l10n = pushL10n(ref.read(localeProvider).value);
+    final wait = fax.nextAttemptAt?.difference(DateTime.now()).inMilliseconds ?? 0;
+    const margin = 5 * 60 * 1000;
+    again = Timer(const Duration(seconds: 15), () => unawaited(draw()));
+    await notification.show(
+      systemId: system.id,
+      title: faxPartyName(l10n, fax),
+      text: faxRowText(l10n, fax),
+      publicText: l10n.tabsFax,
+      share: faxShare(fax),
+      forMs: margin + (fax.stage == FaxStage.retryWait ? wait.clamp(0, 1 << 30) : fax.pace.leftMs),
+    );
+  }
+
+  final lifecycle = _LifecycleChanges(() => unawaited(draw()));
+  WidgetsBinding.instance.addObserver(lifecycle);
+  ref.listen(faxSendingProvider, (_, _) => unawaited(draw()));
+  ref.onDispose(() {
+    again?.cancel();
+    WidgetsBinding.instance.removeObserver(lifecycle);
+    if (shownFor case final id?) unawaited(notification.cancel(id));
+  });
+});
+
+class _LifecycleChanges with WidgetsBindingObserver {
+  _LifecycleChanges(this.changed);
+
+  final void Function() changed;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => changed();
+}

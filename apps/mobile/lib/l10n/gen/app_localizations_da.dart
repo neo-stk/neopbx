@@ -200,9 +200,6 @@ class AppLocalizationsDa extends AppLocalizations {
   String get callEndUnavailable => 'Ingen kunne nås.';
 
   @override
-  String get callErrorDeviceDisabled => 'Din webtelefon er slået fra. Bed en administrator om at slå den til.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Du bruger allerede så mange enheder, som du må. Fjern en under Dine enheder i indstillingerne.';
 
@@ -1879,6 +1876,14 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopLinkTitle => 'Ring op fra telefonlink';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX skriver ingen log, fordi det ikke kan gøre denne mappe privat. Slet mappen, og genstart NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX skriver ingen log, fordi det ikke kan skrive i denne mappe. Kontrollér den ledige diskplads, og genstart NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX skal bruge mikrofonen for at foretage og modtage opkald. Tillad mikrofonen for NeoPBX i computerens indstillinger, og kom så tilbage.';
 
@@ -1908,6 +1913,16 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Åbn telefonlinks med NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'Politikken på denne computer kan ikke læses: $reason. Faxprinteren og start ved login er slået fra, indtil den kan.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Politikken på denne computer kan ikke læses: $reason. De indstillinger, den satte sidst, gælder stadig.';
+  }
 
   @override
   String get desktopPolicyNote => 'Din administrator har fastsat nogle af disse indstillinger for denne computer.';
@@ -2381,6 +2396,10 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Serveren genstartede under denne fax, så den kan være nået frem til modtageren. Spørg modtageren, før du sender den igen.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Faxene kunne ikke blive enige om, hvordan der sendes.';
 
   @override
@@ -2468,6 +2487,20 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get faxFrom => 'Fra';
+
+  @override
+  String get faxLeftMinute => 'cirka 1 minut tilbage';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'cirka $count minutter tilbage';
+  }
+
+  @override
+  String get faxLeftSeconds => 'et par sekunder tilbage';
+
+  @override
+  String get faxLeftUnderMinute => 'under et minut tilbage';
 
   @override
   String get faxLoadFailed => 'Faxerne kunne ikke hentes.';
@@ -2669,6 +2702,11 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Sender side $page af $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Venter på at blive sendt';
 
   @override
@@ -2780,6 +2818,9 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get faxShare => 'Del PDF';
+
+  @override
+  String get faxStageDone => 'Færdig';
 
   @override
   String get faxStatusCancelled => 'Annulleret';
@@ -3157,6 +3198,22 @@ class AppLocalizationsDa extends AppLocalizations {
   String get password => 'Adgangskode';
 
   @override
+  String get phoneDeviceDisabled => 'Denne enhed er slået fra til opkald. Bed en administrator om at slå den til.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Denne enhed blev fjernet. Opret forbindelse igen for at foretage og modtage opkald her.';
+
+  @override
+  String get phoneNoCalls => 'Ingen opkald på denne enhed lige nu.';
+
+  @override
+  String get phoneReplaced => 'Telefonen blev åbnet i en anden kopi af denne app.';
+
+  @override
+  String get phoneServerRefused => 'Serveren accepterede ikke denne enhed.';
+
+  @override
   String get phoneSetupCopy => 'Kopiér link';
 
   @override
@@ -3182,6 +3239,9 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Konfigurer telefonappen';
+
+  @override
+  String get phoneSignInUnreadable => 'Appen kan ikke læse det gemte login. Lås nøgleringen op, eller log ind igen.';
 
   @override
   String get pushCheckBattery => 'Batterisparing kan forhindre opkald i at ringe, når NeoPBX er i baggrunden.';

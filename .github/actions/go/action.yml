@@ -1,11 +1,33 @@
-# Go of neopbx-server/go.mod, with the module and build caches through
-# ./.github/actions/cache: runs on main save them, pull requests restore
-# main's (#1687). setup-go's own cache would save about 100 MB into every
-# pull request's scope.
+# Go of neopbx-server/go.mod, with its modules and builds from a cache. Runs on
+# main save it, pull requests restore main's (#1687).
+#
+# One cache per kind of work, saved once a day by the job that does all of that
+# work ("save"): "tests" by the static checks, which vet every package under
+# every build tag, "race" by the calls on main, built with the race detector.
+# One key for all jobs meant that the first job to end saved what little it had
+# built, for as long as go.sum stayed the same, and every job compiled the rest
+# again with a cache that said "hit". Other systems and older images, which few
+# jobs use, are saved by whichever job of the day ends first.
+#
+# cache: race is for the jobs that run go test -race. The SQLite driver is C
+# turned into Go, and the race detector makes it about eight times slower, most
+# of what a test with a database took. These jobs compile the driver without it;
+# the server's own code and every other module keep it, and a race around a
+# query is still found. .github/ci/again.py does the same for the parts of a pull
+# request's plan that run with the race detector.
 #
 #   - uses: ./.github/actions/go
+#     with:
+#       cache: race
 name: Go
 description: actions/setup-go with its caches saved by main only
+inputs:
+  cache:
+    description: The kind of work, tests or race
+    default: tests
+  save:
+    description: "'true' for the one job that saves this kind on main"
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -20,8 +42,23 @@ runs:
     - name: Go's cache folders
       id: go
       shell: bash
+      env:
+        KIND: ${{ inputs.cache }}
+        SAVE: ${{ inputs.save }}
       run: |
-        echo "key=go-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS:-image}-$(go env GOVERSION)-" >>"$GITHUB_OUTPUT"
+        base="go-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS:-image}-$(go env GOVERSION)-"
+        if [ "$SAVE" != true ] && [ "$RUNNER_OS-$RUNNER_ARCH-${ImageOS:-}" != Linux-X64-ubuntu26 ]; then
+          SAVE=true
+        fi
+        if [ "$KIND" = race ]; then
+          echo "GOFLAGS=-gcflags=modernc.org/...=-race=false" >>"$GITHUB_ENV"
+        fi
+        {
+          echo "base=$base"
+          echo "kind=$base$KIND-"
+          echo "day=$(date -u +%Y-%m-%d)"
+          echo "save=$SAVE"
+        } >>"$GITHUB_OUTPUT"
         {
           echo "NEOPBX_GO_CACHE_PATHS<<EOF"
           go env GOMODCACHE GOCACHE
@@ -32,20 +69,24 @@ runs:
     # action deeper, the save at the end of the job loses its inputs (#1903).
     # Runs on main save, the rest only restore (#1687).
     - name: Go's modules and builds from the cache
-      if: github.ref == 'refs/heads/main'
+      if: github.ref == 'refs/heads/main' && steps.go.outputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_GO_CACHE_PATHS }}
-        key: ${{ steps.go.outputs.key }}${{ hashFiles('neopbx-server/go.sum') }}
-        restore-keys: ${{ steps.go.outputs.key }}
+        key: ${{ steps.go.outputs.kind }}${{ steps.go.outputs.day }}
+        restore-keys: |
+          ${{ steps.go.outputs.kind }}
+          ${{ steps.go.outputs.base }}
 
     - name: Go's modules and builds from the cache (restore only)
-      if: github.ref != 'refs/heads/main'
+      if: github.ref != 'refs/heads/main' || steps.go.outputs.save != 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_GO_CACHE_PATHS }}
-        key: ${{ steps.go.outputs.key }}${{ hashFiles('neopbx-server/go.sum') }}
-        restore-keys: ${{ steps.go.outputs.key }}
+        key: ${{ steps.go.outputs.kind }}${{ steps.go.outputs.day }}
+        restore-keys: |
+          ${{ steps.go.outputs.kind }}
+          ${{ steps.go.outputs.base }}
 
     # The module download on its own, tried again when the proxy drops it
     # (proxy.golang.org answered a stream error INTERNAL_ERROR), as the other

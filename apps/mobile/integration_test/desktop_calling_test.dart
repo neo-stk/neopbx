@@ -282,6 +282,9 @@ void main() {
     expect(posted.actions, ['answer', 'Answer', 'decline', 'Decline']);
     expect(posted.urgency, 2, reason: 'critical: it stays until the call is answered or ends');
     debugPrint('desktop calling: notification "${posted.title}" with ${posted.actions}');
+    // The app learns the notification's id from the service's answer; nobody
+    // clicks before that.
+    await pumpWhileWaiting(tester, Future<void>.delayed(const Duration(milliseconds: 500)));
     await pumpWhileWaiting(
       tester,
       notifications.emitSignal('org.freedesktop.Notifications', 'ActionInvoked', [

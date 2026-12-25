@@ -36,6 +36,11 @@ type parkWorld struct {
 
 func newParkWorld(t *testing.T, slots []ParkSlot, change ...func(*Parking)) *parkWorld {
 	t.Helper()
+	return newParkWorldWith(t, slots, func(*Config) {}, change...)
+}
+
+func newParkWorldWith(t *testing.T, slots []ParkSlot, engine func(*Config), change ...func(*Parking)) *parkWorld {
+	t.Helper()
 	w := &parkWorld{slots: slots}
 	p := &Parking{Source: StaticParkSlots(slots), OnChange: func(s ParkSlot, calls []ParkedCall) {
 		w.mu.Lock()
@@ -52,6 +57,7 @@ func newParkWorld(t *testing.T, slots []ParkSlot, change ...func(*Parking)) *par
 	h := newHarness(t, func(c *Config) {
 		c.Features = StaticFeatures{F: DefaultFeatures()}
 		c.Parking = p
+		engine(c)
 		inner := c.Directory
 		c.Directory = extraNumbers{Directory: inner, resolve: func(n string) (Ref, bool) {
 			return ResolveParkNumber(n, DefaultParkCodes, slots)

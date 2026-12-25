@@ -36,7 +36,7 @@ func (c *natCheck) applied(cfg astconf.Config) {
 }
 
 func (s *Service) natView() astconf.NATView {
-	return astconf.NATView{Lookup: astconf.Remember(s.o.Lookup), Source: s.o.SendsFrom}
+	return astconf.NATView{Lookup: s.knownNames(), Source: s.o.SendsFrom}
 }
 
 // NATProblems says what is wrong with the external address and the local
@@ -50,18 +50,47 @@ func (s *Service) NATProblems(ctx context.Context) []astconf.NATProblem {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.known || !c.at.IsZero() && s.clock.Now().Sub(c.at) < natCheckEvery {
-		return c.found
+		return s.withLinesWithoutAddress(c.found)
 	}
 	ctx, cancel := context.WithTimeout(ctx, natCheckBudget)
 	defer cancel()
 	var phones []netip.Addr
 	if s.o.Control != nil {
-		if text, err := s.o.Control.Command(ctx, "pjsip show contacts"); err == nil {
+		if text, err := s.o.Control.Command(ctx, listContacts); err == nil {
 			phones = ParsePhoneAddresses(text)
 		}
 	}
 	c.found, c.at = s.natView().Problems(ctx, c.cfg, phones), s.clock.Now()
-	return c.found
+	return s.withLinesWithoutAddress(c.found)
+}
+
+// withLinesWithoutAddress makes the "external address unknown, a line needs
+// it" row of Admin Home match the lines the routing takes emergency calls
+// only on (noteLinesWithoutAddress), so the row and the lines' calls change
+// in the same step. The check of the names in Problems may see the address
+// come back one look before, or after, the apply that cleared the lines;
+// the lines decide (#3006).
+func (s *Service) withLinesWithoutAddress(found []astconf.NATProblem) []astconf.NATProblem {
+	ids := s.withoutAddress.Load()
+	has := ids != nil && len(*ids) > 0
+	had := slices.ContainsFunc(found, func(p astconf.NATProblem) bool { return p.Kind == astconf.NATExternalUnresolved })
+	if has == had {
+		if has {
+			out := slices.Clone(found)
+			for i := range out {
+				if out[i].Kind == astconf.NATExternalUnresolved {
+					out[i].Trunks = slices.Clone(*ids)
+				}
+			}
+			return out
+		}
+		return found
+	}
+	out := slices.DeleteFunc(slices.Clone(found), func(p astconf.NATProblem) bool { return p.Kind == astconf.NATExternalUnresolved })
+	if has {
+		out = append([]astconf.NATProblem{{Kind: astconf.NATExternalUnresolved, Trunks: slices.Clone(*ids)}}, out...)
+	}
+	return out
 }
 
 // LineNAT is what the check of one line's NAT settings found.

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The lint rule local/named-icon-control: a button or link that shows only
  * an icon must have a name (aria-label or aria-labelledby), or screen
