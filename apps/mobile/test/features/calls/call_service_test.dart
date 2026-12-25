@@ -1552,9 +1552,7 @@ void main() {
         expect(dialer.openedNumbers, isEmpty, reason: '$n: the dialer is never offered');
         expect(uas['fernhill']!.dialedTargets, hasLength(before + 1), reason: n);
         expect(uas['fernhill']!.dialedTargets.last, '112', reason: n);
-        final listed = telecom.calls.values.last;
-        expect(listed.handleType, tc.TelecomHandleType.generic, reason: n);
-        expect(listed.goesOnWhenRefused, isTrue, reason: n);
+        expect(telecom.calls.values.last.handleType, tc.TelecomHandleType.generic, reason: n);
         expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyThroughPhoneSystem], reason: n);
         notices.clear();
         uas['fernhill']!.sessions.last.simulateRemoteEnd();
@@ -2486,7 +2484,7 @@ void main() {
             await _pumpMicrotasks();
             expect(listed.handle, android ? '$number@fernhill.example.net' : dialled);
             expect(listed.handleType, tc.TelecomHandleType.generic);
-            expect(listed.goesOnWhenRefused, isTrue);
+            expect(listed.goesOnWhenRefused, android);
           }
           expect(phone.current?.phase, CallPhase.active);
           session.simulateRemoteEnd();
@@ -3686,6 +3684,76 @@ void main() {
       ]);
     });
 
+    // A number only the server knows as an emergency number, such as 9112 with
+    // an outside line: the server says it on the person's own call, and the
+    // two minutes Android gives a call that nobody answers do not end it (#3167).
+    for (final event in [true, false]) {
+      test(
+        'the server says that a call is an emergency call, ${event ? 'with an event' : 'read as it rings'}',
+        () async {
+          final api = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+          final (phone, localDialer, localUas, _) = await phoneIn('DE', {'fernhill': api});
+          void changed(String type) =>
+              phone.handleLiveMessage('fernhill', LiveMessage(type, now, <String, Object?>{'type': type}));
+
+          await phone.call('9112');
+          await _pumpMicrotasks();
+          final session = localUas['fernhill']!.sessions.last;
+          final listed = abroadTelecom.calls.values.last;
+          // Another call of the person is one, this phone's is not
+          api.ownCalls = [
+            {...ownCall(id: 'srv-other', number: '112', sipCallId: 'other-invite@pixel'), 'emergency': true},
+            {...ownCall(id: 'srv-mine', number: '9112', sipCallId: session.id), 'state': 'routing'},
+          ];
+          changed('call.started');
+          await _pumpMicrotasks();
+          expect(listed.goesOnWhenRefused, isFalse);
+
+          api.ownCalls = [
+            {...ownCall(id: 'srv-mine', number: '9112', sipCallId: session.id), 'state': 'ringing', 'emergency': true},
+          ];
+          if (event) {
+            changed('call.ringing');
+          } else {
+            session.simulateRemoteEnd();
+            await _pumpMicrotasks();
+            api.ownCalls = [];
+            await phone.call('9112');
+            await _pumpMicrotasks();
+            final next = localUas['fernhill']!.sessions.last;
+            api.ownCalls = [
+              {...ownCall(id: 'srv-next', number: '9112', sipCallId: next.id), 'state': 'ringing', 'emergency': true},
+            ];
+            next.simulateProgress(180);
+          }
+          await _pumpMicrotasks();
+          final (last, call) = (localUas['fernhill']!.sessions.last, abroadTelecom.calls.values.last);
+          expect(call.goesOnWhenRefused, isTrue);
+          expect(localDialer.openedNumbers, isEmpty);
+          abroadTelecom.simulateSystemEnd(call.callId, reason: tc.TelecomEndReason.failed);
+          await _pumpMicrotasks();
+          expect(last.hungUp, isFalse);
+        },
+      );
+    }
+
+    test('without the Call-ID, as from an older server, the app does not guess which call is one', () async {
+      final api = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      final (phone, _, localUas, _) = await phoneIn('DE', {'fernhill': api});
+      await phone.call('9112');
+      await _pumpMicrotasks();
+      final session = localUas['fernhill']!.sessions.last;
+      api.ownCalls = [
+        {...ownCall(id: 'srv-old', number: '9112'), 'emergency': true},
+      ];
+      session.simulateProgress(180);
+      await _pumpMicrotasks();
+      expect(abroadTelecom.calls.values.last.goesOnWhenRefused, isFalse);
+      await session.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      expect(phone.current?.phase, CallPhase.active);
+    });
+
     test('Take as fax is not offered on a call on hold', () async {
       final api = _FakeApiCaller()
         ..deviceId = 'dev-app-1'
@@ -4333,6 +4401,7 @@ void main() {
         pushApi.wakesFailing = true;
         final before = pushApi.registered.length;
         service.setScreenShown(false);
+        await _pumpUntil(() => !push.isRegistered('fernhill'));
         await Future<void>.delayed(const Duration(milliseconds: 120));
         expect(pushApi.registered.length, greaterThan(before), reason: 'asked again before leaving SIP');
         expect(push.isRegistered('fernhill'), isFalse);
@@ -4342,7 +4411,7 @@ void main() {
         pushApi.wakesFailing = false;
         service.setScreenShown(true);
         service.setScreenShown(false);
-        await Future<void>.delayed(const Duration(milliseconds: 120));
+        await _pumpUntil(() => service.registrationStateOf('fernhill') == ce.RegistrationState.off);
         expect(service.registrationStateOf('fernhill'), ce.RegistrationState.off);
       });
 

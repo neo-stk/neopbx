@@ -1683,11 +1683,30 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     try {
       final calls = await slot.connection.api.listMyLiveCalls(limit: 20);
       slot.ownCalls = calls.items;
+      _markServerEmergencies(slot);
     } on Object {
       // Keep previous list on transient failure.
     }
     _recomputeElsewhere();
     _rebuildAndEmit();
+  }
+
+  /// A call of this phone is an emergency call when the server says so, though
+  /// the app did not know the number as one, such as 9112 with an outside line
+  /// (#3167). Only the Call-ID of its INVITE tells which call it is; a server
+  /// that does not give it changes nothing.
+  void _markServerEmergencies(_SystemSlot slot) {
+    for (final snap in slot.engine.state.calls) {
+      if (snap.isEnded || !(_ownCallBySipCallId(slot, snap)?.emergency ?? false)) continue;
+      final key = _callKey(slot.system.id, snap.id);
+      final meta = _callMeta[key];
+      final telecomId = _keyToTelecom[key];
+      if (meta == null) continue;
+      meta.emergency = true;
+      if (telecomId == null || !meta.telecomReported || meta.goesOnToldToPhone) continue;
+      meta.goesOnToldToPhone = true;
+      unawaited(_goesOnWhenRefused(telecomId));
+    }
   }
 
   void _recomputeElsewhere() {
@@ -2001,7 +2020,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       final key = _callKey(slot.system.id, engineCallId);
       final meta = _callMeta.putIfAbsent(key, () => _CallMeta(systemId: slot.system.id, engineCallId: engineCallId));
       meta
-        ..emergency = emergency
+        ..emergency = meta.emergency || emergency
         ..extensionBeforeHelpLine = extension;
       final resolved = _resolvedParties[EmergencyNumbers.normalize(target)];
       if (resolved != null) meta.displayParty = resolved;
@@ -2010,7 +2029,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       if (existingTelecomCallId != null) {
         telecomId = existingTelecomCallId;
         _bindTelecomId(key, telecomId);
-        meta.telecomReported = true;
+        meta
+          ..telecomReported = true
+          ..goesOnToldToPhone = own;
         if (resolved != null) {
           unawaited(_safeUpdateTelecomCall(telecomId, resolved));
         }
@@ -2035,10 +2056,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
               hasVideo: false,
               serverId: slot.system.id,
               // Refused all the same, it stays a full call (#3162)
-              goesOnWhenRefused: own,
+              goesOnWhenRefused: own && refusesEmergencyNumbers,
             ),
           );
-          meta.telecomReported = true;
+          meta
+            ..telecomReported = true
+            ..goesOnToldToPhone = own;
+          // The server may have said meanwhile that it is an emergency call
+          _markServerEmergencies(slot);
         } on Object {
           // Telecom unavailable on desktop/test hosts; SIP call still runs.
         }
@@ -2279,6 +2304,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       final telecomId = _keyToTelecom[key];
       if (telecomId != null) {
         unawaited(_safeReportConnecting(telecomId));
+      }
+      // Whether it is an emergency call, when no event of it said so yet: the
+      // phone ends any other call that rings for two minutes (#3167)
+      if (refusesEmergencyNumbers && !meta.emergency && _ownCallBySipCallId(slot, snap) == null) {
+        unawaited(_refreshSlotOwnState(slot.system.id));
       }
     }
 
@@ -4379,6 +4409,10 @@ class _CallMeta {
   /// phone is (#2692): the phone's call system may take them for an emergency
   /// number and refuse it, and the call goes on then too.
   bool extensionBeforeHelpLine = false;
+
+  /// The phone's call system was told to leave the call alone
+  /// ([_goesOnWhenRefused]).
+  bool goesOnToldToPhone = false;
   bool telecomConnectingReported = false;
   bool endedFromTelecom = false;
   bool takenHere = false;

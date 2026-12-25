@@ -26,6 +26,8 @@
   emergency calls anymore because Belgium has help lines there (#2692).
 - Android app: an emergency call it places itself, on a device without a phone dialer or to another country's number,
   keeps its sound, its notification and running in the background when Android's call system refuses it (#3162).
+  It is not ended after two minutes of ringing either, also with a number only the server knows as an emergency number,
+  such as one with the prefix of an outside line (#3167).
 - After the server was away, one mail brings the hourly report of all the hours it missed, also after more than a day.
   Every call that ended is in exactly one hourly report, also one that a restart cut off (#2800).
 - Windows Firewall no longer asks for permission in the middle of the first call, in both desktop apps (#3111).
