@@ -2878,6 +2878,24 @@ class AppLocalizationsSv extends AppLocalizations {
   String get faxUnread => 'oläst';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Alla samtal går till $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Samtal vid upptaget går till $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Obesvarade samtal går till $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Stäng av';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: alla som ringer';
   }

@@ -5167,6 +5167,30 @@ abstract class AppLocalizations {
   /// **'unread'**
   String get faxUnread;
 
+  /// Product key forwarding.active_all
+  ///
+  /// In en, this message translates to:
+  /// **'All calls go to {number}'**
+  String forwardActiveAll(String number);
+
+  /// Product key forwarding.active_busy
+  ///
+  /// In en, this message translates to:
+  /// **'Calls while busy go to {number}'**
+  String forwardActiveBusy(String number);
+
+  /// Product key forwarding.active_no_answer
+  ///
+  /// In en, this message translates to:
+  /// **'Unanswered calls go to {number}'**
+  String forwardActiveNoAnswer(String number);
+
+  /// Product key forwarding.turn_off
+  ///
+  /// In en, this message translates to:
+  /// **'Switch off'**
+  String get forwardTurnOff;
+
   /// Product key forwarding.all_callers
   ///
   /// In en, this message translates to:

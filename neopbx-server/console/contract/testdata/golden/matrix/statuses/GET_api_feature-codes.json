@@ -69,6 +69,33 @@
      "data": {
       "items": [
        {
+        "code": "#21",
+        "emergency_clash": false,
+        "enabled": true,
+        "feature": "forward.all_off",
+        "id": "<id>",
+        "overlaps": "",
+        "updated_at": "<time>"
+       },
+       {
+        "code": "#61",
+        "emergency_clash": false,
+        "enabled": true,
+        "feature": "forward.no_answer_off",
+        "id": "<id>",
+        "overlaps": "",
+        "updated_at": "<time>"
+       },
+       {
+        "code": "#68",
+        "emergency_clash": false,
+        "enabled": true,
+        "feature": "forward.busy_off",
+        "id": "<id>",
+        "overlaps": "",
+        "updated_at": "<time>"
+       },
+       {
         "code": "*00*",
         "emergency_clash": false,
         "enabled": true,
@@ -91,6 +118,15 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "pickup",
+        "id": "<id>",
+        "overlaps": "",
+        "updated_at": "<time>"
+       },
+       {
+        "code": "*21*",
+        "emergency_clash": false,
+        "enabled": true,
+        "feature": "forward.all",
         "id": "<id>",
         "overlaps": "",
         "updated_at": "<time>"
@@ -186,6 +222,24 @@
         "updated_at": "<time>"
        },
        {
+        "code": "*61*",
+        "emergency_clash": false,
+        "enabled": true,
+        "feature": "forward.no_answer",
+        "id": "<id>",
+        "overlaps": "",
+        "updated_at": "<time>"
+       },
+       {
+        "code": "*68*",
+        "emergency_clash": false,
+        "enabled": true,
+        "feature": "forward.busy",
+        "id": "<id>",
+        "overlaps": "",
+        "updated_at": "<time>"
+       },
+       {
         "code": "*77*",
         "emergency_clash": false,
         "enabled": true,
@@ -249,9 +303,9 @@
         "updated_at": "<time>"
        }
       ],
-      "limit": 20,
+      "limit": 26,
       "offset": 0,
-      "total": 20
+      "total": 26
      },
      "success": true
     }

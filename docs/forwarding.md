@@ -113,6 +113,41 @@ the mobile hears a tone (2400 Hz) when it answers and takes the call with 1; any
 seconds of nothing, counts as not answered. That keeps a mobile's own voicemail out of the call.
 The tone becomes a spoken prompt once the prompt sets exist.
 
+### Call forwards
+
+A person has three call forwards that lie over the exceptions and the rules above and hold in every
+status until they are switched off (table `call_forwards`, #3187):
+
+| Case | Takes |
+|---|---|
+| `all` | every call, before the exceptions and the status |
+| `no_answer` | the calls nobody answers, in place of the status's no-answer rule for every caller; also those that find no device online, unless the status has a rule for that |
+| `busy` | the calls that find the extension busy or that it declines, in place of the busy rule |
+
+Each is on or off and keeps its number while it is off. The target is another extension or an
+outside number, typed as people dial it. `forwarding.ResolveForward` reads it as the extension would
+dial it: a number its barring, the block lists or the outbound rules do not let it call is refused
+(`forward_target_barred`), as are emergency numbers, also those of another country behind its code
+(`+43133`), help lines, the own number and every other number
+of the phone system (`forward_target_invalid`). The call then goes through the same checks again, as
+any forward does.
+
+A forward that cannot take a call (two people forward to each other, the caller may only call inside, a
+call limit, no line, a target that is gone) leaves it as without the forward: all calls take the
+exceptions and the status, unanswered and busy ones the status's rule. The log says why.
+
+With `all` on, the one the calls go to still reaches the person, by calling them or by transferring a call
+back: the devices ring. A call
+that may be the emergency service calling back rings them too, and an emergency number a phone dials
+is never read as a dial code, so a forward changes nothing about a 112 call. Ring groups and queues go
+on ringing the person's devices, as they do past the status rules.
+
+They are set by dial code (below), on the extension's forwarding page, with `PUT
+/api/extensions/{id}/forwarding/calls/{case}` and with `neopbx forwarding calls`. The web caller and the
+apps show each forward that is on with its number and switch it off with one tap. A change is
+published as `extension_forward_changed` on the bus and as `extension.forwarding` on the live socket,
+which names the extension and not the number.
+
 ### Exceptions
 
 Exceptions come before the status rules, in their order. One takes a call when its caller pattern
@@ -167,7 +202,7 @@ whatever the status says, except for a person who is on the emergency call. When
 extension now is on an emergency call of their own, only the devices of the person who made the first
 call ring (`engine.Call.CallBackDevices`); when none of them takes it, the busy rule follows.
 
-1. The exceptions, in order. The first that matches forwards the call (segment `forward`, result
+1. The call forward for all calls, when it is on. Then the exceptions, in order. The first that matches forwards the call (segment `forward`, result
    `exception`); with `rebound` the call comes back when nobody answers there.
 2. The status now (a temporary status that ended counts as its successor) and its profile.
 3. Busy: with `accept_multiple_calls` off and the extension on another call, the busy rule. A
@@ -180,7 +215,7 @@ call ring (`engine.Call.CallBackDevices`); when none of them takes it, the busy 
    take the no-answer rule at once.
 
 Each forward adds a segment `forward` for the extension that forwarded, with the condition as its
-result (`no_answer`, `busy`, `unregistered`, `exception`), and the target opens its own segments:
+result (`no_answer`, `busy`, `unregistered`, `exception`, `all`), and the target opens its own segments:
 `ring` for another extension, the trunk's `ring` and `talk` for an outside number.
 
 ### Forwards to the outside world
@@ -216,6 +251,9 @@ number and a number with the anonymous prefix are never dial codes.
 | `*33` | `status.custom_1` |
 | `*34` | `status.custom_2` |
 | `*35` | `status.dnd_toggle`: do not disturb on, or back to available |
+| `*21*`, `#21` | `forward.all`, `forward.all_off`: the call forward for all calls ([above](#call-forwards)) |
+| `*61*`, `#61` | `forward.no_answer`, `forward.no_answer_off`: the one for unanswered calls |
+| `*68*`, `#68` | `forward.busy`, `forward.busy_off`: the one for calls while busy |
 | `*20*` | `pickup`: call pickup, followed by an extension's number or alone ([presence.md](presence.md)); the engine runs it itself |
 | `*00*` | `park`: parks a call, followed by a slot's number or alone ([parking.md](parking.md)) |
 | `*10*` | `park.retrieve`: takes a parked call ([parking.md](parking.md)) |
@@ -228,6 +266,25 @@ number and a number with the anonymous prefix are never dial codes.
 | `*51*` | `officehours.open`: followed by a schedule's code, opens its office hours ([office-hours.md](office-hours.md)) |
 | `*52*` | `officehours.closed`: followed by a schedule's code, closes them |
 | `*53*` | `officehours.resume`: followed by a schedule's code, follows the schedule again |
+
+The codes that switch a call forward on take the number after them, and alone the number used last:
+`*21*0171 39200001` sends every call to that mobile, `#21` stops it. So does the on code with the own
+extension's number (`*21*201` from 201), for phones whose `#` key sends what was dialled. A person changes their own forwards
+this way and nobody else's: the engine refuses these codes to a call that was transferred or placed for
+somebody (P147a), and at a shared phone they act for who is logged in. The phone hears the number or that
+the forward is off, and without prompts a tone of one second: 1400 Hz for on, 900 Hz for off, 400 Hz for
+refused. The call log keeps the code without the number, which may be a help line's. The phone of an
+extension without a person (reception, a door, a meeting room) sends its calls to an extension only; an
+administrator sets an outside number in the console.
+
+Many networks use `*67*` for busy. NeoPBX does not, because `*67` before an emergency number calls the
+emergency services in every country. Installations where one of these codes was taken get theirs switched off
+under a spare code (migration 0137).
+
+A phone sends what its own dial plan lets through. The plan NeoPBX sets on a Grandstream DP755 passes
+these codes, but its `#` key also sends, so there the own number after `*21*` is the sure way to switch
+a forward off. When an admin gives a forward another code that starts with `#`, that plan does not pass it,
+and the forward is switched off in the console, the web caller or an app.
 
 Parking, hot desking, intercom and office hours resolve their codes in the engine's directory instead of a handler, because a phone also transfers calls to them; their own settings change the same rows.
 
@@ -277,6 +334,7 @@ dial-codes set`.
 | `PUT /api/extensions/{id}/status` | own extension; else status.edit or extension.edit in its department |
 | `GET /api/extensions/{id}/forwarding`, `.../forwarding/exceptions`, `.../status-schedule` | own extension; else status.edit, forwarding.edit, extension.view or extension.edit: whoever sets a status sees where the calls go with it |
 | `PATCH /api/extensions/{id}/forwarding`, `POST`, `PATCH`, `DELETE` of exceptions and schedule entries | own extension; else forwarding.edit or extension.edit in its department |
+| `PUT /api/extensions/{id}/forwarding/calls/{case}` | as the row above; body `enabled` and, when it changes, `number` |
 | `GET /api/extensions/{id}/forwarding/targets` | own extension; else forwarding.edit or extension.edit; the departments the account's directory shows, in multi-company mode the extension's |
 | `GET /api/feature-codes`, `GET /api/status-settings` | any signed-in account |
 | `PATCH /api/feature-codes/{id}`, `PATCH /api/status-settings` | server.config; a browser session needs a step-up first, an API token does not (#370) |
@@ -290,7 +348,7 @@ the header a change goes through.
 
 An extension the account may not see answers 404; one it sees but may not change answers 403. Every
 change writes an audit entry: `extension.status_changed`, `extension.forwarding_updated`,
-`extension.forward_exception_created`, `_updated`, `_deleted`,
+`extension.call_forward_changed`, `extension.forward_exception_created`, `_updated`, `_deleted`,
 `extension.status_schedule_created`, `_deleted`, `settings.feature_code_updated`,
 `settings.status_names_updated`. A change by dial code, in the voicemail menu, by schedule, office hours or expiry is written by the system
 with `by` in its details.
@@ -302,6 +360,7 @@ neopbx statuses mine
 neopbx statuses set 5 --status custom_1 --message "Back at 1 pm" --duration-seconds 3600
 neopbx forwarding get 5 --json
 neopbx forwarding set 5 --mobile-number "030 23125090" --mobile-confirm true
+neopbx forwarding calls 5 all --enabled true --number "0171 39200001"
 neopbx forwarding add-exception 5 --caller-pattern "+4940*" --destination '{"kind":"extension","id":"7"}'
 neopbx dial-codes set 3 --code "*78"
 ```
@@ -309,7 +368,7 @@ neopbx dial-codes set 3 --code "*78"
 ## The console
 
 - **Status and forwarding** (`/phone/status`, every signed-in account): the status with its message and end, the
-  form that sets a new one for a while, the rules per status (one tab each), my mobile, the names
+  form that sets a new one for a while, the call forwards, the rules per status (one tab each), my mobile, the names
   of the own statuses, the exceptions and the status schedule.
 - **Statuses** (`/supervisor/live/statuses`, presence.view): who is available, away or busy, filtered by status,
   every 15 seconds. An account with status.edit, forwarding.edit, extension.view or extension.edit opens an

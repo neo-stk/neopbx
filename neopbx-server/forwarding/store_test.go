@@ -323,10 +323,10 @@ func TestFeatureCodesAreDataAndStayUnique(t *testing.T) {
 		codes, err := f.s.FeatureCodes(f.ctx)
 		// The status codes, call pickup's (presence.md), parking's and hot
 		// desking's (parking.md, hot-desking.md), voicemail's (voicemail.md),
-		// listen-in's (supervisor.md), office hours', intercom's and the take
-		// code's (own-devices.md), by code. A fresh installation has no code that starts another (#395).
-		if err != nil || len(codes) != 20 || codes[2].Code != "*20*" || codes[2].Feature != engine.FeaturePickup ||
-			codes[3].Code != "*30" || codes[3].Feature != forwarding.FeatureAvailable {
+		// listen-in's (supervisor.md), office hours', intercom's, the take
+		// code's (own-devices.md) and the call forwards', by code. A fresh installation has no code that starts another (#395).
+		if err != nil || len(codes) != 26 || codes[5].Code != "*20*" || codes[5].Feature != engine.FeaturePickup ||
+			codes[7].Code != "*30" || codes[7].Feature != forwarding.FeatureAvailable {
 			t.Fatalf("codes %+v %v", codes, err)
 		}
 		rows, _ := forwarding.ListFeatureCodes(f.ctx, db)
@@ -335,7 +335,7 @@ func TestFeatureCodesAreDataAndStayUnique(t *testing.T) {
 				t.Errorf("%s %s overlaps %s on a fresh installation", r.Feature, r.Code, r.Overlaps)
 			}
 		}
-		row := rows[5] // *32, do not disturb
+		row := rows[9] // *32, do not disturb
 		for code, want := range map[string]error{"*31": forwarding.ErrFeatureCodeTaken, "*3": forwarding.ErrFeatureCodeInvalid,
 			"30": forwarding.ErrFeatureCodeInvalid, "*301": forwarding.ErrFeatureCodeInvalid, "*2": forwarding.ErrFeatureCodeInvalid,
 			"*20*": forwarding.ErrFeatureCodeTaken} {

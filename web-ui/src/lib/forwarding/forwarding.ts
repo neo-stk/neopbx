@@ -5,6 +5,7 @@
  */
 import type {
 	ExtensionStatus,
+	ForwardCase,
 	ForwardHours,
 	ForwardRules,
 	ForwardTarget,
@@ -21,6 +22,20 @@ export const STATUS_KEY: Record<StatusValue, string> = {
 	dnd: 'forwarding.status_dnd',
 	custom_1: 'forwarding.status_custom_1',
 	custom_2: 'forwarding.status_custom_2'
+};
+
+/** Which calls a call forward takes */
+export const CASE_KEY: Record<ForwardCase, string> = {
+	all: 'forwarding.calls_all',
+	no_answer: 'forwarding.when_no_answer',
+	busy: 'forwarding.when_busy'
+};
+
+/** The sentence that says where the calls of a forward that is on go */
+export const ACTIVE_KEY: Record<ForwardCase, string> = {
+	all: 'forwarding.active_all',
+	no_answer: 'forwarding.active_no_answer',
+	busy: 'forwarding.active_busy'
 };
 
 /** The tone of each status's mark */

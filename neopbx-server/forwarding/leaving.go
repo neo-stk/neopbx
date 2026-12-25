@@ -15,7 +15,7 @@ func init() { calling.RegisterPersonLeaving(personLeaving) }
 // personLeaving clears what a person who leaves an extension set up for
 // themselves, so it does not reach the next person's calls: their mobile
 // number and its ring, forwards and exceptions to their mobile or to an
-// outside number, their status and message, and their status schedule (it
+// outside number, their call forwards, their status and message, and their status schedule (it
 // is their working day). Forwards to places in the phone system (another
 // extension, a queue, a voicemail box) stay: they belong to the extension's
 // role.
@@ -31,6 +31,7 @@ func personLeaving(ctx context.Context, tx *store.Tx, extensionID int64, now tim
 		{`UPDATE status_profiles SET ring_mobile = 0, updated_at = ? WHERE extension_id = ?`, []any{at, extensionID}},
 		{`DELETE FROM status_forwards WHERE extension_id = ? AND target_kind IN (?, ?)`, []any{extensionID, KindExternal, KindMyMobile}},
 		{`DELETE FROM forward_exceptions WHERE extension_id = ? AND target_kind IN (?, ?)`, []any{extensionID, KindExternal, KindMyMobile}},
+		{`DELETE FROM call_forwards WHERE extension_id = ?`, []any{extensionID}},
 		{`DELETE FROM status_schedule WHERE extension_id = ?`, []any{extensionID}},
 	}
 	for _, st := range steps {
@@ -127,6 +128,37 @@ func companyMove(ctx context.Context, tx *store.Tx, extension, department int64,
 		left.Left = append(left.Left, calling.LeftMembership{Kind: "forward_exception", ID: idText(e.id), Name: e.name,
 			Details: map[string]any{"caller_pattern": e.caller, "did": e.did, "days": e.days, "from_time": e.fromTime,
 				"to_time": e.toTime, "hours_when": e.when, "target_kind": e.kind, "target_id": e.to}})
+	}
+	// The call forwards (#3187) to an extension that stays behind
+	var gone []string
+	if rows, err = tx.Query(ctx, `SELECT forward_case, target_id FROM call_forwards WHERE extension_id = ? AND target_kind = ? ORDER BY forward_case`,
+		extension, calling.KindExtension); err != nil {
+		return calling.CompanyLeft{}, err
+	}
+	targets := map[string]string{}
+	for rows.Next() {
+		var name, id string
+		if err := rows.Scan(&name, &id); err != nil {
+			rows.Close()
+			return calling.CompanyLeft{}, err
+		}
+		gone, targets[name] = append(gone, name), id
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return calling.CompanyLeft{}, err
+	}
+	for _, name := range gone {
+		if away, err := elsewhere(calling.KindExtension, targets[name]); err != nil {
+			return calling.CompanyLeft{}, err
+		} else if !away {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM call_forwards WHERE extension_id = ? AND forward_case = ?`, extension, name); err != nil {
+			return calling.CompanyLeft{}, err
+		}
+		left.Left = append(left.Left, calling.LeftMembership{Kind: "call_forward", Name: name,
+			Details: map[string]any{"case": name, "target_kind": calling.KindExtension, "target_id": targets[name]}})
 	}
 	return left, nil
 }

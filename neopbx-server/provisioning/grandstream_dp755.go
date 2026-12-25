@@ -89,7 +89,9 @@ var dp755AccountReset = [][8]int{
 }
 
 // dp755ResetValues are the values: no other server or proxy, the
-// template's dial plan without a prefix. The two incoming checks, Accept
+// template's dial plan without a prefix, with the codes of the call forwards
+// (#3187): *21* alone, and #21, #61 and #68, which switch them off. #31 stays
+// out: it starts a code that hides the number. The two incoming checks, Accept
 // Incoming SIP from Proxy Only and Check SIP User ID for Incoming INVITE,
 // stay off, Grandstream's defaults, which no other Grandstream file
 // NeoPBX writes changes: read literally, the guide rejects a call whose
@@ -98,7 +100,7 @@ var dp755AccountReset = [][8]int{
 // Authenticate Incoming INVITE stays off, its template default: on, the
 // handset would challenge NeoPBX's own INVITEs, which Asterisk does not
 // answer for a call to a device.
-var dp755ResetValues = [8]string{"", "", "", "", `{ x+ | \+x+ | *x+ | *xx*x+ }`, "0", "0", "0"}
+var dp755ResetValues = [8]string{"", "", "", "", `{ x+ | \+x+ | *x+ | *xx*x+ | *xx* | #[26]1 | #68 }`, "0", "0", "0"}
 
 // dp755RingingMode is account 1's Ringing Mode: 1 to 10 ring one handset,
 // 103 rings every handset the account is assigned to (none here).

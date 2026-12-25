@@ -4201,6 +4201,37 @@
   "@faxUnread": {
     "description": "Product key caller.fax.unread"
   },
+  "forwardActiveAll": "All calls go to {number}",
+  "@forwardActiveAll": {
+    "description": "Product key forwarding.active_all",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "forwardActiveBusy": "Calls while busy go to {number}",
+  "@forwardActiveBusy": {
+    "description": "Product key forwarding.active_busy",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "forwardActiveNoAnswer": "Unanswered calls go to {number}",
+  "@forwardActiveNoAnswer": {
+    "description": "Product key forwarding.active_no_answer",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "forwardTurnOff": "Switch off",
+  "@forwardTurnOff": {
+    "description": "Product key forwarding.turn_off"
+  },
   "forwardingAllCallers": "{when}: all callers",
   "@forwardingAllCallers": {
     "description": "Product key forwarding.all_callers",

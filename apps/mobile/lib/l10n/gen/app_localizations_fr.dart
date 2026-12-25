@@ -2893,6 +2893,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String get faxUnread => 'non lu';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Tous les appels vont au $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Les appels pendant une communication vont au $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Les appels sans réponse vont au $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Désactiver';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when : tous les appelants';
   }

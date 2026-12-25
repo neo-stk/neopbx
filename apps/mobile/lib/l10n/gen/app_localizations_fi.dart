@@ -2878,6 +2878,24 @@ class AppLocalizationsFi extends AppLocalizations {
   String get faxUnread => 'lukematon';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Kaikki puhelut menevät numeroon $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Puhelut varattuna menevät numeroon $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Vastaamattomat puhelut menevät numeroon $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Kytke pois';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: kaikki soittajat';
   }

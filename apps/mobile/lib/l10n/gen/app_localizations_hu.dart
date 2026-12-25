@@ -2882,6 +2882,24 @@ class AppLocalizationsHu extends AppLocalizations {
   String get faxUnread => 'olvasatlan';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Minden hívás ide megy: $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Foglaltság esetén a hívások ide mennek: $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'A nem fogadott hívások ide mennek: $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Kikapcsolás';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: minden hívó';
   }

@@ -147,6 +147,11 @@ func (r *ringer) Enter(c *engine.Call) {
 	if routing, err := c.Routing(); err == nil && routing != nil {
 		plan = routing.Plan
 	}
+	if t, on := r.st.forward(CaseAll); on && !r.rebounded && !callBack && !r.isCaller(c, t) {
+		if r.callForward(c, t, CaseAll, "") {
+			return
+		}
+	}
 	for _, x := range r.st.Exceptions {
 		if !r.rebounded && !callBack && x.matches(plan, number, rec.DID) && x.Hours.Holds(state, known, local) {
 			if x.Rebound {
@@ -185,6 +190,17 @@ func (r *ringer) Enter(c *engine.Call) {
 		r.timeout = r.ringFor
 	}
 	r.ring(c)
+}
+
+// isCaller reports whether a call comes from the one it would be forwarded to,
+// or was transferred by them: the person who takes the calls still reaches the
+// one who forwards them.
+func (r *ringer) isCaller(c *engine.Call, t Target) bool {
+	from := c.Record().From
+	if t.Kind == KindExternal {
+		return r.caller == External && from.Number == t.ID
+	}
+	return r.caller == Internal && from.ExtensionID == t.ID || c.TransferredBy() == t.ID
 }
 
 // callsBackSomebodyElse reports whether the call may be the emergency service
@@ -524,6 +540,12 @@ func (r *ringer) apply(c *engine.Call, cond Condition, closing string) {
 		c.GiveUp(outcome, cause)
 		return
 	}
+	if over, on := r.st.over(r.prof, cond, r.caller); on {
+		if r.callForward(c, over, string(cond), closing) {
+			return
+		}
+		closing = "" // the refused forward ended the ringing's segment
+	}
 	t := r.prof.Forward.For(cond).For(r.caller)
 	if t == nil {
 		c.GiveUp(outcome, cause)
@@ -540,24 +562,56 @@ func (r *ringer) apply(c *engine.Call, cond Condition, closing string) {
 	r.forward(c, *t, string(cond), closing, outcome)
 }
 
+// callForward sends the call where one of the person's call forwards says and
+// reports whether it went. Where it cannot go (the call was there before or was
+// forwarded too often, the target is gone or in another company, the caller or
+// the person may not call it, a call limit, no line) it goes on here as
+// without the forward, so nobody hears silence for a forward they know nothing
+// of.
+func (r *ringer) callForward(c *engine.Call, t Target, reason, closing string) bool {
+	if t.Kind == KindExternal {
+		d, why := decideOutside(c, r.ext, t.ID)
+		if why == "" {
+			why = c.OutsideRefusal(r.ext, d)
+		}
+		if why != "" {
+			c.AddSegment(engine.SegmentForward, r.ext.ID, closing, "failed")
+			c.Logger().Warn("a call forward is refused, the call goes on without it", "extension", r.ext.ID, "case", reason, "reason", why)
+			return false
+		}
+	}
+	if !r.send(c, t, reason, closing) {
+		c.Logger().Warn("a call forward is refused, the call goes on without it", "extension", r.ext.ID, "case", reason)
+		return false
+	}
+	return true
+}
+
 // forward sends the call to a target, unless the call was there before or
 // was forwarded too often; then it ends with outcome.
 func (r *ringer) forward(c *engine.Call, t Target, reason, closing string, outcome engine.Outcome) {
+	if !r.send(c, t, reason, closing) {
+		_, cause := outcomeOf(Condition(reason))
+		c.GiveUp(outcome, cause)
+	}
+}
+
+// send is forward without an end: it reports false when the call cannot go to
+// the target, and leaves it here.
+func (r *ringer) send(c *engine.Call, t Target, reason, closing string) bool {
 	ref := engine.Ref{Kind: engine.DestinationKind(t.Kind), ID: t.ID}
 	if t.Kind == KindMyMobile {
 		ref.ID = r.ext.ID
 	}
-	_, cause := outcomeOf(Condition(reason))
 	if t.Kind == KindBusy {
 		c.AddSegment(engine.SegmentForward, r.ext.ID, closing, reason)
 		c.End(engine.OutcomeBusy, engine.EndedBySystem, asterisk.CauseBusy)
-		return
+		return true
 	}
 	if why := c.Forward(r.self, ref); why != "" {
 		c.AddSegment(engine.SegmentForward, r.ext.ID, closing, why)
 		c.Logger().Info("forward refused", "extension", r.ext.ID, "to", ref, "reason", why)
-		c.GiveUp(outcome, cause)
-		return
+		return false
 	}
 	prev := c.Value(keyForwardedBy)
 	c.SetValue(keyForwardedBy, r.ext)
@@ -566,11 +620,11 @@ func (r *ringer) forward(c *engine.Call, t Target, reason, closing string, outco
 		c.SetValue(keyForwardedBy, prev)
 		c.Logger().Warn("forward target does not resolve", "extension", r.ext.ID, "to", ref, "err", err)
 		c.AddSegment(engine.SegmentForward, r.ext.ID, closing, "failed")
-		c.GiveUp(outcome, cause)
-		return
+		return false
 	}
 	c.AddSegment(engine.SegmentForward, r.ext.ID, closing, reason)
 	c.Enter(app)
+	return true
 }
 
 // matches reports whether an exception takes a call from a caller (an

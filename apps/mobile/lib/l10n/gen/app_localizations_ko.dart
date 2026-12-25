@@ -2832,6 +2832,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get faxUnread => '읽지 않음';
 
   @override
+  String forwardActiveAll(String number) {
+    return '모든 통화가 $number(으)로 갑니다';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return '통화 중일 때 통화가 $number(으)로 갑니다';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return '받지 않은 통화가 $number(으)로 갑니다';
+  }
+
+  @override
+  String get forwardTurnOff => '끄기';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: 모든 발신자';
   }

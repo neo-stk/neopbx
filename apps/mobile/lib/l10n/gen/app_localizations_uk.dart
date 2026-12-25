@@ -2877,6 +2877,24 @@ class AppLocalizationsUk extends AppLocalizations {
   String get faxUnread => 'непрочитаний';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Усі дзвінки йдуть на $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Дзвінки, коли зайнято, йдуть на $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Дзвінки без відповіді йдуть на $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Вимкнути';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: усі абоненти';
   }

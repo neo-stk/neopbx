@@ -2877,6 +2877,24 @@ class AppLocalizationsId extends AppLocalizations {
   String get faxUnread => 'belum dibaca';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Semua panggilan ke $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Panggilan saat sibuk ke $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Panggilan tak terjawab ke $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Matikan';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: semua penelepon';
   }

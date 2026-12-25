@@ -192,6 +192,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	groups.Register(dests)
 	dialCodes := engine.NewDialCodes(statuses)
 	forwarding.RegisterFeatures(dialCodes, statuses, statuses.SetStatusByCode)
+	forwarding.RegisterForwardCodes(dialCodes, feats.speak, statuses.SetForwardByCode)
 	// Listen, whisper and barge by dial code (docs/supervisor.md).
 	sup.Monitor.RegisterFeatures(dialCodes)
 	// IVR menus are a destination kind of their own. Their prompts play

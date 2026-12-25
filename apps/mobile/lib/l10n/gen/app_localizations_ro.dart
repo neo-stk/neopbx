@@ -2882,6 +2882,24 @@ class AppLocalizationsRo extends AppLocalizations {
   String get faxUnread => 'necitit';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Toate apelurile merg la $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Apelurile când e ocupat merg la $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Apelurile fără răspuns merg la $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Oprește';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: toți apelanții';
   }

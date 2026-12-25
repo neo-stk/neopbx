@@ -183,6 +183,16 @@ func (c *Call) AddSegment(kind, userID, closing, result string) {
 // CloseSegment ends the open segment with a result.
 func (c *Call) CloseSegment(result string) { c.closeSegment(result) }
 
+// OutsideRefusal says why an outside call for u over the lines of d would not
+// be placed now: a call limit of u, or no line of d that can take it; "" when it
+// would. It counts nothing.
+func (c *Call) OutsideRefusal(u Extension, d Decision) string {
+	if why := c.outsideRefusal(u, d.Number, nil); why != "" {
+		return why
+	}
+	return c.noUsableTrunk(d, nil)
+}
+
 // NewForwardDial returns the application that places a forwarded call to
 // an outside number: the trunks of the decision in order, with failover,
 // as a dialled call would. It never makes an emergency call.

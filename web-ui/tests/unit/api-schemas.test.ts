@@ -1009,6 +1009,8 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'ForwardTarget',
 		'ForwardRule',
 		'ForwardRules',
+		'CallForward',
+		'CallForwards',
 		'StatusProfile',
 		'HoursStatuses',
 		'Forwarding',

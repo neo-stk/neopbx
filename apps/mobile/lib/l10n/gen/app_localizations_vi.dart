@@ -2872,6 +2872,24 @@ class AppLocalizationsVi extends AppLocalizations {
   String get faxUnread => 'chưa đọc';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Tất cả cuộc gọi đến $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Cuộc gọi khi bận đến $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Cuộc gọi không trả lời đến $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Tắt';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: tất cả người gọi';
   }

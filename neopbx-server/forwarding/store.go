@@ -64,7 +64,7 @@ func init() {
 var Refusals = []*calling.Problem{
 	ErrStatusInvalid, ErrMessageInvalid, ErrUntilInvalid, ErrTargetInvalid, ErrProfileInvalid, ErrHoursInvalid,
 	ErrExceptionNotFound, ErrScheduleNotFound, ErrFeatureCodeInvalid, ErrFeatureCodeTaken, ErrFeatureCodeMissing,
-	ErrNoExtension, ErrNoOfficeHours,
+	ErrNoExtension, ErrNoOfficeHours, ErrForwardCase, ErrForwardNumber, ErrTargetBarred,
 }
 
 // The settings keys of the system-wide names of the two custom statuses.
@@ -295,6 +295,9 @@ func readStates(ctx context.Context, q store.Querier) (map[string]State, error) 
 			st.Profiles[p.Status] = p
 		}
 		out[st.ExtensionID] = st
+	}
+	if err := readForwards(ctx, q, get, func(st State) { out[st.ExtensionID] = st }); err != nil {
+		return nil, err
 	}
 	exc, err := readExceptions(ctx, q, 0)
 	if err != nil {
@@ -777,6 +780,9 @@ type Forwarding struct {
 	// HasOfficeHours says whether it has office hours of its own.
 	OfficeHours    HoursStatuses `json:"office_hours"`
 	HasOfficeHours bool          `json:"has_office_hours"`
+	// Forwards are the person's call forwards, changed one by one
+	// (SetForward) and not part of the settings' version.
+	Forwards CallForwards `json:"forwards"`
 	// UpdatedAt is the settings' version for If-Match: when they were
 	// last saved, the extension's creation before the first save (#890).
 	UpdatedAt httpx.Time `json:"updated_at"`
@@ -805,6 +811,9 @@ func GetForwarding(ctx context.Context, q store.Querier, extensionID int64) (For
 		return f, err
 	}
 	f.HasOfficeHours = hours != 0
+	if f.Forwards, err = getForwards(ctx, q, extensionID); err != nil {
+		return f, err
+	}
 	saved, err := readProfiles(ctx, q, extensionID)
 	if err != nil {
 		return f, err
@@ -994,7 +1003,7 @@ func normalNumber(ctx context.Context, q store.Querier, n string) (string, error
 	if err != nil {
 		return "", err
 	}
-	if _, ok := plan.Emergency(plan.Format(e, numbering.FormatNational)); ok {
+	if _, ok := plan.Emergency(plan.Format(e, numbering.FormatNational)); ok || numbering.EmergencyAbroad(e) {
 		return "", ErrTargetEmergency
 	}
 	if calling.IsHelpLine(ctx, q, e) {

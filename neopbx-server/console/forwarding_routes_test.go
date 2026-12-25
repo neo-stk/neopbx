@@ -128,7 +128,7 @@ func TestStatusAndForwardingRoutesFollowOwnershipAndDepartments(t *testing.T) {
 		codes := u.do("GET", "/api/feature-codes", nil).want(t, 200, "codes").items()
 		// The status codes, pickup, the parking and hot desking codes,
 		// voicemail's, listen-in's, office hours', intercom's and the take code's
-		if len(codes) != 20 {
+		if len(codes) != 26 {
 			t.Fatalf("codes %v", codes)
 		}
 		id := codes[4].(map[string]any)["id"].(string) // *31
@@ -269,5 +269,59 @@ func TestAForwardNamesOnlyPeopleAndMailboxesTheAccountSees(t *testing.T) {
 		// Published, Support is in everyone's directory
 		owner.do("PATCH", "/api/departments/"+support, map[string]any{"published": true}).want(t, 200, "publish Support")
 		u.do("POST", forwarding+"/exceptions", map[string]any{"destination": to("extension", far)}).want(t, 201, "a person of a published department")
+	})
+}
+
+// A person sets their call forwards (#3187) as they would dial the number; an
+// emergency number, a help line, their own number and a wrong case are
+// refused, and a forward switched off keeps its number. Whoever may not change
+// the extension's rules may not set them either.
+func TestCallForwardRoutes(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales := s.department(owner, "Sales")
+		uma := s.addUser(owner, "uma", sales, "user")
+		s.addUser(owner, "rita", sales, "receptionist")
+		trunk := owner.do("POST", "/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+			"settings": map[string]any{"mode": "address", "host": "192.0.2.10", "caller_id_mode": "pai"}}).
+			want(t, 201, "trunk").data()["id"].(string)
+		owner.do("POST", "/api/outbound-rules", map[string]any{"name": "All", "trunk_ids": []string{trunk}}).want(t, 201, "rule")
+		mine := owner.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Uma", "department_id": sales, "account_id": uma}).
+			want(t, 201, "extension of uma").data()["id"].(string)
+		owner.do("POST", "/api/extensions", map[string]any{"number": "302", "name": "Desk", "department_id": sales}).want(t, 201, "second extension")
+		u, r := s.login("uma", "uma-password", "192.0.2.184"), s.login("rita", "rita-password", "192.0.2.185")
+		path := "/api/extensions/" + mine + "/forwarding/calls/"
+		forward := func(a map[string]any, name string) map[string]any {
+			return a["forwards"].(map[string]any)[name].(map[string]any)
+		}
+		if a := u.do("PUT", path+"all", map[string]any{"enabled": true}); a.status != 400 || a.code() != "forward_number_missing" {
+			t.Errorf("on without a number: %d %s", a.status, a.raw)
+		}
+		got := forward(u.do("PUT", path+"all", map[string]any{"enabled": true, "number": "0171 39200001"}).want(t, 200, "all calls").data(), "all")
+		if got["enabled"] != true || got["number"] != "+4917139200001" || got["kind"] != "external_number" {
+			t.Errorf("all calls %v", got)
+		}
+		if got = forward(u.do("PUT", path+"busy", map[string]any{"enabled": true, "number": "302"}).want(t, 200, "busy").data(), "busy"); got["number"] != "302" || got["kind"] != "extension" {
+			t.Errorf("busy %v", got)
+		}
+		if got = forward(u.do("PUT", path+"all", map[string]any{"enabled": false}).want(t, 200, "off").data(), "all"); got["enabled"] != false || got["number"] != "+4917139200001" {
+			t.Errorf("off %v", got)
+		}
+		for number, code := range map[string]string{"112": "forward_target_emergency", "0800 1110111": "forward_target_help_line", "301": "forward_target_invalid", "999": "forward_target_invalid"} {
+			if a := u.do("PUT", path+"all", map[string]any{"enabled": true, "number": number}); a.status != 400 || a.code() != code {
+				t.Errorf("%s: %d %s", number, a.status, a.raw)
+			}
+		}
+		if a := u.do("PUT", path+"never", map[string]any{"enabled": false}); a.status != 404 || a.code() != "forward_case_not_found" {
+			t.Errorf("a wrong case: %d %s", a.status, a.raw)
+		}
+		if a := r.do("PUT", path+"all", map[string]any{"enabled": false}); a.status != 403 {
+			t.Errorf("a receptionist: %d %s", a.status, a.raw)
+		}
+		owner.do("PATCH", "/api/extensions/"+mine, map[string]any{"outbound_calls": "internal"}).want(t, 200, "bar outside calls")
+		if a := u.do("PUT", path+"all", map[string]any{"enabled": true, "number": "0171 39200002"}); a.status != 400 || a.code() != "forward_target_barred" {
+			t.Errorf("a barred number: %d %s", a.status, a.raw)
+		}
 	})
 }

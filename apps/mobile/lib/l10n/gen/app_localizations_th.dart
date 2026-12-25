@@ -2857,6 +2857,24 @@ class AppLocalizationsTh extends AppLocalizations {
   String get faxUnread => 'ยังไม่อ่าน';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'ทุกสายไปที่ $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'สายขณะไม่ว่างไปที่ $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'สายที่ไม่ได้รับไปที่ $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'ปิด';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: ผู้โทรทั้งหมด';
   }

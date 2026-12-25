@@ -19,8 +19,10 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -29,6 +31,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/doors"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
@@ -54,6 +57,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	r.Put("/api/extensions/{id}/status", h.setStatus, d.RequireAuth)
 	r.Get("/api/extensions/{id}/forwarding", h.getForwarding, d.RequireAuth)
 	r.Patch("/api/extensions/{id}/forwarding", h.updateForwarding, d.RequireAuth)
+	r.Put("/api/extensions/{id}/forwarding/calls/{case}", h.setForward, d.RequireAuth)
 	r.Get("/api/extensions/{id}/forwarding/exceptions", h.listExceptions, d.RequireAuth)
 	r.Post("/api/extensions/{id}/forwarding/exceptions", h.createException, d.RequireAuth)
 	r.Patch("/api/extensions/{id}/forwarding/exceptions/{exception_id}", h.updateException, d.RequireAuth)
@@ -414,6 +418,88 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, f)
+}
+
+// setForward switches one of the extension's call forwards (#3187) on or off,
+// as its dial codes do. The number is read as the extension would dial it;
+// without one the forward keeps the number it had.
+func (h *handlers) setForward(w http.ResponseWriter, r *http.Request) {
+	x, ok := h.extension(w, r, writeForwarding)
+	if !ok {
+		return
+	}
+	name := r.PathValue("case")
+	if !slices.Contains(forwarding.Cases, name) {
+		fail(w, r, "", forwarding.ErrForwardCase)
+		return
+	}
+	var in struct {
+		Enabled *bool   `json:"enabled"`
+		Number  *string `json:"number"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	if in.Enabled == nil {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.enabled_missing", "enabled_missing")
+		return
+	}
+	var target forwarding.Target
+	if in.Number != nil && strings.TrimSpace(*in.Number) != "" {
+		var err error
+		if target, err = h.forwardTarget(r.Context(), x, *in.Number); err != nil {
+			fail(w, r, "forward number", err)
+			return
+		}
+	}
+	if !h.write(w, r, "set call forward", func(tx *store.Tx) error {
+		if target.Kind == calling.KindExtension {
+			if err := CheckPlaces(h.d, r, tx, x, nil, []forwarding.Target{target}); err != nil {
+				return err
+			}
+		}
+		f, err := h.s.SetForward(r.Context(), tx, x.ID, name, *in.Enabled, target)
+		if err != nil {
+			return err
+		}
+		return audit(r, tx, forwarding.ForwardAudit(x.ID, x.DepartmentID, name, f, nil))
+	}) {
+		return
+	}
+	h.s.PublishForward(x.ID, x.DepartmentID, "api")
+	f, err := forwarding.GetForwarding(r.Context(), h.d.Store, x.ID)
+	if err != nil {
+		fail(w, r, "read", err)
+		return
+	}
+	kit.OK(w, r, f)
+}
+
+// forwardTarget reads the number of a call forward as the extension dials it,
+// with the settings as they are now.
+func (h *handlers) forwardTarget(ctx context.Context, x calling.Extension, number string) (forwarding.Target, error) {
+	if h.d.Calling == nil {
+		return forwarding.Target{}, forwarding.ErrTargetInvalid
+	}
+	dir, err := h.d.Calling.Directory().Fresh(ctx)
+	if err != nil {
+		return forwarding.Target{}, err
+	}
+	routing, err := dir.Routing(ctx)
+	if err == nil {
+		routing, err = bridges.AddTo(ctx, h.d.Store, routing)
+	}
+	if err != nil {
+		return forwarding.Target{}, err
+	}
+	from, err := dir.Extension(ctx, idText(x.ID))
+	if err != nil {
+		// A switched-off extension calls nobody, and its forwards wait
+		// until it is on
+		from = engine.Extension{ID: idText(x.ID), Number: x.Number, Name: x.Name, DepartmentID: idText(x.DepartmentID),
+			OutboundCallerID: x.OutboundCallerID, EmergencyCallerID: x.EmergencyCallerID, OutboundCalls: x.OutboundCalls}
+	}
+	return forwarding.ResolveForward(ctx, dir, routing, from, engine.Device{}, number)
 }
 
 // write runs a change and its audit entry in one transaction and empties

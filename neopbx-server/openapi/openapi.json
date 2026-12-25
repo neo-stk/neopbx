@@ -28931,6 +28931,112 @@
         }
       }
     },
+    "/api/extensions/{id}/forwarding/calls/{case}": {
+      "put": {
+        "operationId": "setCallForward",
+        "tags": [
+          "statuses"
+        ],
+        "summary": "Switch a call forward on or off",
+        "description": "A call forward lies over the forwarding exceptions and the status rules and holds in every status until it is switched off: all sends every call on, no_answer and busy take the place of the status's rule for that. The number is read as the extension dials it, an extension's or an outside number; without it the forward keeps the one it had. Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. Its dial codes do the same (forward.all and the others of GET /api/feature-codes). Codes: enabled_missing, forward_number_missing, forward_target_invalid, forward_target_barred, forward_target_emergency, forward_target_help_line; 404 forward_case_not_found. While a door that lists the extension lets an outside number open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The extension's id."
+          },
+          {
+            "name": "case",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "no_answer",
+                "busy"
+              ]
+            },
+            "description": "Which calls: all, the ones nobody answers, or the ones while the extension is busy."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "number": {
+                    "type": "string",
+                    "description": "Where the calls go, as people dial it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Forwarding"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/extensions/{id}/forwarding/exceptions": {
       "get": {
         "operationId": "listForwardExceptions",
@@ -84890,6 +84996,54 @@
         },
         "unevaluatedProperties": false
       },
+      "CallForward": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "number",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "number": {
+            "type": "string",
+            "description": "The extension's number or the outside number in E.164; empty when none was ever set. It stays while the forward is off."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "",
+              "extension",
+              "external_number"
+            ]
+          }
+        },
+        "description": "One call forward of an extension."
+      },
+      "CallForwards": {
+        "type": "object",
+        "required": [
+          "all",
+          "no_answer",
+          "busy"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/CallForward"
+          },
+          "no_answer": {
+            "$ref": "#/components/schemas/CallForward"
+          },
+          "busy": {
+            "$ref": "#/components/schemas/CallForward"
+          }
+        },
+        "description": "The call forwards of an extension, which hold in every status."
+      },
       "Forwarding": {
         "type": "object",
         "required": [
@@ -84901,6 +85055,7 @@
           "profiles",
           "office_hours",
           "has_office_hours",
+          "forwards",
           "updated_at"
         ],
         "additionalProperties": false,
@@ -84938,6 +85093,9 @@
           },
           "office_hours": {
             "$ref": "#/components/schemas/HoursStatuses"
+          },
+          "forwards": {
+            "$ref": "#/components/schemas/CallForwards"
           },
           "has_office_hours": {
             "type": "boolean",
