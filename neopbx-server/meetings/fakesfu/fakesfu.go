@@ -58,6 +58,8 @@ type SFU struct {
 	rules   []map[string]any
 	Created []string
 	busDown bool
+	// OnEgress runs before the answer to the start of a recording
+	OnEgress func()
 	// SIP is a TCP listener in LiveKit SIP's place: the meetings service
 	// checks its SIP port (SIPPort) before it offers dial-in
 	SIP net.Listener
@@ -262,7 +264,13 @@ func (f *SFU) serve(w http.ResponseWriter, r *http.Request) {
 		answer(map[string]any{})
 	case "StartRoomCompositeEgress":
 		f.egress++
-		answer(map[string]any{"egress_id": fmt.Sprintf("EG_%d", f.egress)})
+		id := fmt.Sprintf("EG_%d", f.egress)
+		if hook := f.OnEgress; hook != nil {
+			f.mu.Unlock()
+			hook()
+			f.mu.Lock()
+		}
+		answer(map[string]any{"egress_id": id})
 	case "StopEgress":
 		answer(map[string]any{})
 	case "ListSIPInboundTrunk":

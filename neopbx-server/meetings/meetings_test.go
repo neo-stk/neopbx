@@ -946,3 +946,91 @@ func TestARecordingTheEgressLeftBehindFailsAndFreesTheMeeting(t *testing.T) {
 		t.Fatalf("expired %d %v", n, err)
 	}
 }
+
+// However many ask at once, one recording of a meeting runs.
+func TestTwoStartsAtOnceMakeOneRecording(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	m := w.instant(anna, Input{})
+	w.join(m, "Anna", &anna, "")
+	m, _ = Get(w.ctx, w.db, m.id)
+	const starts = 8
+	errs := make(chan error, starts)
+	begin := make(chan struct{})
+	for range starts {
+		go func() {
+			<-begin
+			_, err := w.svc.StartRecording(w.ctx, m, actor(anna), "Anna")
+			errs <- err
+		}()
+	}
+	close(begin)
+	started := 0
+	for range starts {
+		if err := <-errs; err == nil {
+			started++
+		} else if !errors.Is(err, ErrRecordingRunning) {
+			t.Error(err)
+		}
+	}
+	if n := len(w.sfu.Calls("StartRoomCompositeEgress")); started != 1 || n != 1 {
+		t.Errorf("%d starts were taken and %d recordings run", started, n)
+	}
+}
+
+// One stop ends every recording of the meeting that runs.
+func TestStopEndsEveryRunningRecording(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	m := w.instant(anna, Input{})
+	w.join(m, "Anna", &anna, "")
+	m, _ = Get(w.ctx, w.db, m.id)
+	for i := range 2 {
+		r, err := w.svc.StartRecording(w.ctx, m, actor(anna), "Anna")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			// Out of the way of the second start
+			if _, err := w.db.Exec(w.ctx, `UPDATE meeting_recordings SET state = 'done' WHERE id = ?`, r.id); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if _, err := w.db.Exec(w.ctx, `UPDATE meeting_recordings SET state = 'recording'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.svc.StopRecording(w.ctx, m, actor(anna)); err != nil {
+		t.Fatal(err)
+	}
+	if n, logged := len(w.sfu.Calls("StopEgress")), w.audit("meeting.recording_stopped"); n != 2 || logged != 2 {
+		t.Errorf("%d of 2 recordings were stopped, %d logged", n, logged)
+	}
+}
+
+// A stop also ends a recording that the egress has not answered for yet, whose
+// id the server does not know, and that of somebody who asked and left.
+func TestStopEndsARecordingThatIsStarting(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	m := w.instant(anna, Input{})
+	w.join(m, "Anna", &anna, "")
+	m, _ = Get(w.ctx, w.db, m.id)
+	asking, leave := context.WithCancel(w.ctx)
+	w.sfu.OnEgress = func() {
+		if err := w.svc.StopRecording(w.ctx, m, actor(anna)); err != nil {
+			t.Error(err)
+		}
+		leave()
+	}
+	r, err := w.svc.StartRecording(asking, m, actor(anna), "Anna")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls := w.sfu.Calls("StopEgress"); len(calls) != 1 || calls[0].Body["egress_id"] != "EG_1" {
+		t.Errorf("the egress was told to stop: %+v", calls)
+	}
+	if got, err := GetRecording(w.ctx, w.db, r.id); err != nil || got.egressID != "EG_1" || got.EndedAt.IsZero() {
+		t.Errorf("the recording: %+v %v", got, err)
+	}
+}
