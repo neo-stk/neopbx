@@ -573,6 +573,8 @@
     "emergency_check_rate_limited": "You have checked many numbers in a short time. Wait a minute and try again.",
     "emergency_line_hides_caller_id": "This line sends its own account in From and the caller ID in no other header, so the emergency service would not see the emergency caller ID. Choose another emergency line, or on a line you set up yourself set “Caller ID in” to P-Asserted-Identity.",
     "emergency_not_addable": "Call an emergency number on its own. You can merge the two calls afterwards.",
+    "emergency_location_transport": "This line runs over UDP, and an emergency call with a location is too large for one UDP packet: networks drop the parts, and the call would not get through. Set the line to TCP or TLS first.",
+    "emergency_place_invalid": "This part of the place does not check: {field}. A street address needs a city and a country, in the United States also the state in two letters and the ZIP code.",
     "emergency_ring_invalid": "The ring time per line is 15 to 120 seconds.",
     "endpoint_invalid": "An endpoint is no https URL.",
     "enrolment_invalid": "This setup code does not work. Show a new one in your account and scan it again.",

@@ -22,3 +22,7 @@ CREATE TABLE emergency_device_places (
     location TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+-- Whether a line sends the caller's location with an emergency call: 0 or 1,
+-- off until somebody turns it on, since not every provider takes one.
+ALTER TABLE trunks ADD COLUMN emergency_location INTEGER NOT NULL DEFAULT 0;

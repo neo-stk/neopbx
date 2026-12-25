@@ -23428,6 +23428,10 @@
                       { "type": "null" }
                     ]
                   },
+                  "emergency_location": {
+                    "type": "boolean",
+                    "description": "Sends the caller's address, floor and room with an emergency call, where somebody set them (PUT /api/emergency/places/{id}). Off by default. Only a line over TCP or TLS can (400 `emergency_location_transport`): over UDP the call does not fit one packet. A line that goes back to UDP loses it."
+                  },
                   "numbers": {
                     "type": "array",
                     "items": { "type": "string" },
@@ -23636,6 +23640,10 @@
                       { "$ref": "#/components/schemas/Destination" },
                       { "type": "null" }
                     ]
+                  },
+                  "emergency_location": {
+                    "type": "boolean",
+                    "description": "Sends the caller's address, floor and room with an emergency call, where somebody set them (PUT /api/emergency/places/{id}). Off by default. Only a line over TCP or TLS can (400 `emergency_location_transport`): over UDP the call does not fit one packet. A line that goes back to UDP loses it."
                   },
                   "numbers": {
                     "type": "array",
@@ -26742,6 +26750,174 @@
                   "properties": {
                     "success": { "const": true },
                     "data": { "$ref": "#/components/schemas/Emergency" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/emergency/places": {
+      "get": {
+        "operationId": "getEmergencyPlaces",
+        "tags": ["call_rules"],
+        "summary": "Read where the phones are and who is told about an emergency call",
+        "description": "Needs trunk.edit from a system role: an address may be somebody's home.",
+        "x-permission": "trunk.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/EmergencyPlaces" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/emergency/places/{id}": {
+      "put": {
+        "operationId": "setEmergencyPlace",
+        "tags": ["call_rules"],
+        "summary": "Set where the phones of a site are and who is told",
+        "description": "Needs trunk.edit from a system role. What the request leaves out stays. When a phone there dials an emergency number, the people are called and get a message in the app, and the addresses get a mail; the emergency call waits for none of it. The location goes out with the call over lines with emergency_location, and with every notice. A part that does not check is refused (emergency_place_invalid).",
+        "x-permission": "trunk.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The site's id, or main for the phones at no site."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "location": { "$ref": "#/components/schemas/EmergencyLocationIn" },
+                  "extension_ids": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "The people, by extension; at most 20."
+                  },
+                  "addresses": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Mail addresses; at most 10."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/EmergencyPlaces" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/emergency/phones/{id}": {
+      "put": {
+        "operationId": "setEmergencyPhonePlace",
+        "tags": ["call_rules"],
+        "summary": "Set where one phone is",
+        "description": "Needs trunk.edit from a system role. Only a floor or a room refines the address of the phone's site; a street address takes its place. An app or a web caller goes where its person goes, so it sends a location only with a street address set here. An empty location removes the phone's own.",
+        "x-permission": "trunk.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The device's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["location"],
+                "additionalProperties": false,
+                "properties": {
+                  "location": { "$ref": "#/components/schemas/EmergencyLocationIn" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/EmergencyPlaces" }
                   }
                 }
               }
@@ -81872,6 +82048,7 @@
           "inbound",
           "outbound",
           "default_destination",
+          "emergency_location",
           "departments",
           "created_at",
           "updated_at"
@@ -81896,6 +82073,10 @@
               { "$ref": "#/components/schemas/Destination" },
               { "type": "null" }
             ]
+          },
+          "emergency_location": {
+            "type": "boolean",
+            "description": "Whether the line sends the caller's address, floor and room with an emergency call."
           },
           "departments": {
             "type": "array",
@@ -83368,6 +83549,115 @@
             }
           }
         }
+      },
+      "EmergencyLocation": {
+        "type": "object",
+        "required": [
+          "house_number",
+          "street",
+          "city",
+          "state",
+          "postal_code",
+          "country",
+          "floor",
+          "room"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "house_number": { "type": "string" },
+          "street": { "type": "string" },
+          "city": { "type": "string" },
+          "state": {
+            "type": "string",
+            "description": "The state or province; in the United States its two letters."
+          },
+          "postal_code": { "type": "string" },
+          "country": { "type": "string", "description": "ISO 3166-1 alpha-2, such as US." },
+          "floor": { "type": "string" },
+          "room": { "type": "string" }
+        },
+        "description": "Where help has to go: a street address and where in the building. Every part is empty when nobody set it."
+      },
+      "EmergencyLocationIn": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "house_number": { "type": "string" },
+          "street": { "type": "string" },
+          "city": { "type": "string" },
+          "state": {
+            "type": "string",
+            "description": "The state or province; in the United States its two letters."
+          },
+          "postal_code": { "type": "string" },
+          "country": { "type": "string", "description": "ISO 3166-1 alpha-2, such as US." },
+          "floor": { "type": "string" },
+          "room": { "type": "string" }
+        },
+        "description": "A street address needs a city and a country, in the United States also the state and the ZIP code."
+      },
+      "EmergencyPlaces": {
+        "type": "object",
+        "required": ["places", "phones"],
+        "additionalProperties": false,
+        "properties": {
+          "places": {
+            "type": "array",
+            "description": "The main office first, then every site.",
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "location", "people", "addresses"],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The site's id, or main for the phones at no site."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The site's name, empty for the main office."
+                },
+                "location": { "$ref": "#/components/schemas/EmergencyLocation" },
+                "people": {
+                  "type": "array",
+                  "description": "Who is called and gets a message in the app when somebody there dials an emergency number.",
+                  "items": {
+                    "type": "object",
+                    "required": ["extension_id", "number", "name"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "extension_id": { "type": "string" },
+                      "number": { "type": "string" },
+                      "name": { "type": "string" }
+                    }
+                  }
+                },
+                "addresses": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "Mail addresses that get a mail about it."
+                }
+              }
+            }
+          },
+          "phones": {
+            "type": "array",
+            "description": "The phones with a location of their own.",
+            "items": {
+              "type": "object",
+              "required": ["device_id", "name", "extension_id", "number", "location"],
+              "additionalProperties": false,
+              "properties": {
+                "device_id": { "type": "string" },
+                "name": { "type": "string" },
+                "extension_id": { "type": "string" },
+                "number": { "type": "string" },
+                "location": { "$ref": "#/components/schemas/EmergencyLocation" }
+              }
+            }
+          }
+        },
+        "description": "Where phones are, and who is told about an emergency call from there."
       },
       "EmergencyRoute": {
         "type": "object",

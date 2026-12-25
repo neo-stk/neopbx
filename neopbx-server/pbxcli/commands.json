@@ -7005,6 +7005,13 @@
           "field": "call_limit"
         },
         {
+          "name": "emergency-location",
+          "in": "body",
+          "type": "bool",
+          "help": "send the caller's address, floor and room with emergency calls; needs TCP or TLS",
+          "field": "emergency_location"
+        },
+        {
           "name": "inbound",
           "in": "body",
           "type": "bool",
@@ -7115,6 +7122,13 @@
           "type": "int",
           "help": "calls at once; 0 for no limit",
           "field": "call_limit"
+        },
+        {
+          "name": "emergency-location",
+          "in": "body",
+          "type": "bool",
+          "help": "send the caller's address, floor and room with emergency calls; needs TCP or TLS",
+          "field": "emergency_location"
         },
         {
           "name": "inbound",
@@ -8475,6 +8489,78 @@
       ],
       "examples": [
         "neopbx emergency set-department 3 --caller-id +493023125300"
+      ]
+    },
+    {
+      "name": "emergency places",
+      "summary": "Show where the phones are and who is told about an emergency call from there.",
+      "route": "GET /api/emergency/places",
+      "permission": "trunk.edit",
+      "examples": [
+        "neopbx emergency places"
+      ]
+    },
+    {
+      "name": "emergency set-place",
+      "summary": "Set where the phones of a site are and who is told when somebody there dials an emergency number.",
+      "description": "Give only what changes. The people are called and get a message in the app, the addresses get a mail. The address goes out with the call over lines with --emergency-location.",
+      "route": "PUT /api/emergency/places/{id}",
+      "permission": "trunk.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the site's id, from neopbx sites list, or main for phones at no site"
+        }
+      ],
+      "flags": [
+        {
+          "name": "location",
+          "in": "body",
+          "type": "json",
+          "help": "the address, floor and room as JSON: {\"house_number\":\"350\",\"street\":\"Fifth Avenue\",\"city\":\"New York\",\"state\":\"NY\",\"postal_code\":\"10118\",\"country\":\"US\",\"floor\":\"3\"}"
+        },
+        {
+          "name": "people",
+          "in": "body",
+          "type": "list",
+          "help": "the ids of the extensions to tell; empty for nobody",
+          "field": "extension_ids"
+        },
+        {
+          "name": "addresses",
+          "in": "body",
+          "type": "list",
+          "help": "the mail addresses to tell; empty for none"
+        }
+      ],
+      "examples": [
+        "neopbx emergency set-place main --people 4,7 --addresses front.desk@example.com",
+        "neopbx emergency set-place main --location '{\"house_number\":\"350\",\"street\":\"Fifth Avenue\",\"city\":\"New York\",\"state\":\"NY\",\"postal_code\":\"10118\",\"country\":\"US\",\"floor\":\"3\"}'"
+      ]
+    },
+    {
+      "name": "emergency set-phone",
+      "summary": "Set where one phone is, when its site's address does not say it.",
+      "description": "Only a floor or a room refines the site's address; a street address takes its place.",
+      "route": "PUT /api/emergency/phones/{id}",
+      "permission": "trunk.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the device's id, from neopbx devices list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "location",
+          "in": "body",
+          "type": "json",
+          "help": "as in neopbx emergency set-place; {} for none of its own",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx emergency set-phone 12 --location '{\"floor\":\"7\",\"room\":\"712\"}'"
       ]
     },
     {

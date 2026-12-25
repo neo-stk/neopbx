@@ -322,6 +322,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 			c.PushOff = pushOff
 			c.HasNow = calls.Directory().HasNow
 			c.EmergencyDialled = func(d engine.EmergencyDial) { feats.onsite.Tell(onsite.NoticeOf(d)) }
+			c.EmergencyLocation = feats.locations.Of
 			c.AnswersItself = answersItself(ringgroups.For(calls), phoneOf)
 			c.CalledForText = func(number string) string {
 				return texts.T(texts.Default(), "server.pbx.called_for", i18n.Vars{"extension": number})

@@ -30,18 +30,18 @@ var reHeaderName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]{0,63}$`)
 
 const trunkColumns = `t.id, t.name, t.template_id, t.variant, t.transport, t.enabled, t.inputs, t.settings, t.password,
 	t.main_number, t.call_limit, t.inbound, t.outbound, t.default_destination_kind, t.default_destination_id,
-	t.created_at, t.updated_at`
+	t.emergency_location, t.created_at, t.updated_at`
 
 func scanTrunk(s interface{ Scan(...any) error }) (Trunk, error) {
 	var t Trunk
-	var enabled, inbound, outbound int
+	var enabled, inbound, outbound, location int
 	var inputs, settings, kind, dest string
 	err := s.Scan(&t.ID, &t.Name, &t.TemplateID, &t.Variant, &t.Transport, &enabled, &inputs, &settings, &t.sealed,
-		&t.MainNumber, &t.CallLimit, &inbound, &outbound, &kind, &dest, &t.CreatedAt, &t.UpdatedAt)
+		&t.MainNumber, &t.CallLimit, &inbound, &outbound, &kind, &dest, &location, &t.CreatedAt, &t.UpdatedAt)
 	if err != nil {
 		return t, err
 	}
-	t.Enabled, t.Inbound, t.Outbound = enabled == 1, inbound == 1, outbound == 1
+	t.Enabled, t.Inbound, t.Outbound, t.EmergencyLocation = enabled == 1, inbound == 1, outbound == 1, location == 1
 	t.HasPassword = t.sealed != ""
 	if err := json.Unmarshal([]byte(inputs), &t.Inputs); err != nil {
 		return t, fmt.Errorf("trunk %d inputs: %w", t.ID, err)
@@ -319,6 +319,9 @@ func checkTrunk(t Trunk, password string) error {
 	if err != nil {
 		return err
 	}
+	if t.EmergencyLocation && !takesLocation(at) {
+		return ErrLocationTransport
+	}
 	// Every transport is on here: whether the server offers TLS is the
 	// server's setting, and Part leaves out what it does not offer.
 	cfg := astconf.Defaults()
@@ -336,6 +339,18 @@ func checkTrunk(t Trunk, password string) error {
 		}
 	}
 	return nil
+}
+
+// TakesLocation reports whether a line can send the caller's location with an
+// emergency call: over TCP or TLS. Over UDP the call would not fit one packet,
+// and networks drop the parts.
+func (t Trunk) TakesLocation() bool {
+	at, _, err := TrunkConfig(t, "transport-check", nil)
+	return err == nil && takesLocation(at)
+}
+
+func takesLocation(at astconf.Trunk) bool {
+	return at.Transport == astconf.TransportTCP || at.Transport == astconf.TransportTLS
 }
 
 // IPVersion is what a line says about the IP version to its provider.
@@ -406,16 +421,16 @@ func (s *Store) writeTrunk(ctx context.Context, tx *store.Tx, t Trunk, sealed st
 	now := store.TimeValue(s.now())
 	if insert {
 		return tx.Insert(ctx, `INSERT INTO trunks (name, template_id, variant, transport, enabled, inputs, settings, password,
-			main_number, call_limit, inbound, outbound, default_destination_kind, default_destination_id, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			main_number, call_limit, inbound, outbound, default_destination_kind, default_destination_id, emergency_location, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			t.Name, t.TemplateID, t.Variant, t.Transport, boolInt(t.Enabled), string(inputs), string(settings), sealed,
-			t.MainNumber, t.CallLimit, boolInt(t.Inbound), boolInt(t.Outbound), kind, dest, now, now)
+			t.MainNumber, t.CallLimit, boolInt(t.Inbound), boolInt(t.Outbound), kind, dest, boolInt(t.EmergencyLocation), now, now)
 	}
 	_, err = tx.Exec(ctx, `UPDATE trunks SET name = ?, variant = ?, transport = ?, enabled = ?, inputs = ?, settings = ?,
 		password = ?, main_number = ?, call_limit = ?, inbound = ?, outbound = ?, default_destination_kind = ?,
-		default_destination_id = ?, updated_at = ? WHERE id = ?`,
+		default_destination_id = ?, emergency_location = ?, updated_at = ? WHERE id = ?`,
 		t.Name, t.Variant, t.Transport, boolInt(t.Enabled), string(inputs), string(settings), sealed, t.MainNumber,
-		t.CallLimit, boolInt(t.Inbound), boolInt(t.Outbound), kind, dest, now, t.ID)
+		t.CallLimit, boolInt(t.Inbound), boolInt(t.Outbound), kind, dest, boolInt(t.EmergencyLocation), now, t.ID)
 	return t.ID, err
 }
 

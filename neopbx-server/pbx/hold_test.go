@@ -105,7 +105,7 @@ type scriptControl struct {
 // patchedVersion and stockVersion are what "core show version" says on
 // NeoPBX's build of level 1 and on a stock Asterisk.
 const (
-	patchedVersion = "Asterisk 24.0.0 built by neopbx level 13 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n"
+	patchedVersion = "Asterisk 24.0.0 built by neopbx level 14 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n"
 	stockVersion   = "Asterisk 24.0.0 built by neopbx @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n"
 )
 

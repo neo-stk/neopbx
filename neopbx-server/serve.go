@@ -415,7 +415,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	}
 	// Parking, conference rooms and hot desking share the calling store
 	// with their routes.
-	feats, err := newCallFeatures(cfg, calls, secret, bus, mediaFolder.Library(), registry)
+	feats, err := newCallFeatures(cfg, db, calls, secret, bus, mediaFolder.Library(), registry)
 	if err != nil {
 		log.Printf("FATAL: parking, conferences and hot desking: %v", err)
 		return exitFailed

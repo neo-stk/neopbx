@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -214,7 +213,7 @@ func Describe(ctx context.Context, q store.Querier, n *Notice) error {
 	if err != nil {
 		return err
 	}
-	n.Site, n.Roams = site.Int64, kind == calling.DeviceApp || kind == calling.DeviceWeb
+	n.Site, n.Roams = site.Int64, roams(kind)
 	return nil
 }
 
