@@ -1,6 +1,7 @@
 package console
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -192,12 +193,18 @@ func TestASignInWithoutTheProvidersAnswerEndsAfterSevenDays(t *testing.T) {
 // A provider's word never locks the last owner out; once another owner can sign
 // in, it counts for them too (#2643). Two owners the provider refuses both go on.
 func TestTheProvidersWordNeverLocksTheLastOwnerOut(t *testing.T) {
+	for _, days := range []int{0, 30} { // the sign-in age
+		t.Run(fmt.Sprintf("%d days", days), func(t *testing.T) { theLastOwnerGoesOn(t, days) })
+	}
+}
+
+func theLastOwnerGoesOn(t *testing.T, days int) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
 		owner := s.setup()
 		owner.stepUp(ownerPassword)
 		p := idp(t, s)
-		pid := addProvider(t, owner, p, map[string]any{"default_role": "manager", "refresh_check_hours": 4})
+		pid := addProvider(t, owner, p, map[string]any{"default_role": "manager", "refresh_check_hours": 4, "fresh_sign_in_days": days})
 		m := newProviderPerson(t, s, p, pid, mira)
 		exec := func(q string, args ...any) {
 			t.Helper()
@@ -223,11 +230,19 @@ func TestTheProvidersWordNeverLocksTheLastOwnerOut(t *testing.T) {
 		if got, err := svc.CheckPeople(t.Context()); err != nil || len(got.SignedOut) != 0 {
 			t.Errorf("the job again: %+v %v", got, err)
 		}
+		m.wants("the last owner after the job ran again", true)
 
 		// Another owner whose provider refused them too is no way in
 		exec(`INSERT INTO accounts (username, identity_source, identity_provider_id, external_id, system_role, provider_sign_in_due, created_at, updated_at)
 			VALUES ('ben', 'oidc', ?, 'ben-sub', 'owner', ?, ?, ?)`, pid, store.TimeValue(s.clock.Now()), store.TimeValue(s.clock.Now()), store.TimeValue(s.clock.Now()))
 		m.wants("with another owner who is refused as well", true)
+
+		// One whose new sign-in is due only later can still sign in
+		later := s.clock.Now().Add(24 * time.Hour)
+		exec(`UPDATE accounts SET provider_sign_in_due = ? WHERE username = 'ben'`, store.TimeValue(later))
+		m.script.do("GET", "/api/me", nil).want(t, 401, "with another owner who has a day left")
+		exec(`UPDATE accounts SET provider_sign_in_due = ? WHERE username = 'ben'`, store.TimeValue(s.clock.Now()))
+		m.script.do("GET", "/api/me", nil).want(t, 200, "after that day")
 
 		exec(`UPDATE accounts SET status = 'active' WHERE username = 'olivia'`)
 		m.wants("once another owner can sign in", false)

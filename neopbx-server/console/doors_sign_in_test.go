@@ -172,3 +172,92 @@ func TestManagingTheSignInOfSomebodyWhoOpensADoorNeedsTheDoorRight(t *testing.T)
 		link(who["manager"], uma)
 	})
 }
+
+// Whoever is signed in as somebody acts as them, so for somebody who can open a
+// door that takes door.edit too: at the start, and while it runs, should the person
+// get onto a door's list meanwhile (#2799).
+func TestSigningInAsSomebodyWhoOpensADoorNeedsTheDoorRight(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		owner.stepUp(ownerPassword)
+		makeClerk(t, s, owner, main)
+		uma, vic := s.addUser(owner, "uma", main, "user"), s.addUser(owner, "vic", main, "user")
+		ext := func(number, account string) string {
+			in := map[string]any{"number": number, "name": number}
+			if account != "" {
+				in["account_id"] = account
+			}
+			return owner.do("POST", "/api/extensions", in).want(t, 201, number).data()["id"].(string)
+		}
+		theirs, door := ext("201", uma), ext("211", "")
+		ext("202", vic)
+		c := s.login("clerk", "clerk-password", "192.0.2.181")
+		c.stepUp("clerk-password")
+		as := func(c *client, id string) answer {
+			return c.do("POST", "/api/impersonation/start", map[string]any{"user_id": id, "reason": "Help with the app"})
+		}
+		me := func(c *client) string {
+			t.Helper()
+			return c.do("GET", "/api/me", nil).want(t, 200, "me").data()["username"].(string)
+		}
+		forward := func(c *client) answer {
+			return c.do("PATCH", "/api/extensions/"+theirs+"/forwarding", map[string]any{"mobile_number": "+493023125090"})
+		}
+
+		// It runs before Uma gets onto the list
+		as(c, uma).want(t, 200, "before the door")
+		if me(c) != "uma" {
+			t.Fatal("not signed in as uma")
+		}
+		owner.do("PUT", "/api/doors/"+door, map[string]any{"code": "7391", "outside": true, "people": []string{theirs}}).want(t, 200, "door")
+		// The page still shows Uma's view: it is told, and nothing happens
+		c.headers["X-NeoPBX-Viewing-As"] = "1"
+		if a := forward(c); a.status != 409 || a.code() != "impersonation_ended" {
+			t.Errorf("a running session: %d %s", a.status, a.raw)
+		}
+		delete(c.headers, "X-NeoPBX-Viewing-As")
+		if a := c.do("POST", "/api/impersonation/extend", nil); a.status != 409 || a.code() != "impersonation_ended" {
+			t.Errorf("extend: %d %s", a.status, a.raw)
+		}
+		if got := me(c); got != "clerk" {
+			t.Errorf("signed in as %s", got)
+		}
+		if a := forward(c); a.status != 403 || a.code() != "extension_opens_door" {
+			t.Errorf("as the admin: %d %s", a.status, a.raw)
+		}
+		c.stepUp("clerk-password")
+		if a := as(c, uma); a.status != 403 || a.code() != "account_opens_door" {
+			t.Errorf("start: %d %s", a.status, a.raw)
+		}
+
+		// Somebody else, and an admin with the right
+		as(c, vic).want(t, 200, "somebody who opens no door")
+		c.do("POST", "/api/impersonation/extend", nil).want(t, 200, "extend")
+		if me(c) != "vic" {
+			t.Error("not signed in as vic")
+		}
+		owner.stepUp(ownerPassword)
+		as(owner, uma).want(t, 200, "with the right")
+		if me(owner) != "uma" {
+			t.Error("the owner is not signed in as uma")
+		}
+		forward(owner).want(t, 200, "forwarding with the right")
+	})
+}
+
+// makeClerk adds the account clerk: a system admin without door.edit.
+func makeClerk(t *testing.T, s *server, owner *client, department string) {
+	t.Helper()
+	admin, _ := auth.BuiltIn("system_admin")
+	var permissions []string
+	for _, p := range admin.Defaults {
+		if p != "door.edit" {
+			permissions = append(permissions, p)
+		}
+	}
+	owner.do("POST", "/api/roles", map[string]any{"key": "clerk", "name": "Clerk", "base_role": "system_admin", "permissions": permissions}).want(t, 201, "clerk's role")
+	id := s.addUser(owner, "clerk", department, "user")
+	owner.do("PUT", "/api/users/"+id+"/system-role", map[string]any{"role": "clerk"}).want(t, 200, "clerk")
+}

@@ -63,26 +63,26 @@ const notDue = ` AND (identity_source <> 'oidc' OR provider_sign_in_due IS NULL)
 
 // otherOwners counts the active owners besides the account who have a
 // working way to sign in (waysIn) and meet the condition more.
-func otherOwners(ctx context.Context, q store.Querier, id int64, more string) (int, error) {
+func otherOwners(ctx context.Context, q store.Querier, id int64, more string, args ...any) (int, error) {
 	ways, err := waysIn(ctx, q)
 	if err != nil {
 		return 0, err
 	}
 	var n int
 	err = q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ? AND (`+ways+`)`+more,
-		auth.RoleOwner, id).Scan(&n)
+		append([]any{auth.RoleOwner, id}, args...)...).Scan(&n)
 	return n, err
 }
 
 // LastOwner reports whether the account is an active owner and no other active
-// owner is known to have a way in. A provider's word about people does not
+// owner is known to have a way in now. A provider's word about people does not
 // stop such an account.
-func LastOwner(ctx context.Context, q store.Querier, id int64) (bool, error) {
+func LastOwner(ctx context.Context, q store.Querier, id int64, now time.Time) (bool, error) {
 	owner, err := isActiveOwner(ctx, q, id)
 	if err != nil || !owner {
 		return false, err
 	}
-	n, err := otherOwners(ctx, q, id, notDue)
+	n, err := otherOwners(ctx, q, id, ` AND (identity_source <> 'oidc' OR provider_sign_in_due IS NULL OR provider_sign_in_due > ?)`, store.TimeValue(now))
 	return n == 0, err
 }
 

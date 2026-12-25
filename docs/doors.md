@@ -48,10 +48,11 @@ Whoever signs in as a person has their extension. So for somebody whose extensio
 | An app invitation | `POST /api/users/{id}/app-invitations` |
 | Another mail address, or confirming the one they have | `PATCH /api/users/{id}`, `POST /api/users/email-confirmations` (skipped with `account_opens_door`) |
 | The sign-in source, or letting a directory entry go | `PUT /api/users/{id}/sign-in-source`, `POST /api/users/{id}/directory-entry/release` |
+| **Sign in as** | `POST /api/impersonation/start` |
 | Turning off the second factor, also by removing the passkey that is it | `DELETE /api/users/{id}/second-factor`, `DELETE /api/users/{id}/passkeys/{passkey_id}` |
 
 A password link or an app invitation made before the person got onto the list stops working while its maker may not
-change that door. Everything else about the account stays with `account.edit`: the name, the language, ending sessions,
+change that door, and a running **Sign in as** ends at its next request. Everything else about the account stays with `account.edit`: the name, the language, ending sessions,
 disabling and enabling. A manager who should help such people back into their account needs `door.edit`; otherwise the
 owner or a system administrator does it. `GET /api/people/{id}` says so in `may.manage_sign_in`, and the console leaves
 those controls out.

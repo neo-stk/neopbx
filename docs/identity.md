@@ -433,6 +433,11 @@ The last owner is never locked out by this. While no other active owner is known
 (`lifecycle.LastOwner`: a password here, the directory, or a provider that has not asked for a new
 sign-in), the owner's sign-ins, passkeys and tokens go on, the audit entry has `last_owner`, and the
 server's log warns. As soon as another owner can sign in, the provider's word counts for the first one too.
+The server knows only that the other owner has a password, or a provider that is on, not that they
+still know it or that the provider lets them in. A sign-in age, when one is set, counts for the last owner as
+for everybody. Should no owner get in, root on the server gives an owner who has a password here a new one with
+`neopbx-server reset-password USERNAME` ([install.md](install.md)). It refuses an account that signs in
+through a provider or the directory, so keep one owner with a password here.
 
 The tokens go when the setting is switched
 off, when the issuer, the client ID or the token address changes, and with everything else that ends

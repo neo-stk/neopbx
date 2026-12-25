@@ -375,7 +375,7 @@ minutes.
 
 **Sign in as**: `POST /api/impersonation/start` (account.impersonate, a step-up, an account the
 admin may manage, a reason) makes the admin's session speak for the account for 30 minutes,
-extendable once by 15. The bootstrap carries the banner data; audit entries name the admin as
+extendable once by 15. For a person on a door's list it takes `door.edit` too ([doors.md](doors.md)). The bootstrap carries the banner data; audit entries name the admin as
 impersonator. Session-only routes refuse while it lasts. The rule is the API's: while it lasts,
 every route checks the permissions of the account the admin signed in as, route by route, and
 not the admin's own. The console shows only the controls that account may use, because it takes

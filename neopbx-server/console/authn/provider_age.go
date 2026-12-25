@@ -37,7 +37,7 @@ func (s *Service) ProviderStale(ctx context.Context, a Account) bool {
 		return false
 	}
 	if auth.ProviderSignInDue(a.ProviderSignInDue.Time, s.now()) {
-		last, err := lifecycle.LastOwner(ctx, s.db, a.ID)
+		last, err := lifecycle.LastOwner(ctx, s.db, a.ID, s.now())
 		if err != nil {
 			logging.Logf("authn", "ERROR: read whether %s is the last owner: %v", a.Username, err)
 		}

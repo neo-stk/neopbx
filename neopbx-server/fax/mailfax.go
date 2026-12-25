@@ -433,7 +433,7 @@ func accountByMail(ctx context.Context, q store.Querier, address string, now tim
 		return sender{}, nil
 	}
 	if auth.ProviderSignInDue(due.Time, now) {
-		if last, err := lifecycle.LastOwner(ctx, q, found[0].id); err != nil || !last {
+		if last, err := lifecycle.LastOwner(ctx, q, found[0].id, now); err != nil || !last {
 			return sender{}, err
 		}
 	}

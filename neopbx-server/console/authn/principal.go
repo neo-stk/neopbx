@@ -241,7 +241,7 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		if sess.Impersonating != 0 {
 			target, found, err := GetAccount(ctx, s.db, sess.Impersonating)
 			switch {
-			case err == nil && found && target.Status == "active" && s.now().Before(sess.ImpersonateEnd):
+			case err == nil && found && target.Status == "active" && s.now().Before(sess.ImpersonateEnd) && s.mayStayAs(r, own.ID, target.ID):
 				admin := own
 				p.Account, p.Impersonator = target, &admin
 			default:
@@ -257,6 +257,26 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		s.identify(r, p)
 		next.ServeHTTP(w, r.WithContext(withPrincipal(ctx, p)))
 	})
+}
+
+// mayStayAs reports whether an admin may go on signed in as an account:
+// somebody who was put on a door's list meanwhile takes the right to set the
+// door up (access.OpensDoorBeyond).
+func (s *Service) mayStayAs(r *http.Request, admin, target int64) bool {
+	beyond, err := s.OpensDoorBeyond(r.Context(), admin, target)
+	if err != nil {
+		logging.Logf("authn", "ERROR: read the doors of account %d: %v", target, err)
+	}
+	return err == nil && !beyond
+}
+
+// OpensDoorBeyond is access.OpensDoorBeyond with the grants of the account admin.
+func (s *Service) OpensDoorBeyond(ctx context.Context, admin, target int64) (bool, error) {
+	g, err := access.Load(ctx, s.db, admin)
+	if err != nil {
+		return false, err
+	}
+	return access.OpensDoorBeyond(ctx, s.db, g, target)
 }
 
 // identify sets the kit identity of a principal.

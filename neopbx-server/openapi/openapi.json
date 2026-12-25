@@ -8602,7 +8602,7 @@
         "operationId": "extendImpersonation",
         "tags": ["auth"],
         "summary": "Extend sign in as once by 15 minutes",
-        "description": "409 when it was extended before or is not active.",
+        "description": "409 when it was extended before or is not active, also when it ended because the person got onto a door's list (see the start).",
         "security": [
           { "session": [] }
         ],
@@ -8635,7 +8635,7 @@
         "operationId": "startImpersonation",
         "tags": ["auth"],
         "summary": "Sign in as another account",
-        "description": "Needs a step-up and an account the caller may manage. Lasts 30 minutes; every change is audited with the admin's name.",
+        "description": "Needs a step-up and an account the caller may manage. Lasts 30 minutes; every change is audited with the admin's name. For a person whose extension is on a door's list it also needs door.edit in the door's department (403 `account_opens_door`); it ends when the person gets onto such a list meanwhile.",
         "x-permission": "account.impersonate",
         "security": [
           { "session": [] }

@@ -321,12 +321,13 @@ func (s *Service) endOverdue(ctx context.Context, p Provider, out *RefreshChecke
 			if err := lockProvider(ctx, tx, p.ID, true); err != nil {
 				return err
 			}
+			// Before anything is written: nothing changes for the last owner
+			if last, err := lifecycle.LastOwner(ctx, tx, d.account, now); err != nil || last {
+				return err
+			}
 			// Unless the person signed in there meanwhile
 			ok, err := claim(ctx, tx, `UPDATE accounts SET provider_signed_in_at = NULL WHERE id = ? AND provider_sign_in_due <= ?`, d.account, store.TimeValue(now))
 			if err != nil || !ok {
-				return err
-			}
-			if last, err := lifecycle.LastOwner(ctx, tx, d.account); err != nil || last {
 				return err
 			}
 			did = true
@@ -370,7 +371,7 @@ func (s *Service) refreshRefused(ctx context.Context, p Provider, d dueToken, no
 		if err := setSignInDue(ctx, tx, d.account, now); err != nil {
 			return err
 		}
-		if last, err = lifecycle.LastOwner(ctx, tx, d.account); err != nil {
+		if last, err = lifecycle.LastOwner(ctx, tx, d.account, now); err != nil {
 			return err
 		}
 		if last {
