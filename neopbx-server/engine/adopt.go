@@ -401,6 +401,15 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 // fails clears the snapshot on every channel, so a fresh engine never
 // adopts an old one, and the next save tries again.
 func (c *Call) keepForAdoption() {
+	if c.connecting() {
+		// The last one says that the call rings, which takes it over
+		if c.adopted && c.adoptOn == nil {
+			for _, l := range c.legs {
+				c.adoptOn = append(c.adoptOn, l.Channel)
+			}
+		}
+		return
+	}
 	legs, state := c.snapshotLegs()
 	if legs == nil {
 		// The call left the state its last snapshot describes (a parked
@@ -683,7 +692,13 @@ func (e *Engine) adopt() bool {
 	var unpaired []asterisk.ChannelID
 	var bridges []asterisk.BridgeID
 	for _, id := range markedAll {
-		if e.unknownChannel(id) {
+		if e.unknownChannel(id) && !e.unmarked[id] {
+			if callOf[id] == "" {
+				if e.unmarked == nil {
+					e.unmarked = map[asterisk.ChannelID]bool{}
+				}
+				e.unmarked[id] = true
+			}
 			unpaired = append(unpaired, id)
 			if call := callOf[id]; call != "" && slices.Contains(app.Bridges, asterisk.BridgeID(call)) &&
 				!slices.Contains(bridges, asterisk.BridgeID(call)) {
@@ -993,7 +1008,16 @@ func (c *Call) SnapshotChanged() {
 // bridges that no call took. The journal closed their call's record at
 // its start. A channel that still talks to another one of its call is left
 // alone and asked about again (#2625).
+//
+// One whose mark could not be read at the takeover, and says now that it has
+// none, is an ordinary call's: it goes back to the takeover (#3028).
 func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.BridgeID) {
+	ordinary := false
+	defer func() {
+		if ordinary {
+			e.takeOverAgain()
+		}
+	}()
 	talks := map[asterisk.BridgeID][]asterisk.ChannelID{}
 	defer func() {
 		for id, chans := range talks {
@@ -1012,6 +1036,8 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 		}
 	}()
 	for _, id := range ids {
+		doubted := e.unmarked[id]
+		delete(e.unmarked, id)
 		if !e.unknownChannel(id) {
 			continue
 		}
@@ -1019,8 +1045,14 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 		// has is never ended here (#2358): one whose mark cannot be read
 		// is asked about again, and a line leg of such a call joins it
 		switch call, role, ok := e.emergencyMarkOf(id); {
+		case !ok && doubted:
+			ordinary = true
+			continue
 		case ok && call == "":
 			again := id
+			if doubted {
+				e.unmarked[id] = true
+			}
 			e.after(recheckEvery, func() { e.endUnpaired([]asterisk.ChannelID{again}, nil) })
 			continue
 		case ok && role == RoleCallee && e.calls[call] != nil && e.lateLineLeg(e.calls[call], id):
@@ -1786,7 +1818,7 @@ func (e *Engine) adoptBridgeKept(ctx context.Context, id asterisk.BridgeID) bool
 		return true
 	}
 	for _, ch := range br.Channels {
-		if e.heldChans[ch] || e.isEmergencyChannel(ch) {
+		if e.heldChans[ch] || e.unmarked[ch] || e.isEmergencyChannel(ch) {
 			return true
 		}
 	}

@@ -272,7 +272,7 @@ func (f *Fake) Answer(ctx context.Context, id asterisk.ChannelID) error {
 	f.recordLocked("answer %s", id)
 	c.ringing = false
 	f.setStateLocked(c, asterisk.StateUp)
-	return nil
+	return f.loseAnswerLocked(ctx, "answer channel")
 }
 
 // Ring sends ringing to a channel's far end.

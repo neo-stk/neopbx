@@ -88,6 +88,10 @@ type Config struct {
 	// EmergencyNoted hears that EmergencyMemory changed: a device joined or
 	// left an emergency call. It must not block. Nil drops it.
 	EmergencyNoted func()
+	// KeepEmergencyAt writes when an emergency call was last up into Asterisk's
+	// database, for the failsafe (astconf.EmergencyAtKey). It runs beside the
+	// loop. Nil leaves it out.
+	KeepEmergencyAt func(ctx context.Context, at time.Time) error
 	// Sink receives live state. Nil drops it.
 	Sink Sink
 	// Wakeable reports whether an offline device may receive a mobile wake.
@@ -295,9 +299,12 @@ type Engine struct {
 	heldTimer *timer
 	// retrying are the held takeovers whose resolver could not read its
 	// configuration (ErrNotReady); retryTimer tries them again.
-	retrying    map[string]bool
-	retryTimer  *timer
-	heldChans   map[asterisk.ChannelID]bool
+	retrying   map[string]bool
+	retryTimer *timer
+	heldChans  map[asterisk.ChannelID]bool
+	// unmarked are channels of a former engine whose emergency mark could not be
+	// read: only endUnpaired decides about them.
+	unmarked    map[asterisk.ChannelID]bool
 	heldBridges map[asterisk.BridgeID]bool
 	// doubts are the takeovers Asterisk gave no answer about (doubt): each
 	// lets go of what it keeps in heldChans and heldBridges.
@@ -1288,7 +1295,7 @@ func (e *Engine) findOrphans() {
 			if !e.unknownChannel(id) {
 				continue
 			}
-			if e.isEmergencyChannel(id) {
+			if e.unmarked[id] || e.isEmergencyChannel(id) {
 				e.log.Warn("left a channel of an emergency call that no call knows", "channel", id)
 				continue
 			}

@@ -523,8 +523,8 @@ func (f *Fake) Stall(op string, n int) {
 // LoseAnswers makes the next n operations named op do their work and then
 // lose the answer, the way a request whose answer does not come back in
 // time does: Asterisk made the change, and the caller waits until its
-// context ends and gets asterisk.ErrUnavailable. ExternalMedia honours it, and Originate, whose
-// channel is hung up at once.
+// context ends and gets asterisk.ErrUnavailable. ExternalMedia, CreateBridge, AddToBridge and
+// Answer honour it, and Originate, whose channel is hung up at once.
 // The action log gets "lost the answer to <op>" for each.
 func (f *Fake) LoseAnswers(op string, n int) {
 	f.mu.Lock()
