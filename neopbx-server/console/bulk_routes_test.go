@@ -2,12 +2,14 @@ package console
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/csvfile"
 	"github.com/neodeskapp/neopbx/neopbx-server/exportfile"
 )
 
@@ -434,6 +436,33 @@ func TestExtensionImportReadsThe3CXLayoutInTheCallersDepartment(t *testing.T) {
 	})
 }
 
+// A number that leads somewhere keeps its destination: the row goes in
+// without it and names it, and so does a later row with the same number
+// (#2637).
+func TestExtensionImportMovesNoNumberInUse(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		w := newBulkWorld(t, db, false)
+		for _, number := range []string{"+493023125110", "+493023125111"} {
+			w.owner.do("POST", "/api/dids", map[string]any{"number": number, "trunk_id": w.trunk, "department_id": w.sales}).want(t, 201, "did")
+		}
+		file := "Number,FirstName,DID\n311,Ana,+493023125110\n312,Ben,+493023125110:+493023125111\n"
+		data := w.mia.importCSV("/api/extensions/import", file).want(t, 201, "import").data()
+		if got := refusedCells(t, data, "left_out"); got != "3 DID import_did_in_use" {
+			t.Errorf("left out: %s", got)
+		}
+		again := w.mia.importCSV("/api/extensions/import", "Number,FirstName,DID\n313,Cem,+493023125111\n").want(t, 201, "second import").data()
+		cells := again["left_out"].([]any)
+		if len(cells) != 1 || !strings.Contains(cells[0].(map[string]any)["error"].(string), "+493023125111") {
+			t.Errorf("left out: %v", cells)
+		}
+		for number, extension := range map[string]string{"+493023125110": "311", "+493023125111": "312"} {
+			if n := w.count(`SELECT COUNT(*) FROM dids d JOIN extensions e ON d.destination_id = CAST(e.id AS TEXT) WHERE d.number = ? AND e.number = ?`, number, extension); n != 1 {
+				t.Errorf("%s does not lead to %s", number, extension)
+			}
+		}
+	})
+}
+
 // An import makes no account with more rights than the importer may give,
 // and none outside their department.
 func TestAccountImportGivesNoMoreThanTheImporterMay(t *testing.T) {
@@ -448,6 +477,14 @@ func TestAccountImportGivesNoMoreThanTheImporterMay(t *testing.T) {
 		if got := refusedCells(t, r.data(), "refused"); got != "3 Role permission_denied; 4 Role role_invalid; 5 Department import_department_unknown; "+
 			"6 Role role_invalid; 7 Username username_taken; 8 Role role_invalid" {
 			t.Errorf("refused: %s", got)
+		}
+		// The refused rows as a file to correct: as they came, with the reason
+		refused, err := csvfile.Read([]byte(r.data()["refused_file"].(string)), 100)
+		if err != nil || len(refused.Rows) != 6 || strings.Join(refused.Header, ",") != "Username,First name,Department,Role,error" {
+			t.Fatalf("refused file %q, %v", r.data()["refused_file"], err)
+		}
+		if row := refused.Rows[5].Cells; row[0] != "u7" || row[3] != `<role name="system_owners" />` || !strings.HasPrefix(row[4], "Role: ") {
+			t.Errorf("the last refused row %q", row)
 		}
 		if n := w.count(`SELECT COUNT(*) FROM accounts`); n != 2 {
 			t.Errorf("%d accounts after a refused import", n)
@@ -569,12 +606,30 @@ func TestOwnSecurityEvents(t *testing.T) {
 		w.owner.do("POST", "/api/users/"+w.miaID+"/password-link", nil).want(t, 201, "password link")
 		w.client("203.0.113.9").do("POST", "/api/auth/login", map[string]any{"username": "mia", "password": "wrong"})
 		w.client("203.0.113.8").do("POST", "/api/auth/login", map[string]any{"username": "mia2", "password": "wrong"})
+		// A new address, where password links go, and one session the
+		// administrator ended; another name alone is no matter of security.
+		w.owner.do("PATCH", "/api/users/"+w.miaID, map[string]any{"first_name": "Maria"}).want(t, 200, "name")
+		w.owner.do("PATCH", "/api/users/"+w.miaID, map[string]any{"email": "mia.new@example.com"}).want(t, 200, "address")
+		sessions := w.owner.do("GET", "/api/users/"+w.miaID+"/sessions", nil).want(t, 200, "sessions").items()
+		old := w.client("203.0.113.10")
+		old.do("POST", "/api/auth/login", map[string]any{"username": "mia", "password": "mia-password"}).want(t, 200, "a second session")
+		for _, it := range w.owner.do("GET", "/api/users/"+w.miaID+"/sessions", nil).want(t, 200, "sessions").items() {
+			if id := it.(map[string]any)["id"].(string); !slices.ContainsFunc(sessions, func(x any) bool { return x.(map[string]any)["id"] == id }) {
+				w.owner.do("DELETE", "/api/users/"+w.miaID+"/sessions/"+id, nil).want(t, 200, "end the session")
+			}
+		}
+		for _, it := range w.owner.do("GET", "/api/me/security-events", nil).want(t, 200, "the owner's events").items() {
+			if m := it.(map[string]any); m["action"] == "session.ended" {
+				t.Errorf("the owner's own events have the session of somebody else: %v", m)
+			}
+		}
 		var got []string
 		for _, it := range w.mia.do("GET", "/api/me/security-events", nil).want(t, 200, "events").items() {
 			m := it.(map[string]any)
 			got = append(got, fmt.Sprintf("%s own=%v by=%s ip=%s", m["action"], m["own"], m["by_name"], m["ip"]))
 		}
-		want := []string{"auth.sign_in_failed own=false by= ip=203.0.113.9", "account.password_link_created own=false by=olivia ip=",
+		want := []string{"session.ended own=false by=olivia ip=", "auth.signed_in own=true by= ip=203.0.113.10",
+			"account.updated own=false by=olivia ip=", "auth.sign_in_failed own=false by= ip=203.0.113.9", "account.password_link_created own=false by=olivia ip=",
 			"auth.signed_in own=true by= ip=192.0.2.41"}
 		if strings.Join(got, "\n") != strings.Join(want, "\n") {
 			t.Errorf("events:\n%s", strings.Join(got, "\n"))

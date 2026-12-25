@@ -61,6 +61,7 @@
     "event_app_signed_in": "Autentificare în aplicație",
     "event_codes_renewed": "Coduri de recuperare noi",
     "event_disabled": "Cont dezactivat",
+    "event_email_changed": "Adresa de e-mail a fost schimbată",
     "event_email_confirmed": "Adresă de e-mail confirmată",
     "event_enabled": "Cont activat",
     "event_factor_off": "Al doilea factor eliminat",
@@ -696,7 +697,8 @@
     "import_column_missing": "Fișierul nu are coloana {column}.",
     "import_department_unknown": "Nu există niciun departament {value} la care poți adăuga.",
     "import_destination_unknown": "Niciun interior, grup sau coadă de aici nu are numărul {value}.",
-    "import_did_unknown": "Niciun număr de aici nu corespunde cu {value} sau un rând anterior îl are deja. Omis.",
+    "import_did_in_use": "{value} duce deja undeva și își păstrează destinația. Lăsat pe dinafară.",
+    "import_did_unknown": "Niciun număr de aici nu se potrivește cu {value}. Lăsat pe dinafară.",
     "import_invalid": "Acesta nu este un fișier CSV cu un rând de antet și cel puțin un rând sub el.",
     "import_number_rounded": "Foaia de calcul a rotunjit acest număr și i-a pierdut ultimele cifre. Formatează coloana ca text și salvează din nou fișierul.",
     "import_person_unknown": "Niciun cont nu are adresa {value}. Adăugat fără persoană.",
@@ -6194,7 +6196,8 @@
     "row": "Rând",
     "run": "Importă",
     "run_one": "Importă {count} rând",
-    "run_other": "Importă rânduri: {count}"
+    "run_other": "Importă rânduri: {count}",
+    "save_left": "Salvează rândurile lăsate pe dinafară"
   },
   "incoming": {
     "after": "După",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "O regulă de redirecționare nu are destinație.",
     "forwarding_read_only": "Poți vedea aceste reguli, dar nu le poți modifica.",
     "import_intro": "Primul rând numește coloanele: username, email, first_name, last_name, department și role. Merge și un export de utilizatori din 3CX. Fiecare primește un link de parolă. Cel mult {max} rânduri.",
+    "import_mail": "Trimite fiecăruia linkul de parolă prin e-mail",
+    "import_mail_hint": "Oprit: linkurile apar o dată după import, ca să le transmiți tu.",
     "import_title": "Importă persoane",
     "inside_callers": "{what}, apelanți interni",
     "invitation_expired": "A expirat pe {date}",

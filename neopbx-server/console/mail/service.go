@@ -254,10 +254,34 @@ type due struct {
 	attempts int
 }
 
+// lastKind is the kind of mail that waits behind every other: an import
+// queues one for each of up to a thousand people, and a password reset
+// must not wait for them (#2637).
+const lastKind = "welcome"
+
+// mailsPerRun is the most mails one RunOnce tries.
+const mailsPerRun = 50
+
 // RunOnce sends the mails that are due and returns how many it tried.
+// Mails of lastKind go one at a time, each after what came meanwhile.
 func (s *Service) RunOnce(ctx context.Context) (int, error) {
+	n, err := s.sendDue(ctx, "<>", mailsPerRun)
+	for err == nil && n < mailsPerRun {
+		var last, other int
+		if last, err = s.sendDue(ctx, "=", 1); err != nil || last == 0 {
+			return n, err
+		}
+		other, err = s.sendDue(ctx, "<>", mailsPerRun)
+		n += last + other
+	}
+	return n, err
+}
+
+// sendDue sends at most limit due mails, oldest first: those of lastKind
+// with is "=", the others with "<>".
+func (s *Service) sendDue(ctx context.Context, is string, limit int) (int, error) {
 	rows, err := s.db.Query(ctx, `SELECT id, kind, recipient, language, subject, body, attempts FROM mail_queue
-		WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY id LIMIT 50`, store.TimeValue(s.now()))
+		WHERE status = 'pending' AND next_attempt_at <= ? AND kind `+is+` ? ORDER BY id LIMIT ?`, store.TimeValue(s.now()), lastKind, limit)
 	if err != nil {
 		return 0, err
 	}

@@ -61,6 +61,7 @@
     "event_app_signed_in": "Logget ind i appen",
     "event_codes_renewed": "Nye gendannelseskoder",
     "event_disabled": "Konto deaktiveret",
+    "event_email_changed": "E-mailadresse ændret",
     "event_email_confirmed": "E-mailadresse bekræftet",
     "event_enabled": "Konto aktiveret",
     "event_factor_off": "Anden faktor fjernet",
@@ -696,7 +697,8 @@
     "import_column_missing": "Filen har ingen kolonne {column}.",
     "import_department_unknown": "Der er ingen afdeling {value}, du må tilføje til.",
     "import_destination_unknown": "Intet lokalnummer, ingen gruppe eller kø her har nummeret {value}.",
-    "import_did_unknown": "Intet nummer her passer til {value}, eller en tidligere række har det allerede. Udeladt.",
+    "import_did_in_use": "{value} fører allerede et sted hen og beholder sin destination. Udeladt.",
+    "import_did_unknown": "Intet nummer her passer til {value}. Udeladt.",
     "import_invalid": "Dette er ikke en CSV-fil med en overskriftsrække og mindst én række under den.",
     "import_number_rounded": "Regnearket har afrundet dette nummer, og de sidste cifre er væk. Formatér kolonnen som tekst, og gem filen igen.",
     "import_person_unknown": "Ingen konto har adressen {value}. Tilføjet uden person.",
@@ -6194,7 +6196,8 @@
     "row": "Række",
     "run": "Importér",
     "run_one": "Importér {count} række",
-    "run_other": "Importér {count} rækker"
+    "run_other": "Importér {count} rækker",
+    "save_left": "Gem de udeladte rækker"
   },
   "incoming": {
     "after": "Efter",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "En viderestillingsregel mangler et mål.",
     "forwarding_read_only": "Du kan se disse regler, men ikke ændre dem.",
     "import_intro": "Den første række navngiver kolonnerne: username, email, first_name, last_name, department og role. En brugereksport fra 3CX virker også. Alle får et adgangskodelink. Højst {max} rækker.",
+    "import_mail": "Send alle deres adgangskodelink pr. mail",
+    "import_mail_hint": "Fra: linkene vises én gang efter importen, så du kan give dem videre.",
     "import_title": "Importér personer",
     "inside_callers": "{what}, interne opkald",
     "invitation_expired": "Udløbet {date}",

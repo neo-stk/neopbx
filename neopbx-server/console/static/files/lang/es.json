@@ -61,6 +61,7 @@
     "event_app_signed_in": "Inicio de sesión en la aplicación",
     "event_codes_renewed": "Nuevos códigos de recuperación",
     "event_disabled": "Cuenta desactivada",
+    "event_email_changed": "Dirección de correo cambiada",
     "event_email_confirmed": "Dirección de correo confirmada",
     "event_enabled": "Cuenta activada",
     "event_factor_off": "Segundo factor eliminado",
@@ -696,7 +697,8 @@
     "import_column_missing": "El archivo no tiene la columna {column}.",
     "import_department_unknown": "No hay ningún departamento {value} al que puedas añadir.",
     "import_destination_unknown": "Ninguna extensión, grupo o cola de aquí tiene el número {value}.",
-    "import_did_unknown": "Ningún número de aquí coincide con {value}, o una fila anterior ya lo tiene. Se omite.",
+    "import_did_in_use": "{value} ya lleva a otro sitio y conserva su destino. Se omite.",
+    "import_did_unknown": "Ningún número de aquí coincide con {value}. Se omite.",
     "import_invalid": "No es un archivo CSV con una fila de encabezado y al menos una fila debajo.",
     "import_number_rounded": "La hoja de cálculo redondeó este número y perdió sus últimas cifras. Da formato de texto a la columna y vuelve a guardar el archivo.",
     "import_person_unknown": "Ninguna cuenta tiene la dirección {value}. Añadida sin persona.",
@@ -6194,7 +6196,8 @@
     "row": "Fila",
     "run": "Importar",
     "run_one": "Importar {count} fila",
-    "run_other": "Importar {count} filas"
+    "run_other": "Importar {count} filas",
+    "save_left": "Guardar las filas omitidas"
   },
   "incoming": {
     "after": "Tras",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "A una regla de desvío le falta el destino.",
     "forwarding_read_only": "Puedes ver estas reglas, pero no cambiarlas.",
     "import_intro": "La primera fila nombra las columnas: username, email, first_name, last_name, department y role. También sirve una exportación de usuarios de 3CX. Todos reciben un enlace de contraseña. Como máximo {max} filas.",
+    "import_mail": "Enviar a cada persona su enlace de contraseña por correo",
+    "import_mail_hint": "Desactivado, los enlaces se muestran una vez tras la importación para que los entregues tú.",
     "import_title": "Importar personas",
     "inside_callers": "{what}, llamantes internos",
     "invitation_expired": "Caducó el {date}",

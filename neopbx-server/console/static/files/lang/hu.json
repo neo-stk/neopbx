@@ -61,6 +61,7 @@
     "event_app_signed_in": "Bejelentkezés az alkalmazásba",
     "event_codes_renewed": "Új helyreállító kódok",
     "event_disabled": "Fiók letiltva",
+    "event_email_changed": "E-mail-cím megváltozott",
     "event_email_confirmed": "E-mail-cím megerősítve",
     "event_enabled": "Fiók engedélyezve",
     "event_factor_off": "Második tényező eltávolítva",
@@ -696,7 +697,8 @@
     "import_column_missing": "A fájlban nincs {column} oszlop.",
     "import_department_unknown": "Nincs olyan {value} osztály, amelyhez hozzáadhatsz.",
     "import_destination_unknown": "Itt egyetlen melléknek, csoportnak vagy várakozási sornak sincs {value} száma.",
-    "import_did_unknown": "Itt egyetlen szám sem felel meg ennek: {value}, vagy egy korábbi sor már használja. Kihagyva.",
+    "import_did_in_use": "{value} már vezet valahová, és megtartja a célját. Kihagyva.",
+    "import_did_unknown": "Itt egyik szám sem egyezik ezzel: {value}. Kihagyva.",
     "import_invalid": "Ez nem olyan CSV-fájl, amelyben fejlécsor és alatta legalább egy sor van.",
     "import_number_rounded": "A táblázatkezelő kerekítette ezt a számot, és elvesztek az utolsó számjegyei. Állítsd az oszlopot szöveg formátumra, és mentsd újra a fájlt.",
     "import_person_unknown": "Egyetlen fióknak sincs {value} címe. Személy nélkül hozzáadva.",
@@ -6194,7 +6196,8 @@
     "row": "Sor",
     "run": "Importálás",
     "run_one": "{count} sor importálása",
-    "run_other": "{count} sor importálása"
+    "run_other": "{count} sor importálása",
+    "save_left": "Kihagyott sorok mentése"
   },
   "incoming": {
     "after": "Ennyi idő után:",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "Egy átirányítási szabálynak nincs célja.",
     "forwarding_read_only": "Láthatja ezeket a szabályokat, de nem módosíthatja őket.",
     "import_intro": "Az első sor nevezi meg az oszlopokat: username, email, first_name, last_name, department és role. A 3CX felhasználóexportja is jó. Mindenki kap egy jelszóhivatkozást. Legfeljebb {max} sor.",
+    "import_mail": "Jelszólink küldése mindenkinek e-mailben",
+    "import_mail_hint": "Kikapcsolva a linkek egyszer jelennek meg az importálás után, hogy továbbadhasd őket.",
     "import_title": "Személyek importálása",
     "inside_callers": "{what}, belső hívók",
     "invitation_expired": "Lejárt: {date}",

@@ -53,6 +53,18 @@ func TestALinkWithoutMailIsOnlyShownToTheAdministrator(t *testing.T) {
 			a.code() != "public_url_required" {
 			t.Errorf("welcome mail without a console address once mail is set up: %d %s", a.status, a.raw)
 		}
+		// The check of an import says so before the import is refused (#2637)
+		const people = "username,email\nkim,kim@fernhill-it.example\n"
+		check := owner.importCSV("/api/users/import?check=true", people).want(t, 200, "check").data()["warnings"].([]any)
+		if len(check) != 1 || check[0].(map[string]any)["code"] != "public_url_required" {
+			t.Errorf("warnings of the check %v", check)
+		}
+		if a := owner.importCSV("/api/users/import", people); a.status != 409 || a.code() != "public_url_required" {
+			t.Errorf("import with mails and no console address: %d %s", a.status, a.raw)
+		}
+		if check := owner.importCSV("/api/users/import?check=true&send_mail=false", people).want(t, 200, "check without mails").data()["warnings"].([]any); len(check) != 0 {
+			t.Errorf("warnings without mails %v", check)
+		}
 
 		// Someone who cannot set the console address is told to ask
 		s.addUser(owner, "ben", "", "user")

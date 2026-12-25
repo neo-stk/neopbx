@@ -61,6 +61,7 @@
     "event_app_signed_in": "Inloggad i appen",
     "event_codes_renewed": "Nya återställningskoder",
     "event_disabled": "Konto inaktiverat",
+    "event_email_changed": "E-postadress ändrad",
     "event_email_confirmed": "E-postadress bekräftad",
     "event_enabled": "Konto aktiverat",
     "event_factor_off": "Andra faktor borttagen",
@@ -696,7 +697,8 @@
     "import_column_missing": "Filen har ingen kolumn {column}.",
     "import_department_unknown": "Det finns ingen avdelning {value} som du får lägga till i.",
     "import_destination_unknown": "Ingen anknytning, grupp eller kö här har numret {value}.",
-    "import_did_unknown": "Inget nummer här passar {value}, eller så har en tidigare rad det redan. Utelämnat.",
+    "import_did_in_use": "{value} leder redan någonstans och behåller sitt mål. Utelämnat.",
+    "import_did_unknown": "Inget nummer här passar {value}. Utelämnat.",
     "import_invalid": "Det här är ingen CSV-fil med en rubrikrad och minst en rad under den.",
     "import_number_rounded": "Kalkylbladet har avrundat numret och de sista siffrorna är borta. Formatera kolumnen som text och spara filen igen.",
     "import_person_unknown": "Inget konto har adressen {value}. Tillagd utan person.",
@@ -6194,7 +6196,8 @@
     "row": "Rad",
     "run": "Importera",
     "run_one": "Importera {count} rad",
-    "run_other": "Importera {count} rader"
+    "run_other": "Importera {count} rader",
+    "save_left": "Spara de utelämnade raderna"
   },
   "incoming": {
     "after": "Efter",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "En vidarekopplingsregel saknar mål.",
     "forwarding_read_only": "Du kan se de här reglerna men inte ändra dem.",
     "import_intro": "Första raden anger kolumnerna: username, email, first_name, last_name, department och role. En användarexport från 3CX fungerar också. Alla får en lösenordslänk. Högst {max} rader.",
+    "import_mail": "Mejla alla deras lösenordslänk",
+    "import_mail_hint": "Av: länkarna visas en gång efter importen så att du kan lämna dem vidare.",
     "import_title": "Importera personer",
     "inside_callers": "{what}, interna uppringare",
     "invitation_expired": "Gick ut {date}",

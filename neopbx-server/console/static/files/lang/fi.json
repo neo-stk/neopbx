@@ -61,6 +61,7 @@
     "event_app_signed_in": "Kirjauduttu sovellukseen",
     "event_codes_renewed": "Uudet palautuskoodit",
     "event_disabled": "Tili poistettu käytöstä",
+    "event_email_changed": "Sähköpostiosoite vaihdettu",
     "event_email_confirmed": "Sähköpostiosoite vahvistettu",
     "event_enabled": "Tili otettu käyttöön",
     "event_factor_off": "Toinen tekijä poistettu",
@@ -696,7 +697,8 @@
     "import_column_missing": "Tiedostossa ei ole saraketta {column}.",
     "import_department_unknown": "Osastoa {value}, johon voisit lisätä, ei ole.",
     "import_destination_unknown": "Millään alanumerolla, ryhmällä tai jonolla täällä ei ole numeroa {value}.",
-    "import_did_unknown": "Mikään numero täällä ei vastaa arvoa {value}, tai aiempi rivi käytti sen jo. Jätetty pois.",
+    "import_did_in_use": "{value} johtaa jo jonnekin ja säilyttää kohteensa. Jätetty pois.",
+    "import_did_unknown": "Mikään numero täällä ei vastaa arvoa {value}. Jätetty pois.",
     "import_invalid": "Tämä ei ole CSV-tiedosto, jossa on otsikkorivi ja vähintään yksi rivi sen alla.",
     "import_number_rounded": "Taulukkolaskenta pyöristi tämän numeron ja viimeiset numerot katosivat. Muotoile sarake tekstiksi ja tallenna tiedosto uudelleen.",
     "import_person_unknown": "Millään tilillä ei ole osoitetta {value}. Lisätty ilman henkilöä.",
@@ -6194,7 +6196,8 @@
     "row": "Rivi",
     "run": "Tuo",
     "run_one": "Tuo {count} rivi",
-    "run_other": "Tuo {count} riviä"
+    "run_other": "Tuo {count} riviä",
+    "save_left": "Tallenna pois jätetyt rivit"
   },
   "incoming": {
     "after": "Kun on kulunut",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "Soitonsiirtosäännöstä puuttuu kohde.",
     "forwarding_read_only": "Voit nähdä nämä säännöt mutta et muuttaa niitä.",
     "import_intro": "Ensimmäinen rivi nimeää sarakkeet: username, email, first_name, last_name, department ja role. Myös 3CX:n käyttäjävienti käy. Jokainen saa salasanalinkin. Enintään {max} riviä.",
+    "import_mail": "Lähetä kaikille salasanalinkki sähköpostitse",
+    "import_mail_hint": "Pois päältä: linkit näkyvät kerran tuonnin jälkeen, jotta voit välittää ne.",
     "import_title": "Tuo henkilöitä",
     "inside_callers": "{what}, sisäiset soittajat",
     "invitation_expired": "Vanhentunut {date}",

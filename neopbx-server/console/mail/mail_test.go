@@ -292,6 +292,52 @@ func TestMailQueueRetriesAndSurvivesARestart(t *testing.T) {
 	})
 }
 
+// busy is a mail server that takes everything; while says what happens
+// during each send.
+type busy struct {
+	sent  []string
+	while func(kind string)
+}
+
+func (b *busy) Send(_ context.Context, _ mail.Settings, m mail.Message, _ []byte) error {
+	b.sent = append(b.sent, m.Kind)
+	b.while(m.Kind)
+	return nil
+}
+
+// An import queues a welcome mail for each person. Any other mail goes
+// before those that still wait, also one that comes while they go out
+// (#2637).
+func TestWelcomeMailsWaitBehindEveryOtherMail(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	sl := sealer(t)
+	now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	_ = mail.Store(ctx, db, signinproof.ForTest(), sl, mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, FromAddress: "pbx@fernhill-it.example"}, now)
+	b := &busy{}
+	s := mail.New(mail.Options{Store: db, Sealer: sl, Transport: b, Now: func() time.Time { return now }})
+	add := func(kind string) {
+		if err := s.Enqueue(ctx, db, mail.Mail{Kind: kind, To: "lea@fernhill-it.example", Lang: "en", Subject: kind, Text: "x"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.while = func(kind string) {
+		if kind == "welcome" && len(b.sent) == 2 {
+			add("password_reset")
+		}
+	}
+	for range 3 {
+		add("welcome")
+	}
+	add("fax_received")
+	if n, err := s.RunOnce(ctx); n != 5 || err != nil {
+		t.Fatalf("%d mails tried, %v", n, err)
+	}
+	if got := strings.Join(b.sent, " "); got != "fax_received welcome password_reset welcome welcome" {
+		t.Errorf("sent in the order %s", got)
+	}
+}
+
 func TestMailQueueGivesUpAfterMaxAttempts(t *testing.T) {
 	db := storetest.Migrated(t)
 	ctx := context.Background()

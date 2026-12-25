@@ -61,6 +61,7 @@
     "event_app_signed_in": "Přihlášení do aplikace",
     "event_codes_renewed": "Nové záchranné kódy",
     "event_disabled": "Účet zakázán",
+    "event_email_changed": "E-mailová adresa změněna",
     "event_email_confirmed": "E-mailová adresa potvrzena",
     "event_enabled": "Účet povolen",
     "event_factor_off": "Druhý faktor odebrán",
@@ -696,7 +697,8 @@
     "import_column_missing": "Soubor nemá sloupec {column}.",
     "import_department_unknown": "Neexistuje oddělení {value}, do kterého smíš přidávat.",
     "import_destination_unknown": "Žádná linka, skupina ani fronta zde nemá číslo {value}.",
-    "import_did_unknown": "Žádné číslo zde neodpovídá {value}, nebo ho už má dřívější řádek. Vynecháno.",
+    "import_did_in_use": "{value} už někam vede a ponechá si svůj cíl. Vynecháno.",
+    "import_did_unknown": "Žádné číslo zde neodpovídá {value}. Vynecháno.",
     "import_invalid": "Toto není soubor CSV s řádkem záhlaví a alespoň jedním řádkem pod ním.",
     "import_number_rounded": "Tabulkový program toto číslo zaokrouhlil a ztratil poslední číslice. Naformátuj sloupec jako text a ulož soubor znovu.",
     "import_person_unknown": "Žádný účet nemá adresu {value}. Přidáno bez osoby.",
@@ -6194,7 +6196,8 @@
     "row": "Řádek",
     "run": "Importovat",
     "run_one": "Importovat {count} řádek",
-    "run_other": "Importovat řádky: {count}"
+    "run_other": "Importovat řádky: {count}",
+    "save_left": "Uložit vynechané řádky"
   },
   "incoming": {
     "after": "Po",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "Pravidlu přesměrování chybí cíl.",
     "forwarding_read_only": "Tato pravidla vidíte, ale nemůžete je měnit.",
     "import_intro": "První řádek pojmenovává sloupce: username, email, first_name, last_name, department a role. Funguje i export uživatelů z 3CX. Každý dostane odkaz na heslo. Nejvýše {max} řádků.",
+    "import_mail": "Poslat každému odkaz na heslo e-mailem",
+    "import_mail_hint": "Vypnuto: odkazy se po importu jednou zobrazí, aby šly předat.",
     "import_title": "Importovat osoby",
     "inside_callers": "{what}, interní volající",
     "invitation_expired": "Vypršela {date}",

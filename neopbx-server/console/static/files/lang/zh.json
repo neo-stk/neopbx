@@ -61,6 +61,7 @@
     "event_app_signed_in": "已登录应用",
     "event_codes_renewed": "新的恢复代码",
     "event_disabled": "账户已停用",
+    "event_email_changed": "电子邮件地址已更改",
     "event_email_confirmed": "邮箱地址已确认",
     "event_enabled": "账户已启用",
     "event_factor_off": "已移除第二因素",
@@ -696,7 +697,8 @@
     "import_column_missing": "文件中没有列 {column}。",
     "import_department_unknown": "没有您可以添加到的部门 {value}。",
     "import_destination_unknown": "这里没有号码为 {value} 的分机、群组或队列。",
-    "import_did_unknown": "这里没有号码与 {value} 匹配，或者前面的行已使用它。已略过。",
+    "import_did_in_use": "{value} 已有去向，保持不变。已略过。",
+    "import_did_unknown": "这里没有与 {value} 匹配的号码。已略过。",
     "import_invalid": "这不是带有标题行且其下至少有一行的 CSV 文件。",
     "import_number_rounded": "电子表格对该号码进行了四舍五入，末尾数字已丢失。请将该列设为文本格式并重新保存文件。",
     "import_person_unknown": "没有账户使用地址 {value}。已添加，但未关联人员。",
@@ -6194,7 +6196,8 @@
     "row": "行",
     "run": "导入",
     "run_one": "导入 {count} 行",
-    "run_other": "导入 {count} 行"
+    "run_other": "导入 {count} 行",
+    "save_left": "保存略过的行"
   },
   "incoming": {
     "after": "经过",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "有一条转接规则缺少目标。",
     "forwarding_read_only": "你可以查看这些规则，但不能更改。",
     "import_intro": "第一行为列名：username、email、first_name、last_name、department 和 role。也可使用 3CX 的用户导出文件。每个人都会获得一个密码链接。最多 {max} 行。",
+    "import_mail": "将密码链接通过邮件发送给每个人",
+    "import_mail_hint": "关闭时，链接会在导入后显示一次，由你转交。",
     "import_title": "导入人员",
     "inside_callers": "{what}，内部来电",
     "invitation_expired": "于 {date} 过期",
