@@ -202,6 +202,13 @@ func TestRecordingsAreSeenByTheirPartiesAndTheirDepartment(t *testing.T) {
 		if n := plays(); n != 1 {
 			t.Errorf("%d play entries after a second range", n)
 		}
+		ben.headers["Range"], ben.ip = "bytes=100-", "192.0.2.174"
+		ben.do("GET", "/api/recordings/00000000000000c1/audio", nil).want(t, 206, "a range from another address")
+		delete(ben.headers, "Range")
+		ben.ip = "192.0.2.173"
+		if n := plays(); n != 2 {
+			t.Errorf("%d play entries after a range from another address", n)
+		}
 		ben.do("GET", "/api/recordings/00000000000000c1/audio", nil).want(t, 200, "play")
 		dl := ben.do("GET", "/api/recordings/00000000000000c1/download", nil).want(t, 200, "download")
 		if !strings.Contains(dl.header.Get("Content-Disposition"), "attachment") {
@@ -225,8 +232,8 @@ func TestRecordingsAreSeenByTheirPartiesAndTheirDepartment(t *testing.T) {
 				t.Errorf("no audit entry %s", action)
 			}
 		}
-		if n := plays(); n != 2 {
-			t.Errorf("%d play entries, want the ranges' and the play from the start", n)
+		if n := plays(); n != 3 {
+			t.Errorf("%d play entries, want the two addresses' ranges and the play from the start", n)
 		}
 
 		// A live call that is not there.

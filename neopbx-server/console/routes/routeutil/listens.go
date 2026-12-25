@@ -27,17 +27,17 @@ type Listens struct {
 
 type listen struct {
 	account, impersonator int64
-	via, id               string
+	via, ip, id           string
 }
 
 func listenOf(r *http.Request, id string) listen {
 	a := authn.Actor(r)
-	return listen{account: a.ID, impersonator: a.ImpersonatorID, via: a.Via, id: id}
+	return listen{account: a.ID, impersonator: a.ImpersonatorID, via: a.Via, ip: a.IP, id: id}
 }
 
 // Due reports whether a request for the audio id needs an audit entry: each
 // one from the start does, and any other range when the person has no entry
-// of the last hour.
+// of the last hour from the same address.
 func (l *Listens) Due(r *http.Request, id string, now time.Time) bool {
 	if r.Method != http.MethodGet {
 		return false
