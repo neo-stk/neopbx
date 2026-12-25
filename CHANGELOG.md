@@ -9,6 +9,9 @@
 - When the server cannot reach the printer, as from a data centre, a computer with the desktop app prints for it: turn on
   **Print received faxes on this computer's printers** in the app's settings under Fax. While that computer is off,
   the faxes wait, and after a day you can print them on another printer (#3036).
+- The certificate of a door camera can be pinned: **Take the one it shows now** in the door's settings. The camera's login
+  then goes to no other certificate, and the page says when the camera shows another one. On the command line:
+  `neopbx doors camera-certificate` and `neopbx doors set --camera-certificate` (#2784).
 
 ### Fixed
 - After the server was away, one mail brings the hourly report of all the hours it missed, also after more than a day.

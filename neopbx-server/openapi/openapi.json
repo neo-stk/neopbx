@@ -45469,7 +45469,7 @@
         "operationId": "saveDoor",
         "tags": ["doors"],
         "summary": "Make an extension a door station",
-        "description": "Makes an extension without a person a door station, or changes one; a field left out keeps what the door has. A browser session needs a step-up. 400 door_code_invalid, door_key_invalid, door_tones_invalid, door_camera_invalid, door_person_invalid (an extension you may not see, of another company, or the door itself); 409 door_has_person for a person's extension.",
+        "description": "Makes an extension without a person a door station, or changes one; a field left out keeps what the door has. A browser session needs a step-up. 400 door_code_invalid, door_key_invalid, door_tones_invalid, door_camera_invalid, door_camera_certificate_invalid, door_person_invalid (an extension you may not see, of another company, or the door itself); 409 door_has_person for a person's extension.",
         "x-permission": "door.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -45494,7 +45494,7 @@
                   "open_key": { "type": "string", "description": "The key a person presses in the call: 0-9, * or #. # for a new door." },
                   "tones": { "enum": ["rfc4733", "info"], "description": "How the station gets the code: telephone events in the audio stream (the default), or SIP INFO." },
                   "outside": { "type": "boolean", "description": "Whether the phone number a listed person's call goes on to, their mobile or a transfer of theirs, may open the door with the key too. Off for a new door." },
-                  "camera_url": { "type": "string", "maxLength": 512, "description": "Where the server fetches the camera's picture, a JPEG, PNG or MJPEG stream: https, or http inside the server's networks. Empty for no camera. Another host drops the saved password." },
+                  "camera_url": { "type": "string", "maxLength": 512, "description": "Where the server fetches the camera's picture, a JPEG, PNG or MJPEG stream: https, or http inside the server's networks. Empty for no camera. Another host drops the saved password and the certificate." },
                   "camera_user": { "type": "string", "maxLength": 128 },
                   "camera_password": { "type": "string", "maxLength": 128, "writeOnly": true, "description": "Empty removes it." },
                   "people": { "type": "array", "items": { "type": "string" }, "description": "The ids of the extensions whose people may open the door and see its camera. People already listed whom you may not see stay." }
@@ -45515,6 +45515,10 @@
                   "properties": {
                     "success": { "const": true },
                     "data": { "$ref": "#/components/schemas/Door" }
+                  },
+                  "camera_certificate": {
+                    "type": "string",
+                    "description": "The SHA-256 of the only certificate the camera is asked with, in hex, with or without colons; for an https address. The server sends nothing, no login either, to one with another certificate. Empty takes any that is valid for the address, and any at all at an IP address inside the server's networks."
                   }
                 }
               }
@@ -45565,6 +45569,116 @@
           "404": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
+      }
+    },
+    "/api/doors/{extension_id}/camera-certificate": {
+      "post": {
+        "operationId": "readDoorCameraCertificate",
+        "tags": [
+          "doors"
+        ],
+        "summary": "Read a camera's certificate",
+        "description": "The certificate the camera at an address shows now, to compare and to save as `camera_certificate`. Nothing but the TLS handshake goes to the camera: not the address's path and no login. A browser session needs a step-up. 400 door_camera_invalid, door_camera_certificate_invalid for an address without https; 502 door_camera_no_certificate.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "extension_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The id of the door station's extension."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "camera_url"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "camera_url": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "description": "The camera's https address."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "camera_certificate"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "camera_certificate": {
+                          "type": "string",
+                          "description": "SHA-256, lowercase hex."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-permission": "door.edit"
       }
     },
     "/api/calls/{id}/door/open": {
@@ -74539,7 +74653,7 @@
       "Door": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["extension_id", "number", "name", "department_id", "has_code", "open_key", "tones", "outside", "has_camera", "camera_url", "camera_user", "has_camera_password", "people", "other_people", "created_at", "updated_at"],
+        "required": ["extension_id", "number", "name", "department_id", "has_code", "open_key", "tones", "outside", "has_camera", "camera_url", "camera_user", "has_camera_password", "camera_certificate", "camera_changed_at", "people", "other_people", "created_at", "updated_at"],
         "properties": {
           "extension_id": { "type": "string", "description": "An id: digits as text." },
           "number": { "type": "string" },
@@ -74574,6 +74688,18 @@
                 }
               }
             }
+          },
+          "camera_certificate": {
+            "type": "string",
+            "description": "The SHA-256 of the only certificate the camera is asked with, lowercase hex; empty for any, and without door.edit in the door's department."
+          },
+          "camera_changed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when the camera shows another certificate than camera_certificate, null while it does not, and without door.edit in the door's department."
           },
           "other_people": { "type": "integer", "description": "How many more are listed whom you may not see." },
           "created_at": { "type": "string", "format": "date-time", "description": "RFC 3339 in UTC with milliseconds." },

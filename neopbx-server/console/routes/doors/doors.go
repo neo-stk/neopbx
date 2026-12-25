@@ -61,6 +61,9 @@ func Register(d *kit.Deps, a *authn.Service) {
 	// its own, which changing extensions does not bring, and a browser
 	// session proves the password first, as for a phone's login
 	d.Router.Put("/api/doors/{extension_id}", h.save, d.RequirePermission("door.edit"), a.StepUpForSessions)
+	// Connects to an address somebody enters, so it takes the same right and
+	// the password
+	d.Router.Post("/api/doors/{extension_id}/camera-certificate", h.cameraCertificate, d.RequirePermission("door.edit"), a.StepUpForSessions)
 	d.Router.Delete("/api/doors/{extension_id}", h.remove, d.RequirePermission("door.edit"), a.StepUpForSessions)
 	// On one's own call, for whoever the door lists
 	d.Router.Post("/api/calls/{id}/door/open", h.open, d.RequireAuth)
@@ -90,7 +93,7 @@ func seen(r *http.Request, d doors.Door) doors.Door {
 	}
 	d.OtherPeople, d.People = len(d.People)-len(visible), visible
 	if dept, _ := routeutil.ParseID(d.DepartmentID); !g.HasIn("door.edit", dept) {
-		d.CameraURL, d.CameraUser = "", ""
+		d.CameraURL, d.CameraUser, d.CameraCertificate, d.CameraChangedAt = "", "", "", nil
 	}
 	return d
 }
@@ -161,14 +164,15 @@ func (h *handlers) answer(w http.ResponseWriter, r *http.Request, id int64) {
 
 func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Code           *string   `json:"code"`
-		OpenKey        *string   `json:"open_key"`
-		Tones          *string   `json:"tones"`
-		Outside        *bool     `json:"outside"`
-		CameraURL      *string   `json:"camera_url"`
-		CameraUser     *string   `json:"camera_user"`
-		CameraPassword *string   `json:"camera_password"`
-		People         *[]string `json:"people"`
+		Code              *string   `json:"code"`
+		OpenKey           *string   `json:"open_key"`
+		Tones             *string   `json:"tones"`
+		Outside           *bool     `json:"outside"`
+		CameraURL         *string   `json:"camera_url"`
+		CameraUser        *string   `json:"camera_user"`
+		CameraPassword    *string   `json:"camera_password"`
+		CameraCertificate *string   `json:"camera_certificate"`
+		People            *[]string `json:"people"`
 	}
 	if !kit.BindOptional(w, r, &in) {
 		return
@@ -178,7 +182,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	change := doors.Change{Code: in.Code, OpenKey: in.OpenKey, Tones: in.Tones, Outside: in.Outside,
-		CameraURL: in.CameraURL, CameraUser: in.CameraUser, CameraPassword: in.CameraPassword}
+		CameraURL: in.CameraURL, CameraUser: in.CameraUser, CameraPassword: in.CameraPassword, CameraCertificate: in.CameraCertificate}
 	if !h.write(w, r, func(tx *store.Tx) error {
 		before, err := doors.Get(r.Context(), tx, x.ID)
 		if err != nil && !errors.Is(err, doors.ErrNotDoor) {
@@ -248,10 +252,13 @@ func changes(x calling.Extension, before, after doors.Door, code, password bool)
 	if code {
 		d["opening_changed"], d["opening_removed"] = true, !after.HasCode
 	}
-	if before.CameraURL != after.CameraURL || before.CameraUser != after.CameraUser || password {
+	if before.CameraURL != after.CameraURL || before.CameraUser != after.CameraUser || before.CameraCertificate != after.CameraCertificate || password {
 		d["camera_changed"], d["camera_host"] = true, ""
 		if u, err := url.Parse(after.CameraURL); err == nil {
 			d["camera_host"] = u.Host
+		}
+		if before.CameraCertificate != after.CameraCertificate {
+			d["camera_certificate"] = after.CameraCertificate
 		}
 	}
 	numbers := func(list []doors.Person) (out []string) {
@@ -270,6 +277,26 @@ func changes(x calling.Extension, before, after doors.Door, code, password bool)
 		d["people_removed"] = removed
 	}
 	return d
+}
+
+// cameraCertificate answers the certificate a camera shows now, for whoever
+// sets the door up to compare and take.
+func (h *handlers) cameraCertificate(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		CameraURL string `json:"camera_url"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	if _, ok := h.extension(w, r, "door.edit"); !ok {
+		return
+	}
+	sum, err := h.s.CameraCertificate(r.Context(), in.CameraURL)
+	if err != nil {
+		fail(w, r, "camera certificate", err)
+		return
+	}
+	kit.OK(w, r, map[string]string{"camera_certificate": sum})
 }
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {

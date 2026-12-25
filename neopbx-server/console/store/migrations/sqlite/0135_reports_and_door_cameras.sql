@@ -9,3 +9,8 @@ ALTER TABLE report_schedules ADD COLUMN covered_until TEXT;
 -- reports count such a call then, since the report of the hour it ended in has
 -- gone out.
 ALTER TABLE calls ADD COLUMN end_noted_at TEXT;
+
+-- The certificate a door's camera has to show, as its SHA-256 in lowercase hex,
+-- '' for any (docs/doors.md, The camera), and since when it shows another one.
+ALTER TABLE doors ADD COLUMN camera_certificate TEXT NOT NULL DEFAULT '';
+ALTER TABLE doors ADD COLUMN camera_changed_at TEXT;

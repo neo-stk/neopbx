@@ -131,6 +131,13 @@ the first picture. The GDS37xx answers one at `/snapshot/view0.jpg`. The server 
 never answered; the address and the user name are answered to people who may change the door. A new host
 in the address drops the password, so it is not sent there.
 
+`camera_certificate` pins the camera's certificate by its SHA-256, optional and for an `https` address only.
+`POST /api/doors/{extension_id}/camera-certificate` (**Take the one it shows now** on the page) reads the one
+an address shows now, with the TLS handshake alone, for the person to compare and save. With a pin that
+certificate is the only one: its name, its end and who signed it do not matter, and a camera with another one
+gets no request, so neither the login nor what the address holds. `camera_changed_at` says since when it shows
+another one, and the page says so too. A new host in the address drops the pin, as it drops the password.
+
 `GET /api/calls/{id}/door/picture` answers the picture of this second to a person whose own call with the
 door rings or is up and whom the door lists, and 404 to everyone else and after the call. The caller learns
 neither the address nor the login.
@@ -143,7 +150,7 @@ neither the address nor the login.
 | One fetch | 5 seconds; a redirect is refused |
 | Where it may be | `https` anywhere, `http` only in the server's networks (private addresses and the local networks of the server settings); never the server itself or a link-local address. The address is checked when the connection is made, whatever the name said before |
 
-An `https` address that is an IP address in the server's networks is taken with any certificate: no
+Without a pin, an `https` address that is an IP address in the server's networks is taken with any certificate: no
 authority signs for one, and `http` is allowed there too.
 
 The phone app and the desktop app show the same picture as the web caller. A desk phone shows the video of
@@ -155,7 +162,7 @@ phones' files.
 | Route | Permission |
 |---|---|
 | `GET /api/doors` (`extension_id` for one), `GET /api/doors/{extension_id}` | extension.view |
-| `PUT`, `DELETE /api/doors/{extension_id}` | door.edit; a browser session steps up |
+| `PUT`, `DELETE /api/doors/{extension_id}`, `POST /api/doors/{extension_id}/camera-certificate` | door.edit; a browser session steps up |
 | `POST /api/calls/{id}/door/open`, `GET /api/calls/{id}/door/picture` | a person listed for the door, on their own call |
 
 `GET /api/me/calls` names the door in `door` (`name`, `can_open`, `camera`) for the people listed. The command

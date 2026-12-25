@@ -7,6 +7,7 @@
 package doors
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -48,6 +50,11 @@ type Door struct {
 	CameraURL         string `json:"camera_url"`
 	CameraUser        string `json:"camera_user"`
 	HasCameraPassword bool   `json:"has_camera_password"`
+	// CameraCertificate is the SHA-256 of the only certificate the camera is
+	// asked with, "" for any; CameraChangedAt is since when it shows another
+	// one. Both are empty for a reader who may not change the door.
+	CameraCertificate string      `json:"camera_certificate"`
+	CameraChangedAt   *httpx.Time `json:"camera_changed_at"`
 	// People may open the door and see its camera; OtherPeople counts
 	// those the reader may not see.
 	People      []Person   `json:"people"`
@@ -96,14 +103,19 @@ func problem(status int, code string) error { return &calling.Problem{Status: st
 
 // The refusals of the package. Each code has the text api_errors.<code>.
 var (
-	ErrNotDoor         = problem(http.StatusNotFound, "door_not_found")
-	ErrHasPerson       = problem(http.StatusConflict, "door_has_person")
-	ErrCodeInvalid     = problem(http.StatusBadRequest, "door_code_invalid")
-	ErrKeyInvalid      = problem(http.StatusBadRequest, "door_key_invalid")
-	ErrTonesInvalid    = problem(http.StatusBadRequest, "door_tones_invalid")
-	ErrCameraInvalid   = problem(http.StatusBadRequest, "door_camera_invalid")
-	ErrPersonInvalid   = problem(http.StatusBadRequest, "door_person_invalid")
-	ErrCameraFailed    = problem(http.StatusBadGateway, "door_camera_failed")
+	ErrNotDoor       = problem(http.StatusNotFound, "door_not_found")
+	ErrHasPerson     = problem(http.StatusConflict, "door_has_person")
+	ErrCodeInvalid   = problem(http.StatusBadRequest, "door_code_invalid")
+	ErrKeyInvalid    = problem(http.StatusBadRequest, "door_key_invalid")
+	ErrTonesInvalid  = problem(http.StatusBadRequest, "door_tones_invalid")
+	ErrCameraInvalid = problem(http.StatusBadRequest, "door_camera_invalid")
+	ErrPersonInvalid = problem(http.StatusBadRequest, "door_person_invalid")
+	ErrCameraFailed  = problem(http.StatusBadGateway, "door_camera_failed")
+	// ErrCameraCertificate refuses a fingerprint that is no SHA-256, or one for
+	// an address without TLS.
+	ErrCameraCertificate = problem(http.StatusBadRequest, "door_camera_certificate_invalid")
+	// ErrNoCertificate: nothing at the address shows a certificate.
+	ErrNoCertificate   = problem(http.StatusBadGateway, "door_camera_no_certificate")
 	ErrTooManyPictures = problem(http.StatusTooManyRequests, "door_picture_too_fast")
 
 	errSecretUnavailable = errors.New("doors: no server secret to seal codes with")
@@ -114,7 +126,7 @@ var (
 
 // Refusals lists the refusals above that the API answers.
 var Refusals = []error{ErrNotDoor, ErrHasPerson, ErrCodeInvalid, ErrKeyInvalid, ErrTonesInvalid, ErrCameraInvalid, ErrPersonInvalid,
-	ErrCameraFailed, ErrTooManyPictures}
+	ErrCameraFailed, ErrTooManyPictures, ErrCameraCertificate, ErrNoCertificate}
 
 // SealPurpose is the purpose of the key the codes and the cameras'
 // passwords are sealed with.
@@ -194,7 +206,7 @@ func parseID(v string) (int64, bool) {
 }
 
 const columns = `d.extension_id, x.number, x.name, x.department_id, d.code, d.open_key, d.tones, d.outside, d.camera_url, d.camera_user,
-	d.camera_password, d.created_at, d.updated_at`
+	d.camera_password, d.camera_certificate, d.camera_changed_at, d.created_at, d.updated_at`
 
 const from = ` FROM doors d JOIN extensions x ON x.id = d.extension_id`
 
@@ -203,10 +215,14 @@ func scan(row interface{ Scan(...any) error }) (Door, error) {
 	var id, dept int64
 	var outside int
 	var code, password string
+	var changed sql.Null[httpx.Time]
 	err := row.Scan(&id, &d.Number, &d.Name, &dept, &code, &d.OpenKey, &d.Tones, &outside, &d.CameraURL, &d.CameraUser, &password,
-		&d.CreatedAt, &d.UpdatedAt)
+		&d.CameraCertificate, &changed, &d.CreatedAt, &d.UpdatedAt)
 	d.ExtensionID, d.DepartmentID = idText(id), idText(dept)
 	d.HasCode, d.Outside, d.HasCamera, d.HasCameraPassword = code != "", outside == 1, d.CameraURL != "", password != ""
+	if changed.Valid {
+		d.CameraChangedAt = &changed.V
+	}
 	return d, err
 }
 
@@ -297,6 +313,8 @@ type Change struct {
 	Code, OpenKey, Tones                  *string
 	Outside                               *bool
 	CameraURL, CameraUser, CameraPassword *string
+	// CameraCertificate is a SHA-256 as people copy it, with or without colons.
+	CameraCertificate *string
 	// People are the extensions, nil keeps them. Each is listed for the
 	// person who has it now; those in Unseen, which the caller may not see,
 	// for whom they were.
@@ -320,6 +338,13 @@ func (s *Store) Save(ctx context.Context, tx *store.Tx, x calling.Extension, c C
 	case c.CameraURL != nil && *c.CameraURL != "" && CheckCamera(*c.CameraURL) != nil,
 		c.CameraUser != nil && !validLogin(*c.CameraUser, true), c.CameraPassword != nil && !validLogin(*c.CameraPassword, false):
 		return false, ErrCameraInvalid
+	}
+	if c.CameraCertificate != nil {
+		sum, ok := fingerprint(*c.CameraCertificate)
+		if !ok {
+			return false, ErrCameraCertificate
+		}
+		c.CameraCertificate = &sum
 	}
 	s.mu.Lock()
 	sealer := s.sealer
@@ -360,14 +385,26 @@ func (s *Store) Save(ctx context.Context, tx *store.Tx, x calling.Extension, c C
 			_ = set(column, *v)
 		}
 	}
-	if c.CameraURL != nil && c.CameraPassword == nil && !created {
-		// A password goes to the camera it was entered for, not to an
-		// address somebody sets later
-		var old string
-		if err = tx.QueryRow(ctx, `SELECT camera_url FROM doors WHERE extension_id = ?`, x.ID).Scan(&old); err == nil && cameraHost(old) != cameraHost(*c.CameraURL) {
+	var at, certificate string
+	if err = tx.QueryRow(ctx, `SELECT camera_url, camera_certificate FROM doors WHERE extension_id = ?`, x.ID).Scan(&at, &certificate); err != nil {
+		return created, err
+	}
+	if c.CameraURL != nil {
+		if cameraHost(at) != cameraHost(*c.CameraURL) {
+			// A password goes to the camera it was entered for, not to an
+			// address somebody sets later, and the certificate is that camera's
 			none := ""
-			c.CameraPassword = &none
+			c.CameraPassword, c.CameraCertificate = cmp.Or(c.CameraPassword, &none), cmp.Or(c.CameraCertificate, &none)
 		}
+		at = *c.CameraURL
+	}
+	another := c.CameraCertificate != nil && *c.CameraCertificate != certificate
+	if another {
+		certificate = *c.CameraCertificate
+	}
+	if certificate != "" && !strings.HasPrefix(cameraHost(at), "https://") {
+		// Without TLS nobody could check it, and the login would go to anybody
+		return created, ErrCameraCertificate
 	}
 	secret("code", c.Code)
 	text("open_key", c.OpenKey)
@@ -382,6 +419,10 @@ func (s *Store) Save(ctx context.Context, tx *store.Tx, x calling.Extension, c C
 	text("camera_url", c.CameraURL)
 	text("camera_user", c.CameraUser)
 	secret("camera_password", c.CameraPassword)
+	if another {
+		_ = set("camera_certificate", certificate)
+		_ = set("camera_changed_at", nil)
+	}
 	if err != nil || c.People == nil {
 		return created, err
 	}
@@ -481,7 +522,7 @@ func (s *Store) current(ctx context.Context) (map[string]saved, error) {
 }
 
 func (s *Store) read(ctx context.Context, sealer *auth.Sealer) (map[string]saved, error) {
-	rows, err := s.db.Query(ctx, `SELECT d.extension_id, x.name, x.department_id, d.code, d.open_key, d.tones, d.outside, d.camera_url, d.camera_user, d.camera_password`+
+	rows, err := s.db.Query(ctx, `SELECT d.extension_id, x.name, x.department_id, d.code, d.open_key, d.tones, d.outside, d.camera_url, d.camera_user, d.camera_password, d.camera_certificate`+
 		from+` WHERE x.account_id IS NULL`)
 	if err != nil {
 		return nil, err
@@ -505,7 +546,7 @@ func (s *Store) read(ctx context.Context, sealer *auth.Sealer) (map[string]saved
 		var outside int
 		var code, password string
 		var d saved
-		if err := rows.Scan(&id, &d.name, &dept, &code, &d.Key, &d.tones, &outside, &d.camera.URL, &d.camera.User, &password); err != nil {
+		if err := rows.Scan(&id, &d.name, &dept, &code, &d.Key, &d.tones, &outside, &d.camera.URL, &d.camera.User, &password, &d.camera.Certificate); err != nil {
 			return nil, err
 		}
 		d.ExtensionID, d.department, d.Outside, d.People = idText(id), idText(dept), outside == 1, map[string]bool{}

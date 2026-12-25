@@ -3,13 +3,25 @@ package console
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
 	"fmt"
 	"image"
 	"image/jpeg"
+	"io"
+	"log"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
@@ -419,4 +431,156 @@ func TestAPersonOnACallWithADoorOpensItAndSeesItsCamera(t *testing.T) {
 			t.Errorf("audit %s", log)
 		}
 	})
+}
+
+// A camera's certificate can be pinned (#2784): the page takes the one the
+// camera shows now without asking it anything, and a camera with another one
+// gets no request and so no login, whatever the address. The door says since
+// when, to whoever may change it.
+func TestADoorCamerasLoginGoesToThePinnedCertificateOnly(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s := newServer(t, db, nil)
+		ds := doors.For(s.srv.Deps().Calling)
+		ds.AllowCamerasAnywhereForTest()
+		ds.UseNetworks(func(context.Context) []string { return []string{"127.0.0.0/8"} })
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		ext := func(number, account string) string {
+			in := map[string]any{"number": number, "name": "Extension " + number}
+			if account != "" {
+				in["account_id"] = account
+			}
+			return owner.do("POST", "/api/extensions", in).want(t, 201, number).data()["id"].(string)
+		}
+		door, x201 := ext("211", ""), ext("201", s.addUser(owner, "uma", main, "user"))
+		owner.do("POST", "/api/roles", map[string]any{"key": "viewer", "name": "Viewer", "base_role": "user",
+			"permissions": []string{"extension.view"}}).want(t, 201, "role")
+		s.addUser(owner, "vic", main, "viewer")
+		vic := s.login("vic", "vic-password", "192.0.2.192")
+		path := "/api/doors/" + door
+
+		var pic bytes.Buffer
+		if err := jpeg.Encode(&pic, image.NewGray(image.Rect(0, 0, 8, 6)), nil); err != nil {
+			t.Fatal(err)
+		}
+		first, second := cameraCertificate(t), cameraCertificate(t)
+		shown, asked := atomic.Pointer[tls.Certificate]{}, atomic.Int32{}
+		shown.Store(&first)
+		cam := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			asked.Add(1)
+			if u, p, _ := r.BasicAuth(); u != "viewer" || p != "cam-secret" {
+				w.Header().Set("WWW-Authenticate", `Basic realm="cam"`)
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = w.Write(pic.Bytes())
+		}))
+		cam.TLS = &tls.Config{GetConfigForClient: func(*tls.ClientHelloInfo) (*tls.Config, error) {
+			return &tls.Config{Certificates: []tls.Certificate{*shown.Load()}}, nil
+		}}
+		cam.Config.ErrorLog = log.New(io.Discard, "", 0)
+		cam.StartTLS()
+		defer cam.Close()
+		sum := func(c tls.Certificate) string { h := sha256.Sum256(c.Certificate[0]); return hex.EncodeToString(h[:]) }
+
+		take := map[string]any{"camera_url": cam.URL + "/snap.jpg?token=abc"}
+		if a := owner.do("POST", path+"/camera-certificate", take); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("without the password again: %d %s", a.status, a.raw)
+		}
+		owner.stepUp(ownerPassword)
+		if a := vic.do("POST", path+"/camera-certificate", take); a.status != 403 {
+			t.Errorf("a reader has the server connect: %d %s", a.status, a.raw)
+		}
+		owner.do("PUT", path, map[string]any{"people": []string{x201}, "camera_url": "https://192.168.7.20/snap.jpg", "camera_user": "viewer", "camera_password": "cam-secret"}).want(t, 200, "door")
+		// It stands on the loopback address here, which a save refuses
+		if _, err := db.Exec(ctx, `UPDATE doors SET camera_url = ?`, take["camera_url"]); err != nil {
+			t.Fatal(err)
+		}
+		ds.Invalidate()
+		look := func(what string, works bool) {
+			t.Helper()
+			before := asked.Load()
+			// A failure is kept for three seconds, and a person asks three times a
+			// second at most: look again until it is gone
+			var err error
+			for range 12 {
+				if _, err = ds.Picture(ctx, door, x201); (err == nil) == works {
+					break
+				}
+				time.Sleep(400 * time.Millisecond)
+			}
+			if (err == nil) != works {
+				t.Fatalf("%s: %v", what, err)
+			}
+			if n := asked.Load() - before; !works && n != 0 {
+				t.Errorf("%s: the camera got %d requests", what, n)
+			}
+		}
+		look("without a pin", true)
+		shown.Store(&second)
+		time.Sleep(time.Second)
+		look("without a pin, another certificate", true)
+		shown.Store(&first)
+
+		n := asked.Load()
+		got := owner.do("POST", path+"/camera-certificate", take).want(t, 200, "the certificate").data()["camera_certificate"]
+		if got != sum(first) || asked.Load() != n {
+			t.Errorf("the camera shows %v, want %s, and got %d requests", got, sum(first), asked.Load()-n)
+		}
+		// As a program writes it
+		typed := strings.ToUpper(sum(first)[:2])
+		for i := 2; i < 64; i += 2 {
+			typed += ":" + strings.ToUpper(sum(first)[i:i+2])
+		}
+		if d := owner.do("PUT", path, map[string]any{"camera_certificate": typed}).want(t, 200, "pin").data(); d["camera_certificate"] != sum(first) || d["has_camera_password"] != true {
+			t.Errorf("pinned: %v", d)
+		}
+		look("the pinned one", true)
+		shown.Store(&second)
+		time.Sleep(time.Second)
+		look("another one than the pinned", false)
+		if d := owner.do("GET", path, nil).want(t, 200, "door").data(); d["camera_changed_at"] == nil {
+			t.Error("the door does not say that the certificate changed")
+		}
+		if d := vic.do("GET", path, nil).want(t, 200, "door").data(); d["camera_changed_at"] != nil || d["camera_certificate"] != "" {
+			t.Errorf("a reader sees %v", d)
+		}
+		if d := owner.do("PUT", path, map[string]any{"camera_certificate": sum(second)}).want(t, 200, "take the new one").data(); d["camera_changed_at"] != nil {
+			t.Error("the door still says that the certificate changed")
+		}
+		look("the new one", true)
+
+		for what, body := range map[string]map[string]any{
+			"no SHA-256":     {"camera_certificate": "ab:cd"},
+			"without TLS":    {"camera_url": "http://192.168.7.20/snap.jpg", "camera_certificate": sum(second)},
+			"letters past f": {"camera_certificate": strings.Repeat("x", 64)},
+		} {
+			if a := owner.do("PUT", path, body); a.status != 400 || a.code() != "door_camera_certificate_invalid" {
+				t.Errorf("%s: %d %s", what, a.status, a.raw)
+			}
+		}
+		if a := owner.do("POST", path+"/camera-certificate", map[string]any{"camera_url": "http://192.168.7.20/snap.jpg"}); a.status != 400 {
+			t.Errorf("a certificate without TLS: %d %s", a.status, a.raw)
+		}
+		// Another host is another camera: neither the password nor the pin goes along
+		if d := owner.do("PUT", path, map[string]any{"camera_url": "https://192.168.7.21/snap.jpg"}).want(t, 200, "another camera").data(); d["camera_certificate"] != "" || d["has_camera_password"] != false {
+			t.Errorf("another camera: %v", d)
+		}
+	})
+}
+
+// cameraCertificate is one a camera signs for itself.
+func cameraCertificate(t *testing.T) tls.Certificate {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), NotAfter: time.Now().Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
 }
