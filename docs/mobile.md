@@ -229,6 +229,9 @@ phone system. `connectionProvider(id)` makes it for a signed-in phone system and
   (`http://127.0.0.1:<port>` over `adb reverse`, because the server's secure-origin check accepts
   loopback addresses and rejects `10.0.2.2`); the debug manifest allows cleartext to localhost and
   `127.0.0.1` (plus `10.0.2.2` for local development) only.
+  An organisation's own authority counts where the administrator put it into the system's store on
+  Windows, macOS, Linux and iOS. On Android an administrator enters it for the app, in
+  [the device management](#your-own-certificate-authority-on-android).
 - **Live events**: `connection.liveEvents()` returns one shared `LiveEventSocket` on
   `/ws/console-events` (docs/live-events.md) per `ServerConnection`, started on demand through
   `connection.acquireLiveEvents()` and disposed in `ServerConnection.close()`. It opens with
@@ -256,6 +259,38 @@ header (`docs/app-sign-in.md`, "Calling device integration"):
 
 Renaming or removing the linked device updates or ends the app session on the server, and ending
 the app session removes the linked calling device and its push registration.
+
+## Your own certificate authority on Android
+
+A NeoPBX server may have a certificate of your organisation's own authority. The Android app trusts that
+authority when an administrator enters it for the app in the device management, as the app's **managed
+configuration**. This works on devices and work profiles that a device management runs, and nowhere else.
+
+| Key | Type | Value |
+|---|---|---|
+| `certificate_authorities` | string | The root certificate in PEM (`-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`), up to 20 one after the other |
+
+Line breaks may be missing or written as `\n`, as a form with one line makes them.
+
+In Microsoft Intune: **Apps**, **Configuration**, **Create**, **Managed devices**. Choose **Android Enterprise &
+AOSP** as the platform and NeoPBX under **Targeted app**. On the page **Settings**, set **Configuration settings
+format** to **Use configuration designer**, select **Add**, choose **Certificate authorities (PEM)** and paste the
+certificate as the **Configuration value**. Then assign the policy to your users or devices
+([Microsoft's guide](https://learn.microsoft.com/en-us/intune/app-management/configuration/configure-managed-android)).
+
+- The app reads it when it starts and whenever the management changes it. New connections follow at once, nobody
+  signs in again.
+- It counts in addition to the authorities Android knows, for HTTPS, the live events and the calls' WebSocket to the
+  NeoPBX server, and for no other address. The server's name and the dates are checked as always.
+- What is not the certificate of an authority is ignored. **Save diagnostics** in the settings says for each
+  certificate whether it is trusted, or why not.
+- An authority in Android's own store does not count, also when the device management put it there: an app
+  cannot find out whether the management or a person added it.
+- Emergency calls go to the phone's own dialer and do not depend on any of this.
+
+`ManagedAuthorities.kt` reads the configuration (`res/xml/app_restrictions.xml` describes it),
+`lib/core/platform/managed_authorities.dart` holds what counts, and `secureHttpClient` asks it at every connection.
+`test_driver/managed_authorities_test.dart` runs it on an emulator with a device owner.
 
 ## Sign-in and phone systems
 

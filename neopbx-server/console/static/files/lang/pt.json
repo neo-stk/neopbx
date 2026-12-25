@@ -7428,6 +7428,7 @@
       "error_app_too_old": "Esta app é demasiado antiga para a central. Atualiza a app e tenta novamente.",
       "error_certificate": "O certificado deste endereço não é válido, por isso a app não se liga.",
       "error_certificate_authority": "Este dispositivo não confia na autoridade que emitiu o certificado deste endereço, por isso a app não se liga.",
+      "error_certificate_managed": "Se a sua organização tem uma autoridade própria, o administrador insere-a para o NeoPBX na gestão de dispositivos.",
       "error_certificate_expired": "O certificado deste endereço expirou ou ainda não é válido, por isso a app não se liga.",
       "error_certificate_name": "O certificado neste endereço pertence a outro servidor, por isso a app não se liga.",
       "error_empty": "Escreve primeiro o endereço.",

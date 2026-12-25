@@ -665,6 +665,7 @@
   "errorAddressBlocked": "お使いのアドレスからのリクエストはブロックされています。",
   "errorCertificateAuthority": "このデバイスはこのアドレスの証明書を発行した認証局を信頼していないため、アプリは接続しません。",
   "errorCertificateExpired": "このアドレスの証明書は期限切れか、まだ有効になっていないため、アプリは接続しません。",
+  "errorCertificateManaged": "組織が独自の認証局を持っている場合は、管理者がデバイス管理で NeoPBX 用に登録します。",
   "errorCertificateName": "このアドレスの証明書は別のサーバーのものなので、アプリは接続しません。",
   "errorNetwork": "サーバーに接続できませんでした。接続を確認して、もう一度お試しください。",
   "errorNoPermission": "この操作を行う権限がありません。管理者に依頼してください。",

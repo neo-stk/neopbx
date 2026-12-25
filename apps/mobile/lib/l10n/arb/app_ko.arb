@@ -665,6 +665,7 @@
   "errorAddressBlocked": "사용자 주소에서 온 요청이 차단되었습니다.",
   "errorCertificateAuthority": "이 기기가 이 주소의 인증서를 발급한 기관을 신뢰하지 않아 앱이 연결하지 않습니다.",
   "errorCertificateExpired": "이 주소의 인증서가 만료되었거나 아직 유효하지 않아 앱이 연결하지 않습니다.",
+  "errorCertificateManaged": "조직에 자체 인증 기관이 있으면 관리자가 기기 관리에서 NeoPBX용으로 등록합니다.",
   "errorCertificateName": "이 주소의 인증서는 다른 서버의 것이어서 앱이 연결하지 않습니다.",
   "errorNetwork": "서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
   "errorNoPermission": "이 작업을 할 권한이 없습니다. 관리자에게 문의하세요.",

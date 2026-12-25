@@ -665,6 +665,7 @@
   "errorAddressBlocked": "Osoitteestasi tulevat pyynnöt on estetty.",
   "errorCertificateAuthority": "Tämä laite ei luota tämän osoitteen varmenteen myöntäjään, joten sovellus ei muodosta yhteyttä.",
   "errorCertificateExpired": "Tämän osoitteen varmenne on vanhentunut tai ei ole vielä voimassa, joten sovellus ei muodosta yhteyttä.",
+  "errorCertificateManaged": "Jos organisaatiollasi on oma varmenteiden myöntäjä, ylläpitäjä lisää sen NeoPBX:lle laitehallinnassa.",
   "errorCertificateName": "Tämän osoitteen varmenne kuuluu toiselle palvelimelle, joten sovellus ei muodosta yhteyttä.",
   "errorNetwork": "Palvelimeen ei saatu yhteyttä. Tarkista yhteys ja yritä uudelleen.",
   "errorNoPermission": "Sinulla ei ole oikeutta tähän. Pyydä ylläpitäjää.",

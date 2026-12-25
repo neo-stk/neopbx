@@ -2274,6 +2274,10 @@ class AppLocalizationsHi extends AppLocalizations {
       'इस पते के प्रमाणपत्र की अवधि समाप्त हो गई है या अभी शुरू नहीं हुई है, इसलिए ऐप नहीं जुड़ता.';
 
   @override
+  String get errorCertificateManaged =>
+      'यदि आपके संगठन का अपना प्राधिकरण है, तो उसका व्यवस्थापक उसे डिवाइस प्रबंधन में NeoPBX के लिए दर्ज करता है।';
+
+  @override
   String get errorCertificateName => 'इस पते का प्रमाणपत्र किसी दूसरे सर्वर का है, इसलिए ऐप नहीं जुड़ता.';
 
   @override

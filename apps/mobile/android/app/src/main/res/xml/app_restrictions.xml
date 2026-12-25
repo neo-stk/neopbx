@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What an administrator can set for the app in the device management
+     (docs/mobile.md, Certificates; ManagedAuthorities.kt). -->
+<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
+    <restriction
+        android:key="certificate_authorities"
+        android:title="@string/restriction_authorities"
+        android:description="@string/restriction_authorities_description"
+        android:restrictionType="string"
+        android:defaultValue="" />
+</restrictions>

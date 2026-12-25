@@ -665,6 +665,7 @@
   "errorAddressBlocked": "Az Ön címéről érkező kérések le vannak tiltva.",
   "errorCertificateAuthority": "Ez az eszköz nem bízik a cím tanúsítványát kiállító hitelesítésszolgáltatóban, ezért az alkalmazás nem csatlakozik.",
   "errorCertificateExpired": "Ennek a címnek a tanúsítványa lejárt vagy még nem érvényes, ezért az alkalmazás nem csatlakozik.",
+  "errorCertificateManaged": "Ha a szervezetednek saját hitelesítésszolgáltatója van, a rendszergazda adja meg a NeoPBX számára az eszközkezelőben.",
   "errorCertificateName": "Az ezen a címen lévő tanúsítvány egy másik kiszolgálóé, ezért az alkalmazás nem csatlakozik.",
   "errorNetwork": "A szerver nem érhető el. Ellenőrizze a kapcsolatot, és próbálja újra.",
   "errorNoPermission": "Ehhez nincs jogosultsága. Forduljon egy rendszergazdához.",

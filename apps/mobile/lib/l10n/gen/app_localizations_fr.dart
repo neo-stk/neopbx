@@ -2288,6 +2288,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le certificat de cette adresse a expiré ou n’est pas encore valide, l’application ne se connecte donc pas.';
 
   @override
+  String get errorCertificateManaged =>
+      'Si votre organisation a sa propre autorité, son administrateur l’ajoute pour NeoPBX dans la gestion des appareils.';
+
+  @override
   String get errorCertificateName =>
       'Le certificat présenté à cette adresse est celui d’un autre serveur, l’application ne se connecte donc pas.';
 

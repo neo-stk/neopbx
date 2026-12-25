@@ -7428,6 +7428,7 @@
       "error_app_too_old": "Ứng dụng này quá cũ đối với hệ thống điện thoại. Hãy cập nhật ứng dụng rồi thử lại.",
       "error_certificate": "Chứng chỉ của địa chỉ này không hợp lệ nên ứng dụng không kết nối.",
       "error_certificate_authority": "Thiết bị này không tin cậy tổ chức đã cấp chứng chỉ của địa chỉ này nên ứng dụng không kết nối.",
+      "error_certificate_managed": "Nếu tổ chức của bạn có tổ chức cấp chứng chỉ riêng, quản trị viên sẽ nhập nó cho NeoPBX trong phần quản lý thiết bị.",
       "error_certificate_expired": "Chứng chỉ của địa chỉ này đã hết hạn hoặc chưa có hiệu lực nên ứng dụng không kết nối.",
       "error_certificate_name": "Chứng chỉ tại địa chỉ này thuộc về máy chủ khác nên ứng dụng không kết nối.",
       "error_empty": "Hãy nhập địa chỉ trước.",

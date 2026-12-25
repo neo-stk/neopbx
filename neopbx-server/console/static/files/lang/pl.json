@@ -7428,6 +7428,7 @@
       "error_app_too_old": "Ta aplikacja jest za stara dla tej centrali. Zaktualizuj aplikację i spróbuj ponownie.",
       "error_certificate": "Certyfikat tego adresu jest nieważny, więc aplikacja się nie łączy.",
       "error_certificate_authority": "To urządzenie nie ufa urzędowi, który wystawił certyfikat tego adresu, więc aplikacja się nie łączy.",
+      "error_certificate_managed": "Jeśli Twoja organizacja ma własny urząd certyfikacji, jej administrator dodaje go dla NeoPBX w zarządzaniu urządzeniami.",
       "error_certificate_expired": "Certyfikat tego adresu wygasł lub jeszcze nie obowiązuje, więc aplikacja się nie łączy.",
       "error_certificate_name": "Certyfikat pod tym adresem należy do innego serwera, więc aplikacja się nie łączy.",
       "error_empty": "Najpierw wpisz adres.",

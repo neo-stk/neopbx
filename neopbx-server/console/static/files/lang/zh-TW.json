@@ -7428,6 +7428,7 @@
       "error_app_too_old": "這個 App 版本過舊，無法連線至電話系統。請更新 App 後再試一次。",
       "error_certificate": "這個位址的憑證無效，因此 App 不會連線。",
       "error_certificate_authority": "這部裝置不信任簽發這個位址憑證的機構，因此 App 不會連線。",
+      "error_certificate_managed": "如果你的組織有自己的憑證機構，管理員會在裝置管理中為 NeoPBX 加入它。",
       "error_certificate_expired": "這個位址的憑證已過期或尚未生效，因此 App 不會連線。",
       "error_certificate_name": "這個位址的憑證屬於另一台伺服器，因此 App 不會連線。",
       "error_empty": "請先輸入位址。",

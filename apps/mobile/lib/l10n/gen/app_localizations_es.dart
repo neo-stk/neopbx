@@ -2281,6 +2281,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'El certificado de esta dirección ha caducado o aún no es válido, así que la app no se conecta.';
 
   @override
+  String get errorCertificateManaged =>
+      'Si tu organización tiene su propia autoridad, su administrador la introduce para NeoPBX en la gestión de dispositivos.';
+
+  @override
   String get errorCertificateName =>
       'El certificado de esta dirección pertenece a otro servidor, así que la app no se conecta.';
 

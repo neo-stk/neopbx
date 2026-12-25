@@ -7428,6 +7428,7 @@
       "error_app_too_old": "Aplikasi ini terlalu lama untuk sistem telepon. Perbarui aplikasi lalu coba lagi.",
       "error_certificate": "Sertifikat alamat ini tidak valid, jadi aplikasi tidak terhubung.",
       "error_certificate_authority": "Perangkat ini tidak memercayai otoritas yang menerbitkan sertifikat alamat ini, jadi aplikasi tidak terhubung.",
+      "error_certificate_managed": "Jika organisasi Anda punya otoritas sendiri, administratornya memasukkannya untuk NeoPBX di manajemen perangkat.",
       "error_certificate_expired": "Sertifikat alamat ini sudah kedaluwarsa atau belum berlaku, jadi aplikasi tidak terhubung.",
       "error_certificate_name": "Sertifikat di alamat ini milik server lain, jadi aplikasi tidak terhubung.",
       "error_empty": "Ketik alamatnya dulu.",

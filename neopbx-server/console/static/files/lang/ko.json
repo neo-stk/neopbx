@@ -7428,6 +7428,7 @@
       "error_app_too_old": "이 앱은 전화 시스템에 비해 너무 오래되었습니다. 앱을 업데이트한 뒤 다시 시도하세요.",
       "error_certificate": "이 주소의 인증서가 유효하지 않아 앱이 연결하지 않습니다.",
       "error_certificate_authority": "이 기기가 이 주소의 인증서를 발급한 기관을 신뢰하지 않아 앱이 연결하지 않습니다.",
+      "error_certificate_managed": "조직에 자체 인증 기관이 있으면 관리자가 기기 관리에서 NeoPBX용으로 등록합니다.",
       "error_certificate_expired": "이 주소의 인증서가 만료되었거나 아직 유효하지 않아 앱이 연결하지 않습니다.",
       "error_certificate_name": "이 주소의 인증서는 다른 서버의 것이어서 앱이 연결하지 않습니다.",
       "error_empty": "먼저 주소를 입력하세요.",

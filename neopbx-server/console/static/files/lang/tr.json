@@ -7428,6 +7428,7 @@
       "error_app_too_old": "Bu uygulama telefon sistemi için çok eski. Uygulamayı güncelle ve tekrar dene.",
       "error_certificate": "Bu adresin sertifikası geçerli değil, bu yüzden uygulama bağlanmaz.",
       "error_certificate_authority": "Bu cihaz, bu adresin sertifikasını veren makama güvenmiyor, bu yüzden uygulama bağlanmaz.",
+      "error_certificate_managed": "Kuruluşunuzun kendi sertifika makamı varsa yöneticisi bunu cihaz yönetiminde NeoPBX için ekler.",
       "error_certificate_expired": "Bu adresin sertifikasının süresi dolmuş veya henüz başlamamış, bu yüzden uygulama bağlanmaz.",
       "error_certificate_name": "Bu adresteki sertifika başka bir sunucuya ait, bu yüzden uygulama bağlanmaz.",
       "error_empty": "Önce adresi yaz.",

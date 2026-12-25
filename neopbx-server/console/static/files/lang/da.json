@@ -7428,6 +7428,7 @@
       "error_app_too_old": "Appen er for gammel til telefonsystemet. Opdater appen og prøv igen.",
       "error_certificate": "Certifikatet for denne adresse er ikke gyldigt, så appen forbinder ikke.",
       "error_certificate_authority": "Denne enhed har ikke tillid til den myndighed, der har udstedt certifikatet for denne adresse, så appen forbinder ikke.",
+      "error_certificate_managed": "Har din organisation sin egen myndighed, indtaster administratoren den for NeoPBX i enhedsadministrationen.",
       "error_certificate_expired": "Certifikatet for denne adresse er udløbet eller gælder ikke endnu, så appen forbinder ikke.",
       "error_certificate_name": "Certifikatet på denne adresse tilhører en anden server, så appen forbinder ikke.",
       "error_empty": "Skriv adressen først.",

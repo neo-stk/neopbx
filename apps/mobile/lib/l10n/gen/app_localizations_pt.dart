@@ -2283,6 +2283,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'O certificado deste endereço expirou ou ainda não é válido, por isso a app não se liga.';
 
   @override
+  String get errorCertificateManaged =>
+      'Se a sua organização tem uma autoridade própria, o administrador insere-a para o NeoPBX na gestão de dispositivos.';
+
+  @override
   String get errorCertificateName =>
       'O certificado neste endereço pertence a outro servidor, por isso a app não se liga.';
 

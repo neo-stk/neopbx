@@ -2276,6 +2276,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Sertifikat alamat ini sudah kedaluwarsa atau belum berlaku, jadi aplikasi tidak terhubung.';
 
   @override
+  String get errorCertificateManaged =>
+      'Jika organisasi Anda punya otoritas sendiri, administratornya memasukkannya untuk NeoPBX di manajemen perangkat.';
+
+  @override
   String get errorCertificateName => 'Sertifikat di alamat ini milik server lain, jadi aplikasi tidak terhubung.';
 
   @override
