@@ -55349,7 +55349,7 @@
           "fax"
         ],
         "summary": "Print a fax",
-        "description": "Prints a received or sent fax on its box's printer. Who may read the fax may print it. One that waits for the printer or is being printed is not printed twice. `printer_id` prints it on another printer the box may use, for who may edit the box: one that waits moves there, and one on a computer that has been off for more than a day is printed there again, since nobody knows whether it came out; that computer drops it when it comes back. 404 `fax_printer_not_found`, 409 `fax_still_printing` while another printer than `printer_id` has the fax, `fax_no_printer` when the box has none, `fax_not_printable` for a fax without pages, 422 `fax_printer_other_department`.",
+        "description": "Prints a received or sent fax on its box's printer. Who may read the fax may print it. One that waits for the printer or is being printed is not printed twice. `printer_id` prints it on another printer the box may use (GET /api/faxes/{id}/printers): one that waits moves there, and one on a computer that has been off for more than a day is printed there again, since nobody knows whether it came out; that computer drops it when it comes back. 404 `fax_printer_not_found`, also for a printer the box may not use, 409 `fax_still_printing` while another printer than `printer_id` has the fax, `fax_no_printer` when the box has none, `fax_not_printable` for a fax without pages.",
         "security": [
           {
             "session": []
@@ -55426,6 +55426,84 @@
             "$ref": "#/components/responses/Error"
           },
           "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/faxes/{id}/printers": {
+      "get": {
+        "operationId": "listOtherFaxPrinters",
+        "tags": [
+          "fax"
+        ],
+        "summary": "List the printers a fax can go to instead",
+        "description": "The printers a fax can be printed on now instead of its box's, by name, for `printer_id` of POST /api/faxes/{id}/print. Who may read the fax sees them. Only those the box may use, without the ones in trouble and the one that has the fax already. 404 `fax_not_found`.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "items"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/FaxPrinterChoice"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -97122,6 +97200,24 @@
         },
         "description": "A network printer for faxes (IPP or IPPS)."
       },
+      "FaxPrinterChoice": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "An id: digits as text."
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "A printer a fax can be printed on."
+      },
       "FaxComputerJob": {
         "type": "object",
         "required": [
@@ -97324,7 +97420,7 @@
           },
           "elsewhere": {
             "type": "boolean",
-            "description": "Whether the request may print it on another printer now (`printer_id` of POST /api/faxes/{id}/print): the computer that has it has been off for more than a day, and nobody knows whether it came out. Left out when not."
+            "description": "Whether the request may print it on another printer now (`printer_id` of POST /api/faxes/{id}/print): the computer that has it has been off for more than a day, nobody knows whether it came out, and the box may use another one. Left out when not."
           }
         },
         "description": "The newest print of a fax."
@@ -97374,6 +97470,10 @@
           "print": {
             "type": "boolean",
             "description": "Print faxes of the box; false while it has no printer."
+          },
+          "pick_printer": {
+            "type": "boolean",
+            "description": "Print faxes of the box on another printer it may use (`printer_id` of POST /api/faxes/{id}/print); false while there is only one."
           },
           "edit": {
             "type": "boolean",

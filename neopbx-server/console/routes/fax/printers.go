@@ -27,6 +27,7 @@ func registerPrinters(d *kit.Deps, h *handlers) {
 	r.Delete("/api/fax/printers/{id}", h.deletePrinter, need, h.a.StepUpForSessions)
 	r.Post("/api/fax/printers/{id}/test", h.testPrinter, need)
 	r.Post("/api/fax/printers/{id}/trust", h.trustPrinter, need, h.a.StepUpForSessions)
+	r.Get("/api/faxes/{id}/printers", h.otherPrinters, d.RequireAuth)
 	r.Post("/api/faxes/{id}/print", h.printFax, d.RequireAuth)
 	r.Put("/api/fax/computers/{computer}", h.reportComputer, d.RequireAuth)
 	r.Delete("/api/fax/computers/{computer}", h.removeComputer, d.RequireAuth)
@@ -260,15 +261,24 @@ func (h *handlers) trustPrinter(w http.ResponseWriter, r *http.Request) {
 	h.writePrinter(w, r, p, "fax_printer.trusted", http.StatusOK)
 }
 
-// picksPrinters: fax.edit in the department, or the fax settings.
-func picksPrinters(r *http.Request, department int64) bool {
-	g := authn.Grants(r)
-	return g.HasSystem("server.config") || g.HasIn("fax.edit", department)
+// otherPrinters lists the printers a fax can be printed on instead of its box's,
+// by name, for whoever may read the fax.
+func (h *handlers) otherPrinters(w http.ResponseWriter, r *http.Request) {
+	f, b, ok := h.pathFax(w, r)
+	if !ok {
+		return
+	}
+	list, err := fax.OtherPrinters(r.Context(), h.d.Store, f, b)
+	if err != nil {
+		routeutil.Internal(w, r, "list other printers", err)
+		return
+	}
+	kit.OK(w, r, map[string]any{"items": list})
 }
 
-// printFax prints a fax on its box's printer, or on another one the request
-// names. Who may read the fax may print it; a read-only token is refused before
-// the route runs.
+// printFax prints a fax on its box's printer, or on another one its box may use
+// that the request names. Who may read the fax may print it on either (#3049); a
+// read-only token is refused before the route runs.
 func (h *handlers) printFax(w http.ResponseWriter, r *http.Request) {
 	f, _, ok := h.pathFax(w, r)
 	if !ok {
@@ -282,11 +292,6 @@ func (h *handlers) printFax(w http.ResponseWriter, r *http.Request) {
 	}
 	printer := int64(0)
 	if in.PrinterID != "" {
-		// Who may pick the box's printer may pick another one for its fax
-		if !picksPrinters(r, f.DepartmentID) {
-			routeutil.Forbidden(w, r, "fax.edit")
-			return
-		}
 		if printer, ok = routeutil.ParseID(in.PrinterID); !ok {
 			fail(w, r, "", fax.ErrPrinterNotFound)
 			return

@@ -57,24 +57,29 @@ func mayEdit(r *http.Request, b fax.Box) bool {
 	return authn.Grants(r).HasIn("fax.edit", b.DepartmentID)
 }
 
+// picksPrinter: whoever reads the box, as printing on its own printer (#3049),
+// while the box may use more than one. Which ones is PrintFax's to check.
+func picksPrinter(printers int) bool { return printers > 1 }
+
 // allowedOn is the `allowed` member of a box the request sees. hasExtension
 // is whether the account has an extension: a person's own box is sent from
 // only with one (decision P108, as GET /api/fax/boxes?sendable=true and
 // sending decide); from a department or shared box a person without one
 // still reaches the server's other boxes, and is refused an outside number
-// when sending.
-func allowedOn(r *http.Request, b fax.Box, set fax.Settings, reads, hasExtension bool) *fax.Allowed {
+// when sending. printers is how many printers the box may use (fax.PrintersFor).
+func allowedOn(r *http.Request, b fax.Box, set fax.Settings, reads, hasExtension bool, printers int) *fax.Allowed {
 	w := writes(r)
 	return &fax.Allowed{
-		Read:    true,
-		Send:    w && maySendFrom(r, b, reads) && (hasExtension || b.Kind != fax.KindUser),
-		Retry:   w && mayResend(r, b, reads),
-		Cancel:  w && mayResend(r, b, reads),
-		Delete:  w && mayDeleteFaxes(r, b, reads),
-		Unread:  w,
-		Forward: w && mayForward(r, b, set),
-		Print:   w && b.PrinterID != nil,
-		Edit:    w && mayEdit(r, b),
+		Read:        true,
+		Send:        w && maySendFrom(r, b, reads) && (hasExtension || b.Kind != fax.KindUser),
+		Retry:       w && mayResend(r, b, reads),
+		Cancel:      w && mayResend(r, b, reads),
+		Delete:      w && mayDeleteFaxes(r, b, reads),
+		Unread:      w,
+		Forward:     w && mayForward(r, b, set),
+		Print:       w && b.PrinterID != nil,
+		PickPrinter: w && picksPrinter(printers),
+		Edit:        w && mayEdit(r, b),
 	}
 }
 
@@ -87,7 +92,7 @@ func writes(r *http.Request) bool {
 }
 
 // withAllowed sets `allowed` on boxes the request sees, with one query for
-// the boxes the account reads and one for its extension.
+// the boxes the account reads, one for its extension and one for the printers.
 func (h *handlers) withAllowed(r *http.Request, boxes []fax.Box) error {
 	ids := make([]int64, len(boxes))
 	for i, b := range boxes {
@@ -101,9 +106,13 @@ func (h *handlers) withAllowed(r *http.Request, boxes []fax.Box) error {
 	if err != nil {
 		return err
 	}
+	printers, err := fax.PrintersFor(r.Context(), h.d.Store)
+	if err != nil {
+		return err
+	}
 	set := h.s.Settings()
 	for i := range boxes {
-		boxes[i].Allowed = allowedOn(r, boxes[i], set, reads[boxes[i].ID], ext)
+		boxes[i].Allowed = allowedOn(r, boxes[i], set, reads[boxes[i].ID], ext, printers(boxes[i].DepartmentID))
 	}
 	return nil
 }
@@ -121,6 +130,7 @@ func (h *handlers) withRetryable(r *http.Request, faxes []fax.Fax) ([]fax.Fax, e
 	boxes := map[int64]*fax.Box{}
 	resend := map[int64]bool{}
 	check := h.s.RetryChecks(accountID(r))
+	var printers func(department int64) int
 	for i := range faxes {
 		f := &faxes[i]
 		if f.Error != "" {
@@ -130,7 +140,15 @@ func (h *handlers) withRetryable(r *http.Request, faxes []fax.Fax) ([]fax.Fax, e
 		}
 		if f.Print != nil {
 			f.Print.ReasonText = reasonText(r, f.Print.Reason)
-			f.Print.Elsewhere = f.Print.Reason == fax.PrintComputerGone && f.Print.FinishedAt.IsZero() && writes(r) && picksPrinters(r, f.DepartmentID)
+			if f.Print.Reason == fax.PrintComputerGone && f.Print.FinishedAt.IsZero() && writes(r) {
+				if printers == nil {
+					var err error
+					if printers, err = fax.PrintersFor(ctx, h.d.Store); err != nil {
+						return nil, err
+					}
+				}
+				f.Print.Elsewhere = picksPrinter(printers(f.DepartmentID))
+			}
 		}
 		yes := false
 		f.Retryable = &yes

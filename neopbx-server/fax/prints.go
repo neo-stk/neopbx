@@ -218,6 +218,10 @@ func (s *Service) PrintFax(ctx context.Context, f Fax, by, printer int64, audit 
 			}
 			b.PrinterID, b.PrinterName = &p.ID, p.Name
 			if err := checkBoxPrinter(ctx, tx, b); err != nil {
+				// Who prints may not see that another company has it
+				if errors.Is(err, ErrPrinterOther) {
+					return ErrPrinterNotFound
+				}
 				return err
 			}
 			// What the computer had may be on paper; when it comes back it is

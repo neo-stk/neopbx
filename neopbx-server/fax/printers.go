@@ -178,6 +178,72 @@ func ListPrinters(ctx context.Context, q store.Querier, f PrinterFilter, limit, 
 	return all[min(offset, len(all)):min(offset+limit, len(all))], len(all), rows.Err()
 }
 
+// PrintersFor answers how many printers the boxes of a department may use, by
+// the rule of checkBoxPrinter.
+func PrintersFor(ctx context.Context, q store.Querier) (func(department int64) int, error) {
+	multi, err := access.MultiCompany(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.Query(ctx, `SELECT COALESCE(department_id, 0), COUNT(*) FROM fax_printers GROUP BY department_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	all, of := 0, map[int64]int{}
+	for rows.Next() {
+		var department int64
+		var n int
+		if err := rows.Scan(&department, &n); err != nil {
+			return nil, err
+		}
+		if all += n; multi {
+			of[department] = n
+		}
+	}
+	return func(department int64) int {
+		if !multi {
+			return all
+		}
+		return of[0] + of[department]
+	}, rows.Err()
+}
+
+// PrinterChoice is a printer to print a fax on, by name only: who reads the
+// fax picks it, and learns nothing else of it.
+type PrinterChoice struct {
+	ID   int64  `json:"id,string"`
+	Name string `json:"name"`
+}
+
+// OtherPrinters are the printers a fax can be printed on now instead: those its
+// box may use, without the ones in trouble and the one that has the fax or
+// would print it anyway.
+func OtherPrinters(ctx context.Context, q store.Querier, f Fax, b Box) ([]PrinterChoice, error) {
+	var has sql.NullInt64
+	err := q.QueryRow(ctx, `SELECT printer_id FROM fax_prints WHERE fax_id = ? AND state IN ('waiting', 'sending', 'printing') ORDER BY id DESC LIMIT 1`, f.ID).Scan(&has)
+	if err != nil && !isNoRows(err) {
+		return nil, err
+	}
+	if !has.Valid && b.PrinterID != nil {
+		has = sql.NullInt64{Int64: *b.PrinterID, Valid: true}
+	}
+	all, _, err := ListPrinters(ctx, q, PrinterFilter{Scope: access.Scope{IDs: []int64{f.DepartmentID}}}, maxChoice, 0)
+	if err != nil {
+		return nil, err
+	}
+	out := []PrinterChoice{}
+	for _, p := range all {
+		if p.Problem == "" && (!has.Valid || p.ID != has.Int64) {
+			out = append(out, PrinterChoice{ID: p.ID, Name: p.Name})
+		}
+	}
+	return out, nil
+}
+
+// maxChoice is how many printers a person picks from.
+const maxChoice = 500
+
 // GetPrinter reads a printer.
 func GetPrinter(ctx context.Context, q store.Querier, id int64) (Printer, error) {
 	p, err := scanPrinter(q.QueryRow(ctx, `SELECT `+printerColumns("1 = 1", "1 = 1")+` FROM fax_printers p WHERE p.id = ?`, id))

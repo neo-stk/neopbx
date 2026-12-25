@@ -20800,13 +20800,31 @@
           "name": "printer",
           "in": "body",
           "type": "string",
-          "help": "another printer's id, from neopbx fax printer-list",
+          "help": "another printer's id, from neopbx fax printers",
           "field": "printer_id"
         }
       ],
       "examples": [
         "neopbx fax print 17",
         "neopbx fax print 17 --printer 2"
+      ]
+    },
+    {
+      "name": "fax printers",
+      "summary": "List the printers a fax can go to instead of its box's.",
+      "route": "GET /api/faxes/{id}/printers",
+      "args": [
+        {
+          "name": "id",
+          "help": "the fax's id, from neopbx fax list"
+        }
+      ],
+      "columns": [
+        "id",
+        "name"
+      ],
+      "examples": [
+        "neopbx fax printers 17"
       ]
     },
     {
