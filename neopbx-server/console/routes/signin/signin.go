@@ -501,11 +501,26 @@ func (h *handlers) logout(w http.ResponseWriter, r *http.Request) {
 	if p != nil && p.Session != nil {
 		ctx := r.Context()
 		out.ProviderSignOutURL = h.a.ProviderSignOut(r, p.Session.ID)
+		if device, ok := h.a.OnEmergency(ctx, p); ok {
+			// Signed out for everything but that call, whose page keeps the
+			// cookie for it. The server ends the session after the call (#2598)
+			if p.Session.EndingAt.IsZero() {
+				if err := h.a.Sessions().SetEnding(ctx, p.Session.ID, device); err != nil {
+					routeutil.Internal(w, r, "end the session", err)
+					return
+				}
+				_ = auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "auth.signed_out", TargetType: "session", TargetID: routeutil.IDText(p.Session.ID)})
+			}
+			kit.OK(w, r, out)
+			return
+		}
 		if err := h.a.Sessions().Delete(ctx, signinproof.Server(signinproof.SignOut), p.Session.ID); err != nil {
 			routeutil.Internal(w, r, "end the session", err)
 			return
 		}
-		_ = auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "auth.signed_out", TargetType: "session", TargetID: routeutil.IDText(p.Session.ID)})
+		if p.Session.EndingAt.IsZero() {
+			_ = auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "auth.signed_out", TargetType: "session", TargetID: routeutil.IDText(p.Session.ID)})
+		}
 	}
 	session.ClearCookie(w, kit.Secure(r))
 	kit.OK(w, r, out)

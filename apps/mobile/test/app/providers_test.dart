@@ -199,6 +199,21 @@ void main() {
     c.dispose();
   });
 
+  test('signing in again during the call takes the sign-out back and lets go of the old connection', () async {
+    final (c, keys) = containerWith([fernhill()]);
+    await c.read(phoneSystemsProvider.future);
+    final systems = c.read(phoneSystemsProvider.notifier);
+    await c.read(connectionProvider('fernhill').future);
+    c.read(systemsInEmergencyProvider.notifier).set({'fernhill'});
+    await systems.signOut('fernhill');
+    expect(c.read(heldConnectionsProvider).holds('fernhill'), isTrue);
+    await keys.ensureKey('key-new');
+    await systems.addAppSession(fernhill(), testAppSession(sessionId: 'sess-new', keyId: 'key-new'));
+    expect(c.read(pendingSignOutsProvider), isEmpty);
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
+    expect(c.read(heldConnectionsProvider).holds('fernhill'), isFalse);
+  });
+
   test('a sign-out during an emergency call ends the session once the call is over', () async {
     final (c, _) = containerWith([fernhill()]);
     await c.read(phoneSystemsProvider.future);

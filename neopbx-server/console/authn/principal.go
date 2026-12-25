@@ -217,7 +217,15 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		case session.None:
 			kit.SetSessionEnded(r, "session_signed_out")
 		}
-		if state != session.Active {
+		if state == session.Ending && !endingRoute(r) {
+			// Signed out, but the emergency call still needs the cookie, and
+			// the CSRF token its page has: the sign-in page in another tab
+			// must not get one of its own in its place
+			kit.SetSessionEnded(r, "session_signed_out")
+			next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, endingKey{}, sess.Binding)))
+			return
+		}
+		if state != session.Active && state != session.Ending {
 			session.ClearCookie(w, kit.Secure(r))
 			next.ServeHTTP(w, r)
 			return
@@ -257,6 +265,16 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		s.identify(r, p)
 		next.ServeHTTP(w, r.WithContext(withPrincipal(ctx, p)))
 	})
+}
+
+// endingKey holds the CSRF binding of a session that is ending.
+type endingKey struct{}
+
+// endingRoute reports whether a session may still make the request after its
+// person signed out during an emergency call: what the call's phone socket
+// needs to connect again, and the sign-out itself.
+func endingRoute(r *http.Request) bool {
+	return r.Method == http.MethodPost && (r.URL.Path == "/api/webcaller/credentials" || r.URL.Path == "/api/auth/logout")
 }
 
 // mayStayAs reports whether an admin may go on signed in as an account:
@@ -436,7 +454,8 @@ func (s *Service) CSRFBinding(r *http.Request) string {
 	if p := From(r); p != nil && p.Session != nil {
 		return p.Session.Binding
 	}
-	return ""
+	ending, _ := r.Context().Value(endingKey{}).(string)
+	return ending
 }
 
 // SocketSubject names who opens a socket: socket upgrades skip the

@@ -78,6 +78,10 @@ type Session struct {
 	ImpersonateExtend bool
 	// Binding is a value only this session has, for the CSRF token.
 	Binding string
+	// EndingAt is when the person signed out during an emergency call, zero
+	// otherwise; EndingDevice is the device on that call (SetEnding).
+	EndingAt     time.Time
+	EndingDevice string
 }
 
 // State is the answer of Lookup.
@@ -93,6 +97,9 @@ const (
 	Idle
 	// Expired: the session reached its absolute end (and is gone now).
 	Expired
+	// Ending: the person signed out during an emergency call. The session
+	// carries that call's phone socket and nothing else (#2598).
+	Ending
 )
 
 // Store reads and writes sessions.
@@ -111,17 +118,17 @@ func NewStore(db *store.DB, now func() time.Time) *Store {
 
 const columns = `id, account_id, created_at, last_seen_at, expires_at, remember, ip, user_agent, must_enrol,
 	step_up_at, impersonating_id, impersonation_reason, impersonation_started_at, impersonation_expires_at,
-	impersonation_extended, token_hash`
+	impersonation_extended, token_hash, ending_at, ending_device`
 
 func scan(s interface{ Scan(...any) error }) (Session, error) {
 	var x Session
-	var created, seen, expires, stepUp, impStart, impEnd httpx.Time
+	var created, seen, expires, stepUp, impStart, impEnd, ending httpx.Time
 	var remember, enrol, extended int
 	var imp sql.NullInt64
 	err := s.Scan(&x.ID, &x.AccountID, &created, &seen, &expires, &remember, &x.IP, &x.UserAgent, &enrol,
-		&stepUp, &imp, &x.ImpersonateReason, &impStart, &impEnd, &extended, &x.Binding)
+		&stepUp, &imp, &x.ImpersonateReason, &impStart, &impEnd, &extended, &x.Binding, &ending, &x.EndingDevice)
 	x.CreatedAt, x.LastSeenAt, x.ExpiresAt, x.StepUpAt = created.Time, seen.Time, expires.Time, stepUp.Time
-	x.ImpersonateStart, x.ImpersonateEnd = impStart.Time, impEnd.Time
+	x.ImpersonateStart, x.ImpersonateEnd, x.EndingAt = impStart.Time, impEnd.Time, ending.Time
 	x.Remember, x.MustEnrol, x.ImpersonateExtend = remember == 1, enrol == 1, extended == 1
 	x.Impersonating = imp.Int64
 	return x, err
@@ -182,19 +189,19 @@ func (s *Store) Create(ctx context.Context, accountID int64, remember, mustEnrol
 }
 
 // Lookup finds the session of a cookie value. A session that ended is
-// deleted and reported as Idle or Expired.
+// deleted and reported as Idle or Expired; one that is Ending comes along.
 func (s *Store) Lookup(ctx context.Context, token string, p Policy) (Session, State, error) {
 	sess, state, err := s.read(ctx, token, p)
 	if err != nil {
 		return Session{}, None, err
 	}
-	if state != Active {
+	if state != Active && state != Ending {
 		if sess.ID != 0 {
 			_ = s.dropEnded(ctx, sess.ID)
 		}
 		return Session{}, state, nil
 	}
-	return sess, Active, nil
+	return sess, state, nil
 }
 
 // Peek finds the session of a cookie value without deleting one that
@@ -202,10 +209,10 @@ func (s *Store) Lookup(ctx context.Context, token string, p Policy) (Session, St
 // HTTP request.
 func (s *Store) Peek(ctx context.Context, token string, p Policy) (Session, State, error) {
 	sess, state, err := s.read(ctx, token, p)
-	if err != nil || state != Active {
+	if err != nil || state != Active && state != Ending {
 		return Session{}, state, err
 	}
-	return sess, Active, nil
+	return sess, state, nil
 }
 
 func (s *Store) read(ctx context.Context, token string, p Policy) (Session, State, error) {
@@ -231,8 +238,42 @@ func (sess Session) State(now time.Time, p Policy) State {
 		return Expired
 	case p.Idle > 0 && !sess.Remember && now.Sub(sess.LastSeenAt) >= p.Idle:
 		return Idle
+	case !sess.EndingAt.IsZero():
+		return Ending
 	}
 	return Active
+}
+
+// SetEnding marks a session whose person signed out during an emergency
+// call of device: until EndEnding it carries that call's phone socket alone.
+func (s *Store) SetEnding(ctx context.Context, id int64, device string) error {
+	_, err := s.db.Exec(ctx, `UPDATE sessions SET ending_at = ?, ending_device = ? WHERE id = ? AND ending_at IS NULL`, store.TimeValue(s.now()), device, id)
+	return err
+}
+
+// ListEnding lists the sessions that are Ending.
+func (s *Store) ListEnding(ctx context.Context) ([]Session, error) {
+	rows, err := s.db.Query(ctx, `SELECT `+columns+` FROM sessions WHERE ending_at IS NOT NULL ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Session
+	for rows.Next() {
+		sess, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, sess)
+	}
+	return out, rows.Err()
+}
+
+// EndEnding ends a session that is Ending: the sign-out it waited for. It
+// leaves any other alone.
+func (s *Store) EndEnding(ctx context.Context, id int64) error {
+	_, err := s.db.Exec(ctx, `DELETE FROM sessions WHERE id = ? AND ending_at IS NOT NULL`, id)
+	return err
 }
 
 // touchEvery is how often activity is written: more often changes

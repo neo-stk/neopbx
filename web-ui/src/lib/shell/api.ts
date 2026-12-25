@@ -61,9 +61,9 @@ export function markAllNotificationsRead(): Promise<unknown> {
 
 /* ── Session: POST /api/auth/logout, GET /api/auth/verify ── */
 
-/** Ends the session; a session that came through a provider names where its sign-out continues. keepalive: the page goes meanwhile */
-export function logout(keepalive = false): Promise<SignedOut> {
-	return api(wrapped(SignedOut), '/api/auth/logout', { method: 'POST', keepalive });
+/** Ends the session; a session that came through a provider names where its sign-out continues. */
+export function logout(): Promise<SignedOut> {
+	return api(wrapped(SignedOut), '/api/auth/logout', { method: 'POST' });
 }
 
 /** A time the API sends as text or null, as milliseconds since 1970 (null: none) */

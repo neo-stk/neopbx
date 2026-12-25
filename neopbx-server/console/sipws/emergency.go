@@ -216,7 +216,9 @@ type keptState struct {
 
 	dialogs sync.Mutex
 	// calls are the SIP Call-IDs of the calls the socket is kept for, and
-	// callsKnown says that they are all of them
+	// callsKnown says that they are all of them. While the socket waits for
+	// a call back they are not: its device may have answered one since the
+	// last check
 	calls      []string
 	callsKnown bool
 	// placed are the Call-IDs of the calls a removed device placed since,
@@ -228,7 +230,7 @@ type keptState struct {
 func (s *keptState) keepDialogs(d engine.EmergencyDevice) {
 	s.dialogs.Lock()
 	defer s.dialogs.Unlock()
-	s.calls, s.callsKnown = d.SIPCalls, !d.OnCall || len(d.SIPCalls) > 0
+	s.calls, s.callsKnown = d.SIPCalls, len(d.SIPCalls) > 0
 }
 
 // mayRenew reports whether an INVITE inside a dialog belongs to a call the

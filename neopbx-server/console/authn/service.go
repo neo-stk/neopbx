@@ -72,6 +72,9 @@ type Service struct {
 	// providerSignOut names a provider's sign-out address, nil without
 	// providers
 	providerSignOut func(r *http.Request, sessionID int64) string
+	// onEmergency names the device of a sign-in that is on an emergency call,
+	// nil without the phone socket
+	onEmergency func(ctx context.Context, p *Principal) (string, bool)
 	// observe and observePassword are the attack protection's hooks
 	// (SetObservers), nil without one
 	observe         func(ctx context.Context, username, address string, ok bool)
@@ -94,6 +97,21 @@ type Service struct {
 func (s *Service) SetObservers(attempt func(ctx context.Context, username, address string, ok bool),
 	password func(ctx context.Context, a Account, password string)) {
 	s.observe, s.observePassword = attempt, password
+}
+
+// SetOnEmergency plugs in who knows the emergency calls of the sign-ins
+// (package sipws). Set it before the server serves.
+func (s *Service) SetOnEmergency(fn func(ctx context.Context, p *Principal) (device string, ok bool)) {
+	s.onEmergency = fn
+}
+
+// OnEmergency is the device of the request's browser session that is on an
+// emergency call now; ok is false for none.
+func (s *Service) OnEmergency(ctx context.Context, p *Principal) (device string, ok bool) {
+	if s.onEmergency == nil || p == nil || p.Session == nil {
+		return "", false
+	}
+	return s.onEmergency(ctx, p)
 }
 
 // New builds the service.

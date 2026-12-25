@@ -467,6 +467,8 @@ class HeldConnections {
 
   void hold(String systemId) => _ids.add(systemId);
 
+  bool holds(String systemId) => _ids.contains(systemId);
+
   /// Takes a connection that is about to close; false when nothing holds it.
   bool keep(String systemId, ServerConnection connection) {
     if (!_ids.contains(systemId) || _kept.containsKey(systemId)) return false;
@@ -775,6 +777,8 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     final committing = _repo.commitAppSession(stored, session);
     // A sign-out that waits for a call's end was for the session before: signing in again takes it back
     await _pending.remove(stored.id);
+    // The old session's connection, held for an emergency call, goes with it
+    ref.read(heldConnectionsProvider).release(stored.id);
     await _set(PhoneSystems(List.unmodifiable(list), stored.id));
     await committing;
     // The sessions before are replaced in the keyring: their notes go, a

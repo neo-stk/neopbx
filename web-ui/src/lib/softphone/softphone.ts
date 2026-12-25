@@ -515,9 +515,9 @@ export class Softphone {
 	/**
 	 * The person's session ended (#2598): every call ends but an emergency
 	 * call, which keeps the socket the server leaves it, so its hang-up
-	 * still goes out. signedIn says that the session itself ends only after
-	 * that call, at the person's own sign-out: then a lost connection comes
-	 * back as ever.
+	 * still goes out. signedIn says that the person signed out themselves:
+	 * then the server takes the socket back until the call is over, and a
+	 * lost connection comes back as ever.
 	 */
 	endSession(signedIn = false): void {
 		if (!this.wanted || this.parting) return;
@@ -569,11 +569,26 @@ export class Softphone {
 			if (this.refreshTimer) clearTimeout(this.refreshTimer);
 			this.refreshTimer = null;
 			this.stopRetry();
+			for (const c of this.liveCalls()) this.leaveAlone(c);
 			if (error === 'signed_out' && !socketGone && this.registration === 'registered') return;
 			this.ua?.detach();
 		} else this.teardown();
 		if (error === 'device_removed') this.creds = null;
 		this.setRegistration('failed', error);
+	}
+
+	/**
+	 * A call that waited for a socket that does not come back goes on as it
+	 * is: its audio may be fine, and when it is not, the look at its media
+	 * ends it (stalled).
+	 */
+	private leaveAlone(c: Call) {
+		if (c.recovery === null || c.mediaLost) return;
+		if (c.recoverTimer) clearTimeout(c.recoverTimer);
+		c.recoverTimer = null;
+		c.recovery = null;
+		c.recoveringSince = null;
+		c.state = this.talkingState(c);
 	}
 
 	/** The last emergency call of a softphone that is over ended. */

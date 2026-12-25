@@ -433,11 +433,16 @@ it:
   after it. The person's other calls end, a call that rings goes on ringing on their other devices
   only, and no new call goes out. A call the server says may be the emergency service calling back
   stays too.
-- At the person's own Sign out the session ends on the server only when that call is over or the page
-  goes (`lib/shell/sign-out.ts`), so a lost connection comes back as ever. After every other end the
-  hang-up reaches the server over the socket it kept; when that connection is lost, the audio goes
-  on, and Asterisk ends the call once it hears nothing. The browser asks before the page is closed or loaded again, which takes the call from the
-  page. The apps do the same ([mobile.md](mobile.md)).
+- At the person's own Sign out the server marks the session as ending (`sessions.ending_at`) when one
+  of its devices is on such a call: from then on it answers every request as signed out, in every
+  tab, but for the call's phone socket, that socket's credentials and the sign-out itself. So a lost
+  connection comes back as ever. The server ends the session by itself: with the socket once the call
+  is over, or two minutes after the socket went, as with a browser that was killed, also when the
+  server started since (`console/sipws/ending.go`). After every other end the hang-up reaches the
+  server over the socket it kept; when that connection is lost, the audio goes on, and Asterisk ends
+  the call once it hears nothing.
+- The browser asks before the page is closed or loaded again, which takes the call from the page. The
+  apps do the same ([mobile.md](mobile.md)).
 
 All of it holds over a restart of the server
 ([#2854](https://github.com/neo-stk/neopbx/issues/2854)). While an emergency call runs and for the

@@ -68,29 +68,27 @@ describe('sign-out', () => {
 		expect(order).toEqual(['calls end', 'hang-ups answered', 'logout']);
 	});
 
-	test('during an emergency call only the call is left at once, and the session ends after it or with the page (#2598)', async () => {
-		vi.useFakeTimers();
+	test('during an emergency call the server knows at once and only the call is left; the page leaves after it (#2598)', async () => {
 		const over = keepForEmergency();
 		await signOut();
-		expect(sessionOver).toMatchObject({ shown: true, signedIn: true });
-		expect(logout).not.toHaveBeenCalled();
-		// The page goes: the session ends with it
-		window.dispatchEvent(new Event('pagehide'));
-		expect(logout).toHaveBeenCalledExactlyOnceWith(true);
-
-		// The call is over, and the server answers only the second time
-		logout.mockClear().mockRejectedValueOnce(new Error('offline'));
-		over();
-		await vi.advanceTimersByTimeAsync(100);
-		expect(location.assign).not.toHaveBeenCalled();
-		await vi.advanceTimersByTimeAsync(2000);
-		expect(logout).toHaveBeenCalledTimes(2);
+		expect(logout).toHaveBeenCalledOnce();
 		expect(guard.broadcastExpired).toHaveBeenCalledWith('logout');
+		expect(sessionOver).toMatchObject({ shown: true, signedIn: true });
+		expect(location.assign).not.toHaveBeenCalled();
+		over();
 		expect(location.assign).toHaveBeenCalledExactlyOnceWith('/login');
-		window.dispatchEvent(new Event('pagehide'));
-		expect(logout).toHaveBeenCalledTimes(2);
+		expect(logout).toHaveBeenCalledOnce();
 		sessionOver.shown = false;
-		vi.useRealTimers();
+	});
+
+	test('a sign-out the server did not take leaves the page as it is, also during an emergency call', async () => {
+		const over = keepForEmergency();
+		logout.mockRejectedValueOnce(new Error('offline'));
+		await signOut();
+		expect(toast.error).toHaveBeenCalledWith('errors.logout_failed');
+		expect(sessionOver.shown).toBe(false);
+		over();
+		expect(location.assign).not.toHaveBeenCalled();
 	});
 
 	test('a session from a provider that signs out there too goes on to the provider', async () => {
