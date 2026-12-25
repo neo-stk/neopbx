@@ -30,8 +30,9 @@ const (
 
 // onEmergency is the device of a browser session that is on an emergency
 // call, or on one that may be the emergency service calling back. An engine
-// that cannot be asked counts as a call while the session has a socket: the
-// checks after it decide.
+// that cannot be asked counts as a call while the session has a socket, and so
+// does a call the client placed a moment ago, which the engine may not have
+// yet: the checks after it decide.
 func (p *Proxy) onEmergency(ctx context.Context, pr *authn.Principal) (string, bool) {
 	owner := OwnerOf(pr)
 	if owner == "" {
@@ -39,9 +40,14 @@ func (p *Proxy) onEmergency(ctx context.Context, pr *authn.Principal) (string, b
 	}
 	p.mu.Lock()
 	var mine []string
+	placed := ""
 	for id, l := range p.open {
-		if l.owner == owner {
-			mine = append(mine, id)
+		if l.owner != owner {
+			continue
+		}
+		mine = append(mine, id)
+		if l.sip.placedSince(p.now().Add(-inviteReaches)) {
+			placed = id
 		}
 	}
 	p.mu.Unlock()
@@ -53,7 +59,7 @@ func (p *Proxy) onEmergency(ctx context.Context, pr *authn.Principal) (string, b
 			return id, true
 		}
 	}
-	return "", false
+	return placed, placed != ""
 }
 
 // mayReturn reports whether a session that is ending may open the socket of

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
@@ -95,5 +97,55 @@ func TestASessionThatIsEndingCarriesItsEmergencyCallAlone(t *testing.T) {
 	waitFor(t, r.sessions.endedForGood)
 	if _, status := r.dial("account-1", "web1"); status != 401 {
 		t.Errorf("after the call: status %d", status)
+	}
+}
+
+// The server starts during the call: the page's socket may be back before the
+// engine has the call, and stays until then.
+func TestTheSocketOfAnEndingSessionWaitsForTheEngineAfterAStart(t *testing.T) {
+	var ahead atomic.Int64
+	r := newRigWith(t, func() time.Time { return time.Now().Add(time.Duration(ahead.Load())) })
+	calls := &hangUps{}
+	r.proxy.EndCallsThrough(calls)
+	r.sessions.signOut("web1")
+	c, status := r.dial("account-1", "web1")
+	if status != 101 {
+		t.Fatalf("status %d", status)
+	}
+	staysOpen(t, r, c)
+	if r.sessions.endedForGood() {
+		t.Fatal("the session ended before the engine could say anything")
+	}
+	calls.setEmergency(map[string]engine.EmergencyDevice{"web1": {OnCall: true, SIPCalls: []string{"k"}}})
+	ahead.Store(int64(endingStart))
+	staysOpen(t, r, c)
+	calls.setEmergency(nil)
+	if code := closeCode(t, c); code != CloseSignedOut {
+		t.Errorf("close %d, want %d", code, CloseSignedOut)
+	}
+	waitFor(t, r.sessions.endedForGood)
+}
+
+// Somebody signs out as they dial: the engine does not have the call yet, and
+// the session still has to carry it.
+func TestASignOutWhileDialingCountsAsOneDuringTheCall(t *testing.T) {
+	r := newRig(t)
+	r.proxy.EndCallsThrough(&hangUps{})
+	person := &authn.Principal{Account: authn.Account{ID: 1}, Session: &session.Session{ID: 11}}
+	c, _ := r.dial("account-1", "web1")
+	waitFor(t, func() bool { return r.proxy.Open() == 1 })
+	if device, ok := r.proxy.onEmergency(t.Context(), person); ok {
+		t.Fatalf("without a call: %q", device)
+	}
+	invite := request("INVITE", "<sip:112@pbx.example>")
+	send(t, c, invite)
+	r.waitArrived(invite)
+	if device, ok := r.proxy.onEmergency(t.Context(), person); !ok || device != "web1" {
+		t.Fatalf("as they dial: %q %v", device, ok)
+	}
+	toBrowser(t, r, "SIP/2.0 486 Busy Here\r\nCall-ID: k\r\nCSeq: 1 INVITE\r\n\r\n")
+	next(t, c)
+	if device, ok := r.proxy.onEmergency(t.Context(), person); ok {
+		t.Fatalf("after its end: %q", device)
 	}
 }
