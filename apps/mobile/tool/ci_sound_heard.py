@@ -5,7 +5,9 @@
 Each recording is one virtual output heard from its input side (16-bit mono), stopped at the
 given time. Cases played while nothing recorded ("quiet") are the script's to check. For every other case of the timeline it prints the sound level on each output and whether
 that is what the case expects: sound, in every tenth of a second of it (a ring has no pause
-between its rounds, #2702), or silence. Exit 1 on any case that does not hold.
+between its rounds, #2702), or silence. A case with "once" is a sound of that many milliseconds that
+ends by itself: the player starts it when it is ready, so it is looked for around the case and has to
+be there in full, without a pause of a tenth of a second (#3038). Exit 1 on any case that does not hold.
 """
 
 import json
@@ -34,6 +36,19 @@ def rms(samples):
     return math.sqrt(sum(s * s for s in samples) / len(samples)) / 32768
 
 
+def once(samples, rate, length):
+    """Whether a sound of length milliseconds is in samples, in full and without a pause, and in words."""
+    step = rate // 100
+    heard = [i for i in range(0, len(samples) - step + 1, step) if rms(samples[i:i + step]) > SOUND]
+    if not heard:
+        return False, "nothing heard"
+    lasts = (heard[-1] - heard[0] + step) * 1000 // rate
+    pause = max((b - a - step for a, b in zip(heard, heard[1:])), default=0) * 1000 // rate
+    said = f"heard after {heard[0] * 1000 // rate} ms for {lasts} ms, longest pause {pause} ms"
+    # Its edges fade in and out
+    return lasts >= length - 50 and pause < 100, said
+
+
 def main():
     cases = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
     outputs = {}
@@ -59,7 +74,12 @@ def main():
                 failed += 1
                 continue
             level = rms(samples[a:b])
-            if want:
+            if want and case.get("once"):
+                # The recorders' start is known to a few hundred milliseconds
+                around = samples[max(0, a - (inset + 300) * rate // 1000):b + (inset + 300) * rate // 1000]
+                ok, found = once(around, rate, case["once"])
+                said = f"{found}, a sound of {case['once']} ms"
+            elif want:
                 tenth = rate // 10
                 parts = [rms(samples[i:i + tenth]) for i in range(a, b - tenth + 1, tenth)] or [level]
                 ok = min(parts) > SOUND
