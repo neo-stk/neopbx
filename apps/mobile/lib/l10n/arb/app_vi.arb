@@ -768,6 +768,8 @@
   "faxPrint": "In",
   "faxPrintAgain": "In lại",
   "faxPrintCancelled": "Chưa in: {printer} đã bị gỡ.",
+  "faxPrintElsewhere": "In trên máy in khác",
+  "faxPrintElsewhereNone": "Không có máy in nào khác sẵn sàng.",
   "faxPrintFailed": "Chưa in trên {printer}.",
   "faxPrintPrinted": "Đã in trên {printer}.",
   "faxPrintPrinting": "Đang in trên {printer}.",

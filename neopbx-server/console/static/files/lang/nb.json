@@ -622,6 +622,7 @@
     "fax_pages_yours": "De andre sidene dine tegnes fortsatt. Prøv igjen om litt.",
     "fax_pdf_unsupported": "Denne serveren kan ikke lese pdf-filer. Send et bilde, eller be en administrator installere poppler-utils.",
     "fax_person_no_extension": "Denne personen har ikke noe internnummer, så ingen nummer går til dem.",
+    "fax_print_rate_limited": "Du har skrevet ut mange fakser på kort tid. Vent noen minutter og prøv igjen.",
     "fax_printer_address_invalid": "En skriver kan ikke ha denne adressen.",
     "fax_printer_format": "Skriveren tar verken PDF eller PWG- eller Apple-raster.",
     "fax_printer_in_use": "Faksbokser i andre avdelinger skriver ut på denne skriveren. Gi dem en annen først.",

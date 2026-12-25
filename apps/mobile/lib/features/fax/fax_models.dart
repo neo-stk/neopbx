@@ -340,12 +340,13 @@ class FaxItem {
 /// A fax on its way to the paper (docs/fax.md, "Printing").
 @immutable
 class FaxPrintout {
-  const FaxPrintout({required this.state, this.printer = '', this.reason = ''});
+  const FaxPrintout({required this.state, this.printer = '', this.reason = '', this.elsewhere = false});
 
   factory FaxPrintout.fromJson(Map<String, Object?> j) => FaxPrintout(
     state: j['state'] as String? ?? '',
     printer: j['printer_name'] as String? ?? '',
     reason: j['reason_text'] as String? ?? '',
+    elsewhere: j['elsewhere'] as bool? ?? false,
   );
 
   /// waiting, sending, printing, printed, failed, unsure or cancelled.
@@ -355,16 +356,29 @@ class FaxPrintout {
   /// What holds it up or why it failed, a sentence of the server.
   final String reason;
 
+  /// Its computer has been off for long: another printer may take it now.
+  final bool elsewhere;
+
+  /// Nobody knows whether it came out: a person looks there first.
+  bool get mayBeOut => state == 'unsure' || (elsewhere && state != 'waiting');
+
   /// It waits for the printer or is there: printing again waits for its end.
   bool get running => state == 'waiting' || state == 'sending' || state == 'printing';
 
   @override
   bool operator ==(Object other) =>
-      other is FaxPrintout && other.state == state && other.printer == printer && other.reason == reason;
+      other is FaxPrintout &&
+      other.state == state &&
+      other.printer == printer &&
+      other.reason == reason &&
+      other.elsewhere == elsewhere;
 
   @override
-  int get hashCode => Object.hash(state, printer, reason);
+  int get hashCode => Object.hash(state, printer, reason, elsewhere);
 }
+
+/// A printer a fax can be printed on, by name only.
+typedef FaxPrinterName = ({String id, String name});
 
 /// A fax box the person reads or may send from.
 @immutable
@@ -376,6 +390,7 @@ class FaxBoxInfo {
     this.faxNumber = '',
     this.number = '',
     this.prints = false,
+    this.picksPrinter = false,
   });
 
   factory FaxBoxInfo.fromApi(api.FaxBox b) => FaxBoxInfo(
@@ -385,6 +400,7 @@ class FaxBoxInfo {
     faxNumber: b.faxNumber,
     number: b.number,
     prints: b.allowed?.print ?? false,
+    picksPrinter: b.allowed?.pickPrinter ?? false,
   );
 
   final String id;
@@ -398,11 +414,18 @@ class FaxBoxInfo {
   /// The box has a printer the person may print its faxes on.
   final bool prints;
 
+  /// The box may use more than one printer.
+  final bool picksPrinter;
+
   bool get personal => kind == 'user';
 
   @override
   bool operator ==(Object other) =>
-      other is FaxBoxInfo && other.id == id && other.name == name && other.prints == prints;
+      other is FaxBoxInfo &&
+      other.id == id &&
+      other.name == name &&
+      other.prints == prints &&
+      other.picksPrinter == picksPrinter;
 
   @override
   int get hashCode => Object.hash(id, name);

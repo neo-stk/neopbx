@@ -768,6 +768,8 @@
   "faxPrint": "Yazdır",
   "faxPrintAgain": "Yeniden yazdır",
   "faxPrintCancelled": "Yazdırılmadı: {printer} kaldırıldı.",
+  "faxPrintElsewhere": "Başka yazıcıda yazdır",
+  "faxPrintElsewhereNone": "Hazır başka yazıcı yok.",
   "faxPrintFailed": "{printer} üzerinde yazdırılmadı.",
   "faxPrintPrinted": "{printer} üzerinde yazdırıldı.",
   "faxPrintPrinting": "{printer} üzerinde yazdırılıyor.",

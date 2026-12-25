@@ -2622,6 +2622,12 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'Tulosta toisella tulostimella';
+
+  @override
+  String get faxPrintElsewhereNone => 'Mikään muu tulostin ei ole valmiina.';
+
+  @override
   String faxPrintFailed(String printer) {
     return 'Ei tulostettu: $printer.';
   }

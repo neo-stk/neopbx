@@ -2616,6 +2616,12 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'In trên máy in khác';
+
+  @override
+  String get faxPrintElsewhereNone => 'Không có máy in nào khác sẵn sàng.';
+
+  @override
   String faxPrintFailed(String printer) {
     return 'Chưa in trên $printer.';
   }

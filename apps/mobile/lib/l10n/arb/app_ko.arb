@@ -768,6 +768,8 @@
   "faxPrint": "인쇄",
   "faxPrintAgain": "다시 인쇄",
   "faxPrintCancelled": "인쇄되지 않음: {printer}이(가) 제거되었습니다.",
+  "faxPrintElsewhere": "다른 프린터로 인쇄",
+  "faxPrintElsewhereNone": "준비된 다른 프린터가 없습니다.",
   "faxPrintFailed": "{printer}에서 인쇄되지 않았습니다.",
   "faxPrintPrinted": "{printer}에서 인쇄했습니다.",
   "faxPrintPrinting": "{printer}에서 인쇄 중입니다.",

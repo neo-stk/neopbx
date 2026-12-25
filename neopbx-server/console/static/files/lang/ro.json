@@ -622,6 +622,7 @@
     "fax_pages_yours": "Celelalte pagini ale tale încă se desenează. Încearcă din nou peste puțin timp.",
     "fax_pdf_unsupported": "Acest server nu poate citi fișiere PDF. Trimite o imagine sau roagă un administrator să instaleze poppler-utils.",
     "fax_person_no_extension": "Această persoană nu are interior, deci niciun număr nu duce la ea.",
+    "fax_print_rate_limited": "Ai tipărit multe faxuri într-un timp scurt. Așteaptă câteva minute și încearcă din nou.",
     "fax_printer_address_invalid": "O imprimantă nu poate avea această adresă.",
     "fax_printer_format": "Imprimanta nu acceptă nici PDF, nici raster PWG sau Apple.",
     "fax_printer_in_use": "Căsuțe de fax ale altor departamente tipăresc la această imprimantă. Dă-le mai întâi alta.",

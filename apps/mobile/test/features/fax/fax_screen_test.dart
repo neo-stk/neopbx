@@ -272,6 +272,58 @@ void main() {
       }
     });
 
+    testWidgets('another printer is offered where the box has a choice, and says to look first', (tester) async {
+      FaxItem fax(FaxPrintout? print) => FaxItem(
+        id: '5',
+        boxId: '1',
+        direction: FaxDirection.incoming,
+        status: 'received',
+        stage: FaxStage.done,
+        remoteNumber: '+493023125701',
+        pages: 1,
+        hasDocument: true,
+        createdAt: faxNow,
+        print: print,
+      );
+      const gone = FaxPrintout(state: 'printing', printer: 'Upstairs', elsewhere: true);
+      for (final (picks, print, inMenu, button) in [
+        (false, null, false, false),
+        (true, null, true, false),
+        (true, const FaxPrintout(state: 'waiting', printer: 'Office'), true, false),
+        // What a printer has already stays with it
+        (true, const FaxPrintout(state: 'printing', printer: 'Office'), false, false),
+        // Its computer never came back
+        (true, gone, false, true),
+      ]) {
+        final repo = FakeFaxRepository(
+          boxes: [FaxBoxInfo(id: '1', name: 'Office', prints: true, picksPrinter: picks)],
+          faxes: [fax(print)],
+        )..printers = [(id: '7', name: 'Hall'), (id: '8', name: 'Workshop')];
+        await pump(tester, repo: repo);
+        await openFax(tester);
+        await tester.tap(find.byKey(const ValueKey('fax-row-5')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('fax-print-elsewhere')), button ? findsOneWidget : findsNothing);
+        if (button) {
+          await tester.tap(find.byKey(const ValueKey('fax-print-elsewhere')));
+        } else {
+          await tester.tap(find.byKey(const ValueKey('fax-more')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('fax-more-printer')), inMenu ? findsOneWidget : findsNothing);
+          if (!inMenu) continue;
+          await tester.tap(find.byKey(const ValueKey('fax-more-printer')));
+        }
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('fax-printer-look')), button ? findsOneWidget : findsNothing);
+        await tester.tap(find.byKey(const ValueKey('fax-printer-8')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('fax-printer-print')));
+        await tester.pumpAndSettle();
+        expect(repo.calls, contains('print 5 on 8'));
+        expect(find.text('Waits for Workshop.'), findsOneWidget);
+      }
+    });
+
     testWidgets('answer by fax opens the sender with the sender number', (tester) async {
       await pump(tester, repo: await sampleRepository(tester));
       await openFax(tester);

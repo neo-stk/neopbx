@@ -768,6 +768,8 @@
   "faxPrint": "Друкувати",
   "faxPrintAgain": "Друкувати знову",
   "faxPrintCancelled": "Не надруковано: {printer} вилучено.",
+  "faxPrintElsewhere": "Друкувати на іншому принтері",
+  "faxPrintElsewhereNone": "Немає іншого готового принтера.",
   "faxPrintFailed": "Не надруковано на {printer}.",
   "faxPrintPrinted": "Надруковано на {printer}.",
   "faxPrintPrinting": "Друкується на {printer}.",

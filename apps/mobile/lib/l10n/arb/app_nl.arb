@@ -768,6 +768,8 @@
   "faxPrint": "Afdrukken",
   "faxPrintAgain": "Opnieuw afdrukken",
   "faxPrintCancelled": "Niet afgedrukt: {printer} is verwijderd.",
+  "faxPrintElsewhere": "Op een andere printer afdrukken",
+  "faxPrintElsewhereNone": "Geen andere printer is gereed.",
   "faxPrintFailed": "Niet afgedrukt op {printer}.",
   "faxPrintPrinted": "Afgedrukt op {printer}.",
   "faxPrintPrinting": "Wordt afgedrukt op {printer}.",

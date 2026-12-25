@@ -622,6 +622,7 @@
     "fax_pages_yours": "Deine anderen Seiten werden noch gezeichnet. Versuche es gleich noch einmal.",
     "fax_pdf_unsupported": "Dieser Server kann keine PDF-Dateien lesen. Sende ein Bild oder bitte einen Admin, poppler-utils zu installieren.",
     "fax_person_no_extension": "Diese Person hat keine Nebenstelle, also führt keine Nummer zu ihr.",
+    "fax_print_rate_limited": "Du hast in kurzer Zeit viele Faxe gedruckt. Warte ein paar Minuten und versuch es dann noch einmal.",
     "fax_printer_address_invalid": "Diese Adresse kann kein Drucker haben.",
     "fax_printer_format": "Der Drucker nimmt weder PDF noch PWG- oder Apple-Raster.",
     "fax_printer_in_use": "Faxpostfächer anderer Abteilungen drucken auf diesem Drucker. Gib ihnen zuerst einen anderen.",

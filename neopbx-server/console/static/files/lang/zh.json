@@ -622,6 +622,7 @@
     "fax_pages_yours": "你的其他页面仍在绘制中。请稍后再试。",
     "fax_pdf_unsupported": "此服务器无法读取 PDF 文件。请发送图片，或请管理员安装 poppler-utils。",
     "fax_person_no_extension": "此人没有分机，因此没有号码通向他。",
+    "fax_print_rate_limited": "你在短时间内打印了很多传真。请等几分钟后再试。",
     "fax_printer_address_invalid": "打印机不能使用此地址。",
     "fax_printer_format": "打印机既不接受 PDF，也不接受 PWG 或 Apple 光栅格式。",
     "fax_printer_in_use": "其他部门的传真箱正在使用此打印机。请先为它们指定另一台。",

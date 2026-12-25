@@ -622,6 +622,7 @@
     "fax_pages_yours": "Your other pages are still being drawn. Try again in a moment.",
     "fax_pdf_unsupported": "This server cannot read PDF files. Send an image, or ask an admin to install poppler-utils.",
     "fax_person_no_extension": "This person has no extension, so no number leads to them.",
+    "fax_print_rate_limited": "You printed many faxes in a short time. Wait a few minutes and try again.",
     "fax_printer_address_invalid": "A printer cannot have this address.",
     "fax_printer_format": "The printer takes neither PDF nor PWG or Apple raster.",
     "fax_printer_in_use": "Fax boxes of other departments print on this printer. Give them another one first.",
