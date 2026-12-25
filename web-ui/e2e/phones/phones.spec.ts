@@ -33,10 +33,14 @@ function countRequests(page: Page): Map<string, number> {
 }
 
 const ROWS = 'main tbody tr:not(.spacer)';
+/** Other files add desk phones too, and these tests count them */
+const PHONES = 'desk phones';
 
 test('lists every Fernhill desk phone, set up automatically or by hand, and axe finds nothing', async ({
-	page
+	page,
+	alone
 }) => {
+	await alone(PHONES);
 	await open(page, '/admin/devices', /^(Devices|Desk phones)$/);
 	// The seed's four provisioned phones and its ten desk phone and adapter
 	// devices that no phone uses: before, the list held only the four
@@ -70,7 +74,8 @@ test('lists every Fernhill desk phone, set up automatically or by hand, and axe 
 	await expect(page.getByText('Type these into the SIP account on the phone')).toBeVisible();
 });
 
-test('the list asks the server once for the phones and once for the catalogue', async ({ page }) => {
+test('the list asks the server once for the phones and once for the catalogue', async ({ page, alone }) => {
+	await alone(PHONES);
 	const asked = countRequests(page);
 	await open(page, '/admin/devices', /^(Devices|Desk phones)$/);
 	await expect(page.locator(ROWS)).toHaveCount(14);
@@ -88,8 +93,10 @@ for (const [width, scheme] of [
 	[1440, 'dark']
 ] as const) {
 	test(`the list and a phone set up by hand at ${width} px, ${scheme}, with no page scroll sideways and axe finds nothing`, async ({
-		page
+		page,
+		alone
 	}) => {
+		await alone(PHONES);
 		await page.setViewportSize({ width, height: 900 });
 		await page.emulateMedia({ colorScheme: scheme });
 		await open(page, '/admin/devices', /^(Devices|Desk phones)$/);

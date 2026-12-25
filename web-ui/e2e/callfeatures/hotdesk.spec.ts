@@ -136,7 +136,8 @@ test('says what a desk calls while nobody is logged in', async ({ page }) => {
 	}
 });
 
-test('shares a new desk phone and stops sharing it', async ({ page, baseURL }) => {
+test('shares a new desk phone and stops sharing it', async ({ page, baseURL, alone }) => {
+	await alone('desk phones');
 	const id = await makeDeskPhone(baseURL!, '290', 'E2E spare desk');
 	try {
 		await open(page, '/admin/devices/hot-desking', /^(Devices|Hot desking)$/);

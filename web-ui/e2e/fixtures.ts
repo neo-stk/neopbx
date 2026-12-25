@@ -1,6 +1,7 @@
 import { test as base, expect, type Page, type Request } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
+import { ALONE_WAIT, holdAlone } from './alone.ts';
 import { authFile, type Role } from './roles.ts';
 import { stepUpsAnswered } from './people/actions.ts';
 
@@ -44,10 +45,23 @@ export const test = base.extend<{
 	timeline: undefined;
 	role: Role | 'anonymous';
 	allowProblems: Allowed;
+	alone: (what: string) => Promise<void>;
 }>({
 	/** Whose kept session the page has; 'anonymous' for none (the public pages) */
 	role: ['owner', { option: true }],
 	allowProblems: [[], { option: true }],
+	/** Waits until no test of another file holds `what`, and holds it until this test ends (alone.ts) */
+	alone: async ({ page: _page }, use, info) => {
+		const held: (() => void)[] = [];
+		await use(async (what) => {
+			const limit = info.timeout;
+			const began = Date.now();
+			info.setTimeout(limit + ALONE_WAIT);
+			held.push(await holdAlone(what));
+			info.setTimeout(limit + Date.now() - began);
+		});
+		for (const giveBack of held) giveBack();
+	},
 	storageState: async ({ role }, use, info) => {
 		// The fixture server (NEOPBX_FIXTURES=1) answers as a signed-in owner without a session
 		if (process.env.NEOPBX_FIXTURES === '1' || role === 'anonymous') {

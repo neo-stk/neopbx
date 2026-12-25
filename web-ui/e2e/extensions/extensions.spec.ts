@@ -99,8 +99,11 @@ test.describe('devices', () => {
 
 	test('adds a device and shows its SIP login once, again after a step-up, and a new one', async ({
 		page,
-		baseURL
+		baseURL,
+		alone
 	}) => {
+		// phones.spec.ts counts the desk phones
+		await alone('desk phones');
 		await deleteNumbers(baseURL!, ['261']);
 		const id = await makeExtension(baseURL!, '261', 'Device test', 'Support');
 		await page.goto(`${UI}/extensions/${id}`);
@@ -153,8 +156,11 @@ test.describe('devices', () => {
 
 	test('makes new SIP passwords for the devices of the selected extensions and shows each once', async ({
 		page,
-		baseURL
+		baseURL,
+		alone
 	}) => {
+		// phones.spec.ts counts the desk phones
+		await alone('desk phones');
 		await deleteNumbers(baseURL!, ['263', '264']);
 		const ana = await makeExtension(baseURL!, '263', 'Passwords one', 'Support');
 		const ben = await makeExtension(baseURL!, '264', 'Passwords two', 'Support');

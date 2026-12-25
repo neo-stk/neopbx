@@ -16,6 +16,7 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test webcaller/devices
  */
 import type { BrowserContext } from '@playwright/test';
+import { ALONE_WAIT, holdAlone } from '../alone.ts';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, dialog, nextRequest, open } from '../people/actions.ts';
 import { LIVE, LIVE_PASSWORD, endAll, extensionId, makeCall } from '../call-pages/actions.ts';
@@ -106,8 +107,11 @@ test.describe('a call on another device', () => {
 
 	let owner: ApiSession;
 	let manager: ApiSession;
+	let giveBack = () => {};
 
 	test.beforeAll(async () => {
+		test.setTimeout(ALONE_WAIT + 30_000);
+		giveBack = await holdAlone('calls of the simulated Asterisk');
 		owner = await signInApi(LIVE, ROLES.owner, LIVE_PASSWORD);
 		manager = await signInApi(LIVE, ROLES.manager, LIVE_PASSWORD);
 		await endAll(owner);
@@ -117,6 +121,7 @@ test.describe('a call on another device', () => {
 		await endAll(owner);
 		await owner.ctx.dispose();
 		await manager.ctx.dispose();
+		giveBack();
 	});
 
 	async function signIn(context: BrowserContext): Promise<void> {

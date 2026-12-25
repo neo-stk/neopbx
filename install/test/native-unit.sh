@@ -856,6 +856,46 @@ check "a database that a cut left is named, with the way to it" yes "$(grep -q '
 mv "$F" "$F.undone"; echo old >"$D/neopbx.db.before-rollback-only-copy"
 check "what --undo put away and the kept copy are not" "" "$(right)"
 rm -f "$D"/neopbx.db.before-*
+# status names it too, and changes nothing (#3133)
+left; echo newest >"$F"
+out=$( (stubs_right; need_root() { :; }; active() { return 1; }; api() { return 1; }; systemctl() { echo active; }; cmd_status) 2>&1)
+check "status says where the newest database lies, until when and how to take it back" yes \
+	"$(grep -q "in $F and stays there until $(date -u -d '+14 days' +%Y-%m-%d). To take it back: sudo bash /opt/neopbx/neopbx.sh rollback --undo" <<<"$out" && echo yes || echo no)"
+check "and changes nothing" "0.0.9 0.0.8 new newest" "$(binary_version "$B") $(binary_version "$B.prev") $(cat "$D/neopbx.db") $(cat "$F")"
+rm -f "$F"
+out=$( (stubs_right; need_root() { :; }; active() { return 1; }; api() { return 1; }; systemctl() { echo active; }; cmd_status) 2>&1)
+check "without one it says nothing about a rollback" no "$(grep -q 'rollback' <<<"$out" && echo yes || echo no)"
+# --undo after a cut: 0.0.8 runs with its database, and its Asterisk is back too
+cut_off() {
+	left
+	fake_server "$B" 0.0.8
+	fake_server "$B.prev" 0.0.9
+	echo old >"$D/neopbx.db"
+	echo new >"$F"
+	mkdir -p "$ROOT/opt/neopbx/asterisk.prev"
+	state_set asterisk_changed_by "$1"
+}
+for case in "0.0.8 yes" "0.0.9 no" " no"; do
+	cut_off "${case% *}"
+	out=$(go_back 'UNDO=true; opener() { echo before; }')
+	check "--undo with the Asterisk of [${case% *}] names the command for the right build: ${case##* }" "0.0.9 0.0.8 new ${case##* }" \
+		"$(binary_version "$B") $(binary_version "$B.prev") $(cat "$D/neopbx.db") $(grep -q 'Asterisk is still the build of 0.0.8. To put in the one that belongs to 0.0.9: sudo bash /opt/neopbx/neopbx.sh update --download' <<<"$out" && echo yes || echo no)"
+done
+state_set asterisk_changed_by ""
+rm -rf "$D"/neopbx.db.before-* "$ROOT/opt/neopbx/asterisk.prev"
+# A new server that comes up after the script gave up (#3130)
+came() { # COPY ANSWER: whether it stays
+	(
+		copy_info() { echo "$1"; }
+		api() { echo "{\"data\":{\"version\":\"$ANSWER\"}}"; }
+		# shellcheck disable=SC2034 # neopbx.sh's
+		COPY_BEFORE=$1 SNAPSHOT_MADE=$2 NEW_SERVER_VERSION=0.1.0 ANSWER=$3
+		came_late && echo stays || echo "goes back"
+	)
+}
+check "a late server without a copy to go back to stays" stays "$(came at false 0.1.0)"
+check "with a copy of this update it goes back" "goes back" "$(came at true 0.1.0)"
+check "and when the server does not answer" "goes back" "$(came at false "")"
 # One command at a time
 MANAGER_LOCK=/manager.lock
 id() { if [ "$1" = -u ]; then echo 0; else command id "$@"; fi; }
