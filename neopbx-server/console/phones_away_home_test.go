@@ -52,7 +52,8 @@ func TestTheHomePageCountsThePhonesThatAreNotBack(t *testing.T) {
 			ext := owner.do("POST", "/api/extensions", map[string]any{"number": x.number, "name": x.name, "department_id": main}).want(t, 201, "extension").data()["id"].(string)
 			var id string
 			if err := db.InTx(t.Context(), func(tx *store.Tx) error {
-				n, err := tx.Insert(t.Context(), `INSERT INTO devices (extension_id, name, kind, sip_password, created_at, updated_at) VALUES (?, ?, ?, '', '', '')`, ext, x.name, x.kind)
+				n, err := tx.Insert(t.Context(), `INSERT INTO devices (extension_id, name, kind, sip_password, created_at, updated_at) VALUES (?, ?, ?, '', ?, ?)`,
+					ext, x.name, x.kind, store.TimeValue(time.Now()), store.TimeValue(time.Now()))
 				id = strconv.FormatInt(n, 10)
 				return err
 			}); err != nil {
