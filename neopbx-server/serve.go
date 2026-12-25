@@ -586,6 +586,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// A closed tab or an ended session leaves no call up (#1834)
 	if link != nil {
 		srv.WebCaller().EndCallsThrough(link)
+		tellOnSite(ctx, feats.onsite, db, srv, calls, link, mediaFolder.Library(), cfg)
 		link.SetEmergencyDetails(func(ctx context.Context, deviceID string) pbx.EmergencyDetails {
 			return pbx.EmergencyDetails{Owner: srv.WebCaller().Owner(deviceID), Push: mobile.KeptFor(ctx, deviceID)}
 		})

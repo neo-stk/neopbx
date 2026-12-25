@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/onsite"
 	"github.com/neodeskapp/neopbx/neopbx-server/parking"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
@@ -31,6 +32,8 @@ type callFeatures struct {
 	calls func() conferences.Caller
 	// recorder makes the recorder of a conference room.
 	recorder func() engine.ConferenceCompanion
+	// onsite tells the people on site about emergency calls (tellOnSite).
+	onsite *onsite.Notifier
 }
 
 // newCallFeatures makes the features of a calling store. The PINs of rooms
@@ -38,7 +41,7 @@ type callFeatures struct {
 // prompts come from the library in the server's default language, then
 // English.
 func newCallFeatures(cfg *config.Config, calls *calling.Store, secret string, bus *events.Bus, lib *prompts.Library, registry *jobs.Registry) (*callFeatures, error) {
-	f := &callFeatures{parking: parking.For(calls), rooms: conferences.For(calls), desks: hotdesk.For(calls), doors: doors.For(calls), bus: bus}
+	f := &callFeatures{parking: parking.For(calls), rooms: conferences.For(calls), desks: hotdesk.For(calls), doors: doors.For(calls), bus: bus, onsite: &onsite.Notifier{}}
 	if err := f.rooms.UseSecret(secret); err != nil {
 		return nil, err
 	}

@@ -41,6 +41,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
 	"github.com/neodeskapp/neopbx/neopbx-server/music"
 	"github.com/neodeskapp/neopbx/neopbx-server/notifications"
+	"github.com/neodeskapp/neopbx/neopbx-server/onsite"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
@@ -320,6 +321,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 			c.Silent = push.Silent
 			c.PushOff = pushOff
 			c.HasNow = calls.Directory().HasNow
+			c.EmergencyDialled = func(d engine.EmergencyDial) { feats.onsite.Tell(onsite.NoticeOf(d)) }
 			c.AnswersItself = answersItself(ringgroups.For(calls), phoneOf)
 			c.CalledForText = func(number string) string {
 				return texts.T(texts.Default(), "server.pbx.called_for", i18n.Vars{"extension": number})
