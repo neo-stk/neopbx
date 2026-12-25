@@ -120,6 +120,21 @@ func (o *OutboundDial) Enter(c *Call) {
 	c.traceDecision(o.d)
 	c.RingCaller()
 	o.tryNext(c)
+	if told := c.e.cfg.EmergencyDialled; told != nil && o.emergency && !c.helpLine {
+		dial := EmergencyDial{CallID: c.ID, Number: o.d.Number, ExtensionID: o.forExtension, DeviceID: o.forDevice, At: c.e.now()}
+		if len(o.d.Trunks) > 0 {
+			dial.CallerID = o.d.Trunks[0].CallerIDE164
+		}
+		told(dial)
+	}
+}
+
+// EmergencyDial is a call to an emergency number as it went out: who
+// dialled it, on which device, and the number it shows (E.164), which the
+// emergency service calls back.
+type EmergencyDial struct {
+	CallID, Number, ExtensionID, DeviceID, CallerID string
+	At                                              time.Time
 }
 
 // failover reports whether a failed call may try the next trunk: the
