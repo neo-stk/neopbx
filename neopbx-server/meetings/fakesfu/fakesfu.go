@@ -36,6 +36,8 @@ type Track struct {
 	SID    string `json:"sid"`
 	Source string `json:"source"`
 	Muted  bool   `json:"muted"`
+	// Gone is a track that ended after it was listed
+	Gone bool `json:"-"`
 }
 
 // Call is one request the fake took.
@@ -56,6 +58,8 @@ type SFU struct {
 	rules   []map[string]any
 	Created []string
 	busDown bool
+	// OnEgress runs before the answer to the start of a recording
+	OnEgress func()
 	// SIP is a TCP listener in LiveKit SIP's place: the meetings service
 	// checks its SIP port (SIPPort) before it offers dial-in
 	SIP net.Listener
@@ -229,12 +233,14 @@ func (f *SFU) serve(w http.ResponseWriter, r *http.Request) {
 		sid, _ := body["track_sid"].(string)
 		if p, ok := f.rooms[room][id]; ok {
 			for i := range p.Tracks {
-				if p.Tracks[i].SID == sid {
+				if p.Tracks[i].SID == sid && !p.Tracks[i].Gone {
 					p.Tracks[i].Muted = true
+					answer(map[string]any{})
+					return
 				}
 			}
 		}
-		answer(map[string]any{})
+		notFound()
 	case "UpdateParticipant":
 		id, _ := body["identity"].(string)
 		p, ok := f.rooms[room][id]
@@ -258,7 +264,13 @@ func (f *SFU) serve(w http.ResponseWriter, r *http.Request) {
 		answer(map[string]any{})
 	case "StartRoomCompositeEgress":
 		f.egress++
-		answer(map[string]any{"egress_id": fmt.Sprintf("EG_%d", f.egress)})
+		id := fmt.Sprintf("EG_%d", f.egress)
+		if hook := f.OnEgress; hook != nil {
+			f.mu.Unlock()
+			hook()
+			f.mu.Lock()
+		}
+		answer(map[string]any{"egress_id": id})
 	case "StopEgress":
 		answer(map[string]any{})
 	case "ListSIPInboundTrunk":

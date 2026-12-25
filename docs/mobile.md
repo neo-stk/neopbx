@@ -745,7 +745,12 @@ PushKit and Android self-managed `ConnectionService`).
   refuses the number alone from any app but the dialer. When it refuses the call all the same, the call
   goes on as one the call system does not carry: sound, notification with its hang-up and running in
   the background stay, and only the person or the server ends it (`goesOnWhenRefused`, #3162), also when
-  a car, a watch or the phone's call list started it. It goes out on any signed-in phone system that is
+  a car, a watch or the phone's call list started it. The same holds for a number only the server knows as
+  an emergency number, such as `9112` with an outside line: `GET /api/me/calls`, which the app reads at every
+  event of a call, once more as it rings, and up to three more times in the first 40 seconds while nobody
+  answers and the server's call is not known, says `emergency` for the call with the Call-ID of the app's
+  INVITE (`sip_call_id`). The call goes out before and never waits for it; without that answer it is an
+  ordinary call, which Android ends when nobody answers for two minutes (#3167). An emergency call goes out on any signed-in phone system that is
   registered, the one on screen first, and waits up to 20 seconds for one to register; when none can, the
   note says "The emergency call did not go out. Use another phone."
   Once the dialer was offered the number the app places nothing more, also when the dialer says no:

@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strconv"
 	"strings"
@@ -122,6 +123,10 @@ func TestTheExportHoldsWhatTheListShowsAndIsAudited(t *testing.T) {
 		entries := w.owner.do("GET", "/api/audit-log?action=call.exported", nil).want(t, 200, "audit").items()
 		if len(entries) != 2 {
 			t.Fatalf("audit entries %v", entries)
+		}
+		w.owner.do("GET", "/api/calls/export?tag=vip&own=true", nil).want(t, 200, "own calls with a tag")
+		if _, d := lastAudit(t, db, "call.exported"); fmt.Sprint(d["filters"]) != "map[own:true tag:vip]" {
+			t.Errorf("the entry of an export by tag and own calls: %v", d)
 		}
 		if a := w.owner.do("GET", "/api/calls/export?from=yesterday", nil); a.status != 400 {
 			t.Errorf("a time that does not read: %d", a.status)
