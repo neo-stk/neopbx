@@ -126,8 +126,8 @@
 #                           neopbx-server/subcommands_update*.go,
 #                           neopbx-server/console/routes/sysadmin/updates.go
 #   @helper                 neopbx-server/cmd/neopbx-fax-printer,
-#                           neopbx-server/faxprinter, neopbx-server/winfiles,
-#                           neopbx-server/fax/ccitt,
+#                           neopbx-server/faxprinter, neopbx-server/ipp,
+#                           neopbx-server/winfiles, neopbx-server/fax/ccitt,
 #                           neopbx-server/fax/document
 #   @windows                apps/mobile/windows,
 #                           apps/mobile/packages/*/windows,

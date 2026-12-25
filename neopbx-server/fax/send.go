@@ -352,6 +352,7 @@ func (s *Service) Submit(ctx context.Context, in SendInput, audit func(tx *store
 		return Fax{}, err
 	}
 	if internal {
+		s.WakePrints()
 		if err := s.mailReceived(ctx, delivered, pdf); err != nil {
 			logging.Logf("fax", "WARN: fax %d: mail: %v", delivered.ID, err)
 		}
@@ -401,6 +402,9 @@ func (s *Service) deliverInternal(ctx context.Context, tx *store.Tx, f Fax, from
 	}
 	in.ID = id
 	if _, err := tx.Exec(ctx, `UPDATE faxes SET finished_at = ? WHERE id = ?`, store.TimeValue(now), id); err != nil {
+		return in, err
+	}
+	if err := s.queueReceived(ctx, tx, id, to.ID, now); err != nil {
 		return in, err
 	}
 	err = auditlog.Write(ctx, tx, systemActor, auditlog.Entry{Action: "fax.received", TargetType: "fax", TargetID: idText(id),

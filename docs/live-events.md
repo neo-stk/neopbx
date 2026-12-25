@@ -329,7 +329,8 @@ Sent when a voicemail message arrives, changes (heard state or transcript status
 Sent when a fax of a box arrives or is queued, at each step of its sending or receiving, and when
 it is read, marked unread or deleted. `event` says what happened: `received`, `queued`, `sending`,
 `receiving`, `progress` (a running fax got further: a page, the speed, the stage), `sent`,
-`failed`, `retry_scheduled`, `cancelled`, `read`, `unread` or `deleted`. The message carries how far
+`failed`, `retry_scheduled`, `cancelled`, `read`, `unread`, `print` (its way to the paper got further:
+read the fax for its `print`) or `deleted`. The message carries how far
 the fax got, with the members of `GET /api/faxes/{id}`: `stage`, `page`, `pages_done`, `pages`,
 `rate_bps`, `page_elapsed_ms`, `page_estimate_ms`, `left_ms`, `t38`, `attempts`, `max_attempts`,
 `next_attempt_at` and `error` ([fax.md](fax.md#progress), which has the model and two example

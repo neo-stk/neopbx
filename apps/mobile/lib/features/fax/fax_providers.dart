@@ -249,7 +249,7 @@ class FaxController extends AsyncNotifier<FaxState> {
   /// The events after which a known fax is read whole: they change members
   /// the message does not carry (the read mark, the document, whether Send
   /// again would go through).
-  static const _readAgain = {'read', 'unread', 'received', 'sent', 'failed', 'cancelled'};
+  static const _readAgain = {'read', 'unread', 'received', 'sent', 'failed', 'cancelled', 'print'};
 
   /// A `fax.changed` message: a known fax takes the members it carries; a
   /// new one (or one that ended, or was read or unread elsewhere) is read
@@ -358,6 +358,8 @@ class FaxController extends AsyncNotifier<FaxState> {
     ref.read(faxSendingProvider.notifier).follow(next);
     return next;
   }
+
+  Future<void> printFax(FaxItem f) async => put(await _repo.print(f.id));
 
   Future<void> forward(FaxItem f, List<String> to) => _repo.forward(f.id, to);
 }

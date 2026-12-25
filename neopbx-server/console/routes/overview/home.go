@@ -313,6 +313,10 @@ const (
 	// AttentionFaxArchiveFailed: the last run of the fax archive did not
 	// copy everything.
 	AttentionFaxArchiveFailed = "fax_archive_failed"
+	// AttentionFaxPrinter: a printer has not taken the faxes that wait for it
+	// for faxPrinterLate. Count is the faxes; details printer, the first
+	// one's name, reason (the reasons of a fax's print) and printers, how many.
+	AttentionFaxPrinter = "fax_printer_stopped"
 	// AttentionRecordingArchiveFailed: the last run of the recordings' archive
 	// stopped, so no recording is copied or moved. Count is the recordings
 	// that wait, details error why for backup.view.
@@ -1185,6 +1189,19 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			}
 			attention = append(attention, item)
 		}
+		late, err := fax.PrintersInTrouble(ctx, h.d.Store, now.Add(-faxPrinterLate))
+		if err != nil {
+			routeutil.Internal(w, r, "home fax printers", err)
+			return
+		}
+		if len(late) > 0 {
+			waiting := 0
+			for _, p := range late {
+				waiting += p.Waiting
+			}
+			attention = append(attention, AttentionItem{Kind: AttentionFaxPrinter, Severity: SeverityWarning, Count: waiting, Href: "/admin/settings/mail#fax-printers",
+				Details: map[string]string{"printer": late[0].Name, "reason": late[0].Problem, "printers": strconv.Itoa(len(late))}})
+		}
 		// And the recordings' archive
 		why, waiting, err := recording.ReadArchiveFailure(ctx, h.d.Store, now)
 		if err != nil {
@@ -1281,6 +1298,10 @@ func (h *homeHandlers) limitedAttention(ctx context.Context) (AttentionItem, boo
 		Href: "/admin/settings/security#security-events", Details: details}, true
 }
 
+// faxPrinterLate is how long a printer may be in trouble before Home says so:
+// somebody refilling the paper needs no notice.
+const faxPrinterLate = 2 * time.Minute
+
 func severityRank(s string) int {
 	if s == SeverityCritical {
 		return 0
@@ -1305,7 +1326,7 @@ func kindRank(kind string) int {
 		return 5
 	case AttentionDiskFull, AttentionDiskLow, AttentionRecordingStorageFull:
 		return 6
-	case AttentionMailFailing:
+	case AttentionMailFailing, AttentionFaxPrinter:
 		return 7
 	case AttentionUpdateReady:
 		return 8

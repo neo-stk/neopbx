@@ -2600,6 +2600,42 @@ class AppLocalizationsSv extends AppLocalizations {
   String get faxPreviewTo => 'Skriv ett faxnummer eller ett namn för att börja.';
 
   @override
+  String get faxPrint => 'Skriv ut';
+
+  @override
+  String get faxPrintAgain => 'Skriv ut igen';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Inte utskrivet: $printer togs bort.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'Inte utskrivet på $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'Utskrivet på $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'Skrivs ut på $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'Kanske redan utskrivet på $printer. Titta där innan du skriver ut igen.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'Väntar på $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'Släng';
 
   @override

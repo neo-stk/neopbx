@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/httplogin"
 )
 
 func jpg(t *testing.T) []byte {
@@ -81,7 +83,7 @@ func TestTheServerSignsInAtTheCamera(t *testing.T) {
 	pic := jpg(t)
 	for name, handler := range map[string]http.HandlerFunc{
 		"digest": func(w http.ResponseWriter, r *http.Request) {
-			p := parameters(strings.TrimPrefix(r.Header.Get("Authorization"), "Digest "))
+			p := httplogin.Parameters(strings.TrimPrefix(r.Header.Get("Authorization"), "Digest "))
 			want := sum(sum("viewer:cam, one:secret-of-the-camera") + ":n0nce:00000001:" + p["cnonce"] + ":auth:" + sum("GET:/snap.jpg?channel=1"))
 			if p["username"] != "viewer" || p["uri"] != "/snap.jpg?channel=1" || p["opaque"] != "xyz" || p["response"] != want {
 				w.Header().Add("WWW-Authenticate", `Basic realm="cam"`)

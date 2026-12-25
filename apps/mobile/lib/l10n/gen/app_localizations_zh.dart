@@ -2554,6 +2554,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get faxPreviewTo => '输入传真号码或姓名开始。';
 
   @override
+  String get faxPrint => '打印';
+
+  @override
+  String get faxPrintAgain => '重新打印';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return '未打印：$printer 已被移除。';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return '未在 $printer 上打印。';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return '已在 $printer 上打印。';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return '正在 $printer 上打印。';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return '可能已在 $printer 上打印。重新打印前请先去查看。';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return '正在等待 $printer。';
+  }
+
+  @override
   String get faxPrintoutsDiscard => '丢弃';
 
   @override
@@ -7271,6 +7307,42 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get faxPreviewTo => '輸入傳真號碼或姓名開始。';
+
+  @override
+  String get faxPrint => '列印';
+
+  @override
+  String get faxPrintAgain => '重新列印';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return '未列印：$printer 已被移除。';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return '未在 $printer 上列印。';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return '已在 $printer 上列印。';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return '正在 $printer 上列印。';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return '可能已在 $printer 上列印。重新列印前請先去查看。';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return '正在等待 $printer。';
+  }
 
   @override
   String get faxPrintoutsDiscard => '捨棄';

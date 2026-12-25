@@ -3750,6 +3750,68 @@
   "@faxPreviewTo": {
     "description": "Product key caller.fax.preview_to"
   },
+  "faxPrint": "Print",
+  "@faxPrint": {
+    "description": "Product key fax.print.action"
+  },
+  "faxPrintAgain": "Print again",
+  "@faxPrintAgain": {
+    "description": "Product key fax.print.again"
+  },
+  "faxPrintCancelled": "Not printed: {printer} was removed.",
+  "@faxPrintCancelled": {
+    "description": "Product key fax.print.state.cancelled",
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPrintFailed": "Not printed on {printer}.",
+  "@faxPrintFailed": {
+    "description": "Product key fax.print.state.failed",
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPrintPrinted": "Printed on {printer}.",
+  "@faxPrintPrinted": {
+    "description": "Product key fax.print.state.printed",
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPrintPrinting": "Printing on {printer}.",
+  "@faxPrintPrinting": {
+    "description": "Product key fax.print.state.printing",
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPrintUnsure": "May have been printed on {printer}. Look there before you print it again.",
+  "@faxPrintUnsure": {
+    "description": "Product key fax.print.state.unsure",
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPrintWaiting": "Waits for {printer}.",
+  "@faxPrintWaiting": {
+    "description": "Product key fax.print.state.waiting",
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
   "faxPrintoutsDiscard": "Discard",
   "@faxPrintoutsDiscard": {
     "description": "Product key caller.fax.printouts_discard"

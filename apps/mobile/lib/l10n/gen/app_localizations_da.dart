@@ -2595,6 +2595,42 @@ class AppLocalizationsDa extends AppLocalizations {
   String get faxPreviewTo => 'Skriv et faxnummer eller et navn for at begynde.';
 
   @override
+  String get faxPrint => 'Udskriv';
+
+  @override
+  String get faxPrintAgain => 'Udskriv igen';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Ikke udskrevet: $printer blev fjernet.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'Ikke udskrevet på $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'Udskrevet på $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'Udskrives på $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'Måske allerede udskrevet på $printer. Se efter der, før du udskriver igen.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'Venter på $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'Kassér';
 
   @override

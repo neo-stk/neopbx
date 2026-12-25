@@ -222,6 +222,7 @@ GROUPS = {
     "@helper": [
         "neopbx-server/cmd/neopbx-fax-printer/**",
         "neopbx-server/faxprinter/**",
+        "neopbx-server/ipp/**",
         "neopbx-server/winfiles/**",
         "neopbx-server/fax/ccitt/**",
         "neopbx-server/fax/document/**",

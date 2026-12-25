@@ -2594,6 +2594,42 @@ class AppLocalizationsVi extends AppLocalizations {
   String get faxPreviewTo => 'Nhập số fax hoặc tên để bắt đầu.';
 
   @override
+  String get faxPrint => 'In';
+
+  @override
+  String get faxPrintAgain => 'In lại';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Chưa in: $printer đã bị gỡ.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'Chưa in trên $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'Đã in trên $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'Đang in trên $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'Có thể đã in trên $printer. Hãy kiểm tra ở đó trước khi in lại.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'Đang chờ $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'Bỏ';
 
   @override

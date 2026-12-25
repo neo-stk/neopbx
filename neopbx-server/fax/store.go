@@ -209,16 +209,16 @@ const boxExtension = `(CASE WHEN b.kind <> 'user' THEN NULL WHEN b.account_id IS
 	ELSE (SELECT e.id FROM extensions e WHERE e.account_id = b.account_id ORDER BY e.id LIMIT 1) END)`
 
 const boxColumns = `b.id, b.department_id, ` + boxName + `, b.name, b.kind, ` + boxExtension + `, b.account_id, b.number, b.fax_number, b.station_id, b.header,
-	b.mail_to, b.mail_members, b.automatic, b.created_at, b.updated_at,
+	b.mail_to, b.mail_members, b.printer_id, COALESCE((SELECT p.name FROM fax_printers p WHERE p.id = b.printer_id), ''), b.automatic, b.created_at, b.updated_at,
 	(SELECT COUNT(*) FROM faxes f WHERE f.box_id = b.id AND f.direction = 'in' AND f.status = 'received' AND f.read_at IS NULL)`
 
 func scanBox(s interface{ Scan(...any) error }) (Box, error) {
 	var b Box
-	var ext, owner sql.NullInt64
+	var ext, owner, printer sql.NullInt64
 	var mailTo string
 	var members, automatic int
 	err := s.Scan(&b.ID, &b.DepartmentID, &b.Name, &b.stored, &b.Kind, &ext, &owner, &b.Number, &b.FaxNumber, &b.StationID, &b.Header,
-		&mailTo, &members, &automatic, &b.CreatedAt, &b.UpdatedAt, &b.Unread)
+		&mailTo, &members, &printer, &b.PrinterName, &automatic, &b.CreatedAt, &b.UpdatedAt, &b.Unread)
 	b.Automatic = automatic != 0
 	if owner.Valid {
 		v := owner.Int64
@@ -227,6 +227,9 @@ func scanBox(s interface{ Scan(...any) error }) (Box, error) {
 	if ext.Valid {
 		v := ext.Int64
 		b.ExtensionID = &v
+	}
+	if printer.Valid {
+		b.PrinterID = &printer.Int64
 	}
 	b.MailMembers = members != 0
 	b.MailTo = []string{}
@@ -507,7 +510,7 @@ func checkBox(ctx context.Context, q store.Querier, b *Box, old *Box) error {
 			return err
 		}
 	}
-	return nil
+	return checkBoxPrinter(ctx, q, *b)
 }
 
 func writeMembers(ctx context.Context, tx *store.Tx, b Box) error {
@@ -547,9 +550,9 @@ func CreateBox(ctx context.Context, tx *store.Tx, b Box, now time.Time) (int64, 
 		return 0, err
 	}
 	id, err := tx.Insert(ctx, `INSERT INTO fax_boxes (department_id, name, kind, extension_id, account_id, number, fax_number, station_id, header,
-		mail_to, mail_members, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		mail_to, mail_members, printer_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		b.DepartmentID, b.stored, b.Kind, extensionValue(b.ExtensionID), extensionValue(b.UserID), b.Number, b.FaxNumber, b.StationID, b.Header,
-		strings.Join(b.MailTo, ","), boolInt(b.MailMembers), store.TimeValue(now), store.TimeValue(now))
+		strings.Join(b.MailTo, ","), boolInt(b.MailMembers), extensionValue(b.PrinterID), store.TimeValue(now), store.TimeValue(now))
 	if err != nil {
 		return 0, err
 	}
@@ -588,9 +591,9 @@ func UpdateBox(ctx context.Context, tx *store.Tx, b Box, now time.Time) error {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE fax_boxes SET department_id = ?, name = ?, kind = ?, extension_id = ?, account_id = ?, number = ?, fax_number = ?,
-		station_id = ?, header = ?, mail_to = ?, mail_members = ?, updated_at = ? WHERE id = ?`,
+		station_id = ?, header = ?, mail_to = ?, mail_members = ?, printer_id = ?, updated_at = ? WHERE id = ?`,
 		b.DepartmentID, b.stored, b.Kind, extensionValue(b.ExtensionID), extensionValue(b.UserID), b.Number, b.FaxNumber, b.StationID, b.Header,
-		strings.Join(b.MailTo, ","), boolInt(b.MailMembers), store.TimeValue(now), b.ID); err != nil {
+		strings.Join(b.MailTo, ","), boolInt(b.MailMembers), extensionValue(b.PrinterID), store.TimeValue(now), b.ID); err != nil {
 		return err
 	}
 	if b.DepartmentID != old.DepartmentID {
@@ -598,6 +601,9 @@ func UpdateBox(ctx context.Context, tx *store.Tx, b Box, now time.Time) error {
 		if _, err := tx.Exec(ctx, `UPDATE faxes SET department_id = ? WHERE box_id = ?`, b.DepartmentID, b.ID); err != nil {
 			return err
 		}
+	}
+	if err := movePrints(ctx, tx, b, now); err != nil {
+		return err
 	}
 	return writeMembers(ctx, tx, b)
 }
@@ -730,7 +736,11 @@ func ListFaxes(ctx context.Context, q store.Querier, f FaxFilter, limit, offset 
 		}
 		out = append(out, x)
 	}
-	return out, total, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	rows.Close()
+	return out, total, withPrints(ctx, q, out)
 }
 
 // GetFax reads a fax.
@@ -739,7 +749,12 @@ func GetFax(ctx context.Context, q store.Querier, id int64) (Fax, error) {
 	if isNoRows(err) {
 		return f, ErrFaxNotFound
 	}
-	return f, err
+	if err != nil {
+		return f, err
+	}
+	one := []Fax{f}
+	err = withPrints(ctx, q, one)
+	return one[0], err
 }
 
 func timeOrNil(t time.Time) any {

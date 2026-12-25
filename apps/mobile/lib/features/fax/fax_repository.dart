@@ -38,6 +38,9 @@ abstract interface class FaxRepository {
   Future<FaxItem> retry(String id);
   Future<FaxItem> cancel(String id);
 
+  /// Prints the fax on its box's printer.
+  Future<FaxItem> print(String id);
+
   /// Mails the fax as PDF to 1 to 5 addresses.
   Future<void> forward(String id, List<String> to);
 
@@ -138,6 +141,9 @@ class ServerFaxRepository implements FaxRepository {
 
   @override
   Future<FaxItem> cancel(String id) async => FaxItem.fromApi(await _api.cancelFax(id: id));
+
+  @override
+  Future<FaxItem> print(String id) async => FaxItem.fromApi(await _api.printFax(id: id));
 
   @override
   Future<void> forward(String id, List<String> to) async {
@@ -313,6 +319,15 @@ class FakeFaxRepository implements FaxRepository {
     final f = (await get(id)).copyWith(clearRead: true);
     _put(f);
     return f;
+  }
+
+  @override
+  Future<FaxItem> print(String id) async {
+    calls.add('print $id');
+    final f = await get(id);
+    final next = f.withPrint(const FaxPrintout(state: 'waiting', printer: 'Office'));
+    _put(next);
+    return next;
   }
 
   @override

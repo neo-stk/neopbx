@@ -42,6 +42,7 @@ describe('a fax box answer', () => {
 			delete: false,
 			unread: true,
 			forward: false,
+			print: false,
 			edit: false
 		};
 		const got = v.parse(FaxBox, { ...box, allowed });

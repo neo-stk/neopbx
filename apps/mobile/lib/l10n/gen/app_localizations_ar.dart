@@ -2579,6 +2579,42 @@ class AppLocalizationsAr extends AppLocalizations {
   String get faxPreviewTo => 'اكتب رقم فاكس أو اسمًا للبدء.';
 
   @override
+  String get faxPrint => 'طباعة';
+
+  @override
+  String get faxPrintAgain => 'الطباعة مرة أخرى';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'لم يُطبع: أُزيلت $printer.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'لم يُطبع على $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'طُبع على $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'تجري الطباعة على $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'ربما طُبع بالفعل على $printer. تحقق هناك قبل الطباعة مرة أخرى.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'بانتظار $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'تجاهل';
 
   @override

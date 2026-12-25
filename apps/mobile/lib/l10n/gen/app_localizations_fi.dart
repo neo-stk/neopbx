@@ -2600,6 +2600,42 @@ class AppLocalizationsFi extends AppLocalizations {
   String get faxPreviewTo => 'Aloita kirjoittamalla faksinumero tai nimi.';
 
   @override
+  String get faxPrint => 'Tulosta';
+
+  @override
+  String get faxPrintAgain => 'Tulosta uudelleen';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Ei tulostettu: $printer poistettiin.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'Ei tulostettu: $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'Tulostettu: $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'Tulostetaan: $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'Saattoi jo tulostua: $printer. Tarkista siellä ennen kuin tulostat uudelleen.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'Odottaa tulostinta $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'Hylkää';
 
   @override

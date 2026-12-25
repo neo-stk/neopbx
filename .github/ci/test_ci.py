@@ -126,6 +126,8 @@ class Rules(unittest.TestCase):
                 self.assertIn("windows", [p["part"] for p in jobs.job_parts("desktop-app", pick(f))])
                 self.assertIn("desktop-app", run(f))
         self.assertIn("desktop-fax", run("neopbx-server/winfiles/x.go"))
+        # The program and the server speak IPP from one package
+        self.assertTrue({"desktop-fax", "desktop-app", "desktop-packages"} <= run("neopbx-server/ipp/client.go"))
 
     def test_a_script_or_a_test_a_job_names_wakes_that_job(self):
         _, blocks = jobs.blocks(ci_yml())
