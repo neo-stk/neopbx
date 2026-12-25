@@ -25,6 +25,8 @@ class DebugManagementReceiver : BroadcastReceiver() {
     @Suppress("DEPRECATION") // clearDeviceOwnerApp: the only way back without a reset
     override fun onReceive(context: Context, intent: Intent) {
         val policy = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        // "end" comes a second time when the test cleans up
+        if (!policy.isDeviceOwnerApp(context.packageName)) return
         val owner = ComponentName(context, DebugDeviceOwner::class.java)
         val text = Base64.decode(intent.getStringExtra("pem").orEmpty(), Base64.DEFAULT)
         when (intent.getStringExtra("do")) {

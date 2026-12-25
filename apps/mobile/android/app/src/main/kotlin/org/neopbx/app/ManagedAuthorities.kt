@@ -13,6 +13,7 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
 import java.util.Base64
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -73,7 +74,7 @@ object AuthorityCertificates {
     private const val MAX = 20
     private val block = Regex("-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", RegexOption.DOT_MATCHES_ALL)
 
-    fun read(text: String): Read {
+    fun read(text: String, now: Date = Date()): Read {
         if (text.isBlank()) return Read(emptyList(), emptyList())
         // A form of the device management may drop the line breaks or write them as \n
         val found = block.findAll(text.replace("\\r", "").replace("\\n", "\n")).toList()
@@ -99,9 +100,13 @@ object AuthorityCertificates {
             }
             val body = Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(certificate.encoded)
             pem += "-----BEGIN CERTIFICATE-----\n$body\n-----END CERTIFICATE-----\n"
-            val until = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
-                .format(certificate.notAfter)
-            notes += "$name trusted, valid until $until"
+            // The TLS library refuses it on the wrong day; the note says why
+            val day = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
+            notes += when {
+                now.after(certificate.notAfter) -> "$name not trusted: expired on ${day.format(certificate.notAfter)}"
+                now.before(certificate.notBefore) -> "$name not trusted yet: valid from ${day.format(certificate.notBefore)}"
+                else -> "$name trusted, valid until ${day.format(certificate.notAfter)}"
+            }
         }
         return Read(pem, notes)
     }

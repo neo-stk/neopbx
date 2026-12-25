@@ -122,6 +122,12 @@ void main() {
     final wait = Stopwatch()..start();
     expect(await managedAuthorities.context(), isNull);
     expect(wait.elapsed, lessThan(ManagedAuthorities.firstLook * 3));
+    // The next ones do not wait for the same look again
+    wait.reset();
+    for (var i = 0; i < 5; i++) {
+      expect(await managedAuthorities.context(), isNull);
+    }
+    expect(wait.elapsed, lessThan(const Duration(milliseconds: 200)));
     entered = [root];
     held!.complete();
     await pumpEventQueue();

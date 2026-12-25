@@ -2,6 +2,7 @@ package org.neopbx.app
 
 import java.io.File
 import java.nio.file.Files
+import java.util.Date
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,6 +18,18 @@ class AuthorityCertificatesTest {
         assertEquals("certificate 2 ignored: not the certificate of an authority", read.notes[1])
         assertEquals("certificate 3 ignored: not readable", read.notes[2])
         assertTrue(read.notes[3], read.notes[3].startsWith("certificate 4 trusted"))
+    }
+
+    @Test
+    fun saysWhenAnAuthorityIsExpiredOrNotValidYet() {
+        val day = 24L * 60 * 60 * 1000
+        val now = System.currentTimeMillis()
+        val expired = AuthorityCertificates.read(root, Date(now + 10 * day))
+        assertTrue(expired.notes[0], expired.notes[0].startsWith("certificate 1 not trusted: expired on 20"))
+        val early = AuthorityCertificates.read(root, Date(now - 10 * day))
+        assertTrue(early.notes[0], early.notes[0].startsWith("certificate 1 not trusted yet: valid from 20"))
+        // It counts from its day on without a new look
+        assertEquals(1, early.pem.size)
     }
 
     // A form with one line for the value: the line breaks are gone, spaces, or written out

@@ -29,14 +29,20 @@ class ManagedAuthorities {
   SecurityContext? _context;
   List<String> _notes = const [];
   Future<void>? _first;
+  bool _waited = false;
 
   /// What became of each certificate entered, for the diagnostics.
   List<String> get notes => _notes;
 
   /// What a new connection trusts; null for the system's authorities alone.
-  /// Only the first one waits, for [firstLook] at most.
+  /// Only the first ones wait, for [firstLook] at most: a look that does not
+  /// answer costs no later connection anything, and counts once it does.
   Future<SecurityContext?> context() async {
-    await (_first ??= _start()).timeout(firstLook, onTimeout: () {});
+    final first = _first ??= _start();
+    if (!_waited) {
+      await first.timeout(firstLook, onTimeout: () {});
+      _waited = true;
+    }
     return _context;
   }
 

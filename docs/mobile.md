@@ -268,7 +268,7 @@ configuration**. This works on devices and work profiles that a device managemen
 
 | Key | Type | Value |
 |---|---|---|
-| `certificate_authorities` | string | The root certificate in PEM (`-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`), up to 20 one after the other |
+| `certificate_authorities` | string | The authority's certificate in PEM (`-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`), up to 20 one after the other |
 
 Line breaks may be missing or written as `\n`, as a form with one line makes them.
 
@@ -277,9 +277,12 @@ AOSP** as the platform and NeoPBX under **Targeted app**. On the page **Settings
 format** to **Use configuration designer**, select **Add**, choose **Certificate authorities (PEM)** and paste the
 certificate as the **Configuration value**. Then assign the policy to your users or devices
 ([Microsoft's guide](https://learn.microsoft.com/en-us/intune/app-management/configuration/configure-managed-android)).
+The configuration designer is for Managed Google Play apps. An APK uploaded as a line-of-business app takes an app
+configuration only on fully managed and dedicated devices, not in a work profile.
 
 - The app reads it when it starts and whenever the management changes it. New connections follow at once, nobody
-  signs in again.
+  signs in again. One that is taken away counts no more from the next connection on; connections that are open
+  stay until they end.
 - It counts in addition to the authorities Android knows, for HTTPS, the live events and the calls' WebSocket to the
   NeoPBX server, and for no other address. The server's name and the dates are checked as always.
 - What is not the certificate of an authority is ignored. **Save diagnostics** in the settings says for each

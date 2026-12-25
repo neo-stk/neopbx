@@ -2,5 +2,5 @@
 <!-- Shown in the device management, not in the app: the app's own texts are in lib/l10n. -->
 <resources>
     <string name="restriction_authorities">Certificate authorities (PEM)</string>
-    <string name="restriction_authorities_description">Root certificates of your own certificate authority, in PEM. The app trusts them for your NeoPBX server, in addition to the authorities Android knows.</string>
+    <string name="restriction_authorities_description">Certificates of your own certificate authority, in PEM. The app trusts it for your NeoPBX server, in addition to the authorities Android knows.</string>
 </resources>
