@@ -491,21 +491,25 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   bool _holdsSignOut(_SystemSlot slot) {
     final live = slot.engine.state.calls.where((c) => !c.isEnded && !_isStuck(slot, c));
     if (!_emergencyUp(slot)) return live.isNotEmpty;
-    return (signOutPending?.call(slot.system.id) ?? false) && live.any((c) => !_isEmergency(slot, c));
+    return (signOutPending?.call(slot.system.id) ?? false) && live.any((c) => !_outlivesSession(slot, c));
   }
 
-  bool _isEmergency(_SystemSlot slot, ce.CallSnapshot call) =>
-      _callMeta[_callKey(slot.system.id, call.id)]?.emergency ?? false;
+  /// Whether [call] goes on when the session of its phone system ends: an emergency call the person
+  /// placed (#2598), or one that may be the emergency service calling this phone back (#3183).
+  bool _outlivesSession(_SystemSlot slot, ce.CallSnapshot call) {
+    final meta = _callMeta[_callKey(slot.system.id, call.id)];
+    return meta != null && (meta.emergency || meta.callBack);
+  }
 
-  /// Whether an emergency call the person placed is up on [systemId].
+  /// Whether an emergency call is up on [systemId]: one the person placed, or a call back.
   bool emergencyUpOn(String systemId) => switch (_slots[systemId]) {
     final slot? => _emergencyUp(slot),
     null => false,
   };
 
-  /// Whether an emergency call the person placed is up on [slot], or on its way out.
+  /// Whether a call that outlives the session is up on [slot], or an emergency call on its way out.
   bool _emergencyUp(_SystemSlot slot) =>
-      slot.placingEmergency > 0 || slot.engine.state.calls.any((c) => !c.isEnded && _isEmergency(slot, c));
+      slot.placingEmergency > 0 || slot.engine.state.calls.any((c) => !c.isEnded && _outlivesSession(slot, c));
 
   /// How many minutes a call may show no sign of life before it no longer holds back a sign-out
   /// (#1834): its audio packets stopped coming, or it never left ringing or connecting. No call is cut
@@ -1538,8 +1542,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     unawaited(engine.start());
   }
 
-  /// Ends the phone of a system whose session ended. An emergency call on it
-  /// goes on until somebody hangs up (#2598): the slot stays for that call
+  /// Ends the phone of a system whose session ended. An emergency call on it, or
+  /// a call back of the emergency service, goes on until somebody hangs up
+  /// (#2598, #3183): the slot stays for that call
   /// alone, and everything else of the system ends now.
   Future<void> _endSlot(String systemId) async {
     final slot = _slots[systemId];
@@ -1547,7 +1552,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (slot.parted) return;
     slot.parted = true;
     phoneWatch.settled(systemId);
-    for (final call in slot.engine.state.calls.where((c) => !c.isEnded && !_isEmergency(slot, c)).toList()) {
+    for (final call in slot.engine.state.calls.where((c) => !c.isEnded && !_outlivesSession(slot, c)).toList()) {
       // One that only rings here goes on ringing on the person's other devices
       unawaited(
         (call.state == ce.CallState.ringingIn
@@ -1765,6 +1770,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       final calls = await slot.connection.api.listMyLiveCalls(limit: 20);
       slot.ownCalls = calls.items;
       _markServerEmergencies(slot);
+      _markCallBacks(slot);
     } on Object {
       // Keep previous list on transient failure.
     }
@@ -1788,6 +1794,19 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       meta.goesOnToldToPhone = true;
       unawaited(_goesOnWhenRefused(telecomId));
     }
+  }
+
+  /// Notes which answered calls may be the emergency service calling this phone back: the server keeps
+  /// them past the end of the session (`outlives_session`). Only the call id of the INVITE tells which
+  /// call it is.
+  void _markCallBacks(_SystemSlot slot) {
+    for (final own in slot.ownCalls) {
+      for (final snap in slot.engine.state.calls) {
+        if (snap.isEnded || snap.serverCallId != own.id) continue;
+        _callMeta[_callKey(slot.system.id, snap.id)]?.callBack = own.outlivesSession ?? false;
+      }
+    }
+    _updateSystemsInCall();
   }
 
   /// Whether the server's own call of [snap] is known, past the moment in
@@ -4533,6 +4552,10 @@ class _CallMeta {
   /// An emergency call: never hung up because the phone's call system
   /// refused it (P158d (2)).
   bool emergency = false;
+
+  /// The emergency service may be calling this phone back, and the person
+  /// answered: the call outlives the session (#3183).
+  bool callBack = false;
 
   /// An ordinary call to an extension whose digits are a help line where the
   /// phone is (#2692): the phone's call system may take them for an emergency

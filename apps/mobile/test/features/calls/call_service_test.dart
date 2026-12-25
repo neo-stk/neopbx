@@ -3687,6 +3687,55 @@ void main() {
       await sub.cancel();
     });
 
+    for (final kept in [true, false]) {
+      test(
+        kept
+            ? 'a call back of the emergency service goes on past the end of the session, alone, until the hang-up (#3183)'
+            : 'an answered call the server does not keep ends with the session (#3183)',
+        () async {
+          callers['fernhill'] = _FakeApiCaller()
+            ..deviceId = 'dev-app-1'
+            ..ownCalls = [
+              {
+                ...ownCall(id: 'srv-back-9', number: '+4930112'),
+                'direction': 'inbound',
+                'may_be_callback': true,
+                if (kept) 'outlives_session': true,
+              },
+            ];
+          dialer.canDialResult = false;
+          await sync([_system('fernhill')]);
+          final ua = uas['fernhill']!;
+          final back = ua.simulateIncoming(number: '+4930112', serverCallId: 'srv-back-9');
+          await _pumpMicrotasks();
+          service.answer();
+          await _pumpMicrotasks();
+          service.handleLiveMessage('fernhill', LiveMessage('call.answered', now, const {'type': 'call.answered'}));
+          await _pumpMicrotasks();
+          expect(service.current?.phase, CallPhase.active);
+          expect(service.emergencyUpOn('fernhill'), kept);
+          expect(service.systemsInCall, kept ? isEmpty : {'fernhill'});
+          final ringing = ua.simulateIncoming(number: '201', displayName: 'Anna Weber', serverCallId: 'srv-10');
+          await _pumpMicrotasks();
+
+          await sync([_system('fernhill', signedIn: false)]);
+          await _pumpMicrotasks();
+          expect(ua.stopped, !kept);
+          if (!kept) return;
+          expect(back.hungUp, isFalse);
+          expect(ringing.lastRejectStatus, 480);
+          expect(service.current?.signInAfterCall, isTrue);
+
+          service.hangUp();
+          await _pumpMicrotasks();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          expect(back.hungUp, isTrue);
+          expect(ua.stopped, isTrue);
+          expect(service.emergencyUpOn('fernhill'), isFalse);
+        },
+      );
+    }
+
     test('a colleague in do not disturb is added to a possible call-back by the phone system (#2690)', () async {
       final api = _FakeApiCaller()
         ..deviceId = 'dev-app-1'

@@ -1218,7 +1218,9 @@ Who else can use the install key and the session on the same computer:
   as from Wi-Fi to mobile data, and the hang-up arrives. A restart in between carries the sign-out
   out at the start. Signing in again takes it back. A sign-out that already waits for another call
   still waits for that one. While it is up, the app does not remove its phone system and says to hang
-  up first.
+  up first. All of this holds as well for a call back of the emergency service that the person
+  answered on the phone they called from ([#3183](https://github.com/neo-stk/neopbx/issues/3183)): the
+  server says so with the person's live calls (`outlives_session` of `GET /api/me/calls`).
 - **A sign-out reaches the server** also when the preferences refuse the note of it
   ([#2479](https://github.com/neo-stk/neopbx/issues/2479)): it is sent at once, and while the server
   does not answer it is sent again as long as the app runs. The note is for a restart in between.
