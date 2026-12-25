@@ -858,7 +858,7 @@ check "what --undo put away and the kept copy are not" "" "$(right)"
 rm -f "$D"/neopbx.db.before-*
 # One command at a time
 MANAGER_LOCK=/manager.lock
-id() { [ "$1" = -u ] && echo 0 || command id "$@"; }
+id() { if [ "$1" = -u ]; then echo 0; else command id "$@"; fi; }
 (exec 9>"$ROOT/manager.lock"; flock -n 9; sleep 3) &
 sleep 0.3
 out=$( (one_at_a_time) 2>&1)

@@ -22,6 +22,8 @@
 # the kept database cannot open it. Each command that a message names is
 # carried out on a copy of that state and has to get a server up.
 
+# The servers are scripts written with echo: their text expands when they run
+# shellcheck disable=SC2001,SC2016,SC2028
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
