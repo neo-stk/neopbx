@@ -80,7 +80,8 @@ const LIVE_MEMBERS = [
 ] as const;
 
 /** What can be done with a fax */
-export type FaxAction = 'cancel' | 'retry' | 'answer' | 'forward' | 'unread' | 'new_to' | 'print' | 'delete';
+export type FaxAction =
+	'cancel' | 'retry' | 'answer' | 'forward' | 'unread' | 'new_to' | 'print' | 'print_elsewhere' | 'delete';
 
 export interface FaxScope {
 	/** Only the boxes the person reads themselves (the Fax tab) instead of every box in reach */
@@ -101,6 +102,7 @@ const STALE_CODES = new Set([
 	'fax_no_extension',
 	'fax_forward_off',
 	'fax_no_printer',
+	'fax_printer_not_found',
 	'not_while_impersonating'
 ]);
 
@@ -201,6 +203,8 @@ export class FaxStore {
 		// Send again: the server says per fax whether it goes through, also for a colleague's
 		// sender who lost their extension (#1576); the reason still decides whether a new try can work
 		if (action === 'retry' && f.retryable !== undefined) return f.retryable && this.triesAgain(f);
+		// A computer that never came back: the server says per fax that another printer may take it
+		if (action === 'print_elsewhere' && f.print?.elsewhere) return true;
 		return this.allowedByBox(f, action) && this.allowedByState(f, action);
 	}
 
@@ -212,7 +216,7 @@ export class FaxStore {
 	private allowedByBox(f: Fax, action: FaxAction): boolean {
 		const a = this.boxes.find((b) => b.id === f.box_id)?.allowed;
 		// A server without the member prints nothing
-		if (!a) return action !== 'print';
+		if (!a) return action !== 'print' && action !== 'print_elsewhere';
 		switch (action) {
 			case 'cancel':
 				return a.cancel;
@@ -224,6 +228,8 @@ export class FaxStore {
 				return a.unread;
 			case 'print':
 				return a.print ?? false;
+			case 'print_elsewhere':
+				return (a.print && a.pick_printer) ?? false;
 			case 'delete':
 				return a.delete;
 			default:
@@ -268,6 +274,9 @@ export class FaxStore {
 				return (
 					f.has_document && !live && !(f.print && ['waiting', 'sending', 'printing'].includes(f.print.state))
 				);
+			case 'print_elsewhere':
+				// One that only waits moves there; what a printer has already stays with it
+				return f.has_document && !live && !(f.print && ['sending', 'printing'].includes(f.print.state));
 			case 'new_to':
 				return f.direction === 'out' && f.status === 'sent' && !!f.remote_number && this.canSend;
 			case 'delete':

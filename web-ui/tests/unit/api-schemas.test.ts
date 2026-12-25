@@ -990,6 +990,7 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'FaxPrint',
 		'FaxPrinter',
 		'FaxPrinterPage',
+		'FaxPrinterChoice',
 		'FaxPrinterFound',
 		'FaxPrinterTest',
 		'FaxLineDetection',

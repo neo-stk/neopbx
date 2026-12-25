@@ -177,6 +177,11 @@
 		{/if}
 		<span class="apart">
 			<MenuButton kebab label={t('caller.fax.more', { name })}>
+				{#if store.allows(f, 'print_elsewhere') && !f.print?.elsewhere}
+					<MenuItem class="act-print-elsewhere" icon="print" onselect={() => (elsewhereOpen = true)}
+						>{t('fax.print.elsewhere')}</MenuItem
+					>
+				{/if}
 				{#if store.allows(f, 'forward')}
 					<MenuItem class="act-forward" icon={ICONS.send} onselect={() => (forwardOpen = true)}
 						>{t('caller.fax.forward')}</MenuItem

@@ -21,6 +21,8 @@ export const FaxAllowed = v.object({
 	forward: v.boolean(),
 	/** Off while the box has no printer */
 	print: v.optional(v.boolean()),
+	/** The box may use more than one printer */
+	pick_printer: v.optional(v.boolean()),
 	edit: v.boolean()
 });
 export type FaxAllowed = v.InferOutput<typeof FaxAllowed>;
@@ -389,6 +391,18 @@ export function printFax(id: string, printer?: string): Promise<Fax> {
 		method: 'POST',
 		...(printer ? { body: { printer_id: printer } } : {})
 	});
+}
+
+/** A printer a fax can be printed on, by name only: who reads the fax picks it */
+export const FaxPrinterChoice = v.object({ id: v.string(), name: v.string() });
+export type FaxPrinterChoice = v.InferOutput<typeof FaxPrinterChoice>;
+
+/** The printers that can take a fax now instead of its box's */
+export function otherPrinters(id: string): Promise<FaxPrinterChoice[]> {
+	return api(
+		wrapped(v.object({ items: v.array(FaxPrinterChoice) })),
+		`/api/faxes/${encodeURIComponent(id)}/printers`
+	).then((p) => p.items);
 }
 
 export function cancelFax(id: string): Promise<Fax> {
