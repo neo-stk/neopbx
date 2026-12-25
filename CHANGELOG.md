@@ -24,6 +24,8 @@
   digits. Police, fire, ambulance and 112 always go to the phone's own dialer, and so does the help line while the app
   cannot ask the server. Before the app knows its server's emergency numbers, extensions such as 102 to 108 are no
   emergency calls anymore because Belgium has help lines there (#2692).
+- Android app: an emergency call it places itself, on a device without a phone dialer or to another country's number,
+  keeps its sound, its notification and running in the background when Android's call system refuses it (#3162).
 - After the server was away, one mail brings the hourly report of all the hours it missed, also after more than a day.
   Every call that ended is in exactly one hourly report, also one that a restart cut off (#2800).
 - Windows Firewall no longer asks for permission in the middle of the first call, in both desktop apps (#3111).

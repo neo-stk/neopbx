@@ -25,6 +25,7 @@ class FakeCallRecord {
     required this.hasVideo,
     this.serverId,
     required this.isOutgoing,
+    this.goesOnWhenRefused = false,
     required this.state,
     this.muted = false,
     this.groupWithCallId,
@@ -38,6 +39,7 @@ class FakeCallRecord {
   bool hasVideo;
   String? serverId;
   final bool isOutgoing;
+  final bool goesOnWhenRefused;
   FakeCallState state;
   bool muted;
   String? groupWithCallId;
@@ -209,6 +211,7 @@ class FakeTelecom implements Telecom {
       hasVideo: request.hasVideo,
       serverId: request.serverId,
       isOutgoing: true,
+      goesOnWhenRefused: request.goesOnWhenRefused,
       state: FakeCallState.dialing,
     );
     if (!isAudioSessionActive) {

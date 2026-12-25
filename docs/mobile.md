@@ -741,9 +741,13 @@ PushKit and Android self-managed `ConnectionService`).
   to that dialer only), able to open a `tel:` link on iOS. A device that has none (a data-only
   tablet, an iPad without a linked iPhone) places the call through the phone system as the bare
   number, with the microphone optional, listed with the phone's call system as a SIP call, and a
-  note says so; a refusal of the phone's call system never ends it. It goes out on any signed-in
-  phone system that is registered, the one on screen first, and waits up to 20 seconds for one to
-  register; when none can, the note says "The emergency call did not go out. Use another phone."
+  note says so. Android's call system gets it as `112@<the server>` for the whole call, because Android
+  refuses the number alone from any app but the dialer. When it refuses the call all the same, the call
+  goes on as one the call system does not carry: sound, notification with its hang-up and running in
+  the background stay, and only the person or the server ends it (`goesOnWhenRefused`, #3162). It goes
+  out on any signed-in phone system that is registered, the one on screen first, and waits up to 20
+  seconds for one to register; when none can, the note says "The emergency call did not go out. Use
+  another phone."
   Once the dialer was offered the number the app places nothing more, also when the dialer says no:
   on iOS that may be the person cancelling "Call 112?" (P158c, P158d). A transfer or an added
   person moves the phone system's own call, so its target always goes to the phone system, an
@@ -765,7 +769,7 @@ PushKit and Android self-managed `ConnectionService`).
   gives way, such as Belgium's 104 or France's 119, because a phone can be wrong about the country it is in.
   The phone's call system gets such a call as `142@<the server>`: where Android counts 142 as an emergency
   number it refuses the digits from any app but the dialer, as a SIP call too. When it refuses the call all the
-  same, the call goes on without it.
+  same, the call goes on as an emergency call does.
 - **System call integration and audio**: incoming and outgoing calls report to CallKit on iOS and
   the self-managed `ConnectionService` on Android without placing SIP usernames, tokens or
   passwords in handles or logs. On iOS, CallKit owns `AVAudioSession` activation and bridges

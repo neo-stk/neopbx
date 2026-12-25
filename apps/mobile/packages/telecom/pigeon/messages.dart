@@ -100,6 +100,7 @@ class WireOutgoingCallRequest {
     this.displayName,
     required this.hasVideo,
     this.serverId,
+    this.goesOnWhenRefused = false,
   });
 
   final String callId;
@@ -108,6 +109,10 @@ class WireOutgoingCallRequest {
   final String? displayName;
   final bool hasVideo;
   final String? serverId;
+
+  /// The call goes on when Android's call system refuses it: it keeps the
+  /// sound, the notification and the service that carries it in the background.
+  final bool goesOnWhenRefused;
 }
 
 class WireCallUpdate {

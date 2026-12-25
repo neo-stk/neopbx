@@ -114,6 +114,7 @@ class PlatformTelecom implements Telecom {
           displayName: request.displayName,
           hasVideo: request.hasVideo,
           serverId: request.serverId,
+          goesOnWhenRefused: request.goesOnWhenRefused,
         ),
       ),
     );

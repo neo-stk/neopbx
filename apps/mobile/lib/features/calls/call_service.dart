@@ -2008,15 +2008,18 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         }
       } else {
         telecomId = _ensureTelecomId(key);
-        final asAddress = extension && refusesEmergencyNumbers;
+        final own = emergency || extension;
+        final asAddress = own && refusesEmergencyNumbers;
         try {
           await _telecom.startOutgoingCall(
             tc.OutgoingCallRequest(
               callId: telecomId,
-              // An extension with the digits of a help line, which Android may
-              // count as an emergency number where the phone is (#2692): with
-              // the server after it, it is no number
-              handle: asAddress ? '$target@${slot.system.address.uri.host}' : target,
+              // An emergency number, or an extension with the digits of a help
+              // line, which Android may count as one where the phone is
+              // (#2692, #3162): with the server after it, it is no number
+              handle: asAddress
+                  ? '${EmergencyNumbers.serverKey(target) ?? target}@${slot.system.address.uri.host}'
+                  : target,
               // An emergency call through the phone system is a SIP call
               // for the phone's call system: as tel: Android lets only the
               // default dialer place it (P158d (2))
@@ -2024,6 +2027,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
               displayName: resolved?.name ?? target,
               hasVideo: false,
               serverId: slot.system.id,
+              // Refused all the same, it stays a full call (#3162)
+              goesOnWhenRefused: own,
             ),
           );
           meta.telecomReported = true;
@@ -2586,7 +2591,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 
   /// What a handle from the phone's call list calls: a number without the host
-  /// after it, which the app gives an extension there (_placeCallOnSlot), also
+  /// after it, which the app gives some numbers there (_placeCallOnSlot), also
   /// of a phone system that is gone, and the signed-in one with that host.
   (String, _SystemSlot?) _fromCallList(String handle) {
     final at = handle.lastIndexOf('@');
@@ -4018,8 +4023,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   Future<void> _safeUpdateTelecomCall(String telecomId, CallParty party) async {
     // Such a call keeps the handle it was placed with: the number alone may
-    // be an emergency number to the phone's call system (#2692)
-    final placed = _callMeta[_telecomToKey[telecomId]]?.extensionBeforeHelpLine ?? false;
+    // be an emergency number to the phone's call system (#2692, #3162)
+    final meta = _callMeta[_telecomToKey[telecomId]];
+    final placed = meta != null && (meta.emergency || meta.extensionBeforeHelpLine);
     try {
       await _telecom.updateCall(
         tc.CallUpdate(callId: telecomId, displayName: party.name, handle: placed ? null : party.number),

@@ -405,7 +405,12 @@ data class WireOutgoingCallRequest (
   val handleType: WireHandleType,
   val displayName: String? = null,
   val hasVideo: Boolean,
-  val serverId: String? = null
+  val serverId: String? = null,
+  /**
+   * The call goes on when Android's call system refuses it: it keeps the
+   * sound, the notification and the service that carries it in the background.
+   */
+  val goesOnWhenRefused: Boolean
 )
  {
   companion object {
@@ -416,7 +421,8 @@ data class WireOutgoingCallRequest (
       val displayName = pigeonVar_list[3] as String?
       val hasVideo = pigeonVar_list[4] as Boolean
       val serverId = pigeonVar_list[5] as String?
-      return WireOutgoingCallRequest(callId, handle, handleType, displayName, hasVideo, serverId)
+      val goesOnWhenRefused = pigeonVar_list[6] as Boolean
+      return WireOutgoingCallRequest(callId, handle, handleType, displayName, hasVideo, serverId, goesOnWhenRefused)
     }
   }
   fun toList(): List<Any?> {
@@ -427,6 +433,7 @@ data class WireOutgoingCallRequest (
       displayName,
       hasVideo,
       serverId,
+      goesOnWhenRefused,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -437,7 +444,7 @@ data class WireOutgoingCallRequest (
       return true
     }
     val other = other as WireOutgoingCallRequest
-    return MessagesPigeonUtils.deepEquals(this.callId, other.callId) && MessagesPigeonUtils.deepEquals(this.handle, other.handle) && MessagesPigeonUtils.deepEquals(this.handleType, other.handleType) && MessagesPigeonUtils.deepEquals(this.displayName, other.displayName) && MessagesPigeonUtils.deepEquals(this.hasVideo, other.hasVideo) && MessagesPigeonUtils.deepEquals(this.serverId, other.serverId)
+    return MessagesPigeonUtils.deepEquals(this.callId, other.callId) && MessagesPigeonUtils.deepEquals(this.handle, other.handle) && MessagesPigeonUtils.deepEquals(this.handleType, other.handleType) && MessagesPigeonUtils.deepEquals(this.displayName, other.displayName) && MessagesPigeonUtils.deepEquals(this.hasVideo, other.hasVideo) && MessagesPigeonUtils.deepEquals(this.serverId, other.serverId) && MessagesPigeonUtils.deepEquals(this.goesOnWhenRefused, other.goesOnWhenRefused)
   }
 
   override fun hashCode(): Int {
@@ -448,10 +455,11 @@ data class WireOutgoingCallRequest (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.displayName)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.hasVideo)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.serverId)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.goesOnWhenRefused)
     return result
   }
   override fun toString(): String {
-    return "WireOutgoingCallRequest(callId=$callId, handle=$handle, handleType=$handleType, displayName=$displayName, hasVideo=$hasVideo, serverId=$serverId)"
+    return "WireOutgoingCallRequest(callId=$callId, handle=$handle, handleType=$handleType, displayName=$displayName, hasVideo=$hasVideo, serverId=$serverId, goesOnWhenRefused=$goesOnWhenRefused)"
   }
 }
 

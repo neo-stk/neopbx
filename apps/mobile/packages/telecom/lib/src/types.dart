@@ -171,6 +171,7 @@ class OutgoingCallRequest {
     this.displayName,
     this.hasVideo = false,
     this.serverId,
+    this.goesOnWhenRefused = false,
   });
 
   final String callId;
@@ -179,6 +180,12 @@ class OutgoingCallRequest {
   final String? displayName;
   final bool hasVideo;
   final String? serverId;
+
+  /// The call goes on when Android's call system refuses it: no
+  /// [CallEndedEvent] comes for that, and the call keeps the sound, the
+  /// notification and the service that carries it in the background. Nor does
+  /// it end because nobody answers it for long.
+  final bool goesOnWhenRefused;
 
   @override
   bool operator ==(Object other) {
@@ -189,12 +196,20 @@ class OutgoingCallRequest {
             other.handleType == handleType &&
             other.displayName == displayName &&
             other.hasVideo == hasVideo &&
-            other.serverId == serverId;
+            other.serverId == serverId &&
+            other.goesOnWhenRefused == goesOnWhenRefused;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(callId, handle, handleType, displayName, hasVideo, serverId);
+  int get hashCode => Object.hash(
+    callId,
+    handle,
+    handleType,
+    displayName,
+    hasVideo,
+    serverId,
+    goesOnWhenRefused,
+  );
 }
 
 /// Metadata update for an existing call (for example filling in caller name).
