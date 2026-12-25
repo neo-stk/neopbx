@@ -384,8 +384,9 @@ func (s *Schedule) overrideAt(t time.Time) (*Override, bool) {
 
 // StateAt returns the schedule's state at t in loc: an override that
 // holds, else the hours of an open day alone, else a holiday, else a break,
-// else the office hours, else closed. A break counts whenever its range holds, also outside the
-// hours. Holiday names are in lang where the set has them.
+// else the office hours, else closed. A break counts whenever its range
+// holds, also outside the hours. Holiday names are in lang where the set
+// has them.
 func (s *Schedule) StateAt(t time.Time, loc *time.Location, lang string) State {
 	if loc == nil {
 		loc = time.UTC
