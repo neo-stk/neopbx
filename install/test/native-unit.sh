@@ -1648,6 +1648,13 @@ if as_root true 2>/dev/null; then
 	check "with the database as a link the rollback ends before the server stops" 0 \
 		"$(back_run 'o=$top/theirs/neopbx.db; echo outside >"$o"; ln -sf "$o" "$D/neopbx.db"; go; wc -l <"$units"')"
 	# shellcheck disable=SC2016
+	check "and says what helps, for a link and for a full disk" "1 0 0 1" \
+		"$(back_run 'said() { (WITH_DATABASE=true ASSUME_YES=true; cmd_rollback) </dev/null 2>&1; }
+			count() { echo "$(grep -c "a file of the server.s own" <<<"$1") $(grep -c "Free some disk space" <<<"$1")"; }
+			free_bytes() { echo 1000; }; same_disk() { return 1; }; full=$(said)
+			o=$top/theirs/neopbx.db; echo outside >"$o"; ln -sf "$o" "$D/neopbx.db"; link=$(said)
+			echo "$(count "$link") $(count "$full")"')"
+	# shellcheck disable=SC2016
 	check "--undo takes the set-aside database back as the server's own" "0.0.9 newest daemon 1" \
 		"$(back_run 'f=$D/neopbx.db.before-rollback-20261224T210000Z-0.0.9; echo newest >"$f"; chown daemon "$f"; rm -r "$D/before-update"
 			opener() { echo now; }; UNDO=true; go; echo "$(binary_version "$B") $(cat "$D/neopbx.db") $(stat -c %U "$D/neopbx.db") $(ls "$D"/neopbx.db.before-rollback-*.undone | wc -l)"')"

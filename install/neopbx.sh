@@ -3428,6 +3428,8 @@ same_disk() { [ "$(stat -c %d "$1" 2>/dev/null)" = "$(stat -c %d "$2" 2>/dev/nul
 # How the kept database gets into place (restore_prepare): copy, a second copy
 # of it, or move, the only one, when the disk has no room for a second
 RESTORE_BY=copy
+# What helps when restore_prepare fails
+RESTORE_HINT=""
 
 # restore_prepare: writes the second copy beside the database as *.back while
 # the server still runs, so no server ever starts on the only one. It prints
@@ -3436,7 +3438,9 @@ restore_prepare() {
 	local db copy need free
 	db=$(db_file) || return 1
 	copy=$(copy_file)
+	RESTORE_HINT="Put a file of the server's own there and run the rollback again."
 	own_database "$db" || return 1
+	RESTORE_HINT="Free some disk space and run the rollback again."
 	need=$(($(stat -c %s "$copy") + 16 * 1024 * 1024))
 	free=$(free_bytes "$(dirname "$db")")
 	as_server rm -f "$db.back" "$db.back-wal"
@@ -4178,7 +4182,7 @@ cmd_rollback() {
 		[ "$one_slot" = false ] || rollback_keeper_check "$before"
 	fi
 	if [ "$WITH_DATABASE" = true ]; then
-		restore_prepare || die "The copy cannot be put in place. $runs" "Free some disk space and run the rollback again."
+		restore_prepare || die "The copy cannot be put in place. $runs" "$RESTORE_HINT"
 	fi
 	step "Going back to $before"
 	systemctl stop "$SERVER_UNIT" || true
