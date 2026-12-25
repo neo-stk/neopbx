@@ -277,9 +277,12 @@ func (p *phone) read() *sbc.Message {
 	p.t.Helper()
 	buf := make([]byte, 65536)
 	p.sip.SetReadDeadline(time.Now().Add(10 * time.Second))
-	n, _, err := p.sip.ReadFromUDPAddrPort(buf)
+	n, from, err := p.sip.ReadFromUDPAddrPort(buf)
 	if err != nil {
 		p.t.Fatalf("the phone got nothing: %v", err)
+	}
+	if from != p.gw {
+		p.t.Fatalf("a message came from %v, the gateway is %v", from, p.gw)
 	}
 	m, err := sbc.ParseMessage(buf[:n])
 	if err != nil {

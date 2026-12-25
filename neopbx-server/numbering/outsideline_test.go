@@ -78,3 +78,16 @@ func TestEmergencyFormsAfterAnOutsideLineZeroAreReviewed(t *testing.T) {
 		t.Fatalf("%s is not what the plans make; review each new form (see the comment above) and run NEOPBX_UPDATE_FORMS=1 go test ./numbering:\n%s", outsideLineFile, b)
 	}
 }
+
+func TestEmergencyNumbersOfEveryCountryAreRead(t *testing.T) {
+	for _, n := range []string{"112", "110", "911", "999", "0112", "+49112", "0049112", "112#", "#31#112"} {
+		if !EmergencyAnywhere(n) {
+			t.Errorf("%q is no emergency number", n)
+		}
+	}
+	for _, n := range []string{"", "203", "1120", "49112", "+4930123112", "030112"} {
+		if EmergencyAnywhere(n) {
+			t.Errorf("%q is an emergency number", n)
+		}
+	}
+}

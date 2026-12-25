@@ -157,6 +157,12 @@ and retransmission timers, and the phones keep their own.
   socket as the phone's contact, so a call to the phone comes back through the tunnel.
 - A message from Asterisk to a flow's socket goes to the gateway with the flow id, and the gateway
   sends it from its port 5060 to the phone's address.
+- Every message over UDP leaves from a short-lived socket of its own on the SIP port, and every media
+  session writes its own packets, so the loops that read the tunnel and the phones never wait for a
+  phone. Where a message can't have its own socket, it leaves from the SIP port's, and the log says
+  so once. In a network with more than 512 addresses, the gateway answers at most 256 addresses in
+  four seconds that the server has not dealt with yet, and 256 more that ask again, as a phone does:
+  Linux looks up 1024 at a time.
 
 Toward Asterisk nothing but the SDP is rewritten: Asterisk's NAT handling covers Via and Contact,
 the same as for a phone on the internet. Toward the phones the gateway also points every Contact
@@ -196,8 +202,9 @@ request from the tunnel before it goes to Asterisk:
 - The device must be on.
 
 Anything else is answered with `403 Forbidden` by the relay itself and never reaches Asterisk.
-A response from a phone address the relay has no socket for is dropped, and a site's relay keeps
-sockets for at most 2048 phone addresses.
+A response from a phone address the relay has no socket for is dropped. A site's relay keeps
+sockets for at most 2048 phone addresses. When there are more, the quietest go of the addresses
+Asterisk took no request from, and of a user with more than 32 addresses.
 The site's status counts the refusals and keeps the last one (time, phone address, user, reason),
 and the console shows it. Responses pass, because they only answer transactions Asterisk started
 toward that flow.
@@ -228,8 +235,8 @@ from its own side:
 
 | SDP | The gateway | The server's relay |
 |---|---|---|
-| from a phone (an offer or an answer) | notes where the phone wants audio (the `c=` address and `m=` port, RTCP on the port after or from `a=rtcp`) | rewrites `c=`, `o=` and the port to its own socket for the session on the site's loopback address, which it opens now |
-| from Asterisk | rewrites `c=`, `o=` and the port to its own LAN socket for the session, which it opens now | notes Asterisk's port; the address it sends to is Asterisk's (127.0.0.1), whatever the SDP says |
+| from a phone (an offer or an answer) | notes where the phone wants audio (the `c=` address and `m=` port, RTCP on the port after or from `a=rtcp`) | rewrites `c=`, `o=` and the port to its own socket for the session on the site's loopback address, which it opens now, within [the limits](#ports) |
+| from Asterisk | rewrites `c=`, `o=` and the port to its own LAN socket for the session, opened as [Ports](#ports) says | notes Asterisk's port; the address it sends to is Asterisk's (127.0.0.1), whatever the SDP says |
 
 RTP from the phone arrives at the gateway's LAN socket, goes through the tunnel and leaves the
 server's session socket toward Asterisk; Asterisk's `rtp_symmetric` sends its audio back to that
@@ -237,9 +244,46 @@ socket, and the gateway sends it to the phone from the LAN socket the phone send
 the next port on both ends. A gateway latches to the address a phone's audio actually comes from,
 so a phone that sends from another port than its SDP names still hears.
 
-A session ends with the call's BYE or CANCEL, a final error to its INVITE, or after 5 minutes
-without a packet in either direction. Ports on the LAN come from `media_ports` (`20000-20999` by
-default).
+Once a phone has sent from the port its SDP names, packets from its other ports are not part of
+the call. Ports on the LAN come from `media_ports` (`20000-20999` by default).
+
+### Ports
+
+Asterisk answers an INVITE with 401 until it has the right password, and with `100 Trying` once it
+takes the call. Both ends of the tunnel read that answer, and a call has ports of its own from then
+on:
+
+| | The gateway | The server's relay |
+|---|---|---|
+| A phone's INVITE | notes the call and opens nothing | opens the ports, because Asterisk's SDP has to name them: at most 256 sessions for calls without an answer, and 256 more for emergency calls. Over that the oldest gives way and gets the same port back when Asterisk takes the call |
+| Asterisk takes it (1xx or 2xx) | opens the ports | keeps them |
+| Asterisk refuses it (3xx to 6xx) | forgets the call | closes them |
+| Asterisk's INVITE to a phone | opens the ports | opens them |
+| ACK, PRACK, UPDATE and answers | count within a call that is there | the same |
+| Any other method | never opens a port, its SDP passes as it is | the same |
+
+- A call has at most 8 media lines; further ones are turned off.
+- An INVITE nobody answers for 32 seconds, when SIP gives it up, is forgotten with its ports.
+- An answer counts for the INVITE it belongs to, by its CSeq. A late 401 to the first INVITE leaves
+  the second one, with the password, alone, and a call counts for the user and the number of the
+  INVITE Asterisk took.
+- The ports close with BYE, with CANCEL before the call is answered, and after 5 minutes without a
+  packet or a message. A call that rings or is on hold for longer gets them back, on the same port
+  if it is free, with the next SDP of either side.
+- **All ports in use.** The gateway has as many sessions as `media_ports` has pairs, the relay
+  2048 per site. A call that finds none takes one from a phone that has been called for 3 seconds
+  and answered nothing, or from a caller that holds more than 16 (or half of a small range), a
+  ringing call before one that is up. A phone's calls count for its user, calls to a phone for its
+  address.
+- **Without ports a call goes on.** Its SDP names port 9, where nobody listens. With port 0 the
+  phone or Asterisk would refuse the call.
+
+**Emergency calls.** A call to a number that is an emergency number in any country with a number
+plan (`numbering.EmergencyAnywhere`) waits for its answer in a queue of its own, takes ports from
+any ordinary call, and gives up its own only to another emergency call, when its phone has more
+than its share. The gateway knows the number the phone sent and nothing else. It does not know a
+number the admin added, one behind an outside line that no number plan has, an extension or a key
+that leads to 112, and the emergency services calling back. Those are ordinary calls to it.
 
 ### Audio between two phones of a site
 
@@ -417,16 +461,22 @@ fixed limit, and the status counts phones and calls.
 
 ## Tests
 
-- `sbc/*_test.go`: frames, the code, SIP reading, SDP rewriting both ways, session ids.
+- `sbc/*_test.go`: frames, the code, SIP reading, SDP rewriting both ways, session ids; which
+  messages open and close ports, sound before the answer, a call that rings for minutes, on hold or
+  with a change that fails, and who gets a port when all are in use (`calls_test.go`).
 - `sites/*_test.go`: the store, pairing (once, expiry, a new pairing cuts the old gateway off), the
   trust rule, the relay against a fake Asterisk socket, the part.
 - `sbc/gateway/*_test.go`: pairing against a test server, the state file's mode, reconnect with
-  backoff, the media relay, the provisioning relay.
+  backoff, the media relay, the provisioning relay; and how messages and sound reach a phone, partly
+  in a network of the test's own where the system lets it make one.
 - `console/sites_routes_test.go`: permissions, step-up, the audit entries, the answers.
 - `sites/stack_test.go`: the whole path in one process against a fake Asterisk, over QUIC and over
   the WebSocket: pairing with a pin, registration, a call's SIP and audio, provisioning through the
   gateway with a device certificate the server checks, the tunnel cut and back, a device of another
   site refused before Asterisk; and a phone on TCP whose connection ends during a call.
+- `sites/media_ports_test.go`: a call to 112 beside calls that wait, with sound before the answer,
+  through a tunnel that breaks while it rings and while it is up; and which phone addresses the relay
+  keeps.
 - `sites/e2e_calls_test.go` (tag `calls`, run by `.github/test-stack/run.sh`): the server's end in
   the test process next to the sandbox's Asterisk, a gateway on 127.0.0.2 and two phones of the farm
   on 127.0.0.3. Asterisk runs in its own container and cannot reach the office addresses, so the

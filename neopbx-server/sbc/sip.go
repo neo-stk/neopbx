@@ -124,6 +124,36 @@ func (m *Message) CSeqMethod() string {
 	return strings.ToUpper(f[1])
 }
 
+// cseq is the number of the CSeq header, 0 without one.
+func (m *Message) cseq() uint64 {
+	f := strings.Fields(m.Header("CSeq"))
+	if len(f) == 0 {
+		return 0
+	}
+	n, _ := strconv.ParseUint(f[0], 10, 32)
+	return n
+}
+
+// callMethod is a request's method, or that of the request a response
+// answers.
+func (m *Message) callMethod() string {
+	if m.Request {
+		return m.Method
+	}
+	return m.CSeqMethod()
+}
+
+// negotiates reports whether the message carries an offer or an answer of
+// a call. The SDP of others, such as a phone's answer to OPTIONS, only
+// lists what it could do.
+func (m *Message) negotiates() bool {
+	switch m.callMethod() {
+	case "INVITE", "ACK", "PRACK", "UPDATE":
+		return m.HasSDP()
+	}
+	return false
+}
+
 // FromUser is the user part of From's URI.
 func (m *Message) FromUser() string { return URIUser(m.Header("From")) }
 
