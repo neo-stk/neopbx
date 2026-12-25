@@ -3715,6 +3715,31 @@ void main() {
       expect(telecom.ringPreferences, (soundPath: null, vibrate: true), reason: "the phone's own ring tone");
     });
 
+    for (final platform in [TargetPlatform.linux, TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.iOS]) {
+      test('ring preferences: no ring tone file is written on ${platform.name}, only Android plays one', () async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final telecom = tc.FakeTelecom();
+        final written = <RingToneChoice>[];
+        final local = MobileCallService(
+          telecom: telecom,
+          permissions: permissions,
+          phoneDialer: dialer,
+          connectivity: connectivity,
+          tonePlayer: tones,
+          ringToneFile: (choice) async {
+            written.add(choice);
+            return '${choice.name}.wav';
+          },
+        );
+        addTearDown(local.dispose);
+        await local.applySettings(const CallSettings(ringTone: RingToneChoice.classic, vibration: false));
+        await _pumpMicrotasks();
+        expect(written, isEmpty);
+        expect(telecom.ringPreferences, (soundPath: null, vibrate: false));
+      });
+    }
+
     test('ring preferences: a ring tone file still being written does not replace newer settings', () async {
       final telecom = tc.FakeTelecom();
       final pending = <RingToneChoice, Completer<String>>{};

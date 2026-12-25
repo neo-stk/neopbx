@@ -6,7 +6,8 @@ import 'dart:typed_data';
 
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:call_engine/flutter_webrtc.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, setEquals, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kDebugMode, setEquals, visibleForTesting;
 import 'package:telecom/telecom.dart' as tc;
 
 import '../../core/api/api_caller.dart';
@@ -624,7 +625,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final generation = ++_ringPreferencesGeneration;
     final settings = _settings;
     String? path;
-    if (settings.ringTone != RingToneChoice.system) {
+    // Only Android's ringer plays a file
+    if (settings.ringTone != RingToneChoice.system && defaultTargetPlatform == TargetPlatform.android) {
       try {
         path = await _ringToneFile(settings.ringTone);
       } on Object {
