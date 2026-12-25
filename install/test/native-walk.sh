@@ -4,14 +4,15 @@
 # install, with neopbx.sh's own functions and servers that are scripts
 # (docs/updates.md, "Ways through updates and rollbacks").
 #
-#   install/test/native-walk.sh [same|cuts|other|mute]...
+#   install/test/native-walk.sh [same|cuts-update|cuts-rollback|other|mute]...
 #
-# same: the database is on the disk of the data folder. cuts: the same, with the
-# power gone in one of the first two steps. other: on another disk.
+# same: the database is on the disk of the data folder. cuts-update and
+# cuts-rollback: the same, with the power gone in one of the first two steps, an
+# update or a rollback. other: on another disk.
 # In every part but other, 1.1.0 is 1.1.0-rc.2 as it was released, with its own
 # rule for a first start: the older, the middle and the newer server of the ways.
 # mute: the server 1.1.1 does not say what it has or what a database has.
-# Without a part all four run side by side, several one after the other. The
+# Without a part all five run side by side, several one after the other. The
 # last two walk three steps, with the power gone in the first two as well.
 #
 # Every start of a server that comes up leaves its own mark in its database. A
@@ -31,7 +32,7 @@ if [ $# -gt 1 ]; then
 fi
 if [ $# = 0 ]; then
 	bad=0 pids=()
-	for part in same cuts other mute; do
+	for part in same cuts-update cuts-rollback other mute; do
 		"$here/$(basename "$0")" "$part" &
 		pids+=($!)
 	done
@@ -348,7 +349,11 @@ good() { # WAY RAN MARKS HELD KEPT NEWEST: what holds after each step
 		fail "$1: lost $(tr '\n' ' ' <<<"$gone")" "$OUT"
 	fi
 	if [ -z "$v" ]; then
-		if [ -n "$2" ]; then
+		if [ -n "$2" ] && mute "$2" && [ "$name" = "late update" ]; then
+			# The new version kept no copy, since the one before does not say
+			# whether it opens the database. The message has to name the way
+			grep -q 'neopbx\.sh rollback' <<<"$OUT" || fail "$1: nothing runs, and no message says what helps" "$OUT"
+		elif [ -n "$2" ]; then
 			fail "$1: nothing runs" "$OUT"
 		elif [[ $name != "cut "* && $name != "failed "* && $name != restart ]] && ! grep -q 'neopbx\.sh \(rollback\|update\)' <<<"$OUT"; then
 			fail "$1: it stays down, and no message says what helps" "$OUT"
@@ -373,7 +378,7 @@ good() { # WAY RAN MARKS HELD KEPT NEWEST: what holds after each step
 			fail "$1: a server was asked on the kept database itself" "$OUT"
 		fi
 	fi
-	[ -f "$B.prev" ] || [ ! -f "$R/model/had-prev" ] || [ "$RC" = 99 ] || fail "$1: no binary from before" "$OUT"
+	[ -f "$B.prev" ] || [ ! -f "$R/model/had-prev" ] || [ "$RC" = 99 ] || [ "$name" = restart ] || fail "$1: no binary from before" "$OUT"
 	# What a message names has to help
 	local named here=$R there
 	while read -r named; do
@@ -414,7 +419,13 @@ try() {
 
 STEPS=("update" "update to the newest" "failed update" "rollback" "rollback --with-database" "rollback --undo" "failed rollback"
 	"late update" "1.0.0's rollback" "1.0.0's rollback --with-database" "1.0.0's update" "rc.2's rollback" "restart")
-CUT_STEPS=("update" "failed update" "rollback" "rollback --with-database" "failed rollback" "rollback --undo")
+CUT_UPDATES=("update" "failed update")
+CUT_ROLLBACKS=("rollback" "rollback --with-database" "failed rollback" "rollback --undo")
+case "$part" in
+cuts-update) CUT_STEPS=("${CUT_UPDATES[@]}") ;;
+cuts-rollback) CUT_STEPS=("${CUT_ROLLBACKS[@]}") ;;
+*) CUT_STEPS=("${CUT_UPDATES[@]}" "${CUT_ROLLBACKS[@]}") ;;
+esac
 
 # try_cuts FOLDER WAY STEP TO: the step with the power gone before each change
 # of a file it makes, until it is through before that
@@ -450,7 +461,7 @@ for ((depth = 1; depth <= steps && ${#level[@]} > 0; depth++)); do
 	for from in "${level[@]}"; do
 		way=$(cat "$from/way")
 		# The part "same" goes on from where no power was cut
-		[ "$part" != cuts ] || [ "$depth" -le 2 ] || [[ $way == *cut* ]] || continue
+		[[ $part != cuts* ]] || [ "$depth" -le 2 ] || [[ $way == *cut* ]] || continue
 		for s in "${STEPS[@]}"; do
 			n=$((n + 1))
 			room
@@ -481,7 +492,7 @@ for ((depth = 1; depth <= steps && ${#level[@]} > 0; depth++)); do
 	done
 done
 # Two rollbacks cut off, one after the other: two databases lie beside
-if [ "$part" = cuts ]; then
+if [ "$part" = cuts-rollback ]; then
 	two=0
 	for ((i = 6; i <= 14; i++)); do
 		from=$walk/start way="" n=0

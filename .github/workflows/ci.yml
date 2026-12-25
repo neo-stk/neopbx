@@ -1247,7 +1247,7 @@ jobs:
       fail-fast: false
       max-parallel: ${{ github.event_name == 'pull_request' && 10 || 2 }}
       matrix:
-        parts: [same, cuts, other mute]
+        parts: [same cuts-update, cuts-rollback, other, mute]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: WALK_JOBS=5 install/test/native-walk.sh ${{ matrix.parts }}
