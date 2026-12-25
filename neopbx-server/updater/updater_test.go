@@ -427,6 +427,41 @@ func TestApplyPutsTheOldBinaryBackWhenTheNewOneDoesNotAnswer(t *testing.T) {
 	}
 }
 
+// An update that fails leaves what lay beside the binary before it: the
+// version whose database an earlier update kept (#3101).
+func TestAFailedUpdateKeepsTheBinaryFromBefore(t *testing.T) {
+	skipWithoutShell(t)
+	src := updatertest.New(t)
+	src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))
+	for _, comes := range []bool{true, false} {
+		exe := installBinary(t, "1.1.0")
+		if err := os.WriteFile(exe+".prev", updatertest.Script("1.0.0", "", 0), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_, err := updater.Apply{Source: src.Source(), DataDir: t.TempDir(), Binary: exe, Version: "1.1.0", Wait: time.Second,
+			Restart: func(context.Context) error { return nil },
+			Running: func(context.Context) string {
+				if comes {
+					return "1.2.0"
+				}
+				return ""
+			},
+			GOOS: runtime.GOOS, GOARCH: runtime.GOARCH}.Run(t.Context(), updater.ChannelStable, "")
+		now, _ := os.ReadFile(exe)
+		prev, _ := os.ReadFile(exe + ".prev")
+		wantNow, wantPrev := "1.1.0", "1.0.0"
+		if comes {
+			wantNow, wantPrev = "1.2.0", "1.1.0"
+		}
+		if (err == nil) != comes || !strings.Contains(string(now), wantNow) || !strings.Contains(string(prev), wantPrev) {
+			t.Errorf("comes up %v: %v, binary %q beside %q", comes, err, now, prev)
+		}
+		if _, err := os.Stat(exe + ".older"); err == nil {
+			t.Error("the binary before that is left")
+		}
+	}
+}
+
 // The update service of a native install runs as root, and the data
 // folder belongs to the server's account: the download must not pass
 // through it, and a link the server's account put there is never followed.

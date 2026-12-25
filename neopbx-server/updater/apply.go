@@ -132,6 +132,7 @@ func (a Apply) Run(ctx context.Context, channel, version string) (Result, error)
 		if a.Running != nil && a.Running(ctx) == rel.Version {
 			res.Outcome, res.At = OutcomeInstalled, now().UTC()
 			_ = WriteResult(a.DataDir, res)
+			p.Settled()
 			logf("The server runs %s", rel.Version)
 			return res, nil
 		}

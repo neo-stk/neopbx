@@ -696,19 +696,30 @@ sed -i '/NEOPBX_DATABASE_URL/d' "$env_file"
 mkdir -p "$ROOT/var/lib/neopbx"
 echo "the database" >"$ROOT/var/lib/neopbx/neopbx.db"
 echo "its log" >"$ROOT/var/lib/neopbx/neopbx.db-wal"
+as_server() { "$@"; }
 snapshot_db >/dev/null
 echo "changed by a migration" >"$ROOT/var/lib/neopbx/neopbx.db"
 rm "$ROOT/var/lib/neopbx/neopbx.db-wal"
 echo "a new one" >"$ROOT/var/lib/neopbx/neopbx.db-shm"
-info=$(copy_info from)/$(copy_info to)
+restore_prepare
 restore_db
-check "the database it replaces stays until all of it is through" "changed by a migration" "$(cat "$ROOT/var/lib/neopbx/neopbx.db.undo")"
+check "the database it replaces stays until all of it is through" "changed by a migration" "$(cat "$ROOT"/var/lib/neopbx/neopbx.db.before-rollback-*)"
+check "and the only copy is not the one in place" "the database" "$(cat "$ROOT/var/lib/neopbx/before-update/neopbx.db")"
 restore_done
 check "the database copy comes back" "the database|its log|none" \
 	"$(cat "$ROOT/var/lib/neopbx/neopbx.db")|$(cat "$ROOT/var/lib/neopbx/neopbx.db-wal")|$([ -e "$ROOT/var/lib/neopbx/neopbx.db-shm" ] && echo shm || echo none)"
-check "the copy names the version it belongs to" 0.0.9 "${info%/*}"
 check "nothing is left beside the database, and the copy is used up" "neopbx.db neopbx.db-wal" \
 	"$(cd "$ROOT/var/lib/neopbx" && echo neopbx.db*)$([ -e "$ROOT/var/lib/neopbx/before-update" ] && echo " copy")"
+# A copy from before goes only once the new one is whole (#3109)
+mkdir -p "$ROOT/var/lib/neopbx/before-update"
+echo "an earlier copy" >"$ROOT/var/lib/neopbx/before-update/neopbx.db"
+# shellcheck disable=SC2329 # the stubs run inside snapshot_db
+for bad in 'free_bytes() { echo 1000; }; opens() { echo yes; }' 'cp() { return 1; }; opens() { echo yes; }' 'opens() { echo unknown; }' 'opens() { echo no; }'; do
+	(eval "$bad"; snapshot_db) >/dev/null 2>&1
+	check "with [$bad] the earlier copy stays" "an earlier copy before-update" \
+		"$(cat "$ROOT/var/lib/neopbx/before-update/neopbx.db") $(cd "$ROOT/var/lib/neopbx" && echo before-update*)"
+done
+rm -rf "$ROOT/var/lib/neopbx/before-update"
 # A new server that makes the copy itself (#3051)
 # shellcheck disable=SC2016 # the script's own arguments
 room_server() { # FILE NEED FREE
@@ -757,7 +768,7 @@ go_back() { # STUBS: rollback --with-database with these functions replaced
 		wait_link() { :; }
 		renew_keeper() { :; }
 		rollback_asterisk() { :; }
-		systemctl() { [ "$1" = show ] || echo "$1" >>"$units"; }
+		systemctl() { case "$1" in show | is-active) ;; *) echo "$1" >>"$units" ;; esac; }
 		eval "$1"
 		WITH_DATABASE=true ASSUME_YES=true
 		"${2:-cmd_rollback}" </dev/null
@@ -772,9 +783,10 @@ updated 0.0.8 0.0.9 "$SETTLED"
 out=$(go_back 'ask() { echo "$1"; return 1; }')
 check "the question says what is lost, and no changes nothing" "yes 0.0.9 0.0.8 new old" \
 	"$(grep -q 'is lost: settings, accounts, the call log' <<<"$out" && echo yes || echo no) $(now_is)"
-for failure in 'same_disk() { return 1; }; restore_room() { :; }; cp() { return 1; }' 'ln() { return 1; }' \
+for failure in 'ln() { return 1; }' \
 	'mv() { case "$*" in *neopbx-server.prev*) return 1 ;; esac; command mv "$@"; }' \
-	'mv() { case "$*" in *before-update*) return 1 ;; esac; command mv "$@"; }'; do
+	'mv() { case "$*" in *neopbx.db.back*) return 1 ;; esac; command mv "$@"; }' \
+	'free_bytes() { echo 1000; }; mv() { case "$*" in *before-update*) return 1 ;; esac; command mv "$@"; }'; do
 	updated 0.0.8 0.0.9 "$SETTLED"
 	out=$(go_back "$failure")
 	check "it fails with [$failure]: all as before, and the server starts again" "1 0.0.9 0.0.8 new old start" "$? $(now_is) $(tail -n 1 "$units")"
@@ -784,6 +796,7 @@ for failure in 'same_disk() { return 1; }; restore_room() { :; }; cp() { return 
 	go_back "COPY_BEFORE=none SNAPSHOT_MADE=false; $failure" rollback_server >/dev/null
 	check "a failed update keeps the new server with its database" "1 0.0.9 0.0.8 new old start" "$? $(now_is) $(tail -n 1 "$units")"
 done
+check "a disk without room for a second copy still goes back" 0 "$(updated 0.0.8 0.0.9 "$SETTLED"; go_back 'free_bytes() { echo 1000; }' >/dev/null; echo $?)"
 updated 0.0.8 0.0.9 "$SETTLED"
 out=$(go_back 'same_disk() { return 1; }; free_bytes() { echo 1000; }')
 check "without room on the database's own disk it ends before the server stops" "1 yes 0.0.9 0.0.8 new old 0" \
@@ -792,23 +805,68 @@ updated 0.0.7 0.0.9 "$SETTLED"
 fake_server "$B.prev" 0.0.8
 out=$(go_back "")
 check "a copy of another version than the one it goes back to is refused" "yes 0.0.9 0.0.8 new old" \
-	"$(grep -q 'is the database of 0.0.7, and the server before is 0.0.8' <<<"$out" && echo yes || echo no) $(now_is)"
+	"$(grep -q 'is the database of 0.0.7, and the server 0.0.7 is not here any more' <<<"$out" && echo yes || echo no) $(now_is)"
 updated 0.0.8 0.0.9 "$SETTLED"
 fake_server "$B" 0.0.8
 out=$(go_back "")
-check "so is one from before a server that ran on since" yes "$(grep -q 'from before the update to 0.0.9.*the server that runs is 0.0.8' <<<"$out" && echo yes || echo no)"
+check "so is one of the version that runs already" yes "$(grep -q 'The server is 0.0.8 already, with everything up to now' <<<"$out" && echo yes || echo no)"
 updated 0.0.8 0.0.9 "$SETTLED"$',\n  "deleted": "2027-01-07T12:00:20Z"'
 rm "$D/before-update/neopbx.db"
 out=$(go_back "")
-check "a copy whose time is over: it says so and points to the backups" yes "$(grep -q 'deleted it at 2027-01-07.*' <<<"$out" && grep -q 'Restore a backup instead' <<<"$out" && echo yes || echo no)"
+check "a copy whose time is over: it says so and points to the backups" yes "$(grep -q 'deleted it at 2027-01-07.*' <<<"$out" && grep -q 'needs a backup it made itself' <<<"$out" && echo yes || echo no)"
 # An update that failed: only a copy it made itself goes back
 updated 0.0.8 0.0.9 ""
 # shellcheck disable=SC2016 # expanded by the script under test
-go_back 'COPY_BEFORE=$(copy_info) SNAPSHOT_MADE=false' rollback_server >/dev/null
+go_back 'COPY_BEFORE=$(copy_info at) SNAPSHOT_MADE=false' rollback_server >/dev/null
 check "a copy of an earlier update stays where it is" "0.0.8 new old" "$(binary_version "$B") $(cat "$D/neopbx.db") $(cat "$D/before-update/neopbx.db")"
 updated 0.0.8 0.0.9 ""
 go_back 'COPY_BEFORE=none SNAPSHOT_MADE=false' rollback_server >/dev/null
 check "the copy of this update goes back" "0.0.8 old" "$(binary_version "$B") $(cat "$D/neopbx.db")"
+updated 0.0.8 0.0.9 ""
+out=$(go_back 'COPY_BEFORE=none SNAPSHOT_MADE=false; wait_server() { return 1; }' rollback_server)
+check "when that one does not come up either, both databases are still there" "old old new yes" \
+	"$(cat "$D/neopbx.db") $(cat "$D/before-update/neopbx.db") $(cat "$D"/neopbx.db.before-rollback-*-0.0.9) $(grep -q 'lies in .*before-rollback' <<<"$out" && echo yes || echo no)"
+rm -rf "$D"/neopbx.db.before-rollback-* "$D/before-update"
+# What a cut leaves (#3109): put_right
+left() { # a new, clean state: 0.0.9 in place, 0.0.8 beside, the database new
+	updated 0.0.8 0.0.9 "$SETTLED"
+	rm -f "$B".swap "$B".next "$B".older "$B".left-*
+}
+right() { (stubs_right; put_right) 2>&1; }
+# shellcheck disable=SC2329
+stubs_right() { opener() { echo now; }; }
+left; mv "$B" "$B.swap"
+right >/dev/null
+check "1.0.0's script cut after its first rename: the newer binary is in place again" "0.0.9 0.0.8 new old" "$(now_is)"
+left; fake_server "$B.swap" 0.0.7
+right >/dev/null
+check "a binary that is nowhere else is never removed" "0.0.9 0.0.8 0.0.7" "$(binary_version "$B") $(binary_version "$B.prev") $(binary_version "$B".left-0.0.7)"
+rm -f "$B".left-*
+left; F=$D/neopbx.db.before-rollback-20261224T210000Z-0.0.9
+ln "$D/neopbx.db" "$F"; echo log >"$F-wal"
+right >/dev/null
+check "a set-aside name of the database in place gives the log back" "new log none" \
+	"$(cat "$D/neopbx.db") $(cat "$D/neopbx.db-wal") $(ls "$D"/neopbx.db.before-* 2>/dev/null || echo none)"
+left; ln "$D/neopbx.db" "$F"; echo log >"$F-wal"; touch -d "+1 hour" "$D/neopbx.db"
+right >/dev/null
+check "a log that a server went on without does not come back" "new no log" "$(cat "$D/neopbx.db") $([ -e "$D/neopbx.db-wal" ] && echo yes || echo no) $(cat "$F-wal")"
+rm -f "$F-wal"
+left; echo newest >"$F"
+check "a database that a cut left is named, with the way to it" yes "$(grep -q 'A rollback was cut off.*rollback --undo' <<<"$(right)" && echo yes || echo no)"
+mv "$F" "$F.undone"; echo old >"$D/neopbx.db.before-rollback-only-copy"
+check "what --undo put away and the kept copy are not" "" "$(right)"
+rm -f "$D"/neopbx.db.before-*
+# One command at a time
+MANAGER_LOCK=/manager.lock
+id() { if [ "$1" = -u ]; then echo 0; else command id "$@"; fi; }
+(exec 9>"$ROOT/manager.lock"; flock -n 9; sleep 3) &
+sleep 0.3
+out=$( (one_at_a_time) 2>&1)
+check "a second run says that another one is at work" "1 yes" "$? $(grep -q 'Another run of neopbx.sh or an update from the console is at work. Nothing changed' <<<"$out" && echo yes || echo no)"
+wait
+check "and goes through afterwards" 0 "$( (one_at_a_time) 2>&1; echo $?)"
+unset -f id
+rm -rf "$D/before-update"
 room_server "$work/r3" $((1024 * 1024 * 1024 + SNAPSHOT_SPARE)) $((8 * 1024 * 1024 * 1024))
 check "the update waits longer for a large database" 102 "$( (check_room "$work/r3"; echo "$WAIT_MORE") 2>&1)"
 # As the tests after this one expect it

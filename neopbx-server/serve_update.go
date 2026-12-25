@@ -8,7 +8,9 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
+	"regexp"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -46,6 +48,8 @@ var (
 // (package dbupdate). Nil is a start that is none.
 type firstStart struct {
 	files dbupdate.Files
+	// keeps says that the database from before is kept
+	keeps bool
 	trial *dbupdate.Trial
 	check *kit.StartCheck
 	exe   string
@@ -79,7 +83,7 @@ func copiesDatabase(kind string) bool {
 
 // beginFirstStart looks whether this start is the first of a new version
 // and copies the database for it. It runs under the data folder's lock.
-func beginFirstStart(ctx context.Context, cfg *config.Config, exe string, pending *updater.Marker, signals chan os.Signal) (*firstStart, error) {
+func beginFirstStart(ctx context.Context, cfg *config.Config, exe string, signals chan os.Signal) (*firstStart, error) {
 	path := sqliteFile(cfg)
 	if path == "" {
 		return nil, nil
@@ -97,25 +101,21 @@ func beginFirstStart(ctx context.Context, cfg *config.Config, exe string, pendin
 	if copiedDatabase(cfg) == "" || backup.PendingResult(cfg.DataDir) != nil {
 		return nil, nil
 	}
-	behind, err := databaseBehind(ctx, files.DB)
+	known, err := store.Migrations(store.SQLite)
 	if err != nil {
 		return nil, err
 	}
-	from := versionBefore(ctx, cfg, exe, pending)
-	if !behind && (from == "" || updater.LastRan(cfg.DataDir) == version()) {
-		return nil, nil
-	}
-	// The cut came right after the copy took its place
-	if !behind && files.Fresh(version()) {
-		return nil, nil
+	plan, err := files.Decide(ctx, dbupdate.Server{Version: version(), Known: len(known)}, func() dbupdate.Server { return serverBefore(ctx, exe) }, updater.LastRan(cfg.DataDir))
+	if err != nil || !plan.First {
+		return nil, err
 	}
 	if crashed {
 		time.Sleep(afterCrash)
 	}
-	s := &firstStart{files: files, check: kit.NewStartCheck(), exe: exe, quit: make(chan struct{})}
+	s := &firstStart{files: files, keeps: plan.Keep, check: kit.NewStartCheck(), exe: exe, quit: make(chan struct{})}
 	s.dropOnStop(signals)
 	log.Printf("First start of %s: copying the database, so that the version before can come back with it", version())
-	trial, err := dbupdate.Begin(ctx, files, from, version())
+	trial, err := dbupdate.Begin(ctx, files, plan, version())
 	if errors.Is(err, updater.ErrNoSpace) {
 		return nil, fmt.Errorf("the update to %s stopped before it changed the database: %w. Free some disk space and update again", version(), err)
 	}
@@ -142,48 +142,44 @@ func (s *firstStart) dropOnStop(signals chan os.Signal) {
 	}()
 }
 
-// databaseBehind reports whether this version has migrations the database
-// lacks. A database of a newer version is not behind: Migrate refuses it.
-func databaseBehind(ctx context.Context, path string) (bool, error) {
-	db, err := store.OpenSQLite(path)
+// serverBefore is the older version whose binary lies beside this one, and
+// how many migrations it has; the zero Server when there is none.
+func serverBefore(ctx context.Context, exe string) dbupdate.Server {
+	p, err := updater.PathsOf(exe)
 	if err != nil {
-		return false, err
+		return dbupdate.Server{}
 	}
-	defer db.Close()
-	applied, err := db.AppliedMigrations(ctx)
-	if err != nil {
-		return false, err
+	if _, err := os.Stat(p.Prev); err != nil {
+		return dbupdate.Server{}
 	}
-	known, err := store.Migrations(store.SQLite)
-	if err != nil {
-		return false, err
+	v := binaryVersion(ctx, p.Prev)
+	if c, ok := updater.Compare(v, version()); !ok || c >= 0 {
+		return dbupdate.Server{}
 	}
-	return len(applied) > 0 && len(applied) < len(known), nil
+	return dbupdate.Server{Version: v, Known: knownMigrations(ctx, p.Prev)}
 }
 
-// versionBefore is the older version that ran here last, "" when nothing
-// tells: the pending update's, the binary's kept beside this one, or the one
-// the data folder notes.
-func versionBefore(ctx context.Context, cfg *config.Config, exe string, pending *updater.Marker) string {
-	older := func(v string) bool {
-		c, ok := updater.Compare(v, version())
-		return ok && c < 0
+// knownMigrations is how many migrations a server binary has, 0 when it does
+// not say. "migrate --status" lists them in every release since 1.0.0. It runs
+// on an empty folder of its own, never on the server's data.
+func knownMigrations(ctx context.Context, bin string) int {
+	dir, err := os.MkdirTemp("", "neopbx-migrations-")
+	if err != nil {
+		return 0
 	}
-	if pending != nil && older(pending.From) {
-		return pending.From
+	defer os.RemoveAll(dir)
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "migrate", "--status")
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "NEOPBX_DATA_DIR=" + dir}
+	out, err := cmd.Output()
+	if err != nil {
+		return 0
 	}
-	if p, err := updater.PathsOf(exe); err == nil {
-		if _, err := os.Stat(p.Prev); err == nil {
-			if v := binaryVersion(ctx, p.Prev); older(v) {
-				return v
-			}
-		}
-	}
-	if v := updater.LastRan(cfg.DataDir); older(v) {
-		return v
-	}
-	return ""
+	return len(migrationLine.FindAll(out, -1))
 }
+
+var migrationLine = regexp.MustCompile(`(?m)^[0-9]{4}_[a-z0-9_]+ +pending$`)
 
 // config is cfg with the database this start opens.
 func (s *firstStart) config(cfg *config.Config) *config.Config {
@@ -246,9 +242,13 @@ func (s *firstStart) finish(ctx context.Context, addr net.Addr, db *store.DB) er
 		return err
 	}
 	s.limit.Stop()
-	s.settle = time.AfterFunc(undoWithin, func() { settleUpdate(s.files.DataDir) })
+	s.settle = time.AfterFunc(undoWithin, func() { settleUpdate(s.files) })
 	s.check.Done()
-	log.Printf("The database of %s is in place; the one from before the update is in %s", version(), updater.BeforeUpdateDir(s.files.DataDir))
+	if s.keeps {
+		log.Printf("The database of %s is in place; the one from before the update is in %s", version(), updater.BeforeUpdateDir(s.files.DataDir))
+	} else {
+		log.Printf("The database of %s is in place. The version whose binary lies beside this one could not open the one from before, so the kept copy stays as it is", version())
+	}
 	return nil
 }
 
@@ -283,7 +283,7 @@ func (s *firstStart) end() {
 		if stopped.Sub(at) < undoWithin && s.replaced() {
 			undoUpdate(s.files, version())
 		} else {
-			settleUpdate(s.files.DataDir)
+			settleUpdate(s.files)
 		}
 		return
 	}
@@ -303,25 +303,25 @@ func slowDown(began time.Time) { time.Sleep(time.Until(began.Add(failSlowly))) }
 
 // settleUpdate notes that this server runs on its database, and deletes the
 // one from before an update when its time is over.
-func settleUpdate(dataDir string) {
-	if err := dbupdate.Settle(dataDir, time.Now()); err != nil {
-		log.Printf("WARN: the database from before the update in %s: %v", updater.BeforeUpdateDir(dataDir), err)
+func settleUpdate(files dbupdate.Files) {
+	if err := files.Settle(time.Now()); err != nil {
+		log.Printf("WARN: the databases kept from before an update or a rollback: %v", err)
 	}
 }
 
 // keepSettled settles a start that is none of an update at once, and looks
 // every few hours whether the kept database's time is over. After the first
 // start of an update the timer of finish settles it.
-func (s *firstStart) keepSettled(ctx context.Context, dataDir string) {
+func (s *firstStart) keepSettled(ctx context.Context, files dbupdate.Files) {
 	if s == nil {
-		settleUpdate(dataDir)
+		settleUpdate(files)
 	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(6 * time.Hour):
-			settleUpdate(dataDir)
+			settleUpdate(files)
 		}
 	}
 }

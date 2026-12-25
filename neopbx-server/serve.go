@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/dbupdate"
 	"github.com/neodeskapp/neopbx/neopbx-server/discord"
 	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
@@ -245,7 +246,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// it is through (docs/updates.md)
 	signals := make(chan os.Signal, 1)
 	defer signal.Stop(signals)
-	first, err := beginFirstStart(ctx, cfg, exe, startup.Pending, signals)
+	first, err := beginFirstStart(ctx, cfg, exe, signals)
 	if err != nil {
 		log.Printf("FATAL: %v", err)
 		return exitFailed
@@ -660,7 +661,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		return exitFailed
 	}
 	up = true
-	go first.keepSettled(ctx, cfg.DataDir)
+	go first.keepSettled(ctx, dbupdate.FilesOf(sqliteFile(cfg), cfg.DataDir))
 	registry.Start(ctx)
 	siteSrv.listenQUIC(ctx, cfg, certManager)
 

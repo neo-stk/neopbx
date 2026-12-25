@@ -1,6 +1,11 @@
 ## [Unreleased]
 
 ### Fixed
+- Native install: a `rollback` to a version that cannot open the database changes nothing any more. It says so before it
+  stops the server and names the way back with the older database. Until now the older server stayed down, and going
+  forward again replaced the kept database with one the older version refuses. `rollback --with-database` also works
+  right after such a rollback. When the version before does not come up, the newer one runs again with all its data,
+  and after a power cut in the middle `rollback --undo` takes the newest database back (#3101).
 - The tray menu of the desktop app on Linux shows its shortcut and its checkbox beside their own entries only (#3117).
 - Settings of the desktop app says when NeoPBX writes no log on this computer, why, and what to do about it (#3096).
 - The desktop and phone apps, the web caller and the console load what they could not load once the server answers
