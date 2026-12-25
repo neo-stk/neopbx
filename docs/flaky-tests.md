@@ -72,6 +72,10 @@ the step that failed.
 
 ## Patterns seen so far
 
+- Two browser specs change the same thing on one server at the same time: a mailbox, a number,
+  the lookup providers (#3108, #3127, #3129, #3116). Playwright runs the files side by side. Put
+  the tests into one file with `mode: 'serial'`, or let them wait for each other with `alone`
+  (`web-ui/e2e/alone.ts`), also when one of them only counts what the other adds.
 - A click on a button that closes its own window can end the page before Playwright's click
   returns. Accept that error only when the page is closed (#734, #777).
 - A reload right after a request was sent can cancel it. Wait for the answer (#772).
