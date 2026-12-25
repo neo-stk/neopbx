@@ -185,6 +185,14 @@ func init() {
 			Name: "save-person", Method: "PUT", Path: "/api/doors/{ext201}", Roles: contract.Roles("owner"), Headers: bearer, NoCookies: true,
 			Body: map[string]any{"code": "99"},
 		},
+		contract.Case{
+			Name: "camera-certificate-without-step-up", Method: "POST", Path: "/api/doors/{ext212}/camera-certificate", Roles: notOwner,
+			Body: map[string]any{"camera_url": "https://camera.example.com/snap.jpg"},
+		},
+		contract.Case{
+			Name: "camera-certificate-without-tls", Method: "POST", Path: "/api/doors/{ext212}/camera-certificate", Roles: contract.Roles("owner"), Headers: bearer, NoCookies: true,
+			Body: map[string]any{"camera_url": "http://192.168.1.20/snap.jpg"},
+		},
 		contract.Case{Name: "remove", Method: "DELETE", Path: "/api/doors/{ext212}", Roles: contract.Roles("owner"), Headers: bearer, NoCookies: true},
 		doorRevoke,
 		contract.Case{Name: "open-no-call", Method: "POST", Path: "/api/calls/0123456789abcdef/door/open"},

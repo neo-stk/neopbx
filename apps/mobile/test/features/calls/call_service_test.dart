@@ -592,6 +592,9 @@ class _FakeApiCaller implements ApiCaller {
   /// What POST /api/emergency/check says, by dialled string; null fails it.
   Map<String, String?>? emergencyCheck = <String, String?>{};
 
+  /// What it calls an extension; null for a server that does not say.
+  Set<String>? extensions = <String>{};
+
   /// Holds POST /api/emergency/check this long, as a slow server does.
   Duration emergencyCheckDelay = Duration.zero;
 
@@ -611,7 +614,12 @@ class _FakeApiCaller implements ApiCaller {
       final check = emergencyCheck;
       if (check == null) throw const ApiException(ApiFailure.network, message: 'down');
       final n = check[(body! as Map<String, Object?>)['number']];
-      return <String, Object?>{'emergency': n != null, 'number': n};
+      return <String, Object?>{
+        'emergency': n != null,
+        'number': n,
+        // Left out by a server before #2692
+        if (extensions case final known?) 'extension': known.contains((body as Map<String, Object?>)['number']),
+      };
     }
 
     if (method == 'POST' && path == '/api/webcaller/credentials') {
@@ -1590,6 +1598,7 @@ void main() {
       await service.call('202');
       await _pumpMicrotasks();
       final ordinary = uas['fernhill']!.sessions.last;
+      expect(telecom.calls.values.last.handleType, tc.TelecomHandleType.phoneNumber);
       telecom.simulateSystemEnd(telecom.calls.keys.last, reason: tc.TelecomEndReason.failed);
       await _pumpMicrotasks();
       expect(ordinary.hungUp, isTrue);
@@ -2222,6 +2231,62 @@ void main() {
       expect(opened, ['15', '18', '115']);
     });
 
+    // The call system of the phone [phoneIn] made last
+    late tc.FakeTelecom abroadTelecom;
+
+    /// A phone in [iso] with a dialer, signed in to the systems of [servers].
+    Future<(MobileCallService, FakePhoneDialer, Map<String, _FakeSipUa>, List<CallNotice>)> phoneIn(
+      String? iso,
+      Map<String, _FakeApiCaller> servers, {
+      bool android = true,
+    }) async {
+      final localTelecom = abroadTelecom = tc.FakeTelecom();
+      final localUas = <String, _FakeSipUa>{};
+      final localNotices = <CallNotice>[];
+      final localDialer = FakePhoneDialer(countryIsoValue: iso);
+      final phone = MobileCallService(
+        telecom: localTelecom,
+        permissions: permissions,
+        phoneDialer: localDialer,
+        connectivity: connectivity,
+        tonePlayer: tones,
+        refusesEmergencyNumbers: android,
+        engineBuilder: (systemId, config) => ce.CallEngine(
+          ce.CallEngineConfig(
+            socketBase: config.socketBase,
+            credentialProvider: config.credentialProvider,
+            iceServerProvider: config.iceServerProvider,
+            connectivityMonitor: config.connectivityMonitor,
+            audioRouteController: config.audioRouteController,
+            noiseSuppressionController: config.noiseSuppressionController,
+            mergeDelegate: config.mergeDelegate,
+            mediaEngine: media,
+            userAgentFactory: (uaCfg) {
+              final ua = _FakeSipUa(uaCfg);
+              localUas[systemId] = ua;
+              return ua;
+            },
+            clock: config.clock,
+            statisticsInterval: const Duration(hours: 1),
+          ),
+        ),
+      );
+      final sub = phone.notices.listen(localNotices.add);
+      addTearDown(() async {
+        await sub.cancel();
+        await phone.dispose();
+        await localTelecom.dispose();
+      });
+      final systems = [for (final id in servers.keys) _system(id, host: '$id.example.net')];
+      await phone.syncSystems(
+        systems,
+        activeSystemId: servers.keys.first,
+        connectionFor: (system) async => _conn(systems.firstWhere((s) => s.id == system), servers[system]!),
+      );
+      await _pumpMicrotasks();
+      return (phone, localDialer, localUas, localNotices);
+    }
+
     // A phone hands only its own country's emergency numbers to its dialer;
     // another country's go to the phone system, which routes them by its
     // own plan. Without the server's list every country's count (P90), so
@@ -2245,55 +2310,12 @@ void main() {
       ('a German phone on a German server, 11##2', 'DE', const ['110', '112'], '11##2', 'refused'),
     ]) {
       test('emergency numbers on a phone abroad: $label is $outcome (P83, P90)', () async {
-        final localTelecom = tc.FakeTelecom();
-        final localUas = <String, _FakeSipUa>{};
-        final localNotices = <CallNotice>[];
-        final localDialer = FakePhoneDialer(countryIsoValue: phoneIso);
-        final phone = MobileCallService(
-          telecom: localTelecom,
-          permissions: permissions,
-          phoneDialer: localDialer,
-          connectivity: connectivity,
-          tonePlayer: tones,
-          engineBuilder: (systemId, config) => ce.CallEngine(
-            ce.CallEngineConfig(
-              socketBase: config.socketBase,
-              credentialProvider: config.credentialProvider,
-              iceServerProvider: config.iceServerProvider,
-              connectivityMonitor: config.connectivityMonitor,
-              audioRouteController: config.audioRouteController,
-              noiseSuppressionController: config.noiseSuppressionController,
-              mergeDelegate: config.mergeDelegate,
-              mediaEngine: media,
-              userAgentFactory: (uaCfg) {
-                final ua = _FakeSipUa(uaCfg);
-                localUas[systemId] = ua;
-                return ua;
-              },
-              clock: config.clock,
-              statisticsInterval: const Duration(hours: 1),
-            ),
-          ),
-        );
-        final sub = phone.notices.listen(localNotices.add);
-        addTearDown(() async {
-          await sub.cancel();
-          await phone.dispose();
-          await localTelecom.dispose();
+        final (phone, localDialer, localUas, localNotices) = await phoneIn(phoneIso, {
+          'fernhill': _FakeApiCaller()
+            ..emergencyNumbers = serverList ?? const []
+            ..emergencyCountry = identical(serverList, frenchServer) ? 'FR' : 'DE'
+            ..emergencyUnreachable = serverList == null,
         });
-        final s1 = _system('fernhill');
-        await phone.syncSystems(
-          [s1],
-          activeSystemId: 'fernhill',
-          connectionFor: (_) async => _conn(
-            s1,
-            _FakeApiCaller()
-              ..emergencyNumbers = serverList ?? const []
-              ..emergencyCountry = identical(serverList, frenchServer) ? 'FR' : 'DE'
-              ..emergencyUnreachable = serverList == null,
-          ),
-        );
-        await _pumpMicrotasks();
         permissions.microphone = PermissionState.denied;
         permissions.requestMicrophoneResult = PermissionState.denied;
         media.failMicWith = ce.CallEngineErrorCode.microphoneDenied;
@@ -2316,6 +2338,207 @@ void main() {
         }
       });
     }
+
+    // The digits of an extension that are only a help line where the phone is
+    // call the extension (#2692), when its server says it is one. In every
+    // doubt the phone's dialer gets them.
+    const inAustria = <String>['112', '133', '142'];
+    for (final (label, dialled, server, second, called) in [
+      (
+        'an extension',
+        '142',
+        _FakeApiCaller()
+          ..extensions = {'142'}
+          ..phonebookNames = {'142': 'Workshop'},
+        null,
+        true,
+      ),
+      ('no extension', '142', _FakeApiCaller(), null, false),
+      ('a server that does not know the question', '142', _FakeApiCaller()..extensions = null, null, false),
+      ('a server that does not answer', '142', _FakeApiCaller()..emergencyCheck = null, null, false),
+      (
+        'an emergency number at the server',
+        '142',
+        _FakeApiCaller()
+          ..extensions = {'142'}
+          ..emergencyCheck = {'142': '142'},
+        null,
+        false,
+      ),
+      (
+        'an emergency number on the server\'s list',
+        '142',
+        _FakeApiCaller()
+          ..extensions = {'142'}
+          ..emergencyNumbers = inAustria,
+        null,
+        false,
+      ),
+      (
+        'an emergency number at another system of the person',
+        '142',
+        _FakeApiCaller()..extensions = {'142'},
+        _FakeApiCaller()..emergencyNumbers = inAustria,
+        false,
+      ),
+      ('the ambulance', '144', _FakeApiCaller()..extensions = {'144'}, null, false),
+      ('the send key after it', '142#', _FakeApiCaller()..extensions = {'142', '142#'}, null, false),
+      ('an outside line before it', '0142', _FakeApiCaller()..extensions = {'142', '0142'}, null, false),
+    ]) {
+      test('a phone in Austria dials $dialled, $label: ${called ? 'the extension' : 'the phone\'s dialer'}', () async {
+        final (phone, localDialer, localUas, localNotices) = await phoneIn('AT', {
+          'fernhill': server,
+          'branch': ?second,
+        });
+        await phone.call(dialled);
+        await _pumpMicrotasks();
+        expect(localUas['fernhill']!.dialedTargets, called ? [dialled] : isEmpty);
+        expect(localDialer.openedNumbers, called ? isEmpty : [dialled.replaceAll(RegExp(r'^0|#$'), '')]);
+        if (!called) return;
+        // Android may count the digits as an emergency number where the phone
+        // is: its call system gets an address, which stays once the extension
+        // has a name and after the answer
+        final session = localUas['fernhill']!.sessions.last;
+        final listed = abroadTelecom.calls.values.last;
+        for (final step in [() async {}, session.simulateRemoteAnswer]) {
+          await step();
+          await _pumpMicrotasks();
+          expect(listed.displayName, 'Workshop');
+          expect(listed.handle, '142@fernhill.example.net');
+          expect(listed.handleType, tc.TelecomHandleType.generic);
+        }
+        expect(phone.current?.phase, CallPhase.active);
+        session.simulateRemoteEnd();
+        await _pumpMicrotasks();
+        // One it refuses all the same goes on
+        await phone.call(dialled);
+        await _pumpMicrotasks();
+        final refused = localUas['fernhill']!.sessions.last;
+        abroadTelecom.simulateSystemEnd(abroadTelecom.calls.keys.last, reason: tc.TelecomEndReason.failed);
+        await _pumpMicrotasks();
+        expect(refused.hungUp, isFalse);
+        await refused.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        expect(phone.current?.phase, CallPhase.active);
+        refused.simulateRemoteEnd();
+        await _pumpMicrotasks();
+        // Else it is an ordinary call: refused without the microphone
+        permissions.microphone = PermissionState.denied;
+        permissions.requestMicrophoneResult = PermissionState.denied;
+        await phone.call(dialled);
+        await _pumpMicrotasks();
+        expect(localUas['fernhill']!.dialedTargets, [dialled, dialled]);
+        expect(localNotices.map((n) => n.kind), [CallNoticeKind.microphoneDenied]);
+      });
+    }
+
+    // Police, fire, ambulance and rescue of every country a server can be in,
+    // and 110, 112 and 911 everywhere: the dialer gets them in their country,
+    // whatever the server calls an extension, and on a phone abroad whose
+    // server gave no list they stay emergency numbers (#2692, P90).
+    test('no extension comes before a number that calls out help, at home or abroad', () async {
+      final all = <String>{};
+      for (final iso in EmergencyNumbers.serverCountries) {
+        final help = EmergencyNumbers.byCountry[iso]!.difference(EmergencyNumbers.helpLines[iso] ?? const {})
+          ..addAll(EmergencyNumbers.universal);
+        all.addAll(help);
+        final (phone, localDialer, localUas, _) = await phoneIn(iso, {'fernhill': _FakeApiCaller()..extensions = help});
+        for (final n in help) {
+          await phone.call(n);
+        }
+        await _pumpMicrotasks();
+        expect(localDialer.openedNumbers, help.toList(), reason: iso);
+        expect(localUas['fernhill']!.dialedTargets, isEmpty, reason: iso);
+      }
+      for (final iso in <String?>[null, 'DE', 'JP', ...EmergencyNumbers.serverCountries]) {
+        final (phone, _, _, _) = await phoneIn(iso, {
+          'fernhill': _FakeApiCaller()
+            ..extensions = all
+            ..emergencyUnreachable = true,
+        });
+        for (final n in all) {
+          expect(await phone.emergencyNumberOf(n), n, reason: 'a phone in $iso');
+        }
+      }
+    });
+
+    // Android alone refuses an emergency number from an app
+    test('a call to such an extension is a number for the call system of an iPhone', () async {
+      final (phone, _, _, _) = await phoneIn('AT', {
+        'fernhill': _FakeApiCaller()..extensions = {'142'},
+      }, android: false);
+      await phone.call('142');
+      await _pumpMicrotasks();
+      expect(abroadTelecom.calls.values.last.handle, '142');
+      expect(abroadTelecom.calls.values.last.handleType, tc.TelecomHandleType.phoneNumber);
+    });
+
+    test('an address from the phone\'s call list is its number, on the phone system it names', () async {
+      final (phone, localDialer, localUas, _) = await phoneIn('AT', {
+        'fernhill': _FakeApiCaller()..extensions = {'142'},
+        'branch': _FakeApiCaller()..extensions = {'143'},
+      });
+      Future<void> again(String id, String handle) async {
+        abroadTelecom.simulateSystemOutgoingCall(callId: id, handle: handle);
+        await _pumpMicrotasks();
+      }
+
+      await again('c1', '143@branch.example.net');
+      expect(localUas['branch']!.dialedTargets, ['143']);
+      expect(localUas['fernhill']!.dialedTargets, isEmpty);
+      localUas['branch']!.sessions.last.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      // A phone system that is gone: the number, as if it was dialled now
+      await again('c2', '142@old.example');
+      expect(localUas['fernhill']!.dialedTargets, ['142']);
+      localUas['fernhill']!.sessions.last.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      await again('c3', '144@old.example');
+      expect(localDialer.openedNumbers, ['144']);
+    });
+
+    // The phone may be wrong about its country, so an extension wins over no
+    // number that calls out help in any country the app knows (#2692): Belgium's
+    // help line 104 is an ambulance elsewhere.
+    test('an extension wins over these help lines only, in every country', () async {
+      final won = <String>{};
+      for (final MapEntry(key: iso, value: numbers) in EmergencyNumbers.byCountry.entries) {
+        final (phone, localDialer, localUas, _) = await phoneIn(iso, {
+          'fernhill': _FakeApiCaller()..extensions = numbers,
+        });
+        for (final n in numbers) {
+          final before = localDialer.openedNumbers.length;
+          await phone.call(n);
+          await _pumpMicrotasks();
+          if (localDialer.openedNumbers.length > before) {
+            expect(localDialer.openedNumbers.last, n, reason: iso);
+            continue;
+          }
+          expect(localUas['fernhill']!.dialedTargets.last, n, reason: iso);
+          won.add(n);
+          localUas['fernhill']!.sessions.last.simulateRemoteEnd();
+          await _pumpMicrotasks();
+        }
+      }
+      expect(won, {'141', '142', '143', '145', '147', '106', '1712', '1813', '116000', '116117', '988'});
+    });
+
+    // Without the server's list, an office's extensions are no emergency calls
+    // because Belgium has a help line there; in Belgium they are.
+    test('a help line of another country is no emergency number without the server\'s list', () async {
+      for (final (iso, emergency) in [('DE', false), (null, false), ('BE', true)]) {
+        final (phone, _, _, _) = await phoneIn(iso, {'fernhill': _FakeApiCaller()..emergencyUnreachable = true});
+        for (final n in ['102', '103', '104', '106', '107', '108']) {
+          expect(await phone.emergencyNumberOf(n), emergency ? n : isNull, reason: 'a phone in $iso');
+        }
+        // Belgium's ambulance and police, and Germany's
+        for (final n in ['100', '101', '110']) {
+          expect(await phone.emergencyNumberOf(n), n, reason: 'a phone in $iso');
+        }
+        // In any other form it is none of the office's extensions
+        expect(await phone.emergencyNumberOf('+32 104'), '104', reason: 'a phone in $iso');
+      }
+    });
 
     // Two phone systems, the list of one refused (403): the other's list
     // says nothing about the country of the first, so every country's

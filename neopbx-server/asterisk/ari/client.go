@@ -145,6 +145,8 @@ type Client struct {
 	// eventsUp is true while the event connection is up and its events
 	// reach the client.
 	eventsUp atomic.Bool
+	// dialFor is how long a dial of the event connection may take.
+	dialFor time.Duration
 	// starting holds, per channel Originate made and has not dialled yet,
 	// a channel that closes when the channel's StasisStart arrives.
 	startMu  sync.Mutex
@@ -201,6 +203,8 @@ func New(cfg Config) (*Client, error) {
 		clock:  cfg.Clock,
 		events: make(chan asterisk.Event, cfg.EventBuffer),
 		kick:   make(chan struct{}, 1),
+
+		dialFor: 10 * time.Second,
 	}, nil
 }
 
@@ -236,8 +240,15 @@ func (c *Client) Run(ctx context.Context) error {
 	// failingSince is when the dials began to fail, and logged when that
 	// was last logged
 	var failingSince, logged time.Time
+	// stood: Asterisk stood still for a dial since the last connection, so the
+	// next one may bring no events (hearsNothing). hurried: one was replaced for
+	// that at once, and none has brought an event since. A machine that is only
+	// slow is not hurried again until then
+	stood, hurried := false, false
 	for {
+		dialled := c.clock.Now()
 		conn, err := c.dial(ctx)
+		stood = stood || errors.Is(err, context.DeadlineExceeded) || c.clock.Now().Sub(dialled) >= stoodStill
 		if ctx.Err() != nil {
 			if conn != nil {
 				conn.CloseNow()
@@ -276,7 +287,12 @@ func (c *Client) Run(ctx context.Context) error {
 			conn.CloseNow()
 			return nil
 		}
-		err = c.read(ctx, conn, subscribed)
+		soon := stood && !hurried
+		stood = false
+		heard, err := c.read(ctx, conn, subscribed, soon)
+		if heard {
+			hurried = false
+		}
 		c.eventsUp.Store(false)
 		conn.CloseNow()
 		if ctx.Err() != nil {
@@ -307,6 +323,16 @@ func (c *Client) Run(ctx context.Context) error {
 				return nil
 			}
 			continue
+		}
+		if errors.Is(err, errDeaf) {
+			// Asterisk is there: a pause that grew while it was not is over
+			pause = min(pause, ConnectPauseMax)
+			if soon && !heard {
+				// A call between devices waits some five seconds for the server
+				// (astconf.ServerWaitTries): hardly a pause on top, once
+				hurried = true
+				pause = min(pause, replacePause)
+			}
 		}
 		if !c.sleep(ctx, pause) {
 			return nil
@@ -378,7 +404,7 @@ func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 	u.RawQuery = url.Values{"app": {c.cfg.App + "," + c.cfg.App + holderSuffix}, "subscribeAll": {"false"}}.Encode()
 	h := http.Header{}
 	h.Set("Authorization", basicAuth(c.cfg.Username, c.cfg.Password))
-	dctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	dctx, cancel := context.WithTimeout(ctx, c.dialFor)
 	defer cancel()
 	conn, resp, err := websocket.Dial(dctx, u.String(), &websocket.DialOptions{HTTPClient: c.http, HTTPHeader: h})
 	if err != nil {
@@ -479,12 +505,26 @@ func (c *Client) Resubscribe() {
 }
 
 // The client asks Asterisk for hearEvent (hearsNothing) hearFirst
-// after it connected and then every hearEvery, and waits hearWait for it.
+// after it connected and then every hearEvery, and waits hearWait for it. Right
+// after Asterisk stood still it waits hearSoon until the first one came: that is
+// when a connection is deaf, and Asterisk refuses calls between devices after some
+// five seconds without the server.
 const (
 	hearEvery = 5 * time.Second
 	hearFirst = 500 * time.Millisecond
 	hearWait  = 2 * time.Second
+	hearSoon  = 500 * time.Millisecond
 )
+
+// replacePause is between the end of a connection without events and the next dial
+// after Asterisk stood still. Asterisk switches an application off by its name as a
+// connection ends: one that registers before that would be without events too
+// (#2841).
+const replacePause = 100 * time.Millisecond
+
+// stoodStill is how long a dial takes when Asterisk stood still; else it takes
+// milliseconds.
+const stoodStill = time.Second
 
 // hearEvent is the name of that event, which nothing else uses.
 const hearEvent = "neopbx-hears"
@@ -496,6 +536,8 @@ var errDeaf = errors.New("ari: Asterisk no longer sends events on this connectio
 type hearing struct {
 	// heard gets one for an event the client asked for.
 	heard chan struct{}
+	// once is set when the first of them came.
+	once atomic.Bool
 	// waitsSince is how long after start the reader began to wait for the
 	// next message; 0 while it handles one. Against start, so that a step of
 	// the machine's clock changes no wait.
@@ -536,8 +578,12 @@ func (h *hearing) note(data []byte) bool {
 // is there (#2841) but for an event, and looks whether it comes. The connection
 // is deaf when two in a row do not come while nothing else does either: events
 // that wait their turn behind others are late, not lost.
-func (c *Client) hearsNothing(ctx context.Context, h *hearing) bool {
-	pause, missed := hearFirst, 0
+// With soon it does not wait long for the first one.
+func (c *Client) hearsNothing(ctx context.Context, h *hearing, soon bool) bool {
+	pause, wait, missed := hearFirst, hearWait, 0
+	if soon {
+		wait = hearSoon
+	}
 	for {
 		if !c.sleep(ctx, pause) {
 			return false
@@ -552,10 +598,13 @@ func (c *Client) hearsNothing(ctx context.Context, h *hearing) bool {
 		case errors.Is(err, asterisk.ErrNotFound):
 			return true
 		case err != nil:
-			// Asterisk does not answer: the ping looks after that
+			// Asterisk does not answer: the ping looks after that. Later on
+			// the connection is no new one any more
+			wait = hearWait
 			continue
-		case c.hears(ctx, h):
-			missed = 0
+		case c.hears(ctx, h, wait):
+			h.once.Store(true)
+			missed, wait = 0, hearWait
 			continue
 		}
 		if missed++; missed == 2 {
@@ -566,11 +615,11 @@ func (c *Client) hearsNothing(ctx context.Context, h *hearing) bool {
 }
 
 // hears waits for the event; a late one to an earlier request counts too. It
-// reports false when the reader waited hearWait for a message and none came, and
+// reports false when the reader waited that long for a message and none came, and
 // when ctx ended.
-func (c *Client) hears(ctx context.Context, h *hearing) bool {
+func (c *Client) hears(ctx context.Context, h *hearing, wait time.Duration) bool {
 	asked := c.clock.Now()
-	for left := hearWait; left > 0; {
+	for left := wait; left > 0; {
 		t := c.clock.NewTimer(left)
 		select {
 		case <-h.heard:
@@ -581,7 +630,7 @@ func (c *Client) hears(ctx context.Context, h *hearing) bool {
 			return false
 		case <-t.C():
 		}
-		left = hearWait
+		left = wait
 		if since := h.waitsSince.Load(); since != 0 {
 			quiet := h.start.Add(time.Duration(since))
 			if quiet.Before(asked) {
@@ -616,8 +665,10 @@ func noEventSource(err error) bool {
 // read reads events until the connection breaks or ctx ends. A ping
 // that gets no answer within PingInterval breaks the connection. When ctx
 // ends the client closes with a close frame (status 1000), so Asterisk
-// sees the application leave normally and not a socket that broke.
-func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool) error {
+// sees the application leave normally and not a socket that broke. heard says
+// that an event the client asked for came; with soon it waits only a moment for
+// the first one (hearsNothing).
+func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed, soon bool) (heard bool, err error) {
 	rctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	closed := make(chan struct{})
@@ -664,7 +715,7 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		if c.hearsNothing(rctx, h) {
+		if c.hearsNothing(rctx, h, soon) {
 			deaf.Store(true)
 			conn.CloseNow()
 		}
@@ -680,9 +731,9 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool
 		h.waitsSince.Store(0)
 		if err != nil {
 			if deaf.Load() {
-				return errDeaf
+				return h.once.Load(), errDeaf
 			}
-			return err
+			return h.once.Load(), err
 		}
 		if typ != websocket.MessageText {
 			continue
@@ -702,11 +753,11 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool
 			c.started(st.Channel.ID)
 		}
 		if !c.emit(rctx, ev) {
-			return rctx.Err()
+			return h.once.Load(), rctx.Err()
 		}
 		if _, ok := ev.(asterisk.ApplicationReplaced); ok {
 			// Asterisk sends this connection nothing more.
-			return ErrReplaced
+			return h.once.Load(), ErrReplaced
 		}
 	}
 }

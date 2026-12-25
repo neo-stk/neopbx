@@ -94,6 +94,7 @@
     "json": {
      "data": {
       "error": "",
+      "failed_recipients": [],
       "finished_at": "<time>",
       "id": "<id>",
       "kind": "manual",
@@ -135,6 +136,7 @@
     "json": {
      "data": {
       "error": "",
+      "failed_recipients": [],
       "finished_at": "<time>",
       "id": "<id>",
       "kind": "manual",

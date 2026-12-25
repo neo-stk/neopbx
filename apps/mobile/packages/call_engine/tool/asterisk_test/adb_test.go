@@ -1,6 +1,13 @@
 package main
 
-import "testing"
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
 
 func TestParseCommunicationDevice(t *testing.T) {
 	dump := `
@@ -62,5 +69,62 @@ func TestFindUINode(t *testing.T) {
 	}
 	if _, _, ok := findUINode(xml, "Hang up"); ok {
 		t.Fatal("found a label that is not there")
+	}
+}
+
+// A screen dump that hangs does not keep the call from being answered: the
+// button is tapped where it was before, and only on the call screen (#3163).
+func TestTapLabelSurvivesAHungDump(t *testing.T) {
+	dir := t.TempDir()
+	// Stands in for adb: "screen" is what uiautomator reads and missing while
+	// it hangs, "focus" the window with the focus.
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("adb", `#!/bin/sh
+cd "$(dirname "$0")"
+case "$*" in
+*uiautomator*) [ -f screen ] || exit 137; cat screen ;;
+*mCurrentFocus*) cat focus ;;
+*"input tap"*) echo "$*" >>taps ;;
+esac
+`)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	const answer = `<node text="Answer" bounds="[600,2000][800,2200]"/>`
+	tap := func(limit time.Duration) (string, error) {
+		t.Helper()
+		_ = os.Remove(filepath.Join(dir, "taps"))
+		ctx, cancel := context.WithTimeout(context.Background(), limit)
+		defer cancel()
+		err := tapLabel(ctx, "Answer", false)
+		taps, _ := os.ReadFile(filepath.Join(dir, "taps"))
+		return strings.TrimSpace(string(taps)), err
+	}
+	tappedAt.Clear()
+	t.Cleanup(tappedAt.Clear)
+
+	write("focus", "mCurrentFocus=Window{1 u0 "+callScreen+"}")
+	if taps, err := tap(1500 * time.Millisecond); err == nil || taps != "" {
+		t.Fatalf("nothing read, and no place known: tapped %q, %v", taps, err)
+	}
+	write("screen", answer)
+	if taps, err := tap(10 * time.Second); err != nil || taps != "shell input tap 700 2100" {
+		t.Fatalf("a screen that is read: tapped %q, %v", taps, err)
+	}
+	_ = os.Remove(filepath.Join(dir, "screen"))
+	if taps, err := tap(10 * time.Second); err != nil || taps != "shell input tap 700 2100" {
+		t.Fatalf("a hung dump on the call screen: tapped %q, %v", taps, err)
+	}
+	write("focus", "mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}")
+	if taps, err := tap(1500 * time.Millisecond); err == nil || taps != "" {
+		t.Fatalf("no call screen: tapped %q, %v", taps, err)
+	}
+	write("focus", "mCurrentFocus=Window{1 u0 "+callScreen+"}")
+	write("screen", `<node text="Decline" bounds="[0,0][10,10]"/>`)
+	if taps, err := tap(1500 * time.Millisecond); err == nil || taps != "" {
+		t.Fatalf("a screen without the button: tapped %q, %v", taps, err)
 	}
 }

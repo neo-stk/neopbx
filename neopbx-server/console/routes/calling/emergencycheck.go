@@ -1,6 +1,7 @@
 package calling
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -27,6 +28,10 @@ type emergencyCheckAnswer struct {
 	Emergency bool `json:"emergency"`
 	// Number is the emergency number the call goes to, null for none.
 	Number *string `json:"number"`
+	// Extension says the string is an extension the person calls with it, and
+	// no emergency call: a phone app abroad then calls it instead of a help
+	// line of the country it is in (#2692).
+	Extension bool `json:"extension"`
 }
 
 func (h *handlers) registerEmergencyCheck() {
@@ -103,6 +108,12 @@ func (h *handlers) checkEmergency(w http.ResponseWriter, r *http.Request) {
 	if len(in.Number) <= emergencyCheckLength {
 		if n, ok := routing.EmergencyNumber(in.Number, department, dev); ok {
 			out.Emergency, out.Number = true, &n
+		} else if to, err := dir.ResolveNumber(ctx, in.Number); err == nil && to.Kind == engine.DestinationExtension && found {
+			// Another company's extension is none, as for the call itself
+			out.Extension = routing.Reaches(department, engine.Ref{Kind: to.Kind, ID: to.ID})
+		} else if err != nil && !errors.Is(err, engine.ErrUnknown) {
+			routeutil.Internal(w, r, "number", err)
+			return
 		}
 	}
 	kit.OK(w, r, out)

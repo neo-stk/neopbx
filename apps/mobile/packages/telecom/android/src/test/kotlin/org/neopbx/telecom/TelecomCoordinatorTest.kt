@@ -21,6 +21,7 @@ internal class FakeTelecomPort : TelecomPlatformPort {
     val incomingCalls = mutableListOf<String>()
     val outgoingCalls = mutableListOf<String>()
     val updatedNames = mutableMapOf<String, String?>()
+    val updatedHandles = mutableMapOf<String, String?>()
     val dialingCalls = mutableListOf<String>()
     val activeCalls = mutableListOf<String>()
     val heldStates = mutableMapOf<String, Boolean>()
@@ -77,6 +78,7 @@ internal class FakeTelecomPort : TelecomPlatformPort {
         supportsHolding: Boolean?,
     ) {
         updatedNames[callId] = displayName
+        updatedHandles[callId] = handle
     }
 
     override fun markConnectionDialing(callId: String) {
@@ -104,6 +106,7 @@ internal class FakeNotificationPort : NotificationPort {
     var channelsEnsured = 0
     val incomingNotifications = mutableMapOf<String, String>()
     val ongoingNotifications = mutableMapOf<String, String>()
+    val ongoingHandles = mutableMapOf<String, String>()
     val pictures = mutableMapOf<String, ByteArray?>()
     var activeForegroundCallId: String? = null
     val cancelledNotifications = mutableListOf<String>()
@@ -136,6 +139,7 @@ internal class FakeNotificationPort : NotificationPort {
     ) {
         incomingNotifications.remove(callId)
         ongoingNotifications[callId] = callerName
+        ongoingHandles[callId] = handle
         pictures[callId] = picture
         activeForegroundCallId = callId
     }
@@ -670,6 +674,28 @@ class TelecomCoordinatorTest {
         h.coordinator.onShowIncomingCallUi("c2")
         assertNull(h.notificationPort.incomingNotifications["c2"])
         assertEquals("Klara Hoffmann", h.notificationPort.ongoingNotifications["c2"])
+    }
+
+    /** An extension with the digits of a help line is a call to 142@<server> for Android. */
+    @Test
+    fun anAddressStaysOnTheConnectionAndTheNumberIsShown() {
+        val h = createHarness()
+        h.coordinator.startOutgoingCall(
+            WireOutgoingCallRequest("a1", "142@pbx.fernhill.example", WireHandleType.GENERIC, null, false, null),
+        )
+        h.coordinator.reportCallConnected("a1")
+        assertEquals("142", h.notificationPort.ongoingNotifications["a1"])
+        assertEquals("142", h.notificationPort.ongoingHandles["a1"])
+        h.coordinator.updateCall(WireCallUpdate("a1", displayName = "Workshop"))
+        assertEquals("Workshop", h.notificationPort.ongoingNotifications["a1"])
+        assertEquals("142", h.notificationPort.ongoingHandles["a1"])
+        assertEquals("142@pbx.fernhill.example", h.telecomPort.updatedHandles["a1"])
+
+        // An address that is no number is shown whole
+        h.coordinator.startOutgoingCall(
+            WireOutgoingCallRequest("a2", "lea@fernhill.example", WireHandleType.GENERIC, null, false, null),
+        )
+        assertEquals("lea@fernhill.example", h.notificationPort.ongoingNotifications["a2"])
     }
 
     @Test
