@@ -185,8 +185,10 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		choice = TrunkChoice{TrunkID: line, Number: number, E164: number, Emergency: true}
 	}
 	choice.Second = second
-	// Refused with its location, it goes out again without it
-	choice.Location = c.locationOn(line, o.forDevice)
+	if hop != nil && e.legWithLocation(hop) {
+		// Refused with its location, it goes out again without it
+		choice.Location = c.locationOn(line, o.forDevice)
+	}
 	if inRoute && (other == "first" || other == "second" && e.hasSecond(line)) {
 		next := choice
 		next.Second = other == "second"
@@ -229,6 +231,9 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	if !ends.IsZero() {
 		o.ends = ends
 		c.After("outbound", max(0, ends.Sub(e.now())))
+	}
+	if choice.Location != "" {
+		c.After(locationTimer, locationSilence)
 	}
 	if len(doubtful) > 0 {
 		o.doubtful, o.holdUntil = doubtful, e.now().Add(emergencyPairWait)
@@ -366,22 +371,36 @@ func trunkOfEndpoint(ep string) string {
 }
 
 // legOnSecond reports whether a line leg rings at its line's second
-// server, from its channel's endpoint.
+// server.
 func (e *Engine) legOnSecond(l *Leg) bool {
+	// The suffix after the line's id: line 2's own endpoint, trk-2, is
+	// no second server
+	return strings.HasSuffix(strings.TrimSuffix(e.legEndpoint(l), LocationSuffix), SecondServerSuffix)
+}
+
+// legWithLocation reports whether a line leg carries the caller's location.
+func (e *Engine) legWithLocation(l *Leg) bool {
+	return strings.HasSuffix(e.legEndpoint(l), LocationSuffix)
+}
+
+// legEndpoint is the endpoint of a line's leg without TrunkEndpointPrefix,
+// from its channel; "" when Asterisk cannot say.
+func (e *Engine) legEndpoint(l *Leg) string {
 	ctx, cancel := e.command()
 	ch, err := e.port.Channel(ctx, l.Channel)
 	cancel()
 	if err != nil {
-		return false
+		return ""
 	}
-	// The suffix after the line's id: line 2's own endpoint, trk-2, is
-	// no second server
 	ep := strings.TrimPrefix(ch.Endpoint(), "PJSIP/")
 	if _, after, ok := strings.Cut(ep, "@"); ok {
 		ep = after
 	}
 	id, ok := strings.CutPrefix(ep, TrunkEndpointPrefix)
-	return ok && strings.HasSuffix(id, SecondServerSuffix)
+	if !ok {
+		return ""
+	}
+	return id
 }
 
 // builtFor is whom an emergency route was built for.

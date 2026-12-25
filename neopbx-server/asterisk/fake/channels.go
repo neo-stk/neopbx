@@ -406,6 +406,14 @@ func (f *Fake) SendDTMF(ctx context.Context, id asterisk.ChannelID, dtmf asteris
 func (f *Fake) Variable(ctx context.Context, id asterisk.ChannelID, name string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if c := f.channels[id]; c != nil && name == "HANGUPCAUSE_KEYS()" && f.checkLocked(ctx, "get channel variable") == nil {
+		// Who answered the call anything, for a channel anywhere in Asterisk:
+		// a phone out of reach did not (Behaviour.Unreachable)
+		if c.behaviour != nil && !c.behaviour.Unreachable {
+			return c.Name, nil
+		}
+		return "", nil
+	}
 	c, err := f.controlLocked(ctx, "get channel variable", id)
 	if err != nil {
 		return "", err

@@ -64,6 +64,9 @@ type OutboundDial struct {
 	plain   *TrunkChoice
 	pass    int
 	limited bool
+	// asked is the leg with the location whose provider is asked for a sign of
+	// life (hearLine).
+	asked *Leg
 	// silent are the hops whose dial Asterisk did not answer. Once no other hop
 	// is left they are dialled once more when it answers, until silentUntil (#3015).
 	silent      []TrunkChoice
@@ -185,6 +188,53 @@ func refusesLocation(l *Leg) bool {
 // causeNotAcceptable is what Asterisk makes of 488: the bearer capability is
 // not available.
 const causeNotAcceptable asterisk.Cause = 58
+
+// locationSilence is how long a provider may stay silent on a call with the
+// location: whoever takes a call says so at once (100 Trying). A silent one, or
+// something between that drops the longer call, gets it again without the
+// location. A provider that said anything has the line's whole time.
+const locationSilence = 4 * time.Second
+
+const locationTimer = "location"
+
+// hearLine asks Asterisk beside the loop whether the provider answered
+// anything at all to the ringing leg with the location, and has the call go
+// out without it if not. While Asterisk cannot say, it asks again.
+func (o *OutboundDial) hearLine(c *Call) {
+	leg := o.leg
+	if leg == nil || leg.Gone || o.choice.Location == "" || leg.State == LegUp || leg.State == LegRinging || o.asked != nil {
+		return
+	}
+	o.asked = leg
+	var heard string
+	c.e.beside(func(ctx context.Context, p asterisk.Port) (err error) {
+		heard, err = p.Variable(ctx, leg.Channel, "HANGUPCAUSE_KEYS()")
+		return err
+	}, func(err error) {
+		o.asked = nil
+		if c.ended || c.app != Application(o) || o.leg != leg || leg.Gone || leg.State == LegUp || leg.State == LegRinging {
+			return
+		}
+		switch {
+		case err != nil:
+			c.After(locationTimer, time.Second)
+		case heard == "" && !c.e.channelUp(leg.Channel):
+			c.Logger().Warn("an emergency call goes out again without its location: nothing came back from the line", "trunk", leg.Trunk)
+			plain := o.choice
+			o.plain = &plain
+			c.Hangup(leg, asterisk.CauseNormal, LegNoAnswer)
+			c.traceLineEnd(leg)
+			c.dirty = true
+			if len(o.lineLegs()) == 0 {
+				o.leg = nil
+				o.tryNext(c)
+			}
+		}
+		if c.dirty {
+			c.save()
+		}
+	})
+}
 
 // locationOn is the location an emergency call of a device carries over a
 // line, "" when the line takes none, nobody knows it, or the call goes to a
@@ -322,6 +372,9 @@ func (o *OutboundDial) tryNext(c *Call) {
 			c.Logger().Info("outside call goes to the line's second server", "trunk", choice.TrunkID)
 		}
 		o.leg = leg
+		if choice.Location != "" {
+			c.After(locationTimer, locationSilence)
+		}
 		if rest > 0 {
 			// Both attempts share the line's time (o.ends)
 			o.limited = o.limited && o.hasNextHop()
@@ -646,6 +699,8 @@ func (o *OutboundDial) Timer(c *Call, name string) {
 		c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
 	case recheckTimer:
 		o.recheck(c)
+	case locationTimer:
+		o.hearLine(c)
 	}
 }
 

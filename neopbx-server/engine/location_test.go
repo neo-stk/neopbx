@@ -167,3 +167,55 @@ func TestAnEmergencyCallWithALocationIsTakenOver(t *testing.T) {
 		h.assertClean()
 	}
 }
+
+// A provider that sends nothing back at all to the call with the location, not
+// even that it tries, gets it without after four seconds; the call does not
+// wait for the end of the line's time (#2696).
+func TestASilentLineGetsTheCallWithoutTheLocation(t *testing.T) {
+	h, withLocation := locationHarness(t)
+	withLocation.SetNumber("112", fake.Behaviour{Unreachable: true})
+	h.a1.Dial("112")
+	h.advance(3 * time.Second)
+	if len(withLocation.Dials()) != 1 || len(h.carrierA.Dials()) != 0 {
+		t.Fatalf("after 3 s: with the location %v, without %v", withLocation.Dials(), h.carrierA.Dials())
+	}
+	h.advance(3 * time.Second)
+	if !h.a1.TalksTo(h.carrierA) || len(h.carrierB.Dials()) != 0 {
+		t.Fatalf("after 6 s: without the location %v, next line %v", h.carrierA.Dials(), h.carrierB.Dials())
+	}
+	h.a1.HangUp()
+	h.assertClean()
+}
+
+// A provider that said it is working on the call keeps it for the line's whole
+// time, however long it takes to ring.
+func TestALineThatWorksOnTheCallIsNotCutShort(t *testing.T) {
+	h, withLocation := locationHarness(t)
+	withLocation.SetNumber("112", fake.Behaviour{RespondAfter: 12 * time.Second, AnswerAfter: time.Second})
+	h.a1.Dial("112")
+	h.advance(14 * time.Second)
+	if !h.a1.TalksTo(withLocation) || len(h.carrierA.Dials()) != 0 {
+		t.Fatalf("with the location %v, without %v", withLocation.Dials(), h.carrierA.Dials())
+	}
+	h.a1.HangUp()
+	h.assertClean()
+}
+
+// An engine that takes the call over goes on asking.
+func TestASilentLineIsLeftAfterATakeover(t *testing.T) {
+	h, withLocation := locationHarness(t)
+	withLocation.SetNumber("112", fake.Behaviour{Unreachable: true})
+	h.a1.Dial("112")
+	h.advance(time.Second)
+	h.stopEngine()
+	h.startEngine()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.settle()
+	h.advance(7 * time.Second)
+	if !h.a1.TalksTo(h.carrierA) || len(h.carrierB.Dials()) != 0 {
+		t.Fatalf("with the location %v, without %v, next line %v", withLocation.Dials(), h.carrierA.Dials(), h.carrierB.Dials())
+	}
+	h.a1.HangUp()
+	h.assertClean()
+}
