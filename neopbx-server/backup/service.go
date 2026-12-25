@@ -648,9 +648,9 @@ func (s *Service) Schedule(ctx context.Context) (Schedule, error) {
 }
 
 // SchedulePassphraseSet reports whether the schedule has a passphrase.
-func (s *Service) SchedulePassphraseSet(ctx context.Context) bool {
+func (s *Service) SchedulePassphraseSet(ctx context.Context) (bool, error) {
 	v, ok, err := s.env.Store.GetConfig(ctx, keySchedulePassphrase)
-	return err == nil && ok && v != ""
+	return ok && v != "", err
 }
 
 // SchedulePassphrase is the schedule's passphrase, "" when it has none.
@@ -761,12 +761,10 @@ func (s *Service) RunScheduled(ctx context.Context) {
 		s.finishSkipped(ctx, &skipped, err)
 		return
 	}
-	passphrase := ""
-	if sealed, ok, err := s.env.Store.GetConfig(ctx, keySchedulePassphrase); err == nil && ok && sealed != "" {
-		if passphrase, err = s.sealer.Open(sealed); err != nil {
-			s.finish(ctx, op, fmt.Errorf("the schedule's passphrase does not open: %w", err))
-			return
-		}
+	passphrase, err := s.SchedulePassphrase(ctx)
+	if err != nil {
+		s.finish(ctx, op, err)
+		return
 	}
 	err = s.runBackup(ctx, op, CreateOptions{Kind: KindScheduled, Passphrase: passphrase, LeaveOut: sch.LeaveOut},
 		sch.TargetIDs, sch.KeepCount, sch.KeepDays)

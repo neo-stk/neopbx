@@ -367,6 +367,50 @@ func TestASchedulePassphraseThatDoesNotOpenIsAnError(t *testing.T) {
 	}
 }
 
+// A scheduled run that cannot read the schedule's passphrase fails and
+// makes no backup.
+func TestAScheduledRunWithoutItsPassphraseReadMakesNoBackup(t *testing.T) {
+	ctx := context.Background()
+	in := newInstall(t, "sqlite")
+	n := &notes{}
+	s := newService(t, in, clock.NewManual(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)), n)
+	pass := testPassphrase
+	if _, err := s.SetSchedule(ctx, Schedule{Frequency: Daily, Time: "02:30", KeepCount: 2}, &pass); err != nil {
+		t.Fatal(err)
+	}
+	// The settings cannot be read for one statement, the second read: the
+	// first is the schedule itself
+	db, reads, inside := in.env.Store, 0, false
+	rename := func(from, to string) {
+		inside = true
+		defer func() { inside = false }()
+		if _, err := db.Exec(ctx, "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
+			t.Error(err)
+		}
+	}
+	away := false
+	defer db.SetQueryHook(func(_ context.Context, query string) {
+		switch {
+		case inside:
+		case away:
+			rename("server_config_away", "server_config")
+			away = false
+		case strings.Contains(query, "FROM server_config"):
+			if reads++; reads == 2 {
+				rename("server_config", "server_config_away")
+				away = true
+			}
+		}
+	})()
+	s.RunScheduled(ctx)
+	if len(n.ops) != 1 || n.ops[0].State != "failed" {
+		t.Errorf("notifications %+v, want one failed run", n.ops)
+	}
+	if list, err := List(in.cfg().BackupDir); err != nil || len(list) != 0 {
+		t.Errorf("backups %+v %v, want none", list, err)
+	}
+}
+
 // An operation is over only once it is saved: whoever reads that a restore
 // ended and stops the server finds it again at the next start (#2647). The
 // store is slow here because another transaction holds the same setting.
