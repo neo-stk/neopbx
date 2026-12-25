@@ -2,7 +2,9 @@ package security
 
 import (
 	"context"
+	"slices"
 	"strings"
+	"time"
 )
 
 // SecurityEvent is one of Asterisk's security events as the manager
@@ -15,6 +17,52 @@ type SecurityEvent struct {
 	AccountID     string
 	RemoteAddress string
 }
+
+// eventFields are the fields Asterisk writes into each of its security
+// events.
+var eventFields = []string{"EventTV", "Severity", "Service", "EventVersion", "AccountID", "SessionID", "LocalAddress", "RemoteAddress"}
+
+// EventOf is the security event in the fields of a manager event. ok is
+// false when a field every security event has is missing.
+func EventOf(fields map[string]string) (ev SecurityEvent, ok bool) {
+	for _, name := range eventFields {
+		if _, ok := fields[name]; !ok {
+			return SecurityEvent{}, false
+		}
+	}
+	return SecurityEvent{Name: fields["Event"], Service: fields["Service"], AccountID: fields["AccountID"],
+		RemoteAddress: fields["RemoteAddress"]}, true
+}
+
+// HandleManagerEvent counts the security event in the fields of a manager
+// event (HandleSecurityEvent). One of a kind that counts is left out when it
+// is incomplete, and the log says so at most once a minute: an Asterisk that
+// writes other fields must not turn the automatic blocks off unnoticed.
+func (s *Service) HandleManagerEvent(ctx context.Context, fields map[string]string) bool {
+	if ev, ok := EventOf(fields); ok {
+		return s.HandleSecurityEvent(ctx, ev)
+	}
+	name, service := fields["Event"], fields["Service"]
+	if _, counts := sipKinds[name]; !counts && name != "SuccessfulAuth" || service != "" && !strings.EqualFold(service, "PJSIP") {
+		return false
+	}
+	now := s.now()
+	s.mu.Lock()
+	s.incomplete++
+	n, told := s.incomplete, now.Sub(s.incompleteTold) < incompleteLogEvery
+	if !told {
+		s.incomplete, s.incompleteTold = 0, now
+	}
+	s.mu.Unlock()
+	if !told {
+		missing := slices.DeleteFunc(slices.Clone(eventFields), func(f string) bool { _, ok := fields[f]; return ok })
+		s.log.Warn("security: Asterisk's security events lack fields and do not count for the automatic blocks", "event", name, "missing", strings.Join(missing, ", "), "events", n)
+	}
+	return false
+}
+
+// incompleteLogEvery is how often the log says that events are incomplete.
+const incompleteLogEvery = time.Minute
 
 // sipKinds maps the events of PJSIP to what they count as. FailedACL is a
 // request the ACL refused already; ChallengeSent is the first answer to

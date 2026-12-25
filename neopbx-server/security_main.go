@@ -68,8 +68,7 @@ func securityPart(cfg *config.Config, sec *security.Service, ariPassword string,
 					Registered: e["Registered"] == "yes", Dropped: dropped})
 				return
 			}
-			sec.HandleSecurityEvent(ctx, security.SecurityEvent{Name: e.Name(), Service: e["Service"],
-				AccountID: e["AccountID"], RemoteAddress: e["RemoteAddress"]})
+			sec.HandleManagerEvent(ctx, e)
 		})
 	})
 	return part, amiFaxSessions{s: &ami.FaxSessions{C: client}}

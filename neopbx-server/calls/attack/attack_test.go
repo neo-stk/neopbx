@@ -244,8 +244,7 @@ func TestASIPScannerIsBlockedAndARealPhoneKeepsCalling(t *testing.T) {
 	go func() {
 		defer close(watched)
 		client.Run(watchCtx, func(e ami.Event) {
-			sec.HandleSecurityEvent(watchCtx, security.SecurityEvent{Name: e.Name(), Service: e["Service"],
-				AccountID: e["AccountID"], RemoteAddress: e["RemoteAddress"]})
+			sec.HandleManagerEvent(watchCtx, e)
 		})
 	}()
 	if !waitUntil(30*time.Second, client.Connected) {

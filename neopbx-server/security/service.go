@@ -69,6 +69,11 @@ type Service struct {
 	settings atomic.Pointer[Settings]
 	revision atomic.Value // string
 
+	// incomplete are the security events left out since the log said so at
+	// incompleteTold (HandleManagerEvent); guarded by mu.
+	incomplete     int
+	incompleteTold time.Time
+
 	mu       sync.Mutex
 	counters map[counterKey]*attempts
 	known    map[netip.Prefix]time.Time
