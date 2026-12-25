@@ -167,3 +167,63 @@ func TestOneHourlyReportCoversTheHoursTheServerWasAway(t *testing.T) {
 		look("switched on again", 80*time.Hour+31*time.Minute, 80*time.Hour+30*time.Minute)
 	})
 }
+
+// TestASaveDuringAReportKeepsWhereTheNextBegins: somebody saves the schedule
+// while its report is being sent. The save read where that one began, and must
+// not write it back.
+func TestASaveDuringAReportKeepsWhereTheNextBegins(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		now := day.Add(10 * time.Minute)
+		if _, err := db.Exec(ctx, `INSERT INTO accounts (id, username, email, status, created_at, updated_at) VALUES (5, 'clara', 'clara@fernhill.example', 'active', ?, ?)`,
+			store.TimeValue(now), store.TimeValue(now)); err != nil {
+			t.Fatal(err)
+		}
+		s := reports.Schedule{Name: "Hourly", ReportID: "calls_by_direction", Frequency: reports.Hourly, Enabled: true, DepartmentID: 1,
+			Recipients: []reports.Recipient{{AccountID: 5}}, TimeZone: "UTC"}
+		if err := s.Check(); err != nil {
+			t.Fatal(err)
+		}
+		save := func() error {
+			return db.InTx(ctx, func(tx *store.Tx) (err error) {
+				s.ID, err = reports.SaveSchedule(ctx, tx, s, 5, now, time.UTC)
+				return err
+			})
+		}
+		if err := save(); err != nil {
+			t.Fatal(err)
+		}
+		saved := make(chan error, 1)
+		// The report's transaction holds the schedule; the save has read it and
+		// waits, or on SQLite waits to begin
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			if _, err := tx.Exec(ctx, `UPDATE report_schedules SET covered_until = ? WHERE id = ?`, store.TimeValue(day.Add(time.Hour)), s.ID); err != nil {
+				return err
+			}
+			change := s
+			change.Name = "Renamed"
+			go func() {
+				saved <- db.InTx(ctx, func(tx *store.Tx) error {
+					_, err := reports.SaveSchedule(ctx, tx, change, 5, now, time.UTC)
+					return err
+				})
+			}()
+			time.Sleep(500 * time.Millisecond)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-saved; err != nil {
+			t.Fatal(err)
+		}
+		now = day.Add(2*time.Hour + time.Minute)
+		sc := &reports.Scheduler{DB: db, Now: func() time.Time { return now }}
+		if _, err := sc.RunDue(ctx); err != nil {
+			t.Fatal(err)
+		}
+		runs, _, err := reports.ListRuns(ctx, db, s.ID, 10, 0)
+		if err != nil || len(runs) != 1 || !runs[0].PeriodFrom.Time.Equal(day.Add(time.Hour)) {
+			t.Errorf("the next report: %+v %v, want one from 10:00", runs, err)
+		}
+	})
+}
