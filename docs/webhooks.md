@@ -1229,10 +1229,10 @@ A fax arrived.
   "stage": "done",
   "pages_done": 7,
   "page": 0,
-  "print": null,
   "page_elapsed_ms": 0,
   "page_estimate_ms": 0,
-  "left_ms": 0
+  "left_ms": 0,
+  "print": null
 }
 ```
 
@@ -1273,10 +1273,10 @@ A fax went out.
   "stage": "done",
   "pages_done": 7,
   "page": 0,
-  "print": null,
   "page_elapsed_ms": 0,
   "page_estimate_ms": 0,
-  "left_ms": 0
+  "left_ms": 0,
+  "print": null
 }
 ```
 
@@ -1317,10 +1317,10 @@ A fax could not be sent or received.
   "stage": "failed",
   "pages_done": 2,
   "page": 0,
-  "print": null,
   "page_elapsed_ms": 0,
   "page_estimate_ms": 0,
-  "left_ms": 0
+  "left_ms": 0,
+  "print": null
 }
 ```
 
@@ -1361,10 +1361,10 @@ Someone stopped a fax.
   "stage": "cancelled",
   "pages_done": 2,
   "page": 0,
-  "print": null,
   "page_elapsed_ms": 0,
   "page_estimate_ms": 0,
-  "left_ms": 0
+  "left_ms": 0,
+  "print": null
 }
 ```
 
@@ -1405,10 +1405,10 @@ A fax reached its next step: dialling, connected, sending, receiving or waiting 
   "stage": "retry_wait",
   "pages_done": 0,
   "page": 0,
-  "print": null,
   "page_elapsed_ms": 0,
   "page_estimate_ms": 0,
-  "left_ms": 0
+  "left_ms": 0,
+  "print": null
 }
 ```
 
@@ -1449,10 +1449,10 @@ A fax started its next page.
   "stage": "sending",
   "pages_done": 2,
   "page": 3,
-  "print": null,
   "page_elapsed_ms": 500,
   "page_estimate_ms": 21000,
-  "left_ms": 102500
+  "left_ms": 102500,
+  "print": null
 }
 ```
 
