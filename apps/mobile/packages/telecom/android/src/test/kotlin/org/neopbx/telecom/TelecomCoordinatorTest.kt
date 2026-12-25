@@ -679,7 +679,7 @@ class TelecomCoordinatorTest {
     /** An extension with the digits of a help line is a call to 142@<server> for Android. */
     @Test
     fun anAddressStaysOnTheConnectionAndTheNumberIsShown() {
-        val h = Harness()
+        val h = createHarness()
         h.coordinator.startOutgoingCall(
             WireOutgoingCallRequest("a1", "142@pbx.fernhill.example", WireHandleType.GENERIC, null, false, null),
         )

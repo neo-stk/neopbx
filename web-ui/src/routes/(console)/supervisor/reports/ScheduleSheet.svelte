@@ -211,7 +211,8 @@
 {#snippet runStatus(r: ReportRun)}<Status
 		tone={runTone(r.status)}
 		label={t(RUN_STATUS_KEY[r.status] ?? r.status)}
-	/>{#if r.error}<span class="cell-sub">{t(RUN_ERROR_KEY[r.error] ?? 'reports.send_failed', {
+	/>{#if r.error}<span class="cell-sub"
+			>{t(RUN_ERROR_KEY[r.error] ?? 'reports.send_failed', {
 				people: formatWords(r.failed_recipients)
 			})}</span
 		>{/if}{/snippet}
