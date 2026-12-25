@@ -1198,6 +1198,86 @@ class TelecomCoordinatorTest {
         assertEquals("speaker", h.coordinator.getCurrentAudioRoute()?.id)
     }
 
+    private class RefusedHarness {
+        val scheduled = mutableListOf<() -> Unit>()
+        val audio = FakeAudioRouterPort()
+        val notifications = FakeNotificationPort()
+        val locks = FakeLocks()
+        val coordinator = TelecomCoordinator(
+            telecomPort = FakeTelecomPort().apply { handsToTelecom = true },
+            notificationPort = notifications,
+            audioRouterPort = audio,
+            proximityPort = FakeProximityPort(),
+            permissionsPort = FakePermissionsPort(),
+            pushBackend = FakePushBackend(false),
+            locksPort = locks,
+            timeoutScheduler = object : CallTimeoutScheduler {
+                override fun schedule(delayMs: Long, task: () -> Unit): AutoCloseable {
+                    scheduled.add(task)
+                    return AutoCloseable { scheduled.remove(task) }
+                }
+            },
+        )
+        fun place(id: String, goesOn: Boolean, handle: String = "142@pbx.fernhill.example") =
+            coordinator.startOutgoingCall(
+                WireOutgoingCallRequest(id, handle, WireHandleType.GENERIC, null, false, null, goesOn),
+            )
+    }
+
+    @Test
+    fun aRefusedCallThatEndsBeforeTheFocusIsFreeTakesNoFocusAfterwards() {
+        val h = RefusedHarness()
+        h.place("e", goesOn = true)
+        h.audio.focusLocked = true
+        h.coordinator.onSystemConnectionFailed("e")
+        h.coordinator.endCall("e", WireEndReason.REMOTE_ENDED)
+        assertTrue(h.scheduled.isEmpty())
+        h.audio.focusLocked = false
+        while (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke()
+        assertEquals(h.audio.focusAcquireCount, h.audio.focusAbandonCount)
+    }
+
+    @Test
+    fun aRefusedCallGivesTheFocusBackAfterAnotherAppTookItForAMoment() {
+        val h = RefusedHarness()
+        h.place("e", goesOn = true)
+        h.coordinator.onSystemConnectionFailed("e")
+        h.audio.emitExternalFocusChange(false)
+        h.coordinator.endCall("e", WireEndReason.REMOTE_ENDED)
+        assertEquals(1, h.audio.focusAbandonCount)
+    }
+
+    @Test
+    fun aRefusedCallTakesTheFocusWhenTheHeldTelecomCallEnds() {
+        val h = RefusedHarness()
+        h.place("a", goesOn = false, handle = "201")
+        h.coordinator.reportCallConnected("a")
+        h.place("e", goesOn = true)
+        h.audio.focusLocked = true
+        h.coordinator.onSystemConnectionFailed("e")
+        repeat(60) { if (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke() }
+        h.coordinator.reportCallConnected("e")
+        h.coordinator.endCall("a", WireEndReason.REMOTE_ENDED)
+        h.audio.focusLocked = false
+        repeat(60) { if (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke() }
+        assertTrue(h.audio.focusAcquireCount >= 1)
+    }
+
+    @Test
+    fun anEmergencyCallIsAFullCallBesideTwoOthers() {
+        val h = RefusedHarness()
+        for (id in listOf("a", "b")) {
+            h.place(id, goesOn = false, handle = "20$id")
+            h.coordinator.reportCallConnected(id)
+        }
+        assertFailsWith<TelecomError> { h.place("c", goesOn = false, handle = "203") }
+        h.place("e", goesOn = true)
+        h.coordinator.onSystemConnectionFailed("e")
+        assertEquals("142", h.notifications.ongoingHandles["e"])
+        assertEquals(1, h.audio.focusAcquireCount)
+        assertTrue(h.coordinator.getCall("b")!!.isHeld)
+    }
+
     /** An emergency call Telecom refuses after it took it keeps everything a call has (#3162). */
     @Test
     fun aCallThatGoesOnKeepsItsNotificationSoundAndLocksWhenTelecomRefusesIt() {

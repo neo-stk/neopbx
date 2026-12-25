@@ -2504,12 +2504,28 @@ void main() {
           abroadTelecom.simulateSystemOutgoingCall(callId: 'car-$handle', handle: handle);
           await _pumpMicrotasks();
           expect(localUas['fernhill']!.dialedTargets.last, handle);
-          expect(abroadTelecom.calls['car-$handle']!.goesOnWhenRefused, goesOn);
+          expect(abroadTelecom.calls['car-$handle']!.goesOnWhenRefused, goesOn && android);
           localUas['fernhill']!.sessions.last.simulateRemoteEnd();
           await _pumpMicrotasks();
         }
       });
     }
+
+    // The wait for a phone system may take 20 seconds of the two minutes a
+    // call has that nobody answers: the mark comes before it (#3162)
+    test('an emergency call from a car is marked before a phone system can take it', () async {
+      final (_, _, localUas, _) = await phoneIn('DE', {
+        'fernhill': _FakeApiCaller()
+          ..emergencyNumbers = frenchServer
+          ..emergencyCountry = 'FR',
+      });
+      localUas['fernhill']!.simulateServerRestart();
+      await _pumpMicrotasks();
+      abroadTelecom.simulateSystemOutgoingCall(callId: 'car', handle: '115');
+      await _pumpMicrotasks();
+      expect(localUas['fernhill']!.dialedTargets, isEmpty);
+      expect(abroadTelecom.calls['car']!.goesOnWhenRefused, isTrue);
+    });
 
     // Android alone refuses an emergency number from an app
     test('a call to such an extension is a number for the call system of an iPhone', () async {

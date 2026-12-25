@@ -196,7 +196,7 @@ class FakeTelecom implements Telecom {
 
   @override
   Future<void> startOutgoingCall(OutgoingCallRequest request) async {
-    _ensureCapacity();
+    if (!request.goesOnWhenRefused) _ensureCapacity();
     for (final existing in activeCalls) {
       if (existing.state == FakeCallState.active) {
         existing.state = FakeCallState.held;

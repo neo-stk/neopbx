@@ -1931,6 +1931,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       emergency = true;
     }
 
+    // Started by a car, a watch or the phone's call list, it is as much a
+    // full call as one started here, also while it waits for a phone system
+    // below (#3162)
+    if (existingTelecomCallId != null && (emergency || extension)) {
+      unawaited(_goesOnWhenRefused(existingTelecomCallId));
+    }
+
     // 3. An emergency call goes out on any signed-in phone system that is
     // registered, and when none can place it the person is told so, with
     // no other error in between (P158d (3)).
@@ -2004,9 +2011,6 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         telecomId = existingTelecomCallId;
         _bindTelecomId(key, telecomId);
         meta.telecomReported = true;
-        // Started by a car, a watch or the phone's call list, it is as much
-        // a full call as one started here (#3162)
-        if (own) unawaited(_goesOnWhenRefused(telecomId));
         if (resolved != null) {
           unawaited(_safeUpdateTelecomCall(telecomId, resolved));
         }
@@ -4025,6 +4029,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 
   Future<void> _goesOnWhenRefused(String telecomId) async {
+    if (!refusesEmergencyNumbers) return;
     try {
       await _telecom.updateCall(tc.CallUpdate(callId: telecomId, goesOnWhenRefused: true));
     } on Object {
@@ -4036,7 +4041,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     // Such a call keeps the handle it was placed with: the number alone may
     // be an emergency number to the phone's call system (#2692, #3162)
     final meta = _callMeta[_telecomToKey[telecomId]];
-    final placed = meta != null && (meta.emergency || meta.extensionBeforeHelpLine);
+    final placed = refusesEmergencyNumbers && meta != null && (meta.emergency || meta.extensionBeforeHelpLine);
     try {
       await _telecom.updateCall(
         tc.CallUpdate(callId: telecomId, displayName: party.name, handle: placed ? null : party.number),

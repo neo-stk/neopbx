@@ -114,6 +114,16 @@ class TelecomCoordinator(
     private var fcmToken: String? = null
     private var audioFocusHeld: Boolean = false
 
+    // Android granted the focus and it was not given back, also while another app has it for a
+    // moment: the call mode stays on until then.
+    private var audioFocusTaken: Boolean = false
+
+    // The next try for the focus Telecom still holds, and the call it is for.
+    private var focusRetry: Pair<String, AutoCloseable>? = null
+
+    // A call Telecom carried was removed: it lets go of the focus it held for it.
+    private var telecomLetGo = false
+
     init {
         configStore.load()?.let { config = it }
         audioRouterPort.setOnRoutesChanged { routes, current ->
@@ -262,7 +272,8 @@ class TelecomCoordinator(
     fun startOutgoingCall(request: WireOutgoingCallRequest) {
         val callsToHold = mutableListOf<String>()
         synchronized(lock) {
-            ensureCapacityLocked(request.callId)
+            // An emergency call runs also as the third one, and is then a full call too
+            if (!request.goesOnWhenRefused) ensureCapacityLocked(request.callId)
             for (existing in calls.values) {
                 if (!existing.isHeld && existing.isConnected) {
                     existing.isHeld = true
@@ -592,20 +603,18 @@ class TelecomCoordinator(
      * itself, as for a call Telecom never got. Answers false for any other call.
      */
     private fun goOnWithoutTelecom(callId: String): Boolean {
-        val held: Boolean
         val alone: Boolean
         val pendingRoute: String?
         synchronized(lock) {
             val call = calls[callId]
             if (call?.goesOnWhenRefused != true) return false
             telecomBacked.remove(callId)
-            held = call.isHeld
             alone = telecomBacked.isEmpty()
             pendingRoute = pendingTelecomRouteId
             if (alone) pendingTelecomRouteId = null
         }
         CallDiagnostics.record("telecom_refused_call_goes_on")
-        if (!held) acquireAudioFocusOnceFree(callId)
+        acquireAudioFocusOnceFree(callId)
         syncForegroundNotification(preferredCallId = callId)
         if (alone && telecomPort.telecomAudioRoutes() == null) {
             // Speaker, pressed while Telecom still had to answer
@@ -1070,7 +1079,11 @@ class TelecomCoordinator(
     }
 
     private fun removeCallLocked(callId: String, telecomHadIt: Boolean = true): ManagedCall? {
-        telecomBacked.remove(callId)
+        if (telecomBacked.remove(callId)) telecomLetGo = true
+        focusRetry?.takeIf { it.first == callId }?.let {
+            it.second.close()
+            focusRetry = null
+        }
         silencedCalls.remove(callId)
         unconnectedTimeouts.remove(callId)?.close()
         val removed = calls.remove(callId)
@@ -1089,24 +1102,33 @@ class TelecomCoordinator(
         if (shouldAcquire) {
             val granted = audioRouterPort.acquireAudioFocus()
             if (granted) {
-                synchronized(lock) { audioFocusHeld = true }
+                synchronized(lock) {
+                    audioFocusHeld = true
+                    audioFocusTaken = true
+                }
                 emit(TelecomEvent.AudioSessionStateChanged(true))
             }
         }
     }
 
     /**
-     * Takes the audio focus as soon as Telecom lets go of it: for a moment after it refused a call
-     * it still holds the focus locked, and Android denies it to everyone else.
+     * Takes the audio focus for a call that is there and not held, as soon as Telecom lets go of
+     * it: for a moment after it refused or ended a call it still holds the focus locked, and
+     * Android denies it to everyone else.
      */
     private fun acquireAudioFocusOnceFree(callId: String, triesLeft: Int = FOCUS_TRIES) {
-        acquireAudioFocusIfNeeded(callId)
-        val again = synchronized(lock) {
-            val call = calls[callId]
-            triesLeft > 0 && !audioFocusHeld && call != null && !call.isHeld
+        synchronized(lock) {
+            focusRetry?.second?.close()
+            focusRetry = null
+            if (calls[callId]?.isHeld != false) return
         }
-        if (again) {
-            timeoutScheduler.schedule(FOCUS_RETRY_MS) { acquireAudioFocusOnceFree(callId, triesLeft - 1) }
+        acquireAudioFocusIfNeeded(callId)
+        synchronized(lock) {
+            if (triesLeft > 0 && !audioFocusHeld && calls.containsKey(callId)) {
+                focusRetry = callId to timeoutScheduler.schedule(FOCUS_RETRY_MS) {
+                    acquireAudioFocusOnceFree(callId, triesLeft - 1)
+                }
+            }
         }
     }
 
@@ -1114,13 +1136,24 @@ class TelecomCoordinator(
         val isIdle: Boolean
         val hadFocus: Boolean
         val hadTelecom: Boolean
+        val withoutFocus: String?
         synchronized(notificationSyncLock) {
             synchronized(lock) {
                 isIdle = calls.isEmpty()
-                hadFocus = audioFocusHeld
+                hadFocus = audioFocusTaken
                 hadTelecom = hadTelecomBackedCalls
+                // A call Telecom does not carry, which could not have the focus beside the one that ended
+                withoutFocus = if (telecomLetGo && !audioFocusHeld) {
+                    calls.values.firstOrNull {
+                        !it.isHeld && (it.isOutgoing || it.isConnected) && it.callId !in telecomBacked
+                    }?.callId
+                } else {
+                    null
+                }
+                telecomLetGo = false
                 if (isIdle) {
                     audioFocusHeld = false
+                    audioFocusTaken = false
                     hadTelecomBackedCalls = false
                     pendingTelecomRouteId = null
                     lastTelecomRouteKey = null
@@ -1130,6 +1163,7 @@ class TelecomCoordinator(
                 notificationPort.stopForegroundIfIdle()
             }
         }
+        if (withoutFocus != null) acquireAudioFocusOnceFree(withoutFocus)
         if (isIdle) {
             ringerPort.stop()
             locksPort.release()
