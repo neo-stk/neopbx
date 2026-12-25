@@ -185,7 +185,7 @@ func TestTheSIPSocketFollowsTheSession(t *testing.T) {
 
 // The socket runs the sign-in checks itself, because upgrades skip the
 // pipeline: no socket while signed in as someone else, and none from an
-// address outside the console's allow list.
+// address outside the console's allow list, also not one opened before.
 func TestTheSIPSocketKeepsTheConsolesSignInRules(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s, devices, _ := webCallerServer(t, db)
@@ -214,13 +214,17 @@ func TestTheSIPSocketKeepsTheConsolesSignInRules(t *testing.T) {
 			t.Fatalf("mobile credentials while signed in as someone else: %d %s", a.status, a.raw)
 		}
 		owner.do("POST", "/api/impersonation/stop", nil).want(t, 200, "stop")
-		if _, status := sipSocket(t, web.URL, owner, "web1"); status != 101 {
+		conn, status = sipSocket(t, web.URL, owner, "web1")
+		if status != 101 {
 			t.Fatalf("after signing in as someone else ended: %d", status)
 		}
 
 		// The test server's sockets come from 127.0.0.1, outside this list
 		owner.stepUp(ownerPassword)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"console_allow_from": []string{"192.0.2.0/24"}}).want(t, 200, "allow list")
+		if code := closeStatus(t, conn); code != sipws.CloseSignedOut {
+			t.Fatalf("an open socket from outside the allow list: close %d", code)
+		}
 		if _, status := sipSocket(t, web.URL, owner, "web1"); status != 403 {
 			t.Fatalf("from outside the allow list: %d", status)
 		}

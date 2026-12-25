@@ -217,11 +217,18 @@ func TestMailSMTPChecksTheCertificateAndRefusesWithoutStartTLS(t *testing.T) {
 }
 
 func TestMailSMTPRefusesLinkLocalRelays(t *testing.T) {
-	set := mail.Settings{Host: "169.254.169.254", Port: 25, Security: mail.SecurityNone, FromAddress: "pbx@fernhill-it.example"}
+	for _, host := range []string{"169.254.169.254", "64:ff9b::a9fe:a9fe", "64:ff9b:1:a9fe:a9:fe00::"} {
+		refuseRelay(t, host)
+	}
+}
+
+func refuseRelay(t *testing.T, host string) {
+	t.Helper()
+	set := mail.Settings{Host: host, Port: 25, Security: mail.SecurityNone, FromAddress: "pbx@fernhill-it.example"}
 	m := mail.Message{From: stdmail.Address{Address: set.FromAddress}, To: "ben@fernhill-it.example"}
 	raw, _ := mail.Build(m, time.Now())
 	if err := (&mail.SMTP{}).Send(context.Background(), set, m, raw); !errors.Is(err, mail.ErrRelayRefused) {
-		t.Fatalf("link-local relay: %v", err)
+		t.Errorf("link-local relay %s: %v", host, err)
 	}
 }
 

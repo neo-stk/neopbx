@@ -10,6 +10,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -449,7 +450,21 @@ func changes(a, b bridges.Bridge) map[string]any {
 	add("outside_daily_minutes", a.OutsideDailyMinutes, b.OutsideDailyMinutes)
 	add("outside_call_limit", a.OutsideCallLimit, b.OutsideCallLimit)
 	add("share_presence", a.SharePresence, b.SharePresence)
+	if !slices.Equal(a.Codecs, b.Codecs) {
+		out["codecs"] = b.Codecs
+	}
+	if dept := departmentText(b); departmentText(a) != dept {
+		out["department_id"] = dept
+	}
 	return out
+}
+
+// departmentText is the id of a bridge's department, "" for none.
+func departmentText(b bridges.Bridge) string {
+	if b.DepartmentID == nil {
+		return ""
+	}
+	return idText(*b.DepartmentID)
 }
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {

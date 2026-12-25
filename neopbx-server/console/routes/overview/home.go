@@ -2732,7 +2732,7 @@ func isActivityNoise(action string) bool {
 		"app_session.signed_in", "app_session.stepped_up", "app_session.step_up_failed", "app_session.sip_credentials_issued",
 		"webcaller.credentials_issued",
 		"queue.agent_logged_in", "queue.agent_logged_out", "queue.break_started", "queue.break_ended",
-		"recording.played", "recording.downloaded",
+		"recording.played", "recording.downloaded", "meeting.recording_downloaded",
 		"voicemail.message_listened", "speech.transcript_read",
 		"phone.config_fetched":
 		return true

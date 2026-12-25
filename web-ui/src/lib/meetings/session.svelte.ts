@@ -119,9 +119,9 @@ export class MeetingSession {
 		return this.roster.filter((p) => p.state === 'waiting');
 	}
 
-	/** Who is in the meeting */
+	/** Who is in the meeting, with somebody removed whom the room still holds */
 	get present(): Participant[] {
-		return this.roster.filter((p) => p.state === 'admitted');
+		return this.roster.filter((p) => p.state === 'admitted' || (p.state === 'removed' && p.in_room));
 	}
 
 	/** The tiles in the order the layout shows them */

@@ -17137,7 +17137,7 @@
         "operationId": "testLDAPSettings",
         "tags": ["identity"],
         "summary": "Test the directory",
-        "description": "Connects with the settings sent over the saved ones, binds the service account and, with a username, finds that person and their groups. Nothing is saved. A test of another host, port, connection type, certificate check or certificate authority than the saved one needs `bind_password` in the request, else 400 `directory_password_required`: the stored password goes only to the server it was saved for (decision P151b). 502 `target_not_allowed`, `target_tls_failed`, `directory_bind_failed` or `directory_unreachable`, 504 `target_timeout`.",
+        "description": "Connects with the settings sent over the saved ones, binds the service account and, with a username, finds that person and their groups. Nothing is saved. A test of another host, port, connection type, certificate check or certificate authority than the saved one needs `bind_password` in the request, else 400 `directory_password_required`: the stored password goes only to the server it was saved for (decision P151b). 502 `target_not_allowed`, `target_tls_failed`, `directory_bind_failed` or `directory_unreachable` (also when the person is found and the search of their groups fails), 504 `target_timeout`.",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -38378,7 +38378,7 @@
           "voicemail"
         ],
         "summary": "Listen to a message",
-        "description": "The recording as 16-bit WAV, with Range requests so a player can seek. A request from the start writes voicemail.message_listened.",
+        "description": "The recording as 16-bit WAV, with Range requests so a player can seek. A listen writes one voicemail.message_listened, whatever range it asks for.",
         "security": [
           {
             "session": []
@@ -38531,7 +38531,7 @@
           "voicemail"
         ],
         "summary": "Forward a copy of a message",
-        "description": "To any box that is on, in multi-company mode one of the same company. Writes voicemail.message_forwarded. 400 `voicemail_target_invalid`; 409 `voicemail_box_full`.",
+        "description": "To a box GET /api/voicemail/forward-targets lists for the message's box. Writes voicemail.message_forwarded. 400 `voicemail_target_invalid`; 409 `voicemail_box_full`.",
         "security": [
           {
             "session": []
@@ -47665,7 +47665,7 @@
           "recordings"
         ],
         "summary": "Play a recording",
-        "description": "WAV, 8 kHz, 16 bit, a party per channel in stereo. Takes Range for jumping; a play from the start writes an audit entry. 409 recording_not_ready, recording_unreadable.",
+        "description": "WAV, 8 kHz, 16 bit, a party per channel in stereo. Takes Range for jumping; a play writes an audit entry, whatever range it asks for. 409 recording_not_ready, recording_unreadable.",
         "security": [
           {
             "session": []
@@ -59572,7 +59572,7 @@
           "meetings"
         ],
         "summary": "Download a recording",
-        "description": "The MP4 file of a finished recording. 404 `meeting_recording_not_found`.",
+        "description": "The MP4 file of a finished recording. A download writes the audit entry `meeting.recording_downloaded`. 404 `meeting_recording_not_found`.",
         "security": [
           {
             "session": []

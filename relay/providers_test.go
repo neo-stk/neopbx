@@ -91,6 +91,58 @@ func TestProviderRetriesAndBreaksCircuit(t *testing.T) {
 	}
 }
 
+// Only what the provider says about itself pauses it for every server.
+func TestOneCallerOrDeviceDoesNotPauseTheProvider(t *testing.T) {
+	quota := googleReply{}
+	if err := json.Unmarshal([]byte(`{"error":{"details":[{"@type":"type.googleapis.com/google.firebase.fcm.v1.FcmError","errorCode":"QUOTA_EXCEEDED"}]}}`), &quota); err != nil {
+		t.Fatal(err)
+	}
+	gone, hangUp := context.WithCancel(t.Context())
+	hangUp()
+	sent := attempt{result: protocol.Sent}
+	device := func(a attempt) attempt { a.retry = false; return a } // no wait for the retry
+	for name, c := range map[string]struct {
+		ctx    context.Context
+		answer attempt
+		paused bool
+	}{
+		"the caller went away":        {gone, sent, false},
+		"Apple's limit of a device":   {t.Context(), device(appleResult(429, "TooManyRequests", 0)), false},
+		"Google's limit of a device":  {t.Context(), googleResult(429, quota, 0), false},
+		"Apple's limit of the relay":  {t.Context(), appleResult(429, "TooManyProviderTokenUpdates", 0), true},
+		"Google's limit of the relay": {t.Context(), googleResult(429, googleReply{}, 0), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			now := time.Now()
+			answer := c.answer
+			p := &provider{now: func() time.Time { return now }, send: func(ctx context.Context, _ protocol.Wake, _ string) attempt {
+				if ctx.Err() != nil {
+					return attempt{result: protocol.Unavailable}
+				}
+				return answer
+			}}
+			for range 6 {
+				p.Send(c.ctx, protocol.Wake{}, "")
+			}
+			answer = sent
+			if got := p.Send(t.Context(), protocol.Wake{}, "") == protocol.Unavailable; got != c.paused {
+				t.Errorf("paused for the next server: %v, want %v", got, c.paused)
+			}
+			// The probe after a pause opens the provider again
+			now = now.Add(2 * time.Minute)
+			answer = c.answer
+			if c.paused {
+				answer = sent
+			}
+			p.Send(c.ctx, protocol.Wake{}, "")
+			answer = sent
+			if got := p.Send(t.Context(), protocol.Wake{}, ""); got != protocol.Sent {
+				t.Errorf("after the pause: %s", got)
+			}
+		})
+	}
+}
+
 func TestRegistrationOnlyTrustsForwardingFromConfiguredProxies(t *testing.T) {
 	s := &Service{o: Options{TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}}}
 	r := httptest.NewRequest("POST", protocol.RegisterPath, nil)
