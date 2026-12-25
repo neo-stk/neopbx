@@ -268,11 +268,12 @@ that header gets a second endpoint without `send_pai`, `fwd-<id>` (`fwd-<id>-2` 
 the engine adds the header. The call log keeps the number shown as `caller_id_presented`. A line without a
 number of its own to name there goes out as before.
 
-When the provider refuses the caller's number before anything rings, or Asterisk does not have the second
-endpoint yet, the same line is dialled once more with our number, within the ring time of the first try, so
-the person stays reachable (`engine.Call.DialOwnNumber`). A busy or declined phone, nobody there, an unknown
+When the provider refuses the caller's number before anything rings, the same line is dialled once more
+with our number, once for each line and target, within the ring time of the first try, so the person stays
+reachable (`engine.Call.DialOwnNumber`). A busy or declined phone, nobody there, an unknown
 number, a refused sign-in and a codec mismatch are no such refusal. The call's trace then says that the line
-refused the caller's number: its switch is wrong.
+refused the caller's number: its switch is wrong. Where Asterisk does not have the second endpoint yet, the
+call goes out with our number too, and the trace says nothing, because that is not the provider's answer.
 
 Emergency calls never show another number than their own caller ID, whatever these settings say.
 

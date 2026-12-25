@@ -192,7 +192,7 @@ func TestOnlyASubscribersNumberIsShown(t *testing.T) {
 	for from, want := range map[string]string{
 		"116117": ownNumber, "115": ownNumber, "11833": ownNumber, "+1911": ownNumber, "0190123456": ownNumber, "09000234567": ownNumber,
 		"013712345": ownNumber, "+449098790123": ownNumber, "112": ownNumber, "+49112": ownNumber, "0049110": ownNumber, "+43133": ownNumber, "116123": ownNumber,
-		"04066969123": shownCaller, "+431098765": "+431098765", "+442079460123": "+442079460123", "+12025550123": "+12025550123", "017139200002": "+4917139200002",
+		"04066969123": shownCaller, "+431098765": "+431098765", "+442079460123": "+442079460123", "+12025550123": "+12025550123", "+18765550123": "+18765550123", "+18095550123": "+18095550123", "+19005550123": ownNumber, "+12129765501": ownNumber, "017139200002": "+4917139200002",
 	} {
 		h := newHarness(t, foreignLine)
 		fwd := h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{})
@@ -204,8 +204,8 @@ func TestOnlyASubscribersNumberIsShown(t *testing.T) {
 }
 
 // A provider that does not take the caller's number, or an Asterisk without the
-// line's endpoint for it, gets the call once more with our number, and the
-// call's trace says so. A call that rang, a busy or declined mobile, nobody
+// line's endpoint for it, gets the call once more with our number. The call's
+// trace says so of the provider, and nothing of a missing endpoint. A call that rang, a busy or declined mobile, nobody
 // there, an unknown number and a refused sign-in get no second try.
 func TestARefusedCallerIsTriedOnceMoreWithOurNumber(t *testing.T) {
 	for _, tc := range []struct {
@@ -255,7 +255,7 @@ func TestARefusedCallerIsTriedOnceMoreWithOurNumber(t *testing.T) {
 			if tc.again {
 				want = ownNumber
 			}
-			if said != tc.again || rec.CallerIDPresented != want {
+			if said != (tc.again && !tc.gone) || rec.CallerIDPresented != want {
 				t.Errorf("the trace says it %v, the call log has %q as shown", said, rec.CallerIDPresented)
 			}
 		})
@@ -310,28 +310,50 @@ func TestTheMobileThatRingsAlongIsTriedOnceMore(t *testing.T) {
 	}
 }
 
-// Two lines that both refuse the caller's number: the target gets one second
-// try in all, and never two calls at once.
-func TestTheSecondTryHappensOnceForATarget(t *testing.T) {
-	h := newHarness(t, foreignLine, func(r *engine.Routing) {
-		two := r.Trunks["1"]
-		two.ID, two.Name, two.MainNumber, two.Numbers = "2", "Second", "+493023125100", []string{"+493023125100"}
-		r.Trunks["2"] = two
-		r.Outbound = []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{"1", "2"}}}
-	})
-	refuses := fake.Behaviour{FailCause: asterisk.CauseFailure, FailSIP: 500}
-	var lines []*fake.Phone
-	for _, ep := range []string{"fwd-1", "fwd-2", "trk-2"} {
-		p := h.ast.AddPhone(ep, asterisk.Party{}, fake.Behaviour{})
-		p.SetNumber(itsMobile, refuses)
-		lines = append(lines, p)
+// Lines that refuse the caller's number and then fail with ours too: each gets
+// one second try, so the call reaches whoever a line can reach, and no line a
+// third.
+func TestTheSecondTryHappensOnceForALine(t *testing.T) {
+	for _, lines := range [][]string{{"1"}, {"1", "2"}} {
+		h := newHarness(t, foreignLine, func(r *engine.Routing) {
+			two := r.Trunks["1"]
+			two.ID, two.Name, two.MainNumber, two.Numbers = "2", "Second", "+493023125100", []string{"+493023125100"}
+			r.Trunks["2"] = two
+			r.Outbound = []engine.OutboundRule{{ID: "r1", TrunkIDs: lines}}
+		})
+		var phones []*fake.Phone
+		for _, id := range lines {
+			fwd, own := h.ast.AddPhone("fwd-"+id, asterisk.Party{}, fake.Behaviour{}), h.carrier
+			if id != "1" {
+				own = h.ast.AddPhone("trk-"+id, asterisk.Party{}, fake.Behaviour{})
+			}
+			fwd.SetNumber(itsMobile, fake.Behaviour{FailCause: asterisk.CauseRejected, FailSIP: 403})
+			own.SetNumber(itsMobile, fake.Behaviour{FailCause: asterisk.CauseCongestion, FailSIP: 503})
+			phones = append(phones, fwd, own)
+		}
+		h.state("alice", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("external_number", itsMobile)) })
+		h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.advance(3 * time.Minute)
+		for i, p := range phones {
+			if n := len(p.Dials()); n != 1 {
+				t.Errorf("lines %v: %d calls at %d (with the caller, with ours, for each line), want 1", lines, n, i)
+			}
+		}
 	}
-	h.carrier.SetNumber(itsMobile, refuses)
+}
+
+// The trace names a second try only when there was one: Asterisk cannot dial the
+// line any more here.
+func TestTheTraceNamesOnlyASecondTryThatWasMade(t *testing.T) {
+	h := newHarness(t, foreignLine)
+	fwd := h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{})
+	fwd.SetNumber(itsMobile, fake.Behaviour{FailCause: asterisk.CauseRejected, FailSIP: 403, RespondAfter: 2 * time.Second})
 	h.state("alice", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("external_number", itsMobile)) })
 	h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.advance(time.Second)
+	h.carrier.SetOnline(false)
 	h.advance(5 * time.Second)
-	got := []int{len(lines[0].Dials()), len(h.carrier.Dials()), len(lines[1].Dials()), len(lines[2].Dials())}
-	if !slices.Equal(got, []int{1, 1, 1, 0}) {
-		t.Errorf("tries on line 1 with the caller and with ours, on line 2 with the caller and with ours: %v, want 1 1 1 0", got)
+	if rec := h.call("c1"); len(h.carrier.Dials()) != 0 || slices.ContainsFunc(rec.Trace, func(s engine.TraceStep) bool { return s.Result == engine.TraceOwnNumber }) {
+		t.Errorf("%d second tries, trace %+v", len(h.carrier.Dials()), rec.Trace)
 	}
 }

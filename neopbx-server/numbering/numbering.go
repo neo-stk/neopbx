@@ -59,6 +59,10 @@ func ValidFormat(f Format) bool {
 type Range struct {
 	Prefix string `json:"prefix"`
 	Note   string `json:"note"`
+	// Callers: ordinary people call from here, and a new server refuses the
+	// range for its price alone (the Caribbean countries of +1), so it says
+	// nothing against a caller (SubscriberNumber).
+	Callers bool `json:"callers,omitempty"`
 }
 
 // The classes of number ranges of a country file (Plan.Classes).
@@ -639,7 +643,7 @@ func SubscriberNumber(e164 string) bool {
 		_, help := p.HelpLine(e164)
 		if help || !p.WholeNumber(e164) || p.ShortNumber(nsn) || p.ShortNumber(p.NationalPrefix+nsn) ||
 			len(nsn) == 6 && strings.HasPrefix(nsn, "116") ||
-			slices.ContainsFunc(slices.Concat(p.RefusedByDefault, p.NoCallers), func(r Range) bool { return InRange(r.Prefix, e164) }) {
+			slices.ContainsFunc(slices.Concat(p.RefusedByDefault, p.NoCallers), func(r Range) bool { return !r.Callers && InRange(r.Prefix, e164) }) {
 			return false
 		}
 	}

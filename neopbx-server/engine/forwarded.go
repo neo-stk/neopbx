@@ -54,39 +54,31 @@ func (c *Call) ShowCaller(r *Routing, d *Decision, by Extension) {
 // switch says that the provider allows other numbers, and it does not. The
 // person stays reachable, and the call's trace says what happened.
 //
-// It happens once for each target of a call, within the ring time of the first
-// try, and later calls of the call on that line show our number at once.
+// It happens once for each line and target of a call, within the ring time of
+// the first try, and later tries of the call on that line show our number at
+// once.
 func (c *Call) DialOwnNumber(l *Leg) (*Leg, bool) {
 	if !l.Gone || l.shown.ShownE164 == "" || l.State != LegNew || l.progress || !refusedTheCaller(l.sipCause) {
 		return nil, false
 	}
 	left := c.e.cfg.OutboundRingTimeout - c.e.now().Sub(l.StartedAt)
-	if c.ended || left <= 0 || c.TrunkUnusable(l.Trunk) != "" || !c.ownNumberOnce(l.shown) {
+	tried := l.Trunk + " " + l.shown.E164
+	if c.ended || left <= 0 || c.TrunkUnusable(l.Trunk) != "" || c.ownNumber[tried] {
 		return nil, false
 	}
+	if c.ownNumber == nil {
+		c.ownNumber = map[string]bool{}
+	}
+	c.ownNumber[l.Trunk], c.ownNumber[tried] = true, true
 	again, err := c.DialTrunk(l.shown, false)
 	if err != nil {
 		return nil, false
 	}
+	c.Logger().Warn("the line did not take a forwarded call with its caller's number, tried again with the line's own; switch other numbers off on this line",
+		"trunk", l.Trunk)
+	c.Trace(TraceLine, trunkRef(l.Trunk), TraceOwnNumber)
 	c.After("outbound", left)
 	return again, true
-}
-
-// ownNumberOnce notes that the line of ch does not take the caller's number, and
-// reports whether its target gets a second try: the first time only.
-func (c *Call) ownNumberOnce(ch TrunkChoice) bool {
-	if c.ownNumber == nil {
-		c.ownNumber = map[string]bool{}
-	}
-	c.ownNumber[ch.TrunkID] = true
-	if c.ownNumber[ch.E164] {
-		return false
-	}
-	c.ownNumber[ch.E164] = true
-	c.Logger().Warn("the line did not take a forwarded call with its caller's number, tried again with the line's own; switch other numbers off on this line",
-		"trunk", ch.TrunkID)
-	c.Trace(TraceLine, trunkRef(ch.TrunkID), TraceOwnNumber)
-	return true
 }
 
 // refusedTheCaller reports whether a provider's answer (its SIP status) to a call

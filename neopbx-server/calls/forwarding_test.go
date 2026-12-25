@@ -445,7 +445,7 @@ func TestAForwardedCallIsTriedOnceMoreWithOurNumber(t *testing.T) {
 				t.Errorf("the provider saw calls with the caller in From %v, want %v", from, tc.from)
 			}
 			said := slices.ContainsFunc(rec.Trace, func(s engine.TraceStep) bool { return s.Result == engine.TraceOwnNumber })
-			if want := !tc.from[len(tc.from)-1]; said != want {
+			if want := tc.endpoint && !tc.from[len(tc.from)-1]; said != want {
 				t.Errorf("the trace says the second try %v, want %v", said, want)
 			}
 		})

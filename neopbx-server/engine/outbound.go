@@ -495,10 +495,12 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		o.others = slices.DeleteFunc(o.others, func(l *Leg) bool { return l == o.leg })
 		return
 	}
-	if again, ok := c.DialOwnNumber(leg); ok && !o.emergency {
-		o.leg, o.ends = again, leg.StartedAt.Add(c.e.cfg.OutboundRingTimeout)
-		c.rec.CallerIDPresented = again.presentedOn()
-		return
+	if !o.emergency {
+		if again, ok := c.DialOwnNumber(leg); ok {
+			o.leg, o.ends = again, leg.StartedAt.Add(c.e.cfg.OutboundRingTimeout)
+			c.rec.CallerIDPresented = again.presentedOn()
+			return
+		}
 	}
 	// An emergency call tries every trunk it has, whatever the last one
 	// answered; an outside call tries the next after a refusal on a trunk
@@ -600,9 +602,14 @@ func (o *OutboundDial) Leave(c *Call) {
 // ErrLimited; an emergency call never meets the guard.
 func (c *Call) DialTrunk(choice TrunkChoice, anonymous bool) (*Leg, error) {
 	leg, err := c.dialTrunk(choice, anonymous, nil, nil)
-	if err != nil && leg != nil && leg.shown.ShownE164 != "" && !unanswered(err) && c.ownNumberOnce(choice) {
-		// Asterisk does not have the line's endpoint for other numbers (yet)
-		return c.dialTrunk(leg.shown, anonymous, nil, nil)
+	if err != nil && leg != nil && leg.shown.ShownE164 != "" && !unanswered(err) {
+		// Asterisk may not have the line's endpoint for other numbers yet. It
+		// gives every dial it cannot make the same answer, so this says
+		// nothing about the provider: the line keeps its switch, and nobody is
+		// told that it is wrong.
+		c.Logger().Info("Asterisk did not place a forwarded call with its caller's number, dialled with the line's own", "trunk", choice.TrunkID, "err", err)
+		choice.ShownE164 = ""
+		return c.dialTrunk(choice, anonymous, nil, nil)
 	}
 	return leg, err
 }

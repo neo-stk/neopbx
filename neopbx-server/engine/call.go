@@ -572,8 +572,8 @@ type Call struct {
 	// it: it goes back there when Asterisk makes no channel (parkApp.back).
 	offSlot *parkApp
 	// ownNumber holds the lines that did not take the caller's number on this
-	// call, by id, and the targets that had their second try, by number
-	// (DialOwnNumber).
+	// call, by id, and the targets that had their second try on a line, by
+	// line and number (DialOwnNumber).
 	ownNumber map[string]bool
 	// transferredBy is the extension that handed the call on last, by a blind
 	// transfer (TransferredBy).
