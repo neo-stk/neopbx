@@ -182,6 +182,10 @@ fw_logged() {
 # of the log the command prints: one line when the address is first
 # rejected and one with the count once it has been quiet for a minute. An
 # unrelated line of Asterisk's passes untouched.
+#
+# The quiet minute passes for real only with FW_QUIET_MINUTE=1, which the
+# native install on Debian 13 sets: the filter is the same program
+# everywhere, and docker/asterisk/test/quiet-acl.sh tests its counts.
 fw_acl_check() {
 	local id i
 	step "without the firewall: the log counts a blocked address's rejected packets"
@@ -205,11 +209,13 @@ fw_acl_check() {
 	fw_logged "Incoming SIP message from $FW_BLOCKED:" "$@" && fail "Asterisk's res_pjsip_acl line for $FW_BLOCKED reached the log"
 	fw_logged "probe@$FW_ALLOWED" "$@" || fail "Asterisk's line about the address that is not blocked did not pass"
 	pass "Asterisk rejects the blocked address; its two lines are out of the log, the filter's first line in, other lines pass"
-	wait_for "the count once the address was quiet for a minute" 100 \
-		fw_logged "SIP from $FW_BLOCKED: " "$@"
-	"$@" 2>&1 | grep -E -- "SIP from $FW_BLOCKED: [0-9]+ messages? rejected by the address list" | grep -qvE ': [012] messages? ' ||
-		fail "the count of $FW_BLOCKED is not at least three: $("$@" 2>&1 | grep -F "SIP from $FW_BLOCKED: ")"
-	pass "the count line follows a quiet minute"
+	if [ "${FW_QUIET_MINUTE:-0}" = 1 ]; then
+		wait_for "the count once the address was quiet for a minute" 100 \
+			fw_logged "SIP from $FW_BLOCKED: " "$@"
+		"$@" 2>&1 | grep -E -- "SIP from $FW_BLOCKED: [0-9]+ messages? rejected by the address list" | grep -qvE ': [012] messages? ' ||
+			fail "the count of $FW_BLOCKED is not at least three: $("$@" 2>&1 | grep -F "SIP from $FW_BLOCKED: ")"
+		pass "the count line follows a quiet minute"
+	fi
 	fw_api DELETE "/api/security/addresses/$id" >/dev/null
 	fw_net_down
 }

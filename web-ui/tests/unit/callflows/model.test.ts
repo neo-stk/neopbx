@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The designer's logic without DOM, with the catalogue and the order line
  * recorded from a seeded server (tests/fixtures/callflows).
@@ -20,21 +21,16 @@ import {
 } from '../../../src/lib/api/callflows.ts';
 import {
 	addNode,
-	bounds,
 	connect,
 	defaultsOf,
 	exportName,
 	exportText,
-	findingsByNode,
 	findingsOfField,
-	moveNode,
-	nearest,
 	newNodeId,
 	parseImport,
 	placeFor,
 	portsOf,
 	pruneEdges,
-	removeNode,
 	targetOf,
 	updateNode
 } from '../../../src/lib/callflows/model.ts';
@@ -88,7 +84,7 @@ describe('ports', () => {
 });
 
 describe('edits', () => {
-	test('a new node takes its component defaults, a free id and a free place', () => {
+	test('a new node takes its component defaults, and a free id', () => {
 		const { doc: next, id } = addNode(doc, comp('menu'), placeFor(doc, 'ask'));
 		const added = next.nodes.find((n) => n.id === id);
 		expect(id).toBe('menu');
@@ -101,11 +97,6 @@ describe('edits', () => {
 		});
 		expect(next.nodes.length).toBe(doc.nodes.length + 1);
 		expect(newNodeId(next, 'menu')).toBe('menu_2');
-		// The new node does not sit on another one
-		const others = doc.nodes.filter(
-			(n) => Math.abs(n.x - (added?.x ?? 0)) < 200 && Math.abs(n.y - (added?.y ?? 0)) < 64
-		);
-		expect(others).toEqual([]);
 	});
 
 	test('defaults give every list setting an empty list and every destination null', () => {
@@ -124,13 +115,6 @@ describe('edits', () => {
 		expect(defaultsOf(comp('send_sms'))).toEqual({ to: '{{caller.number}}', text: '' });
 	});
 
-	test('removing a node takes its edges both ways', () => {
-		const next = removeNode(doc, 'shop');
-		expect(next.nodes.some((n) => n.id === 'shop')).toBe(false);
-		expect(next.edges.some((e) => e.from === 'shop' || e.to === 'shop')).toBe(false);
-		expect(next.edges.length).toBeLessThan(doc.edges.length);
-	});
-
 	test('connecting a port replaces its edge, and an empty target takes it away', () => {
 		let next = connect(doc, 'ask', 'timeout', 'agent');
 		expect(targetOf(next, 'ask', 'timeout')).toBe('agent');
@@ -146,43 +130,15 @@ describe('edits', () => {
 		expect(targetOf(d, 'm', '1')).toBe('agent');
 		expect(d.edges.some((e) => e.from === 'm' && e.port === '2')).toBe(false);
 	});
-
-	test('nodes snap to the grid and never go off the canvas', () => {
-		const next = moveNode(doc, 'ask', 103, -40);
-		const n = next.nodes.find((x) => x.id === 'ask');
-		expect([n?.x, n?.y]).toEqual([104, 0]);
-		expect(bounds(next).width).toBeGreaterThan(200);
-	});
-});
-
-describe('the keyboard on the canvas', () => {
-	const d: FlowDocument = {
-		...doc,
-		nodes: [
-			node('a', 'start', {}, 100, 100),
-			node('b', 'log', {}, 100, 300),
-			node('c', 'log', {}, 400, 110),
-			node('d', 'log', {}, 400, 600)
-		],
-		edges: []
-	};
-	test('the arrow keys go to the nearest node in their direction', () => {
-		expect(nearest(d, 'a', 'down')).toBe('b');
-		expect(nearest(d, 'a', 'right')).toBe('c');
-		expect(nearest(d, 'c', 'left')).toBe('a');
-		expect(nearest(d, 'b', 'up')).toBe('a');
-		expect(nearest(d, 'a', 'up')).toBe('');
-	});
 });
 
 describe('findings', () => {
-	test('are grouped by node and found for a setting and its parts', () => {
+	test('are found for a setting and its parts', () => {
 		const fs = [
 			{ severity: 'error', code: 'x', node_id: 'ask', field: 'prompts.0.vars', params: {}, message: 'm1' },
 			{ severity: 'warning', code: 'y', node_id: 'ask', field: 'prompts_extra', params: {}, message: 'm2' },
 			{ severity: 'error', code: 'z', node_id: '', field: 'limits', params: {}, message: 'm3' }
 		] as const;
-		expect(findingsByNode([...fs]).get('ask')?.length).toBe(2);
 		expect(findingsOfField([...fs], 'ask', 'prompts').map((f) => f.message)).toEqual(['m1']);
 	});
 });

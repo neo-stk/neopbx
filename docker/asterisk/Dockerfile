@@ -40,7 +40,7 @@ RUN /recipe/fetch.sh /recipe
 # The recipe's tag goes into Asterisk's build user (build.sh), which the
 # server reads
 ARG RECIPE_REF=unknown
-COPY modules.txt build.sh asterisk-launcher.sh openssl.cnf sort-xml-docs.patch lgpl-notices.patch defer-register.patch bulk-registration.patch refer-replaces-channel.patch refuse-replaces.patch message-limits.patch end-subscriptions.patch hidden-caller.patch silent-line.patch pjproject-order.patch pjproject-object-dirs.patch res_pjsip_neopbx_limits.c /recipe/
+COPY modules.txt build.sh asterisk-launcher.sh openssl.cnf sort-xml-docs.patch lgpl-notices.patch defer-register.patch bulk-registration.patch refer-replaces-channel.patch refuse-replaces.patch message-limits.patch end-subscriptions.patch hidden-caller.patch rtp-timeout-any-stream.patch silent-line.patch pjproject-order.patch pjproject-object-dirs.patch res_pjsip_neopbx_limits.c res_neopbx_names.c recorder-time.patch /recipe/
 COPY --from=logfilter /out/ /recipe/logfilter-build/
 RUN /recipe/build.sh /recipe
 COPY bundle.sh manifest.sh manifest.txt /recipe/

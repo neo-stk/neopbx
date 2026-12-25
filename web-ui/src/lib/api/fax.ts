@@ -134,6 +134,10 @@ export const Fax = v.object({
 	stage: v.optional(v.picklist(FAX_STAGES)),
 	pages_done: v.optional(v.number()),
 	page: v.optional(v.number()),
+	/** How far the page is as the server answers, of how long it takes; how long a sent fax still takes (0: not known) */
+	page_elapsed_ms: v.optional(v.number()),
+	page_estimate_ms: v.optional(v.number()),
+	left_ms: v.optional(v.number()),
 	/** Whether Send again would go through for this person, from the retry route's own checks (#1576) */
 	retryable: v.optional(v.boolean()),
 	/** The reason in error as a sentence in the reader's language */

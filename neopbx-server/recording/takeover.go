@@ -64,6 +64,7 @@ type takeoverSpan struct {
 	Stereo    bool            `json:"stereo,omitempty"`
 	Retention int             `json:"retention,omitempty"`
 	Unsaved   bool            `json:"unsaved,omitempty"`
+	Lost      time.Duration   `json:"lost,omitempty"`
 	Tracks    []takeoverTrack `json:"tracks"`
 }
 
@@ -112,7 +113,7 @@ func (r *recorder) TakeoverSnapshot(c *engine.Call) (json.RawMessage, bool) {
 	s.Stopping = append(s.Stopping, r.stuck...)
 	if sp := r.span; sp != nil {
 		ts := &takeoverSpan{ID: sp.id, Segment: sp.segment, PauseSeg: sp.pauseSeg, Paused: sp.paused, PausedAt: sp.pausedAt,
-			Start: sp.start, Key: sp.key, Stereo: sp.stereo, Retention: sp.retention, Unsaved: !sp.saved.Load()}
+			Start: sp.start, Key: sp.key, Stereo: sp.stereo, Retention: sp.retention, Unsaved: !sp.saved.Load(), Lost: sp.lost}
 		for _, t := range sp.tracks {
 			tt := takeoverTrack{Name: t.name, Snoop: string(t.snoop), Started: t.started, Asked: t.asked, AskedAt: t.askedAt,
 				Done: t.done, Ended: t.ended, Part: t.part}
@@ -194,7 +195,7 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		}
 		return
 	}
-	sp := &span{id: ts.ID, segment: ts.Segment, start: ts.Start, key: ts.Key, stereo: ts.Stereo, retention: ts.Retention, saved: new(atomic.Bool)}
+	sp := &span{id: ts.ID, segment: ts.Segment, start: ts.Start, key: ts.Key, stereo: ts.Stereo, retention: ts.Retention, saved: new(atomic.Bool), lost: ts.Lost}
 	sp.saved.Store(!ts.Unsaved)
 	silent := false
 	sp.paused, sp.pausedAt, sp.pauseSeg, silent = r.pausedNow(c, ts)

@@ -109,7 +109,7 @@ class ServerRecentRepository implements RecentRepository {
     await _ensureLookupTables(api);
     // The answer as it came, so members the typed client does not know yet
     // (`missed_as_fax`) are read too.
-    final raw = await conn.caller.json(
+    final raw = await conn.reads.json(
       'GET',
       '/api/calls',
       // Own calls, those of an extension the person had included. The
@@ -147,7 +147,7 @@ class ServerRecentRepository implements RecentRepository {
 
     // Fetch raw JSON so we can also read `legs[].quality` from servers that
     // expose call quality alongside the generated Call fields.
-    final raw = await conn.caller.json('GET', '/api/calls/${Uri.encodeComponent(callId)}');
+    final raw = await conn.reads.json('GET', '/api/calls/${Uri.encodeComponent(callId)}');
     if (raw is! Map<String, Object?>) {
       throw const ApiException(ApiFailure.badAnswer, message: 'Unexpected call answer.');
     }

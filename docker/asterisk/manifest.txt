@@ -21,6 +21,7 @@ lib/libasteriskssl.so.1                          asterisk                 GPL-2.
 lib/libasteriskpj.so.2                           asterisk,pjproject       GPL-2.0-only AND GPL-2.0-or-later
 lib/asterisk/modules/codec_opus_open_source.so   asterisk,asterisk-opus   GPL-2.0-only
 lib/asterisk/modules/res_pjsip_neopbx_limits.so  recipe                   GPL-2.0-only
+lib/asterisk/modules/res_neopbx_names.so         recipe                   GPL-2.0-only
 lib/asterisk/modules/*.so                        asterisk                 GPL-2.0-only
 
 # Built here from source

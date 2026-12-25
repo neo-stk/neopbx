@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math/big"
 	"net"
+	"strings"
 	"time"
 )
 
@@ -22,7 +23,7 @@ type testCert struct {
 	config          *tls.Config
 }
 
-func newTestCert(ips ...string) (*testCert, error) {
+func newTestCert(hosts ...string) (*testCert, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, err
@@ -37,12 +38,15 @@ func newTestCert(ips ...string) (*testCert, error) {
 		BasicConstraintsValid: true,
 		IsCA:                  true,
 	}
-	for _, s := range ips {
-		ip := net.ParseIP(s)
-		if ip == nil {
-			return nil, fmt.Errorf("calls: %q is not an IP address", s)
+	for _, s := range hosts {
+		switch ip := net.ParseIP(s); {
+		case ip != nil:
+			tmpl.IPAddresses = append(tmpl.IPAddresses, ip)
+		case strings.HasSuffix(s, ".invalid"):
+			tmpl.DNSNames = append(tmpl.DNSNames, s)
+		default:
+			return nil, fmt.Errorf("calls: %q is neither an IP address nor a name under .invalid", s)
 		}
-		tmpl.IPAddresses = append(tmpl.IPAddresses, ip)
 	}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	if err != nil {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The self-hosted Material Symbols subset (static/fonts) has a glyph for
  * every icon the console draws. A name missing from the font draws nothing:

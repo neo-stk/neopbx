@@ -3,8 +3,6 @@ package console
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -12,7 +10,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 )
 
 // The routes of BLF and presence, through the whole pipeline.
@@ -221,30 +218,6 @@ func TestAnAdminSeesNoMoreThroughAnotherPersonsPhone(t *testing.T) {
 		}
 		hidden("owner after gina's saves", owner, false)
 	})
-}
-
-// Every refusal of presence has a text in English, the source of every
-// other language file.
-func TestEveryPresenceRefusalHasAText(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("static", "files", "lang", "en.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var en struct {
-		APIErrors map[string]string `json:"api_errors"`
-	}
-	if err := json.Unmarshal(raw, &en); err != nil {
-		t.Fatal(err)
-	}
-	for _, err := range presence.Refusals {
-		p, _ := presence.AsProblem(err)
-		if en.APIErrors[p.Code] == "" {
-			t.Errorf("api_errors.%s has no English text", p.Code)
-		}
-	}
-	if len(presence.Refusals) < 10 {
-		t.Fatalf("only %d refusals listed", len(presence.Refusals))
-	}
 }
 
 // Account-level favourites work without a web device, respect department

@@ -144,6 +144,8 @@ type roomSpan struct {
 	watched         bool // checkHold runs
 	// people: it holds only those who are not left out (LiveRoom.RecordPeople).
 	people bool
+	// lost is what the keys pressed so far took out of the file (keyLoss).
+	lost time.Duration
 }
 
 // roomPending is a recording that waits for its announcement.
@@ -456,12 +458,18 @@ func (r *roomRecorder) checkHold(l *engine.LiveRoom, sp *roomSpan) {
 	})
 }
 
-// moment is a moment of the span's file: not before Asterisk began it.
+// moment is where the span's file ends when it is cut at a moment: not before
+// Asterisk began it.
 func (sp *roomSpan) moment(at time.Time) time.Time {
-	if at.Before(sp.began) {
+	if at = at.Add(-sp.lost); at.Before(sp.began) {
 		return sp.began
 	}
 	return at
+}
+
+// clock is the moment at which limit is ms.
+func (sp *roomSpan) clock(ms int64) time.Time {
+	return sp.began.Add(time.Duration(ms)*time.Millisecond + sp.lost)
 }
 
 // limit is the length of the file up to a moment, at least 1: 0 is no
@@ -470,7 +478,7 @@ func (sp *roomSpan) limit(at time.Time) int64 {
 	if sp.began.IsZero() {
 		return 1
 	}
-	return max(1, at.Sub(sp.began).Milliseconds())
+	return max(1, (at.Sub(sp.began) - sp.lost).Milliseconds())
 }
 
 // askAgain plays the announcement again to the people at the door after the
@@ -771,7 +779,7 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 	}
 	e := ended{ID: sp.id, At: now, Result: result}
 	if r.halted {
-		e.Cut = Cut{Reason: CutHalted, From: end}
+		e.Cut = Cut{Reason: CutHalted, From: sp.moment(end)}
 	}
 	if (r.again || l.Blind()) && !sp.silent.IsZero() {
 		// Someone who missed the notice may have come back unseen
@@ -800,7 +808,7 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 		r.last = engine.RecordingCut{Recording: sp.id, From: sp.moment(end), LeftOut: sp.people}
 		if !sp.began.IsZero() {
 			e.Tracks = []trackInfo{{Name: sp.track}}
-			e.LimitMS = sp.limit(end)
+			e.LimitMS, e.Began, e.Lost = sp.limit(end), sp.began, sp.lost
 		}
 	}
 	for _, c := range l.Calls() {
@@ -1008,7 +1016,13 @@ func (r *roomRecorder) Left(l *engine.LiveRoom, c *engine.Call) {
 
 // Key takes the objection key while the announcement plays: nothing is
 // recorded while the person who pressed it is in the room.
-func (r *roomRecorder) Key(l *engine.LiveRoom, c *engine.Call, digit string) bool {
+func (r *roomRecorder) Key(l *engine.LiveRoom, c *engine.Call, digit string, pressed time.Duration) bool {
+	if sp := r.span; sp != nil {
+		if lost := r.svc.keyLoss(pressed); lost > 0 {
+			sp.lost += lost
+			l.StateChanged()
+		}
+	}
 	if x := r.waiting[c.ID]; x != nil {
 		if x.playback == "" || x.objection == "" || digit != x.objection {
 			return true
@@ -1278,6 +1292,7 @@ type roomSpanState struct {
 	Segments  map[string]int `json:"segments,omitempty"`
 	Never     bool           `json:"never,omitempty"`
 	People    bool           `json:"people,omitempty"`
+	Lost      time.Duration  `json:"lost,omitempty"`
 }
 
 // TakeoverSnapshot is what a fresh server needs to go on with the
@@ -1299,7 +1314,7 @@ func (r *roomRecorder) TakeoverSnapshot() json.RawMessage {
 	}
 	if sp := r.span; sp != nil {
 		s.Span = &roomSpanState{ID: sp.id, Track: sp.track, Start: sp.start, AskedAt: sp.askedAt, Began: sp.began, Reason: sp.reason, By: sp.by,
-			Account: sp.account, Rule: sp.rule, Retention: sp.retention, Unsaved: !sp.saved.Load(), Level: sp.level, Segments: sp.segments, Never: sp.never, People: sp.people}
+			Account: sp.account, Rule: sp.rule, Retention: sp.retention, Unsaved: !sp.saved.Load(), Level: sp.level, Segments: sp.segments, Never: sp.never, People: sp.people, Lost: sp.lost}
 	}
 	b, err := json.Marshal(s)
 	if err != nil {
@@ -1417,13 +1432,13 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	}
 	sp := &roomSpan{id: ts.ID, track: track, start: ts.Start, askedAt: ts.AskedAt, began: ts.Began,
 		reason: ts.Reason, by: ts.By, account: ts.Account, rule: ts.Rule, retention: ts.Retention, saved: new(atomic.Bool), level: ts.Level,
-		segments: map[string]int{}, never: ts.Never}
+		segments: map[string]int{}, never: ts.Never, lost: ts.Lost}
 	sp.saved.Store(!ts.Unsaved)
 	if sp.began.IsZero() {
 		sp.began = sp.askedAt
 	}
 	if limit > 0 {
-		sp.silent = sp.began.Add(time.Duration(limit) * time.Millisecond)
+		sp.silent = sp.clock(limit)
 		sp.checked = sp.silent
 	} else if slices.ContainsFunc(s.Missed, func(id string) bool { _, in := ts.Segments[id]; return in }) {
 		// Someone in the room missed the notice and no moment was kept:
@@ -1459,7 +1474,7 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 func (r *roomRecorder) checked(l *engine.LiveRoom, id string, wordless bool, f lookedUp) {
 	if f.err == nil && f.runs || f.err != nil && !wordless {
 		if sp := r.span; wordless && sp != nil && sp.id == id && f.row.limitMS > 0 && sp.silent.IsZero() {
-			sp.silent = sp.began.Add(time.Duration(f.row.limitMS) * time.Millisecond)
+			sp.silent = sp.clock(f.row.limitMS)
 			sp.checked = sp.silent
 			r.keepLimit(l, sp, f.row.limitMS)
 		}
@@ -1492,7 +1507,7 @@ func (r *roomRecorder) checked(l *engine.LiveRoom, id string, wordless bool, f l
 // everybody else heard it again.
 func (r *roomRecorder) endPeople(l *engine.LiveRoom, ts *roomSpanState, track string, w *spanWord, asked bool) {
 	sp := &roomSpan{id: ts.ID, track: track, start: ts.Start, began: ts.Began, reason: ts.Reason, by: ts.By, account: ts.Account, rule: ts.Rule,
-		retention: ts.Retention, never: ts.Never, saved: new(atomic.Bool), people: true, segments: map[string]int{}}
+		retention: ts.Retention, never: ts.Never, saved: new(atomic.Bool), people: true, segments: map[string]int{}, lost: ts.Lost}
 	if sp.began.IsZero() {
 		sp.began = ts.AskedAt
 	}

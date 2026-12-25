@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, test } from 'vitest';
 import userNav from '../../fixtures/nav-user.json';
 import type { NavArea } from '#lib/api/console.ts';

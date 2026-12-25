@@ -107,7 +107,7 @@ func ReadTIFF(data []byte, lim Limits, each func(*Page) error) (TIFFInfo, error)
 		}
 		info.Pages++
 		info.BadRows += bad
-		if truncated {
+		if page.Truncated = truncated; truncated {
 			info.Truncated++
 		}
 		if err := each(page); err != nil {

@@ -142,13 +142,14 @@ settings as channel variables and continues the channel into the helper context
 NPBX_FAX_FILE       <spool>/fax/<token>.tif
 NPBX_FAX_OPTIONS    f (fallback to audio), z when T.38 is on, F when it is off
 NPBX_FAX_ECM        yes or no
+NPBX_FAX_MODEMS     v17, v27, v29: the ones the top speed allows
 NPBX_FAX_MINRATE    2400 to 14400
 NPBX_FAX_MAXRATE    2400 to 14400
 NPBX_FAX_STATIONID  the box's station ID
 NPBX_FAX_HEADER     the box's header
 ```
 
-The helper sets `FAXOPT(ecm)`, `minrate`, `maxrate`, `localstationid` and `headerinfo`, runs
+The helper sets `FAXOPT(ecm)`, `modem`, `minrate`, `maxrate`, `localstationid` and `headerinfo`, runs
 `ReceiveFAX` and copies the result into `NPBX_FAX_STATUS`, `NPBX_FAX_ERROR`, `NPBX_FAX_PAGES`,
 `NPBX_FAX_RATE`, `NPBX_FAX_REMOTE`, `NPBX_FAX_ECM_USED` and `NPBX_FAX_MODE`, then returns into
 Stasis with the argument `fax-done`. A hangup handler sets the same variables when the caller hangs
@@ -569,6 +570,8 @@ A fax as `GET /api/faxes/{id}` answers it (`Fax` in openapi.json) carries:
 | `pages` | The fax's page count: a sent fax's document; for a received fax the pages that arrived (while it runs, those that arrived whole) |
 | `pages_done` | The pages that went over the line whole. A fax that failed or was cancelled keeps here the pages that went out before |
 | `page` | The page going over now, 1 for the first; 0 when none does. A sent fax's page never goes past `pages` |
+| `page_elapsed_ms`, `page_estimate_ms` | How long that page is under way as the answer or message is made, and how long it takes in all ([Movement within a page](#movement-within-a-page)); 0 while no page goes over |
+| `left_ms` | About how long a sent fax still takes, 0 when that is not known |
 | `rate_bps`, `t38`, `ecm` | The speed the machines agreed on (0 before they did), whether it runs over T.38, whether error correction is on |
 | `attempts`, `max_attempts`, `next_attempt_at` | The tries made so far, the tries allowed, when the next try starts |
 | `error` | The reason it failed or waits for a retry, from the list below; empty otherwise |
@@ -594,6 +597,40 @@ knows only the pages that arrived, so "Receiving page 3" is `page` alone. The la
 the words: `fax.stage.<stage>`, `fax.progress.page_of`, `fax.progress.page`,
 `fax.progress.retry_at` and `fax.error.<reason>` (`line_dropped` takes `{page}`, which is
 `pages_done + 1`).
+
+### Movement within a page
+
+Asterisk says when a page is over and nothing about how far it got. So the engine works out how long
+the page should take when it begins (`engine/faxpace.go`), and the clients draw the movement. The
+numbers change only with a page or the speed, so they cost no message of their own.
+
+- **A sent page:** its size on the line at the agreed speed. The fax service counts the bits of each
+  page in the background as the fax starts (`ccitt.PageBits`): T.6 with error correction, T.4
+  without. A page takes 1.06 times its bits over the speed, 3.7 seconds for the training and the
+  confirmation around it (again for every 64 KiB with error correction), and the first page 7 seconds
+  more. From the second page on, the time the pages before took corrects the estimate.
+- **A received page:** the time the pages before it took, at today's speed; the first counts as a full
+  page of text. Nobody knows how many pages come, so `left_ms` stays 0.
+- **A change of speed within a page:** the page goes on from the share it had, with the rest at the new
+  speed.
+
+A client counts from the moment the answer or message came, on its own steady clock, so a wrong clock on
+either side changes nothing. The page moves evenly up to 85 % of its estimate, then slower and slower,
+and never ends before the server says that it is over. The web app (`web-ui/src/lib/fax/pace.ts`) and the
+apps (`apps/mobile/lib/features/fax/fax_pace.dart`) draw the same from the same table of tests. The time
+left shows in rough words, from "about 3 minutes left" to "a few seconds left".
+
+Measured with a real Asterisk and the carrier simulator's fax peer, time left named at the start of the
+first page against the time the fax took:
+
+| Fax | Speed | Named | Took |
+|---|---|---|---|
+| 4 full pages, audio | 14400 | 110 s | 108 s |
+| 4 short pages, T.38 | 14400 | 40 s | 39 s |
+| 1 full page, T.38 | 9600 | 54 s | 53 s |
+| 4 short pages, audio | 9600 | 49 s | 47 s |
+| 4 short pages, T.38 | 4800 | 75 s | 80 s |
+| 1 short page, audio | 4800 | 29 s | 28 s |
 
 ### Reasons
 
@@ -734,9 +771,9 @@ a fax sent).
 
 When the server starts, it looks at the faxes a previous run left `sending` or `receiving`:
 
-- one that Asterisk still runs (the manager's `FAXSessions` names its file) is waited for, and shows
-  as `dialling` (sent) or `receiving` (received; one whose first page had not begun stays unseen)
-  until its result comes back;
+- one that Asterisk still runs (the manager's `FAXSessions` names its file) is followed there once a
+  second (`fax/follow.go`), and shows its real stage, page and speed until its result comes back; a
+  received one whose first page had not begun stays unseen. Its webhooks do not go out again;
 - one Asterisk no longer runs had its call end while the server was down. A fax sent ends as it
   went when Asterisk kept its result: the fax helper writes it into Asterisk's database (family
   `neopbx-fax`, the fax's folder as the key, with the time), and the server reads it over the
@@ -833,6 +870,10 @@ The web caller's Fax tab reads faxes through the routes of the console and three
   when it waited behind the same account's other page, both with `Retry-After`), and drawn pages
   stay in a cache of 48 MiB in memory, which forgets a fax's pages when the fax is deleted. So a
   reader that opens a fax of 50 pages draws one page at a time and none it saw before.
+- A fax that is still coming in has pictures of the pages that arrived. Asterisk writes a page into its
+  file in one piece when the page is over and counts it then, so a page is given out once it is counted
+  and all its rows are there; one asked for in that very moment answers 503 `fax_pages_busy` with
+  `Retry-After`. These pages need no poppler.
 - Looking at a page does not mark a fax read, since the list shows first pages; opening the PDF
   (`/document`) does, and the web caller marks a fax read with `POST /api/faxes/{id}/read` when the
   person opens it. `POST /api/faxes/{id}/unread` makes a received fax unread again for everyone who
@@ -866,14 +907,16 @@ Its Faxes tab is the web caller's Fax tab in the console's frame: the same store
 progress and sender (`web-ui/src/lib/fax`), with the boxes in reach (`mine=false`) instead of the
 boxes one reads oneself. Received and sent faxes are one list with a search and the box filter; on a
 wide screen the opened fax is beside the list. `fax.changed` moves a running fax's meter and brings
-new faxes in. The opened fax's actions (Stop, Send again, Answer by fax, the PDF, forward by mail,
+new faxes in; after a lost connection the list loads again. While a fax runs, the opened fax marks the pages that
+are over and moves with the one going. The opened fax's actions (Stop, Send again, Answer by fax, the PDF, forward by mail,
 mark unread, delete) are the console's own (`supervisor/calls/faxes/FaxDetail.svelte`); the shared
 parts take their sizes inside an element with the class `np-shared`. The sender also shows the
 person's address for mail to fax when that is on.
 
 A fax call looks like a fax wherever the console shows calls (`web-ui/src/lib/fax/calls.ts`): on the
 live board it has the fax mark and the word Fax, the box and the direction ("From Office fax") and,
-while it runs, the page ("Page 3 of 10"); it offers only End, since the server refuses holding,
+while it runs, the page ("Page 3 of 10"), the bar and the time left (`FaxCallPace.svelte`, also on the
+web caller's call screen); it offers only End, since the server refuses holding,
 moving, parking and listening in on a fax. The call logs show the fax mark and the box in place of
 the direction, and a call that only sounded like a fax machine (`missed_as_fax`) as "Missed call,
 sounded like a fax machine". The call reports' column Faxes comes from the server.
@@ -1338,7 +1381,7 @@ folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address w
 | `ecm` | on | Error correction mode |
 | `t38` | on | Offer T.38 where the trunk offers it; off sends every fax as audio |
 | `adapter_t38` | on | T.38 on the endpoints of analogue adapters (devices of the kind `adapter`), so fax machines behind them relay over T.38 |
-| `min_rate_bps`, `max_rate_bps` | 2400, 14400 | The rates the modems may use (2400, 4800, 7200, 9600, 12000, 14400) |
+| `min_rate_bps`, `max_rate_bps` | 2400, 14400 | The rates the modems may use (2400, 4800, 7200, 9600, 12000, 14400). Asterisk holds a fax down only by its modems, so the top speed picks them: a fax runs at most at 4800 (setting 2400 or 4800), 9600 (7200 or 9600) or 14400 (12000 or 14400). The lowest speed is checked, not enforced on the line |
 | `resolution` | `fine` | `fine` (204 × 196 dpi) or `normal` (204 × 98 dpi) for sent faxes |
 | `attempts`, `retry_minutes` | 3, 5 | Tries of a fax that found the line busy or unanswered, and the minutes between them |
 | `max_upload_bytes`, `max_pages` | 20 MB, 50 | The largest file and the most pages a file may have (1 to 50 MB, 1 to 200 pages) |
@@ -1398,6 +1441,8 @@ carry `person: true`, from the switch without a box `picked: true`; `fax.queued`
 | `fax/ccitt`, `fax/document` | The codings against the Go x/image test files, round trips, TIFF and PDF output, hostile files (truncated, looping offsets, huge sizes), uploads and the limits of the rasterizer |
 | `fax` | The store, the queue with retries, cancel and retry, internal delivery, mails, retention, the resolver; the automatic boxes, their names and moves, what goes with a person or department, new numbers under each setting, what a fax goes out as, the sender checked again at each try, the limits on conversions and sends, the forward count in the database (two at once, a restart, the hour) and where a fax may be forwarded |
 | `fax/progress_test.go` | Every stage of a fax sent with a retry in between, the retry's reason, time and try, cancel mid-page with its pages and no retry, the readers of a box, a running fax on the socket at most once a second, a restart that finishes faxes whose call ended and waits for the others, every res_fax error has a reason |
+| `engine/faxpace_test.go`, `fax/ccitt/size_test.go` | The estimate as a table (sizes, speeds, a change of speed, a page without a size, the last page, what the pages before teach) and the bits of a page against what the encoders write |
+| `fax/follow_test.go` | A running fax says how far its page is in the API and on the socket, one that ran on through a restart shows its page and sends no webhook twice, a page of a fax coming in is seen once it is whole |
 | `fax/push_test.go` | A fax sent wakes its sender when it went out and when it failed, not when the sender stopped it; a fax received wakes the readers of its box and nobody else |
 | `engine/faxprogress_test.go` | Against the fake Asterisk playing a fax page by page (`fake.FaxScript`): a sent and a received fax report each stage and page in order, a sent fax is a fax call from its first moment, cancel while it rings, negotiates and mid-page, a far end that hangs up, a fax that ran on while the engine restarted comes back as its result and makes no call |
 | `reports/fax_test.go` | A fax call counts as a fax and in no voice figure, the lines count it, the call log says which calls were faxes |
@@ -1423,7 +1468,7 @@ carry `person: true`, from the switch without a box `picked: true`; `fax.queued`
 | `console/contract` | The answers of every role and the cases of `cases_fax_test.go` |
 | `calls/faxcalls/fax_test.go` | Real Asterisk against the carrier simulator's fax peer: a fax in and out over T.38 and as audio, page by page compared with what was sent, a fax detected on a voice number, and a fax and a voice call to a line by digits only |
 | `calls/faxcalls/adapter_test.go` | Real Asterisk with an analogue adapter in T.38 gateway mode and a fax machine that speaks audio only behind it (`carriersim.StartAdapter`): a page from the machine into a fax box and to a fax machine outside, and one from outside to the machine, each over T.38 and compared pixel by pixel; and the machine behind an adapter without T.38, whose page arrives as audio |
-| `calls/faxcalls/progress_test.go`, `service_test.go` | Real Asterisk, its manager interface with the server's own user, and the fax peer: three pages out and in over T.38 and as audio report dialling, connected, pages 1, 2 and 3 in order at a speed a modem runs and the end; cancel mid-page ends the call, the far end keeps the first page and the result says cancelled with it; through the fax service, a busy fax machine gives the retry state with its reason, time and try, then the fax goes out, and a fax cancelled mid-page keeps its page and is not tried again |
+| `calls/faxcalls/progress_test.go`, `service_test.go` | Real Asterisk, its manager interface with the server's own user, and the fax peer: three pages out and in over T.38 and as audio report dialling, connected, pages 1, 2 and 3 in order at a speed a modem runs and the end; each page of a sent fax takes about as long as estimated; a fax keeps to the top speed; cancel mid-page ends the call, the far end keeps the first page and the result says cancelled with it; through the fax service, a busy fax machine gives the retry state with its reason, time and try, then the fax goes out, and a fax cancelled mid-page keeps its page and is not tried again |
 | `calls/faxcalls/faxlisten_test.go`, `faxlisten_dest_test.go`, `faxlisten_more_test.go` | Real Asterisk, the fax peer and phones of the farm: a number that listens rings as fast as one that does not (within a second; it was five seconds late before), a fax stops a ringing phone and a ring group as answered elsewhere and lands page by page, an answered voice call stays a call with audio and keys both ways and a ringback tone and a steady 1100 Hz tone in it, a person takes a call as a fax and someone not on the call cannot |
 | `web-ui/tests/unit/fax`, `web-ui/e2e/fax` | The page logic; the pages in a browser against a seeded server: the switches on a number, in the number list, on a line and on a person, the box form, the settings and the menu entry by role (`listen.spec.ts`, `fax.spec.ts`) |
 

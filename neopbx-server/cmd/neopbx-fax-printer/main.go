@@ -78,6 +78,12 @@ func main() {
 		os.Exit(paperDropCmd(os.Args[2:]))
 	case "proxy":
 		os.Exit(proxyCmd(os.Args[2:]))
+	case "render":
+		// Windows: draws one printout's pages, started by the printer itself
+		faxprinter.ServeRender(os.Stdin, os.Stdout)
+		return
+	case "log-folder", "policy", "administrator", "drop-entries":
+		os.Exit(windowsCmd(os.Args[1], os.Args[2:]))
 	}
 	usage()
 }

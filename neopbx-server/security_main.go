@@ -78,9 +78,21 @@ func securityPart(cfg *config.Config, sec *security.Service, ariPassword string,
 // amiFaxSessions reads a running fax's state through AMI.
 type amiFaxSessions struct{ s *ami.FaxSessions }
 
-// FaxRunning tells whether Asterisk runs a fax on the file.
-func (a amiFaxSessions) FaxRunning(ctx context.Context, file string) (bool, error) {
-	return a.s.Running(ctx, file)
+// FaxState reads the fax Asterisk runs on the file; runs is false when none
+// does.
+func (a amiFaxSessions) FaxState(ctx context.Context, file string) (st engine.FaxSessionState, runs bool, err error) {
+	x, runs, err := a.s.OnFile(ctx, file)
+	return faxStateOf(x), runs, err
+}
+
+// faxStateOf is the engine's form of what AMI says of a fax.
+func faxStateOf(st ami.FaxSession) engine.FaxSessionState {
+	done := st.PagesSent
+	if st.Operation == "receive" {
+		done = st.PagesRecv
+	}
+	return engine.FaxSessionState{Page: st.Page, PagesDone: done, RateBPS: st.RateBPS, Negotiated: st.Negotiated, ECM: st.ECM,
+		T38: st.Type == "T.38"}
 }
 
 // ForgetFaxSession drops the session number kept for a channel whose fax
@@ -92,11 +104,7 @@ func (a amiFaxSessions) FaxSession(ctx context.Context, channel string) (engine.
 	if err != nil {
 		return engine.FaxSessionState{}, err
 	}
-	done := st.PagesSent
-	if st.Operation == "receive" {
-		done = st.PagesRecv
-	}
-	return engine.FaxSessionState{Page: st.Page, PagesDone: done, RateBPS: st.RateBPS, Negotiated: st.Negotiated}, nil
+	return faxStateOf(st), nil
 }
 
 // startSIPBlocker starts the job that keeps the firewall set of blocked

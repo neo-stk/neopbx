@@ -19,6 +19,7 @@ import 'package:neopbx/features/desktop/tray/tray_icon.dart';
 import 'package:neopbx/features/desktop/tray/tray_model.dart';
 import 'package:neopbx/features/desktop/tray/tray_providers.dart';
 import 'package:neopbx/features/desktop/updates/update_providers.dart';
+import 'package:neopbx/features/fax/fax_models.dart';
 import 'package:neopbx/features/recent/recent_models.dart';
 import 'package:neopbx/features/status/status_repository.dart';
 import 'package:neopbx/l10n/gen/app_localizations_en.dart';
@@ -108,6 +109,35 @@ class _Watcher extends DBusObject {
 }
 
 void main() {
+  test('a fax on its way has a row that says to whom and which page', () {
+    TrayView view(FaxItem? sending) => trayView(
+      l10n: AppLocalizationsEn(),
+      call: null,
+      systems: PhoneSystems.empty,
+      status: null,
+      recent: const [],
+      count: 0,
+      sending: sending,
+    );
+    expect(view(null).menu.where((i) => i.id.startsWith(TrayAction.faxPrefix)), isEmpty);
+    final row = view(
+      FaxItem(
+        id: '41',
+        direction: FaxDirection.outgoing,
+        status: 'sending',
+        stage: FaxStage.sending,
+        createdAt: DateTime.utc(2026, 12, 24),
+        remoteName: 'Nordlicht Bäckerei',
+        page: 2,
+        pagesDone: 1,
+        pages: 4,
+        rateBps: 14400,
+      ),
+    ).menu.singleWhere((i) => i.id == 'fax:41');
+    expect(row.label, 'Fax: Nordlicht Bäckerei, Sending page 2 of 4');
+    expect(row.enabled, isTrue);
+  });
+
   final l10n = AppLocalizationsEn();
 
   group('trayView', () {
@@ -288,12 +318,16 @@ void main() {
         name: 'org.kde.StatusNotifierItem-4242-1',
         path: DBusObjectPath('/MenuBar'),
       );
-      final layout = await menuObject.callMethod('com.canonical.dbusmenu', 'GetLayout', [
-        const DBusInt32(0),
-        const DBusInt32(-1),
-        DBusArray.string(const []),
-      ]);
-      final rows = layout.returnValues[1].asStruct()[2].asVariantArray().map((v) => v.asStruct()).toList();
+      Future<List<List<DBusValue>>> read() async {
+        final layout = await menuObject.callMethod('com.canonical.dbusmenu', 'GetLayout', [
+          const DBusInt32(0),
+          const DBusInt32(-1),
+          DBusArray.string(const []),
+        ]);
+        return layout.returnValues[1].asStruct()[2].asVariantArray().map((v) => v.asStruct()).toList();
+      }
+
+      final rows = await read();
       Map<String, DBusValue> rowProps(int i) => rows[i][1].asStringVariantDict();
       expect(rows, hasLength(6));
       expect(rowProps(0)['enabled'], const DBusBoolean(false));
@@ -332,6 +366,13 @@ void main() {
       expect(await tray.set(icon: icon, tooltip: 'NeoPBX: In a call', menu: menu.sublist(3)), isTrue);
       final signal = await updated.timeout(const Duration(seconds: 2));
       expect(signal.values[0].asUint32(), 2);
+      // Its rows keep their ids, so none takes over what the panel knows of another
+      expect([for (final row in await read()) row[0].asInt32()], [4, 5, 6]);
+      await click(1); // Gone from the menu
+      await click(4);
+      await _until(() => clicks.length >= 3, 'the click in the new menu');
+      expect(clicks.last, 'quit');
+      expect(clicks, hasLength(3));
       await tray.remove();
     });
 

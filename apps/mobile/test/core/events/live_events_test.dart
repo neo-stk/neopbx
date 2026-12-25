@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/api/cookie_jar.dart';
 import 'package:neopbx/core/api/http_api_caller.dart';
 import 'package:neopbx/core/api/server_address.dart';
@@ -37,6 +38,28 @@ class _Sockets {
 
   LiveSocketOpener opener(CookieJar jar) =>
       () => openServerSocket(address, '/ws/console-events', cookies: jar);
+}
+
+/// Holds every request until the test ends it.
+class _LostCaller implements ApiCaller {
+  final asked = <Completer<Object?>>[];
+
+  @override
+  Future<Object?> json(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool raw = false,
+    Map<String, String> headers = const {},
+  }) {
+    asked.add(Completer());
+    return asked.last.future;
+  }
+
+  @override
+  Future<ApiResponse> raw(String method, String path, {Map<String, String>? query, ApiBody? body}) =>
+      throw UnimplementedError();
 }
 
 void main() {
@@ -150,6 +173,76 @@ void main() {
     sockets.refuseWith = 0;
     await _until(() => sockets.opened.length == 1 && later.state.status == LiveStatus.open);
     await later.dispose();
+  });
+
+  test('emits a resync on the first open after a failed attempt', () async {
+    sockets.refuseWith = 502;
+    final live = LiveEventSocket(sockets.opener(CookieJar()), backoff: (_) => const Duration(milliseconds: 20));
+    addTearDown(live.dispose);
+    final got = <String>[];
+    live.messages.listen((m) => got.add(m.type));
+    live.start();
+    await _until(() => live.state.status == LiveStatus.waiting);
+    sockets.refuseWith = 0;
+    await _until(() => got.isNotEmpty);
+    expect(got, [LiveMessage.resync]);
+  });
+
+  group('a read the server did not answer', () {
+    late _LostCaller caller;
+    late ServerConnection conn;
+    late List<String> got;
+    setUp(() {
+      caller = _LostCaller();
+      conn = ServerConnection(
+        address: sockets.address,
+        cookies: CookieJar(),
+        caller: caller,
+        openLive: sockets.opener(CookieJar()),
+      );
+      addTearDown(conn.close);
+      got = [];
+      conn.liveEvents().messages.listen((m) => got.add(m.type));
+    });
+    Future<void> open() async {
+      conn.acquireLiveEvents();
+      await _until(() => conn.liveEvents().state.status == LiveStatus.open);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
+
+    final lost = throwsA(isA<ApiException>());
+
+    test('before the socket opened is asked again when it opens', () async {
+      final read = expectLater(conn.api.getMyStatus(), lost);
+      caller.asked.single.completeError(const ApiException(ApiFailure.network));
+      await read;
+      await open();
+      expect(got, [LiveMessage.resync]);
+    });
+
+    test('brings one resync when it is given up after the socket opened, and none when it began later', () async {
+      final early = [expectLater(conn.api.getMyStatus(), lost), expectLater(conn.api.getMyStatus(), lost)];
+      await open();
+      expect(got, isEmpty);
+      for (final read in caller.asked) {
+        read.completeError(const ApiException(ApiFailure.network, message: 'timeout'));
+      }
+      await Future.wait(early);
+      await _until(() => got.isNotEmpty);
+      final late = expectLater(conn.api.getMyStatus(), lost);
+      caller.asked.last.completeError(const ApiException(ApiFailure.network));
+      await late;
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      expect(got, [LiveMessage.resync]);
+    });
+
+    test('is not one the server refused', () async {
+      final read = expectLater(conn.api.getMyStatus(), lost);
+      caller.asked.single.completeError(const ApiException(ApiFailure.refused, status: 404, code: 'no_extension'));
+      await read;
+      await open();
+      expect(got, isEmpty);
+    });
   });
 
   test('emits a synthetic resync after reconnecting, not on the first open', () async {

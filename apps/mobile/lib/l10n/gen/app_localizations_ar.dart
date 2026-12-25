@@ -199,9 +199,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callEndUnavailable => 'تعذّر الوصول إلى أي أحد.';
 
   @override
-  String get callErrorDeviceDisabled => 'هاتف الويب الخاص بك متوقف. اطلب من المسؤول تشغيله.';
-
-  @override
   String get callErrorDeviceLimit =>
       'أنت تستخدم بالفعل أقصى عدد مسموح من الأجهزة. أزِل جهازًا من «أجهزتك» في الإعدادات.';
 
@@ -1867,6 +1864,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopLinkTitle => 'الاتصال من رابط هاتف';
 
   @override
+  String get desktopLogNotPrivate =>
+      'لا يكتب NeoPBX سجلًا لأنه لا يستطيع جعل هذا المجلد خاصًا. احذف المجلد ثم أعد تشغيل NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'لا يكتب NeoPBX سجلًا لأنه لا يستطيع الكتابة في هذا المجلد. تحقق من المساحة الخالية على القرص ثم أعد تشغيل NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'يحتاج NeoPBX إلى الميكروفون لإجراء المكالمات واستقبالها. اسمح باستخدام الميكروفون لـ NeoPBX في إعدادات الكمبيوتر، ثم عُد.';
 
@@ -1907,6 +1912,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'فتح روابط الهاتف باستخدام NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'تعذّرت قراءة السياسة على هذا الكمبيوتر: $reason. تبقى طابعة الفاكس والبدء عند تسجيل الدخول متوقفين إلى أن تصبح قراءتها ممكنة.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'تعذّرت قراءة السياسة على هذا الكمبيوتر: $reason. تبقى الإعدادات التي حددتها آخر مرة سارية.';
+  }
 
   @override
   String get desktopPolicyNote => 'حدّد المسؤول بعض هذه الإعدادات لهذا الكمبيوتر.';
@@ -2376,6 +2391,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'أُعيد تشغيل الخادم أثناء هذا الفاكس، لذا ربما وصل إلى المستلم. تحقق معه قبل أن ترسله مرة أخرى.';
+
+  @override
   String get faxErrorNegotiationFailed => 'لم تتفق أجهزة الفاكس على طريقة الإرسال.';
 
   @override
@@ -2463,6 +2482,20 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get faxFrom => 'من';
+
+  @override
+  String get faxLeftMinute => 'حوالي دقيقة واحدة متبقية';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'حوالي $count د متبقية';
+  }
+
+  @override
+  String get faxLeftSeconds => 'بضع ثوانٍ متبقية';
+
+  @override
+  String get faxLeftUnderMinute => 'أقل من دقيقة متبقية';
 
   @override
   String get faxLoadFailed => 'تعذر تحميل الفاكسات.';
@@ -2664,6 +2697,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'إرسال الصفحة $page من $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'بانتظار الإرسال';
 
   @override
@@ -2774,6 +2812,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get faxShare => 'مشاركة PDF';
+
+  @override
+  String get faxStageDone => 'تم';
 
   @override
   String get faxStatusCancelled => 'ملغى';
@@ -3148,6 +3189,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get password => 'كلمة المرور';
 
   @override
+  String get phoneDeviceDisabled => 'هذا الجهاز متوقف عن المكالمات. اطلب من المسؤول تشغيله.';
+
+  @override
+  String get phoneDeviceRemoved => 'تمت إزالة هذا الجهاز. اتصل مجدداً لإجراء المكالمات واستقبالها هنا.';
+
+  @override
+  String get phoneNoCalls => 'لا مكالمات على هذا الجهاز الآن.';
+
+  @override
+  String get phoneReplaced => 'فُتح الهاتف في نسخة أخرى من هذا التطبيق.';
+
+  @override
+  String get phoneServerRefused => 'لم يقبل الخادم هذا الجهاز.';
+
+  @override
   String get phoneSetupCopy => 'نسخ الرابط';
 
   @override
@@ -3173,6 +3229,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'إعداد تطبيق الهاتف';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'لا يستطيع التطبيق قراءة تسجيل الدخول المحفوظ. افتح قفل سلسلة المفاتيح أو سجّل الدخول من جديد.';
 
   @override
   String get pushCheckBattery => 'قد يمنع توفير البطارية رنين المكالمات عندما يعمل NeoPBX في الخلفية.';

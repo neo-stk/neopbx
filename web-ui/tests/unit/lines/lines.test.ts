@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The logic of the Lines pages (src/lib/lines/lines.ts): a line's state in
  * words, a connection test's sentence, the calls of a line from the live

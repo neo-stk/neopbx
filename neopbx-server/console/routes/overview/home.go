@@ -232,6 +232,9 @@ const (
 	// AttentionMusicUnreadable: Asterisk cannot read the default music on
 	// hold, so callers on hold and in queues hear nothing (#1885).
 	AttentionMusicUnreadable = "music_unreadable"
+	// AttentionSoundPacksMissing: the server's start could not install sound
+	// packs, so calls lack prompts or music (#3065); details packs.
+	AttentionSoundPacksMissing = "sound_packs_missing"
 	// AttentionRecordingsBehind: the server could not read the recordings
 	// of prompts and announcements after a change, so calls miss it (#2717).
 	AttentionRecordingsBehind = "recordings_behind"
@@ -634,6 +637,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 		if item, ok := h.musicAttention(); ok {
 			attention = append(attention, item)
+		}
+		if h.d.Media != nil {
+			if missing := h.d.Media.PacksMissing(); len(missing) > 0 {
+				attention = append(attention, AttentionItem{Kind: AttentionSoundPacksMissing, Severity: SeverityWarning, Count: len(missing),
+					Href: "/admin/incoming-calls/announcements", Details: map[string]string{"packs": strings.Join(missing, ", ")}})
+			}
 		}
 		if h.d.Media != nil && h.d.Media.Behind(ctx) {
 			attention = append(attention, AttentionItem{Kind: AttentionRecordingsBehind, Severity: SeverityWarning, Count: 1,
@@ -1339,7 +1348,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2

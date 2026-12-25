@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The logic of the remote sites pages: the checks of the gateway's settings
  * match the server's, and a site offers only the devices it may take.

@@ -74,10 +74,15 @@ func TestTheLineEntryHidesTheCallersTheEngineHides(t *testing.T) {
 	}
 }
 
-// saysWho lists the lines of a phone's SIP trace that name the caller.
+// saysWho lists the lines of a phone's SIP trace that name the caller. The
+// lines of a sign-in are left out: they name only the phone itself, and their
+// random values may begin like a number.
 func saysWho(log string, who ...string) []string {
 	var lines []string
 	for _, l := range strings.Split(log, "\n") {
+		if strings.Contains(l, ": Digest ") {
+			continue
+		}
 		for _, w := range who {
 			if strings.Contains(l, w) {
 				lines = append(lines, strings.TrimSpace(l))

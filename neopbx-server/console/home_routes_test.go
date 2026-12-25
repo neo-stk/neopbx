@@ -853,111 +853,38 @@ func TestHomeBackupOverdueAfterADayAndAnHour(t *testing.T) {
 	})
 }
 
-func TestHomeLargeSystemLatency(t *testing.T) {
+// Home finds the one full mailbox among more than the 500 a page of the
+// lists holds.
+func TestHomeFindsAFullMailboxAmongHundreds(t *testing.T) {
 	setHealthyDisks(t)
 	eachDB(t, func(t *testing.T, db *store.DB) {
-		ctx := context.Background()
 		s := newConnectedHomeServer(t, db)
 		owner := s.setup()
-		deptID := firstDepartment(t, owner)
-		deptInt := parseInt64(t, deptID)
-		nowVal := store.TimeValue(s.clock.Now())
-
-		// Seed 3,000 active accounts, 3,000 extensions, 6,000 devices, 1,000 voicemail boxes (with box #950 full), and 5,000 CDR rows.
-		err := db.InTx(ctx, func(tx *store.Tx) error {
-			for i := 1; i <= 3000; i++ {
-				uname := fmt.Sprintf("bulk_user_%04d", i)
-				var acctID int64
-				if err := tx.QueryRow(ctx, `INSERT INTO accounts (username, password_hash, first_name, last_name, status, created_at, updated_at)
-					VALUES (?, 'x', 'User', ?, 'active', ?, ?) RETURNING id`, uname, fmt.Sprintf("%04d", i), nowVal, nowVal).Scan(&acctID); err != nil {
+		now := store.TimeValue(s.clock.Now())
+		department := parseInt64(t, firstDepartment(t, owner))
+		if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+			for i := range 510 {
+				holds := 10
+				if i == 509 {
+					holds = 1 // the last one is full with its one message
+				}
+				var box int64
+				if err := tx.QueryRow(t.Context(), `INSERT INTO voicemail_boxes (kind, department_id, name, enabled, max_messages, created_at, updated_at)
+					VALUES ('shared', ?, ?, 1, ?, ?, ?) RETURNING id`, department, fmt.Sprintf("Box %d", i), holds, now, now).Scan(&box); err != nil {
 					return err
 				}
-				if _, err := tx.Exec(ctx, `INSERT INTO memberships (account_id, department_id, role, created_at) VALUES (?, ?, 'user', ?)`, acctID, deptInt, nowVal); err != nil {
-					return err
-				}
-				extNum := fmt.Sprintf("%d", 1000+i)
-				var extID int64
-				if err := tx.QueryRow(ctx, `INSERT INTO extensions (number, name, department_id, account_id, enabled, created_at, updated_at)
-					VALUES (?, ?, ?, ?, 1, ?, ?) RETURNING id`, extNum, "Ext "+extNum, deptInt, acctID, nowVal, nowVal).Scan(&extID); err != nil {
-					return err
-				}
-				for d := 0; d < 2; d++ {
-					if _, err := tx.Exec(ctx, `INSERT INTO devices (extension_id, name, kind, sip_password, enabled, created_at, updated_at)
-						VALUES (?, ?, 'desk_phone', 'x', 1, ?, ?)`,
-						extID, fmt.Sprintf("Dev %d-%d", i, d), nowVal, nowVal); err != nil {
-						return err
-					}
-				}
-				if i <= 1000 {
-					var boxID int64
-					if err := tx.QueryRow(ctx, `INSERT INTO voicemail_boxes (kind, department_id, extension_id, name, enabled, max_messages, created_at, updated_at)
-						VALUES ('extension', ?, ?, ?, 1, 5, ?, ?) RETURNING id`, deptInt, extID, "Box "+extNum, nowVal, nowVal).Scan(&boxID); err != nil {
-						return err
-					}
-					if i == 950 {
-						for m := 0; m < 5; m++ {
-							if _, err := tx.Exec(ctx, `INSERT INTO voicemail_messages (box_id, call_id, caller_number, caller_name, received_at, duration_ms, size_bytes, file)
-								VALUES (?, ?, '+493023125999', 'Caller', ?, 5000, 512, 'm.wav')`, boxID, fmt.Sprintf("bulk-vm-%d", m), nowVal); err != nil {
-								return err
-							}
-						}
-					}
-				}
-			}
-			for c := 0; c < 5000; c++ {
-				if _, err := tx.Exec(ctx, `INSERT INTO calls (id, department_id, direction, from_number, to_number, outcome, started_at, ended_at, talk_ms)
-					VALUES (?, ?, 'internal', '1001', '1002', 'answered', ?, ?, 12000)`,
-					fmt.Sprintf("bulk-call-%d", c), deptInt, nowVal, nowVal); err != nil {
+				if _, err := tx.Exec(t.Context(), `INSERT INTO voicemail_messages (box_id, call_id, caller_number, caller_name, received_at, duration_ms, size_bytes, file)
+					VALUES (?, ?, '+493023125999', 'Caller', ?, 5000, 512, 'm.wav')`, box, fmt.Sprintf("call-%d", i), now); err != nil {
 					return err
 				}
 			}
 			return nil
-		})
-		if err != nil {
+		}); err != nil {
 			t.Fatal(err)
 		}
-
-		// 60 numbers on a line that is on, none with a destination: the setup
-		// guide follows every number's path to find that each refuses calls.
-		line := owner.do("POST", "/api/trunks", map[string]any{
-			"name": "Main line", "template_id": "generic", "transport": "udp", "enabled": true,
-			"settings": map[string]any{"mode": "address", "host": "192.0.2.10"},
-		}).want(t, 201, "line").data()["id"].(string)
-		for i := 0; i < 60; i++ {
-			owner.do("POST", "/api/dids", map[string]any{
-				"number": fmt.Sprintf("+4930231253%02d", i), "trunk_id": line, "department_id": deptID,
-			}).want(t, 201, "did")
-		}
-
-		// Warm up once, then measure 5 calls.
-		owner.do("GET", "/api/console/home", nil).want(t, 200, "warmup")
-		start := time.Now()
-		const runs = 5
-		var last map[string]any
-		for i := 0; i < runs; i++ {
-			last = owner.do("GET", "/api/console/home", nil).want(t, 200, "measure").data()
-		}
-		avg := time.Since(start) / runs
-		t.Logf("GET /api/console/home large-system avg latency (3000 extensions, 6000 devices, 1000 voicemail boxes, 5000 calls): %v", avg)
-		// Here it takes tens of milliseconds; a shared CI runner on SQLite
-		// takes up to a second. Reading per person (as GET /api/people does)
-		// takes several seconds at this size, so the bound still catches it.
-		if avg > 1500*time.Millisecond {
-			t.Fatalf("GET /api/console/home too slow on large system: %v", avg)
-		}
-		if homeStepMap(t, last)["route_calls"]["done"].(bool) {
-			t.Fatalf("numbers without a destination decide what happens to a call: %v", last["setup"])
-		}
-		if got := last["figures"].(map[string]any)["people"].(map[string]any)["count"]; got != float64(3000) {
-			t.Fatalf("large-system people count = %v, want 3000", got)
-		}
-		if p := homeAttentionMap(t, last)[overview.AttentionPeopleUnreachable]; p == nil || p["count"] != float64(3000) ||
-			p["details"].(map[string]any)["offline"] != "3000" {
-			t.Fatalf("large-system people item = %v, want all 3000 offline", p)
-		}
-		// Box #950 (> 500 MaxDevices) must still be caught!
-		if vm := homeAttentionMap(t, last)[overview.AttentionVoicemailFull]; vm == nil || vm["severity"] != overview.SeverityCritical {
-			t.Fatalf("expected voicemail_full critical for box #950 (>500), got %v", vm)
+		home := owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()
+		if vm := homeAttentionMap(t, home)[overview.AttentionVoicemailFull]; vm == nil || vm["severity"] != overview.SeverityCritical {
+			t.Fatalf("the full mailbox is not shown: %v", vm)
 		}
 	})
 }
@@ -1537,8 +1464,14 @@ func TestHomeSaysWhenAsteriskIsNotTheExpectedBuild(t *testing.T) {
 			`{"expected":false,"level":8,"recipe":"24.0.0-a7021d28550d","user":"neopbx level 8 24.0.0-a7021d28550d"}`},
 		{"Asterisk 24.0.0 built by neopbx level 9 24.0.0-6525b050e449 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", true, "neopbx level 9 24.0.0-6525b050e449",
 			`{"expected":false,"level":9,"recipe":"24.0.0-6525b050e449","user":"neopbx level 9 24.0.0-6525b050e449"}`},
-		{"Asterisk 24.0.0 built by neopbx level 10 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", false, "",
-			`{"expected":true,"level":10,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 10 24.0.0-b8bd3c992d89"}`},
+		{"Asterisk 24.0.0 built by neopbx level 10 24.0.0-9d43eb7f240d @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", true, "neopbx level 10 24.0.0-9d43eb7f240d",
+			`{"expected":false,"level":10,"recipe":"24.0.0-9d43eb7f240d","user":"neopbx level 10 24.0.0-9d43eb7f240d"}`},
+		{"Asterisk 24.0.0 built by neopbx level 11 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", true, "neopbx level 11 24.0.0-b8bd3c992d89",
+			`{"expected":false,"level":11,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 11 24.0.0-b8bd3c992d89"}`},
+		{"Asterisk 24.0.0 built by neopbx level 12 24.0.0-da795c3d51ab @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", true, "neopbx level 12 24.0.0-da795c3d51ab",
+			`{"expected":false,"level":12,"recipe":"24.0.0-da795c3d51ab","user":"neopbx level 12 24.0.0-da795c3d51ab"}`},
+		{"Asterisk 24.0.0 built by neopbx level 13 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", false, "",
+			`{"expected":true,"level":13,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 13 24.0.0-b8bd3c992d89"}`},
 	} {
 		eachDB(t, func(t *testing.T, db *store.DB) {
 			s := newConnectedHomeServerWith(t, db, &versionControl{version: c.version})

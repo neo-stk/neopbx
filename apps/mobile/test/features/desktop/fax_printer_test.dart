@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/api/api_caller.dart';
+import 'package:neopbx/core/events/live_events.dart';
 import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
@@ -348,6 +349,15 @@ Future<ProviderContainer> _desktop(
       ...extra,
     ],
   );
+}
+
+/// A phone system out of reach until the test says otherwise.
+class _AwayBoxes extends FakeFaxRepository {
+  bool away = true;
+
+  @override
+  Future<List<FaxBoxInfo>> sendableBoxes() =>
+      away ? Future.error(const ApiException(ApiFailure.network)) : super.sendableBoxes();
 }
 
 Future<void> _settle(WidgetTester tester) async {
@@ -846,8 +856,90 @@ void main() {
     expect(repo.sent.last.documents.single.name, 'letter.tif');
     repo.reply.complete();
     await _settle(tester);
-    expect(popup.visible, isFalse);
+    // The printout is gone; the window stays and shows how far the fax is
     expect(printer.removed, ['letter']);
+    expect(popup.visible, isTrue);
+    expect(find.byKey(const ValueKey('fax-popup-sent')), findsOneWidget);
+    expect(find.text('Waiting to be sent'), findsWidgets);
+    expect(find.byKey(const ValueKey('fax-popup-to')), findsNothing);
+    popup.act({'action': 'close'});
+    await _settle(tester);
+    expect(popup.visible, isFalse);
+  }, variant: linux);
+
+  testWidgets('the fax window follows the fax it sent until it is out, failed or stopped', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = FakeFaxRepository();
+    final container = await _desktop(tester, printer, repo, popup: popup);
+    popup.mount(tester);
+    printer.printPage('letter');
+    await _settle(tester);
+    popup.act({'action': 'send', 'number': '030 23125999'});
+    await _settle(tester);
+    final sending = container.read(faxSendingProvider.notifier);
+    FaxItem fax() => container.read(faxSendingProvider)!;
+    // The strip beside it shows the same fax: only the window counts here
+    Finder window(Finder f) => find.descendant(of: find.byKey(const ValueKey('fax-popup-sent')), matching: f);
+
+    sending.follow(fax().merge({'status': 'sending', 'stage': 'sending', 'page': 1, 'pages': 2, 'rate_bps': 14400}));
+    await _settle(tester);
+    expect(window(find.text('Sending page 1 of 2, 14.4 kbit/s')), findsOneWidget);
+    // It waits for its next try: the window says when, and Stop is still there
+    sending.follow(
+      fax().merge({
+        'status': 'queued',
+        'stage': 'retry_wait',
+        'error': 'busy',
+        'attempts': 1,
+        'max_attempts': 3,
+        'next_attempt_at': '2026-12-14T14:05:00.000Z',
+      }),
+    );
+    await _settle(tester);
+    expect(window(find.textContaining('Busy, trying again at')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fax-popup-stop')), findsOneWidget);
+    // Given up: why, and Send again
+    final last = fax();
+    sending.follow(last.merge({'status': 'failed', 'stage': 'failed', 'attempts': 3, 'next_attempt_at': null}));
+    await _settle(tester);
+    expect(window(find.text('Not sent. The line was busy.')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fax-popup-again')));
+    await _settle(tester);
+    expect(repo.calls, contains('retry ${last.id}'));
+    expect(window(find.text('Waiting to be sent')), findsOneWidget);
+    // Stopped from the window
+    await tester.tap(find.byKey(const ValueKey('fax-popup-stop')));
+    await _settle(tester);
+    expect(repo.calls, contains('cancel ${last.id}'));
+    // Out: said for a moment, then the window goes
+    sending.follow(last.merge({'status': 'sending', 'stage': 'sending', 'error': ''}));
+    sending.follow(last.merge({'status': 'sent', 'stage': 'done', 'error': '', 'page': 0}));
+    await _settle(tester);
+    expect(find.textContaining('went out'), findsOneWidget);
+    expect(popup.visible, isTrue);
+    await tester.pump(const Duration(seconds: 5));
+    expect(popup.visible, isFalse);
+  }, variant: linux);
+
+  testWidgets('the next print takes the window from the fax sent before, which goes on', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = FakeFaxRepository();
+    final container = await _desktop(tester, printer, repo, popup: popup);
+    popup.mount(tester);
+    printer.printPage('letter');
+    await _settle(tester);
+    popup.act({'action': 'send', 'number': '030 23125999'});
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('fax-popup-sent')), findsOneWidget);
+    printer.printPage('second');
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('fax-popup-sent')), findsNothing);
+    expect(find.byKey(const ValueKey('fax-popup-to')), findsOneWidget);
+    expect(popup.handedOver, 1);
+    expect(container.read(faxSendingProvider), isNotNull);
+    expect(repo.calls.where((c) => c.startsWith('cancel')), isEmpty);
   }, variant: linux);
 
   testWidgets('popup closed while sending keeps the printout until the send ends', (tester) async {
@@ -1969,6 +2061,56 @@ void main() {
     await _settle(tester);
   }, variant: linux);
 
+  testWidgets('Send says what it waits for while the phone system does not answer, and comes on when it does', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = _AwayBoxes();
+    var asked = 0;
+    final live = StreamController<LiveMessage>.broadcast();
+    addTearDown(live.close);
+    final links = StreamController<String>.broadcast();
+    addTearDown(links.close);
+    final container = await _desktop(
+      tester,
+      printer,
+      repo,
+      popup: popup,
+      extraPrefs: {lastFaxAccessKey: 'fernhill'},
+      extra: [
+        desktopLinksProvider.overrideWithValue(_WakeLinks(links.stream)),
+        liveEventMessagesProvider.overrideWith((ref) => live.stream),
+        printerAccessProvider.overrideWith((ref) async {
+          asked++;
+          return (want: repo.away ? null : true, keep: false, active: 'fernhill');
+        }),
+      ],
+    );
+    await container.read(desktopWindowProvider).hide();
+    popup.mount(tester);
+    links.add('neopbx-fax://printouts');
+    await _settle(tester);
+    printer.printPage('letter');
+    await _settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('fax-popup-to')), '030 23125999');
+    await _settle(tester);
+    NeoButton send() => tester.widget<NeoButton>(find.byKey(const ValueKey('fax-popup-send')));
+    expect(send().onPressed, isNull);
+    expect(find.text('Waiting for the phone system.'), findsOneWidget);
+
+    repo.away = false;
+    final before = asked;
+    live.add(LiveMessage(LiveMessage.resync, null, const {'type': LiveMessage.resync}));
+    await _settle(tester);
+    expect(asked, before + 1);
+    expect(send().onPressed, isNotNull);
+    expect(find.text('Waiting for the phone system.'), findsNothing);
+    // Answered: nothing asks again by itself
+    await tester.pump(const Duration(minutes: 2));
+    expect(asked, before + 1);
+  }, variant: linux);
+
   for (final signedIn in [true, false]) {
     testWidgets('a print that starts the app with no known yes shows the window and says what it waits for '
         '(signed in: $signedIn)', (tester) async {
@@ -2977,6 +3119,38 @@ cat >/dev/null
     printer.changes.add(const PrinterEvent('printouts'));
     await _settle(tester);
     expect(notice('2 printouts waiting since'), findsOneWidget);
+    // Both went: the notice goes with them instead of counting to nothing
+    printer.items.clear();
+    printer.changes.add(const PrinterEvent('printouts'));
+    await _settle(tester);
+    expect(find.byType(SnackBar), findsNothing);
+  }, variant: linux);
+
+  testWidgets('the last printout leaves another notice alone and takes the waiting one behind it away', (tester) async {
+    final printer = _Printer(registered: true, waiting: (count: 0, since: null));
+    await _desktop(tester, printer, FakeFaxRepository());
+    ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
+        .showSnackBar(const SnackBar(content: Text('Another notice'), duration: Duration(seconds: 20)));
+    await _settle(tester);
+    printer.items.add(
+      Printout.fromJson({
+        'id': '0000000000000001',
+        'pages': 1,
+        'name': 'first',
+        'received_at': DateTime.now().toUtc().toIso8601String(),
+        'offer_only': true,
+      }),
+    );
+    printer.changes.add(const PrinterEvent('printouts'));
+    await _settle(tester);
+    printer.items.clear();
+    printer.changes.add(const PrinterEvent('printouts'));
+    await _settle(tester);
+    expect(find.text('Another notice'), findsOneWidget);
+    // Its time is over: the notice behind it has nothing left to say
+    await tester.pump(const Duration(seconds: 21));
+    await _settle(tester);
+    expect(find.byType(SnackBar), findsNothing);
   }, variant: linux);
 
   testWidgets('signing out of the same system closes the sender but keeps its pages for the next sign-in', (
@@ -3182,6 +3356,9 @@ class _Background implements BackgroundCommands {
 
   final calls = <String>[];
   final String build;
+
+  @override
+  void enter() => calls.add('enter');
 
   @override
   String elsewhereHost = '';

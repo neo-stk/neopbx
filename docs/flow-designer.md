@@ -1,45 +1,141 @@
-# The call flow designer: the plan
+# The call flow editor
 
-This is the plan for the call flow designer under **Admin › Incoming calls › Call flows**. It
-says who the designer is for, the form it takes, what a flow can do, what makes it simple, how
-a flow is tried before it is live, where it lives and what the engine needs for it. How flows
-work today is in [call-flows.md](call-flows.md); the menus are in [ivr.md](ivr.md).
+The editor under **Admin › Incoming calls › Call flows** is where a person says what happens to a
+call. This page says who it is for, why it looks and works as it does, and how it is built. How
+flows run is in [call-flows.md](call-flows.md); the menus are in [ivr.md](ivr.md).
 
-## What the designer is like today
+## Who it is for
 
-I used the designer on main on a seeded test stack: I built the closed-hours flow (office hours,
-then the office, or a message that goes out by mail) from a blank flow, and opened the seeded
-order line (680) and the menu (682). The runtime behind it is complete and well tested: a
-checked document, drafts and versions, secrets bound to a host, a debugger on the simulated
-phone system. The designer in front of it is where people get stuck:
+- **The office manager** wants "outside office hours, say we are closed and take a message",
+  done in a minute, without learning a word of the tool. They pick "Closed hours" from what
+  should happen, see the flow as four sentences, change the mail address in the one place it is
+  wrong, try it with the office closed and publish.
+- **The integrator** wants a flow that asks for a customer number, looks it up over HTTP,
+  branches on the answer, reads out a balance, offers a callback and writes the result to a
+  CRM. They need variables, expressions, secrets, error paths, a try-out with made-up answers,
+  versions and an export they can keep in git.
 
-- **The canvas comes first.** New steps land under the selected one and wires cross as soon as
-  a menu has three keys. The order a call takes is not visible; the outline view shows it, but
-  as a second tab.
-- **Connecting is the main work.** The closed-hours flow has 7 steps and 10 connections. Each
-  connection is a select in the side panel that lists every step by its internal id
-  (`record`, `record_2`). Nothing connects itself when a step is added after another.
-- **Prompts are typed as catalogue keys** (`hours.closed`). Nobody who has not read the
-  catalogue knows them, and the field does not say what the caller will hear.
-- **Variables live in another sheet.** Recording a message needs a variable, and the variable
-  must be made first under More › Flow settings, then picked in the step.
-- **Every setting is on screen at once.** A menu shows timeouts, repeats, wrong-key counts and
-  a variable before the person has said which keys it has.
-- **Problems are listed under the canvas**, apart from the step they are about, in the
-  server's words for the field ("prompts.0.vars").
-- **The test run is a form of its own**: keys as one line per wait, HTTP answers as raw JSON.
-  It says what happened as a table of events, not as what the caller heard.
-- **Nothing says what changed** between two versions; a version is a number and a note.
-- **The ready flows are three**, and the closed-hours one uses fixed times instead of the
-  company's office hours, so it is wrong for everyone who has office hours set.
+Both use the same page. Neither reads a manual: every word on the page says what happens to a
+caller, and every setting the step does not need is folded away.
 
-Counted for the closed-hours flow from a blank flow: 51 clicks, picks and fields, 142 characters
-typed, one extra sheet for the variable and three catalogue keys typed from memory. At the end
-the draft had a problem on the hang-up step (an empty thing to say, left by "Add something to
-say"), which showed in the list under the canvas, and the canvas had seven wires crossing
-between four steps. The ready flow "Messages after hours" takes 7 actions, but it checks fixed
-times (Monday to Friday, 08:00 to 18:00) instead of the company's office hours and mails an
-example address, and neither shows until someone opens those two steps.
+## The form: one map
+
+**The map is the flow, and everything is done on it.** It reads from top to bottom, the ways of a
+step side by side. Each step says what it does in words, with its settings in the sentence ("Put
+the call through to Support line (600)"); each line says when it is taken ("Presses 1", "No key",
+"Closed, Break or Holiday"). Ids, ports and component names never show.
+
+- **Nobody places a step.** `layout.ts` works out where everything stands from the flow alone. The
+  step a person works on stays where it is on the screen while the flow changes around it.
+- **A + on every line and at every open end** opens the step picker right there, the common steps
+  first. The new step is connected at once, and what came after it follows each of its ways. A way
+  that leads nowhere ends in a visible **Add step**; there is nothing else to connect.
+- **The settings are docked at the side** and only there while a step is selected: what the step
+  needs to work, the rest under **More settings**. The map changes while a person types.
+- **The editor fills the window**: one bar, then the map. Everything about the flow as a whole is
+  under **More**.
+- **The same flow as a list** is what a phone shows first and what a screen reader hears. It is no
+  second editor: the list and the map are two drawings of the same rows and share the selection,
+  the settings, the picker, the step's menu, the keys and every edit. In the page's own structure
+  the map *is* that list, with its rows laid out in two dimensions.
+
+What was considered and not taken:
+
+| Option | Why not |
+|---|---|
+| A free canvas where people place steps and draw wires | Placing and connecting is work that says nothing about the call. Wires cross as soon as a menu has three keys |
+| The story beside the map as a second editor | Two ways to add, connect and set the same step; every change had to be learned and built twice |
+| A form per step type | A path spread over pages shows nowhere whole |
+| A graph or layout library | See [The layout](#the-layout) |
+| Lines drawn all the way back for a retry | In a long flow such a line crosses the whole map. The way ends in a mark that names the step ("Back to: Ask for a key"); a click goes there |
+
+## The layout
+
+`lanes.ts` finds the flow's shape and `layout.ts` turns it into places. Both are plain functions on
+the document, without DOM.
+
+- **Lanes.** A line is one way of a step, or several that belong together and lead to the same
+  place: a mail that goes on whether it was sent or not, office hours that are closed, on a break or
+  on a holiday. Each key of a menu, each branch of a condition and the main way of a step always
+  keep a line of their own.
+- **Where a step hangs.** A step only one line reaches stands under that line. A step several lines
+  reach stands under the step where the ways to it part (its dominator), below all the ways that
+  lead to it, so ways that meet again join in sight of where they parted.
+- **Blocks.** A step with all that hangs under it is a block. Its ways stand in columns; a line that
+  leaves the block goes straight down through room the block keeps free. Lines change their column
+  only in the channel above a row of joined steps, each at a height of its own. So nothing overlaps
+  and no line runs through a step, by construction and not by trying.
+- **Steps no call reaches** stand beside the flow under a heading.
+
+No library is used. Of the layout libraries, dagre places any graph and moves steps around when one
+is added, and elkjs is more than a megabyte with a licence that needs care next to the AGPL. The flows here
+start at one step and mostly branch and join, which `layout.ts` uses to keep the
+order of the keys and the picture calm. A flow of 300 steps, the maximum, is laid out in a few
+milliseconds; moving, zooming and dragging it run at the screen's 60 frames a second.
+
+The document keeps `x` and `y` for each step (the format did not change). The editor ignores them
+and writes them back as they are.
+
+## What a person does
+
+| | Mouse | Keyboard | Touch |
+|---|---|---|---|
+| Add a step | + on a line | + on a step, or go to the + with the arrows and press Enter | tap the + |
+| Open its settings | click | Enter | tap |
+| Move it | drag it onto a + | M, then the arrows and Enter | Move in the step's menu, then tap a + |
+| Send a line to another step | drag the line onto the step | **Go on at another step** in the picker | the same |
+| Copy, cut, paste, duplicate, remove | right-click | Ctrl+C, X, V, D, Delete | the step's menu |
+| Look around | wheel, drag the background, Ctrl and the wheel | the arrows; Ctrl+0 shows the whole flow | one finger, two fingers |
+| Undo, redo, save, search | the bar and More | Ctrl+Z, Y, S, F | the bar and More |
+
+What goes along with a step that is moved, copied or removed: a step with one way on goes alone,
+and what is left joins. A step whose ways part takes what follows only from it. The editor asks
+first when more than the step goes, or when ways of several other steps would lead nowhere.
+
+**The new step already knows what the flow knows.** Office hours are the department's own, a
+recording has a variable to be kept in, a mail after a recording has the message attached and a
+subject and text. The first setting that is still empty has the keyboard.
+
+**What a step says is typed as it should be heard.** The prompts the server has recordings of are
+offered by their words; anything else is spoken by text to speech. **Conditions** are built from a
+value, a comparison and what to compare with (`condition.ts`); the expression can be written
+instead, and one that is more than such parts is never rewritten.
+
+**A flow that starts empty** asks "What should happen when someone calls?" with the common steps
+and the ready flows. A ready flow takes the department's office hours and leaves only what nobody
+else can know, which the check names at the step.
+
+Counted for "closed hours: say we are closed, take a message, mail it" from an empty flow, ready to
+publish: 16 clicks and picks and 39 characters typed, no line dragged. The editor before this one
+took 51 clicks, picks and fields and 142 characters.
+
+## Problems
+
+The server checks the draft half a second after each change. A problem shows as a mark on the step
+and in words at the exact setting in the panel; a way that leads nowhere shows at its open end; what
+is about the whole flow shows at the start. The count in the bar goes from one to the next and puts
+the keyboard there. Loops name their steps by what they do.
+
+## Trying it
+
+**Try it** plays the flow beside the map against the simulated phone system the engine tests use.
+The person is the caller: they hear what the flow says line by line, press keys on a keypad, speak
+or stay silent at a recording. Office hours, a queue, a lookup, an extension's state and another
+system's answer are asked when the call reaches that step. The map marks the way the call took,
+shows where it stands and follows it. **Back** takes the last answer back.
+
+The server takes a whole script and answers with the whole call. `try.ts` reruns the call with the
+longer script after each answer and shows the part up to the first question nobody has answered; the
+same script always gives the same call. The server tries the saved draft, so **Try it** saves first.
+
+Because each answer runs the call again from its start, requests to other systems are never sent while
+playing. At the end **Send the requests for real** runs the same call once more, in one go, with real
+requests. The simulated caller speaks at every recording of a call or at none, so the first recording
+decides for the rest. A flow this one runs asks its own questions; the map shows only the flow tried.
+
+**Call my phone with the draft** (More) rings the person's own phone. Drafts, versions, what the
+draft changes in words (in the publish dialog), rollback and the figures of real calls on the map's
+steps and lines are in [call-flows.md](call-flows.md).
 
 ## How others do it
 
@@ -55,91 +151,14 @@ From the public documentation and pictures of each product:
 | Dialpad, RingCentral, Zoom Phone, Talkdesk | Forms for menus and hours (Dialpad, RingCentral, Zoom Phone's auto receptionist); a canvas for the contact centre editions (Talkdesk Studio, Zoom Contact Center) | Two tools for one job: the simple one cannot grow, the canvas one is a different product |
 | FreePBX | Separate modules (IVR, time conditions, call flow control, dynamic routes, custom destinations) linked by destination selects | A path is spread over five pages; nothing shows it whole |
 
-The lesson: the vertical tree (Aircall, Genesys) is what people read without training, and
-the free canvas (Twilio, Amazon, Talkdesk) is what people use when they need power. Nobody has
-both in one form. The tree products stop at a handful of widgets; the canvas products make the
-simple case as hard as the complex one.
-
-## Who it is for
-
-- **The office manager** wants "outside office hours, say we are closed and take a message",
-  done in a minute, without learning a word of the tool. They pick "Closed hours" from what
-  should happen, see the flow as four sentences, change the mail address in the one place it is
-  wrong, try it with "a call at 22:00" and publish.
-- **The integrator** wants a flow that asks for a customer number, looks it up over HTTP,
-  branches on the answer, reads out a balance, offers a callback and writes the result to a
-  CRM. They need variables, expressions, secrets, error paths, a try-out with made-up answers,
-  versions and an export they can keep in git.
-
-Both use the same page. Neither reads a manual: every word on the page says what happens to a
-caller, and every setting the step does not need is folded away.
-
-## The form: the flow as a story
-
-**Decision: a flow reads from top to bottom like a story.** Each step is one sentence in plain
-words with its settings filled in:
-
-```
-When someone calls
-  Check the office hours "Head office"
-    When open
-      Put the call through to Sales queue (600)
-    When closed, on a break or a holiday
-      Say "We are closed right now. Please leave a message after the tone."
-      Record a message, up to 2 minutes, as message
-        If something was recorded
-          Mail it to office@fernhill.example: "Message from {{caller.number}}"
-          Say "Thank you, goodbye." and hang up
-        If nothing was recorded
-          Go on at "Say Thank you, goodbye."
-```
-
-- **A step with one way on** is followed by the next sentence at the same depth. A step with
-  several ways on (a menu's keys, a condition's branches, office hours, an answer that can
-  fail) shows each way as an indented story of its own, headed by when it is taken ("If they
-  press 1", "If no key in 5 seconds", "If the request fails"). Branches fold.
-- **Ways that meet again** (two keys that end at the same goodbye, a retry that goes back to the
-  menu) are written once, where a call meets them first; every other way that leads there says
-  "Go on at …" with a link to it. The whole flow stays a tree a person can read aloud.
-- **A way that leads nowhere** shows as a row "Nothing happens yet" with a problem mark and an
-  Add step button at its place. The call would hang up there, and the row says so.
-- **Adding a step** is a button at the end of every story and between any two sentences. It
-  asks "What should happen?" with the steps in plain words ("Say something", "Ask for a key",
-  "Put the call through", "Check the office hours", "Ask another system") and a search. A new
-  step is connected at once: it takes the place where Add was pressed, and what came after it
-  follows its first way on.
-- **Choosing a sentence** opens its settings under it, in place: the few that make the step
-  work first, the rest under "More settings". Nothing opens at the side, so it works at 390 wide
-  as at 1440.
-- **By keyboard:** the story is a tree. Up and Down go from sentence to sentence, Left and Right
-  fold and unfold a branch, Enter opens the settings, Delete removes, Ctrl+C, Ctrl+X, Ctrl+V copy,
-  cut and paste a step with everything that follows only from it, Ctrl+Z and Ctrl+Y undo and redo,
-  Ctrl+F searches. A screen reader reads each sentence as it is written.
-
-**A second view, the map.** The story shows every step and every way on, so the canvas is no
-longer needed for any job. It stays as a second tab for one thing the story cannot show at a
-glance: where many ways meet (a flow that sends five branches back to one menu reads as five
-"Go on at" lines; the map shows the five wires). The map is the existing canvas, unchanged, and
-edits the same document.
-
-Options I rejected:
-
-| Option | Why not |
-|---|---|
-| A better canvas (auto layout, snapping wires) | The order a call takes is still not visible, a phone cannot show it, and keyboard and screen reader use stay second class. Every product that has a canvas also needs a "logs" view to explain what happened, because the canvas does not tell the story. |
-| A form per step type, like FreePBX | A path spread over pages is what the owner's readable lines in Incoming calls replaced. |
-| A text language (a script the person types) | The integrator would like it, the office manager would not start. The export of the document stays for the integrator who wants files in git. |
-| Two designers, simple and advanced | Two tools for one job is where Dialpad, RingCentral and Zoom end up: the simple flow cannot grow into the complex one. The story starts simple and grows by folding, not by switching tools. |
-
-The document format does not change. A step's place on the map (`x`, `y`) is kept as it is, and
-the story is drawn from the nodes and edges, so every flow that exists opens in the story and
-saves back as the same document.
+The lesson: people read a vertical tree (Aircall, Genesys) without training, and a free canvas
+(Twilio, Amazon, Talkdesk) makes the simple case as hard as the complex one. The editor is the
+vertical tree with every component and with ways that may meet again anywhere.
 
 ## Everything a flow can do
 
-"Today" is what the runtime runs on main. "Adds" is what this plan builds; the part in which it
-comes is in brackets (2 is the designer, 3 the engine, 4 trying and figures). The sentence is how
-the step reads in the story.
+"Today" is what the runtime had when this list was made, "Adds" what was added to it since. The
+sentence is how the step reads on the map.
 
 | What | The best of the others | NeoPBX today | Adds | The sentence |
 |---|---|---|---|---|
@@ -183,56 +202,6 @@ the step reads in the story.
 | Log for the trace | Twilio (functions log), Genesys | Log step | | Write "checked {{order}}" into the log |
 | Extension state | 3CX (queue extension status) | Extension status into a variable | | Check what 200 is doing, as status |
 
-## What makes it dead simple
-
-- **Start from "what should happen?"** Adding a flow asks what it is for, in plain words, with
-  ready flows to pick and change: closed hours, menu, queue with callback, holiday, customer
-  lookup, order status, survey after the call (once the engine has it). A ready flow takes the
-  department's office hours where it checks them, and leaves only what nobody else can know (where
-  the calls go, a mail address) to choose, named at the step.
-- **Defaults everywhere.** A step works the moment it is added: a menu has keys 1 and 2, a
-  question waits 5 seconds and asks twice, a recording has a beep and stops on silence. The
-  variables a step keeps something in are made when the step is added, with a name that says
-  what they hold (`message`, `order`), and can be renamed in place.
-- **Problems at the step, in plain words, before saving.** The server's check runs half a
-  second after each change; each problem shows as a mark and one sentence under the step it is
-  about, and the step opens on the setting it names. The check already finds: a way that ends
-  nowhere, a step no call reaches, a missing or unknown sound, a transfer to something that
-  does not exist or is out of the department's reach, office hours that do not exist, a loop
-  without an end, a secret the flow does not have, wrong expressions with the place of the
-  mistake. A menu key twice cannot happen in the story: keys are a set.
-- **Undo and redo** of every change, by button and keyboard.
-- **Copy and paste** of a step with everything that follows only from it, within a flow and
-  between flows (the clipboard holds the steps as JSON, so it also works between two browser
-  windows and two servers).
-- **Search inside a flow**: finds sentences, prompts, numbers and variables, unfolds the
-  branch and goes to the step.
-- **No setting the step does not need.** "More settings" holds timeouts, repeats, limits,
-  variables of the answer and the like, closed until opened.
-
-## Try it before it is live
-
-- **Try it** plays the flow without a phone, against the simulated phone system the engine tests
-  use. The person says who calls (a number), when (a time of day and a date), which keys they
-  press, what the office hours say, what each HTTP request and lookup answers. The story marks
-  the path the call took, step by step, and lists what the caller would hear, in order, as
-  sentences. A step-by-step mode goes forward one step at a time. Nothing reaches a phone, a
-  provider or a mail server; HTTP requests go out only when asked to, through the same guard.
-- **Call it from your own extension** before any outside caller reaches it: a flow's draft can
-  be called from the extensions an admin lists as testers, by dialling the flow's number with a
-  prefix. Outside callers and every other extension keep reaching the published version.
-- **Drafts and published versions**, as today. Saving the draft never changes what calls run.
-- **What changed, in words**: between the draft and the published version, and between any two
-  versions, as sentences ("Added: Say …", "Changed: Ask for a key: 1 Sales, 2 Support, 3
-  Accounting", "Removed: …").
-- **Going back** to a version, as today: publish it again or copy it into the draft.
-- **Who published what when**, as today in the versions list and the audit log.
-- **Figures of real calls**: per step how many calls came through in the last 7 or 30 days, and
-  per way on how many took it; where calls left the flow (hung up, transferred, failed). The
-  journal already keeps each call's path through the flow; the figures are counted from it.
-  The figures follow the flow: after it moves to another department, the people there see its
-  whole history, also the calls from before the move.
-
 ## Where it lives
 
 One place: the **Call flows** tab of **Incoming calls**. Every number's path that uses a flow
@@ -243,27 +212,7 @@ destinations and office hours, gets a new number, and the numbers that pointed a
 be moved to the flow in the same step. The menu stays until someone deletes it, so nothing that
 exists breaks.
 
-## What it costs in the engine
-
-The designer (part 2) needs nothing new from the engine. The additions of part 3 each come
-with a component, its sentence, its check, a unit test on the fake Asterisk, and a phone farm
-call through the real Asterisk that takes the path the story says, for each way on. The order
-is by how often a flow needs them:
-
-1. Set the language, tag the call, check the queue (agents free, callers waiting, longest wait)
-   and `call.seconds`: engine state that exists already, read into the flow.
-2. Sub-flows with inputs and outputs: a call stack in the interpreter, with the visit limit
-   counting each entry.
-3. A way on after a transfer ends (for surveys and callbacks after the call): the engine hands
-   the caller back to the flow when the other side hangs up first.
-4. Start and stop recording the call, and consent: through the recording part.
-5. SMS, chat and webhook steps: through their parts' queues, so a slow provider never holds a
-   call.
-6. Lookup providers in flows: through the lookup part's providers with their own guard.
-7. Calling a draft from a tester's extension: the resolver picks the draft for those callers.
-8. Figures per step: a count over the journal's flow segments.
-
-What Asterisk as it is cannot do:
+## What Asterisk cannot do
 
 - Speech recognition while a prompt plays ("barge-in" by voice): Asterisk has no streaming
   speech interface that NeoPBX uses; a flow listens after the prompt, as today.
@@ -276,13 +225,13 @@ What Asterisk as it is cannot do:
 
 ## Tests
 
-- Every ready flow and every flow of the sample company opens in the story and saves back as
-  the same document (a unit test over the documents, and a browser test that saves the seeded
-  flows).
-- The story's model is plain TypeScript without a page: drawing the story from a document,
-  adding, removing, moving, copying and pasting steps, "Go on at" for ways that meet; unit tests
-  for each, including that an edit changes nothing else in the document.
-- Browser tests make the closed-hours flow from the ready flow and from a blank flow by keyboard
-  alone at 390 wide, try it, publish it, and check the accessibility rules.
-- Engine additions are tested as in [call-tests.md](call-tests.md): the fake Asterisk for the
-  logic, the phone farm through the real Asterisk for each way on.
+- `layout.test.ts`: over the order line, the ready flows, 1500 random flows and flows of 300 steps,
+  nothing overlaps, no line runs through a step or lies on another step's line, and every way is
+  drawn.
+- `edits.test.ts`: adding, moving, removing, copying and pasting, on the order line and on random
+  flows, with the check that nothing else in the document changes and no step is lost.
+- `list.test.ts`, `condition.test.ts`, `try.test.ts`: the list's rows, conditions both ways, and the
+  part of a tried call that is shown.
+- `e2e/callflows`: the closed-hours flow from an empty flow by mouse, by keyboard alone and by touch
+  at 390 px; the seeded flows drawn without overlaps and saved back unchanged; dragging steps and
+  lines; a try; Arabic; the Flat rules in light and dark; axe in every state.

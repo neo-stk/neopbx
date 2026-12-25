@@ -2,7 +2,6 @@ package ringgroups
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,8 +12,9 @@ import (
 )
 
 // devicesOf lists a user's devices that Asterisk knows and which of them are
-// registered. An endpoint Asterisk does not know is omitted; any other error
-// counts as online, so the dial decides (as the engine's RingExtension does).
+// registered, also those whose registration Asterisk has not checked yet. An
+// endpoint Asterisk does not know is omitted; any other error counts as
+// online, so the dial decides (as the engine's RingExtension does).
 // list is Directory().Devices, or Call.DevicesToRing for a call that rings:
 // a page never reaches a device kept for the emergency service's call back.
 func devicesOf(c *engine.Call, userID string, list func(context.Context, string) ([]engine.Device, error)) (known, online []engine.Device, err error) {
@@ -25,20 +25,14 @@ func devicesOf(c *engine.Call, userID string, list func(context.Context, string)
 		return nil, nil, err
 	}
 	for _, dev := range all {
-		var ep asterisk.Endpoint
-		err := c.Do("get endpoint", func(ctx context.Context, p asterisk.Port) error {
-			var err error
-			ep, err = p.Endpoint(ctx, "PJSIP", dev.Resource())
-			return err
-		})
-		if errors.Is(err, asterisk.ErrNotFound) {
+		there, on := c.EndpointState(dev)
+		if !there {
 			continue
 		}
 		known = append(known, dev)
-		if err == nil && ep.State == asterisk.EndpointOffline {
-			continue
+		if on || c.Dialable(dev) {
+			online = append(online, dev)
 		}
-		online = append(online, dev)
 	}
 	return known, online, nil
 }
@@ -259,7 +253,17 @@ func (a *ringGroupApp) ring(c *engine.Call, id string, timeout time.Duration) bo
 		}
 	}
 	for _, dev := range online {
-		leg, _ := c.Dial(dev, timeout)
+		leg, err := c.Dial(dev, timeout)
+		if err != nil {
+			if _, on := c.EndpointState(dev); !on {
+				// It had no registration after all and never rang
+				c.DropLeg(leg)
+				if c.OfferWake(dev) {
+					m.wake = append(m.wake, dev.ID)
+				}
+				continue
+			}
+		}
 		m.legs = append(m.legs, leg)
 		// A registered phone app that has been silent may be frozen (#868).
 		if c.OfferSilentWake(dev) {

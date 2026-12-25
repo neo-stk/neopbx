@@ -102,6 +102,10 @@ type Config struct {
 	// lately (a phone app the phone froze): it rings and is offered a wake
 	// as well when Wakeable takes it.
 	Silent func(deviceID string) bool
+	// ListsContacts says the port's events bring Asterisk's contacts after
+	// every connection (asterisk.ContactsListed). Until they are there, a
+	// device Asterisk calls offline is dialled: it may be registered (#3064).
+	ListsContacts bool
 	// Clock is the source of time. Nil means the real clock.
 	Clock clock.Clock
 	// Logger gets warnings and errors. Nil means slog.Default.
@@ -298,11 +302,10 @@ type Engine struct {
 	// doubts are the takeovers Asterisk gave no answer about (doubt): each
 	// lets go of what it keeps in heldChans and heldBridges.
 	doubts map[*func()]struct{}
-	// contacts are the registered contacts of PJSIP endpoints as the
-	// ContactStatusChange events tell them, by resource and URI;
+	// contacts are the registered contacts of PJSIP endpoints;
 	// offlineChecked is the device endpointState last found offline,
 	// for the Dial that follows it (#255).
-	contacts       map[string]map[string]asterisk.ContactStatus
+	contacts       asterisk.Contacts
 	offlineChecked string
 	// scanTimer is the orphan scan's next tick (scheduleOrphanScan). It is
 	// not in timers, which count what calls hold, and stops with the
@@ -687,8 +690,19 @@ func (e *Engine) now() time.Time { return e.clock.Now() }
 
 // handle is the entry for every event.
 func (e *Engine) handle(ev asterisk.Event) {
-	if cs, ok := ev.(asterisk.ContactStatusChange); ok {
-		e.noteContact(cs)
+	switch ev := ev.(type) {
+	case asterisk.ContactStatusChange:
+		e.contacts.Note(ev)
+	case asterisk.ContactsListed:
+		if ev.Failed {
+			// The events have to do until a list comes
+			e.contacts.List(nil)
+		} else {
+			e.contacts.List(ev.Contacts)
+		}
+		return
+	case asterisk.ConnectionRestored:
+		e.contacts.Forget()
 	}
 	switch ev := ev.(type) {
 	case asterisk.ConnectionLost:
@@ -806,6 +820,10 @@ func (e *Engine) handle(ev asterisk.Event) {
 // application.
 func (e *Engine) dispatch(leg *Leg, ev asterisk.Event) {
 	c := leg.call
+	if leg.asking {
+		leg.early = append(leg.early, ev)
+		return
+	}
 	wasHeld := leg.held
 	leg.apply(ev, e.now())
 	if left, ok := ev.(asterisk.ChannelLeftBridge); ok && leg == c.caller && c.leavingHold != "" && left.Bridge.ID == c.leavingHold {
@@ -1148,8 +1166,8 @@ calls:
 			continue
 		}
 		for _, leg := range append([]*Leg(nil), c.legs...) {
-			if leg.Destroyed {
-				continue
+			if leg.Destroyed || leg.unmade {
+				continue // no channel, or none yet: its dial is tried again
 			}
 			ctx, cancel := e.command()
 			ch, err := e.port.Channel(ctx, leg.Channel)

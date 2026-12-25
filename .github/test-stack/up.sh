@@ -321,10 +321,10 @@ case "$cmd" in
             if [ "${STACK_SEED:-1}" != "0" ]; then
                 "$bin/devseed" mark >>"$dir/logs/seed.log" 2>&1
                 "$bin/devseed" seed "$dir/secrets" >>"$dir/logs/seed.log" 2>&1
-                # What reset puts back
-                if [ "${STACK_DB:-sqlite}" != "postgres" ]; then
-                    (cd "$dir" && tar -cf seed.tar --exclude=./logs --exclude=./feed --exclude='./*.pid' --exclude=./seed.tar .)
-                fi
+            fi
+            # What reset puts back: the seed, or a server nobody set up yet
+            if [ "${STACK_DB:-sqlite}" != "postgres" ]; then
+                (cd "$dir" && tar -cf seed.tar --exclude=./logs --exclude=./feed --exclude='./*.pid' --exclude=./seed.tar .)
             fi
             cd "$dir"
             echo "$bin" >"$dir/bin"
@@ -361,7 +361,7 @@ case "$cmd" in
         ;;
     reset)
         if ! [ -f "$dir/seed.tar" ]; then
-            echo "up.sh: $name has no seed to go back to (a seeded SQLite stack has one)" >&2
+            echo "up.sh: $name has nothing to go back to (a stack on SQLite has)" >&2
             exit 1
         fi
         # Nothing it wrote is kept, so it need not stop in order

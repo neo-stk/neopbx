@@ -115,9 +115,19 @@ apply end-subscriptions.patch
 # Any other call on a line keeps the caller ID it went out with (#2950).
 apply hidden-caller.patch
 
+# A call goes on while media arrives on any of its streams, so a web call
+# with a video line that gets no picture stays up (#3016). A backport: drop it
+# with the first Asterisk release that has the commit its header names.
+apply rtp-timeout-any-stream.patch
+
 # A line that sends nothing on an answered call is asked whether the call is
-# still there, and only a line that does not answer loses it (#2959).
+# still there, and only a line that does not answer loses it (#2959). It
+# changes the check rtp-timeout-any-stream.patch writes, so it comes after it.
 apply silent-line.patch
+
+# The file of a recorded bridge keeps its time while a digit is pressed, so a
+# recording that is cut ends where it was cut (#2996).
+apply recorder-time.patch
 
 # Build the bundled pjproject libraries one after the other where its own
 # makefiles build one again from another, so make -j never has two sub-makes
@@ -136,6 +146,8 @@ cp /src/opus/codec_opus_open_source.c /src/opus/ex_opus.h codecs/
 
 # NeoPBX's own module: the limit of SIP requests per address and phone (#409).
 cp "$recipe/res_pjsip_neopbx_limits.c" res/
+# And the host names of the lines, as the server looked them up (#2991).
+cp "$recipe/res_neopbx_names.c" res/
 
 # Fixed build information, so two builds of the same recipe report the same
 # host, user and date in "core show settings". The user names NeoPBX's level
@@ -244,7 +256,7 @@ fi
 # The C files our patches change, and our own, compile without a warning: what the
 # compiler says about them is printed, and any warning stops the build.
 patched=$(sed -n 's|^+++ b/\(.*\.c\)$|\1|p' "$recipe"/*.patch | sort -u)
-patched="$patched res/res_pjsip_neopbx_limits.c"
+patched="$patched res/res_pjsip_neopbx_limits.c res/res_neopbx_names.c"
 for f in $patched; do
 	if grep -F "$f:" /build/make.log | grep -E 'warning|error' >&2; then
 		echo "build: the compiler warns about $f, which is ours or a patch changes" >&2

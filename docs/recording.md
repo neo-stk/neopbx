@@ -117,6 +117,36 @@ one Asterisk still writes (`GET /recordings/live/{name}`), which is looked at ag
 Asterisk does not make its `recording/` folder; the installs do (`docker/entrypoint.sh`,
 `install/neopbx.sh`, `install/neopbx-docker.sh`, the call test harness).
 
+### The time of a mixed file
+
+A cut is a time: where a recording was stopped, or where somebody came into a conference who had not heard the
+notice. So a file has to run as the clock does. Asterisk throws a channel's audio away while the channel reads a
+key, so a file written from it lacks the length of each key pressed on the call (about 0.1 s). It runs behind the
+clock, and a cut made by the clock leaves that much too much in it. From build level 12 on
+(`docker/asterisk/recorder-time.patch`, #2996) the channel that records a bridge reads silence meanwhile, so the
+file is as long as the call, and still holds nothing of the keys, nor of what others say while one is pressed. Only a
+phone or line that sends keys in the audio can leave a few milliseconds of each, from before Asterisk knows it for a key.
+A stereo recording has a track per person, which no key shortens.
+
+When a file that is cut is made, its length is compared with the time from its start to its end in Asterisk, on any
+build and for stereo too. What it lacks comes off the cut (`cutAt` in `recording/filetime.go`): an Asterisk that stood
+still for a while, as when its machine was paused, wrote nothing meanwhile.
+
+An older build goes on after an update of the server until Asterisk restarts. There, and while the server does
+not know which build runs, it cuts a mixed file earlier (`recording/filetime.go`):
+
+- Each key takes its length off the cut, 100 ms at least, and 40 ms more: Asterisk drops whole pieces of 20 ms.
+  That is counted as the keys come, so it is in the cut that is kept in Asterisk and in the row, and holds
+  across a restart of the server.
+- What the file lacks beyond the keys counted comes off by the comparison above: a key still held at the cut, or
+  pressed while no server ran, or before an update to a server that counts them.
+
+So the file may lack its last moments, about 40 ms for each key, and holds nothing from after the cut. The entry
+says so: `duration_ms` is the length of the file, and `cut.from` of a conference is where the file ends. Pauses are
+silent in Asterisk itself and need no cut, but their times in the entry run ahead of such a file by its keys. When
+the server stops between the cut and the file, the next one makes the file with the cut that was kept, without the
+comparison.
+
 ### Across a restart
 
 A recording that runs when the server restarts or updates goes on (#2016). Asterisk keeps writing

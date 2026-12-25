@@ -6,6 +6,8 @@ import (
 	"context"
 	"net"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -91,14 +93,10 @@ func (s *namedServer) start() {
 	client, err := ari.New(ari.Config{URL: "http://" + net.JoinHostPort(s.sys.Asterisk.IP, "8088") + "/ari",
 		Username: astconf.ARIUser, Password: s.sys.Config.System.ARIPassword, MinBackoff: 100 * time.Millisecond, MaxBackoff: 500 * time.Millisecond})
 	must(s.t, err)
-	// The server's own resolver, asking the test's name server
-	resolver := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "udp", net.JoinHostPort(s.sys.Sandbox.IP, "53"))
-	}}
 	s.svc, err = pbx.New(pbx.Options{Source: s, ConfigDir: s.dir, Directory: s.sys.Directory,
 		Link: syncLink{Client: client, dir: s.dir, ast: s.sys.Asterisk}, Control: cliControl{dir: s.dir, ast: s.sys.Asterisk},
 		Routing:  engine.StaticRouting{R: s.routing()},
-		Debounce: 100 * time.Millisecond, Lookup: astconf.LookupBy(resolver), LookupEvery: time.Second, HasRoute: s.hasRoute,
+		Debounce: 100 * time.Millisecond, Lookup: s.sys.Lookup(), LookupEvery: time.Second, HasRoute: s.hasRoute,
 		// The test process is not the machine behind the NAT
 		SendsFrom: func(netip.Addr) (netip.Addr, bool) { return netip.MustParseAddr(s.sys.Asterisk.IP), true }})
 	must(s.t, err)
@@ -296,12 +294,22 @@ func TestCallsNameTheLastExternalAddressWhileItsNameHasNoAnswer(t *testing.T) {
 // A server that never learned the address of its external name: calls inside
 // work, calls out on the line are refused before the provider hears of them,
 // Admin Home says why, and an emergency call goes out with the server's own
-// address. The first answer ends it (#2980).
+// address. The failsafe rings its device and leaves out its outside number
+// (#2997). The first answer ends it (#2980).
 func TestAnEmergencyCallGoesOutWithoutAnyExternalAddress(t *testing.T) {
 	t.Parallel()
 	s := startNamed(t, "pbx.never-known.invalid")
 	_, err := s.sys.Carrier.Asterisk().CLI(s.sys.Context(), "pjsip set logger on")
 	must(t, err)
+	s.model.Asterisk.InboundFallback = astconf.InboundFallback{DeviceIDs: []string{"b1"}, RingSeconds: 20,
+		Number: carriersim.National(namedOutside), TrunkID: calls.TrunkAddress, Mark: "4711471147"}
+	fallback := func() string {
+		s.t.Helper()
+		b, err := os.ReadFile(filepath.Join(s.dir, astconf.FileExtensions))
+		must(t, err)
+		return string(b)
+	}
+	outsideNumber := "PJSIP/" + carriersim.National(namedOutside) + "@"
 	s.names.Silence(true)
 	s.start()
 	s.tells("")
@@ -318,6 +326,16 @@ func TestAnEmergencyCallGoesOutWithoutAnyExternalAddress(t *testing.T) {
 	}
 	s.svc.Stop()
 	s.emergency("the failsafe with nothing known", false)
+	in, err := s.far.Dial(ctx, carriersim.AddressDID(1))
+	must(t, err)
+	rings, err := s.sys.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	time.Sleep(time.Second)
+	must(t, in.Hangup(ctx))
+	must(t, rings.WaitEnded(ctx))
+	if strings.Contains(fallback(), outsideNumber) {
+		t.Error("the failsafe would dial its outside number while no address is known")
+	}
 	s.start()
 	private := s.sys.Asterisk.IP
 	if media := s.mediaAddresses(); len(media) != 2 || media[0] != private || media[1] != private {
@@ -326,6 +344,9 @@ func TestAnEmergencyCallGoesOutWithoutAnyExternalAddress(t *testing.T) {
 	s.names.Set(s.name, netip.MustParseAddr(s.sys.PublicIP))
 	s.names.Silence(false)
 	s.tells(s.sys.PublicIP)
+	if !strings.Contains(fallback(), outsideNumber) {
+		t.Error("the failsafe leaves out its outside number although the address is known")
+	}
 	s.emergency("the first answer", true)
 	s.outside("the first answer")
 

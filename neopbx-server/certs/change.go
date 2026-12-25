@@ -145,11 +145,14 @@ func validAt(b *Bundle, now time.Time) bool {
 	return !now.Before(b.TLS.Leaf.NotBefore) && now.Before(b.TLS.Leaf.NotAfter)
 }
 
-// mayWait reports whether a change can still wait behind a certificate: not
-// once it ends within waitEndsBefore.
+// waitEnds is when a change that waits behind a certificate comes at the latest.
+func waitEnds(old *Bundle) time.Time {
+	return old.Info.NotAfter.Add(-min(waitEndsBefore, old.Info.NotAfter.Sub(old.Info.NotBefore)/10))
+}
+
+// mayWait reports whether a change can still wait behind a certificate.
 func mayWait(old *Bundle, now time.Time) bool {
-	margin := min(waitEndsBefore, old.Info.NotAfter.Sub(old.Info.NotBefore)/10)
-	return validAt(old, now.Add(margin))
+	return !now.Before(old.TLS.Leaf.NotBefore) && now.Before(waitEnds(old))
 }
 
 // setTrust finds out what checks a bundle.

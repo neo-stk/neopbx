@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { CLIENT_ID_KEY, clientIdentity, newClientId } from '#lib/softphone/client.ts';
 

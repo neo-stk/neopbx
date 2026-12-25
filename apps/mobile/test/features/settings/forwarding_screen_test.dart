@@ -252,6 +252,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.recordedCreates, hasLength(2));
     expect(repo.recordedCreates.last.callerPattern, '+493023125*');
+    // A server of before the office hours refuses the members it does not know (#3068)
+    expect(repo.recordedCreates.last.hours!.toJson().keys, ['days', 'from', 'to']);
     expect(find.text('Weekend callers'), findsOneWidget);
 
     await tester.ensureVisible(find.bySemanticsLabel('Delete').first);

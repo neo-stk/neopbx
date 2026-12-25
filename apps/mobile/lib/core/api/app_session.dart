@@ -679,8 +679,11 @@ class FileSessionRefreshLock implements SessionRefreshLock {
     this.acquireTimeout = const Duration(seconds: 35),
     this.pollInterval = const Duration(milliseconds: 25),
     DateTime Function()? clock,
+    Duration Function()? elapsed,
+    this._pause = Future<void>.delayed,
     bool? oneProcess,
   }) : _clock = clock ?? DateTime.now,
+       _elapsed = elapsed ?? _sinceStart,
        _oneProcess = oneProcess ?? Platform.isIOS;
 
   final Future<String?> Function() _directoryProvider;
@@ -691,6 +694,13 @@ class FileSessionRefreshLock implements SessionRefreshLock {
   final Duration acquireTimeout;
   final Duration pollInterval;
   final DateTime Function() _clock;
+
+  /// A clock that never jumps, for how long a waiter has waited, and the pause between two looks.
+  final Duration Function() _elapsed;
+  final Future<void> Function(Duration) _pause;
+  static final _started = Stopwatch()..start();
+  static Duration _sinceStart() => _started.elapsed;
+
   final _localQueues = <String, Future<void>>{};
 
   @override
@@ -807,7 +817,7 @@ class FileSessionRefreshLock implements SessionRefreshLock {
 
   /// Waits for the lock and returns the file that holds it.
   Future<File> _acquire(Directory dir, String name) async {
-    final waited = Stopwatch()..start();
+    final start = _elapsed();
     // The holder's file as last seen, and how long it has stayed so
     (int, DateTime)? seen;
     var unchanged = Duration.zero;
@@ -821,7 +831,7 @@ class FileSessionRefreshLock implements SessionRefreshLock {
       if (!takeOver) {
         final held = File('${dir.path}${Platform.pathSeparator}$name.${top.number}.lock');
         final modified = held.statSync();
-        final now = waited.elapsed;
+        final now = _elapsed() - start;
         if (holder?.$1 != top.number ||
             holder?.$2 == _Holder.unknown ||
             now - asked > const Duration(milliseconds: 250)) {
@@ -857,10 +867,10 @@ class FileSessionRefreshLock implements SessionRefreshLock {
         if (file != null) return file;
         continue;
       }
-      if (waited.elapsed > acquireTimeout) {
+      if (_elapsed() - start > acquireTimeout) {
         throw const ApiException(ApiFailure.network, message: 'timed out waiting for session refresh lock');
       }
-      await Future<void>.delayed(pollInterval);
+      await _pause(pollInterval);
     }
   }
 

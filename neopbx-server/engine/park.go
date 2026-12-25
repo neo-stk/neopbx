@@ -319,9 +319,17 @@ type parkApp struct {
 	slot     ParkSlot
 	parker   Extension
 	parkedAt time.Time
-	call     *Call
-	gone     bool
+	// returnsAt is when the call comes back.
+	returnsAt time.Time
+	call      *Call
+	gone      bool
+	// legs is how many legs the call had as it left the slot.
+	legs int
 }
+
+// parkAgain is how long a call waits on its slot again after Asterisk made no
+// channel for its return.
+const parkAgain = 10 * time.Second
 
 func (a *parkApp) Name() string { return "park" }
 
@@ -330,7 +338,11 @@ func (a *parkApp) KeepsBridgeMusic() bool { return true }
 
 func (a *parkApp) Enter(c *Call) {
 	a.call = c
-	a.parkedAt = c.e.now()
+	wait := parkAgain
+	if a.parkedAt.IsZero() {
+		a.parkedAt, wait = c.e.now(), a.slot.timeout()
+	}
+	a.returnsAt = c.e.now().Add(wait)
 	// The transferring leg left with the result "transferred": that
 	// extension parked the call.
 	for i := len(c.legs) - 1; i >= 0; i-- {
@@ -348,7 +360,7 @@ func (a *parkApp) Enter(c *Call) {
 	}
 	// A parked call that comes back does not also ring the parker as a
 	// transfer that was not answered.
-	c.afterGiveUp, c.rebounds = nil, nil
+	c.afterGiveUp, c.rebounds, c.offSlot = nil, nil, nil
 	c.state = CallRouting
 	// The transfer started the call handling's music; a slot with a class
 	// of its own (its department's music) switches to it.
@@ -361,7 +373,7 @@ func (a *parkApp) Enter(c *Call) {
 	c.openSegment("park", a.parker.ID, "")
 	st := c.e.parking()
 	st.bySlot[a.slot.ID] = append(st.bySlot[a.slot.ID], a)
-	c.After("park", a.slot.timeout())
+	c.After("park", wait)
 	c.Logger().Info("parked", "slot", a.slot.Number, "parker", a.parker.Number)
 	c.e.parkChanged(a.slot)
 	c.publish(LiveCallChanged)
@@ -410,7 +422,23 @@ func (a *parkApp) Timer(c *Call, name string) {
 		return
 	}
 	c.Logger().Info("a parked call comes back", "slot", a.slot.Number, "to", c.dest.Kind, "id", c.dest.ID)
+	c.offSlot, a.legs = a, len(c.legs)
 	c.Enter(app)
+}
+
+// back puts the call on its slot again when the ringing that took it off could
+// not be made: Asterisk made no channel, or the phones could not be read. Whoever
+// waits keeps hearing the music, and the return is tried again (#2995). It reports
+// false when a phone was dialled: then nobody took the call.
+func (a *parkApp) back(c *Call, outcome Outcome) bool {
+	c.offSlot = nil
+	if !c.noChannelSince(a.legs) && !(outcome == OutcomeFailed && len(c.legs) == a.legs) {
+		return false
+	}
+	c.Logger().Warn("a parked call could not come back; it waits on its slot again", "slot", a.slot.Number, "outcome", outcome)
+	c.dest = Destination{Kind: DestinationParkSlot, ID: a.slot.ID, Number: a.slot.Number}
+	c.Enter(&parkApp{slot: a.slot, parker: a.parker, parkedAt: a.parkedAt})
+	return true
 }
 
 // Leave takes the call off its slot.
@@ -468,6 +496,7 @@ func (a *parkApp) Resume(c *Call, state []byte, _ []*Leg) {
 		st.ParkedAt = c.e.now()
 	}
 	a.call, a.parkedAt = c, st.ParkedAt
+	a.returnsAt = a.parkedAt.Add(a.slot.timeout())
 	if st.Parker != "" {
 		ctx, cancel := c.e.command()
 		if x, err := c.Directory().Extension(ctx, st.Parker); err == nil {
@@ -503,7 +532,7 @@ var _ AppTakeover = (*parkApp)(nil)
 
 func (a *parkApp) parked() ParkedCall {
 	c := a.call
-	pc := ParkedCall{CallID: c.ID, SlotID: a.slot.ID, ParkedAt: a.parkedAt, ReturnsAt: a.parkedAt.Add(a.slot.timeout())}
+	pc := ParkedCall{CallID: c.ID, SlotID: a.slot.ID, ParkedAt: a.parkedAt, ReturnsAt: a.returnsAt}
 	// An outside caller who hid their number shows neither number nor
 	// name: lists of parked calls reach more people than the phones that
 	// rang, and the carrier's name of a hidden caller stays hidden too, as
@@ -824,6 +853,7 @@ func (e *Engine) retrieveTo(extensionID, callID string) error {
 	t.closeSegment("retrieved")
 	t.dest = Destination{Kind: DestinationExtension, ID: x.ID, Number: x.Number, Extension: x}
 	t.Logger().Info("a parked call rings an extension that retrieves it", "slot", target.slot.Number, "extension", x.Number)
+	t.offSlot, target.legs = target, len(t.legs)
 	t.Enter(NewRingExtension(x, ring))
 	return nil
 }

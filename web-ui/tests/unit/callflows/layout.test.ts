@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The map's layout over the seeded order line, the ready-made flows, many
  * random flows (loops, ways that meet, steps no call reaches) and a flow of

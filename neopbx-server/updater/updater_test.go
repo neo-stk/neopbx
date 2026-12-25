@@ -347,12 +347,12 @@ func TestStartupRollsBackAfterThreeFailedStarts(t *testing.T) {
 	logf := func(string, ...any) {}
 	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	for i := 1; i <= updater.MaxStarts; i++ {
-		st := updater.StartupCheck(exe, logf, now)
+		st := updater.StartupCheck(exe, logf, now, nil)
 		if st.RolledBack || st.Pending == nil || st.Pending.Starts != i {
 			t.Fatalf("start %d: %+v", i, st)
 		}
 	}
-	st := updater.StartupCheck(exe, logf, now)
+	st := updater.StartupCheck(exe, logf, now, nil)
 	if !st.RolledBack {
 		t.Fatal("the fourth start did not roll back")
 	}
@@ -363,7 +363,7 @@ func TestStartupRollsBackAfterThreeFailedStarts(t *testing.T) {
 	if r := updater.LastResult(data); r == nil || r.Outcome != updater.OutcomeRolledBack || r.To != "1.2.0" {
 		t.Fatalf("result %+v", r)
 	}
-	if st := updater.StartupCheck(exe, logf, now); st.Pending != nil || st.RolledBack {
+	if st := updater.StartupCheck(exe, logf, now, nil); st.Pending != nil || st.RolledBack {
 		t.Fatalf("the marker stayed: %+v", st)
 	}
 }
@@ -380,14 +380,14 @@ func TestReadyEndsThePendingUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
-	st := updater.StartupCheck(exe, func(string, ...any) {}, now)
+	st := updater.StartupCheck(exe, func(string, ...any) {}, now, nil)
 	if m := st.Ready(now); m == nil || m.To != "1.2.0" {
 		t.Fatalf("Ready = %+v", m)
 	}
 	if r := updater.LastResult(data); r == nil || r.Outcome != updater.OutcomeInstalled {
 		t.Fatalf("result %+v", r)
 	}
-	if st := updater.StartupCheck(exe, func(string, ...any) {}, now); st.Pending != nil {
+	if st := updater.StartupCheck(exe, func(string, ...any) {}, now, nil); st.Pending != nil {
 		t.Fatal("the marker stayed after Ready")
 	}
 }
@@ -423,6 +423,41 @@ func TestApplyPutsTheOldBinaryBackWhenTheNewOneDoesNotAnswer(t *testing.T) {
 		}
 		if err == nil || res.Outcome != updater.OutcomeRolledBack || !strings.Contains(string(body), "1.0.0") || restarts != 2 {
 			t.Fatalf("silent: %+v, %v, binary %q, restarts %d", res, err, body, restarts)
+		}
+	}
+}
+
+// An update that fails leaves what lay beside the binary before it: the
+// version whose database an earlier update kept (#3101).
+func TestAFailedUpdateKeepsTheBinaryFromBefore(t *testing.T) {
+	skipWithoutShell(t)
+	src := updatertest.New(t)
+	src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))
+	for _, comes := range []bool{true, false} {
+		exe := installBinary(t, "1.1.0")
+		if err := os.WriteFile(exe+".prev", updatertest.Script("1.0.0", "", 0), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_, err := updater.Apply{Source: src.Source(), DataDir: t.TempDir(), Binary: exe, Version: "1.1.0", Wait: time.Second,
+			Restart: func(context.Context) error { return nil },
+			Running: func(context.Context) string {
+				if comes {
+					return "1.2.0"
+				}
+				return ""
+			},
+			GOOS: runtime.GOOS, GOARCH: runtime.GOARCH}.Run(t.Context(), updater.ChannelStable, "")
+		now, _ := os.ReadFile(exe)
+		prev, _ := os.ReadFile(exe + ".prev")
+		wantNow, wantPrev := "1.1.0", "1.0.0"
+		if comes {
+			wantNow, wantPrev = "1.2.0", "1.1.0"
+		}
+		if (err == nil) != comes || !strings.Contains(string(now), wantNow) || !strings.Contains(string(prev), wantPrev) {
+			t.Errorf("comes up %v: %v, binary %q beside %q", comes, err, now, prev)
+		}
+		if _, err := os.Stat(exe + ".older"); err == nil {
+			t.Error("the binary before that is left")
 		}
 	}
 }

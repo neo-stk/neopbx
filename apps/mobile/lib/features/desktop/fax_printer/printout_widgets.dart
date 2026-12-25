@@ -75,10 +75,7 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
     if (notice != null) unawaited(ref.read(desktopWindowProvider).show());
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        // The count follows the printouts while the notice shows: one the fax window lets go is counted again
-        content: notice == null
-            ? Consumer(builder: (context, ref, _) => Text(waitingText(context.l10n, ref.watch(faxPrinterProvider))))
-            : Text(words),
+        content: notice == null ? const _WaitingNotice() : Text(words),
         action: waiting
             ? SnackBarAction(
                 label: l10n.tabsFax,
@@ -108,6 +105,48 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// The words of the notice that counts waiting printouts. The count follows
+/// them while the notice shows: one the fax window lets go is counted again.
+/// Once the last one went (opened from Fax, sent, discarded) the notice goes
+/// too. It is built only while it is the one showing, so it never closes
+/// another one, and one that waited its turn for nothing goes at once.
+class _WaitingNotice extends ConsumerStatefulWidget {
+  const _WaitingNotice();
+
+  @override
+  ConsumerState<_WaitingNotice> createState() => _WaitingNoticeState();
+}
+
+class _WaitingNoticeState extends ConsumerState<_WaitingNotice> {
+  String _words = '';
+  bool _closing = false;
+
+  void _close(ScaffoldMessengerState messenger) {
+    if (_closing) return;
+    _closing = true;
+    final unseen = _words.isEmpty;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (unseen) {
+        messenger.removeCurrentSnackBar();
+      } else {
+        messenger.hideCurrentSnackBar();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final printer = ref.watch(faxPrinterProvider);
+    if (printer.waitingCount > 0) {
+      _words = waitingText(context.l10n, printer);
+    } else {
+      _close(ScaffoldMessenger.of(context));
+    }
+    return Text(_words);
+  }
 }
 
 class WaitingPrintouts extends ConsumerWidget {

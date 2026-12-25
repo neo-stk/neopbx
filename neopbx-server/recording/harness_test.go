@@ -43,7 +43,9 @@ type harness struct {
 	done    chan struct{}
 	ids     int
 	alerts  []bool
-	cfg     engine.Config
+	// oldAsterisk writes nothing into a mixed file while a key is pressed.
+	oldAsterisk bool
+	cfg         engine.Config
 }
 
 func newHarness(t *testing.T, rules []Rule, change ...func(*Settings)) *harness {
@@ -88,6 +90,7 @@ func newEngineHarness(t *testing.T, rules []Rule, engineChange func(*engine.Conf
 	h.svc.rulesV.Store(&rules)
 	h.svc.CheckStorage(context.Background())
 	h.svc.SetPort(h.ast)
+	h.svc.SetFileTime(func() bool { return !h.oldAsterisk })
 	// As on a server: the service sees every event, also of recordings
 	// that finish after the engine forgot their call.
 	h.ast.SetObserver(h.svc.Observe)
@@ -169,6 +172,7 @@ func (h *harness) newService() *Service {
 	svc.rulesV.Store(&rules)
 	svc.CheckStorage(context.Background())
 	svc.SetPort(h.ast)
+	svc.SetFileTime(func() bool { return !h.oldAsterisk })
 	h.ast.SetObserver(svc.Observe)
 	if err := svc.Preload(context.Background()); err != nil {
 		h.t.Fatal(err)

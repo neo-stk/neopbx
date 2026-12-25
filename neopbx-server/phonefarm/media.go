@@ -68,6 +68,8 @@ type dtmfJob struct {
 	high  float64
 	done  chan struct{}
 	ended bool
+	// on is how many ticks the key sounds.
+	on int
 }
 
 type ssrcState struct {
@@ -436,12 +438,12 @@ func (m *mediaSession) nextPacketsLocked(pcm []int16, buf []byte) [][]byte {
 			return m.eventPacketsLocked(j, ts)
 		}
 		freqs := []float64{j.low, j.high}
-		if j.tick >= dtmfOnTicks {
+		if j.tick >= j.on {
 			freqs = nil
 		}
 		m.osc.fill(pcm, freqs...)
 		j.tick++
-		if j.tick >= dtmfOnTicks+dtmfGapTicks {
+		if j.tick >= j.on+dtmfGapTicks {
 			m.finishJobLocked()
 		}
 		return [][]byte{m.audioPacketLocked(pcm, buf, ts, false)}
@@ -484,7 +486,7 @@ func (m *mediaSession) audioPacketLocked(pcm []int16, buf []byte, ts uint32, mar
 }
 
 // eventPacketsLocked sends a DTMF key as RFC 4733 events: one packet per
-// tick for 100 ms with a growing duration, then three end packets, then a
+// tick while it sounds with a growing duration, then three end packets, then a
 // gap of normal audio.
 func (m *mediaSession) eventPacketsLocked(j *dtmfJob, ts uint32) [][]byte {
 	if j.tick == 0 {
@@ -493,11 +495,11 @@ func (m *mediaSession) eventPacketsLocked(j *dtmfJob, ts uint32) [][]byte {
 	var out [][]byte
 	perTick := m.eventRate / 50
 	switch {
-	case j.tick < dtmfOnTicks:
+	case j.tick < j.on:
 		out = append(out, m.eventPacketLocked(j, uint16((j.tick+1)*perTick), false, j.tick == 0))
-	case j.tick == dtmfOnTicks:
+	case j.tick == j.on:
 		for range 3 {
-			out = append(out, m.eventPacketLocked(j, uint16(dtmfOnTicks*perTick), true, false))
+			out = append(out, m.eventPacketLocked(j, uint16(j.on*perTick), true, false))
 		}
 	default:
 		pcm := make([]int16, 160)
@@ -509,7 +511,7 @@ func (m *mediaSession) eventPacketsLocked(j *dtmfJob, ts uint32) [][]byte {
 		out = append(out, m.audioPacketLocked(pcm, make([]byte, 0, 12+320), ts, false))
 	}
 	j.tick++
-	if j.tick > dtmfOnTicks+dtmfGapTicks {
+	if j.tick > j.on+dtmfGapTicks {
 		m.finishJobLocked()
 	}
 	return out
@@ -526,7 +528,7 @@ func (m *mediaSession) eventPacketLocked(j *dtmfJob, duration uint16, end, marke
 }
 
 // queueDTMF sends keys one after the other and waits until they are sent.
-func (m *mediaSession) queueDTMF(ctx context.Context, keys string, mode DTMFMode) error {
+func (m *mediaSession) queueDTMF(ctx context.Context, keys string, mode DTMFMode, on int) error {
 	var jobs []*dtmfJob
 	for _, k := range keys {
 		code, err := dtmfEventCode(k)
@@ -534,7 +536,7 @@ func (m *mediaSession) queueDTMF(ctx context.Context, keys string, mode DTMFMode
 			return err
 		}
 		low, high, _ := dtmfFrequencies(k)
-		jobs = append(jobs, &dtmfJob{key: k, code: code, mode: mode, low: low, high: high, done: make(chan struct{})})
+		jobs = append(jobs, &dtmfJob{key: k, code: code, mode: mode, low: low, high: high, on: on, done: make(chan struct{})})
 	}
 	m.mu.Lock()
 	select {

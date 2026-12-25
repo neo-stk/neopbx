@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The console's icon font as it ships (static/fonts/MaterialSymbolsOutlined.woff2):
  * typed as text, every glyph name the console draws turns into one glyph

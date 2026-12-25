@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Playwright loads every spec in e2e/ in plain Node, without the Svelte
  * compiler. A module a spec imports from src/ must therefore not reach a

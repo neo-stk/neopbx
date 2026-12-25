@@ -42,11 +42,12 @@ type Canceller interface {
 	CancelFax(ctx context.Context, callID string) error
 }
 
-// SessionChecker tells whether Asterisk still runs a fax on a file: after a
-// restart, a fax whose call ran on is waited for, one that is gone is
-// finished (docs/fax.md, A restart while a fax runs).
+// SessionChecker tells whether Asterisk still runs a fax on a file, and how
+// far it got: after a restart, a fax whose call ran on is followed until its
+// result comes back, one that is gone is finished (docs/fax.md, A restart
+// while a fax runs).
 type SessionChecker interface {
-	FaxRunning(ctx context.Context, file string) (bool, error)
+	FaxState(ctx context.Context, file string) (st engine.FaxSessionState, runs bool, err error)
 }
 
 // ResultStore holds the results Asterisk wrote at the end of sent faxes'
@@ -609,6 +610,7 @@ func (s *Service) Run(ctx context.Context) {
 	s.runStart = s.now()
 	s.stale.Store(true)
 	go s.runProgress(ctx)
+	go s.runResumed(ctx)
 	if err := s.Ensure(ctx); err != nil {
 		logging.Logf("fax", "WARN: making the fax boxes: %v", err)
 	}
@@ -852,7 +854,7 @@ func (s *Service) convertReceived(path string) ([]byte, int, error) {
 // is finished: a fax sent counts the try as interrupted and is tried again
 // as its tries allow, a fax received keeps the pages that arrived.
 func (s *Service) finishStale(ctx context.Context) {
-	rows, err := s.o.DB.Query(ctx, `SELECT id, direction, file, call_id, started_at FROM faxes WHERE status IN ('sending', 'receiving', 'connecting')
+	rows, err := s.o.DB.Query(ctx, `SELECT id, direction, status, file, call_id, pages, started_at FROM faxes WHERE status IN ('sending', 'receiving', 'connecting')
 		AND started_at < ?`, store.TimeValue(s.runStart))
 	if err != nil {
 		return
@@ -860,14 +862,16 @@ func (s *Service) finishStale(ctx context.Context) {
 	type stale struct {
 		id        int64
 		direction string
+		status    string
 		file      string
 		callID    string
+		pages     int
 		started   httpx.Time
 	}
 	var list []stale
 	for rows.Next() {
 		var x stale
-		if err := rows.Scan(&x.id, &x.direction, &x.file, &x.callID, &x.started); err == nil {
+		if err := rows.Scan(&x.id, &x.direction, &x.status, &x.file, &x.callID, &x.pages, &x.started); err == nil {
 			list = append(list, x)
 		}
 	}
@@ -884,8 +888,11 @@ func (s *Service) finishStale(ctx context.Context) {
 		}
 		gone := s.now().Sub(x.started.Time) > s.o.StaleAfter
 		if !gone && s.o.Sessions != nil {
-			runs, err := s.o.Sessions.FaxRunning(ctx, file)
+			_, runs, err := s.o.Sessions.FaxState(ctx, file)
 			gone = err == nil && !runs
+			if runs {
+				s.resume(x.id, x.direction, x.file, file, x.pages, x.status == StatusReceiving)
+			}
 		}
 		if !gone {
 			waiting = true

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The call pages' fixtures (tests/fixtures/calls, recorded from a seeded
  * server whose Asterisk is simulated) have exactly the shapes of

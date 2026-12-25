@@ -188,6 +188,12 @@ func runMigrate(args []string, stdout, stderr io.Writer) int {
 			}
 			fmt.Fprintf(stdout, "%04d_%s  %s\n", m.Version, m.Name, state)
 		}
+		// Those of a newer version, which this one does not have
+		for _, a := range applied {
+			if a.Version > len(all) {
+				fmt.Fprintf(stdout, "%04d_%s  applied %s, by a newer release\n", a.Version, a.Name, a.AppliedAt.UTC().Format("2006-01-02T15:04:05.000Z"))
+			}
+		}
 		return exitOK
 	}
 	res, err := db.Migrate(ctx)

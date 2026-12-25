@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import type { FaxPrintoutsBridge, FaxPrintoutsEvent } from '#lib/desktop/bridge.ts';
 import { FaxPrintouts, printoutFile } from '#lib/fax/printouts.svelte.ts';

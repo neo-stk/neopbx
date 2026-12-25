@@ -106,7 +106,14 @@ type Leg struct {
 	// absorbed says the leg's tones stay out of the bridge, because a door
 	// station is in it (door.go).
 	absorbed bool
-	index    int // position in the call record's Legs
+	// unmade: Asterisk did not answer the leg's dial, and has made no channel for
+	// it yet (dialAgain).
+	unmade bool
+	// asking: a try is out. The events of its channel wait in early until
+	// Asterisk's answer says whether it is the leg's (dialled).
+	asking bool
+	early  []asterisk.Event
+	index  int // position in the call record's Legs
 	// cameOn is the line whose endpoint the channel is on, when the call
 	// is another line's (Trunk): a provider that did not say which (#2708).
 	cameOn string
@@ -542,6 +549,9 @@ type Call struct {
 	// rebounds are asked before voicemail and afterGiveUp, the last one
 	// first, when nobody takes a call people sent elsewhere (AddRebound).
 	rebounds []rebound
+	// offSlot is the parking slot the call left to ring somebody, until they take
+	// it: it goes back there when Asterisk makes no channel (parkApp.back).
+	offSlot *parkApp
 	// ringBackTo is the extension afterGiveUp rings again, for the
 	// adoption snapshot.
 	ringBackTo string
@@ -574,12 +584,11 @@ type Call struct {
 	// faxCall is what the fax call is and how far it got, nil for a call
 	// that is no fax (faxprogress.go).
 	faxCall *FaxCall
-	// faxPageEnded is when the fax's last page ended (faxprogress.go).
-	faxPageEnded time.Time
-	// faxPageBegan is set once the fax machines agreed how to send, so
-	// the first page began (faxprogress.go, FaxResult.PageStarted).
-	faxPageBegan bool
-	saidWhy      bool
+	// faxFollow follows the fax page by page (faxprogress.go), faxPageBits
+	// gives the sizes of a sent fax's pages (FaxSendRequest.PageBits).
+	faxFollow   FaxFollower
+	faxPageBits func() []FaxPageBits
+	saidWhy     bool
 }
 
 // newCall starts a call for a channel that entered the application.
@@ -1190,6 +1199,10 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		_, err := p.Originate(ctx, req)
 		return err
 	})
+	if unanswered(err) && !c.rec.Emergency {
+		c.dialAgain(l, req)
+		return l, nil
+	}
 	if err != nil {
 		l.Result = LegUnavailable
 		l.gone(now)
@@ -1233,6 +1246,12 @@ func (c *Call) Hangup(l *Leg, cause asterisk.Cause, result LegResult) {
 	if l.Result == "" && result != "" {
 		l.Result = result
 		c.syncLeg(l)
+	}
+	if l.unmade {
+		// There is no channel to hang up; a try that is out ends by itself
+		l.apply(asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: cause}, c.e.now())
+		c.syncLeg(l)
+		return
 	}
 	err := c.Do("hang up", func(ctx context.Context, p asterisk.Port) error {
 		return p.Hangup(ctx, l.Channel, cause)
@@ -1484,6 +1503,9 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 	}
 	c.dropWaits()
 	c.closeSegment(string(outcome))
+	if a := c.offSlot; a != nil && a.back(c, outcome) {
+		return
+	}
 	if c.Rebound(outcome) {
 		return
 	}
@@ -1713,7 +1735,7 @@ func (c *Call) Connect(leg *Leg) {
 	c.state = CallTalking
 	clear(c.wakeDevices)
 	clear(c.declinedWake)
-	c.afterGiveUp, c.rebounds = nil, nil
+	c.afterGiveUp, c.rebounds, c.offSlot = nil, nil, nil
 	c.parties = []*Leg{c.caller, leg}
 	c.openTalk()
 	c.dirty = true

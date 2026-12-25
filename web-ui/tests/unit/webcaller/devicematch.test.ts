@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Join, the attended transfer and Record find the engine's call by the
  * device this browser registered as (every browser is a device of its

@@ -199,9 +199,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callEndUnavailable => 'Nobody could be reached.';
 
   @override
-  String get callErrorDeviceDisabled => 'Your web caller is switched off. Ask an administrator to switch it on.';
-
-  @override
   String get callErrorDeviceLimit =>
       'You already use as many devices as you may. Remove one under Your devices in the settings.';
 
@@ -1875,6 +1872,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopLinkTitle => 'Call from phone link';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX writes no log because it can\'t make this folder private. Delete the folder, then restart NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX writes no log because it can\'t write to this folder. Check the free disk space, then restart NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX needs the microphone to make and take calls. Allow the microphone for NeoPBX in the computer\'s settings, then come back.';
 
@@ -1915,6 +1920,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Open phone links with NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'The policy on this computer can\'t be read: $reason. The fax printer and the start at sign-in stay off until it can.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'The policy on this computer can\'t be read: $reason. What it set last time still applies.';
+  }
 
   @override
   String get desktopPolicyNote => 'Your administrator set some of these settings for this computer.';
@@ -2388,6 +2403,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'The server restarted during this fax, so it may have reached the recipient. Check with them before you send it again.';
+
+  @override
   String get faxErrorNegotiationFailed => 'The fax machines could not agree on how to send.';
 
   @override
@@ -2475,6 +2494,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get faxFrom => 'From';
+
+  @override
+  String get faxLeftMinute => 'about 1 minute left';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'about $count minutes left';
+  }
+
+  @override
+  String get faxLeftSeconds => 'a few seconds left';
+
+  @override
+  String get faxLeftUnderMinute => 'less than a minute left';
 
   @override
   String get faxLoadFailed => 'The faxes could not be loaded.';
@@ -2676,6 +2709,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Sending page $page of $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Waiting to be sent';
 
   @override
@@ -2787,6 +2825,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get faxShare => 'Share PDF';
+
+  @override
+  String get faxStageDone => 'Done';
 
   @override
   String get faxStatusCancelled => 'Cancelled';
@@ -3164,6 +3205,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get password => 'Password';
 
   @override
+  String get phoneDeviceDisabled => 'This device is switched off for calls. Ask an administrator to switch it on.';
+
+  @override
+  String get phoneDeviceRemoved => 'This device was removed. Connect again to make and take calls here.';
+
+  @override
+  String get phoneNoCalls => 'No calls on this device right now.';
+
+  @override
+  String get phoneReplaced => 'The phone was opened in another copy of this app.';
+
+  @override
+  String get phoneServerRefused => 'The server did not accept this device.';
+
+  @override
   String get phoneSetupCopy => 'Copy link';
 
   @override
@@ -3189,6 +3245,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Set up the phone app';
+
+  @override
+  String get phoneSignInUnreadable => 'The app can\'t read its saved sign-in. Unlock the keyring, or sign in again.';
 
   @override
   String get pushCheckBattery => 'Battery saving may keep calls from ringing while NeoPBX is in the background.';

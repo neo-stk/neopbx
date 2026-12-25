@@ -13,10 +13,12 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/dbupdate"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 )
@@ -68,6 +70,22 @@ type UpdateStatus struct {
 	// at once than the trunks' and bridges' call limits add up to
 	// (decision P96, #1815), null otherwise.
 	AudioPortsShort *AudioPortsShort `json:"audio_ports_short"`
+	// DatabaseCopy says who keeps the database from before an update:
+	// server (the new version, at its first start), manager (the Docker
+	// install's and the VM image's, a backup) or none (PostgreSQL).
+	DatabaseCopy string `json:"database_copy"`
+	// SpaceShort is set while the disk has no room for that copy, so an
+	// update would stop; null otherwise.
+	SpaceShort *SpaceShort `json:"space_short"`
+	// DatabaseKeptUntil is when the database kept from before the last
+	// update is deleted, null when there is none.
+	DatabaseKeptUntil *httpx.Time `json:"database_kept_until"`
+}
+
+// SpaceShort is the disk space an update needs and what is free.
+type SpaceShort struct {
+	NeedBytes int64 `json:"need_bytes"`
+	FreeBytes int64 `json:"free_bytes"`
 }
 
 // AudioPortsShort is how many calls the audio ports carry at once and what
@@ -117,14 +135,28 @@ var ReleaseKeys = updater.ReleaseKeys
 // newUpdater makes the server's updater from its settings.
 func newUpdater(d *kit.Deps) *updater.Service {
 	c := d.Config
+	kind := updater.ResolveKind(c.InstallKind, updater.InContainer)
 	return updater.New(updater.Options{
-		Source:  updater.Source{Base: c.UpdateSource, Keys: ReleaseKeys()},
-		Channel: c.UpdateChannel,
-		Kind:    updater.ResolveKind(c.InstallKind, updater.InContainer),
-		DataDir: c.DataDir,
-		Version: d.Version,
-		Restart: d.Restart,
+		Database: copiedDatabase(c, kind),
+		Source:   updater.Source{Base: c.UpdateSource, Keys: ReleaseKeys()},
+		Channel:  c.UpdateChannel,
+		Kind:     kind,
+		DataDir:  c.DataDir,
+		Version:  d.Version,
+		Restart:  d.Restart,
 	})
+}
+
+// copiedDatabase is the SQLite database the new version copies at its first
+// start, "" for the kinds whose manager makes a backup and for PostgreSQL.
+func copiedDatabase(c *config.Config, kind string) string {
+	if c.Database.Postgres || kind != updater.KindNative && kind != updater.KindBinary {
+		return ""
+	}
+	if c.Database.DSN != "" {
+		return c.Database.DSN
+	}
+	return c.DatabasePath
 }
 
 func (h *handlers) updateStatus(ctx context.Context, st updater.Status) UpdateStatus {
@@ -153,6 +185,21 @@ func (h *handlers) updateStatus(ctx context.Context, st updater.Status) UpdateSt
 			out.AudioPortsShort = &AudioPortsShort{Calls: carried, Limits: limits}
 		}
 	}
+	switch {
+	case st.Kind == updater.KindAppliance, st.Kind == updater.KindDocker:
+		out.DatabaseCopy = "manager"
+	case h.d.Config.Database.Postgres:
+		out.DatabaseCopy = "none"
+	default:
+		out.DatabaseCopy = "server"
+	}
+	if i := (dbupdate.Files{DataDir: h.d.Config.DataDir}).Kept(); i != nil && i.Deleted == nil {
+		until := httpx.TimeOf(i.Until())
+		out.DatabaseKeptUntil = &until
+	}
+	if st.Room != nil && st.Room.Short() {
+		out.SpaceShort = &SpaceShort{NeedBytes: st.Room.NeedBytes, FreeBytes: st.Room.FreeBytes}
+	}
 	switch st.Kind {
 	case updater.KindAppliance:
 		out.PreviousVersion = h.updates.Previous()
@@ -168,7 +215,7 @@ func (h *handlers) updateStatus(ctx context.Context, st updater.Status) UpdateSt
 			out.Command = "sudo neopbx-server update install"
 		}
 	}
-	out.CanInstall = st.KeyConfigured && out.Available != nil && st.State == updater.StateIdle && out.Command == ""
+	out.CanInstall = st.KeyConfigured && out.Available != nil && st.State == updater.StateIdle && out.Command == "" && out.SpaceShort == nil
 	return out
 }
 
@@ -211,6 +258,8 @@ func updateErrorCode(err error) string {
 		return "update_source_failed"
 	case errors.Is(err, updater.ErrNoPrevious):
 		return "update_no_previous"
+	case errors.Is(err, updater.ErrNoSpace):
+		return "update_no_space"
 	case errors.Is(err, updater.ErrBadBundle):
 		return "update_bad_file"
 	}

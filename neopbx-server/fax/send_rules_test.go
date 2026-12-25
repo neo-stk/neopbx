@@ -289,7 +289,7 @@ func TestAPersonSendsALimitedNumberOfFaxesInARow(t *testing.T) {
 			if err := send("03023125950"); err != nil {
 				t.Fatalf("fax %d: %v", i+1, err)
 			}
-			f.now = f.now.Add(time.Second)
+			f.advance(time.Second)
 		}
 		if err := send("03023125950"); !errors.Is(err, ErrRateLimited) {
 			t.Fatalf("the 4th fax: %v", err)
@@ -302,7 +302,7 @@ func TestAPersonSendsALimitedNumberOfFaxesInARow(t *testing.T) {
 			t.Errorf("wait %s %v", wait, err)
 		}
 		// After a restart the count is still there.
-		again := New(Options{DB: db, Now: func() time.Time { return f.now }})
+		again := New(Options{DB: db, Now: f.clock})
 		if err := again.Reload(f.ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -312,7 +312,7 @@ func TestAPersonSendsALimitedNumberOfFaxesInARow(t *testing.T) {
 		if wait, _ := again.SendWait(f.ctx, jana+1000); wait != 0 {
 			t.Error("another person was held back")
 		}
-		f.now = f.now.Add(SendWindow)
+		f.advance(SendWindow)
 		if wait, _ := f.s.SendWait(f.ctx, jana); wait != 0 {
 			t.Errorf("still held back after the window: %s", wait)
 		}

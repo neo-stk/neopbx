@@ -29,6 +29,7 @@ import {
 	removeTrunk
 } from '../calling/actions.ts';
 import { UI } from '../roles.ts';
+import { sitIdle } from '../idle.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -311,6 +312,7 @@ test.describe('Incoming calls as the owner', () => {
 	});
 
 	test('the pages do not ask the server again and again', async ({ page }) => {
+		await page.clock.install();
 		const idle = new Map<string, number>();
 		let watching = false;
 		page.on('request', (r) => {
@@ -322,14 +324,14 @@ test.describe('Incoming calls as the owner', () => {
 		await open(page, '/admin/incoming-calls?q=2312572', 'Incoming calls');
 		await expect(numberRow(page, '\\+49 30 23125 720')).toBeVisible();
 		watching = true;
-		await page.waitForTimeout(4000);
+		await sitIdle(page, 15_000);
 		watching = false;
 		expect([...idle.entries()]).toEqual([]);
 
 		await openNumber(page, made.dids['0'], '+49 30 23125 720');
 		await expect(page.getByRole('combobox', { name: 'Key 1' })).toBeVisible();
 		watching = true;
-		await page.waitForTimeout(4000);
+		await sitIdle(page, 15_000);
 		watching = false;
 		expect([...idle.entries()]).toEqual([]);
 	});

@@ -1,0 +1,101 @@
+Keep the time of a recorded bridge's file while a digit is pressed, in channel.c of Asterisk
+24.0.0. While a channel reads a digit, Asterisk throws its audio away, and a file written from
+the channel is shorter by as much. The channel ARI makes to record a bridge now reads silence
+of the same length instead, and does not lengthen a digit that was short or whose begin it did
+not see. Only that channel has the flag, so digits reach every other one as before.
+Applies to the pristine release on its own.
+
+--- a/include/asterisk/channel.h
++++ b/include/asterisk/channel.h
+@@ -1076,6 +1076,12 @@
+ 	 * The channel is executing a subroutine or macro
+ 	 */
+ 	AST_FLAG_SUBROUTINE_EXEC = (1 << 27),
++	/*!
++	 * The channel records a bridge for ARI and writes what it reads to a file.
++	 * A digit does not take audio away from it: while one is pressed it reads
++	 * silence of the same length, so the file keeps its time.
++	 */
++	AST_FLAG_BRIDGE_RECORDER = (1 << 28),
+ };
+ 
+ /*! \brief ast_bridge_config flags */
+--- a/main/channel.c
++++ b/main/channel.c
+@@ -3538,6 +3538,23 @@
+ 	return samples;
+ }
+ 
++/*!
++ * \brief Get silence as long as a voice frame, in the frame's own format
++ *
++ * \param f The voice frame, which the caller still frees
++ * \retval NULL The format is not signed linear, or there is no memory
++ */
++static struct ast_frame *silence_like(const struct ast_frame *f)
++{
++	struct ast_frame *silence;
++
++	if (!ast_format_cache_is_slinear(f->subclass.format) || !(silence = ast_frdup(f))) {
++		return NULL;
++	}
++	memset(silence->data.ptr, 0, silence->datalen);
++	return silence;
++}
++
+ static struct ast_frame *__ast_read(struct ast_channel *chan, int dropaudio, int dropnondefault)
+ {
+ 	struct ast_frame *f = NULL;	/* the return value */
+@@ -3890,7 +3907,7 @@
+ 				queue_dtmf_readq(chan, f);
+ 				ast_frfree(f);
+ 				f = &ast_null_frame;
+-			} else if (!ast_test_flag(ast_channel_flags(chan), AST_FLAG_IN_DTMF | AST_FLAG_END_DTMF_ONLY)) {
++			} else if (!ast_test_flag(ast_channel_flags(chan), AST_FLAG_IN_DTMF | AST_FLAG_END_DTMF_ONLY | AST_FLAG_BRIDGE_RECORDER)) {
+ 				if (!ast_tvzero(*ast_channel_dtmf_tv(chan)) &&
+ 				    ast_tvdiff_ms(ast_tvnow(), *ast_channel_dtmf_tv(chan)) < AST_MIN_DTMF_GAP) {
+ 					/* If it hasn't been long enough, defer this digit */
+@@ -3961,7 +3978,7 @@
+ 					ast_log(LOG_DTMF, "DTMF end accepted without begin '%c' on %s\n", f->subclass.integer, ast_channel_name(chan));
+ 					f->len = option_dtmfminduration;
+ 				}
+-				if (f->len < option_dtmfminduration && !ast_test_flag(ast_channel_flags(chan), AST_FLAG_END_DTMF_ONLY)) {
++				if (f->len < option_dtmfminduration && !ast_test_flag(ast_channel_flags(chan), AST_FLAG_END_DTMF_ONLY | AST_FLAG_BRIDGE_RECORDER)) {
+ 					ast_log(LOG_DTMF, "DTMF end '%c' has duration %ld but want minimum %u, emulating on %s\n", f->subclass.integer, f->len, option_dtmfminduration, ast_channel_name(chan));
+ 					ast_set_flag(ast_channel_flags(chan), AST_FLAG_EMULATE_DTMF);
+ 					ast_channel_dtmf_digit_to_emulate_set(chan, f->subclass.integer);
+@@ -4016,6 +4033,7 @@
+ 			ast_log(LOG_DTMF, "DTMF begin '%c' received on %s\n", f->subclass.integer, ast_channel_name(chan));
+ 			if (ast_test_flag(ast_channel_flags(chan), AST_FLAG_DEFER_DTMF | AST_FLAG_END_DTMF_ONLY | AST_FLAG_EMULATE_DTMF) ||
+ 			    (!ast_tvzero(*ast_channel_dtmf_tv(chan)) &&
++			      !ast_test_flag(ast_channel_flags(chan), AST_FLAG_BRIDGE_RECORDER) &&
+ 			      ast_tvdiff_ms(ast_tvnow(), *ast_channel_dtmf_tv(chan)) < AST_MIN_DTMF_GAP) ) {
+ 				ast_log(LOG_DTMF, "DTMF begin ignored '%c' on %s\n", f->subclass.integer, ast_channel_name(chan));
+ 				ast_frfree(f);
+@@ -4088,10 +4106,14 @@
+ 			}
+ 
+ 			if (dropaudio || ast_test_flag(ast_channel_flags(chan), AST_FLAG_IN_DTMF)) {
++				struct ast_frame *silence = NULL;
++
+ 				if (dropaudio)
+ 					ast_read_generator_actions(chan, f);
++				else if (ast_test_flag(ast_channel_flags(chan), AST_FLAG_BRIDGE_RECORDER))
++					silence = silence_like(f);
+ 				ast_frfree(f);
+-				f = &ast_null_frame;
++				f = silence ? silence : &ast_null_frame;
+ 			}
+ 
+ 			if (ast_test_flag(ast_channel_flags(chan), AST_FLAG_EMULATE_DTMF) && !ast_test_flag(ast_channel_flags(chan), AST_FLAG_IN_DTMF)) {
+--- a/res/ari/resource_bridges.c
++++ b/res/ari/resource_bridges.c
+@@ -757,6 +757,8 @@
+ 			response, 500, "Internal Server Error", "Failed to create recording channel");
+ 		return;
+ 	}
++	/* A digit pressed in the bridge leaves the file its time */
++	ast_channel_set_flag(record_channel, AST_FLAG_BRIDGE_RECORDER);
+ 
+ 	ao2_cleanup(channel_format);
+ 

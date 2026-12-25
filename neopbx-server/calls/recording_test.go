@@ -111,6 +111,7 @@ func recordingPBXWith(t *testing.T, exts []calls.Extension, rules []recording.Ru
 	}
 	pbx := calls.Start(t, setup)
 	svc.SetPort(pbx.ARI())
+	svc.SetFileTime(keepsTime(pbx.ARI()))
 	return pbx, &recordingSvc{Service: svc, db: db}
 }
 
@@ -145,6 +146,7 @@ func (port *slowBridgeReply) AddToBridge(ctx context.Context, bridge asterisk.Br
 }
 
 func TestMixedRecordingEndsBeforeTheNextConversation(t *testing.T) {
+	t.Parallel()
 	for _, operation := range []string{"park", "transfer", "join", "merge", "stop_retry"} {
 		t.Run(operation, func(t *testing.T) {
 			t.Parallel()

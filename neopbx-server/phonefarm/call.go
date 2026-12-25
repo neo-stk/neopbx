@@ -1504,15 +1504,21 @@ func (c *Call) Stats() RTPStats {
 // SendDTMF sends keys (0-9, *, #, A-D) the way the phone is configured to
 // (RFC 4733 events by default) and returns when they are sent.
 func (c *Call) SendDTMF(ctx context.Context, keys string) error {
-	return c.sendDTMF(ctx, keys, c.p.cfg.DTMF)
+	return c.sendDTMF(ctx, keys, c.p.cfg.DTMF, dtmfOnTicks)
+}
+
+// HoldDTMF presses one key as SendDTMF does and holds it for a time, up to
+// eight seconds at 8 kHz.
+func (c *Call) HoldDTMF(ctx context.Context, key string, held time.Duration) error {
+	return c.sendDTMF(ctx, key, c.p.cfg.DTMF, int(held/(20*time.Millisecond)))
 }
 
 // SendDTMFInband sends keys as dual tones in the audio.
 func (c *Call) SendDTMFInband(ctx context.Context, keys string) error {
-	return c.sendDTMF(ctx, keys, DTMFInband)
+	return c.sendDTMF(ctx, keys, DTMFInband, dtmfOnTicks)
 }
 
-func (c *Call) sendDTMF(ctx context.Context, keys string, mode DTMFMode) error {
+func (c *Call) sendDTMF(ctx context.Context, keys string, mode DTMFMode, on int) error {
 	if err := c.established(); err != nil {
 		return err
 	}
@@ -1520,7 +1526,7 @@ func (c *Call) sendDTMF(ctx context.Context, keys string, mode DTMFMode) error {
 	if mode == DTMFInfo {
 		return c.sendInfo(ctx, keys)
 	}
-	return c.currentMedia().queueDTMF(ctx, keys, mode)
+	return c.currentMedia().queueDTMF(ctx, keys, mode, on)
 }
 
 // sendInfo sends each key as a SIP INFO request.

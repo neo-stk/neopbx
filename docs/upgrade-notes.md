@@ -3,6 +3,12 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## The highest fax speed now holds
+
+**Settings**, **Mail and fax**, **Highest speed** had no effect: faxes ran as fast as both machines could. Now they keep to
+it, at 4800, 9600 or 14400 bit/s (7200 allows 9600, 12000 allows 14400). If you set a lower speed once, faxes take
+longer after the update. Set it back to 14400 if your line carries it.
+
 ## Algo devices prove themselves with their factory certificate
 
 NeoPBX now checks the certificate Algo has put into its devices since 2019 when one fetches its settings from the phones'
@@ -38,6 +44,13 @@ Yealink desk phones on firmware 83, 84 or 86, Snom desk phones, Mitel and Panaso
 intercom calls by themselves, and take calls from your server alone. They do so from the next time they fetch their
 settings. To have it at once, choose **Resync** for the phone.
 
+## Calls of the web caller go on without a camera
+
+With this version's Asterisk image, a call of the web caller stays up for as long as audio arrives, also when nobody has a
+camera on. Before, it ended after 45 seconds when **Video calls between colleagues** was on for the department, as it is by
+default. If you switched that off because of it, you can switch it on again. On an older image the call still ends, and Admin
+home says that the image is older.
+
 ## The external address
 
 Behind a router without an external address, Admin home now says that calls may have no sound, also when your provider
@@ -59,12 +72,31 @@ Only a public address of the name counts: if yours leads to a private one on pur
 With SIP over IPv6 on, a line whose provider's name has no IPv4 address moves to IPv6. Every other line stays on IPv4.
 SRV records count before the name's own addresses, and a line follows when its provider changes them.
 
+A line whose provider is a host name is now resolved by the server, which writes the addresses for Asterisk. Calls on
+such a line keep working while the name server is away, as the external address does, and the line no longer follows its
+provider's NAPTR records, so its IP version is the same whether or not the provider publishes them. This needs the new
+Asterisk image (build level 11); update the image with the server. An older image resolves a line's names itself as
+before. While a server is down, the inbound fallback no longer dials its outside number over a line that has no address
+to name to its provider (the call would have no sound); the fallback's own devices still ring.
+
 ## Copies of voicemail and faxes say which server made them
 
 Only with an archive for voicemail or faxes. After a restore, a message or a fax goes back into its box only from a copy
 this server made. New copies have a code in their name. For the ones that are there the server writes `older-copies.txt`
 into its folder on the target within the first hour after the update. Let that run once before you restore an old backup:
 a copy the server cannot tell from another file is listed under **Files without an entry** and can only be deleted then.
+
+## A phone that Asterisk is slow to ring
+
+When Asterisk does not answer as the server dials a phone, the server now tries again for up to half a minute instead of
+taking the phone for out of reach. A caller hears the ringing for that much longer before forwarding or voicemail takes
+the call, and only then. A parked call waits on its slot meanwhile.
+
+## Recordings that were stopped during a call
+
+Without stereo, a recording that is stopped while the call goes on now ends exactly there, however many keys were pressed
+before. That needs this version's Asterisk image. On an older image the server leaves out a little more, so such a file
+can lack its last moments, about 0.04 seconds for each key pressed.
 
 ## Greetings of IVR menus
 

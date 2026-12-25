@@ -9,6 +9,39 @@
 - When the server cannot reach the printer, as from a data centre, a computer with the desktop app prints for it: turn on
   **Print received faxes on this computer's printers** in the app's settings under Fax. While that computer is off,
   the faxes wait, and after a day you can print them on another printer (#3036).
+
+### Fixed
+- Native install: after a rollback that was cut off, `neopbx.sh status` says where the newest database lies, until when
+  it stays and how to take it back. `rollback --undo` names the command that puts in the right build of Asterisk when
+  the rollback had already put back the older one (#3133).
+- Native install: a new version that comes up only after `neopbx.sh update` has given up stays when there is no copy of
+  the database to go back to. Until now the older server could stay down (#3130).
+- Removing the desktop app installed from the .msi also takes out the phone links and the start at sign-in of the
+  account that removes it, as with the .exe (#3121).
+
+---
+
+## [1.1.0] — 2026-12-25
+
+NeoPBX 1.1.0 has a new build of Asterisk, so read
+[Upgrading from 1.0.0](https://github.com/neo-stk/neopbx/blob/v1.1.0/CHANGELOG.md#upgrading-from-100) first.
+
+The changes most people will notice:
+
+- **Lines:** a line behind a router tells its provider the right address, follows its provider's DNS records and keeps
+  working while the name server is away. Admin Home says when an address is missing or leads nowhere.
+- **Emergency calls:** they go out also while the external address is unknown, the name server is away or the server is
+  restarting, and the phones of the department stay reachable for an hour afterwards.
+- **Faxes:** the console, the web caller and the apps show how far a fax is and how long it still takes.
+- **Desk phones:** they check the server's certificate, answer pages and intercom calls by themselves, and load the
+  phonebook. A shared phone takes the settings of whoever is logged in.
+- **Call flows:** the editor is one map that fills the window, and everything is done on it. **Try it** plays a call.
+- **Door stations:** the camera shows while it rings, and the people you list open the door from the call.
+- **Conference rooms:** record them, call outside numbers into them, and have them call people when they open.
+- **Recordings and voicemail:** transcripts per queue, extension and mailbox, a mood score, recordings in the apps, and
+  backups that hold greetings, music and meeting recordings.
+
+### Added
 - With SIP over IPv6 on, a line reaches its provider over IPv6 also by name: by itself when the name has no IPv4
   address the server can reach, or set on the line under **Internet protocol**. Sign-in, calls and audio go the
   same way. SIP over IPv6 stays off by default (#2657).
@@ -21,6 +54,16 @@
   outside numbers are refused on lines that need it. Emergency calls still go out.
 - With SIP over IPv6 on, a line follows its provider when that changes between IPv4 and IPv6, and goes by the
   provider's SRV records (#2972, #2981).
+- A line whose provider is a host name is resolved by the server, which writes the addresses for Asterisk. Calls on
+  such a line, emergency calls included, keep working while the name server is away, over a reload and a restart, as the
+  external address does. A line's requests go only to addresses the server looked up and checked. This needs the new
+  Asterisk image; an older one resolves a line's names itself as before (#2991).
+- When a provider moves to other addresses while its line is unreachable, calls go out again within seconds, emergency
+  calls included. Until now it took up to a minute (#3024).
+- A line no longer follows its provider's NAPTR records, so its IP version is the same whether or not the provider
+  publishes them (#2998).
+- While the server is down, the inbound fallback does not dial its outside number over a line that has no address to
+  name to its provider, since the call would have no sound; the fallback's own devices still ring (#2997).
 - Backups hold uploaded music on hold, and meeting recordings unless you leave them out (#2916).
 - When another server with the same id uses a backup target, such as a copy of the whole install, neither of the two
   removes anything there until an administrator says which one goes on. Admin home and the target say so (#2924).
@@ -212,6 +255,9 @@
   devices after that day (#3012).
 
 ### Changed
+- The call flow editor is one map that fills the window. Steps are added, connected, moved and set up right there, and
+  problems show where they are. On a phone and for screen readers the same flow is a list with the same functions.
+  **Try it** plays a call: you press keys and choose what the office hours, queues and lookups answer (#586).
 - From the first release of 2027, versions are year, release and fix: `27.1.0` is the first release of 2027, `27.1.1` a fix for it.
   The server and the apps of a release share the first two numbers.
 - A device certificate that is not the maker's counts as none, so a Snom phone that sends one gets its settings by the
@@ -220,7 +266,7 @@
 - A new certificate of the server waits until every desk phone can check it: one from another authority, or without the
   host name the phones use. NeoPBX hands the phones what they need first. The certificates page and Admin home name or
   count the phones that are not ready, and **Use it now** goes ahead. An hour before the old certificate ends the new one
-  comes into use in any case (#2986, #2992).
+  comes into use in any case, and the page names that day (#2986, #2992, #3005).
 - Desk phones get the authority of the server's certificate with their settings where their maker documents a way, and
   check the server with it (#110). Panasonic, Mitel, Cisco ATA, Snom C520 and C620 and Algo get the one of a public
   certificate too (#2987).
@@ -367,6 +413,59 @@
   (#2827).
 
 ### Fixed
+- Native install: a `rollback` to a version that cannot open the database changes nothing any more. It says so before it
+  stops the server and names the way back with the older database. Until now the older server stayed down. `rollback --with-database` also works
+  right after such a rollback. When the version before does not come up, the newer one runs again with all its data,
+  and after a power cut in the middle `rollback --undo` takes the newest database back (#3101).
+- The tray menu of the desktop app on Linux shows its shortcut and its checkbox beside their own entries only (#3117).
+- Settings of the desktop app says when NeoPBX writes no log on this computer, why, and what to do about it (#3096).
+- The desktop and phone apps, the web caller and the console load what they could not load once the server answers
+  again, also when it could not be reached at their start: the status, the last calls, the badges and the fax list no
+  longer stay missing. In the fax window, **Send fax** says that it waits for the phone system and comes on as soon as
+  it answers (#3086).
+- Removing the desktop app installed from the .msi takes the fax printer along while a printout waits: its background
+  program, its start entry, the printer and the app's folder go, as with the .exe (#3082).
+- The fax printer of the Electron desktop app starts with Windows also when the person's folder has a space in its
+  name (#3091).
+- A policy file an account may not read counts as unreadable for the desktop app on Windows, whatever rights the app
+  runs with.
+- A native install always has a way back from an update with its SQLite database, also when the console installed it
+  and when 1.0.0 started it. The new version works on a copy until it is healthy, and the version before comes back
+  with its own database when it is not. `neopbx.sh rollback --with-database` works after every update and names the
+  copy, its version and what is lost. When it fails, the server runs on as before. The server deletes the database
+  from before 14 days after the update; the Updates page says until when it stays. Without room for the copy, or with
+  PostgreSQL, the Updates page says so first (#3051).
+- `neopbx.sh update` on a native install really checks the free disk space before it copies the database; the check never
+  took effect (#3051).
+- Calls to a phone whose registration Asterisk kept no longer go straight to voicemail for up to a minute after
+  Asterisk restarts, which every update that replaces it does. The phone rings at once, also as a member of a ring
+  group, and the console no longer shows it as offline for that time (#3064).
+- A Docker install made from release tarballs takes the new version when it is updated from the next release's
+  tarballs. It kept the old server and said "Updated". Docker and native updates now fail when the server that runs
+  afterwards is not the new version (#3055).
+- The desktop app on Windows is left alone by antivirus programs that watch what programs do: one took the app away
+  seconds after the first sign-in. NeoPBX now starts everything from the folder it is installed in, starts no
+  command-line tools of Windows, and its fax printer starts with the computer only once somebody uses it (#3060).
+- A policy file the desktop app cannot read never gives a managed computer more than its administrator allowed: the
+  policy read last applies, or the fax printer and the start at sign-in stay off, and Settings says so (#3060).
+- The desktop app's Windows packages no longer bring a test program along (#3058).
+- The desktop and phone apps take calls again right after signing out and in, without a restart. When an app's phone is
+  not registered for 15 seconds, the app says so with the reason on every page and keeps trying (#3059).
+- A native install installs its sound packs, so callers hear the spoken prompts, the tone after a voicemail greeting and
+  the music on hold. Installs that lack them get them at the first start after the update. Admin Home says when a
+  sound pack could not be installed (#3065).
+- The desktop and phone apps work with a server that has not been updated yet: forwarding, voicemail, the call list,
+  recordings, contacts and the team are read, and a forwarding exception can be saved (#3068).
+- After a restart of Asterisk, calls go out on a line that signs in within two seconds of its sign-in. It took up to 15
+  seconds before. Emergency calls never waited.
+- The line under a chosen filter is straight. Its ends used to bend up.
+- The file of a mixed recording ends exactly where the recording was stopped, or where somebody came into a
+  conference without having heard the announcement, however many keys were pressed before. It needs the new Asterisk
+  image; with an older one the server cuts a little more off (#2996).
+- A parked caller, or one who is transferred, is no longer hung up when Asterisk is slow to ring the next phone. The
+  server tries again, and a parked call waits on its slot meanwhile (#2995).
+- When a dialog asks for your password as you save, it stays open under the question. It keeps what you entered and
+  says why the server refused it (#2994).
 - When one side of a call hangs up after Asterisk stood still while the server restarted, the other side is hung up
   too. The server noticed only sometimes that it got no more events, and not while a call was up (#3013).
 - A call that is up while the server restarts goes on when Asterisk is too busy to answer a question about it. It was
@@ -439,6 +538,9 @@
   or internal number of anybody here, and nothing at all when somebody else takes the call over (#2950).
 - On a line whose provider needs the real number, the messages that keep a hidden call's session alive are marked
   private like the call itself. It needs the new Asterisk image (#2958).
+- A call of the web caller no longer ends after 45 seconds while both sides hear each other and nobody has a camera on.
+  It happened with **Video calls between colleagues** on for the department, which is the default. It needs the new
+  Asterisk image (#3016).
 - An emergency call back reaches the person who called also while the new holder of their old extension is on an
   emergency call (#2882), and says which extension it came in for (#2881). Both hold when the server restarts
   while it rings (#2900).
@@ -723,7 +825,7 @@
 answers 403 now. GitHub forwards the old release and API addresses, so the update itself works.
 
 - Docker: update from the console's Updates page, or run
-  `sudo bash /opt/neopbx/neopbx-docker.sh update --release X.Y.Z`. The 1.0.0 manager downloads and
+  `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0`. The 1.0.0 manager downloads and
   checks the release and hands over to the release's own manager, which puts its `compose.yml` and
   itself into `/opt/neopbx`, pulls the images from `ghcr.io/neo-stk` and fixes `.env`. Only
   `compose.yml.prev` keeps the old path, for the way back with `neopbx-docker.sh rollback`.
@@ -733,9 +835,44 @@ answers 403 now. GitHub forwards the old release and API addresses, so the updat
   (#2596). Nothing restarts for it. For the release's Asterisk build run
   `sudo bash /opt/neopbx/neopbx.sh update --download` afterwards; it changes Asterisk only while no
   call is up. Without the Updates page:
-  `curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/vX.Y.Z/neopbx.sh && sudo bash neopbx.sh update --download`.
+  `curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/v1.1.0/neopbx.sh && sudo bash neopbx.sh update --download`.
+- Desktop app on Windows: 1.0.0 downloads the update by itself and installs it when you quit the app, or with the
+  button in Settings. Where Bitdefender removed 1.0.0, download the new version and install it by hand.
 - Desktop app on Linux: nothing to do. Once the new app replaces the fax printer's program, the
   program knows how the app was installed and goes with a removed deb or rpm.
+
+After the update, look at these. [upgrade-notes.md](docs/upgrade-notes.md) has every change of behaviour.
+
+- **Docker with HTTPS on, installed before 1.0.0-rc.1:** the plain HTTP port 3376 stays open on every address until
+  `/opt/neopbx/.env` has `NEOPBX_PLAIN_HOST=127.0.0.1`. Admin Home warns about it. Add that line and run
+  `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0`, unless a reverse proxy on another machine uses the
+  port. Installs since 1.0.0-rc.1 have it closed (#857).
+- **External address:** behind a router without one, Admin Home says that calls may have no sound. Enter the router's
+  public address or host name under **Settings**, **Network and certificates**.
+- **Desk phones:** leave them switched on. They fetch their settings and from then on refuse a server whose certificate
+  they cannot check.
+- **Highest fax speed:** the setting had no effect and holds now. Set it back to 14400 if you once lowered it and your
+  line carries more.
+- **S3 backup targets with an archive:** the access key needs `s3:ListBucket`.
+- **Greetings of menus:** backups from before the update do not hold them, so make a new one.
+
+---
+
+## [1.1.0-rc.3] — 2026-12-25
+
+A release candidate of 1.1.0. What changed is listed under [1.1.0](#110--2026-12-25).
+
+---
+
+## [1.1.0-rc.2] — 2026-12-24
+
+A release candidate of 1.1.0. What changed is listed under [1.1.0](#110--2026-12-25).
+
+---
+
+## [1.1.0-rc.1] — 2026-12-24
+
+A release candidate of 1.1.0. What changed is listed under [1.1.0](#110--2026-12-25).
 
 ---
 
@@ -808,3 +945,7 @@ console, a web caller and apps, on top of NeoPBX's own Asterisk build.
 [1.0.0-rc.1]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0-rc.1
 [1.0.0-rc.2]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0-rc.2
 [1.0.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0
+[1.1.0-rc.1]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.1
+[1.1.0-rc.2]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.2
+[1.1.0-rc.3]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.3
+[1.1.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0

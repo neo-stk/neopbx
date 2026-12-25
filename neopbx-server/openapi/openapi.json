@@ -7277,7 +7277,7 @@
         "operationId": "getHealth",
         "tags": ["system"],
         "summary": "Check that the server and its database answer",
-        "description": "Needs no sign-in and holds no secrets. A load balancer or a container health check calls it. 200 when the database answers, 503 when it does not.",
+        "description": "Needs no sign-in and holds no secrets. A load balancer or a container health check calls it. 200 when the database answers, 503 when it does not, and 503 with `update_unfinished` in the first seconds of a new version, until its database is in place.",
         "security": [],
         "responses": {
           "200": {
@@ -68888,7 +68888,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "409": {
-            "description": "Nothing to install or not here: `update_none`, `update_by_manager`, `update_no_key`, `update_busy`, `update_not_writable`, `update_requested`, `update_no_platform`.",
+            "description": "Nothing to install or not here: `update_none`, `update_by_manager`, `update_no_key`, `update_busy`, `update_not_writable`, `update_no_space`, `update_requested`, `update_no_platform`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -77278,11 +77278,16 @@
       "CertificateWaits": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["source", "certificate", "since", "phones_total", "phones"],
+        "required": ["source", "certificate", "since", "latest_at", "phones_total", "phones"],
         "properties": {
           "source": { "enum": ["acme", "uploaded", "files", "self_signed"] },
           "certificate": { "$ref": "#/components/schemas/Certificate" },
           "since": { "type": "string", "format": "date-time", "description": "Since when it waits." },
+          "latest_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it comes into use at the latest, also without these phones: shortly before the certificate in use ends."
+          },
           "phones_total": { "type": "integer", "minimum": 0, "description": "How many desk phones would refuse it." },
           "phones": {
             "type": "array",
@@ -84225,6 +84230,21 @@
           "t38": {
             "type": "boolean",
             "description": "Set once the fax runs over T.38."
+          },
+          "page_elapsed_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the page going over is under way when the answer or message is made, in milliseconds, on the scale of page_estimate_ms; 0 while no page goes over. After a change of speed the page goes on from the share it had. An older server leaves it out."
+          },
+          "page_estimate_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the page going over takes in all, in milliseconds: a sent page from its size and the speed, a received one from the pages before it. An estimate: a page is over only when pages_done says so. 0 while no page goes over. An older server leaves it out."
+          },
+          "left_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the fax still takes, in milliseconds, when the answer or message is made. An estimate, known for a sent fax while a page goes over; 0 when it is not known, as for every received fax, whose page count nobody knows before its end. An older server leaves it out."
           }
         }
       },
@@ -87567,6 +87587,7 @@
               "nat_address",
               "rtp_too_small",
               "music_unreadable",
+              "sound_packs_missing",
               "call_records_not_written",
               "lookup_sign_in_needed",
               "recordings_behind",
@@ -97715,6 +97736,21 @@
             ],
             "description": "The newest print of the fax; null when it was never to be printed."
           },
+          "page_elapsed_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the page going over is under way when the answer or message is made, in milliseconds, on the scale of page_estimate_ms; 0 while no page goes over. After a change of speed the page goes on from the share it had."
+          },
+          "page_estimate_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the page going over takes in all, in milliseconds: a sent page from its size and the speed, a received one from the pages before it. An estimate: a page is over only when pages_done says so. 0 while no page goes over."
+          },
+          "left_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the fax still takes, in milliseconds, when the answer or message is made. An estimate, known for a sent fax while a page goes over; 0 when it is not known, as for every received fax, whose page count nobody knows before its end."
+          },
           "retryable": {
             "type": "boolean",
             "description": "Whether Send again (POST /api/faxes/{id}/retry) would go through for this request: a sent fax that failed or was cancelled, which the request may send again (whoever may send from its box, and fax.edit in its department), whose sender may still send from the box and has an extension, and whose pages are still there. From the same checks the route runs. Set on the answers of the fax routes; absent elsewhere, such as in events."
@@ -103862,7 +103898,10 @@
           "progress",
           "previous_version",
           "can_upload",
-          "audio_ports_short"
+          "audio_ports_short",
+          "database_copy",
+          "space_short",
+          "database_kept_until"
         ],
         "additionalProperties": false,
         "properties": {
@@ -103978,9 +104017,39 @@
               }
             ],
             "description": "The audio port range carries fewer calls at once than the enabled trunks' and bridges' call limits add up to (decision P96); null when it carries them all. Admin Home names the same state (rtp_too_small)."
+          },
+          "database_copy": {
+            "enum": ["server", "manager", "none"],
+            "description": "Who keeps the database from before an update: server, the new version at its first start; manager, the Docker install's or the VM image's, with a backup; none, the database is PostgreSQL and needs a backup of your own first."
+          },
+          "space_short": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpdateSpaceShort"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The disk has no room for the copy of the database the new version makes, so nothing installs; null otherwise."
+          },
+          "database_kept_until": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the database kept from before the last update is deleted, 14 days after the new version came up; null when none is kept."
           }
         },
         "description": "The running version, what is available and how it gets installed."
+      },
+      "UpdateSpaceShort": {
+        "type": "object",
+        "required": ["need_bytes", "free_bytes"],
+        "additionalProperties": false,
+        "properties": {
+          "need_bytes": { "type": "integer", "description": "The bytes an update needs free." },
+          "free_bytes": { "type": "integer", "description": "The bytes that are free." }
+        },
+        "description": "A disk without room for the copy of the database at an update."
       },
       "AudioPortsShort": {
         "type": "object",

@@ -132,7 +132,6 @@ const LAYERS: Record<string, Layer> = {
 		page: '/admin/incoming-calls/call-flows',
 		open: inFlow(button(/^Add step after/))
 	},
-	'A call flow: try it': { page: '/admin/incoming-calls/call-flows', open: inFlow(button('Try it')) },
 	'A call flow: publish': { page: '/admin/incoming-calls/call-flows', open: inFlow(button('Publish…')) },
 	'A call flow: more': { page: '/admin/incoming-calls/call-flows', open: inFlow(button('More')) }
 };
@@ -144,7 +143,7 @@ function inFlow(then: (page: Page) => Promise<void>) {
 			.locator('main')
 			.getByRole('row', { name: /Order line/ })
 			.click();
-		await expect(page.locator('main h1')).toHaveText('Order line');
+		await expect(page.locator('main h1')).toHaveText(/^Order line/);
 		await settle(page);
 		await then(page);
 	};

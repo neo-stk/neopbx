@@ -1,13 +1,9 @@
 package console
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -282,30 +278,6 @@ func TestBulkExtensionsAreAllOrNothing(t *testing.T) {
 			t.Fatalf("bulk made %v", got)
 		}
 	})
-}
-
-// Every refusal of the calling store has a text in English, the source
-// of every other language file.
-func TestEveryCallingRefusalHasAText(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("static", "files", "lang", "en.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var en struct {
-		APIErrors map[string]string `json:"api_errors"`
-	}
-	if err := json.Unmarshal(raw, &en); err != nil {
-		t.Fatal(err)
-	}
-	for _, err := range calling.Refusals {
-		p, _ := calling.AsProblem(err)
-		if en.APIErrors[p.Code] == "" {
-			t.Errorf("api_errors.%s has no English text", p.Code)
-		}
-	}
-	if len(calling.Refusals) < 20 {
-		t.Fatalf("only %d refusals listed", len(calling.Refusals))
-	}
 }
 
 // Deleting a department takes what went with it (its outbound rules, its

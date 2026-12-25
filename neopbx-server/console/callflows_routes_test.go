@@ -1,9 +1,6 @@
 package console
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,7 +8,6 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
-	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -58,7 +54,7 @@ func TestCallFlowRoutesKeepDraftsVersionsAndSecrets(t *testing.T) {
 		if a := owner.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{}); a.status != 422 || a.code() != "call_flow_has_problems" {
 			t.Fatalf("a draft with errors was published: %d %s", a.status, a.raw)
 		}
-		// Open outputs are named as the designer labels them, not by
+		// Open outputs are named as the editor labels them, not by
 		// their ids.
 		open := map[string]any{}
 		for k, v := range draft {
@@ -78,8 +74,8 @@ func TestCallFlowRoutesKeepDraftsVersionsAndSecrets(t *testing.T) {
 				said = append(said, f["message"].(string))
 			}
 		}
-		if len(said) != 2 || !strings.Contains(strings.Join(said, " "), "output Key 1 leads") ||
-			!strings.Contains(strings.Join(said, " "), "output Invalid leads") {
+		if len(said) != 2 || !strings.Contains(strings.Join(said, " "), "yet at: Presses 1.") ||
+			!strings.Contains(strings.Join(said, " "), "yet at: Wrong key.") {
 			t.Errorf("open ports said %q", said)
 		}
 		// A document that is no call flow at all is refused.
@@ -393,36 +389,6 @@ func TestCallFlowTryReadsOnlyItsOwnCompanysOfficeHours(t *testing.T) {
 			t.Errorf("phone draft accepted foreign extension: %v", err)
 		}
 	})
-}
-
-// Every refusal and every finding has a text in English, the source of
-// every other language file.
-func TestEveryCallFlowRefusalAndFindingHasAText(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("static", "files", "lang", "en.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var en struct {
-		APIErrors map[string]string `json:"api_errors"`
-		Server    struct {
-			CallFlows struct {
-				Problem map[string]string `json:"problem"`
-			} `json:"callflows"`
-		} `json:"server"`
-	}
-	if err := json.Unmarshal(raw, &en); err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range callflows.Refusals {
-		if en.APIErrors[p.Code] == "" {
-			t.Errorf("api_errors.%s has no English text", p.Code)
-		}
-	}
-	for _, code := range append(append([]string{}, callflows.FindingCodes...), expr.Codes...) {
-		if en.Server.CallFlows.Problem[code] == "" {
-			t.Errorf("server.callflows.problem.%s has no English text", code)
-		}
-	}
 }
 
 // A voice menu becomes a call flow on a number of its own (#956): it is

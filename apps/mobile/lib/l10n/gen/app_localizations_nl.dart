@@ -202,9 +202,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callEndUnavailable => 'Niemand was bereikbaar.';
 
   @override
-  String get callErrorDeviceDisabled => 'Je webtelefoon staat uit. Vraag een beheerder om hem aan te zetten.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Je gebruikt al zoveel apparaten als mag. Verwijder er een onder Jouw apparaten in de instellingen.';
 
@@ -1887,6 +1884,14 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopLinkTitle => 'Bellen via telefoonlink';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX schrijft geen logboek omdat het deze map niet privé kan maken. Verwijder de map en start NeoPBX opnieuw.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX schrijft geen logboek omdat het niet in deze map kan schrijven. Controleer de vrije schijfruimte en start NeoPBX opnieuw.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX heeft de microfoon nodig om te bellen en gebeld te worden. Sta de microfoon toe voor NeoPBX in de instellingen van de computer en kom dan terug.';
 
@@ -1927,6 +1932,16 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Telefoonlinks openen met NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'Het beleid op deze computer kan niet worden gelezen: $reason. De faxprinter en het starten bij aanmelden blijven uit tot dat wel kan.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Het beleid op deze computer kan niet worden gelezen: $reason. Wat het de vorige keer instelde, blijft gelden.';
+  }
 
   @override
   String get desktopPolicyNote => 'Je beheerder heeft een deel van deze instellingen voor deze computer vastgelegd.';
@@ -2404,6 +2419,10 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'De server is tijdens deze fax opnieuw gestart, dus hij kan bij de ontvanger zijn aangekomen. Vraag het na voordat je hem opnieuw verstuurt.';
+
+  @override
   String get faxErrorNegotiationFailed => 'De faxapparaten konden het niet eens worden over het versturen.';
 
   @override
@@ -2491,6 +2510,20 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get faxFrom => 'Van';
+
+  @override
+  String get faxLeftMinute => 'nog ongeveer 1 minuut';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'nog ongeveer $count minuten';
+  }
+
+  @override
+  String get faxLeftSeconds => 'nog een paar seconden';
+
+  @override
+  String get faxLeftUnderMinute => 'nog minder dan een minuut';
 
   @override
   String get faxLoadFailed => 'De faxen konden niet worden geladen.';
@@ -2693,6 +2726,11 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Verzendt pagina $page van $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Wacht op verzenden';
 
   @override
@@ -2806,6 +2844,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get faxShare => 'PDF delen';
+
+  @override
+  String get faxStageDone => 'Klaar';
 
   @override
   String get faxStatusCancelled => 'Geannuleerd';
@@ -3185,6 +3226,22 @@ class AppLocalizationsNl extends AppLocalizations {
   String get password => 'Wachtwoord';
 
   @override
+  String get phoneDeviceDisabled => 'Dit apparaat staat uit voor gesprekken. Vraag een beheerder om het aan te zetten.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Dit apparaat is verwijderd. Maak opnieuw verbinding om hier te bellen en gebeld te worden.';
+
+  @override
+  String get phoneNoCalls => 'Bellen kan nu niet op dit apparaat.';
+
+  @override
+  String get phoneReplaced => 'De telefoon is in een andere kopie van deze app geopend.';
+
+  @override
+  String get phoneServerRefused => 'De server heeft dit apparaat niet geaccepteerd.';
+
+  @override
   String get phoneSetupCopy => 'Link kopiëren';
 
   @override
@@ -3210,6 +3267,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'De telefoonapp instellen';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'De app kan de opgeslagen aanmelding niet lezen. Ontgrendel de sleutelbos of meld je opnieuw aan.';
 
   @override
   String get pushCheckBattery => 'Batterijbesparing kan gesprekken tegenhouden als NeoPBX op de achtergrond is.';

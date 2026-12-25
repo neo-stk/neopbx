@@ -163,6 +163,7 @@ final trayViewProvider = Provider<TrayView>((ref) {
     recent: signedIn ? ref.watch(recentListProvider).value?.items ?? const [] : const [],
     count: signedIn ? _unread(ref) : 0,
     printouts: ref.watch(faxPrinterProvider.select((view) => view.waitingCount)),
+    sending: signedIn ? ref.watch(faxSendingProvider) : null,
     showKeys: ref.watch(showShortcutLabelProvider),
     docked: (ref.watch(dockCapabilitiesProvider).value?.docks ?? false)
         ? ref.watch(desktopSettingsProvider).value?.dockToEdge ?? false
@@ -473,6 +474,10 @@ final trayProvider = Provider<void>((ref) {
       unawaited(ref.read(phoneSystemsProvider.notifier).setActive(id.substring(TrayAction.systemPrefix.length)));
     } else if (id.startsWith(TrayAction.statusPrefix)) {
       unawaited(ref.read(myStatusProvider.notifier).set(id.substring(TrayAction.statusPrefix.length)));
+    } else if (id.startsWith(TrayAction.faxPrefix)) {
+      unawaited(window.show());
+      strip.show(StripSection.fax);
+      ref.read(routerProvider).go('/fax/${Uri.encodeComponent(id.substring(TrayAction.faxPrefix.length))}');
     } else if (id.startsWith(TrayAction.callPrefix)) {
       unawaited(ref.read(callStarterProvider).call(id.substring(TrayAction.callPrefix.length)));
     }

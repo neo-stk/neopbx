@@ -16,7 +16,7 @@ import { caller } from '#lib/webcaller/caller.svelte.ts';
 import { notificationsAllowed } from '#lib/webcaller/notify.ts';
 import { ui } from './ui.svelte.ts';
 
-export { isFailed, isLive, isUnread, share, stateText, type FaxProgress } from '#lib/fax/faxes.ts';
+export { isFailed, isLive, isUnread, stateText, type FaxProgress } from '#lib/fax/faxes.ts';
 export type { FaxDraft } from '#lib/fax/store.svelte.ts';
 
 export const callerFax: FaxStore = new FaxStore({

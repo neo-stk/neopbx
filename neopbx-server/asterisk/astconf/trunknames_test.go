@@ -53,6 +53,11 @@ func TestCheckTrunkNamesRefusesNamesThatLeadToTheServer(t *testing.T) {
 		{match: "mapped.example.net", field: "trunks[0].match[0]", says: "127.0.0.2"},
 		{host: "v6.example.net", field: "trunks[0].host", says: "loopback"},
 		{host: "http.example.net", field: "trunks[0].host", says: "HTTP server"},
+		{host: "127.1", field: "trunks[0].host", says: "loopback"},
+		{host: "0x7f.0.0.1", field: "trunks[0].host", says: "loopback"},
+		{host: "2130706433", field: "trunks[0].host", says: "loopback"},
+		{host: "0300.0.592", field: "trunks[0].host", says: "HTTP server"},
+		{host: "10.1", match: "4.example.net"},
 		{host: "carrier.example.net", match: "nowhere.example.net"},
 	} {
 		tr := Trunk{ID: "1", Mode: TrunkAddress, Host: c.host}
@@ -141,4 +146,19 @@ func TestAnyAnswersReachesANameBehindManyDeadOnes(t *testing.T) {
 			t.Error("the name that answers was not reached")
 		}
 	})
+}
+
+// Asterisk reads these hosts as addresses before it asks for a name.
+func TestAShortAddressIsReadAsAsteriskReadsIt(t *testing.T) {
+	for host, want := range map[string]string{
+		"10.1": "10.0.0.1", "192.0.592": "192.0.2.80", "0xC0.0.0x250": "192.0.2.80", "0177.1": "127.0.0.1",
+		"3221226064": "192.0.2.80", "192.0.2.80": "192.0.2.80", "0": "0.0.0.0", "255.255.255.255": "255.255.255.255",
+		"256.1": "", "1.2.3.256": "", "1.2.3.4.5": "", "4294967296": "", "08.1": "", "0x.1": "", "1_0.1": "", "10.": "",
+		"sip.example.net": "", "3.example.net": "", "cafe": "", "": "",
+	} {
+		got, ok := shortAddress(host)
+		if ok != (want != "") || ok && got.String() != want {
+			t.Errorf("%q is %v (%v), want %q", host, got, ok, want)
+		}
+	}
 }

@@ -69,31 +69,29 @@ go test -tags asterisk -run TestRealAsterisk ./pbx/             # the server's l
 go test -tags asterisk ./certs/certtest/                       # ACME against Pebble, SIP over TLS
 ```
 
-`CALLS_PART=fax` runs only the fax tests (`./calls/faxcalls/`), `CALLS_PART=tryout` only the
-comparison of every flow designer try-out with a real call (`TestTheTryOutTakesTheWayARealCallTakes`,
-24 cases, each with its own phone system), `CALLS_PART=slow` the call tests that took a third of
-the package's time (the connection tests against the carrier simulator and the real network, the slow
-provider's four, the incoming paths) and the tests that wait for a session timer or for a line that is gone (about a minute each), `CALLS_PART=restart` the tests of calls that go on across a
-server restart (every test in `calls/adopt_test.go`), `CALLS_PART=rest-1`, `CALLS_PART=rest-2` and
-`CALLS_PART=rest-3` everything else; without it `run.sh` runs all of it. The three rest parts split
-the calls package's other tests by the last byte of the MD5 of each test's name, so a test always
-runs in the same third and a new test needs no list; all three skip the tests the other parts run.
-`rest-1` also runs the calls package's other packages, `rest-2` the carrier simulator and
-provisioning, `rest-3` the phone farm, the gateway, ARI, the certificates and the server's link. With `CALLS_PART` set, every `go test` has
-`-timeout 12m`, below the CI step's 15 minutes, so a test that hangs shows up in a stack dump. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
+`CALLS_PART=2/6` runs the second of six parts of the same length. The parts are worked out from the
+time each test took (`.github/ci/seconds.json`), so a new test needs no list. When they have grown
+apart, `python3 .github/ci/seconds.py <run id>` writes the times of a run of CI into that file. A
+package or a job that used 80 % of its time limit goes on the list of
+[flaky-tests.md](flaky-tests.md) before it is cut off. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
 may name another one) and need nothing else: no Docker command line inside, no published ports, no
-fixed address ranges. Test packages and the tests in them run in parallel.
+fixed address ranges. Test packages and the tests in them run in parallel,
+in CI eight tests of a package at once: a call test waits for most of its time.
 
 A run that is killed can leave containers and a network behind; they carry the label
 `io.neopbx.sandbox.run`, and `.github/test-stack/clean.sh` removes them.
 
-CI runs them in the job "calls through Asterisk" on every pull request, after it pulled the image
-of the recipe (or built it with the registry's layer cache when the recipe changed). The job runs
-seven times side by side, `(rest-1)`, `(rest-2)`, `(rest-3)`, `(fax)`, `(tryout)`, `(slow)` and `(restart)` with
-`CALLS_PART`: together the call tests came close to Go's ten minutes per test binary (#1465, #1499),
-the calls package's rest alone took 540 of them and one half of it later 570 (so it runs in thirds), and pull requests ran only 8 of the 24 try-out
-comparisons (#1389). A new fax test goes into `calls/faxcalls`. A new test of a call
-across a restart goes into `calls/adopt_test.go`.
+A pull request that touches calls runs a core set of 38 tests (a call in and out, hold, transfer,
+queue, voicemail, recording, fax, emergency calls, the failsafe, a restart) in the job "calls of
+these changes", and beside it the tests of the areas its files belong to. `.github/ci/areas.py`
+holds the core set and the areas; a new test file goes into the `calls` of its area there, and a
+check says so when it is missing. The job's summary names what ran and why.
+
+Main, the nightly run and a run by hand run every test in the job "calls through Asterisk", in six
+parts side by side with `CALLS_PART`.
+
+The image of a recipe that is not on main yet is built once per run, by the static checks. A failed test is
+repeated once ([flaky-tests.md](flaky-tests.md)).
 
 ## How the sandbox works
 
@@ -375,6 +373,8 @@ result. The dialplan writes them as `SIMREC` lines to `carrier.log`, and `Record
 | `calls/faxcalls/faxvoicemail_test.go` | a page from the fax peer to a listening number whose destination is a voicemail box that records at once (no sound pack): the fax lands, and the box and Asterisk's recording folder stay empty ([fax.md](fax.md#fax-calls-are-not-recorded)) |
 | `calls/faxcalls/fax_printed_test.go` | two documents printed to the desktop app's fax printer and joined into one fax, sent from NeoPBX to the simulator over T.38 and as audio and compared page by page with the printer's pages ([desktop-fax.md](desktop-fax.md)) |
 | `calls/parkconf_test.go` | a phone parks a call by transfer and another takes it by dialling the slot, a parked call comes back to the parker's phone, three phones in a conference room hear each other and a muted person goes quiet, a room's PIN, a shared desk phone that logs in by code and PIN and then rings for the extension ([parking.md](parking.md), [conferences.md](conferences.md), [hot-desking.md](hot-desking.md)) |
+| `calls/late_return_test.go` | Asterisk stands still as it is asked for the next phone of a parked call that comes back, or of a transfer: the caller is not hung up, the phone rings a moment later, and no channel of an earlier try stays (#2995) |
+| `calls/recording_cut_test.go` | the file of a mixed recording keeps the time of the call while keys are pressed (RFC 4733, in the audio, SIP INFO, G.722, Opus, held for two seconds, as it starts and as it stops), a pause and a stop are where the entry says also when Asterisk stops late, and a conference's file ends before whoever missed the notice speaks (#2996) |
 | `calls/door_test.go` | a farm phone plays a door station: a listed person's key opens it with the code as telephone events and as SIP INFO, the keys and the code others press do not reach the station, the recording holds silence meanwhile and the code is nowhere in it, also when the call is held and opened again; a phone outside opens it only as the number a listed person sent the door on to; keys in a conference room do not reach a station in it ([doors.md](doors.md)) |
 | `calls/failsafe_test.go` | with the engine stopped: an emergency call reaches the emergency trunk with the device's or the server's caller ID and audio both ways, other numbers are refused, inbound calls through either trunk ring the fallback with audio |
 | `calls/bulk_registration_test.go` | a line signs in for a block of numbers at a registrar that takes nothing else, calls to two numbers of the block reach their extensions, a call out shows a number of the block; an ordinary registration is refused there (#211) |

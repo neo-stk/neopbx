@@ -11,6 +11,7 @@
 import type { CallFax } from '#lib/api/calls.ts';
 import { joinParts } from '#lib/i18n/parts.ts';
 import { PROGRESS_KEY, STAGE_KEY } from './fax.ts';
+import { paceOf, type Pace } from './pace.ts';
 
 type T = (key: string, vars?: Record<string, string>) => string;
 
@@ -49,6 +50,11 @@ export function faxCallProgress(f: CallFax | null | undefined, t: T): string {
 			: t(PROGRESS_KEY.page, { page: String(f.page) });
 	}
 	return t(STAGE_KEY.connected);
+}
+
+/** How far the page of a fax call is, for its bar; null while no page goes over */
+export function faxCallPace(f: CallFax | null | undefined): Pace | null {
+	return f && f.stage === 'transferring' && f.page > 0 ? paceOf(f) : null;
 }
 
 /** The line under a fax call on the live board: its box and direction, then how far it got */

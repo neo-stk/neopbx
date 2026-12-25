@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../app/router.dart';
 import '../../../core/api/api_caller.dart';
+import '../../../core/events/live_events.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/storage/stores.dart';
 import '../../fax/fax_models.dart';
@@ -19,6 +21,7 @@ import '../policy.dart';
 import '../strip/strip_state.dart';
 import 'fax_popup.dart';
 import 'fax_popup_session.dart';
+import 'fax_sent_view.dart';
 import 'printer_link.dart';
 import 'printout_queue.dart';
 
@@ -94,7 +97,11 @@ final backgroundPrinterProvider = Provider<BackgroundCommands? Function()>((ref)
       program: '${prefix}neopbx-fax-printer${Platform.isWindows ? '.exe' : ''}',
       directory: directory,
       handshake: handshake,
-      args: ['--icons=${prefix}fax-printer-icons', if (LocalPrinter.letter(country)) '--media=letter'],
+      args: [
+        if (!Platform.isWindows) '--icons=${prefix}fax-printer-icons',
+        if (LocalPrinter.letter(country)) '--media=letter',
+      ],
+      setEntry: Platform.isWindows ? ref.read(desktopIntegrationProvider).setFaxAutostart : null,
     );
   };
 });
@@ -133,7 +140,7 @@ final startPrinterProvider = Provider<StartPrinter>((ref) {
     final settings = await ref.read(desktopSettingsProvider.future);
     return choosePrinter(
       wanted: wanted,
-      backgroundOn: settings.faxBackground,
+      backgroundOn: settings.faxRunsAtSignIn,
       keepsPort: ref.read(faxKeepsPortProvider),
       hasState: File('$directory${Platform.pathSeparator}state.json').existsSync(),
       background: ref.read(backgroundPrinterProvider)()!,
@@ -237,6 +244,13 @@ final faxPrinterProvider = NotifierProvider<FaxPrinterController, PrinterView>(F
 class FaxPrinterController extends Notifier<PrinterView> {
   PrinterLink? _link;
   FaxPopupSession? _popup;
+
+  /// The fax window while it shows a fax that was sent from it.
+  FaxSentView? _sent;
+
+  void sentViewOpened(FaxSentView view) => _sent = view;
+
+  void sentViewClosed() => _sent = null;
   Map<String, PrinterJob>? _jobs;
   final _offerOnly = <String>{};
   bool _boundaryNeeded = false;
@@ -249,6 +263,12 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   // The access is the last known yes, not yet the server's answer (#2391)
   bool _provisional = false;
+
+  // The last answer on the fax permission was none: it is asked again, at the latest after [_accessDelay]
+  // seconds
+  bool _accessUnanswered = false;
+  Timer? _accessRetry;
+  int _accessDelay = 5;
 
   // The fax window before its printout is there, after a print started the app (#2391)
   FaxPopupWindow? _waiting;
@@ -301,16 +321,24 @@ class FaxPrinterController extends Notifier<PrinterView> {
     ref.onDispose(() {
       _disposed = true;
       _popup?.close(action: null);
+      _sent?.close();
       _closeWaiting();
       timer.cancel();
       _retry?.cancel();
       _drainRetry?.cancel();
       _resumeRetry?.cancel();
+      _accessRetry?.cancel();
       unawaited(_events?.cancel());
       unawaited(_link?.stop());
     });
+    ref.listen(liveEventMessagesProvider, (_, next) {
+      if (next.value?.type != LiveMessage.resync) return;
+      if (_accessUnanswered) refresh();
+      _popup?.serverBack();
+    });
     ref.listen(printerAccessProvider, (_, next) {
       final value = next.value ?? _unknown;
+      if (!next.isLoading) _askAccessAgain(unanswered: value.want == null);
       // A print on its way counts as new for what it was printed under: only a change of the system,
       // the permission or the sign-in starts another generation. A check again with the same answer, or
       // the phone system confirming the last known yes while a print that started the app waits, leaves
@@ -333,7 +361,10 @@ class FaxPrinterController extends Notifier<PrinterView> {
           _offerOnly.addAll(jobs.keys);
           _boundaryNeeded = true;
         }
-        if (!refused) _popup?.close();
+        if (!refused) {
+          _popup?.close();
+          _sent?.close();
+        }
         _queue.pause();
       }
       if (next.isLoading) return;
@@ -371,6 +402,22 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   void refresh() => ref.invalidate(printerAccessProvider);
 
+  void _askAccessAgain({required bool unanswered}) {
+    _accessRetry?.cancel();
+    final changed = _accessUnanswered != unanswered;
+    _accessUnanswered = unanswered;
+    if (unanswered) {
+      _accessRetry = Timer(Duration(seconds: _accessDelay), refresh);
+      _accessDelay = min(_accessDelay * 2, 60);
+    } else {
+      _accessDelay = 5;
+    }
+    if (changed) _popup?.accessChanged();
+  }
+
+  /// The phone system did not answer on the fax permission yet: Send waits for it.
+  bool get accessUnanswered => _provisional && _accessUnanswered;
+
   /// The fax permission is the server's answer, not the last known yes (#2391).
   bool get accessConfirmed => !_provisional;
 
@@ -398,6 +445,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
   void _showWaiting() {
     if (_popup != null || _waiting != null) return;
     faxPrinterLog('window', kind: 'waiting');
+    _sent?.handOver();
+    _sent = null;
     final window = _waiting = ref.read(faxPopupFactoryProvider)();
     unawaited(
       window
@@ -790,8 +839,10 @@ class FaxPrinterController extends Notifier<PrinterView> {
   Future<void> backgroundChanged() => _run(() async {
     final link = _link;
     if (link == null || _disposed) return;
-    final on = (await ref.read(desktopSettingsProvider.future)).faxBackground;
-    if (ref.read(faxKeepsPortProvider) && link.background) {
+    final settings = await ref.read(desktopSettingsProvider.future);
+    final keepsPort = ref.read(faxKeepsPortProvider);
+    final on = keepsPort ? settings.faxBackground : settings.faxRunsAtSignIn;
+    if (keepsPort && link.background) {
       await link.setMode(openApp: on);
       return;
     }
@@ -966,6 +1017,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
       if (_queue.held == null && !_disposed) scheduleMicrotask(_publish);
     });
     _popup = popup;
+    // One window: the printout takes it from the fax sent before
+    _sent?.handOver();
+    _sent = null;
     popup.open();
     return popup;
   }
@@ -1023,6 +1077,19 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _publish();
   }
 
+  /// The first printout on Windows: the program starts at the next sign-in
+  /// of the person. The one that runs now holds the printout and stays.
+  Future<void> _used() async {
+    try {
+      if (!await ref.read(desktopSettingsProvider.notifier).faxPrinterUsed() || _disposed) return;
+      if ((await ref.read(desktopSettingsProvider.future)).faxRunsAtSignIn) {
+        ref.read(backgroundPrinterProvider)()?.enter();
+      }
+    } on Object {
+      // The settings could not be kept: the next printout tries again
+    }
+  }
+
   Future<List<Printout>> _readList(PrinterLink link, {_Arrival? arrival}) async {
     _markUnlisted();
     final revision = _listRevision;
@@ -1054,6 +1121,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       }
     }
     _confirmedRevision = revision;
+    if (items.isNotEmpty) unawaited(_used());
     final pages = {for (final item in items) item.id: item.pages};
     _owners.removeWhere((id, _) => !pages.containsKey(id));
     for (final item in _queue.waiting) {

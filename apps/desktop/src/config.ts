@@ -69,6 +69,8 @@ export interface Settings {
 	faxPrinter: boolean;
 	/** "Open NeoPBX when something is printed": the printer runs from the account's sign-in (P94) */
 	faxBackground: boolean;
+	/** Something was printed to it, or the person switched it on: only then does Windows start it at sign-in (#3060) */
+	faxUsed: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -84,7 +86,8 @@ export const DEFAULTS: Settings = {
 	windowBounds: {},
 	mini: null,
 	faxPrinter: true,
-	faxBackground: true
+	faxBackground: true,
+	faxUsed: false
 };
 
 /** The part of safeStorage the settings use. */
@@ -129,6 +132,7 @@ interface FileShapeV2 {
 	mini?: Point | null;
 	faxPrinter?: boolean;
 	faxBackground?: boolean;
+	faxUsed?: boolean;
 }
 
 /**
@@ -249,6 +253,7 @@ function loadV2(raw: Partial<FileShapeV2>, sealer: Sealer): Settings {
 		out.callPageTrigger = raw.callPageTrigger;
 	if (typeof raw.faxPrinter === 'boolean') out.faxPrinter = raw.faxPrinter;
 	if (typeof raw.faxBackground === 'boolean') out.faxBackground = raw.faxBackground;
+	if (typeof raw.faxUsed === 'boolean') out.faxUsed = raw.faxUsed;
 
 	if (raw.hotkeys && typeof raw.hotkeys === 'object' && !Array.isArray(raw.hotkeys)) {
 		const h = raw.hotkeys as Partial<HotkeySettings>;

@@ -1,17 +1,10 @@
 package console
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/conferences"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
-	"github.com/neodeskapp/neopbx/neopbx-server/parking"
 )
 
 // The routes of parking, conference rooms and hot desking, through the
@@ -264,44 +257,4 @@ func TestHotDeskingNeedsAnAllowedExtensionAndKeepsThePINToItsPerson(t *testing.T
 			t.Error("the audit log holds a PIN")
 		}
 	})
-}
-
-// Every refusal of parking, conference rooms and hot desking has a text
-// in every language.
-func TestEveryParkingConferenceAndHotDeskRefusalHasAText(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join("static", "files", "lang", "*.json"))
-	if err != nil || len(files) != 26 {
-		t.Fatalf("%d language files: %v", len(files), err)
-	}
-	var refusals []error
-	refusals = append(refusals, parking.Refusals...)
-	refusals = append(refusals, conferences.Refusals...)
-	refusals = append(refusals, hotdesk.Refusals...)
-	codes := []string{"park_full", "park_not_allowed", "parked_call_not_found", "conference_role_invalid", "field_required",
-		"conference_recording_action", "conference_recording_quiet", "conference_recording_failed", "conference_recording_not_allowed", "recording_not_running",
-		"recording_already_running", "recording_announcing", "recording_stop_failed", "recording_storage_full"}
-	for _, err := range refusals {
-		p, ok := calling.AsProblem(err)
-		if !ok {
-			t.Fatalf("%v is no problem", err)
-		}
-		codes = append(codes, p.Code)
-	}
-	for _, f := range files {
-		raw, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var texts struct {
-			APIErrors map[string]string `json:"api_errors"`
-		}
-		if err := json.Unmarshal(raw, &texts); err != nil {
-			t.Fatal(err)
-		}
-		for _, code := range codes {
-			if texts.APIErrors[code] == "" {
-				t.Errorf("%s: api_errors.%s has no text", filepath.Base(f), code)
-			}
-		}
-	}
 }

@@ -258,6 +258,11 @@ type Config struct {
 	// RequestLimit is how many SIP requests an address and a phone may
 	// send (neopbx_limits.conf, limits.go).
 	RequestLimit RequestLimit
+	// Names are the trunks' host names and where they lead (Names.Records):
+	// Asterisk sends to these addresses and asks no name server for them
+	// (neopbx_names.conf, #2991). A name without records leads nowhere. One
+	// that is not in it is Asterisk's to look up.
+	Names map[string]NameRecords
 	// Modules lists the Asterisk modules to load, with or without ".so".
 	// modules.conf turns autoload off and loads exactly these. The modules
 	// the generated files need are written as "require", so Asterisk stops

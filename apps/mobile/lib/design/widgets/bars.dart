@@ -253,15 +253,7 @@ class NeoTabBar extends StatelessWidget {
                       child: Stack(
                         alignment: Alignment.topCenter,
                         children: [
-                          if (on)
-                            Positioned(
-                              top: -1,
-                              child: Container(
-                                width: 24,
-                                height: 2,
-                                decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(1)),
-                              ),
-                            ),
+                          if (on) Positioned(top: -1, child: Container(width: 24, height: 2, color: c.ink)),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: NeoSpace.s2),
                             child: Column(

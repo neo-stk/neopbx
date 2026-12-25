@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"testing"
 	"time"
 
 	"filippo.io/age"
@@ -31,9 +32,19 @@ const (
 // MinPassphraseLength is the shortest passphrase a backup takes.
 const MinPassphraseLength = 12
 
-// scryptWorkFactor is age's scrypt cost (2^18, about a second). Tests
-// lower it.
+// scryptWorkFactor is age's scrypt cost (2^18, about a second), lower only
+// in tests (UseTestCost).
 var scryptWorkFactor = 18
+
+// UseTestCost lowers the cost of a new backup's passphrase to 2^10, so
+// tests that make backups run fast. Call it from an init function. It
+// panics outside a test binary.
+func UseTestCost() {
+	if !testing.Testing() {
+		panic("backup: UseTestCost outside a test")
+	}
+	scryptWorkFactor = 10
+}
 
 // maxScryptWorkFactor is the largest cost a backup may ask for.
 const maxScryptWorkFactor = 18

@@ -567,6 +567,8 @@ type waitsAnswer struct {
 	Source      string             `json:"source"`
 	Certificate *certificateAnswer `json:"certificate"`
 	Since       httpx.Time         `json:"since"`
+	// LatestAt is when it comes into use at the latest.
+	LatestAt httpx.Time `json:"latest_at"`
 	// PhonesTotal is how many phones are not ready. Phones names them, at most
 	// 50, and only those the reader may see.
 	PhonesTotal int            `json:"phones_total"`
@@ -631,7 +633,7 @@ func directoryName(url string) string {
 
 // waits is the certificate that waits, with the phones it waits for.
 func (h *handlers) waits(r *http.Request, w certs.WaitStatus, now time.Time) *waitsAnswer {
-	out := &waitsAnswer{Source: string(w.Source), Certificate: certificateOf(&w.Certificate, now), Since: httpx.TimeOf(w.Since), Phones: []waitingPhone{}}
+	out := &waitsAnswer{Source: string(w.Source), Certificate: certificateOf(&w.Certificate, now), Since: httpx.TimeOf(w.Since), LatestAt: httpx.TimeOf(w.Latest), Phones: []waitingPhone{}}
 	if h.d.PhonesLacking == nil {
 		return out
 	}

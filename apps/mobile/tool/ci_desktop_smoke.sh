@@ -25,10 +25,6 @@ if [ "$(uname -s)" = Linux ]; then
   rm -f "$close_test"
 fi
 
-# Windows: the policy check takes PowerShell from the folder Windows names
-# (tool/policy_probe_check.sh).
-if [ "$device" = windows ]; then bash tool/policy_probe_check.sh; fi
-
 # A new person's folders on Linux: the app starts signed out, whatever ran
 # before in this session.
 if [ "$(uname -s)" = Linux ]; then
@@ -55,6 +51,10 @@ fi
 # without a password: there the smoke test must make and read it.
 root_policy=optional
 if [ "$device" != windows ] && sudo -n true 2>/dev/null; then root_policy=required; fi
+
+# On Windows the app needs its helper program next to it, as the installed one
+# has it: the log's folder and the policy file are its work.
+if [ "$device" = windows ]; then bash tool/fax_printer.sh build/windows/x64/runner/Debug windows; fi
 
 flutter test integration_test/desktop_smoke_test.dart -d "$device" \
   --dart-define=NEOPBX_ALLOW_HTTP=true \

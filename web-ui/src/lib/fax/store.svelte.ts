@@ -41,6 +41,7 @@ import {
 	type FaxProgress,
 	type FaxStageMembers
 } from './faxes.ts';
+import { arrived } from './pace.ts';
 
 /** What a fax to send starts with: a number and a name, from a contact or a fax being answered, and documents handed in */
 export interface FaxDraft {
@@ -68,6 +69,9 @@ const LIVE_MEMBERS = [
 	'pages_done',
 	'pages',
 	'rate_bps',
+	'page_elapsed_ms',
+	'page_estimate_ms',
+	'left_ms',
 	't38',
 	'attempts',
 	'max_attempts',
@@ -312,7 +316,10 @@ export class FaxStore {
 			}
 			if (my !== this.gen) return;
 			this.items = page.items;
-			for (const f of page.items) this.known.add(f.id);
+			for (const f of page.items) {
+				arrived(f);
+				this.known.add(f.id);
+			}
 			this.state = 'ready';
 		} catch (err) {
 			if (my !== this.gen) return;
@@ -341,12 +348,12 @@ export class FaxStore {
 			if (!this.inScope(ev.box_id)) return;
 		}
 		// Decided before anything loads: another event of the same moment may load the list first
-		const arrived = ev.event === 'received' && !this.known.has(ev.id);
-		if (arrived) this.known.add(ev.id);
+		const isNew = ev.event === 'received' && !this.known.has(ev.id);
+		if (isNew) this.known.add(ev.id);
 		await this.loadBoxes();
 		if (!this.available) return;
-		if (this.state === 'ready' || arrived) await this.load();
-		if (!arrived) return;
+		if (this.state === 'ready' || isNew) await this.load();
+		if (!isNew) return;
 		// A later event's load may have replaced this one's: then the fax is read by itself
 		const f = this.items.find((x) => x.id === ev.id) ?? (await getFax(ev.id).catch(() => null));
 		if (f) this.scope.onArrived?.(f);
@@ -358,10 +365,12 @@ export class FaxStore {
 	}
 
 	replace(f: Fax): void {
+		arrived(f);
 		this.items = this.items.map((x) => (x.id === f.id ? f : x));
 	}
 
 	add(f: Fax): void {
+		arrived(f);
 		this.known.add(f.id);
 		this.items = [f, ...this.items.filter((x) => x.id !== f.id)];
 	}

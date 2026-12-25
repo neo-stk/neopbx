@@ -198,9 +198,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callEndUnavailable => '誰にもつながりませんでした。';
 
   @override
-  String get callErrorDeviceDisabled => 'Web 電話がオフになっています。管理者にオンにしてもらってください。';
-
-  @override
   String get callErrorDeviceLimit => '使えるデバイスの上限に達しています。設定の「自分のデバイス」から 1 台削除してください。';
 
   @override
@@ -1856,6 +1853,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopLinkTitle => '電話リンクから発信';
 
   @override
+  String get desktopLogNotPrivate => 'このフォルダーを非公開にできないため、NeoPBX はログを書き込んでいません。フォルダーを削除してから NeoPBX を再起動してください。';
+
+  @override
+  String get desktopLogNotWritten => 'このフォルダーに書き込めないため、NeoPBX はログを書き込んでいません。ディスクの空き容量を確認してから NeoPBX を再起動してください。';
+
+  @override
   String get desktopMicText => '通話の発信と着信には NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから戻ってください。';
 
   @override
@@ -1895,6 +1898,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => '電話リンクをNeoPBXで開く';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'このコンピューターのポリシーを読み取れません: $reason。読み取れるようになるまで、FAXプリンターとサインイン時の起動はオフのままです。';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'このコンピューターのポリシーを読み取れません: $reason。前回の設定が引き続き適用されます。';
+  }
 
   @override
   String get desktopPolicyNote => '管理者がこのコンピューター向けに一部の設定を決めています。';
@@ -2356,6 +2369,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent => 'この FAX の途中でサーバーが再起動したため、相手に届いている可能性があります。もう一度送る前に相手に確認してください。';
+
+  @override
   String get faxErrorNegotiationFailed => 'FAX同士で送信方法を決められませんでした。';
 
   @override
@@ -2443,6 +2459,20 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get faxFrom => '送信元';
+
+  @override
+  String get faxLeftMinute => '残り約 1 分';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return '残り約 $count 分';
+  }
+
+  @override
+  String get faxLeftSeconds => '残り数秒';
+
+  @override
+  String get faxLeftUnderMinute => '残り 1 分未満';
 
   @override
   String get faxLoadFailed => 'ファクスを読み込めませんでした。';
@@ -2644,6 +2674,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return '$page/$pages ページ目を送信中';
+  }
+
+  @override
   String get faxProgressWaiting => '送信待ち';
 
   @override
@@ -2754,6 +2789,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get faxShare => 'PDF を共有';
+
+  @override
+  String get faxStageDone => '完了';
 
   @override
   String get faxStatusCancelled => 'キャンセル済み';
@@ -3120,6 +3158,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get password => 'パスワード';
 
   @override
+  String get phoneDeviceDisabled => 'このデバイスの通話はオフになっています。管理者にオンにしてもらってください。';
+
+  @override
+  String get phoneDeviceRemoved => 'このデバイスは削除されました。ここで発着信するにはもう一度接続してください。';
+
+  @override
+  String get phoneNoCalls => 'このデバイスでは現在通話できません。';
+
+  @override
+  String get phoneReplaced => '電話がこのアプリの別のコピーで開かれました。';
+
+  @override
+  String get phoneServerRefused => 'サーバーがこのデバイスを受け付けませんでした。';
+
+  @override
   String get phoneSetupCopy => 'リンクをコピー';
 
   @override
@@ -3145,6 +3198,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => '電話アプリを設定';
+
+  @override
+  String get phoneSignInUnreadable => '保存されたサインイン情報を読み取れません。キーリングのロックを解除するか、もう一度サインインしてください。';
 
   @override
   String get pushCheckBattery => 'NeoPBX がバックグラウンドにあると、バッテリー節約機能で着信音が鳴らないことがあります。';

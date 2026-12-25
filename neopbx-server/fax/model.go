@@ -144,6 +144,13 @@ type Fax struct {
 	Stage     string `json:"stage"`
 	PagesDone int    `json:"pages_done"`
 	Page      int    `json:"page"`
+	// How far the page going over is when the answer or message is made:
+	// PageElapsedMS of PageEstimateMS, and LeftMS until the whole fax is
+	// over, an estimate for a sent fax (docs/fax.md, Movement within a
+	// page). 0 while nothing goes over or it is not known.
+	PageElapsedMS  int64 `json:"page_elapsed_ms"`
+	PageEstimateMS int64 `json:"page_estimate_ms"`
+	LeftMS         int64 `json:"left_ms"`
 
 	// Print is the newest print of the fax, null when it was never to be
 	// printed.

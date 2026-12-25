@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The meetings page's logic (lib/meetings/meetings.ts), the room helpers
  * (room.ts) and a meeting session on fakes of the API and the SFU

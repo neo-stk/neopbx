@@ -202,9 +202,6 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callEndUnavailable => 'Ketään ei tavoitettu.';
 
   @override
-  String get callErrorDeviceDisabled => 'Selainpuhelimesi on pois päältä. Pyydä ylläpitäjää kytkemään se päälle.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Käytät jo niin monta laitetta kuin saat. Poista yksi asetusten kohdassa Omat laitteet.';
 
@@ -1880,6 +1877,14 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopLinkTitle => 'Soita puhelinlinkistä';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX ei kirjoita lokia, koska se ei voi tehdä tästä kansiosta yksityistä. Poista kansio ja käynnistä NeoPBX uudelleen.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX ei kirjoita lokia, koska se ei voi kirjoittaa tähän kansioon. Tarkista vapaa levytila ja käynnistä NeoPBX uudelleen.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX tarvitsee mikrofonia puheluiden soittamiseen ja vastaanottamiseen. Salli mikrofoni NeoPBX:lle tietokoneen asetuksissa ja palaa sitten takaisin.';
 
@@ -1920,6 +1925,16 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Avaa puhelinlinkit NeoPBX:llä';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'Tämän tietokoneen käytäntöä ei voi lukea: $reason. Faksitulostin ja käynnistys kirjautuessa ovat pois päältä, kunnes sen voi lukea.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Tämän tietokoneen käytäntöä ei voi lukea: $reason. Sen viimeksi asettamat asetukset ovat edelleen voimassa.';
+  }
 
   @override
   String get desktopPolicyNote => 'Ylläpitäjäsi on asettanut osan näistä asetuksista tälle tietokoneelle.';
@@ -2397,6 +2412,10 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Palvelin käynnistyi uudelleen tämän faksin aikana, joten se on ehkä mennyt perille. Tarkista vastaanottajalta ennen kuin lähetät sen uudelleen.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Faksit eivät päässeet sopuun lähetystavasta.';
 
   @override
@@ -2484,6 +2503,20 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get faxFrom => 'Lähettäjä';
+
+  @override
+  String get faxLeftMinute => 'noin 1 minuutti jäljellä';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'noin $count minuuttia jäljellä';
+  }
+
+  @override
+  String get faxLeftSeconds => 'muutama sekunti jäljellä';
+
+  @override
+  String get faxLeftUnderMinute => 'alle minuutti jäljellä';
 
   @override
   String get faxLoadFailed => 'Fakseja ei voitu ladata.';
@@ -2685,6 +2718,11 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Lähettää sivua $page/$pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Odottaa lähetystä';
 
   @override
@@ -2796,6 +2834,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get faxShare => 'Jaa PDF';
+
+  @override
+  String get faxStageDone => 'Valmis';
 
   @override
   String get faxStatusCancelled => 'Peruttu';
@@ -3174,6 +3215,22 @@ class AppLocalizationsFi extends AppLocalizations {
   String get password => 'Salasana';
 
   @override
+  String get phoneDeviceDisabled => 'Puhelut on kytketty pois tältä laitteelta. Pyydä ylläpitäjää kytkemään ne päälle.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Tämä laite poistettiin. Yhdistä uudelleen, jotta voit soittaa ja vastata puheluihin täällä.';
+
+  @override
+  String get phoneNoCalls => 'Tällä laitteella ei voi juuri nyt puhua puheluita.';
+
+  @override
+  String get phoneReplaced => 'Puhelin avattiin tämän sovelluksen toisessa kopiossa.';
+
+  @override
+  String get phoneServerRefused => 'Palvelin ei hyväksynyt tätä laitetta.';
+
+  @override
   String get phoneSetupCopy => 'Kopioi linkki';
 
   @override
@@ -3200,6 +3257,10 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Ota puhelinsovellus käyttöön';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Sovellus ei voi lukea tallennettua kirjautumista. Avaa avainnippu tai kirjaudu uudelleen.';
 
   @override
   String get pushCheckBattery => 'Virransäästö voi estää puheluiden soimisen, kun NeoPBX on taustalla.';

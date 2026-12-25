@@ -112,6 +112,8 @@ type span struct {
 	// retention is the days the rules kept the recording for when it
 	// started; a later change of the rules does not change it.
 	retention int
+	// lost is what the keys pressed so far took out of a mixed file (keyLoss).
+	lost time.Duration
 }
 
 // consentPause follows the question for the caller's key: three seconds of
@@ -751,6 +753,12 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 	switch e := ev.(type) {
 	case asterisk.ChannelDTMF:
 		if leg != nil {
+			if sp := r.span; sp != nil && !sp.stereo {
+				if lost := r.svc.keyLoss(e.Duration); lost > 0 {
+					sp.lost += lost
+					c.SnapshotChanged()
+				}
+			}
 			r.dtmf(c, leg, e)
 		}
 	case asterisk.PlaybackFinished:
@@ -1256,11 +1264,14 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 	case result == ResultFax:
 		// Nothing of the fax goes into the file, also when Asterisk
 		// stops the tracks late (a slow or lost stop command).
-		e.LimitMS = (now.Sub(first) + faxCutSlack).Milliseconds()
+		e.LimitMS = max(1, (now.Sub(first) + faxCutSlack - sp.lost).Milliseconds())
 	case result != "call_ended":
 		// The call goes on: the file ends where the stop was asked for,
 		// however late Asterisk stops (or never does).
-		e.LimitMS = max(1, now.Sub(first).Milliseconds())
+		e.LimitMS = max(1, (now.Sub(first) - sp.lost).Milliseconds())
+	}
+	if e.LimitMS > 0 {
+		e.Began, e.Lost = first, sp.lost
 	}
 	// The next server knows of the cut before anything else runs (P138b)
 	r.svc.keepEnd(c, sp.row, &e, r.urgent || c.Record().Emergency)

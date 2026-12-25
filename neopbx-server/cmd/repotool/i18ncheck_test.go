@@ -47,15 +47,16 @@ func TestI18nAuditFindsEachProblem(t *testing.T) {
 		changes map[string]string
 		want    string
 	}{
-		"missing key":  {map[string]string{"de.json": `{"meta":{"lang":"de"},"common":{"save":"Speichern"},"calls":{"count":"x"}}`}, "de.json lacks common.ok"},
-		"extra key":    {map[string]string{"fr.json": strings.Replace(deJSON, `"ok":"OK"`, `"ok":"OK","more":"Plus"`, 1)}, "fr.json has common.more, which en.json lacks"},
-		"empty text":   {map[string]string{"it.json": strings.Replace(deJSON, `"Speichern"`, `" "`, 1)}, "it.json: common.save is empty"},
-		"broken file":  {map[string]string{"pl.json": `{"common":`}, "pl.json: unexpected end"},
-		"number":       {map[string]string{"pl.json": `{"common":{"save":1}}`}, "pl.json: common.save is neither a text nor an object"},
-		"missing file": {map[string]string{"ja.json": ""}, "ja.json is missing (Japanese)"},
-		"unknown file": {map[string]string{"he.json": deJSON}, "he.json is no language file"},
-		"lone plural":  {map[string]string{"cs.json": strings.Replace(deJSON, `}}`, `,"x#few":"y"}}`, 1)}, "the plural form calls.x#few stands next to no key"},
-		"no en.json":   {map[string]string{"en.json": ""}, "en.json is missing"},
+		"missing key":   {map[string]string{"de.json": `{"meta":{"lang":"de"},"common":{"save":"Speichern"},"calls":{"count":"x"}}`}, "de.json lacks common.ok"},
+		"extra key":     {map[string]string{"fr.json": strings.Replace(deJSON, `"ok":"OK"`, `"ok":"OK","more":"Plus"`, 1)}, "fr.json has common.more, which en.json lacks"},
+		"empty text":    {map[string]string{"it.json": strings.Replace(deJSON, `"Speichern"`, `" "`, 1)}, "it.json: common.save is empty"},
+		"broken file":   {map[string]string{"pl.json": `{"common":`}, "pl.json: unexpected end"},
+		"number":        {map[string]string{"pl.json": `{"common":{"save":1}}`}, "pl.json: common.save is neither a text nor an object"},
+		"missing file":  {map[string]string{"ja.json": ""}, "ja.json is missing (Japanese)"},
+		"unknown file":  {map[string]string{"he.json": deJSON}, "he.json is no language file"},
+		"lone plural":   {map[string]string{"cs.json": strings.Replace(deJSON, `}}`, `,"x#few":"y"}}`, 1)}, "the plural form calls.x#few stands next to no key"},
+		"formal German": {map[string]string{"de.json": strings.Replace(deJSON, `"Speichern"`, `"Speichern Sie Ihre Datei"`, 1)}, `de.json: common.save says "Sie"`},
+		"no en.json":    {map[string]string{"en.json": ""}, "en.json is missing"},
 	} {
 		r, err := auditLanguages(allLanguages(enJSON, deJSON, c.changes))
 		if err != nil {

@@ -29,7 +29,7 @@ name: neopbx
 # The server's image, which the services that run it name by its anchor.
 # The tag is on this line alone, away from the services, so the version
 # bump on main does not touch lines a change to a service edits.
-x-server-image: &server-image ${SERVER_IMAGE:-ghcr.io/neo-stk/neopbx}:${SERVER_TAG:-1.0.1-dev.126}
+x-server-image: &server-image ${SERVER_IMAGE:-ghcr.io/neo-stk/neopbx}:${SERVER_TAG:-1.1.1-dev.2}
 
 services:
   server:
@@ -133,7 +133,7 @@ services:
     command: [neopbx-server, sip-keeper, --socket, /run/neopbx-sip-keeper/sock-b, --when-drained, idle]
 
   asterisk:
-    image: ${ASTERISK_IMAGE:-ghcr.io/neo-stk/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-9d43eb7f240d}
+    image: ${ASTERISK_IMAGE:-ghcr.io/neo-stk/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-ac865952ee2f}
     container_name: neopbx-asterisk
     network_mode: host
     # Asterisk keeps running when the server stops, restarts or is updated:

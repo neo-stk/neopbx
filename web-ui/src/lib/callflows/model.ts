@@ -1,8 +1,7 @@
 /**
  * The call flow designer's logic without DOM: a node's output ports, new
- * nodes with their component's defaults, edits that return a new document
- * (so the editor can undo them), the keyboard's way between nodes on the
- * canvas, and import and export. The rules mirror the server's (callflows.PortsOf); the
+ * nodes with their component's defaults, small edits that return a new
+ * document (so the editor can undo them), and import and export. The rules mirror the server's (callflows.PortsOf); the
  * server's check decides what is valid.
  */
 
@@ -18,14 +17,6 @@ import type {
 
 /** The keys of the keypad, in the order menus list them */
 export const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '*', '#'] as const;
-
-/** The size of a node on the canvas, in canvas units */
-export const NODE_W = 208;
-export const NODE_H = 64;
-/** How far apart ports sit under a node */
-export const PORT_GAP = 26;
-/** The grid nodes snap to */
-export const GRID = 8;
 
 export function componentOf(cat: Catalogue | null, type: string): Component | undefined {
 	return cat?.components.find((c) => c.type === type);
@@ -78,9 +69,7 @@ export function defaultsOf(comp: Component): Config {
 		}
 	}
 	if (comp.type === 'menu') cfg.options = ['1', '2'];
-	if (comp.type === 'condition') cfg.branches = [{ id: 'yes', label: '', when: 'true' }];
-	if (comp.type === 'play') cfg.prompts = [{ prompt: 'ivr.welcome' }];
-	if (comp.type === 'set') cfg.assignments = [];
+	if (comp.type === 'condition') cfg.branches = [{ id: 'yes', label: '', when: '' }];
 	return cfg;
 }
 
@@ -92,18 +81,10 @@ export function newNodeId(doc: FlowDocument, type: string): string {
 	for (let i = 2; ; i++) if (!taken.has(`${base}_${i}`)) return `${base}_${i}`;
 }
 
-const snap = (v: number) => Math.max(0, Math.round(v / GRID) * GRID);
-
-/** A free place for a new node: under the node it follows, else under the lowest one */
+/** Where a new node is noted down: the document keeps a place for each, which the map does not use */
 export function placeFor(doc: FlowDocument, after: string | null): { x: number; y: number } {
-	const prev = after ? doc.nodes.find((n) => n.id === after) : undefined;
-	let x = prev ? prev.x : 40;
-	let y = prev ? prev.y + NODE_H + 96 : 40;
-	if (!prev && doc.nodes.length) y = Math.max(...doc.nodes.map((n) => n.y)) + NODE_H + 96;
-	// Move right until nothing sits there
-	while (doc.nodes.some((n) => Math.abs(n.x - x) < NODE_W && Math.abs(n.y - y) < NODE_H + 40))
-		x += NODE_W + 40;
-	return { x: snap(x), y: snap(y) };
+	const prev = doc.nodes.find((n) => n.id === after);
+	return prev ? { x: prev.x, y: prev.y + 160 } : { x: 40, y: 40 };
 }
 
 export function addNode(
@@ -116,23 +97,11 @@ export function addNode(
 		id,
 		type: comp.type,
 		label: '',
-		x: snap(at.x),
-		y: snap(at.y),
+		x: at.x,
+		y: at.y,
 		config: defaultsOf(comp)
 	};
 	return { doc: { ...doc, nodes: [...doc.nodes, node] }, id };
-}
-
-export function removeNode(doc: FlowDocument, id: string): FlowDocument {
-	return {
-		...doc,
-		nodes: doc.nodes.filter((n) => n.id !== id),
-		edges: doc.edges.filter((e) => e.from !== id && e.to !== id)
-	};
-}
-
-export function moveNode(doc: FlowDocument, id: string, x: number, y: number): FlowDocument {
-	return { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? { ...n, x: snap(x), y: snap(y) } : n)) };
 }
 
 export function updateNode(
@@ -164,59 +133,6 @@ export function targetOf(doc: FlowDocument, from: string, port: string): string 
 /** The start node's id, or '' */
 export function startOf(doc: FlowDocument): string {
 	return doc.nodes.find((n) => n.type === 'start')?.id ?? '';
-}
-
-export type Direction = 'up' | 'down' | 'left' | 'right';
-
-/** The node the arrow keys move to from a node: the nearest one in that direction */
-export function nearest(doc: FlowDocument, from: string, dir: Direction): string {
-	const a = doc.nodes.find((n) => n.id === from);
-	if (!a) return doc.nodes[0]?.id ?? '';
-	let best = '';
-	let bestScore = Infinity;
-	for (const b of doc.nodes) {
-		if (b.id === from) continue;
-		const dx = b.x - a.x;
-		const dy = b.y - a.y;
-		const along = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy;
-		const across = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
-		if (along <= 0) continue;
-		const score = along + across * 2;
-		if (score < bestScore) {
-			bestScore = score;
-			best = b.id;
-		}
-	}
-	return best;
-}
-
-/** Where a node's port sits on the canvas */
-export function portPoint(node: FlowNode, index: number, count: number): { x: number; y: number } {
-	const span = (count - 1) * PORT_GAP;
-	const left = node.x + NODE_W / 2 - span / 2;
-	return { x: left + index * PORT_GAP, y: node.y + NODE_H };
-}
-
-/** The size the canvas needs to show every node, with room around them */
-export function bounds(doc: FlowDocument): { width: number; height: number } {
-	let w = 0;
-	let h = 0;
-	for (const n of doc.nodes) {
-		w = Math.max(w, n.x + NODE_W);
-		h = Math.max(h, n.y + NODE_H);
-	}
-	return { width: w + 320, height: h + 240 };
-}
-
-/** The findings of each node; findings without a node under '' */
-export function findingsByNode(findings: readonly Finding[]): Map<string, Finding[]> {
-	const out = new Map<string, Finding[]>();
-	for (const f of findings) {
-		const list = out.get(f.node_id) ?? [];
-		list.push(f);
-		out.set(f.node_id, list);
-	}
-	return out;
 }
 
 /** The findings of one setting of a node: its own and those of its parts (prompts.0.vars) */
@@ -264,8 +180,3 @@ export function parseImport(text: string): FlowDocument | null {
 		fallback: d.fallback ?? null
 	};
 }
-
-/** The language key of a component's name */
-export const typeKey = (type: string) => `callflows.type.${type}`;
-
-export const CATEGORIES = ['call', 'logic', 'tools', 'phone_system'] as const;

@@ -1,11 +1,20 @@
+# What every expensive job of ci.yml waits for: formatting, types, vet and the
+# repository's own rules, and the programs and the Asterisk image those jobs
+# take, built once. A fault here ends the run in minutes, before a call or a
+# browser starts.
 name: Static checks
 
 on:
   workflow_call:
     inputs:
-      jobs:
+      parts:
+        description: The jobs below this run has, a JSON list (.github/ci/jobs.py)
         type: string
         required: true
+      build-asterisk:
+        description: Whether the registry lacks the Asterisk image of this checkout
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,10 +48,39 @@ jobs:
       - name: Check openapi.json, commands.json and the language files
         run: python3 -I .github/merge/check.py
 
+      # The rules of what a run tests, the verdict of "CI passed", the repeated
+      # tests and the issues of main (.github/ci)
+      - name: The rules of CI
+        run: python3 -I -m unittest discover -s .github/ci -t .github/ci
+
+      - name: Every test and folder has its area
+        # On main in the job "repo tests", which nothing waits for
+        if: github.event_name == 'pull_request'
+        run: python3 -I .github/ci/table_test.py
+
+      - name: The merge driver
+        run: python3 -I -m unittest discover -s .github/merge -t .github/merge
+
+      - name: The Gradle setup checks
+        run: python3 -I -m unittest discover -s .github/actions/gradle -t .github/actions/gradle
+
       - name: Check Gradle setup
         run: python3 -I .github/actions/gradle/check.py
 
       - uses: ./.github/actions/go
+
+      # The workflows' triggers and permissions, the JavaScript allow list
+      - name: The repository tool's tests
+        working-directory: neopbx-server
+        run: ../.github/ci/go test -count=1 ./cmd/repotool/...
+
+      - name: No JavaScript outside the allow list
+        working-directory: neopbx-server
+        run: go run ./cmd/repotool check-js
+
+      - name: The language files follow en.json
+        working-directory: neopbx-server
+        run: go run ./cmd/repotool i18n-check
 
       - name: Every version file names the version in VERSION
         working-directory: neopbx-server
@@ -56,15 +94,11 @@ jobs:
         working-directory: neopbx-server
         run: go run ./cmd/repotool numbers-check
 
-      - name: The phone farm's go vet with the calls tag
-        working-directory: neopbx-server
-        run: go vet -tags calls ./phonefarm/...
-
       - name: ShellCheck of the install scripts
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
             mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
-            -x install/*.sh install/test/*.sh install/bundled/*.sh docker/entrypoint.sh docker/healthcheck.sh \
+            -x .github/*.sh .github/ci/*.sh .github/test-stack/*.sh install/*.sh install/test/*.sh install/bundled/*.sh docker/entrypoint.sh docker/healthcheck.sh \
             appliance/*.sh appliance/test/*.sh appliance/rootfs/usr/lib/neopbx-appliance/*
 
       - name: The image builds the web app with the Node.js of .node-version
@@ -95,7 +129,7 @@ jobs:
         run: go vet ./...
 
   go:
-    if: contains(fromJSON(inputs.jobs), 'go')
+    if: contains(fromJSON(inputs.parts), 'go')
     name: Go format and vet
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -105,6 +139,9 @@ jobs:
           fetch-depth: 1
 
       - uses: ./.github/actions/go
+        with:
+          cache: tests
+          save: 'true'
 
       - name: gofmt
         working-directory: neopbx-server
@@ -120,9 +157,213 @@ jobs:
         working-directory: neopbx-server
         run: go vet ./...
 
+      # The tests that need an Asterisk, a browser or a server compile too
+      - name: go vet with each build tag
+        working-directory: neopbx-server
+        run: |
+          go vet -tags calls ./...
+          go vet -tags asterisk ./...
+          go vet -tags browsercalls ./calls/...
+          go vet -tags contract ./console/contract/...
+
+      - name: govulncheck
+        working-directory: neopbx-server
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  # The web app, the server and devseed, once for every job that starts them
+  # (.github/actions/built): the server without the web app, as the contract
+  # and the phone app's tests take it, and with it, for the browsers. The kit
+  # (/kit) and the web caller's test page are in the web app.
+  build:
+    if: contains(fromJSON(inputs.parts), 'build')
+    name: build the web app and the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+          fetch-depth: 1
+
+      - uses: ./.github/actions/node
+        with:
+          lockfiles: web-ui/package-lock.json
+
+      - uses: ./.github/actions/go
+        with:
+          cache: tests
+
+      - name: The web app, and beside it the server without it
+        run: |
+          (cd web-ui && npx -y npm@11.6.2 ci --no-audit --no-fund && NEOPBX_KIT=1 npm run build) &
+          web=$!
+          cd neopbx-server
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bin/neopbx-server" .
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bin/devseed" ./cmd/devseed
+          wait "$web"
+
+      - name: The server with the web app
+        working-directory: neopbx-server
+        run: |
+          go run ./cmd/embed-webui
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bin-web/neopbx-server" .
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bin-web/devseed" ./cmd/devseed
+          mv ../web-ui/build "$RUNNER_TEMP/web-build"
+          tar -C "$RUNNER_TEMP" -I 'zstd -3 -T0' -cf "$RUNNER_TEMP/built.tar.zst" bin bin-web web-build
+          ls -l "$RUNNER_TEMP/bin" "$RUNNER_TEMP/bin-web" "$RUNNER_TEMP/built.tar.zst"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: built
+          path: ${{ runner.temp }}/built.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
+
+  # The Asterisk image of a recipe the registry does not have yet: built once,
+  # where each of a dozen jobs built it for three to four minutes
+  asterisk:
+    if: inputs.build-asterisk
+    name: build the Asterisk image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/asterisk-image
+        id: image
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Save it for the jobs that place calls
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: docker save -o "$RUNNER_TEMP/image.tar" "$IMAGE"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: asterisk-image
+          path: ${{ runner.temp }}/image.tar
+          compression-level: 1
+          if-no-files-found: error
+          retention-days: 3
+
+  # What the native install installs and updates to: the Asterisk tarball and
+  # the server twice, built as the publish workflows build them
+  native:
+    if: contains(fromJSON(inputs.parts), 'native')
+    name: build for the native install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+          fetch-depth: 1
+
+      - uses: ./.github/actions/docker-mirror
+
+      - name: Name the builds
+        id: meta
+        run: |
+          . docker/asterisk/versions.env
+          {
+            echo "version=$(tr -d '[:space:]' < VERSION)"
+            echo "commit=$(git rev-parse --short=12 HEAD)"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
+            echo "ref=$(docker/asterisk/ref.sh)"
+            echo "asterisk=$ASTERISK_VERSION"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+
+      # Read access to the layer caches the publish workflows keep
+      - uses: ./.github/actions/ghcr
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the Asterisk tarball
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: docker/asterisk
+          target: tarball
+          platforms: linux/amd64
+          outputs: type=local,dest=dist/first
+          build-args: |
+            RECIPE_REF=${{ steps.meta.outputs.ref }}
+            ASTERISK_VERSION=${{ steps.meta.outputs.asterisk }}
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
+
+      - name: Build the server binary
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: binary
+          platforms: linux/amd64
+          outputs: type=local,dest=dist/bin-first
+          build-args: |
+            COMMIT=${{ steps.meta.outputs.commit }}
+            BUILD_DATE=${{ steps.meta.outputs.date }}
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx:buildcache-amd64
+
+      - name: Build a second server binary for the update
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: binary
+          platforms: linux/amd64
+          outputs: type=local,dest=dist/bin-second
+          build-args: |
+            COMMIT=${{ steps.meta.outputs.commit }}-second
+            BUILD_DATE=${{ steps.meta.outputs.date }}
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx:buildcache-amd64
+
+      - name: Lay the builds out as the installer takes them
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          f=neopbx-server-$VERSION-linux-amd64
+          mkdir -p dist/second
+          mv dist/bin-first/neopbx-server "dist/first/$f"
+          mv dist/bin-second/neopbx-server "dist/second/$f"
+          for d in first second; do
+            chmod 0755 "dist/$d/$f"
+            (cd "dist/$d" && sha256sum "$f" > "$f.sha256")
+          done
+          ls -l dist/first dist/second
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: native-builds
+          path: |
+            dist/first
+            dist/second
+          compression-level: 1
+          if-no-files-found: error
+          retention-days: 3
+
   web:
-    if: contains(fromJSON(inputs.jobs), 'web')
-    name: web lint
+    if: contains(fromJSON(inputs.parts), 'web')
+    name: web lint and types
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -141,11 +382,36 @@ jobs:
       - name: Install dependencies
         run: npx -y npm@11.6.2 ci --no-audit --no-fund
 
-      - name: Lint and format
-        run: npm run lint
+      # Side by side: each takes one or two of the runner's four cores
+      - name: Lint, format, types and the audit of the packages
+        run: |
+          npx svelte-kit sync
+          run() { # NAME COMMAND ...
+            local name=$1 rc=0
+            shift
+            "$@" >"$RUNNER_TEMP/$name.log" 2>&1 || rc=$?
+            echo "$rc" >"$RUNNER_TEMP/$name.rc"
+          }
+          run eslint npx eslint . --concurrency=2 &
+          run prettier npx prettier --check . &
+          run types npx svelte-check --tsconfig ./tsconfig.json --fail-on-warnings &
+          run audit npx -y npm@11.6.2 audit --audit-level=high &
+          wait
+          bad=0
+          for name in eslint prettier types audit; do
+            echo "::group::$name: exit $(cat "$RUNNER_TEMP/$name.rc")"
+            cat "$RUNNER_TEMP/$name.log"
+            echo "::endgroup::"
+            if [ "$(cat "$RUNNER_TEMP/$name.rc")" != 0 ]; then
+              echo "::error::$name failed"
+              tail -n 40 "$RUNNER_TEMP/$name.log"
+              bad=1
+            fi
+          done
+          exit "$bad"
 
   mobile:
-    if: contains(fromJSON(inputs.jobs), 'mobile')
+    if: contains(fromJSON(inputs.parts), 'mobile')
     name: phone app format and analysis
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -167,6 +433,10 @@ jobs:
       - name: The API client from openapi.json
         working-directory: apps/mobile
         run: dart run tool/gen_api.dart
+
+      - name: The app reads every answer of the last released server
+        working-directory: apps/mobile
+        run: dart run tool/older_servers.dart --check
 
       - name: Formatted, and the analyzer finds nothing
         working-directory: apps/mobile

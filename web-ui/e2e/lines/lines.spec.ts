@@ -27,6 +27,7 @@ import {
 	toast,
 	trunkId
 } from '../calling/actions.ts';
+import { sitIdle } from '../idle.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 // One after the other: tests change the seeded lines the others list
@@ -99,12 +100,13 @@ test.describe('Providers', () => {
 	});
 
 	test('a list that sits idle does not ask the server again and again', async ({ page }) => {
+		await page.clock.install();
 		const asked = countRequests(page);
 		await open(page, '/admin/lines', LIST);
 		await expect(row(page, 'Fernhill backup line')).toContainText('Not known');
 		const settled = new Map(asked);
 		// The page used to ask every 15 seconds for each line's state
-		await page.waitForTimeout(16_000);
+		await sitIdle(page, 16_000);
 		for (const [path, n] of asked) expect(n - (settled.get(path) ?? 0), path).toBe(0);
 		expect(asked.get('/api/trunks/states')).toBe(1);
 		expect([...asked.keys()].filter((p) => /\/api\/trunks\/\d+\/status$/.test(p))).toEqual([]);
@@ -750,13 +752,14 @@ test.describe("A line's page", () => {
 	});
 
 	test("a line's page that sits idle does not ask the server again and again", async ({ page, baseURL }) => {
+		await page.clock.install();
 		const api = await ownerApi(baseURL!);
 		const id = await trunkId(api, 'Fernhill backup line');
 		const asked = countRequests(page);
 		await open(page, `/admin/lines/providers/${id}`, 'Fernhill backup line');
 		await expect(page.getByText('No changes yet.')).toBeVisible();
 		const settled = new Map(asked);
-		await page.waitForTimeout(16_000);
+		await sitIdle(page, 16_000);
 		for (const [path, n] of asked) expect(n - (settled.get(path) ?? 0), path).toBe(0);
 		expect(asked.get(`/api/trunks/${id}/status`)).toBe(1);
 	});

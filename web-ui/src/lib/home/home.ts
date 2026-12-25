@@ -731,6 +731,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_music_detail', { path: d.path ?? '' }),
 				actionLabel: t('home.att_music_action')
 			};
+		case 'sound_packs_missing':
+			return {
+				title: t('home.att_sound_packs_title'),
+				detail: t('home.att_sound_packs_detail', { packs: d.packs ?? '' }),
+				actionLabel: t('home.att_recordings_action')
+			};
 		case 'call_records_not_written': {
 			const dropped = Number(d.dropped ?? 0);
 			return {

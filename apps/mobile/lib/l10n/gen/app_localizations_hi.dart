@@ -200,9 +200,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callEndUnavailable => 'किसी से संपर्क नहीं हो सका।';
 
   @override
-  String get callErrorDeviceDisabled => 'आपका वेब फ़ोन बंद है। किसी व्यवस्थापक से इसे चालू करने को कहें।';
-
-  @override
   String get callErrorDeviceLimit =>
       'आप पहले से उतने डिवाइस इस्तेमाल कर रहे हैं जितने की अनुमति है। सेटिंग में आपके डिवाइस से एक हटाएं।';
 
@@ -1879,6 +1876,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopLinkTitle => 'फ़ोन लिंक से कॉल करें';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX लॉग नहीं लिख रहा है, क्योंकि वह इस फ़ोल्डर को निजी नहीं बना सकता। फ़ोल्डर हटाएँ, फिर NeoPBX को फिर से शुरू करें।';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX लॉग नहीं लिख रहा है, क्योंकि वह इस फ़ोल्डर में लिख नहीं सकता। डिस्क में खाली जगह जाँचें, फिर NeoPBX को फिर से शुरू करें।';
+
+  @override
   String get desktopMicText =>
       'कॉल करने और लेने के लिए NeoPBX को माइक्रोफ़ोन चाहिए। कंप्यूटर की सेटिंग में NeoPBX के लिए माइक्रोफ़ोन की अनुमति दें, फिर वापस आएँ।';
 
@@ -1919,6 +1924,16 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'फ़ोन लिंक NeoPBX में खोलें';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'इस कंप्यूटर की नीति पढ़ी नहीं जा सकती: $reason। जब तक यह पढ़ी न जा सके, फ़ैक्स प्रिंटर और साइन-इन पर शुरू होना बंद रहेंगे।';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'इस कंप्यूटर की नीति पढ़ी नहीं जा सकती: $reason। इसने पिछली बार जो तय किया था, वही लागू है।';
+  }
 
   @override
   String get desktopPolicyNote => 'आपके व्यवस्थापक ने इस कंप्यूटर के लिए इनमें से कुछ सेटिंग सेट की हैं।';
@@ -2392,6 +2407,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'इस फ़ैक्स के दौरान सर्वर फिर से शुरू हुआ, इसलिए हो सकता है यह प्राप्तकर्ता तक पहुँच गया हो। दोबारा भेजने से पहले उनसे पूछ लें।';
+
+  @override
   String get faxErrorNegotiationFailed => 'फ़ैक्स मशीनें भेजने के तरीके पर सहमत नहीं हो सकीं।';
 
   @override
@@ -2479,6 +2498,20 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get faxFrom => 'किससे';
+
+  @override
+  String get faxLeftMinute => 'लगभग 1 मिनट बाकी';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'लगभग $count मिनट बाकी';
+  }
+
+  @override
+  String get faxLeftSeconds => 'कुछ सेकंड बाकी';
+
+  @override
+  String get faxLeftUnderMinute => 'एक मिनट से कम बाकी';
 
   @override
   String get faxLoadFailed => 'फ़ैक्स लोड नहीं हो सके।';
@@ -2680,6 +2713,11 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'पेज $page/$pages भेजा जा रहा है';
+  }
+
+  @override
   String get faxProgressWaiting => 'भेजे जाने का इंतज़ार';
 
   @override
@@ -2791,6 +2829,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get faxShare => 'PDF शेयर करें';
+
+  @override
+  String get faxStageDone => 'पूरा';
 
   @override
   String get faxStatusCancelled => 'रद्द';
@@ -3169,6 +3210,21 @@ class AppLocalizationsHi extends AppLocalizations {
   String get password => 'पासवर्ड';
 
   @override
+  String get phoneDeviceDisabled => 'यह डिवाइस कॉल के लिए बंद है। किसी व्यवस्थापक से इसे चालू करने को कहें।';
+
+  @override
+  String get phoneDeviceRemoved => 'यह डिवाइस हटा दिया गया था। यहाँ कॉल करने और लेने के लिए फिर से कनेक्ट करें।';
+
+  @override
+  String get phoneNoCalls => 'इस डिवाइस पर अभी कॉल नहीं हो सकतीं।';
+
+  @override
+  String get phoneReplaced => 'फ़ोन इस ऐप की किसी दूसरी कॉपी में खोला गया।';
+
+  @override
+  String get phoneServerRefused => 'सर्वर ने इस डिवाइस को स्वीकार नहीं किया।';
+
+  @override
   String get phoneSetupCopy => 'लिंक कॉपी करें';
 
   @override
@@ -3195,6 +3251,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'फ़ोन ऐप सेट अप करें';
+
+  @override
+  String get phoneSignInUnreadable => 'ऐप सहेजा गया साइन-इन नहीं पढ़ सकता। कीरिंग अनलॉक करें या फिर से साइन इन करें।';
 
   @override
   String get pushCheckBattery => 'NeoPBX बैकग्राउंड में होने पर बैटरी बचत कॉल को बजने से रोक सकती है।';

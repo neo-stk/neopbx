@@ -198,9 +198,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callEndUnavailable => '无法联系到任何人。';
 
   @override
-  String get callErrorDeviceDisabled => '你的网页电话已关闭。请让管理员将其开启。';
-
-  @override
   String get callErrorDeviceLimit => '你使用的设备已达上限。请在设置的“你的设备”中移除一台。';
 
   @override
@@ -1855,6 +1852,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopLinkTitle => '通过电话链接拨号';
 
   @override
+  String get desktopLogNotPrivate => 'NeoPBX 无法将此文件夹设为私有，因此没有写入日志。请删除该文件夹，然后重新启动 NeoPBX。';
+
+  @override
+  String get desktopLogNotWritten => 'NeoPBX 无法写入此文件夹，因此没有写入日志。请检查可用磁盘空间，然后重新启动 NeoPBX。';
+
+  @override
   String get desktopMicText => 'NeoPBX 需要麦克风才能拨打和接听电话。请在电脑设置中允许 NeoPBX 使用麦克风，然后返回。';
 
   @override
@@ -1894,6 +1897,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => '用 NeoPBX 打开电话链接';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return '无法读取此计算机上的策略：$reason。在能够读取之前，传真打印机和登录时启动保持关闭。';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return '无法读取此计算机上的策略：$reason。它上次设定的内容仍然有效。';
+  }
 
   @override
   String get desktopPolicyNote => '管理员已为此电脑设置了其中部分设置。';
@@ -2354,6 +2367,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent => '发送此传真期间服务器重新启动，传真可能已送达收件人。再次发送前请先向对方确认。';
+
+  @override
   String get faxErrorNegotiationFailed => '两台传真机无法商定发送方式。';
 
   @override
@@ -2441,6 +2457,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get faxFrom => '发件方';
+
+  @override
+  String get faxLeftMinute => '还剩约 1 分钟';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return '还剩约 $count 分钟';
+  }
+
+  @override
+  String get faxLeftSeconds => '还剩几秒';
+
+  @override
+  String get faxLeftUnderMinute => '还剩不到一分钟';
 
   @override
   String get faxLoadFailed => '无法加载传真。';
@@ -2642,6 +2672,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return '正在发送第 $page 页，共 $pages 页';
+  }
+
+  @override
   String get faxProgressWaiting => '等待发送';
 
   @override
@@ -2752,6 +2787,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get faxShare => '分享 PDF';
+
+  @override
+  String get faxStageDone => '完成';
 
   @override
   String get faxStatusCancelled => '已取消';
@@ -3118,6 +3156,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get password => '密码';
 
   @override
+  String get phoneDeviceDisabled => '此设备的通话功能已关闭。请让管理员将其开启。';
+
+  @override
+  String get phoneDeviceRemoved => '此设备已被移除。重新连接后即可在此拨打和接听电话。';
+
+  @override
+  String get phoneNoCalls => '此设备目前无法通话。';
+
+  @override
+  String get phoneReplaced => '电话已在此应用的另一个副本中打开。';
+
+  @override
+  String get phoneServerRefused => '服务器未接受此设备。';
+
+  @override
   String get phoneSetupCopy => '复制链接';
 
   @override
@@ -3143,6 +3196,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => '设置手机应用';
+
+  @override
+  String get phoneSignInUnreadable => '应用无法读取已保存的登录信息。请解锁密钥环，或重新登录。';
 
   @override
   String get pushCheckBattery => 'NeoPBX 在后台时，省电功能可能让来电不响铃。';
@@ -4908,9 +4964,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get callEndUnavailable => '無法聯絡到任何人。';
 
   @override
-  String get callErrorDeviceDisabled => '你的網頁電話已關閉。請管理員將它開啟。';
-
-  @override
   String get callErrorDeviceLimit => '你使用的裝置已達上限。請在設定的「你的裝置」中移除一台。';
 
   @override
@@ -6565,6 +6618,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopLinkTitle => '透過電話連結撥號';
 
   @override
+  String get desktopLogNotPrivate => 'NeoPBX 無法將此資料夾設為私人，因此沒有寫入記錄檔。請刪除該資料夾，然後重新啟動 NeoPBX。';
+
+  @override
+  String get desktopLogNotWritten => 'NeoPBX 無法寫入此資料夾，因此沒有寫入記錄檔。請檢查可用磁碟空間，然後重新啟動 NeoPBX。';
+
+  @override
   String get desktopMicText => 'NeoPBX 需要麥克風才能撥打和接聽電話。請在電腦設定中允許 NeoPBX 使用麥克風，然後返回。';
 
   @override
@@ -6604,6 +6663,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopPhoneLinks => '使用 NeoPBX 開啟電話連結';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return '無法讀取此電腦上的原則：$reason。在能夠讀取之前，傳真印表機和登入時啟動會保持關閉。';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return '無法讀取此電腦上的原則：$reason。它上次設定的內容仍然有效。';
+  }
 
   @override
   String get desktopPolicyNote => '管理員已為這台電腦設定其中部分設定。';
@@ -7064,6 +7133,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get faxErrorMaybeSent => '傳送此傳真期間伺服器重新啟動，傳真可能已送達收件人。再次傳送前請先向對方確認。';
+
+  @override
   String get faxErrorNegotiationFailed => '兩台傳真機無法協商傳送方式。';
 
   @override
@@ -7151,6 +7223,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get faxFrom => '寄件方';
+
+  @override
+  String get faxLeftMinute => '剩下約 1 分鐘';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return '剩下約 $count 分鐘';
+  }
+
+  @override
+  String get faxLeftSeconds => '剩下幾秒';
+
+  @override
+  String get faxLeftUnderMinute => '剩下不到一分鐘';
 
   @override
   String get faxLoadFailed => '無法載入傳真。';
@@ -7352,6 +7438,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return '正在傳送第 $page 頁，共 $pages 頁';
+  }
+
+  @override
   String get faxProgressWaiting => '等待傳送';
 
   @override
@@ -7462,6 +7553,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get faxShare => '分享 PDF';
+
+  @override
+  String get faxStageDone => '完成';
 
   @override
   String get faxStatusCancelled => '已取消';
@@ -7828,6 +7922,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get password => '密碼';
 
   @override
+  String get phoneDeviceDisabled => '此裝置的通話功能已關閉。請管理員將它開啟。';
+
+  @override
+  String get phoneDeviceRemoved => '此裝置已被移除。重新連線後即可在此撥打和接聽電話。';
+
+  @override
+  String get phoneNoCalls => '此裝置目前無法通話。';
+
+  @override
+  String get phoneReplaced => '電話已在此應用程式的另一個副本中開啟。';
+
+  @override
+  String get phoneServerRefused => '伺服器未接受此裝置。';
+
+  @override
   String get phoneSetupCopy => '複製連結';
 
   @override
@@ -7853,6 +7962,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get phoneSetupTitle => '設定手機應用程式';
+
+  @override
+  String get phoneSignInUnreadable => '應用程式無法讀取已儲存的登入資訊。請解鎖金鑰圈，或重新登入。';
 
   @override
   String get pushCheckBattery => 'NeoPBX 在背景時，省電功能可能讓來電不響鈴。';

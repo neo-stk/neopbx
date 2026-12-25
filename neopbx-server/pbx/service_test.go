@@ -821,14 +821,18 @@ func TestTheEngineUsesTheModel(t *testing.T) {
 	h.svc.o.Source = src
 	alice := h.link.AddPhone("dev-alice1", asterisk.Party{Name: "Alice", Number: "201"}, fake.Behaviour{})
 	h.link.AddPhone("dev-bob1", asterisk.Party{Name: "Bob", Number: "202"}, fake.Behaviour{})
+	h.control.reply = func(command string) string {
+		if command != listContacts {
+			return ""
+		}
+		return "  Contact:  dev-alice1/sip:alice1@203.0.113.10 0123456789 Avail 1.0\n  Contact:  dev-bob1/sip:bob1@203.0.113.11 1123456789 Avail 1.0\n"
+	}
 	h.start()
 	if !strings.Contains(h.file(astconf.FilePJSIPDevices), "[dev-alice1]") {
 		t.Fatal("the part's device is not in pjsip_devices.conf")
 	}
 	h.connect(time.Now())
-	if st := h.status(); st.RegisteredDevices != 2 {
-		t.Errorf("%d registered devices", st.RegisteredDevices)
-	}
+	h.eventually("both phones registered", func() bool { return h.status().RegisteredDevices == 2 })
 	alice.Dial("202")
 	h.eventually("the call", func() bool { return h.status().ActiveCalls == 1 })
 	h.link.Phone("dev-bob1").SetOnline(false)
@@ -1677,7 +1681,7 @@ func TestAProxyThatLedToTheServerStaysNoSourceWithoutAnAnswer(t *testing.T) {
 		m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{ID: "7", Mode: astconf.TrunkAddress, Host: "sip.example.net",
 			OutboundProxy: "proxy.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"}})
 	})
-	source := func() bool { return strings.Contains(h.file(astconf.FilePJSIPTrunks), "match = proxy.example.net") }
+	source := func() bool { return strings.Contains(h.file(astconf.FilePJSIPTrunks), "match = 127.0.0.1\n") }
 	if source() {
 		t.Fatal("the proxy is a source while it leads to the server")
 	}
@@ -1705,7 +1709,7 @@ func TestAnApplyKnowsALineBehindAProxyByTheProxy(t *testing.T) {
 			OutboundProxy: "proxy.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"}})
 	})
 	conf := h.file(astconf.FilePJSIPTrunks)
-	if !strings.Contains(conf, "endpoint = trk-7\nmatch = proxy.example.net\n") || strings.Contains(conf, "match = sip-domain.example.net") {
+	if !strings.Contains(conf, "endpoint = trk-7\nmatch = 203.0.113.30\n") || strings.Contains(conf, "example.net\nmatch") || strings.Contains(conf, "match = sip-domain") {
 		t.Errorf("the line's calls are matched by:\n%s", conf)
 	}
 }

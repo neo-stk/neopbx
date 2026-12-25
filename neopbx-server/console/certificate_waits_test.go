@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/overview"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
@@ -78,6 +79,9 @@ func TestANewCertificateWaitsForDeskPhones(t *testing.T) {
 		if waits["phones_total"] != float64(3) || waits["certificate"].(map[string]any)["fingerprint_sha256"] != other.Info.Fingerprint {
 			t.Errorf("waits: %v", waits)
 		}
+		if old := st["active"].(map[string]any)["not_after"].(string); waits["latest_at"] != isoBefore(t, old, time.Hour) {
+			t.Errorf("in use at the latest %v, the one in use ends %v", waits["latest_at"], old)
+		}
 		if got := reasons(st); got["201"] != "waits" || got["202"] != "one_place" || got["203"] != "never" {
 			t.Errorf("why phones are not ready: %v", got)
 		}
@@ -137,4 +141,14 @@ func fetchFile(t *testing.T, svc *provisioning.Service, id, file, ua string) {
 	if w.Code != 200 {
 		t.Fatalf("%s of %s: %d", file, ph.Model, w.Code)
 	}
+}
+
+// isoBefore is a time of an answer less d, as answers write it.
+func isoBefore(t *testing.T, at string, d time.Duration) string {
+	t.Helper()
+	end, err := time.Parse(time.RFC3339Nano, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return httpx.ISOTime(end.Add(-d))
 }

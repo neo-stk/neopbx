@@ -34,9 +34,9 @@ type ConferenceCompanion interface {
 	// Left runs when a person leaves the room, before their call's record
 	// is saved.
 	Left(r *LiveRoom, c *Call)
-	// Key gets a key a person pressed in the room or while they enter; an
-	// answer of true keeps it from controlling the room.
-	Key(r *LiveRoom, c *Call, digit string) bool
+	// Key gets a key a person pressed in the room or while they enter, and for
+	// how long; an answer of true keeps it from controlling the room.
+	Key(r *LiveRoom, c *Call, digit string, pressed time.Duration) bool
 	// Event gets the events of the playbacks and recordings it started.
 	Event(r *LiveRoom, ev asterisk.Event)
 	// Closed runs when the last person left, before the bridge goes.

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { Token } from '#lib/api/tokens.ts';
 import { browserName, isWholeCode, pairedBrowsers, typedCode } from '#lib/clicktocall/pairing.ts';

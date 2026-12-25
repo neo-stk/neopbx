@@ -590,7 +590,7 @@ func (a *confApp) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		if leg != c.caller {
 			return
 		}
-		a.key(c, ev.Digit)
+		a.key(c, ev.Digit, ev.Duration)
 	case asterisk.ChannelHold, asterisk.ChannelUnhold:
 		if r := c.e.confs().rooms[a.room.ID]; r != nil && (a.step == "joined" || a.step == "entering") {
 			// Whoever has the room on hold hears no announcement
@@ -610,9 +610,9 @@ func (a *confApp) Event(c *Call, leg *Leg, ev asterisk.Event) {
 }
 
 // key handles a key the caller pressed.
-func (a *confApp) key(c *Call, digit string) {
+func (a *confApp) key(c *Call, digit string, pressed time.Duration) {
 	if a.step == "joined" || a.step == "entering" {
-		if r := c.e.confs().rooms[a.room.ID]; r != nil && r.companion != nil && r.companion.Key(c.e.liveRoom(r), c, digit) {
+		if r := c.e.confs().rooms[a.room.ID]; r != nil && r.companion != nil && r.companion.Key(c.e.liveRoom(r), c, digit, pressed) {
 			return
 		}
 	}

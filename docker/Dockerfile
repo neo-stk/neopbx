@@ -56,8 +56,13 @@ COPY --from=web /src/web-ui/build /src/web-ui/build
 # of the same commit gives the same binary, byte for byte.
 ARG COMMIT=
 ARG BUILD_DATE=
-RUN go run ./cmd/embed-webui -from /src/web-ui/build -date "$BUILD_DATE"
-RUN built="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%S.000Z)}" \
+# Go's build cache outlives the step: a build of nearly the same sources, as
+# CI makes for its updates, compiles only what differs. The cache goes by
+# content, so the binary is the same with or without it.
+RUN --mount=type=cache,target=/root/.cache/go-build \
+	go run ./cmd/embed-webui -from /src/web-ui/build -date "$BUILD_DATE"
+RUN --mount=type=cache,target=/root/.cache/go-build \
+	built="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%S.000Z)}" \
 	&& GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath \
 		-ldflags "-s -w -X main.Commit=${COMMIT} -X main.BuildDate=${built}" \
 		-o /out/neopbx-server .
@@ -116,7 +121,7 @@ LABEL org.opencontainers.image.title="neopbx" \
 	org.opencontainers.image.description="The NeoPBX server: call engine, API, command line and web console" \
 	org.opencontainers.image.source="https://github.com/neo-stk/neopbx" \
 	org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-	org.opencontainers.image.version="1.0.1-dev.126"
+	org.opencontainers.image.version="1.1.1-dev.2"
 
 # In a container the server listens on every address of its network; with
 # the compose file that is the host's network. The data folder is a volume.

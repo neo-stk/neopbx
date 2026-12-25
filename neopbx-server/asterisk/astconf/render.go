@@ -31,6 +31,7 @@ const (
 	FilePJSIPACL       = "pjsip_acl.conf"
 	FileManager        = "manager.conf"
 	FileLimits         = "neopbx_limits.conf"
+	FileNames          = "neopbx_names.conf"
 )
 
 // staticFiles are written so that every module NeoPBX's Asterisk build
@@ -108,6 +109,7 @@ func Render(cfg Config) (Files, error) {
 		FilePJSIPACL:       renderACL,
 		FileManager:        renderManager,
 		FileLimits:         renderLimits,
+		FileNames:          renderNames,
 	} {
 		b, err := fn(cfg).bytes()
 		if err != nil {
@@ -257,6 +259,10 @@ func renderPJSIP(cfg Config) *confWriter {
 	// does the address count. Asterisk sorts its identifiers when their
 	// modules load, so a change here takes a restart.
 	w.set("endpoint_identifier_order", "username,ip")
+	// After a start Asterisk checks every registered phone and line within
+	// this many seconds, spread at random, not within qualify_frequency: a
+	// phone counts as offline until then (#3064).
+	w.setInt("max_initial_qualify_time", 10)
 	if ka := keepAlive(cfg); ka > 0 {
 		// CRLF keep-alives on every TCP and TLS connection. Asterisk has
 		// one interval for all of them; the trunk that asks for the
@@ -732,7 +738,7 @@ func renderTrunks(cfg Config) *confWriter {
 			}
 		}
 
-		for i, matches := range trunkSources(cfg.System, t) {
+		for i, matches := range trunkSources(cfg, t) {
 			section := name
 			if i > 0 {
 				section = fmt.Sprintf("%s-match%d", name, i+1)
@@ -752,9 +758,12 @@ func renderTrunks(cfg Config) *confWriter {
 // come from, one group per identify object: the host, the outbound proxy,
 // the same of the second server, whose calls are the line's also before
 // any failover, since providers send from either (#213), and the match
-// entries. Every host name is an object of its own, since Asterisk drops a
-// whole object when one name in it has no DNS records (#2656).
-func trunkSources(s System, t Trunk) [][]string {
+// entries. A host name stands for the addresses it gave (Config.Names), so
+// Asterisk asks no name server for them (#2991). A name nobody looked up is an
+// object of its own, since Asterisk drops a whole object when
+// one name in it has no DNS records (#2656).
+func trunkSources(cfg Config, t Trunk) [][]string {
+	s := cfg.System
 	servers := []string{t.Host}
 	if proxySource(s, t.OutboundProxy) {
 		servers = append(servers, t.OutboundProxy)
@@ -766,23 +775,35 @@ func trunkSources(s System, t Trunk) [][]string {
 		}
 	}
 	seen := map[string]bool{}
-	var rest []string
-	for i, m := range append(servers, t.Match...) {
-		if p, err := netip.ParsePrefix(m); err == nil {
-			m = p.Masked().String()
-		}
-		if m == "" || seen[m] || slices.Contains(t.NoSource, m) {
+	var first, rest []string
+	for i, h := range append(servers, t.Match...) {
+		if slices.Contains(t.NoSource, h) {
 			continue
 		}
-		seen[m] = true
-		if i > 0 {
-			rest = append(rest, m)
+		from := []string{h}
+		if r, ok := cfg.Names[nameKey(h)]; ok {
+			from = nil
+			for _, a := range r.Sources {
+				from = append(from, a.String())
+			}
+		}
+		for _, m := range from {
+			if p, err := netip.ParsePrefix(m); err == nil {
+				m = p.Masked().String()
+			}
+			if m == "" || seen[m] || slices.Contains(t.NoSource, m) {
+				continue
+			}
+			seen[m] = true
+			if i == 0 {
+				first = append(first, m)
+			} else {
+				rest = append(rest, m)
+			}
 		}
 	}
 	sort.Strings(rest)
-	if seen[t.Host] {
-		rest = append([]string{t.Host}, rest...)
-	}
+	rest = append(first, rest...)
 	var out [][]string
 	addresses := -1
 	for _, m := range rest {

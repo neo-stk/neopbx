@@ -40,7 +40,10 @@
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="NeoPBX">
-        <Files Include="$(var.Build)\**" />
+        <Files Include="$(var.Build)\**">
+          <!-- The runner's own test program stays out -->
+          <Exclude Files="$(var.Build)\desktop_sound_test.exe" />
+        </Files>
         <!-- Which package this is, for the updater. -->
         <Component Id="PackageKind" Guid="E3806085-3AD0-498F-A72A-C60A3048A422">
           <File Id="PackageKind" Source="$(var.Kind)\package-kind" Name="package-kind" KeyPath="yes" />
@@ -49,7 +52,10 @@
     </StandardDirectory>
 
     <CustomAction Id="RemoveFaxPrinter" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="yes" Return="ignore"
-                  ExeCommand="&quot;[INSTALLFOLDER]neopbx-fax-printer.exe&quot; remove --dir &quot;[AppDataFolder]NeoPBX\fax-printer&quot;" />
+                  ExeCommand="&quot;[INSTALLFOLDER]neopbx-fax-printer.exe&quot; remove --discard --dir &quot;[AppDataFolder]NeoPBX\fax-printer&quot;" />
+    <!-- What the app wrote for the account that uninstalls: its links and its start at sign-in -->
+    <CustomAction Id="RemoveEntries" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="yes" Return="ignore"
+                  ExeCommand="&quot;[INSTALLFOLDER]neopbx-fax-printer.exe&quot; drop-entries" />
     <!-- The desktop update's own folders (updates\<name>, admin-only) go with the install folder; not at an
          upgrade, while the update's step still runs from there. "\." keeps the folder's last backslash from
          escaping the quote -->
@@ -57,6 +63,7 @@
                   ExeCommand="&quot;[INSTALLFOLDER]neopbx-fax-printer.exe&quot; update clean --dir &quot;[INSTALLFOLDER].&quot;" />
     <InstallExecuteSequence>
       <Custom Action="RemoveFaxPrinter" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="RemoveEntries" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="RemoveUpdateFolders" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
 

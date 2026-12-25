@@ -1,12 +1,16 @@
+// @vitest-environment node
 /**
- * The designer's state: undo and redo, merged steps, unsaved changes, and
- * the parts that turn prompt rows into items and back.
+ * The designer's state: undo and redo, merged steps, unsaved changes, history.
  */
 import { describe, expect, test } from 'vitest';
 import { emptyDocument, FlowEditor } from '../../../src/lib/callflows/editor.svelte.ts';
-import { moveNode } from '../../../src/lib/callflows/model.ts';
-import { itemsFromRows, parseVars, varsText } from '../../../src/lib/callflows/rows.ts';
 import type { FlowDocument } from '../../../src/lib/api/callflows.ts';
+
+/** Any change will do: the step noted down elsewhere */
+const moveNode = (doc: FlowDocument, id: string, x: number, y: number): FlowDocument => ({
+	...doc,
+	nodes: doc.nodes.map((n) => (n.id === id ? { ...n, x, y } : n))
+});
 
 function withNodes(): FlowDocument {
 	return {
@@ -130,32 +134,5 @@ describe('FlowEditor', () => {
 		e.load(withNodes());
 		expect(e.canUndo).toBe(false);
 		expect(e.dirty).toBe(false);
-	});
-});
-
-describe('prompt rows', () => {
-	test('placeholders read with quotes, brackets and semicolons in their expressions', () => {
-		expect(parseVars("key = '1'; count = len('a;b') + 1; text = \"x; y\"")).toEqual({
-			key: "'1'",
-			count: "len('a;b') + 1",
-			text: '"x; y"'
-		});
-		expect(parseVars('no equals; Bad = 1; ok = 2')).toEqual({ ok: '2' });
-	});
-
-	test('rows turn into items and placeholders back into text', () => {
-		const items = itemsFromRows([
-			{ kind: 'prompt', value: 'ivr.option_sales', vars: "key = '1'" },
-			{ kind: 'prompt', value: 'ivr.welcome', vars: '' },
-			{ kind: 'text', value: 'Hello {{caller.name}}', vars: 'ignored = 1' },
-			{ kind: 'recording', value: 'message', vars: '' }
-		]);
-		expect(items).toEqual([
-			{ prompt: 'ivr.option_sales', vars: { key: "'1'" } },
-			{ prompt: 'ivr.welcome' },
-			{ text: 'Hello {{caller.name}}' },
-			{ recording: 'message' }
-		]);
-		expect(varsText({ value: 'n', key: "'1'" })).toBe("key = '1'; value = n");
 	});
 });

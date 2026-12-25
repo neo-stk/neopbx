@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax/ccitt"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
 )
 
@@ -147,6 +148,52 @@ func checkProgress(t *testing.T, log *progressLog, out bool, pages int, t38 bool
 	}
 }
 
+// checkPace fails unless every page of a fax sent came with how long it
+// should take and how long the fax still takes, and the pages took about
+// that long (docs/fax.md, Movement within a page). It logs both, so a run
+// shows how close the estimate is.
+func checkPace(t *testing.T, log *progressLog, out bool, pages int) {
+	t.Helper()
+	began, planned, ended := map[int]time.Time{}, map[int]engine.FaxPace{}, map[int]time.Time{}
+	for _, p := range log.all() {
+		if p.Stage == engine.FaxTransferring && p.Page > p.PagesDone {
+			if _, seen := began[p.Page]; !seen {
+				began[p.Page] = p.Pace.Began
+			}
+			// The sizes come a moment after the fax began: the last word counts
+			planned[p.Page] = p.Pace
+		}
+		if _, seen := ended[p.PagesDone]; !seen {
+			ended[p.PagesDone] = p.At
+		}
+	}
+	for n := 1; n <= pages; n++ {
+		p, ok := planned[n]
+		if !ok || p.Page <= 0 {
+			t.Fatalf("page %d has no estimate:\n%s", n, log.trail())
+		}
+		took := ended[n].Sub(began[n])
+		t.Logf("page %d: estimated %.1f s, took %.1f s, left %.1f s at its start", n, p.Page.Seconds(), took.Seconds(), p.Left(began[n]).Seconds())
+		if p.Known != out {
+			t.Errorf("page %d: known %v, want %v", n, p.Known, out)
+		}
+		// A page received goes by the ones before it, so only a fax sent is held to it
+		if out && (took > 2*p.Page || p.Page > 2*took) {
+			t.Errorf("page %d: estimated %s, took %s", n, p.Page, took)
+		}
+	}
+}
+
+// pageBits are the sizes of pages, as the fax service counts them.
+func pageBits(pages []*document.Page) func() []engine.FaxPageBits {
+	var bits []engine.FaxPageBits
+	for _, p := range pages {
+		b := ccitt.PageBits(p.Bits, p.Width, p.Height)
+		bits = append(bits, engine.FaxPageBits{ECM: b.MMR, Plain: b.MH})
+	}
+	return func() []engine.FaxPageBits { return bits }
+}
+
 // liveFaxPages are the pages call.fax events named.
 func liveFaxPages(pbx *calls.PBX) []int {
 	var out []int
@@ -176,7 +223,7 @@ func sendPageByPage(t *testing.T, t38 bool) {
 		ExtensionID: "alice", Number: carriersim.National(to), File: "/var/lib/neopbx-fax/out.tif", BoxID: "box7", Pages: 3,
 		Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 23125101", Header: "NeoPBX call test", MaxDuration: 5 * time.Minute},
 		Done:     func(r engine.FaxResult) { results <- r },
-		Progress: log.add,
+		Progress: log.add, PageBits: pageBits(pages),
 	})
 	must(t, err)
 	r := waitResult(t, ctx, results)
@@ -184,6 +231,7 @@ func sendPageByPage(t *testing.T, t38 bool) {
 		t.Fatalf("result %+v", r)
 	}
 	checkProgress(t, log, true, 3, t38)
+	checkPace(t, log, true, 3)
 	if got := liveFaxPages(pbx); !slices.Equal(got, []int{1, 2, 3}) {
 		t.Fatalf("call.fax named pages %v", got)
 	}
@@ -202,6 +250,28 @@ func sendPageByPage(t *testing.T, t38 bool) {
 
 func TestAFaxGoesOutPageByPageOverT38(t *testing.T) { sendPageByPage(t, true) }
 func TestAFaxGoesOutPageByPageAsAudio(t *testing.T) { sendPageByPage(t, false) }
+
+// The top speed of the settings holds on the line, although the far end
+// could run faster: Asterisk itself does not hold a fax to it (docs/fax.md).
+func TestAFaxKeepsToTheTopSpeed(t *testing.T) {
+	t.Parallel()
+	results := make(chan engine.FaxResult, 1)
+	setup := faxSetup(false, results, nil)
+	pbx := calls.Start(t, setup)
+	ctx := faxContext(t)
+	_, tiff := progressPages(t, 1)
+	must(t, pbx.Asterisk.Put(ctx, sandbox.Upload{Dir: "/var/lib", Files: map[string][]byte{"neopbx-fax/out.tif": tiff}}))
+	_, err := pbx.Engine().SendFax(ctx, engine.FaxSendRequest{
+		ExtensionID: "alice", Number: carriersim.National(carriersim.AudioFaxNumber(4)), File: "/var/lib/neopbx-fax/out.tif", BoxID: "box7", Pages: 1,
+		Settings: engine.FaxSettings{ECM: true, MaxRate: 4800, StationID: "+49 30 23125101", MaxDuration: 5 * time.Minute},
+		Done:     func(r engine.FaxResult) { results <- r },
+	})
+	must(t, err)
+	if r := waitResult(t, ctx, results); !r.Success || r.RateBPS != 4800 {
+		t.Fatalf("result %+v", r)
+	}
+	pbx.AssertIdle(ctx)
+}
 
 func receivePageByPage(t *testing.T, t38 bool) {
 	t.Parallel()
@@ -231,6 +301,7 @@ func receivePageByPage(t *testing.T, t38 bool) {
 		t.Fatalf("result %+v", r)
 	}
 	checkProgress(t, log, false, 3, t38)
+	checkPace(t, log, false, 3)
 	if all := log.all(); all[0].BoxID != "box1" || all[0].Direction != engine.FaxIn || all[0].PageCount != 0 {
 		t.Fatalf("first progress %+v", all[0])
 	}

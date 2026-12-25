@@ -114,6 +114,8 @@
 		const off = onConsoleEvents((e) => {
 			if (e.type === 'fax.changed' && e.fax && typeof e.fax === 'object')
 				void store.changed(e.fax as FaxEvent);
+			// The socket was away (a lost line, a restart of the server): what changed meanwhile sent no message
+			else if (e.type === 'resync') void store.loadBoxes().then(() => store.load());
 		});
 		return () => {
 			off();

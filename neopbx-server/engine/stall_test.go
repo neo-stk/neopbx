@@ -88,7 +88,8 @@ func TestTheEngineKeepsServingCallsWhileARequestHangs(t *testing.T) {
 	}
 }
 
-func TestOriginateThatHangsCountsAsAFailedDevice(t *testing.T) {
+// A device whose dial hangs is dialled again and holds up no other one.
+func TestADialThatHangsLeavesTheOtherDeviceRinging(t *testing.T) {
 	h := newHarness(t, func(c *Config) { c.CommandTimeout = 50 * time.Millisecond })
 	alice := h.user("alice", "201", "Alice Example")
 	bob := h.user("bob", "202", "Bob Example")
@@ -102,8 +103,8 @@ func TestOriginateThatHangsCountsAsAFailedDevice(t *testing.T) {
 		t.Fatalf("caller does not talk to b2: %v", h.ast.Leftovers())
 	}
 	rec := h.call("c1")
-	if got := h.legResult(rec, "b1"); got.Result != LegUnavailable {
-		t.Errorf("b1's leg %+v, want unavailable", got)
+	if got := h.legResult(rec, "b1"); got.Result != LegAnsweredElsewhere {
+		t.Errorf("b1's leg %+v, want answered elsewhere", got)
 	}
 	a1.HangUp()
 	h.settle()

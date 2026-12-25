@@ -15,7 +15,8 @@ import {
 	matches,
 	nameOf,
 	numberKey,
-	share,
+	rowText,
+	startShare,
 	stateText,
 	type FaxProgress
 } from '../../../src/lib/fax/faxes.ts';
@@ -71,6 +72,7 @@ function progress(over: Partial<FaxProgress> & Pick<FaxProgress, 'phase'>): FaxP
 		attempts: 3,
 		reason: '',
 		pagesDone: 0,
+		pace: null,
 		...over
 	};
 }
@@ -123,7 +125,7 @@ describe('the fax tab', () => {
 					next_attempt_at: '2026-12-11T13:05:00.000Z'
 				})
 			)
-		).toMatch(/^The line was busy\. Trying again at .+ \(2 of 3\)$/);
+		).toMatch(/^Busy, trying again at .+ \(2 of 3\)$/);
 		expect(stateText(fax({ direction: 'out', status: 'failed', error: 'no_answer' }))).toBe(
 			`Not sent. ${en.fax.error.no_answer}`
 		);
@@ -151,19 +153,26 @@ describe('the fax tab', () => {
 				out,
 				progress({ phase: 'retry', reason: 'busy', retryAt: '2026-12-11T13:05:00.000Z', attempt: 2 })
 			)
-		).toMatch(/^The line was busy\. Trying again at .+ \(2 of 3\)$/);
+		).toMatch(/^Busy, trying again at .+ \(2 of 3\)$/);
 		expect(stateText(out, progress({ phase: 'retry', reason: 'something_new', attempt: 2 }))).toMatch(
-			/^The fax failed\. Trying again/
+			/^Failed, trying again at/
 		);
 		expect(stateText(out, progress({ phase: 'failed', reason: 'busy' }))).toBe(
 			`Not sent. ${en.fax.error.busy}`
 		);
 		expect(stateText(out, progress({ phase: 'done' }))).toBe('');
-		expect(share(out, progress({ phase: 'pages', page: 3, pages: 7 }))).toBeCloseTo(2.5 / 7);
-		expect(share(out, progress({ phase: 'dialling' }))).toBe(0);
-		expect(share(out, progress({ phase: 'retry' }))).toBeNull();
-		expect(share(out, progress({ phase: 'done' }))).toBeNull();
-		expect(share(out)).toBeNull();
+		expect(startShare(out, progress({ phase: 'pages', page: 3, pages: 7 }))).toBe(0);
+		expect(startShare(out, progress({ phase: 'dialling' }))).toBe(0);
+		expect(startShare(out, progress({ phase: 'retry' }))).toBeNull();
+		expect(startShare(out, progress({ phase: 'done' }))).toBeNull();
+		expect(startShare(out)).toBeNull();
+		// The list names the time left in place of the speed, once it is known
+		const pace = { page: 3, pagesDone: 2, elapsedMs: 0, estimateMs: 40_000, leftMs: 200_000, at: 0 };
+		const going = progress({ phase: 'pages', page: 3, pages: 7, rateBps: 14400, pace });
+		expect(rowText(out, going, 0)).toBe('Sending page 3 of 7, about 3 minutes left');
+		expect(rowText(out, { ...going, pace: { ...pace, leftMs: 0 } }, 0)).toBe(
+			'Sending page 3 of 7, 14.4 kbit/s'
+		);
 		expect(isLive(out, progress({ phase: 'done' }))).toBe(false);
 	});
 });

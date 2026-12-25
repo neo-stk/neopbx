@@ -25,7 +25,7 @@ func TestTheAsteriskBuildIsReadFromItsVersion(t *testing.T) {
 		version string
 		want    AsteriskBuild
 	}{
-		{patchedVersion, AsteriskBuild{Read: true, Level: 10, Ref: "24.0.0-b8bd3c992d89", User: "neopbx level 10 24.0.0-b8bd3c992d89"}},
+		{patchedVersion, AsteriskBuild{Read: true, Level: 13, Ref: "24.0.0-b8bd3c992d89", User: "neopbx level 13 24.0.0-b8bd3c992d89"}},
 		{stockVersion, AsteriskBuild{Read: true, User: "neopbx"}},
 		{"Asterisk 24.0.0 built by root @ build-host on a x86_64 running Linux on 2025-10-01 10:00:00 UTC", AsteriskBuild{Read: true, User: "root"}},
 		{"Asterisk 24.0.0 built by neopbx level x y @ h on a x86_64", AsteriskBuild{Read: true, User: "neopbx level x y"}},

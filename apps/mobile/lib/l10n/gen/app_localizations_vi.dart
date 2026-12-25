@@ -200,9 +200,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callEndUnavailable => 'Không liên lạc được với ai.';
 
   @override
-  String get callErrorDeviceDisabled => 'Điện thoại web của bạn đang tắt. Hãy nhờ quản trị viên bật lên.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Bạn đã dùng số thiết bị tối đa được phép. Hãy gỡ một thiết bị trong Thiết bị của bạn ở phần cài đặt.';
 
@@ -1877,6 +1874,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopLinkTitle => 'Gọi từ liên kết điện thoại';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX không ghi nhật ký vì không thể đặt thư mục này thành riêng tư. Hãy xóa thư mục rồi khởi động lại NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX không ghi nhật ký vì không thể ghi vào thư mục này. Hãy kiểm tra dung lượng đĩa còn trống rồi khởi động lại NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX cần micrô để gọi và nhận cuộc gọi. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi quay lại.';
 
@@ -1917,6 +1922,16 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get desktopPhoneLinks => 'Mở liên kết điện thoại bằng NeoPBX';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return 'Không đọc được chính sách trên máy tính này: $reason. Máy in fax và khởi động khi đăng nhập vẫn tắt cho đến khi đọc được.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Không đọc được chính sách trên máy tính này: $reason. Những gì nó đặt lần trước vẫn được áp dụng.';
+  }
 
   @override
   String get desktopPolicyNote => 'Quản trị viên của bạn đã đặt một số cài đặt này cho máy tính này.';
@@ -2391,6 +2406,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Máy chủ đã khởi động lại trong lúc gửi fax này nên fax có thể đã đến người nhận. Hãy hỏi họ trước khi gửi lại.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Các máy fax không thống nhất được cách gửi.';
 
   @override
@@ -2478,6 +2497,20 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get faxFrom => 'Từ';
+
+  @override
+  String get faxLeftMinute => 'còn khoảng 1 phút';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'còn khoảng $count phút';
+  }
+
+  @override
+  String get faxLeftSeconds => 'còn vài giây';
+
+  @override
+  String get faxLeftUnderMinute => 'còn chưa đến một phút';
 
   @override
   String get faxLoadFailed => 'Không tải được fax.';
@@ -2679,6 +2712,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Đang gửi trang $page/$pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Đang chờ gửi';
 
   @override
@@ -2790,6 +2828,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get faxShare => 'Chia sẻ PDF';
+
+  @override
+  String get faxStageDone => 'Xong';
 
   @override
   String get faxStatusCancelled => 'Đã hủy';
@@ -3169,6 +3210,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get password => 'Mật khẩu';
 
   @override
+  String get phoneDeviceDisabled => 'Thiết bị này đang tắt chức năng gọi. Hãy nhờ quản trị viên bật lên.';
+
+  @override
+  String get phoneDeviceRemoved => 'Thiết bị này đã bị xóa. Hãy kết nối lại để thực hiện và nhận cuộc gọi tại đây.';
+
+  @override
+  String get phoneNoCalls => 'Hiện không thể gọi trên thiết bị này.';
+
+  @override
+  String get phoneReplaced => 'Điện thoại đã được mở trong một bản khác của ứng dụng này.';
+
+  @override
+  String get phoneServerRefused => 'Máy chủ không chấp nhận thiết bị này.';
+
+  @override
   String get phoneSetupCopy => 'Sao chép liên kết';
 
   @override
@@ -3194,6 +3250,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Thiết lập ứng dụng trên điện thoại';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Ứng dụng không đọc được thông tin đăng nhập đã lưu. Hãy mở khóa chuỗi khóa hoặc đăng nhập lại.';
 
   @override
   String get pushCheckBattery => 'Tiết kiệm pin có thể khiến cuộc gọi không đổ chuông khi NeoPBX chạy nền.';

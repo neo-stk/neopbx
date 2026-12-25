@@ -5,6 +5,9 @@ import '../../../core/platform/desktop_window.dart';
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../dialpad/number_format.dart';
+import '../../fax/fax_models.dart';
+import '../../fax/fax_progress.dart';
+import '../../fax/fax_widgets.dart';
 
 typedef PopupMessage = Map<String, Object?>;
 
@@ -63,6 +66,27 @@ class _FaxPopupState extends State<_FaxPopup> {
   String? _box;
   int? _shown;
 
+  /// The fax once it was sent from here (fax_sent_view.dart), read once per
+  /// message: its page moves on from the moment it came.
+  FaxItem? _sent;
+
+  @override
+  void initState() {
+    super.initState();
+    _readSent();
+  }
+
+  @override
+  void didUpdateWidget(_FaxPopup old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.data, widget.data)) _readSent();
+  }
+
+  void _readSent() => _sent = switch (widget.data['sent']) {
+    final Map<Object?, Object?> fax => FaxItem.fromJson(fax.cast<String, Object?>()),
+    _ => null,
+  };
+
   @override
   void dispose() {
     _to.dispose();
@@ -111,6 +135,94 @@ class _FaxPopupState extends State<_FaxPopup> {
     );
   }
 
+  /// The first page as a picture, with the edge of its paper.
+  Widget _paper(BuildContext context) => Expanded(
+    child: Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s5, NeoSpace.s4, NeoSpace.s5, 0),
+      child: Center(
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: widget.data['image'] == null ? null : Border.all(color: context.neo.line, width: 0),
+          ),
+          child: _preview(context),
+        ),
+      ),
+    ),
+  );
+
+  /// After Send: who it goes to, where it stands and what can be done.
+  Widget _progress(BuildContext context, FaxItem fax) {
+    final l10n = context.l10n;
+    final colors = context.neo;
+    final busy = widget.data['busy'] == true;
+    final error = widget.data['error'] as String?;
+    final name = faxPartyName(l10n, fax);
+    return Column(
+      key: const ValueKey('fax-popup-sent'),
+      children: [
+        _paper(context),
+        Padding(
+          padding: const EdgeInsets.all(NeoSpace.s5),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: NeoText.rowTitle.copyWith(color: colors.ink),
+              ),
+              const SizedBox(height: NeoSpace.s2),
+              if (fax.stage == FaxStage.done)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(l10n.faxNotifySent(name), style: NeoText.body.copyWith(color: colors.ink)),
+                )
+              else
+                FaxProgressLine(fax: fax, large: true),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: NeoSpace.s2),
+                  child: Text(error, style: NeoText.body.copyWith(color: colors.red)),
+                ),
+              const SizedBox(height: NeoSpace.s4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: NeoButton(
+                      key: const ValueKey('fax-popup-close'),
+                      label: MaterialLocalizations.of(context).closeButtonLabel,
+                      onPressed: () => _act('close'),
+                    ),
+                  ),
+                  if (fax.cancellable)
+                    Flexible(
+                      child: NeoButton(
+                        key: const ValueKey('fax-popup-stop'),
+                        label: l10n.faxStop,
+                        onPressed: busy ? null : () => _act('stop'),
+                      ),
+                    )
+                  else if (fax.retryable)
+                    Flexible(
+                      child: NeoButton(
+                        key: const ValueKey('fax-popup-again'),
+                        label: l10n.faxSendAgain,
+                        kind: NeoButtonKind.primary,
+                        onPressed: busy ? null : () => _act('again'),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _boxLabel(List<Object?> box, NeoColors colors) => Text.rich(
     TextSpan(
       text: box[1] as String,
@@ -148,7 +260,9 @@ class _FaxPopupState extends State<_FaxPopup> {
       child: Scaffold(
         key: const ValueKey('fax-popup'),
         backgroundColor: colors.bg,
-        body: data['refused'] == true
+        body: _sent != null
+            ? _progress(context, _sent!)
+            : data['refused'] == true
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(NeoSpace.s5),
@@ -169,20 +283,7 @@ class _FaxPopupState extends State<_FaxPopup> {
                 child: LayoutBuilder(
                   builder: (context, bounds) => Column(
                     children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s5, NeoSpace.s4, NeoSpace.s5, 0),
-                          child: Center(
-                            child: DecoratedBox(
-                              position: DecorationPosition.foreground,
-                              decoration: BoxDecoration(
-                                border: data['image'] == null ? null : Border.all(color: colors.line, width: 0),
-                              ),
-                              child: _preview(context),
-                            ),
-                          ),
-                        ),
-                      ),
+                      _paper(context),
                       ConstrainedBox(
                         constraints: BoxConstraints(maxHeight: bounds.maxHeight * .82),
                         child: SingleChildScrollView(

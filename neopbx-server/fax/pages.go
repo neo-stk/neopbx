@@ -258,7 +258,13 @@ func (s *Service) SetRasterizer(r document.Rasterizer) { s.o.Rasterizer = r }
 // ErrPDFUnsupported. Looking at a page does not mark the fax read. holder
 // is the account that asks, with any session or token: each draws one page at a
 // time, so the server's few turns are shared fairly.
+//
+// A fax that is still coming in has pictures of the pages that are over
+// (arrivedPage); one asked for a moment too early answers ErrPagesBusy.
 func (s *Service) PagePicture(ctx context.Context, f Fax, n, width int, holder string) ([]byte, error) {
+	if f.Direction == DirectionIn && f.Status == StatusReceiving {
+		return s.arrivedPicture(ctx, s.Overlay(f), n, width, holder)
+	}
 	if n < 1 || n > f.Pages || n > maxPicturePage || !f.HasDocument || f.file == "" {
 		return nil, ErrNoDocument
 	}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -17,12 +18,13 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/dbupdate"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 )
 
 func init() {
 	subcommands["update"] = subcommand{
-		usage: "update check|install [VERSION]|status   look for a signed release, install it (docs/updates.md)",
+		usage: "update check|install [VERSION]|status|room   look for a signed release, install it (docs/updates.md)",
 		run:   runUpdate,
 	}
 }
@@ -39,7 +41,7 @@ var updateSource = func(cfg *config.Config) updater.Source {
 // the new version, putting the old binary back when it does not answer.
 func runUpdate(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: neopbx-server update check|install [--request] [--systemd-unit NAME] [VERSION]|status")
+		fmt.Fprintln(stderr, "usage: neopbx-server update check|install [--request] [--systemd-unit NAME] [VERSION]|status|room")
 		return exitUsage
 	}
 	cfg, err := config.Load(os.Getenv, nil)
@@ -67,6 +69,21 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stdout, line)
 		}
 		return exitOK
+	case "migrations":
+		// Of a kept database, for install/neopbx.sh: nothing is written
+		if len(args) != 2 {
+			fmt.Fprintln(stderr, "usage: neopbx-server update migrations FILE")
+			return exitUsage
+		}
+		n, err := dbupdate.MigrationsOf(ctx, args[1])
+		if err != nil {
+			fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+			return exitFailed
+		}
+		fmt.Fprintln(stdout, n)
+		return exitOK
+	case "room":
+		return updateRoom(cfg, stdout, stderr)
 	case "check":
 		rel, err := src.Newest(ctx, cfg.UpdateChannel, version())
 		if err != nil {
@@ -129,7 +146,18 @@ func runUpdateInstall(ctx context.Context, cfg *config.Config, src updater.Sourc
 		}
 		want, manager = req.Version, req.Action == updater.ActionManager
 	}
-	a := updater.Apply{Source: src, DataDir: cfg.DataDir, Binary: exe, Version: version(),
+	if *unit != "" {
+		release, err := lockManager()
+		if err != nil {
+			fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+			if !manager {
+				_ = updater.WriteResult(cfg.DataDir, updater.Result{From: version(), To: want, Outcome: updater.OutcomeFailed, At: time.Now().UTC(), Error: err.Error()})
+			}
+			return exitFailed
+		}
+		defer release()
+	}
+	a := updater.Apply{Source: src, DataDir: cfg.DataDir, Database: copiedDatabase(cfg), Binary: exe, Version: version(),
 		GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
 		Logf: func(format string, v ...any) { fmt.Fprintf(stdout, format+"\n", v...) }}
 	if manager {
@@ -146,6 +174,9 @@ func runUpdateInstall(ctx context.Context, cfg *config.Config, src updater.Sourc
 	}
 	if *unit != "" {
 		a.Restart = func(ctx context.Context) error {
+			// A new version that failed again and again may have used up the
+			// starts systemd allows; the version before must start all the same
+			_ = exec.CommandContext(ctx, "systemctl", "reset-failed", *unit).Run()
 			return exec.CommandContext(ctx, "systemctl", "restart", *unit).Run()
 		}
 		a.Running = func(ctx context.Context) string { return runningVersion(ctx, cfg) }
@@ -173,12 +204,19 @@ func runningVersion(ctx context.Context, cfg *config.Config) string {
 	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
 		host = "127.0.0.1"
 	}
+	return healthVersion(ctx, net.JoinHostPort(host, strconv.Itoa(cfg.Port)), nil)
+}
+
+// healthVersion is the version a healthy server at address answers with,
+// "" for none.
+func healthVersion(ctx context.Context, address string, header http.Header) string {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort(host, strconv.Itoa(cfg.Port))+"/api/health", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+address+"/api/health", nil)
 	if err != nil {
 		return ""
 	}
+	maps.Copy(req.Header, header)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return ""
@@ -193,4 +231,36 @@ func runningVersion(ctx context.Context, cfg *config.Config) string {
 		return ""
 	}
 	return body.Data.Version
+}
+
+// copiedDatabase is the SQLite database this server copies at an update, ""
+// when it copies none.
+func copiedDatabase(cfg *config.Config) string {
+	if !copiesDatabase(updater.ResolveKind(cfg.InstallKind, updater.InContainer)) {
+		return ""
+	}
+	return sqliteFile(cfg)
+}
+
+// updateRoom is "update room": who copies the database at an update to this
+// binary and whether the disk has room for it. install/neopbx.sh asks the
+// new binary before it stops the server; one that does not know the command
+// makes no copy.
+func updateRoom(cfg *config.Config, stdout, stderr io.Writer) int {
+	db := copiedDatabase(cfg)
+	if db == "" {
+		who := "manager"
+		if cfg.Database.Postgres {
+			who = "none"
+		}
+		fmt.Fprintln(stdout, "copy="+who)
+		return exitOK
+	}
+	room, err := updater.DatabaseRoom(db, cfg.DataDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: the free disk space: %v\n", err)
+		return exitFailed
+	}
+	fmt.Fprintf(stdout, "copy=server\nneed=%d\nfree=%d\n", room.NeedBytes, room.FreeBytes)
+	return exitOK
 }
