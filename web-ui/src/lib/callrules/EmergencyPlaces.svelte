@@ -187,10 +187,9 @@
 {#snippet addressCell(p: EmergencyPlace)}{#if where(p.location)}{where(p.location)}{:else}<Empty
 			word={t('callrules.place_address_none')}
 		/>{/if}{/snippet}
-{#snippet toldCell(p: EmergencyPlace)}{#if p.people.length + p.addresses.length}{formatWords([
-			...p.people.map(label),
-			...p.addresses
-		])}{:else}<Empty word={t('hotdesk.nobody')} />{/if}{/snippet}
+{#snippet toldCell(p: EmergencyPlace)}{#if p.people.length + p.addresses.length}<span class="told"
+			>{formatWords([...p.people.map(label), ...p.addresses])}</span
+		>{:else}<Empty word={t('hotdesk.nobody')} />{/if}{/snippet}
 {#snippet editCell(p: EmergencyPlace)}<Button
 		size="sm"
 		variant="ghost"
@@ -267,7 +266,9 @@
 				emptyText={t('callrules.place_address_none')}
 			/>
 		{/if}
-		<Button icon="add" onclick={() => editPhone('new')}>{t('callrules.place_phone_add')}</Button>
+		<div class="add">
+			<Button icon="add" onclick={() => editPhone('new')}>{t('callrules.place_phone_add')}</Button>
+		</div>
 	</section>
 {/if}
 
@@ -284,18 +285,20 @@
 				emptyText={t('hotdesk.nobody')}
 				pickLabel={t('ring_groups.member_pick')}
 			/>
-			<Field
-				label={t('callrules.place_mails')}
-				hint={t('callrules.place_mails_hint')}
-				error={place.errors.mails}
-			>
-				{#snippet children(f)}<Textarea
-						{...f}
-						rows={2}
-						placeholder={t('caller.fax.forward_placeholder')}
-						bind:value={place.values.mails}
-					/>{/snippet}
-			</Field>
+			<div class="mails">
+				<Field
+					label={t('callrules.place_mails')}
+					hint={t('callrules.place_mails_hint')}
+					error={place.errors.mails}
+				>
+					{#snippet children(f)}<Textarea
+							{...f}
+							rows={2}
+							placeholder={t('caller.fax.forward_placeholder')}
+							bind:value={place.values.mails}
+						/>{/snippet}
+				</Field>
+			</div>
 			<FormStatus message={place.status.state === 'error' ? place.status.message : ''} tone="error" />
 		</form>
 		{#snippet footer()}
@@ -369,9 +372,20 @@
 		margin: var(--space-5) 0 var(--space-2);
 		font-size: var(--text-md, 15px);
 	}
+	/* A long mail address breaks, so the row's button stays in reach on a phone */
+	.told {
+		overflow-wrap: anywhere;
+	}
+	.add {
+		display: flex;
+		margin-block-start: var(--space-3);
+	}
+	.mails {
+		margin-block-start: var(--space-4);
+	}
 	.address {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+		grid-template-columns: auto minmax(0, 1fr);
 		column-gap: var(--space-3);
 	}
 </style>

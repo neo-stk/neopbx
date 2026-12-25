@@ -99,6 +99,7 @@ reports another user and counts as level 0, as does a version that names no buil
 | 11 | A line's host names lead to the addresses the server looked up and checked, written in `neopbx_names.conf` and answered by `res_neopbx_names` without a name server, so calls on a line by name keep working while DNS is away and a line never follows its provider's NAPTR records (#2991, #2998, [asterisk-config.md](asterisk-config.md)); on an older build Asterisk resolves a line's names itself |
 | 12 | The file of a mixed recording keeps its time while somebody presses a key: it holds silence meanwhile (`recorder-time.patch`, #2996, [recording.md](recording.md#the-time-of-a-mixed-file)); on an older build the file is shorter by the length of each key, and the server cuts it earlier |
 | 13 | A call of the web caller goes on while media arrives on any of its streams (`rtp-timeout-any-stream.patch`, #3016, [web-caller.md](web-caller.md)); on an older build it ends after 45 seconds without a picture on its video line, also while both sides hear each other |
+| 14 | An emergency call can carry the caller's address, floor and room to the provider (`res_geolocation`, `res_pjsip_geolocation`), and the server sees whether the provider answered anything at all (`func_hangupcause`, #2696); on an older build emergency calls go out without the place |
 
 ## The steps of the build
 
@@ -443,6 +444,12 @@ SIP, media, ARI and a small dialplan, and nothing that NeoPBX builds itself.
 | `res_pjsip_dialog_info_body_generator`, `res_pjsip_pidf_body_generator`, `res_pjsip_xpidf_body_generator`, `res_pjsip_pidf_digium_body_supplement`, `res_pjsip_pidf_eyebeam_body_supplement` | The BLF and presence formats desk phones ask for (dialog-info, PIDF, XPIDF). |
 | `res_pjsip_mwi`, `res_pjsip_mwi_body_generator`, `res_mwi_external` | Message waiting lamps. NeoPBX's voicemail sets the counts through ARI mailboxes, which need `res_mwi_external`. |
 
+### The caller's place
+
+| Modules | Why |
+|---|---|
+| `res_geolocation`, `res_pjsip_geolocation` | The caller's address with an emergency call. They load only while a line sends it ([asterisk-config.md](asterisk-config.md#a-line-that-sends-the-callers-place)). |
+
 ### Media
 
 | Modules | Why |
@@ -504,6 +511,7 @@ Asterisk's GPL-2.0.
 | `app_dial`, `app_playback`, `app_stack`, `app_verbose` | The failsafe: dial the emergency trunk or the fallback, play a notice, Gosub for pre-dial handlers that set headers, log that the failsafe ran. Hangup, NoOp, Goto, GotoIf, Set, Answer, Busy and Congestion are built into the core. |
 | `func_callerid`, `func_channel`, `func_strings`, `func_logic` | CALLERID, CHANNEL, string functions, IF. |
 | `func_global` | GLOBAL, with which the failsafe notes when an emergency call went out ([engine.md](engine.md#a-line-that-is-gone)). |
+| `func_hangupcause` | HANGUPCAUSE_KEYS, with which the server sees whether anything came back from a line that got an emergency call with a place. |
 | `func_pjsip_aor`, `func_pjsip_contact`, `func_pjsip_endpoint` | PJSIP_AOR, PJSIP_CONTACT, PJSIP_ENDPOINT. `PJSIP_DIAL_CONTACTS` comes with `chan_pjsip`, `PJSIP_HEADER` with `res_pjsip_header_funcs`. |
 | `func_devstate`, `func_presencestate` | Custom device and presence states as hint sources for BLF and presence. |
 | `func_talkdetect`, `func_volume` | Talk detection events through ARI; volume for listen and whisper. |

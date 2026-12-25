@@ -691,6 +691,54 @@ department's own trunk works without a server trunk. The dialled forms with a pr
 number itself. Trunks the server does not offer (TLS without a certificate) and trunks that are off
 are left out before the order is made.
 
+#### Where the call comes from, and who is told
+
+The Emergency calls page keeps a place for the main office and for each site: an address with floor
+and room, people and mail addresses (`GET /api/emergency/places`, `PUT /api/emergency/places/{id}`,
+`neopbx emergency set-place`). When a phone there dials an emergency number, the people are called
+and get a message in the app, and the addresses get a mail. Each says who called, from which
+extension and phone, the number they dialled, when, the place, and the number to call back. The call
+plays a short announcement; the rest is in the message. Several emergency calls from one place use
+one group chat.
+
+- The notice starts as the call begins and runs beside it (package `onsite`). The call never waits
+  for it, and a notice that fails changes nothing about the call.
+- One emergency call gives one notice, however many lines it tries, also when the caller hangs up
+  at once.
+- Help lines such as 988 give no notice, and no place goes out with them.
+
+A single phone can have a place of its own (`PUT /api/emergency/phones/{id}`,
+`neopbx emergency set-phone`): a floor or a room refines its site's address, a street address takes
+its place. An app or a web caller goes where its person goes, so without an address of its own it
+sends none, and the notice says that the place is not known. A site without an address sends none
+either; the main office's would be the wrong one.
+
+A line sends the place with an emergency call when **Send the place with emergency calls** is on
+(`emergency_location`), which it is not at first, because not every provider takes it. The address
+goes into the INVITE as a civic address in PIDF-LO, with the headers Geolocation and
+Geolocation-Routing ([RFC 6442](https://www.rfc-editor.org/rfc/rfc6442),
+[RFC 5139](https://www.rfc-editor.org/rfc/rfc5139)), through an endpoint of its own
+([asterisk-config.md](asterisk-config.md#a-line-that-sends-the-callers-place)). Such a call does not
+fit into one UDP packet, and many networks drop the parts, so only a line over TCP or TLS can have
+the setting, and one that goes back to UDP loses it.
+
+The place never costs the call its way out:
+
+- a line that refuses the call with the place, fails on it (400, 406, 415, 420, 488, 5xx) or has no
+  such endpoint gets it again at once without the place;
+- so does a line from which nothing comes back within four seconds, not even 100 Trying. A line that
+  answered anything keeps the call for its whole time;
+- both attempts share the line's one ring time, so the next line is reached no later than without a
+  place;
+- busy goes to the next line, as always.
+
+While the server is down, the failsafe places the emergency call without the place, since nobody
+could tell whether the line takes it, and nobody is told.
+
+The address stands in no log and no webhook. The audit log says only that there is one
+(`with_location`), and Asterisk's log leaves out a location somebody outside sends with a call.
+Only who may change the server's lines reads the places: one may be somebody's home.
+
 `POST /api/emergency/dry-run` shows where an emergency call would go without dialling; each trunk
 says whether it can carry the caller ID (`carries_caller_id`) and whether it is another company's
 trunk tried as a last resort (`last_resort`), and `caller_id_warning` is true when the first trunk
@@ -997,6 +1045,7 @@ as "Why it went there".
 | Outbound rules | `/api/outbound-rules`, `/api/outbound-rules/{id}`, `/api/outbound-rules/order`, `/api/outbound-rules/dry-run` | route.view, route.edit |
 | Blocked numbers, refused ranges | `/api/blocked-numbers`, `/api/refused-ranges` | route.view, route.edit |
 | Emergency | `/api/emergency`, `/api/emergency/departments/{id}`, `/api/emergency/dry-run` | route.view, route.edit, trunk.edit |
+| Where phones are, who is told | `/api/emergency/places`, `/api/emergency/places/{id}`, `/api/emergency/phones/{id}` | trunk.edit (system) |
 | Emergency numbers | `/api/emergency/numbers` | any signed-in person |
 | Settings | `/api/calling/settings`, `/api/calling/countries` | server.config |
 | Destinations | `/api/destinations` | any of number.view, route.view, trunk.view, extension.view |
