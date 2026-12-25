@@ -1541,6 +1541,7 @@
       "open": "Deschideți NeoPBX într-un browser:",
       "password_ask": "Numele de utilizator al contului care primește o parolă nouă. Sesiunile lui se încheie.",
       "password_done": "Parola nouă a lui {user}:\n\n    {password}\n\nConectați-vă cu ea și schimbați-o imediat. Este afișată doar aici.",
+      "password_here_ask": "{user} se conectează printr-un furnizor sau prin director. Acest proprietar să se conecteze de acum cu o parolă aici? Se încheie și cheile de acces, tokenurile API și conectările din aplicații.",
       "password_title": "Parolă nouă",
       "press_enter": "Apăsați Enter pentru meniu.",
       "restart_ask": "Reporniți acum? Apelurile în curs se încheie.",

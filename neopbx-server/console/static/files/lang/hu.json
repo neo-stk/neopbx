@@ -1541,6 +1541,7 @@
       "open": "Nyissa meg a NeoPBX-et böngészőben:",
       "password_ask": "Annak a fióknak a felhasználóneve, amely új jelszót kap. A munkamenetei véget érnek.",
       "password_done": "{user} új jelszava:\n\n    {password}\n\nJelentkezzen be vele, és azonnal változtassa meg. Csak itt jelenik meg.",
+      "password_here_ask": "{user} szolgáltatón vagy a címtáron keresztül jelentkezik be. Mostantól itt, jelszóval jelentkezzen be ez a tulajdonos? A jelkulcsok, az API-tokenek és az alkalmazások bejelentkezései is véget érnek.",
       "password_title": "Új jelszó",
       "press_enter": "Nyomja meg az Entert a menühöz.",
       "restart_ask": "Újraindítja most? A folyamatban lévő hívások véget érnek.",

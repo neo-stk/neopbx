@@ -328,10 +328,12 @@ func EndAccess(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id in
 
 // Ended counts what EndCredentials ended.
 type Ended struct {
-	Sessions     int64
-	AppSessions  int64
-	Tokens       int64
-	Passkeys     int64
+	Sessions    int64
+	AppSessions int64
+	Tokens      int64
+	Passkeys    int64
+	// Invitations are the open app invitations.
+	Invitations  int64
 	SecondFactor bool
 	// VoicemailPIN and HotDeskPIN say whether the extension's voicemail
 	// PIN and its PIN for shared phones were reset.
@@ -412,8 +414,10 @@ func EndCredentials(ctx context.Context, tx *store.Tx, proof signinproof.Proof, 
 
 // EndWaysIn is the part of EndCredentials for an account that stays the same
 // person's: its sessions, passkeys, API tokens, open links and invitations
-// end, and the provider's refresh token goes. The password, the second
-// factor, the extension's PINs and the picture stay.
+// end, and the provider's refresh token goes. The password, the
+// extension's PINs and the picture stay, and so does accounts.second_factor:
+// the caller brings it in line with the passkeys that went
+// (authn.SyncSecondFactor, which this package cannot import).
 func EndWaysIn(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) (Ended, error) {
 	var e Ended
 	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
@@ -445,10 +449,11 @@ func EndWaysIn(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id in
 	if e.Passkeys, err = count(`DELETE FROM passkeys WHERE account_id = ?`); err != nil {
 		return e, err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE app_invitations SET state = 'withdrawn', ended_at = ? WHERE account_id = ? AND state = 'open'`,
+	if res, err = tx.Exec(ctx, `UPDATE app_invitations SET state = 'withdrawn', ended_at = ? WHERE account_id = ? AND state = 'open'`,
 		store.TimeValue(now), id); err != nil {
 		return e, err
 	}
+	e.Invitations, _ = res.RowsAffected()
 	for _, query := range []string{
 		`DELETE FROM password_links WHERE account_id = ?`,
 		`DELETE FROM email_confirmations WHERE account_id = ?`,

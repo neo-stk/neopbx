@@ -303,15 +303,23 @@ cmd_timezone() {
 
 # ---- A new password ----
 
-# cmd_new_password USER: a random password for USER through the server's
-# own command, which also ends the account's sessions. It is printed once,
-# here, and goes into no file and no log.
+# cmd_new_password USER [--sign-in-here]: a random password for USER through
+# the server's own command, which also ends the account's sessions. It is
+# printed once, here, and goes into no file and no log. Exit 4: USER is an
+# owner who signs in through a provider or the directory, and the option
+# makes them sign in with the password here.
 cmd_new_password() {
-	local user=${1:-} pw
+	local user=${1:-} here=${2:-} pw said status=0
 	[[ $user =~ ^[A-Za-z0-9._@-]{1,128}$ ]] || refuse error_user "{value} is no user name." value="$user"
 	pw=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
-	printf '%s\n' "$pw" | /usr/local/bin/neopbx local reset-password "$user" --password-stdin >/dev/null ||
-		refuse error_password "The server did not set a new password for {user}." user="$user"
+	[ -z "$here" ] || [ "$here" = --sign-in-here ] || usage
+	said=$(printf '%s\n' "$pw" | "$TEXTS_CLI" local reset-password "$user" --password-stdin ${here:+"$here"} 2>&1 >/dev/null) || status=$?
+	[ "$status" -ne 4 ] || exit 4
+	if [ "$status" -ne 0 ]; then
+		# The command's last line says why
+		load_texts
+		die "$(t error_password "The server did not set a new password for {user}." user="$user")"$'\n'"${said##*$'\n'}"
+	fi
 	printf '%s\n' "$pw"
 }
 

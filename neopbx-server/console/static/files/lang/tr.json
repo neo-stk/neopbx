@@ -1541,6 +1541,7 @@
       "open": "NeoPBX'i bir tarayıcıda açın:",
       "password_ask": "Yeni parola alacak hesabın kullanıcı adı. Oturumları sona erer.",
       "password_done": "{user} için yeni parola:\n\n    {password}\n\nBununla oturum açın ve hemen değiştirin. Yalnızca burada gösterilir.",
+      "password_here_ask": "{user} bir sağlayıcı veya dizin üzerinden oturum açıyor. Bu sahip bundan sonra burada parolayla oturum açsın mı? Geçiş anahtarları, API belirteçleri ve uygulama oturumları da sona erer.",
       "password_title": "Yeni parola",
       "press_enter": "Menü için Enter'a basın.",
       "restart_ask": "Şimdi yeniden başlatılsın mı? Süren aramalar sona erer.",

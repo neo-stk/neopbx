@@ -1541,6 +1541,7 @@
       "open": "Åbn NeoPBX i en browser:",
       "password_ask": "Brugernavnet på kontoen, der får en ny adgangskode. Dens sessioner slutter.",
       "password_done": "Den nye adgangskode til {user}:\n\n    {password}\n\nLog ind med den, og skift den med det samme. Den vises kun her.",
+      "password_here_ask": "{user} logger ind via en udbyder eller kataloget. Skal denne ejer fra nu af logge ind med en adgangskode her? Adgangsnøgler, API-tokens og logins i apps slutter også.",
       "password_title": "Ny adgangskode",
       "press_enter": "Tryk på Enter for menuen.",
       "restart_ask": "Genstart nu? Igangværende opkald slutter.",

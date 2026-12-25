@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -22,21 +23,23 @@ import (
 func TestResetPasswordLetsAnOwnerOfAProviderSignInHere(t *testing.T) {
 	for _, dialect := range []string{"sqlite", "postgres"} {
 		for _, source := range []string{authn.SourceOIDC, authn.SourceLDAP} {
-			t.Run(dialect+" "+source, func(t *testing.T) {
-				isolate(t)
-				if dialect == "postgres" {
-					if os.Getenv(storetest.PostgresEnv) == "" {
-						t.Skipf("%s is not set", storetest.PostgresEnv)
+			for _, factor := range []string{auth.MethodTOTP, auth.MethodPasskey} {
+				t.Run(dialect+" "+source+" "+factor, func(t *testing.T) {
+					isolate(t)
+					if dialect == "postgres" {
+						if os.Getenv(storetest.PostgresEnv) == "" {
+							t.Skipf("%s is not set", storetest.PostgresEnv)
+						}
+						t.Setenv("NEOPBX_DATABASE_URL", migratedPostgres(t))
 					}
-					t.Setenv("NEOPBX_DATABASE_URL", migratedPostgres(t))
-				}
-				signInHere(t, source)
-			})
+					signInHere(t, source, factor)
+				})
+			}
 		}
 	}
 }
 
-func signInHere(t *testing.T, source string) {
+func signInHere(t *testing.T, source, factor string) {
 	db := account(t)
 	ctx := context.Background()
 	now := time.Now()
@@ -61,6 +64,15 @@ func signInHere(t *testing.T, source string) {
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET identity_source = ?, identity_provider_id = ?, external_id = ?, directory_entry_id = ?,
 			password_hash = '', email = ?, email_confirmed = 1, provider_signed_in_at = ?, provider_sign_in_due = ? WHERE id = ?`,
 			source, provider, person.ExternalID, person.EntryID, person.Email, store.TimeValue(now), store.TimeValue(now), a.ID); err != nil {
+			return err
+		}
+		if factor == auth.MethodPasskey {
+			if _, err := tx.Exec(ctx, `UPDATE accounts SET second_factor = 'passkey', totp_secret = '', recovery_codes = '["r"]' WHERE id = ?`, a.ID); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO app_invitations (account_id, secret_hash, created_at, expires_at) VALUES (?, 's1', ?, ?)`,
+			a.ID, store.TimeValue(now), store.TimeValue(now.Add(time.Hour))); err != nil {
 			return err
 		}
 		if provider != nil {
@@ -105,13 +117,14 @@ func signInHere(t *testing.T, source string) {
 	for _, c := range []struct {
 		args []string
 		says string
+		code int
 	}{
-		{[]string{"olivia"}, "add --sign-in-here"},
-		{[]string{"aaron"}, "An owner can change that"},
-		{[]string{"aaron", "--sign-in-here"}, "An owner can change that"},
+		{[]string{"olivia"}, "add --sign-in-here", exitSignInHere},
+		{[]string{"aaron"}, "An owner can change that", exitFailed},
+		{[]string{"aaron", "--sign-in-here"}, "An owner can change that", exitFailed},
 	} {
 		var out, errOut bytes.Buffer
-		if code := resetPassword(c.args, strings.NewReader(""), &out, &errOut); code != exitFailed || out.Len() != 0 ||
+		if code := resetPassword(c.args, strings.NewReader(""), &out, &errOut); code != c.code || out.Len() != 0 ||
 			!strings.Contains(errOut.String(), c.says) || !strings.Contains(errOut.String(), "through "+through) {
 			t.Errorf("%v: %d %q %q", c.args, code, out.String(), errOut.String())
 		}
@@ -123,13 +136,23 @@ func signInHere(t *testing.T, source string) {
 		t.Errorf("%d sessions after the refusals, want 1", n)
 	}
 
+	// The role counts as it is in the transaction, not as it was read before
+	stale := find("aaron")
+	stale.SystemRole = auth.RoleOwner
+	if err := db.InTx(ctx, func(tx *store.Tx) error {
+		_, err := identity.SignInHere(ctx, tx, signinproof.ForTest(), stale, auditlog.Actor{Via: auditlog.ViaLocal}, now)
+		return err
+	}); !errors.Is(err, identity.ErrNotOwner) || find("aaron").IdentitySource != source {
+		t.Errorf("an account that is no owner any more: %v", err)
+	}
+
 	var out, errOut bytes.Buffer
 	if code := resetPassword([]string{"olivia", "--sign-in-here"}, strings.NewReader(""), &out, &errOut); code != exitOK {
 		t.Fatalf("%d %s", code, errOut.String())
 	}
 	_, pw, _ := strings.Cut(out.String(), "is: ")
 	pw, _, _ = strings.Cut(pw, "\n")
-	if !strings.Contains(out.String(), "no longer through "+through+".\nAlso ended: 1 passkey, 1 API token.") {
+	if !strings.Contains(out.String(), "no longer through "+through+".\nAlso ended: 1 passkey, 1 API token, 0 app sign-ins, 1 open app invitation.") {
 		t.Errorf("output %q", out.String())
 	}
 	a := find("olivia")
@@ -137,12 +160,19 @@ func signInHere(t *testing.T, source string) {
 		!auth.VerifyPassword(a.PasswordHash, pw) {
 		t.Errorf("the account after it: %s %q %d %s", a.IdentitySource, a.ExternalID, a.IdentityProviderID, a.SystemRole)
 	}
-	if a.SecondFactor != "totp" {
-		t.Errorf("the second factor went without --remove-second-factor: %q", a.SecondFactor)
+	// An authenticator app stays; a passkey went, and asking for it would
+	// leave the owner at a second step without a method
+	want, recovery := factor, count(`SELECT COUNT(*) FROM accounts WHERE recovery_codes <> ''`)
+	if factor == auth.MethodPasskey {
+		want = ""
+	}
+	if a.SecondFactor != want || recovery != 0 || strings.Contains(out.String(), "The second factor was a passkey") != (want == "") {
+		t.Errorf("the second factor after it: %q, %d with recovery codes, output %q", a.SecondFactor, recovery, out.String())
 	}
 	for what, query := range map[string]string{
 		"sessions":            `SELECT COUNT(*) FROM sessions`,
 		"passkeys":            `SELECT COUNT(*) FROM passkeys`,
+		"open invitations":    `SELECT COUNT(*) FROM app_invitations WHERE state = 'open'`,
 		"working tokens":      `SELECT COUNT(*) FROM api_tokens WHERE revoked_at IS NULL`,
 		"refresh tokens":      `SELECT COUNT(*) FROM oidc_refresh_tokens`,
 		"marks of a provider": `SELECT COUNT(*) FROM accounts WHERE provider_sign_in_due IS NOT NULL OR provider_signed_in_at IS NOT NULL`,
@@ -164,8 +194,8 @@ func signInHere(t *testing.T, source string) {
 			auditlog.Actor{Via: auditlog.ViaSystem}, now)
 		return err
 	})
-	if err == nil {
-		t.Error("the source's person signed in after it")
+	if !errors.Is(err, authn.ErrCollision) {
+		t.Errorf("the source's person after it: %v, want a collision", err)
 	}
 	if a := find("olivia"); a.IdentitySource != authn.SourceLocal || !auth.VerifyPassword(a.PasswordHash, pw) {
 		t.Errorf("the source took the account back: %s", a.IdentitySource)

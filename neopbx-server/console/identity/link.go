@@ -191,28 +191,40 @@ func LinkAccount(ctx context.Context, db *store.DB, proof signinproof.Proof, sea
 }
 
 // ErrNotOwner: only an owner is let back in on the server (SignInHere).
-var ErrNotOwner = errors.New("not_an_owner")
+var ErrNotOwner = errors.New("only an owner is let back in on the server")
 
 // SignInHere makes an owner of a provider or the directory sign in with a
 // password here, for root on the server when they cannot sign in there
 // (neopbx-server reset-password --sign-in-here). The caller sets the
 // password in the same transaction. The account stays the same person's, so
-// its second factor stays. Everything else that signed in to it ends: what
+// an authenticator app stays its second factor; one that was a passkey is off.
+// Everything else that signed in to it ends: what
 // the provider's word had stopped must not work again without it. No sign-in
 // at the provider links the account again, as it has a system role
 // (Account); an owner can by hand (LinkAccount).
 func SignInHere(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.Account, actor auditlog.Actor, now time.Time) (lifecycle.Ended, error) {
 	var ended lifecycle.Ended
-	if a.SystemRole != auth.RoleOwner {
-		return ended, ErrNotOwner
-	}
 	if err := setSource(ctx, tx, proof, a, authn.SourceLocal, nil, "", "", "", now); err != nil {
 		return ended, err
+	}
+	// Read after the write above, which holds the row: nobody takes the role
+	// away in between
+	var role, factor string
+	if err := tx.QueryRow(ctx, `SELECT system_role, second_factor FROM accounts WHERE id = ?`, a.ID).Scan(&role, &factor); err != nil {
+		return ended, err
+	}
+	if role != auth.RoleOwner {
+		return ended, ErrNotOwner
 	}
 	ended, err := lifecycle.EndWaysIn(ctx, tx, proof, a.ID, now)
 	if err != nil {
 		return ended, err
 	}
+	still, err := authn.SyncSecondFactor(ctx, tx, proof, a.ID, now)
+	if err != nil {
+		return ended, err
+	}
+	ended.SecondFactor = factor != "" && !still
 	details := map[string]any{"username": a.Username, "identity_source": authn.SourceLocal, "previous_source": a.IdentitySource, "by_hand": true}
 	previousDetails(details, a)
 	return ended, auditlog.WriteForAccount(ctx, tx, actor, a.ID, auditlog.Entry{Action: "account.identity_unlinked", TargetType: "account",

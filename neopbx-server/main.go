@@ -41,6 +41,9 @@ const (
 	exitFailed  = 1
 	exitUsage   = 2
 	exitRestart = 3
+	// reset-password: an owner signs in elsewhere, and --sign-in-here helps.
+	// The VM image's screen asks then (appliance/rootfs).
+	exitSignInHere = 4
 )
 
 func main() {

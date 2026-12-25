@@ -268,8 +268,10 @@ The account signs in with a password here from then on, and the command prints a
 
 - Its sessions, app sign-ins, passkeys, API tokens, open links and app invitations end, and what the
   provider's check had set is cleared. Nothing the provider had stopped works again.
-- The role, the extension with its phones and PINs, and the second factor stay. `--remove-second-factor`
-  turns the factor off too.
+- The role and the extension with its phones and PINs stay. An authenticator app stays the second factor;
+  `--remove-second-factor` turns it off too. A second factor that was a passkey is off, with its recovery
+  codes, as the passkeys are gone; the command says so.
+- On the VM image, **New password for an account** on the VM's screen asks whether to do this.
 - A disabled account stays disabled; another owner enables it.
 - A later sign-in at the provider or the directory does not link the account again. An owner can, with
   **Change sign-in method…**, while another owner has a password here.

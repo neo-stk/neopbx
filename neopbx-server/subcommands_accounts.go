@@ -163,7 +163,7 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	}
 	if elsewhere && !*signInHere {
 		fmt.Fprintf(stderr, "neopbx-server: %s signs in through %s and has no password here. To let this owner sign in with a password here from now on, add --sign-in-here.\n", a.Username, through)
-		return exitFailed
+		return exitSignInHere
 	}
 	now := time.Now()
 	var ended lifecycle.Ended
@@ -203,8 +203,12 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	forget(ctx)
 	if elsewhere {
 		fmt.Fprintf(stdout, "%s signs in with a password here from now on, no longer through %s.\n", a.Username, through)
-		if ended.Passkeys+ended.Tokens > 0 {
-			fmt.Fprintf(stdout, "Also ended: %s, %s.\n", count(ended.Passkeys, "passkey"), count(ended.Tokens, "API token"))
+		if ended.Passkeys+ended.Tokens+ended.AppSessions+ended.Invitations > 0 {
+			fmt.Fprintf(stdout, "Also ended: %s, %s, %s, %s.\n", count(ended.Passkeys, "passkey"), count(ended.Tokens, "API token"),
+				count(ended.AppSessions, "app sign-in"), count(ended.Invitations, "open app invitation"))
+		}
+		if ended.SecondFactor {
+			fmt.Fprintln(stdout, "The second factor was a passkey, so it is off. Set one up again after signing in.")
 		}
 	}
 	if *fromStdin {
