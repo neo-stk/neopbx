@@ -115,12 +115,20 @@ func EnsureBoxes(ctx context.Context, q store.Querier, now time.Time) (bool, err
 		return false, err
 	}
 	for _, id := range moved {
+		var from int64
+		if err := q.QueryRow(ctx, `SELECT department_id FROM fax_boxes WHERE id = ?`, id).Scan(&from); err != nil {
+			return false, err
+		}
 		if _, err := q.Exec(ctx, `UPDATE fax_boxes SET department_id = (SELECT e.department_id FROM extensions e WHERE e.account_id = fax_boxes.account_id),
 			updated_at = ? WHERE id = ?`, ts, id); err != nil {
 			return false, err
 		}
 		if _, err := q.Exec(ctx, `UPDATE faxes SET department_id = (SELECT b.department_id FROM fax_boxes b WHERE b.id = faxes.box_id)
 			WHERE box_id = ?`, id); err != nil {
+			return false, err
+		}
+		// The printer may be the one of the company they left
+		if err := clearPrinter(ctx, q, id, from, now); err != nil {
 			return false, err
 		}
 		changed++

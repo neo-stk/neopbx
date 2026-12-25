@@ -1231,7 +1231,8 @@ A fax arrived.
   "page": 0,
   "page_elapsed_ms": 0,
   "page_estimate_ms": 0,
-  "left_ms": 0
+  "left_ms": 0,
+  "print": null
 }
 ```
 
@@ -1274,7 +1275,8 @@ A fax went out.
   "page": 0,
   "page_elapsed_ms": 0,
   "page_estimate_ms": 0,
-  "left_ms": 0
+  "left_ms": 0,
+  "print": null
 }
 ```
 
@@ -1317,7 +1319,8 @@ A fax could not be sent or received.
   "page": 0,
   "page_elapsed_ms": 0,
   "page_estimate_ms": 0,
-  "left_ms": 0
+  "left_ms": 0,
+  "print": null
 }
 ```
 
@@ -1360,7 +1363,8 @@ Someone stopped a fax.
   "page": 0,
   "page_elapsed_ms": 0,
   "page_estimate_ms": 0,
-  "left_ms": 0
+  "left_ms": 0,
+  "print": null
 }
 ```
 
@@ -1403,7 +1407,8 @@ A fax reached its next step: dialling, connected, sending, receiving or waiting 
   "page": 0,
   "page_elapsed_ms": 0,
   "page_estimate_ms": 0,
-  "left_ms": 0
+  "left_ms": 0,
+  "print": null
 }
 ```
 
@@ -1446,7 +1451,8 @@ A fax started its next page.
   "page": 3,
   "page_elapsed_ms": 500,
   "page_estimate_ms": 21000,
-  "left_ms": 102500
+  "left_ms": 102500,
+  "print": null
 }
 ```
 

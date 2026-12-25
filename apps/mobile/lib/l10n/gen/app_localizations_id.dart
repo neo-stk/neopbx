@@ -2598,6 +2598,42 @@ class AppLocalizationsId extends AppLocalizations {
   String get faxPreviewTo => 'Ketik nomor faks atau nama untuk mulai.';
 
   @override
+  String get faxPrint => 'Cetak';
+
+  @override
+  String get faxPrintAgain => 'Cetak lagi';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Tidak dicetak: $printer dihapus.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'Tidak dicetak di $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'Dicetak di $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'Sedang dicetak di $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'Mungkin sudah dicetak di $printer. Periksa di sana sebelum mencetak lagi.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'Menunggu $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'Buang';
 
   @override

@@ -222,6 +222,14 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
     }
   }
 
+  Future<void> _print(FaxItem f) async {
+    try {
+      await ref.read(faxControllerProvider.notifier).printFax(f);
+    } on ApiException catch (e) {
+      if (mounted) _notice(e.message.isNotEmpty ? e.message : context.l10n.faxActionFailed);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -326,6 +334,11 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
             ),
           );
 
+    final prints = ref.watch(
+      faxControllerProvider.select((s) => s.value?.boxes.any((b) => b.id == f.boxId && b.prints) ?? false),
+    );
+    final paper = faxPrintText(l10n, f.print);
+
     // Who and when, under where it stands: what runs comes first.
     final details = Padding(
       padding: EdgeInsetsDirectional.fromSTEB(edge, NeoSpace.s2, NeoSpace.s5, 0),
@@ -346,6 +359,12 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
               ),
             ],
           ),
+          if (paper.isNotEmpty)
+            Text(
+              paper,
+              key: const ValueKey('fax-print-state'),
+              style: NeoText.body.copyWith(color: c.ink2),
+            ),
         ],
       ),
     );
@@ -382,6 +401,13 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
             label: l10n.faxShare,
             icon: FaxIcons.share,
             onPressed: () => unawaited(_pdf(f, share: true)),
+          ),
+        if (prints && f.hasDocument && !f.live && !(f.print?.running ?? false))
+          NeoButton(
+            key: const ValueKey('fax-print'),
+            label: f.print == null ? l10n.faxPrint : l10n.faxPrintAgain,
+            icon: FaxIcons.print,
+            onPressed: () => unawaited(_print(f)),
           ),
       ],
     );

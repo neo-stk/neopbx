@@ -164,11 +164,13 @@ func compareAllowed(t *testing.T, db *store.DB, owner *client, clients map[strin
 			got := map[string]bool{
 				"read": through(c.do("GET", "/api/fax/boxes/"+id, nil)),
 				// A box's internal number: past the extension's check, and no fax goes out without a file
-				"send":    through(c.faxForm("/api/faxes", map[string]string{"box_id": id, "number": sendTo})),
-				"retry":   through(c.do("POST", "/api/faxes/"+p.out+"/retry", nil)),
-				"cancel":  through(c.do("POST", "/api/faxes/"+p.out+"/cancel", nil)),
-				"delete":  through(c.do("DELETE", "/api/faxes/"+p.busy, nil)),
-				"unread":  through(c.do("POST", "/api/faxes/"+p.in+"/unread", nil)),
+				"send":   through(c.faxForm("/api/faxes", map[string]string{"box_id": id, "number": sendTo})),
+				"retry":  through(c.do("POST", "/api/faxes/"+p.out+"/retry", nil)),
+				"cancel": through(c.do("POST", "/api/faxes/"+p.out+"/cancel", nil)),
+				"delete": through(c.do("DELETE", "/api/faxes/"+p.busy, nil)),
+				"unread": through(c.do("POST", "/api/faxes/"+p.in+"/unread", nil)),
+				// No box here has a printer
+				"print":   through(c.do("POST", "/api/faxes/"+p.in+"/print", nil)) && b["printer_id"] != nil,
 				"forward": through(c.do("POST", "/api/faxes/"+p.in+"/forward", map[string]any{"to": []string{}})),
 				"edit":    through(c.do("PATCH", "/api/fax/boxes/"+id, map[string]any{})),
 			}
@@ -178,7 +180,7 @@ func compareAllowed(t *testing.T, db *store.DB, owner *client, clients map[strin
 				}
 			}
 			var yes []string
-			for _, a := range []string{"read", "send", "retry", "cancel", "delete", "unread", "forward", "edit"} {
+			for _, a := range []string{"read", "send", "retry", "cancel", "delete", "unread", "forward", "print", "edit"} {
 				if allowed[a] == true {
 					yes = append(yes, a)
 				}

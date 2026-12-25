@@ -2556,6 +2556,42 @@ class AppLocalizationsJa extends AppLocalizations {
   String get faxPreviewTo => 'ファクス番号か名前を入力して始めます。';
 
   @override
+  String get faxPrint => '印刷';
+
+  @override
+  String get faxPrintAgain => 'もう一度印刷';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return '印刷されませんでした。$printer は削除されました。';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return '$printer で印刷されませんでした。';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return '$printer で印刷しました。';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return '$printer で印刷中です。';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return '$printer ですでに印刷された可能性があります。もう一度印刷する前に確認してください。';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return '$printer を待っています。';
+  }
+
+  @override
   String get faxPrintoutsDiscard => '破棄';
 
   @override

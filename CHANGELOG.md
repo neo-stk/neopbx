@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+### Added
+- A fax box can print each fax it receives, on a network printer you add once under **Settings**, **Mail and fax**.
+  The server finds printers in its network or takes a name or IP address. Every fax comes out once, also after a
+  restart. While the printer is off or out of paper, the fax waits, and the fax and Admin home say why. **Print** on
+  an open fax prints it again, also in the web caller and the apps. On the command line: `neopbx fax printer-add` and
+  `neopbx fax print` (#3036).
+
 ### Fixed
 - Native install: after a rollback that was cut off, `neopbx.sh status` says where the newest database lies, until when
   it stays and how to take it back. `rollback --undo` names the command that puts in the right build of Asterisk when

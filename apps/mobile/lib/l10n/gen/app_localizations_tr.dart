@@ -2594,6 +2594,42 @@ class AppLocalizationsTr extends AppLocalizations {
   String get faxPreviewTo => 'Başlamak için bir faks numarası ya da ad yaz.';
 
   @override
+  String get faxPrint => 'Yazdır';
+
+  @override
+  String get faxPrintAgain => 'Yeniden yazdır';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Yazdırılmadı: $printer kaldırıldı.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return '$printer üzerinde yazdırılmadı.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return '$printer üzerinde yazdırıldı.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return '$printer üzerinde yazdırılıyor.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return '$printer üzerinde zaten yazdırılmış olabilir. Yeniden yazdırmadan önce orada kontrol et.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return '$printer bekleniyor.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'At';
 
   @override

@@ -2613,6 +2613,42 @@ class AppLocalizationsDe extends AppLocalizations {
   String get faxPreviewTo => 'Gib eine Faxnummer oder einen Namen ein.';
 
   @override
+  String get faxPrint => 'Drucken';
+
+  @override
+  String get faxPrintAgain => 'Noch einmal drucken';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Nicht gedruckt: $printer wurde entfernt.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'Nicht gedruckt auf $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'Gedruckt auf $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'Druckt auf $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'Vielleicht schon auf $printer gedruckt. Sieh dort nach, bevor du es noch einmal druckst.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'Wartet auf $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'Verwerfen';
 
   @override

@@ -2579,6 +2579,42 @@ class AppLocalizationsTh extends AppLocalizations {
   String get faxPreviewTo => 'พิมพ์หมายเลขแฟกซ์หรือชื่อเพื่อเริ่ม';
 
   @override
+  String get faxPrint => 'พิมพ์';
+
+  @override
+  String get faxPrintAgain => 'พิมพ์อีกครั้ง';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'ไม่ได้พิมพ์: $printer ถูกลบออกแล้ว';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'ไม่ได้พิมพ์ที่ $printer';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'พิมพ์ที่ $printer แล้ว';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'กำลังพิมพ์ที่ $printer';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'อาจพิมพ์ที่ $printer ไปแล้ว ตรวจดูที่นั่นก่อนพิมพ์อีกครั้ง';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'กำลังรอ $printer';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'ทิ้ง';
 
   @override

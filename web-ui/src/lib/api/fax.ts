@@ -19,6 +19,8 @@ export const FaxAllowed = v.object({
 	delete: v.boolean(),
 	unread: v.boolean(),
 	forward: v.boolean(),
+	/** Off while the box has no printer */
+	print: v.optional(v.boolean()),
 	edit: v.boolean()
 });
 export type FaxAllowed = v.InferOutput<typeof FaxAllowed>;
@@ -38,6 +40,9 @@ export const FaxBox = v.object({
 	mail_to: v.array(v.string()),
 	mail_members: v.boolean(),
 	member_ids: v.array(v.string()),
+	/** The printer received faxes are printed on, null for none */
+	printer_id: v.optional(v.nullable(v.string())),
+	printer_name: v.optional(v.string()),
 	/** The box the server made for a person or a department: it goes with them */
 	automatic: v.boolean(),
 	unread: v.number(),
@@ -73,6 +78,27 @@ export const FAX_STAGES = [
 	'cancelled'
 ] as const;
 export type FaxStage = (typeof FAX_STAGES)[number];
+
+/** The newest print of a fax (docs/fax.md, Printing) */
+export const PRINT_STATES = [
+	'waiting',
+	'sending',
+	'printing',
+	'printed',
+	'failed',
+	'unsure',
+	'cancelled'
+] as const;
+export const FaxPrint = v.object({
+	state: v.picklist(PRINT_STATES),
+	/** Why it is held up or failed, and the same as a sentence in the reader's language */
+	reason: v.string(),
+	reason_text: v.string(),
+	printer_name: v.string(),
+	created_at: v.string(),
+	finished_at: v.nullable(v.string())
+});
+export type FaxPrint = v.InferOutput<typeof FaxPrint>;
 
 export const Fax = v.object({
 	id: v.string(),
@@ -113,7 +139,8 @@ export const Fax = v.object({
 	/** Whether Send again would go through for this person, from the retry route's own checks (#1576) */
 	retryable: v.optional(v.boolean()),
 	/** The reason in error as a sentence in the reader's language */
-	error_text: v.optional(v.string())
+	error_text: v.optional(v.string()),
+	print: v.optional(v.nullable(FaxPrint))
 });
 export type Fax = v.InferOutput<typeof Fax>;
 export const FaxPage = pageOf(Fax);
@@ -252,6 +279,8 @@ export interface BoxFields {
 	mail_to: string[];
 	mail_members: boolean;
 	member_ids: string[];
+	/** The printer received faxes are printed on, '' for none */
+	printer_id: string;
 }
 
 export function createBox(body: BoxFields): Promise<FaxBox> {
@@ -350,6 +379,11 @@ export function markRead(id: string): Promise<Fax> {
 
 export function retryFax(id: string): Promise<Fax> {
 	return api(wrapped(Fax), `/api/faxes/${encodeURIComponent(id)}/retry`, { method: 'POST' });
+}
+
+/** Prints a fax on its box's printer; one that is on its way there is not printed twice */
+export function printFax(id: string): Promise<Fax> {
+	return api(wrapped(Fax), `/api/faxes/${encodeURIComponent(id)}/print`, { method: 'POST' });
 }
 
 export function cancelFax(id: string): Promise<Fax> {
@@ -510,4 +544,93 @@ export function forwardFax(id: string, to: string[]): Promise<{ to: string[] }> 
 		method: 'POST',
 		body: { to }
 	});
+}
+
+/** A network printer for faxes; address and username are empty for who may only pick one */
+export const FaxPrinter = v.object({
+	id: v.string(),
+	name: v.string(),
+	/** The department whose boxes may print on it, null for all (multi-company mode) */
+	department_id: v.nullable(v.string()),
+	address: v.string(),
+	username: v.string(),
+	password_set: v.boolean(),
+	model: v.string(),
+	two_sided: v.boolean(),
+	copies: v.number(),
+	/** Why it does not print now, '' for nothing, and the same as a sentence */
+	problem: v.string(),
+	problem_text: v.string(),
+	problem_since: v.nullable(v.string()),
+	waiting: v.number(),
+	boxes: v.number(),
+	created_at: v.string(),
+	updated_at: v.string()
+});
+export type FaxPrinter = v.InferOutput<typeof FaxPrinter>;
+export const FaxPrinterPage = pageOf(FaxPrinter);
+
+/** A printer that announces itself in the server's network */
+export const FaxPrinterFound = v.object({
+	name: v.string(),
+	model: v.string(),
+	address: v.string(),
+	added: v.boolean()
+});
+export type FaxPrinterFound = v.InferOutput<typeof FaxPrinterFound>;
+
+/** How a test page went; message are the printer's own words */
+export const FaxPrinterTest = v.object({
+	printed: v.boolean(),
+	reason: v.string(),
+	reason_text: v.string(),
+	message: v.string(),
+	model: v.string(),
+	paper: v.string()
+});
+export type FaxPrinterTest = v.InferOutput<typeof FaxPrinterTest>;
+
+export interface PrinterFields {
+	address?: string;
+	name?: string;
+	username?: string;
+	password?: string;
+	department_id?: string;
+	two_sided?: boolean;
+	copies?: number;
+}
+
+const printerPath = (id: string) => `/api/fax/printers/${encodeURIComponent(id)}`;
+
+export function listPrinters(signal?: AbortSignal): Promise<FaxPrinter[]> {
+	return api(wrapped(FaxPrinterPage), '/api/fax/printers', { query: { limit: 200, offset: 0 }, signal }).then(
+		(p) => p.items
+	);
+}
+
+export function findPrinters(signal?: AbortSignal): Promise<FaxPrinterFound[]> {
+	return api(wrapped(v.object({ items: v.array(FaxPrinterFound) })), '/api/fax/printers/found', {
+		signal
+	}).then((x) => x.items);
+}
+
+export function createPrinter(body: PrinterFields): Promise<FaxPrinter> {
+	return api(wrapped(FaxPrinter), '/api/fax/printers', { method: 'POST', body });
+}
+
+export function updatePrinter(id: string, body: PrinterFields): Promise<FaxPrinter> {
+	return api(wrapped(FaxPrinter), printerPath(id), { method: 'PATCH', body });
+}
+
+export function deletePrinter(id: string): Promise<unknown> {
+	return api(Ok, printerPath(id), { method: 'DELETE' });
+}
+
+export function testPrinter(id: string): Promise<FaxPrinterTest> {
+	return api(wrapped(FaxPrinterTest), `${printerPath(id)}/test`, { method: 'POST' });
+}
+
+/** Trusts the certificate the printer shows now */
+export function trustPrinter(id: string): Promise<FaxPrinter> {
+	return api(wrapped(FaxPrinter), `${printerPath(id)}/trust`, { method: 'POST' });
 }

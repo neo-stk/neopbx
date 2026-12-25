@@ -240,6 +240,38 @@ void main() {
       expect(repo.calls, contains('unread 40'));
     });
 
+    testWidgets('Print is offered where the box has a printer, and not twice at once', (tester) async {
+      for (final prints in [false, true]) {
+        final repo = FakeFaxRepository(
+          boxes: [FaxBoxInfo(id: '1', name: 'Office', prints: prints)],
+          faxes: [
+            FaxItem(
+              id: '5',
+              boxId: '1',
+              direction: FaxDirection.incoming,
+              status: 'received',
+              stage: FaxStage.done,
+              remoteNumber: '+493023125701',
+              pages: 1,
+              hasDocument: true,
+              createdAt: faxNow,
+            ),
+          ],
+        );
+        await pump(tester, repo: repo);
+        await openFax(tester);
+        await tester.tap(find.byKey(const ValueKey('fax-row-5')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('fax-print')), prints ? findsOneWidget : findsNothing);
+        if (!prints) continue;
+        await tester.tap(find.byKey(const ValueKey('fax-print')));
+        await tester.pumpAndSettle();
+        expect(repo.calls, contains('print 5'));
+        expect(find.text('Waits for Office.'), findsOneWidget);
+        expect(find.byKey(const ValueKey('fax-print')), findsNothing);
+      }
+    });
+
     testWidgets('answer by fax opens the sender with the sender number', (tester) async {
       await pump(tester, repo: await sampleRepository(tester));
       await openFax(tester);

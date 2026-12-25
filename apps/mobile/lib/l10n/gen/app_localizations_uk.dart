@@ -2599,6 +2599,42 @@ class AppLocalizationsUk extends AppLocalizations {
   String get faxPreviewTo => 'Почни з номера факсу або імені.';
 
   @override
+  String get faxPrint => 'Друкувати';
+
+  @override
+  String get faxPrintAgain => 'Друкувати знову';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Не надруковано: $printer вилучено.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'Не надруковано на $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'Надруковано на $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'Друкується на $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'Можливо, вже надруковано на $printer. Перевірте там, перш ніж друкувати знову.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'Очікує на $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'Відкинути';
 
   @override

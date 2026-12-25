@@ -2604,6 +2604,42 @@ class AppLocalizationsHu extends AppLocalizations {
   String get faxPreviewTo => 'Kezdésként írj be egy faxszámot vagy nevet.';
 
   @override
+  String get faxPrint => 'Nyomtatás';
+
+  @override
+  String get faxPrintAgain => 'Nyomtatás újra';
+
+  @override
+  String faxPrintCancelled(String printer) {
+    return 'Nem lett kinyomtatva: $printer el lett távolítva.';
+  }
+
+  @override
+  String faxPrintFailed(String printer) {
+    return 'Nem lett kinyomtatva itt: $printer.';
+  }
+
+  @override
+  String faxPrintPrinted(String printer) {
+    return 'Kinyomtatva itt: $printer.';
+  }
+
+  @override
+  String faxPrintPrinting(String printer) {
+    return 'Nyomtatás itt: $printer.';
+  }
+
+  @override
+  String faxPrintUnsure(String printer) {
+    return 'Lehet, hogy már ki lett nyomtatva itt: $printer. Nézd meg ott, mielőtt újra nyomtatod.';
+  }
+
+  @override
+  String faxPrintWaiting(String printer) {
+    return 'Erre vár: $printer.';
+  }
+
+  @override
   String get faxPrintoutsDiscard => 'Elvetés';
 
   @override

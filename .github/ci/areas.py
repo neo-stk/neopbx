@@ -130,7 +130,7 @@ AREAS = {
         "contract": ["voicemail"],
     },
     "fax": {
-        "server": ["fax", "faxprinter", "faxresults.go", "console/routes/fax", "pdfdoc"],
+        "server": ["fax", "faxprinter", "ipp", "faxresults.go", "console/routes/fax", "pdfdoc"],
         "web": ["lib/fax", "routes/(console)/fax", "routes/(caller)/phone/fax", "lib/api/fax.ts",
                 "lib/settings/tabs/FaxTab.svelte", "lib/settings/tabs/fax-values.ts", "lib/caller/FaxSendSheet.svelte"],
         "words": ["fax", "faxlisten", "faxpace", "faxprogress"],

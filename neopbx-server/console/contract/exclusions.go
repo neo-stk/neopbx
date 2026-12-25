@@ -11,6 +11,7 @@ package contract
 var matrixSkips = []Exclusion{
 	{"POST /api/auth/logout", "ends the role's session; cases/auth covers it"},
 	{"POST /api/auth/logout-everywhere", "ends every session of the role's account; cases/auth covers it"},
+	{"GET /api/fax/printers/found", "answers what stands in the network of whoever runs the suite; cases/fax covers its refusals"},
 	{"POST /api/backups", "starts a backup in the background, which the next role's request would race (409 or 202); cases/backups covers its checks"},
 }
 

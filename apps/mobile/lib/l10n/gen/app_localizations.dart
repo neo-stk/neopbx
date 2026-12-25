@@ -4711,6 +4711,54 @@ abstract class AppLocalizations {
   /// **'Type a fax number or a name to start.'**
   String get faxPreviewTo;
 
+  /// Product key fax.print.action
+  ///
+  /// In en, this message translates to:
+  /// **'Print'**
+  String get faxPrint;
+
+  /// Product key fax.print.again
+  ///
+  /// In en, this message translates to:
+  /// **'Print again'**
+  String get faxPrintAgain;
+
+  /// Product key fax.print.state.cancelled
+  ///
+  /// In en, this message translates to:
+  /// **'Not printed: {printer} was removed.'**
+  String faxPrintCancelled(String printer);
+
+  /// Product key fax.print.state.failed
+  ///
+  /// In en, this message translates to:
+  /// **'Not printed on {printer}.'**
+  String faxPrintFailed(String printer);
+
+  /// Product key fax.print.state.printed
+  ///
+  /// In en, this message translates to:
+  /// **'Printed on {printer}.'**
+  String faxPrintPrinted(String printer);
+
+  /// Product key fax.print.state.printing
+  ///
+  /// In en, this message translates to:
+  /// **'Printing on {printer}.'**
+  String faxPrintPrinting(String printer);
+
+  /// Product key fax.print.state.unsure
+  ///
+  /// In en, this message translates to:
+  /// **'May have been printed on {printer}. Look there before you print it again.'**
+  String faxPrintUnsure(String printer);
+
+  /// Product key fax.print.state.waiting
+  ///
+  /// In en, this message translates to:
+  /// **'Waits for {printer}.'**
+  String faxPrintWaiting(String printer);
+
   /// Product key caller.fax.printouts_discard
   ///
   /// In en, this message translates to:

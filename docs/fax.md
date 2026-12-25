@@ -40,6 +40,7 @@ A fax box has faxes received and sent. It belongs to one of:
 | `fax_number` | The outside number in E.164. Faxes sent from the box carry it as caller ID |
 | `station_id` | What the box sends as its own number in the fax protocol (at most 20 digits, `+` and spaces); empty sends `fax_number` |
 | `header` | Printed at the top of every sent page (at most 50 plain characters) |
+| `printer_id` | The printer received faxes are printed on ([Printing](#printing)); null prints none |
 | `mail_to`, `mail_members` | Addresses received faxes go to (at most 10), and whether the people who read the box get them too |
 
 DIDs, inbound rules and IVR keys send calls to a box as the destination kind `fax`.
@@ -62,7 +63,7 @@ but cannot give a limited token that permission.
 
 Every box answer (`GET /api/fax/boxes`, `GET/POST/PATCH /api/fax/boxes/{id}`) carries `allowed`: what
 the request may do with that box and its faxes (`read`, `send`, `retry`, `cancel`, `delete`,
-`unread`, `forward`, `edit`). Each value comes from the one function the route itself runs before it
+`unread`, `forward`, `print`, `edit`). Each value comes from the one function the route itself runs before it
 acts (`console/routes/fax/allowed.go`), so a page that offers what `allowed` says is not refused;
 `console/fax_allowed_routes_test.go` tries every action against its route for each role and box in
 two departments and compares. It is only on boxes the request sees. `send` follows the sendable list:
@@ -1013,6 +1014,113 @@ A run writes `fax.archived` with the count for each box. The job is separate fro
 slow target holds up no fax. Voicemail uses the same mechanism (`backup/copies`,
 [voicemail.md](voicemail.md#archive)).
 
+## Printing
+
+A fax box can print each fax it receives. The fax stays in the box and goes out by mail as before. The
+code is `fax/printers.go` (the printers), `fax/prints.go` (the queue), `fax/paper` (the pages on paper) and
+`ipp` (the protocol, shared with the desktop app's own printer in `faxprinter`).
+
+### Printers
+
+An administrator sets printers up under Settings, Mail and fax, Printers (`server.config`, step-up for
+sessions). A box only picks one of them, so somebody who may edit boxes never says where the server
+sends a fax: with `fax.edit` alone, `GET /api/fax/printers` answers no address. In multi-company mode a
+printer is for one department or for all.
+
+The server speaks IPP and IPPS (IPP Everywhere, AirPrint). **Name or IP address** is enough: it tries
+IPPS on port 631, IPP on 631, HTTPS on 443 and HTTP on 80, with the usual paths (`/ipp/print` first).
+A whole address (`ipps://printer.example.com/ipp/print`) is tried as it is. A printer without encryption is
+shown without `ipp://` unless somebody entered it so. When a printer refuses the name
+it was reached by with HTTP 400, as CUPS does for an alias, the request names its IP address instead.
+
+`GET /api/fax/printers/found` asks the server's networks for printers (DNS-SD, `_ipp._tcp` and
+`_ipps._tcp`). It finds none where the network carries no such announcements: in a data centre, across
+routers, or from a Docker container on a bridge network. Then enter the address.
+
+What the server allows itself:
+
+- It connects only to addresses entered here. Link-local, multicast and unspecified addresses are refused,
+  also when a name leads there. On the server itself it connects only to port 631, for a CUPS on it
+  (`fax_printer_local_port`). Redirects are not followed.
+- The first certificate a printer shows is trusted, since nearly every printer signs its own. With another
+  one (another public key that no known authority vouches for) nothing is sent, the printer says so, and
+  **Trust new certificate** pins the new one.
+- A password is kept sealed with the server secret, answered nowhere, and sent only to the printer it was
+  entered for: another address or user name needs it again. Digest is preferred to Basic.
+  Without encryption the server gives neither (`fax_printer_plain_login`), unless the address was entered
+  with `ipp://` or `http://`.
+- A printer's answer is untrusted: at most 2 MiB, bounded in attributes and depth, with time limits. Its
+  texts are cut to one line without control characters.
+
+### On the paper
+
+PDF when the printer takes it, else PWG raster, else Apple raster; a printer that says it takes PDF and
+refuses it gets the next format. The pages come from the stored document dot for dot. Of A4 and Letter
+the server takes the one that is loaded (`media-ready`), with both the one the fax's page fits on, else the
+printer's own default. The page is made smaller where the paper or its edges need it and is never cut. One
+more than a tenth longer than the paper goes over several sheets in its own size, each repeating the last
+quarter of an inch of the one before. Where that takes more than 40 sheets, or the paper is hardly higher than what
+repeats, the page goes on one sheet.
+Every dot stays black or white, at 600 dpi where the printer has it. Copies (1 to 10) and both sides are
+settings of the printer.
+
+The document is made while it is sent, page by page and again for each copy, so a long fax takes no more
+memory than a short one. A printer that wants its size first (HTTP 411) gets it.
+It may take nothing for ten minutes, and 20 minutes plus one for each side in all.
+
+### Every fax comes out once
+
+The row in `fax_prints` is written in the transaction that stores the fax, and an index allows one print of
+the box's own per fax. Each printer gets one fax at a time, in the order they arrived.
+
+1. The server asks the printer how it is. While it stands still, nothing is sent.
+2. It makes the job (Create-Job) and stores its number, then sends the document. A job without a document
+   prints nothing, so a lost answer up to here costs nothing.
+3. After a lost answer or a restart it asks the printer about the job before anything is sent again. A
+   printer without Create-Job gets the job in one request, and the job is looked for by its name.
+4. It follows the job until the printer reports it completed.
+
+| `print.state` | Means |
+|---|---|
+| `waiting` | It waits for the printer; `reason` says why, empty when nothing is wrong |
+| `sending`, `printing` | On its way to the printer; the printer has it |
+| `printed` | The printer finished it, or forgot it without having been off since |
+| `failed` | It did not come out: cancelled at the printer, broken off or not taken whole three times before a sheet, no format in common, a page that does not read, a printer its box may not use or does not print on any more, or nothing taken for two weeks |
+| `unsure` | It may have come out: the printer was switched off with the job, broke it off after a sheet, lost the connection while it printed, or the server was restored from a backup made before. The server does not print it again by itself; a person looks and decides with **Print again** |
+| `cancelled` | Its printer was deleted |
+
+`reason` is `unreachable`, `no_paper`, `jam`, `no_toner`, `open`, `stopped`, `busy`, `login`, `login_plain`,
+`certificate`, `not_a_printer`, `format`, `gave_up`, `cancelled_there`, `no_document`, `too_late`,
+`box_changed` or `other_department`, each with the text `fax.print.reason.<code>`.
+
+A printer in trouble is tried again after 20 seconds at first and every 15 minutes later on, and at once when
+the next fax arrives, somebody presses **Print**, or an administrator tests or changes the printer. Admin home
+names it once faxes have waited for two minutes (`fax_printer_stopped`), also when the printer took a fax and
+has not finished it half an hour after it went out. **Print** on a waiting fax moves it to the printer its box has now.
+
+Each try is counted before the document is opened, so a fax that ends the server is given up after three, and
+so is one the printer refuses each time; the next fax is printed then. A printer that is off, busy or refuses
+the login costs no try, nor does a stop of the server. When nothing of a document left the server, the fax
+waits again without a question to the printer.
+
+When a box gets another printer, its waiting faxes go to the new one; without one they are not printed. In
+multi-company mode the automatic box of a person who goes to another company loses a printer that belongs to
+the old one (`fax_box.printer_cleared` in the audit log). A fax that arrives while its box may not use its
+printer says so.
+
+A deleted fax, also one the retention deletes, is not printed any more, and a job the printer already has is
+cancelled there, as soon as the printer can be reached again.
+
+### Print by hand
+
+`POST /api/faxes/{id}/print` prints a fax, received or sent, on its box's printer, for whoever may read the
+fax. One that waits or is being printed is not printed twice. The console, the web caller and the apps offer
+it on an open fax whose box has a printer (`allowed.print`).
+
+The audit log has `fax_printer.created`, `fax_printer.updated`, `fax_printer.trusted`,
+`fax_printer.tested`, `fax_printer.deleted` and `fax.print_requested` for people, and `fax.printed` and
+`fax.print_failed` for the server.
+
 ## Mail
 
 A received fax goes to the box's `mail_to` addresses and, with `mail_members`, to the people who read
@@ -1233,6 +1341,9 @@ folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address w
 | `GET/DELETE /api/faxes/{id}`, `POST /api/faxes/delete` | One fax; deleting several (1 to 500) |
 | `GET /api/faxes/{id}/document` | The PDF; `?download=1` as attachment. Opening a received fax marks it read |
 | `POST /api/faxes/{id}/read`, `/retry`, `/cancel` | Mark read, send again, stop sending at any step ([Cancel](#cancel)) |
+| `GET/POST /api/fax/printers`, `GET/PATCH/DELETE /api/fax/printers/{id}` | The printers ([Printing](#printing)) |
+| `GET /api/fax/printers/found`, `POST /api/fax/printers/{id}/test`, `/trust` | Look for printers in the network; print a test page; trust a new certificate |
+| `POST /api/faxes/{id}/print` | Print a fax on its box's printer |
 | `GET /api/fax/limits` | What uploads may be: size, pages, types, whether PDFs are read, the cover placeholders |
 | `GET /api/fax/detection`, `PUT/DELETE /api/fax/detection/{did}` | Fax detection of DIDs; `PUT` without a box picks it |
 | `GET/PUT/DELETE /api/users/{id}/fax` | Fax detection on all of a person's own numbers at once |
@@ -1270,6 +1381,11 @@ carry `person: true`, from the switch without a box `picked: true`; `fax.queued`
 | `webhooks/fax_test.go` | The fax events reach the webhooks of the fax's department that subscribed to them |
 | `console/fax_live_test.go` | Through the socket, in two departments: a fax's events reach who reads its box and `fax.view` in its department, and nobody else |
 | `pbxcli/follow_test.go` | `neopbx fax show --follow` prints each change and exits 0 for a fax sent, 1 for one that failed |
+| `ipp`, `ipp/ipptest` | The client against a scripted printer: found by its address alone, refused addresses, another certificate, huge and foreign answers, redirects, logins, no password unencrypted unasked, only port 631 on the computer itself, a lost answer |
+| `fax/paper` | A framed page on A4 and Letter in every format: nothing cut, the proportions kept, the back of a sheet turned, a long page over several sheets; the memory a fax of 200 pages of noise takes (`NEOPBX_TEST_LONG_FAX=1` sends all of them as pictures too) |
+| `fax/prints_test.go` | Printed once over lost answers and restarts, no paper for over a week, a jam in the middle, PDF refused, a deleted fax, a restored backup, a fax that ends the server, a box that changes company |
+| `console/fax_printers_routes_test.go` | Who sets printers up, who sees only names, who prints, Admin home |
+| `calls/faxcalls/fax_paper_test.go` | A fax from the simulated carrier comes out of the printer as the page that was sent |
 | `console/store` | Migration 0063 on an install from before and on a new one |
 | `fax/mailfax_test.go` | Mail to fax against the fake IMAP server `console/mail/imaptest`: a proven mail becomes a fax, each refusal (unknown sender, no box or extension, failed proof, forged headers, outbound rules, emergency numbers, too many pages, too large, an attachment of another kind, no number, nothing to send, automatic mails), a mail bomb, a mail fetched twice, the secret, STARTTLS |
 | `console/mail/imap`, `console/mail/inbound` | The IMAP client against the fake server (limits, certificates, link-local addresses); reading mails, `Authentication-Results` and automatic mails |

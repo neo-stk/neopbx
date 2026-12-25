@@ -343,6 +343,18 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'fax_printer_stopped',
+				severity: 'warning',
+				count: 3,
+				href: '/admin/settings/mail#fax-printers',
+				details: { printer: 'Office', reason: 'no_paper', printers: '1' }
+			},
+			title: '3 faxes wait for their printer',
+			detail: 'Office: The printer is out of paper.',
+			action: 'Open fax settings'
+		},
+		{
+			item: {
 				kind: 'fax_archive_failed',
 				severity: 'warning',
 				count: 2,

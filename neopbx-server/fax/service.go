@@ -187,6 +187,13 @@ type Service struct {
 	push atomic.Pointer[PushFunc]
 	// arrivedPush tells the browsers of a fax that arrived (push.go).
 	arrivedPush atomic.Pointer[PushFunc]
+	// printWake wakes the prints that are due (prints.go); printBusy are the
+	// printers a print is under way on, under printMu, and printing waits for
+	// them.
+	printWake chan struct{}
+	printMu   sync.Mutex
+	printBusy map[int64]bool
+	printing  sync.WaitGroup
 	// archive is the backup part's targets (archive.go).
 	archive atomic.Pointer[copies.Targets]
 }
@@ -248,6 +255,7 @@ func New(o Options) *Service {
 		o.ConvertWait = 30 * time.Second
 	}
 	s := &Service{o: o, wake: make(chan struct{}, 1), mailWake: make(chan struct{}, 1),
+		printWake: make(chan struct{}, 1), printBusy: map[int64]bool{},
 		converting: make(chan struct{}, o.Conversions), converters: holderTurns{busy: ErrBusy, yours: ErrBusy}}
 	s.prog.init()
 	s.cache.Store(&cache{settings: DefaultSettings(), boxes: map[int64]Box{}, detect: map[string]int64{}, lines: map[string]int64{}})
@@ -779,6 +787,9 @@ func (s *Service) received(ctx context.Context, j job) error {
 		}
 		details := map[string]any{"box": f.BoxName, "pages": pages, "from": f.RemoteNumber, "error": code}
 		if status == StatusReceived {
+			if err := s.queueReceived(ctx, tx, id, f.BoxID, now); err != nil {
+				return err
+			}
 			return auditlog.Write(ctx, tx, systemActor, auditlog.Entry{Action: "fax.received", TargetType: "fax",
 				TargetID: idText(id), DepartmentID: f.DepartmentID, Details: details})
 		}
@@ -800,6 +811,7 @@ func (s *Service) received(ctx context.Context, j job) error {
 	}
 	s.notify(ctx, f, hook)
 	if status == StatusReceived {
+		s.WakePrints()
 		if err := s.mailReceived(ctx, f, pdf); err != nil {
 			logging.Logf("fax", "WARN: fax %d: mail: %v", id, err)
 		}
