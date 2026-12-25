@@ -2578,6 +2578,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => '다른 프린터로 인쇄';
+
+  @override
+  String get faxPrintElsewhereNone => '준비된 다른 프린터가 없습니다.';
+
+  @override
   String faxPrintFailed(String printer) {
     return '$printer에서 인쇄되지 않았습니다.';
   }

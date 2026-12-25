@@ -359,7 +359,9 @@ class FaxController extends AsyncNotifier<FaxState> {
     return next;
   }
 
-  Future<void> printFax(FaxItem f) async => put(await _repo.print(f.id));
+  Future<void> printFax(FaxItem f, {String? printer}) async => put(await _repo.print(f.id, printer: printer));
+
+  Future<List<FaxPrinterName>> otherPrinters(FaxItem f) => _repo.otherPrinters(f.id);
 
   Future<void> forward(FaxItem f, List<String> to) => _repo.forward(f.id, to);
 }

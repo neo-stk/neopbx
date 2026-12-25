@@ -230,6 +230,11 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
     }
   }
 
+  Future<void> _printElsewhere(FaxItem f) => showNeoSheet<void>(
+    context: context,
+    builder: (sheetContext, bottom) => _PrinterSheet(bottom: bottom, fax: f),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -408,6 +413,13 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
             label: f.print == null ? l10n.faxPrint : l10n.faxPrintAgain,
             icon: FaxIcons.print,
             onPressed: () => unawaited(_print(f)),
+          )
+        else if (f.print?.elsewhere ?? false)
+          NeoButton(
+            key: const ValueKey('fax-print-elsewhere'),
+            label: l10n.faxPrintElsewhere,
+            icon: FaxIcons.print,
+            onPressed: () => unawaited(_printElsewhere(f)),
           ),
       ],
     );
@@ -549,6 +561,20 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
           body: SafeArea(child: child),
         );
 
+  /// Another printer may take the fax: its box may use more than one, and no
+  /// printer has it already. Where its computer is gone, a button of its own
+  /// offers it.
+  bool _offersPrinters(FaxItem f) {
+    final box = ref.read(faxControllerProvider).value?.boxes.where((b) => b.id == f.boxId).firstOrNull;
+    final p = f.print;
+    return f.hasDocument &&
+        !f.live &&
+        (box?.prints ?? false) &&
+        (box?.picksPrinter ?? false) &&
+        !(p?.elsewhere ?? false) &&
+        (p == null || !p.running || p.state == 'waiting');
+  }
+
   Future<void> _more(FaxItem f, BuildContext anchor) => showNeoSheet<void>(
     context: context,
     anchor: anchor,
@@ -580,6 +606,13 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
                 icon: NeoIcons.email,
                 label: l10n.faxForward,
                 onPressed: () => run(() => unawaited(_forward(f))),
+              ),
+            if (_offersPrinters(f))
+              LineRow(
+                key: const ValueKey('fax-more-printer'),
+                icon: FaxIcons.print,
+                label: l10n.faxPrintElsewhere,
+                onPressed: () => run(() => unawaited(_printElsewhere(f))),
               ),
             if (f.incoming && f.readAt != null && f.status == 'received')
               LineRow(
@@ -778,6 +811,116 @@ class _PageImage extends ConsumerWidget {
 
 /// Forward by mail: addresses as many as the server's limits allow, at the
 /// listed domains where the server says so; a refusal shows its words.
+/// Prints a fax on another printer than its box's (docs/fax.md, Print by hand).
+class _PrinterSheet extends ConsumerStatefulWidget {
+  const _PrinterSheet({required this.bottom, required this.fax});
+
+  final bool bottom;
+  final FaxItem fax;
+
+  @override
+  ConsumerState<_PrinterSheet> createState() => _PrinterSheetState();
+}
+
+class _PrinterSheetState extends ConsumerState<_PrinterSheet> {
+  /// null while they load.
+  List<FaxPrinterName>? _printers;
+  String? _picked;
+  String _problem = '';
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  String _words(Object e) => e is ApiException && e.message.isNotEmpty ? e.message : context.l10n.faxActionFailed;
+
+  Future<void> _load() async {
+    try {
+      final all = await ref.read(faxControllerProvider.notifier).otherPrinters(widget.fax);
+      if (!mounted) return;
+      setState(() {
+        _printers = all;
+        _picked = all.firstOrNull?.id;
+      });
+    } on Object catch (e) {
+      if (mounted) setState(() => _problem = _words(e));
+    }
+  }
+
+  Future<void> _print() async {
+    if (_busy || _picked == null) return;
+    setState(() {
+      _busy = true;
+      _problem = '';
+    });
+    try {
+      await ref.read(faxControllerProvider.notifier).printFax(widget.fax, printer: _picked);
+      if (mounted) Navigator.of(context).pop();
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _problem = _words(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = context.neo;
+    final was = widget.fax.print;
+    final printers = _printers;
+    return NeoSheet(
+      title: l10n.faxPrintElsewhere,
+      bottom: widget.bottom,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (was != null && was.mayBeOut)
+            Padding(
+              padding: const EdgeInsets.only(bottom: NeoSpace.s3),
+              child: Text(
+                l10n.faxPrintUnsure(was.printer),
+                key: const ValueKey('fax-printer-look'),
+                style: NeoText.body.copyWith(color: c.ink),
+              ),
+            ),
+          if (printers != null && printers.isEmpty)
+            Text(l10n.faxPrintElsewhereNone, style: NeoText.body.copyWith(color: c.ink2)),
+          for (final p in printers ?? const <FaxPrinterName>[])
+            NeoRow(
+              key: ValueKey('fax-printer-${p.id}'),
+              title: p.name,
+              wrap: true,
+              trailing: p.id == _picked ? Icon(NeoIcons.check, color: c.ink) : null,
+              onPressed: () => setState(() => _picked = p.id),
+            ),
+          if (_problem.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: NeoSpace.s3),
+              child: NoticeBox(text: _problem, icon: NeoIcons.problem),
+            ),
+        ],
+      ),
+      actions: [
+        NeoButton(label: l10n.cancel, onPressed: () => Navigator.of(context).pop()),
+        NeoButton(
+          key: const ValueKey('fax-printer-print'),
+          label: l10n.faxPrint,
+          kind: NeoButtonKind.primary,
+          onPressed: _busy || _picked == null ? null : () => unawaited(_print()),
+        ),
+      ],
+    );
+  }
+}
+
 class _ForwardSheet extends ConsumerStatefulWidget {
   const _ForwardSheet({required this.bottom, required this.fax});
 

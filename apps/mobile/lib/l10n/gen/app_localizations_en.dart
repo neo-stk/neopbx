@@ -2613,6 +2613,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'Print on another printer';
+
+  @override
+  String get faxPrintElsewhereNone => 'No other printer is ready.';
+
+  @override
   String faxPrintFailed(String printer) {
     return 'Not printed on $printer.';
   }

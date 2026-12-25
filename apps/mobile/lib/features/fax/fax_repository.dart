@@ -38,8 +38,11 @@ abstract interface class FaxRepository {
   Future<FaxItem> retry(String id);
   Future<FaxItem> cancel(String id);
 
-  /// Prints the fax on its box's printer.
-  Future<FaxItem> print(String id);
+  /// Prints the fax on its box's printer, or on [printer].
+  Future<FaxItem> print(String id, {String? printer});
+
+  /// The printers that can take the fax now instead of its box's.
+  Future<List<FaxPrinterName>> otherPrinters(String id);
 
   /// Mails the fax as PDF to 1 to 5 addresses.
   Future<void> forward(String id, List<String> to);
@@ -143,7 +146,17 @@ class ServerFaxRepository implements FaxRepository {
   Future<FaxItem> cancel(String id) async => FaxItem.fromApi(await _api.cancelFax(id: id));
 
   @override
-  Future<FaxItem> print(String id) async => FaxItem.fromApi(await _api.printFax(id: id));
+  Future<FaxItem> print(String id, {String? printer}) async => FaxItem.fromApi(
+    await _api.printFax(
+      id: id,
+      body: printer == null ? null : api.PrintFaxBody(printerId: printer),
+    ),
+  );
+
+  @override
+  Future<List<FaxPrinterName>> otherPrinters(String id) async => [
+    for (final p in (await _api.listOtherFaxPrinters(id: id)).items) (id: p.id, name: p.name),
+  ];
 
   @override
   Future<void> forward(String id, List<String> to) async {
@@ -322,13 +335,20 @@ class FakeFaxRepository implements FaxRepository {
   }
 
   @override
-  Future<FaxItem> print(String id) async {
-    calls.add('print $id');
+  Future<FaxItem> print(String id, {String? printer}) async {
+    calls.add(printer == null ? 'print $id' : 'print $id on $printer');
     final f = await get(id);
-    final next = f.withPrint(const FaxPrintout(state: 'waiting', printer: 'Office'));
+    final name = printers.where((p) => p.id == printer).firstOrNull?.name ?? 'Office';
+    final next = f.withPrint(FaxPrintout(state: 'waiting', printer: name));
     _put(next);
     return next;
   }
+
+  /// What [otherPrinters] answers.
+  List<FaxPrinterName> printers = const [];
+
+  @override
+  Future<List<FaxPrinterName>> otherPrinters(String id) async => printers;
 
   @override
   Future<void> delete(String id) async {

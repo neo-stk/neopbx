@@ -2617,6 +2617,12 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'किसी और प्रिंटर पर प्रिंट करें';
+
+  @override
+  String get faxPrintElsewhereNone => 'कोई और प्रिंटर तैयार नहीं है।';
+
+  @override
   String faxPrintFailed(String printer) {
     return '$printer पर प्रिंट नहीं हुआ।';
   }
