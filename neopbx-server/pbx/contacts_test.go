@@ -101,7 +101,7 @@ func TestTheLiveStateOfATrunkWithoutQualifyIsNotUnreachable(t *testing.T) {
 	rec := &liveRecorder{devices: map[string]bool{}, trunks: map[string]live.Registration{}}
 	c := &commandControl{answers: map[string]string{
 		"pjsip show registrations": " trk-1/sip:sip.example.net   trk-1   Registered   (exp. 543s)\n",
-		"pjsip show contacts":      contactsOutput,
+		"pjsip show contacts":      strings.Replace(contactsOutput, "Avail         12.430", "Unavail          nan", 1),
 	}}
 	s := NewControlOnly(c, rec)
 	for _, r := range []string{"trk-1", "trk-2"} {

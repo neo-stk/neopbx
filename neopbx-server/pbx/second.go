@@ -111,6 +111,7 @@ func (s *Service) writtenSeconds() map[string]time.Time {
 // configuration applied again when one moves.
 func (s *Service) followSecondServers(regs map[string]string) {
 	now := s.now()
+	fresh := s.fresh()
 	moved := false
 	s.secMu.Lock()
 	for id, st := range s.seconds {
@@ -122,6 +123,10 @@ func (s *Service) followSecondServers(regs map[string]string) {
 			// Both register: the line is on the second only while that
 			// one holds and the first does not.
 			second := first != "Registered" && regs[astconf.SecondRegistration(id)] == "Registered"
+			if fresh && st.onSecond && first != "Registered" && regs[astconf.SecondRegistration(id)] != "Rejected" {
+				// Asterisk has just started: the sign-in there may have no answer yet
+				second = true
+			}
 			if second != st.onSecond {
 				st.onSecond, st.since = second, now
 			}

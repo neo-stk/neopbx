@@ -489,8 +489,10 @@ type state struct {
 	connection    int
 	devicesKnown  bool
 	// trunkReach is whether Asterisk reaches each trunk's provider, by
-	// endpoint name, from the endpoint events.
-	trunkReach map[string]bool
+	// endpoint name, from the endpoint events and the contacts
+	// (readTrunkReach); reachEvents counts those events.
+	trunkReach  map[string]bool
+	reachEvents int
 	// trunkUnqualified names the trunks whose contacts Asterisk does not
 	// qualify (NonQual), from the last "pjsip show contacts": their
 	// endpoint state says nothing about the provider (#428, #510).
@@ -1468,8 +1470,9 @@ func (s *Service) onConnect(ctx context.Context) {
 		up := s.clock.Now().Sub(info.StartedAt)
 		s.st.info = &info
 		if s.o.Control != nil && (restarted || up >= 0 && up < recheckFor) {
+			// Whom the last Asterisk reached stays: a line on its second server
+			// does not go back to a first one that nothing says is there
 			s.st.freshUntil, s.st.answered = s.clock.Now().Add(recheckFor), map[string]bool{}
-			s.st.trunkReach = nil // the last Asterisk's
 			s.regs.Store(nil)
 		}
 		var pending []string
@@ -1521,13 +1524,37 @@ func (s *Service) seedTrunkReach(ctx context.Context) {
 	if s.o.Control == nil {
 		return
 	}
+	if s.readTrunkReach(ctx) {
+		s.liveTrunks()
+	}
+}
+
+// readTrunkReach reads the trunks' contacts and reports whether Asterisk has
+// checked one. After its start it has not for some seconds, and it sends no event
+// for a server that is still gone then: the next looks of the background poll
+// tell.
+func (s *Service) readTrunkReach(ctx context.Context) (seen bool) {
+	s.mu.Lock()
+	before := s.st.reachEvents
+	s.mu.Unlock()
 	text, err := s.o.Control.Command(ctx, listContacts)
 	if err != nil {
-		return
+		return false
 	}
-	seen := false
 	s.mu.Lock()
-	s.st.trunkUnqualified = unqualifiedTrunks(ParseContacts(text))
+	defer s.mu.Unlock()
+	unqualified := unqualifiedTrunks(ParseContacts(text))
+	if !s.st.freshUntil.IsZero() && s.clock.Now().Before(s.st.freshUntil) {
+		// Asterisk says so of every contact it has not checked since its start
+		maps.DeleteFunc(unqualified, func(name string, _ bool) bool {
+			_, known := s.st.trunkReach[name]
+			return known && !s.st.trunkUnqualified[name]
+		})
+	}
+	s.st.trunkUnqualified = unqualified
+	if s.st.reachEvents != before {
+		return false // an event is newer than the answer
+	}
 	for name, c := range ParseContactLines(text) {
 		if !strings.HasPrefix(name, engine.TrunkEndpointPrefix) || (c.Status != "Avail" && c.Status != "Unavail") {
 			continue
@@ -1538,10 +1565,7 @@ func (s *Service) seedTrunkReach(ctx context.Context) {
 		s.st.trunkReach[name] = c.Status == "Avail"
 		seen = true
 	}
-	s.mu.Unlock()
-	if seen {
-		s.liveTrunks()
-	}
+	return seen
 }
 
 // listingReloader is the reloader with the check that a reload of

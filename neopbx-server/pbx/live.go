@@ -43,6 +43,7 @@ func (s *Service) liveEndpoint(e asterisk.EndpointStateChange) {
 			s.st.trunkReach = map[string]bool{}
 		}
 		s.st.trunkReach[e.Endpoint.Resource] = online
+		s.st.reachEvents++
 		s.mu.Unlock()
 		s.liveTrunks()
 	}
@@ -122,17 +123,24 @@ func (s *Service) liveTrunks() {
 // signInSaid is what Asterisk says of a trunk's sign-in, "" for one that has had
 // no answer since Asterisk started: it says Unregistered of that one too.
 func (s *Service) signInSaid(name, status string) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.st.freshUntil.IsZero() || !s.clock.Now().Before(s.st.freshUntil) {
+	if !s.fresh() {
 		return status
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if status != "Unregistered" {
 		s.st.answered[name] = true
 	} else if !s.st.answered[name] {
 		return ""
 	}
 	return status
+}
+
+// fresh reports whether Asterisk has started within the last recheckFor.
+func (s *Service) fresh() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.st.freshUntil.IsZero() && s.clock.Now().Before(s.st.freshUntil)
 }
 
 // RegisteredEndpoints lists the devices' endpoints that are registered now.

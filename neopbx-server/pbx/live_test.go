@@ -159,11 +159,78 @@ func TestALineWaitsForItsSignInAfterAsteriskRestarted(t *testing.T) {
 	ctrl.setAnswer("pjsip show registrations", "No objects found.\n")
 	h.connect(started.Add(time.Minute))
 	said("no word after the restart", "")
-	for _, next := range []struct{ asterisk, live string }{{"Unregistered", ""}, {"Registered   (exp. 60s)", "Registered"}, {"Unregistered", "Unregistered"}} {
-		ctrl.setAnswer("pjsip show registrations", line+next.asterisk+"\n")
+	look := func(asterisk, live string) {
+		t.Helper()
+		ctrl.setAnswer("pjsip show registrations", line+asterisk+"\n")
 		if err := h.svc.PollSignIns(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		said(next.asterisk, next.live)
+		said(asterisk, live)
+	}
+	look("Unregistered", "")
+	look("Registered   (exp. 60s)", "Registered")
+	look("Unregistered", "Unregistered")
+	// A refusal is an answer
+	h.connect(started.Add(2 * time.Minute))
+	look("Unregistered", "")
+	look("Rejected", "Rejected")
+	// and a provider that says nothing is waited for no longer than this
+	ctrl.setAnswer("pjsip show registrations", line+"Unregistered\n")
+	h.connect(started.Add(3 * time.Minute))
+	look("Unregistered", "")
+	h.clk.Advance(recheckFor)
+	look("Unregistered", "Unregistered")
+}
+
+// A restart of Asterisk tells nothing about the servers of a line. One on its
+// second server stays there, also while Asterisk has checked no contact and no
+// sign-in has an answer: else a call goes to the first, which is still dead, and
+// waits for it. An emergency call does too. A server that restarted together with
+// Asterisk learns from the contacts that the first is gone.
+func TestALineStaysOnItsSecondServerWhenAsteriskRestarts(t *testing.T) {
+	contacts := func(first, second string) string {
+		return "  Contact:  trk-9/sip:192.0.2.9:5060   aaaaaaaaaa " + first + "   nan\n  Contact:  trk-9-2/sip:192.0.2.10:5060  bbbbbbbbbb " + second + "  5.0\n"
+	}
+	for _, mode := range []astconf.TrunkMode{astconf.TrunkAddress, astconf.TrunkRegister} {
+		t.Run(string(mode), func(t *testing.T) {
+			h := newHarness(t)
+			rec := &liveRecorder{devices: map[string]bool{}, trunks: map[string]live.Registration{}}
+			h.svc.o.Live = rec
+			const none, there = " trk-9/sip:192.0.2.9  trk-9   Unregistered\n trk-9-2/sip:192.0.2.10  trk-9   ", "Registered   (exp. 543s)\n"
+			ctrl := &commandControl{answers: map[string]string{"pjsip show contacts": contacts("NonQual", "NonQual"), "pjsip show registrations": "No objects found.\n"}}
+			if mode == astconf.TrunkRegister {
+				ctrl.setAnswer("pjsip show registrations", none+there)
+			}
+			h.svc.o.Control = ctrl
+			h.start()
+			h.svc.noteSecondServers([]astconf.Trunk{{ID: "9", Mode: mode, Host: "192.0.2.9", Second: &astconf.TrunkServer{Host: "192.0.2.10"}, SecondRegisters: mode == astconf.TrunkRegister}})
+			started := time.Now().Add(-time.Hour)
+			h.connect(started)
+			ctrl.setAnswer("pjsip show contacts", contacts("Unavail", "Avail"))
+			look := func() {
+				t.Helper()
+				if err := h.svc.PollSignIns(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			look()
+			on := func(when string) {
+				t.Helper()
+				if server, _ := h.svc.ServerOf("9"); server != ServerSecond || !h.svc.trunkDown("9") {
+					t.Errorf("%s: the line is on its %s server, the first counts out: %v", when, server, h.svc.trunkDown("9"))
+				}
+			}
+			on("before the restart")
+			ctrl.setAnswer("pjsip show contacts", contacts("NonQual", "NonQual"))
+			if mode == astconf.TrunkRegister {
+				ctrl.setAnswer("pjsip show registrations", none+"Unregistered\n")
+			}
+			h.connect(started.Add(time.Minute))
+			look()
+			on("after the restart")
+			if reg, _ := rec.trunk("trk-9"); reg.Reachable == nil || !*reg.Reachable {
+				t.Errorf("the live state hears %+v of a line whose second server answered", reg)
+			}
+		})
 	}
 }
