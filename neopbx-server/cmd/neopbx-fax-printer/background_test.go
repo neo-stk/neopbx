@@ -304,6 +304,51 @@ func TestTheCopyAtSignInIsReplacedByContentNotBySizeOrTime(t *testing.T) {
 	}
 }
 
+// The administrator's step from an AppImage runs the build that is open,
+// also when something else lies in the account's folder by then.
+func TestTheAdminStepRunsThisBuild(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("only an AppImage's program is copied for the step")
+	}
+	t.Setenv("APPIMAGE", "/tmp/NeoPBX.AppImage")
+	dir := t.TempDir()
+	c := setup(dir, "").(*faxprinter.CUPS)
+	self, _ := os.Executable()
+	fi, err := os.Stat(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Of the same size and newer than this build
+	to := filepath.Join(dir, "admin", "neopbx-fax-printer")
+	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(to, make([]byte, fi.Size()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(to, later, later); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.Program()
+	if err != nil || got != to || fileHash(got) != fileHash(self) {
+		t.Fatalf("the step runs another program: %s %v", got, err)
+	}
+	if left, _ := os.ReadDir(filepath.Dir(to)); len(left) != 1 {
+		t.Fatalf("left beside it: %v", left)
+	}
+	// No copy, no step: never what lies there
+	if err := os.RemoveAll(filepath.Dir(to)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Dir(to), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := c.Program(); err == nil {
+		t.Fatalf("a step without its program: %s", got)
+	}
+}
+
 // agent.log keeps its limit while the program runs, the earlier part kept once.
 func TestTheSignInLogKeepsItsLimitWhileRunning(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "agent.log")

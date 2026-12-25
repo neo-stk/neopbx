@@ -492,7 +492,11 @@ class CarService {
   final Ref _ref;
   final CarBridge bridge;
   final List<StreamSubscription<Object?>> _subs = [];
-  List<CarVoiceContact> _donated = const [];
+
+  /// Null until this run told the voice assistant anybody: it may still know
+  /// the people of an earlier run.
+  List<CarVoiceContact>? _donated;
+  Set<String> _signedIn = const {};
   ProviderSubscription<CarState>? _stateSub;
 
   Future<void> start() async {
@@ -515,22 +519,31 @@ class CarService {
     } on Object {
       // No car plugin on this platform (tests, desktop): nothing to show.
     }
+    if (_stateSub case final sub?) await _donate(sub.read());
   }
 
   // The people the voice assistant may call: favourites, the team, the
-  // phonebook, each once.
+  // phonebook, each once. Nobody of a phone system stays after its sign-out.
   Future<void> _donate(CarState s) async {
     if (s.loading) return;
     final blocked = s.locked || !s.signedIn;
+    final signedIn = {
+      for (final p in s.systems)
+        if (p.signedIn) p.id,
+    };
+    final signedOut = !signedIn.containsAll(_signedIn);
+    _signedIn = signedIn;
     // Without a car the state carries no lists: the people donated last stay.
-    if (!blocked && s.favourites.isEmpty && s.team.isEmpty && s.contacts.isEmpty) return;
+    if (!blocked && !signedOut && s.favourites.isEmpty && s.team.isEmpty && s.contacts.isEmpty) return;
     final seen = <String>{};
     final people = [
       for (final p in [...s.favourites, ...s.team, ...s.contacts])
         if (p.number.isNotEmpty && seen.add(p.name.toLowerCase()))
           CarVoiceContact(id: p.id, name: p.name, number: p.number, phoneSystemId: s.activeSystem?.id ?? ''),
     ].take(CarLimits.maxVoiceContacts).toList();
-    if (_sameContacts(people, _donated)) return;
+    final last = _donated;
+    final same = last == null ? people.isEmpty && s.signedIn : _sameContacts(people, last);
+    if (same && !signedOut) return;
     _donated = people;
     try {
       await bridge.donateContacts(people);
@@ -677,7 +690,7 @@ class CarService {
 
     final given = r.number?.trim();
     if (given != null && given.isNotEmpty) return given;
-    final known = find(_donated);
+    final known = find(_donated ?? const []);
     if (known != null || (id.isEmpty && name.isEmpty)) return known;
     final people = <CarVoiceContact>[];
     try {

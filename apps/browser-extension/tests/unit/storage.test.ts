@@ -116,3 +116,17 @@ it('locks storage on background startup and replies to a tab with only the origi
 	expect(handler(message, { id: 'test', tab: {} }, reply)).toBe(true);
 	await vi.waitFor(() => expect(reply).toHaveBeenCalledWith(server));
 });
+
+it('takes a kept pairing only with an address it would pair with', async () => {
+	const restrict = async () => {};
+	for (const [kept, token] of [
+		[server, 'placeholder'],
+		['http://127.0.0.1:3376', 'placeholder'],
+		['http://127.fernhill.example', ''],
+		['http://pbx.fernhill.example', '']
+	] as const) {
+		const { area } = storage({ server: kept, token: 'placeholder' });
+		const got = await load({ ...area, setAccessLevel: restrict } as unknown as chrome.storage.StorageArea);
+		expect([got.server, got.token]).toEqual([token && kept, token]);
+	}
+});

@@ -47,7 +47,8 @@ export function serverOrigin(input: string): string | null {
 		return null;
 	}
 	if (u.username || u.password) return null;
-	const loopback = u.hostname === 'localhost' || /^127\./.test(u.hostname) || u.hostname === '[::1]';
+	const loopback =
+		u.hostname === 'localhost' || /^127(?:\.\d{1,3}){3}$/.test(u.hostname) || u.hostname === '[::1]';
 	if (u.protocol === 'https:' || (u.protocol === 'http:' && loopback)) return u.origin;
 	return null;
 }

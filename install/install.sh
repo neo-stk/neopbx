@@ -63,11 +63,10 @@ die() {
 		printf '  %s\n' "$line" >&2
 	done
 	# Inside $(...) this ends only the subshell; the line that used it then
-	# fails too, and its fault report would follow this error. The mark,
-	# named by the script's process ($$ is the same in a subshell), says
-	# the error was told.
-	[ "${BASH_SUBSHELL:-0}" = 0 ] || [ "${FAULTS_TRAPPED:-}" != yes ] ||
-		: >"${TMPDIR:-/tmp}/neopbx-told.$$" 2>/dev/null || true
+	# fails too, and its fault report would follow this error. The mark
+	# (trap_faults) says the error was told.
+	[ "${BASH_SUBSHELL:-0}" = 0 ] || [ -z "${TOLD:-}" ] ||
+		printf 'told\n' >&"$TOLD" || true
 	exit 1
 }
 
@@ -431,19 +430,21 @@ main() {
 # script under set -e; this says where and that the fault is the
 # installer's, instead of ending without a word. Only the script itself,
 # not a subshell, says it: a failure inside $(...) is said once, at the
-# line that used it.
+# line that used it. TOLD is an open file with no name, which subshells
+# share: die marks there that it told the error.
 trap_faults() {
-	FAULTS_TRAPPED=yes
+	local file
+	if file=$(mktemp 2>/dev/null); then
+		exec {TOLD}<>"$file"
+		rm -f "$file"
+	fi
 	trap 'installer_fault "$LINENO" "$BASH_COMMAND" "$?"' ERR
 }
 
 # installer_fault LINE COMMAND STATUS
 installer_fault() {
 	[ "$BASH_SUBSHELL" = 0 ] || return 0
-	if [ -e "${TMPDIR:-/tmp}/neopbx-told.$$" ]; then
-		rm -f "${TMPDIR:-/tmp}/neopbx-told.$$"
-		return 0
-	fi
+	[ -z "${TOLD:-}" ] || [ ! -s "/dev/fd/$TOLD" ] || return 0
 	printf '%sERROR:%s %s stopped at line %s: %s failed (status %s).\n' "$RED" "$NC" \
 		"$(basename "${BASH_SOURCE[1]:-$0}")" "$1" "$2" "$3" >&2
 	printf '  This is a fault in the installer, not in your system. Report these lines at github.com/neo-stk/neopbx/issues\n' >&2

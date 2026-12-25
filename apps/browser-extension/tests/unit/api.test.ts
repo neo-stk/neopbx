@@ -27,7 +27,11 @@ describe('the server address', () => {
 	it('takes plain http only for this computer', () => {
 		expect(serverOrigin('http://127.0.0.1:3376')).toBe('http://127.0.0.1:3376');
 		expect(serverOrigin('http://localhost:3376')).toBe('http://localhost:3376');
+		expect(serverOrigin('http://127.1')).toBe('http://127.0.0.1');
+		expect(serverOrigin('http://[::1]:3376')).toBe('http://[::1]:3376');
 		expect(serverOrigin('http://pbx.fernhill.example')).toBeNull();
+		expect(serverOrigin('http://127.fernhill.example')).toBeNull();
+		expect(serverOrigin('http://127.0.0.1.fernhill.example')).toBeNull();
 		expect(serverOrigin('ftp://pbx.fernhill.example')).toBeNull();
 		expect(serverOrigin('https://user:pw@pbx.fernhill.example')).toBeNull();
 	});
