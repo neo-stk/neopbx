@@ -1116,6 +1116,30 @@ describe('attentionCopy describes each condition', () => {
 			action: 'Open the directory settings'
 		},
 		{
+			item: {
+				kind: 'phones_not_back',
+				severity: 'warning',
+				count: 12,
+				href: '/admin/devices',
+				details: { late: 'false' }
+			},
+			title: '12 phones are not back since Asterisk restarted',
+			detail: 'Most do within two minutes.',
+			action: 'Open the phones'
+		},
+		{
+			item: {
+				kind: 'phones_not_back',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/devices',
+				details: { late: 'true', names: '202 Bob Lind' }
+			},
+			title: '1 phone is not back since Asterisk restarted',
+			detail: 'Check their power and network: 202 Bob Lind',
+			action: 'Open the phones'
+		},
+		{
 			// The VM may not restart by itself
 			item: {
 				kind: 'appliance_restart_waiting',

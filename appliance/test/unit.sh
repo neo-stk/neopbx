@@ -70,6 +70,48 @@ refused "a time zone outside the zone files" timezone set Mars/Olympus
 refused "a time zone with a path" timezone set ../../etc/passwd
 refused "a user name with a space" new-password "own er"
 refused "an empty user name" new-password ""
+refused "an unknown option of a new password" new-password owner --other
+
+# The server's command as a stub: olivia is an owner who signs in through a
+# provider, nobody is no account
+stub=$work/bin/server-cli
+cat >"$stub" <<'EOF'
+#!/bin/sh
+[ "$2" = reset-password ] || exit 1
+read -r pw
+case "$3 $5" in
+"olivia ") echo "add --sign-in-here" >&2; exit 4 ;;
+"nobody ") echo 'neopbx-server: there is no account "nobody"' >&2; exit 1 ;;
+esac
+echo "the log's line" >&2
+echo "set: $pw"
+EOF
+chmod +x "$stub"
+new_password() {
+	status=0
+	out=$(PATH=$work/bin:$PATH NEOPBX_APPLIANCE_ROOT=$work/root NEOPBX_APPLIANCE_CLI=$stub bash "$agent" new-password "$@" 2>&1) || status=$?
+}
+for args in "owner" "olivia --sign-in-here"; do
+	# shellcheck disable=SC2086
+	new_password $args
+	if [ "$status" = 0 ] && [[ $out =~ ^[0-9a-f]{24}$ ]]; then
+		pass "a new password for $args is all it prints"
+	else
+		fail "a new password for $args: $status $out"
+	fi
+done
+new_password olivia
+if [ "$status" = 4 ] && [ -z "$out" ]; then
+	pass "an owner who signs in elsewhere is for the screen to ask about"
+else
+	fail "an owner who signs in elsewhere: $status $out"
+fi
+new_password nobody
+if [ "$status" = 1 ] && [[ $out == *'no account "nobody"' ]]; then
+	pass "a refused new password says why"
+else
+	fail "a refused new password: $status $out"
+fi
 
 if run network static 192.168.1.20/24 192.168.1.1 "192.168.1.1, 9.9.9.9" >/dev/null 2>&1 && grep -q '^DNS=9.9.9.9$' "$net"; then
 	pass "spaces in the DNS list do not count"

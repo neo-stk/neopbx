@@ -252,6 +252,13 @@ func (l *Link) Address() string { return l.media.Addr().String() }
 // Session is the UUID Asterisk names when its AudioSocket connects.
 func (l *Link) Session() string { return l.session }
 
+// alone reports whether the bot is in the channel with nobody else, where the
+// end-to-end encryption starts once somebody joins.
+func (l *Link) alone() bool {
+	vc := l.vc.Load()
+	return vc != nil && vc.dave.waitsAlone()
+}
+
 // Ready reports whether audio flows end-to-end encrypted.
 func (l *Link) Ready() bool {
 	vc := l.vc.Load()
