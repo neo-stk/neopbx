@@ -12489,7 +12489,7 @@
           "users"
         ],
         "summary": "Import accounts from a CSV",
-        "description": "Makes accounts from a file with the columns username, email, first_name, last_name, department, role, language and time_zone, or 3CX's EmailAddress, FirstName, LastName, Department and Role. Each gets a one-time password link, answered this once and mailed unless `send_mail` is false. A role above the caller's and every system role is refused, as in POST /api/users. 409 `public_url_required`. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
+        "description": "Makes accounts from a file with the columns username, email, first_name, last_name, department, role, language and time_zone, or 3CX's EmailAddress, FirstName, LastName, Department and Role. Each gets a one-time password link, answered this once and mailed unless `send_mail` is false. A role above the caller's and every system role is refused, as in POST /api/users. The mails go out behind all other mail. 409 `public_url_required`, which a check says in `warnings`. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
         "x-permission": "account.create",
         "security": [
           {
@@ -44594,7 +44594,7 @@
           "extensions"
         ],
         "summary": "Import extensions from a CSV",
-        "description": "Makes extensions from a file in the column layout of 3CX's user export: Number, FirstName, LastName, EmailAddress, OutboundCallerID, DID (several joined with a colon), Department, Disabled, and NeoPBX's OutboundCalls, EmergencyCallerID, RingSeconds and ShowNumber. EmailAddress links the one account the caller sees with that address, DID points numbers the caller may change at the extension; one that does not match is in `left_out` and the row goes in without it. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
+        "description": "Makes extensions from a file in the column layout of 3CX's user export: Number, FirstName, LastName, EmailAddress, OutboundCallerID, DID (several joined with a colon), Department, Disabled, and NeoPBX's OutboundCalls, EmergencyCallerID, RingSeconds and ShowNumber. EmailAddress links the one account the caller sees with that address, DID points numbers the caller may change at the extension; one that does not match, or that leads somewhere already, is in `left_out` and the row goes in without it. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
         "x-permission": "extension.edit",
         "security": [
           {
@@ -89610,7 +89610,9 @@
           "rows",
           "refused",
           "left_out",
-          "ignored_columns"
+          "ignored_columns",
+          "warnings",
+          "refused_file"
         ],
         "additionalProperties": false,
         "properties": {
@@ -89695,6 +89697,23 @@
               "type": "string"
             },
             "description": "Columns of the file that are not read."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "code": { "type": "string" },
+                "error": { "type": "string", "description": "Why, in the request language." }
+              }
+            },
+            "description": "In a check, what would refuse the import as a whole, such as `public_url_required`; else empty."
+          },
+          "refused_file": {
+            "type": "string",
+            "description": "The refused rows as a CSV: the file's own header and cells, and the reason in a last column `error`, to correct and import. Empty when no row was refused."
           }
         }
       },
@@ -89707,7 +89726,9 @@
           "rows",
           "refused",
           "left_out",
-          "ignored_columns"
+          "ignored_columns",
+          "warnings",
+          "refused_file"
         ],
         "additionalProperties": false,
         "properties": {
@@ -89789,6 +89810,23 @@
               "type": "string"
             },
             "description": "Columns of the file that are not read."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "code": { "type": "string" },
+                "error": { "type": "string", "description": "Why, in the request language." }
+              }
+            },
+            "description": "In a check, what would refuse the import as a whole, such as `public_url_required`; else empty."
+          },
+          "refused_file": {
+            "type": "string",
+            "description": "The refused rows as a CSV: the file's own header and cells, and the reason in a last column `error`, to correct and import. Empty when no row was refused."
           }
         }
       },
@@ -89801,7 +89839,9 @@
           "rows",
           "refused",
           "left_out",
-          "ignored_columns"
+          "ignored_columns",
+          "warnings",
+          "refused_file"
         ],
         "additionalProperties": false,
         "properties": {
@@ -89893,6 +89933,23 @@
               "type": "string"
             },
             "description": "Columns of the file that are not read."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "code": { "type": "string" },
+                "error": { "type": "string", "description": "Why, in the request language." }
+              }
+            },
+            "description": "In a check, what would refuse the import as a whole, such as `public_url_required`; else empty."
+          },
+          "refused_file": {
+            "type": "string",
+            "description": "The refused rows as a CSV: the file's own header and cells, and the reason in a last column `error`, to correct and import. Empty when no row was refused."
           }
         }
       },

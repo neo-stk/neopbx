@@ -32,7 +32,11 @@ function importOf<S extends v.GenericSchema>(item: S) {
 		rows: v.array(item),
 		refused: v.array(ImportCell),
 		left_out: v.array(ImportCell),
-		ignored_columns: v.array(v.string())
+		ignored_columns: v.array(v.string()),
+		/** What would refuse the import as a whole, in a check */
+		warnings: v.array(v.object({ code: v.string(), error: v.string() })),
+		/** The refused rows as a CSV with the reason in a last column, '' for none */
+		refused_file: v.string()
 	});
 }
 
@@ -85,6 +89,8 @@ export interface ImportAnswer<T extends ImportRow> {
 	refused: ImportCell[];
 	left_out: ImportCell[];
 	ignored_columns: string[];
+	warnings: { code: string; error: string }[];
+	refused_file: string;
 }
 
 /** check only says what would happen; good_rows imports the rows that check out */
@@ -123,7 +129,8 @@ export function importDIDs(
 
 export function importUsers(
 	file: File,
-	query: ImportMode & { department_id?: string }
+	/** send_mail false: nobody gets their password link by mail */
+	query: ImportMode & { department_id?: string; send_mail?: false }
 ): Promise<ImportAnswer<ImportedUser>> {
 	return api(wrapped(UserImport), '/api/users/import', {
 		method: 'POST',

@@ -22,6 +22,7 @@ const KEYS: Readonly<Record<string, string>> = {
 	'account.second_factor_removed': 'account.event_factor_off',
 	'profile.recovery_codes_renewed': 'account.event_codes_renewed',
 	'profile.email_confirmed': 'account.event_email_confirmed',
+	'account.updated': 'account.event_email_changed',
 	'account.disabled': 'account.event_disabled',
 	'account.enabled': 'account.event_enabled',
 	'account.system_role_changed': 'account.event_role_changed'

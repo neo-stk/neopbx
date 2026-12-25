@@ -7,7 +7,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import type { ImportAnswer, ImportMode, ImportRow } from '../../../src/lib/api/imports.ts';
-import { rowNotes } from '../../../src/lib/imports/imports.ts';
+import { refusedName, rowNotes } from '../../../src/lib/imports/imports.ts';
 import ImportSheet from '../../../src/lib/imports/ImportSheet.svelte';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { eventKey } from '../../../src/lib/account/security-events.ts';
@@ -26,13 +26,18 @@ const answer = (bad: boolean, created = 0): ImportAnswer<ImportRow> => ({
 	],
 	refused: bad ? [cell(3, 'DID', 'This number is on a trunk already.')] : [],
 	left_out: [cell(2, 'EmailAddress', 'No account has this address.')],
-	ignored_columns: ['MAC']
+	ignored_columns: ['MAC'],
+	warnings: [],
+	refused_file: bad ? 'number,error\n2,DID: This number is on a trunk already.\n' : ''
 });
 
-async function open(bad: boolean) {
-	const send = vi.fn((_: File, mode: ImportMode) => Promise.resolve(answer(bad, mode.check ? 0 : 1)));
+async function open(bad: boolean, warning = '') {
+	const warnings = warning ? [{ code: 'x', error: warning }] : [];
+	const send = vi.fn((_: File, mode: ImportMode) =>
+		Promise.resolve({ ...answer(bad, mode.check ? 0 : 1), warnings })
+	);
 	const onsaved = vi.fn();
-	render(ImportSheet, {
+	const { unmount } = render(ImportSheet, {
 		props: {
 			title: 'Import numbers',
 			intro: 'Columns.',
@@ -45,7 +50,7 @@ async function open(bad: boolean) {
 	const file = new File(['number\n1\n2\n'], 'list.csv', { type: 'text/csv' });
 	await fireEvent.change(screen.getByLabelText('CSV file'), { target: { files: [file] } });
 	await screen.findByRole('table', { name: 'Preview' });
-	return { send, onsaved, modes: () => send.mock.calls.map((c) => c[1]) };
+	return { send, onsaved, unmount, modes: () => send.mock.calls.map((c) => c[1]) };
 }
 
 test('checks the file, names the refused cell and imports only the good rows', async () => {
@@ -65,6 +70,33 @@ test('imports the whole file when nothing is refused', async () => {
 	const { modes } = await open(false);
 	await fireEvent.click(screen.getByRole('button', { name: 'Import 2 rows' }));
 	await waitFor(() => expect(modes()).toEqual([{ check: true }, {}]));
+});
+
+test('offers the rows left out as a file, and only then', async () => {
+	const made: Blob[] = [];
+	URL.createObjectURL = (b) => (made.push(b as Blob), 'blob:x');
+	URL.revokeObjectURL = () => {};
+	const name = vi.fn();
+	const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+		this: HTMLAnchorElement
+	) {
+		name(this.download);
+	});
+	const { unmount } = await open(true);
+	await fireEvent.click(screen.getByRole('button', { name: 'Save the rows left out' }));
+	expect(name).toHaveBeenCalledWith('list-left-out.csv');
+	expect(await made[0]!.text()).toContain('DID: This number is on a trunk already.');
+	click.mockRestore();
+	unmount();
+	await open(false);
+	expect(screen.queryByRole('button', { name: 'Save the rows left out' })).toBeNull();
+	expect(refusedName('')).toBe('import-left-out.csv');
+});
+
+test('a warning of the check is shown, and the import waits for it', async () => {
+	await open(false, 'Set the console address first.');
+	expect(screen.getByText('Set the console address first.')).toBeInTheDocument();
+	expect(screen.getByRole('button', { name: 'Import 2 rows' })).toBeDisabled();
 });
 
 test('keeps several notes of a row together', () => {

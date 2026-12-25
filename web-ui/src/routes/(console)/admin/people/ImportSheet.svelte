@@ -1,7 +1,7 @@
 <!--
   Import people from a CSV file (account.create, POST /api/users/import):
   each row becomes an account with a one-time password link, mailed when
-  the server can send mail. A file from 3CX's user export works too. After
+  the server can send mail and the switch is on. A file from 3CX's user export works too. After
   the import the page shows the links that were not mailed
   (ImportedLinksDialog).
 -->
@@ -13,9 +13,11 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import ImportSheet from '#lib/imports/ImportSheet.svelte';
 	import { MAX_IMPORT_ROWS } from '#lib/imports/imports.ts';
+	import { session } from '#lib/state/session.svelte.ts';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import type { Column } from '#lib/ui/table.ts';
 
 	interface Props {
@@ -29,6 +31,7 @@
 	let department = $state(
 		untrack(() => departments.find((d) => d.is_default)?.id ?? departments[0]?.id ?? '')
 	);
+	let mail = $state(true);
 
 	const columns = $derived<Column<ImportedUser>[]>([
 		{ id: 'name', label: t('extensions.col_name'), cell: nameCell, minWidth: '10rem' },
@@ -50,8 +53,13 @@
 	title={t('people.import_title')}
 	intro={t('people.import_intro', { max: formatNumber(MAX_IMPORT_ROWS) })}
 	{columns}
-	dependsOn={department}
-	send={(file, mode) => importUsers(file, { ...mode, department_id: department || undefined })}
+	dependsOn={`${department} ${mail}`}
+	send={(file, mode) =>
+		importUsers(file, {
+			...mode,
+			department_id: department || undefined,
+			...(mail ? {} : { send_mail: false })
+		})}
 	{onclose}
 	onsaved={(answer) => onsaved(answer.rows)}
 >
@@ -64,6 +72,9 @@
 						bind:value={department}
 					/>{/snippet}
 			</Field>
+		{/if}
+		{#if session.mailReady}
+			<Switch label={t('people.import_mail')} hint={t('people.import_mail_hint')} bind:checked={mail} />
 		{/if}
 	{/snippet}
 </ImportSheet>
