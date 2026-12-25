@@ -2,6 +2,7 @@ package reports
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -91,6 +92,10 @@ const settle = 30 * time.Second
 // failed.
 type stretch struct{ from, to time.Time }
 
+// maxHeld is how far back the next hourly report begins after a run in which
+// nobody could get one: a report that keeps failing does not grow for ever.
+const maxHeld = 7 * 24 * time.Hour
+
 // RunDue sends every enabled schedule whose time has come and sets its
 // next time. It returns how many it sent or tried.
 func (s *Scheduler) RunDue(ctx context.Context) (int, error) {
@@ -151,7 +156,8 @@ type recipientAccount struct {
 // Send runs a schedule now for each recipient and queues the mails, and
 // records the run. kind is "schedule" or "manual". The run's error is a
 // code: owner_gone, owner_no_permission, mail_not_configured,
-// no_recipients, report_failed.
+// no_recipients, report_failed, and recipients_failed for one that was sent,
+// though not to everybody (ScheduleRun.FailedRecipients).
 func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (ScheduleRun, error) {
 	var hours stretch
 	if sched.Frequency == Hourly {
@@ -163,7 +169,7 @@ func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (Sche
 // send is Send with the hours an hourly report covers.
 func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, hours stretch) (ScheduleRun, error) {
 	now := s.now()
-	run := ScheduleRun{ScheduleID: sched.ID, Kind: kind, Status: RunSent}
+	run := ScheduleRun{ScheduleID: sched.ID, Kind: kind, Status: RunSent, FailedRecipients: []string{}}
 	first, last := sched.RunPeriod(now, sched.Location(s.zone()))
 	run.PeriodFrom.Time, run.PeriodTo.Time = first, last.AddDate(0, 0, 1)
 	if sched.Frequency == Hourly {
@@ -221,31 +227,38 @@ func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, hours
 	} else if run.Status == RunSent {
 		fail(RunFailed, "mail_not_configured")
 	}
-	var mails []pbxmail.Mail
+	// Each recipient's mail stands for itself: what is wrong with one report
+	// holds nobody else's up
+	type letter struct {
+		mail pbxmail.Mail
+		name string
+	}
+	var mails []letter
 	if run.Status == RunSent {
 		for _, a := range accounts {
 			m, rows, empty, err := s.render(ctx, sched, def, scope, a, now, hours)
 			if err != nil {
 				logging.Logf("reports", "WARN: scheduled report %d for account %d: %v", sched.ID, a.id, err)
-				fail(RunFailed, "report_failed")
-				break
+				run.FailedRecipients = append(run.FailedRecipients, a.name)
+				continue
 			}
 			if empty && sched.Frequency == Hourly && kind == "schedule" {
-				run.Status = RunEmpty
+				// The same for all: nobody misses anything
+				run.Status, run.FailedRecipients = RunEmpty, []string{}
 				break
 			}
 			run.RowCount = max(run.RowCount, rows)
-			mails = append(mails, m)
+			mails = append(mails, letter{m, a.name})
 		}
-	}
-	if run.Status != RunSent {
-		// Nobody gets what the next run sends again
-		mails, run.RowCount = nil, 0
+		if run.Status == RunSent && len(mails) == 0 {
+			fail(RunFailed, "report_failed")
+		}
 	}
 	err := s.DB.InTx(ctx, func(tx *store.Tx) error {
 		for _, m := range mails {
-			if err := s.Mail.Enqueue(ctx, tx, m); err != nil {
+			if err := s.Mail.Enqueue(ctx, tx, m.mail); err != nil {
 				if errors.Is(err, pbxmail.ErrAddress) {
+					run.FailedRecipients = append(run.FailedRecipients, m.name)
 					continue
 				}
 				return err
@@ -254,18 +267,31 @@ func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, hours
 		}
 		if run.Status == RunSent && run.RecipientCount == 0 {
 			run.Status, run.Error = RunSkipped, "no_recipients"
+		} else if run.Status == RunSent && len(run.FailedRecipients) > 0 {
+			run.Error = "recipients_failed"
 		}
-		if sched.Frequency == Hourly && kind == "schedule" && run.Status != RunFailed {
-			// With the mails, so each call is in one report: what a failed run
-			// or a stop of the server left out is in the next one
-			if _, err := tx.Exec(ctx, `UPDATE report_schedules SET covered_until = ? WHERE id = ?`, store.TimeValue(hours.to), sched.ID); err != nil {
+		if sched.Frequency == Hourly && kind == "schedule" {
+			// With the mails, so nobody gets a call twice. Once somebody got
+			// theirs the next one begins here for all, and the run names who
+			// missed these hours. When nobody did, the next one has them too
+			until := hours.to
+			if run.Status == RunFailed {
+				if until = hours.from; until.Before(hours.to.Add(-maxHeld)) {
+					until = hours.to.Add(-maxHeld)
+				}
+			}
+			if _, err := tx.Exec(ctx, `UPDATE report_schedules SET covered_until = ? WHERE id = ?`, store.TimeValue(until), sched.ID); err != nil {
 				return err
 			}
 		}
+		failed, err := json.Marshal(run.FailedRecipients)
+		if err != nil {
+			return err
+		}
 		finished := s.now()
 		id, err := tx.Insert(ctx, `INSERT INTO report_runs (schedule_id, kind, status, period_from, period_to, row_count, recipient_count, error,
-			started_at, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, sched.ID, kind, run.Status, store.TimeValue(run.PeriodFrom.Time),
-			store.TimeValue(run.PeriodTo.Time), run.RowCount, run.RecipientCount, run.Error, store.TimeValue(now), store.TimeValue(finished))
+			failed_recipients, started_at, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, sched.ID, kind, run.Status, store.TimeValue(run.PeriodFrom.Time),
+			store.TimeValue(run.PeriodTo.Time), run.RowCount, run.RecipientCount, run.Error, string(failed), store.TimeValue(now), store.TimeValue(finished))
 		if err != nil {
 			return err
 		}
@@ -280,7 +306,7 @@ func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, hours
 		}
 		return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "report_schedule.sent",
 			TargetType: "report_schedule", TargetID: strconv.FormatInt(sched.ID, 10), DepartmentID: sched.DepartmentID,
-			Details: map[string]any{"kind": kind, "status": run.Status, "error": run.Error, "recipients": run.RecipientCount, "rows": run.RowCount,
+			Details: map[string]any{"kind": kind, "status": run.Status, "error": run.Error, "recipients": run.RecipientCount, "failed_recipients": run.FailedRecipients, "rows": run.RowCount,
 				"report_id": sched.ReportID, "name": sched.Name, "format": sched.Format, "run_id": strconv.FormatInt(id, 10),
 				"period_from": httpx.ISOTime(run.PeriodFrom.Time), "period_to": httpx.ISOTime(run.PeriodTo.Time)}})
 	})
@@ -289,6 +315,14 @@ func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, hours
 	}
 	if len(mails) > 0 && s.Mail != nil {
 		s.Mail.Wake()
+	}
+	if run.Error == "recipients_failed" {
+		zone := sched.Location(s.zone())
+		if err := eventlog.Write(ctx, s.DB, eventlog.CodeReportRecipientsFail, map[string]string{"name": sched.Name, "people": strings.Join(run.FailedRecipients, ", "),
+			"from": run.PeriodFrom.Time.In(zone).Format("2006-01-02 15:04"), "to": run.PeriodTo.Time.In(zone).Format("2006-01-02 15:04"),
+			"schedule_id": strconv.FormatInt(sched.ID, 10)}, s.now()); err != nil {
+			logging.Logf("reports", "WARN: event of scheduled report %d: %v", sched.ID, err)
+		}
 	}
 	if run.Status == RunFailed {
 		if err := eventlog.Write(ctx, s.DB, eventlog.CodeScheduledReportFails, map[string]string{"name": sched.Name, "error": run.Error,

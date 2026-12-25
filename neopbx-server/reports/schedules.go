@@ -68,17 +68,20 @@ type Schedule struct {
 
 // ScheduleRun is one run of a schedule.
 type ScheduleRun struct {
-	ID             int64       `json:"id,string"`
-	ScheduleID     int64       `json:"schedule_id,string"`
-	Kind           string      `json:"kind"`
-	Status         string      `json:"status"`
-	PeriodFrom     httpx.Time  `json:"period_from"`
-	PeriodTo       httpx.Time  `json:"period_to"`
-	RowCount       int         `json:"row_count"`
-	RecipientCount int         `json:"recipient_count"`
-	Error          string      `json:"error"`
-	StartedAt      httpx.Time  `json:"started_at"`
-	FinishedAt     *httpx.Time `json:"finished_at"`
+	ID             int64      `json:"id,string"`
+	ScheduleID     int64      `json:"schedule_id,string"`
+	Kind           string     `json:"kind"`
+	Status         string     `json:"status"`
+	PeriodFrom     httpx.Time `json:"period_from"`
+	PeriodTo       httpx.Time `json:"period_to"`
+	RowCount       int        `json:"row_count"`
+	RecipientCount int        `json:"recipient_count"`
+	Error          string     `json:"error"`
+	// FailedRecipients are the names of those whose report could not be made or
+	// sent: they do not get this period again.
+	FailedRecipients []string    `json:"failed_recipients"`
+	StartedAt        httpx.Time  `json:"started_at"`
+	FinishedAt       *httpx.Time `json:"finished_at"`
 }
 
 // ScheduleError is a schedule that does not check out: Field names the
@@ -479,7 +482,7 @@ func ListRuns(ctx context.Context, q store.Querier, schedule int64, limit, offse
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM report_runs WHERE schedule_id = ?`, schedule).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := q.Query(ctx, `SELECT id, schedule_id, kind, status, period_from, period_to, row_count, recipient_count, error, started_at, finished_at
+	rows, err := q.Query(ctx, `SELECT id, schedule_id, kind, status, period_from, period_to, row_count, recipient_count, error, failed_recipients, started_at, finished_at
 		FROM report_runs WHERE schedule_id = ? ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?`, schedule, limit, offset)
 	if err != nil {
 		return nil, 0, err
@@ -489,9 +492,13 @@ func ListRuns(ctx context.Context, q store.Querier, schedule int64, limit, offse
 	for rows.Next() {
 		var r ScheduleRun
 		var finished sql.Null[httpx.Time]
+		var failed string
 		if err := rows.Scan(&r.ID, &r.ScheduleID, &r.Kind, &r.Status, &r.PeriodFrom, &r.PeriodTo, &r.RowCount, &r.RecipientCount,
-			&r.Error, &r.StartedAt, &finished); err != nil {
+			&r.Error, &failed, &r.StartedAt, &finished); err != nil {
 			return nil, 0, err
+		}
+		if json.Unmarshal([]byte(failed), &r.FailedRecipients) != nil || r.FailedRecipients == nil {
+			r.FailedRecipients = []string{}
 		}
 		if finished.Valid {
 			t := finished.V

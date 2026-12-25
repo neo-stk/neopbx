@@ -4,6 +4,9 @@
 -- the hour before next_run_at.
 ALTER TABLE report_schedules ADD COLUMN covered_until TEXT;
 
+-- The names of those who did not get a report the others got, a JSON array.
+ALTER TABLE report_runs ADD COLUMN failed_recipients TEXT NOT NULL DEFAULT '[]';
+
 -- When the server learnt of a call's end, for one it learnt of late: a restart
 -- cut the call off, or the database took no records for a while. The hourly
 -- reports count such a call then, since the report of the hour it ended in has

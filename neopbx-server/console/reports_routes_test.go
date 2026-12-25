@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -669,9 +670,11 @@ func TestEveryEndedCallIsInOneHourlyReport(t *testing.T) {
 	})
 }
 
-// When the report of one recipient cannot be made, nobody gets it: the next run
-// covers its hours for all of them, and each gets each call once.
-func TestAFailedHourlyReportGoesToNobody(t *testing.T) {
+// Each recipient's mail stands for itself: when the report of one cannot be
+// made, the others get theirs, the run, an event and the audit log name who got
+// none, and nobody gets a call twice. When nobody could get one, the next run
+// has these hours too, for seven days at most.
+func TestOneRecipientsFailureHoldsNobodyUp(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s, fake := mailServer(t, db)
 		// A saved schedule takes its next hour from the real clock
@@ -690,50 +693,121 @@ func TestAFailedHourlyReportGoesToNobody(t *testing.T) {
 		}
 		exec(`UPDATE accounts SET email = 'mira@fernhill.example', language = 'en' WHERE id = ?`, mira)
 		exec(`UPDATE accounts SET email = 'noah@fernhill.example', language = '' WHERE id = ?`, noah)
-		owner.do("POST", "/api/report-schedules", map[string]any{"name": "Calls", "report_id": "calls_by_direction", "format": "csv",
-			"frequency": "hourly", "time_zone": "UTC", "department_id": main, "recipient_ids": []string{mira, noah}}).want(t, 201, "create")
-		if err := db.InTx(ctx, func(tx *store.Tx) error {
-			return calling.WriteCalls(ctx, tx, []engine.CallRecord{{ID: "one", Direction: engine.DirectionOutbound, DepartmentID: main, StartedAt: start.Add(20 * time.Minute),
-				EndedAt: start.Add(21 * time.Minute), From: engine.Party{Number: "301"}, To: engine.Party{Number: "+493023125111"}, Outcome: engine.OutcomeCancelled}})
-		}); err != nil {
-			t.Fatal(err)
+		schedule := func(frequency string) int64 {
+			t.Helper()
+			raw := owner.do("POST", "/api/report-schedules", map[string]any{"name": "Calls " + frequency, "report_id": "calls_by_direction", "format": "csv",
+				"frequency": frequency, "time_zone": "UTC", "department_id": main, "recipient_ids": []string{mira, noah}}).want(t, 201, "create").data()["id"].(string)
+			id, _ := strconv.ParseInt(raw, 10, 64)
+			return id
 		}
-		// Noah has no language, so the server's is asked for after Mira's report
-		// was made: there the calls cannot be read
-		breaks := true
-		now := start.Add(time.Hour + time.Minute)
+		hourly := schedule("hourly")
+		call := func(id string, at time.Duration) {
+			t.Helper()
+			if err := db.InTx(ctx, func(tx *store.Tx) error {
+				return calling.WriteCalls(ctx, tx, []engine.CallRecord{{ID: id, Direction: engine.DirectionOutbound, DepartmentID: main, StartedAt: start.Add(at),
+					EndedAt: start.Add(at + time.Minute), From: engine.Party{Number: "301"}, To: engine.Party{Number: "+493023125111"}, Outcome: engine.OutcomeCancelled}})
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// An account without a language asks for the server's: there the calls
+		// cannot be read from then on, until the run is over
+		now, breaks, away := start, false, false
 		sc := &reports.Scheduler{DB: db, Mail: s.srv.deps.Mail, I18n: s.srv.deps.I18n, Now: func() time.Time { return now }, DefaultLanguage: func() string {
-			if breaks {
+			if breaks && !away {
 				exec(`ALTER TABLE calls RENAME TO calls_away`)
+				away = true
 			}
 			return "en"
 		}}
-		run := func() {
+		after := func(id int64, send func() error) reports.ScheduleRun {
 			t.Helper()
-			if n, err := sc.RunDue(ctx); err != nil || n != 1 {
-				t.Fatalf("%d ran: %v", n, err)
+			err := send()
+			if away {
+				exec(`ALTER TABLE calls_away RENAME TO calls`)
+				away = false
 			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			runs, _, err := reports.ListRuns(ctx, db, id, 1, 0)
+			if err != nil || len(runs) != 1 {
+				t.Fatalf("runs %v: %v", runs, err)
+			}
+			return runs[0]
 		}
-		run()
-		exec(`ALTER TABLE calls_away RENAME TO calls`)
-		var status string
-		var mails int
-		if err := db.QueryRow(ctx, `SELECT status, recipient_count FROM report_runs ORDER BY id DESC LIMIT 1`).Scan(&status, &mails); err != nil || status != reports.RunFailed || mails != 0 {
-			t.Fatalf("the run is %s with %d mails: %v", status, mails, err)
+		run := func(at time.Duration, breaking bool) reports.ScheduleRun {
+			t.Helper()
+			now, breaks = start.Add(at), breaking
+			return after(hourly, func() error { _, err := sc.RunDue(ctx); return err })
 		}
-		breaks, now = false, start.Add(2*time.Hour+time.Minute)
-		run()
-		s.deliver()
-		got := map[string]int{}
-		for _, m := range fake.Wait(t, 2, 10*time.Second) {
-			for _, who := range []string{"mira", "noah"} {
-				if strings.Contains(m.Data, "To: "+who) || strings.Contains(m.Data, "<"+who+"@fernhill.example>") {
-					got[who] += strings.Count(csvOfMail(t, m.Data), "Outbound,1,")
+		got := map[string][]string{}
+		mails := 0
+		// deliver waits for the mails up to now and keeps what each person got
+		deliver := func(want int) {
+			t.Helper()
+			s.deliver()
+			all := fake.Wait(t, want, 10*time.Second)
+			if len(all) != want {
+				t.Fatalf("%d mails, want %d", len(all), want)
+			}
+			for _, m := range all[mails:] {
+				for _, who := range []string{"mira", "noah"} {
+					if strings.Contains(m.Data, who+"@fernhill.example") {
+						count, _, _ := strings.Cut(strings.SplitN(csvOfMail(t, m.Data), "Outbound,", 2)[1], ",")
+						got[who] = append(got[who], count)
+					}
 				}
 			}
+			mails = want
 		}
-		if got["mira"] != 1 || got["noah"] != 1 {
-			t.Errorf("the call is in their reports %v times", got)
+
+		call("one", 20*time.Minute)
+		if r := run(time.Hour+time.Minute, true); r.Status != reports.RunSent || r.Error != "recipients_failed" || r.RecipientCount != 1 || len(r.FailedRecipients) != 1 || r.FailedRecipients[0] != "noah" {
+			t.Fatalf("Noah's report failed: %s %s, %d mails, %v", r.Status, r.Error, r.RecipientCount, r.FailedRecipients)
+		}
+		deliver(1)
+		for what, q := range map[string]string{"event": `SELECT details FROM event_log WHERE code = 'reports.recipients_failed'`, "audit entry": `SELECT details FROM audit_log WHERE action = 'report_schedule.sent' ORDER BY id DESC LIMIT 1`} {
+			var text string
+			if err := db.QueryRow(ctx, q).Scan(&text); err != nil || !strings.Contains(text, "noah") || strings.Contains(text, "mira") {
+				t.Errorf("the %s says %s: %v", what, text, err)
+			}
+		}
+		call("two", 80*time.Minute)
+		if r := run(2*time.Hour+time.Minute, false); r.Status != reports.RunSent || r.Error != "" || len(r.FailedRecipients) != 0 {
+			t.Fatalf("the next hour: %s %s %v", r.Status, r.Error, r.FailedRecipients)
+		}
+		deliver(3)
+		if fmt.Sprint(got) != "map[mira:[1 1] noah:[1]]" {
+			t.Errorf("the calls in their reports: %v", got)
+		}
+
+		// The others too: a daily one, and one sent by hand
+		daily := schedule("daily")
+		sched, err := reports.GetSchedule(ctx, db, daily)
+		if err != nil {
+			t.Fatal(err)
+		}
+		breaks = true
+		if r := after(daily, func() error { _, err := sc.Send(ctx, sched, "manual"); return err }); r.Status != reports.RunSent || r.RecipientCount != 1 || len(r.FailedRecipients) != 1 {
+			t.Errorf("a daily report by hand: %s, %d mails, %v", r.Status, r.RecipientCount, r.FailedRecipients)
+		}
+		deliver(4)
+		exec(`UPDATE report_schedules SET enabled = 0 WHERE id = ?`, daily)
+
+		// Nobody's can be made
+		exec(`UPDATE accounts SET language = '' WHERE id = ?`, mira)
+		call("three", 140*time.Minute)
+		if r := run(3*time.Hour+time.Minute, true); r.Status != reports.RunFailed || r.Error != "report_failed" || len(r.FailedRecipients) != 2 {
+			t.Errorf("nobody's report: %s %s %v", r.Status, r.Error, r.FailedRecipients)
+		}
+		if r := run(4*time.Hour+time.Minute, false); r.Status != reports.RunSent || !r.PeriodFrom.Time.Equal(start.Add(2*time.Hour)) {
+			t.Errorf("the one after it: %s from %v", r.Status, r.PeriodFrom.Time)
+		}
+		run(5*time.Hour+time.Minute, true)
+		run(300*time.Hour+time.Minute, true)
+		if r := run(301*time.Hour+time.Minute, true); !r.PeriodFrom.Time.Equal(start.Add(132 * time.Hour)) {
+			t.Errorf("after 12 days of failures the report begins at %v, want %v", r.PeriodFrom.Time, start.Add(132*time.Hour))
 		}
 	})
 }

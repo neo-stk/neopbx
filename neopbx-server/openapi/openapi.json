@@ -96744,6 +96744,7 @@
           "row_count",
           "recipient_count",
           "error",
+          "failed_recipients",
           "started_at",
           "finished_at"
         ],
@@ -96787,6 +96788,13 @@
           },
           "error": {
             "type": "string"
+          },
+          "failed_recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of those who did not get what the others got; they do not get this period again."
           },
           "started_at": {
             "type": "string",
