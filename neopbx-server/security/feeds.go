@@ -47,6 +47,7 @@ var (
 	ErrFeedRefresh  = errors.New("security: the refresh interval is out of range")
 	ErrFeedCount    = errors.New("security: too many feeds")
 	ErrFeedEmpty    = errors.New("security: the feed holds no address")
+	ErrFeedLine     = errors.New("security: the feed has a line that is too long")
 )
 
 // Feed is a feed as the API answers it.
@@ -105,8 +106,9 @@ func DefaultFetcher(ctx context.Context, url string) ([]byte, error) {
 
 // ParseFeed reads a feed's body: the networks in canonical form without
 // duplicates, at most MaxFeedEntries, and how many lines it skipped
-// (neither an address nor a comment, too wide, or the server's own).
-func ParseFeed(body []byte) (networks []string, skipped int) {
+// (neither an address nor a comment, too wide, or the server's own). A
+// line over 64 KiB is ErrFeedLine: what comes after it cannot be read.
+func ParseFeed(body []byte) (networks []string, skipped int, err error) {
 	seen := map[string]bool{}
 	sc := bufio.NewScanner(bytes.NewReader(body))
 	sc.Buffer(make([]byte, 64*1024), 64*1024)
@@ -134,7 +136,10 @@ func ParseFeed(body []byte) (networks []string, skipped int) {
 		seen[n.Text] = true
 		networks = append(networks, n.Text)
 	}
-	return networks, skipped
+	if sc.Err() != nil {
+		return nil, 0, ErrFeedLine
+	}
+	return networks, skipped, nil
 }
 
 const feedColumns = `id, name, url, enabled, refresh_seconds, fetched_at, last_error, entry_count, created_at, updated_at`
@@ -317,8 +322,8 @@ func (s *Service) FetchFeed(ctx context.Context, id int64, keep ...string) (Feed
 	var res FeedResult
 	var networks []string
 	if ferr == nil {
-		networks, res.Skipped = ParseFeed(body)
-		if len(networks) == 0 {
+		networks, res.Skipped, ferr = ParseFeed(body)
+		if ferr == nil && len(networks) == 0 {
 			ferr = ErrFeedEmpty
 		}
 	}

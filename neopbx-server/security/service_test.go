@@ -620,3 +620,19 @@ func TestAFeedKeepsItsAddressesWhenItIsRenamed(t *testing.T) {
 		}
 	})
 }
+
+// A list that cannot be read to its end is a failed fetch.
+func TestAFeedWithALineTooLongKeepsItsLastGoodList(t *testing.T) {
+	ctx := context.Background()
+	db := storetest.Migrated(t)
+	s, id := feedOf(t, db, newClock(), "203.0.113.0/26\n198.51.100.7\n")
+	s.o.Fetch = func(context.Context, string) ([]byte, error) {
+		return []byte("198.51.100.8\n# " + strings.Repeat("x", 70000) + "\n203.0.113.0/26\n"), nil
+	}
+	if _, err := s.FetchFeed(ctx, id); !errors.Is(err, ErrFeedLine) {
+		t.Errorf("the fetch: %v", err)
+	}
+	if f, err := GetFeed(ctx, db, id); err != nil || f.EntryCount != 2 || f.LastError == "" || !s.Check("203.0.113.5").Blocked() {
+		t.Errorf("the feed: %+v %v", f, err)
+	}
+}
