@@ -61,6 +61,7 @@
     "event_app_signed_in": "アプリにサインイン",
     "event_codes_renewed": "新しい回復コード",
     "event_disabled": "アカウント無効化",
+    "event_email_changed": "メールアドレスが変更されました",
     "event_email_confirmed": "メールアドレス確認済み",
     "event_enabled": "アカウント有効化",
     "event_factor_off": "第 2 要素を削除",
@@ -696,7 +697,8 @@
     "import_column_missing": "ファイルに列 {column} がありません。",
     "import_department_unknown": "追加できる部署 {value} はありません。",
     "import_destination_unknown": "番号 {value} の内線、グループ、キューはここにありません。",
-    "import_did_unknown": "{value} に合う番号がここにないか、前の行ですでに使われています。除外しました。",
+    "import_did_in_use": "{value} にはすでに転送先があり、そのままにします。除外しました。",
+    "import_did_unknown": "{value} に一致する番号はありません。除外しました。",
     "import_invalid": "見出し行とその下に 1 行以上ある CSV ファイルではありません。",
     "import_number_rounded": "表計算ソフトがこの番号を丸めたため、末尾の数字が失われています。列を文字列の書式にして、ファイルを保存し直してください。",
     "import_person_unknown": "アドレス {value} のアカウントはありません。ユーザーなしで追加しました。",
@@ -6194,7 +6196,8 @@
     "row": "行",
     "run": "インポート",
     "run_one": "{count} 行をインポート",
-    "run_other": "{count} 行をインポート"
+    "run_other": "{count} 行をインポート",
+    "save_left": "除外した行を保存"
   },
   "incoming": {
     "after": "経過後",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "転送ルールに転送先がありません。",
     "forwarding_read_only": "これらのルールは表示できますが、変更はできません。",
     "import_intro": "最初の行に列名を書きます: username、email、first_name、last_name、department、role。3CX のユーザーエクスポートも使えます。全員にパスワードリンクが発行されます。最大 {max} 行です。",
+    "import_mail": "全員にパスワードリンクをメールで送る",
+    "import_mail_hint": "オフの場合、リンクはインポート後に一度だけ表示されます。ご自身で渡してください。",
     "import_title": "ユーザーをインポート",
     "inside_callers": "{what} (内線からの着信)",
     "invitation_expired": "{date} に期限切れ",

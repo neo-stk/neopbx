@@ -84,10 +84,17 @@ func (h *handlers) importAccounts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	publicURL := ""
-	if !in.Check {
-		if publicURL, ok = h.linkAddress(w, r, in.Has("email"), send); !ok {
+	if in.Check {
+		_, missing, err := h.addressMissing(ctx, in.Has("email"), send)
+		if err != nil {
+			routeutil.Internal(w, r, "mail settings", err)
 			return
 		}
+		if missing {
+			in.Warnings = append(in.Warnings, routeutil.MailAddressWarning(r))
+		}
+	} else if publicURL, ok = h.linkAddress(w, r, in.Has("email"), send); !ok {
+		return
 	}
 	list, _, err := access.ListDepartments(ctx, h.d.Store, g.Scope("account.create"), 100000, 0)
 	if err != nil {

@@ -61,6 +61,7 @@
     "event_app_signed_in": "Đã đăng nhập vào ứng dụng",
     "event_codes_renewed": "Mã khôi phục mới",
     "event_disabled": "Đã tắt tài khoản",
+    "event_email_changed": "Địa chỉ email đã thay đổi",
     "event_email_confirmed": "Đã xác nhận địa chỉ email",
     "event_enabled": "Đã bật tài khoản",
     "event_factor_off": "Đã xóa yếu tố thứ hai",
@@ -696,7 +697,8 @@
     "import_column_missing": "Tệp không có cột {column}.",
     "import_department_unknown": "Không có phòng ban {value} nào mà bạn được thêm vào.",
     "import_destination_unknown": "Không có máy lẻ, nhóm hay hàng đợi nào ở đây có số {value}.",
-    "import_did_unknown": "Không có số nào ở đây khớp với {value}, hoặc một hàng trước đã dùng số đó. Đã bỏ qua.",
+    "import_did_in_use": "{value} đã dẫn tới nơi khác và giữ nguyên đích. Đã bỏ qua.",
+    "import_did_unknown": "Không có số nào ở đây khớp với {value}. Đã bỏ qua.",
     "import_invalid": "Đây không phải là tệp CSV có hàng tiêu đề và ít nhất một hàng bên dưới.",
     "import_number_rounded": "Bảng tính đã làm tròn số này và mất các chữ số cuối. Hãy định dạng cột là văn bản rồi lưu lại tệp.",
     "import_person_unknown": "Không có tài khoản nào có địa chỉ {value}. Đã thêm mà không có người.",
@@ -6194,7 +6196,8 @@
     "row": "Hàng",
     "run": "Nhập",
     "run_one": "Nhập {count} hàng",
-    "run_other": "Nhập {count} hàng"
+    "run_other": "Nhập {count} hàng",
+    "save_left": "Lưu các hàng bị bỏ qua"
   },
   "incoming": {
     "after": "Sau",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "Một quy tắc chuyển tiếp thiếu đích.",
     "forwarding_read_only": "Bạn có thể xem các quy tắc này nhưng không thể thay đổi.",
     "import_intro": "Hàng đầu tiên đặt tên các cột: username, email, first_name, last_name, department và role. Tệp xuất người dùng từ 3CX cũng dùng được. Mỗi người nhận một liên kết mật khẩu. Tối đa {max} hàng.",
+    "import_mail": "Gửi email liên kết mật khẩu cho mọi người",
+    "import_mail_hint": "Khi tắt, các liên kết hiện một lần sau khi nhập để bạn tự chuyển.",
     "import_title": "Nhập người",
     "inside_callers": "{what}, người gọi nội bộ",
     "invitation_expired": "Hết hạn ngày {date}",

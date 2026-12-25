@@ -61,6 +61,7 @@
     "event_app_signed_in": "Signed in to the app",
     "event_codes_renewed": "New recovery codes",
     "event_disabled": "Account disabled",
+    "event_email_changed": "Email address changed",
     "event_email_confirmed": "Email address confirmed",
     "event_enabled": "Account enabled",
     "event_factor_off": "Second factor removed",
@@ -696,7 +697,8 @@
     "import_column_missing": "The file has no column {column}.",
     "import_department_unknown": "There is no department {value} you may add to.",
     "import_destination_unknown": "No extension, group or queue here has the number {value}.",
-    "import_did_unknown": "No number here matches {value}, or an earlier row has it already. Left out.",
+    "import_did_in_use": "{value} already leads somewhere and keeps its destination. Left out.",
+    "import_did_unknown": "No number here matches {value}. Left out.",
     "import_invalid": "This is not a CSV file with a header row and at least one row below it.",
     "import_number_rounded": "The spreadsheet rounded this number and lost its last digits. Format the column as text and save the file again.",
     "import_person_unknown": "No account has the address {value}. Added without a person.",
@@ -6194,7 +6196,8 @@
     "row": "Row",
     "run": "Import",
     "run_one": "Import {count} row",
-    "run_other": "Import {count} rows"
+    "run_other": "Import {count} rows",
+    "save_left": "Save the rows left out"
   },
   "incoming": {
     "after": "After",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "A forwarding rule has no target.",
     "forwarding_read_only": "You can see these rules but not change them.",
     "import_intro": "The first row names the columns: username, email, first_name, last_name, department and role. A user export from 3CX works too. Everyone gets a password link. At most {max} rows.",
+    "import_mail": "Mail everyone their password link",
+    "import_mail_hint": "Off, the links show once after the import, for you to pass on.",
     "import_title": "Import people",
     "inside_callers": "{what}, callers from inside",
     "invitation_expired": "Expired on {date}",

@@ -61,6 +61,7 @@
     "event_app_signed_in": "Aangemeld in de app",
     "event_codes_renewed": "Nieuwe herstelcodes",
     "event_disabled": "Account uitgeschakeld",
+    "event_email_changed": "E-mailadres gewijzigd",
     "event_email_confirmed": "E-mailadres bevestigd",
     "event_enabled": "Account ingeschakeld",
     "event_factor_off": "Tweede factor verwijderd",
@@ -696,7 +697,8 @@
     "import_column_missing": "Het bestand heeft geen kolom {column}.",
     "import_department_unknown": "Er is geen afdeling {value} waaraan je mag toevoegen.",
     "import_destination_unknown": "Geen toestel, groep of wachtrij hier heeft het nummer {value}.",
-    "import_did_unknown": "Geen nummer hier past bij {value}, of een eerdere rij heeft het al. Weggelaten.",
+    "import_did_in_use": "{value} leidt al ergens heen en houdt zijn bestemming. Weggelaten.",
+    "import_did_unknown": "Geen nummer hier past bij {value}. Weggelaten.",
     "import_invalid": "Dit is geen CSV-bestand met een kopregel en minstens één rij eronder.",
     "import_number_rounded": "Het rekenblad heeft dit nummer afgerond en de laatste cijfers zijn weg. Maak de kolom op als tekst en sla het bestand opnieuw op.",
     "import_person_unknown": "Geen account heeft het adres {value}. Toegevoegd zonder persoon.",
@@ -6194,7 +6196,8 @@
     "row": "Rij",
     "run": "Importeren",
     "run_one": "{count} rij importeren",
-    "run_other": "{count} rijen importeren"
+    "run_other": "{count} rijen importeren",
+    "save_left": "Weggelaten rijen opslaan"
   },
   "incoming": {
     "after": "Na",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "Een doorschakelregel heeft geen bestemming.",
     "forwarding_read_only": "Je kunt deze regels zien, maar niet wijzigen.",
     "import_intro": "De eerste rij noemt de kolommen: username, email, first_name, last_name, department en role. Een gebruikersexport uit 3CX werkt ook. Iedereen krijgt een wachtwoordlink. Hoogstens {max} rijen.",
+    "import_mail": "Iedereen de wachtwoordlink mailen",
+    "import_mail_hint": "Uit: de links verschijnen één keer na de import, zodat je ze kunt doorgeven.",
     "import_title": "Personen importeren",
     "inside_callers": "{what}, interne bellers",
     "invitation_expired": "Verlopen op {date}",

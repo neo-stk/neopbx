@@ -61,6 +61,7 @@
     "event_app_signed_in": "Uygulamada oturum açıldı",
     "event_codes_renewed": "Yeni kurtarma kodları",
     "event_disabled": "Hesap devre dışı bırakıldı",
+    "event_email_changed": "E-posta adresi değişti",
     "event_email_confirmed": "E-posta adresi doğrulandı",
     "event_enabled": "Hesap etkinleştirildi",
     "event_factor_off": "İkinci etken kaldırıldı",
@@ -696,7 +697,8 @@
     "import_column_missing": "Dosyada {column} sütunu yok.",
     "import_department_unknown": "Ekleme yapabileceğin {value} adlı bir departman yok.",
     "import_destination_unknown": "Buradaki hiçbir dahili, grup veya kuyruk {value} numarasına sahip değil.",
-    "import_did_unknown": "Buradaki hiçbir numara {value} ile eşleşmiyor ya da önceki bir satır onu zaten aldı. Atlandı.",
+    "import_did_in_use": "{value} zaten bir yere gidiyor ve hedefini koruyor. Atlandı.",
+    "import_did_unknown": "Buradaki hiçbir numara {value} ile eşleşmiyor. Atlandı.",
     "import_invalid": "Bu, başlık satırı ve altında en az bir satır olan bir CSV dosyası değil.",
     "import_number_rounded": "Hesap tablosu bu numarayı yuvarladı ve son rakamları kayboldu. Sütunu metin olarak biçimlendir ve dosyayı yeniden kaydet.",
     "import_person_unknown": "{value} adresine sahip bir hesap yok. Kişi olmadan eklendi.",
@@ -6194,7 +6196,8 @@
     "row": "Satır",
     "run": "İçe aktar",
     "run_one": "{count} satırı içe aktar",
-    "run_other": "{count} satırı içe aktar"
+    "run_other": "{count} satırı içe aktar",
+    "save_left": "Atlanan satırları kaydet"
   },
   "incoming": {
     "after": "Şu süreden sonra:",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "Bir yönlendirme kuralının hedefi yok.",
     "forwarding_read_only": "Bu kuralları görebilir ama değiştiremezsiniz.",
     "import_intro": "İlk satır sütunları adlandırır: username, email, first_name, last_name, department ve role. 3CX'in kullanıcı dışa aktarımı da olur. Herkes bir parola bağlantısı alır. En çok {max} satır.",
+    "import_mail": "Herkese parola bağlantısını e-postayla gönder",
+    "import_mail_hint": "Kapalıyken bağlantılar içe aktarmadan sonra bir kez gösterilir, sen iletirsin.",
     "import_title": "Kişileri içe aktar",
     "inside_callers": "{what}, içeriden arayanlar",
     "invitation_expired": "{date} tarihinde süresi doldu",

@@ -61,6 +61,7 @@
     "event_app_signed_in": "Logget på i appen",
     "event_codes_renewed": "Nye gjenopprettingskoder",
     "event_disabled": "Konto deaktivert",
+    "event_email_changed": "E-postadresse endret",
     "event_email_confirmed": "E-postadresse bekreftet",
     "event_enabled": "Konto aktivert",
     "event_factor_off": "Andre faktor fjernet",
@@ -696,7 +697,8 @@
     "import_column_missing": "Filen har ingen kolonne {column}.",
     "import_department_unknown": "Det finnes ingen avdeling {value} du kan legge til i.",
     "import_destination_unknown": "Ingen internnummer, grupper eller køer her har nummeret {value}.",
-    "import_did_unknown": "Ingen numre her passer til {value}, eller en tidligere rad har det allerede. Utelatt.",
+    "import_did_in_use": "{value} fører allerede et sted og beholder målet sitt. Utelatt.",
+    "import_did_unknown": "Ingen numre her passer til {value}. Utelatt.",
     "import_invalid": "Dette er ikke en CSV-fil med en overskriftsrad og minst én rad under.",
     "import_number_rounded": "Regnearket har rundet av dette nummeret, og de siste sifrene er borte. Formater kolonnen som tekst og lagre filen på nytt.",
     "import_person_unknown": "Ingen konto har adressen {value}. Lagt til uten person.",
@@ -6194,7 +6196,8 @@
     "row": "Rad",
     "run": "Importer",
     "run_one": "Importer {count} rad",
-    "run_other": "Importer {count} rader"
+    "run_other": "Importer {count} rader",
+    "save_left": "Lagre de utelatte radene"
   },
   "incoming": {
     "after": "Etter",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "En viderekoblingsregel mangler mål.",
     "forwarding_read_only": "Du kan se disse reglene, men ikke endre dem.",
     "import_intro": "Den første raden navngir kolonnene: username, email, first_name, last_name, department og role. En brukereksport fra 3CX fungerer også. Alle får en passordlenke. Høyst {max} rader.",
+    "import_mail": "Send alle passordlenken på e-post",
+    "import_mail_hint": "Av: lenkene vises én gang etter importen, så du kan gi dem videre.",
     "import_title": "Importer personer",
     "inside_callers": "{what}, interne innringere",
     "invitation_expired": "Utløp {date}",

@@ -61,6 +61,7 @@
     "event_app_signed_in": "Connexion à l'application",
     "event_codes_renewed": "Nouveaux codes de récupération",
     "event_disabled": "Compte désactivé",
+    "event_email_changed": "Adresse e-mail modifiée",
     "event_email_confirmed": "Adresse e-mail confirmée",
     "event_enabled": "Compte activé",
     "event_factor_off": "Second facteur supprimé",
@@ -696,7 +697,8 @@
     "import_column_missing": "Le fichier n'a pas de colonne {column}.",
     "import_department_unknown": "Il n'y a pas de service {value} auquel vous pouvez ajouter.",
     "import_destination_unknown": "Aucun poste, groupe ou file d'attente ici n'a le numéro {value}.",
-    "import_did_unknown": "Aucun numéro ici ne correspond à {value}, ou une ligne précédente l'a déjà. Laissé de côté.",
+    "import_did_in_use": "{value} mène déjà ailleurs et garde sa destination. Laissé de côté.",
+    "import_did_unknown": "Aucun numéro ici ne correspond à {value}. Laissé de côté.",
     "import_invalid": "Ce n'est pas un fichier CSV avec une ligne d'en-tête et au moins une ligne en dessous.",
     "import_number_rounded": "Le tableur a arrondi ce numéro et perdu ses derniers chiffres. Mettez la colonne au format texte et enregistrez à nouveau le fichier.",
     "import_person_unknown": "Aucun compte n'a l'adresse {value}. Ajouté sans personne.",
@@ -6194,7 +6196,8 @@
     "row": "Rangée",
     "run": "Importer",
     "run_one": "Importer {count} ligne",
-    "run_other": "Importer {count} lignes"
+    "run_other": "Importer {count} lignes",
+    "save_left": "Enregistrer les lignes laissées de côté"
   },
   "incoming": {
     "after": "Après",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "Une règle de renvoi n'a pas de destination.",
     "forwarding_read_only": "Vous pouvez voir ces règles, mais pas les modifier.",
     "import_intro": "La première ligne nomme les colonnes : username, email, first_name, last_name, department et role. Un export d'utilisateurs de 3CX convient aussi. Chacun reçoit un lien de mot de passe. {max} lignes au plus.",
+    "import_mail": "Envoyer à chacun son lien de mot de passe par mail",
+    "import_mail_hint": "Désactivé, les liens s'affichent une fois après l'import, à vous de les transmettre.",
     "import_title": "Importer des personnes",
     "inside_callers": "{what}, appelants internes",
     "invitation_expired": "Expirée le {date}",

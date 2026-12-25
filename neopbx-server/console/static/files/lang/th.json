@@ -61,6 +61,7 @@
     "event_app_signed_in": "ลงชื่อเข้าใช้แอป",
     "event_codes_renewed": "รหัสกู้คืนใหม่",
     "event_disabled": "ปิดใช้งานบัญชี",
+    "event_email_changed": "เปลี่ยนที่อยู่อีเมลแล้ว",
     "event_email_confirmed": "ยืนยันที่อยู่อีเมลแล้ว",
     "event_enabled": "เปิดใช้งานบัญชี",
     "event_factor_off": "ลบปัจจัยที่สอง",
@@ -696,7 +697,8 @@
     "import_column_missing": "ไฟล์ไม่มีคอลัมน์ {column}",
     "import_department_unknown": "ไม่มีแผนก {value} ที่คุณเพิ่มได้",
     "import_destination_unknown": "ไม่มีเบอร์ภายใน กลุ่ม หรือคิวที่นี่ที่ใช้หมายเลข {value}",
-    "import_did_unknown": "ไม่มีหมายเลขที่นี่ตรงกับ {value} หรือแถวก่อนหน้าใช้ไปแล้ว ข้ามไป",
+    "import_did_in_use": "{value} มีปลายทางอยู่แล้วและจะคงไว้ตามเดิม ข้ามไป",
+    "import_did_unknown": "ไม่มีหมายเลขที่นี่ตรงกับ {value} ข้ามไป",
     "import_invalid": "นี่ไม่ใช่ไฟล์ CSV ที่มีแถวหัวตารางและอย่างน้อยหนึ่งแถวด้านล่าง",
     "import_number_rounded": "สเปรดชีตปัดเศษหมายเลขนี้และตัวเลขท้ายหายไป จัดรูปแบบคอลัมน์เป็นข้อความแล้วบันทึกไฟล์ใหม่",
     "import_person_unknown": "ไม่มีบัญชีที่มีที่อยู่ {value} เพิ่มโดยไม่มีบุคคล",
@@ -6194,7 +6196,8 @@
     "row": "แถว",
     "run": "นำเข้า",
     "run_one": "นำเข้า {count} แถว",
-    "run_other": "นำเข้า {count} แถว"
+    "run_other": "นำเข้า {count} แถว",
+    "save_left": "บันทึกแถวที่ข้ามไป"
   },
   "incoming": {
     "after": "หลังจาก",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "กฎการโอนสายข้อหนึ่งไม่มีปลายทาง",
     "forwarding_read_only": "คุณดูกฎเหล่านี้ได้แต่เปลี่ยนไม่ได้",
     "import_intro": "แถวแรกระบุชื่อคอลัมน์: username, email, first_name, last_name, department และ role ใช้ไฟล์ส่งออกผู้ใช้จาก 3CX ได้ด้วย ทุกคนได้รับลิงก์รหัสผ่าน ไม่เกิน {max} แถว",
+    "import_mail": "ส่งลิงก์รหัสผ่านให้ทุกคนทางอีเมล",
+    "import_mail_hint": "เมื่อปิด ลิงก์จะแสดงหนึ่งครั้งหลังนำเข้า เพื่อให้คุณส่งต่อเอง",
     "import_title": "นำเข้าบุคคล",
     "inside_callers": "{what} ผู้โทรภายใน",
     "invitation_expired": "หมดอายุเมื่อ {date}",

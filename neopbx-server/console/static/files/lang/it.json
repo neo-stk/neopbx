@@ -61,6 +61,7 @@
     "event_app_signed_in": "Accesso all'app effettuato",
     "event_codes_renewed": "Nuovi codici di recupero",
     "event_disabled": "Account disattivato",
+    "event_email_changed": "Indirizzo e-mail modificato",
     "event_email_confirmed": "Indirizzo email confermato",
     "event_enabled": "Account attivato",
     "event_factor_off": "Secondo fattore rimosso",
@@ -696,7 +697,8 @@
     "import_column_missing": "Il file non ha la colonna {column}.",
     "import_department_unknown": "Non c'è un reparto {value} a cui puoi aggiungere.",
     "import_destination_unknown": "Nessun interno, gruppo o coda qui ha il numero {value}.",
-    "import_did_unknown": "Nessun numero qui corrisponde a {value}, oppure una riga precedente lo ha già. Tralasciato.",
+    "import_did_in_use": "{value} porta già altrove e mantiene la sua destinazione. Tralasciato.",
+    "import_did_unknown": "Nessun numero qui corrisponde a {value}. Tralasciato.",
     "import_invalid": "Questo non è un file CSV con una riga di intestazione e almeno una riga sotto.",
     "import_number_rounded": "Il foglio di calcolo ha arrotondato questo numero e ha perso le ultime cifre. Formatta la colonna come testo e salva di nuovo il file.",
     "import_person_unknown": "Nessun account ha l'indirizzo {value}. Aggiunto senza persona.",
@@ -6194,7 +6196,8 @@
     "row": "Riga",
     "run": "Importa",
     "run_one": "Importa {count} riga",
-    "run_other": "Importa {count} righe"
+    "run_other": "Importa {count} righe",
+    "save_left": "Salva le righe tralasciate"
   },
   "incoming": {
     "after": "Dopo",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "A una regola di inoltro manca la destinazione.",
     "forwarding_read_only": "Puoi vedere queste regole ma non modificarle.",
     "import_intro": "La prima riga indica le colonne: username, email, first_name, last_name, department e role. Va bene anche un'esportazione utenti di 3CX. Ognuno riceve un link per la password. Al massimo {max} righe.",
+    "import_mail": "Invia a tutti per mail il link per la password",
+    "import_mail_hint": "Se disattivato, i link compaiono una volta dopo l'importazione, così li consegni tu.",
     "import_title": "Importa persone",
     "inside_callers": "{what}, chiamanti interni",
     "invitation_expired": "Scaduto il {date}",

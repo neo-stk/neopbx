@@ -4,6 +4,11 @@
 # containers and networks. A run that ends normally removes its own.
 set -euo pipefail
 
+if [ $# -gt 0 ]; then
+    echo "clean.sh takes no arguments and removes what the comment at its top says. Nothing was removed." >&2
+    exit 2
+fi
+
 containers=$(docker ps -aq --filter label=io.neopbx.sandbox.run)
 containers+=" $(docker ps -aq --filter name=^neopbx-astconf-test-)"
 networks=$(docker network ls -q --filter label=io.neopbx.sandbox.run)

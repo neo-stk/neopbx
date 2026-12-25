@@ -61,6 +61,7 @@
     "event_app_signed_in": "Zalogowano w aplikacji",
     "event_codes_renewed": "Nowe kody odzyskiwania",
     "event_disabled": "Konto wyłączone",
+    "event_email_changed": "Zmieniono adres e-mail",
     "event_email_confirmed": "Adres e-mail potwierdzony",
     "event_enabled": "Konto włączone",
     "event_factor_off": "Usunięto drugi składnik",
@@ -696,7 +697,8 @@
     "import_column_missing": "Plik nie ma kolumny {column}.",
     "import_department_unknown": "Nie ma działu {value}, do którego możesz dodawać.",
     "import_destination_unknown": "Żaden numer wewnętrzny, grupa ani kolejka nie ma tu numeru {value}.",
-    "import_did_unknown": "Żaden numer nie pasuje tu do {value} albo ma go już wcześniejszy wiersz. Pominięto.",
+    "import_did_in_use": "{value} prowadzi już gdzie indziej i zachowuje swój cel. Pominięto.",
+    "import_did_unknown": "Żaden numer tutaj nie pasuje do {value}. Pominięto.",
     "import_invalid": "To nie jest plik CSV z wierszem nagłówka i co najmniej jednym wierszem pod nim.",
     "import_number_rounded": "Arkusz zaokrąglił ten numer i utracił ostatnie cyfry. Sformatuj kolumnę jako tekst i zapisz plik ponownie.",
     "import_person_unknown": "Żadne konto nie ma adresu {value}. Dodano bez osoby.",
@@ -6194,7 +6196,8 @@
     "row": "Wiersz",
     "run": "Importuj",
     "run_one": "Importuj {count} wiersz",
-    "run_other": "Importuj wiersze: {count}"
+    "run_other": "Importuj wiersze: {count}",
+    "save_left": "Zapisz pominięte wiersze"
   },
   "incoming": {
     "after": "Po",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "Reguła przekierowania nie ma celu.",
     "forwarding_read_only": "Możesz widzieć te reguły, ale nie możesz ich zmieniać.",
     "import_intro": "Pierwszy wiersz nazywa kolumny: username, email, first_name, last_name, department i role. Eksport użytkowników z 3CX też działa. Każdy dostaje link do hasła. Najwyżej {max} wierszy.",
+    "import_mail": "Wyślij każdemu link do hasła e-mailem",
+    "import_mail_hint": "Wyłączone: linki pojawią się raz po imporcie, aby można je było przekazać.",
     "import_title": "Importuj osoby",
     "inside_callers": "{what}, dzwoniący wewnętrzni",
     "invitation_expired": "Wygasło {date}",

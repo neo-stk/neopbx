@@ -61,6 +61,7 @@
     "event_app_signed_in": "تسجيل دخول إلى التطبيق",
     "event_codes_renewed": "رموز استرداد جديدة",
     "event_disabled": "عُطّل الحساب",
+    "event_email_changed": "تغيّر عنوان البريد الإلكتروني",
     "event_email_confirmed": "تم تأكيد عنوان البريد الإلكتروني",
     "event_enabled": "فُعّل الحساب",
     "event_factor_off": "أُزيل العامل الثاني",
@@ -696,7 +697,8 @@
     "import_column_missing": "لا يحتوي الملف على العمود {column}.",
     "import_department_unknown": "لا يوجد قسم {value} يمكنك الإضافة إليه.",
     "import_destination_unknown": "لا توجد هنا تحويلة أو مجموعة أو قائمة انتظار بالرقم {value}.",
-    "import_did_unknown": "لا يوجد هنا رقم يطابق {value}، أو أن صفًا سابقًا أخذه بالفعل. تم تجاوزه.",
+    "import_did_in_use": "الرقم {value} يؤدي إلى وجهة بالفعل ويحتفظ بها. تم تجاوزه.",
+    "import_did_unknown": "لا يوجد رقم هنا يطابق {value}. تم تجاوزه.",
     "import_invalid": "هذا ليس ملف CSV بصف عناوين وصف واحد على الأقل تحته.",
     "import_number_rounded": "قرّب جدول البيانات هذا الرقم وفقد أرقامه الأخيرة. نسّق العمود كنص واحفظ الملف مرة أخرى.",
     "import_person_unknown": "لا يوجد حساب بالعنوان {value}. تمت الإضافة بدون شخص.",
@@ -6194,7 +6196,8 @@
     "row": "الصف",
     "run": "استيراد",
     "run_one": "استيراد {count} صف",
-    "run_other": "استيراد الصفوف: {count}"
+    "run_other": "استيراد الصفوف: {count}",
+    "save_left": "حفظ الصفوف المتجاوزة"
   },
   "incoming": {
     "after": "بعد",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "قاعدة تحويل بلا وجهة.",
     "forwarding_read_only": "يمكنك رؤية هذه القواعد لكن لا يمكنك تغييرها.",
     "import_intro": "يسمّي الصف الأول الأعمدة: username وemail وfirst_name وlast_name وdepartment وrole. يعمل أيضًا تصدير المستخدمين من 3CX. يحصل كل شخص على رابط كلمة مرور. {max} صف كحد أقصى.",
+    "import_mail": "إرسال رابط كلمة المرور لكل شخص بالبريد",
+    "import_mail_hint": "عند الإيقاف تظهر الروابط مرة واحدة بعد الاستيراد لتسلّمها بنفسك.",
     "import_title": "استيراد الأشخاص",
     "inside_callers": "{what}، المتصلون من الداخل",
     "invitation_expired": "انتهت في {date}",

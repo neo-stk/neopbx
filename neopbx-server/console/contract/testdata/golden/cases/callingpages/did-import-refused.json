@@ -108,6 +108,7 @@
         "row": 3
        }
       ],
+      "refused_file": "﻿number,name,error\r\n'+493023125000,Taken,number: This number is on a trunk already.\r\n",
       "rows": [
        {
         "department": "Sales",
@@ -130,7 +131,8 @@
         "trunk": "Contract range carrier"
        }
       ],
-      "valid": 1
+      "valid": 1,
+      "warnings": []
      },
      "error": "Nothing was imported. Correct the refused cells (1) or import only the good rows.",
      "success": false
@@ -176,6 +178,7 @@
         "row": 3
        }
       ],
+      "refused_file": "﻿number,name,error\r\n'+493023125000,Taken,number: This number is on a trunk already.\r\n",
       "rows": [
        {
         "department": "Fernhill IT",
@@ -198,7 +201,8 @@
         "trunk": "Contract range carrier"
        }
       ],
-      "valid": 1
+      "valid": 1,
+      "warnings": []
      },
      "error": "Nothing was imported. Correct the refused cells (1) or import only the good rows.",
      "success": false

@@ -61,6 +61,7 @@
     "event_app_signed_in": "已登入應用程式",
     "event_codes_renewed": "新的復原碼",
     "event_disabled": "帳戶已停用",
+    "event_email_changed": "電子郵件地址已變更",
     "event_email_confirmed": "電子郵件地址已確認",
     "event_enabled": "帳戶已啟用",
     "event_factor_off": "已移除第二因素",
@@ -696,7 +697,8 @@
     "import_column_missing": "檔案中沒有欄 {column}。",
     "import_department_unknown": "沒有您可以新增至的部門 {value}。",
     "import_destination_unknown": "這裡沒有號碼為 {value} 的分機、群組或佇列。",
-    "import_did_unknown": "這裡沒有號碼符合 {value}，或前面的列已使用它。已略過。",
+    "import_did_in_use": "{value} 已有去向，保持不變。已略過。",
+    "import_did_unknown": "這裡沒有與 {value} 相符的號碼。已略過。",
     "import_invalid": "這不是含有標題列且其下至少有一列的 CSV 檔案。",
     "import_number_rounded": "試算表將此號碼四捨五入，末尾數字已遺失。請將該欄設為文字格式並重新儲存檔案。",
     "import_person_unknown": "沒有帳戶使用地址 {value}。已新增，但未連結人員。",
@@ -6194,7 +6196,8 @@
     "row": "列",
     "run": "匯入",
     "run_one": "匯入 {count} 列",
-    "run_other": "匯入 {count} 列"
+    "run_other": "匯入 {count} 列",
+    "save_left": "儲存略過的列"
   },
   "incoming": {
     "after": "經過",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "有一條轉接規則缺少目標。",
     "forwarding_read_only": "你可以查看這些規則，但不能變更。",
     "import_intro": "第一列為欄名：username、email、first_name、last_name、department 和 role。也可使用 3CX 的使用者匯出檔。每個人都會取得一個密碼鏈接。最多 {max} 列。",
+    "import_mail": "將密碼連結以郵件寄給每個人",
+    "import_mail_hint": "關閉時，連結會在匯入後顯示一次，由你轉交。",
     "import_title": "匯入人員",
     "inside_callers": "{what}，內部來電",
     "invitation_expired": "於 {date} 過期",

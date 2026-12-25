@@ -61,6 +61,7 @@
     "event_app_signed_in": "Masuk ke aplikasi",
     "event_codes_renewed": "Kode pemulihan baru",
     "event_disabled": "Akun dinonaktifkan",
+    "event_email_changed": "Alamat email diubah",
     "event_email_confirmed": "Alamat email dikonfirmasi",
     "event_enabled": "Akun diaktifkan",
     "event_factor_off": "Faktor kedua dihapus",
@@ -696,7 +697,8 @@
     "import_column_missing": "Berkas tidak memiliki kolom {column}.",
     "import_department_unknown": "Tidak ada departemen {value} yang boleh kamu tambahi.",
     "import_destination_unknown": "Tidak ada ekstensi, grup, atau antrean di sini dengan nomor {value}.",
-    "import_did_unknown": "Tidak ada nomor di sini yang cocok dengan {value}, atau baris sebelumnya sudah memakainya. Dilewati.",
+    "import_did_in_use": "{value} sudah mengarah ke suatu tujuan dan tetap di sana. Dilewati.",
+    "import_did_unknown": "Tidak ada nomor di sini yang cocok dengan {value}. Dilewati.",
     "import_invalid": "Ini bukan berkas CSV dengan baris judul dan setidaknya satu baris di bawahnya.",
     "import_number_rounded": "Lembar kerja membulatkan nomor ini dan angka terakhirnya hilang. Format kolom sebagai teks lalu simpan lagi berkasnya.",
     "import_person_unknown": "Tidak ada akun dengan alamat {value}. Ditambahkan tanpa orang.",
@@ -6194,7 +6196,8 @@
     "row": "Baris",
     "run": "Impor",
     "run_one": "Impor {count} baris",
-    "run_other": "Impor {count} baris"
+    "run_other": "Impor {count} baris",
+    "save_left": "Simpan baris yang dilewati"
   },
   "incoming": {
     "after": "Setelah",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "Satu aturan pengalihan tidak punya tujuan.",
     "forwarding_read_only": "Anda bisa melihat aturan ini tetapi tidak bisa mengubahnya.",
     "import_intro": "Baris pertama menamai kolom: username, email, first_name, last_name, department, dan role. Ekspor pengguna dari 3CX juga bisa. Setiap orang mendapat tautan kata sandi. Paling banyak {max} baris.",
+    "import_mail": "Kirim tautan kata sandi ke semua orang lewat email",
+    "import_mail_hint": "Jika mati, tautan tampil sekali setelah impor agar Anda dapat meneruskannya.",
     "import_title": "Impor orang",
     "inside_callers": "{what}, penelepon internal",
     "invitation_expired": "Kedaluwarsa pada {date}",

@@ -61,6 +61,7 @@
     "event_app_signed_in": "Sessão iniciada na aplicação",
     "event_codes_renewed": "Novos códigos de recuperação",
     "event_disabled": "Conta desativada",
+    "event_email_changed": "Endereço de e-mail alterado",
     "event_email_confirmed": "Endereço de email confirmado",
     "event_enabled": "Conta ativada",
     "event_factor_off": "Segundo fator removido",
@@ -696,7 +697,8 @@
     "import_column_missing": "O ficheiro não tem a coluna {column}.",
     "import_department_unknown": "Não há nenhum departamento {value} a que possa adicionar.",
     "import_destination_unknown": "Nenhuma extensão, grupo ou fila aqui tem o número {value}.",
-    "import_did_unknown": "Nenhum número aqui corresponde a {value}, ou uma linha anterior já o tem. Deixado de fora.",
+    "import_did_in_use": "{value} já leva a outro lugar e mantém seu destino. Deixado de fora.",
+    "import_did_unknown": "Nenhum número aqui corresponde a {value}. Deixado de fora.",
     "import_invalid": "Isto não é um ficheiro CSV com uma linha de cabeçalho e pelo menos uma linha por baixo.",
     "import_number_rounded": "A folha de cálculo arredondou este número e perdeu os últimos algarismos. Formate a coluna como texto e guarde o ficheiro de novo.",
     "import_person_unknown": "Nenhuma conta tem o endereço {value}. Adicionada sem pessoa.",
@@ -6194,7 +6196,8 @@
     "row": "Linha do ficheiro",
     "run": "Importar",
     "run_one": "Importar {count} linha",
-    "run_other": "Importar {count} linhas"
+    "run_other": "Importar {count} linhas",
+    "save_left": "Salvar as linhas deixadas de fora"
   },
   "incoming": {
     "after": "Após",
@@ -8798,6 +8801,8 @@
     "forwarding_incomplete": "Falta o destino a uma regra de reencaminhamento.",
     "forwarding_read_only": "Pode ver estas regras, mas não as pode alterar.",
     "import_intro": "A primeira linha indica as colunas: username, email, first_name, last_name, department e role. Uma exportação de utilizadores do 3CX também serve. Todos recebem uma ligação de palavra-passe. No máximo {max} linhas.",
+    "import_mail": "Enviar a cada pessoa o link de senha por e-mail",
+    "import_mail_hint": "Desligado, os links aparecem uma vez após a importação, para você repassar.",
     "import_title": "Importar pessoas",
     "inside_callers": "{what}, chamadas internas",
     "invitation_expired": "Expirou em {date}",
