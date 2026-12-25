@@ -137,6 +137,10 @@ func (f *Fake) dialLocked(c *channel, timeout time.Duration) {
 			wait = 32 * time.Second
 		}
 		f.afterLocked(c, wait, func() { f.hangupLocked(c, asterisk.CauseNoUserResponse, false) })
+	case b.Progress:
+		f.afterLocked(c, b.RespondAfter, func() {
+			f.emitLocked(asterisk.Dial{At: f.at(), Caller: f.snapshotLocked(c.caller), Peer: c.Channel, Status: asterisk.DialProgress})
+		})
 	default:
 		f.afterLocked(c, b.RespondAfter, func() {
 			f.setStateLocked(c, asterisk.StateRinging)

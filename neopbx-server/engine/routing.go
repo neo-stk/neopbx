@@ -201,7 +201,13 @@ const (
 // department or company (ownsNumber) is not shown for a caller it does not
 // belong to, except by a server's rule where all departments are one
 // company; the line's main number goes out instead.
+//
+// A fax shows its box's number on a line that has it, whatever the rule says, since
+// an answer goes to the number it sees (#2642).
 func (r *Routing) shownNumber(rule OutboundRule, t Trunk, u Extension) string {
+	if t.HasNumber(u.faxNumber) && (!r.MultiCompany || r.ownsNumber(t, u.faxNumber, u.faxDept)) {
+		return u.faxNumber
+	}
 	switch rule.Shown {
 	case ShownMain:
 		return t.MainNumber

@@ -1746,6 +1746,11 @@ func (a *app) lookup(c *engine.Call, cfg *LookupConfig) {
 		a.leave(c, "not_found", clip(v.Text()))
 		return
 	}
+	if cfg.Provider == ProvidersName && c.MayBeCallBack() {
+		// As for the caller's name (engine.Call.lookUpName, #2852)
+		a.leave(c, "not_found", "")
+		return
+	}
 	number, dept := v.Text(), a.run.Flow.DepartmentID
 	type result struct {
 		r     LookupResult

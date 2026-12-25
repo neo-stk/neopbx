@@ -826,6 +826,10 @@ server that starts asks the journal for the last hour's emergency calls until it
 outside call that comes in counts as a possible call back. Then the calls that are up are decided again: one that
 cannot be a call back gets its longest duration, counted from then (#2941).
 
+While that window is open, no lookup provider is asked about an incoming call of the department (#2852): the number may
+be the emergency service's, and it does not leave the server. The phonebooks still give names
+([lookup.md](lookup.md)).
+
 ## The call journal and the live calls
 
 A server that took a call over before the database said what the call did so far marks its record

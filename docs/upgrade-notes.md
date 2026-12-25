@@ -13,9 +13,9 @@ or a token `status.edit` and needs forwarding adds `forwarding.edit`.
 
 ## Managing how somebody signs in who can open or set up a door
 
-For a person whose extension opens a door, or who has the right **Set up doors and who may open them**, a password link,
-an app invitation, another mail address, another sign-in source, turning off the second factor and **Sign in as** need the right **Set up doors and who may open them**
-as well. Managers do not have it by default: the owner or a system administrator helps those people, or gives managers
+For a person whose extension opens a door, or who has the right **Set up doors and who may open them**, that right is
+now needed for a password link, an app invitation, another mail address, another sign-in source, turning off the second
+factor and **Sign in as**, as well. Managers do not have it by default: the owner or a system administrator helps those people, or gives managers
 the right. Links and invitations a manager made for them before stop working.
 
 ## Whoever the identity provider no longer lets in is stopped everywhere
@@ -24,6 +24,16 @@ Only with **Ask the provider about each person every (hours)** set. When the pro
 app sign-ins and API tokens now stop too, until they sign in at the provider again. A script that runs with the API token of
 such an account stops with it. When the provider's answer was lost, the person signs in there again within 7 days. The
 last owner who can sign in is not stopped.
+
+## Faxes show their box's number
+
+Only if an outbound rule sets the number its calls show. A fax now shows the number of its fax box where the line has
+it, so that answers arrive in the box. Before, it showed the rule's number.
+
+## No name from a lookup provider for an hour after an emergency call
+
+Only with a lookup provider. An incoming call in that hour may be the emergency service calling back, so its number is
+not sent to a provider. Contacts in the phonebooks still give names.
 
 ## The highest fax speed now holds
 
