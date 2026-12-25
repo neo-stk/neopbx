@@ -15,13 +15,22 @@
 	let level = $state(0);
 	let error = $state('');
 	let stop: (() => void) | null = null;
+	let opening = false;
+	let gone = false;
 
 	async function start() {
+		if (opening) return;
+		opening = true;
 		error = '';
 		try {
 			const stream = await navigator.mediaDevices.getUserMedia({
 				audio: deviceId ? { deviceId: { exact: deviceId } } : true
 			});
+			// The browser's question was answered after the page was left
+			if (gone) {
+				stream.getTracks().forEach((tr) => tr.stop());
+				return;
+			}
 			const ctx = new AudioContext();
 			const analyser = ctx.createAnalyser();
 			analyser.fftSize = 1024;
@@ -45,10 +54,15 @@
 			};
 		} catch {
 			error = t('softphone.error.microphone_unavailable');
+		} finally {
+			opening = false;
 		}
 	}
 
-	$effect(() => () => stop?.());
+	$effect(() => () => {
+		gone = true;
+		stop?.();
+	});
 </script>
 
 <div class="np-setting">
