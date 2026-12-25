@@ -3,8 +3,8 @@
 
   - Now: the state, and Open now and Close now for a while or until taken
     back (officehours.override).
-  - The week grid of hours and breaks, the schedule's own holidays and its
-    public holiday sets, saved together (officehours.edit), and the
+  - The week grid of hours and breaks, the schedule's own holidays and open
+    days in one list, and its public holiday sets, saved together (officehours.edit), and the
     holidays of a year as they fall.
   - What follows the schedule: DIDs, inbound rules and IVR menus; numbers
     and rules are sent by these hours from here (number.edit, route.edit).
@@ -33,6 +33,7 @@
 		type HolidaySet,
 		type Schedule,
 		type ScheduleHoliday,
+		type ScheduleOpenDay,
 		type ScheduleUse
 	} from '#lib/api/schedules.ts';
 	import { formatDate, formatDateTime, regionName, formatWords } from '#lib/i18n/format.ts';
@@ -41,7 +42,14 @@
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
 	import WeekEditor from '#lib/officehours/WeekEditor.svelte';
-	import { groupSets, overlaps, rangeProblem, stateTone, zoneNow } from '#lib/officehours/hours.ts';
+	import {
+		groupSets,
+		overlaps,
+		rangeProblem,
+		rangesText,
+		stateTone,
+		zoneNow
+	} from '#lib/officehours/hours.ts';
 	import { minuteNow } from '#lib/ui/clock.svelte.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
@@ -69,6 +77,7 @@
 	import ScheduleSheet from '../ScheduleSheet.svelte';
 	import FollowDialog from './FollowDialog.svelte';
 	import HolidayDialog from './HolidayDialog.svelte';
+	import OpenDayDialog from './OpenDayDialog.svelte';
 	import OverrideDialog from './OverrideDialog.svelte';
 
 	const allowed = can('officehours.view');
@@ -92,7 +101,8 @@
 			hours: [] as Schedule['hours'],
 			breaks: [] as Schedule['breaks'],
 			holidays: [] as ScheduleHoliday[],
-			holiday_sets: [] as string[]
+			holiday_sets: [] as string[],
+			open_days: [] as ScheduleOpenDay[]
 		},
 		validate: (v) => {
 			const bad =
@@ -110,7 +120,8 @@
 					hours: saved.hours,
 					breaks: saved.breaks,
 					holidays: saved.holidays,
-					holiday_sets: saved.holiday_sets
+					holiday_sets: saved.holiday_sets,
+					open_days: saved.open_days
 				};
 			} catch (err) {
 				throw new FormError(failureText(err, t('officehours.save_failed')) ?? '');
@@ -120,7 +131,13 @@
 
 	function fill(s: Schedule) {
 		schedule = s;
-		form.reset({ hours: s.hours, breaks: s.breaks, holidays: s.holidays, holiday_sets: s.holiday_sets });
+		form.reset({
+			hours: s.hours,
+			breaks: s.breaks,
+			holidays: s.holidays,
+			holiday_sets: s.holiday_sets,
+			open_days: s.open_days
+		});
 	}
 
 	/** What follows the hours, read again; a week that is being changed stays as it is */
@@ -223,13 +240,30 @@
 		}
 	}
 
-	/* ── Holidays of the schedule's own ── */
+	/* ── Holidays and open days of the schedule's own ── */
 
 	let announcements = $state.raw<Announcement[]>([]);
 	const announcementName = (key: string) => announcements.find((a) => a.key === key)?.name ?? key;
 	let addingHoliday = $state(false);
-	function removeHoliday(h: ScheduleHoliday) {
-		form.values.holidays = form.values.holidays.filter((x) => x !== h);
+	let addingOpenDay = $state(false);
+
+	/** A line of the list: a holiday, or an open day when it has hours */
+	type SpecialDay = ScheduleHoliday | ScheduleOpenDay;
+	const isOpenDay = (d: SpecialDay): d is ScheduleOpenDay => 'hours' in d;
+	const byDate = (a: SpecialDay, b: SpecialDay) => a.date.localeCompare(b.date);
+	const specialDays = $derived<SpecialDay[]>(
+		[...form.values.holidays, ...form.values.open_days].sort(byDate)
+	);
+	function dayText(d: SpecialDay): string {
+		if (isOpenDay(d))
+			return t(d.yearly ? 'officehours.open_day_hours_yearly' : 'officehours.open_day_hours', {
+				hours: rangesText(d.hours, t)
+			});
+		return t(d.yearly ? 'officehours.holiday_closed_yearly' : 'officehours.holiday_closed');
+	}
+	function removeDay(d: SpecialDay) {
+		if (isOpenDay(d)) form.values.open_days = form.values.open_days.filter((x) => x !== d);
+		else form.values.holidays = form.values.holidays.filter((x) => x !== d);
 	}
 
 	/* ── What follows the schedule ── */
@@ -314,13 +348,15 @@
 		const st = schedule.state;
 		const parts: string[] = [];
 		if (st.state === 'holiday' && st.holiday) parts.push(st.holiday);
+		if (st.open_day) parts.push(st.open_day);
 		if (st.reason === 'override') parts.push(t('officehours.by_hand'));
-		if (st.until)
-			parts.push(
-				t(st.state === 'open' ? 'officehours.closes_at' : 'officehours.opens_at', {
-					time: formatDateTime(st.until)
-				})
-			);
+		if (st.until) {
+			// What comes next is no opening when a holiday or a break follows
+			let key = 'officehours.until';
+			if (st.next === 'open') key = 'officehours.opens_at';
+			else if (st.state === 'open') key = 'officehours.closes_at';
+			parts.push(t(key, { time: formatDateTime(st.until) }));
+		}
 		return joinParts(parts);
 	});
 	/** The numbers that follow these hours, for the line by the save button */
@@ -382,14 +418,14 @@
 	]);
 </script>
 
-{#snippet hDates(h: ScheduleHoliday)}{h.end_date
+{#snippet hDates(h: SpecialDay)}{h.end_date
 		? t('officehours.date_range', { from: formatDate(h.date), to: formatDate(h.end_date) })
 		: formatDate(h.date)}{/snippet}
-{#snippet hRemove(h: ScheduleHoliday)}<IconButton
+{#snippet hRemove(h: SpecialDay)}<IconButton
 		icon={ICONS.delete}
 		class="remove-holiday"
 		label={t('officehours.remove_holiday', { name: h.name })}
-		onclick={() => removeHoliday(h)}
+		onclick={() => removeDay(h)}
 	/>{/snippet}
 {#snippet cDate(d: HolidayDate)}{formatDate(d.date)}{/snippet}
 {#snippet cName(d: HolidayDate)}{d.name}{/snippet}
@@ -495,23 +531,24 @@
 				<div class="section-head">
 					<h2 id="holidays-title">{t('officehours.holidays_title')}</h2>
 					{#if canEdit}
-						<Button class="add-holiday" size="sm" icon={ICONS.add} onclick={() => (addingHoliday = true)}
-							>{t('officehours.add_holiday')}</Button
-						>
+						<div class="add-days">
+							<Button class="add-open-day" size="sm" icon={ICONS.add} onclick={() => (addingOpenDay = true)}
+								>{t('officehours.add_open_day')}</Button
+							>
+							<Button class="add-holiday" size="sm" icon={ICONS.add} onclick={() => (addingHoliday = true)}
+								>{t('officehours.add_holiday')}</Button
+							>
+						</div>
 					{/if}
 				</div>
-				{#if form.values.holidays.length}
+				{#if specialDays.length}
 					<ul class="holiday-list" aria-label={t('officehours.holidays_title')}>
-						{#each form.values.holidays as h (h.name + h.date)}
+						{#each specialDays as h (h)}
 							<li class="holiday-row">
 								<span class="holiday-main">
 									<span class="holiday-name">{h.name}</span>
-									<span class="muted"
-										>{h.yearly
-											? t('officehours.holiday_closed_yearly')
-											: t('officehours.holiday_closed')}</span
-									>
-									{#if h.prompt}<span class="muted holiday-plays"
+									<span class="muted">{dayText(h)}</span>
+									{#if !isOpenDay(h) && h.prompt}<span class="muted holiday-plays"
 											>{t('announcements.option', { name: announcementName(h.prompt) })}</span
 										>{/if}
 								</span>
@@ -548,7 +585,7 @@
 				{/each}
 			</section>
 			{#if canEdit}
-				<SaveBar {form} label={t('officehours.save_week')}>
+				<SaveBar {form} label={t('officehours.save')}>
 					{#if usedNumbers.length && !form.dirty && form.status.state === 'idle'}
 						<span class="save-note">{t('officehours.used_by', { numbers: formatWords(usedNumbers) })}</span>
 					{/if}
@@ -646,8 +683,16 @@
 		<HolidayDialog
 			{announcements}
 			onclose={() => (addingHoliday = false)}
-			onadd={(h) =>
-				(form.values.holidays = [...form.values.holidays, h].sort((a, b) => a.date.localeCompare(b.date)))}
+			onadd={(h) => (form.values.holidays = [...form.values.holidays, h].sort(byDate))}
+		/>
+	{/if}
+	{#if addingOpenDay}
+		<OpenDayDialog
+			hours={form.values.hours}
+			openDays={form.values.open_days}
+			zone={schedule.state.time_zone}
+			onclose={() => (addingOpenDay = false)}
+			onadd={(d) => (form.values.open_days = [...form.values.open_days, d].sort(byDate))}
 		/>
 	{/if}
 	{#if following}
@@ -713,6 +758,11 @@
 		.zone {
 			justify-self: start;
 		}
+	}
+	.add-days {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 	.holiday-list {
 		margin: 0;
