@@ -50,3 +50,12 @@ type Fax struct {
 func PublishFax(bus *events.Bus, f Fax, readers []int64, reach func(Granter) bool) {
 	publish(bus, &Message{Type: TypeFax, Fax: &f, Audience: Audience{Accounts: readers, Reach: reach}})
 }
+
+// TypeFaxPrintWaiting tells the desktop app of a computer that a fax waits for
+// one of its printers. It carries the computer, and the app reports.
+const TypeFaxPrintWaiting = "fax.print_waiting"
+
+// PublishFaxPrintWaiting reaches only the account signed in on the computer.
+func PublishFaxPrintWaiting(bus *events.Bus, accountID int64, computer string) {
+	publish(bus, &Message{Type: TypeFaxPrintWaiting, FaxComputer: computer, Audience: Audience{Accounts: []int64{accountID}}})
+}

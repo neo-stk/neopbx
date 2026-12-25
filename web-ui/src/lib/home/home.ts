@@ -375,7 +375,13 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			return {
 				title: tn('home.att_fax_printer_title_one', 'home.att_fax_printer_title_other', item.count),
 				detail: d.reason ? `${d.printer}: ${t(`fax.print.reason.${d.reason}`)}` : (d.printer ?? ''),
-				actionLabel: t('home.att_fax_archive_action')
+				actionLabel: item.href.includes('?fax=') ? t('fax.print.elsewhere') : t('home.att_fax_archive_action')
+			};
+		case 'fax_printer_left':
+			return {
+				title: t('home.att_fax_printer_left_title', { printer: d.printer ?? '' }),
+				detail: t('home.att_fax_printer_left_detail', { computer: d.computer ?? '' }),
+				actionLabel: t('home.att_fax_printer_left_action')
 			};
 		case 'recording_archive_failed':
 			return {

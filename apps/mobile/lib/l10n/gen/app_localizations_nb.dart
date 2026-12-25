@@ -1908,6 +1908,17 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Åpne systeminnstillinger';
 
   @override
+  String get desktopPaperFailed => 'Skriverne på denne datamaskinen kan ikke leses.';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return 'En administrator har fjernet $printers. Slå dette av og på for å tilby dem igjen.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'Skriv ut mottatte fakser på skriverne til denne datamaskinen';
+
+  @override
   String get desktopPasskeyNone => 'Ingen passnøkkel for dette telefonsystemet ble funnet på denne datamaskinen.';
 
   @override

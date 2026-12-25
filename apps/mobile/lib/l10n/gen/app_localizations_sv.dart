@@ -1911,6 +1911,17 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Öppna systeminställningar';
 
   @override
+  String get desktopPaperFailed => 'Den här datorns skrivare kan inte läsas.';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return 'En administratör har tagit bort $printers. Slå av och på detta för att erbjuda dem igen.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'Skriv ut mottagna fax på den här datorns skrivare';
+
+  @override
   String get desktopPasskeyNone => 'Ingen nyckel för det här telefonsystemet hittades på den här datorn.';
 
   @override

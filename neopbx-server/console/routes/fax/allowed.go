@@ -130,6 +130,7 @@ func (h *handlers) withRetryable(r *http.Request, faxes []fax.Fax) ([]fax.Fax, e
 		}
 		if f.Print != nil {
 			f.Print.ReasonText = reasonText(r, f.Print.Reason)
+			f.Print.Elsewhere = f.Print.Reason == fax.PrintComputerGone && f.Print.FinishedAt.IsZero() && writes(r) && picksPrinters(r, f.DepartmentID)
 		}
 		yes := false
 		f.Retryable = &yes

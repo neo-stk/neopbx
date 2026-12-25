@@ -13,6 +13,7 @@
 	import { formatWords } from '#lib/i18n/format.ts';
 	import { documentURL, type Fax } from '#lib/api/fax.ts';
 	import FaxPrint from '#lib/fax/FaxPrint.svelte';
+	import PrintElsewhere from '#lib/fax/PrintElsewhere.svelte';
 	import FaxState from '#lib/fax/FaxState.svelte';
 	import type { FaxStore } from '#lib/fax/store.svelte.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
@@ -49,6 +50,7 @@
 		return parts;
 	});
 
+	let elsewhereOpen = $state(false);
 	let forwardOpen = $state(false);
 	let forwardTo = $state('');
 	let forwarding = $state(false);
@@ -168,6 +170,10 @@
 			<Button class="fax-print" icon="print" onclick={() => void print()}
 				>{t(f.print ? 'fax.print.again' : 'fax.print.action')}</Button
 			>
+		{:else if f.print?.elsewhere}
+			<Button class="fax-print-elsewhere" icon="print" onclick={() => (elsewhereOpen = true)}
+				>{t('fax.print.elsewhere')}</Button
+			>
 		{/if}
 		<span class="apart">
 			<MenuButton kebab label={t('caller.fax.more', { name })}>
@@ -202,6 +208,10 @@
 
 	{#if children}<div class="pages">{@render children()}</div>{/if}
 </section>
+
+{#if elsewhereOpen}
+	<PrintElsewhere fax={f} {store} onclose={() => (elsewhereOpen = false)} />
+{/if}
 
 {#if forwardOpen}
 	<Dialog

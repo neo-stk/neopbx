@@ -83,15 +83,17 @@ type Message struct {
 	Link      *LinkState `json:"link,omitempty"`
 	Chat      *Chat      `json:"chat,omitempty"`
 	// Parking, Conference, HotDesk and Enrolment are the messages of features.go.
-	Parking     *ParkSlot        `json:"slot,omitempty"`
-	Conference  *ConferenceRoom  `json:"room,omitempty"`
-	HotDesk     *HotDesk         `json:"desk,omitempty"`
-	Enrolment   *AppEnrolment    `json:"enrolment,omitempty"`
-	Queue       *Queue           `json:"queue,omitempty"`
-	Move        *Move            `json:"move,omitempty"`
-	Voicemail   *Voicemail       `json:"voicemail,omitempty"`
-	Fax         *Fax             `json:"fax,omitempty"`
-	MissedCalls *MissedCalls     `json:"missed_calls,omitempty"`
+	Parking     *ParkSlot       `json:"slot,omitempty"`
+	Conference  *ConferenceRoom `json:"room,omitempty"`
+	HotDesk     *HotDesk        `json:"desk,omitempty"`
+	Enrolment   *AppEnrolment   `json:"enrolment,omitempty"`
+	Queue       *Queue          `json:"queue,omitempty"`
+	Move        *Move           `json:"move,omitempty"`
+	Voicemail   *Voicemail      `json:"voicemail,omitempty"`
+	Fax         *Fax            `json:"fax,omitempty"`
+	MissedCalls *MissedCalls    `json:"missed_calls,omitempty"`
+	// FaxComputer is the computer of fax.print_waiting.
+	FaxComputer string           `json:"computer,omitempty"`
 	QueueMissed *QueueMissed     `json:"queue_missed,omitempty"`
 	Status      *ExtensionStatus `json:"status,omitempty"`
 	// RingGroupCall and PagingCall are the messages of groups.go (#319).

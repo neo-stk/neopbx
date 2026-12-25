@@ -158,6 +158,22 @@ func init() {
 		contract.Case{Name: "printer-test-missing", Method: "POST", Path: "/api/fax/printers/999999/test", Roles: admin, Headers: bearer, NoCookies: true},
 		contract.Case{Name: "printer-trust-missing", Method: "POST", Path: "/api/fax/printers/999999/trust", Roles: admin, Headers: bearer, NoCookies: true},
 		contract.Case{Name: "printer-delete-missing", Method: "DELETE", Path: "/api/fax/printers/999999", Roles: admin, Headers: bearer, NoCookies: true},
+		// Through a computer: its app offers the printers and takes them back
+		contract.Case{
+			Name: "computer-report", Method: "PUT", Path: "/api/fax/computers/0123456789abcdef0123456789abcdef", Roles: contract.Roles("signed-out", "user", "manager"),
+			Body: map[string]any{"name": "Front desk", "printers": []map[string]any{{"name": "HP_Office", "label": "HP Office", "model": "HP LaserJet"}}, "jobs": []any{}, "held": []string{"1-0123456789ab"}},
+		},
+		contract.Case{Name: "computer-printers", Path: "/api/fax/printers", Roles: contract.Roles("manager", "owner"), Volatile: []string{"data.items[*].seen_at"}},
+		contract.Case{
+			Name: "computer-without-printers", Method: "PUT", Path: "/api/fax/computers/0123456789abcdef0123456789abcdef", Roles: contract.Roles("owner"),
+			Body: map[string]any{"name": "Front desk", "printers": []any{}, "jobs": []any{}},
+		},
+		contract.Case{
+			Name: "computer-invalid", Method: "PUT", Path: "/api/fax/computers/front-desk", Roles: contract.Roles("owner"),
+			Body: map[string]any{"name": "Front desk", "printers": []any{}, "jobs": []any{}},
+		},
+		contract.Case{Name: "computer-document-missing", Path: "/api/fax/computers/0123456789abcdef0123456789abcdef/jobs/999999/document", Roles: contract.Roles("user", "manager")},
+		contract.Case{Name: "computer-remove", Method: "DELETE", Path: "/api/fax/computers/0123456789abcdef0123456789abcdef", Roles: contract.Roles("signed-out", "manager")},
 		contract.Case{Name: "token-revoke", Method: "DELETE", Path: "/api/tokens/{fax_token_id}", Roles: admin},
 
 		contract.Case{

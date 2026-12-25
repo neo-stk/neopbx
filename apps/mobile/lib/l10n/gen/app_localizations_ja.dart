@@ -1883,6 +1883,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopOpenSystemSettings => 'システム設定を開く';
 
   @override
+  String get desktopPaperFailed => 'このコンピューターのプリンターを読み取れません。';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return '管理者が $printers を削除しました。もう一度提供するには、この設定をオフにしてからオンにしてください。';
+  }
+
+  @override
+  String get desktopPaperSwitch => '受信したファックスをこのコンピューターのプリンターで印刷';
+
+  @override
   String get desktopPasskeyNone => 'このコンピューターにこの電話システムのパスキーが見つかりませんでした。';
 
   @override

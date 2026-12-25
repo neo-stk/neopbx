@@ -317,6 +317,9 @@ const (
 	// for faxPrinterLate. Count is the faxes; details printer, the first
 	// one's name, reason (the reasons of a fax's print) and printers, how many.
 	AttentionFaxPrinter = "fax_printer_stopped"
+	// AttentionFaxPrinterLeft: fax boxes print on a computer whose account was
+	// deleted. Count is the boxes; details printer and computer.
+	AttentionFaxPrinterLeft = "fax_printer_left"
 	// AttentionRecordingArchiveFailed: the last run of the recordings' archive
 	// stopped, so no recording is copied or moved. Count is the recordings
 	// that wait, details error why for backup.view.
@@ -1199,8 +1202,39 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			for _, p := range late {
 				waiting += p.Waiting
 			}
-			attention = append(attention, AttentionItem{Kind: AttentionFaxPrinter, Severity: SeverityWarning, Count: waiting, Href: "/admin/settings/mail#fax-printers",
-				Details: map[string]string{"printer": late[0].Name, "reason": late[0].Problem, "printers": strconv.Itoa(len(late))}})
+			item := AttentionItem{Kind: AttentionFaxPrinter, Severity: SeverityWarning, Count: waiting, Href: "/admin/settings/mail#fax-printers",
+				Details: map[string]string{"printer": late[0].Name, "reason": late[0].Problem, "printers": strconv.Itoa(len(late))}}
+			if late[0].Problem == fax.PrintComputerGone {
+				// Its fax offers another printer
+				id, err := fax.OldestPrint(ctx, h.d.Store, late[0].ID)
+				if err != nil {
+					routeutil.Internal(w, r, "home fax printers", err)
+					return
+				}
+				if id != 0 {
+					item.Href = "/supervisor/calls/faxes?fax=" + strconv.FormatInt(id, 10)
+				}
+			}
+			attention = append(attention, item)
+		}
+		left, err := fax.PrintersLeft(ctx, h.d.Store)
+		if err != nil {
+			routeutil.Internal(w, r, "home fax printers", err)
+			return
+		}
+		if len(left) > 0 {
+			boxes := 0
+			for _, p := range left {
+				boxes += p.Boxes
+			}
+			// The box opens with its printers to choose from
+			box, err := fax.BoxOn(ctx, h.d.Store, left[0].ID)
+			if err != nil {
+				routeutil.Internal(w, r, "home fax printers", err)
+				return
+			}
+			attention = append(attention, AttentionItem{Kind: AttentionFaxPrinterLeft, Severity: SeverityWarning, Count: boxes, Href: "/supervisor/calls/faxes?tab=boxes&edit=" + strconv.FormatInt(box, 10),
+				Details: map[string]string{"printer": left[0].Name, "computer": left[0].Computer}})
 		}
 		// And the recordings' archive
 		why, waiting, err := recording.ReadArchiveFailure(ctx, h.d.Store, now)
@@ -1326,7 +1360,7 @@ func kindRank(kind string) int {
 		return 5
 	case AttentionDiskFull, AttentionDiskLow, AttentionRecordingStorageFull:
 		return 6
-	case AttentionMailFailing, AttentionFaxPrinter:
+	case AttentionMailFailing, AttentionFaxPrinter, AttentionFaxPrinterLeft:
 		return 7
 	case AttentionUpdateReady:
 		return 8

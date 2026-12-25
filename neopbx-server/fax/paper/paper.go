@@ -132,6 +132,27 @@ func (s sheet) plan() []part {
 	return out
 }
 
+// Side is what goes on one side of a sheet.
+type Side struct {
+	Page *document.Page
+	// Scale makes the page as large as it is printed, 1 for its own size.
+	Scale float64
+	// Top is whether it starts at the top instead of in the middle: a part of a
+	// page that goes over several sheets.
+	Top bool
+}
+
+// Sides spreads pages over sheets with room for width by height inches, for a
+// print system that is given pictures. side draws one, best in order.
+func Sides(pages document.Pages, width, height float64) (n int, side func(i int) (Side, error)) {
+	s := sheet{pages: pages, media: ipp.Media{Width: width, Height: height}}
+	list, r := s.plan(), s.reader()
+	return len(list), func(i int) (Side, error) {
+		p, err := r.part(list[i])
+		return Side{Page: p, Scale: list[i].scale, Top: list[i].split}, err
+	}
+}
+
 type sheet struct {
 	pages            document.Pages
 	media            ipp.Media

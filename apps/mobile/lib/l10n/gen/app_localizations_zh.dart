@@ -1882,6 +1882,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopOpenSystemSettings => '打开系统设置';
 
   @override
+  String get desktopPaperFailed => '无法读取这台电脑的打印机。';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return '管理员移除了 $printers。关闭再打开此选项即可重新提供。';
+  }
+
+  @override
+  String get desktopPaperSwitch => '在这台电脑的打印机上打印收到的传真';
+
+  @override
   String get desktopPasskeyNone => '在此电脑上未找到此电话系统的通行密钥。';
 
   @override
@@ -6635,6 +6646,17 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopOpenSystemSettings => '開啟系統設定';
+
+  @override
+  String get desktopPaperFailed => '無法讀取這台電腦的印表機。';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return '管理員移除了 $printers。關閉再開啟此選項即可重新提供。';
+  }
+
+  @override
+  String get desktopPaperSwitch => '在這部電腦的印表機上列印收到的傳真';
 
   @override
   String get desktopPasskeyNone => '此電腦上找不到此電話系統的通行金鑰。';

@@ -1723,13 +1723,14 @@ jobs:
 
       - uses: ./.github/actions/go
 
-      # The fax printer's Windows-only Go tests: what the raised step reads from Windows itself, and the
-      # files and registry entries its program handles for the desktop app
+      # The fax printer's Windows-only Go tests: what the raised step reads from Windows itself, faxes
+      # printed on this computer's printers (Windows' PDF driver into a file, and its IPP driver), and
+      # the files and registry entries its program handles for the desktop app
       - name: The fax printer's Windows tests
         if: runner.os == 'Windows'
         working-directory: neopbx-server
         run: |
-          go test -count=1 -run '^TestTheStepReadsTheStartOfTheProcessThatStartedIt$' -v ./faxprinter/
+          go test -count=1 -run '^(TestTheStepReadsTheStartOfTheProcessThatStartedIt|TestWindows(Prints|AJobDeleted|AProgramKilled).*|TestWhatWindowsSaysOfAJob)$' -v ./faxprinter/
           go test -count=1 -v ./winfiles/
 
       - name: Install the app's packages
@@ -1759,7 +1760,8 @@ jobs:
           else
             hdiutil attach -nobrowse -mountpoint /Volumes/NeoPBX release/*.dmg
             cp -R /Volumes/NeoPBX/NeoPBX.app /Applications/
-            hdiutil detach /Volumes/NeoPBX
+            # Spotlight may still read the volume; the app is copied already
+            hdiutil detach /Volumes/NeoPBX || hdiutil detach -force /Volumes/NeoPBX
             # Finder registers an app it copies with Launch Services, cp does not: the fax
             # printer's link (neopbx-fax://) finds the app through it
             /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/NeoPBX.app

@@ -1916,6 +1916,17 @@ class AppLocalizationsIt extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Apri impostazioni di sistema';
 
   @override
+  String get desktopPaperFailed => 'Impossibile leggere le stampanti di questo computer.';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return 'Un amministratore ha rimosso $printers. Disattiva e riattiva questa opzione per offrirle di nuovo.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'Stampa i fax ricevuti sulle stampanti di questo computer';
+
+  @override
   String get desktopPasskeyNone => 'Su questo computer non è stata trovata nessuna passkey per questo centralino.';
 
   @override

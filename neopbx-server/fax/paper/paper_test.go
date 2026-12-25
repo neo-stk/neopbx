@@ -1,4 +1,4 @@
-package paper
+package paper_test
 
 import (
 	"bytes"
@@ -10,9 +10,13 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax/paper"
 	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
 	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
 )
+
+// edge is the border every sheet keeps, in inches.
+const edge = 0.17
 
 // framed is a fax page with a line along each edge, so a cut shows, and a
 // block in its upper left quarter, so a turn shows.
@@ -86,7 +90,7 @@ func TestAFaxFitsThePaperWhole(t *testing.T) {
 			info := ipp.Info{Formats: []string{ipp.FormatPWG, ipp.FormatURF}, Ready: tc.ready, PWGTypes: tc.types, Copies: 1,
 				PWG: []ipp.Resolution{{X: 300, Y: 300, Units: 3}}, URF: []string{"W8", "RS300"}}
 			for _, format := range []string{ipp.FormatPWG, ipp.FormatURF} {
-				job, err := Lay(document.PageList{tc.page}, info, Options{Format: format})
+				job, err := paper.Lay(document.PageList{tc.page}, info, paper.Options{Format: format})
 				if err != nil || job.Media != tc.want.Name {
 					t.Fatalf("%s: %s %v", format, job.Media, err)
 				}
@@ -131,7 +135,7 @@ func TestThePDFHoldsTheFaxDotForDot(t *testing.T) {
 	if p, err := read.Page(0); err != nil || !bytes.Equal(p.Bits, page.Bits) || math.Abs(p.XRes-204) > 0.1 || math.Abs(p.YRes-196) > 0.1 {
 		t.Fatalf("read back another page: %v", err)
 	}
-	job, err := Lay(read, ipp.Info{Formats: []string{ipp.FormatPDF}, Copies: 1}, Options{})
+	job, err := paper.Lay(read, ipp.Info{Formats: []string{ipp.FormatPDF}, Copies: 1}, paper.Options{})
 	if err != nil || job.Format != ipp.FormatPDF {
 		t.Fatal(job.Format, err)
 	}
@@ -143,7 +147,7 @@ func TestThePDFHoldsTheFaxDotForDot(t *testing.T) {
 func TestCopiesAndBothSides(t *testing.T) {
 	pages := document.PageList{framed(400, 98), framed(400, 98), framed(400, 98)}
 	info := ipp.Info{Formats: []string{ipp.FormatPWG}, Copies: 1, TwoSided: true, SheetBack: "rotated", PWG: []ipp.Resolution{{X: 150, Y: 150, Units: 3}}}
-	job, err := Lay(pages, info, Options{TwoSided: true, Copies: 2})
+	job, err := paper.Lay(pages, info, paper.Options{TwoSided: true, Copies: 2})
 	if err != nil || job.Copies != 1 || !job.TwoSided {
 		t.Fatal(job.Copies, job.TwoSided, err)
 	}
@@ -166,7 +170,7 @@ func TestCopiesAndBothSides(t *testing.T) {
 }
 
 func TestNoFormat(t *testing.T) {
-	if _, err := Lay(document.PageList{framed(100, 98)}, ipp.Info{Formats: []string{"application/postscript"}}, Options{}); err != ErrFormat {
+	if _, err := paper.Lay(document.PageList{framed(100, 98)}, ipp.Info{Formats: []string{"application/postscript"}}, paper.Options{}); err != paper.ErrFormat {
 		t.Error(err)
 	}
 }
@@ -191,7 +195,7 @@ func TestALongPageGoesOverSeveralSheets(t *testing.T) {
 					}
 				}
 			}
-			job, err := Lay(document.PageList{page}, info, Options{})
+			job, err := paper.Lay(document.PageList{page}, info, paper.Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -246,7 +250,7 @@ func TestABrokenPageEndsTheDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, format := range []string{ipp.FormatPDF, ipp.FormatPWG, ipp.FormatURF} {
-		job, err := Lay(pages, ipp.Info{Formats: []string{format}, Copies: 1}, Options{})
+		job, err := paper.Lay(pages, ipp.Info{Formats: []string{format}, Copies: 1}, paper.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}

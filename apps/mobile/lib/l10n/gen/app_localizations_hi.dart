@@ -1909,6 +1909,17 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopOpenSystemSettings => 'सिस्टम सेटिंग खोलें';
 
   @override
+  String get desktopPaperFailed => 'इस कंप्यूटर के प्रिंटर पढ़े नहीं जा सकते।';
+
+  @override
+  String desktopPaperRefused(String printers) {
+    return 'एक एडमिन ने $printers को हटा दिया। इन्हें फिर से देने के लिए इसे बंद करके चालू करें।';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'मिले हुए फ़ैक्स इस कंप्यूटर के प्रिंटर पर प्रिंट करें';
+
+  @override
   String get desktopPasskeyNone => 'इस कंप्यूटर पर इस फ़ोन सिस्टम के लिए कोई पासकी नहीं मिली।';
 
   @override

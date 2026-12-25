@@ -156,6 +156,11 @@ type Client struct {
 	Wait, DocumentWait time.Duration
 	// Seen gets the certificate the printer showed, when it speaks TLS.
 	Seen func(cert *x509.Certificate)
+	// Dial connects in another way than over the network: the socket of a
+	// CUPS on this computer.
+	Dial func(ctx context.Context) (net.Conn, error)
+	// As is the user whose jobs they are, "" for NeoPBX.
+	As string
 	// Roots are the authorities a certificate may chain to instead of being
 	// pinned; nil is the system's.
 	Roots *x509.CertPool
@@ -223,6 +228,9 @@ func (c *Client) transport() *http.Transport {
 	}}
 	t := &http.Transport{DialContext: dialer.DialContext, TLSHandshakeTimeout: dialTimeout, DisableKeepAlives: true,
 		MaxResponseHeaderBytes: 32 << 10, DisableCompression: true, ExpectContinueTimeout: time.Second}
+	if c.Dial != nil {
+		t.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) { return c.Dial(ctx) }
+	}
 	if c.Address.TLS {
 		t.TLSClientConfig = &tls.Config{ServerName: c.Address.Host, MinVersion: tls.VersionTLS12,
 			// verify checks the pin or the chain instead

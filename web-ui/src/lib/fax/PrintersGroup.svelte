@@ -126,8 +126,10 @@
 			{#each rows as p (p.id)}
 				<ListRow title={p.name} mark={p.problem ? 'warning' : undefined} onclick={() => (editing = p)}>
 					{#snippet sub()}
-						{#if p.problem}<span class="problem">{p.problem_text}</span
-							>{:else if p.model !== p.name}{p.model}{/if}
+						{#if p.problem}<span class="problem">{p.problem_text}</span>{:else if p.computer}{t(
+								'settings.fax.printer_on_computer',
+								{ computer: p.computer }
+							)}{:else if p.model !== p.name}{p.model}{/if}
 					{/snippet}
 					{#snippet end()}{waiting(p)}{/snippet}
 					{#snippet actions()}
@@ -135,9 +137,12 @@
 							<Button size="sm" onclick={() => void trust(p)}>{t('settings.fax.printer_trust')}</Button>
 						{/if}
 						<MenuButton kebab label={t('fax.box_actions_for', { name: p.name })}>
-							<MenuItem class="act-test" icon="print" disabled={!!testing} onselect={() => void test(p)}
-								>{t('settings.fax.printer_test')}</MenuItem
-							>
+							{#if !p.computer}<MenuItem
+									class="act-test"
+									icon="print"
+									disabled={!!testing}
+									onselect={() => void test(p)}>{t('settings.fax.printer_test')}</MenuItem
+								>{/if}
 							<MenuItem icon={ICONS.edit} onselect={() => (editing = p)}>{t('fax.edit_menu')}</MenuItem>
 							<MenuItem class="act-delete" icon={ICONS.delete} danger onselect={() => void remove(p)}
 								>{t('settings.fax.printer_delete')}</MenuItem

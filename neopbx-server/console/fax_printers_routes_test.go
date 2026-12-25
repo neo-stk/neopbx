@@ -121,3 +121,98 @@ func TestPrintersAreSetUpInTheSettingsAndPickedByName(t *testing.T) {
 		}
 	})
 }
+
+// A computer that got a fax and never came back: who edits the box prints the
+// fax on another printer, who only reads it does not, and Admin home leads
+// there. The computer's printers outlive the account that offered them.
+func TestAComputerWithAFaxThatNeverComesBack(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": t.TempDir(), "NEOPBX_ASTERISK_SPOOL_DIR": t.TempDir()})
+		w := newFaxWorld(t, s)
+		miaID := s.addUser(w.owner, "mia", w.sales, "manager")
+		mia := s.login("mia", "mia-password", "192.0.2.241")
+		mia.stepUp("mia-password")
+		const computer = "/api/fax/computers/0123456789abcdef0123456789abcdef"
+		report := func(held ...string) map[string]any {
+			t.Helper()
+			return mia.do("PUT", computer, map[string]any{"name": "Front desk", "printers": []map[string]any{{"name": "hp", "label": "Upstairs", "model": ""}},
+				"jobs": []any{}, "held": append([]string{}, held...)}).want(t, 200, "report").data()
+		}
+		report()
+		p := ipptest.New(t, false)
+		office := w.owner.do("POST", "/api/fax/printers", map[string]any{"address": p.Address(), "name": "Office"}).want(t, 201, "a printer").data()["id"].(string)
+		upstairs := ""
+		for _, it := range mia.do("GET", "/api/fax/printers", nil).want(t, 200, "printers").items() {
+			if x := it.(map[string]any); x["computer"] == "Front desk" {
+				upstairs = x["id"].(string)
+			}
+		}
+		mia.do("PATCH", "/api/fax/boxes/"+w.salesBox, map[string]any{"printer_id": upstairs}).want(t, 200, "the box's printer")
+		w.tina.do("POST", "/api/faxes/"+w.salesFax+"/print", nil).want(t, 200, "print")
+		job := report()["jobs"].([]any)[0].(map[string]any)["id"].(string)
+		if _, err := db.Exec(t.Context(), `UPDATE fax_printers SET seen_at = ? WHERE computer_id <> ''`, store.TimeValue(s.clock.Now().Add(-25*time.Hour))); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE fax_prints SET next_at = ?`, store.TimeValue(s.clock.Now().Add(-time.Second))); err != nil {
+			t.Fatal(err)
+		}
+		read := func(c *client) map[string]any {
+			t.Helper()
+			return c.do("GET", "/api/faxes/"+w.salesFax, nil).want(t, 200, "the fax").data()["print"].(map[string]any)
+		}
+		for range 100 {
+			if _, err := s.srv.Deps().Fax.PrintOnce(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if read(w.tina)["reason"] == "computer_gone" {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if got := read(mia); got["reason"] != "computer_gone" || got["elsewhere"] != true {
+			t.Errorf("who edits the box sees %v", got)
+		}
+		if got := read(w.tina); got["elsewhere"] != nil {
+			t.Errorf("who only reads it is offered %v", got)
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE fax_printers SET problem_since = ? WHERE problem <> ''`, store.TimeValue(s.clock.Now().Add(-5*time.Minute))); err != nil {
+			t.Fatal(err)
+		}
+		home := func(kind string) map[string]any {
+			for _, it := range w.owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()["attention"].([]any) {
+				if item := it.(map[string]any); item["kind"] == kind {
+					return item
+				}
+			}
+			return nil
+		}
+		if item := home("fax_printer_stopped"); item == nil || item["href"] != "/supervisor/calls/faxes?fax="+w.salesFax {
+			t.Errorf("home says %v", item)
+		}
+
+		body := map[string]any{"printer_id": office}
+		if a := w.tina.do("POST", "/api/faxes/"+w.salesFax+"/print", body); a.status != 403 {
+			t.Errorf("who only reads it picked a printer: %d %s", a.status, a.raw)
+		}
+		if a := mia.do("POST", "/api/faxes/"+w.salesFax+"/print", map[string]any{"printer_id": "999999"}); a.status != 404 {
+			t.Errorf("no such printer: %d %s", a.status, a.raw)
+		}
+		if got := mia.do("POST", "/api/faxes/"+w.salesFax+"/print", body).want(t, 200, "elsewhere").data()["print"].(map[string]any); got["printer_name"] != "Office" {
+			t.Errorf("the print is %v", got)
+		}
+		if got := report(job); len(got["drop"].([]any)) != 1 || len(got["jobs"].([]any)) != 0 {
+			t.Errorf("back again: %v", got)
+		}
+
+		w.owner.do("DELETE", "/api/users/"+miaID, nil).want(t, 200, "delete the account")
+		if got := w.owner.do("GET", "/api/fax/boxes/"+w.salesBox, nil).want(t, 200, "the box").data(); got["printer_id"] != upstairs {
+			t.Errorf("the box prints on %v", got["printer_id"])
+		}
+		if item := home("fax_printer_left"); item == nil || item["count"].(float64) != 1 || item["details"].(map[string]any)["computer"] != "Front desk" || item["href"] != "/supervisor/calls/faxes?tab=boxes&edit="+w.salesBox {
+			t.Errorf("home says %v", item)
+		}
+		if log := string(w.owner.do("GET", "/api/audit-log?limit=100", nil).want(t, 200, "audit").raw); !strings.Contains(log, `"fax_printer.computer_left"`) {
+			t.Error("the audit log does not say so")
+		}
+	})
+}
