@@ -19,6 +19,8 @@ import (
 // changed number or company name is followed.
 type identity struct {
 	CallerID, StationID, Header string
+	// BoxNumber: CallerID is a number of the box, not the sender's.
+	BoxNumber bool
 }
 
 // sendIdentity works out what a fax from box b sent by account goes out
@@ -32,12 +34,13 @@ type identity struct {
 //   - the station ID: the box's, else that number;
 //   - the header: the box's, else the company's name (companyName).
 func sendIdentity(ctx context.Context, q store.Querier, b Box, accountID int64) (identity, error) {
-	id := identity{CallerID: b.FaxNumber, StationID: b.StationID, Header: b.Header}
+	id := identity{CallerID: b.FaxNumber, StationID: b.StationID, Header: b.Header, BoxNumber: b.FaxNumber != ""}
 	if id.CallerID == "" {
 		n, err := boxNumber(ctx, q, b.ID)
 		if err != nil {
 			return id, err
 		}
+		id.BoxNumber = n != ""
 		if n == "" {
 			if n, err = personNumber(ctx, q, accountID); err != nil {
 				return id, err

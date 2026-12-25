@@ -32,7 +32,7 @@ var hides = []struct {
 // names records the numbers a name was asked for.
 type askedNames struct{ asked chan string }
 
-func (a askedNames) CallerName(_ context.Context, _, number string) string {
+func (a askedNames) CallerName(_ context.Context, _, number string, _ bool) string {
 	a.asked <- number
 	return "Clara Fernhill"
 }

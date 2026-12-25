@@ -59,6 +59,9 @@ type Leg struct {
 	// DialStatus is the last status of the dial, for legs the engine
 	// dialled.
 	DialStatus asterisk.DialStatus
+	// progress is set once the far end answered the dial with SIP 183: a
+	// phone may ring without ever saying so with a 180.
+	progress bool
 	// SIPCallID is the Call-ID of the INVITE a device sent for its own
 	// call (the caller leg of a device's call), "" until Asterisk told it.
 	// The phone app finds its call among the person's by it (#761).
@@ -203,6 +206,8 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 		switch ev.Status {
 		case asterisk.DialRinging:
 			l.ringing(now)
+		case asterisk.DialProgress:
+			l.progress = true
 		case asterisk.DialAnswer:
 			l.up(now)
 		}
@@ -1435,6 +1440,7 @@ func (c *Call) Enter(app Application) {
 		return
 	}
 	c.endAdd("")
+	c.freeSlot(app)
 	if c.app != nil {
 		old := c.app
 		c.app = nil
@@ -1506,9 +1512,19 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 	}
 	c.dropWaits()
 	c.closeSegment(string(outcome))
-	if a := c.offSlot; a != nil && a.back(c, outcome) {
+	if c.offSlot != nil {
+		c.e.parkStep(func() { c.giveUp(outcome, cause) })
 		return
 	}
+	c.giveUp(outcome, cause)
+}
+
+func (c *Call) giveUp(outcome Outcome, cause asterisk.Cause) {
+	slot := c.offSlot
+	if slot != nil && slot.back(c, outcome) {
+		return
+	}
+	c.leaveSlot()
 	if c.Rebound(outcome) {
 		return
 	}
@@ -1524,6 +1540,9 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 			c.Enter(next)
 			return
 		}
+	}
+	if slot != nil && slot.stays(c, outcome) {
+		return
 	}
 	if c.giveUpWithTone(outcome) {
 		c.refusalTone = true
@@ -1651,6 +1670,7 @@ func (c *Call) Connect(leg *Leg) {
 	if c.ended {
 		return
 	}
+	c.leaveSlot()
 	// An emergency call is connected first: an Asterisk that is slow to end
 	// the ringing tone does not keep the caller from the line.
 	stopTone := c.rec.Emergency && c.ringingTone
@@ -1738,7 +1758,7 @@ func (c *Call) connected(leg *Leg, stopTone bool) {
 	c.state = CallTalking
 	clear(c.wakeDevices)
 	clear(c.declinedWake)
-	c.afterGiveUp, c.rebounds, c.offSlot = nil, nil, nil
+	c.afterGiveUp, c.rebounds = nil, nil
 	c.parties = []*Leg{c.caller, leg}
 	c.openTalk()
 	c.dirty = true
@@ -1889,6 +1909,7 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 		// target did not answer afterwards; the segment says that.
 		outcome = OutcomeAnswered
 	}
+	c.leaveSlot()
 	c.state = CallEnded
 	c.rec.Outcome = outcome
 	c.rec.EndedBy = by

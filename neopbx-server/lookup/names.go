@@ -15,12 +15,12 @@ func (s *Service) EngineNames() engine.CallerNames { return engineNames{s} }
 
 type engineNames struct{ s *Service }
 
-func (n engineNames) CallerName(ctx context.Context, department, number string) string {
+func (n engineNames) CallerName(ctx context.Context, department, number string, onServer bool) string {
 	id, err := strconv.ParseInt(department, 10, 64)
 	if err != nil {
 		return ""
 	}
-	r, err := n.s.Resolve(ctx, Query{E164: number, Departments: []int64{id}, Book: n.s.CompanyBook(id)})
+	r, err := n.s.Resolve(ctx, Query{E164: number, Departments: []int64{id}, Book: n.s.CompanyBook(id), NoProviders: onServer})
 	if err != nil {
 		n.s.log.Warn("lookup: the name of a call", "err", err)
 		return ""

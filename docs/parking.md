@@ -72,6 +72,20 @@ When Asterisk makes no channel for that call, or the phones cannot be read, nobo
 goes back to its slot, the caller keeps the music, and the return is tried again ten seconds later (#2995). The same
 goes for a parked call that a person takes through the API or the console.
 
+When no phone of whoever it comes back to rings and nothing else takes it, such as voicemail, the call stays on its slot
+(#3014): the caller keeps the music, and it comes back a minute later. That is so when no phone is registered, when a
+registered one gives no sign of life (its power or network is gone), and when a phone app that got a push does not come.
+The last try begins within ten minutes after its time was first up and may ring on past them; then the call ends. It holds for a return destination that reaches nobody as well.
+Once a phone rang or sent a session progress (SIP 183), or the app came, it is a call nobody answered. A number outside counts as rung when nobody answers
+there, since a line may give the ringing as sound alone.
+
+A dead phone is tried for a whole ring time. From the second try on the call keeps its slot meanwhile: the lamp and the
+lists show it as parked, nobody else parks there, and whoever dials the slot takes the call, which ends the try. It
+gives the slot up as soon as it is with something that has the caller for itself, such as a queue, a menu or an
+announcement, or somebody sends it on. On the first try the slot is free, as for every call that comes back.
+
+A person who takes a parked call through the API and has no phone that rings leaves it on its slot with its time.
+
 ### Across a restart
 
 A call parked when the server restarts or updates stays on its slot (#2016). The parked party
@@ -80,7 +94,8 @@ the call back on its slot: its time runs on from when it was parked, and when it
 comes back as it would have, to the return destination or ringing the parker. The slot's lamp and
 the parked lists show it again as soon as the engine is connected, and dialling the slot or the
 retrieve code takes it. This holds whoever parked the call, its caller or the person called. A call
-that has left its slot (it came back, someone took it) is not put back on it. A slot holds no more
+that has left its slot (it came back, someone took it) is not put back on it, unless the phone it rings gives no sign of
+life (above). A slot holds no more
 calls after a restart than it takes: the calls parked last keep it, and an earlier one comes back
 as its time would. When the slots cannot be read from the database at the start, the engine keeps
 the parked calls and tries again every two seconds, for up to 30 seconds.

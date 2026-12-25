@@ -170,6 +170,8 @@ type adoptSnapshot struct {
 	// Rings is whose devices ring, when a rule sent the call on from Dest.
 	Rings    *Ref      `json:"rings,omitempty"`
 	RingEnds time.Time `json:"ring_ends,omitzero"`
+	// OffSlot is the parking slot a ringing call came from.
+	OffSlot *parkRings `json:"off_slot,omitempty"`
 	// App names the application of an AppTakeover call and AppState what
 	// it needs to go on; HoldBridge is the holding bridge the caller waits
 	// in, CallState the call's state.
@@ -455,6 +457,7 @@ func (c *Call) keepForAdoption() {
 		_, ends, _ := r.RingingLegs()
 		dest := c.dest
 		s.Dest, s.RingEnds = &dest, ends
+		s.OffSlot = c.slotSnapshot()
 		if f, ok := r.(RingsFor); ok {
 			ref := f.RingsFor()
 			s.Rings = &ref
@@ -1267,6 +1270,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 			// than the end of a hold's music
 			c.ringingTone = false
 		}
+		c.resumeSlot(s.OffSlot)
 		if s.Dest != nil {
 			c.dest = *s.Dest
 			// The destination's own ringer takes the ringing legs over, so

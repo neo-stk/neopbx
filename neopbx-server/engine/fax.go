@@ -481,8 +481,13 @@ type FaxSendRequest struct {
 	// empty uses the extension's outbound caller ID. As for every call it
 	// goes out only when it is a number of the trunk.
 	CallerID string
-	File     string
-	Settings FaxSettings
+	// BoxNumber says that CallerID is the box's own number, which goes before the
+	// number an outbound rule sets; else it is the sender's, which does not.
+	// BoxDepartment is the box's department.
+	BoxNumber     bool
+	BoxDepartment string
+	File          string
+	Settings      FaxSettings
 	// Done gets the result once, in the engine's loop: it must not block.
 	Done func(FaxResult)
 	// Progress gets every change of the fax's FaxCall, from the dialling
@@ -590,6 +595,9 @@ func (e *Engine) sendFax(req FaxSendRequest) (string, error) {
 	}
 	if req.CallerID != "" {
 		u.OutboundCallerID = req.CallerID
+		if req.BoxNumber {
+			u.faxNumber, u.faxDept = req.CallerID, req.BoxDepartment
+		}
 	}
 	d, err := e.faxDecision(ctx, u, req.Number)
 	if err != nil {
