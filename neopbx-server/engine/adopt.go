@@ -1116,11 +1116,9 @@ func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, app asteri
 			l.State, l.Answered = LegUp, e.now()
 		}
 		ep := strings.TrimPrefix(ch.Endpoint(), "PJSIP/")
-		if _, trunk, ok := strings.Cut(ep, "@"+TrunkEndpointPrefix); ok {
+		if trunk := trunkOfEndpoint(ep); trunk != "" {
 			// A leg to the line's second server is the line's (#213)
-			l.Trunk = strings.TrimSuffix(trunk, SecondServerSuffix)
-		} else if strings.HasPrefix(ep, TrunkEndpointPrefix) {
-			l.Trunk = strings.TrimSuffix(strings.TrimPrefix(ep, TrunkEndpointPrefix), SecondServerSuffix)
+			l.Trunk = trunk
 		} else if strings.HasPrefix(ep, EndpointPrefix) {
 			l.DeviceID = strings.TrimPrefix(ep, EndpointPrefix)
 		}
@@ -1545,8 +1543,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 		if sl.CameOn != "" {
 			on = sl.CameOn
 		}
-		line, second := TrunkEndpointPrefix+on, TrunkEndpointPrefix+on+SecondServerSuffix
-		if ep != "PJSIP/"+line && !strings.HasSuffix(ep, "@"+line) && ep != "PJSIP/"+second && !strings.HasSuffix(ep, "@"+second) {
+		if trunkOfEndpoint(ep) != on {
 			return nil, "a channel is not the line's"
 		}
 	}

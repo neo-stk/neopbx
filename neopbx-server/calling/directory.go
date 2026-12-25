@@ -500,13 +500,17 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	forwarded, err := config(ctx, q, KeyForwardedCaller)
+	if err != nil {
+		return nil, err
+	}
 	multi, err := access.MultiCompany(ctx, q)
 	if err != nil {
 		return nil, err
 	}
 	snap := &snapshot{extensions: map[string]engine.Extension{}, devices: map[string]engine.Device{}, byNumber: map[string]string{},
 		others: map[string]engine.Ref{}}
-	r := &engine.Routing{Plan: plan, AreaCode: areaCode, MultiCompany: multi, Trunks: map[string]engine.Trunk{},
+	r := &engine.Routing{ForwardedCaller: forwarded == ForwardedCaller, Plan: plan, AreaCode: areaCode, MultiCompany: multi, Trunks: map[string]engine.Trunk{},
 		DIDs: map[string]engine.DID{}, DepartmentEmergency: map[string]engine.EmergencyRoute{}, Hours: s.schedules, Guard: s.Guard()}
 	snap.routing = r
 	if snap.sameHosts, err = sameHosts(ctx, q); err != nil {
@@ -607,6 +611,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			OutboundCallerID: x.OutboundCallerID, EmergencyCallerID: x.EmergencyCallerID, OutboundCalls: x.OutboundCalls,
 			HideNumber:  HidesNumber(x.ShowNumber, hides[x.DepartmentID]),
 			RingTimeout: time.Duration(x.RingSeconds) * time.Second, HandedAt: handedAt(snap.holders[x.ID])}
+		if x.ForwardedCaller != ForwardedServer {
+			u.ForwardedCaller = x.ForwardedCaller
+		}
 		if x.AccountID != nil {
 			u.Person = people[*x.AccountID]
 		}
@@ -664,7 +671,8 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			HidesCallerID:  !at.CarriesCallerID(),
 			HideMode:       hideMode(profile),
 			HidesOnPrivacy: profile.HidesOnPrivacy,
-			Second:         at.Second != nil && at.Mode != astconf.TrunkPeer,
+			ForeignNumbers: at.ForeignNumbers && at.FromUser == "", ForeignDiversion: profile.ForeignDiversion,
+			Second: at.Second != nil && at.Mode != astconf.TrunkPeer,
 		}
 		for _, u := range []string{at.Username, at.AuthUsername, at.FromUser, at.ContactUser} {
 			if u != "" && !slices.Contains(et.AccountUsers, u) {

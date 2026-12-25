@@ -21526,6 +21526,7 @@
                   "emergency_caller_id": { "type": "string" },
                   "outbound_calls": { "type": "string" },
                   "show_number": { "type": "string" },
+                  "forwarded_caller": { "type": "string", "enum": ["server", "own", "caller"], "description": "What a call it forwards to an outside number shows; server takes the server's setting." },
                   "ring_seconds": { "type": "integer" },
                   "hide_in_phonebook": { "type": "boolean" },
                   "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
@@ -21735,6 +21736,7 @@
                   "emergency_caller_id": { "type": "string" },
                   "outbound_calls": { "type": "string" },
                   "show_number": { "type": "string" },
+                  "forwarded_caller": { "type": "string", "enum": ["server", "own", "caller"], "description": "What a call it forwards to an outside number shows; server takes the server's setting." },
                   "ring_seconds": { "type": "integer" },
                   "hide_in_phonebook": { "type": "boolean" },
                   "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
@@ -23421,6 +23423,7 @@
                   "call_limit": { "type": "integer" },
                   "inbound": { "type": "boolean" },
                   "outbound": { "type": "boolean" },
+                  "foreign_numbers": { "type": "boolean", "description": "The provider lets calls show numbers that are not the line's. A new line takes it from its provider template." },
                   "enabled": { "type": "boolean" },
                   "default_destination": {
                     "anyOf": [
@@ -23630,6 +23633,7 @@
                   "call_limit": { "type": "integer" },
                   "inbound": { "type": "boolean" },
                   "outbound": { "type": "boolean" },
+                  "foreign_numbers": { "type": "boolean", "description": "The provider lets calls show numbers that are not the line's. A new line takes it from its provider template." },
                   "enabled": { "type": "boolean" },
                   "default_destination": {
                     "anyOf": [
@@ -26953,7 +26957,8 @@
                   "country": { "type": "string" },
                   "area_code": { "type": "string" },
                   "journal_retention_days": { "type": "integer" },
-                  "inbound_fallback_extension_id": { "type": "string" }
+                  "inbound_fallback_extension_id": { "type": "string" },
+                  "forwarded_caller": { "type": "string", "enum": ["own", "caller"], "description": "What a call forwarded to an outside number shows where the extension does not choose: our number, or the caller's on lines whose provider allows it (foreign_numbers)." }
                 }
               }
             }
@@ -28749,7 +28754,7 @@
           "statuses"
         ],
         "summary": "Change an extension's forwarding settings",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, changed_meanwhile. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, forwarded_caller_invalid, changed_meanwhile. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -28805,6 +28810,11 @@
                     "items": {
                       "$ref": "#/components/schemas/StatusProfile"
                     }
+                  },
+                  "forwarded_caller": {
+                    "type": "string",
+                    "enum": ["server", "own", "caller"],
+                    "description": "What a call that goes on to an outside number shows: the server's setting, our number, or the caller's on lines whose provider allows it."
                   },
                   "office_hours": {
                     "$ref": "#/components/schemas/HoursStatuses"
@@ -80456,6 +80466,7 @@
           "emergency_caller_id",
           "outbound_calls",
           "show_number",
+          "forwarded_caller",
           "ring_seconds",
           "hide_in_phonebook",
           "recording_mail",
@@ -80523,6 +80534,7 @@
             ],
             "description": "Whether outside calls show the extension's number: its department's hide_number, or always or never. *31# and #31# decide for one call; emergency calls always show it."
           },
+          "forwarded_caller": { "type": "string", "enum": ["server", "own", "caller"], "description": "What a call it forwards to an outside number shows; server takes the server's setting." },
           "ring_seconds": {
             "type": "integer",
             "description": "How long the devices ring; 0 for the server's default."
@@ -80557,6 +80569,16 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "lines_with_own_number": {
+            "type": "array",
+            "description": "Only in the answer of GET for one extension, and only when there are any: the lines its outbound rules use that it may use, that are on and take outbound calls, and whose provider takes no number but the line's (foreign_numbers off), so a call it forwards shows our number there whatever forwarded_caller says. The id and name are empty for a line the viewer may not see.",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "additionalProperties": false,
+              "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+            }
           },
           "lines_that_cannot_hide": {
             "type": "array",
@@ -81973,6 +81995,7 @@
           "call_limit",
           "inbound",
           "outbound",
+          "foreign_numbers",
           "default_destination",
           "departments",
           "created_at",
@@ -81993,6 +82016,7 @@
           "call_limit": { "type": "integer" },
           "inbound": { "type": "boolean" },
           "outbound": { "type": "boolean" },
+          "foreign_numbers": { "type": "boolean", "description": "The provider lets calls show numbers that are not the line's. A new line takes it from its provider template." },
           "default_destination": {
             "anyOf": [
               { "$ref": "#/components/schemas/Destination" },
@@ -83545,11 +83569,12 @@
       },
       "CallingSettings": {
         "type": "object",
-        "required": ["country", "area_code", "journal_retention_days", "inbound_fallback_extension_id"],
+        "required": ["country", "area_code", "journal_retention_days", "inbound_fallback_extension_id", "forwarded_caller"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string", "description": "ISO 3166-1 alpha-2; its number plan applies." },
           "area_code": { "type": "string" },
+          "forwarded_caller": { "type": "string", "enum": ["own", "caller"], "description": "What a call forwarded to an outside number shows where the extension does not choose: our number, or the caller's on lines whose provider allows it (foreign_numbers)." },
           "journal_retention_days": {
             "type": "integer",
             "description": "How long the call journal keeps a call; 0 keeps every call."
@@ -85056,6 +85081,7 @@
           "office_hours",
           "has_office_hours",
           "forwards",
+          "forwarded_caller",
           "updated_at"
         ],
         "additionalProperties": false,
@@ -85093,6 +85119,21 @@
           },
           "office_hours": {
             "$ref": "#/components/schemas/HoursStatuses"
+          },
+          "forwarded_caller": {
+            "type": "string",
+            "enum": ["server", "own", "caller"],
+            "description": "What a call that goes on to an outside number shows: the server's setting, our number, or the caller's on lines whose provider allows it."
+          },
+          "lines_with_own_number": {
+            "type": "array",
+            "description": "Only when there are any: the lines of the extension on which such a call shows our number whatever forwarded_caller says, because their provider takes no other. The id and name are empty for a line the viewer may not see.",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "additionalProperties": false,
+              "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+            }
           },
           "forwards": {
             "$ref": "#/components/schemas/CallForwards"

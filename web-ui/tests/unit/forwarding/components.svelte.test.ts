@@ -186,6 +186,7 @@ const forwarding = (mobile: string, updated: string): Forwarding => ({
 	})),
 	office_hours: { enabled: false, open: 'available', closed: 'dnd', break: 'away' },
 	has_office_hours: false,
+	forwarded_caller: 'server',
 	forwards: {
 		all: { enabled: false, number: '', kind: '' },
 		no_answer: { enabled: true, number: '202', kind: 'extension' },
@@ -297,5 +298,31 @@ describe('CallForwards', () => {
 			['PUT', '/api/extensions/7/forwarding/calls/no_answer', { enabled: false }],
 			['PUT', '/api/extensions/7/forwarding/calls/all', { enabled: true, number: '112' }]
 		]);
+	});
+
+	test('names the lines that show our number when the caller’s is chosen, and saves on the version it has', async () => {
+		const chosen = {
+			...forwarding('', 'v2'),
+			forwarded_caller: 'caller' as const,
+			lines_with_own_number: [{ id: '1', name: 'Head office' }]
+		};
+		const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(json({ success: true, data: chosen })));
+		vi.stubGlobal('fetch', fetchMock);
+		const onchanged = vi.fn();
+		const view = render(CallForwards, {
+			forwarding: forwarding('', 'v1'),
+			codes: [],
+			writable: true,
+			onchanged
+		});
+		await fireEvent.change(screen.getByRole('combobox', { name: 'What a forwarded call shows' }), {
+			target: { value: 'caller' }
+		});
+		await waitFor(() => expect(onchanged).toHaveBeenCalledWith(chosen));
+		const init = fetchMock.mock.calls[0]?.[1];
+		expect(JSON.parse(init?.body as string)).toEqual({ forwarded_caller: 'caller' });
+		expect(new Headers(init?.headers).get('If-Match')).toBe('"v1"');
+		await view.rerender({ forwarding: chosen });
+		expect(screen.getByText(/our number shows anyway.*Head office/)).toBeTruthy();
 	});
 });

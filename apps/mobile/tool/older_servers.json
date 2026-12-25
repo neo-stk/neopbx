@@ -11,6 +11,7 @@
     "ForwardException.rebound": false,
     "ForwardHours.skip_holidays": false,
     "ForwardHours.when": "",
+    "Forwarding.forwarded_caller": "server",
     "Forwarding.forwards": null,
     "Forwarding.has_office_hours": false,
     "Forwarding.office_hours": null,

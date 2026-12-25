@@ -86,6 +86,7 @@ void main() {
     final loaded = repo.snapshot.forwarding!;
     repo.changeElsewhere(
       Forwarding(
+        forwardedCaller: 'server',
         extensionId: loaded.extensionId,
         mobileNumber: '+49 30 23125 111',
         mobileConfirm: loaded.mobileConfirm,

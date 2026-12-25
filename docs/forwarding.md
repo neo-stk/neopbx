@@ -230,6 +230,8 @@ emergency number as target or mobile number with `forward_target_emergency`, and
 `forward_target_help_line`. A forward that may not go out ends the call:
 `barred`, `blocked` or `no_route`.
 
+What the call shows, our number or the caller's, is in [calling.md](calling.md#what-a-forwarded-call-shows).
+
 ### Loops and depth
 
 `Call.Forward` counts forwards per call. A forward to a destination the call was at before is

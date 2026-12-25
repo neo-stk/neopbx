@@ -7,6 +7,7 @@
 	import {
 		FORWARD_CASES,
 		setCallForward,
+		updateForwarding,
 		type FeatureCode,
 		type ForwardCase,
 		type Forwarding
@@ -17,6 +18,8 @@
 	import Field from '#lib/ui/Field.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
+	import LinesThatCannotHide from '#lib/callrules/LinesThatCannotHide.svelte';
+	import Select from '#lib/ui/Select.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import { ACTIVE_KEY, CASE_KEY } from './forwarding.ts';
 
@@ -34,6 +37,7 @@
 	let errors = $state<Partial<Record<ForwardCase, string>>>({});
 	let busy = $state<ForwardCase | null>(null);
 	let done = $state('');
+	let shownError = $state('');
 
 	const code = (feature: string) => codes.find((c) => c.feature === feature && c.enabled)?.code ?? '';
 	function codeHint(c: ForwardCase): string | undefined {
@@ -70,6 +74,19 @@
 			};
 		} finally {
 			busy = null;
+		}
+	}
+
+	/** Saved at once, like the switches above, on the version the page has */
+	async function chooseShown(select: HTMLSelectElement) {
+		done = shownError = '';
+		try {
+			const forwarded_caller = select.value as Forwarding['forwarded_caller'];
+			onchanged(await updateForwarding(forwarding.extension_id, { forwarded_caller }, forwarding.updated_at));
+			done = t('forwarding.saved');
+		} catch (err) {
+			select.value = forwarding.forwarded_caller;
+			shownError = err instanceof Error && err.message ? err.message : t('forwarding.action_failed');
 		}
 	}
 </script>
@@ -109,6 +126,22 @@
 			</div>
 		</form>
 	{/each}
+	<Field label={t('extensions.forwarded_caller')} error={shownError} width="host">
+		{#snippet children(field)}<Select
+				{...field}
+				disabled={!writable}
+				options={[
+					{ value: 'server', label: t('extensions.forwarded_server') },
+					{ value: 'own', label: t('extensions.forwarded_own') },
+					{ value: 'caller', label: t('extensions.forwarded_caller_number') }
+				]}
+				value={forwarding.forwarded_caller}
+				onchange={(e) => void chooseShown(e.currentTarget)}
+			/>{/snippet}
+	</Field>
+	{#if forwarding.forwarded_caller === 'caller'}
+		<LinesThatCannotHide lines={forwarding.lines_with_own_number ?? []} text="extensions.lines_own_number" />
+	{/if}
 	<FormStatus message={done} tone="ok" />
 </section>
 

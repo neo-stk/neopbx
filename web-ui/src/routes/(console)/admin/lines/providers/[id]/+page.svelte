@@ -136,6 +136,7 @@
 		call_limit: string;
 		inbound: boolean;
 		outbound: boolean;
+		foreign_numbers: boolean;
 		default_destination: Destination | null;
 		/** Where a line made by hand reads the called number: '' (request, then P-Called-Party-ID or To), to, called_party */
 		called_from: string;
@@ -175,6 +176,7 @@
 			call_limit: tr.call_limit ? String(tr.call_limit) : '',
 			inbound: tr.inbound,
 			outbound: tr.outbound,
+			foreign_numbers: tr.foreign_numbers,
 			default_destination: tr.default_destination,
 			called_from: tr.settings ? calledFrom(tr.settings) : ''
 		};
@@ -198,6 +200,7 @@
 			call_limit: 0,
 			inbound: true,
 			outbound: true,
+			foreign_numbers: false,
 			default_destination: null
 		} as unknown as Trunk),
 		validate: (v) => {
@@ -234,6 +237,7 @@
 			if (Number(v.call_limit || 0) !== tr.call_limit) body.call_limit = Number(v.call_limit || 0);
 			if (v.inbound !== before.inbound) body.inbound = v.inbound;
 			if (v.outbound !== before.outbound) body.outbound = v.outbound;
+			if (v.foreign_numbers !== before.foreign_numbers) body.foreign_numbers = v.foreign_numbers;
 			const dest = (d: Destination | null) => (d ? `${d.kind}:${d.id}` : '');
 			if (dest(v.default_destination) !== dest(before.default_destination))
 				body.default_destination = v.default_destination;
@@ -980,6 +984,19 @@
 								label={t('trunks.outbound')}
 								disabled={!canEdit}
 								bind:checked={form.values.outbound}
+							/>
+						</span>
+					</div>
+					<div class="row">
+						<span class="label"
+							>{t('extensions.forwarded_caller')}<span class="hint">{t('trunks.foreign_numbers_hint')}</span
+							></span
+						>
+						<span class="checks">
+							<Checkbox
+								label={t('trunks.foreign_numbers')}
+								disabled={!canEdit}
+								bind:checked={form.values.foreign_numbers}
 							/>
 						</span>
 					</div>

@@ -43,6 +43,9 @@ type Profile struct {
 	// hides the number on Privacy: id; a template without CLIR says
 	// nothing about it (P161a (1)).
 	HidesOnPrivacy bool `json:"-"`
+	// ForeignNumbers and ForeignDiversion are the template's ForeignNumbers.
+	ForeignNumbers   bool `json:"-"`
+	ForeignDiversion bool `json:"-"`
 	// EmergencyNumbers are the short codes the provider takes as they are.
 	EmergencyNumbers []string `json:"emergency_numbers"`
 	// CallLimit is the provider's published number of calls at once, 0
@@ -141,6 +144,9 @@ func (v Variant) profile() Profile {
 		}
 	} else {
 		p.PrivacyID, p.AnonymousFrom = true, true
+	}
+	if f := v.ForeignNumbers; f != nil {
+		p.ForeignNumbers, p.ForeignDiversion = f.Always, f.Diversion
 	}
 	if e := v.Emergency; e != nil {
 		p.EmergencyNumbers = slices.Clone(e.Numbers)

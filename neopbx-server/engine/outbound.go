@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -269,7 +270,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 		if o.d.Anonymous && !o.emergency {
 			c.rec.CallerIDPresented = "anonymous"
 		} else {
-			c.rec.CallerIDPresented = choice.CallerIDE164
+			c.rec.CallerIDPresented = cmp.Or(choice.ShownE164, choice.CallerIDE164)
 		}
 		if o.emergency {
 			// The emergency service may call back (#2581)
@@ -646,8 +647,15 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 		trunk = routing.Trunks[choice.TrunkID]
 	}
 	l.outsideOverBridge = trunk.Bridge != nil && strings.HasPrefix(choice.E164, "+")
-	shown := asterisk.Party{Number: choice.CallerID}
-	vars := map[string]string{"CONNECTEDLINE(num)": choice.CallerID, "CONNECTEDLINE(name)": ""}
+	// A forwarded call shows its caller, and the line's own number goes with
+	// it for the provider (#3188)
+	from, endpoint := choice.CallerID, choice.endpoint()
+	foreign := choice.ShownE164 != "" && !choice.Emergency && !c.rec.Emergency && !anonymous && trunk.ForeignNumbers
+	if foreign {
+		from = routing.Plan.Format(choice.ShownE164, trunk.CallerIDFormat)
+	}
+	shown := asterisk.Party{Number: from}
+	vars := map[string]string{"CONNECTEDLINE(num)": from, "CONNECTEDLINE(name)": ""}
 	if choice.Emergency || c.rec.Emergency {
 		// No orphan clean-up ends a channel of an emergency call (#2016).
 		vars[EmergencyVar] = emergencyMark(c.ID, RoleCallee)
@@ -688,11 +696,21 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	}
 	vars["CALLERID(pres)"], vars["CONNECTEDLINE(pres)"] = pres, pres
 	vars[asterisk.TransferHandlingVar] = asterisk.TransferHandlingARI
-	if choice.CallerID == "" {
+	if from == "" {
 		delete(vars, "CONNECTEDLINE(num)")
 	}
 	for k, v := range extra {
 		vars[k] = v
+	}
+	if foreign && choice.CallerID != "" {
+		own := fmt.Sprintf("<sip:%s@%s>", choice.CallerID, trunk.Domain)
+		if trunk.NetworkHeader == "pai" {
+			vars["PJSIP_HEADER(add,P-Asserted-Identity)"] = own
+			endpoint = ForeignEndpointPrefix + strings.TrimPrefix(endpoint, TrunkEndpointPrefix)
+		}
+		if trunk.ForeignDiversion {
+			vars["PJSIP_HEADER(add,Diversion)"] = own
+		}
 	}
 	if routing != nil {
 		if trunk.NetworkHeader == "ppi" && choice.CallerID != "" && (!anonymous || hidesInPPI) {
@@ -714,7 +732,7 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
 		_, err := p.Originate(ctx, asterisk.OriginateRequest{
 			ID:        l.Channel,
-			Endpoint:  "PJSIP/" + choice.Number + "@" + choice.endpoint(),
+			Endpoint:  "PJSIP/" + choice.Number + "@" + endpoint,
 			CallerID:  shown,
 			Timeout:   timeout + 5*time.Second,
 			AppArgs:   []string{"leg", c.ID},

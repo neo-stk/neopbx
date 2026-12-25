@@ -6026,6 +6026,18 @@
           ]
         },
         {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call it forwards outside shows: as the server is set, our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "server",
+            "own",
+            "caller"
+          ]
+        },
+        {
           "name": "ring-seconds",
           "in": "body",
           "type": "int",
@@ -6397,6 +6409,18 @@
             "department",
             "always",
             "never"
+          ]
+        },
+        {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call it forwards outside shows: as the server is set, our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "server",
+            "own",
+            "caller"
           ]
         },
         {
@@ -7017,6 +7041,13 @@
           "help": "false sends no calls to the provider"
         },
         {
+          "name": "foreign-numbers",
+          "in": "body",
+          "type": "bool",
+          "help": "the provider lets calls show numbers that are not the line's",
+          "field": "foreign_numbers"
+        },
+        {
           "name": "enabled",
           "in": "body",
           "type": "bool",
@@ -7127,6 +7158,13 @@
           "in": "body",
           "type": "bool",
           "help": "false sends no calls to the provider"
+        },
+        {
+          "name": "foreign-numbers",
+          "in": "body",
+          "type": "bool",
+          "help": "the provider lets calls show numbers that are not the line's",
+          "field": "foreign_numbers"
         },
         {
           "name": "enabled",
@@ -8567,6 +8605,17 @@
           "type": "string",
           "help": "the extension the failsafe rings for inbound calls",
           "field": "inbound_fallback_extension_id"
+        },
+        {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call forwarded outside shows: our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "own",
+            "caller"
+          ]
         }
       ],
       "examples": [
@@ -10592,6 +10641,18 @@
           "type": "string",
           "help": "this extension's name of the second custom status",
           "field": "custom_2_name"
+        },
+        {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call that goes on outside shows: as the server is set, our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "server",
+            "own",
+            "caller"
+          ]
         },
         {
           "name": "profiles",

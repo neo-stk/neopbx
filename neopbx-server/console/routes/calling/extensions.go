@@ -90,6 +90,7 @@ type extensionFields struct {
 	EmergencyCallerID *string `json:"emergency_caller_id"`
 	OutboundCalls     *string `json:"outbound_calls"`
 	ShowNumber        *string `json:"show_number"`
+	ForwardedCaller   *string `json:"forwarded_caller"`
 	RingSeconds       *int    `json:"ring_seconds"`
 	HideInPhonebook   *bool   `json:"hide_in_phonebook"`
 	RecordingMail     *bool   `json:"recording_mail"`
@@ -142,6 +143,9 @@ func (f extensionFields) apply(x *calling.Extension) error {
 	if f.ShowNumber != nil {
 		x.ShowNumber = *f.ShowNumber
 	}
+	if f.ForwardedCaller != nil {
+		x.ForwardedCaller = *f.ForwardedCaller
+	}
 	if f.RingSeconds != nil {
 		x.RingSeconds = *f.RingSeconds
 	}
@@ -165,7 +169,7 @@ func (f extensionFields) apply(x *calling.Extension) error {
 
 // newExtension builds an extension from the fields of a create.
 func (h *handlers) newExtension(r *http.Request, in extensionFields) (calling.Extension, error) {
-	x := calling.Extension{Enabled: true, OutboundCalls: calling.OutboundAll, ShowNumber: calling.ShowDepartment, RecordingTranscripts: calling.TranscriptsServer,
+	x := calling.Extension{Enabled: true, OutboundCalls: calling.OutboundAll, ShowNumber: calling.ShowDepartment, ForwardedCaller: calling.ForwardedServer, RecordingTranscripts: calling.TranscriptsServer,
 		VoicemailTranscripts: calling.TranscriptsServer}
 	asked := ""
 	if in.DepartmentID != nil {
@@ -376,6 +380,9 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need string
 type extensionDetail struct {
 	calling.Extension
 	LinesThatCannotHide []routeutil.NamedLine `json:"lines_that_cannot_hide,omitempty"`
+	// LinesWithOwnNumber are the lines where a call it forwards shows our
+	// number whatever ForwardedCaller says (#3188).
+	LinesWithOwnNumber []routeutil.NamedLine `json:"lines_with_own_number,omitempty"`
 }
 
 func (h *handlers) getExtension(w http.ResponseWriter, r *http.Request) {
@@ -388,7 +395,12 @@ func (h *handlers) getExtension(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "routing", err)
 		return
 	}
-	kit.OK(w, r, extensionDetail{x, lines})
+	own, err := routeutil.LinesWithOwnNumberOnly(r, h.s, x.DepartmentID, x.Number)
+	if err != nil {
+		routeutil.Internal(w, r, "routing", err)
+		return
+	}
+	kit.OK(w, r, extensionDetail{x, lines, own})
 }
 
 func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {

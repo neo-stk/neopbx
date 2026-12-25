@@ -42,9 +42,7 @@
   {
    "roles": [
     "user",
-    "receptionist",
-    "manager",
-    "system_admin"
+    "receptionist"
    ],
    "status": 200,
    "headers": {
@@ -72,6 +70,7 @@
       "custom_1_name": "",
       "custom_2_name": "",
       "extension_id": "{own}",
+      "forwarded_caller": "server",
       "forwards": {
        "all": {
         "enabled": false,
@@ -90,6 +89,12 @@
        }
       },
       "has_office_hours": true,
+      "lines_with_own_number": [
+       {
+        "id": "",
+        "name": ""
+       }
+      ],
       "mobile_confirm": false,
       "mobile_number": "",
       "office_hours": {
@@ -256,6 +261,7 @@
       "custom_1_name": "",
       "custom_2_name": "",
       "extension_id": "{own}",
+      "forwarded_caller": "server",
       "forwards": {
        "all": {
         "enabled": false,
@@ -274,6 +280,204 @@
        }
       },
       "has_office_hours": false,
+      "lines_with_own_number": [
+       {
+        "id": "<id>",
+        "name": "Fernhill backup line"
+       }
+      ],
+      "mobile_confirm": false,
+      "mobile_number": "",
+      "office_hours": {
+       "break": "away",
+       "closed": "dnd",
+       "enabled": false,
+       "open": "available"
+      },
+      "profiles": [
+       {
+        "accept_multiple_calls": true,
+        "forward": {
+         "busy": {
+          "external": null,
+          "internal": null
+         },
+         "no_answer": {
+          "external": null,
+          "internal": null
+         },
+         "unregistered": {
+          "external": null,
+          "internal": null
+         }
+        },
+        "ignore_ring_group_calls": false,
+        "no_answer_seconds": 0,
+        "push": true,
+        "queues": "keep",
+        "ring_devices": true,
+        "ring_mobile": false,
+        "status": "available"
+       },
+       {
+        "accept_multiple_calls": true,
+        "forward": {
+         "busy": {
+          "external": null,
+          "internal": null
+         },
+         "no_answer": {
+          "external": null,
+          "internal": null
+         },
+         "unregistered": {
+          "external": null,
+          "internal": null
+         }
+        },
+        "ignore_ring_group_calls": false,
+        "no_answer_seconds": 0,
+        "push": true,
+        "queues": "log_out",
+        "ring_devices": true,
+        "ring_mobile": false,
+        "status": "away"
+       },
+       {
+        "accept_multiple_calls": false,
+        "forward": {
+         "busy": {
+          "external": null,
+          "internal": null
+         },
+         "no_answer": {
+          "external": null,
+          "internal": null
+         },
+         "unregistered": {
+          "external": null,
+          "internal": null
+         }
+        },
+        "ignore_ring_group_calls": false,
+        "no_answer_seconds": 0,
+        "push": false,
+        "queues": "log_out",
+        "ring_devices": false,
+        "ring_mobile": false,
+        "status": "dnd"
+       },
+       {
+        "accept_multiple_calls": true,
+        "forward": {
+         "busy": {
+          "external": null,
+          "internal": null
+         },
+         "no_answer": {
+          "external": null,
+          "internal": null
+         },
+         "unregistered": {
+          "external": null,
+          "internal": null
+         }
+        },
+        "ignore_ring_group_calls": false,
+        "no_answer_seconds": 0,
+        "push": true,
+        "queues": "keep",
+        "ring_devices": true,
+        "ring_mobile": false,
+        "status": "custom_1"
+       },
+       {
+        "accept_multiple_calls": true,
+        "forward": {
+         "busy": {
+          "external": null,
+          "internal": null
+         },
+         "no_answer": {
+          "external": null,
+          "internal": null
+         },
+         "unregistered": {
+          "external": null,
+          "internal": null
+         }
+        },
+        "ignore_ring_group_calls": false,
+        "no_answer_seconds": 0,
+        "push": true,
+        "queues": "keep",
+        "ring_devices": true,
+        "ring_mobile": false,
+        "status": "custom_2"
+       }
+      ],
+      "updated_at": "<time>"
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager",
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "custom_1_name": "",
+      "custom_2_name": "",
+      "extension_id": "{own}",
+      "forwarded_caller": "server",
+      "forwards": {
+       "all": {
+        "enabled": false,
+        "kind": "",
+        "number": ""
+       },
+       "busy": {
+        "enabled": false,
+        "kind": "",
+        "number": ""
+       },
+       "no_answer": {
+        "enabled": true,
+        "kind": "extension",
+        "number": "200"
+       }
+      },
+      "has_office_hours": true,
+      "lines_with_own_number": [
+       {
+        "id": "<id>",
+        "name": "Fernhill backup line"
+       }
+      ],
       "mobile_confirm": false,
       "mobile_number": "",
       "office_hours": {

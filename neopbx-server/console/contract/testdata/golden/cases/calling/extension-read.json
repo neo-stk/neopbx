@@ -130,8 +130,15 @@
       "devices": 0,
       "emergency_caller_id": "",
       "enabled": true,
+      "forwarded_caller": "server",
       "hide_in_phonebook": false,
       "id": "{ext}",
+      "lines_with_own_number": [
+       {
+        "id": "<id>",
+        "name": "Fernhill backup line"
+       }
+      ],
       "name": "Contract desk",
       "number": "250",
       "outbound_caller_id": "",

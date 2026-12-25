@@ -53,6 +53,7 @@ const extension = {
 	voicemail_transcripts: 'server',
 	prompt_set_id: '',
 	show_number: 'department',
+	forwarded_caller: 'server',
 	ring_seconds: 0,
 	devices: 1,
 	created_at: stamp,

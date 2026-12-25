@@ -62,6 +62,10 @@ type TrunkChoice struct {
 	CallerID string
 	// CallerIDE164 is the same number in E.164.
 	CallerIDE164 string
+	// ShownE164 is the number the call shows in place of the line's, "" for
+	// none: the caller's on a forwarded call (Call.ShowCaller). The line's
+	// CallerID still goes with it for the provider.
+	ShownE164 string
 	// Skipped says why the trunk is not tried; "" when it is.
 	Skipped string
 	// For is the extension the call goes out for, E164 the number in

@@ -45,6 +45,7 @@ type Variant struct {
 	Auth                 *Auth               `json:"auth,omitempty"`
 	CallerID             []Identity          `json:"caller_id,omitempty"`
 	CLIR                 *CLIR               `json:"clir,omitempty"`
+	ForeignNumbers       *ForeignNumbers     `json:"foreign_numbers,omitempty"`
 	Inbound              []Inbound           `json:"inbound,omitempty"`
 	DialFormats          []string            `json:"dial_formats,omitempty"`
 	Emergency            *Emergency          `json:"emergency,omitempty"`
@@ -117,6 +118,15 @@ type CLIR struct {
 	Privacy       string `json:"privacy,omitempty"`
 	AnonymousFrom *bool  `json:"anonymous_from,omitempty"`
 	Notes         string `json:"notes,omitempty"`
+}
+
+// ForeignNumbers is what the provider says about calls that show a number that
+// is not the line's (CLIP no screening).
+type ForeignNumbers struct {
+	// Always: every line has it, nothing has to be ordered.
+	Always bool `json:"always,omitempty"`
+	// Diversion: a forwarded call names the line's number in Diversion.
+	Diversion bool `json:"diversion,omitempty"`
 }
 
 type Inbound struct {
