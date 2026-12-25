@@ -223,22 +223,35 @@ if [ "$(run ssh show)" = on ]; then
 else
 	fail "ssh show with sshd running: $(run ssh show)"
 fi
-# The screen's menu offers Switch SSH off whatever SSH seems to be
-# shellcheck disable=SC2329,SC2034 # the sourced menu calls the stubs and reads the names
-menu_entries() {
+# The questions on the screen are drawn there and not into the journal, their
+# answers come back, and the menu offers Switch SSH off whatever SSH seems to be
+# shellcheck disable=SC2329,SC2034 # the sourced menus call the stubs and read the names
+screen_questions() {
 	(
-		# shellcheck disable=SC1090 # the screen's menu alone, without its loop
-		. <(sed -n '/^menu() {/,/^}/p' "$here/../rootfs/usr/lib/neopbx-appliance/neopbx-console")
+		# shellcheck disable=SC1090 # the screen's menus alone, without its loop
+		. <(sed -n '/^exec 4>&1$/p; /^[a-z_]*menu() {/,/^}/p' "$here/../rootfs/usr/lib/neopbx-appliance/neopbx-console")
 		t() { printf '%s' "$2"; }
-		box() { printf '%s\n' "$@"; return 1; }
+		box() {
+			printf '%s\n' "$@"
+			echo static >&2
+		}
+		message() { :; }
 		AGENT=/bin/false TITLE=NeoPBX
 		menu
-	) 2>&1
+		network_menu
+		timezone_menu
+		password_menu
+	) 2>"$work/journal"
 }
-if grep -qx 'Switch SSH off' <<<"$(menu_entries)"; then
-	pass "the screen's menu offers Switch SSH off also while SSH seems off"
+questions=$(screen_questions) || true
+drawn=true
+for text in 'Switch SSH off' 'Gateway, such as 192.168.1.1' 'Time zone, such as Europe/Berlin. The update window follows it.' 'User name of the account that gets a new password. Its sessions end.'; do
+	grep -qxF "$text" <<<"$questions" || drawn=false
+done
+if [ "$drawn" = true ] && [ ! -s "$work/journal" ]; then
+	pass "the screen's questions are drawn on the screen, and its menu offers Switch SSH off also while SSH seems off"
 else
-	fail "the screen's menu: $(menu_entries)"
+	fail "the screen's questions: $questions; in the journal: $(cat "$work/journal")"
 fi
 # shellcheck disable=SC2016 # the stub expands them when it runs
 printf '#!/bin/sh\necho "$NEOPBX_ENV_FILE $*" >"%s/server-args"\n' "$work" >"$work/bin/server"
