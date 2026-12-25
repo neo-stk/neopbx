@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Hetente",
     "from": "Ettől",
     "hour": "Időpont",
-    "hourly_hint": "Minden levél az előző órát fedi le. Hívás nélküli óráról nem megy levél, az egész órakor még tartó hívás pedig csak a napi jelentésben számít.",
+    "hourly_hint": "Minden levél az előző órát fedi le, és az abban véget ért hívásokat számolja. Hívás nélküli óráról nem megy levél. Azok az órák, amikor a kiszolgáló nem működött, egy levélben érkeznek.",
     "load_failed": "A jelentést nem sikerült betölteni.",
     "loading": "Jelentés betöltése…",
     "month_day": "A hónap napja",

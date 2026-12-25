@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Săptămânal",
     "from": "De la",
     "hour": "La ora",
-    "hourly_hint": "Fiecare e-mail cuprinde ora dinainte. O oră fără apeluri nu trimite e-mail, iar un apel încă în curs la oră fixă contează doar în raportul zilnic.",
+    "hourly_hint": "Fiecare e-mail cuprinde ora dinainte și numără apelurile încheiate în ea. O oră fără apeluri nu trimite e-mail. Orele în care serverul a fost oprit vin într-un singur e-mail.",
     "load_failed": "Raportul nu a putut fi încărcat.",
     "loading": "Se încarcă raportul…",
     "month_day": "Ziua din lună",

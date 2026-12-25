@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Co tydzień",
     "from": "Od",
     "hour": "O",
-    "hourly_hint": "Każda wiadomość obejmuje poprzednią godzinę. Godzina bez połączeń nie wysyła wiadomości, a połączenie trwające o pełnej godzinie liczy się tylko w raporcie dziennym.",
+    "hourly_hint": "Każda wiadomość obejmuje poprzednią godzinę i liczy połączenia, które się w niej zakończyły. Godzina bez połączeń nie wysyła wiadomości. Godziny, w których serwer nie działał, przychodzą w jednej wiadomości.",
     "load_failed": "Nie udało się wczytać raportu.",
     "loading": "Wczytywanie raportu…",
     "month_day": "Dzień miesiąca",

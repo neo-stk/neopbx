@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Chaque semaine",
     "from": "Du",
     "hour": "À",
-    "hourly_hint": "Chaque e-mail couvre l'heure précédente. Une heure sans appel n'envoie pas d'e-mail, et un appel encore en cours à l'heure pile ne compte que dans le rapport quotidien.",
+    "hourly_hint": "Chaque e-mail couvre l'heure précédente et compte les appels qui s'y sont terminés. Une heure sans appel n'envoie pas d'e-mail. Les heures où le serveur était arrêté arrivent dans un seul e-mail.",
     "load_failed": "Le rapport n'a pas pu être chargé.",
     "loading": "Chargement du rapport…",
     "month_day": "Jour du mois",

@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Ukentlig",
     "from": "Fra",
     "hour": "Kl.",
-    "hourly_hint": "Hver e-post dekker timen før. En time uten samtaler sender ingen e-post, og en samtale som fortsatt pågår ved hel time, telles bare i den daglige rapporten.",
+    "hourly_hint": "Hver e-post dekker timen før og teller samtalene som ble avsluttet i den. En time uten samtaler sender ingen e-post. Timene serveren var borte, kommer i én e-post.",
     "load_failed": "Rapporten kunne ikke lastes inn.",
     "loading": "Laster rapporten…",
     "month_day": "Dag i måneden",

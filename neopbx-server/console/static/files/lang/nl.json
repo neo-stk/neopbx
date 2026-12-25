@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Wekelijks",
     "from": "Van",
     "hour": "Om",
-    "hourly_hint": "Elke mail gaat over het uur ervoor. Een uur zonder gesprekken stuurt geen mail, en een gesprek dat op het hele uur nog loopt telt alleen in het dagrapport.",
+    "hourly_hint": "Elke mail gaat over het uur ervoor en telt de gesprekken die daarin eindigden. Een uur zonder gesprekken stuurt geen mail. De uren dat de server weg was, komen in één mail.",
     "load_failed": "Het rapport kon niet worden geladen.",
     "loading": "Rapport laden…",
     "month_day": "Dag van de maand",

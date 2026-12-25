@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Viikoittain",
     "from": "Alkaen",
     "hour": "Kello",
-    "hourly_hint": "Jokainen viesti kattaa edellisen tunnin. Tunti ilman puheluita ei lähetä viestiä, ja tasatunnilla vielä kesken oleva puhelu lasketaan vain päivittäiseen raporttiin.",
+    "hourly_hint": "Jokainen viesti kattaa edellisen tunnin ja laskee sen aikana päättyneet puhelut. Tunti ilman puheluita ei lähetä viestiä. Tunnit, jolloin palvelin oli poissa, tulevat yhdessä viestissä.",
     "load_failed": "Raporttia ei voitu ladata.",
     "loading": "Ladataan raporttia…",
     "month_day": "Kuukauden päivä",

@@ -591,3 +591,80 @@ func csvOfMail(t *testing.T, raw string) string {
 	}
 	return string(b)
 }
+
+// Each call that ended is in one hourly report, and only one: those of the
+// hours in which no mail could go out, more than a day of them, and a call that
+// a restart cut off, whose hour was reported before the server knew its end.
+func TestEveryEndedCallIsInOneHourlyReport(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, fake := mailServer(t, db)
+		// The journal notes a late end by the real clock
+		start := time.Now().UTC().Truncate(time.Hour)
+		s.clock.Add(start.Add(10 * time.Minute).Sub(s.clock.Now()))
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		miraID := s.addUser(owner, "mira", main, "manager")
+		ctx := context.Background()
+		if _, err := db.Exec(ctx, `UPDATE accounts SET email = 'mira@fernhill.example' WHERE id = ?`, miraID); err != nil {
+			t.Fatal(err)
+		}
+		mira := s.login("mira", "mira-password", "192.0.2.21")
+		raw := mira.do("POST", "/api/report-schedules", map[string]any{"name": "Calls", "report_id": "calls_by_direction", "format": "csv",
+			"frequency": "hourly", "time_zone": "UTC", "department_id": main, "recipient_ids": []string{miraID}}).want(t, 201, "create").data()["id"].(string)
+		id, _ := strconv.ParseInt(raw, 10, 64)
+
+		call := func(number string, at time.Time) engine.CallRecord {
+			return engine.CallRecord{ID: number, Direction: engine.DirectionOutbound, DepartmentID: main, StartedAt: at, EndedAt: at.Add(time.Minute),
+				From: engine.Party{Number: "301"}, To: engine.Party{Number: "+49302312" + number}, Outcome: engine.OutcomeCancelled}
+		}
+		write := func(recs ...engine.CallRecord) {
+			t.Helper()
+			if err := db.InTx(ctx, func(tx *store.Tx) error { return calling.WriteCalls(ctx, tx, recs) }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		now := start
+		sc := &reports.Scheduler{DB: db, Mail: s.srv.deps.Mail, I18n: s.srv.deps.I18n, Now: func() time.Time { return now }}
+		run := func(at time.Duration) reports.ScheduleRun {
+			t.Helper()
+			now = start.Add(at)
+			if _, err := sc.RunDue(ctx); err != nil {
+				t.Fatal(err)
+			}
+			runs, _, err := reports.ListRuns(ctx, db, id, 1, 0)
+			if err != nil || len(runs) != 1 {
+				t.Fatalf("runs %v: %v", runs, err)
+			}
+			return runs[0]
+		}
+		// The call was up two hours before the first report, when the server stopped
+		cut := call("5110", start.Add(-2*time.Hour))
+		cut.EndedAt, cut.Outcome = time.Time{}, ""
+		write(cut, call("5111", start.Add(20*time.Minute)))
+		if r := run(time.Hour + time.Minute); r.Status != reports.RunFailed || r.Error != "mail_not_configured" {
+			t.Fatalf("without mail settings: %+v", r)
+		}
+		if _, err := calling.CloseInterrupted(ctx, db, start); err != nil {
+			t.Fatal(err)
+		}
+		write(call("5112", start.Add(90*time.Minute)), call("5113", start.Add(29*time.Hour)), call("5114", start.Add(30*time.Hour)))
+		configureMail(t, owner, fake)
+		if r := run(30*time.Hour + time.Minute); r.Status != reports.RunSent || !r.PeriodFrom.Time.Equal(start) || !r.PeriodTo.Time.Equal(start.Add(30*time.Hour)) {
+			t.Errorf("after 30 hours: %s %s, %v to %v", r.Status, r.Error, r.PeriodFrom.Time, r.PeriodTo.Time)
+		}
+		if r := run(31*time.Hour + time.Minute); r.Status != reports.RunSent {
+			t.Errorf("the next hour: %+v", r)
+		}
+		s.deliver()
+		mails := fake.Wait(t, 2, 10*time.Second)
+		if len(mails) != 2 {
+			t.Fatalf("%d mails", len(mails))
+		}
+		// Four of them in the one over 30 hours, the last in the hour after
+		for i, want := range []string{"Outbound,4,", "Outbound,1,"} {
+			if file := csvOfMail(t, mails[i].Data); !strings.Contains(file, want) {
+				t.Errorf("report %d, want %s:\n%s", i+1, want, file)
+			}
+		}
+	})
+}

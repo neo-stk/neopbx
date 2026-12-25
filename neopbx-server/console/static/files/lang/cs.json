@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Týdně",
     "from": "Od",
     "hour": "V",
-    "hourly_hint": "Každý e-mail zahrnuje předchozí hodinu. Hodina bez hovorů žádný e-mail neodešle a hovor, který v celou hodinu ještě běží, se počítá jen v denním reportu.",
+    "hourly_hint": "Každý e-mail zahrnuje předchozí hodinu a počítá hovory, které v ní skončily. Hodina bez hovorů žádný e-mail neodešle. Hodiny, kdy byl server mimo provoz, přijdou v jednom e-mailu.",
     "load_failed": "Přehled se nepodařilo načíst.",
     "loading": "Načítání přehledu…",
     "month_day": "Den v měsíci",

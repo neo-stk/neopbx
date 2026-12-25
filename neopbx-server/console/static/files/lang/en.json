@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Weekly",
     "from": "From",
     "hour": "At",
-    "hourly_hint": "Each mail covers the hour before. An hour without calls sends no mail, and a call still running at the full hour counts in the daily report only.",
+    "hourly_hint": "Each mail covers the hour before and counts the calls that ended in it. An hour without calls sends no mail. The hours the server was away come in one mail.",
     "load_failed": "The report could not be loaded.",
     "loading": "Loading the report…",
     "month_day": "Day of the month",

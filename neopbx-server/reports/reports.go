@@ -226,7 +226,7 @@ func All() []*Definition {
 type Params struct {
 	// From and To are the first and the last day (inclusive) in Location.
 	FromDay, ToDay time.Time
-	// start and end narrow the days to a stretch within them, the hour of
+	// start and end narrow the days to a stretch within them, the hours of
 	// an hourly schedule (Within); zero for whole days. A call counts in the
 	// stretch it ended in, in whole days on the day it started.
 	start, end  time.Time

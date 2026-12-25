@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Ogni settimana",
     "from": "Dal",
     "hour": "Alle",
-    "hourly_hint": "Ogni e-mail copre l'ora precedente. Un'ora senza chiamate non invia e-mail e una chiamata ancora in corso allo scoccare dell'ora conta solo nel report giornaliero.",
+    "hourly_hint": "Ogni e-mail copre l'ora precedente e conta le chiamate terminate in quell'ora. Un'ora senza chiamate non invia e-mail. Le ore in cui il server era fermo arrivano in un'unica e-mail.",
     "load_failed": "Impossibile caricare il report.",
     "loading": "Caricamento del report…",
     "month_day": "Giorno del mese",

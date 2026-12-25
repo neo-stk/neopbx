@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Veckovis",
     "from": "Från",
     "hour": "Kl.",
-    "hourly_hint": "Varje mejl täcker timmen före. En timme utan samtal skickar inget mejl, och ett samtal som fortfarande pågår vid hel timme räknas bara i den dagliga rapporten.",
+    "hourly_hint": "Varje mejl täcker timmen före och räknar de samtal som avslutades under den. En timme utan samtal skickar inget mejl. De timmar servern var borta kommer i ett mejl.",
     "load_failed": "Rapporten kunde inte läsas in.",
     "loading": "Läser in rapporten…",
     "month_day": "Dag i månaden",

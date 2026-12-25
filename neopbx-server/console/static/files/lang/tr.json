@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Haftalık",
     "from": "Başlangıç",
     "hour": "Saat",
-    "hourly_hint": "Her e-posta önceki saati kapsar. Çağrısız bir saat e-posta göndermez, tam saatte hâlâ süren bir çağrı yalnızca günlük raporda sayılır.",
+    "hourly_hint": "Her e-posta önceki saati kapsar ve o saatte biten çağrıları sayar. Çağrısız bir saat e-posta göndermez. Sunucunun kapalı olduğu saatler tek bir e-postada gelir.",
     "load_failed": "Rapor yüklenemedi.",
     "loading": "Rapor yükleniyor…",
     "month_day": "Ayın günü",

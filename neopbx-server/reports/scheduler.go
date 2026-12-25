@@ -81,13 +81,15 @@ func (s *Scheduler) Run(ctx context.Context) {
 	}
 }
 
-// An hourly report waits settle after the full hour, so a call that ended
-// right before it is in the journal, and a server that was away makes up for
-// the hours of catchUp it missed, one at each look.
-const (
-	settle  = 30 * time.Second
-	catchUp = 24 * time.Hour
-)
+// settle is how long an hourly report waits after the full hour, so a call that
+// ended right before it is in the journal. An end the journal takes later than
+// that counts when it does (calls.end_noted_at).
+const settle = 30 * time.Second
+
+// stretch is what an hourly report covers: from the end of the one before, to a
+// full hour. It is longer than an hour after the server was away or a run
+// failed.
+type stretch struct{ from, to time.Time }
 
 // RunDue sends every enabled schedule whose time has come and sets its
 // next time. It returns how many it sent or tried.
@@ -118,16 +120,21 @@ func (s *Scheduler) RunDue(ctx context.Context) (int, error) {
 		}
 		// The next time is set first, so a report that fails is not
 		// tried again every half minute.
-		at := now
-		if sched.Frequency == Hourly && sched.NextRunAt != nil && now.Sub(sched.NextRunAt.Time) < catchUp {
-			at = sched.NextRunAt.Time
+		at, hours := now, stretch{}
+		if sched.Frequency == Hourly {
+			at = now.Add(-settle)
+			_, end := RunHour(at, sched.Location(s.zone()))
+			hours = stretch{sched.coveredUntil, end}
 		}
 		next := sched.NextRun(at, sched.Location(s.zone()))
 		if _, err := s.DB.Exec(ctx, `UPDATE report_schedules SET next_run_at = ?, last_run_at = ? WHERE id = ?`,
 			store.TimeValue(next), store.TimeValue(now), id); err != nil {
 			return 0, err
 		}
-		if _, err := s.send(ctx, sched, "schedule", at); err != nil {
+		if sched.Frequency == Hourly && !hours.from.Before(hours.to) {
+			continue
+		}
+		if _, err := s.send(ctx, sched, "schedule", hours); err != nil {
 			logging.Logf("reports", "WARN: scheduled report %d: %v", id, err)
 		}
 	}
@@ -146,17 +153,21 @@ type recipientAccount struct {
 // code: owner_gone, owner_no_permission, mail_not_configured,
 // no_recipients, report_failed.
 func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (ScheduleRun, error) {
-	return s.send(ctx, sched, kind, s.now())
+	var hours stretch
+	if sched.Frequency == Hourly {
+		hours.from, hours.to = RunHour(s.now(), sched.Location(s.zone()))
+	}
+	return s.send(ctx, sched, kind, hours)
 }
 
-// send is Send for the period before at.
-func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, at time.Time) (ScheduleRun, error) {
+// send is Send with the hours an hourly report covers.
+func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, hours stretch) (ScheduleRun, error) {
 	now := s.now()
 	run := ScheduleRun{ScheduleID: sched.ID, Kind: kind, Status: RunSent}
-	first, last := sched.RunPeriod(at, sched.Location(s.zone()))
+	first, last := sched.RunPeriod(now, sched.Location(s.zone()))
 	run.PeriodFrom.Time, run.PeriodTo.Time = first, last.AddDate(0, 0, 1)
 	if sched.Frequency == Hourly {
-		run.PeriodFrom.Time, run.PeriodTo.Time = RunHour(at, sched.Location(s.zone()))
+		run.PeriodFrom.Time, run.PeriodTo.Time = hours.from, hours.to
 	}
 	def, ok := Get(sched.ReportID)
 	fail := func(status, code string) {
@@ -213,7 +224,7 @@ func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, at ti
 	var mails []pbxmail.Mail
 	if run.Status == RunSent {
 		for _, a := range accounts {
-			m, rows, empty, err := s.render(ctx, sched, def, scope, a, at)
+			m, rows, empty, err := s.render(ctx, sched, def, scope, a, now, hours)
 			if err != nil {
 				logging.Logf("reports", "WARN: scheduled report %d for account %d: %v", sched.ID, a.id, err)
 				fail(RunFailed, "report_failed")
@@ -239,6 +250,13 @@ func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, at ti
 		}
 		if run.Status == RunSent && run.RecipientCount == 0 {
 			run.Status, run.Error = RunSkipped, "no_recipients"
+		}
+		if sched.Frequency == Hourly && kind == "schedule" && run.Status != RunFailed {
+			// With the mails, so each call is in one report: what a failed run
+			// or a stop of the server left out is in the next one
+			if _, err := tx.Exec(ctx, `UPDATE report_schedules SET covered_until = ? WHERE id = ?`, store.TimeValue(hours.to), sched.ID); err != nil {
+				return err
+			}
 		}
 		finished := s.now()
 		id, err := tx.Insert(ctx, `INSERT INTO report_runs (schedule_id, kind, status, period_from, period_to, row_count, recipient_count, error,
@@ -306,7 +324,7 @@ func (s *Scheduler) recipients(ctx context.Context, sched Schedule) ([]recipient
 // render runs the report for one recipient, in their time zone and
 // language, and writes the mail with the file. empty says that nothing
 // happened in the period.
-func (s *Scheduler) render(ctx context.Context, sched Schedule, def *Definition, scope access.Scope, a recipientAccount, now time.Time) (mail pbxmail.Mail, count int, empty bool, err error) {
+func (s *Scheduler) render(ctx context.Context, sched Schedule, def *Definition, scope access.Scope, a recipientAccount, now time.Time, hours stretch) (mail pbxmail.Mail, count int, empty bool, err error) {
 	lang := a.language
 	if lang == "" || s.I18n == nil || !s.I18n.Has(lang) {
 		lang = i18n.Fallback
@@ -334,7 +352,7 @@ func (s *Scheduler) render(ctx context.Context, sched Schedule, def *Definition,
 		return pbxmail.Mail{}, 0, false, err
 	}
 	if sched.Frequency == Hourly {
-		p = p.Within(RunHour(now, sched.Location(s.zone())))
+		p = p.Within(hours.from, hours.to)
 	}
 	res, err := Run(ctx, s.DB, def, p, scope, MaxRows(sched.Format), 0, now)
 	if err != nil {
@@ -352,7 +370,7 @@ func (s *Scheduler) render(ctx context.Context, sched Schedule, def *Definition,
 	var file pbxmail.Attachment
 	stem := exportfile.PeriodName("report-"+strings.ReplaceAll(def.ID, "_", "-"), sched.Format, first, last, loc)
 	if sched.Frequency == Hourly {
-		// One file an hour, each with a name of its own
+		// Each with a name of its own
 		stem = exportfile.HourName("report-"+strings.ReplaceAll(def.ID, "_", "-"), sched.Format, p.From())
 	}
 	switch sched.Format {

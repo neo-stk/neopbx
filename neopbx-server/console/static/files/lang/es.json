@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Semanal",
     "from": "Desde",
     "hour": "A las",
-    "hourly_hint": "Cada correo abarca la hora anterior. Una hora sin llamadas no envía correo, y una llamada que sigue en curso a la hora en punto solo cuenta en el informe diario.",
+    "hourly_hint": "Cada correo abarca la hora anterior y cuenta las llamadas que terminaron en ella. Una hora sin llamadas no envía correo. Las horas en que el servidor estuvo parado llegan en un solo correo.",
     "load_failed": "No se pudo cargar el informe.",
     "loading": "Cargando el informe…",
     "month_day": "Día del mes",

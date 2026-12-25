@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Wöchentlich",
     "from": "Von",
     "hour": "Um",
-    "hourly_hint": "Jede Mail umfasst die Stunde davor. Eine Stunde ohne Anrufe verschickt keine Mail, und ein Anruf, der zur vollen Stunde noch läuft, zählt nur im täglichen Bericht.",
+    "hourly_hint": "Jede Mail umfasst die Stunde davor und zählt die Anrufe, die in ihr endeten. Eine Stunde ohne Anrufe verschickt keine Mail. Die Stunden, in denen der Server weg war, kommen in einer Mail.",
     "load_failed": "Der Bericht konnte nicht geladen werden.",
     "loading": "Bericht wird geladen…",
     "month_day": "Tag im Monat",

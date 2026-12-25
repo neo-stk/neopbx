@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Ugentligt",
     "from": "Fra",
     "hour": "Kl.",
-    "hourly_hint": "Hver mail dækker timen før. En time uden opkald sender ingen mail, og et opkald, der stadig er i gang ved hel time, tæller kun i den daglige rapport.",
+    "hourly_hint": "Hver mail dækker timen før og tæller de opkald, der sluttede i den. En time uden opkald sender ingen mail. De timer, serveren var væk, kommer i én mail.",
     "load_failed": "Rapporten kunne ikke indlæses.",
     "loading": "Indlæser rapporten…",
     "month_day": "Dag i måneden",

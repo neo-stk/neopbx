@@ -11,6 +11,8 @@
   the faxes wait, and after a day you can print them on another printer (#3036).
 
 ### Fixed
+- After the server was away, one mail brings the hourly report of all the hours it missed, also after more than a day.
+  Every call that ended is in exactly one hourly report, also one that a restart cut off (#2800).
 - Windows Firewall no longer asks for permission in the middle of the first call, in both desktop apps (#3111).
 - Native install: after a rollback that was cut off, `neopbx.sh status` says where the newest database lies, until when
   it stays and how to take it back. `rollback --undo` names the command that puts in the right build of Asterisk when

@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Hằng tuần",
     "from": "Từ",
     "hour": "Lúc",
-    "hourly_hint": "Mỗi thư bao gồm giờ trước đó. Giờ không có cuộc gọi thì không gửi thư, và cuộc gọi còn đang diễn ra lúc tròn giờ chỉ được tính trong báo cáo hằng ngày.",
+    "hourly_hint": "Mỗi thư bao gồm giờ trước đó và tính các cuộc gọi đã kết thúc trong giờ đó. Giờ không có cuộc gọi thì không gửi thư. Những giờ máy chủ ngừng hoạt động được gửi trong một thư.",
     "load_failed": "Không thể tải báo cáo.",
     "loading": "Đang tải báo cáo…",
     "month_day": "Ngày trong tháng",

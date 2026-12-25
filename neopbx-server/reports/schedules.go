@@ -61,6 +61,9 @@ type Schedule struct {
 	LastStatus   string            `json:"last_status"`
 	CreatedAt    httpx.Time        `json:"created_at"`
 	UpdatedAt    httpx.Time        `json:"updated_at"`
+
+	// coveredUntil is where the next hourly report begins.
+	coveredUntil time.Time
 }
 
 // ScheduleRun is one run of a schedule.
@@ -238,7 +241,7 @@ func (s *Schedule) RunPeriod(now time.Time, loc *time.Location) (first, last tim
 
 const scheduleColumns = `s.id, s.department_id, s.account_id, COALESCE(a.first_name, ''), COALESCE(a.last_name, ''), COALESCE(a.username, ''),
 	s.name, s.report_id, s.params, s.format, s.frequency, s.hour, s.weekday, s.month_day, s.time_zone, s.enabled,
-	s.next_run_at, s.last_run_at, s.created_at, s.updated_at,
+	s.next_run_at, s.last_run_at, s.created_at, s.updated_at, s.covered_until,
 	COALESCE((SELECT r.status FROM report_runs r WHERE r.schedule_id = s.id ORDER BY r.started_at DESC, r.id DESC LIMIT 1), '')`
 
 func scanSchedule(sc interface{ Scan(...any) error }) (Schedule, error) {
@@ -246,9 +249,9 @@ func scanSchedule(sc interface{ Scan(...any) error }) (Schedule, error) {
 	var owner sql.NullInt64
 	var first, last, username, params string
 	var enabled int
-	var next, lastRun sql.Null[httpx.Time]
+	var next, lastRun, covered sql.Null[httpx.Time]
 	err := sc.Scan(&s.ID, &s.DepartmentID, &owner, &first, &last, &username, &s.Name, &s.ReportID, &params, &s.Format,
-		&s.Frequency, &s.Hour, &s.Weekday, &s.MonthDay, &s.TimeZone, &enabled, &next, &lastRun, &s.CreatedAt, &s.UpdatedAt, &s.LastStatus)
+		&s.Frequency, &s.Hour, &s.Weekday, &s.MonthDay, &s.TimeZone, &enabled, &next, &lastRun, &s.CreatedAt, &s.UpdatedAt, &covered, &s.LastStatus)
 	if err != nil {
 		return s, err
 	}
@@ -260,6 +263,10 @@ func scanSchedule(sc interface{ Scan(...any) error }) (Schedule, error) {
 	if next.Valid {
 		t := next.V
 		s.NextRunAt = &t
+		s.coveredUntil = t.Time.Add(-time.Hour)
+	}
+	if covered.Valid {
+		s.coveredUntil = covered.V.Time
 	}
 	if lastRun.Valid {
 		t := lastRun.V
@@ -352,9 +359,27 @@ func SaveSchedule(ctx context.Context, tx *store.Tx, s Schedule, owner int64, no
 	if err != nil {
 		return 0, err
 	}
-	var next any
+	var next, covered any
 	if s.Enabled {
-		next = store.TimeValue(s.NextRun(now, s.Location(loc)))
+		at := s.NextRun(now, s.Location(loc))
+		if s.Frequency == Hourly {
+			from := at.Add(-time.Hour)
+			if s.ID != 0 {
+				// A change leaves no call out and counts none twice
+				was, err := GetSchedule(ctx, tx, s.ID)
+				if err != nil {
+					return 0, err
+				}
+				if was.Enabled && was.Frequency == Hourly && !was.coveredUntil.IsZero() {
+					from = was.coveredUntil
+					if was.NextRunAt != nil && was.NextRunAt.Time.Before(at) {
+						at = was.NextRunAt.Time
+					}
+				}
+			}
+			covered = store.TimeValue(from)
+		}
+		next = store.TimeValue(at)
 	}
 	ts := store.TimeValue(now)
 	if s.Frequency == Hourly && s.Enabled {
@@ -369,17 +394,17 @@ func SaveSchedule(ctx context.Context, tx *store.Tx, s Schedule, owner int64, no
 	}
 	if s.ID == 0 {
 		s.ID, err = tx.Insert(ctx, `INSERT INTO report_schedules (department_id, account_id, name, report_id, params, format, frequency, hour,
-			weekday, month_day, time_zone, enabled, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			weekday, month_day, time_zone, enabled, next_run_at, covered_until, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			s.DepartmentID, owner, s.Name, s.ReportID, string(params), s.Format, s.Frequency, s.Hour, s.Weekday, s.MonthDay, s.TimeZone,
-			boolInt(s.Enabled), next, ts, ts)
+			boolInt(s.Enabled), next, covered, ts, ts)
 		if err != nil {
 			return 0, err
 		}
 	} else {
 		res, err := tx.Exec(ctx, `UPDATE report_schedules SET department_id = ?, account_id = ?, name = ?, report_id = ?, params = ?, format = ?,
-			frequency = ?, hour = ?, weekday = ?, month_day = ?, time_zone = ?, enabled = ?, next_run_at = ?, updated_at = ? WHERE id = ?`,
+			frequency = ?, hour = ?, weekday = ?, month_day = ?, time_zone = ?, enabled = ?, next_run_at = ?, covered_until = ?, updated_at = ? WHERE id = ?`,
 			s.DepartmentID, owner, s.Name, s.ReportID, string(params), s.Format, s.Frequency, s.Hour, s.Weekday, s.MonthDay, s.TimeZone,
-			boolInt(s.Enabled), next, ts, s.ID)
+			boolInt(s.Enabled), next, covered, ts, s.ID)
 		if err != nil {
 			return 0, err
 		}

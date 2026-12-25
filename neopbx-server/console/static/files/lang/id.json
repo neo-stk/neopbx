@@ -9951,7 +9951,7 @@
     "frequency_weekly": "Mingguan",
     "from": "Dari",
     "hour": "Pukul",
-    "hourly_hint": "Setiap email mencakup satu jam sebelumnya. Jam tanpa panggilan tidak mengirim email, dan panggilan yang masih berjalan tepat pada pergantian jam hanya dihitung di laporan harian.",
+    "hourly_hint": "Setiap email mencakup satu jam sebelumnya dan menghitung panggilan yang berakhir di jam itu. Jam tanpa panggilan tidak mengirim email. Jam-jam saat server mati datang dalam satu email.",
     "load_failed": "Laporan tidak dapat dimuat.",
     "loading": "Memuat laporan…",
     "month_day": "Tanggal dalam bulan",
