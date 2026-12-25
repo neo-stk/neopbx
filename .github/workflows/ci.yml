@@ -6,8 +6,10 @@
 # A pull request runs what its changes can break: the Go packages the change
 # is built into, a core set of calls and the calls of its area, the pages and
 # routes of its area. What installs, packages or builds for another system runs
-# there only when its own files change. A merge to main runs the whole suite,
-# and so do the nightly run and a run by hand, which add what takes longest.
+# there only when its own files change. A merge to main runs the whole suite but
+# four Mac jobs that only their own package can break; the nightly run and a run
+# by hand run every job, and add what takes longest. A release waits for a run by
+# hand (docs/updates.md).
 #
 # Main is tested without a gap: its run always finishes, a newer merge waits for
 # it, and of the runs that wait only the newest stays (concurrency, below). So a
@@ -88,7 +90,7 @@
 #                           apps/mobile/integration_test/calling_test.dart,
 #                           apps/mobile/tool/ci_android_calling.sh
 #   mobile-car-android      apps/mobile/packages/car
-#   mobile-car-ios          apps/mobile/packages/car
+#   mobile-car-ios          apps/mobile/packages/car, not on a merge to main
 #   mobile-car-e2e-android  apps/mobile/packages/car,
 #                           apps/mobile/integration_test/car_test.dart,
 #                           apps/mobile/tool/ci_android_car.sh
@@ -97,7 +99,8 @@
 #                           apps/mobile/tool/ci_android_push.sh,
 #                           apps/mobile/tool/ci_android_fcm.py
 #   mobile-telecom-android  apps/mobile/packages/telecom
-#   mobile-telecom-ios      apps/mobile/packages/telecom
+#   mobile-telecom-ios      apps/mobile/packages/telecom,
+#                           not on a merge to main
 #   desktop-app             apps/mobile, @helper
 #   desktop-app-macos       @macos
 #   desktop-packages        apps/mobile/linux, apps/mobile/windows,
@@ -106,10 +109,12 @@
 #                           apps/mobile/tool/*fax_printer*, @helper
 #   sip-core-linux          apps/mobile/packages/sip_core,
 #                           neopbx-server/calls/sipcore
-#   sip-core-macos          apps/mobile/packages/sip_core
+#   sip-core-macos          apps/mobile/packages/sip_core,
+#                           not on a merge to main
 #   sip-core-windows        apps/mobile/packages/sip_core
 #   sip-core-android        apps/mobile/packages/sip_core
-#   sip-core-ios            apps/mobile/packages/sip_core
+#   sip-core-ios            apps/mobile/packages/sip_core,
+#                           not on a merge to main
 #
 #   @image                  docker/Dockerfile, docker/Dockerfile.dockerignore,
 #                           docker/entrypoint.sh, docker/healthcheck.sh,

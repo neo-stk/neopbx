@@ -368,7 +368,18 @@ How to cut a release:
    so a release commit made before that commit is refused: Release stops in its first job with
    the same message, and the version has to be released again from a newer release commit with
    the next version (`.github/release-commit.sh` builds no version twice).
-2. Merge nothing else until the tag is pushed. Merge the pull request that runs
+2. Make the release's pull request (step 3 says what is in it) and run everything on its branch:
+
+   ```sh
+   gh workflow run ci.yml --ref <release branch>
+   ```
+
+   The release waits until this run is green. The pull request's own checks are not enough, and
+   neither is main's run: a merge leaves out the native engine on macOS and iOS and the car and
+   telecom packages on iOS, which run here and at night only. When main moved on after the run, merge
+   it into the branch and run everything again. `desktop-calls` can fail by chance (#785): read its
+   log, then start that job again.
+3. Merge nothing else until the tag is pushed. Merge the pull request that runs
    `go -C neopbx-server run ./cmd/repotool bump-version --set X.Y.Z` (or `X.Y.Z-rc.N` for a
    pre-release; `--release` in place of `--set X.Y.Z` takes the next feature release) and fills the
    version's section in `CHANGELOG.md`. `--set` refuses any other pre-release name: `beta` sorts below main's `dev` builds of the same version, so no server
@@ -378,10 +389,10 @@ How to cut a release:
    `VERSION`, that is a release or a release candidate (`X.Y.Z` or `X.Y.Z-rc.N`), `CHANGELOG.md` has
    text in its section, and the registry has no image of that version yet
    (`.github/release-commit.sh`).
-3. Wait until Docker publish has ended: it pushes `ghcr.io/neo-stk/neopbx:X.Y.Z` and the native
+4. Wait until Docker publish has ended: it pushes `ghcr.io/neo-stk/neopbx:X.Y.Z` and the native
    install's `X.Y.Z-linux-amd64` and `-arm64` for that commit. Native pins then pushes
    `chore: pin the native install to X.Y.Z` on top; that commit is not the release's.
-4. Tag the release commit, not main's head: `git tag vX.Y.Z <release commit>` and
+5. Tag the release commit, not main's head: `git tag vX.Y.Z <release commit>` and
    `git push origin vX.Y.Z`.
 
 Release then checks:

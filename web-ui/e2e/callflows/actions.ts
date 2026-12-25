@@ -7,6 +7,9 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { confirm, dialog, open } from '../people/actions.ts';
 
+/** What a test holds (alone.ts) while it changes the seeded flows or relies on their steps */
+export const SEEDED_FLOWS = 'the seeded call flows';
+
 export async function openFlow(page: Page, name: string): Promise<void> {
 	await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
 	await page.getByRole('row', { name: new RegExp(name) }).click();

@@ -12,6 +12,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, open } from '../people/actions.ts';
 import {
+	SEEDED_FLOWS,
 	addStep,
 	deleteFlow,
 	draftOf,
@@ -258,7 +259,9 @@ test.describe('call flows as the owner', () => {
 		await expectNoAxeViolations(page);
 	});
 
-	test('every seeded flow saves back through the editor unchanged', async ({ page }) => {
+	test('every seeded flow saves back through the editor unchanged', async ({ page, alone }) => {
+		// A step has another name for a moment, and flat.spec.ts looks for the steps by name
+		await alone(SEEDED_FLOWS);
 		for (const name of ['Order line', 'After hours messages', 'Support triage']) {
 			await openFlow(page, name);
 			const before = (await draftOf(page)).draft;
