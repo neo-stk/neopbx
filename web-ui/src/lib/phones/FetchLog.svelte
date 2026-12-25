@@ -1,7 +1,7 @@
 <!--
   The fetch log: every request of a phone, newest first, with the file,
   the address, whether it came over HTTPS, the device certificate and the
-  answer with its reason in words (REASON_KEY). With phoneId it is one
+  answer with its reason in words (reasonOf). With phoneId it is one
   phone's log (GET /api/phones/{id}/fetches), without it the whole log
   (GET /api/provisioning/fetches), where lines of unknown phones show
   only to system roles.
@@ -15,7 +15,7 @@
 	import Table from '#lib/ui/Table.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import type { Column } from '#lib/ui/table.ts';
-	import { CERTIFICATE_KEY, REASON_KEY } from './phones.ts';
+	import { CERTIFICATE_KEY, reasonOf } from './phones.ts';
 
 	let { phoneId = '', level = 2 }: { phoneId?: string; level?: 2 | 3 } = $props();
 
@@ -73,7 +73,7 @@
 		tone={f.result === 'served' ? 'good' : 'danger'}
 		label={f.result === 'served' ? t('phones.served') : t('phones.refused')}
 	/>
-	<span class="cell-sub">{t(REASON_KEY[f.reason])}</span>
+	<span class="cell-sub">{t(reasonOf(f))}</span>
 	{#if f.identity_changed && f.reason !== 'identity_changed'}<span class="cell-sub"
 			>{t('phones.fetch_identity_changed')}</span
 		>{/if}{/snippet}

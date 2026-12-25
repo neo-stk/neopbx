@@ -649,6 +649,9 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	}
 	last := LastFetch{At: now.UTC(), Address: req.Address, UserAgent: truncate(req.UserAgent, 256), Firmware: o.firmware,
 		Certified: o.cert == CertVerified}
+	if last.Certified {
+		last.CertificateEnds = authorityEnds(req.TLS, s.Catalog.Vendor(s.Catalog.Model(ph.Model).VendorID), now)
+	}
 	switch {
 	case reason == ReasonConfig:
 		_, last.IPUIs = ph.goneHandsets()

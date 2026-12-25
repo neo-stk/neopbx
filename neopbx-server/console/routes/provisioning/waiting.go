@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
@@ -136,33 +136,85 @@ func (h *handlers) phoneAuthority(ctx context.Context) (waits, never int, err er
 // endingMakerAuthorities names the makers whose authority for device
 // certificates ends within a year, with their phones here (kit.Deps).
 func (h *handlers) endingMakerAuthorities(ctx context.Context, now time.Time) ([]kit.EndingMakerAuthority, error) {
-	var out []kit.EndingMakerAuthority
+	soon := now.AddDate(1, 0, 0)
+	makers := map[string]*prov.Vendor{}
 	for _, v := range h.svc.Catalog.Vendors() {
-		ends := v.ClientCAEnds()
-		if ends.IsZero() || now.Before(ends.AddDate(-1, 0, 0)) {
-			continue
-		}
-		out = append(out, kit.EndingMakerAuthority{Maker: v.Name, Ends: ends})
-		for _, m := range v.Models {
-			var n int
-			if err := h.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM phones WHERE model = ?`, m.ID).Scan(&n); err != nil {
-				return nil, err
+		if v.HasClientCA() {
+			for _, m := range v.Models {
+				makers[m.ID] = v
 			}
-			out[len(out)-1].Phones += n
 		}
 	}
-	out = slices.DeleteFunc(out, func(a kit.EndingMakerAuthority) bool { return a.Phones == 0 })
-	if len(out) == 0 {
-		return nil, nil
-	}
-	set, err := h.svc.Settings(ctx)
+	rows, err := h.d.Store.Query(ctx, `SELECT p.model, p.mac, CASE WHEN p.certified_mac = p.mac THEN p.certificate_ends ELSE '' END, COALESCE(e.number, ''), COALESCE(e.name, '')
+		FROM phones p LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN extensions e ON e.id = d.extension_id
+		ORDER BY length(COALESCE(e.number, '')), COALESCE(e.number, ''), p.mac`)
 	if err != nil {
 		return nil, err
 	}
-	for i := range out {
-		out[i].Required = set.ClientCertificates == prov.CertificatesRequire
+	defer rows.Close()
+	found := map[string]*kit.EndingMakerAuthority{}
+	for rows.Next() {
+		var model, mac, number, name string
+		var own httpx.Time
+		if err := rows.Scan(&model, &mac, &own, &number, &name); err != nil {
+			return nil, err
+		}
+		v := makers[model]
+		if v == nil {
+			continue
+		}
+		shipped := v.ClientCAEnds()
+		newer := !shipped.Before(soon)
+		has := !own.Time.IsZero() && own.Time.Before(soon)
+		// Once an earlier authority has ended, a phone of it matters when it
+		// gets no settings, and is named for that (overview, phoneRefusedAttention)
+		if newer && (!has || now.After(own.Time)) {
+			continue
+		}
+		a := found[v.ID]
+		if a == nil {
+			a = &kit.EndingMakerAuthority{Maker: v.Name, Ends: shipped, Newer: newer}
+			for _, m := range v.Models {
+				a.Models = append(a.Models, m.ID)
+			}
+			if newer {
+				a.Ends = own.Time
+			}
+			found[v.ID] = a
+		}
+		if newer && own.Time.Before(a.Ends) {
+			a.Ends = own.Time
+		}
+		a.Phones++
+		if has {
+			label := strings.TrimSpace(number + " " + name)
+			if label == "" {
+				label = prov.FormatMAC(mac)
+			}
+			a.Names = append(a.Names, label)
+		}
+	}
+	if err := rows.Err(); err != nil || len(found) == 0 {
+		return nil, err
+	}
+	required, err := h.certificatesRequired(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []kit.EndingMakerAuthority
+	for _, v := range h.svc.Catalog.Vendors() {
+		if a := found[v.ID]; a != nil {
+			a.Required = required
+			out = append(out, *a)
+		}
 	}
 	return out, nil
+}
+
+// certificatesRequired says whether phones need a device certificate (kit.Deps).
+func (h *handlers) certificatesRequired(ctx context.Context) (bool, error) {
+	set, err := h.svc.Settings(ctx)
+	return set.ClientCertificates == prov.CertificatesRequire, err
 }
 
 // phonesAndCertificates answers the certificate manager about the phones.
