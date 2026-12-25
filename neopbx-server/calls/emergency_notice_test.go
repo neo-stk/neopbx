@@ -5,6 +5,7 @@ package calls_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -82,7 +83,9 @@ func TestPeopleOnSiteAreToldWhileTheEmergencyCallIsUp(t *testing.T) {
 	lib, _, _ := promptSetup(t)
 	teller := &onsite.Teller{DB: s.db, I18n: bundle, Language: func() string { return "en" }, Mail: mail.New(mail.Options{Store: s.db, Sealer: sealer}),
 		Post: chat.New(chat.Options{DB: s.db, FilesDir: t.TempDir(), Now: time.Now}).PostNotice, Ring: s.svc.MakeCall,
-		Player: func(context.Context, string) prompts.Player { return prompts.Player{Library: lib, Languages: []string{"en"}} }}
+		Player: func(context.Context, string) prompts.Player {
+			return prompts.Player{Library: lib, Languages: []string{"en"}}
+		}}
 	notices := &onsite.Notifier{Places: func(ctx context.Context) (onsite.Places, error) { return onsite.Read(ctx, s.db) },
 		Describe: func(ctx context.Context, n *onsite.Notice) error { return onsite.Describe(ctx, s.db, n) }, Ways: teller.Ways()}
 	runCtx, stop := context.WithCancel(ctx)
@@ -125,6 +128,25 @@ func TestPeopleOnSiteAreToldWhileTheEmergencyCallIsUp(t *testing.T) {
 		}
 	}
 	const messages, mails = `SELECT COUNT(*) FROM chat_messages`, `SELECT COUNT(*) FROM mail_queue WHERE kind = 'emergency_notice'`
+
+	// Click to call rings the person first as well, and shows whom it is for
+	for {
+		_, err := s.svc.MakeCall(ctx, engine.CallRequest{ExtensionID: strconv.FormatInt(ext["202"], 10), Number: "201", Own: true})
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, engine.ErrNoDevice) || ctx.Err() != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	click, err := phones["202"].WaitCall(ctx)
+	must(t, err)
+	if got := click.Remote().User; got != "201" {
+		t.Errorf("click to call shows %q on the person's own phone", got)
+	}
+	must(t, click.Reject(ctx, 486))
+	must(t, click.WaitEnded(ctx))
 
 	out, err := phones["201"].Dial(ctx, "112")
 	must(t, err)

@@ -1148,6 +1148,10 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	shown, named := c.ringName(dev, c.shownCaller(dev))
 	if as != nil {
 		shown, named = *as, false
+	} else if c.precall && shown.Number != "" {
+		// The server rings the person first (click to call, a notice): there
+		// is no caller's channel yet, and Asterisk would write "anonymous"
+		named = true
 	}
 	// Asterisk shows the party of the channel the dial names, whatever
 	// CallerID says: a dial that shows someone else names their channel, or
