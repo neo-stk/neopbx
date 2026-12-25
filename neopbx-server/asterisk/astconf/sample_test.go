@@ -88,13 +88,6 @@ func sampleConfig() Config {
 		SRTPOptional: true,
 		ICE:          true,
 	})
-	cfg.Devices = append(cfg.Devices, Device{
-		ID:        "t5c6",
-		Extension: "102",
-		Password:  "test-only-device-password-5",
-		Transport: TransportTCP,
-		Codecs:    []string{"alaw"},
-	})
 	cfg.Trunks = []Trunk{
 		{
 			ID:        "t2",
