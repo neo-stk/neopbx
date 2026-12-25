@@ -827,6 +827,46 @@ out=$(go_back 'COPY_BEFORE=none SNAPSHOT_MADE=false; wait_server() { return 1; }
 check "when that one does not come up either, both databases are still there" "old old new yes" \
 	"$(cat "$D/neopbx.db") $(cat "$D/before-update/neopbx.db") $(cat "$D"/neopbx.db.before-rollback-*-0.0.9) $(grep -q 'lies in .*before-rollback' <<<"$out" && echo yes || echo no)"
 rm -rf "$D"/neopbx.db.before-rollback-* "$D/before-update"
+# What a cut leaves (#3109): put_right
+left() { # a new, clean state: 0.0.9 in place, 0.0.8 beside, the database new
+	updated 0.0.8 0.0.9 "$SETTLED"
+	rm -f "$B".swap "$B".next "$B".older "$B".left-*
+}
+right() { (stubs_right; put_right) 2>&1; }
+# shellcheck disable=SC2329
+stubs_right() { opener() { echo now; }; }
+left; mv "$B" "$B.swap"
+right >/dev/null
+check "1.0.0's script cut after its first rename: the newer binary is in place again" "0.0.9 0.0.8 new old" "$(now_is)"
+left; fake_server "$B.swap" 0.0.7
+right >/dev/null
+check "a binary that is nowhere else is never removed" "0.0.9 0.0.8 0.0.7" "$(binary_version "$B") $(binary_version "$B.prev") $(binary_version "$B".left-0.0.7)"
+rm -f "$B".left-*
+left; F=$D/neopbx.db.before-rollback-20261224T210000Z-0.0.9
+ln "$D/neopbx.db" "$F"; echo log >"$F-wal"
+right >/dev/null
+check "a set-aside name of the database in place gives the log back" "new log none" \
+	"$(cat "$D/neopbx.db") $(cat "$D/neopbx.db-wal") $(ls "$D"/neopbx.db.before-* 2>/dev/null || echo none)"
+left; ln "$D/neopbx.db" "$F"; echo log >"$F-wal"; touch -d "+1 hour" "$D/neopbx.db"
+right >/dev/null
+check "a log that a server went on without does not come back" "new no log" "$(cat "$D/neopbx.db") $([ -e "$D/neopbx.db-wal" ] && echo yes || echo no) $(cat "$F-wal")"
+rm -f "$F-wal"
+left; echo newest >"$F"
+check "a database that a cut left is named, with the way to it" yes "$(grep -q 'A rollback was cut off.*rollback --undo' <<<"$(right)" && echo yes || echo no)"
+mv "$F" "$F.undone"; echo old >"$D/neopbx.db.before-rollback-only-copy"
+check "what --undo put away and the kept copy are not" "" "$(right)"
+rm -f "$D"/neopbx.db.before-*
+# One command at a time
+MANAGER_LOCK=/manager.lock
+id() { [ "$1" = -u ] && echo 0 || command id "$@"; }
+(exec 9>"$ROOT/manager.lock"; flock -n 9; sleep 3) &
+sleep 0.3
+out=$( (one_at_a_time) 2>&1)
+check "a second run says that another one is at work" "1 yes" "$? $(grep -q 'Another run of neopbx.sh or an update from the console is at work. Nothing changed' <<<"$out" && echo yes || echo no)"
+wait
+check "and goes through afterwards" 0 "$( (one_at_a_time) 2>&1; echo $?)"
+unset -f id
+rm -rf "$D/before-update"
 room_server "$work/r3" $((1024 * 1024 * 1024 + SNAPSHOT_SPARE)) $((8 * 1024 * 1024 * 1024))
 check "the update waits longer for a large database" 102 "$( (check_room "$work/r3"; echo "$WAIT_MORE") 2>&1)"
 # As the tests after this one expect it

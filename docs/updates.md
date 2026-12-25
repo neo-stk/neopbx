@@ -192,7 +192,7 @@ the kept database of A.
 | A runs with its own newer data, the copy is from before a later update | `rollback --with-database` | Refused: A runs already |
 | B runs, the copy's time is over | `rollback --with-database` | Refused: the copy is gone, a backup is the way |
 | Any rollback, the power goes in the middle | The machine starts | The newer server with either database, or A with the copy. Each of them starts. The newest database lies beside unless it is the one in place |
-| After that | `rollback --undo` | The newest database is back, with the server that opens it. The one that was in place is set aside in turn |
+| After that | `rollback --undo` | The newest database is back, with the server that opens it. It says since when the one in place ran and what goes with it, and sets that one aside |
 | After that | Any command of the script | It finishes what the cut left of the binaries first, and says where the newest database lies |
 
 The same step twice gives the row for where the first one led. `install/test/native-walk.sh` walks every way of
@@ -208,8 +208,22 @@ when the database is on another disk. Then it stops the server and sets the newe
 not, the file is the database again.
 
 No server removes it at a start, since after a cut it may be the only one with the newest data. It goes when
-`rollback --undo` takes it back, or 14 days after the cut, by the server or the script's next run. Don't use the name
-`neopbx.db.undo`: 1.1.0-rc.2 deletes that file at every start.
+`rollback --undo` takes it back, or 14 days after the cut, by the server or the script's next run. 1.0.0 and
+1.1.0-rc.2 don't know the name: while one of them runs after a cut, the file stays until the script runs again.
+Don't use the name `neopbx.db.undo`: 1.1.0-rc.2 deletes that file at every start. The database that `--undo` puts
+away ends in `.undone`. The script names it once, and it goes after 14 days in the same way.
+
+`uninstall --purge` removes the data folder and nothing beside a database that lies outside it: the database
+itself, what a rollback set aside there and `neopbx.db.back` stay.
+
+Which version a database belongs to is in `updates/ran.json` too, for 1.1.0-rc.2: when that file doesn't name
+rc.2, its start takes the database for the one of an older server beside it and drops the kept one. The
+script therefore writes the version that starts into the file when the server beside it can't open the database,
+and it never removes the file.
+
+One command of the script that changes something runs at a time (`/run/neopbx-manager.lock`), and the console's
+update service takes the same lock. When it is held, the second one changes nothing and says so. The update
+services of 1.0.0 to 1.1.0-rc.2 don't take it: don't start the script while one of them installs an update.
 
 Asking a kept database for its migrations writes nothing to it (`neopbx-server update migrations FILE`). When only
 older servers are there, they get a copy to look at.

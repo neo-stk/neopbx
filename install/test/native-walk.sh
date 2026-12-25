@@ -8,6 +8,8 @@
 #
 # same: the database is on the disk of the data folder. cuts: the same, with the
 # power gone in one of the first two steps. other: on another disk.
+# In every part but other, 1.1.0 is 1.1.0-rc.2 as it was released, with its own
+# rule for a first start: the older, the middle and the newer server of the ways.
 # mute: the server 1.1.1 does not say what it has or what a database has.
 # Without a part all four run side by side, several one after the other. The
 # last two walk three steps, with the power gone in the first two as well.
@@ -53,10 +55,11 @@ fail() {
 known() { case "$1" in 1.0.0) echo 1 ;; 1.1.0 | 1.1.1) echo 3 ;; 1.2.0) echo 4 ;; *) echo 0 ;; esac; }
 after() { case "$1" in 1.0.0) echo 1.1.0 ;; 1.1.0) echo 1.1.1 ;; 1.1.1) echo 1.2.0 ;; esac; }
 mute() { [ "$part" = mute ] && [ "$1" = 1.1.1 ]; }
+rc2() { [ "$part" != other ] && [ "$1" = 1.1.0 ]; }
 
 # server FILE VERSION: a script that knows its version and its migrations. A
-# database is a file with the number of its migrations and the marks. 1.0.0 and
-# 1.1.0 answer like the releases 1.0.0 and 1.1.0-rc.2.
+# database is a file with the number of its migrations and the marks. 1.0.0
+# and 1.1.0-rc.2 answer like those releases.
 server() {
 	local n
 	n=$(known "$2")
@@ -67,10 +70,7 @@ server() {
 [ "\$1 \$2" != "update room" ] || [ "$2" = 1.0.0 ] || { printf 'copy=server\nneed=1\nfree=2\n'; exit 0; }
 EOF
 		! mute "$2" || echo '[ "$1" = env ] && exit 0; exit 1'
-		case "$2" in
-		1.0.0 | 1.1.0) ;;
-		*) echo '[ "$1 $2" != "update migrations" ] || { read -r have _ <"$3" && echo "$have"; exit; }' ;;
-		esac
+		[ "$2" = 1.0.0 ] || rc2 "$2" || echo '[ "$1 $2" != "update migrations" ] || { read -r have _ <"$3" && echo "$have"; exit; }'
 		cat <<EOF
 [ "\$1" = migrate ] || exit 2
 db=\${NEOPBX_DATABASE_URL#sqlite://}
@@ -113,19 +113,28 @@ marks() { cat "$@" 2>/dev/null | cut -d' ' -f2- | tr ' ' '\n' | grep . | sort -u
 all_marks() { marks "$DB" "$DB".* "$D"/before-update*/neopbx.db*; }
 
 # starts VERSION: what a start of the server does with its database
-# (serve_update.go, dbupdate.Decide). 1.1.0 removes <database>.undo as
-# 1.1.0-rc.2 does, before it knows whether it comes up. DIES comes not up.
+# (serve_update.go, dbupdate.Decide). DIES comes not up. 1.1.0-rc.2 goes by the
+# names alone: with an older server beside it or in ran.json, and ran.json not
+# naming itself, it takes the database for that one's, whatever it holds. It
+# also removes <database>.undo, before it knows whether it comes up.
 starts() {
-	local v=$1 p="" have old n from="" keep=false
+	local v=$1 p="" have old n from="" keep=false ran
 	: >"$R/model/runs"
 	[ -x "$B" ] || return 1
 	[ "$v" = 1.0.0 ] || rm -f "$DB".update*
-	[ "$v" != 1.1.0 ] || rm -f "$DB".undo*
+	! rc2 "$v" || rm -f "$DB".undo*
 	read -r have old <"$DB" || return 1
 	[ "$have" -le "$(known "$v")" ] || return 1
 	[ ! -f "$B.prev" ] || p=$(is "$B.prev")
-	[[ -n $p && $p < $v ]] && ! mute "$p" || p=""
-	if [ "$v" != 1.0.0 ] && { [ "$have" -lt "$(known "$v")" ] || [ "$(cat "$D/updates/ran.json" 2>/dev/null)" != "$v" ]; }; then
+	[[ -n $p && $p < $v ]] || p=""
+	ran=$(sed -n 's/^{"version": "\(.*\)"}$/\1/p' "$D/updates/ran.json" 2>/dev/null)
+	if rc2 "$v"; then
+		from=$p
+		[ -n "$p" ] || [[ ! ( -n $ran && $ran < $v ) ]] || from=$ran
+		if [ "$have" -lt "$(known "$v")" ] || { [ -n "$from" ] && [ "$ran" != "$v" ]; }; then keep=true; fi
+	fi
+	! mute "$p" || p=""
+	if [ "$v" != 1.0.0 ] && ! rc2 "$v" && { [ "$have" -lt "$(known "$v")" ] || [ "$ran" != "$v" ]; }; then
 		if [ -n "$p" ] && [ "$(known "$p")" -ge "$have" ]; then
 			keep=true from=$p
 		elif [ "$have" -lt "$(known "$v")" ] && [ ! -f "$K/neopbx.db" ]; then
@@ -140,11 +149,13 @@ starts() {
 		n=$(($(said clock) + 1))
 		echo "$n" >"$R/model/clock"
 		printf '{\n  "from": "%s",\n  "to": "%s",\n  "at": "2026-12-24T12:%02d:00Z",\n  "file": "neopbx.db",\n  "inode": 1,\n  "settled": "2026-12-24T13:00:00Z"\n}\n' "$from" "$v" "$n" >"$K/.version.json"
+		# What a released script and server do together is not ours to judge
+		[ "${RELEASED:-}" != yes ] || cp "$K/.version.json" "$R/model/theirs"
 	fi
 	n=$(($(said count) + 1))
 	echo "$n" >"$R/model/count"
 	echo "$(known "$v") $old $v-$n" >"$DB.new" && command mv "$DB.new" "$DB"
-	[ "$v" = 1.0.0 ] || { mkdir -p "$D/updates"; echo "$v" >"$D/updates/ran.json"; }
+	[ "$v" = 1.0.0 ] || { mkdir -p "$D/updates"; echo "{\"version\": \"$v\"}" >"$D/updates/ran.json"; }
 	echo "$v" >"$R/model/runs"
 }
 
@@ -169,7 +180,17 @@ stubs() {
 	server_env_missing() { :; }
 	write_system_files() { :; }
 	active() { [ -s "$R/model/runs" ]; }
-	wait_server() { active && ok "The server is up"; }
+	wait_server() {
+		# LATE is a new version that comes up right after the script gave up
+		[ "$(is "$B")" != "${LATE:-}" ] || { LATE="" && return 1; }
+		active && ok "The server is up"
+	}
+	# Every name with the time gets a later one
+	date() {
+		[[ $* == *%Y%m%dT* ]] || { command date "$@"; return; }
+		echo $(($(said clock) + 1)) >"$R/model/clock"
+		printf '20261224T%06dZ\n' "$(said clock)"
+	}
 	[ "$part" != other ] || same_disk() { return 1; }
 	systemctl() {
 		case "$1" in
@@ -224,9 +245,15 @@ script() {
 	) 2>&1
 }
 
-# 1.0.0's own script, which looks at nothing
+# old_script NAME'S COMMAND: 1.0.0's own script, which looks at nothing, or the
+# plain rollback of 1.1.0-rc.2's to an older server, which removes ran.json too
 old_script() {
-	local d=$K
+	local d=$K RELEASED=yes of=${1%%"'s "*}
+	set -- "${1#*"'s "}"
+	if [ "$of" = rc.2 ]; then
+		rc2 "$(is "$B")" && [ -f "$B.prev" ] && [ "$(is "$B.prev")" = 1.0.0 ] || return 1
+		rm -f "$D/updates/ran.json"
+	fi
 	: >"$R/model/runs"
 	case "$1" in
 	rollback*)
@@ -253,18 +280,19 @@ old_script() {
 # step_is NAME: does it; false when it is none here
 OUT="" RC=0
 step_is() {
-	local v to name=$1 CUT=0 DIES=""
+	local v to name=$1 CUT=0 DIES="" LATE=""
 	v=$(is "$B") OUT="" RC=0
 	if [[ $name == "cut "* ]]; then
 		CUT=${name#cut } CUT=${CUT%%:*}
 		name=${name#*: }
 	fi
 	case "$name" in
-	update | "failed update" | "update to the newest")
+	update | "failed update" | "late update" | "update to the newest")
 		to=$(after "$v")
 		[ "$name" != "update to the newest" ] || to=1.2.0
 		[ -n "$to" ] && [ "$to" != "$v" ] || return 1
 		[ "$name" != "failed update" ] || DIES=$to
+		[ "$name" != "late update" ] || LATE=$to
 		OUT=$(script "update $to")
 		RC=$?
 		;;
@@ -279,7 +307,8 @@ step_is() {
 		OUT=$(script "rollback --with-database")
 		RC=$?
 		;;
-	"1.0.0's "*) old_script "${name#"1.0.0's "}" || return 1 ;;
+	*"'s "*) old_script "$name" || return 1 ;;
+	restart) starts "$v" ;;
 	esac
 	if [ "$CUT" != 0 ]; then
 		[ "$RC" = 99 ] || return 1
@@ -308,30 +337,36 @@ key() {
 	done
 }
 
-good() { # WAY RAN MARKS HELD KEPT: what holds after each step
+good() { # WAY RAN MARKS HELD KEPT NEWEST: what holds after each step
 	local name=${1##* > } v gone from have
 	v=$(said runs)
-	[[ $name != "1.0.0's "* ]] || return 0
-	# A message says what is lost, and the older version came up
+	[[ $name != *"'s "* ]] || return 0
+	# A message says what is lost, and the older version came up. --undo loses
+	# nothing: what was in place lies beside
 	gone=$(comm -23 <(echo "$3") <(all_marks))
-	if [ -n "$gone" ] && ! { grep -q 'What came since then is lost' <<<"$OUT" && [ -n "$v" ] && grep -q 'The server is up' <<<"$OUT"; }; then
+	if [ -n "$gone" ] && ! { grep -q 'What came since then is lost\|wrote in the meantime is lost' <<<"$OUT" && [[ $name != *--undo ]] && [ -n "$v" ] && grep -q 'The server is up' <<<"$OUT"; }; then
 		fail "$1: lost $(tr '\n' ' ' <<<"$gone")" "$OUT"
 	fi
 	if [ -z "$v" ]; then
 		if [ -n "$2" ]; then
 			fail "$1: nothing runs" "$OUT"
-		elif [[ $name != "cut "* && $name != "failed "* ]] && ! grep -q 'neopbx\.sh \(rollback\|update\)' <<<"$OUT"; then
+		elif [[ $name != "cut "* && $name != "failed "* && $name != restart ]] && ! grep -q 'neopbx\.sh \(rollback\|update\)' <<<"$OUT"; then
 			fail "$1: it stays down, and no message says what helps" "$OUT"
 		fi
-	elif [ "$RC" != 99 ] && ! { [ "$RC" = 0 ] && [[ $name == rollback\ --* || $name == "failed rollback" ]]; }; then
+	elif [ "$RC" != 99 ] && ! { { [ "$RC" = 0 ] && [[ $name == rollback\ --* || $name == "failed rollback" ]]; } || [ "$name" = "late update" ]; }; then
 		# Only a rollback with a database that went through changes the data
 		gone=$(comm -23 <(echo "$4") <(marks "$DB"))
 		[ -z "$gone" ] || fail "$1: the server runs without $(tr '\n' ' ' <<<"$gone")" "$OUT"
 	fi
+	# --undo takes back the newest of those that a cut left
+	if [[ $name == *--undo && $RC = 0 ]]; then
+		gone=$(comm -23 <(echo "$6") <(marks "$DB"))
+		[ -z "$gone" ] || fail "$1: it took another one than that with $(tr '\n' ' ' <<<"$gone")" "$OUT"
+	fi
 	if [ -f "$K/neopbx.db" ]; then
 		from=$(copy_info from)
 		read -r have _ <"$K/neopbx.db"
-		if [ -n "$from" ] && [ "$have" -gt "$(known "$from")" ]; then
+		if [ -n "$from" ] && [ "$have" -gt "$(known "$from")" ] && ! cmp -s "$K/.version.json" "$R/model/theirs"; then
 			fail "$1: the kept database has $have migrations, $from opens $(known "$from")" "$OUT"
 		fi
 		if [ "$5" = "$(cat "$K/.version.json" 2>/dev/null)" ] && grep -q "$K/neopbx.db" "$walk/asked" 2>/dev/null; then
@@ -362,11 +397,14 @@ $named"
 try() {
 	copy "$1" "$4"
 	use "$4"
-	local ran had held kept
+	local ran had held kept newest
+	# The set-aside one with the highest number in a mark
+	newest=$(for f in "$DB".before-rollback-*; do [[ ! -f $f || $f == *.undone ]] || echo "$(marks "$f" | sed 's/.*-//' | sort -n | tail -n 1) $f"; done | sort -n | tail -n 1 | cut -d' ' -f2-)
+	[ -z "$newest" ] || newest=$(marks "$newest")
 	ran=$(said runs) had=$(all_marks) held=$(marks "$DB") kept=$(cat "$K/.version.json" 2>/dev/null)
 	[ ! -f "$B.prev" ] || : >"$R/model/had-prev"
 	if step_is "$3"; then
-		good "${2:+$2 > }$3" "$ran" "$had" "$held" "$kept"
+		good "${2:+$2 > }$3" "$ran" "$had" "$held" "$kept" "$newest"
 		key >"$4/key"
 		echo "${2:+$2 > }$3" >"$4/way"
 	else
@@ -375,7 +413,7 @@ try() {
 }
 
 STEPS=("update" "update to the newest" "failed update" "rollback" "rollback --with-database" "rollback --undo" "failed rollback"
-	"1.0.0's rollback" "1.0.0's rollback --with-database" "1.0.0's update")
+	"late update" "1.0.0's rollback" "1.0.0's rollback --with-database" "1.0.0's update" "rc.2's rollback" "restart")
 CUT_STEPS=("update" "failed update" "rollback" "rollback --with-database" "failed rollback" "rollback --undo")
 
 # try_cuts FOLDER WAY STEP TO: the step with the power gone before each change
@@ -442,6 +480,22 @@ for ((depth = 1; depth <= steps && ${#level[@]} > 0; depth++)); do
 		level+=("$to")
 	done
 done
+# Two rollbacks cut off, one after the other: two databases lie beside
+if [ "$part" = cuts ]; then
+	two=0
+	for ((i = 6; i <= 14; i++)); do
+		from=$walk/start way="" n=0
+		for s in "update" "cut $i: rollback --with-database" "update to the newest" "cut $i: rollback --with-database" "rollback --undo"; do
+			n=$((n + 1))
+			try "$from" "$way" "$s" "$walk/two.$i.$n"
+			[ -d "$walk/two.$i.$n" ] || break
+			from=$walk/two.$i.$n way=${way:+$way > }$s
+			use "$from"
+			[ "$n" != 4 ] || [ "$(find "$D" -name 'neopbx.db.before-rollback-*' | wc -l)" -lt 2 ] || two=$((two + 1))
+		done
+	done
+	[ "$two" -gt 0 ] || { echo "FAIL $part: never two databases beside" >"$walk/failed.two"; }
+fi
 cat "$walk"/failed.* 2>/dev/null
 echo "$part: $taken steps through $states states"
 if [ "$states" -lt "${WALK_STATES:-10}" ]; then

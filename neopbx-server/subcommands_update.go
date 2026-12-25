@@ -146,6 +146,17 @@ func runUpdateInstall(ctx context.Context, cfg *config.Config, src updater.Sourc
 		}
 		want, manager = req.Version, req.Action == updater.ActionManager
 	}
+	if *unit != "" {
+		release, err := lockManager()
+		if err != nil {
+			fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+			if !manager {
+				_ = updater.WriteResult(cfg.DataDir, updater.Result{From: version(), To: want, Outcome: updater.OutcomeFailed, At: time.Now().UTC(), Error: err.Error()})
+			}
+			return exitFailed
+		}
+		defer release()
+	}
 	a := updater.Apply{Source: src, DataDir: cfg.DataDir, Database: copiedDatabase(cfg), Binary: exe, Version: version(),
 		GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
 		Logf: func(format string, v ...any) { fmt.Fprintf(stdout, format+"\n", v...) }}
