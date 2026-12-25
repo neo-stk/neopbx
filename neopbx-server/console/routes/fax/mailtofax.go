@@ -188,7 +188,8 @@ type myMailView struct {
 	// box and have an extension.
 	CanSend bool `json:"can_send"`
 	// Address is the mailbox; PersonalAddress the form the person writes
-	// to, with "<number>" where the fax number goes and their secret.
+	// to, with "<number>" where the fax number goes and, for a request that
+	// holdsMailSecret, their secret.
 	Address         string `json:"address"`
 	PersonalAddress string `json:"personal_address"`
 	NumberIn        string `json:"number_in"`
@@ -216,11 +217,12 @@ func (h *handlers) myMailAnswer(w http.ResponseWriter, r *http.Request, renew bo
 		routeutil.Internal(w, r, "mail to fax", err)
 		return
 	}
+	mine := holdsMailSecret(r)
+	if renew && (!can || !mine) {
+		routeutil.Forbidden(w, r, "fax.send")
+		return
+	}
 	if !can {
-		if renew {
-			routeutil.Forbidden(w, r, "fax.send")
-			return
-		}
 		kit.OK(w, r, v)
 		return
 	}
@@ -232,7 +234,7 @@ func (h *handlers) myMailAnswer(w http.ResponseWriter, r *http.Request, renew bo
 		kit.OK(w, r, v)
 		return
 	}
-	if m.Secrets {
+	if m.Secrets && mine {
 		err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 			var err error
 			if secret, err = h.s.MailSecret(r.Context(), tx, id, renew); err != nil || !renew {
