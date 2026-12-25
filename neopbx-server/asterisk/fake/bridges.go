@@ -27,7 +27,7 @@ func (f *Fake) CreateBridge(ctx context.Context, req asterisk.BridgeRequest) (as
 	f.recordLocked("bridge-create %s %s", req.ID, req.Type)
 	b := &bridge{Bridge: asterisk.Bridge{ID: req.ID, Type: req.Type, Name: req.Name}, proxy: req.ProxyMedia}
 	f.bridges[req.ID] = b
-	return b.snapshot(), nil
+	return b.snapshot(), f.loseAnswerLocked(ctx, op)
 }
 
 // Bridge returns a bridge.
@@ -84,7 +84,7 @@ func (f *Fake) AddToBridge(ctx context.Context, id asterisk.BridgeID, ch asteris
 	c.bridgeMute, c.bridgeDeaf = opts.Mute, opts.AbsorbDTMF
 	b.Channels = append(b.Channels, ch)
 	f.emitLocked(asterisk.ChannelEnteredBridge{At: f.at(), Bridge: b.snapshot(), Channel: c.Channel})
-	return nil
+	return f.loseAnswerLocked(ctx, op)
 }
 
 // RemoveFromBridge takes a channel out of a bridge.

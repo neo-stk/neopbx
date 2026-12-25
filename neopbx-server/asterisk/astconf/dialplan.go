@@ -1124,7 +1124,7 @@ const (
 // clock set back) counts too, as in the engine.
 func mayBeCallBack() string {
 	var is []string
-	for _, at := range []string{EmergencyAtVar, failsafeEmergencyVar, "DB(" + failsafeEmergencyKey + ")"} {
+	for _, at := range []string{EmergencyAtVar, "DB(" + EmergencyAtFamily + "/" + EmergencyAtKey + ")", failsafeEmergencyVar, "DB(" + failsafeEmergencyKey + ")"} {
 		is = append(is, fmt.Sprintf("${EPOCH} - 0${FILTER(0-9,${%s})} <= %d", at, CallBackSeconds))
 	}
 	return strings.Join(is, " | ")

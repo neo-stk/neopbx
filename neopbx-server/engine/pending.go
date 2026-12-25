@@ -77,6 +77,9 @@ func (c *Call) startPendingAnswer(req AnswerPendingRequest) (AnswerPendingState,
 	if c.ended || c.precall || c.MonitorOf() != nil {
 		return AnswerPendingState{}, ErrCallNotFound
 	}
+	if c.connecting() {
+		return AnswerPendingState{}, ErrCallNotRinging
+	}
 	if req.Kept {
 		dev, ok := c.wakeDevices[req.DeviceID]
 		switch {

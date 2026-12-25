@@ -596,6 +596,9 @@ func New(o Options) (*Service, error) {
 		// A recording a call drops is removed over the same connection.
 		ecfg.Recordings = r
 	}
+	if o.Control != nil {
+		ecfg.KeepEmergencyAt = KeepEmergencyAt(o.Control)
+	}
 	if o.Tune != nil {
 		o.Tune(&ecfg)
 	}

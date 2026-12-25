@@ -16,7 +16,7 @@ var ErrNotWaiting = errors.New("engine: the call does not wait to be answered")
 // or its caller waits in a queue or another application that holds the
 // caller without a person on the line.
 func (c *Call) waiting() bool {
-	if c.ended || c.rec.Emergency || c.precall || c.caller == nil || c.caller.Gone {
+	if c.ended || c.rec.Emergency || c.precall || c.caller == nil || c.caller.Gone || c.connecting() {
 		return false
 	}
 	return c.state == CallRinging || (c.state == CallRouting && c.app != nil)
