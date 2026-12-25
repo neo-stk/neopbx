@@ -511,7 +511,7 @@ changed number or company name is followed:
 
 | | From |
 |---|---|
-| Caller ID | The box's `fax_number`; else the entered number whose faxes arrive in the box (one that points at it, else one whose detection sends to it); else the sender's number: the entered number that leads straight to their extension, else their extension's outbound caller ID; else what the extension's calls send |
+| Caller ID | The box's `fax_number`; else the entered number whose faxes arrive in the box (one that points at it, else one whose detection sends to it); else the sender's number: the entered number that leads straight to their extension, else their extension's outbound caller ID; else what the extension's calls send. The box's own number goes before one an outbound rule sets, on a line that has it, since an answer goes to the number it sees (#2642); on any other line, and for the sender's number, the rule decides. In multi-company mode the number must be the box's company's |
 | Station ID | The box's `station_id`, else the caller ID |
 | Page header | The box's `header`, else the company's name: in multi-company mode the box's department, else the default department, in plain ASCII (marks dropped, ß as ss) and at most 50 characters |
 
