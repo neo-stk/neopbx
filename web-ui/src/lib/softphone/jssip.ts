@@ -73,12 +73,16 @@ export function pcConfig(relay = relayOnly): RTCConfiguration {
 	};
 }
 
+/** How long a connect attempt may take before connectNow() drops it. */
+const CONNECT_ATTEMPT_MS = 4000;
 /**
- * How long a connect attempt may take before connectNow() drops it. After about
- * 15 failed ones Chromium holds every new WebSocket back for one to five seconds;
- * an attempt dropped in that time starts the wait again (#3042).
+ * The same after HELD_BACK_AFTER failed ones in a row: Chromium holds every new
+ * WebSocket back for one to five seconds once about 15 to a server failed, those of
+ * the live events among them, and an attempt dropped in that time starts the wait
+ * again (#3042).
  */
-const CONNECT_ATTEMPT_MS = 8000;
+const CONNECT_ATTEMPT_HELD_MS = 8000;
+const HELD_BACK_AFTER = 8;
 
 /** JsSIP's transaction states that still wait for a final answer (Transactions.Status). */
 const TX_TRYING = 1;
@@ -533,7 +537,8 @@ class JsSIPUA implements SipUA {
 		if (this.socket.connectNow()) return;
 		const t = this.transport;
 		if (!t || t.isConnected()) return;
-		if (t.isConnecting() && Date.now() - this.attemptAt < CONNECT_ATTEMPT_MS) return;
+		const limit = this.socket.failedTries < HELD_BACK_AFTER ? CONNECT_ATTEMPT_MS : CONNECT_ATTEMPT_HELD_MS;
+		if (t.isConnecting() && Date.now() - this.attemptAt < limit) return;
 		this.reconnect();
 	}
 
