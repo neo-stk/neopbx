@@ -898,10 +898,56 @@ func readAlsoCalled(ctx context.Context, q store.Querier, calls []Call) error {
 // call with another party matching raw, number or otherExtensionID since
 // the given time.
 func RecentCallWith(ctx context.Context, q store.Querier, extensionID, otherExtensionID, raw, number string, since time.Time) (bool, error) {
+	return recentCallWith(ctx, q, extensionID, otherExtensionID, raw, number, since, "")
+}
+
+// RecentCallBackWith reports whether such a call came in and may have been the
+// emergency service calling back: it came within the window after an emergency
+// call, or during one. Which departments an emergency call reached is known only
+// while the engine remembers it, so one of any department counts.
+func RecentCallBackWith(ctx context.Context, q store.Querier, extensionID, otherExtensionID, raw, number string, since time.Time) (bool, error) {
+	rows, err := q.Query(ctx, `SELECT started_at, ended_at FROM calls WHERE (emergency = 1 OR emergency_ms > 0) AND (ended_at IS NULL OR ended_at >= ?)`,
+		store.TimeValue(since.Add(-engine.EmergencyCallBackWindow)))
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	type window struct{ from, until httpx.Time }
+	var open []window
+	for rows.Next() {
+		var w window
+		if err := rows.Scan(&w.from, &w.until); err != nil {
+			return false, err
+		}
+		open = append(open, w)
+	}
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	for _, w := range open {
+		and, args := ` AND c.direction = 'inbound' AND c.ended_at >= ?`, []any{store.TimeValue(w.from.Time)}
+		if !w.until.IsZero() {
+			and, args = and+` AND c.started_at <= ?`, append(args, store.TimeValue(w.until.Add(engine.EmergencyCallBackWindow)))
+		}
+		if found, err := recentCallWith(ctx, q, extensionID, otherExtensionID, raw, number, since, and, args...); err != nil || found {
+			return found, err
+		}
+	}
+	return false, nil
+}
+
+func recentCallWith(ctx context.Context, q store.Querier, extensionID, otherExtensionID, raw, number string, since time.Time, and string, more ...any) (bool, error) {
 	var found bool
+	args := append([]any{store.TimeValue(since), extInt(extensionID)}, more...)
+	args = append(args,
+		extensionID, extensionID, extensionID, extensionID,
+		extensionID, raw, number, raw, number, otherExtensionID, otherExtensionID,
+		extensionID, raw, number, otherExtensionID, otherExtensionID,
+		extensionID, raw, number, otherExtensionID, otherExtensionID,
+	)
 	err := q.QueryRow(ctx, `SELECT EXISTS (
 		SELECT 1 FROM calls c
-		WHERE c.ended_at IS NOT NULL AND c.ended_at >= ?`+sinceHeld+`
+		WHERE c.ended_at IS NOT NULL AND c.ended_at >= ?`+sinceHeld+and+`
 		AND (
 			c.from_extension_id = ? OR c.to_extension_id = ? OR c.answered_extension_id = ?
 			OR EXISTS (SELECT 1 FROM call_legs l WHERE l.call_id = c.id AND l.extension_id = ?)
@@ -919,13 +965,7 @@ func RecentCallWith(ctx context.Context, q store.Querier, extensionID, otherExte
 				AND (l2.number IN (?, ?) OR (? <> '' AND l2.extension_id = ?))
 			)
 		)
-	)`,
-		store.TimeValue(since), extInt(extensionID),
-		extensionID, extensionID, extensionID, extensionID,
-		extensionID, raw, number, raw, number, otherExtensionID, otherExtensionID,
-		extensionID, raw, number, otherExtensionID, otherExtensionID,
-		extensionID, raw, number, otherExtensionID, otherExtensionID,
-	).Scan(&found)
+	)`, args...).Scan(&found)
 	return found, err
 }
 

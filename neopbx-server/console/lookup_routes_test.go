@@ -494,3 +494,50 @@ func TestCallerLookupMatchesLiveOwnCallOnly(t *testing.T) {
 		}
 	})
 }
+
+// A caller who may be the emergency service calling back gets no name from a lookup
+// provider, only from the phonebooks on the server: a call that came in within the
+// hour after an emergency call. A call from before or later does, and so does one
+// that went out (#2852).
+func TestACallerWhoMayBeACallBackIsLookedUpOnTheServerOnly(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		main := defaultDepartment(t, owner)
+		s.addUser(owner, "ben", main, "user")
+		ben := s.login("ben", "ben-password", "192.0.2.181")
+		nd := fakeneodesk.Start("nd-token", fakeneodesk.People...)
+		defer nd.Close()
+		owner.do("POST", "/api/lookup/providers", neoDeskProvider(nd.URL)).want(t, 201, "provider")
+		const path = "/api/phonebook/lookup?number=030%2023125700"
+		source := func(when string, want any) {
+			t.Helper()
+			if look := ben.do("GET", path, nil).want(t, 200, when).data(); look["source"] != want {
+				t.Errorf("%s: %v, want source %v", when, look, want)
+			}
+		}
+		help := time.Now().Add(-3 * time.Hour)
+		if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+			return calling.WriteCalls(t.Context(), tx, []engine.CallRecord{{ID: "help", Direction: engine.DirectionEmergency, Emergency: true, DepartmentID: main,
+				To: engine.Party{Number: "112"}, StartedAt: help.Add(-time.Minute), EndedAt: help, Outcome: engine.OutcomeAnswered}})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		at := func(extension string, at time.Time) {
+			if _, err := db.Exec(t.Context(), `DELETE FROM calls WHERE id LIKE 'lookup-%'`); err != nil {
+				t.Fatal(err)
+			}
+			seedLookupCall(t, db, owner, main, "ben", extension, "+493023125700", at)
+		}
+		at("212", help.Add(-time.Hour))
+		source("before the emergency call", "provider")
+		at("212", help.Add(2*time.Hour))
+		source("two hours after it", "provider")
+		at("212", help.Add(30*time.Minute))
+		source("half an hour after it", "")
+		ben.do("POST", "/api/phonebook", map[string]any{"scope": "personal", "first_name": "Kim", "last_name": "Sommer",
+			"numbers": []map[string]any{{"kind": "work", "number": "+493023125700"}}}).want(t, 201, "entry")
+		source("with an entry of his own", "personal")
+	})
+}

@@ -19,7 +19,7 @@ func noCallerLookup(w http.ResponseWriter, r *http.Request) {
 	routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found")
 }
 
-func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension calling.Extension, otherExtID, raw, number string) bool {
+func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension calling.Extension, otherExtID, raw, number string) (found, onServer bool) {
 	ctx := r.Context()
 	current := routeutil.IDText(extension.ID)
 	id := current
@@ -27,12 +27,12 @@ func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension
 		person, err := routeutil.Person(r, h.d.Store)
 		if err != nil {
 			routeutil.Internal(w, r, "own calls", err)
-			return false
+			return false, false
 		}
 		calls, err := h.d.PBX.Calls(ctx)
 		if err != nil && !errors.Is(err, engine.ErrStopped) && !errors.Is(err, pbx.ErrOff) {
 			routeutil.Internal(w, r, "live calls", err)
-			return false
+			return false, false
 		}
 		matches := func(p engine.Party) bool {
 			return p.Number == number || p.Number == raw || p.Extension == raw || (otherExtID != "" && p.ExtensionID == otherExtID)
@@ -49,11 +49,11 @@ func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension
 				}
 			}
 			if c.From.ExtensionID == id && c.To.ExtensionID != id && matches(c.To) {
-				return true
+				return true, mayBeCallBack(c)
 			}
 			if slices.ContainsFunc(c.Parties, func(p engine.Party) bool { return p.ExtensionID == id }) &&
 				slices.ContainsFunc(c.Parties, func(p engine.Party) bool { return p.ExtensionID != id && matches(p) }) {
-				return true
+				return true, mayBeCallBack(c)
 			}
 			otherMatches := (c.From.ExtensionID != id && matches(c.From)) ||
 				(c.Direction != engine.DirectionInbound && c.To.ExtensionID != id && matches(c.To))
@@ -61,7 +61,7 @@ func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension
 				continue
 			}
 			if c.To.ExtensionID == id || (c.AnsweredBy != nil && c.AnsweredBy.ExtensionID == id) {
-				return true
+				return true, mayBeCallBack(c)
 			}
 			if len(c.Ringing) > 0 {
 				ringing := access.Scope{}
@@ -76,10 +76,10 @@ func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension
 					append([]any{id}, args...)...).Scan(&ownDevice)
 				if err != nil {
 					routeutil.Internal(w, r, "ringing devices", err)
-					return false
+					return false, false
 				}
 				if ownDevice {
-					return true
+					return true, mayBeCallBack(c)
 				}
 			}
 		}
@@ -90,13 +90,26 @@ func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension
 	if extension.AccountSince != nil && extension.AccountSince.After(from) {
 		from = *extension.AccountSince
 	}
-	found, err := calling.RecentCallWith(ctx, h.d.Store, current, otherExtID, raw, number, from)
+	var err error
+	found, err = calling.RecentCallWith(ctx, h.d.Store, current, otherExtID, raw, number, from)
 	if err != nil {
 		routeutil.Internal(w, r, "recent calls", err)
-		return false
+		return false, false
 	}
 	if !found {
 		noCallerLookup(w, r)
+		return false, false
 	}
-	return found
+	onServer, err = calling.RecentCallBackWith(ctx, h.d.Store, current, otherExtID, raw, number, from)
+	if err != nil {
+		routeutil.Internal(w, r, "recent calls", err)
+		return false, false
+	}
+	return true, onServer
+}
+
+// mayBeCallBack reports whether a live call may be the emergency service calling
+// back: no lookup provider is asked who it is (#2852).
+func mayBeCallBack(c engine.CallSnapshot) bool {
+	return c.Direction == engine.DirectionInbound && c.CallBack
 }

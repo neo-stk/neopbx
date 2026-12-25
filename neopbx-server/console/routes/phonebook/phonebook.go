@@ -480,7 +480,8 @@ func (h *handlers) lookup(w http.ResponseWriter, r *http.Request) {
 	if internal && n.Kind == calling.KindExtension {
 		otherExtID = n.OwnerID
 	}
-	if !h.hasCallWith(w, r, extension, otherExtID, raw, number) {
+	found, onServer := h.hasCallWith(w, r, extension, otherExtID, raw, number)
+	if !found {
 		return
 	}
 	// An internal number: the extension's name, when the account may see
@@ -508,7 +509,7 @@ func (h *handlers) lookup(w http.ResponseWriter, r *http.Request) {
 		return lookup.BookMatch{Source: m.Entry.Scope, EntryID: m.Entry.ID, Name: m.Entry.DisplayName, Company: m.Entry.Company, Kind: m.Kind, LastDigits: m.LastDigits}, true, nil
 	}
 	q := lookup.Query{E164: number, Departments: []int64{extension.DepartmentID}, Book: book,
-		NoProviders: r.URL.Query().Get("providers") == "off"}
+		NoProviders: onServer || r.URL.Query().Get("providers") == "off"}
 	lctx, cancel := context.WithTimeout(ctx, lookupWait)
 	defer cancel()
 	res, err := h.d.Lookup.Resolve(lctx, q)

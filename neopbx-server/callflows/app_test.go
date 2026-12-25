@@ -1195,6 +1195,30 @@ func TestTheLookupProvidersAreAskedOnlyForANumber(t *testing.T) {
 	}
 }
 
+// For the hour after an emergency call they are asked for no incoming call: it may
+// be the emergency service calling back (#2852). The phonebook still answers.
+func TestTheLookupProvidersAreNotAskedForACallBack(t *testing.T) {
+	for _, tc := range []struct{ provider, want string }{{ProvidersName, "who.not_found"}, {"phonebook", "who.found"}} {
+		d := newFlow().variable("name", "string", "").node("start", TypeStart, StartConfig{}).
+			node("who", TypeLookup, LookupConfig{Provider: tc.provider, Number: "caller.number", NameVariable: "name"}).
+			node("a", TypeDisconnect, DisconnectConfig{}).node("b", TypeDisconnect, DisconnectConfig{}).
+			edge("start", "next", "who").edge("who", "found", "a").edge("who", "not_found", "b")
+		h := newHarness(t, d.Document)
+		now := h.clk.Now()
+		if err := h.journal.Save(t.Context(), engine.CallRecord{ID: "help", Direction: engine.DirectionEmergency, Emergency: true, DepartmentID: "1",
+			TrunkID: "1", CallerIDPresented: "+493023125100", StartedAt: now.Add(-10 * time.Minute), EndedAt: now.Add(-5 * time.Minute)}); err != nil {
+			t.Fatal(err)
+		}
+		h.restart()
+		h.rt.Lookups = map[string]LookupProvider{tc.provider: anyNumber{}}
+		h.callIn()
+		if !strings.HasSuffix(h.ports(), tc.want) {
+			t.Errorf("%s: ports %s", tc.provider, h.ports())
+		}
+		h.clean()
+	}
+}
+
 // anyNumber knows every number it is asked for.
 type anyNumber struct{}
 
