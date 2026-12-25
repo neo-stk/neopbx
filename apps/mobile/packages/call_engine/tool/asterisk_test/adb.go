@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -225,20 +226,40 @@ func findUINode(xml, label string) (int, int, bool) {
 	return 0, 0, false
 }
 
+// dumpLimit ends a hung dump on the emulator, in seconds; one that works takes
+// about two in CI, and more than five on a machine under load.
+const dumpLimit = 7
+
 // dumpUI reads the screen's elements. Now and then uiautomator never returns
-// on a busy emulator, and one hung dump took a step's whole time (#1850).
+// on a busy emulator, and one hung dump took a step's whole time (#1850). The
+// emulator ends it itself: ended here only, it would go on there and keep the
+// next one from starting (#3163). An older screen is never read for this one.
 func dumpUI(ctx context.Context) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, (dumpLimit+3)*time.Second)
 	defer cancel()
-	if _, err := adbShell(ctx, "uiautomator", "dump", "/sdcard/neopbx-ui.xml"); err != nil {
-		return "", err
-	}
-	return adbShell(ctx, "cat", "/sdcard/neopbx-ui.xml")
+	const file = "/sdcard/neopbx-ui.xml"
+	return adbShell(ctx, fmt.Sprintf("rm -f %s; timeout -s KILL %d uiautomator dump %s >/dev/null && cat %s", file, dumpLimit, file, file))
 }
+
+// callScreen is the window of a ringing call over the lock screen.
+const callScreen = appPackage + "/org.neopbx.telecom.IncomingCallActivity"
+
+// onCallScreen reports whether the ringing call's window has the focus. It
+// needs no uiautomator.
+func onCallScreen(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	out, err := adbShell(ctx, "dumpsys window | grep mCurrentFocus")
+	return err == nil && strings.Contains(out, callScreen)
+}
+
+// tappedAt keeps where tapLabel found a label on the call screen in this run.
+var tappedAt sync.Map // label -> [2]int
 
 // tapLabel taps the first element on screen labelled label, waiting up to
 // the context's end for it to appear. Notifications count: the shade is
-// opened first when shade is true.
+// opened first when shade is true. When the screen cannot be read but the
+// call screen is there, it taps where it found the label there before.
 func tapLabel(ctx context.Context, label string, shade bool) error {
 	var lastErr error
 	for {
@@ -248,8 +269,17 @@ func tapLabel(ctx context.Context, label string, shade bool) error {
 		}
 		if xml, err := dumpUI(ctx); err != nil {
 			lastErr = err
+			if at, ok := tappedAt.Load(label); ok && !shade && onCallScreen(ctx) {
+				x, y := at.([2]int)[0], at.([2]int)[1]
+				adbLog("the screen cannot be read; tap %q at %d,%d, where it was before", label, x, y)
+				_, err := adbShell(ctx, "input", "tap", strconv.Itoa(x), strconv.Itoa(y))
+				return err
+			}
 		} else if x, y, ok := findUINode(xml, label); ok {
 			adbLog("tap %q at %d,%d", label, x, y)
+			if !shade && onCallScreen(ctx) {
+				tappedAt.Store(label, [2]int{x, y})
+			}
 			_, err := adbShell(ctx, "input", "tap", strconv.Itoa(x), strconv.Itoa(y))
 			return err
 		} else {
