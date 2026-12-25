@@ -152,13 +152,8 @@ func LinkAccount(ctx context.Context, db *store.DB, proof signinproof.Proof, sea
 		}
 		// Only while it signs in where the admin saw it: a sign-in may have
 		// linked it meanwhile
-		if ok, err := claim(ctx, tx, `UPDATE accounts SET identity_source = ?, identity_provider_id = ?, external_id = ?, directory_dn_key = ?,
-			directory_entry_id = ?, provider_signed_in_at = NULL, provider_sign_in_due = NULL, directory_gone_since = NULL, directory_unchecked_since = NULL,
-			directory_unchecked_late = 0, directory_disabled_at = CASE WHEN identity_source = ? THEN directory_disabled_at ELSE NULL END, updated_at = ? WHERE id = ? AND identity_source = ? AND external_id = ?`,
-			to.Source, provider, external, key, entryID, to.Source, store.TimeValue(now), id, a.IdentitySource, a.ExternalID); err != nil {
+		if err := setSource(ctx, tx, proof, a, to.Source, provider, external, key, entryID, now); err != nil {
 			return err
-		} else if !ok {
-			return ErrAccountChanged
 		}
 		var err error
 		if out.Ended, err = lifecycle.EndCredentials(ctx, tx, proof, id, now); err != nil {
@@ -188,16 +183,68 @@ func LinkAccount(ctx context.Context, db *store.DB, proof signinproof.Proof, sea
 		default:
 			action = "account.identity_unlinked"
 		}
-		switch a.IdentitySource {
-		case authn.SourceOIDC:
-			details["previous_provider_id"], details["previous_subject"] = itoa(a.IdentityProviderID), a.ExternalID
-		case authn.SourceLDAP:
-			details["previous_dn"] = a.ExternalID
-		}
+		previousDetails(details, a)
 		return auditlog.WriteForAccount(ctx, tx, actor, id, auditlog.Entry{Action: action, TargetType: "account",
 			TargetID: itoa(id), Details: endedDetails(details, out.Ended)})
 	})
 	return out, err
+}
+
+// ErrNotOwner: only an owner is let back in on the server (SignInHere).
+var ErrNotOwner = errors.New("not_an_owner")
+
+// SignInHere makes an owner of a provider or the directory sign in with a
+// password here, for root on the server when they cannot sign in there
+// (neopbx-server reset-password --sign-in-here). The caller sets the
+// password in the same transaction. The account stays the same person's, so
+// its second factor stays. Everything else that signed in to it ends: what
+// the provider's word had stopped must not work again without it. No sign-in
+// at the provider links the account again, as it has a system role
+// (Account); an owner can by hand (LinkAccount).
+func SignInHere(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.Account, actor auditlog.Actor, now time.Time) (lifecycle.Ended, error) {
+	var ended lifecycle.Ended
+	if a.SystemRole != auth.RoleOwner {
+		return ended, ErrNotOwner
+	}
+	if err := setSource(ctx, tx, proof, a, authn.SourceLocal, nil, "", "", "", now); err != nil {
+		return ended, err
+	}
+	ended, err := lifecycle.EndWaysIn(ctx, tx, proof, a.ID, now)
+	if err != nil {
+		return ended, err
+	}
+	details := map[string]any{"username": a.Username, "identity_source": authn.SourceLocal, "previous_source": a.IdentitySource, "by_hand": true}
+	previousDetails(details, a)
+	return ended, auditlog.WriteForAccount(ctx, tx, actor, a.ID, auditlog.Entry{Action: "account.identity_unlinked", TargetType: "account",
+		TargetID: itoa(a.ID), Details: endedDetails(details, ended)})
+}
+
+// setSource writes where the account signs in and clears what the source
+// before said about it. ErrAccountChanged when it signs in elsewhere since a
+// was read.
+func setSource(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.Account, source string, provider any, external, key, entryID string, now time.Time) error {
+	if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
+		return err
+	}
+	ok, err := claim(ctx, tx, `UPDATE accounts SET identity_source = ?, identity_provider_id = ?, external_id = ?, directory_dn_key = ?,
+		directory_entry_id = ?, provider_signed_in_at = NULL, provider_sign_in_due = NULL, directory_gone_since = NULL, directory_unchecked_since = NULL,
+		directory_unchecked_late = 0, directory_disabled_at = CASE WHEN identity_source = ? THEN directory_disabled_at ELSE NULL END, updated_at = ?
+		WHERE id = ? AND identity_source = ? AND external_id = ?`,
+		source, provider, external, key, entryID, source, store.TimeValue(now), a.ID, a.IdentitySource, a.ExternalID)
+	if err == nil && !ok {
+		err = ErrAccountChanged
+	}
+	return err
+}
+
+// previousDetails adds the sign-in the account had to an audit entry.
+func previousDetails(details map[string]any, a authn.Account) {
+	switch a.IdentitySource {
+	case authn.SourceOIDC:
+		details["previous_provider_id"], details["previous_subject"] = itoa(a.IdentityProviderID), a.ExternalID
+	case authn.SourceLDAP:
+		details["previous_dn"] = a.ExternalID
+	}
 }
 
 // keepLocalOwner refuses to take the last active owner who signs in with a
