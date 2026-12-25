@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Ogni fascia ha un giorno della settimana e un inizio prima della fine nel formato HH:MM, e le fasce di un giorno non si sovrappongono.",
     "scopes_invalid": "Gli scope sono parole separate da spazi.",
     "second_factor_enrolment_required": "Attiva un secondo fattore prima di continuare.",
+    "second_factor_locked": "Troppi codici errati per questo account. Usa una passkey o un codice di recupero, oppure riprova tra un'ora.",
     "second_factor_rate_limited": "Troppi codici. Attendi 5 minuti e riprova.",
     "second_factor_required": "Questo server richiede un secondo fattore di autenticazione.",
     "security_action_invalid": "L’azione è allow o block.",
@@ -10866,6 +10867,11 @@
         "lead_passkey_unnamed": "È stata aggiunta una passkey a {username}.",
         "lead_totp": "Ora un'app di autenticazione conferma gli accessi a {username}.",
         "subject": "È stato aggiunto un secondo fattore al tuo account"
+      },
+      "second_factor_locked": {
+        "lead": "Qualcuno ha inserito la password corretta di {username} e poi troppi codici errati.",
+        "subject": "Troppi codici errati per {username}",
+        "until": "Fino a {time} i codici di un'app di autenticazione non funzionano per questo account. Le passkey e i codici di recupero funzionano ancora."
       },
       "second_factor_removed": {
         "lead_admin": "Un amministratore ha rimosso l'app di autenticazione e le passkey di {username}.",

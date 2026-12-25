@@ -3,6 +3,16 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Too many wrong codes pause the authenticator app
+
+After 20 wrong codes within an hour, each after the right password, an account's codes from the authenticator app are
+refused for an hour, from every address. Passkeys and recovery codes still work, and whoever is signed in stays. The
+person, the owners and the system administrators get a mail. Somebody then knows the password: change it. If the person
+has neither a passkey nor a recovery code and cannot wait, run `neopbx-server reset-password USERNAME` on the server.
+
+The right password alone no longer resets the count of failed sign-ins: ten wrong passwords and codes together from one
+address lock the account there for 15 minutes.
+
 ## Desk phones that ask for their address again wait for you
 
 A desk phone set up over DHCP option 66 or 242, or SIP PnP, gets the address of its settings only while its provisioning

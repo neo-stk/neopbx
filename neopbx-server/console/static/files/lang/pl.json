@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Każdy przedział ma dzień tygodnia i początek przed końcem w formacie HH:MM, a przedziały jednego dnia się nie nakładają.",
     "scopes_invalid": "Zakresy to słowa oddzielone spacjami.",
     "second_factor_enrolment_required": "Włącz drugi składnik, zanim przejdziesz dalej.",
+    "second_factor_locked": "Zbyt wiele błędnych kodów dla tego konta. Użyj klucza dostępu lub kodu odzyskiwania albo spróbuj ponownie za godzinę.",
     "second_factor_rate_limited": "Za dużo kodów. Poczekaj 5 minut i spróbuj ponownie.",
     "second_factor_required": "Ten serwer wymaga drugiego składnika uwierzytelniania.",
     "security_action_invalid": "Akcja to allow albo block.",
@@ -10868,6 +10869,11 @@
         "lead_passkey_unnamed": "Do {username} dodano klucz dostępu.",
         "lead_totp": "Aplikacja uwierzytelniająca potwierdza teraz logowania na {username}.",
         "subject": "Do Twojego konta dodano drugi składnik"
+      },
+      "second_factor_locked": {
+        "lead": "Ktoś podał prawidłowe hasło konta {username}, a potem zbyt wiele błędnych kodów.",
+        "subject": "Zbyt wiele błędnych kodów dla {username}",
+        "until": "Do {time} kody z aplikacji uwierzytelniającej nie działają dla tego konta. Klucze dostępu i kody odzyskiwania nadal działają."
       },
       "second_factor_removed": {
         "lead_admin": "Administrator usunął aplikację uwierzytelniającą i klucze dostępu dla {username}.",

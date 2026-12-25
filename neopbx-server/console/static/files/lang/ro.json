@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Fiecare interval are o zi a săptămânii și un început înainte de sfârșit ca HH:MM, iar intervalele unei zile nu se suprapun.",
     "scopes_invalid": "Scope-urile sunt cuvinte separate prin spații.",
     "second_factor_enrolment_required": "Activează un al doilea factor înainte să continui.",
+    "second_factor_locked": "Prea multe coduri greșite pentru acest cont. Folosește o cheie de acces sau un cod de recuperare ori încearcă din nou peste o oră.",
     "second_factor_rate_limited": "Prea multe coduri. Așteaptă 5 minute și încearcă din nou.",
     "second_factor_required": "Pe acest server este obligatoriu un al doilea factor de autentificare.",
     "security_action_invalid": "Acțiunea este allow sau block.",
@@ -10867,6 +10868,11 @@
         "lead_passkey_unnamed": "A fost adăugată o cheie de acces la {username}.",
         "lead_totp": "O aplicație de autentificare confirmă acum conectările la {username}.",
         "subject": "Contului tău i s-a adăugat un al doilea factor"
+      },
+      "second_factor_locked": {
+        "lead": "Cineva a introdus parola corectă a contului {username} și apoi prea multe coduri greșite.",
+        "subject": "Prea multe coduri greșite pentru {username}",
+        "until": "Până la {time}, codurile dintr-o aplicație de autentificare nu funcționează pentru acest cont. Cheile de acces și codurile de recuperare funcționează în continuare."
       },
       "second_factor_removed": {
         "lead_admin": "Un administrator a eliminat aplicația de autentificare și cheile de acces pentru {username}.",

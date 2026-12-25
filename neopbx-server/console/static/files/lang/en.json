@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Each range has a weekday and a start before its end as HH:MM, and the ranges of one day do not overlap.",
     "scopes_invalid": "Scopes are words separated by spaces.",
     "second_factor_enrolment_required": "Turn on a second factor before you continue.",
+    "second_factor_locked": "Too many wrong codes for this account. Use a passkey or a recovery code, or try again in an hour.",
     "second_factor_rate_limited": "Too many codes. Wait 5 minutes and try again.",
     "second_factor_required": "A second factor is required on this server.",
     "security_action_invalid": "The action is allow or block.",
@@ -10866,6 +10867,11 @@
         "lead_passkey_unnamed": "A passkey was added to {username}.",
         "lead_totp": "An authenticator app now confirms sign-ins to {username}.",
         "subject": "A second factor was added to your account"
+      },
+      "second_factor_locked": {
+        "lead": "Somebody entered the right password of {username} and then too many wrong codes.",
+        "subject": "Too many wrong codes for {username}",
+        "until": "Until {time}, codes from an authenticator app do not work for this account. Passkeys and recovery codes still do."
       },
       "second_factor_removed": {
         "lead_admin": "An administrator removed the authenticator app and the passkeys of {username}.",

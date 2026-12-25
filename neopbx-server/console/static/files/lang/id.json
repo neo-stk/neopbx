@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Setiap rentang punya hari dan awal sebelum akhir dalam bentuk HH:MM, dan rentang dalam satu hari tidak tumpang tindih.",
     "scopes_invalid": "Scope adalah kata yang dipisahkan spasi.",
     "second_factor_enrolment_required": "Aktifkan faktor kedua sebelum melanjutkan.",
+    "second_factor_locked": "Terlalu banyak kode salah untuk akun ini. Gunakan kunci sandi atau kode pemulihan, atau coba lagi dalam satu jam.",
     "second_factor_rate_limited": "Terlalu banyak kode. Tunggu 5 menit lalu coba lagi.",
     "second_factor_required": "Server ini mewajibkan penggunaan faktor autentikasi kedua.",
     "security_action_invalid": "Tindakannya allow atau block.",
@@ -10866,6 +10867,11 @@
         "lead_passkey_unnamed": "Sebuah kunci sandi ditambahkan ke {username}.",
         "lead_totp": "Kini aplikasi autentikator mengonfirmasi setiap masuk ke {username}.",
         "subject": "Faktor kedua ditambahkan ke akun Anda"
+      },
+      "second_factor_locked": {
+        "lead": "Seseorang memasukkan kata sandi yang benar untuk {username}, lalu terlalu banyak kode salah.",
+        "subject": "Terlalu banyak kode salah untuk {username}",
+        "until": "Hingga {time}, kode dari aplikasi autentikator tidak berlaku untuk akun ini. Kunci sandi dan kode pemulihan tetap berlaku."
       },
       "second_factor_removed": {
         "lead_admin": "Seorang administrator menghapus aplikasi autentikator dan kunci sandi milik {username}.",

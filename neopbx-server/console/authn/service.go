@@ -14,7 +14,8 @@
 // An account with a second factor gets a challenge after the right
 // password: a token that, with a code from the factor or a recovery code,
 // gives the session. While the setting "second factor required" is on, an
-// account without one gets a session that may only enrol one.
+// account without one gets a session that may only enrol one. Wrong codes
+// count per account over all addresses too (CheckCode).
 //
 // # Who a request speaks for
 //
@@ -83,6 +84,11 @@ type Service struct {
 
 	// keeping is held by one change of how long something is kept at a time
 	keeping sync.Mutex
+
+	// codes is held by one check of a second-factor code at a time, and
+	// onCodesLocked hears of an account whose codes are refused (codes.go)
+	codes         sync.Mutex
+	onCodesLocked func(ctx context.Context, l CodesLocked)
 
 	mu       sync.Mutex
 	cached   Settings

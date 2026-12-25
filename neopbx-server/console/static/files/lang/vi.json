@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Mỗi khoảng có một ngày trong tuần và giờ bắt đầu trước giờ kết thúc dạng HH:MM, các khoảng trong một ngày không chồng nhau.",
     "scopes_invalid": "Scope là các từ cách nhau bằng dấu cách.",
     "second_factor_enrolment_required": "Hãy bật yếu tố thứ hai trước khi tiếp tục.",
+    "second_factor_locked": "Quá nhiều mã sai cho tài khoản này. Hãy dùng khóa truy cập hoặc mã khôi phục, hoặc thử lại sau một giờ.",
     "second_factor_rate_limited": "Quá nhiều mã. Hãy đợi 5 phút rồi thử lại.",
     "second_factor_required": "Máy chủ này yêu cầu yếu tố xác thực thứ hai.",
     "security_action_invalid": "Hành động là allow hoặc block.",
@@ -10866,6 +10867,11 @@
         "lead_passkey_unnamed": "Đã thêm một khóa truy cập vào {username}.",
         "lead_totp": "Giờ đây một ứng dụng xác thực sẽ xác nhận các lần đăng nhập vào {username}.",
         "subject": "Đã thêm yếu tố thứ hai vào tài khoản của bạn"
+      },
+      "second_factor_locked": {
+        "lead": "Ai đó đã nhập đúng mật khẩu của {username} rồi nhập quá nhiều mã sai.",
+        "subject": "Quá nhiều mã sai cho {username}",
+        "until": "Đến {time}, mã từ ứng dụng xác thực không dùng được cho tài khoản này. Khóa truy cập và mã khôi phục vẫn dùng được."
       },
       "second_factor_removed": {
         "lead_admin": "Một quản trị viên đã gỡ ứng dụng xác thực và các khóa truy cập của {username}.",
