@@ -546,6 +546,7 @@
     "discord_user_token": "Dit is het token van een Discord-account, niet van een bot. Discord staat programma's alleen bots toe.",
     "discovery_failed": "Het discovery-document of de sleutels van de provider konden niet worden gelezen. Controleer de issuer-URL.",
     "door_camera_certificate_invalid": "Voer een SHA-256-vingerafdruk in: 64 tekens, 0 tot 9 en a tot f. Het adres van de camera moet https zijn.",
+    "door_camera_certificate_rate_limited": "Je hebt in korte tijd veel certificaten opgevraagd. Wacht een paar minuten en probeer het opnieuw.",
     "door_camera_failed": "De camera stuurt geen beeld.",
     "door_camera_invalid": "Voer een http- of https-adres zonder inloggegevens in. Buiten je eigen netwerk moet het https zijn.",
     "door_camera_no_certificate": "Niets op dit adres toont een certificaat. Staat de camera aan, en kan de server hem bereiken?",

@@ -546,6 +546,7 @@
     "discord_user_token": "Ini token akun Discord, bukan token bot. Discord hanya mengizinkan program memakai bot.",
     "discovery_failed": "Dokumen discovery atau kunci penyedia tidak dapat dibaca. Periksa URL penerbit.",
     "door_camera_certificate_invalid": "Masukkan sidik jari SHA-256: 64 karakter, 0 sampai 9 dan a sampai f. Alamat kamera harus https.",
+    "door_camera_certificate_rate_limited": "Anda membaca banyak sertifikat dalam waktu singkat. Tunggu beberapa menit lalu coba lagi.",
     "door_camera_failed": "Kamera tidak mengirim gambar.",
     "door_camera_invalid": "Masukkan alamat http atau https tanpa data masuk. Di luar jaringanmu sendiri harus https.",
     "door_camera_no_certificate": "Tidak ada yang menunjukkan sertifikat di alamat ini. Apakah kamera menyala, dan dapatkah server menjangkaunya?",

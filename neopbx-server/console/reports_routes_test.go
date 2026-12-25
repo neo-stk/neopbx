@@ -668,3 +668,72 @@ func TestEveryEndedCallIsInOneHourlyReport(t *testing.T) {
 		}
 	})
 }
+
+// When the report of one recipient cannot be made, nobody gets it: the next run
+// covers its hours for all of them, and each gets each call once.
+func TestAFailedHourlyReportGoesToNobody(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, fake := mailServer(t, db)
+		// A saved schedule takes its next hour from the real clock
+		start := time.Now().UTC().Truncate(time.Hour)
+		s.clock.Add(start.Add(10 * time.Minute).Sub(s.clock.Now()))
+		owner := s.setup()
+		configureMail(t, owner, fake)
+		main := defaultDepartment(t, owner)
+		mira, noah := s.addUser(owner, "mira", main, "manager"), s.addUser(owner, "noah", main, "manager")
+		ctx := context.Background()
+		exec := func(q string, args ...any) {
+			t.Helper()
+			if _, err := db.Exec(ctx, q, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exec(`UPDATE accounts SET email = 'mira@fernhill.example', language = 'en' WHERE id = ?`, mira)
+		exec(`UPDATE accounts SET email = 'noah@fernhill.example', language = '' WHERE id = ?`, noah)
+		owner.do("POST", "/api/report-schedules", map[string]any{"name": "Calls", "report_id": "calls_by_direction", "format": "csv",
+			"frequency": "hourly", "time_zone": "UTC", "department_id": main, "recipient_ids": []string{mira, noah}}).want(t, 201, "create")
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			return calling.WriteCalls(ctx, tx, []engine.CallRecord{{ID: "one", Direction: engine.DirectionOutbound, DepartmentID: main, StartedAt: start.Add(20 * time.Minute),
+				EndedAt: start.Add(21 * time.Minute), From: engine.Party{Number: "301"}, To: engine.Party{Number: "+493023125111"}, Outcome: engine.OutcomeCancelled}})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		// Noah has no language, so the server's is asked for after Mira's report
+		// was made: there the calls cannot be read
+		breaks := true
+		now := start.Add(time.Hour + time.Minute)
+		sc := &reports.Scheduler{DB: db, Mail: s.srv.deps.Mail, I18n: s.srv.deps.I18n, Now: func() time.Time { return now }, DefaultLanguage: func() string {
+			if breaks {
+				exec(`ALTER TABLE calls RENAME TO calls_away`)
+			}
+			return "en"
+		}}
+		run := func() {
+			t.Helper()
+			if n, err := sc.RunDue(ctx); err != nil || n != 1 {
+				t.Fatalf("%d ran: %v", n, err)
+			}
+		}
+		run()
+		exec(`ALTER TABLE calls_away RENAME TO calls`)
+		var status string
+		var mails int
+		if err := db.QueryRow(ctx, `SELECT status, recipient_count FROM report_runs ORDER BY id DESC LIMIT 1`).Scan(&status, &mails); err != nil || status != reports.RunFailed || mails != 0 {
+			t.Fatalf("the run is %s with %d mails: %v", status, mails, err)
+		}
+		breaks, now = false, start.Add(2*time.Hour+time.Minute)
+		run()
+		s.deliver()
+		got := map[string]int{}
+		for _, m := range fake.Wait(t, 2, 10*time.Second) {
+			for _, who := range []string{"mira", "noah"} {
+				if strings.Contains(m.Data, "To: "+who) || strings.Contains(m.Data, "<"+who+"@fernhill.example>") {
+					got[who] += strings.Count(csvOfMail(t, m.Data), "Outbound,1,")
+				}
+			}
+		}
+		if got["mira"] != 1 || got["noah"] != 1 {
+			t.Errorf("the call is in their reports %v times", got)
+		}
+	})
+}

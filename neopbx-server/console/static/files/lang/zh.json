@@ -546,6 +546,7 @@
     "discord_user_token": "这是 Discord 账号的令牌，不是机器人的。Discord 只允许程序使用机器人。",
     "discovery_failed": "无法读取提供商的 discovery 文档或密钥。请检查颁发者 URL。",
     "door_camera_certificate_invalid": "请输入 SHA-256 指纹：64 个字符，0 到 9 和 a 到 f。摄像头的地址必须是 https。",
+    "door_camera_certificate_rate_limited": "你在短时间内读取了很多证书。请等几分钟后再试。",
     "door_camera_failed": "摄像头没有发送图片。",
     "door_camera_invalid": "请输入不含登录信息的 http 或 https 地址。在你自己的网络之外必须使用 https。",
     "door_camera_no_certificate": "此地址没有任何设备显示证书。摄像头开着吗？服务器能连接到它吗？",

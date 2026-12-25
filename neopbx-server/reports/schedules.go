@@ -360,6 +360,9 @@ func SaveSchedule(ctx context.Context, tx *store.Tx, s Schedule, owner int64, no
 		return 0, err
 	}
 	var next, covered any
+	// The reports move covered_until on. Only a new one, one switched on and one
+	// that becomes hourly set it here
+	keep := false
 	if s.Enabled {
 		at := s.NextRun(now, s.Location(loc))
 		if s.Frequency == Hourly {
@@ -371,7 +374,7 @@ func SaveSchedule(ctx context.Context, tx *store.Tx, s Schedule, owner int64, no
 					return 0, err
 				}
 				if was.Enabled && was.Frequency == Hourly && !was.coveredUntil.IsZero() {
-					from = was.coveredUntil
+					from, keep = was.coveredUntil, true
 					if was.NextRunAt != nil && was.NextRunAt.Time.Before(at) {
 						at = was.NextRunAt.Time
 					}
@@ -401,8 +404,13 @@ func SaveSchedule(ctx context.Context, tx *store.Tx, s Schedule, owner int64, no
 			return 0, err
 		}
 	} else {
+		until := "?"
+		if keep {
+			// NULL is the hour before next_run_at, which this save may change
+			until = "COALESCE(covered_until, ?)"
+		}
 		res, err := tx.Exec(ctx, `UPDATE report_schedules SET department_id = ?, account_id = ?, name = ?, report_id = ?, params = ?, format = ?,
-			frequency = ?, hour = ?, weekday = ?, month_day = ?, time_zone = ?, enabled = ?, next_run_at = ?, covered_until = ?, updated_at = ? WHERE id = ?`,
+			frequency = ?, hour = ?, weekday = ?, month_day = ?, time_zone = ?, enabled = ?, next_run_at = ?, covered_until = `+until+`, updated_at = ? WHERE id = ?`,
 			s.DepartmentID, owner, s.Name, s.ReportID, string(params), s.Format, s.Frequency, s.Hour, s.Weekday, s.MonthDay, s.TimeZone,
 			boolInt(s.Enabled), next, covered, ts, s.ID)
 		if err != nil {

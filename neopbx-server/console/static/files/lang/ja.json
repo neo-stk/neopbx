@@ -546,6 +546,7 @@
     "discord_user_token": "これはボットではなく Discord アカウントのトークンです。Discord がプログラムに許可しているのはボットだけです。",
     "discovery_failed": "プロバイダーの discovery ドキュメントまたはキーを読み込めませんでした。発行者 URL を確認してください。",
     "door_camera_certificate_invalid": "SHA-256 フィンガープリント (0 から 9 と a から f の 64 文字) を入力してください。カメラのアドレスは https である必要があります。",
+    "door_camera_certificate_rate_limited": "短い時間に多くの証明書を読み取りました。数分待ってからもう一度お試しください。",
     "door_camera_failed": "カメラから画像が届きません。",
     "door_camera_invalid": "ログイン情報を含まない http または https のアドレスを入力してください。自分のネットワークの外では https が必要です。",
     "door_camera_no_certificate": "このアドレスで証明書を示すものはありません。カメラの電源は入っていて、サーバーから接続できますか？",

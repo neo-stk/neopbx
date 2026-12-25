@@ -546,6 +546,7 @@
     "discord_user_token": "Tämä on Discord-tilin tunnus, ei botin. Discord sallii ohjelmille vain botit.",
     "discovery_failed": "Palveluntarjoajan discovery-asiakirjaa tai avaimia ei voitu lukea. Tarkista myöntäjän URL.",
     "door_camera_certificate_invalid": "Anna SHA-256-sormenjälki: 64 merkkiä, 0–9 ja a–f. Kameran osoitteen on oltava https.",
+    "door_camera_certificate_rate_limited": "Luit monta varmennetta lyhyessä ajassa. Odota muutama minuutti ja yritä uudelleen.",
     "door_camera_failed": "Kamera ei lähetä kuvaa.",
     "door_camera_invalid": "Anna http- tai https-osoite ilman kirjautumistietoja. Oman verkkosi ulkopuolella sen on oltava https.",
     "door_camera_no_certificate": "Mikään tässä osoitteessa ei näytä varmennetta. Onko kamera päällä, ja saako palvelin siihen yhteyden?",

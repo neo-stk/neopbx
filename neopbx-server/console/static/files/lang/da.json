@@ -546,6 +546,7 @@
     "discord_user_token": "Det er tokenen til en Discord-konto, ikke til en bot. Discord tillader kun programmer at bruge bots.",
     "discovery_failed": "Kunne ikke læse udbyderens konfigurationsdokument eller nøgler. Tjek udsteder-URL'en.",
     "door_camera_certificate_invalid": "Indtast et SHA-256-fingeraftryk: 64 tegn, 0 til 9 og a til f. Kameraets adresse skal være https.",
+    "door_camera_certificate_rate_limited": "Du har hentet mange certifikater på kort tid. Vent et par minutter, og prøv igen.",
     "door_camera_failed": "Kameraet sender intet billede.",
     "door_camera_invalid": "Indtast en http- eller https-adresse uden login. Uden for dit eget netværk skal det være https.",
     "door_camera_no_certificate": "Intet på denne adresse viser et certifikat. Er kameraet tændt, og kan serveren nå det?",

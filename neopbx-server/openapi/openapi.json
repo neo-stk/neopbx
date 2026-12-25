@@ -45578,7 +45578,7 @@
           "doors"
         ],
         "summary": "Read a camera's certificate",
-        "description": "The certificate the camera at an address shows now, to compare and to save as `camera_certificate`. Nothing but the TLS handshake goes to the camera: not the address's path and no login. A browser session needs a step-up. 400 door_camera_invalid, door_camera_certificate_invalid for an address without https; 502 door_camera_no_certificate.",
+        "description": "The certificate the camera at an address shows now, to compare and to save as `camera_certificate`. Nothing but the TLS handshake goes to the camera: not the address's path and no login. A browser session needs a step-up. 400 door_camera_invalid, door_camera_certificate_invalid for an address without https; 502 door_camera_no_certificate; 429 door_camera_certificate_rate_limited after 20 in five minutes per person.",
         "security": [
           {
             "session": []

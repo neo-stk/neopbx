@@ -722,7 +722,10 @@ PushKit and Android self-managed `ConnectionService`).
   German server's extension 142 (#2692). The app asks the server first (`POST /api/emergency/check`, its
   `extension`). In every doubt the emergency number wins and the phone's dialer gets it: no answer within
   2 seconds, a server from before that answer, the number on any signed-in phone system's list, anything
-  dialled besides the digits (`142#`, `0142`, `+43 142`), and 110, 112 and 911 in every country.
+  dialled besides the digits (`142#`, `0142`, `+43 142`), and 110, 112 and 911 in every country. A number
+  that calls the police, the fire brigade, an ambulance or a rescue service in any country the app knows never
+  gives way, such as Belgium's 104 or France's 119, because a phone can be wrong about the country it is in.
+  The phone's call system gets such a call as a SIP call, and it goes on when that system refuses it.
 - **System call integration and audio**: incoming and outgoing calls report to CallKit on iOS and
   the self-managed `ConnectionService` on Android without placing SIP usernames, tokens or
   passwords in handles or logs. On iOS, CallKit owns `AVAudioSession` activation and bridges

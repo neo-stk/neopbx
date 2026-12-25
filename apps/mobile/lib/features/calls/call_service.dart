@@ -1985,7 +1985,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       final engineCallId = await slot.engine.dial(target, microphoneOptional: emergency, waitForSocket: !emergency);
       final key = _callKey(slot.system.id, engineCallId);
       final meta = _callMeta.putIfAbsent(key, () => _CallMeta(systemId: slot.system.id, engineCallId: engineCallId));
-      meta.emergency = emergency;
+      meta
+        ..emergency = emergency
+        ..extensionBeforeHelpLine = extension;
       final resolved = _resolvedParties[EmergencyNumbers.normalize(target)];
       if (resolved != null) meta.displayParty = resolved;
       final String telecomId;
@@ -2005,8 +2007,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
               handle: target,
               // An emergency call through the phone system is a SIP call
               // for the phone's call system: as tel: Android lets only the
-              // default dialer place it (P158d (2))
-              handleType: emergency ? tc.TelecomHandleType.generic : tc.TelecomHandleType.phoneNumber,
+              // default dialer place it (P158d (2)). So is an extension with
+              // the digits of a help line, which Android may count as an
+              // emergency number where the phone is (#2692)
+              handleType: emergency || extension ? tc.TelecomHandleType.generic : tc.TelecomHandleType.phoneNumber,
               displayName: resolved?.name ?? target,
               hasVideo: false,
               serverId: slot.system.id,
@@ -2504,9 +2508,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         final ref = _lookupByTelecomId(callId);
         // The phone's call system refused to list an emergency call (Android
         // lets only the dialer place one): the call goes on without it, never
-        // hung up for that (P158d (2))
-        if (ref != null && reason == tc.TelecomEndReason.failed && (_callMeta[ref.key]?.emergency ?? false)) {
-          _callMeta[ref.key]!.telecomReported = false;
+        // hung up for that (P158d (2)). Nor is one to an extension with the
+        // digits of a help line (#2692)
+        final refused = ref == null || reason != tc.TelecomEndReason.failed ? null : _callMeta[ref.key];
+        if (ref != null && refused != null && (refused.emergency || refused.extensionBeforeHelpLine)) {
+          refused.telecomReported = false;
           _keyToTelecom.remove(ref.key);
           _telecomToKey.remove(callId);
           return;
@@ -4317,6 +4323,11 @@ class _CallMeta {
   /// An emergency call: never hung up because the phone's call system
   /// refused it (P158d (2)).
   bool emergency = false;
+
+  /// An ordinary call to an extension whose digits are a help line where the
+  /// phone is (#2692): the phone's call system may take them for an emergency
+  /// number and refuse it, and the call goes on then too.
+  bool extensionBeforeHelpLine = false;
   bool telecomConnectingReported = false;
   bool endedFromTelecom = false;
   bool takenHere = false;

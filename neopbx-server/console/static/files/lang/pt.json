@@ -546,6 +546,7 @@
     "discord_user_token": "Este é o token de uma conta do Discord, não de um bot. O Discord só permite que programas usem bots.",
     "discovery_failed": "Não foi possível ler o documento de descoberta ou as chaves do fornecedor. Verifique o URL do emissor.",
     "door_camera_certificate_invalid": "Insira uma impressão digital SHA-256: 64 caracteres, de 0 a 9 e de a a f. O endereço da câmera precisa ser https.",
+    "door_camera_certificate_rate_limited": "Você leu muitos certificados em pouco tempo. Aguarde alguns minutos e tente de novo.",
     "door_camera_failed": "A câmara não envia imagem.",
     "door_camera_invalid": "Introduza um endereço http ou https sem dados de acesso. Fora da sua própria rede tem de ser https.",
     "door_camera_no_certificate": "Nada neste endereço mostra um certificado. A câmera está ligada e o servidor consegue alcançá-la?",

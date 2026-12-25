@@ -546,6 +546,7 @@
     "discord_user_token": "Acesta este tokenul unui cont Discord, nu al unui bot. Discord permite programelor doar boți.",
     "discovery_failed": "Documentul de discovery sau cheile furnizorului nu au putut fi citite. Verifică URL-ul emitentului.",
     "door_camera_certificate_invalid": "Introdu o amprentă SHA-256: 64 de caractere, de la 0 la 9 și de la a la f. Adresa camerei trebuie să fie https.",
+    "door_camera_certificate_rate_limited": "Ai citit multe certificate într-un timp scurt. Așteaptă câteva minute și încearcă din nou.",
     "door_camera_failed": "Camera nu trimite nicio imagine.",
     "door_camera_invalid": "Introdu o adresă http sau https fără date de autentificare. În afara rețelei tale trebuie să fie https.",
     "door_camera_no_certificate": "Nimic la această adresă nu arată un certificat. Este camera pornită și poate serverul să ajungă la ea?",

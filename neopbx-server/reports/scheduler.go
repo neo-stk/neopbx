@@ -238,6 +238,10 @@ func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, hours
 			mails = append(mails, m)
 		}
 	}
+	if run.Status != RunSent {
+		// Nobody gets what the next run sends again
+		mails, run.RowCount = nil, 0
+	}
 	err := s.DB.InTx(ctx, func(tx *store.Tx) error {
 		for _, m := range mails {
 			if err := s.Mail.Enqueue(ctx, tx, m); err != nil {

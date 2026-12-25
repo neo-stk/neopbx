@@ -563,6 +563,19 @@ func TestADoorCamerasLoginGoesToThePinnedCertificateOnly(t *testing.T) {
 		if a := owner.do("POST", path+"/camera-certificate", map[string]any{"camera_url": "http://192.168.7.20/snap.jpg"}); a.status != 400 {
 			t.Errorf("a certificate without TLS: %d %s", a.status, a.raw)
 		}
+		// Each one is a connection to an address somebody enters
+		for n := 1; ; n++ {
+			a := owner.do("POST", path+"/camera-certificate", take)
+			if a.status == 429 {
+				if a.code() != "door_camera_certificate_rate_limited" || n < 15 {
+					t.Errorf("refused after %d: %s", n, a.raw)
+				}
+				break
+			}
+			if n > 20 {
+				t.Fatal("no limit")
+			}
+		}
 		// Another host is another camera: neither the password nor the pin goes along
 		if d := owner.do("PUT", path, map[string]any{"camera_url": "https://192.168.7.21/snap.jpg"}).want(t, 200, "another camera").data(); d["camera_certificate"] != "" || d["has_camera_password"] != false {
 			t.Errorf("another camera: %v", d)

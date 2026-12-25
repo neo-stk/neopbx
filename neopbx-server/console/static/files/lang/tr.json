@@ -546,6 +546,7 @@
     "discord_user_token": "Bu bir botun değil, bir Discord hesabının belirteci. Discord programların yalnızca bot kullanmasına izin verir.",
     "discovery_failed": "Sağlayıcının discovery belgesi veya anahtarları okunamadı. Yayıncı URL'sini kontrol et.",
     "door_camera_certificate_invalid": "Bir SHA-256 parmak izi girin: 64 karakter, 0-9 ve a-f. Kameranın adresi https olmalıdır.",
+    "door_camera_certificate_rate_limited": "Kısa sürede çok sayıda sertifika okudunuz. Birkaç dakika bekleyip yeniden deneyin.",
     "door_camera_failed": "Kamera resim göndermiyor.",
     "door_camera_invalid": "Oturum bilgisi içermeyen bir http ya da https adresi gir. Kendi ağının dışında https olmalı.",
     "door_camera_no_certificate": "Bu adreste hiçbir şey sertifika göstermiyor. Kamera açık mı ve sunucu ona erişebiliyor mu?",

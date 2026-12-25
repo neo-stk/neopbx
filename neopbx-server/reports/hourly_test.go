@@ -150,6 +150,15 @@ func TestOneHourlyReportCoversTheHoursTheServerWasAway(t *testing.T) {
 		now = day.Add(58*time.Hour + 10*time.Minute)
 		save(func(s *reports.Schedule) { s.TimeZone = "Asia/Kolkata" })
 		look("moved to a zone half an hour off", 58*time.Hour+31*time.Minute, 58*time.Hour+30*time.Minute)
+		// One from before the column covered the hour before its next run
+		if _, err := db.Exec(ctx, `UPDATE report_schedules SET covered_until = NULL`); err != nil {
+			t.Fatal(err)
+		}
+		now = day.Add(58*time.Hour + 40*time.Minute)
+		save(func(s *reports.Schedule) { s.TimeZone = "UTC" })
+		look("one from before, moved to a full hour's zone", 59*time.Hour+time.Minute, 59*time.Hour)
+		now = day.Add(59*time.Hour + 10*time.Minute)
+		save(func(s *reports.Schedule) { s.TimeZone = "Asia/Kolkata" })
 		// Switched off and on again it begins anew
 		save(func(s *reports.Schedule) { s.Enabled = false })
 		now = day.Add(80 * time.Hour)

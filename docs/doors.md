@@ -133,7 +133,8 @@ in the address drops the password, so it is not sent there.
 
 `camera_certificate` pins the camera's certificate by its SHA-256, optional and for an `https` address only.
 `POST /api/doors/{extension_id}/camera-certificate` (**Take the one it shows now** on the page) reads the one
-an address shows now, with the TLS handshake alone, for the person to compare and save. With a pin that
+an address shows now, with the TLS handshake alone, for the person to compare and save; a person reads 20 in five
+minutes. With a pin that
 certificate is the only one: its name, its end and who signed it do not matter, and a camera with another one
 gets no request, so neither the login nor what the address holds. `camera_changed_at` says since when it shows
 another one, and the page says so too. A new host in the address drops the pin, as it drops the password.

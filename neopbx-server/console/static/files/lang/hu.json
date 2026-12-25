@@ -546,6 +546,7 @@
     "discord_user_token": "Ez egy Discord-fiók tokenje, nem egy boté. A Discord csak botokat enged programoknak.",
     "discovery_failed": "A szolgáltató discovery-dokumentumát vagy kulcsait nem sikerült beolvasni. Ellenőrizd a kibocsátó URL-jét.",
     "door_camera_certificate_invalid": "Adj meg egy SHA-256 ujjlenyomatot: 64 karakter, 0–9 és a–f. A kamera címének https-nek kell lennie.",
+    "door_camera_certificate_rate_limited": "Rövid idő alatt sok tanúsítványt kértél le. Várj néhány percet, és próbáld újra.",
     "door_camera_failed": "A kamera nem küld képet.",
     "door_camera_invalid": "Adj meg egy http vagy https címet bejelentkezési adatok nélkül. A saját hálózatodon kívül https kell.",
     "door_camera_no_certificate": "Ezen a címen semmi nem mutat tanúsítványt. Be van kapcsolva a kamera, és eléri a kiszolgáló?",

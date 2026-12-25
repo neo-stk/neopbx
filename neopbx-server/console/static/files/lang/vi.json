@@ -546,6 +546,7 @@
     "discord_user_token": "Đây là mã thông báo của một tài khoản Discord, không phải của bot. Discord chỉ cho phép chương trình dùng bot.",
     "discovery_failed": "Không đọc được tài liệu discovery hoặc khóa của nhà cung cấp. Hãy kiểm tra URL bên phát hành.",
     "door_camera_certificate_invalid": "Nhập dấu vân tay SHA-256: 64 ký tự, 0 đến 9 và a đến f. Địa chỉ camera phải là https.",
+    "door_camera_certificate_rate_limited": "Bạn đã đọc nhiều chứng chỉ trong thời gian ngắn. Hãy đợi vài phút rồi thử lại.",
     "door_camera_failed": "Camera không gửi hình ảnh.",
     "door_camera_invalid": "Nhập địa chỉ http hoặc https không kèm thông tin đăng nhập. Ngoài mạng của bạn thì phải là https.",
     "door_camera_no_certificate": "Không có gì tại địa chỉ này hiển thị chứng chỉ. Camera có đang bật không, và máy chủ có kết nối được không?",

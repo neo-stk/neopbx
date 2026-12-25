@@ -546,6 +546,7 @@
     "discord_user_token": "هذا رمز حساب Discord وليس رمز روبوت. يسمح Discord للبرامج باستخدام الروبوتات فقط.",
     "discovery_failed": "تعذّرت قراءة مستند الاكتشاف أو مفاتيح المزوّد. تحقق من عنوان URL للجهة المصدِرة.",
     "door_camera_certificate_invalid": "أدخل بصمة SHA-256: ‏64 حرفًا، من 0 إلى 9 ومن a إلى f. يجب أن يكون عنوان الكاميرا https.",
+    "door_camera_certificate_rate_limited": "قرأت شهادات كثيرة في وقت قصير. انتظر بضع دقائق ثم حاول مرة أخرى.",
     "door_camera_failed": "لا ترسل الكاميرا أي صورة.",
     "door_camera_invalid": "أدخل عنوان http أو https بلا بيانات دخول. خارج شبكتك يجب أن يكون https.",
     "door_camera_no_certificate": "لا شيء في هذا العنوان يعرض شهادة. هل الكاميرا مشغّلة، وهل يصل إليها الخادم؟",

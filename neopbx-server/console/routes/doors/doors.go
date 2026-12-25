@@ -11,11 +11,13 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/doors"
@@ -28,6 +30,13 @@ type handlers struct {
 	d *kit.Deps
 	s *doors.Store
 }
+
+// A person has the server read maxCertificates cameras' certificates in
+// certificatesIn: each one is a connection to an address they enter.
+const (
+	maxCertificates = 20
+	certificatesIn  = 5 * time.Minute
+)
 
 // Register adds the group's routes.
 func Register(d *kit.Deps, a *authn.Service) {
@@ -63,7 +72,12 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Put("/api/doors/{extension_id}", h.save, d.RequirePermission("door.edit"), a.StepUpForSessions)
 	// Connects to an address somebody enters, so it takes the same right and
 	// the password
-	d.Router.Post("/api/doors/{extension_id}/camera-certificate", h.cameraCertificate, d.RequirePermission("door.edit"), a.StepUpForSessions)
+	reads := limits.New(limits.Config{Name: "door_camera_certificate", WindowMs: certificatesIn.Milliseconds(), Max: maxCertificates, Now: a.Now,
+		KeyKind: "person", Key: func(r *http.Request) string { return idText(authn.From(r).Account.ID) },
+		MessageFor: func(r *http.Request) any {
+			return map[string]any{"success": false, "error": kit.T(r, "api_errors.door_camera_certificate_rate_limited", nil), "code": "door_camera_certificate_rate_limited"}
+		}})
+	d.Router.Post("/api/doors/{extension_id}/camera-certificate", h.cameraCertificate, d.RequirePermission("door.edit"), a.StepUpForSessions, reads.Middleware)
 	d.Router.Delete("/api/doors/{extension_id}", h.remove, d.RequirePermission("door.edit"), a.StepUpForSessions)
 	// On one's own call, for whoever the door lists
 	d.Router.Post("/api/calls/{id}/door/open", h.open, d.RequireAuth)

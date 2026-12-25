@@ -546,6 +546,7 @@
     "discord_user_token": "This is the token of a Discord account, not of a bot. Discord allows only bots to be run by programs.",
     "discovery_failed": "The provider's discovery document or keys could not be read. Check the issuer URL.",
     "door_camera_certificate_invalid": "Enter a SHA-256 fingerprint: 64 characters, 0 to 9 and a to f. The camera's address has to be https.",
+    "door_camera_certificate_rate_limited": "You read many certificates in a short time. Wait a few minutes and try again.",
     "door_camera_failed": "The camera sends no picture.",
     "door_camera_invalid": "Enter an http or https address without a login in it. Outside your own network it has to be https.",
     "door_camera_no_certificate": "Nothing at this address shows a certificate. Is the camera on, and can the server reach it?",

@@ -546,6 +546,7 @@
     "discord_user_token": "이것은 봇이 아니라 Discord 계정의 토큰입니다. Discord는 프로그램에 봇만 허용합니다.",
     "discovery_failed": "공급자의 discovery 문서나 키를 읽을 수 없습니다. 발급자 URL을 확인하세요.",
     "door_camera_certificate_invalid": "SHA-256 지문을 입력하세요. 0~9와 a~f로 된 64자입니다. 카메라 주소는 https여야 합니다.",
+    "door_camera_certificate_rate_limited": "짧은 시간에 인증서를 많이 읽었습니다. 몇 분 기다린 뒤 다시 시도하세요.",
     "door_camera_failed": "카메라가 사진을 보내지 않습니다.",
     "door_camera_invalid": "로그인 정보가 없는 http 또는 https 주소를 입력하세요. 자체 네트워크 밖에서는 https여야 합니다.",
     "door_camera_no_certificate": "이 주소에서 인증서를 표시하는 장치가 없습니다. 카메라가 켜져 있고 서버가 연결할 수 있나요?",

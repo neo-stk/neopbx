@@ -64,12 +64,20 @@ class EmergencyNumbers {
     'US': {'988'},
   };
 
-  /// Whether [number], the digits as dialled, is only a help line in
-  /// [countryIso], the country the phone is in. 110, 112 and 911 never are,
-  /// whatever a country uses them for: somebody from abroad dials them for
-  /// help.
+  /// Numbers that call out help in some country of [byCountry]: police, fire,
+  /// ambulance and rescue, and what else it lists besides its [helpLines].
+  static final Set<String> _callsOutHelp = {
+    ...universal,
+    for (final MapEntry(key: iso, value: numbers) in byCountry.entries)
+      ...numbers.difference(helpLines[iso] ?? const {}),
+  };
+
+  /// Whether [number], the digits as dialled, is a help line in [countryIso],
+  /// the country the phone is in, and calls out help in none: the phone may
+  /// be wrong about where it is (a SIM card's country in flight mode, a time
+  /// zone set by hand), and 119 is the fire brigade in Japan.
   static bool isHelpLineIn(String? countryIso, String number) =>
-      !universal.contains(number) && (helpLines[_cleanIso(countryIso)]?.contains(number) ?? false);
+      !_callsOutHelp.contains(number) && (helpLines[_cleanIso(countryIso)]?.contains(number) ?? false);
 
   /// Whether [number] is a help line in one of [serverCountries] and no
   /// emergency number in any other.

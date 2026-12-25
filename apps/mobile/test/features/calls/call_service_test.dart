@@ -1598,6 +1598,7 @@ void main() {
       await service.call('202');
       await _pumpMicrotasks();
       final ordinary = uas['fernhill']!.sessions.last;
+      expect(telecom.calls.values.last.handleType, tc.TelecomHandleType.phoneNumber);
       telecom.simulateSystemEnd(telecom.calls.keys.last, reason: tc.TelecomEndReason.failed);
       await _pumpMicrotasks();
       expect(ordinary.hungUp, isTrue);
@@ -2230,12 +2231,15 @@ void main() {
       expect(opened, ['15', '18', '115']);
     });
 
+    // The call system of the phone [phoneIn] made last
+    late tc.FakeTelecom abroadTelecom;
+
     /// A phone in [iso] with a dialer, signed in to the systems of [servers].
     Future<(MobileCallService, FakePhoneDialer, Map<String, _FakeSipUa>, List<CallNotice>)> phoneIn(
       String? iso,
       Map<String, _FakeApiCaller> servers,
     ) async {
-      final localTelecom = tc.FakeTelecom();
+      final localTelecom = abroadTelecom = tc.FakeTelecom();
       final localUas = <String, _FakeSipUa>{};
       final localNotices = <CallNotice>[];
       final localDialer = FakePhoneDialer(countryIsoValue: iso);
@@ -2381,7 +2385,16 @@ void main() {
         expect(localUas['fernhill']!.dialedTargets, called ? [dialled] : isEmpty);
         expect(localDialer.openedNumbers, called ? isEmpty : [dialled.replaceAll(RegExp(r'^0|#$'), '')]);
         if (!called) return;
-        // An ordinary call: refused without the microphone
+        // Android may count the digits as an emergency number where the phone
+        // is: a SIP call for its call system, and one it refuses goes on
+        expect(abroadTelecom.calls.values.last.handleType, tc.TelecomHandleType.generic);
+        abroadTelecom.simulateSystemEnd(abroadTelecom.calls.keys.last, reason: tc.TelecomEndReason.failed);
+        await _pumpMicrotasks();
+        expect(localUas['fernhill']!.sessions.last.hungUp, isFalse);
+        await localUas['fernhill']!.sessions.last.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        expect(phone.current?.phase, CallPhase.active);
+        // Else it is an ordinary call: refused without the microphone
         localUas['fernhill']!.sessions.last.simulateRemoteEnd();
         await _pumpMicrotasks();
         permissions.microphone = PermissionState.denied;
@@ -2421,6 +2434,32 @@ void main() {
           expect(await phone.emergencyNumberOf(n), n, reason: 'a phone in $iso');
         }
       }
+    });
+
+    // The phone may be wrong about its country, so an extension wins over no
+    // number that calls out help in any country the app knows (#2692): Belgium's
+    // help line 104 is an ambulance elsewhere.
+    test('an extension wins over these help lines only, in every country', () async {
+      final won = <String>{};
+      for (final MapEntry(key: iso, value: numbers) in EmergencyNumbers.byCountry.entries) {
+        final (phone, localDialer, localUas, _) = await phoneIn(iso, {
+          'fernhill': _FakeApiCaller()..extensions = numbers,
+        });
+        for (final n in numbers) {
+          final before = localDialer.openedNumbers.length;
+          await phone.call(n);
+          await _pumpMicrotasks();
+          if (localDialer.openedNumbers.length > before) {
+            expect(localDialer.openedNumbers.last, n, reason: iso);
+            continue;
+          }
+          expect(localUas['fernhill']!.dialedTargets.last, n, reason: iso);
+          won.add(n);
+          localUas['fernhill']!.sessions.last.simulateRemoteEnd();
+          await _pumpMicrotasks();
+        }
+      }
+      expect(won, {'141', '142', '143', '145', '147', '106', '1712', '1813', '116000', '116117', '988'});
     });
 
     // Without the server's list, an office's extensions are no emergency calls
