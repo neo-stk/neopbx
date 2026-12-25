@@ -214,6 +214,43 @@ describe('registration', () => {
 		expect(phone.snapshot()).toMatchObject({ registration: 'failed', error: 'signed_out' });
 	});
 
+	test('a sign-out during an emergency call leaves it a connection that comes back (#2598)', async () => {
+		await registered();
+		await phone.call('202');
+		await phone.call('112');
+		const ua = r.ua();
+		const [other, emergency] = [ua.sessions[0]!, ua.sessions[1]!];
+		emergency.emit('accepted');
+		emergency.emit('confirmed');
+		phone.endSession(true);
+		expect(other.did).toContain('hangup');
+		ua.ring('205');
+		expect(phone.snapshot().calls).toHaveLength(2);
+		await expect(phone.call('203')).rejects.toThrow();
+		ua.emit('disconnected', 1006);
+		expect(ua.detached).toBe(false);
+		expect(phone.snapshot().calls[1]!.state).toBe('recovering');
+		ua.up();
+		await settle();
+		expect(phone.snapshot().registration).toBe('registered');
+	});
+
+	test('a call that may be the emergency service calling back outlives the session too (#2598)', async () => {
+		await registered();
+		const back = r.ua().ring('030112');
+		const id = phone.snapshot().calls[0]!.id;
+		await phone.answer(id);
+		back.emit('accepted');
+		back.emit('confirmed');
+		expect(phone.emergencyCallUp()).toBe(false);
+		phone.setCallBack(id, true);
+		expect(phone.emergencyCallUp()).toBe(true);
+		await phone.endCalls();
+		phone.endSession();
+		expect(phone.snapshot().calls[0]!.state).toBe('active');
+		expect(back.did).not.toContain('hangup');
+	});
+
 	test('new credentials of another device wait while the server keeps this one for the call back', async () => {
 		vi.useFakeTimers();
 		await registered();

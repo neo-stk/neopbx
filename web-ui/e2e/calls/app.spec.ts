@@ -416,9 +416,11 @@ test('an emergency call outlives the sign-out: only the call with Mute and Hang 
 	await expect(only).toBeVisible();
 	await expect(page.getByRole('button')).toHaveCount(2);
 	await expect(page.getByRole('link')).toHaveCount(0);
-	await expect.poll(() => page.evaluate(async () => (await fetch('/api/auth/verify')).status)).toBe(401);
-	// Longer than several checks of the socket
-	await page.waitForTimeout(3000);
+	const signedIn = () => page.evaluate(async () => (await fetch('/api/auth/verify')).status);
+	expect(await signedIn()).toBe(200);
+	// The connection drops, as from Wi-Fi to mobile data: the call comes back
+	expect(await cutSockets(2)).toBe(1);
+	await expectCallState(page, id, 'recovering');
 	await expectCallState(page, id, 'active');
 	await browserHearsOnly(page, id, operatorTone);
 	await incoming.do('hears-only', { hz: BROWSER_TONE });
@@ -429,6 +431,38 @@ test('an emergency call outlives the sign-out: only the call with Mute and Hang 
 	await mute.click();
 	await incoming.do('hears-silence');
 	await mute.click();
+	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	await page.getByRole('button', { name: 'Hang up' }).click();
+	await incoming.do('wait-ended');
+	await expect(page).toHaveURL(/\/login/, { timeout: 20_000 });
+	expect(await signedIn()).toBe(401);
+});
+
+test('an emergency call outlives a session that ends elsewhere, and its hang-up still arrives (#2598)', async ({
+	page
+}) => {
+	await openApp(page);
+	const operator = phone('operator');
+	const operatorTone = await operator.tone();
+	const pad = page.getByRole('group', { name: 'Keys' });
+	for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.locator('.np-call-button').click();
+	const id = await newestCallId(page);
+	const incoming = await operator.waitCall();
+	await incoming.do('answer');
+	await expectCallState(page, id, 'active');
+	await signOut(page);
+	await page.evaluate(() =>
+		new BroadcastChannel('neopbx-console-session').postMessage({
+			type: 'expired',
+			code: 'session_signed_out'
+		})
+	);
+	await expect(page.getByTestId('emergency-only')).toBeVisible();
+	// Longer than several checks of the socket
+	await page.waitForTimeout(3000);
+	await expectCallState(page, id, 'active');
+	await browserHearsOnly(page, id, operatorTone);
 	await incoming.do('hears-only', { hz: BROWSER_TONE });
 	await page.getByRole('button', { name: 'Hang up' }).click();
 	await incoming.do('wait-ended');

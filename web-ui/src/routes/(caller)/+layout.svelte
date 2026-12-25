@@ -401,8 +401,9 @@
 			resetNotifications();
 			stopDesktopLists();
 			mini.hide();
-			caller.endSession();
-			clearSession();
+			caller.endSession(sessionOver.signedIn);
+			// Its requests still need the session until the call is over
+			if (!sessionOver.signedIn) clearSession();
 		});
 	});
 	// Another page of the app would end that call

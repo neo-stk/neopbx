@@ -153,7 +153,16 @@ class Caller {
 			phone.phone
 		);
 		this.ownCalls = own;
-		this.stops.push(own.subscribe((s) => (this.own = s)));
+		this.stops.push(
+			own.subscribe((s) => {
+				this.own = s;
+				// One that may be the emergency service calling back outlives the session (#2598)
+				for (const c of phone.snapshot.calls) {
+					const engine = c.state === 'ended' ? null : own.engineCallOf(c);
+					if (engine) phone.phone.setCallBack(c.id, engine.may_be_callback === true);
+				}
+			})
+		);
 		this.stops.push(phone.phone.subscribe((s) => this.follow(s)));
 		// The person's choice of this browser; no microphone is open yet
 		if (readPref(CALLER_PREF.noise) === 'off') void phone.phone.setNoiseSuppression(false);
@@ -196,10 +205,11 @@ class Caller {
 	/**
 	 * The session ended while an emergency call is up here (#2598): that
 	 * call and its softphone stay, everything else of the person goes.
+	 * signedIn: it ends on the server only after the call (sign-out.ts).
 	 */
-	endSession(): void {
+	endSession(signedIn: boolean): void {
 		for (const s of this.stops.splice(0)) s();
-		this.phone?.phone.endSession();
+		this.phone?.phone.endSession(signedIn);
 		this.ownCalls = null;
 		this.own = { calls: [], elsewhere: [], moves: {}, failed: false };
 		this.profile = null;

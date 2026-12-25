@@ -449,7 +449,21 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   final _systemsInCallChanges = StreamController<Set<String>>.broadcast();
   Stream<Set<String>> get systemsInCallChanges => _systemsInCallChanges.stream;
 
+  /// The phone systems with an emergency call of the person up here, also one that outlived its
+  /// session.
+  Set<String> _systemsInEmergency = const {};
+  final _systemsInEmergencyChanges = StreamController<Set<String>>.broadcast();
+  Stream<Set<String>> get systemsInEmergencyChanges => _systemsInEmergencyChanges.stream;
+
   void _updateSystemsInCall() {
+    final emergencies = {
+      for (final slot in _slots.values)
+        if (_emergencyUp(slot)) slot.system.id,
+    };
+    if (!setEquals(emergencies, _systemsInEmergency)) {
+      _systemsInEmergency = Set.unmodifiable(emergencies);
+      if (!_systemsInEmergencyChanges.isClosed) _systemsInEmergencyChanges.add(_systemsInEmergency);
+    }
     final now = {
       for (final slot in _slots.values)
         if (!slot.parted && _holdsSignOut(slot)) slot.system.id,
@@ -2102,7 +2116,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _clearMovedCall();
     final emergency = emergencyCall || (!extension && await _matchEmergency(target, slot: slot) != null);
     // A sign-out in the moment before the engine has the call leaves it its phone
-    if (emergency) slot.placingEmergency++;
+    if (emergency) {
+      slot.placingEmergency++;
+      _updateSystemsInCall();
+    }
     try {
       // An emergency call never waits for a socket that dropped: the person
       // is told at once (#2311)
@@ -4322,6 +4339,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     await _pendingHangupChanges.close();
     await _appDevices.close();
     await _systemsInCallChanges.close();
+    await _systemsInEmergencyChanges.close();
   }
 
   static String _callKey(String systemId, String engineCallId) => '$systemId::$engineCallId';

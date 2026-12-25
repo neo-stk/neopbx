@@ -188,6 +188,8 @@ interface Call {
 	moving: boolean;
 	/** An emergency number (#2356: told when its signalling waits). */
 	emergency: boolean;
+	/** The emergency service may be calling back, as the server says (setCallBack) */
+	callBack: boolean;
 	/** The far end took the call's REFER (202): a hang-up from there now is the transfer's (#2492). */
 	referAccepted: boolean;
 	/**
@@ -259,6 +261,9 @@ const HANDED_OVER_MS = 5_000;
 /** How long an emergency call waits for the microphone before it goes out silent (P84a) */
 export const MIC_WAIT_MS = 1_000;
 
+/** Whether a call goes on when the person's session ends (#2598). */
+const outlives = (c: Call) => c.emergency || c.callBack;
+
 export class Softphone {
 	private deps: SoftphoneDeps;
 	private ua: SipUA | null = null;
@@ -310,6 +315,8 @@ export class Softphone {
 	 * why, and whether the person asked to start again after it.
 	 */
 	private parting: { again: boolean; error: ErrorCode } | null = null;
+	/** The person signs out once the emergency call is over (endSession): nothing else happens here until then. */
+	private closing = false;
 
 	constructor(deps: SoftphoneDeps) {
 		this.deps = deps;
@@ -487,9 +494,17 @@ export class Softphone {
 		this.setRegistration('off', null);
 	}
 
-	/** Whether an emergency call the person placed here is up. */
+	/** Whether a call is up here that outlives the session: an emergency call the person placed, or one that may be the emergency service calling back. */
 	emergencyCallUp(): boolean {
-		return this.liveCalls().some((c) => c.emergency);
+		return this.liveCalls().some(outlives);
+	}
+
+	/** Notes whether a call may be the emergency service calling back: the server knows. */
+	setCallBack(id: string, on: boolean): void {
+		const c = this.calls.get(id);
+		if (!c || c.callBack === on) return;
+		c.callBack = on;
+		this.emit();
 	}
 
 	/** Stops calling after the person removed this browser's own device under Your devices. */
@@ -500,10 +515,26 @@ export class Softphone {
 	/**
 	 * The person's session ended (#2598): every call ends but an emergency
 	 * call, which keeps the socket the server leaves it, so its hang-up
-	 * still goes out.
+	 * still goes out. signedIn says that the session itself ends only after
+	 * that call, at the person's own sign-out: then a lost connection comes
+	 * back as ever.
 	 */
-	endSession(): void {
-		if (this.wanted && !this.parting) this.endFor('signed_out');
+	endSession(signedIn = false): void {
+		if (!this.wanted || this.parting) return;
+		if (signedIn && this.emergencyCallUp()) {
+			this.closing = true;
+			this.endOthers();
+			this.emit();
+		} else this.endFor('signed_out');
+	}
+
+	/** Ends every call but those that outlive the session; one that only rings here goes on ringing on the person's other devices. */
+	private endOthers() {
+		for (const c of this.liveCalls()) {
+			if (outlives(c)) continue;
+			if (c.state !== 'ringing_in') c.session.hangup();
+			this.finish(c, 'local');
+		}
 	}
 
 	/** Asks the tab that owns the web caller to let this one have it. */
@@ -525,8 +556,7 @@ export class Softphone {
 	/**
 	 * Ends the softphone for an error it does not come back from by itself.
 	 * An emergency call goes on until one of its parties ends it (#2840):
-	 * its audio does not need the socket. The other calls end now, one that
-	 * only rings here goes on ringing on the person's other devices, and the
+	 * its audio does not need the socket. The other calls end now, and the
 	 * rest ends once the emergency call is over (parted). The server keeps
 	 * such a device's socket open itself: after the end of the session the
 	 * call uses it, for every other error it is given up.
@@ -535,11 +565,7 @@ export class Softphone {
 		if (this.emergencyCallUp()) {
 			this.log('emergency_call_goes_on', { error });
 			this.parting ??= { again: false, error };
-			for (const c of this.liveCalls()) {
-				if (c.emergency) continue;
-				if (c.state !== 'ringing_in') c.session.hangup();
-				this.finish(c, 'local');
-			}
+			this.endOthers();
 			if (this.refreshTimer) clearTimeout(this.refreshTimer);
 			this.refreshTimer = null;
 			this.stopRetry();
@@ -562,6 +588,7 @@ export class Softphone {
 	/** Ends the UA and every call without leaving the wanted state. */
 	private teardown() {
 		this.parting = null;
+		this.closing = false;
 		this.generation++;
 		for (const c of [...this.calls.values()]) {
 			if (c.state !== 'ended') c.session.hangup();
@@ -1084,6 +1111,7 @@ export class Softphone {
 			quality: null,
 			moving: false,
 			emergency: false,
+			callBack: false,
 			referAccepted: false,
 			handedOverUntil: null,
 			summarySent: false
@@ -1265,7 +1293,7 @@ export class Softphone {
 	private incoming(session: SipSession) {
 		// It rings on the person's other devices; an answer here, also a
 		// refusal, would end that
-		if (this.parting) return;
+		if (this.parting || this.closing) return;
 		const c = this.add(session, 'ringing_in');
 		const take = session.takeId;
 		const until = take ? this.takes.get(take) : undefined;
@@ -1348,7 +1376,7 @@ export class Softphone {
 	async call(input: string, callerId = ''): Promise<string> {
 		const target = this.dialTargetOf(input);
 		if (!target) throw new Error('softphone: not a number');
-		if (!this.ua || this.registration !== 'registered' || this.parting) {
+		if (!this.ua || this.registration !== 'registered' || this.parting || this.closing) {
 			// No call can leave without the registration: for an emergency
 			// number the person is told to use another phone, and the web
 			// caller tries to connect again at once (#1904)
@@ -1578,7 +1606,7 @@ export class Softphone {
 	 */
 	async endCalls(maxMs = 5000): Promise<void> {
 		const ua = this.ua;
-		const calls = this.liveCalls().filter((c) => c.state !== 'ringing_in' && !c.emergency);
+		const calls = this.liveCalls().filter((c) => c.state !== 'ringing_in' && !outlives(c));
 		if (!ua || calls.length === 0) return;
 		for (const c of calls) this.hangup(c.id);
 		let timer: ReturnType<typeof setTimeout> | undefined;
