@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -77,7 +78,10 @@ var blocked = []netip.Prefix{
 var (
 	nat64         = netip.MustParsePrefix("64:ff9b::/96")
 	nat64LocalUse = netip.MustParsePrefix("64:ff9b:1::/48")
-	sixToFour     = netip.MustParsePrefix("2002::/16")
+	// The first /96 of it, where every way to read an address gives the last
+	// four bytes or nothing a gateway reaches
+	nat64Plain = netip.MustParsePrefix("64:ff9b:1::/96")
+	sixToFour  = netip.MustParsePrefix("2002::/16")
 )
 
 // Policy says where requests to one target may go.
@@ -123,41 +127,63 @@ func FormatNetworks(list []netip.Prefix) []string {
 	return out
 }
 
-// embeddedIPv4 is the IPv4 address an IPv6 address carries (mapped,
-// NAT64, 6to4), or the address itself.
-func embeddedIPv4(a netip.Addr) netip.Addr {
+// Embedded returns the IPv4 addresses an IPv6 address stands for: mapped,
+// 6to4 or NAT64. In the NAT64 range for local use the network's own prefix
+// decides where the IPv4 address sits (RFC 6052), and the server does not
+// know the prefix, so an address there has one for each possible place.
+func Embedded(a netip.Addr) []netip.Addr {
 	if a.Is4In6() {
-		return a.Unmap()
+		return []netip.Addr{a.Unmap()}
 	}
 	if !a.Is6() {
-		return a
+		return nil
 	}
+	a = a.WithZone("")
 	b := a.As16()
+	last := netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]})
 	switch {
 	case sixToFour.Contains(a):
-		return netip.AddrFrom4([4]byte{b[2], b[3], b[4], b[5]})
-	case nat64.Contains(a), nat64LocalUse.Contains(a):
-		return netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]})
+		return []netip.Addr{netip.AddrFrom4([4]byte{b[2], b[3], b[4], b[5]})}
+	case nat64.Contains(a), nat64Plain.Contains(a):
+		return []netip.Addr{last}
+	case nat64LocalUse.Contains(a):
+		out := []netip.Addr{last}
+		for _, v4 := range [][4]byte{{b[6], b[7], b[9], b[10]}, {b[7], b[9], b[10], b[11]}, {b[9], b[10], b[11], b[12]}} {
+			if v4[0] != 0 { // 0.0.0.0/8 is no host behind a gateway
+				out = append(out, netip.AddrFrom4(v4))
+			}
+		}
+		return out
 	}
-	return a
+	return nil
 }
 
 // Check refuses an address the policy does not let through.
 func (p Policy) Check(a netip.Addr) error {
 	a = a.WithZone("")
-	inner := embeddedIPv4(a)
+	all := append([]netip.Addr{a}, Embedded(a)...)
+	in := func(n netip.Prefix, list []netip.Addr) bool { return slices.ContainsFunc(list, n.Contains) }
 	for _, m := range metadata {
-		if m.Contains(a) || m.Contains(inner) {
+		if in(m, all) {
 			return &BlockedError{Address: a.String(), Reason: "cloud metadata address"}
 		}
 	}
+	// Which IPv4 address a local gateway makes of it is not known, so only
+	// the address itself counts, and only an allowed network lets it through
+	unknown := nat64LocalUse.Contains(a) && !nat64Plain.Contains(a)
+	if unknown {
+		all = all[:1]
+	}
 	for _, n := range p.Allowed {
-		if n.Contains(a) || n.Contains(inner) {
+		if in(n, all) {
 			return nil
 		}
 	}
+	if unknown {
+		return &BlockedError{Address: a.String(), Reason: "address of a local gateway"}
+	}
 	for _, b := range blocked {
-		if b.Contains(a) || b.Contains(inner) {
+		if in(b, all) {
 			return &BlockedError{Address: a.String(), Reason: "private or local address"}
 		}
 	}

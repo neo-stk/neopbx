@@ -40,7 +40,7 @@ func TestThePrinterIsFoundByItsAddressAlone(t *testing.T) {
 }
 
 func TestOnlyAddressesOfPrintersAreTaken(t *testing.T) {
-	for _, bad := range []string{"", "169.254.169.254", "ipp://169.254.169.254/latest", "0.0.0.0", "224.0.0.1", "fe80::1", "fd00:ec2::254", "100.100.100.200", "a b", "file:///etc/passwd",
+	for _, bad := range []string{"", "169.254.169.254", "ipp://169.254.169.254/latest", "0.0.0.0", "224.0.0.1", "fe80::1", "fd00:ec2::254", "100.100.100.200", "64:ff9b::a9fe:a9fe", "64:ff9b:1:a9fe:a9:fe00::", "a b", "file:///etc/passwd",
 		"ipp://user:word@printer/", "printer?x=1", "printer:70000", "-printer"} {
 		if got, err := ipp.Candidates(bad); err == nil {
 			t.Errorf("%q gives %v", bad, got)

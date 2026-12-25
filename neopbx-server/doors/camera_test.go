@@ -148,18 +148,22 @@ func TestOnlyAPictureGetsThrough(t *testing.T) {
 func TestWhereACameraMayBe(t *testing.T) {
 	s := &Store{now: time.Now, networks: func(context.Context) []string { return []string{"198.51.100.0/24"} }}
 	for ip, want := range map[string][2]bool{ // over https, over http
-		"192.168.7.20":           {true, true},
-		"10.0.0.9":               {true, true},
-		"198.51.100.4":           {true, true},
-		"203.0.113.5":            {true, false},
-		"127.0.0.1":              {false, false},
-		"::1":                    {false, false},
-		"::ffff:127.0.0.1":       {false, false},
-		"169.254.169.254":        {false, false},
-		"::ffff:169.254.169.254": {false, false},
-		"fe80::1":                {false, false},
-		"0.0.0.0":                {false, false},
-		"224.0.1.75":             {false, false},
+		"192.168.7.20":             {true, true},
+		"10.0.0.9":                 {true, true},
+		"198.51.100.4":             {true, true},
+		"203.0.113.5":              {true, false},
+		"127.0.0.1":                {false, false},
+		"::1":                      {false, false},
+		"::ffff:127.0.0.1":         {false, false},
+		"169.254.169.254":          {false, false},
+		"::ffff:169.254.169.254":   {false, false},
+		"64:ff9b::a9fe:a9fe":       {false, false},
+		"64:ff9b::7f00:1":          {false, false},
+		"64:ff9b:1:a9fe:a9:fe00::": {false, false},
+		"64:ff9b::cb00:7105":       {true, false},
+		"fe80::1":                  {false, false},
+		"0.0.0.0":                  {false, false},
+		"224.0.1.75":               {false, false},
 	} {
 		addr := netip.MustParseAddr(ip)
 		if got := s.checkAddress(context.Background(), addr, false) == nil; got != want[0] {
