@@ -642,12 +642,25 @@ func (r *Routing) EmergencyTrunks(u Extension, dev Device, number string) []Trun
 		}
 		c := TrunkChoice{TrunkID: id, Number: number, CallerIDE164: cid, For: u, E164: number, Emergency: true,
 			LastResort: r.lastResort(dept, id), OutgoingOff: r.outgoingOff(dept, id)}
-		if r.Plan != nil {
-			c.CallerID = r.Plan.Format(cid, t.CallerIDFormat)
+		if p := r.EmergencyPlan(dev.Country, dept, id); p != nil {
+			c.CallerID = p.Format(cid, t.CallerIDFormat)
 		}
 		out = append(out, c)
 	}
 	return out
+}
+
+// EmergencyPlan is the number plan the caller ID of an emergency call is written
+// with on a trunk: that of the country of the caller's place on the emergency line of
+// the department there, a line in that country, as for a help line of the country
+// (siteHelpLineDecision, #2525); the server's on every other trunk.
+func (r *Routing) EmergencyPlan(country, department, trunkID string) *numbering.Plan {
+	if r.siteCountry(Device{Country: country}) && trunkID != "" && r.DepartmentEmergency[department].TrunkID == trunkID {
+		if p, err := numbering.Get(country); err == nil {
+			return p
+		}
+	}
+	return r.Plan
 }
 
 // EmergencyOrder is the trunks an emergency call of a department tries,

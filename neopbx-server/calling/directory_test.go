@@ -1080,7 +1080,16 @@ func TestAPhoneAtASiteShowsTheSitesEmergencyCallerID(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
-		at := f.genericTrunk("Carrier AT")
+		// Austria's line takes numbers as Austria dials them at home (#2525).
+		var at int64
+		f.tx(func(tx *store.Tx) error {
+			var err error
+			at, err = f.s.CreateTrunk(f.ctx, tx, Trunk{
+				Name: "Carrier AT", TemplateID: GenericTemplate, Transport: "udp", Enabled: true, Inbound: true, Outbound: true,
+				Settings: GenericSettings{Mode: "address", Host: "192.0.2.11", Port: 5060, CallerIDMode: "pai", NumberFormat: "national"},
+			}, "")
+			return err
+		})
 		x := f.extension("201", f.main)
 		y := f.extension("202", f.main)
 		v := f.extension("301", f.sales)
@@ -1168,12 +1177,12 @@ func TestAPhoneAtASiteShowsTheSitesEmergencyCallerID(t *testing.T) {
 			if err != nil || len(d.Trunks) == 0 {
 				t.Fatalf("decide %+v %v", d, err)
 			}
-			return d.Trunks[0].CallerIDE164
+			return d.Trunks[0].CallerID
 		}
 		for name, c := range map[string]struct {
 			ext  int64
 			want string
-		}{"hamburg": {x, site}, "own": {y, "+493023125202"}, "office": {x, "+493023125000"}, "vienna": {v, vienna}} {
+		}{"hamburg": {x, site}, "own": {y, "+493023125202"}, "office": {x, "+493023125000"}, "vienna": {v, "0103125900"}} {
 			if got := shows(name); got != c.want {
 				t.Errorf("the failsafe shows %s for the %s phone, want %s", got, name, c.want)
 			}
