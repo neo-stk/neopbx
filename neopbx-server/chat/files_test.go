@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -431,6 +432,41 @@ func TestFileNamesLoseDirectionOverridesAndInvalidBytes(t *testing.T) {
 			t.Errorf("a long ending after %d letters: %v", stem, err)
 		}
 	}
+}
+
+// A long name is shortened in front of its ending, counted in the UTF-16
+// units of the apps, and a name kept before is answered the same way.
+func TestLongFileNamesKeepTheirEnding(t *testing.T) {
+	units := func(s string) int { return len(utf16.Encode([]rune(s))) }
+	fits := strings.Repeat("a", 116) + ".pdf"
+	if got := cleanName(fits); got != fits {
+		t.Errorf("a name that fits: %q", got)
+	}
+	long := []string{strings.Repeat("ä", 117) + ".pdf", strings.Repeat("📄", 100) + ".pdf"}
+	for _, in := range long {
+		got := cleanName(in)
+		if units(got) > 120 || !utf8.ValidString(got) || !strings.HasSuffix(got, ".pdf") || !strings.HasPrefix(in, strings.TrimSuffix(got, ".pdf")) {
+			t.Errorf("%q: %q with %d units", in, got, units(got))
+		}
+	}
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newWorld(t, db)
+		ada, ben := w.account("ada", w.main, "user"), w.account("ben", w.main, "user")
+		f := must(w.s.Upload(w.ctx, w.viewer(ada), act, "photo.png", pngOf(t, 4, 3)))
+		c, _, _ := w.s.Create(w.ctx, w.viewer(ada), act, CreateInput{Kind: KindDirect, AccountID: idText(ben)})
+		m := must(w.s.Send(w.ctx, w.viewer(ada), act, mustID(c.ID), SendInput{FileIDs: []string{f.ID}}))
+		w.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(w.ctx, `UPDATE chat_files SET name = ? WHERE id = ?`, strings.Repeat("📄", 100)+".png", mustID(f.ID))
+			return err
+		})
+		want := strings.Repeat("📄", 50) + ".png"
+		if files := must(filesOf(w.ctx, db, mustID(m.ID))); len(files) != 1 || files[0].Name != want {
+			t.Errorf("the message's file: %+v", files)
+		}
+		if got := must(w.s.ReadFile(w.ctx, w.viewer(ben), mustID(f.ID))); got.Name != want {
+			t.Errorf("the file: %q", got.Name)
+		}
+	})
 }
 
 // Website visitors' uploads stop while the disk of the chat's files has
