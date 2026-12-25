@@ -33,6 +33,9 @@ class _FakeVoicemailServer {
   /// GET /api/chat/people also lists a colleague of the same name, or leaves the caller out.
   bool otherJonas = false;
   bool jonasHidden = false;
+
+  /// The one search that list has an answer for; null answers every search.
+  String? peopleFoundBy;
   String? lastChatAccountId;
   bool unlocked = false;
 
@@ -348,6 +351,12 @@ class _FakeVoicemailServer {
     }
 
     if (r.method == 'GET' && path == '/api/chat/people') {
+      if (peopleFoundBy != null && r.uri.queryParameters['search'] != peopleFoundBy) {
+        return _json(r, 200, {
+          'success': true,
+          'data': {'items': const <Object>[], 'total': 0, 'limit': 25, 'offset': 0},
+        });
+      }
       return _json(r, 200, {
         'success': true,
         'data': {
@@ -600,6 +609,21 @@ void main() {
   test("a colleague's chat opens for the account behind the caller's extension only", () async {
     final message = (await repo.listMessages('box-200', filter: VoicemailFilter.newOnly)).items.single;
     fake.otherJonas = true;
+    expect(await repo.openColleagueChat(message), 'conv-jonas');
+    expect(fake.lastChatAccountId, 'acc-201');
+
+    fake
+      ..jonasHidden = true
+      ..lastChatAccountId = null;
+    expect(await repo.openColleagueChat(message), isNull);
+    expect(fake.lastChatAccountId, isNull);
+  });
+
+  test('a colleague with a new number is found by name, a namesake is not taken for them', () async {
+    final message = (await repo.listMessages('box-200', filter: VoicemailFilter.newOnly)).items.single;
+    fake
+      ..otherJonas = true
+      ..peopleFoundBy = message.callerName;
     expect(await repo.openColleagueChat(message), 'conv-jonas');
     expect(fake.lastChatAccountId, 'acc-201');
 

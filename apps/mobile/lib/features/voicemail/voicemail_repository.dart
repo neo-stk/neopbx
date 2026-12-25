@@ -196,12 +196,11 @@ class ServerVoicemailRepository implements VoicemailRepository {
   @override
   Future<String?> openColleagueChat(VoicemailEntry message) async {
     if (!message.isColleague) return null;
-    final number = message.callerNumber.trim();
-    final account = await colleagueAccountId(
-      _api,
-      extensionId: message.callerExtensionId!,
-      search: number.isNotEmpty ? number : message.callerName.trim(),
-    );
+    final extensionId = message.callerExtensionId!;
+    // A colleague who has another number by now is still found by name
+    final account =
+        await colleagueAccountId(_api, extensionId: extensionId, search: message.callerNumber.trim()) ??
+        await colleagueAccountId(_api, extensionId: extensionId, search: message.callerName.trim());
     if (account == null) return null;
     final conv = await _api.createChatConversation(
       body: api.CreateChatConversationBody(kind: 'direct', accountId: account),
