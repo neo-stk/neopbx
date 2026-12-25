@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
 )
 
 // Principal is who a request speaks for.
@@ -598,6 +599,7 @@ func (s *Service) StartSession(w http.ResponseWriter, r *http.Request, a Account
 		return session.Session{}, err
 	}
 	session.SetCookie(w, token, sess, kit.Secure(r))
+	s.metrics.Login(metrics.LoginSuccess)
 	now := s.now()
 	_, _ = s.db.Exec(r.Context(), `UPDATE accounts SET last_sign_in_at = ?, last_sign_in_ip = ? WHERE id = ?`,
 		storeTime(now), kit.ClientIP(r), a.ID)

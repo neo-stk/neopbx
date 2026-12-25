@@ -131,7 +131,17 @@ func (s *Service) sendWaiting(ctx context.Context) {
 			providers[w.department] = serve
 		}
 		p, ok := serve[w.provider]
-		send := ok && p.LogCalls && p.Mapping.Journal != nil && !calling.IsHelpLine(ctx, s.db, w.number)
+		send := ok && p.LogCalls && p.Mapping.Journal != nil
+		if send {
+			help, err := calling.CheckHelpLine(ctx, s.db, w.number)
+			if err != nil {
+				if ctx.Err() == nil {
+					s.log.Warn("lookup: a call that waits for its mood score", "call", w.call, "err", err)
+				}
+				return
+			}
+			send = !help
+		}
 		vars := Vars{}
 		if send {
 			if err := json.Unmarshal([]byte(w.vars), &vars); err != nil {

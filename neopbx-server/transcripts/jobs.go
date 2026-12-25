@@ -187,22 +187,8 @@ func (s *Service) AskSummary(ctx context.Context, source, id, department string)
 	if !s.Settings().SummarizesDepartment(department) {
 		return false, ErrDepartment
 	}
-	if source == SourceRecording {
-		// A transcript from an older version stays, and goes nowhere
-		row, err := recording.Get(ctx, s.o.Store, id)
-		if err != nil {
-			return false, err
-		}
-		if _, err := s.allowed(ctx, s.o.Store, row); errors.Is(err, ErrProtectedCall) || errors.Is(err, ErrObjected) ||
-			errors.Is(err, ErrCallUnknown) {
-			return false, err
-		}
-	}
-	if source == SourceVoicemail {
-		n, _ := strconv.ParseInt(id, 10, 64)
-		if _, err := s.messageAllowed(ctx, s.o.Store, n); err != nil && !errors.Is(err, ErrBoxOff) {
-			return false, err
-		}
+	if err := s.summaryAllowed(ctx, source, id); err != nil {
+		return false, err
 	}
 	result, err := s.Result(ctx, source, id)
 	if err != nil {
@@ -212,6 +198,47 @@ func (s *Service) AskSummary(ctx context.Context, source, id, department string)
 		return false, ErrNoTranscript
 	}
 	return s.addSummary(ctx, source, id)
+}
+
+// summaryAllowed says why a message or a recording gets no summary as
+// things are now, nil when it may have one: its department gets summaries,
+// and its call is known and none that is protected or was objected to. A
+// transcript from an older version of such a call stays, and goes nowhere.
+// Transcripts switched off since keep nobody from a summary of one that is
+// there, and neither does a call that goes on.
+func (s *Service) summaryAllowed(ctx context.Context, source, id string) error {
+	department := ""
+	switch source {
+	case SourceVoicemail:
+		n, _ := strconv.ParseInt(id, 10, 64)
+		m, err := voicemail.GetMessage(ctx, s.o.Store, n)
+		if err != nil {
+			return err
+		}
+		b, err := voicemail.GetBox(ctx, s.o.Store, m.BoxID)
+		if err != nil {
+			return err
+		}
+		if _, err := s.voicemailAllowed(ctx, s.o.Store, m, b); err != nil && !errors.Is(err, ErrBoxOff) {
+			return err
+		}
+		department = strconv.FormatInt(b.DepartmentID, 10)
+	case SourceRecording:
+		row, err := recording.Get(ctx, s.o.Store, id)
+		if err != nil {
+			return err
+		}
+		if _, err := s.allowed(ctx, s.o.Store, row); err != nil && !errors.Is(err, ErrSwitchedOff) && !errors.Is(err, errCallGoesOn) {
+			return err
+		}
+		department = row.DepartmentID
+	default:
+		return errors.New("transcripts: unknown source")
+	}
+	if !s.Settings().SummarizesDepartment(department) {
+		return ErrDepartment
+	}
+	return nil
 }
 
 func (s *Service) queueSummary(ctx context.Context, source, id string) error {
@@ -521,6 +548,23 @@ func (s *Service) summarize(ctx context.Context, j *job) (string, error) {
 		_ = setSummary(ctx, s.o.Store, j.Source, j.SourceID, SummaryFailed, "", engine, "", errReason(err), s.o.Now())
 		return engine, err
 	}
+	// Refused since it was queued: no summary
+	may := func(engine string) (ok bool, _ string, _ error) {
+		err := s.summaryAllowed(ctx, j.Source, j.SourceID)
+		switch {
+		case err == nil:
+			return true, engine, nil
+		case refuses(err), errors.Is(err, ErrDepartment):
+			return false, engine, setSummary(ctx, s.o.Store, j.Source, j.SourceID, SummaryNone, "", "", "", "", s.o.Now())
+		case errors.Is(err, recording.ErrRecordingNotFound), errors.Is(err, voicemail.ErrMessageNotFound):
+			return false, engine, ErrGone
+		}
+		engine, err = fail(engine, err)
+		return false, engine, err
+	}
+	if ok, engine, err := may(""); !ok {
+		return engine, err
+	}
 	text, encrypted, err := s.sourceText(ctx, j.Source, j.SourceID)
 	if errors.Is(err, recording.ErrDecrypt) {
 		return fail("", err)
@@ -547,6 +591,10 @@ func (s *Service) summarize(ctx context.Context, j *job) (string, error) {
 	out, err := eng.Text.Generate(ctx, speech.GenerateRequest{System: prompt, Input: what + text, MaxTokens: 800})
 	if err != nil {
 		return fail(eng.Name, err)
+	}
+	// The engine may have taken a while: ask again
+	if ok, engine, err := may(eng.Name); !ok {
+		return engine, err
 	}
 	if r := []rune(out); len(r) > MaxSummary {
 		out = string(r[:MaxSummary])

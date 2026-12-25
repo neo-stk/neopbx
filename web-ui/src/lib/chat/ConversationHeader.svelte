@@ -39,7 +39,8 @@
 		/** Shows a back button (narrow screens, where the list and thread take turns) */
 		back?: () => void;
 		onchange: (c: ChatConversation) => void;
-		ongone: () => void;
+		/** The reader no longer has this conversation: declined, left or deleted */
+		ongone: (id: string) => void;
 		onmembers: () => void;
 		ontransfer: () => void;
 		/** The server archives the chats of colleagues with each other */
@@ -76,12 +77,13 @@
 
 	/** Hands a chat the queue offers on to the next agent; it leaves this list */
 	async function decline() {
+		const id = c.id;
 		busy = true;
 		try {
-			const out = await declineConversation(c.id);
+			const out = await declineConversation(id);
 			toast.success(t('chat.declined'));
 			if (out.can.write) onchange(out);
-			else ongone();
+			else ongone(id);
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('chat.action_failed'));
 		} finally {
@@ -89,18 +91,24 @@
 		}
 	}
 
+	// A dialog acts on the conversation it was opened for, also when another
+	// one is open by the time it is answered.
+
 	async function rename() {
+		const id = c.id;
+		const old = c.title;
 		const title = await prompt({
 			title: t('chat.rename_title'),
 			label: t('chat.group_title'),
 			value: c.title,
 			confirmLabel: t('chat.rename')
 		});
-		if (title === null || title.trim() === '' || title === c.title) return;
-		await run(() => updateConversation(c.id, { title }), t('chat.renamed'));
+		if (title === null || title.trim() === '' || title === old) return;
+		await run(() => updateConversation(id, { title }), t('chat.renamed'));
 	}
 
 	async function close() {
+		const id = c.id;
 		const to = await prompt({
 			title: t('chat.close_title', { title: conversationTitle(c) }),
 			message: t('chat.close_text'),
@@ -113,7 +121,7 @@
 		});
 		if (to === null) return;
 		await run(async () => {
-			const out = await closeConversation(c.id, to.trim() || undefined);
+			const out = await closeConversation(id, to.trim() || undefined);
 			if (out.transcript_queued) toast.info(t('chat.transcript_queued', { address: to.trim() }));
 			const { transcript_queued: _queued, ...rest } = out;
 			return rest;
@@ -121,6 +129,7 @@
 	}
 
 	async function leave() {
+		const id = c.id;
 		const ok = await confirm({
 			title: t('chat.leave_title', { title: c.title }),
 			message: t('chat.leave_text'),
@@ -130,9 +139,9 @@
 		if (!ok) return;
 		busy = true;
 		try {
-			await removeMember(c.id, me);
+			await removeMember(id, me);
 			toast.success(t('chat.left'));
-			ongone();
+			ongone(id);
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('chat.action_failed'));
 		} finally {
@@ -141,6 +150,7 @@
 	}
 
 	async function remove() {
+		const id = c.id;
 		const ok = await confirm({
 			title: t('chat.delete_title', { title: c.title }),
 			message: t('chat.delete_text'),
@@ -150,9 +160,9 @@
 		if (!ok) return;
 		busy = true;
 		try {
-			await deleteConversation(c.id);
+			await deleteConversation(id);
 			toast.success(t('chat.deleted'));
-			ongone();
+			ongone(id);
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('chat.action_failed'));
 		} finally {

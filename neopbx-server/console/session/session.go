@@ -33,6 +33,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 )
 
 // CookieName is the session cookie.
@@ -160,9 +161,7 @@ func (s *Store) Create(ctx context.Context, accountID int64, remember, mustEnrol
 	} else {
 		expires = store.TimeValue(now.Add(100 * 365 * 24 * time.Hour))
 	}
-	if len(userAgent) > 400 {
-		userAgent = userAgent[:400]
-	}
+	userAgent = cleantext.Cut(userAgent, 400)
 	var sess Session
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
 		id, err := tx.Insert(ctx, `INSERT INTO sessions (token_hash, account_id, created_at, last_seen_at, expires_at, remember, ip, user_agent, must_enrol)

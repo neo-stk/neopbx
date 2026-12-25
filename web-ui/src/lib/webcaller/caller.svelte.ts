@@ -283,7 +283,7 @@ class Caller {
 
 	private async loadSMS(): Promise<void> {
 		try {
-			this.hasSMS = (await listSMSNumbers()).items.some((n) => n.enabled);
+			this.hasSMS = (await listSMSNumbers()).some((n) => n.enabled);
 		} catch {
 			this.hasSMS = false;
 		}

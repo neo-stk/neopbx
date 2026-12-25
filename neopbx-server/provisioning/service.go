@@ -517,7 +517,7 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 		NTPServers:    firstNonEmpty(ps.NTPServers, set.NTPServers),
 		Language:      firstString(ps.Language, dev.Language, set.Language),
 		Country:       firstString(ps.Country, dev.Country, set.Country),
-		AdminPassword: ph.AdminPassword,
+		AdminPassword: ph.AdminPasswordOn(m),
 		Keys:          ph.Keys,
 		Network:       Network{VLANID: ps.VLANID, VLANPriority: ps.VLANPriority, LLDP: true},
 		ResyncMinutes: set.ResyncMinutes,
@@ -859,8 +859,20 @@ func (s *Service) CheckPhone(ph Phone) error {
 	return nil
 }
 
-// NewAdminPassword makes a phone's admin password: 20 letters and digits,
-// which every vendor takes in its configuration file.
+// AdminPasswordOn is the phone's admin password as a phone of the model
+// takes it: Mitel's phones and Snom's C520 and C620 take up to 15
+// characters, so theirs is the start of the saved one.
+func (p Phone) AdminPasswordOn(m *Model) string {
+	const short = 15
+	if m != nil && (m.VendorID == "mitel" || snomVtech(m)) && len(p.AdminPassword) > short {
+		return p.AdminPassword[:short]
+	}
+	return p.AdminPassword
+}
+
+// NewAdminPassword makes a phone's admin password: 20 letters and digits.
+// The file and the console show what the phone takes of it
+// (Phone.AdminPasswordOn).
 func NewAdminPassword() (string, error) {
 	const alphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 	// Bytes at or above the last whole multiple of the alphabet are

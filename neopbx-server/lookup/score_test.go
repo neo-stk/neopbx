@@ -160,6 +160,18 @@ func TestAWaitForAScoreEnds(t *testing.T) {
 		t.Fatal("it is logged before the wait is over")
 	}
 	f.now = f.now.Add(2 * time.Second)
+	// It keeps waiting while nobody can tell a help line
+	for _, name := range [][2]string{{"sites", "sites_away"}, {"sites_away", "sites"}} {
+		if _, err := f.db.Exec(t.Context(), "ALTER TABLE "+name[0]+" RENAME TO "+name[1]); err != nil {
+			t.Fatal(err)
+		}
+		if name[1] == "sites_away" {
+			f.s.sendWaiting(t.Context())
+			if queued() != 0 {
+				t.Fatal("it is logged without the check")
+			}
+		}
+	}
 	f.s.sendWaiting(t.Context())
 	if queued() != 1 {
 		t.Fatalf("%d calls logged after the wait", queued())

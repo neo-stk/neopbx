@@ -293,7 +293,7 @@ func New(o Options) (*Server, error) {
 	var auth *authn.Service
 	if o.Store != nil {
 		var err error
-		if auth, err = authn.New(authn.Options{Store: o.Store, Config: cfg, Secret: o.Secret, Now: o.Now}); err != nil {
+		if auth, err = authn.New(authn.Options{Store: o.Store, Config: cfg, Secret: o.Secret, Now: o.Now, Metrics: o.Metrics.Auth()}); err != nil {
 			return nil, err
 		}
 		if o.Seams.empty() {

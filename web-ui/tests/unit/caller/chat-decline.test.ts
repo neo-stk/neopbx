@@ -12,6 +12,7 @@ import { ui } from '../../../src/lib/caller/ui.svelte.ts';
 import type { ChatConversation } from '../../../src/lib/api/chat.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { conv } from '../chat/fixtures.ts';
+import { page } from '../chat/page.svelte.ts';
 
 const api = vi.hoisted(() => ({
 	declineConversation: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock('#lib/api/chat.ts', async (importOriginal) => ({
 }));
 const nav = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto: nav.goto }));
+vi.mock('$app/state', () => import('../chat/page.svelte.ts'));
 
 type Strings = Parameters<typeof setStrings>[2];
 
@@ -44,6 +46,7 @@ function waiting(offered: boolean): ChatConversation {
 }
 
 function open(c: ChatConversation) {
+	page.url = new URL(`http://localhost/phone/chat?c=${c.id}`);
 	const s = callerChat.state;
 	s.conversations = [c];
 	s.selectedId = c.id;

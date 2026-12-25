@@ -2,6 +2,7 @@ package calling
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -217,8 +218,8 @@ func AuditNumber(ctx context.Context, q store.Querier, details map[string]any, n
 // outside the call log about a call asks this first.
 func HelpLineCall(ctx context.Context, q store.Querier, callID string, numbers ...string) (bool, error) {
 	for _, n := range numbers {
-		if IsHelpLine(ctx, q, n) {
-			return true, nil
+		if help, err := CheckHelpLine(ctx, q, n); err != nil || help {
+			return help, err
 		}
 	}
 	var n int
@@ -231,25 +232,35 @@ func HelpLineCall(ctx context.Context, q store.Querier, callID string, numbers .
 // without knowing where the phone is (an audit entry, a forwarding
 // target, a fax) asks it, so a help line of any country in use counts.
 func IsHelpLine(ctx context.Context, q store.Querier, number string) bool {
+	help, _ := CheckHelpLine(ctx, q, number)
+	return help
+}
+
+// CheckHelpLine is IsHelpLine for what must not go on when the countries
+// cannot be read: that is an error, unless a plan that was read has number.
+func CheckHelpLine(ctx context.Context, q store.Querier, number string) (bool, error) {
 	return anyPlan(ctx, q, func(p *numbering.Plan) bool { _, help := p.HelpLine(number); return help })
 }
 
-// IsEmergencyNumber reports whether number, in any form, is an emergency
-// number of the server's country or of a site's own.
-func IsEmergencyNumber(ctx context.Context, q store.Querier, number string) bool {
+// CheckEmergencyNumber reports whether number, in any form, is an emergency
+// number of the server's country or of a site's own, with an error as
+// CheckHelpLine.
+func CheckEmergencyNumber(ctx context.Context, q store.Querier, number string) (bool, error) {
 	return anyPlan(ctx, q, func(p *numbering.Plan) bool { _, emergency := p.Emergency(number); return emergency })
 }
 
-// anyPlan asks the number plans of the countries in use.
-func anyPlan(ctx context.Context, q store.Querier, is func(*numbering.Plan) bool) bool {
-	countries, _ := SiteCountries(ctx, q)
-	if plan, err := Plan(ctx, q); err == nil && plan != nil {
+// anyPlan asks the number plans of the countries in use: those it could
+// read, and the error when none of them says yes.
+func anyPlan(ctx context.Context, q store.Querier, is func(*numbering.Plan) bool) (bool, error) {
+	countries, siteErr := SiteCountries(ctx, q)
+	plan, err := Plan(ctx, q)
+	if err == nil && plan != nil {
 		countries = append([]string{plan.Country}, countries...)
 	}
 	for _, c := range countries {
 		if p, err := numbering.Get(c); err == nil && is(p) {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, errors.Join(siteErr, err)
 }

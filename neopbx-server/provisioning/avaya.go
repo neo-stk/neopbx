@@ -174,7 +174,7 @@ func avayaView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...an
 		}
 	}
 	if p.AdminPassword != "" {
-		if avayaAdminPassword.MatchString(p.AdminPassword) {
+		if p.AdminPassword == redactedPassword || avayaAdminPassword.MatchString(p.AdminPassword) {
 			d.AdminPassword = p.AdminPassword
 		} else {
 			warn("Avaya takes an admin password of 6 to 31 letters and digits; the phone keeps its own")

@@ -179,8 +179,8 @@ func (s *Store) Redeem(ctx context.Context, secret, purpose string, in SignIn, c
 		}
 		return nil
 	})
-	if err == nil && evicted {
-		s.notifyRevoked()
+	if err == nil {
+		s.created(evicted)
 	}
 	return pair, savedName, err
 }

@@ -44,6 +44,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
 )
 
 // Options are what New needs.
@@ -54,6 +55,8 @@ type Options struct {
 	Secret string
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
+	// Metrics counts the sign-ins; nil is fine.
+	Metrics *metrics.AuthMetrics
 }
 
 // Service is the sign-in part.
@@ -66,6 +69,7 @@ type Service struct {
 	apps     *appsession.Store
 	sealer   *auth.Sealer
 	factors  map[string]Factor
+	metrics  *metrics.AuthMetrics
 	// directory checks the passwords of directory accounts, nil when no
 	// directory is plugged in
 	directory Directory
@@ -130,7 +134,9 @@ func New(o Options) (*Service, error) {
 		tokens:   admintoken.NewStore(o.Store, now),
 		apps:     appsession.New(o.Store, now),
 		sealer:   sealer,
+		metrics:  o.Metrics,
 	}
+	s.apps.SetOnSignIn(func() { s.metrics.Login(metrics.LoginSuccess) })
 	s.factors = map[string]Factor{auth.MethodTOTP: totpFactor{s: s}}
 	return s, nil
 }

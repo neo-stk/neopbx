@@ -61,6 +61,7 @@
 	} from '#lib/api/users.ts';
 	import { getBox, listBoxes, updateBox, type Box } from '#lib/api/voicemail.ts';
 	import { removePersonFax, setPersonFax, type DIDFax, type PersonFax } from '#lib/api/fax.ts';
+	import { allItems } from '#lib/api/pages.ts';
 	import ExtensionSheet from '#lib/extensions/ExtensionSheet.svelte';
 	import FaxSwitch from '#lib/fax/FaxSwitch.svelte';
 	import { directNumbers, personTakesFaxes } from '#lib/fax/listen.ts';
@@ -250,13 +251,13 @@
 					() => (dids = [])
 				);
 			// The targets a rule may name, as the status page offers them
-			listStatuses({ limit: 500, offset: 0 }).then(
-				(p) => (extensions = p.items.map((x) => ({ id: x.extension_id, number: x.number, name: x.name }))),
+			allItems((limit, offset) => listStatuses({ limit, offset })).then(
+				(list) => (extensions = list.map((x) => ({ id: x.extension_id, number: x.number, name: x.name }))),
 				() => (extensions = [])
 			);
 			if (can('voicemail.view'))
-				listBoxes({ limit: 500, offset: 0 }).then(
-					(p) => (boxes = p.items.map((b) => ({ id: b.id, number: b.number, name: b.name }))),
+				allItems((limit, offset) => listBoxes({ limit, offset })).then(
+					(list) => (boxes = list.map((b) => ({ id: b.id, number: b.number, name: b.name }))),
 					() => (boxes = [])
 				);
 		});

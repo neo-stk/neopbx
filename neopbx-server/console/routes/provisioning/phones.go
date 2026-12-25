@@ -1,6 +1,7 @@
 package provisioning
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
@@ -841,7 +842,7 @@ func (h *handlers) syncRedirect(r *http.Request, before, after prov.Phone) *stri
 	if before.Redirect == "" {
 		return nil
 	}
-	ctx := r.Context()
+	ctx := context.WithoutCancel(r.Context())
 	m := h.svc.Catalog.Model(after.Model)
 	sameService := m != nil && h.svc.Catalog.Vendor(m.VendorID).Redirect == before.Redirect
 	if before.MAC == after.MAC && sameService && before.TokenGeneration == after.TokenGeneration {
@@ -974,7 +975,7 @@ func (h *handlers) provisioningOf(w http.ResponseWriter, r *http.Request, ph pro
 	}
 	mac, _ := h.svc.MACURL(set)
 	v := provisioningView{URL: url, MACURL: mac, WindowUntil: routeutil.TimeOrNil(ph.WindowUntil),
-		KnownAddresses: append([]string{}, ph.KnownAddresses...), AdminUser: "admin", AdminPassword: ph.AdminPassword}
+		KnownAddresses: append([]string{}, ph.KnownAddresses...), AdminUser: "admin", AdminPassword: ph.AdminPasswordOn(h.svc.Catalog.Model(ph.Model))}
 	v.Manual.Handsets = []manualHandset{}
 	if p, err := h.svc.Profile(ctx, set, ph); err == nil {
 		v.Manual = manualView{SIPServer: p.Server.Host, SIPPort: p.Server.Port, Transport: p.Server.Transport,
@@ -1203,7 +1204,7 @@ func (h *handlers) notify(w http.ResponseWriter, r *http.Request, reboot bool) {
 
 func (h *handlers) redirect(w http.ResponseWriter, r *http.Request) {
 	ph, ok := h.phone(w, r, "device.edit")
-	if !ok {
+	if !ok || !h.mayHandOut(w, r, ph.Devices()...) {
 		return
 	}
 	ctx := r.Context()
@@ -1212,23 +1213,48 @@ func (h *handlers) redirect(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "provisioning settings", err)
 		return
 	}
+	// Counted before the service has the URL: a refused request sends nothing
+	if _, ok := h.countLogins(w, r, ph, siplogins.PhoneWindow); !ok {
+		return
+	}
+	// The service and the phone's row agree also when the browser is gone
+	ctx = context.WithoutCancel(ctx)
 	service, err := h.svc.Redirect(ctx, set, ph)
 	if err != nil {
+		if service != "" && prov.RedirectUnclear(err) {
+			ph.Redirect = service
+			h.takeRedirectBack(ctx, ph)
+		}
 		engineError(w, r, "redirect", err)
 		return
 	}
 	ph.Redirect = service
-	if _, ok := h.countLogins(w, r, ph, siplogins.PhoneWindow); !ok {
-		return
-	}
 	h.svc.OpenWindow(set, &ph)
 	ph.UpdatedAt = prov.NextPhoneVersion(ph.Version, h.now().UTC())
 	if err := h.svc.Store.UpdatePhone(ctx, ph); err != nil {
+		h.takeRedirectBack(ctx, ph)
 		engineError(w, r, "redirect", err)
 		return
 	}
 	h.audit(r, "phone.redirect_set", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "service": service})
 	kit.OK(w, r, h.viewOf(r, ph))
+}
+
+// takeRedirectBack removes a phone from the redirect service that was told
+// about it when the redirect is not written down, since a later
+// delete would not know of it. One that is written down stays: another
+// request saved it.
+func (h *handlers) takeRedirectBack(ctx context.Context, ph prov.Phone) {
+	cur, err := h.svc.Store.Phone(ctx, ph.ID)
+	if err == nil && cur.Redirect == ph.Redirect && cur.MAC == ph.MAC {
+		return
+	}
+	if err == nil || errors.Is(err, prov.ErrNotFound) {
+		err = h.svc.Unredirect(ctx, ph)
+	}
+	if err != nil {
+		logging.Logf("provisioning", "WARN: %s may still be at its redirect service: %v", ph, err)
+	}
 }
 
 func (h *handlers) unredirect(w http.ResponseWriter, r *http.Request) {
