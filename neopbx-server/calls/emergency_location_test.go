@@ -195,3 +195,58 @@ func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
 	}
 	pbx.AssertIdle(ctx)
 }
+
+// Turning the setting on for a line reaches an Asterisk that runs: the modules
+// load without a restart, and the line gets its second endpoint and keeps its
+// own. A line that goes back to UDP loses the endpoint again (#2696).
+func TestALineStartsSendingLocationsWithoutARestart(t *testing.T) {
+	t.Parallel()
+	const password = "test-only-trunk-password"
+	s := startRealnetServer(t, password)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	cli := func(args ...string) string {
+		t.Helper()
+		stdin := ""
+		if args[1] == "create" {
+			stdin = `{"mode":"address","host":"` + s.pbx.Carrier.IP() + `"}`
+		}
+		code, out, errOut := s.cli(stdin, args...)
+		if code != 0 {
+			t.Fatalf("%q: %d %s %s", args, code, out, errOut)
+		}
+		return strings.TrimSpace(out)
+	}
+	asterisk := func(command string) string {
+		t.Helper()
+		out, err := s.pbx.Asterisk.CLI(ctx, command)
+		must(t, err)
+		return out
+	}
+	endpoints := func(line string) (own, location bool) {
+		out := asterisk("pjsip show endpoints")
+		return strings.Contains(out, "trk-"+line+" ") || strings.Contains(out, "trk-"+line+"/"), strings.Contains(out, "trk-"+line+"-loc")
+	}
+	until := func(what, line string, want bool) {
+		t.Helper()
+		for {
+			own, location := endpoints(line)
+			if own && location == want {
+				return
+			}
+			if ctx.Err() != nil {
+				t.Fatalf("%s: the line's endpoint %v, the one for locations %v; modules %s", what, own, location, asterisk("module show like geoloc"))
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+	line := cli("trunks", "create", "--name", "Provider", "--template", "generic", "--transport", "tcp", "--settings-stdin", "--value", "id")
+	until("a new line", line, false)
+	if out := asterisk("module show like geoloc"); !strings.Contains(out, "0 modules loaded") {
+		t.Errorf("no line sends a location, and Asterisk has %s", out)
+	}
+	cli("trunks", "update", line, "--emergency-location")
+	until("with the setting on", line, true)
+	cli("trunks", "update", line, "--transport", "udp")
+	until("back on UDP", line, false)
+}
