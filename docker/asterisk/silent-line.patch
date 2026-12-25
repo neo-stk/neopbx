@@ -24,7 +24,7 @@ counts from then, as in 24.0.0 (#3016).
  
  #include "asterisk/res_pjsip.h"
  #include "asterisk/res_pjsip_session.h"
-@@ -102,7 +104,288 @@
+@@ -102,7 +104,292 @@
  }
  
  /*!
@@ -235,6 +235,10 @@ counts from then, as in 24.0.0 (#3016).
 +	} else if (now - line->unreachable < LINE_NO_ANSWER_SECONDS) {
 +		struct ast_sip_sched_task *again;
 +
++		if (line->unreachable == now) {
++			ast_log(LOG_NOTICE, "%s: the line takes no connection, the call ends if it takes none for %d seconds\n",
++				ast_channel_name(session->channel), LINE_NO_ANSWER_SECONDS);
++		}
 +		/* Without a name it gets one of its own: two tasks may not have the same */
 +		again = ast_sip_schedule_task(session->serializer, LINE_RETRY_MS, silent_line_again,
 +			NULL, session,
@@ -314,7 +318,7 @@ counts from then, as in 24.0.0 (#3016).
   *
   * \note Assumes session has been NULL-checked beforehand
   */
-@@ -116,7 +399,7 @@
+@@ -116,7 +403,7 @@
  	} else if (session->endpoint->media.rtp.timeout_hold > 0) {
  		return session->endpoint->media.rtp.timeout_hold;
  	} else {
@@ -323,7 +327,7 @@ counts from then, as in 24.0.0 (#3016).
  	}
  }
  
-@@ -130,6 +413,9 @@
+@@ -130,6 +417,9 @@
  	int lowest_elapsed = -1; /* The lowest elapsed time if we did not receive RTP on any instance */
  	int schedule_again = 0; /* Set if we should reschedule this task; canceled otherwise */
  	int rtp_count = 0; /* Tracks the number of RTP instances that are present */
@@ -333,7 +337,7 @@ counts from then, as in 24.0.0 (#3016).
  	struct ast_sip_session *session = data;
  
  	/* The scheduled task will be cleaned up by session termination */
-@@ -222,6 +508,36 @@
+@@ -222,6 +512,36 @@
  		}
  	}
  
@@ -370,7 +374,7 @@ counts from then, as in 24.0.0 (#3016).
  	/* If there were no RTP instances to check, go ahead and reschedule.
  	 * This prevents cases where RTP started and then stopped (such as
  	 * switching over to T.38) but we don't want to terminate the call.
-@@ -2360,6 +2676,7 @@
+@@ -2360,6 +2680,7 @@
  	char host[NI_MAXHOST];
  	int res;
  	int rtp_timeout = 0;
@@ -378,7 +382,7 @@ counts from then, as in 24.0.0 (#3016).
  	struct ast_sip_session_media *session_media_transport;
  	SCOPE_ENTER(1, "%s Stream: %s\n", ast_sip_session_get_name(session),
  		ast_str_tmp(128, ast_stream_to_str(asterisk_stream, &STR_TMP)));
-@@ -2498,6 +2815,7 @@
+@@ -2498,6 +2819,7 @@
  	 * instance itself. The callback will automatically pick the lowest value across all
  	 * RTP instances on the session and use that to reschedule.
  	 */
@@ -386,7 +390,7 @@ counts from then, as in 24.0.0 (#3016).
  	ast_rtp_instance_set_timeout(session_media->rtp, 0);
  	if (session->endpoint->media.rtp.timeout && !session_media->remotely_held && !session_media->locally_held) {
  		ast_rtp_instance_set_timeout(session_media->rtp, session->endpoint->media.rtp.timeout);
-@@ -2505,6 +2823,23 @@
+@@ -2505,6 +2827,23 @@
  		ast_rtp_instance_set_timeout(session_media->rtp, session->endpoint->media.rtp.timeout_hold);
  	}
  
@@ -410,7 +414,7 @@ counts from then, as in 24.0.0 (#3016).
  	/* If we don't have a scheduled task for RTP timeout, go ahead and schedule one.
  	 * Use the smaller of the two timeout values between rtp.timeout and rtp.timeout_hold
  	 * for the initial scheduling, then let the callback handle reschedule timing.
-@@ -2626,6 +2961,7 @@
+@@ -2626,6 +2965,7 @@
  static int unload_module(void)
  {
  	ast_sip_session_unregister_supplement(&video_info_supplement);
@@ -418,7 +422,7 @@ counts from then, as in 24.0.0 (#3016).
  	ast_sip_session_unregister_sdp_handler(&video_sdp_handler, STR_VIDEO);
  	ast_sip_session_unregister_sdp_handler(&audio_sdp_handler, STR_AUDIO);
  
-@@ -2664,6 +3000,11 @@
+@@ -2664,6 +3004,11 @@
  		goto end;
  	}
  

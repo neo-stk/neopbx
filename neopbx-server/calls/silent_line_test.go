@@ -452,7 +452,7 @@ func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 		{astconf.TransportTCP, []caller{{"update", "tcp", takesUpdate, "", true}, {"invite", "tcp", takesNoUpdate, "", true},
 			{"back", "tcp", takesUpdate, "back", false}, {"audio", "tcp", takesUpdate, "audio", false}}},
 		{astconf.TransportTLS, []caller{{"update", "tls", takesUpdate, "", true}, {"invite", "tls", takesNoUpdate, "", true},
-			{"cert", "tls", takesUpdate, "", false}}},
+			{"update2", "tls", takesUpdate, "", true}, {"invite2", "tls", takesNoUpdate, "", true}, {"cert", "tls", takesUpdate, "", false}}},
 		{astconf.TransportUDP, []caller{{"unaskable", "tcp", takesUpdate, "", false}}},
 	} {
 		t.Run(string(line.transport), func(t *testing.T) {
@@ -514,12 +514,12 @@ func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 				lostLine(t, tc.name, rec)
 			}
 			if line.transport != astconf.TransportUDP {
-				// A question that Asterisk takes for one without an answer ends a call
-				// over TLS too, now and then; that it tried again is only in its log
+				// Over TLS a question may pass for one without an answer, which ends the
+				// call too: that the refusal was heard is only in the log
 				log, err := pbx.Asterisk.Output(ctx)
 				must(t, err)
-				if !strings.Contains(log, "the line takes no connection for 32 seconds, ending the call") {
-					t.Error("no call ended because its line took no connection")
+				if !strings.Contains(log, "the line takes no connection, the call ends if") {
+					t.Error("Asterisk heard of no refused connection")
 				}
 			}
 			time.Sleep(time.Until(start.Add(65 * time.Second)))
