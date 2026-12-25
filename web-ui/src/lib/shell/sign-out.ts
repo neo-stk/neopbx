@@ -6,7 +6,6 @@
 
 import { t } from '#lib/i18n/i18n.svelte.ts';
 import { link } from '#lib/nav.ts';
-import { whenPageMayLeave } from '#lib/state/keep-page.ts';
 import { clearSession } from '#lib/state/session.svelte.ts';
 import { confirm } from '#lib/ui/dialogs.svelte.ts';
 import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -15,6 +14,7 @@ import { logout } from './api.ts';
 import { resetLiveEvents } from './live-events.svelte.ts';
 import { resetNotifications } from './notifications.svelte.ts';
 import { broadcastExpired, stopGuard } from './session-guard.svelte.ts';
+import { leaveForGood } from './session-over.svelte.ts';
 
 /** What runs before the session ends: the web caller ends its calls (#1834). */
 const beforeSignOut = new Set<() => Promise<void>>();
@@ -33,11 +33,9 @@ export async function signOut(): Promise<void> {
 	const ok = await confirm({ title: label, message: t('auth.logout_confirm'), confirmLabel: label });
 	if (!ok) return;
 	// The server closes the web caller's socket with the session: its
-	// calls end first, while their hang-ups can still go out
+	// calls end first, while their hang-ups can still go out. An emergency
+	// call goes on until somebody hangs up, and the page waits for it (#2598)
 	await Promise.allSettled([...beforeSignOut].map((fn) => fn()));
-	// An emergency call goes on until one of its parties ends it, and the
-	// session with it (#2840)
-	await new Promise<void>((go) => whenPageMayLeave(go));
 	let next: string;
 	try {
 		// A session from a provider that signs out there too continues at the provider
@@ -53,5 +51,5 @@ export async function signOut(): Promise<void> {
 	resetNotifications();
 	broadcastExpired('logout');
 	clearSession();
-	location.assign(next);
+	leaveForGood(() => location.assign(next));
 }

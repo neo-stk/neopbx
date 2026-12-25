@@ -372,7 +372,11 @@ func (p *Proxy) hangUp(deviceID string, l *link) {
 	if err != nil {
 		logging.Logf("sipws", "WARN: device %s: its client is gone (#%d) and its calls could not be hung up; Asterisk ends them once it hears no audio: %v", deviceID, l.n, err)
 	}
-	if n > 0 {
+	switch {
+	case n == 0:
+	case l.kept.Load() != keptNot:
+		logging.Logf("sipws", "device %s: hung up %d of its calls; its socket stays for the emergency call (#%d)", deviceID, n, l.n)
+	default:
 		logging.Logf("sipws", "device %s: its client is gone (%s, #%d); hung up %d of its calls", deviceID, l.reason, l.n, n)
 	}
 }

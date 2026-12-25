@@ -305,8 +305,11 @@ export class Softphone {
 	private toldHangupWaits = false;
 	/** The person hung up while the socket was down: only then a waiting hang-up is theirs to be told of. */
 	private hangupByPerson = false;
-	/** The softphone is over but for an emergency call that goes on (endFor): then the person asked to start again. */
-	private parting: { again: boolean } | null = null;
+	/**
+	 * The softphone is over but for an emergency call that goes on (endFor):
+	 * why, and whether the person asked to start again after it.
+	 */
+	private parting: { again: boolean; error: ErrorCode } | null = null;
 
 	constructor(deps: SoftphoneDeps) {
 		this.deps = deps;
@@ -494,6 +497,15 @@ export class Softphone {
 		this.endFor('device_removed');
 	}
 
+	/**
+	 * The person's session ended (#2598): every call ends but an emergency
+	 * call, which keeps the socket the server leaves it, so its hang-up
+	 * still goes out.
+	 */
+	endSession(): void {
+		if (this.wanted && !this.parting) this.endFor('signed_out');
+	}
+
 	/** Asks the tab that owns the web caller to let this one have it. */
 	takeOver(): void {
 		this.deps.owner.takeOver();
@@ -513,23 +525,25 @@ export class Softphone {
 	/**
 	 * Ends the softphone for an error it does not come back from by itself.
 	 * An emergency call goes on until one of its parties ends it (#2840):
-	 * its audio does not need the socket. The other calls end now, and the
-	 * rest once the emergency call is over (parted). The server keeps such a
-	 * device's socket open itself; this is for when the socket or the
-	 * session ends all the same.
+	 * its audio does not need the socket. The other calls end now, one that
+	 * only rings here goes on ringing on the person's other devices, and the
+	 * rest ends once the emergency call is over (parted). The server keeps
+	 * such a device's socket open itself: after the end of the session the
+	 * call uses it, for every other error it is given up.
 	 */
-	private endFor(error: ErrorCode) {
+	private endFor(error: ErrorCode, socketGone = false) {
 		if (this.emergencyCallUp()) {
 			this.log('emergency_call_goes_on', { error });
-			this.parting ??= { again: false };
+			this.parting ??= { again: false, error };
 			for (const c of this.liveCalls()) {
 				if (c.emergency) continue;
-				c.session.hangup();
+				if (c.state !== 'ringing_in') c.session.hangup();
 				this.finish(c, 'local');
 			}
 			if (this.refreshTimer) clearTimeout(this.refreshTimer);
 			this.refreshTimer = null;
 			this.stopRetry();
+			if (error === 'signed_out' && !socketGone && this.registration === 'registered') return;
 			this.ua?.detach();
 		} else this.teardown();
 		if (error === 'device_removed') this.creds = null;
@@ -538,9 +552,11 @@ export class Softphone {
 
 	/** The last emergency call of a softphone that is over ended. */
 	private parted() {
-		const again = this.parting?.again ?? false;
+		const parting = this.parting;
 		this.teardown();
-		if (again && this.wanted) this.start();
+		if (!parting) return;
+		this.setRegistration('failed', parting.error);
+		if (parting.again && this.wanted) this.start();
 	}
 
 	/** Ends the UA and every call without leaving the wanted state. */
@@ -680,12 +696,17 @@ export class Softphone {
 	}
 
 	private socketLost(code: number) {
-		if (this.parting) return;
+		if (this.parting) {
+			// The server takes no new socket of a session that ended
+			this.ua?.detach();
+			this.setRegistration('failed', this.parting.error);
+			return;
+		}
 		// "replaced": another socket of this device took over, in another tab
 		// or browser
 		const fatal = ERROR_OF_CLOSE[code];
 		if (fatal) {
-			this.endFor(fatal);
+			this.endFor(fatal, true);
 			return;
 		}
 		if (code === CLOSE_RESTART_HELD) {
@@ -733,7 +754,7 @@ export class Softphone {
 		const gen = this.generation;
 		try {
 			const creds = await this.fetchCredentials();
-			if (gen !== this.generation || !this.ua) return;
+			if (gen !== this.generation || !this.ua || this.parting) return;
 			if (typeof creds === 'string') {
 				if (creds === 'network' || creds === 'server') {
 					if (afterRefusal) this.setRegistration('reconnecting', 'registration_refused');
@@ -765,7 +786,7 @@ export class Softphone {
 	 * socket recovers at once.
 	 */
 	recoverConnection(): void {
-		if (!this.wanted) return;
+		if (!this.wanted || this.parting) return;
 		if (this.ua && this.everConnected) {
 			this.log('network_changed');
 			this.forceReconnect();
@@ -790,7 +811,7 @@ export class Softphone {
 	}
 
 	private networkChanged() {
-		if (!this.ua || !this.everConnected) return;
+		if (!this.ua || !this.everConnected || this.parting) return;
 		// A socket over the old network may look open for a long time, and
 		// the audio's path is gone: start a new socket at once, and the
 		// calls restart ICE over it.
@@ -1242,6 +1263,9 @@ export class Softphone {
 	}
 
 	private incoming(session: SipSession) {
+		// It rings on the person's other devices; an answer here, also a
+		// refusal, would end that
+		if (this.parting) return;
 		const c = this.add(session, 'ringing_in');
 		const take = session.takeId;
 		const until = take ? this.takes.get(take) : undefined;
@@ -1324,7 +1348,7 @@ export class Softphone {
 	async call(input: string, callerId = ''): Promise<string> {
 		const target = this.dialTargetOf(input);
 		if (!target) throw new Error('softphone: not a number');
-		if (!this.ua || this.registration !== 'registered') {
+		if (!this.ua || this.registration !== 'registered' || this.parting) {
 			// No call can leave without the registration: for an emergency
 			// number the person is told to use another phone, and the web
 			// caller tries to connect again at once (#1904)
@@ -1550,7 +1574,7 @@ export class Softphone {
 	 * its way would leave the far end connected. Resolves once the
 	 * hang-ups were answered, or after maxMs. A call that rings here is
 	 * left alone: it goes on ringing on the person's other devices. So is
-	 * an emergency call, for which the sign-out waits.
+	 * an emergency call, which outlives the session (endSession).
 	 */
 	async endCalls(maxMs = 5000): Promise<void> {
 		const ua = this.ua;
@@ -1896,7 +1920,7 @@ export class Softphone {
 			this.log('call_relay_only', { call: c.id });
 		}
 		c.transportAt = this.now();
-		if (this.registration === 'registered' && this.ua && this.safeToDropSocket()) {
+		if (this.registration === 'registered' && this.ua && !this.parting && this.safeToDropSocket()) {
 			this.forceReconnect();
 			return;
 		}

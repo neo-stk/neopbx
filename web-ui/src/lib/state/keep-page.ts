@@ -41,6 +41,11 @@ export function keepForEmergency(): () => void {
 	};
 }
 
+/** Whether an emergency call is up in this tab. */
+export function emergencyHere(): boolean {
+	return emergencies.size > 0;
+}
+
 /** Runs go now, or once no emergency call is up here any more. */
 export function whenPageMayLeave(go: () => void): void {
 	if (emergencies.size === 0) go();

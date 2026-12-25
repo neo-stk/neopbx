@@ -193,6 +193,26 @@ class Caller {
 		this.seenRinging.clear();
 	}
 
+	/**
+	 * The session ended while an emergency call is up here (#2598): that
+	 * call and its softphone stay, everything else of the person goes.
+	 */
+	endSession(): void {
+		for (const s of this.stops.splice(0)) s();
+		this.phone?.phone.endSession();
+		this.ownCalls = null;
+		this.own = { calls: [], elsewhere: [], moves: {}, failed: false };
+		this.profile = null;
+		this.names = {};
+		this.colleagues = [];
+		this.favs = [];
+		this.conferences = {};
+		this.myDevices = [];
+		this.callerIds = null;
+		this.answerCall = null;
+		this.prefill = null;
+	}
+
 	async loadProfile(): Promise<void> {
 		try {
 			this.profile = await getWebCallerProfile();

@@ -414,18 +414,24 @@ it:
   for one whose session ended until the call is over (`console/sipws/emergency.go`). The same session
   gets it back after a lost connection or a restart of the server. The socket then carries the calls, their requests and the
   registration; any other new request, and a new call after the session ended, gets 403. It carries no
-  state of other phones or of the mailbox any more. The
-  device's other calls end when the emergency call does.
+  state of other phones or of the mailbox any more. The other calls of a device whose session ended
+  end at once ([#2598](https://github.com/neo-stk/neopbx/issues/2598)), those of a removed device
+  when the emergency call does.
 - The endpoint stays in Asterisk's configuration for as long, so the registration does too
   (`pbx/emergency.go`). It has no mailbox and may subscribe to nothing, and Asterisk ends the
   subscriptions it had at once (`docker/asterisk/end-subscriptions.patch`, from level 3 of the
   build, [asterisk-build.md](asterisk-build.md)): a last NOTIFY without a state, and a refresh is
   refused.
 - The web caller and the apps end no emergency call for a final close or refused credentials. They
-  stop calling with their error, leave the call its audio, and end for good once it is over. A page
-  whose session ended goes to the sign-in page after the call. A person who signs out themselves
-  during an emergency call is signed out once it is over, and the browser asks before the page is
-  closed or loaded again.
+  stop calling with their error, leave the call its audio, and end for good once it is over.
+- Nothing but that call outlives the session, whoever ended it: the person with Sign out or Sign out
+  everywhere, an admin, or its time. The web caller shows the call alone, with Mute and Hang up
+  (`lib/shell/session-over.svelte.ts`, `lib/caller/EmergencyOnly.svelte`), and goes to the sign-in
+  after it. The person's other calls end, a call that rings goes on ringing on their other devices
+  only, and no new call goes out. The hang-up still reaches the server over the socket it kept; when
+  that connection is lost meanwhile, the audio goes on, and Asterisk ends the call once it hears
+  nothing. The browser asks before the page is closed or loaded again, which takes the call from the
+  page. The apps do the same ([mobile.md](mobile.md)).
 
 All of it holds over a restart of the server
 ([#2854](https://github.com/neo-stk/neopbx/issues/2854)). While an emergency call runs and for the
@@ -535,7 +541,8 @@ What it does:
 - Sign-out: the server closes the socket with the session, so the web caller first hangs up its
   calls and waits until Asterisk answered the BYE or CANCEL, at most 5 seconds; a call ringing
   here is left to ring on the person's other devices
-  ([#1834](https://github.com/neo-stk/neopbx/issues/1834)). Signed out in another tab, by the server
+  ([#1834](https://github.com/neo-stk/neopbx/issues/1834)). An emergency call stays
+  ([above](#an-emergency-call-when-the-device-or-the-session-ends)). Signed out in another tab, by the server
   or by closing the tab, the server ends them ([above](#what-keeps-a-call-up-across-the-network)).
 - Decline answers a ringing call with 603 Decline, which declines it on every device of the person;
   a call another device answered or declined ends as answered_elsewhere, so it is no missed call.

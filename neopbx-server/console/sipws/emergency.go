@@ -105,9 +105,10 @@ func (p *Proxy) keep(ctx context.Context, dev Device, l *link, why int32) bool {
 	}
 	p.kept[dev.ID] = keptDevice{dev: dev, owner: l.owner, at: now}
 	p.mu.Unlock()
-	if !d.OnCall && l.callsEnded.CompareAndSwap(false, true) {
-		// Kept for the call back alone: its other calls end as they would
-		// have with the socket
+	if (!d.OnCall || why == keptSignedOut) && l.callsEnded.CompareAndSwap(false, true) {
+		// Kept for the call back alone, or the session ended (#2598): its
+		// other calls end as they would have with the socket. The engine
+		// leaves an emergency call alone, and one that only rings here
 		p.hangUp(dev.ID, l)
 	}
 	return true

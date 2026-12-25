@@ -58,11 +58,13 @@ func TestASocketStaysOpenForAnEmergencyCall(t *testing.T) {
 		// still reaches the engine
 		after          websocket.StatusCode
 		window, invite bool
+		// others is how often the device's other calls are ended meanwhile
+		others int
 	}{
-		{"the device was removed", func(r *rig) { r.devices.Remove(1); r.proxy.Drop("web1") }, CloseDeviceRemoved, true, true},
-		{"the device was removed by its extension's change", func(r *rig) { r.devices.Remove(1); r.proxy.CheckNow() }, CloseDeviceRemoved, true, true},
-		{"the device was switched off", func(r *rig) { r.devices.SetDisabled(1, true) }, CloseDeviceGone, true, true},
-		{"the session ended", func(r *rig) { r.sessions.ended.Store(true) }, CloseSignedOut, false, false},
+		{"the device was removed", func(r *rig) { r.devices.Remove(1); r.proxy.Drop("web1") }, CloseDeviceRemoved, true, true, 0},
+		{"the device was removed by its extension's change", func(r *rig) { r.devices.Remove(1); r.proxy.CheckNow() }, CloseDeviceRemoved, true, true, 0},
+		{"the device was switched off", func(r *rig) { r.devices.SetDisabled(1, true) }, CloseDeviceGone, true, true, 0},
+		{"the session ended", func(r *rig) { r.sessions.ended.Store(true) }, CloseSignedOut, false, false, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRig(t)
@@ -73,8 +75,10 @@ func TestASocketStaysOpenForAnEmergencyCall(t *testing.T) {
 			waitFor(t, func() bool { return r.proxy.Open() == 1 })
 			tc.take(r)
 			staysOpen(t, r, c)
-			if n := calls.count(); n != 0 {
-				t.Fatalf("hung up %d times during the emergency call", n)
+			// With the session the device's other calls end at once, and
+			// once (#2598); the engine never ends an emergency call for it
+			if n := calls.count(); n != tc.others {
+				t.Fatalf("its other calls were ended %d times during the emergency call, want %d", n, tc.others)
 			}
 			// It registers on, and starts nothing else
 			send(t, c, register("dev-web1"))
