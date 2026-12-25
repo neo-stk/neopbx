@@ -140,3 +140,45 @@ func TestTheMusicCheckNamesWhatAsteriskCannotRead(t *testing.T) {
 		t.Errorf("a music folder without files: the check names %q", p)
 	}
 }
+
+// The native server's sandbox refuses the setgid bit: the folders get the group
+// and the mode Asterisk reads them with all the same, every one of them, and a
+// later start has nothing left to do.
+func TestTheMediaFolderIsReadableWhereNoSetgidMayBeSet(t *testing.T) {
+	asterisk, server := twoGroups(t)
+	dir, music := brokenPack(t, asterisk, server)
+	other := filepath.Join(dir, CustomDir, "greeting")
+	if err := os.MkdirAll(other, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{filepath.Dir(other), other} {
+		if err := os.Chown(p, -1, server); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(p, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	chmod = func(path string, mode os.FileMode) error {
+		if mode&os.ModeSetgid != 0 {
+			return &os.PathError{Op: "chmod", Path: path, Err: syscall.EPERM}
+		}
+		return os.Chmod(path, mode)
+	}
+	t.Cleanup(func() { chmod = os.Chmod })
+	if fixed, err := repair(dir); err != nil || fixed == 0 {
+		t.Fatalf("%d put right, %v", fixed, err)
+	}
+	for _, p := range []string{music, filepath.Join(music, "calm.ulaw"), filepath.Dir(other), other} {
+		st, err := os.Stat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if group(t, p) != asterisk || !readable(st, asterisk) {
+			t.Errorf("%s: group %d, mode %v", p, group(t, p), st.Mode())
+		}
+	}
+	if fixed, err := repair(dir); err != nil || fixed != 0 {
+		t.Errorf("the next start put %d right, %v", fixed, err)
+	}
+}

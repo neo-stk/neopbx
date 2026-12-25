@@ -387,6 +387,19 @@ through and what to do next (exit status 1 then).
 The server holds a lock on `DATA_DIR/.lock` while it runs; `restore` takes it, so the two never
 touch the data folder at once.
 
+### Native
+
+```sh
+sudo neopbx local backup --name "Before the change"
+sudo systemctl stop neopbx-server
+sudo neopbx local restore FILE --yes
+sudo systemctl start neopbx-server
+```
+
+`neopbx local` runs as the server's account, so what it writes belongs to the server. That account
+has to be able to read `FILE` and the passphrase file. Run as root, `neopbx-server restore` leaves files
+the server cannot read, and it does not start (#3191).
+
 ### Docker
 
 ```sh

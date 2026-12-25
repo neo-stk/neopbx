@@ -17,6 +17,9 @@ const (
 	fileMode = 0o640
 )
 
+// chmod is os.Chmod; a test stands in for the sandbox with it.
+var chmod = os.Chmod
+
 // repair gives every folder and file of the media folder that the server
 // owns the folder's group and the modes Asterisk reads them with. A sound
 // pack unpacked before #359, or a folder a restore or a hand made, can
@@ -58,11 +61,21 @@ func repair(dir string) (fixed int, err error) {
 			}
 			changed = true
 		}
-		if st.Mode()&(fs.ModePerm|os.ModeSetgid) != want {
-			if err := os.Chmod(path, want); err != nil {
+		if have := st.Mode() & (fs.ModePerm | os.ModeSetgid); have != want {
+			err := chmod(path, want)
+			if errors.Is(err, fs.ErrPermission) && st.IsDir() {
+				// The native server's sandbox (RestrictSUIDSGID) sets no
+				// setgid. Asterisk reads the folder without it too; what is
+				// made in it later gets its group at the next start
+				want = dirMode.Perm()
+				if err = nil; have != want {
+					err = chmod(path, want)
+				}
+			}
+			if err != nil {
 				return err
 			}
-			changed = true
+			changed = changed || have != want
 		}
 		if changed {
 			fixed++
