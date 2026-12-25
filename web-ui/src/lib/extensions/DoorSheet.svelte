@@ -225,9 +225,11 @@
 							{t('doors.camera_changed', { time: formatDateTime(door.camera_changed_at) })}
 						</p>
 					{/if}
-					<Button class="take-certificate" size="sm" busy={taking} onclick={() => void take()}
-						>{t('doors.camera_certificate_take')}</Button
-					>
+					<div class="take">
+						<Button class="take-certificate" size="sm" busy={taking} onclick={() => void take()}
+							>{t('doors.camera_certificate_take')}</Button
+						>
+					</div>
 				{/if}
 			{/if}
 		</FormSection>
@@ -255,7 +257,11 @@
 		overflow-y: auto;
 	}
 	.changed {
-		margin: 0 0 var(--space-3);
+		margin: 0;
+	}
+	/* Its text on the fields' edge */
+	.take {
+		margin-inline-start: calc(var(--space-3) * -1);
 	}
 	.note {
 		margin: var(--space-3) 0 0;
