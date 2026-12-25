@@ -126,6 +126,30 @@ func TestDirectorySignInMakesTheAccountAndNeverTakesOverALocalOne(t *testing.T) 
 	})
 }
 
+// The managers of every department a new directory account is in see in the
+// audit log that it was made.
+func TestEveryDepartmentsManagerSeesTheNewDirectoryAccount(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		d := fakeDirectory(t)
+		office, sales := defaultDepartment(t, owner), s.department(owner, "Sales")
+		owner.do("PATCH", "/api/settings/ldap", directorySettings(t, owner, d, map[string]any{"group_map": []map[string]any{
+			{"group": "reception", "role": "receptionist", "department_id": office},
+			{"group": "reception", "role": "user", "department_id": sales}}})).want(t, 200, "save")
+		s.addUser(owner, "mia", office, "manager")
+		s.addUser(owner, "ulf", sales, "manager")
+		s.client("192.0.2.101").do("POST", "/api/auth/login", map[string]any{"username": "lea", "password": "lea-directory-pass"}).want(t, 200, "lea")
+		for _, name := range []string{"mia", "ulf"} {
+			manager := s.login(name, name+"-password", "192.0.2.110")
+			if n := len(manager.do("GET", "/api/audit-log?action=account.created_at_sign_in", nil).want(t, 200, "audit").items()); n != 1 {
+				t.Errorf("%s sees %d entries of the new account, want 1", name, n)
+			}
+		}
+	})
+}
+
 // A group search that fails says nothing about a person's groups: roles
 // stay as they are, and nobody new gets the default role.
 func TestRolesStayWhileTheDirectoryCannotSayTheGroups(t *testing.T) {

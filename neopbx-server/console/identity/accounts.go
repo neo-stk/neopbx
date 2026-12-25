@@ -648,12 +648,8 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 		created = "account.created_at_sign_in"
 		actor.ID, actor.Name = a.ID, a.Username
 	}
-	var dept int64
-	for id := range desired.Departments {
-		dept = id
-	}
-	if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: created, TargetType: "account", TargetID: itoa(a.ID),
-		DepartmentID: dept, Details: map[string]any{"identity_source": p.Source, "provider_id": itoa(p.ProviderID),
+	if err := auditlog.WriteForAccount(ctx, tx, actor, a.ID, auditlog.Entry{Action: created, TargetType: "account", TargetID: itoa(a.ID),
+		Details: map[string]any{"identity_source": p.Source, "provider_id": itoa(p.ProviderID),
 			"system_role": desired.SystemRole, "departments": departmentRoles(desired)}}); err != nil {
 		return authn.Account{}, out, err
 	}
