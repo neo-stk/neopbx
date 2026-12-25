@@ -57,8 +57,11 @@ type OutboundDial struct {
 	// one failed, so each round is shorter than the one before. pass
 	// counts the rounds after the first, and limited says the ringing hop
 	// rings for the emergency ring time only (#2264).
-	left    []TrunkChoice
-	again   []TrunkChoice
+	left  []TrunkChoice
+	again []TrunkChoice
+	// plain is the hop just tried with the caller's location, for one more
+	// attempt without it in the rest of its time (refusesLocation).
+	plain   *TrunkChoice
 	pass    int
 	limited bool
 	// silent are the hops whose dial Asterisk did not answer. Once no other hop
@@ -168,6 +171,37 @@ func (l *Leg) Failover() bool {
 		l.outsideOverBridge && (l.Cause == asterisk.CauseUnallocated || l.Cause == asterisk.CauseNoRoute || l.Cause == causeRoutingError)
 }
 
+// refusesLocation reports whether a leg that carried the caller's location
+// failed in a way the location may be the reason for: the provider could not
+// read the call (400, 406, 415, 420, 488), failed (5xx) or did not answer it.
+// Busy, a refusal of the caller and a hang-up have nothing to do with it.
+func refusesLocation(l *Leg) bool {
+	if l.Result == LegNoAnswer || l.Result == LegCancelled {
+		return false
+	}
+	return l.Failover() || l.Cause == asterisk.CauseNoRoute || l.Cause == causeNotAcceptable
+}
+
+// causeNotAcceptable is what Asterisk makes of 488: the bearer capability is
+// not available.
+const causeNotAcceptable asterisk.Cause = 58
+
+// locationOn is the location an emergency call of a device carries over a
+// line, "" when the line takes none, nobody knows it, or the call goes to a
+// help line.
+func (c *Call) locationOn(trunkID, deviceID string) string {
+	if c.e.cfg.EmergencyLocation == nil || c.helpLine {
+		return ""
+	}
+	ctx, cancel := c.e.command()
+	routing, _ := c.e.routing(ctx)
+	cancel()
+	if routing == nil || !routing.Trunks[trunkID].SendsLocation {
+		return ""
+	}
+	return c.e.cfg.EmergencyLocation(deviceID)
+}
+
 // heldRefusal reports a trunk's leg the provider refused while a
 // connection test held the trunk: the test sends the trunk's sign-in
 // again, and for a few seconds the provider may refuse calls as it does
@@ -195,9 +229,18 @@ func (o *OutboundDial) tryNext(c *Call) {
 		c.After(recheckTimer, recheckEvery)
 		return
 	}
-	for o.next < len(o.d.Trunks) || o.second != nil || len(o.again) > 0 || len(o.left) > 0 {
+	for o.plain != nil || o.next < len(o.d.Trunks) || o.second != nil || len(o.again) > 0 || len(o.left) > 0 {
 		var choice TrunkChoice
-		if o.second != nil {
+		var rest time.Duration
+		if o.plain != nil {
+			// The same line at once, without the location its provider did
+			// not take, for what is left of its time
+			choice, o.plain = *o.plain, nil
+			choice.Location, choice.noLocation = "", true
+			if rest = o.ends.Sub(c.e.now()); rest <= 0 {
+				continue
+			}
+		} else if o.second != nil {
 			// The line's second server, after its first could not take
 			// the call
 			choice, o.second = *o.second, nil
@@ -241,6 +284,9 @@ func (o *OutboundDial) tryNext(c *Call) {
 			}
 			continue
 		}
+		if o.emergency && !choice.noLocation {
+			choice.Location = c.locationOn(choice.TrunkID, o.forDevice)
+		}
 		o.choice = choice
 		leg, err := c.DialTrunk(choice, !o.emergency && o.d.Anonymous)
 		if errors.Is(err, ErrLimited) {
@@ -248,6 +294,13 @@ func (o *OutboundDial) tryNext(c *Call) {
 			c.Trace(TraceCallLimit, Ref{}, "")
 			c.Refuse(OutcomeLimited, asterisk.CauseRejected, PromptCallLimit)
 			return
+		}
+		if err != nil && choice.Location != "" && !unanswered(err) {
+			// Asterisk has no endpoint that sends locations now
+			c.Logger().Warn("an emergency call goes out without its location: Asterisk could not dial with it", "trunk", choice.TrunkID, "err", err)
+			choice.Location, choice.noLocation = "", true
+			o.choice = choice
+			leg, err = c.DialTrunk(choice, false)
 		}
 		if err != nil {
 			c.e.noteTrunkFailure(choice.TrunkID, "dial_failed")
@@ -268,12 +321,19 @@ func (o *OutboundDial) tryNext(c *Call) {
 		if choice.Second {
 			c.Logger().Info("outside call goes to the line's second server", "trunk", choice.TrunkID)
 		}
-		o.leg, o.ends, o.limited = leg, c.e.now().Add(c.e.cfg.OutboundRingTimeout), false
-		if ring := o.lineRing(c); ring > 0 {
-			// An emergency call with another hop to go rings here only for
-			// the emergency ring time, then moves on (#2264)
-			o.ends, o.limited = c.e.now().Add(ring), true
-			c.After("outbound", ring)
+		o.leg = leg
+		if rest > 0 {
+			// Both attempts share the line's time (o.ends)
+			o.limited = o.limited && o.hasNextHop()
+			c.After("outbound", rest)
+		} else {
+			o.ends, o.limited = c.e.now().Add(c.e.cfg.OutboundRingTimeout), false
+			if ring := o.lineRing(c); ring > 0 {
+				// An emergency call with another hop to go rings here only for
+				// the emergency ring time, then moves on (#2264)
+				o.ends, o.limited = c.e.now().Add(ring), true
+				c.After("outbound", ring)
+			}
 		}
 		if c.caller == nil || c.caller.Trunk == "" {
 			// A call that came in on a line keeps that line in its
@@ -513,6 +573,13 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	// An emergency call tries every trunk it has, whatever the last one
 	// answered; an outside call tries the next after a refusal on a trunk
 	// a connection test holds.
+	if o.choice.Location != "" && refusesLocation(leg) {
+		c.Logger().Warn("an emergency call goes out again without its location, which the line did not take", "trunk", leg.Trunk, "cause", leg.Cause)
+		plain := o.choice
+		o.plain = &plain
+		o.tryNext(c)
+		return
+	}
 	if o.emergency || leg.Failover() || c.e.heldRefusal(leg) {
 		c.e.noteTrunkFailure(leg.Trunk, fmt.Sprintf("cause_%d", leg.Cause))
 		o.tryNext(c)
@@ -724,6 +791,15 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 			vars["PJSIP_HEADER(add,"+BridgePathHeader+")"] = c.bridgePathOut(t.Bridge.LocalID)
 		}
 	}
+	if choice.Location != "" {
+		// RFC 6442: the location as a part of the INVITE. LIS says where it
+		// comes from, a location server: ours; providers take no other word
+		vars["GEOLOC_PROFILE(format)"] = "civicAddress"
+		vars["GEOLOC_PROFILE(location_info)"] = choice.Location
+		vars["GEOLOC_PROFILE(pidf_element)"] = "tuple"
+		vars["GEOLOC_PROFILE(method)"] = "LIS"
+		vars["GEOLOC_PROFILE(allow_routing_use)"] = "yes"
+	}
 	l.countOnTrunk(c.rec.DepartmentID)
 	timeout := c.e.cfg.OutboundRingTimeout
 	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
@@ -752,10 +828,14 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 // endpoint is the PJSIP endpoint the choice dials: the line's, or its
 // second server's.
 func (ch TrunkChoice) endpoint() string {
+	name := TrunkEndpointPrefix + ch.TrunkID
 	if ch.Second {
-		return TrunkEndpointPrefix + ch.TrunkID + SecondServerSuffix
+		name += SecondServerSuffix
 	}
-	return TrunkEndpointPrefix + ch.TrunkID
+	if ch.Location != "" {
+		name += LocationSuffix
+	}
+	return name
 }
 
 // trunkUnusable says why a call cannot use a trunk now: its call limit or

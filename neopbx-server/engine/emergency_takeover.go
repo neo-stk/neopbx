@@ -185,6 +185,8 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		choice = TrunkChoice{TrunkID: line, Number: number, E164: number, Emergency: true}
 	}
 	choice.Second = second
+	// Refused with its location, it goes out again without it
+	choice.Location = c.locationOn(line, o.forDevice)
 	if inRoute && (other == "first" || other == "second" && e.hasSecond(line)) {
 		next := choice
 		next.Second = other == "second"
@@ -351,14 +353,14 @@ func newestLeg(call string, legs []*Leg) *Leg {
 }
 
 // trunkOfEndpoint is the line of a channel's endpoint ("PJSIP/trk-5",
-// "PJSIP/trk-5-2", "PJSIP/112@trk-5"); "" for none.
+// "PJSIP/trk-5-2", "PJSIP/112@trk-5-loc"); "" for none.
 func trunkOfEndpoint(ep string) string {
 	ep = strings.TrimPrefix(ep, "PJSIP/")
 	if _, trunk, ok := strings.Cut(ep, "@"+TrunkEndpointPrefix); ok {
-		return strings.TrimSuffix(trunk, SecondServerSuffix)
+		return lineOfEndpoint(trunk)
 	}
 	if strings.HasPrefix(ep, TrunkEndpointPrefix) {
-		return strings.TrimSuffix(strings.TrimPrefix(ep, TrunkEndpointPrefix), SecondServerSuffix)
+		return lineOfEndpoint(strings.TrimPrefix(ep, TrunkEndpointPrefix))
 	}
 	return ""
 }

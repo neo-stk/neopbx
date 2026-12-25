@@ -97,6 +97,10 @@ type Config struct {
 	// loop and must not block. A help line such as 988 tells nobody. Nil drops
 	// it.
 	EmergencyDialled func(EmergencyDial)
+	// EmergencyLocation is the civic address of a device for an emergency
+	// call, "" for one nobody knows. It runs in the loop and must not block.
+	// Nil sends none.
+	EmergencyLocation func(deviceID string) string
 	// Sink receives live state. Nil drops it.
 	Sink Sink
 	// Wakeable reports whether an offline device may receive a mobile wake.
