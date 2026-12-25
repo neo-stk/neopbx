@@ -1021,7 +1021,14 @@ func (h *handlers) createContact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	n, _, ok := h.e164(r, in.Number)
-	if !ok || calling.IsHelpLine(r.Context(), h.d.Store, n) {
+	help := false
+	if ok {
+		if help, err = calling.CheckHelpLine(r.Context(), h.d.Store, n); err != nil {
+			routeutil.Internal(w, r, "countries", err)
+			return
+		}
+	}
+	if !ok || help {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.lookup_number_invalid", "lookup_number_invalid")
 		return
 	}

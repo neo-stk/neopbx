@@ -19943,7 +19943,7 @@
         "operationId": "redirectPhone",
         "tags": ["phones"],
         "summary": "Point the phone here through its vendor's redirect service",
-        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window, which counts like POST /api/phones/{id}/provisioning/window (429 `password_reveal_limited`, decision P98). 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused.",
+        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window, which counts like POST /api/phones/{id}/provisioning/window (429 `password_reveal_limited`, decision P98). 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },

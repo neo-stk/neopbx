@@ -381,7 +381,10 @@ func (s *Service) trimCache() {
 // (docs/lookup.md).
 func (s *Service) Providers(ctx context.Context, departments []int64, e164 string) (*Contact, error) {
 	list, err := s.For(ctx, departments)
-	if err != nil || len(list) == 0 || !strings.HasPrefix(e164, "+") || calling.IsHelpLine(ctx, s.db, e164) {
+	if err != nil || len(list) == 0 || !strings.HasPrefix(e164, "+") {
+		return nil, err
+	}
+	if help, err := calling.CheckHelpLine(ctx, s.db, e164); err != nil || help {
 		return nil, err
 	}
 	plan := s.plan(ctx)

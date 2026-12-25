@@ -1398,7 +1398,7 @@ The `phones` table:
 | `token_generation` | integer | the token itself is not stored |
 | `window_until`, `window_address` | time, nullable; text | the window, and the address a short window is bound to |
 | `known_addresses` | text (JSON) | at most eight |
-| `admin_password` | text | sealed with the server's secret (purpose `neopbx phone admin passwords`) |
+| `admin_password` | text | sealed with the server's secret (purpose `neopbx phone admin passwords`); a Mitel phone and a Snom C520 or C620 take its first 15 characters, which the console shows |
 | `redirect` | text | `yealink-rps`, `snom-sraps` or empty |
 | `last_fetch_at`, `last_fetch_address`, `last_fetch_user_agent`, `last_fetch_firmware` | time, text | |
 | `last_fetch_authorities` | text | the SHA-256 of the authorities the phone holds after its last fetch, separated by spaces; `unchecked` for a model whose file turned the check off, `checked` next to them for an Algo unit whose check is on |

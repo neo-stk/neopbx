@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 )
 
 // The kinds of security event.
@@ -63,8 +64,8 @@ func optionalID(s string) any {
 // writeEvent stores an event.
 func writeEvent(ctx context.Context, q store.Querier, now time.Time, e eventIn) error {
 	_, err := q.Exec(ctx, `INSERT INTO security_events (at, kind, service, address, username, attempts, entry_id, feed_id, detail)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, store.TimeValue(now), e.Kind, e.Service, e.Address, truncate(e.Username, 200),
-		e.Attempts, optionalID(e.EntryID), optionalID(e.FeedID), truncate(e.Detail, 500))
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, store.TimeValue(now), e.Kind, e.Service, e.Address, cleantext.Cut(e.Username, 200),
+		e.Attempts, optionalID(e.EntryID), optionalID(e.FeedID), cleantext.Cut(e.Detail, 500))
 	return err
 }
 
@@ -73,13 +74,6 @@ type eventIn = struct {
 	Kind, Service, Address, Username string
 	Attempts                         int
 	EntryID, FeedID, Detail          string
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return strings.ToValidUTF8(s[:n], "")
 }
 
 // EventFilter narrows ListEvents. Empty fields do not filter.
