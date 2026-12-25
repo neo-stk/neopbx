@@ -164,7 +164,7 @@ AREAS = {
                 "lib/settings/tabs/UploadCertificateDialog.svelte", "lib/settings/tabs/certificates.ts"],
         "words": ["door", "family", "devices", "owndevices", "kept_devices", "replace_device", "holders", "reach",
                   "extensions", "wake", "unseen"],
-        "calls": ["door", "blf", "endlogin", "tls_phone", "remote_phone_ipv6", "farm", "push_status"],
+        "calls": ["stream_register", "door", "blf", "endlogin", "tls_phone", "remote_phone_ipv6", "farm", "push_status"],
         "browser": ["phones", "presence", "extensions", "settings/certificates.spec.ts"],
         "contract": ["phones", "presence", "doors", "extension-pages", "owndevices", "certificates"],
     },

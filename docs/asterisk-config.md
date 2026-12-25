@@ -245,6 +245,10 @@ The names the call engine relies on (decision P8):
   the server also has the phones checked that Asterisk has not checked yet, 100 a second (package
   `pbx`, `reach.go`), and shows them as registered until then. The inbound fallback dials a phone
   Asterisk has not checked, so it needs neither.
+- A device on TCP or TLS gets a registration of 90 seconds at most (`maximum_expiration` of its AOR),
+  whatever it asks for or its provisioning sets. Asterisk forgets such a device when it restarts,
+  because its connection is gone, and the phone is back with its next registration at the latest
+  (#3077). Devices on UDP keep the time they ask for: Asterisk remembers them.
 - The From user is looked at before the address (`endpoint_identifier_order = username,ip` in
   `pjsip.conf`). A request that names a device gets that device's challenge, also when it comes
   from a trunk's address. Asterisk sorts its identifiers when their modules load, so this order
