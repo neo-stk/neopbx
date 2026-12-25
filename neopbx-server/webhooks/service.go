@@ -96,6 +96,7 @@ type Options struct {
 
 // Service keeps the webhooks: Emit queues events, Run delivers them.
 type Service struct {
+	makers makers
 	o      Options
 	nudge  chan struct{}
 	jitter func() float64
@@ -161,6 +162,7 @@ func (s *Service) Changed() {
 	if s == nil {
 		return
 	}
+	s.makers.forget()
 	s.mu.Lock()
 	s.loaded = time.Time{}
 	s.mu.Unlock()
@@ -247,8 +249,8 @@ func (s *Service) Create(ctx context.Context, tx *store.Tx, g *access.Grants, in
 	}
 	now := store.TimeValue(s.o.Now())
 	id, err := tx.Insert(ctx, `INSERT INTO webhooks (name, url, events, department_id, allowed_networks, enabled, secret_sealed,
-		created_at, updated_at, send_sentiment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.Name, in.URL, jsonText(in.Events), nullID(in.DepartmentID), jsonText(in.AllowedNetworks), boolInt(in.Enabled), sealed, now, now, boolInt(in.SendSentiment))
+		created_at, updated_at, send_sentiment, presence_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.Name, in.URL, jsonText(in.Events), nullID(in.DepartmentID), jsonText(in.AllowedNetworks), boolInt(in.Enabled), sealed, now, now, boolInt(in.SendSentiment), nullID(presenceBy(g, in, 0)))
 	if err != nil {
 		return Webhook{}, "", err
 	}
@@ -300,8 +302,8 @@ func (s *Service) Update(ctx context.Context, tx *store.Tx, g *access.Grants, id
 		reset = `, failures = 0, failing_since = NULL, disabled_reason = ''`
 	}
 	if _, err := tx.Exec(ctx, `UPDATE webhooks SET name = ?, url = ?, events = ?, department_id = ?, allowed_networks = ?, enabled = ?,
-		send_sentiment = ?, updated_at = ?`+reset+` WHERE id = ?`, in.Name, in.URL, jsonText(in.Events), nullID(in.DepartmentID), jsonText(in.AllowedNetworks),
-		boolInt(in.Enabled), boolInt(in.SendSentiment), store.TimeValue(s.o.Now()), id); err != nil {
+		send_sentiment = ?, presence_by = ?, updated_at = ?`+reset+` WHERE id = ?`, in.Name, in.URL, jsonText(in.Events), nullID(in.DepartmentID), jsonText(in.AllowedNetworks),
+		boolInt(in.Enabled), boolInt(in.SendSentiment), nullID(presenceBy(g, in, old.presenceBy)), store.TimeValue(s.o.Now()), id); err != nil {
 		return old, err
 	}
 	if !in.Enabled {
@@ -503,7 +505,9 @@ func (s *Service) fanOut(ctx context.Context) (int, error) {
 		}
 		n := 0
 		for _, w := range hooks {
-			if !w.Reaches(e.ev.Type, e.ev.department()) {
+			if ok, err := s.takes(ctx, w, e.ev.Type, e.ev.department()); err != nil {
+				return 0, err
+			} else if !ok {
 				continue
 			}
 			if _, err := s.o.DB.Exec(ctx, `INSERT INTO webhook_deliveries (webhook_id, event_id, event_type, status, next_attempt_at,
@@ -592,10 +596,18 @@ func (s *Service) attempt(ctx context.Context, id int64) {
 		a = attemptResult{err: "the webhook is switched off", final: true}
 	default:
 		e, err := loadEvent(ctx, s.o.DB, eventID)
+		takes := true
+		if err == nil && e.ev.Type != TypeWebhookTest {
+			var terr error
+			if takes, terr = s.takes(ctx, w, e.ev.Type, e.ev.department()); terr != nil {
+				a = attemptResult{err: "the webhook cannot be read"}
+				break
+			}
+		}
 		switch {
 		case err != nil:
 			a = attemptResult{err: "the event is gone", final: true}
-		case e.ev.Type != TypeWebhookTest && !w.Reaches(e.ev.Type, e.ev.department()):
+		case !takes:
 			// The webhook stopped carrying the event's type or reaching its
 			// department since the delivery was queued (P151a, P151b)
 			a = attemptResult{err: "the webhook no longer carries this event", final: true}

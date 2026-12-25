@@ -178,6 +178,9 @@ const (
 	// addresses than Asterisk takes, so calls go to only some of them
 	// (#3031); details names (the lines).
 	AttentionLineAddressesCut = "line_addresses_cut"
+	// AttentionBridgeWithoutLimit: bridges whose other side calls out over
+	// this server's lines without daily minutes (#2641); details names.
+	AttentionBridgeWithoutLimit = "bridge_without_limit"
 	// AttentionPlainHTTPOpen: with HTTPS on, the plain HTTP port still
 	// answers on the network, so a sign-in there goes without TLS (#857);
 	// details port.
@@ -662,6 +665,13 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			}
 			attention = append(attention, AttentionItem{Kind: AttentionLineAddressesCut, Severity: SeverityWarning, Count: len(ids),
 				Href: "/admin/lines", Details: map[string]string{"names": joinTop(names, 3)}})
+		}
+		if names, err := bridges.WithoutOutsideLimit(ctx, h.d.Store); err != nil {
+			routeutil.Internal(w, r, "home bridges", err)
+			return
+		} else if len(names) > 0 {
+			attention = append(attention, AttentionItem{Kind: AttentionBridgeWithoutLimit, Severity: SeverityWarning, Count: len(names),
+				Href: "/admin/lines/sites", Details: map[string]string{"names": joinTop(names, 3)}})
 		}
 		if item, ok, err := h.rtpSizeAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home audio port range", err)
@@ -1394,7 +1404,7 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
-	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionLineAddressesCut, AttentionRTPBlockedPort,
+	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionLineAddressesCut, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
 		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong, AttentionPhonesAway:
 		return 1
 	case AttentionPeopleUnreachable:

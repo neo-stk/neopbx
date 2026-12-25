@@ -244,6 +244,10 @@ setting it on one site sets it on all of them. Read this before you set one:
 - The server's own numbers dialled there go out over the department's line as they are: 110 from
   an Austrian site leaves over the Austrian line as 110 and reaches nobody there. Dial the
   country's own numbers there.
+- In multi-company mode a help line dialled at a hot desk of another company's site stays on the lines of
+  the caller's own company in the site's country: the line of its emergency calls there, then its
+  other lines whose main number is of that country. Without one there is no route. Emergency calls
+  take the site's line as everywhere.
 - The country's help lines count as help lines for these phones, as the server's do: the number is
   kept nowhere, the call is never recorded and nobody can listen in. Such a call goes out as a
   number of that country over the department's line, the one its emergency calls take, because

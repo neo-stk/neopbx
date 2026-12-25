@@ -377,9 +377,26 @@ minutes.
 admin may manage, a reason) makes the admin's session speak for the account for 30 minutes,
 extendable once by 15. For a person on a door's list it takes `door.edit` too ([doors.md](doors.md)). The bootstrap carries the banner data; audit entries name the admin as
 impersonator. Session-only routes refuse while it lasts. The rule is the API's: while it lasts,
-every route checks the permissions of the account the admin signed in as, route by route, and
-not the admin's own. The console shows only the controls that account may use, because it takes
-its permissions from the same answer, but hiding a control is not the check.
+the session has the rights **both** hold, the person and the admin, in each department and
+server-wide (`access.Both`). Nothing the person may do comes on top of the admin's own rights, and
+none of the admin's comes on top of the person's. Every route, the live events, the bootstrap and the
+navigation take that one set, worked out anew for each request and at every check of an open socket, so a right
+the person gets or loses meanwhile counts at once. The bar at the top names what is left out
+(`impersonation.left_out` in the bootstrap). A system administrator signed in as a manager, for
+example, sees everything of that manager except recordings, reports and listening in, unless the
+system administrator has those rights too; the owner has every right, so nothing is left out.
+
+What people have as their own without a permission is there too, with one exception: the person's own
+call and meeting recordings can be listed, played and downloaded only where the admin holds
+`recording.view` as well (`Grants.OwnScope`). The person's own voicemail box and chats are there as for the
+person.
+
+What would go on with the person's rights once the admin has stopped is refused with 403
+`not_while_impersonating`: report schedules (making, changing and sending one), webhooks, API tokens,
+password links, app invitations and app sign-ins, notifications of the web caller and the phone app,
+click to call pairings, kiosk links, new devices and their passwords, the person's PIN for shared
+phones and a new secret of their fax address. The fax address itself, which holds the secret, is left
+out of the answer.
 
 **Password links**: an account made without a password gets a one-time link
 (`/set-password#<token>`, 72 hours); `POST /api/users/{id}/password-link` makes a new one

@@ -22,6 +22,7 @@
 				"search_limit": 200,
 				"log_calls": false,
 				"send_sentiment": false,
+				"presence_stopped": false,
 				"mapping": {
 					"number_formats": ["e164"],
 					"lookup": {
@@ -96,6 +97,7 @@
 				"search_limit": 200,
 				"log_calls": true,
 				"send_sentiment": false,
+				"presence_stopped": false,
 				"mapping": {
 					"number_formats": ["e164", "national"],
 					"lookup": {

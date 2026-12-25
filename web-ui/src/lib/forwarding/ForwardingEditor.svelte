@@ -8,6 +8,7 @@
   said where it happened.
 -->
 <script lang="ts">
+	import { ApiError } from '#lib/api/client.ts';
 	import {
 		STATUSES,
 		createScheduleEntry,
@@ -93,10 +94,17 @@
 	async function load() {
 		loadError = null;
 		try {
-			const [s, f] = await Promise.all([getStatus(extensionId), getForwarding(extensionId)]);
+			const [s, f] = await Promise.all([
+				// Whoever may not see what the person does still manages the rules
+				getStatus(extensionId).catch((err: unknown) => {
+					if (err instanceof ApiError && err.status === 403) return null;
+					throw err;
+				}),
+				getForwarding(extensionId)
+			]);
 			status = s;
 			forwarding = f;
-			onstatus?.(s);
+			if (s) onstatus?.(s);
 		} catch (err) {
 			loadError = message(err, t('forwarding.load_failed'));
 		}
@@ -326,18 +334,23 @@
 
 {#if loadError}
 	<States kind="error" message={loadError} onretry={() => void load()} />
-{:else if !status || !forwarding}
+{:else if !forwarding}
 	<States kind="loading" message={t('forwarding.loading')} />
 {:else}
-	<StatusSection
-		status={{ ...status, names }}
-		codes={byCode}
-		writable={statusWritable}
-		onchanged={(s) => {
-			status = s;
-			onstatus?.(s);
-		}}
-	/>
+	{#if status || statusWritable}
+		<StatusSection
+			{extensionId}
+			{status}
+			{names}
+			codes={byCode}
+			writable={statusWritable}
+			onchanged={(s) => {
+				if (!status) return;
+				status = s;
+				onstatus?.(s);
+			}}
+		/>
+	{/if}
 
 	{#key forwarding.extension_id}
 		<ForwardingForm

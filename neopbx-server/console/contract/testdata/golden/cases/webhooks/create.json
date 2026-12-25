@@ -59,6 +59,7 @@
        "last_success_at": null,
        "name": "Contract hook",
        "paused_reason": "",
+       "presence_stopped": false,
        "send_sentiment": false,
        "updated_at": "<time>",
        "url": "http://<client-ip>:9/hook"

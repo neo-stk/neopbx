@@ -209,3 +209,40 @@ func TestACallThatJustEndedCountsAgainstTheDailyMinutes(t *testing.T) {
 		}
 	})
 }
+
+// A bridge has its own number of calls at once and daily minutes, which count
+// every kind of number together (#2641).
+func TestACallersOwnLimitsCountEveryKindOfNumber(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		clk := newClock()
+		if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+			return SaveServerLimits(t.Context(), tx, clk.Now(), Limits{MaxOutboundCalls: 1})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		g := NewCallLimits(db, clk.Now, nil)
+		if err := g.Refresh(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		up := func(number string, minutes int) engine.LiveOutside {
+			return engine.LiveOutside{Number: number, StartedAt: clk.Now().Add(-10 * time.Minute), Talk: time.Duration(minutes) * time.Minute}
+		}
+		mobile, national := "+491713920002", "+493023125002"
+		for _, c := range []struct {
+			name string
+			own  *engine.CallerLimits
+			live []engine.LiveOutside
+			want string
+		}{
+			{"the server's calls at once", nil, []engine.LiveOutside{up(mobile, 1)}, engine.GuardTooManyCalls},
+			{"its own calls at once", &engine.CallerLimits{Calls: 3, DailyMinutes: 5}, []engine.LiveOutside{up(mobile, 1), up(national, 1)}, ""},
+			{"all of its own calls", &engine.CallerLimits{Calls: 2, DailyMinutes: 5}, []engine.LiveOutside{up(mobile, 1), up(national, 1)}, engine.GuardTooManyCalls},
+			{"its minutes over two kinds", &engine.CallerLimits{Calls: 3, DailyMinutes: 5}, []engine.LiveOutside{up(mobile, 3), up(national, 2)}, engine.GuardDailyMinutes},
+			{"a bridge from before", &engine.CallerLimits{}, []engine.LiveOutside{up(mobile, 1)}, engine.GuardTooManyCalls},
+		} {
+			if got := g.Admit(engine.Extension{ID: "bridge:b7", Limits: c.own}, "+4989201234", c.live); got != c.want {
+				t.Errorf("%s: %q, want %q", c.name, got, c.want)
+			}
+		}
+	})
+}

@@ -121,18 +121,21 @@ class RealDialContactsRepository implements DialContactsRepository {
 
   /// Updates one colleague's live line presence in memory without refetching
   /// phonebooks or device contacts.
-  void applyPresenceUpdate({required String extensionId, required String line, required bool ringing}) {
+  void applyPresenceUpdate({required String extensionId, required String line, required bool ringing, String? status}) {
     final current = _snapshot;
     if (current == null) return;
     final targetId = 'ext:$extensionId';
-    final status = current.statusByExtensionId[extensionId] ?? 'available';
+    final known = current.statusByExtensionId[extensionId];
+    final now = status ?? known ?? 'available';
+    // Kept also when nothing shows yet: the end of a call shows it
+    final statuses = now == known ? current.statusByExtensionId : {...current.statusByExtensionId, extensionId: now};
     DialContact? replacement;
     final updated = [
       for (final c in current.contacts)
         if (c.id == targetId)
           () {
-            final next = presenceKindFor(line: line, status: status, ringing: ringing);
-            if (next != c.presence) {
+            final next = presenceKindFor(line: line, status: now, ringing: ringing);
+            if (next != c.presence || c.doNotDisturb != (now == 'dnd')) {
               final nextContact = DialContact(
                 id: c.id,
                 name: c.name,
@@ -142,7 +145,7 @@ class RealDialContactsRepository implements DialContactsRepository {
                 presence: next,
                 presenceLabel: c.presenceLabel,
                 recentRank: c.recentRank,
-                doNotDisturb: c.doNotDisturb,
+                doNotDisturb: now == 'dnd',
               );
               replacement = nextContact;
               return nextContact;
@@ -152,15 +155,15 @@ class RealDialContactsRepository implements DialContactsRepository {
         else
           c,
     ];
-    if (replacement == null) return;
+    if (replacement == null && now == known) return;
     final redial = current.lastDialled;
-    final nextRedial = redial != null && redial.id == targetId ? replacement : redial;
+    final nextRedial = redial != null && redial.id == targetId ? replacement ?? redial : redial;
     _snapshot = _Snapshot(
       contacts: updated,
-      index: current.index.replaceContact(targetId, replacement!),
+      index: replacement == null ? current.index : current.index.replaceContact(targetId, replacement!),
       lastDialled: nextRedial,
       rawLastDialled: current.rawLastDialled,
-      statusByExtensionId: current.statusByExtensionId,
+      statusByExtensionId: statuses,
       hasDeviceContacts: current.hasDeviceContacts,
     );
   }

@@ -123,7 +123,9 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 	ok := false
 	switch need {
 	case readStatus:
-		ok = has("presence.view", "extension.view", "status.edit", "forwarding.edit", "extension.edit")
+		// What a person does takes presence.view, or a place in the
+		// account's directory (#2629)
+		ok = has("presence.view")
 	case readForwarding:
 		// Whoever sets a status sees where the calls go with it
 		ok = has("status.edit", "forwarding.edit", "extension.view", "extension.edit")
@@ -132,7 +134,7 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 	case writeRules, writeForwarding:
 		ok = has("forwarding.edit", "extension.edit")
 	}
-	if !ok && !sees {
+	if !ok && (!sees || need == readStatus) {
 		// A status in the account's directory is seen, also without a
 		// permission in its department.
 		dir, err := h.directory(r)
@@ -140,8 +142,8 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 			routeutil.Internal(w, r, "directory", err)
 			return x, false
 		}
-		sees = dir.Contains(x.DepartmentID)
-		ok = sees && need == readStatus
+		ok = need == readStatus && dir.Contains(x.DepartmentID)
+		sees = sees || dir.Contains(x.DepartmentID)
 	}
 	switch {
 	case ok && need == writeForwarding:
@@ -153,9 +155,12 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 	case ok:
 		return x, true
 	case sees:
-		if need == writeForwarding || need == writeRules {
+		switch need {
+		case writeForwarding, writeRules:
 			routeutil.Forbidden(w, r, "forwarding.edit")
-		} else {
+		case readStatus:
+			routeutil.Forbidden(w, r, "presence.view")
+		default:
 			routeutil.Forbidden(w, r, "status.edit")
 		}
 	default:
@@ -330,7 +335,14 @@ func (h *handlers) setStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	h.s.Changed()
 	h.s.Publish(info, "api")
-	info.OnCall = h.onCall(r.Context())[idText(x.ID)]
+	// The answer says what was set; whether the person is on a call only to
+	// who sees them
+	if dir, err := h.directory(r); err != nil {
+		routeutil.Internal(w, r, "directory", err)
+		return
+	} else if own := authn.From(r); dir.Contains(x.DepartmentID) || own != nil && own.Grants.ActsForSelf() && x.AccountID != nil && *x.AccountID == own.Account.ID {
+		info.OnCall = h.onCall(r.Context())[idText(x.ID)]
+	}
 	kit.OK(w, r, info)
 }
 

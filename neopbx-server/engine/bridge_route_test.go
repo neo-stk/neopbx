@@ -280,3 +280,67 @@ func TestAnOutsideCallNeverGoesBackOverItsBridge(t *testing.T) {
 	h.settle()
 	h.assertClean()
 }
+
+// The other side's calls have the bridge's own limits at the guard (#2641).
+func TestOutsideCallsFromTheOtherSideHaveTheBridgesLimits(t *testing.T) {
+	want := CallerLimits{Calls: 2, DailyMinutes: 60}
+	g := &limitsSeen{}
+	h, other := newBridgeRouteHarness(t, []string{"1"}, fake.Behaviour{}, outsideOn, func(tr *Trunk) { tr.Bridge.OutsideLimits = want })
+	h.r.Guard = g
+	other.CallIn("+494066969123", asterisk.Party{Number: "301"}, nil)
+	h.advance(2 * time.Second)
+	if g.limits == nil || *g.limits != want || len(h.carrierA.Dials()) != 1 {
+		t.Errorf("the guard was asked with %+v, want %+v", g.limits, want)
+	}
+	other.HangUp()
+	h.settle()
+}
+
+// limitsSeen is a guard that allows every call and keeps the caller's limits.
+type limitsSeen struct{ limits *CallerLimits }
+
+func (*limitsSeen) CountryAllowed(Extension, string) bool { return true }
+func (g *limitsSeen) Admit(u Extension, _ string, _ []LiveOutside) string {
+	g.limits = u.Limits
+	return ""
+}
+func (*limitsSeen) OutsideEnded(string, string, LiveOutside)    {}
+func (*limitsSeen) MaxDuration(Extension) time.Duration         { return 0 }
+func (*limitsSeen) MaxInternalDuration(Extension) time.Duration { return 0 }
+
+// An outside call that came in over a bridge leaves over this server's lines
+// and never over another bridge (#2641): neither by a rule nor when somebody
+// here forwards it.
+func TestAnOutsideCallOverABridgeNeverLeavesOverAnother(t *testing.T) {
+	h, other := newBridgeRouteHarness(t, []string{"b8", "1"}, fake.Behaviour{AnswerAfter: time.Second}, outsideOn)
+	second := h.r.Trunks["b7"]
+	link := *second.Bridge
+	link.Prefix, second.ID, second.Bridge = "7", "b8", &link
+	h.r.Trunks["b8"] = second
+	third := h.ast.AddPhone("trk-b8", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+	other.CallIn("+494066969123", asterisk.Party{Number: "301"}, nil)
+	h.advance(3 * time.Second)
+	if a, b := len(third.Dials()), len(h.carrierA.Dials()); a != 0 || b != 1 {
+		t.Errorf("the other bridge was dialled %d times and our line %d times, want 0 and 1", a, b)
+	}
+	other.HangUp()
+	h.settle()
+
+	c := &Call{caller: &Leg{Trunk: "b7"}}
+	for _, x := range []struct {
+		trunk, e164 string
+		want        bool
+	}{{"b8", "+494066969123", true}, {"1", "+494066969123", false}, {"b8", "", false}} {
+		if got := c.chainsBridges(h.r, TrunkChoice{TrunkID: x.trunk, E164: x.e164}); got != x.want {
+			t.Errorf("%+v: %v", x, got)
+		}
+	}
+	// Somebody here may still send their own call over a bridge
+	h.b1.Dial("04066969123")
+	h.advance(3 * time.Second)
+	if n := len(third.Dials()); n != 1 {
+		t.Errorf("bob's own call reached the bridge %d times", n)
+	}
+	h.b1.HangUp()
+	h.settle()
+}

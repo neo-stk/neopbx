@@ -178,15 +178,12 @@ func publishExtensionStatusBatch(parent context.Context, d *kit.Deps, items []ma
 }
 
 // statusAudience is who may read the extension's status over HTTP: whoever
-// sees its presence (GET /api/presence), its own person, and the readers of
-// GET /api/extensions/{id}/status by a permission in its department.
+// sees its presence (GET /api/presence) and its own person.
 func statusAudience(sight *presence.Sight, extID, deptID int64) live.Audience {
 	aud := live.Audience{Extensions: []string{strconv.FormatInt(extID, 10)}}
 	if sight != nil {
 		aud = sight.Audience(extID, deptID)
 	}
-	aud.Permissions = []string{"extension.view", "status.edit", "forwarding.edit", "extension.edit"}
-	aud.Department = deptID
 	return aud
 }
 

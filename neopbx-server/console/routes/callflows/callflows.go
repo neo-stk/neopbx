@@ -12,6 +12,7 @@ package callflows
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
 	"net/http"
 	"slices"
@@ -31,6 +32,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
@@ -231,6 +233,60 @@ func mayChangeSteps(w http.ResponseWriter, r *http.Request, departmentID int64, 
 		return false
 	}
 	return true
+}
+
+// mayAskStates answers whether the person may save after over before: an
+// extension whose state it newly asks for must be one whose state they see
+// (#2629). What the flow asks for already stays.
+func (h *handlers) mayAskStates(w http.ResponseWriter, r *http.Request, after callflows.Document, before ...callflows.Document) bool {
+	ids := callflows.NewExtensionStates(after, before...)
+	if len(ids) == 0 {
+		return true
+	}
+	g := authn.Grants(r)
+	seen := presence.Seen{}
+	if g.SeesPresence() {
+		var err error
+		if seen, err = presence.DirectoryOf(r.Context(), h.d.Store, g); err != nil {
+			routeutil.Internal(w, r, "directory", err)
+			return false
+		}
+	}
+	for _, text := range ids {
+		id, ok := routeutil.ParseID(text)
+		if !ok {
+			continue
+		}
+		x, err := calling.GetExtension(r.Context(), h.d.Store, id)
+		if errors.Is(err, calling.ErrExtensionNotFound) {
+			// The check of the flow names it
+			continue
+		}
+		if err != nil {
+			routeutil.Internal(w, r, "extension", err)
+			return false
+		}
+		own := g.ActsForSelf() && x.AccountID != nil && *x.AccountID == g.AccountID
+		if !own && !seen.Contains(x.DepartmentID) {
+			fail(w, r, "", callflows.ErrStateNotAllowed)
+			return false
+		}
+	}
+	return true
+}
+
+// mayBringBack is mayAskStates for an old version: new is what the published
+// version does not ask for.
+func (h *handlers) mayBringBack(w http.ResponseWriter, r *http.Request, f callflows.Flow, doc callflows.Document) bool {
+	if f.PublishedVersion == 0 {
+		return h.mayAskStates(w, r, doc)
+	}
+	live, _, err := callflows.GetVersion(r.Context(), h.d.Store, f.ID, f.PublishedVersion)
+	if err != nil {
+		routeutil.Internal(w, r, "published version", err)
+		return false
+	}
+	return h.mayAskStates(w, r, doc, live)
 }
 
 // documents are what a flow holds: its draft and its published version.
@@ -557,6 +613,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "", x.problem)
 		return
 	}
+	if !h.mayAskStates(w, r, doc) {
+		return
+	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
@@ -675,6 +734,12 @@ func (h *handlers) saveDraft(w http.ResponseWriter, r *http.Request) {
 		if !mayChangeSteps(w, r, f.DepartmentID, before, d) {
 			return
 		}
+	}
+	if held, err := h.documents(r.Context(), f); err != nil {
+		routeutil.Internal(w, r, "documents", err)
+		return
+	} else if !h.mayAskStates(w, r, d, held...) {
+		return
 	}
 	if !h.write(w, r, "save draft", func(tx *store.Tx) error {
 		if err := callflows.CheckDraftSince(r.Context(), tx, f.ID, since); err != nil {
@@ -820,7 +885,7 @@ func (h *handlers) rollback(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "read", err)
 		return
 	}
-	if !h.mayPublishSteps(w, r, f.DepartmentID, doc) {
+	if !h.mayPublishSteps(w, r, f.DepartmentID, doc) || !h.mayBringBack(w, r, f, doc) {
 		return
 	}
 	var version int
@@ -864,6 +929,12 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 		if !mayChangeSteps(w, r, f.DepartmentID, before, doc) {
 			return
 		}
+	}
+	if doc, _, err := callflows.GetVersion(r.Context(), h.d.Store, f.ID, v); err != nil {
+		fail(w, r, "read", err)
+		return
+	} else if !h.mayBringBack(w, r, f, doc) {
+		return
 	}
 	if !h.write(w, r, "restore", func(tx *store.Tx) error {
 		if err := h.s.LoadVersion(r.Context(), tx, f.ID, v, authn.Actor(r).Name); err != nil {
