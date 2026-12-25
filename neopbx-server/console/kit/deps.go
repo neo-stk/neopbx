@@ -132,10 +132,16 @@ type Deps struct {
 	// counts them all. Set by the provisioning routes, nil without them.
 	PhonesLacking func(ctx context.Context) (phones []LackingPhone, total int, err error)
 
-	// EndingMakerAuthorities names the phone makers whose shipped certificate
-	// authority ends within a year of now, or has ended, and that have phones
-	// here. Set by the provisioning routes, nil without them.
+	// EndingMakerAuthorities names the phone makers with phones here whose
+	// certificate authority ends within a year of now, or has ended: the one
+	// this version ships last, or an earlier one that phones still have a
+	// certificate of. Set by the provisioning routes, nil without them.
 	EndingMakerAuthorities func(ctx context.Context, now time.Time) ([]EndingMakerAuthority, error)
+
+	// PhoneCertificatesRequired says whether phones of a maker with a known
+	// authority need a valid device certificate for their settings. Set by the
+	// provisioning routes, nil without them.
+	PhoneCertificatesRequired func(ctx context.Context) (bool, error)
 
 	// KeysChanged tells the phone of a device to fetch its files after its
 	// keys changed (#293). Unlike ResyncPhones it opens no provisioning
@@ -290,8 +296,16 @@ func (d *Deps) ConsoleURL(origin, p string) string {
 type EndingMakerAuthority struct {
 	Maker string
 	Ends  time.Time
-	// Phones is how many phones of the maker are set up.
+	// Newer says that this version ships a later authority of the maker: Ends
+	// is the end of the one before.
+	Newer bool
+	// Phones is how many phones of the maker are set up, with Newer those that
+	// have a certificate of the authority that ends. Names are the phones the
+	// server saw such a certificate of.
 	Phones int
+	Names  []string
+	// Models are the maker's models.
+	Models []string
 	// Required says that phones without a certificate the server can check get
 	// no settings.
 	Required bool

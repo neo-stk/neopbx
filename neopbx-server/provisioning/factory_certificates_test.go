@@ -334,6 +334,11 @@ func TestWhatEachCertificateGets(t *testing.T) {
 					if bound := e.reload(ph.ID).CertificateBound(); bound != (ph.CertificateBound() || tc.logged == CertVerified) {
 						t.Errorf("needs its certificate from now on: %t", bound)
 					}
+					// When its authority ends is kept, to name the phone beforehand (#3155)
+					if last := e.reload(ph.ID).LastFetch; got == ok && tc.logged == CertVerified && !last.CertificateEnds.Equal(now.Add(20*time.Hour).UTC().Truncate(time.Second)) ||
+						got == ok && tc.logged != CertVerified && !last.CertificateEnds.IsZero() {
+						t.Errorf("its authority ends %v", last.CertificateEnds)
+					}
 				})
 			}
 		}
