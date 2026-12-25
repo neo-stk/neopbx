@@ -200,6 +200,7 @@
     }
   ],
   "kept": [
+    {"number": "+12129765501", "why": "a caller from 976, the pay-per-call exchange of North America, which a forwarded call must not show"},
     {"number": "+49190123456", "why": "a caller from 0190, the premium range closed at the end of 2005, which a forwarded call must not show"},
     {"number": "+390612345678", "why": "a placeholder for Italy, where no range is reserved for made-up numbers"},
     {"number": "+390612345679", "why": "a placeholder for Italy, where no range is reserved for made-up numbers"},
