@@ -67,6 +67,9 @@ func TestSignInSettingsFromATokenNeedTheServerSetting(t *testing.T) {
 		}
 		owner.stepUp(ownerPassword)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"api_tokens_change_sign_in": true}).want(t, 200, "allow tokens")
+		// The owners hear of it also when the script does not wait for the
+		// answer
+		script.hangUp = true
 		for _, c := range changes {
 			if a := script.do(c.method, c.path, c.body); a.status >= 300 {
 				t.Errorf("%s by a token while the setting is on: %d %s", c.what, a.status, a.raw)

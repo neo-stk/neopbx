@@ -28,6 +28,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -215,7 +216,11 @@ func (h *declared) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rec := &status{ResponseWriter: w}
 	h.next.ServeHTTP(rec, r)
 	if c.tell && rec.code >= 200 && rec.code < 300 {
-		notify(r.Context(), h.d, h.a, r, h.area)
+		// The change holds, so the owners hear of it although the caller
+		// did not wait for the answer
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), noticeTimeout)
+		defer cancel()
+		notify(ctx, h.d, h.a, r, h.area)
 	}
 }
 
@@ -344,13 +349,16 @@ func tokenRefused(w http.ResponseWriter, r *http.Request, a *authn.Service) bool
 	return true
 }
 
+// noticeTimeout bounds queueing the owners' notices after a change.
+const noticeTimeout = 30 * time.Second
+
 // notify mails every active owner that an API token changed the area. The
-// audit log has the change itself, with the token as its way in.
+// audit log has the change itself, with the token as its way in. Owners
+// that could be read are told although others could not.
 func notify(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request, area string) {
-	notices, err := notices(ctx, d, a, r, area)
-	if err != nil {
-		logging.Logf("api", "WARN: owners for the settings notice: %v", err)
-		return
+	notices, unread := notices(ctx, d, a, r, area)
+	if unread != nil {
+		logging.Logf("api", "WARN: owners for the settings notice: %v", unread)
 	}
 	sender := securitymail.New(d)
 	told := 0
@@ -366,9 +374,13 @@ func notify(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request,
 	sender.Wake()
 	// A session's change of a system role goes through without mail; the
 	// event log then says that owners were not told (P151c)
-	if p := authn.From(r); p != nil && p.Token == nil && area == AreaRoles && told < len(notices) {
+	if p := authn.From(r); p != nil && p.Token == nil && area == AreaRoles && (told < len(notices) || unread != nil) {
+		details := map[string]any{"area": area, "owners": len(notices), "told": told}
+		if unread != nil {
+			details["owners_unread"] = true
+		}
 		if err := auditlog.Write(ctx, d.Store, authn.Actor(r), auditlog.Entry{Action: "security.owners_not_told",
-			TargetType: "server", Details: map[string]any{"area": area, "owners": len(notices), "told": told}}); err != nil {
+			TargetType: "server", Details: details}); err != nil {
 			logging.Logf("api", "WARN: log the owners not told: %v", err)
 		}
 	}
@@ -425,24 +437,14 @@ func notifyNow(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Reque
 
 // notices are the settings notices for every active owner, for a token's
 // request; for a session's change of a system role, for every other
-// active owner (P151c).
+// active owner (P151c). With an error the list holds those that could be
+// read.
 func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request, area string) ([]securitymail.Notice, error) {
 	p := authn.From(r)
 	if p == nil || d.Store == nil || (p.Token == nil && area != AreaRoles) {
 		return nil, nil
 	}
-	rows, err := d.Store.Query(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = 'active' ORDER BY id`, auth.RoleOwner)
-	if err != nil {
-		return nil, err
-	}
-	var owners []int64
-	for rows.Next() {
-		var id int64
-		if rows.Scan(&id) == nil {
-			owners = append(owners, id)
-		}
-	}
-	rows.Close()
+	owners, failed := activeOwners(ctx, d.Store, 0)
 	// Links in mail come from the console address alone, never from the
 	// request
 	base := ""
@@ -453,7 +455,7 @@ func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request
 	if c, ok := r.Context().Value(changeKey{}).(*change); ok && c.about != 0 && area == AreaRoles {
 		if acct, found, err := authn.GetAccount(ctx, d.Store, c.about); err == nil && found {
 			if about, err = aboutAccount(ctx, d.Store, acct); err != nil {
-				return nil, err
+				failed = errors.Join(failed, err)
 			}
 		}
 	}
@@ -463,7 +465,11 @@ func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request
 			continue
 		}
 		owner, found, err := authn.GetAccount(ctx, d.Store, id)
-		if err != nil || !found {
+		if err != nil {
+			failed = errors.Join(failed, err)
+			continue
+		}
+		if !found {
 			continue
 		}
 		n := securitymail.Notice{Kind: securitymail.KindSettingsBySession, Account: owner,
@@ -473,7 +479,26 @@ func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request
 		}
 		out = append(out, n)
 	}
-	return out, nil
+	return out, failed
+}
+
+// activeOwners are the ids of the active owners besides the account
+// except. A read that breaks off answers those before it with its error.
+func activeOwners(ctx context.Context, q store.Querier, except int64) ([]int64, error) {
+	rows, err := q.Query(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ? ORDER BY id`, auth.RoleOwner, except)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var owners []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return owners, err
+		}
+		owners = append(owners, id)
+	}
+	return owners, rows.Err()
 }
 
 // status remembers the answer's status code.
@@ -537,19 +562,10 @@ func aboutAccount(ctx context.Context, q store.Querier, acct authn.Account) (*se
 // mapping as its cause. provider is the provider's name, "" for the
 // directory.
 func RoleByMapping(ctx context.Context, tx *store.Tx, d *kit.Deps, a *authn.Service, acct authn.Account, source, provider string) error {
-	rows, err := tx.Query(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ? ORDER BY id`,
-		auth.RoleOwner, acct.ID)
+	owners, err := activeOwners(ctx, tx, acct.ID)
 	if err != nil {
 		return err
 	}
-	var owners []int64
-	for rows.Next() {
-		var id int64
-		if rows.Scan(&id) == nil {
-			owners = append(owners, id)
-		}
-	}
-	rows.Close()
 	if fresh, found, err := authn.GetAccount(ctx, tx, acct.ID); err == nil && found {
 		acct = fresh
 	}
@@ -568,7 +584,10 @@ func RoleByMapping(ctx context.Context, tx *store.Tx, d *kit.Deps, a *authn.Serv
 	sender := securitymail.New(d)
 	for _, id := range owners {
 		owner, found, err := authn.GetAccount(ctx, tx, id)
-		if err != nil || !found {
+		if err != nil {
+			return err
+		}
+		if !found {
 			continue
 		}
 		if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindRoleByMapping, Account: owner,

@@ -438,6 +438,9 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 			ids = append(ids, id)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return authn.Account{}, out, err
+		}
 		if len(ids) == 1 {
 			if err := authn.ProvedFor(ctx, tx, proof, ids[0]); err != nil {
 				return authn.Account{}, out, err
