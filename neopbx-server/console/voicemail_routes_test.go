@@ -193,6 +193,34 @@ func TestVoicemailBoxesBelongToTheirPersonAndAdminsSeeTheirDepartments(t *testin
 	})
 }
 
+// A message goes to the boxes the list of forward targets offers and to no
+// other, and a box that is not offered answers as one that is not there.
+func TestAMessageIsForwardedToTheOfferedBoxesOnly(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main, closed := defaultDepartment(t, owner), s.department(owner, "Closed")
+		owner.do("PATCH", "/api/departments/"+closed, map[string]any{"published": false}).want(t, 200, "unpublish")
+		owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "account_id": s.addUser(owner, "ben", main, "user")}).want(t, 201, "ben")
+		owner.do("POST", "/api/extensions", map[string]any{"number": "202", "name": "Ada"}).want(t, 201, "ada")
+		hidden := owner.do("POST", "/api/extensions", map[string]any{"number": "203", "name": "Hidden"}).want(t, 201, "hidden").data()["id"].(string)
+		owner.do("PATCH", "/api/extensions/"+hidden, map[string]any{"hide_in_phonebook": true}).want(t, 200, "hide")
+		owner.do("POST", "/api/voicemail/boxes", map[string]any{"number": "661", "name": "Closed team", "department_id": closed}).want(t, 201, "shared box")
+		boxes := map[string]string{"none": "999999"}
+		for _, it := range owner.do("GET", "/api/voicemail/boxes", nil).want(t, 200, "boxes").items() {
+			boxes[it.(map[string]any)["number"].(string)] = it.(map[string]any)["id"].(string)
+		}
+		msg := leaveMessage(t, s, boxes["201"], "+493023125044")
+		ben := s.login("ben", "ben-password", "192.0.2.187")
+		for _, to := range []string{"203", "661", "none"} {
+			if a := ben.do("POST", "/api/voicemail/messages/"+msg+"/forward", map[string]any{"box_id": boxes[to]}); a.status != 400 || a.code() != "voicemail_target_invalid" {
+				t.Errorf("forward to %s: %d %s", to, a.status, a.raw)
+			}
+		}
+		ben.do("POST", "/api/voicemail/messages/"+msg+"/forward", map[string]any{"box_id": boxes["202"]}).want(t, 201, "forward to a colleague")
+	})
+}
+
 // A shared box gets a number of its own, its members listen to it, and it
 // goes with its number when deleted.
 func TestASharedVoicemailBoxHasANumberAndMembers(t *testing.T) {

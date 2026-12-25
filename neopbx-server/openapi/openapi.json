@@ -38531,7 +38531,7 @@
           "voicemail"
         ],
         "summary": "Forward a copy of a message",
-        "description": "To any box that is on, in multi-company mode one of the same company. Writes voicemail.message_forwarded. 400 `voicemail_target_invalid`; 409 `voicemail_box_full`.",
+        "description": "To a box GET /api/voicemail/forward-targets lists for the message's box. Writes voicemail.message_forwarded. 400 `voicemail_target_invalid`; 409 `voicemail_box_full`.",
         "security": [
           {
             "session": []
