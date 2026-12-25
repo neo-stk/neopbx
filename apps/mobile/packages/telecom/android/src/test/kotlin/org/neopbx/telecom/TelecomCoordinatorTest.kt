@@ -161,6 +161,9 @@ internal class FakeAudioRouterPort : AudioRouterPort {
 
     var focusAcquireCount = 0
     var focusAbandonCount = 0
+
+    // Telecom holds the focus locked: Android denies it.
+    var focusLocked = false
     var selectCount = 0
     var routes = mutableListOf(
         WireAudioRoute("earpiece", "Earpiece", WireAudioRouteType.EARPIECE, true),
@@ -177,6 +180,7 @@ internal class FakeAudioRouterPort : AudioRouterPort {
     }
 
     override fun acquireAudioFocus(): Boolean {
+        if (focusLocked) return false
         focusAcquireCount++
         return true
     }
@@ -388,7 +392,7 @@ class TelecomCoordinatorTest {
     fun aSecondCallDuringACallPlaysTheCallWaitingToneInsteadOfRinging() {
         val h = createSoundHarness()
         h.coordinator.startOutgoingCall(
-            WireOutgoingCallRequest("o1", "+493023125107", WireHandleType.PHONE_NUMBER, null, false, null),
+            WireOutgoingCallRequest("o1", "+493023125107", WireHandleType.PHONE_NUMBER, null, false, null, false),
         )
         h.coordinator.reportCallConnected("o1")
         assertTrue(h.locks.held, "an outgoing call holds the locks")
@@ -669,7 +673,7 @@ class TelecomCoordinatorTest {
 
         // Outgoing calls must also ignore onShowIncomingCallUi.
         h.coordinator.startOutgoingCall(
-            WireOutgoingCallRequest("c2", "+493023125102", WireHandleType.PHONE_NUMBER, "Klara Hoffmann", false, null),
+            WireOutgoingCallRequest("c2", "+493023125102", WireHandleType.PHONE_NUMBER, "Klara Hoffmann", false, null, false),
         )
         h.coordinator.onShowIncomingCallUi("c2")
         assertNull(h.notificationPort.incomingNotifications["c2"])
@@ -681,7 +685,7 @@ class TelecomCoordinatorTest {
     fun anAddressStaysOnTheConnectionAndTheNumberIsShown() {
         val h = createHarness()
         h.coordinator.startOutgoingCall(
-            WireOutgoingCallRequest("a1", "142@pbx.fernhill.example", WireHandleType.GENERIC, null, false, null),
+            WireOutgoingCallRequest("a1", "142@pbx.fernhill.example", WireHandleType.GENERIC, null, false, null, false),
         )
         h.coordinator.reportCallConnected("a1")
         assertEquals("142", h.notificationPort.ongoingNotifications["a1"])
@@ -693,7 +697,7 @@ class TelecomCoordinatorTest {
 
         // An address that is no number is shown whole
         h.coordinator.startOutgoingCall(
-            WireOutgoingCallRequest("a2", "lea@fernhill.example", WireHandleType.GENERIC, null, false, null),
+            WireOutgoingCallRequest("a2", "lea@fernhill.example", WireHandleType.GENERIC, null, false, null, false),
         )
         assertEquals("lea@fernhill.example", h.notificationPort.ongoingNotifications["a2"])
     }
@@ -815,7 +819,7 @@ class TelecomCoordinatorTest {
         h.coordinator.attachEventSink(events::add)
 
         h.coordinator.startOutgoingCall(
-            WireOutgoingCallRequest("c1", "+493023125103", WireHandleType.PHONE_NUMBER, "Fernhill IT", false, null),
+            WireOutgoingCallRequest("c1", "+493023125103", WireHandleType.PHONE_NUMBER, "Fernhill IT", false, null, false),
         )
         h.coordinator.reportOutgoingCallConnecting("c1")
         h.coordinator.reportCallConnected("c1")
@@ -1140,7 +1144,7 @@ class TelecomCoordinatorTest {
         h.coordinator.attachEventSink(events::add)
 
         h.coordinator.startOutgoingCall(
-            WireOutgoingCallRequest("t1", "+493023125104", WireHandleType.PHONE_NUMBER, "Fernhill IT", false, null),
+            WireOutgoingCallRequest("t1", "+493023125104", WireHandleType.PHONE_NUMBER, "Fernhill IT", false, null, false),
         )
         h.coordinator.reportCallConnected("t1")
         h.coordinator.setHeld("t1", true)
@@ -1186,12 +1190,233 @@ class TelecomCoordinatorTest {
         val h = createHarness()
         h.telecomPort.handsToTelecom = false
         h.coordinator.startOutgoingCall(
-            WireOutgoingCallRequest("n1", "+493023125105", WireHandleType.PHONE_NUMBER, null, false, null),
+            WireOutgoingCallRequest("n1", "+493023125105", WireHandleType.PHONE_NUMBER, null, false, null, false),
         )
         assertEquals(1, h.audioRouterPort.focusAcquireCount)
         h.coordinator.setAudioRoute("speaker")
         assertEquals(1, h.audioRouterPort.selectCount)
         assertEquals("speaker", h.coordinator.getCurrentAudioRoute()?.id)
+    }
+
+    private class RefusedHarness {
+        val scheduled = mutableListOf<() -> Unit>()
+        val audio = FakeAudioRouterPort()
+        val notifications = FakeNotificationPort()
+        val locks = FakeLocks()
+        val coordinator = TelecomCoordinator(
+            telecomPort = FakeTelecomPort().apply { handsToTelecom = true },
+            notificationPort = notifications,
+            audioRouterPort = audio,
+            proximityPort = FakeProximityPort(),
+            permissionsPort = FakePermissionsPort(),
+            pushBackend = FakePushBackend(false),
+            locksPort = locks,
+            timeoutScheduler = object : CallTimeoutScheduler {
+                override fun schedule(delayMs: Long, task: () -> Unit): AutoCloseable {
+                    scheduled.add(task)
+                    return AutoCloseable { scheduled.remove(task) }
+                }
+            },
+        )
+        fun place(id: String, goesOn: Boolean, handle: String = "142@pbx.fernhill.example") =
+            coordinator.startOutgoingCall(
+                WireOutgoingCallRequest(id, handle, WireHandleType.GENERIC, null, false, null, goesOn),
+            )
+    }
+
+    @Test
+    fun aRefusedCallThatEndsBeforeTheFocusIsFreeTakesNoFocusAfterwards() {
+        val h = RefusedHarness()
+        h.place("e", goesOn = true)
+        h.audio.focusLocked = true
+        h.coordinator.onSystemConnectionFailed("e")
+        h.coordinator.endCall("e", WireEndReason.REMOTE_ENDED)
+        assertTrue(h.scheduled.isEmpty())
+        h.audio.focusLocked = false
+        while (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke()
+        assertEquals(h.audio.focusAcquireCount, h.audio.focusAbandonCount)
+    }
+
+    @Test
+    fun aRefusedCallGivesTheFocusBackAfterAnotherAppTookItForAMoment() {
+        val h = RefusedHarness()
+        h.place("e", goesOn = true)
+        h.coordinator.onSystemConnectionFailed("e")
+        h.audio.emitExternalFocusChange(false)
+        h.coordinator.endCall("e", WireEndReason.REMOTE_ENDED)
+        assertEquals(1, h.audio.focusAbandonCount)
+    }
+
+    @Test
+    fun aRefusedCallTakesTheFocusWhenTheHeldTelecomCallEnds() {
+        val h = RefusedHarness()
+        h.place("a", goesOn = false, handle = "201")
+        h.coordinator.reportCallConnected("a")
+        h.place("e", goesOn = true)
+        h.audio.focusLocked = true
+        h.coordinator.onSystemConnectionFailed("e")
+        repeat(60) { if (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke() }
+        h.coordinator.reportCallConnected("e")
+        h.coordinator.endCall("a", WireEndReason.REMOTE_ENDED)
+        h.audio.focusLocked = false
+        repeat(60) { if (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke() }
+        assertTrue(h.audio.focusAcquireCount >= 1)
+    }
+
+    /** A held call Telecom does not carry has no focus while Telecom locks it: whoever takes it up asks until it is free. */
+    @Test
+    fun aRefusedCallTakenUpAgainTakesTheFocusOnceItIsFree() {
+        val takeUp = listOf<(TelecomCoordinator) -> Unit>(
+            { it.setHeld("e", false) },
+            { it.onSystemHold("e", false) },
+            { it.swapCalls("a", "e") },
+            { it.groupCalls("a", "e") },
+        )
+        for ((n, up) in takeUp.withIndex()) {
+            val h = RefusedHarness()
+            h.audio.focusLocked = true
+            h.place("e", goesOn = true)
+            h.coordinator.onSystemConnectionFailed("e")
+            h.coordinator.reportCallConnected("e")
+            h.place("a", goesOn = false, handle = "201")
+            h.coordinator.reportCallConnected("a")
+            assertTrue(h.coordinator.getCall("e")!!.isHeld)
+            while (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke()
+
+            up(h.coordinator)
+            h.audio.focusLocked = false
+            while (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke()
+            assertEquals(1, h.audio.focusAcquireCount, "way $n")
+        }
+    }
+
+    /** Two refused calls share the next try for the focus: the one that stays goes on with it. */
+    @Test
+    fun aRefusedCallTakesTheFocusWhenTheOtherRefusedOneEndsFirst() {
+        val h = RefusedHarness()
+        h.audio.focusLocked = true
+        for (id in listOf("e1", "e2")) {
+            h.place(id, goesOn = true)
+            h.coordinator.onSystemConnectionFailed(id)
+        }
+        h.coordinator.endCall("e2", WireEndReason.REMOTE_ENDED)
+        h.audio.focusLocked = false
+        while (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke()
+        assertEquals(1, h.audio.focusAcquireCount)
+    }
+
+    @Test
+    fun anEmergencyCallIsAFullCallBesideTwoOthers() {
+        val h = RefusedHarness()
+        for (id in listOf("a", "b")) {
+            h.place(id, goesOn = false, handle = "20$id")
+            h.coordinator.reportCallConnected(id)
+        }
+        assertFailsWith<TelecomError> { h.place("c", goesOn = false, handle = "203") }
+        h.place("e", goesOn = true)
+        h.coordinator.onSystemConnectionFailed("e")
+        assertEquals("142", h.notifications.ongoingHandles["e"])
+        assertEquals(1, h.audio.focusAcquireCount)
+        assertTrue(h.coordinator.getCall("b")!!.isHeld)
+    }
+
+    /** An emergency call Telecom refuses after it took it keeps everything a call has (#3162). */
+    @Test
+    fun aCallThatGoesOnKeepsItsNotificationSoundAndLocksWhenTelecomRefusesIt() {
+        val scheduled = mutableListOf<() -> Unit>()
+        val telecomPort = FakeTelecomPort().apply { handsToTelecom = true }
+        val notifications = FakeNotificationPort()
+        val audio = FakeAudioRouterPort()
+        val locks = FakeLocks()
+        val coordinator = TelecomCoordinator(
+            telecomPort = telecomPort,
+            notificationPort = notifications,
+            audioRouterPort = audio,
+            proximityPort = FakeProximityPort(),
+            permissionsPort = FakePermissionsPort(),
+            pushBackend = FakePushBackend(false),
+            locksPort = locks,
+            timeoutScheduler = object : CallTimeoutScheduler {
+                override fun schedule(delayMs: Long, task: () -> Unit): AutoCloseable {
+                    scheduled.add(task)
+                    return AutoCloseable { scheduled.remove(task) }
+                }
+            },
+        )
+        val events = mutableListOf<TelecomEvent>()
+        coordinator.attachEventSink(events::add)
+        fun place(id: String, goesOn: Boolean) = coordinator.startOutgoingCall(
+            WireOutgoingCallRequest(id, "142@pbx.fernhill.example", WireHandleType.GENERIC, "142", false, null, goesOn),
+        )
+
+        val refusals = listOf<(String) -> Unit>(
+            coordinator::onSystemConnectionFailed,
+            { coordinator.onSystemDisconnect(it, WireEndReason.FAILED) },
+        )
+        for ((n, refuse) in refusals.withIndex()) {
+            val id = "e$n"
+            place(id, goesOn = true)
+            assertEquals(n, audio.focusAcquireCount, "Telecom has the sound")
+            coordinator.setAudioRoute("speaker")
+            assertEquals(n, audio.selectCount)
+
+            // Telecom lets go of the sound a moment after it refused the call
+            audio.focusLocked = true
+            refuse(id)
+            assertEquals(1, scheduled.size)
+            scheduled.removeAt(0).invoke()
+            assertEquals(n, audio.focusAcquireCount)
+            audio.focusLocked = false
+            scheduled.removeAt(0).invoke()
+            assertNotNull(coordinator.getCall(id))
+            assertEquals("142", notifications.ongoingHandles[id])
+            assertEquals(id, notifications.activeForegroundCallId)
+            assertFalse(notifications.cancelledNotifications.contains(id))
+            assertEquals(n, notifications.stopForegroundCalls)
+            assertTrue(locks.held)
+            assertEquals(n + 1, audio.focusAcquireCount)
+            assertEquals("speaker", coordinator.getCurrentAudioRoute()?.id)
+            assertTrue(events.none { it is TelecomEvent.CallEnded && it.callId == id })
+            // However long it rings, only the app or the person ends it
+            assertTrue(scheduled.isEmpty())
+
+            coordinator.reportCallConnected(id)
+            coordinator.setHeld(id, true)
+            coordinator.setHeld(id, false)
+            assertEquals(n + 1, audio.focusAcquireCount)
+            // Hang-up of the notification
+            coordinator.onSystemDisconnect(id)
+            assertTrue(scheduled.isEmpty())
+            assertTrue(events.contains(TelecomEvent.CallEnded(id, WireEndReason.LOCAL_ENDED)))
+            assertFalse(notifications.ongoingNotifications.containsKey(id))
+            assertFalse(locks.held)
+            assertEquals(n + 1, audio.focusAbandonCount)
+        }
+
+        // One a car or a watch started is marked once the app knows its number
+        coordinator.onSystemOutgoingCallCreated("car", "142", false)
+        assertEquals(1, scheduled.size)
+        val limit = scheduled.single()
+        coordinator.updateCall(WireCallUpdate("car", goesOnWhenRefused = true))
+        assertTrue(scheduled.isEmpty())
+        coordinator.onSystemDisconnect("car", WireEndReason.FAILED)
+        assertNotNull(coordinator.getCall("car"))
+        coordinator.onSystemDisconnect("car")
+        assertNull(coordinator.getCall("car"))
+        coordinator.onSystemOutgoingCallCreated("car-2", "201", false)
+        assertFalse(scheduled.single() === limit)
+        coordinator.updateCall(WireCallUpdate("car-2", displayName = "Fernhill IT"))
+        assertEquals(1, scheduled.size)
+        coordinator.onSystemDisconnect("car-2")
+
+        // Any other call ends with the refusal
+        for ((n, refuse) in refusals.withIndex()) {
+            place("o$n", goesOn = false)
+            refuse("o$n")
+            assertNull(coordinator.getCall("o$n"))
+            assertTrue(events.contains(TelecomEvent.CallEnded("o$n", WireEndReason.FAILED)))
+            assertFalse(locks.held)
+        }
     }
 
     @Test
@@ -1247,7 +1472,7 @@ class TelecomCoordinatorTest {
 
         // Start a Telecom-backed call before TelecomConnectionService has delivered endpoints.
         h.coordinator.startOutgoingCall(
-            WireOutgoingCallRequest("t-setup", "+493023125108", WireHandleType.PHONE_NUMBER, "Setup Race", false, null),
+            WireOutgoingCallRequest("t-setup", "+493023125108", WireHandleType.PHONE_NUMBER, "Setup Race", false, null, false),
         )
         // Early route selection during setup must NOT touch AudioManager; it queues for Telecom.
         h.coordinator.setAudioRoute("speaker")
@@ -1364,7 +1589,7 @@ class TelecomCoordinatorTest {
 
         // Connected calls cancel their unconnected watchdog so long talks never time out at 2 min.
         coordinator.startOutgoingCall(
-            WireOutgoingCallRequest("connected-out", "+493023125109", WireHandleType.PHONE_NUMBER, null, false, null),
+            WireOutgoingCallRequest("connected-out", "+493023125109", WireHandleType.PHONE_NUMBER, null, false, null, false),
         )
         coordinator.playTone(CallTone.RINGBACK)
         assertEquals(1, scheduled.size)
@@ -1381,7 +1606,7 @@ class TelecomCoordinatorTest {
         val bluetooth = WireAudioRoute("ep-bt", "Headset", WireAudioRouteType.BLUETOOTH, true)
 
         h.coordinator.startOutgoingCall(
-            WireOutgoingCallRequest("out-route", "201", WireHandleType.GENERIC, "201", false, null),
+            WireOutgoingCallRequest("out-route", "201", WireHandleType.GENERIC, "201", false, null, false),
         )
         h.coordinator.playTone(CallTone.RINGBACK)
 
@@ -1401,7 +1626,7 @@ class TelecomCoordinatorTest {
         // Ending all calls resets the route key for the next call.
         h.coordinator.endCall("out-route", WireEndReason.LOCAL_ENDED)
         h.coordinator.startOutgoingCall(
-            WireOutgoingCallRequest("out-route-2", "201", WireHandleType.GENERIC, "201", false, null),
+            WireOutgoingCallRequest("out-route-2", "201", WireHandleType.GENERIC, "201", false, null, false),
         )
         h.coordinator.onTelecomAudioRoutesChanged(listOf(speaker) to speaker)
         assertEquals(3, h.tones.routeChanges)

@@ -66,6 +66,33 @@ func TestRefusalsAreLoggedOnceAMinutePerKey(t *testing.T) {
 	}
 }
 
+// The refused keys a limiter remembers stay bounded when more are refused
+// than it has room for: the rest share one line, and once the old keys are
+// two minutes old a new one gets its own again.
+func TestTheRefusedKeysStayBounded(t *testing.T) {
+	var lines []string
+	was := logf
+	logf = func(_, format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
+	t.Cleanup(func() { logf = was })
+	c := &clock{ms: 1_000_000}
+	l := New(Config{Name: "sign-in", WindowMs: 60_000, Max: 0, Now: c.now, KeyKind: "address"})
+	r := request("POST", "/api/auth/login", "203.0.113.5")
+	for i := range maxRefusalKeys + 500 {
+		l.noteRefusal(r, fmt.Sprintf("key-%d", i), c.ms)
+	}
+	if n := len(l.refusals); n > maxRefusalKeys+1 {
+		t.Errorf("%d keys remembered, want at most %d", n, maxRefusalKeys+1)
+	}
+	if n := len(lines); n != maxRefusalKeys+1 || !strings.Contains(lines[n-1], "refuses address (others): 1 refused") {
+		t.Errorf("%d lines, the last %q", n, lines[n-1])
+	}
+	c.ms += 121_000
+	l.noteRefusal(r, "later", c.ms)
+	if last := lines[len(lines)-1]; len(l.refusals) != 1 || !strings.Contains(last, "refuses address later: 1 refused") {
+		t.Errorf("two minutes later: %d keys, the last line %q", len(l.refusals), last)
+	}
+}
+
 func TestRouteOfLeavesOutIDsAndTokens(t *testing.T) {
 	for path, want := range map[string]string{
 		"/api/users/15/sessions":                                "GET /api/users/{id}/sessions",

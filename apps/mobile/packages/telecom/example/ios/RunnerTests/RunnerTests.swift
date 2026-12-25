@@ -541,7 +541,8 @@ struct RunnerTests {
         handleType: .phoneNumber,
         displayName: "Fernhill IT",
         hasVideo: false,
-        serverId: nil
+        serverId: nil,
+        goesOnWhenRefused: false
       )
     )
     #expect(h.controller.transactions.count == 1)

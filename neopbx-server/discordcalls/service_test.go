@@ -6,7 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
@@ -20,6 +23,10 @@ func TestWhoGetsInFromOutside(t *testing.T) {
 	ctx := context.Background()
 	db := storetest.Migrated(t)
 	dept, err := access.DefaultDepartment(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls, err := calling.New(db, "test-only-server-secret-of-some-length")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,6 +62,45 @@ func TestWhoGetsInFromOutside(t *testing.T) {
 	withheld := engine.DiscordCaller{Anonymous: true}
 	if !admit(listed) || admit(stranger) || admit(withheld) {
 		t.Fatal("with a list, only the listed number gets in")
+	}
+
+	// A person who may use the channel gets in from their own mobile while
+	// their extension is on
+	people := true
+	const mobile = "+493023125077"
+	var ext int64
+	if err := db.InTx(ctx, func(tx *store.Tx) error {
+		if _, err := discordcalls.Apply(ctx, tx, &x, discordcalls.ChannelInput{OutsidePeople: &people}); err != nil {
+			return err
+		}
+		if err := discordcalls.UpdateChannel(ctx, tx, x, nil, time.Now()); err != nil {
+			return err
+		}
+		account, err := authn.CreateAccount(ctx, tx, signinproof.ForTest(), authn.NewAccount{Username: "mira", PasswordHash: "x"}, time.Now())
+		if err != nil {
+			return err
+		}
+		if err := access.SetMembership(ctx, tx, signinproof.ForTest(), account, dept, "user"); err != nil {
+			return err
+		}
+		if ext, err = calls.CreateExtension(ctx, tx, calling.Extension{Number: "201", DepartmentID: dept, Name: "Mira", Enabled: true, AccountID: &account}); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO extension_status (extension_id, mobile_number, changed_at, updated_at) VALUES (?, ?, ?, ?)`, ext, mobile,
+			store.TimeValue(time.Now()), store.TimeValue(time.Now()))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	svc.Invalidate()
+	if !admit(engine.DiscordCaller{Number: mobile}) {
+		t.Fatal("a person's own mobile does not get in")
+	}
+	if _, err := db.Exec(ctx, `UPDATE extensions SET enabled = 0 WHERE id = ?`, ext); err != nil {
+		t.Fatal(err)
+	}
+	if admit(engine.DiscordCaller{Number: mobile}) {
+		t.Fatal("the mobile of a person whose extension is off got in")
 	}
 
 	anyone := true

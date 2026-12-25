@@ -87,6 +87,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     bool? refusesEmergencyNumbers,
     this.emergencyRegistrationWait = const Duration(seconds: 20),
     this.emergencyCheckWait = const Duration(seconds: 2),
+    this.emergencyReadAgain = const [Duration(seconds: 5), Duration(seconds: 10), Duration(seconds: 25)],
     this.ringsItself = false,
     Duration phoneMissingAfter = const Duration(seconds: 15),
     this.phoneRetryAfter = const Duration(seconds: 5),
@@ -133,6 +134,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// How long the app waits for the server's emergency check before it
   /// refuses a call for the microphone (#1916).
   final Duration emergencyCheckWait;
+
+  /// The waits before each further look whether a call placed from here is an
+  /// emergency call by the server's word, while nobody answered it and the
+  /// server's call is not known: well within the two minutes after which
+  /// Android's side ends a call that is none (#3167).
+  final List<Duration> emergencyReadAgain;
 
   /// Whether the app rings for an incoming call itself. A phone's call
   /// system rings (CallKit, the Android ringer); a computer has none, so
@@ -1522,7 +1529,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           // Best-effort cleanup.
         }
       }
-      _callMeta.remove(key);
+      _callMeta.remove(key)?.emergencyRead?.cancel();
       _joinedKeys.remove(key);
     }
     await engineDispose;
@@ -1683,11 +1690,51 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     try {
       final calls = await slot.connection.api.listMyLiveCalls(limit: 20);
       slot.ownCalls = calls.items;
+      _markServerEmergencies(slot);
     } on Object {
       // Keep previous list on transient failure.
     }
     _recomputeElsewhere();
     _rebuildAndEmit();
+  }
+
+  /// A call of this phone is an emergency call when the server says so, though
+  /// the app did not know the number as one, such as 9112 with an outside line
+  /// (#3167). Only the Call-ID of its INVITE tells which call it is; a server
+  /// that does not give it changes nothing.
+  void _markServerEmergencies(_SystemSlot slot) {
+    for (final snap in slot.engine.state.calls) {
+      if (snap.isEnded || !(_ownCallBySipCallId(slot, snap)?.emergency ?? false)) continue;
+      final key = _callKey(slot.system.id, snap.id);
+      final meta = _callMeta[key];
+      final telecomId = _keyToTelecom[key];
+      if (meta == null) continue;
+      meta.emergency = true;
+      if (telecomId == null || !meta.telecomReported || meta.goesOnToldToPhone) continue;
+      meta.goesOnToldToPhone = true;
+      unawaited(_goesOnWhenRefused(telecomId));
+    }
+  }
+
+  /// Whether the server's own call of [snap] is known, past the moment in
+  /// which the server still finds out where it goes.
+  bool _serverCallKnown(_SystemSlot slot, ce.CallSnapshot snap) {
+    final own = _ownCallBySipCallId(slot, snap);
+    return own != null && own.state != 'routing';
+  }
+
+  /// Looks again whether the call [key] is an emergency call: the read at its
+  /// events may have failed, and it may never come to ring (#3167). A few
+  /// looks at most, and nothing waits for them.
+  void _readUntilKnown(_SystemSlot slot, String key, _CallMeta meta, [int look = 0]) {
+    if (look >= emergencyReadAgain.length) return;
+    meta.emergencyRead = Timer(emergencyReadAgain[look], () {
+      final snap = slot.lastSnapshots[meta.engineCallId];
+      if (_disposed || snap == null || snap.isEnded || !identical(_callMeta[key], meta)) return;
+      if (meta.everAnswered || meta.goesOnToldToPhone || _serverCallKnown(slot, snap)) return;
+      unawaited(_refreshSlotOwnState(slot.system.id));
+      _readUntilKnown(slot, key, meta, look + 1);
+    });
   }
 
   void _recomputeElsewhere() {
@@ -1931,6 +1978,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       emergency = true;
     }
 
+    // Started by a car, a watch or the phone's call list, it is as much a
+    // full call as one started here, also while it waits for a phone system
+    // below (#3162)
+    if (existingTelecomCallId != null && (emergency || extension)) {
+      unawaited(_goesOnWhenRefused(existingTelecomCallId));
+    }
+
     // 3. An emergency call goes out on any signed-in phone system that is
     // registered, and when none can place it the person is told so, with
     // no other error in between (P158d (3)).
@@ -1994,29 +2048,34 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       final key = _callKey(slot.system.id, engineCallId);
       final meta = _callMeta.putIfAbsent(key, () => _CallMeta(systemId: slot.system.id, engineCallId: engineCallId));
       meta
-        ..emergency = emergency
+        ..emergency = meta.emergency || emergency
         ..extensionBeforeHelpLine = extension;
       final resolved = _resolvedParties[EmergencyNumbers.normalize(target)];
       if (resolved != null) meta.displayParty = resolved;
+      final own = emergency || extension;
       final String telecomId;
       if (existingTelecomCallId != null) {
         telecomId = existingTelecomCallId;
         _bindTelecomId(key, telecomId);
-        meta.telecomReported = true;
+        meta
+          ..telecomReported = true
+          ..goesOnToldToPhone = own;
         if (resolved != null) {
           unawaited(_safeUpdateTelecomCall(telecomId, resolved));
         }
       } else {
         telecomId = _ensureTelecomId(key);
-        final asAddress = extension && refusesEmergencyNumbers;
+        final asAddress = own && refusesEmergencyNumbers;
         try {
           await _telecom.startOutgoingCall(
             tc.OutgoingCallRequest(
               callId: telecomId,
-              // An extension with the digits of a help line, which Android may
-              // count as an emergency number where the phone is (#2692): with
-              // the server after it, it is no number
-              handle: asAddress ? '$target@${slot.system.address.uri.host}' : target,
+              // An emergency number, or an extension with the digits of a help
+              // line, which Android may count as one where the phone is
+              // (#2692, #3162): with the server after it, it is no number
+              handle: asAddress
+                  ? '${EmergencyNumbers.serverKey(target) ?? target}@${slot.system.address.uri.host}'
+                  : target,
               // An emergency call through the phone system is a SIP call
               // for the phone's call system: as tel: Android lets only the
               // default dialer place it (P158d (2))
@@ -2024,13 +2083,19 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
               displayName: resolved?.name ?? target,
               hasVideo: false,
               serverId: slot.system.id,
+              // Refused all the same, it stays a full call (#3162)
+              goesOnWhenRefused: own && refusesEmergencyNumbers,
             ),
           );
-          meta.telecomReported = true;
+          meta
+            ..telecomReported = true
+            ..goesOnToldToPhone = own;
         } on Object {
           // Telecom unavailable on desktop/test hosts; SIP call still runs.
         }
       }
+      // The server may have said while it was placed that it is an emergency call
+      _markServerEmergencies(slot);
       final latestSnap = slot.lastSnapshots[engineCallId];
       if ((latestSnap != null && latestSnap.isEnded) || !_callMeta.containsKey(key)) {
         _keyToTelecom.remove(key);
@@ -2041,6 +2106,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         }
         return engineCallId;
       }
+      if (refusesEmergencyNumbers && !meta.goesOnToldToPhone) _readUntilKnown(slot, key, meta);
       unawaited(_lookupAndRefreshParty(slot, key, target));
       return engineCallId;
     } on Object catch (error) {
@@ -2268,6 +2334,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       if (telecomId != null) {
         unawaited(_safeReportConnecting(telecomId));
       }
+      // Whether it is an emergency call, when no event of it said so yet: the
+      // phone ends any other call that rings for two minutes (#3167)
+      if (refusesEmergencyNumbers && !meta.goesOnToldToPhone && !_serverCallKnown(slot, snap)) {
+        unawaited(_refreshSlotOwnState(slot.system.id));
+      }
     }
 
     // 3. Answered transition -> tell Telecom connected, apply default route, start quality tracker.
@@ -2477,7 +2548,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       _consulting = false;
     }
 
-    _callMeta.remove(key);
+    _callMeta.remove(key)?.emergencyRead?.cancel();
     _joinedKeys.remove(key);
     unawaited(_refreshSlotOwnState(slot.system.id));
   }
@@ -2586,7 +2657,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 
   /// What a handle from the phone's call list calls: a number without the host
-  /// after it, which the app gives an extension there (_placeCallOnSlot), also
+  /// after it, which the app gives some numbers there (_placeCallOnSlot), also
   /// of a phone system that is gone, and the signed-in one with that host.
   (String, _SystemSlot?) _fromCallList(String handle) {
     final at = handle.lastIndexOf('@');
@@ -4016,10 +4087,20 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
   }
 
+  Future<void> _goesOnWhenRefused(String telecomId) async {
+    if (!refusesEmergencyNumbers) return;
+    try {
+      await _telecom.updateCall(tc.CallUpdate(callId: telecomId, goesOnWhenRefused: true));
+    } on Object {
+      // The call may have ended meanwhile
+    }
+  }
+
   Future<void> _safeUpdateTelecomCall(String telecomId, CallParty party) async {
     // Such a call keeps the handle it was placed with: the number alone may
-    // be an emergency number to the phone's call system (#2692)
-    final placed = _callMeta[_telecomToKey[telecomId]]?.extensionBeforeHelpLine ?? false;
+    // be an emergency number to the phone's call system (#2692, #3162)
+    final meta = _callMeta[_telecomToKey[telecomId]];
+    final placed = refusesEmergencyNumbers && meta != null && (meta.emergency || meta.extensionBeforeHelpLine);
     try {
       await _telecom.updateCall(
         tc.CallUpdate(callId: telecomId, displayName: party.name, handle: placed ? null : party.number),
@@ -4131,6 +4212,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _phoneRetry?.cancel();
     _phoneRetry = null;
     phoneWatch.dispose();
+    for (final meta in _callMeta.values) {
+      meta.emergencyRead?.cancel();
+    }
     if (_removeTimer?.isActive ?? false) {
       _removeTimer!.cancel();
       _removeWait!.complete();
@@ -4357,6 +4441,13 @@ class _CallMeta {
   /// phone is (#2692): the phone's call system may take them for an emergency
   /// number and refuse it, and the call goes on then too.
   bool extensionBeforeHelpLine = false;
+
+  /// The phone's call system was told to leave the call alone
+  /// ([_goesOnWhenRefused]).
+  bool goesOnToldToPhone = false;
+
+  /// The next look of [MobileCallService._readUntilKnown].
+  Timer? emergencyRead;
   bool telecomConnectingReported = false;
   bool endedFromTelecom = false;
   bool takenHere = false;
