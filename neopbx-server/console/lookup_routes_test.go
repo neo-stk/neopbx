@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	intclock "github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeneodesk"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
@@ -534,10 +535,147 @@ func TestACallerWhoMayBeACallBackIsLookedUpOnTheServerOnly(t *testing.T) {
 		source("before the emergency call", "provider")
 		at("212", help.Add(2*time.Hour))
 		source("two hours after it", "provider")
+		// An emergency call that was never closed counts for a day, not for good
+		if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+			return calling.WriteCalls(t.Context(), tx, []engine.CallRecord{{ID: "never-closed", Direction: engine.DirectionEmergency, Emergency: true,
+				DepartmentID: main, To: engine.Party{Number: "112"}, StartedAt: help.Add(-72 * time.Hour)}})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		source("with an old one that was never closed", "provider")
+		// A caller handed on into a call of Ben's: the call log has it as internal
+		if _, err := db.Exec(t.Context(), `DELETE FROM calls WHERE id LIKE 'lookup-%'`); err != nil {
+			t.Fatal(err)
+		}
+		merged := func(role engine.LegRole, at time.Time) {
+			t.Helper()
+			var account int64
+			if err := db.QueryRow(t.Context(), `SELECT id FROM accounts WHERE username = 'ben'`).Scan(&account); err != nil {
+				t.Fatal(err)
+			}
+			x, _, err := calling.ExtensionOfAccount(t.Context(), db, account)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+				if _, err := tx.Exec(t.Context(), `DELETE FROM calls WHERE id = 'merged'`); err != nil {
+					return err
+				}
+				return calling.WriteCalls(t.Context(), tx, []engine.CallRecord{{ID: "merged", Direction: engine.DirectionInternal, DepartmentID: main,
+					From: engine.Party{ExtensionID: routeutil.IDText(x.ID), Extension: x.Number}, To: engine.Party{Number: "299"},
+					StartedAt: at.Add(-time.Hour), EndedAt: at.Add(time.Minute), Outcome: engine.OutcomeAnswered,
+					Legs: []engine.LegRecord{{Channel: "m-1", Role: engine.RoleCaller, ExtensionID: routeutil.IDText(x.ID), StartedAt: at.Add(-time.Hour)},
+						{Channel: "m-2", Role: role, TrunkID: "1", Number: "+493023125700", StartedAt: at}}}})
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		merged(engine.RoleTransfer, help.Add(30*time.Minute))
+		source("merged into an internal call", "")
+		merged(engine.RoleCallee, help.Add(30*time.Minute))
+		source("a number the call went out to", "provider")
+		if _, err := db.Exec(t.Context(), `DELETE FROM calls WHERE id = 'merged'`); err != nil {
+			t.Fatal(err)
+		}
 		at("212", help.Add(30*time.Minute))
 		source("half an hour after it", "")
 		ben.do("POST", "/api/phonebook", map[string]any{"scope": "personal", "first_name": "Kim", "last_name": "Sommer",
 			"numbers": []map[string]any{{"kind": "work", "number": "+493023125700"}}}).want(t, 201, "entry")
 		source("with an entry of his own", "personal")
+	})
+}
+
+// The emergency service calls back while Bob talks to Uma, and she merges the two
+// calls: the call is an internal one then, and still no lookup provider is asked who
+// the caller is (#2852). Whom she calls out to is looked up.
+func TestACallBackMergedIntoAnotherCallIsLookedUpOnTheServerOnly(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		dir := t.TempDir()
+		src := &controlSource{dir: dir}
+		ast := fake.New(intclock.Real(), fake.Options{})
+		plan, err := numbering.Get("DE")
+		if err != nil {
+			t.Fatal(err)
+		}
+		routing := &engine.Routing{Plan: plan, Trunks: map[string]engine.Trunk{"1": {ID: "1", Enabled: true, Inbound: true, Outbound: true,
+			MainNumber: "+493023125000", InboundFormat: numbering.FormatE164, InboundSource: "request_uri", CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatE164}},
+			DIDs: map[string]engine.DID{}, Outbound: []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}},
+			Emergency: engine.EmergencyRoute{TrunkID: "1", CallerID: "+493023125000"}}
+		svc, err := pbx.New(pbx.Options{ConfigDir: dir, Source: src, Control: &pbxControl{}, Link: controlLink{ast}, Routing: engine.StaticRouting{R: routing}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := newServerWith(t, db, nil, func(o *Options) { o.PBX = svc })
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		main := defaultDepartment(t, owner)
+		nd := fakeneodesk.Start("nd-token", fakeneodesk.People...)
+		defer nd.Close()
+		owner.do("POST", "/api/lookup/providers", neoDeskProvider(nd.URL)).want(t, 201, "provider")
+		phones := map[string]*fake.Phone{}
+		ids := map[string]string{}
+		for _, u := range []struct{ name, number, device string }{{"uma", "201", "a1"}, {"bob", "202", "b1"}} {
+			account := s.addUser(owner, u.name, main, "user")
+			ids[u.name] = owner.do("POST", "/api/extensions", map[string]any{"number": u.number, "name": u.name, "department_id": main,
+				"account_id": account}).want(t, 201, "extension").data()["id"].(string)
+			src.users = append(src.users, engine.Extension{ID: ids[u.name], Number: u.number, Name: u.name, DepartmentID: main})
+			src.devices = append(src.devices, engine.Device{ID: u.device, ExtensionID: ids[u.name]})
+			phones[u.name] = ast.AddPhone("dev-"+u.device, asterisk.Party{Name: u.name, Number: u.number}, fake.Behaviour{AnswerAfter: time.Millisecond})
+		}
+		routing.DIDs["+493023125001"] = engine.DID{Number: "+493023125001", TrunkID: "1", DepartmentID: main,
+			Destination: engine.Ref{Kind: engine.DestinationExtension, ID: ids["uma"]}}
+		line := ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Millisecond})
+		svc.Start(context.Background())
+		t.Cleanup(svc.Stop)
+		if _, err := svc.Apply(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		uma, bob := s.login("uma", "uma-password", "192.0.2.191"), s.login("bob", "bob-password", "192.0.2.192")
+		up := func(n int) []engine.CallSnapshot {
+			t.Helper()
+			for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+				list, err := svc.Calls(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(list) == n && !slices.ContainsFunc(list, func(c engine.CallSnapshot) bool { return c.State != engine.CallTalking }) {
+					return list
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("%d calls that talk did not come: %+v", n, list)
+				}
+			}
+		}
+		source := func(who *client, when, number string, want any) {
+			t.Helper()
+			if look := who.do("GET", "/api/phonebook/lookup?number="+number, nil).want(t, 200, when).data(); look["source"] != want {
+				t.Errorf("%s: %v, want source %v", when, look, want)
+			}
+		}
+		phones["uma"].Dial("112")
+		up(1)
+		phones["uma"].HangUp()
+		up(0)
+		phones["uma"].Dial("03023125701")
+		up(1)
+		source(uma, "a call out in the hour", "%2B493023125701", "provider")
+		phones["uma"].HangUp()
+		up(0)
+
+		phones["bob"].Dial("201")
+		internal := up(1)[0].ID
+		line.CallIn("+493023125001", asterisk.Party{Number: "+493023125700"}, nil)
+		list := up(2)
+		in := list[0].ID
+		if in == internal {
+			in = list[1].ID
+		}
+		if err := svc.Merge(t.Context(), internal, in, ids["uma"]); err != nil {
+			t.Fatal(err)
+		}
+		if c := up(1)[0]; c.Direction != engine.DirectionInternal || !c.CallBack {
+			t.Fatalf("the merged call: %+v", c)
+		}
+		source(bob, "merged with the caller", "03023125700", "")
 	})
 }

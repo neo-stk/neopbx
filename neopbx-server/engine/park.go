@@ -325,13 +325,21 @@ type parkApp struct {
 	gone      bool
 	// legs is how many legs the call had as it left the slot.
 	legs int
-	// unreached is when the call first came back and no phone could be reached,
-	// zero before: it waits on its slot from then on, unreachedFor at most.
+	// unreached is when the call first came back and no phone rang, zero before: it
+	// waits on its slot from then on, unreachedFor at most.
 	unreached time.Time
+	// returning: its time is up and it rings whoever it comes back to, not somebody
+	// who takes it through the API.
+	returning bool
+	// held: the call keeps its slot while it rings (rings).
+	held bool
+	// segments is how many segments the record had as the call left the slot, its
+	// time on the slot the last one; zero when that was not so.
+	segments int
 }
 
-// While no phone of whoever a parked call comes back to can be reached, it stays on
-// its slot and comes back every unreachedEvery, for unreachedFor at most (#3014).
+// While no phone of whoever a parked call comes back to rings, it stays on its slot
+// and comes back every unreachedEvery, for unreachedFor at most (#3014).
 const (
 	unreachedEvery = time.Minute
 	unreachedFor   = 10 * time.Minute
@@ -370,7 +378,8 @@ func (a *parkApp) Enter(c *Call) {
 	}
 	// A parked call that comes back does not also ring the parker as a
 	// transfer that was not answered.
-	c.afterGiveUp, c.rebounds, c.offSlot = nil, nil, nil
+	c.afterGiveUp, c.rebounds = nil, nil
+	c.leaveSlot()
 	c.state = CallRouting
 	// The transfer started the call handling's music; a slot with a class
 	// of its own (its department's music) switches to it.
@@ -382,12 +391,15 @@ func (a *parkApp) Enter(c *Call) {
 	case !c.bridgeMOH:
 		c.startBridgeMOH()
 	}
-	if first || !c.reopenPark(a.parker.ID) {
+	if a.segments > 0 && a.segments == len(c.rec.Segments) && c.segment < 0 {
+		// Nobody rang: its time on the slot goes on
+		c.segment, c.dirty = a.segments-1, true
+		s := &c.rec.Segments[c.segment]
+		s.EndedAt, s.Result = time.Time{}, ""
+	} else {
 		c.openSegment("park", a.parker.ID, "")
 	}
-	st := c.e.parking()
-	st.bySlot[a.slot.ID] = append(st.bySlot[a.slot.ID], a)
-	slices.SortStableFunc(st.bySlot[a.slot.ID], func(x, y *parkApp) int { return x.parkedAt.Compare(y.parkedAt) })
+	a.take()
 	c.After("park", a.returnsAt.Sub(c.e.now()))
 	c.Logger().Info("parked", "slot", a.slot.Number, "parker", a.parker.Number)
 	c.e.parkChanged(a.slot)
@@ -401,7 +413,8 @@ func (a *parkApp) Timer(c *Call, name string) {
 	if name != "park" {
 		return
 	}
-	c.closeSegment("timeout")
+	a.returning = true
+	a.closeSegment("timeout")
 	var app Application
 	ret := a.slot.Return
 	if !ret.IsZero() && !c.MayReachFrom(a.slot.DepartmentID, Ref{Kind: ret.Kind, ID: ret.ID}) {
@@ -440,33 +453,59 @@ func (a *parkApp) Timer(c *Call, name string) {
 	a.rings(c, app)
 }
 
-// rings takes the call off its slot into app, which rings somebody. A call that is
-// back in the same step never left, for the slot's lamp and the lists.
+// closeSegment ends the call's time on the slot in its record.
+func (a *parkApp) closeSegment(result string) {
+	c := a.call
+	a.segments = 0
+	if c.SegmentKind() == "park" {
+		a.segments = len(c.rec.Segments)
+	}
+	c.closeSegment(result)
+}
+
+// rings has app ring somebody for the call. After a try that reached nobody it keeps
+// its slot meanwhile: the lamp stays on, nobody else parks there, and whoever dials
+// the slot takes the call.
 func (a *parkApp) rings(c *Call, app Application) {
-	c.offSlot, a.legs = a, len(c.legs)
-	c.e.parkLater = map[string]ParkSlot{}
-	c.Enter(app)
-	changed := c.e.parkLater
-	c.e.parkLater = nil
+	c.e.parkStep(func() {
+		a.held = !a.unreached.IsZero()
+		c.offSlot, a.legs = a, len(c.legs)
+		c.Enter(app)
+	})
+}
+
+// parkStep runs fn and tells of the slots that changed once it is through: a call that
+// is back on its slot in the same step never left, for the lamp and the lists.
+func (e *Engine) parkStep(fn func()) {
+	if e.parkLater != nil {
+		fn()
+		return
+	}
+	e.parkLater = map[string]ParkSlot{}
+	fn()
+	changed := e.parkLater
+	e.parkLater = nil
 	for _, s := range changed {
-		c.e.parkChanged(s)
+		e.parkChanged(s)
 	}
 }
 
-// reopenPark goes on with the park segment that was closed in this moment, when the
-// call is back on its slot and nobody rang.
-func (c *Call) reopenPark(parker string) bool {
-	i := len(c.rec.Segments) - 1
-	if i < 0 || c.segment >= 0 {
-		return false
+// take puts the call among those on its slot, the oldest first.
+func (a *parkApp) take() {
+	st := a.call.e.parking()
+	st.bySlot[a.slot.ID] = append(st.bySlot[a.slot.ID], a)
+	slices.SortStableFunc(st.bySlot[a.slot.ID], func(x, y *parkApp) int { return x.parkedAt.Compare(y.parkedAt) })
+}
+
+// leaveSlot ends what a call that rings has to do with the slot it came from: somebody
+// took it, something else goes on with it, or it is over.
+func (c *Call) leaveSlot() {
+	a := c.offSlot
+	c.offSlot = nil
+	if a != nil && a.held {
+		a.held = false
+		a.Leave(c)
 	}
-	s := &c.rec.Segments[i]
-	if s.Kind != "park" || s.ExtensionID != parker || !s.EndedAt.Equal(c.e.now()) {
-		return false
-	}
-	s.EndedAt, s.Result = time.Time{}, ""
-	c.segment, c.dirty = i, true
-	return true
 }
 
 // back puts the call on its slot again when the ringing that took it off could
@@ -474,7 +513,6 @@ func (c *Call) reopenPark(parker string) bool {
 // waits keeps hearing the music, and the return is tried again (#2995). It reports
 // false when a phone was dialled: then nobody took the call.
 func (a *parkApp) back(c *Call, outcome Outcome) bool {
-	c.offSlot = nil
 	if !c.noChannelSince(a.legs) && !(outcome == OutcomeFailed && len(c.legs) == a.legs) {
 		return false
 	}
@@ -486,38 +524,71 @@ func (a *parkApp) back(c *Call, outcome Outcome) bool {
 // again puts the call on its slot once more until returnsAt.
 func (a *parkApp) again(c *Call, returnsAt, unreached time.Time) {
 	c.dest = Destination{Kind: DestinationParkSlot, ID: a.slot.ID, Number: a.slot.Number}
-	c.Enter(&parkApp{slot: a.slot, parker: a.parker, parkedAt: a.parkedAt, returnsAt: returnsAt, unreached: unreached})
+	c.Enter(&parkApp{slot: a.slot, parker: a.parker, parkedAt: a.parkedAt, returnsAt: returnsAt, unreached: unreached, segments: a.segments})
 }
 
-// stays puts the call on its slot again when no phone could be reached and nothing
-// else, such as voicemail, takes it. It reports false when a phone rang, and once the
-// call has come back for unreachedFor.
-func (a *parkApp) stays(c *Call, outcome Outcome) bool {
-	now := c.e.now()
-	rang := slices.ContainsFunc(c.legs[min(a.legs, len(c.legs)):], func(l *Leg) bool { return !l.RingingAt.IsZero() || !l.AnsweredAt.IsZero() })
-	since := a.unreached
-	if since.IsZero() {
-		since = now
+// rang reports whether somebody could have taken the call since it left the slot: a
+// phone rang or answered, or a phone app that a push woke came. For a number outside
+// nobody knows, as a line may give the ringing as sound alone.
+func (a *parkApp) rang(c *Call, outcome Outcome) bool {
+	dialled := map[string]bool{}
+	for _, l := range c.legs[min(a.legs, len(c.legs)):] {
+		if !l.RingingAt.IsZero() || !l.AnsweredAt.IsZero() || l.Trunk != "" && outcome == OutcomeNoAnswer {
+			return true
+		}
+		dialled[l.Device.ID] = true
 	}
-	if outcome != OutcomeUnavailable || rang || !c.bridgeAlive || c.caller == nil || c.caller.Gone || now.Sub(since) >= unreachedFor {
-		return false
-	}
-	if !c.backToMusic() {
-		return false
-	}
-	if a.returnsAt.After(now) {
-		// Somebody was to take it before its time was up
-		a.again(c, a.returnsAt, a.unreached)
+	if len(c.declinedWake) > 0 {
 		return true
 	}
-	c.Logger().Warn("a parked call came back and no phone can be reached; it stays on its slot", "slot", a.slot.Number, "since", since)
-	a.again(c, now.Add(unreachedEvery), since)
+	for id, dev := range c.wakeDevices {
+		if dialled[id] {
+			continue
+		}
+		// It was not registered as it was woken, else it had been dialled
+		_, on := endpointState(c, dev)
+		c.e.offlineChecked = ""
+		if on {
+			return true
+		}
+	}
+	return false
+}
+
+// stays puts the call on its slot again when nobody's phone rang and nothing else,
+// such as voicemail, takes it: none could be reached, or one that is registered gave no
+// sign of life. It reports false when a phone rang, and once the call has come back for
+// unreachedFor.
+func (a *parkApp) stays(c *Call, outcome Outcome) bool {
+	now := c.e.now()
+	since := a.unreached
+	if since.IsZero() {
+		since = a.returnsAt
+	}
+	switch {
+	case outcome != OutcomeUnavailable && outcome != OutcomeNoAnswer, !c.bridgeAlive, c.caller == nil, c.caller.Gone,
+		a.returning && now.Sub(since) >= unreachedFor, a.rang(c, outcome), !c.backToMusic():
+		return false
+	case !a.returning:
+		// Somebody was to take it and has no phone: it comes back as it would have
+		if at := a.returnsAt; at.After(now) {
+			now = at
+		}
+		a.again(c, now, a.unreached)
+		return true
+	}
+	c.Logger().Warn("a parked call came back and no phone rang; it stays on its slot", "slot", a.slot.Number, "since", since)
+	next := a.returnsAt.Add(unreachedEvery)
+	if soon := now.Add(parkAgain); next.Before(soon) {
+		next = soon
+	}
+	a.again(c, next, since)
 	return true
 }
 
 // Leave takes the call off its slot.
 func (a *parkApp) Leave(c *Call) {
-	if a.gone {
+	if a.gone || a.held {
 		return
 	}
 	a.gone = true
@@ -543,6 +614,8 @@ func (a *parkApp) Leave(c *Call) {
 // backToMusic has the caller in the call's bridge, where the music plays: the way
 // back may have taken them out of it. After a restart the engine does not know, and
 // asks: Asterisk ends the music for somebody who is added to the bridge they are in.
+// It reports false when the bridge or the caller is gone, not when Asterisk does not
+// answer.
 func (c *Call) backToMusic() bool {
 	if c.caller.bridge == c.bridge {
 		return true
@@ -550,15 +623,58 @@ func (c *Call) backToMusic() bool {
 	ctx, cancel := c.e.command()
 	br, err := c.e.port.Bridge(ctx, c.bridge)
 	cancel()
-	if err == nil && slices.Contains(br.Channels, c.caller.Channel) {
+	switch {
+	case errors.Is(err, asterisk.ErrNotFound):
+		return false
+	case err != nil:
+		return true // most likely they never left it
+	case slices.Contains(br.Channels, c.caller.Channel):
 		c.caller.bridge = c.bridge
 		return true
 	}
-	if err != nil || c.addToBridge(c.caller) != nil {
-		return false
+	if err := c.addToBridge(c.caller); err != nil {
+		return !errors.Is(err, asterisk.ErrNotFound)
 	}
 	c.stopBridgeMOH() // it begins again as the call is on its slot (Enter)
 	return true
+}
+
+// parkRings is the slot of a call that rings and came from there, for the adoption
+// snapshot: when nobody rings it goes back, also after a restart.
+type parkRings struct {
+	Slot string `json:"slot"`
+	parkTakeover
+	Returning bool `json:"returning,omitempty"`
+	Held      bool `json:"held,omitempty"`
+}
+
+// slotSnapshot is the call's parkRings, nil for a call that came from no slot.
+func (c *Call) slotSnapshot() *parkRings {
+	a := c.offSlot
+	if a == nil {
+		return nil
+	}
+	return &parkRings{Slot: a.slot.ID, Returning: a.returning, Held: a.held,
+		parkTakeover: parkTakeover{Parker: a.parker.ID, ParkedAt: a.parkedAt, ReturnsAt: a.returnsAt, Unreached: a.unreached}}
+}
+
+// resumeSlot gives an adopted call that rings its slot back.
+func (c *Call) resumeSlot(s *parkRings) {
+	if s == nil || c.e.cfg.Parking == nil {
+		return
+	}
+	slot, ok := c.e.parkSlot(s.Slot)
+	if !ok {
+		return
+	}
+	// The snapshot names the caller and the legs that ring
+	a := &parkApp{slot: slot, call: c, parker: c.parkerOf(s.Parker), parkedAt: s.ParkedAt, returnsAt: s.ReturnsAt, unreached: s.Unreached,
+		returning: s.Returning, held: s.Held, legs: 1}
+	c.offSlot = a
+	if a.held {
+		a.take()
+		c.e.parkChanged(slot)
+	}
 }
 
 // parkTakeover is a parked call's part of the adoption snapshot.
@@ -599,15 +715,7 @@ func (a *parkApp) Resume(c *Call, state []byte, _ []*Leg) {
 	if st.ReturnsAt.After(a.returnsAt) {
 		a.returnsAt = st.ReturnsAt
 	}
-	if st.Parker != "" {
-		ctx, cancel := c.e.command()
-		if x, err := c.Directory().Extension(ctx, st.Parker); err == nil {
-			a.parker = x
-		} else {
-			a.parker = Extension{ID: st.Parker}
-		}
-		cancel()
-	}
+	a.parker = c.parkerOf(st.Parker)
 	c.afterGiveUp, c.rebounds = nil, nil
 	c.state = CallRouting
 	// The music plays on in the call's bridge
@@ -615,10 +723,8 @@ func (a *parkApp) Resume(c *Call, state []byte, _ []*Leg) {
 	if c.SegmentKind() != "park" {
 		c.openSegment("park", a.parker.ID, "")
 	}
-	ps := c.e.parking()
-	ps.bySlot[a.slot.ID] = append(ps.bySlot[a.slot.ID], a)
-	list := ps.bySlot[a.slot.ID]
-	slices.SortStableFunc(list, func(x, y *parkApp) int { return x.parkedAt.Compare(y.parkedAt) })
+	a.take()
+	list := c.e.parking().bySlot[a.slot.ID]
 	c.After("park", max(a.returnsAt.Sub(c.e.now()), 0))
 	// A slot holds no more calls than it takes: the calls parked last
 	// keep it, the earlier ones come back now as their time would
@@ -631,6 +737,19 @@ func (a *parkApp) Resume(c *Call, state []byte, _ []*Leg) {
 }
 
 var _ AppTakeover = (*parkApp)(nil)
+
+// parkerOf is the extension with the id, by its id alone when it cannot be read.
+func (c *Call) parkerOf(id string) Extension {
+	if id == "" {
+		return Extension{}
+	}
+	ctx, cancel := c.e.command()
+	defer cancel()
+	if x, err := c.Directory().Extension(ctx, id); err == nil {
+		return x
+	}
+	return Extension{ID: id}
+}
 
 func (a *parkApp) parked() ParkedCall {
 	c := a.call
@@ -819,6 +938,7 @@ func (e *Engine) retrieve(c *Call, a *parkApp) bool {
 	}
 	leg := t.legs[len(t.legs)-1]
 	t.closeSegment("retrieved")
+	t.pickedUp = a.held // the phones it rings stop as answered elsewhere
 	t.Logger().Info("retrieved from a parking slot", "slot", a.slot.Number, "device", leg.Device.ID)
 	t.Connect(leg)
 	return true
@@ -956,7 +1076,8 @@ func (e *Engine) retrieveTo(extensionID, callID string) error {
 	if ring <= 0 {
 		ring = e.cfg.RingTimeout
 	}
-	t.closeSegment("retrieved")
+	target.returning = false
+	target.closeSegment("retrieved")
 	t.dest = Destination{Kind: DestinationExtension, ID: x.ID, Number: x.Number, Extension: x}
 	t.Logger().Info("a parked call rings an extension that retrieves it", "slot", target.slot.Number, "extension", x.Number)
 	target.rings(t, NewRingExtension(x, ring))

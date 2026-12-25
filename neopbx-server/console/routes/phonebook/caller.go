@@ -19,6 +19,9 @@ func noCallerLookup(w http.ResponseWriter, r *http.Request) {
 	routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found")
 }
 
+// hasCallWith reports whether the person has or had a call with the number, and with
+// onServer that it may have been the emergency service calling back, also when that call
+// was handed on or merged into another one: then no lookup provider is asked (#2852).
 func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension calling.Extension, otherExtID, raw, number string) (found, onServer bool) {
 	ctx := r.Context()
 	current := routeutil.IDText(extension.ID)
@@ -49,11 +52,11 @@ func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension
 				}
 			}
 			if c.From.ExtensionID == id && c.To.ExtensionID != id && matches(c.To) {
-				return true, mayBeCallBack(c)
+				return true, c.CallBack
 			}
 			if slices.ContainsFunc(c.Parties, func(p engine.Party) bool { return p.ExtensionID == id }) &&
 				slices.ContainsFunc(c.Parties, func(p engine.Party) bool { return p.ExtensionID != id && matches(p) }) {
-				return true, mayBeCallBack(c)
+				return true, c.CallBack
 			}
 			otherMatches := (c.From.ExtensionID != id && matches(c.From)) ||
 				(c.Direction != engine.DirectionInbound && c.To.ExtensionID != id && matches(c.To))
@@ -61,7 +64,7 @@ func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension
 				continue
 			}
 			if c.To.ExtensionID == id || (c.AnsweredBy != nil && c.AnsweredBy.ExtensionID == id) {
-				return true, mayBeCallBack(c)
+				return true, c.CallBack
 			}
 			if len(c.Ringing) > 0 {
 				ringing := access.Scope{}
@@ -79,7 +82,7 @@ func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension
 					return false, false
 				}
 				if ownDevice {
-					return true, mayBeCallBack(c)
+					return true, c.CallBack
 				}
 			}
 		}
@@ -106,10 +109,4 @@ func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension
 		return false, false
 	}
 	return true, onServer
-}
-
-// mayBeCallBack reports whether a live call may be the emergency service calling
-// back: no lookup provider is asked who it is (#2852).
-func mayBeCallBack(c engine.CallSnapshot) bool {
-	return c.Direction == engine.DirectionInbound && c.CallBack
 }

@@ -1506,10 +1506,19 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 	}
 	c.dropWaits()
 	c.closeSegment(string(outcome))
+	if c.offSlot != nil {
+		c.e.parkStep(func() { c.giveUp(outcome, cause) })
+		return
+	}
+	c.giveUp(outcome, cause)
+}
+
+func (c *Call) giveUp(outcome Outcome, cause asterisk.Cause) {
 	slot := c.offSlot
 	if slot != nil && slot.back(c, outcome) {
 		return
 	}
+	c.leaveSlot()
 	if c.Rebound(outcome) {
 		return
 	}
@@ -1655,6 +1664,7 @@ func (c *Call) Connect(leg *Leg) {
 	if c.ended {
 		return
 	}
+	c.leaveSlot()
 	// An emergency call is connected first: an Asterisk that is slow to end
 	// the ringing tone does not keep the caller from the line.
 	stopTone := c.rec.Emergency && c.ringingTone
@@ -1742,7 +1752,7 @@ func (c *Call) connected(leg *Leg, stopTone bool) {
 	c.state = CallTalking
 	clear(c.wakeDevices)
 	clear(c.declinedWake)
-	c.afterGiveUp, c.rebounds, c.offSlot = nil, nil, nil
+	c.afterGiveUp, c.rebounds = nil, nil
 	c.parties = []*Leg{c.caller, leg}
 	c.openTalk()
 	c.dirty = true
@@ -1893,6 +1903,7 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 		// target did not answer afterwards; the segment says that.
 		outcome = OutcomeAnswered
 	}
+	c.leaveSlot()
 	c.state = CallEnded
 	c.rec.Outcome = outcome
 	c.rec.EndedBy = by

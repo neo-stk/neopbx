@@ -901,13 +901,15 @@ func RecentCallWith(ctx context.Context, q store.Querier, extensionID, otherExte
 	return recentCallWith(ctx, q, extensionID, otherExtensionID, raw, number, since, "")
 }
 
-// RecentCallBackWith reports whether such a call came in and may have been the
-// emergency service calling back: it came within the window after an emergency
-// call, or during one. Which departments an emergency call reached is known only
-// while the engine remembers it, so one of any department counts.
+// RecentCallBackWith reports whether such a call may have been the emergency service
+// calling back: its caller came in within the window after an emergency call, or
+// during one. Which departments an emergency call reached is known only while the
+// engine remembers it, so one of any department counts.
 func RecentCallBackWith(ctx context.Context, q store.Querier, extensionID, otherExtensionID, raw, number string, since time.Time) (bool, error) {
-	rows, err := q.Query(ctx, `SELECT started_at, ended_at FROM calls WHERE (emergency = 1 OR emergency_ms > 0) AND (ended_at IS NULL OR ended_at >= ?)`,
-		store.TimeValue(since.Add(-engine.EmergencyCallBackWindow)))
+	from := since.Add(-engine.EmergencyCallBackWindow)
+	// No emergency call runs for a day: one without an end was never closed
+	rows, err := q.Query(ctx, `SELECT started_at, ended_at FROM calls WHERE (emergency = 1 OR emergency_ms > 0) AND started_at >= ? AND (ended_at IS NULL OR ended_at >= ?)`,
+		store.TimeValue(from.Add(-24*time.Hour)), store.TimeValue(from))
 	if err != nil {
 		return false, err
 	}
@@ -925,10 +927,15 @@ func RecentCallBackWith(ctx context.Context, q store.Querier, extensionID, other
 		return false, err
 	}
 	for _, w := range open {
-		and, args := ` AND c.direction = 'inbound' AND c.ended_at >= ?`, []any{store.TimeValue(w.from.Time)}
+		until := w.from.Add(24 * time.Hour)
 		if !w.until.IsZero() {
-			and, args = and+` AND c.started_at <= ?`, append(args, store.TimeValue(w.until.Add(engine.EmergencyCallBackWindow)))
+			until = w.until.Add(engine.EmergencyCallBackWindow)
 		}
+		// A caller who came in on a line and was handed on or merged is in a call of any
+		// direction
+		and := ` AND c.ended_at >= ? AND (c.direction = 'inbound' AND c.started_at <= ? OR EXISTS (SELECT 1 FROM call_legs l3
+			WHERE l3.call_id = c.id AND l3.trunk_id <> '' AND l3.role IN ('caller', 'transfer') AND l3.started_at <= ?))`
+		args := []any{store.TimeValue(w.from.Time), store.TimeValue(until), store.TimeValue(until)}
 		if found, err := recentCallWith(ctx, q, extensionID, otherExtensionID, raw, number, since, and, args...); err != nil || found {
 			return found, err
 		}

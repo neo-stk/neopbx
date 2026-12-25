@@ -3,13 +3,16 @@ package engine
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 )
 
 // extraNumbers is a directory that also knows the numbers of parking and
@@ -726,7 +729,7 @@ func TestAParkedCallWaitsForSlotsThatCannotBeReadAtTheStart(t *testing.T) {
 func TestAParkedCallWaitsForAPhoneThatCanBeReached(t *testing.T) {
 	slots := twoSlots()
 	slots[0].MusicClass = "front-desk"
-	w := newParkWorld(t, slots)
+	w := newParkWorldWith(t, slots, movingClock)
 	w.talking()
 	w.b1.Transfer("701")
 	w.settle()
@@ -739,7 +742,7 @@ func TestAParkedCallWaitsForAPhoneThatCanBeReached(t *testing.T) {
 	w.mu.Unlock()
 	w.advance(3*time.Minute + 30*time.Second)
 	calls := w.parked("s1")
-	if len(calls) != 1 || !calls[0].ParkedAt.Equal(parkedAt) || !calls[0].ReturnsAt.Equal(parkedAt.Add(4*time.Minute)) {
+	if len(calls) != 1 || !calls[0].ParkedAt.Equal(parkedAt) || calls[0].ReturnsAt.Round(time.Second) != parkedAt.Add(4*time.Minute).Round(time.Second) {
 		t.Fatalf("on the slot: %+v", calls)
 	}
 	if live := w.liveCalls(); len(live) != 1 || live[0].State != CallRouting {
@@ -760,13 +763,13 @@ func TestAParkedCallWaitsForAPhoneThatCanBeReached(t *testing.T) {
 	}
 	w.b1.SetOnline(true)
 	w.advance(40 * time.Second)
-	if !w.b1.Ringing() || len(w.parked("s1")) != 0 {
+	if !w.b1.Ringing() || len(w.parked("s1")) != 1 {
 		t.Fatalf("the phone that is back rings: %v, on the slot: %v", w.b1.Ringing(), w.parked("s1"))
 	}
 	w.b1.Answer()
 	w.settle()
-	if !w.a1.TalksTo(w.b1) {
-		t.Fatal("the parker and the parked party do not talk")
+	if !w.a1.TalksTo(w.b1) || len(w.parked("s1")) != 0 || w.ast.DeviceState("ext-701") != asterisk.DeviceNotInUse {
+		t.Fatalf("alice talks to bob: %v, on the slot: %v", w.a1.TalksTo(w.b1), w.parked("s1"))
 	}
 	w.a1.HangUp()
 	w.settle()
@@ -778,7 +781,7 @@ func TestAParkedCallWaitsForAPhoneThatCanBeReached(t *testing.T) {
 // server restarts meanwhile (#3014).
 func TestAParkedCallNobodyCanTakeEndsAfterTenMinutes(t *testing.T) {
 	for _, restart := range []bool{false, true} {
-		w := newParkWorld(t, twoSlots())
+		w := newParkWorldWith(t, twoSlots(), movingClock)
 		w.talking()
 		w.b1.Transfer("701")
 		w.settle()
@@ -834,6 +837,32 @@ func TestAParkedCallThatVoicemailOrNobodyTakes(t *testing.T) {
 		w.advance(time.Minute)
 		w.assertClean()
 	})
+	t.Run("voicemail set up while a dead phone is tried", func(t *testing.T) {
+		voicemail := false
+		w := newParkWorldWith(t, twoSlots(), func(c *Config) {
+			c.Next = func(*Call, Outcome) Application {
+				if !voicemail {
+					return nil
+				}
+				return &announce{media: "sound:box"}
+			}
+		})
+		w.talking()
+		w.b1.Transfer("701")
+		w.settle()
+		w.b1.SetBehaviour(fake.Behaviour{Unreachable: true})
+		w.advance(2*time.Minute + 5*time.Second)
+		if len(w.parked("s1")) != 1 {
+			t.Fatal("not on the slot during the second try")
+		}
+		voicemail = true
+		w.advance(26 * time.Second)
+		if len(w.parked("s1")) != 0 || w.ast.DeviceState("ext-701") != asterisk.DeviceNotInUse || !w.ast.Did("play ") {
+			t.Errorf("on the slot: %v, its lamp %q", w.parked("s1"), w.ast.DeviceState("ext-701"))
+		}
+		w.advance(time.Minute)
+		w.assertClean()
+	})
 	t.Run("back from a wait elsewhere", func(t *testing.T) {
 		slots := twoSlots()
 		slots[0].Return = Ref{Kind: "wait", ID: "1"}
@@ -854,7 +883,7 @@ func TestAParkedCallThatVoicemailOrNobodyTakes(t *testing.T) {
 		w.assertClean()
 	})
 	t.Run("taken without a phone", func(t *testing.T) {
-		w := newParkWorld(t, twoSlots())
+		w := newParkWorldWith(t, twoSlots(), movingClock)
 		w.talking()
 		w.b1.Transfer("701")
 		w.settle()
@@ -870,6 +899,7 @@ func TestAParkedCallThatVoicemailOrNobodyTakes(t *testing.T) {
 		}
 		w.a1.HangUp()
 		w.settle()
+		wantSegments(t, w.call("c1"), "ring:bob:answered", "talk:bob:transferred", "park:bob:hung_up")
 		w.assertClean()
 	})
 }
@@ -880,4 +910,182 @@ type waitThenNobody struct{ waitThenAnnounce }
 func (waitThenNobody) Timer(c *Call, _ string) {
 	c.ReleaseHold()
 	c.GiveUp(OutcomeUnavailable, asterisk.CauseSubscriberAbsent)
+}
+
+// movingClock has the engine read a later time each time, as a real clock does.
+func movingClock(c *Config) { c.Clock = &laterClock{Clock: c.Clock} }
+
+type laterClock struct {
+	clock.Clock
+	n atomic.Int64
+}
+
+func (l *laterClock) Now() time.Time { return l.Clock.Now().Add(time.Duration(l.n.Add(1))) }
+
+// A phone that is registered and dead gives no sign of life for its whole ring time:
+// the call goes back to its slot (#3014). From the second try on it keeps the slot
+// while the phone is tried: the lamp stays on, nobody else parks there, and a colleague
+// who dials the slot takes the call. A server restart changes nothing about it.
+func TestAParkedCallKeepsItsSlotWhileADeadPhoneIsTried(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		w := newParkWorldWith(t, twoSlots(), movingClock)
+		dave := w.user("dave", "204", "Dave Example")
+		d1 := w.device(dave, "d1", fake.Behaviour{AnswerAfter: time.Second})
+		w.talking()
+		w.b1.Transfer("701")
+		w.settle()
+		w.b1.SetBehaviour(fake.Behaviour{Unreachable: true})
+		w.advance(65 * time.Second)
+		if restart {
+			w.restart()
+		}
+		w.advance(30 * time.Second)
+		if len(w.parked("s1")) != 1 || w.a1.Hears() != "moh" {
+			t.Fatalf("restart %v: after the first try on the slot: %v, the caller hears %q", restart, w.parked("s1"), w.a1.Hears())
+		}
+		w.advance(30 * time.Second) // the second try
+		if restart {
+			w.restart()
+		}
+		if live := w.liveCalls(); len(live) != 1 || len(live[0].Ringing) != 1 {
+			t.Fatalf("restart %v: the phone is not tried again: %+v", restart, live)
+		}
+		if len(w.parked("s1")) != 1 || w.ast.DeviceState("ext-701") != asterisk.DeviceInUse {
+			t.Errorf("restart %v: during the try on the slot: %v, its lamp %q", restart, w.parked("s1"), w.ast.DeviceState("ext-701"))
+		}
+		d1.Dial("203")
+		w.settle()
+		w.c1.Answer()
+		w.settle()
+		w.c1.Transfer("701")
+		w.settle()
+		if got := w.c1.TransferStates(); len(got) != 1 || got[0] != asterisk.TransferDeclined || !w.c1.TalksTo(d1) {
+			t.Errorf("restart %v: somebody else parks on the slot: %v", restart, got)
+		}
+		d1.HangUp()
+		w.settle()
+		w.c1.Dial("701")
+		w.settle()
+		if !w.c1.TalksTo(w.a1) || len(w.parked("s1")) != 0 || w.ast.DeviceState("ext-701") != asterisk.DeviceNotInUse {
+			t.Fatalf("restart %v: carol talks to alice: %v, on the slot: %v", restart, w.c1.TalksTo(w.a1), w.parked("s1"))
+		}
+		if live := w.liveCalls(); len(live) != 1 || len(live[0].Ringing) != 0 {
+			t.Errorf("restart %v: the phone is tried on: %+v", restart, live)
+		}
+		w.a1.HangUp()
+		w.advance(40 * time.Second)
+		if !slices.ContainsFunc(w.call("c1").Legs, func(l LegRecord) bool { return l.DeviceID == "b1" && l.Result == LegAnsweredElsewhere }) {
+			t.Errorf("restart %v: the phone that was tried missed the call: %+v", restart, w.call("c1").Legs)
+		}
+		w.assertClean()
+	}
+}
+
+// While a dead phone is tried, a person takes the call through the API, or the caller
+// gives up: the phone is not tried on and the slot is free.
+func TestAParkedCallIsTakenWhileADeadPhoneIsTried(t *testing.T) {
+	for _, taken := range []bool{false, true} {
+		w := newParkWorldWith(t, twoSlots(), movingClock)
+		w.talking()
+		w.b1.Transfer("701")
+		w.settle()
+		w.b1.SetBehaviour(fake.Behaviour{Unreachable: true})
+		w.advance(2*time.Minute + 5*time.Second)
+		if live := w.liveCalls(); len(live) != 1 || len(live[0].Ringing) != 1 || len(w.parked("s1")) != 1 {
+			t.Fatalf("no second try: %+v", live)
+		}
+		if taken {
+			if err := w.eng.RetrieveParked(t.Context(), "carol", "c1"); err != nil {
+				t.Fatal(err)
+			}
+			w.advance(time.Second)
+			w.c1.Answer()
+			w.settle()
+			if live := w.liveCalls(); !w.c1.TalksTo(w.a1) || len(live[0].Ringing) != 0 {
+				t.Errorf("carol talks to alice: %v, %+v", w.c1.TalksTo(w.a1), live)
+			}
+		} else {
+			w.a1.HangUp()
+			w.settle()
+		}
+		if len(w.parked("s1")) != 0 || w.ast.DeviceState("ext-701") != asterisk.DeviceNotInUse {
+			t.Errorf("taken %v: on the slot: %v, its lamp %q", taken, w.parked("s1"), w.ast.DeviceState("ext-701"))
+		}
+		w.a1.HangUp()
+		w.advance(40 * time.Second)
+		w.assertClean()
+	}
+}
+
+// The tries of a dead phone end after ten minutes too, with the slot free again.
+func TestADeadPhoneIsTriedForTenMinutes(t *testing.T) {
+	w := newParkWorldWith(t, twoSlots(), movingClock)
+	w.talking()
+	w.b1.Transfer("701")
+	w.settle()
+	w.b1.SetBehaviour(fake.Behaviour{Unreachable: true})
+	w.advance(11*time.Minute + 20*time.Second)
+	if len(w.parked("s1")) != 1 {
+		t.Fatalf("during the last try on the slot: %v", w.parked("s1"))
+	}
+	w.advance(20 * time.Second)
+	if w.a1.Calls() != 0 || len(w.parked("s1")) != 0 || w.ast.DeviceState("ext-701") != asterisk.DeviceNotInUse {
+		t.Errorf("the caller has %d calls, on the slot: %v, its lamp %q", w.a1.Calls(), w.parked("s1"), w.ast.DeviceState("ext-701"))
+	}
+	w.advance(40 * time.Second)
+	w.assertClean()
+}
+
+// A phone app that sleeps and never comes is a phone that did not ring; one that came
+// was asked (#3014).
+func TestAParkedCallAndASleepingApp(t *testing.T) {
+	for _, comes := range []bool{false, true} {
+		w := newParkWorldWith(t, twoSlots(), func(c *Config) {
+			movingClock(c)
+			c.Wakeable = func(id string) bool { return id == "b1" }
+		})
+		w.talking()
+		w.b1.Transfer("701")
+		w.settle()
+		w.b1.SetOnline(false)
+		w.advance(70 * time.Second)
+		if live := w.liveCalls(); len(live) != 1 || len(live[0].WakeDevices) != 1 {
+			t.Fatalf("the app is not woken: %+v", live)
+		}
+		w.b1.SetOnline(comes)
+		w.advance(25 * time.Second)
+		if n := len(w.parked("s1")); (n == 1) == comes || (w.a1.Calls() == 1) == comes {
+			t.Errorf("the app came %v: %d calls on the slot, the caller has %d", comes, n, w.a1.Calls())
+		}
+		w.a1.HangUp()
+		w.advance(5 * time.Second)
+		w.assertClean()
+	}
+}
+
+// Asterisk does not say who is in the call's bridge: the caller is not hung up for it.
+func TestAParkedCallStaysWhenAsteriskDoesNotSayWhoIsInItsBridge(t *testing.T) {
+	w := newParkWorldWith(t, twoSlots(), quickCommands)
+	w.talking()
+	w.b1.Transfer("701")
+	w.settle()
+	w.b1.SetOnline(false)
+	w.restart()
+	w.ast.Stall("get bridge", 1)
+	w.advance(70 * time.Second)
+	if len(w.parked("s1")) != 1 || w.a1.Hears() != "moh" || !w.ast.Did("stalled get bridge") {
+		t.Errorf("on the slot: %v, the caller hears %q", w.parked("s1"), w.a1.Hears())
+	}
+	w.a1.HangUp()
+	w.settle()
+	w.assertClean()
+}
+
+// A line may give the ringing of a number outside as sound alone: when nobody answers
+// there, it counts as rung. One that was never reached does not.
+func TestANumberOutsideThatNobodyAnswersCountsAsRung(t *testing.T) {
+	c := &Call{legs: []*Leg{{Trunk: "1"}}}
+	if a := (&parkApp{}); !a.rang(c, OutcomeNoAnswer) || a.rang(c, OutcomeUnavailable) {
+		t.Error("a number outside that nobody answers does not count as rung, or one that was not reached does")
+	}
 }
