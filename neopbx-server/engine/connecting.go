@@ -24,7 +24,6 @@ type connecting struct {
 	until    time.Time
 	// then runs once the two are connected (whenConnected).
 	then []func()
-	done bool
 }
 
 // connectFor is how long after the answer the last try to connect the two begins.
@@ -47,13 +46,9 @@ func (a *connecting) Event(c *Call, leg *Leg, _ asterisk.Event) {
 
 func (*connecting) Timer(*Call, string) {}
 
-// Leave hangs up whoever answered when the call goes elsewhere before it was
-// connected.
-func (a *connecting) Leave(c *Call) {
-	if !a.done {
-		c.Hangup(a.leg, asterisk.CauseNormal, LegHungUp)
-	}
-}
+// Leave does nothing: the end of the call and a fax, the only ways out before the
+// two are connected, hang up whoever answered.
+func (*connecting) Leave(*Call) {}
 
 // connecting reports whether somebody answered the call and Asterisk has not
 // connected them yet.
@@ -196,7 +191,6 @@ func (a *connecting) try(c *Call) {
 		}
 		switch {
 		case err == nil:
-			a.done = true
 			c.Logger().Info("a call was connected once Asterisk answered")
 			c.connected(a.leg, a.stopTone)
 			if !c.ended {
