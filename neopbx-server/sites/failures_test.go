@@ -22,12 +22,14 @@ func TestFailedGatewaySignInsAreForgottenAndLimited(t *testing.T) {
 	for range maxFailures {
 		s.failed(host(0), true)
 	}
+	now = now.Add(time.Second)
 	for i := range maxFailedHosts + 5 {
-		s.failed(host(i+1), true)
-		if i == 5 {
+		if i == maxFailedHosts/2 {
+			// Failed first of all, and again later than more than go at once
 			now = now.Add(time.Second)
 			s.failed(host(0), true)
 		}
+		s.failed(host(i+1), true)
 	}
 	if n := len(s.fails); n > maxFailedHosts || n < maxFailedHosts/2 {
 		t.Errorf("%d addresses are counted, want at most %d", n, maxFailedHosts)
