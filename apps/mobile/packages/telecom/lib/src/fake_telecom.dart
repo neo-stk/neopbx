@@ -25,6 +25,7 @@ class FakeCallRecord {
     required this.hasVideo,
     this.serverId,
     required this.isOutgoing,
+    this.goesOnWhenRefused = false,
     required this.state,
     this.muted = false,
     this.groupWithCallId,
@@ -38,6 +39,7 @@ class FakeCallRecord {
   bool hasVideo;
   String? serverId;
   final bool isOutgoing;
+  bool goesOnWhenRefused;
   FakeCallState state;
   bool muted;
   String? groupWithCallId;
@@ -194,7 +196,7 @@ class FakeTelecom implements Telecom {
 
   @override
   Future<void> startOutgoingCall(OutgoingCallRequest request) async {
-    _ensureCapacity();
+    if (!request.goesOnWhenRefused) _ensureCapacity();
     for (final existing in activeCalls) {
       if (existing.state == FakeCallState.active) {
         existing.state = FakeCallState.held;
@@ -209,6 +211,7 @@ class FakeTelecom implements Telecom {
       hasVideo: request.hasVideo,
       serverId: request.serverId,
       isOutgoing: true,
+      goesOnWhenRefused: request.goesOnWhenRefused,
       state: FakeCallState.dialing,
     );
     if (!isAudioSessionActive) {
@@ -234,6 +237,9 @@ class FakeTelecom implements Telecom {
     }
     if (update.picture != null) {
       call.picture = update.picture;
+    }
+    if (update.goesOnWhenRefused != null) {
+      call.goesOnWhenRefused = update.goesOnWhenRefused!;
     }
   }
 

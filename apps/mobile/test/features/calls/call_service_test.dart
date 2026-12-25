@@ -1552,7 +1552,9 @@ void main() {
         expect(dialer.openedNumbers, isEmpty, reason: '$n: the dialer is never offered');
         expect(uas['fernhill']!.dialedTargets, hasLength(before + 1), reason: n);
         expect(uas['fernhill']!.dialedTargets.last, '112', reason: n);
-        expect(telecom.calls.values.last.handleType, tc.TelecomHandleType.generic, reason: n);
+        final listed = telecom.calls.values.last;
+        expect(listed.handleType, tc.TelecomHandleType.generic, reason: n);
+        expect(listed.goesOnWhenRefused, isTrue, reason: n);
         expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyThroughPhoneSystem], reason: n);
         notices.clear();
         uas['fernhill']!.sessions.last.simulateRemoteEnd();
@@ -2462,6 +2464,69 @@ void main() {
       }
     });
 
+    // The app places an emergency call itself where the phone has no dialer
+    // for it (another country's number, a tablet): Android's call system gets
+    // an address, for the whole call, and is told that the call goes on when
+    // it refuses it (#3162). An iPhone gets the number.
+    for (final android in [true, false]) {
+      test('an emergency call is listed as ${android ? 'an address on Android' : 'a number on an iPhone'}', () async {
+        final (phone, localDialer, localUas, _) = await phoneIn('DE', {
+          'fernhill': _FakeApiCaller()
+            ..emergencyNumbers = frenchServer
+            ..emergencyCountry = 'FR'
+            ..phonebookNames = {'115': 'Samu', '3651 17': 'Police'},
+        }, android: android);
+        for (final (dialled, number) in [('115', '115'), ('3651 17', '365117'), ('17##', '17')]) {
+          await phone.call(dialled);
+          await _pumpMicrotasks();
+          final session = localUas['fernhill']!.sessions.last;
+          final listed = abroadTelecom.calls.values.last;
+          for (final step in [() async {}, session.simulateRemoteAnswer]) {
+            await step();
+            await _pumpMicrotasks();
+            expect(listed.handle, android ? '$number@fernhill.example.net' : dialled);
+            expect(listed.handleType, tc.TelecomHandleType.generic);
+            expect(listed.goesOnWhenRefused, isTrue);
+          }
+          expect(phone.current?.phase, CallPhase.active);
+          session.simulateRemoteEnd();
+          await _pumpMicrotasks();
+        }
+        expect(localDialer.openedNumbers, isEmpty);
+        await phone.call('202');
+        await _pumpMicrotasks();
+        expect(abroadTelecom.calls.values.last.handle, '202');
+        expect(abroadTelecom.calls.values.last.goesOnWhenRefused, isFalse);
+        localUas['fernhill']!.sessions.last.simulateRemoteEnd();
+        await _pumpMicrotasks();
+        // The same for a call that a car or a watch started
+        for (final (handle, goesOn) in [('115', true), ('203', false)]) {
+          abroadTelecom.simulateSystemOutgoingCall(callId: 'car-$handle', handle: handle);
+          await _pumpMicrotasks();
+          expect(localUas['fernhill']!.dialedTargets.last, handle);
+          expect(abroadTelecom.calls['car-$handle']!.goesOnWhenRefused, goesOn && android);
+          localUas['fernhill']!.sessions.last.simulateRemoteEnd();
+          await _pumpMicrotasks();
+        }
+      });
+    }
+
+    // The wait for a phone system may take 20 seconds of the two minutes a
+    // call has that nobody answers: the mark comes before it (#3162)
+    test('an emergency call from a car is marked before a phone system can take it', () async {
+      final (_, _, localUas, _) = await phoneIn('DE', {
+        'fernhill': _FakeApiCaller()
+          ..emergencyNumbers = frenchServer
+          ..emergencyCountry = 'FR',
+      });
+      localUas['fernhill']!.simulateServerRestart();
+      await _pumpMicrotasks();
+      abroadTelecom.simulateSystemOutgoingCall(callId: 'car', handle: '115');
+      await _pumpMicrotasks();
+      expect(localUas['fernhill']!.dialedTargets, isEmpty);
+      expect(abroadTelecom.calls['car']!.goesOnWhenRefused, isTrue);
+    });
+
     // Android alone refuses an emergency number from an app
     test('a call to such an extension is a number for the call system of an iPhone', () async {
       final (phone, _, _, _) = await phoneIn('AT', {
@@ -2493,8 +2558,15 @@ void main() {
       expect(localUas['fernhill']!.dialedTargets, ['142']);
       localUas['fernhill']!.sessions.last.simulateRemoteEnd();
       await _pumpMicrotasks();
-      await again('c3', '144@old.example');
-      expect(localDialer.openedNumbers, ['144']);
+      // An emergency number goes to the phone's dialer, whichever system the
+      // address names, and the call system's own call ends (#3162)
+      for (final (n, handle) in ['144@old.example', '112@fernhill.example.net', '+43144@branch.example.net'].indexed) {
+        await again('e$n', handle);
+        expect(abroadTelecom.calls['e$n']?.state, tc.FakeCallState.ended);
+      }
+      expect(localDialer.openedNumbers, ['144', '112', '144']);
+      expect(localUas['fernhill']!.dialedTargets, ['142']);
+      expect(localUas['branch']!.dialedTargets, ['143']);
     });
 
     // The phone may be wrong about its country, so an extension wins over no

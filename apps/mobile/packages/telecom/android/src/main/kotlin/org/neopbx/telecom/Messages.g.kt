@@ -405,7 +405,12 @@ data class WireOutgoingCallRequest (
   val handleType: WireHandleType,
   val displayName: String? = null,
   val hasVideo: Boolean,
-  val serverId: String? = null
+  val serverId: String? = null,
+  /**
+   * The call goes on when Android's call system refuses it: it keeps the
+   * sound, the notification and the service that carries it in the background.
+   */
+  val goesOnWhenRefused: Boolean
 )
  {
   companion object {
@@ -416,7 +421,8 @@ data class WireOutgoingCallRequest (
       val displayName = pigeonVar_list[3] as String?
       val hasVideo = pigeonVar_list[4] as Boolean
       val serverId = pigeonVar_list[5] as String?
-      return WireOutgoingCallRequest(callId, handle, handleType, displayName, hasVideo, serverId)
+      val goesOnWhenRefused = pigeonVar_list[6] as Boolean
+      return WireOutgoingCallRequest(callId, handle, handleType, displayName, hasVideo, serverId, goesOnWhenRefused)
     }
   }
   fun toList(): List<Any?> {
@@ -427,6 +433,7 @@ data class WireOutgoingCallRequest (
       displayName,
       hasVideo,
       serverId,
+      goesOnWhenRefused,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -437,7 +444,7 @@ data class WireOutgoingCallRequest (
       return true
     }
     val other = other as WireOutgoingCallRequest
-    return MessagesPigeonUtils.deepEquals(this.callId, other.callId) && MessagesPigeonUtils.deepEquals(this.handle, other.handle) && MessagesPigeonUtils.deepEquals(this.handleType, other.handleType) && MessagesPigeonUtils.deepEquals(this.displayName, other.displayName) && MessagesPigeonUtils.deepEquals(this.hasVideo, other.hasVideo) && MessagesPigeonUtils.deepEquals(this.serverId, other.serverId)
+    return MessagesPigeonUtils.deepEquals(this.callId, other.callId) && MessagesPigeonUtils.deepEquals(this.handle, other.handle) && MessagesPigeonUtils.deepEquals(this.handleType, other.handleType) && MessagesPigeonUtils.deepEquals(this.displayName, other.displayName) && MessagesPigeonUtils.deepEquals(this.hasVideo, other.hasVideo) && MessagesPigeonUtils.deepEquals(this.serverId, other.serverId) && MessagesPigeonUtils.deepEquals(this.goesOnWhenRefused, other.goesOnWhenRefused)
   }
 
   override fun hashCode(): Int {
@@ -448,10 +455,11 @@ data class WireOutgoingCallRequest (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.displayName)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.hasVideo)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.serverId)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.goesOnWhenRefused)
     return result
   }
   override fun toString(): String {
-    return "WireOutgoingCallRequest(callId=$callId, handle=$handle, handleType=$handleType, displayName=$displayName, hasVideo=$hasVideo, serverId=$serverId)"
+    return "WireOutgoingCallRequest(callId=$callId, handle=$handle, handleType=$handleType, displayName=$displayName, hasVideo=$hasVideo, serverId=$serverId, goesOnWhenRefused=$goesOnWhenRefused)"
   }
 }
 
@@ -469,7 +477,9 @@ data class WireCallUpdate (
    * The caller's picture (PNG or JPEG, about 96 px) for the call
    * notification; Android shows it, CallKit takes none.
    */
-  val picture: ByteArray? = null
+  val picture: ByteArray? = null,
+  /** As in [WireOutgoingCallRequest], for a call the system started itself. */
+  val goesOnWhenRefused: Boolean? = null
 )
  {
   companion object {
@@ -483,7 +493,8 @@ data class WireCallUpdate (
       val supportsGrouping = pigeonVar_list[6] as Boolean?
       val supportsDtmf = pigeonVar_list[7] as Boolean?
       val picture = pigeonVar_list[8] as ByteArray?
-      return WireCallUpdate(callId, displayName, handle, handleType, hasVideo, supportsHolding, supportsGrouping, supportsDtmf, picture)
+      val goesOnWhenRefused = pigeonVar_list[9] as Boolean?
+      return WireCallUpdate(callId, displayName, handle, handleType, hasVideo, supportsHolding, supportsGrouping, supportsDtmf, picture, goesOnWhenRefused)
     }
   }
   fun toList(): List<Any?> {
@@ -497,6 +508,7 @@ data class WireCallUpdate (
       supportsGrouping,
       supportsDtmf,
       picture,
+      goesOnWhenRefused,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -507,7 +519,7 @@ data class WireCallUpdate (
       return true
     }
     val other = other as WireCallUpdate
-    return MessagesPigeonUtils.deepEquals(this.callId, other.callId) && MessagesPigeonUtils.deepEquals(this.displayName, other.displayName) && MessagesPigeonUtils.deepEquals(this.handle, other.handle) && MessagesPigeonUtils.deepEquals(this.handleType, other.handleType) && MessagesPigeonUtils.deepEquals(this.hasVideo, other.hasVideo) && MessagesPigeonUtils.deepEquals(this.supportsHolding, other.supportsHolding) && MessagesPigeonUtils.deepEquals(this.supportsGrouping, other.supportsGrouping) && MessagesPigeonUtils.deepEquals(this.supportsDtmf, other.supportsDtmf) && MessagesPigeonUtils.deepEquals(this.picture, other.picture)
+    return MessagesPigeonUtils.deepEquals(this.callId, other.callId) && MessagesPigeonUtils.deepEquals(this.displayName, other.displayName) && MessagesPigeonUtils.deepEquals(this.handle, other.handle) && MessagesPigeonUtils.deepEquals(this.handleType, other.handleType) && MessagesPigeonUtils.deepEquals(this.hasVideo, other.hasVideo) && MessagesPigeonUtils.deepEquals(this.supportsHolding, other.supportsHolding) && MessagesPigeonUtils.deepEquals(this.supportsGrouping, other.supportsGrouping) && MessagesPigeonUtils.deepEquals(this.supportsDtmf, other.supportsDtmf) && MessagesPigeonUtils.deepEquals(this.picture, other.picture) && MessagesPigeonUtils.deepEquals(this.goesOnWhenRefused, other.goesOnWhenRefused)
   }
 
   override fun hashCode(): Int {
@@ -521,10 +533,11 @@ data class WireCallUpdate (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.supportsGrouping)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.supportsDtmf)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.picture)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.goesOnWhenRefused)
     return result
   }
   override fun toString(): String {
-    return "WireCallUpdate(callId=$callId, displayName=$displayName, handle=$handle, handleType=$handleType, hasVideo=$hasVideo, supportsHolding=$supportsHolding, supportsGrouping=$supportsGrouping, supportsDtmf=$supportsDtmf, picture=${picture?.contentToString()})"
+    return "WireCallUpdate(callId=$callId, displayName=$displayName, handle=$handle, handleType=$handleType, hasVideo=$hasVideo, supportsHolding=$supportsHolding, supportsGrouping=$supportsGrouping, supportsDtmf=$supportsDtmf, picture=${picture?.contentToString()}, goesOnWhenRefused=$goesOnWhenRefused)"
   }
 }
 
