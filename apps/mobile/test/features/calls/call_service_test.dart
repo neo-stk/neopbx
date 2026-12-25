@@ -1414,6 +1414,7 @@ void main() {
 
         await sync([_system('fernhill', signedIn: false)]);
         expect(emergency.hungUp, isFalse);
+        expect(service.emergencyUpOn('fernhill'), isTrue);
         expect(ua.stopped, isFalse);
         expect(other.hungUp, isTrue);
         expect(ringing.lastRejectStatus, 480, reason: 'it goes on ringing on the other devices');
@@ -1442,6 +1443,7 @@ void main() {
         expect(emergency.hungUp, isTrue);
         expect(ua.stopped, isTrue);
         expect(service.current, isNull);
+        expect(service.emergencyUpOn('fernhill'), isFalse);
         expect(uas['fernhill'], isNot(same(ua)));
       },
     );

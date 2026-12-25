@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Přejmenovat telefonní ústřednu",
   "settingsPlayTone": "Přehrát vyzvánění",
   "settingsRemove": "Odebrat z tohoto telefonu",
+  "settingsRemoveEmergency": "Probíhá tísňové volání. Nejprve zavěste.",
   "settingsRemoveText": "Aplikace se odhlásí a zapomene tuto ústřednu. Později ji můžeš přidat znovu.",
   "settingsRemoveTitle": "Odebrat {name}?",
   "settingsRingTone": "Vyzvánění",

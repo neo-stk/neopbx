@@ -1214,7 +1214,8 @@ Who else can use the install key and the session on the same computer:
   dialled on it. The emergency call stays on the screen with Mute and Hang up until somebody hangs up
   (`MobileCallService._endSlot`), and says that the person signs in again after it. A sign-in
   meanwhile gets its phone once that call is over. A sign-out that already waits for another call
-  still waits for that one. Removing the phone system from the app ends the call.
+  still waits for that one. While it is up, the app does not remove its phone system and says to hang
+  up first.
 - **A sign-out reaches the server** also when the preferences refuse the note of it
   ([#2479](https://github.com/neo-stk/neopbx/issues/2479)): it is sent at once, and while the server
   does not answer it is sent again as long as the app runs. The note is for a restart in between.

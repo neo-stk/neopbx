@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Nimeä uudelleen",
       "phone_system_rename_title": "Nimeä puhelinjärjestelmä uudelleen",
       "remove": "Poista tästä puhelimesta",
+      "remove_emergency": "Hätäpuhelu on käynnissä. Lopeta puhelu ensin.",
       "remove_text": "Sovellus kirjautuu ulos ja unohtaa tämän puhelinjärjestelmän. Voit lisätä sen myöhemmin uudelleen.",
       "remove_title": "Poistetaanko {name}?",
       "ring_tone_system": "Puhelimen oletus",

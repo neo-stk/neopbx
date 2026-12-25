@@ -7970,6 +7970,7 @@
       "phone_system_rename": "名前を変更",
       "phone_system_rename_title": "電話システムの名前を変更",
       "remove": "この電話から削除",
+      "remove_emergency": "緊急通報の通話中です。先に通話を終了してください。",
       "remove_text": "アプリはサインアウトし、この電話システムを削除します。後でもう一度追加できます。",
       "remove_title": "{name} を削除しますか?",
       "ring_tone_system": "端末のデフォルト",

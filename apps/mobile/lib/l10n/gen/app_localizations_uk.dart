@@ -3837,6 +3837,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get settingsRemove => 'Видалити з цього телефона';
 
   @override
+  String get settingsRemoveEmergency => 'Триває екстрений виклик. Спочатку завершіть його.';
+
+  @override
   String get settingsRemoveText => 'Застосунок вийде й забуде цю телефонну систему. Ти зможеш додати її знову пізніше.';
 
   @override

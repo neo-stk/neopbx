@@ -6961,6 +6961,12 @@ abstract class AppLocalizations {
   /// **'Remove from this phone'**
   String get settingsRemove;
 
+  /// Product key mobile.settings.remove_emergency
+  ///
+  /// In en, this message translates to:
+  /// **'An emergency call is up. Hang up first.'**
+  String get settingsRemoveEmergency;
+
   /// Product key mobile.settings.remove_text
   ///
   /// In en, this message translates to:

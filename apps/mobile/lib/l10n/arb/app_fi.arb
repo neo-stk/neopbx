@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Nimeä puhelinjärjestelmä uudelleen",
   "settingsPlayTone": "Toista soittoääni",
   "settingsRemove": "Poista tästä puhelimesta",
+  "settingsRemoveEmergency": "Hätäpuhelu on käynnissä. Lopeta puhelu ensin.",
   "settingsRemoveText": "Sovellus kirjautuu ulos ja unohtaa tämän puhelinjärjestelmän. Voit lisätä sen myöhemmin uudelleen.",
   "settingsRemoveTitle": "Poistetaanko {name}?",
   "settingsRingTone": "Soittoääni",

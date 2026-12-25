@@ -3854,6 +3854,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get settingsRemove => 'Rimuovi da questo telefono';
 
   @override
+  String get settingsRemoveEmergency => 'È in corso una chiamata di emergenza. Prima riaggancia.';
+
+  @override
   String get settingsRemoveText =>
       'L’app si disconnette e dimentica questo centralino. Puoi aggiungerlo di nuovo più tardi.';
 

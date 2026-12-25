@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Hernoemen",
       "phone_system_rename_title": "Telefooncentrale hernoemen",
       "remove": "Van deze telefoon verwijderen",
+      "remove_emergency": "Er loopt een noodoproep. Hang eerst op.",
       "remove_text": "De app meldt zich af en vergeet deze telefooncentrale. Je kunt hem later weer toevoegen.",
       "remove_title": "{name} verwijderen?",
       "ring_tone_system": "Standaard van de telefoon",

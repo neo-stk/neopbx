@@ -483,6 +483,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   bool _isEmergency(_SystemSlot slot, ce.CallSnapshot call) =>
       _callMeta[_callKey(slot.system.id, call.id)]?.emergency ?? false;
 
+  /// Whether an emergency call the person placed is up on [systemId].
+  bool emergencyUpOn(String systemId) => switch (_slots[systemId]) {
+    final slot? => _emergencyUp(slot),
+    null => false,
+  };
+
   /// Whether an emergency call the person placed is up on [slot], or on its way out.
   bool _emergencyUp(_SystemSlot slot) =>
       slot.placingEmergency > 0 || slot.engine.state.calls.any((c) => !c.isEnded && _isEmergency(slot, c));

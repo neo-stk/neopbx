@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "फ़ोन सिस्टम का नाम बदलें",
   "settingsPlayTone": "रिंग टोन चलाएँ",
   "settingsRemove": "इस फ़ोन से हटाएँ",
+  "settingsRemoveEmergency": "एक आपातकालीन कॉल चल रही है। पहले कॉल काटें।",
   "settingsRemoveText": "ऐप साइन आउट करके यह फ़ोन सिस्टम भूल जाता है. आप इसे बाद में फिर जोड़ सकते हैं.",
   "settingsRemoveTitle": "{name} हटाएँ?",
   "settingsRingTone": "रिंग टोन",

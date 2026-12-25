@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Redenumește",
       "phone_system_rename_title": "Redenumește sistemul telefonic",
       "remove": "Elimină de pe acest telefon",
+      "remove_emergency": "Un apel de urgență este în curs. Închide mai întâi.",
       "remove_text": "Aplicația se deconectează și uită această centrală. O poți adăuga din nou mai târziu.",
       "remove_title": "Elimini {name}?",
       "ring_tone_system": "Implicit al telefonului",

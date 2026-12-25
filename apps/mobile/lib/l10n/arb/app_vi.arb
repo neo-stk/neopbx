@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Đổi tên hệ thống điện thoại",
   "settingsPlayTone": "Phát nhạc chuông",
   "settingsRemove": "Gỡ khỏi điện thoại này",
+  "settingsRemoveEmergency": "Đang có cuộc gọi khẩn cấp. Hãy gác máy trước.",
   "settingsRemoveText": "Ứng dụng sẽ đăng xuất và quên hệ thống điện thoại này. Bạn có thể thêm lại sau.",
   "settingsRemoveTitle": "Gỡ {name}?",
   "settingsRingTone": "Nhạc chuông",

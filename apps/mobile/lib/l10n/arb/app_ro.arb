@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Redenumește sistemul telefonic",
   "settingsPlayTone": "Redă tonul de apel",
   "settingsRemove": "Elimină de pe acest telefon",
+  "settingsRemoveEmergency": "Un apel de urgență este în curs. Închide mai întâi.",
   "settingsRemoveText": "Aplicația se deconectează și uită această centrală. O poți adăuga din nou mai târziu.",
   "settingsRemoveTitle": "Elimini {name}?",
   "settingsRingTone": "Ton de apel",

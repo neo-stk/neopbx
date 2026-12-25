@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Renommer",
       "phone_system_rename_title": "Renommer le standard",
       "remove": "Retirer de ce téléphone",
+      "remove_emergency": "Un appel d'urgence est en cours. Raccrochez d'abord.",
       "remove_text": "L’application se déconnecte et oublie ce standard. Vous pourrez l’ajouter de nouveau plus tard.",
       "remove_title": "Retirer {name} ?",
       "ring_tone_system": "Par défaut du téléphone",

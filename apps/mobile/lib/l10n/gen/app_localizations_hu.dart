@@ -3849,6 +3849,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get settingsRemove => 'Eltávolítás erről a telefonról';
 
   @override
+  String get settingsRemoveEmergency => 'Segélyhívás van folyamatban. Előbb bontsd a hívást.';
+
+  @override
   String get settingsRemoveText =>
       'Az alkalmazás kijelentkezik, és elfelejti ezt a telefonrendszert. Később újra hozzáadhatod.';
 
