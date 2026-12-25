@@ -2,16 +2,14 @@
  * Lookup providers (docs/lookup.md) against a seeded server
  * (.github/test-stack/up.sh) and its fake NeoDesk: the seeded providers in
  * their order, the test of a number that finds a NeoDesk person with their
- * computers, provider search and the web caller's lookups, a
- * provider added from the generic template after a step-up, moved, switched
- * off and deleted, and what a manager sees. The tests change the server's
- * data, so they run in order.
+ * computers, provider search and the web caller's lookups, and what a
+ * manager sees. What adds, moves or deletes a provider is in
+ * lookup-oauth.spec.ts.
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test lookup
  */
-import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
+import { dialog, open, rowMenu } from '../people/actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -21,11 +19,7 @@ test.use({ allowProblems: /http 403: (POST|PATCH|PUT|DELETE) .*\/api\/lookup|sta
 
 const PAGE = 'Settings';
 
-/** Writes wait for the store's one write connection, which other suites on a busy machine hold */
 const SLOW = 30_000;
-
-/** A toast; the screen reader's announcer holds the same sentence */
-const toast = (page: Page, text: string) => page.locator('.toast-message', { hasText: text });
 
 test.describe('Lookup providers', () => {
 	test('lists the seeded providers in their order; axe finds nothing', async ({ page }) => {
@@ -71,54 +65,6 @@ test.describe('Lookup providers', () => {
 		await d.getByRole('button', { name: 'Ask' }).click();
 		// Looking up a host nobody has takes a name server its time
 		await expect(d.getByText('The provider could not be reached.').first()).toBeVisible({ timeout: SLOW });
-	});
-
-	test('adds a provider from the generic template after a step-up, moves it, switches it off and deletes it', async ({
-		page
-	}) => {
-		await open(page, '/admin/settings/integrations/lookup', PAGE);
-		await page.getByRole('button', { name: 'Add provider' }).click();
-		const s = dialog(page, 'Add a lookup provider');
-		await s
-			.getByRole('combobox', { name: 'Template' })
-			.selectOption({ label: 'Contact API with JSON (example)' });
-		await s.getByRole('textbox', { name: /^Name/ }).fill('Ticket desk');
-		await s.getByRole('textbox', { name: /^Address/ }).fill('https://tickets.fernhill.example/api');
-		await s.getByLabel(/^Key, token or password/).fill('made-up-key');
-		await s.getByRole('checkbox', { name: 'Support' }).check();
-		await expectNoAxeViolations(page);
-		const sent = nextRequest(page, 'POST', /^\/api\/lookup\/providers$/);
-		await s.getByRole('button', { name: 'Add provider' }).click();
-		const body = bodyOf(await sent);
-		expect(body).toMatchObject({
-			template: 'rest_json',
-			name: 'Ticket desk',
-			auth_kind: 'api_key',
-			secret: 'made-up-key'
-		});
-		const added = toast(page, 'Ticket desk was added.');
-		await stepUpIfAsked(page, added);
-		await expect(added).toBeVisible({ timeout: SLOW });
-		const row = page.getByRole('row', { name: /Ticket desk/ });
-		await expect(row).toContainText('Support');
-		await expect(row).not.toContainText('made-up-key');
-
-		const ordered = nextRequest(page, 'PUT', /^\/api\/lookup\/providers\/order$/);
-		await rowMenu(page, 'Actions for Ticket desk', 'Move up');
-		const ids = bodyOf(await ordered).ids as string[];
-		await expect(toast(page, 'Ticket desk has a new place in the order.')).toBeVisible({ timeout: SLOW });
-		const rows = page.getByRole('table', { name: 'Providers' }).getByRole('row');
-		await expect(rows.nth(2)).toContainText('Ticket desk');
-		expect(ids).toHaveLength(3);
-
-		await rowMenu(page, 'Actions for Ticket desk', 'Switch off');
-		await expect(toast(page, 'Ticket desk is off.')).toBeVisible({ timeout: SLOW });
-		await expect(page.getByRole('row', { name: /Ticket desk/ })).toContainText('Off');
-
-		await rowMenu(page, 'Actions for Ticket desk', 'Delete…');
-		await confirm(page, 'Delete the lookup provider?', 'Delete');
-		await expect(toast(page, 'Ticket desk was deleted.')).toBeVisible({ timeout: SLOW });
-		await expect(page.getByRole('row', { name: /Ticket desk/ })).toHaveCount(0);
 	});
 });
 

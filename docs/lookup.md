@@ -466,7 +466,7 @@ over the limit (`lookup_provider.search_limited`).
 | `lookup` `TestTheNeoDeskTemplateFindsAPersonWithDevices` | The NeoDesk template against the fake NeoDesk |
 | `console` `TestLookupProvidersNeedTheIntegrationPermissionAndAStepUp`, `TestLookupProvidersRefuseWhatDoesNotCheckOut` | Permissions, step-up, checks |
 | `web-ui` `tests/unit/lookup` | The page's logic, the sheet, the test dialog and the contact panel |
-| `web-ui` `e2e/lookup/lookup-oauth.spec.ts` | The OAuth 2 sign-in in the browser, the search in the web caller, a refused renewal on Admin home |
+| `web-ui` `e2e/lookup/lookup-oauth.spec.ts` | The OAuth 2 sign-in in the browser, the search in the web caller, a refused renewal on Admin home; then a provider moved, switched off and deleted |
 | `web-ui` `e2e/lookup/lookup-providers.spec.ts` | The page and the web caller's lookup against the seeded server and the fake NeoDesk |
 
 The end-to-end test of the NeoDesk link runs against the stand-in in this repository, whose requests
