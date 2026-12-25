@@ -413,7 +413,10 @@ func TestAFeedBlocksItsAddressesButNeverAKnownOrTheCreatorsOne(t *testing.T) {
 		}
 		// A feed switched off blocks nothing.
 		off := false
-		if err := db.InTx(ctx, func(tx *store.Tx) error { return UpdateFeed(ctx, tx, clk.Now(), id, FeedFields{Enabled: &off}) }); err != nil {
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			_, err := UpdateFeed(ctx, tx, clk.Now(), id, FeedFields{Enabled: &off})
+			return err
+		}); err != nil {
 			t.Fatal(err)
 		}
 		s.Changed(ctx)
@@ -563,6 +566,57 @@ func TestAnEventHoldsTextOnly(t *testing.T) {
 		list, _, err := ListEvents(ctx, db, EventFilter{Kind: EventKindBlocked}, 10, 0)
 		if err != nil || len(list) != 1 || list[0].Username != "admin" || !s.Check("203.0.113.9").Blocked() {
 			t.Errorf("%d events %v", len(list), err)
+		}
+	})
+}
+
+// feedOf makes a feed that has fetched body.
+func feedOf(t *testing.T, db *store.DB, clk *clock, body string) (*Service, int64) {
+	t.Helper()
+	ctx := context.Background()
+	s := New(Options{DB: db, Now: clk.Now, Fetch: func(context.Context, string) ([]byte, error) { return []byte(body), nil }})
+	name, url := "Test list", "https://lists.example.com/sip.txt"
+	var id int64
+	err := db.InTx(ctx, func(tx *store.Tx) error {
+		var err error
+		id, err = CreateFeed(ctx, tx, clk.Now(), FeedFields{Name: &name, URL: &url})
+		return err
+	})
+	if err == nil {
+		_, err = s.FetchFeed(ctx, id)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, id
+}
+
+// A feed keeps its addresses through every change but one of its own
+// address.
+func TestAFeedKeepsItsAddressesWhenItIsRenamed(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		clk := newClock()
+		s, id := feedOf(t, db, clk, "203.0.113.0/26\n")
+		update := func(name, url string) bool {
+			t.Helper()
+			fetch, on := false, true
+			if err := db.InTx(ctx, func(tx *store.Tx) error {
+				var err error
+				fetch, err = UpdateFeed(ctx, tx, clk.Now(), id, FeedFields{Name: &name, URL: &url, Enabled: &on})
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			s.Changed(ctx)
+			return fetch
+		}
+		fetch := update("Scanners", " https://lists.example.com/sip.txt ")
+		if f, err := GetFeed(ctx, db, id); err != nil || fetch || f.Name != "Scanners" || f.EntryCount != 1 || f.FetchedAt == nil || !s.Check("203.0.113.5").Blocked() {
+			t.Errorf("renamed: %+v %v, fetch again %v", f, err, fetch)
+		}
+		if !update("Scanners", "https://lists.example.com/other.txt") || s.Check("203.0.113.5").Blocked() {
+			t.Error("a new address keeps the addresses of the old one")
 		}
 	})
 }

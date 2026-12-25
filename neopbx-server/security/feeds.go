@@ -241,14 +241,20 @@ func CreateFeed(ctx context.Context, tx *store.Tx, now time.Time, f FeedFields) 
 }
 
 // UpdateFeed changes the fields that are set. A new address forgets the
-// last fetch.
-func UpdateFeed(ctx context.Context, tx *store.Tx, now time.Time, id int64, f FeedFields) error {
+// last fetch; the one the feed has counts as not set. fetch reports whether
+// the feed is to be fetched now: it has a new address or was switched on.
+func UpdateFeed(ctx context.Context, tx *store.Tx, now time.Time, id int64, f FeedFields) (fetch bool, err error) {
 	if err := f.check(); err != nil {
-		return err
+		return false, err
 	}
-	if _, err := GetFeed(ctx, tx, id); err != nil {
-		return err
+	old, err := GetFeed(ctx, tx, id)
+	if err != nil {
+		return false, err
 	}
+	if f.URL != nil && *f.URL == old.URL {
+		f.URL = nil
+	}
+	fetch = f.URL != nil || f.Enabled != nil && *f.Enabled && !old.Enabled
 	set := []string{"updated_at = ?"}
 	args := []any{store.TimeValue(now)}
 	if f.Name != nil {
@@ -257,7 +263,7 @@ func UpdateFeed(ctx context.Context, tx *store.Tx, now time.Time, id int64, f Fe
 	if f.URL != nil {
 		set, args = append(set, "url = ?", "fetched_at = NULL", "entry_count = 0", "last_error = ''"), append(args, *f.URL)
 		if _, err := tx.Exec(ctx, `DELETE FROM security_feed_addresses WHERE feed_id = ?`, id); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if f.Enabled != nil {
@@ -266,8 +272,8 @@ func UpdateFeed(ctx context.Context, tx *store.Tx, now time.Time, id int64, f Fe
 	if f.RefreshSeconds != nil {
 		set, args = append(set, "refresh_seconds = ?"), append(args, *f.RefreshSeconds)
 	}
-	_, err := tx.Exec(ctx, `UPDATE security_feeds SET `+strings.Join(set, ", ")+` WHERE id = ?`, append(args, id)...)
-	return err
+	_, err = tx.Exec(ctx, `UPDATE security_feeds SET `+strings.Join(set, ", ")+` WHERE id = ?`, append(args, id)...)
+	return fetch, err
 }
 
 // DeleteFeed removes a feed and its addresses.
