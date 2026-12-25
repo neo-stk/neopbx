@@ -3692,6 +3692,7 @@
     "trace_no_line": "사용 안 함: 통화를 받을 수 있는 트렁크 없음",
     "trace_not_registered": "시도 안 함: 등록되지 않음",
     "trace_other_company": "다른 회사의 번호",
+    "trace_own_number": "발신자 번호를 거부하여 우리 번호로 다시 시도함",
     "trace_refused": "거부됨",
     "trace_second_server": "두 번째 서버 시도함",
     "trace_sent_to": "보낸 곳",

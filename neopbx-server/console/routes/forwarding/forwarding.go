@@ -358,7 +358,8 @@ type forwardingBody struct {
 }
 
 // forwardingAnswer is the forwarding settings with the lines on which a call
-// that goes on outside shows our number whatever ForwardedCaller says.
+// that goes on outside shows our number although the caller's is chosen, here or
+// on the server.
 type forwardingAnswer struct {
 	forwarding.Forwarding
 	LinesWithOwnNumber []routeutil.NamedLine `json:"lines_with_own_number,omitempty"`
@@ -371,7 +372,8 @@ func (h *handlers) answerForwarding(w http.ResponseWriter, r *http.Request, x ca
 		fail(w, r, "read", err)
 		return
 	}
-	lines, err := routeutil.LinesWithOwnNumberOnly(r, h.d.Calling, x.DepartmentID, x.Number)
+	x.ForwardedCaller = f.ForwardedCaller
+	lines, err := routeutil.LinesWithOwnNumberOnly(r, h.d.Calling, x)
 	if err != nil {
 		routeutil.Internal(w, r, "routing", err)
 		return

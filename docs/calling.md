@@ -245,10 +245,11 @@ things come together (#3188):
 - The line's `foreign_numbers` is on, because its provider lets calls show numbers that are not the
   line's (often called CLIP no screening). Without it providers refuse such a call or put the main number
   in, so our number goes out. `GET /api/extensions/{id}` and `.../forwarding` name the
-  lines without it as `lines_with_own_number`, and the forwarding page shows them when the caller's
-  number is chosen. A line that sends its sign-in name as the user in From cannot have it
+  lines without it as `lines_with_own_number` while the caller's number is chosen, there or on the server,
+  and the forwarding page shows them. A line that sends its sign-in name as the user in From cannot have it
   (`foreign_numbers_fixed_from`).
-- The provider of the incoming call named the caller. A caller who hides their number, a help line, a
+- The provider of the incoming call named the caller, with a subscriber's number
+  (`numbering.SubscriberNumber`: no emergency, short, 116 or premium number). A caller who hides their number, a help line, a
   number somebody dialled or a call flow set, a colleague's call and one that came over a bridge show our
   number as before.
 
@@ -264,7 +265,14 @@ From then carries the caller's number, written as the line writes caller IDs, an
 the header the provider reads (P-Asserted-Identity or P-Preferred-Identity), with Diversion where the
 provider's template names it. Asterisk writes From and P-Asserted-Identity from one number, so a line with
 that header gets a second endpoint without `send_pai`, `fwd-<id>` (`fwd-<id>-2` for the second server), and
-the engine adds the header. The call log keeps the number shown as `caller_id_presented`.
+the engine adds the header. The call log keeps the number shown as `caller_id_presented`. A line without a
+number of its own to name there goes out as before.
+
+When the provider refuses the caller's number before anything rings, or Asterisk does not have the second
+endpoint yet, the same line is dialled once more with our number, within the ring time of the first try, so
+the person stays reachable (`engine.Call.DialOwnNumber`). A busy or declined phone, nobody there, an unknown
+number, a refused sign-in and a codec mismatch are no such refusal. The call's trace then says that the line
+refused the caller's number: its switch is wrong.
 
 Emergency calls never show another number than their own caller ID, whatever these settings say.
 

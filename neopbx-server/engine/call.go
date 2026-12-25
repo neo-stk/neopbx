@@ -62,6 +62,11 @@ type Leg struct {
 	// progress is set once the far end answered the dial with SIP 183: a
 	// phone may ring without ever saying so with a 180.
 	progress bool
+	// sipCause is the SIP status the leg ended with, 0 for none.
+	sipCause int
+	// shown is what the leg to a line was dialled with; its ShownE164 is set
+	// only when the leg showed that number (Call.DialOwnNumber).
+	shown TrunkChoice
 	// SIPCallID is the Call-ID of the INVITE a device sent for its own
 	// call (the caller leg of a device's call), "" until Asterisk told it.
 	// The phone app finds its call among the person's by it (#761).
@@ -218,6 +223,9 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 			l.Cause = ev.Cause
 		}
 		l.lineLost = l.lineLost || noAnswerAnyMore(ev.SIPCause)
+		if ev.SIPCause != 0 {
+			l.sipCause = ev.SIPCause
+		}
 		if !ev.Soft && ev.Cause == asterisk.CauseRedirected && l.Role == RoleCallee && l.Trunk == "" && !l.Gone {
 			// A device's redirect: Asterisk sends the Dial event that
 			// names the number before or after this request, so the leg
@@ -247,6 +255,9 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 			l.Cause = ev.Cause
 		}
 		l.lineLost = l.lineLost || noAnswerAnyMore(ev.SIPCause)
+		if ev.SIPCause != 0 {
+			l.sipCause = ev.SIPCause
+		}
 		l.gone(now)
 		l.Destroyed = true
 	case asterisk.ChannelEnteredBridge:
@@ -560,6 +571,10 @@ type Call struct {
 	// offSlot is the parking slot the call left to ring somebody, until they take
 	// it: it goes back there when Asterisk makes no channel (parkApp.back).
 	offSlot *parkApp
+	// ownNumber holds the lines that did not take the caller's number on this
+	// call, by id, and the targets that had their second try, by number
+	// (DialOwnNumber).
+	ownNumber map[string]bool
 	// transferredBy is the extension that handed the call on last, by a blind
 	// transfer (TransferredBy).
 	transferredBy string

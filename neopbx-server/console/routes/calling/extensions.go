@@ -381,7 +381,7 @@ type extensionDetail struct {
 	calling.Extension
 	LinesThatCannotHide []routeutil.NamedLine `json:"lines_that_cannot_hide,omitempty"`
 	// LinesWithOwnNumber are the lines where a call it forwards shows our
-	// number whatever ForwardedCaller says (#3188).
+	// number although the caller's is chosen (#3188).
 	LinesWithOwnNumber []routeutil.NamedLine `json:"lines_with_own_number,omitempty"`
 }
 
@@ -395,7 +395,7 @@ func (h *handlers) getExtension(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "routing", err)
 		return
 	}
-	own, err := routeutil.LinesWithOwnNumberOnly(r, h.s, x.DepartmentID, x.Number)
+	own, err := routeutil.LinesWithOwnNumberOnly(r, h.s, x)
 	if err != nil {
 		routeutil.Internal(w, r, "routing", err)
 		return

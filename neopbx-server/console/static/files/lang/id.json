@@ -3692,6 +3692,7 @@
     "trace_no_line": "tidak dipakai: tidak ada trunk yang dapat mengambil panggilan",
     "trace_not_registered": "tidak dicoba: tidak terdaftar",
     "trace_other_company": "nomor perusahaan lain",
+    "trace_own_number": "menolak nomor penelepon, dicoba lagi dengan nomor kami",
     "trace_refused": "ditolak",
     "trace_second_server": "server kedua dicoba",
     "trace_sent_to": "Dikirim ke",

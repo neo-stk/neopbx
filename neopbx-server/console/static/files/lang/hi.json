@@ -3692,6 +3692,7 @@
     "trace_no_line": "इस्तेमाल नहीं हुआ: कोई ट्रंक कॉल नहीं ले सका",
     "trace_not_registered": "नहीं आज़माया: पंजीकृत नहीं",
     "trace_other_company": "दूसरी कंपनी का नंबर",
+    "trace_own_number": "कॉलर का नंबर अस्वीकार किया, हमारे नंबर से फिर कोशिश की",
     "trace_refused": "अस्वीकृत",
     "trace_second_server": "दूसरा सर्वर आज़माया गया",
     "trace_sent_to": "यहाँ भेजी गई",

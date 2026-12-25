@@ -3692,6 +3692,7 @@
     "trace_no_line": "غير مستخدمة: لم يتمكن أي خط رئيسي من أخذ المكالمة",
     "trace_not_registered": "لم تتم تجربته: غير مسجّل",
     "trace_other_company": "رقم شركة أخرى",
+    "trace_own_number": "رفض رقم المتصل، أُعيدت المحاولة برقمنا",
     "trace_refused": "مرفوض",
     "trace_second_server": "تمت تجربة الخادم الثاني",
     "trace_sent_to": "أُرسلت إلى",

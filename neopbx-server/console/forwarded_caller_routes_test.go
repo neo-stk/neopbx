@@ -63,10 +63,19 @@ func TestWhatAForwardedCallShowsIsSetInThreePlaces(t *testing.T) {
 		if a := owner.do("PATCH", path+"/forwarding", map[string]any{"forwarded_caller": "both"}); a.status != 400 || a.code() != "forwarded_caller_invalid" {
 			t.Errorf("a wrong choice there: %d %s", a.status, a.raw)
 		}
+		// The server's setting is the caller's number here: following it names
+		// the line too, choosing ours does not
+		for choice, want := range map[string]int{"server": 1, "own": 0, "caller": 1} {
+			got := owner.do("PATCH", path+"/forwarding", map[string]any{"forwarded_caller": choice}).want(t, 200, choice).data()
+			if lines, _ := got["lines_with_own_number"].([]any); len(lines) != want {
+				t.Errorf("%s: lines without effect %v, want %d", choice, lines, want)
+			}
+		}
 		owner.do("PATCH", path+"/forwarding", map[string]any{"forwarded_caller": "own"}).want(t, 200, "choose there")
 		if got := owner.do("GET", path, nil).want(t, 200, "read").data(); got["forwarded_caller"] != "own" {
 			t.Errorf("the extension has %v", got["forwarded_caller"])
 		}
+		owner.do("PATCH", path, map[string]any{"forwarded_caller": "server"}).want(t, 200, "follow the server")
 		owner.do("PATCH", "/api/trunks/"+id, map[string]any{"foreign_numbers": true}).want(t, 200, "switch on")
 		if own, ok := owner.do("GET", path, nil).want(t, 200, "read").data()["lines_with_own_number"]; ok {
 			t.Errorf("lines without effect after the switch %v", own)

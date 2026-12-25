@@ -3692,6 +3692,7 @@
     "trace_no_line": "未使用：通話を受けられるトランクがありません",
     "trace_not_registered": "試行なし：未登録",
     "trace_other_company": "別の会社の番号",
+    "trace_own_number": "発信者の番号が拒否されたため、自社の番号で再試行",
     "trace_refused": "拒否",
     "trace_second_server": "2台目のサーバーを試行",
     "trace_sent_to": "送り先",

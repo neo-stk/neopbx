@@ -3692,6 +3692,7 @@
     "trace_no_line": "nepoužito: žádný trunk nemohl hovor přijmout",
     "trace_not_registered": "nevyzkoušeno: není registrován",
     "trace_other_company": "číslo jiné firmy",
+    "trace_own_number": "číslo volajícího odmítnuto, nový pokus s naším",
     "trace_refused": "odmítnuto",
     "trace_second_server": "vyzkoušen druhý server",
     "trace_sent_to": "Odesláno na",

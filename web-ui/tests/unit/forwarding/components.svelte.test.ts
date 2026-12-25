@@ -325,4 +325,14 @@ describe('CallForwards', () => {
 		await view.rerender({ forwarding: chosen });
 		expect(screen.getByText(/our number shows anyway.*Head office/)).toBeTruthy();
 	});
+
+	test('names those lines too while it follows a server that shows the caller', () => {
+		render(CallForwards, {
+			forwarding: { ...forwarding('', 'v1'), lines_with_own_number: [{ id: '1', name: 'Head office' }] },
+			codes: [],
+			writable: true,
+			onchanged: vi.fn()
+		});
+		expect(screen.getByText(/our number shows anyway.*Head office/)).toBeTruthy();
+	});
 });

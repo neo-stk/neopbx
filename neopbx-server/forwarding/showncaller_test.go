@@ -1,6 +1,7 @@
 package forwarding_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -55,21 +56,26 @@ func TestWhatAForwardedCallShows(t *testing.T) {
 		diversion    bool
 		from         asterisk.Party
 		wantCaller   bool
+		bare         bool // the line has no number of its own
 	}{
-		{"as before", false, false, "", "pai", false, caller, false},
-		{"the line does not allow it", true, false, engine.ForwardedShowsCaller, "pai", false, caller, false},
-		{"the server says own", false, true, "", "pai", false, caller, false},
-		{"the server says the caller's", true, true, "", "pai", false, caller, true},
-		{"the extension says own", true, true, engine.ForwardedShowsOwn, "pai", false, caller, false},
-		{"the extension says the caller's", false, true, engine.ForwardedShowsCaller, "pai", false, caller, true},
-		{"P-Preferred-Identity", true, true, "", "ppi", false, caller, true},
-		{"From alone, with Diversion", true, true, "", "", true, caller, true},
-		{"a hidden caller", true, true, "", "pai", false, asterisk.Party{Number: "anonymous"}, false},
+		{"as before", false, false, "", "pai", false, caller, false, false},
+		{"the line does not allow it", true, false, engine.ForwardedShowsCaller, "pai", false, caller, false, false},
+		{"the server says own", false, true, "", "pai", false, caller, false, false},
+		{"the server says the caller's", true, true, "", "pai", false, caller, true, false},
+		{"the extension says own", true, true, engine.ForwardedShowsOwn, "pai", false, caller, false, false},
+		{"the extension says the caller's", false, true, engine.ForwardedShowsCaller, "pai", false, caller, true, false},
+		{"P-Preferred-Identity", true, true, "", "ppi", false, caller, true, false},
+		{"From alone, with Diversion", true, true, "", "", true, caller, true, false},
+		{"a hidden caller", true, true, "", "pai", false, asterisk.Party{Number: "anonymous"}, false, false},
+		{"a line without a number", true, true, "", "pai", false, caller, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t, func(r *engine.Routing) {
 				tr := r.Trunks["1"]
 				tr.ForeignNumbers, tr.NetworkHeader, tr.ForeignDiversion = tc.line, tc.header, tc.diversion
+				if tc.bare {
+					tr.MainNumber, tr.Numbers = "", nil
+				}
 				r.Trunks["1"], r.ForwardedCaller = tr, tc.server
 			})
 			fwd := h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{})
@@ -81,6 +87,9 @@ func TestWhatAForwardedCallShows(t *testing.T) {
 			shown, headers, foreign := shownOn(h, fwd, tc.from)
 			want, identity := ownNumber, map[string]string{}
 			own := "<sip:" + ownNumber + "@carrier.example>"
+			if tc.bare {
+				want = ""
+			}
 			if tc.wantCaller {
 				want = shownCaller
 				if tc.header == "pai" {
@@ -174,5 +183,155 @@ func TestABlindTransferKeepsTheCallerShown(t *testing.T) {
 	h.settle()
 	if d := fwd.Dials(); len(d) != 1 || d[0].Variables["CONNECTEDLINE(num)"] != shownCaller {
 		t.Errorf("calls that show a caller %+v, others %+v", d, h.carrier.Dials())
+	}
+}
+
+// A caller whose number is no subscriber's is not shown to a mobile: emergency,
+// short, 116 and premium numbers. Ordinary callers from here and abroad are.
+func TestOnlyASubscribersNumberIsShown(t *testing.T) {
+	for from, want := range map[string]string{
+		"116117": ownNumber, "115": ownNumber, "11833": ownNumber, "+1911": ownNumber, "0190123456": ownNumber, "09000234567": ownNumber,
+		"013712345": ownNumber, "+449098790123": ownNumber, "112": ownNumber, "+49112": ownNumber, "0049110": ownNumber, "+43133": ownNumber, "116123": ownNumber,
+		"04066969123": shownCaller, "+431098765": "+431098765", "+442079460123": "+442079460123", "+12025550123": "+12025550123", "017139200002": "+4917139200002",
+	} {
+		h := newHarness(t, foreignLine)
+		fwd := h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{})
+		h.state("alice", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("external_number", itsMobile)) })
+		if shown, _, _ := shownOn(h, fwd, asterisk.Party{Number: from}); shown != want {
+			t.Errorf("a call from %s shows %q, want %q", from, shown, want)
+		}
+	}
+}
+
+// A provider that does not take the caller's number, or an Asterisk without the
+// line's endpoint for it, gets the call once more with our number, and the
+// call's trace says so. A call that rang, a busy or declined mobile, nobody
+// there, an unknown number and a refused sign-in get no second try.
+func TestARefusedCallerIsTriedOnceMoreWithOurNumber(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		b     fake.Behaviour
+		gone  bool // no endpoint
+		again bool
+	}{
+		{"403", fake.Behaviour{FailCause: asterisk.CauseRejected, FailSIP: 403}, false, true},
+		{"500", fake.Behaviour{FailCause: asterisk.CauseFailure, FailSIP: 500}, false, true},
+		{"no endpoint", fake.Behaviour{}, true, true},
+		{"403 after ringing", fake.Behaviour{FailCause: asterisk.CauseRejected, FailSIP: 403, FailRings: true, RespondAfter: time.Second}, false, false},
+		{"busy", fake.Behaviour{FailCause: asterisk.CauseBusy, FailSIP: 486}, false, false},
+		{"declined", fake.Behaviour{FailCause: asterisk.CauseRejected, FailSIP: 603}, false, false},
+		{"nobody there", fake.Behaviour{FailCause: asterisk.CauseNoAnswer, FailSIP: 480}, false, false},
+		{"unknown number", fake.Behaviour{FailCause: asterisk.CauseUnallocated, FailSIP: 404}, false, false},
+		{"the sign-in", fake.Behaviour{FailCause: asterisk.CauseRejected, FailSIP: 401}, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, foreignLine)
+			var fwd *fake.Phone
+			if !tc.gone {
+				fwd = h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{})
+				fwd.SetNumber(itsMobile, tc.b)
+			}
+			h.state("alice", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("external_number", itsMobile)) })
+			h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+			h.advance(3 * time.Second)
+			own := h.carrier.Dials()
+			if (len(own) == 1) != tc.again || len(own) > 1 {
+				t.Fatalf("%d calls with our number, want a second try %v", len(own), tc.again)
+			}
+			if fwd != nil && len(fwd.Dials()) != 1 {
+				t.Errorf("%d calls with the caller's number", len(fwd.Dials()))
+			}
+			if tc.again && (own[0].Variables["CONNECTEDLINE(num)"] != ownNumber || own[0].Variables["PJSIP_HEADER(add,P-Asserted-Identity)"] != "") {
+				t.Errorf("the second try %+v", own[0])
+			}
+			// The mobile rings on, or the call has ended
+			h.advance(time.Minute)
+			if len(h.carrier.Dials()) != len(own) {
+				t.Errorf("%d calls with our number in the end", len(h.carrier.Dials()))
+			}
+			rec := h.call("c1")
+			said := slices.ContainsFunc(rec.Trace, func(s engine.TraceStep) bool { return s.Result == engine.TraceOwnNumber && s.Target.ID == "1" })
+			want := shownCaller
+			if tc.again {
+				want = ownNumber
+			}
+			if said != tc.again || rec.CallerIDPresented != want {
+				t.Errorf("the trace says it %v, the call log has %q as shown", said, rec.CallerIDPresented)
+			}
+		})
+	}
+}
+
+// The second try ends when the first would have: a provider that takes its time
+// to refuse does not make the call ring longer.
+func TestTheSecondTryKeepsTheRingTime(t *testing.T) {
+	h := newHarness(t, foreignLine)
+	fwd := h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{})
+	fwd.SetNumber(itsMobile, fake.Behaviour{FailCause: asterisk.CauseRejected, FailSIP: 403, RespondAfter: 40 * time.Second})
+	h.state("alice", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("external_number", itsMobile)) })
+	h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.advance(41 * time.Second)
+	if len(h.carrier.Dials()) != 1 {
+		t.Fatalf("%d second tries", len(h.carrier.Dials()))
+	}
+	h.advance(78 * time.Second) // the ring time is two minutes
+	if live, _ := h.eng.Calls(t.Context()); len(live) != 1 {
+		t.Fatal("the call ended before the ring time")
+	}
+	h.advance(2 * time.Second)
+	if live, _ := h.eng.Calls(t.Context()); len(live) != 0 {
+		t.Error("the call rings past the ring time of the first try")
+	}
+}
+
+// The mobile that rings along gets the second try too, and the refusal is not
+// the person's busy: when nobody answers, the rule for that takes the call.
+func TestTheMobileThatRingsAlongIsTriedOnceMore(t *testing.T) {
+	h := newHarness(t, foreignLine)
+	fwd := h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{})
+	fwd.SetNumber(itsMobile, fake.Behaviour{FailCause: asterisk.CauseRejected, FailSIP: 403})
+	h.a1.SetOnline(false)
+	h.state("alice", func(st *forwarding.State) {
+		st.MobileNumber = itsMobile
+		profile(st, forwarding.Available, func(p *forwarding.Profile) {
+			p.RingMobile, p.NoAnswerSeconds = true, 20
+			p.Forward.NoAnswer.External, p.Forward.Busy.External = to("extension", "bob"), to("extension", "dave")
+		})
+	})
+	h.carrier.SetNumber(itsMobile, fake.Behaviour{FailCause: asterisk.CauseNoAnswer, FailSIP: 480, FailRings: true, RespondAfter: 5 * time.Second})
+	h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.advance(2 * time.Second)
+	if len(fwd.Dials()) != 1 || len(h.carrier.Dials()) != 1 {
+		t.Fatalf("%d calls with the caller's number, %d with ours", len(fwd.Dials()), len(h.carrier.Dials()))
+	}
+	h.advance(5 * time.Second)
+	if !h.b1.Ringing() || h.d1.Ringing() {
+		t.Errorf("the rule for no answer rings %v, the one for busy %v", h.b1.Ringing(), h.d1.Ringing())
+	}
+}
+
+// Two lines that both refuse the caller's number: the target gets one second
+// try in all, and never two calls at once.
+func TestTheSecondTryHappensOnceForATarget(t *testing.T) {
+	h := newHarness(t, foreignLine, func(r *engine.Routing) {
+		two := r.Trunks["1"]
+		two.ID, two.Name, two.MainNumber, two.Numbers = "2", "Second", "+493023125100", []string{"+493023125100"}
+		r.Trunks["2"] = two
+		r.Outbound = []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{"1", "2"}}}
+	})
+	refuses := fake.Behaviour{FailCause: asterisk.CauseFailure, FailSIP: 500}
+	var lines []*fake.Phone
+	for _, ep := range []string{"fwd-1", "fwd-2", "trk-2"} {
+		p := h.ast.AddPhone(ep, asterisk.Party{}, fake.Behaviour{})
+		p.SetNumber(itsMobile, refuses)
+		lines = append(lines, p)
+	}
+	h.carrier.SetNumber(itsMobile, refuses)
+	h.state("alice", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("external_number", itsMobile)) })
+	h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.advance(5 * time.Second)
+	got := []int{len(lines[0].Dials()), len(h.carrier.Dials()), len(lines[1].Dials()), len(lines[2].Dials())}
+	if !slices.Equal(got, []int{1, 1, 1, 0}) {
+		t.Errorf("tries on line 1 with the caller and with ours, on line 2 with the caller and with ours: %v, want 1 1 1 0", got)
 	}
 }

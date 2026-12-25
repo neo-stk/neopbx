@@ -116,12 +116,6 @@
        }
       },
       "has_office_hours": true,
-      "lines_with_own_number": [
-       {
-        "id": "",
-        "name": ""
-       }
-      ],
       "mobile_confirm": true,
       "mobile_number": "+493023125090",
       "office_hours": {
@@ -337,12 +331,6 @@
        }
       },
       "has_office_hours": true,
-      "lines_with_own_number": [
-       {
-        "id": "<id>",
-        "name": "Fernhill backup line"
-       }
-      ],
       "mobile_confirm": true,
       "mobile_number": "+493023125090",
       "office_hours": {
@@ -558,12 +546,6 @@
        }
       },
       "has_office_hours": true,
-      "lines_with_own_number": [
-       {
-        "id": "<id>",
-        "name": "Fernhill backup line"
-       }
-      ],
       "mobile_confirm": false,
       "mobile_number": "",
       "office_hours": {

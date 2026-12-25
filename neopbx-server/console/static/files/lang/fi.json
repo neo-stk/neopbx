@@ -3692,6 +3692,7 @@
     "trace_no_line": "ei käytetty: mikään runkolinja ei voinut ottaa puhelua",
     "trace_not_registered": "ei yritetty: ei rekisteröity",
     "trace_other_company": "toisen yrityksen numero",
+    "trace_own_number": "hylkäsi soittajan numeron, yritetty uudelleen omallamme",
     "trace_refused": "hylätty",
     "trace_second_server": "toista palvelinta yritetty",
     "trace_sent_to": "Lähetetty kohteeseen",

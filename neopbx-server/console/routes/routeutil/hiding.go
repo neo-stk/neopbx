@@ -24,12 +24,15 @@ func LinesThatCannotHide(r *http.Request, cs *calling.Store, department int64, n
 	return namedLines(r, cs, func(routing *engine.Routing) []string { return routing.LinesThatCannotHide(IDText(department), number) })
 }
 
-// LinesWithOwnNumberOnly answers the lines of an extension on which a call it
-// forwards shows our number whatever it chose, because their provider takes no
-// other (#3188).
-func LinesWithOwnNumberOnly(r *http.Request, cs *calling.Store, department int64, number string) ([]NamedLine, error) {
+// LinesWithOwnNumberOnly answers, for an extension whose forwarded calls are to
+// show their caller, by its own choice or the server's, the lines on which they
+// show our number all the same, because the provider takes no other (#3188).
+func LinesWithOwnNumberOnly(r *http.Request, cs *calling.Store, x calling.Extension) ([]NamedLine, error) {
 	return namedLines(r, cs, func(routing *engine.Routing) []string {
-		return routing.LinesWithOwnNumberOnly(IDText(department), number)
+		if !routing.ShowsCaller(engine.Extension{ForwardedCaller: x.ForwardedCaller}) {
+			return nil
+		}
+		return routing.LinesWithOwnNumberOnly(IDText(x.DepartmentID), x.Number)
 	})
 }
 

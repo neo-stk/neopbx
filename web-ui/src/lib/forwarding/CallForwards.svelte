@@ -139,8 +139,8 @@
 				onchange={(e) => void chooseShown(e.currentTarget)}
 			/>{/snippet}
 	</Field>
-	{#if forwarding.forwarded_caller === 'caller'}
-		<LinesThatCannotHide lines={forwarding.lines_with_own_number ?? []} text="extensions.lines_own_number" />
+	{#if forwarding.lines_with_own_number?.length}
+		<LinesThatCannotHide lines={forwarding.lines_with_own_number} text="extensions.lines_own_number" />
 	{/if}
 	<FormStatus message={done} tone="ok" />
 </section>

@@ -80572,7 +80572,7 @@
           },
           "lines_with_own_number": {
             "type": "array",
-            "description": "Only in the answer of GET for one extension, and only when there are any: the lines its outbound rules use that it may use, that are on and take outbound calls, and whose provider takes no number but the line's (foreign_numbers off), so a call it forwards shows our number there whatever forwarded_caller says. The id and name are empty for a line the viewer may not see.",
+            "description": "Only in the answer of GET for one extension, and only when there are any: the lines its outbound rules use that it may use, that are on and take outbound calls, and whose provider takes no number but the line's (foreign_numbers off), so a call it forwards shows our number there although the caller's is chosen, by the extension or by the server's setting. Missing while neither chose it. The id and name are empty for a line the viewer may not see.",
             "items": {
               "type": "object",
               "required": ["id", "name"],
@@ -85127,7 +85127,7 @@
           },
           "lines_with_own_number": {
             "type": "array",
-            "description": "Only when there are any: the lines of the extension on which such a call shows our number whatever forwarded_caller says, because their provider takes no other. The id and name are empty for a line the viewer may not see.",
+            "description": "Only when there are any, and only while the caller's number is chosen, by the extension or by the server's setting: the lines on which such a call shows our number all the same, because their provider takes no other. The id and name are empty for a line the viewer may not see.",
             "items": {
               "type": "object",
               "required": ["id", "name"],

@@ -3692,6 +3692,7 @@
     "trace_no_line": "inte använd: ingen trunk kunde ta samtalet",
     "trace_not_registered": "inte försökt: inte registrerad",
     "trace_other_company": "ett nummer hos ett annat företag",
+    "trace_own_number": "avvisade den uppringandes nummer, försökte igen med vårt",
     "trace_refused": "avvisat",
     "trace_second_server": "andra servern försökt",
     "trace_sent_to": "Skickat till",

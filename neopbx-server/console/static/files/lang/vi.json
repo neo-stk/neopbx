@@ -3692,6 +3692,7 @@
     "trace_no_line": "không dùng: không trunk nào nhận được cuộc gọi",
     "trace_not_registered": "không thử: chưa đăng ký",
     "trace_other_company": "số của công ty khác",
+    "trace_own_number": "từ chối số của người gọi, đã thử lại bằng số của chúng ta",
     "trace_refused": "từ chối",
     "trace_second_server": "đã thử máy chủ thứ hai",
     "trace_sent_to": "Gửi đến",

@@ -3692,6 +3692,7 @@
     "trace_no_line": "non usata: nessun trunk ha potuto prendere la chiamata",
     "trace_not_registered": "non provato: non registrato",
     "trace_other_company": "numero di un'altra azienda",
+    "trace_own_number": "ha rifiutato il numero di chi chiama, nuovo tentativo con il nostro",
     "trace_refused": "rifiutato",
     "trace_second_server": "secondo server provato",
     "trace_sent_to": "Inviata a",

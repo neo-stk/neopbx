@@ -60,6 +60,7 @@ const TRACE_KEY: Readonly<Record<string, string>> = {
 	limit: 'calls.trace_forward_limit',
 	refused: 'calls.trace_refused',
 	dial_failed: 'calls.result_failed',
+	own_number: 'calls.trace_own_number',
 	country_blocked: 'calls.outcome_blocked'
 };
 

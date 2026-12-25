@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -270,7 +269,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 		if o.d.Anonymous && !o.emergency {
 			c.rec.CallerIDPresented = "anonymous"
 		} else {
-			c.rec.CallerIDPresented = cmp.Or(choice.ShownE164, choice.CallerIDE164)
+			c.rec.CallerIDPresented = leg.presentedOn()
 		}
 		if o.emergency {
 			// The emergency service may call back (#2581)
@@ -496,6 +495,11 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		o.others = slices.DeleteFunc(o.others, func(l *Leg) bool { return l == o.leg })
 		return
 	}
+	if again, ok := c.DialOwnNumber(leg); ok && !o.emergency {
+		o.leg, o.ends = again, leg.StartedAt.Add(c.e.cfg.OutboundRingTimeout)
+		c.rec.CallerIDPresented = again.presentedOn()
+		return
+	}
 	// An emergency call tries every trunk it has, whatever the last one
 	// answered; an outside call tries the next after a refusal on a trunk
 	// a connection test holds.
@@ -595,7 +599,12 @@ func (o *OutboundDial) Leave(c *Call) {
 // outside (#461). A leg the guard refuses is not made and the error is
 // ErrLimited; an emergency call never meets the guard.
 func (c *Call) DialTrunk(choice TrunkChoice, anonymous bool) (*Leg, error) {
-	return c.dialTrunk(choice, anonymous, nil, nil)
+	leg, err := c.dialTrunk(choice, anonymous, nil, nil)
+	if err != nil && leg != nil && leg.shown.ShownE164 != "" && !unanswered(err) && c.ownNumberOnce(choice) {
+		// Asterisk does not have the line's endpoint for other numbers (yet)
+		return c.dialTrunk(leg.shown, anonymous, nil, nil)
+	}
+	return leg, err
 }
 
 // dialTrunk is DialTrunk; with into set the leg does not enter the
@@ -650,10 +659,14 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	// A forwarded call shows its caller, and the line's own number goes with
 	// it for the provider (#3188)
 	from, endpoint := choice.CallerID, choice.endpoint()
-	foreign := choice.ShownE164 != "" && !choice.Emergency && !c.rec.Emergency && !anonymous && trunk.ForeignNumbers
+	foreign := choice.ShownE164 != "" && choice.CallerID != "" && !choice.Emergency && !c.rec.Emergency && !anonymous &&
+		trunk.ForeignNumbers && !c.ownNumber[choice.TrunkID]
 	if foreign {
 		from = routing.Plan.Format(choice.ShownE164, trunk.CallerIDFormat)
+	} else {
+		choice.ShownE164 = ""
 	}
+	l.shown = choice
 	shown := asterisk.Party{Number: from}
 	vars := map[string]string{"CONNECTEDLINE(num)": from, "CONNECTEDLINE(name)": ""}
 	if choice.Emergency || c.rec.Emergency {
@@ -702,7 +715,7 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	for k, v := range extra {
 		vars[k] = v
 	}
-	if foreign && choice.CallerID != "" {
+	if foreign {
 		own := fmt.Sprintf("<sip:%s@%s>", choice.CallerID, trunk.Domain)
 		if trunk.NetworkHeader == "pai" {
 			vars["PJSIP_HEADER(add,P-Asserted-Identity)"] = own

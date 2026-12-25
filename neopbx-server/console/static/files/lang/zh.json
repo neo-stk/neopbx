@@ -3692,6 +3692,7 @@
     "trace_no_line": "未使用：没有中继能接受该通话",
     "trace_not_registered": "未尝试：未注册",
     "trace_other_company": "其他公司的号码",
+    "trace_own_number": "拒绝了来电者的号码，已用我们的号码重试",
     "trace_refused": "已拒绝",
     "trace_second_server": "已尝试第二台服务器",
     "trace_sent_to": "发送到",
