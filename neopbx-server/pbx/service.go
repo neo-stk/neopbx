@@ -352,6 +352,8 @@ type Service struct {
 	// secMu (second.go, #213).
 	secMu   sync.Mutex
 	seconds map[string]*secondServer
+	// signsIn are the trunks that sign in, by endpoint name, under secMu.
+	signsIn map[string]bool
 	// written holds the lines on their second server in the configuration
 	// found at the start, read once (writtenSeconds), under secMu.
 	written map[string]time.Time
@@ -493,6 +495,11 @@ type state struct {
 	// qualify (NonQual), from the last "pjsip show contacts": their
 	// endpoint state says nothing about the provider (#428, #510).
 	trunkUnqualified map[string]bool
+	// freshUntil is until when a sign-in without an answer is one that has not
+	// had its answer since Asterisk started; answered are the trunks whose
+	// provider answered it since, by endpoint name (#3106).
+	freshUntil time.Time
+	answered   map[string]bool
 }
 
 type applyRequest struct {
@@ -1457,7 +1464,14 @@ func (s *Service) onConnect(ctx context.Context) {
 			s.unlockFiles()
 		}
 		s.mu.Lock()
+		restarted := s.st.info != nil && !s.st.info.StartedAt.Equal(info.StartedAt)
+		up := s.clock.Now().Sub(info.StartedAt)
 		s.st.info = &info
+		if s.o.Control != nil && (restarted || up >= 0 && up < recheckFor) {
+			s.st.freshUntil, s.st.answered = s.clock.Now().Add(recheckFor), map[string]bool{}
+			s.st.trunkReach = nil // the last Asterisk's
+			s.regs.Store(nil)
+		}
 		var pending []string
 		read := info.StartedAt.After(s.st.pendingAt)
 		if read {
@@ -1492,6 +1506,10 @@ func (s *Service) onConnect(ctx context.Context) {
 		s.recheckRestart()
 	}
 	s.seedTrunkReach(ictx)
+	if s.o.Control != nil {
+		// Now, not with the next look of watchRegistrations
+		_, _ = s.pollRegistrations(ictx)
+	}
 }
 
 // seedTrunkReach learns after a connect whether Asterisk reaches each

@@ -71,8 +71,18 @@ func (s *Service) liveTrunks() {
 	if m := s.regs.Load(); m != nil {
 		// A line registered at its second server is registered (#213)
 		for name, status := range lineRegistrations(*m) {
-			out[name] = live.Registration{Status: status}
+			out[name] = live.Registration{Status: s.signInSaid(name, status)}
 		}
+	}
+	if s.o.Control != nil {
+		// Asterisk may list no sign-in of a line yet (#3106)
+		s.secMu.Lock()
+		for name := range s.signsIn {
+			reg := out[name]
+			reg.SignsIn = true
+			out[name] = reg
+		}
+		s.secMu.Unlock()
 	}
 	for name, up := range reach {
 		if _, second := secondOf(name); second {
@@ -107,6 +117,22 @@ func (s *Service) liveTrunks() {
 	if len(out) > 0 {
 		s.o.Live.TrunksRegistered(out)
 	}
+}
+
+// signInSaid is what Asterisk says of a trunk's sign-in, "" for one that has had
+// no answer since Asterisk started: it says Unregistered of that one too.
+func (s *Service) signInSaid(name, status string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.st.freshUntil.IsZero() || !s.clock.Now().Before(s.st.freshUntil) {
+		return status
+	}
+	if status != "Unregistered" {
+		s.st.answered[name] = true
+	} else if !s.st.answered[name] {
+		return ""
+	}
+	return status
 }
 
 // RegisteredEndpoints lists the devices' endpoints that are registered now.

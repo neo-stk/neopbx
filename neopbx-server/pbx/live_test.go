@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
@@ -129,5 +130,40 @@ func TestAConnectTellsTheLiveStateWhichProvidersAnswer(t *testing.T) {
 	}
 	if _, heard := rec.trunk("dev-7"); heard {
 		t.Error("a device was reported as a line")
+	}
+}
+
+// After Asterisk restarts, a line that signs in is not up because its provider
+// answers Asterisk's checks: nothing is known of it until Asterisk says that it
+// signed in, or that it could not (#3106).
+func TestALineWaitsForItsSignInAfterAsteriskRestarted(t *testing.T) {
+	const line = " trk-2/sip:sip.example.net   trk-2   "
+	h := newHarness(t)
+	rec := &liveRecorder{devices: map[string]bool{}, trunks: map[string]live.Registration{}}
+	h.svc.o.Live = rec
+	ctrl := &commandControl{answers: map[string]string{"pjsip show contacts": contactsOutput,
+		"pjsip show registrations": line + "Registered   (exp. 543s)\n"}}
+	h.svc.o.Control = ctrl
+	h.start()
+	h.svc.noteSecondServers([]astconf.Trunk{{ID: "2", Mode: astconf.TrunkRegister}})
+	started := time.Now().Add(-time.Hour)
+	h.connect(started)
+	said := func(what, status string) {
+		t.Helper()
+		h.eventually(what, func() bool {
+			reg, ok := rec.trunk("trk-2")
+			return ok && reg.SignsIn && reg.Status == status && reg.Reachable != nil && *reg.Reachable
+		})
+	}
+	said("the sign-in", "Registered")
+	ctrl.setAnswer("pjsip show registrations", "No objects found.\n")
+	h.connect(started.Add(time.Minute))
+	said("no word after the restart", "")
+	for _, next := range []struct{ asterisk, live string }{{"Unregistered", ""}, {"Registered   (exp. 60s)", "Registered"}, {"Unregistered", "Unregistered"}} {
+		ctrl.setAnswer("pjsip show registrations", line+next.asterisk+"\n")
+		if err := h.svc.PollSignIns(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		said(next.asterisk, next.live)
 	}
 }

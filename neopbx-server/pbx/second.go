@@ -45,16 +45,20 @@ type secondServer struct {
 	since    time.Time
 }
 
-// noteSecondServers takes the lines with a second server from the
-// configuration an apply is about to write, forgets the others, and
+// noteSecondServers takes the lines that sign in, and those with a second
+// server, from the configuration an apply is about to write, forgets the others, and
 // returns trunks with SecondRegisters set for each line on its second
 // server. trunks itself is not changed.
 func (s *Service) noteSecondServers(trunks []astconf.Trunk) []astconf.Trunk {
 	s.secMu.Lock()
 	defer s.secMu.Unlock()
 	seen := map[string]bool{}
+	s.signsIn = map[string]bool{}
 	var out []astconf.Trunk
 	for i, t := range trunks {
+		if t.Mode == astconf.TrunkRegister {
+			s.signsIn[astconf.TrunkEndpoint(t.ID)] = true
+		}
 		if t.Second == nil || t.Mode == astconf.TrunkPeer {
 			continue
 		}

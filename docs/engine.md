@@ -325,7 +325,8 @@ How a phase 0 call goes:
    starts, Asterisk itself removes the contacts it rewrote to the address of a TCP, TLS or WebSocket
    connection (`prune_on_boot`, for devices with `rewrite_contact`, the default), since that
    connection is gone. Such a phone has no registration after a restart and is not dialled until it
-   signs in again, which depends on the phone: at the latest at its next registration. Ring
+   signs in again, which depends on the phone: at the latest at its next registration, and Asterisk
+   grants a device on TCP or TLS 90 seconds at most (`astconf.StreamRegisterSeconds`, #3077). Ring
    groups, pages and intercom calls decide the same way.
 4. The first device to answer wins. The others are hung up with cause 26 (answered elsewhere). A
    device that declines (603, cause 21) declines for all: the others stop the same way and the call
@@ -542,7 +543,8 @@ audio as it is.
   "the other side was gone".
 - On a line over TCP or TLS that refuses the connection the question is tried again every 8 seconds. After 32
   seconds without one the call ends in the same way (build level 10, #2975). It stays when the line takes a
-  connection again or sends audio meanwhile. A question Asterisk cannot even try to send, because the call came
+  connection again or sends audio meanwhile, or when somebody takes the connection with a certificate Asterisk does
+  not accept: that does not say that the provider is gone (#3017). A question Asterisk cannot even try to send, because the call came
   over another transport than the line is set to, ends nothing.
 - During a T.38 fax nobody is asked. The fax has its own longest duration.
 
