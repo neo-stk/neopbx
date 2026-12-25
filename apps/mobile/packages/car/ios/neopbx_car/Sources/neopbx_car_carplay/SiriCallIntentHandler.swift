@@ -10,13 +10,24 @@ import neopbx_car
 /// donations can be verified in unit tests without an Apple Developer account.
 protocol SiriDonationSink {
     func setContactNames(_ names: [INSpeakableString])
-    func donateCallInteraction(for favourite: CarFavouriteItem)
+
+    /// The people of the donated calls are these and nobody else; none of
+    /// them for an empty list.
+    func replaceCallInteractions(with favourites: [CarFavouriteItem])
 }
 
 final class SystemSiriDonationSink: SiriDonationSink {
     static let siriEnabledFlagKey = CarPlayConfiguration.siriPlistFlagKey
 
+    /// Every donated call carries it, so all of them can be deleted.
+    private static let interactionGroup = "org.neopbx.people"
+
     private let bundle: Bundle
+
+    // One replacement after the other, all on the main queue: a list that
+    // comes while the last one is still on its way waits, and only the newest.
+    private var replacing = false
+    private var waiting: [CarFavouriteItem]?
 
     init(bundle: Bundle = .main) {
         self.bundle = bundle
@@ -62,13 +73,44 @@ final class SystemSiriDonationSink: SiriDonationSink {
         INVocabulary.shared().setVocabulary(ordered, of: .contactName)
     }
 
-    func donateCallInteraction(for favourite: CarFavouriteItem) {
+    func replaceCallInteractions(with favourites: [CarFavouriteItem]) {
         guard
             Self.canDonateInteractions(in: bundle.infoDictionary ?? [:]),
             hasRuntimeSiriEntitlement()
         else {
             return
         }
+        DispatchQueue.main.async {
+            self.waiting = favourites
+            self.replaceNext()
+        }
+    }
+
+    private func replaceNext() {
+        guard !replacing, let favourites = waiting else {
+            return
+        }
+        replacing = true
+        waiting = nil
+        INInteraction.delete(with: Self.interactionGroup) { error in
+            let done = DispatchGroup()
+            // Nobody new joins people who could not be deleted
+            if let error {
+                NSLog("NeoPBX: Siri kept the people donated before: %@", error.localizedDescription)
+            } else {
+                for favourite in favourites {
+                    done.enter()
+                    Self.callInteraction(for: favourite).donate { _ in done.leave() }
+                }
+            }
+            done.notify(queue: .main) {
+                self.replacing = false
+                self.replaceNext()
+            }
+        }
+    }
+
+    static func callInteraction(for favourite: CarFavouriteItem) -> INInteraction {
         let handle = INPersonHandle(value: favourite.number, type: .phoneNumber)
         let person = INPerson(
             personHandle: handle,
@@ -88,7 +130,8 @@ final class SystemSiriDonationSink: SiriDonationSink {
         )
         let interaction = INInteraction(intent: intent, response: nil)
         interaction.direction = .outgoing
-        interaction.donate(completion: nil)
+        interaction.groupIdentifier = interactionGroup
+        return interaction
     }
 }
 
@@ -128,9 +171,7 @@ final class NeoPbxStartCallIntentHandler: NSObject, INStartCallIntentHandling {
         }
         donationSink.setContactNames(speakables)
 
-        for contact in contacts.prefix(5) where !contact.number.isEmpty {
-            donationSink.donateCallInteraction(for: contact)
-        }
+        donationSink.replaceCallInteractions(with: contacts.prefix(5).filter { !$0.number.isEmpty })
     }
 
     func resolveContactOutcome(

@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.2.0-rc.1.dev.2"
+VERSION="1.2.0-rc.1.dev.3"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="1.2.0-rc.1.dev.1"
-PIN_COMMIT="08e544bd5a616b6c34af69fe880cc005a0e70675"
-PIN_SERVER_AMD64="sha256:2cae8bf9ea828f8fd06e1c3f29e1175a51e6d0bcb3533d4c76ff78a05ed8d353"
-PIN_SERVER_ARM64="sha256:953cf9d259416f4e33acb4005bddec762fcad531509e20217e64c194962d0393"
+PIN_VERSION="1.2.0-rc.1.dev.3"
+PIN_COMMIT="c0897907eae50cf9a4ed283971d5311a1bfa69b1"
+PIN_SERVER_AMD64="sha256:bdd78bc2062238e8479fba63c57455cb776d30a76b96fd42d71dbf9f4fd2c4be"
+PIN_SERVER_ARM64="sha256:afecc03ed662eb8b594a9a5c779efa4101693d1f5fb10cfabfab3e6581eecf43"
 PIN_ASTERISK_REF="24.0.0-6ccabbb46980"
 PIN_ASTERISK_AMD64="sha256:3f5d7b7a9745ce55b120852c7cc142aa4cf8a0729ece5de911e759a96d8b7b19"
 PIN_ASTERISK_ARM64="sha256:33d8e2a0f8647fab3d4de348d7ee57397f65353020eb89a6fcc775a2b87f18ad"
@@ -149,11 +149,10 @@ die() {
 		printf '  %s\n' "$line" >&2
 	done
 	# Inside $(...) this ends only the subshell; the line that used it then
-	# fails too, and its fault report would follow this error. The mark,
-	# named by the script's process ($$ is the same in a subshell), says
-	# the error was told.
-	[ "${BASH_SUBSHELL:-0}" = 0 ] || [ "${FAULTS_TRAPPED:-}" != yes ] ||
-		: >"${TMPDIR:-/tmp}/neopbx-told.$$" 2>/dev/null || true
+	# fails too, and its fault report would follow this error. The mark
+	# (trap_faults) says the error was told.
+	[ "${BASH_SUBSHELL:-0}" = 0 ] || [ -z "${TOLD:-}" ] ||
+		printf 'told\n' >&"$TOLD" || true
 	exit 1
 }
 
@@ -659,15 +658,18 @@ make_users() {
 
 # folder PATH OWNER:GROUP MODE: the folder exists with that owner and mode;
 # a folder whose top had another owner (a restored backup) gets the owner
-# for everything below it too
+# for everything below it too. A service may put a link in a folder of its
+# own, so its account sets the mode: that reaches nothing but its own.
 folder() {
-	local path
+	local path user=${2%%:*} group
 	path=$(at "$1")
-	mkdir -p "$path"
+	mkdir -p "$path" || die "Could not make $path."
 	if [ "$(stat -c '%U:%G' "$path")" != "$2" ]; then
-		chown -R "$2" "$path"
+		chown -hR "$2" "$path"
 	fi
-	chmod "$3" "$path"
+	group=$(getent group "${2#*:}" | cut -d: -f3)
+	(cd "$(dirname "$path")" && setpriv --reuid="$(id -u "$user")" --regid="$(id -g "$user")" --groups "$group" \
+		chmod "$3" "$(basename "$path")") || die "Could not set the rights of $path." "Is it a link? It has to be a folder."
 }
 
 # make_folders gives every folder the owner and mode docs/install.md names
@@ -3258,7 +3260,7 @@ migrations_of() {
 	free=$(free_bytes "${TMPDIR:-/var/tmp}")
 	[ -n "$best" ] && [ "$size" -le $((512 * 1024 * 1024)) ] && [ "${free:-0}" -ge $((size + 64 * 1024 * 1024)) ] || return 0
 	dir=$(mktemp -d "${TMPDIR:-/var/tmp}/neopbx-copy.XXXXXX") || return 0
-	if cp "$1" "$dir/db" && { [ ! -f "$1-wal" ] || cp "$1-wal" "$dir/db-wal"; }; then
+	if as_server cat "$1" >"$dir/db" && { [ ! -f "$1-wal" ] || as_server cat "$1-wal" >"$dir/db-wal"; }; then
 		chown -R "$SERVER_USER:$SERVER_USER" "$dir"
 		listed "$most" as_server env -i PATH=/usr/bin:/bin NEOPBX_DATA_DIR="$dir" NEOPBX_DATABASE_URL="sqlite://$dir/db" timeout 60 "$best"
 	fi
@@ -3375,22 +3377,23 @@ snapshot_db() {
 	# Beside the one from an earlier update, which goes only once this is whole
 	snap=$dir.snap
 	rm -rf "$snap"
-	mkdir -p "$snap"
+	if ! as_server mkdir -m 0700 "$snap"; then
+		warn "The copy of the database failed."
+		return 1
+	fi
 	for f in "$db" "$db-wal" "$db-shm"; do
-		if [ -f "$f" ] && ! cp -p "$f" "$snap/"; then
+		if [ -f "$f" ] && ! as_server cp -p "$f" "$snap/"; then
 			rm -rf "$snap"
 			warn "The copy of the database failed."
 			return 1
 		fi
 	done
 	printf '{\n  "from": "%s",\n  "to": "%s",\n  "at": "%s",\n  "file": "%s",\n  "inode": %s\n}\n' "$from" \
-		"${NEW_SERVER_VERSION:-}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(basename "$db")" "$(stat -c %i "$db")" >"$snap/.version.json"
-	chown -R "$SERVER_USER:$SERVER_USER" "$snap"
-	chmod 0700 "$snap"
+		"${NEW_SERVER_VERSION:-}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(basename "$db")" "$(stat -c %i "$db")" | write_as_server "$snap/.version.json"
 	rm -rf "$dir.old"
-	[ ! -d "$dir" ] || mv "$dir" "$dir.old"
-	if ! mv "$snap" "$dir"; then
-		[ ! -d "$dir.old" ] || mv "$dir.old" "$dir"
+	[ ! -d "$dir" ] || as_server mv -T "$dir" "$dir.old"
+	if ! as_server mv -T "$snap" "$dir"; then
+		[ ! -d "$dir.old" ] || as_server mv -T "$dir.old" "$dir"
 		warn "The copy of the database failed."
 		return 1
 	fi
@@ -3407,23 +3410,49 @@ db_file() {
 	readlink -f "$(at "$db")"
 }
 
+# own_database DB: the server's account may change the database, its log and
+# their folder. Links can lead elsewhere, and what they name is not touched.
+own_database() {
+	local f
+	for f in "$1" "$1-wal" "$(dirname "$1")"; do
+		[ "$f" = "$1-wal" ] && [ ! -e "$f" ] && continue
+		as_server test -w "$f" && continue
+		warn "The server's account may not change $f, so no database is put there. Is it a link?"
+		return 1
+	done
+}
+
 # same_disk A B: both are on one file system, so a rename moves between them
 same_disk() { [ "$(stat -c %d "$1" 2>/dev/null)" = "$(stat -c %d "$2" 2>/dev/null)" ]; }
 
 # How the kept database gets into place (restore_prepare): copy, a second copy
 # of it, or move, the only one, when the disk has no room for a second
 RESTORE_BY=copy
+# What helps when restore_prepare fails
+RESTORE_HINT=""
 
 # restore_prepare: writes the second copy beside the database as *.back while
 # the server still runs, so no server ever starts on the only one. It prints
 # why it cannot.
 restore_prepare() {
-	local db copy need free
+	local db copy need free f
 	db=$(db_file) || return 1
 	copy=$(copy_file)
+	# Every version gives the copy to the server's account; one that came back
+	# with a backup may be root's, and no server could open it
+	for f in "$copy" "$copy-wal"; do
+		if [ -e "$f" ] && ! { as_server test -r "$f" && as_server test -w "$f"; }; then
+			RESTORE_HINT="Give the kept copy to it and run the rollback again: sudo chown -hR $SERVER_USER:$SERVER_USER $DATA/before-update"
+			warn "The server's account may not read and change $f."
+			return 1
+		fi
+	done
+	RESTORE_HINT="Put a file of the server's own there and run the rollback again."
+	own_database "$db" || return 1
+	RESTORE_HINT="Free some disk space and run the rollback again."
 	need=$(($(stat -c %s "$copy") + 16 * 1024 * 1024))
 	free=$(free_bytes "$(dirname "$db")")
-	rm -f "$db.back" "$db.back-wal"
+	as_server rm -f "$db.back" "$db.back-wal"
 	RESTORE_BY=copy
 	if [ -n "$free" ] && [ "$free" -lt "$need" ]; then
 		RESTORE_BY=move
@@ -3431,8 +3460,8 @@ restore_prepare() {
 		warn "The disk of the database has no room for the copy: $free bytes free, it needs $need."
 		return 1
 	fi
-	if ! cp -p "$copy" "$db.back" || { [ -f "$copy-wal" ] && ! cp -p "$copy-wal" "$db.back-wal"; } || ! sync "$db.back"; then
-		rm -f "$db.back" "$db.back-wal"
+	if ! as_server cp -p "$copy" "$db.back" || { [ -f "$copy-wal" ] && ! as_server cp -p "$copy-wal" "$db.back-wal"; } || ! as_server sync "$db.back"; then
+		as_server rm -f "$db.back" "$db.back-wal"
 		warn "The copy of the database could not be read or written."
 		return 1
 	fi
@@ -3458,12 +3487,12 @@ set_aside() {
 	ASIDE=$db.before-rollback-$(date -u +%Y%m%dT%H%M%SZ)-$(binary_version "$(at "$OPT/bin/neopbx-server")" 2>/dev/null | tr -cd '0-9A-Za-z.-')
 	while [ -e "$ASIDE" ] || [ -e "$ASIDE.undone" ]; do ASIDE=${ASIDE}x; done
 	ASIDE=$ASIDE${1:+.$1}
-	if ! ln "$db" "$ASIDE" || { [ -s "$db-wal" ] && ! ln "$db-wal" "$ASIDE-wal"; }; then
-		rm -f "$ASIDE" "$ASIDE-wal"
+	if ! as_server ln "$db" "$ASIDE" || { [ -s "$db-wal" ] && ! as_server ln "$db-wal" "$ASIDE-wal"; }; then
+		as_server rm -f "$ASIDE" "$ASIDE-wal"
 		ASIDE=""
 		return 1
 	fi
-	sync "$(dirname "$db")" || true
+	as_server sync "$(dirname "$db")" || true
 }
 
 # into_place FILE: a database file and its log become the server's, with the
@@ -3471,10 +3500,10 @@ set_aside() {
 into_place() {
 	local db
 	db=$(db_file) || return 1
-	rm -f "$db-wal" "$db-shm" "$db-journal"
-	mv -f "$1" "$db" || return 1
-	[ ! -f "$1-wal" ] || mv -f "$1-wal" "$db-wal" || return 1
-	sync "$(dirname "$db")" || true
+	as_server rm -f "$db-wal" "$db-shm" "$db-journal"
+	as_server mv -f "$1" "$db" || return 1
+	[ ! -f "$1-wal" ] || as_server mv -f "$1-wal" "$db-wal" || return 1
+	as_server sync "$(dirname "$db")" || true
 }
 
 # restore_db: the kept database into place, after restore_prepare and with the
@@ -3487,7 +3516,7 @@ restore_db() {
 	from=$db.back
 	[ "$RESTORE_BY" = copy ] || from=$copy
 	if ! set_aside; then
-		rm -f "$db.back" "$db.back-wal"
+		as_server rm -f "$db.back" "$db.back-wal"
 		return 1
 	fi
 	into_place "$from" && return 0
@@ -3502,22 +3531,22 @@ undo_restore() {
 	local db copy
 	db=$(db_file) || return 1
 	copy=$(at "$DATA/before-update")/$(basename "$db")
-	rm -f "$db.back" "$db.back-wal"
+	as_server rm -f "$db.back" "$db.back-wal"
 	if [ -z "$ASIDE" ] || [ ! -f "$ASIDE" ]; then
 		warn "The database from before the rollback is not where it was put (${ASIDE:-nowhere})."
 		return 1
 	fi
 	if [ "$ASIDE" -ef "$db" ]; then
 		# The other one never got here
-		rm -f "$ASIDE"
-		[ ! -f "$ASIDE-wal" ] || mv -f "$ASIDE-wal" "$db-wal"
+		as_server rm -f "$ASIDE"
+		[ ! -f "$ASIDE-wal" ] || as_server mv -f "$ASIDE-wal" "$db-wal"
 		ASIDE=""
 		return 0
 	fi
 	if [ "$RESTORE_BY" = move ] && [ ! -f "$copy" ]; then
-		if ! ln "$db" "$copy" || { [ -s "$db-wal" ] && ! cp -p "$db-wal" "$copy-wal"; }; then
+		if ! as_server ln "$db" "$copy" || { [ -s "$db-wal" ] && ! as_server cp -p "$db-wal" "$copy-wal"; }; then
 			warn "The kept database could not be put back; it stays beside the server's."
-			ln "$db" "$db.before-rollback-only-copy" || return 1
+			as_server ln "$db" "$db.before-rollback-only-copy" || return 1
 		fi
 	fi
 	if ! into_place "$ASIDE"; then
@@ -3532,9 +3561,9 @@ undo_restore() {
 restore_done() {
 	local db
 	db=$(db_file) || return 0
-	[ -z "$ASIDE" ] || rm -f "$ASIDE" "$ASIDE-wal"
+	[ -z "$ASIDE" ] || as_server rm -f "$ASIDE" "$ASIDE-wal"
 	ASIDE=""
-	rm -f "$db.back" "$db.back-wal"
+	as_server rm -f "$db.back" "$db.back-wal"
 	rm -rf "$(at "$DATA/before-update")"
 }
 
@@ -3569,11 +3598,11 @@ asides() {
 # on that without it: then it does not fit any more and stays for its 14 days.
 only_a_name() {
 	if [ "$1-wal" -ef "$2-wal" ]; then
-		rm -f "$1-wal"
+		as_server rm -f "$1-wal"
 	elif [ -f "$1-wal" ] && [ ! -e "$2-wal" ] && [ "$(stat -c %Y "$2")" -le "$(stat -c %Z "$1-wal")" ]; then
-		mv -f "$1-wal" "$2-wal"
+		as_server mv -f "$1-wal" "$2-wal"
 	fi
-	rm -f "$1"
+	as_server rm -f "$1"
 }
 
 # asides_note: where a rollback that was cut off left the newest database, until
@@ -3633,15 +3662,17 @@ put_right() {
 	dir=$(at "$DATA/before-update")
 	rm -rf "$dir.snap"
 	if [ -d "$dir.old" ]; then
-		if [ -d "$dir" ]; then rm -rf "$dir.old"; else mv "$dir.old" "$dir"; fi
+		if [ -d "$dir" ]; then rm -rf "$dir.old"; else as_server mv -T "$dir.old" "$dir" || true; fi
 	fi
 	db=$(db_file) || return 0
-	rm -f "$db.back" "$db.back-wal"
+	# A restored backup may be root's: make_folders gives it to the server first
+	as_server test -w "$(dirname "$db")" || return 0
+	as_server rm -f "$db.back" "$db.back-wal"
 	# 1.1.0-rc.2's name, which its own start removes
 	if [ -f "$db.undo" ]; then
 		f=$db.before-rollback-$(date -u -d "@$(stat -c %Z "$db.undo")" +%Y%m%dT%H%M%SZ)
-		[ ! -f "$db.undo-wal" ] || mv -f "$db.undo-wal" "$f-wal"
-		mv -f "$db.undo" "$f"
+		[ ! -f "$db.undo-wal" ] || as_server mv -f "$db.undo-wal" "$f-wal"
+		as_server mv -f "$db.undo" "$f"
 	fi
 	while read -r f; do
 		if [ -z "$f" ]; then
@@ -3650,7 +3681,7 @@ put_right() {
 			# The cut came before the other one got here
 			only_a_name "$f" "$db"
 		elif [ -n "$(find "$f" -maxdepth 0 -ctime +13)" ]; then
-			rm -f "$f" "$f-wal"
+			as_server rm -f "$f" "$f-wal"
 		fi
 	done <<<"$(asides)"
 	asides_note
@@ -3660,7 +3691,7 @@ put_right() {
 		if [ "$f" -ef "$db" ]; then
 			only_a_name "$f" "$db"
 		elif [ -n "$(find "$f" -maxdepth 0 -ctime +13)" ]; then
-			rm -f "$f" "$f-wal"
+			as_server rm -f "$f" "$f-wal"
 		fi
 	done
 }
@@ -3669,7 +3700,7 @@ put_right() {
 # the server again as it was
 stay_as_before() {
 	local base db
-	! db=$(db_file) || rm -f "$db.back" "$db.back-wal"
+	! db=$(db_file) || as_server rm -f "$db.back" "$db.back-wal" || true
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	base=$(restarts "$SERVER_UNIT")
 	systemctl start "$SERVER_UNIT" || true
@@ -4044,6 +4075,7 @@ cmd_undo() {
 	elif [ -z "$who" ]; then
 		die "No server here can open $file: it is of a newer version. $runs" "Update to that version or a newer one first: sudo bash $OPT/neopbx.sh update --download"
 	fi
+	own_database "$db" || die "The database cannot be taken back. $runs"
 	since=${file##*.before-rollback-} since=${since%%-*}
 	since=${since:0:4}-${since:4:2}-${since:6:2}T${since:9:2}:${since:11:2}:${since:13:2}Z
 	say "The database in place took over at $since, with the server $now. $LOST It lies beside for 14 days."
@@ -4060,7 +4092,7 @@ cmd_undo() {
 	[ "$swap" = false ] || beside=$bin
 	[ ! -f "$beside" ] || starts_on_its_own "$with" "$(opens_copy "$beside" "$file")"
 	if [ "$swap" = true ] && ! swap_binaries; then
-		rm -f "$mine" "$mine-wal"
+		as_server rm -f "$mine" "$mine-wal"
 		ASIDE=""
 		stay_as_before "The binary could not be changed."
 	fi
@@ -4085,13 +4117,13 @@ cmd_undo() {
 	fi
 	# Back to what was there, and the other one under its name again
 	if [ ! -f "$file" ] && ! [ "$mine" -ef "$db" ]; then
-		ln "$db" "$file" || die "The database could not be put aside again; it is the one in place." "The one from before this step lies in $mine."
-		[ ! -s "$db-wal" ] || mv -f "$db-wal" "$file-wal"
+		as_server ln "$db" "$file" || die "The database could not be put aside again; it is the one in place." "The one from before this step lies in $mine."
+		[ ! -s "$db-wal" ] || as_server mv -f "$db-wal" "$file-wal"
 	fi
 	[ "$swap" = false ] || swap_binaries || true
 	if [ "$mine" -ef "$db" ]; then
-		rm -f "$mine"
-		[ ! -f "$mine-wal" ] || mv -f "$mine-wal" "$db-wal"
+		as_server rm -f "$mine"
+		[ ! -f "$mine-wal" ] || as_server mv -f "$mine-wal" "$db-wal"
 		ASIDE=""
 	elif into_place "$mine"; then
 		ASIDE=""
@@ -4159,7 +4191,7 @@ cmd_rollback() {
 		[ "$one_slot" = false ] || rollback_keeper_check "$before"
 	fi
 	if [ "$WITH_DATABASE" = true ]; then
-		restore_prepare || die "The copy cannot be put in place. $runs" "Free some disk space and run the rollback again."
+		restore_prepare || die "The copy cannot be put in place. $runs" "$RESTORE_HINT"
 	fi
 	step "Going back to $before"
 	systemctl stop "$SERVER_UNIT" || true
@@ -4449,19 +4481,21 @@ main() {
 # script under set -e; this says where and that the fault is the
 # installer's, instead of ending without a word. Only the script itself,
 # not a subshell, says it: a failure inside $(...) is said once, at the
-# line that used it.
+# line that used it. TOLD is an open file with no name, which subshells
+# share: die marks there that it told the error.
 trap_faults() {
-	FAULTS_TRAPPED=yes
+	local file
+	if file=$(mktemp 2>/dev/null); then
+		exec {TOLD}<>"$file"
+		rm -f "$file"
+	fi
 	trap 'installer_fault "$LINENO" "$BASH_COMMAND" "$?"' ERR
 }
 
 # installer_fault LINE COMMAND STATUS
 installer_fault() {
 	[ "$BASH_SUBSHELL" = 0 ] || return 0
-	if [ -e "${TMPDIR:-/tmp}/neopbx-told.$$" ]; then
-		rm -f "${TMPDIR:-/tmp}/neopbx-told.$$"
-		return 0
-	fi
+	[ -z "${TOLD:-}" ] || [ ! -s "/dev/fd/$TOLD" ] || return 0
 	printf '%sERROR:%s %s stopped at line %s: %s failed (status %s).\n' "$RED" "$NC" \
 		"$(basename "${BASH_SOURCE[1]:-$0}")" "$1" "$2" "$3" >&2
 	printf '  This is a fault in the installer, not in your system. Report these lines at github.com/neo-stk/neopbx/issues\n' >&2

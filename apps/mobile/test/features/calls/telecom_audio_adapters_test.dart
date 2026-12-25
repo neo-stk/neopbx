@@ -128,6 +128,29 @@ void main() {
     });
   });
 
+  test('a microphone that opens after the level meter is gone is closed again', () async {
+    final telecom = tc.FakeTelecom();
+    final opening = Completer<void>();
+    final closed = Completer<void>();
+    final service = TelecomCallAudioService(
+      telecom: telecom,
+      tonePlayer: FakeCallTonePlayer(),
+      openMicStream: () async {
+        await opening.future;
+        return (stream: const Stream<Uint8List>.empty(), stop: () async => closed.complete());
+      },
+    );
+    addTearDown(() async {
+      service.dispose();
+      await telecom.dispose();
+    });
+    final sub = service.microphoneLevel().listen((_) {});
+    await sub.cancel();
+    opening.complete();
+    await pumpEventQueue();
+    expect(closed.isCompleted, isTrue);
+  });
+
   group('TelecomVoicemailAudioPlatform (#716)', () {
     late tc.FakeTelecom telecom;
     late TelecomVoicemailAudioPlatform platform;

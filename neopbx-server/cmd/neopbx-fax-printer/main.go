@@ -267,7 +267,8 @@ func setup(dir, sid string) faxprinter.Setup {
 		current, target := windowsSpools(dir, sid)
 		return faxprinter.Windows{Spool: current, Target: target}
 	}
-	return &faxprinter.CUPS{Socket: faxprinter.FindCUPSSocket(), Darwin: runtime.GOOS == "darwin", Program: adminProgram(dir), Dir: dir}
+	return &faxprinter.CUPS{Socket: faxprinter.FindCUPSSocket(), Darwin: runtime.GOOS == "darwin",
+		Program: func() (string, error) { return adminProgram(dir) }, Dir: dir}
 }
 
 // windowsSpools are the Windows printer's spool files for a printer
@@ -283,26 +284,34 @@ func windowsSpools(dir, sid string) (current, target string) {
 
 // adminProgram is this program as the admin step runs it as root. An
 // AppImage's files sit in a mount only its account may read, so the
-// program goes into the account's folder first.
-func adminProgram(dir string) string {
+// program goes into the account's folder first: a new copy for each step,
+// never one that lay there.
+func adminProgram(dir string) (string, error) {
 	self, err := os.Executable()
 	if err != nil || os.Getenv("APPIMAGE") == "" {
-		return self
-	}
-	to := filepath.Join(dir, "admin", "neopbx-fax-printer")
-	if fi, err := os.Stat(to); err == nil {
-		if mine, err := os.Stat(self); err == nil && fi.Size() == mine.Size() && !fi.ModTime().Before(mine.ModTime()) {
-			return to
-		}
-	}
-	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
-		return self
+		return self, err
 	}
 	b, err := os.ReadFile(self)
-	if err != nil || os.WriteFile(to+".new", b, 0o700) != nil || os.Rename(to+".new", to) != nil {
-		return self
+	if err != nil {
+		return "", err
 	}
-	return to
+	to := filepath.Join(dir, "admin", "neopbx-fax-printer")
+	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(filepath.Dir(to), "new-*")
+	if err != nil {
+		return "", err
+	}
+	_, err = f.Write(b)
+	if err = errors.Join(err, f.Chmod(0o700), f.Close()); err == nil {
+		err = os.Rename(f.Name(), to)
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+		return "", err
+	}
+	return to, nil
 }
 
 func registration(st faxprinter.State, secret string) faxprinter.Registration {
