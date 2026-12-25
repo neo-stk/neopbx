@@ -2,7 +2,7 @@
 
 ### Fixed
 - Native install: after a restore, callers hear uploaded greetings and recordings again. Until now they were silent, also with
-  1.1.0. A server where that happened puts its files right at the next start.
+  1.1.0. A server where that happened puts its files right at the next start (#3198).
 
 ---
 
