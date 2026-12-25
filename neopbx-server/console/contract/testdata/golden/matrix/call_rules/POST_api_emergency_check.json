@@ -67,6 +67,7 @@
     "json": {
      "data": {
       "emergency": false,
+      "extension": false,
       "number": null
      },
      "success": true
