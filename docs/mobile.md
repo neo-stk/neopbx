@@ -747,7 +747,8 @@ PushKit and Android self-managed `ConnectionService`).
   the background stay, and only the person or the server ends it (`goesOnWhenRefused`, #3162), also when
   a car, a watch or the phone's call list started it. The same holds for a number only the server knows as
   an emergency number, such as `9112` with an outside line: `GET /api/me/calls`, which the app reads at every
-  event of a call and once more as it rings, says `emergency` for the call with the Call-ID of the app's
+  event of a call, once more as it rings, and up to three more times in the first 40 seconds while nobody
+  answers and the server's call is not known, says `emergency` for the call with the Call-ID of the app's
   INVITE (`sip_call_id`). The call goes out before and never waits for it; without that answer it is an
   ordinary call, which Android ends when nobody answers for two minutes (#3167). An emergency call goes out on any signed-in phone system that is
   registered, the one on screen first, and waits up to 20 seconds for one to register; when none can, the
