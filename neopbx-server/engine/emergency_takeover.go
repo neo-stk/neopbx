@@ -188,6 +188,8 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	if hop != nil && e.legWithLocation(hop) {
 		// Refused with its location, it goes out again without it
 		choice.Location = c.locationOn(line, o.forDevice)
+	} else if hop != nil {
+		choice.noLocation = true
 	}
 	if inRoute && (other == "first" || other == "second" && e.hasSecond(line)) {
 		next := choice
@@ -267,7 +269,7 @@ func hopsAgain(hops []adoptHop, choices []TrunkChoice) []TrunkChoice {
 			continue
 		}
 		ch := choices[i]
-		ch.Second = h.Second
+		ch.Second, ch.noLocation = h.Second, h.NoLocation
 		out = append(out, ch)
 	}
 	return out

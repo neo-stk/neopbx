@@ -740,7 +740,8 @@ The place never costs the call its way out:
 Two things remain, so try the setting together with the provider before you rely on it:
 
 - A line that says 100 Trying and then nothing more keeps the call for its whole ring time, as it does
-  without a place. Only then the call goes to the next line.
+  without a place. Only then the call goes to the next line. When the route comes back to the first
+  line, the call goes there without the place.
 - When a provider was silent for four seconds and takes the first call after all, that one ends at
   once. The emergency service may then see a call that was given up beside the one that is up.
 

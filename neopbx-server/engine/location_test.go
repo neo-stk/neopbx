@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -256,6 +257,46 @@ func TestALineThatRangGetsNoSecondAttempt(t *testing.T) {
 	h.advance(2 * time.Second)
 	if len(h.carrierA.Dials()) != 0 || !h.a1.TalksTo(h.carrierB) {
 		t.Fatalf("without the location %v, the next line %v", h.carrierA.Dials(), h.carrierB.Dials())
+	}
+	h.a1.HangUp()
+	h.assertClean()
+}
+
+// The provider says that it tries (100) and nothing more. Once the line's time
+// is over the call goes to the next line, not to the same one with no time left.
+// When that fails too, the call comes back to the first line without the
+// location, which may be what it swallowed, also over a restart of the engine
+// (#2696).
+func TestALineThatOnlyTriesLeavesTheCallToTheNextLine(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		t.Run(fmt.Sprintf("restart %v", restart), func(t *testing.T) { onlyTries(t, restart) })
+	}
+}
+
+func onlyTries(t *testing.T, restart bool) {
+	h, withLocation := locationHarness(t)
+	h.r.EmergencyRing = 15 * time.Second
+	withLocation.SetNumber("112", fake.Behaviour{RespondAfter: time.Hour})
+	h.carrierB.SetNumber("112", fake.Behaviour{RespondAfter: 5 * time.Second, FailCause: asterisk.CauseCongestion})
+	h.a1.Dial("112")
+	h.advance(14 * time.Second)
+	if len(withLocation.Dials()) != 1 || len(h.carrierA.Dials())+len(h.carrierB.Dials()) != 0 {
+		t.Fatalf("after 14 s: with the location %v, without %v, the next line %v", withLocation.Dials(), h.carrierA.Dials(), h.carrierB.Dials())
+	}
+	h.advance(2 * time.Second)
+	if len(h.carrierB.Dials()) != 1 || len(h.carrierA.Dials()) != 0 {
+		t.Fatalf("after 16 s: without the location %v, the next line %v", h.carrierA.Dials(), h.carrierB.Dials())
+	}
+	if restart {
+		h.stopEngine()
+		h.startEngine()
+		h.ast.Disconnect()
+		h.ast.Reconnect()
+		h.settle()
+	}
+	h.advance(8 * time.Second)
+	if len(withLocation.Dials()) != 1 || !h.a1.TalksTo(h.carrierA) {
+		t.Fatalf("back on the first line: with the location %v, without %v", withLocation.Dials(), h.carrierA.Dials())
 	}
 	h.a1.HangUp()
 	h.assertClean()

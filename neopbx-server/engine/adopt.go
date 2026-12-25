@@ -233,6 +233,9 @@ type adoptDial struct {
 type adoptHop struct {
 	Line   string `json:"line"`
 	Second bool   `json:"second,omitempty"`
+	// NoLocation says the call comes back to the line without the caller's
+	// location (#2696).
+	NoLocation bool `json:"no_location,omitempty"`
 }
 
 // CompanionTakeover is an optional part of a Companion whose work goes on

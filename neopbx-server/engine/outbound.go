@@ -498,7 +498,9 @@ func (o *OutboundDial) lineRing(c *Call) time.Duration {
 // event connects it.
 func (o *OutboundDial) leaveRinging(c *Call) {
 	var trunk string
+	rang := false
 	for _, l := range o.lineLegs() {
+		rang = rang || !l.RingingAt.IsZero() || l.progress
 		if l.State == LegUp || c.e.channelUp(l.Channel) {
 			// An answer is never cut by the ring time
 			c.Logger().Info("an emergency call keeps a line that answered at its ring time", "trunk", l.Trunk)
@@ -508,7 +510,13 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 	}
 	c.Logger().Warn("an emergency call left a line that only rang", "trunk", trunk, "second_server", o.choice.Second)
 	if o.choice.TrunkID != "" {
-		o.left = append(o.left, o.choice)
+		left := o.choice
+		if left.Location != "" && !rang {
+			// The line may have swallowed the location: the call comes back
+			// without it
+			left.Location, left.noLocation = "", true
+		}
+		o.left = append(o.left, left)
 	}
 	for _, l := range o.lineLegs() {
 		c.Hangup(l, asterisk.CauseNoAnswer, LegNoAnswer)
@@ -559,7 +567,7 @@ func (o *OutboundDial) place(c *Call) *adoptDial {
 func hopsOf(chs []TrunkChoice) []adoptHop {
 	var out []adoptHop
 	for _, ch := range chs {
-		out = append(out, adoptHop{Line: ch.TrunkID, Second: ch.Second})
+		out = append(out, adoptHop{Line: ch.TrunkID, Second: ch.Second, NoLocation: ch.noLocation})
 	}
 	return out
 }

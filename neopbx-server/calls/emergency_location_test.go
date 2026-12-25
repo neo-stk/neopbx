@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/onsite"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
@@ -22,8 +23,8 @@ import (
 // locationProviderPerl is a provider on a TCP port that takes every call, but
 // for the ones with a location: it answers the first after seven seconds
 // without a word before, says after six that it tries the second, and works on
-// the third for eight seconds, which it says at once, and refuses the fourth with
-// 403. A call with a location has the first tone, one without the second. It
+// the third for eight seconds, which it says at once, refuses the fourth with
+// 403, and says only that it tries the fifth. A call with a location has the first tone, one without the second. It
 // writes what comes in to /tmp/location.log: the seconds, the call's number, with
 // or without its location, and the request.
 const locationProviderPerl = `use strict; use IO::Socket::INET; use IO::Select;
@@ -49,6 +50,7 @@ sub took { my ($sock, $m) = @_; my ($id) = $m =~ /^Call-ID:\s*([^\r\n]+)/mi; my 
     if ($located == 1) { push @later, [now() + 7, sub { take($d) }]; }
     elsif ($located == 2) { push @later, [now() + 6, sub { note($d, "tries"); answer($d, $m, "100 Trying"); }]; }
     elsif ($located == 4) { answer($d, $m, "403 Forbidden"); }
+    elsif ($located == 5) { answer($d, $m, "100 Trying"); }
     else { answer($d, $m, "100 Trying"); push @later, [now() + 8, sub { take($d) }]; }
     return; }
   return if !$d; note($d, $what);
@@ -92,6 +94,7 @@ func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
 		line := r.Trunks[calls.TrunkAddress]
 		line.SendsLocation = true
 		r.Trunks[line.ID] = line
+		r.EmergencyRing = 10 * time.Second
 	})
 	setup.Configure = func(p *calls.PBX, cfg *astconf.Config) error {
 		for i := range cfg.Trunks {
@@ -201,10 +204,26 @@ func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
 	must(t, out.Hangup(ctx))
 	waitFor(6, "with INVITE", "with ACK")
 	waitFor(7, "without INVITE", "without answers", "without ACK", "without BYE")
-	for _, id := range []string{"c1", "c2", "c3", "c4"} {
+
+	// It says that it tries and nothing more: when its time is over, the call
+	// goes to the next line and not to this one again
+	out, err = pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+	waitFor(8, "with INVITE", "with CANCEL", "with ACK")
+	if got := what(9); len(got) > 0 {
+		t.Errorf("the line whose time was over got the call again: %q", got)
+	}
+	must(t, out.Hangup(ctx))
+	for i, id := range []string{"c1", "c2", "c3", "c4", "c5"} {
 		rec, err := pbx.WaitEnded(ctx, id)
 		must(t, err)
-		if !rec.Emergency || rec.TrunkID != calls.TrunkAddress || rec.Outcome != engine.OutcomeAnswered {
+		line := calls.TrunkAddress
+		if i == 4 {
+			line = calls.TrunkRegistration
+		}
+		if !rec.Emergency || rec.TrunkID != line || rec.Outcome != engine.OutcomeAnswered {
 			t.Errorf("%s: emergency %v, line %q, %s", id, rec.Emergency, rec.TrunkID, rec.Outcome)
 		}
 	}
