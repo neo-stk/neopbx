@@ -388,10 +388,13 @@ func forgetSends(ctx context.Context, q store.Querier, now time.Time) error {
 // convertTurn waits for a converter: one per holder (an account with all
 // its sessions and tokens) and one of the server's few, so one person's
 // uploads cannot take every converter (#1486). It fails with ErrBusy when
-// none is free within ConvertWait. An empty holder takes only the
-// server's turn.
-func (s *Service) convertTurn(ctx context.Context, holder string) (release func(), err error) {
-	return s.converters.take(ctx, holder, s.converting, s.o.ConvertWait)
+// none is free within wait (0 is ConvertWait). An empty holder takes only
+// the server's turn.
+func (s *Service) convertTurn(ctx context.Context, holder string, wait time.Duration) (release func(), err error) {
+	if wait <= 0 {
+		wait = s.o.ConvertWait
+	}
+	return s.converters.take(ctx, holder, s.converting, wait)
 }
 
 // convertTime is how long turning one fax's uploads into pages may take: a

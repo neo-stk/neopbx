@@ -1357,6 +1357,14 @@ person's mail. Then it fetches up to 50 proven mails whole and takes them (the r
 next reading). Each mail taken is marked read, and with `delete` deleted. A mail larger than the
 upload limit in base64 plus 2 MiB is not fetched whole: its header is enough to refuse it.
 
+A mail that finds no converter free within 30 seconds stays unread and waits for a later reading,
+for an hour at most. Then it is tried once more, and when still none is free it is refused with an
+answer (`fax_busy`). A mail that waited always gets its answer, also when the sender had one within the
+hour. While mails wait, the last reading's error is `fax_busy`. Waiting mails hold up no others:
+one reading waits for a converter once, new mails come before those that wait, and a mail is
+fetched only when a converter may be free for it. Waiting mails count towards `max_per_hour`. When the server can't send mail, one whose hour is over is
+set aside as below.
+
 A mail that fails without a refusal (the database or the PDF drawing fails) stays unread and is
 tried at the next reading, and the reading goes on with the next mail. After three failures it is
 set aside: marked read, not deleted, with an entry in the server's log, and the last reading's error

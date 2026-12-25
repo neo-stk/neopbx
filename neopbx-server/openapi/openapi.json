@@ -99114,9 +99114,10 @@
               "fax_mail_login_failed",
               "fax_mail_folder_missing",
               "fax_mail_off",
-              "fax_mail_skipped"
+              "fax_mail_skipped",
+              "fax_busy"
             ],
-            "description": "Why the last reading failed; empty when it worked."
+            "description": "Why the last reading failed; empty when it worked. `fax_busy`: mails wait until the server has turned other files into faxes."
           }
         }
       },

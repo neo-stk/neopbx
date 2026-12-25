@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -67,6 +68,7 @@ const (
 	MailCorrupt       = "corrupt"
 	MailPDFOff        = "pdf_unsupported"
 	MailRecipient     = "recipient_invalid"
+	MailBusy          = "fax_busy"
 )
 
 // mailState is what the API shows of the last reading of the mailbox.
@@ -76,7 +78,24 @@ type mailState struct {
 	err string
 	// fails counts the failures of mails by UIDVALIDITY and UID.
 	fails map[string]int
+	// waits are the mails that wait for a converter, by the same key.
+	waits map[string]mailWait
 }
+
+// mailWait is a mail of an account that waits for a converter since a
+// time.
+type mailWait struct {
+	account int64
+	since   time.Time
+}
+
+// mailWaits is how long a mail waits for a converter: after it the mail is
+// tried once more, and refused with an answer when none is free.
+const mailWaits = time.Hour
+
+// mailNextWait is how long the mails after one that waited in vain wait
+// for a converter in the same reading.
+const mailNextWait = 100 * time.Millisecond
 
 // MailStatus is the last reading of the mailbox.
 type MailStatus struct {
@@ -218,15 +237,25 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 	if err != nil {
 		return ErrMailConnect
 	}
-	r := reading{s: s, c: c, set: set, validity: box.UIDValidity}
+	r := reading{s: s, c: c, set: set, validity: box.UIDValidity, wait: s.o.ConvertWait, busy: map[int64]bool{}}
+	r.keepWaits(uids)
 	start := time.Now()
-	var pending []uint32
+	var due, pending, waiting []newMail
 	for _, uid := range uids {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if w, ok := r.waits(uid); ok {
+			m := newMail{uid: uid, account: w.account, waited: true, last: s.now().Sub(w.since) >= mailWaits}
+			if m.last {
+				due = append(due, m)
+			} else {
+				waiting = append(waiting, m)
+			}
+			continue
+		}
 		if time.Since(start) > mailLookBudget {
-			break
+			continue
 		}
 		head, cut, err := c.FetchHeader(uid, limit)
 		if err != nil {
@@ -240,7 +269,7 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 			}
 			continue
 		}
-		keep, err := s.take(ctx, set, head, true, true)
+		account, keep, err := s.take(ctx, set, head, mailTry{header: true, screen: true})
 		if err != nil {
 			if err := r.failed(ctx, uid, err); err != nil {
 				return err
@@ -254,31 +283,11 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 			continue
 		}
 		if len(pending) < mailPerPoll {
-			pending = append(pending, uid)
+			pending = append(pending, newMail{uid: uid, account: account})
 		}
 	}
-	sizes, err := c.Sizes(pending)
-	if err != nil {
-		return ErrMailConnect
-	}
-	for _, uid := range pending {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		header := sizes[uid] > limit
-		raw, err := c.Fetch(uid, header)
-		if err != nil {
-			return ErrMailConnect
-		}
-		if err := s.TakeMail(ctx, set, raw, header); err != nil {
-			if err := r.failed(ctx, uid, err); err != nil {
-				return err
-			}
-			continue
-		}
-		if err := r.done(uid); err != nil {
-			return err
-		}
+	if err := r.takeAll(ctx, limit, slices.Concat(due, pending, waiting)); err != nil {
+		return err
 	}
 	if len(r.deleted) > 0 {
 		if err := c.Expunge(r.deleted); err != nil {
@@ -310,12 +319,152 @@ type reading struct {
 	// says a mail was set aside.
 	err     error
 	skipped bool
+	// wait is how long the next mail waits for a converter: once one
+	// waited in vain, the others take one that is free or wait too. busy
+	// are the accounts of those that did.
+	wait time.Duration
+	busy map[int64]bool
+}
+
+// newMail is a mail of the mailbox that is to be taken, and the account it
+// comes from, 0 for none. waited says it waited for a converter at an
+// earlier reading, last that it does not wait again.
+type newMail struct {
+	uid          uint32
+	account      int64
+	waited, last bool
+}
+
+// takeAll fetches mails whole and takes them, mailPerPoll at most. One that
+// has no chance of a converter in this reading waits without being fetched.
+func (r *reading) takeAll(ctx context.Context, limit int, mails []newMail) error {
+	uids := make([]uint32, len(mails))
+	for i, m := range mails {
+		uids[i] = m.uid
+	}
+	sizes, err := r.c.Sizes(uids)
+	if err != nil {
+		return ErrMailConnect
+	}
+	fetched := 0
+	for _, m := range mails {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if fetched == mailPerPoll {
+			break
+		}
+		if !m.last && r.noConverter(m.account) {
+			n := 0
+			if !m.waited {
+				if n, err = r.s.mailsOfHour(ctx, m.account); err != nil {
+					return err
+				}
+			}
+			if n < r.set.MaxPerHour {
+				r.waitOn(m)
+				continue
+			}
+		}
+		header := sizes[m.uid] > limit
+		raw, err := r.c.Fetch(m.uid, header)
+		if err != nil {
+			return ErrMailConnect
+		}
+		fetched++
+		_, _, err = r.s.take(ctx, r.set, raw, mailTry{header: header, wait: max(r.wait, mailNextWait), waited: m.waited, last: m.last})
+		switch {
+		case errors.Is(err, ErrBusy):
+			r.wait, r.busy[m.account] = 0, true
+			if !m.last {
+				r.waitOn(m)
+			} else if err := r.setAside(m.uid, fmt.Errorf("no converter was free for %s, and no answer can go out", mailWaits)); err != nil {
+				return err
+			}
+		case err != nil:
+			if err := r.failed(ctx, m.uid, err); err != nil {
+				return err
+			}
+		default:
+			if err := r.done(m.uid); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// noConverter reports whether an account's mail would find none free: the
+// account's turn is taken, or a mail waited in vain and every one still is.
+func (r *reading) noConverter(account int64) bool {
+	return account != 0 && (r.busy[account] || r.wait == 0 && len(r.s.converting) == cap(r.s.converting))
+}
+
+// waits returns a mail's wait for a converter.
+func (r *reading) waits(uid uint32) (mailWait, bool) {
+	r.s.mail.mu.Lock()
+	defer r.s.mail.mu.Unlock()
+	w, ok := r.s.mail.waits[r.key(uid)]
+	return w, ok
+}
+
+// waitOn leaves a mail new for the next reading. Nothing is wrong with it:
+// this is no failed try, and the last reading's error says what it waits
+// for.
+func (r *reading) waitOn(m newMail) {
+	if r.err == nil {
+		r.err = ErrBusy
+	}
+	r.s.mail.mu.Lock()
+	defer r.s.mail.mu.Unlock()
+	k := r.key(m.uid)
+	if _, ok := r.s.mail.waits[k]; ok {
+		return
+	}
+	if r.s.mail.waits == nil {
+		r.s.mail.waits = map[string]mailWait{}
+	}
+	r.s.mail.waits[k] = mailWait{account: m.account, since: r.s.now()}
+	logging.Logf("fax", "mail to fax: mail %s waits, the server is busy turning other files into faxes", k)
+}
+
+// keepWaits forgets the waiting mails that are no longer among uids.
+func (r *reading) keepWaits(uids []uint32) {
+	there := map[string]bool{}
+	for _, uid := range uids {
+		there[r.key(uid)] = true
+	}
+	r.s.mail.mu.Lock()
+	defer r.s.mail.mu.Unlock()
+	maps.DeleteFunc(r.s.mail.waits, func(k string, _ mailWait) bool { return !there[k] })
+}
+
+// mailsOfHour is how many mails of an account count towards MaxPerHour:
+// every proven mail taken in the last hour, refused ones too, since each may
+// have cost a conversion, and those that wait for a converter. Unproven
+// mails do not count, or anyone could use up a person's limit with their
+// address in From, and nor do automatic ones, which anyone can have the
+// person's mail server send (an out-of-office reply to the fax address).
+func (s *Service) mailsOfHour(ctx context.Context, account int64) (int, error) {
+	var n int
+	err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM fax_mail_messages WHERE account_id = ? AND received_at > ?
+		AND outcome NOT IN (?, ?, ?, ?, ?, ?)`, account, store.TimeValue(s.now().Add(-time.Hour)),
+		MailUnproven, MailDMARCOnly, MailMalformed, MailNoSender, MailTooMany, MailAutomatic).Scan(&n)
+	s.mail.mu.Lock()
+	defer s.mail.mu.Unlock()
+	for _, w := range s.mail.waits {
+		if w.account == account {
+			n++
+		}
+	}
+	return n, err
 }
 
 // done marks a handled mail read and, with delete on, deleted.
 func (r *reading) done(uid uint32) error {
 	r.s.mail.mu.Lock()
 	delete(r.s.mail.fails, r.key(uid))
+	delete(r.s.mail.waits, r.key(uid))
 	r.s.mail.mu.Unlock()
 	flags := []string{`\Seen`}
 	if r.set.Delete {
@@ -828,25 +977,33 @@ type taken struct {
 	// answer says a refusal may go back to the sender: the sender is
 	// proven, or known and MailDMARCOnly, and the mail is no automatic one.
 	answer bool
+	// waited says the mail waited for a converter: its refusal is
+	// answered whatever else was answered within the hour.
+	waited bool
 	faxID  int64
 	// why says which part of the proof was missing (MailUnproven,
 	// MailDMARCOnly), for the log only.
 	why string
 }
 
-// TakeMail turns one mail into a fax or refuses it. headerOnly says raw
-// is only the mail's header because the mail is larger than a fax may
-// be. An error means the mail could not be handled now and is tried
-// again; a refusal is no error.
-func (s *Service) TakeMail(ctx context.Context, set MailSettings, raw []byte, headerOnly bool) error {
-	_, err := s.take(ctx, set, raw, headerOnly, false)
-	return err
+// mailTry is how take looks at a mail.
+type mailTry struct {
+	// header says raw is only the mail's header, because the mail is
+	// larger than a fax may be or for screen.
+	header bool
+	// screen stops once the sender is proven.
+	screen bool
+	// wait is how long the mail waits for a converter, waited says it did
+	// at an earlier reading, and last that it does not wait again.
+	wait         time.Duration
+	waited, last bool
 }
 
-// take is TakeMail. With screen, raw is a mail's header and take stops
-// once the sender is proven: pending says the mail is to be fetched whole
-// and taken. Refusals up to there are recorded as by TakeMail.
-func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, headerOnly, screen bool) (pending bool, err error) {
+// take turns one mail into a fax or refuses it. An error means the mail
+// could not be handled now and is tried again, ErrBusy that it waits for a
+// converter; a refusal is no error. With try.screen, pending says the mail
+// is to be fetched whole and taken, and account whose it is.
+func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, try mailTry) (account int64, pending bool, err error) {
 	m, perr := inbound.Parse(raw, inbound.DefaultLimits)
 	var addr address
 	number := ""
@@ -856,26 +1013,26 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 	}
 	// A mail is remembered by its bytes until its sender is proven, then
 	// by its Message-ID (sentKey).
-	t := taken{key: rawKey(raw)}
+	t := taken{key: rawKey(raw), waited: try.waited}
 	sent := sentKey(m, number, raw)
 	if done, err := s.takenBefore(ctx, t.key, sent); err != nil || done {
-		return false, err
+		return 0, false, err
 	}
 	if perr != nil {
 		t.outcome = MailMalformed
 		if errors.Is(perr, inbound.ErrTooComplex) && m != nil {
 			t.sender = m.From
 		}
-		return false, s.refuse(ctx, set, t)
+		return 0, false, s.refuse(ctx, set, t)
 	}
 	t.sender, t.subject = m.From, m.Subject
 	if m.Froms != 1 || m.From == "" {
 		t.outcome = MailNoSender
-		return false, s.refuse(ctx, set, t)
+		return 0, false, s.refuse(ctx, set, t)
 	}
 	acc, err := accountByMail(ctx, s.o.DB, m.From, s.now())
 	if err != nil {
-		return false, err
+		return 0, false, err
 	}
 	t.account = acc
 	how := unproven
@@ -896,13 +1053,13 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 			number = faxNumber(set, m, addr)
 			sent = sentKey(m, number, raw)
 			if done, err := s.takenBefore(ctx, sent); err != nil || done {
-				return false, err
+				return 0, false, err
 			}
 		}
 	}
 	if how == unproven {
 		t.outcome = MailUnproven
-		return false, s.refuse(ctx, set, t)
+		return 0, false, s.refuse(ctx, set, t)
 	}
 	if how == dmarcOnly {
 		t.outcome = MailDMARCOnly
@@ -912,54 +1069,50 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 		if signed, ok, _ := signedAddress(set, m, s.now()); ok && acc.id != 0 && !m.Automatic {
 			t.key, t.answer = sentKey(m, faxNumber(set, m, signed), raw), true
 			if done, err := s.takenBefore(ctx, t.key); err != nil || done {
-				return false, err
+				return 0, false, err
 			}
 		}
-		return false, s.refuse(ctx, set, t)
+		return 0, false, s.refuse(ctx, set, t)
 	}
-	if screen {
-		return true, nil
+	if try.screen {
+		return acc.id, true, nil
 	}
 	t.key = sent
 	if m.Automatic {
 		t.outcome = MailAutomatic
-		return false, s.refuse(ctx, set, t)
+		return 0, false, s.refuse(ctx, set, t)
 	}
 	t.answer = true
 	if acc.id == 0 {
 		t.outcome = MailUnknownSender
-		return false, s.refuse(ctx, set, t)
+		return 0, false, s.refuse(ctx, set, t)
 	}
 	box, ok, err := MailSender(ctx, s.o.DB, acc.id)
 	if err != nil {
-		return false, err
+		return 0, false, err
 	}
 	if !ok {
 		t.outcome = MailNotAllowed
-		return false, s.refuse(ctx, set, t)
+		return 0, false, s.refuse(ctx, set, t)
 	}
 	ext, err := senderExtension(ctx, s.o.DB, acc.id)
 	if err != nil {
-		return false, err
+		return 0, false, err
 	}
-	// Every proven mail of the last hour counts, refused ones too: each
-	// may have cost a conversion. Unproven mails do not count, or anyone
-	// could use up a person's limit with their address in From, and nor
-	// do automatic ones, which anyone can have the person's mail server
-	// send (an out-of-office reply to the fax address).
-	var n int
-	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM fax_mail_messages WHERE account_id = ? AND received_at > ?
-		AND outcome NOT IN (?, ?, ?, ?, ?, ?)`, acc.id, store.TimeValue(s.now().Add(-time.Hour)),
-		MailUnproven, MailDMARCOnly, MailMalformed, MailNoSender, MailTooMany, MailAutomatic).Scan(&n); err != nil {
-		return false, err
+	// A mail that waited was counted when it came
+	if !try.waited {
+		n, err := s.mailsOfHour(ctx, acc.id)
+		if err != nil {
+			return 0, false, err
+		}
+		if n >= set.MaxPerHour {
+			t.outcome = MailTooMany
+			return 0, false, s.refuse(ctx, set, t)
+		}
 	}
-	if n >= set.MaxPerHour {
-		t.outcome = MailTooMany
-		return false, s.refuse(ctx, set, t)
-	}
-	if headerOnly {
+	if try.header {
 		t.outcome = MailTooLarge
-		return false, s.refuse(ctx, set, t)
+		return 0, false, s.refuse(ctx, set, t)
 	}
 	subject := cleanLine(m.Subject, 120)
 	if set.NumberIn == NumberInSubject {
@@ -967,7 +1120,7 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 	}
 	if !addr.matched || number == "" {
 		t.outcome = MailNumberMissing
-		return false, s.refuse(ctx, set, t)
+		return 0, false, s.refuse(ctx, set, t)
 	}
 	// Every attachment must be a file the console takes (Submit refuses
 	// the rest): a mail is sent whole or not at all.
@@ -981,7 +1134,7 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 	}
 	if len(uploads) == 0 && note == "" {
 		t.outcome = MailNoDocument
-		return false, s.refuse(ctx, set, t)
+		return 0, false, s.refuse(ctx, set, t)
 	}
 	// The outbound rules, emergency numbers and the rest of the routing:
 	// a refused number is answered now instead of failing in the queue.
@@ -990,13 +1143,13 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 			if c, ok := sb.s.(Checker); ok {
 				if code := routeRefusal(c.CheckFax(ctx, idText(ext.ID), normalDial(number))); code != "" {
 					t.outcome = code
-					return false, s.refuse(ctx, set, t)
+					return 0, false, s.refuse(ctx, set, t)
 				}
 			}
 		}
 	}
 	in := SendInput{Box: box, AccountID: acc.id, Language: s.language(acc.language), Number: number, Subject: subject,
-		Note: note, Cover: note != "", Uploads: uploads, routeChecked: true, Holder: "account:" + idText(acc.id)}
+		Note: note, Cover: note != "", Uploads: uploads, routeChecked: true, Holder: "account:" + idText(acc.id), Wait: try.wait}
 	actor := auditlog.Actor{ID: acc.id, Name: acc.name, Via: auditlog.ViaSystem}
 	f, err := s.Submit(ctx, in, func(tx *store.Tx, f Fax) error {
 		t.outcome, t.faxID = MailQueued, f.ID
@@ -1013,14 +1166,14 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 	if err != nil {
 		t.faxID = 0
 		p, ok := AsProblem(err)
-		if !ok {
-			return false, err
+		if !ok || p == ErrBusy && !(try.last && s.ready(ctx)) {
+			return 0, false, err
 		}
 		t.outcome = submitRefusal(p)
-		return false, s.refuse(ctx, set, t)
+		return 0, false, s.refuse(ctx, set, t)
 	}
 	logging.Logf("fax", "mail to fax: fax %d from %s queued", f.ID, acc.name)
-	return false, nil
+	return 0, false, nil
 }
 
 // takenBefore reports whether a mail with one of keys was taken before.
@@ -1070,6 +1223,8 @@ func submitRefusal(p *Problem) string {
 		return MailNoDocument
 	case ErrNoExtension:
 		return MailNotAllowed
+	case ErrBusy:
+		return MailBusy
 	}
 	return MailRecipient
 }
@@ -1115,9 +1270,9 @@ func (s *Service) insertTaken(ctx context.Context, q store.Querier, t taken, rep
 }
 
 // refuse records a refused mail and, for a proven sender, answers once an
-// hour at most. Refusals of unproven or automatic mails go only into the
-// server's log: they are what anyone can send, and answering them would
-// mail strangers.
+// hour at most, and always for a mail that waited. Refusals of unproven or
+// automatic mails go only into the server's log: they are what anyone can
+// send, and answering them would mail strangers.
 func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
 	if t.why != "" {
 		logging.Logf("fax", "mail to fax: mail from %q refused: %s (%s)", t.sender, t.outcome, t.why)
@@ -1132,7 +1287,7 @@ func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
 		t.sender, store.TimeValue(s.now().Add(-time.Hour))).Scan(&recent); err != nil {
 		return err
 	}
-	reply := recent == 0 && s.ready(ctx)
+	reply := (recent == 0 || t.waited) && s.ready(ctx)
 	var m mail.Mail
 	if reply {
 		var err error
@@ -1168,12 +1323,12 @@ func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
 // MailAnswered are the refusals a sender hears about, with the codes of a
 // number the routing refuses (engine.DecisionKind).
 var MailAnswered = []string{MailDMARCOnly, MailUnknownSender, MailNotAllowed, MailTooMany, MailTooLarge, MailNumberMissing, MailNoDocument,
-	MailUnsupported, MailTooManyPages, MailCorrupt, MailPDFOff, MailRecipient, "barred", "blocked", "refused", "no_route", "unknown_number"}
+	MailUnsupported, MailTooManyPages, MailCorrupt, MailPDFOff, MailRecipient, MailBusy, "barred", "blocked", "refused", "no_route", "unknown_number"}
 
 // MailErrors are the refusals of the routes of mail to fax and the errors
 // of the last reading.
 var MailErrors = []*Problem{ErrMailSettingsInvalid, ErrMailProofRequired, ErrMailPasswordRequired, ErrMailOff, ErrMailConnect,
-	ErrMailLogin, ErrMailFolder, ErrMailSkipped}
+	ErrMailLogin, ErrMailFolder, ErrMailSkipped, ErrBusy}
 
 // MailReasonKey is the language key of a refusal's reason.
 func MailReasonKey(code string) string {
@@ -1181,6 +1336,8 @@ func MailReasonKey(code string) string {
 	case MailDMARCOnly, MailUnknownSender, MailNotAllowed, MailTooMany, MailTooLarge, MailNumberMissing, MailNoDocument, MailUnsupported,
 		MailTooManyPages, MailCorrupt, MailPDFOff:
 		return "server.mail.fax_mail_refused.reason." + code
+	case MailBusy:
+		return "api_errors." + code
 	}
 	return ErrorKey(code)
 }
