@@ -1111,15 +1111,28 @@ func copyTree(src, dst string) error {
 		}
 		switch {
 		case d.IsDir():
-			if err := os.MkdirAll(to, 0o700); err != nil {
-				return err
-			}
-			return os.Chmod(to, fi.Mode().Perm())
+			return makeFolder(to, fi.Mode().Perm())
 		case d.Type().IsRegular():
 			return copyFile(at, to, fi.Mode().Perm())
 		}
 		return nil
 	})
+}
+
+// makeFolder makes a folder with the permissions perm. One made below a folder
+// of the media folder hands Asterisk's group on to what is made in it (setgid).
+// A chmod takes that away, and the native server's sandbox refuses to give it
+// back, so there is none unless the permissions ask for it: callers would hear
+// no restored greeting else.
+func makeFolder(dir string, perm fs.FileMode) error {
+	if err := os.MkdirAll(dir, perm|0o700); err != nil {
+		return err
+	}
+	st, err := os.Stat(dir)
+	if err != nil || st.Mode().Perm() == perm {
+		return err
+	}
+	return os.Chmod(dir, perm)
 }
 
 // putRestoredEnv puts the backup's settings file beside the data, always
