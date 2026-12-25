@@ -43,6 +43,8 @@ String sanitizeChatSingleLine(String input) {
       .replaceAll('\r', ' ')
       .replaceAll('\n', ' ')
       .replaceAll('\t', ' ')
+      .replaceAll('\u2028', ' ')
+      .replaceAll('\u2029', ' ')
       .replaceAll(_singleLineControlAndBidi, '');
 }
 

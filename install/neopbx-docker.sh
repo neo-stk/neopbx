@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.2.0-rc.1.dev.1"
+VERSION="1.2.0-rc.1.dev.3"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -100,11 +100,10 @@ die() {
 		printf '  %s\n' "$line" >&2
 	done
 	# Inside $(...) this ends only the subshell; the line that used it then
-	# fails too, and its fault report would follow this error. The mark,
-	# named by the script's process ($$ is the same in a subshell), says
-	# the error was told.
-	[ "${BASH_SUBSHELL:-0}" = 0 ] || [ "${FAULTS_TRAPPED:-}" != yes ] ||
-		: >"${TMPDIR:-/tmp}/neopbx-told.$$" 2>/dev/null || true
+	# fails too, and its fault report would follow this error. The mark
+	# (trap_faults) says the error was told.
+	[ "${BASH_SUBSHELL:-0}" = 0 ] || [ -z "${TOLD:-}" ] ||
+		printf 'told\n' >&"$TOLD" || true
 	# The checked copies of image tarballs go with the script
 	[ "${BASH_SUBSHELL:-0}" != 0 ] || [ -z "${IMAGES_STAGE:-}" ] || rm -rf "$IMAGES_STAGE"
 	exit 1
@@ -854,7 +853,7 @@ make_folders() {
 	root=$(data_root)
 	# spool/recording is where Asterisk records voicemail and calls; it does not make
 	# the folder itself
-	mkdir -p "$root/neopbx" "$root/neopbx/media" "$root/asterisk/etc" "$root/asterisk/spool" "$root/asterisk/spool/recording" "$root/asterisk/lib"
+	mkdir -p "$root/neopbx" "$root/asterisk/etc" "$root/asterisk/spool" "$root/asterisk/lib"
 	# The server's group passes through to its own folder: the installer
 	# does the file work there as the server's account (as_server), and
 	# nobody else gets in
@@ -864,12 +863,22 @@ make_folders() {
 	chown "$SERVER_ID:$SERVER_ID" "$root/neopbx"
 	chmod 0700 "$root/neopbx"
 	ensure_updates_dir
-	chown "$SERVER_ID:$ASTERISK_ID" "$root/neopbx/media"
-	chmod 2750 "$root/neopbx/media"
+	service_folder "$root/neopbx/media" "$SERVER_ID" 2750
 	chown "$SERVER_ID:$ASTERISK_ID" "$root/asterisk/etc"
 	chmod 2750 "$root/asterisk/etc"
-	chown "$ASTERISK_ID:$ASTERISK_ID" "$root/asterisk/spool" "$root/asterisk/spool/recording" "$root/asterisk/lib"
-	chmod 0750 "$root/asterisk/spool" "$root/asterisk/spool/recording" "$root/asterisk/lib"
+	chown "$ASTERISK_ID:$ASTERISK_ID" "$root/asterisk/spool" "$root/asterisk/lib"
+	chmod 0750 "$root/asterisk/spool" "$root/asterisk/lib"
+	service_folder "$root/asterisk/spool/recording" "$ASTERISK_ID" 0750
+}
+
+# service_folder PATH ID MODE: a folder, in Asterisk's group, inside one that
+# belongs to the account ID. The service may put a link there, so its account
+# sets the mode: that reaches nothing but its own.
+service_folder() {
+	mkdir -p "$1" || die "Could not make $1."
+	chown -h "$2:$ASTERISK_ID" "$1"
+	(cd "$(dirname "$1")" && setpriv --reuid="$2" --regid="$2" --groups "$ASTERISK_ID" \
+		chmod "$3" "$(basename "$1")") || die "Could not set the rights of $1." "Is it a link? It has to be a folder."
 }
 
 # copy_files puts compose.yml and this script into the install folder when
@@ -2840,9 +2849,12 @@ ensure_updates_dir() {
 		mkdir -m 0750 "$dir"
 	fi
 	if [ "$(id -u)" = 0 ]; then
-		chown "$SERVER_ID:$SERVER_ID" "$dir"
+		chown -h "$SERVER_ID:$SERVER_ID" "$dir"
+		# Entered as root: a folder above may let no other account through
+		(cd "$root/neopbx" && as_server chmod 0750 updates) || die "Could not set the rights of $dir."
+	else
+		chmod 0750 "$dir"
 	fi
-	chmod 0750 "$dir"
 }
 
 # json_str TEXT: prints TEXT as a valid JSON string literal.
@@ -3351,9 +3363,14 @@ main() {
 # script under set -e; this says where and that the fault is the
 # installer's, instead of ending without a word. Only the script itself,
 # not a subshell, says it: a failure inside $(...) is said once, at the
-# line that used it.
+# line that used it. TOLD is an open file with no name, which subshells
+# share: die marks there that it told the error.
 trap_faults() {
-	FAULTS_TRAPPED=yes
+	local file
+	if file=$(mktemp 2>/dev/null); then
+		exec {TOLD}<>"$file"
+		rm -f "$file"
+	fi
 	trap 'installer_fault "$LINENO" "$BASH_COMMAND" "$?"' ERR
 }
 
@@ -3361,10 +3378,7 @@ trap_faults() {
 installer_fault() {
 	[ "$BASH_SUBSHELL" = 0 ] || return 0
 	[ -z "${IMAGES_STAGE:-}" ] || rm -rf "$IMAGES_STAGE"
-	if [ -e "${TMPDIR:-/tmp}/neopbx-told.$$" ]; then
-		rm -f "${TMPDIR:-/tmp}/neopbx-told.$$"
-		return 0
-	fi
+	[ -z "${TOLD:-}" ] || [ ! -s "/dev/fd/$TOLD" ] || return 0
 	printf '%sERROR:%s %s stopped at line %s: %s failed (status %s).\n' "$RED" "$NC" \
 		"$(basename "${BASH_SOURCE[1]:-$0}")" "$1" "$2" "$3" >&2
 	printf '  This is a fault in the installer, not in your system. Report these lines at github.com/neo-stk/neopbx/issues\n' >&2

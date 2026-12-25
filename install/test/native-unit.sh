@@ -920,6 +920,7 @@ check "df says how many bytes are free" yes "$([[ $(free_bytes "$ROOT") =~ ^[0-9
 out=$( (free_bytes() { echo 1000; }; snapshot_db) 2>&1)
 check "a disk without room for the copy fails it" "1 yes" "$? $(grep -q 'no room for a copy of the database' <<<"$out" && echo yes || echo no)"
 check "and leaves no copy" no "$([ -e "$ROOT/var/lib/neopbx/before-update" ] && echo yes || echo no)"
+# shellcheck disable=SC2329 # as_server runs the stub
 out=$( (cp() { return 1; }; snapshot_db) 2>&1)
 check "a copy that fails fails the snapshot" "1 yes" "$? $(grep -q 'copy of the database failed' <<<"$out" && echo yes || echo no)"
 check "and leaves no half copy" no "$([ -e "$ROOT/var/lib/neopbx/before-update" ] && echo yes || echo no)"
@@ -1533,8 +1534,7 @@ unset -f curl
 fault_run() {
 	bash -c 'set -Eeuo pipefail; . "$1"; trap_faults; eval "$2"' _ "$1" "$2" 2>&1
 }
-for script in "$install/neopbx.sh" ""; do
-	[ -n "$script" ] || continue
+for script in "$install/neopbx.sh" "$install/neopbx-docker.sh" "$install/install.sh"; do
 	# shellcheck disable=SC2016
 	out=$(fault_run "$script" 'probe() { local x; x=$(false); echo "$x"; }; probe')
 	rc=$?
@@ -1546,7 +1546,130 @@ for script in "$install/neopbx.sh" ""; do
 	rc=$?
 	check "$(basename "$script"): an error the script told inside \$(...) gets no fault report on top" "1 yes no" \
 		"$rc $(grep -q 'ERROR: a reason' <<<"$out" && echo yes || echo no) $(grep -q 'fault in the installer' <<<"$out" && echo yes || echo no)"
+	# A name in the temporary folder that somebody made first
+	told=$work/told
+	rm -rf "$told"
+	mkdir -p "$told"
+	echo kept >"$work/theirs"
+	# shellcheck disable=SC2016
+	out=$(TMPDIR=$told fault_run "$script" 'ln -s "$TMPDIR/../theirs" "$TMPDIR/neopbx-told.$$"
+		told() { die "a reason"; }; x=$(told)')
+	check "$(basename "$script"): an error follows no link in the temporary folder and leaves no file there" "kept 1" \
+		"$(cat "$work/theirs") $(find "$told" -mindepth 1 | wc -l)"
+	rm -rf "$told"
+	mkdir -p "$told"
+	# shellcheck disable=SC2016
+	out=$(TMPDIR=$told fault_run "$script" ': >"$TMPDIR/neopbx-told.$$"; probe() { local x; x=$(false); echo "$x"; }; probe')
+	check "$(basename "$script"): a file somebody left there hides no fault report" yes \
+		"$(grep -q 'This is a fault in the installer' <<<"$out" && echo yes || echo no)"
 done
+
+# --- The data folders and the database's copy, as root ---
+
+# as_root COMMAND...: with root's rights; CI's runners have sudo without a password
+as_root() {
+	if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi
+}
+
+# folders_run BODY: BODY as root, with the manager's functions, on a scratch folder as / with the
+# folders made for two accounts every system has; "theirs" is a folder of root's outside of them
+folders_run() {
+	# shellcheck disable=SC2016 # the body runs in that shell
+	as_root bash -c '. "$1"; set +e
+		top=$(mktemp -d) && trap "rm -rf \"$top\"" EXIT
+		chmod 0755 "$top"
+		ROOT=$top/root SERVER_USER=daemon ASTERISK_USER=games
+		mkdir -p "$ROOT" "$top/theirs"
+		chmod 0755 "$top/theirs"
+		make_folders >/dev/null || exit 1
+		rights() { stat -c "%U:%G %a" "$@" | paste -sd" "; }
+		eval "$2"' _ "$install/neopbx.sh" "$1" 2>&1
+}
+if as_root true 2>/dev/null; then
+	# shellcheck disable=SC2016 # the bodies run in that shell
+	check "the folders get their owners and rights" "daemon:daemon 700 daemon:games 2750 root:root 755 games:games 2770 games:games 750" \
+		"$(folders_run 'rights "$ROOT$DATA" "$ROOT$MEDIA" "$ROOT$SOUNDS" "$ROOT$AST_SPOOL/fax" "$ROOT$AST_SPOOL/recording"')"
+	# shellcheck disable=SC2016
+	check "a folder from a restored backup gets them again, with what it holds" "daemon:games 2750 daemon:games 644" \
+		"$(folders_run 'm=$ROOT$MEDIA; touch "$m/f"; chown -R 0:0 "$m"; chmod 0644 "$m/f"; chmod 0700 "$m"; make_folders >/dev/null; rights "$m" "$m/f"')"
+	for inside in fax recording; do
+		# shellcheck disable=SC2016
+		check "$inside as a link changes nothing outside the folders" "refused root:root 755" \
+			"$(folders_run 'f=$ROOT$AST_SPOOL/'"$inside"'; rm -r "$f"; ln -s "$top/theirs" "$f"
+				(make_folders) >/dev/null 2>&1 || printf "refused "; rights "$top/theirs"')"
+	done
+	# shellcheck disable=SC2016
+	check "the copy of the database holds only what the server's account may read" "kept refused none" \
+		"$(folders_run 'opens() { echo yes; }; sqlite_db() { echo "$DATA/neopbx.db"; }; copies() { cat "$ROOT$DATA/before-update/neopbx.db" 2>/dev/null || echo none; }
+			db=$ROOT$DATA/neopbx.db; echo kept >"$db"; chown daemon "$db"; snapshot_db >/dev/null 2>&1; copies
+			rm -r "$ROOT$DATA/before-update" "$db"; echo secret >"$top/secret"; chmod 0600 "$top/secret"; ln -s "$top/secret" "$db"
+			snapshot_db >/dev/null 2>&1 || echo refused; copies' | paste -sd" ")"
+	# shellcheck disable=SC2016
+	check "the look at a kept database reads only what the server's account may" kept \
+		"$(folders_run 'ask_server() { :; }; known_by() { echo 5; }; listed() { cat "$dir/db"; }
+			db=$ROOT$DATA/neopbx.db; echo kept >"$db"; chown daemon "$db"; echo secret >"$top/secret"; chmod 0600 "$top/secret"
+			mkdir -p "$ROOT$OPT/bin"; echo >"$ROOT$OPT/bin/neopbx-server"
+			as_server() { setpriv --reuid=daemon --regid=daemon --clear-groups "$@"; local e=$?; ln -sf "$top/secret" "$db"; return $e; }
+			migrations_of "$db"')"
+	# back_run BODY: BODY as root, after an update from 0.0.8 to 0.0.9 that kept the database;
+	# "go" is the rollback, "now" the version, the database, its owner and what lies beside it
+	back_run() {
+		# shellcheck disable=SC2016 # the body runs in that shell
+		folders_run "$(declare -f fake_server)"'
+			D=$ROOT$DATA B=$ROOT$OPT/bin/neopbx-server units=$top/units
+			mkdir -p "$ROOT$OPT/bin" "$D/before-update"
+			fake_server "$B" 0.0.9; fake_server "$B.prev" 0.0.8
+			echo new >"$D/neopbx.db"; echo old >"$D/before-update/neopbx.db"
+			printf "{\n  \"from\": \"0.0.8\",\n  \"to\": \"0.0.9\",\n  \"at\": \"2026-12-24T12:00:00Z\"\n}\n" >"$D/before-update/.version.json"
+			chown -R daemon:daemon "$D/neopbx.db" "$D/before-update"
+			: >"$units"
+			sqlite_db() { echo "$DATA/neopbx.db"; }
+			need_systemd() { :; }; need_installed() { :; }; wait_link() { :; }; renew_keeper() { :; }; restarts() { echo 0; }
+			wait_server() { return 0; }
+			systemctl() { case "$1" in show | is-active) ;; *) echo "$1" >>"$units" ;; esac; }
+			go() { (WITH_DATABASE=true ASSUME_YES=true; "${1:-cmd_rollback}") </dev/null >/dev/null 2>&1; }
+			now() { echo "$(binary_version "$B") $(cat "$D/neopbx.db") $(stat -c %U "$D/neopbx.db") $(cd "$D" && ls -d neopbx.db.* before-update 2>/dev/null | xargs)"; }
+			'"$1"
+	}
+	for room in "" 'free_bytes() { echo 1000; }; '; do
+		# shellcheck disable=SC2016
+		check "a rollback puts the kept database back as the server's own [$room]" "0.0.8 old daemon " "$(back_run "$room"'go; now')"
+		# shellcheck disable=SC2016
+		check "and one whose server does not come up puts everything back [$room]" "0.0.9 new daemon before-update old daemon" \
+			"$(back_run "$room"'wait_server() { [ "$(cat "$D/neopbx.db")" = new ]; }; go; echo "$(now) $(cat "$D/before-update/neopbx.db") $(stat -c %U "$D/before-update/neopbx.db")"')"
+		for run in cmd_rollback rollback_server; do
+			# shellcheck disable=SC2016
+			check "$run with the database as a link changes nothing outside the folder [$room]" "outside root:root 644 1 0.0.9" \
+				"$(back_run "$room"'o=$top/theirs/neopbx.db; echo outside >"$o"; ln -sf "$o" "$D/neopbx.db"; SNAPSHOT_MADE=true; go '"$run"'
+					echo "$(cat "$o") $(rights "$o") $(ls "$top/theirs" | wc -l) $(binary_version "$B")"')"
+		done
+	done
+	# shellcheck disable=SC2016
+	check "with the database as a link the rollback ends before the server stops" 0 \
+		"$(back_run 'o=$top/theirs/neopbx.db; echo outside >"$o"; ln -sf "$o" "$D/neopbx.db"; go; wc -l <"$units"')"
+	# shellcheck disable=SC2016
+	check "and says what helps, for a link and for a full disk" "1 0 0 1" \
+		"$(back_run 'said() { (WITH_DATABASE=true ASSUME_YES=true; cmd_rollback) </dev/null 2>&1; }
+			count() { echo "$(grep -c "a file of the server.s own" <<<"$1") $(grep -c "Free some disk space" <<<"$1")"; }
+			free_bytes() { echo 1000; }; same_disk() { return 1; }; full=$(said)
+			o=$top/theirs/neopbx.db; echo outside >"$o"; ln -sf "$o" "$D/neopbx.db"; link=$(said)
+			echo "$(count "$link") $(count "$full")"')"
+	# shellcheck disable=SC2016
+	check "a kept copy of root's ends the rollback before the server stops, and the command it names helps" "1 0 0.0.9 new daemon before-update 0.0.8 old daemon " \
+		"$(back_run 'chown -R 0:0 "$D/before-update"; chmod 0600 "$D/before-update/neopbx.db"
+			out=$( (WITH_DATABASE=true ASSUME_YES=true; cmd_rollback) </dev/null 2>&1)
+			printf "%s %s %s " "$(grep -c "sudo chown -hR $SERVER_USER:$SERVER_USER $DATA/before-update" <<<"$out")" "$(wc -l <"$units")" "$(now)"
+			chown -hR daemon:daemon "$D/before-update"; go; now')"
+	# shellcheck disable=SC2016
+	check "--undo takes the set-aside database back as the server's own" "0.0.9 newest daemon 1" \
+		"$(back_run 'f=$D/neopbx.db.before-rollback-20261224T210000Z-0.0.9; echo newest >"$f"; chown daemon "$f"; rm -r "$D/before-update"
+			opener() { echo now; }; UNDO=true; go; echo "$(binary_version "$B") $(cat "$D/neopbx.db") $(stat -c %U "$D/neopbx.db") $(ls "$D"/neopbx.db.before-rollback-*.undone | wc -l)"')"
+	# shellcheck disable=SC2016
+	check "a data folder that is still root's stops no update" "0 daemon:daemon 700" \
+		"$(back_run 'chown -R 0:0 "$D"; mv "$D/before-update" "$D/before-update.old"; (set -e; put_right) >/dev/null 2>&1; printf "%s " $?; make_folders >/dev/null; rights "$D"')"
+else
+	printf 'skip the data folders: no root here\n'
+fi
 
 # --- The audio ports against the call limits (#1815) ---
 

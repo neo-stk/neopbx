@@ -5,6 +5,7 @@
  * and where numbers become links.
  */
 
+import { serverOrigin } from './api.ts';
 import type { Mode } from './sites.ts';
 
 export interface Stored {
@@ -91,6 +92,8 @@ export async function load(area: chrome.storage.StorageArea = chrome.storage.loc
 		const pairing = JSON.parse(localStorage.getItem(pairingKey) ?? 'null');
 		out.token = pairing?.server === out.server && typeof pairing.token === 'string' ? pairing.token : '';
 	}
+	// A pairing kept with an address the extension does not take is none
+	if (out.server && serverOrigin(out.server) !== out.server) out.server = out.token = '';
 	return out;
 }
 

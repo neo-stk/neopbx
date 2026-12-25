@@ -528,6 +528,49 @@ half() {
 check "a failed install says how to start again" yes "$(grep -q 'uninstall --yes' <<<"$(half images)" && echo yes || echo no)"
 check "a refused port check leaves nothing to clean up" no "$(grep -q 'uninstall --yes' <<<"$(half ports)" && echo yes || echo no)"
 
+# --- The data folders, as root ---
+
+# as_root COMMAND...: with root's rights; CI's runners have sudo without a password
+as_root() {
+	if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi
+}
+
+# folders_run BODY: BODY as root, with the manager's functions, in a scratch install folder
+# with the data folders made; "theirs" is a folder of root's outside of it
+folders_run() {
+	# shellcheck disable=SC2016 # the body runs in that shell
+	as_root bash -c '. "$1"; set +e
+		top=$(mktemp -d) && trap "rm -rf \"$top\"" EXIT
+		chmod 0755 "$top"
+		DIR=$top/opt
+		mkdir -p "$DIR" "$top/theirs"
+		chmod 0755 "$top/theirs"
+		data=$DIR/data
+		make_folders || exit 1
+		rights() { stat -c "%u:%g %a" "$@" | paste -sd" "; }
+		eval "$2"' _ "$install/neopbx-docker.sh" "$1" 2>&1
+}
+if as_root true 2>/dev/null; then
+	# shellcheck disable=SC2016 # the bodies run in that shell
+	check "the data folders get their owners and rights" "0:5061 710 5061:5061 700 5061:5060 2750 5060:5060 750 5060:5060 750 5061:5061 750" \
+		"$(folders_run 'rights "$data" "$data/neopbx" "$data/neopbx/media" "$data/asterisk/spool" "$data/asterisk/spool/recording" "$data/neopbx/updates"')"
+	# shellcheck disable=SC2016
+	check "a folder from a restored backup gets them again" "5060:5060 750 5061:5060 2750" \
+		"$(folders_run 'r=$data/asterisk/spool/recording m=$data/neopbx/media; chown 0:0 "$r" "$m"; chmod 0700 "$r" "$m"; make_folders; rights "$r" "$m"')"
+	for inside in asterisk/spool/recording neopbx/media; do
+		# shellcheck disable=SC2016
+		check "$inside as a link changes nothing outside the data folder" "refused 0:0 755" \
+			"$(folders_run 'rm -r "$data/'"$inside"'"; ln -s "$top/theirs" "$data/'"$inside"'"
+				(make_folders) >/dev/null 2>&1 || printf "refused "; rights "$top/theirs"')"
+	done
+	# shellcheck disable=SC2016
+	check "below a folder no other account may enter they are made all the same" "5061:5061 750 5061:5060 2750 5060:5060 750" \
+		"$(folders_run 'chmod 0700 "$top"; rm -r "$data"; (set -e; make_folders) >/dev/null 2>&1
+			rights "$data/neopbx/updates" "$data/neopbx/media" "$data/asterisk/spool/recording"')"
+else
+	printf 'skip the data folders: no root here\n'
+fi
+
 # --- Arguments ---
 
 args() { (parse_args "$@" && echo "$COMMAND|$TARGET|$IMAGES_FROM|$PULL|$FORCE|$PURGE|$ASSUME_YES") 2>&1; }
