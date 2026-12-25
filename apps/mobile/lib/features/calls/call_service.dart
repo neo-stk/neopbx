@@ -2004,12 +2004,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           await _telecom.startOutgoingCall(
             tc.OutgoingCallRequest(
               callId: telecomId,
-              handle: target,
+              handle: extension ? '$target@${slot.system.address.uri.host}' : target,
               // An emergency call through the phone system is a SIP call
               // for the phone's call system: as tel: Android lets only the
               // default dialer place it (P158d (2)). So is an extension with
               // the digits of a help line, which Android may count as an
-              // emergency number where the phone is (#2692)
+              // emergency number where the phone is (#2692): with the server
+              // after it, it is no number to Android, which refuses the digits
+              // alone as a SIP call too
               handleType: emergency || extension ? tc.TelecomHandleType.generic : tc.TelecomHandleType.phoneNumber,
               displayName: resolved?.name ?? target,
               hasVideo: false,
@@ -2564,7 +2566,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         }
         _joinEngineOnly();
       case tc.OutgoingCallStartedEvent(:final callId, :final handle):
-        unawaited(_startCall(handle, existingTelecomCallId: callId));
+        unawaited(_startCall(_withoutOwnHost(handle), existingTelecomCallId: callId));
       case tc.AudioRoutesChangedEvent():
       case tc.AudioSessionStateEvent():
       case tc.ProximityChangedEvent():
@@ -2572,6 +2574,15 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       case tc.PushWakeReceivedEvent():
         break;
     }
+  }
+
+  /// [handle] from the phone's call list without the host of a signed-in phone
+  /// system, which the app gives an extension there (_placeCallOnSlot).
+  String _withoutOwnHost(String handle) {
+    final at = handle.lastIndexOf('@');
+    if (at <= 0) return handle;
+    final host = handle.substring(at + 1).toLowerCase();
+    return _slots.values.any((s) => s.system.address.uri.host.toLowerCase() == host) ? handle.substring(0, at) : handle;
   }
 
   Future<void> _answerEngineCall(_SystemSlot slot, String engineCallId, String key) async {

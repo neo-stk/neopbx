@@ -2388,6 +2388,8 @@ void main() {
         // Android may count the digits as an emergency number where the phone
         // is: a SIP call for its call system, and one it refuses goes on
         expect(abroadTelecom.calls.values.last.handleType, tc.TelecomHandleType.generic);
+        final listed = abroadTelecom.calls.values.last.handle;
+        expect(listed, '142@${_system('fernhill').address.uri.host}');
         abroadTelecom.simulateSystemEnd(abroadTelecom.calls.keys.last, reason: tc.TelecomEndReason.failed);
         await _pumpMicrotasks();
         expect(localUas['fernhill']!.sessions.last.hungUp, isFalse);
@@ -2403,6 +2405,11 @@ void main() {
         await _pumpMicrotasks();
         expect(localUas['fernhill']!.dialedTargets, [dialled]);
         expect(localNotices.map((n) => n.kind), [CallNoticeKind.microphoneDenied]);
+        // Called again from the phone's own call list
+        permissions.microphone = PermissionState.granted;
+        abroadTelecom.simulateSystemOutgoingCall(callId: 'again', handle: listed);
+        await _pumpMicrotasks();
+        expect(localUas['fernhill']!.dialedTargets, [dialled, dialled]);
       });
     }
 

@@ -725,7 +725,9 @@ PushKit and Android self-managed `ConnectionService`).
   dialled besides the digits (`142#`, `0142`, `+43 142`), and 110, 112 and 911 in every country. A number
   that calls the police, the fire brigade, an ambulance or a rescue service in any country the app knows never
   gives way, such as Belgium's 104 or France's 119, because a phone can be wrong about the country it is in.
-  The phone's call system gets such a call as a SIP call, and it goes on when that system refuses it.
+  The phone's call system gets such a call as `142@<the server>`: where Android counts 142 as an emergency
+  number it refuses the digits from any app but the dialer, as a SIP call too. When it refuses the call all the
+  same, the call goes on without it.
 - **System call integration and audio**: incoming and outgoing calls report to CallKit on iOS and
   the self-managed `ConnectionService` on Android without placing SIP usernames, tokens or
   passwords in handles or logs. On iOS, CallKit owns `AVAudioSession` activation and bridges
