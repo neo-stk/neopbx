@@ -69,6 +69,7 @@ export const ATTENTION_KINDS = [
 	'devices_without_tls',
 	'handsets_differ',
 	'certificate_waits_for_phones',
+	'phones_not_back',
 	'phones_without_authority',
 	'phones_cannot_check',
 	'phone_maker_authority_ending',

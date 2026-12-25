@@ -405,7 +405,8 @@ does not publish it.
 use, on its own clock. Nothing reaches a phone, a provider or a mail server.
 
 The script names the caller's number and name, the number dialled, the start time, the keys the
-caller presses (one entry each time the flow waits), answers for each HTTP node, lookup results,
+caller presses (one entry each time the flow waits), what they do at each recording (`recordings`:
+`speak` or `silent`; `silent_caller` decides for those without an entry), answers for each HTTP node, lookup results,
 office hours states, speech results, extension states and how each queue looks (agents free, logged
 in, callers waiting, the longest wait; a queue not named has nobody logged in). Office hours the
 script names no state for take their own state at the start time. With `live_requests` the HTTP nodes send

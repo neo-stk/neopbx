@@ -258,7 +258,14 @@ func (j *Journal) Flush(ctx context.Context) error {
 func (j *Journal) writeBatch(ctx context.Context, batch []queued) (written, failed []queued, err error) {
 	err = j.db.InTx(ctx, func(tx *store.Tx) error {
 		for _, q := range batch {
-			if err := j.write(ctx, tx, q.rec); err != nil {
+			late, err := endsLate(ctx, tx, q.rec)
+			if err == nil {
+				err = j.write(ctx, tx, q.rec)
+			}
+			if err == nil && late {
+				_, err = tx.Exec(ctx, `UPDATE calls SET end_noted_at = ? WHERE id = ?`, store.TimeValue(time.Now()), q.rec.ID)
+			}
+			if err != nil {
 				return fmt.Errorf("call %s: %w", q.rec.ID, err)
 			}
 		}
@@ -288,6 +295,22 @@ func (j *Journal) writeBatch(ctx context.Context, batch []queued) (written, fail
 	// New slices: w1 may share batch's array, and appending to it would
 	// overwrite the second half.
 	return slices.Concat(w1, w2), slices.Concat(f1, f2), err
+}
+
+// lateEnd is after how long the end of a call counts as noted late. It is
+// shorter than the time an hourly report waits after its hour
+// (reports.Scheduler).
+const lateEnd = 20 * time.Second
+
+// endsLate reports whether a record is the first to end its call, long after
+// the call ended.
+func endsLate(ctx context.Context, tx *store.Tx, r engine.CallRecord) (bool, error) {
+	if r.EndedAt.IsZero() || time.Since(r.EndedAt) < lateEnd {
+		return false, nil
+	}
+	var ended int
+	err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM calls WHERE id = ? AND ended_at IS NOT NULL`, r.ID).Scan(&ended)
+	return ended == 0, err
 }
 
 func timeOrNil(t time.Time) any {
@@ -1740,7 +1763,8 @@ func WriteCalls(ctx context.Context, tx *store.Tx, recs []engine.CallRecord) err
 // else ends them (#1470). Each ends with the outcome interrupted, by the
 // system, at the last moment its record knew of the call (the latest time
 // of the call, its legs and its segments); its open legs and segments end
-// there too. It answers how many records it ended.
+// there too. When it ended them is noted (end_noted_at). It answers how many
+// records it ended.
 func CloseInterrupted(ctx context.Context, db *store.DB, before time.Time) (int, error) {
 	type open struct {
 		id                string
@@ -1795,8 +1819,8 @@ func CloseInterrupted(ctx context.Context, db *store.DB, before time.Time) (int,
 				talk = last.Sub(o.answered.Time).Milliseconds()
 			}
 			end := store.TimeValue(last)
-			if _, err := tx.Exec(ctx, `UPDATE calls SET ended_at = ?, outcome = ?, ended_by = ?, talk_ms = ? WHERE id = ? AND ended_at IS NULL`,
-				end, string(engine.OutcomeInterrupted), string(engine.EndedBySystem), talk, o.id); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE calls SET ended_at = ?, end_noted_at = ?, outcome = ?, ended_by = ?, talk_ms = ? WHERE id = ? AND ended_at IS NULL`,
+				end, store.TimeValue(time.Now()), string(engine.OutcomeInterrupted), string(engine.EndedBySystem), talk, o.id); err != nil {
 				return err
 			}
 			if err := endOutsideLegs(ctx, tx, o.id, last); err != nil {

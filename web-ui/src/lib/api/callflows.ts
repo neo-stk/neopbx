@@ -223,7 +223,7 @@ export interface Script {
 	inputs?: string[];
 	responses?: ScriptResponse[];
 	live_requests?: boolean;
-	silent_caller?: boolean;
+	recordings?: ('speak' | 'silent')[];
 	lookups?: { node_id: string; found?: boolean; name?: string; company?: string }[];
 	hours?: Record<string, 'open' | 'closed' | 'break' | 'holiday'>;
 	speech?: string;

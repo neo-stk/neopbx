@@ -84,6 +84,9 @@ const (
 	// than allowed (details: address, user).
 	CodeRequestsLimited      = "security.requests_limited"
 	CodeScheduledReportFails = "reports.schedule_failed"
+	// CodeReportRecipientsFail: a scheduled report went out, but not to
+	// everybody.
+	CodeReportRecipientsFail = "reports.recipients_failed"
 	// The system parts (console/routes/sysadmin): updates, the disk and
 	// the standby server.
 	CodeUpdateAvailable  = "update.available"
@@ -147,6 +150,7 @@ var Codes = map[string][2]string{
 	CodeAddressBlocked:       {LevelWarning, SourceSecurity},
 	CodeRequestsLimited:      {LevelWarning, SourceSecurity},
 	CodeScheduledReportFails: {LevelWarning, SourceReports},
+	CodeReportRecipientsFail: {LevelWarning, SourceReports},
 	CodeUpdateAvailable:      {LevelInfo, SourceUpdates},
 	CodeUpdateInstalled:      {LevelInfo, SourceUpdates},
 	CodeUpdateRolledBack:     {LevelError, SourceUpdates},

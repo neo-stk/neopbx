@@ -68,7 +68,7 @@ func (q *query) period(col string) string {
 	return col + " >= " + q.from() + " AND " + col + " < " + q.to()
 }
 
-// callTime is the column that puts a call into the period.
+// callTime is the column whose day and hour a call is listed under.
 func (q *query) callTime() string {
 	if q.p.byEnd() {
 		return "c.ended_at"
@@ -81,10 +81,11 @@ func (q *query) callTime() string {
 // index on their start.
 const longestCall = 7 * 24 * time.Hour
 
-// callsIn is the condition that a call in alias c counts in the period.
+// callsIn is the condition that a call in alias c counts in the period. One
+// whose end the server learnt of late counts when it did (calls.end_noted_at).
 func (q *query) callsIn(c string) string {
 	if q.p.byEnd() {
-		return c + ".started_at >= " + q.ts(q.p.From().Add(-longestCall)) + " AND " + q.period(c+".ended_at")
+		return c + ".started_at >= " + q.ts(q.p.From().Add(-longestCall)) + " AND " + q.period("COALESCE("+c+".end_noted_at, "+c+".ended_at)")
 	}
 	return q.period(c + ".started_at")
 }

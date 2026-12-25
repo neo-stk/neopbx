@@ -277,6 +277,18 @@ describe('every other close', () => {
 		expect(told.disconnects).toEqual([1006]);
 		expect(told.connects).toBe(0);
 	});
+
+	test('counts the tries that did not open, until one does', () => {
+		const s = socket();
+		s.connect();
+		last().gone(1006);
+		s.connect();
+		s.disconnect(); // dropped while it was connecting
+		expect(s.failedTries).toBe(2);
+		s.connect();
+		last().open();
+		expect(s.failedTries).toBe(0);
+	});
 });
 
 describe('what waits', () => {

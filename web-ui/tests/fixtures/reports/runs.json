@@ -12,6 +12,7 @@
 				"row_count": 4,
 				"recipient_count": 1,
 				"error": "",
+				"failed_recipients": [],
 				"started_at": "2026-12-05T07:00:00.000Z",
 				"finished_at": "2026-12-05T07:00:02.000Z"
 			},
@@ -25,6 +26,7 @@
 				"row_count": 4,
 				"recipient_count": 1,
 				"error": "",
+				"failed_recipients": [],
 				"started_at": "2026-12-04T07:00:00.000Z",
 				"finished_at": "2026-12-04T07:00:02.000Z"
 			},
@@ -38,6 +40,7 @@
 				"row_count": 0,
 				"recipient_count": 0,
 				"error": "mail_not_configured",
+				"failed_recipients": [],
 				"started_at": "2026-12-03T07:00:00.000Z",
 				"finished_at": "2026-12-03T07:00:02.000Z"
 			}

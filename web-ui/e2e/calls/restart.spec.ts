@@ -193,7 +193,7 @@ test('a hang-up while the server is down longer than the keeper waits is told, a
 	test.setTimeout(150_000);
 	await openWebCaller(page);
 	const { id, far } = await callBen(page);
-	const { back } = await restartStarted(page, 33);
+	const { back } = await restartStarted(page, 31);
 	await phoneDo(page, 'hangup', id);
 	const hungUpAt = Date.now();
 	await expectCallState(page, id, 'ended');
@@ -209,7 +209,8 @@ test('a hang-up while the server is down longer than the keeper waits is told, a
 	await expect(registration(page)).toHaveAttribute('data-hangups-waiting', '0');
 	await expect(page.getByTestId('notice')).toHaveAttribute('data-code', 'hangup_sent');
 	await far.do('wait-ended');
-	// Asterisk ends a browser call without audio after 45 s by itself: the BYE came well before
+	// Asterisk ends a browser call without audio after 45 s by itself: the BYE came before. After
+	// so many failed tries Chromium holds the next socket back for up to 5 seconds
 	expect(Date.now() - hungUpAt, 'the far end ended through the BYE').toBeLessThan(42_000);
 });
 

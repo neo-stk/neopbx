@@ -22,7 +22,12 @@ export function emergencyList(signal?: AbortSignal): Promise<EmergencyList> {
 }
 
 /** What POST /api/emergency/check says about a dialled string. */
-const EmergencyCheck = v.object({ emergency: v.boolean(), number: v.nullable(v.string()) });
+const EmergencyCheck = v.object({
+	emergency: v.boolean(),
+	number: v.nullable(v.string()),
+	/** For the phone app: the string is an extension the person calls with it */
+	extension: v.optional(v.boolean())
+});
 
 /**
  * Asks the server whether it places a dialled string as an emergency call
