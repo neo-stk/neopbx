@@ -32,6 +32,9 @@ import (
 
 const pdfDriver = "Microsoft Print to PDF"
 
+// psQuote quotes a string for PowerShell.
+func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+
 // powershellFor runs what the test needs; on a computer where it may not, the
 // test is skipped, in CI never.
 func powershellFor(t *testing.T, script string) {
@@ -74,10 +77,10 @@ func removePrinter(t *testing.T, name string) {
 func filePrinter(t *testing.T) (name, file string) {
 	t.Helper()
 	name, file = fmt.Sprintf("Paper test %d %s", os.Getpid(), t.Name()), filepath.Join(t.TempDir(), "paper.pdf")
-	powershellFor(t, "Add-PrinterPort -Name "+PSQuote(file)+"; Add-Printer -Name "+PSQuote(name)+" -DriverName "+PSQuote(pdfDriver)+" -PortName "+PSQuote(file))
+	powershellFor(t, "Add-PrinterPort -Name "+psQuote(file)+"; Add-Printer -Name "+psQuote(name)+" -DriverName "+psQuote(pdfDriver)+" -PortName "+psQuote(file))
 	t.Cleanup(func() {
 		removePrinter(t, name)
-		_ = exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", "Start-Sleep 1; Remove-PrinterPort -Name "+PSQuote(file)).Run()
+		_ = exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", "Start-Sleep 1; Remove-PrinterPort -Name "+psQuote(file)).Run()
 	})
 	return name, file
 }
@@ -124,7 +127,7 @@ func networkPrinter(t *testing.T) (string, *ipptest.Printer) {
 		_, _ = w.Write(ipp.Encode(answer))
 		return true
 	}
-	powershellFor(t, "Add-Printer -Name "+PSQuote(name)+" -IppURL http://"+p.Address()+"/ipp/print; Get-Printer")
+	powershellFor(t, "Add-Printer -Name "+psQuote(name)+" -IppURL http://"+p.Address()+"/ipp/print; Get-Printer")
 	t.Cleanup(func() {
 		removePrinter(t, name)
 		if out, err := exec.Command("pnputil", "/remove-device", `SWD\IPP\`+strings.ToUpper(id)).CombinedOutput(); err != nil {
