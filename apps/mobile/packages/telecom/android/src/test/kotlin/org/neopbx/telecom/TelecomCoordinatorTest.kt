@@ -1263,6 +1263,48 @@ class TelecomCoordinatorTest {
         assertTrue(h.audio.focusAcquireCount >= 1)
     }
 
+    /** A held call Telecom does not carry has no focus while Telecom locks it: whoever takes it up asks until it is free. */
+    @Test
+    fun aRefusedCallTakenUpAgainTakesTheFocusOnceItIsFree() {
+        val takeUp = listOf<(TelecomCoordinator) -> Unit>(
+            { it.setHeld("e", false) },
+            { it.onSystemHold("e", false) },
+            { it.swapCalls("a", "e") },
+            { it.groupCalls("a", "e") },
+        )
+        for ((n, up) in takeUp.withIndex()) {
+            val h = RefusedHarness()
+            h.audio.focusLocked = true
+            h.place("e", goesOn = true)
+            h.coordinator.onSystemConnectionFailed("e")
+            h.coordinator.reportCallConnected("e")
+            h.place("a", goesOn = false, handle = "201")
+            h.coordinator.reportCallConnected("a")
+            assertTrue(h.coordinator.getCall("e")!!.isHeld)
+            while (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke()
+
+            up(h.coordinator)
+            h.audio.focusLocked = false
+            while (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke()
+            assertEquals(1, h.audio.focusAcquireCount, "way $n")
+        }
+    }
+
+    /** Two refused calls share the next try for the focus: the one that stays goes on with it. */
+    @Test
+    fun aRefusedCallTakesTheFocusWhenTheOtherRefusedOneEndsFirst() {
+        val h = RefusedHarness()
+        h.audio.focusLocked = true
+        for (id in listOf("e1", "e2")) {
+            h.place(id, goesOn = true)
+            h.coordinator.onSystemConnectionFailed(id)
+        }
+        h.coordinator.endCall("e2", WireEndReason.REMOTE_ENDED)
+        h.audio.focusLocked = false
+        while (h.scheduled.isNotEmpty()) h.scheduled.removeAt(0).invoke()
+        assertEquals(1, h.audio.focusAcquireCount)
+    }
+
     @Test
     fun anEmergencyCallIsAFullCallBesideTwoOthers() {
         val h = RefusedHarness()

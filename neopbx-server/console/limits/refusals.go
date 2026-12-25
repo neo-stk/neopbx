@@ -21,8 +21,13 @@ import (
 const refusalEvery = time.Minute
 
 // maxRefusalKeys bounds the keys the journal remembers; past it, keys
-// without a line in the last two minutes are dropped.
+// without a line in the last two minutes are dropped, once a minute at
+// most, and the keys there is no room for share the line of otherKeys.
 const maxRefusalKeys = 4096
+
+// otherKeys stands for the keys past maxRefusalKeys; no person or address
+// is called this.
+const otherKeys = "(others)"
 
 type refusalLog struct {
 	// loggedAt is when the key's last line was written (ms)
@@ -43,14 +48,21 @@ func (l *Limiter) noteRefusal(r *http.Request, key string, now int64) {
 		l.refusals = map[string]*refusalLog{}
 	}
 	e, ok := l.refusals[key]
-	if !ok {
-		if len(l.refusals) >= maxRefusalKeys {
+	if !ok && len(l.refusals) >= maxRefusalKeys {
+		if now-l.refusalsSwept >= refusalEvery.Milliseconds() {
+			l.refusalsSwept = now
 			for k, old := range l.refusals {
 				if now-old.loggedAt > 2*refusalEvery.Milliseconds() {
 					delete(l.refusals, k)
 				}
 			}
 		}
+		if len(l.refusals) >= maxRefusalKeys {
+			key = otherKeys
+			e, ok = l.refusals[key]
+		}
+	}
+	if !ok {
 		e = &refusalLog{loggedAt: now - refusalEvery.Milliseconds(), routes: map[string]int64{}}
 		l.refusals[key] = e
 	}
