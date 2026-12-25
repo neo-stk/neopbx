@@ -61,7 +61,8 @@ The changes most people will notice:
   who can sign in is not stopped (#2643, #2659).
 - For somebody who can open or set up a door, managing how they sign in and **Sign in as** take the right to set up doors
   too (#2799).
-- **Highest speed** for faxes offers 4.8, 9.6 and 14.4 kbit/s and now holds. **Lowest speed** is gone (#3035).
+- **Highest speed** for faxes offers 4.8, 9.6 and 14.4 kbit/s, the three speeds Asterisk holds a fax to. **Lowest speed**
+  is gone (#3035).
 - The host of a line or a bridge is an IPv4 address in full. Short forms such as 10.1 are refused (#3030).
 - When the directory or the sign-in provider cannot name a person's groups at a sign-in, their roles stay as they are, and
   somebody without an account yet signs in for the first time only once it can. The connection test says when groups
@@ -137,8 +138,8 @@ The [upgrade notes](https://github.com/neo-stk/neopbx/blob/v1.2.0-rc.1/docs/upgr
   token of somebody the provider refuses stops.
 - **Networks with only IPv6:** addresses under `64:ff9b:1::/48` are refused for mail relays, IMAP, printers, door cameras
   and webhooks unless the allowed networks name them. `64:ff9b:1::/96` goes on as before.
-- **Fax speed:** a lower **Highest speed** you set once now takes effect, so faxes take longer. Set it back to 14400 if your
-  line carries it. In the API `min_rate_bps` is gone, on the command line `--min-rate`.
+- **Fax speed:** a saved **Highest speed** of 2400, 7200 or 12000 becomes the speed faxes ran at with it: 4800, 9600 or
+  14400. In the API `min_rate_bps` is gone, on the command line `--min-rate`.
 - **Going back:** the update makes a backup of the database first, and 1.1.0 needs that one.
 
 ---
