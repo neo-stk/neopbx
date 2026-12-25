@@ -9216,7 +9216,7 @@
     "reason_address_locked": "拒否された要求が多すぎるため、このアドレスはロックされています。",
     "reason_authority": "電話機がサーバー証明書の認証局を受け取りました。",
     "reason_bootstrap": "電話機は自分の URL へ移るためのファイルを受け取りました。",
-    "reason_certificate_invalid": "デバイス証明書が別の MAC アドレスを示しているか、期限が切れているか、まだ有効になっていません。",
+    "reason_certificate_invalid": "デバイス証明書が別の MAC アドレスを示しているか、まだ有効になっていません。",
     "reason_certificate_required": "電話機にはメーカーのデバイス証明書が必要ですが、有効なものを送りませんでした。サーバーが許可する場合、管理者は電話機のページで「証明書の要件をリセット」を選べます。",
     "reason_config": "電話機は設定を受け取りました。",
     "reason_error": "サーバーが応答できませんでした。",

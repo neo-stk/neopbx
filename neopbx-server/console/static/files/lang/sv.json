@@ -9216,7 +9216,7 @@
     "reason_address_locked": "Adressen är spärrad efter för många nekade förfrågningar.",
     "reason_authority": "Telefonen fick utfärdaren av serverns certifikat.",
     "reason_bootstrap": "Telefonen fick filen som flyttar den till dess egen URL.",
-    "reason_certificate_invalid": "Enhetscertifikatet anger en annan MAC-adress, har gått ut eller är inte giltigt än.",
+    "reason_certificate_invalid": "Enhetscertifikatet anger en annan MAC-adress eller är inte giltigt än.",
     "reason_certificate_required": "Telefonen behöver ett enhetscertifikat från tillverkaren och skickade inget giltigt. Om servern tillåter det kan en administratör välja Återställ certifikatkravet på telefonens sida.",
     "reason_config": "Telefonen fick sin konfiguration.",
     "reason_error": "Servern kunde inte svara.",

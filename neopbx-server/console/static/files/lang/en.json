@@ -9216,7 +9216,7 @@
     "reason_address_locked": "The address is locked out after too many refused requests.",
     "reason_authority": "The phone got the authority of the server's certificate.",
     "reason_bootstrap": "The phone got the file that moves it to its own URL.",
-    "reason_certificate_invalid": "The device certificate names another MAC address, has expired or is not valid yet.",
+    "reason_certificate_invalid": "The device certificate names another MAC address or is not valid yet.",
     "reason_certificate_required": "The phone needs a device certificate from the vendor and did not send a valid one. An admin can choose Reset certificate requirement on the phone's page if the server allows it.",
     "reason_config": "The phone got its configuration.",
     "reason_error": "The server could not answer.",
