@@ -29,6 +29,11 @@ class _FakeVoicemailServer {
   Map<String, Object?>? lastPatchBoxBody;
   String? lastSavedPin;
   String? lastForwardBoxId;
+
+  /// GET /api/chat/people also lists a colleague of the same name, or leaves the caller out.
+  bool otherJonas = false;
+  bool jonasHidden = false;
+  String? lastChatAccountId;
   bool unlocked = false;
 
   final Uint8List sampleWav = encodePcm16Wav(Uint8List(16000));
@@ -347,16 +352,29 @@ class _FakeVoicemailServer {
         'success': true,
         'data': {
           'items': [
-            {
-              'id': 'acc-201',
-              'username': 'jonas',
-              'name': 'Jonas Weber',
-              'online': true,
-              'extension': '201',
-              'departments': 'Support',
-            },
+            // Another colleague of the same name comes first
+            if (otherJonas)
+              {
+                'id': 'acc-301',
+                'username': 'jonas.weber201',
+                'name': 'Jonas Weber',
+                'online': true,
+                'extension': '301',
+                'extension_id': '9',
+                'departments': 'Sales',
+              },
+            if (!jonasHidden)
+              {
+                'id': 'acc-201',
+                'username': 'jonas',
+                'name': 'Jonas Weber',
+                'online': true,
+                'extension': '201',
+                'extension_id': '2',
+                'departments': 'Support',
+              },
           ],
-          'total': 1,
+          'total': (otherJonas ? 1 : 0) + (jonasHidden ? 0 : 1),
           'limit': 25,
           'offset': 0,
         },
@@ -365,6 +383,7 @@ class _FakeVoicemailServer {
 
     if (r.method == 'POST' && path == '/api/chat/conversations') {
       if (!_requireWriteAuth(r)) return;
+      lastChatAccountId = (jsonDecode(utf8.decode(bodyBytes)) as Map<String, Object?>)['account_id'] as String?;
       return _json(r, 200, {
         'success': true,
         'data': {
@@ -576,6 +595,19 @@ void main() {
     final convId = await repo.openColleagueChat(messages.items.single);
     expect(convId, 'conv-jonas');
     expect(fake.requests, contains('POST /api/chat/conversations'));
+  });
+
+  test("a colleague's chat opens for the account behind the caller's extension only", () async {
+    final message = (await repo.listMessages('box-200', filter: VoicemailFilter.newOnly)).items.single;
+    fake.otherJonas = true;
+    expect(await repo.openColleagueChat(message), 'conv-jonas');
+    expect(fake.lastChatAccountId, 'acc-201');
+
+    fake
+      ..jonasHidden = true
+      ..lastChatAccountId = null;
+    expect(await repo.openColleagueChat(message), isNull);
+    expect(fake.lastChatAccountId, isNull);
   });
 
   test('lists, plays, uploads multipart WAV, deletes greetings and updates box settings and PIN', () async {
