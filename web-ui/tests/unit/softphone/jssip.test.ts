@@ -263,8 +263,8 @@ describe('the JsSIP adapter', () => {
 			t.status = 'disconnected';
 			ua.connectNow();
 			expect(t.did).toEqual(['disconnect', 'connect']);
-			// Connecting since a moment: left alone
-			vi.advanceTimersByTime(1000);
+			// Left alone while Chromium may still hold it back, which it does for up to 5 seconds (#3042)
+			vi.advanceTimersByTime(6000);
 			ua.connectNow();
 			expect(t.did).toHaveLength(2);
 			// An attempt that hangs is dropped and started again

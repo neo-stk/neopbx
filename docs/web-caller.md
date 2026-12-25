@@ -644,7 +644,8 @@ cable or mobile, a VPN that goes up or down, sleep and wake) and a transport tha
   BYE, CANCEL or refusal waits for the next socket without a time limit. When the restart outlasts
   the 28 seconds, or the connection was lost without a restart, the web caller says the other
   side may still be connected, tries for a socket every two seconds, and says so once the
-  hang-up went out. While a hang-up waits, the browser asks before the tab closes or reloads. A
+  hang-up went out. A try gets 8 seconds: after many failed ones Chromium holds each new
+  WebSocket back for up to 5. While a hang-up waits, the browser asks before the tab closes or reloads. A
   call ringing out when the 28 seconds run out ends as a lost connection, and its CANCEL goes out
   on the next socket. JsSIP has dropped that INVITE by then, so an answer that still comes for it
   gets its ACK from the web caller's socket, and a 200 also a BYE, so the far end does not stay

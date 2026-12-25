@@ -73,8 +73,12 @@ export function pcConfig(relay = relayOnly): RTCConfiguration {
 	};
 }
 
-/** How long a connect attempt may take before connectNow() drops it. */
-const CONNECT_ATTEMPT_MS = 4000;
+/**
+ * How long a connect attempt may take before connectNow() drops it. After about
+ * 15 failed ones Chromium holds every new WebSocket back for one to five seconds;
+ * an attempt dropped in that time starts the wait again (#3042).
+ */
+const CONNECT_ATTEMPT_MS = 8000;
 
 /** JsSIP's transaction states that still wait for a final answer (Transactions.Status). */
 const TX_TRYING = 1;
