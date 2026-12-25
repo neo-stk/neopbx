@@ -13,9 +13,9 @@ lose what could be more than text on GitHub, and a run adds MOST at most.
 
 The list also holds what used 80 % of its time limit (limits.py, again.py).
 
-A test that guards emergency calls, permissions, hidden numbers or the consent
-to a recording is also listed when its second try failed, and its first
-failure's log goes into a comment.
+A test that guards emergency calls, permissions, hidden numbers, the consent to
+a recording or whose certificates are trusted is also listed when its second
+try failed, and its first failure's log goes into a comment.
 
 Environment: GH_REPO, RUN_URL, RUN_WHAT (the branch or "main"), GH_TOKEN with
 issues: write, TODAY (for the tests).
@@ -36,7 +36,7 @@ INTRO = """A test is here because it failed and then passed when the same job re
 
 A line that begins with "Time limit" is a job or a package that used 80 % of its limit or more: split it (.github/ci/seconds.py), shorten it or raise the limit before it is cut off.
 
-Tests that guard emergency calls, permissions, hidden numbers or recording consent are marked, and the log of each first failure is in a comment.
+Tests that guard emergency calls, permissions, hidden numbers, recording consent or whose certificates are trusted are marked, and the log of each first failure is in a comment.
 """
 
 
@@ -121,7 +121,7 @@ def body_of(state):
 
 def comments_of(records, url, what):
     return ["`%s` failed on %s and %s on the second try in [this run](%s). It guards emergency calls, permissions, "
-            "hidden numbers or recording consent, so its first failure is kept here:\n\n```\n%s\n```" % (
+            "hidden numbers, recording consent or whose certificates are trusted, so its first failure is kept here:\n\n```\n%s\n```" % (
                 r["test"], clean(what, 80), r["second"], url, r["log"] or "(no log)")
             for r in records if r["guard"]]
 

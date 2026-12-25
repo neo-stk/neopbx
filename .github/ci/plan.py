@@ -47,10 +47,11 @@ GO_ELSEWHERE = {"calls/browsercalls", "cmd/repotool"}
 # store runs them so in the pull request
 ON_POSTGRES = ["", "backup", "backup/copies", "backup/found", "backup/target", "console", "console/housekeeping",
                "console/store", "console/store/storetest"]
-# Seconds of tests in one part, each counted alone. About two call tests and
-# two browser specs run at once on a runner, and three to four Go packages, so a
-# part takes about five minutes with its set-up.
-GO_PART, CALLS_PART, BROWSER_PART = 700, 550, 420
+# Seconds of tests in one part, each counted alone. About five call tests
+# (eight are let in, they mostly wait), two browser specs and three to four Go
+# packages run at once on a runner, so a part takes about five minutes with its
+# set-up.
+GO_PART, CALLS_PART, BROWSER_PART = 700, 1000, 420
 # A changed package that needs longer than this with the race detector runs
 # without it in a pull request, and with it on main
 RACE_LIMIT = 240
@@ -357,6 +358,8 @@ def go_plan(files, source, seconds, sql=(), everything=False):
                 grouped[(t["race"], t["postgres"])].append(t["package"])
         for (race, postgres), packages in sorted(grouped.items()):
             runs.append({"packages": packages, "race": race, "postgres": postgres})
+        # What changed itself comes first: a fault there shows at once
+        runs.sort(key=lambda r: not changed & set(r["packages"]))
         parts.append({"part": str(number), "postgres": any(r["postgres"] for r in runs), "shard": {"runs": runs}})
     def called(packages):
         return listed([p or "the main package" for p in sorted(packages)])

@@ -707,7 +707,7 @@ test.describe('call flows as the owner', () => {
 	test('a setting that is empty is named at the setting, and the count puts the keyboard there', async ({
 		page
 	}) => {
-		await newFlow(page, 'E2E mail', '879', /^Closed hours/);
+		await newFlow(page, 'E2E mail', '884', /^Closed hours/);
 		await expect(step(page, 'Check the office hours: ')).toBeVisible();
 		await expect(step(page, 'Put the call through (no destination chosen yet)')).toBeVisible();
 		await step(page, 'Send a mail (no address yet)').click();

@@ -149,6 +149,16 @@ const _emptyKeyPem = '''
 # Make it with: go run ./cmd/releasesign keygen
 ''';
 
+/// Keeps what is logged instead of writing it.
+class _Recorded extends AppLog {
+  _Recorded() : super('/nowhere');
+
+  final records = <Map<String, Object?>>[];
+
+  @override
+  void log(String event, [Map<String, Object?> fields = const {}]) => records.add({'event': event, ...fields});
+}
+
 void main() {
   group('the release key', () {
     test('the app\'s copy is the server\'s', () {
@@ -981,27 +991,15 @@ void main() {
     });
 
     test('a refused release is said and logged as a bad signature, not installed (P155a (6))', () async {
-      // The log's folder is checked as on the computer the test runs on
-      debugDefaultTargetPlatformOverride = Platform.isWindows
-          ? TargetPlatform.windows
-          : Platform.isMacOS
-          ? TargetPlatform.macOS
-          : TargetPlatform.linux;
-      final logs = await Directory.systemTemp.createTemp('neopbx-update-log');
-      final log = appLog = AppLog(logs.path);
-      addTearDown(() async {
-        appLog = null;
-        await log.close();
-        await logs.delete(recursive: true);
-      });
+      final log = _Recorded();
+      appLog = log;
+      addTearDown(() => appLog = null);
       source.files[source.files.keys.firstWhere((k) => k.endsWith('.sig'))] = Uint8List(64);
       final c = start();
       await c.read(updatesProvider.notifier).check();
       expect(c.read(updatesProvider).problem, UpdateProblem.badSignature);
-      await log.flush(limit: const Duration(minutes: 1));
-      final records = [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];
       expect(
-        records.where((r) => r['event'] == 'update' && r['step'] == 'check_failed').single['problem'],
+        log.records.where((r) => r['event'] == 'update' && r['step'] == 'check_failed').single['problem'],
         'badSignature',
       );
       expect(c.read(updatesProvider).ready, isNull);

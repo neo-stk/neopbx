@@ -82,6 +82,14 @@ class Go(unittest.TestCase):
         self.assertIn("-run=^(TestHiddenB)$", calls[1])
         self.assertNotIn("TestA", calls[1])
 
+    def test_a_long_log_keeps_what_the_test_itself_said(self):
+        log = "    x_test.go:93: Asterisk keeps [a]\n" + "        [22:37] VERBOSE asterisk.c\n" * 1000 + "--- FAIL: TestX\n"
+        kept = again.excerpt(log)
+        self.assertTrue(kept.startswith("    x_test.go:93: Asterisk keeps [a]\n[...]\n"))
+        self.assertTrue(kept.endswith("--- FAIL: TestX\n"))
+        self.assertLessEqual(len(kept), again.LOG_LIMIT)
+        self.assertEqual(again.excerpt("short"), "short")
+
     def test_a_test_that_fails_twice_is_red(self):
         code, records, _, _ = self.go(self.BAD, self.B_FAILS)
         self.assertEqual((code, records[0]["second"]), (1, "failed"))
@@ -165,6 +173,24 @@ class Go(unittest.TestCase):
             self.assertEqual(run("echo x >>n; exit 3"), 3)
             with open(os.path.join(d, "n")) as f:
                 self.assertEqual(len(f.readlines()), 2)
+
+    def test_an_authority_wrongly_trusted_is_a_guard_with_the_log_of_the_first_failure(self):
+        for name, guard, script, code in (
+                ("an unknown authority on iOS", True, "test -e seen || { touch seen; echo connected >&2; exit 1; }; echo fine", 0),
+                ("an unknown authority on iOS", True, "test -e seen && exit 1; touch seen; echo connected; exit 1", 1),
+                ("the native engine on iOS", False, "test -e seen || { touch seen; echo connected; exit 1; }", 0)):
+            with self.subTest(name=name, code=code), tempfile.TemporaryDirectory() as d:
+                env = dict(os.environ, CHANCE_DIR=os.path.join(d, "chance"))
+                env.pop("GITHUB_STEP_SUMMARY", None)
+                p = subprocess.run([sys.executable, "-I", os.path.join(HERE, "again.py"), "command", *name.split(), "--",
+                                    "sh", "-c", script], env=env, cwd=d, capture_output=True, text=True)
+                self.assertEqual(p.returncode, code)
+                self.assertIn("connected", p.stdout)
+                file, = os.listdir(env["CHANCE_DIR"])
+                with open(os.path.join(env["CHANCE_DIR"], file)) as f:
+                    r = json.load(f)
+                self.assertEqual((r["test"], r["guard"], r["log"], r["second"]),
+                                 (name, guard, "connected\n", "failed" if code else "passed"))
 
 
 class Browser(unittest.TestCase):
