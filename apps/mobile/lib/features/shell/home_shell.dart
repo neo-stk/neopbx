@@ -240,6 +240,7 @@ class HomeShell extends ConsumerWidget {
                     child: NoticeBox(text: reachabilityBannerText, icon: NeoIcons.problem),
                   ),
                 if (reachabilityBannerText == null) const PhoneProblemRow(),
+                const ForwardRows(),
                 if (signedOutBannerText != null && activeSystem != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(NeoSpace.s4, NeoSpace.s2, NeoSpace.s4, NeoSpace.s2),

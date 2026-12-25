@@ -2873,6 +2873,24 @@ class AppLocalizationsHi extends AppLocalizations {
   String get faxUnread => 'बिना पढ़ा';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'सभी कॉल $number पर जाती हैं';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'व्यस्त होने पर कॉल $number पर जाती हैं';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'अनुत्तरित कॉल $number पर जाती हैं';
+  }
+
+  @override
+  String get forwardTurnOff => 'बंद करें';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: सभी कॉलर';
   }

@@ -42,6 +42,15 @@ class StatusChoice {
   int get hashCode => Object.hash(id, kind, customName);
 }
 
+/// A call forward that is on: which calls (`all`, `no_answer`, `busy`) and the number they go to.
+typedef ActiveForward = ({String forwardCase, String number});
+
+List<ActiveForward> _activeForwards(CallForwards? f) => [
+  if (f != null)
+    for (final (name, x) in [('all', f.all), ('no_answer', f.noAnswer), ('busy', f.busy)])
+      if (x.enabled) (forwardCase: name, number: x.number),
+];
+
 /// The person's current status and the server's status definitions.
 @immutable
 class MyStatusSnapshot {
@@ -56,6 +65,7 @@ class MyStatusSnapshot {
     required this.onCall,
     required this.names,
     required this.choices,
+    this.forwards = const [],
     this.hasExtension = true,
   });
 
@@ -71,9 +81,14 @@ class MyStatusSnapshot {
       onCall = false,
       names = const StatusNames(custom1: '', custom2: ''),
       choices = const [],
+      forwards = const [],
       hasExtension = false;
 
-  factory MyStatusSnapshot.fromApi(ExtensionStatus ext, {List<StatusProfile> profiles = const []}) {
+  factory MyStatusSnapshot.fromApi(
+    ExtensionStatus ext, {
+    List<StatusProfile> profiles = const [],
+    List<ActiveForward> forwards = const [],
+  }) {
     final byId = {for (final p in profiles) p.status: p};
     final choices = [
       for (final id in statusIds)
@@ -99,6 +114,7 @@ class MyStatusSnapshot {
       onCall: ext.onCall,
       names: ext.names,
       choices: List.unmodifiable(choices),
+      forwards: forwards,
     );
   }
 
@@ -112,6 +128,9 @@ class MyStatusSnapshot {
   final bool onCall;
   final StatusNames names;
   final List<StatusChoice> choices;
+
+  /// The call forwards that are on, whatever the status is.
+  final List<ActiveForward> forwards;
   final bool hasExtension;
 
   bool get isTemporary => until != null;
@@ -131,6 +150,7 @@ class MyStatusSnapshot {
     bool? onCall,
     StatusNames? names,
     List<StatusChoice>? choices,
+    List<ActiveForward>? forwards,
   }) => MyStatusSnapshot(
     extensionId: extensionId,
     number: number,
@@ -142,6 +162,7 @@ class MyStatusSnapshot {
     onCall: onCall ?? this.onCall,
     names: names ?? this.names,
     choices: choices ?? this.choices,
+    forwards: forwards ?? this.forwards,
     hasExtension: hasExtension,
   );
 }
@@ -183,6 +204,9 @@ abstract interface class StatusRepository {
   Future<MyStatusSnapshot> load();
   Future<MyStatusSnapshot> setStatus(StatusUpdateRequest request);
   Future<MyStatusSnapshot> clearStatus();
+
+  /// Switches off the call forward [forwardCase]; its number stays for the next time.
+  Future<MyStatusSnapshot> turnOffForward(String forwardCase);
   Stream<MyStatusSnapshot> watch();
   void dispose();
 }
@@ -216,6 +240,7 @@ class ServerStatusRepository implements StatusRepository {
   Timer? _expiryTimer;
   String? _extensionId;
   List<StatusProfile> _profiles = const [];
+  List<ActiveForward> _forwards = const [];
   bool _watching = false;
   bool _disposed = false;
 
@@ -226,6 +251,7 @@ class ServerStatusRepository implements StatusRepository {
     if (conn == null) {
       _extensionId = null;
       _profiles = const [];
+      _forwards = const [];
       _cancelExpiry();
       return const MyStatusSnapshot.noExtension();
     }
@@ -236,6 +262,7 @@ class ServerStatusRepository implements StatusRepository {
       if (e.status == 404 && e.code == 'no_extension') {
         _extensionId = null;
         _profiles = const [];
+        _forwards = const [];
         _cancelExpiry();
         return const MyStatusSnapshot.noExtension();
       }
@@ -243,7 +270,7 @@ class ServerStatusRepository implements StatusRepository {
     }
     _extensionId = ext.extensionId;
     _profiles = await _loadProfiles(conn, ext.extensionId);
-    final snapshot = MyStatusSnapshot.fromApi(ext, profiles: _profiles);
+    final snapshot = MyStatusSnapshot.fromApi(ext, profiles: _profiles, forwards: _forwards);
     _scheduleExpiry(snapshot.until);
     return snapshot;
   }
@@ -251,6 +278,7 @@ class ServerStatusRepository implements StatusRepository {
   Future<List<StatusProfile>> _loadProfiles(ServerConnection conn, String extensionId) async {
     try {
       final forwarding = await conn.api.getForwarding(id: extensionId);
+      _forwards = _activeForwards(forwarding.forwards);
       return forwarding.profiles;
     } on Object {
       // The status stays usable when the profiles cannot be read: refused, or an answer of an older
@@ -272,7 +300,7 @@ class ServerStatusRepository implements StatusRepository {
       id = loaded.extensionId;
     }
     final updated = await conn.api.setExtensionStatus(id: id, body: request.toBody());
-    final snapshot = MyStatusSnapshot.fromApi(updated, profiles: _profiles);
+    final snapshot = MyStatusSnapshot.fromApi(updated, profiles: _profiles, forwards: _forwards);
     _scheduleExpiry(snapshot.until);
     if (!_updates.isClosed) _updates.add(snapshot);
     return snapshot;
@@ -280,6 +308,17 @@ class ServerStatusRepository implements StatusRepository {
 
   @override
   Future<MyStatusSnapshot> clearStatus() => setStatus(const StatusUpdateRequest(status: 'available'));
+
+  @override
+  Future<MyStatusSnapshot> turnOffForward(String forwardCase) async {
+    final conn = await getConnection();
+    final id = _extensionId;
+    if (conn == null || id == null) throw const ApiException(ApiFailure.network);
+    await conn.api.setCallForward(id: id, caseValue: forwardCase, body: const SetCallForwardBody(enabled: false));
+    final snapshot = await load();
+    if (!_updates.isClosed) _updates.add(snapshot);
+    return snapshot;
+  }
 
   @override
   Stream<MyStatusSnapshot> watch() {
@@ -320,10 +359,11 @@ class ServerStatusRepository implements StatusRepository {
       return;
     }
     if (message.type == 'extension.status' ||
+        message.type == 'extension.forwarding' ||
         message.type == 'extension.presence' ||
         message.type == 'extension_status_changed' ||
         message.type == 'extension.status_changed') {
-      final ext = message.member('extension') ?? message.member('data');
+      final ext = message.member('extension') ?? message.member('forwarding') ?? message.member('data');
       final id = ext?['id']?.toString() ?? ext?['extension_id']?.toString() ?? message.raw['extension_id']?.toString();
       if (id == null || _extensionId == null || id == _extensionId) {
         unawaited(_reloadQuietly());
@@ -523,6 +563,14 @@ class FakeStatusRepository implements StatusRepository {
   @override
   Future<MyStatusSnapshot> clearStatus() => setStatus(const StatusUpdateRequest(status: 'available'));
 
+  @override
+  Future<MyStatusSnapshot> turnOffForward(String forwardCase) async {
+    if (saveError != null) throw saveError!;
+    _current = _current.copyWith(forwards: [..._current.forwards.where((f) => f.forwardCase != forwardCase)]);
+    if (!_updates.isClosed) _updates.add(_current);
+    return _current;
+  }
+
   /// Simulates a status change from another device, dial code or expiry.
   void emitExternalChange(MyStatusSnapshot next) {
     _current = next;
@@ -599,6 +647,10 @@ class MyStatusController extends AsyncNotifier<MyStatusSnapshot> {
     final updated = await ref.read(statusRepositoryProvider).clearStatus();
     state = AsyncData(updated);
     return updated;
+  }
+
+  Future<void> turnOffForward(String forwardCase) async {
+    state = AsyncData(await ref.read(statusRepositoryProvider).turnOffForward(forwardCase));
   }
 
   Future<void> set(String id) => setStatus(StatusUpdateRequest(status: id));

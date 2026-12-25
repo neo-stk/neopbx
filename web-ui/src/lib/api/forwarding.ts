@@ -2,7 +2,8 @@
  * Statuses and forwarding (docs/forwarding.md): GET /api/me/status,
  * GET /api/statuses, GET and PUT /api/extensions/{id}/status, GET and
  * PATCH /api/extensions/{id}/forwarding, the exceptions under
- * /api/extensions/{id}/forwarding/exceptions, the status schedule under
+ * /api/extensions/{id}/forwarding/exceptions, the call forwards under
+ * /api/extensions/{id}/forwarding/calls, the status schedule under
  * /api/extensions/{id}/status-schedule, GET /api/feature-codes and
  * GET /api/status-settings. Shapes as in openapi.json (ExtensionStatus,
  * ExtensionStatusPage, Forwarding, StatusProfile, ForwardRules,
@@ -81,6 +82,20 @@ export const HoursStatuses = v.object({
 });
 export type HoursStatuses = v.InferOutput<typeof HoursStatuses>;
 
+export const FORWARD_CASES = ['all', 'no_answer', 'busy'] as const;
+export type ForwardCase = (typeof FORWARD_CASES)[number];
+
+/** A call forward, which holds in every status; the number stays while it is off */
+export const CallForward = v.object({
+	enabled: v.boolean(),
+	number: v.string(),
+	kind: v.picklist(['', 'extension', 'external_number'])
+});
+export type CallForward = v.InferOutput<typeof CallForward>;
+
+export const CallForwards = v.object({ all: CallForward, no_answer: CallForward, busy: CallForward });
+export type CallForwards = v.InferOutput<typeof CallForwards>;
+
 export const Forwarding = v.object({
 	extension_id: v.string(),
 	mobile_number: v.string(),
@@ -91,6 +106,7 @@ export const Forwarding = v.object({
 	office_hours: HoursStatuses,
 	/** The department has office hours of its own, which statuses and exceptions can follow */
 	has_office_hours: v.boolean(),
+	forwards: CallForwards,
 	updated_at: v.string()
 });
 export type Forwarding = v.InferOutput<typeof Forwarding>;
@@ -182,6 +198,15 @@ export function setStatus(id: string, body: StatusChange): Promise<ExtensionStat
 
 export function getForwarding(id: string, signal?: AbortSignal): Promise<Forwarding> {
 	return api(wrapped(Forwarding), `${ext(id)}/forwarding`, { signal });
+}
+
+/** Without a number the forward keeps the one it had */
+export function setCallForward(
+	id: string,
+	forwardCase: ForwardCase,
+	body: { enabled: boolean; number?: string }
+): Promise<Forwarding> {
+	return api(wrapped(Forwarding), `${ext(id)}/forwarding/calls/${forwardCase}`, { method: 'PUT', body });
 }
 
 export interface ForwardingChange {

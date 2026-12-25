@@ -2832,6 +2832,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get faxUnread => '未読';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'すべての通話を $number に転送中';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return '話し中の通話を $number に転送中';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return '応答のない通話を $number に転送中';
+  }
+
+  @override
+  String get forwardTurnOff => 'オフにする';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: すべての発信者';
   }

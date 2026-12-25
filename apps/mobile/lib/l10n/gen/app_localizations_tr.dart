@@ -2872,6 +2872,24 @@ class AppLocalizationsTr extends AppLocalizations {
   String get faxUnread => 'okunmamış';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Tüm çağrılar $number numarasına gidiyor';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Meşgulken gelen çağrılar $number numarasına gidiyor';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Yanıtlanmayan çağrılar $number numarasına gidiyor';
+  }
+
+  @override
+  String get forwardTurnOff => 'Kapat';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: tüm arayanlar';
   }

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setCsrfToken } from '../../../src/lib/api/client.ts';
 import { STATUSES, type ExtensionStatus, type Forwarding } from '../../../src/lib/api/forwarding.ts';
+import CallForwards from '../../../src/lib/forwarding/CallForwards.svelte';
 import ForwardingForm from '../../../src/lib/forwarding/ForwardingForm.svelte';
 import StatusSection from '../../../src/lib/forwarding/StatusSection.svelte';
 import TargetPicker from '../../../src/lib/forwarding/TargetPicker.svelte';
@@ -185,6 +186,11 @@ const forwarding = (mobile: string, updated: string): Forwarding => ({
 	})),
 	office_hours: { enabled: false, open: 'available', closed: 'dnd', break: 'away' },
 	has_office_hours: false,
+	forwards: {
+		all: { enabled: false, number: '', kind: '' },
+		no_answer: { enabled: true, number: '202', kind: 'extension' },
+		busy: { enabled: false, number: '', kind: '' }
+	},
 	updated_at: updated
 });
 
@@ -216,5 +222,80 @@ describe('ForwardingForm', () => {
 		// What holds now is on the page, and the next save goes on its version
 		await waitFor(() => expect(mobile.value).toBe('+49 30 23125 002'));
 		expect(saved).toHaveBeenCalledWith(theirs);
+	});
+});
+
+describe('CallForwards', () => {
+	test('switches a forward on with a number, one that is on off, and says why one was refused', async () => {
+		const sent: unknown[] = [];
+		const answers = [
+			() =>
+				json({
+					success: true,
+					data: {
+						...forwarding('', 'x'),
+						forwards: {
+							...forwarding('', 'x').forwards,
+							all: { enabled: true, number: '+4917139200001', kind: 'external_number' }
+						}
+					}
+				}),
+			() => json({ success: true, data: forwarding('', 'x') }),
+			() =>
+				json(
+					{
+						success: false,
+						error: 'Calls are never forwarded to emergency numbers.',
+						code: 'forward_target_emergency'
+					},
+					400
+				)
+		];
+		vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+			sent.push([init.method, String(url).replace(/^.*\/api/, '/api'), JSON.parse(init.body as string)]);
+			return Promise.resolve((answers.shift() as () => Response)());
+		});
+		const onchanged = vi.fn();
+		render(CallForwards, {
+			forwarding: forwarding('', 'x'),
+			codes: [
+				{
+					id: '1',
+					feature: 'forward.all',
+					code: '*21*',
+					enabled: true,
+					updated_at: '',
+					overlaps: '',
+					emergency_clash: false
+				},
+				{
+					id: '2',
+					feature: 'forward.all_off',
+					code: '#21',
+					enabled: true,
+					updated_at: '',
+					overlaps: '',
+					emergency_clash: false
+				}
+			],
+			writable: true,
+			onchanged
+		});
+		expect(screen.getByText('Dial *21* and the number on a phone, #21 to switch it off.')).toBeTruthy();
+		expect(screen.getByText('Unanswered calls go to 202')).toBeTruthy();
+		const all = screen.getByRole('textbox', { name: 'All calls' });
+		await fireEvent.input(all, { target: { value: '0171 39200001' } });
+		await fireEvent.submit(all.closest('form') as HTMLFormElement);
+		await waitFor(() => expect(onchanged).toHaveBeenCalledTimes(1));
+		await fireEvent.click(screen.getByRole('button', { name: 'Switch off' }));
+		await waitFor(() => expect(onchanged).toHaveBeenCalledTimes(2));
+		await fireEvent.input(all, { target: { value: '112' } });
+		await fireEvent.submit(all.closest('form') as HTMLFormElement);
+		expect(await screen.findByText('Calls are never forwarded to emergency numbers.')).toBeTruthy();
+		expect(sent).toEqual([
+			['PUT', '/api/extensions/7/forwarding/calls/all', { enabled: true, number: '0171 39200001' }],
+			['PUT', '/api/extensions/7/forwarding/calls/no_answer', { enabled: false }],
+			['PUT', '/api/extensions/7/forwarding/calls/all', { enabled: true, number: '112' }]
+		]);
 	});
 });

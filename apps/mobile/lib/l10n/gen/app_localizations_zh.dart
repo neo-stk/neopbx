@@ -2830,6 +2830,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get faxUnread => '未读';
 
   @override
+  String forwardActiveAll(String number) {
+    return '所有来电转到 $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return '忙线时的来电转到 $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return '无人接听的来电转到 $number';
+  }
+
+  @override
+  String get forwardTurnOff => '关闭';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when：所有来电者';
   }
@@ -7603,6 +7621,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get faxUnread => '未讀';
+
+  @override
+  String forwardActiveAll(String number) {
+    return '所有來電轉到 $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return '忙線時的來電轉到 $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return '無人接聽的來電轉到 $number';
+  }
+
+  @override
+  String get forwardTurnOff => '關閉';
 
   @override
   String forwardingAllCallers(String when) {

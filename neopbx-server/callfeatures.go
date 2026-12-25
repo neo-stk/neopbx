@@ -92,6 +92,9 @@ func speaker(lib *prompts.Library, lang string) engine.Speaker {
 			for k, d := range it.Digits {
 				vars[k] = prompts.Digits(d)
 			}
+			for k, n := range it.Phones {
+				vars[k] = prompts.Phone(n)
+			}
 			for k, m := range it.Media {
 				vars[k] = prompts.Media(m)
 			}

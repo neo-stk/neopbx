@@ -35,6 +35,8 @@
 	import { KIND_KEY } from '#lib/callrules/callrules.ts';
 	import { formatWeekday } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { forwardingChanged } from '#lib/webcaller/forwards.svelte.ts';
+	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -50,6 +52,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import CallForwards from './CallForwards.svelte';
 	import ExceptionSheet from './ExceptionSheet.svelte';
 	import ForwardingForm from './ForwardingForm.svelte';
 	import StatusSection from './StatusSection.svelte';
@@ -147,6 +150,17 @@
 		void extensionId;
 		void load();
 	});
+
+	// The call forwards alone: the form below keeps the version it was loaded at
+	function takeForwards(f: Forwarding) {
+		if (forwarding) forwarding = { ...forwarding, forwards: f.forwards };
+	}
+	// Changed by dial code or on another device
+	$effect(() =>
+		onConsoleEvents((ev) => {
+			if (forwardingChanged(ev, extensionId)) getForwarding(extensionId).then(takeForwards, () => {});
+		})
+	);
 
 	const names = $derived<StatusNames>({
 		custom_1: forwarding?.custom_1_name || serverNames.custom_1,
@@ -344,6 +358,7 @@
 	/>
 
 	{#key forwarding.extension_id}
+		<CallForwards {forwarding} {codes} {writable} onchanged={takeForwards} />
 		<ForwardingForm
 			{forwarding}
 			{serverNames}

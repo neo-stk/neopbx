@@ -59,9 +59,34 @@ func startLivePush(d *kit.Deps, a *authn.Service) *livepush.Service {
 			d.Jobs.Add("live status", func(ctx context.Context) {
 				runStatusLivePush(ctx, d)
 			})
+			d.Jobs.Add("live forwarding", func(ctx context.Context) {
+				runForwardingLivePush(ctx, d)
+			})
 		}
 	}
 	return push
+}
+
+// runForwardingLivePush sends extension.forwarding for every changed call
+// forward to the person and to whoever may read the extension's forwarding.
+func runForwardingLivePush(ctx context.Context, d *kit.Deps) {
+	sub := d.Bus.SubscribeBuffered(forwarding.EventForwardChanged, 64)
+	defer d.Bus.Unsubscribe(sub)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case ev, ok := <-sub.Ch:
+			if !ok {
+				return
+			}
+			department, _ := strconv.ParseInt(ev.Data["department_id"], 10, 64)
+			d.Bus.Publish(events.Event{Type: live.BusType, Payload: &live.Message{Type: live.TypeForwarding, At: httpx.TimeOf(time.Now()),
+				Forwarding: &live.ExtensionForwarding{ExtensionID: ev.Data["extension_id"]},
+				Audience: live.Audience{Extensions: []string{ev.Data["extension_id"]}, Department: department,
+					Permissions: []string{"status.edit", "forwarding.edit", "extension.view", "extension.edit"}}}})
+		}
+	}
 }
 
 // runStatusLivePush forwards user-selected status changes

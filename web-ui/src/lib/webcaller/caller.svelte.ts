@@ -52,6 +52,7 @@ import { browserSoftphoneDeps } from '#lib/softphone/browser.ts';
 import { setRingTone } from '#lib/softphone/media.ts';
 import { SoftphoneState } from '#lib/softphone/softphone.svelte.ts';
 import type { SoftphoneDeps } from '#lib/softphone/softphone.ts';
+import { forwardingChanged, myForwards } from './forwards.svelte.ts';
 import type { CallSnapshot, Snapshot } from '#lib/softphone/types.ts';
 import { readPref, writePref } from '#lib/util/storage.ts';
 import { choicePref, effectiveChoice, NO_CHOICE, parseChoice, type CallChoice } from './callfrom.ts';
@@ -177,6 +178,8 @@ class Caller {
 					this.refreshOwnSoon();
 				if (ev.type === 'device.registration' || ev.type === 'resync') void this.loadMyDevices();
 				if (ev.type === 'resync' && this.profile?.extension) void this.loadCallerIds();
+				if (this.profile?.extension && forwardingChanged(ev, this.profile.extension.id))
+					void this.loadForwarding(this.profile.extension.id);
 				// Everything else of the person hangs on the profile
 				if (ev.type === 'resync' && this.profileFailed) void this.loadProfile();
 			})
@@ -202,7 +205,7 @@ class Caller {
 				this.picked = parseChoice(readPref(choicePref(this.profile.extension.id)));
 				void this.loadCallerIds();
 				void this.loadMyDevices();
-				void this.loadMobile(this.profile.extension.id);
+				void this.loadForwarding(this.profile.extension.id);
 				void this.loadSMS();
 			}
 		} catch {
@@ -243,11 +246,14 @@ class Caller {
 		if (ext) writePref(choicePref(ext.id), JSON.stringify(this.picked));
 	}
 
-	private async loadMobile(extensionId: string): Promise<void> {
+	/** Whether the person has a mobile to move calls to, and their call forwards */
+	async loadForwarding(extensionId: string): Promise<void> {
 		try {
-			this.hasMobile = (await getForwarding(extensionId)).mobile_number !== '';
+			const f = await getForwarding(extensionId);
+			this.hasMobile = f.mobile_number !== '';
+			myForwards.current = f;
 		} catch {
-			this.hasMobile = false;
+			/* what was read last stays */
 		}
 	}
 

@@ -60,6 +60,22 @@ void main() {
     expect(repo.snapshot.isDefault, isTrue);
   });
 
+  testWidgets('a call forward shows on every page with its number and one tap switches it off', (tester) async {
+    final repo = FakeStatusRepository(
+      initial: FakeStatusRepository.defaultSnapshot().copyWith(
+        forwards: [(forwardCase: 'all', number: '202'), (forwardCase: 'busy', number: '203')],
+      ),
+    );
+    addTearDown(repo.dispose);
+    await pumpApp(tester, statusRepository: repo);
+    expect(find.text('All calls go to 202'), findsOneWidget);
+    expect(find.text('Calls while busy go to 203'), findsOneWidget);
+    await tester.tap(find.text('Switch off').first);
+    await tester.pumpAndSettle();
+    expect(find.text('All calls go to 202'), findsNothing);
+    expect(find.text('Calls while busy go to 203'), findsOneWidget);
+  });
+
   testWidgets('shows server validation messages at the matching field', (tester) async {
     final repo = FakeStatusRepository()
       ..saveError = const ApiException(

@@ -147,6 +147,10 @@ func (r *ringer) Enter(c *engine.Call) {
 	if routing, err := c.Routing(); err == nil && routing != nil {
 		plan = routing.Plan
 	}
+	if t, on := r.st.forward(CaseAll); on && !r.rebounded && !callBack && !r.isCaller(c, t) {
+		r.forward(c, t, CaseAll, "", engine.OutcomeNoRoute)
+		return
+	}
 	for _, x := range r.st.Exceptions {
 		if !r.rebounded && !callBack && x.matches(plan, number, rec.DID) && x.Hours.Holds(state, known, local) {
 			if x.Rebound {
@@ -185,6 +189,16 @@ func (r *ringer) Enter(c *engine.Call) {
 		r.timeout = r.ringFor
 	}
 	r.ring(c)
+}
+
+// isCaller reports whether a call comes from the one it would be forwarded to:
+// the person who takes the calls still reaches the one who forwards them.
+func (r *ringer) isCaller(c *engine.Call, t Target) bool {
+	from := c.Record().From
+	if t.Kind == KindExternal {
+		return r.caller == External && from.Number == t.ID
+	}
+	return r.caller == Internal && from.ExtensionID == t.ID
 }
 
 // callsBackSomebodyElse reports whether the call may be the emergency service
@@ -524,7 +538,7 @@ func (r *ringer) apply(c *engine.Call, cond Condition, closing string) {
 		c.GiveUp(outcome, cause)
 		return
 	}
-	t := r.prof.Forward.For(cond).For(r.caller)
+	t := r.st.rule(r.prof, cond, r.caller)
 	if t == nil {
 		c.GiveUp(outcome, cause)
 		return

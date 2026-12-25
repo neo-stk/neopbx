@@ -2888,6 +2888,24 @@ class AppLocalizationsNl extends AppLocalizations {
   String get faxUnread => 'ongelezen';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Alle gesprekken gaan naar $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Gesprekken bij bezet gaan naar $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Onbeantwoorde gesprekken gaan naar $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Uitzetten';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: alle bellers';
   }
