@@ -9216,7 +9216,7 @@
     "reason_address_locked": "Adresa je zablokována po příliš mnoha odmítnutých požadavcích.",
     "reason_authority": "Telefon dostal autoritu certifikátu serveru.",
     "reason_bootstrap": "Telefon dostal soubor, který ho přesune na jeho vlastní adresu URL.",
-    "reason_certificate_invalid": "Certifikát zařízení uvádí jinou adresu MAC, vypršel nebo ještě neplatí.",
+    "reason_certificate_invalid": "Certifikát zařízení uvádí jinou adresu MAC nebo ještě neplatí.",
     "reason_certificate_required": "Telefon potřebuje certifikát zařízení od výrobce a neposlal platný. Pokud to server dovoluje, správce může na stránce telefonu zvolit „Obnovit požadavek na certifikát“.",
     "reason_config": "Telefon dostal svou konfiguraci.",
     "reason_error": "Server nemohl odpovědět.",

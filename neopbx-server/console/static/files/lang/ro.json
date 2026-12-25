@@ -9216,7 +9216,7 @@
     "reason_address_locked": "Adresa este blocată după prea multe cereri respinse.",
     "reason_authority": "Telefonul a primit autoritatea certificatului serverului.",
     "reason_bootstrap": "Telefonul a primit fișierul care îl mută la propriul URL.",
-    "reason_certificate_invalid": "Certificatul dispozitivului numește altă adresă MAC, a expirat sau nu este încă valabil.",
+    "reason_certificate_invalid": "Certificatul dispozitivului numește altă adresă MAC sau nu este încă valabil.",
     "reason_certificate_required": "Telefonul are nevoie de un certificat de dispozitiv de la producător și nu a trimis unul valabil. Dacă serverul permite, un administrator poate alege „Resetează cerința de certificat” pe pagina telefonului.",
     "reason_config": "Telefonul și-a primit configurația.",
     "reason_error": "Serverul nu a putut răspunde.",
