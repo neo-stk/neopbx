@@ -174,6 +174,10 @@ const (
 	// network, external and names (the lines). Count is how many lines or
 	// phones.
 	AttentionNATAddress = "nat_address"
+	// AttentionLineAddressesCut: the host names of lines lead to more
+	// addresses than Asterisk takes, so calls go to only some of them
+	// (#3031); details names (the lines).
+	AttentionLineAddressesCut = "line_addresses_cut"
 	// AttentionPlainHTTPOpen: with HTTPS on, the plain HTTP port still
 	// answers on the network, so a sign-in there goes without TLS (#857);
 	// details port.
@@ -628,6 +632,15 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			return
 		} else if ok {
 			attention = append(attention, item)
+		}
+		if ids := h.d.PBX.LinesCut(); len(ids) > 0 {
+			names, err := h.lineNames(ctx, ids)
+			if err != nil {
+				routeutil.Internal(w, r, "home line addresses", err)
+				return
+			}
+			attention = append(attention, AttentionItem{Kind: AttentionLineAddressesCut, Severity: SeverityWarning, Count: len(ids),
+				Href: "/admin/lines", Details: map[string]string{"names": joinTop(names, 3)}})
 		}
 		if item, ok, err := h.rtpSizeAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home audio port range", err)
@@ -1347,7 +1360,7 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
-	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
+	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionLineAddressesCut, AttentionRTPBlockedPort,
 		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong:
 		return 1
 	case AttentionPeopleUnreachable:
@@ -1642,29 +1655,38 @@ func (h *homeHandlers) natAttention(ctx context.Context) (AttentionItem, bool, e
 			item.Details["external"] = cfg.ExternalAddress
 		}
 	}
+	lines, err := h.lineNames(ctx, p.Trunks)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	item.Details["names"] = strings.Join(lines, ", ")
+	return item, true, nil
+}
+
+// lineNames are the names of the lines and bridges with the given trunk ids.
+func (h *homeHandlers) lineNames(ctx context.Context, ids []string) ([]string, error) {
 	names := map[string]string{}
 	trunks, _, err := calling.ListTrunks(ctx, h.d.Store, access.Scope{All: true}, 1000000, 0)
 	if err != nil {
-		return AttentionItem{}, false, err
+		return nil, err
 	}
 	for _, t := range trunks {
 		names[strconv.FormatInt(t.ID, 10)] = t.Name
 	}
 	list, _, err := bridges.List(ctx, h.d.Store, 1000000, 0)
 	if err != nil {
-		return AttentionItem{}, false, err
+		return nil, err
 	}
 	for _, b := range list {
 		names[b.TrunkID()] = b.Name
 	}
 	var lines []string
-	for _, id := range p.Trunks {
+	for _, id := range ids {
 		if n := names[id]; n != "" {
 			lines = append(lines, n)
 		}
 	}
-	item.Details["names"] = strings.Join(lines, ", ")
-	return item, true, nil
+	return lines, nil
 }
 
 // tlsAttention says when devices set to TLS run on another transport

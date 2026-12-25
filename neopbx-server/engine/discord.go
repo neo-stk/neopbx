@@ -617,6 +617,9 @@ func (e *Engine) discordRoom(ch DiscordChannel) *discordRoom {
 	_, err := e.port.CreateBridge(ctx, asterisk.BridgeRequest{ID: r.bridge, Type: asterisk.BridgeMixing, Name: "discord " + ch.Number})
 	cancel()
 	if err != nil {
+		if unanswered(err) {
+			e.lateBridge(r.bridge)
+		}
 		r.closed = true
 		delete(st.rooms, ch.ID)
 		// The callers hear that the channel is not reachable.

@@ -882,6 +882,9 @@ func (e *Engine) openRoom(room ConferenceRoom) (*confRoom, error) {
 	// would hand on the keys a leg's AbsorbDTMF keeps out (door.go)
 	if _, err := e.port.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeMixing, Name: "conference " + room.Number, DTMFEvents: true}); err != nil {
 		e.log.Warn("could not make a conference bridge", "room", room.Number, "err", err)
+		if unanswered(err) {
+			e.lateBridge(id)
+		}
 		return nil, err
 	}
 	r := &confRoom{room: room, bridge: id, startedAt: e.now()}

@@ -220,8 +220,8 @@ agents that other calls compete for, and BLF follows every call of a device. In 
 plain function calls on plain data. The price is that a slow Asterisk command holds up all calls.
 ARI is on 127.0.0.1 and answers in about a millisecond, and every command has a timeout
 (`Config.CommandTimeout`, five seconds by default). A request Asterisk does not answer holds the
-loop until that timeout and then fails like any other error: the call it belongs to fails or goes
-on without it, and every other call goes on. No command from the loop waits without a deadline.
+loop until that timeout and then fails like any other error: the call it belongs to fails, goes
+on without it or has it asked again beside the loop, and every other call goes on. No command from the loop waits without a deadline.
 
 ### What it needs
 
@@ -354,7 +354,22 @@ later beside its loop, for half a minute at most (`engine/dialagain.go`, #2995).
 ARI client hangs up a channel of an earlier try should Asterisk make it after all. The ring time begins once every dial
 of the call went out (`AfterDials`). When the last try fails too, the device counts as out of reach. This goes for all
 that rings a device: a call, a transfer and its return, ring groups, queues, forwarding, a call the API places. An
-emergency call never waits. A dial over a line goes on with the next line.
+emergency call never waits. A dial over a line goes on with the next line. When no line is left and Asterisk did
+not answer the dial of one, that line is dialled once more as soon as Asterisk answers a question, which it is asked
+beside the loop for half a minute at most, also for an emergency call (#3015).
+
+### An answer Asterisk does not connect
+
+When Asterisk does not answer one of the requests that connect two people (the bridge, the two channels in it, the
+answer to the caller), it may have carried it out all the same. The engine then looks at what is there and asks for
+what is missing, beside its loop, until both are connected or half a minute has passed (`engine/connecting.go`,
+#3015). Nobody is hung up until then, and an emergency call goes the same way: the first try is what it always was,
+and the second follows at once. Whoever hangs up meanwhile ends the call as answered. The adoption snapshot from
+before the answer stays, so a server that starts in between connects the two.
+
+A bridge Asterisk makes only after the engine gave it up is removed, for a call, a holding bridge, a conference, the
+recording of one and a Discord channel (`Engine.lateBridge`, #3026). An empty bridge is in no list of the
+application, so the orphan check would not find it.
 
 ### Restarts
 
@@ -477,7 +492,9 @@ adopts the calls it can rebuild instead of ending them (#2016):
   channels of one call, the caller's and the line legs, from the marks. A marked channel it cannot
   pair is ended 10 seconds after the start, with its call's bridge, so the caller can dial again,
   unless it may be a line leg of an emergency call the engine has (see the rules); the orphan
-  check and the orphan scan leave marked channels to that.
+  check and the orphan scan leave marked channels to that. A channel whose mark Asterisk did not tell
+  counts as marked. It keeps its snapshot, and goes back to the takeover once Asterisk says that it
+  has no mark (#3028).
 - An emergency call that was answered is never ended by a takeover, whatever its last snapshot says
   (#2625). The takeover goes on with the bridge of the call's id where there is one: a leg in it
   counts as answered, also when its channel cannot be read, and is preferred to another leg that is
@@ -550,11 +567,12 @@ An emergency call is never asked, nor is a call that may be the emergency servic
 a line have the mark `NPBX_LINE_STAYS`, whether the question is on or off, also when the call goes on to a number
 outside. With the server up the engine sets it, for the numbers a call back can reach. With the server down the
 failsafe sets it on its emergency calls and on every call that comes in within an hour of the last emergency call
-(#2976), since it knows no departments. It takes the time of that call from three places: the global variable
-`NPBX_EMERGENCY_AT`, which the engine sets when an emergency call goes out, when it ends and when it connects to
-Asterisk; and, for the failsafe's own emergency calls, the global variable `NPBX_FS_EMERGENCY_AT` from the start on
-and the entry `neopbx-failsafe/emergency` of Asterisk's database from the end on. An emergency call waits for no
-disk, so the database gets nothing at its start. When the server stops during an emergency call, the hour counts
+(#2976), since it knows no departments. It takes the time of that call from four places: the global variable
+`NPBX_EMERGENCY_AT` and the entry `neopbx-failsafe/server-emergency` of Asterisk's database, which the engine sets
+when an emergency call goes out, when it ends and when it connects to Asterisk; and, for the failsafe's own emergency
+calls, the global variable `NPBX_FS_EMERGENCY_AT` from the start on and the entry `neopbx-failsafe/emergency` from the
+end on. The entries outlive a restart of Asterisk (#3018). An emergency call waits for no disk: the engine writes its
+entry beside the loop, over the control socket (`Config.KeepEmergencyAt`; ARI may not write to the database), and the failsafe writes nothing to the database at the start. When the server stops during an emergency call, the hour counts
 from that call's start.
 
 A session timer that runs out also ends the leg with `line_lost`.

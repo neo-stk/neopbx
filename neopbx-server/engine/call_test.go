@@ -576,19 +576,20 @@ func TestTheCallerIsAnsweredAfterTheCalleeIsInTheBridge(t *testing.T) {
 // When the bridge cannot be made, the caller is never answered (#94).
 func TestACallerIsNotAnsweredWhenTheBridgeFails(t *testing.T) {
 	s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
-	s.cfg.CommandTimeout = 50 * time.Millisecond
+	s.cfg.CommandTimeout = 5 * time.Millisecond
 	s.stopEngine()
 	s.startEngine()
-	s.ast.Stall("create bridge", 1)
+	s.ast.Stall("create bridge", 1000)
 	s.a1.Dial("202")
-	s.advance(time.Second)
+	s.advance(connectFor + 2*time.Second)
 	if s.ast.Did("answer ") {
 		t.Errorf("the caller was answered although no bridge exists: %v", s.ast.Actions())
 	}
 	if rec := s.call("c1"); rec.Outcome != OutcomeFailed {
 		t.Errorf("outcome %s, want failed", rec.Outcome)
 	}
-	s.advance(leftGrace)
+	s.advance(2 * lateBridgeFor)
+	s.ast.Stall("create bridge", -1000)
 	s.assertClean()
 }
 

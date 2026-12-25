@@ -1386,7 +1386,7 @@ folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address w
 | `ecm` | on | Error correction mode |
 | `t38` | on | Offer T.38 where the trunk offers it; off sends every fax as audio |
 | `adapter_t38` | on | T.38 on the endpoints of analogue adapters (devices of the kind `adapter`), so fax machines behind them relay over T.38 |
-| `min_rate_bps`, `max_rate_bps` | 2400, 14400 | The rates the modems may use (2400, 4800, 7200, 9600, 12000, 14400). Asterisk holds a fax down only by its modems, so the top speed picks them: a fax runs at most at 4800 (setting 2400 or 4800), 9600 (7200 or 9600) or 14400 (12000 or 14400). The lowest speed is checked, not enforced on the line |
+| `max_rate_bps` | 14400 | The top speed: 4800, 9600 or 14400. Asterisk holds a fax down only by its modems, so there are these three, and no lowest speed |
 | `resolution` | `fine` | `fine` (204 × 196 dpi) or `normal` (204 × 98 dpi) for sent faxes |
 | `attempts`, `retry_minutes` | 3, 5 | Tries of a fax that found the line busy or unanswered, and the minutes between them |
 | `max_upload_bytes`, `max_pages` | 20 MB, 50 | The largest file and the most pages a file may have (1 to 50 MB, 1 to 200 pages) |

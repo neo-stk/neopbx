@@ -452,7 +452,7 @@ func New(o Options) (*Server, error) {
 	}
 	rec := o.Recording
 	if rec == nil && o.Store != nil {
-		if rec, err = recording.New(recording.Options{Store: o.Store, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, Secret: o.Secret,
+		if rec, err = recording.New(recording.Options{Store: o.Store, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, SpoolDir: cfg.AsteriskSpoolDir, Secret: o.Secret,
 			Library: mediaFolder.Library(), Bus: o.Bus}); err != nil {
 			return nil, err
 		}

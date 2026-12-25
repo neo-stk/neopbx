@@ -216,18 +216,26 @@ func (c *Call) presentAs(l *Leg) {
 	if l == nil || l.Gone {
 		return
 	}
-	who := c.shownParty(l)
-	if who.Number == "" {
+	value := c.ownName(l)
+	if value == "" {
 		return
-	}
-	value := "<" + who.Number + ">"
-	if who.Name != "" {
-		value = `"` + who.Name + `" ` + value
 	}
 	id := l.Channel
 	c.Do("set caller id", func(ctx context.Context, p asterisk.Port) error {
 		return p.SetVariable(ctx, id, "CALLERID(all)", value)
 	})
+}
+
+// ownName is the caller ID presentAs gives a leg's channel, "" for none.
+func (c *Call) ownName(l *Leg) string {
+	who := c.shownParty(l)
+	switch {
+	case who.Number == "":
+		return ""
+	case who.Name != "":
+		return `"` + who.Name + `" <` + who.Number + ">"
+	}
+	return "<" + who.Number + ">"
 }
 
 // showEachOther updates the connected line of both parties of a call of

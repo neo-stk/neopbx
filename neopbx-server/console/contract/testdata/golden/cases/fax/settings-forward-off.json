@@ -67,7 +67,6 @@
       "max_pages": 50,
       "max_rate_bps": 14400,
       "max_upload_bytes": 20000000,
-      "min_rate_bps": 2400,
       "resolution": "fine",
       "retention_days": 365,
       "retry_minutes": 5,

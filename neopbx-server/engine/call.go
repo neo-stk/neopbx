@@ -382,8 +382,11 @@ type Call struct {
 	legs           []*Leg
 	bridge         asterisk.BridgeID
 	bridgeAlive    bool
-	app            Application
-	timers         map[string]*timer
+	// bridgeAsked: Asterisk did not answer the request for the bridge and may
+	// still make it.
+	bridgeAsked bool
+	app         Application
+	timers      map[string]*timer
 	// held counts the call's dials that wait for a device's move to another
 	// SIP keeper; afterHeld are the AfterDials timers that start once
 	// they went out (keepermove.go)
@@ -1664,7 +1667,6 @@ func (c *Call) Connect(leg *Leg) {
 	pickedUp := c.pickedUp
 	c.pickedUp = false
 	c.cancelTimers()
-	now := c.e.now()
 	c.lineNames = lineNames{}
 	leg.Result = LegAnswered
 	c.syncLeg(leg)
@@ -1673,51 +1675,52 @@ func (c *Call) Connect(leg *Leg) {
 	} else {
 		c.closeSegment("answered")
 	}
+	switch err := c.bridgeTwo(leg); {
+	case err == nil:
+		c.connected(leg, stopTone)
+	case unanswered(err):
+		c.connectAgain(leg, stopTone)
+	default:
+		c.notConnected(leg, err)
+	}
+}
+
+// bridgeTwo makes the call's bridge, adds leg, answers the caller and adds them.
+func (c *Call) bridgeTwo(leg *Leg) error {
 	if err := c.ensureBridge(); err != nil {
-		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
-		return
+		return err
 	}
 	c.stopBridgeMOH()
 	c.presentAs(leg)
-	// A party who hung up in the instant the other side answered (its
-	// hang-up not read yet) is gone from Asterisk: the call was answered
-	// and that party ended it, also an emergency call. Asterisk is asked
-	// which channel is gone; anything else that fails ends the call as
-	// failed.
-	callerGone := func(err error) bool {
-		if !errors.Is(err, asterisk.ErrNotFound) {
-			return false
-		}
-		by := EndedByCaller
-		switch {
-		case c.channelGone(c.caller.Channel):
-		case c.channelGone(leg.Channel):
-			by = EndedByCallee
-		default:
-			return false
-		}
-		c.markAnswered(leg, now)
-		c.End(OutcomeAnswered, by, asterisk.CauseNormal)
-		return true
-	}
 	if err := c.addToBridge(leg); err != nil {
-		if !callerGone(err) {
-			c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
-		}
-		return
+		return err
 	}
 	if err := c.Answer(); err != nil {
-		if !callerGone(err) {
-			c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
-		}
-		return
+		return err
 	}
-	if err := c.addToBridge(c.caller); err != nil {
-		if !callerGone(err) {
-			c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+	return c.addToBridge(c.caller)
+}
+
+// notConnected ends a call whose answer Asterisk refused to connect. A party who
+// hung up in the instant the other side answered (its hang-up not read yet) is
+// gone from Asterisk: the call was answered and that party ended it, also an
+// emergency call. Asterisk is asked which channel is gone; anything else ends
+// the call as failed.
+func (c *Call) notConnected(leg *Leg, err error) {
+	if errors.Is(err, asterisk.ErrNotFound) && c.bridgeAlive {
+		for _, l := range []*Leg{c.caller, leg} {
+			if c.channelGone(l.Channel) {
+				c.endAnswered(leg, l)
+				return
+			}
 		}
-		return
 	}
+	c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+}
+
+// connected enters Talk with the two in the call's bridge.
+func (c *Call) connected(leg *Leg, stopTone bool) {
+	now := c.e.now()
 	if stopTone {
 		c.ringingTone = true
 		c.StopRingingCaller()
@@ -1767,10 +1770,12 @@ func (c *Call) ensureBridgeWith(proxy bool) error {
 	}
 	id := asterisk.BridgeID(c.ID)
 	err := c.Do("create bridge", func(ctx context.Context, p asterisk.Port) error {
-		_, err := p.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeMixing, Name: "call " + c.ID,
-			DTMFEvents: c.e.cfg.BridgeDTMF || c.e.cfg.Doors != nil, ProxyMedia: proxy})
+		_, err := p.CreateBridge(ctx, c.bridgeRequest(id, proxy))
 		return err
 	})
+	if errors.Is(err, asterisk.ErrConflict) && c.bridgeAsked {
+		err = nil // Asterisk made it after all
+	}
 	if errors.Is(err, asterisk.ErrConflict) && c.rec.Emergency {
 		// Only this call makes a bridge of its id: a former engine did
 		// (#2625)
@@ -1778,12 +1783,22 @@ func (c *Call) ensureBridgeWith(proxy bool) error {
 		return nil
 	}
 	if err != nil {
+		c.bridgeAsked = c.bridgeAsked || unanswered(err)
 		return err
 	}
-	c.bridge = id
-	c.bridgeAlive = true
-	c.e.bridges[id] = c
+	c.bridgeMade(id)
 	return nil
+}
+
+// bridgeRequest asks for the call's bridge.
+func (c *Call) bridgeRequest(id asterisk.BridgeID, proxy bool) asterisk.BridgeRequest {
+	return asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeMixing, Name: "call " + c.ID,
+		DTMFEvents: c.e.cfg.BridgeDTMF || c.e.cfg.Doors != nil, ProxyMedia: proxy}
+}
+
+func (c *Call) bridgeMade(id asterisk.BridgeID) {
+	c.bridge, c.bridgeAlive, c.bridgeAsked = id, true, false
+	c.e.bridges[id] = c
 }
 
 // addToBridge puts a leg into the call's bridge unless it is there.
@@ -1946,6 +1961,10 @@ func (c *Call) cleanup() {
 		if err == nil || errors.Is(err, asterisk.ErrNotFound) {
 			c.bridgeAlive = false
 		}
+	}
+	if c.bridgeAsked && !c.bridgeAlive {
+		c.bridgeAsked = false
+		c.e.lateBridge(asterisk.BridgeID(c.ID))
 	}
 	c.ReleaseHold()
 }

@@ -2,8 +2,10 @@ package console
 
 import (
 	"context"
+	"maps"
 	"net/netip"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -201,4 +203,34 @@ func TestALeftOutLineSaysWhyOnItsPageAndHome(t *testing.T) {
 	if !found {
 		t.Errorf("Home does not say why: %v", home["attention"])
 	}
+}
+
+// A host in a short form of an IPv4 address is refused with a hint, wherever a
+// line has one. A line that had it before is still edited (#3030).
+func TestAShortAddressOfALineIsRefused(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		line := func(name, host string, more map[string]any) map[string]any {
+			settings := map[string]any{"mode": "address", "host": host}
+			maps.Copy(settings, more)
+			return map[string]any{"name": name, "template_id": "generic", "transport": "udp", "settings": settings}
+		}
+		refused := func(what string, a answer) {
+			t.Helper()
+			if a.status != 400 || a.code() != "trunk_host_short" || !strings.Contains(a.errText(), "10.0.0.1") {
+				t.Errorf("%s: %d %s %s", what, a.status, a.code(), a.errText())
+			}
+		}
+		refused("the host", owner.do("POST", "/api/trunks", line("A", "10.1", nil)))
+		refused("the proxy", owner.do("POST", "/api/trunks", line("A", "203.0.113.5", map[string]any{"outbound_proxy": "10.1"})))
+		refused("a provider address", owner.do("POST", "/api/trunks", line("A", "203.0.113.5", map[string]any{"match": []string{"0x0a.1"}})))
+		id := owner.do("POST", "/api/trunks", line("Carrier", "203.0.113.5", nil)).want(t, 201, "a full address").data()["id"].(string)
+		if _, err := db.Exec(t.Context(), `UPDATE trunks SET settings = REPLACE(settings, '203.0.113.5', '10.1') WHERE id = ?`, id); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("PATCH", "/api/trunks/"+id, map[string]any{"name": "Carrier 2"}).want(t, 200, "the name of a line that had one")
+		refused("another one", owner.do("PATCH", "/api/trunks/"+id, map[string]any{"settings": map[string]any{"mode": "address", "host": "10.2"}}))
+	})
 }

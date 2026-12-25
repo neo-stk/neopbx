@@ -277,6 +277,9 @@ func TestBridgeFieldsAreChecked(t *testing.T) {
 		"address without host": {func(b *Bridge) {
 			b.Mode = ModeAddress
 		}, ErrHost},
+		"a short form of an address": {func(b *Bridge) {
+			b.Mode, b.Host = ModeAddress, "10.1"
+		}, ErrHostShort},
 		"register without password": {func(b *Bridge) {
 			b.Mode, b.Host, b.Username = ModeRegister, "pbx-a.example.net", "trk-b1"
 		}, ErrCode},

@@ -115,6 +115,12 @@ func TestNobodyWhoMissedTheNoticeIsKeptWhenNothingCouldBeSaved(t *testing.T) {
 				}
 			}
 			w.back()
+			// Whoever sees it ready sees why it was cut (#3054)
+			w.svc.SetReady(func(ctx context.Context, id string) {
+				if r, err := Get(ctx, w.db, id); err != nil || r.Cut == nil {
+					t.Errorf("ready without why it was cut: %+v, %v", r, err)
+				}
+			})
 			if !w.svc.recover(t.Context()) {
 				t.Fatal("not done")
 			}

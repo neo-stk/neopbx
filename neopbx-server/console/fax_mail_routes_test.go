@@ -35,6 +35,10 @@ func TestMailToFaxSettingsAndThePersonalAddress(t *testing.T) {
 		if a := owner.do("POST", "/api/fax/mail-to-fax/check", map[string]any{}); a.status != 409 || a.code() != "fax_mail_off" {
 			t.Errorf("check without settings: %d %s", a.status, a.raw)
 		}
+		// Its limit is the one of the mail tests, not of password changes (#3045)
+		if a := owner.do("POST", "/api/fax/mail-to-fax/check", map[string]any{}); a.header.Get("RateLimit-Limit") != "10" {
+			t.Errorf("the check's limit is %q", a.header.Get("RateLimit-Limit"))
+		}
 
 		on := map[string]any{"enabled": true, "host": "imap.example.com", "username": "fax@example.com", "password": "imap-route-test-pw",
 			"address": "fax@example.com", "authserv_id": "mx.example.com"}
