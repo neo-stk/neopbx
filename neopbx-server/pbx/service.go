@@ -474,6 +474,9 @@ type state struct {
 	// noBulkRegistration says the running Asterisk cannot sign a line in
 	// for a block of numbers (learnBulkRegistration, bulkreg.go)
 	noBulkRegistration bool
+	// noLocations says the running Asterisk cannot send a caller's location
+	// (learnLocations, locations.go)
+	noLocations bool
 	// noOpus says the running Asterisk does not translate Opus
 	// (learnOpus, opus.go)
 	noOpus bool
@@ -917,6 +920,7 @@ func (s *Service) loop(ctx context.Context) {
 	// What the running Asterisk serves decides where devices on TLS run
 	s.learnTransports(ctx)
 	s.learnBulkRegistration(ctx)
+	s.learnLocations(ctx)
 	s.learnOpus(ctx)
 	_, _ = s.apply(ctx, "start")
 	var timer clock.Timer
@@ -962,6 +966,7 @@ func (s *Service) loop(ctx context.Context) {
 			// one: the TLS listener moves the devices set to TLS onto it
 			moved := s.learnTransports(ctx)
 			moved = s.learnBulkRegistration(ctx) || moved
+			moved = s.learnLocations(ctx) || moved
 			moved = s.learnOpus(ctx) || moved
 			s.mu.Lock()
 			pending := s.st.loginPending > 0 || s.st.pending["res_pjsip.so"]
@@ -982,11 +987,14 @@ func (s *Service) apply(ctx context.Context, why string) (ApplyResult, error) {
 	defer s.applies.Add(1)
 	for pass := 0; pass < 2; pass++ {
 		s.mu.Lock()
-		served, noBulk, noOpus := s.st.servesTLS, s.st.noBulkRegistration, s.st.noOpus
+		served, noBulk, noOpus, noLocations := s.st.servesTLS, s.st.noBulkRegistration, s.st.noOpus, s.st.noLocations
 		s.mu.Unlock()
 		model, sourceErr := s.o.Source.Model(WithOpus(WithBulkRegistration(WithServesTLS(ctx, served), !noBulk), !noOpus))
 		if noOpus {
 			model.Asterisk = astconf.WithoutOpus(model.Asterisk)
+		}
+		if noLocations {
+			model.Asterisk = astconf.WithoutLocations(model.Asterisk)
 		}
 		s.mu.Lock()
 		pending := s.st.loginPending
@@ -1244,7 +1252,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 			}
 		}
 	}
-	rl := &reloader{s: s, holdPJSIP: hold, recheck: recheck, current: func() bool {
+	rl := &reloader{s: s, locations: astconf.SendsLocations(model.Asterisk), holdPJSIP: hold, recheck: recheck, current: func() bool {
 		return model.PublicationsCurrent == nil || model.PublicationsCurrent(ctx, model.LoginChanges)
 	}}
 	if !rl.current() {
@@ -1611,6 +1619,8 @@ type reloader struct {
 	current func() bool
 	failed  []string
 	skipped []string
+	// locations says a line sends locations (loadLocations)
+	locations bool
 	// holdPJSIP leaves res_pjsip.so's reload out, held tells it was
 	// (holdACL). recheck, for a reload that could have waited, looks once
 	// more right before it goes out, so a call that came meanwhile holds
@@ -1648,6 +1658,9 @@ func (r *reloader) ReloadModule(ctx context.Context, name string) error {
 	if name == "res_pjsip.so" && !r.current() {
 		r.failed = append(r.failed, name)
 		return errGeneration
+	}
+	if name == "res_pjsip.so" && r.locations {
+		r.s.loadLocations(ctx)
 	}
 	if r.s.Connected() {
 		err := r.s.reloadLink(ctx, name)

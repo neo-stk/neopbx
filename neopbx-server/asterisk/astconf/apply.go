@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -184,6 +185,25 @@ func startOnlyChanged(name string, old, data []byte) bool {
 		}
 	}
 	return false
+}
+
+// changeNeedsRestart reports whether a file's new content takes effect only
+// after a restart of Asterisk. The modules for locations load while it runs
+// (LocationModules; package pbx loads them before res_pjsip.so reloads), and
+// one a line needs no longer may stay until the next start.
+func changeNeedsRestart(name string, old, data []byte) bool {
+	if name == FileModules && old != nil && fmt.Sprint(otherModules(old)) == fmt.Sprint(otherModules(data)) {
+		return false
+	}
+	return fileOwners[name].restart || startOnlyChanged(name, old, data)
+}
+
+// otherModules are the lines of a modules.conf but those of LocationModules.
+func otherModules(data []byte) []string {
+	return slices.DeleteFunc(strings.Split(string(data), "\n"), func(l string) bool {
+		m, ok := strings.CutPrefix(strings.TrimSpace(l), "load = ")
+		return ok && slices.Contains(LocationModules, strings.TrimSuffix(m, ".so"))
+	})
 }
 
 // confValues returns the values of key in section of a file in Asterisk's
@@ -457,15 +477,12 @@ func applyWith(ctx context.Context, fsys fileSystem, dir string, files Files, r 
 		restart[f] = true
 	}
 	for _, c := range res.Changes {
-		o := fileOwners[c.File]
-		if o.restart {
-			restart[c.File] = true
-		} else {
+		if o := fileOwners[c.File]; !o.restart {
 			modules[o.module] = true
 		}
 	}
 	for _, p := range todo {
-		if startOnlyChanged(p.name, p.old, p.data) {
+		if changeNeedsRestart(p.name, p.old, p.data) {
 			restart[p.name] = true
 		}
 	}
@@ -535,7 +552,7 @@ func applyWith(ctx context.Context, fsys fileSystem, dir string, files Files, r 
 		Held: append([]string(nil), owed.Held...), WrittenAt: owed.WrittenAt, RestartWrittenAt: owed.restartAt()}
 	writesRestart := false
 	for _, p := range todo {
-		writesRestart = writesRestart || fileOwners[p.name].restart || startOnlyChanged(p.name, p.old, p.data)
+		writesRestart = writesRestart || changeNeedsRestart(p.name, p.old, p.data)
 	}
 	// A corrupt list does not say when its files were written: only a
 	// start from now on proves Asterisk read them.

@@ -614,6 +614,31 @@ func SecondRegistration(id string) string { return TrunkEndpoint(id) + "-2" }
 // take; it is the second registration's name too.
 func SecondEndpoint(id string) string { return TrunkEndpoint(id) + "-2" }
 
+// LocationSuffix ends the name of the PJSIP endpoint an emergency call that
+// carries the caller's location takes, at either server of a line (#2696). The
+// engine dials it (engine.LocationSuffix).
+const LocationSuffix = "-loc"
+
+// LocationModules are the Asterisk modules that send a location. They load
+// only while a line sends one, and never with "require": Asterisk starts
+// without them, and such a call goes out without its location.
+var LocationModules = []string{"res_geolocation", "res_pjsip_geolocation"}
+
+// SendsLocations reports whether a line sends the caller's location with
+// emergency calls.
+func SendsLocations(cfg Config) bool {
+	return slices.ContainsFunc(cfg.Trunks, func(t Trunk) bool { return t.SendsLocation })
+}
+
+// WithoutLocations is cfg for an Asterisk that cannot send a location.
+func WithoutLocations(cfg Config) Config {
+	cfg.Trunks = slices.Clone(cfg.Trunks)
+	for i := range cfg.Trunks {
+		cfg.Trunks[i].SendsLocation = false
+	}
+	return cfg
+}
+
 // The trunk modes.
 const (
 	// TrunkRegister registers with the provider's registrar.
@@ -687,6 +712,10 @@ type Trunk struct {
 	// P-Preferred-Identity header: the engine adds it to its calls, and
 	// the failsafe to its emergency calls (P42a).
 	SendPPI bool
+	// SendsLocation gives the line an endpoint for emergency calls that carry
+	// the caller's location (LocationSuffix). It needs TCP or TLS: over UDP
+	// such a call does not fit one packet, and networks drop the parts.
+	SendsLocation bool
 	// RegistrationSeconds is the registration interval the trunk asks for.
 	// Zero keeps Asterisk's default (3600).
 	RegistrationSeconds int

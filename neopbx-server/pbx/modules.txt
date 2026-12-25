@@ -153,6 +153,7 @@ func_strings
 # after its restart (#1554)
 func_db
 func_global
+func_hangupcause
 func_logic
 func_devstate
 func_presencestate

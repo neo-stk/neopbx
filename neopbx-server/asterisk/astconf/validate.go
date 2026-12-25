@@ -287,6 +287,12 @@ func Validate(cfg Config) error {
 		if t.SRTP && t.Transport != TransportTLS {
 			c.add(f+".srtp", "needs the tls transport, because the keys travel in the SDP")
 		}
+		if t.SendsLocation && t.Transport != TransportTCP && t.Transport != TransportTLS {
+			c.add(f+".sends_location", "needs the tcp or tls transport, because the call does not fit a UDP packet")
+		}
+		if t.SendsLocation && t.Mode == TrunkPeer {
+			c.add(f+".sends_location", "is for a provider's line")
+		}
 		if t.RegistrationSeconds != 0 && (t.RegistrationSeconds < 60 || t.RegistrationSeconds > 86400) {
 			c.add(f+".registration_seconds", "must be 0 or 60 to 86400")
 		}
