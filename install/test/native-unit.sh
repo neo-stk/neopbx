@@ -1533,8 +1533,7 @@ unset -f curl
 fault_run() {
 	bash -c 'set -Eeuo pipefail; . "$1"; trap_faults; eval "$2"' _ "$1" "$2" 2>&1
 }
-for script in "$install/neopbx.sh" ""; do
-	[ -n "$script" ] || continue
+for script in "$install/neopbx.sh" "$install/neopbx-docker.sh" "$install/install.sh"; do
 	# shellcheck disable=SC2016
 	out=$(fault_run "$script" 'probe() { local x; x=$(false); echo "$x"; }; probe')
 	rc=$?
@@ -1546,6 +1545,22 @@ for script in "$install/neopbx.sh" ""; do
 	rc=$?
 	check "$(basename "$script"): an error the script told inside \$(...) gets no fault report on top" "1 yes no" \
 		"$rc $(grep -q 'ERROR: a reason' <<<"$out" && echo yes || echo no) $(grep -q 'fault in the installer' <<<"$out" && echo yes || echo no)"
+	# A name in the temporary folder that somebody made first
+	told=$work/told
+	rm -rf "$told"
+	mkdir -p "$told"
+	echo kept >"$work/theirs"
+	# shellcheck disable=SC2016
+	out=$(TMPDIR=$told fault_run "$script" 'ln -s "$TMPDIR/../theirs" "$TMPDIR/neopbx-told.$$"
+		told() { die "a reason"; }; x=$(told)')
+	check "$(basename "$script"): an error follows no link in the temporary folder and leaves no file there" "kept 1" \
+		"$(cat "$work/theirs") $(find "$told" -mindepth 1 | wc -l)"
+	rm -rf "$told"
+	mkdir -p "$told"
+	# shellcheck disable=SC2016
+	out=$(TMPDIR=$told fault_run "$script" ': >"$TMPDIR/neopbx-told.$$"; probe() { local x; x=$(false); echo "$x"; }; probe')
+	check "$(basename "$script"): a file somebody left there hides no fault report" yes \
+		"$(grep -q 'This is a fault in the installer' <<<"$out" && echo yes || echo no)"
 done
 
 # --- The audio ports against the call limits (#1815) ---
