@@ -9219,7 +9219,7 @@
     "reason_address_locked": "거부된 요청이 너무 많아 주소가 잠겼습니다.",
     "reason_authority": "전화기가 서버 인증서의 기관을 받았습니다.",
     "reason_bootstrap": "전화기가 자신의 URL로 옮겨 가는 파일을 받았습니다.",
-    "reason_certificate_invalid": "장치 인증서가 다른 MAC 주소를 가리키거나, 만료되었거나, 아직 유효하지 않습니다.",
+    "reason_certificate_invalid": "장치 인증서가 다른 MAC 주소를 가리키거나 아직 유효하지 않습니다.",
     "reason_certificate_required": "전화기에 제조사의 장치 인증서가 필요하지만 유효한 인증서를 보내지 않았습니다. 서버에서 허용하는 경우 관리자는 전화기 페이지에서 ‘인증서 요구 사항 초기화’를 선택할 수 있습니다.",
     "reason_config": "전화기가 설정을 받았습니다.",
     "reason_error": "서버가 응답할 수 없었습니다.",

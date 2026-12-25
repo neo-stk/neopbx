@@ -9219,7 +9219,7 @@
     "reason_address_locked": "Adres jest zablokowany po zbyt wielu odrzuconych żądaniach.",
     "reason_authority": "Telefon dostał urząd certyfikatu serwera.",
     "reason_bootstrap": "Telefon dostał plik, który przenosi go na jego własny adres URL.",
-    "reason_certificate_invalid": "Certyfikat urządzenia podaje inny adres MAC, wygasł albo nie jest jeszcze ważny.",
+    "reason_certificate_invalid": "Certyfikat urządzenia podaje inny adres MAC albo nie jest jeszcze ważny.",
     "reason_certificate_required": "Telefon potrzebuje certyfikatu urządzenia od producenta i nie wysłał ważnego. Jeśli serwer na to zezwala, administrator może wybrać opcję „Zresetuj wymóg certyfikatu” na stronie telefonu.",
     "reason_config": "Telefon dostał swoją konfigurację.",
     "reason_error": "Serwer nie mógł odpowiedzieć.",

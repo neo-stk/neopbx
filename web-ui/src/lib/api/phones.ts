@@ -193,7 +193,7 @@ export const FETCH_REASONS = [
 ] as const;
 export type FetchReason = (typeof FETCH_REASONS)[number];
 
-/** What the device certificate of a request was; unknown and authority_expired count as none */
+/** What the device certificate of a request was; unknown, authority_expired and expired count as none */
 export const FETCH_CERTIFICATES = [
 	'verified',
 	'none',

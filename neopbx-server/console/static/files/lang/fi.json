@@ -9219,7 +9219,7 @@
     "reason_address_locked": "Osoite on lukittu liian monen hylätyn pyynnön jälkeen.",
     "reason_authority": "Puhelin sai palvelimen varmenteen myöntäjän.",
     "reason_bootstrap": "Puhelin sai tiedoston, joka siirtää sen omaan URL-osoitteeseensa.",
-    "reason_certificate_invalid": "Laitevarmenteessa on eri MAC-osoite, se on vanhentunut tai se ei ole vielä voimassa.",
+    "reason_certificate_invalid": "Laitevarmenteessa on eri MAC-osoite tai se ei ole vielä voimassa.",
     "reason_certificate_required": "Puhelin tarvitsee valmistajan laitevarmenteen eikä lähettänyt kelvollista. Jos palvelin sallii sen, ylläpitäjä voi valita puhelimen sivulta Nollaa varmennevaatimus.",
     "reason_config": "Puhelin sai asetuksensa.",
     "reason_error": "Palvelin ei voinut vastata.",

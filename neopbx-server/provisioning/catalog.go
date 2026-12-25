@@ -381,24 +381,25 @@ func (v *Vendor) UseClientCA(authorities ...*x509.Certificate) {
 	}
 }
 
-// ClientCAEnds is when the first of the vendor's authorities ends, the zero
-// time without one. Of an authority that was renewed with its key the last
-// certificate counts.
+// ClientCAEnds is until when NeoPBX can check certificates of the vendor's
+// devices, the zero time without an authority: when the last of the authorities
+// that sign devices ends. The vendor's next one counts from the day it is
+// shipped, next to the one before it. An authority above another one does not
+// count, since each is trusted by itself.
 func (v *Vendor) ClientCAEnds() time.Time {
-	ends := map[string]time.Time{}
+	same := func(a, b *x509.Certificate) bool {
+		return bytes.Equal(a.RawSubject, b.RawSubject) && bytes.Equal(a.RawSubjectPublicKeyInfo, b.RawSubjectPublicKeyInfo)
+	}
+	var last time.Time
 	for _, c := range v.authorities {
-		k := string(c.RawSubject) + string(c.RawSubjectPublicKeyInfo)
-		if c.NotAfter.After(ends[k]) {
-			ends[k] = c.NotAfter
+		above := slices.ContainsFunc(v.authorities, func(o *x509.Certificate) bool {
+			return !same(c, o) && bytes.Equal(o.RawIssuer, c.RawSubject) && o.CheckSignatureFrom(c) == nil
+		})
+		if !above && c.NotAfter.After(last) {
+			last = c.NotAfter
 		}
 	}
-	var first time.Time
-	for _, t := range ends {
-		if first.IsZero() || t.Before(first) {
-			first = t
-		}
-	}
-	return first
+	return last
 }
 
 // HasClientCA reports whether the vendor's phones can prove who they are

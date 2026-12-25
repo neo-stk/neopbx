@@ -9219,7 +9219,7 @@
     "reason_address_locked": "Địa chỉ bị khóa sau quá nhiều yêu cầu bị từ chối.",
     "reason_authority": "Điện thoại đã nhận tổ chức cấp chứng chỉ của máy chủ.",
     "reason_bootstrap": "Điện thoại nhận tệp chuyển nó sang URL riêng.",
-    "reason_certificate_invalid": "Chứng chỉ thiết bị ghi một địa chỉ MAC khác, đã hết hạn hoặc chưa có hiệu lực.",
+    "reason_certificate_invalid": "Chứng chỉ thiết bị ghi một địa chỉ MAC khác hoặc chưa có hiệu lực.",
     "reason_certificate_required": "Điện thoại cần chứng chỉ thiết bị của nhà sản xuất và đã không gửi chứng chỉ hợp lệ. Nếu máy chủ cho phép, quản trị viên có thể chọn “Đặt lại yêu cầu chứng chỉ” trên trang điện thoại.",
     "reason_config": "Điện thoại đã nhận cấu hình của nó.",
     "reason_error": "Máy chủ không thể trả lời.",

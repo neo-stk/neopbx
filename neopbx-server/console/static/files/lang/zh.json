@@ -9219,7 +9219,7 @@
     "reason_address_locked": "被拒绝的请求过多，该地址已被锁定。",
     "reason_authority": "话机已获得服务器证书的签发机构。",
     "reason_bootstrap": "话机获得了把它转到自身 URL 的文件。",
-    "reason_certificate_invalid": "设备证书写的是另一个 MAC 地址、已到期或尚未生效。",
+    "reason_certificate_invalid": "设备证书写的是另一个 MAC 地址或尚未生效。",
     "reason_certificate_required": "话机需要厂商颁发的设备证书，但没有发送有效的证书。如果服务器允许，管理员可以在电话页面选择“重置证书要求”。",
     "reason_config": "话机获得了它的配置。",
     "reason_error": "服务器无法响应。",
