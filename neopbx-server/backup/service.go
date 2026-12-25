@@ -719,7 +719,11 @@ func (s *Service) SetSchedule(ctx context.Context, sch Schedule, passphrase *str
 	return sch, nil
 }
 
-// Rearm sets the timer of the schedule's next run.
+// rearmRetry is the time between two tries to read the schedule.
+const rearmRetry = time.Minute
+
+// Rearm sets the timer of the schedule's next run. While the schedule
+// cannot be read it tries again every minute.
 func (s *Service) Rearm(ctx context.Context) {
 	sch, err := s.Schedule(ctx)
 	s.mu.Lock()
@@ -729,7 +733,15 @@ func (s *Service) Rearm(ctx context.Context) {
 		s.timer = nil
 	}
 	s.nextRun = time.Time{}
-	if err != nil || !sch.Enabled || s.ctx.Err() != nil {
+	if s.ctx.Err() != nil {
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: backup: read the schedule, the next try is in a minute: %v", err)
+		s.timer = s.clock.AfterFunc(rearmRetry, func() { s.Rearm(s.ctx) })
+		return
+	}
+	if !sch.Enabled {
 		return
 	}
 	now := s.clock.Now()
@@ -746,14 +758,17 @@ func (s *Service) Rearm(ctx context.Context) {
 }
 
 // RunScheduled makes the scheduled backup now and waits for it. When an
-// operation runs already, the run is skipped and reported as failed.
+// operation runs already or the schedule cannot be read, the run is skipped
+// and reported as failed.
 func (s *Service) RunScheduled(ctx context.Context) {
 	sch, err := s.Schedule(ctx)
+	var op *Operation
 	if err != nil {
-		log.Printf("ERROR: backup: read the schedule: %v", err)
-		return
+		err = fmt.Errorf("read the schedule: %w", err)
+		log.Printf("ERROR: backup: %v", err)
+	} else {
+		op, err = s.begin("backup", "schedule", auditlog.Actor{Via: auditlog.ViaSystem})
 	}
-	op, err := s.begin("backup", "schedule", auditlog.Actor{Via: auditlog.ViaSystem})
 	if err != nil {
 		s.mu.Lock()
 		skipped := Operation{ID: newOpID(), Kind: "backup", Trigger: "schedule", State: "running", StartedAt: s.clock.Now().UTC(), Uploads: []UploadResult{}}

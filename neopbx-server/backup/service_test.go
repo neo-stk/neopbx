@@ -239,6 +239,41 @@ func TestAScheduledRunWhileAnotherRunsIsReported(t *testing.T) {
 	}
 }
 
+// A schedule that cannot be read when its run is due is reported, and is
+// armed again once it can be read.
+func TestAScheduleThatCannotBeReadIsReportedAndArmedAgain(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	in := newInstall(t, "sqlite")
+	n := &notes{}
+	mc := clock.NewManual(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC))
+	s := newService(t, in, mc, n)
+	if _, err := s.SetSchedule(ctx, Schedule{Enabled: true, Frequency: Daily, Time: "02:30", KeepCount: 2}, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, _, due := s.Status()
+	rename := func(from, to string) {
+		t.Helper()
+		if _, err := in.env.Store.Exec(ctx, "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rename("server_config", "server_config_away")
+	mc.Set(due)
+	if len(n.ops) != 1 || n.ops[0].State != "failed" || n.ops[0].Trigger != "schedule" {
+		t.Errorf("notifications %+v, want one failed run", n.ops)
+	}
+	mc.Advance(rearmRetry)
+	rename("server_config_away", "server_config")
+	mc.Advance(rearmRetry)
+	if _, _, next := s.Status(); !next.Equal(due.Add(24 * time.Hour)) {
+		t.Errorf("the next run is at %s, want a day after %s", next, due)
+	}
+	if len(n.ops) != 1 {
+		t.Errorf("notifications %+v, want one", n.ops)
+	}
+}
+
 func TestTargetSecretsAreSealedAndKeptWhenLeftEmpty(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
