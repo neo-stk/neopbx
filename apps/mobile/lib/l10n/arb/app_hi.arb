@@ -768,6 +768,8 @@
   "faxPrint": "प्रिंट करें",
   "faxPrintAgain": "फिर से प्रिंट करें",
   "faxPrintCancelled": "प्रिंट नहीं हुआ: {printer} हटा दिया गया।",
+  "faxPrintElsewhere": "किसी और प्रिंटर पर प्रिंट करें",
+  "faxPrintElsewhereNone": "कोई और प्रिंटर तैयार नहीं है।",
   "faxPrintFailed": "{printer} पर प्रिंट नहीं हुआ।",
   "faxPrintPrinted": "{printer} पर प्रिंट हुआ।",
   "faxPrintPrinting": "{printer} पर प्रिंट हो रहा है।",

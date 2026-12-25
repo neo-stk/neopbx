@@ -768,6 +768,8 @@
   "faxPrint": "Tisknout",
   "faxPrintAgain": "Vytisknout znovu",
   "faxPrintCancelled": "Nevytištěno: tiskárna {printer} byla odebrána.",
+  "faxPrintElsewhere": "Vytisknout na jiné tiskárně",
+  "faxPrintElsewhereNone": "Žádná jiná tiskárna není připravena.",
   "faxPrintFailed": "Nevytištěno na {printer}.",
   "faxPrintPrinted": "Vytištěno na {printer}.",
   "faxPrintPrinting": "Tiskne se na {printer}.",

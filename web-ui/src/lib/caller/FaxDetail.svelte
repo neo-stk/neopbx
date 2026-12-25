@@ -18,6 +18,7 @@
 	import Btn from './Btn.svelte';
 	import DetailHead from './DetailHead.svelte';
 	import FaxPrint from '#lib/fax/FaxPrint.svelte';
+	import FaxPrinterSheet from './FaxPrinterSheet.svelte';
 	import FaxState from '#lib/fax/FaxState.svelte';
 	import { boxName, callerFax, nameOf } from './fax.svelte.ts';
 	import Sheet from './Sheet.svelte';
@@ -37,6 +38,8 @@
 	const uid = $props.id();
 	let moreOpen = $state(false);
 	let moreButton = $state<HTMLElement | null>(null);
+	let printerOpen = $state(false);
+	let printerButton = $state<HTMLElement | null>(null);
 	let forwardOpen = $state(false);
 	let forwardTo = $state('');
 	let forwarding = $state(false);
@@ -154,6 +157,10 @@
 			<Btn glyph="print" onclick={() => void act(() => callerFax.print(f))}
 				>{t(f.print ? 'fax.print.again' : 'fax.print.action')}</Btn
 			>
+		{:else if f.print?.elsewhere}
+			<Btn glyph="print" haspopup bind:element={printerButton} onclick={() => (printerOpen = true)}
+				>{t('fax.print.elsewhere')}</Btn
+			>
 		{/if}
 		<span class="apart">
 			<Btn
@@ -182,6 +189,10 @@
 					>{t('caller.fax.download_pdf')}</MenuItem
 				>
 			{/if}
+			{#if callerFax.allows(f, 'print_elsewhere') && !f.print?.elsewhere}
+				<MenuItem haspopup="dialog" onselect={() => (printerOpen = true)}>{t('fax.print.elsewhere')}</MenuItem
+				>
+			{/if}
 			<!-- Signed in as someone else the box's allowed says no forward; the item stays and its sheet says why -->
 			{#if callerFax.allows(f, 'forward') || (session.impersonation && f.has_document && callerFax.forward !== 'off')}
 				<MenuItem haspopup="dialog" onselect={() => (forwardOpen = true)}>{t('caller.fax.forward')}</MenuItem>
@@ -207,6 +218,10 @@
 
 	{#if children}<div class="pages">{@render children()}</div>{/if}
 </section>
+
+{#if printerOpen}
+	<FaxPrinterSheet fax={f} anchor={printerButton ?? moreButton} onclose={() => (printerOpen = false)} />
+{/if}
 
 <Sheet
 	open={forwardOpen}

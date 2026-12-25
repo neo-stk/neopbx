@@ -63,7 +63,7 @@ but cannot give a limited token that permission.
 
 Every box answer (`GET /api/fax/boxes`, `GET/POST/PATCH /api/fax/boxes/{id}`) carries `allowed`: what
 the request may do with that box and its faxes (`read`, `send`, `retry`, `cancel`, `delete`,
-`unread`, `forward`, `print`, `edit`). Each value comes from the one function the route itself runs before it
+`unread`, `forward`, `print`, `pick_printer`, `edit`). Each value comes from the one function the route itself runs before it
 acts (`console/routes/fax/allowed.go`), so a page that offers what `allowed` says is not refused;
 `console/fax_allowed_routes_test.go` tries every action against its route for each role and box in
 two departments and compares. It is only on boxes the request sees. `send` follows the sendable list:
@@ -1096,8 +1096,8 @@ somebody deleted from the queue; where it cannot, and where the program ended in
 `unsure`.
 
 A computer that has not reported for three minutes counts as off (`computer_off`), a printer it no longer has as
-`missing`. After a day (`computer_gone`) Admin home links the fax, and whoever may edit its box chooses **Print on
-another printer** there (`printer_id` of `POST /api/faxes/{id}/print`): the old print ends as `unsure`, and the
+`missing`. After a day (`computer_gone`) Admin home links the fax, and whoever reads it chooses **Print on
+another printer** ([Print by hand](#print-by-hand)): the old print ends as `unsure`, and the
 computer drops it when it comes back. While another printer has the fax and its computer is not gone, that is
 refused (409 `fax_still_printing`). Without that the fax waits for the two weeks every print has.
 
@@ -1180,12 +1180,19 @@ cancelled there, as soon as the printer can be reached again.
 
 `POST /api/faxes/{id}/print` prints a fax, received or sent, on its box's printer, for whoever may read the
 fax. One that waits or is being printed is not printed twice. The console, the web caller and the apps offer
-it on an open fax whose box has a printer (`allowed.print`). `printer_id` names another printer, for whoever
-may edit the box.
+it on an open fax whose box has a printer (`allowed.print`). A limited API token prints only with `fax.send`,
+as it sends. Each person prints 20 faxes in five minutes (429 `fax_print_rate_limited`), so nobody empties a
+printer's paper; what boxes print by themselves does not count.
+
+`printer_id` prints it on another printer the box may use, also for whoever reads the fax without `fax.edit`,
+since nobody else reads a person's own box. `GET /api/faxes/{id}/printers` lists those that can take it now, by
+name only. A printer of another company is not in the list and answers as one that does not exist (404
+`fax_printer_not_found`). **Print on another printer** is offered where the box may use more than one
+(`allowed.pick_printer`), and says to look at the old printer first when the fax may have come out there.
 
 The audit log has `fax_printer.created`, `fax_printer.updated`, `fax_printer.trusted`,
 `fax_printer.tested`, `fax_printer.deleted`, `fax_printer.computer_offered`, `fax_printer.computer_removed` and
-`fax.print_requested` for people, and `fax.printed`, `fax.print_failed`, `fax_box.printer_cleared` and
+`fax.print_requested` for people (also for a waiting print that somebody moves, with `printer_before`), and `fax.printed`, `fax.print_failed`, `fax_box.printer_cleared` and
 `fax_printer.computer_left` for the server. A fax printed through a computer names the computer and the account.
 
 ## Mail
@@ -1411,7 +1418,8 @@ folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address w
 | `GET/POST /api/fax/printers`, `GET/PATCH/DELETE /api/fax/printers/{id}` | The printers ([Printing](#printing)) |
 | `GET /api/fax/printers/found`, `POST /api/fax/printers/{id}/test`, `/trust` | Look for printers in the network; print a test page; trust a new certificate |
 | `PUT/DELETE /api/fax/computers/{computer}`, `GET /api/fax/computers/{computer}/jobs/{job}/document` | For the desktop app: offer a computer's printers, get the faxes to print, take the printers back ([Through a computer](#through-a-computer)) |
-| `POST /api/faxes/{id}/print` | Print a fax on its box's printer |
+| `POST /api/faxes/{id}/print` | Print a fax on its box's printer, or on another one |
+| `GET /api/faxes/{id}/printers` | The other printers it can be printed on |
 | `GET /api/fax/limits` | What uploads may be: size, pages, types, whether PDFs are read, the cover placeholders |
 | `GET /api/fax/detection`, `PUT/DELETE /api/fax/detection/{did}` | Fax detection of DIDs; `PUT` without a box picks it |
 | `GET/PUT/DELETE /api/users/{id}/fax` | Fax detection on all of a person's own numbers at once |

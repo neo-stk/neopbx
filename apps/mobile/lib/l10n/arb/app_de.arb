@@ -768,6 +768,8 @@
   "faxPrint": "Drucken",
   "faxPrintAgain": "Noch einmal drucken",
   "faxPrintCancelled": "Nicht gedruckt: {printer} wurde entfernt.",
+  "faxPrintElsewhere": "Auf anderem Drucker drucken",
+  "faxPrintElsewhereNone": "Kein anderer Drucker ist bereit.",
   "faxPrintFailed": "Nicht gedruckt auf {printer}.",
   "faxPrintPrinted": "Gedruckt auf {printer}.",
   "faxPrintPrinting": "Druckt auf {printer}.",

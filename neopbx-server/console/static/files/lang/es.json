@@ -622,6 +622,7 @@
     "fax_pages_yours": "Tus otras páginas todavía se están dibujando. Inténtalo de nuevo en un momento.",
     "fax_pdf_unsupported": "Este servidor no puede leer archivos PDF. Envía una imagen o pide a un administrador que instale poppler-utils.",
     "fax_person_no_extension": "Esta persona no tiene extensión, así que ningún número lleva a ella.",
+    "fax_print_rate_limited": "Imprimiste muchos faxes en poco tiempo. Espera unos minutos y vuelve a intentarlo.",
     "fax_printer_address_invalid": "Una impresora no puede tener esta dirección.",
     "fax_printer_format": "La impresora no acepta PDF ni ráster PWG o Apple.",
     "fax_printer_in_use": "Buzones de fax de otros departamentos imprimen en esta impresora. Asígnales antes otra.",

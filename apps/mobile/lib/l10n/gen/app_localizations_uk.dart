@@ -2621,6 +2621,12 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'Друкувати на іншому принтері';
+
+  @override
+  String get faxPrintElsewhereNone => 'Немає іншого готового принтера.';
+
+  @override
   String faxPrintFailed(String printer) {
     return 'Не надруковано на $printer.';
   }

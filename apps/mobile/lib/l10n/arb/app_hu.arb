@@ -768,6 +768,8 @@
   "faxPrint": "Nyomtatás",
   "faxPrintAgain": "Nyomtatás újra",
   "faxPrintCancelled": "Nem lett kinyomtatva: {printer} el lett távolítva.",
+  "faxPrintElsewhere": "Nyomtatás másik nyomtatón",
+  "faxPrintElsewhereNone": "Nincs másik kész nyomtató.",
   "faxPrintFailed": "Nem lett kinyomtatva itt: {printer}.",
   "faxPrintPrinted": "Kinyomtatva itt: {printer}.",
   "faxPrintPrinting": "Nyomtatás itt: {printer}.",

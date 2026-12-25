@@ -4747,6 +4747,18 @@ abstract class AppLocalizations {
   /// **'Not printed: {printer} was removed.'**
   String faxPrintCancelled(String printer);
 
+  /// Product key fax.print.elsewhere
+  ///
+  /// In en, this message translates to:
+  /// **'Print on another printer'**
+  String get faxPrintElsewhere;
+
+  /// Product key fax.print.elsewhere_none
+  ///
+  /// In en, this message translates to:
+  /// **'No other printer is ready.'**
+  String get faxPrintElsewhereNone;
+
   /// Product key fax.print.state.failed
   ///
   /// In en, this message translates to:

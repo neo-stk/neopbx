@@ -622,6 +622,7 @@
     "fax_pages_yours": "Halaman Anda yang lain masih digambar. Coba lagi sebentar lagi.",
     "fax_pdf_unsupported": "Server ini tidak dapat membaca file PDF. Kirim gambar atau minta administrator memasang poppler-utils.",
     "fax_person_no_extension": "Orang ini tidak punya ekstensi, jadi tidak ada nomor yang menuju kepadanya.",
+    "fax_print_rate_limited": "Anda mencetak banyak faks dalam waktu singkat. Tunggu beberapa menit lalu coba lagi.",
     "fax_printer_address_invalid": "Printer tidak mungkin memiliki alamat ini.",
     "fax_printer_format": "Printer tidak menerima PDF maupun raster PWG atau Apple.",
     "fax_printer_in_use": "Kotak faks departemen lain mencetak di printer ini. Beri mereka printer lain dahulu.",

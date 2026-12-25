@@ -2601,6 +2601,12 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'الطباعة على طابعة أخرى';
+
+  @override
+  String get faxPrintElsewhereNone => 'لا توجد طابعة أخرى جاهزة.';
+
+  @override
   String faxPrintFailed(String printer) {
     return 'لم يُطبع على $printer.';
   }

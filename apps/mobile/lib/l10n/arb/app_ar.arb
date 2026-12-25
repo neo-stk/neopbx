@@ -768,6 +768,8 @@
   "faxPrint": "طباعة",
   "faxPrintAgain": "الطباعة مرة أخرى",
   "faxPrintCancelled": "لم يُطبع: أُزيلت {printer}.",
+  "faxPrintElsewhere": "الطباعة على طابعة أخرى",
+  "faxPrintElsewhereNone": "لا توجد طابعة أخرى جاهزة.",
   "faxPrintFailed": "لم يُطبع على {printer}.",
   "faxPrintPrinted": "طُبع على {printer}.",
   "faxPrintPrinting": "تجري الطباعة على {printer}.",

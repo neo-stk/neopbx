@@ -768,6 +768,8 @@
   "faxPrint": "พิมพ์",
   "faxPrintAgain": "พิมพ์อีกครั้ง",
   "faxPrintCancelled": "ไม่ได้พิมพ์: {printer} ถูกลบออกแล้ว",
+  "faxPrintElsewhere": "พิมพ์ที่เครื่องพิมพ์อื่น",
+  "faxPrintElsewhereNone": "ไม่มีเครื่องพิมพ์อื่นที่พร้อมใช้งาน",
   "faxPrintFailed": "ไม่ได้พิมพ์ที่ {printer}",
   "faxPrintPrinted": "พิมพ์ที่ {printer} แล้ว",
   "faxPrintPrinting": "กำลังพิมพ์ที่ {printer}",

@@ -9,6 +9,9 @@
 - When the server cannot reach the printer, as from a data centre, a computer with the desktop app prints for it: turn on
   **Print received faxes on this computer's printers** in the app's settings under Fax. While that computer is off,
   the faxes wait, and after a day you can print them on another printer (#3036).
+- **Print on another printer** on a fax, in the console, the web caller and the apps, for everyone who reads the fax, also
+  in their own fax box. It shows when the fax box may use more than one printer. On the command line:
+  `neopbx fax printers` and `neopbx fax print --printer` (#3049).
 
 ### Fixed
 - Windows Firewall no longer asks for permission in the middle of the first call, in both desktop apps (#3111).

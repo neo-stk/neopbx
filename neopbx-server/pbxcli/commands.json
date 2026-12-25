@@ -20787,7 +20787,7 @@
     {
       "name": "fax print",
       "summary": "Print a fax on its box's printer, or on another one.",
-      "description": "One that waits for the printer or is being printed is not printed twice. With --printer a fax that waits moves there, and one on a computer that has been off for more than a day is printed there again; look first whether it came out.",
+      "description": "One that waits for the printer or is being printed is not printed twice. With --printer a fax that waits moves there, and one on a computer that has been off for more than a day is printed there again; look first whether it came out. A token needs fax.send. You print at most 20 faxes in five minutes.",
       "route": "POST /api/faxes/{id}/print",
       "args": [
         {
@@ -20800,13 +20800,31 @@
           "name": "printer",
           "in": "body",
           "type": "string",
-          "help": "another printer's id, from neopbx fax printer-list",
+          "help": "another printer's id, from neopbx fax printers",
           "field": "printer_id"
         }
       ],
       "examples": [
         "neopbx fax print 17",
         "neopbx fax print 17 --printer 2"
+      ]
+    },
+    {
+      "name": "fax printers",
+      "summary": "List the printers a fax can go to instead of its box's.",
+      "route": "GET /api/faxes/{id}/printers",
+      "args": [
+        {
+          "name": "id",
+          "help": "the fax's id, from neopbx fax list"
+        }
+      ],
+      "columns": [
+        "id",
+        "name"
+      ],
+      "examples": [
+        "neopbx fax printers 17"
       ]
     },
     {

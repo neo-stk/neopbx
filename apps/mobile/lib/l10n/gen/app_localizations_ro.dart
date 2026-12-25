@@ -2626,6 +2626,12 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'Tipărește la altă imprimantă';
+
+  @override
+  String get faxPrintElsewhereNone => 'Nicio altă imprimantă nu este pregătită.';
+
+  @override
   String faxPrintFailed(String printer) {
     return 'Netipărit la $printer.';
   }

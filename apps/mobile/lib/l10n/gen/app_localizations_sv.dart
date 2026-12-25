@@ -2622,6 +2622,12 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => 'Skriv ut på en annan skrivare';
+
+  @override
+  String get faxPrintElsewhereNone => 'Ingen annan skrivare är redo.';
+
+  @override
   String faxPrintFailed(String printer) {
     return 'Inte utskrivet på $printer.';
   }

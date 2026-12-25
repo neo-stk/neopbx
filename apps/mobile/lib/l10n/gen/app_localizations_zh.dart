@@ -2576,6 +2576,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get faxPrintElsewhere => '用其他打印机打印';
+
+  @override
+  String get faxPrintElsewhereNone => '没有其他可用的打印机。';
+
+  @override
   String faxPrintFailed(String printer) {
     return '未在 $printer 上打印。';
   }
@@ -7340,6 +7346,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String faxPrintCancelled(String printer) {
     return '未列印：$printer 已被移除。';
   }
+
+  @override
+  String get faxPrintElsewhere => '用其他印表機列印';
+
+  @override
+  String get faxPrintElsewhereNone => '沒有其他可用的印表機。';
 
   @override
   String faxPrintFailed(String printer) {
