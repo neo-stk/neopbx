@@ -157,6 +157,7 @@ func (s *Service) adoptOrphans(ctx context.Context) bool {
 		} else if gone {
 			s.log.Warn("removed the audio of a recording that was deleted before", "recording", id)
 			s.dropTracks(ctx, s.recordings(), tracks)
+			s.dropSpan(ctx, id)
 			continue
 		}
 		if never, err := s.neverRan(ctx, id); err != nil {

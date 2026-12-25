@@ -150,9 +150,10 @@ type Service struct {
 	lost      []LostMessage // not in the event log yet (tellLost)
 	// early are the tracks that finished before their span was known, over the
 	// spans that are done, each since when.
-	early, over map[string]time.Time
-	status      StorageStatus
-	alerted     time.Time
+	early   map[string]trackDone
+	over    map[string]time.Time
+	status  StorageStatus
+	alerted time.Time
 
 	transcriber atomic.Pointer[transcriberBox]
 	rooms       atomic.Pointer[func()]
@@ -267,6 +268,9 @@ type ended struct {
 	// out for the keys pressed since (filetime.go).
 	Began time.Time     `json:",omitzero"`
 	Lost  time.Duration `json:",omitempty"`
+	// Over is when Asterisk ended the last track, zero until it is known. Only
+	// Asterisk keeps it, for the next server (keepOver).
+	Over time.Time `json:",omitzero"`
 	// NoTranscript: neverTranscribed of the call by now, or of one that was
 	// in the room.
 	NoTranscript bool
@@ -275,8 +279,9 @@ type ended struct {
 	// Empty: the span ended before Asterisk began to record it (heldNothing).
 	// Nothing stays of it, neither its row nor what Asterisk wrote after all.
 	Empty bool
-	// saved: the row has the end already (writeRows, saveEnd).
-	saved bool
+	// saved: the row has the end already (writeRows, saveEnd). left: it is what a
+	// former server kept (parseSpan).
+	saved, left bool
 }
 
 // heldNothing reports whether a span ended before Asterisk began to record it,
@@ -343,7 +348,7 @@ func New(o Options) (*Service, error) {
 		o.QueuesOf = QueuesInJournal
 	}
 	s := &Service{o: o, queuesOf: o.QueuesOf, log: o.Logger.With("part", "recording"), wake: make(chan struct{}, 1),
-		pend: map[string]*pending{}, early: map[string]time.Time{}, over: map[string]time.Time{}}
+		pend: map[string]*pending{}, early: map[string]trackDone{}, over: map[string]time.Time{}}
 	if o.Secret != "" {
 		k, err := NewKey(o.Secret)
 		if err != nil {
@@ -626,9 +631,8 @@ func (s *Service) drain(ctx context.Context) {
 			s.handle(ctx, roomLimit{id, p.start.LimitMS})
 		}
 	}
-	for _, m := range []map[string]time.Time{s.early, s.over} {
-		maps.DeleteFunc(m, func(_ string, at time.Time) bool { return now.Sub(at) > time.Hour })
-	}
+	maps.DeleteFunc(s.early, func(_ string, d trackDone) bool { return now.Sub(d.Heard) > time.Hour })
+	maps.DeleteFunc(s.over, func(_ string, at time.Time) bool { return now.Sub(at) > time.Hour })
 	if all {
 		s.seeRooms(ctx, at)
 	}
@@ -746,25 +750,34 @@ func (s *Service) handle(ctx context.Context, m any) {
 			// Its start may still wait in the queue. The end of a recording is
 			// told more than once
 			if _, over := s.over[id]; !over {
-				s.early[m.Name] = s.o.Now()
+				if had, ok := s.early[m.Name]; !ok || had.At.IsZero() {
+					s.early[m.Name] = m
+				}
 			}
 			return
 		}
-		p.done[m.Name] = true
-		if !m.At.IsZero() {
-			p.overAt, p.overSaid = m.At, true
-		} else if !p.overSaid && p.overAt.IsZero() {
-			p.overAt = m.Heard
-		}
+		p.trackOver(m)
 		s.maybeFinish(ctx, id, p)
 	}
 }
 
 // takeEarly counts the end of a track that was told before its span.
 func (s *Service) takeEarly(p *pending, track string) {
-	if _, ok := s.early[track]; ok {
+	if d, ok := s.early[track]; ok {
 		delete(s.early, track)
-		p.done[track] = true
+		p.trackOver(d)
+	}
+}
+
+// trackOver notes the end of a track.
+func (p *pending) trackOver(d trackDone) {
+	p.done[d.Name] = true
+	if !d.At.IsZero() {
+		if !p.overSaid || d.At.After(p.overAt) {
+			p.overAt, p.overSaid = d.At, true
+		}
+	} else if !p.overSaid && p.overAt.IsZero() {
+		p.overAt = d.Heard
 	}
 }
 
@@ -784,7 +797,8 @@ func (s *Service) pendingFor(id string) *pending {
 }
 
 // endRow writes the end of a span into its row unless it is there. Then
-// Asterisk need not keep it any more.
+// Asterisk need not keep it any more, unless the file is measured before it is
+// cut: the row does not say by what (keepOver).
 func (s *Service) endRow(ctx context.Context, id string, p *pending) {
 	if p.noRow || p.asked {
 		return // lateRow does, or checked
@@ -796,8 +810,53 @@ func (s *Service) endRow(ctx context.Context, id string, p *pending) {
 		}
 		p.noEnd = false
 	}
-	if !p.end.Empty { // else the next server has to know it until the audio is gone
+	if !p.end.Empty && !p.end.measured() { // else the next server has to know it until the audio is gone
 		s.dropSpan(ctx, id)
+	}
+}
+
+// measured reports whether the file is compared with the time Asterisk
+// recorded before it is cut.
+func (e *ended) measured() bool { return e.LimitMS > 0 && !e.Began.IsZero() }
+
+// leftCut is where the file of a recording ends that a former server ended.
+func (s *Service) leftCut(e *ended) fileCut {
+	over := e.Over
+	if over.IsZero() {
+		// It ended since this server listens
+		for _, t := range e.Tracks {
+			at := s.early[t.Name].At
+			if at.IsZero() {
+				return e.cutAt(time.Time{})
+			}
+			if at.After(over) {
+				over = at
+			}
+		}
+	}
+	return e.cutAt(over)
+}
+
+// keepOver keeps in Asterisk when it ended a recording whose file is cut: a
+// server that stops before it made the file leaves that to the next one, which
+// compares the file with it too (#3027).
+func (s *Service) keepOver(ctx context.Context, p *pending) {
+	if p.start == nil || !p.end.measured() || p.overAt.IsZero() || p.end.Over.Equal(p.overAt) {
+		return
+	}
+	p.end.Over = p.overAt
+	g, ok := s.recordings().(globals)
+	if !ok {
+		return
+	}
+	b, err := json.Marshal(spanWord{Start: *p.start, End: p.end})
+	if err == nil {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		err = g.SetGlobalVariable(ctx, spanPrefix+p.end.ID, string(b))
+	}
+	if err != nil {
+		s.log.Warn("could not keep when Asterisk ended a recording", "recording", p.end.ID, "err", err)
 	}
 }
 
@@ -819,6 +878,7 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		return
 	}
 	if p.finished {
+		s.dropSpan(ctx, id)
 		s.done(id)
 		return
 	}
@@ -849,6 +909,11 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		s.done(id)
 		return
 	}
+	if p.end.left && !p.overSaid {
+		// This server heard only later that it is over
+		p.overAt = p.end.Over
+	}
+	s.keepOver(ctx, p)
 	if age := s.o.Now().Sub(p.endedAt); age <= 30*time.Second && !s.closed(ctx, p.end.Tracks, 500*time.Millisecond) ||
 		age <= closeGiveUp && p.over() && !s.closed(ctx, p.end.Tracks, 0) {
 		return // tried again
@@ -880,6 +945,9 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		s.log.Error("could not make the file of a recording", "recording", id, "err", err)
 		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), id)
 		s.notKept(p)
+	}
+	if p.end.measured() {
+		s.dropSpan(ctx, id)
 	}
 	s.CheckStorage(ctx)
 	p.answer(err)
@@ -941,7 +1009,9 @@ func (s *Service) lateRow(ctx context.Context, p *pending) error {
 	}
 	if p.noRow = err != nil; !p.noRow {
 		p.noEnd = false
-		s.dropSpan(ctx, p.start.ID)
+		if !p.end.measured() {
+			s.dropSpan(ctx, p.start.ID)
+		}
 	}
 	return err
 }
@@ -1057,6 +1127,11 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 		// The entry of a conference says where its file was cut
 		q += `, cut_from = CASE WHEN cut_reason LIKE ? OR cut_reason = ? THEN ? ELSE cut_from END`
 		args = append(args, CutNoticeMissed+"%", CutHalted, store.TimeValue(cut.Began.Add(time.Duration(limitMS)*time.Millisecond)))
+	}
+	if cut.Unseen && duration >= cut.LimitMS {
+		// Until when the room went on nobody saw
+		q += `, cut_reason = ` + endsFor + `, cut_from = ?`
+		args = append(args, CutLeftOut, CutNoticeMissed+andLeftOut, CutNoticeMissed, store.TimeValue(start.Add(time.Duration(cut.LimitMS)*time.Millisecond)))
 	}
 	if !end.IsZero() {
 		q += `, ended_at = COALESCE(ended_at, ?)`
@@ -1211,6 +1286,21 @@ func (s *Service) recover(ctx context.Context) bool {
 		for _, t := range l.tracks {
 			tracks = append(tracks, trackInfo{Name: t})
 		}
+		var cut fileCut
+		if l.state == StateProcessing && l.limit > 0 {
+			// The row does not say when Asterisk began and ended it
+			w, err := s.leftSpan(ctx, l.id)
+			if err != nil {
+				done = false
+				continue
+			}
+			if w != nil && w.End != nil {
+				cut = s.leftCut(w.End)
+				if len(w.End.Tracks) > 0 {
+					tracks = w.End.Tracks
+				}
+			}
+		}
 		if l.state == StateRecording {
 			// Asterisk may know more than a row nobody ended
 			w, err := s.leftSpan(ctx, l.id)
@@ -1233,6 +1323,7 @@ func (s *Service) recover(ctx context.Context) bool {
 						continue
 					}
 					l.state, l.limit = StateProcessing, w.End.LimitMS
+					cut = s.leftCut(w.End)
 					if len(w.End.Tracks) > 0 {
 						tracks = w.End.Tracks
 					}
@@ -1248,13 +1339,16 @@ func (s *Service) recover(ctx context.Context) bool {
 				}
 			}
 		}
+		cut.LimitMS = l.limit
+		// Nobody ended it: the limit is a room's (watchHold)
+		cut.Unseen = l.state == StateRecording && l.limit > 0
 		// A span that ended while the call went on keeps its cut
 		var keep *time.Time
 		if l.keep.IsZero() {
 			until := s.keepUntil(started{Reason: l.reason, At: l.at, RetentionDays: l.retention})
 			keep = &until
 		}
-		err := s.makeFile(ctx, l.id, tracks, keep, l.at, time.Time{}, fileCut{LimitMS: l.limit}, false)
+		err := s.makeFile(ctx, l.id, tracks, keep, l.at, time.Time{}, cut, false)
 		if errors.Is(err, asterisk.ErrUnavailable) {
 			// Asterisk is not reachable yet: try again later.
 			done = false
@@ -1263,13 +1357,7 @@ func (s *Service) recover(ctx context.Context) bool {
 		if err != nil {
 			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
 			lost(l)
-		} else if l.state == StateRecording && l.limit > 0 && s.lasts(ctx, l.id, l.limit) {
-			// Nobody ended it: the limit is a room's (watchHold). Until when
-			// the room went on nobody saw
-			if _, err := s.o.Store.Exec(ctx, `UPDATE recordings SET cut_reason = `+endsFor+`, cut_from = ? WHERE id = ?`, CutLeftOut, CutNoticeMissed+andLeftOut, CutNoticeMissed,
-				store.TimeValue(l.at.Add(time.Duration(l.limit)*time.Millisecond)), l.id); err != nil {
-				s.log.Error("could not save where a room's recording was cut", "recording", l.id, "err", err)
-			}
+		} else if cut.Unseen && s.lasts(ctx, l.id, l.limit) {
 			s.writeNote(ctx, noteCut(l.id, l.dept.String, l.limit))
 		}
 		s.dropSpan(ctx, l.id)
