@@ -25,6 +25,9 @@ class TelecomCallAudioService implements CallAudioService {
   StreamController<double>? _levelController;
   StreamSubscription<Uint8List>? _pcmSub;
   Future<void> Function()? _stopMic;
+
+  // Counts every start and stop, so a microphone that opens after it was stopped is closed.
+  int _micRun = 0;
   bool _disposed = false;
 
   static Future<({Stream<Uint8List> stream, Future<void> Function() stop})> _defaultOpenMicStream() async {
@@ -113,9 +116,10 @@ class TelecomCallAudioService implements CallAudioService {
 
   Future<void> _startMicStream() async {
     if (_disposed) return;
+    final run = ++_micRun;
     try {
       final opened = await _openMicStream();
-      if (_disposed || _levelController == null || _levelController!.isClosed) {
+      if (run != _micRun || _levelController == null || _levelController!.isClosed) {
         await opened.stop();
         return;
       }
@@ -139,10 +143,12 @@ class TelecomCallAudioService implements CallAudioService {
   }
 
   Future<void> _stopMicStream() async {
-    await _pcmSub?.cancel();
-    _pcmSub = null;
+    _micRun++;
+    final cancelled = _pcmSub?.cancel();
     final stop = _stopMic;
+    _pcmSub = null;
     _stopMic = null;
+    await cancelled;
     if (stop != null) {
       await stop();
     }
