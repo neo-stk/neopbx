@@ -1,0 +1,79 @@
+{
+ "id": "bridges/outside-calls",
+ "request": {
+  "method": "PATCH",
+  "path": "/api/bridges/{bridge}",
+  "body": {
+   "outside_calls": true,
+   "outside_daily_minutes": 60
+  },
+  "notes": [
+   "header Authorization: Bearer {secret:bridge_token}",
+   "no cookies"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "call_limit": 2,
+      "codecs": [
+       "opus",
+       "g722",
+       "alaw",
+       "ulaw"
+      ],
+      "created_at": "<time>",
+      "department_id": null,
+      "enabled": false,
+      "exposed": "200-209",
+      "has_password": true,
+      "host": "",
+      "id": "{bridge}",
+      "inbound": true,
+      "max_hops": 0,
+      "mode": "accept",
+      "name": "Leipzig office",
+      "outbound": true,
+      "outside_call_limit": 3,
+      "outside_calls": true,
+      "outside_daily_minutes": 60,
+      "peer_name": "",
+      "peer_server_id": "",
+      "port": 0,
+      "prefix": "66",
+      "send_prepend": "0",
+      "share_presence": true,
+      "srtp": "off",
+      "transport": "udp",
+      "updated_at": "<time>",
+      "username": "trk-b3"
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}
