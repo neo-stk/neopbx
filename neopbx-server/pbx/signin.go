@@ -91,10 +91,15 @@ func (s *Service) RecordersKeepTime() bool {
 // docker/asterisk/rtp-timeout-any-stream.patch).
 const LevelAnyStream = 13
 
+// LevelLocation is the first level of NeoPBX's Asterisk build that can send a
+// location with a call (#2696, res_pjsip_geolocation). With an older one an
+// emergency call goes out without it.
+const LevelLocation = 14
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
-const ExpectedAsteriskLevel = LevelAnyStream
+const ExpectedAsteriskLevel = LevelLocation
 
 // AsteriskBuild is which build of Asterisk the server talks to, from the
 // build user NeoPBX's build sets: "neopbx level <level> <recipe ref>".

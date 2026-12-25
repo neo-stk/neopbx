@@ -43,6 +43,7 @@ apt-get install -y -qq --no-install-recommends \
 	libvorbis-dev \
 	libwebp-dev \
 	libxml2-dev \
+	libxslt1-dev \
 	libzstd-dev \
 	patch \
 	patchelf \
