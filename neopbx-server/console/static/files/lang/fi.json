@@ -1541,6 +1541,7 @@
       "open": "Avaa NeoPBX selaimessa:",
       "password_ask": "Sen tilin käyttäjänimi, joka saa uuden salasanan. Sen istunnot päättyvät.",
       "password_done": "Käyttäjän {user} uusi salasana:\n\n    {password}\n\nKirjaudu sillä ja vaihda se heti. Se näytetään vain tässä.",
+      "password_here_ask": "{user} kirjautuu palveluntarjoajan tai hakemiston kautta. Kirjautuuko tämä omistaja tästä lähtien salasanalla täällä? Myös pääsyavaimet, API-tunnukset ja sovellusten kirjautumiset päättyvät.",
       "password_title": "Uusi salasana",
       "press_enter": "Paina Enter avataksesi valikon.",
       "restart_ask": "Käynnistetäänkö uudelleen nyt? Käynnissä olevat puhelut päättyvät.",

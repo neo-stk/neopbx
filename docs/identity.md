@@ -24,8 +24,8 @@ An account has an identity source (`accounts.identity_source`):
 | `oidc` | a button for its provider (`identity_provider_id`) | the provider's `sub` | no |
 
 A local account never signs in with a directory password, even when the directory has an entry
-of the same name. A directory or provider account has no password link, no password change and
-no `reset-password`.
+of the same name. A directory or provider account has no password link and no password change, and
+`reset-password` refuses it, except for an owner with `--sign-in-here` ([below](#an-owner-who-cannot-sign-in-there)).
 
 When a person comes back from the directory or a provider, `identity.Account` decides:
 
@@ -254,6 +254,32 @@ system role follows the rules of the sign-in settings (below). One active owner 
 password here (`last_local_owner`; one who has none yet does not count), so that a provider or a directory that is down or set up wrongly
 never locks everybody out.
 
+### An owner who cannot sign in there
+
+When the provider or the directory no longer lets an owner in, root on the server does:
+
+```sh
+sudo neopbx local reset-password USERNAME --sign-in-here                                           # native
+docker exec -it -u neopbx neopbx-server neopbx-server reset-password USERNAME --sign-in-here       # Docker
+```
+
+The account signs in with a password here from then on, and the command prints a new one
+(`identity.SignInHere`). Without the option the command changes nothing and names it.
+
+- Its sessions, app sign-ins, passkeys, API tokens, open links and app invitations end, and what the
+  provider's check had set is cleared. Nothing the provider had stopped works again.
+- The role and the extension with its phones and PINs stay. An authenticator app stays the second factor;
+  `--remove-second-factor` turns it off too. A second factor that was a passkey is off, with its recovery
+  codes, as the passkeys are gone; the command says so.
+- On the VM image, **New password for an account** on the VM's screen asks whether to do this.
+- A disabled account stays disabled; another owner enables it.
+- A later sign-in at the provider or the directory does not link the account again. An owner can, with
+  **Change sign-in method…**, while another owner has a password here.
+- Only for owners. For everybody else an owner changes the sign-in method in the console.
+- The audit log has `account.identity_unlinked` and `account.password_reset_locally`, both with `via` `local`.
+
+No API route does this.
+
 ## Roles from groups
 
 Each provider and the directory have a default department, a default department role and a
@@ -435,9 +461,8 @@ sign-in), the owner's sign-ins, passkeys and tokens go on, the audit entry has `
 server's log warns. As soon as another owner can sign in, the provider's word counts for the first one too.
 The server knows only that the other owner has a password, or a provider that is on, not that they
 still know it or that the provider lets them in. A sign-in age, when one is set, counts for the last owner as
-for everybody. Should no owner get in, root on the server gives an owner who has a password here a new one with
-`neopbx-server reset-password USERNAME` ([install.md](install.md)). It refuses an account that signs in
-through a provider or the directory, so keep one owner with a password here.
+for everybody. Should no owner get in, root on the server lets one back in
+([above](#an-owner-who-cannot-sign-in-there)).
 
 The tokens go when the setting is switched
 off, when the issuer, the client ID or the token address changes, and with everything else that ends

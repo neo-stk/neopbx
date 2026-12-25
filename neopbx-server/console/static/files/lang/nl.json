@@ -1541,6 +1541,7 @@
       "open": "Open NeoPBX in een browser:",
       "password_ask": "Gebruikersnaam van het account dat een nieuw wachtwoord krijgt. Zijn sessies eindigen.",
       "password_done": "Het nieuwe wachtwoord van {user}:\n\n    {password}\n\nMeld je ermee aan en wijzig het meteen. Het wordt alleen hier getoond.",
+      "password_here_ask": "{user} meldt zich aan via een provider of de directory. Moet deze eigenaar zich vanaf nu hier met een wachtwoord aanmelden? Passkeys, API-tokens en aanmeldingen in apps eindigen ook.",
       "password_title": "Nieuw wachtwoord",
       "press_enter": "Druk op Enter voor het menu.",
       "restart_ask": "Nu herstarten? Lopende gesprekken eindigen.",

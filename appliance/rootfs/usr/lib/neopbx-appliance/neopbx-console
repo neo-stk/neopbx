@@ -112,9 +112,15 @@ timezone_menu() {
 }
 
 password_menu() {
-	local user pw
+	local user pw status=0
 	user=$(box inputbox "$TITLE: $(t password_title "New password")" "$(t password_ask "User name of the account that gets a new password. Its sessions end.")" 10 70 owner 3>&1 1>&2 2>&3) || return
-	if pw=$("$AGENT" new-password "$user" 2>&1); then
+	pw=$("$AGENT" new-password "$user" 2>&1) || status=$?
+	if [ "$status" -eq 4 ]; then
+		box yesno "$TITLE" "$(t password_here_ask "{user} signs in through a provider or the directory. Let this owner sign in with a password here from now on? Passkeys, API tokens and app sign-ins end too." user="$user")" 11 70 || return
+		status=0
+		pw=$("$AGENT" new-password "$user" --sign-in-here 2>&1) || status=$?
+	fi
+	if [ "$status" -eq 0 ]; then
 		message "$(t password_done "The new password of {user}:\n\n    {password}\n\nSign in with it and change it at once. It is shown only here." user="$user" password="$pw")"
 	else
 		message "$pw"

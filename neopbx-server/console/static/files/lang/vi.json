@@ -1541,6 +1541,7 @@
       "open": "Mở NeoPBX trong trình duyệt:",
       "password_ask": "Tên người dùng của tài khoản nhận mật khẩu mới. Các phiên của tài khoản sẽ kết thúc.",
       "password_done": "Mật khẩu mới của {user}:\n\n    {password}\n\nĐăng nhập bằng mật khẩu này và đổi ngay. Mật khẩu chỉ hiện ở đây.",
+      "password_here_ask": "{user} đăng nhập qua nhà cung cấp hoặc thư mục. Cho chủ sở hữu này đăng nhập bằng mật khẩu tại đây từ bây giờ? Khóa truy cập, token API và các lần đăng nhập trên ứng dụng cũng kết thúc.",
       "password_title": "Mật khẩu mới",
       "press_enter": "Nhấn Enter để mở menu.",
       "restart_ask": "Khởi động lại ngay? Các cuộc gọi đang diễn ra sẽ kết thúc.",

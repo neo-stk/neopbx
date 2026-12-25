@@ -1541,6 +1541,7 @@
       "open": "在浏览器中打开 NeoPBX：",
       "password_ask": "获得新密码的账户的用户名。它的会话会结束。",
       "password_done": "{user} 的新密码：\n\n    {password}\n\n请用它登录并立即修改。它只在这里显示。",
+      "password_here_ask": "{user} 通过提供商或目录登录。要让这位所有者从现在起在这里用密码登录吗？通行密钥、API 令牌和应用的登录也会结束。",
       "password_title": "新密码",
       "press_enter": "按 Enter 打开菜单。",
       "restart_ask": "现在重启？进行中的通话会结束。",
