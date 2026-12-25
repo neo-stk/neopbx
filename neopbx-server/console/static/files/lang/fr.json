@@ -10247,6 +10247,7 @@
     "allowed_countries_help": "Les appels vers l’étranger ne vont que vers ces pays. Votre propre pays est toujours autorisé.",
     "block_help": "0 bloque jusqu’à ce que quelqu’un supprime l’entrée.",
     "block_time": "Durée du blocage en minutes",
+    "blocked_phone_hint": "Un téléphone qui ne s’est pas enregistré depuis une adresse bloquée au cours du dernier jour ne peut pas appeler de là, pas même les numéros d’urgence. Retire l’entrée pour le laisser passer.",
     "calls_at_once_one": "{count} appel simultané",
     "calls_at_once_other": "{count} appels simultanés",
     "calls_no_limit": "Nombre d’appels illimité",

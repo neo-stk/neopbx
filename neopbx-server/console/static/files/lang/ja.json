@@ -10247,6 +10247,7 @@
     "allowed_countries_help": "国際通話はこれらの国にのみ発信されます。自国は常に許可されます。",
     "block_help": "0 にすると、誰かが項目を削除するまでブロックします。",
     "block_time": "ブロック時間 (分)",
+    "blocked_phone_hint": "ブロックされたアドレスから過去 1 日間に登録していない電話機は、そこから発信できません。緊急番号にもかけられません。通すには項目を削除してください。",
     "calls_at_once_one": "同時に {count} 通話",
     "calls_at_once_other": "同時に {count} 通話",
     "calls_no_limit": "通話数は無制限",

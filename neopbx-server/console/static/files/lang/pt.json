@@ -10247,6 +10247,7 @@
     "allowed_countries_help": "Chamadas para o exterior vão apenas para estes países. O seu próprio país é sempre permitido.",
     "block_help": "0 bloqueia até alguém remover a entrada.",
     "block_time": "Tempo de bloqueio em minutos",
+    "blocked_phone_hint": "Um telefone que não se registrou a partir de um endereço bloqueado no último dia não pode ligar de lá, nem mesmo para números de emergência. Remova a entrada para deixá-lo passar.",
     "calls_at_once_one": "{count} chamada simultânea",
     "calls_at_once_other": "{count} chamadas simultâneas",
     "calls_no_limit": "Chamadas sem limite",

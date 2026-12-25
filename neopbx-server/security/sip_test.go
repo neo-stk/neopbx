@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
 
@@ -115,4 +118,56 @@ func TestFailedRequestsOverUDPAreLoggedAndBlockNobody(t *testing.T) {
 	if n := len(unproven()); n != maxUnprovenEvents+1 {
 		t.Errorf("%d events after a while, want one more than %d", n, maxUnprovenEvents)
 	}
+}
+
+// A block after failed SIP requests holds for SIP, also in the lists of
+// Asterisk and the firewall and after a restart, and leaves the console
+// open. Failed sign-ins from there then block the console as well, until
+// the later of the two ends.
+func TestABlockAfterFailedSIPRequestsHoldsForSIPAlone(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		clk := newClock()
+		s := newService(t, db, clk, func(set *Settings) {
+			set.SIPUnknownUsers, set.SIPBlockSeconds, set.WebFailures, set.WebBlockSeconds = 2, 86400, 2, 3600
+		})
+		const addr = "203.0.113.70"
+		check := func(when string, s *Service, sip, console bool) {
+			t.Helper()
+			if got := s.Check(addr).Blocked(); got != sip {
+				t.Errorf("%s: SIP blocked %v, want %v", when, got, sip)
+			}
+			if got := s.CheckConsole(addr).Blocked(); got != console {
+				t.Errorf("%s: console blocked %v, want %v", when, got, console)
+			}
+		}
+		fail(s, SourceSIPUnknownUser, addr, 2)
+		check("after failed SIP requests", s, true, false)
+		if deny, _, _ := s.Matcher().acl(100, nil, nil); !slices.Contains(deny, addr+"/32") {
+			t.Errorf("Asterisk's list denies %v", deny)
+		}
+		again := New(Options{DB: db, Now: clk.Now})
+		if err := again.Load(ctx); err != nil {
+			t.Fatal(err)
+		}
+		check("after a restart", again, true, false)
+		if !fail(s, SourceWebSignIn, addr, 2) {
+			t.Error("failed sign-ins did not block an address blocked for SIP")
+		}
+		check("after failed sign-ins", s, true, true)
+		if err := again.Load(ctx); err != nil {
+			t.Fatal(err)
+		}
+		check("after failed sign-ins and a restart", again, true, true)
+		list, _, err := ListEntries(ctx, db, clk.Now(), Filter{Action: ActionBlock}, 10, 0)
+		if err != nil || len(list) != 1 || list[0].Source != SourceWebSignIn || list[0].ExpiresAt == nil || !list[0].ExpiresAt.Equal(clk.Now().Add(24*time.Hour)) {
+			t.Errorf("entries %+v %v, want one of failed sign-ins for a day", list, err)
+		}
+		// An admin's block holds for both, whatever else holds the address
+		both := NewMatcher([]Rule{{Action: ActionBlock, Prefix: netip.MustParsePrefix("203.0.113.0/24")},
+			{Action: ActionBlock, Prefix: netip.MustParsePrefix(addr + "/32"), Reach: ReachSIP}})
+		if !both.CheckConsole(netip.MustParseAddr(addr)).Blocked() {
+			t.Error("a block after failed SIP requests opened the console inside a blocked network")
+		}
+	})
 }

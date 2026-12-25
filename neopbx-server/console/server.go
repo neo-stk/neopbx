@@ -722,7 +722,7 @@ func (s *Server) Sockets() *ws.Registry { return s.sockets }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.sockets.Serves(r) {
 		r = kit.Begin(r, s.trust, s.deps.I18n)
-		if s.security != nil && s.security.Check(kit.ClientIP(r)).Blocked() {
+		if s.security != nil && s.security.CheckConsole(kit.ClientIP(r)).Blocked() {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte("Forbidden\n"))

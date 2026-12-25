@@ -6,9 +6,10 @@
 // describes it.
 //
 // The list is enforced in two places: the console's request pipeline
-// (Service.Middleware) for the console, the API, the web caller and
+// (Service.CheckConsole) for the console, the API, the web caller and
 // provisioning, and Asterisk's SIP ACL, which Part writes into
-// pjsip_acl.conf. The ACL stays in Asterisk when the server stops.
+// pjsip_acl.conf. The ACL stays in Asterisk when the server stops. Every
+// block holds for SIP; one after failed SIP requests for SIP alone (Reach).
 package security
 
 import (
@@ -238,14 +239,24 @@ func (s *Service) Settings() Settings { return *s.settings.Load() }
 // Matcher is the current list.
 func (s *Service) Matcher() *Matcher { return s.matcher.Load() }
 
-// Check says what the list does with a client address. Loopback
-// addresses are never blocked.
+// Check says what the list does with a client address on SIP, which every
+// block shuts off. Loopback addresses are never blocked.
 func (s *Service) Check(ip string) Verdict {
 	a, ok := ParseIP(ip)
 	if !ok || a.IsLoopback() || a.IsUnspecified() {
 		return Verdict{}
 	}
 	return s.matcher.Load().Check(a)
+}
+
+// CheckConsole is Check for the console, the API, the web caller and the
+// apps: a block after failed SIP requests does not hold there.
+func (s *Service) CheckConsole(ip string) Verdict {
+	a, ok := ParseIP(ip)
+	if !ok || a.IsLoopback() || a.IsUnspecified() {
+		return Verdict{}
+	}
+	return s.matcher.Load().CheckConsole(a)
 }
 
 // Changed says a change of the list was committed: the revision row is
@@ -393,7 +404,8 @@ func (s *Service) tick(ctx context.Context) {
 	s.prune()
 }
 
-// WouldBlock reports whether the list, changed by change, would block ip.
+// WouldBlock reports whether the list, changed by change, would block ip
+// from the console.
 // The console uses it so nobody shuts out their own address.
 func (s *Service) WouldBlock(ctx context.Context, ip string, change func([]Rule) []Rule) (bool, error) {
 	a, ok := ParseIP(ip)
@@ -407,7 +419,7 @@ func (s *Service) WouldBlock(ctx context.Context, ip string, change func([]Rule)
 			return false, err
 		}
 	}
-	return NewMatcher(change(rules)).Check(a).Blocked(), nil
+	return NewMatcher(change(rules)).CheckConsole(a).Blocked(), nil
 }
 
 // LocalUnblock is the escape on the server (neopbx-server security

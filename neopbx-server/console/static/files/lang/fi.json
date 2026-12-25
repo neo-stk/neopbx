@@ -10247,6 +10247,7 @@
     "allowed_countries_help": "Ulkomaanpuhelut menevät vain näihin maihin. Oma maasi on aina sallittu.",
     "block_help": "0 estää, kunnes joku poistaa merkinnän.",
     "block_time": "Eston kesto minuutteina",
+    "blocked_phone_hint": "Puhelin, joka ei ole rekisteröitynyt estetystä osoitteesta viimeisen vuorokauden aikana, ei voi soittaa sieltä, ei edes hätänumeroihin. Poista merkintä, niin se pääsee läpi.",
     "calls_at_once_one": "Puheluita kerralla: {count}",
     "calls_at_once_other": "Puheluita kerralla: {count}",
     "calls_no_limit": "Rajaton määrä puheluita",

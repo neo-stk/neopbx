@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"slices"
 	"time"
@@ -93,6 +94,9 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 		return false
 	}
 	v := s.matcher.Load().Check(a)
+	if at.Kind == SourceWebSignIn {
+		v = s.matcher.Load().CheckConsole(a)
+	}
 	if v.Action != "" {
 		// Allowed, or blocked already (a request Asterisk's ACL refused).
 		return false
@@ -160,6 +164,9 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		var err error
 		id, err = CreateEntry(ctx, tx, now, NewEntry{Action: ActionBlock, Address: text, Source: at.Kind, ExpiresAt: expires})
+		if errors.Is(err, ErrExists) {
+			id, err = widenEntry(ctx, tx, text, at.Kind, expires)
+		}
 		if err != nil {
 			return err
 		}
@@ -187,7 +194,7 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 		s.notices = s.notices[len(s.notices)-maxNotices:]
 	}
 	s.mu.Unlock()
-	s.block(ctx, Rule{Action: ActionBlock, Prefix: key, EntryID: idText(id)})
+	s.block(ctx, Rule{Action: ActionBlock, Prefix: key, Reach: reachOf(at.Kind), EntryID: idText(id)})
 	return true
 }
 

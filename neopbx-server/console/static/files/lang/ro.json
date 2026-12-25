@@ -10248,6 +10248,7 @@
     "allowed_countries_help": "Apelurile în străinătate merg doar către aceste țări. Țara ta este mereu permisă.",
     "block_help": "0 blochează până când cineva elimină intrarea.",
     "block_time": "Durata blocării în minute",
+    "blocked_phone_hint": "Un telefon care nu s-a înregistrat de la o adresă blocată în ultima zi nu poate suna de acolo, nici măcar la numerele de urgență. Elimină intrarea ca să îl lași să treacă.",
     "calls_at_once_one": "Apeluri simultane: {count}",
     "calls_at_once_other": "Apeluri simultane: {count}",
     "calls_no_limit": "Oricâte apeluri",

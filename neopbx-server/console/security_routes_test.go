@@ -2,9 +2,13 @@ package console
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
@@ -237,4 +241,55 @@ func TestManyAddressesGoAtOnceWithoutLockingTheAdminOut(t *testing.T) {
 			t.Errorf("%d audit entries, want 3", n)
 		}
 	})
+}
+
+// An address blocked after failed SIP requests keeps the console and the
+// web caller, whose calls reach Asterisk from the server itself.
+func TestABlockAfterFailedSIPRequestsLeavesTheWebCallerOpen(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, devices, _ := webCallerServer(t, db)
+		web := httptest.NewServer(s.srv)
+		t.Cleanup(web.Close)
+		owner := s.setup()
+		devices.Add(accountID(t, owner), "web1", "201", "Olivia", "pw-web1")
+		ctx := context.Background()
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			_, err := security.CreateEntry(ctx, tx, s.clock.Now(), security.NewEntry{Action: security.ActionBlock, Address: "192.0.2.10",
+				Source: security.SourceSIPPassword, ExpiresAt: s.clock.Now().Add(time.Hour)})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		s.srv.security.Changed(ctx)
+		if !s.srv.security.Check("192.0.2.10").Blocked() {
+			t.Fatal("the address is not blocked for SIP")
+		}
+		owner.do("GET", "/api/me", nil).want(t, 200, "the console")
+		owner.do("POST", "/api/webcaller/credentials", nil).want(t, 200, "the web caller's credentials")
+		s.login("olivia", ownerPassword, "192.0.2.10")
+		if status := socketFrom(t, web.URL, owner, "/ws/sip?device=web1"); status != http.StatusSwitchingProtocols {
+			t.Errorf("the web caller's socket: %d", status)
+		}
+	})
+}
+
+// socketFrom opens a socket of the console with a client's cookies and from
+// its address, and returns the status of the answer.
+func socketFrom(t *testing.T, base string, c *client, path string) int {
+	t.Helper()
+	h := http.Header{"Origin": {base}, "X-Forwarded-For": {c.ip}}
+	for _, ck := range c.cookies {
+		h.Add("Cookie", ck.Name+"="+ck.Value)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(base, "http")+path, &websocket.DialOptions{HTTPHeader: h, Subprotocols: []string{"sip"}})
+	if err != nil {
+		if resp == nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode
+	}
+	_ = conn.CloseNow()
+	return resp.StatusCode
 }

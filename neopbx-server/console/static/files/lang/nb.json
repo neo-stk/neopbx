@@ -10247,6 +10247,7 @@
     "allowed_countries_help": "Samtaler til utlandet går bare til disse landene. Ditt eget land er alltid tillatt.",
     "block_help": "0 blokkerer til noen fjerner oppføringen.",
     "block_time": "Blokkeringstid i minutter",
+    "blocked_phone_hint": "En telefon som ikke har registrert seg fra en blokkert adresse det siste døgnet, kan ikke ringe derfra, heller ikke til nødnumre. Fjern oppføringen for å slippe den inn.",
     "calls_at_once_one": "{count} samtale samtidig",
     "calls_at_once_other": "{count} samtaler samtidig",
     "calls_no_limit": "Ubegrenset antall samtaler",

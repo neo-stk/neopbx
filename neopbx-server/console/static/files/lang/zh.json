@@ -10247,6 +10247,7 @@
     "allowed_countries_help": "国际电话只能拨往这些国家。你自己的国家始终允许。",
     "block_help": "0 表示一直阻止，直到有人删除该条目。",
     "block_time": "阻止时长（分钟）",
+    "blocked_phone_hint": "过去一天内未从被阻止的地址注册的电话无法从那里拨打电话，紧急号码也不行。移除该条目即可放行。",
     "calls_at_once_one": "同时 {count} 通",
     "calls_at_once_other": "同时 {count} 通",
     "calls_no_limit": "通话数不限",

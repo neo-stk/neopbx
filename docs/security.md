@@ -2,7 +2,7 @@
 
 A phone system on the internet is scanned within minutes of going online (#153): scripts try
 extension numbers and common passwords over SIP, and try to sign in to the web console. NeoPBX
-answers with one address list that both Asterisk and the console enforce, automatic blocks after
+answers with one address list that Asterisk and the console enforce, automatic blocks after
 failed requests, address lists fetched from feeds, password rules, and limits of outside calls
 against toll fraud. This page describes how they work and where the code is.
 
@@ -23,6 +23,15 @@ it and when it ends (or never). The table is `security_addresses`; a range is st
 turned into the fewest networks that cover it exactly.
 
 - **An allow entry wins** over every block, also over automatic blocks and feeds.
+- **What a block shuts off** follows from its source (`security.Reach`). `manual`, `local` and feeds:
+  SIP and the console, for everybody, emergency calls included. `sip_password`, `sip_unknown_user` and
+  `sip_bad_request`: SIP alone, so the console, the web caller and the apps stay open there, and their
+  calls, emergency calls included, go out: they reach Asterisk through the server. `web_sign_in`: SIP
+  and the console. When sign-ins fail from an address that is blocked for SIP, its entry becomes
+  `web_sign_in` and keeps the later of the two ends.
+- A desk phone at a blocked address calls as long as it registered from there within the last day
+  ([below](#where-it-is-enforced)). One that is new there cannot call, emergency numbers included,
+  until the entry is removed or ends. The Security page says so above the list.
 - Networks wider than /8 (IPv4) or /16 (IPv6) are refused, so one typing error cannot shut out half
   the internet. Loopback and unspecified addresses are never blocked: the server reaches Asterisk
   and proxies the web caller from there.
@@ -60,7 +69,8 @@ another process (the local command below) reaches a running server within 15 sec
 2. **The console's request pipeline.** The step "address list" comes right after the security
    headers, before sign-in and before any body is read: a blocked address gets 403 `address_blocked`
    under `/api` and a plain 403 elsewhere. The web caller's and the console's WebSockets are checked
-   the same way before the upgrade.
+   the same way before the upgrade. A block after failed SIP requests is none here
+   (`Service.CheckConsole`).
 
 3. **The firewall set**, where the firewall helper runs (decisions P154, P154a, P154b). The
    helper keeps one nftables table, `inet neopbx_sip_<instance>`, named after the server's instance
@@ -540,7 +550,8 @@ NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/security
   counts again once the service leaves (in both orders), and a transferred outside call that keeps
   counting.
 - `console/security_routes_test.go`: through the whole pipeline: the address list cannot lock the
-  admin out, blocked addresses get 403 everywhere, failed sign-ins block an address, the routes need
+  admin out, blocked addresses get 403 everywhere, one blocked after failed SIP requests keeps the
+  console and the web caller, failed sign-ins block an address, the routes need
   server.config and a step-up, and the password rules on every path that sets a password.
 - `calls/attack`: a scanner in its own container registers with wrong passwords and unknown users
   through the real Asterisk, over UDP without a block and then over TCP; its security events arrive over AMI, its address is blocked in the

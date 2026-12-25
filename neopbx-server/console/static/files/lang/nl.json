@@ -10247,6 +10247,7 @@
     "allowed_countries_help": "Gesprekken naar het buitenland gaan alleen naar deze landen. Je eigen land is altijd toegestaan.",
     "block_help": "0 blokkeert tot iemand de vermelding verwijdert.",
     "block_time": "Blokkeertijd in minuten",
+    "blocked_phone_hint": "Een telefoon die zich de afgelopen dag niet vanaf een geblokkeerd adres heeft geregistreerd, kan daarvandaan niet bellen, ook geen alarmnummers. Verwijder de vermelding om hem door te laten.",
     "calls_at_once_one": "{count} gesprek tegelijk",
     "calls_at_once_other": "{count} gesprekken tegelijk",
     "calls_no_limit": "Onbeperkt aantal gesprekken",

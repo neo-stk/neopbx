@@ -425,6 +425,9 @@
 					{#if status.your_address_known}{t('security.your_address_known')}{/if}
 				</p>
 			{/if}
+			{#if addrRows.some((e) => e.action === 'block')}
+				<p class="note">{t('security.blocked_phone_hint')}</p>
+			{/if}
 			<div class="toolbar">
 				<SegmentedFilter
 					label={t('security.filter_label')}

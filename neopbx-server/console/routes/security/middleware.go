@@ -10,13 +10,13 @@ import (
 
 // Middleware is the pipeline's step "address list": a request from a
 // blocked address gets 403 address_blocked under /api and a plain 403
-// elsewhere, before any sign-in, body or route is looked at. Loopback
-// addresses always pass, so a command on the server still reaches the
-// API.
+// elsewhere, before any sign-in, body or route is looked at. A block after
+// failed SIP requests holds for SIP alone. Loopback addresses always pass,
+// so a command on the server still reaches the API.
 func Middleware(s *security.Service) kit.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if s == nil || !s.Check(kit.ClientIP(r)).Blocked() {
+			if s == nil || !s.CheckConsole(kit.ClientIP(r)).Blocked() {
 				next.ServeHTTP(w, r)
 				return
 			}

@@ -10249,6 +10249,7 @@
     "allowed_countries_help": "Połączenia za granicę idą tylko do tych krajów. Twój kraj jest zawsze dozwolony.",
     "block_help": "0 blokuje, dopóki ktoś nie usunie wpisu.",
     "block_time": "Czas blokady w minutach",
+    "blocked_phone_hint": "Telefon, który w ciągu ostatniej doby nie zarejestrował się z zablokowanego adresu, nie może stamtąd dzwonić, nawet na numery alarmowe. Usuń wpis, aby go przepuścić.",
     "calls_at_once_one": "Połączenia naraz: {count}",
     "calls_at_once_other": "Połączenia naraz: {count}",
     "calls_no_limit": "Dowolna liczba połączeń",

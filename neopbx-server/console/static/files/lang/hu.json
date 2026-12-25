@@ -10247,6 +10247,7 @@
     "allowed_countries_help": "A külföldi hívások csak ezekbe az országokba mennek. A saját ország mindig engedélyezett.",
     "block_help": "A 0 addig tilt, amíg valaki el nem távolítja a bejegyzést.",
     "block_time": "Tiltás ideje percben",
+    "blocked_phone_hint": "Az a telefon, amely az elmúlt napban nem regisztrált egy letiltott címről, onnan nem tud hívni, még segélyhívó számot sem. Távolítsd el a bejegyzést, hogy átengedd.",
     "calls_at_once_one": "Egyszerre: {count} hívás",
     "calls_at_once_other": "Egyszerre: {count} hívás",
     "calls_no_limit": "Korlátlan számú hívás",

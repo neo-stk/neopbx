@@ -10247,6 +10247,7 @@
     "allowed_countries_help": "Samtal till utlandet går bara till dessa länder. Ditt eget land är alltid tillåtet.",
     "block_help": "0 blockerar tills någon tar bort posten.",
     "block_time": "Blockeringstid i minuter",
+    "blocked_phone_hint": "En telefon som inte har registrerat sig från en blockerad adress det senaste dygnet kan inte ringa därifrån, inte ens till nödnummer. Ta bort posten för att släppa fram den.",
     "calls_at_once_one": "{count} samtal samtidigt",
     "calls_at_once_other": "{count} samtal samtidigt",
     "calls_no_limit": "Valfritt antal samtal",

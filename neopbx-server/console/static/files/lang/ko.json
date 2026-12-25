@@ -10247,6 +10247,7 @@
     "allowed_countries_help": "국제 전화는 이 국가로만 걸 수 있습니다. 자국은 항상 허용됩니다.",
     "block_help": "0이면 누군가 항목을 삭제할 때까지 차단합니다.",
     "block_time": "차단 시간(분)",
+    "blocked_phone_hint": "지난 하루 동안 차단된 주소에서 등록하지 않은 전화기는 그곳에서 전화를 걸 수 없으며, 긴급 번호로도 걸 수 없습니다. 허용하려면 항목을 제거하세요.",
     "calls_at_once_one": "동시에 {count}통",
     "calls_at_once_other": "동시에 {count}통",
     "calls_no_limit": "통화 수 제한 없음",

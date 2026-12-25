@@ -20,6 +20,9 @@ Failed SIP requests over UDP block no address any more. The security events list
 limits per address and per phone hold for UDP as before. If you relied on blocks of UDP scanners, add their addresses
 by hand or use an address feed (**Settings**, **Sign-in and security**, **Attack protection**).
 
+An automatic block after failed SIP requests now holds for SIP alone. The console, the web caller and the apps stay
+open at that address, so emergency calls from them go out. Entries an admin or a feed made shut off both, as before.
+
 Give a sign-in you wrote yourself into `custom/pjsip*.conf` a long random password. Automatic blocks count wrong
 passwords over TCP and TLS. Devices, bridges and apps already have one the server made.
 
