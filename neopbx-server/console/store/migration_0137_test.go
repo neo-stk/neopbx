@@ -11,7 +11,7 @@ import (
 
 // A bridge that let the other side call out before 0137 goes on with the
 // limits it had, any other starts with three calls at once; and a webhook gets
-// its maker from the event log.
+// who made or changed it last from the event log.
 func TestMigration0137KeepsBridgesWorkingAndFindsTheMakersOfWebhooks(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		ctx := t.Context()
@@ -39,8 +39,8 @@ func TestMigration0137KeepsBridgesWorkingAndFindsTheMakersOfWebhooks(t *testing.
 		for id := 1; id <= 2; id++ {
 			exec(`INSERT INTO webhooks (id, name, url, secret_sealed, created_at, updated_at) VALUES (?, 'hook', 'https://hook.example', 'x', ?, ?)`, id, now, now)
 		}
-		for actor, action := range map[int]string{7: "webhook.created", 8: "webhook.updated"} {
-			exec(`INSERT INTO audit_log (at, actor_id, via, action, target_type, target_id) VALUES (?, ?, 'session', ?, 'webhook', '1')`, now, actor, action)
+		for i, action := range []string{"webhook.created", "webhook.updated", "webhook.tested"} {
+			exec(`INSERT INTO audit_log (at, actor_id, via, action, target_type, target_id) VALUES (?, ?, 'session', ?, 'webhook', '1')`, now, 7+i, action)
 		}
 		if _, err := db.MigrateWith(ctx, all[:at+1]); err != nil {
 			t.Fatalf("migrate 0137: %v", err)
@@ -51,7 +51,7 @@ func TestMigration0137KeepsBridgesWorkingAndFindsTheMakersOfWebhooks(t *testing.
 				t.Errorf("bridge %d: %d minutes, %d calls, %v; want 0 and %d", id, minutes, calls, err, want)
 			}
 		}
-		for id, want := range map[int]sql.NullInt64{1: {Int64: 7, Valid: true}, 2: {}} {
+		for id, want := range map[int]sql.NullInt64{1: {Int64: 8, Valid: true}, 2: {}} {
 			var by sql.NullInt64
 			if err := db.QueryRow(ctx, `SELECT presence_by FROM webhooks WHERE id = ?`, id).Scan(&by); err != nil || by != want {
 				t.Errorf("webhook %d: %+v, %v; want %+v", id, by, err, want)

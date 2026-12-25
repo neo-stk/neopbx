@@ -46,11 +46,11 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Get("/api/reports/{id}", h.run, view)
 	d.Router.Get("/api/reports/{id}/export", h.export, view)
 	d.Router.Get("/api/report-schedules", h.listSchedules, sched)
-	d.Router.Post("/api/report-schedules", h.createSchedule, sched)
+	d.Router.Post("/api/report-schedules", h.createSchedule, sched, a.NotSignedInAs)
 	d.Router.Get("/api/report-schedules/{id}", h.getSchedule, sched)
-	d.Router.Patch("/api/report-schedules/{id}", h.updateSchedule, sched)
+	d.Router.Patch("/api/report-schedules/{id}", h.updateSchedule, sched, a.NotSignedInAs)
 	d.Router.Delete("/api/report-schedules/{id}", h.deleteSchedule, sched)
-	d.Router.Post("/api/report-schedules/{id}/send", h.sendSchedule, sched)
+	d.Router.Post("/api/report-schedules/{id}/send", h.sendSchedule, sched, a.NotSignedInAs)
 	d.Router.Get("/api/report-schedules/{id}/runs", h.runs, sched)
 	if d.Store == nil || d.Jobs == nil {
 		return

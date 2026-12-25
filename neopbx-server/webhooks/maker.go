@@ -12,7 +12,7 @@ import (
 // What people do (the presence group) goes to a webhook only while the person
 // who set it up may see it (#2629): the one who made it, or who saved it last
 // while they had the right (presence_by). A webhook from before that was kept
-// and whose maker the event log does not name goes on until somebody saves it.
+// and whom the event log does not name goes on until somebody saves it.
 
 func presenceType(typ string) bool {
 	t, ok := TypeOf(typ)
@@ -34,7 +34,9 @@ func presenceTypes(events []string) []string {
 // who it was before.
 func presenceBy(g *access.Grants, in Input, before int64) int64 {
 	types := presenceTypes(in.Events)
-	if g != nil && len(types) > 0 && mayAll(g, types, in.DepartmentID) {
+	// Nobody known before: it goes by whoever saves it, also one who may not
+	// see these events, and they stop
+	if g != nil && len(types) > 0 && (before == 0 || mayAll(g, types, in.DepartmentID)) {
 		return g.AccountID
 	}
 	return before

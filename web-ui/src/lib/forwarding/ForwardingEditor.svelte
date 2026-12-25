@@ -337,12 +337,15 @@
 {:else if !forwarding}
 	<States kind="loading" message={t('forwarding.loading')} />
 {:else}
-	{#if status}
+	{#if status || statusWritable}
 		<StatusSection
-			status={{ ...status, names }}
+			{extensionId}
+			{status}
+			{names}
 			codes={byCode}
 			writable={statusWritable}
 			onchanged={(s) => {
+				if (!status) return;
 				status = s;
 				onstatus?.(s);
 			}}

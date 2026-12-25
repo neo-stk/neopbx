@@ -391,6 +391,13 @@ call and meeting recordings can be listed, played and downloaded only where the 
 `recording.view` as well (`Grants.OwnScope`). The person's own voicemail box and chats are there as for the
 person.
 
+What would go on with the person's rights once the admin has stopped is refused with 403
+`not_while_impersonating`: report schedules (making, changing and sending one), webhooks, API tokens,
+password links, app invitations and app sign-ins, notifications of the web caller and the phone app,
+click to call pairings, kiosk links, new devices and their passwords, the person's PIN for shared
+phones and a new secret of their fax address. The fax address itself, which holds the secret, is left
+out of the answer.
+
 **Password links**: an account made without a password gets a one-time link
 (`/set-password#<token>`, 72 hours); `POST /api/users/{id}/password-link` makes a new one
 (account.edit, an account the admin may manage, and a step-up in a browser; an API token and the

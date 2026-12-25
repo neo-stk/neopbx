@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
@@ -211,6 +213,16 @@ func TestAnOutboundRuleNamesABridge(t *testing.T) {
 			b["outside_daily_minutes"] != 60.0 || b["outside_call_limit"] != 3.0 {
 			t.Errorf("turned on: %v", b)
 		}
+		// Letting in more takes the password again, less does not
+		s.clock.Add(authn.StepUpWindow + time.Minute)
+		for _, in := range []map[string]any{{"outside_daily_minutes": 61}, {"outside_call_limit": 4}} {
+			if r := owner.do("PATCH", "/api/bridges/"+ours, in); r.status != 403 || r.code() != "step_up_required" {
+				t.Errorf("%v without a step-up: %d %s", in, r.status, r.raw)
+			}
+		}
+		owner.do("PATCH", "/api/bridges/"+ours, map[string]any{"outside_daily_minutes": 59, "outside_call_limit": 2}).want(t, 200, "less")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/bridges/"+ours, map[string]any{"outside_daily_minutes": 60, "outside_call_limit": 3}).want(t, 200, "more with it")
 		for name, in := range map[string]map[string]any{"bridge_outside_minutes": {"outside_daily_minutes": 0}, "bridge_outside_limit": {"outside_call_limit": 0}} {
 			if r := owner.do("PATCH", "/api/bridges/"+ours, in); r.status != 400 || r.code() != name {
 				t.Errorf("a limit taken away: %d %s", r.status, r.raw)

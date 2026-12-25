@@ -22,6 +22,8 @@ func statusFlow(extensions ...string) map[string]any {
 		edges = append(edges, map[string]any{"from": from, "port": "next", "to": id})
 		from = id
 	}
+	nodes = append(nodes, node("bye", "disconnect", map[string]any{"prompts": []any{map[string]any{"prompt": "general.goodbye"}}}))
+	edges = append(edges, map[string]any{"from": from, "port": "next", "to": "bye"})
 	return map[string]any{"format": callflows.Format, "version": 1, "variables": []any{map[string]any{"name": "state", "type": "string"}},
 		"nodes": nodes, "edges": edges}
 }
@@ -77,6 +79,20 @@ func TestWhatAPersonDoesReachesWhoMaySeeIt(t *testing.T) {
 			}
 		}
 
+		// Bringing back an old version asks for what the live one does not
+		owner.do("POST", "/api/call-flows/"+made+"/publish", map[string]any{}).want(t, 200, "version 1 with both")
+		owner.do("PUT", flow, map[string]any{"document": statusFlow(near)}).want(t, 200, "without the other")
+		owner.do("POST", "/api/call-flows/"+made+"/publish", map[string]any{}).want(t, 200, "version 2")
+		for _, what := range []string{"publish", "restore"} {
+			path := "/api/call-flows/" + made + "/versions/1/" + what
+			if a := dana.do("POST", path, map[string]any{}); a.status != 403 || a.code() != "call_flow_extension_status_not_allowed" {
+				t.Errorf("%s of a version with somebody she does not see: %d %s", what, a.status, a.raw)
+			}
+			owner.do("POST", path, map[string]any{}).want(t, 200, "the owner's "+what)
+			owner.do("PUT", flow, map[string]any{"document": statusFlow(near)}).want(t, 200, "back")
+			owner.do("POST", "/api/call-flows/"+made+"/publish", map[string]any{}).want(t, 200, "live again")
+		}
+
 		// Her webhook gets presence events while she has the right
 		give := func(perms ...string) {
 			owner.do("PUT", "/api/roles/desk/permissions", map[string]any{"permissions": append(perms, rights...)}).want(t, 200, "rights")
@@ -106,6 +122,19 @@ func TestWhatAPersonDoesReachesWhoMaySeeIt(t *testing.T) {
 		if stopped(owner) != false {
 			t.Error("the webhook stays stopped after the owner saved it")
 		}
+		// One nobody is known for goes on until somebody saves it, and stops
+		// when that is somebody without the right
+		if _, err := db.Exec(t.Context(), `UPDATE webhooks SET presence_by = NULL`); err != nil {
+			t.Fatal(err)
+		}
+		if stopped(owner) != false {
+			t.Error("a webhook without a known maker stopped by itself")
+		}
+		dana.do("PATCH", hook, map[string]any{"name": "Board"}).want(t, 200, "she saves it")
+		if stopped(owner) != true {
+			t.Error("a webhook without a known maker goes on after somebody without the right saved it")
+		}
+		owner.do("PATCH", hook, map[string]any{}).want(t, 200, "the owner saves it again")
 		hooks.Emit(t.Context(), webhooks.TypePresence, sales, map[string]any{"extension": "third"})
 		waitUpTo(t, 15*time.Second, "the third event", func() bool { return strings.Contains(received(recv), "third") })
 		if strings.Contains(received(recv), "second") {

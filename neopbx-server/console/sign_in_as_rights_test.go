@@ -127,5 +127,23 @@ func TestSignedInAsSomebodyAnAdminHasTheRightsBothHold(t *testing.T) {
 			t.Errorf("the owner signed in as a manager holds %v, left out %v", has, left)
 		}
 		owner.do("GET", audio, nil).want(t, 200, "the owner plays the manager's own recording")
+		// What goes on with the person's rights once the admin has stopped is
+		// made by the person alone
+		later := func(c *client, who string, requests ...[2]string) {
+			t.Helper()
+			for _, x := range requests {
+				if a := c.do(x[0], x[1], map[string]any{"pin": "4711"}); a.status != 403 || a.code() != "not_while_impersonating" {
+					t.Errorf("signed in as %s, %s %s: %d %s", who, x[0], x[1], a.status, a.raw)
+				}
+			}
+		}
+		later(owner, "a manager", [2]string{"POST", "/api/report-schedules"}, [2]string{"PATCH", "/api/report-schedules/1"},
+			[2]string{"POST", "/api/report-schedules/1/send"}, [2]string{"POST", "/api/fax/mail-to-fax/me/secret"},
+			[2]string{"PATCH", "/api/extensions/" + ext + "/hotdesk"}, [2]string{"POST", "/api/tokens"},
+			[2]string{"POST", "/api/webcaller/push/subscriptions"}, [2]string{"POST", "/api/clicktocall/pairings/approve"},
+			[2]string{"POST", "/api/wallboards/1/kiosk-link"}, [2]string{"POST", "/api/users/" + uma + "/password-link"})
+		stop(owner)
+		as(owner, ownerPassword, adam)
+		later(owner, "a system admin", [2]string{"POST", "/api/webhooks"}, [2]string{"PATCH", "/api/webhooks/1"}, [2]string{"POST", "/api/devices"})
 	})
 }

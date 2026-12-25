@@ -91,14 +91,6 @@ A webhook belongs to its department, not to the person who made it: it keeps its
 person loses a permission, leaves the department or is deleted, and whoever has the integration
 permission there may change it. What needs the permission, checked at that moment:
 
-One group is different: events about what people do (`presence`) go to a webhook only while the
-person who set it up may see them, `presence.view` where the webhook reaches . That person is the
-one who made it, or who saved it last while they had the right. When they lose the right, are
-disabled or deleted, those events stop within seconds and the webhook's other events go on; the list
-shows it (`presence_stopped`). Somebody who has the right saves the webhook to send them again. For
-a webhook from before this was kept, the event log names the maker; without an entry it goes on
-until somebody saves it.
-
 - A new webhook, and an event type added to one: the types it names, in its department.
 - Changing where its deliveries go (address, allowed networks, department) and switching it on: every
   type it carried, in the department it was in, and every type it carries, in the department it goes
@@ -107,6 +99,14 @@ until somebody saves it.
 - A new secret: every type it carries, in its department.
 - Reading the request and answer bodies of a delivery, and redelivering it: the delivery's own event
   type, in the department that event came from.
+
+One group is different: events about what people do (`presence`) go to a webhook only while the
+person they go by may see them, `presence.view` where the webhook reaches. That is who made the
+webhook, or who saved it last while they had the right. When they lose the right, are disabled or
+deleted, those events stop within seconds and the webhook's other events go on; the list shows it
+(`presence_stopped`). Somebody who has the right saves the webhook to send them again. For a webhook
+from before this was kept, the event log names who made or changed it last; without an entry it goes
+on until somebody saves it, and stops then if they may not see the events.
 
 Without it the change answers 403 `webhook_events_not_allowed`. A new name, switching a webhook off
 and the test button need only the integration permission; a test delivery carries sample data.

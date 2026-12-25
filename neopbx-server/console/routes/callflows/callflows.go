@@ -275,6 +275,20 @@ func (h *handlers) mayAskStates(w http.ResponseWriter, r *http.Request, after ca
 	return true
 }
 
+// mayBringBack is mayAskStates for an old version: new is what the published
+// version does not ask for.
+func (h *handlers) mayBringBack(w http.ResponseWriter, r *http.Request, f callflows.Flow, doc callflows.Document) bool {
+	if f.PublishedVersion == 0 {
+		return h.mayAskStates(w, r, doc)
+	}
+	live, _, err := callflows.GetVersion(r.Context(), h.d.Store, f.ID, f.PublishedVersion)
+	if err != nil {
+		routeutil.Internal(w, r, "published version", err)
+		return false
+	}
+	return h.mayAskStates(w, r, doc, live)
+}
+
 // documents are what a flow holds: its draft and its published version.
 func (h *handlers) documents(ctx context.Context, f callflows.Flow) ([]callflows.Document, error) {
 	draft, err := callflows.Draft(ctx, h.d.Store, f.ID)
@@ -871,7 +885,7 @@ func (h *handlers) rollback(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "read", err)
 		return
 	}
-	if !h.mayPublishSteps(w, r, f.DepartmentID, doc) {
+	if !h.mayPublishSteps(w, r, f.DepartmentID, doc) || !h.mayBringBack(w, r, f, doc) {
 		return
 	}
 	var version int
@@ -915,6 +929,12 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 		if !mayChangeSteps(w, r, f.DepartmentID, before, doc) {
 			return
 		}
+	}
+	if doc, _, err := callflows.GetVersion(r.Context(), h.d.Store, f.ID, v); err != nil {
+		fail(w, r, "read", err)
+		return
+	} else if !h.mayBringBack(w, r, f, doc) {
+		return
 	}
 	if !h.write(w, r, "restore", func(tx *store.Tx) error {
 		if err := h.s.LoadVersion(r.Context(), tx, f.ID, v, authn.Actor(r).Name); err != nil {

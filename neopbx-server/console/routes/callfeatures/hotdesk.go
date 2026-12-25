@@ -289,6 +289,12 @@ func (h *handlers) setDeskUser(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, need)
 		return
 	}
+	// The PIN signs in at a shared phone as the person, also once the admin
+	// has stopped
+	if p := authn.From(r); own && in.PIN != nil && p.Impersonator != nil {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.not_while_impersonating", "not_while_impersonating")
+		return
+	}
 	if !h.write(w, r, "save", func(tx *store.Tx) error {
 		if !own && in.PIN != nil && *in.PIN != "" {
 			if err := doors.MayActFor(r.Context(), tx, x.ID); err != nil {

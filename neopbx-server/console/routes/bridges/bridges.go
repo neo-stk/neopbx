@@ -400,7 +400,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	// Letting the other side place calls here that this server pays for
 	// takes the password again (#2641)
-	if b.OutsideCalls && !before.OutsideCalls && !h.stepUp(w, r) {
+	if opensOutside(before, b) && !h.stepUp(w, r) {
 		return
 	}
 	// A limit already past the range stays until it changes (P96)
@@ -423,6 +423,15 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, saved)
+}
+
+// opensOutside reports whether a change lets more outside calls in from the
+// other side than before, or lets another server place them. A limit set for
+// the first time (0 before) is none of them.
+func opensOutside(before, after bridges.Bridge) bool {
+	more := func(a, b int) bool { return a > 0 && (b > a || b == 0) }
+	return after.OutsideCalls && (!before.OutsideCalls || more(before.OutsideDailyMinutes, after.OutsideDailyMinutes) ||
+		more(before.OutsideCallLimit, after.OutsideCallLimit) || before.Host != after.Host || before.Port != after.Port)
 }
 
 // changes names the fields an update changed, for the audit entry.
