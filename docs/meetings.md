@@ -473,7 +473,8 @@ runs per meeting; ending the meeting stops it. When Egress never reports back, t
 `failed` with the error `timeout` (#581): still `starting` after two minutes, or not done five
 minutes after the stop or after the session ended. A job checks every minute, and a new
 recording checks before it starts, so a dead egress never blocks the next one. The organiser and `recording.view` in the meeting's
-department list and download recordings, the organiser and `recording.delete` delete them. A job
+department list and download recordings, the organiser and `recording.delete` delete them. A download
+writes the audit entry `meeting.recording_downloaded`. A job
 deletes recordings older than the retention setting every hour, with their files. Deleting a
 meeting deletes its recordings and their files too; a live meeting waits until no recording of it
 runs. While the drive with the recordings folder is away none is deleted (#2862): not for its age, and a
