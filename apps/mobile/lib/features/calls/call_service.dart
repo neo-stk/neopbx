@@ -644,8 +644,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// The name a call a push rang shows until the server names the caller
   /// ("NeoPBX call" in the person's language). The phone keeps it for the
   /// next push that starts the app.
-  /// The relay's ids of the phone systems signed in here (#869): Android
-  /// rings no call push for another id, a phone system the phone left.
+  /// The relay's ids of the phone systems signed in here (#869): the phone
+  /// rings for no call push of another id, a phone system it left.
   Future<void> setPushServerIds(Iterable<String> ids) async {
     final sorted = ids.toSet().toList()..sort();
     final previous = _pushServerIds;

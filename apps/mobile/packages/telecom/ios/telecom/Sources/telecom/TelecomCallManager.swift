@@ -35,6 +35,7 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
   private let proximityMonitor: ProximityMonitorProtocol
   private let pushRegistry: PushRegistryProtocol
   private let provisionalNameStore: ProvisionalNameStoreProtocol
+  private let pushServerIdStore: PushServerIdStoreProtocol
   private let backgroundEngineStarter: BackgroundEngineStarterProtocol
   private let tonePlayer: CallTonePlayerProtocol
   private let now: () -> Date
@@ -77,11 +78,13 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     pushRegistry: PushRegistryProtocol,
     backgroundEngineStarter: BackgroundEngineStarterProtocol,
     provisionalNameStore: ProvisionalNameStoreProtocol = NoProvisionalNameStore(),
+    pushServerIdStore: PushServerIdStoreProtocol? = nil,
     tonePlayer: CallTonePlayerProtocol? = nil,
     now: @escaping () -> Date = Date.init
   ) {
     // Made here: a default argument runs outside the main actor.
     self.tonePlayer = tonePlayer ?? NoCallTonePlayer()
+    self.pushServerIdStore = pushServerIdStore ?? NoPushServerIdStore()
     self.provider = provider
     self.controller = controller
     self.audioSession = audioSession
@@ -93,6 +96,7 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     if let name = provisionalNameStore.load() {
       config.provisionalCallerName = name
     }
+    config.pushServerIds = self.pushServerIdStore.load()
 
     self.provider.eventDelegate = self
     self.audioSession.onRouteChanged = { [weak self] in
@@ -164,7 +168,16 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
 
   // MARK: - Configuration
 
-  func configure(_ config: WireTelecomConfig) {
+  func configure(_ newConfig: WireTelecomConfig) {
+    var config = newConfig
+    // A config without the list of phone systems keeps the last one, as on Android: Dart
+    // configures before it has read which systems are signed in. So does a list from before the
+    // phone's first unlock, when Dart can't read its own.
+    if let ids = config.pushServerIds, pushServerIdStore.isReadable {
+      pushServerIdStore.save(ids)
+    } else {
+      config.pushServerIds = self.config.pushServerIds
+    }
     self.config = config
     provisionalNameStore.save(config.provisionalCallerName)
     provider.configuration = Self.buildProviderConfiguration(config)
@@ -463,6 +476,37 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     }
   }
 
+  /// A call push of a phone system this phone is not signed in to (#869) rings nothing. iOS wants
+  /// every VoIP push reported, so its call ends as it is reported. Dart hears of it without a
+  /// call, and starts for it: the id may be a new one of a phone system it knows.
+  private func endUnknownSystemsCall(
+    _ payload: WirePushWakePayload,
+    channel: PushDeliveryChannel,
+    completion: @escaping () -> Void
+  ) {
+    if channel == .voip {
+      let uuid = UUID()
+      let update = makeCallUpdate(
+        handle: "",
+        handleType: .generic,
+        displayName: config.provisionalCallerName,
+        hasVideo: false
+      )
+      provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
+        if error == nil, let self {
+          self.provider.reportCall(with: uuid, endedAt: self.now(), reason: .answeredElsewhere)
+        }
+        completion()
+      }
+    } else {
+      completion()
+    }
+    emit(.pushWakeReceived(payload: payload, provisionalCallId: nil))
+    if eventSink == nil {
+      _ = backgroundEngineStarter.ensureEngineRunning()
+    }
+  }
+
   /// Handles a push payload synchronously so PushKit VoIP pushes always report to CallKit immediately.
   func handlePushPayload(
     _ payload: WirePushWakePayload,
@@ -473,6 +517,10 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
 
     switch payload.kind {
     case .incomingCall:
+      if let known = config.pushServerIds, !known.contains(payload.serverId) {
+        endUnknownSystemsCall(payload, channel: channel, completion: completion)
+        return
+      }
       let existingCallId =
         payload.callId.flatMap { callsById[$0] != nil ? $0 : nil }
         ?? pushKeyToCallId[key].flatMap { callsById[$0] != nil ? $0 : nil }

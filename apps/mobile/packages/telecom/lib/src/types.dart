@@ -89,9 +89,10 @@ class TelecomConfig {
   final String provisionalCallerName;
   final bool carSupportEnabled;
 
-  /// The relay's ids of the phone systems signed in on this phone. Android
-  /// rings no call push for another id (a phone system the phone left);
-  /// iOS must report every VoIP push to CallKit. Null keeps the last list.
+  /// The relay's ids of the phone systems signed in on this phone. A call
+  /// push for another id (a phone system the phone left) rings nothing; iOS
+  /// must report every VoIP push to CallKit, so its call ends as it is
+  /// reported. Null keeps the last list.
   final List<String>? pushServerIds;
 
   @override
