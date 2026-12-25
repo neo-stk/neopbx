@@ -1238,7 +1238,8 @@ A mail becomes a fax only when all of this holds, in this order:
      trusted server (`authserv_id`) says `dkim=pass` with `header.d` equal to the From domain, or
      `spf=pass` with `smtp.mailfrom` in it. With `dmarc=pass` for the From domain in the same header,
      `header.d` may also be a domain inside it or one it is inside (`mail.example.com` for
-     `example.com`). A `dmarc=pass` without such a DKIM or SPF pass proves nothing
+     `example.com`). A header that names the signer only in `header.i`, as Google's does, is read by
+     that. A `dmarc=pass` without such a DKIM or SPF pass proves nothing
      ([below](#a-mail-server-that-reports-only-dmarc)). Headers of other servers
      and every header below the trusted server's top one are ignored, since the receiving server
      writes its header above the ones a mail arrives with. The mail server must write that header
@@ -1274,6 +1275,8 @@ A mail becomes a fax only when all of this holds, in this order:
      send a fax in the name of any person of it: every mailbox of the domain, and for SPF every
      server the domain's SPF record allows, shared mail services included. Trust the checks only
      for domains whose mail you run or trust.
+   - Below a shared host that is not on the public suffix list, everybody counts as related to everybody
+     else there, since DMARC says so. A person with an address at such a host needs the personal secret.
    - A signed mail sent again goes to the number the person signed, once, within the 29 days of
      its Date, and to no other number.
    - The secret proves the mail on its own, whatever the server's checks say. It is in the To line

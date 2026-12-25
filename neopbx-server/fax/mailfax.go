@@ -602,8 +602,14 @@ func serverProof(servID string, all bool, m *inbound.Message) (how proof, why st
 			case "dmarc":
 				ok["dmarc"] = ok["dmarc"] || r.Props["header.from"] == domain
 			case "dkim":
-				ok["dkim"] = ok["dkim"] || r.Props["header.d"] == domain || inbound.Domain(r.Props["header.i"]) == domain
-				relatedHere = relatedHere || sameOrganisation(r.Props["header.d"], domain)
+				// Some servers (Google) name the signer only in header.i, which
+				// may be a domain inside the one that signed
+				signer := r.Props["header.d"]
+				if signer == "" {
+					signer = inbound.Domain(r.Props["header.i"])
+				}
+				ok["dkim"] = ok["dkim"] || signer == domain
+				relatedHere = relatedHere || sameOrganisation(signer, domain)
 			case "spf":
 				mf := r.Props["smtp.mailfrom"]
 				ok["spf"] = ok["spf"] || mf == domain || inbound.Domain(mf) == domain

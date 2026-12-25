@@ -403,6 +403,8 @@ func TestADMARCPassAloneIsNoProof(t *testing.T) {
 			{"with dkim", msg{auth: []string{dmarc + "; dkim=pass header.d=example.com"}}, MailQueued, false},
 			{"with spf", msg{auth: []string{dmarc + "; spf=pass smtp.mailfrom=example.com"}, sig: "-"}, MailQueued, false},
 			{"with dkim of the mail subdomain", msg{auth: []string{dmarc + "; dkim=pass header.d=mail.example.com"}, sig: subdomain}, MailQueued, false},
+			{"with dkim of the mail subdomain as Google writes it", msg{auth: []string{"mx.fax.example.com; dkim=pass header.i=@mail.example.com header.s=sel header.b=AbCd; dmarc=pass (p=REJECT) header.from=example.com"}, sig: subdomain}, MailQueued, false},
+			{"with dkim of a parent that names the domain in header.i, without dmarc", msg{auth: []string{"mx.fax.example.com; dkim=pass header.d=com header.i=@example.com"}}, MailUnproven, false},
 			{"that dkim without dmarc", msg{auth: []string{"mx.fax.example.com; dkim=pass header.d=mail.example.com"}, sig: subdomain}, MailUnproven, false},
 			// No answer where none went before
 			{"not signed", msg{auth: []string{dmarc}, sig: "-"}, MailDMARCOnly, false},
@@ -427,6 +429,7 @@ func TestADMARCPassAloneIsNoProof(t *testing.T) {
 				t.Fatalf("%s: %d answers, want %d", c.name, n, answered)
 			}
 		}
+		secret, _ := m.s.MailSecret(m.ctx, db, m.jana, false)
 		if last := refusals(m.sinkMails())[0]; last.To != "jana@example.com" ||
 			!strings.Contains(last.Text, m.s.t("en", "server.mail.fax_mail_refused.reason.dmarc_only", nil)) ||
 			!strings.Contains(last.Text, m.s.t("en", "server.mail.fax_mail_refused.dmarc_only_admin", nil)) {
@@ -448,6 +451,9 @@ func TestADMARCPassAloneIsNoProof(t *testing.T) {
 		m.poll()
 		personal := 0
 		for _, x := range refusals(m.sinkMails()) {
+			if strings.Contains(x.Text+x.HTML+x.Subject, secret) {
+				t.Error("an answer holds the person's secret")
+			}
 			if strings.Contains(x.Text, m.s.t("en", "server.mail.fax_mail_refused.dmarc_only_secret", nil)) {
 				personal++
 			}
@@ -455,7 +461,6 @@ func TestADMARCPassAloneIsNoProof(t *testing.T) {
 		if personal != 1 {
 			t.Fatalf("%d answers name the personal address, want 1", personal)
 		}
-		secret, _ := m.s.MailSecret(m.ctx, db, m.jana, false)
 		m.add(msg{auth: []string{dmarc}, to: "fax+03023125417+" + secret + "@fax.example.com", atts: png})
 		m.poll()
 		if got := m.outcomes(); got[len(got)-1] != MailQueued {
