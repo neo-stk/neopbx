@@ -25,6 +25,8 @@
   the database to go back to. Until now the older server could stay down (#3130).
 - Removing the desktop app installed from the .msi also takes out the phone links and the start at sign-in of the
   account that removes it, as with the .exe (#3121).
+- Apps: a conversation says that its messages are loading, or why they could not be loaded. "No messages yet" shows only
+  when there are none (#3057).
 
 ---
 
