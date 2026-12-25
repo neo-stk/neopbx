@@ -189,4 +189,4 @@ xcodebuild test -workspace Runner.xcworkspace -scheme Runner \
   -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
 ```
 
-CI runs the Android suite (`mobile-telecom-android`) and the iOS suite (`mobile-telecom-ios`) in `.github/workflows/ci.yml` whenever `apps/mobile/packages/telecom` changes, plus on nightly runs.
+CI runs the Android suite (`mobile-telecom-android`) and the iOS suite (`mobile-telecom-ios`) in `.github/workflows/ci.yml` whenever `apps/mobile/packages/telecom` changes in a pull request, plus on nightly runs and runs by hand. A merge to main runs the Android suite only.
