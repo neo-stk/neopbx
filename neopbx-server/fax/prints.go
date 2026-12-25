@@ -196,8 +196,10 @@ func tryNow(ctx context.Context, q store.Querier, printerID int64, now time.Time
 // PrintFax prints a fax on its box's printer because a person asked for it,
 // and answers the fax. One that is waiting or being printed is not printed
 // twice. printer is another one to print it on, 0 for the box's; a computer that
-// has been off for long then has the fax no more.
-func (s *Service) PrintFax(ctx context.Context, f Fax, by, printer int64, audit func(tx *store.Tx, printer string) error) (Fax, error) {
+// has been off for long then has the fax no more. audit writes down each print
+// that is asked for: a new one, and one that waits and goes to another printer,
+// with the printer it leaves (before, "" for a new one).
+func (s *Service) PrintFax(ctx context.Context, f Fax, by, printer int64, audit func(tx *store.Tx, printer, before string) error) (Fax, error) {
 	if !f.HasDocument || f.Pages == 0 {
 		return f, ErrNotPrintable
 	}
@@ -255,6 +257,10 @@ func (s *Service) PrintFax(ctx context.Context, f Fax, by, printer int64, audit 
 		if b.PrinterID == nil || checkBoxPrinter(ctx, tx, b) != nil {
 			return ErrNoPrinter
 		}
+		var account *int64
+		if by != 0 {
+			account = &by
+		}
 		var open int
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM fax_prints WHERE fax_id = ? AND state IN ('waiting', 'sending', 'printing')`, f.ID).Scan(&open); err != nil {
 			return err
@@ -262,20 +268,26 @@ func (s *Service) PrintFax(ctx context.Context, f Fax, by, printer int64, audit 
 		if open > 0 {
 			// The box may have another printer by now; what is at the old one
 			// already stays there
-			if _, err := tx.Exec(ctx, `UPDATE fax_prints SET printer_id = ?, printer_name = ?, reason = '' WHERE fax_id = ? AND state = 'waiting' AND printer_id <> ?`,
-				*b.PrinterID, b.PrinterName, f.ID, *b.PrinterID); err != nil {
+			var before string
+			err := tx.QueryRow(ctx, `SELECT printer_name FROM fax_prints WHERE fax_id = ? AND state = 'waiting' AND printer_id <> ? ORDER BY id DESC LIMIT 1`, f.ID, *b.PrinterID).Scan(&before)
+			if err != nil && !isNoRows(err) {
 				return err
+			}
+			if err == nil {
+				if _, err := tx.Exec(ctx, `UPDATE fax_prints SET printer_id = ?, printer_name = ?, requested_by = ?, reason = '' WHERE fax_id = ? AND state = 'waiting' AND printer_id <> ?`,
+					*b.PrinterID, b.PrinterName, extensionValue(account), f.ID, *b.PrinterID); err != nil {
+					return err
+				}
+				if err := audit(tx, b.PrinterName, before); err != nil {
+					return err
+				}
 			}
 		}
 		if open == 0 {
-			var account *int64
-			if by != 0 {
-				account = &by
-			}
 			if err := insertPrint(ctx, tx, f.ID, *b.PrinterID, false, account, now); err != nil {
 				return err
 			}
-			if err := audit(tx, b.PrinterName); err != nil {
+			if err := audit(tx, b.PrinterName, ""); err != nil {
 				return err
 			}
 		}

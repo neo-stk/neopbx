@@ -20787,7 +20787,7 @@
     {
       "name": "fax print",
       "summary": "Print a fax on its box's printer, or on another one.",
-      "description": "One that waits for the printer or is being printed is not printed twice. With --printer a fax that waits moves there, and one on a computer that has been off for more than a day is printed there again; look first whether it came out.",
+      "description": "One that waits for the printer or is being printed is not printed twice. With --printer a fax that waits moves there, and one on a computer that has been off for more than a day is printed there again; look first whether it came out. A token needs fax.send. You print at most 20 faxes in five minutes.",
       "route": "POST /api/faxes/{id}/print",
       "args": [
         {

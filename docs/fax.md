@@ -1180,7 +1180,9 @@ cancelled there, as soon as the printer can be reached again.
 
 `POST /api/faxes/{id}/print` prints a fax, received or sent, on its box's printer, for whoever may read the
 fax. One that waits or is being printed is not printed twice. The console, the web caller and the apps offer
-it on an open fax whose box has a printer (`allowed.print`).
+it on an open fax whose box has a printer (`allowed.print`). A limited API token prints only with `fax.send`,
+as it sends. Each person prints 20 faxes in five minutes (429 `fax_print_rate_limited`), so nobody empties a
+printer's paper; what boxes print by themselves does not count.
 
 `printer_id` prints it on another printer the box may use, also for whoever reads the fax without `fax.edit`,
 since nobody else reads a person's own box. `GET /api/faxes/{id}/printers` lists those that can take it now, by
@@ -1190,7 +1192,7 @@ name only. A printer of another company is not in the list and answers as one th
 
 The audit log has `fax_printer.created`, `fax_printer.updated`, `fax_printer.trusted`,
 `fax_printer.tested`, `fax_printer.deleted`, `fax_printer.computer_offered`, `fax_printer.computer_removed` and
-`fax.print_requested` for people, and `fax.printed`, `fax.print_failed`, `fax_box.printer_cleared` and
+`fax.print_requested` for people (also for a waiting print that somebody moves, with `printer_before`), and `fax.printed`, `fax.print_failed`, `fax_box.printer_cleared` and
 `fax_printer.computer_left` for the server. A fax printed through a computer names the computer and the account.
 
 ## Mail

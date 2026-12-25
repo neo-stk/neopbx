@@ -55349,7 +55349,7 @@
           "fax"
         ],
         "summary": "Print a fax",
-        "description": "Prints a received or sent fax on its box's printer. Who may read the fax may print it. One that waits for the printer or is being printed is not printed twice. `printer_id` prints it on another printer the box may use (GET /api/faxes/{id}/printers): one that waits moves there, and one on a computer that has been off for more than a day is printed there again, since nobody knows whether it came out; that computer drops it when it comes back. 404 `fax_printer_not_found`, also for a printer the box may not use, 409 `fax_still_printing` while another printer than `printer_id` has the fax, `fax_no_printer` when the box has none, `fax_not_printable` for a fax without pages.",
+        "description": "Prints a received or sent fax on its box's printer. Who may read the fax may print it; an API token needs `fax.send` or full rights for that, as for sending. A person prints 20 faxes in five minutes (429 `fax_print_rate_limited`); what boxes print by themselves does not count. One that waits for the printer or is being printed is not printed twice. `printer_id` prints it on another printer the box may use (GET /api/faxes/{id}/printers): one that waits moves there, and one on a computer that has been off for more than a day is printed there again, since nobody knows whether it came out; that computer drops it when it comes back. 404 `fax_printer_not_found`, also for a printer the box may not use, 409 `fax_still_printing` while another printer than `printer_id` has the fax, `fax_no_printer` when the box has none, `fax_not_printable` for a fax without pages.",
         "security": [
           {
             "session": []
@@ -97457,7 +97457,7 @@
           },
           "print": {
             "type": "boolean",
-            "description": "Print faxes of the box; false while it has no printer."
+            "description": "Print faxes of the box; false while it has no printer, and for a token without `fax.send`."
           },
           "pick_printer": {
             "type": "boolean",

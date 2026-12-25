@@ -1,6 +1,10 @@
 package console
 
 import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -233,5 +237,100 @@ func TestAComputerWithAFaxThatNeverComesBack(t *testing.T) {
 		if log := string(w.owner.do("GET", "/api/audit-log?limit=100", nil).want(t, 200, "audit").raw); !strings.Contains(log, `"fax_printer.computer_left"`) {
 			t.Error("the audit log does not say so")
 		}
+	})
+}
+
+// Who asked for a print is in the audit log and with the print, also when it
+// only moves one that waits: a fax the box prints by itself and one somebody
+// else asked for. A token prints as it sends faxes, with fax.send. A person
+// prints 20 faxes in five minutes, and one that is on its way already is none.
+func TestWhoAsksForAPrint(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": t.TempDir(), "NEOPBX_ASTERISK_SPOOL_DIR": t.TempDir()})
+		w := newFaxWorld(t, s)
+		ids := map[string]string{}
+		for _, name := range []string{"Upstairs", "Office"} {
+			addPrinter(t, db, name, nil)
+			var id int64
+			if err := db.QueryRow(t.Context(), `SELECT id FROM fax_printers WHERE name = ?`, name).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			ids[name] = strconv.FormatInt(id, 10)
+		}
+		w.owner.do("PATCH", "/api/fax/boxes/"+w.salesBox, map[string]any{"printer_id": ids["Upstairs"]}).want(t, 200, "the box's printer")
+		// Nothing runs the printers here, so every print waits
+		w.ben.sendFax(map[string]string{"box_id": w.benBox, "number": "888"}, faxPNG()).want(t, 201, "a fax the box prints by itself")
+		auto := ""
+		for _, it := range w.tina.do("GET", "/api/faxes?direction=in&box_id="+w.salesBox, nil).want(t, 200, "inbox").items() {
+			if f := it.(map[string]any); f["id"] != w.salesFax {
+				auto = f["id"].(string)
+			}
+		}
+		// asked is the newest entry and who the print says asked last
+		asked := func(fax string) string {
+			t.Helper()
+			var who, details string
+			var last sql.NullString
+			if err := db.QueryRow(t.Context(), `SELECT a.username, l.details FROM audit_log l JOIN accounts a ON a.id = l.actor_id
+				WHERE l.action = 'fax.print_requested' AND l.target_id = ? ORDER BY l.id DESC LIMIT 1`, fax).Scan(&who, &details); err != nil {
+				t.Fatalf("no entry for the print of fax %s: %v", fax, err)
+			}
+			if err := db.QueryRow(t.Context(), `SELECT a.username FROM fax_prints p LEFT JOIN accounts a ON a.id = p.requested_by WHERE p.fax_id = ? ORDER BY p.id DESC LIMIT 1`, fax).Scan(&last); err != nil {
+				t.Fatal(err)
+			}
+			var d map[string]any
+			_ = json.Unmarshal([]byte(details), &d)
+			return fmt.Sprint(who, " ", last.String, " ", d["printer_before"], " ", d["printer"])
+		}
+		to := func(c *client, fax, printer string) answer {
+			if printer == "" {
+				return c.do("POST", "/api/faxes/"+fax+"/print", nil)
+			}
+			return c.do("POST", "/api/faxes/"+fax+"/print", map[string]any{"printer_id": ids[printer]})
+		}
+		to(w.vera, auto, "Office").want(t, 200, "move what the box prints by itself")
+		if got := asked(auto); got != "vera vera Upstairs Office" {
+			t.Errorf("a print of the box's own that moved: %s", got)
+		}
+		to(w.tina, w.salesFax, "").want(t, 200, "print")
+		if got := asked(w.salesFax); got != "tina tina <nil> Upstairs" {
+			t.Errorf("a print: %s", got)
+		}
+		to(w.vera, w.salesFax, "Office").want(t, 200, "move what tina asked for")
+		if got := asked(w.salesFax); got != "vera vera Upstairs Office" {
+			t.Errorf("tina's print that vera moved: %s", got)
+		}
+
+		views := w.token(t, w.owner, "192.0.2.243", map[string]any{"name": "views", "permissions": []string{"fax.view"}})
+		sends := w.token(t, w.owner, "192.0.2.244", map[string]any{"name": "sends", "permissions": []string{"fax.view", "fax.send"}})
+		for name, tc := range map[string]struct {
+			c      *client
+			prints bool
+		}{"a token that views": {views, false}, "a token that sends": {sends, true}, "a person who views": {w.vera, true}} {
+			box := tc.c.do("GET", "/api/fax/boxes/"+w.salesBox, nil).want(t, 200, "the box").data()["allowed"].(map[string]any)
+			if box["print"] != tc.prints || box["pick_printer"] != tc.prints {
+				t.Errorf("%s: allowed %v", name, box)
+			}
+			for _, printer := range []string{"", "Office", "Upstairs"} {
+				if a := to(tc.c, w.salesFax, printer); a.status != map[bool]int{true: 200, false: 403}[tc.prints] {
+					t.Errorf("%s prints on %q: %d %s", name, printer, a.status, a.raw)
+				}
+			}
+		}
+
+		// Tina asked for one so far
+		to(w.tina, w.salesFax, "Office").want(t, 200, "print")
+		for range 5 {
+			to(w.tina, w.salesFax, "Office").want(t, 200, "it waits there already")
+		}
+		for i := range 18 {
+			to(w.tina, w.salesFax, []string{"Upstairs", "Office"}[i%2]).want(t, 200, "print")
+		}
+		if a := to(w.tina, w.salesFax, "Upstairs"); a.status != 429 || a.code() != "fax_print_rate_limited" || a.header.Get("Retry-After") == "" {
+			t.Errorf("the 21st: %d %s", a.status, a.raw)
+		}
+		to(w.vera, w.salesFax, "Upstairs").want(t, 200, "somebody else's")
+		s.clock.Add(5*time.Minute + time.Second)
+		to(w.tina, w.salesFax, "Office").want(t, 200, "five minutes later")
 	})
 }

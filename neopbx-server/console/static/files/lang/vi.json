@@ -622,6 +622,7 @@
     "fax_pages_yours": "Các trang khác của bạn vẫn đang được vẽ. Hãy thử lại sau giây lát.",
     "fax_pdf_unsupported": "Máy chủ này không đọc được tệp PDF. Hãy gửi hình ảnh hoặc nhờ quản trị viên cài poppler-utils.",
     "fax_person_no_extension": "Người này không có máy lẻ nên không có số nào dẫn đến họ.",
+    "fax_print_rate_limited": "Bạn đã in nhiều fax trong thời gian ngắn. Hãy đợi vài phút rồi thử lại.",
     "fax_printer_address_invalid": "Máy in không thể có địa chỉ này.",
     "fax_printer_format": "Máy in không nhận PDF, cũng không nhận raster PWG hay Apple.",
     "fax_printer_in_use": "Hộp fax của phòng ban khác đang in trên máy in này. Hãy gán máy in khác cho chúng trước.",

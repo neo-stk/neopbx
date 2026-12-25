@@ -57,6 +57,10 @@ func mayEdit(r *http.Request, b fax.Box) bool {
 	return authn.Grants(r).HasIn("fax.edit", b.DepartmentID)
 }
 
+// mayPrint: whoever reads the box, a token as for sending a fax: one made to
+// read faxes takes no paper.
+func mayPrint(r *http.Request) bool { return writes(r) && sendsOwnBoxes(r) }
+
 // picksPrinter: whoever reads the box, as printing on its own printer (#3049),
 // while the box may use more than one. Which ones is PrintFax's to check.
 func picksPrinter(printers int) bool { return printers > 1 }
@@ -77,8 +81,8 @@ func allowedOn(r *http.Request, b fax.Box, set fax.Settings, reads, hasExtension
 		Delete:      w && mayDeleteFaxes(r, b, reads),
 		Unread:      w,
 		Forward:     w && mayForward(r, b, set),
-		Print:       w && b.PrinterID != nil,
-		PickPrinter: w && picksPrinter(printers),
+		Print:       mayPrint(r) && b.PrinterID != nil,
+		PickPrinter: mayPrint(r) && picksPrinter(printers),
 		Edit:        w && mayEdit(r, b),
 	}
 }
@@ -140,7 +144,7 @@ func (h *handlers) withRetryable(r *http.Request, faxes []fax.Fax) ([]fax.Fax, e
 		}
 		if f.Print != nil {
 			f.Print.ReasonText = reasonText(r, f.Print.Reason)
-			if f.Print.Reason == fax.PrintComputerGone && f.Print.FinishedAt.IsZero() && writes(r) {
+			if f.Print.Reason == fax.PrintComputerGone && f.Print.FinishedAt.IsZero() && mayPrint(r) {
 				if printers == nil {
 					var err error
 					if printers, err = fax.PrintersFor(ctx, h.d.Store); err != nil {

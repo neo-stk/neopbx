@@ -20,7 +20,7 @@ import (
 // their box and sends nothing, a token follows the send rule, and an admin
 // signed in as a person forwards nothing; with forwarding off on the
 // server, nobody does. Whoever reads a box's faxes prints them on any printer
-// the box may use, without fax.edit (#3049).
+// the box may use, without fax.edit (#3049), and a token only with fax.send.
 func TestAFaxBoxSaysWhatTheRoutesAllow(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": t.TempDir(), "NEOPBX_ASTERISK_SPOOL_DIR": t.TempDir()})
@@ -78,7 +78,7 @@ func TestAFaxBoxSaysWhatTheRoutesAllow(t *testing.T) {
 			// Their own box: no fax.edit, and any printer
 			"tina tina: read send retry cancel delete unread forward pick_printer\n",
 			// A token that only reads may only read
-			"vera-token Sales fax: read unread pick_printer\n",
+			"vera-token Sales fax: read unread\n",
 			// A read-only token reads, whatever it holds
 			"owner-look Sales fax: read\n",
 			"owner-read-only Sales fax: read\n",

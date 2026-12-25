@@ -3,11 +3,13 @@ package fax
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
@@ -17,6 +19,11 @@ import (
 // up; whoever edits boxes sees their names to pick one, not their addresses.
 
 func registerPrinters(d *kit.Deps, h *handlers) {
+	h.prints = limits.New(limits.Config{Name: "fax_print", WindowMs: printsIn.Milliseconds(), Max: maxPrints, Now: h.a.Now,
+		KeyKind: "person", Key: func(r *http.Request) string { return idText(accountID(r)) },
+		MessageFor: func(r *http.Request) any {
+			return map[string]any{"success": false, "error": kit.T(r, "api_errors.fax_print_rate_limited", nil), "code": "fax_print_rate_limited"}
+		}})
 	r := d.Router
 	need := d.RequirePermission("server.config")
 	r.Get("/api/fax/printers", h.listPrinters, d.RequireAuth)
@@ -33,6 +40,13 @@ func registerPrinters(d *kit.Deps, h *handlers) {
 	r.Delete("/api/fax/computers/{computer}", h.removeComputer, d.RequireAuth)
 	r.Get("/api/fax/computers/{computer}/jobs/{job}/document", h.computerDocument, d.RequireAuth)
 }
+
+// A person prints maxPrints faxes in printsIn, so nobody empties a printer's
+// paper. What boxes print by themselves does not count.
+const (
+	maxPrints = 20
+	printsIn  = 5 * time.Minute
+)
 
 // printerView is a printer with its problem as a sentence.
 type printerView struct {
@@ -277,8 +291,8 @@ func (h *handlers) otherPrinters(w http.ResponseWriter, r *http.Request) {
 }
 
 // printFax prints a fax on its box's printer, or on another one its box may use
-// that the request names. Who may read the fax may print it on either (#3049); a
-// read-only token is refused before the route runs.
+// that the request names. Who may read the fax may print it on either (#3049),
+// a token as mayPrint says; a read-only one is refused before the route runs.
 func (h *handlers) printFax(w http.ResponseWriter, r *http.Request) {
 	f, _, ok := h.pathFax(w, r)
 	if !ok {
@@ -290,6 +304,10 @@ func (h *handlers) printFax(w http.ResponseWriter, r *http.Request) {
 	if !kit.BindOptional(w, r, &in) {
 		return
 	}
+	if !mayPrint(r) {
+		routeutil.Forbidden(w, r, "fax.send")
+		return
+	}
 	printer := int64(0)
 	if in.PrinterID != "" {
 		if printer, ok = routeutil.ParseID(in.PrinterID); !ok {
@@ -297,10 +315,22 @@ func (h *handlers) printFax(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	got, err := h.s.PrintFax(r.Context(), f, accountID(r), printer, func(tx *store.Tx, printer string) error {
-		return audit(r, tx, auditlog.Entry{Action: "fax.print_requested", TargetType: "fax", TargetID: idText(f.ID), DepartmentID: f.DepartmentID,
-			Details: map[string]any{"box": f.BoxName, "printer": printer}})
+	if !h.prints.Allow(w, r) {
+		return
+	}
+	printed := false
+	got, err := h.s.PrintFax(r.Context(), f, accountID(r), printer, func(tx *store.Tx, printer, before string) error {
+		printed = true
+		details := map[string]any{"box": f.BoxName, "printer": printer}
+		if before != "" {
+			details["printer_before"] = before
+		}
+		return audit(r, tx, auditlog.Entry{Action: "fax.print_requested", TargetType: "fax", TargetID: idText(f.ID), DepartmentID: f.DepartmentID, Details: details})
 	})
+	if err != nil || !printed {
+		// Refused, or on its way already: no sheet more
+		h.prints.Forgive(r)
+	}
 	if err != nil {
 		fail(w, r, "print fax", err)
 		return

@@ -622,6 +622,7 @@
     "fax_pages_yours": "Dine andre sider bliver stadig tegnet. Prøv igen om lidt.",
     "fax_pdf_unsupported": "Denne server kan ikke læse pdf-filer. Send et billede, eller bed en administrator installere poppler-utils.",
     "fax_person_no_extension": "Denne person har intet lokalnummer, så intet nummer fører til personen.",
+    "fax_print_rate_limited": "Du har udskrevet mange faxer på kort tid. Vent et par minutter, og prøv igen.",
     "fax_printer_address_invalid": "En printer kan ikke have denne adresse.",
     "fax_printer_format": "Printeren tager hverken PDF eller PWG- eller Apple-raster.",
     "fax_printer_in_use": "Faxbokse i andre afdelinger udskriver på denne printer. Giv dem først en anden.",
