@@ -210,7 +210,9 @@ func (r *records) printers() []Announced {
 			have[label] = true
 			a := list[0]
 			a.TLS = service == services[0]
+			// Cut by its own length: the lower case of a name can be longer
 			name := r.found[key]
+			name = name[:len(name)-len(service)-1]
 			// Whoever picks it from the list did not ask for a password without
 			// encryption, so an address without it goes without its scheme
 			find := a.URI()
@@ -220,7 +222,7 @@ func (r *records) printers() []Announced {
 			if plain, both := r.srv[label+"."+services[1]]; both && a.TLS && plain.Port == srv.Port && len(path) > 1 {
 				find = netip.AddrPortFrom(ip, srv.Port).String() + path
 			}
-			out = append(out, Announced{Name: Clean(unescape(name[:len(label)]), 80), Model: Clean(t["ty"], 120), Address: a, Find: find})
+			out = append(out, Announced{Name: Clean(unescape(name), 80), Model: Clean(t["ty"], 120), Address: a, Find: find})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Announced) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })

@@ -1,6 +1,8 @@
 package ipp
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"golang.org/x/net/dns/dnsmessage"
@@ -55,5 +57,28 @@ func TestThePrintersOfTheNetwork(t *testing.T) {
 	if len(got) != 2 || got[0].Name != "Archive" || got[0].Address.URI() != "ipp://192.0.2.21:631/ipp/print" ||
 		got[0].Find != "192.0.2.21:631/ipp/print" || got[1].Find != "192.0.2.20:631/ipp/print" || got[1].Name != "Office" || got[1].Address.URI() != "ipps://192.0.2.20:631/ipp/print" || got[1].Model != "Fernhill LaserPage [2J" {
 		t.Errorf("%+v", got)
+	}
+}
+
+// A printer may have any name, also one whose lower case has another length
+// or that is no text.
+func TestPrintersWithUnusualNamesAreListed(t *testing.T) {
+	for name, want := range map[string]string{
+		strings.Repeat("\u023a", 20):      strings.Repeat("\u023a", 20),
+		"Lab" + strings.Repeat("\xff", 9): "Lab",
+		"\u0130zmir":                      "\u0130zmir",
+	} {
+		r := newRecords()
+		r.read(announce(t,
+			[4]string{name, "_ipp._tcp.local.", "lab.local.", "192.0.2.22"},
+			[4]string{"Archive", "_ipp._tcp.local.", "archive.local.", "192.0.2.21"}))
+		var got []string
+		for _, p := range r.printers() {
+			got = append(got, p.Name)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, []string{"Archive", want}) {
+			t.Errorf("%q: %q", name, got)
+		}
 	}
 }
