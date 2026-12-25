@@ -125,6 +125,9 @@
 		max-width: var(--measure);
 		margin-block-end: var(--space-4);
 	}
+	.case > :global(:first-child) {
+		margin-block-end: 0;
+	}
 	.state {
 		display: flex;
 		flex-wrap: wrap;

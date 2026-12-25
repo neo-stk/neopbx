@@ -3,6 +3,7 @@
 package calls_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -245,5 +246,62 @@ func TestAnExceptionByOfficeHoursReboundsAndLeavesAnEmergencyCallBackAlone(t *te
 	if rang(rec, "c1") {
 		t.Errorf("the call-back went to Carol: %s", segmentsOf(rec))
 	}
+	pbx.AssertIdle(ctx)
+}
+
+// Bob forwards all calls by dial code: his phone hears the tone for on, the
+// next call rings Carol with audio, 112 from his phone still reaches the
+// emergency service, and after the code that switches the forward off his own
+// phone rings again.
+func TestACallForwardByDialCodeSendsCallsOnUntilItIsOff(t *testing.T) {
+	t.Parallel()
+	src := forwarding.NewMemorySource()
+	setup := forwardingSetup(t, src)
+	setup.DialCodes = func(*calls.PBX) *engine.DialCodes {
+		f := engine.NewDialCodes(engine.StaticDialCodes{{Code: "*21*", Feature: forwarding.FeatureForwardAll}, {Code: "#21", Feature: forwarding.FeatureForwardAllOff}})
+		forwarding.RegisterForwardCodes(f, nil, func(_ context.Context, ch forwarding.ForwardChange) (forwarding.ForwardInfo, error) {
+			st := forwarding.DefaultState(ch.ExtensionID)
+			st.Forwards = map[string]forwarding.CallForward{ch.Case: {Enabled: ch.On, Target: ch.Target}}
+			src.Set(st)
+			return forwarding.ForwardInfo{Enabled: ch.On}, nil
+		})
+		return f
+	}
+	pbx := calls.Start(t, setup)
+	dial := func(number string, tone float64) {
+		t.Helper()
+		ctx := pbx.Context()
+		code, err := pbx.Phone("b1").Dial(ctx, number)
+		must(t, err)
+		must(t, code.WaitAnswered(ctx))
+		must(t, code.Hears(ctx, tone))
+		must(t, code.WaitEnded(ctx))
+	}
+	dial("*21*203", forwarding.ForwardOnTone)
+
+	ctx := pbx.Context()
+	out, err := pbx.Phone("a1").Dial(ctx, "202")
+	must(t, err)
+	carol, err := pbx.Phone("c1").WaitCall(ctx)
+	must(t, err)
+	must(t, carol.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.Hangup(ctx))
+	must(t, carol.WaitEnded(ctx))
+
+	ctx = pbx.Context()
+	help, err := pbx.Phone("b1").Dial(ctx, "112")
+	must(t, err)
+	must(t, help.WaitAnswered(ctx))
+	must(t, help.Hangup(ctx))
+
+	dial("#21", forwarding.ForwardOffTone)
+	ctx = pbx.Context()
+	out, err = pbx.Phone("a1").Dial(ctx, "202")
+	must(t, err)
+	bob, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, out.Hangup(ctx))
+	must(t, bob.WaitEnded(ctx))
 	pbx.AssertIdle(ctx)
 }
