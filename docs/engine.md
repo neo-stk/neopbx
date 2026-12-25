@@ -120,7 +120,11 @@ after it (#2841). That connection stays up and brings no events, and Asterisk sa
 While a call holds the application, `GET /applications/neopbx` still answers as if it were in use
 (#3013). So a connected client asks for an event of its own (`POST /events/user/neopbx-hears`),
 first after 500 ms and then every 5 s. When it does not come within 2 s while no other event comes
-either, twice in a row, or when Asterisk answers 404, the client connects again.
+either, twice in a row, or when Asterisk answers 404, the client connects again. Asterisk refuses a
+call between devices after some five seconds without the server, so the client is quicker when
+Asterisk stood still for a dial (it was given up, or took a second): it waits 500 ms instead of 2 s
+for the first event, and connects again without a pause. It does so once (#3168), until a connection has
+brought an event.
 
 After every connect the engine compares its calls with Asterisk. A call whose channel is gone ends.
 When a talking call of two has only one party in its bridge, seen twice within the orphan grace, the
