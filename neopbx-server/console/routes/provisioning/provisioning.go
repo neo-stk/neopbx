@@ -114,6 +114,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	d.KeysChanged = h.keysChanged
 	d.PhoneAuthority, d.PhonesLacking = h.phoneAuthority, h.phonesLacking
 	d.EndingMakerAuthorities = h.endingMakerAuthorities
+	d.PhoneCertificatesRequired = h.certificatesRequired
 	if d.Certs != nil {
 		// From here on a certificate phones would refuse waits for them
 		d.Certs.SetPhones(phonesAndCertificates{svc})

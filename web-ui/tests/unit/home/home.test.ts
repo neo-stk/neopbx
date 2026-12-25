@@ -87,6 +87,50 @@ describe('attentionCopy describes each condition', () => {
 			action: 'Open updates'
 		},
 		{
+			// Phones with a certificate of an authority this version has a newer one of (#3155)
+			item: {
+				kind: 'phone_maker_authority_ending',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/devices/phones',
+				details: {
+					maker: 'Algo',
+					ends: '2028-12-14T20:21:11.000Z',
+					ended: 'false',
+					required: 'false',
+					newer: 'true',
+					names: '201 Gate, 202 Yard'
+				}
+			},
+			title: '2 Algo phones have device certificates that count only until December 14, 2028',
+			detail: 'they count as phones without a device certificate: 201 Gate, 202 Yard',
+			action: 'Open the phones'
+		},
+		{
+			item: {
+				kind: 'phone_certificate_ended',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/devices/phones/7',
+				details: { name: '201 Gate', names: '201 Gate', required: 'false' }
+			},
+			title: '1 desk phone gets no settings since its certificate expired',
+			detail: 'Open the window of each to let it in: 201 Gate',
+			action: 'Open the phone'
+		},
+		{
+			item: {
+				kind: 'phone_certificate_ended',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/devices/phones',
+				details: { names: '201 Gate, 202 Yard', required: 'true' }
+			},
+			title: '2 desk phones get no settings since their certificates expired',
+			detail: 'Device certificates is set to Require. Choose another setting',
+			action: 'Open the phones'
+		},
+		{
 			item: {
 				kind: 'call_flow_messages_lost',
 				severity: 'warning',
