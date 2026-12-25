@@ -261,7 +261,7 @@
 	}
 	/* Its text on the fields' edge */
 	.take {
-		margin-inline-start: calc(var(--space-3) * -1);
+		margin-inline-start: calc(var(--space-2) * -1);
 	}
 	.note {
 		margin: var(--space-3) 0 0;
