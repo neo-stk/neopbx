@@ -72,11 +72,26 @@ func removePrinter(t *testing.T, name string) {
 	}
 }
 
+// longPath is a folder's path without shortened names (RUNNER~1), which the
+// spooler takes for no port: the job then stays with an error.
+func longPath(t *testing.T, path string) string {
+	t.Helper()
+	short, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := make([]uint16, windows.MAX_LONG_PATH)
+	if _, err := windows.GetLongPathName(short, &long[0], uint32(len(long))); err != nil {
+		t.Fatal(err)
+	}
+	return windows.UTF16ToString(long)
+}
+
 // filePrinter makes a printer of this test whose port is a file, so its jobs go
 // through the spooler as on paper, and removes it afterwards.
 func filePrinter(t *testing.T) (name, file string) {
 	t.Helper()
-	name, file = fmt.Sprintf("Paper test %d %s", os.Getpid(), t.Name()), filepath.Join(t.TempDir(), "paper.pdf")
+	name, file = fmt.Sprintf("Paper test %d %s", os.Getpid(), t.Name()), filepath.Join(longPath(t, t.TempDir()), "paper.pdf")
 	powershellFor(t, "Add-PrinterPort -Name "+psQuote(file)+"; Add-Printer -Name "+psQuote(name)+" -DriverName "+psQuote(pdfDriver)+" -PortName "+psQuote(file))
 	t.Cleanup(func() {
 		removePrinter(t, name)
@@ -200,6 +215,9 @@ func onWindows(t *testing.T, dir string, j LocalJob, d time.Duration) []LocalSta
 	}
 	if len(got) == 0 {
 		t.Fatal("it said nothing")
+	}
+	if !got[len(got)-1].final() {
+		t.Logf("in the queue: %+v", queued(t, j.Printer))
 	}
 	return got
 }
