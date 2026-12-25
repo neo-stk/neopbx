@@ -1106,10 +1106,11 @@ jobs:
     steps:
       # Some hosted runners start with the image's outbound-proxy on
       # 127.0.0.2:443 (actions/runner-images#15496), which keeps the
-      # installer from publishing 443 on every address. On a pull request
-      # such a runner runs the same install with HTTPS on 8443 and HTTP on
-      # 8080 and says so; main, the nightly run and a run by hand insist on
-      # 443 and 80.
+      # installer from publishing 443 on every address. In a pull request and
+      # on a merge to main such a runner runs the same install with HTTPS on
+      # 8443 and HTTP on 8080 and says so, so a red main is a fault of ours.
+      # The nightly run and a run by hand, which a release waits for, insist
+      # on 443 and 80.
       - name: Check that the runner left TCP 80 and 443 free
         env:
           EVENT: ${{ github.event_name }}
@@ -1121,7 +1122,7 @@ jobs:
           }
           busy=$(held 'sport = :80 or sport = :443')
           [ -n "$busy" ] || exit 0
-          if [ "$EVENT" != pull_request ]; then
+          if [ "$EVENT" != pull_request ] && [ "$EVENT" != push ]; then
             echo "::error::This runner started with $busy in use, so the install can't run on 443 and 80 here. Run the job again to get another runner (actions/runner-images#15496)."
             exit 1
           fi
@@ -1132,7 +1133,7 @@ jobs:
           fi
           echo "E2E_HTTPS_PORT=8443" >> "$GITHUB_ENV"
           echo "E2E_HTTP_PORT=8080" >> "$GITHUB_ENV"
-          echo "::notice::This runner started with $busy in use (actions/runner-images#15496), so the install runs with HTTPS on 8443 and HTTP on 8080. Main and the nightly run check 443 and 80."
+          echo "::notice::This runner started with $busy in use (actions/runner-images#15496), so the install runs with HTTPS on 8443 and HTTP on 8080. The nightly run and a run by hand check 443 and 80."
           printf '%s\n' "The runner held $busy, so this run's Docker install used HTTPS on 8443 and HTTP on 8080 instead of 443 and 80." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
