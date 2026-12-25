@@ -647,7 +647,8 @@ of an extension also a permission over that extension
 ([presence.md](presence.md#who-may-see-whom)).
 
 The boxes and faxes the person reads take `fax.view`, `fax.send` or `fax.edit` among the token's
-permissions. Without one the lists are empty, a fax or box answers 404, and sending a fax 403.
+permissions, and the personal phonebook `phonebook.view` or `phonebook.edit`. Without one the lists are
+empty, a fax, box or entry answers 404, and sending a fax or adding an entry 403.
 
 A token can also be made for one purpose. The browser extension's token (purpose `click_to_call`,
 made by its pairing, [apps.md](apps.md)) holds no permission and reaches only the routes that place

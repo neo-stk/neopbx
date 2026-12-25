@@ -42337,7 +42337,7 @@
           "phonebook"
         ],
         "summary": "List phonebook entries",
-        "description": "In the order of the phonebook settings: the signed-in account's own entries and the company entries it sees. A company entry is seen with phonebook.view in its department, and outside multi-company mode by everyone with phonebook.view when its department is published. Needs no permission for the own book.",
+        "description": "In the order of the phonebook settings: the signed-in account's own entries and the company entries it sees. A company entry is seen with phonebook.view in its department, and outside multi-company mode by everyone with phonebook.view when its department is published. Needs no permission for the own book; a scoped API token reaches it when it names `phonebook.view` or `phonebook.edit`.",
         "security": [
           {
             "session": []
@@ -42438,7 +42438,7 @@
           "phonebook"
         ],
         "summary": "Add a phonebook entry",
-        "description": "Numbers may be written as people dial them; the server stores them in E.164 with its country and area code. A personal entry needs no permission. A company entry needs phonebook.edit in its department; without department_id it goes into the one department the permission reaches, or the default department for a system role. Writes `phonebook.entry_created`. 400 `phonebook_scope_invalid`, `phonebook_department_missing`, `phonebook_name_missing`, `phonebook_numbers_missing`, `phonebook_number_invalid`, `phonebook_number_kind_invalid`, `phonebook_email_invalid`, `phonebook_text_too_long`; 409 `phonebook_duplicate` when the book has an entry with one of the numbers.",
+        "description": "Numbers may be written as people dial them; the server stores them in E.164 with its country and area code. A personal entry needs no permission, for a scoped API token `phonebook.view` or `phonebook.edit`. A company entry needs phonebook.edit in its department; without department_id it goes into the one department the permission reaches, or the default department for a system role. Writes `phonebook.entry_created`. 400 `phonebook_scope_invalid`, `phonebook_department_missing`, `phonebook_name_missing`, `phonebook_numbers_missing`, `phonebook_number_invalid`, `phonebook_number_kind_invalid`, `phonebook_email_invalid`, `phonebook_text_too_long`; 409 `phonebook_duplicate` when the book has an entry with one of the numbers.",
         "security": [
           {
             "session": []

@@ -3,11 +3,13 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
-## API tokens need a permission for faxes
+## API tokens need a permission for faxes and the personal phonebook
 
 An API token with chosen permissions reaches the fax boxes of the person who made it only when **See faxes of others**,
-**Send faxes** or **Change fax boxes** is among them. Without one, its lists are empty. If a script of yours reads faxes, make
-it a new token with one of them. Tokens with all your permissions work as before.
+**Send faxes** or **Change fax boxes** is among them, and their personal phonebook only with **See the phonebook** or
+**Change the phonebook**. Without one, its lists are empty. If a script of yours reads faxes or personal contacts, make
+it a new token with one of them. A person whose role has none of the fax permissions uses a token with all their
+permissions for it. Tokens with all your permissions work as before.
 
 ## New dial codes for call forwarding
 
