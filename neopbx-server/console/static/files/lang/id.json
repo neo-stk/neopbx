@@ -1541,6 +1541,7 @@
       "open": "Buka NeoPBX di peramban:",
       "password_ask": "Nama pengguna akun yang mendapat kata sandi baru. Sesinya berakhir.",
       "password_done": "Kata sandi baru {user}:\n\n    {password}\n\nMasuk dengannya lalu segera ubah. Kata sandi ini hanya ditampilkan di sini.",
+      "password_here_ask": "{user} masuk melalui penyedia atau direktori. Izinkan pemilik ini masuk dengan kata sandi di sini mulai sekarang? Kunci sandi, token API, dan sesi masuk aplikasi juga berakhir.",
       "password_title": "Kata sandi baru",
       "press_enter": "Tekan Enter untuk menu.",
       "restart_ask": "Mulai ulang sekarang? Panggilan yang berlangsung berakhir.",

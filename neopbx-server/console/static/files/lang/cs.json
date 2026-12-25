@@ -1541,6 +1541,7 @@
       "open": "Otevřete NeoPBX v prohlížeči:",
       "password_ask": "Uživatelské jméno účtu, který dostane nové heslo. Jeho relace skončí.",
       "password_done": "Nové heslo účtu {user}:\n\n    {password}\n\nPřihlaste se jím a hned ho změňte. Zobrazí se jen tady.",
+      "password_here_ask": "{user} se přihlašuje přes poskytovatele nebo adresář. Má se tento vlastník odteď přihlašovat heslem zde? Skončí také přístupové klíče, tokeny API a přihlášení v aplikacích.",
       "password_title": "Nové heslo",
       "press_enter": "Stiskněte Enter pro nabídku.",
       "restart_ask": "Restartovat teď? Probíhající hovory skončí.",

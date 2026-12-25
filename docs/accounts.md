@@ -666,6 +666,7 @@ An account without a department gets one server-wide entry. Entries are kept 365
 neopbx-server reset-password USERNAME                         # prints a new password
 neopbx-server reset-password USERNAME --password-stdin        # reads it from standard input
 neopbx-server reset-password USERNAME --remove-second-factor  # also turns the second factor off
+neopbx-server reset-password USERNAME --sign-in-here          # an owner of a provider or the directory signs in here (identity.md)
 neopbx-server console-allow-from show
 neopbx-server console-allow-from clear
 neopbx-server forget-directory-entry USERNAME [--dn DN]      # after the person's directory entry moved; ends every credential

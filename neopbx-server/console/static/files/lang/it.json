@@ -1541,6 +1541,7 @@
       "open": "Apri NeoPBX in un browser:",
       "password_ask": "Nome utente dell'account che riceve una nuova password. Le sue sessioni terminano.",
       "password_done": "La nuova password di {user}:\n\n    {password}\n\nAccedi con questa e cambiala subito. Viene mostrata solo qui.",
+      "password_here_ask": "{user} accede tramite un provider o la directory. Consentire a questo proprietario di accedere qui con una password d'ora in poi? Terminano anche le passkey, i token API e gli accessi delle app.",
       "password_title": "Nuova password",
       "press_enter": "Premi Invio per il menu.",
       "restart_ask": "Riavviare ora? Le chiamate in corso terminano.",

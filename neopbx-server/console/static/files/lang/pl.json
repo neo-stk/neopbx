@@ -1541,6 +1541,7 @@
       "open": "Otwórz NeoPBX w przeglądarce:",
       "password_ask": "Nazwa użytkownika konta, które dostaje nowe hasło. Jego sesje się kończą.",
       "password_done": "Nowe hasło konta {user}:\n\n    {password}\n\nZaloguj się nim i od razu je zmień. Jest pokazywane tylko tutaj.",
+      "password_here_ask": "{user} loguje się przez dostawcę lub katalog. Czy ten właściciel ma się od teraz logować hasłem tutaj? Klucze dostępu, tokeny API i logowania w aplikacjach też się kończą.",
       "password_title": "Nowe hasło",
       "press_enter": "Naciśnij Enter, aby otworzyć menu.",
       "restart_ask": "Uruchomić ponownie teraz? Trwające połączenia się zakończą.",
