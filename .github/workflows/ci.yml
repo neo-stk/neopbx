@@ -1759,7 +1759,8 @@ jobs:
           else
             hdiutil attach -nobrowse -mountpoint /Volumes/NeoPBX release/*.dmg
             cp -R /Volumes/NeoPBX/NeoPBX.app /Applications/
-            hdiutil detach /Volumes/NeoPBX
+            # Spotlight may still read the volume; the app is copied already
+            hdiutil detach /Volumes/NeoPBX || hdiutil detach -force /Volumes/NeoPBX
             # Finder registers an app it copies with Launch Services, cp does not: the fax
             # printer's link (neopbx-fax://) finds the app through it
             /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/NeoPBX.app
