@@ -3738,6 +3738,8 @@ update_server() {
 		active "$SERVER_UNIT" || way="$way. $(way_on)"
 		die "NeoPBX $NEW_SERVER_VERSION cannot open the database: a newer version changed it. Nothing changed." "$way"
 	fi
+	local fits
+	fits=$(opens "$bin")
 	COPY_BEFORE=$(copy_info at)
 	SNAPSHOT_MADE=false
 	systemctl stop "$SERVER_UNIT"
@@ -3750,7 +3752,7 @@ update_server() {
 		die "The update stopped before it changed anything: there is no copy of the database to go back to. The server runs $(state_get server_version) again." \
 			"Free some disk space (df -h $DATA) and update again."
 	fi
-	starts_on_its_own "$NEW_SERVER_VERSION" "$(opens "$bin")"
+	starts_on_its_own "$NEW_SERVER_VERSION" "$fits"
 	install_server "$NEW_SERVER"
 	SERVER_CHANGED=true
 	server_env_missing "$bin"
