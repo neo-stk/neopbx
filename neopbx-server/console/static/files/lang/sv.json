@@ -10357,7 +10357,8 @@
       "feed_failed": "Flöde misslyckades",
       "feed_fetched": "Flöde hämtat",
       "limited": "Begränsad",
-      "spared": "Skonad"
+      "spared": "Skonad",
+      "unproven": "Avsändare inte styrkt"
     },
     "length_no_limit": "valfri längd",
     "limits_title": "Gränser för externa samtal",

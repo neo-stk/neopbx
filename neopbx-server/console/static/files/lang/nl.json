@@ -10357,7 +10357,8 @@
       "feed_failed": "Feed mislukt",
       "feed_fetched": "Feed opgehaald",
       "limited": "Begrensd",
-      "spared": "Gespaard"
+      "spared": "Gespaard",
+      "unproven": "Afzender niet bewezen"
     },
     "length_no_limit": "onbeperkte duur",
     "limits_title": "Limieten voor externe gesprekken",

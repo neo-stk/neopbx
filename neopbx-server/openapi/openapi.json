@@ -88393,7 +88393,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["blocked", "spared", "limited", "expired", "feed_fetched", "feed_failed"]
+            "enum": ["blocked", "spared", "unproven", "limited", "expired", "feed_fetched", "feed_failed"]
           },
           "service": {
             "type": "string",

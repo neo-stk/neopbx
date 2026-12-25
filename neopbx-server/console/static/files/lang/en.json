@@ -10357,7 +10357,8 @@
       "feed_failed": "Feed failed",
       "feed_fetched": "Feed fetched",
       "limited": "Limited",
-      "spared": "Spared"
+      "spared": "Spared",
+      "unproven": "Sender not proven"
     },
     "length_no_limit": "any length",
     "limits_title": "Limits of outside calls",

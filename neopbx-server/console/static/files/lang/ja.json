@@ -10357,7 +10357,8 @@
       "feed_failed": "フィード失敗",
       "feed_fetched": "フィード取得",
       "limited": "制限",
-      "spared": "除外"
+      "spared": "除外",
+      "unproven": "送信元が未確認"
     },
     "length_no_limit": "長さは無制限",
     "limits_title": "外線通話の制限",

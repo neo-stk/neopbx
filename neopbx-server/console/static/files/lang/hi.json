@@ -10357,7 +10357,8 @@
       "feed_failed": "फ़ीड विफल",
       "feed_fetched": "फ़ीड लाई गई",
       "limited": "सीमित",
-      "spared": "छोड़ा गया"
+      "spared": "छोड़ा गया",
+      "unproven": "भेजने वाला प्रमाणित नहीं"
     },
     "length_no_limit": "कितनी भी लंबी",
     "limits_title": "बाहरी कॉल की सीमाएँ",

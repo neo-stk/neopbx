@@ -10357,7 +10357,8 @@
       "feed_failed": "Nguồn cấp lỗi",
       "feed_fetched": "Đã lấy nguồn cấp",
       "limited": "Bị giới hạn",
-      "spared": "Được miễn"
+      "spared": "Được miễn",
+      "unproven": "Chưa xác thực nơi gửi"
     },
     "length_no_limit": "không giới hạn thời lượng",
     "limits_title": "Giới hạn cuộc gọi ra ngoài",

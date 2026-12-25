@@ -10357,7 +10357,8 @@
       "feed_failed": "피드 실패",
       "feed_fetched": "피드 가져옴",
       "limited": "제한됨",
-      "spared": "제외"
+      "spared": "제외",
+      "unproven": "발신지 확인 안 됨"
     },
     "length_no_limit": "길이 제한 없음",
     "limits_title": "외부 통화 제한",

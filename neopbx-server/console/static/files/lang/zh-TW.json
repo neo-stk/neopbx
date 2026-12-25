@@ -10357,7 +10357,8 @@
       "feed_failed": "訂閱來源失敗",
       "feed_fetched": "已取得訂閱來源",
       "limited": "已限制",
-      "spared": "已放過"
+      "spared": "已放過",
+      "unproven": "傳送來源未證實"
     },
     "length_no_limit": "時長不限",
     "limits_title": "外線通話限制",

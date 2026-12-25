@@ -10357,7 +10357,8 @@
       "feed_failed": "Fuente fallida",
       "feed_fetched": "Fuente obtenida",
       "limited": "Limitado",
-      "spared": "Respetada"
+      "spared": "Respetada",
+      "unproven": "Remitente no comprobado"
     },
     "length_no_limit": "sin límite de duración",
     "limits_title": "Límites de llamadas externas",

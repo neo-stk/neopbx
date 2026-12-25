@@ -10357,7 +10357,8 @@
       "feed_failed": "Feed mislykkedes",
       "feed_fetched": "Feed hentet",
       "limited": "Begrænset",
-      "spared": "Skånet"
+      "spared": "Skånet",
+      "unproven": "Afsender ikke bekræftet"
     },
     "length_no_limit": "ubegrænset længde",
     "limits_title": "Grænser for eksterne opkald",

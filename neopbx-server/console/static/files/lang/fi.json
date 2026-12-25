@@ -10357,7 +10357,8 @@
       "feed_failed": "Syöte epäonnistui",
       "feed_fetched": "Syöte haettu",
       "limited": "Rajoitettu",
-      "spared": "Säästetty"
+      "spared": "Säästetty",
+      "unproven": "Lähettäjää ei todennettu"
     },
     "length_no_limit": "rajaton kesto",
     "limits_title": "Ulkopuheluiden rajat",

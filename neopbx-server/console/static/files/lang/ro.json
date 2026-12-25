@@ -10358,7 +10358,8 @@
       "feed_failed": "Sursă eșuată",
       "feed_fetched": "Sursă descărcată",
       "limited": "Limitată",
-      "spared": "Cruțată"
+      "spared": "Cruțată",
+      "unproven": "Expeditor nedovedit"
     },
     "length_no_limit": "orice durată",
     "limits_title": "Limite pentru apelurile externe",

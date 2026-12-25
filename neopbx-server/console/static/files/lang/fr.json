@@ -10357,7 +10357,8 @@
       "feed_failed": "Flux en échec",
       "feed_fetched": "Flux récupéré",
       "limited": "Limité",
-      "spared": "Épargnée"
+      "spared": "Épargnée",
+      "unproven": "Expéditeur non prouvé"
     },
     "length_no_limit": "durée illimitée",
     "limits_title": "Limites des appels externes",

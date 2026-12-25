@@ -85,6 +85,8 @@ type Service struct {
 	// limitedAt are the times of the last events about new ones.
 	limited   map[limitedKey]*limitedSource
 	limitedAt []time.Time
+	// unprovenAt are the times of the last EventKindUnproven events.
+	unprovenAt []time.Time
 
 	listenersMu sync.Mutex
 	listeners   []func()

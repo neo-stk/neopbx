@@ -10359,7 +10359,8 @@
       "feed_failed": "Błąd kanału",
       "feed_fetched": "Pobrano kanał",
       "limited": "Ograniczono",
-      "spared": "Oszczędzono"
+      "spared": "Oszczędzono",
+      "unproven": "Nadawca niepotwierdzony"
     },
     "length_no_limit": "dowolna długość",
     "limits_title": "Limity połączeń zewnętrznych",

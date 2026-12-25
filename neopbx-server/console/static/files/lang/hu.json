@@ -10357,7 +10357,8 @@
       "feed_failed": "Forrás hibás",
       "feed_fetched": "Forrás letöltve",
       "limited": "Korlátozva",
-      "spared": "Kímélve"
+      "spared": "Kímélve",
+      "unproven": "A feladó nem igazolt"
     },
     "length_no_limit": "korlátlan hossz",
     "limits_title": "Külső hívások korlátai",

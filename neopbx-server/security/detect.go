@@ -3,6 +3,7 @@ package security
 import (
 	"context"
 	"net/netip"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -18,11 +19,15 @@ type Attempt struct {
 	Kind     string
 	Address  string
 	Username string
+	// Unproven: nothing shows that the request came from Address. Such
+	// failures are counted by themselves and block nobody.
+	Unproven bool
 }
 
 type counterKey struct {
-	kind string
-	net  netip.Prefix
+	kind     string
+	net      netip.Prefix
+	unproven bool
 }
 
 // attempts are the times of the last failures of one kind from one
@@ -74,8 +79,9 @@ func (s *Service) Known(ip string) bool {
 
 // Failed counts a failed request. When the address reached the limit of
 // its kind within the window, it is blocked for the block time, unless
-// an allow entry holds it, it is a loopback address, or it is known and
-// Settings.TrustKnownAddresses is on. It reports whether it blocked.
+// an allow entry holds it, it is a loopback address, it is known and
+// Settings.TrustKnownAddresses is on, or the failures are Unproven. It
+// reports whether it blocked.
 func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 	a, ok := ParseIP(at.Address)
 	if !ok || a.IsLoopback() || a.IsUnspecified() {
@@ -94,7 +100,7 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 	key := HostKey(a)
 	now := s.now()
 	s.mu.Lock()
-	ck := counterKey{at.Kind, key}
+	ck := counterKey{at.Kind, key, at.Unproven}
 	c := s.counters[ck]
 	if c == nil {
 		c = &attempts{}
@@ -110,15 +116,20 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 	reached := len(c.times) >= limit && now.Sub(c.times[0]) <= window
 	username := c.username
 	count := len(c.times)
-	var spare bool
+	var spare string
 	if reached {
 		if knownAt, ok := s.known[key]; ok && set.TrustKnownAddresses && now.Sub(knownAt) < KnownAddressHours*time.Hour {
-			spare = true
+			spare = EventKindSpared
+		} else if at.Unproven {
+			spare = EventKindUnproven
+		}
+		if spare != "" {
 			last, logged := s.spared[key]
 			if logged && now.Sub(last) < window {
 				reached = false // logged in this window already
 			} else {
 				s.spared[key] = now
+				reached = spare != EventKindUnproven || s.roomForUnproven(now)
 			}
 		}
 		delete(s.counters, ck)
@@ -131,9 +142,9 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 	if key.Bits() == key.Addr().BitLen() {
 		text = key.Addr().String()
 	}
-	if spare {
+	if spare != "" {
 		if s.o.DB != nil {
-			_ = writeEvent(ctx, s.o.DB, now, eventIn{Kind: EventKindSpared, Service: serviceOf(at.Kind), Address: text,
+			_ = writeEvent(ctx, s.o.DB, now, eventIn{Kind: spare, Service: serviceOf(at.Kind), Address: text,
 				Username: username, Attempts: count, Detail: at.Kind})
 		}
 		return false
@@ -179,6 +190,23 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 	s.block(ctx, Rule{Action: ActionBlock, Prefix: key, EntryID: idText(id)})
 	return true
 }
+
+// roomForUnproven reports whether one more event about unproven failures
+// may be written: at most maxUnprovenEvents within unprovenOver, so many
+// addresses do not fill the log. s.mu is held.
+func (s *Service) roomForUnproven(now time.Time) bool {
+	s.unprovenAt = slices.DeleteFunc(s.unprovenAt, func(t time.Time) bool { return now.Sub(t) > unprovenOver })
+	if len(s.unprovenAt) >= maxUnprovenEvents {
+		return false
+	}
+	s.unprovenAt = append(s.unprovenAt, now)
+	return true
+}
+
+const (
+	unprovenOver      = 10 * time.Minute
+	maxUnprovenEvents = 50
+)
 
 // serviceOf names the service an attempt was made against.
 func serviceOf(kind string) string {

@@ -10357,7 +10357,8 @@
       "feed_failed": "Feed fehlgeschlagen",
       "feed_fetched": "Feed geholt",
       "limited": "Begrenzt",
-      "spared": "Verschont"
+      "spared": "Verschont",
+      "unproven": "Absender nicht belegt"
     },
     "length_no_limit": "beliebig lang",
     "limits_title": "Grenzen für externe Anrufe",

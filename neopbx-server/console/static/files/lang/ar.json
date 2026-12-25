@@ -10360,7 +10360,8 @@
       "feed_failed": "فشلت الخلاصة",
       "feed_fetched": "جُلبت الخلاصة",
       "limited": "محدود",
-      "spared": "استُثني"
+      "spared": "استُثني",
+      "unproven": "المرسل غير مثبت"
     },
     "length_no_limit": "أي مدة",
     "limits_title": "حدود المكالمات الخارجية",

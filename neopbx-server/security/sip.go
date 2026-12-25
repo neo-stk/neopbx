@@ -91,10 +91,19 @@ func RemoteIP(remote string) string {
 	return ""
 }
 
+// proven reports whether a security event's RemoteAddress is proven: the
+// request came over a connection (TCP, TLS or WebSocket), whose handshake
+// the address answered. A failed request over UDP proves nothing about it.
+func proven(remote string) bool {
+	parts := strings.Split(remote, "/")
+	return len(parts) == 4 && slices.Contains([]string{"TCP", "TLS", "WS", "WSS"}, parts[1])
+}
+
 // HandleSecurityEvent counts one of Asterisk's security events: a failed
 // SIP request counts against its address, a successful authentication
-// makes the address known. Events of other services than PJSIP are left
-// alone. It reports whether the address was blocked.
+// makes the address known, over UDP too, since it takes an answer to a
+// challenge Asterisk made for that address. Events of other services than
+// PJSIP are left alone. It reports whether the address was blocked.
 func (s *Service) HandleSecurityEvent(ctx context.Context, ev SecurityEvent) bool {
 	if !strings.EqualFold(ev.Service, "PJSIP") {
 		return false
@@ -111,7 +120,7 @@ func (s *Service) HandleSecurityEvent(ctx context.Context, ev SecurityEvent) boo
 	if !ok {
 		return false
 	}
-	return s.Failed(ctx, Attempt{Kind: kind, Address: ip, Username: strings.Trim(ev.AccountID, `"`)})
+	return s.Failed(ctx, Attempt{Kind: kind, Address: ip, Username: strings.Trim(ev.AccountID, `"`), Unproven: !proven(ev.RemoteAddress)})
 }
 
 // HandleSignIn counts a sign-in attempt of the console: the address of a

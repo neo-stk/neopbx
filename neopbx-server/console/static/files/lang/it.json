@@ -10357,7 +10357,8 @@
       "feed_failed": "Feed non riuscito",
       "feed_fetched": "Feed scaricato",
       "limited": "Limitato",
-      "spared": "Risparmiato"
+      "spared": "Risparmiato",
+      "unproven": "Mittente non provato"
     },
     "length_no_limit": "durata illimitata",
     "limits_title": "Limiti delle chiamate esterne",

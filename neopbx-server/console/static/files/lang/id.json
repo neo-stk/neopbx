@@ -10357,7 +10357,8 @@
       "feed_failed": "Feed gagal",
       "feed_fetched": "Feed diambil",
       "limited": "Dibatasi",
-      "spared": "Dikecualikan"
+      "spared": "Dikecualikan",
+      "unproven": "Pengirim tidak terbukti"
     },
     "length_no_limit": "durasi tanpa batas",
     "limits_title": "Batas panggilan keluar",

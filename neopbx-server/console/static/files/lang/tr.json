@@ -10357,7 +10357,8 @@
       "feed_failed": "Akış başarısız",
       "feed_fetched": "Akış alındı",
       "limited": "Sınırlandı",
-      "spared": "Korundu"
+      "spared": "Korundu",
+      "unproven": "Gönderen kanıtlanmadı"
     },
     "length_no_limit": "sınırsız süre",
     "limits_title": "Dış arama sınırları",

@@ -265,9 +265,23 @@ that automatic SIP blocks are off.
 | `SuccessfulAuth` | makes the address known |
 | `FailedACL`, `ChallengeSent` | nothing: blocked already, or the first answer to every request |
 
-The address comes from `RemoteAddress` (`IPV4/UDP/203.0.113.7/5060`). Each address counts per kind;
+The address comes from `RemoteAddress` (`IPV4/TCP/203.0.113.7/41000`). Each address counts per kind;
 an IPv6 address counts as its /64, because a host usually holds a whole /64. When an address reaches
 the limit of its kind within the window, it is blocked for the block time.
+
+An event counts only when it has every field Asterisk writes into its security events
+(`security.EventOf`). What is left out is in the server's log, at most one line a minute.
+
+**Only failures over a connection block.** Over TCP, TLS and WebSocket the address answered the
+connection's handshake, so it is proven. Failures over UDP are counted by themselves: when they reach
+the limit, the event `unproven` says so once per window, for at most 50 addresses in ten minutes, and
+nobody is blocked. A successful sign-in makes the address known over UDP too, since it answers a
+challenge made for that address.
+
+What a sender on UDP meets instead: every request without the right password gets the same 401,
+whether the user exists or not, and the [limit of SIP requests](#the-limit-of-sip-requests) holds per
+address and per user. The server makes the SIP passwords of devices and bridges itself, 160 random
+bits; nobody can choose one.
 
 ### The console
 
@@ -363,8 +377,8 @@ server's log say that such a build is older than expected and how to update it.
 ### Events, audit and notices
 
 `security_events` keeps what the protection did, 90 days (`GET /api/security/events`): `blocked`
-(with the attempts counted and the last user name), `spared`, `limited`, `expired`, `feed_fetched`,
-`feed_failed`. Each automatic block also writes the audit entry `security.address_blocked` with the
+(with the attempts counted and the last user name), `spared`, `unproven`, `limited`, `expired`,
+`feed_fetched`, `feed_failed`. Each automatic block also writes the audit entry `security.address_blocked` with the
 actor "attack protection" and publishes `security_address_blocked` on the event bus; an expiry
 publishes `security_address_unblocked`. Changes people make write `security.address_added`,
 `security.address_changed`, `security.address_removed`, `security.settings_changed`,
@@ -515,7 +529,8 @@ NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/security
 ```
 
 - `security/*_test.go`: the address forms, ranges and the allow rule; blocks after wrong passwords,
-  unknown users and refused requests, only within the window, by /64 for IPv6; known and allowed
+  unknown users and refused requests over a connection, only within the window, by /64 for IPv6;
+  failures over UDP logged, without a block; known and allowed
   addresses spared; the block survives a restart and ends with its time; the local unblock reaches
   a running server; feeds; notices at most once per interval; the ACL written for Asterisk; the
   password rules; the call limits from the journal (SQLite and PostgreSQL).
@@ -528,7 +543,7 @@ NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/security
   admin out, blocked addresses get 403 everywhere, failed sign-ins block an address, the routes need
   server.config and a step-up, and the password rules on every path that sets a password.
 - `calls/attack`: a scanner in its own container registers with wrong passwords and unknown users
-  through the real Asterisk; its security events arrive over AMI, its address is blocked in the
+  through the real Asterisk, over UDP without a block and then over TCP; its security events arrive over AMI, its address is blocked in the
   ACL, the right password from there is refused, a real phone on another address registers and
   calls with audio both ways, the block holds while the server is stopped and a new server writes
   the same ACL, and an allow entry lets the scanner in again. The manager user's command is refused.

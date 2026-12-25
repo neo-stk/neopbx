@@ -10358,7 +10358,8 @@
       "feed_failed": "Zdroj selhal",
       "feed_fetched": "Zdroj stažen",
       "limited": "Omezeno",
-      "spared": "Ušetřeno"
+      "spared": "Ušetřeno",
+      "unproven": "Odesílatel neprokázán"
     },
     "length_no_limit": "libovolná délka",
     "limits_title": "Limity odchozích hovorů",
