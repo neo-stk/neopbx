@@ -59,6 +59,7 @@ add_subdirectory("runner")
 # Studio 2026 refuses unless told that the deprecation is known.
 add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
 include(flutter/generated_plugins.cmake)
+include(webrtc_ports.cmake)
 
 
 # === Installation ===

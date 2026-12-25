@@ -8,6 +8,7 @@
   `neopbx fax print` (#3036).
 
 ### Fixed
+- Windows Firewall no longer asks for permission in the middle of the first call, in both desktop apps (#3111).
 - Native install: after a rollback that was cut off, `neopbx.sh status` says where the newest database lies, until when
   it stays and how to take it back. `rollback --undo` names the command that puts in the right build of Asterisk when
   the rollback had already put back the older one (#3133).
