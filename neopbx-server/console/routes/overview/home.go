@@ -380,7 +380,10 @@ const (
 	// AttentionPhoneRefused: desk phones whose requests are refused
 	// because they identified themselves differently from their last
 	// fetch (provisioning.ReasonIdentity), so they keep working with old
-	// settings (#1433). Details: name (one phone) and names.
+	// settings (#1433), or because they ask for their own URL and their
+	// window is closed (provisioning.ReasonWindowClosed). Details: name (one
+	// phone) and names, and window "true" when one of them is of the second
+	// kind.
 	AttentionPhoneRefused = "phone_identity_changed"
 	// AttentionPhoneCertificateEnded: desk phones that get no settings since
 	// their factory certificate, or its maker's authority, has ended (#3155).
@@ -1101,10 +1104,10 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 7d. Desk phones refused for a changed identification or an ended
-	// certificate (device.view)
+	// 7d. Desk phones refused for a changed identification, a closed window
+	// or an ended certificate (device.view)
 	if phoneScope := g.Scope("device.view"); !phoneScope.None() {
-		if item, _, err := h.phoneRefusedAttention(ctx, phoneScope, AttentionPhoneRefused, `f.reason = ?`, provisioning.ReasonIdentity); err != nil {
+		if item, _, err := h.phoneRefusedAttention(ctx, phoneScope, AttentionPhoneRefused, `f.reason IN (?, ?)`, provisioning.ReasonIdentity, provisioning.ReasonWindowClosed); err != nil {
 			routeutil.Internal(w, r, "home refused phones", err)
 			return
 		} else if item.Count > 0 {
@@ -3127,15 +3130,18 @@ func (h *homeHandlers) recordingsNotDeleted(ctx context.Context, scope access.Sc
 }
 
 // phoneRefusedAttention names the desk phones of scope that were refused
-// for a changed identification since their last served fetch. A phone may
-// ask for its phonebook with another program, which does not count. One phone
+// since their last served fetch, by the newest line whose reason is one of
+// refused. A phone may ask for its phonebook with another program, which does
+// not count. One phone
 // links to its page, where Open the window is; several to the list.
 func (h *homeHandlers) phoneRefusedAttention(ctx context.Context, scope access.Scope, kind, refused string, args ...any) (AttentionItem, map[string]bool, error) {
 	scoped, scopeArgs := scope.SQL("e.department_id")
-	rows, err := h.d.Store.Query(ctx, `SELECT p.id, p.mac, p.model, COALESCE(e.number, ''), COALESCE(e.name, '') FROM phones p
+	rows, err := h.d.Store.Query(ctx, `SELECT p.id, p.mac, p.model, COALESCE(e.number, ''), COALESCE(e.name, ''), p.last_fetch_at, l.at, l.reason
+		FROM phones p JOIN phone_fetches l ON l.id = (SELECT f.id FROM phone_fetches f
+			WHERE f.phone_id = p.id AND f.result = 'refused' AND `+refused+` AND f.file NOT LIKE 'phonebook%'
+				AND (p.last_fetch_at IS NULL OR f.at > p.last_fetch_at) ORDER BY f.at DESC LIMIT 1)
 		LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN extensions e ON e.id = d.extension_id
-		WHERE EXISTS (SELECT 1 FROM phone_fetches f WHERE f.phone_id = p.id AND f.result = 'refused' AND `+refused+` AND f.file NOT LIKE 'phonebook%'
-			AND (p.last_fetch_at IS NULL OR f.at > p.last_fetch_at)) AND `+scoped+`
+		WHERE `+scoped+`
 		ORDER BY length(COALESCE(e.number, '')), COALESCE(e.number, ''), p.mac`, append(args, scopeArgs...)...)
 	if err != nil {
 		return AttentionItem{}, nil, err
@@ -3143,12 +3149,22 @@ func (h *homeHandlers) phoneRefusedAttention(ctx context.Context, scope access.S
 	defer rows.Close()
 	var names []string
 	var first int64
+	window := false
 	models := map[string]bool{}
 	for rows.Next() {
 		var id int64
 		var mac, model, number, name string
-		if err := rows.Scan(&id, &mac, &model, &number, &name); err != nil {
+		var reason string
+		var last, at httpx.Time
+		if err := rows.Scan(&id, &mac, &model, &number, &name, &last, &at, &reason); err != nil {
 			return AttentionItem{}, nil, err
+		}
+		if reason == provisioning.ReasonWindowClosed {
+			if !last.IsZero() && at.Sub(last.Time) <= provisioning.SameStart {
+				// It got its files at that start, from its own URL
+				continue
+			}
+			window = true
 		}
 		label := strings.TrimSpace(number + " " + name)
 		if label == "" {
@@ -3167,6 +3183,9 @@ func (h *homeHandlers) phoneRefusedAttention(ctx context.Context, scope access.S
 	if len(names) == 1 {
 		item.Href += "/" + strconv.FormatInt(first, 10)
 		item.Details["name"] = names[0]
+	}
+	if window {
+		item.Details["window"] = "true"
 	}
 	return item, models, nil
 }

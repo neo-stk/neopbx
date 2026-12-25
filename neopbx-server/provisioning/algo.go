@@ -36,8 +36,7 @@ type algoDriver struct{ *templateDriver }
 const algoText = "text/plain; charset=utf-8"
 
 var (
-	algoOwnFile     = regexp.MustCompile(`^algom([0-9A-Fa-f]{12})\.conf$`)
-	algoGenericFile = regexp.MustCompile(`^algop(8301|8305|8373)\.conf$`)
+	algoOwnFile = regexp.MustCompile(`^algom([0-9A-Fa-f]{12})\.conf$`)
 	// No document names the HTTP User-Agent; the parser takes a header
 	// that names Algo and the model
 	algoUA = regexp.MustCompile(`(?i)\bAlgo\b[ /_-]*(8301|8305|8373)\b(?:[ /_-]+v?([0-9]+(?:\.[0-9]+)+))?`)
@@ -48,7 +47,7 @@ func algoFileName(mac string) string { return "algom" + strings.ToUpper(mac) + "
 func (d *algoDriver) Files(m *Model, mac string) []FileSpec {
 	return []FileSpec{
 		{Name: "algop" + m.UserAgentModel + ".conf", Kind: FilePlaceholder, Template: "generic.conf.tmpl", ContentType: algoText},
-		{Name: algoFileName(mac), Kind: FileConfig, Template: "unit.conf.tmpl", Secret: true, ContentType: algoText},
+		{Name: algoFileName(mac), Kind: FileConfig, Template: "unit.conf.tmpl", Secret: true, Keeps: true, ContentType: algoText},
 	}
 }
 
@@ -57,9 +56,9 @@ func (d *algoDriver) Files(m *Model, mac string) []FileSpec {
 func (d *algoDriver) PhoneURL(folder string) string { return folder }
 
 func (d *algoDriver) BootstrapFile(name string) (FileSpec, string, bool) {
-	if algoGenericFile.MatchString(name) {
-		return FileSpec{Name: name, Kind: FilePlaceholder, Template: "generic.conf.tmpl", ContentType: algoText}, "", true
-	}
+	// Not algop<model>.conf: a unit asks for it when it did not get its own
+	// file, and sets what it leaves out, which is everything, to the factory
+	// values
 	if m := algoOwnFile.FindStringSubmatch(name); m != nil {
 		mac, _ := NormalizeMAC(m[1])
 		return FileSpec{Name: name, Kind: FileBootstrap, Template: "bootstrap.conf.tmpl", Secret: true, ContentType: algoText}, mac, true

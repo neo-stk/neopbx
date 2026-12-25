@@ -38,12 +38,12 @@ func yealinkMultiCell(m *Model) bool { return m.Firmware == "multicell" }
 
 func (d *yealinkDriver) Files(m *Model, mac string) []FileSpec {
 	if yealinkMultiCell(m) {
-		return []FileSpec{{Name: mac + ".cfg", Kind: FileConfig, Template: "multicell.cfg.tmpl", Secret: true, ContentType: "text/plain; charset=utf-8"}}
+		return []FileSpec{{Name: mac + ".cfg", Kind: FileConfig, Template: "multicell.cfg.tmpl", Secret: true, Keeps: true, ContentType: "text/plain; charset=utf-8"}}
 	}
 	return []FileSpec{
 		// The common file holds the phone's admin password, so it is
 		// secret too.
-		{Name: m.Vars["common_file"], Kind: FileConfig, Template: "common.cfg.tmpl", Secret: true, ContentType: "text/plain; charset=utf-8"},
+		{Name: m.Vars["common_file"], Kind: FileConfig, Template: "common.cfg.tmpl", Secret: true, Keeps: true, ContentType: "text/plain; charset=utf-8"},
 		{Name: mac + ".cfg", Kind: FileConfig, Template: "mac.cfg.tmpl", Secret: true, ContentType: "text/plain; charset=utf-8"},
 	}
 }

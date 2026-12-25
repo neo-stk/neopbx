@@ -79395,8 +79395,8 @@
         "additionalProperties": false,
         "properties": {
           "code": {
-            "enum": ["no_tones", "no_codec", "server_unchecked", "authority_by_hand", "authority_missing", "authority_one_place", "certificate_name"],
-            "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail. The rest is about the server's certificate. server_unchecked: the model cannot be given its authority, so the phone does not check the server; authority_by_hand: a person has to load the authority on the phone; authority_missing: the server does not have the authority; authority_one_place: the certificate is about to change, and the model cannot hold the next one's authority next to the one in use; certificate_name: the certificate does not name the address the phone uses."
+            "enum": ["no_tones", "no_codec", "server_unchecked", "authority_by_hand", "authority_missing", "authority_one_place", "certificate_name", "window_closed"],
+            "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail. The rest is about the server's certificate. server_unchecked: the model cannot be given its authority, so the phone does not check the server; authority_by_hand: a person has to load the authority on the phone; authority_missing: the server does not have the authority; authority_one_place: the certificate is about to change, and the model cannot hold the next one's authority next to the one in use; certificate_name: the certificate does not name the address the phone uses. window_closed, only in GET /api/phones/{id}: the phone asked for its own URL since its last served fetch and got none, because its window is closed."
           },
           "message": { "type": "string", "description": "The same with the advice, in the request's language." }
         }
@@ -79798,6 +79798,7 @@
               "first_contact",
               "not_ready",
               "identity_changed",
+              "window_closed",
               "untrusted_proxy",
               "error",
               "tls_refused",

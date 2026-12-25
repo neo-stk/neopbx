@@ -3,6 +3,29 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Desk phones that ask for their address again wait for you
+
+A desk phone set up over DHCP option 66 or 242, or SIP PnP, gets the address of its settings only while its provisioning
+window is open. Phones that work go on working and keep fetching their settings from their own address.
+
+Open the phone's window (**Desk phones**, the phone, **Open the window**) after a factory reset, after **Get a new URL**, and
+after you move the phone to another device. Admin Home names the phones that wait under **Needs attention**. After a new URL
+most phones look for it only after a factory reset, or you enter it on the phone.
+
+Yealink, Avaya, Mitel and Algo phones and Snom's desk and conference phones change over once they have fetched their
+settings from this version. They do so by themselves at their next start or check. Avaya phones fetch only at a start, so
+restart them once. A Yealink phone set up over DHCP or SIP PnP restarts one more time at its first start after the update.
+A phone has changed over when its **Fetch log** says "The phone got its configuration." after the update. Until then it gets
+its address as before: give it a new URL only after that.
+
+From then on Yealink, Avaya and Mitel phones and the Snom C520 and C620 ask NeoPBX directly and no longer the server that
+DHCP or SIP PnP names. If your server gets another name or port, keep the old one answering until each phone has fetched its
+settings once after that. To move a phone to another phone system, reset it to factory settings.
+
+Snom's DECT bases (M300, M400, M700, M900) and AudioCodes phones work as before.
+
+If you go back to 1.1.x and update again later, open the window of each Avaya and Mitel phone before it starts the next time.
+
 ## Site gateways need the update too
 
 A slow download at a remote site, such as a phone's firmware, no longer holds up the site's calls. This takes the new

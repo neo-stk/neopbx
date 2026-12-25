@@ -35,6 +35,13 @@ type FileSpec struct {
 	// URL. A secret file goes out only over HTTPS.
 	Secret      bool
 	ContentType string
+	// Clears is set on a common file that makes the phone drop the settings
+	// it had. On the MAC path it goes only to a phone that gets its own file
+	// too, as far as the request names the phone.
+	Clears bool
+	// Keeps is set on a phone's own file that tells it to keep to its own
+	// folder (macPathUntilOwnFile).
+	Keeps bool
 }
 
 // UserAgent is what a phone says about itself in its User-Agent header.

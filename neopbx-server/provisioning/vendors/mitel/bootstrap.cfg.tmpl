@@ -1,6 +1,8 @@
 # NeoPBX's <MAC>.cfg for the Mitel {{.ModelName}} {{.MAC}} on the MAC path: it names the phone's own folder
-# as its configuration server ("download protocol", "https server", "https path"). No password in it.
+# as its configuration server ("download protocol", "https server", "https path"), instead of the one
+# a DHCP option names ("dhcp config option override"). No password in it.
 download protocol: HTTPS
 https server: {{v .Host}}
 https port: {{.Port}}
 https path: {{v .Dir}}
+dhcp config option override: -1

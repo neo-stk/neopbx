@@ -1,6 +1,11 @@
 ## NeoPBX writes this file for the Avaya J189 00005e0053c7 alone. It holds the SIP password
 ## and is sent only over HTTPS. Parameters after "Installing and Administering Avaya J100 Series
 ## SIP IP Phones in Open SIP", Release 4.0.11.
+## Its own folder, which goes before what DHCP names
+SET HTTPSRVR ""
+SET TLSSRVR "pbx.example.com"
+SET TLSPORT "443"
+SET TLSDIR "provisioning/7/TOKEN"
 SET SIP_CONTROLLER_LIST "pbx.example.com:5061;transport=tls"
 SET SIPDOMAIN "pbx.example.com"
 SET FORCE_SIP_USERNAME "dev-17"

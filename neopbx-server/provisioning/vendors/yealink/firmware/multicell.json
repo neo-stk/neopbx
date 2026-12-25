@@ -54,6 +54,8 @@
     "remote_phonebook.data.X.name",
     "remote_phonebook.data.X.url",
     "sip.notify_reboot_enable",
+    "static.auto_provision.dhcp_option.enable",
+    "static.auto_provision.pnp_enable",
     "static.auto_provision.power_on",
     "static.auto_provision.repeat.enable",
     "static.auto_provision.repeat.minutes",

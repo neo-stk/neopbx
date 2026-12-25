@@ -212,8 +212,11 @@ const (
 	// ReasonIdentity: outside an open window, the phone identified itself
 	// differently from its last fetch (decision P98)
 	ReasonIdentity = "identity_changed"
-	ReasonProxy    = "untrusted_proxy"
-	ReasonError    = "error"
+	// ReasonWindowClosed: on the MAC path, a phone at an address it is known
+	// at whose window is closed: it waits until a person opens it
+	ReasonWindowClosed = "window_closed"
+	ReasonProxy        = "untrusted_proxy"
+	ReasonError        = "error"
 	// ReasonTLSRefused: the connection ended before its TLS handshake
 	// did, a firmware without TLS 1.2 or the listener's cipher suites, or
 	// a phone that does not trust the server's certificate
@@ -418,7 +421,11 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 		logging.Logf("provisioning", "ERROR: write %s for %s: %v", spec.Name, ph, err)
 		return notReady()
 	}
-	return s.served(ctx, set, req, &ph, o, ReasonConfig, r.Body, spec.ContentType, s.took(d, m, &ph, spec.Name, mark), trust, s.hostsFor(set, ph).tlsHosts(p.overTLS()))
+	config := s.took(d, m, &ph, spec.Name, mark)
+	if spec.Keeps && m.DECTHandsets == 0 {
+		config = keepsToItsFolder
+	}
+	return s.served(ctx, set, req, &ph, o, ReasonConfig, r.Body, spec.ContentType, config, trust, s.hostsFor(set, ph).tlsHosts(p.overTLS()))
 }
 
 // decideMAC answers a request on the MAC path.
@@ -429,16 +436,23 @@ func (s *Service) decideMAC(ctx context.Context, set Settings, req PhoneRequest)
 		if !ok {
 			continue
 		}
-		if spec.Kind == FilePlaceholder {
+		ua, uaOK := d.ParseUserAgent(req.UserAgent)
+		if mac == "" {
+			mac = ua.MAC
+		}
+		common := func() outcome {
 			r, err := d.Render(spec, RenderInput{})
 			if err != nil {
 				return outcome{status: http.StatusServiceUnavailable, reason: ReasonError, cert: CertNone}
 			}
 			return outcome{status: http.StatusOK, reason: ReasonPlaceholder, body: r.Body, ctype: spec.ContentType, cert: CertNone}
 		}
-		ua, uaOK := d.ParseUserAgent(req.UserAgent)
-		if mac == "" {
-			mac = ua.MAC
+		if spec.Kind == FilePlaceholder {
+			if !spec.Clears || mac == "" {
+				return common()
+			}
+			// It goes out when the phone's own file would, over HTTPS too
+			spec.Secret = true
 		}
 		if mac == "" {
 			return refuse(ReasonUnknownPhone, true)
@@ -490,6 +504,9 @@ func (s *Service) decideMAC(ctx context.Context, set Settings, req PhoneRequest)
 		url, err := s.PhoneURL(set, ph)
 		if err != nil {
 			return notReady()
+		}
+		if spec.Kind == FilePlaceholder {
+			return common()
 		}
 		r, err := d.Render(spec, RenderInput{Model: m, MAC: ph.MAC, PhoneURL: url, Trust: s.phoneTrust(set, ph, false)})
 		if err != nil {
@@ -567,10 +584,20 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 		// address says anything about the phone
 		open, known = false, false
 	}
+	waits := false
+	if macPath && !knownOnMACPath(m, ph) {
+		// Only a window a person opened counts. After a power cut a whole
+		// office may ask here at once: not counted against the address
+		waits = open || known || !req.Proxied && ph.LastFetch != nil && addressKey(ph.LastFetch.Address) == addressKey(req.Address)
+		open, known = open && ph.WindowAddress == "", false
+	}
 	if !open && !known && (macPath || set.FirstContact != FirstContactOpen) {
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonFirstContact, true
-		if req.Proxied {
+		switch {
+		case req.Proxied:
 			base.reason = ReasonProxy
+		case waits:
+			base.reason, base.failure = ReasonWindowClosed, false
 		}
 		return base
 	}

@@ -35,6 +35,7 @@ type Store interface {
 	DeletePhone(ctx context.Context, id string) error
 	// RecordPhoneFetch sets the phone's last fetch and, when remember is
 	// not "", adds it to the known addresses (the last eight are kept).
+	// LastFetch.Config is set only by a fetch that took it (Settles).
 	// It changes nothing else, so a fetch answered while an admin rotates
 	// the URL or moves the phone cannot put the old values back.
 	// ErrNotFound for none.
@@ -204,7 +205,9 @@ type LastFetch struct {
 	// empty for none, and before the server remembered them.
 	Hosts []string
 	// Config marks the configuration a DECT base took as a whole at its last
-	// fetch of all its files (configMark), "" before.
+	// fetch of all its files (configMark), "" before. On other phones it is
+	// keepsToItsFolder or "". The store keeps the one it has unless this fetch
+	// settles.
 	Config string
 	// Settles: this fetch took it, so the phone no longer waits.
 	Settles bool
@@ -572,8 +575,14 @@ func (s *MemoryStore) RecordPhoneFetch(_ context.Context, id string, last LastFe
 			p.KnownAddresses = p.KnownAddresses[len(p.KnownAddresses)-maxKnownAddresses:]
 		}
 	}
-	if last.Settles {
+	switch {
+	case last.Settles:
 		p.WaitingSince, last.Settles = time.Time{}, false
+	case p.LastFetch != nil:
+		// The request may have read the phone before the fetch that took it
+		last.Config = p.LastFetch.Config
+	default:
+		last.Config = ""
 	}
 	p.LastFetch = &last
 	if last.Certified {

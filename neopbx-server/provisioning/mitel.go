@@ -45,7 +45,7 @@ func (d *mitelDriver) Files(m *Model, mac string) []FileSpec {
 	return []FileSpec{
 		{Name: "startup.cfg", Kind: FilePlaceholder, Template: "startup.cfg.tmpl", ContentType: mitelText},
 		{Name: m.Name + ".cfg", Kind: FilePlaceholder, Template: "model.cfg.tmpl", ContentType: mitelText},
-		{Name: mitelMACName(mac), Kind: FileConfig, Template: "mac.cfg.tmpl", Secret: true, ContentType: mitelText},
+		{Name: mitelMACName(mac), Kind: FileConfig, Template: "mac.cfg.tmpl", Secret: true, Keeps: true, ContentType: mitelText},
 	}
 }
 
@@ -115,6 +115,20 @@ type mitelData struct {
 	Authority                 string
 }
 
+// folder sets the phone's own folder as its configuration server.
+func (d *mitelData) folder(folder string) error {
+	u, err := url.Parse(folder)
+	if err != nil || u.Host == "" || u.Scheme != "https" {
+		return fmt.Errorf("provisioning: the phone URL %q is no HTTPS URL", folder)
+	}
+	d.Host, d.Dir = u.Hostname(), strings.Trim(u.Path, "/")
+	d.Port = 443
+	if p := u.Port(); p != "" {
+		d.Port, _ = strconv.Atoi(p)
+	}
+	return nil
+}
+
 // mitelKeyTypes are the key types of "Softkey/Programmable Key/Expansion
 // Module Key" parameters. A speeddial key sends its digits as DTMF during
 // a call; speeddialmwi dials a voicemail account.
@@ -135,19 +149,15 @@ func mitelView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...an
 		return d, nil
 	case FileBootstrap:
 		d.ModelName = m.Name
-		u, err := url.Parse(in.PhoneURL)
-		if err != nil || u.Host == "" || u.Scheme != "https" {
-			return nil, fmt.Errorf("provisioning: the phone URL %q is no HTTPS URL", in.PhoneURL)
-		}
-		d.Host, d.Dir = u.Hostname(), strings.Trim(u.Path, "/")
-		d.Port = 443
-		if p := u.Port(); p != "" {
-			d.Port, _ = strconv.Atoi(p)
-		}
-		return d, nil
+		return d, d.folder(in.PhoneURL)
 	}
 	p := in.Profile
 	d.ModelName = m.Name
+	if strings.HasPrefix(p.ProvisioningURL, "https://") {
+		if err := d.folder(p.ProvisioningURL); err != nil {
+			return nil, err
+		}
+	}
 	if len(p.Lines) > m.Lines {
 		return nil, invalid("lines", "the %s holds %d lines", m.Name, m.Lines)
 	}

@@ -1,12 +1,12 @@
 ## NeoPBX's file for the Avaya J100 {{.MAC}} on the MAC path: it moves the phone to its own folder,
 ## as the guide's MAC address file on a cloud server does. No password in it.
 SET HTTPSRVR ""
-{{- if .Secure}}
-SET TLSSRVR {{q .Host}}
-SET TLSPORT {{q .Port}}
-SET TLSDIR {{q .Dir}}
+{{- if .Folder.Secure}}
+SET TLSSRVR {{q .Folder.Host}}
+SET TLSPORT {{q .Folder.Port}}
+SET TLSDIR {{q .Folder.Dir}}
 {{- else}}
-SET HTTPSRVR {{q .Host}}
-SET HTTPPORT {{q .Port}}
-SET HTTPDIR {{q .Dir}}
+SET HTTPSRVR {{q .Folder.Host}}
+SET HTTPPORT {{q .Folder.Port}}
+SET HTTPDIR {{q .Folder.Dir}}
 {{- end}}

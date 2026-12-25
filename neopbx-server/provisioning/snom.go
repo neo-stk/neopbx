@@ -52,9 +52,9 @@ func (d *snomDriver) Files(m *Model, mac string) []FileSpec {
 	case snomVtech(m):
 		// The C620 reads the file named in its URL whatever its extension
 		// (provisioning.server_address)
-		return []FileSpec{{Name: snomFileName(mac), Kind: FileConfig, Template: "vtech.cfg.tmpl", Secret: true, ContentType: "text/plain; charset=utf-8"}}
+		return []FileSpec{{Name: snomFileName(mac), Kind: FileConfig, Template: "vtech.cfg.tmpl", Secret: true, Keeps: true, ContentType: "text/plain; charset=utf-8"}}
 	}
-	return []FileSpec{{Name: snomFileName(mac), Kind: FileConfig, Template: tmpl, Secret: true, ContentType: "application/xml; charset=utf-8"}}
+	return []FileSpec{{Name: snomFileName(mac), Kind: FileConfig, Template: tmpl, Secret: true, Keeps: !snomDECT(m), ContentType: "application/xml; charset=utf-8"}}
 }
 
 func (d *snomDriver) PhoneURL(folder string) string { return folder + "snom-{mac}.xml" }
