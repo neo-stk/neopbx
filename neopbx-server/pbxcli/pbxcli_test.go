@@ -1252,7 +1252,8 @@ func TestImportsCheckFirst(t *testing.T) {
 	}
 	args := []string{"dids", "import", "--file", file, "--trunk", "2"}
 	answer := `{"success":true,"data":{"read":1,"valid":0,"created":0,"rows":[{"row":2,"ok":false,"number":"+493023125100"}],
-		"refused":[{"row":2,"column":"number","code":"did_taken","error":"This number is on a trunk already."}],"left_out":[],"ignored_columns":[]}}`
+		"refused":[{"row":2,"column":"number","code":"did_taken","error":"This number is on a trunk already."}],"left_out":[],"ignored_columns":[],
+		"warnings":[{"code":"x","error":"Set the console address."}],"refused_file":""}}`
 	for _, c := range []struct {
 		name   string
 		run    cliRun
@@ -1269,7 +1270,8 @@ func TestImportsCheckFirst(t *testing.T) {
 		f.answer = func(*http.Request) (int, string) { return 200, answer }
 		c.run.env = envFor(f)
 		code, out, stderr := c.run.run(t, append(append([]string{}, args...), c.more...)...)
-		if code != ExitOK || !strings.Contains(out, "row 2, number: This number is on a trunk already.") {
+		if code != ExitOK || !strings.Contains(out, "row 2, number: This number is on a trunk already.") ||
+			!strings.Contains(out, "would be refused:\n  Set the console address.") {
 			t.Errorf("%s: %d %s %s", c.name, code, out, stderr)
 		}
 		var checks []string

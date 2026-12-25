@@ -115,6 +115,7 @@
         "row": 3
        }
       ],
+      "refused_file": "﻿Number,FirstName,LastName,EmailAddress,DID,Disabled,MAC,error\r\n200,Taken,Row,,,,,Number: This internal number belongs to something else already.\r\n",
       "rows": [
        {
         "department": "Sales",
@@ -127,7 +128,8 @@
         "row": 2
        }
       ],
-      "valid": 1
+      "valid": 1,
+      "warnings": []
      },
      "success": true
     }
@@ -179,6 +181,7 @@
         "row": 3
        }
       ],
+      "refused_file": "﻿Number,FirstName,LastName,EmailAddress,DID,Disabled,MAC,error\r\n200,Taken,Row,,,,,Number: This internal number belongs to something else already.\r\n",
       "rows": [
        {
         "department": "Support",
@@ -191,7 +194,8 @@
         "row": 2
        }
       ],
-      "valid": 1
+      "valid": 1,
+      "warnings": []
      },
      "success": true
     }
@@ -244,6 +248,7 @@
         "row": 3
        }
       ],
+      "refused_file": "﻿Number,FirstName,LastName,EmailAddress,DID,Disabled,MAC,error\r\n200,Taken,Row,,,,,Number: This internal number belongs to something else already.\r\n",
       "rows": [
        {
         "department": "Fernhill IT",
@@ -256,7 +261,8 @@
         "row": 2
        }
       ],
-      "valid": 1
+      "valid": 1,
+      "warnings": []
      },
      "success": true
     }

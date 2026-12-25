@@ -116,6 +116,7 @@
         "row": 3
        }
       ],
+      "refused_file": "﻿Number,FirstName,LastName,EmailAddress,DID,Disabled,MAC,error\r\n200,Taken,Row,,,,,Number: This internal number belongs to something else already.\r\n",
       "rows": [
        {
         "department": "Sales",
@@ -138,7 +139,8 @@
         "row": 3
        }
       ],
-      "valid": 1
+      "valid": 1,
+      "warnings": []
      },
      "error": "Nothing was imported. Correct the refused cells (1) or import only the good rows.",
      "success": false
@@ -192,6 +194,7 @@
         "row": 3
        }
       ],
+      "refused_file": "﻿Number,FirstName,LastName,EmailAddress,DID,Disabled,MAC,error\r\n200,Taken,Row,,,,,Number: This internal number belongs to something else already.\r\n",
       "rows": [
        {
         "department": "Support",
@@ -214,7 +217,8 @@
         "row": 3
        }
       ],
-      "valid": 1
+      "valid": 1,
+      "warnings": []
      },
      "error": "Nothing was imported. Correct the refused cells (1) or import only the good rows.",
      "success": false
@@ -269,6 +273,7 @@
         "row": 3
        }
       ],
+      "refused_file": "﻿Number,FirstName,LastName,EmailAddress,DID,Disabled,MAC,error\r\n200,Taken,Row,,,,,Number: This internal number belongs to something else already.\r\n",
       "rows": [
        {
         "department": "Fernhill IT",
@@ -291,7 +296,8 @@
         "row": 3
        }
       ],
-      "valid": 1
+      "valid": 1,
+      "warnings": []
      },
      "error": "Nothing was imported. Correct the refused cells (1) or import only the good rows.",
      "success": false

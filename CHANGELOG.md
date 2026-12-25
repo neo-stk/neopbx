@@ -19,6 +19,16 @@
   device management, as the managed configuration `certificate_authorities`. The message about a certificate the app does
   not trust says so (#2807).
 
+### Changed
+- Importing people: a switch in the console leaves out the mails with the password links. Such mails now go out behind
+  every other mail, so a password reset does not wait for them. The check says when the console address is missing (#2637).
+- Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
+  new extension without a word (#2637).
+- Every CSV import: **Save the rows left out** gives a file with the refused rows and the reasons, to correct and import (#2637).
+- **Your account** lists a new address an administrator set and a session they ended (#2637).
+- The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.
+  Numbers and dates keep following **Formats** (#2593).
+
 ### Fixed
 - Phone app: an extension such as 142 can be called while the phone is in a country that has a help line with these
   digits. Police, fire, ambulance and 112 always go to the phone's own dialer, and so does the help line while the app

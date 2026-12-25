@@ -10708,7 +10708,7 @@
           "me"
         ],
         "summary": "The own sign-ins and security changes",
-        "description": "The newest 50 sign-ins of the signed-in person, sign-ins refused under their username, and changes of how the account is signed in to, from the audit log. API tokens get 403 `token_not_allowed`.",
+        "description": "The newest 50 sign-ins of the signed-in person, sign-ins refused under their username, and changes of how the account is signed in to, a new address and a session an administrator ended included, from the audit log. API tokens get 403 `token_not_allowed`.",
         "security": [
           {
             "session": []
