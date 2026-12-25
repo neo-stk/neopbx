@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Telefon sistemini yeniden adlandır",
   "settingsPlayTone": "Zil sesini çal",
   "settingsRemove": "Bu telefondan kaldır",
+  "settingsRemoveEmergency": "Bir acil arama sürüyor. Önce aramayı kapatın.",
   "settingsRemoveText": "Uygulama oturumu kapatır ve bu telefon sistemini unutur. Daha sonra yeniden ekleyebilirsin.",
   "settingsRemoveTitle": "{name} kaldırılsın mı?",
   "settingsRingTone": "Zil sesi",

@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Ubah nama",
       "phone_system_rename_title": "Ubah nama sistem telepon",
       "remove": "Hapus dari telepon ini",
+      "remove_emergency": "Panggilan darurat sedang berlangsung. Tutup telepon dulu.",
       "remove_text": "Aplikasi keluar dan melupakan sistem telepon ini. Anda dapat menambahkannya lagi nanti.",
       "remove_title": "Hapus {name}?",
       "ring_tone_system": "Default ponsel",

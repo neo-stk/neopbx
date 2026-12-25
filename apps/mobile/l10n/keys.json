@@ -1136,6 +1136,7 @@
   "settingsPhoneSystemRenameTitle": "mobile.settings.phone_system_rename_title",
   "settingsPlayTone": "webcaller.settings.play_tone",
   "settingsRemove": "mobile.settings.remove",
+  "settingsRemoveEmergency": "mobile.settings.remove_emergency",
   "settingsRemoveText": "mobile.settings.remove_text",
   "settingsRemoveTitle": "mobile.settings.remove_title",
   "settingsRingTone": "webcaller.settings.ring_tone",

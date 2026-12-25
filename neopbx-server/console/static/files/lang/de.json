@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Umbenennen",
       "phone_system_rename_title": "Telefonanlage umbenennen",
       "remove": "Von diesem Telefon entfernen",
+      "remove_emergency": "Ein Notruf läuft. Leg zuerst auf.",
       "remove_text": "Die App meldet sich ab und vergisst diese Telefonanlage. Du kannst sie später wieder hinzufügen.",
       "remove_title": "{name} entfernen?",
       "ring_tone_system": "Standard des Telefons",

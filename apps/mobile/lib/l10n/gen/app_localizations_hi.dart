@@ -3829,6 +3829,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get settingsRemove => 'इस फ़ोन से हटाएँ';
 
   @override
+  String get settingsRemoveEmergency => 'एक आपातकालीन कॉल चल रही है। पहले कॉल काटें।';
+
+  @override
   String get settingsRemoveText => 'ऐप साइन आउट करके यह फ़ोन सिस्टम भूल जाता है. आप इसे बाद में फिर जोड़ सकते हैं.';
 
   @override

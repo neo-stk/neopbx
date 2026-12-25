@@ -3865,6 +3865,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsRemove => 'Retirer de ce téléphone';
 
   @override
+  String get settingsRemoveEmergency => 'Un appel d\'urgence est en cours. Raccrochez d\'abord.';
+
+  @override
   String get settingsRemoveText =>
       'L’application se déconnecte et oublie ce standard. Vous pourrez l’ajouter de nouveau plus tard.';
 

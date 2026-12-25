@@ -653,9 +653,11 @@ func (r *Routing) EmergencyTrunks(u Extension, dev Device, number string) []Trun
 // EmergencyPlan is the number plan the caller ID of an emergency call is written
 // with on a trunk: that of the country of the caller's place on the emergency line of
 // the department there, a line in that country, as for a help line of the country
-// (siteHelpLineDecision, #2525); the server's on every other trunk.
+// (siteHelpLineDecision, #2525); the server's on every other trunk, also on the
+// server's own emergency line when the department chose that one.
 func (r *Routing) EmergencyPlan(country, department, trunkID string) *numbering.Plan {
-	if r.siteCountry(Device{Country: country}) && trunkID != "" && r.DepartmentEmergency[department].TrunkID == trunkID {
+	if r.siteCountry(Device{Country: country}) && trunkID != "" && r.DepartmentEmergency[department].TrunkID == trunkID &&
+		trunkID != r.Emergency.TrunkID {
 		if p, err := numbering.Get(country); err == nil {
 			return p
 		}

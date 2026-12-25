@@ -7970,6 +7970,7 @@
       "phone_system_rename": "重新命名",
       "phone_system_rename_title": "重新命名電話系統",
       "remove": "從這支手機移除",
+      "remove_emergency": "緊急電話正在通話中。請先掛斷。",
       "remove_text": "App 會登出並忘記這個電話系統。你之後可以再新增。",
       "remove_title": "移除 {name}？",
       "ring_tone_system": "手機預設",

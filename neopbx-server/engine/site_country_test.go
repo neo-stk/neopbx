@@ -235,4 +235,11 @@ func TestAnEmergencyCallerIDIsWrittenAsTheLinesCountryWritesIt(t *testing.T) {
 			t.Errorf("%s: the lines get %v, want %v", c.name, got, [2]string{c.at, c.de})
 		}
 	}
+	// The department's emergency line is the server's own, a German one: it
+	// would take 0103456789 for a German number
+	r.DepartmentEmergency = map[string]EmergencyRoute{"d1": {TrunkID: "1", CallerID: "+43103456789"}}
+	d, err := Decide(context.Background(), NewMemoryDirectory(), r, u, vienna, "112", false)
+	if err != nil || d.Trunks[0].TrunkID != "1" || d.Trunks[0].CallerID != "0043103456789" {
+		t.Errorf("over the server's line: %+v %v", d.Trunks, err)
+	}
 }

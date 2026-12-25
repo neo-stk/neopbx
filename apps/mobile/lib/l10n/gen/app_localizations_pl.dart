@@ -3846,6 +3846,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get settingsRemove => 'Usuń z tego telefonu';
 
   @override
+  String get settingsRemoveEmergency => 'Trwa połączenie alarmowe. Najpierw się rozłącz.';
+
+  @override
   String get settingsRemoveText => 'Aplikacja wyloguje się i zapomni tę centralę. Możesz ją później dodać ponownie.';
 
   @override

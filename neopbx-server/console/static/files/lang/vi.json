@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Đổi tên",
       "phone_system_rename_title": "Đổi tên hệ thống điện thoại",
       "remove": "Gỡ khỏi điện thoại này",
+      "remove_emergency": "Đang có cuộc gọi khẩn cấp. Hãy gác máy trước.",
       "remove_text": "Ứng dụng sẽ đăng xuất và quên hệ thống điện thoại này. Bạn có thể thêm lại sau.",
       "remove_title": "Gỡ {name}?",
       "ring_tone_system": "Mặc định của điện thoại",

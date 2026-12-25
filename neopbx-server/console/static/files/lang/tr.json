@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Yeniden adlandır",
       "phone_system_rename_title": "Telefon sistemini yeniden adlandır",
       "remove": "Bu telefondan kaldır",
+      "remove_emergency": "Bir acil arama sürüyor. Önce aramayı kapatın.",
       "remove_text": "Uygulama oturumu kapatır ve bu telefon sistemini unutur. Daha sonra yeniden ekleyebilirsin.",
       "remove_title": "{name} kaldırılsın mı?",
       "ring_tone_system": "Telefonun varsayılanı",

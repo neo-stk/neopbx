@@ -277,6 +277,7 @@ func (l *link) setReason(reason string) {
 // call.
 type DeviceCalls interface {
 	HangUpDevice(ctx context.Context, deviceID string, invites []string) (int, error)
+	EndOtherCalls(ctx context.Context, deviceID string, invites []string) (int, error)
 	EmergencyDevices(ctx context.Context) (map[string]engine.EmergencyDevice, error)
 	KeptLogin(ctx context.Context, owner string) (pbx.KeptLogin, bool)
 }
@@ -372,11 +373,7 @@ func (p *Proxy) hangUp(deviceID string, l *link) {
 	if err != nil {
 		logging.Logf("sipws", "WARN: device %s: its client is gone (#%d) and its calls could not be hung up; Asterisk ends them once it hears no audio: %v", deviceID, l.n, err)
 	}
-	switch {
-	case n == 0:
-	case l.kept.Load() != keptNot:
-		logging.Logf("sipws", "device %s: hung up %d of its calls; its socket stays for the emergency call (#%d)", deviceID, n, l.n)
-	default:
+	if n > 0 {
 		logging.Logf("sipws", "device %s: its client is gone (%s, #%d); hung up %d of its calls", deviceID, l.reason, l.n, n)
 	}
 }
@@ -1087,9 +1084,9 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 				}
 				return end(keptRemoved, "device", CloseDeviceRemoved, "the device was removed")
 			}
-			if err == nil && l.kept.Swap(keptNot) != keptNot {
-				// Switched on again
-				l.callsEnded.Store(false)
+			if err == nil {
+				// Not removed, or switched on again
+				l.kept.Store(keptNot)
 			}
 			return true
 		}
@@ -1147,7 +1144,7 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			l.closeBrowser(ClosePolicy, "message refused")
 			break
 		}
-		if refusesWhileKept(l.kept.Load(), data) {
+		if l.refusesWhileKept(data) {
 			if !l.browser.SendWait(binary, forbidden(data)) {
 				break
 			}

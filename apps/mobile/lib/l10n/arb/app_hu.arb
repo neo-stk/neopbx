@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Telefonrendszer átnevezése",
   "settingsPlayTone": "Csengőhang lejátszása",
   "settingsRemove": "Eltávolítás erről a telefonról",
+  "settingsRemoveEmergency": "Segélyhívás van folyamatban. Előbb bontsd a hívást.",
   "settingsRemoveText": "Az alkalmazás kijelentkezik, és elfelejti ezt a telefonrendszert. Később újra hozzáadhatod.",
   "settingsRemoveTitle": "Eltávolítod: {name}?",
   "settingsRingTone": "Csengőhang",

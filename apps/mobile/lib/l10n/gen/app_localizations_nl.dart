@@ -3852,6 +3852,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get settingsRemove => 'Van deze telefoon verwijderen';
 
   @override
+  String get settingsRemoveEmergency => 'Er loopt een noodoproep. Hang eerst op.';
+
+  @override
   String get settingsRemoveText =>
       'De app meldt zich af en vergeet deze telefooncentrale. Je kunt hem later weer toevoegen.';
 

@@ -414,9 +414,12 @@ it:
   for one whose session ended until the call is over (`console/sipws/emergency.go`). The same session
   gets it back after a lost connection or a restart of the server. The socket then carries the calls, their requests and the
   registration; any other new request, and a new call after the session ended, gets 403. It carries no
-  state of other phones or of the mailbox any more. The other calls of a device whose session ended
-  end at once ([#2598](https://github.com/neo-stk/neopbx/issues/2598)), those of a removed device
-  when the emergency call does.
+  state of other phones or of the mailbox any more, no call is handed on over it (REFER), and only
+  the calls it is kept for are renewed. The other calls of a device whose session ended end at once,
+  and again at each check, so one that rang then cannot be answered over it
+  ([#2598](https://github.com/neo-stk/neopbx/issues/2598)); those of a removed device end when the
+  emergency call does. A call that may be the emergency service calling back counts as the emergency
+  call here (`engine.EndOtherCalls`); closing the tab ends it like every other call.
 - The endpoint stays in Asterisk's configuration for as long, so the registration does too
   (`pbx/emergency.go`). It has no mailbox and may subscribe to nothing, and Asterisk ends the
   subscriptions it had at once (`docker/asterisk/end-subscriptions.patch`, from level 3 of the
@@ -428,9 +431,12 @@ it:
   everywhere, an admin, or its time. The web caller shows the call alone, with Mute and Hang up
   (`lib/shell/session-over.svelte.ts`, `lib/caller/EmergencyOnly.svelte`), and goes to the sign-in
   after it. The person's other calls end, a call that rings goes on ringing on their other devices
-  only, and no new call goes out. The hang-up still reaches the server over the socket it kept; when
-  that connection is lost meanwhile, the audio goes on, and Asterisk ends the call once it hears
-  nothing. The browser asks before the page is closed or loaded again, which takes the call from the
+  only, and no new call goes out. A call the server says may be the emergency service calling back
+  stays too.
+- At the person's own Sign out the session ends on the server only when that call is over or the page
+  goes (`lib/shell/sign-out.ts`), so a lost connection comes back as ever. After every other end the
+  hang-up reaches the server over the socket it kept; when that connection is lost, the audio goes
+  on, and Asterisk ends the call once it hears nothing. The browser asks before the page is closed or loaded again, which takes the call from the
   page. The apps do the same ([mobile.md](mobile.md)).
 
 All of it holds over a restart of the server

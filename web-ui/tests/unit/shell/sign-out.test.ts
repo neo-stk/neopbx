@@ -68,17 +68,29 @@ describe('sign-out', () => {
 		expect(order).toEqual(['calls end', 'hang-ups answered', 'logout']);
 	});
 
-	test('an emergency call goes on: the session ends at once, the page leaves after the call (#2598)', async () => {
+	test('during an emergency call only the call is left at once, and the session ends after it or with the page (#2598)', async () => {
+		vi.useFakeTimers();
 		const over = keepForEmergency();
 		await signOut();
-		expect(logout).toHaveBeenCalledOnce();
-		expect(guard.broadcastExpired).toHaveBeenCalledWith('logout');
-		expect(live.resetLiveEvents).toHaveBeenCalledOnce();
-		expect(sessionOver.shown).toBe(true);
-		expect(location.assign).not.toHaveBeenCalled();
+		expect(sessionOver).toMatchObject({ shown: true, signedIn: true });
+		expect(logout).not.toHaveBeenCalled();
+		// The page goes: the session ends with it
+		window.dispatchEvent(new Event('pagehide'));
+		expect(logout).toHaveBeenCalledExactlyOnceWith(true);
+
+		// The call is over, and the server answers only the second time
+		logout.mockClear().mockRejectedValueOnce(new Error('offline'));
 		over();
+		await vi.advanceTimersByTimeAsync(100);
+		expect(location.assign).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(logout).toHaveBeenCalledTimes(2);
+		expect(guard.broadcastExpired).toHaveBeenCalledWith('logout');
 		expect(location.assign).toHaveBeenCalledExactlyOnceWith('/login');
+		window.dispatchEvent(new Event('pagehide'));
+		expect(logout).toHaveBeenCalledTimes(2);
 		sessionOver.shown = false;
+		vi.useRealTimers();
 	});
 
 	test('a session from a provider that signs out there too goes on to the provider', async () => {

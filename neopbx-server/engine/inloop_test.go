@@ -17,6 +17,10 @@ func TestARequestThatEndsSharesNothingWithTheLoop(t *testing.T) {
 		"DeviceMoving": func(ctx context.Context, e *Engine) error { _, err := e.DeviceMoving(ctx, "x1"); return err },
 		"DeviceInCall": func(ctx context.Context, e *Engine) error { _, err := e.DeviceInCall(ctx, "a1"); return err },
 		"HangUpDevice": func(ctx context.Context, e *Engine) error { _, err := e.HangUpDevice(ctx, "a1", nil); return err },
+		"EndOtherCalls": func(ctx context.Context, e *Engine) error {
+			_, err := e.EndOtherCalls(ctx, "a1", nil)
+			return err
+		},
 		"MoveCall": func(ctx context.Context, e *Engine) error {
 			_, err := e.MoveCall(ctx, MoveRequest{CallID: "c1"})
 			return err

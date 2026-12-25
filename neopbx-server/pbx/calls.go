@@ -475,3 +475,12 @@ func (s *Service) HangUpDevice(ctx context.Context, deviceID string, invites []s
 	}
 	return s.eng.HangUpDevice(ctx, deviceID, invites)
 }
+
+// EndOtherCalls ends the calls of a device but those it stays for
+// (engine.EndOtherCalls, #2598).
+func (s *Service) EndOtherCalls(ctx context.Context, deviceID string, invites []string) (int, error) {
+	if s == nil {
+		return 0, ErrOff
+	}
+	return s.eng.EndOtherCalls(ctx, deviceID, invites)
+}

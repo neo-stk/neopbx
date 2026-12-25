@@ -3854,6 +3854,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get settingsRemove => 'Remover deste telefone';
 
   @override
+  String get settingsRemoveEmergency => 'Há uma chamada de emergência em curso. Desligue primeiro.';
+
+  @override
   String get settingsRemoveText =>
       'A app termina a sessão e esquece esta central. Podes adicioná-la de novo mais tarde.';
 

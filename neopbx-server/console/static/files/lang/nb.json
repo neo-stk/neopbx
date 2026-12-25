@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Gi nytt navn",
       "phone_system_rename_title": "Gi telefonsystemet nytt navn",
       "remove": "Fjern fra denne telefonen",
+      "remove_emergency": "Et nødanrop pågår. Legg på først.",
       "remove_text": "Appen logger ut og glemmer dette telefonsystemet. Du kan legge det til igjen senere.",
       "remove_title": "Fjerne {name}?",
       "ring_tone_system": "Telefonens standard",
