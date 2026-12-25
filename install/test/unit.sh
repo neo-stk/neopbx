@@ -563,6 +563,10 @@ if as_root true 2>/dev/null; then
 			"$(folders_run 'rm -r "$data/'"$inside"'"; ln -s "$top/theirs" "$data/'"$inside"'"
 				(make_folders) >/dev/null 2>&1 || printf "refused "; rights "$top/theirs"')"
 	done
+	# shellcheck disable=SC2016
+	check "below a folder no other account may enter they are made all the same" "5061:5061 750 5061:5060 2750 5060:5060 750" \
+		"$(folders_run 'chmod 0700 "$top"; rm -r "$data"; (set -e; make_folders) >/dev/null 2>&1
+			rights "$data/neopbx/updates" "$data/neopbx/media" "$data/asterisk/spool/recording"')"
 else
 	printf 'skip the data folders: no root here\n'
 fi

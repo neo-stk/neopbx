@@ -2850,7 +2850,8 @@ ensure_updates_dir() {
 	fi
 	if [ "$(id -u)" = 0 ]; then
 		chown -h "$SERVER_ID:$SERVER_ID" "$dir"
-		as_server chmod 0750 "$dir"
+		# Entered as root: a folder above may let no other account through
+		(cd "$root/neopbx" && as_server chmod 0750 updates) || die "Could not set the rights of $dir."
 	else
 		chmod 0750 "$dir"
 	fi
