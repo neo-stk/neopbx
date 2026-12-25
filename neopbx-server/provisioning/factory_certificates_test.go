@@ -250,9 +250,9 @@ func (e *testEnv) refusals() int {
 
 // TestWhatEachCertificateGets: a certificate that is not the maker's counts
 // as none, under each setting and for a device in each state. The maker's
-// for another device, an expired one and one that is not valid yet are
-// refused. Once the maker's authority has ended, the device's own certificate
-// counts as none too, but a device that proved itself keeps its settings, and
+// for another device and one that is not valid yet are refused. Once the
+// device's own certificate or the maker's authority has ended, it counts as none
+// too (#3021), but a device that proved itself keeps its settings, and
 // its refusals do not count against the address.
 func TestWhatEachCertificateGets(t *testing.T) {
 	states := []struct {
@@ -294,7 +294,9 @@ func TestWhatEachCertificateGets(t *testing.T) {
 			{"another authority's", liveList, new(newTestCA(t, "Fernhill IT CA").device(t, upper)), asNone, CertUnknown},
 			{"its own", liveList, new(live.device(t, upper)), all(ok), CertVerified},
 			{"another device's", liveList, new(live.device(t, "0000000000FF")), all(invalid), CertInvalid},
-			{"expired", liveList, new(live.deviceBetween(t, upper, now, now.Add(time.Hour))), all(invalid), CertExpired},
+			{"expired", liveList, new(live.deviceBetween(t, upper, now, now.Add(time.Hour))),
+				[]string{ok, "first_contact", ok, ok, "certificate_required", ok}, CertExpired},
+			{"another device's, expired", liveList, new(live.deviceBetween(t, "0000000000FF", now, now.Add(time.Hour))), all(invalid), CertInvalid},
 			{"not valid yet", liveList, new(live.deviceBetween(t, upper, now.Add(15*time.Hour), now.Add(16*time.Hour))), all(invalid), CertInvalid},
 			{"its own, the authority ended", shortList, new(short.device(t, upper)),
 				[]string{ok, "first_contact", ok, ok, "certificate_required", ok}, CertAuthorityExpired},
@@ -414,8 +416,9 @@ func TestTheLogsNameACertificateThatProvedNothing(t *testing.T) {
 	}
 }
 
-// TestWhenAMakersAuthorityEnds: the first of its authorities counts, and of
-// one renewed with its key the last certificate.
+// TestWhenAMakersAuthorityEnds: the last of the authorities that sign devices
+// counts, so one renewed with its key and the next one with a key of its own do
+// from the day they are shipped (#3020). Those above them do not.
 func TestWhenAMakersAuthorityEnds(t *testing.T) {
 	c, _ := testDrivers(t)
 	if got := c.Vendor("algo").ClientCAEnds().Format(time.DateOnly); got != "2028-12-14" {
@@ -434,6 +437,11 @@ func TestWhenAMakersAuthorityEnds(t *testing.T) {
 	v.UseClientCA(append(authorities, &renewed)...)
 	if got := v.ClientCAEnds(); !got.Equal(renewed.NotAfter) {
 		t.Errorf("with the renewed one next to it: %s, want %s", got, renewed.NotAfter)
+	}
+	next, _ := makerStandIn(t, "Algo", time.Now().Add(30*time.Hour))
+	v.UseClientCA(append(authorities, next.cert)...)
+	if got := v.ClientCAEnds(); !got.Equal(next.cert.NotAfter) {
+		t.Errorf("with the next one next to it: %s, want %s", got, next.cert.NotAfter)
 	}
 }
 

@@ -9216,7 +9216,7 @@
     "reason_address_locked": "Adres, çok fazla reddedilen istekten sonra kilitlendi.",
     "reason_authority": "Telefon, sunucu sertifikasının yetkilisini aldı.",
     "reason_bootstrap": "Telefon, kendisini kendi URL'sine taşıyan dosyayı aldı.",
-    "reason_certificate_invalid": "Cihaz sertifikası başka bir MAC adresini gösteriyor, süresi dolmuş ya da henüz geçerli değil.",
+    "reason_certificate_invalid": "Cihaz sertifikası başka bir MAC adresini gösteriyor ya da henüz geçerli değil.",
     "reason_certificate_required": "Telefonun üreticiden bir cihaz sertifikasına ihtiyacı var ve geçerli bir sertifika göndermedi. Sunucu izin veriyorsa yönetici telefonun sayfasında “Sertifika gereksinimini sıfırla” seçeneğini kullanabilir.",
     "reason_config": "Telefon yapılandırmasını aldı.",
     "reason_error": "Sunucu yanıt veremedi.",

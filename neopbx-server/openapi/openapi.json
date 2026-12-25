@@ -79600,7 +79600,7 @@
           "secure": { "type": "boolean" },
           "certificate": {
             "enum": ["verified", "none", "unknown", "authority_expired", "expired", "invalid"],
-            "description": "What the device certificate of the request was: the maker's for this phone (verified), none or one that cannot be checked (none), not the maker's (unknown), the maker's for this phone whose authority has ended (authority_expired), one that has ended itself (expired), or the maker's for another phone or not valid yet (invalid). unknown and authority_expired count as none."
+            "description": "What the device certificate of the request was: the maker's for this phone (verified), none or one that cannot be checked (none), not the maker's (unknown), the maker's for this phone whose authority has ended (authority_expired), the maker's for this phone that has ended itself (expired), or the maker's for another phone or not valid yet (invalid). unknown, authority_expired and expired count as none."
           },
           "identity_changed": {
             "type": "boolean",

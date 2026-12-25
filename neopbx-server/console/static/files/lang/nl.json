@@ -9216,7 +9216,7 @@
     "reason_address_locked": "Het adres is geblokkeerd na te veel geweigerde verzoeken.",
     "reason_authority": "De telefoon heeft de instantie van het servercertificaat gekregen.",
     "reason_bootstrap": "De telefoon kreeg het bestand dat hem naar zijn eigen URL verplaatst.",
-    "reason_certificate_invalid": "Het apparaatcertificaat noemt een ander MAC-adres, is verlopen of is nog niet geldig.",
+    "reason_certificate_invalid": "Het apparaatcertificaat noemt een ander MAC-adres of is nog niet geldig.",
     "reason_certificate_required": "De telefoon heeft een apparaatcertificaat van de fabrikant nodig en stuurde geen geldig certificaat. Als de server het toestaat, kan een beheerder op de telefoonpagina ‘Certificaatvereiste opnieuw instellen’ kiezen.",
     "reason_config": "De telefoon kreeg zijn configuratie.",
     "reason_error": "De server kon niet antwoorden.",

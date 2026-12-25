@@ -9216,7 +9216,7 @@
     "reason_address_locked": "Alamat dikunci setelah terlalu banyak permintaan ditolak.",
     "reason_authority": "Telepon mendapat otoritas sertifikat server.",
     "reason_bootstrap": "Telepon mendapat file yang memindahkannya ke URL-nya sendiri.",
-    "reason_certificate_invalid": "Sertifikat perangkat menyebut alamat MAC lain, sudah berakhir atau belum berlaku.",
+    "reason_certificate_invalid": "Sertifikat perangkat menyebut alamat MAC lain atau belum berlaku.",
     "reason_certificate_required": "Telepon memerlukan sertifikat perangkat dari pabrikan dan tidak mengirim yang valid. Jika server mengizinkan, admin dapat memilih Atur ulang syarat sertifikat di halaman telepon.",
     "reason_config": "Telepon mendapat konfigurasinya.",
     "reason_error": "Server tidak dapat menjawab.",

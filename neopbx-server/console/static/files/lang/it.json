@@ -9216,7 +9216,7 @@
     "reason_address_locked": "L'indirizzo è bloccato dopo troppe richieste rifiutate.",
     "reason_authority": "Il telefono ha ricevuto l'autorità del certificato del server.",
     "reason_bootstrap": "Il telefono ha ricevuto il file che lo sposta sul proprio URL.",
-    "reason_certificate_invalid": "Il certificato del dispositivo indica un altro indirizzo MAC, è scaduto o non è ancora valido.",
+    "reason_certificate_invalid": "Il certificato del dispositivo indica un altro indirizzo MAC o non è ancora valido.",
     "reason_certificate_required": "Il telefono ha bisogno di un certificato del dispositivo del produttore e non ne ha inviato uno valido. Se il server lo consente, un amministratore può scegliere «Reimposta obbligo del certificato» nella pagina del telefono.",
     "reason_config": "Il telefono ha ricevuto la sua configurazione.",
     "reason_error": "Il server non ha potuto rispondere.",
