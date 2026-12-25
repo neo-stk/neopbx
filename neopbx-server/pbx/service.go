@@ -491,6 +491,11 @@ type state struct {
 	contacts      asterisk.Contacts
 	connection    int
 	devicesKnown  bool
+	// before is who was registered as the connection went, away whom Asterisk's
+	// restart at awaySince cost and who is not back (away.go).
+	before    before
+	away      map[string]bool
+	awaySince time.Time
 	// trunkReach is whether Asterisk reaches each trunk's provider, by
 	// endpoint name, from the endpoint events and the contacts
 	// (readTrunkReach); reachEvents counts those events.
@@ -636,6 +641,7 @@ func (s *Service) Start(ctx context.Context) {
 		}()
 	}
 	s.recallEmergencies(ctx)
+	s.recallBefore()
 	run(func() { s.rememberEmergencies(ctx) })
 	run(func() { s.loop(ctx) })
 	run(func() { _ = s.o.Link.Run(ctx) })
@@ -679,6 +685,7 @@ func (s *Service) Stop() {
 	}
 	s.cancel()
 	s.wg.Wait()
+	s.keepBefore()
 }
 
 // Changed tells the service that the model changed. It applies the change
@@ -1476,6 +1483,7 @@ func (s *Service) onConnect(ctx context.Context) {
 		restarted := s.st.info != nil && !s.st.info.StartedAt.Equal(info.StartedAt)
 		up := s.clock.Now().Sub(info.StartedAt)
 		s.st.info = &info
+		s.asteriskAnswered(info.StartedAt)
 		if s.o.Control != nil && (restarted || up >= 0 && up < recheckFor) {
 			// Whom the last Asterisk reached stays: a line on its second server
 			// does not go back to a first one that nothing says is there
@@ -1782,6 +1790,9 @@ func (s *Service) observe(ev asterisk.Event) {
 	switch e := ev.(type) {
 	case asterisk.ConnectionLost:
 		s.mu.Lock()
+		if s.st.connected {
+			s.noteBefore()
+		}
 		if s.st.connected || s.st.linkError == "" {
 			s.st.since = s.clock.Now().UTC()
 		}
@@ -1840,6 +1851,7 @@ func (s *Service) observe(ev asterisk.Event) {
 		s.st.heard[e.Endpoint.Resource] = true
 		if e.Endpoint.State == asterisk.EndpointOnline {
 			s.st.online[e.Endpoint.Resource] = true
+			delete(s.st.away, e.Endpoint.Resource)
 		} else {
 			delete(s.st.online, e.Endpoint.Resource)
 		}

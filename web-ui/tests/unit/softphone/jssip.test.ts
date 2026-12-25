@@ -271,6 +271,15 @@ describe('the JsSIP adapter', () => {
 			vi.advanceTimersByTime(4000);
 			ua.connectNow();
 			expect(t.did).toEqual(['disconnect', 'connect', 'disconnect', 'connect']);
+			// After many failed ones Chromium holds each back for up to 5 seconds: left alone that long (#3042)
+			const socket = (made.ua[0]!.config.sockets as { failedTries: number }[])[0]!;
+			vi.spyOn(socket, 'failedTries', 'get').mockReturnValue(8);
+			vi.advanceTimersByTime(6000);
+			ua.connectNow();
+			expect(t.did).toHaveLength(4);
+			vi.advanceTimersByTime(2000);
+			ua.connectNow();
+			expect(t.did).toHaveLength(6);
 		} finally {
 			vi.useRealTimers();
 		}

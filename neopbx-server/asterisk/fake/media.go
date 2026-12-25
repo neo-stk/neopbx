@@ -259,6 +259,14 @@ func (f *Fake) DelayRecordingStarts(late bool) {
 	f.startsLate = late
 }
 
+// SilenceRecordings has the recordings that end from now on hold silence, as of a
+// caller who says nothing (on), or speech again.
+func (f *Fake) SilenceRecordings(on bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.silentRecordings = on
+}
+
 // endRecordingLocked ends a recording without an event; nil when there is none.
 func (f *Fake) endRecordingLocked(name string, state asterisk.RecordingState) *recording {
 	r, ok := f.recordings[name]

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -51,9 +52,27 @@ type Script struct {
 	Queues map[string]ScriptQueue `json:"queues"`
 	// MaxSeconds is how long the run may last on its clock; 0 is 600.
 	MaxSeconds int `json:"max_seconds"`
-	// SilentCaller says nothing when the flow records: the recording
-	// takes "if nothing was recorded". By default the caller speaks.
+	// Recordings say what the caller does at each recording, in the order the
+	// flow records: ScriptSpeak, or ScriptSilent, which takes "if nothing was
+	// recorded".
+	Recordings []string `json:"recordings"`
+	// SilentCaller is what the caller does at the recordings past those, for
+	// scripts from before Recordings: false speaks.
 	SilentCaller bool `json:"silent_caller"`
+}
+
+// What a script's caller does at a recording.
+const (
+	ScriptSpeak  = "speak"
+	ScriptSilent = "silent"
+)
+
+// silentAt reports whether the caller says nothing at the nth recording, from 0.
+func (s *Script) silentAt(n int) bool {
+	if n < len(s.Recordings) {
+		return s.Recordings[n] == ScriptSilent
+	}
+	return s.SilentCaller
 }
 
 // ScriptQueue is how a queue looks in a test run.
@@ -123,7 +142,8 @@ func (s *Script) Check() error {
 	if !reE164Script.MatchString(s.CallerNumber) || (s.DID != "" && !reE164Script.MatchString(s.DID)) ||
 		len(s.CallerName) > 80 || len(s.Inputs) > 50 || len(s.Responses) > 50 || len(s.Lookups) > 50 ||
 		s.MaxSeconds < 0 || s.MaxSeconds > 3600 || len(s.Speech) > 500 || len(s.Hours) > 50 || len(s.ExtensionStates) > 50 ||
-		len(s.Queues) > 50 {
+		len(s.Queues) > 50 || len(s.Recordings) > 50 ||
+		slices.ContainsFunc(s.Recordings, func(r string) bool { return r != ScriptSpeak && r != ScriptSilent }) {
 		return ErrScriptInvalid
 	}
 	for _, q := range s.Queues {
@@ -370,7 +390,7 @@ func (dbg *Debugger) Test(ctx context.Context, flow Flow, prog *Program, secrets
 		start, _ = time.Parse(time.RFC3339, s.StartAt)
 	}
 	clk := clock.NewManual(start)
-	ast := fake.New(clk, fake.Options{MediaLength: 2 * time.Second, MediaLengthOf: dbg.Length, SilentRecordings: s.SilentCaller})
+	ast := fake.New(clk, fake.Options{MediaLength: 2 * time.Second, MediaLengthOf: dbg.Length})
 	id := strconv.FormatInt(flow.ID, 10)
 	if flow.ID == 0 {
 		id = "1"
@@ -509,7 +529,7 @@ func (dbg *Debugger) Test(ctx context.Context, flow Flow, prog *Program, secrets
 	// recording a line is pressed after three seconds of speaking; with
 	// no line left the caller speaks five seconds and hangs up, as most
 	// callers end a message.
-	used, served, queue := 0, 0, ""
+	used, served, recorded, queue := 0, 0, 0, ""
 	nextWait := func() (string, bool) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -530,6 +550,10 @@ func (dbg *Debugger) Test(ctx context.Context, flow Flow, prog *Program, secrets
 			break
 		}
 		if kind, ok := nextWait(); ok {
+			if kind == TypeRecord {
+				ast.SilenceRecordings(s.silentAt(recorded))
+				recorded++
+			}
 			if queue == "" && used < len(s.Inputs) {
 				queue = s.Inputs[used]
 				used++

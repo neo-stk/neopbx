@@ -240,6 +240,8 @@ export class KeptSocket implements Socket {
 	private holding = false;
 	/** The UA stopped: no new socket opens again; one that is open may still send. */
 	private halted = false;
+	/** Tries that did not open since the last socket that did. */
+	private failed = 0;
 	private waiting: Waiting[] = [];
 	/**
 	 * Requests sent on the current socket that had no answer yet, by Via
@@ -356,6 +358,11 @@ export class KeptSocket implements Socket {
 		return this.windowTimer !== null;
 	}
 
+	/** Tries for a socket that did not open since the last one that did. */
+	get failedTries(): number {
+		return this.failed;
+	}
+
 	/** Hang-ups that wait for a socket. */
 	get waitingHangups(): number {
 		return this.waiting.filter((w) => w.kind === 'hangup').length;
@@ -439,6 +446,7 @@ export class KeptSocket implements Socket {
 	}
 
 	private opened(): void {
+		this.failed = 0;
 		this.holding = true;
 		this.releaseTimer = setTimeout(() => this.release(), this.opts.releaseMs);
 		if (!this.up) {
@@ -555,6 +563,7 @@ export class KeptSocket implements Socket {
 
 	private attemptFailed(): void {
 		this.ws = null;
+		this.failed++;
 		if (this.stopped || this.fatal || this.halted) return;
 		if (this.hidden) {
 			this.retryTimer = setTimeout(() => this.retryNow(), this.opts.retryMs);
@@ -624,6 +633,7 @@ export class KeptSocket implements Socket {
 		const ws = this.ws;
 		this.ws = null;
 		if (!ws) return;
+		if (ws.readyState === ws.CONNECTING) this.failed++;
 		ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
 		try {
 			if (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING) ws.close(code, reason);
