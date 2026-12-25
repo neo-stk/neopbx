@@ -193,8 +193,10 @@ type LastFetch struct {
 	UserAgent string
 	// Firmware is the version the user agent named.
 	Firmware string
-	// Certified says the fetch carried a verified factory certificate.
-	Certified bool
+	// Certified says the fetch carried a verified factory certificate, and
+	// CertificateEnds when the maker's authority it is from ends; zero without.
+	Certified       bool
+	CertificateEnds time.Time
 	// Authorities are the authorities of the server's certificate the phone
 	// got, by their SHA-256 (certs.Fingerprint).
 	Authorities []string

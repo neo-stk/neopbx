@@ -212,11 +212,14 @@ const (
 	// desk phones cannot check it yet (#2986). count is the phones.
 	AttentionCertificateWaits = "certificate_waits_for_phones"
 	// AttentionMakerAuthority: the authority a phone maker's device
-	// certificates come from, as this version ships it, ends within a year or
-	// has ended (#3012). From then on those certificates count as none. One
-	// item for each maker; count is its phones, details maker, ends (when),
-	// ended "true" or "false", and required "true" when phones without a
-	// certificate get no settings.
+	// certificates come from ends within a year or has ended (#3012). From then
+	// on those certificates count as none. One item for each maker; count is its
+	// phones, details maker, ends (when), ended "true" or "false", required
+	// "true" when phones without a certificate get no settings, names of phones
+	// the server saw such a certificate of, and newer "true" when this version
+	// ships the maker's next authority: count is then the phones that still have
+	// a certificate of the earlier one (#3155). It gives way to
+	// AttentionPhoneCertificateEnded once that names phones of the maker.
 	AttentionMakerAuthority = "phone_maker_authority_ending"
 	// The VM image's own items (#819), from what its root timer read
 	// (updater.OSStatus) and the update service's last result:
@@ -379,6 +382,11 @@ const (
 	// fetch (provisioning.ReasonIdentity), so they keep working with old
 	// settings (#1433). Details: name (one phone) and names.
 	AttentionPhoneRefused = "phone_identity_changed"
+	// AttentionPhoneCertificateEnded: desk phones that get no settings since
+	// their factory certificate, or its maker's authority, has ended (#3155).
+	// Details: name (one phone) and names, and required "true" when Device
+	// certificates is set to Require: a window alone does not help then.
+	AttentionPhoneCertificateEnded = "phone_certificate_ended"
 	// AttentionCallRecords: the call record output gave records up (count,
 	// they can be sent again) or its target has taken none for a while
 	// (#536). Details waiting, dropped and error, the reason (cdr.Err...).
@@ -562,6 +570,8 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		attention = append(attention, item)
 	}
 
+	// The models of the phone makers whose authority has ended, by the maker
+	endedMakers := map[string][]string{}
 	// 1. Server-level checks (server.config)
 	if g.Has("server.config") {
 		if h.d.CallRecords != nil {
@@ -729,7 +739,7 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		} else {
 			attention = append(attention, items...)
 		}
-		if items, err := h.makerAuthorityAttention(ctx, now); err != nil {
+		if items, err := h.makerAuthorityAttention(ctx, now, endedMakers); err != nil {
 			routeutil.Internal(w, r, "home phone makers' authorities", err)
 			return
 		} else {
@@ -1091,13 +1101,26 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 7d. Desk phones refused for a changed identification (device.view)
+	// 7d. Desk phones refused for a changed identification or an ended
+	// certificate (device.view)
 	if phoneScope := g.Scope("device.view"); !phoneScope.None() {
-		if item, ok, err := h.phoneRefusedAttention(ctx, phoneScope); err != nil {
+		if item, _, err := h.phoneRefusedAttention(ctx, phoneScope, AttentionPhoneRefused, `f.reason = ?`, provisioning.ReasonIdentity); err != nil {
 			routeutil.Internal(w, r, "home refused phones", err)
 			return
-		} else if ok {
+		} else if item.Count > 0 {
 			attention = append(attention, item)
+		}
+		item, models, err := h.phoneCertificateAttention(ctx, phoneScope)
+		if err != nil {
+			routeutil.Internal(w, r, "home phones with an ended certificate", err)
+			return
+		}
+		if item.Count > 0 {
+			attention = append(attention, item)
+			// Named here: the maker's own item would be a second one for them
+			attention = slices.DeleteFunc(attention, func(a AttentionItem) bool {
+				return a.Kind == AttentionMakerAuthority && slices.ContainsFunc(endedMakers[a.Details["maker"]], func(m string) bool { return models[m] })
+			})
 		}
 	}
 
@@ -1811,7 +1834,8 @@ func (h *homeHandlers) authorityAttention(ctx context.Context) ([]AttentionItem,
 
 // makerAuthorityAttention warns before the server can no longer check the
 // factory certificates of a maker's phones, and after.
-func (h *homeHandlers) makerAuthorityAttention(ctx context.Context, now time.Time) ([]AttentionItem, error) {
+// It notes the models of the makers whose authority has ended in ended.
+func (h *homeHandlers) makerAuthorityAttention(ctx context.Context, now time.Time, ended map[string][]string) ([]AttentionItem, error) {
 	if h.d.EndingMakerAuthorities == nil {
 		return nil, nil
 	}
@@ -1821,9 +1845,19 @@ func (h *homeHandlers) makerAuthorityAttention(ctx context.Context, now time.Tim
 	}
 	var items []AttentionItem
 	for _, a := range list {
-		items = append(items, AttentionItem{Kind: AttentionMakerAuthority, Severity: SeverityWarning, Count: a.Phones,
+		item := AttentionItem{Kind: AttentionMakerAuthority, Severity: SeverityWarning, Count: a.Phones,
 			Href: "/admin/settings/backup#system-updates", Details: map[string]string{"maker": a.Maker, "ends": engine.FormatTime(a.Ends),
-				"ended": strconv.FormatBool(now.After(a.Ends)), "required": strconv.FormatBool(a.Required)}})
+				"ended": strconv.FormatBool(now.After(a.Ends)), "required": strconv.FormatBool(a.Required), "newer": strconv.FormatBool(a.Newer)}}
+		if len(a.Names) > 0 {
+			item.Details["names"] = joinTop(a.Names, 3)
+		}
+		if a.Newer {
+			item.Href = "/admin/devices/phones"
+		}
+		if now.After(a.Ends) {
+			ended[a.Maker] = a.Models
+		}
+		items = append(items, item)
 	}
 	return items, nil
 }
@@ -3096,24 +3130,25 @@ func (h *homeHandlers) recordingsNotDeleted(ctx context.Context, scope access.Sc
 // for a changed identification since their last served fetch. A phone may
 // ask for its phonebook with another program, which does not count. One phone
 // links to its page, where Open the window is; several to the list.
-func (h *homeHandlers) phoneRefusedAttention(ctx context.Context, scope access.Scope) (AttentionItem, bool, error) {
-	scoped, args := scope.SQL("e.department_id")
-	rows, err := h.d.Store.Query(ctx, `SELECT p.id, p.mac, COALESCE(e.number, ''), COALESCE(e.name, '') FROM phones p
+func (h *homeHandlers) phoneRefusedAttention(ctx context.Context, scope access.Scope, kind, refused string, args ...any) (AttentionItem, map[string]bool, error) {
+	scoped, scopeArgs := scope.SQL("e.department_id")
+	rows, err := h.d.Store.Query(ctx, `SELECT p.id, p.mac, p.model, COALESCE(e.number, ''), COALESCE(e.name, '') FROM phones p
 		LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN extensions e ON e.id = d.extension_id
-		WHERE EXISTS (SELECT 1 FROM phone_fetches f WHERE f.phone_id = p.id AND f.reason = ? AND f.file NOT LIKE 'phonebook%'
+		WHERE EXISTS (SELECT 1 FROM phone_fetches f WHERE f.phone_id = p.id AND f.result = 'refused' AND `+refused+` AND f.file NOT LIKE 'phonebook%'
 			AND (p.last_fetch_at IS NULL OR f.at > p.last_fetch_at)) AND `+scoped+`
-		ORDER BY length(COALESCE(e.number, '')), COALESCE(e.number, ''), p.mac`, append([]any{provisioning.ReasonIdentity}, args...)...)
+		ORDER BY length(COALESCE(e.number, '')), COALESCE(e.number, ''), p.mac`, append(args, scopeArgs...)...)
 	if err != nil {
-		return AttentionItem{}, false, err
+		return AttentionItem{}, nil, err
 	}
 	defer rows.Close()
 	var names []string
 	var first int64
+	models := map[string]bool{}
 	for rows.Next() {
 		var id int64
-		var mac, number, name string
-		if err := rows.Scan(&id, &mac, &number, &name); err != nil {
-			return AttentionItem{}, false, err
+		var mac, model, number, name string
+		if err := rows.Scan(&id, &mac, &model, &number, &name); err != nil {
+			return AttentionItem{}, nil, err
 		}
 		label := strings.TrimSpace(number + " " + name)
 		if label == "" {
@@ -3122,18 +3157,32 @@ func (h *homeHandlers) phoneRefusedAttention(ctx context.Context, scope access.S
 		if len(names) == 0 {
 			first = id
 		}
-		names = append(names, label)
+		names, models[model] = append(names, label), true
 	}
 	if err := rows.Err(); err != nil || len(names) == 0 {
-		return AttentionItem{}, false, err
+		return AttentionItem{}, nil, err
 	}
-	item := AttentionItem{Kind: AttentionPhoneRefused, Severity: SeverityWarning, Count: len(names), Href: "/admin/devices/phones",
+	item := AttentionItem{Kind: kind, Severity: SeverityWarning, Count: len(names), Href: "/admin/devices/phones",
 		Details: map[string]string{"names": joinTop(names, 3)}}
 	if len(names) == 1 {
 		item.Href += "/" + strconv.FormatInt(first, 10)
 		item.Details["name"] = names[0]
 	}
-	return item, true, nil
+	return item, models, nil
+}
+
+// phoneCertificateAttention names the desk phones of scope that get no settings
+// since their certificate or its maker's authority has ended, and their models.
+func (h *homeHandlers) phoneCertificateAttention(ctx context.Context, scope access.Scope) (AttentionItem, map[string]bool, error) {
+	item, models, err := h.phoneRefusedAttention(ctx, scope, AttentionPhoneCertificateEnded,
+		`f.certificate IN (?, ?) AND f.reason IN (?, ?, ?)`, provisioning.CertExpired, provisioning.CertAuthorityExpired,
+		provisioning.ReasonCertRequired, provisioning.ReasonFirstContact, provisioning.ReasonProxy)
+	if err != nil || item.Count == 0 || h.d.PhoneCertificatesRequired == nil {
+		return item, models, err
+	}
+	required, err := h.d.PhoneCertificatesRequired(ctx)
+	item.Details["required"] = strconv.FormatBool(required)
+	return item, models, err
 }
 
 // firstThree names up to three items and how many more ("9112, 9110,

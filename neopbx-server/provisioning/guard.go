@@ -190,22 +190,7 @@ func CheckDeviceCertificate(state *tls.ConnectionState, v *Vendor, mac string, n
 			return CertNone
 		}
 	}
-	inter := x509.NewCertPool()
-	for _, c := range sent {
-		inter.AddCert(c)
-	}
-	chains := func(at time.Time) [][]*x509.Certificate {
-		found, err := leaf.Verify(x509.VerifyOptions{
-			Roots: v.pool, Intermediates: inter, CurrentTime: at,
-			// Phones' certificates are made for TLS servers and clients alike;
-			// the vendors do not document their key usages
-			KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
-		})
-		if err != nil {
-			return nil
-		}
-		return found
-	}
+	chains := func(at time.Time) [][]*x509.Certificate { return chainsOf(leaf, sent, v, at) }
 	if len(chains(now)) > 0 {
 		if !certificateNamesMAC(leaf, mac) {
 			return CertInvalid
@@ -232,6 +217,44 @@ func CheckDeviceCertificate(state *tls.ConnectionState, v *Vendor, mac string, n
 		return CertExpired
 	}
 	return CertInvalid
+}
+
+// chainsOf are the ways from a phone's certificate to its vendor's authorities at a
+// time, through what the phone sent behind it; nil for none.
+func chainsOf(leaf *x509.Certificate, sent []*x509.Certificate, v *Vendor, at time.Time) [][]*x509.Certificate {
+	inter := x509.NewCertPool()
+	for _, c := range sent {
+		inter.AddCert(c)
+	}
+	found, err := leaf.Verify(x509.VerifyOptions{
+		Roots: v.pool, Intermediates: inter, CurrentTime: at,
+		// Phones' certificates are made for TLS servers and clients alike;
+		// the vendors do not document their key usages
+		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
+	})
+	if err != nil {
+		return nil
+	}
+	return found
+}
+
+// authorityEnds is until when a certificate that is good now can be checked: the
+// end of the authorities above it, along the way that lasts longest.
+func authorityEnds(state *tls.ConnectionState, v *Vendor, now time.Time) time.Time {
+	var last time.Time
+	leaf, sent := state.PeerCertificates[0], state.PeerCertificates[1:]
+	for _, chain := range chainsOf(leaf, sent[:min(len(sent), maxSentAuthorities)], v, now) {
+		var ends time.Time
+		for _, c := range chain[1:] {
+			if ends.IsZero() || c.NotAfter.Before(ends) {
+				ends = c.NotAfter
+			}
+		}
+		if ends.After(last) {
+			last = ends
+		}
+	}
+	return last
 }
 
 // sentCertificate names the certificate a phone sent, for the logs: its

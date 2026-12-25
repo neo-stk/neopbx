@@ -14,6 +14,7 @@ import {
 	phonesViewSearch,
 	readMAC,
 	REASON_KEY,
+	reasonOf,
 	UNCONFIRMED_KEY,
 	unconfirmedKeys
 } from '../../../src/lib/phones/phones.ts';
@@ -82,6 +83,9 @@ describe('phoneState', () => {
 describe('the words of the fetch log and of the catalogue', () => {
 	test('every fetch reason has a sentence in English', () => {
 		for (const r of FETCH_REASONS) expect(text(REASON_KEY[r]), r).toBeTruthy();
+		// A reset does not help a phone whose certificate has expired (#3155)
+		expect(text(reasonOf({ reason: 'certificate_required', certificate: 'expired' }))).not.toContain('Reset');
+		expect(text(reasonOf({ reason: 'certificate_required', certificate: 'none' }))).toContain('Reset');
 	});
 
 	test('every unconfirmed code the server knows has a sentence', () => {
