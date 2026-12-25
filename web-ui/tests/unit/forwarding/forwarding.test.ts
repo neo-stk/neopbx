@@ -12,6 +12,7 @@ import {
 	firstIncomplete,
 	hoursProblem,
 	mayEditOthers,
+	maySetStatusOfOthers,
 	mayOpenOthers,
 	profileForm,
 	profileOf,
@@ -158,8 +159,11 @@ test('the dial codes of statuses are the ones that are on', () => {
 	expect([...codes]).toEqual([['dnd', '*32']]);
 });
 
-test('others are changed with status.edit or extension.edit, and opened with their view', () => {
-	expect(mayEditOthers((p) => p === 'status.edit')).toBe(true);
+test('status.edit sets the status of others and forwarding.edit changes their rules', () => {
+	expect(maySetStatusOfOthers((p) => p === 'status.edit')).toBe(true);
+	expect(mayEditOthers((p) => p === 'status.edit')).toBe(false);
+	expect(maySetStatusOfOthers((p) => p === 'forwarding.edit')).toBe(false);
+	expect(mayEditOthers((p) => p === 'forwarding.edit')).toBe(true);
 	expect(mayEditOthers((p) => p === 'presence.view')).toBe(false);
 	expect(mayOpenOthers((p) => p === 'extension.view')).toBe(true);
 	expect(mayOpenOthers((p) => p === 'presence.view')).toBe(false);

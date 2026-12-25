@@ -153,6 +153,11 @@ type May struct {
 	// (account.edit over every department of the person, ranked above
 	// them).
 	EditAccount bool `json:"edit_account"`
+	// ManageSignIn: with EditAccount, how the person signs in: a password
+	// link, an app invitation, the mail address, the sign-in source and
+	// turning off the second factor. For somebody who can open or set up a door
+	// it takes door.edit too (access.OpensDoorBeyond).
+	ManageSignIn bool `json:"manage_sign_in"`
 	// DeleteAccount: DELETE /api/users/{id} (account.delete, the same way).
 	DeleteAccount bool `json:"delete_account"`
 	// ReleaseDirectoryEntry: POST /api/users/{id}/directory-entry/release
@@ -162,8 +167,11 @@ type May struct {
 	// (extension.edit, extension.delete in its department).
 	EditExtension   bool `json:"edit_extension"`
 	DeleteExtension bool `json:"delete_extension"`
-	// EditForwarding: the extension's status and forwarding (one's own,
-	// or status.edit or extension.edit in its department).
+	// EditStatus: the extension's status (one's own, or status.edit or
+	// extension.edit in its department).
+	EditStatus bool `json:"edit_status"`
+	// EditForwarding: the extension's forwarding (one's own, or
+	// forwarding.edit or extension.edit in its department).
 	EditForwarding bool `json:"edit_forwarding"`
 	// EditVoicemail: the extension's box (voicemail.edit in the box's
 	// department).
@@ -180,13 +188,22 @@ func (h *handlers) may(ctx context.Context, g *access.Grants, p Person, id int64
 		}
 		m.EditAccount = g.CanManage(target, "account.edit")
 		m.DeleteAccount = g.CanManage(target, "account.delete")
-		m.ReleaseDirectoryEntry = m.EditAccount && g.Scope("account.edit").All
+		if m.EditAccount {
+			beyond, err := access.OpensDoorBeyond(ctx, h.d.Store, g, id)
+			if err != nil {
+				return m, err
+			}
+			m.ManageSignIn = !beyond
+		}
+		m.ReleaseDirectoryEntry = m.ManageSignIn && g.Scope("account.edit").All
 	}
 	if p.Extension != nil {
 		dept, _ := routeutil.ParseID(p.Extension.DepartmentID)
 		m.EditExtension = g.HasIn("extension.edit", dept)
 		m.DeleteExtension = g.HasIn("extension.delete", dept)
-		m.EditForwarding = id == g.AccountID && g.ActsForSelf() || g.HasIn("status.edit", dept) || m.EditExtension
+		own := id == g.AccountID && g.ActsForSelf() || m.EditExtension
+		m.EditStatus = own || g.HasIn("status.edit", dept)
+		m.EditForwarding = own || g.HasIn("forwarding.edit", dept)
 	}
 	if box, ok := routeutil.ParseID(p.VoicemailBoxID); ok {
 		var dept int64

@@ -120,7 +120,7 @@
 	const baseAllowed = $derived(
 		session.isOwner ||
 			navHasHref(session.nav, '/supervisor/live') ||
-			canAny('call.view', 'queue.view', 'parking.view', 'status.edit')
+			canAny('call.view', 'queue.view', 'parking.view', 'status.edit', 'forwarding.edit')
 	);
 	let queueSupervisorAllowed = $state(false);
 	let checkingQueueSupervisor = $state(false);

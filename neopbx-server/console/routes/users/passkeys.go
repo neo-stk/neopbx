@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
@@ -29,6 +30,9 @@ type accountPasskey struct {
 
 // errOnlySignIn refuses the removal of an account's only way to sign in.
 var errOnlySignIn = errors.New("the passkey is the account's only way to sign in")
+
+// errOpensDoor: the account's extension opens a door the actor may not change.
+var errOpensDoor = errors.New("users: the account opens a door")
 
 // onlySignIn reports whether the account signs in with the passkey and
 // nothing else. rpID is the domain passkeys are made for now ("" when
@@ -140,6 +144,16 @@ func (h *handlers) removePasskey(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		if !still {
+			// It was the second factor
+			beyond, err := access.OpensDoorBeyond(ctx, tx, authn.Grants(r), a.ID)
+			if err != nil {
+				return err
+			}
+			if beyond {
+				return errOpensDoor
+			}
+		}
 		if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindFactorRemoved, Account: current,
 			Method: securitymail.MethodPasskey, Name: gone.Name, BaseURL: h.a.MailURL(ctx), At: now}); err != nil {
 			return err
@@ -151,6 +165,9 @@ func (h *handlers) removePasskey(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, passkeys.ErrNotFound):
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.passkey_not_found", "passkey_not_found")
+		return
+	case errors.Is(err, errOpensDoor):
+		opensDoor(w, r)
 		return
 	case errors.Is(err, errOnlySignIn):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.passkey_only_sign_in", "passkey_only_sign_in")

@@ -132,7 +132,13 @@
 				"name": "status.edit",
 				"section": "",
 				"system": false,
-				"about": "Set the status and forwarding of others."
+				"about": "Set the status of others."
+			},
+			{
+				"name": "forwarding.edit",
+				"section": "",
+				"system": false,
+				"about": "Change the forwarding, exceptions and status schedule of others."
 			},
 			{
 				"name": "officehours.view",

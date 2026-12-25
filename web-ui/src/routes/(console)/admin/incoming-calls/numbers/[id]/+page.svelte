@@ -308,7 +308,7 @@
 					};
 				} else if (
 					d.kind === 'extension' &&
-					(can('extension.view') || can('status.edit') || can('extension.edit'))
+					(can('extension.view') || can('status.edit') || can('forwarding.edit') || can('extension.edit'))
 				) {
 					const ex = await listExceptions(d.id);
 					got = { exceptions: ex.filter((x) => !x.did || x.did === didNumber).length };

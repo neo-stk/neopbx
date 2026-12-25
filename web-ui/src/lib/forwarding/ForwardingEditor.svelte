@@ -3,8 +3,9 @@
   status, the exceptions and the status schedule. Both pages use it: My
   status (/status) for one's own extension, and /statuses/<id> for an
   admin. writable comes from the page: one's own extension always, another
-  one with status.edit or extension.edit; the server decides anyway, and a
-  403 is said where it happened.
+  one with forwarding.edit or extension.edit; statusWritable is the same for
+  the status alone, with status.edit. The server decides anyway, and a 403 is
+  said where it happened.
 -->
 <script lang="ts">
 	import {
@@ -65,11 +66,13 @@
 	interface Props {
 		extensionId: string;
 		writable: boolean;
+		/** Whether the status itself may be set, when that differs from the rest */
+		statusWritable?: boolean;
 		/** Called with the status once it is loaded, for the page's heading */
 		onstatus?: (s: ExtensionStatus) => void;
 	}
 
-	let { extensionId, writable, onstatus }: Props = $props();
+	let { extensionId, writable, statusWritable = writable, onstatus }: Props = $props();
 
 	let status = $state.raw<ExtensionStatus | null>(null);
 	let forwarding = $state.raw<Forwarding | null>(null);
@@ -329,7 +332,7 @@
 	<StatusSection
 		status={{ ...status, names }}
 		codes={byCode}
-		{writable}
+		writable={statusWritable}
 		onchanged={(s) => {
 			status = s;
 			onstatus?.(s);

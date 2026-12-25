@@ -124,6 +124,7 @@
        "extension.view",
        "fax.send",
        "fax.view",
+       "forwarding.edit",
        "ivr.edit",
        "ivr.view",
        "lookup.search",

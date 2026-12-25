@@ -39,7 +39,7 @@ func signInRequired(w http.ResponseWriter, r *http.Request) {
 		FailCode(w, r, http.StatusUnauthorized, text(r, "api_errors.session_signed_out", "You were signed out. Sign in again."), code)
 	case "session_provider_sign_in":
 		FailCode(w, r, http.StatusUnauthorized, text(r, "api_errors.session_provider_sign_in",
-			"Sign in with your identity provider again. Your administrator asks for that every so many days."), code)
+			"Sign in with your identity provider again."), code)
 	default:
 		FailCode(w, r, http.StatusUnauthorized, text(r, "api_errors.sign_in_required", "Sign in to continue."), "session_required")
 	}

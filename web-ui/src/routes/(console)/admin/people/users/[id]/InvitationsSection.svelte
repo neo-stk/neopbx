@@ -22,11 +22,13 @@
 	interface Props {
 		user: { id: string; display_name: string; email: string };
 		canEdit: boolean;
+		/** Whether the caller may invite; canEdit withdraws */
+		canInvite: boolean;
 		/** The page opens the dialog from its menu too: bump it to open */
 		inviteRequest?: number;
 	}
 
-	let { user, canEdit, inviteRequest = 0 }: Props = $props();
+	let { user, canEdit, canInvite, inviteRequest = 0 }: Props = $props();
 
 	let items = $state.raw<AppInvitation[]>([]);
 	let possible = $state(false);
@@ -79,11 +81,11 @@
 	}
 </script>
 
-{#if items.length || (possible && canEdit)}
+{#if items.length || (possible && canInvite)}
 	<section class="section" id="invitations" aria-labelledby="person-invitations-title">
 		<div class="section-head">
 			<h2 id="person-invitations-title" class="section-title">{t('people.section_invitations')}</h2>
-			{#if possible && canEdit}
+			{#if possible && canInvite}
 				<Button
 					class="invite-app"
 					size="sm"

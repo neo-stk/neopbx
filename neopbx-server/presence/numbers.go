@@ -213,7 +213,7 @@ func mayReadForwarding(g *access.Grants, x Ext) bool {
 	if x.AccountID != nil && *x.AccountID == g.AccountID {
 		return true
 	}
-	return g.HasIn("status.edit", x.DepartmentID) ||
+	return g.HasIn("status.edit", x.DepartmentID) || g.HasIn("forwarding.edit", x.DepartmentID) ||
 		g.HasIn("extension.view", x.DepartmentID) ||
 		g.HasIn("extension.edit", x.DepartmentID)
 }
