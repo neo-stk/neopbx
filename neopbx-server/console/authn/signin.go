@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/passkeys"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
 )
 
 // The refusals of a sign-in.
@@ -105,8 +106,18 @@ func attemptAddress(ip string) string {
 	return a.String()
 }
 
-// checkLockout refuses a sign-in the lockout blocks.
+// checkLockout refuses a sign-in the lockout blocks, and counts the
+// refusal.
 func (s *Service) checkLockout(ctx context.Context, set Settings, username, ip string) error {
+	err := s.lockedOut(ctx, set, username, ip)
+	var locked *LockedError
+	if errors.As(err, &locked) {
+		s.metrics.Login(metrics.LoginLocked)
+	}
+	return err
+}
+
+func (s *Service) lockedOut(ctx context.Context, set Settings, username, ip string) error {
 	now := s.now()
 	since := now.Add(-set.Lockout)
 	var lastOK httpx.Time
@@ -143,6 +154,8 @@ func (s *Service) record(ctx context.Context, username, ip string, ok bool) {
 	success := 0
 	if ok {
 		success = 1
+	} else {
+		s.metrics.Login(metrics.LoginFailure)
 	}
 	_, _ = s.db.Exec(ctx, `INSERT INTO sign_in_attempts (username, ip, success, at) VALUES (?, ?, ?, ?)`,
 		username, ip, success, store.TimeValue(s.now()))
@@ -431,8 +444,16 @@ type Factor interface {
 }
 
 // VerifySecondFactor checks a code of the account's factor, or one of its
-// recovery codes, which is used up then.
+// recovery codes, which is used up then. A refused code is counted.
 func (s *Service) VerifySecondFactor(ctx context.Context, a Account, code string) (bool, error) {
+	ok, err := s.verifySecondFactor(ctx, a, code)
+	if err == nil && !ok {
+		s.metrics.TwoFactorFailure()
+	}
+	return ok, err
+}
+
+func (s *Service) verifySecondFactor(ctx context.Context, a Account, code string) (bool, error) {
 	if f, ok := s.factors[a.SecondFactor]; ok {
 		good, err := f.Verify(ctx, a, code)
 		if err != nil || good {
