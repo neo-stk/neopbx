@@ -188,11 +188,16 @@ test('the script holds the keys in order, stays on the phone at a recording, and
 		inputs: ['2', ''],
 		hours: {},
 		queues: { '7': { free: 0, logged_in: 1 } },
-		silent_caller: false
+		recordings: ['speak', 'speak']
 	});
 	expect(script.did).toBeUndefined();
 	// Requests go out for real only when that one call asks for it
 	expect(script.live_requests).toBe(false);
 	expect(scriptOf(caller, [], true).live_requests).toBe(true);
-	expect(scriptOf(caller, [{ kind: 'record', how: 'silent' }]).silent_caller).toBe(true);
+	// Each recording has its own answer (#3041)
+	const answers = [
+		{ kind: 'record', how: 'speak' },
+		{ kind: 'record', how: 'silent' }
+	] as const;
+	expect(scriptOf(caller, answers).recordings).toEqual(['speak', 'silent']);
 });

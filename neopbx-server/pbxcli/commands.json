@@ -13536,6 +13536,13 @@
           "secret": true
         },
         {
+          "name": "camera-certificate",
+          "in": "body",
+          "type": "string",
+          "help": "the SHA-256 of the only certificate the camera may show, from neopbx doors camera-certificate; empty for any",
+          "field": "camera_certificate"
+        },
+        {
           "name": "people",
           "in": "body",
           "type": "list",
@@ -13545,6 +13552,31 @@
       "examples": [
         "neopbx doors set 21 --code-stdin < code.txt --people 4,7",
         "neopbx doors set 21 --camera-url http://192.168.1.20/snapshot.jpg"
+      ]
+    },
+    {
+      "name": "doors camera-certificate",
+      "summary": "Show the SHA-256 of the certificate a door's camera shows now.",
+      "route": "POST /api/doors/{extension_id}/camera-certificate",
+      "permission": "door.edit",
+      "args": [
+        {
+          "name": "extension_id",
+          "help": "the id of the door station's extension, from neopbx extensions list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "camera-url",
+          "in": "body",
+          "type": "string",
+          "help": "the camera's https address",
+          "field": "camera_url",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx doors camera-certificate 21 --camera-url https://192.168.1.20/snapshot.jpg"
       ]
     },
     {

@@ -123,6 +123,8 @@
     "kind": "json",
     "json": {
      "data": {
+      "camera_certificate": "",
+      "camera_changed_at": null,
       "camera_url": "http://192.168.20.41/snapshot/view0.jpg",
       "camera_user": "",
       "created_at": "<time>",

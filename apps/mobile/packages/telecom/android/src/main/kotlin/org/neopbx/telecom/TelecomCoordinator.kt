@@ -17,14 +17,26 @@ data class ManagedCall(
     var groupWithCallId: String? = null,
     /** The caller's picture for the call notification, from the app. */
     var picture: ByteArray? = null,
+    /** The app goes on with the call when Telecom refuses it: an emergency call, for one. */
+    var goesOnWhenRefused: Boolean = false,
 ) {
     fun resolvedDisplayName(fallback: String): String {
         val name = displayName?.trim()
         if (!name.isNullOrEmpty()) return name
-        val cleanHandle = handle.trim()
+        val cleanHandle = shownHandle.trim()
         if (cleanHandle.isNotEmpty()) return cleanHandle
         return fallback
     }
+
+    /**
+     * The handle as a person knows it: a number without the server after it, which the app
+     * adds where Android would take the number alone for an emergency number.
+     */
+    val shownHandle: String
+        get() {
+            val number = handle.substringBeforeLast('@')
+            return if (number.isNotEmpty() && number.all { it.isDigit() || it in "*#+" }) number else handle
+        }
 }
 
 /** Schedules a delayed callback for unconnected-call timeouts. */
@@ -101,6 +113,13 @@ class TelecomCoordinator(
     private val callStateListeners = LinkedHashMap<UUID, (String, ManagedCall?) -> Unit>()
     private var fcmToken: String? = null
     private var audioFocusHeld: Boolean = false
+
+    // Android granted the focus and it was not given back, also while another app has it for a
+    // moment: the call mode stays on until then.
+    private var audioFocusTaken: Boolean = false
+
+    // The next try for the focus Telecom still holds, and the call it is for.
+    private var focusRetry: Pair<String, AutoCloseable>? = null
 
     init {
         configStore.load()?.let { config = it }
@@ -250,7 +269,8 @@ class TelecomCoordinator(
     fun startOutgoingCall(request: WireOutgoingCallRequest) {
         val callsToHold = mutableListOf<String>()
         synchronized(lock) {
-            ensureCapacityLocked(request.callId)
+            // An emergency call runs also as the third one, and is then a full call too
+            if (!request.goesOnWhenRefused) ensureCapacityLocked(request.callId)
             for (existing in calls.values) {
                 if (!existing.isHeld && existing.isConnected) {
                     existing.isHeld = true
@@ -265,6 +285,7 @@ class TelecomCoordinator(
                 hasVideo = request.hasVideo,
                 serverId = request.serverId,
                 isOutgoing = true,
+                goesOnWhenRefused = request.goesOnWhenRefused,
             )
             calls[request.callId] = call
         }
@@ -299,12 +320,16 @@ class TelecomCoordinator(
             update.handleType?.let { call.handleType = it }
             update.hasVideo?.let { call.hasVideo = it }
             update.picture?.let { call.picture = it }
+            update.goesOnWhenRefused?.let { call.goesOnWhenRefused = it }
+            // The app alone ends such a call, however long it rings
+            if (call.goesOnWhenRefused) unconnectedTimeouts.remove(update.callId)?.close()
             snapshot = call.copy()
         }
 
         telecomPort.updateConnection(
             callId = snapshot.callId,
             displayName = snapshot.displayName,
+            // As the call was placed: the number alone may be an emergency number to Android
             handle = snapshot.handle,
             hasVideo = snapshot.hasVideo,
             supportsHolding = update.supportsHolding,
@@ -343,9 +368,7 @@ class TelecomCoordinator(
             val call = requireCallLocked(callId)
             call.isHeld = held
         }
-        if (!held) {
-            acquireAudioFocusIfNeeded(callId)
-        }
+        if (!held) acquireAudioFocusOnceFree(callId)
         telecomPort.markConnectionHeld(callId, held)
         syncForegroundNotification(preferredCallId = if (held) null else callId)
         emit(TelecomEvent.CallHeld(callId, held))
@@ -375,6 +398,7 @@ class TelecomCoordinator(
         }
         telecomPort.markConnectionHeld(activeCallId, true)
         telecomPort.markConnectionHeld(heldCallId, false)
+        acquireAudioFocusOnceFree(heldCallId)
         syncForegroundNotification(preferredCallId = newActiveSnapshot.callId)
         emit(TelecomEvent.CallHeld(newHeldSnapshot.callId, true))
         emit(TelecomEvent.CallHeld(newActiveSnapshot.callId, false))
@@ -397,6 +421,8 @@ class TelecomCoordinator(
         }
         telecomPort.markConnectionActive(callId)
         telecomPort.markConnectionActive(groupWithCallId)
+        acquireAudioFocusOnceFree(callId)
+        acquireAudioFocusOnceFree(groupWithCallId)
         emit(TelecomEvent.CallsGrouped(callId, groupWithCallId))
     }
 
@@ -427,7 +453,7 @@ class TelecomCoordinator(
             notificationPort.showIncomingCallNotification(
                 callId = snapshot.callId,
                 callerName = snapshot.resolvedDisplayName(fallback),
-                handle = snapshot.handle,
+                handle = snapshot.shownHandle,
                 hasVideo = snapshot.hasVideo,
                 picture = snapshot.picture,
             )
@@ -483,6 +509,8 @@ class TelecomCoordinator(
     }
 
     fun onSystemDisconnect(callId: String, reason: WireEndReason = WireEndReason.LOCAL_ENDED) {
+        // Telecom gave the call up; nobody hung up
+        if (reason == WireEndReason.FAILED && goOnWithoutTelecom(callId)) return
         val removed = synchronized(lock) {
             removeCallLocked(callId)
         } ?: return
@@ -501,9 +529,7 @@ class TelecomCoordinator(
             if (call.isHeld == held) return
             call.isHeld = held
         }
-        if (!held) {
-            acquireAudioFocusIfNeeded(callId)
-        }
+        if (!held) acquireAudioFocusOnceFree(callId)
         telecomPort.markConnectionHeld(callId, held)
         syncForegroundNotification(preferredCallId = if (held) null else callId)
         emit(TelecomEvent.CallHeld(callId, held))
@@ -554,6 +580,7 @@ class TelecomCoordinator(
     }
 
     fun onSystemConnectionFailed(callId: String) {
+        if (goOnWithoutTelecom(callId)) return
         val removed = synchronized(lock) {
             // Telecom never took this call, so it does not count it as one that just ended
             removeCallLocked(callId, telecomHadIt = false)
@@ -564,6 +591,38 @@ class TelecomCoordinator(
         syncRinger()
         emit(TelecomEvent.CallEnded(removed.callId, WireEndReason.FAILED))
         cleanupIfIdle()
+    }
+
+    /**
+     * Keeps a call Telecom refused or gave up, when the app goes on with it: the notification, the
+     * foreground service and the locks stay, and the app takes the audio focus and the route
+     * itself, as for a call Telecom never got. Answers false for any other call.
+     */
+    private fun goOnWithoutTelecom(callId: String): Boolean {
+        val alone: Boolean
+        val pendingRoute: String?
+        synchronized(lock) {
+            val call = calls[callId]
+            if (call?.goesOnWhenRefused != true) return false
+            telecomBacked.remove(callId)
+            alone = telecomBacked.isEmpty()
+            pendingRoute = pendingTelecomRouteId
+            if (alone) pendingTelecomRouteId = null
+        }
+        CallDiagnostics.record("telecom_refused_call_goes_on")
+        acquireAudioFocusOnceFree(callId)
+        syncForegroundNotification(preferredCallId = callId)
+        if (alone && telecomPort.telecomAudioRoutes() == null) {
+            // Speaker, pressed while Telecom still had to answer
+            if (pendingRoute != null) audioRouterPort.selectRoute(pendingRoute)
+            emit(
+                TelecomEvent.AudioRoutesChanged(
+                    routes = audioRouterPort.getAvailableRoutes(),
+                    current = audioRouterPort.getCurrentRoute(),
+                ),
+            )
+        }
+        return true
     }
 
     // --- Audio and Proximity ---
@@ -932,7 +991,7 @@ class TelecomCoordinator(
             notificationPort.showIncomingCallNotification(
                 callId = snapshot.callId,
                 callerName = callerName,
-                handle = snapshot.handle,
+                handle = snapshot.shownHandle,
                 hasVideo = snapshot.hasVideo,
                 picture = snapshot.picture,
             )
@@ -940,7 +999,7 @@ class TelecomCoordinator(
             notificationPort.showOngoingCallNotification(
                 callId = snapshot.callId,
                 callerName = callerName,
-                handle = snapshot.handle,
+                handle = snapshot.shownHandle,
                 isHeld = snapshot.isHeld,
                 isMuted = snapshot.isMuted,
                 picture = snapshot.picture,
@@ -968,6 +1027,8 @@ class TelecomCoordinator(
 
     private fun scheduleUnconnectedTimeout(callId: String) {
         if (unconnectedCallTimeoutMs <= 0L) return
+        // The app alone ends such a call, however long it rings
+        if (synchronized(lock) { calls[callId]?.goesOnWhenRefused == true }) return
         val handle = timeoutScheduler.schedule(unconnectedCallTimeoutMs) {
             onUnconnectedCallTimeout(callId)
         }
@@ -1015,6 +1076,10 @@ class TelecomCoordinator(
 
     private fun removeCallLocked(callId: String, telecomHadIt: Boolean = true): ManagedCall? {
         telecomBacked.remove(callId)
+        focusRetry?.takeIf { it.first == callId }?.let {
+            it.second.close()
+            focusRetry = null
+        }
         silencedCalls.remove(callId)
         unconnectedTimeouts.remove(callId)?.close()
         val removed = calls.remove(callId)
@@ -1033,8 +1098,32 @@ class TelecomCoordinator(
         if (shouldAcquire) {
             val granted = audioRouterPort.acquireAudioFocus()
             if (granted) {
-                synchronized(lock) { audioFocusHeld = true }
+                synchronized(lock) {
+                    audioFocusHeld = true
+                    audioFocusTaken = true
+                }
                 emit(TelecomEvent.AudioSessionStateChanged(true))
+            }
+        }
+    }
+
+    /**
+     * Takes the audio focus for a call that is there, not held and not Telecom's, as soon as
+     * Telecom lets go of it: for a moment after it refused or ended a call it still holds the focus locked, and
+     * Android denies it to everyone else.
+     */
+    private fun acquireAudioFocusOnceFree(callId: String, triesLeft: Int = FOCUS_TRIES) {
+        synchronized(lock) {
+            if (calls[callId]?.isHeld != false || callId in telecomBacked) return
+            focusRetry?.second?.close()
+            focusRetry = null
+        }
+        acquireAudioFocusIfNeeded(callId)
+        synchronized(lock) {
+            if (triesLeft > 0 && !audioFocusHeld && calls.containsKey(callId)) {
+                focusRetry = callId to timeoutScheduler.schedule(FOCUS_RETRY_MS) {
+                    acquireAudioFocusOnceFree(callId, triesLeft - 1)
+                }
             }
         }
     }
@@ -1043,13 +1132,24 @@ class TelecomCoordinator(
         val isIdle: Boolean
         val hadFocus: Boolean
         val hadTelecom: Boolean
+        val withoutFocus: String?
         synchronized(notificationSyncLock) {
             synchronized(lock) {
                 isIdle = calls.isEmpty()
-                hadFocus = audioFocusHeld
+                hadFocus = audioFocusTaken
                 hadTelecom = hadTelecomBackedCalls
+                // A call Telecom does not carry, which could not have the focus beside the one that
+                // ended, or shared its next try with it
+                withoutFocus = if (!audioFocusHeld) {
+                    calls.values.firstOrNull {
+                        !it.isHeld && (it.isOutgoing || it.isConnected) && it.callId !in telecomBacked
+                    }?.callId
+                } else {
+                    null
+                }
                 if (isIdle) {
                     audioFocusHeld = false
+                    audioFocusTaken = false
                     hadTelecomBackedCalls = false
                     pendingTelecomRouteId = null
                     lastTelecomRouteKey = null
@@ -1059,6 +1159,7 @@ class TelecomCoordinator(
                 notificationPort.stopForegroundIfIdle()
             }
         }
+        if (withoutFocus != null) acquireAudioFocusOnceFree(withoutFocus)
         if (isIdle) {
             ringerPort.stop()
             locksPort.release()
@@ -1095,6 +1196,10 @@ class TelecomCoordinator(
         // How long after a call Telecom may still refuse the next one because of it.
         private const val ENDED_CALL_LINGERS_MS = 5_000L
         const val RECENT_WAKE_MS = 120_000L
+
+        // How often, and for how long, the app asks for the audio focus Telecom still holds.
+        private const val FOCUS_RETRY_MS = 250L
+        private const val FOCUS_TRIES = 40
         const val MAX_RECENT_WAKES = 20
     }
 }

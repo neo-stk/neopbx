@@ -32,7 +32,7 @@ import (
 
 func init() {
 	subcommands["reset-password"] = subcommand{
-		usage: "reset-password USERNAME [--password-stdin] [--remove-second-factor]   set a new password and end the account's sessions",
+		usage: "reset-password USERNAME [--password-stdin] [--remove-second-factor] [--sign-in-here]   set a new password and end the account's sessions; --sign-in-here also for an owner who signs in through a provider or the directory: they sign in with the password here from then on",
 		run:   runResetPassword,
 	}
 	subcommands["forget-directory-entry"] = subcommand{
@@ -89,7 +89,9 @@ func localActor() auditlog.Actor {
 // runResetPassword is "reset-password": a new password for a local
 // account, from standard input or made up and printed. The account's
 // sessions end, its failed sign-ins are forgotten, and with
-// --remove-second-factor its second factor is turned off.
+// --remove-second-factor its second factor is turned off. With
+// --sign-in-here an owner of a provider or the directory signs in with that
+// password here from then on (identity.SignInHere).
 func runResetPassword(args []string, stdout, stderr io.Writer) int {
 	return resetPassword(args, os.Stdin, stdout, stderr)
 }
@@ -99,6 +101,7 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	fs.SetOutput(stderr)
 	fromStdin := fs.Bool("password-stdin", false, "read the new password from standard input")
 	dropFactor := fs.Bool("remove-second-factor", false, "turn the account's second factor off")
+	signInHere := fs.Bool("sign-in-here", false, "make an owner of a provider or the directory sign in with a password here")
 	var username string
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		username, args = args[0], args[1:]
@@ -147,13 +150,31 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 		fmt.Fprintf(stderr, "neopbx-server: there is no account %q\n", authn.NormalizeUsername(username))
 		return exitFailed
 	}
-	if a.IdentitySource != authn.SourceLocal {
-		fmt.Fprintf(stderr, "neopbx-server: %s signs in through %s and has no password here\n", a.Username, a.IdentitySource)
+	elsewhere := a.IdentitySource != authn.SourceLocal
+	through := "the directory"
+	if a.IdentitySource == authn.SourceOIDC {
+		if through = lifecycle.ProviderName(ctx, db, a.IdentityProviderID); through == "" {
+			through = "a provider"
+		}
+	}
+	if elsewhere && a.SystemRole != auth.RoleOwner {
+		fmt.Fprintf(stderr, "neopbx-server: %s signs in through %s and has no password here. An owner can change that on the person's page in the console.\n", a.Username, through)
 		return exitFailed
 	}
+	if elsewhere && !*signInHere {
+		fmt.Fprintf(stderr, "neopbx-server: %s signs in through %s and has no password here. To let this owner sign in with a password here from now on, add --sign-in-here.\n", a.Username, through)
+		return exitSignInHere
+	}
 	now := time.Now()
+	var ended lifecycle.Ended
 	forget := func(context.Context) {}
 	err = db.InTx(ctx, func(tx *store.Tx) error {
+		if elsewhere {
+			var err error
+			if ended, err = identity.SignInHere(ctx, tx, signinproof.Server(signinproof.CommandLine), a, localActor(), now); err != nil {
+				return err
+			}
+		}
 		if err := authn.SetPassword(ctx, tx, signinproof.Server(signinproof.CommandLine), a.ID, hash, now); err != nil {
 			return err
 		}
@@ -180,6 +201,16 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 		return exitFailed
 	}
 	forget(ctx)
+	if elsewhere {
+		fmt.Fprintf(stdout, "%s signs in with a password here from now on, no longer through %s.\n", a.Username, through)
+		if ended.Passkeys+ended.Tokens+ended.AppSessions+ended.Invitations > 0 {
+			fmt.Fprintf(stdout, "Also ended: %s, %s, %s, %s.\n", count(ended.Passkeys, "passkey"), count(ended.Tokens, "API token"),
+				count(ended.AppSessions, "app sign-in"), count(ended.Invitations, "open app invitation"))
+		}
+		if ended.SecondFactor {
+			fmt.Fprintln(stdout, "The second factor was a passkey, so it is off. Set one up again after signing in.")
+		}
+	}
 	if *fromStdin {
 		fmt.Fprintf(stdout, "The password of %s is set and its sessions have ended.\n", a.Username)
 	} else {

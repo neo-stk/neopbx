@@ -79,7 +79,7 @@ What the socket holds a browser to:
 | Messages from the browser | 20 per second on average, 60 at once | close 1008 |
 | What the browser sends | a CRLF keep-alive, a SIP response, or a request of a method a web caller uses (REGISTER, INVITE, ACK, BYE, CANCEL, OPTIONS, INFO, UPDATE, REFER, NOTIFY, SUBSCRIBE, MESSAGE, PRACK); its header lines end in CRLF and carry From and To once; a request outside a dialog names the device's own user in From, and credentials name the device's user | close 1008 |
 | Sockets per device | one; a newer one closes the older (each browser has a device of its own, so this is the same browser after a reload) | close 4000 |
-| The session | checked again every 5 seconds; a sign-out, a disabled account or the start of signing in as someone else closes the socket | close 4401 |
+| The session | checked again every 5 seconds; a sign-out, a disabled account, an address the console's allow list no longer takes or the start of signing in as someone else closes the socket | close 4401 |
 | The device | checked again every 5 seconds and at once when the device changes; disabled or switched off `ws` closes with 4403, removed closes with 4404 | close 4403, 4404 |
 | Asterisk | its side closing or failing closes the browser's | close 1013 |
 
@@ -644,7 +644,8 @@ cable or mobile, a VPN that goes up or down, sleep and wake) and a transport tha
   BYE, CANCEL or refusal waits for the next socket without a time limit. When the restart outlasts
   the 28 seconds, or the connection was lost without a restart, the web caller says the other
   side may still be connected, tries for a socket every two seconds, and says so once the
-  hang-up went out. While a hang-up waits, the browser asks before the tab closes or reloads. A
+  hang-up went out. A try gets 4 seconds, and 8 after eight failed ones: Chromium then holds
+  each new WebSocket back for up to 5. While a hang-up waits, the browser asks before the tab closes or reloads. A
   call ringing out when the 28 seconds run out ends as a lost connection, and its CANCEL goes out
   on the next socket. JsSIP has dropped that INVITE by then, so an answer that still comes for it
   gets its ACK from the web caller's socket, and a 200 also a BYE, so the far end does not stay

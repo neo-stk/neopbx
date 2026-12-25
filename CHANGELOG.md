@@ -9,6 +9,9 @@
 - When the server cannot reach the printer, as from a data centre, a computer with the desktop app prints for it: turn on
   **Print received faxes on this computer's printers** in the app's settings under Fax. While that computer is off,
   the faxes wait, and after a day you can print them on another printer (#3036).
+- The certificate of a door camera can be pinned: **Take the one it shows now** in the door's settings. The camera's login
+  then goes to no other certificate, and the page says when the camera shows another one. On the command line:
+  `neopbx doors camera-certificate` and `neopbx doors set --camera-certificate` (#2784).
 - **Print on another printer** on a fax, in the console, the web caller and the apps, for everyone who reads the fax, also
   in their own fax box. It shows when the fax box may use more than one printer. On the command line:
   `neopbx fax printers` and `neopbx fax print --printer` (#3049).
@@ -17,6 +20,16 @@
   not trust says so (#2807).
 
 ### Fixed
+- Phone app: an extension such as 142 can be called while the phone is in a country that has a help line with these
+  digits. Police, fire, ambulance and 112 always go to the phone's own dialer, and so does the help line while the app
+  cannot ask the server. Before the app knows its server's emergency numbers, extensions such as 102 to 108 are no
+  emergency calls anymore because Belgium has help lines there (#2692).
+- Android app: an emergency call it places itself, on a device without a phone dialer or to another country's number,
+  keeps its sound, its notification and running in the background when Android's call system refuses it (#3162).
+  It is not ended after two minutes of ringing either, also with a number only the server knows as an emergency number,
+  such as one with the prefix of an outside line (#3167).
+- After the server was away, one mail brings the hourly report of all the hours it missed, also after more than a day.
+  Every call that ended is in exactly one hourly report, also one that a restart cut off (#2800).
 - Windows Firewall no longer asks for permission in the middle of the first call, in both desktop apps (#3111).
 - Native install: after a rollback that was cut off, `neopbx.sh status` says where the newest database lies, until when
   it stays and how to take it back. `rollback --undo` names the command that puts in the right build of Asterisk when
@@ -25,6 +38,8 @@
   the database to go back to. Until now the older server could stay down (#3130).
 - Removing the desktop app installed from the .msi also takes out the phone links and the start at sign-in of the
   account that removes it, as with the .exe (#3121).
+- Apps: a conversation says that its messages are loading, or why they could not be loaded. "No messages yet" shows only
+  when there are none (#3057).
 
 ---
 

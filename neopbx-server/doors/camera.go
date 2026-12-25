@@ -2,8 +2,12 @@ package doors
 
 import (
 	"bytes"
+	"cmp"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
@@ -16,12 +20,16 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 	"unicode"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/httplogin"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -31,8 +39,9 @@ import (
 // login. Only a picture gets through, so the setting is no way to read
 // something else in the server's networks.
 
-// Camera is where a door's picture comes from.
-type Camera struct{ URL, User, Password string }
+// Camera is where a door's picture comes from. Certificate is the SHA-256 of
+// the only certificate it is asked with, "" for any.
+type Camera struct{ URL, User, Password, Certificate string }
 
 // Picture is one picture of a camera.
 type Picture struct {
@@ -78,6 +87,28 @@ type shot struct {
 	camera Camera
 	pic    Picture
 	err    error
+	// told is what the database knows of the camera's certificate: whether
+	// another one than the door's was shown. nil before the first picture.
+	told *bool
+}
+
+// errCertificate: the camera shows another certificate than the door names.
+var errCertificate = errors.New("the camera shows another certificate")
+
+// fingerprint reads a certificate's SHA-256 as programs write it, with or
+// without colons, "" for none.
+func fingerprint(s string) (string, bool) {
+	s = strings.ToLower(strings.NewReplacer(":", "", " ", "").Replace(strings.TrimSpace(s)))
+	if s == "" {
+		return "", true
+	}
+	raw, err := hex.DecodeString(s)
+	return s, err == nil && len(raw) == sha256.Size
+}
+
+func fingerprintOf(c *x509.Certificate) string {
+	sum := sha256.Sum256(c.Raw)
+	return hex.EncodeToString(sum[:])
 }
 
 func validLogin(s string, user bool) bool {
@@ -113,6 +144,9 @@ func CheckCamera(raw string) error {
 // neverCamera: the server itself, link-local addresses (a cloud's metadata
 // service is one) and what is no single machine.
 func neverCamera(ip netip.Addr) bool {
+	if slices.ContainsFunc(ssrfguard.Embedded(ip), neverCamera) {
+		return true
+	}
 	ip = ip.Unmap()
 	return !ip.IsValid() || ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 		ip == netip.AddrFrom4([4]byte{255, 255, 255, 255})
@@ -213,6 +247,9 @@ func (s *Store) Picture(ctx context.Context, door, person string) (Picture, erro
 	fetch, cancel := context.WithTimeout(context.WithoutCancel(ctx), cameraTimeout)
 	defer cancel()
 	pic, err := s.fetch(fetch, d.camera)
+	if d.camera.Certificate != "" && (err == nil || errors.Is(err, errCertificate)) {
+		s.noteCertificate(context.WithoutCancel(ctx), door, d.camera, last, err != nil)
+	}
 	if err != nil {
 		logging.Logf("doors", "WARN: no picture from the camera of door %s: %v", door, err)
 		err = ErrCameraFailed
@@ -221,27 +258,88 @@ func (s *Store) Picture(ctx context.Context, door, person string) (Picture, erro
 	return pic, err
 }
 
-func (s *Store) fetch(ctx context.Context, cam Camera) (Picture, error) {
-	u, err := url.Parse(cam.URL)
-	if err != nil || CheckCamera(cam.URL) != nil && s.cameras.allow == nil {
-		return Picture{}, errAddress
+// noteCertificate writes down that the camera shows another certificate than
+// the door's, or the right one again, for the page that sets the door up. last
+// is held.
+func (s *Store) noteCertificate(ctx context.Context, door string, cam Camera, last *shot, changed bool) {
+	if last.told != nil && *last.told == changed && last.camera == cam {
+		return
 	}
+	var at any
+	if changed {
+		at = store.TimeValue(s.now())
+	}
+	id, _ := strconv.ParseInt(door, 10, 64)
+	// Only for the certificate that was looked for: it may have been replaced
+	if _, err := s.db.Exec(ctx, `UPDATE doors SET camera_changed_at = ? WHERE extension_id = ? AND camera_certificate = ? AND (camera_changed_at IS NULL) = ?`,
+		at, id, cam.Certificate, changed); err != nil {
+		logging.Logf("doors", "WARN: the certificate of the camera of door %s: %v", door, err)
+		return
+	}
+	last.told = &changed
+}
+
+// CameraCertificate is the SHA-256 of the certificate a camera shows now. It
+// asks the camera nothing: neither the address's path nor a login goes there.
+func (s *Store) CameraCertificate(ctx context.Context, raw string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil || CheckCamera(raw) != nil && s.cameras.allow == nil {
+		return "", ErrCameraInvalid
+	}
+	if u.Scheme != "https" {
+		return "", ErrCameraCertificate
+	}
+	ctx, cancel := context.WithTimeout(ctx, cameraTimeout)
+	defer cancel()
+	// Any certificate: whoever sets the door up compares it
+	config := &tls.Config{ServerName: u.Hostname(), InsecureSkipVerify: true} //nolint:gosec // see above
+	conn, err := (&tls.Dialer{NetDialer: s.dialer(ctx, false), Config: config}).DialContext(ctx, "tcp", net.JoinHostPort(u.Hostname(), cmp.Or(u.Port(), "443")))
+	if err != nil {
+		logging.Logf("doors", "WARN: no certificate from the camera at %s: %v", u.Host, err)
+		return "", ErrNoCertificate
+	}
+	defer conn.Close()
+	return fingerprintOf(conn.(*tls.Conn).ConnectionState().PeerCertificates[0]), nil
+}
+
+// dialer connects only to addresses a camera may have.
+func (s *Store) dialer(ctx context.Context, plain bool) *net.Dialer {
 	allow := s.cameras.allow
 	if allow == nil {
 		allow = func(ip netip.Addr, plain bool) error { return s.checkAddress(ctx, ip, plain) }
 	}
-	dialer := &net.Dialer{Timeout: 3 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
+	return &net.Dialer{Timeout: 3 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
 		// The address the connection goes to, after any look-up, so a name
 		// that leads elsewhere a moment later gains nothing
 		ap, err := netip.ParseAddrPort(address)
 		if err != nil {
 			return errAddress
 		}
-		return allow(ap.Addr(), u.Scheme == "http")
+		return allow(ap.Addr(), plain)
 	}}
-	transport := &http.Transport{DialContext: dialer.DialContext, TLSHandshakeTimeout: 3 * time.Second, DisableKeepAlives: true,
+}
+
+func (s *Store) fetch(ctx context.Context, cam Camera) (Picture, error) {
+	u, err := url.Parse(cam.URL)
+	if err != nil || CheckCamera(cam.URL) != nil && s.cameras.allow == nil {
+		return Picture{}, errAddress
+	}
+	transport := &http.Transport{DialContext: s.dialer(ctx, u.Scheme == "http").DialContext, TLSHandshakeTimeout: 3 * time.Second, DisableKeepAlives: true,
 		MaxResponseHeaderBytes: 32 << 10}
-	if ip, err := netip.ParseAddr(u.Hostname()); err == nil && s.inside(ctx, ip.Unmap()) {
+	if cam.Certificate != "" {
+		if u.Scheme != "https" {
+			return Picture{}, errCertificate
+		}
+		// The handshake ends here with another one: the request, with the
+		// login, has not gone out then
+		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true, //nolint:gosec // the certificate itself is compared
+			VerifyConnection: func(cs tls.ConnectionState) error {
+				if len(cs.PeerCertificates) == 0 || fingerprintOf(cs.PeerCertificates[0]) != cam.Certificate {
+					return errCertificate
+				}
+				return nil
+			}}
+	} else if ip, err := netip.ParseAddr(u.Hostname()); err == nil && s.inside(ctx, ip.Unmap()) {
 		// No authority signs for a private address, and plain http is
 		// allowed there too
 		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // see above

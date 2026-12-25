@@ -145,6 +145,7 @@ export const RUN_ERROR_KEY: Readonly<Record<string, string>> = {
 	owner_no_permission: 'reports.run_error_owner_no_permission',
 	mail_not_configured: 'reports.run_error_mail_not_configured',
 	no_recipients: 'reports.run_error_no_recipients',
+	recipients_failed: 'reports.run_error_recipients_failed',
 	report_failed: 'reports.run_error_report_failed',
 	report_not_found: 'reports.run_error_report_failed'
 };

@@ -31,6 +31,9 @@ const (
 	FramePing        byte = 11 // both: 8 bytes
 	FramePong        byte = 12 // both: the 8 bytes of the ping
 	FrameDiscovered  byte = 13 // gateway to server: JSON Discovered (SIP plug and play)
+	// WebSocket only: a stream id and how many more bytes its reader has room
+	// for. An end from before it ignores the frame and sends none.
+	FrameStreamWindow byte = 14
 )
 
 // MaxFrame is the largest frame body: 24 bits of length.

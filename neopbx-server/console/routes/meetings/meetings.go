@@ -36,6 +36,8 @@ type handlers struct {
 	a   *authn.Service
 	svc *meetings.Service
 	now func() time.Time
+	// fetched knows whose fetch of a recording has its audit entry
+	fetched routeutil.Listens
 }
 
 // Register adds the group's routes. Without a store there are none.
@@ -478,7 +480,7 @@ func (h *handlers) recording(w http.ResponseWriter, r *http.Request) (*meetings.
 }
 
 func (h *handlers) recordingFile(w http.ResponseWriter, r *http.Request) {
-	rec, _, ok := h.recording(w, r)
+	rec, m, ok := h.recording(w, r)
 	if !ok {
 		return
 	}
@@ -497,6 +499,14 @@ func (h *handlers) recordingFile(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		routeutil.Internal(w, r, "recording file", err)
 		return
+	}
+	if now := h.now(); h.fetched.Due(r, rec.ID, now) {
+		if err := auditlog.Write(r.Context(), h.d.Store, authn.Actor(r), auditlog.Entry{Action: "meeting.recording_downloaded",
+			TargetType: "meeting", TargetID: m.ID, DepartmentID: m.Department(), Details: map[string]any{"recording_id": rec.ID}}); err != nil {
+			routeutil.Internal(w, r, "audit", err)
+			return
+		}
+		h.fetched.Written(r, rec.ID, now)
 	}
 	w.Header().Set("Content-Type", "video/mp4")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+rec.File()+`"`)

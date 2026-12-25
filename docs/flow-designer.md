@@ -130,8 +130,7 @@ same script always gives the same call. The server tries the saved draft, so **T
 
 Because each answer runs the call again from its start, requests to other systems are never sent while
 playing. At the end **Send the requests for real** runs the same call once more, in one go, with real
-requests. The simulated caller speaks at every recording of a call or at none, so the first recording
-decides for the rest. A flow this one runs asks its own questions; the map shows only the flow tried.
+requests. A flow this one runs asks its own questions; the map shows only the flow tried.
 
 **Call my phone with the draft** (More) rings the person's own phone. Drafts, versions, what the
 draft changes in words (in the publish dialog), rollback and the figures of real calls on the map's

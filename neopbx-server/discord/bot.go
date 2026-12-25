@@ -785,7 +785,7 @@ func (m *Manager) Test(ctx context.Context, botID int64, guild, channel string, 
 	defer l.Close()
 	wait, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	for !l.Ready() {
+	for !l.Ready() && !l.alone() {
 		select {
 		case <-wait.Done():
 			return fmt.Errorf("%w: end-to-end encryption did not start", ErrVoiceUnreachable)

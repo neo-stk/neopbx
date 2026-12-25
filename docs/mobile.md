@@ -741,9 +741,18 @@ PushKit and Android self-managed `ConnectionService`).
   to that dialer only), able to open a `tel:` link on iOS. A device that has none (a data-only
   tablet, an iPad without a linked iPhone) places the call through the phone system as the bare
   number, with the microphone optional, listed with the phone's call system as a SIP call, and a
-  note says so; a refusal of the phone's call system never ends it. It goes out on any signed-in
-  phone system that is registered, the one on screen first, and waits up to 20 seconds for one to
-  register; when none can, the note says "The emergency call did not go out. Use another phone."
+  note says so. Android's call system gets it as `112@<the server>` for the whole call, because Android
+  refuses the number alone from any app but the dialer. When it refuses the call all the same, the call
+  goes on as one the call system does not carry: sound, notification with its hang-up and running in
+  the background stay, and only the person or the server ends it (`goesOnWhenRefused`, #3162), also when
+  a car, a watch or the phone's call list started it. The same holds for a number only the server knows as
+  an emergency number, such as `9112` with an outside line: `GET /api/me/calls`, which the app reads at every
+  event of a call, once more as it rings, and up to three more times in the first 40 seconds while nobody
+  answers and the server's call is not known, says `emergency` for the call with the Call-ID of the app's
+  INVITE (`sip_call_id`). The call goes out before and never waits for it; without that answer it is an
+  ordinary call, which Android ends when nobody answers for two minutes (#3167). An emergency call goes out on any signed-in phone system that is
+  registered, the one on screen first, and waits up to 20 seconds for one to register; when none can, the
+  note says "The emergency call did not go out. Use another phone."
   Once the dialer was offered the number the app places nothing more, also when the dialer says no:
   on iOS that may be the person cancelling "Call 112?" (P158c, P158d). A transfer or an added
   person moves the phone system's own call, so its target always goes to the phone system, an
@@ -752,8 +761,20 @@ PushKit and Android self-managed `ConnectionService`).
   its own: a German phone on a French server that dials 115 or `+33 17` places the call through the
   server, which sends it to France's emergency service, where the German network would have taken
   115 for its public-service line. The other way round, a French phone on a German server that dials
-  115 hands it to its dialer as France's 115, so an extension 115 cannot be reached from the app
+  17 hands it to its dialer as France's police, so an extension 17 cannot be reached from the app
   while the phone is on a French network.
+  A number that is only a **help line** where the phone is (`EmergencyNumbers.helpLines`, the numbers the
+  server's plans mark as help lines on a country's emergency list: counselling, children, medical
+  advice) gives way to an extension with the same digits: a phone in Austria that dials 142 calls the
+  German server's extension 142 (#2692). The app asks the server first (`POST /api/emergency/check`, its
+  `extension`). In every doubt the emergency number wins and the phone's dialer gets it: no answer within
+  2 seconds, a server from before that answer, the number on any signed-in phone system's list, anything
+  dialled besides the digits (`142#`, `0142`, `+43 142`), and 110, 112 and 911 in every country. A number
+  that calls the police, the fire brigade, an ambulance or a rescue service in any country the app knows never
+  gives way, such as Belgium's 104 or France's 119, because a phone can be wrong about the country it is in.
+  The phone's call system gets such a call as `142@<the server>`: where Android counts 142 as an emergency
+  number it refuses the digits from any app but the dialer, as a SIP call too. When it refuses the call all the
+  same, the call goes on as an emergency call does.
 - **System call integration and audio**: incoming and outgoing calls report to CallKit on iOS and
   the self-managed `ConnectionService` on Android without placing SIP usernames, tokens or
   passwords in handles or logs. On iOS, CallKit owns `AVAudioSession` activation and bridges
@@ -1226,7 +1247,9 @@ Who else can use the install key and the session on the same computer:
   Only as long as one of the person's phone systems has given no list yet, every emergency number
   of the countries a server can be in counts
   ([trunks-and-call-rules.md](trunks-and-call-rules.md#settings--calling)), on a computer and on a phone, in every form the server takes (`+43 133`, `00112`,
-  `00049 112`, `3651 17`): an emergency call is never held back because the app was unsure (P90).
+  `00049 112`, `3651 17`): an emergency call is never held back because the app was unsure (P90). The
+  digits of a number that is only a help line in some of those countries do not count alone, so an
+  office's extensions 102 to 108 are none because of Belgium's; they do on a phone in that country.
   `emergency_forms_test.dart` reads those forms from the server's list of them
   (`neopbx-server/numbering/testdata/emergency_forms.json`) and fails when the app misses one or a
   server's country is missing from the app. It also reads how the server reads dialled strings

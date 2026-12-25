@@ -252,6 +252,10 @@ The names the call engine relies on (decision P8):
   whatever it asks for or its provisioning sets. Asterisk forgets such a device when it restarts,
   because its connection is gone, and the phone is back with its next registration at the latest
   (#3077). Devices on UDP keep the time they ask for: Asterisk remembers them.
+  Admin Home counts the phones that were registered before a restart and are not back
+  (`phones_not_back`, #3149), names them after five minutes and gives up after a day. Apps and browsers
+  don't count. The server keeps who was registered over its own restart too, in `.neopbx-phones` next
+  to Asterisk's files (`pbx/away.go`).
 - The From user is looked at before the address (`endpoint_identifier_order = username,ip` in
   `pjsip.conf`). A request that names a device gets that device's challenge, also when it comes
   from a trunk's address. Asterisk sorts its identifiers when their modules load, so this order

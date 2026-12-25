@@ -96,6 +96,7 @@
       "items": [
        {
         "error": "",
+        "failed_recipients": [],
         "finished_at": "<time>",
         "id": "<id>",
         "kind": "manual",
@@ -144,6 +145,7 @@
       "items": [
        {
         "error": "",
+        "failed_recipients": [],
         "finished_at": "<time>",
         "id": "<id>",
         "kind": "manual",

@@ -357,6 +357,16 @@ describe('a meeting session', () => {
 		s.close();
 	});
 
+	test('lists somebody removed as long as the room still holds them', () => {
+		const s = new MeetingSession('abc', deps().d);
+		s.roster = [
+			participant({ id: '1' }),
+			participant({ id: '2', state: 'removed', in_room: true }),
+			participant({ id: '3', state: 'removed', in_room: false })
+		];
+		expect(s.present.map((p) => p.id)).toEqual(['1', '2']);
+	});
+
 	test('says why the room ended: removed by an organiser, or the network', async () => {
 		const f = deps({
 			join: async () => ({

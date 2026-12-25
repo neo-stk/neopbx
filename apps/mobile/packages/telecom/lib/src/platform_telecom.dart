@@ -114,6 +114,7 @@ class PlatformTelecom implements Telecom {
           displayName: request.displayName,
           hasVideo: request.hasVideo,
           serverId: request.serverId,
+          goesOnWhenRefused: request.goesOnWhenRefused,
         ),
       ),
     );
@@ -135,6 +136,7 @@ class PlatformTelecom implements Telecom {
           supportsGrouping: update.supportsGrouping,
           supportsDtmf: update.supportsDtmf,
           picture: update.picture,
+          goesOnWhenRefused: update.goesOnWhenRefused,
         ),
       ),
     );

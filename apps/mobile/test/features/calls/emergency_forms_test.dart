@@ -52,6 +52,10 @@ void main() {
     test('$iso: the app takes every form the server takes for an emergency call', () {
       final numbers = ((plan['emergency']! as Map)['numbers']! as List).cast<String>().toSet();
       expect(EmergencyNumbers.byCountry[iso], numbers, reason: 'emergency_numbers.dart differs from $iso.json');
+      expect(EmergencyNumbers.helpLines[iso] ?? const <String>{}, {
+        for (final h in ((plan['help_lines'] as List?) ?? const []).cast<Map<String, Object?>>())
+          if (h['emergency'] == true) h['number'],
+      }, reason: 'help lines in emergency_numbers.dart differ from $iso.json');
       final anonymous = ((plan['anonymous_prefixes'] as List?) ?? const []).cast<String>().toSet()
         ..removeAll(['#31#', '*31#']);
       expect(

@@ -37,7 +37,10 @@ type ariServer struct {
 	first      map[string][]answer
 	rejectWS   int
 	wsAttempts int
-	conns      chan *websocket.Conn
+	// hangWS event connections get no answer, as from an Asterisk that stands
+	// still; the deafWS after them are up and bring no events.
+	hangWS, deafWS int
+	conns          chan *websocket.Conn
 	// live is the event connection the application's events go to; nil
 	// after deafen, as in an Asterisk that switched the application off.
 	live *websocket.Conn
@@ -80,6 +83,16 @@ func (s *ariServer) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/ari/events" {
 		s.mu.Lock()
 		s.wsAttempts++
+		if s.hangWS > 0 {
+			s.hangWS--
+			s.mu.Unlock()
+			<-r.Context().Done()
+			return
+		}
+		deaf := s.deafWS > 0
+		if deaf {
+			s.deafWS--
+		}
 		reject := s.rejectWS > 0
 		if reject {
 			s.rejectWS--
@@ -95,7 +108,9 @@ func (s *ariServer) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		ctx := conn.CloseRead(context.Background())
 		s.mu.Lock()
-		s.live = conn
+		if s.live = conn; deaf {
+			s.live = nil
+		}
 		s.mu.Unlock()
 		s.conns <- conn
 		<-ctx.Done()
@@ -186,7 +201,7 @@ func next(t *testing.T, c *Client) asterisk.Event {
 	select {
 	case ev := <-c.Events():
 		return ev
-	case <-time.After(5 * time.Second):
+	case <-time.After(20 * time.Second): // a connection without events ends after 4.5
 		t.Fatal("no event")
 		return nil
 	}
@@ -197,7 +212,7 @@ func accept(t *testing.T, s *ariServer) *websocket.Conn {
 	select {
 	case c := <-s.conns:
 		return c
-	case <-time.After(5 * time.Second):
+	case <-time.After(20 * time.Second):
 		t.Fatal("client did not connect")
 		return nil
 	}
@@ -570,6 +585,51 @@ func TestAConnectionThatBringsNoEventsIsMadeAgain(t *testing.T) {
 			case <-time.After(hearFirst + 2*hearWait + time.Second):
 			}
 		})
+	}
+}
+
+// Asterisk stood still until the server gave a dial up, and the next connection
+// brings no events: it is replaced at once, before Asterisk refuses the calls that
+// wait for the server, some five seconds. That happens once: a second connection
+// without events gets the long waits and the pause, so a slow machine is not
+// connected again and again (#3168).
+func TestAConnectionWithoutEventsAfterAStandstillIsReplacedSoonOnce(t *testing.T) {
+	t.Parallel()
+	s := newARIServer(t)
+	s.hangWS, s.deafWS = 1, 2
+	c, err := New(Config{URL: s.srv.URL + "/ari", Username: "neopbx", Password: "example-secret",
+		// The pause has grown to 16 s by the second connection
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), PingInterval: time.Hour, MinBackoff: 4 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.dialFor = 200 * time.Millisecond
+	run(t, c)
+	lost := func(why error) {
+		t.Helper()
+		if ev, ok := next(t, c).(asterisk.ConnectionLost); !ok || !errors.Is(ev.Err, why) {
+			t.Fatalf("got %+v, want %v", ev, why)
+		}
+	}
+	up := func() time.Time {
+		t.Helper()
+		if ev := next(t, c); ev.Kind() != "ConnectionRestored" {
+			t.Fatalf("got %s", ev.Kind())
+		}
+		return time.Now()
+	}
+	lost(context.DeadlineExceeded)
+	first := up()
+	lost(errDeaf)
+	second := up()
+	lost(errDeaf)
+	third := up()
+	t.Logf("the first was replaced after %v, the second after %v", second.Sub(first).Round(time.Millisecond), third.Sub(second).Round(time.Millisecond))
+	if took := second.Sub(first); took > 3*time.Second {
+		t.Errorf("the connection without events stood for %v", took)
+	}
+	if took := third.Sub(second); took < hearFirst+2*hearWait+ConnectPauseMax || took > hearFirst+2*hearWait+ConnectPauseMax+4*time.Second {
+		t.Errorf("the second one in a row was replaced after %v", took)
 	}
 }
 

@@ -85,6 +85,13 @@ export const REASON_KEY: Record<FetchReason, string> = {
 	error: 'phones.reason_error'
 };
 
+/** The sentence for a line of the fetch log; an expired certificate has its own, as a reset does not help */
+export function reasonOf(f: Pick<PhoneFetch, 'reason' | 'certificate'>): string {
+	return f.reason === 'certificate_required' && ['expired', 'authority_expired'].includes(f.certificate)
+		? 'phones.reason_certificate_ended'
+		: REASON_KEY[f.reason];
+}
+
 /** The device certificate of each fetch, in words */
 export const CERTIFICATE_KEY: Record<PhoneFetch['certificate'], string> = {
 	verified: 'phones.cert_verified',
