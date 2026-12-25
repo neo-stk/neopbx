@@ -39,8 +39,10 @@ The door station's own extension takes the same right for all but the forwarding
 file bring the code, and so does moving it to another department (`calling.DepartmentChange`): `door.edit` there
 decides about the door from then on.
 
-Whoever signs in as a person has their extension. So for somebody whose extension is on a door's list, managing how they sign in needs `door.edit` in the door's department next to `account.edit`
-(`access.OpensDoorBeyond`). Without it the request is refused with 403 `account_opens_door`, and nothing changes:
+Whoever signs in as a person has their extension and their rights. So for somebody whose extension is on a door's list,
+or who holds `door.edit` in a department themselves, managing how they sign in needs `door.edit` in that
+department next to `account.edit` (`access.OpensDoorBeyond`). Without it the request is refused with 403
+`account_opens_door`, and nothing changes:
 
 | What | Where |
 |---|---|
@@ -51,8 +53,8 @@ Whoever signs in as a person has their extension. So for somebody whose extensio
 | **Sign in as** | `POST /api/impersonation/start` |
 | Turning off the second factor, also by removing the passkey that is it | `DELETE /api/users/{id}/second-factor`, `DELETE /api/users/{id}/passkeys/{passkey_id}` |
 
-A password link or an app invitation made before the person got onto the list stops working while its maker may not
-change that door, and a running **Sign in as** ends at its next request. Everything else about the account stays with `account.edit`: the name, the language, ending sessions,
+A password link or an app invitation made before the person got onto the list, or got the right, stops working while
+its maker does not have it, and a running **Sign in as** ends at its next request. Everything else about the account stays with `account.edit`: the name, the language, ending sessions,
 disabling and enabling. A manager who should help such people back into their account needs `door.edit`; otherwise the
 owner or a system administrator does it. `GET /api/people/{id}` says so in `may.manage_sign_in`, and the console leaves
 those controls out.

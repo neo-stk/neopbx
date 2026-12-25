@@ -442,7 +442,7 @@ func makerReaches(ctx context.Context, q store.Querier, inv Invitation, account 
 	if !maker.CanManage(target, "account.edit") {
 		return false, nil
 	}
-	beyond, err := access.OpensDoorBeyond(ctx, q, maker, account)
+	beyond, err := access.DoorBeyond(ctx, q, maker, target)
 	return !beyond, err
 }
 

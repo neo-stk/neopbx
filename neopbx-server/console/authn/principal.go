@@ -260,8 +260,8 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 }
 
 // mayStayAs reports whether an admin may go on signed in as an account:
-// somebody who was put on a door's list meanwhile takes the right to set the
-// door up (access.OpensDoorBeyond).
+// somebody who can open or set up a door by now takes the right to set it up
+// (access.OpensDoorBeyond).
 func (s *Service) mayStayAs(r *http.Request, admin, target int64) bool {
 	beyond, err := s.OpensDoorBeyond(r.Context(), admin, target)
 	if err != nil {
@@ -272,11 +272,14 @@ func (s *Service) mayStayAs(r *http.Request, admin, target int64) bool {
 
 // OpensDoorBeyond is access.OpensDoorBeyond with the grants of the account admin.
 func (s *Service) OpensDoorBeyond(ctx context.Context, admin, target int64) (bool, error) {
-	g, err := access.Load(ctx, s.db, admin)
+	both, err := access.LoadMany(ctx, s.db, []int64{admin, target})
 	if err != nil {
 		return false, err
 	}
-	return access.OpensDoorBeyond(ctx, s.db, g, target)
+	if both[admin] == nil || both[target] == nil {
+		return false, access.ErrNoAccount
+	}
+	return access.DoorBeyond(ctx, s.db, both[admin], both[target])
 }
 
 // identify sets the kit identity of a principal.

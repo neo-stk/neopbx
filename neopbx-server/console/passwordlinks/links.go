@@ -170,7 +170,7 @@ func makerReaches(ctx context.Context, q store.Querier, by sql.NullInt64, permis
 	if !maker.CanManage(target, permission) {
 		return false, nil
 	}
-	beyond, err := access.OpensDoorBeyond(ctx, q, maker, account)
+	beyond, err := access.DoorBeyond(ctx, q, maker, target)
 	return !beyond, err
 }
 

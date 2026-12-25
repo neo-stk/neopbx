@@ -140,8 +140,7 @@ func (h *handlers) manageable(w http.ResponseWriter, r *http.Request, permission
 }
 
 // maySignIn checks that the actor may manage how the account signs in: for
-// somebody whose extension opens a door that takes the right to set the door up
-// too (access.OpensDoorBeyond).
+// somebody who can open or set up a door that takes the right to set it up too (access.OpensDoorBeyond).
 func (h *handlers) maySignIn(w http.ResponseWriter, r *http.Request, a authn.Account) bool {
 	beyond, err := access.OpensDoorBeyond(r.Context(), h.d.Store, authn.Grants(r), a.ID)
 	if err != nil {

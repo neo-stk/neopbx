@@ -11,10 +11,10 @@ old right have both after the update. The built-in **Receptionist** role sets th
 also change where a colleague's calls go, tick the new right for that role under **Roles**. A script that gives a role
 or a token `status.edit` and needs forwarding adds `forwarding.edit`.
 
-## Managing how somebody signs in who can open a door
+## Managing how somebody signs in who can open or set up a door
 
-Only with door stations. For a person whose extension opens a door, a password link, an app invitation, another mail
-address, another sign-in source and turning off the second factor need the right **Set up doors and who may open them**
+For a person whose extension opens a door, or who has the right **Set up doors and who may open them**, a password link,
+an app invitation, another mail address, another sign-in source, turning off the second factor and **Sign in as** need the right **Set up doors and who may open them**
 as well. Managers do not have it by default: the owner or a system administrator helps those people, or gives managers
 the right. Links and invitations a manager made for them before stop working.
 

@@ -167,6 +167,18 @@ func TestManagingTheSignInOfSomebodyWhoOpensADoorNeedsTheDoorRight(t *testing.T)
 			t.Errorf("the last passkey: %d %s", a.status, a.raw)
 		}
 
+		// A row of somebody who had the extension before opens nothing for Uma
+		holder := func(id string) {
+			t.Helper()
+			if _, err := db.Exec(t.Context(), `UPDATE door_people SET account_id = ? WHERE extension_id = ?`, mustID(t, id), mustID(t, theirs)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		holder(vic)
+		checkMay(t, "listed for somebody else", mayOf(t, who["manager"], uma), map[string]bool{"manage_sign_in": true})
+		holder(uma)
+		checkMay(t, "listed for her", mayOf(t, who["manager"], uma), map[string]bool{"manage_sign_in": false})
+
 		// Off the list again, the manager helps as before
 		owner.do("DELETE", "/api/doors/"+door, nil).want(t, 200, "no door")
 		link(who["manager"], uma)
@@ -260,4 +272,67 @@ func makeClerk(t *testing.T, s *server, owner *client, department string) {
 	owner.do("POST", "/api/roles", map[string]any{"key": "clerk", "name": "Clerk", "base_role": "system_admin", "permissions": permissions}).want(t, 201, "clerk's role")
 	id := s.addUser(owner, "clerk", department, "user")
 	owner.do("PUT", "/api/users/"+id+"/system-role", map[string]any{"role": "clerk"}).want(t, 200, "clerk")
+}
+
+// Whoever may set up doors can let anybody in, so managing how they sign in, and
+// signing in as them, takes that right in their departments too, whether or not a
+// door lists them (#2799).
+func TestManagingTheSignInOfSomebodyWhoSetsUpDoorsNeedsTheDoorRight(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		other := s.department(owner, "Support")
+		owner.stepUp(ownerPassword)
+		makeClerk(t, s, owner, main)
+		manager, _ := auth.BuiltIn("manager")
+		owner.do("POST", "/api/roles", map[string]any{"key": "porter", "name": "Porter", "base_role": "manager",
+			"permissions": append([]string{"door.edit"}, manager.Defaults...)}).want(t, 201, "porter")
+		pat, uma := s.addUser(owner, "pat", other, "porter"), s.addUser(owner, "uma", main, "user")
+		ada := s.addUser(owner, "ada", main, "user")
+		owner.do("PUT", "/api/users/"+ada+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "system admin")
+		admin, clerk := s.login("ada", "ada-password", "192.0.2.183"), s.login("clerk", "clerk-password", "192.0.2.184")
+		admin.stepUp("ada-password")
+		clerk.stepUp("clerk-password")
+		as := func(c *client, id string) answer {
+			return c.do("POST", "/api/impersonation/start", map[string]any{"user_id": id, "reason": "Help with the app"})
+		}
+		refused := func(what string, a answer) {
+			t.Helper()
+			if a.status != 403 || a.code() != "account_opens_door" {
+				t.Errorf("%s: %d %s", what, a.status, a.raw)
+			}
+		}
+		link := func(c *client, id string) answer { return c.do("POST", "/api/users/"+id+"/password-link", nil) }
+		refused("a link", link(clerk, pat))
+		refused("sign in as", as(clerk, pat))
+		checkMay(t, "clerk on pat", mayOf(t, clerk, pat), map[string]bool{"edit_account": true, "manage_sign_in": false})
+		// Switched off, the account still has the right once it is on again
+		owner.do("POST", "/api/users/"+pat+"/disable", nil).want(t, 200, "disable")
+		refused("a link while the account is off", link(clerk, pat))
+		owner.do("POST", "/api/users/"+pat+"/enable", nil).want(t, 200, "enable")
+		link(admin, pat).want(t, 201, "a system admin's link")
+		link(owner, pat).want(t, 201, "the owner's link")
+		as(admin, pat).want(t, 200, "a system admin signs in as pat")
+		as(owner, pat).want(t, 200, "the owner signs in as pat")
+		owner.do("POST", "/api/impersonation/stop", nil).want(t, 200, "stop")
+		owner.stepUp(ownerPassword)
+
+		// Uma gets the role while the clerk is signed in as her, and has a link
+		_, token, _ := strings.Cut(link(clerk, uma).want(t, 201, "a link before").data()["url"].(string), "#")
+		as(clerk, uma).want(t, 200, "sign in as before")
+		who := func() string {
+			return clerk.do("GET", "/api/me", nil).want(t, 200, "me").data()["username"].(string)
+		}
+		if got := who(); got != "uma" {
+			t.Fatalf("signed in as %s", got)
+		}
+		owner.do("PUT", "/api/departments/"+main+"/members/"+uma, map[string]any{"role": "porter"}).want(t, 200, "uma sets up doors")
+		if got := who(); got != "clerk" {
+			t.Errorf("a running session goes on as %s", got)
+		}
+		if a := s.client("192.0.2.185").do("GET", "/api/auth/password-links/"+token, nil); a.status != 404 {
+			t.Errorf("the link from before: %d", a.status)
+		}
+	})
 }

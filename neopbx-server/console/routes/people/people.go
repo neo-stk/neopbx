@@ -155,8 +155,8 @@ type May struct {
 	EditAccount bool `json:"edit_account"`
 	// ManageSignIn: with EditAccount, how the person signs in: a password
 	// link, an app invitation, the mail address, the sign-in source and
-	// turning off the second factor. For somebody on a door's list it takes
-	// door.edit too (access.OpensDoorBeyond).
+	// turning off the second factor. For somebody who can open or set up a door
+	// it takes door.edit too (access.OpensDoorBeyond).
 	ManageSignIn bool `json:"manage_sign_in"`
 	// DeleteAccount: DELETE /api/users/{id} (account.delete, the same way).
 	DeleteAccount bool `json:"delete_account"`

@@ -274,7 +274,7 @@
           "users"
         ],
         "summary": "Invite a person to set up the phone app",
-        "description": "Only for a local account that never signed in and has no password or passkey (409 `invitation_not_possible`). Needs a step-up in a browser. hours is 1, 24 (the default), 72 or 168. The account's open invitation ends. With send_mail the link also goes to the account's address. For a person whose extension is on a door's list this also needs door.edit in the door's department (403 account_opens_door).",
+        "description": "Only for a local account that never signed in and has no password or passkey (409 `invitation_not_possible`). Needs a step-up in a browser. hours is 1, 24 (the default), 72 or 168. The account's open invitation ends. With send_mail the link also goes to the account's address. For a person whose extension is on a door's list or who holds door.edit there this also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           {
@@ -8602,7 +8602,7 @@
         "operationId": "extendImpersonation",
         "tags": ["auth"],
         "summary": "Extend sign in as once by 15 minutes",
-        "description": "409 when it was extended before or is not active, also when it ended because the person got onto a door's list (see the start).",
+        "description": "409 when it was extended before or is not active, also when it ended for the reason the start names.",
         "security": [
           { "session": [] }
         ],
@@ -8635,7 +8635,7 @@
         "operationId": "startImpersonation",
         "tags": ["auth"],
         "summary": "Sign in as another account",
-        "description": "Needs a step-up and an account the caller may manage. Lasts 30 minutes; every change is audited with the admin's name. For a person whose extension is on a door's list it also needs door.edit in the door's department (403 `account_opens_door`); it ends when the person gets onto such a list meanwhile.",
+        "description": "Needs a step-up and an account the caller may manage. Lasts 30 minutes; every change is audited with the admin's name. For a person whose extension is on a door's list or who holds door.edit there it also needs door.edit in the door's department (403 `account_opens_door`); it ends when that becomes so meanwhile.",
         "x-permission": "account.impersonate",
         "security": [
           { "session": [] }
@@ -12828,7 +12828,7 @@
         "operationId": "updateUser",
         "tags": ["users"],
         "summary": "Change an account's profile",
-        "description": "Only the members sent change. An address set here counts as confirmed: the admin may manage the account and vouches for it. `email_confirmed` true confirms the address the account has, false takes the confirmation back. An address another local account has as a confirmed one is never confirmed twice: `email_confirmed` true is refused with 409 `email_confirmed_elsewhere`, and an address set here stays unconfirmed. For a person whose extension is on a door's list a new or confirmed address also needs door.edit in the door's department (403 account_opens_door).",
+        "description": "Only the members sent change. An address set here counts as confirmed: the admin may manage the account and vouches for it. `email_confirmed` true confirms the address the account has, false takes the confirmation back. An address another local account has as a confirmed one is never confirmed twice: `email_confirmed` true is refused with 409 `email_confirmed_elsewhere`, and an address set here stays unconfirmed. For a person whose extension is on a door's list or who holds door.edit there a new or confirmed address also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           { "session": [] },
@@ -13182,7 +13182,7 @@
           "users"
         ],
         "summary": "Let a disabled directory account's entry go",
-        "description": "Clears the DN and the entry id of a disabled directory account, so the person whose entry is at that DN now (one whose entry moved there) signs in and takes it. The account stays disabled; neopbx-server forget-directory-entry gives it an entry again. Writes account.directory_entry_released. A browser session with a step-up only; 409 `directory_release_needs_disabled` for an account that is not disabled, 409 `not_directory_account` for one that does not sign in through the directory. For a person whose extension is on a door's list this also needs door.edit in the door's department (403 account_opens_door).",
+        "description": "Clears the DN and the entry id of a disabled directory account, so the person whose entry is at that DN now (one whose entry moved there) signs in and takes it. The account stays disabled; neopbx-server forget-directory-entry gives it an entry again. Writes account.directory_entry_released. A browser session with a step-up only; 409 `directory_release_needs_disabled` for an account that is not disabled, 409 `not_directory_account` for one that does not sign in through the directory. For a person whose extension is on a door's list or who holds door.edit there this also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           {
@@ -13355,7 +13355,7 @@
         "operationId": "createPasswordLink",
         "tags": ["users"],
         "summary": "Make a one-time password link",
-        "description": "Older links of the account end. Needs a step-up in a browser. The link works only while the account making it may still manage the account. With send_mail the link also goes to the account's address; mail_queued in the answer says whether it did. For a person whose extension is on a door's list this also needs door.edit in the door's department (403 account_opens_door).",
+        "description": "Older links of the account end. Needs a step-up in a browser. The link works only while the account making it may still manage the account. With send_mail the link also goes to the account's address; mail_queued in the answer says whether it did. For a person whose extension is on a door's list or who holds door.edit there this also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           { "session": [] },
@@ -13460,7 +13460,7 @@
         "operationId": "removeUserPasskey",
         "tags": ["users"],
         "summary": "Remove one passkey of an account",
-        "description": "Needs a step-up in a browser session. The account's other passkeys stay. Its sessions stay too: end them with DELETE /api/users/{id}/sessions. The passkey that is the account's only way to sign in is refused with 409 `passkey_only_sign_in` unless allow_no_sign_in is true. The person gets a mail; writes account.passkey_removed. For a person whose extension is on a door's list removing the last second factor also needs door.edit in the door's department (403 account_opens_door).",
+        "description": "Needs a step-up in a browser session. The account's other passkeys stay. Its sessions stay too: end them with DELETE /api/users/{id}/sessions. The passkey that is the account's only way to sign in is refused with 409 `passkey_only_sign_in` unless allow_no_sign_in is true. The person gets a mail; writes account.passkey_removed. For a person whose extension is on a door's list or who holds door.edit there removing the last second factor also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           { "session": [] }
@@ -13516,7 +13516,7 @@
         "operationId": "removeUserSecondFactor",
         "tags": ["users"],
         "summary": "Turn an account's second factor off",
-        "description": "Needs a step-up. Turns the authenticator app off and removes every passkey and the recovery codes of the account. For a person whose extension is on a door's list this also needs door.edit in the door's department (403 account_opens_door).",
+        "description": "Needs a step-up. Turns the authenticator app off and removes every passkey and the recovery codes of the account. For a person whose extension is on a door's list or who holds door.edit there this also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           { "session": [] }
@@ -13761,7 +13761,7 @@
         "operationId": "setUserSignInSource",
         "tags": ["users"],
         "summary": "Change where an account signs in",
-        "description": "Links the account to a person of an identity provider (source oidc: the provider and its ID of the person, the sub claim), to an entry of the directory (ldap: the entry's DN, or without one the only entry that signs in with the account's username), or lets it sign in with a password here again (local; it has none until a password link sets one). Every way into the account that existed before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. The person gets a mail, and the audit log has account.identity_linked or account.identity_unlinked with who linked what. It takes account.edit in every department and a step-up in a browser session. The same link again changes nothing. 409: `provider_subject_taken`, `directory_entry_taken` (another account's), `directory_entry_missing`, `directory_entries_several`, `directory_entry_other_name`, `provider_not_enabled`, `directory_off`, `last_local_owner` (one active owner keeps a password here), or `last_owner` (back to a password, while no other active owner can sign in); 503 `directory_unavailable`. For a person whose extension is on a door's list this also needs door.edit in the door's department (403 account_opens_door).",
+        "description": "Links the account to a person of an identity provider (source oidc: the provider and its ID of the person, the sub claim), to an entry of the directory (ldap: the entry's DN, or without one the only entry that signs in with the account's username), or lets it sign in with a password here again (local; it has none until a password link sets one). Every way into the account that existed before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. The person gets a mail, and the audit log has account.identity_linked or account.identity_unlinked with who linked what. It takes account.edit in every department and a step-up in a browser session. The same link again changes nothing. 409: `provider_subject_taken`, `directory_entry_taken` (another account's), `directory_entry_missing`, `directory_entries_several`, `directory_entry_other_name`, `provider_not_enabled`, `directory_off`, `last_local_owner` (one active owner keeps a password here), or `last_owner` (back to a password, while no other active owner can sign in); 503 `directory_unavailable`. For a person whose extension is on a door's list or who holds door.edit there this also needs door.edit in the door's department (403 account_opens_door).",
         "x-permission": "account.edit",
         "security": [
           { "session": [] },
@@ -75233,7 +75233,7 @@
             "additionalProperties": false,
             "properties": {
               "edit_account": { "type": "boolean", "description": "PATCH /api/users/{id} and the account's actions: account.edit in every department of the person and a rank above theirs. Never for oneself." },
-              "manage_sign_in": { "type": "boolean", "description": "With edit_account, how the person signs in: a password link, an app invitation, the mail address, the sign-in source and turning off the second factor. For somebody whose extension opens a door it also takes door.edit in the door's department (403 account_opens_door)." },
+              "manage_sign_in": { "type": "boolean", "description": "With edit_account, how the person signs in: a password link, an app invitation, the mail address, the sign-in source and turning off the second factor. For somebody whose extension opens a door, or who holds door.edit there, it also takes door.edit in the door's department (403 account_opens_door)." },
               "delete_account": { "type": "boolean", "description": "DELETE /api/users/{id}, decided the same way with account.delete." },
               "release_directory_entry": { "type": "boolean", "description": "POST /api/users/{id}/directory-entry/release and PUT /api/users/{id}/sign-in-source: manage_sign_in, and account.edit in every department." },
               "edit_extension": { "type": "boolean", "description": "PATCH /api/extensions/{id}: extension.edit in the extension's department." },
