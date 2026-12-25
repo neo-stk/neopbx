@@ -39,7 +39,8 @@
 		/** Shows a back button (narrow screens, where the list and thread take turns) */
 		back?: () => void;
 		onchange: (c: ChatConversation) => void;
-		ongone: () => void;
+		/** The reader no longer has this conversation: declined, left or deleted */
+		ongone: (id: string) => void;
 		onmembers: () => void;
 		ontransfer: () => void;
 		/** The server archives the chats of colleagues with each other */
@@ -76,12 +77,13 @@
 
 	/** Hands a chat the queue offers on to the next agent; it leaves this list */
 	async function decline() {
+		const id = c.id;
 		busy = true;
 		try {
-			const out = await declineConversation(c.id);
+			const out = await declineConversation(id);
 			toast.success(t('chat.declined'));
 			if (out.can.write) onchange(out);
-			else ongone();
+			else ongone(id);
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('chat.action_failed'));
 		} finally {
@@ -139,7 +141,7 @@
 		try {
 			await removeMember(id, me);
 			toast.success(t('chat.left'));
-			ongone();
+			ongone(id);
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('chat.action_failed'));
 		} finally {
@@ -160,7 +162,7 @@
 		try {
 			await deleteConversation(id);
 			toast.success(t('chat.deleted'));
-			ongone();
+			ongone(id);
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('chat.action_failed'));
 		} finally {

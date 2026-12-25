@@ -270,15 +270,13 @@
 	/** Hands a chat the queue offers on to the next agent; it leaves the list, as in the console */
 	async function doDecline() {
 		if (!c) return;
+		const id = c.id;
 		actionsOpen = false;
 		try {
-			const next = await declineConversation(c.id);
+			const next = await declineConversation(id);
 			ui.say(t('chat.declined'));
 			if (next.can.write) chat.replace(next);
-			else {
-				void chat.loadList(t('chat.load_failed'));
-				callerChat.open(null);
-			}
+			else callerChat.gone(id);
 		} catch (err) {
 			ui.say(err instanceof Error && err.message ? err.message : t('chat.action_failed'));
 		}
@@ -298,23 +296,22 @@
 
 	async function runConfirm() {
 		if (!c || !confirmKind || actionBusy) return;
+		const id = c.id;
 		const what = confirmKind;
 		actionBusy = true;
 		try {
 			if (what === 'close') {
-				const next = await closeConversation(c.id);
+				const next = await closeConversation(id);
 				chat.replace(next);
 				ui.say(t('chat.closed_done'));
 			} else if (what === 'leave') {
-				await removeMember(c.id, me);
+				await removeMember(id, me);
 				ui.say(t('chat.left'));
-				void chat.loadList(t('chat.load_failed'));
-				callerChat.open(null);
+				callerChat.gone(id);
 			} else if (what === 'delete') {
-				await deleteConversation(c.id);
+				await deleteConversation(id);
 				ui.say(t('chat.deleted'));
-				void chat.loadList(t('chat.load_failed'));
-				callerChat.open(null);
+				callerChat.gone(id);
 			}
 			confirmKind = null;
 		} catch (err) {

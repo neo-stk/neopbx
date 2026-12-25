@@ -12,7 +12,7 @@ import SideDetail from '../../../src/lib/caller/SideDetail.svelte';
 import ChatView from '../../../src/lib/chat/ChatView.svelte';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { conv, msg } from './fixtures.ts';
-import { goto } from './page.svelte.ts';
+import { goto, page } from './page.svelte.ts';
 
 vi.mock('$app/state', () => import('./page.svelte.ts'));
 vi.mock('$app/navigation', () => import('./page.svelte.ts'));
@@ -24,7 +24,8 @@ const api = vi.hoisted(() => ({
 	sendMessage: vi.fn(),
 	sendTyping: vi.fn(),
 	uploadFile: vi.fn(),
-	deleteConversation: vi.fn()
+	deleteConversation: vi.fn(),
+	declineConversation: vi.fn()
 }));
 vi.mock('#lib/api/chat.ts', async (orig) => ({
 	...(await orig<typeof import('#lib/api/chat.ts')>()),
@@ -125,8 +126,22 @@ describe('the console’s chat', () => {
 		await fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(en.chat.delete_ellipsis) }));
 		await goto('/chat?c=8');
 		await field('Project Havel');
+		api.listConversations.mockClear();
 		answer.resolve(true);
 		await waitFor(() => expect(api.deleteConversation).toHaveBeenCalledExactlyOnceWith('7'));
+		await waitFor(() => expect(api.listConversations).toHaveBeenCalled());
+		expect(page.url.search).toBe('?c=8');
+	});
+
+	test('closes the conversation that was deleted', async () => {
+		dialogs.confirm.mockResolvedValue(true);
+		api.deleteConversation.mockResolvedValue({});
+		await goto('/chat?c=7');
+		render(ChatView, { base: '/chat' });
+		await field('Project Elbe');
+		await fireEvent.click(screen.getByRole('button', { name: en.chat.conversation_actions }));
+		await fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(en.chat.delete_ellipsis) }));
+		await waitFor(() => expect(page.url.search).toBe(''));
 	});
 });
 
@@ -153,6 +168,33 @@ describe('the web caller’s chat', () => {
 		await waitFor(() => expect(api.sendMessage).toHaveBeenCalledOnce());
 		expect(api.sendMessage.mock.calls[0]).toMatchObject(['8', { body: 'Hi', file_ids: undefined }]);
 		expect(screen.queryByText('plan.pdf')).toBeNull();
+	});
+
+	test.each(['delete', 'decline'] as const)('a slow %s leaves the next chat open', async (what) => {
+		const answer = later<object>();
+		const call = what === 'delete' ? api.deleteConversation : api.declineConversation;
+		call.mockReturnValue(answer.promise);
+		callerChat.state.conversations = [{ ...elbe, can: { ...elbe.can, [what]: true } }, havel];
+		api.getConversation.mockImplementation(async (id: string) =>
+			callerChat.state.conversations.find((c) => c.id === id)
+		);
+		await open('7');
+		render(SideDetail);
+		await field('Project Elbe');
+		await fireEvent.click(screen.getByRole('button', { name: en.chat.conversation_actions }));
+		if (what === 'delete') {
+			await fireEvent.click(screen.getByRole('button', { name: en.chat.delete_ellipsis }));
+			await fireEvent.click(screen.getByRole('button', { name: en.chat.delete }));
+		} else await fireEvent.click(screen.getByRole('button', { name: en.chat.decline }));
+		await waitFor(() => expect(call).toHaveBeenCalledExactlyOnceWith('7'));
+		await open('8');
+		const other = await field('Project Havel');
+		await fireEvent.input(other, { target: { value: 'Hi' } });
+		api.listConversations.mockClear();
+		answer.resolve({ ...elbe, can: { ...elbe.can, write: false } });
+		await waitFor(() => expect(api.listConversations).toHaveBeenCalled());
+		expect(page.url.search).toBe('?c=8');
+		expect(other.value).toBe('Hi');
 	});
 
 	test('keeps the draft when the open chat changes on the server', async () => {

@@ -249,9 +249,9 @@
 					{me}
 					back={() => open(null)}
 					onchange={(c) => chat.replace(c)}
-					ongone={() => {
+					ongone={(id) => {
 						void chat.loadList(t('chat.load_failed'));
-						open(null);
+						if (selected === id) open(null);
 					}}
 					onmembers={() => (membersOf = chat.current)}
 					ontransfer={() => (transferOf = chat.current)}
