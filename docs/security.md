@@ -332,6 +332,27 @@ signed in already.
 A known address that reaches a limit is not blocked; an event `spared` says so once per window.
 This keeps an office behind one NAT address working when one phone has a wrong password.
 
+### Addresses in use
+
+Some addresses are never blocked automatically, whatever fails from there and also with
+`trust_known_addresses` off (`Service.inUse`); the event `spared` says so in the same way:
+
+- a line's addresses: its host, outbound proxy, second server and match entries, and every address
+  their names lead to, those of SRV records included (`pbx.Service.LineAddresses`),
+- the address the gateway of a paired [remote site](sbc.md) connected from last,
+- the server's own addresses,
+- an address a phone was registered from within the last day, where Asterisk took it from the
+  connection. With `trust_known_addresses` off, failed sign-ins to the console block it all the same;
+  the phones registered there go on. A device with the NAT helpers off, except on TLS, the web caller
+  and the apps name their address themselves: it is permitted in Asterisk's list and kept out of the
+  firewall set, and no more.
+
+When the gateways' addresses cannot be read, the block waits for the next failures.
+
+The phones' addresses are kept in `server_config` (`security.phone_addresses`), written when a new one
+comes and every ten minutes. After a restart the server knows them and the addresses people signed in
+from within the last day (`sign_in_attempts`) before it writes Asterisk's list for the first time.
+
 ### The limit of SIP requests
 
 Asterisk counts the SIP requests of each address and each phone right after the address list and
@@ -553,8 +574,8 @@ NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/security
 
 - `security/*_test.go`: the address forms, ranges and the allow rule; blocks after wrong passwords,
   unknown users and refused requests over a connection, only within the window, by /64 for IPv6;
-  failures over UDP logged, without a block; known and allowed
-  addresses spared; the block survives a restart and ends with its time; the local unblock reaches
+  failures over UDP logged, without a block; addresses in use never blocked, also after a restart;
+  known and allowed addresses spared; the block survives a restart and ends with its time; the local unblock reaches
   a running server; feeds; notices at most once per interval; the ACL written for Asterisk; the
   password rules; the call limits from the journal (SQLite and PostgreSQL).
 - `engine/guard_test.go`: the guard against the fake Asterisk: countries refused before any trunk,

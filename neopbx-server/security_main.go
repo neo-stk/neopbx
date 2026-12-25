@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
+	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 )
 
 // newSecurity makes the attack protection and the limits of outside
@@ -26,6 +27,7 @@ import (
 // 15 seconds.
 func newSecurity(ctx context.Context, cfg *config.Config, db *store.DB, bus *events.Bus, calls *calling.Store) (*security.Service, *security.CallLimits) {
 	sec := security.New(security.Options{DB: db, Bus: bus})
+	sec.SetGateways(func(ctx context.Context) ([]netip.Addr, error) { return sites.GatewayAddresses(ctx, db) })
 	if err := sec.Load(ctx); err != nil {
 		log.Printf("WARN: the address list: %v", err)
 	}
@@ -112,9 +114,9 @@ func (a amiFaxSessions) FaxSession(ctx context.Context, channel string) (engine.
 // --sip-firewall, and it alone may change the firewall. Elsewhere, or with
 // NEOPBX_SIP_FIREWALL=off, Asterisk's ACL keeps them out and the status
 // says why.
-func startSIPBlocker(ctx context.Context, cfg *config.Config, sec *security.Service, contacts func(context.Context) ([]netip.Addr, error),
-	held func() bool, heldReason func() string, registry *jobs.Registry) *security.SIPBlocker {
-	b := &security.SIPBlocker{S: sec, Contacts: contacts, Held: held, HeldReason: heldReason}
+func startSIPBlocker(ctx context.Context, cfg *config.Config, sec *security.Service, contacts func(context.Context) (map[string][]netip.Addr, error),
+	resolve func(context.Context, string) ([]netip.Addr, error), held func() bool, heldReason func() string, registry *jobs.Registry) *security.SIPBlocker {
+	b := &security.SIPBlocker{S: sec, Contacts: contacts, Resolve: resolve, Held: held, HeldReason: heldReason}
 	switch {
 	case cfg.SIPFirewall == "off":
 		b.Reason = security.FirewallOff

@@ -79,7 +79,13 @@ type Service struct {
 	counters map[counterKey]*attempts
 	known    map[netip.Prefix]time.Time
 	spared   map[netip.Prefix]time.Time
-	notices  []Notice
+	// phones are the addresses phones were registered from within a day,
+	// phonesSaved when they were kept in the store last; remembered says
+	// that those from before the start were read (inuse.go).
+	phones      map[netip.Addr]time.Time
+	phonesSaved time.Time
+	remembered  bool
+	notices     []Notice
 	// noticeSeq is the number of the last notice made.
 	noticeSeq uint64
 	// limited are the sources of too many SIP requests (limits.go);
@@ -95,6 +101,7 @@ type Service struct {
 	notifier   atomic.Pointer[notifierBox]
 	sipWatcher atomic.Pointer[func() bool]
 	sipBlocker atomic.Pointer[SIPBlocker]
+	gateways   atomic.Pointer[func(context.Context) ([]netip.Addr, error)]
 
 	feedMu sync.Mutex
 	// listMu orders the readings of the list (Load) and the blocks added
@@ -108,7 +115,7 @@ type Service struct {
 func New(o Options) *Service {
 	s := &Service{o: o, now: o.Now, log: o.Logger, counters: map[counterKey]*attempts{},
 		known: map[netip.Prefix]time.Time{}, spared: map[netip.Prefix]time.Time{},
-		limited: map[limitedKey]*limitedSource{}}
+		phones: map[netip.Addr]time.Time{}, limited: map[limitedKey]*limitedSource{}}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -192,6 +199,10 @@ func (s *Service) Load(ctx context.Context) error {
 	}
 	set := settingsFrom(saved)
 	s.settings.Store(&set)
+	if err := s.remember(ctx, saved); err != nil {
+		// The list holds without them; the next Load asks again
+		s.log.Warn("security: read the addresses known before the start", "err", err)
+	}
 	s.listMu.Lock()
 	defer s.listMu.Unlock()
 	s.loads.Add(1)

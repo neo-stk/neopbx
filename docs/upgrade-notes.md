@@ -24,6 +24,9 @@ An automatic block after failed SIP requests now holds for SIP alone. The consol
 open at that address, so emergency calls from them go out. After failed sign-ins, whoever is signed in at the address
 already goes on; nobody signs in from there until the block ends. Entries an admin or a feed made shut off both, as before.
 
+The addresses of your lines, of registered phones and of the gateways of remote sites are not blocked automatically any
+more. If an entry from before holds one of a provider or a gateway, remove it by hand.
+
 Give a sign-in you wrote yourself into `custom/pjsip*.conf` a long random password. Automatic blocks count wrong
 passwords over TCP and TLS. Devices, bridges and apps already have one the server made.
 

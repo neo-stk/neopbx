@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -127,13 +128,20 @@ func (s *Service) HandleSecurityEvent(ctx context.Context, ev SecurityEvent) boo
 // failed one counts towards a web block, a successful one makes it known.
 // address is the address authn counts under, an IPv6 address as its /64.
 func (s *Service) HandleSignIn(ctx context.Context, username, address string, ok bool) {
-	ip := address
-	if i := strings.IndexByte(address, '/'); i >= 0 {
-		ip = address[:i]
-	}
-	if ok {
-		s.Succeeded(ip)
+	a, valid := signInAddress(address)
+	if !valid {
 		return
 	}
-	s.Failed(ctx, Attempt{Kind: SourceWebSignIn, Address: ip, Username: username})
+	if ok {
+		s.Succeeded(a.String())
+		return
+	}
+	s.Failed(ctx, Attempt{Kind: SourceWebSignIn, Address: a.String(), Username: username})
+}
+
+// signInAddress is an address as authn counts sign-ins under it, an IPv6
+// address as its /64.
+func signInAddress(address string) (netip.Addr, bool) {
+	ip, _, _ := strings.Cut(address, "/")
+	return ParseIP(ip)
 }

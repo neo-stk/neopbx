@@ -469,7 +469,7 @@ func renderDevices(cfg Config) *confWriter {
 			// whose server certificate it checked. Asterisk would check the
 			// certificate of a phone it connects to itself, and a phone's is
 			// signed by its maker or by itself (#110)
-			w.setBool("rewrite_contact", !d.NATOff || d.Transport == TransportTLS)
+			w.setBool("rewrite_contact", d.RewritesContact())
 			if d.ICE {
 				w.setBool("ice_support", true)
 			}
