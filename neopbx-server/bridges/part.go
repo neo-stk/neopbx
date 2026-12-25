@@ -40,7 +40,8 @@ func EngineTrunk(b Bridge, serverID string) engine.Trunk {
 		ID: b.TrunkID(), Name: b.Name, Enabled: b.Enabled, Inbound: b.Inbound, Outbound: b.Outbound, CallLimit: b.CallLimit,
 		InboundSource: "request_uri",
 		Bridge: &engine.BridgeLink{Prefix: b.Prefix, SendPrepend: b.SendPrepend, Exposed: b.Exposed, LocalID: serverID,
-			MaxHops: b.MaxHops, Outside: b.OutsideCalls},
+			MaxHops: b.MaxHops, Outside: b.OutsideCalls,
+			OutsideLimits: engine.CallerLimits{Calls: b.OutsideCallLimit, DailyMinutes: b.OutsideDailyMinutes}},
 	}
 	if b.DepartmentID != nil {
 		t.Departments = map[string]int{strconv.FormatInt(*b.DepartmentID, 10): 0}

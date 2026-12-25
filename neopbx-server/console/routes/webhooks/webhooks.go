@@ -132,7 +132,21 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "list webhooks", err)
 		return
 	}
+	for i := range items {
+		if !h.presence(w, r, &items[i]) {
+			return
+		}
+	}
 	kit.OK(w, r, kit.Page[webhooks.Webhook]{Items: items, Total: total, Limit: limit, Offset: offset})
+}
+
+// presence fills in whether a webhook's presence events stopped.
+func (h *handlers) presence(w http.ResponseWriter, r *http.Request, hook *webhooks.Webhook) bool {
+	if err := h.s.WithPresence(r.Context(), hook); err != nil {
+		routeutil.Internal(w, r, "webhook presence", err)
+		return false
+	}
+	return true
 }
 
 func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
@@ -145,7 +159,9 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, "read webhook", err)
 		return
 	}
-	kit.OK(w, r, hook)
+	if h.presence(w, r, &hook) {
+		kit.OK(w, r, hook)
+	}
 }
 
 // webhookIn is the body of create and update. Every member is optional on
@@ -280,7 +296,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.s.Changed()
-	kit.OK(w, r, out)
+	if h.presence(w, r, &out) {
+		kit.OK(w, r, out)
+	}
 }
 
 var errAnswered = errors.New("answered")

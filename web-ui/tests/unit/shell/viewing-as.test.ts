@@ -30,7 +30,8 @@ describe('the console while viewing as someone', () => {
 				started_at: '2026-12-05T09:00:00.000Z',
 				expires_at: '2026-12-05T09:15:00.000Z',
 				can_extend: true,
-				server_now: '2026-12-05T09:00:00.000Z'
+				server_now: '2026-12-05T09:00:00.000Z',
+				left_out: ['recording.view']
 			})
 		);
 		expect(session.impersonation?.admin_username).toBe('sam');

@@ -49715,6 +49715,14 @@
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
                   },
+                  "outside_daily_minutes": {
+                    "type": "integer",
+                    "description": "How many minutes a day those calls may take together, 1 to 14400. Needed to turn outside_calls on, which in a browser session also takes a step-up."
+                  },
+                  "outside_call_limit": {
+                    "type": "integer",
+                    "description": "How many of those calls may be up at once, 1 to 1000; 3 for a new bridge."
+                  },
                   "share_presence": {
                     "type": "boolean",
                     "description": "true shows the other side whether the extensions it reaches are free, ringing or busy; false when left out of a new bridge."
@@ -49854,6 +49862,14 @@
                   "outside_calls": {
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
+                  },
+                  "outside_daily_minutes": {
+                    "type": "integer",
+                    "description": "How many minutes a day those calls may take together, 1 to 14400. Needed to turn outside_calls on, which in a browser session also takes a step-up."
+                  },
+                  "outside_call_limit": {
+                    "type": "integer",
+                    "description": "How many of those calls may be up at once, 1 to 1000; 3 for a new bridge."
                   },
                   "share_presence": {
                     "type": "boolean",
@@ -50097,6 +50113,14 @@
                   "outside_calls": {
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
+                  },
+                  "outside_daily_minutes": {
+                    "type": "integer",
+                    "description": "How many minutes a day those calls may take together, 1 to 14400. Needed to turn outside_calls on, which in a browser session also takes a step-up."
+                  },
+                  "outside_call_limit": {
+                    "type": "integer",
+                    "description": "How many of those calls may be up at once, 1 to 1000; 3 for a new bridge."
                   },
                   "share_presence": {
                     "type": "boolean",
@@ -76642,7 +76666,8 @@
                   "started_at",
                   "expires_at",
                   "can_extend",
-                  "server_now"
+                  "server_now",
+                  "left_out"
                 ],
                 "additionalProperties": false,
                 "properties": {
@@ -76664,6 +76689,11 @@
                     "type": "string",
                     "format": "date-time",
                     "description": "RFC 3339 in UTC with milliseconds."
+                  },
+                  "left_out": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Permissions of the person this session does not have, because the admin lacks them."
                   }
                 }
               },
@@ -87782,6 +87812,7 @@
               "rtp_blocked_port",
               "nat_address",
               "line_addresses_cut",
+              "bridge_without_limit",
               "rtp_too_small",
               "music_unreadable",
               "sound_packs_missing",
@@ -92379,6 +92410,8 @@
           "inbound",
           "outbound",
           "outside_calls",
+          "outside_daily_minutes",
+          "outside_call_limit",
           "share_presence",
           "created_at",
           "updated_at"
@@ -92487,6 +92520,14 @@
             "type": "boolean",
             "description": "Whether the other side may place outside calls over this server's lines, by this server's outbound rules, blocks and limits. Emergency numbers and help lines never come in over a bridge."
           },
+          "outside_daily_minutes": {
+            "type": "integer",
+            "description": "How many minutes a day those calls may take together; 0 on a bridge that had them on before this limit existed, or that never had them on."
+          },
+          "outside_call_limit": {
+            "type": "integer",
+            "description": "How many of those calls may be up at once; 0 takes the call limits of the bridge's department or the server."
+          },
           "share_presence": {
             "type": "boolean",
             "description": "Whether the other side sees if an extension it reaches is free, ringing or busy, and nothing else about it."
@@ -92545,6 +92586,8 @@
           "inbound",
           "outbound",
           "outside_calls",
+          "outside_daily_minutes",
+          "outside_call_limit",
           "share_presence",
           "created_at",
           "updated_at",
@@ -92653,6 +92696,14 @@
           "outside_calls": {
             "type": "boolean",
             "description": "Whether the other side may place outside calls over this server's lines, by this server's outbound rules, blocks and limits. Emergency numbers and help lines never come in over a bridge."
+          },
+          "outside_daily_minutes": {
+            "type": "integer",
+            "description": "How many minutes a day those calls may take together; 0 on a bridge that had them on before this limit existed, or that never had them on."
+          },
+          "outside_call_limit": {
+            "type": "integer",
+            "description": "How many of those calls may be up at once; 0 takes the call limits of the bridge's department or the server."
           },
           "share_presence": {
             "type": "boolean",
@@ -94996,6 +95047,7 @@
           "enabled",
           "send_sentiment",
           "paused_reason",
+          "presence_stopped",
           "failures",
           "failing_since",
           "last_success_at",
@@ -95034,6 +95086,10 @@
             "type": "string",
             "enum": ["", "failures", "gone"],
             "description": "Why the server paused it: after repeated failed deliveries, or because its receiver answered 410 Gone. Empty when it runs or a person switched it off."
+          },
+          "presence_stopped": {
+            "type": "boolean",
+            "description": "true when no presence event is sent, because the person who set the webhook up may no longer see what people do. Somebody who may saves the webhook to send them again."
           },
           "failures": {
             "type": "integer",

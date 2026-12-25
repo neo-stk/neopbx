@@ -66,7 +66,12 @@ type Webhook struct {
 	CreatedAt     httpx.Time  `json:"created_at"`
 	UpdatedAt     httpx.Time  `json:"updated_at"`
 
+	// PresenceStopped: no event about what people do is sent, because the
+	// person who set the webhook up may no longer see it (WithPresence).
+	PresenceStopped bool `json:"presence_stopped"`
+
 	departmentID int64
+	presenceBy   int64
 	sealed       string
 	networks     []netip.Prefix
 }
@@ -215,21 +220,21 @@ func NewSecret() string {
 }
 
 const webhookColumns = `id, name, url, events, department_id, allowed_networks, enabled, secret_sealed, failures, failing_since,
-	last_success_at, last_failure_at, disabled_reason, created_at, updated_at, send_sentiment`
+	last_success_at, last_failure_at, disabled_reason, created_at, updated_at, send_sentiment, presence_by`
 
 func scanWebhook(sc interface{ Scan(...any) error }) (Webhook, error) {
 	var w Webhook
 	var id int64
-	var dept sql.NullInt64
+	var dept, by sql.NullInt64
 	var events, nets string
 	var enabled, sentiment int
 	var failing, success, failure httpx.Time
 	if err := sc.Scan(&id, &w.Name, &w.URL, &events, &dept, &nets, &enabled, &w.sealed, &w.Failures, &failing,
-		&success, &failure, &w.PausedReason, &w.CreatedAt, &w.UpdatedAt, &sentiment); err != nil {
+		&success, &failure, &w.PausedReason, &w.CreatedAt, &w.UpdatedAt, &sentiment, &by); err != nil {
 		return w, err
 	}
 	w.ID = strconv.FormatInt(id, 10)
-	w.Enabled, w.SendSentiment = enabled != 0, sentiment != 0
+	w.Enabled, w.SendSentiment, w.presenceBy = enabled != 0, sentiment != 0, by.Int64
 	if dept.Valid {
 		w.departmentID = dept.Int64
 		w.DepartmentID = strconv.FormatInt(dept.Int64, 10)

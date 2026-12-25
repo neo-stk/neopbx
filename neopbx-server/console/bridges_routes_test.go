@@ -192,8 +192,38 @@ func TestAnOutboundRuleNamesABridge(t *testing.T) {
 		if r := gina.do("PATCH", "/api/bridges/"+ours, map[string]any{"outside_calls": true}); r.status != 403 {
 			t.Errorf("a department role let the other side call out: %d %s", r.status, r.raw)
 		}
-		if b := owner.do("PATCH", "/api/bridges/"+ours, map[string]any{"outside_calls": true}).want(t, 200, "on").data(); b["outside_calls"] != true {
+		// Turning it on takes the password again and a daily limit (#2641)
+		on := map[string]any{"outside_calls": true, "outside_daily_minutes": 60}
+		if r := owner.do("PATCH", "/api/bridges/"+ours, on); r.status != 403 || r.code() != "step_up_required" {
+			t.Errorf("turned on without a step-up: %d %s", r.status, r.raw)
+		}
+		owner.stepUp(ownerPassword)
+		if r := owner.do("PATCH", "/api/bridges/"+ours, map[string]any{"outside_calls": true}); r.status != 400 || r.code() != "bridge_outside_minutes" {
+			t.Errorf("turned on without daily minutes: %d %s", r.status, r.raw)
+		}
+		if b := owner.do("PATCH", "/api/bridges/"+ours, on).want(t, 200, "on").data(); b["outside_calls"] != true ||
+			b["outside_daily_minutes"] != 60.0 || b["outside_call_limit"] != 3.0 {
 			t.Errorf("turned on: %v", b)
+		}
+		for name, in := range map[string]map[string]any{"bridge_outside_minutes": {"outside_daily_minutes": 0}, "bridge_outside_limit": {"outside_call_limit": 0}} {
+			if r := owner.do("PATCH", "/api/bridges/"+ours, in); r.status != 400 || r.code() != name {
+				t.Errorf("a limit taken away: %d %s", r.status, r.raw)
+			}
+		}
+		asks := func() bool {
+			return strings.Contains(string(owner.do("GET", "/api/console/home", nil).want(t, 200, "home").raw), `"bridge_without_limit"`)
+		}
+		if asks() {
+			t.Error("Admin Home asks for a limit that is set")
+		}
+		// One from before the limits goes on, can be renamed, and Admin Home
+		// asks for the limit
+		if _, err := db.Exec(t.Context(), `UPDATE bridges SET outside_daily_minutes = 0, outside_call_limit = 0 WHERE id = ?`, ours); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("PATCH", "/api/bridges/"+ours, map[string]any{"name": "Renamed"}).want(t, 200, "rename")
+		if !asks() {
+			t.Error("Admin Home does not ask for the limit of a bridge without one")
 		}
 		if raw := string(owner.do("GET", "/api/audit-log?limit=5", nil).want(t, 200, "audit").raw); !strings.Contains(raw, "outside_calls") {
 			t.Errorf("no audit entry names the change: %s", raw)

@@ -43,6 +43,7 @@ export const ATTENTION_KINDS = [
 	'rtp_blocked_port',
 	'nat_address',
 	'line_addresses_cut',
+	'bridge_without_limit',
 	'rtp_too_small',
 	'music_unreadable',
 	'sound_packs_missing',

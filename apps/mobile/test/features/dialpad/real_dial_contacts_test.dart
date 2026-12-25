@@ -585,6 +585,16 @@ void main() {
     final ringingMatches = await container.read(dialMatchesProvider.future);
     expect(ringingMatches.first.presence, PresenceKind.onCall);
 
+    // The status the person set comes with the same event
+    liveEvents.add(
+      LiveMessage('extension.presence', DateTime.utc(2026, 12, 7), const {
+        'type': 'extension.presence',
+        'extension': {'id': 'ext-201', 'state': 'idle', 'status': 'dnd'},
+      }),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect((await container.read(dialMatchesProvider.future)).first.presence, PresenceKind.doNotDisturb);
+
     liveEvents.add(LiveMessage('call.ended', DateTime.utc(2026, 12, 7), const {'type': 'call.ended'}));
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(errors, isEmpty);

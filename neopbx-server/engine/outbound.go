@@ -234,6 +234,10 @@ func (o *OutboundDial) tryNext(c *Call) {
 			c.Refuse(OutcomeLimited, asterisk.CauseRejected, PromptCallLimit)
 			return
 		}
+		if errors.Is(err, errOverBridges) {
+			c.Trace(TraceLine, trunkRef(choice.TrunkID), SkipOutboundOff)
+			continue
+		}
 		if err != nil {
 			c.e.noteTrunkFailure(choice.TrunkID, "dial_failed")
 			c.Trace(TraceLine, trunkRef(choice.TrunkID), TraceDialFailed)
@@ -603,6 +607,9 @@ func (c *Call) DialTrunk(choice TrunkChoice, anonymous bool) (*Leg, error) {
 func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.DialplanTarget, extra map[string]string) (*Leg, error) {
 	var beside *legOutside
 	if !choice.Emergency && choice.E164 != "" {
+		if r, _ := c.Routing(); c.chainsBridges(r, choice) {
+			return nil, errOverBridges
+		}
 		var why string
 		if choice.added || choice.transferred {
 			beside, why = c.admitLeg(choice.For, choice.E164, choice.added)

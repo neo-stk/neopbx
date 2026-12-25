@@ -7,11 +7,13 @@
 
 import type { Delivery, EventType, Webhook } from '#lib/api/webhooks.ts';
 
-export type WebhookState = 'running' | 'paused_failures' | 'paused_gone' | 'off';
+export type WebhookState = 'running' | 'presence_stopped' | 'paused_failures' | 'paused_gone' | 'off';
 
 /** What a webhook does now: delivers, was paused by the server and why, or is switched off */
-export function webhookState(w: Pick<Webhook, 'enabled' | 'paused_reason'>): WebhookState {
-	if (w.enabled) return 'running';
+export function webhookState(
+	w: Pick<Webhook, 'enabled' | 'paused_reason' | 'presence_stopped'>
+): WebhookState {
+	if (w.enabled) return w.presence_stopped ? 'presence_stopped' : 'running';
 	if (w.paused_reason === 'failures') return 'paused_failures';
 	if (w.paused_reason === 'gone') return 'paused_gone';
 	return 'off';
@@ -19,6 +21,7 @@ export function webhookState(w: Pick<Webhook, 'enabled' | 'paused_reason'>): Web
 
 export const STATE_KEY: Readonly<Record<WebhookState, string>> = {
 	running: 'webhooks.state_running',
+	presence_stopped: 'webhooks.state_presence_stopped',
 	paused_failures: 'webhooks.state_paused_failures',
 	paused_gone: 'webhooks.state_paused_gone',
 	off: 'webhooks.state_off'
@@ -26,6 +29,7 @@ export const STATE_KEY: Readonly<Record<WebhookState, string>> = {
 
 export const STATE_TONE: Readonly<Record<WebhookState, string>> = {
 	running: 'good',
+	presence_stopped: 'warning',
 	paused_failures: 'danger',
 	paused_gone: 'danger',
 	off: 'neutral'

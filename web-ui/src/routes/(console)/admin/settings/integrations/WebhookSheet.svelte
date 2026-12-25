@@ -129,6 +129,9 @@
 		</div>
 	{:else}
 		<form id={form.id} onsubmit={form.onsubmit} novalidate>
+			{#if webhook?.presence_stopped}
+				<Notice tone="warning" message={t('webhooks.presence_stopped_hint')} />
+			{/if}
 			<Field label={t('webhooks.name')} error={form.errors.name} required>
 				{#snippet children(f)}<Input
 						{...f}

@@ -842,8 +842,8 @@ func (r *Routing) siteHelpLine(dialled string, dev Device, department string) (p
 
 // siteHelpLineDecision sends a help line of the country of the device's
 // site (e164, of plan p) out as a number of that country, over the line
-// of the site department that the site's emergency calls take: a line in
-// that country, which reaches its short codes (#2477). No outbound rule
+// that siteHelpLineTrunks names: a line in that country, which reaches its
+// short codes (#2477). No outbound rule
 // rewrites it, no bridge and no line of the server's country takes it, so
 // it never becomes a number of the server's country; without such a line
 // there is no route. Barring and the block and refused lists hold as for
@@ -868,29 +868,61 @@ func siteHelpLineDecision(r *Routing, u Extension, dev Device, d Decision, p *nu
 		d.Kind = DecideRefused
 		return d
 	}
-	id := r.DepartmentEmergency[r.EmergencyDepartment(u, dev)].TrunkID
-	t, ok := r.Trunks[id]
-	if id == "" || !ok || t.Bridge != nil {
-		return d
+	usable := 0
+	for _, id := range r.siteHelpLineTrunks(u, dev, p) {
+		t := r.Trunks[id]
+		c := TrunkChoice{TrunkID: id}
+		switch {
+		case !t.Enabled:
+			c.Skipped = SkipDisabled
+		case !t.Outbound:
+			c.Skipped = SkipOutboundOff
+		case d.Anonymous && t.HideMode == HideNone:
+			c.Skipped = SkipCannotHide
+		default:
+			usable++
+			c.For, c.E164 = u, e164
+			c.Number = p.Format(e164, t.DialFormat)
+			c.CallerIDE164 = presentedNumber(t, u)
+			c.CallerID = p.Format(c.CallerIDE164, t.CallerIDFormat)
+		}
+		d.Trunks = append(d.Trunks, c)
 	}
-	c := TrunkChoice{TrunkID: id}
 	switch {
-	case !t.Enabled:
-		c.Skipped = SkipDisabled
-	case !t.Outbound:
-		c.Skipped = SkipOutboundOff
-	case d.Anonymous && t.HideMode == HideNone:
-		c.Skipped = SkipCannotHide
-	default:
-		c.For, c.E164 = u, e164
-		c.Number = p.Format(e164, t.DialFormat)
-		c.CallerIDE164 = presentedNumber(t, u)
-		c.CallerID = p.Format(c.CallerIDE164, t.CallerIDFormat)
+	case usable > 0:
 		d.Kind = DecideOutbound
-	}
-	if c.Skipped == SkipCannotHide {
+	case cannotHideOnly(d.Trunks):
 		d.Kind = DecideCannotHide
 	}
-	d.Trunks = []TrunkChoice{c}
 	return d
+}
+
+// siteHelpLineTrunks are the lines a help line of the country of dev's site
+// (plan p) may take, in order: the one the site's emergency calls take. In
+// multi-company mode somebody at a hot desk of another company's site stays on
+// their own company's lines in that country (#2526): the one of its emergency
+// calls there, then the others whose main number is one of that country. Never
+// a bridge.
+func (r *Routing) siteHelpLineTrunks(u Extension, dev Device, p *numbering.Plan) []string {
+	dept := r.EmergencyDepartment(u, dev)
+	var ids, out []string
+	if !r.MultiCompany || dept == u.DepartmentID {
+		ids = []string{r.DepartmentEmergency[dept].TrunkID}
+	} else {
+		own := func(id string) bool { t, ok := r.Trunks[id]; return ok && r.usable(t, u.DepartmentID) }
+		if id := r.DepartmentEmergency[u.DepartmentID].TrunkID; r.DepartmentCountry[u.DepartmentID] == dev.Country && own(id) {
+			ids = append(ids, id)
+		}
+		for _, id := range sortedKeys(r.Trunks) {
+			if own(id) && !slices.Contains(ids, id) && strings.HasPrefix(r.Trunks[id].MainNumber, "+"+p.CountryCode) {
+				ids = append(ids, id)
+			}
+		}
+	}
+	for _, id := range ids {
+		if t, ok := r.Trunks[id]; ok && t.Bridge == nil {
+			out = append(out, id)
+		}
+	}
+	return out
 }

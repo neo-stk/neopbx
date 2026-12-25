@@ -296,25 +296,39 @@ func (c *CallLimits) AllowedCountries(departmentID string) []string {
 func (c *CallLimits) Admit(u engine.Extension, e164 string, live []engine.LiveOutside) string {
 	s, ended := c.reading(u.ID)
 	l := c.limitsOf(s, u.DepartmentID)
+	own := engine.CallerLimits{}
+	if u.Limits != nil {
+		own = *u.Limits
+	}
+	if own.Calls > 0 {
+		l.MaxOutboundCalls = own.Calls
+	}
 	if l.MaxOutboundCalls > 0 && len(live) >= l.MaxOutboundCalls {
 		return engine.GuardTooManyCalls
 	}
 	class := Class(s.plan, e164)
 	max := l.daily(class)
-	if max <= 0 {
+	if max <= 0 && own.DailyMinutes <= 0 {
 		return ""
 	}
 	today := c.dayOf(c.now())
-	var used int64
+	// used is the talk of this kind of number, all of every kind
+	var used, all int64
 	if s.day == today {
 		used = s.used[u.ID][class]
-	}
-	for _, o := range append(ended, live...) {
-		if o.Talk > 0 && c.dayOf(o.StartedAt) == today && Class(s.plan, o.Number) == class {
-			used += o.Talk.Milliseconds()
+		for _, n := range s.used[u.ID] {
+			all += n
 		}
 	}
-	if used >= int64(max)*60000 {
+	for _, o := range append(ended, live...) {
+		if kind := Class(s.plan, o.Number); o.Talk > 0 && c.dayOf(o.StartedAt) == today && kind != "" {
+			all += o.Talk.Milliseconds()
+			if kind == class {
+				used += o.Talk.Milliseconds()
+			}
+		}
+	}
+	if max > 0 && used >= int64(max)*60000 || own.DailyMinutes > 0 && all >= int64(own.DailyMinutes)*60000 {
 		return engine.GuardDailyMinutes
 	}
 	return ""

@@ -43,6 +43,17 @@ type CallGuard interface {
 	MaxInternalDuration(u Extension) time.Duration
 }
 
+// CallerLimits are the limits a caller has of its own, beside those of its
+// department and the server.
+type CallerLimits struct {
+	// Calls is how many outside calls it may have at once, instead of the
+	// department's or the server's number; 0 takes theirs.
+	Calls int
+	// DailyMinutes is how many minutes of answered outside calls it may have a
+	// day, whatever the kind of number; 0 for no limit of its own.
+	DailyMinutes int
+}
+
 // LiveOutside is an outside call that is up or ringing, as the call
 // guard counts it.
 type LiveOutside struct {

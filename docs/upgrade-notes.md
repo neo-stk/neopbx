@@ -3,6 +3,35 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Signed in as somebody, an admin has the rights both have
+
+**Sign in as** used to give the admin every right of that person. Now the session has only the rights both have. System
+administrators have no right to recordings, reports and listening in by default, so signed in as a manager they do not
+see those, nor that manager's own recordings. The bar at the top names what is left out. The owner notices nothing. If a
+system administrator should see these, give the right to the role under **Roles**.
+
+## A person's status only for who may see it
+
+**See the status and presence of others** now decides alone who sees a person's status, whether they are on a call
+included. The rights to view extensions, set a status or change forwarding no longer show it. All built-in roles have
+the right and people see their own departments as before; a custom role without it that works with other departments,
+and an API token without `presence.view`, no longer see statuses. Tick the right for them if they need it. A call flow's
+editor can newly pick only an extension whose status they see; saved flows keep working. A webhook gets presence events
+only while the person who set it up has the right: its list says when they stopped.
+
+## Outside calls over a bridge need a daily limit
+
+Only with **Let the other side call outside numbers over this server's trunks**. Turning it on now needs the minutes per
+day and your password. A bridge that has it on already keeps working, and Admin Home asks for the limit. A call that
+came in over a bridge no longer goes out over another bridge. If a rule relied on that, connect the two servers
+directly.
+
+## Help lines at another company's site
+
+Only with several companies and a site in another country. A help line dialled there at a shared phone goes over a line
+of the caller's own company in that country, not over the site's. Without such a line the call is refused. Emergency
+calls stay as they are.
+
 ## Setting a status and changing forwarding are two rights
 
 **Set the status of others** used to cover their forwarding too. Forwarding, exceptions and the status schedule of others

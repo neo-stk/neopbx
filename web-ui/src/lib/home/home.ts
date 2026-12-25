@@ -640,6 +640,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_line_addresses_detail', { names: d.names ?? '' }),
 				actionLabel: t('home.att_lines_action')
 			};
+		case 'bridge_without_limit':
+			return {
+				title: t('home.att_bridge_limit_title'),
+				detail: t('home.att_bridge_limit_detail', { names: d.names ?? '' }),
+				actionLabel: t('home.att_bridge_limit_action')
+			};
 		case 'plain_http_open':
 			return {
 				title: t('home.att_plain_http_title'),

@@ -12,6 +12,7 @@ package callflows
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
 	"net/http"
 	"slices"
@@ -31,6 +32,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
@@ -229,6 +231,46 @@ func mayChangeSteps(w http.ResponseWriter, r *http.Request, departmentID int64, 
 	if x := refusedStep(r, departmentID, func(x *stepRule) bool { return x.changes(before, after) }); x != nil {
 		fail(w, r, "", x.problem)
 		return false
+	}
+	return true
+}
+
+// mayAskStates answers whether the person may save after over before: an
+// extension whose state it newly asks for must be one whose state they see
+// (#2629). What the flow asks for already stays.
+func (h *handlers) mayAskStates(w http.ResponseWriter, r *http.Request, after callflows.Document, before ...callflows.Document) bool {
+	ids := callflows.NewExtensionStates(after, before...)
+	if len(ids) == 0 {
+		return true
+	}
+	g := authn.Grants(r)
+	seen := presence.Seen{}
+	if g.SeesPresence() {
+		var err error
+		if seen, err = presence.DirectoryOf(r.Context(), h.d.Store, g); err != nil {
+			routeutil.Internal(w, r, "directory", err)
+			return false
+		}
+	}
+	for _, text := range ids {
+		id, ok := routeutil.ParseID(text)
+		if !ok {
+			continue
+		}
+		x, err := calling.GetExtension(r.Context(), h.d.Store, id)
+		if errors.Is(err, calling.ErrExtensionNotFound) {
+			// The check of the flow names it
+			continue
+		}
+		if err != nil {
+			routeutil.Internal(w, r, "extension", err)
+			return false
+		}
+		own := g.ActsForSelf() && x.AccountID != nil && *x.AccountID == g.AccountID
+		if !own && !seen.Contains(x.DepartmentID) {
+			fail(w, r, "", callflows.ErrStateNotAllowed)
+			return false
+		}
 	}
 	return true
 }
@@ -557,6 +599,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "", x.problem)
 		return
 	}
+	if !h.mayAskStates(w, r, doc) {
+		return
+	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
@@ -675,6 +720,12 @@ func (h *handlers) saveDraft(w http.ResponseWriter, r *http.Request) {
 		if !mayChangeSteps(w, r, f.DepartmentID, before, d) {
 			return
 		}
+	}
+	if held, err := h.documents(r.Context(), f); err != nil {
+		routeutil.Internal(w, r, "documents", err)
+		return
+	} else if !h.mayAskStates(w, r, d, held...) {
+		return
 	}
 	if !h.write(w, r, "save draft", func(tx *store.Tx) error {
 		if err := callflows.CheckDraftSince(r.Context(), tx, f.ID, since); err != nil {

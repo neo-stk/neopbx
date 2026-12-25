@@ -833,7 +833,7 @@ func (h *handlers) startImpersonation(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.impersonation_not_allowed", "permission_denied")
 		return
 	}
-	if beyond, err := h.a.OpensDoorBeyond(ctx, p.Account.ID, id); err != nil {
+	if _, beyond, err := h.a.SignedInAs(ctx, p.Account.ID, id); err != nil {
 		routeutil.Internal(w, r, "doors", err)
 		return
 	} else if beyond {

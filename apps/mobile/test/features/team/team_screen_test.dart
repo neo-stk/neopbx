@@ -92,6 +92,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel(RegExp('Jonas Weber.*On a call')), findsOneWidget);
 
+    // The status the person set comes with the same event.
+    events.add(
+      LiveMessage('extension.presence', DateTime.now(), const {
+        'type': 'extension.presence',
+        'extension': {
+          'id': 'ext-201',
+          'state': 'idle',
+          'status': 'away',
+          'status_message': 'At the customer',
+          'registered_devices': 1,
+        },
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('At the customer'), findsOneWidget);
+
     // Live queue.changed reloads waiting callers count.
     repo.snapshot = repo.snapshot.copyWith(
       queues: const AgentQueuesStatus(

@@ -805,6 +805,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'bridge_without_limit',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/lines/sites',
+				details: { names: 'Hamburg office' }
+			},
+			title: 'Outside calls over a bridge have no daily limit',
+			detail:
+				"The other side may call out over this server's lines: Hamburg office. Set the minutes per day.",
+			action: 'Open bridges'
+		},
+		{
+			item: {
 				kind: 'plain_http_open',
 				severity: 'warning',
 				count: 1,

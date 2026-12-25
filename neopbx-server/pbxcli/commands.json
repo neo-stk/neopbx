@@ -18887,6 +18887,20 @@
           "field": "outside_calls"
         },
         {
+          "name": "outside-daily-minutes",
+          "in": "body",
+          "type": "int",
+          "help": "minutes a day those calls may take together, needed with --outside-calls",
+          "field": "outside_daily_minutes"
+        },
+        {
+          "name": "outside-call-limit",
+          "in": "body",
+          "type": "int",
+          "help": "how many of those calls may be up at once (default 3)",
+          "field": "outside_call_limit"
+        },
+        {
           "name": "share-presence",
           "in": "body",
           "type": "bool",
@@ -19026,6 +19040,20 @@
           "field": "outside_calls"
         },
         {
+          "name": "outside-daily-minutes",
+          "in": "body",
+          "type": "int",
+          "help": "minutes a day those calls may take together, needed with --outside-calls",
+          "field": "outside_daily_minutes"
+        },
+        {
+          "name": "outside-call-limit",
+          "in": "body",
+          "type": "int",
+          "help": "how many of those calls may be up at once (default 3)",
+          "field": "outside_call_limit"
+        },
+        {
           "name": "share-presence",
           "in": "body",
           "type": "bool",
@@ -19136,6 +19164,20 @@
           "type": "bool",
           "help": "true lets the other side place outside calls over this server's lines",
           "field": "outside_calls"
+        },
+        {
+          "name": "outside-daily-minutes",
+          "in": "body",
+          "type": "int",
+          "help": "minutes a day those calls may take together, needed with --outside-calls",
+          "field": "outside_daily_minutes"
+        },
+        {
+          "name": "outside-call-limit",
+          "in": "body",
+          "type": "int",
+          "help": "how many of those calls may be up at once (default 3)",
+          "field": "outside_call_limit"
         },
         {
           "name": "share-presence",

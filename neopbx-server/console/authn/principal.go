@@ -34,6 +34,9 @@ type Principal struct {
 	Impersonator *Account
 	// Grants are what the account may do, loaded by Access.
 	Grants *access.Grants
+	// both are the grants of a request of an admin signed in as somebody,
+	// worked out while the request was identified.
+	both *access.Grants
 }
 
 type principalKey struct{}
@@ -241,9 +244,15 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		if sess.Impersonating != 0 {
 			target, found, err := GetAccount(ctx, s.db, sess.Impersonating)
 			switch {
-			case err == nil && found && target.Status == "active" && s.now().Before(sess.ImpersonateEnd) && s.mayStayAs(r, own.ID, target.ID):
+			case err == nil && found && target.Status == "active" && s.now().Before(sess.ImpersonateEnd):
+				both, may := s.mayStayAs(ctx, own.ID, target.ID)
+				if !may {
+					_ = s.sessions.StopImpersonation(ctx, sess.ID)
+					sess.Impersonating = 0
+					break
+				}
 				admin := own
-				p.Account, p.Impersonator = target, &admin
+				p.Account, p.Impersonator, p.both = target, &admin, both
 			default:
 				_ = s.sessions.StopImpersonation(ctx, sess.ID)
 				sess.Impersonating = 0
@@ -259,27 +268,32 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 	})
 }
 
-// mayStayAs reports whether an admin may go on signed in as an account:
-// somebody who can open or set up a door by now takes the right to set it up
-// (access.OpensDoorBeyond).
-func (s *Service) mayStayAs(r *http.Request, admin, target int64) bool {
-	beyond, err := s.OpensDoorBeyond(r.Context(), admin, target)
+// mayStayAs reports whether an admin may go on signed in as an account, and
+// with which rights. Somebody who can open or set up a door by now takes the
+// right to set it up (access.DoorBeyond).
+func (s *Service) mayStayAs(ctx context.Context, admin, target int64) (*access.Grants, bool) {
+	g, beyond, err := s.SignedInAs(ctx, admin, target)
 	if err != nil {
-		logging.Logf("authn", "ERROR: read the doors of account %d: %v", target, err)
+		logging.Logf("authn", "ERROR: read what account %d may do signed in as %d: %v", admin, target, err)
 	}
-	return err == nil && !beyond
+	return g, err == nil && !beyond
 }
 
-// OpensDoorBeyond is access.OpensDoorBeyond with the grants of the account admin.
-func (s *Service) OpensDoorBeyond(ctx context.Context, admin, target int64) (bool, error) {
-	both, err := access.LoadMany(ctx, s.db, []int64{admin, target})
+// SignedInAs are the rights of an admin signed in as an account: those both
+// hold (access.Both). beyond reports that the account opens a door the admin
+// may not set up, which refuses it.
+func (s *Service) SignedInAs(ctx context.Context, admin, target int64) (g *access.Grants, beyond bool, err error) {
+	each, err := access.LoadMany(ctx, s.db, []int64{admin, target})
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
-	if both[admin] == nil || both[target] == nil {
-		return false, access.ErrNoAccount
+	if each[admin] == nil || each[target] == nil {
+		return nil, false, access.ErrNoAccount
 	}
-	return access.DoorBeyond(ctx, s.db, both[admin], both[target])
+	if beyond, err = access.DoorBeyond(ctx, s.db, each[admin], each[target]); err != nil {
+		return nil, false, err
+	}
+	return access.Both(each[target], each[admin]), beyond, nil
 }
 
 // identify sets the kit identity of a principal.
@@ -358,7 +372,10 @@ func (s *Service) Access(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		g, err := access.Load(ctx, s.db, p.Account.ID)
+		g := p.both
+		if g == nil {
+			g, err = access.Load(ctx, s.db, p.Account.ID)
+		}
 		if err != nil {
 			logging.Logf("authn", "ERROR: load the grants of account %d: %v", p.Account.ID, err)
 			kit.FailCode(w, r, http.StatusServiceUnavailable, kit.T(r, "api_errors.permission_service_unavailable", nil), "permission_service_unavailable")

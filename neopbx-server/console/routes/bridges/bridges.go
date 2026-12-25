@@ -142,24 +142,26 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 
 // fields are what a request may set; nil leaves a value as it is.
 type fields struct {
-	Name          *string   `json:"name"`
-	Mode          *string   `json:"mode"`
-	Prefix        *string   `json:"prefix"`
-	SendPrepend   *string   `json:"send_prepend"`
-	Exposed       *string   `json:"exposed"`
-	Host          *string   `json:"host"`
-	Port          *int      `json:"port"`
-	Transport     *string   `json:"transport"`
-	Codecs        *[]string `json:"codecs"`
-	SRTP          *string   `json:"srtp"`
-	CallLimit     *int      `json:"call_limit"`
-	MaxHops       *int      `json:"max_hops"`
-	DepartmentID  *string   `json:"department_id"`
-	Enabled       *bool     `json:"enabled"`
-	Inbound       *bool     `json:"inbound"`
-	Outbound      *bool     `json:"outbound"`
-	OutsideCalls  *bool     `json:"outside_calls"`
-	SharePresence *bool     `json:"share_presence"`
+	Name                *string   `json:"name"`
+	Mode                *string   `json:"mode"`
+	Prefix              *string   `json:"prefix"`
+	SendPrepend         *string   `json:"send_prepend"`
+	Exposed             *string   `json:"exposed"`
+	Host                *string   `json:"host"`
+	Port                *int      `json:"port"`
+	Transport           *string   `json:"transport"`
+	Codecs              *[]string `json:"codecs"`
+	SRTP                *string   `json:"srtp"`
+	CallLimit           *int      `json:"call_limit"`
+	MaxHops             *int      `json:"max_hops"`
+	DepartmentID        *string   `json:"department_id"`
+	Enabled             *bool     `json:"enabled"`
+	Inbound             *bool     `json:"inbound"`
+	Outbound            *bool     `json:"outbound"`
+	OutsideCalls        *bool     `json:"outside_calls"`
+	OutsideDailyMinutes *int      `json:"outside_daily_minutes"`
+	OutsideCallLimit    *int      `json:"outside_call_limit"`
+	SharePresence       *bool     `json:"share_presence"`
 }
 
 func (f fields) apply(b *bridges.Bridge) error {
@@ -213,6 +215,12 @@ func (f fields) apply(b *bridges.Bridge) error {
 	if f.OutsideCalls != nil {
 		b.OutsideCalls = *f.OutsideCalls
 	}
+	if f.OutsideDailyMinutes != nil {
+		b.OutsideDailyMinutes = *f.OutsideDailyMinutes
+	}
+	if f.OutsideCallLimit != nil {
+		b.OutsideCallLimit = *f.OutsideCallLimit
+	}
 	if f.SharePresence != nil {
 		b.SharePresence = *f.SharePresence
 	}
@@ -262,9 +270,12 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) || !system(w, r, "trunk.edit") {
 		return
 	}
-	b := bridges.Bridge{Mode: bridges.ModeAccept, Enabled: true, Inbound: true, Outbound: true}
+	b := bridges.Bridge{Mode: bridges.ModeAccept, Enabled: true, Inbound: true, Outbound: true, OutsideCallLimit: bridges.DefaultOutsideCallLimit}
 	if err := in.apply(&b); err != nil {
 		fail(w, r, "", err)
+		return
+	}
+	if b.OutsideCalls && !h.stepUp(w, r) {
 		return
 	}
 	if in.Mode != nil {
@@ -334,8 +345,12 @@ func (h *handlers) pair(w http.ResponseWriter, r *http.Request) {
 	}
 	// The mode and the other side's address come from the code.
 	in.Mode, in.Host, in.Port, in.Transport = nil, nil, nil, nil
+	b.OutsideCallLimit = bridges.DefaultOutsideCallLimit
 	if err := in.apply(&b); err != nil {
 		fail(w, r, "", err)
+		return
+	}
+	if b.OutsideCalls && !h.stepUp(w, r) {
 		return
 	}
 	var id int64
@@ -382,6 +397,11 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "", err)
 		return
 	}
+	// Letting the other side place calls here that this server pays for
+	// takes the password again (#2641)
+	if b.OutsideCalls && !before.OutsideCalls && !h.stepUp(w, r) {
+		return
+	}
 	// A limit already past the range stays until it changes (P96)
 	if (b.CallLimit != before.CallLimit || b.Enabled != before.Enabled) &&
 		routeutil.CallLimitPastRTP(w, r, h.d, b.Enabled, b.CallLimit, 0, b.ID) {
@@ -426,6 +446,8 @@ func changes(a, b bridges.Bridge) map[string]any {
 	add("inbound", a.Inbound, b.Inbound)
 	add("outbound", a.Outbound, b.Outbound)
 	add("outside_calls", a.OutsideCalls, b.OutsideCalls)
+	add("outside_daily_minutes", a.OutsideDailyMinutes, b.OutsideDailyMinutes)
+	add("outside_call_limit", a.OutsideCallLimit, b.OutsideCallLimit)
 	add("share_presence", a.SharePresence, b.SharePresence)
 	return out
 }
