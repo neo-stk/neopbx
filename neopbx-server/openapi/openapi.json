@@ -31120,6 +31120,14 @@
                     },
                     "description": "Ids of public holiday sets. Left out, new office hours get the nationwide set of the server's country."
                   },
+                  "open_days": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "$ref": "#/components/schemas/ScheduleOpenDay"
+                    },
+                    "description": "Days with hours of their own; no two on one date."
+                  },
                   "department_id": {
                     "type": "string"
                   }
@@ -31312,6 +31320,14 @@
                     },
                     "description": "Ids of public holiday sets."
                   },
+                  "open_days": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "$ref": "#/components/schemas/ScheduleOpenDay"
+                    },
+                    "description": "Days with hours of their own; no two on one date."
+                  },
                   "department_id": {
                     "type": "string"
                   }
@@ -31436,7 +31452,7 @@
           "office_hours"
         ],
         "summary": "List the holidays of office hours in a year",
-        "description": "Their own holidays and those of their public holiday sets, by date.",
+        "description": "Their own holidays and those of their public holiday sets, by date. A date with an open day is left out.",
         "x-permission": "officehours.view",
         "security": [
           {
@@ -85613,6 +85629,62 @@
           }
         }
       },
+      "ScheduleOpenDay": {
+        "type": "object",
+        "required": [
+          "name",
+          "date",
+          "end_date",
+          "yearly",
+          "hours"
+        ],
+        "additionalProperties": false,
+        "description": "A day or a run of days with hours of its own. Only they count on it: not the weekly hours, the breaks or a holiday of the same date.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "YYYY-MM-DD."
+          },
+          "end_date": {
+            "type": "string",
+            "description": "YYYY-MM-DD of the last day; empty for one day."
+          },
+          "yearly": {
+            "type": "boolean",
+            "description": "Comes back on the same month and day every year."
+          },
+          "hours": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "start",
+                "end"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                  "description": "HH:MM."
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$",
+                  "description": "HH:MM after start; 24:00 is the end of the day."
+                }
+              }
+            },
+            "description": "The open times of each of its days; they do not overlap."
+          }
+        }
+      },
       "ScheduleOverride": {
         "type": "object",
         "required": [
@@ -85658,7 +85730,9 @@
           "state",
           "reason",
           "holiday",
+          "open_day",
           "until",
+          "next",
           "time_zone"
         ],
         "additionalProperties": false,
@@ -85687,6 +85761,10 @@
             "type": "string",
             "description": "The holiday's name on a holiday."
           },
+          "open_day": {
+            "type": "string",
+            "description": "The name of the open day whose hours decide today, also while they are over; empty on any other day."
+          },
           "until": {
             "type": [
               "string",
@@ -85694,6 +85772,17 @@
             ],
             "format": "date-time",
             "description": "When the state changes next, within eight days; null when it does not."
+          },
+          "next": {
+            "type": "string",
+            "enum": [
+              "",
+              "open",
+              "closed",
+              "break",
+              "holiday"
+            ],
+            "description": "The state from until on; empty when until is null."
           },
           "time_zone": {
             "type": "string",
@@ -85743,12 +85832,13 @@
           "breaks",
           "holidays",
           "holiday_sets",
+          "open_days",
           "override",
           "created_at",
           "updated_at",
           "state"
         ],
-        "description": "Office hours: weekly hours, breaks, holidays, public holiday sets and a state set by hand.",
+        "description": "Office hours: weekly hours, breaks, holidays, public holiday sets, open days and a state set by hand.",
         "properties": {
           "id": {
             "type": "string",
@@ -85797,6 +85887,14 @@
               "type": "string"
             },
             "description": "Ids of public holiday sets."
+          },
+          "open_days": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/ScheduleOpenDay"
+            },
+            "description": "Days with hours of their own; no two on one date."
           },
           "override": {
             "anyOf": [

@@ -192,6 +192,20 @@
       ],
       "id": "{schedule}",
       "name": "Contract hours",
+      "open_days": [
+       {
+        "date": "2027-12-18",
+        "end_date": "",
+        "hours": [
+         {
+          "end": "14:00",
+          "start": "09:00"
+         }
+        ],
+        "name": "Advent Saturday",
+        "yearly": true
+       }
+      ],
       "override": null,
       "state": {},
       "time_zone": "Europe/Berlin",

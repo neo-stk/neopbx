@@ -369,6 +369,7 @@ func TestTheStoreKeepsSchedulesAndAnswersTheEngine(t *testing.T) {
 		x := office()
 		x.DepartmentID, x.TimeZone, x.Code, x.DepartmentHours = dept, "Europe/Berlin", "1", true
 		x.HolidaySets = []string{"de-by", "de-by"}
+		x.OpenDays = []OpenDay{{Name: "Advent Sunday", Date: "2026-12-20", Hours: hoursOf("10:00", "14:00")}}
 		var id int64
 		if err := db.InTx(ctx, func(tx *store.Tx) error {
 			id, err = s.Create(ctx, tx, x)
@@ -386,6 +387,17 @@ func TestTheStoreKeepsSchedulesAndAnswersTheEngine(t *testing.T) {
 		state, err := s.HoursState(ctx, idText(id), now)
 		if err != nil || state != engine.HoursOpen {
 			t.Fatalf("engine: %s %v", state, err)
+		}
+		if state, err = s.HoursState(ctx, idText(id), at("2026-12-20 10:00")); err != nil || state != engine.HoursOpen {
+			t.Fatalf("engine on the open day: %s %v", state, err)
+		}
+		got.OpenDays[0].Hours[0].End = "12:00"
+		if err := db.InTx(ctx, func(tx *store.Tx) error { return s.Update(ctx, tx, got) }); err != nil {
+			t.Fatal(err)
+		}
+		s.Invalidate()
+		if state, _ = s.HoursState(ctx, idText(id), at("2026-12-20 12:00")); state != engine.HoursClosed {
+			t.Fatalf("engine after the open day changed: %s", state)
 		}
 		// A second schedule with the same code is refused; one that
 		// takes the department's hours takes them from the first.
