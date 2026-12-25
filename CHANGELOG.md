@@ -1,7 +1,8 @@
 ## [Unreleased]
 
-### Changed
-- _(none yet)_
+### Fixed
+- Removing the desktop app installed from the .msi also takes out the phone links and the start at sign-in of the
+  account that removes it, as with the .exe (#3121).
 
 ---
 
