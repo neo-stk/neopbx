@@ -54,6 +54,8 @@ type handlers struct {
 	s *vm.Service
 	// backups keeps the targets of the archive.
 	backups *backup.Service
+	// listened is who has an entry of a listen
+	listened routeutil.Listens
 }
 
 // Register adds the group's routes and gives the service what it needs of
@@ -835,7 +837,7 @@ func (h *handlers) member(r *http.Request, b vm.Box) bool {
 }
 
 // messageAudio streams a message's recording (16-bit WAV), with ranges so
-// a player can seek. The first request of a listen writes an audit entry.
+// a player can seek. A listen writes one audit entry, whatever it asks for.
 func (h *handlers) messageAudio(w http.ResponseWriter, r *http.Request) {
 	m, b, ok := h.message(w, r, reachListen)
 	if !ok {
@@ -856,7 +858,7 @@ func (h *handlers) messageAudio(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "open the recording", err)
 		return
 	}
-	if rg := r.Header.Get("Range"); r.Method == http.MethodGet && (rg == "" || strings.HasPrefix(rg, "bytes=0-")) {
+	if now := h.s.Now(); h.listened.Due(r, routeutil.IDText(m.ID), now) {
 		err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 			return audit(r, tx, "voicemail.message_listened", b, map[string]any{"message_id": routeutil.IDText(m.ID)})
 		})
@@ -864,6 +866,7 @@ func (h *handlers) messageAudio(w http.ResponseWriter, r *http.Request) {
 			routeutil.Internal(w, r, "audit", err)
 			return
 		}
+		h.listened.Written(r, routeutil.IDText(m.ID), now)
 	}
 	w.Header().Set("Content-Type", "audio/wav")
 	w.Header().Set("Content-Disposition", `inline; filename="voicemail-`+strconv.FormatInt(m.ID, 10)+`.wav"`)

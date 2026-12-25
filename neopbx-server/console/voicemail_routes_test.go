@@ -156,7 +156,10 @@ func TestVoicemailBoxesBelongToTheirPersonAndAdminsSeeTheirDepartments(t *testin
 		if items := m.do("GET", "/api/voicemail/boxes", nil).want(t, 200, "manager's list").items(); len(items) != 2 {
 			t.Errorf("the manager lists %d boxes", len(items))
 		}
-		m.do("GET", "/api/voicemail/messages/"+msg+"/audio", nil).want(t, 200, "manager listens")
+		m.headers["Range"] = "bytes=1-"
+		m.do("GET", "/api/voicemail/messages/"+msg+"/audio", nil).want(t, 206, "manager listens")
+		m.do("GET", "/api/voicemail/messages/"+msg+"/audio", nil).want(t, 206, "manager jumps")
+		delete(m.headers, "Range")
 		if got := m.do("DELETE", "/api/voicemail/messages/"+msg, nil); got.status != 403 {
 			t.Errorf("voicemail.view deleted a message: %d", got.status)
 		}

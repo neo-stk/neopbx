@@ -178,8 +178,8 @@ func TestRecordingsAreSeenByTheirPartiesAndTheirDepartment(t *testing.T) {
 			t.Fatalf("recording %v", got)
 		}
 
-		// Playing answers ranges; a play from the start and a download are
-		// audited.
+		// Playing answers ranges; a play and a download are audited, the
+		// ranges after the first as part of the same play.
 		ben.headers["Range"] = "bytes=44-143"
 		a := ben.do("GET", "/api/recordings/00000000000000c1/audio", nil)
 		delete(ben.headers, "Range")
@@ -189,6 +189,18 @@ func TestRecordingsAreSeenByTheirPartiesAndTheirDepartment(t *testing.T) {
 		file, _ := os.ReadFile(bensFile)
 		if !bytes.Equal(a.raw, file[44:144]) {
 			t.Error("the range holds other bytes")
+		}
+		plays := func() int {
+			return strings.Count(string(owner.do("GET", "/api/audit-log?action=recording.played", nil).want(t, 200, "audit").raw), `"recording.played"`)
+		}
+		if n := plays(); n != 1 {
+			t.Errorf("%d play entries of a first range", n)
+		}
+		ben.headers["Range"] = "bytes=100-"
+		ben.do("GET", "/api/recordings/00000000000000c1/audio", nil).want(t, 206, "another range")
+		delete(ben.headers, "Range")
+		if n := plays(); n != 1 {
+			t.Errorf("%d play entries after a second range", n)
 		}
 		ben.do("GET", "/api/recordings/00000000000000c1/audio", nil).want(t, 200, "play")
 		dl := ben.do("GET", "/api/recordings/00000000000000c1/download", nil).want(t, 200, "download")
@@ -213,8 +225,8 @@ func TestRecordingsAreSeenByTheirPartiesAndTheirDepartment(t *testing.T) {
 				t.Errorf("no audit entry %s", action)
 			}
 		}
-		if n := strings.Count(string(log.raw), `"recording.played"`); n != 1 {
-			t.Errorf("%d play entries; the range request must not count", n)
+		if n := plays(); n != 2 {
+			t.Errorf("%d play entries, want the ranges' and the play from the start", n)
 		}
 
 		// A live call that is not there.
