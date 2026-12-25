@@ -1,7 +1,7 @@
 ## [Unreleased]
 
-### Changed
-- _(none yet)_
+### Fixed
+- Windows Firewall no longer asks for permission in the middle of the desktop app's first call (#3111).
 
 ---
 

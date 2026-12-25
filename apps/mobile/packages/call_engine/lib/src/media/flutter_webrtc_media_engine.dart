@@ -135,6 +135,9 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
       'sdpSemantics': 'unified-plan',
       'rtcpMuxPolicy': 'require',
       'bundlePolicy': 'max-bundle',
+      // Asterisk's audio uses UDP. Listening on TCP ports would make Windows
+      // Firewall ask during a call. A TURN server is still reached over TCP.
+      'tcpCandidatePolicy': 'disabled',
     };
     final pc = await rtc.createPeerConnection(config);
     return FlutterWebRtcPeerConnection._(
