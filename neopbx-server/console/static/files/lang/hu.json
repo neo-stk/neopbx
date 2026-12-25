@@ -3470,6 +3470,7 @@
     "save": "Mentés",
     "shows": "Megjelenő szám",
     "shows_extension": "A mellék száma, különben a trönk főszáma",
+    "shows_hint": "Az átirányított hívás ehelyett a hívó számát mutatja, ahol ezt választották.",
     "shows_main": "A trönk főszáma",
     "skipped_cannot_hide": "nem próbáljuk: a szolgáltatója nem tudja elrejteni a számot",
     "skipped_disabled": "nem próbáljuk: a trönk ki van kapcsolva",

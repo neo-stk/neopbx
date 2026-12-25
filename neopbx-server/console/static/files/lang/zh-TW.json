@@ -3470,6 +3470,7 @@
     "save": "儲存",
     "shows": "顯示的號碼",
     "shows_extension": "分機的號碼，否則為中繼的主號碼",
+    "shows_hint": "如已選擇，轉接的來電會改為顯示來電者的號碼。",
     "shows_main": "中繼的主號碼",
     "skipped_cannot_hide": "不嘗試:其供應商無法隱藏號碼",
     "skipped_disabled": "不嘗試:中繼已關閉",

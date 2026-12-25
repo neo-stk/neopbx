@@ -3470,6 +3470,7 @@
     "save": "Lagre",
     "shows": "Vist nummer",
     "shows_extension": "Internnummerets nummer, ellers trunkens hovednummer",
+    "shows_hint": "Et viderekoblet anrop viser i stedet nummeret til den som ringer, der det er valgt.",
     "shows_main": "Trunkens hovednummer",
     "skipped_cannot_hide": "prøves ikke: leverandøren kan ikke skjule nummeret",
     "skipped_disabled": "prøves ikke: trunken er av",

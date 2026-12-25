@@ -3470,6 +3470,7 @@
     "save": "Tallenna",
     "shows": "Näytettävä numero",
     "shows_extension": "Alanumeron numero, muuten trunkin päänumero",
+    "shows_hint": "Siirretty puhelu näyttää sen sijaan soittajan numeron, jos niin on valittu.",
     "shows_main": "Trunkin päänumero",
     "skipped_cannot_hide": "ei kokeilla: sen palveluntarjoaja ei voi piilottaa numeroa",
     "skipped_disabled": "ei kokeilla: trunk on pois päältä",

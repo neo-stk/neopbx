@@ -3470,6 +3470,7 @@
     "save": "Save",
     "shows": "Number shown",
     "shows_extension": "The extension's number, else the trunk's main number",
+    "shows_hint": "A forwarded call shows the caller's number instead where that is chosen.",
     "shows_main": "The trunk's main number",
     "skipped_cannot_hide": "not tried: its provider cannot hide the number",
     "skipped_disabled": "not tried: the trunk is off",

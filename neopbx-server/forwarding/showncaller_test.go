@@ -159,3 +159,20 @@ func TestOnlyAForwardedOutsideCallShowsItsCaller(t *testing.T) {
 		}
 	}
 }
+
+// A caller from outside whom somebody transfers blindly to a person who
+// forwards is still the one the provider named, so the mobile shows them.
+func TestABlindTransferKeepsTheCallerShown(t *testing.T) {
+	h := newHarness(t, foreignLine)
+	fwd := h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{})
+	h.state("bob", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("external_number", itsMobile)) })
+	h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	h.a1.Answer()
+	h.settle()
+	h.a1.Transfer("202")
+	h.settle()
+	if d := fwd.Dials(); len(d) != 1 || d[0].Variables["CONNECTEDLINE(num)"] != shownCaller {
+		t.Errorf("calls that show a caller %+v, others %+v", d, h.carrier.Dials())
+	}
+}

@@ -3470,6 +3470,7 @@
     "save": "Guardar",
     "shows": "Número mostrado",
     "shows_extension": "El número de la extensión o, si no, el principal del trunk",
+    "shows_hint": "Una llamada desviada muestra en su lugar el número de quien llama, donde se haya elegido.",
     "shows_main": "El número principal del trunk",
     "skipped_cannot_hide": "no se prueba: su proveedor no puede ocultar el número",
     "skipped_disabled": "no se prueba: el trunk está apagado",

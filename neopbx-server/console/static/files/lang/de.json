@@ -3470,6 +3470,7 @@
     "save": "Speichern",
     "shows": "Angezeigte Rufnummer",
     "shows_extension": "Nummer der Nebenstelle, sonst Hauptnummer des Trunks",
+    "shows_hint": "Ein weitergeleiteter Anruf zeigt stattdessen die Nummer des Anrufers, wo das gewählt ist.",
     "shows_main": "Hauptnummer des Trunks",
     "skipped_cannot_hide": "nicht versucht: sein Anbieter kann die Rufnummer nicht unterdrücken",
     "skipped_disabled": "nicht versucht: der Trunk ist aus",

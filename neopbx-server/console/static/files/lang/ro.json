@@ -3470,6 +3470,7 @@
     "save": "Salvează",
     "shows": "Număr afișat",
     "shows_extension": "Numărul extensiei, altfel numărul principal al trunkului",
+    "shows_hint": "Un apel redirecționat arată în schimb numărul apelantului, acolo unde s-a ales asta.",
     "shows_main": "Numărul principal al trunkului",
     "skipped_cannot_hide": "nu se încearcă: furnizorul nu poate ascunde numărul",
     "skipped_disabled": "nu se încearcă: trunkul este oprit",

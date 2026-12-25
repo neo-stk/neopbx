@@ -3470,6 +3470,7 @@
     "save": "Enregistrer",
     "shows": "Numéro affiché",
     "shows_extension": "Le numéro du poste, sinon le numéro principal du trunk",
+    "shows_hint": "Un appel renvoyé montre à la place le numéro de l’appelant, là où c’est choisi.",
     "shows_main": "Le numéro principal du trunk",
     "skipped_cannot_hide": "non essayé : son opérateur ne peut pas masquer le numéro",
     "skipped_disabled": "non essayé : le trunk est désactivé",

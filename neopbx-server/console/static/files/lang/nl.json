@@ -3470,6 +3470,7 @@
     "save": "Opslaan",
     "shows": "Getoond nummer",
     "shows_extension": "Het nummer van het toestel, anders het hoofdnummer van de trunk",
+    "shows_hint": "Een doorgeschakeld gesprek toont in plaats daarvan het nummer van de beller, waar dat is gekozen.",
     "shows_main": "Het hoofdnummer van de trunk",
     "skipped_cannot_hide": "niet geprobeerd: de provider kan het nummer niet verbergen",
     "skipped_disabled": "niet geprobeerd: de trunk staat uit",

@@ -3470,6 +3470,7 @@
     "save": "Kaydet",
     "shows": "Gösterilen numara",
     "shows_extension": "Dahili hattın numarası, yoksa trunk'ın ana numarası",
+    "shows_hint": "Yönlendirilen çağrı, öyle seçilmişse bunun yerine arayanın numarasını gösterir.",
     "shows_main": "Trunk'ın ana numarası",
     "skipped_cannot_hide": "denenmez: sağlayıcısı numarayı gizleyemiyor",
     "skipped_disabled": "denenmez: trunk kapalı",

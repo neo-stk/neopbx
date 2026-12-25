@@ -3470,6 +3470,7 @@
     "save": "Uložit",
     "shows": "Zobrazené číslo",
     "shows_extension": "Číslo linky, jinak hlavní číslo trunku",
+    "shows_hint": "Přesměrovaný hovor místo toho ukáže číslo volajícího, pokud je to zvoleno.",
     "shows_main": "Hlavní číslo trunku",
     "skipped_cannot_hide": "nezkouší se: jeho poskytovatel neumí skrýt číslo",
     "skipped_disabled": "nezkouší se: trunk je vypnutý",

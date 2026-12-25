@@ -3470,6 +3470,7 @@
     "save": "저장",
     "shows": "표시할 번호",
     "shows_extension": "내선의 번호, 없으면 트렁크의 대표 번호",
+    "shows_hint": "전환된 통화는 그렇게 선택된 경우 대신 발신자 번호를 표시합니다.",
     "shows_main": "트렁크의 대표 번호",
     "skipped_cannot_hide": "시도 안 함: 제공자가 번호를 숨길 수 없음",
     "skipped_disabled": "시도 안 함: 트렁크가 꺼져 있음",

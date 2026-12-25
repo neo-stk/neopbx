@@ -3470,6 +3470,7 @@
     "save": "Salva",
     "shows": "Numero mostrato",
     "shows_extension": "Il numero dell'interno, altrimenti il principale del trunk",
+    "shows_hint": "Una chiamata deviata mostra invece il numero di chi chiama, dove è stato scelto.",
     "shows_main": "Il numero principale del trunk",
     "skipped_cannot_hide": "non provato: il suo operatore non può nascondere il numero",
     "skipped_disabled": "non provato: il trunk è spento",

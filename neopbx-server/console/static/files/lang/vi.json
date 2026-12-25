@@ -3470,6 +3470,7 @@
     "save": "Lưu",
     "shows": "Số hiển thị",
     "shows_extension": "Số của máy nhánh, nếu không thì số chính của trunk",
+    "shows_hint": "Cuộc gọi chuyển tiếp thay vào đó hiện số của người gọi, nếu đã chọn như vậy.",
     "shows_main": "Số chính của trunk",
     "skipped_cannot_hide": "không thử: nhà cung cấp không ẩn được số",
     "skipped_disabled": "không thử: trunk đang tắt",

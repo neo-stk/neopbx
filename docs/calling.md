@@ -252,6 +252,10 @@ things come together (#3188):
   number somebody dialled or a call flow set, a colleague's call and one that came over a bridge show our
   number as before.
 
+After a blind transfer the mobile shows the caller too: they are still on the line, and the provider named
+them. After an attended transfer our number goes out. An outbound rule that fixes the number its calls show
+(`shown`) gives way to the caller's number on a forwarded call.
+
 `engine.Call.ShowCaller` decides it in one place for every forward to an outside number: a person's call
 forwards, status rules and exceptions, the mobile that rings along, the one a queue rings, and a number or
 rule that points outside.

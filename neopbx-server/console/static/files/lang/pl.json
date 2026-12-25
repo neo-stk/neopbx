@@ -3470,6 +3470,7 @@
     "save": "Zapisz",
     "shows": "Wyświetlany numer",
     "shows_extension": "Numer telefonu wewnętrznego, a jeśli go brak, główny numer trunka",
+    "shows_hint": "Przekierowane połączenie pokazuje zamiast tego numer dzwoniącego, jeśli tak wybrano.",
     "shows_main": "Główny numer trunka",
     "skipped_cannot_hide": "pomijany: jego operator nie może ukryć numeru",
     "skipped_disabled": "pomijany: trunk jest wyłączony",

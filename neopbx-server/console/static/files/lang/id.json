@@ -3470,6 +3470,7 @@
     "save": "Simpan",
     "shows": "Nomor yang ditampilkan",
     "shows_extension": "Nomor ekstensi, atau nomor utama trunk",
+    "shows_hint": "Panggilan terusan menampilkan nomor penelepon sebagai gantinya, jika itu dipilih.",
     "shows_main": "Nomor utama trunk",
     "skipped_cannot_hide": "tidak dicoba: penyedianya tidak bisa menyembunyikan nomor",
     "skipped_disabled": "tidak dicoba: trunk mati",

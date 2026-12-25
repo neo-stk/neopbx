@@ -3470,6 +3470,7 @@
     "save": "Spara",
     "shows": "Visat nummer",
     "shows_extension": "Anknytningens nummer, annars trunkens huvudnummer",
+    "shows_hint": "Ett vidarekopplat samtal visar i stället den uppringandes nummer, där det är valt.",
     "shows_main": "Trunkens huvudnummer",
     "skipped_cannot_hide": "provas inte: leverantören kan inte dölja numret",
     "skipped_disabled": "provas inte: trunken är av",

@@ -3470,6 +3470,7 @@
     "save": "保存",
     "shows": "显示的号码",
     "shows_extension": "分机的号码，否则为中继的主号码",
+    "shows_hint": "如已选择，转移的来电会改为显示来电者的号码。",
     "shows_main": "中继的主号码",
     "skipped_cannot_hide": "不尝试:其供应商无法隐藏号码",
     "skipped_disabled": "不尝试:中继已关闭",

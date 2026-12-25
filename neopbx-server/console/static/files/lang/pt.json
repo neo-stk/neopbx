@@ -3470,6 +3470,7 @@
     "save": "Guardar",
     "shows": "Número mostrado",
     "shows_extension": "O número do ramal ou, se não houver, o principal do tronco",
+    "shows_hint": "Uma chamada reencaminhada mostra antes o número de quem liga, onde isso estiver escolhido.",
     "shows_main": "O número principal do tronco",
     "skipped_cannot_hide": "não tentado: o seu fornecedor não pode ocultar o número",
     "skipped_disabled": "não tentado: o trunk está desligado",
