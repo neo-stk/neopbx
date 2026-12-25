@@ -221,7 +221,7 @@ func TestThePreviewHasTheAdminPasswordLine(t *testing.T) {
 		m := c.Model(id)
 		mac := macFor(m.VendorID)
 		p := sampleProfile(id, mac, 1)
-		p.AdminPassword = "Abcdefgh1234567"
+		p.AdminPassword = strings.Repeat("Abc12", 3)
 		for _, spec := range drivers[m.VendorID].Files(m, mac) {
 			if spec.Kind != FileConfig {
 				continue
