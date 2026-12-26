@@ -158,9 +158,12 @@ class Enrolment(private val activity: ComponentActivity) {
     fun detach() {
         channel?.setMethodCallHandler(null)
         channel = null
+        // The engine lives on without the activity: whoever waits hears that nothing came, and a
+        // setup file still being read answers when it is done.
+        pendingQr?.success(null)
         pendingQr = null
+        pendingFile?.success(null)
         pendingFile = null
-        mainHandler.removeCallbacksAndMessages(null)
         ioExecutor.shutdown()
     }
 
