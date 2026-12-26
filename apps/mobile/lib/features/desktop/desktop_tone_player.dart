@@ -358,6 +358,10 @@ class DesktopTonePlayer implements CallTonePlayer {
     } else if (_wanted.keys.any((k) => _order.indexOf(k) < _order.indexOf('preview'))) {
       // A call's tone plays: no preview over it.
       return;
+    } else {
+      // One sound of Settings at a time: one that played out stays wanted until it is stopped
+      _wanted.remove('preview');
+      _wanted.remove('test');
     }
     _wanted[kind] = tone;
     // A tone played once starts again when asked again.
