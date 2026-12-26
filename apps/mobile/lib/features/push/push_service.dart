@@ -69,6 +69,7 @@ class PushService {
     required this._secrets,
     required this._apiFor,
     required this._recordSecretKey,
+    required this._deleteOwed,
     required this._alerts,
     PreferencesStore? preferences,
     this.ringPoll = const Duration(seconds: 4),
@@ -85,6 +86,9 @@ class PushService {
   final SecretStore _secrets;
   final PushApiResolver _apiFor;
   final SystemSecretKeyRecorder _recordSecretKey;
+
+  /// Whether a stored secret is of an ended sign-in and only waits for its delete.
+  final Future<bool> Function(String key) _deleteOwed;
   final PushAlertSink _alerts;
   final PreferencesStore _prefs;
   final DateTime Function() _clock;
@@ -414,7 +418,8 @@ class PushService {
     if (_states.containsKey(systemId)) return _states[systemId];
     final String? raw;
     try {
-      raw = await _secrets.read(stateKey(systemId));
+      final key = stateKey(systemId);
+      raw = await _deleteOwed(key) ? null : await _secrets.read(key);
     } on Object {
       // Read again the next time it is needed
       if (_signedIn.contains(systemId)) _unreadable.add(systemId);

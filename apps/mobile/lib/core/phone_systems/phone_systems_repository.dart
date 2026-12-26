@@ -468,6 +468,9 @@ class PhoneSystemsRepository {
   /// before or after one, never during it.
   final _secretDeletes = _Serial();
 
+  /// Whether the store still owes the delete of [key]: what it holds is of a sign-in that ended.
+  Future<bool> deleteOwed(String key) async => (await _readMap(pendingSecretsKey)).containsKey(key);
+
   /// A new sign-in is about to write [key]: a delete still owed for it was for the sign-in before.
   Future<void> keepSecret(String key) => _secretDeletes.run(() => _editSecrets((p) => p.remove(key) != null));
 
@@ -586,7 +589,7 @@ class PhoneSystemsRepository {
       try {
         await _secretDeletes.run(() async {
           // Kept by a new sign-in since ([keepSecret])
-          if (!(await _readMap(pendingSecretsKey)).containsKey(key)) return;
+          if (!await deleteOwed(key)) return;
           await _withDeadline(() => secrets.delete(key));
           await _editSecrets((p) => p.remove(key) != null);
         });
