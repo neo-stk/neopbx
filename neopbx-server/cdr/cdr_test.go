@@ -14,6 +14,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"log"
 	"math/big"
 	"net"
 	"os"
@@ -667,4 +668,41 @@ func TestFilesStayWhenItIsNotKnownThatTheyAreDue(t *testing.T) {
 			t.Errorf("once it can be read: %v", f.files())
 		}
 	})
+}
+
+// New settings say nothing about a target that fails: it stays failing
+// until it takes a record, or until nothing waits for it any more.
+func TestNewSettingsDoNotMakeADeadTargetWork(t *testing.T) {
+	db := storetest.Migrated(t)
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := on(ModeSocket, FormatCSV, "id")
+	set.Host, set.Port, set.TLS = "127.0.0.1", l.Addr().(*net.TCPAddr).Port, false
+	l.Close()
+	f := newFixture(t, db, set)
+	now := start.Add(time.Hour)
+	f.s.now = func() time.Time { return now }
+	f.calls(outgoing("c1", "+493023125123"))
+	f.step()
+
+	var out strings.Builder
+	prev := log.Writer()
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(prev) })
+	now = now.Add(failingFor)
+	set.Fields = []string{"id", "direction"}
+	f.save(set)
+	if st := f.step(); st.LastError != ErrConnect || !st.Failing(now) {
+		t.Errorf("status after new settings: %+v", st)
+	}
+	if strings.Contains(out.String(), "takes records again") {
+		t.Errorf("the log: %s", out.String())
+	}
+	set.DepartmentID = "3"
+	f.save(set)
+	if st := f.step(); st.Waiting != 0 || st.LastError != "" || st.FailingSince != nil {
+		t.Errorf("status once no call is for the target: %+v", st)
+	}
 }

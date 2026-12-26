@@ -162,7 +162,6 @@ func (s *Service) step(ctx context.Context) error {
 		// New settings are tried at once
 		s.closeSink()
 		s.outFor, s.wait, s.retryAt, s.expireAt = set, 0, time.Time{}, time.Time{}
-		s.note(nil)
 	}
 	if !s.now().Before(s.expireAt) {
 		// Also while the output is off or goes to a socket: the files of
@@ -173,6 +172,7 @@ func (s *Service) step(ctx context.Context) error {
 		}
 	}
 	if !set.Enabled {
+		s.forget()
 		return nil
 	}
 	if err := s.trim(ctx); err != nil {
@@ -195,6 +195,9 @@ func (s *Service) step(ctx context.Context) error {
 			return err
 		}
 		if n < batch {
+			// Nothing waits for the target, also when the settings now
+			// leave out the calls it refused
+			s.forget()
 			return nil
 		}
 	}
@@ -229,7 +232,7 @@ func (s *Service) note(e *targetError) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if e == nil {
-		if s.lastError != "" && s.outFor.Enabled {
+		if s.lastError != "" {
 			logging.Logf("cdr", "the call record output's target takes records again")
 		}
 		s.lastError, s.failingSince = "", time.Time{}
@@ -242,6 +245,13 @@ func (s *Service) note(e *targetError) {
 		logging.Logf("cdr", "WARN: the call record output's target takes no records, trying again: %v", e)
 	}
 	s.lastError = e.code
+}
+
+// forget drops why the target failed, when no call waits for it.
+func (s *Service) forget() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lastError, s.failingSince = "", time.Time{}
 }
 
 // trim drops the oldest calls beyond what may wait.
