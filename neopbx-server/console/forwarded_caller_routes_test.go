@@ -9,7 +9,7 @@ import (
 // What a forwarded call shows (#3188): the server's setting, the extension's
 // own choice and the line's switch. A line whose provider always allows other
 // numbers has the switch on from the start, one that sends its sign-in name
-// cannot have it, and an extension names the lines where its choice has no
+// cannot have it unless its provider reads the display name, and an extension names the lines where its choice has no
 // effect.
 func TestWhatAForwardedCallShowsIsSetInThreePlaces(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
@@ -83,6 +83,15 @@ func TestWhatAForwardedCallShowsIsSetInThreePlaces(t *testing.T) {
 		fixed := map[string]any{"mode": "address", "host": "192.0.2.10", "from_user": "fernhill"}
 		if a := owner.do("PATCH", "/api/trunks/"+id, map[string]any{"settings": fixed}); a.status != 400 || a.code() != "foreign_numbers_fixed_from" {
 			t.Errorf("a fixed From: %d %s", a.status, a.raw)
+		}
+		// easybell reads the number from the display name, so its lines with a
+		// fixed From can have it, and it stays off until somebody ordered it
+		for _, variant := range []string{"registration", "separate-auth"} {
+			easybell := line(variant, "easybell-sip-trunk", map[string]any{"variant": variant, "inputs": map[string]any{"login": "fernhill"}, "password": "a-sip-password", "main_number": "+493023125000"})
+			if easybell["foreign_numbers"] != false {
+				t.Errorf("a new easybell line has %v", easybell["foreign_numbers"])
+			}
+			owner.do("PATCH", "/api/trunks/"+easybell["id"].(string), map[string]any{"foreign_numbers": true}).want(t, 200, "switch on "+variant)
 		}
 	})
 }

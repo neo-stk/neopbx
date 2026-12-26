@@ -650,9 +650,11 @@ func renderTrunks(cfg Config) *confWriter {
 			renderSecondEndpoint(w, cfg, t)
 		}
 		if t.hasForeignEndpoint() {
-			renderOutEndpoint(w, cfg, t, t, ForeignEndpoint(t.ID, false), name, false)
+			out := t
+			out.FromUser = ""
+			renderOutEndpoint(w, cfg, out, out, ForeignEndpoint(t.ID, false), name, false)
 			if t.Second != nil {
-				renderOutEndpoint(w, cfg, t, t.atSecond(), ForeignEndpoint(t.ID, true), SecondEndpoint(t.ID), false)
+				renderOutEndpoint(w, cfg, out, out.atSecond(), ForeignEndpoint(t.ID, true), SecondEndpoint(t.ID), false)
 			}
 		}
 

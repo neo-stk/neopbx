@@ -242,6 +242,9 @@
         },
         "diversion": {
           "type": "boolean"
+        },
+        "display": {
+          "type": "boolean"
         }
       },
       "required": [],

@@ -722,10 +722,16 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	for k, v := range extra {
 		vars[k] = v
 	}
+	ppi := choice.CallerID
 	if foreign {
 		own := fmt.Sprintf("<sip:%s@%s>", choice.CallerID, trunk.Domain)
-		if trunk.NetworkHeader == "pai" {
-			vars["PJSIP_HEADER(add,P-Asserted-Identity)"] = own
+		if trunk.ForeignFrom != "" {
+			// The customer chose at the provider which of the three it reads
+			ppi, shown = from, asterisk.Party{Number: trunk.ForeignFrom, Name: from}
+			vars["CONNECTEDLINE(num)"], vars["CONNECTEDLINE(name)"] = shown.Number, shown.Name
+		}
+		if trunk.NetworkHeader == "pai" || trunk.ForeignFrom != "" {
+			vars["PJSIP_HEADER(add,P-Asserted-Identity)"] = fmt.Sprintf("<sip:%s@%s>", ppi, trunk.Domain)
 			endpoint = ForeignEndpointPrefix + strings.TrimPrefix(endpoint, TrunkEndpointPrefix)
 		}
 		if trunk.ForeignDiversion {
@@ -733,9 +739,9 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 		}
 	}
 	if routing != nil {
-		if trunk.NetworkHeader == "ppi" && choice.CallerID != "" && (!anonymous || hidesInPPI) {
+		if (trunk.NetworkHeader == "ppi" || foreign && trunk.ForeignFrom != "") && choice.CallerID != "" && (!anonymous || hidesInPPI) {
 			// On a hidden call the provider still has a number to bill.
-			vars["PJSIP_HEADER(add,P-Preferred-Identity)"] = fmt.Sprintf("<sip:%s@%s>", choice.CallerID, trunk.Domain)
+			vars["PJSIP_HEADER(add,P-Preferred-Identity)"] = fmt.Sprintf("<sip:%s@%s>", ppi, trunk.Domain)
 		}
 		if t, ok := routing.Trunks[choice.TrunkID]; ok && t.Bridge != nil {
 			// The other side shows the caller's name too, and learns the

@@ -247,7 +247,7 @@ things come together (#3188):
   in, so our number goes out. `GET /api/extensions/{id}` and `.../forwarding` name the
   lines without it as `lines_with_own_number` while the caller's number is chosen, there or on the server,
   and the forwarding page shows them. A line that sends its sign-in name as the user in From cannot have it
-  (`foreign_numbers_fixed_from`).
+  (`foreign_numbers_fixed_from`), unless its template says `display`.
 - The provider of the incoming call named the caller, with a subscriber's number
   (`numbering.SubscriberNumber`: no emergency, short, 116 or premium number). A caller who hides their number, a help line, a
   number somebody dialled or a call flow set, a colleague's call and one that came over a bridge show our
@@ -265,7 +265,15 @@ From then carries the caller's number, written as the line writes caller IDs, an
 the header the provider reads (P-Asserted-Identity or P-Preferred-Identity), with Diversion where the
 provider's template names it. Asterisk writes From and P-Asserted-Identity from one number, so a line with
 that header gets a second endpoint without `send_pai`, `fwd-<id>` (`fwd-<id>-2` for the second server), and
-the engine adds the header. The call log keeps the number shown as `caller_id_presented`. A line without a
+the engine adds the header.
+
+easybell takes only the line's own SIP user in From. The customer chooses in the customer portal where it
+reads the number shown: From's display name (the default there), P-Preferred-Identity or
+P-Asserted-Identity. On a line whose template says `foreign_numbers.display`, From therefore keeps the
+line's user (its `from_user`, else its user name) and the caller's number goes in all three. These calls
+take `fwd-<id>` too, without `from_user`, because Asterisk drops the display name with it.
+
+The call log keeps the number shown as `caller_id_presented`. A line without a
 number of its own to name there goes out as before.
 
 When the provider refuses the caller's number before anything rings, the same line is dialled once more

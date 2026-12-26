@@ -602,7 +602,7 @@ type TrunkServer struct {
 // hasForeignEndpoint reports whether calls that show a number of somebody
 // else need an endpoint of their own on the line.
 func (t Trunk) hasForeignEndpoint() bool {
-	return t.ForeignNumbers && t.SendPAI && t.FromUser == "" && !t.Bridge && t.Mode != TrunkPeer
+	return t.ForeignNumbers && (t.ForeignDisplay || t.SendPAI && t.FromUser == "") && !t.Bridge && t.Mode != TrunkPeer
 }
 
 // atSecond is the trunk as it reaches its second server.
@@ -629,7 +629,7 @@ const ForeignPrefix = "fwd-"
 // carries P-Asserted-Identity (or on its second server) when it shows its
 // caller's number (#3188): the same line without send_pai, because Asterisk
 // writes From and that header from one number. The engine adds the header with
-// the line's own number.
+// the line's own number. A line with ForeignDisplay has it too.
 func ForeignEndpoint(id string, second bool) string {
 	if second {
 		return ForeignPrefix + id + "-2"
@@ -709,6 +709,11 @@ type Trunk struct {
 	// ForeignNumbers: the provider lets a call show a number that is not the
 	// line's (#3188). It renders ForeignEndpoint where the line needs it.
 	ForeignNumbers bool
+	// ForeignDisplay: such a call names the line itself as the user in From
+	// and the number shown in the display name. ForeignEndpoint then has no
+	// from_user, with which Asterisk drops the display name; the engine sets
+	// both.
+	ForeignDisplay bool
 	// SendPPI marks a trunk whose provider reads the caller ID from a
 	// P-Preferred-Identity header: the engine adds it to its calls, and
 	// the failsafe to its emergency calls (P42a).

@@ -127,6 +127,10 @@ type ForeignNumbers struct {
 	Always bool `json:"always,omitempty"`
 	// Diversion: a forwarded call names the line's number in Diversion.
 	Diversion bool `json:"diversion,omitempty"`
+	// Display: the user in From is always the line's own, and the provider
+	// reads the number shown from From's display name, P-Preferred-Identity or
+	// P-Asserted-Identity, whichever the customer chose there.
+	Display bool `json:"display,omitempty"`
 }
 
 type Inbound struct {

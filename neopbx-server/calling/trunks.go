@@ -296,6 +296,7 @@ func TrunkConfig(t Trunk, password string, dids []string) (astconf.Trunk, provid
 	if err != nil {
 		return astconf.Trunk{}, providers.Profile{}, ErrTrunkInvalid
 	}
+	at.ForeignDisplay = profile.ForeignDisplay
 	if t.Inputs.RegistrationUser != "" {
 		// The line keeps its contact with 00, and how its called numbers
 		// are read with it
@@ -332,7 +333,7 @@ func checkTrunk(t Trunk, password string) error {
 	if err != nil {
 		return err
 	}
-	if t.ForeignNumbers && at.FromUser != "" {
+	if t.ForeignNumbers && at.FromUser != "" && !at.ForeignDisplay {
 		return ErrForeignNumbersFixedFrom
 	}
 	// Every transport is on here: whether the server offers TLS is the

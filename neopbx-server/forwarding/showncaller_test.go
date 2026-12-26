@@ -117,6 +117,34 @@ func TestWhatAForwardedCallShows(t *testing.T) {
 	}
 }
 
+// easybell takes only the line's own user in From and reads the number shown from
+// the display name, P-Preferred-Identity or P-Asserted-Identity, as the customer
+// chose there: the caller's number goes in all three (#3188).
+func TestAForwardedCallNamesTheLineInFromWhereItsProviderAsksForIt(t *testing.T) {
+	h := newHarness(t, func(r *engine.Routing) {
+		tr := r.Trunks["1"]
+		tr.ForeignNumbers, tr.NetworkHeader, tr.ForeignFrom, r.ForwardedCaller = true, "pai", "fernhill", true
+		r.Trunks["1"] = tr
+	})
+	fwd := h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{})
+	h.state("alice", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("external_number", itsMobile)) })
+	user, headers, foreign := shownOn(h, fwd, asterisk.Party{Number: "04066969123"})
+	if user != "fernhill" || !foreign {
+		t.Errorf("From names %q, on the endpoint for others' numbers %v", user, foreign)
+	}
+	if got := fwd.Dials()[0].Variables["CONNECTEDLINE(name)"]; got != shownCaller {
+		t.Errorf("the display name is %q", got)
+	}
+	for _, k := range []string{"P-Asserted-Identity", "P-Preferred-Identity"} {
+		if want := "<sip:" + shownCaller + "@carrier.example>"; headers[k] != want {
+			t.Errorf("%s %q, want %q", k, headers[k], want)
+		}
+	}
+	if rec := h.call("c1"); rec.CallerIDPresented != shownCaller {
+		t.Errorf("the call log has %q as shown", rec.CallerIDPresented)
+	}
+}
+
 // Every way a call reaches a mobile shows the caller: a call forward, an
 // exception, the mobile that rings along and the number that forwards to it.
 func TestEveryWayToAMobileShowsTheCaller(t *testing.T) {

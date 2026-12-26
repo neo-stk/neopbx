@@ -9,7 +9,8 @@ import (
 // A line whose provider takes other numbers has an endpoint without send_pai
 // for the calls that show them (#3188), one more for its second server, with the
 // line's own contacts and login. A line without the switch, without
-// P-Asserted-Identity or with a fixed user in From has none.
+// P-Asserted-Identity or with a fixed user in From has none, unless its provider
+// reads the number from the display name: Asterisk drops that with from_user.
 func TestForeignEndpoints(t *testing.T) {
 	line := func(change func(*Trunk)) []string {
 		cfg := sampleConfig()
@@ -32,7 +33,7 @@ func TestForeignEndpoints(t *testing.T) {
 				if !strings.HasPrefix(section, ForeignPrefix) {
 					continue
 				}
-				if strings.Contains(section, "send_pai") || !strings.Contains(section, "aors = trk-5") || !strings.Contains(section, "outbound_auth = trk-5\n") {
+				if strings.Contains(section, "send_pai") || strings.Contains(section, "from_user") || !strings.Contains(section, "aors = trk-5") || !strings.Contains(section, "outbound_auth = trk-5\n") {
 					t.Errorf("%s: %s", name, section)
 				}
 			}
@@ -49,6 +50,7 @@ func TestForeignEndpoints(t *testing.T) {
 		"off":                {func(tr *Trunk) { tr.ForeignNumbers = false }, nil},
 		"no identity":        {func(tr *Trunk) { tr.SendPAI = false }, nil},
 		"fixed user in From": {func(tr *Trunk) { tr.FromUser = "fernhill" }, nil},
+		"display name":       {func(tr *Trunk) { tr.FromUser, tr.ForeignDisplay = "fernhill", true }, []string{"fwd-5"}},
 	} {
 		if got := line(tc.change); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)

@@ -671,8 +671,11 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			HidesCallerID:  !at.CarriesCallerID(),
 			HideMode:       hideMode(profile),
 			HidesOnPrivacy: profile.HidesOnPrivacy,
-			ForeignNumbers: at.ForeignNumbers && at.FromUser == "", ForeignDiversion: profile.ForeignDiversion,
+			ForeignNumbers: at.ForeignNumbers && (at.FromUser == "" || at.ForeignDisplay), ForeignDiversion: profile.ForeignDiversion,
 			Second: at.Second != nil && at.Mode != astconf.TrunkPeer,
+		}
+		if at.ForeignDisplay {
+			et.ForeignFrom = orDefault(at.FromUser, at.Username)
 		}
 		for _, u := range []string{at.Username, at.AuthUsername, at.FromUser, at.ContactUser} {
 			if u != "" && !slices.Contains(et.AccountUsers, u) {

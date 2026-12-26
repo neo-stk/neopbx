@@ -312,11 +312,14 @@ func TestACallForwardByDialCodeSendsCallsOnUntilItIsOff(t *testing.T) {
 // A caller from outside whom Bob forwards to his mobile (#3188): on a line
 // whose provider allows it From carries the caller's number and
 // P-Asserted-Identity the line's own, and the call goes on with audio both
-// ways. On a line without it both carry ours, as before.
+// ways. On a line without it both carry ours, as before. Where the provider takes
+// only the line's user in From, the caller's number is in the display name.
 func TestAForwardedCallShowsItsCallerWhereTheLineAllowsIt(t *testing.T) {
 	t.Parallel()
-	for _, allowed := range []bool{true, false} {
-		t.Run(fmt.Sprintf("allowed %v", allowed), func(t *testing.T) {
+	const login = "fernhill"
+	for _, tc := range []struct{ allowed, display bool }{{true, false}, {false, false}, {true, true}} {
+		allowed := tc.allowed
+		t.Run(fmt.Sprintf("allowed %v, in the display name %v", allowed, tc.display), func(t *testing.T) {
 			t.Parallel()
 			src := forwarding.NewMemorySource()
 			setup := forwardingSetup(t, src)
@@ -327,6 +330,9 @@ func TestAForwardedCallShowsItsCallerWhereTheLineAllowsIt(t *testing.T) {
 				r.ForwardedCaller = true
 				for id, tr := range r.Trunks {
 					tr.ForeignNumbers = allowed
+					if tc.display {
+						tr.ForeignFrom = login
+					}
 					r.Trunks[id] = tr
 				}
 				return r
@@ -334,6 +340,9 @@ func TestAForwardedCallShowsItsCallerWhereTheLineAllowsIt(t *testing.T) {
 			setup.Configure = func(_ *calls.PBX, cfg *astconf.Config) error {
 				for i := range cfg.Trunks {
 					cfg.Trunks[i].ForeignNumbers = allowed
+					if tc.display {
+						cfg.Trunks[i].FromUser, cfg.Trunks[i].ForeignDisplay = login, true
+					}
 				}
 				return nil
 			}
@@ -361,7 +370,14 @@ func TestAForwardedCallShowsItsCallerWhereTheLineAllowsIt(t *testing.T) {
 			if allowed {
 				want = phones[0].Number
 			}
-			if !strings.Contains(sim.FromHeader, want) || !strings.Contains(sim.PAI, carriersim.AddressDID(1)) || strings.Contains(sim.PAI, phones[0].Number) {
+			if tc.display {
+				// The line's own user, and the caller in all three places the
+				// provider may read
+				name, uri, _ := strings.Cut(sim.FromHeader, "<")
+				if !strings.Contains(name, want) || !strings.HasPrefix(uri, "sip:"+login+"@") || !strings.Contains(sim.PAI, want) || !strings.Contains(sim.PPI, want) {
+					t.Errorf("From %q, P-Asserted-Identity %q, P-Preferred-Identity %q; want %s beside %s", sim.FromHeader, sim.PAI, sim.PPI, want, login)
+				}
+			} else if !strings.Contains(sim.FromHeader, want) || !strings.Contains(sim.PAI, carriersim.AddressDID(1)) || strings.Contains(sim.PAI, phones[0].Number) {
 				t.Errorf("From %q, P-Asserted-Identity %q; want %s and ours", sim.FromHeader, sim.PAI, want)
 			}
 			must(t, out.Hangup(ctx))
