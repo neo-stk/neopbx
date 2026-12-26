@@ -705,7 +705,7 @@ class CallEngine {
         call.putAside = false;
         call.localHold = false;
         call.state = previousState;
-        await _withdrawOffer(pc);
+        await _withdrawOffer(call, pc);
         await pc.setRemoteAudioEnabled(enabled: true);
         if (_micTrack != null) {
           await pc.attachLocalTrack(_micTrack);
@@ -733,7 +733,14 @@ class CallEngine {
   }
 
   /// Both sides hear each other again as before a hold the server never took.
-  static Future<void> _withdrawOffer(CallPeerConnection pc) async {
+  /// An offer of a reconnect stays: its answer brings that.
+  static Future<void> _withdrawOffer(
+    _ManagedCall call,
+    CallPeerConnection pc,
+  ) async {
+    if (call.recoveryInFlight) {
+      return;
+    }
     try {
       await pc.withdrawOffer();
     } on Object {
@@ -836,7 +843,7 @@ class CallEngine {
     _activeCallId = call.id;
     await pc.attachLocalTrack(mic);
     if (!call.holdTaken) {
-      await _withdrawOffer(pc);
+      await _withdrawOffer(call, pc);
     }
     await pc.setRemoteAudioEnabled(enabled: true);
     _emit();
@@ -891,7 +898,7 @@ class CallEngine {
       _turnedTo = call;
       _activeCallId = call.id;
       await pc.attachLocalTrack(_micTrack);
-      await _withdrawOffer(pc);
+      await _withdrawOffer(call, pc);
       await pc.setRemoteAudioEnabled(enabled: true);
     }
   }

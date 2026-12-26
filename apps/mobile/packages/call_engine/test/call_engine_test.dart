@@ -2724,6 +2724,27 @@ void main() {
       });
     });
 
+    test('a resume during a reconnect leaves the offer of the reconnect alone',
+        () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) =
+            talkingAndRinging(async, [488, 488]);
+        answer(h, second, async);
+        async.elapse(const Duration(seconds: 3));
+        expectAside(h, first, media);
+        h.server.reInviteDelay = const Duration(milliseconds: 500);
+        h.server.activeSocket!.closeFromServer(1006, 'dropped');
+        async.elapse(const Duration(milliseconds: 1200));
+        expect(media.reInviteOffers.last.iceRestart, isTrue);
+        unawaited(h.engine.resume(first));
+        async.flushMicrotasks();
+        expect(media.withdrawn, 0);
+        async.elapse(const Duration(seconds: 30));
+        expectTalking(h, first, media);
+        done(h, async);
+      });
+    });
+
     test('a refused hold of the button leaves the call heard on both sides',
         () {
       fakeAsync((async) {

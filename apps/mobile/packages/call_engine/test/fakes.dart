@@ -1354,9 +1354,13 @@ class FakePeerConnection implements CallPeerConnection {
         _ => false,
       };
 
+  /// Offers taken back before the far side answered them.
+  int withdrawn = 0;
+
   @override
   Future<void> withdrawOffer() async {
     if (signalingState == 'have-local-offer') {
+      withdrawn++;
       signalingState = 'stable';
     }
   }
