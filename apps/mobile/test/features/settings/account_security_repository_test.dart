@@ -6,6 +6,7 @@ import 'dart:ui' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/api/app_session.dart';
 import 'package:neopbx/core/api/cookie_jar.dart';
 import 'package:neopbx/core/api/http_api_caller.dart';
@@ -181,6 +182,10 @@ class _LocalSecurityServer {
           _reply(req, 409, {'success': false, 'code': 'no_extension', 'error': 'No extension.'});
           continue;
         }
+        if (myDevicesStatus == 500) {
+          _reply(req, 500, {'success': false, 'code': 'internal', 'error': 'Something went wrong.'});
+          continue;
+        }
         if (myDevicesStatus != 200) {
           _reply(req, myDevicesStatus, {'success': false, 'code': 'permission_denied', 'error': 'No access.'});
           continue;
@@ -330,6 +335,19 @@ void main() {
     expect(snapshot.sessions, hasLength(2));
     expect(snapshot.devices, isEmpty);
     expect(snapshot.devicesPermissionDenied, isTrue);
+  });
+
+  test('a device list the server could not give is an error, not an empty list', () async {
+    final server = await _LocalSecurityServer.start();
+    addTearDown(server.close);
+    server.myDevicesStatus = 500;
+    final conn = server.connection();
+    final repo = ServerAccountSecurityRepository(
+      getActiveConnection: () async => conn,
+      getConnectionForSystem: (_) async => conn,
+    );
+
+    await expectLater(repo.loadSessionsAndDevices(), throwsA(isA<ApiException>()));
   });
 
   test('returns empty devices when GET /api/me/devices reports no_extension (409)', () async {
