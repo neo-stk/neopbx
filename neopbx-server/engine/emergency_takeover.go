@@ -185,11 +185,19 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		choice = TrunkChoice{TrunkID: line, Number: number, E164: number, Emergency: true}
 	}
 	choice.Second = second
-	if hop != nil && e.legWithLocation(hop) {
+	// The place says what its hop carried also when Asterisk cannot
+	carried := s.Dial != nil && s.Dial.Location && !fresh
+	switch {
+	case hop != nil && (carried || e.legWithLocation(hop)):
 		// Refused with its location, it goes out again without it
-		choice.Location = c.locationOn(line, o.forDevice)
-	} else if hop != nil {
+		choice.Location = locationSent
+	case hop != nil:
 		choice.noLocation = true
+	case carried && inRoute && (snapHop == nil || snapHop.Ringing.IsZero()):
+		// Its leg went while no engine ran and nothing rang: maybe for the
+		// location
+		plain := choice
+		o.plain, o.ends = &plain, s.Dial.Ends
 	}
 	if inRoute && (other == "first" || other == "second" && e.hasSecond(line)) {
 		next := choice
@@ -258,6 +266,10 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	}
 	return true
 }
+
+// locationSent stands for the location of a leg a takeover found: only that it
+// carries one counts, and the call is never dialled with this.
+const locationSent = "sent"
 
 // hopsAgain are a snapshot's hops left at the ring time as choices of the
 // route built again; a line no longer in the route is dropped.

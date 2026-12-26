@@ -1275,7 +1275,13 @@ func (c *Call) Hangup(l *Leg, cause asterisk.Cause, result LegResult) {
 	err := c.Do("hang up", func(ctx context.Context, p asterisk.Port) error {
 		return p.Hangup(ctx, l.Channel, cause)
 	})
+	c.hungUp(l, cause, err)
+}
+
+// hungUp takes Asterisk's answer to the hang-up of a leg.
+func (c *Call) hungUp(l *Leg, cause asterisk.Cause, err error) {
 	switch {
+	case l.Gone:
 	case err == nil:
 		if l.Cause == 0 {
 			l.Cause = cause

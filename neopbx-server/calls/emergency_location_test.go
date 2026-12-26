@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
@@ -20,16 +21,17 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
 
-// locationProviderPerl is a provider on a TCP port that takes every call, but
-// for the ones with a location: it answers the first after seven seconds
-// without a word before, says after six that it tries the second, and works on
-// the third for eight seconds, which it says at once, refuses the fourth with
-// 403, and says only that it tries the fifth. A call with a location has the first tone, one without the second. It
+// locationProviderPerl is a provider on a TCP port that takes every call. What it
+// does with the ones with a location its first argument says, a digit for each:
+// 1 answers after seven seconds without a word before, 2 says after six that it
+// tries, 3 works on the call for eight seconds, which it says at once, 4 refuses
+// it with 403, 5 says only that it tries, and 6 says nothing at all. A call with
+// a location has the first tone, one without the second. It
 // writes what comes in to /tmp/location.log: the seconds, the call's number, with
 // or without its location, and the request.
 const locationProviderPerl = `use strict; use IO::Socket::INET; use IO::Select;
 sub now { open(my $f, "<", "/proc/uptime") or die; return (split / /, <$f>)[0]; }
-my ($ip, $port, @tones) = @ARGV; @tones = map { pack("H*", $_) } @tones;
+my ($order, $ip, $port, @tones) = @ARGV; @tones = map { pack("H*", $_) } @tones;
 my $l = IO::Socket::INET->new(LocalAddr=>$ip, LocalPort=>$port, Listen=>5, ReuseAddr=>1, Proto=>"tcp") or die "listen $!";
 open(my $log, ">", "/tmp/location.log") or die; $log->autoflush(1);
 my ($n, $located, $start, $s, %buf, %d, @later) = (0, 0, now(), IO::Select->new($l));
@@ -46,11 +48,12 @@ sub took { my ($sock, $m) = @_; my ($id) = $m =~ /^Call-ID:\s*([^\r\n]+)/mi; my 
     $d = $d{$id} = { sock => $sock, id => $id, n => ++$n, loc => $loc, invite => $m, open => 1 }; note($d, "INVITE");
     ($d->{host}) = $m =~ /^c=IN IP4 (\S+)/m; ($d->{media}) = $m =~ /^m=audio (\d+)/m;
     if (!$loc) { answer($d, $m, "100 Trying"); take($d); return; }
-    $located++;
-    if ($located == 1) { push @later, [now() + 7, sub { take($d) }]; }
-    elsif ($located == 2) { push @later, [now() + 6, sub { note($d, "tries"); answer($d, $m, "100 Trying"); }]; }
-    elsif ($located == 4) { answer($d, $m, "403 Forbidden"); }
-    elsif ($located == 5) { answer($d, $m, "100 Trying"); }
+    my $does = substr($order, $located++, 1);
+    if ($does == 1) { push @later, [now() + 7, sub { take($d) }]; }
+    elsif ($does == 2) { push @later, [now() + 6, sub { note($d, "tries"); answer($d, $m, "100 Trying"); }]; }
+    elsif ($does == 4) { answer($d, $m, "403 Forbidden"); }
+    elsif ($does == 5) { answer($d, $m, "100 Trying"); }
+    elsif ($does == 6) { }
     else { answer($d, $m, "100 Trying"); push @later, [now() + 8, sub { take($d) }]; }
     return; }
   return if !$d; note($d, $what);
@@ -79,15 +82,11 @@ func aLawSecond(hz float64) string {
 	return hex.EncodeToString(b)
 }
 
-// An emergency call with the caller's location over a line that sends nothing
-// back goes out again without it after four seconds, over the same line, and
-// the first is given up: when its answer comes after all it ends at once, and
-// the caller keeps the one call that has sound. Asterisk may cancel a call only
-// once the provider said something, so it does with its first word. A provider
-// that says it works on the call keeps it, also for longer, and one that refuses
-// it gets it without the location (#2696).
-func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
-	t.Parallel()
+// locationProvider starts the phone system with a line that sends locations to
+// locationProviderPerl. what is the provider's log of one call, without the times,
+// and waitFor waits until it is as wanted.
+func locationProvider(t *testing.T, order string, change func(*engine.Config)) (pbx *calls.PBX, ctx context.Context, what func(call int) []string, waitFor func(call int, want ...string)) {
+	t.Helper()
 	const port = 5070
 	office := onsite.Location{HouseNumber: "350", Street: "Fifth Avenue", City: "New York", State: "NY", PostalCode: "10118", Country: "US", Floor: "3"}
 	setup := outsideSetup(func(r *engine.Routing) {
@@ -106,20 +105,23 @@ func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
 	}
 	setup.Engine = func(_ *calls.PBX, cfg *engine.Config) {
 		cfg.EmergencyLocation = func(string) string { return office.CivicAddress() }
+		if change != nil {
+			change(cfg)
+		}
 	}
-	pbx := calls.Start(t, setup)
+	pbx = calls.Start(t, setup)
 	pbx.WaitRegistered()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	located, plain := phonefarm.Tones[0], phonefarm.Tones[1]
+	var cancel context.CancelFunc
+	ctx, cancel = context.WithTimeout(context.Background(), 2*time.Minute)
+	t.Cleanup(cancel)
 	provider := pbx.Carrier.Asterisk()
 	done := make(chan string, 1)
 	go func() {
-		out, errOut, err := provider.Exec(ctx, "perl", "-e", locationProviderPerl, pbx.Carrier.IP(), fmt.Sprint(port), aLawSecond(located), aLawSecond(plain))
+		out, errOut, err := provider.Exec(ctx, "perl", "-e", locationProviderPerl, order, pbx.Carrier.IP(), fmt.Sprint(port),
+			aLawSecond(phonefarm.Tones[0]), aLawSecond(phonefarm.Tones[1]))
 		done <- fmt.Sprint(out, errOut, err)
 	}()
-	// what is the provider's log of one call, without the times
-	what := func(call int) []string {
+	what = func(call int) []string {
 		text, err := provider.ReadFile(ctx, "/tmp/location.log")
 		must(t, err)
 		var out []string
@@ -133,7 +135,7 @@ func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
 		}
 		return out
 	}
-	waitFor := func(call int, want ...string) {
+	waitFor = func(call int, want ...string) {
 		t.Helper()
 		var got []string
 		for end := time.Now().Add(6 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
@@ -156,6 +158,20 @@ func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
 			}
 		}
 	}
+	return pbx, ctx, what, waitFor
+}
+
+// An emergency call with the caller's location over a line that sends nothing
+// back goes out again without it after four seconds, over the same line, and
+// the first is given up: when its answer comes after all it ends at once, and
+// the caller keeps the one call that has sound. Asterisk may cancel a call only
+// once the provider said something, so it does with its first word. A provider
+// that says it works on the call keeps it, also for longer, and one that refuses
+// it gets it without the location (#2696).
+func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
+	t.Parallel()
+	pbx, ctx, what, waitFor := locationProvider(t, "12345", nil)
+	located, plain := phonefarm.Tones[0], phonefarm.Tones[1]
 
 	// The provider answers the call it was silent on after all
 	start := time.Now()
@@ -228,6 +244,91 @@ func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
 		}
 	}
 	pbx.AssertIdle(ctx)
+}
+
+// standsAfterAsked freezes Asterisk as soon as it said that nothing came back from
+// a line, for the next time in stands.
+type standsAfterAsked struct {
+	asterisk.Port
+	t      *testing.T
+	pbx    func() *calls.PBX
+	stands chan time.Duration
+}
+
+func (p standsAfterAsked) Variable(ctx context.Context, id asterisk.ChannelID, name string) (string, error) {
+	v, err := p.Port.Variable(ctx, id, name)
+	if name != "HANGUPCAUSE_KEYS()" || err != nil || v != "" {
+		return v, err
+	}
+	select {
+	case stands := <-p.stands:
+		docker, box := p.pbx().Sandbox.Docker, p.pbx().Asterisk.ID
+		if err := docker.PauseContainer(context.Background(), box); err != nil {
+			p.t.Error(err)
+		}
+		time.AfterFunc(stands, func() {
+			if err := docker.UnpauseContainer(context.Background(), box); err != nil {
+				p.t.Error(err)
+			}
+		})
+	default:
+	}
+	return v, err
+}
+
+// Asterisk says after four seconds that nothing came back from the line, and then
+// stands still for longer than the server waits for its answers. A provider that
+// answers meanwhile has the caller once Asterisk goes on, with the location and in
+// the one call it got: the line is not hung up because Asterisk did not say
+// whether it is up. One that stays silent gets the call without the location then,
+// once.
+func TestAsteriskStandsStillAsASilentLineIsAskedAboutTheLocation(t *testing.T) {
+	t.Parallel()
+	var pbx *calls.PBX
+	stands := make(chan time.Duration, 1)
+	pbx, ctx, what, waitFor := locationProvider(t, "16", func(cfg *engine.Config) {
+		cfg.CommandTimeout = 1500 * time.Millisecond
+		cfg.Asterisk = standsAfterAsked{cfg.Asterisk, t, func() *calls.PBX { return pbx }, stands}
+	})
+	dial := func(d time.Duration) (*phonefarm.Call, time.Duration) {
+		t.Helper()
+		stands <- d
+		start := time.Now()
+		out, err := pbx.Phone("a1").Dial(ctx, "112")
+		must(t, err)
+		must(t, out.WaitAnswered(ctx))
+		if len(stands) != 0 {
+			t.Error("Asterisk did not stand still")
+		}
+		return out, time.Since(start)
+	}
+
+	out, took := dial(4500 * time.Millisecond)
+	must(t, out.HearsOnly(ctx, phonefarm.Tones[0]))
+	waitFor(1, "with INVITE", "with answers", "with ACK")
+	time.Sleep(3 * time.Second)
+	must(t, out.HearsOnly(ctx, phonefarm.Tones[0]))
+	if got := what(2); len(got) > 0 || took > 10*time.Second {
+		t.Errorf("answered after %s; a second call: %q", took, got)
+	}
+	must(t, out.Hangup(ctx))
+	waitFor(1, "with INVITE", "with answers", "with ACK", "with BYE")
+
+	out, took = dial(2500 * time.Millisecond)
+	must(t, out.HearsOnly(ctx, phonefarm.Tones[1]))
+	waitFor(2, "with INVITE")
+	waitFor(3, "without INVITE", "without answers", "without ACK")
+	if got := what(4); len(got) > 0 || took > 10*time.Second {
+		t.Errorf("answered after %s; one more call: %q", took, got)
+	}
+	must(t, out.Hangup(ctx))
+	for _, id := range []string{"c1", "c2"} {
+		rec, err := pbx.WaitEnded(ctx, id)
+		must(t, err)
+		if !rec.Emergency || rec.TrunkID != calls.TrunkAddress || rec.Outcome != engine.OutcomeAnswered {
+			t.Errorf("%s: emergency %v, line %q, %s", id, rec.Emergency, rec.TrunkID, rec.Outcome)
+		}
+	}
 }
 
 // Turning the setting on for a line reaches an Asterisk that runs: the modules

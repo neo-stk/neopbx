@@ -65,8 +65,9 @@ type OutboundDial struct {
 	pass    int
 	limited bool
 	// asked is the leg with the location whose provider is asked for a sign of
-	// life (hearLine).
-	asked *Leg
+	// life (hearLine), and dropped the one whose hang-up is out because none came
+	// (dropSilent). stood is the one Asterisk last said nothing about.
+	asked, dropped, stood *Leg
 	// silent are the hops whose dial Asterisk did not answer. Once no other hop
 	// is left they are dialled once more when it answers, until silentUntil (#3015).
 	silent      []TrunkChoice
@@ -198,40 +199,92 @@ const locationSilence = 4 * time.Second
 
 const locationTimer = "location"
 
+// readsOn is how long an Asterisk that stood still gets to read what the
+// provider sent meanwhile, before it counts that nothing came.
+const readsOn = 250 * time.Millisecond
+
 // hearLine asks Asterisk beside the loop whether the provider answered
 // anything at all to the ringing leg with the location, and has the call go
-// out without it if not. While Asterisk cannot say, it asks again.
+// out without it if not. While Asterisk cannot say, or not whether the line is
+// up, it asks again: a line that may have answered is not hung up.
 func (o *OutboundDial) hearLine(c *Call) {
 	leg := o.leg
-	if leg == nil || leg.Gone || o.choice.Location == "" || leg.State == LegUp || leg.State == LegRinging || o.asked != nil {
+	silent := func() bool {
+		return !c.ended && c.app == Application(o) && o.leg == leg && leg != nil && !leg.Gone && o.dropped != leg &&
+			leg.State != LegUp && leg.State != LegRinging
+	}
+	if !silent() || o.choice.Location == "" || o.asked == leg {
 		return
 	}
 	o.asked = leg
-	var heard string
-	c.e.beside(func(ctx context.Context, p asterisk.Port) (err error) {
-		heard, err = p.Variable(ctx, leg.Channel, "HANGUPCAUSE_KEYS()")
-		return err
-	}, func(err error) {
-		o.asked = nil
-		if c.ended || c.app != Application(o) || o.leg != leg || leg.Gone || leg.State == LegUp || leg.State == LegRinging {
-			return
+	said, stood := false, o.stood == leg
+	ask := func(ctx context.Context, p asterisk.Port) error {
+		heard, err := p.Variable(ctx, leg.Channel, "HANGUPCAUSE_KEYS()")
+		if said = heard != ""; err != nil || said {
+			return err
 		}
-		switch {
-		case err != nil:
-			c.After(locationTimer, time.Second)
-		case heard == "" && !c.e.channelUp(leg.Channel):
-			c.Logger().Warn("an emergency call goes out again without its location: nothing came back from the line", "trunk", leg.Trunk)
-			plain := o.choice
-			o.plain = &plain
-			c.Hangup(leg, asterisk.CauseNormal, LegNoAnswer)
-			c.traceLineEnd(leg)
-			c.dirty = true
-			if len(o.lineLegs()) == 0 {
-				o.leg = nil
-				o.tryNext(c)
+		ch, err := p.Channel(ctx, leg.Channel)
+		said = ch.State == asterisk.StateUp
+		return err
+	}
+	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
+		began := time.Now()
+		if err := ask(ctx, p); err != nil || said || !stood && time.Since(began) <= readsOn {
+			return err
+		}
+		select {
+		case <-time.After(readsOn):
+			return ask(ctx, p)
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}, func(err error) {
+		// An answer whose event is here connects, whatever was told
+		c.e.handleWaiting()
+		if o.asked == leg {
+			o.asked, o.stood = nil, nil
+			if err != nil {
+				o.stood = leg
 			}
 		}
-		if c.dirty {
+		switch {
+		case !silent():
+		case err != nil:
+			c.After(locationTimer, time.Second)
+		case !said:
+			o.dropSilent(c, leg)
+		}
+		if !c.ended && c.dirty {
+			c.save()
+		}
+	})
+}
+
+// dropSilent hangs up a line that said nothing to the call with the location,
+// beside the loop, and has the call go out without it once the line is gone.
+// What the line does meanwhile counts after Asterisk's answer: one that could
+// not be hung up is connected when it answered, else it is asked about again.
+func (o *OutboundDial) dropSilent(c *Call, leg *Leg) {
+	c.Logger().Warn("an emergency call goes out again without its location: nothing came back from the line", "trunk", leg.Trunk)
+	o.dropped = leg
+	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
+		return p.Hangup(ctx, leg.Channel, asterisk.CauseNormal)
+	}, func(err error) {
+		if err == nil && leg.Result == "" {
+			leg.Result = LegNoAnswer
+		}
+		c.hungUp(leg, asterisk.CauseNormal, err)
+		if !c.ended && c.app == Application(o) && o.leg == leg && o.dropped == leg {
+			if !leg.Gone {
+				o.dropped = nil
+				if leg.State != LegUp {
+					o.stood = leg
+					c.After(locationTimer, time.Second)
+				}
+			}
+			o.Event(c, leg, nil)
+		}
+		if !c.ended && c.dirty {
 			c.save()
 		}
 	})
@@ -289,6 +342,8 @@ func (o *OutboundDial) tryNext(c *Call) {
 			choice, o.plain = *o.plain, nil
 			choice.Location, choice.noLocation = "", true
 			if rest = o.ends.Sub(c.e.now()); rest <= 0 {
+				// Told only after its time: the call comes back to it
+				o.comesBack(choice)
 				continue
 			}
 		} else if o.second != nil {
@@ -516,7 +571,7 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 			// without it
 			left.Location, left.noLocation = "", true
 		}
-		o.left = append(o.left, left)
+		o.comesBack(left)
 	}
 	for _, l := range o.lineLegs() {
 		c.Hangup(l, asterisk.CauseNoAnswer, LegNoAnswer)
@@ -535,6 +590,21 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 	o.tryNext(c)
 }
 
+// comesBack keeps a hop to go back to, once.
+func (o *OutboundDial) comesBack(ch TrunkChoice) {
+	if !slices.ContainsFunc(o.left, func(l TrunkChoice) bool { return l.TrunkID == ch.TrunkID && l.Second == ch.Second }) {
+		o.left = append(o.left, ch)
+	}
+}
+
+// swallowed reports whether the line took the call with the location and nothing
+// rang. Its time over, the call comes back to it without the location, also when
+// it is the only line.
+func (o *OutboundDial) swallowed() bool {
+	legs := o.lineLegs()
+	return o.choice.Location != "" && len(legs) > 0 && !slices.ContainsFunc(legs, func(l *Leg) bool { return !l.RingingAt.IsZero() || l.progress })
+}
+
 // channelUp reports whether Asterisk has a channel up; false when it
 // cannot say.
 func (e *Engine) channelUp(id asterisk.ChannelID) bool {
@@ -549,7 +619,7 @@ func (e *Engine) channelUp(id asterisk.ChannelID) bool {
 // of Asterisk, as everywhere (the caller's channel gives it back).
 func (o *OutboundDial) place(c *Call) *adoptDial {
 	p := &adoptDial{EmergencyDial: true, Reached: slices.Clone(o.reached), Second: o.choice.Second, Ends: o.ends,
-		Extension: o.forExtension, Device: o.forDevice}
+		Location: o.leg != nil && o.choice.Location != "", Extension: o.forExtension, Device: o.forDevice}
 	if !c.helpLine {
 		p.Number = o.d.Number
 	}
@@ -582,6 +652,15 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	}
 	if leg == nil {
 		return
+	}
+	if leg == o.dropped && leg == o.leg {
+		// Asterisk was asked to hang it up: its answer decides, unless nothing
+		// is left to hang up
+		if !leg.Gone {
+			return
+		}
+		plain := o.choice
+		o.plain, o.dropped = &plain, nil
 	}
 	if leg != o.leg {
 		// Another live line leg a takeover found (#2358): its answer
@@ -701,7 +780,7 @@ func (c *Call) sendTones(leg *Leg, tones string) {
 func (o *OutboundDial) Timer(c *Call, name string) {
 	switch name {
 	case "outbound":
-		if o.emergency && o.limited {
+		if o.emergency && (o.limited || o.swallowed()) {
 			o.leaveRinging(c)
 			return
 		}

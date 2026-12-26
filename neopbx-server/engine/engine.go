@@ -601,6 +601,23 @@ func (e *Engine) drain() int {
 	}
 }
 
+// handleWaiting handles the events that are here already, before what comes from
+// a request beside the loop counts.
+func (e *Engine) handleWaiting() {
+	for {
+		select {
+		case ev, ok := <-e.port.Events():
+			if !ok {
+				return
+			}
+			e.handle(ev)
+			e.stepDone()
+		default:
+			return
+		}
+	}
+}
+
 // Calls returns the live calls, oldest first. Ended calls are not in it.
 func (e *Engine) Calls(ctx context.Context) ([]CallSnapshot, error) {
 	out := make(chan []CallSnapshot, 1)

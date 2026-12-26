@@ -732,16 +732,20 @@ The place never costs the call its way out:
 - a line that refuses the call with the place gets it again at once without it, whatever it answered:
   403, 404 or 603 may mean only the place. So does one that fails on it (4xx, 5xx, 6xx), and one for
   which Asterisk has no such endpoint;
-- so does a line from which nothing comes back within four seconds, not even 100 Trying;
+- so does a line from which nothing comes back within four seconds, not even 100 Trying. While Asterisk
+  does not say whether anything came or whether the line is up, the server asks again and hangs nothing
+  up;
 - busy (486, 600), and a line that rang and got no answer, go to the next line, as always;
 - both attempts share the line's one ring time, so the next line is reached no later than without a
-  place.
+  place;
+- a restart of the server changes none of this: the call's place in the snapshot says that its line
+  carries the location.
 
 Two things remain, so try the setting together with the provider before you rely on it:
 
 - A line that says 100 Trying and then nothing more keeps the call for its whole ring time, as it does
   without a place. Only then the call goes to the next line. When the route comes back to the first
-  line, the call goes there without the place.
+  line, the call goes there without the place. An only line gets it so once its ring time is over.
 - When a provider was silent for four seconds and takes the first call after all, that one ends at
   once. The emergency service may then see a call that was given up beside the one that is up.
 

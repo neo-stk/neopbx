@@ -226,6 +226,8 @@ type adoptDial struct {
 	Left  []adoptHop `json:"left,omitempty"`
 	Again []adoptHop `json:"again,omitempty"`
 	Pass  int        `json:"pass,omitempty"`
+	// Location says that the ringing hop carries the caller's location (#2696).
+	Location bool `json:"location,omitempty"`
 }
 
 // adoptHop is a hop of an emergency call's route: a line, at its second

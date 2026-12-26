@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -300,4 +302,317 @@ func onlyTries(t *testing.T, restart bool) {
 	}
 	h.a1.HangUp()
 	h.assertClean()
+}
+
+// lineHooks runs a function before Asterisk's answer to a question about a
+// channel or its hang-up; an error is the answer. With silent the provider said
+// nothing as Asterisk was asked.
+type lineHooks struct {
+	asterisk.Port
+	silent            bool
+	mu                sync.Mutex
+	heard, up, hangup func(ctx context.Context) error
+}
+
+func (p *lineHooks) run(ctx context.Context, hook *func(context.Context) error) error {
+	p.mu.Lock()
+	f := *hook
+	p.mu.Unlock()
+	if f == nil {
+		return nil
+	}
+	return f(ctx)
+}
+
+func (p *lineHooks) set(hook *func(context.Context) error, f func(context.Context) error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	*hook = f
+}
+
+func (p *lineHooks) Variable(ctx context.Context, id asterisk.ChannelID, name string) (string, error) {
+	v, err := p.Port.Variable(ctx, id, name)
+	if name == "HANGUPCAUSE_KEYS()" {
+		if err := p.run(ctx, &p.heard); err != nil {
+			return "", err
+		}
+		if p.silent {
+			return "", nil
+		}
+	}
+	return v, err
+}
+
+func (p *lineHooks) Channel(ctx context.Context, id asterisk.ChannelID) (asterisk.Channel, error) {
+	if err := p.run(ctx, &p.up); err != nil {
+		return asterisk.Channel{}, err
+	}
+	return p.Port.Channel(ctx, id)
+}
+
+func (p *lineHooks) Hangup(ctx context.Context, id asterisk.ChannelID, cause asterisk.Cause) error {
+	if err := p.run(ctx, &p.hangup); err != nil {
+		return err
+	}
+	return p.Port.Hangup(ctx, id, cause)
+}
+
+var errNoAnswer = &asterisk.Error{Op: "ask", Kind: asterisk.ErrUnavailable, Err: context.DeadlineExceeded}
+
+// holdsUntil is a hook that keeps Asterisk silent until release is closed, and
+// says on out that it was asked.
+func holdsUntil(out chan<- struct{}, release <-chan struct{}) func(context.Context) error {
+	return func(ctx context.Context) error {
+		select {
+		case out <- struct{}{}:
+		default:
+		}
+		select {
+		case <-release:
+			return nil
+		case <-ctx.Done():
+			return errNoAnswer
+		}
+	}
+}
+
+func hookedLocationHarness(t *testing.T) (*routingHarness, *fake.Phone, *lineHooks) {
+	t.Helper()
+	h, withLocation := locationHarness(t)
+	port := &lineHooks{Port: h.ast}
+	h.stopEngine()
+	h.cfg.Asterisk = port
+	h.startEngine()
+	return h, withLocation, port
+}
+
+func onlyLineOne(h *routingHarness) {
+	other := h.r.Trunks["2"]
+	other.Enabled = false
+	h.r.Trunks["2"] = other
+}
+
+// reached waits for what a hook says, in real time.
+func reached(t *testing.T, what string, out <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-out:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("Asterisk was not asked %s", what)
+	}
+}
+
+// The provider answers just as the four seconds are over. Asterisk was asked
+// already whether it had said anything, and does not say whether the line is up,
+// or not that it hung it up, or it stood still and reads the answer only now: the
+// caller talks to the provider all the same, and no second call goes out.
+func TestALineThatAnswersAsItIsAskedIsNotHungUp(t *testing.T) {
+	for _, c := range []string{"no answer whether it is up", "no answer to the hang-up", "it reads the answer a moment after it stood still"} {
+		t.Run(c, func(t *testing.T) {
+			h, withLocation, port := hookedLocationHarness(t)
+			port.silent = true
+			withLocation.SetNumber("112", fake.Behaviour{RespondAfter: locationSilence - 100*time.Millisecond, AnswerAfter: time.Hour})
+			answers := func(context.Context) error {
+				port.set(&port.up, nil)
+				port.set(&port.hangup, nil)
+				if !withLocation.Answer() {
+					t.Error("the line has no call")
+				}
+				h.ast.ReleaseEvents("c1-1")
+				return errNoAnswer
+			}
+			switch c {
+			case "no answer to the hang-up":
+				port.set(&port.hangup, answers)
+			case "no answer whether it is up":
+				port.set(&port.heard, func(context.Context) error { port.set(&port.up, answers); return nil })
+			default:
+				port.set(&port.heard, func(context.Context) error {
+					port.set(&port.heard, func(context.Context) error {
+						port.set(&port.heard, nil)
+						time.AfterFunc(readsOn/3, func() { _ = answers(context.Background()) })
+						return nil
+					})
+					return errNoAnswer
+				})
+			}
+			h.a1.Dial("112")
+			h.settle()
+			h.ast.HoldEvents("c1-1")
+			h.advance(8 * time.Second)
+			if !h.a1.TalksTo(withLocation) || len(withLocation.Dials()) != 1 || len(h.carrierA.Dials())+len(h.carrierB.Dials()) != 0 {
+				t.Fatalf("with the location %v, without %v, next line %v", withLocation.Dials(), h.carrierA.Dials(), h.carrierB.Dials())
+			}
+			h.a1.HangUp()
+			h.assertClean()
+		})
+	}
+}
+
+// While Asterisk says nothing about the line, nor to its hang-up, other calls go
+// on, and the call goes out without the location once it does.
+func TestTheQuestionAboutALineHoldsUpNoOtherCall(t *testing.T) {
+	h, withLocation, port := hookedLocationHarness(t)
+	withLocation.SetNumber("112", fake.Behaviour{Unreachable: true, UnreachableAfter: time.Hour})
+	asked, hangs, answer, hungUp := make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}), make(chan struct{})
+	port.set(&port.heard, func(context.Context) error { port.set(&port.up, holdsUntil(asked, answer)); return nil })
+	port.set(&port.hangup, holdsUntil(hangs, hungUp))
+	goesOn := func(when string) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		if _, err := h.eng.Stats(ctx); err != nil {
+			t.Errorf("%s: every call waits: %v", when, err)
+		}
+	}
+	h.a1.Dial("112")
+	h.settle()
+	h.clk.Advance(locationSilence)
+	reached(t, "whether the line is up", asked)
+	goesOn("the question is out")
+	port.set(&port.up, nil)
+	close(answer)
+	reached(t, "to hang the line up", hangs)
+	goesOn("the hang-up is out")
+	if n := len(h.carrierA.Dials()); n != 0 {
+		t.Errorf("%d calls beside the line that is not gone yet", n)
+	}
+	port.set(&port.hangup, nil)
+	close(hungUp)
+	h.settle()
+	h.advance(2 * time.Second)
+	if !h.a1.TalksTo(h.carrierA) || len(h.carrierB.Dials()) != 0 {
+		t.Fatalf("without the location %v, next line %v", h.carrierA.Dials(), h.carrierB.Dials())
+	}
+	h.a1.HangUp()
+	h.assertClean()
+}
+
+// The question about one line is still out as the next one swallows the location:
+// it is asked about as well, and gets the call without after four seconds.
+func TestTheNextLineIsAskedAboutTheLocationToo(t *testing.T) {
+	h, withLocation, port := hookedLocationHarness(t)
+	line := h.r.Trunks["2"]
+	line.SendsLocation = true
+	h.r.Trunks["2"] = line
+	second := h.ast.AddPhone("trk-2"+LocationSuffix, asterisk.Party{}, fake.Behaviour{})
+	second.SetNumber("112", fake.Behaviour{Unreachable: true, UnreachableAfter: time.Hour})
+	withLocation.SetNumber("112", fake.Behaviour{Unreachable: true, UnreachableAfter: time.Hour})
+	h.carrierA.SetNumber("112", fake.Behaviour{FailCause: asterisk.CauseRejected})
+	asked, answer := make(chan struct{}, 1), make(chan struct{})
+	port.set(&port.heard, holdsUntil(asked, answer))
+	h.a1.Dial("112")
+	h.settle()
+	h.clk.Advance(locationSilence)
+	reached(t, "about the first line", asked)
+	port.set(&port.heard, nil)
+	withLocation.Refuse(asterisk.CauseRejected)
+	for end := time.Now().Add(5 * time.Second); len(second.Dials()) == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the call does not reach the next line")
+		}
+		h.clk.Advance(time.Millisecond)
+	}
+	h.clk.Advance(locationSilence)
+	for end := time.Now().Add(5 * time.Second); len(h.carrierB.Dials()) == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the next line does not get the call without the location")
+		}
+	}
+	close(answer)
+	h.advance(2 * time.Second)
+	if !h.a1.TalksTo(h.carrierB) || len(second.Dials()) != 1 {
+		t.Fatalf("the next line with the location %v, without %v", second.Dials(), h.carrierB.Dials())
+	}
+	h.a1.HangUp()
+	h.assertClean()
+}
+
+// The line refuses the location while no engine runs, or an engine that cannot
+// read the channel at its start sees the refusal: the call's place says that it
+// carried the location, so the line gets the call without it, also when nobody
+// knows the location any more and when the line's time is over by then.
+func TestALineThatRefusesTheLocationDuringARestart(t *testing.T) {
+	for _, only := range []bool{true, false} {
+		for _, how := range []string{"gone at the start", "gone at the start, its time over", "not read at the start"} {
+			t.Run(fmt.Sprintf("%s, the only line %v", how, only), func(t *testing.T) {
+				h, withLocation := locationHarness(t)
+				if only {
+					onlyLineOne(h)
+				}
+				withLocation.SetNumber("112", fake.Behaviour{RespondAfter: time.Hour})
+				h.carrierB.SetNumber("112", fake.Behaviour{FailCause: asterisk.CauseCongestion, RespondAfter: time.Second})
+				h.a1.Dial("112")
+				h.advance(time.Second)
+				app, err := h.ast.Application(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				h.restart(func() {
+					h.cfg.EmergencyLocation = func(string) string { return "" }
+					switch how {
+					case "not read at the start":
+						for _, id := range app.Channels {
+							if strings.HasPrefix(string(id), "c1-") {
+								h.ast.FailChannelReads(id, 3)
+							}
+						}
+						return
+					case "gone at the start, its time over":
+						h.clk.Advance(h.cfg.OutboundRingTimeout + time.Minute)
+					}
+					withLocation.Refuse(asterisk.CauseRejected)
+					for h.ast.Pending() > 0 {
+						<-h.ast.Events()
+					}
+				})
+				h.advance(4 * time.Second)
+				if how == "not read at the start" && !withLocation.Refuse(asterisk.CauseRejected) {
+					t.Fatal("the line has no call")
+				}
+				h.advance(4 * time.Second)
+				if !h.a1.TalksTo(h.carrierA) || len(withLocation.Dials()) != 1 || len(h.carrierA.Dials()) != 1 {
+					t.Fatalf("with the location %v, without %v, next line %v", withLocation.Dials(), h.carrierA.Dials(), h.carrierB.Dials())
+				}
+				h.a1.HangUp()
+				h.assertClean()
+			})
+		}
+	}
+}
+
+// The only line says that it tries (100) and nothing more: once its time is over
+// it gets the call without the location, once. When it says nothing to that
+// either, the call ends. A line that rang keeps the end it always had.
+func TestTheOnlyLineOnlyTriesTheCallWithTheLocation(t *testing.T) {
+	for _, c := range []struct {
+		name            string
+		with, without   fake.Behaviour
+		talks, bothGone bool
+		dials           int
+	}{
+		{"then answers", fake.Behaviour{RespondAfter: time.Hour}, fake.Behaviour{AnswerAfter: time.Second}, true, false, 1},
+		{"then only tries again", fake.Behaviour{RespondAfter: time.Hour}, fake.Behaviour{RespondAfter: time.Hour}, false, true, 1},
+		{"rang", fake.Behaviour{AnswerAfter: time.Hour}, fake.Behaviour{AnswerAfter: time.Second}, false, true, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, withLocation := locationHarness(t)
+			onlyLineOne(h)
+			withLocation.SetNumber("112", c.with)
+			h.carrierA.SetNumber("112", c.without)
+			h.a1.Dial("112")
+			h.advance(h.eng.cfg.OutboundRingTimeout + 3*time.Second)
+			if h.a1.TalksTo(h.carrierA) != c.talks || len(withLocation.Dials()) != 1 || len(h.carrierA.Dials()) != c.dials {
+				t.Fatalf("with the location %v, without %v", withLocation.Dials(), h.carrierA.Dials())
+			}
+			if c.bothGone {
+				h.advance(h.eng.cfg.OutboundRingTimeout)
+				if rec := h.call("c1"); rec.Outcome != OutcomeNoAnswer || len(withLocation.Dials()) != 1 || len(h.carrierA.Dials()) != c.dials {
+					t.Errorf("the call ends as %q after %v and %v", rec.Outcome, withLocation.Dials(), h.carrierA.Dials())
+				}
+			}
+			h.a1.HangUp()
+			h.assertClean()
+		})
+	}
 }
