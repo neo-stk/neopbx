@@ -32315,7 +32315,7 @@
                   },
                   "repeats": {
                     "type": "integer",
-                    "description": "How often the menu plays again without a key before the timeout destination takes the call, 0 to 5."
+                    "description": "How often the menu plays again without a key before the timeout destination takes the call, 0 to 5. Left out it is 2."
                   },
                   "max_invalid": {
                     "type": "integer",

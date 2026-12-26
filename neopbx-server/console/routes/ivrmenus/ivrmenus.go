@@ -246,7 +246,8 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	var m ivr.Menu
+	// 0 is a choice, so only a request that leaves the repeats out gets the default
+	m := ivr.Menu{Repeats: ivr.DefaultRepeats}
 	if err := in.apply(&m); err != nil {
 		fail(w, r, "", err)
 		return
