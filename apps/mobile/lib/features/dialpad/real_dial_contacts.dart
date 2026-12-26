@@ -147,7 +147,6 @@ class RealDialContactsRepository implements DialContactsRepository {
                 source: c.source,
                 extension: c.extension,
                 presence: next,
-                presenceLabel: c.presenceLabel,
                 recentRank: c.recentRank,
                 doNotDisturb: now == 'dnd',
               );
@@ -374,7 +373,6 @@ class RealDialContactsRepository implements DialContactsRepository {
             source: c.source,
             extension: c.extension,
             presence: c.presence,
-            presenceLabel: c.presenceLabel,
             recentRank: rank,
             doNotDisturb: c.doNotDisturb,
           );

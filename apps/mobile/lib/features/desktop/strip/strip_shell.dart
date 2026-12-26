@@ -1159,7 +1159,10 @@ class _Results extends ConsumerWidget {
         for (final (i, m) in matches.indexed)
           row(
             m.name,
-            [?m.presenceLabel, m.extension ?? formatNumber(m.number)].join(', '),
+            [
+              if (m.presence case final kind?) presenceKindLabel(l10n, kind),
+              m.extension ?? formatNumber(m.number),
+            ].join(', '),
             m.number,
             first: i == 0,
             presence: m.presence,

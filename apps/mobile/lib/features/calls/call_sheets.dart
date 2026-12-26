@@ -205,7 +205,7 @@ class _ColleagueSheetState extends ConsumerState<ColleagueSheet> {
               title: c.name,
               subtitleWidget: c.presence == null
                   ? null
-                  : PresenceLabel(kind: c.presence!, label: c.presenceLabel ?? ''),
+                  : PresenceLabel(kind: c.presence!, label: presenceKindLabel(l10n, c.presence!)),
               end: c.extension,
               selected: _picked?.id == c.id,
               disabled: c.presence == PresenceKind.doNotDisturb && !widget.callBack,

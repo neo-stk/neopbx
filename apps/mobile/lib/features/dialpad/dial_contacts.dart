@@ -1,9 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/widgets/avatar.dart';
+import '../../l10n/l10n.dart';
 
 /// Where a match on the dial pad comes from.
 enum DialSource { colleague, phonebook, device, recent }
+
+/// A colleague's presence in words: "Available".
+String presenceKindLabel(AppLocalizations l10n, PresenceKind kind) => switch (kind) {
+  PresenceKind.available => l10n.statusAvailable,
+  PresenceKind.onCall => l10n.teamPresenceOnCall,
+  PresenceKind.away => l10n.statusAway,
+  PresenceKind.doNotDisturb => l10n.statusDnd,
+  PresenceKind.offline => l10n.teamPresenceOffline,
+};
 
 /// Someone the dial pad can match and call.
 @immutable
@@ -15,7 +25,6 @@ class DialContact {
     required this.source,
     this.extension,
     this.presence,
-    this.presenceLabel,
     this.recentRank,
     this.doNotDisturb = false,
   });
@@ -34,9 +43,6 @@ class DialContact {
   /// Their status is do not disturb, also while [presence] says offline or
   /// on a call.
   final bool doNotDisturb;
-
-  /// "Available".
-  final String? presenceLabel;
 
   /// 0 for the latest call with them, 1 for the one before, null if none:
   /// people called lately rank higher.
@@ -71,7 +77,6 @@ class FakeDialContacts implements DialContactsRepository {
       extension: '201',
       source: DialSource.colleague,
       presence: PresenceKind.available,
-      presenceLabel: 'Available',
       recentRank: 5,
     ),
     DialContact(
@@ -81,7 +86,6 @@ class FakeDialContacts implements DialContactsRepository {
       extension: '202',
       source: DialSource.colleague,
       presence: PresenceKind.onCall,
-      presenceLabel: 'On a call',
       recentRank: 2,
     ),
     DialContact(
@@ -91,7 +95,6 @@ class FakeDialContacts implements DialContactsRepository {
       extension: '203',
       source: DialSource.colleague,
       presence: PresenceKind.away,
-      presenceLabel: 'Away',
     ),
     DialContact(
       id: 'mira',
@@ -100,7 +103,6 @@ class FakeDialContacts implements DialContactsRepository {
       extension: '300',
       source: DialSource.colleague,
       presence: PresenceKind.available,
-      presenceLabel: 'Available',
       recentRank: 4,
     ),
     DialContact(
@@ -111,7 +113,6 @@ class FakeDialContacts implements DialContactsRepository {
       source: DialSource.colleague,
       presence: PresenceKind.doNotDisturb,
       doNotDisturb: true,
-      presenceLabel: 'Do not disturb',
     ),
     DialContact(
       id: 'aylin',
@@ -120,7 +121,6 @@ class FakeDialContacts implements DialContactsRepository {
       extension: '302',
       source: DialSource.colleague,
       presence: PresenceKind.available,
-      presenceLabel: 'Available',
     ),
     DialContact(
       id: 'tomasz',
@@ -129,7 +129,6 @@ class FakeDialContacts implements DialContactsRepository {
       extension: '400',
       source: DialSource.colleague,
       presence: PresenceKind.away,
-      presenceLabel: 'Away',
     ),
     DialContact(
       id: 'nordlicht',
