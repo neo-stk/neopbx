@@ -39,6 +39,8 @@ describe('sites', () => {
 		expect(siteEnabled('https://crm.example', s, all, server)).toBe(true);
 		// Without the grant, mode all falls back to the granted sites
 		expect(scriptMatches(s, ['https://crm.example/*'], server)?.matches).toEqual(['https://crm.example/*']);
+		expect(siteEnabled('https://crm.example', s, ['https://crm.example/*'], server)).toBe(true);
+		expect(siteEnabled('https://other.example', s, ['https://crm.example/*'], server)).toBe(false);
 	});
 
 	it('reads a site to block as people type it', () => {

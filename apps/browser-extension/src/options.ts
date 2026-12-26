@@ -7,7 +7,7 @@
 import { ApiError, health, NOT_NEOPBX, profile, revoke, serverOrigin, UNREACHABLE } from './api.ts';
 import { failureText } from './calling.ts';
 import { clientName, pair } from './pairing.ts';
-import { ALL_SITES, allowedOrigins, grantsAll, hostOfInput, patternOf, type Mode } from './sites.ts';
+import { ALL_SITES, allowedOrigins, hostOfInput, modeNow, patternOf, type Mode } from './sites.ts';
 import { forgetPairing, load, save, type Stored } from './storage.ts';
 import { applyTexts } from './strings.ts';
 import { LANG, t } from './texts.ts';
@@ -156,7 +156,7 @@ function listItem(text: string, removeLabel: string, onRemove: () => void): HTML
 async function renderSites(): Promise<void> {
 	const s = await load();
 	const granted = (await chrome.permissions.getAll()).origins ?? [];
-	const mode: Mode = s.mode === 'all' && grantsAll(granted) ? 'all' : 'allow';
+	const mode = modeNow(s, granted);
 	for (const r of document.querySelectorAll<HTMLInputElement>('input[name=mode]'))
 		r.checked = r.value === mode;
 	$('allowed-box').hidden = mode !== 'allow';
