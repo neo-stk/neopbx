@@ -332,6 +332,9 @@ class SignInFlow extends Notifier<SignInState> {
   ServerConnection? _setupConnection;
   AppSessionCredentials? _setupSession;
 
+  /// The server has the person's password or passkey: what is left is storing the phone system.
+  bool _setupDone = false;
+
   /// Read once: the key of a sign-in the person left is deleted after this
   /// flow is gone, when it can no longer read providers.
   late InstallKeyStore _keys;
@@ -1082,6 +1085,7 @@ class SignInFlow extends Notifier<SignInState> {
 
   void _openSetup(ServerAddress address, AppSessionCredentials session) {
     var current = session;
+    _setupDone = false;
     _setupSession = current;
     _setupConnection = _factory.connectApp(
       systemId: 'setup_${session.keyId}',
@@ -1198,8 +1202,11 @@ class SignInFlow extends Notifier<SignInState> {
     }
     state = state.copyWith(busy: true, clearProblem: true);
     try {
-      await connection.api.setAppSetupPassword(body: SetAppSetupPasswordBody(password: password));
-      if (!ref.mounted) return;
+      if (!_setupDone) {
+        await connection.api.setAppSetupPassword(body: SetAppSetupPasswordBody(password: password));
+        _setupDone = true;
+        if (!ref.mounted) return;
+      }
       await _finishSetup();
     } on ApiException catch (e) {
       if (!ref.mounted) return;
@@ -1219,6 +1226,10 @@ class SignInFlow extends Notifier<SignInState> {
     if (connection == null || address == null) return;
     state = state.copyWith(busy: true, clearProblem: true);
     try {
+      if (_setupDone) {
+        await _finishSetup();
+        return;
+      }
       final allowHttp = ref.read(appConfigProvider).allowPlainHttp;
       final options = await connection.api.getAppSetupPasskeyOptions();
       if (!ref.mounted) return;
@@ -1245,6 +1256,7 @@ class SignInFlow extends Notifier<SignInState> {
           name: install?.name ?? 'NeoPBX',
         ),
       );
+      _setupDone = true;
       if (!ref.mounted) return;
       if (done.recoveryCodes.isEmpty) {
         await _finishSetup();
@@ -1311,15 +1323,13 @@ class SignInFlow extends Notifier<SignInState> {
   }
 
   /// The sign-in is set: rotate to the full session and store the phone
-  /// system like any other sign-in.
+  /// system like any other sign-in. The setup stays open until it is stored,
+  /// so the person can try again after a keyring that refused.
   Future<void> _finishSetup() async {
     final connection = _setupConnection!;
     await connection.refreshAppSession();
-    final session = _setupSession!;
-    _setupConnection = null;
-    connection.close();
-    _setupSession = null;
-    await _finishWith(session, username: state.invitation?.username ?? state.username);
+    await _finishWith(_setupSession!, username: state.invitation?.username ?? state.username);
+    _closeSetup();
     await _forgetUnfinishedSetup();
   }
 
