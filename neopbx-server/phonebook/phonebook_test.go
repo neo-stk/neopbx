@@ -453,3 +453,23 @@ func TestTheListFollowsTheChosenOrder(t *testing.T) {
 		}
 	})
 }
+
+// Phones write names with umlauts quoted-printable in vCard 2.1, over
+// several lines when they are long.
+func TestVCardReadsQuotedPrintable(t *testing.T) {
+	cards := strings.Join([]string{
+		"BEGIN:VCARD", "VERSION:2.1", "N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=C3=96zt=", "=C3=BCrk;Ali;;;", "FN:x",
+		"ORG;QUOTED-PRINTABLE;CHARSET=ISO-8859-1:B=E4ckerei=", " Nord;Ofen", "TEL;CELL:030 23125002", "END:VCARD",
+		"BEGIN:VCARD", "VERSION:3.0", "FN:Ben =C3=96zt", "TEL:030 23125003", "END:VCARD",
+	}, "\r\n")
+	rows, err := ParseVCard([]byte(cards))
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("%d cards, %v", len(rows), err)
+	}
+	if a := rows[0].Input; a.LastName != "Öztürk" || a.FirstName != "Ali" || a.Company != "Bäckerei Nord" || len(a.Numbers) != 1 {
+		t.Errorf("Ali %+v", a)
+	}
+	if b := rows[1]; b.Input.LastName != "=C3=96zt" || b.Line != 10 {
+		t.Errorf("a card that is not quoted-printable: %+v", b)
+	}
+}
