@@ -423,7 +423,7 @@ type Filter struct {
 func List(ctx context.Context, q store.Querier, scope access.Scope, f Filter, limit, offset int) ([]Queue, int, error) {
 	cond, args := scope.SQL("q.department_id")
 	if f.Search != "" {
-		cond += ` AND (q.number LIKE ? ESCAPE '\' OR lower(q.name) LIKE ? ESCAPE '\')`
+		cond += ` AND (q.number LIKE ? ESCAPE '\' OR ` + store.LowerFor("q.name", f.Search) + ` LIKE ? ESCAPE '\')`
 		like := "%" + store.EscapeLike(strings.ToLower(f.Search)) + "%"
 		args = append(args, like, like)
 	}

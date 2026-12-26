@@ -367,7 +367,7 @@ func List(ctx context.Context, q store.Querier, accountID int64, scope access.Sc
 	}
 	if s := strings.TrimSpace(f.Search); s != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(s)) + "%"
-		where += ` AND (lower(m.title) LIKE ? ESCAPE '\' OR m.number LIKE ? ESCAPE '\')`
+		where += ` AND (` + store.LowerFor("m.title", s) + ` LIKE ? ESCAPE '\' OR m.number LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	if f.Upcoming {

@@ -15,6 +15,8 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -523,4 +525,24 @@ func closingQuote(query string, i int) int {
 // with ESCAPE '\'.
 func EscapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
+// maxFolded bounds how deep LowerFor nests for one search text.
+const maxFolded = 64
+
+// LowerFor is the SQL that lowers expr for a comparison with term lowered
+// by strings.ToLower. SQLite's lower() knows only the ASCII letters, so
+// the capitals of the other letters in term are replaced by name.
+func LowerFor(expr, term string) string {
+	out := "lower(" + expr + ")"
+	folded := map[rune]bool{}
+	for _, r := range strings.ToLower(term) {
+		capital := unicode.ToUpper(r)
+		if r < utf8.RuneSelf || capital == r || folded[r] || len(folded) == maxFolded {
+			continue
+		}
+		folded[r] = true
+		out = "replace(" + out + ", '" + string(capital) + "', '" + string(r) + "')"
+	}
+	return out
 }

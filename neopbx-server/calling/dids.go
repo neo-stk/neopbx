@@ -39,10 +39,10 @@ func ListDIDsBy(ctx context.Context, q store.Querier, scope access.Scope, f DIDF
 		digits := phonebook.SearchDigits(s)
 		like := "%" + store.EscapeLike(strings.ToLower(s)) + "%"
 		if digits != "" {
-			cond += ` AND (d.number LIKE ? ESCAPE '\' OR lower(d.name) LIKE ? ESCAPE '\')`
+			cond += ` AND (d.number LIKE ? ESCAPE '\' OR ` + store.LowerFor("d.name", s) + ` LIKE ? ESCAPE '\')`
 			args = append(args, "%"+store.EscapeLike(digits)+"%", like)
 		} else {
-			cond += ` AND lower(d.name) LIKE ? ESCAPE '\'`
+			cond += ` AND ` + store.LowerFor("d.name", s) + ` LIKE ? ESCAPE '\'`
 			args = append(args, like)
 		}
 	}

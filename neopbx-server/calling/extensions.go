@@ -64,7 +64,7 @@ type ExtensionFilter struct {
 func ListExtensions(ctx context.Context, q store.Querier, scope access.Scope, f ExtensionFilter, limit, offset int) ([]Extension, int, error) {
 	cond, args := scope.SQL("e.department_id")
 	if f.Search != "" {
-		cond += ` AND (e.number LIKE ? ESCAPE '\' OR lower(e.name) LIKE ? ESCAPE '\')`
+		cond += ` AND (e.number LIKE ? ESCAPE '\' OR ` + store.LowerFor("e.name", f.Search) + ` LIKE ? ESCAPE '\')`
 		like := "%" + store.EscapeLike(strings.ToLower(f.Search)) + "%"
 		args = append(args, like, like)
 	}

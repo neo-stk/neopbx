@@ -256,7 +256,7 @@ type Filter struct {
 func (f Filter) sql(scope access.Scope) (string, []any) {
 	cond, args := scope.SQL("g.department_id")
 	if f.Search != "" {
-		cond += ` AND (g.number LIKE ? ESCAPE '\' OR lower(g.name) LIKE ? ESCAPE '\')`
+		cond += ` AND (g.number LIKE ? ESCAPE '\' OR ` + store.LowerFor("g.name", f.Search) + ` LIKE ? ESCAPE '\')`
 		like := "%" + store.EscapeLike(strings.ToLower(f.Search)) + "%"
 		args = append(args, like, like)
 	}

@@ -292,7 +292,7 @@ func List(ctx context.Context, q store.Querier, scope access.Scope, limit, offse
 	cond, args := scope.SQL("f.department_id")
 	if len(search) > 0 && strings.TrimSpace(search[0]) != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(strings.TrimSpace(search[0]))) + "%"
-		cond += ` AND (LOWER(f.name) LIKE ? ESCAPE '\' OR f.number LIKE ? ESCAPE '\')`
+		cond += ` AND (` + store.LowerFor("f.name", search[0]) + ` LIKE ? ESCAPE '\' OR f.number LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	var total int

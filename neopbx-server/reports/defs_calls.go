@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 // Column helpers.
@@ -96,7 +97,7 @@ func (q *query) callWhere(dept string) string {
 		w = append(w, "(c.from_extension_id = "+e+" OR c.to_extension_id = "+e+" OR c.answered_extension_id = "+e+")")
 	}
 	if q.p.Tag != "" {
-		w = append(w, "EXISTS (SELECT 1 FROM call_segments tg WHERE tg.call_id = c.id AND tg.kind = 'tag' AND LOWER(tg.detail) = LOWER("+q.free(q.p.Tag)+"))")
+		w = append(w, "EXISTS (SELECT 1 FROM call_segments tg WHERE tg.call_id = c.id AND tg.kind = 'tag' AND "+store.LowerFor("tg.detail", q.p.Tag)+" = "+store.LowerFor(q.free(q.p.Tag), q.p.Tag)+")")
 	}
 	switch q.p.Outcome {
 	case "answered":

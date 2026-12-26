@@ -139,7 +139,7 @@ func ListEntries(ctx context.Context, q store.Querier, now time.Time, f Filter, 
 		args = append(args, f.Source)
 	}
 	if f.Query != "" {
-		conds = append(conds, `(lower(address) LIKE ? ESCAPE '\' OR lower(reason) LIKE ? ESCAPE '\')`)
+		conds = append(conds, `(lower(address) LIKE ? ESCAPE '\' OR `+store.LowerFor("reason", f.Query)+` LIKE ? ESCAPE '\')`)
 		like := "%" + store.EscapeLike(strings.ToLower(f.Query)) + "%"
 		args = append(args, like, like)
 	}

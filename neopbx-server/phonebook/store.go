@@ -155,7 +155,7 @@ func List(ctx context.Context, q store.Querier, v Viewer, f Filter, limit, offse
 	}
 	if s := strings.TrimSpace(f.Search); s != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(s)) + "%"
-		match := `lower(p.first_name || ' ' || p.last_name) LIKE ? ESCAPE '\' OR lower(p.company) LIKE ? ESCAPE '\' OR lower(p.email) LIKE ? ESCAPE '\'`
+		match := store.LowerFor("p.first_name || ' ' || p.last_name", s) + ` LIKE ? ESCAPE '\' OR ` + store.LowerFor("p.company", s) + ` LIKE ? ESCAPE '\' OR ` + store.LowerFor("p.email", s) + ` LIKE ? ESCAPE '\'`
 		args = append(args, like, like, like)
 		if d := SearchDigits(s); len(d) >= 2 {
 			match += ` OR EXISTS (SELECT 1 FROM phonebook_numbers n WHERE n.entry_id = p.id AND n.number LIKE ?)`

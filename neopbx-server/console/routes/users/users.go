@@ -242,7 +242,7 @@ func accountFilter(r *http.Request) (where string, args []any, some bool) {
 	}
 	if text := strings.TrimSpace(q.Get("q")); text != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(text)) + "%"
-		conds = append(conds, `(a.username LIKE ? ESCAPE '\' OR lower(a.first_name || ' ' || a.last_name) LIKE ? ESCAPE '\' OR lower(a.email) LIKE ? ESCAPE '\')`)
+		conds = append(conds, `(a.username LIKE ? ESCAPE '\' OR `+store.LowerFor("a.first_name || ' ' || a.last_name", text)+` LIKE ? ESCAPE '\' OR `+store.LowerFor("a.email", text)+` LIKE ? ESCAPE '\')`)
 		args = append(args, like, like, like)
 	}
 	return strings.Join(conds, " AND "), args, true
