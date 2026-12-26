@@ -10,6 +10,8 @@ import neopbx_car
 /// without a CarPlay screen.
 protocol CarPlayInterfaceControlling: AnyObject {
     var templateDepth: Int { get }
+    /// Whether the template is still open: the driver may have gone back from it.
+    func holds(_ template: CPTemplate) -> Bool
     /// The car screen's scale, which pictures are drawn at (not the phone's).
     var displayScale: CGFloat { get }
     func setRoot(_ template: CPTemplate, animated: Bool)
@@ -27,6 +29,10 @@ final class LiveCarPlayInterfaceController: CarPlayInterfaceControlling {
 
     var templateDepth: Int {
         return controller.templates.count
+    }
+
+    func holds(_ template: CPTemplate) -> Bool {
+        return controller.templates.contains { $0 === template }
     }
 
     var displayScale: CGFloat {
@@ -142,6 +148,8 @@ final class CarPlaySceneCoordinator {
             setRoot()
             return
         }
+        // A screen that went away and that the driver left already closes nothing
+        openScreens.removeAll { model.screen($0.id) == nil && !controller.holds($0.template) }
         for open in openScreens {
             guard let screen = model.screen(open.id), !model.blocked else {
                 controller.popToRoot(animated: false)
