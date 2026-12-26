@@ -12,6 +12,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { assignableRoles, roleName } from '#lib/people/people.ts';
 	import { roleList } from '#lib/people/roles-cache.svelte.ts';
+	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -65,7 +66,12 @@
 		initial: { user: '', role: 'user' },
 		validate: (v) => ({ user: v.user ? undefined : t('departments.pick_account') }),
 		submit: async (v) => {
-			await setMember(department.id, v.user, v.role);
+			try {
+				await withStepUp(() => setMember(department.id, v.user, v.role));
+			} catch (err) {
+				if (err instanceof StepUpCancelled) return;
+				throw err;
+			}
 			const name = found?.find((u) => u.id === v.user)?.display_name ?? '';
 			toast.success(t('departments.member_added', { name, department: department.name }));
 			onsaved();
@@ -109,7 +115,7 @@
 		<Field label={t('users.role')} hint={t('users.role_hint')}>
 			{#snippet children(f)}<Select {...f} options={roleOptions} bind:value={form.values.role} />{/snippet}
 		</Field>
-		<FormStatus status={form.status} />
+		{#if form.status.state === 'error'}<FormStatus status={form.status} />{/if}
 	</form>
 	{#snippet footer()}
 		<Button onclick={onclose}>{t('common.cancel')}</Button>

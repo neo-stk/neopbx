@@ -110,7 +110,7 @@
 		});
 		if (!ok) return;
 		try {
-			await removeMember(m.department_id, user.id);
+			await withStepUp(() => removeMember(m.department_id, user.id));
 			membersLine = {
 				message: t('users.membership_removed', { name: user.display_name, department: m.department_name }),
 				tone: 'ok'
