@@ -117,6 +117,16 @@
 		void loadOverrides();
 	}
 
+	/** After a change of an override: the page's own unsaved changes stay */
+	async function overridesChanged() {
+		void loadOverrides();
+		try {
+			settings = await getMediaSettings();
+		} catch (err) {
+			toast.error(err instanceof Error && err.message ? err.message : t('settings.load_failed'));
+		}
+	}
+
 	async function loadOverrides() {
 		overridesLoading = true;
 		try {
@@ -178,7 +188,7 @@
 		try {
 			await withStepUp(() => removeMediaOverride(o.target, o.id));
 			toast.success(t('media.override_removed', { name: o.name }));
-			void load();
+			void overridesChanged();
 		} catch (err) {
 			const text = failureText(err, t('media.action_failed'));
 			if (text) toast.error(text);
@@ -564,7 +574,7 @@
 			onclose={() => (editing = null)}
 			onsaved={() => {
 				editing = null;
-				void load();
+				void overridesChanged();
 			}}
 		/>
 	{/if}
