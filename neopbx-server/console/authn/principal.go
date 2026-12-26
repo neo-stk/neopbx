@@ -137,7 +137,8 @@ func bearer(r *http.Request) string {
 // Identify is the pipeline's sign-in step: an npt_ bearer token or the
 // session cookie make the principal. A token that does not work is
 // answered 401 at once; a cookie whose session ended is cleared, and the
-// guards answer with why it ended. Activity counts for the idle end
+// guards answer with why it ended. A session that could not be checked
+// stays, and the guards answer 503. Activity counts for the idle end
 // unless the request says it is a background read.
 func (s *Service) Identify(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -213,12 +214,14 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		set, err := s.Settings(ctx)
 		if err != nil {
 			logging.Logf("authn", "ERROR: read the sign-in settings: %v", err)
+			kit.SetSessionUnchecked(r)
 			next.ServeHTTP(w, r)
 			return
 		}
 		sess, state, err := s.sessions.Lookup(ctx, cookie, set.Session)
 		if err != nil {
 			logging.Logf("authn", "ERROR: %v", err)
+			kit.SetSessionUnchecked(r)
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -251,6 +254,7 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		if err != nil {
 			// The session stays: only this request is refused
 			logging.Logf("authn", "ERROR: check a session's account: %v", err)
+			kit.SetSessionUnchecked(r)
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -279,6 +283,7 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 			switch {
 			case err != nil:
 				logging.Logf("authn", "ERROR: check the account signed in as: %v", err)
+				kit.SetSessionUnchecked(r)
 				next.ServeHTTP(w, r)
 				return
 			case stay:
@@ -407,6 +412,10 @@ func (s *Service) Access(next http.Handler) http.Handler {
 		p := From(r)
 		if p == nil {
 			if r.Header.Get(HeaderViewingAs) == "1" && strings.HasPrefix(r.URL.Path, "/api/") {
+				if kit.SessionUnchecked(r) {
+					kit.SignInRequired(w, r)
+					return
+				}
 				kit.FailCode(w, r, http.StatusUnauthorized, kit.T(r, "api_errors.impersonation_ended", nil), "impersonation_ended")
 				return
 			}

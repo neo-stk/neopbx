@@ -12,7 +12,8 @@ import (
 //	RequireAuth          401 session_required             nobody is signed in
 //	                     401 session_idle, session_expired, session_signed_out
 //	                                                      the request's session ended
-//	RequirePermission    401 session_required             nobody is signed in
+//	                     503 internal                     the session could not be checked
+//	RequirePermission    401 and 503 like RequireAuth
 //	                     403 permission_denied            the identity lacks it
 //	                     503 permission_service_unavailable  the lookup failed
 
@@ -30,6 +31,10 @@ func (d *Deps) RequireAuth(next http.Handler) http.Handler {
 }
 
 func signInRequired(w http.ResponseWriter, r *http.Request) {
+	if SessionUnchecked(r) {
+		FailCode(w, r, http.StatusServiceUnavailable, text(r, "api_errors.internal", "Something went wrong on the server. Try again."), "internal")
+		return
+	}
 	switch code := SessionEnded(r); code {
 	case "session_idle":
 		FailCode(w, r, http.StatusUnauthorized, text(r, "api_errors.session_idle", "You were signed out after a time without activity. Sign in again."), code)
@@ -45,8 +50,9 @@ func signInRequired(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// SignInRequired answers 401 like the guards do, with the code of a
-// session that ended on this request.
+// SignInRequired answers like the guards do when nobody is signed in: 401
+// with the code of a session that ended on this request, 503 when the
+// session could not be checked.
 func SignInRequired(w http.ResponseWriter, r *http.Request) { signInRequired(w, r) }
 
 // permissionGuard is what RequirePermission puts in front of a route, with

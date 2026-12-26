@@ -33,6 +33,9 @@ type requestInfo struct {
 	// ended is the code of a session that ended on this request
 	// (session_idle, session_expired, session_signed_out), "" for none.
 	ended string
+	// unchecked says the request came with a session that could not be
+	// checked.
+	unchecked bool
 }
 
 func infoOf(r *http.Request) *requestInfo {
@@ -90,6 +93,21 @@ func SessionEnded(r *http.Request) string {
 		return info.ended
 	}
 	return ""
+}
+
+// SetSessionUnchecked records that the request came with a session that
+// could not be checked (the store did not answer): the guards answer 503,
+// not 401, which would end the session in the browser.
+func SetSessionUnchecked(r *http.Request) {
+	if info := infoOf(r); info != nil {
+		info.unchecked = true
+	}
+}
+
+// SessionUnchecked reports whether SetSessionUnchecked was called.
+func SessionUnchecked(r *http.Request) bool {
+	info := infoOf(r)
+	return info != nil && info.unchecked
 }
 
 // Who is the request's identity, nil when nobody is signed in.
