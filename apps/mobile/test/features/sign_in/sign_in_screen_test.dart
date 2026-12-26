@@ -36,6 +36,9 @@ class _Preset extends SignInFlow {
   Future<void> submitCode(String code) async => asked.add('code $code');
 
   @override
+  Future<void> finishSetup() async => asked.add('finish setup');
+
+  @override
   void cancelBrowser() => asked.add('cancel browser');
 }
 
@@ -201,6 +204,23 @@ void main() {
     );
     expect(find.text('Your session ended on the server, so you need to sign in again.'), findsOneWidget);
     expect(find.text('Sign in again'), findsOneWidget);
+  });
+
+  testWidgets('a setup that only could not be stored offers to try again, not another password', (tester) async {
+    final flow = _Preset(
+      SignInState(
+        step: SignInStep.setupSignIn,
+        address: _address,
+        invitation: const InvitationDetails(username: 'nora', displayName: 'Nora', password: true, passkey: true),
+        problem: SignInProblem.noKeyring,
+        setupDone: true,
+      ),
+    );
+    await pumpApp(tester, systems: [], overrides: [signInProvider.overrideWith(() => flow)]);
+    expect(find.byKey(const ValueKey('new-password')), findsNothing);
+    expect(find.byIcon(NeoIcons.passkey), findsNothing);
+    await tester.tap(find.byType(NeoButton));
+    expect(flow.asked, ['finish setup']);
   });
 
   testWidgets('shows passkey button only when discovery enables passkeys for this platform', (tester) async {

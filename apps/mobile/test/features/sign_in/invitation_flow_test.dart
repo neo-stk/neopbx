@@ -138,8 +138,10 @@ void main() {
     expect(state().problem, isNotNull);
     expect(server.chosenPasswords['e2e_newcomer'], 'nora-own-password-7');
 
+    expect(state().setupDone, isTrue, reason: 'no other password or passkey is asked for');
+
     secrets.refuse = false;
-    await flow().setupPassword('nora-own-password-7', 'nora-own-password-7');
+    await flow().finishSetup();
     expect(state().step, SignInStep.done);
     expect(container.read(phoneSystemsProvider).value!.active!.signedIn, isTrue);
   });

@@ -312,9 +312,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             NoticeBox(text: l10n.signInInviteAccount(invite.displayName, invite.username), icon: NeoIcons.person),
             const SizedBox(height: NeoSpace.s3),
           ],
-          Text(l10n.signInSetupText, style: NeoText.body.copyWith(color: context.neo.ink2)),
-          const SizedBox(height: NeoSpace.s5),
-          if (invite?.passkey ?? false) ...[
+          if (!s.setupDone) ...[
+            Text(l10n.signInSetupText, style: NeoText.body.copyWith(color: context.neo.ink2)),
+            const SizedBox(height: NeoSpace.s5),
+          ],
+          if (!s.setupDone && (invite?.passkey ?? false)) ...[
             NeoButton(
               label: isDesktopPlatform ? l10n.desktopSetupPasskey : l10n.signInSetupPasskey,
               icon: NeoIcons.passkey,
@@ -325,7 +327,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             ),
             const SizedBox(height: NeoSpace.s5),
           ],
-          if (invite?.password ?? false) ...[
+          if (!s.setupDone && (invite?.password ?? false)) ...[
             AutofillGroup(
               child: Column(
                 children: [
@@ -364,6 +366,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           if (problem != null) ...[
             const SizedBox(height: NeoSpace.s3),
             NoticeBox(text: problem, icon: NeoIcons.problem),
+          ],
+          if (s.setupDone) ...[
+            const SizedBox(height: NeoSpace.s5),
+            NeoButton(
+              label: l10n.errorTryAgain,
+              kind: NeoButtonKind.primary,
+              expand: true,
+              height: 48,
+              onPressed: s.busy ? null : flow.finishSetup,
+            ),
           ],
           const SizedBox(height: NeoSpace.s3),
           Center(
