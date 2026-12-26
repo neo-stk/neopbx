@@ -192,6 +192,39 @@ void main() {
     expect(find.text('Poor connection: high packet loss'), findsOneWidget);
   });
 
+  testWidgets('a number typed on after it was picked is not transferred to as it was', (tester) async {
+    final actions = _SpyActions();
+    await pumpLook(
+      tester,
+      CallView(
+        state: const CallViewState(
+          party: CallParty(name: 'Nordlicht Bäckerei'),
+          phase: CallPhase.active,
+          transferAllowed: true,
+        ),
+        actions: actions,
+      ),
+      look: Look.light,
+      height: 780,
+    );
+    await tester.tap(find.text('Transfer'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), '0302312');
+    await tester.pump();
+    await tester.tap(find.byType(OptionRow));
+    await tester.pump();
+    await tester.enterText(find.byType(EditableText), '03023125417');
+    await tester.pump();
+    await tester.tap(find.text('Send now'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(actions.transferredTarget, isNull);
+    await tester.tap(find.byType(OptionRow));
+    await tester.pump();
+    await tester.tap(find.text('Send now'));
+    await tester.pumpAndSettle();
+    expect(actions.transferredTarget, '03023125417');
+  });
+
   testWidgets('a colleague in do not disturb gets only a possible call-back, and is not asked first (#2690)', (
     tester,
   ) async {

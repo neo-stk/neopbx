@@ -183,10 +183,12 @@ class _ColleagueSheetState extends ConsumerState<ColleagueSheet> {
         found.isEmpty && trimmedQuery.isNotEmpty && RegExp(r'^[+\d*#][\d\s\-()./*#]*$').hasMatch(trimmedQuery)
         ? DialContact(id: 'typed:$trimmedQuery', name: trimmedQuery, number: trimmedQuery, source: DialSource.recent)
         : null;
+    // Only a row that is still in the list is acted on.
+    final picked = [...found, ?dialableNumber].where((c) => c.id == _picked?.id).firstOrNull;
     return NeoSheet(
       title: widget.title,
       bottom: widget.bottom,
-      actions: widget.actions(_picked),
+      actions: widget.actions(picked),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
