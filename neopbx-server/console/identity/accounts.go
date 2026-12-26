@@ -639,6 +639,7 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 		return authn.Account{}, out, err
 	}
 	if desired.SystemRole != "" {
+		out.Promoted = true
 		if rules.Promoted != nil {
 			if err := rules.Promoted(ctx, tx, a, p.Source, rules.ProviderName); err != nil {
 				return authn.Account{}, out, err
