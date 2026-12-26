@@ -345,6 +345,8 @@ Future<void> _closeWindow(Ref ref, DesktopWindow window) async {
   final prefs = ref.read(preferencesProvider);
   final controller = ref.read(desktopSettingsProvider.notifier);
   if (await prefs.getString(trayCloseToldKey) != 'true') {
+    // Closed from the panel while minimized: the question needs the window
+    if (defaultTargetPlatform == TargetPlatform.linux && !await window.visible()) await window.show();
     // A docked strip (closed with Alt+F4 or the like) opens its column
     // first: the question needs the room.
     if (ref.read(stripDockedProvider) && !ref.read(stripProvider).expanded) {
@@ -360,6 +362,9 @@ Future<void> _closeWindow(Ref ref, DesktopWindow window) async {
     if (choice == null) return;
     await prefs.setString(trayCloseToldKey, 'true');
     await controller.setKeepInTray(choice == TrayCloseChoice.keepRunning);
+    // Linux draws no frames of a hidden window: the question slides out
+    // first, or it would still be there when the window comes back
+    if (defaultTargetPlatform == TargetPlatform.linux) await Future<void>.delayed(const Duration(milliseconds: 300));
   }
   final keep = (await ref.read(desktopSettingsProvider.future)).keepInTray;
   await (keep ? window.hide() : _quit(ref, window));
@@ -483,7 +488,17 @@ final trayProvider = Provider<void>((ref) {
     }
   });
 
-  final closes = window.closeRequests.listen((_) => unawaited(_closeWindow(ref, window)));
+  // One close at a time: another while the question is open asks nothing more
+  var closing = false;
+  final closes = window.closeRequests.listen((_) async {
+    if (closing) return;
+    closing = true;
+    try {
+      await _closeWindow(ref, window);
+    } finally {
+      closing = false;
+    }
+  });
 
   ref.onDispose(() {
     disposed = true;

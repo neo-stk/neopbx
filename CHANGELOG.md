@@ -1,6 +1,11 @@
 ## [Unreleased]
 
 ### Fixed
+- The desktop app for Linux stays in the tray when you close its window, so calls still ring. It asks the first time, as on
+  Windows. Before, closing the window ended the app (#3212).
+- In a wide window the desktop app asks its questions at closing and quitting. Before, closing did nothing there the first
+  time (#3212).
+- The desktop app's window on Linux comes back in its own place and size after an unanswered call in the tray (#3213).
 - The desktop app for Linux starts on Debian 12, Ubuntu 22.04 and openSUSE Leap 15.6. It was built for newer systems
   before (#3207).
 - The `.deb` and `.rpm` of the desktop app name every library the app needs. On a bare system it did not start, or its
