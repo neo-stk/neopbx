@@ -52,6 +52,14 @@ class SystemDoNotDisturb {
     }
   }
 
+  /// A date as KConfig keeps it: year, month, day, hour, minute and second
+  /// (with a fraction) in local time, "2026,12,10,10,0,0"; null for anything else.
+  static DateTime? plasmaDate(String raw) {
+    final parts = [for (final p in raw.trim().split(',').take(6)) num.tryParse(p)?.toInt()];
+    if (parts.length < 6 || parts.contains(null)) return null;
+    return DateTime(parts[0]!, parts[1]!, parts[2]!, parts[3]!, parts[4]!, parts[5]!);
+  }
+
   Future<bool> active() async {
     try {
       return switch (_platform) {
@@ -91,7 +99,7 @@ class SystemDoNotDisturb {
     for (final cmd in ['kreadconfig6', 'kreadconfig5']) {
       try {
         final k = await _run(cmd, ['--file', 'plasmanotifyrc', '--group', 'DoNotDisturb', '--key', 'Until']);
-        final until = DateTime.tryParse(k.stdout.trim());
+        final until = plasmaDate(k.stdout);
         return until != null && until.isAfter(_clock());
       } on Object {
         // Not this KDE.
