@@ -16,6 +16,7 @@
 		"moduleResolution": "bundler",
 		"types": ["$app/types", "vitest/globals", "@testing-library/jest-dom"]
 	},
+	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
 	"include": ["src", "tests", "e2e", "vite-plugins", "scripts", "eslint-rules", "*"],
 	"exclude": ["src/service-worker"]
 }

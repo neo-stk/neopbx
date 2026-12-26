@@ -32,6 +32,19 @@ npm run dev       # Vite on :5173, the API and sockets go to NEOPBX_BACKEND (htt
 npx -y npm@11.6.2 audit --audit-level=high
 ```
 
+While you work, use the fast ones:
+
+```sh
+npm run check:fast     # svelte-check with TypeScript 7, keeps what it knows from the last run
+npm run lint:changed   # ESLint and Prettier on the files changed against origin/main, committed or not
+npm run lint:fast      # ESLint and Prettier on every file with a cache; the first run in a checkout is slow
+```
+
+CI runs the full `check` and `lint`. The fast lint commands can miss a finding in a file you did not
+change that comes from a type changed in another file, and svelte-check's TypeScript 7 mode is
+experimental and can differ from the full check in places; CI finds both. The caches are in
+`.svelte-kit`.
+
 The component kit page (`/kit`) shows the components with NeoPBX's own parts (office hours, IVR
 paths, the web caller). It is in the dev server, and in a build made with `NEOPBX_KIT=1`; any other
 build answers 404 there. Every shared component in every state is in the kit's own playground.
