@@ -864,6 +864,24 @@ void main() {
     expect(container.read(phoneSystemsProvider).value!.byId(existing.id)!.address.origin, url);
   });
 
+  test('another address typed while signing in again adds a phone system and leaves the first alone', () async {
+    await flow().checkAddress(url);
+    await flow().signIn('e2e_owner', server.password);
+    final first = container.read(phoneSystemsProvider).value!.active!;
+    await container.read(phoneSystemsProvider.notifier).signOut(first.id);
+
+    container.invalidate(signInProvider);
+    container.listen(signInProvider, (_, _) {});
+    await flow().resume(first.id);
+    await flow().checkAddress(url.replaceFirst('127.0.0.1', 'localhost'));
+    await flow().signIn('e2e_owner', server.password);
+
+    final systems = container.read(phoneSystemsProvider).value!;
+    expect(systems.systems, hasLength(2));
+    expect(systems.byId(first.id)!.address, first.address);
+    expect(systems.active!.address.uri.host, 'localhost');
+  });
+
   test('ProviderSignIn times out cleanly when an external browser session never returns', () async {
     browser.hangForever = true;
     final address = ServerAddress.parse(url, allowPlainHttp: true).$1!;

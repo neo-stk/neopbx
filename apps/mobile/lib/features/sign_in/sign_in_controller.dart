@@ -955,6 +955,7 @@ class SignInFlow extends Notifier<SignInState> {
   void cancelEnrolment() {
     _closeConnection();
     unawaited(_discardPendingKey());
+    _systemId = null;
     state = const SignInState();
   }
 
@@ -1331,7 +1332,8 @@ class SignInFlow extends Notifier<SignInState> {
     final address = state.address!;
     final keyId = _pendingKeyId!;
     final existing = (await ref.read(phoneSystemsProvider.future)).byAddress(address);
-    final id = _systemId ?? existing?.id ?? _newId();
+    // By its address only: another address typed while signing in again is another phone system
+    final id = existing?.id ?? _newId();
 
     var current = session;
     final temp = _factory.connectApp(
