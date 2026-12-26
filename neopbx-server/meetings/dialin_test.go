@@ -252,6 +252,39 @@ func TestAnUnknownNumberIsAskedAgainAndAnotherCompanysMeetingIsNotFound(t *testi
 	}
 }
 
+// A meeting number that cannot be looked up for a moment is asked for again
+// and does not count as a wrong one.
+func TestTheNumberIsAskedAgainWhileTheDatabaseFails(t *testing.T) {
+	h := newDialHarness(t)
+	m := h.instant(h.person("anna", h.dept, "user"), Input{Passcode: str("4711")})
+	asked := func() (n int) {
+		for _, a := range h.ast.Actions() {
+			if strings.HasPrefix(a, "play ") && strings.Contains(a, fmt.Sprintf("/t/%d", int(dialTones[PromptNumber]))) {
+				n++
+			}
+		}
+		return n
+	}
+	rename := func(from, to string) {
+		if _, err := h.db.Exec(h.ctx, "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.call()
+	rename("meetings", "meetings_away")
+	for range 3 {
+		before := asked()
+		h.trunk.SendDTMF(m.Number + "#")
+		h.until("the number prompt again", func() bool { return asked() > before || h.played(PromptGoodbye) })
+	}
+	rename("meetings_away", "meetings")
+	if h.played(PromptUnknown) || h.played(PromptGoodbye) {
+		t.Fatal("the failed look-ups counted as wrong numbers")
+	}
+	h.trunk.SendDTMF(m.Number + "#")
+	h.until("the passcode prompt", func() bool { return h.played(PromptPasscode) })
+}
+
 func TestACallerWaitsInTheLobbyUntilAdmitted(t *testing.T) {
 	h := newDialHarness(t)
 	anna := h.person("anna", h.dept, "user")

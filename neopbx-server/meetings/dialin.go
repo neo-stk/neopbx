@@ -306,6 +306,10 @@ func (a *dialInApp) submit(c *engine.Call) {
 			return m
 		}, func(c *engine.Call, v any) {
 			a.busy = false
+			if err, failed := v.(error); failed && !errors.Is(err, ErrNotFound) {
+				a.ask(c, PromptNumber) // unreadable just now: not a wrong number
+				return
+			}
 			m, ok := v.(*Meeting)
 			if !ok || m.Closed() {
 				a.retry(c, PromptUnknown, PromptNumber)
