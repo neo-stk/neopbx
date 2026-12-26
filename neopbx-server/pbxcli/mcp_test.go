@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -596,5 +597,55 @@ func TestMCPNeedsAToken(t *testing.T) {
 	}
 	if code, _, _ := runTest(t, map[string]string{EnvURL: "https://pbx.example.com", EnvToken: testToken}, "", "mcp", "--groups", "nope"); code != ExitUsage {
 		t.Errorf("unknown group: %d", code)
+	}
+}
+
+// What a tool does not take is refused before anything runs, as on the
+// command line: an argument too many, a misspelled flag.
+func TestMCPRefusesInputTheCommandDoesNotTake(t *testing.T) {
+	f := newFake(t)
+	flags := []string{"--allow-writes", "--allow-agent-confirm"}
+	refused := func(answers map[string]map[string]any, want map[string]string) {
+		t.Helper()
+		for id, name := range want {
+			if text, isErr := resultText(answers[id]); !isErr || !strings.Contains(text, name) {
+				t.Errorf("%s: %q, want a refusal that names %s", id, text, name)
+			}
+		}
+		if len(f.reqs) != 0 {
+			t.Errorf("requests: %v", f.seen())
+		}
+	}
+	answers, _ := mcpSession(t, envFor(f), flags,
+		modernCall(1, "extensions_list", `{"statuss":"away"}`, false),
+		modernCall(2, "extensions_update", `{"id":"x1","ring_seconds":20}`, false),
+		modernCall(3, "extensions_update", `{"id":"x1","body":"{}"}`, false),
+		modernCall(4, "extensions_list", `{"all":"true"}`, false))
+	refused(answers, map[string]string{"1": "statuss", "2": "ring_seconds", "3": "body", "4": "all"})
+	answers, _ = mcpSession(t, envFor(f), append(flags, "--compact"),
+		modernCall(1, "neopbx_run", `{"command":"extensions delete","args":["x1","x2"],"confirm":true}`, false),
+		modernCall(2, "neopbx_run", `{"command":"extensions list","flags":{"statuss":"away"}}`, false),
+		modernCall(3, "neopbx_run", `{"command":"extensions list","limit":5}`, false))
+	refused(answers, map[string]string{"1": "extensions delete", "2": "statuss", "3": "limit"})
+}
+
+// A chat message's text is the flag body: the tool asks for text and takes
+// no object there. A flag that takes JSON takes a list as it is.
+func TestMCPKeepsAFlagNamedBody(t *testing.T) {
+	f := newFake(t)
+	answers, _ := mcpSessionOn(t, mustLoad(t), envFor(f), []string{"--allow-writes"}, modern(1, "tools/list", "", false),
+		modernCall(2, "chat_send", `{"id":"7","body":{"text":"Hello"}}`, false),
+		modernCall(3, "chat_send", `{"id":"7","body":"Hello"}`, false),
+		modernCall(4, "phonebook_update", `{"id":"7","numbers":[{"kind":"work","number":"+493023125000"}]}`, false))
+	schema, _ := tools(answers["1"])["chat_send"]["inputSchema"].(map[string]any)
+	props, _ := schema["properties"].(map[string]any)
+	if body, _ := props["body"].(map[string]any); body["type"] != "string" {
+		t.Errorf("chat_send's body in the schema: %v", body)
+	}
+	if text, isErr := resultText(answers["2"]); !isErr {
+		t.Errorf("an object as the message: %q", text)
+	}
+	if want := []string{`{"body":"Hello"}`, `{"numbers":[{"kind":"work","number":"+493023125000"}]}`}; !slices.Equal(f.body, want) {
+		t.Errorf("sent %q, want %q", f.body, want)
 	}
 }

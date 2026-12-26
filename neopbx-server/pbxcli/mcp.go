@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -476,7 +478,7 @@ func (s *mcpServer) list(asks bool) []mcpTool {
 			{
 				Name: "neopbx_run", Title: "Run a NeoPBX command",
 				Description: "Run one command, like \"server health\". args are its arguments in order, flags its flags by name.",
-				InputSchema: map[string]any{"type": "object", "required": []string{"command"}, "properties": map[string]any{
+				InputSchema: map[string]any{"type": "object", "additionalProperties": false, "required": []string{"command"}, "properties": map[string]any{
 					"command": map[string]any{"type": "string", "description": "the group and action, like server health"},
 					"args":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 					"flags":   map[string]any{"type": "object", "description": "flag name to value"},
@@ -538,7 +540,7 @@ func toolOf(c *Command, asks bool) mcpTool {
 		props["all"] = map[string]any{"type": "boolean", "description": "read every page from offset on"}
 	}
 	props["query"] = map[string]any{"type": "object", "description": "more query parameters, name to text", "additionalProperties": map[string]any{"type": "string"}}
-	if !c.ReadOnly() {
+	if c.takesBody() {
 		props["body"] = map[string]any{"type": "object", "description": "more fields of the request body"}
 	}
 	if c.AsksFirst() && !asks {
@@ -567,7 +569,7 @@ func toolOf(c *Command, asks bool) mcpTool {
 		Name:        toolName(c),
 		Title:       c.Summary,
 		Description: desc,
-		InputSchema: map[string]any{"type": "object", "properties": props, "required": required},
+		InputSchema: map[string]any{"type": "object", "additionalProperties": false, "properties": props, "required": required},
 		Annotations: map[string]any{
 			"title":           c.Summary,
 			"readOnlyHint":    c.ReadOnly(),
@@ -576,6 +578,53 @@ func toolOf(c *Command, asks bool) mcpTool {
 			"openWorldHint":   false,
 		},
 	}
+}
+
+// takesBody reports whether a tool takes more fields of the request body as
+// body: one that writes, unless a flag of its own has that name (a chat
+// message's text).
+func (c *Command) takesBody() bool {
+	return !c.ReadOnly() && !slices.ContainsFunc(c.Flags, func(f Flag) bool { return f.Name == "body" })
+}
+
+// checkInput says what of a tool's arguments the command does not take, ""
+// when it takes them all.
+func checkInput(c *Command, args map[string]any) string {
+	// confirm is no mistake on a command that asks nothing
+	known := map[string]bool{"query": true, "confirm": true}
+	objects := []string{"query"}
+	for _, a := range c.Args {
+		known[a.Name] = true
+	}
+	for _, f := range c.Flags {
+		known[f.Name] = true
+	}
+	if c.List {
+		known["limit"], known["offset"], known["all"] = true, true, true
+	}
+	if c.takesBody() {
+		known["body"] = true
+		objects = append(objects, "body")
+	}
+	if why := unknownInput(c.Name, args, known); why != "" {
+		return why
+	}
+	for _, name := range objects {
+		if _, ok := args[name].(map[string]any); !ok && args[name] != nil {
+			return name + " must be an object: nothing was done"
+		}
+	}
+	return ""
+}
+
+// unknownInput names the first argument that is not known.
+func unknownInput(of string, args map[string]any, known map[string]bool) string {
+	for _, name := range slices.Sorted(maps.Keys(args)) {
+		if !known[name] {
+			return fmt.Sprintf("%s takes no %q, it takes %s: nothing was done", of, name, strings.Join(slices.Sorted(maps.Keys(known)), ", "))
+		}
+	}
+	return ""
 }
 
 // asksFirstWhy says why a command needs the person's yes.
@@ -611,20 +660,29 @@ func (s *mcpServer) call(req mcpRequest, name string, args map[string]any, respo
 			if cmd == nil || !s.offered(cmd) {
 				return toolResult(fmt.Sprintf("no command %q is offered here; look it up with neopbx_commands", command), true), nil
 			}
+			if why := unknownInput(name, args, map[string]bool{"command": true, "args": true, "flags": true, "confirm": true}); why != "" {
+				return toolResult(why, true), nil
+			}
 			named := map[string]any{}
 			if v, ok := args["confirm"]; ok {
 				named["confirm"] = v
 			}
-			list, _ := args["args"].([]any)
-			for i, a := range cmd.Args {
-				if i < len(list) {
-					named[a.Name] = fmt.Sprint(list[i])
-				}
+			list, ok := args["args"].([]any)
+			if !ok && args["args"] != nil {
+				return toolResult("args must be a list: nothing was done", true), nil
 			}
-			if flags, ok := args["flags"].(map[string]any); ok {
-				for k, v := range flags {
-					named[k] = v
-				}
+			if len(list) > len(cmd.Args) {
+				return toolResult(fmt.Sprintf("%s takes %d argument(s), got %d: nothing was done", cmd.Name, len(cmd.Args), len(list)), true), nil
+			}
+			for i, v := range list {
+				named[cmd.Args[i].Name] = fmt.Sprint(v)
+			}
+			flags, ok := args["flags"].(map[string]any)
+			if !ok && args["flags"] != nil {
+				return toolResult("flags must be an object: nothing was done", true), nil
+			}
+			for k, v := range flags {
+				named[k] = v
 			}
 			return s.run(req, name, cmd, named, args, responses, state)
 		}
@@ -678,6 +736,9 @@ func (s *mcpServer) run(req mcpRequest, tool string, cmd *Command, args, toolArg
 		return toolResult("This "+asksFirstWhy(cmd)+", so it runs only after the person's yes, and this MCP client cannot ask the person (MCP elicitation): nothing was done."+
 			" The person can run it in the console or with the neopbx command line, or start neopbx mcp with --allow-agent-confirm.", true), nil
 	}
+	if why := checkInput(cmd, args); why != "" {
+		return toolResult(why, true), nil
+	}
 	if cmd.AsksFirst() {
 		switch {
 		case req.asks && req.modern:
@@ -719,12 +780,20 @@ func (s *mcpServer) run(req mcpRequest, tool string, cmd *Command, args, toolArg
 		}
 		switch x := v.(type) {
 		case []any:
+			if f.Type == "json" {
+				raw, _ := json.Marshal(x)
+				o.flags[f.Name] = []string{string(raw)}
+				continue
+			}
 			parts := make([]string, 0, len(x))
 			for _, item := range x {
 				parts = append(parts, fmt.Sprint(item))
 			}
 			o.flags[f.Name] = []string{strings.Join(parts, ",")}
 		case map[string]any:
+			if f.Type != "json" {
+				return toolResult(f.Name+" takes no object: nothing was done", true), nil
+			}
 			raw, _ := json.Marshal(x)
 			o.flags[f.Name] = []string{string(raw)}
 		default:
@@ -746,14 +815,17 @@ func (s *mcpServer) run(req mcpRequest, tool string, cmd *Command, args, toolArg
 				*target = n
 			}
 		}
-		o.all, _ = args["all"].(bool)
+		var ok bool
+		if o.all, ok = args["all"].(bool); !ok && args["all"] != nil {
+			return toolResult("all must be true or false", true), nil
+		}
 	}
 	if q, ok := args["query"].(map[string]any); ok {
 		for k, v := range q {
 			o.queries = append(o.queries, kv{k, fmt.Sprint(v)})
 		}
 	}
-	if body, ok := args["body"].(map[string]any); ok && !cmd.ReadOnly() {
+	if body, ok := args["body"].(map[string]any); ok && cmd.takesBody() {
 		for k, v := range body {
 			raw, _ := json.Marshal(v)
 			o.rawFields = append(o.rawFields, kv{k, string(raw)})
