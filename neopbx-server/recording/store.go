@@ -751,9 +751,13 @@ func (f Filter) where() (string, []any) {
 		args = append(args, f.CallID)
 	}
 	if f.Number != "" {
-		like := "%" + strings.NewReplacer("%", "", "_", "").Replace(f.Number) + "%"
-		where = append(where, "(r.from_number LIKE ? OR r.to_number LIKE ? OR r.from_name LIKE ? OR r.to_name LIKE ?)")
-		args = append(args, like, like, like, like)
+		like := "%" + store.EscapeLike(strings.ToLower(f.Number)) + "%"
+		var match []string
+		for _, column := range []string{"r.from_number", "r.to_number", "r.from_name", "r.to_name"} {
+			match = append(match, store.LowerFor(column, f.Number)+` LIKE ? ESCAPE '\'`)
+			args = append(args, like)
+		}
+		where = append(where, "("+strings.Join(match, " OR ")+")")
 	}
 	if !f.From.IsZero() {
 		where = append(where, "r.started_at >= ?")
