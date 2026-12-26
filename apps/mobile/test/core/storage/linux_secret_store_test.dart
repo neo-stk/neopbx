@@ -59,6 +59,13 @@ class _FakeSecretService {
   var _next = 0;
   final sessions = <String>[];
 
+  /// The service started again: it knows none of the sessions it gave out.
+  void restart() => sessions.clear();
+
+  DBusMethodErrorResponse? noSession(DBusValue session) => sessions.contains(session.asObjectPath().value)
+      ? null
+      : DBusMethodErrorResponse('org.freedesktop.Secret.Error.NoSession');
+
   Future<void> start() async {
     await client.requestName(_service);
     await client.registerObject(_ServiceObject(this));
@@ -106,6 +113,7 @@ class _Item extends DBusObject {
     switch (call.name) {
       case 'GetSecret':
         if (fake.lockedItems) return DBusMethodErrorResponse('org.freedesktop.Secret.Error.IsLocked');
+        if (fake.noSession(call.values[0]) case final refused?) return refused;
         return DBusMethodSuccessResponse([
           DBusStruct([
             call.values[0],
@@ -133,11 +141,9 @@ class _ServiceObject extends DBusObject {
     switch (call.name) {
       case 'OpenSession':
         if (call.values[0].asString() != 'plain') return DBusMethodErrorResponse.notSupported();
-        fake.sessions.add('s');
-        return DBusMethodSuccessResponse([
-          const DBusVariant(DBusString('')),
-          DBusObjectPath('/org/freedesktop/secrets/session/s1'),
-        ]);
+        final session = '/org/freedesktop/secrets/session/s${fake._next++}';
+        fake.sessions.add(session);
+        return DBusMethodSuccessResponse([const DBusVariant(DBusString('')), DBusObjectPath(session)]);
       case 'SearchItems':
         final want = _strings(call.values[0]);
         final found = [
@@ -181,6 +187,7 @@ class _CollectionObject extends DBusObject {
     if (call.name != 'CreateItem') return DBusMethodErrorResponse.unknownMethod();
     final props = call.values[0].asStringVariantDict();
     final attributes = _strings(props['org.freedesktop.Secret.Item.Attributes']!);
+    if (fake.noSession(call.values[1].asStruct()[0]) case final refused?) return refused;
     final secret = call.values[1].asStruct()[2].asByteArray().toList();
     final item = await fake.addItem(attributes, secret);
     return DBusMethodSuccessResponse([item, DBusObjectPath('/')]);
@@ -266,6 +273,15 @@ void main() {
     await store.delete('session.a');
     expect(await store.read('session.a'), isNull);
     expect(await store.read('session.b'), 'other');
+  });
+
+  test('a secret service that restarted is asked with a new session', () async {
+    await store.write('session.a', 'first');
+    fake.restart();
+    expect(await store.read('session.a'), 'first');
+    fake.restart();
+    await store.write('session.a', 'second');
+    expect(await store.read('session.a'), 'second');
   });
 
   test('a locked item is unlocked through the prompt; a dismissed prompt is an error', () async {
