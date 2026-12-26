@@ -259,6 +259,14 @@
 
 	let departments = $state.raw<Department[]>([]);
 	let dids = $state.raw<DID[]>([]);
+	async function loadDIDs(signal?: AbortSignal) {
+		if (!can('number.view')) return;
+		try {
+			dids = await allDIDs(signal);
+		} catch {
+			// The numbers stay as they were read before
+		}
+	}
 
 	// The person's own numbers (#1300): one switch lets all of them take
 	// faxes into the person's own box (PUT/DELETE /api/users/{id}/fax)
@@ -286,11 +294,7 @@
 					(list) => (departments = list),
 					() => (departments = [])
 				);
-			if (can('number.view'))
-				allDIDs(ctrl.signal).then(
-					(list) => (dids = list),
-					() => (dids = [])
-				);
+			void loadDIDs(ctrl.signal);
 			// The targets a rule may name, as the status page offers them
 			allItems((limit, offset) => listStatuses({ limit, offset })).then(
 				(list) => (extensions = list.map((x) => ({ id: x.extension_id, number: x.number, name: x.name }))),
@@ -1333,7 +1337,11 @@
 			extension={extensionSheet.extension}
 			{departments}
 			account={{ id: p.user.id, display_name: p.user.display_name }}
-			onclose={() => (extensionSheet = null)}
+			onclose={() => {
+				extensionSheet = null;
+				// The sheet sets the numbers that lead to the extension last
+				void loadDIDs();
+			}}
 			onsaved={() => void load(true)}
 		/>
 	{/if}
