@@ -415,6 +415,7 @@ class CallEngine {
       // Nothing came of it: the person is back where they were
       if (identical(_turnedTo, turn)) {
         _turnedTo = before;
+        await _backToDials();
       }
       rethrow;
     } finally {
@@ -1908,7 +1909,7 @@ class CallEngine {
       if (pc != null) {
         await pc.setRemoteAnswer(remoteSdp, provisional: true);
         call.lastProvisionalRemoteSdp = remoteSdp;
-        await pc.setRemoteAudioEnabled(enabled: true);
+        await pc.setRemoteAudioEnabled(enabled: !call.isAside);
       }
       _emit();
       return;
@@ -2078,6 +2079,9 @@ class CallEngine {
     call.sipReasonPhrase = sipReasonPhrase;
     call.endedAt = _config.clock();
     await call.closePeerConnection();
+    if (identical(_turnedTo, call)) {
+      await _backToDials();
+    }
 
     if (_activeCallId == call.id) {
       _ManagedCall? nextActive;
@@ -2140,7 +2144,8 @@ class CallEngine {
           continue;
         }
         if (!other.microphoneOptional &&
-            (other.state == CallState.connecting ||
+            (other.ringsOut ||
+                other.state == CallState.connecting ||
                 other.state == CallState.reconnecting)) {
           await _leave(other);
           continue;
@@ -2162,6 +2167,17 @@ class CallEngine {
         return left;
       }
       await dial.future;
+    }
+  }
+
+  /// The call the person turned to is over: a dial they left for it while it
+  /// rang gets the microphone when it is answered.
+  Future<void> _backToDials() async {
+    for (final call in _liveCalls()) {
+      if (call.putAside && call.ringsOut) {
+        call.putAside = false;
+        await call.peerConnection?.setRemoteAudioEnabled(enabled: true);
+      }
     }
   }
 
@@ -2837,6 +2853,12 @@ class _ManagedCall {
   StreamSubscription<PeerIceState>? _iceSub;
 
   bool get isEnded => state == CallState.ended;
+
+  /// Placed from here and not answered yet.
+  bool get ringsOut =>
+      state == CallState.dialing ||
+      state == CallState.ringingOut ||
+      state == CallState.earlyMedia;
 
   bool get isEstablished =>
       state == CallState.answered ||

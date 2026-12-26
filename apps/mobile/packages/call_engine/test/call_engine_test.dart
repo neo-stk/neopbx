@@ -2769,6 +2769,46 @@ void main() {
       });
     });
 
+    for (final overFirst in [false, true]) {
+      test(
+          'a dial that rings while a second one is up '
+          '${overFirst ? 'has the microphone when that one is over' : 'goes on hold when it is answered'}',
+          () {
+        fakeAsync((async) {
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          );
+          unawaited(h.engine.start());
+          async.flushMicrotasks();
+          h.server.autoAnswerOutgoing = false;
+          late String first, second;
+          unawaited(h.engine.dial('201').then((id) => first = id));
+          async.flushMicrotasks();
+          h.server.autoAnswerOutgoing = true;
+          unawaited(h.engine.dial('203').then((id) => second = id));
+          async.elapse(const Duration(seconds: 2));
+          final [one, two] = h.media.createdPeers;
+          expectTalking(h, second, two);
+          if (overFirst) {
+            unawaited(h.engine.hangup(second));
+            async.elapse(const Duration(seconds: 1));
+          }
+          h.server.respondToOutgoingInvite(first,
+              statusCode: 200, sdp: buildTestSdp());
+          async.elapse(const Duration(seconds: 3));
+          if (overFirst) {
+            expectTalking(h, first, one);
+          } else {
+            expectTalking(h, second, two);
+            expectAside(h, first, one);
+            expect(h.server.clientReInvites.single.direction,
+                SdpDirection.sendonly);
+          }
+          done(h, async);
+        });
+      });
+    }
+
     test('a call that is not up yet goes on hold for an emergency call', () {
       fakeAsync((async) {
         final h = _TestHarness(
