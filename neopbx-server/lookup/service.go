@@ -257,7 +257,13 @@ func (s *Service) StatusOf(id int64) Status {
 	return Status{}
 }
 
-func (s *Service) note(id int64, err error) {
+// note keeps how a request of ctx to a provider went. One that was given up,
+// because another provider made it unnecessary or the person typed on, says
+// nothing about the provider.
+func (s *Service) note(ctx context.Context, id int64, err error) {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := s.status[id]
@@ -326,10 +332,7 @@ func (s *Service) askOne(ctx context.Context, p Provider, plan *numbering.Plan, 
 	if err == nil {
 		contact, err = ask(c)
 	}
-	if !errors.Is(ctx.Err(), context.Canceled) {
-		// A lookup another provider made unnecessary is no failure.
-		s.note(p.ID, err)
-	}
+	s.note(ctx, p.ID, err)
 	s.mu.Lock()
 	delete(s.inflight, key)
 	if err == nil && gen == s.gen && p.CacheSeconds > 0 {
@@ -591,7 +594,7 @@ func (s *Service) test(ctx context.Context, p Provider, ask func(*conn, *numberi
 		c.traces = &out.Requests
 		out.Contact, err = ask(c, plan)
 	}
-	s.note(p.ID, err)
+	s.note(ctx, p.ID, err)
 	out.DurationMS = s.now().Sub(start).Milliseconds()
 	out.Error = FailureCode(err)
 	return out
@@ -641,7 +644,7 @@ func (s *Service) SearchScope(ctx context.Context, person int64, scope access.Sc
 			}
 			if err != nil {
 				bad[i] = true
-				s.note(p.ID, err)
+				s.note(ctx, p.ID, err)
 			}
 		}()
 	}

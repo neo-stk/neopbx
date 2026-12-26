@@ -741,3 +741,25 @@ func TestASlowProviderHoldsUpOnlyItsOwnCallJournal(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// A search the person gave up by typing on is no failure of the provider.
+func TestASearchGivenUpIsNoFailure(t *testing.T) {
+	f := newFixture(t)
+	ctx, giveUp := context.WithCancel(t.Context())
+	defer giveUp()
+	api := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		giveUp()
+		<-r.Context().Done()
+	}))
+	defer api.Close()
+	tpl, _ := Shipped(TemplateRESTJSON)
+	p := f.save(Provider{Name: "CRM", Template: tpl.ID, Enabled: true, BaseURL: api.URL, AuthKind: AuthNone, SearchLimit: DefaultSearchLimit,
+		AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 5000, Mapping: tpl.Mapping, Departments: []int64{support}})
+	found, err := f.s.SearchScope(ctx, 1, access.Scope{IDs: []int64{support}}, "nor", 5)
+	if err != nil || found.Asked != 1 {
+		t.Fatalf("%+v, %v", found, err)
+	}
+	if st := f.s.StatusOf(p.ID); st.LastError != "" {
+		t.Errorf("status %+v", st)
+	}
+}
