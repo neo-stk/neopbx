@@ -1,5 +1,6 @@
 // Command neopbx-asterisk-log passes Asterisk's log through, but for the two
-// lines Asterisk writes for every SIP packet its address list rejects. A
+// lines Asterisk writes for every SIP packet its address list rejects, and one
+// with a caller's location. A
 // blocked address that sends a hundred packets a second would turn the
 // journal or the container log over within minutes. Instead it writes one
 // line when an address is first rejected and one with the count once the
@@ -13,7 +14,13 @@
 //	[<time>] NOTICE[<thread>]: acl.c:<line> ast_apply_acl_internal: SIP ACL: Rejecting '<address>' due to a failure to pass ACL '(BASELINE)'
 //	[<time>] WARNING[<thread>]: res_pjsip_acl.c:<line> apply_acl: Incoming SIP message from <address>:<port> did not pass ACL test
 //
-// From such a line it takes the address alone, and only when it reads as an
+// It leaves out one more line, which would write down where a caller is: the
+// one res_pjsip_geolocation writes, while it is loaded, for a call with a
+// location that nobody here reads (#2696):
+//
+//	[<time>] NOTICE[<thread>]: res_pjsip_geolocation.c:<line> handle_incoming_request:  <channel>: Message has Geolocation header '<location>' but endpoint has no geoloc_incoming_call_profile. Done.
+//
+// From a rejection it takes the address alone, and only when it reads as an
 // IP address; what it writes names that address as the IP parser prints
 // it. Every other line passes unchanged, byte for byte. It keeps at most
 // maxAddresses addresses: lines of further ones pass. A line whose time is
@@ -56,6 +63,8 @@ var (
 	stamp     = `^\[([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z)\] `
 	aclLine   = regexp.MustCompile(stamp + `NOTICE\[[0-9]{1,10}\]: acl\.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '([0-9A-Fa-f:.]{1,64})' due to a failure to pass ACL '(?:\(BASELINE\)|[A-Za-z0-9_.-]{1,80})'\r?$`)
 	pjsipLine = regexp.MustCompile(stamp + `WARNING\[[0-9]{1,10}\]: res_pjsip_acl\.c:158 apply_acl: Incoming SIP message from ([0-9A-Fa-f:.\[\]]{1,72}) did not pass ACL test\r?$`)
+	// Whatever the caller sent in the header, the line starts like this
+	locationLine = regexp.MustCompile(stamp + `NOTICE\[[0-9]{1,10}\]: res_pjsip_geolocation\.c:[0-9]{1,5} handle_incoming_request:  ?[A-Za-z0-9/_.-]{1,120}: Message has Geolocation header '`)
 )
 
 type entry struct {
@@ -111,10 +120,14 @@ func (f *filter) write(b []byte) {
 	f.open = b[len(b)-1] != '\n'
 }
 
-// take reports whether the line is a rejection the filter counts.
+// take reports whether the line stays out of the log: a rejection the filter
+// counts, or a caller's location.
 func (f *filter) take(b []byte) bool {
 	if len(b) > maxLine || !bytes.HasPrefix(b, []byte("[")) {
 		return false
+	}
+	if locationLine.Match(b) {
+		return true
 	}
 	text := bytes.TrimSuffix(b, []byte("\n"))
 	counted := true

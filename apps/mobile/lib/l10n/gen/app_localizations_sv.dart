@@ -3839,6 +3839,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get settingsRemove => 'Ta bort från den här telefonen';
 
   @override
+  String get settingsRemoveEmergency => 'Ett nödsamtal pågår. Lägg på först.';
+
+  @override
   String get settingsRemoveText =>
       'Appen loggar ut och glömmer det här telefonsystemet. Du kan lägga till det igen senare.';
 

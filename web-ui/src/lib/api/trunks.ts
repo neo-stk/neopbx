@@ -189,6 +189,8 @@ export const Trunk = v.object({
 	inbound: v.boolean(),
 	outbound: v.boolean(),
 	default_destination: v.nullable(Destination),
+	/** Sends the caller's address, floor and room with an emergency call; only over TCP or TLS */
+	emergency_location: v.boolean(),
 	departments: v.array(TrunkDepartment),
 	created_at: v.string(),
 	updated_at: v.string()
@@ -361,6 +363,7 @@ export interface TrunkFields {
 	outbound?: boolean;
 	enabled?: boolean;
 	default_destination?: Destination | null;
+	emergency_location?: boolean;
 	/** A new trunk's DIDs (E.164) */
 	numbers?: string[];
 	department_id?: string;

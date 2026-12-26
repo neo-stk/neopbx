@@ -111,6 +111,10 @@ type Trunk struct {
 	// the first server could not take, or one while the first is not
 	// registered, goes there before the next line.
 	Second bool
+	// SendsLocation says the provider takes the caller's address, floor and
+	// room with an emergency call (#2696): such a call goes out through the
+	// line's own endpoint for it first (LocationSuffix).
+	SendsLocation bool
 }
 
 // Resource is the trunk's PJSIP endpoint name.
@@ -119,6 +123,18 @@ func (t Trunk) Resource() string { return TrunkEndpointPrefix + t.ID }
 // SecondServerSuffix ends the PJSIP endpoint and the registration of a
 // line's second server: trk-<id>-2 (#213).
 const SecondServerSuffix = "-2"
+
+// LocationSuffix ends the PJSIP endpoint an emergency call with a location
+// takes: trk-<id>-loc, and trk-<id>-2-loc at the second server. Asterisk drops
+// an endpoint that sends locations when its module for them is not loaded, so
+// the line's own endpoint never does (#2696).
+const LocationSuffix = "-loc"
+
+// lineOfEndpoint is the line's id in the name of one of its endpoints,
+// without TrunkEndpointPrefix.
+func lineOfEndpoint(name string) string {
+	return strings.TrimSuffix(strings.TrimSuffix(name, LocationSuffix), SecondServerSuffix)
+}
 
 // SecondResource is the PJSIP endpoint calls out to the line's second
 // server take.

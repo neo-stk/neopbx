@@ -119,7 +119,8 @@ func sampleConfig() Config {
 			// proxy found by NAPTR and SRV, a separate registration
 			// identity, a digest realm, optional SRTP, T.38, session
 			// timers, CRLF keep-alives and no NAT helpers. It signs in for
-			// a whole block of numbers (#211).
+			// a whole block of numbers (#211). It sends the caller's place with
+			// emergency calls (#2696).
 			ID:                    "t4",
 			BulkRegistration:      true,
 			Mode:                  TrunkRegister,
@@ -147,6 +148,7 @@ func sampleConfig() Config {
 			NATOff:                true,
 			RegistrationSeconds:   600,
 			DIDs:                  []string{"+493023125000"},
+			SendsLocation:         true,
 		},
 	}
 	cfg.Trunks = append(cfg.Trunks,
@@ -185,7 +187,7 @@ func sampleConfig() Config {
 		{Name: "default", Directory: "/var/lib/neopbx/moh/default"},
 	}
 	cfg.Fax = Fax{Enabled: true}
-	cfg.Modules = append(sampleRequiredModules(), "bridge_native_rtp", "codec_alaw", "codec_ulaw", "codec_g722")
+	cfg.Modules = append(sampleRequiredModules(), "res_geolocation", "res_pjsip_geolocation", "bridge_native_rtp", "codec_alaw", "codec_ulaw", "codec_g722")
 	return cfg
 }
 

@@ -3831,6 +3831,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get settingsRemove => 'Odebrat z tohoto telefonu';
 
   @override
+  String get settingsRemoveEmergency => 'Probíhá tísňové volání. Nejprve zavěste.';
+
+  @override
   String get settingsRemoveText => 'Aplikace se odhlásí a zapomene tuto ústřednu. Později ji můžeš přidat znovu.';
 
   @override

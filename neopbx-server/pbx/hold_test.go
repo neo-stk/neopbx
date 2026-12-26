@@ -88,7 +88,7 @@ func TestRegistrationAndContactLinesAreRead(t *testing.T) {
 
 // scriptControl answers "pjsip show registrations" from a script, one
 // answer per look (the last one stays), and counts the sign-ins sent. It
-// says it is the build in version, NeoPBX's level 13 when empty; failLooks
+// says it is the build in version, NeoPBX's level 14 when empty; failLooks
 // looks fail before the script goes on, and a send fails while failSend
 // is set.
 type scriptControl struct {
@@ -105,7 +105,7 @@ type scriptControl struct {
 // patchedVersion and stockVersion are what "core show version" says on
 // NeoPBX's build of level 1 and on a stock Asterisk.
 const (
-	patchedVersion = "Asterisk 24.0.0 built by neopbx level 13 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n"
+	patchedVersion = "Asterisk 24.0.0 built by neopbx level 14 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n"
 	stockVersion   = "Asterisk 24.0.0 built by neopbx @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n"
 )
 

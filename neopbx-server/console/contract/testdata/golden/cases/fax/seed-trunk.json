@@ -45,6 +45,7 @@
         "created_at": "<time>",
         "default_destination": null,
         "departments": [],
+        "emergency_location": false,
         "enabled": true,
         "has_password": false,
         "id": "{seed_trunk}",

@@ -3842,6 +3842,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsRemove => 'Hapus dari telepon ini';
 
   @override
+  String get settingsRemoveEmergency => 'Panggilan darurat sedang berlangsung. Tutup telepon dulu.';
+
+  @override
   String get settingsRemoveText =>
       'Aplikasi keluar dan melupakan sistem telepon ini. Anda dapat menambahkannya lagi nanti.';
 

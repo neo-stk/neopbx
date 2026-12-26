@@ -373,6 +373,73 @@ export function setDepartmentEmergency(
 	});
 }
 
+/* ── Where phones are, and who is told (trunk.edit from a system role) ── */
+
+export const EmergencyLocation = v.object({
+	house_number: v.string(),
+	street: v.string(),
+	city: v.string(),
+	state: v.string(),
+	postal_code: v.string(),
+	/** ISO 3166-1 alpha-2 */
+	country: v.string(),
+	floor: v.string(),
+	room: v.string()
+});
+export type EmergencyLocation = v.InferOutput<typeof EmergencyLocation>;
+
+export const EmergencyPlace = v.object({
+	/** The site's id, or main for the phones at no site */
+	id: v.string(),
+	name: v.string(),
+	location: EmergencyLocation,
+	/** Called, and sent a message in the app */
+	people: v.array(v.object({ extension_id: v.string(), number: v.string(), name: v.string() })),
+	/** Sent a mail */
+	addresses: v.array(v.string())
+});
+export type EmergencyPlace = v.InferOutput<typeof EmergencyPlace>;
+
+export const EmergencyPlaces = v.object({
+	places: v.array(EmergencyPlace),
+	/** The phones with a location of their own */
+	phones: v.array(
+		v.object({
+			device_id: v.string(),
+			name: v.string(),
+			extension_id: v.string(),
+			number: v.string(),
+			location: EmergencyLocation
+		})
+	)
+});
+export type EmergencyPlaces = v.InferOutput<typeof EmergencyPlaces>;
+export type EmergencyPhone = EmergencyPlaces['phones'][number];
+
+export function getEmergencyPlaces(signal?: AbortSignal): Promise<EmergencyPlaces> {
+	return api(wrapped(EmergencyPlaces), '/api/emergency/places', { signal });
+}
+
+export function setEmergencyPlace(
+	id: string,
+	body: { location?: EmergencyLocation; extension_ids?: string[]; addresses?: string[] }
+): Promise<EmergencyPlaces> {
+	return api(wrapped(EmergencyPlaces), `/api/emergency/places/${encodeURIComponent(id)}`, {
+		method: 'PUT',
+		body
+	});
+}
+
+export function setEmergencyPhonePlace(
+	deviceId: string,
+	location: Partial<EmergencyLocation>
+): Promise<EmergencyPlaces> {
+	return api(wrapped(EmergencyPlaces), `/api/emergency/phones/${encodeURIComponent(deviceId)}`, {
+		method: 'PUT',
+		body: { location }
+	});
+}
+
 /* ── Calling settings ── */
 
 export const CallingSettings = v.object({

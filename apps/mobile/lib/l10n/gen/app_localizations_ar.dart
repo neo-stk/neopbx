@@ -3810,6 +3810,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsRemove => 'إزالة من هذا الهاتف';
 
   @override
+  String get settingsRemoveEmergency => 'هناك مكالمة طوارئ جارية. أنهِ المكالمة أولاً.';
+
+  @override
   String get settingsRemoveText => 'يسجّل التطبيق الخروج وينسى نظام الهاتف هذا. يمكنك إضافته مرة أخرى لاحقًا.';
 
   @override

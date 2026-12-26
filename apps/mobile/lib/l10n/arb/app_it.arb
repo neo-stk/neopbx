@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Rinomina centralino",
   "settingsPlayTone": "Riproduci la suoneria",
   "settingsRemove": "Rimuovi da questo telefono",
+  "settingsRemoveEmergency": "È in corso una chiamata di emergenza. Prima riaggancia.",
   "settingsRemoveText": "L’app si disconnette e dimentica questo centralino. Puoi aggiungerlo di nuovo più tardi.",
   "settingsRemoveTitle": "Rimuovere {name}?",
   "settingsRingTone": "Suoneria",

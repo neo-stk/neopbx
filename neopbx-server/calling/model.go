@@ -69,6 +69,7 @@ var (
 	ErrTransportInvalid     = invalid("transport_invalid")
 	ErrPhoneNumberInvalid   = invalid("phone_number_invalid")
 	ErrEmergencyRingInvalid = invalid("emergency_ring_invalid")
+	ErrLocationTransport    = invalid("emergency_location_transport")
 	ErrOutboundCallsInvalid = invalid("outbound_calls_invalid")
 	ErrShowNumberInvalid    = invalid("show_number_invalid")
 	ErrExtensionRingInvalid = invalid("extension_ring_seconds_invalid")
@@ -325,23 +326,26 @@ type NumberEntry struct {
 // admin's inputs of the template's fields except the password; Settings
 // holds the fields of a generic trunk.
 type Trunk struct {
-	ID                 int64             `json:"id,string"`
-	Name               string            `json:"name"`
-	TemplateID         string            `json:"template_id"`
-	Variant            string            `json:"variant"`
-	Transport          string            `json:"transport"`
-	Enabled            bool              `json:"enabled"`
-	Inputs             TrunkInputs       `json:"inputs"`
-	Settings           GenericSettings   `json:"settings"`
-	HasPassword        bool              `json:"has_password"`
-	MainNumber         string            `json:"main_number"`
-	CallLimit          int               `json:"call_limit"`
-	Inbound            bool              `json:"inbound"`
-	Outbound           bool              `json:"outbound"`
-	DefaultDestination *Destination      `json:"default_destination"`
-	Departments        []TrunkDepartment `json:"departments"`
-	CreatedAt          httpx.Time        `json:"created_at"`
-	UpdatedAt          httpx.Time        `json:"updated_at"`
+	ID                 int64           `json:"id,string"`
+	Name               string          `json:"name"`
+	TemplateID         string          `json:"template_id"`
+	Variant            string          `json:"variant"`
+	Transport          string          `json:"transport"`
+	Enabled            bool            `json:"enabled"`
+	Inputs             TrunkInputs     `json:"inputs"`
+	Settings           GenericSettings `json:"settings"`
+	HasPassword        bool            `json:"has_password"`
+	MainNumber         string          `json:"main_number"`
+	CallLimit          int             `json:"call_limit"`
+	Inbound            bool            `json:"inbound"`
+	Outbound           bool            `json:"outbound"`
+	DefaultDestination *Destination    `json:"default_destination"`
+	// EmergencyLocation sends the caller's location with an emergency call
+	// (package onsite). Only a line over TCP or TLS can (TakesLocation).
+	EmergencyLocation bool              `json:"emergency_location"`
+	Departments       []TrunkDepartment `json:"departments"`
+	CreatedAt         httpx.Time        `json:"created_at"`
+	UpdatedAt         httpx.Time        `json:"updated_at"`
 
 	sealed string
 }

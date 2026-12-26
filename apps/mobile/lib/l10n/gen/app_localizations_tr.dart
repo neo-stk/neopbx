@@ -3834,6 +3834,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsRemove => 'Bu telefondan kaldır';
 
   @override
+  String get settingsRemoveEmergency => 'Bir acil arama sürüyor. Önce aramayı kapatın.';
+
+  @override
   String get settingsRemoveText =>
       'Uygulama oturumu kapatır ve bu telefon sistemini unutur. Daha sonra yeniden ekleyebilirsin.';
 

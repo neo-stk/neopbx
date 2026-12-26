@@ -3,8 +3,10 @@
   server's country (from its number plan, read-only), the server's
   emergency trunk and caller ID (trunk.edit, a system role), each
   department's own (route.edit in that department), the ring time per
-  line before an emergency call tries the next, a plain warning when
-  emergency calls have no way out, and the emergency dry run. Emergency
+  line before an emergency call tries the next, where the phones are and
+  who is told about an emergency call (EmergencyPlaces, trunk.edit), a
+  plain warning when emergency calls have no way out, and the emergency
+  dry run. Emergency
   calls skip every rule, block and limit (docs/calling.md); the failsafe
   dialplan takes the same data.
 -->
@@ -44,6 +46,7 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import { changedRingSeconds } from './callrules.ts';
+	import EmergencyPlaces from './EmergencyPlaces.svelte';
 	import TryNumber from './TryNumber.svelte';
 
 	// A dial code as people know it: with the console's word for its
@@ -425,6 +428,10 @@
 			{/if}
 		</form>
 	</section>
+
+	{#if canServer}
+		<EmergencyPlaces {emergency} {trunks} />
+	{/if}
 
 	{#if departments.length}
 		<section class="section" aria-labelledby="emergency-dept-title">

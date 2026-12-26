@@ -45,6 +45,7 @@
         "created_at": "<time>",
         "default_destination": null,
         "departments": [],
+        "emergency_location": false,
         "enabled": true,
         "has_password": false,
         "id": "{trunk}",
@@ -106,6 +107,7 @@
           "department_id": "<id>"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
         "has_password": true,
         "id": "<id>",
@@ -157,6 +159,7 @@
           "department_id": "{trunk}"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
         "has_password": true,
         "id": "<id>",
@@ -241,6 +244,7 @@
         "created_at": "<time>",
         "default_destination": null,
         "departments": [],
+        "emergency_location": false,
         "enabled": true,
         "has_password": false,
         "id": "{trunk}",
@@ -302,6 +306,7 @@
           "department_id": "<id>"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
         "has_password": true,
         "id": "{device}",
@@ -353,6 +358,7 @@
           "department_id": "{trunk}"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
         "has_password": true,
         "id": "<id>",

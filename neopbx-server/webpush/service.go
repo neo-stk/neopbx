@@ -444,7 +444,7 @@ func (s *Service) SendTo(ctx context.Context, accounts []int64, m Message) (sent
 	}
 	now := s.o.Now()
 	rows, err := s.o.DB.Query(ctx, `SELECT `+subColumns+`, se.created_at, se.last_seen_at, se.expires_at, se.remember
-		FROM push_subscriptions JOIN sessions se ON se.id = push_subscriptions.session_id
+		FROM push_subscriptions JOIN sessions se ON se.id = push_subscriptions.session_id AND se.ending_at IS NULL
 		WHERE push_subscriptions.account_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(accounts)), ",")+`)
 		ORDER BY push_subscriptions.id`, args...)
 	if err != nil {

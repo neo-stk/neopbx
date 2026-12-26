@@ -415,7 +415,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	}
 	// Parking, conference rooms and hot desking share the calling store
 	// with their routes.
-	feats, err := newCallFeatures(cfg, calls, secret, bus, mediaFolder.Library(), registry)
+	feats, err := newCallFeatures(cfg, db, calls, secret, bus, mediaFolder.Library(), registry)
 	if err != nil {
 		log.Printf("FATAL: parking, conferences and hot desking: %v", err)
 		return exitFailed
@@ -583,9 +583,11 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		return exitFailed
 	}
 	notifier.SetConnected(srv.WebCaller().Connected)
+	go srv.WebCaller().EndSessionsAfterCalls(ctx)
 	// A closed tab or an ended session leaves no call up (#1834)
 	if link != nil {
 		srv.WebCaller().EndCallsThrough(link)
+		tellOnSite(ctx, feats.onsite, db, srv, calls, link, mediaFolder.Library(), cfg)
 		link.SetEmergencyDetails(func(ctx context.Context, deviceID string) pbx.EmergencyDetails {
 			return pbx.EmergencyDetails{Owner: srv.WebCaller().Owner(deviceID), Push: mobile.KeptFor(ctx, deviceID)}
 		})

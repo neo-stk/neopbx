@@ -101,6 +101,7 @@
       "created_at": "<time>",
       "default_destination": null,
       "departments": [],
+      "emergency_location": false,
       "enabled": false,
       "has_password": false,
       "id": "{trunk}",

@@ -37,6 +37,8 @@
 		waiting?: RingingView | null;
 		/** The desktop's column: less space above the name, popovers to its side */
 		column?: boolean;
+		/** The call outlived the person's session (EmergencyOnly.svelte): Mute and Hang up, and Resume while it is on hold */
+		only?: boolean;
 		/** Where you are: "phone" or "computer", for Move back */
 		here?: 'phone' | 'computer';
 		/** What a lookup provider knows about the other side, such as a NeoDesk contact with their computers (docs/lookup.md) */
@@ -92,6 +94,7 @@
 		transferring = false,
 		waiting = null,
 		column = false,
+		only = false,
 		here = 'computer',
 		contact = null,
 		moveBusy = false,
@@ -130,7 +133,7 @@
 </script>
 
 <section
-	class={['np-call', column && 'column', two && 'two']}
+	class={['np-call', column && 'column', two && 'two', only && 'only']}
 	aria-label={t('caller.call.label', { name: call.name })}
 >
 	{#if waiting}
@@ -294,79 +297,81 @@
 				tip={tip('mute', 'M')}
 				onclick={on.mute}
 			/>
-			{#if video && on.camera}
+			{#if !only}
+				{#if video && on.camera}
+					<Control
+						label={t('caller.call.camera')}
+						glyph={video.on ? 'camera' : 'camera_off'}
+						pressed={video.on}
+						disabled={video.busy || off}
+						onclick={on.camera}
+					/>
+				{/if}
 				<Control
-					label={t('caller.call.camera')}
-					glyph={video.on ? 'camera' : 'camera_off'}
-					pressed={video.on}
-					disabled={video.busy || off}
-					onclick={on.camera}
+					label={t('caller.call.hold')}
+					glyph="pause"
+					pressed={call.held}
+					disabled={reconnecting || !answered}
+					tip={tip('hold', 'H')}
+					onclick={on.hold}
 				/>
-			{/if}
-			<Control
-				label={t('caller.call.hold')}
-				glyph="pause"
-				pressed={call.held}
-				disabled={reconnecting || !answered}
-				tip={tip('hold', 'H')}
-				onclick={on.hold}
-			/>
-			{#if features.keypad}
+				{#if features.keypad}
+					<Control
+						label={t('caller.call.keypad')}
+						glyph="dialpad"
+						haspopup
+						disabled={off}
+						onclick={(e) => on.keypad(anchor(e))}
+					/>
+				{/if}
 				<Control
-					label={t('caller.call.keypad')}
-					glyph="dialpad"
+					label={t('caller.call.transfer')}
+					glyph="transfer"
 					haspopup
-					disabled={off}
-					onclick={(e) => on.keypad(anchor(e))}
+					disabled={off || two}
+					onclick={(e) => on.transfer(anchor(e))}
 				/>
-			{/if}
-			<Control
-				label={t('caller.call.transfer')}
-				glyph="transfer"
-				haspopup
-				disabled={off || two}
-				onclick={(e) => on.transfer(anchor(e))}
-			/>
-			<Control
-				label={t('caller.call.add')}
-				glyph="person_add"
-				haspopup
-				disabled={off || two}
-				onclick={(e) => on.add(anchor(e))}
-			/>
-			{#if features.record}
 				<Control
-					label={t('caller.call.record')}
-					glyph="record"
-					pressed={call.recordingSeconds !== null}
-					recording={call.recordingSeconds !== null ? clock(call.recordingSeconds) : ''}
-					disabled={off}
-					onclick={on.record}
-				/>
-			{/if}
-			<Control
-				label={t('caller.call.audio')}
-				glyph="audio"
-				haspopup
-				disabled={reconnecting}
-				onclick={(e) => on.audio(anchor(e))}
-			/>
-			{#if features.move}
-				<Control
-					label={t('caller.move.title')}
-					glyph="move"
+					label={t('caller.call.add')}
+					glyph="person_add"
 					haspopup
-					disabled={off || moveBusy}
-					onclick={(e) => on.move(anchor(e))}
+					disabled={off || two}
+					onclick={(e) => on.add(anchor(e))}
 				/>
-			{/if}
-			{#if features.takeFax && on.takeFax}
+				{#if features.record}
+					<Control
+						label={t('caller.call.record')}
+						glyph="record"
+						pressed={call.recordingSeconds !== null}
+						recording={call.recordingSeconds !== null ? clock(call.recordingSeconds) : ''}
+						disabled={off}
+						onclick={on.record}
+					/>
+				{/if}
 				<Control
-					label={t('caller.call.take_fax')}
-					glyph="fax"
-					disabled={off || takingFax}
-					onclick={on.takeFax}
+					label={t('caller.call.audio')}
+					glyph="audio"
+					haspopup
+					disabled={reconnecting}
+					onclick={(e) => on.audio(anchor(e))}
 				/>
+				{#if features.move}
+					<Control
+						label={t('caller.move.title')}
+						glyph="move"
+						haspopup
+						disabled={off || moveBusy}
+						onclick={(e) => on.move(anchor(e))}
+					/>
+				{/if}
+				{#if features.takeFax && on.takeFax}
+					<Control
+						label={t('caller.call.take_fax')}
+						glyph="fax"
+						disabled={off || takingFax}
+						onclick={on.takeFax}
+					/>
+				{/if}
 			{/if}
 		</div>
 		{#if features.mini}
@@ -581,6 +586,9 @@
 		justify-items: center;
 		margin-top: var(--np-space-6);
 	}
+	.only .controls {
+		grid-template-columns: minmax(0, 1fr);
+	}
 	.column .controls,
 	.two .controls {
 		margin-top: var(--np-space-5);
@@ -710,7 +718,7 @@
 		.np-call {
 			padding-inline: var(--np-space-4);
 		}
-		.controls {
+		.np-call:not(.only) .controls {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}

@@ -3771,6 +3771,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsRemove => 'この電話から削除';
 
   @override
+  String get settingsRemoveEmergency => '緊急通報の通話中です。先に通話を終了してください。';
+
+  @override
   String get settingsRemoveText => 'アプリはサインアウトし、この電話システムを削除します。後でもう一度追加できます。';
 
   @override

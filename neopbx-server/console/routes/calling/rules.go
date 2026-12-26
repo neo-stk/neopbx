@@ -54,6 +54,7 @@ func (h *handlers) registerRules() {
 	d.Router.Get("/api/emergency/numbers", h.getEmergencyNumbers, d.RequireAuth)
 	d.Router.Put("/api/emergency", h.setEmergency, d.RequirePermission("trunk.edit"))
 	d.Router.Put("/api/emergency/departments/{id}", h.setDepartmentEmergency, d.RequirePermission("route.edit"))
+	h.registerPlaces()
 	d.Router.Post("/api/emergency/dry-run", h.emergencyDryRun, d.RequirePermission("route.view"))
 
 	d.Router.Get("/api/calling/settings", h.getSettings, d.RequirePermission("server.config"))

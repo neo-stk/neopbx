@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Telefooncentrale hernoemen",
   "settingsPlayTone": "Beltoon afspelen",
   "settingsRemove": "Van deze telefoon verwijderen",
+  "settingsRemoveEmergency": "Er loopt een noodoproep. Hang eerst op.",
   "settingsRemoveText": "De app meldt zich af en vergeet deze telefooncentrale. Je kunt hem later weer toevoegen.",
   "settingsRemoveTitle": "{name} verwijderen?",
   "settingsRingTone": "Beltoon",

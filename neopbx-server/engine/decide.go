@@ -87,6 +87,12 @@ type TrunkChoice struct {
 	// Second dials the line's second server (Trunk.Second) instead of its
 	// first; OutboundDial sets it.
 	Second bool
+	// Location is the civic address the call carries, as Asterisk's
+	// geolocation takes it (onsite.Location.CivicAddress), "" for none;
+	// OutboundDial sets it on an emergency call. noLocation marks the attempt
+	// after one the provider refused with it.
+	Location   string
+	noLocation bool
 	// added marks the leg of a party being added to a call: it counts in
 	// the call limits by itself (legOutside), and helpLine keeps its number
 	// out of everything while the call is not one to a help line yet.
@@ -642,12 +648,27 @@ func (r *Routing) EmergencyTrunks(u Extension, dev Device, number string) []Trun
 		}
 		c := TrunkChoice{TrunkID: id, Number: number, CallerIDE164: cid, For: u, E164: number, Emergency: true,
 			LastResort: r.lastResort(dept, id), OutgoingOff: r.outgoingOff(dept, id)}
-		if r.Plan != nil {
-			c.CallerID = r.Plan.Format(cid, t.CallerIDFormat)
+		if p := r.EmergencyPlan(dev.Country, dept, id); p != nil {
+			c.CallerID = p.Format(cid, t.CallerIDFormat)
 		}
 		out = append(out, c)
 	}
 	return out
+}
+
+// EmergencyPlan is the number plan the caller ID of an emergency call is written
+// with on a trunk: that of the country of the caller's place on the emergency line of
+// the department there, a line in that country, as for a help line of the country
+// (siteHelpLineDecision, #2525); the server's on every other trunk, also on the
+// server's own emergency line when the department chose that one.
+func (r *Routing) EmergencyPlan(country, department, trunkID string) *numbering.Plan {
+	if r.siteCountry(Device{Country: country}) && trunkID != "" && r.DepartmentEmergency[department].TrunkID == trunkID &&
+		trunkID != r.Emergency.TrunkID {
+		if p, err := numbering.Get(country); err == nil {
+			return p
+		}
+	}
+	return r.Plan
 }
 
 // EmergencyOrder is the trunks an emergency call of a department tries,

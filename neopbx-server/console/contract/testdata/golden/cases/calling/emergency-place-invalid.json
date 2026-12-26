@@ -1,0 +1,48 @@
+{
+ "id": "calling/emergency-place-invalid",
+ "request": {
+  "method": "PUT",
+  "path": "/api/emergency/places/main",
+  "body": {
+   "location": {
+    "city": "New York",
+    "country": "US",
+    "postal_code": "1",
+    "state": "NY",
+    "street": "Fifth Avenue"
+   }
+  }
+ },
+ "answers": [
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 400,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "emergency_place_invalid",
+     "error": "This part of the place is not valid: postal_code. An address needs a street, a city and a country, in the United States also the state in two letters and the ZIP code.",
+     "success": false
+    }
+   }
+  }
+ ]
+}

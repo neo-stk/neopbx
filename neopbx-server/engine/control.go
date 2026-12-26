@@ -52,10 +52,21 @@ type CallRequest struct {
 	// person themselves sets it, never a token of somebody else, an
 	// administrator signed in as them or the server.
 	AnswersItself bool
+	// Notice marks a call that tells somebody about an emergency call. Its
+	// dials wait for Asterisk beside the loop, where the emergency call's own
+	// timers run; it rings nobody who is on an emergency call themselves
+	// (ErrInEmergencyCall); and it stands in nobody's call list.
+	Notice bool
+	// Rang, when set, is called in the engine's loop once a device rings.
+	Rang func()
 	// pickup is the ringing call the devices ring for (PickUp): they show
 	// its caller.
 	pickup *Call
 }
+
+// ErrInEmergencyCall refuses a Notice for somebody who is on an emergency
+// call.
+var ErrInEmergencyCall = errors.New("engine: the person is on an emergency call")
 
 // clickToCall rings the extension's devices and, when one answers, places
 // the call to the number from it.
@@ -75,6 +86,10 @@ func (a *clickToCall) Enter(c *Call) {}
 func (a *clickToCall) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	if leg == nil {
 		return
+	}
+	if (leg.State == LegRinging || leg.State == LegUp) && !leg.Gone && a.req.Rang != nil {
+		a.req.Rang()
+		a.req.Rang = nil
 	}
 	if leg.State == LegUp && !leg.Gone {
 		// This device is the caller now; the others stop ringing.
@@ -159,6 +174,9 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 	c := &Call{ID: e.cfg.NewID(), e: e, state: CallRinging, timers: map[string]*timer{}, segment: -1}
 	c.rec = CallRecord{ID: c.ID, StartedAt: now, Direction: DirectionInternal, DepartmentID: u.DepartmentID,
 		From: Party{ExtensionID: u.ID, Extension: u.Number, Name: u.Name}, To: Party{Number: req.Number}}
+	if c.notice = req.Notice; c.notice && c.ExtensionInEmergencyCall(u.ID) {
+		return "", ErrInEmergencyCall
+	}
 	app := &clickToCall{req: req, extension: u}
 	// The call needs a caller leg before anything rings: the first
 	// device leg stands in until one answers.
@@ -184,7 +202,10 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 		if req.DeviceID != "" && dev.ID != req.DeviceID {
 			continue
 		}
-		known, on := endpointState(c, dev)
+		known, on := true, true
+		if !c.notice {
+			known, on = endpointState(c, dev)
+		}
 		if !known {
 			continue
 		}

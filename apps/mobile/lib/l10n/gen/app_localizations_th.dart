@@ -3811,6 +3811,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get settingsRemove => 'ลบออกจากโทรศัพท์เครื่องนี้';
 
   @override
+  String get settingsRemoveEmergency => 'กำลังมีการโทรฉุกเฉินอยู่ โปรดวางสายก่อน';
+
+  @override
   String get settingsRemoveText => 'แอปจะออกจากระบบและลืมระบบโทรศัพท์นี้ คุณเพิ่มกลับมาได้ในภายหลัง';
 
   @override

@@ -5532,6 +5532,10 @@
   "@settingsRemove": {
     "description": "Product key mobile.settings.remove"
   },
+  "settingsRemoveEmergency": "An emergency call is up. Hang up first.",
+  "@settingsRemoveEmergency": {
+    "description": "Product key mobile.settings.remove_emergency"
+  },
   "settingsRemoveText": "The app signs out and forgets this phone system. You can add it again later.",
   "@settingsRemoveText": {
     "description": "Product key mobile.settings.remove_text"

@@ -655,8 +655,10 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			logging.Logf("calling", "WARN: trunk %d is left out: %v", t.ID, err)
 			continue
 		}
+		at.SendsLocation = t.EmergencyLocation && takesLocation(at)
 		et := engine.Trunk{
-			ID: idText(t.ID), Name: t.Name, Enabled: t.Enabled, Inbound: t.Inbound, Outbound: t.Outbound,
+			SendsLocation: at.SendsLocation,
+			ID:            idText(t.ID), Name: t.Name, Enabled: t.Enabled, Inbound: t.Inbound, Outbound: t.Outbound,
 			CallLimit: t.CallLimit, Departments: map[string]int{}, MainNumber: t.MainNumber, Numbers: didsOf[t.ID],
 			Domain: orDefault(at.FromDomain, at.Host), Servers: append(at.Servers(), at.Match...), NetworkHeader: profile.NetworkHeader,
 			CallerIDFormat: profile.CallerIDFormat, DialFormat: profile.DialFormat, InboundFormat: profile.InboundFormat,
@@ -701,7 +703,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	// are marked; Part leaves out the trunks the server does not offer
 	// (offeredHops).
 	stale := map[string]bool{}
-	route := func(department, callerID string) []astconf.EmergencyHop {
+	route := func(country, department, callerID string) []astconf.EmergencyHop {
 		var out []astconf.EmergencyHop
 		chosen := r.EmergencyChosen(department)
 		for _, id := range r.EmergencyOrder(department) {
@@ -721,13 +723,13 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 				stale[id] = true
 			}
 			if cid != "" {
-				hop.CallerID = plan.Format(cid, formats[id])
+				hop.CallerID = r.EmergencyPlan(country, department, id).Format(cid, formats[id])
 			}
 			out = append(out, hop)
 		}
 		return out
 	}
-	serverRoute := route("", emergency.CallerID)
+	serverRoute := route("", "", emergency.CallerID)
 
 	// Devices, with the emergency route the failsafe takes for each.
 	devs, _, err := ListDevices(ctx, q, all, 0, 1000000, 0)
@@ -799,7 +801,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		// dialplan; the others carry their own.
 		ext := engine.Extension{DepartmentID: idText(x.DepartmentID), EmergencyCallerID: x.EmergencyCallerID}
 		cid := r.EmergencyCallerID(ext, ed)
-		if own := route(r.EmergencyDepartment(ext, ed), cid); !slices.Equal(own, serverRoute) {
+		if own := route(ed.Country, r.EmergencyDepartment(ext, ed), cid); !slices.Equal(own, serverRoute) {
 			ad.EmergencyRoute = own
 		}
 		if len(countries) > 1 {

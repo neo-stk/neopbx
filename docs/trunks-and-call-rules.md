@@ -121,7 +121,8 @@ calls for several numbers or queues sees which one the caller rang.
   own order (the lines it tries, the number it shows; [lines.md](lines.md#emergency-calls)), with
   a warning when no line is chosen or the chosen one is off and a red notice when no line is on.
   Then the country's emergency numbers (read-only, from the number plan), the server's emergency
-  line and caller ID, each department's own, and a dry run.
+  line and caller ID, where the phones are and who is told about an emergency call, each
+  department's own line and caller ID, and a dry run.
 
 ## Settings › Calling
 
@@ -152,6 +153,27 @@ shows first.
 | Spain | 112, 061, 062, 080, 085, 088, 091, 092, 1006 | Resolution BOE-A-2008-19663; Real Decreto 2296/2004 (112) |
 | United Kingdom | 999, 112, 18000 | GOV.UK, 999 and 112; BT price list, Relay UK (18000, the text relay) |
 | United States | 911, 988 | 47 CFR 9.16 (911) and 52.200 (988) |
+
+In the United States, a multi-line phone system also has to tell somebody on site about a 911 call
+and to send a dispatchable location with it: the street address, and what it takes to find the caller,
+such as floor and room ([47 CFR 9.16](https://www.ecfr.gov/current/title-47/section-9.16), terms in
+[9.3](https://www.ecfr.gov/current/title-47/section-9.3)). The notice has to say that a 911 call was
+made, a number to call back and the place, and it may not delay the call. For both:
+
+1. On the Emergency calls page, enter the address of the main office and of each site, and the people
+   and mail addresses to tell. The page names each place in the United States that lacks one of them.
+2. Give phones on another floor or in a room of their own that floor and room there.
+3. Ask the provider whether it takes a location in the call. If so, set the line your emergency calls
+   use to TCP or TLS, turn on **Send the place with emergency calls** and try it together with the
+   provider. Telnyx
+   ([dynamic E911](https://developers.telnyx.com/docs/voice/sip-trunking/emergency-calling-dynamic-e911))
+   and Twilio ([emergency calling](https://www.twilio.com/docs/sip-trunking/emergency-calling))
+   describe what they need for it. With other providers, register the address of your number with them.
+
+What happens to the call, and what the notice holds, is in
+[calling.md](calling.md#where-the-call-comes-from-and-who-is-told). The test number 933, with which
+some providers read back the address they have for your number, is an ordinary call here: it tells
+nobody and carries no place, so it checks only what the provider has on file.
 
 Each plan names the article behind each of its numbers (`emergency.basis`); the loader refuses a
 number without one.
@@ -262,7 +284,9 @@ setting it on one site sets it on all of them. Read this before you set one:
 - The caller ID of these phones' emergency calls is the device's own emergency number, else its
   extension's when that extension belongs to the department, else the department's, else each
   line's own number; never the server's. Give the department an emergency number at the site's
-  address. At a site in the server's country it is the device's own, else the extension's when
+  address. The department's line gets it as its country writes numbers, for a provider that wants
+  the national form: 01 03125900 for a Vienna number on the Austrian line, 0043 1 03125900 on the
+  server's German one. At a site in the server's country it is the device's own, else the extension's when
   the extension belongs to the site's department (at a site of no department: to a department
   with no line or country of its own), else the site department's, else the server's.
 - With the server down the failsafe reads the emergency numbers of every country in use for every
