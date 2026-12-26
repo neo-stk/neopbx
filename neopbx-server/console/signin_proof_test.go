@@ -90,7 +90,7 @@ var stateWrites = map[string]string{
 	modulePath + "/console/access.UpdateCustomRole":                      "a custom role's name and description",
 	modulePath + "/console/access.DeleteCustomRole":                      "a custom role nobody holds, with its rows",
 	modulePath + "/console/invitations.Take":                             "an invitation made with proof used up by its holder",
-	modulePath + "/console/invitations.SetMailed":                        "whether an invitation went out by mail",
+	modulePath + "/console/invitations.setMailed":                        "whether an invitation went out by mail",
 	modulePath + "/console/invitations.Withdraw":                         "an invitation withdrawn: one way in less",
 	modulePath + "/console/invitations.endOpen":                          "open invitations end when the account's sign-in changes",
 	modulePath + "/console/invitations.logExpired":                       "expired invitations noted as such",

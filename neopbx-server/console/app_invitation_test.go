@@ -376,6 +376,11 @@ func TestAppInvitationMailCarriesTheLink(t *testing.T) {
 		if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log WHERE details LIKE ?`, "%"+secret+"%").Scan(&n); err != nil || n != 0 {
 			t.Fatalf("the secret is in %d audit entries, %v", n, err)
 		}
+		var details string
+		if err := db.QueryRow(context.Background(), `SELECT details FROM audit_log WHERE action = 'app_invitation.created' ORDER BY id DESC LIMIT 1`).
+			Scan(&details); err != nil || !strings.Contains(details, `"mailed":true`) {
+			t.Fatalf("audit entry of a mailed invitation %q, %v", details, err)
+		}
 	})
 }
 
