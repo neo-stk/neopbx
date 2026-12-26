@@ -93,6 +93,9 @@ func (s *Store) Tick(ctx context.Context, done map[int64]string) error {
 			zones[id] = zone(tz)
 		}
 		zr.Close()
+		if err := zr.Err(); err != nil {
+			return err
+		}
 		for _, e := range entries {
 			loc, ok := zones[e.ExtensionID]
 			if !ok {
