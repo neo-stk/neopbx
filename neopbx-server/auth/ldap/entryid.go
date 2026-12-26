@@ -80,20 +80,27 @@ func idFilter(id string) (string, bool) {
 	if !ok || attr == "" || value == "" || strings.ContainsAny(attr, "()=*\\ ") {
 		return "", false
 	}
-	raw := []byte(value)
+	// Every byte escaped, which a filter allows for any value (RFC 4515)
+	item := func(raw []byte) string {
+		var sb strings.Builder
+		for _, b := range raw {
+			fmt.Fprintf(&sb, "\\%02x", b)
+		}
+		return "(" + attr + "=" + sb.String() + ")"
+	}
+	b, err := hex.DecodeString(value)
 	if binaryID(attr) {
-		b, err := hex.DecodeString(value)
 		if err != nil || len(b) == 0 {
 			return "", false
 		}
-		raw = b
+		return item(b), true
 	}
-	// Every byte escaped, which a filter allows for any value (RFC 4515)
-	var sb strings.Builder
-	for _, b := range raw {
-		fmt.Fprintf(&sb, "\\%02x", b)
+	// EntryID keeps bytes that are no text as hex whatever the attribute
+	// (objectSid); a text that reads as such hex may be meant as well
+	if err == nil && !utf8.Valid(b) {
+		return "(|" + item(b) + item([]byte(value)) + ")", true
 	}
-	return "(" + attr + "=" + sb.String() + ")", true
+	return item([]byte(value)), true
 }
 
 // SameKindOfID reports whether two ids are of one attribute, so that
