@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Zmień nazwę",
       "phone_system_rename_title": "Zmień nazwę centrali",
       "remove": "Usuń z tego telefonu",
+      "remove_emergency": "Trwa połączenie alarmowe. Najpierw się rozłącz.",
       "remove_text": "Aplikacja wyloguje się i zapomni tę centralę. Możesz ją później dodać ponownie.",
       "remove_title": "Usunąć {name}?",
       "ring_tone_system": "Domyślny telefonu",

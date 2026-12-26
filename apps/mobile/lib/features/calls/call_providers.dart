@@ -154,6 +154,11 @@ abstract interface class WaitingHangups {
 
 final waitingHangupsProvider = Provider<WaitingHangups>((ref) => ref.watch(mobileCallServiceProvider));
 
+/// Whether an emergency call is up on a phone system, by its id.
+final emergencyUpProvider = Provider<bool Function(String systemId)>(
+  (ref) => ref.watch(mobileCallServiceProvider).emergencyUpOn,
+);
+
 final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
   final service = MobileCallService(
     telecom: ref.watch(telecomProvider),
@@ -233,6 +238,10 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
     if (ref.mounted) ref.read(systemsInCallProvider.notifier).set(ids);
   });
   ref.onDispose(() => unawaited(inCall.cancel()));
+  final inEmergency = service.systemsInEmergencyChanges.listen((ids) {
+    if (ref.mounted) ref.read(systemsInEmergencyProvider.notifier).set(ids);
+  });
+  ref.onDispose(() => unawaited(inEmergency.cancel()));
 
   ref
     ..listen(systemReachabilityProvider, (_, _) => service.signInAfterCallChanged())

@@ -583,6 +583,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		return exitFailed
 	}
 	notifier.SetConnected(srv.WebCaller().Connected)
+	go srv.WebCaller().EndSessionsAfterCalls(ctx)
 	// A closed tab or an ended session leaves no call up (#1834)
 	if link != nil {
 		srv.WebCaller().EndCallsThrough(link)

@@ -80709,6 +80709,10 @@
             "type": "boolean",
             "description": "The emergency service may be on the call, calling back after an emergency call: transferred to a colleague or with one added, it rings them in do not disturb too."
           },
+          "outlives_session": {
+            "type": "boolean",
+            "description": "The call goes on when your session ends: an emergency call you made, or one that may be the emergency service calling back the device it is on. Left out when false."
+          },
           "shown_number": {
             "type": "string",
             "description": "The number an outside call you placed shows, as the line it went out on sends it (anonymous for a hidden call), once a line took it; empty otherwise."

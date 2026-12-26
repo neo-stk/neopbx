@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Cambiar nombre del sistema telefónico",
   "settingsPlayTone": "Reproducir el tono de llamada",
   "settingsRemove": "Quitar de este teléfono",
+  "settingsRemoveEmergency": "Hay una llamada de emergencia en curso. Cuelga primero.",
   "settingsRemoveText": "La app cierra la sesión y olvida esta centralita. Puedes volver a añadirla más tarde.",
   "settingsRemoveTitle": "¿Quitar {name}?",
   "settingsRingTone": "Tono de llamada",

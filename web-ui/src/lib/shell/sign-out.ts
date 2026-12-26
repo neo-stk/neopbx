@@ -6,7 +6,7 @@
 
 import { t } from '#lib/i18n/i18n.svelte.ts';
 import { link } from '#lib/nav.ts';
-import { whenPageMayLeave } from '#lib/state/keep-page.ts';
+import { emergencyHere } from '#lib/state/keep-page.ts';
 import { clearSession } from '#lib/state/session.svelte.ts';
 import { confirm } from '#lib/ui/dialogs.svelte.ts';
 import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -15,6 +15,7 @@ import { logout } from './api.ts';
 import { resetLiveEvents } from './live-events.svelte.ts';
 import { resetNotifications } from './notifications.svelte.ts';
 import { broadcastExpired, stopGuard } from './session-guard.svelte.ts';
+import { leaveForGood } from './session-over.svelte.ts';
 
 /** What runs before the session ends: the web caller ends its calls (#1834). */
 const beforeSignOut = new Set<() => Promise<void>>();
@@ -35,9 +36,6 @@ export async function signOut(): Promise<void> {
 	// The server closes the web caller's socket with the session: its
 	// calls end first, while their hang-ups can still go out
 	await Promise.allSettled([...beforeSignOut].map((fn) => fn()));
-	// An emergency call goes on until one of its parties ends it, and the
-	// session with it (#2840)
-	await new Promise<void>((go) => whenPageMayLeave(go));
 	let next: string;
 	try {
 		// A session from a provider that signs out there too continues at the provider
@@ -52,6 +50,10 @@ export async function signOut(): Promise<void> {
 	resetLiveEvents();
 	resetNotifications();
 	broadcastExpired('logout');
-	clearSession();
-	location.assign(next);
+	// During an emergency call the server lets the session carry that call's
+	// phone socket alone and ends it after the call, whatever becomes of this
+	// page (#2598). The page shows the call and leaves after it
+	const inCall = emergencyHere();
+	if (!inCall) clearSession();
+	leaveForGood(() => location.assign(next), inCall);
 }

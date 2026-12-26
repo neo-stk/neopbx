@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "重新命名電話系統",
   "settingsPlayTone": "播放鈴聲",
   "settingsRemove": "從這支手機移除",
+  "settingsRemoveEmergency": "緊急電話正在通話中。請先掛斷。",
   "settingsRemoveText": "App 會登出並忘記這個電話系統。你之後可以再新增。",
   "settingsRemoveTitle": "移除 {name}？",
   "settingsRingTone": "鈴聲",

@@ -198,3 +198,48 @@ func TestWhereThePhoneIsDecidesForEverySite(t *testing.T) {
 		}
 	}
 }
+
+// Each line gets an emergency call's caller ID as its own country writes it: the line
+// of a site's country in that country's form, every other line in the server's (#2525).
+func TestAnEmergencyCallerIDIsWrittenAsTheLinesCountryWritesIt(t *testing.T) {
+	de, err := numbering.Get("DE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &Routing{
+		Plan: de,
+		Trunks: map[string]Trunk{
+			"1": {ID: "1", Name: "Carrier A", Enabled: true, Outbound: true, CallerIDFormat: numbering.FormatNational},
+			"2": {ID: "2", Name: "Carrier AT", Enabled: true, Outbound: true, CallerIDFormat: numbering.FormatNational},
+		},
+		Emergency: EmergencyRoute{TrunkID: "1"},
+	}
+	u := Extension{ID: "x", Number: "201", DepartmentID: "d1", OutboundCalls: OutboundInternal}
+	vienna := Device{ID: "v1", ExtensionID: "x", Country: "AT", EmergencyDepartment: "d1"}
+	office := Device{ID: "o1", ExtensionID: "x"}
+	for _, c := range []struct {
+		name, callerID string
+		dev            Device
+		at, de         string
+	}{
+		{"an Austrian number from Vienna", "+43103456789", vienna, "0103456789", "0043103456789"},
+		{"a German number from Vienna", "+493023125000", vienna, "00493023125000", "03023125000"},
+		{"a German number from the head office", "+493023125000", office, "03023125000", "03023125000"},
+	} {
+		r.DepartmentEmergency = map[string]EmergencyRoute{"d1": {TrunkID: "2", CallerID: c.callerID}}
+		d, err := Decide(context.Background(), NewMemoryDirectory(), r, u, c.dev, "112", false)
+		if err != nil || d.Kind != DecideEmergency || len(d.Trunks) != 2 || d.Trunks[0].TrunkID != "2" {
+			t.Fatalf("%s: %+v %v", c.name, d, err)
+		}
+		if got := [2]string{d.Trunks[0].CallerID, d.Trunks[1].CallerID}; got != [2]string{c.at, c.de} {
+			t.Errorf("%s: the lines get %v, want %v", c.name, got, [2]string{c.at, c.de})
+		}
+	}
+	// The department's emergency line is the server's own, a German one: it
+	// would take 0103456789 for a German number
+	r.DepartmentEmergency = map[string]EmergencyRoute{"d1": {TrunkID: "1", CallerID: "+43103456789"}}
+	d, err := Decide(context.Background(), NewMemoryDirectory(), r, u, vienna, "112", false)
+	if err != nil || d.Trunks[0].TrunkID != "1" || d.Trunks[0].CallerID != "0043103456789" {
+		t.Errorf("over the server's line: %+v %v", d.Trunks, err)
+	}
+}

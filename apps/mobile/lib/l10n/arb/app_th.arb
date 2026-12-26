@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "เปลี่ยนชื่อระบบโทรศัพท์",
   "settingsPlayTone": "เล่นเสียงเรียกเข้า",
   "settingsRemove": "ลบออกจากโทรศัพท์เครื่องนี้",
+  "settingsRemoveEmergency": "กำลังมีการโทรฉุกเฉินอยู่ โปรดวางสายก่อน",
   "settingsRemoveText": "แอปจะออกจากระบบและลืมระบบโทรศัพท์นี้ คุณเพิ่มกลับมาได้ในภายหลัง",
   "settingsRemoveTitle": "ลบ {name} หรือไม่",
   "settingsRingTone": "เสียงเรียกเข้า",

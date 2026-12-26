@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Rename",
       "phone_system_rename_title": "Rename phone system",
       "remove": "Remove from this phone",
+      "remove_emergency": "An emergency call is up. Hang up first.",
       "remove_text": "The app signs out and forgets this phone system. You can add it again later.",
       "remove_title": "Remove {name}?",
       "ring_tone_system": "Phone’s default",

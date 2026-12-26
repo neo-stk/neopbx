@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Renommer le standard",
   "settingsPlayTone": "Écouter la sonnerie",
   "settingsRemove": "Retirer de ce téléphone",
+  "settingsRemoveEmergency": "Un appel d'urgence est en cours. Raccrochez d'abord.",
   "settingsRemoveText": "L’application se déconnecte et oublie ce standard. Vous pourrez l’ajouter de nouveau plus tard.",
   "settingsRemoveTitle": "Retirer {name} ?",
   "settingsRingTone": "Sonnerie",

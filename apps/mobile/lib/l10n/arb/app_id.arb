@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Ubah nama sistem telepon",
   "settingsPlayTone": "Putar nada dering",
   "settingsRemove": "Hapus dari telepon ini",
+  "settingsRemoveEmergency": "Panggilan darurat sedang berlangsung. Tutup telepon dulu.",
   "settingsRemoveText": "Aplikasi keluar dan melupakan sistem telepon ini. Anda dapat menambahkannya lagi nanti.",
   "settingsRemoveTitle": "Hapus {name}?",
   "settingsRingTone": "Nada dering",

@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Telefonanlage umbenennen",
   "settingsPlayTone": "Klingelton abspielen",
   "settingsRemove": "Von diesem Telefon entfernen",
+  "settingsRemoveEmergency": "Ein Notruf läuft. Leg zuerst auf.",
   "settingsRemoveText": "Die App meldet sich ab und vergisst diese Telefonanlage. Du kannst sie später wieder hinzufügen.",
   "settingsRemoveTitle": "{name} entfernen?",
   "settingsRingTone": "Klingelton",

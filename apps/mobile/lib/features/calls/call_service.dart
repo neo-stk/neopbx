@@ -440,30 +440,72 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   CallViewState? get current => _currentView;
 
   /// The phone systems with a call up here now. An automatic sign-out of
-  /// one of them waits until its last call has ended (#1189).
+  /// one of them waits until its last call has ended (#1189). One on an
+  /// emergency call is none of them: its session ends at once and that call
+  /// goes on without it (#2598), unless a sign-out waited for another call
+  /// before, which it still does.
   Set<String> get systemsInCall => _systemsInCall;
   Set<String> _systemsInCall = const {};
   final _systemsInCallChanges = StreamController<Set<String>>.broadcast();
   Stream<Set<String>> get systemsInCallChanges => _systemsInCallChanges.stream;
 
+  /// The phone systems with an emergency call of the person up here, also one that outlived its
+  /// session.
+  Set<String> _systemsInEmergency = const {};
+  final _systemsInEmergencyChanges = StreamController<Set<String>>.broadcast();
+  Stream<Set<String>> get systemsInEmergencyChanges => _systemsInEmergencyChanges.stream;
+
   void _updateSystemsInCall() {
+    final emergencies = {
+      for (final slot in _slots.values)
+        if (_emergencyUp(slot)) slot.system.id,
+    };
+    if (!setEquals(emergencies, _systemsInEmergency)) {
+      _systemsInEmergency = Set.unmodifiable(emergencies);
+      if (!_systemsInEmergencyChanges.isClosed) _systemsInEmergencyChanges.add(_systemsInEmergency);
+    }
     final now = {
       for (final slot in _slots.values)
-        if (slot.engine.state.calls.any((c) => !c.isEnded && !_isStuck(slot, c))) slot.system.id,
+        if (!slot.parted && _holdsSignOut(slot)) slot.system.id,
     };
+    // The emergency call that outlived its session ended: its phone goes too, and a sign-in since
+    // gets one of its own
+    for (final slot in _slots.values.where((s) => s.parted && !_emergencyUp(s)).toList(growable: false)) {
+      unawaited(_removeSlot(slot.system.id).then((_) => _disposed ? null : _syncAgain?.call()));
+    }
     if (setEquals(now, _systemsInCall)) return;
     // The last call of a system with a sign-out waiting ended: its phone goes now, before anything
     // else can ring or be dialled on it (#1834)
     for (final id in _systemsInCall.difference(now)) {
       if (signOutPending?.call(id) ?? false) {
         _closedForSignOut.add(id);
-        unawaited(_removeSlot(id));
+        unawaited(_endSlot(id));
       }
     }
     _systemsInCall = Set.unmodifiable(now);
     if (!_systemsInCallChanges.isClosed) _systemsInCallChanges.add(_systemsInCall);
     watchHeldSignOuts();
   }
+
+  /// Whether a call on [slot] holds back a sign-out of its phone system.
+  bool _holdsSignOut(_SystemSlot slot) {
+    final live = slot.engine.state.calls.where((c) => !c.isEnded && !_isStuck(slot, c));
+    if (!_emergencyUp(slot)) return live.isNotEmpty;
+    return (signOutPending?.call(slot.system.id) ?? false) && live.any((c) => !_isEmergency(slot, c));
+  }
+
+  bool _isEmergency(_SystemSlot slot, ce.CallSnapshot call) =>
+      _callMeta[_callKey(slot.system.id, call.id)]?.emergency ?? false;
+
+  /// Whether an emergency call the person placed is up on [systemId].
+  bool emergencyUpOn(String systemId) => switch (_slots[systemId]) {
+    final slot? => _emergencyUp(slot),
+    null => false,
+  };
+
+  /// Whether an emergency call the person placed is up on [slot], or on its way out.
+  bool _emergencyUp(_SystemSlot slot) =>
+      slot.placingEmergency > 0 || slot.engine.state.calls.any((c) => !c.isEnded && _isEmergency(slot, c));
 
   /// How many minutes a call may show no sign of life before it no longer holds back a sign-out
   /// (#1834): its audio packets stopped coming, or it never left ringing or connecting. No call is cut
@@ -770,7 +812,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         // The slot is out of the list at once; what is left of its end holds nobody else's phone up
         final limit = _removeWait = Completer<void>();
         final timer = _removeTimer = Timer(removeLimit, limit.complete);
-        await Future.any([_removeSlot(existingId), limit.future]);
+        // A phone system taken out of the list has no screen for a call any more
+        await Future.any([sys == null ? _removeSlot(existingId) : _endSlot(existingId), limit.future]);
         timer.cancel();
       }
     }
@@ -783,8 +826,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     // Start engines for all signed-in systems.
     for (final sys in systems) {
       if (!sys.signedIn || _closedForSignOut.contains(sys.id)) continue;
-      if (_slots.containsKey(sys.id)) {
-        _slots[sys.id]!.system = sys;
+      if (_slots[sys.id] case final slot?) {
+        // One whose emergency call outlived the session before keeps to that; the new one's phone
+        // starts after it
+        if (!slot.parted) slot.system = sys;
         continue;
       }
       phoneWatch.missing(sys.id);
@@ -808,9 +853,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (_disposed) return;
     for (final slot in _slots.values.toList(growable: false)) {
       final needsLease =
-          slot.system.id == _activeSystemId ||
-          slot.engine.state.calls.any((c) => !c.isEnded) ||
-          _movedCall?.systemId == slot.system.id;
+          !slot.parted &&
+          (slot.system.id == _activeSystemId ||
+              slot.engine.state.calls.any((c) => !c.isEnded) ||
+              _movedCall?.systemId == slot.system.id);
       if (needsLease) {
         slot.ensureLiveLease();
       } else {
@@ -1043,7 +1089,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       return const WakeAnswerResult(accepted: false, errorCode: 'disposed');
     }
     final slot = _slots[systemId];
-    if (slot == null) {
+    if (slot == null || slot.parted) {
       await _endProvisional(provisionalCallId, tc.TelecomEndReason.failed);
       return const WakeAnswerResult(accepted: false, errorCode: 'unknown_system');
     }
@@ -1492,6 +1538,29 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     unawaited(engine.start());
   }
 
+  /// Ends the phone of a system whose session ended. An emergency call on it
+  /// goes on until somebody hangs up (#2598): the slot stays for that call
+  /// alone, and everything else of the system ends now.
+  Future<void> _endSlot(String systemId) async {
+    final slot = _slots[systemId];
+    if (slot == null || !_emergencyUp(slot)) return _removeSlot(systemId);
+    if (slot.parted) return;
+    slot.parted = true;
+    phoneWatch.settled(systemId);
+    for (final call in slot.engine.state.calls.where((c) => !c.isEnded && !_isEmergency(slot, c)).toList()) {
+      // One that only rings here goes on ringing on the person's other devices
+      unawaited(
+        (call.state == ce.CallState.ringingIn
+                ? slot.engine.decline(call.id, statusCode: 480, reasonPhrase: 'Temporarily Unavailable')
+                : slot.engine.hangup(call.id))
+            .catchError((Object _) {}),
+      );
+    }
+    await slot.endLive();
+    await _endWaitingCalls(systemId);
+    _rebuildAndEmit();
+  }
+
   Future<void> _removeSlot(String systemId) async {
     final slot = _slots.remove(systemId);
     if (slot == null) return;
@@ -1504,18 +1573,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     // Cancel all engine timers synchronously on entry before any await.
     final engineDispose = slot.engine.dispose().catchError((Object _) {});
     await slot.cancelSubscription();
-    for (final pushCall in _pushCalls.values.where((c) => c.systemId == systemId).toList(growable: false)) {
-      _pushCalls.remove(pushCall.provisionalTelecomId);
-      pushCall.cancelTimer();
-      await _endProvisional(pushCall.provisionalTelecomId, tc.TelecomEndReason.failed);
-    }
-    final cancelledTakes = _expectedTakes.values.where((t) => t.systemId == systemId).toList(growable: false);
-    for (final entry in cancelledTakes) {
-      _clearExpectedTake(entry.callId);
-      if (entry.provisionalTelecomId != null) {
-        await _endProvisional(entry.provisionalTelecomId, tc.TelecomEndReason.failed);
-      }
-    }
+    await _endWaitingCalls(systemId);
     for (final call in slot.engine.state.calls) {
       final key = _callKey(systemId, call.id);
       _inFlightEngineHold.remove(key);
@@ -1535,6 +1593,22 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     await engineDispose;
     if (_movedCall?.systemId == systemId) {
       _movedCall = null;
+    }
+  }
+
+  /// Ends what waits on [systemId] without a call of its engine: calls a push rang, and takes.
+  Future<void> _endWaitingCalls(String systemId) async {
+    for (final pushCall in _pushCalls.values.where((c) => c.systemId == systemId).toList(growable: false)) {
+      _pushCalls.remove(pushCall.provisionalTelecomId);
+      pushCall.cancelTimer();
+      await _endProvisional(pushCall.provisionalTelecomId, tc.TelecomEndReason.failed);
+    }
+    final cancelledTakes = _expectedTakes.values.where((t) => t.systemId == systemId).toList(growable: false);
+    for (final entry in cancelledTakes) {
+      _clearExpectedTake(entry.callId);
+      if (entry.provisionalTelecomId != null) {
+        await _endProvisional(entry.provisionalTelecomId, tc.TelecomEndReason.failed);
+      }
     }
   }
 
@@ -1680,7 +1754,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   Future<void> _refreshSlotOwnState(String systemId) async {
     final slot = _slots[systemId];
-    if (slot == null || _disposed) return;
+    if (slot == null || slot.parted || _disposed) return;
     try {
       final devices = await slot.connection.api.listMyDevices(limit: 50);
       slot.devices = devices.items;
@@ -1739,7 +1813,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   void _recomputeElsewhere() {
     final slot = _activeSystemId == null ? null : _slots[_activeSystemId!];
-    if (slot == null) {
+    if (slot == null || slot.parted) {
       _setElsewhere(null);
       return;
     }
@@ -1900,7 +1974,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// none can (P158d (3)).
   Future<_SystemSlot?> _slotForEmergency() async {
     final active = _activeSlot();
-    final order = [?active, ..._slots.values.where((s) => !identical(s, active))];
+    final order = [?active, ..._slots.values.where((s) => !identical(s, active) && !s.parted)];
     for (final s in order) {
       if (s.engine.canPlaceCalls) return s;
     }
@@ -2041,6 +2115,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }) async {
     _clearMovedCall();
     final emergency = emergencyCall || (!extension && await _matchEmergency(target, slot: slot) != null);
+    // A sign-out in the moment before the engine has the call leaves it its phone
+    if (emergency) {
+      slot.placingEmergency++;
+      _updateSystemsInCall();
+    }
     try {
       // An emergency call never waits for a socket that dropped: the person
       // is told at once (#2311)
@@ -2124,6 +2203,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         _emitRegistrationError(code);
       }
       return null;
+    } finally {
+      if (emergency) {
+        slot.placingEmergency--;
+        _updateSystemsInCall();
+      }
     }
   }
 
@@ -2212,7 +2296,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (prevReg != state.registration) {
       diagnostics.registration(_slots.keys.toList().indexOf(slot.system.id) + 1, state.registration, state.error);
     }
-    if (state.registration == ce.RegistrationState.failed && prevReg != ce.RegistrationState.failed) {
+    if (state.registration == ce.RegistrationState.failed && prevReg != ce.RegistrationState.failed && !slot.parted) {
       if (state.error == ce.CallEngineErrorCode.signedOut && slot.connection.appSessionId != null) {
         slot.retryOnResume = true;
         unawaited(_confirmAppSessionSignedOut(slot));
@@ -2246,7 +2330,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       _askTakesAgain(slot.system.id);
     }
 
-    _watchPhone(slot, state);
+    if (!slot.parted) _watchPhone(slot, state);
 
     for (final snap in state.calls) {
       _processCallSnapshot(slot, snap);
@@ -2389,7 +2473,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   void _handleIncomingSnapshot(_SystemSlot slot, ce.CallSnapshot snap, String key, _CallMeta meta) {
     // The system's phone went (a sign-out after its last call, #1834) while its engine still ends:
     // nothing rings on it
-    if (!identical(_slots[slot.system.id], slot)) {
+    if (slot.parted || !identical(_slots[slot.system.id], slot)) {
       unawaited(slot.engine.decline(snap.id, statusCode: 480, reasonPhrase: 'Temporarily Unavailable'));
       return;
     }
@@ -2663,7 +2747,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final at = handle.lastIndexOf('@');
     if (at <= 0 || !_dialable.hasMatch(handle.substring(0, at))) return (handle, null);
     final host = handle.substring(at + 1).toLowerCase();
-    final named = _slots.values.where((s) => s.system.address.uri.host.toLowerCase() == host).firstOrNull;
+    final named = _slots.values.where((s) => !s.parted && s.system.address.uri.host.toLowerCase() == host).firstOrNull;
     return (handle.substring(0, at), named);
   }
 
@@ -3691,7 +3775,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
               ? _audioBridge.currentTelecomRoute!.name
               : _audioBridge.currentTelecomRoute!.type.name);
 
-    final moveAllowed = slot.features?.move ?? false;
+    // Without the session the server does none of it for this call (#2598)
+    final moveAllowed = !slot.parted && (slot.features?.move ?? false);
     final devices = moveAllowed ? _buildMoveDevices(slot) : const <CallDevice>[];
 
     final conference = _joinedKeys.contains(primary.key) ? _conferenceNames[slot.system.id] : null;
@@ -3702,6 +3787,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     // someone from outside (another extension's device is no fax machine).
     final fromOutside = own != null && own.remote.extension.isEmpty && own.remote.trunkId.isNotEmpty;
     final takeFaxAllowed =
+        !slot.parted &&
         fax == null &&
         fromOutside &&
         snap.state == ce.CallState.answered &&
@@ -3727,15 +3813,15 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       videoAllowed: false,
       // What the server can do at all: the call screen keeps the key in
       // place, dimmed, until the call is answered.
-      recordAllowed: slot.features?.record ?? false,
+      recordAllowed: !slot.parted && (slot.features?.record ?? false),
       noiseSuppression: slot.engine.state.noiseSuppressionEnabled,
       quality: quality,
       qualityLevel: sample?.level,
       qualityReason: sample?.reason,
       remoteHeld: snap.remoteHold || snap.state == ce.CallState.heldByRemote,
       ringingOut: snap.state == ce.CallState.ringingOut || snap.state == ce.CallState.earlyMedia,
-      joinAllowed: slot.features?.merge ?? false,
-      transferAllowed: snap.isEstablished,
+      joinAllowed: !slot.parted && (slot.features?.merge ?? false),
+      transferAllowed: !slot.parted && snap.isEstablished,
       moveAllowed: moveAllowed,
       onHoldCall: onHold == null ? null : (_callMeta[onHold.key]?.displayParty ?? _partyFromSnapshot(onHold.snapshot)),
       onHoldFor: onHoldFor,
@@ -3750,7 +3836,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       notice: _inlineNotice,
       microphoneMissing: snap.microphoneMissing,
       microphoneChangedTo: snap.microphoneChangedTo,
-      signInAfterCall: signInAfterCall?.call(slot.system.id) ?? false,
+      signInAfterCall: slot.parted || (signInAfterCall?.call(slot.system.id) ?? false),
     );
   }
 
@@ -3779,10 +3865,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   // ---- Helper methods ------------------------------------------------------
 
   _SystemSlot? _activeSlot() {
-    if (_activeSystemId != null && _slots.containsKey(_activeSystemId!)) {
-      return _slots[_activeSystemId!];
-    }
-    return _slots.values.firstOrNull;
+    final active = _activeSystemId == null ? null : _slots[_activeSystemId!];
+    if (active != null && !active.parted) return active;
+    return _slots.values.where((s) => !s.parted).firstOrNull;
   }
 
   List<_LiveCallRef> _allLiveCalls() {
@@ -4254,6 +4339,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     await _pendingHangupChanges.close();
     await _appDevices.close();
     await _systemsInCallChanges.close();
+    await _systemsInEmergencyChanges.close();
   }
 
   static String _callKey(String systemId, String engineCallId) => '$systemId::$engineCallId';
@@ -4344,6 +4430,13 @@ class _SystemSlot {
     _liveSub = sub;
   }
 
+  /// The session ended during an emergency call: the slot is for that call
+  /// alone (#2598).
+  bool parted = false;
+
+  /// Emergency calls on their way to the engine.
+  int placingEmergency = 0;
+
   void ensureLiveLease() {
     _liveLease ??= connection.acquireLiveEvents();
   }
@@ -4365,6 +4458,10 @@ class _SystemSlot {
     _pendingSub = null;
     emergencyRestartTimer?.cancel();
     emergencyRestartTimer = null;
+    await endLive();
+  }
+
+  Future<void> endLive() async {
     await _liveSub?.cancel();
     _liveSub = null;
     await releaseLiveLease();

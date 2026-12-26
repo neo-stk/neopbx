@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Gi telefonsystemet nytt navn",
   "settingsPlayTone": "Spill av ringetonen",
   "settingsRemove": "Fjern fra denne telefonen",
+  "settingsRemoveEmergency": "Et nødanrop pågår. Legg på først.",
   "settingsRemoveText": "Appen logger ut og glemmer dette telefonsystemet. Du kan legge det til igjen senere.",
   "settingsRemoveTitle": "Fjerne {name}?",
   "settingsRingTone": "Ringetone",

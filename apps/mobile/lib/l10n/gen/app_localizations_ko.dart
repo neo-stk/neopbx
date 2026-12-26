@@ -3772,6 +3772,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsRemove => '이 전화에서 제거';
 
   @override
+  String get settingsRemoveEmergency => '긴급 전화가 진행 중입니다. 먼저 통화를 종료하세요.';
+
+  @override
   String get settingsRemoveText => '앱이 로그아웃하고 이 전화 시스템을 잊습니다. 나중에 다시 추가할 수 있습니다.';
 
   @override

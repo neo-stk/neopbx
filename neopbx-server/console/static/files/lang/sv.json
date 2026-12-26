@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Byt namn",
       "phone_system_rename_title": "Byt namn på telefonsystem",
       "remove": "Ta bort från den här telefonen",
+      "remove_emergency": "Ett nödsamtal pågår. Lägg på först.",
       "remove_text": "Appen loggar ut och glömmer det här telefonsystemet. Du kan lägga till det igen senare.",
       "remove_title": "Ta bort {name}?",
       "ring_tone_system": "Telefonens standard",
