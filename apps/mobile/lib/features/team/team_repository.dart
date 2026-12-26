@@ -9,6 +9,23 @@ import '../../core/storage/stores.dart';
 import '../dialpad/number_format.dart';
 import 'team_models.dart';
 
+/// The presence of every colleague, page by page, at most 2000.
+Future<List<PresenceEntry>> loadAllPresence(NeoPbxApi api, {int pageSize = 200}) async {
+  final out = <PresenceEntry>[];
+  final seen = <String>{};
+  var offset = 0;
+  while (out.length < 2000) {
+    final page = await api.listPresence(limit: pageSize, offset: offset);
+    if (page.items.isEmpty) break;
+    for (final item in page.items) {
+      if (seen.add(item.extensionId)) out.add(item);
+    }
+    offset += page.items.length;
+    if (offset >= page.total) break;
+  }
+  return out;
+}
+
 /// Loads colleagues, visible departments, favourites and the person's queues.
 abstract interface class TeamRepository {
   Future<TeamSnapshot> load();
@@ -60,7 +77,7 @@ class ServerTeamRepository implements TeamRepository {
     final api = conn.api;
 
     // Presence is required: if it fails, let the screen show error + retry.
-    final presence = await _loadAllPresence(api);
+    final presence = await loadAllPresence(api, pageSize: pageSize);
 
     // Auxiliary data loads independently so 403s on restricted routes never
     // block the directory.
@@ -119,22 +136,6 @@ class ServerTeamRepository implements TeamRepository {
       queues: queues,
       country: country,
     );
-  }
-
-  Future<List<PresenceEntry>> _loadAllPresence(NeoPbxApi api) async {
-    final out = <PresenceEntry>[];
-    final seen = <String>{};
-    var offset = 0;
-    while (out.length < 2000) {
-      final page = await api.listPresence(limit: pageSize, offset: offset);
-      if (page.items.isEmpty) break;
-      for (final item in page.items) {
-        if (seen.add(item.extensionId)) out.add(item);
-      }
-      offset += page.items.length;
-      if (offset >= page.total) break;
-    }
-    return out;
   }
 
   Future<CustomStatusNames> _loadStatusNames(NeoPbxApi api) async {
