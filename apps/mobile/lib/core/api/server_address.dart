@@ -25,7 +25,9 @@ class ServerAddress {
     final uri = Uri.tryParse(withScheme);
     if (uri == null || uri.host.isEmpty || uri.userInfo.isNotEmpty) return (null, AddressProblem.invalid);
     if (uri.scheme != 'https' && uri.scheme != 'http') return (null, AddressProblem.invalid);
-    if (uri.host.contains(' ') || uri.hasQuery || uri.hasFragment) return (null, AddressProblem.invalid);
+    // A character no host has (a space, an umlaut) comes back percent-encoded; an IPv6 zone may hold a %.
+    if (uri.host.contains('%') && !uri.host.contains(':')) return (null, AddressProblem.invalid);
+    if (uri.hasQuery || uri.hasFragment) return (null, AddressProblem.invalid);
     if (uri.scheme == 'http' && !allowPlainHttp) return (null, AddressProblem.plainHttp);
     final clean = Uri(scheme: uri.scheme, host: uri.host.toLowerCase(), port: uri.hasPort ? uri.port : null);
     return (ServerAddress._(clean), null);
