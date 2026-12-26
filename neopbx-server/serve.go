@@ -431,7 +431,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// The attack protection and the limits of outside calls: core calling
 	// asks the limits, Asterisk gets the address list as its SIP ACL.
 	sec, callLimits := newSecurity(ctx, cfg, db, bus, calls)
-	queueService := queuestore.NewService(db, bus, serverzone.Location(),
+	queueService := queuestore.NewService(db, bus, serverzone.Location,
 		queues.PromptPlayer{Library: mediaFolder.Library(), Language: cfg.DefaultLanguage})
 	registry.Add("queues", queueService.Run)
 	// The queues follow core calling's changes too: a deleted agent's

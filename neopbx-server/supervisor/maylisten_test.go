@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -52,7 +51,7 @@ func TestMayListenFollowsDepartmentsAndQueueSupervisors(t *testing.T) {
 			return id
 		}
 		agent, other, sup := ext("201", main), ext("202", main), ext("900", main)
-		qs := queuestore.NewService(db, nil, time.UTC, nil)
+		qs := queuestore.NewService(db, nil, nil, nil)
 		x := queuestore.Defaults()
 		x.Number, x.Name, x.DepartmentID = "801", "Support", main
 		x.Agents = []queuestore.Agent{{ExtensionID: agent, Skill: 1, LoggedIn: true}}

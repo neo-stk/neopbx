@@ -20,7 +20,7 @@ func TestAStatusLogsTheAgentOutAndBackIntoTheirQueues(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		bus := events.NewBus()
 		f := newFixture(t, db)
-		f.s = NewService(db, bus, time.UTC, nil)
+		f.s = NewService(db, bus, nil, nil)
 		a := f.extension("201")
 		queue := func(number string, in bool) int64 {
 			x := Defaults()

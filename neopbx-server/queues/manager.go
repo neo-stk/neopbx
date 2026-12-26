@@ -17,8 +17,9 @@ import (
 type Options struct {
 	// Announcer plays the prompts; nil plays DefaultTones.
 	Announcer Announcer
-	// Location is the time zone the counters reset in; nil is UTC.
-	Location *time.Location
+	// Location answers the time zone the counters reset in; nil is UTC. A
+	// Load after it changed sets the next reset again.
+	Location func() *time.Location
 	// Publish gets the live state of a queue after each change. It is
 	// called from the engine's loop and must not block.
 	Publish func(LiveSummary)
@@ -123,6 +124,7 @@ type queueState struct {
 	rr          int
 	resetCancel func()
 	nextReset   time.Time
+	resetZone   string
 	// published holds the agents' states of the last summary sent.
 	published map[string]AgentState
 }
@@ -196,7 +198,7 @@ func New(opts Options) *Manager {
 		opts.Announcer = DefaultTones
 	}
 	if opts.Location == nil {
-		opts.Location = time.UTC
+		opts.Location = func() *time.Location { return time.UTC }
 	}
 	if opts.Rand == nil {
 		opts.Rand = rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 7))
@@ -322,7 +324,7 @@ func (m *Manager) apply(snap Snapshot) {
 		if q.rr >= len(q.members) {
 			q.rr = 0
 		}
-		if resetChanged || q.resetCancel == nil {
+		if resetChanged || q.resetCancel == nil || q.resetZone != m.opts.Location().String() {
 			m.scheduleReset(q)
 		}
 	}
@@ -1030,8 +1032,9 @@ func (m *Manager) scheduleReset(q *queueState) {
 		q.resetCancel = nil
 	}
 	now := m.eng.Now()
-	next, ok := nextReset(q.cfg.StatsReset, now, m.opts.Location)
-	q.nextReset = next
+	zone := m.opts.Location()
+	next, ok := nextReset(q.cfg.StatsReset, now, zone)
+	q.nextReset, q.resetZone = next, zone.String()
 	if !ok {
 		return
 	}

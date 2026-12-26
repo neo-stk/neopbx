@@ -50,9 +50,9 @@ type Service struct {
 	loads atomic.Int64
 }
 
-// NewService makes the store and the Manager. location is the server's
-// time zone for the counter resets; bus may be nil.
-func NewService(db *store.DB, bus *events.Bus, location *time.Location, announcer queues.Announcer) *Service {
+// NewService makes the store and the Manager. location answers
+// the server's time zone for the counter resets, nil is UTC; bus may be nil.
+func NewService(db *store.DB, bus *events.Bus, location func() *time.Location, announcer queues.Announcer) *Service {
 	s := &Service{
 		Store: New(db), db: db, bus: bus,
 		wake:    make(chan struct{}, 1),
@@ -89,11 +89,14 @@ func (s *Service) Reload() {
 // engine's changes, until ctx ends.
 func (s *Service) Run(ctx context.Context) {
 	s.Reload()
-	var statuses <-chan events.Event
+	var statuses, settings <-chan events.Event
 	if s.bus != nil {
 		sub := s.bus.SubscribeBuffered(forwarding.EventStatusChanged, 256)
 		defer s.bus.Unsubscribe(sub)
 		statuses = sub.Ch
+		config := s.bus.Subscribe(events.TypeSettingsChanged)
+		defer s.bus.Unsubscribe(config)
+		settings = config.Ch
 	}
 	hours := time.NewTicker(hoursEvery)
 	defer hours.Stop()
@@ -126,6 +129,15 @@ func (s *Service) Run(ctx context.Context) {
 				continue
 			}
 			s.followStatus(ctx, ev.Data)
+		case ev, ok := <-settings:
+			if !ok {
+				settings = nil
+				continue
+			}
+			// The time zone may have changed, and with it the next reset
+			if ev.Data["what"] == events.SettingsConfig {
+				s.Reload()
+			}
 		}
 	}
 }
