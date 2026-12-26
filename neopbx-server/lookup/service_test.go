@@ -742,6 +742,67 @@ func TestASlowProviderHoldsUpOnlyItsOwnCallJournal(t *testing.T) {
 	}
 }
 
+// joins is a context that says when somebody begins to wait for its end.
+type joins struct {
+	context.Context
+	once  sync.Once
+	waits chan struct{}
+}
+
+func (j *joins) Done() <-chan struct{} {
+	j.once.Do(func() { close(j.waits) })
+	return j.Context.Done()
+}
+
+// Two calls from one number share a question. When the first no longer
+// needs the answer, the second still gets one.
+func TestASharedLookupOutlivesItsFirstCaller(t *testing.T) {
+	f := newFixture(t)
+	p := f.neoDesk("CRM", "http://127.0.0.1:9", "t")
+	first, leave := context.WithCancel(t.Context())
+	defer leave()
+	asked, gone := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(gone)
+		_, _ = f.s.askOne(first, p, nil, nora, func(*conn) (*Contact, error) {
+			close(asked)
+			<-first.Done()
+			return nil, classify(first.Err())
+		})
+	}()
+	<-asked
+	second := &joins{Context: t.Context(), waits: make(chan struct{})}
+	got := make(chan *Contact, 1)
+	go func() {
+		c, _ := f.s.askOne(second, p, nil, nora, func(*conn) (*Contact, error) { return &Contact{Name: "Nora Vogel"}, nil })
+		got <- c
+	}()
+	<-second.waits
+	leave()
+	<-gone
+	if c := <-got; c == nil || c.Name != "Nora Vogel" {
+		t.Errorf("the second caller got %+v", c)
+	}
+}
+
+// When the time is up, the contact of a provider that answered counts,
+// whichever comes before it in the order.
+func TestAnAnswerCountsWhenAnEarlierProviderHangs(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c := first(ctx, []Provider{{ID: 1}, {ID: 2}, {ID: 3}}, func(ctx context.Context, p Provider) (*Contact, error) {
+		if p.ID == 2 {
+			defer cancel()
+			return &Contact{Name: "Nora Vogel"}, nil
+		}
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	if c == nil || c.Name != "Nora Vogel" {
+		t.Errorf("got %+v", c)
+	}
+}
+
 // A search the person gave up by typing on is no failure of the provider.
 func TestASearchGivenUpIsNoFailure(t *testing.T) {
 	f := newFixture(t)

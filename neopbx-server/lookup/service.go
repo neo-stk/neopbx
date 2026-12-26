@@ -101,6 +101,9 @@ type flight struct {
 	done    chan struct{}
 	contact *Contact
 	err     error
+	// left is a request whose own caller stopped waiting: it says nothing
+	// to the others who wait for it.
+	left bool
 }
 
 // MaxCacheEntries bounds the cache; the oldest half goes when it is full.
@@ -317,6 +320,9 @@ func (s *Service) askOne(ctx context.Context, p Provider, plan *numbering.Plan, 
 		s.mu.Unlock()
 		select {
 		case <-f.done:
+			if f.left && ctx.Err() == nil {
+				return s.askOne(ctx, p, plan, question, ask)
+			}
 			return f.contact, f.err
 		case <-ctx.Done():
 			return nil, &Failure{Code: FailTimeout, Err: ctx.Err()}
@@ -346,7 +352,7 @@ func (s *Service) askOne(ctx context.Context, p Provider, plan *numbering.Plan, 
 		s.cache[key] = cacheEntry{contact: contact, until: s.now().Add(ttl)}
 	}
 	s.mu.Unlock()
-	f.contact, f.err = contact, err
+	f.contact, f.err, f.left = contact, err, err != nil && ctx.Err() != nil
 	close(f.done)
 	return contact, err
 }
@@ -428,8 +434,8 @@ func validAddress(address string) bool {
 }
 
 // first asks every provider at once and returns the contact of the first in
-// their order that has one, nil when none has or ctx ends. No question
-// outlives it.
+// their order that has one, nil when none has. When ctx ends, those that have
+// not answered count as not knowing. No question outlives it.
 func first(ctx context.Context, list []Provider, ask func(context.Context, Provider) (*Contact, error)) *Contact {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -449,13 +455,9 @@ func first(ctx context.Context, list []Provider, ask func(context.Context, Provi
 		select {
 		case <-answers[i].done:
 		case <-ctx.Done():
-			// Wait for the lookups to see the end, so none outlives the
-			// call.
-			cancel()
-			for j := i; j < len(answers); j++ {
-				<-answers[j].done
-			}
-			return nil
+			// The lookups see the end too; one behind this may have its
+			// answer already.
+			<-answers[i].done
 		}
 		if c := answers[i].contact; c != nil {
 			cancel()
