@@ -1382,6 +1382,9 @@ class FakePeerConnection implements CallPeerConnection {
 class FakeMediaEngine implements MediaEngine {
   bool failMicrophone = false;
 
+  /// When set, no peer connection can be made, and it takes that long.
+  Duration? failPeerConnectionAfter;
+
   /// When set, opening the microphone waits for it (a system prompt).
   Completer<void>? microphoneGate;
   bool canSendRtpDtmf = true;
@@ -1424,6 +1427,11 @@ class FakeMediaEngine implements MediaEngine {
     required List<IceServer> iceServers,
     Duration? iceGatheringTimeout,
   }) async {
+    final failAfter = failPeerConnectionAfter;
+    if (failAfter != null) {
+      await Future<void>.delayed(failAfter);
+      throw StateError('no peer connection');
+    }
     final pc = FakePeerConnection(
       iceServers: List<IceServer>.from(iceServers),
       iceGatheringTimeout: iceGatheringTimeout,
