@@ -395,6 +395,72 @@ func TestParticipantsWaitForTheOrganiserWhenTheMeetingSaysSo(t *testing.T) {
 	}
 }
 
+// The participant limit holds for everybody who comes in: from the lobby all
+// at once, by waiting for an organiser and by a call to their phone.
+func TestTheParticipantLimitHoldsForEveryWayIn(t *testing.T) {
+	w := newWorld(t)
+	if err := store.PutConfig(w.ctx, w.db, ConfigMaxParticipants, "3", w.now); err != nil {
+		t.Fatal(err)
+	}
+	anna := w.person("anna", w.department("Sales"), "user")
+	states := func(m *Meeting) (out string) {
+		ps, err := Participants(w.ctx, w.db, m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"Kai", "Lea", "Ben"} {
+			for _, p := range ps {
+				if p.Name == name {
+					out += name + " " + p.State + " "
+				}
+			}
+		}
+		return out
+	}
+
+	m := w.instant(anna, Input{Lobby: yes()})
+	w.join(m, "Anna", &anna, "")
+	for _, name := range []string{"Kai", "Lea", "Ben"} {
+		w.join(m, name, nil, "")
+	}
+	m, _ = Get(w.ctx, w.db, m.id)
+	for range 2 {
+		if _, err := w.svc.ActOnMeeting(w.ctx, m, actor(anna), "Anna", ActionAdmitAll); !errors.Is(err, ErrFull) {
+			t.Fatalf("a lobby larger than the room left: %v", err)
+		}
+		if got := states(m); got != "Kai admitted Lea admitted Ben waiting " {
+			t.Fatalf("after admitting all: %s", got)
+		}
+	}
+	w.svc.SetDialer(failingDialer{}, func(context.Context, int64) (string, error) { return "bob", nil })
+	if _, err := w.svc.DialOut(w.ctx, m, actor(anna), anna.AccountID, "202"); !errors.Is(err, ErrFull) {
+		t.Fatalf("a call from a full meeting: %v", err)
+	}
+
+	m = w.instant(anna, Input{WaitForOrganiser: yes()})
+	keys := []string{}
+	for _, name := range []string{"Kai", "Lea", "Ben"} {
+		j, err := w.join(m, name, nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys = append(keys, j.Key)
+	}
+	w.join(m, "Anna", &anna, "")
+	for _, key := range keys {
+		m, p, err := w.svc.Attend(w.ctx, m.Link, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.svc.Me(w.ctx, m, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := states(m); got != "Kai admitted Lea admitted Ben waiting " {
+		t.Fatalf("after the organiser came: %s", got)
+	}
+}
+
 func TestALockedMeetingTakesOnlyItsOrganisers(t *testing.T) {
 	w := newWorld(t)
 	anna := w.person("anna", w.department("Sales"), "user")

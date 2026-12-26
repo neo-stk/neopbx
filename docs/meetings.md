@@ -161,7 +161,9 @@ one address, and by phone the calling number does, over all its calls. A meeting
 ones within an hour from everywhere is only slowed down: one try every two seconds, so someone with
 the link cannot lock its real guests out (#580). Passcodes are compared in constant time, the table
 of counts keeps at most 10,000 entries (the oldest go first), and the participant limit is counted
-and filled under one lock, so two joins at once cannot both pass it.
+and filled under one lock, so two joins at once cannot both pass it. It also holds for admitting the
+whole lobby and for people who wait for an organiser, where whoever does not fit waits on, and for
+calling a phone into the meeting (`meeting_full`).
 
 Organisers can admit and deny people in the lobby (one or all), lock and unlock, mute a
 participant's microphone, stop their camera or screen, make a participant co-organiser and back,

@@ -590,13 +590,22 @@ func (s *Service) DialOut(ctx context.Context, m *Meeting, actor auditlog.Actor,
 		return nil, err
 	}
 	p := &Participant{Name: number, Role: RoleParticipant, Via: ViaPhone, PhoneNumber: number, State: StateAdmitted}
+	s.admit.Lock()
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		n, err := countAdmitted(ctx, tx, m)
+		if err != nil {
+			return err
+		}
+		if n >= s.MaxParticipants(ctx) {
+			return ErrFull
+		}
 		if err := insertParticipant(ctx, tx, m, p, "", s.now()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "meeting.dialled_out", TargetType: "meeting", TargetID: m.ID,
 			DepartmentID: m.department, Details: map[string]any{"participant_id": p.ID, "number": number}})
 	})
+	s.admit.Unlock()
 	if err != nil {
 		return nil, err
 	}
