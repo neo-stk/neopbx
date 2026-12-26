@@ -1921,6 +1921,44 @@ void main() {
       });
     }
 
+    test('a call answered on another phone system comes before a dial that rings', () async {
+      callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+      callers['branch'] = _FakeApiCaller()..deviceId = 'dev-2';
+      await sync([
+        _system('fernhill', host: 'pbx1.fernhill.example', ext: '200'),
+        _system('branch', host: 'pbx2.fernhill.example', ext: '300'),
+      ], activeId: 'fernhill');
+      await service.call('201');
+      await _pumpMicrotasks();
+      final dial = uas['fernhill']!.sessions.last;
+      final other = uas['branch']!.simulateIncoming(number: '305', displayName: 'Branch Reception');
+      await _pumpMicrotasks();
+      service.holdAndAnswer();
+      await _pumpMicrotasks(12);
+      expect(service.current?.party.number, '305');
+      service.hangUp();
+      await _pumpMicrotasks();
+      expect(other.hungUp, isTrue);
+      expect(dial.hungUp, isFalse);
+    });
+
+    test('of two emergency calls that are up the one dialled last is on the screen', () async {
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([_system('fernhill')]);
+      dialer.canDialResult = false;
+      unawaited(service.call('112'));
+      await _pumpMicrotasks(12);
+      final first = uas['fernhill']!.sessions.last;
+      await first.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      first.reInviteError = const ce.SipTransactionException('re-INVITE rejected', statusCode: 488);
+      unawaited(service.call('110'));
+      await _pumpMicrotasks(12);
+      await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      expect(service.current?.party.number, '110');
+    });
+
     test('a hold from the phone while a second call only rings goes back when the server refuses', () async {
       await sync([_system('fernhill')]);
       await service.call('201');

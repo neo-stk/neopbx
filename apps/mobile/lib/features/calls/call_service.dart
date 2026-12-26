@@ -3848,14 +3848,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           c,
     ];
     // Several while a first dial still rings or calls reconnect: an emergency
-    // call, else the one the person turned to
-    for (final c in going) {
-      if (_callMeta[c.key]?.emergency ?? false) return c;
-    }
-    for (final c in going) {
-      if (c.snapshot.id == c.slot.engine.state.activeCallId) return c;
-    }
-    if (going.isNotEmpty) return going.first;
+    // call, else the one the person turned to. Each phone system has one of
+    // these: there a call that is up comes before a dial that rings
+    int rank(_LiveCallRef c) =>
+        ((_callMeta[c.key]?.emergency ?? false) ? 4 : 0) +
+        (c.snapshot.id == c.slot.engine.state.activeCallId ? 2 : 0) +
+        (c.snapshot.isEstablished || c.snapshot.state == ce.CallState.connecting ? 1 : 0);
+    if (going.isNotEmpty) return going.reduce((a, b) => rank(b) > rank(a) ? b : a);
     for (final c in live) {
       if (c.snapshot.state == ce.CallState.heldByMe) return c;
     }
