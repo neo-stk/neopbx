@@ -10249,6 +10249,7 @@
     "allowed_countries_help": "Anrufe ins Ausland gehen nur in diese Länder. Dein eigenes Land ist immer erlaubt.",
     "block_help": "0 sperrt, bis jemand den Eintrag entfernt.",
     "block_time": "Sperrzeit in Minuten",
+    "blocked_phone_hint": "Ein Telefon, das sich im letzten Tag nicht von einer gesperrten Adresse registriert hat, kann von dort nicht anrufen, auch keinen Notruf. Entferne den Eintrag, um es durchzulassen.",
     "calls_at_once_one": "{count} Anruf gleichzeitig",
     "calls_at_once_other": "{count} Anrufe gleichzeitig",
     "calls_no_limit": "Beliebig viele Anrufe",
@@ -10359,7 +10360,8 @@
       "feed_failed": "Feed fehlgeschlagen",
       "feed_fetched": "Feed geholt",
       "limited": "Begrenzt",
-      "spared": "Verschont"
+      "spared": "Verschont",
+      "unproven": "Absender nicht belegt"
     },
     "length_no_limit": "beliebig lang",
     "limits_title": "Grenzen für externe Anrufe",

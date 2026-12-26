@@ -6,9 +6,10 @@
 // describes it.
 //
 // The list is enforced in two places: the console's request pipeline
-// (Service.Middleware) for the console, the API, the web caller and
+// (Service.CheckConsole) for the console, the API, the web caller and
 // provisioning, and Asterisk's SIP ACL, which Part writes into
-// pjsip_acl.conf. The ACL stays in Asterisk when the server stops.
+// pjsip_acl.conf. The ACL stays in Asterisk when the server stops. Every
+// block holds for SIP; one after failed SIP requests for SIP alone (Reach).
 package security
 
 import (
@@ -69,17 +70,30 @@ type Service struct {
 	settings atomic.Pointer[Settings]
 	revision atomic.Value // string
 
+	// incomplete are the security events left out since the log said so at
+	// incompleteTold (HandleManagerEvent); guarded by mu.
+	incomplete     int
+	incompleteTold time.Time
+
 	mu       sync.Mutex
 	counters map[counterKey]*attempts
 	known    map[netip.Prefix]time.Time
 	spared   map[netip.Prefix]time.Time
-	notices  []Notice
+	// phones are the addresses phones were registered from within a day,
+	// phonesSaved when they were kept in the store last; remembered says
+	// that those from before the start were read (inuse.go).
+	phones      map[netip.Addr]time.Time
+	phonesSaved time.Time
+	remembered  bool
+	notices     []Notice
 	// noticeSeq is the number of the last notice made.
 	noticeSeq uint64
 	// limited are the sources of too many SIP requests (limits.go);
 	// limitedAt are the times of the last events about new ones.
 	limited   map[limitedKey]*limitedSource
 	limitedAt []time.Time
+	// unprovenAt are the times of the last EventKindUnproven events.
+	unprovenAt []time.Time
 
 	listenersMu sync.Mutex
 	listeners   []func()
@@ -87,6 +101,7 @@ type Service struct {
 	notifier   atomic.Pointer[notifierBox]
 	sipWatcher atomic.Pointer[func() bool]
 	sipBlocker atomic.Pointer[SIPBlocker]
+	gateways   atomic.Pointer[func(context.Context) ([]netip.Addr, error)]
 
 	feedMu sync.Mutex
 	// listMu orders the readings of the list (Load) and the blocks added
@@ -100,7 +115,7 @@ type Service struct {
 func New(o Options) *Service {
 	s := &Service{o: o, now: o.Now, log: o.Logger, counters: map[counterKey]*attempts{},
 		known: map[netip.Prefix]time.Time{}, spared: map[netip.Prefix]time.Time{},
-		limited: map[limitedKey]*limitedSource{}}
+		phones: map[netip.Addr]time.Time{}, limited: map[limitedKey]*limitedSource{}}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -184,6 +199,10 @@ func (s *Service) Load(ctx context.Context) error {
 	}
 	set := settingsFrom(saved)
 	s.settings.Store(&set)
+	if err := s.remember(ctx, saved); err != nil {
+		// The list holds without them; the next Load asks again
+		s.log.Warn("security: read the addresses known before the start", "err", err)
+	}
 	s.listMu.Lock()
 	defer s.listMu.Unlock()
 	s.loads.Add(1)
@@ -231,14 +250,24 @@ func (s *Service) Settings() Settings { return *s.settings.Load() }
 // Matcher is the current list.
 func (s *Service) Matcher() *Matcher { return s.matcher.Load() }
 
-// Check says what the list does with a client address. Loopback
-// addresses are never blocked.
+// Check says what the list does with a client address on SIP, which every
+// block shuts off. Loopback addresses are never blocked.
 func (s *Service) Check(ip string) Verdict {
 	a, ok := ParseIP(ip)
 	if !ok || a.IsLoopback() || a.IsUnspecified() {
 		return Verdict{}
 	}
 	return s.matcher.Load().Check(a)
+}
+
+// CheckConsole is Check for the console, the API, the web caller and the
+// apps: a block after failed SIP requests does not hold there.
+func (s *Service) CheckConsole(ip string) Verdict {
+	a, ok := ParseIP(ip)
+	if !ok || a.IsLoopback() || a.IsUnspecified() {
+		return Verdict{}
+	}
+	return s.matcher.Load().CheckConsole(a)
 }
 
 // Changed says a change of the list was committed: the revision row is
@@ -386,7 +415,8 @@ func (s *Service) tick(ctx context.Context) {
 	s.prune()
 }
 
-// WouldBlock reports whether the list, changed by change, would block ip.
+// WouldBlock reports whether the list, changed by change, would block ip
+// from the console.
 // The console uses it so nobody shuts out their own address.
 func (s *Service) WouldBlock(ctx context.Context, ip string, change func([]Rule) []Rule) (bool, error) {
 	a, ok := ParseIP(ip)
@@ -400,7 +430,7 @@ func (s *Service) WouldBlock(ctx context.Context, ip string, change func([]Rule)
 			return false, err
 		}
 	}
-	return NewMatcher(change(rules)).Check(a).Blocked(), nil
+	return NewMatcher(change(rules)).CheckConsole(a).Blocked(), nil
 }
 
 // LocalUnblock is the escape on the server (neopbx-server security

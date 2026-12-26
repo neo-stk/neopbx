@@ -10250,6 +10250,7 @@
     "allowed_countries_help": "Hovory do zahraničí jdou jen do těchto zemí. Vaše vlastní země je vždy povolená.",
     "block_help": "0 blokuje, dokud někdo položku neodstraní.",
     "block_time": "Doba blokace v minutách",
+    "blocked_phone_hint": "Telefon, který se ze zablokované adresy za poslední den nepřihlásil, odtud nemůže volat, ani na čísla tísňového volání. Odebráním položky ho pustíte.",
     "calls_at_once_one": "Hovory současně: {count}",
     "calls_at_once_other": "Hovory současně: {count}",
     "calls_no_limit": "Libovolný počet hovorů",
@@ -10360,7 +10361,8 @@
       "feed_failed": "Zdroj selhal",
       "feed_fetched": "Zdroj stažen",
       "limited": "Omezeno",
-      "spared": "Ušetřeno"
+      "spared": "Ušetřeno",
+      "unproven": "Odesílatel neprokázán"
     },
     "length_no_limit": "libovolná délka",
     "limits_title": "Limity odchozích hovorů",

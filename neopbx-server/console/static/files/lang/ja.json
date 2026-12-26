@@ -10249,6 +10249,7 @@
     "allowed_countries_help": "国際通話はこれらの国にのみ発信されます。自国は常に許可されます。",
     "block_help": "0 にすると、誰かが項目を削除するまでブロックします。",
     "block_time": "ブロック時間 (分)",
+    "blocked_phone_hint": "ブロックされたアドレスから過去 1 日間に登録していない電話機は、そこから発信できません。緊急番号にもかけられません。通すには項目を削除してください。",
     "calls_at_once_one": "同時に {count} 通話",
     "calls_at_once_other": "同時に {count} 通話",
     "calls_no_limit": "通話数は無制限",
@@ -10359,7 +10360,8 @@
       "feed_failed": "フィード失敗",
       "feed_fetched": "フィード取得",
       "limited": "制限",
-      "spared": "除外"
+      "spared": "除外",
+      "unproven": "送信元が未確認"
     },
     "length_no_limit": "長さは無制限",
     "limits_title": "外線通話の制限",

@@ -33,7 +33,7 @@ func TestTheSIPFirewallSwitchOffNeverTouchesTheFirewall(t *testing.T) {
 	t.Cleanup(func() { detectFirewall, removeFirewallTable = old, oldRemove })
 	sec := security.New(security.Options{DB: db})
 
-	b := startSIPBlocker(t.Context(), &config.Config{SIPFirewall: "off", SIPFirewallSocket: "/run/x/sock", Instance: "fernhill"}, sec, nil, nil, nil, jobs.New())
+	b := startSIPBlocker(t.Context(), &config.Config{SIPFirewall: "off", SIPFirewallSocket: "/run/x/sock", Instance: "fernhill"}, sec, nil, nil, nil, nil, jobs.New())
 	if len(asked) != 0 {
 		t.Fatalf("with the switch off the firewall was asked for %v", asked)
 	}
@@ -49,7 +49,7 @@ func TestTheSIPFirewallSwitchOffNeverTouchesTheFirewall(t *testing.T) {
 		t.Errorf("with the switch off: %+v", st)
 	}
 
-	b = startSIPBlocker(t.Context(), &config.Config{SIPFirewall: "auto", SIPFirewallSocket: "/run/x/sock", Instance: "fernhill"}, sec, nil, nil, nil, jobs.New())
+	b = startSIPBlocker(t.Context(), &config.Config{SIPFirewall: "auto", SIPFirewallSocket: "/run/x/sock", Instance: "fernhill"}, sec, nil, nil, nil, nil, jobs.New())
 	if len(removed) != 0 {
 		t.Errorf("with the switch on the table was removed")
 	}
@@ -80,7 +80,7 @@ func TestTheSwitchOffRemovesTheTableOfAHelperThatStartsLater(t *testing.T) {
 	offRemoveRetry = 10 * time.Millisecond
 	t.Cleanup(func() { removeFirewallTable, offRemoveRetry = oldRemove, oldRetry })
 	sec := security.New(security.Options{DB: db})
-	startSIPBlocker(t.Context(), &config.Config{SIPFirewall: "off", SIPFirewallSocket: "/run/x/sock", Instance: "fernhill"}, sec, nil, nil, nil, jobs.New())
+	startSIPBlocker(t.Context(), &config.Config{SIPFirewall: "off", SIPFirewallSocket: "/run/x/sock", Instance: "fernhill"}, sec, nil, nil, nil, nil, jobs.New())
 	for i := range 3 {
 		select {
 		case <-asked:

@@ -10249,6 +10249,7 @@
     "allowed_countries_help": "Le chiamate all’estero vanno solo verso questi paesi. Il tuo paese è sempre consentito.",
     "block_help": "0 blocca finché qualcuno non rimuove la voce.",
     "block_time": "Durata del blocco in minuti",
+    "blocked_phone_hint": "Un telefono che nell’ultimo giorno non si è registrato da un indirizzo bloccato non può chiamare da lì, nemmeno i numeri di emergenza. Rimuovi la voce per lasciarlo passare.",
     "calls_at_once_one": "{count} chiamata contemporanea",
     "calls_at_once_other": "{count} chiamate contemporanee",
     "calls_no_limit": "Chiamate illimitate",
@@ -10359,7 +10360,8 @@
       "feed_failed": "Feed non riuscito",
       "feed_fetched": "Feed scaricato",
       "limited": "Limitato",
-      "spared": "Risparmiato"
+      "spared": "Risparmiato",
+      "unproven": "Mittente non provato"
     },
     "length_no_limit": "durata illimitata",
     "limits_title": "Limiti delle chiamate esterne",

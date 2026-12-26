@@ -10249,6 +10249,7 @@
     "allowed_countries_help": "Opkald til udlandet går kun til disse lande. Dit eget land er altid tilladt.",
     "block_help": "0 blokerer, indtil nogen fjerner posten.",
     "block_time": "Blokeringstid i minutter",
+    "blocked_phone_hint": "En telefon, der ikke har registreret sig fra en blokeret adresse det seneste døgn, kan ikke ringe derfra, heller ikke til alarmnumre. Fjern posten for at lukke den ind.",
     "calls_at_once_one": "{count} opkald ad gangen",
     "calls_at_once_other": "{count} opkald ad gangen",
     "calls_no_limit": "Ubegrænset antal opkald",
@@ -10359,7 +10360,8 @@
       "feed_failed": "Feed mislykkedes",
       "feed_fetched": "Feed hentet",
       "limited": "Begrænset",
-      "spared": "Skånet"
+      "spared": "Skånet",
+      "unproven": "Afsender ikke bekræftet"
     },
     "length_no_limit": "ubegrænset længde",
     "limits_title": "Grænser for eksterne opkald",

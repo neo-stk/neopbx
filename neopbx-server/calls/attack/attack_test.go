@@ -38,7 +38,7 @@ import (
 )
 
 // scanMode is the environment variable that turns the test binary into
-// the scanner: "<mode> <registrar> <user> <password> <count>".
+// the scanner: "<mode> <registrar> <user> <password> <count> <transport>".
 const scanMode = "SIPSCAN_ARGS"
 
 func TestMain(m *testing.M) {
@@ -52,8 +52,8 @@ func TestMain(m *testing.M) {
 // "users") and prints "STATUS <user> <code>" for each answer: 200 for a
 // registration that worked, the SIP code of a refusal, 0 for none.
 func scan(args []string) int {
-	if len(args) != 5 {
-		fmt.Println("usage: <mode> <registrar> <user> <password> <count>")
+	if len(args) != 6 {
+		fmt.Println("usage: <mode> <registrar> <user> <password> <count> <transport>")
 		return 2
 	}
 	mode, registrar, user, password := args[0], args[1], args[2], args[3]
@@ -64,7 +64,8 @@ func scan(args []string) int {
 		if mode == "users" {
 			u = fmt.Sprintf("%s%d", user, 100+i)
 		}
-		ph, err := phonefarm.NewPhone(phonefarm.Config{User: u, Password: password, Registrar: registrar, IP: ip})
+		ph, err := phonefarm.NewPhone(phonefarm.Config{User: u, Password: password, Registrar: registrar, IP: ip,
+			Transport: phonefarm.Transport(args[5])})
 		if err != nil {
 			fmt.Println("ERROR", err)
 			return 1
@@ -103,6 +104,8 @@ type scanner struct {
 	id  string
 	IP  string
 	reg string
+	// transport is what it sends over
+	transport phonefarm.Transport
 }
 
 func startScanner(t *testing.T, s *sandbox.Sandbox, registrar string) *scanner {
@@ -139,7 +142,7 @@ func startScanner(t *testing.T, s *sandbox.Sandbox, registrar string) *scanner {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &scanner{t: t, s: s, id: id, IP: ip, reg: registrar}
+	return &scanner{t: t, s: s, id: id, IP: ip, reg: registrar, transport: phonefarm.TCP}
 }
 
 // run runs the scanner and returns the SIP codes it got, in order.
@@ -147,7 +150,7 @@ func (sc *scanner) run(mode, user, password string, count int) []int {
 	sc.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(count)*6*time.Second+30*time.Second)
 	defer cancel()
-	cmd := fmt.Sprintf("%s=%q exec /tmp/scanner", scanMode, strings.Join([]string{mode, sc.reg, user, password, strconv.Itoa(count)}, " "))
+	cmd := fmt.Sprintf("%s=%q exec /tmp/scanner", scanMode, strings.Join([]string{mode, sc.reg, user, password, strconv.Itoa(count), string(sc.transport)}, " "))
 	out, code, err := sc.s.Docker.Exec(ctx, sc.id, "sh", "-c", cmd)
 	if err != nil || code != 0 {
 		sc.t.Fatalf("scanner %s: %v, status %d\n%s", mode, err, code, out)
@@ -244,8 +247,7 @@ func TestASIPScannerIsBlockedAndARealPhoneKeepsCalling(t *testing.T) {
 	go func() {
 		defer close(watched)
 		client.Run(watchCtx, func(e ami.Event) {
-			sec.HandleSecurityEvent(watchCtx, security.SecurityEvent{Name: e.Name(), Service: e["Service"],
-				AccountID: e["AccountID"], RemoteAddress: e["RemoteAddress"]})
+			sec.HandleManagerEvent(watchCtx, e)
 		})
 	}()
 	if !waitUntil(30*time.Second, client.Connected) {
@@ -263,6 +265,18 @@ func TestASIPScannerIsBlockedAndARealPhoneKeepsCalling(t *testing.T) {
 	}
 
 	sc := startScanner(t, p.Sandbox, p.Asterisk.IP+":5060")
+	// Over UDP failures are logged and block nobody.
+	sc.transport = phonefarm.UDP
+	sc.run("password", "dev-a1", "not-the-password", 6)
+	sc.run("users", "ext", "guess", 6)
+	waitFor(t, "the event about failures over UDP", 30*time.Second, func() bool {
+		list, _, err := security.ListEvents(ctx, db, security.EventFilter{Kind: security.EventKindUnproven, Address: sc.IP}, 1, 0)
+		return err == nil && len(list) == 1
+	})
+	if sec.Check(sc.IP).Blocked() {
+		t.Fatal("failures over UDP blocked the address")
+	}
+	sc.transport = phonefarm.TCP
 	// Wrong passwords for a real device, then users that do not exist.
 	for _, c := range sc.run("password", "dev-a1", "not-the-password", 3) {
 		if c == 200 {

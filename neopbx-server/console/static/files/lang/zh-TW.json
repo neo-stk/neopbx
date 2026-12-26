@@ -10249,6 +10249,7 @@
     "allowed_countries_help": "國際電話只能撥往這些國家。你自己的國家一律允許。",
     "block_help": "0 表示一直封鎖，直到有人刪除該項目。",
     "block_time": "封鎖時長（分鐘）",
+    "blocked_phone_hint": "過去一天內未從被封鎖的位址註冊的電話無法從那裡撥打電話，緊急號碼也不行。移除該項目即可放行。",
     "calls_at_once_one": "同時 {count} 通",
     "calls_at_once_other": "同時 {count} 通",
     "calls_no_limit": "通話數不限",
@@ -10359,7 +10360,8 @@
       "feed_failed": "訂閱來源失敗",
       "feed_fetched": "已取得訂閱來源",
       "limited": "已限制",
-      "spared": "已放過"
+      "spared": "已放過",
+      "unproven": "傳送來源未證實"
     },
     "length_no_limit": "時長不限",
     "limits_title": "外線通話限制",

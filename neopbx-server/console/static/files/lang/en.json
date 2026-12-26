@@ -10249,6 +10249,7 @@
     "allowed_countries_help": "Calls abroad go only to these countries. Your own country is always allowed.",
     "block_help": "0 blocks until someone removes the entry.",
     "block_time": "Block time in minutes",
+    "blocked_phone_hint": "A phone that has not registered from a blocked address in the last day cannot call from there, not even emergency numbers. Remove the entry to let it through.",
     "calls_at_once_one": "{count} call at once",
     "calls_at_once_other": "{count} calls at once",
     "calls_no_limit": "Any number of calls",
@@ -10359,7 +10360,8 @@
       "feed_failed": "Feed failed",
       "feed_fetched": "Feed fetched",
       "limited": "Limited",
-      "spared": "Spared"
+      "spared": "Spared",
+      "unproven": "Sender not proven"
     },
     "length_no_limit": "any length",
     "limits_title": "Limits of outside calls",

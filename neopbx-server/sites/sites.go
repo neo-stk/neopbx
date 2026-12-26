@@ -12,7 +12,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -524,6 +526,31 @@ func Seen(ctx context.Context, q store.Querier, id int64, g Gateway, now time.Ti
 	_, err := q.Exec(ctx, `UPDATE sites SET last_seen_at = ?, last_address = ?, gateway_version = ?, gateway_host = ?, gateway_arch = ?,
 		gateway_lan_address = ? WHERE id = ?`, store.TimeValue(now), clip(g.Address), clip(g.Version), clip(g.Host), clip(g.Arch), clip(g.LANAddress), id)
 	return err
+}
+
+// GatewayAddresses are the addresses the gateways of the sites that are on
+// connected from last.
+func GatewayAddresses(ctx context.Context, q store.Querier) ([]netip.Addr, error) {
+	rows, err := q.Query(ctx, `SELECT last_address FROM sites WHERE enabled = 1 AND secret_hash <> '' AND last_address <> ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []netip.Addr
+	for rows.Next() {
+		var text string
+		if err := rows.Scan(&text); err != nil {
+			return nil, err
+		}
+		host, _, err := net.SplitHostPort(text)
+		if err != nil {
+			host = text
+		}
+		if a, err := netip.ParseAddr(host); err == nil {
+			out = append(out, a.Unmap().WithZone(""))
+		}
+	}
+	return out, rows.Err()
 }
 
 // SiteDevice is a device of a site, as the API answers it.

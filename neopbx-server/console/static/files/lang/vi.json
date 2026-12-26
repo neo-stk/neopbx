@@ -10249,6 +10249,7 @@
     "allowed_countries_help": "Cuộc gọi quốc tế chỉ tới các quốc gia này. Quốc gia của bạn luôn được phép.",
     "block_help": "0 chặn cho tới khi có người gỡ mục.",
     "block_time": "Thời gian chặn tính bằng phút",
+    "blocked_phone_hint": "Điện thoại không đăng ký từ một địa chỉ bị chặn trong ngày qua không thể gọi từ đó, kể cả số khẩn cấp. Hãy xóa mục này để cho phép.",
     "calls_at_once_one": "{count} cuộc gọi cùng lúc",
     "calls_at_once_other": "{count} cuộc gọi cùng lúc",
     "calls_no_limit": "Không giới hạn số cuộc gọi",
@@ -10359,7 +10360,8 @@
       "feed_failed": "Nguồn cấp lỗi",
       "feed_fetched": "Đã lấy nguồn cấp",
       "limited": "Bị giới hạn",
-      "spared": "Được miễn"
+      "spared": "Được miễn",
+      "unproven": "Chưa xác thực nơi gửi"
     },
     "length_no_limit": "không giới hạn thời lượng",
     "limits_title": "Giới hạn cuộc gọi ra ngoài",

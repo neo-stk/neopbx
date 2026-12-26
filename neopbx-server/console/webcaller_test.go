@@ -35,7 +35,8 @@ func webCallerServer(t *testing.T, db *store.DB) (*server, *sipws.MemoryDevices,
 	}))
 	t.Cleanup(ast.Close)
 	devices := sipws.NewMemoryDevices(nil)
-	s := newServerWith(t, db, nil, func(o *Options) {
+	// Sockets come from this machine; X-Forwarded-For gives one an address
+	s := newServerWith(t, db, map[string]string{"NEOPBX_TRUST_PROXY": "127.0.0.1"}, func(o *Options) {
 		o.WebCaller = sipws.Options{Devices: devices, Upstream: "ws" + strings.TrimPrefix(ast.URL, "http") + "/ws", CheckEvery: 20 * time.Millisecond}
 	})
 	return s, devices, ast.URL

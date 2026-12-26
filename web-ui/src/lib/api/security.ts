@@ -100,6 +100,7 @@ export type SecuritySettings = v.InferOutput<typeof SecuritySettings>;
 export const EVENT_KINDS = [
 	'blocked',
 	'spared',
+	'unproven',
 	'limited',
 	'expired',
 	'feed_fetched',

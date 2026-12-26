@@ -10249,6 +10249,7 @@
     "allowed_countries_help": "Las llamadas al extranjero solo van a estos países. Tu propio país siempre está permitido.",
     "block_help": "0 bloquea hasta que alguien quite la entrada.",
     "block_time": "Tiempo de bloqueo en minutos",
+    "blocked_phone_hint": "Un teléfono que no se ha registrado desde una dirección bloqueada en el último día no puede llamar desde allí, ni siquiera a los números de emergencia. Quita la entrada para dejarlo pasar.",
     "calls_at_once_one": "{count} llamada simultánea",
     "calls_at_once_other": "{count} llamadas simultáneas",
     "calls_no_limit": "Llamadas sin límite",
@@ -10359,7 +10360,8 @@
       "feed_failed": "Fuente fallida",
       "feed_fetched": "Fuente obtenida",
       "limited": "Limitado",
-      "spared": "Respetada"
+      "spared": "Respetada",
+      "unproven": "Remitente no comprobado"
     },
     "length_no_limit": "sin límite de duración",
     "limits_title": "Límites de llamadas externas",

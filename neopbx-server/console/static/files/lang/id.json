@@ -10249,6 +10249,7 @@
     "allowed_countries_help": "Panggilan ke luar negeri hanya ke negara-negara ini. Negara Anda sendiri selalu diizinkan.",
     "block_help": "0 memblokir sampai seseorang menghapus entri.",
     "block_time": "Lama blokir dalam menit",
+    "blocked_phone_hint": "Telepon yang tidak terdaftar dari alamat yang diblokir dalam sehari terakhir tidak dapat menelepon dari sana, bahkan ke nomor darurat. Hapus entri untuk mengizinkannya.",
     "calls_at_once_one": "{count} panggilan sekaligus",
     "calls_at_once_other": "{count} panggilan sekaligus",
     "calls_no_limit": "Panggilan tanpa batas",
@@ -10359,7 +10360,8 @@
       "feed_failed": "Feed gagal",
       "feed_fetched": "Feed diambil",
       "limited": "Dibatasi",
-      "spared": "Dikecualikan"
+      "spared": "Dikecualikan",
+      "unproven": "Pengirim tidak terbukti"
     },
     "length_no_limit": "durasi tanpa batas",
     "limits_title": "Batas panggilan keluar",

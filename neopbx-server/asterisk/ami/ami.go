@@ -17,6 +17,7 @@ package ami
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net"
@@ -26,10 +27,13 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 // Event is one AMI message: its header names (as Asterisk wrote them) and
-// the first value of each. Event["Event"] is the event's name.
+// the first value of each. Event["Event"] is the event's name. Run hands on
+// no event in which a name comes twice.
 type Event map[string]string
 
 // Name is the event's name, "" for a response.
@@ -68,7 +72,9 @@ type Client struct {
 	mu      sync.Mutex
 	conn    net.Conn
 	pending map[string]*pendingAction
-	seq     atomic.Uint64
+	// ids starts every ActionID, random for each client
+	ids string
+	seq atomic.Uint64
 }
 
 // pendingAction collects the messages that answer one action.
@@ -89,7 +95,7 @@ var ErrAction = errors.New("ami: action refused")
 // carry its ActionID, until done reports the last one (nil: the response
 // alone). A response with "Response: Error" ends it with ErrAction.
 func (c *Client) Action(ctx context.Context, action string, done func(Event) bool, lines ...string) ([]Event, error) {
-	id := "a" + strconv.FormatUint(c.seq.Add(1), 10)
+	id := c.ids + strconv.FormatUint(c.seq.Add(1), 10)
 	p := &pendingAction{done: done, out: make(chan []Event, 1)}
 	c.mu.Lock()
 	conn := c.conn
@@ -180,7 +186,7 @@ func New(cfg Config) *Client {
 	if cfg.PingInterval == 0 {
 		cfg.PingInterval = 30 * time.Second
 	}
-	return &Client{cfg: cfg}
+	return &Client{cfg: cfg, ids: rand.Text() + "-"}
 }
 
 // Connected reports whether the client is logged in now.
@@ -235,7 +241,7 @@ func (c *Client) session(ctx context.Context, handle func(Event)) error {
 		return err
 	}
 	for {
-		m, err := read(r)
+		m, _, err := read(r)
 		if err != nil {
 			return fmt.Errorf("ami: read the login answer: %w", err)
 		}
@@ -280,9 +286,11 @@ func (c *Client) session(ctx context.Context, handle func(Event)) error {
 			}
 		}
 	}()
+	var told time.Time
+	left := 0
 	for {
 		_ = conn.SetReadDeadline(time.Now().Add(3 * c.cfg.PingInterval))
-		m, err := read(r)
+		m, regular, err := read(r)
 		if err != nil {
 			select {
 			case werr := <-errs:
@@ -291,14 +299,23 @@ func (c *Client) session(ctx context.Context, handle func(Event)) error {
 			}
 			return err
 		}
-		if c.answer(m) {
+		if regular && (c.answer(m) || m.Name() == "" && m["Response"] != "") {
+			// An action's answer; nobody waits for a Ping's
 			continue
 		}
-		if m.Name() != "" {
-			handle(m)
+		if !regular || m.Name() == "" {
+			if left++; time.Since(told) >= irregularLogEvery {
+				logging.Logf("ami", "WARN: messages of Asterisk's manager interface left out: %d. A field came twice, or a name is missing or no proper one", left)
+				told, left = time.Now(), 0
+			}
+			continue
 		}
+		handle(m)
 	}
 }
+
+// irregularLogEvery is how often the log says that events were left out.
+const irregularLogEvery = time.Minute
 
 // write sends one action.
 func write(conn net.Conn, lines ...string) error {
@@ -310,30 +327,48 @@ func write(conn net.Conn, lines ...string) error {
 // is a broken stream.
 const maxHeaders = 200
 
-// read reads one message: header lines up to a blank line.
-func read(r *textproto.Reader) (Event, error) {
-	m := Event{}
+// read reads one message: header lines up to a blank line. regular says
+// that every line is a field with a proper name and none came twice, as in
+// every event Asterisk writes itself.
+func read(r *textproto.Reader) (m Event, regular bool, err error) {
+	m, regular = Event{}, true
 	for n := 0; ; n++ {
 		line, err := r.ReadLine()
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if line == "" {
 			if len(m) == 0 {
 				continue
 			}
-			return m, nil
+			return m, regular, nil
 		}
 		if n >= maxHeaders {
-			return nil, errors.New("ami: a message with too many lines")
+			return nil, false, errors.New("ami: a message with too many lines")
 		}
 		k, v, ok := strings.Cut(line, ":")
+		if !ok || !properName(k) {
+			regular = false
+		}
 		if !ok {
 			continue
 		}
 		k = strings.TrimSpace(k)
 		if _, seen := m[k]; !seen {
 			m[k] = strings.TrimSpace(v)
+		} else {
+			regular = false
 		}
 	}
+}
+
+// properName reports whether a field's name is one Asterisk uses: letters
+// and digits, with dashes or underscores.
+func properName(k string) bool {
+	for _, c := range []byte(k) {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return k != ""
 }

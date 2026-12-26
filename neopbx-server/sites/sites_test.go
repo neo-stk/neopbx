@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -225,6 +226,31 @@ func TestPairingCodesWorkOnceAndANewPairingCutsTheOldGatewayOff(t *testing.T) {
 		}
 		if _, err := BySecret(f.ctx, f.db, second); !errors.Is(err, ErrNotFound) {
 			t.Fatal("a forgotten gateway still gets in")
+		}
+	})
+}
+
+// The attack protection spares the addresses gateways connect from: those of
+// paired sites that are on, with or without a port.
+func TestGatewayAddressesAreThoseOfPairedSitesThatAreOn(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		for i, row := range []struct {
+			address, secret string
+			on              int
+		}{{"198.51.100.7:40000", "a", 1}, {"[2001:db8::7]:40000", "b", 1}, {"198.51.100.8", "c", 1}, {"198.51.100.9:1", "", 1}, {"198.51.100.10:1", "d", 0}, {"", "e", 1}} {
+			s := f.site(fmt.Sprintf("Site %d", i), nil)
+			if _, err := db.Exec(f.ctx, `UPDATE sites SET last_address = ?, secret_hash = ?, enabled = ? WHERE id = ?`, row.address, row.secret, row.on, s.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := GatewayAddresses(f.ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		slices.SortFunc(got, netip.Addr.Compare)
+		if fmt.Sprint(got) != "[198.51.100.7 198.51.100.8 2001:db8::7]" {
+			t.Errorf("gateways at %v", got)
 		}
 	})
 }

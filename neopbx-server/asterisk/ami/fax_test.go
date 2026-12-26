@@ -31,7 +31,7 @@ func fakeManager(t *testing.T, answer func(conn net.Conn, action Event)) string 
 				r := textproto.NewReader(bufio.NewReader(conn))
 				_, _ = conn.Write([]byte("Asterisk Call Manager/11.0.0\r\n"))
 				for {
-					m, err := read(r)
+					m, _, err := read(r)
 					if err != nil {
 						return
 					}

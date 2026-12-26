@@ -157,6 +157,12 @@ func (s *Service) knownNames() astconf.Lookup {
 	return s.names.Lookup(astconf.Remember(s.o.Lookup))
 }
 
+// LineAddresses are the addresses a line's host name leads to: of the host,
+// of the servers of its SRV records, and those its calls came from lately.
+func (s *Service) LineAddresses(ctx context.Context, name string) ([]netip.Addr, error) {
+	return s.names.Lookup(s.o.Lookup)(ctx, name)
+}
+
 // lookAgain looks the lines' names up between applies.
 func (s *Service) lookAgain(ctx context.Context) astconf.Changed {
 	f := s.families.Load()

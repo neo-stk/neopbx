@@ -2,6 +2,7 @@ package pbx
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -54,11 +55,7 @@ Objects found: 3
 // IPv6 hosts, with or without a user and parameters; a host name gives none.
 func TestParseContactAddresses(t *testing.T) {
 	text := contactsOutput + "  Contact:  dev-8/sips:dev-8@[2001:db8::8]:5061;transport=tls  1a1a1a1a1a Avail   4.0\n"
-	var got []string
-	for _, a := range ParseContactAddresses(text) {
-		got = append(got, a.String())
-	}
-	if strings.Join(got, " ") != "198.51.100.20 192.0.2.30 2001:db8::8" {
+	if got := fmt.Sprint(ParseContactAddresses(text)); got != "map[dev-7:[192.0.2.30] dev-8:[2001:db8::8] trk-2:[198.51.100.20]]" {
 		t.Fatalf("got %v", got)
 	}
 }

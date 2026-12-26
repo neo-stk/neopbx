@@ -37,6 +37,22 @@ Only if your network reaches IPv4 addresses through NAT64 with a prefix of its o
 mailboxes, printers, door cameras and webhooks at such an address are refused unless the allowed networks name it.
 Addresses under `64:ff9b:1::/96` go on as before.
 
+## Automatic blocks after failed SIP requests count TCP and TLS alone
+
+Failed SIP requests over UDP block no address any more. The security events list them as **Sender not proven**. The
+limits per address and per phone hold for UDP as before. If you relied on blocks of UDP scanners, add their addresses
+by hand or use an address feed (**Settings**, **Sign-in and security**, **Attack protection**).
+
+An automatic block after failed SIP requests now holds for SIP alone. The console, the web caller and the apps stay
+open at that address, so emergency calls from them go out. After failed sign-ins, whoever is signed in at the address
+already goes on; nobody signs in from there until the block ends. Entries an admin or a feed made shut off both, as before.
+
+The addresses of your lines, of registered phones and of the gateways of remote sites are not blocked automatically any
+more. If an entry from before holds one of a provider or a gateway, remove it by hand.
+
+Give a sign-in you wrote yourself into `custom/pjsip*.conf` a long random password. Automatic blocks count wrong
+passwords over TCP and TLS. Devices, bridges and apps already have one the server made.
+
 ## Setting a status and changing forwarding are two rights
 
 **Set the status of others** used to cover their forwarding too. Forwarding, exceptions and the status schedule of others

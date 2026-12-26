@@ -10249,6 +10249,7 @@
     "allowed_countries_help": "Yurt dışı aramalar yalnızca bu ülkelere gider. Kendi ülkeniz her zaman izinlidir.",
     "block_help": "0, biri kaydı kaldırana kadar engeller.",
     "block_time": "Dakika olarak engelleme süresi",
+    "blocked_phone_hint": "Son bir gün içinde engellenen bir adresten kaydolmamış bir telefon oradan arama yapamaz, acil numaraları bile arayamaz. Geçmesine izin vermek için girdiyi kaldır.",
     "calls_at_once_one": "Aynı anda {count} arama",
     "calls_at_once_other": "Aynı anda {count} arama",
     "calls_no_limit": "Sınırsız arama",
@@ -10359,7 +10360,8 @@
       "feed_failed": "Akış başarısız",
       "feed_fetched": "Akış alındı",
       "limited": "Sınırlandı",
-      "spared": "Korundu"
+      "spared": "Korundu",
+      "unproven": "Gönderen kanıtlanmadı"
     },
     "length_no_limit": "sınırsız süre",
     "limits_title": "Dış arama sınırları",
