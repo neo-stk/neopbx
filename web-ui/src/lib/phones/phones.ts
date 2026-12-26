@@ -60,6 +60,15 @@ export function phoneState(p: Phone, now: number): { key: PhoneStateKey; tone: s
 	return { key: 'phones.state_fetched', tone: 'good' };
 }
 
+/** Whether a change gave the phone a new URL: it, or a handset of the base, moved to another device */
+export function newURL(before: Phone, after: Phone): boolean {
+	if (before.device_id && before.device_id !== after.device_id) return true;
+	return before.handsets.some((h) => {
+		const now = after.handsets.find((x) => x.slot === h.slot);
+		return !!now && now.device_id !== h.device_id;
+	});
+}
+
 /** The sentence for each reason of the fetch log */
 export const REASON_KEY: Record<FetchReason, string> = {
 	config: 'phones.reason_config',
@@ -79,6 +88,7 @@ export const REASON_KEY: Record<FetchReason, string> = {
 	first_contact: 'phones.reason_first_contact',
 	not_ready: 'phones.reason_not_ready',
 	identity_changed: 'phones.reason_identity_changed',
+	window_closed: 'phones.reason_window_closed',
 	untrusted_proxy: 'phones.reason_untrusted_proxy',
 	tls_refused: 'phones.reason_tls_refused',
 	phonebook: 'phones.reason_phonebook',

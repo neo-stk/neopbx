@@ -44,7 +44,7 @@
 	import HandsetList from '#lib/phones/HandsetList.svelte';
 	import PhoneSheet from '#lib/phones/PhoneSheet.svelte';
 	import ProvisioningDialog from '#lib/phones/ProvisioningDialog.svelte';
-	import { modelName, phoneState } from '#lib/phones/phones.ts';
+	import { modelName, newURL, phoneState } from '#lib/phones/phones.ts';
 	import { KIND_KEY } from '#lib/presence/keys.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
@@ -189,6 +189,7 @@
 	const openTheWindow = () =>
 		act('window', async () => {
 			phone = await withStepUp(() => openWindow(id));
+			warnings = warnings.filter((w) => w.code !== 'window_closed');
 			return t('phones.window_done');
 		});
 
@@ -217,8 +218,19 @@
 		if (!ok) return;
 		await act('rotate', async () => {
 			const p = await withStepUp(() => rotateURL(id));
-			return p.redirect_error ? t('phones.redirect_out_of_step') : t('phones.rotate_done');
+			return p.redirect_error ? t('phones.redirect_out_of_step') : newURLText();
 		});
+	}
+
+	/** The phone does not find its new URL by itself: Open the window is beside the line */
+	const newURLText = () => `${t('phones.rotate_done')} ${t('phones.rotate_next')}`;
+
+	function saved(p: Phone) {
+		const moved = !!phone && newURL(phone, p);
+		phone = p;
+		if (!moved) return;
+		lineAt = 'facts';
+		line = { message: newURLText(), tone: 'neutral' };
 	}
 
 	/** Set when a delete failed after the redirect service let the phone go (#1675) */
@@ -414,13 +426,7 @@
 		</section>
 
 		{#if dectModel}
-			<HandsetList
-				{phone}
-				model={dectModel}
-				{canEdit}
-				onchanged={(p) => (phone = p)}
-				onstale={() => void load()}
-			/>
+			<HandsetList {phone} model={dectModel} {canEdit} onchanged={saved} onstale={() => void load()} />
 		{/if}
 
 		<section class="section" aria-labelledby="phone-keys-title">
@@ -504,7 +510,7 @@
 			{models}
 			{vendors}
 			onclose={() => (editing = false)}
-			onsaved={(p) => (phone = p)}
+			onsaved={saved}
 			onstale={() => void load()}
 		/>
 	{/if}

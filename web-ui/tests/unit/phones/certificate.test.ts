@@ -7,6 +7,7 @@ import { session } from '../../../src/lib/state/session.svelte.ts';
 import { confirm } from '#lib/ui/dialogs.svelte.ts';
 import PhonePage from '../../../src/routes/(console)/admin/devices/phones/[id]/+page.svelte';
 import phone from '../../fixtures/phones/phone.json';
+import provisioning from '../../fixtures/phones/provisioning.json';
 import vendors from '../../fixtures/phones/vendors.json';
 import { fail, fakeServer, ok } from '../public/fake-server.ts';
 
@@ -30,7 +31,9 @@ afterEach(() => {
 	session.permissions = [];
 });
 
-function showPhone(allowed = false, response = ok(phone.data), changes: Partial<typeof phone.data> = {}) {
+type Changes = Partial<typeof phone.data> & { warnings?: { code: string; message: string }[] };
+
+function showPhone(allowed = false, response = ok(phone.data), changes: Changes = {}) {
 	const server = fakeServer();
 	server.reply('GET /api/provisioning/vendors', ok(vendors.data));
 	server.reply(
@@ -85,6 +88,21 @@ test('More keeps the URL confirmation and switches redirect actions after each c
 	await screen.findByText(en.phones.redirect_removed_done);
 	expect(server.posted(`POST ${path}`)).toHaveLength(1);
 	expect(server.posted(`DELETE ${path}`)).toHaveLength(1);
+});
+
+test('a new URL says how the phone gets it, and a phone that waits for its window says so until it is open', async () => {
+	const warnings = [{ code: 'window_closed', message: en.phones.reason_window_closed }];
+	const server = showPhone(false, ok(phone.data), { warnings });
+	server.reply('POST /api/phones/1/provisioning/rotate', ok({ ...provisioning.data, redirect_error: null }));
+	server.reply('POST /api/phones/1/provisioning/window', ok(phone.data));
+	await screen.findAllByText(en.phones.reason_window_closed);
+	vi.mocked(confirm).mockResolvedValueOnce(true);
+	await openMore();
+	await fireEvent.click(screen.getByRole('menuitem', { name: en.phones.rotate_menu }));
+	await screen.findByText(`${en.phones.rotate_done} ${en.phones.rotate_next}`);
+	await fireEvent.click(screen.getByRole('button', { name: en.phones.open_window }));
+	await screen.findByText(en.phones.window_done);
+	expect(screen.queryByText(en.phones.reason_window_closed)).toBeNull();
 });
 
 test('More leaves out redirect for a vendor without that service', async () => {

@@ -515,12 +515,13 @@ func (s *Store) RecordPhoneFetch(ctx context.Context, id string, last prov.LastF
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE phones SET known_addresses = ?, last_fetch_at = ?, last_fetch_address = ?,
-			last_fetch_user_agent = ?, last_fetch_firmware = ?, last_fetch_ipuis = ?, last_fetch_authorities = ?, last_fetch_hosts = ?, last_fetch_config = ?,
+			last_fetch_user_agent = ?, last_fetch_firmware = ?, last_fetch_ipuis = ?, last_fetch_authorities = ?, last_fetch_hosts = ?,
+			last_fetch_config = CASE WHEN ? = 1 THEN ? ELSE last_fetch_config END,
 			config_waiting_since = CASE WHEN ? = 1 THEN NULL ELSE config_waiting_since END, certified_mac = CASE WHEN ? = 1 THEN mac ELSE certified_mac END,
 			certificate_ends = CASE WHEN ? = 1 THEN ? ELSE certificate_ends END,
 			served_endpoint = ? WHERE id = ?`,
 			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, strings.Join(last.IPUIs, " "),
-			strings.Join(last.Authorities, " "), strings.Join(last.Hosts, " "), last.Config, settles, certified, certified, ends, served[strconv.FormatInt(n, 10)], n)
+			strings.Join(last.Authorities, " "), strings.Join(last.Hosts, " "), settles, last.Config, settles, certified, certified, ends, served[strconv.FormatInt(n, 10)], n)
 		return err
 	})
 }
