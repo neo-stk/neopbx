@@ -41,11 +41,11 @@ export function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
 
 /** A short name for this browser and system, for the list of browsers. */
 export function browserLabel(ua: string): string {
-	const browser = /Edg\//.test(ua)
+	const browser = /Edg(A|iOS)?\//.test(ua)
 		? 'Edge'
-		: /Firefox\//.test(ua)
+		: /(Firefox|FxiOS)\//.test(ua)
 			? 'Firefox'
-			: /Chrome\//.test(ua)
+			: /(Chrome|CriOS)\//.test(ua)
 				? 'Chrome'
 				: /Safari\//.test(ua)
 					? 'Safari'
