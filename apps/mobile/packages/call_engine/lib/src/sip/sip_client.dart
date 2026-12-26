@@ -1839,8 +1839,9 @@ class _SipClientSession implements SipCallSession {
             cause: 'connection_error',
           ),
         );
-        // Whoever answered is not left on a line without sound
-        if (_answered) unawaited(_sendBye());
+        // Whoever answered is not left on a line without sound. An emergency
+        // call that left without an address stays there: the number is seen
+        if (_answered && hasAddress(offer)) unawaited(_sendBye());
       }
     }
   }

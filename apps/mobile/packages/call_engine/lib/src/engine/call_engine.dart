@@ -1907,15 +1907,20 @@ class CallEngine {
   }
 
   /// A new offer for a dial, once there is an address in it: when the network
-  /// is back, WebRTC finds it only seconds later. Without one the dial fails
-  /// before it rings anywhere.
+  /// is back, WebRTC finds it only seconds later. Without one after 5 seconds
+  /// the dial fails before it rings anywhere. An emergency call leaves then
+  /// without sound: whoever takes it sees the number and can call back.
   Future<String> _offerWithAddress(_ManagedCall call) async {
+    var offer = '';
     for (var tries = 0; tries < 10 && !call.isEnded; tries++) {
-      final offer = await call.peerConnection!.createOffer(iceRestart: true);
+      offer = await call.peerConnection!.createOffer(iceRestart: true);
       if (hasAddress(offer)) {
         return offer;
       }
       await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    if (call.microphoneOptional && !call.isEnded) {
+      return offer;
     }
     throw const SipTransactionException('No network', connectionLost: true);
   }

@@ -132,13 +132,16 @@ what happens at the other end stay the same:
 - **No offer without an address.** Once Asterisk has had an offer without one, no later offer brings
   the call any sound. A dial made without a network gets a new offer when the server's challenge
   shows that the network carries. It waits up to 5 seconds for an address and fails without one,
-  before it rings anywhere. A reconnect waits with its offer in the same way, for 30 seconds.
+  before it rings anywhere. An emergency call leaves then all the same, without sound: whoever takes
+  it sees the number and can call back. A reconnect waits with its offer in the same way, for 30
+  seconds.
 - **A reconnect needs a connection that answers.** After an outage the old one can stall on for many
   seconds. When a `REGISTER` gets no answer within 2 seconds, a new one takes over before the offer
   goes out.
 - **A dial that waits for its challenge** goes out again on the next connection when the app opens one
   for a new network.
-- **An answer that is of no use for the sound** ends the call on both sides, with a `BYE`.
+- **An answer that is of no use for the sound** ends the call on both sides, with a `BYE`. Only an
+  emergency call that left without an address stays up at the other end.
 - **A dial that is given up** (no answer to its `INVITE` for 32 seconds, or its socket is lost while
   it rings) ends with a `CANCEL`, on the next socket when none is open. A challenge that comes later
   is not answered with another `INVITE`, and a late `200 OK` gets its `ACK` and `BYE`.
