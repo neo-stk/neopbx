@@ -1726,6 +1726,12 @@ class CallEngine {
             direction: dir,
             iceRestart: true,
           );
+          if (!hasAddress(offer)) {
+            // Still no network: the recovery's own limit ends the wait
+            call.iceRestartAttempts--;
+            await Future<void>.delayed(_config.reconnectMin);
+            continue;
+          }
           final answer = await call.session.sendReInvite(offer);
           call.holdTaken =
               dir == SdpDirection.sendonly || dir == SdpDirection.inactive;
@@ -1871,6 +1877,7 @@ class CallEngine {
         (String? remoteSdp, CallParty? updatedParty) async {
       return _onRemoteReInvite(call, remoteSdp, updatedParty);
     };
+    session.onNewOffer = () => _offerWithAddress(call);
     session.onRemoteAckAnswer = (String remoteSdp) {
       unawaited(_onRemoteAckAnswer(call, remoteSdp));
     };
@@ -1885,6 +1892,20 @@ class CallEngine {
     };
 
     return call;
+  }
+
+  /// A new offer for a dial, once there is an address in it: when the network
+  /// is back, WebRTC finds it only seconds later. Without one the dial fails
+  /// before it rings anywhere.
+  Future<String> _offerWithAddress(_ManagedCall call) async {
+    for (var tries = 0; tries < 10 && !call.isEnded; tries++) {
+      final offer = await call.peerConnection!.createOffer(iceRestart: true);
+      if (hasAddress(offer)) {
+        return offer;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    throw const SipTransactionException('No network', connectionLost: true);
   }
 
   Future<void> _onSessionProgress(

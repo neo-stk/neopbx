@@ -81,7 +81,7 @@ await engine.dispose();
 
 - Registration: `start()`, `stop()`, `dispose()`, `setIceServers(servers)`.
 - Calls: `dial(input)`, `answer(callId)`, `decline(callId)`, `hangup(callId)`.
-- Hold and multiple calls: `hold(callId)`, `resume(callId)`, `switchTo(callId)`, `swap()`. A call that is put aside for another one (`hold(callId, forAnotherCall: true)`, and every other call when one is answered, resumed or placed) stays on hold in the app until it is resumed, whatever the server answers; a refused hold is sent once more after a second. A call whose hold the server never took comes back on resume at once and is heard on both sides, whatever the server answers to that; if a call the server does hold can't be resumed, the one left for it goes on. The call the person turned to last has the microphone: a dial, answer, resume or switch that still waits for a hold when they turn to another call leaves its own call on hold. An emergency number (`microphoneOptional`) goes out before anything else: the other calls, also those of other phone systems, are put aside once its INVITE is sent, and nothing waits for their holds. An emergency call whose hold is refused goes on with its microphone. A refused `hold(callId)` gives the call back and throws.
+- Hold and multiple calls: `hold(callId)`, `resume(callId)`, `switchTo(callId)`, `swap()`. A call that is put aside for another one (`hold(callId, forAnotherCall: true)`, and every other call when one is answered, resumed or placed) stays on hold in the app until it is resumed, whatever the server answers; a refused hold is sent once more after a second. A call whose hold the server never took comes back on resume at once and is heard on both sides, whatever the server answers to that; if a call the server does hold can't be resumed, the one left for it goes on. The call the person turned to last has the microphone: a dial, answer, resume or switch that still waits for a hold when they turn to another call leaves its own call on hold. A dial that still rings goes on hold when it is answered while another call is up, and has the microphone when that one is over by then. An emergency number (`microphoneOptional`) goes out before anything else: the other calls, also those of other phone systems, are put aside once its INVITE is sent, and nothing waits for their holds. An emergency call that is put aside goes on with microphone and sound until the server has taken its hold, and stays so when the hold is refused. A refused `hold(callId)` gives the call back and throws.
 - Transfers and merge: `blindTransfer(callId, target)`, `attendedTransfer(callId, consultCallId)`,
   `mergeCalls(firstCallId, secondCallId)`.
 - Tones and audio: `sendDtmf(callId, tones)`, `setMuted(muted: ...)`, `setAudioRoute(route)`,
@@ -123,6 +123,20 @@ await engine.dispose();
 (incoming `CANCEL` or `BYE` with `Reason: SIP;cause=200`), `transferred` (REFER `NOTIFY` 2xx),
 `lostNetwork` (recovery timeout, failed ICE restart or transport loss), `microphoneError`
 (capture denied or unavailable) and `failed` (other SIP failure codes, with `sipStatusCode` set).
+
+### A call while the network is gone
+
+A computer's app is not told that the network is gone, so it has to notice. What the app shows and
+what happens at the other end stay the same:
+
+- **No offer without an address.** Once Asterisk has had an offer without one, no later offer brings
+  the call any sound. A dial made without a network gets a new offer when the server's challenge
+  shows that the network carries. It waits up to 5 seconds for an address and fails without one,
+  before it rings anywhere. A reconnect waits with its offer in the same way, for 30 seconds.
+- **An answer that is of no use for the sound** ends the call on both sides, with a `BYE`.
+- **A dial that is given up** (no answer to its `INVITE` for 32 seconds, or its socket is lost while
+  it rings) ends with a `CANCEL`, on the next socket when none is open. A challenge that comes later
+  is not answered with another `INVITE`, and a late `200 OK` gets its `ACK` and `BYE`.
 
 ## Comparison with the web caller
 

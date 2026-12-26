@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import '../media/sdp.dart';
 import '../models/call_snapshot.dart';
 import '../models/call_state.dart';
 import 'digest_auth.dart';
@@ -1034,6 +1035,7 @@ class SipClient implements SipUserAgent {
     void Function(SipResponse response)? onResponse,
     bool sendAckOnFailure = false,
     bool Function()? stillWanted,
+    Future<void> Function()? beforeRetry,
   }) async {
     var attempts = 0;
     String? authHeaderName;
@@ -1073,6 +1075,7 @@ class SipClient implements SipUserAgent {
           method: method,
           uri: requestUri,
         );
+        await beforeRetry?.call();
         // A call given up meanwhile never starts to ring
         if (builtAuth == null || (stillWanted != null && !stillWanted())) {
           return response;
@@ -1680,6 +1683,9 @@ class _SipClientSession implements SipCallSession {
   FutureOr<void> Function(String remoteSdp)? onRemoteAckAnswer;
 
   @override
+  Future<String> Function()? onNewOffer;
+
+  @override
   void Function(CallParty party)? onRemoteIdentityUpdate;
 
   @override
@@ -1697,12 +1703,20 @@ class _SipClientSession implements SipCallSession {
   }
 
   Future<void> _runInitialInvite(String localSdpOffer) async {
+    var offer = localSdpOffer;
     try {
       final response = await _client._sendRequestWithAuth(
         method: 'INVITE',
         requestUri: _remoteTarget,
         sendAckOnFailure: true,
         stillWanted: () => !_ended,
+        // The challenge came: the network carries again
+        beforeRetry: () async {
+          final newOffer = onNewOffer;
+          if (!_ended && newOffer != null && !hasAddress(offer)) {
+            offer = await newOffer();
+          }
+        },
         buildRequest:
             (String branch, String? authHeaderName, String? authValue) {
           _cseq++;
@@ -1728,7 +1742,7 @@ class _SipClientSession implements SipCallSession {
               if (authHeaderName != null && authValue != null)
                 SipHeader(authHeaderName, authValue),
             ],
-            body: localSdpOffer,
+            body: offer,
           );
           _activeInitialInvite = req;
           return req;

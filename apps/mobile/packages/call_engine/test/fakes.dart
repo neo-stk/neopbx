@@ -1256,6 +1256,13 @@ class FakePeerConnection implements CallPeerConnection {
     }
   }
 
+  /// No network: an offer has no address.
+  bool offline = false;
+
+  String _made(String sdp) => offline
+      ? sdp.replaceAll(RegExp('a=candidate:.*\r\n'), '')
+      : sdp;
+
   /// The sender refuses a new microphone track.
   bool refuseTrack = false;
 
@@ -1284,7 +1291,7 @@ class FakePeerConnection implements CallPeerConnection {
     if (iceRestart) {
       _ufragCounter++;
     }
-    return prioritizeAudioCodecs(buildTestSdp(iceUfrag: _ufragCounter));
+    return _made(prioritizeAudioCodecs(buildTestSdp(iceUfrag: _ufragCounter)));
   }
 
   @override
@@ -1352,8 +1359,10 @@ class FakePeerConnection implements CallPeerConnection {
     }
     _offered = direction;
     reInviteOffers.add((direction: direction, iceRestart: iceRestart));
-    return prioritizeAudioCodecs(
-      buildTestSdp(direction: direction, iceUfrag: _ufragCounter),
+    return _made(
+      prioritizeAudioCodecs(
+        buildTestSdp(direction: direction, iceUfrag: _ufragCounter),
+      ),
     );
   }
 
@@ -1430,6 +1439,9 @@ class FakeMediaEngine implements MediaEngine {
   bool canSendRtpDtmf = true;
   Completer<void>? nextPeerAnswerGate;
 
+  /// The next peer connections find no network.
+  bool offline = false;
+
   final List<FakeLocalAudioTrack> openedTracks = <FakeLocalAudioTrack>[];
   final List<FakePeerConnection> createdPeers = <FakePeerConnection>[];
   int _trackCounter = 1;
@@ -1476,7 +1488,9 @@ class FakeMediaEngine implements MediaEngine {
       iceServers: List<IceServer>.from(iceServers),
       iceGatheringTimeout: iceGatheringTimeout,
       canSendRtpDtmf: canSendRtpDtmf,
-    )..answerGate = nextPeerAnswerGate;
+    )
+      ..answerGate = nextPeerAnswerGate
+      ..offline = offline;
     nextPeerAnswerGate = null;
     createdPeers.add(pc);
     return pc;

@@ -2091,6 +2091,70 @@ void main() {
       });
     });
 
+    for (final back in [true, false]) {
+      test(
+          'a dial without a network '
+          '${back ? 'rings with a new offer once there is an address' : 'fails after seconds and rings nowhere'}',
+          () {
+        fakeAsync((async) {
+          final h = started(async);
+          h.media.offline = true;
+          h.server.challengeInviteWith407 = true;
+          late String callId;
+          unawaited(h.engine.dial('201').then((id) => callId = id));
+          async.elapse(const Duration(seconds: 3));
+          expect(h.engine.state.callById(callId)?.state, CallState.dialing);
+          h.media.createdPeers.last.offline = !back;
+          async.elapse(const Duration(milliseconds: 2100));
+          expect(
+            h.server.receivedMessages
+                .whereType<SipRequest>()
+                .where((r) => r.method == 'INVITE')
+                .map((r) => r.body.contains('a=candidate:')),
+            <bool>[false, if (back) true],
+          );
+          if (back) {
+            expect(h.engine.state.callById(callId)?.state, CallState.answered);
+          } else {
+            expect(h.engine.state.callById(callId)?.endReason,
+                CallEndReason.lostNetwork);
+          }
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
+    for (final back in [true, false]) {
+      test(
+          'a reconnect without a network sends no offer, '
+          '${back ? 'and goes on when it is back' : 'and ends the call after its time'}',
+          () {
+        fakeAsync((async) {
+          final h = started(async);
+          final callId = answeredCall(h, async);
+          final media = h.media.createdPeers.last
+            ..offline = true
+            ..emitIceState(PeerIceState.failed);
+          async.elapse(const Duration(seconds: 20));
+          expect(h.engine.state.callById(callId)?.state,
+              CallState.reconnecting);
+          expect(h.server.clientReInvites, isEmpty);
+          media.offline = !back;
+          async.elapse(const Duration(seconds: 11));
+          expect(h.server.clientReInvites, hasLength(back ? 1 : 0));
+          expect(h.server.byeCount, back ? 0 : 1);
+          if (back) {
+            expect(h.engine.state.callById(callId)?.state, CallState.answered);
+          }
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
     test('an answer that is of no use ends the call on both sides', () {
       fakeAsync((async) {
         final h = started(async);
