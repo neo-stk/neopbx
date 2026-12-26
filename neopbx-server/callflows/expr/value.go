@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Type is the type of a value.
@@ -174,14 +175,25 @@ func FromJSON(x any) Value {
 		return Str("")
 	}
 	if len(b) > MaxString {
-		b = b[:MaxString]
+		return Str(Cut(string(b), MaxString))
 	}
 	return Str(string(b))
 }
 
 func clip(s string) string {
 	if len(s) > 40 {
-		return s[:40] + "…"
+		return Cut(s, 40) + "…"
 	}
 	return s
+}
+
+// Cut shortens s to at most n bytes, never inside a character.
+func Cut(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }

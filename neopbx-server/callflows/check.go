@@ -430,7 +430,7 @@ func jsonDetail(err error) string {
 
 func clip(s string) string {
 	if len(s) > 60 {
-		return s[:60] + "…"
+		return expr.Cut(s, 60) + "…"
 	}
 	return s
 }

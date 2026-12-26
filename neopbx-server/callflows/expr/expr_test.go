@@ -243,6 +243,12 @@ func TestStringsCannotGrowWithoutBound(t *testing.T) {
 	}
 }
 
+func TestALongTextIsCutBetweenCharacters(t *testing.T) {
+	if got, want := clip("a"+strings.Repeat("ä", 30)), "a"+strings.Repeat("ä", 19)+"…"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 func TestCanonicalFormParsesToTheSameTree(t *testing.T) {
 	for _, src := range []string{"1 + 2 * -3", "not a.b or c and d == 'x\"y'", "f(1, (2), g())", "1.25 % 2"} {
 		e, err := Parse(src)
