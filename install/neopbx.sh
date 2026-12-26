@@ -1726,7 +1726,7 @@ apply_meetings() {
 		rm -f "$(at "$LIVEKIT_CONFIG")"
 		local base
 		base=$(restarts "$SERVER_UNIT")
-		systemctl restart "$SERVER_UNIT"
+		systemctl restart "$SERVER_UNIT" || true
 		wait_server "$base" || {
 			journal "$SERVER_UNIT"
 			die "The server did not come up with the new meetings settings." "Its log: sudo bash $OPT/neopbx.sh logs server"
@@ -3024,7 +3024,7 @@ cmd_install() {
 	# Before the server listens: the first-run setup asks for this code
 	make_setup_code || true
 	step "Starting the server"
-	systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1
+	systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1 || true
 	wait_server || {
 		journal "$SERVER_UNIT"
 		die "The server did not come up." "Its log: sudo bash $OPT/neopbx.sh logs server"
@@ -3032,7 +3032,7 @@ cmd_install() {
 	state_set meetings_settings "$(meetings_settings)"
 	systemctl enable --now "$KEEPER_UNIT" >/dev/null 2>&1 || warn "Could not start $KEEPER_UNIT."
 	step "Starting Asterisk"
-	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
+	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 	wait_asterisk || {
 		journal "$ASTERISK_UNIT"
 		die "Asterisk did not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
@@ -3746,7 +3746,7 @@ rollback_server() {
 	fi
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	base=$(restarts "$SERVER_UNIT")
-	systemctl start "$SERVER_UNIT"
+	systemctl start "$SERVER_UNIT" || true
 	if ! wait_server "$base"; then
 		[ "$restored" = false ] || [ -z "$ASIDE" ] || warn "The database of the new version lies in $ASIDE."
 		return 1
@@ -3779,11 +3779,11 @@ update_server() {
 		if active "$SERVER_UNIT" && [ "$SOUNDS_CHANGED" = true ]; then
 			# The server installs the sound packs at its start
 			step "Restarting the server for the new sound packs"
-			systemctl restart "$SERVER_UNIT"
+			systemctl restart "$SERVER_UNIT" || true
 			wait_server || die "The server did not come up." "Its log: sudo bash $OPT/neopbx.sh logs server"
 		fi
 		active "$SERVER_UNIT" || {
-			systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1
+			systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1 || true
 			wait_server || die "The server did not come up." "Its log: sudo bash $OPT/neopbx.sh logs server"
 		}
 		return
@@ -3818,7 +3818,7 @@ update_server() {
 	systemctl enable "$SERVER_UNIT" >/dev/null 2>&1
 	local base
 	base=$(restarts "$SERVER_UNIT")
-	systemctl start "$SERVER_UNIT"
+	systemctl start "$SERVER_UNIT" || true
 	if wait_server "$base"; then
 		rm -f "$bin.older"
 		ok "The server runs $NEW_SERVER_VERSION; the binary before is $OPT/bin/neopbx-server.prev"
@@ -3871,7 +3871,7 @@ update_asterisk() {
 	start)
 		step "Starting Asterisk"
 		state_set asterisk_changed_by ""
-		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
+		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 		wait_asterisk || die "Asterisk did not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
 		return
 		;;
@@ -3893,7 +3893,7 @@ update_asterisk() {
 	systemctl stop "$ASTERISK_UNIT" || true
 	swap_asterisk "$NEW_TARBALL"
 	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
-	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
+	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 	if wait_asterisk; then
 		ok "Asterisk runs $NEW_ASTERISK_REF; the tree before is $OPT/asterisk.prev"
 		# Going back from this version puts that tree back too (#823)
@@ -3915,7 +3915,7 @@ update_asterisk() {
 		state_set asterisk_changed_by ""
 	fi
 	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
-	systemctl start "$ASTERISK_UNIT"
+	systemctl start "$ASTERISK_UNIT" || true
 	wait_asterisk || die "The new Asterisk did not come up, and the one before does not either." \
 		"Look at the log: sudo bash $OPT/neopbx.sh logs asterisk"
 	die "The Asterisk update failed and was rolled back."
@@ -3946,7 +3946,7 @@ rollback_asterisk() {
 	state_set asterisk_ref "$(sed -n 's/^recipe_ref=//p' "$dir/share/neopbx/buildinfo.txt" 2>/dev/null)"
 	state_set asterisk_changed_by "$2"
 	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
-	systemctl start "$ASTERISK_UNIT"
+	systemctl start "$ASTERISK_UNIT" || true
 	wait_asterisk || die "The Asterisk build from before does not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
 	ok "Asterisk runs $(state_get asterisk_ref) again; the newer build is $OPT/asterisk.prev"
 }
@@ -4344,7 +4344,7 @@ cmd_start() {
 		local was=false
 		! active "$SERVER_UNIT" || was=true
 		systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
-		systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1
+		systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1 || true
 		wait_server || {
 			journal "$SERVER_UNIT"
 			die "The server did not come up." "Its log: sudo bash $OPT/neopbx.sh logs server"
@@ -4354,7 +4354,7 @@ cmd_start() {
 	fi
 	if [ "$TARGET" != server ]; then
 		systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
-		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
+		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 		wait_asterisk || {
 			journal "$ASTERISK_UNIT"
 			die "Asterisk did not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"

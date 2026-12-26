@@ -1,7 +1,19 @@
 ## [Unreleased]
 
 ### Changed
-- _(none yet)_
+- The desktop app for Linux also runs on Debian 12, Ubuntu 22.04 and openSUSE Leap 15.6. Its packages were built for newer
+  systems before, and the app did not start there (#3207).
+- Run as root, `neopbx-server backup --out DIR` writes the backup as the account that owns the data folder, so that account
+  has to be able to write to DIR (#3191).
+
+### Fixed
+- Run as root on a native install, `neopbx-server restore` and `backup` leave no files the server cannot read. They work
+  with the rights of the account that owns the data folder, also with a backup or a passphrase file only root may read, or
+  stop before they change anything (#3191).
+- `neopbx.sh update` goes back to the version before also when systemd reports an error at the start of the new server.
+  Before, the script stopped there and the server stayed down (#3190).
+- The `.deb` and `.rpm` of the desktop app name every library the app needs. On a bare system it did not start, or its
+  window stayed black (#3207).
 
 ---
 

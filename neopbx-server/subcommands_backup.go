@@ -106,6 +106,9 @@ func runBackup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return exitFailed
 		}
 	}
+	if !loadAsDataOwner(stderr) {
+		return exitFailed
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
 	defer cancel()
 	cfg, db, ok := backupStore(ctx, stderr)
@@ -117,6 +120,9 @@ func runBackup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	info, err := backup.Create(ctx, backup.Env{Config: cfg, Store: db, Version: version()}, opts)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: the backup failed: %v\n", err)
+		if *out != "" && errors.Is(err, os.ErrPermission) {
+			fmt.Fprintf(stderr, "neopbx-server: the account that owns %s makes the backup, and it has to be able to write to %s.\n", cfg.DataDir, *out)
+		}
 		return exitFailed
 	}
 	actor := localActor()
@@ -223,9 +229,9 @@ func runBackupList(args []string, stdout, stderr io.Writer) int {
 // not open (a migration that failed, a database from a newer release, a
 // damaged file). Instead of a safety backup the database is kept as it
 // lies, copied as files or by pg_dump.
-func restoreAsIs(ctx context.Context, cfg *config.Config, file, pass, secret string, stdout, stderr io.Writer) int {
+func restoreAsIs(ctx context.Context, cfg *config.Config, file string, from backup.StageOptions, stdout, stderr io.Writer) int {
 	env := backup.Env{Config: cfg, Version: version()}
-	staged, err := backup.Stage(ctx, env, file, backup.StageOptions{Passphrase: pass, Secret: secret})
+	staged, err := backup.Stage(ctx, env, file, from)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", restoreHint(err))
 		return exitFailed
@@ -269,6 +275,9 @@ func runBackupChanges(args []string, stdout, stderr io.Writer) int {
 	m, err := backup.ReadManifest(args[0])
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	if !loadAsDataOwner(stderr) {
 		return exitFailed
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -318,11 +327,23 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "neopbx-server: read the secret: %v\n", err)
 		return exitFailed
 	}
+	opened, err := openForOwner(file)
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	if opened != nil {
+		defer opened.Close()
+	}
+	if !loadAsDataOwner(stderr) {
+		return exitFailed
+	}
 	cfg, err := config.Load(os.Getenv, nil)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
+	from := backup.StageOptions{Passphrase: pass, Secret: secret, File: opened}
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
 	defer cancel()
 	if err := backup.CheckRestoreTarget(ctx, backup.Env{Config: cfg}); err != nil {
@@ -350,7 +371,7 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "neopbx-server: --database-as-is replaces the database without opening it to count its accounts; add --yes to do it.")
 			return exitUsage
 		}
-		return restoreAsIs(ctx, cfg, file, pass, secret, stdout, stderr)
+		return restoreAsIs(ctx, cfg, file, from, stdout, stderr)
 	}
 
 	cfg, db, ok := backupStore(ctx, stderr)
@@ -358,7 +379,7 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	env := backup.Env{Config: cfg, Store: db, Version: version()}
-	staged, err := backup.Stage(ctx, env, file, backup.StageOptions{Passphrase: pass, Secret: secret})
+	staged, err := backup.Stage(ctx, env, file, from)
 	if err != nil {
 		db.Close()
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", restoreHint(err))

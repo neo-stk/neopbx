@@ -45,9 +45,8 @@ func localCommands() map[string]pbxcli.LocalCommand {
 		if name == "cli" {
 			continue
 		}
-		run := cmd.run
 		out[name] = pbxcli.LocalCommand{Usage: cmd.usage, Run: func(args []string, _ io.Reader, stdout, stderr io.Writer) int {
-			return run(args, stdout, stderr)
+			return cmd.start(args, stdout, stderr)
 		}}
 	}
 	return out

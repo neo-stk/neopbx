@@ -438,11 +438,43 @@ func TestABackupWithoutPassphraseHoldsNoKeys(t *testing.T) {
 	}
 }
 
+// Root opens a backup file that only it may read, then gives its rights up:
+// the path does not open any more.
+func TestRestoreFromAnOpenFile(t *testing.T) {
+	t.Parallel()
+	in := newInstall(t, "sqlite")
+	info, err := Create(context.Background(), in.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(info.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := os.Remove(info.Path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := in.restore(info.Path, StageOptions{Passphrase: testPassphrase, File: f}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// extractPath is extract of an unencrypted backup by its path.
+func extractPath(path, dir string) (*Manifest, []FileEntry, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer f.Close()
+	return extract(f, "", dir)
+}
+
 // payloadNames lists the entries of an unencrypted backup's payload.
 func payloadNames(t *testing.T, path string) []string {
 	t.Helper()
 	dir := t.TempDir()
-	_, list, err := extract(path, "", dir)
+	_, list, err := extractPath(path, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -713,7 +745,7 @@ func rewritePayload(t *testing.T, path string, change func(dir string)) string {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	if _, _, err := extract(path, "", dir); err != nil {
+	if _, _, err := extractPath(path, dir); err != nil {
 		t.Fatal(err)
 	}
 	change(dir)
@@ -793,7 +825,7 @@ func TestAPayloadThatLeavesItsFolderIsRefused(t *testing.T) {
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := extract(archive, "", dir); !errors.Is(err, ErrCorrupt) {
+			if _, _, err := extractPath(archive, dir); !errors.Is(err, ErrCorrupt) {
 				t.Errorf("extract = %v, want ErrCorrupt", err)
 			}
 			for _, p := range []string{filepath.Join(root, "a", "b", "escaped"), filepath.Join(dir, "elsewhere"), filepath.Join(dir, "files", "asterisk_custom", "link")} {
