@@ -42,6 +42,7 @@ class ServerTeamRepository implements TeamRepository {
 
   String? _webDeviceId;
   DeviceKeys? _cachedKeys;
+  AgentQueuesStatus _queues = const AgentQueuesStatus();
 
   String get _prefsKey => 'favourites:$systemId';
 
@@ -68,7 +69,8 @@ class ServerTeamRepository implements TeamRepository {
     final favouritesFuture = _loadFavourites(api);
     final countryFuture = this.country?.call();
     final phonebookFuture = _loadPhonebookNumbers(api, countryFuture);
-    final queuesFuture = loadQueues();
+    // Without an answer the queues stay as they were.
+    final queuesFuture = loadQueues().catchError((Object _) => _queues);
 
     final statusNames = await statusNamesFuture;
     final deptNames = await deptNamesFuture;
@@ -323,8 +325,12 @@ class ServerTeamRepository implements TeamRepository {
     ];
   }
 
+  /// The person's queues, none without an extension or the right to them.
+  /// Throws when the server gives no answer.
   @override
-  Future<AgentQueuesStatus> loadQueues() async {
+  Future<AgentQueuesStatus> loadQueues() async => _queues = await _readQueues();
+
+  Future<AgentQueuesStatus> _readQueues() async {
     final conn = connection;
     if (conn == null) return const AgentQueuesStatus();
     final api = conn.api;
@@ -352,9 +358,28 @@ class ServerTeamRepository implements TeamRepository {
       if (e.code == 'queue_no_extension' || e.status == 403 || e.status == 404) {
         return const AgentQueuesStatus();
       }
-      return const AgentQueuesStatus();
+      rethrow;
+    }
+  }
+
+  /// The queues after a change the server took: read again, else as they were
+  /// with the change.
+  Future<AgentQueuesStatus> _queuesAfter({
+    required AgentQueueItem Function(AgentQueueItem q) change,
+    MyAgent? agent,
+  }) async {
+    try {
+      return await loadQueues();
     } on Object {
-      return const AgentQueuesStatus();
+      final queues = [for (final q in _queues.queues) change(q)];
+      final since = agent == null ? _queues.breakStartedAt : DateTime.tryParse(agent.breakStartedAt ?? '')?.toLocal();
+      return _queues = AgentQueuesStatus(
+        queues: queues,
+        onBreak: agent?.onBreak ?? _queues.onBreak,
+        breakStartedAt: since,
+        loggedInQueues: queues.where((q) => q.loggedIn).length,
+        totalQueues: _queues.totalQueues,
+      );
     }
   }
 
@@ -362,21 +387,32 @@ class ServerTeamRepository implements TeamRepository {
   Future<AgentQueuesStatus> setQueueLogin(String queueId, {required bool loggedIn}) async {
     final conn = connection;
     if (conn == null) throw const ApiException(ApiFailure.network, message: 'Not connected.');
-    await conn.api.setMyQueue(
+    final saved = await conn.api.setMyQueue(
       id: queueId,
       body: SetMyQueueBody(loggedIn: loggedIn),
     );
-    return loadQueues();
+    return _queuesAfter(
+      change: (q) => q.queueId == queueId ? q.copyWith(loggedIn: saved.loggedIn, state: saved.state) : q,
+    );
   }
 
   @override
   Future<AgentQueuesStatus> setAgentState({bool? onBreak, bool? loggedIn}) async {
     final conn = connection;
     if (conn == null) throw const ApiException(ApiFailure.network, message: 'Not connected.');
-    await conn.api.setMyAgent(
+    final saved = await conn.api.setMyAgent(
       body: SetMyAgentBody(onBreak: onBreak, loggedIn: loggedIn),
     );
-    return loadQueues();
+    return _queuesAfter(
+      agent: saved,
+      change: (q) {
+        final inQueue = loggedIn ?? q.loggedIn;
+        return q.copyWith(
+          loggedIn: inQueue,
+          state: !inQueue ? 'logged_out' : (saved.onBreak ? 'on_break' : 'available'),
+        );
+      },
+    );
   }
 }
 
