@@ -62,7 +62,8 @@
 	const upload = $derived(c?.source === 'upload');
 	const canChange = $derived(editable && upload);
 
-	async function run(action: () => Promise<unknown>, done: string) {
+	/** True once the action went through; a failure stands in the sheet's status */
+	async function run(action: () => Promise<unknown>, done: string): Promise<boolean> {
 		busy = true;
 		status = '';
 		try {
@@ -70,8 +71,10 @@
 			status = done;
 			await load();
 			onchanged();
+			return true;
 		} catch (err) {
 			status = err instanceof Error && err.message ? err.message : t('music.action_failed');
+			return false;
 		} finally {
 			busy = false;
 		}
@@ -103,8 +106,8 @@
 			danger: true
 		});
 		if (!ok) return;
-		await run(() => deleteMusicFile(name, f.id), t('music.removed', { name: f.title }));
-		toast.success(t('music.removed', { name: f.title }));
+		const done = t('music.removed', { name: f.title });
+		if (await run(() => deleteMusicFile(name, f.id), done)) toast.success(done);
 	}
 
 	async function setSort(sort: 'random' | 'alpha') {
