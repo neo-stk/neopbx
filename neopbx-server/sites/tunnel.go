@@ -2,6 +2,7 @@ package sites
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/binary"
 	"encoding/json"
@@ -44,6 +45,10 @@ type Options struct {
 	// Grace is how long a site's flows and media outlive a broken tunnel;
 	// 0 is 2 minutes.
 	Grace time.Duration
+	// ResetKey lets a server that started anew tell gateways that the tunnel
+	// they still use is gone (a stateless reset, RFC 9000 10.3): the same
+	// bytes after every start, and secret. Empty says nothing.
+	ResetKey []byte
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -56,6 +61,7 @@ type Service struct {
 	live     map[int64]*siteConn
 	fails    map[string][]time.Time
 	quicPort int
+	stopped  bool
 
 	amu      sync.Mutex
 	assign   Assignment
@@ -208,6 +214,36 @@ func (s *Service) Drop(id int64) {
 	}
 }
 
+// Stop says goodbye to every gateway, which then looks for the server at once
+// instead of missing its answers, and takes no new one. It returns when the
+// goodbyes are out, at the latest after goodbyeLimit.
+func (s *Service) Stop() {
+	s.mu.Lock()
+	s.stopped = true
+	live := s.live
+	s.live = map[int64]*siteConn{}
+	s.mu.Unlock()
+	var all sync.WaitGroup
+	for _, sc := range live {
+		all.Go(func() { sc.shutdown(sbc.ReasonStopping) })
+	}
+	said := make(chan struct{})
+	go func() { all.Wait(); close(said) }()
+	select {
+	case <-said:
+	case <-time.After(goodbyeLimit):
+	}
+}
+
+// goodbyeLimit is how long a stop waits for a gateway whose line stands still.
+const goodbyeLimit = 2 * time.Second
+
+func (s *Service) stopping() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.stopped
+}
+
 // Push sends a site's settings to its connected gateway.
 func (s *Service) Push(ctx context.Context, id int64) {
 	s.mu.Lock()
@@ -288,13 +324,32 @@ func (s *Service) ListenQUIC(ctx context.Context, addr string, tlsConf *tls.Conf
 	tc := tlsConf.Clone()
 	tc.NextProtos = []string{sbc.ALPN}
 	tc.MinVersion = tls.VersionTLS13
-	ln, err := quic.ListenAddr(addr, tc, sbc.QUICConfig())
+	at, err := net.ResolveUDPAddr("udp", addr)
 	if err != nil {
+		return nil, err
+	}
+	conn, err := net.ListenUDP("udp", at)
+	if err != nil {
+		return nil, err
+	}
+	tr := &quic.Transport{Conn: conn}
+	if len(s.o.ResetKey) > 0 {
+		key := quic.StatelessResetKey(sha256.Sum256(s.o.ResetKey))
+		tr.StatelessResetKey = &key
+		// A reset token is bound to a connection's id: 8 random bytes keep both
+		// from being guessed.
+		tr.ConnectionIDLength = 8
+	}
+	ln, err := tr.Listen(tc, sbc.QUICConfig())
+	if err != nil {
+		conn.Close()
 		return nil, err
 	}
 	go func() {
 		<-ctx.Done()
 		ln.Close()
+		tr.Close()
+		conn.Close()
 	}()
 	go func() {
 		for {
@@ -398,6 +453,10 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 	if a := pending.RemoteAddr(); a != nil {
 		remote = a.String()
 	}
+	if s.stopping() {
+		pending.Close(sbc.ReasonStopping)
+		return
+	}
 	if s.failed(remote, false) {
 		pending.Close("site_auth_failed")
 		return
@@ -422,7 +481,7 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 		pending.Close("hello_expected")
 		return
 	case <-ctx.Done():
-		pending.Close("server_stopping")
+		pending.Close(sbc.ReasonStopping)
 		return
 	}
 	site, err := BySecret(ctx, s.o.DB, hello.Secret)
@@ -439,16 +498,27 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 		return
 	}
 	g := Gateway{Host: hello.Host, Version: hello.Version, Arch: hello.Arch, Address: remote, LANAddress: hello.LANAddress}
-	if err := Seen(ctx, s.o.DB, site.ID, g, s.o.Now()); err != nil {
-		log.Printf("WARN: sites: note the gateway of site %d: %v", site.ID, err)
-	}
 	link := pending.Activate()
 	if err := link.WriteFrame(jsonFrame(sbc.FrameWelcome, s.welcome(site))); err != nil {
 		link.Close("")
 		return
 	}
 	sc := s.attach(site, link, remote)
+	if sc == nil {
+		reason := "site_dropped"
+		if s.stopping() {
+			reason = sbc.ReasonStopping
+		}
+		link.Close(reason)
+		return
+	}
 	log.Printf("sites: the gateway of %q connected over %s from %s (version %s)", site.Name, link.Transport(), remote, clip(hello.Version))
+	// A database that is busy, as after a restart, holds up no site's calls
+	go func() {
+		if err := Seen(ctx, s.o.DB, site.ID, g, s.o.Now()); err != nil && ctx.Err() == nil {
+			log.Printf("WARN: sites: note the gateway of site %d: %v", site.ID, err)
+		}
+	}()
 	go sc.mediaLoop(link)
 	go sc.streamLoop(link)
 	sc.frameLoop(link)
@@ -457,9 +527,14 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 }
 
 // attach makes the link the site's current one; a link the site had is
-// closed (a gateway that came back before the old link timed out).
+// closed (a gateway that came back before the old link timed out). It returns
+// nil when the site was dropped meanwhile and once the server stops.
 func (s *Service) attach(site Site, l sbc.Link, remote string) *siteConn {
 	s.mu.Lock()
+	if s.stopped {
+		s.mu.Unlock()
+		return nil
+	}
 	sc := s.live[site.ID]
 	if sc == nil {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -480,6 +555,9 @@ func (s *Service) attach(site Site, l sbc.Link, remote string) *siteConn {
 	sc.mu.Unlock()
 	if old != nil {
 		old.Close("replaced")
+	}
+	if sc.ctx.Err() != nil {
+		return nil // dropped in between, or the server stops
 	}
 	return sc
 }

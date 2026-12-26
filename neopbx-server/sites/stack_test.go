@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -72,7 +73,10 @@ type stack struct {
 	https     *httptest.Server
 	serverPin string
 	serverCrt *x509.Certificate
+	cert      tls.Certificate
 	quicPort  int
+	down      context.CancelFunc // ends the QUIC port and the sockets
+	noSockets atomic.Bool        // the WebSocket gets nowhere
 }
 
 func newStack(t *testing.T, quic bool) *stack {
@@ -80,11 +84,27 @@ func newStack(t *testing.T, quic bool) *stack {
 	r := newRelay(t)
 	st := &stack{fixture: r.fixture, asterisk: r.asterisk}
 	cert, leaf, _ := testCert(t, "pbx.test", false, nil, nil)
-	st.serverPin, st.serverCrt = sbc.PinOf(leaf), leaf
-	serverTLS := &tls.Config{Certificates: []tls.Certificate{cert}}
+	st.cert, st.serverPin, st.serverCrt = cert, sbc.PinOf(leaf), leaf
+	st.start(t, "127.0.0.1:0", 0)
+	if quic {
+		st.svc.SetTunnelPort(st.quicPort)
+	} else {
+		// A UDP port nobody answers on: the gateway falls back.
+		dead, _ := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		st.svc.SetTunnelPort(dead.LocalAddr().(*net.UDPAddr).Port)
+		dead.Close()
+	}
+	return st
+}
+
+// start runs the server's end with its HTTPS port at addr and QUIC on udp. A
+// test starts it again, as a server does that restarts.
+func (st *stack) start(t *testing.T, addr string, udp int) {
+	t.Helper()
+	cert, serverTLS := st.cert, &tls.Config{Certificates: []tls.Certificate{st.cert}}
 	lo := netip.MustParseAddr("127.0.0.1")
-	st.svc = New(Options{DB: r.db, Asterisk: r.asterisk.LocalAddr().(*net.UDPAddr).AddrPort(), Bind: func(int64) netip.Addr { return lo },
-		Pins: func() []string { return []string{st.serverPin} },
+	svc := New(Options{DB: st.db, Asterisk: st.asterisk.LocalAddr().(*net.UDPAddr).AddrPort(), Bind: func(int64) netip.Addr { return lo },
+		Pins: func() []string { return []string{st.serverPin} }, ResetKey: []byte("test-only reset key"),
 		Provisioning: func(kind byte, c net.Conn) {
 			// The phones' listener: TLS with the server's certificate,
 			// asking for the phone's certificate.
@@ -101,21 +121,15 @@ func newStack(t *testing.T, quic bool) *stack {
 			body := fmt.Sprintf("%s %s %s", req.URL.Path, c.RemoteAddr(), peer)
 			fmt.Fprintf(tc, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(body), body)
 		}})
+	st.svc = svc
 	ctx, cancel := context.WithCancel(context.Background())
+	st.down = cancel
 	t.Cleanup(cancel)
-	if quic {
-		addr, err := st.svc.ListenQUIC(ctx, "127.0.0.1:0", serverTLS)
-		if err != nil {
-			t.Fatal(err)
-		}
-		st.quicPort = addr.(*net.UDPAddr).Port
-		st.svc.SetTunnelPort(st.quicPort)
-	} else {
-		// A UDP port nobody answers on: the gateway falls back.
-		dead, _ := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-		st.svc.SetTunnelPort(dead.LocalAddr().(*net.UDPAddr).Port)
-		dead.Close()
+	at, err := svc.ListenQUIC(ctx, fmt.Sprintf("127.0.0.1:%d", udp), serverTLS)
+	if err != nil {
+		t.Fatal(err)
 	}
+	st.quicPort = at.(*net.UDPAddr).Port
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/auth/state", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"success": true, "data": map[string]any{"csrf_token": "t0k"}})
@@ -123,7 +137,7 @@ func newStack(t *testing.T, quic bool) *stack {
 	mux.HandleFunc("POST "+sbc.PairPath, func(w http.ResponseWriter, r *http.Request) {
 		var req sbc.PairRequest
 		json.NewDecoder(r.Body).Decode(&req)
-		a, _, err := st.svc.Pair(r.Context(), req, r.RemoteAddr)
+		a, _, err := svc.Pair(r.Context(), req, r.RemoteAddr)
 		w.Header().Set("Content-Type", "application/json")
 		if err != nil {
 			w.WriteHeader(400)
@@ -133,17 +147,26 @@ func newStack(t *testing.T, quic bool) *stack {
 		json.NewEncoder(w).Encode(map[string]any{"success": true, "data": a})
 	})
 	mux.HandleFunc("GET "+sbc.SocketPath, func(w http.ResponseWriter, r *http.Request) {
+		if st.noSockets.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		c, err := websocket.Accept(w, r, nil)
 		if err != nil {
 			return
 		}
-		st.svc.Serve(ctx, sbc.AcceptWSLink(sbc.NewWebSocketConn(c, nil)))
+		svc.Serve(ctx, sbc.AcceptWSLink(sbc.NewWebSocketConn(c, nil)))
 	})
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
 	st.https = httptest.NewUnstartedServer(mux)
+	st.https.Listener.Close()
+	st.https.Listener = ln
 	st.https.TLS = serverTLS
 	st.https.StartTLS()
 	t.Cleanup(st.https.Close)
-	return st
 }
 
 // freePorts finds n free TCP and UDP ports on an address.
@@ -167,7 +190,7 @@ func freePort(t *testing.T, ip string) int {
 }
 
 // office is a site with two phones' devices, paired with a running
-// gateway on 127.0.0.2.
+// gateway.
 type office struct {
 	site      Site
 	gw        *gateway.Gateway
@@ -180,10 +203,13 @@ type office struct {
 	gatewayIP netip.Addr
 }
 
+var offices atomic.Int32
+
 func (st *stack) office(t *testing.T) *office {
 	t.Helper()
-	o := &office{gatewayIP: netip.MustParseAddr("127.0.0.2")}
-	o.sipPort, o.provPort = freePort(t, "127.0.0.2"), freePort(t, "127.0.0.2")
+	// Each office on an address of its own, so tests with one run side by side
+	o := &office{gatewayIP: netip.AddrFrom4([4]byte{127, 0, 1, byte(1 + offices.Add(1))})}
+	o.sipPort, o.provPort = freePort(t, o.gatewayIP.String()), freePort(t, o.gatewayIP.String())
 	site := st.site("Hamburg office", nil)
 	site.Settings = sbc.Settings{SIPPort: o.sipPort, ProvisioningPort: o.provPort, MediaPorts: "42000-42099"}
 	if err := st.tx(func(tx *store.Tx) error { _, err := Update(st.ctx, tx, site); return err }); err != nil {

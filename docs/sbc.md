@@ -59,9 +59,10 @@ Raspberry Pi carries a site's calls.
 **Decision: our own tunnel.** One QUIC connection from the gateway to the server's UDP port
 (443 by default, `NEOPBX_SITES_TUNNEL_PORT`), with TLS 1.3 and the server's certificate. SIP and
 control messages travel on one QUIC stream, audio as QUIC datagrams. When UDP does not get through
-(no answer within 5 seconds), the gateway opens a WebSocket to `/ws/sites` on the console's HTTPS
-address and sends the same frames over it, audio included. The gateway tries QUIC again every
-10 minutes while it runs on the WebSocket.
+(no answer within 2 seconds), the gateway opens a WebSocket to `/ws/sites` on the console's HTTPS
+address and sends the same frames over it, audio included. While it runs on the WebSocket the
+gateway tries QUIC again, after 5 seconds and then twice as long each time up to every 10 minutes,
+and moves over when no call is up.
 
 WireGuard was close, but it solves the part that is easy (an encrypted pipe) and leaves the part
 that is hard (SIP and SDP behind NAT) where it was, while asking for root and a network interface
@@ -116,7 +117,8 @@ type (1 byte) | length (3 bytes, big endian) | body
 | `refused` | server to gateway | JSON: a flow and why its request was refused, for the gateway's log |
 | `prov-open`, `prov-data`, `prov-close` | both | a provisioning connection: its id, bytes, the end |
 | `prov-window` | both | a provisioning connection's id and how many more bytes its reader has room for (4 bytes each) |
-| `ping`, `pong` | both | an 8-byte number; the gateway pings every 15 seconds and counts the round trip |
+| `ping`, `pong` | both | up to 32 bytes that start with a number; the gateway pings every 2 seconds and counts the round trip |
+| `end` | server to gateway, only on the WebSocket | text: why the server ends the connection. On QUIC the reason goes with the close |
 
 On QUIC a `media` frame is a datagram with the same body (session id, RTCP flag, packet); it is
 dropped when it does not fit, as a router drops a packet that is too big. A provisioning
@@ -136,11 +138,71 @@ failure against the address like a failed sign-in.
 
 ### Reconnecting
 
-The gateway keeps the tunnel up: after a break it waits 1 second, then twice as long each time up
-to 60 seconds, with a random part of up to a fifth, and starts small again after a connection held
-for a minute. The server keeps a site's SIP flows and media sessions for 2 minutes after its tunnel
-broke. A gateway that comes back in that time gets the same UDP sockets toward Asterisk, so the
-phones' registrations stay valid and calls go on once the audio flows again.
+The server says goodbye to its gateways as the last step of a stop (reason `server_stopping`), so a
+call placed while it shuts down still goes through. A shutdown step that hangs holds the goodbye up
+for 25 seconds at most. A gateway that hears it, or whose tunnel ended after at least 10 seconds,
+looks for the server at once: a new QUIC try every second, and after 2 seconds the WebSocket beside
+it, for 2 minutes. After that, or when the server was reached and refused the gateway, the tries come
+in rounds: 1 second apart, then twice as long each time up to a minute, with a random part of up to a
+fifth.
+
+A server that vanishes without a word is noticed by its silence:
+
+| Nothing came for | What the gateway does |
+|---|---|
+| 2 seconds | It asks twice a second, on QUIC with datagrams. Otherwise a ping goes out every 2 seconds |
+| 6 seconds | It looks for the server beside the tunnel it has |
+| 12 seconds | It refuses ordinary calls, unless the search has reached the server |
+| 30 seconds | The tunnel ends |
+
+Silence alone ends nothing before that. When the old tunnel speaks again it stays, and calls that are up
+go on. When the server answers a new connection and the old one stays silent for another half a second,
+the gateway changes over. Anything the server sends counts as a sign of life, sound included. Without a
+call, lines that lost 20 to 30 % each way with 500 ms there and back were not taken for silent once in
+an hour. A server that started anew answers a packet of the old connection with a stateless reset (RFC
+9000, 10.3), which ends that tunnel at once. Its key comes from the server's secret. A standby server
+sends no resets: it has the same secret and answers for no tunnel of the active one.
+
+The pings cost about 10 MB a day, as much as seven minutes of a G.711 call.
+
+While it runs, the server keeps a site's SIP flows and media sessions for 2 minutes after the tunnel
+broke. A gateway that comes back in that time gets the same UDP sockets toward Asterisk, so the phones'
+registrations stay valid and calls go on once the audio flows again. The newest tunnel of a site is the
+one that counts; the one before ends and cannot come back.
+
+### A call while the tunnel is away
+
+A call that the server has not answered at all, not even with a `100`, waits at the gateway. When the
+tunnel ends, the next one brings it to the server, emergency calls first. The gateway refuses it with
+`503 Service Unavailable` once it gives the server up, so the phone can try its next line and the
+caller knows to take another phone:
+
+| | An ordinary call | An emergency call |
+|---|---|---|
+| The server said goodbye | At once | After 2 seconds without a new tunnel |
+| The tunnel ended otherwise | After 2 seconds without a new tunnel | After 2 seconds without a new tunnel |
+| The server is silent | After 12 seconds of silence | Not while there is a tunnel, which is 30 seconds at most |
+
+A call dialled later than these 2 seconds after the end gets `503` at once. An emergency number is one
+of any country with a numbering plan, since the gateway does not know the server's rules.
+
+A silent line can be one that only stands still, and an emergency call gets through once it is back. The
+price: when the server is dead without a word, as after a power cut, somebody who dials 112 waits up to
+about 30 seconds for the `503`.
+
+A call the gateway refused must not ring on at the server. The gateway sends its `CANCEL` as soon as
+there is a tunnel, and keeps late answers from the phone. The same goes for a phone that hangs up while
+its call waits. The gateway cannot accept and end a call that was answered in between, because Asterisk
+asks for the device's password on a `BYE`, and it takes a `CANCEL` after the answer without ending the
+call. Asterisk hangs up by itself 32 seconds after an answer nobody confirmed, so the emergency service
+may have a silent call for that long.
+
+At most 256 calls or 2 MB of them wait, and as many emergency calls beside them.
+
+Nothing dials again by itself. A caller at a site without a second way out, such as a mobile phone, has
+no emergency call for those seconds: they have to hang up and dial again until the call goes through,
+which it does within a few seconds of the server being up. Tell the people at such a site, and restart
+the server while nobody is there.
 
 ## Signalling
 
@@ -182,7 +244,7 @@ adds `transport=tcp` to the Contacts it writes for the phone.
 | The connection ends without a call | The phone connects and registers again, as TCP phones do |
 | The connection ends during a call | The audio goes on, since it does not run over that connection. Once the phone has connected again, the call's later messages (the hang-up, a hold) reach it on the new connection |
 | A new call for a phone whose connection ended | `480 Temporarily Unavailable` at once, so other devices ring and voicemail answers without a wait |
-| The tunnel is down | `503 Service Unavailable`, as on UDP |
+| The tunnel is down | `503 Service Unavailable`, as on UDP ([A call while the tunnel is away](#a-call-while-the-tunnel-is-away)) |
 | A phone that stops reading | Its connection is closed; the site's other phones are not held up |
 | Something that is no SIP, a message over 64 KB, more than 32 connections from one address or 1024 in all | The connection is closed |
 | Another program holds the TCP port | The gateway logs `SIP over TCP is off` and serves the phones on UDP |
@@ -474,6 +536,9 @@ fixed limit, and the status counts phones and calls.
   the WebSocket: pairing with a pin, registration, a call's SIP and audio, provisioning through the
   gateway with a device certificate the server checks, the tunnel cut and back, a device of another
   site refused before Asterisk; and a phone on TCP whose connection ends during a call.
+- `sites/restart_test.go`: the server's end stops, vanishes and comes back, with ordinary calls and calls
+  to 112 placed before and meanwhile; a line that stands still for 4, 8 and 16 seconds with a call up; a
+  line that loses 30 % each way; a gateway the server refuses.
 - `sites/media_ports_test.go`: a call to 112 beside calls that wait, with sound before the answer,
   through a tunnel that breaks while it rings and while it is up; and which phone addresses the relay
   keeps.

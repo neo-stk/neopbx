@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
@@ -31,11 +32,18 @@ type siteParts struct {
 
 // newSites makes the service. The phones' listeners serve the console's
 // handler, which exists only later: setHandler starts them.
-func newSites(cfg *config.Config, db *store.DB, m *certs.Manager) *siteParts {
+//
+// secret is the server's, "" on a standby server, which has the same one and
+// answers for no tunnel of the server that runs.
+func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret string) *siteParts {
 	p := &siteParts{https: newConnListener(), http: newConnListener()}
 	asterisk := netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(cfg.SIPPort))
+	var resetKey []byte
+	if secret != "" {
+		resetKey = []byte("sites tunnel reset key\x00" + secret)
+	}
 	p.svc = sites.New(sites.Options{
-		DB: db, Asterisk: asterisk,
+		DB: db, Asterisk: asterisk, ResetKey: resetKey,
 		Pins: func() []string {
 			if m == nil {
 				return []string{}
@@ -88,6 +96,21 @@ func (p *siteParts) listenQUIC(ctx context.Context, cfg *config.Config, m *certs
 	}
 	p.svc.SetTunnelPort(cfg.SitesTunnelPort)
 	log.Printf("Remote site gateways on udp://%s (QUIC)", at)
+}
+
+// goodbyeAfter is how long a stop may take before the gateways hear of it. The
+// server's end of their tunnels works until the server is gone, and Asterisk
+// takes a site's emergency calls without the server too, so the goodbye comes
+// last; but it has to come before whoever stops the server ends it, which
+// systemd, Compose and the Helm chart do after 30 seconds.
+const goodbyeAfter = 25 * time.Second
+
+// stopping returns the function that says goodbye to the gateways; it runs by
+// itself after goodbyeAfter.
+func (p *siteParts) stopping() (goodbye func()) {
+	goodbye = sync.OnceFunc(p.svc.Stop)
+	time.AfterFunc(goodbyeAfter, goodbye)
+	return goodbye
 }
 
 func (p *siteParts) close() {

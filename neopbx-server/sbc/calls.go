@@ -3,7 +3,6 @@ package sbc
 import (
 	"container/list"
 	"crypto/sha256"
-	"net/url"
 	"slices"
 	"time"
 )
@@ -130,8 +129,7 @@ func (m *Media) follow(flow string, msg *Message, fromPhone bool) (c *call, over
 // emergency number.
 func (m *Media) caller(msg *Message) (owner string, emergency bool) {
 	user := msg.FromUser()
-	n, err := url.PathUnescape(URIUser(msg.RequestURI))
-	return "user " + user[:min(len(user), 64)], err == nil && len(n) <= 64 && m.Emergency != nil && m.Emergency(n)
+	return "user " + user[:min(len(user), 64)], m.Emergency != nil && m.Emergency(Dialled(msg))
 }
 
 func (m *Media) begin(c *call, flow string, msg *Message) *call {
