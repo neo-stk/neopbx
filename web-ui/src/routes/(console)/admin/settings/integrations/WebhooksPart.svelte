@@ -65,6 +65,7 @@
 			if (gen !== generation) return;
 			rows = result.items;
 			total = result.total;
+			if (!rows.length && total && pageNo > 1) showPage(Math.ceil(total / PAGE_SIZE));
 			loadError = null;
 		} catch (err) {
 			if (gen !== generation) return;

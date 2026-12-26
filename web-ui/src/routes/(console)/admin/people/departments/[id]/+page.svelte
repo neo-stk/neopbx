@@ -97,6 +97,10 @@
 			members = result.items;
 			memberTotal = result.total;
 			membersError = null;
+			if (!members.length && memberTotal && memberPage > 1) {
+				memberPage = Math.ceil(memberTotal / PAGE_SIZE);
+				void loadMembers();
+			}
 		} catch (err) {
 			membersError = err instanceof Error && err.message ? err.message : t('departments.members_failed');
 		} finally {

@@ -127,6 +127,8 @@
 			if (gen !== generation) return;
 			rows = result.items;
 			total = result.total;
+			if (!rows.length && total && view.page > 1)
+				show({ ...view, page: Math.ceil(total / PAGE_SIZE) }, false);
 			loadError = null;
 		} catch (err) {
 			if (gen !== generation) return;

@@ -154,6 +154,7 @@
 			if (gen !== generation) return;
 			rows = result.items;
 			total = result.total;
+			if (!rows.length && total && v.page > 1) show({ ...v, page: Math.ceil(total / PAGE_SIZE) }, false);
 			counts = result.counts;
 			engine = result.engine;
 			loadError = null;
