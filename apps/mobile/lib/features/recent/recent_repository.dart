@@ -93,7 +93,7 @@ class ServerRecentRepository implements RecentRepository {
       final page = await api.listPresence(limit: 200);
       _extNumbers = {...?_extNumbers, for (final p in page.items) p.extensionId: p.number};
     } on Object {
-      _extNumbers ??= const {};
+      _extNumbers ??= {};
     }
   }
 
