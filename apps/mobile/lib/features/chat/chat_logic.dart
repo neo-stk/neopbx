@@ -550,8 +550,9 @@ String formatDayLabel(String iso, DateTime now, AppLocalizations l10n, String lo
   if (parsed == null) return '';
   final dt = toDisplayTime(parsed);
   final localNow = toDisplayTime(now);
-  final today = DateTime(localNow.year, localNow.month, localNow.day);
-  final day = DateTime(dt.year, dt.month, dt.day);
+  // In UTC every day has 24 hours, also around a clock change.
+  final today = DateTime.utc(localNow.year, localNow.month, localNow.day);
+  final day = DateTime.utc(dt.year, dt.month, dt.day);
   final diff = today.difference(day).inDays;
   if (diff == 0) return l10n.chatDayToday;
   if (diff == 1) return l10n.chatDayYesterday;
@@ -565,8 +566,9 @@ String formatConversationTime(String? iso, DateTime now, AppLocalizations l10n, 
   if (parsed == null) return '';
   final dt = toDisplayTime(parsed);
   final localNow = toDisplayTime(now);
-  final today = DateTime(localNow.year, localNow.month, localNow.day);
-  final day = DateTime(dt.year, dt.month, dt.day);
+  // In UTC every day has 24 hours, also around a clock change.
+  final today = DateTime.utc(localNow.year, localNow.month, localNow.day);
+  final day = DateTime.utc(dt.year, dt.month, dt.day);
   final diff = today.difference(day).inDays;
   if (diff == 0) return formatTimeOfDay(iso);
   if (diff == 1) return l10n.chatDayYesterday;
