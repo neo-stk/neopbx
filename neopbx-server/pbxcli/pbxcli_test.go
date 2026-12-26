@@ -1283,3 +1283,13 @@ func TestImportsCheckFirst(t *testing.T) {
 		}
 	}
 }
+
+func TestDataNullIsAnEmptyBody(t *testing.T) {
+	f := newFake(t)
+	if code, _, stderr := runTest(t, envFor(f), "", "extensions", "update", "x1", "--data", "null", "-f", "name=Front desk"); code != ExitOK {
+		t.Fatalf("%d %s", code, stderr)
+	}
+	if len(f.body) != 1 || f.body[0] != `{"name":"Front desk"}` {
+		t.Errorf("sent %q", f.body)
+	}
+}
