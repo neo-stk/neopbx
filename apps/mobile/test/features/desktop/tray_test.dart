@@ -92,6 +92,9 @@ class _Watcher extends DBusObject {
   final bool host;
   final items = <String>[];
 
+  /// The panel takes no new item.
+  bool refuses = false;
+
   @override
   Future<DBusMethodResponse> getProperty(String interface, String name) async =>
       name == 'IsStatusNotifierHostRegistered'
@@ -101,6 +104,7 @@ class _Watcher extends DBusObject {
   @override
   Future<DBusMethodResponse> handleMethodCall(DBusMethodCall call) async {
     if (call.name == 'RegisterStatusNotifierItem') {
+      if (refuses) return DBusMethodErrorResponse.failed();
       items.add(call.values[0].asString());
       return DBusMethodSuccessResponse();
     }
@@ -373,6 +377,19 @@ void main() {
       await _until(() => clicks.length >= 3, 'the click in the new menu');
       expect(clicks.last, 'quit');
       expect(clicks, hasLength(3));
+      await tray.remove();
+    });
+
+    test('a panel that refuses the icon: no tray, and the next change asks it again', () async {
+      await panel.requestName('org.kde.StatusNotifierWatcher');
+      final watcher = _Watcher(host: true)..refuses = true;
+      await panel.registerObject(watcher);
+      final tray = LinuxSystemTray(client: () => DBusClient(address), pid: 4245);
+      expect(await tray.set(icon: icon, tooltip: 'NeoPBX', menu: menu), isFalse);
+      expect(await tray.set(icon: icon, tooltip: 'NeoPBX', menu: menu), isFalse);
+      watcher.refuses = false;
+      expect(await tray.set(icon: icon, tooltip: 'NeoPBX', menu: menu), isTrue);
+      expect(watcher.items, ['org.kde.StatusNotifierItem-4245-1']);
       await tray.remove();
     });
 
