@@ -9,18 +9,10 @@
 	import { onMount } from 'svelte';
 	import { tf } from '#lib/i18n/i18n.svelte.ts';
 	import { publicPage, startPublic } from '#lib/public/boot.svelte.ts';
-	import Button from '#lib/ui/Button.svelte';
+	import StartError from '#lib/public/StartError.svelte';
 	import { announce } from '#lib/ui/announce.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
-
-	let starting = $state(false);
-
-	async function start() {
-		starting = true;
-		await startPublic();
-		starting = false;
-	}
 
 	// Nothing is drawn until the strings are there: when that takes a moment,
 	// screen readers hear that the page loads
@@ -28,7 +20,7 @@
 		const slow = setTimeout(() => {
 			if (!publicPage.ready) announce(tf('common.loading', 'Loading…'));
 		}, 400);
-		void start();
+		void startPublic();
 		return () => clearTimeout(slow);
 	});
 </script>
@@ -36,23 +28,5 @@
 {#if publicPage.ready}
 	{@render children()}
 {:else if publicPage.failed}
-	<main class="start-error" role="alert">
-		<p>{tf('errors.network', 'Could not reach the server. Check your connection and try again.')}</p>
-		<Button onclick={() => void start()} busy={starting}>{tf('errors.try_again', 'Try again')}</Button>
-	</main>
+	<StartError onretry={startPublic} />
 {/if}
-
-<style>
-	.start-error {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-3);
-		max-width: calc(var(--measure) + 2 * var(--space-4));
-		margin: 0 auto;
-		padding: 12vh var(--space-4) var(--space-6);
-	}
-	.start-error p {
-		color: var(--danger);
-	}
-</style>
