@@ -41,6 +41,7 @@ import '../../team/team_providers.dart';
 import '../../voicemail/voicemail_providers.dart';
 import '../desktop_providers.dart';
 import '../fax_printer/printout_widgets.dart';
+import '../updates/update_providers.dart';
 import '../window/desktop_window_chrome.dart';
 import '../window/window_place.dart';
 import 'strip_state.dart';
@@ -406,6 +407,7 @@ class _Strip extends ConsumerWidget {
             onPressed: () => controller.show(StripSection.chat),
           ),
           if (systems != null && systems.systems.length > 1) _Accounts(systems: systems),
+          if (call == null) const _WaitingUpdate(),
           _StripButton(
             key: const ValueKey('strip-settings'),
             icon: NeoIcons.settings,
@@ -415,6 +417,37 @@ class _Strip extends ConsumerWidget {
           ),
           const SizedBox(height: NeoSpace.s2),
         ],
+      ),
+    );
+  }
+}
+
+/// An update that waits (#3228): Restart now installs it. One that did not go
+/// through leads to Settings, which says so.
+class _WaitingUpdate extends ConsumerWidget {
+  const _WaitingUpdate();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final updates = ref.watch(updatesProvider);
+    if (updates.failed != null) {
+      return _StripButton(
+        key: const ValueKey('strip-update-failed'),
+        icon: NeoIcons.problem,
+        label: l10n.desktopUpdateFailedShort,
+        onPressed: () => ref.read(stripProvider.notifier).show(StripSection.settings),
+      );
+    }
+    final ready = updates.ready;
+    if (ready == null) return const SizedBox.shrink();
+    return Tooltip(
+      message: l10n.desktopUpdateReady('${ready.update.version}'),
+      child: _StripButton(
+        key: const ValueKey('strip-update'),
+        icon: NeoIcons.restart,
+        label: l10n.desktopUpdateRestart,
+        onPressed: () => unawaited(ref.read(updatesProvider.notifier).installNow()),
       ),
     );
   }

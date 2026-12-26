@@ -7822,11 +7822,15 @@
       "tray_keep_running": "Rămâi activ",
       "update_bad_signature": "O actualizare nu a trecut verificarea: semnătura ei nu este de la NeoPBX. Nu s-a instalat nimic.",
       "update_by_admin": "A apărut versiunea {version}. Pe acest computer o instalează administratorul.",
+      "update_by_itself": "Instalează actualizările când NeoPBX nu este folosit",
       "update_check_failed": "NeoPBX nu a putut căuta actualizări. Încearcă din nou mai târziu.",
       "update_failed": "Versiunea {version} nu a putut fi instalată. NeoPBX funcționează în continuare ca până acum.",
+      "update_failed_short": "Actualizare eșuată",
       "update_install": "Instalează versiunea {version}",
       "update_not_writable": "NeoPBX nu se poate înlocui în propriul folder. Pentru actualizări, mută AppImage-ul într-un folder pe care îl poți modifica.",
       "update_others_open": "Altcineva are NeoPBX deschis pe acest computer. Instalează actualizarea după ce l-a închis.",
+      "update_ready": "Versiunea {version} este gata. NeoPBX repornește pentru ea.",
+      "update_restart": "Repornește acum",
       "voicemail_mic_denied": "NeoPBX are nevoie de microfon pentru a înregistra un mesaj de întâmpinare. Permite microfonul pentru NeoPBX în setările computerului, apoi încearcă din nou."
     },
     "dial": {

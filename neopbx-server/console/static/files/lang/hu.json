@@ -7822,11 +7822,15 @@
       "tray_keep_running": "Fusson tovább",
       "update_bad_signature": "Egy frissítés nem ment át az ellenőrzésen: az aláírása nem a NeoPBX-é. Semmi sem lett telepítve.",
       "update_by_admin": "Megjelent a(z) {version} verzió. Ezen a számítógépen a rendszergazda telepíti.",
+      "update_by_itself": "Frissítések telepítése, amikor a NeoPBX nincs használatban",
       "update_check_failed": "A NeoPBX nem tudott frissítéseket keresni. Később újra megpróbálja.",
       "update_failed": "A(z) {version} verziót nem sikerült telepíteni. A NeoPBX a korábbiak szerint fut tovább.",
+      "update_failed_short": "Sikertelen frissítés",
       "update_install": "A(z) {version} verzió telepítése",
       "update_not_writable": "A NeoPBX nem tudja lecserélni magát a mappájában. A frissítésekhez helyezd az AppImage-et egy olyan mappába, amelyet módosíthatsz.",
       "update_others_open": "Ezen a számítógépen valaki más nyitva tartja a NeoPBX-et. Telepítsd a frissítést, amikor bezárta.",
+      "update_ready": "A(z) {version} verzió készen áll. A NeoPBX újraindul hozzá.",
+      "update_restart": "Újraindítás most",
       "voicemail_mic_denied": "A NeoPBX-nek mikrofon kell az üdvözlés felvételéhez. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd próbáld újra."
     },
     "dial": {

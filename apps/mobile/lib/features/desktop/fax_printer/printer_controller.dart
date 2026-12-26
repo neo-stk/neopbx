@@ -500,6 +500,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (link == null) return ask(state.unlisted ? null : state.count);
     // The program at sign-in keeps its printouts when the app goes: nothing to ask
     if (link.background) {
+      // Held only: an install that is cancelled leaves the app its printer
+      if (!stop) {
+        _quitHeld = link;
+        return true;
+      }
       faxPrinterLog('let_go', kind: 'quit');
       _exiting = true;
       _link = null;
@@ -554,7 +559,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
   Future<void> cancelQuit() async {
     final link = _quitHeld;
     _quitHeld = null;
-    if (link != null) await _resume(link);
+    if (link != null && !link.background) await _resume(link);
   }
 
   Future<void> _resume(PrinterLink link, [int delay = 1]) async {

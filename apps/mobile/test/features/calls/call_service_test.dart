@@ -2088,7 +2088,9 @@ void main() {
       final localTelecom = tc.FakeTelecom();
       final localUas = <String, _FakeSipUa>{};
       final localNotices = <CallNotice>[];
+      var told = 0;
       final desktop = MobileCallService(
+        onEmergencyCall: () => told++,
         telecom: localTelecom,
         permissions: permissions,
         phoneDialer: dialer,
@@ -2132,6 +2134,7 @@ void main() {
       await desktop.call('112');
       await _pumpMicrotasks();
       expect(localUas['fernhill']!.dialedTargets, ['112']);
+      expect(told, greaterThan(0), reason: 'no update installs by itself after it (#3228)');
       expect(dialer.openedNumbers, isEmpty);
       expect(localNotices.where((n) => n.kind == CallNoticeKind.emergencyHandedToDialer), isEmpty);
 

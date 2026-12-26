@@ -6,17 +6,20 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/platform/desktop_platform.dart';
 import '../../../core/platform/windows_paths.dart';
 import '../../calls/call_providers.dart';
 import '../../fax/fax_providers.dart';
 import '../app_image.dart';
+import '../desktop_providers.dart';
 import '../fax_printer/printer_controller.dart';
 import '../policy.dart';
 import '../strip/strip_state.dart';
 import '../tray/tray_providers.dart';
 import 'desktop_updater.dart';
+import 'quiet_moment.dart';
 import 'release_key.dart';
 import 'windows_install.dart';
 
@@ -50,17 +53,25 @@ class InstallStart {
 
 typedef PackageInstaller = Future<InstallStart> Function(File package, String kind, AppVersion version);
 
+/// Where the AppImage at [target] stays while the one after it shows that it starts.
+String appImageBefore(String target) => '$target.before-update';
+
 /// The command that starts the AppImage at [target] once the process [app]
 /// has ended: a small shell that waits for it. [hidden]: in the tray, as
-/// the app was.
+/// the app was. When the new one ends with an error in its first seconds, the
+/// one before takes its place again and starts, so nobody is left without
+/// their phone (#3228).
 (String, List<String>) appImageRestart(int app, String target, {bool hidden = false}) => (
   '/bin/sh',
   [
     '-c',
-    r'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; t="$2"; shift 2; exec "$t" "$@"',
+    r'while kill -0 "$1" 2>/dev/null; do sleep 0.1; done; t="$2"; b="$3"; shift 3; "$t" "$@" & p=$!; '
+        r'for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do sleep 1; kill -0 $p 2>/dev/null || break; done; '
+        r'if ! kill -0 $p 2>/dev/null && ! wait $p && [ -f "$b" ]; then mv -f "$b" "$t"; exec "$t" "$@"; fi; rm -f "$b"',
     'neopbx-update',
     '$app',
     target,
+    appImageBefore(target),
     if (hidden) '--hidden',
   ],
 );
@@ -80,6 +91,13 @@ Future<void> replaceAppImage(File package, String target) async {
     if (await next.length() != await package.length()) throw const FileSystemException('copy');
     final chmod = await Process.run('/bin/chmod', ['755', next.path]);
     if (chmod.exitCode != 0) throw const FileSystemException('chmod');
+    // The one before under a second name, or a copy where a disk has none
+    final before = appImageBefore(target);
+    if (FileSystemEntity.typeSync(before, followLinks: false) != FileSystemEntityType.notFound) {
+      await File(before).delete();
+    }
+    final link = await Process.run('/bin/ln', [target, before]);
+    if (link.exitCode != 0) await File(target).copy(before);
     await next.rename(target);
   } on Object {
     if (next.existsSync()) await next.delete();
@@ -179,6 +197,9 @@ class UpdateState {
   /// The administrator's install waits: someone else on the computer has
   /// NeoPBX open.
   final bool othersOpen;
+
+  UpdateState failedWith(AppVersion version, String reason) =>
+      UpdateState(ready: ready, problem: problem, checkedAt: checkedAt, failed: version, failedReason: reason);
 }
 
 /// Whether an install can start now and what it does to the fax printer, as
@@ -199,6 +220,9 @@ class InstallGate {
 
   /// No fax printer to ask (tests, a computer without one).
   static const none = InstallGate(ask: _yes, stop: _nothing, resume: _nothing);
+
+  /// The same with another question.
+  InstallGate asking(Future<bool> Function() ask) => InstallGate(ask: ask, stop: stop, resume: resume);
 }
 
 /// The gate an install goes through: Quit's question about waiting
@@ -214,6 +238,42 @@ final installGateProvider = Provider<InstallGate>((ref) {
     resume: () => printer().cancelQuit(),
   );
 });
+
+/// The gate of an install nobody asked for: it asks nothing, and stays shut
+/// while a printout waits or may wait.
+final quietInstallGateProvider = Provider<InstallGate>(
+  (ref) => ref
+      .watch(installGateProvider)
+      .asking(() => ref.read(faxPrinterProvider.notifier).confirmQuit((count) async => count == 0, stop: false)),
+);
+
+/// The version whose package was handed over last, when, and whether the app
+/// ended for it: the next start sees by it whether the install went through,
+/// and no version installs by itself twice (#3228).
+@immutable
+class UpdateTry {
+  const UpdateTry(this.version, this.at, {this.told = false});
+
+  static const key = 'desktop.update_try';
+
+  final AppVersion version;
+  final DateTime at;
+
+  /// What came of it was said.
+  final bool told;
+
+  static UpdateTry? read(String? text) {
+    final parts = text?.split(' ') ?? const [];
+    final version = parts.length == 3 ? AppVersion.parse(parts[0]) : null;
+    final at = parts.length == 3 ? DateTime.tryParse(parts[1]) : null;
+    return version == null || at == null ? null : UpdateTry(version, at, told: parts[2] == 'told');
+  }
+
+  String get text => '$version ${at.toUtc().toIso8601String()} ${told ? 'told' : 'open'}';
+}
+
+/// The packages that replace themselves without an administrator.
+const selfInstalling = {'exe', 'appimage'};
 
 /// Why this build does not look for updates; null when it does.
 final updaterOffProvider = Provider<String?>(
@@ -570,6 +630,8 @@ enum InstallOutcome {
 
 class Updates extends Notifier<UpdateState> {
   Timer? _timer;
+  Timer? _quiet;
+  String? _waitsFor;
   bool _checking = false;
   bool _installing = false;
 
@@ -581,10 +643,25 @@ class Updates extends Notifier<UpdateState> {
   static const between = Duration(hours: 5, minutes: 30);
   static const betweenSpread = Duration(hours: 1);
 
+  /// How often the app looks whether it is quiet while an update waits.
+  static const quietEvery = Duration(minutes: 1);
+
+  /// The least time between two installs nobody asked for.
+  static const quietBetween = Duration(days: 1);
+
   @override
   UpdateState build() {
-    ref.onDispose(() => _timer?.cancel());
-    if (ref.watch(updaterProvider) != null) {
+    ref.onDispose(() {
+      _timer?.cancel();
+      _quiet?.cancel();
+    });
+    final updater = ref.watch(updaterProvider);
+    if (updater != null && selfInstalling.contains(updater.kind)) {
+      ref.watch(quietMomentProvider);
+      _quiet = Timer.periodic(quietEvery, (_) => unawaited(installWhenQuiet()));
+      unawaited(_afterTry(updater));
+    }
+    if (updater != null) {
       _timer = Timer(firstCheck + ref.read(updateSpreadProvider)(firstSpread), _tick);
       unawaited(ref.read(staleUpdateFoldersProvider));
     }
@@ -598,6 +675,43 @@ class Updates extends Notifier<UpdateState> {
       return UpdateState(failed: failed, failedReason: left.reason);
     }
     return const UpdateState();
+  }
+
+  /// The install before this start: gone through, or said once when this is
+  /// still the version from before.
+  Future<void> _afterTry(DesktopUpdater updater) async {
+    final prefs = ref.read(preferencesProvider);
+    final last = UpdateTry.read(await prefs.getString(UpdateTry.key));
+    if (last == null || !ref.mounted) return;
+    if (!(last.version > updater.current)) return prefs.remove(UpdateTry.key);
+    if (last.told) return;
+    await prefs.setString(UpdateTry.key, UpdateTry(last.version, last.at, told: true).text);
+    if (!ref.mounted || state.failed != null) return;
+    _log('install_failed', version: last.version, reason: 'version_before');
+    state = state.failedWith(last.version, 'failed');
+  }
+
+  /// Installs the waiting update when nobody uses the app and nothing is
+  /// under way in it (#3228): never one that was tried, and at most once a day.
+  Future<void> installWhenQuiet() async {
+    final ready = state.ready;
+    final updater = ref.read(updaterProvider);
+    if (ready == null || updater == null || state.failed != null || _installing || _checking) return;
+    if (!selfInstalling.contains(updater.kind)) return;
+    final policy = await ref.read(desktopPolicyProvider.future);
+    if (policy.updates == false || !(await ref.read(desktopSettingsProvider.future)).updatesInstall) return;
+    final last = UpdateTry.read(await ref.read(preferencesProvider).getString(UpdateTry.key));
+    if (last != null &&
+        (last.version == ready.update.version || DateTime.now().difference(last.at).abs() < quietBetween)) {
+      return;
+    }
+    if (!ref.mounted) return;
+    final noise = ref.read(quietMomentProvider).noise;
+    if (noise != _waitsFor) {
+      _waitsFor = noise;
+      if (noise != null) _log('waits', version: ready.update.version, reason: noise);
+    }
+    if (noise == null) await _install(quitting: false, unasked: true);
   }
 
   Future<void> _tick() async {
@@ -705,10 +819,14 @@ class Updates extends Notifier<UpdateState> {
   /// else; a call or a fax that starts while the package is handed over
   /// cancels the update for now (P155a (3)). [quitting]: asked by Quit, which
   /// goes on when the install does not start.
-  Future<InstallOutcome> installNow({bool quitting = false}) async {
+  Future<InstallOutcome> installNow({bool quitting = false}) => _install(quitting: quitting, unasked: false);
+
+  /// [unasked]: by itself, so it has to stay quiet up to the end.
+  Future<InstallOutcome> _install({required bool quitting, required bool unasked}) async {
+    bool busy() => _busy() || unasked && ref.read(quietMomentProvider).noise != null;
     final ready = state.ready;
     final updater = ref.read(updaterProvider);
-    if (ready == null || updater == null || _installing || _busy() || state.failed != null) {
+    if (ready == null || updater == null || _installing || busy() || state.failed != null) {
       return InstallOutcome.notNow;
     }
     _installing = true;
@@ -720,20 +838,25 @@ class Updates extends Notifier<UpdateState> {
         return InstallOutcome.refused;
       }
       // A call or a fax that came while the package was checked again.
-      if (_busy()) return InstallOutcome.notNow;
+      if (busy()) return InstallOutcome.notNow;
       // The same question as Quit: waiting printouts go only when the person says so (P155)
-      final gate = ref.read(installGateProvider);
+      final gate = ref.read(unasked ? quietInstallGateProvider : installGateProvider);
       if (!await gate.ask()) return InstallOutcome.cancelled;
-      if (_busy()) {
+      if (busy()) {
         await gate.resume();
         return InstallOutcome.notNow;
       }
       final version = ready.update.version;
+      final prefs = ref.read(preferencesProvider);
+      // Before the hand-over: whatever happens from here on, it was tried
+      final before = await prefs.getString(UpdateTry.key);
+      await prefs.setString(UpdateTry.key, UpdateTry(version, DateTime.now()).text);
       final InstallStart start;
       try {
         start = await ref.read(packageInstallerProvider)(ready.file, updater.kind, version);
       } on Object catch (e) {
         final reason = e is UpdateInstallRefused ? e.reason : 'failed';
+        await prefs.setString(UpdateTry.key, UpdateTry(version, DateTime.now(), told: true).text);
         _log('install_not_started', version: version, reason: reason);
         // Said once: in Settings now, or at the next start when Quit goes on, and offered again at the next
         // check (P155a (4)). A package that did not check again goes
@@ -762,10 +885,10 @@ class Updates extends Notifier<UpdateState> {
       }
       // A call or a fax that started while the package was handed over: the update waits for the next
       // time, and the app and the fax printer go on as they were (P155a (3))
-      if (_busy()) return await _cancel(start, gate, version);
+      if (busy()) return await _cancel(start, gate, version, before);
       await gate.stop();
-      if (_busy()) return await _cancel(start, gate, version);
-      _log('installing', version: version);
+      if (busy()) return await _cancel(start, gate, version, before);
+      _log('installing', version: version, reason: unasked ? 'quiet' : null);
       state = UpdateState(checkedAt: state.checkedAt);
       await ref.read(desktopWindowProvider).quit();
       return InstallOutcome.started;
@@ -774,8 +897,11 @@ class Updates extends Notifier<UpdateState> {
     }
   }
 
-  Future<InstallOutcome> _cancel(InstallStart start, InstallGate gate, AppVersion version) async {
+  Future<InstallOutcome> _cancel(InstallStart start, InstallGate gate, AppVersion version, String? before) async {
     await start.cancel?.call();
+    // Not a try: nothing was installed, and the next quiet moment may do it
+    final prefs = ref.read(preferencesProvider);
+    await (before == null ? prefs.remove(UpdateTry.key) : prefs.setString(UpdateTry.key, before));
     await gate.resume();
     _log('install_cancelled', version: version);
     return InstallOutcome.notNow;

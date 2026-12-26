@@ -15,13 +15,16 @@ import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_samples.dart';
 import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/app_image.dart';
+import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/policy.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/updates/desktop_updater.dart';
+import 'package:neopbx/features/desktop/updates/quiet_moment.dart';
 import 'package:neopbx/features/desktop/updates/release_key.dart';
 import 'package:neopbx/features/desktop/updates/update_providers.dart';
 import 'package:neopbx/features/desktop/updates/windows_install.dart';
 import 'package:neopbx/features/fax/fax_providers.dart';
+import 'package:neopbx/features/fax/fax_sender.dart';
 
 /// A release source in memory: GitHub's release list, the signed manifest,
 /// the package, at the hosts the updater fetches from.
@@ -622,12 +625,22 @@ void main() {
     var hangups = _WaitingHangups();
     setUp(() => hangups = _WaitingHangups());
 
-    ProviderContainer start({String kind = 'exe', bool admin = true, bool replaceable = true}) {
+    var clock = Duration.zero;
+    setUp(() => clock = Duration.zero);
+
+    ProviderContainer start({
+      String kind = 'exe',
+      bool admin = true,
+      bool replaceable = true,
+      PreferencesStore? preferences,
+      String current = '1.0.0',
+    }) {
       final c = ProviderContainer(
         overrides: [
-          preferencesProvider.overrideWithValue(MemoryPreferencesStore()),
+          quietClockProvider.overrideWithValue(() => clock),
+          preferencesProvider.overrideWithValue(preferences ?? MemoryPreferencesStore()),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
-          updaterProvider.overrideWithValue(source.updater(kind: kind)),
+          updaterProvider.overrideWithValue(source.updater(kind: kind, current: current)),
           windowsAdministratorProvider.overrideWithValue(() async => admin),
           appImageReplaceableProvider.overrideWithValue(() async => replaceable),
           updateFolderProvider.overrideWithValue(() async => Directory('${dir.path}/${folders++}')..createSync()),
@@ -1029,6 +1042,163 @@ void main() {
       expect(c.read(updatesProvider).ready, isNull);
       expect(second.file.parent.existsSync(), isFalse);
     });
+
+    group('by itself at a quiet moment (#3228)', () {
+      const quiet = QuietMoment.idle;
+
+      Future<(ProviderContainer, Updates)> ready({
+        String kind = 'exe',
+        PreferencesStore? preferences,
+        String current = '1.0.0',
+      }) async {
+        if (kind != 'exe') source = _Releases()..release('1.1.0', kind: kind);
+        final c = start(kind: kind, preferences: preferences, current: current)
+          // As the app does from its start on
+          ..listen(updatesProvider, (_, _) {});
+        final updates = c.read(updatesProvider.notifier);
+        await updates.check();
+        expect(c.read(updatesProvider).ready, isNotNull);
+        return (c, updates);
+      }
+
+      for (final kind in ['exe', 'appimage']) {
+        test('$kind: not before ten minutes without use, then the app quits for it', () async {
+          final (_, updates) = await ready(kind: kind);
+          clock = quiet - const Duration(seconds: 1);
+          await updates.installWhenQuiet();
+          expect(installed, isEmpty);
+          clock = quiet;
+          await updates.installWhenQuiet();
+          expect(installed, hasLength(1));
+          expect(window.events, ['quit']);
+        });
+      }
+
+      test('msi: never by itself, it needs an administrator', () async {
+        final (_, updates) = await ready(kind: 'msi');
+        clock = quiet * 2;
+        await updates.installWhenQuiet();
+        expect(installed, isEmpty);
+      });
+
+      final busy = <String, void Function(ProviderContainer)>{
+        'call': (c) => calls.set(CallSamples.active),
+        'call ': (c) => c.read(systemsInCallProvider.notifier).set({'another'}),
+        'call  ': (c) => hangups.set(true),
+        'emergency_call': (c) => c.read(lastEmergencyCallProvider.notifier).up(),
+        'fax': (c) => unawaited(c.read(faxUploadsProvider.notifier).during(() => Completer<void>().future)),
+        'draft': (c) => c.read(openFaxDraftsProvider).add(Object()),
+      };
+      for (final MapEntry(key: why, value: begin) in busy.entries) {
+        test('stays while this goes on: $why', () async {
+          final (c, updates) = await ready();
+          begin(c);
+          await pumpEventQueue();
+          clock = quiet * 2;
+          expect(c.read(quietMomentProvider).noise, why.trim());
+          await updates.installWhenQuiet();
+          expect(installed, isEmpty);
+        });
+      }
+
+      test('the ten minutes start again after a call and with every use', () async {
+        final (c, updates) = await ready();
+        calls.set(CallSamples.active);
+        await pumpEventQueue();
+        clock = quiet * 2;
+        calls.set(null);
+        await pumpEventQueue();
+        await updates.installWhenQuiet();
+        expect(installed, isEmpty);
+        clock = quiet * 3 - const Duration(seconds: 1);
+        c.read(quietMomentProvider).used();
+        clock = quiet * 3 + const Duration(minutes: 5);
+        await updates.installWhenQuiet();
+        expect(installed, isEmpty);
+        clock = quiet * 4;
+        await updates.installWhenQuiet();
+        expect(installed, hasLength(1));
+      });
+
+      test('a key pressed while the package is handed over cancels it, and that was no try', () async {
+        final prefs = MemoryPreferencesStore();
+        final (c, updates) = await ready(preferences: prefs);
+        clock = quiet;
+        installer = (file, kind) async {
+          installed.add(kind);
+          if (installed.length == 1) c.read(quietMomentProvider).used();
+          return true;
+        };
+        await updates.installWhenQuiet();
+        expect((installed.length, cancels, window.events.length), (1, 1, 0));
+        expect(await prefs.getString(UpdateTry.key), isNull);
+        clock = quiet * 2;
+        await updates.installWhenQuiet();
+        expect((installed.length, cancels, window.events.length), (2, 1, 1));
+      });
+
+      test('switched off in Settings, or by the policy file: only at Quit', () async {
+        final (c, updates) = await ready();
+        clock = quiet;
+        await c.read(desktopSettingsProvider.future);
+        await c.read(desktopSettingsProvider.notifier).setUpdatesInstall(false);
+        await updates.installWhenQuiet();
+        expect(installed, isEmpty);
+
+        policy = DesktopPolicy.parse('{"update_install": "on_quit"}');
+        final (_, managed) = await ready();
+        clock = quiet * 2;
+        await managed.installWhenQuiet();
+        expect(installed, isEmpty);
+        expect(await managed.installOnQuit(), InstallOutcome.started);
+      });
+
+      test('one that changed nothing is said once and never tried again by itself; the next version waits a day', () async {
+        final prefs = MemoryPreferencesStore();
+        final (_, first) = await ready(preferences: prefs);
+        clock = quiet;
+        await first.installWhenQuiet();
+        expect(installed, hasLength(1));
+
+        // The app comes back as the version before
+        final back = start(preferences: prefs)..read(updatesProvider);
+        await pumpEventQueue();
+        expect(back.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
+        final updates = back.read(updatesProvider.notifier);
+        await updates.check();
+        clock = quiet * 3;
+        await updates.installWhenQuiet();
+        expect(installed, hasLength(1), reason: 'no loop');
+
+        final later = start(preferences: prefs)..read(updatesProvider);
+        await pumpEventQueue();
+        expect(later.read(updatesProvider).failed, isNull, reason: 'said once');
+
+        source.release('1.2.0');
+        final (_, next) = await ready(preferences: prefs);
+        clock = quiet * 5;
+        await next.installWhenQuiet();
+        expect(installed, hasLength(1), reason: 'the last one was today');
+        final tried = UpdateTry.read(await prefs.getString(UpdateTry.key))!;
+        await prefs.setString(
+          UpdateTry.key,
+          UpdateTry(tried.version, tried.at.subtract(Updates.quietBetween), told: true).text,
+        );
+        await next.installWhenQuiet();
+        expect(installed, hasLength(2));
+      });
+
+      test('one that went through leaves nothing to say', () async {
+        final prefs = MemoryPreferencesStore();
+        final (_, updates) = await ready(preferences: prefs);
+        clock = quiet;
+        await updates.installWhenQuiet();
+        final after = start(preferences: prefs, current: '1.1.0')..read(updatesProvider);
+        await pumpEventQueue();
+        expect(after.read(updatesProvider).failed, isNull);
+        expect(await prefs.getString(UpdateTry.key), isNull);
+      });
+    });
   });
 
   testWidgets('the next look is set whatever this one met', (tester) async {
@@ -1038,6 +1208,7 @@ void main() {
     int looks() => source.fetched.where((u) => u.contains('api.github.com')).length;
     final c = ProviderContainer(
       overrides: [
+        preferencesProvider.overrideWithValue(MemoryPreferencesStore()),
         updaterProvider.overrideWithValue(source.updater()),
         // Something unexpected after the check: no folder for the download.
         updateFolderProvider.overrideWithValue(() async => throw StateError('no temp folder')),
@@ -1146,7 +1317,12 @@ void main() {
     await replaceAppImage(package, old.path);
     expect(old.readAsStringSync(), 'new build');
     expect(old.statSync().mode & 0x1ff, 0x1ed, reason: '755');
-    expect(dir.listSync().map((e) => e.uri.pathSegments.last).toSet(), {'new.AppImage', 'NeoPBX.AppImage'});
+    expect(dir.listSync().map((e) => e.uri.pathSegments.last).toSet(), {
+      'new.AppImage',
+      'NeoPBX.AppImage',
+      'NeoPBX.AppImage.before-update',
+    });
+    expect(File(appImageBefore(old.path)).readAsStringSync(), 'old build', reason: 'until the new one has started');
     // A link in its place: nothing it points to is replaced
     final elsewhere = File('${dir.path}/elsewhere')..writeAsStringSync('not the app');
     final link = Link('${dir.path}/Linked.AppImage')..createSync(elsewhere.path);
@@ -1179,6 +1355,27 @@ void main() {
     }
     expect(started.readAsStringSync().trim(), '--hidden');
   }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
+
+  for (final works in [true, false]) {
+    test('a new AppImage that ${works ? 'starts leaves no file of the one before' : 'does not start: the one before is back'}', () async {
+      final dir = await Directory.systemTemp.createTemp('neopbx-appimage-back');
+      addTearDown(() => dir.delete(recursive: true));
+      final started = File('${dir.path}/started');
+      final target = File('${dir.path}/NeoPBX.AppImage')
+        ..writeAsStringSync('#!/bin/sh\necho "old \$@" >> "${started.path}"\n');
+      final package = File('${dir.path}/new.AppImage')
+        ..writeAsStringSync('#!/bin/sh\necho "new \$@" >> "${started.path}"\nexit ${works ? 0 : 1}\n');
+      await Process.run('chmod', ['755', target.path]);
+      await replaceAppImage(package, target.path);
+      final ended = await Process.start('true', []);
+      await ended.exitCode;
+      final (shell, args) = appImageRestart(ended.pid, target.path, hidden: true);
+      expect(await (await Process.start(shell, args)).exitCode, 0);
+      expect(started.readAsLinesSync(), ['new --hidden', if (!works) 'old --hidden']);
+      expect(File(appImageBefore(target.path)).existsSync(), isFalse);
+      expect(target.readAsStringSync(), contains(works ? 'new' : 'old'));
+    }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
+  }
 }
 
 class _Calls implements CallStateSource {

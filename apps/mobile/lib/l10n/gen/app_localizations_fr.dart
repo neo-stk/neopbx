@@ -2199,12 +2199,18 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Installer les mises à jour quand NeoPBX n\'est pas utilisé';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX n\'a pas pu rechercher de mises à jour. Il réessaiera plus tard.';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'La version $version n\'a pas pu être installée. NeoPBX continue de fonctionner comme avant.';
   }
+
+  @override
+  String get desktopUpdateFailedShort => 'Échec de la mise à jour';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2218,6 +2224,14 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Une autre personne a NeoPBX ouvert sur cet ordinateur. Installez la mise à jour quand elle l\'aura fermé.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'La version $version est prête. NeoPBX redémarre pour l\'utiliser.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Redémarrer';
 
   @override
   String get desktopVoicemailMicDenied =>

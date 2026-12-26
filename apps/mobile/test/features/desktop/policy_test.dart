@@ -583,6 +583,7 @@ void main() {
           file = broken;
           final policy = await app().read(desktopPolicyProvider.future);
           expect((policy.faxPrinter, policy.startAtSignIn, policy.updates), (false, false, null));
+          expect(policy.updatesInstall, isFalse, reason: 'updates wait for Quit');
           expect(policy.unread, UnreadPolicy.closed);
         },
       );

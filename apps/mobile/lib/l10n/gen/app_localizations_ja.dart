@@ -2153,12 +2153,18 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'NeoPBX を使っていないときに更新をインストールする';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX は更新を確認できませんでした。後でもう一度確認します。';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'バージョン $version をインストールできませんでした。NeoPBX はこれまでどおり動作します。';
   }
+
+  @override
+  String get desktopUpdateFailedShort => '更新に失敗';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2170,6 +2176,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get desktopUpdateOthersOpen => 'このコンピューターで別のユーザーが NeoPBX を開いています。閉じられてからアップデートをインストールしてください。';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'バージョン $version の準備ができました。NeoPBX を再起動して使います。';
+  }
+
+  @override
+  String get desktopUpdateRestart => '今すぐ再起動';
 
   @override
   String get desktopVoicemailMicDenied => 'あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。';

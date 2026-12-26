@@ -2151,12 +2151,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => '在 NeoPBX 未使用时安装更新';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX 无法检查更新，稍后会再次检查。';
 
   @override
   String desktopUpdateFailed(String version) {
     return '无法安装版本 $version。NeoPBX 会照常运行。';
   }
+
+  @override
+  String get desktopUpdateFailedShort => '更新失败';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2168,6 +2174,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get desktopUpdateOthersOpen => '此电脑上有其他人打开了 NeoPBX。请在其关闭后再安装更新。';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return '版本 $version 已就绪。NeoPBX 将重新启动以使用它。';
+  }
+
+  @override
+  String get desktopUpdateRestart => '立即重启';
 
   @override
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麦克风来录制问候语。请在电脑设置中允许 NeoPBX 使用麦克风，然后重试。';
@@ -6926,12 +6940,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get desktopUpdateByItself => '在 NeoPBX 未使用時安裝更新';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX 無法檢查更新，稍後會再次檢查。';
 
   @override
   String desktopUpdateFailed(String version) {
     return '無法安裝版本 $version。NeoPBX 會照常運作。';
   }
+
+  @override
+  String get desktopUpdateFailedShort => '更新失敗';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -6943,6 +6963,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopUpdateOthersOpen => '此電腦上有其他人開啟了 NeoPBX。請在對方關閉後再安裝更新。';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return '版本 $version 已就緒。NeoPBX 將重新啟動以使用它。';
+  }
+
+  @override
+  String get desktopUpdateRestart => '立即重新啟動';
 
   @override
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麥克風來錄製問候語。請在電腦設定中允許 NeoPBX 使用麥克風，然後再試一次。';

@@ -89,6 +89,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     this.emergencyCheckWait = const Duration(seconds: 2),
     this.emergencyReadAgain = const [Duration(seconds: 5), Duration(seconds: 10), Duration(seconds: 25)],
     this.ringsItself = false,
+    this.onEmergencyCall,
     Duration phoneMissingAfter = const Duration(seconds: 15),
     this.phoneRetryAfter = const Duration(seconds: 5),
     this.removeLimit = const Duration(seconds: 10),
@@ -146,6 +147,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// the desktop app plays the ring tone while a call rings and nothing
   /// else runs.
   final bool ringsItself;
+
+  /// An emergency call is up: told again and again until it ends.
+  final void Function()? onEmergencyCall;
 
   /// Asked before the app rings itself: false while the computer's do not
   /// disturb is on (the call still shows, silently).
@@ -451,6 +455,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       for (final slot in _slots.values)
         if (slot.engine.state.calls.any((c) => !c.isEnded && !_isStuck(slot, c))) slot.system.id,
     };
+    if (_slots.values.any(
+      (slot) => slot.engine.state.calls.any(
+        (c) => !c.isEnded && (_callMeta[_callKey(slot.system.id, c.id)]?.emergency ?? false),
+      ),
+    )) {
+      onEmergencyCall?.call();
+    }
     if (setEquals(now, _systemsInCall)) return;
     // The last call of a system with a sign-out waiting ended: its phone goes now, before anything
     // else can ring or be dialled on it (#1834)

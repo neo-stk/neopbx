@@ -21,6 +21,8 @@ import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/desktop/updates/desktop_updater.dart';
+import 'package:neopbx/features/desktop/updates/update_providers.dart';
 import 'package:neopbx/features/desktop/window/window_layout.dart';
 import 'package:neopbx/features/desktop/window/window_place.dart';
 import 'package:neopbx/features/fax/fax_providers.dart';
@@ -83,6 +85,23 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// Updates that stay in one state and count what asks for the install.
+class _FixedUpdates extends Updates {
+  _FixedUpdates(this.fixed);
+
+  final UpdateState fixed;
+  int asked = 0;
+
+  @override
+  UpdateState build() => fixed;
+
+  @override
+  Future<InstallOutcome> installNow({bool quitting = false}) async {
+    asked++;
+    return InstallOutcome.started;
+  }
+}
+
 const _desktop = TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux});
 
 Future<(ProviderContainer, FixedDesktopWindow)> _pump(
@@ -136,6 +155,46 @@ Future<void> _resize(WidgetTester tester, Size size) async {
 }
 
 void main() {
+  // #3228: said in one place of the strip, and gone while a call is up
+  testWidgets('a waiting update: Restart now installs it, a failed one leads to Settings', (tester) async {
+    final update = (
+      update: AvailableUpdate(
+        version: AppVersion.parse('1.1.0')!,
+        package: const UpdatePackage(name: 'p.AppImage', os: 'linux', arch: 'x64', size: 1, sha256: ''),
+        url: Uri.parse('https://github.com/x'),
+        notes: '',
+        manifest: Uint8List(0),
+        signature: Uint8List(0),
+      ),
+      file: File('p'),
+    );
+    final waiting = find.byKey(const ValueKey('strip-update'));
+    final failed = find.byKey(const ValueKey('strip-update-failed'));
+    final calls = _Calls();
+    final updates = _FixedUpdates(UpdateState(ready: update));
+    await _pump(tester, callSource: calls, overrides: [updatesProvider.overrideWith(() => updates)]);
+    expect(failed, findsNothing);
+    await tester.tap(waiting);
+    await _settle(tester);
+    expect(updates.asked, 1);
+    calls.set(CallSamples.active);
+    await _settle(tester);
+    expect(waiting, findsNothing);
+
+    await _pump(
+      tester,
+      overrides: [
+        updatesProvider.overrideWith(
+          () => _FixedUpdates(UpdateState(ready: update, failed: AppVersion.parse('1.1.0'))),
+        ),
+      ],
+    );
+    expect(waiting, findsNothing);
+    await tester.tap(failed);
+    await _settle(tester);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+  }, variant: _desktop);
+
   testWidgets('a saved dock: the strip docks, and the log says so once', (tester) async {
     final dir = Directory.systemTemp.createTempSync('neopbx-dock-log');
     final log = appLog = AppLog(dir.path);

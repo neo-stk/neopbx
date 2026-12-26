@@ -2191,12 +2191,18 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Frissítések telepítése, amikor a NeoPBX nincs használatban';
+
+  @override
   String get desktopUpdateCheckFailed => 'A NeoPBX nem tudott frissítéseket keresni. Később újra megpróbálja.';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'A(z) $version verziót nem sikerült telepíteni. A NeoPBX a korábbiak szerint fut tovább.';
   }
+
+  @override
+  String get desktopUpdateFailedShort => 'Sikertelen frissítés';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2210,6 +2216,14 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Ezen a számítógépen valaki más nyitva tartja a NeoPBX-et. Telepítsd a frissítést, amikor bezárta.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'A(z) $version verzió készen áll. A NeoPBX újraindul hozzá.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Újraindítás most';
 
   @override
   String get desktopVoicemailMicDenied =>

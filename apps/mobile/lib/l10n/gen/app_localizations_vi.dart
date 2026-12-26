@@ -2184,12 +2184,18 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Cài đặt bản cập nhật khi không dùng NeoPBX';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX không thể tìm bản cập nhật. Ứng dụng sẽ thử lại sau.';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'Không thể cài phiên bản $version. NeoPBX vẫn chạy như trước.';
   }
+
+  @override
+  String get desktopUpdateFailedShort => 'Cập nhật thất bại';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2203,6 +2209,14 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Một người khác đang mở NeoPBX trên máy tính này. Hãy cài bản cập nhật sau khi họ đóng nó.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'Phiên bản $version đã sẵn sàng. NeoPBX sẽ khởi động lại để dùng.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Khởi động lại';
 
   @override
   String get desktopVoicemailMicDenied =>

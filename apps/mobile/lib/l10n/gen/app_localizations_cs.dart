@@ -2182,12 +2182,18 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Instalovat aktualizace, když se NeoPBX nepoužívá';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX nemohl vyhledat aktualizace. Zkusí to znovu později.';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'Verzi $version se nepodařilo nainstalovat. NeoPBX běží dál jako dosud.';
   }
+
+  @override
+  String get desktopUpdateFailedShort => 'Aktualizace selhala';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2201,6 +2207,14 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Na tomto počítači má NeoPBX otevřené někdo jiný. Aktualizaci nainstalujte, až ho zavře.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'Verze $version je připravena. NeoPBX se kvůli ní restartuje.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Restartovat';
 
   @override
   String get desktopVoicemailMicDenied =>

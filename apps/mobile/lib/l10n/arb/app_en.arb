@@ -3157,6 +3157,10 @@
       }
     }
   },
+  "desktopUpdateByItself": "Install updates while NeoPBX is not in use",
+  "@desktopUpdateByItself": {
+    "description": "Product key mobile.desktop.update_by_itself"
+  },
   "desktopUpdateCheckFailed": "NeoPBX could not look for updates. It looks again later.",
   "@desktopUpdateCheckFailed": {
     "description": "Product key mobile.desktop.update_check_failed"
@@ -3169,6 +3173,10 @@
         "type": "String"
       }
     }
+  },
+  "desktopUpdateFailedShort": "Update failed",
+  "@desktopUpdateFailedShort": {
+    "description": "Product key mobile.desktop.update_failed_short"
   },
   "desktopUpdateInstall": "Install version {version}",
   "@desktopUpdateInstall": {
@@ -3186,6 +3194,19 @@
   "desktopUpdateOthersOpen": "Someone else on this computer has NeoPBX open. Install the update once they have closed it.",
   "@desktopUpdateOthersOpen": {
     "description": "Product key mobile.desktop.update_others_open"
+  },
+  "desktopUpdateReady": "Version {version} is ready. NeoPBX restarts for it.",
+  "@desktopUpdateReady": {
+    "description": "Product key mobile.desktop.update_ready",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopUpdateRestart": "Restart now",
+  "@desktopUpdateRestart": {
+    "description": "Product key mobile.desktop.update_restart"
   },
   "desktopVoicemailMicDenied": "NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer's settings, then try again.",
   "@desktopVoicemailMicDenied": {

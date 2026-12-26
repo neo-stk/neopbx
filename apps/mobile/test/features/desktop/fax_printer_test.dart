@@ -1694,6 +1694,23 @@ void main() {
     expect(printer.stopped, isTrue);
   }, variant: linux);
 
+  // #3228: a call that comes while an update is handed over leaves the app its printer
+  testWidgets('an install that is cancelled keeps the printer at sign-in, one that starts lets it go', (tester) async {
+    final printer = _Printer()..background = true;
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    final controller = container.read(faxPrinterProvider.notifier);
+    expect(await controller.confirmQuit((_) async => false, stop: false), isTrue, reason: 'nothing to ask');
+    await controller.cancelQuit();
+    expect(printer.stopped, isFalse);
+    printer.printPage('invoice');
+    await _settle(tester);
+    expect(container.read(faxPrinterProvider).count, 1);
+
+    expect(await controller.confirmQuit((_) async => false, stop: false), isTrue);
+    await controller.finishQuit();
+    expect(printer.stopped, isTrue);
+  }, variant: linux);
+
   testWidgets('signing out of every system takes the start at sign-in away with the printer', (tester) async {
     final printer = _Printer()
       ..background = true

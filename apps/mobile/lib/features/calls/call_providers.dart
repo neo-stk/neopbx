@@ -186,6 +186,7 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
     emergencyToPhoneDialer: !isDesktopPlatform,
     preferences: ref.watch(preferencesProvider),
     ringsItself: isDesktopPlatform,
+    onEmergencyCall: () => ref.read(lastEmergencyCallProvider.notifier).up(),
     mayRing: isDesktopPlatform ? () async => !await SystemDoNotDisturb().active() : null,
     callerPicture: (systemId, number) => callerPicture(ref, systemId, number),
     screenShown: _screenShownAtStart(),
@@ -320,6 +321,31 @@ final callDiagnosticsLinesProvider = Provider<Future<List<String>> Function()>(
   (ref) =>
       () => ref.read(mobileCallServiceProvider).callDiagnosticsLines(),
 );
+
+/// When an emergency call was last up on this computer or phone, kept over a
+/// restart: the emergency service may call back.
+final lastEmergencyCallProvider = NotifierProvider<LastEmergencyCall, DateTime?>(LastEmergencyCall.new);
+
+class LastEmergencyCall extends Notifier<DateTime?> {
+  static const _key = 'calls.last_emergency_call';
+
+  @override
+  DateTime? build() {
+    unawaited(() async {
+      final kept = DateTime.tryParse(await ref.read(preferencesProvider).getString(_key) ?? '');
+      if (ref.mounted && state == null) state = kept;
+    }());
+    return null;
+  }
+
+  void up() {
+    final now = DateTime.now();
+    // Told with every step of the call: written down every few seconds
+    if (state case final last? when now.difference(last).abs() < const Duration(seconds: 10)) return;
+    state = now;
+    unawaited(ref.read(preferencesProvider).setString(_key, now.toUtc().toIso8601String()));
+  }
+}
 
 /// The call engine's state source. Tests may override with a fake [CallStateSource].
 final callStateSourceProvider = Provider<CallStateSource>((ref) => ref.watch(mobileCallServiceProvider));

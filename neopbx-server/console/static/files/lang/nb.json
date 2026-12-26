@@ -7822,11 +7822,15 @@
       "tray_keep_running": "Fortsett",
       "update_bad_signature": "En oppdatering besto ikke kontrollen: signaturen er ikke fra NeoPBX. Ingenting ble installert.",
       "update_by_admin": "Versjon {version} er ute. Administratoren din installerer den på denne datamaskinen.",
+      "update_by_itself": "Installer oppdateringer mens NeoPBX ikke er i bruk",
       "update_check_failed": "NeoPBX kunne ikke se etter oppdateringer. Det prøver igjen senere.",
       "update_failed": "Versjon {version} kunne ikke installeres. NeoPBX kjører videre som før.",
+      "update_failed_short": "Oppdateringen mislyktes",
       "update_install": "Installer versjon {version}",
       "update_not_writable": "NeoPBX kan ikke erstatte seg selv i mappen sin. Flytt AppImage-filen til en mappe du kan endre, for å få oppdateringer.",
       "update_others_open": "Noen andre på denne datamaskinen har NeoPBX åpen. Installer oppdateringen når de har lukket den.",
+      "update_ready": "Versjon {version} er klar. NeoPBX starter på nytt for den.",
+      "update_restart": "Start på nytt nå",
       "voicemail_mic_denied": "NeoPBX trenger mikrofonen for å spille inn en hilsen. Tillat mikrofonen for NeoPBX i datamaskinens innstillinger, og prøv igjen."
     },
     "dial": {

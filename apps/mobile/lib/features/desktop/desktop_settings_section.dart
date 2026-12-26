@@ -103,6 +103,17 @@ class DesktopSettingsSection extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
             child: Text(note, style: NeoText.caption.copyWith(color: context.neo.ink2)),
           ),
+        if (policy.updates != false && selfInstalling.contains(ref.watch(updaterProvider)?.kind))
+          LineRow(
+            key: const ValueKey('desktop-updates-install'),
+            icon: NeoIcons.restart,
+            label: l10n.desktopUpdateByItself,
+            subtitle: policy.updatesInstall != null ? l10n.desktopPolicySet : null,
+            switchValue: settings.updatesInstall,
+            onPressed: policy.updatesInstall != null
+                ? null
+                : () => unawaited(controller.setUpdatesInstall(!settings.updatesInstall)),
+          ),
         LineRow(
           key: const ValueKey('desktop-start-at-sign-in'),
           icon: NeoIcons.desktop,

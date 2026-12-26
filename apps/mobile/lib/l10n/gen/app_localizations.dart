@@ -3985,6 +3985,12 @@ abstract class AppLocalizations {
   /// **'Version {version} is out. Your administrator installs it on this computer.'**
   String desktopUpdateByAdmin(String version);
 
+  /// Product key mobile.desktop.update_by_itself
+  ///
+  /// In en, this message translates to:
+  /// **'Install updates while NeoPBX is not in use'**
+  String get desktopUpdateByItself;
+
   /// Product key mobile.desktop.update_check_failed
   ///
   /// In en, this message translates to:
@@ -3996,6 +4002,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Version {version} could not be installed. NeoPBX keeps running as it is.'**
   String desktopUpdateFailed(String version);
+
+  /// Product key mobile.desktop.update_failed_short
+  ///
+  /// In en, this message translates to:
+  /// **'Update failed'**
+  String get desktopUpdateFailedShort;
 
   /// Product key mobile.desktop.update_install
   ///
@@ -4014,6 +4026,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Someone else on this computer has NeoPBX open. Install the update once they have closed it.'**
   String get desktopUpdateOthersOpen;
+
+  /// Product key mobile.desktop.update_ready
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is ready. NeoPBX restarts for it.'**
+  String desktopUpdateReady(String version);
+
+  /// Product key mobile.desktop.update_restart
+  ///
+  /// In en, this message translates to:
+  /// **'Restart now'**
+  String get desktopUpdateRestart;
 
   /// Product key mobile.desktop.voicemail_mic_denied
   ///
