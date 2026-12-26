@@ -440,13 +440,14 @@ class PushService {
     if (!_signedIn.contains(systemId)) return;
     _states[systemId] = state;
     try {
+      // Before the write: it also takes back a delete the sign-in before still owes
+      await _recordSecretKey(systemId, stateKey(systemId));
       await _secrets.write(stateKey(systemId), jsonEncode(state.toJson()));
     } on Object {
       // The stored one, which could not be read either, counts again
       if (_unreadable.contains(systemId)) _states.remove(systemId);
       rethrow;
     }
-    await _recordSecretKey(systemId, stateKey(systemId));
   }
 
   /// The signed-in phone system a wake is for, by the relay's server id.

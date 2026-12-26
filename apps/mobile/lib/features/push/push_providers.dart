@@ -41,8 +41,10 @@ final pushServiceProvider = Provider<PushService>((ref) {
     calls: calls,
     secrets: ref.watch(secretStoreProvider),
     apiFor: ref.watch(pushServerApiProvider),
-    recordSecretKey: (systemId, key) =>
-        PhoneSystemsController.registerSystemSecretKey(ref.read(preferencesProvider), systemId, key),
+    recordSecretKey: (systemId, key) async {
+      await PhoneSystemsController.registerSystemSecretKey(ref.read(preferencesProvider), systemId, key);
+      await ref.read(phoneSystemsRepositoryProvider).keepSecret(key);
+    },
     alerts: ref.watch(pushAlertSinkProvider),
     preferences: ref.watch(preferencesProvider),
   );

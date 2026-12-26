@@ -234,6 +234,17 @@ void main() {
     expect(stored(), 'npr_10');
   });
 
+  test('the retry of a refused delete leaves a secret the next sign-in wrote again', () async {
+    await keyring.write('push.sys-1', 'old');
+    keyring.refuseDeletes = true;
+    expect(await repo.deleteSecret('sys-1', 'push.sys-1'), isFalse);
+    keyring.refuseDeletes = false;
+    await repo.keepSecret('push.sys-1');
+    await keyring.write('push.sys-1', 'new');
+    await repo.retryDeletes();
+    expect(keyring.values['push.sys-1'], 'new');
+  });
+
   test('a session ended here is never read again, also by a new start, while its item is still there', () async {
     keyring.refuseDeletes = true;
     await expectLater(repo.forgetSession(system), throwsA(isA<SessionDeleteFailed>()));
