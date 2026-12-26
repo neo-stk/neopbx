@@ -67,20 +67,28 @@ export function formValues(m: Meeting | null, now: number, zone = ''): FormValue
 		allowGuests: m?.allow_guests ?? true,
 		webinar: m?.profile === 'webinar',
 		rights: m?.rights ?? { audio: true, video: true, screen_share: true, chat: true },
-		invitees: (m?.invitees ?? []).map((i) => (i.name ? `${i.name} <${i.email}>` : i.email)).join('\n')
+		invitees: (m?.invitees ?? []).map(inviteeLine).join('\n')
 	};
 }
 
-/** One invitee per line: "Name <mail>" or the address alone */
+/** An invitee as parseInvitees reads it: a name with a separator in it stands in quotes */
+function inviteeLine({ name, email }: { name?: string; email: string }): string {
+	if (!name) return email;
+	return `${/[,;"<>]/.test(name) ? `"${name.replace(/["\\]/g, '\\$&')}"` : name} <${email}>`;
+}
+
+/** One invitee per line, or separated by , or ; outside quotes: "Name <mail>" or the address alone */
 export function parseInvitees(text: string): { email: string; name?: string }[] | null {
 	const out: { email: string; name?: string }[] = [];
-	for (const raw of text.split(/[\n,;]+/)) {
+	for (const raw of text.match(/(?:"(?:\\.|[^"\\\n])*"|[^\n,;])+/g) ?? []) {
 		const line = raw.trim();
 		if (!line) continue;
 		const m = /^(.*?)<([^<>\s]+@[^<>\s]+)>$/.exec(line);
 		const email = (m?.[2] ?? line).trim().toLowerCase();
 		if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return null;
-		const name = (m?.[1] ?? '').trim().replace(/^"|"$/g, '');
+		const written = (m?.[1] ?? '').trim();
+		const quoted = /^"(.*)"$/.exec(written)?.[1];
+		const name = quoted?.replace(/\\(.)/g, '$1') ?? written.replace(/^"|"$/g, '');
 		out.push(name ? { email, name } : { email });
 	}
 	return out;

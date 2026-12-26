@@ -6,7 +6,15 @@
  * and how a meeting ends.
  */
 import { describe, expect, test } from 'vitest';
-import type { Joined, Me, Message, Participant, Public, State } from '../../../src/lib/api/meetings.ts';
+import type {
+	Joined,
+	Me,
+	Meeting,
+	Message,
+	Participant,
+	Public,
+	State
+} from '../../../src/lib/api/meetings.ts';
 import { ApiError } from '../../../src/lib/api/client.ts';
 import {
 	checkForm,
@@ -44,6 +52,21 @@ describe('the meetings page', () => {
 		]);
 		expect(parseInvitees('')).toEqual([]);
 		expect(parseInvitees('kai at example')).toBeNull();
+	});
+
+	test('reads the names it wrote into the form again, also with separators and quotes in them', () => {
+		const invitees = ['Lang, Kai', 'Sales; Berlin', 'Kai "K" Lang', 'a\\b, "c"', 'Kai Lang', ''].map(
+			(name, i) => ({
+				email: `kai${i}@example.org`,
+				name
+			})
+		);
+		const text = formValues({ rights: {}, invitees } as unknown as Meeting, 0, 'UTC').invitees;
+		expect(parseInvitees(text)?.map((i) => i.name ?? '')).toEqual(invitees.map((i) => i.name));
+		expect(parseInvitees('"Lang, Kai" <kai@example.org>, lea@example.org')).toEqual([
+			{ email: 'kai@example.org', name: 'Lang, Kai' },
+			{ email: 'lea@example.org' }
+		]);
 	});
 
 	test('refuses a scheduled meeting whose end is not after its start, and a passcode with letters', () => {
