@@ -138,7 +138,8 @@ JOBS = list(PLANNED) + list(FULL) + list(OWN)
 # request runs it for (None: whenever the job runs)
 PARTS = {
     "mobile": [("checks", "ubuntu-latest", None), ("android", "ubuntu-latest", ["@android"])],
-    "desktop-app": [("linux", "ubuntu-latest", None),
+    # Built where the release is built (desktop-release.yml)
+    "desktop-app": [("linux", "ubuntu-22.04", None),
                     ("windows", "windows-latest", ["@windows", "@helper"])],
 }
 # The native install: one system in a pull request, every one elsewhere
