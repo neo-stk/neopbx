@@ -528,3 +528,33 @@ func TestAReceiversAnswerIsKeptAsText(t *testing.T) {
 		}
 	})
 }
+
+// A database that does not answer for a moment does not end a delivery: it
+// is tried again. Only an event that is really gone fails it for good.
+func TestAnUnreadableEventIsTriedAgain(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		r := newRig(t, db)
+		rec := newReceiver(t, http.StatusInternalServerError, http.StatusOK)
+		w, _ := r.create("CRM", rec.URL, []string{TypeCallEnded}, 0)
+		r.s.Emit(ctx, TypeCallEnded, "", map[string]string{"id": "c1"})
+		r.step()
+		d := r.deliveries(w)[0]
+		exec := func(q string) {
+			t.Helper()
+			if _, err := db.Exec(ctx, q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exec(`ALTER TABLE webhook_events RENAME TO webhook_events_away`)
+		r.s.attempt(ctx, mustID(d.ID))
+		exec(`ALTER TABLE webhook_events_away RENAME TO webhook_events`)
+		if d = r.deliveries(w)[0]; d.Status != StatusPending || d.Attempts != 2 {
+			t.Fatalf("after a read that failed: %+v", d)
+		}
+		r.s.attempt(ctx, mustID(d.ID))
+		if d = r.deliveries(w)[0]; d.Status != StatusSucceeded {
+			t.Errorf("once the event can be read: %+v", d)
+		}
+	})
+}
