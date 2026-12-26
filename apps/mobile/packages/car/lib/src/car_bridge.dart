@@ -191,7 +191,9 @@ class PlatformCarBridge implements CarBridge {
   @override
   Future<void> donateContacts(List<CarVoiceContact> contacts) async {
     _check();
-    final blocked = _pushed?.blocked ?? (_state?.locked ?? false) || !(_state?.signedIn ?? true);
+    // The state decides: the model of a lock or an unlock may still be on its
+    // way to the car.
+    final blocked = (_state?.locked ?? false) || !(_state?.signedIn ?? true);
     final list = blocked ? const <CarVoiceContact>[] : contacts.take(CarLimits.maxVoiceContacts);
     await _hostApi.donateContacts(list.map(toWireVoiceContact).toList());
   }
