@@ -3835,6 +3835,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsRemove => 'Gỡ khỏi điện thoại này';
 
   @override
+  String get settingsRemoveEmergency => 'Đang có cuộc gọi khẩn cấp. Hãy gác máy trước.';
+
+  @override
   String get settingsRemoveText => 'Ứng dụng sẽ đăng xuất và quên hệ thống điện thoại này. Bạn có thể thêm lại sau.';
 
   @override

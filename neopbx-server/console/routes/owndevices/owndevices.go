@@ -284,6 +284,9 @@ type ownCall struct {
 	// MayBeCallback: the emergency service may be calling back, so people
 	// may hand the call to a colleague in do not disturb.
 	MayBeCallback bool `json:"may_be_callback"`
+	// OutlivesSession: the call goes on when the person's session ends (an
+	// emergency call, or the emergency service calling back their device).
+	OutlivesSession bool `json:"outlives_session,omitempty"`
 	// ShownNumber is the number an outside call the person placed shows,
 	// as the line it went out on sends it ("anonymous" for a hidden one),
 	// once a line took it (#402); "" otherwise.
@@ -382,7 +385,7 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 		c, ext := oc.Call, oc.ExtensionID
 		v := ownCall{ID: c.ID, State: string(c.State), Direction: string(c.Direction), DeviceID: oc.DeviceID,
 			DeviceName: names[oc.DeviceID], SIPCallID: oc.SIPCallID, RingingDeviceIDs: oc.RingingDeviceIDs, Remote: remoteOf(c, ext), Called: calledOf(c, ext), OnHold: c.Held,
-			Emergency: c.Emergency, HelpLine: c.HelpLine, MayBeCallback: c.CallBack, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt),
+			Emergency: c.Emergency, HelpLine: c.HelpLine, MayBeCallback: c.CallBack, OutlivesSession: oc.Kept, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt),
 			Kind: live.KindOf(c.Fax), Fax: live.CallFaxOf(c.Fax)}
 		if c.From.ExtensionID == ext {
 			v.ShownNumber = c.CallerIDPresented

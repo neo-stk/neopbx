@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Omdøb",
       "phone_system_rename_title": "Omdøb telefonsystem",
       "remove": "Fjern fra denne telefon",
+      "remove_emergency": "Et nødopkald er i gang. Læg på først.",
       "remove_text": "Appen logger ud og glemmer dette telefonsystem. Du kan tilføje det igen senere.",
       "remove_title": "Fjern {name}?",
       "ring_tone_system": "Telefonens standard",

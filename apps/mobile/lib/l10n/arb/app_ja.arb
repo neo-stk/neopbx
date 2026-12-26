@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "電話システムの名前を変更",
   "settingsPlayTone": "着信音を再生",
   "settingsRemove": "この電話から削除",
+  "settingsRemoveEmergency": "緊急通報の通話中です。先に通話を終了してください。",
   "settingsRemoveText": "アプリはサインアウトし、この電話システムを削除します。後でもう一度追加できます。",
   "settingsRemoveTitle": "{name} を削除しますか?",
   "settingsRingTone": "着信音",

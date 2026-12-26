@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Cambiar nombre",
       "phone_system_rename_title": "Cambiar nombre del sistema telefónico",
       "remove": "Quitar de este teléfono",
+      "remove_emergency": "Hay una llamada de emergencia en curso. Cuelga primero.",
       "remove_text": "La app cierra la sesión y olvida esta centralita. Puedes volver a añadirla más tarde.",
       "remove_title": "¿Quitar {name}?",
       "ring_tone_system": "Predeterminado del teléfono",

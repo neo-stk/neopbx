@@ -3,6 +3,7 @@ package authn
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/allowfrom"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
@@ -22,6 +23,9 @@ type SocketSession struct {
 	ip string
 	// cookie is the session's token, to look the session up again.
 	cookie string
+	// Ending is the only device the session still carries, after its person
+	// signed out during an emergency call of it; "" for any other session.
+	Ending string
 }
 
 // Why SessionOfSocket refuses a socket.
@@ -36,7 +40,9 @@ const (
 // SessionOfSocket returns the session of a socket upgrade: the session
 // cookie of an active session of an active account, from an address the
 // console's allow list takes. A session that signs in as someone else is
-// refused, and so is one that must enrol a second factor first. reason is
+// refused, and so is one that must enrol a second factor first. One whose
+// person signed out during an emergency call comes with the device it may
+// still open (Ending); only the phone socket asks here. reason is
 // one of the Socket* words when ok is false.
 func (s *Service) SessionOfSocket(r *http.Request) (ss SocketSession, reason string, ok bool) {
 	ctx := r.Context()
@@ -69,7 +75,7 @@ func (s *Service) SessionOfSocket(r *http.Request) (ss SocketSession, reason str
 		logging.Logf("authn", "ERROR: %v", err)
 		return SocketSession{}, SocketUnavailable, false
 	}
-	if state != session.Active {
+	if state != session.Active && state != session.Ending {
 		return SocketSession{}, SocketSignedOut, false
 	}
 	a, found, err := GetAccount(ctx, s.db, sess.AccountID)
@@ -86,7 +92,7 @@ func (s *Service) SessionOfSocket(r *http.Request) (ss SocketSession, reason str
 	if sess.MustEnrol && a.SecondFactor == "" {
 		return SocketSession{}, SocketMustEnrol, false
 	}
-	return SocketSession{AccountID: a.ID, SessionID: sess.ID, ip: ip, cookie: cookie}, "", true
+	return SocketSession{AccountID: a.ID, SessionID: sess.ID, ip: ip, cookie: cookie, Ending: sess.EndingDevice}, "", true
 }
 
 // SocketSessionActive reports whether the session behind a socket still
@@ -115,6 +121,14 @@ func (s *Service) SocketSessionActive(ctx context.Context, ss SocketSession) boo
 	if err != nil {
 		return true
 	}
+	if state == session.Ending && sess.ID == ss.SessionID {
+		// Signed out but for the emergency call, for which the socket stays
+		// by itself (sipws); it must not end for being idle meanwhile
+		if err := s.sessions.Touch(ctx, sess); err != nil {
+			logging.Logf("authn", "WARN: record activity: %v", err)
+		}
+		return false
+	}
 	if state != session.Active || sess.ID != ss.SessionID {
 		return false
 	}
@@ -132,4 +146,28 @@ func (s *Service) SocketSessionActive(ctx context.Context, ss SocketSession) boo
 		logging.Logf("authn", "WARN: record activity: %v", err)
 	}
 	return true
+}
+
+// EndingSession is a browser session whose person signed out during an
+// emergency call: Device is on that call, At when they signed out.
+type EndingSession struct {
+	SocketSession
+	Device string
+	At     time.Time
+}
+
+// EndingSessions lists the sessions that wait for the end of an emergency
+// call.
+func (s *Service) EndingSessions(ctx context.Context) ([]EndingSession, error) {
+	list, err := s.sessions.ListEnding(ctx)
+	out := make([]EndingSession, 0, len(list))
+	for _, x := range list {
+		out = append(out, EndingSession{SocketSession: SocketSession{AccountID: x.AccountID, SessionID: x.ID}, Device: x.EndingDevice, At: x.EndingAt})
+	}
+	return out, err
+}
+
+// EndSession ends a session of EndingSessions.
+func (s *Service) EndSession(ctx context.Context, id int64) error {
+	return s.sessions.EndEnding(ctx, id)
 }

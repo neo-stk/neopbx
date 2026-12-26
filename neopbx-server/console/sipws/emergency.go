@@ -2,7 +2,9 @@ package sipws
 
 import (
 	"context"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -56,27 +58,36 @@ type keptDevice struct {
 // call. An engine that cannot be asked counts as one: the next check asks
 // again.
 func (p *Proxy) staysForEmergency(ctx context.Context, deviceID string) (engine.EmergencyDevice, bool) {
+	d, ok, _ := p.askEngine(ctx, deviceID)
+	return d, ok
+}
+
+// askEngine is staysForEmergency that also says whether the engine answered.
+func (p *Proxy) askEngine(ctx context.Context, deviceID string) (d engine.EmergencyDevice, stays, answered bool) {
 	p.mu.Lock()
 	calls := p.deviceCalls
 	p.mu.Unlock()
 	if calls == nil {
-		return engine.EmergencyDevice{}, false
+		return engine.EmergencyDevice{}, false, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, askEngineTimeout)
 	defer cancel()
 	devices, err := calls.EmergencyDevices(ctx)
 	if err != nil {
 		logging.Logf("sipws", "WARN: device %s: the call engine could not say whether it is on an emergency call, so its socket stays open for now: %v", deviceID, err)
-		return engine.EmergencyDevice{OnCall: true}, true
+		return engine.EmergencyDevice{OnCall: true}, true, false
 	}
-	d, ok := devices[deviceID]
-	return d, ok
+	d, stays = devices[deviceID]
+	return d, stays, true
 }
 
 // keep reports whether a socket that is about to be closed for good stays
 // for an emergency call.
 func (p *Proxy) keep(ctx context.Context, dev Device, l *link, why int32) bool {
-	d, ok := p.staysForEmergency(ctx, dev.ID)
+	d, ok, answered := p.askEngine(ctx, dev.ID)
+	if answered && d.OnCall {
+		l.hadCall.Store(true)
+	}
 	if !ok && len(l.sip.openINVITEs()) > 0 {
 		// A call the client just placed may not be with the engine yet
 		now := p.now()
@@ -84,12 +95,18 @@ func (p *Proxy) keep(ctx context.Context, dev Device, l *link, why int32) bool {
 			return true
 		}
 	}
+	if l.kept.Load() == keptSignedOut && why == keptSignedOut && !d.OnCall && !l.hadCall.Load() && p.now().Sub(p.started) < endingStart {
+		// The page of an emergency call came back after a start of the server,
+		// before the engine took the call over (mayReturn)
+		return true
+	}
 	if !ok || why == keptSignedOut && !d.OnCall {
 		p.mu.Lock()
 		delete(p.kept, dev.ID)
 		p.mu.Unlock()
 		return false
 	}
+	l.keepDialogs(d)
 	if l.kept.Swap(why) == keptNot {
 		logging.Logf("sipws", "device %s: its socket stays open for an emergency call (#%d)", dev.ID, l.n)
 	}
@@ -105,12 +122,35 @@ func (p *Proxy) keep(ctx context.Context, dev Device, l *link, why int32) bool {
 	}
 	p.kept[dev.ID] = keptDevice{dev: dev, owner: l.owner, at: now}
 	p.mu.Unlock()
-	if !d.OnCall && l.callsEnded.CompareAndSwap(false, true) {
-		// Kept for the call back alone: its other calls end as they would
-		// have with the socket
-		p.hangUp(dev.ID, l)
+	if !d.OnCall || why == keptSignedOut {
+		// Kept for the call back alone, or the session ended (#2598): its
+		// other calls end as they would have with the socket. Each check asks
+		// again, for a call that rang and was answered since. The engine
+		// leaves alone what the socket is kept for
+		p.endOthers(dev.ID, l)
 	}
 	return true
+}
+
+// endOthers ends the calls of a kept device but those it is kept for. Its
+// client is still there, so the emergency service calling back stays too; a
+// closed tab ends that one (hangUp).
+func (p *Proxy) endOthers(deviceID string, l *link) {
+	p.mu.Lock()
+	calls := p.deviceCalls
+	p.mu.Unlock()
+	if calls == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), endCallsTimeout)
+	defer cancel()
+	n, err := calls.EndOtherCalls(ctx, deviceID, l.sip.openINVITEs())
+	if err != nil {
+		logging.Logf("sipws", "WARN: device %s: the calls beside the emergency call could not be hung up; the next check tries again (#%d): %v", deviceID, l.n, err)
+	}
+	if n > 0 {
+		logging.Logf("sipws", "device %s: hung up %d of its calls; its socket stays for the emergency call (#%d)", deviceID, n, l.n)
+	}
 }
 
 // keptFor is the device a reconnect of the same session may still open its
@@ -184,43 +224,89 @@ func OwnerOf(pr *authn.Principal) string {
 type keptState struct {
 	// kept is why the socket stays open though it would have closed
 	kept atomic.Int32
-	// callsEnded: the device's other calls were ended
-	callsEnded atomic.Bool
 	// inviteWait is until when a call just placed is waited for, in
 	// nanoseconds; 0 before the first
 	inviteWait atomic.Int64
+	// hadCall: the engine said during this socket that its device is on the
+	// call it is kept for
+	hadCall atomic.Bool
+
+	dialogs sync.Mutex
+	// calls are the SIP Call-IDs of the calls the socket is kept for, and
+	// callsKnown says that they are all of them. While the socket waits for
+	// a call back they are not: its device may have answered one since the
+	// last check
+	calls      []string
+	callsKnown bool
+	// placed are the Call-IDs of the calls a removed device placed since,
+	// which the engine lets go to an emergency number alone
+	placed []string
+}
+
+// keepDialogs notes the calls the socket is kept for.
+func (s *keptState) keepDialogs(d engine.EmergencyDevice) {
+	s.dialogs.Lock()
+	defer s.dialogs.Unlock()
+	s.calls, s.callsKnown = d.SIPCalls, len(d.SIPCalls) > 0
+}
+
+// mayRenew reports whether an INVITE inside a dialog belongs to a call the
+// socket is kept for. While those are not known it counts as one.
+func (s *keptState) mayRenew(callID string) bool {
+	s.dialogs.Lock()
+	defer s.dialogs.Unlock()
+	return !s.callsKnown || slices.Contains(s.calls, callID) || slices.Contains(s.placed, callID)
 }
 
 // refusesWhileKept reports whether a kept socket does not carry a request of
 // its client: everything that starts something new except its registration,
-// and for a removed device the calls, which the engine decides about.
-func refusesWhileKept(kept int32, msg []byte) bool {
+// and for a removed device the calls, which the engine decides about; what
+// hands a call on; and what renews another call than those it is kept for.
+func (s *keptState) refusesWhileKept(msg []byte) bool {
+	kept := s.kept.Load()
 	if kept == keptNot {
 		return false
 	}
 	head, _, _ := strings.Cut(string(msg), "\r\n\r\n")
 	lines := strings.Split(head, "\r\n")
 	method, _, _ := strings.Cut(lines[0], " ")
+	inDialog := hasTag(headerOf(lines[1:], "to", "t"))
 	switch method {
 	case "INVITE":
-		if kept == keptRemoved {
-			return false
+		callID := strings.TrimSpace(headerOf(lines[1:], "call-id", "i"))
+		if inDialog {
+			return !s.mayRenew(callID)
 		}
-	case "SUBSCRIBE":
-		// Nor does it go on with a subscription it had
+		if kept != keptRemoved {
+			return true
+		}
+		s.dialogs.Lock()
+		if !slices.Contains(s.placed, callID) {
+			s.placed = append(s.placed, callID)
+		}
+		s.dialogs.Unlock()
+		return false
+	case "SUBSCRIBE", "REFER":
+		// Nor does it go on with a subscription it had, or hand a call on
 		return true
-	case "MESSAGE", "OPTIONS", "REFER", "NOTIFY", "INFO", "UPDATE":
+	case "MESSAGE", "OPTIONS", "NOTIFY", "INFO", "UPDATE":
+		return !inDialog
 	default:
 		// Answers, keep-alives, ACK, BYE, CANCEL, PRACK and REGISTER
 		return false
 	}
-	for _, line := range lines[1:] {
-		name, value, _ := strings.Cut(line, ":")
-		if n := strings.ToLower(strings.TrimSpace(name)); n == "to" || n == "t" {
-			return !hasTag(value)
+}
+
+// headerOf is the value of a header by its name or its short form, "" for
+// none.
+func headerOf(lines []string, name, short string) string {
+	for _, line := range lines {
+		n, value, _ := strings.Cut(line, ":")
+		if n = strings.ToLower(strings.TrimSpace(n)); n == name || n == short {
+			return value
 		}
 	}
-	return true
+	return ""
 }
 
 // hiddenWhileKept reports whether a kept socket keeps a message of Asterisk

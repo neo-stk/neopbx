@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Перейменувати телефонну систему",
   "settingsPlayTone": "Відтворити мелодію дзвінка",
   "settingsRemove": "Видалити з цього телефона",
+  "settingsRemoveEmergency": "Триває екстрений виклик. Спочатку завершіть його.",
   "settingsRemoveText": "Застосунок вийде й забуде цю телефонну систему. Ти зможеш додати її знову пізніше.",
   "settingsRemoveTitle": "Видалити {name}?",
   "settingsRingTone": "Мелодія дзвінка",

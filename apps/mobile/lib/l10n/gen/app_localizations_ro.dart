@@ -3850,6 +3850,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get settingsRemove => 'Elimină de pe acest telefon';
 
   @override
+  String get settingsRemoveEmergency => 'Un apel de urgență este în curs. Închide mai întâi.';
+
+  @override
   String get settingsRemoveText =>
       'Aplicația se deconectează și uită această centrală. O poți adăuga din nou mai târziu.';
 

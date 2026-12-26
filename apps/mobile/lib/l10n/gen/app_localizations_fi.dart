@@ -3843,6 +3843,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get settingsRemove => 'Poista tästä puhelimesta';
 
   @override
+  String get settingsRemoveEmergency => 'Hätäpuhelu on käynnissä. Lopeta puhelu ensin.';
+
+  @override
   String get settingsRemoveText =>
       'Sovellus kirjautuu ulos ja unohtaa tämän puhelinjärjestelmän. Voit lisätä sen myöhemmin uudelleen.';
 

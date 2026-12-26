@@ -1137,7 +1137,26 @@ class _SystemRow extends ConsumerWidget {
     }
   }
 
+  /// Without the phone system the app has no screen for its call: during an
+  /// emergency call it stays (#2598).
+  Future<bool> _staysForEmergency(BuildContext context, WidgetRef ref) async {
+    if (!ref.read(emergencyUpProvider)(system.id)) return false;
+    await showNeoSheet<void>(
+      context: context,
+      builder: (context, bottom) => NeoSheet(
+        title: system.name,
+        bottom: bottom,
+        body: Text(context.l10n.settingsRemoveEmergency, style: NeoText.body.copyWith(color: context.neo.ink)),
+        actions: [
+          NeoButton(label: context.l10n.close, height: bottom ? 48 : 44, onPressed: () => Navigator.of(context).pop()),
+        ],
+      ),
+    );
+    return true;
+  }
+
   Future<void> _confirmRemove(BuildContext context, WidgetRef ref) async {
+    if (await _staysForEmergency(context, ref) || !context.mounted) return;
     final l10n = context.l10n;
     final yes = await showNeoSheet<bool>(
       context: context,
@@ -1156,7 +1175,9 @@ class _SystemRow extends ConsumerWidget {
         ],
       ),
     );
-    if (yes ?? false) await ref.read(phoneSystemsProvider.notifier).remove(system.id);
+    // One may have started while the question was open
+    if (!(yes ?? false) || !context.mounted || await _staysForEmergency(context, ref)) return;
+    await ref.read(phoneSystemsProvider.notifier).remove(system.id);
   }
 }
 

@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Átnevezés",
       "phone_system_rename_title": "Telefonrendszer átnevezése",
       "remove": "Eltávolítás erről a telefonról",
+      "remove_emergency": "Segélyhívás van folyamatban. Előbb bontsd a hívást.",
       "remove_text": "Az alkalmazás kijelentkezik, és elfelejti ezt a telefonrendszert. Később újra hozzáadhatod.",
       "remove_title": "Eltávolítod: {name}?",
       "ring_tone_system": "A telefon alapértelmezése",

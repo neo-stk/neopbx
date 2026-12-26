@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "إعادة تسمية نظام الهاتف",
   "settingsPlayTone": "تشغيل نغمة الرنين",
   "settingsRemove": "إزالة من هذا الهاتف",
+  "settingsRemoveEmergency": "هناك مكالمة طوارئ جارية. أنهِ المكالمة أولاً.",
   "settingsRemoveText": "يسجّل التطبيق الخروج وينسى نظام الهاتف هذا. يمكنك إضافته مرة أخرى لاحقًا.",
   "settingsRemoveTitle": "إزالة {name}؟",
   "settingsRingTone": "نغمة الرنين",

@@ -3827,6 +3827,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsRemove => 'Remove from this phone';
 
   @override
+  String get settingsRemoveEmergency => 'An emergency call is up. Hang up first.';
+
+  @override
   String get settingsRemoveText => 'The app signs out and forgets this phone system. You can add it again later.';
 
   @override

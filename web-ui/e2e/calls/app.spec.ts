@@ -393,6 +393,87 @@ test('an emergency call goes out with the microphone blocked and the call screen
 	await expectCallState(page, id, 'ended');
 });
 
+// #2598: the person signs out during an emergency call. The session ends at
+// once, the call goes on alone on the page, and its hang-up still arrives.
+test('an emergency call outlives the sign-out: only the call with Mute and Hang up is left, then the sign-in', async ({
+	page
+}) => {
+	await openApp(page);
+	const operator = phone('operator');
+	const operatorTone = await operator.tone();
+	const pad = page.getByRole('group', { name: 'Keys' });
+	for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.locator('.np-call-button').click();
+	const id = await newestCallId(page);
+	const incoming = await operator.waitCall();
+	await incoming.do('answer');
+	await expectCallState(page, id, 'active');
+
+	await page.getByRole('button', { name: 'More' }).click();
+	await page.getByRole('menuitem', { name: 'Sign out' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+	const only = page.getByTestId('emergency-only');
+	await expect(only).toBeVisible();
+	await expect(page.getByRole('button')).toHaveCount(2);
+	await expect(page.getByRole('link')).toHaveCount(0);
+	const signedIn = () => page.evaluate(async () => (await fetch('/api/auth/verify')).status);
+	// Signed out on the server at once, in this tab and in every other
+	expect(await signedIn()).toBe(401);
+	const second = await page.context().newPage();
+	await second.goto('/phone');
+	await expect(second).toHaveURL(/\/login/);
+	await second.close();
+	// The connection drops, as from Wi-Fi to mobile data: the call comes back
+	expect(await cutSockets(2)).toBe(1);
+	await expectCallState(page, id, 'recovering');
+	await expectCallState(page, id, 'active');
+	await browserHearsOnly(page, id, operatorTone);
+	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	await expectNoAxeViolations(page);
+	await shot(page, 'emergency-session-over');
+
+	const mute = page.getByRole('button', { name: 'Mute' });
+	await mute.click();
+	await incoming.do('hears-silence');
+	await mute.click();
+	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	await page.getByRole('button', { name: 'Hang up' }).click();
+	await incoming.do('wait-ended');
+	await expect(page).toHaveURL(/\/login/, { timeout: 20_000 });
+	expect(await signedIn()).toBe(401);
+});
+
+test('an emergency call outlives a session that ends elsewhere, and its hang-up still arrives (#2598)', async ({
+	page
+}) => {
+	await openApp(page);
+	const operator = phone('operator');
+	const operatorTone = await operator.tone();
+	const pad = page.getByRole('group', { name: 'Keys' });
+	for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.locator('.np-call-button').click();
+	const id = await newestCallId(page);
+	const incoming = await operator.waitCall();
+	await incoming.do('answer');
+	await expectCallState(page, id, 'active');
+	await signOut(page);
+	await page.evaluate(() =>
+		new BroadcastChannel('neopbx-console-session').postMessage({
+			type: 'expired',
+			code: 'session_signed_out'
+		})
+	);
+	await expect(page.getByTestId('emergency-only')).toBeVisible();
+	// Longer than several checks of the socket
+	await page.waitForTimeout(3000);
+	await expectCallState(page, id, 'active');
+	await browserHearsOnly(page, id, operatorTone);
+	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	await page.getByRole('button', { name: 'Hang up' }).click();
+	await incoming.do('wait-ended');
+	await expect(page).toHaveURL(/\/login/, { timeout: 20_000 });
+});
+
 // #1904: no call leaves without the connection. An emergency number on the
 // dial pad while the web caller reconnects says to use another phone at
 // once, and the dial pad says when calls go out again.

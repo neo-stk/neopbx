@@ -1137,6 +1137,7 @@
   "settingsPhoneSystemRenameTitle": "Zmień nazwę centrali",
   "settingsPlayTone": "Odtwórz dzwonek",
   "settingsRemove": "Usuń z tego telefonu",
+  "settingsRemoveEmergency": "Trwa połączenie alarmowe. Najpierw się rozłącz.",
   "settingsRemoveText": "Aplikacja wyloguje się i zapomni tę centralę. Możesz ją później dodać ponownie.",
   "settingsRemoveTitle": "Usunąć {name}?",
   "settingsRingTone": "Dzwonek",

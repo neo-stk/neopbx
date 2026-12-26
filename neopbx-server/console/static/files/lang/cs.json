@@ -7970,6 +7970,7 @@
       "phone_system_rename": "Přejmenovat",
       "phone_system_rename_title": "Přejmenovat telefonní ústřednu",
       "remove": "Odebrat z tohoto telefonu",
+      "remove_emergency": "Probíhá tísňové volání. Nejprve zavěste.",
       "remove_text": "Aplikace se odhlásí a zapomene tuto ústřednu. Později ji můžeš přidat znovu.",
       "remove_title": "Odebrat {name}?",
       "ring_tone_system": "Výchozí v telefonu",

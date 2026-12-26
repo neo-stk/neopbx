@@ -191,36 +191,6 @@ class _FakeMediaEngine implements ce.MediaEngine {
   }
 }
 
-/// A keyring that takes [delay] for each call while [slow]: a sign-out on a real machine is not done
-/// within the call's last microtasks.
-class _SlowKeyring implements SecretStore {
-  _SlowKeyring(this.inner);
-
-  final SecretStore inner;
-  bool slow = false;
-  Duration delay = const Duration(milliseconds: 100);
-
-  Future<void> _wait() => slow ? Future<void>.delayed(delay) : Future<void>.value();
-
-  @override
-  Future<String?> read(String key) async {
-    await _wait();
-    return inner.read(key);
-  }
-
-  @override
-  Future<void> write(String key, String value) async {
-    await _wait();
-    return inner.write(key, value);
-  }
-
-  @override
-  Future<void> delete(String key) async {
-    await _wait();
-    return inner.delete(key);
-  }
-}
-
 class _FakeSipSession implements ce.SipCallSession {
   _FakeSipSession({
     required this.id,
@@ -1372,15 +1342,11 @@ void main() {
       ('that is heard', '203', 0),
       ('on hold', '203', 120),
       ('without counted packets', '203', 120),
-      // Never counted as stuck, also without a sound
-      ('to an emergency number', '112', 0),
       ('that never stops ringing', '203', 15),
     ]) {
       test('a call $what holds a sign-out back ${looks == 0 ? 'until it ends' : 'for $looks quiet minutes'}', () async {
         statisticsEvery = const Duration(milliseconds: 1);
         callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
-        // A device without a dialer places it through the phone system
-        if (number == '112') dialer.canDialResult = false;
         await sync([_system('fernhill')]);
         await service.call(number);
         await _pumpMicrotasks();
@@ -1410,7 +1376,7 @@ void main() {
         // The first look only sees where the call is
         service.lookForStuckCalls();
         for (var i = 1; i < (looks == 0 ? 130 : looks); i++) {
-          if (looks == 0 && number != '112') {
+          if (looks == 0) {
             packets += 50;
             await heard();
           }
@@ -1423,6 +1389,96 @@ void main() {
         }
       });
     }
+
+    test(
+      'a sign-out during an emergency call goes at once, and that call alone goes on until the hang-up (#2598)',
+      () async {
+        callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+        dialer.canDialResult = false;
+        await sync([_system('fernhill')]);
+        final ua = uas['fernhill']!;
+        await service.call('203');
+        await _pumpMicrotasks();
+        final other = ua.sessions.last;
+        await other.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        expect(service.systemsInCall, {'fernhill'});
+        await service.call('112');
+        await _pumpMicrotasks();
+        final emergency = ua.sessions.last;
+        await emergency.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        final ringing = ua.simulateIncoming(number: '201', displayName: 'Anna Weber');
+        await _pumpMicrotasks();
+        expect(service.systemsInCall, isEmpty, reason: 'an emergency call holds no sign-out back');
+
+        await sync([_system('fernhill', signedIn: false)]);
+        expect(emergency.hungUp, isFalse);
+        expect(service.emergencyUpOn('fernhill'), isTrue);
+        expect(ua.stopped, isFalse);
+        expect(other.hungUp, isTrue);
+        expect(ringing.lastRejectStatus, 480, reason: 'it goes on ringing on the other devices');
+        final view = service.current!;
+        expect(view.phase, CallPhase.active);
+        expect(view.party.number, '112');
+        expect(view.signInAfterCall, isTrue);
+        expect((view.transferAllowed, view.moveAllowed, view.recordAllowed), (false, false, false));
+
+        // Nothing new on its phone, in or out
+        final late = ua.simulateIncoming(number: '202', displayName: 'Ben Karsten');
+        await _pumpMicrotasks();
+        expect(late.lastRejectStatus, 480);
+        final dialled = ua.sessions.length;
+        await service.call('204');
+        await service.call('110');
+        expect(ua.sessions, hasLength(dialled));
+        expect(service.current?.party.number, '112');
+
+        // Signed in again meanwhile: the new session's phone starts after the call
+        await sync([_system('fernhill')]);
+        expect(uas['fernhill'], same(ua));
+        service.hangUp();
+        await _pumpMicrotasks();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(emergency.hungUp, isTrue);
+        expect(ua.stopped, isTrue);
+        expect(service.current, isNull);
+        expect(service.emergencyUpOn('fernhill'), isFalse);
+        expect(uas['fernhill'], isNot(same(ua)));
+      },
+    );
+
+    test(
+      'a sign-out that waits for a call goes on waiting when an emergency call joins it, and leaves that one (#2598)',
+      () async {
+        callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+        dialer.canDialResult = false;
+        await sync([_system('fernhill')]);
+        final ua = uas['fernhill']!;
+        await service.call('203');
+        await _pumpMicrotasks();
+        final other = ua.sessions.last;
+        await other.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        signingOut.add('fernhill');
+        await service.call('112');
+        await _pumpMicrotasks();
+        final emergency = ua.sessions.last;
+        await emergency.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        expect(service.systemsInCall, {'fernhill'});
+        expect(other.hungUp, isFalse);
+
+        other.simulateRemoteEnd();
+        await _pumpMicrotasks();
+        expect(service.systemsInCall, isEmpty);
+        expect(emergency.hungUp, isFalse);
+        expect(ua.stopped, isFalse);
+        service.hangUp();
+        await _pumpMicrotasks();
+        expect(ua.stopped, isTrue);
+      },
+    );
 
     test("the call system's notification gets the colleague's picture after the call rings (#1101)", () async {
       callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
@@ -3630,6 +3686,55 @@ void main() {
       expect(said.where((n) => n.kind == CallNoticeKind.doorNotOpened).single.detail, 'No code is set for this door.');
       await sub.cancel();
     });
+
+    for (final kept in [true, false]) {
+      test(
+        kept
+            ? 'a call back of the emergency service goes on past the end of the session, alone, until the hang-up (#3183)'
+            : 'an answered call the server does not keep ends with the session (#3183)',
+        () async {
+          callers['fernhill'] = _FakeApiCaller()
+            ..deviceId = 'dev-app-1'
+            ..ownCalls = [
+              {
+                ...ownCall(id: 'srv-back-9', number: '+4930112'),
+                'direction': 'inbound',
+                'may_be_callback': true,
+                if (kept) 'outlives_session': true,
+              },
+            ];
+          dialer.canDialResult = false;
+          await sync([_system('fernhill')]);
+          final ua = uas['fernhill']!;
+          final back = ua.simulateIncoming(number: '+4930112', serverCallId: 'srv-back-9');
+          await _pumpMicrotasks();
+          service.answer();
+          await _pumpMicrotasks();
+          service.handleLiveMessage('fernhill', LiveMessage('call.answered', now, const {'type': 'call.answered'}));
+          await _pumpMicrotasks();
+          expect(service.current?.phase, CallPhase.active);
+          expect(service.emergencyUpOn('fernhill'), kept);
+          expect(service.systemsInCall, kept ? isEmpty : {'fernhill'});
+          final ringing = ua.simulateIncoming(number: '201', displayName: 'Anna Weber', serverCallId: 'srv-10');
+          await _pumpMicrotasks();
+
+          await sync([_system('fernhill', signedIn: false)]);
+          await _pumpMicrotasks();
+          expect(ua.stopped, !kept);
+          if (!kept) return;
+          expect(back.hungUp, isFalse);
+          expect(ringing.lastRejectStatus, 480);
+          expect(service.current?.signInAfterCall, isTrue);
+
+          service.hangUp();
+          await _pumpMicrotasks();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          expect(back.hungUp, isTrue);
+          expect(ua.stopped, isTrue);
+          expect(service.emergencyUpOn('fernhill'), isFalse);
+        },
+      );
+    }
 
     test('a colleague in do not disturb is added to a possible call-back by the phone system (#2690)', () async {
       final api = _FakeApiCaller()
@@ -6051,133 +6156,143 @@ void main() {
       });
     }
 
-    test('an emergency call on a computer outlives a renewal the server refused: the sign-out waits for its hang-up, and no call comes before it (#1189, #1834)', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final server = _RealDpopSipServer();
-      await server.start();
-      addTearDown(server.close);
+    for (final own in [false, true]) {
+      test(
+        own
+            ? 'a sign-out during an emergency call on a computer leaves its phone the session until the hang-up (#2598)'
+            : 'an emergency call on a computer outlives a renewal the server refused: the session ends at once and the call goes on until the hang-up (#1189, #2598)',
+        () async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          final server = _RealDpopSipServer();
+          await server.start();
+          addTearDown(server.close);
 
-      final sys = PhoneSystem(
-        id: 'fernhill',
-        address: server.address,
-        name: 'Fernhill IT',
-        username: 'e2e_owner',
-        extension: '200',
-        signedIn: true,
-        installKeyId: 'key-fernhill',
-      );
-      final (prefs, secrets) = storesWith([sys]);
-      await secrets.write(
-        sys.sessionKey,
-        AppSessionCredentials(
-          sessionId: 'sess-app-1',
-          keyId: 'key-fernhill',
-          accessToken: server.currentAccessToken,
-          refreshToken: server.currentRefreshToken,
-          accessExpiresAt: DateTime.now().toUtc().add(const Duration(minutes: 10)),
-          refreshExpiresAt: DateTime.now().toUtc().add(const Duration(days: 90)),
-        ).encode(),
-      );
-      // Its writes can be held back: the sign-out after the call then takes a while (#1834)
-      final keyring = _SlowKeyring(secrets);
-      final keys = MemoryInstallKeyStore();
-      await keys.ensureKey('key-fernhill');
-      final telecom = tc.FakeTelecom();
-      final uas = <_FakeSipUa>[];
-      final container = ProviderContainer(
-        retry: (_, _) => null,
-        overrides: [
-          appConfigProvider.overrideWithValue(const AppConfig(allowPlainHttp: true)),
-          preferencesProvider.overrideWithValue(prefs),
-          secretStoreProvider.overrideWithValue(keyring),
-          installKeyStoreProvider.overrideWithValue(keys),
-          sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
-          connectionFactoryProvider.overrideWithValue(HttpConnectionFactory(client: HttpClient.new)),
-          spentTokenNotesProvider.overrideWithValue(MemorySpentTokenNotes()),
-          telecomProvider.overrideWithValue(telecom),
-          appPermissionsProvider.overrideWithValue(FakeAppPermissions()),
-          phoneDialerProvider.overrideWithValue(FakePhoneDialer(countryIsoValue: 'DE')),
-          connectivityMonitorProvider.overrideWithValue(const ce.StaticConnectivityMonitor()),
-          callTonePlayerProvider.overrideWithValue(FakeCallTonePlayer()),
-          callAudioServiceProvider.overrideWithValue(FakeCallAudioService()),
-          callEngineBuilderProvider.overrideWithValue(
-            (_, config) => ce.CallEngine(
-              ce.CallEngineConfig(
-                socketBase: config.socketBase,
-                credentialProvider: config.credentialProvider,
-                iceServerProvider: config.iceServerProvider,
-                connectivityMonitor: config.connectivityMonitor,
-                audioRouteController: config.audioRouteController,
-                noiseSuppressionController: config.noiseSuppressionController,
-                mergeDelegate: config.mergeDelegate,
-                mediaEngine: _FakeMediaEngine(),
-                userAgentFactory: (uaCfg) {
-                  final ua = _FakeSipUa(uaCfg);
-                  uas.add(ua);
-                  return ua;
-                },
-                clock: config.clock,
-                statisticsInterval: const Duration(hours: 1),
+          final sys = PhoneSystem(
+            id: 'fernhill',
+            address: server.address,
+            name: 'Fernhill IT',
+            username: 'e2e_owner',
+            extension: '200',
+            signedIn: true,
+            installKeyId: 'key-fernhill',
+          );
+          final (prefs, secrets) = storesWith([sys]);
+          await secrets.write(
+            sys.sessionKey,
+            AppSessionCredentials(
+              sessionId: 'sess-app-1',
+              keyId: 'key-fernhill',
+              accessToken: server.currentAccessToken,
+              refreshToken: server.currentRefreshToken,
+              accessExpiresAt: DateTime.now().toUtc().add(const Duration(minutes: 10)),
+              refreshExpiresAt: DateTime.now().toUtc().add(const Duration(days: 90)),
+            ).encode(),
+          );
+          final keys = MemoryInstallKeyStore();
+          await keys.ensureKey('key-fernhill');
+          final telecom = tc.FakeTelecom();
+          final uas = <_FakeSipUa>[];
+          final container = ProviderContainer(
+            retry: (_, _) => null,
+            overrides: [
+              appConfigProvider.overrideWithValue(const AppConfig(allowPlainHttp: true)),
+              preferencesProvider.overrideWithValue(prefs),
+              secretStoreProvider.overrideWithValue(secrets),
+              installKeyStoreProvider.overrideWithValue(keys),
+              sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+              connectionFactoryProvider.overrideWithValue(HttpConnectionFactory(client: HttpClient.new)),
+              spentTokenNotesProvider.overrideWithValue(MemorySpentTokenNotes()),
+              telecomProvider.overrideWithValue(telecom),
+              appPermissionsProvider.overrideWithValue(FakeAppPermissions()),
+              phoneDialerProvider.overrideWithValue(FakePhoneDialer(countryIsoValue: 'DE')),
+              connectivityMonitorProvider.overrideWithValue(const ce.StaticConnectivityMonitor()),
+              callTonePlayerProvider.overrideWithValue(FakeCallTonePlayer()),
+              callAudioServiceProvider.overrideWithValue(FakeCallAudioService()),
+              callEngineBuilderProvider.overrideWithValue(
+                (_, config) => ce.CallEngine(
+                  ce.CallEngineConfig(
+                    socketBase: config.socketBase,
+                    credentialProvider: config.credentialProvider,
+                    iceServerProvider: config.iceServerProvider,
+                    connectivityMonitor: config.connectivityMonitor,
+                    audioRouteController: config.audioRouteController,
+                    noiseSuppressionController: config.noiseSuppressionController,
+                    mergeDelegate: config.mergeDelegate,
+                    mediaEngine: _FakeMediaEngine(),
+                    userAgentFactory: (uaCfg) {
+                      final ua = _FakeSipUa(uaCfg);
+                      uas.add(ua);
+                      return ua;
+                    },
+                    clock: config.clock,
+                    statisticsInterval: const Duration(hours: 1),
+                  ),
+                ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+          addTearDown(() async {
+            container.dispose();
+            await telecom.dispose();
+          });
+
+          await container.read(phoneSystemsProvider.future);
+          final service = container.read(mobileCallServiceProvider);
+          await server.waitUntil(() => service.registrationStateOf('fernhill') == ce.RegistrationState.registered);
+
+          // The emergency call goes through the phone system on a computer.
+          await service.call('112');
+          await server.waitUntil(() => uas.isNotEmpty && uas.last.sessions.isNotEmpty);
+          expect(uas.last.dialedTargets.single, contains('112'));
+          await uas.last.sessions.single.simulateRemoteAnswer();
+          await server.waitUntil(() => service.current?.phase == CallPhase.active);
+
+          if (own) {
+            final conn = (await container.read(connectionProvider('fernhill').future))!;
+            await container.read(phoneSystemsProvider.notifier).signOut('fernhill');
+            bool signedIn() => container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn;
+            expect(signedIn(), isFalse);
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            expect(service.current?.phase, CallPhase.active);
+            // From Wi-Fi to mobile data: the phone gets a socket again, on this session
+            final again = await conn.openSipSocket(deviceId: 'dev-dpop-1');
+            await again.close();
+            service.hangUp();
+            await server.waitUntil(() => uas.last.stopped && container.read(pendingSignOutsProvider).isEmpty);
+            expect(uas.last.sessions.single.hungUp, isTrue);
+            expect(signedIn(), isFalse);
+            return;
+          }
+
+          // The server ends the session: this device stored none of its
+          // renewed pairs (#1832).
+          server.refreshFailure = (401, 'session_not_kept', 'Sign in again.');
+          final conn = (await container.read(connectionProvider('fernhill').future))!;
+          await expectLater((conn.caller as AppApiCaller).sessionManager.refresh(), throwsA(isA<ApiException>()));
+          expect(server.refreshCalls, 1);
+          await server.waitUntil(() => !container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn);
+          expect(
+            container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedOutReason,
+            AppSignOutReason.renewalNotSaved,
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+
+          // The call is up, on the same engine, and the screen says what comes after it
+          expect(service.current?.phase, CallPhase.active);
+          expect(service.current?.signInAfterCall, isTrue);
+          expect(uas.last.sessions.single.hungUp, isFalse);
+          expect(uas.last.stopped, isFalse);
+          expect(telecom.activeCalls, hasLength(1), reason: 'the system\'s call is not ended');
+
+          // Hung up: its phone goes in the same step
+          service.hangUp();
+          await server.waitUntil(() => uas.last.stopped);
+          expect(uas.last.sessions.single.hungUp, isTrue);
+          expect(service.current, isNull);
+        },
       );
-      addTearDown(() async {
-        container.dispose();
-        await telecom.dispose();
-      });
-
-      await container.read(phoneSystemsProvider.future);
-      final service = container.read(mobileCallServiceProvider);
-      await server.waitUntil(() => service.registrationStateOf('fernhill') == ce.RegistrationState.registered);
-
-      // The emergency call goes through the phone system on a computer.
-      await service.call('112');
-      await server.waitUntil(() => uas.isNotEmpty && uas.last.sessions.isNotEmpty);
-      expect(uas.last.dialedTargets.single, contains('112'));
-      await uas.last.sessions.single.simulateRemoteAnswer();
-      await server.waitUntil(() => service.current?.phase == CallPhase.active);
-
-      // The server ends the session: this device stored none of its
-      // renewed pairs (#1832).
-      server.refreshFailure = (401, 'session_not_kept', 'Sign in again.');
-      final conn = (await container.read(connectionProvider('fernhill').future))!;
-      await expectLater((conn.caller as AppApiCaller).sessionManager.refresh(), throwsA(isA<ApiException>()));
-      expect(server.refreshCalls, 1);
-      await server.waitUntil(
-        () => container.read(systemReachabilityProvider)['fernhill']?.kind == AppReachabilityKind.signInAfterCall,
-      );
-
-      // The call is up, on the same engine; the system waits signed in.
-      expect(service.current?.phase, CallPhase.active);
-      expect(uas.last.sessions.single.hungUp, isFalse);
-      expect(telecom.activeCalls, hasLength(1), reason: 'the system\'s call is not ended');
-      expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
-
-      // Hung up: now the system signs out, for the reason found, in the same step as the call's end: a
-      // call that comes in the moment the last one ended is not answered on the phone that is going
-      // (#1834)
-      final shown = <CallPhase>[];
-      final watch = service.changes.listen((view) {
-        if (view != null) shown.add(view.phase);
-      });
-      addTearDown(watch.cancel);
-      keyring.slow = true;
-      service.hangUp();
-      await Future<void>.delayed(Duration.zero);
-      shown.clear();
-      final late = uas.last.simulateIncoming(number: '201', displayName: 'Anna Weber');
-      await server.waitUntil(() => !container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn);
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      expect(shown, isEmpty, reason: 'a call rang on the phone that signs out');
-      expect(late.answered, isFalse);
-      expect(
-        container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedOutReason,
-        AppSignOutReason.renewalNotSaved,
-      );
-    });
+    }
 
     test('4401 on /ws/sip keeps install key and tokens on 403 address_not_allowed, recovers on resume, and signs out on 401 token_invalid', () async {
       final server = _RealDpopSipServer();
@@ -6389,7 +6504,7 @@ void main() {
     }
 
     testWidgets(
-      'on a computer: the strip and the call window say it during an emergency call; after hang-up the system signs out',
+      'on a computer: the system signs out at once during an emergency call, and the strip and the call window say so (#2598)',
       (tester) async {
         final (container, uas) = await pumpWithCalls(tester, desktop: true);
         final service = await callThenSessionEnds(tester, container, uas, '112');
@@ -6400,13 +6515,14 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('strip-live')));
         await settle(tester);
         expect(find.descendant(of: find.byType(ActiveCallScreen), matching: find.text(sentence)), findsOneWidget);
-        expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
+        expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+        expect(uas.last.sessions.single.hungUp, isFalse);
 
         service.hangUp();
         await settle(tester);
         expect(find.text(sentence), findsNothing);
         expect(find.byKey(const ValueKey('strip-sign-in-after-call')), findsNothing);
-        expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+        expect(uas.last.stopped, isTrue);
       },
       variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux}),
     );

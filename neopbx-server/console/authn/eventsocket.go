@@ -91,6 +91,9 @@ func (s *Service) CheckConsoleSocket(ctx context.Context, cs ConsoleSocket) (Con
 // policy, as Lookup decides it, without deleting one that ended.
 func activeNow(sess session.Session, p session.Policy, now time.Time) bool {
 	switch {
+	case !sess.EndingAt.IsZero():
+		// Signed out: only an emergency call still uses the session
+		return false
 	case !sess.ExpiresAt.IsZero() && !now.Before(sess.ExpiresAt):
 		return false
 	case p.MaxAge > 0 && !sess.Remember && now.Sub(sess.CreatedAt) >= p.MaxAge:
