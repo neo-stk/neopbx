@@ -459,7 +459,17 @@
 						addrPage = 1;
 					}}
 				/>
-				<SearchField label={t('security.search')} bind:value={addrSearch} small />
+				<SearchField
+					label={t('security.search')}
+					bind:value={
+						() => addrSearch,
+						(v) => {
+							addrSearch = v;
+							addrPage = 1;
+						}
+					}
+					small
+				/>
 				{#if writable && wholeSource}
 					{@const source = wholeSource}
 					<Button
