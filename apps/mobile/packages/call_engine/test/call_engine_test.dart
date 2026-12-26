@@ -2155,6 +2155,27 @@ void main() {
       });
     }
 
+    test(
+        'a reconnect over a connection that stalls opens a new one for its '
+        'offer', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = answeredCall(h, async);
+        final stalled = h.server.activeSocket!;
+        h.server.halfOpen.add(stalled);
+        h.media.createdPeers.last.emitIceState(PeerIceState.failed);
+        async.elapse(const Duration(seconds: 1));
+        expect(h.engine.state.callById(callId)?.state, CallState.reconnecting);
+        async.elapse(const Duration(seconds: 4));
+        expect(h.server.activeSocket, isNot(same(stalled)));
+        expect(h.server.clientReInvites, hasLength(1));
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test('an answer that is of no use ends the call on both sides', () {
       fakeAsync((async) {
         final h = started(async);

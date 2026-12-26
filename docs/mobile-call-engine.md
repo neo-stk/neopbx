@@ -133,6 +133,9 @@ what happens at the other end stay the same:
   the call any sound. A dial made without a network gets a new offer when the server's challenge
   shows that the network carries. It waits up to 5 seconds for an address and fails without one,
   before it rings anywhere. A reconnect waits with its offer in the same way, for 30 seconds.
+- **A reconnect needs a connection that answers.** After an outage the old one can stall on for many
+  seconds. When a `REGISTER` gets no answer within 2 seconds, a new one takes over before the offer
+  goes out.
 - **An answer that is of no use for the sound** ends the call on both sides, with a `BYE`.
 - **A dial that is given up** (no answer to its `INVITE` for 32 seconds, or its socket is lost while
   it rings) ends with a `CANCEL`, on the next socket when none is open. A challenge that comes later

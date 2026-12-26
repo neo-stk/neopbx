@@ -1696,12 +1696,15 @@ class CallEngine {
   void _recoverReconnectingCalls() {
     for (final call in _liveCalls()) {
       if (call.recovering && !call.recoveryInFlight) {
-        unawaited(_runIceRestartRecovery(call));
+        unawaited(_runIceRestartRecovery(call, newSocket: true));
       }
     }
   }
 
-  Future<void> _runIceRestartRecovery(_ManagedCall call) async {
+  Future<void> _runIceRestartRecovery(
+    _ManagedCall call, {
+    bool newSocket = false,
+  }) async {
     if (call.isEnded || !call.recovering || call.recoveryInFlight) {
       return;
     }
@@ -1710,6 +1713,7 @@ class CallEngine {
       return;
     }
     call.recoveryInFlight = true;
+    var alive = newSocket;
     try {
       while (!call.isEnded &&
           call.recovering &&
@@ -1719,7 +1723,6 @@ class CallEngine {
           unawaited(call.session.hangup());
           return;
         }
-        call.iceRestartAttempts++;
         try {
           final dir = _desiredOfferDirection(call);
           final offer = await pc.createReInviteOffer(
@@ -1728,10 +1731,18 @@ class CallEngine {
           );
           if (!hasAddress(offer)) {
             // Still no network: the recovery's own limit ends the wait
-            call.iceRestartAttempts--;
             await Future<void>.delayed(_config.reconnectMin);
             continue;
           }
+          // After an outage the old connection can stall on for many seconds,
+          // and an answer that comes so late finds Asterisk's end given up. A
+          // new one takes over, and its registration goes on with this
+          alive = alive ||
+              (await _ua?.checkAlive(const Duration(seconds: 2)) ?? false);
+          if (!alive || call.isEnded) {
+            return;
+          }
+          call.iceRestartAttempts++;
           final answer = await call.session.sendReInvite(offer);
           call.holdTaken =
               dir == SdpDirection.sendonly || dir == SdpDirection.inactive;
@@ -1756,6 +1767,7 @@ class CallEngine {
           if (e.statusCode >= 400 &&
               e.statusCode != 408 &&
               e.statusCode != 491 &&
+              e.statusCode != 500 &&
               e.statusCode != 503) {
             await _finishCall(
               call,
