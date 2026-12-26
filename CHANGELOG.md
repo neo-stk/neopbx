@@ -1,6 +1,8 @@
 ## [Unreleased]
 
 ### Fixed
+- When the desktop app starts in the tray and its fax printer cannot start, the app says so once you open its window.
+  Before, the notice was gone by then (#3226).
 - The desktop app for Linux stays in the tray when you close its window, so calls still ring. It asks the first time, as on
   Windows. Before, closing the window ended the app (#3212).
 - In a wide window the desktop app asks its questions at closing and quitting. Before, closing did nothing there the first

@@ -702,6 +702,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _endDrain();
     _status = await link.apply(want: want, admin: admin && _status.supportsAdmin, keep: !want && access.keep && !admin);
     if (_status.state != before) faxPrinterLog('status', state: _status.state);
+    // Nobody has read yet why it did not work, and now it does
+    if (_status.state == 'ready' && before != 'ready' && _notice?.reason == before) _notice = null;
     if (want && _status.state == 'ready') {
       if (_activating && _status.waiting != null) _queue.expectWaiting(_status.waiting);
       _activating = false;
