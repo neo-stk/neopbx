@@ -46,7 +46,10 @@ String sanitizeCarText(String input, {int maxLength = CarLimits.maxTextLength}) 
   var value = input.replaceAll(_controlChars, ' ').replaceAll(_dotSeparators, ', ');
   value = value.replaceAll(_multiSpace, ' ').trim();
   if (value.length <= maxLength) return value;
-  return '${value.substring(0, maxLength - 1).trimRight()}…';
+  var end = maxLength - 1;
+  // Never between the two halves of an emoji.
+  if (value.codeUnitAt(end - 1) & 0xFC00 == 0xD800) end--;
+  return '${value.substring(0, end).trimRight()}…';
 }
 
 /// Joins attributes with commas, leaving out empty ones.

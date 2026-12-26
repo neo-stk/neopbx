@@ -7,6 +7,7 @@ void main() {
     final long = sanitizeCarText('x' * 200);
     expect(long.length, CarLimits.maxTextLength);
     expect(long.endsWith('…'), isTrue);
+    expect(sanitizeCarText('${'x' * 78}😀 Support'), '${'x' * 78}…');
   });
 
   test('list limits are clamped to one to twelve', () {
