@@ -2658,6 +2658,55 @@ void main() {
       }
     });
 
+    for (final (what, turn) in <(String, Future<void> Function(_TestHarness, String))>[
+      ('answered', (h, second) => h.engine.answer(second)),
+      ('dialled', (h, _) => h.engine.dial('203')),
+    ]) {
+      test(
+          'an emergency call is heard on both sides until the server has '
+          'taken its hold for a call that is $what', () {
+        fakeAsync((async) {
+          final (:h, :first, :second, :media) =
+              talkingAndRinging(async, [], emergency: true);
+          h.server.reInviteDelay = const Duration(seconds: 5);
+          unawaited(turn(h, second));
+          async.elapse(const Duration(seconds: 4));
+          expect(h.server.clientReInvites.single.direction,
+              SdpDirection.sendonly);
+          expectTalking(h, first, media);
+          async.elapse(const Duration(seconds: 2));
+          expectAside(h, first, media);
+          expect(h.media.createdPeers.last.attachedTrack, isNotNull);
+          h.server.reInviteDelay = Duration.zero;
+          unawaited(h.engine.resume(first));
+          async.elapse(const Duration(seconds: 1));
+          expectTalking(h, first, media);
+          done(h, async);
+        });
+      });
+    }
+
+    test('an emergency call goes on when its hold is never answered, also '
+        'after the person went back to it', () {
+      for (final back in [true, false]) {
+        fakeAsync((async) {
+          final (:h, :first, :second, :media) =
+              talkingAndRinging(async, [], emergency: true);
+          h.server.reInviteDelay = const Duration(hours: 1);
+          unawaited(h.engine.answer(second));
+          async.elapse(const Duration(seconds: 3));
+          if (back) {
+            unawaited(h.engine.resume(first).catchError((Object _) {}));
+          }
+          for (var i = 0; i < 40; i++) {
+            async.elapse(const Duration(seconds: 1));
+            expectTalking(h, first, media);
+          }
+          done(h, async);
+        });
+      }
+    });
+
     test('an emergency call has the microphone alone when an answer or a '
         'resume was still waiting', () {
       for (final resuming in [false, true]) {
