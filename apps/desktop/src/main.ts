@@ -1325,7 +1325,7 @@ function openHidPicker(
 		}
 	};
 
-	hidPickerWin = pageWindow({
+	const win = pageWindow({
 		width: 460,
 		height: 440,
 		minWidth: 360,
@@ -1333,16 +1333,18 @@ function openHidPicker(
 		title: tr('desktop.hid_title'),
 		show: false
 	});
-	hidPickerWin.webContents.once('did-finish-load', () => {
+	hidPickerWin = win;
+	win.webContents.once('did-finish-load', () => {
 		pushDevices();
-		hidPickerWin?.show();
-		hidPickerWin?.focus();
+		win.show();
+		win.focus();
 	});
-	hidPickerWin.on('closed', () => {
-		hidPickerWin = null;
+	win.on('closed', () => {
+		// The window of the request before closes only after this one was made
+		if (hidPickerWin === win) hidPickerWin = null;
 		finish('');
 	});
-	void hidPickerWin.loadURL(appUrl('hid-picker'));
+	void win.loadURL(appUrl('hid-picker'));
 }
 
 function openScreenPicker(
@@ -1384,7 +1386,7 @@ function openScreenPicker(
 		sources: viewSources
 	};
 
-	screenPickerWin = pageWindow({
+	const win = pageWindow({
 		width: 720,
 		height: 580,
 		minWidth: 460,
@@ -1392,16 +1394,18 @@ function openScreenPicker(
 		title: tr('desktop.screen_title'),
 		show: false
 	});
-	screenPickerWin.webContents.once('did-finish-load', () => {
-		screenPickerWin?.webContents.send(CHANNEL.screenSources, payload);
-		screenPickerWin?.show();
-		screenPickerWin?.focus();
+	screenPickerWin = win;
+	win.webContents.once('did-finish-load', () => {
+		win.webContents.send(CHANNEL.screenSources, payload);
+		win.show();
+		win.focus();
 	});
-	screenPickerWin.on('closed', () => {
-		screenPickerWin = null;
+	win.on('closed', () => {
+		// The window of the request before closes only after this one was made
+		if (screenPickerWin === win) screenPickerWin = null;
 		finish(null);
 	});
-	void screenPickerWin.loadURL(appUrl('screen-picker'));
+	void win.loadURL(appUrl('screen-picker'));
 }
 
 function handleCallDecision(systemId: string, callId: string, action: 'answer' | 'decline'): void {
