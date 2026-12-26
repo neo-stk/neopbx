@@ -56,6 +56,8 @@
 
 	type Phase = 'loading' | 'failed' | 'none' | 'invalid' | 'form' | 'done' | 'request' | 'requested';
 	let phase = $state<Phase>('loading');
+	/** Why the link could not be read */
+	let failure = $state('');
 	let found = $state.raw<LinkInfo | null>(null);
 	let heading = $state<HTMLElement | null>(null);
 	let passwordInput = $state<HTMLInputElement | null>(null);
@@ -81,7 +83,8 @@
 			const state = await getAuthState();
 			setCsrfToken(state.csrf_token);
 			canRequest = state.password_reset;
-		} catch {
+		} catch (err) {
+			failure = refusalText(err, 'errors.network');
 			phase = 'failed';
 			return;
 		}
@@ -96,7 +99,10 @@
 			if (err instanceof ApiError && err.status === 404) {
 				onspent?.();
 				phase = 'invalid';
-			} else phase = 'failed';
+			} else {
+				failure = refusalText(err, 'errors.network');
+				phase = 'failed';
+			}
 		}
 	}
 
@@ -157,12 +163,7 @@
 		{#if phase === 'loading'}
 			<States kind="loading" lines={2} />
 		{:else if phase === 'failed'}
-			<States
-				kind="error"
-				message={t('errors.network')}
-				retryLabel={t('errors.try_again')}
-				onretry={() => void load()}
-			/>
+			<States kind="error" message={failure} retryLabel={t('errors.try_again')} onretry={() => void load()} />
 		{:else if phase === 'none'}
 			<p>{t('password_link.no_link')}</p>
 			<div><Button href={link('/login')}>{t('errors.go_sign_in')}</Button></div>
