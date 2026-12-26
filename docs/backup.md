@@ -405,8 +405,10 @@ sudo NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env /opt/neopbx/bin/neopbx-server restor
 ```
 
 Run as root, `neopbx-server backup` and `neopbx-server restore` open the files they are given and then
-work with the rights of the account that owns the data folder. So that account has to be able to write to
-the folder of `--out`. When they cannot take its rights, they stop before they change anything.
+work with the rights of the account that owns the data folder. The folder of `--out` may be one only root
+may write to: root puts the finished file there, and it is root's. The copy of the database is made in the
+backup folder on the way. When they cannot take the account's rights, they stop before they change anything.
+In the Docker install the commands also work with `docker exec` without `-u neopbx`.
 
 ### Docker
 

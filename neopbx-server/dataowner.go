@@ -13,63 +13,88 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 )
 
-// asDataOwner gives up root's rights for those of the account that owns the
-// data folder, for the rest of this process: what a command writes there has
-// to be the server's, which runs as that account. It does nothing when the
-// process is not root's, or the folder is root's or not there yet. A command
-// opens the files that only root may read before it calls this, and changes
-// nothing before it.
-func asDataOwner(cfg *config.Config) error {
+// ownerAccount is one of this machine's accounts, with its groups: Asterisk's
+// lets the server write Asterisk's folders.
+type ownerAccount struct {
+	name, home string
+	uid, gid   int
+	groups     []int
+}
+
+// dataOwner is the account that owns the data folder, when this process is
+// root's and has to give its rights up to write there: what a command writes
+// has to be the server's, which runs as that account. It is nil when the
+// process is not root's, or the folder is root's or not there yet.
+func dataOwner(cfg *config.Config) (*ownerAccount, error) {
 	if os.Geteuid() != 0 {
-		return nil
+		return nil, nil
 	}
 	info, err := os.Stat(cfg.DataDir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	st, ok := info.Sys().(*syscall.Stat_t)
 	if !ok || st.Uid == 0 {
-		return nil
+		return nil, nil
 	}
-	uid, gid, home, groups := int(st.Uid), int(st.Gid), "/", []int{}
-	name := strconv.Itoa(uid)
-	// With its own groups: Asterisk's lets it write Asterisk's folders
-	if u, err := user.LookupId(name); err == nil {
-		name, home = u.Username, u.HomeDir
-		if n, err := strconv.Atoi(u.Gid); err == nil {
-			gid = n
-		}
-		ids, err := u.GroupIds()
-		if err != nil {
-			return fmt.Errorf("the groups of the account %s: %w", name, err)
-		}
-		for _, id := range ids {
-			if n, err := strconv.Atoi(id); err == nil {
-				groups = append(groups, n)
-			}
+	a := &ownerAccount{name: strconv.Itoa(int(st.Uid)), home: "/", uid: int(st.Uid), gid: int(st.Gid)}
+	u, err := user.LookupId(a.name)
+	if err != nil {
+		return a, nil // an account of another machine or container: only its number
+	}
+	a.name, a.home = u.Username, u.HomeDir
+	if n, err := strconv.Atoi(u.Gid); err == nil {
+		a.gid = n
+	}
+	ids, err := u.GroupIds()
+	if err != nil {
+		return nil, fmt.Errorf("the groups of the account %s: %w", a.name, err)
+	}
+	for _, id := range ids {
+		if n, err := strconv.Atoi(id); err == nil {
+			a.groups = append(a.groups, n)
 		}
 	}
-	// The default folder depends on who asks
-	if err := os.Setenv("NEOPBX_DATA_DIR", cfg.DataDir); err != nil {
+	return a, nil
+}
+
+// environ is what differs for the account: the default data folder depends on
+// who asks, and pg_dump looks for its files in the home folder.
+func (a *ownerAccount) environ(cfg *config.Config) map[string]string {
+	return map[string]string{"NEOPBX_DATA_DIR": cfg.DataDir, "HOME": a.home}
+}
+
+// refused is the error when the account's rights cannot be taken.
+func (a *ownerAccount) refused(cfg *config.Config, err error) error {
+	return fmt.Errorf("%s belongs to the account %s, and this command could not take its rights (%w). Nothing changed. Run it as that account; on a native install put sudo neopbx local in front of it, as in: sudo neopbx local restore FILE --yes",
+		cfg.DataDir, a.name, err)
+}
+
+// asDataOwner gives up root's rights for those of the data folder's owner, for
+// the rest of this process. A command opens the files that only root may read
+// before it calls this, and changes nothing before it.
+func asDataOwner(cfg *config.Config) error {
+	a, err := dataOwner(cfg)
+	if a == nil || err != nil {
 		return err
 	}
-	// pg_dump looks for its files there
-	if err := os.Setenv("HOME", home); err != nil {
-		return err
+	for k, v := range a.environ(cfg) {
+		if err := os.Setenv(k, v); err != nil {
+			return err
+		}
 	}
-	err = syscall.Setgroups(groups)
+	err = syscall.Setgroups(a.groups)
 	if err == nil {
-		err = syscall.Setgid(gid)
+		err = syscall.Setgid(a.gid)
 	}
 	if err == nil {
-		err = syscall.Setuid(uid)
+		err = syscall.Setuid(a.uid)
 	}
 	if err != nil {
-		return fmt.Errorf("%s belongs to the account %s, and this command could not take its rights (%w). Nothing changed. Run it as that account; on a native install put sudo neopbx local in front of it, as in: sudo neopbx local restore FILE --yes",
-			cfg.DataDir, name, err)
+		return a.refused(cfg, err)
 	}
 	return nil
 }

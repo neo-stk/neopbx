@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -54,10 +55,58 @@ type CreateOptions struct {
 	EnvFile []byte
 	// Dir is where the file goes; "" is the backup folder.
 	Dir string
+	// Into are open files the backup goes into, for a caller whose folder
+	// this process may not write to: Dir is not used, only the database's
+	// copy goes into the backup folder, and Place names the finished file.
+	Into *Files
 	// Speech is told how far the conversion of recording transcripts got,
 	// when the backup waits for it before it copies the database; nil
 	// for none.
 	Speech func(storage.Converted)
+}
+
+// Files are empty files, open for reading and writing: the payload, which is
+// of no use afterwards, and the archive.
+type Files struct{ Payload, Archive *os.File }
+
+// NewFiles makes the two files in dir, which must be empty; the archive is
+// its file ArchiveFile. The caller closes them.
+func NewFiles(dir string) (*Files, error) {
+	payload, err := newFile(filepath.Join(dir, "payload"))
+	if err != nil {
+		return nil, err
+	}
+	archive, err := newFile(filepath.Join(dir, ArchiveFile))
+	if err != nil {
+		payload.Close()
+		return nil, err
+	}
+	return &Files{Payload: payload, Archive: archive}, nil
+}
+
+// ArchiveFile is a new archive's name until Place.
+const ArchiveFile = "archive.tar"
+
+func newFile(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+}
+
+// Place gives a finished archive its name in dir, which is on the same disk.
+func Place(archive, dir string) (*Info, error) {
+	m, err := ReadManifest(archive)
+	if err != nil {
+		return nil, err
+	}
+	final := filepath.Join(dir, FileName(m.ID))
+	if err := os.Rename(archive, final); err != nil {
+		return nil, err
+	}
+	syncDir(dir)
+	info, err := os.Stat(final)
+	if err != nil {
+		return nil, err
+	}
+	return &Info{Manifest: m, Path: final, SizeBytes: info.Size()}, nil
 }
 
 // ErrLeaveOut is the error of a group that cannot be left out.
@@ -71,7 +120,8 @@ type Info struct {
 }
 
 // Create makes a backup file and returns it. The file appears under its
-// final name only when it is complete; a failed backup leaves nothing.
+// final name only when it is complete; a failed backup leaves nothing. With
+// Into the Info has no path.
 func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 	cfg := env.Config
 	if o.Passphrase != "" && len([]rune(o.Passphrase)) < MinPassphraseLength {
@@ -89,7 +139,7 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 		}
 	}
 	dir := o.Dir
-	if dir == "" {
+	if dir == "" || o.Into != nil {
 		dir = cfg.BackupDir
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -152,17 +202,18 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 	if m.Encrypted {
 		m.Payload.File = payloadEncrypted
 	}
-	payloadPath := filepath.Join(work, m.Payload.File)
-	pw, err := newPayloadWriter(payloadPath, o.Passphrase, now)
+	into := o.Into
+	if into == nil {
+		if into, err = NewFiles(work); err != nil {
+			return nil, err
+		}
+		defer into.Payload.Close()
+		defer into.Archive.Close()
+	}
+	pw, err := newPayloadWriter(ctx, into.Payload, o.Passphrase, now)
 	if err != nil {
 		return nil, err
 	}
-	ok := false
-	defer func() {
-		if !ok {
-			pw.abort()
-		}
-	}()
 	contents := map[string]bool{}
 	left := map[string]string{}
 	if err := pw.addFile(m.Database.File, dbCopy); err != nil {
@@ -255,7 +306,6 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 	}
 	files, filesBytes := len(pw.files), pw.bytes
 	blob, err := pw.close()
-	ok = true
 	if err != nil {
 		return nil, err
 	}
@@ -273,20 +323,20 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 	sort.Slice(m.LeftOut, func(i, j int) bool { return m.LeftOut[i].Group < m.LeftOut[j].Group })
 	m.Signature = signature(secret, m)
 
-	tmp := filepath.Join(work, "archive.tar")
-	if err := writeArchive(tmp, m, payloadPath); err != nil {
+	if _, err := into.Payload.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
-	final := filepath.Join(dir, FileName(m.ID))
-	if err := os.Rename(tmp, final); err != nil {
+	if err := writeArchive(into.Archive, m, into.Payload); err != nil {
 		return nil, err
 	}
-	syncDir(dir)
-	info, err := os.Stat(final)
+	if o.Into == nil {
+		return Place(filepath.Join(work, ArchiveFile), dir)
+	}
+	info, err := into.Archive.Stat()
 	if err != nil {
 		return nil, err
 	}
-	return &Info{Manifest: m, Path: final, SizeBytes: info.Size()}, nil
+	return &Info{Manifest: m, SizeBytes: info.Size()}, nil
 }
 
 // syncDir makes a rename in dir durable.

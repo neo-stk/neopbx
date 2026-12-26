@@ -1,0 +1,72 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+)
+
+// The second process is this test binary.
+func init() { maybeBackupForRoot() }
+
+// Root's part and the account's part of "backup --out", here both as the same
+// account: the finished file gets its name only once it is whole, and a
+// backup that fails, or a file that cannot be placed, leaves nothing.
+func TestBackupForRootPlacesOnlyAWholeFile(t *testing.T) {
+	data := isolate(t)
+	errPlace := errors.New("no such luck")
+	for _, tc := range []struct {
+		name     string
+		options  backup.CreateOptions
+		place    error
+		code     int
+		says     string
+		archives int
+	}{
+		{"whole", backup.CreateOptions{Name: "nightly", Passphrase: "fernhill passphrase", EnvFile: []byte("A=1\n")}, nil, exitOK, "", 1},
+		{"refused by the backup", backup.CreateOptions{LeaveOut: []string{"database"}}, nil, exitFailed, backup.ErrLeaveOut.Error(), 0},
+		{"not placed", backup.CreateOptions{}, errPlace, exitFailed, errPlace.Error(), 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			work, dir := t.TempDir(), t.TempDir()
+			files, err := backup.NewFiles(work)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer files.Payload.Close()
+			defer files.Archive.Close()
+			var out, errOut bytes.Buffer
+			code, err := superviseBackup(tc.options, files, nil, nil, func() (string, error) {
+				if tc.place != nil {
+					return "", tc.place
+				}
+				info, err := backup.Place(filepath.Join(work, backup.ArchiveFile), dir)
+				if err != nil {
+					return "", err
+				}
+				return info.Path, nil
+			}, &out, &errOut)
+			if err != nil || code != tc.code || !strings.Contains(errOut.String(), tc.says) {
+				t.Fatalf("exit %d, %v\n%s%s", code, err, out.String(), errOut.String())
+			}
+			list, err := backup.List(dir)
+			if err != nil || len(list) != tc.archives {
+				t.Fatalf("backups in the folder: %v, %v", list, err)
+			}
+			if tc.archives == 1 {
+				m := list[0].Manifest
+				if m.Name != "nightly" || !m.Encrypted || !m.Has(backup.ContentSettings) || !strings.Contains(out.String(), list[0].Path) {
+					t.Errorf("made %+v, said %s", m, out.String())
+				}
+			}
+			if left, _ := os.ReadDir(filepath.Join(data, "backups")); len(left) != 0 {
+				t.Errorf("left in the backup folder: %v", left)
+			}
+		})
+	}
+}

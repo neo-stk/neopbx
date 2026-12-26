@@ -274,6 +274,9 @@ file=$(sed -n 's/^Wrote \(.*\) ([0-9]* bytes).*/\1/p' "$work/backup.out")
 cp "$file" "$work/root.tar"
 chown root:root "$work/root.tar"
 chmod 0600 "$work/root.tar"
+# A nightly job of root's, into a folder only root may enter
+as_root backup --out "$work/nightly/backups" >"$work/backup.out" 2>&1 || fail "backup --out as root: $(cat "$work/backup.out")"
+[ "$(stat -c '%U %a' "$work"/nightly/backups/*)" = "root 600" ] || fail "backup --out as root left: $(ls -lA "$work/nightly/backups")"
 systemctl stop "$SERVER"
 as_root restore "$work/root.tar" --passphrase-file "$work/passphrase" --yes >"$work/restore.out" 2>&1 || fail "restore as root: $(cat "$work/restore.out")"
 [ -z "$(find /var/lib/neopbx -user root -print -quit)" ] || fail "the restore left files owned by root"

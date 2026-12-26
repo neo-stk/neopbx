@@ -568,7 +568,7 @@ func rewriteManifest(t *testing.T, path string, change func(m *Manifest)) string
 	}
 	out.Close()
 	dst := filepath.Join(t.TempDir(), FileName(m.ID))
-	if err := writeArchive(dst, m, payload); err != nil {
+	if err := archiveAt(dst, m, payload); err != nil {
 		t.Fatal(err)
 	}
 	return dst
@@ -736,6 +736,21 @@ func TestAPsqlCommandInADumpIsRefused(t *testing.T) {
 	}
 }
 
+// archiveAt writes the archive of a payload to dst.
+func archiveAt(dst string, m *Manifest, payloadPath string) error {
+	payload, err := os.Open(payloadPath)
+	if err != nil {
+		return err
+	}
+	defer payload.Close()
+	f, err := newFile(dst)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return writeArchive(f, m, payload)
+}
+
 // rewritePayload copies an unencrypted backup with its payload changed by
 // change, the checksums made to fit, as someone who crafts a file would.
 func rewritePayload(t *testing.T, path string, change func(dir string)) string {
@@ -750,7 +765,12 @@ func rewritePayload(t *testing.T, path string, change func(dir string)) string {
 	}
 	change(dir)
 	payload := filepath.Join(t.TempDir(), payloadPlain)
-	pw, err := newPayloadWriter(payload, "", m.CreatedAt)
+	file, err := newFile(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	pw, err := newPayloadWriter(context.Background(), file, "", m.CreatedAt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -769,7 +789,7 @@ func rewritePayload(t *testing.T, path string, change func(dir string)) string {
 	blob.File = payloadPlain
 	m.Payload = blob
 	dst := filepath.Join(t.TempDir(), FileName(m.ID))
-	if err := writeArchive(dst, m, payload); err != nil {
+	if err := archiveAt(dst, m, payload); err != nil {
 		t.Fatal(err)
 	}
 	return dst
@@ -818,7 +838,7 @@ func TestAPayloadThatLeavesItsFolderIsRefused(t *testing.T) {
 				Database: Database{Dialect: "sqlite", File: sqliteFile},
 				Payload:  Blob{File: payloadPlain, SizeBytes: info.Size(), SHA256: hex.EncodeToString(sum.Sum(nil))}}
 			archive := filepath.Join(root, FileName(m.ID))
-			if err := writeArchive(archive, m, payload); err != nil {
+			if err := archiveAt(archive, m, payload); err != nil {
 				t.Fatal(err)
 			}
 			dir := filepath.Join(root, "a", "b", "staged")
