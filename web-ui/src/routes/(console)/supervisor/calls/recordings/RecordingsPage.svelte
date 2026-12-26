@@ -144,6 +144,12 @@
 		searchTimer = setTimeout(() => show({ ...untrack(() => view), number: value, page: 1 }), 250);
 		return () => clearTimeout(searchTimer);
 	});
+	$effect(() => {
+		const value = view.number;
+		untrack(() => {
+			if (value !== searchInput.trim()) searchInput = value;
+		});
+	});
 
 	const directionOptions = $derived([
 		{ value: '', label: t('recordings.direction_any') },

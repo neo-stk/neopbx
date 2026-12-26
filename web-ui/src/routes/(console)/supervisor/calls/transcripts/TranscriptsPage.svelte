@@ -94,6 +94,12 @@
 		searchTimer = setTimeout(() => show({ ...untrack(() => view), q: value, page: 1 }), 300);
 		return () => clearTimeout(searchTimer);
 	});
+	$effect(() => {
+		const value = view.q;
+		untrack(() => {
+			if (value !== searchInput.trim()) searchInput = value;
+		});
+	});
 
 	const sourceOptions = $derived([
 		{ value: '', label: t('speech.source_any') },

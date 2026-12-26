@@ -129,6 +129,12 @@
 		searchTimer = setTimeout(() => show(value, 1), 250);
 		return () => clearTimeout(searchTimer);
 	});
+	$effect(() => {
+		const value = q;
+		untrack(() => {
+			if (value !== searchInput.trim()) searchInput = value;
+		});
+	});
 
 	function show(search: string, p: number) {
 		const parts: string[] = [];

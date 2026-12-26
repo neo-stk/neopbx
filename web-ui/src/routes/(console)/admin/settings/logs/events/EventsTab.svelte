@@ -64,6 +64,12 @@
 		const timer = setTimeout(() => show({ ...untrack(() => view), search: s, page: 1 }, false), 300);
 		return () => clearTimeout(timer);
 	});
+	$effect(() => {
+		const s = view.search;
+		untrack(() => {
+			if (s !== searchInput.trim()) searchInput = s;
+		});
+	});
 
 	let rows = $state.raw<ServerEvent[]>([]);
 	let total = $state(0);
