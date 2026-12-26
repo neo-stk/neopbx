@@ -40,6 +40,7 @@ final Provider<DialContactsRepository> dialContactsProvider = Provider<DialConta
     connection: connection,
     deviceContacts: deviceContacts,
     ownExtensionNumber: system?.extension,
+    country: () => ref.read(systemCountryProvider.future),
   );
   try {
     final binding = WidgetsBinding.instance;
@@ -76,7 +77,7 @@ final Provider<DialContactsRepository> dialContactsProvider = Provider<DialConta
       }
       return;
     }
-    if (msg.type == 'call.ended' || msg.type == LiveMessage.resync) {
+    if (msg.type == 'call.ended' || msg.type == LiveMessage.resync || msg.type == LiveMessage.emergencyChanged) {
       repo.invalidate();
       ref.read(_dialContactsRevisionProvider.notifier).bump();
     }
@@ -178,7 +179,8 @@ final FutureProvider<List<DialContact>> dialMatchesProvider = FutureProvider<Lis
   final typed = ref.watch(dialProvider.select((s) => s.typed));
   if (typed.isEmpty) return const [];
   final repo = ref.watch(dialContactsProvider);
-  return rankMatches(typed, await repo.candidates(typed));
+  final country = ref.watch(systemCountryProvider).value;
+  return rankMatches(typed, await repo.candidates(typed), country: country);
 });
 
 /// The last number dialled, for the redial row.

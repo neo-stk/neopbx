@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/platform/dial_clipboard.dart';
 import 'package:neopbx/core/platform/phone_platform.dart';
 import 'package:neopbx/design/design.dart';
@@ -82,6 +83,23 @@ void main() {
     await tester.tap(find.byType(CallButton));
     await tester.pumpAndSettle();
     expect(calls.placed.last, '0301234');
+  });
+
+  testWidgets("a typed national number is the phone system's country's, not a German contact's", (tester) async {
+    final calls = _Calls();
+    final container = await pumpApp(
+      tester,
+      overrides: [
+        callStarterProvider.overrideWithValue(calls),
+        systemCountryProvider.overrideWith((ref) async => 'AT'),
+      ],
+    );
+    container.read(dialProvider.notifier).paste('03023125417');
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Call Nordlicht Bäckerei'), findsNothing);
+    await tester.tap(find.byType(CallButton));
+    await tester.pumpAndSettle();
+    expect(calls.placed, ['03023125417']);
   });
 
   testWidgets('with nothing typed Call fills in the last number', (tester) async {

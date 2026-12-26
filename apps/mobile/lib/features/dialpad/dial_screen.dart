@@ -290,7 +290,7 @@ Future<void> placeCall(WidgetRef ref) async {
     if (best == null) return;
     target = best.number;
   } else {
-    target = best != null && sameNumber(best.number, dial.typed) ? best.number : dialDigits(dial.typed);
+    target = dialDigits(dial.typed);
   }
   await ref.read(callStarterProvider).call(target);
 }
@@ -727,11 +727,12 @@ class _Call extends ConsumerWidget {
     final dial = ref.watch(dialProvider);
     final best = ref.watch(dialMatchesProvider).value?.firstOrNull;
     final redial = ref.watch(lastDialledProvider).value;
+    final country = ref.watch(systemCountryProvider).value;
     final disabled = dial.hasLetters && best == null;
     final String label;
     if (dial.isEmpty) {
       label = redial == null ? l10n.call : l10n.dialFillsIn(redial.name);
-    } else if (best != null && (dial.hasLetters || sameNumber(best.number, dial.typed))) {
+    } else if (best != null && (dial.hasLetters || sameNumber(best.number, dial.typed, country: country))) {
       label = l10n.dialCallTarget(best.name);
     } else {
       label = l10n.dialCallTarget(dial.shown);

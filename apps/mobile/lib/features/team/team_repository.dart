@@ -28,12 +28,16 @@ class ServerTeamRepository implements TeamRepository {
     required this.connection,
     required this.preferences,
     required this.systemId,
+    this.country,
     this.pageSize = 200,
   });
 
   final ServerConnection? connection;
   final PreferencesStore preferences;
   final String systemId;
+
+  /// The phone system's country, null while it is not known.
+  final Future<String?> Function()? country;
   final int pageSize;
 
   String? _webDeviceId;
@@ -62,13 +66,15 @@ class ServerTeamRepository implements TeamRepository {
     final statusNamesFuture = _loadStatusNames(api);
     final deptNamesFuture = _loadDepartmentNames(api, presence);
     final favouritesFuture = _loadFavourites(api);
-    final phonebookFuture = _loadPhonebookNumbers(api);
+    final countryFuture = this.country?.call();
+    final phonebookFuture = _loadPhonebookNumbers(api, countryFuture);
     final queuesFuture = loadQueues();
 
     final statusNames = await statusNamesFuture;
     final deptNames = await deptNamesFuture;
     final (favouriteIds, storage) = await favouritesFuture;
     final phonebookByName = await phonebookFuture;
+    final country = await countryFuture;
     final queues = await queuesFuture;
 
     // Only keep departments that actually belong to visible colleagues.
@@ -85,7 +91,7 @@ class ServerTeamRepository implements TeamRepository {
       for (final p in presence)
         () {
           final displayName = p.name.trim().isNotEmpty ? p.name.trim() : p.number;
-          final extra = _extraNumbersFor(displayName, p.number, phonebookByName);
+          final extra = _extraNumbersFor(displayName, p.number, phonebookByName, country);
           return TeamColleague(
             extensionId: p.extensionId,
             number: p.number,
@@ -109,6 +115,7 @@ class ServerTeamRepository implements TeamRepository {
       favouritesStorage: storage,
       statusNames: statusNames,
       queues: queues,
+      country: country,
     );
   }
 
@@ -272,7 +279,8 @@ class ServerTeamRepository implements TeamRepository {
     return local;
   }
 
-  Future<Map<String, List<TeamNumber>>> _loadPhonebookNumbers(NeoPbxApi api) async {
+  Future<Map<String, List<TeamNumber>>> _loadPhonebookNumbers(NeoPbxApi api, Future<String?>? countryFuture) async {
+    final country = await countryFuture;
     final byName = <String, List<TeamNumber>>{};
     for (final scope in const ['company', 'personal']) {
       try {
@@ -287,7 +295,7 @@ class ServerTeamRepository implements TeamRepository {
             if (n.kind == 'fax') continue;
             final dialable = normalizePastedNumber(n.number);
             if (dialable.isEmpty) continue;
-            if (!list.any((existing) => sameNumber(existing.number, dialable))) {
+            if (!list.any((existing) => sameNumber(existing.number, dialable, country: country))) {
               list.add(TeamNumber(number: dialable, label: n.kind));
             }
           }
@@ -303,12 +311,13 @@ class ServerTeamRepository implements TeamRepository {
     String name,
     String extension,
     Map<String, List<TeamNumber>> phonebookByName,
+    String? country,
   ) {
     final matches = phonebookByName[name.trim().toLowerCase()];
     if (matches == null || matches.isEmpty) return const [];
     return [
       for (final m in matches)
-        if (!sameNumber(m.number, extension)) m,
+        if (!sameNumber(m.number, extension, country: country)) m,
     ];
   }
 

@@ -84,6 +84,10 @@ void main() {
     expect(sameNumber('+49 30 23125 417', '030 23125 417'), isTrue);
     expect(sameNumber('0049 30 23125 417', '+49 (0)30 23125-417'), isTrue);
     expect(sameNumber('+49 30 23125 417', '030 23125 418'), isFalse);
+    // A national number is the phone system's country's
+    expect(sameNumber('+49 30 23125 417', '030 23125 417', country: 'AT'), isFalse);
+    expect(sameNumber('+43 1 0123456', '01 0123456', country: 'AT'), isTrue);
+    expect(sameNumber('+39 06 1234 5678', '06 12345678', country: 'IT'), isTrue);
   });
 
   test('extractPastedPhoneNumber cleans formatted numbers, URIs, emergency numbers and sentences', () {

@@ -30,12 +30,12 @@ String t9Word(String word) {
 /// Pre-indexed contact entry so per-keypress search over thousands of contacts
 /// allocates almost nothing and does no regex work in the inner loop.
 class _IndexedContact {
-  factory _IndexedContact.from(DialContact contact) {
+  factory _IndexedContact.from(DialContact contact, String? country) {
     final nameLower = contact.name.toLowerCase();
     final words = nameLower.split(_whitespace).where((w) => w.isNotEmpty).toList(growable: false);
     final t9Words = [for (final w in words) t9Word(w)];
     final number = dialDigits(contact.number);
-    final local = canonicalNumber(contact.number);
+    final local = canonicalNumber(contact.number, country: country);
     final rank = contact.recentRank;
     final boost = rank == null ? 0.0 : (6 - rank * 0.5).clamp(0, 6).toDouble();
     return _IndexedContact._(
@@ -73,27 +73,30 @@ class _IndexedContact {
 
 /// Pre-indexed set of contacts for fast keypress matching.
 class ContactSearchIndex {
-  ContactSearchIndex(List<DialContact> contacts)
-    : _entries = [for (final c in contacts) _IndexedContact.from(c)],
+  ContactSearchIndex(List<DialContact> contacts, {this.country})
+    : _entries = [for (final c in contacts) _IndexedContact.from(c, country)],
       length = contacts.length;
 
-  ContactSearchIndex._(this._entries) : length = _entries.length;
+  ContactSearchIndex._(this._entries, this.country) : length = _entries.length;
 
   final List<_IndexedContact> _entries;
+
+  /// The phone system's country, which national numbers belong to.
+  final String? country;
   final int length;
 
   /// Returns a copy where the entry with [id] is replaced by [contact] without
   /// re-indexing the remaining entries.
   ContactSearchIndex replaceContact(String id, DialContact contact) => ContactSearchIndex._([
     for (final entry in _entries)
-      if (entry.contact.id == id) _IndexedContact.from(contact) else entry,
-  ]);
+      if (entry.contact.id == id) _IndexedContact.from(contact, country) else entry,
+  ], country);
 
   /// Returns a copy without on-device contacts.
   ContactSearchIndex withoutDeviceContacts() => ContactSearchIndex._([
     for (final entry in _entries)
       if (entry.contact.source != DialSource.device) entry,
-  ]);
+  ], country);
 
   /// Up to [limit] contacts that match [query], the best first.
   List<DialContact> search(String query, {int limit = 3}) {
@@ -102,7 +105,7 @@ class ContactSearchIndex {
     final letters = _hasLetters.hasMatch(q);
     final lower = letters ? q.toLowerCase() : '';
     final digits = letters ? '' : dialDigits(q);
-    final queryCanonical = letters ? '' : canonicalNumber(q);
+    final queryCanonical = letters ? '' : canonicalNumber(q, country: country);
     if (!letters && digits.isEmpty) return const [];
 
     // Keep only the top [limit] matches in descending score order so a
@@ -184,5 +187,5 @@ class ContactSearchIndex {
 /// number (40). Letters match the start of the name (90), the start of a
 /// word in it (80) or anything inside it (50). People called lately rank
 /// higher.
-List<DialContact> rankMatches(String query, List<DialContact> contacts, {int limit = 3}) =>
-    ContactSearchIndex(contacts).search(query, limit: limit);
+List<DialContact> rankMatches(String query, List<DialContact> contacts, {int limit = 3, String? country}) =>
+    ContactSearchIndex(contacts, country: country).search(query, limit: limit);

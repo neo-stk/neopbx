@@ -1101,7 +1101,8 @@ Future<void> _callFirst(WidgetRef ref, String text, StripSection section) async 
 /// People and numbers for what is typed, best first.
 final stripMatchesProvider = FutureProvider.family<List<DialContact>, String>((ref, query) async {
   final repo = ref.watch(dialContactsProvider);
-  return rankMatches(query, await repo.candidates(query), limit: 8);
+  final country = ref.watch(systemCountryProvider).value;
+  return rankMatches(query, await repo.candidates(query), limit: 8, country: country);
 });
 
 class _Results extends ConsumerWidget {
@@ -1150,7 +1151,8 @@ class _Results extends ConsumerWidget {
         ],
       ),
     );
-    final typed = number != null && !matches.any((m) => sameNumber(m.number, number));
+    final country = ref.watch(systemCountryProvider).value;
+    final typed = number != null && !matches.any((m) => sameNumber(m.number, number, country: country));
     return ListView(
       key: const ValueKey('strip-results'),
       children: [
