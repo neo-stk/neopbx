@@ -404,7 +404,7 @@
 	.captions p {
 		margin: 0;
 	}
-	.speaker {
+	.captions .speaker {
 		font-weight: 600;
 	}
 	.controls {
