@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 // A provider has no lookup like the directory's: the server cannot ask it
@@ -31,37 +31,41 @@ var ErrProviderSignInNeeded = errors.New("authn: sign in at the identity provide
 
 // ProviderStale reports whether a provider account must sign in at its
 // provider again before anything else lets it in. Other accounts never
-// must. A store that cannot be read counts as stale.
-func (s *Service) ProviderStale(ctx context.Context, a Account) bool {
+// must. A store that cannot be read is the error: it lets nobody in, and
+// ends nothing.
+func (s *Service) ProviderStale(ctx context.Context, a Account) (bool, error) {
 	if a.IdentitySource != SourceOIDC || a.IdentityProviderID == 0 {
-		return false
+		return false, nil
 	}
 	if auth.ProviderSignInDue(a.ProviderSignInDue.Time, s.now()) {
 		last, err := lifecycle.LastOwner(ctx, s.db, a.ID, s.now())
 		if err != nil {
-			logging.Logf("authn", "ERROR: read whether %s is the last owner: %v", a.Username, err)
+			return false, fmt.Errorf("read whether %s is the last owner: %w", a.Username, err)
 		}
-		if err != nil || !last {
-			return true
+		if !last {
+			return true, nil
 		}
 	}
 	var days int
 	err := s.db.QueryRow(ctx, `SELECT fresh_sign_in_days FROM oidc_providers WHERE id = ?`, a.IdentityProviderID).Scan(&days)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false
+		return false, nil
 	}
 	if err != nil {
-		logging.Logf("authn", "ERROR: read the provider of %s: %v", a.Username, err)
-		return true
+		return false, fmt.Errorf("read the provider of %s: %w", a.Username, err)
 	}
-	return auth.ProviderSignInStale(a.ProviderSignedInAt.Time, s.now(), days)
+	return auth.ProviderSignInStale(a.ProviderSignedInAt.Time, s.now(), days), nil
 }
 
 // Usable reports whether an account may use what it signed in with
 // before: it is active and, for a provider account, signed in at its
 // provider recently enough.
-func (s *Service) Usable(ctx context.Context, a Account) bool {
-	return a.Status == "active" && !s.ProviderStale(ctx, a)
+func (s *Service) Usable(ctx context.Context, a Account) (bool, error) {
+	if a.Status != "active" {
+		return false, nil
+	}
+	stale, err := s.ProviderStale(ctx, a)
+	return err == nil && !stale, err
 }
 
 // appAccountUsable is Usable for the account of an app session whose
@@ -72,5 +76,9 @@ func (s *Service) appAccountUsable(ctx context.Context, id int64) bool {
 	if err != nil {
 		return true
 	}
-	return found && s.Usable(ctx, a)
+	if !found {
+		return false
+	}
+	usable, err := s.Usable(ctx, a)
+	return err != nil || usable
 }

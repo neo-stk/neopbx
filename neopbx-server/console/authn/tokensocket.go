@@ -64,7 +64,13 @@ func (s *Service) checkTokenSocket(ctx context.Context, ts *TokenSocket) (string
 	if err != nil {
 		return SocketRefusedNoAnswer, false
 	}
-	if !found || !s.Usable(ctx, a) {
+	if !found {
+		return SocketRefusedNoAccount, false
+	}
+	if usable, err := s.Usable(ctx, a); err != nil {
+		logging.Logf("authn", "ERROR: %v", err)
+		return SocketRefusedNoAnswer, false
+	} else if !usable {
 		return SocketRefusedNoAccount, false
 	}
 	ts.AccountID, ts.Token = a.ID, t

@@ -610,7 +610,11 @@ func (s *Service) CheckPasskeySignIn(ctx context.Context, a Account, ip string) 
 // ErrProviderSignInNeeded. Local accounts, and directory accounts with
 // the directory switched off, pass without asking.
 func (s *Service) CheckDirectoryEntry(ctx context.Context, a Account) error {
-	if s.ProviderStale(ctx, a) {
+	stale, err := s.ProviderStale(ctx, a)
+	if err != nil {
+		return err
+	}
+	if stale {
 		return ErrProviderSignInNeeded
 	}
 	if dir := s.directory; dir != nil && a.IdentitySource == SourceLDAP && dir.Enabled(ctx) {

@@ -3,10 +3,13 @@ package authn
 import (
 	"context"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -62,5 +65,55 @@ func TestAnOpenAppSocketClosesWhenItsProviderAccountTurnsStale(t *testing.T) {
 	}
 	if _, ok := s.checkConsoleSocket(ctx, &cs, false); ok {
 		t.Error("the app's console socket stays open after the account turned stale")
+	}
+}
+
+// A database that does not answer for a moment refuses the request and
+// leaves the session and its cookie, so nobody is signed out by it.
+func TestAStoreErrorKeepsTheSession(t *testing.T) {
+	s := service(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	provider, err := s.db.Insert(ctx, `INSERT INTO oidc_providers (name, issuer_url, client_id, created_at, updated_at)
+		VALUES ('Fernhill Login', 'https://login.fernhill.test', 'neopbx', ?, ?)`, store.TimeValue(now), store.TimeValue(now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var account int64
+	if err := s.db.InTx(ctx, func(tx *store.Tx) error {
+		account, err = CreateAccount(ctx, tx, signinproof.ForTest(), NewAccount{Username: "mira", IdentitySource: SourceOIDC,
+			IdentityProviderID: provider, ExternalID: "mira-sub"}, now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	set, err := s.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookie, _, err := s.sessions.Create(ctx, account, false, false, "192.0.2.10", "test", set.Session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := func() (signedIn bool, cookies int) {
+		r := httptest.NewRequest("GET", "/api/me", nil)
+		r.AddCookie(&http.Cookie{Name: session.CookieName, Value: cookie})
+		w := httptest.NewRecorder()
+		s.Identify(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { signedIn = From(r) != nil })).ServeHTTP(w, r)
+		return signedIn, len(w.Result().Cookies())
+	}
+	for _, table := range []string{"oidc_providers", "accounts"} {
+		if _, err := s.db.Exec(ctx, `ALTER TABLE `+table+` RENAME TO away`); err != nil {
+			t.Fatal(err)
+		}
+		if in, cookies := ask(); in || cookies != 0 {
+			t.Errorf("%s cannot be read: signed in %v, %d cookies set", table, in, cookies)
+		}
+		if _, err := s.db.Exec(ctx, `ALTER TABLE away RENAME TO `+table); err != nil {
+			t.Fatal(err)
+		}
+		if in, _ := ask(); !in {
+			t.Fatalf("%s answers again and the session is gone", table)
+		}
 	}
 }

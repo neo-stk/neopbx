@@ -182,11 +182,20 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 				return
 			}
 			a, found, err := GetAccount(ctx, s.db, t.UserID)
-			if err != nil || !found {
+			if err == nil && !found {
 				kit.FailCode(w, r, http.StatusUnauthorized, kit.T(r, "api_errors.token_invalid", nil), "token_invalid")
 				return
 			}
-			if s.ProviderStale(ctx, a) {
+			stale := false
+			if err == nil {
+				stale, err = s.ProviderStale(ctx, a)
+			}
+			if err != nil {
+				logging.Logf("authn", "ERROR: check a token's account: %v", err)
+				kit.FailCode(w, r, http.StatusServiceUnavailable, kit.T(r, "api_errors.internal", nil), "internal")
+				return
+			}
+			if stale {
 				w.Header().Set("WWW-Authenticate", `Bearer realm="NeoPBX", error="invalid_token"`)
 				kit.FailCode(w, r, http.StatusUnauthorized, kit.T(r, "api_errors.provider_sign_in_needed", nil), "provider_sign_in_needed")
 				return
@@ -235,14 +244,24 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 			return
 		}
 		own, found, err := GetAccount(ctx, s.db, sess.AccountID)
-		if err == nil && found && own.Status == "active" && s.ProviderStale(ctx, own) {
+		stale := false
+		if err == nil && found && own.Status == "active" {
+			stale, err = s.ProviderStale(ctx, own)
+		}
+		if err != nil {
+			// The session stays: only this request is refused
+			logging.Logf("authn", "ERROR: check a session's account: %v", err)
+			next.ServeHTTP(w, r)
+			return
+		}
+		if stale {
 			kit.SetSessionEnded(r, "session_provider_sign_in")
 			session.ClearCookie(w, kit.Secure(r))
 			_ = s.sessions.Delete(ctx, signinproof.Server(signinproof.SignIn), sess.ID)
 			next.ServeHTTP(w, r)
 			return
 		}
-		if err != nil || !found || own.Status != "active" {
+		if !found || own.Status != "active" {
 			kit.SetSessionEnded(r, "session_signed_out")
 			session.ClearCookie(w, kit.Secure(r))
 			_ = s.sessions.Delete(ctx, signinproof.Server(signinproof.SignIn), sess.ID)
@@ -252,14 +271,17 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		p := &Principal{Account: own, Session: &sess}
 		if sess.Impersonating != 0 {
 			target, found, err := GetAccount(ctx, s.db, sess.Impersonating)
+			var both *access.Grants
+			stay := false
+			if err == nil && found && target.Status == "active" && s.now().Before(sess.ImpersonateEnd) {
+				both, stay, err = s.mayStayAs(ctx, own.ID, target.ID)
+			}
 			switch {
-			case err == nil && found && target.Status == "active" && s.now().Before(sess.ImpersonateEnd):
-				both, may := s.mayStayAs(ctx, own.ID, target.ID)
-				if !may {
-					_ = s.sessions.StopImpersonation(ctx, sess.ID)
-					sess.Impersonating = 0
-					break
-				}
+			case err != nil:
+				logging.Logf("authn", "ERROR: check the account signed in as: %v", err)
+				next.ServeHTTP(w, r)
+				return
+			case stay:
 				admin := own
 				p.Account, p.Impersonator, p.both = target, &admin, both
 			default:
@@ -290,12 +312,12 @@ func endingRoute(r *http.Request) bool {
 // mayStayAs reports whether an admin may go on signed in as an account, and
 // with which rights. Somebody who can open or set up a door by now takes the
 // right to set it up (access.DoorBeyond).
-func (s *Service) mayStayAs(ctx context.Context, admin, target int64) (*access.Grants, bool) {
+func (s *Service) mayStayAs(ctx context.Context, admin, target int64) (*access.Grants, bool, error) {
 	g, beyond, err := s.SignedInAs(ctx, admin, target)
-	if err != nil {
-		logging.Logf("authn", "ERROR: read what account %d may do signed in as %d: %v", admin, target, err)
+	if errors.Is(err, access.ErrNoAccount) {
+		return nil, false, nil
 	}
-	return g, err == nil && !beyond
+	return g, err == nil && !beyond, err
 }
 
 // SignedInAs are the rights of an admin signed in as an account: those both

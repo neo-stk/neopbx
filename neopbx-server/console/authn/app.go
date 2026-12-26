@@ -1,11 +1,13 @@
 package authn
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/allowfrom"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 func (s *Service) appPrincipal(r *http.Request, token string, secure bool, host string) (*Principal, error) {
@@ -28,7 +30,11 @@ func (s *Service) appPrincipal(r *http.Request, token string, secure bool, host 
 	if !found || a.Status != "active" {
 		return nil, appsession.ErrInvalid
 	}
-	if s.ProviderStale(ctx, a) {
+	stale, err := s.ProviderStale(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	if stale {
 		return nil, ErrProviderSignInNeeded
 	}
 	return &Principal{Account: a, App: &sess}, nil
@@ -47,8 +53,12 @@ func (s *Service) openAppSocket(r *http.Request, token, ip string) (*Principal, 
 		secure, host = s.cfg.TrustProxy.Scheme(r) == "https", s.cfg.TrustProxy.Host(r)
 	}
 	p, err := s.appPrincipal(r, token, secure, host)
-	if err != nil {
+	if errors.Is(err, appsession.ErrInvalid) || errors.Is(err, ErrProviderSignInNeeded) {
 		return nil, SocketRefusedSignedOut
+	}
+	if err != nil {
+		logging.Logf("authn", "ERROR: check an app session: %v", err)
+		return nil, SocketRefusedNoAnswer
 	}
 	if p.App.SetupRequired {
 		// A session an invitation made opens no socket before the person
