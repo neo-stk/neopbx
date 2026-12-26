@@ -13,6 +13,8 @@ import { CallFlowDetail, Catalogue, type FlowDocument } from '../../../src/lib/a
 import { Designer } from '../../../src/lib/callflows/designer.svelte.ts';
 import StepPanel from '../../../src/lib/callflows/StepPanel.svelte';
 import StepPicker from '../../../src/lib/callflows/StepPicker.svelte';
+import TryPanel from '../../../src/lib/callflows/TryPanel.svelte';
+import type { TryCall } from '../../../src/lib/callflows/try.svelte.ts';
 import VersionsSheet from '../../../src/lib/callflows/VersionsSheet.svelte';
 import * as flows from '../../../src/lib/api/callflows.ts';
 import * as ivr from '../../../src/lib/api/ivr.ts';
@@ -34,6 +36,32 @@ beforeEach(() => {
 		fn(0);
 		return 0;
 	});
+});
+
+test('while a tried call waits for a key, digits typed into the caller number stay in the field', async () => {
+	Element.prototype.scrollTo ??= () => {};
+	const answer = vi.fn();
+	const menu = detail.draft.nodes.find((n) => n.type === 'input')!;
+	const call = {
+		ask: { kind: 'menu', node: menu },
+		events: [],
+		given: [],
+		run: null,
+		live: false,
+		busy: false,
+		error: '',
+		caller: { number: '', did: '', when: '', source: 'draft' },
+		own: () => true,
+		node: () => menu,
+		answer
+	} as unknown as TryCall;
+	const d = { trace: [], at: '', names: {} } as unknown as Designer;
+	const { container } = render(TryPanel, { d, call, published: false, onstart: vi.fn(), onclose: vi.fn() });
+	const field = container.querySelector('input')!;
+	expect(await fireEvent.keyDown(field, { key: '1' })).toBe(true);
+	expect(answer).not.toHaveBeenCalled();
+	await fireEvent.keyDown(container.querySelector('.key')!, { key: '1' });
+	expect(answer).toHaveBeenCalledWith({ kind: 'keys', keys: '1' });
 });
 
 describe('SMS permission', () => {
