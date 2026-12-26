@@ -893,7 +893,10 @@ func (m *Manager) talkEnded(queueID, ext string, talk time.Duration) {
 		m.dispatch()
 		return
 	}
-	q.stats.TalkMS += talk.Milliseconds()
+	if talk > 0 { // 0 for a callback the caller did not answer
+		q.stats.TalkMS += talk.Milliseconds()
+		q.stats.Talked++
+	}
 	if a == nil {
 		m.dispatch()
 		return

@@ -557,11 +557,13 @@ func summary(s queues.LiveSummary) liveSummary {
 	}
 	if c.Answered > 0 {
 		out.Counters.AverageWaitMS = c.WaitMS / int64(c.Answered)
-		out.Counters.AverageTalkMS = c.TalkMS / int64(c.Answered)
 		if c.AnsweredInSLA > 0 || c.SLABreached > 0 {
 			p := c.AnsweredInSLA * 100 / c.Answered
 			out.Counters.ServiceLevelPercent = &p
 		}
+	}
+	if c.Talked > 0 {
+		out.Counters.AverageTalkMS = c.TalkMS / int64(c.Talked)
 	}
 	return out
 }
