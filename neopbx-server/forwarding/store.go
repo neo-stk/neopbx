@@ -1110,6 +1110,7 @@ func checkHours(h *Hours) error {
 		if !ok1 || !ok2 || f == t {
 			return ErrHoursInvalid
 		}
+		h.From, h.To = FormatClock(f), FormatClock(t)
 	}
 	if h.Days == nil {
 		h.Days = []int{}
@@ -1246,11 +1247,11 @@ func (s *Store) CreateScheduleEntry(ctx context.Context, tx *store.Tx, e Schedul
 	if !e.Status.Valid() {
 		return 0, ErrStatusInvalid
 	}
-	h := Hours{Days: e.Days, From: e.Time, To: e.Time}
-	if _, ok := ParseClock(e.Time); !ok {
+	h := Hours{Days: e.Days}
+	at, ok := ParseClock(e.Time)
+	if !ok {
 		return 0, ErrHoursInvalid
 	}
-	h.From, h.To = "", ""
 	if err := checkHours(&h); err != nil {
 		return 0, err
 	}
@@ -1262,7 +1263,7 @@ func (s *Store) CreateScheduleEntry(ctx context.Context, tx *store.Tx, e Schedul
 		return 0, &calling.Problem{Status: http.StatusConflict, Code: "too_many_schedule_entries"}
 	}
 	return tx.Insert(ctx, `INSERT INTO status_schedule (extension_id, days, at_time, status, created_at) VALUES (?, ?, ?, ?, ?)`,
-		e.ExtensionID, formatDays(h.Days), e.Time, string(e.Status), store.TimeValue(s.now()))
+		e.ExtensionID, formatDays(h.Days), FormatClock(at), string(e.Status), store.TimeValue(s.now()))
 }
 
 // DeleteScheduleEntry removes a schedule entry.
