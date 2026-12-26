@@ -69,6 +69,9 @@ type StageOptions struct {
 	// Secret is the old server's secret, for a backup without keys made
 	// by another server; "" for none.
 	Secret string
+	// File is the backup file, open already, for a caller who may not open
+	// it by its path any more; nil opens the path.
+	File *os.File
 }
 
 // Staged is a checked backup unpacked in the restore folder.
@@ -184,7 +187,15 @@ func checkVersion(env Env, head *Manifest) error {
 
 func stage(ctx context.Context, env Env, path string, o StageOptions, dir string) (*Staged, error) {
 	cfg := env.Config
-	head, err := ReadManifest(path)
+	file := o.File
+	if file == nil {
+		var err error
+		if file, err = os.Open(path); err != nil {
+			return nil, err
+		}
+		defer file.Close()
+	}
+	head, err := manifestOf(file)
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +206,7 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 	if err := checkSignature(secretFor(env, head), head); err != nil {
 		return nil, err
 	}
-	m, _, err := extract(path, o.Passphrase, dir)
+	m, _, err := extract(file, o.Passphrase, dir)
 	if err != nil {
 		return nil, err
 	}

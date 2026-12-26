@@ -397,8 +397,16 @@ sudo systemctl start neopbx-server
 ```
 
 `neopbx local` runs as the server's account, so what it writes belongs to the server. That account
-has to be able to read `FILE` and the passphrase file. Run as root, `neopbx-server restore` leaves files
-the server cannot read, and it does not start (#3191).
+has to be able to read `FILE` and the passphrase file. When only root may read them, run the server's
+binary as root:
+
+```sh
+sudo NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env /opt/neopbx/bin/neopbx-server restore /root/FILE --passphrase-file /root/neopbx-passphrase --yes
+```
+
+Run as root, `neopbx-server backup` and `neopbx-server restore` open the files they are given and then
+work with the rights of the account that owns the data folder. So that account has to be able to write to
+the folder of `--out`. When they cannot take its rights, they stop before they change anything.
 
 ### Docker
 

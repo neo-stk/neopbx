@@ -300,6 +300,14 @@ func ReadManifest(path string) (*Manifest, error) {
 		return nil, err
 	}
 	defer f.Close()
+	return manifestOf(f)
+}
+
+// manifestOf is ReadManifest of an open file, read from its start.
+func manifestOf(f *os.File) (*Manifest, error) {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
 	m, _, err := readManifest(tar.NewReader(f))
 	return m, err
 }
@@ -326,16 +334,14 @@ func readManifest(tr *tar.Reader) (*Manifest, []byte, error) {
 // maxPayloadFiles caps the entries a payload may have.
 const maxPayloadFiles = 1_000_000
 
-// extract checks a backup file and unpacks its payload into dir, which
+// extract checks an open backup file and unpacks its payload into dir, which
 // must be empty: the payload's checksum, the passphrase, every file's
 // checksum against files.json, and that nothing is outside dir or missing.
 // It returns the manifest and the payload's files.
-func extract(path, passphrase, dir string) (*Manifest, []FileEntry, error) {
-	f, err := os.Open(path)
-	if err != nil {
+func extract(f *os.File, passphrase, dir string) (*Manifest, []FileEntry, error) {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return nil, nil, err
 	}
-	defer f.Close()
 	outer := tar.NewReader(f)
 	m, _, err := readManifest(outer)
 	if err != nil {

@@ -23,6 +23,17 @@ import (
 type subcommand struct {
 	usage string
 	run   func(args []string, stdout, stderr io.Writer) int
+	// asOwner is a command that writes into the data folder and reads no file
+	// of root's: root runs it with the rights of the folder's owner.
+	asOwner bool
+}
+
+// start runs the command.
+func (c subcommand) start(args []string, stdout, stderr io.Writer) int {
+	if c.asOwner && !loadAsDataOwner(stderr) {
+		return exitFailed
+	}
+	return c.run(args, stdout, stderr)
 }
 
 // subcommands are the commands a first argument that does not start with
@@ -46,8 +57,9 @@ func init() {
 			},
 		},
 		"migrate": {
-			usage: "migrate [--status]           bring the database to this release, or list its migrations",
-			run:   runMigrate,
+			usage:   "migrate [--status]           bring the database to this release, or list its migrations",
+			run:     runMigrate,
+			asOwner: true,
 		},
 		"config": {
 			usage: "config check                 check the settings and name every value that does not read",
@@ -73,7 +85,7 @@ func runSubcommand(args []string, stdout, stderr io.Writer) int {
 		usage(stderr)
 		return exitUsage
 	}
-	return cmd.run(args[1:], stdout, stderr)
+	return cmd.start(args[1:], stdout, stderr)
 }
 
 func usage(w io.Writer) {

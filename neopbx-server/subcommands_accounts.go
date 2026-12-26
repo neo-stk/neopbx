@@ -32,16 +32,19 @@ import (
 
 func init() {
 	subcommands["reset-password"] = subcommand{
-		usage: "reset-password USERNAME [--password-stdin] [--remove-second-factor] [--sign-in-here]   set a new password and end the account's sessions; --sign-in-here also for an owner who signs in through a provider or the directory: they sign in with the password here from then on",
-		run:   runResetPassword,
+		usage:   "reset-password USERNAME [--password-stdin] [--remove-second-factor] [--sign-in-here]   set a new password and end the account's sessions; --sign-in-here also for an owner who signs in through a provider or the directory: they sign in with the password here from then on",
+		run:     runResetPassword,
+		asOwner: true,
 	}
 	subcommands["forget-directory-entry"] = subcommand{
-		usage: "forget-directory-entry USERNAME [--dn DN | --release]   give a directory account the entry its person has now (after the entry moved), or let a disabled account's entry go",
-		run:   runForgetDirectoryEntry,
+		usage:   "forget-directory-entry USERNAME [--dn DN | --release]   give a directory account the entry its person has now (after the entry moved), or let a disabled account's entry go",
+		run:     runForgetDirectoryEntry,
+		asOwner: true,
 	}
 	subcommands["console-allow-from"] = subcommand{
-		usage: "console-allow-from show | clear   show or clear the console's network allow list",
-		run:   runConsoleAllowFrom,
+		usage:   "console-allow-from show | clear   show or clear the console's network allow list",
+		run:     runConsoleAllowFrom,
+		asOwner: true,
 	}
 }
 

@@ -266,6 +266,22 @@ neopbx local migrate --status >"$work/migrate.out" 2>&1 || fail "neopbx local mi
 [ -z "$(find /var/lib/neopbx -user root -print -quit)" ] || fail "neopbx local left files owned by root in the data folder"
 pass "signed in as owner with the password from the file; it is in no log; neopbx local runs as neopbx"
 
+step "a backup and a restore by root, from files only root may read (#3191)"
+(umask 077; echo a-passphrase-for-the-test >"$work/passphrase")
+as_root() { NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env /opt/neopbx/bin/neopbx-server "$@"; }
+as_root backup --name root --passphrase-file "$work/passphrase" >"$work/backup.out" 2>&1 || fail "backup as root: $(cat "$work/backup.out")"
+file=$(sed -n 's/^Wrote \(.*\) ([0-9]* bytes).*/\1/p' "$work/backup.out")
+cp "$file" "$work/root.tar"
+chown root:root "$work/root.tar"
+chmod 0600 "$work/root.tar"
+systemctl stop "$SERVER"
+as_root restore "$work/root.tar" --passphrase-file "$work/passphrase" --yes >"$work/restore.out" 2>&1 || fail "restore as root: $(cat "$work/restore.out")"
+[ -z "$(find /var/lib/neopbx -user root -print -quit)" ] || fail "the restore left files owned by root"
+systemctl start "$SERVER"
+wait_for "the server on the restored data" 60 connected
+sign_in
+pass "the server runs on what root restored, and nothing of it is root's"
+
 status=$(curl -fsS -b "$work/jar" "$BASE/api/pbx/status")
 grep -q '"connected":true' <<<"$status" || fail "pbx status: not connected: $status"
 grep -q '"matches_disk":true' <<<"$status" || fail "pbx status: the files differ from the applied revision: $status"
