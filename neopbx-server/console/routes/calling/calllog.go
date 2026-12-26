@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/exportfile"
 )
 
@@ -64,32 +65,40 @@ func (h *handlers) exportCalls(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var rows [][]string
 	total := 0
-	for offset := 0; allowedQueue && offset < ExportMax; offset += exportBatch {
-		batch, n, err := calling.ListCalls(ctx, h.d.Store, scope, f, min(exportBatch, ExportMax-offset), offset)
-		if err != nil {
-			routeutil.Internal(w, r, "export", err)
-			return
-		}
-		total = n
-		for _, c := range batch {
-			answered, ended := "", ""
-			if c.AnsweredAt != nil {
-				answered = exportfile.Time(c.AnsweredAt.Time)
+	// One state of the journal for every batch: a call written meanwhile
+	// would move the later ones
+	err = h.d.Store.InSnapshot(ctx, func(tx *store.Tx) error {
+		for offset := 0; allowedQueue && offset < ExportMax; offset += exportBatch {
+			batch, n, err := calling.ListCalls(ctx, tx, scope, f, min(exportBatch, ExportMax-offset), offset)
+			if err != nil {
+				return err
 			}
-			if c.EndedAt != nil {
-				ended = exportfile.Time(c.EndedAt.Time)
+			total = n
+			for _, c := range batch {
+				answered, ended := "", ""
+				if c.AnsweredAt != nil {
+					answered = exportfile.Time(c.AnsweredAt.Time)
+				}
+				if c.EndedAt != nil {
+					ended = exportfile.Time(c.EndedAt.Time)
+				}
+				rows = append(rows, []string{
+					c.ID, exportfile.Time(c.StartedAt.Time), answered, ended, c.Direction, c.DepartmentID,
+					exportfile.Text(c.FromNumber), exportfile.Text(c.FromName), c.FromExtensionID, exportfile.Text(c.ToNumber),
+					exportfile.Text(c.ToName), c.ToExtensionID, c.AnsweredExtensionID, c.TrunkID, exportfile.Text(c.DID),
+					exportfile.Text(c.CallerIDPresented), boolCell(c.Anonymous), boolCell(c.Emergency), exportfile.Int(c.RingMS),
+					exportfile.Int(c.TalkMS), c.Outcome, c.EndedBy, exportfile.Int(int64(c.Cause)), boolCell(c.HelpLine),
+				})
 			}
-			rows = append(rows, []string{
-				c.ID, exportfile.Time(c.StartedAt.Time), answered, ended, c.Direction, c.DepartmentID,
-				exportfile.Text(c.FromNumber), exportfile.Text(c.FromName), c.FromExtensionID, exportfile.Text(c.ToNumber),
-				exportfile.Text(c.ToName), c.ToExtensionID, c.AnsweredExtensionID, c.TrunkID, exportfile.Text(c.DID),
-				exportfile.Text(c.CallerIDPresented), boolCell(c.Anonymous), boolCell(c.Emergency), exportfile.Int(c.RingMS),
-				exportfile.Int(c.TalkMS), c.Outcome, c.EndedBy, exportfile.Int(int64(c.Cause)), boolCell(c.HelpLine),
-			})
+			if len(batch) < exportBatch {
+				break
+			}
 		}
-		if len(batch) < exportBatch {
-			break
-		}
+		return nil
+	})
+	if err != nil {
+		routeutil.Internal(w, r, "export", err)
+		return
 	}
 	body, err := exportfile.CSV(exportColumns, rows)
 	if err != nil {
