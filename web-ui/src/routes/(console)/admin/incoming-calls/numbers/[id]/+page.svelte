@@ -404,11 +404,11 @@
 		const v = $state.snapshot(form.values) as Values;
 		const dirty = form.dirty;
 		const dId = did?.id;
+		const gen = ++previewGen;
 		if (!dId || !dirty) {
 			untrack(() => (preview = null));
 			return;
 		}
-		const gen = ++previewGen;
 		const body: IncomingPreview = {
 			destination: v.destination,
 			schedule_id: v.schedule_id,
