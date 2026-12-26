@@ -371,7 +371,10 @@ class CallEngine {
   /// With [microphoneOptional] (an emergency number) the call goes on when
   /// the microphone cannot be opened: the other side still gets the
   /// caller's number and hears silence, the snapshot says
-  /// `microphoneMissing`, and [retryMicrophone] tries again.
+  /// `microphoneMissing`, and [retryMicrophone] tries again. Such a call goes
+  /// out at once: the others are put aside when it is on its way, whatever
+  /// the server answers to that. When it can't go out they stay as they are.
+  /// Any other call goes out after the holds of the others.
   ///
   /// Throws [ArgumentError] if [input] is not a dialable number, or
   /// [CallEngineException] when not registered.
@@ -426,7 +429,9 @@ class CallEngine {
     required bool microphoneOptional,
     required bool waitForSocket,
   }) async {
-    await _holdOthers(exceptId: null, turnedTo: turn);
+    if (!microphoneOptional) {
+      await _holdOthers(exceptId: null, turnedTo: turn);
+    }
 
     final pc = await _config.mediaEngine.createPeerConnection(
       iceServers: _iceServers,
@@ -470,7 +475,7 @@ class CallEngine {
         fallbackNumber: target,
       )..microphoneOptional = microphoneOptional;
       call = created;
-      if (identical(_turnedTo, turn)) {
+      if (microphoneOptional || identical(_turnedTo, turn)) {
         _turnedTo = created;
         _activeCallId = created.id;
       } else {
@@ -510,6 +515,9 @@ class CallEngine {
       _activeCallId = call!.id;
     }
     _emit();
+    if (microphoneOptional) {
+      _putOthersAside(call!);
+    }
     return call!.id;
   }
 
@@ -646,8 +654,9 @@ class CallEngine {
   /// When the server refuses it, the call goes on as before and this throws.
   /// With [forAnotherCall] the person talks in another call now: this one
   /// stays on hold here, without microphone and sound, whatever the server
-  /// answers. A refused hold is sent once more a second later. An emergency
-  /// call always goes on as before: whoever took it keeps hearing the person.
+  /// answers. A refused hold is sent once more a second later. One that is
+  /// not up yet goes on hold when it is. An emergency call always goes on as
+  /// before: whoever took it keeps hearing the person.
   Future<void> hold(String callId, {bool forAnotherCall = false}) async {
     _ensureNotDisposed();
     final call = _requireLiveCall(callId);
@@ -657,6 +666,11 @@ class CallEngine {
     if (!call.localHold &&
         call.state != CallState.answered &&
         call.state != CallState.heldByRemote) {
+      if (forAnotherCall &&
+          !call.microphoneOptional &&
+          call.state != CallState.ringingIn) {
+        await _leave(call);
+      }
       return;
     }
     if (forAnotherCall) {
@@ -716,10 +730,25 @@ class CallEngine {
     return sent;
   }
 
-  /// Leaves a call that is not up yet: no microphone and no sound here, and
-  /// it goes on hold as soon as it is up ([_onSessionConfirmed]).
+  /// Puts every call but [emergency] aside at once and waits for none.
+  void _putOthersAside(_ManagedCall emergency) {
+    for (final other in _liveCalls()) {
+      if (!identical(other, emergency)) {
+        unawaited(
+          hold(other.id, forAnotherCall: true).catchError((Object _) {}),
+        );
+      }
+    }
+  }
+
+  /// Leaves a call that is not up, or not up yet: no microphone and no sound
+  /// here. It goes on hold as soon as it is up ([_onSessionConfirmed]), one
+  /// that reconnects with that.
   Future<void> _leave(_ManagedCall call) async {
     call.putAside = true;
+    if (call.answeredAt != null) {
+      call.localHold = true;
+    }
     final pc = call.peerConnection;
     if (pc != null) {
       await pc.attachLocalTrack(null);

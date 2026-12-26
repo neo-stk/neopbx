@@ -2045,6 +2045,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       // An emergency call never waits for a socket that dropped: the person
       // is told at once (#2311)
       final engineCallId = await slot.engine.dial(target, microphoneOptional: emergency, waitForSocket: !emergency);
+      if (emergency) _putOthersAside(slot, forEmergency: true);
       final key = _callKey(slot.system.id, engineCallId);
       final meta = _callMeta.putIfAbsent(key, () => _CallMeta(systemId: slot.system.id, engineCallId: engineCallId));
       meta
@@ -2646,7 +2647,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         _joinEngineOnly();
       case tc.OutgoingCallStartedEvent(:final callId, :final handle):
         final (target, system) = _fromCallList(handle);
-        unawaited(_startCall(target, existingTelecomCallId: callId, on: system));
+        // The phone put the others on hold for this one, or does so now
+        _startingOnPhone++;
+        _allLiveCalls().where((c) => _inFlightEngineHold[c.key] ?? false).forEach(_putAside);
+        unawaited(_startCall(target, existingTelecomCallId: callId, on: system).whenComplete(() => _startingOnPhone--));
       case tc.AudioRoutesChangedEvent():
       case tc.AudioSessionStateEvent():
       case tc.ProximityChangedEvent():
@@ -2832,21 +2836,34 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
   }
 
-  /// Whether the person is in another call than [key]; one that only rings or
-  /// is on hold is none.
-  bool _inAnotherCall(String key) => _allLiveCalls().any(
-    (c) => c.key != key && c.snapshot.state != ce.CallState.ringingIn && c.snapshot.state != ce.CallState.heldByMe,
-  );
+  /// Calls the phone's own call screen, a car or a watch is starting now.
+  int _startingOnPhone = 0;
+
+  /// Whether the person is in another call than [key], or starts one on the
+  /// phone's call screen; one that only rings or is on hold is none.
+  bool _inAnotherCall(String key) =>
+      _startingOnPhone > 0 ||
+      _allLiveCalls().any(
+        (c) => c.key != key && c.snapshot.state != ce.CallState.ringingIn && c.snapshot.state != ce.CallState.heldByMe,
+      );
 
   /// Puts the calls of the other phone systems aside for one answered on
-  /// [slot]; the engine does so with those of its own. An emergency call is
-  /// left as it is.
-  void _putOthersAside(_SystemSlot slot) {
+  /// [slot], or an emergency call placed there; the engine does so with those
+  /// of its own. Another emergency call is left as it is. Calls that nobody
+  /// answered yet go aside for an emergency call only.
+  void _putOthersAside(_SystemSlot slot, {bool forEmergency = false}) {
     for (final c in _allLiveCalls()) {
       if (identical(c.slot, slot) || (_callMeta[c.key]?.emergency ?? false)) continue;
-      unawaited(c.slot.engine.hold(c.snapshot.id, forAnotherCall: true).catchError((Object _) {}));
+      final up = switch (c.snapshot.state) {
+        ce.CallState.connecting || ce.CallState.answered || ce.CallState.heldByRemote || ce.CallState.heldByMe => true,
+        _ => false,
+      };
+      if (up || forEmergency) _putAside(c);
     }
   }
+
+  void _putAside(_LiveCallRef c) =>
+      unawaited(c.slot.engine.hold(c.snapshot.id, forAnotherCall: true).catchError((Object _) {}));
 
   Future<void> _reconcileEngineHold(
     ({_SystemSlot slot, String engineCallId, String key}) ref, {
