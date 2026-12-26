@@ -236,12 +236,13 @@ Future<void> _followCall(Ref ref, CallViewState? prev, CallViewState? next) asyn
     strip.setPopup(true);
     await window.popup(width: popupSize.width.round(), height: popupSize.height.round());
   } else if (!ringing && popped) {
+    // Read first: from here on the window's place is written down again
+    final place = await windowPlace(window, ref.read(preferencesProvider));
     strip.setPopup(false);
     // A window that does not dock gets its frame and place back; a docked
     // one takes its edge again when it shows.
     if (!ref.read(stripDockedProvider)) {
       await window.undock();
-      final place = await windowPlace(window, ref.read(preferencesProvider));
       if (place != null) await window.setFrame(place);
     }
     if (next != null) {

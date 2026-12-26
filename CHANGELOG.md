@@ -1,17 +1,20 @@
 ## [Unreleased]
 
-### Changed
-- The desktop app for Linux also runs on Debian 12, Ubuntu 22.04 and openSUSE Leap 15.6. Its packages were built for newer
-  systems before, and the app did not start there (#3207).
-- Run as root, `neopbx-server backup --out DIR` writes the backup as the account that owns the data folder, so that account
-  has to be able to write to DIR (#3191).
-
 ### Fixed
 - Run as root on a native install, `neopbx-server restore` and `backup` leave no files the server cannot read. They work
   with the rights of the account that owns the data folder, also with a backup or a passphrase file only root may read, or
   stop before they change anything (#3191).
 - `neopbx.sh update` goes back to the version before also when systemd reports an error at the start of the new server.
   Before, the script stopped there and the server stayed down (#3190).
+- The desktop app for Linux stays in the tray when you close its window, so calls still ring. It asks the first time, as on
+  Windows. Before, closing the window ended the app (#3212).
+- In a wide window the desktop app asks its questions at closing and quitting. Before, closing did nothing there the first
+  time (#3212).
+- The desktop app's window on Linux comes back in its own place and size after an unanswered call in the tray (#3213).
+- The desktop app in the tray no longer brings its window up every ten minutes while the fax printer cannot start. It says
+  so once (#3214).
+- The desktop app for Linux starts on Debian 12, Ubuntu 22.04 and openSUSE Leap 15.6. It was built for newer systems
+  before (#3207).
 - The `.deb` and `.rpm` of the desktop app name every library the app needs. On a bare system it did not start, or its
   window stayed black (#3207).
 
