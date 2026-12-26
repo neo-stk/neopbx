@@ -1394,7 +1394,7 @@
             "body": "{{caller.name}} ({{caller.number}}) left a message.",
             "recording": "message",
             "subject": "Message from {{caller.number}}",
-            "to": "office@example.com"
+            "to": ""
            },
            "id": "<id>",
            "label": "",
