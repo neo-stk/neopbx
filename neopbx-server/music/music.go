@@ -33,6 +33,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -479,7 +480,7 @@ func fileName(position int, token string) string { return fmt.Sprintf("%03d-%s",
 // AddFile converts an upload and adds it at the end of a class.
 func (s *Service) AddFile(ctx context.Context, name, title string, data []byte, write func(tx *store.Tx, f File) error) (File, error) {
 	title = strings.TrimSpace(title)
-	if title == "" || len(title) > MaxTitle || strings.ContainsAny(title, "\r\n\t") {
+	if title == "" || utf8.RuneCountInString(title) > MaxTitle || strings.ContainsAny(title, "\r\n\t") {
 		return File{}, ErrTitle
 	}
 	id, err := s.classID(ctx, s.DB, name)
