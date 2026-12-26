@@ -306,7 +306,7 @@ class _StatusSheetState extends ConsumerState<_StatusSheet> {
     if (picked == null || !mounted) return;
     var candidate = DateTime(now.year, now.month, now.day, picked.hour, picked.minute);
     if (!candidate.isAfter(now)) {
-      candidate = candidate.add(const Duration(days: 1));
+      candidate = DateTime(now.year, now.month, now.day + 1, picked.hour, picked.minute);
     }
     setState(() {
       _duration = _DurationPreset.custom;
