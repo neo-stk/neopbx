@@ -68,6 +68,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/mobilepush"
 	"github.com/neodeskapp/neopbx/neopbx-server/notifications"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
@@ -411,8 +412,7 @@ func New(o Options) (*Server, error) {
 			}
 		}
 		if o.CallLimits == nil {
-			zone := cfg.TimeZone
-			o.CallLimits = security.NewCallLimits(o.Store, o.Now, func() *time.Location { return zone })
+			o.CallLimits = security.NewCallLimits(o.Store, o.Now, serverzone.Location)
 			if o.Calling.Guard() == nil {
 				o.Calling.SetGuard(o.CallLimits)
 			}
@@ -544,7 +544,7 @@ func New(o Options) (*Server, error) {
 		o.Security.SetNotifier(&security.MailNotifier{DB: o.Store, Mail: mailer, I18n: o.I18n,
 			Language: func() string { return cfg.DefaultLanguage },
 			BaseURL:  func() string { return d.ConsoleURL(cfg.PublicURL, "") },
-			Zone:     func() *time.Location { return cfg.TimeZone }})
+			Zone:     serverzone.Location})
 	}
 	if o.Widgets == nil && o.Store != nil {
 		o.Widgets = widget.NewService(widget.Options{DB: o.Store, Hours: o.Calling.Schedules().HoursState})

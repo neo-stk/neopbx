@@ -14,6 +14,7 @@ import (
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // mailKind names invitations in the mail queue.
@@ -168,13 +169,11 @@ func (h *handlers) invite(w http.ResponseWriter, r *http.Request) {
 // link.
 func (h *handlers) inviteMail(r *http.Request, base string, m *meetings.Meeting, i meetings.Invitee, lang string) (pbxmail.Mail, error) {
 	t := func(key string, vars i18n.Vars) string { return h.d.I18n.T(lang, key, vars) }
-	zone := time.UTC
+	zone := serverzone.Location()
 	if m.TimeZone != "" {
 		if z, err := time.LoadLocation(m.TimeZone); err == nil {
 			zone = z
 		}
-	} else if h.d.Config != nil && h.d.Config.TimeZone != nil {
-		zone = h.d.Config.TimeZone
 	}
 	organiser := ""
 	if m.Organiser != nil {
