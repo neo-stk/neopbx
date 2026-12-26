@@ -1691,6 +1691,8 @@ turn the printer off in Settings.
   release build in `/opt/neopbx` with `/usr/bin/neopbx`, the menu entry `neopbx.desktop` and the
   icons as `org.neopbx.app`, and an AppImage that holds the same build. Next to the program each
   has a file `package-kind` (`deb`, `rpm`, `appimage`) that says which package it came from.
+  It is built on Ubuntu 22.04, the oldest system it runs on, and the deb and the rpm name every
+  library the app needs on a bare system (`tool/check_bare_linux.sh` starts both in one).
   appimagetool and the AppImage runtime are pinned by their SHA-256 in CI. The files are
   `neopbx-desktop-<version>-linux-<arch>.<deb|rpm|AppImage>`.
 - Windows (`tool/package_windows.sh`, `windows/packaging/`): both packages bring the Visual C++
