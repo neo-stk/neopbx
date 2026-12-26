@@ -64,7 +64,7 @@ typedef LiveSocketOpener = Future<WebSocket> Function();
 /// The pause before try [attempt] (1, 2, ...): 1, 2, 4, 8, 16, then 30 s,
 /// each 20 % shorter or longer at random so phones do not come back at once.
 Duration liveBackoff(int attempt, {Random? random}) {
-  final base = min(30, pow(2, max(0, attempt - 1)).toInt());
+  final base = min(30, 1 << (attempt - 1).clamp(0, 5));
   final jitter = 0.8 + (random ?? Random()).nextDouble() * 0.4;
   return Duration(milliseconds: (base * 1000 * jitter).round());
 }
@@ -73,7 +73,7 @@ Duration liveBackoff(int attempt, {Random? random}) {
 /// (close code 4000): 30, 60, 120, 240, then 300 s, each 20 % shorter or longer
 /// at random so displaced clients do not evict each other in a loop.
 Duration liveReplacedBackoff(int attempt, {Random? random}) {
-  final base = min(300, 30 * pow(2, max(0, attempt - 1)).toInt());
+  final base = min(300, 30 << (attempt - 1).clamp(0, 4));
   final jitter = 0.8 + (random ?? Random()).nextDouble() * 0.4;
   return Duration(milliseconds: (base * 1000 * jitter).round());
 }

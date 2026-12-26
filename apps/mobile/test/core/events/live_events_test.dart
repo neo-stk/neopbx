@@ -266,6 +266,8 @@ void main() {
     expect(liveReplacedBackoff(1).inMilliseconds, inInclusiveRange(24000, 36000));
     expect(liveReplacedBackoff(2).inMilliseconds, inInclusiveRange(48000, 72000));
     expect(liveReplacedBackoff(10).inMilliseconds, inInclusiveRange(240000, 360000));
+    expect(liveReplacedBackoff(60).inMilliseconds, inInclusiveRange(240000, 360000));
+    expect(liveReplacedBackoff(100).inMilliseconds, inInclusiveRange(240000, 360000));
 
     // Default replaced backoff produces a >= 24 s retry wait instead of ~1 s.
     final liveDefault = LiveEventSocket(sockets.opener(CookieJar()));
@@ -448,6 +450,9 @@ void main() {
     expect(liveBackoff(1).inMilliseconds, inInclusiveRange(800, 1200));
     expect(liveBackoff(3).inMilliseconds, inInclusiveRange(3200, 4800));
     expect(liveBackoff(20).inMilliseconds, inInclusiveRange(24000, 36000));
+    // A night without the server: the pause stays.
+    expect(liveBackoff(64).inMilliseconds, inInclusiveRange(24000, 36000));
+    expect(liveBackoff(100).inMilliseconds, inInclusiveRange(24000, 36000));
   });
 
   test('a non-101 answer that never closes its body still fails promptly with SocketRefused', () async {
