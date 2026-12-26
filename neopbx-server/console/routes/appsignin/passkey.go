@@ -192,6 +192,10 @@ func (h *handlers) stepUp(w http.ResponseWriter, r *http.Request) {
 		answerLocked(w, r, locked)
 		return
 	}
+	if in.Passkey != nil && stepErr != nil && !authn.EntryRefused(stepErr) {
+		routeutil.Internal(w, r, "app step-up", stepErr)
+		return
+	}
 	if !confirmed {
 		fail(w, r, http.StatusForbidden, "step_up_failed")
 		return
