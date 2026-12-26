@@ -940,6 +940,30 @@ check "and says the server runs the version before again" yes "$(grep -q 'stoppe
 check "the server is stopped and started again" "stop neopbx-server.service|start neopbx-server.service" "$(paste -sd'|' "$units")"
 check "the binary stays the one before" "$(sha256 "$work/s2")" "$(sha256 "$ROOT/opt/neopbx/bin/neopbx-server")"
 rm -f "$units"
+# systemctl start itself returns an error: the check goes on and the server
+# from before comes back (#3190). With the script's own set -e.
+# shellcheck disable=SC2329
+out=$( (
+	set -e
+	systemctl() {
+		case "$1" in
+		show) ;;
+		start) echo start >>"$units"; [ "$(binary_version "$B")" != 0.0.8 ] ;;
+		*) echo "$1" >>"$units" ;;
+		esac
+	}
+	restarts() { echo 0; }
+	wait_server() { [ "$(binary_version "$B")" != 0.0.8 ]; }
+	running_version() { :; }
+	journal() { :; }
+	write_system_files() { :; }
+	NEW_SERVER=$work/s1 NEW_SERVER_VERSION=0.0.8
+	update_server
+) 2>&1)
+check "a start that returns an error puts the server from before back" "1 yes 0.0.9 start start" \
+	"$? $(grep -q 'rolled back: the server runs 0.0.9 again' <<<"$out" && echo yes || echo no) $(binary_version "$B") $(grep start "$units" | xargs)"
+rm -rf "$D/before-update" "$D"/neopbx.db.before-rollback-*
+rm -f "$units"
 
 echo 'NEOPBX_DATABASE_URL=postgres://pbx@db/pbx' >>"$env_file"
 out=$(snapshot_db 2>&1)
