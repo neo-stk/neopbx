@@ -8,10 +8,10 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test e2e/people/invitation-stack.spec.ts
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { UI, e2ePassword } from '../roles.ts';
+import { UI } from '../roles.ts';
 import { makeAccount, uniqueName, write } from '../stack.ts';
 import { ownerApi } from '../extensions/actions.ts';
-import { confirm, dialog } from './actions.ts';
+import { confirm, dialog, stepUpIfAsked } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 // Making an invitation answers 403 step_up_required until the owner confirmed it is them
@@ -45,13 +45,7 @@ async function invite(page: import('@playwright/test').Page, id: string): Promis
 	await d.getByRole('button', { name: 'Make invitation' }).click();
 	// The owner's session may have stepped up a moment ago; else the dialog asks
 	const qr = d.getByRole('img', { name: 'QR code of the app invitation for Nora Lindqvist' });
-	const password = d.getByLabel('Your password');
-	await expect(qr.or(password)).toBeVisible();
-	if (await password.isVisible()) {
-		await password.fill(e2ePassword());
-		await d.getByRole('button', { name: 'Make invitation' }).click();
-	}
-	await expect(qr).toBeVisible();
+	await stepUpIfAsked(page, qr);
 	const link = ((await d.locator('code.value').first().textContent()) ?? '').trim();
 	expect(link).toMatch(/\/invite#secret=[0-9a-f]{64}&v=1$/);
 	await d.getByRole('button', { name: 'Done' }).click();
