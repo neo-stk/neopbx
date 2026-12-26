@@ -2111,7 +2111,9 @@ class CallEngine {
           other.putAside = true;
           continue;
         }
-        if (other.state == CallState.connecting) {
+        if (other.state == CallState.connecting ||
+            (other.state == CallState.reconnecting &&
+                !other.microphoneOptional)) {
           await _leave(other);
           continue;
         }

@@ -2735,6 +2735,28 @@ void main() {
       });
     });
 
+    test('a call that reconnects goes on hold when the person turns to another',
+        () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) = talkingAndRinging(async, []);
+        answer(h, second, async);
+        async.elapse(const Duration(seconds: 3));
+        expectAside(h, first, media);
+        h.server.reInviteDelay = const Duration(milliseconds: 500);
+        h.server.activeSocket!.closeFromServer(1006, 'dropped');
+        async.elapse(const Duration(milliseconds: 1200));
+        expect(
+          h.engine.state.callById(second)?.state,
+          CallState.reconnecting,
+        );
+        unawaited(h.engine.resume(first));
+        async.elapse(const Duration(seconds: 30));
+        expectTalking(h, first, media);
+        expectAside(h, second, h.media.createdPeers[1]);
+        done(h, async);
+      });
+    });
+
     test('stays on hold when the button asked and the answer comes after', () {
       fakeAsync((async) {
         final (:h, :first, :second, :media) = talkingAndRinging(async, [491]);
