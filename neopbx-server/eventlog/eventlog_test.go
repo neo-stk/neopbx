@@ -74,6 +74,9 @@ func TestTheWatcherWritesLinkAndTrunkChangesOnce(t *testing.T) {
 	if got := codes(t, db, Filter{Search: "MAIN LINE"}); !eq(got, []string{CodeTrunkDown, CodeTrunkUp}) {
 		t.Errorf("search by a detail %v", got)
 	}
+	if got := codes(t, db, Filter{Search: "backup_upload_failed"}); !eq(got, []string{CodeBackupFailed}) {
+		t.Errorf("search with an underscore %v", got)
+	}
 	if _, total, _ := List(ctx, db, Filter{}, 2, 0); total != 6 {
 		t.Errorf("total %d, want 6", total)
 	}
