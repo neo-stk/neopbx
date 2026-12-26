@@ -12,6 +12,7 @@
 		type SecurityFeed,
 		type SecurityFeedAnswer
 	} from '#lib/api/security.ts';
+	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -27,13 +28,16 @@
 		onsaved
 	}: { feed?: SecurityFeed | null; onclose: () => void; onsaved: (a: SecurityFeedAnswer) => void } = $props();
 
+	/** The longest wait between fetches the server takes, a week */
+	const MAX_HOURS = 168;
+
 	// The sheet edits a copy; it opens anew for each feed
 	// svelte-ignore state_referenced_locally
 	let name = $state(feed?.name ?? '');
 	// svelte-ignore state_referenced_locally
 	let url = $state(feed?.url ?? '');
 	// svelte-ignore state_referenced_locally
-	let hours = $state(Math.round((feed?.refresh_seconds ?? 21600) / 3600));
+	let hours = $state<number | null>(Math.max(1, Math.round((feed?.refresh_seconds ?? 21600) / 3600)));
 	// svelte-ignore state_referenced_locally
 	let enabled = $state(feed?.enabled ?? true);
 	let busy = $state(false);
@@ -45,12 +49,16 @@
 			message = t('security.feed_required');
 			return;
 		}
+		if (hours === null || !Number.isInteger(hours) || hours < 1 || hours > MAX_HOURS) {
+			message = t('settings.call_flow_limits.invalid', { max: formatNumber(MAX_HOURS) });
+			return;
+		}
 		busy = true;
 		const body = {
 			name: name.trim(),
 			url: url.trim(),
 			enabled,
-			refresh_seconds: Math.max(1, Math.round(hours)) * 3600
+			refresh_seconds: hours * 3600
 		};
 		try {
 			const current = feed;
@@ -107,7 +115,7 @@
 					describedby={f.describedby}
 					type="number"
 					min={1}
-					max={168}
+					max={MAX_HOURS}
 					width="short"
 					bind:value={hours}
 				/>
