@@ -35,7 +35,10 @@ type siteParts struct {
 //
 // secret is the server's, "" on a standby server, which has the same one and
 // answers for no tunnel of the server that runs.
-func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret string) *siteParts {
+//
+// ports is the row of the phones' ports, and check has Asterisk ask devices
+// whether they are there.
+func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret, ports string, check func(context.Context, []string)) *siteParts {
 	p := &siteParts{https: newConnListener(), http: newConnListener()}
 	asterisk := netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(cfg.SIPPort))
 	var resetKey []byte
@@ -43,7 +46,7 @@ func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret string)
 		resetKey = []byte("sites tunnel reset key\x00" + secret)
 	}
 	p.svc = sites.New(sites.Options{
-		DB: db, Asterisk: asterisk, ResetKey: resetKey,
+		DB: db, Asterisk: asterisk, ResetKey: resetKey, Ports: ports, Check: check,
 		Pins: func() []string {
 			if m == nil {
 				return []string{}

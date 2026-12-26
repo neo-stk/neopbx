@@ -62,6 +62,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/reload"
 	"github.com/neodeskapp/neopbx/neopbx-server/routepoints"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
@@ -554,7 +555,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	if failover.IsStandby(saved) {
 		siteSecret = ""
 	}
-	siteSrv := newSites(cfg, db, certManager, siteSecret)
+	siteSrv := newSites(cfg, db, certManager, siteSecret, saved[sites.KeyPorts], link.CheckDevices)
 	defer siteSrv.close()
 	certManager.SetChanged(func() {
 		if link != nil {

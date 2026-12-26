@@ -170,6 +170,26 @@ broke. A gateway that comes back in that time gets the same UDP sockets toward A
 registrations stay valid and calls go on once the audio flows again. The newest tunnel of a site is the
 one that counts; the one before ends and cannot come back.
 
+### Phones over a restart
+
+Asterisk calls a phone at the port of its flow, and keeps the registration in its own database over
+a restart. So the server's end keeps the ports too. They are in `server_config` under
+`sites.phone_ports`: for each site the port, the phone's address, its user and until when. When the
+gateway is back after a restart, or after more than the 2 minutes, every phone whose registration
+lasts gets its old port before anything else opens one, and calls reach it without a new sign-in.
+The server then has Asterisk ask those of the site's phones it did not reach meanwhile, instead of
+taking them for offline until Asterisk's next round.
+
+- A port counts for as long as Asterisk said the registration lasts, and one read from the database
+  after a start for up to 2 hours longer. No other phone gets it in that time, also when the phone
+  itself is on another one by then.
+- The row is written 2 seconds after a phone is new and at the stop, with 2 hours more than the
+  registration lasts, so phones that only refresh cause a write every few hours. A server that is
+  killed within the 2 seconds loses the newest phones.
+- A site keeps at most 2048 ports, and 32 for one user.
+- When another program has the port after the restart, the phone gets a new one and rings once it has
+  registered again, by its own timer.
+
 ### A call while the tunnel is away
 
 A call that the server has not answered at all, not even with a `100`, waits at the gateway. When the
@@ -539,6 +559,8 @@ fixed limit, and the status counts phones and calls.
 - `sites/restart_test.go`: the server's end stops, vanishes and comes back, with ordinary calls and calls
   to 112 placed before and meanwhile; a line that stands still for 4, 8 and 16 seconds with a call up; a
   line that loses 30 % each way; a gateway the server refuses.
+- `sites/ports_test.go`: a phone rings after a stop, a kill and a long break without a new sign-in; a
+  port that is taken; who gets a kept port, and how often the row is written.
 - `sites/media_ports_test.go`: a call to 112 beside calls that wait, with sound before the answer,
   through a tunnel that breaks while it rings and while it is up; and which phone addresses the relay
   keeps.

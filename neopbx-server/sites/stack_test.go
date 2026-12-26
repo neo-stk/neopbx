@@ -77,6 +77,8 @@ type stack struct {
 	quicPort  int
 	down      context.CancelFunc // ends the QUIC port and the sockets
 	noSockets atomic.Bool        // the WebSocket gets nowhere
+	grace     time.Duration
+	check     func(context.Context, []string)
 }
 
 func newStack(t *testing.T, quic bool) *stack {
@@ -103,7 +105,11 @@ func (st *stack) start(t *testing.T, addr string, udp int) {
 	t.Helper()
 	cert, serverTLS := st.cert, &tls.Config{Certificates: []tls.Certificate{st.cert}}
 	lo := netip.MustParseAddr("127.0.0.1")
-	svc := New(Options{DB: st.db, Asterisk: st.asterisk.LocalAddr().(*net.UDPAddr).AddrPort(), Bind: func(int64) netip.Addr { return lo },
+	row, _, err := st.db.GetConfig(st.ctx, KeyPorts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := New(Options{Grace: st.grace, Ports: row, Check: st.check, DB: st.db, Asterisk: st.asterisk.LocalAddr().(*net.UDPAddr).AddrPort(), Bind: func(int64) netip.Addr { return lo },
 		Pins: func() []string { return []string{st.serverPin} }, ResetKey: []byte("test-only reset key"),
 		Provisioning: func(kind byte, c net.Conn) {
 			// The phones' listener: TLS with the server's certificate,

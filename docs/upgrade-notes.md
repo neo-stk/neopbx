@@ -3,6 +3,22 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Update the gateways of remote sites after the server
+
+Update the server first, then run the gateway's install line again with the new version. Do it while nobody is on the phone:
+a call that is up at the site loses its sound when the server or the gateway restarts, and until both are back the site
+needs a mobile phone for emergency calls. An old gateway goes on working as before. With the new one, emergency calls get
+their sound first when many calls come at once, and phones are told at once that the server is away.
+
+The restart of this update still takes as long as before: a site is away for up to 40 seconds, emergency calls included, and
+its phones ring once they have registered again, because the server did not keep their ports yet. Restart a phone to have it
+register at once. From the next restart on, a site is back about a second after the server is up, and its phones ring right
+away.
+
+When the server is gone without a stop, as after a power cut, somebody who dials 112 at a site still waits up to about 30
+seconds until the phone says that the call does not go through. Nothing dials again by itself. At a site without a mobile
+phone, people have to hang up and dial again until the call goes through, so restart the server while nobody is there.
+
 ## Too many wrong codes pause the authenticator app
 
 After 20 wrong codes within an hour, each after the right password, an account's codes from the authenticator app are
@@ -56,11 +72,6 @@ paired again. Give the server a certificate and pair it with the https address.
 
 A slow download at a remote site, such as a phone's firmware, no longer holds up the site's calls. This takes the new
 version on the server and on the gateway. An old gateway goes on working as before.
-
-With 1.2.1 emergency calls at a site get their sound first when many calls come at once. This needs 1.2.1 on the gateway
-too. Update the server first, then run the gateway's install line again with the new version. Do it while nobody is on the
-phone: a call that is up at the site loses its sound when the server or the gateway restarts, and until both are back the
-site needs a mobile phone for emergency calls.
 
 ## Networks with only IPv6
 
