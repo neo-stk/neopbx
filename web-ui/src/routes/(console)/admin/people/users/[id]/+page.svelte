@@ -135,12 +135,10 @@
 	let extensionVersion = $state('');
 
 	/**
-	 * Loads the person and the form. `keep` (a live resync, the phone engine
-	 * coming or going) keeps what the admin edited and has not saved yet.
+	 * Loads the person and the form. `keep` (a live resync, an action that
+	 * takes effect at once) keeps what the admin edited and has not saved yet.
 	 */
 	async function load(keep = false) {
-		const edits =
-			keep && dirty ? { mine: $state.snapshot(values) as Values, was: JSON.parse(initial) as Values } : null;
 		try {
 			const { engine: state, may: mayHere, ...p } = await getPerson(id);
 			person = p;
@@ -149,8 +147,17 @@
 			loadError = null;
 			notFound = false;
 			await Promise.all([loadForwarding(p), loadBox(p), loadExtensionVersion(p)]);
+			const edits =
+				keep && dirty
+					? { mine: $state.snapshot(values) as Values, was: JSON.parse(initial) as Values }
+					: null;
 			reset();
-			if (edits) values = keepEdits(values, edits.mine, edits.was);
+			if (edits) {
+				const fresh = values;
+				values = keepEdits(fresh, edits.mine, edits.was);
+				// No rules to edit: the extension is gone, or they could not be read
+				if (!fresh.profile) values.profile = null;
+			}
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 404) notFound = true;
 			else loadError = err instanceof Error && err.message ? err.message : t('users.load_failed');
@@ -600,7 +607,7 @@
 		try {
 			await withStepUp(() => removeSecondFactor(u.id));
 			toast.success(t('users.factor_removed', { name: u.display_name }));
-			void load();
+			void load(true);
 		} catch (err) {
 			failed(err);
 		}
@@ -620,7 +627,7 @@
 		try {
 			await withStepUp(() => releaseDirectoryEntry(u.id));
 			toast.success(t('users.entry_released', { name: u.display_name }));
-			void load();
+			void load(true);
 		} catch (err) {
 			failed(err);
 		}
@@ -643,7 +650,7 @@
 		try {
 			await withStepUp(() => (disable ? disableUser(u.id) : enableUser(u.id)));
 			toast.success(t(disable ? 'users.disabled_done' : 'users.enabled_done', { name: u.display_name }));
-			void load();
+			void load(true);
 		} catch (err) {
 			failed(err);
 		} finally {
@@ -694,7 +701,7 @@
 			toast.success(
 				t(enabled ? 'extensions.enabled_done' : 'extensions.disabled_done', { number: x.number })
 			);
-			void load();
+			void load(true);
 		} catch (err) {
 			failed(err);
 		} finally {
@@ -717,7 +724,7 @@
 		try {
 			await deleteExtension(x.id);
 			toast.success(t('extensions.deleted_done', { number: x.number }));
-			void load();
+			void load(true);
 		} catch (err) {
 			failed(err);
 		} finally {
@@ -807,7 +814,7 @@
 		<p><Button href={link('/admin/people')} icon={ICONS.open}>{t('users.back_to_list')}</Button></p>
 	</div>
 {:else if loadError}
-	<div class="page page-reading"><States kind="error" message={loadError} onretry={() => void load()} /></div>
+	<div class="page page-reading"><States kind="error" message={loadError} onretry={() => void load(true)} /></div>
 {:else if !person}
 	<div class="page page-reading"><States kind="loading" message={t('users.loading_one')} /></div>
 {:else}
@@ -1052,7 +1059,7 @@
 			</section>
 
 			{#if p.extension && p.devices}
-				<DevicesSection extensionId={p.extension.id} devices={p.devices} onchanged={() => void load()} />
+				<DevicesSection extensionId={p.extension.id} devices={p.devices} onchanged={() => void load(true)} />
 			{/if}
 
 			{#if values.profile}
@@ -1183,10 +1190,10 @@
 			/>
 		{/if}
 
-		<AccessSection user={p.user} {departments} {self} onchanged={() => void load()} />
+		<AccessSection user={p.user} {departments} {self} onchanged={() => void load(true)} />
 
 		{#if canEditAccount && !self}
-			<PasskeysSection user={p.user} mayDropFactor={canManageSignIn} onchanged={() => void load()} />
+			<PasskeysSection user={p.user} mayDropFactor={canManageSignIn} onchanged={() => void load(true)} />
 		{/if}
 
 		{#if canEditAccount || canDeleteAccount || (p.extension && (canEditExtension || canDeleteExtension))}
@@ -1264,11 +1271,11 @@
 			{departments}
 			account={{ id: p.user.id, display_name: p.user.display_name }}
 			onclose={() => (extensionSheet = false)}
-			onsaved={() => void load()}
+			onsaved={() => void load(true)}
 		/>
 	{/if}
 	{#if sourceOpen}
-		<SignInSourceSheet user={p.user} onclose={() => (sourceOpen = false)} onsaved={() => void load()} />
+		<SignInSourceSheet user={p.user} onclose={() => (sourceOpen = false)} onsaved={() => void load(true)} />
 	{/if}
 
 	{#if signInAs}
