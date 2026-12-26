@@ -16,6 +16,9 @@ const _t9 = {
 final _hasLetters = RegExp(r'[^\d\s+*#()\-/.]');
 final _whitespace = RegExp(r'\s+');
 
+/// Whether [query] is a name to search, not a number to call.
+bool isNameQuery(String query) => _hasLetters.hasMatch(query);
+
 /// A word as the digits of its letters: "Lea" is "532".
 String t9Word(String word) {
   final lower = word.toLowerCase();

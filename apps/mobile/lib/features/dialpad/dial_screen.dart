@@ -283,10 +283,9 @@ Future<void> placeCall(WidgetRef ref) async {
     if (redial != null) ref.read(dialProvider.notifier).paste(redial.number);
     return;
   }
-  final matches = await ref.read(dialMatchesProvider.future);
-  final best = matches.firstOrNull;
   final String target;
   if (dial.hasLetters) {
+    final best = (await ref.read(dialMatchesProvider.future)).firstOrNull;
     if (best == null) return;
     target = best.number;
   } else {

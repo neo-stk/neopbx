@@ -28,9 +28,12 @@ import 'package:neopbx/features/desktop/updates/quiet_moment.dart';
 import 'package:neopbx/features/desktop/updates/update_providers.dart';
 import 'package:neopbx/features/desktop/window/window_layout.dart';
 import 'package:neopbx/features/desktop/window/window_place.dart';
+import 'package:neopbx/features/dialpad/dial_contacts.dart';
+import 'package:neopbx/features/dialpad/dial_controller.dart';
 import 'package:neopbx/features/fax/fax_providers.dart';
 import 'package:neopbx/features/settings/first_run_screen.dart';
 import 'package:neopbx/features/settings/settings_screen.dart';
+import 'package:neopbx/features/team/team_models.dart';
 import 'package:neopbx/features/team/team_providers.dart';
 import 'package:neopbx/features/team/team_repository.dart';
 import 'package:neopbx/l10n/gen/app_localizations.dart';
@@ -60,6 +63,25 @@ class _Calls implements CallStateSource {
 
   @override
   bool get microphoneAllowed => true;
+}
+
+class _Starter implements CallStarter {
+  final placed = <String>[];
+
+  @override
+  Future<void> call(String target) async => placed.add(target);
+}
+
+class _Extension1120 implements DialContactsRepository {
+  const _Extension1120();
+
+  @override
+  Future<List<DialContact>> candidates(String query) async => const [
+    DialContact(id: 'mara', name: 'Mara Lind', number: '1120', extension: '1120', source: DialSource.colleague),
+  ];
+
+  @override
+  Future<DialContact?> lastDialled() async => null;
 }
 
 /// Records Answer and Decline; the rest does nothing.
@@ -423,6 +445,52 @@ void main() {
     await _settle(tester);
     expect(container.read(stripProvider).expanded, isFalse);
   }, variant: _desktop);
+
+  for (final section in [StripSection.call, StripSection.team]) {
+    testWidgets('Enter calls the number typed, not a match, in ${section.name}', (tester) async {
+      final starter = _Starter();
+      final (container, _) = await _pump(
+        tester,
+        overrides: [
+          callStarterProvider.overrideWithValue(starter),
+          dialContactsProvider.overrideWithValue(const _Extension1120()),
+          teamRepositoryProvider.overrideWithValue(
+            FakeTeamRepository(
+              snapshot: const TeamSnapshot(
+                colleagues: [
+                  TeamColleague(
+                    extensionId: 'e1120',
+                    number: '1120',
+                    name: 'Mara Lind',
+                    departmentId: '',
+                    departmentName: '',
+                    status: 'available',
+                    statusMessage: '',
+                    line: 'idle',
+                    ringing: false,
+                    devicesOnline: 1,
+                  ),
+                ],
+                departments: [],
+                favouriteIds: {},
+                favouritesStorage: FavouritesStorage.device,
+              ),
+            ),
+          ),
+        ],
+      );
+      container.read(stripProvider.notifier).show(section);
+      await _settle(tester);
+      for (final (text, called) in [('112', '112'), ('mara', '1120')]) {
+        await tester.enterText(find.byKey(const ValueKey('strip-field')), text);
+        await _settle(tester);
+        expect(find.textContaining('1120'), findsWidgets, reason: 'the match shows');
+        await tester.testTextInput.receiveAction(TextInputAction.go);
+        await _settle(tester);
+        expect(starter.placed.last, called);
+      }
+    }, variant: _desktop);
+  }
 
   testWidgets('a ringing call opens the column; Enter answers, Esc declines; folded, the strip shows both', (
     tester,

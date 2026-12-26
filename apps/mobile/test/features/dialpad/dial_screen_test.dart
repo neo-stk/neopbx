@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +20,17 @@ class _Calls implements CallStarter {
 
   @override
   Future<void> call(String target) async => placed.add(target);
+}
+
+/// A phonebook that never answers.
+class _LoadingContacts implements DialContactsRepository {
+  const _LoadingContacts();
+
+  @override
+  Future<List<DialContact>> candidates(String query) => Completer<List<DialContact>>().future;
+
+  @override
+  Future<DialContact?> lastDialled() async => null;
 }
 
 Finder _key(String label) => find.bySemanticsLabel(label);
@@ -100,6 +113,22 @@ void main() {
     await tester.tap(find.byType(CallButton));
     await tester.pumpAndSettle();
     expect(calls.placed, ['03023125417']);
+  });
+
+  testWidgets('a typed number is called while the contacts still load', (tester) async {
+    final calls = _Calls();
+    final container = await pumpApp(
+      tester,
+      overrides: [
+        callStarterProvider.overrideWithValue(calls),
+        dialContactsProvider.overrideWithValue(const _LoadingContacts()),
+      ],
+    );
+    container.read(dialProvider.notifier).paste('112');
+    await tester.pump();
+    await tester.tap(find.byType(CallButton));
+    await tester.pump();
+    expect(calls.placed, ['112']);
   });
 
   testWidgets('with nothing typed Call fills in the last number', (tester) async {
