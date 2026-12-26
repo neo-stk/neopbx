@@ -444,8 +444,11 @@ func (a *dialInApp) Timer(c *engine.Call, name string) {
 		svc, m, p := a.d.Service, a.meeting, a.part
 		background(c, func(ctx context.Context) any {
 			q, err := GetParticipant(ctx, svc.db, m.id, p.id)
-			if err != nil {
+			if errors.Is(err, ErrParticipantNotFound) {
 				return ""
+			}
+			if err != nil {
+				return p.State // unreadable just now: they wait on, and the next look tells
 			}
 			return q.State
 		}, func(c *engine.Call, v any) {

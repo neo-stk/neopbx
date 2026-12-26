@@ -270,6 +270,77 @@ func TestACallerWaitsInTheLobbyUntilAdmitted(t *testing.T) {
 	h.until("the dial after admission", func() bool { h.advance(time.Second); return len(h.sfu.Dials()) == 1 })
 }
 
+// A database that cannot be read for a moment does not turn a waiting
+// caller away.
+func TestACallerWaitsOnInTheLobbyWhileTheDatabaseFails(t *testing.T) {
+	h := newDialHarness(t)
+	anna := h.person("anna", h.dept, "user")
+	m := h.instant(anna, Input{Lobby: yes()})
+	notices := func() (n int) {
+		for _, a := range h.ast.Actions() {
+			if strings.HasPrefix(a, "play ") && strings.Contains(a, fmt.Sprintf("/t/%d", int(dialTones[PromptWaiting]))) {
+				n++
+			}
+		}
+		return n
+	}
+	h.call()
+	h.trunk.SendDTMF(m.Number + "#")
+	h.until("the waiting notice", func() bool { return notices() == 1 })
+	rename := func(from, to string) {
+		if _, err := h.db.Exec(h.ctx, "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rename("meeting_participants", "participants_away")
+	h.until("a look at the lobby", func() bool { h.advance(time.Second); return notices() > 1 || h.played(PromptRefused) })
+	rename("participants_away", "meeting_participants")
+	if h.played(PromptRefused) {
+		t.Fatal("the caller was turned away")
+	}
+	ps, _ := Participants(h.ctx, h.db, m)
+	m, _ = Get(h.ctx, h.db, m.id)
+	if _, err := h.svc.ActOnParticipant(h.ctx, m, actor(anna), 0, ps[0].id, ActionAdmit); err != nil {
+		t.Fatal(err)
+	}
+	h.until("the dial after admission", func() bool { h.advance(time.Second); return len(h.sfu.Dials()) == 1 })
+}
+
+// A caller who hangs up before the room answered never joins it, so no event
+// of the SFU says they are gone.
+func TestACallerWhoHangsUpBeforeTheRoomAnswersHasLeft(t *testing.T) {
+	left := func(h *dialHarness, m *Meeting) func() bool {
+		return func() bool {
+			ps, _ := Participants(h.ctx, h.db, m)
+			return len(ps) == 1 && ps[0].State == StateLeft
+		}
+	}
+	t.Run("while the room rings", func(t *testing.T) {
+		h := newDialHarness(t)
+		h.sfu.SetBehaviour(fake.Behaviour{})
+		m := h.instant(h.person("anna", h.dept, "user"), Input{})
+		h.call()
+		h.trunk.SendDTMF(m.Number + "#")
+		h.until("the dial to the room", func() bool { h.advance(time.Second); return h.sfu.Ringing() })
+		h.trunk.HangUp()
+		h.until("the caller has left", left(h, m))
+	})
+	t.Run("while they are added", func(t *testing.T) {
+		h := newDialHarness(t)
+		m := h.instant(h.person("anna", h.dept, "user"), Input{Passcode: str("4711")})
+		h.call()
+		h.trunk.SendDTMF(m.Number + "#")
+		h.until("the passcode prompt", func() bool { return h.played(PromptPasscode) })
+		h.svc.admit.Lock()
+		h.trunk.SendDTMF("4711#")
+		h.settle()
+		h.trunk.HangUp()
+		h.settle()
+		h.svc.admit.Unlock()
+		h.until("the caller has left", left(h, m))
+	})
+}
+
 func TestDialOutCallsWithTheOrganisersRulesAndBridgesTheRoom(t *testing.T) {
 	h := newDialHarness(t)
 	anna := h.person("anna", h.dept, "user")
