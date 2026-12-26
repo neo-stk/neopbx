@@ -102,6 +102,7 @@
 		clearTimeout(searchTimer);
 		searchTimer = setTimeout(() => go(1, value.trim()), 250);
 	}
+	$effect(() => () => clearTimeout(searchTimer));
 
 	const columns = $derived<Column<CallFlow>[]>([
 		{ id: 'number', label: t('callflows.number'), cell: numberCell, class: 'col-nowrap' },
