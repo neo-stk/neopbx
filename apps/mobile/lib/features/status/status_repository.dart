@@ -363,7 +363,11 @@ class ServerStatusRepository implements StatusRepository {
         message.type == 'extension.presence' ||
         message.type == 'extension_status_changed' ||
         message.type == 'extension.status_changed') {
-      final ext = message.member('extension') ?? message.member('forwarding') ?? message.member('data');
+      final ext =
+          message.member('status') ??
+          message.member('extension') ??
+          message.member('forwarding') ??
+          message.member('data');
       final id = ext?['id']?.toString() ?? ext?['extension_id']?.toString() ?? message.raw['extension_id']?.toString();
       if (id == null || _extensionId == null || id == _extensionId) {
         unawaited(_reloadQuietly());
