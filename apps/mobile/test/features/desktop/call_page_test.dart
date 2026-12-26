@@ -85,11 +85,12 @@ void main() {
     late List<Uri> opened;
     late ProviderContainer c;
 
-    Future<void> start(CallPageWhen when) async {
+    Future<void> start(CallPageWhen when, {bool saved = false}) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       calls = _Calls();
       opened = [];
       final prefs = MemoryPreferencesStore();
+      if (saved) await prefs.setString('desktop.call_page', 'https://crm.example.com/search?q={number}');
       c = ProviderContainer(
         overrides: [
           preferencesProvider.overrideWithValue(prefs),
@@ -102,8 +103,10 @@ void main() {
           }),
         ],
       );
-      await c.read(callPageSettingsProvider.notifier).setTemplate('https://crm.example.com/search?q={number}');
-      await c.read(callPageSettingsProvider.notifier).setWhen(when);
+      if (!saved) {
+        await c.read(callPageSettingsProvider.notifier).setTemplate('https://crm.example.com/search?q={number}');
+        await c.read(callPageSettingsProvider.notifier).setWhen(when);
+      }
       c
         ..listen(callPageProvider, (_, _) {})
         ..listen(currentCallProvider, (_, _) {});
@@ -132,6 +135,12 @@ void main() {
       await call(null);
       await call(CallSamples.ringingOut);
       expect(opened, hasLength(2), reason: 'not for the person\'s own calls');
+    });
+
+    test('for the first call after a start too, with the settings saved before', () async {
+      await start(CallPageWhen.ringing, saved: true);
+      await call(CallSamples.incoming);
+      expect(opened.single.queryParameters['q'], '+49 30 23125 417');
     });
 
     test('when I answer: on the answer, not while it rings', () async {
