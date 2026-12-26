@@ -183,11 +183,12 @@ func (ms *MailSender) render(r supervisor, x Queue, m mailOne, base string) (pbx
 	}
 	c := brandmail.Content{Lang: lang, RTL: rtlLanguage(lang), Heading: subject, Preheader: subject,
 		Paragraphs: paragraphs, LinkHint: t("server.mail.link_hint", nil),
-		Footer: []string{t("server.mail.footer_sent", i18n.Vars{"url": base}), t("server.mail.footer_auto", nil)}}
+		Footer: []string{t("server.mail.footer_auto", nil)}}
 	if r.name != "" {
 		c.Greeting = t("server.mail.greeting", i18n.Vars{"name": r.name})
 	}
 	if base != "" {
+		c.Footer = append([]string{t("server.mail.footer_sent", i18n.Vars{"url": base})}, c.Footer...)
 		c.Button, c.URL = t("server.mail."+template+".action", nil), base+"/supervisor/live"
 	}
 	text, html, err := brandmail.Render(c)
