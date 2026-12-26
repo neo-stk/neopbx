@@ -288,21 +288,26 @@ class ServerTeamRepository implements TeamRepository {
     final byName = <String, List<TeamNumber>>{};
     for (final scope in const ['company', 'personal']) {
       try {
-        final page = await api.listPhonebook(scope: scope, limit: pageSize);
-        for (final entry in page.items) {
-          final full = '${entry.firstName} ${entry.lastName}'.trim();
-          final name = entry.displayName.trim().isNotEmpty ? entry.displayName.trim() : full;
-          final key = name.toLowerCase();
-          if (key.isEmpty || entry.numbers.isEmpty) continue;
-          final list = byName.putIfAbsent(key, () => []);
-          for (final n in entry.numbers) {
-            if (n.kind == 'fax') continue;
-            final dialable = normalizePastedNumber(n.number);
-            if (dialable.isEmpty) continue;
-            if (!list.any((existing) => sameNumber(existing.number, dialable, country: country))) {
-              list.add(TeamNumber(number: dialable, label: n.kind));
+        var offset = 0;
+        while (offset < 2000) {
+          final page = await api.listPhonebook(scope: scope, limit: pageSize, offset: offset);
+          for (final entry in page.items) {
+            final full = '${entry.firstName} ${entry.lastName}'.trim();
+            final name = entry.displayName.trim().isNotEmpty ? entry.displayName.trim() : full;
+            final key = name.toLowerCase();
+            if (key.isEmpty || entry.numbers.isEmpty) continue;
+            final list = byName.putIfAbsent(key, () => []);
+            for (final n in entry.numbers) {
+              if (n.kind == 'fax') continue;
+              final dialable = normalizePastedNumber(n.number);
+              if (dialable.isEmpty) continue;
+              if (!list.any((existing) => sameNumber(existing.number, dialable, country: country))) {
+                list.add(TeamNumber(number: dialable, label: n.kind));
+              }
             }
           }
+          offset += page.items.length;
+          if (page.items.isEmpty || offset >= page.total) break;
         }
       } on Object {
         // Ignore 403 or missing phonebook access.
