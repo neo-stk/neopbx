@@ -3,6 +3,7 @@ package queuestore
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -335,6 +336,10 @@ func (s *Service) sendDigests(ctx context.Context) {
 		last = max(last, id)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		logging.Logf("queues", "WARN: could not read the queue mail digests: %v", err)
+		return
+	}
 	if len(order) == 0 {
 		return
 	}
@@ -342,8 +347,11 @@ func (s *Service) sendDigests(ctx context.Context) {
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
 		for _, queue := range order {
 			x, err := Get(ctx, tx, queue)
-			if err != nil {
+			if errors.Is(err, ErrQueueNotFound) {
 				continue
+			}
+			if err != nil {
+				return err // the callers stay for the next round
 			}
 			ok, err := ms.send(ctx, tx, x, mailOne{lines: byQueue[queue]})
 			if err != nil {
