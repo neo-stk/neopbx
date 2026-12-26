@@ -18,7 +18,6 @@ import {
 import type { EndReason, Peer, RoomPort } from '../../../src/lib/meetings/room.ts';
 import {
 	UPDATE_TOPIC,
-	featured,
 	participantIdOf,
 	pictureAccountOf,
 	readUpdate,
@@ -111,15 +110,11 @@ describe('the room helpers', () => {
 
 	test('show who spoke last large in the speaker layout', () => {
 		const list = [peer({ identity: 'a', name: 'Ada' }), peer({ identity: 'c', name: 'Cleo' })];
-		expect(
-			featured(
-				list,
-				new Map([
-					['c', 20],
-					['a', 10]
-				])
-			)?.identity
-		).toBe('c');
+		const lastSpoke = new Map([
+			['c', 20],
+			['a', 10]
+		]);
+		expect(tileOrder(list, 'speaker', lastSpoke)[0]?.identity).toBe('c');
 	});
 
 	test('find the participant behind a browser identity or a caller attribute', () => {

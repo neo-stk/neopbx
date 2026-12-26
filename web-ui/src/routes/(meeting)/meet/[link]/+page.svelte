@@ -18,7 +18,6 @@
 	import PeoplePanel from '#lib/meetings/PeoplePanel.svelte';
 	import PreJoin from '#lib/meetings/PreJoin.svelte';
 	import Tile from '#lib/meetings/Tile.svelte';
-	import { featured } from '#lib/meetings/room.ts';
 	import { MeetingSession, type MediaChoice } from '#lib/meetings/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
@@ -70,8 +69,9 @@
 	} as const;
 	const recordingProblem = $derived(session.meeting?.recording_problem || null);
 
-	const big = $derived(session.layout === 'speaker' ? featured(session.peers, new Map()) : null);
 	const tiles = $derived(session.tiles);
+	// The speaker layout's first tile: a shared screen, else who spoke last
+	const big = $derived(session.layout === 'speaker' ? (tiles[0] ?? null) : null);
 	const rest = $derived(big ? tiles.filter((p) => p.identity !== big.identity) : tiles);
 
 	async function copyLink() {
