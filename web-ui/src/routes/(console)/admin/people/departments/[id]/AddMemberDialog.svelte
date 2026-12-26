@@ -26,13 +26,11 @@
 
 	interface Props {
 		department: Department;
-		/** Ids of the accounts in the department already */
-		members: ReadonlySet<string>;
 		onclose: () => void;
 		onsaved: () => void;
 	}
 
-	let { department, members, onclose, onsaved }: Props = $props();
+	let { department, onclose, onsaved }: Props = $props();
 
 	$effect(() => {
 		untrack(() => void roleList.load());
@@ -47,7 +45,7 @@
 		const timer = setTimeout(() => {
 			listUsers({ q, limit: 10, offset: 0 }).then(
 				(page) => {
-					found = page.items.filter((u) => !members.has(u.id));
+					found = page.items.filter((u) => !u.memberships.some((m) => m.department_id === department.id));
 					searchError = null;
 				},
 				(err) => (searchError = err instanceof Error ? err.message : t('departments.search_failed'))

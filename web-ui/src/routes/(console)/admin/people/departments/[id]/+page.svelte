@@ -391,7 +391,6 @@
 	{#if adding}
 		<AddMemberDialog
 			{department}
-			members={new Set(members.map((m) => m.user_id))}
 			onclose={() => (adding = false)}
 			onsaved={() => {
 				void load();
