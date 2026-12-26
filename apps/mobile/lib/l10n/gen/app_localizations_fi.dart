@@ -2256,6 +2256,15 @@ class AppLocalizationsFi extends AppLocalizations {
       'NeoPBX tarvitsee mikrofonia tervehdyksen nauhoittamiseen. Salli mikrofoni NeoPBX:lle tietokoneen asetuksissa ja yritä uudelleen.';
 
   @override
+  String get desktopWindowMaximize => 'Suurenna';
+
+  @override
+  String get desktopWindowMinimize => 'Pienennä';
+
+  @override
+  String get desktopWindowRestore => 'Palauta';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Soita uudelleen: $name, $number';
   }

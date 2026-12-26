@@ -2253,6 +2253,15 @@ class AppLocalizationsHi extends AppLocalizations {
       'अभिवादन रिकॉर्ड करने के लिए NeoPBX को माइक्रोफ़ोन चाहिए। कंप्यूटर की सेटिंग में NeoPBX के लिए माइक्रोफ़ोन की अनुमति दें, फिर दोबारा कोशिश करें।';
 
   @override
+  String get desktopWindowMaximize => 'बड़ा करें';
+
+  @override
+  String get desktopWindowMinimize => 'छोटा करें';
+
+  @override
+  String get desktopWindowRestore => 'पहले जैसा करें';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name को फिर कॉल करें, $number';
   }

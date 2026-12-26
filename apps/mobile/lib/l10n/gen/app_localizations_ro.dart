@@ -2260,6 +2260,15 @@ class AppLocalizationsRo extends AppLocalizations {
       'NeoPBX are nevoie de microfon pentru a înregistra un mesaj de întâmpinare. Permite microfonul pentru NeoPBX în setările computerului, apoi încearcă din nou.';
 
   @override
+  String get desktopWindowMaximize => 'Maximizare';
+
+  @override
+  String get desktopWindowMinimize => 'Minimizare';
+
+  @override
+  String get desktopWindowRestore => 'Restaurare';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Sună din nou pe $name, $number';
   }

@@ -2253,6 +2253,15 @@ class AppLocalizationsNb extends AppLocalizations {
       'NeoPBX trenger mikrofonen for å spille inn en hilsen. Tillat mikrofonen for NeoPBX i datamaskinens innstillinger, og prøv igjen.';
 
   @override
+  String get desktopWindowMaximize => 'Maksimer';
+
+  @override
+  String get desktopWindowMinimize => 'Minimer';
+
+  @override
+  String get desktopWindowRestore => 'Gjenopprett';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Ring $name igjen, $number';
   }

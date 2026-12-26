@@ -2250,6 +2250,15 @@ class AppLocalizationsTr extends AppLocalizations {
       'NeoPBX\'in karşılama mesajı kaydetmek için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra tekrar dene.';
 
   @override
+  String get desktopWindowMaximize => 'Ekranı kapla';
+
+  @override
+  String get desktopWindowMinimize => 'Simge durumuna küçült';
+
+  @override
+  String get desktopWindowRestore => 'Önceki boyuta getir';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name yeniden ara, $number';
   }

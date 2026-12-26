@@ -2249,6 +2249,15 @@ class AppLocalizationsCs extends AppLocalizations {
       'NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu.';
 
   @override
+  String get desktopWindowMaximize => 'Maximalizovat';
+
+  @override
+  String get desktopWindowMinimize => 'Minimalizovat';
+
+  @override
+  String get desktopWindowRestore => 'Obnovit';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Znovu zavolat $name, $number';
   }

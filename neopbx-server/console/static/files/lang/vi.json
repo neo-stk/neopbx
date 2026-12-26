@@ -8054,7 +8054,10 @@
       "update_restart": "Khởi động lại",
       "update_waiting": "Một bản cập nhật NeoPBX đang được thực hiện trên máy tính này. Bản cập nhật sẽ được cài khi NeoPBX ở đó đã đóng.",
       "update_waits_fax": "Một bản fax vẫn đang được gửi đến hệ thống điện thoại. Hãy khởi động lại khi gửi xong.",
-      "voicemail_mic_denied": "NeoPBX cần micrô để ghi lời chào. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi thử lại."
+      "voicemail_mic_denied": "NeoPBX cần micrô để ghi lời chào. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi thử lại.",
+      "window_maximize": "Phóng to",
+      "window_minimize": "Thu nhỏ",
+      "window_restore": "Khôi phục"
     },
     "dial": {
       "call_again": "Gọi lại {name}, {number}",

@@ -2260,6 +2260,15 @@ class AppLocalizationsEs extends AppLocalizations {
       'NeoPBX necesita el micrófono para grabar un saludo. Permite el micrófono para NeoPBX en los ajustes del ordenador y vuelve a intentarlo.';
 
   @override
+  String get desktopWindowMaximize => 'Maximizar';
+
+  @override
+  String get desktopWindowMinimize => 'Minimizar';
+
+  @override
+  String get desktopWindowRestore => 'Restaurar';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Volver a llamar a $name, $number';
   }

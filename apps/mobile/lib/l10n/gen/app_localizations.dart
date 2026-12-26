@@ -4093,6 +4093,24 @@ abstract class AppLocalizations {
   /// **'NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer\'s settings, then try again.'**
   String get desktopVoicemailMicDenied;
 
+  /// Product key mobile.desktop.window_maximize
+  ///
+  /// In en, this message translates to:
+  /// **'Maximize'**
+  String get desktopWindowMaximize;
+
+  /// Product key mobile.desktop.window_minimize
+  ///
+  /// In en, this message translates to:
+  /// **'Minimize'**
+  String get desktopWindowMinimize;
+
+  /// Product key mobile.desktop.window_restore
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get desktopWindowRestore;
+
   /// Product key mobile.dial.call_again
   ///
   /// In en, this message translates to:

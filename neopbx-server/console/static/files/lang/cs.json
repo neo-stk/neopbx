@@ -8054,7 +8054,10 @@
       "update_restart": "Restartovat",
       "update_waiting": "Aktualizace NeoPBX už v tomto počítači probíhá. Nainstaluje se, jakmile se tam NeoPBX ukončí.",
       "update_waits_fax": "Fax se ještě předává telefonní ústředně. Restartuj, až tam bude.",
-      "voicemail_mic_denied": "NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu."
+      "voicemail_mic_denied": "NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu.",
+      "window_maximize": "Maximalizovat",
+      "window_minimize": "Minimalizovat",
+      "window_restore": "Obnovit"
     },
     "dial": {
       "call_again": "Znovu zavolat {name}, {number}",

@@ -2258,6 +2258,15 @@ class AppLocalizationsHu extends AppLocalizations {
       'A NeoPBX-nek mikrofon kell az üdvözlés felvételéhez. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd próbáld újra.';
 
   @override
+  String get desktopWindowMaximize => 'Teljes méret';
+
+  @override
+  String get desktopWindowMinimize => 'Kis méret';
+
+  @override
+  String get desktopWindowRestore => 'Előző méret';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name újrahívása, $number';
   }

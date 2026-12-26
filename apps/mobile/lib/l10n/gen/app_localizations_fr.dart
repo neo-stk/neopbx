@@ -2269,6 +2269,15 @@ class AppLocalizationsFr extends AppLocalizations {
       'NeoPBX a besoin du micro pour enregistrer une annonce. Autorisez le micro pour NeoPBX dans les réglages de l\'ordinateur, puis réessayez.';
 
   @override
+  String get desktopWindowMaximize => 'Agrandir';
+
+  @override
+  String get desktopWindowMinimize => 'Réduire';
+
+  @override
+  String get desktopWindowRestore => 'Restaurer';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Rappeler $name, $number';
   }

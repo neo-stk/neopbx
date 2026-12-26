@@ -85,13 +85,13 @@ class DesktopWindowBar extends ConsumerWidget {
                     _CaptionButton(
                       key: const ValueKey('window-minimize'),
                       glyph: _CaptionGlyph.minimize,
-                      semanticLabel: 'Minimize',
+                      semanticLabel: context.l10n.desktopWindowMinimize,
                       onPressed: () => unawaited(window.minimize()),
                     ),
                     _CaptionButton(
                       key: const ValueKey('window-maximize'),
                       glyph: maximized ? _CaptionGlyph.restore : _CaptionGlyph.maximize,
-                      semanticLabel: maximized ? 'Restore' : 'Maximize',
+                      semanticLabel: maximized ? context.l10n.desktopWindowRestore : context.l10n.desktopWindowMaximize,
                       onPressed: () => unawaited(ref.read(windowMaximizedProvider.notifier).toggle()),
                     ),
                     _CaptionButton(

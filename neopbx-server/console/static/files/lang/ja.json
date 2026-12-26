@@ -8054,7 +8054,10 @@
       "update_restart": "今すぐ再起動",
       "update_waiting": "このコンピューターでは NeoPBX のアップデートがすでに進行中です。そこで NeoPBX が終了するとインストールされます。",
       "update_waits_fax": "ファックスを電話システムへ送っている途中です。届いてから再起動してください。",
-      "voicemail_mic_denied": "あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。"
+      "voicemail_mic_denied": "あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。",
+      "window_maximize": "最大化",
+      "window_minimize": "最小化",
+      "window_restore": "元に戻す"
     },
     "dial": {
       "call_again": "{name} に再発信、{number}",

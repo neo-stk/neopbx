@@ -2254,6 +2254,15 @@ class AppLocalizationsUk extends AppLocalizations {
       'NeoPBX потрібен мікрофон, щоб записати привітання. Дозвольте мікрофон для NeoPBX у налаштуваннях комп\'ютера й спробуйте ще раз.';
 
   @override
+  String get desktopWindowMaximize => 'Розгорнути';
+
+  @override
+  String get desktopWindowMinimize => 'Згорнути';
+
+  @override
+  String get desktopWindowRestore => 'Відновити';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Подзвонити $name ще раз, $number';
   }

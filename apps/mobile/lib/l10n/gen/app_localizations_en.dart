@@ -2247,6 +2247,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer\'s settings, then try again.';
 
   @override
+  String get desktopWindowMaximize => 'Maximize';
+
+  @override
+  String get desktopWindowMinimize => 'Minimize';
+
+  @override
+  String get desktopWindowRestore => 'Restore';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Call $name again, $number';
   }

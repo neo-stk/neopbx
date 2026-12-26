@@ -8054,7 +8054,10 @@
       "update_restart": "지금 다시 시작",
       "update_waiting": "이 컴퓨터에서 이미 NeoPBX 업데이트가 진행 중입니다. 그곳에서 NeoPBX가 종료되면 설치됩니다.",
       "update_waits_fax": "팩스가 아직 전화 시스템으로 전송 중입니다. 도착한 후 다시 시작하세요.",
-      "voicemail_mic_denied": "인사말을 녹음하려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 다시 시도하세요."
+      "voicemail_mic_denied": "인사말을 녹음하려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 다시 시도하세요.",
+      "window_maximize": "최대화",
+      "window_minimize": "최소화",
+      "window_restore": "이전 크기로 복원"
     },
     "dial": {
       "call_again": "{name}에게 다시 전화, {number}",

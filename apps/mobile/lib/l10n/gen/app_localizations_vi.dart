@@ -2252,6 +2252,15 @@ class AppLocalizationsVi extends AppLocalizations {
       'NeoPBX cần micrô để ghi lời chào. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi thử lại.';
 
   @override
+  String get desktopWindowMaximize => 'Phóng to';
+
+  @override
+  String get desktopWindowMinimize => 'Thu nhỏ';
+
+  @override
+  String get desktopWindowRestore => 'Khôi phục';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Gọi lại $name, $number';
   }
