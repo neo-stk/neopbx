@@ -2176,6 +2176,31 @@ void main() {
       });
     });
 
+    test('a dial that got lost with the network goes out on the new connection',
+        () {
+      fakeAsync((async) {
+        final h = started(async);
+        h.server.halfOpen.add(h.server.activeSocket!);
+        late String callId;
+        unawaited(h.engine.dial('201').then((id) => callId = id));
+        async.elapse(const Duration(seconds: 2));
+        expect(h.engine.state.callById(callId)?.state, CallState.dialing);
+        h.connectivity
+            .setStatus(const NetworkStatus.online(NetworkType.mobile));
+        async.elapse(const Duration(seconds: 1));
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+        expect(
+          h.server.receivedMessages
+              .whereType<SipRequest>()
+              .where((r) => r.method == 'INVITE'),
+          hasLength(1),
+        );
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test('an answer that is of no use ends the call on both sides', () {
       fakeAsync((async) {
         final h = started(async);

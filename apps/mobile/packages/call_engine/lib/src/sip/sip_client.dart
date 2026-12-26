@@ -281,6 +281,22 @@ class SipClient implements SipUserAgent {
     }
   }
 
+  /// Sends again each INVITE that waits for its challenge: one sent while the
+  /// network was gone may never have arrived. Without the signature it has rung
+  /// nowhere.
+  void _resendUnansweredInvites() {
+    for (final session in _sessionsByCallId.values.toList()) {
+      final invite = session._activeInitialInvite;
+      if (invite != null &&
+          session._ringingOut &&
+          !session._provisionalSeen &&
+          invite.header('Authorization') == null &&
+          invite.header('Proxy-Authorization') == null) {
+        _sendRaw(invite.serialize());
+      }
+    }
+  }
+
   void _step(SipStep step, [int? status]) {
     final ms = _stepWatch.elapsedMilliseconds;
     _stepWatch
@@ -619,6 +635,7 @@ class SipClient implements SipUserAgent {
       // Hang-ups go out first, then answers and what else waited (#2324)
       _settleHangupWaiters(true);
       scheduleMicrotask(_resendUnconfirmedAnswers);
+      scheduleMicrotask(_resendUnansweredInvites);
       _settleSocketWaiters(true);
       _messageSub = socket.messages.listen(_handleRawFrame);
       _startKeepAlive();
