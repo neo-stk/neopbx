@@ -109,22 +109,28 @@
 		document.querySelector<HTMLElement>('.trunk-create-sheet .sheet-body [data-autofocus]')?.focus();
 	}
 
+	/* Going back or picking another provider drops the answer still on its way */
+	let pickGen = 0;
 	async function pick(p: Provider) {
+		const gen = ++pickGen;
 		chosen = p;
 		step = 'template';
 		loadingTemplate = true;
 		templateError = null;
 		try {
-			chosen = await getProvider(p.id);
+			const full = await getProvider(p.id);
+			if (gen !== pickGen) return;
+			chosen = full;
 			const v = chosen.variants[0];
 			tpl.values.variant = v?.id ?? '';
 			tpl.values.transport = defaultTransport(v);
 			tpl.values.name = `${p.provider} ${p.product}`;
 			rows = [newRow()];
 		} catch (err) {
+			if (gen !== pickGen) return;
 			templateError = err instanceof Error && err.message ? err.message : t('trunks.template_failed');
 		} finally {
-			loadingTemplate = false;
+			if (gen === pickGen) loadingTemplate = false;
 		}
 		void focusStep();
 	}
@@ -136,6 +142,7 @@
 	}
 
 	function back() {
+		pickGen++;
 		step = 'provider';
 		tpl.status.message = '';
 		gen.status.message = '';
