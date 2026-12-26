@@ -455,6 +455,16 @@ func TestTheMeetingsBusAndLiveKitSIPsPortsAreChecked(t *testing.T) {
 	}
 }
 
+func TestAMeetingsFolderInTheDataFolderIsTheOneNamed(t *testing.T) {
+	for value, want := range map[string]string{"": "/srv/pbx/meetings/recordings", "DATA_DIR/meetings/recordings": "/srv/pbx/meetings/recordings",
+		"DATA_DIR/rec": "/srv/pbx/rec", "/mnt/rec": "/mnt/rec"} {
+		c, err := Load(env(map[string]string{"NEOPBX_DATA_DIR": "/srv/pbx", "NEOPBX_MEETINGS_RECORDINGS_DIR": value}), nil)
+		if err != nil || c.Meetings.RecordingsDir != want {
+			t.Errorf("%q: %q %v, want %q", value, c.Meetings.RecordingsDir, err, want)
+		}
+	}
+}
+
 // With LiveKit SIP and Valkey as units, which neopbx.sh says in the
 // server's unit, a native server takes dial-in; recordings stay refused
 // (#2257).
