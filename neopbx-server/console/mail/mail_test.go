@@ -553,3 +553,15 @@ func TestAMailWhoseAttachmentIsGoneIsNotSent(t *testing.T) {
 		t.Fatalf("%d failed mails, want the one without its file: %+v", failed, list)
 	}
 }
+
+// A relay that took the mail and then drops the connection has the mail:
+// sending it again would deliver it twice.
+func TestAMailTheRelayTookIsSentWhateverQuitSays(t *testing.T) {
+	srv := mailtest.Start(t, mailtest.Options{User: "pbx", Password: "relay password", HangUpOnQuit: true})
+	set := smtpSettings(srv, mail.SecurityStartTLS)
+	m := mail.Message{From: stdmail.Address{Address: set.FromAddress}, To: "ben@fernhill-it.example", Subject: "Test", Text: "hello"}
+	raw, _ := mail.Build(m, time.Now())
+	if err := (&mail.SMTP{RootCAs: srv.Roots, HelloName: "pbx.test"}).Send(context.Background(), set, m, raw); err != nil || len(srv.Mails()) != 1 {
+		t.Fatalf("%v, %d mails", err, len(srv.Mails()))
+	}
+}

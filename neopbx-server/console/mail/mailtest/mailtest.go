@@ -53,6 +53,7 @@ type Server struct {
 	// RejectRcpt answers RCPT with this reply ("550 no such user").
 	rejectRcpt string
 	noStartTLS bool
+	hangUp     bool
 	mails      []Mail
 	got        chan struct{}
 }
@@ -62,6 +63,8 @@ type Options struct {
 	User, Password string
 	ImplicitTLS    bool
 	NoStartTLS     bool
+	// HangUpOnQuit ends the connection at QUIT without an answer.
+	HangUpOnQuit bool
 }
 
 // Start runs a server until the test ends.
@@ -73,7 +76,7 @@ func Start(t testing.TB, o Options) *Server {
 		t.Fatal(err)
 	}
 	s := &Server{Host: "localhost", Port: ln.Addr().(*net.TCPAddr).Port, Roots: roots, implicit: o.ImplicitTLS,
-		ln: ln, cert: cert, user: o.User, password: o.Password, noStartTLS: o.NoStartTLS, got: make(chan struct{}, 100)}
+		ln: ln, cert: cert, user: o.User, password: o.Password, noStartTLS: o.NoStartTLS, hangUp: o.HangUpOnQuit, got: make(chan struct{}, 100)}
 	go s.serve()
 	t.Cleanup(func() { ln.Close() })
 	return s
@@ -225,7 +228,9 @@ func (s *Server) session(c net.Conn) {
 		case "RSET", "NOOP":
 			reply("250 ok")
 		case "QUIT":
-			reply("221 bye")
+			if !s.hangUp {
+				reply("221 bye")
+			}
 			return
 		default:
 			reply("502 unknown")
