@@ -2,8 +2,10 @@ package auditlog
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
@@ -35,5 +37,23 @@ func TestSecretsNeverReachTheLog(t *testing.T) {
 	}
 	if _, total, _ := List(ctx, db, Filter{ScopeSQL: "department_id IN (?)", ScopeArgs: []any{2}}, 10, 0); total != 0 {
 		t.Error("the scope let another department's entry through")
+	}
+}
+
+// The copies of an entry per department do not push older entries out.
+func TestAnAccountInManyDepartmentsSeesAsManyEntries(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	departments := []int64{1, 2, 3, 4, 5, 6, 7, 8}
+	const limit = 5
+	for i := range limit {
+		if err := WriteForDepartments(ctx, db, Actor{Via: ViaSession}, departments, Entry{Action: fmt.Sprintf("account.change_%d", i%2),
+			TargetType: "account", TargetID: "7"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := OfAccount(ctx, db, 7, "mia", time.Now().Add(-time.Hour), nil, []string{"account.change_0", "account.change_1"}, limit)
+	if err != nil || len(rows) != limit {
+		t.Errorf("%d entries, want %d (%v)", len(rows), limit, err)
 	}
 }
