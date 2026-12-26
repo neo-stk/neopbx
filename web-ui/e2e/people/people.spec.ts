@@ -528,6 +528,23 @@ test.describe('One person', () => {
 		await expect(page.getByLabel('Last name', { exact: true })).toHaveValue('Lang');
 	});
 
+	test('an unsaved number goes with the extension that is deleted', async ({ page }) => {
+		await open(page, '/admin/people/users/2', 'Jonas Becker');
+		await page.locator('#p-number').fill('299');
+		const unsaved = page.locator('#person-form').getByText('Unsaved changes');
+		await expect(unsaved).toBeVisible();
+		await page.route('**/api/people/2', (route) =>
+			route.fulfill({ json: { ...person, data: { ...person.data, extension: null } } })
+		);
+		await page.route('**/api/extensions/*', (route) =>
+			route.request().method() === 'DELETE' ? route.fulfill({ json: { success: true } }) : route.fallback()
+		);
+		await page.getByRole('button', { name: 'Delete extension' }).click();
+		await confirm(page, 'Delete this extension?', 'Delete extension');
+		await expect(page.locator('#p-number')).toBeHidden();
+		await expect(unsaved).toBeHidden();
+	});
+
 	test('More extension settings opens the extension the person has', async ({ page }) => {
 		await open(page, '/admin/people/users/2', 'Jonas Becker');
 		await page.route('**/api/numbers/free?*', (route) =>

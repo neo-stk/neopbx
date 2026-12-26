@@ -143,6 +143,8 @@
 	 * takes effect at once) keeps what the admin edited and has not saved yet.
 	 */
 	async function load(keep = false) {
+		const extensionWas = person?.extension?.id;
+		const boxWas = box?.id;
 		try {
 			const { engine: state, may: mayHere, ...p } = await getPerson(id);
 			person = p;
@@ -158,14 +160,24 @@
 			reset();
 			if (edits) {
 				const fresh = values;
-				values = keepEdits(fresh, edits.mine, edits.was);
-				// No rules to edit: the extension is gone, or they could not be read
-				if (!fresh.profile) values.profile = null;
+				values = withoutGone(keepEdits(fresh, edits.mine, edits.was), fresh, extensionWas, boxWas);
 			}
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 404) notFound = true;
 			else loadError = err instanceof Error && err.message ? err.message : t('users.load_failed');
 		}
+	}
+
+	/** Drops edits of an extension or a mailbox that is gone or another one now: their fields are hidden or not about it */
+	function withoutGone(kept: Values, fresh: Values, extensionWas?: string, boxWas?: string): Values {
+		const { number, department_id, caller_id, profile, box_enabled, box_mail } = fresh;
+		const out = { ...kept };
+		if (!extensionWas || person?.extension?.id !== extensionWas)
+			Object.assign(out, { number, department_id, caller_id, profile });
+		// The rules could not be read
+		if (!profile) out.profile = null;
+		if (!boxWas || box?.id !== boxWas) Object.assign(out, { box_enabled, box_mail });
+		return out;
 	}
 
 	// With `keep`, a part that cannot be read again stays as it was loaded: its
@@ -529,6 +541,8 @@
 	 * other fields, so a second Save sends those on the current copy.
 	 */
 	async function showChangedMeanwhile(mine: Values, was: Values, problems: string[]) {
+		const extensionWas = person?.extension?.id;
+		const boxWas = box?.id;
 		await load();
 		const fresh = JSON.parse(initial) as Values;
 		const keys = Object.keys(FIELD_LABEL) as (keyof Values)[];
@@ -536,7 +550,7 @@
 		const theirs = keys.filter((k) => !same(fresh[k], was[k]));
 		const merged = { ...fresh } as Record<string, unknown>;
 		for (const k of keys) if (!same(mine[k], was[k]) && !theirs.includes(k)) merged[k] = mine[k];
-		values = merged as unknown as Values;
+		values = withoutGone(merged as unknown as Values, fresh, extensionWas, boxWas);
 		const said = theirs.length
 			? t('people.changed_meanwhile', { fields: formatWords(theirs.map((k) => t(FIELD_LABEL[k]))) })
 			: t('people.changed_meanwhile_other');
