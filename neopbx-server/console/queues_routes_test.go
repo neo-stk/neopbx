@@ -223,6 +223,13 @@ func TestAgentsLogInAndOutAndTakeABreak(t *testing.T) {
 		if agent["on_break"] != false || agent["break_started_at"] != nil {
 			t.Fatalf("agent %v", agent)
 		}
+		// A reason without a break is refused, and the login stays as it was
+		if a := anna.do("PATCH", "/api/me/agent", map[string]any{"logged_in": false, "reason": "Coffee"}); a.status != 400 {
+			t.Fatalf("a reason without a break: %d %s", a.status, a.raw)
+		}
+		if agent = anna.do("GET", "/api/me/agent", nil).want(t, 200, "after the refusal").data(); agent["logged_in_queues"] != float64(2) {
+			t.Fatalf("the refused request logged out: %v", agent)
+		}
 		// Someone who is no agent of a queue cannot log into it.
 		other := owner.do("POST", "/api/queues", map[string]any{"number": "803", "name": "Other"}).want(t, 201, "q3").data()["id"].(string)
 		if a := anna.do("PATCH", "/api/me/queues/"+other, map[string]any{"logged_in": true}); a.status != 404 || a.code() != "queue_not_an_agent" {
