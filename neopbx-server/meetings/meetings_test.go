@@ -461,6 +461,31 @@ func TestTheParticipantLimitHoldsForEveryWayIn(t *testing.T) {
 	}
 }
 
+// Whoever is denied while their request to come in waits its turn stays out.
+func TestADeniedParticipantIsNotAdmittedByARequestUnderWay(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	m := w.instant(anna, Input{WaitForOrganiser: yes()})
+	kai, err := w.join(m, "Kai", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.join(m, "Anna", &anna, "")
+	m, p, err := w.svc.Attend(w.ctx, m.Link, kai.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.svc.ActOnParticipant(w.ctx, m, actor(anna), 0, p.id, ActionDeny); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.svc.Me(w.ctx, m, p); err != nil || p.State != StateDenied {
+		t.Fatalf("the request answers %s, %v", p.State, err)
+	}
+	if q, err := GetParticipant(w.ctx, w.db, m.id, p.id); err != nil || q.State != StateDenied {
+		t.Fatalf("the participant is %+v, %v", q, err)
+	}
+}
+
 func TestALockedMeetingTakesOnlyItsOrganisers(t *testing.T) {
 	w := newWorld(t)
 	anna := w.person("anna", w.department("Sales"), "user")

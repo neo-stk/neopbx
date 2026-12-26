@@ -938,12 +938,26 @@ func (s *Service) Me(ctx context.Context, m *Meeting, p *Participant) error {
 		return err // full: they wait until somebody leaves
 	}
 	return s.db.InTx(ctx, func(tx *store.Tx) error {
+		if waiting, err := stillWaiting(ctx, tx, m, p); err != nil || !waiting {
+			return err
+		}
 		if err := setState(ctx, tx, p, StateAdmitted, s.now()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, ParticipantActor(p, ""), auditlog.Entry{Action: "meeting.participant_admitted", TargetType: "meeting",
 			TargetID: m.ID, DepartmentID: m.department, Details: map[string]any{"participant_id": p.ID, "name": p.Name, "by": "organiser_present"}})
 	})
+}
+
+// stillWaiting reads p again: while its caller waited for the admit lock, p
+// may have been denied or have left.
+func stillWaiting(ctx context.Context, tx *store.Tx, m *Meeting, p *Participant) (bool, error) {
+	fresh, err := GetParticipant(ctx, tx, m.id, p.id)
+	if err != nil {
+		return false, err
+	}
+	*p = *fresh
+	return p.State == StateWaiting, nil
 }
 
 // Token makes a fresh SFU token for an admitted participant.
@@ -1041,6 +1055,9 @@ func (s *Service) ActOnParticipant(ctx context.Context, m *Meeting, actor auditl
 			return nil, ErrFull
 		}
 		if err := s.db.InTx(ctx, func(tx *store.Tx) error {
+			if waiting, err := stillWaiting(ctx, tx, m, p); err != nil || !waiting {
+				return err
+			}
 			if err := setState(ctx, tx, p, StateAdmitted, now); err != nil {
 				return err
 			}
