@@ -386,11 +386,16 @@ void main() {
     final jonas = snap.colleagues.firstWhere((c) => c.extensionId == 'ext-201');
     expect(jonas.extraNumbers.single.number, '+493023125201');
 
-    // Adding Mira as a favourite writes PUT /api/devices/dev-web/keys and keeps the speed_dial key.
+    // Adding Mira as a favourite writes PUT /api/devices/dev-web/keys and keeps the speed_dial keys,
+    // also one added in the console since the load.
+    server.deviceKeys = [
+      ...server.deviceKeys,
+      {...server.deviceKeys.first, 'position': 3, 'label': 'Door', 'number': '102', 'value': '102'},
+    ];
     final mira = snap.colleagues.firstWhere((c) => c.extensionId == 'ext-300');
     final nextFavs = await repo.setFavourite(mira, favourite: true);
     expect(nextFavs, {'ext-201', 'ext-300'});
-    expect(server.deviceKeys.where((k) => k['kind'] == 'speed_dial'), hasLength(1));
+    expect(server.deviceKeys.where((k) => k['kind'] == 'speed_dial'), hasLength(2));
 
     // Queue login and agent break mutate server state and return refreshed queues.
     expect(snap.queues.queues.single.waiting, 3);

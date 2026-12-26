@@ -232,7 +232,9 @@ class ServerTeamRepository implements TeamRepository {
     final conn = connection;
     final webId = _webDeviceId;
     if (conn != null && webId != null && webId.isNotEmpty && (_cachedKeys?.canEdit ?? false)) {
-      final current = _cachedKeys ?? await conn.api.getDeviceKeys(id: webId);
+      // Read anew: the list is written whole, and the keys may have changed in
+      // the console since.
+      final current = await conn.api.getDeviceKeys(id: webId);
       final kept = <SetDeviceKeysBodyKeysItem>[
         for (final k in current.keys)
           if (!(k.kind == 'blf' && k.extensionId == person.extensionId))
