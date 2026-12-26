@@ -62,6 +62,8 @@ func appProviderStepUp(t *testing.T, s *server, a *phoneApp, pair appsession.Pai
 		t.Fatalf("browser address %s", u)
 	}
 	browser := secureClient(s, "192.0.2.141")
+	// A link preview's HEAD leaves the ticket for the browser
+	browser.do("HEAD", u.RequestURI(), nil).want(t, 405, "HEAD on the browser address")
 	next := browser.do("GET", u.RequestURI(), nil).want(t, 302, "to the provider")
 	authorize, _ := url.Parse(next.header.Get("Location"))
 	run.authorize = authorize.Query()

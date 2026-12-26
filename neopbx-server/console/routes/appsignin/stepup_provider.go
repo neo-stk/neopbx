@@ -126,6 +126,11 @@ func (h *handlers) stepUpProviderStart(w http.ResponseWriter, r *http.Request) {
 // to the provider with the server's own state cookie, nonce and PKCE.
 func (h *handlers) stepUpProviderBrowser(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	if r.Method != http.MethodGet {
+		// A HEAD must not use up the ticket
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
 	ctx := r.Context()
 	g, err := h.s.Take(ctx, r.URL.Query().Get("ticket"), stepUpBrowserGrant)
 	var f stepUpFlow
