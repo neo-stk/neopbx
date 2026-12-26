@@ -2,6 +2,7 @@ package meetings
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -249,8 +250,11 @@ func (s *Service) stopRunning(ctx context.Context, m *Meeting) (stopped []*Recor
 func (s *Service) egressEvent(ctx context.Context, e *EgressInfo) error {
 	var id int64
 	err := s.db.QueryRow(ctx, `SELECT id FROM meeting_recordings WHERE egress_id = ?`, e.EgressID).Scan(&id)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil
+	}
+	if err != nil {
+		return err
 	}
 	now := store.TimeValue(s.now())
 	switch e.Status {

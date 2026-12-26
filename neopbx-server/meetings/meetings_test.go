@@ -714,12 +714,19 @@ func TestRecordingStartsOnlyInALiveMeetingAndFollowsTheEgress(t *testing.T) {
 	if !strings.HasPrefix(out["filepath"].(string), w.svc.settings.RecordingsDir+"/meeting-") {
 		t.Fatalf("file %v", out["filepath"])
 	}
-	if err := w.svc.HandleEvent(w.ctx, &Event{Event: "egress_ended", EgressInfo: &EgressInfo{EgressID: "EG_1", Status: "EGRESS_COMPLETE",
+	done := &Event{Event: "egress_ended", EgressInfo: &EgressInfo{EgressID: "EG_1", Status: "EGRESS_COMPLETE",
 		File: &struct {
 			Filename string      `json:"filename"`
 			Size     json.Number `json:"size"`
 			Duration json.Number `json:"duration"`
-		}{Size: "2048", Duration: "61000000000"}}}); err != nil {
+		}{Size: "2048", Duration: "61000000000"}}}
+	// The SFU sends an event again only when the server says it failed
+	broken, cancel := context.WithCancel(w.ctx)
+	cancel()
+	if err := w.svc.HandleEvent(broken, done); err == nil {
+		t.Error("an event the database did not take was acknowledged")
+	}
+	if err := w.svc.HandleEvent(w.ctx, done); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := GetRecording(w.ctx, w.db, r.id)
