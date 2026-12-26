@@ -371,20 +371,19 @@ func (a *dialInApp) joinPreset(c *engine.Call) {
 // enter runs add and then waits in the lobby or bridges into the room.
 func (a *dialInApp) enter(c *engine.Call, add func(ctx context.Context) (*Participant, string, error)) {
 	a.busy = true
-	background(c, func(ctx context.Context) any {
-		p, room, err := add(ctx)
+	var p *Participant
+	var room string
+	handled := false
+	c.BackgroundSettled(10*time.Second, func(ctx context.Context) (err error) {
+		p, room, err = add(ctx)
+		return err
+	}, func(c *engine.Call, err error) {
+		a.busy, handled = false, true
 		if err != nil {
-			return err
-		}
-		return [2]any{p, room}
-	}, func(c *engine.Call, v any) {
-		a.busy = false
-		pair, ok := v.([2]any)
-		if !ok {
 			a.goodbye(c, PromptRefused)
 			return
 		}
-		a.part, a.room = pair[0].(*Participant), pair[1].(string)
+		a.part, a.room = p, room
 		c.SetValue("meeting_participant", a.part.ID)
 		if a.part.State == StateWaiting {
 			a.step = stepWaiting
@@ -395,6 +394,12 @@ func (a *dialInApp) enter(c *engine.Call, add func(ctx context.Context) (*Partic
 		a.step = stepJoining
 		if !a.say(c, PromptJoining) {
 			a.bridge(c)
+		}
+	}, func() {
+		// The caller hung up while they were added.
+		if !handled && p != nil {
+			a.part = p
+			a.left(c)
 		}
 	})
 }
@@ -484,7 +489,8 @@ func background(c *engine.Call, work func(ctx context.Context) any, done func(c 
 
 func (a *dialInApp) Leave(c *engine.Call) {
 	a.stopPlayback(c)
-	if a.step != stepInRoom {
+	// Once the room answered, its events say when the caller goes.
+	if a.step != stepInRoom || a.leg != nil && a.leg.State != engine.LegUp {
 		a.left(c)
 	}
 }
