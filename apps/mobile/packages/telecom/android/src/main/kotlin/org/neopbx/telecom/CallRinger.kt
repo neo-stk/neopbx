@@ -112,12 +112,6 @@ class AndroidCallRinger(context: Context) : RingerPort {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         val file = soundPath?.let { File(it) }?.takeIf { it.isFile }
-        if (file != null && tryStartMediaPlayer(attributes) { mp ->
-                FileInputStream(file).use { mp.setDataSource(it.fd) }
-            }
-        ) {
-            return
-        }
 
         // Settings.System.DEFAULT_RINGTONE_URI goes through SettingsProvider's ringtone cache,
         // avoiding READ_MEDIA_AUDIO on user-chosen external audio files. Fall back to the actual
@@ -128,13 +122,21 @@ class AndroidCallRinger(context: Context) : RingerPort {
         } catch (_: RuntimeException) {
             null
         }
-        val candidates = listOfNotNull(defaultUri, actualUri).distinct()
-        for (uri in candidates) {
-            if (tryStartMediaPlayer(attributes) { mp -> mp.setDataSource(appContext, uri) }) {
-                return
-            }
+        val sources = mutableListOf<(MediaPlayer) -> Unit>()
+        if (file != null) sources.add { mp -> FileInputStream(file).use { mp.setDataSource(it.fd) } }
+        for (uri in listOfNotNull(defaultUri, actualUri).distinct()) {
+            sources.add { mp -> mp.setDataSource(appContext, uri) }
         }
-        val fallbackUri = actualUri ?: defaultUri ?: return
+        playFirst(attributes, sources, actualUri ?: defaultUri)
+    }
+
+    /** Plays the first of [sources] that can be played, else [fallbackUri] as a Ringtone. */
+    private fun playFirst(attributes: AudioAttributes, sources: List<(MediaPlayer) -> Unit>, fallbackUri: Uri?) {
+        for ((i, source) in sources.withIndex()) {
+            val next = { playFirst(attributes, sources.drop(i + 1), fallbackUri) }
+            if (tryStartMediaPlayer(attributes, source, next)) return
+        }
+        if (fallbackUri == null) return
         try {
             val ringtone = RingtoneManager.getRingtone(appContext, fallbackUri) ?: return
             ringtone.audioAttributes = attributes
@@ -151,6 +153,7 @@ class AndroidCallRinger(context: Context) : RingerPort {
     private fun tryStartMediaPlayer(
         attributes: AudioAttributes,
         configureSource: (MediaPlayer) -> Unit,
+        onFailed: () -> Unit,
     ): Boolean {
         val mp = MediaPlayer()
         return try {
@@ -162,8 +165,16 @@ class AndroidCallRinger(context: Context) : RingerPort {
                     if (player === prepared) prepared.start()
                 }
             }
-            mp.setOnErrorListener { _, what, extra ->
+            mp.setOnErrorListener { failed, what, extra ->
                 CallDiagnostics.record("ringer_error", "what=$what extra=$extra")
+                // Audio the phone cannot play fails only here, while it is prepared.
+                synchronized(lock) {
+                    if (player === failed) {
+                        player = null
+                        failed.release()
+                        onFailed()
+                    }
+                }
                 true
             }
             player = mp
