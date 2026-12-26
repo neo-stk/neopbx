@@ -10,6 +10,7 @@
 	import type { Catalogue, FlowDocument, Limits, Variable } from '#lib/api/callflows.ts';
 	import type { Destination } from '#lib/api/trunks.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
+	import { freeVariable } from './edits.ts';
 	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
@@ -112,8 +113,10 @@
 			size="sm"
 			icon={ICONS.add}
 			onclick={() =>
-				(variables = [...variables, { name: `var_${variables.length + 1}`, type: 'string', default: '' }])}
-			>{t('callflows.add_variable')}</Button
+				(variables = [
+					...variables,
+					{ name: freeVariable({ ...doc, variables }, 'var'), type: 'string', default: '' }
+				])}>{t('callflows.add_variable')}</Button
 		>
 	{/if}
 	{#if catalogue?.builtins.length}
