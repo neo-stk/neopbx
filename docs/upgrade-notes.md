@@ -26,6 +26,22 @@ Snom's DECT bases (M300, M400, M700, M900) and AudioCodes phones work as before.
 
 If you go back to 1.1.x and update again later, open the window of each Avaya and Mitel phone before it starts the next time.
 
+## A native install updated from the console keeps its Asterisk
+
+The console updates the server and leaves the running Asterisk alone, so 1.1.0's build goes on after the update. That works,
+and Admin Home does not remind you. To get the new build, run `sudo bash /opt/neopbx/neopbx.sh update --download` at a
+quiet moment, because calls end when Asterisk is replaced. With Docker the new build comes with the update.
+
+## An https address may not lead to http
+
+A sign-in provider, text service, address feed or call flow request at an https address that redirects to http is refused now.
+Enter the address it answers at in the end, with https.
+
+## The browser extension and http
+
+The extension takes plain http only for the computer it runs on. If it was paired with another http address, it asks to be
+paired again. Give the server a certificate and pair it with the https address.
+
 ## Site gateways need the update too
 
 A slow download at a remote site, such as a phone's firmware, no longer holds up the site's calls. This takes the new

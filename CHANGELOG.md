@@ -1,17 +1,14 @@
 ## [Unreleased]
 
-### Fixed
-- Native install: after a restore, callers hear uploaded greetings and recordings again. Until now they were silent, also with
-  1.1.0. A server where that happened puts its files right at the next start (#3198).
+### Changed
+- _(none yet)_
 
 ---
 
-## [1.2.0-rc.1] — 2026-12-25
+## [1.2.0] — 2026-12-26
 
-This is a release candidate: it is only offered to servers on the pre-release update channel.
-
-It has a new build of Asterisk, so read
-[Upgrading from 1.1.0](https://github.com/neo-stk/neopbx/blob/v1.2.0-rc.1/CHANGELOG.md#upgrading-from-110) first.
+NeoPBX 1.2.0 has a new build of Asterisk, so read
+[Upgrading from 1.1.0](https://github.com/neo-stk/neopbx/blob/v1.2.0/CHANGELOG.md#upgrading-from-110) first.
 
 The changes most people will notice:
 
@@ -75,6 +72,20 @@ The changes most people will notice:
   their own mobile only while their extension is on (#3174).
 - The console's allow list also ends web caller connections that are open. An emergency call goes on (#3174).
 - The phone sockets take only whole SIP messages, as the web caller, the widget and the apps send them (#3173).
+- Scheduled backups: a run that cannot read its passphrase or its schedule ends as failed with a notice. After a time
+  without the database, the schedule goes on by itself (#3177).
+- Transcripts, summaries and lookups are only made when the caller's number could be checked against emergency numbers and
+  help lines, and what a caller said in a speech step is deleted after a day (#3177).
+- A request to an https address follows no redirect to http, also for sign-in providers and private text services (#3177).
+- Browser extension: plain http only for this computer. A pairing with another http address asks to pair again (#3185).
+- The metrics count sign-ins, refused codes and lockouts. Two database metrics that never had a value are gone (#3177).
+- Installs and updates set the rights inside a service's folder as that service. When such a folder is a link to something
+  the service does not own, they stop and say so. A data folder on another disk goes on working (#3185).
+- Desk phones that look for their settings address again, for example after a factory reset, get it once you open their
+  provisioning window. Admin Home names the ones that wait (#3201).
+- Automatic blocks count failed SIP requests over TCP and TLS. They leave the console, the web caller and the apps open, and
+  never hit a line's provider, a registered phone or a site gateway. After failed sign-ins, whoever is signed in at the
+  address goes on, and an admin there can remove the entry (#3202).
 
 ### Fixed
 - Phone app: an extension such as 142 can be called while the phone is in a country that has a help line with these
@@ -123,13 +134,34 @@ The changes most people will notice:
 - Long file names in the chat are shortened with their ending kept (#3173).
 - For a push relay of your own: a caller who hangs up, or one phone over its limit, no longer pauses a whole provider
   (#3173).
+- Native install: after a restore, callers hear uploaded greetings and recordings again. Until now they were silent, also with
+  1.1.0. A server where that happened puts its files right at the next start (#3198).
+- Mitel phones get the first 15 characters of the admin password, and the console shows the same 15, because these phones take
+  no more. Snom C520 and C620 get their settings file again (#3177).
+- Phones with special characters in the name they send are recognised again, and no phone stays at its maker's redirect
+  service after an unclear answer (#3177).
+- A block list with a line that is too long shows an error and keeps the last good one (#3177).
+- Chat drafts and their files stay with their conversation (#3180).
+- A website call that is ended or muted before it connects stays ended or muted (#3180).
+- Meetings: leaving while it still connects ends it, and a camera or microphone that opens late is closed again (#3180).
+- Settings pages save nothing while a field is marked wrong, and an emptied number is no longer saved as 0 (#3180).
+- Long lists in the console show every entry (#3180).
+- Phone app: the short reply to a caller goes only to that colleague's own chat, and the app says when it was not sent. The
+  microphone goes off when a greeting or the level test is left early (#3185).
+- iPhone: people suggested by Siri are forgotten when their phone system signs out (#3185).
+- Native install: a rollback with the kept database checks before the server stops whether the server can use the copy, and
+  names what helps (#3185).
+- Linux AppImage: the fax printer's administrator step uses the program of the app that is open (#3185).
+- VM image: the menu on the VM's screen shows again. Until now Enter opened it, but nothing appeared, also with 1.1.0
+  (#3203).
 
 ### Upgrading from 1.1.0
-The [upgrade notes](https://github.com/neo-stk/neopbx/blob/v1.2.0-rc.1/docs/upgrade-notes.md) have more on each point.
+The [upgrade notes](https://github.com/neo-stk/neopbx/blob/v1.2.0/docs/upgrade-notes.md) have more on each point.
 
 - **Asterisk:** this version has a new build. With Docker it comes with the update. A native install puts it in with
-  `sudo bash /opt/neopbx/neopbx.sh update --download`, while no call is up. Calls end when Asterisk is replaced, so pick a
-  quiet moment.
+  `sudo bash /opt/neopbx/neopbx.sh update --download`, while no call is up. After an update from the console, run that
+  command too: until then 1.1.0's build goes on, which works, and Admin Home does not remind you. Calls end when
+  Asterisk is replaced, so pick a quiet moment.
 - **Site gateways:** update them too. An old one works with the new server, but a slow download still holds up its calls.
 - **Receptionists:** the built-in **Receptionist** role sets a colleague's status, but no longer changes their forwarding. Tick
   **Change the forwarding of others** for the role if yours need it. Managers, your own roles and API tokens keep both.
@@ -141,7 +173,22 @@ The [upgrade notes](https://github.com/neo-stk/neopbx/blob/v1.2.0-rc.1/docs/upgr
   and webhooks unless the allowed networks name them. `64:ff9b:1::/96` goes on as before.
 - **Fax speed:** a saved **Highest speed** of 2400, 7200 or 12000 becomes the speed faxes ran at with it: 4800, 9600 or
   14400. In the API `min_rate_bps` is gone, on the command line `--min-rate`.
+- **Desk phones:** after a factory reset, **Get a new URL** or a move to another device, open the phone's window (**Desk
+  phones**, the phone, **Open the window**). Restart Avaya phones once after the update. Give a phone a new URL only after its
+  **Fetch log** says "The phone got its configuration." since the update.
+- **Automatic blocks:** scanners over UDP are no longer blocked by themselves, they are listed as **Sender not proven**. If
+  you relied on that, add their addresses by hand or use an address feed. Remove an old entry that holds a provider or a
+  site gateway by hand.
+- **Redirects:** a sign-in provider, text service, address feed or call flow request at an https address that
+  redirects to http is refused now. Enter the address it answers at in the end.
+- **Browser extension:** pair it again if it was paired with an http address other than this computer.
 - **Going back:** the update makes a backup of the database first, and 1.1.0 needs that one.
+
+---
+
+## [1.2.0-rc.1] — 2026-12-25
+
+The candidate of [1.2.0](#120--2026-12-26), whose section has everything since 1.1.0.
 
 ---
 
@@ -1074,3 +1121,4 @@ console, a web caller and apps, on top of NeoPBX's own Asterisk build.
 [1.1.0-rc.3]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.3
 [1.1.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0
 [1.2.0-rc.1]: https://github.com/neo-stk/neopbx/releases/tag/v1.2.0-rc.1
+[1.2.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.2.0
