@@ -81,6 +81,14 @@ void main() {
     await tester.pump(windowPlaceEvery);
     expect(await prefs.getString(windowPlaceKey(owner)), rectText(place));
 
+    // The call ended: hidden again, the window still answers with the small one's corner
+    container.read(stripProvider.notifier).setPopup(false);
+    window
+      ..shown = false
+      ..at = const Rect.fromLTWH(2192, 1238, 416, 720);
+    await tester.pump(windowPlaceEvery);
+    expect(await prefs.getString(windowPlaceKey(owner)), rectText(place));
+
     container.dispose();
     debugDefaultTargetPlatformOverride = null;
   });

@@ -64,7 +64,8 @@ final windowKeeperProvider = Provider<void>((ref) {
   Future<void> keep() async {
     // The small incoming-call window is not the window's place (#3213)
     bool elsewhere() => ref.read(stripDockedProvider) || ref.read(stripProvider).popup;
-    if (elsewhere()) return;
+    // Hidden, the system may still answer with where the small window was
+    if (elsewhere() || !await window.visible()) return;
     final frame = await window.frame();
     if (elsewhere() || frame == null || frame == last || frame.width <= 0) return;
     final screens = await window.screens();
