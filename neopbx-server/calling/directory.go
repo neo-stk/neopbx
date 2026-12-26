@@ -73,6 +73,8 @@ type snapshot struct {
 	// holders is who has and had which extension (#2098).
 	holders map[int64][]holder
 	routing *engine.Routing
+	// handling are the settings for hold, transfer and dial by name.
+	handling CallHandling
 	// unanswered are the host names the resolver gave no answer for.
 	unanswered []string
 	// sameHosts are the pairs of host names that agreed at a save, agreed
@@ -513,6 +515,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	r := &engine.Routing{ForwardedCaller: forwarded == ForwardedCaller, Plan: plan, AreaCode: areaCode, MultiCompany: multi, Trunks: map[string]engine.Trunk{},
 		DIDs: map[string]engine.DID{}, DepartmentEmergency: map[string]engine.EmergencyRoute{}, Hours: s.schedules, Guard: s.Guard()}
 	snap.routing = r
+	if snap.handling, err = GetCallHandling(ctx, q); err != nil {
+		return nil, err
+	}
 	if snap.sameHosts, err = sameHosts(ctx, q); err != nil {
 		return nil, err
 	}
