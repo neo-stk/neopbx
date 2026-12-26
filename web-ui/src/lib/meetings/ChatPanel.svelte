@@ -28,9 +28,13 @@
 	async function send(e?: Event) {
 		e?.preventDefault();
 		failed = '';
-		if (!text.trim()) return;
-		if (await session.send(text)) text = '';
-		else failed = session.error ?? t('meet.chat_failed');
+		const message = text;
+		if (!message.trim()) return;
+		// Emptied at once, so a second Enter does not send it again
+		text = '';
+		if (await session.send(message)) return;
+		failed = session.error ?? t('meet.chat_failed');
+		text = text ? `${message}\n${text}` : message;
 	}
 
 	function key(e: KeyboardEvent) {
