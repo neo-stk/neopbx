@@ -171,7 +171,7 @@ class PersonDetailPane extends StatelessWidget {
 }
 
 /// Core content of a colleague's sheet or detail pane: presence, status text,
-/// call / chat / video actions, numbers, department and favourite toggle.
+/// call / chat actions, numbers, department and favourite toggle.
 class PersonDetailBody extends ConsumerStatefulWidget {
   const PersonDetailBody({
     required this.person,
@@ -214,11 +214,6 @@ class _PersonDetailBodyState extends ConsumerState<PersonDetailBody> {
   Future<void> _startCall(String number) async {
     widget.onCloseAfterAction?.call();
     await ref.read(callStarterProvider).call(number);
-  }
-
-  Future<void> _startVideo(String number) async {
-    widget.onCloseAfterAction?.call();
-    await ref.read(videoCallStarterProvider).startVideo(number);
   }
 
   @override
@@ -281,12 +276,6 @@ class _PersonDetailBodyState extends ConsumerState<PersonDetailBody> {
               icon: NeoIcons.chat,
               kind: NeoButtonKind.fill,
               onPressed: widget.onOpenChat,
-            ),
-            NeoButton(
-              label: l10n.callVideo,
-              icon: NeoIcons.video,
-              kind: NeoButtonKind.fill,
-              onPressed: person.number.isNotEmpty ? () => unawaited(_startVideo(person.number)) : null,
             ),
           ],
         ),

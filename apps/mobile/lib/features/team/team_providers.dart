@@ -5,30 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/events/live_events.dart';
-import '../calls/call_providers.dart';
 import '../dialpad/number_format.dart';
 import 'team_models.dart';
 import 'team_repository.dart';
-
-/// Starts a video call to [target]. Defaults to delegating to
-/// [callStarterProvider] so the video workstream can plug in without editing
-/// the Team screens.
-abstract interface class VideoCallStarter {
-  Future<void> startVideo(String target);
-}
-
-class _DefaultVideoCallStarter implements VideoCallStarter {
-  const _DefaultVideoCallStarter(this._calls);
-
-  final CallStarter _calls;
-
-  @override
-  Future<void> startVideo(String target) => _calls.call(target);
-}
-
-final Provider<VideoCallStarter> videoCallStarterProvider = Provider<VideoCallStarter>(
-  (ref) => _DefaultVideoCallStarter(ref.watch(callStarterProvider)),
-);
 
 /// Repository loading colleagues, departments, favourites and agent queues.
 final Provider<TeamRepository> teamRepositoryProvider = Provider<TeamRepository>((ref) {
