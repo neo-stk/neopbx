@@ -47,6 +47,7 @@ const ext = (over: Partial<Extension>): Extension => ({
 	voicemail_transcripts: 'server',
 	prompt_set_id: '',
 	show_number: 'department',
+	forwarded_caller: 'server',
 	ring_seconds: 0,
 	devices: 0,
 	created_at: '2026-12-05T09:00:00.000Z',
@@ -134,6 +135,7 @@ describe('CSV in 3CX layout', () => {
 					outbound_calls: 'internal',
 					ring_seconds: 20,
 					show_number: 'never',
+					forwarded_caller: 'server',
 					hide_in_phonebook: true
 				})
 			],

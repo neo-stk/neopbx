@@ -81,6 +81,12 @@ type Trunk struct {
 	// "Privacy: id"; HideNone no way at all, so a hidden call does not use
 	// the line.
 	HideMode string
+	// ForeignNumbers: the provider lets a call show a number that is not the
+	// line's (CLIP no screening), so a forwarded call may show its caller's
+	// (Call.ShowCaller, #3188). False for a line that signs its calls with a
+	// fixed user in From and for a bridge. ForeignDiversion: such a call also
+	// names the line's number in Diversion.
+	ForeignNumbers, ForeignDiversion bool
 	// HidesOnPrivacy says the line's template names "Privacy: id" as the
 	// provider's way to hide a number. Only then does a hidden call carry
 	// the real number in P-Preferred-Identity, marked private; a line
@@ -115,6 +121,11 @@ type Trunk struct {
 
 // Resource is the trunk's PJSIP endpoint name.
 func (t Trunk) Resource() string { return TrunkEndpointPrefix + t.ID }
+
+// ForeignEndpointPrefix starts the name of the endpoint a call takes that shows
+// its caller's number on a line with P-Asserted-Identity
+// (astconf.ForeignEndpoint).
+const ForeignEndpointPrefix = "fwd-"
 
 // SecondServerSuffix ends the PJSIP endpoint and the registration of a
 // line's second server: trk-<id>-2 (#213).
@@ -256,8 +267,11 @@ type EmergencyRoute struct {
 // world with. A RoutingSource gives the current one; the engine asks it
 // for every call, so it must answer from memory.
 type Routing struct {
-	Plan     *numbering.Plan
-	AreaCode string
+	// ForwardedCaller: a forwarded call shows its caller's number where the
+	// extension that forwards does not choose (ShowsCaller, #3188).
+	ForwardedCaller bool
+	Plan            *numbering.Plan
+	AreaCode        string
 	// MultiCompany limits every trunk to the departments assigned to it.
 	MultiCompany bool
 	Trunks       map[string]Trunk
@@ -465,6 +479,12 @@ func outsideLines(rules []OutboundRule, applies func(OutboundRule) bool) []numbe
 // never uses them, and every other call may; the extension and department
 // sheets name them while hiding is on (P161a (5)).
 func (r *Routing) LinesThatCannotHide(department, number string) []string {
+	return r.linesWhere(department, number, func(t Trunk) bool { return t.HideMode == HideNone })
+}
+
+// linesWhere are the lines that are on and take outside calls of an extension
+// of the department, by the outbound rules, and for which is holds.
+func (r *Routing) linesWhere(department, number string, is func(Trunk) bool) []string {
 	var out []string
 	for _, rule := range r.Outbound {
 		if rule.DepartmentID != "" && rule.DepartmentID != department {
@@ -475,12 +495,31 @@ func (r *Routing) LinesThatCannotHide(department, number string) []string {
 		}
 		for _, id := range rule.TrunkIDs {
 			if t, ok := r.Trunks[id]; ok && t.Enabled && t.Outbound && r.usable(t, department) &&
-				t.HideMode == HideNone && !slices.Contains(out, id) {
+				is(t) && !slices.Contains(out, id) {
 				out = append(out, id)
 			}
 		}
 	}
 	return out
+}
+
+// ShowsCaller reports whether the calls u forwards show their caller's number:
+// the extension's own choice, else the server's.
+func (r *Routing) ShowsCaller(u Extension) bool {
+	switch u.ForwardedCaller {
+	case ForwardedShowsCaller:
+		return true
+	case ForwardedShowsOwn:
+		return false
+	}
+	return r.ForwardedCaller
+}
+
+// LinesWithOwnNumberOnly are the lines a call of the extension may take whose
+// provider takes no number but the line's, so a forwarded call shows ours there
+// whatever the extension chose (#3188).
+func (r *Routing) LinesWithOwnNumberOnly(department, number string) []string {
+	return r.linesWhere(department, number, func(t Trunk) bool { return t.Bridge == nil && !t.ForeignNumbers })
 }
 
 // rewrite is a dialled number as the rule sends it on: without the digits

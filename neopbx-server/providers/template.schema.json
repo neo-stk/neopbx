@@ -234,6 +234,20 @@
       "additionalProperties": false,
       "minProperties": 1
     },
+    "foreign_numbers": {
+      "type": "object",
+      "properties": {
+        "always": {
+          "type": "boolean"
+        },
+        "diversion": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "minProperties": 1
+    },
     "inbound": {
       "type": "object",
       "properties": {
@@ -561,6 +575,9 @@
         },
         "clir": {
           "$ref": "#/$defs/clir"
+        },
+        "foreign_numbers": {
+          "$ref": "#/$defs/foreign_numbers"
         },
         "inbound": {
           "type": "array",

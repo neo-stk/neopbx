@@ -109,7 +109,10 @@ func (f *Fake) dialLocked(c *channel, timeout time.Duration) {
 	c.behaviour = &b
 	switch {
 	case b.FailCause != 0:
-		f.afterLocked(c, b.RespondAfter, func() { f.hangupLocked(c, b.FailCause, false) })
+		if b.FailRings {
+			f.setStateLocked(c, asterisk.StateRinging)
+		}
+		f.afterLocked(c, b.RespondAfter, func() { c.sipCause = b.FailSIP; f.hangupLocked(c, b.FailCause, false) })
 		return
 	case b.Busy:
 		f.afterLocked(c, b.RespondAfter, func() { f.hangupLocked(c, asterisk.CauseBusy, false) })

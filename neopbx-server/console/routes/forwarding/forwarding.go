@@ -343,12 +343,7 @@ func (h *handlers) getForwarding(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	f, err := forwarding.GetForwarding(r.Context(), h.d.Store, x.ID)
-	if err != nil {
-		fail(w, r, "read", err)
-		return
-	}
-	kit.OK(w, r, f)
+	h.answerForwarding(w, r, x)
 }
 
 type forwardingBody struct {
@@ -358,6 +353,32 @@ type forwardingBody struct {
 	Custom2Name   *string                   `json:"custom_2_name"`
 	Profiles      []forwarding.Profile      `json:"profiles"`
 	OfficeHours   *forwarding.HoursStatuses `json:"office_hours"`
+	// ForwardedCaller: server, own or caller (#3188)
+	ForwardedCaller *string `json:"forwarded_caller"`
+}
+
+// forwardingAnswer is the forwarding settings with the lines on which a call
+// that goes on outside shows our number although the caller's is chosen, here or
+// on the server.
+type forwardingAnswer struct {
+	forwarding.Forwarding
+	LinesWithOwnNumber []routeutil.NamedLine `json:"lines_with_own_number,omitempty"`
+}
+
+// answerForwarding answers the forwarding settings of x as they are now.
+func (h *handlers) answerForwarding(w http.ResponseWriter, r *http.Request, x calling.Extension) {
+	f, err := forwarding.GetForwarding(r.Context(), h.d.Store, x.ID)
+	if err != nil {
+		fail(w, r, "read", err)
+		return
+	}
+	x.ForwardedCaller = f.ForwardedCaller
+	lines, err := routeutil.LinesWithOwnNumberOnly(r, h.d.Calling, x)
+	if err != nil {
+		routeutil.Internal(w, r, "routing", err)
+		return
+	}
+	kit.OK(w, r, forwardingAnswer{f, lines})
 }
 
 func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
@@ -380,7 +401,8 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ch := forwarding.ForwardingChange{MobileNumber: in.MobileNumber, MobileConfirm: in.MobileConfirm,
-		Custom1Name: in.Custom1Name, Custom2Name: in.Custom2Name, Profiles: in.Profiles, OfficeHours: in.OfficeHours}
+		Custom1Name: in.Custom1Name, Custom2Name: in.Custom2Name, Profiles: in.Profiles, OfficeHours: in.OfficeHours,
+		ForwardedCaller: in.ForwardedCaller}
 	if !h.write(w, r, "update forwarding", func(tx *store.Tx) error {
 		// Again inside the transaction, with the extension held: two
 		// saves on one copy that arrive together do not both pass (#892)
@@ -399,7 +421,8 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 		}
 		changed := []string{}
 		for name, set := range map[string]bool{"mobile_number": in.MobileNumber != nil, "mobile_confirm": in.MobileConfirm != nil,
-			"custom_1_name": in.Custom1Name != nil, "custom_2_name": in.Custom2Name != nil, "office_hours": in.OfficeHours != nil} {
+			"custom_1_name": in.Custom1Name != nil, "custom_2_name": in.Custom2Name != nil, "office_hours": in.OfficeHours != nil,
+			"forwarded_caller": in.ForwardedCaller != nil} {
 			if set {
 				changed = append(changed, name)
 			}
@@ -412,12 +435,11 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
-	f, err := forwarding.GetForwarding(r.Context(), h.d.Store, x.ID)
-	if err != nil {
-		fail(w, r, "read", err)
-		return
+	if in.ForwardedCaller != nil && h.d.Calling != nil {
+		// The extension's own setting lives in the call directory
+		h.d.Calling.Changed()
 	}
-	kit.OK(w, r, f)
+	h.answerForwarding(w, r, x)
 }
 
 // setForward switches one of the extension's call forwards (#3187) on or off,
@@ -467,12 +489,7 @@ func (h *handlers) setForward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.s.PublishForward(x.ID, x.DepartmentID, "api")
-	f, err := forwarding.GetForwarding(r.Context(), h.d.Store, x.ID)
-	if err != nil {
-		fail(w, r, "read", err)
-		return
-	}
-	kit.OK(w, r, f)
+	h.answerForwarding(w, r, x)
 }
 
 // forwardTarget reads the number of a call forward as the extension dials it,

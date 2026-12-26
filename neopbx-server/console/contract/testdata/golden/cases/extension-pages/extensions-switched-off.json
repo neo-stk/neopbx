@@ -136,6 +136,7 @@
         "devices": 1,
         "emergency_caller_id": "",
         "enabled": false,
+        "forwarded_caller": "server",
         "hide_in_phonebook": false,
         "id": "<id>",
         "name": "Door phone",

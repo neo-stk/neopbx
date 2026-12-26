@@ -3,6 +3,7 @@ package forwarding
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -401,6 +402,13 @@ func (r *ringer) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 func (r *ringer) mobileEvent(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 	if leg.Gone {
 		r.mobileLeg = nil
+		if again, ok := c.DialOwnNumber(leg); ok {
+			// The refused leg was no answer of the mobile's: it does not
+			// count when nothing rings any more (check)
+			r.mobileLeg = again
+			r.mobiles = append(slices.DeleteFunc(r.mobiles, func(l *engine.Leg) bool { return l == leg }), again)
+			return
+		}
 		if leg.State != engine.LegUp && leg.Failover() {
 			r.dialMobile(c)
 			if r.mobileLeg != nil {

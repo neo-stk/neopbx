@@ -14,7 +14,7 @@ import (
 )
 
 const extensionColumns = `e.id, e.number, e.department_id, e.account_id, e.name, e.enabled, e.outbound_caller_id,
-	e.emergency_caller_id, e.outbound_calls, e.show_number, e.ring_seconds, e.hide_in_phonebook, e.recording_mail, e.recording_transcripts,
+	e.emergency_caller_id, e.outbound_calls, e.show_number, e.forwarded_caller, e.ring_seconds, e.hide_in_phonebook, e.recording_mail, e.recording_transcripts,
 	COALESCE((SELECT b.transcripts FROM voicemail_boxes b WHERE b.extension_id = e.id), 'server'), COALESCE(e.prompt_set_id, 0),
 	(SELECT COUNT(*) FROM devices d WHERE d.extension_id = e.id), e.created_at, e.updated_at,
 	COALESCE(a.first_name, ''), COALESCE(a.last_name, ''), COALESCE(a.username, ''), e.account_since`
@@ -31,7 +31,7 @@ func scanExtension(s interface{ Scan(...any) error }) (Extension, error) {
 	var since httpx.Time
 	var set int64
 	err := s.Scan(&x.ID, &x.Number, &x.DepartmentID, &account, &x.Name, &enabled, &x.OutboundCallerID,
-		&x.EmergencyCallerID, &x.OutboundCalls, &x.ShowNumber, &x.RingSeconds, &hide, &recordingMail, &x.RecordingTranscripts, &x.VoicemailTranscripts, &set, &x.Devices, &x.CreatedAt, &x.UpdatedAt,
+		&x.EmergencyCallerID, &x.OutboundCalls, &x.ShowNumber, &x.ForwardedCaller, &x.RingSeconds, &hide, &recordingMail, &x.RecordingTranscripts, &x.VoicemailTranscripts, &set, &x.Devices, &x.CreatedAt, &x.UpdatedAt,
 		&first, &last, &username, &since)
 	x.AccountID = account
 	if !since.Time.IsZero() {
@@ -159,6 +159,11 @@ func checkExtension(ctx context.Context, q store.Querier, x Extension) error {
 	default:
 		return ErrShowNumberInvalid
 	}
+	switch x.ForwardedCaller {
+	case ForwardedServer, ForwardedOwn, ForwardedCaller:
+	default:
+		return ErrForwardedCallerInvalid
+	}
 	if x.RingSeconds < 0 || x.RingSeconds > 600 {
 		return ErrExtensionRingInvalid
 	}
@@ -197,6 +202,17 @@ func checkExtension(ctx context.Context, q store.Querier, x Extension) error {
 	return nil
 }
 
+// SetForwardedCaller saves what the calls an extension forwards show (#3188).
+func SetForwardedCaller(ctx context.Context, tx *store.Tx, id int64, shown string) error {
+	switch shown {
+	case ForwardedServer, ForwardedOwn, ForwardedCaller:
+	default:
+		return ErrForwardedCallerInvalid
+	}
+	_, err := tx.Exec(ctx, `UPDATE extensions SET forwarded_caller = ? WHERE id = ?`, shown, id)
+	return err
+}
+
 // CreateExtension adds an extension and reserves its number.
 func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) (int64, error) {
 	if x.OutboundCalls == "" {
@@ -204,6 +220,9 @@ func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	}
 	if x.ShowNumber == "" {
 		x.ShowNumber = ShowDepartment
+	}
+	if x.ForwardedCaller == "" {
+		x.ForwardedCaller = ForwardedServer
 	}
 	if x.RecordingTranscripts == "" {
 		x.RecordingTranscripts = TranscriptsServer
@@ -220,9 +239,9 @@ func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	// A new extension has no calls of anyone before: its person's own
 	// calls need no start (account_since stays empty)
 	id, err := tx.Insert(ctx, `INSERT INTO extensions (number, department_id, account_id, name, enabled, outbound_caller_id,
-		emergency_caller_id, outbound_calls, show_number, ring_seconds, hide_in_phonebook, recording_mail, recording_transcripts, prompt_set_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		emergency_caller_id, outbound_calls, show_number, forwarded_caller, ring_seconds, hide_in_phonebook, recording_mail, recording_transcripts, prompt_set_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.DepartmentID, x.AccountID, x.Name, boolInt(x.Enabled), x.OutboundCallerID, x.EmergencyCallerID,
-		x.OutboundCalls, x.ShowNumber, x.RingSeconds, boolInt(x.HideInPhonebook), boolInt(x.RecordingMail), x.RecordingTranscripts, access.PromptSetValue(x.PromptSetID), store.TimeValue(now), store.TimeValue(now))
+		x.OutboundCalls, x.ShowNumber, x.ForwardedCaller, x.RingSeconds, boolInt(x.HideInPhonebook), boolInt(x.RecordingMail), x.RecordingTranscripts, access.PromptSetValue(x.PromptSetID), store.TimeValue(now), store.TimeValue(now))
 	if err != nil {
 		return 0, err
 	}
@@ -505,9 +524,9 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE extensions SET number = ?, department_id = ?, account_id = ?, name = ?, enabled = ?,
-		outbound_caller_id = ?, emergency_caller_id = ?, outbound_calls = ?, show_number = ?, ring_seconds = ?, hide_in_phonebook = ?, recording_mail = ?, prompt_set_id = ?, updated_at = ? WHERE id = ?`,
+		outbound_caller_id = ?, emergency_caller_id = ?, outbound_calls = ?, show_number = ?, forwarded_caller = ?, ring_seconds = ?, hide_in_phonebook = ?, recording_mail = ?, prompt_set_id = ?, updated_at = ? WHERE id = ?`,
 		x.Number, x.DepartmentID, x.AccountID, x.Name, boolInt(x.Enabled), x.OutboundCallerID, x.EmergencyCallerID,
-		x.OutboundCalls, x.ShowNumber, x.RingSeconds, boolInt(x.HideInPhonebook), boolInt(x.RecordingMail), access.PromptSetValue(x.PromptSetID), store.TimeValue(s.now()), x.ID)
+		x.OutboundCalls, x.ShowNumber, x.ForwardedCaller, x.RingSeconds, boolInt(x.HideInPhonebook), boolInt(x.RecordingMail), access.PromptSetValue(x.PromptSetID), store.TimeValue(s.now()), x.ID)
 	if err != nil {
 		return MoveEffect{}, err
 	}

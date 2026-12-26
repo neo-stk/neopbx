@@ -44,6 +44,10 @@ type Behaviour struct {
 	// cause after RespondAfter, the way a provider answers with an error
 	// (34 for SIP 503, 38 for 500, 18 for 408, 17 for 486).
 	FailCause asterisk.Cause
+	// FailSIP is the SIP status that comes with FailCause, and FailRings
+	// makes the far end ring before it refuses.
+	FailSIP   int
+	FailRings bool
 	// Redirect makes the phone answer every call with a redirect (SIP
 	// 302) to this number after RespondAfter, as a phone's forward key
 	// does: a final Dial event with CANCEL and the number as Forward, then

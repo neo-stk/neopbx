@@ -276,7 +276,7 @@
 					<Button size="sm" icon={ICONS.add} onclick={addTrunk}>{t('callrules.trunk_add')}</Button>
 				</div>
 			{/if}
-			<Field label={t('callrules.shows')} width="host">
+			<Field label={t('callrules.shows')} hint={t('callrules.shows_hint')} width="host">
 				{#snippet children(f)}<Select
 						{...f}
 						options={shownOptions}

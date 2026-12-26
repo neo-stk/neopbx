@@ -83,6 +83,7 @@ department's range, else 100 to 999), `GET /api/numbers/{number}` says who owns 
   and the API).
 - `outbound_calls` bars outside calls: `all`, `national` (only numbers of the server's country) or
   `internal`. Emergency calls are never barred.
+- `forwarded_caller` says what a call it forwards outside shows ([below](#what-a-forwarded-call-shows)).
 - `show_number` says whether its outside calls show its number (#1873): `department` (the
   default) takes the department's `hide_number`, `always` and `never` decide for the extension.
   The directory resolves it into `engine.Extension.HideNumber`. It covers the calls the person
@@ -216,6 +217,8 @@ DIDs, inbound rules and IVR menus that follow them in `schedules.Store.Update`.
   (From, P-Asserted-Identity or P-Preferred-Identity) and in which format, how dialled numbers go
   out, where the called number arrives inbound (Request-URI, To, or a header such as
   P-Called-Party-ID) and the provider's own call limit.
+- `foreign_numbers` says that the provider lets calls show numbers that are not the line's
+  ([below](#what-a-forwarded-call-shows)). Off unless the template says every line has it.
 - `call_limit` limits the calls on the trunk, inbound and outbound together; a department's
   `call_limit` limits that department's calls on it. They count channels: every leg on the trunk
   counts, from when the engine takes it in or dials it until it is gone. A call that came in on
@@ -230,6 +233,49 @@ DIDs, inbound rules and IVR menus that follow them in `schedules.Store.Update`.
   call. Reachability is null (unknown) for a trunk whose contacts Asterisk does not qualify
   (`NonQual` in `pjsip show contacts`), so a registered trunk without OPTIONS never shows as
   unreachable (#428). The live state over the events socket says the same (#510).
+
+### What a forwarded call shows
+
+A call that goes on to a mobile or another outside number shows our number, or the caller's where three
+things come together (#3188):
+
+- `forwarded_caller` of `GET` and `PATCH /api/calling/settings` is the server's choice: `own` (the
+  default) or `caller`. An extension's `forwarded_caller` (`server`, `own`, `caller`) goes before it for
+  the calls that extension forwards; its person sets it on the forwarding page.
+- The line's `foreign_numbers` is on, because its provider lets calls show numbers that are not the
+  line's (often called CLIP no screening). Without it providers refuse such a call or put the main number
+  in, so our number goes out. `GET /api/extensions/{id}` and `.../forwarding` name the
+  lines without it as `lines_with_own_number` while the caller's number is chosen, there or on the server,
+  and the forwarding page shows them. A line that sends its sign-in name as the user in From cannot have it
+  (`foreign_numbers_fixed_from`).
+- The provider of the incoming call named the caller, with a subscriber's number
+  (`numbering.SubscriberNumber`: no emergency, short, 116 or premium number). A caller who hides their number, a help line, a
+  number somebody dialled or a call flow set, a colleague's call and one that came over a bridge show our
+  number as before.
+
+After a blind transfer the mobile shows the caller too: they are still on the line, and the provider named
+them. After an attended transfer our number goes out. An outbound rule that fixes the number its calls show
+(`shown`) gives way to the caller's number on a forwarded call.
+
+`engine.Call.ShowCaller` decides it in one place for every forward to an outside number: a person's call
+forwards, status rules and exceptions, the mobile that rings along, the one a queue rings, and a number or
+rule that points outside.
+
+From then carries the caller's number, written as the line writes caller IDs, and our own number goes in
+the header the provider reads (P-Asserted-Identity or P-Preferred-Identity), with Diversion where the
+provider's template names it. Asterisk writes From and P-Asserted-Identity from one number, so a line with
+that header gets a second endpoint without `send_pai`, `fwd-<id>` (`fwd-<id>-2` for the second server), and
+the engine adds the header. The call log keeps the number shown as `caller_id_presented`. A line without a
+number of its own to name there goes out as before.
+
+When the provider refuses the caller's number before anything rings, the same line is dialled once more
+with our number, once for each line and target, within the ring time of the first try, so the person stays
+reachable (`engine.Call.DialOwnNumber`). A busy or declined phone, nobody there, an unknown
+number, a refused sign-in and a codec mismatch are no such refusal. The call's trace then says that the line
+refused the caller's number: its switch is wrong. Where Asterisk does not have the second endpoint yet, the
+call goes out with our number too, and the trace says nothing, because that is not the provider's answer.
+
+Emergency calls never show another number than their own caller ID, whatever these settings say.
 
 ### Numbers of the outside world
 

@@ -100,6 +100,7 @@
         "default_destination": null,
         "departments": [],
         "enabled": true,
+        "foreign_numbers": false,
         "has_password": false,
         "id": "<id>",
         "inbound": false,
@@ -153,6 +154,7 @@
          }
         ],
         "enabled": false,
+        "foreign_numbers": false,
         "has_password": true,
         "id": "<id>",
         "inbound": true,
@@ -236,6 +238,7 @@
         "default_destination": null,
         "departments": [],
         "enabled": true,
+        "foreign_numbers": false,
         "has_password": false,
         "id": "<id>",
         "inbound": false,
@@ -297,6 +300,7 @@
          }
         ],
         "enabled": false,
+        "foreign_numbers": false,
         "has_password": true,
         "id": "{ext200}",
         "inbound": true,
@@ -381,6 +385,7 @@
         "default_destination": null,
         "departments": [],
         "enabled": true,
+        "foreign_numbers": false,
         "has_password": false,
         "id": "<id>",
         "inbound": false,
@@ -442,6 +447,7 @@
          }
         ],
         "enabled": false,
+        "foreign_numbers": false,
         "has_password": true,
         "id": "{ext200}",
         "inbound": true,
@@ -493,6 +499,7 @@
          }
         ],
         "enabled": false,
+        "foreign_numbers": false,
         "has_password": true,
         "id": "<id>",
         "inbound": true,

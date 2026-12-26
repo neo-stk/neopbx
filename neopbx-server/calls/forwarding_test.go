@@ -4,9 +4,12 @@ package calls_test
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -304,4 +307,147 @@ func TestACallForwardByDialCodeSendsCallsOnUntilItIsOff(t *testing.T) {
 	must(t, out.Hangup(ctx))
 	must(t, bob.WaitEnded(ctx))
 	pbx.AssertIdle(ctx)
+}
+
+// A caller from outside whom Bob forwards to his mobile (#3188): on a line
+// whose provider allows it From carries the caller's number and
+// P-Asserted-Identity the line's own, and the call goes on with audio both
+// ways. On a line without it both carry ours, as before.
+func TestAForwardedCallShowsItsCallerWhereTheLineAllowsIt(t *testing.T) {
+	t.Parallel()
+	for _, allowed := range []bool{true, false} {
+		t.Run(fmt.Sprintf("allowed %v", allowed), func(t *testing.T) {
+			t.Parallel()
+			src := forwarding.NewMemorySource()
+			setup := forwardingSetup(t, src)
+			setup.Carrier = &carriersim.Options{Phones: []carriersim.Phone{{User: "outside"}, {User: "mobile"}}}
+			routing := setup.Routing
+			setup.Routing = func(p *calls.PBX) *engine.Routing {
+				r := routing(p)
+				r.ForwardedCaller = true
+				for id, tr := range r.Trunks {
+					tr.ForeignNumbers = allowed
+					r.Trunks[id] = tr
+				}
+				return r
+			}
+			setup.Configure = func(_ *calls.PBX, cfg *astconf.Config) error {
+				for i := range cfg.Trunks {
+					cfg.Trunks[i].ForeignNumbers = allowed
+				}
+				return nil
+			}
+			pbx := calls.Start(t, setup)
+			ctx := pbx.WaitRegistered()
+			phones := pbx.Carrier.Phones()
+			st := forwarding.DefaultState("bob")
+			st.Forwards = map[string]forwarding.CallForward{forwarding.CaseAll: {Enabled: true, Target: forwarding.Target{Kind: forwarding.KindExternal, ID: phones[1].Number}}}
+			src.Set(st)
+			outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+			must(t, err)
+			mobile, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "mobile")
+			must(t, err)
+			out, err := outside.Dial(ctx, carriersim.AddressDID(2))
+			must(t, err)
+			in, err := mobile.WaitCall(ctx)
+			must(t, err)
+			must(t, in.Answer(ctx))
+			must(t, out.WaitAnswered(ctx))
+			must(t, out.HearsOnly(ctx, mobile.Tone()))
+			must(t, in.HearsOnly(ctx, outside.Tone()))
+			sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
+			must(t, err)
+			want := carriersim.AddressDID(1)
+			if allowed {
+				want = phones[0].Number
+			}
+			if !strings.Contains(sim.FromHeader, want) || !strings.Contains(sim.PAI, carriersim.AddressDID(1)) || strings.Contains(sim.PAI, phones[0].Number) {
+				t.Errorf("From %q, P-Asserted-Identity %q; want %s and ours", sim.FromHeader, sim.PAI, want)
+			}
+			must(t, out.Hangup(ctx))
+			must(t, in.WaitEnded(ctx))
+			pbx.AssertIdle(pbx.Context())
+		})
+	}
+}
+
+// What the second try with our number does at a provider (#3188): 403 for the
+// caller's number and Asterisk without the line's endpoint for it get one, a
+// declined mobile (603) gets none.
+func TestAForwardedCallIsTriedOnceMoreWithOurNumber(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		target   string // "" for the mobile
+		endpoint bool
+		from     []bool // for each call the provider saw: From is the caller's
+	}{
+		{"the provider refuses", "+493023125403", true, []bool{true, false}},
+		{"no endpoint", "", false, []bool{false}},
+		{"declined", "+493023125603", true, []bool{true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			src := forwarding.NewMemorySource()
+			setup := forwardingSetup(t, src)
+			setup.Carrier = &carriersim.Options{Phones: []carriersim.Phone{{User: "outside"}, {User: "mobile"}}}
+			routing := setup.Routing
+			setup.Routing = func(p *calls.PBX) *engine.Routing {
+				r := routing(p)
+				r.ForwardedCaller, r.Outbound[0].TrunkIDs = true, r.Outbound[0].TrunkIDs[:1]
+				for id, tr := range r.Trunks {
+					tr.ForeignNumbers = true
+					r.Trunks[id] = tr
+				}
+				return r
+			}
+			setup.Configure = func(_ *calls.PBX, cfg *astconf.Config) error {
+				for i := range cfg.Trunks {
+					cfg.Trunks[i].ForeignNumbers = tc.endpoint
+				}
+				return nil
+			}
+			pbx := calls.Start(t, setup)
+			ctx := pbx.WaitRegistered()
+			phones := pbx.Carrier.Phones()
+			target := tc.target
+			if target == "" {
+				target = phones[1].Number
+			}
+			st := forwarding.DefaultState("bob")
+			st.Forwards = map[string]forwarding.CallForward{forwarding.CaseAll: {Enabled: true, Target: forwarding.Target{Kind: forwarding.KindExternal, ID: target}}}
+			src.Set(st)
+			outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+			must(t, err)
+			mobile, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "mobile")
+			must(t, err)
+			out, err := outside.Dial(ctx, carriersim.AddressDID(2))
+			must(t, err)
+			if tc.target == "" {
+				in, err := mobile.WaitCall(ctx)
+				must(t, err)
+				must(t, in.Answer(ctx))
+				must(t, out.WaitAnswered(ctx))
+				must(t, out.Hangup(ctx))
+			}
+			must(t, out.WaitEnded(ctx))
+			rec, err := pbx.WaitEnded(pbx.Context(), "c1")
+			must(t, err)
+			records, err := pbx.Carrier.Records(pbx.Context())
+			must(t, err)
+			var from []bool
+			for _, r := range records {
+				if r.Source == "pbx" {
+					from = append(from, strings.Contains(r.FromHeader, phones[0].Number))
+				}
+			}
+			if !slices.Equal(from, tc.from) {
+				t.Errorf("the provider saw calls with the caller in From %v, want %v", from, tc.from)
+			}
+			said := slices.ContainsFunc(rec.Trace, func(s engine.TraceStep) bool { return s.Result == engine.TraceOwnNumber })
+			if want := tc.endpoint && !tc.from[len(tc.from)-1]; said != want {
+				t.Errorf("the trace says the second try %v, want %v", said, want)
+			}
+		})
+	}
 }

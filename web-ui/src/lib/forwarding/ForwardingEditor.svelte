@@ -155,6 +155,17 @@
 	function takeForwards(f: Forwarding) {
 		if (forwarding) forwarding = { ...forwarding, forwards: f.forwards };
 	}
+	// Saved on the version the page has, so the form goes on from the new one
+	function takeSaved(f: Forwarding) {
+		if (forwarding)
+			forwarding = {
+				...forwarding,
+				forwards: f.forwards,
+				forwarded_caller: f.forwarded_caller,
+				lines_with_own_number: f.lines_with_own_number,
+				updated_at: f.updated_at
+			};
+	}
 	// Changed by dial code or on another device
 	$effect(() =>
 		onConsoleEvents((ev) => {
@@ -358,7 +369,7 @@
 	/>
 
 	{#key forwarding.extension_id}
-		<CallForwards {forwarding} {codes} {writable} onchanged={takeForwards} />
+		<CallForwards {forwarding} {codes} {writable} onchanged={takeSaved} />
 		<ForwardingForm
 			{forwarding}
 			{serverNames}

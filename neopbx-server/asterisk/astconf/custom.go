@@ -31,7 +31,7 @@ var customNames = []struct {
 	taken   func(name string) bool
 }{
 	{"pjsip*.conf", func(n string) bool {
-		return n == "global" || strings.HasPrefix(n, "dev-") || strings.HasPrefix(n, "trk-") ||
+		return n == "global" || strings.HasPrefix(n, "dev-") || strings.HasPrefix(n, "trk-") || strings.HasPrefix(n, ForeignPrefix) ||
 			strings.HasPrefix(n, "transport-")
 	}},
 	{"extensions*.conf", func(n string) bool {
@@ -194,7 +194,7 @@ func checkEndpoints(ctx context.Context, l EndpointLister, files Files) error {
 	}
 	have := map[string]bool{}
 	for _, e := range running {
-		if strings.HasPrefix(e, "dev-") || strings.HasPrefix(e, "trk-") || strings.HasPrefix(e, GuestPrefix) {
+		if strings.HasPrefix(e, "dev-") || strings.HasPrefix(e, "trk-") || strings.HasPrefix(e, ForeignPrefix) || strings.HasPrefix(e, GuestPrefix) {
 			have[e] = true
 		}
 	}

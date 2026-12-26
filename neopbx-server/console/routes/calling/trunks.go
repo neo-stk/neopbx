@@ -195,6 +195,7 @@ type trunkFields struct {
 	CallLimit          *int                     `json:"call_limit"`
 	Inbound            *bool                    `json:"inbound"`
 	Outbound           *bool                    `json:"outbound"`
+	ForeignNumbers     *bool                    `json:"foreign_numbers"`
 	Enabled            *bool                    `json:"enabled"`
 	DefaultDestination calling.DestPatch        `json:"default_destination"`
 	// Numbers and DepartmentID are for a new trunk: its DIDs, owned by
@@ -246,6 +247,9 @@ func (f trunkFields) apply(t *calling.Trunk) {
 	if f.Outbound != nil {
 		t.Outbound = *f.Outbound
 	}
+	if f.ForeignNumbers != nil {
+		t.ForeignNumbers = *f.ForeignNumbers
+	}
 	if f.Enabled != nil {
 		t.Enabled = *f.Enabled
 	}
@@ -266,6 +270,9 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 		t.TemplateID = *in.TemplateID
 	}
 	in.apply(&t)
+	if in.ForeignNumbers == nil {
+		t.ForeignNumbers = calling.ForeignNumbersAlways(t)
+	}
 	password := ""
 	if in.Password != nil {
 		password = *in.Password

@@ -29,19 +29,19 @@ const GenericTemplate = "generic"
 var reHeaderName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]{0,63}$`)
 
 const trunkColumns = `t.id, t.name, t.template_id, t.variant, t.transport, t.enabled, t.inputs, t.settings, t.password,
-	t.main_number, t.call_limit, t.inbound, t.outbound, t.default_destination_kind, t.default_destination_id,
+	t.main_number, t.call_limit, t.inbound, t.outbound, t.foreign_numbers, t.default_destination_kind, t.default_destination_id,
 	t.created_at, t.updated_at`
 
 func scanTrunk(s interface{ Scan(...any) error }) (Trunk, error) {
 	var t Trunk
-	var enabled, inbound, outbound int
+	var enabled, inbound, outbound, foreign int
 	var inputs, settings, kind, dest string
 	err := s.Scan(&t.ID, &t.Name, &t.TemplateID, &t.Variant, &t.Transport, &enabled, &inputs, &settings, &t.sealed,
-		&t.MainNumber, &t.CallLimit, &inbound, &outbound, &kind, &dest, &t.CreatedAt, &t.UpdatedAt)
+		&t.MainNumber, &t.CallLimit, &inbound, &outbound, &foreign, &kind, &dest, &t.CreatedAt, &t.UpdatedAt)
 	if err != nil {
 		return t, err
 	}
-	t.Enabled, t.Inbound, t.Outbound = enabled == 1, inbound == 1, outbound == 1
+	t.Enabled, t.Inbound, t.Outbound, t.ForeignNumbers = enabled == 1, inbound == 1, outbound == 1, foreign == 1
 	t.HasPassword = t.sealed != ""
 	if err := json.Unmarshal([]byte(inputs), &t.Inputs); err != nil {
 		return t, fmt.Errorf("trunk %d inputs: %w", t.ID, err)
@@ -75,6 +75,17 @@ func settleBulkRegistration(t *Trunk) {
 		block := true
 		t.Inputs.BulkRegistration = &block
 	}
+}
+
+// ForeignNumbersAlways reports whether the provider of a line's template takes
+// numbers that are not the line's on every line, so a new one has it on.
+func ForeignNumbersAlways(t Trunk) bool {
+	tpl, err := providers.Get(t.TemplateID)
+	if err != nil {
+		return false
+	}
+	p, err := tpl.Profile(t.Variant)
+	return err == nil && p.ForeignNumbers
 }
 
 func loadTrunkDepartments(ctx context.Context, q store.Querier, trunks []Trunk) error {
@@ -243,6 +254,7 @@ func TrunkConfig(t Trunk, password string, dids []string) (astconf.Trunk, provid
 			OutboundProxy: g.OutboundProxy, OutboundProxyPort: g.OutboundProxyPort,
 			BulkRegistration: g.BulkRegistration && g.Mode == string(astconf.TrunkRegister),
 			IPVersion:        astconf.IPVersion(g.IPVersion),
+			ForeignNumbers:   t.ForeignNumbers,
 		}
 		if sec := g.SecondServer; sec != nil {
 			switch sec.Register {
@@ -277,6 +289,7 @@ func TrunkConfig(t Trunk, password string, dids []string) (astconf.Trunk, provid
 		return astconf.Trunk{}, providers.Profile{}, ErrTrunkInvalid
 	}
 	at.DIDs = dids
+	at.ForeignNumbers = t.ForeignNumbers
 	at.IPVersion = astconf.IPVersion(t.Inputs.IPVersion)
 	at.BulkRegistration = at.BulkRegistration && t.Inputs.BulkRegistration != nil && *t.Inputs.BulkRegistration
 	profile, err := tpl.Profile(t.Variant)
@@ -318,6 +331,9 @@ func checkTrunk(t Trunk, password string) error {
 	at, _, err := TrunkConfig(t, password, nil)
 	if err != nil {
 		return err
+	}
+	if t.ForeignNumbers && at.FromUser != "" {
+		return ErrForeignNumbersFixedFrom
 	}
 	// Every transport is on here: whether the server offers TLS is the
 	// server's setting, and Part leaves out what it does not offer.
@@ -406,16 +422,16 @@ func (s *Store) writeTrunk(ctx context.Context, tx *store.Tx, t Trunk, sealed st
 	now := store.TimeValue(s.now())
 	if insert {
 		return tx.Insert(ctx, `INSERT INTO trunks (name, template_id, variant, transport, enabled, inputs, settings, password,
-			main_number, call_limit, inbound, outbound, default_destination_kind, default_destination_id, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			main_number, call_limit, inbound, outbound, foreign_numbers, default_destination_kind, default_destination_id, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			t.Name, t.TemplateID, t.Variant, t.Transport, boolInt(t.Enabled), string(inputs), string(settings), sealed,
-			t.MainNumber, t.CallLimit, boolInt(t.Inbound), boolInt(t.Outbound), kind, dest, now, now)
+			t.MainNumber, t.CallLimit, boolInt(t.Inbound), boolInt(t.Outbound), boolInt(t.ForeignNumbers), kind, dest, now, now)
 	}
 	_, err = tx.Exec(ctx, `UPDATE trunks SET name = ?, variant = ?, transport = ?, enabled = ?, inputs = ?, settings = ?,
-		password = ?, main_number = ?, call_limit = ?, inbound = ?, outbound = ?, default_destination_kind = ?,
+		password = ?, main_number = ?, call_limit = ?, inbound = ?, outbound = ?, foreign_numbers = ?, default_destination_kind = ?,
 		default_destination_id = ?, updated_at = ? WHERE id = ?`,
 		t.Name, t.Variant, t.Transport, boolInt(t.Enabled), string(inputs), string(settings), sealed, t.MainNumber,
-		t.CallLimit, boolInt(t.Inbound), boolInt(t.Outbound), kind, dest, now, t.ID)
+		t.CallLimit, boolInt(t.Inbound), boolInt(t.Outbound), boolInt(t.ForeignNumbers), kind, dest, now, t.ID)
 	return t.ID, err
 }
 

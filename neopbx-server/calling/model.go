@@ -71,7 +71,12 @@ var (
 	ErrEmergencyRingInvalid = invalid("emergency_ring_invalid")
 	ErrOutboundCallsInvalid = invalid("outbound_calls_invalid")
 	ErrShowNumberInvalid    = invalid("show_number_invalid")
-	ErrExtensionRingInvalid = invalid("extension_ring_seconds_invalid")
+	// ErrForwardedCallerInvalid: not what a forwarded call can show (#3188)
+	ErrForwardedCallerInvalid = invalid("forwarded_caller_invalid")
+	// ErrForeignNumbersFixedFrom: the line sends its login in From, so no call
+	// on it shows another number (#3188)
+	ErrForeignNumbersFixedFrom = invalid("foreign_numbers_fixed_from")
+	ErrExtensionRingInvalid    = invalid("extension_ring_seconds_invalid")
 	// ErrRecordingTranscriptsInvalid: not one of TranscriptChoices (#602)
 	ErrRecordingTranscriptsInvalid = invalid("recording_transcripts_invalid")
 	// ErrRecordingTranscriptsOn: turning them on needs server.config, as
@@ -156,7 +161,7 @@ var Refusals = []error{
 	ErrTransportInvalid,
 	ErrPhoneNumberInvalid,
 	ErrOutboundCallsInvalid,
-	ErrShowNumberInvalid,
+	ErrShowNumberInvalid, ErrForwardedCallerInvalid, ErrForeignNumbersFixedFrom,
 	ErrExtensionRingInvalid,
 	ErrRecordingTranscriptsInvalid,
 	ErrRecordingTranscriptsOn,
@@ -213,6 +218,9 @@ type Extension struct {
 	// ShowDepartment, ShowAlways or ShowNever (#1873).
 	ShowNumber  string `json:"show_number"`
 	RingSeconds int    `json:"ring_seconds"`
+	// ForwardedCaller is what a call it forwards to an outside number shows:
+	// ForwardedServer, ForwardedOwn or ForwardedCaller (#3188).
+	ForwardedCaller string `json:"forwarded_caller"`
 	// HideInPhonebook leaves the extension out of the directories people
 	// pick colleagues from (EXT-30). It can be called as before.
 	HideInPhonebook bool `json:"hide_in_phonebook"`
@@ -325,19 +333,22 @@ type NumberEntry struct {
 // admin's inputs of the template's fields except the password; Settings
 // holds the fields of a generic trunk.
 type Trunk struct {
-	ID                 int64             `json:"id,string"`
-	Name               string            `json:"name"`
-	TemplateID         string            `json:"template_id"`
-	Variant            string            `json:"variant"`
-	Transport          string            `json:"transport"`
-	Enabled            bool              `json:"enabled"`
-	Inputs             TrunkInputs       `json:"inputs"`
-	Settings           GenericSettings   `json:"settings"`
-	HasPassword        bool              `json:"has_password"`
-	MainNumber         string            `json:"main_number"`
-	CallLimit          int               `json:"call_limit"`
-	Inbound            bool              `json:"inbound"`
-	Outbound           bool              `json:"outbound"`
+	ID          int64           `json:"id,string"`
+	Name        string          `json:"name"`
+	TemplateID  string          `json:"template_id"`
+	Variant     string          `json:"variant"`
+	Transport   string          `json:"transport"`
+	Enabled     bool            `json:"enabled"`
+	Inputs      TrunkInputs     `json:"inputs"`
+	Settings    GenericSettings `json:"settings"`
+	HasPassword bool            `json:"has_password"`
+	MainNumber  string          `json:"main_number"`
+	CallLimit   int             `json:"call_limit"`
+	Inbound     bool            `json:"inbound"`
+	Outbound    bool            `json:"outbound"`
+	// ForeignNumbers: the provider lets a call show a number that is not the
+	// line's, so forwarded calls may show their caller's (#3188).
+	ForeignNumbers     bool              `json:"foreign_numbers"`
 	DefaultDestination *Destination      `json:"default_destination"`
 	Departments        []TrunkDepartment `json:"departments"`
 	CreatedAt          httpx.Time        `json:"created_at"`
@@ -558,3 +569,12 @@ type DepartmentEmergency struct {
 	TrunkID      string `json:"trunk_id"`
 	CallerID     string `json:"caller_id"`
 }
+
+// What a forwarded call shows on an outside line (#3188): the extension's
+// ForwardedCaller, and without ForwardedServer the server's
+// (KeyForwardedCaller).
+const (
+	ForwardedServer = "server"
+	ForwardedOwn    = "own"
+	ForwardedCaller = "caller"
+)
