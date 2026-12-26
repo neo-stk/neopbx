@@ -58,7 +58,7 @@ jobs:
           packages: >-
             clang cmake ninja-build pkg-config
             libgtk-3-dev libsecret-1-dev libpulse-dev libblkid-dev liblzma-dev
-            rpm libfuse2t64
+            rpm libfuse2
 
       # appimagetool and the AppImage runtime, pinned by their SHA-256 (as in CI)
       - name: appimagetool

@@ -1,7 +1,10 @@
 ## [Unreleased]
 
-### Changed
-- _(none yet)_
+### Fixed
+- The desktop app for Linux starts on Debian 12, Ubuntu 22.04 and openSUSE Leap 15.6. It was built for newer systems
+  before (#3207).
+- The `.deb` and `.rpm` of the desktop app name every library the app needs. On a bare system it did not start, or its
+  window stayed black (#3207).
 
 ---
 

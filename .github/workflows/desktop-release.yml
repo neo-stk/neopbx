@@ -97,7 +97,8 @@ jobs:
     uses: ./.github/workflows/desktop-release-build.yml
     with:
       part: linux
-      runner: ubuntu-latest
+      # The oldest system the app runs on (ci.yml, desktop-packages)
+      runner: ubuntu-22.04
       version: ${{ needs.check.outputs.version }}
       commit: ${{ needs.check.outputs.commit }}
 
