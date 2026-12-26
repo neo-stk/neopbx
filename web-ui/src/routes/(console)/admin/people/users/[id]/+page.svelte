@@ -36,7 +36,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { mailAddressSetting } from '#lib/people/mail-address.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
-	import { deleteExtension, getExtension, updateExtension } from '#lib/api/extensions.ts';
+	import { deleteExtension, getExtension, updateExtension, type Extension } from '#lib/api/extensions.ts';
 	import { allDIDs, type DID } from '#lib/api/trunks.ts';
 	import {
 		getForwarding,
@@ -529,7 +529,8 @@
 	let signInAs = $state(false);
 	/** The sheet that says where the person signs in */
 	let sourceOpen = $state(false);
-	let extensionSheet = $state(false);
+	/** The sheet that adds an extension, or the settings of the one the person has */
+	let extensionSheet = $state.raw<{ extension: Extension | null } | null>(null);
 	let actionBusy = $state('');
 
 	const failed = (err: unknown) => {
@@ -679,6 +680,16 @@
 			failed(err);
 		} finally {
 			actionBusy = '';
+		}
+	}
+
+	async function openExtension() {
+		const x = person?.extension;
+		if (!x) return;
+		try {
+			extensionSheet = { extension: await getExtension(x.id) };
+		} catch (err) {
+			failed(err);
 		}
 	}
 
@@ -898,7 +909,7 @@
 						class="act-extension"
 						icon={ICONS.edit}
 						haspopup="dialog"
-						onselect={() => (extensionSheet = true)}>{t('people.extension_more_menu')}</MenuItem
+						onselect={() => void openExtension()}>{t('people.extension_more_menu')}</MenuItem
 					>
 				{/if}
 				{#if canAudit}
@@ -939,7 +950,7 @@
 					<Notice title={band.title} message={band.text}>
 						{#if p.reach === 'no_extension' && canEditExtension}
 							<p class="band-action">
-								<Button size="sm" variant="primary" onclick={() => (extensionSheet = true)}
+								<Button size="sm" variant="primary" onclick={() => (extensionSheet = { extension: null })}
 									>{t('extensions.add')}</Button
 								>
 							</p>
@@ -1267,10 +1278,10 @@
 
 	{#if extensionSheet}
 		<ExtensionSheet
-			extension={null}
+			extension={extensionSheet.extension}
 			{departments}
 			account={{ id: p.user.id, display_name: p.user.display_name }}
-			onclose={() => (extensionSheet = false)}
+			onclose={() => (extensionSheet = null)}
 			onsaved={() => void load(true)}
 		/>
 	{/if}

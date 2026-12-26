@@ -512,6 +512,31 @@ test.describe('One person', () => {
 		await expect(page.getByText(/is now Receptionist in Support\./).first()).toBeVisible();
 	});
 
+	test('an unsaved name stays when a change beside it takes effect at once', async ({ page }) => {
+		await open(page, '/admin/people/users/2', 'Jonas Becker');
+		await page.getByLabel('Last name', { exact: true }).fill('Lang');
+		await rowMenu(page, 'Actions for Support', 'Change role…');
+		const d = dialog(page, 'Role in Support');
+		await d.getByLabel('Role', { exact: true }).selectOption({ label: 'Receptionist' });
+		// The page loads the person again, the voicemail box last
+		const again = page.waitForResponse((r) =>
+			/\/api\/voicemail\/boxes\/\d+$/.test(new URL(r.url()).pathname)
+		);
+		await d.getByRole('button', { name: 'Change role' }).click();
+		await (await again).finished();
+		await expect(d).toBeHidden();
+		await expect(page.getByLabel('Last name', { exact: true })).toHaveValue('Lang');
+	});
+
+	test('More extension settings opens the extension the person has', async ({ page }) => {
+		await open(page, '/admin/people/users/2', 'Jonas Becker');
+		await page.route('**/api/numbers/free?*', (route) =>
+			route.fulfill({ json: { success: true, data: { department_id: '3', numbers: ['110'] } } })
+		);
+		await moreAction(page, /^More extension settings/);
+		await expect(page.getByRole('dialog', { name: /^Edit extension \d+/ })).toBeVisible();
+	});
+
 	test('lists the app invitations, makes one with a lifetime and withdraws an open one', async ({ page }) => {
 		await open(page, '/admin/people/users/2', 'Jonas Becker');
 		const section = page.getByRole('region', { name: 'App invitations' });
