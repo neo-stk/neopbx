@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { searchExtensions } from '#lib/api/queues.ts';
+	import { allExtensions } from '#lib/api/ringgroups.ts';
 	import { listQueueSupervisors, setQueueSupervisors } from '#lib/api/supervisor.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -33,8 +33,8 @@
 
 	async function load() {
 		try {
-			const [list, current] = await Promise.all([searchExtensions(''), listQueueSupervisors(queueId)]);
-			extensions = list.items;
+			const [list, current] = await Promise.all([allExtensions(), listQueueSupervisors(queueId)]);
+			extensions = list;
 			selected = current.map((s) => s.extension_id);
 			loaded = true;
 		} catch (err) {
