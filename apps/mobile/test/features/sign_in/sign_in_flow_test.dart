@@ -814,6 +814,11 @@ void main() {
     expect(keys.keyIds, keysBefore, reason: 'failed enrolment cleans up its unused install key');
   });
 
+  test('a setup link with bytes that are not UTF-8 is said to be invalid', () async {
+    await flow().offerEnrolmentLink('neopbx://enrol#v=1&secret=%FF');
+    expect(state().problem, SignInProblem.enrolInvalid);
+  });
+
   test('camera permission denial and unavailable camera report plain problems without crashing', () async {
     enrolment.qrError = EnrolmentPlatformFailure.cameraDenied;
     await flow().scanQrCode();

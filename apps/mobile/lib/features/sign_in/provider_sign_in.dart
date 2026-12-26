@@ -180,6 +180,9 @@ class ProviderSignIn {
         value = Uri.decodeQueryComponent(piece.substring(eq + 1));
       } on ArgumentError {
         return null;
+      } on FormatException {
+        // Bytes that are not UTF-8.
+        return null;
       }
       if (out.containsKey(key)) return null;
       out[key] = value;
