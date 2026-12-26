@@ -503,11 +503,11 @@ func UpdateProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, 
 }
 
 func nameFree(ctx context.Context, q store.Querier, name string, except int64) error {
-	var n int
-	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM oidc_providers WHERE lower(name) = lower(?) AND id <> ?`, name, except).Scan(&n); err != nil {
+	taken, err := store.NameTaken(ctx, q, "oidc_providers", name, except, "")
+	if err != nil {
 		return err
 	}
-	if n > 0 {
+	if taken {
 		return ErrNameTaken
 	}
 	return nil

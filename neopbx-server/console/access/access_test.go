@@ -404,6 +404,14 @@ func TestDepartmentRules(t *testing.T) {
 		if err := w.tx(func(tx *store.Tx) error { _, err := CreateDepartment(w.ctx, tx, Department{Name: "sales"}); return err }); !errors.Is(err, ErrDepartmentNameTaken) {
 			t.Errorf("same name in other case: %v", err)
 		}
+		// SQLite's lower() leaves the umlauts alone
+		w.department("Büro Ägypten")
+		if err := w.tx(func(tx *store.Tx) error {
+			_, err := CreateDepartment(w.ctx, tx, Department{Name: "büro ägypten"})
+			return err
+		}); !errors.Is(err, ErrDepartmentNameTaken) {
+			t.Errorf("same name with umlauts in other case: %v", err)
+		}
 		if err := w.tx(func(tx *store.Tx) error { return DeleteDepartment(w.ctx, tx, w.d1) }); !errors.Is(err, ErrDefaultDepartment) {
 			t.Errorf("deleting the default: %v", err)
 		}

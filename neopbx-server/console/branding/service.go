@@ -359,7 +359,5 @@ func HoldTheme(ctx context.Context, q store.Querier, id int64) (bool, error) {
 // ThemeNameTaken reports whether another theme than id has the name, in
 // any case.
 func ThemeNameTaken(ctx context.Context, q store.Querier, name string, id int64) (bool, error) {
-	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM branding_themes WHERE lower(name) = lower(?) AND id <> ?`, name, id).Scan(&n)
-	return n > 0, err
+	return store.NameTaken(ctx, q, "branding_themes", name, id, "")
 }

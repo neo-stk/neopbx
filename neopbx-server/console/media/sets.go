@@ -151,10 +151,7 @@ func DefaultSet(ctx context.Context, q store.Querier) (int64, error) {
 }
 
 func nameTaken(ctx context.Context, q store.Querier, department int64, name string, except int64) (bool, error) {
-	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM prompt_sets WHERE department_id = ? AND lower(name) = lower(?) AND id <> ?`,
-		department, name, except).Scan(&n)
-	return n > 0, err
+	return store.NameTaken(ctx, q, "prompt_sets", name, except, "department_id = ?", department)
 }
 
 // CreateSet adds a set to a department.
