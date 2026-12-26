@@ -201,19 +201,23 @@
 	let testing = $state(false);
 	/** The kind Test discovery found for the issuer on the sheet; null before a test */
 	let testedKind = $state<string | null>(null);
+	/** The issuer the test asked: what it found counts while the field still has it */
+	let testedIssuer = $state('');
+	const testCounts = $derived(testedIssuer === form.values.issuer_url.trim());
+	const kind = $derived(
+		(testCounts ? testedKind : null) ??
+			(editing?.issuer_url === form.values.issuer_url.trim() ? editing.kind : '')
+	);
 	/** What the sheet says of auth_time, if anything (authTimeNote in identity.ts) */
 	const authTime = $derived(
-		authTimeNote(
-			editing,
-			testedKind ?? editing?.kind ?? '',
-			form.values.name.trim() || editing?.name || 'Microsoft Entra ID'
-		)
+		authTimeNote(editing, kind, form.values.name.trim() || editing?.name || 'Microsoft Entra ID')
 	);
 
 	async function runTest() {
 		if (testing) return;
 		const v = form.values;
-		if (!v.issuer_url.trim()) {
+		testedIssuer = v.issuer_url.trim();
+		if (!testedIssuer) {
 			test = { message: t('identity.url_required'), tone: 'error' };
 			document.getElementById('provider-issuer')?.focus();
 			return;
@@ -223,7 +227,7 @@
 		test = { message: t('identity.testing'), tone: 'neutral' };
 		try {
 			const r = await discoverOidc({
-				issuer_url: v.issuer_url.trim(),
+				issuer_url: testedIssuer,
 				allowed_networks: v.allowed_networks.map((n) => n.trim()).filter(Boolean),
 				authorization_url: v.authorization_url.trim(),
 				token_url: v.token_url.trim(),
@@ -313,7 +317,7 @@
 				<Button size="sm" icon={ICONS.refresh} busy={testing} onclick={() => void runTest()}
 					>{t('identity.test_discovery')}</Button
 				>
-				<FormStatus message={test.message} tone={test.tone} />
+				<FormStatus message={testCounts ? test.message : ''} tone={test.tone} />
 			</div>
 			{#if authTime}
 				<Notice class="auth-time-note" tone={authTime.missing ? 'warning' : 'info'}>
