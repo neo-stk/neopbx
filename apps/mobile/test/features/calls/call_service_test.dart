@@ -89,6 +89,9 @@ class _FakePeerConnection implements ce.CallPeerConnection {
   @override
   Future<void> addAudioTransceiver() async {}
 
+  @override
+  Future<void> withdrawOffer() async {}
+
   /// The microphone the call sends; null for silence.
   ce.LocalAudioTrack? microphone;
 

@@ -1272,6 +1272,7 @@ class FakePeerConnection implements CallPeerConnection {
       throw StateError('createOffer called in wrong state: $signalingState');
     }
     signalingState = 'have-local-offer';
+    _offered = SdpDirection.sendrecv;
     if (iceRestart) {
       _ufragCounter++;
     }
@@ -1296,6 +1297,7 @@ class FakePeerConnection implements CallPeerConnection {
       );
     }
     signalingState = provisional ? 'have-remote-pranswer' : 'stable';
+    _agreed = _offered;
     remoteAnswers.add(sdp);
     remoteAnswerTypes.add(provisional ? 'pranswer' : 'answer');
   }
@@ -1310,6 +1312,7 @@ class FakePeerConnection implements CallPeerConnection {
       throw StateError('createAnswer called in wrong state: $signalingState');
     }
     signalingState = 'stable';
+    _agreed = direction ?? SdpDirection.sendrecv;
     answerDirections.add(direction);
     return prioritizeAudioCodecs(
       buildTestSdp(
@@ -1333,10 +1336,29 @@ class FakePeerConnection implements CallPeerConnection {
     if (iceRestart) {
       _ufragCounter++;
     }
+    _offered = direction;
     reInviteOffers.add((direction: direction, iceRestart: iceRestart));
     return prioritizeAudioCodecs(
       buildTestSdp(direction: direction, iceUfrag: _ufragCounter),
     );
+  }
+
+  SdpDirection _offered = SdpDirection.sendrecv;
+  SdpDirection _agreed = SdpDirection.sendrecv;
+
+  /// Whether sound of the far side comes in, as in WebRTC: an offer on its
+  /// way decides already, taken or not.
+  bool get receives => switch (
+          signalingState == 'have-local-offer' ? _offered : _agreed) {
+        SdpDirection.sendrecv || SdpDirection.recvonly => true,
+        _ => false,
+      };
+
+  @override
+  Future<void> withdrawOffer() async {
+    if (signalingState == 'have-local-offer') {
+      signalingState = 'stable';
+    }
   }
 
   @override

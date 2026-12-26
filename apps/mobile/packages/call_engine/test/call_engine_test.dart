@@ -2351,6 +2351,7 @@ void main() {
       expect(h.engine.state.callById(call)?.state, CallState.answered);
       expect(media.attachedTrack, isNotNull);
       expect(media.remoteAudioEnabled, isTrue);
+      expect(media.receives, isTrue);
     }
 
     test('comes back also when the server refuses every request', () {
@@ -2694,6 +2695,42 @@ void main() {
         expect(placed(), isFalse);
         async.elapse(const Duration(milliseconds: 200));
         expect(placed(), isTrue);
+        done(h, async);
+      });
+    });
+
+    test('comes back at once and asks the server again when it never answers',
+        () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) = talkingAndRinging(async, []);
+        h.server.reInviteDelay = const Duration(hours: 1);
+        unawaited(h.engine.answer(second));
+        async.elapse(const Duration(seconds: 33));
+        h.server.sendAckForIncoming(second);
+        async.elapse(const Duration(seconds: 3));
+        expectAside(h, first, media);
+        final asked = h.server.clientReInvites.length;
+        h.server.reInviteDelay = Duration.zero;
+        unawaited(h.engine.resume(first));
+        async.elapse(const Duration(milliseconds: 500));
+        expectTalking(h, first, media);
+        async.elapse(const Duration(seconds: 33));
+        expectTalking(h, first, media);
+        expect(
+          h.server.clientReInvites.skip(asked).map((r) => r.direction),
+          contains(SdpDirection.sendrecv),
+        );
+        done(h, async);
+      });
+    });
+
+    test('a refused hold of the button leaves the call heard on both sides',
+        () {
+      fakeAsync((async) {
+        final (:h, :first, second: _, :media) = talkingAndRinging(async, [488]);
+        unawaited(h.engine.hold(first).catchError((Object _) {}));
+        async.elapse(const Duration(seconds: 1));
+        expectTalking(h, first, media);
         done(h, async);
       });
     });

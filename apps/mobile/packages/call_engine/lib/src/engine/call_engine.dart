@@ -705,6 +705,7 @@ class CallEngine {
         call.putAside = false;
         call.localHold = false;
         call.state = previousState;
+        await _withdrawOffer(pc);
         await pc.setRemoteAudioEnabled(enabled: true);
         if (_micTrack != null) {
           await pc.attachLocalTrack(_micTrack);
@@ -722,12 +723,22 @@ class CallEngine {
           await pc.createReInviteOffer(direction: _desiredOfferDirection(call));
       final answer = await call.session.sendReInvite(offer);
       call.holdTaken = true;
-      if (!call.isEnded && answer.isNotEmpty) {
+      // Resumed meanwhile, the call has another offer on its way
+      if (!call.isEnded && call.localHold && answer.isNotEmpty) {
         await pc.setRemoteAnswer(answer);
       }
     }();
     call.holdUnderWay = sent.catchError((Object _) {});
     return sent;
+  }
+
+  /// Both sides hear each other again as before a hold the server never took.
+  static Future<void> _withdrawOffer(CallPeerConnection pc) async {
+    try {
+      await pc.withdrawOffer();
+    } on Object {
+      // The next offer the server takes brings it back.
+    }
   }
 
   /// Puts every call but [emergency] aside at once and waits for none.
@@ -824,6 +835,9 @@ class CallEngine {
     call.state = _talkingState(call);
     _activeCallId = call.id;
     await pc.attachLocalTrack(mic);
+    if (!call.holdTaken) {
+      await _withdrawOffer(pc);
+    }
     await pc.setRemoteAudioEnabled(enabled: true);
     _emit();
 
@@ -877,6 +891,7 @@ class CallEngine {
       _turnedTo = call;
       _activeCallId = call.id;
       await pc.attachLocalTrack(_micTrack);
+      await _withdrawOffer(pc);
       await pc.setRemoteAudioEnabled(enabled: true);
     }
   }

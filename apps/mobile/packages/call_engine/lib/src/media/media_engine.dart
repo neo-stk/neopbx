@@ -109,6 +109,11 @@ abstract interface class CallPeerConnection {
     bool iceRestart = false,
   });
 
+  /// Goes back to what both sides agreed before an offer the far side did not
+  /// take. Until then the offer decides what is received here, so a hold
+  /// nobody took would leave the call silent.
+  Future<void> withdrawOffer();
+
   /// Enables or disables playback of received remote audio tracks.
   Future<void> setRemoteAudioEnabled({required bool enabled});
 
