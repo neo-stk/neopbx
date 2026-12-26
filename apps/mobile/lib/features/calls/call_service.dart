@@ -3836,17 +3836,26 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final live = _allLiveCalls();
     if (live.isEmpty) return null;
     // Prefer an active / non-held / non-ringingIn call; then held; then incoming.
-    for (final c in live) {
-      if (c.snapshot.state == ce.CallState.answered ||
-          c.snapshot.state == ce.CallState.connecting ||
-          c.snapshot.state == ce.CallState.reconnecting ||
-          c.snapshot.state == ce.CallState.dialing ||
-          c.snapshot.state == ce.CallState.ringingOut ||
-          c.snapshot.state == ce.CallState.earlyMedia ||
-          c.snapshot.state == ce.CallState.heldByRemote) {
-        return c;
-      }
+    final going = [
+      for (final c in live)
+        if (c.snapshot.state == ce.CallState.answered ||
+            c.snapshot.state == ce.CallState.connecting ||
+            c.snapshot.state == ce.CallState.reconnecting ||
+            c.snapshot.state == ce.CallState.dialing ||
+            c.snapshot.state == ce.CallState.ringingOut ||
+            c.snapshot.state == ce.CallState.earlyMedia ||
+            c.snapshot.state == ce.CallState.heldByRemote)
+          c,
+    ];
+    // Several while a first dial still rings or calls reconnect: an emergency
+    // call, else the one the person turned to
+    for (final c in going) {
+      if (_callMeta[c.key]?.emergency ?? false) return c;
     }
+    for (final c in going) {
+      if (c.snapshot.id == c.slot.engine.state.activeCallId) return c;
+    }
+    if (going.isNotEmpty) return going.first;
     for (final c in live) {
       if (c.snapshot.state == ce.CallState.heldByMe) return c;
     }

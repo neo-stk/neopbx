@@ -1896,6 +1896,31 @@ void main() {
       expect(media.peerConnections.map((pc) => pc.microphone != null), [false, true]);
     });
 
+    for (final number in ['112', '203']) {
+      test('$number dialled while a first dial still rings is the call on the screen and the one End ends', () async {
+        callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['112'];
+        await sync([_system('fernhill')]);
+        await service.call('201');
+        await _pumpMicrotasks();
+        final first = uas['fernhill']!.sessions.last;
+        dialer.canDialResult = false;
+        unawaited(service.call(number));
+        await _pumpMicrotasks(12);
+        expect(uas['fernhill']!.dialedTargets, ['201', number]);
+        expect(service.current?.party.number, number);
+        final second = uas['fernhill']!.sessions.last;
+        await second.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        expect(service.current?.party.number, number);
+        expect(service.current?.phase, CallPhase.active);
+        service.hangUp();
+        await _pumpMicrotasks();
+        expect(second.hungUp, isTrue);
+        expect(first.hungUp, isFalse);
+        expect(service.current?.party.number, '201');
+      });
+    }
+
     test('a hold from the phone while a second call only rings goes back when the server refuses', () async {
       await sync([_system('fernhill')]);
       await service.call('201');
