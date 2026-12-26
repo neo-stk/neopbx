@@ -20,6 +20,7 @@ import 'dart:io';
 
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:call_engine/flutter_webrtc.dart';
+import 'package:dbus/dbus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -235,17 +236,20 @@ void main() {
     }
 
     // The tray: Windows' notification area and macOS's menu bar take the
-    // icon; the Linux runner's session has no StatusNotifier host.
+    // icon. The Linux runner's session has no panel, so the test is one.
+    if (defaultTargetPlatform == TargetPlatform.linux) {
+      final bus = DBusClient.session();
+      addTearDown(bus.close);
+      await pumpWhileWaiting(tester, bus.requestName('org.kde.StatusNotifierWatcher'));
+      await pumpWhileWaiting(tester, bus.registerObject(_Panel()));
+    }
     container.listen(trayProvider, (_, _) {});
     final trayEnd = DateTime.now().add(const Duration(seconds: 10));
     while (!container.read(trayShownProvider) && DateTime.now().isBefore(trayEnd)) {
       await tester.pump(const Duration(milliseconds: 200));
     }
     final trayShown = container.read(trayShownProvider);
-    debugPrint('desktop smoke: tray icon ${trayShown ? 'shown' : 'not shown (no tray on this desktop)'}');
-    if (defaultTargetPlatform != TargetPlatform.linux) {
-      expect(trayShown, isTrue, reason: 'the system takes the tray icon');
-    }
+    expect(trayShown, isTrue, reason: 'the system takes the tray icon');
 
     // The shortcut Show NeoPBX opens the column from wherever the person
     // is: pressed for real through the X server (Linux) or SendInput
@@ -340,6 +344,36 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(container.read(desktopSettingsProvider).value?.keepInTray, isTrue);
       await pumpWhileWaiting(tester, container.read(desktopWindowProvider).show());
+    }
+
+    // The same on Linux with the window's own close button, which sends the
+    // close a window manager sends (#3212): the app asks once, stays in the
+    // tray, and the next close asks nothing.
+    if (defaultTargetPlatform == TargetPlatform.linux) {
+      final window = container.read(desktopWindowProvider);
+      Future<void> close() => tapWhenReachable(tester, find.byKey(const ValueKey('window-close')));
+      Future<void> hidden() async {
+        final end = DateTime.now().add(const Duration(seconds: 10));
+        while (await window.visible()) {
+          if (DateTime.now().isAfter(end)) fail('the closed window is still there');
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
+
+      await close();
+      await waitForFinder(tester, find.byKey(const ValueKey('tray-close')), timeout: const Duration(seconds: 10));
+      await tapWhenReachable(tester, find.byKey(const ValueKey('tray-close-keep')));
+      // A hidden window draws no frames: real time from here, not pump
+      await tester.runAsync(hidden);
+      expect(container.read(desktopSettingsProvider).value?.keepInTray, isTrue);
+      await tester.runAsync(window.show);
+      await tester.pump(const Duration(milliseconds: 500));
+      await close();
+      await tester.runAsync(hidden);
+      await tester.runAsync(window.show);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(const ValueKey('tray-close')), findsNothing);
+      debugPrint('desktop smoke: closing the window keeps the app in the tray');
     }
 
     // The policy file on a real Windows (#1476): made by hand as the
@@ -568,4 +602,23 @@ void main() {
     expect(sent, greaterThan(0));
     expect(received, greaterThan(0));
   });
+}
+
+/// A panel with a tray, as the app looks for one on the session bus.
+class _Panel extends DBusObject {
+  _Panel() : super(DBusObjectPath('/StatusNotifierWatcher'));
+
+  static const _name = 'org.kde.StatusNotifierWatcher';
+
+  @override
+  Future<DBusMethodResponse> getProperty(String interface, String name) async =>
+      interface == _name && name == 'IsStatusNotifierHostRegistered'
+      ? DBusGetPropertyResponse(const DBusBoolean(true))
+      : DBusMethodErrorResponse.unknownProperty();
+
+  @override
+  Future<DBusMethodResponse> handleMethodCall(DBusMethodCall call) async =>
+      call.interface == _name && call.name == 'RegisterStatusNotifierItem'
+      ? DBusMethodSuccessResponse()
+      : DBusMethodErrorResponse.unknownMethod();
 }

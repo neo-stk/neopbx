@@ -62,9 +62,11 @@ final windowKeeperProvider = Provider<void>((ref) {
   final prefs = ref.watch(preferencesProvider);
   Rect? last;
   Future<void> keep() async {
-    if (ref.read(stripDockedProvider)) return;
+    // The small incoming-call window is not the window's place (#3213)
+    bool elsewhere() => ref.read(stripDockedProvider) || ref.read(stripProvider).popup;
+    if (elsewhere()) return;
     final frame = await window.frame();
-    if (frame == null || frame == last || frame.width <= 0) return;
+    if (elsewhere() || frame == null || frame == last || frame.width <= 0) return;
     final screens = await window.screens();
     if (screens.isEmpty) return;
     last = frame;

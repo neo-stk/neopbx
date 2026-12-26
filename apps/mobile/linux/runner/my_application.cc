@@ -106,6 +106,7 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_default_size(window, 392, 720);
     gtk_window_set_title(window, "NeoPBX Fax");
     gtk_window_set_position(window, GTK_WIN_POS_CENTER);
+    fax_window_prepare(window);
   } else {
     gtk_window_set_default_size(window, 416, 720);
     gtk_window_set_title(window, "NeoPBX");

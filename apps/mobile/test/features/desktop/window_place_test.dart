@@ -1,8 +1,12 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/window/window_layout.dart';
 import 'package:neopbx/features/desktop/window/window_place.dart';
 
@@ -58,5 +62,26 @@ void main() {
     final wayland = FixedDesktopWindow();
     await placeWindowAtStart(wayland, MemoryPreferencesStore());
     expect(wayland.frames, isEmpty);
+  });
+
+  testWidgets('the small incoming-call window is not written down as the window\'s place (#3213)', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final prefs = MemoryPreferencesStore();
+    const place = Rect.fromLTWH(200, 100, 416, 720);
+    final window = FixedDesktopWindow(const DockCapabilities(DockMode.window), owner)..at = place;
+    final container = ProviderContainer(
+      overrides: [desktopWindowProvider.overrideWithValue(window), preferencesProvider.overrideWithValue(prefs)],
+    );
+    container.listen(windowKeeperProvider, (_, _) {});
+    await tester.pump(windowPlaceEvery);
+    expect(await prefs.getString(windowPlaceKey(owner)), rectText(place));
+
+    container.read(stripProvider.notifier).setPopup(true);
+    window.at = const Rect.fromLTWH(2192, 1238, 360, 104);
+    await tester.pump(windowPlaceEvery);
+    expect(await prefs.getString(windowPlaceKey(owner)), rectText(place));
+
+    container.dispose();
+    debugDefaultTargetPlatformOverride = null;
   });
 }
