@@ -142,3 +142,18 @@ func TestProviderKindByIssuer(t *testing.T) {
 		}
 	}
 }
+
+// A number in the userinfo answer reads as in the ID token.
+func TestANumberInTheUserinfoAnswerIsText(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"sub":"p1","employee_number":4711}`))
+	}))
+	defer srv.Close()
+	var info map[string]any
+	if err := getJSON(context.Background(), srv.Client(), srv.URL, "at", &info); err != nil {
+		t.Fatal(err)
+	}
+	if got := Text(info, "employee_number"); got != "4711" {
+		t.Errorf("employee_number %q", got)
+	}
+}

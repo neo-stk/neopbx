@@ -14,6 +14,7 @@
 package oidc
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -166,7 +167,10 @@ func getJSON(ctx context.Context, client *http.Client, u, bearer string, v any) 
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("%w: %s answered %d", ErrProvider, u, res.StatusCode)
 	}
-	if err := json.Unmarshal(body, v); err != nil {
+	// Numbers stay as written, as in the ID token's claims (Text)
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.UseNumber()
+	if err := dec.Decode(v); err != nil {
 		return fmt.Errorf("%w: %s: %v", ErrProvider, u, err)
 	}
 	return nil
