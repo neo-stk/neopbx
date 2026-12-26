@@ -76,11 +76,14 @@ export function poll(fn: () => Promise<unknown>, opts: PollOptions): () => void 
 		return p;
 	}
 
+	const scheduleNext = () =>
+		schedule(failures ? Math.min(opts.every * 2 ** failures, maxBackoff) : opts.every);
+
 	async function run() {
 		timer = null;
 		if (stopped || visibility.hidden || running) return;
 		await load();
-		schedule(failures ? Math.min(opts.every * 2 ** failures, maxBackoff) : opts.every);
+		scheduleNext();
 	}
 
 	const off = visibility.on(() => {
@@ -100,6 +103,8 @@ export function poll(fn: () => Promise<unknown>, opts: PollOptions): () => void 
 					while (running) await running;
 					if (stopped) return;
 					await load();
+					// The timer can have fired, or the pause ended, while this load ran
+					scheduleNext();
 				},
 				resume: () => {
 					if (!stopped && !timer && !running) void run();
