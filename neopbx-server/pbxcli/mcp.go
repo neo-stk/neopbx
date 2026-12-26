@@ -682,6 +682,9 @@ func (s *mcpServer) call(req mcpRequest, name string, args map[string]any, respo
 				return toolResult("flags must be an object: nothing was done", true), nil
 			}
 			for k, v := range flags {
+				if _, twice := named[k]; twice && k != "confirm" {
+					return toolResult(k+" is given twice, in args and in flags: nothing was done", true), nil
+				}
 				named[k] = v
 			}
 			return s.run(req, name, cmd, named, args, responses, state)

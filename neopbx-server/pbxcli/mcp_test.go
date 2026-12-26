@@ -625,8 +625,9 @@ func TestMCPRefusesInputTheCommandDoesNotTake(t *testing.T) {
 	answers, _ = mcpSession(t, envFor(f), append(flags, "--compact"),
 		modernCall(1, "neopbx_run", `{"command":"extensions delete","args":["x1","x2"],"confirm":true}`, false),
 		modernCall(2, "neopbx_run", `{"command":"extensions list","flags":{"statuss":"away"}}`, false),
-		modernCall(3, "neopbx_run", `{"command":"extensions list","limit":5}`, false))
-	refused(answers, map[string]string{"1": "extensions delete", "2": "statuss", "3": "limit"})
+		modernCall(3, "neopbx_run", `{"command":"extensions list","limit":5}`, false),
+		modernCall(4, "neopbx_run", `{"command":"extensions delete","args":["x1"],"flags":{"id":"x2"},"confirm":true}`, false))
+	refused(answers, map[string]string{"1": "extensions delete", "2": "statuss", "3": "limit", "4": "id is given twice"})
 }
 
 // A chat message's text is the flag body: the tool asks for text and takes
