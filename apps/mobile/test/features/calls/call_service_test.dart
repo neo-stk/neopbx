@@ -5065,6 +5065,24 @@ void main() {
       await _pumpMicrotasks();
       expect(service.current?.phase, CallPhase.moved);
       expect(service.current?.movedTo, 'Desktop app');
+      service.mobileName = 'Mein Handy';
+      for (final to in [
+        {'to_device_id': 'dev-desk-2', 'to_mobile': false},
+        {'to_device_id': '', 'to_mobile': true},
+      ]) {
+        service.handleLiveMessage(
+          'fernhill',
+          LiveMessage('call.move', now, {
+            'type': 'call.move',
+            'move': {'call_id': 'srv-201', 'state': 'completed', 'reason': '', 'take': false, ...to},
+          }),
+        );
+      }
+      await _pumpMicrotasks();
+      expect(notices.where((n) => n.kind == CallNoticeKind.moveDone).map((n) => n.deviceName), [
+        'Desktop app',
+        'Mein Handy',
+      ]);
 
       // Move back to this phone -> POST /api/me/calls/srv-201/take -> auto-answers X-NeoPBX-Take INVITE!
       service.moveBack();

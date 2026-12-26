@@ -317,6 +317,7 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
       _boundService = source;
       source.onRequestPermission = _showPermissionReason;
     }
+    if (source is MobileCallService) source.mobileName = context.l10n.callMoveMobile;
     ref.listen(callNoticesProvider, (_, next) {
       final notice = next.value;
       if (notice != null) _handleNotice(notice);
