@@ -133,6 +133,10 @@
 	let box = $state.raw<Box | null>(null);
 	/** The extension's updated_at as loaded: its change is refused when someone saved it since */
 	let extensionVersion = $state('');
+	/** Why a part of the person could not be read, '' when it was */
+	let forwardingError = $state('');
+	let boxError = $state('');
+	let extensionError = $state('');
 
 	/**
 	 * Loads the person and the form. `keep` (a live resync, an action that
@@ -146,7 +150,7 @@
 			may = mayHere;
 			loadError = null;
 			notFound = false;
-			await Promise.all([loadForwarding(p), loadBox(p), loadExtensionVersion(p)]);
+			await Promise.all([loadForwarding(p, keep), loadBox(p, keep), loadExtensionVersion(p, keep)]);
 			const edits =
 				keep && dirty
 					? { mine: $state.snapshot(values) as Values, was: JSON.parse(initial) as Values }
@@ -164,34 +168,52 @@
 		}
 	}
 
-	async function loadForwarding(p: Person) {
-		forwarding = null;
-		if (!p.extension || !(can('status.edit') || can('forwarding.edit') || can('extension.view') || self))
-			return;
+	// With `keep`, a part that cannot be read again stays as it was loaded: its
+	// version still refuses a Save over somebody else's change.
+
+	/** The sentence for a part that failed to load, '' for one the caller may not see */
+	const partError = (err: unknown) =>
+		err instanceof ApiError && (err.isPermission || err.status === 404)
+			? ''
+			: err instanceof Error && err.message
+				? err.message
+				: t('forwarding.load_failed');
+
+	async function loadForwarding(p: Person, keep: boolean) {
+		const seen = can('status.edit') || can('forwarding.edit') || can('extension.view') || self;
+		if (!keep || !p.extension || !seen) forwarding = null;
+		forwardingError = '';
+		if (!p.extension || !seen) return;
 		try {
 			forwarding = await getForwarding(p.extension.id);
-		} catch {
-			forwarding = null;
+		} catch (err) {
+			const text = partError(err);
+			if (!text) forwarding = null;
+			else if (!forwarding) forwardingError = text;
 		}
 	}
 
-	async function loadExtensionVersion(p: Person) {
-		extensionVersion = '';
+	async function loadExtensionVersion(p: Person, keep: boolean) {
+		if (!keep || !p.extension) extensionVersion = '';
+		extensionError = '';
 		if (!p.extension || !canEditExtension) return;
 		try {
 			extensionVersion = (await getExtension(p.extension.id)).updated_at;
 		} catch {
-			extensionVersion = '';
+			if (!extensionVersion) extensionError = t('extensions.load_failed');
 		}
 	}
 
-	async function loadBox(p: Person) {
-		box = null;
+	async function loadBox(p: Person, keep: boolean) {
+		if (!keep || box?.id !== p.voicemail_box_id) box = null;
+		boxError = '';
 		if (!p.voicemail_box_id) return;
 		try {
 			box = await getBox(p.voicemail_box_id);
-		} catch {
-			box = null;
+		} catch (err) {
+			const text = partError(err);
+			if (!text) box = null;
+			else if (!box) boxError = text;
 		}
 	}
 
@@ -417,18 +439,19 @@
 		});
 		if (ext && Object.keys(extensionChange).length) {
 			const { caller_id, ...rest } = extensionChange;
-			await step(['number', 'department_id', 'caller_id'], () =>
+			await step(['number', 'department_id', 'caller_id'], async () => {
+				// Without its version another admin's change would go unnoticed
+				if (!extensionVersion) throw new Error(t('extensions.load_failed'));
 				// A move that keeps recordings for less needs a step-up (#2891)
-				withStepUp(() =>
+				const x = await withStepUp(() =>
 					updateExtension(
 						ext.id,
 						{ ...rest, ...(caller_id !== undefined ? { outbound_caller_id: caller_id } : {}) },
-						extensionVersion || undefined
+						extensionVersion
 					)
-				).then((x) => {
-					if (extensionVersion) extensionVersion = x.updated_at;
-				})
-			);
+				);
+				extensionVersion = x.updated_at;
+			});
 		}
 		if (ext && forwarding && v.profile && JSON.stringify(v.profile) !== JSON.stringify(before.profile)) {
 			// Only the profile this page edits: the other statuses' rules stay as they are
@@ -825,7 +848,9 @@
 		<p><Button href={link('/admin/people')} icon={ICONS.open}>{t('users.back_to_list')}</Button></p>
 	</div>
 {:else if loadError}
-	<div class="page page-reading"><States kind="error" message={loadError} onretry={() => void load(true)} /></div>
+	<div class="page page-reading">
+		<States kind="error" message={loadError} onretry={() => void load(true)} />
+	</div>
 {:else if !person}
 	<div class="page page-reading"><States kind="loading" message={t('users.loading_one')} /></div>
 {:else}
@@ -1067,6 +1092,9 @@
 						</div>
 					{/if}
 				</div>
+				{#if extensionError}
+					<States kind="error" message={extensionError} onretry={() => void load(true)} />
+				{/if}
 			</section>
 
 			{#if p.extension && p.devices}
@@ -1126,6 +1154,11 @@
 						{/each}
 					</div>
 				</section>
+			{:else if forwardingError}
+				<section class="section" aria-labelledby="person-forwarding-title">
+					<h2 id="person-forwarding-title" class="section-title">{t('people.section_forwarding')}</h2>
+					<States kind="error" message={forwardingError} onretry={() => void load(true)} />
+				</section>
 			{/if}
 
 			{#if box}
@@ -1163,6 +1196,11 @@
 					<a class="quiet-link" href={link(`/phone/voicemail/manage?box=${encodeURIComponent(box.id)}`)}
 						>{t('people.voicemail_open')}</a
 					>
+				</section>
+			{:else if boxError}
+				<section class="section" aria-labelledby="person-voicemail-title">
+					<h2 id="person-voicemail-title" class="section-title">{t('people.section_voicemail')}</h2>
+					<States kind="error" message={boxError} onretry={() => void load(true)} />
 				</section>
 			{/if}
 
