@@ -211,20 +211,30 @@ func entriesOf(ctx context.Context, q store.Querier, cond string, args []any, st
 	return out, loadNumbers(ctx, q, out)
 }
 
+// numbersAtOnce is how many entries' numbers one statement reads.
+const numbersAtOnce = 1000
+
 // loadNumbers fills the numbers of the entries.
 func loadNumbers(ctx context.Context, q store.Querier, entries []Entry) error {
 	if len(entries) == 0 {
 		return nil
 	}
+	// A book may hold more entries than a statement takes values
+	for len(entries) > numbersAtOnce {
+		if err := loadNumbers(ctx, q, entries[:numbersAtOnce]); err != nil {
+			return err
+		}
+		entries = entries[numbersAtOnce:]
+	}
 	at := map[int64]int{}
-	ids := make([]any, len(entries))
+	ids := make([]int64, len(entries))
 	for i, e := range entries {
 		at[e.ID] = i
 		ids[i] = e.ID
 		entries[i].Numbers = []Number{}
 	}
-	rows, err := q.Query(ctx, `SELECT entry_id, kind, number FROM phonebook_numbers WHERE entry_id IN (`+
-		strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+`)`, ids...)
+	in, args := store.In(ids)
+	rows, err := q.Query(ctx, `SELECT entry_id, kind, number FROM phonebook_numbers WHERE entry_id IN `+in, args...)
 	if err != nil {
 		return fmt.Errorf("read numbers: %w", err)
 	}

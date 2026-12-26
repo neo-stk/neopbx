@@ -473,3 +473,25 @@ func TestVCardReadsQuotedPrintable(t *testing.T) {
 		t.Errorf("a card that is not quoted-printable: %+v", b)
 	}
 }
+
+// A book may hold more entries than a statement takes values (32766 on
+// SQLite, 65535 on PostgreSQL).
+func TestTheNumbersOfALargeBookAreRead(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		b := newBook(t, db)
+		id, err := b.add(b.adaV, ScopePersonal, 0, Input{FirstName: "Kai", Numbers: []Number{{"work", "030 23125004"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries := make([]Entry, 70000)
+		for i := range entries {
+			entries[i].ID = id + int64(len(entries)-1-i)
+		}
+		if err := loadNumbers(b.ctx, db, entries); err != nil {
+			t.Fatal(err)
+		}
+		if n := entries[len(entries)-1].Numbers; len(n) != 1 || n[0].Number != "+493023125004" {
+			t.Errorf("the last entry's numbers: %v", n)
+		}
+	})
+}
