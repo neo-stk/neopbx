@@ -85,11 +85,14 @@ type OutboundDial struct {
 	// is left they are dialled once more when it answers, until silentUntil (#3015).
 	silent      []TrunkChoice
 	silentUntil time.Time
-	// checking is set while the last hop is checked again (checkLast), for the
-	// checks-th time and until checkUntil at most.
-	checking   bool
-	checks     int
+	// refused are the hops Asterisk refused to dial, in the route's order: they
+	// are checked again once no other hop is left to try, until checkUntil at
+	// most (checkedHop).
+	refused    []*refusedHop
+	places     int            // of the hops refused so far
+	refusals   map[string]int // how often Asterisk refused each hop in the call, by its endpoint
 	checkUntil time.Time
+	rang       bool // a line took the call since those checks began
 }
 
 // lineLegs are the dial's live line legs: its hop and the others.
@@ -353,12 +356,12 @@ func (o *OutboundDial) tryNext(c *Call) {
 		c.After(recheckTimer, recheckEvery)
 		return
 	}
-	if o.checking {
-		return // goes on once the check is over (checkLast)
-	}
+	// The ring time was that of a line that is gone
+	c.Cancel("outbound")
 	o.leaving, o.silence = nil, false
-	for o.plain != nil || o.next < len(o.d.Trunks) || o.second != nil || len(o.again) > 0 || len(o.left) > 0 {
+	for o.plain != nil || o.next < len(o.d.Trunks) || o.second != nil || len(o.again) > 0 || len(o.refused) > 0 || len(o.left) > 0 {
 		var choice TrunkChoice
+		var checked *refusedHop
 		var rest time.Duration
 		if o.plain != nil {
 			// The same line at once, without the location its provider did
@@ -379,10 +382,21 @@ func (o *OutboundDial) tryNext(c *Call) {
 			// The line's second server, after its first could not take
 			// the call
 			choice, o.second = *o.second, nil
+		} else if o.next >= len(o.d.Trunks) && len(o.again) == 0 && len(o.refused) > 0 {
+			// The route is through: the hops Asterisk refused, as soon as
+			// their provider answers a check (#3224)
+			if o.silentFirst(c) {
+				break
+			}
+			if checked = o.checkedHop(c); checked == nil {
+				c.dirty = true
+				return // goes on with the next answer (hopChecked)
+			}
+			choice = checked.TrunkChoice
+			o.refused = slices.DeleteFunc(o.refused, func(h *refusedHop) bool { return h == checked })
 		} else if o.next >= len(o.d.Trunks) {
-			// The route is through: back to the hops left at the ring
-			// time, in their order (#2264). A hop that failed is not in
-			// them.
+			// Back to the hops left at the ring time, in their order
+			// (#2264). A hop that failed is not in them.
 			if len(o.again) == 0 {
 				o.again, o.left, o.silent = append(o.silent, o.left...), nil, nil
 				o.pass++
@@ -422,17 +436,13 @@ func (o *OutboundDial) tryNext(c *Call) {
 		if o.emergency && !choice.noLocation {
 			choice.Location = c.locationOn(choice.TrunkID, o.forDevice)
 		}
-		// Not even a hop left again in this round is there to go back to
-		last := o.emergency && !o.hasNextHop() && len(o.left)+len(o.silent) == 0
 		// An emergency call with another hop to go rings here only for the
 		// emergency ring time, then moves on (#2264)
 		ring := o.lineRing(c)
-		choice.last = o.emergency && ring == 0
+		// It may turn out to be the last one while others are checked
+		choice.last = o.emergency && (ring == 0 || !o.hopUntried() && !o.goesBack())
 		o.choice = choice
-		// What the check of the last line dials again, with the location when it
-		// comes back: a line Asterisk refuses with and without it is away
-		hop := choice
-		hop.Location = ""
+		asked := choice
 		leg, err := c.DialTrunk(choice, !o.emergency && o.d.Anonymous)
 		if errors.Is(err, ErrLimited) {
 			c.Logger().Warn("outside call refused by a call limit", "number", c.e.loggable(o.d.Number), "err", err)
@@ -455,15 +465,18 @@ func (o *OutboundDial) tryNext(c *Call) {
 			c.e.noteTrunkFailure(choice.TrunkID, "dial_failed")
 			c.Trace(TraceLine, trunkRef(choice.TrunkID), TraceDialFailed)
 			if unanswered(err) {
-				if o.silentUntil.IsZero() {
+				if o.silentUntil.IsZero() || checked != nil {
+					// A line whose provider just answered has that time anew
 					o.silentUntil = c.e.now().Add(dialAgainFor)
 				}
-				o.silent = append(o.silent, choice)
-			} else if last && o.checkLast(c, hop) {
-				return
+				// asked: with the caller's location again, where it had one
+				o.silent = append(o.silent, asked)
+			} else {
+				o.keepRefused(c, asked, checked)
 			}
 			continue
 		}
+		o.rang = true
 		tried := TraceTried
 		if choice.Second {
 			tried = TraceSecondServer
@@ -508,7 +521,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 		c.dirty = true
 		return
 	}
-	if len(o.silent) > 0 && c.e.now().Before(o.silentUntil) {
+	if o.silentFirst(c) {
 		o.awaitAsterisk(c)
 		return
 	}
@@ -526,53 +539,159 @@ func (o *OutboundDial) tryNext(c *Call) {
 	c.GiveUp(outcome, asterisk.CauseCongestion)
 }
 
-// lineCheckFor is how long a provider has to answer the check of the last line of
-// an emergency call: the caller waits that much longer at most to hear that no
-// line took the call. lineChecks is how often it is checked in that time: once
-// more when Asterisk refused the line again although its provider had answered.
+// refusedHop is a hop of an emergency call Asterisk refused to dial. It refuses a
+// line from the check (OPTIONS) that got no answer until the next one, a minute
+// later by default, though the provider may only have been slow or away for a
+// moment (#3224).
+type refusedHop struct {
+	TrunkChoice
+	// place is where it stands among the refused hops, and checks counts its
+	// checks, stood those of them during which Asterisk stood still. out is set
+	// while one is out, and answered is when its provider answered the last one.
+	place, checks, stood int
+	out                  bool
+	answered             time.Time
+}
+
 const (
+	// lineCheckFor is how long the providers of all refused hops have together to
+	// answer their check: the caller waits that much longer at most.
 	lineCheckFor = 4 * time.Second
-	lineChecks   = 2
+	// lineChecks is how often a hop is checked: once more when Asterisk refused it
+	// again although its provider had answered.
+	lineChecks = 2
+	// lineStands is how many checks more a hop gets when Asterisk stood still during
+	// them: as long as the call waits for a silent Asterisk elsewhere (silentFor).
+	lineStands = int(silentFor / lineCheckFor)
+	// lineOrderFor is how long a hop whose provider answered waits for the ones
+	// before it in the route, whose answers may be a moment behind.
+	lineOrderFor = 250 * time.Millisecond
 )
 
-// checkLast has the last hop of an emergency call checked again after Asterisk
-// refused to dial it. Asterisk refuses a line from the check that got no answer
-// until the next one, up to a minute, though the provider may only have been slow
-// or away for a moment (#3224). When the provider answers now, the hop is dialled
-// again as any other; if not, the call ends as without the check. It reports
-// whether the check began.
-func (o *OutboundDial) checkLast(c *Call, choice TrunkChoice) bool {
-	answers, now := c.e.cfg.LineAnswers, c.e.now()
-	if o.checks == 0 {
-		o.checkUntil = now.Add(lineCheckFor)
+const checkedTimer = "checked"
+
+// keepRefused keeps a hop of an emergency call Asterisk refused to dial, to have
+// it checked once no other hop is left to try. One whose provider had answered is
+// checked once more, in the time of the checks, or anew when that ran out while a
+// line rang. Else it has failed.
+func (o *OutboundDial) keepRefused(c *Call, choice TrunkChoice, checked *refusedHop) {
+	if !o.emergency || c.e.cfg.LineAnswers == nil {
+		return
 	}
-	if answers == nil || o.checks == lineChecks || !now.Before(o.checkUntil) {
-		return false
-	}
-	o.checks++
-	c.Logger().Warn("Asterisk refused the last line of an emergency call; it is checked again", "trunk", choice.TrunkID, "second_server", choice.Second)
-	// A hop to go back to: a server that starts meanwhile dials it too
-	o.checking, o.again = true, []TrunkChoice{choice}
-	c.Cancel("outbound")
 	c.dirty = true
-	up := false
-	c.e.besideFor(o.checkUntil.Sub(now), func(ctx context.Context, _ asterisk.Port) error {
-		up = answers(ctx, choice.endpoint())
-		return nil
-	}, func(error) {
-		o.checking = false
-		if c.ended || c.app != Application(o) {
+	h := checked
+	if h == nil {
+		h = &refusedHop{place: o.places}
+		o.places++
+	} else if h.checks-h.stood >= lineChecks || !o.rang && !c.e.now().Before(o.checkUntil) {
+		return
+	}
+	if o.refusals == nil {
+		o.refusals = map[string]int{}
+	}
+	if o.refusals[hopEndpoint(choice)]++; o.refusals[hopEndpoint(choice)] > lineStands+lineChecks {
+		// Its provider answers, and Asterisk does not dial it, again and again
+		return
+	}
+	h.answered = time.Time{}
+	// Dialled again as any other, with the caller's location where it had one
+	choice.Location, choice.last = "", false
+	h.TrunkChoice = choice
+	o.refused = append(o.refused, h)
+	slices.SortFunc(o.refused, func(a, b *refusedHop) int { return a.place - b.place })
+}
+
+// hopEndpoint names a hop: its line's endpoint, or that of the second server,
+// without the caller's location.
+func hopEndpoint(ch TrunkChoice) string {
+	ch.Location = ""
+	return ch.endpoint()
+}
+
+// checkedHop is the first refused hop in the route's order whose provider answers
+// now. The first call has all of them checked at once, beside the loop. It is nil
+// while none has answered; hopChecked goes on then. A hop does not wait for the
+// slower ones, but for a moment for those before it.
+func (o *OutboundDial) checkedHop(c *Call) *refusedHop {
+	now := c.e.now()
+	for _, h := range o.refused {
+		if !h.out && h.answered.IsZero() {
+			if !now.Before(o.checkUntil) {
+				o.checkUntil, o.rang = now.Add(lineCheckFor), len(o.lineLegs()) > 0
+			}
+			o.check(c, h)
+		}
+	}
+	for i, h := range o.refused {
+		if h.answered.IsZero() {
+			continue
+		}
+		if wait := h.answered.Add(lineOrderFor).Sub(now); i > 0 && wait > 0 {
+			c.After(checkedTimer, wait)
+			return nil
+		}
+		return h
+	}
+	return nil
+}
+
+// check asks beside the loop whether the provider of a refused hop answers now.
+// A hop whose provider does not has failed. While Asterisk stands still nobody
+// knows, and the hop is checked anew (lineStands).
+func (o *OutboundDial) check(c *Call, h *refusedHop) {
+	c.Logger().Warn("Asterisk refused a line of an emergency call; it is checked again", "trunk", h.TrunkID, "second_server", h.Second)
+	h.checks++
+	h.out = true
+	answers, endpoint, up := c.e.cfg.LineAnswers, h.endpoint(), true
+	c.e.besideFor(o.checkUntil.Sub(c.e.now()), func(ctx context.Context, _ asterisk.Port) (err error) {
+		if answers != nil {
+			up, err = answers(ctx, endpoint)
+		}
+		return err
+	}, func(err error) {
+		if c.ended || c.app != Application(o) || c.e.runCtx.Err() != nil {
+			// Also as the server stops: the next one checks the hop
 			return
 		}
-		if !up {
-			o.again = nil
+		h.out = false
+		switch {
+		case up:
+			h.answered = c.e.now()
+		case err != nil && h.stood < lineStands:
+			c.Logger().Warn("Asterisk stood still during the check of a line; it is checked anew", "trunk", h.TrunkID, "second_server", h.Second)
+			h.stood++
+			o.checkUntil = time.Time{}
+		default:
+			o.refused = slices.DeleteFunc(o.refused, func(r *refusedHop) bool { return r == h })
+			c.dirty = true
 		}
-		o.tryNext(c)
+		o.hopChecked(c)
 		if !c.ended && c.dirty {
 			c.save()
 		}
 	})
-	return true
+}
+
+// hopChecked goes on after a check of a refused hop: with the next hop, or, while
+// a line still rings beyond its ring time, with the end of that (endRing). The
+// call may be with another server that took the application over: nothing is
+// dialled until it comes back.
+func (o *OutboundDial) hopChecked(c *Call) {
+	if c.e.replaced {
+		c.After(checkedTimer, time.Second)
+		return
+	}
+	if len(o.lineLegs()) == 0 {
+		o.tryNext(c)
+	} else if o.leaving == nil && c.timers["outbound"] == nil {
+		c.After("outbound", 0)
+	}
+}
+
+// silentFirst reports whether hops whose dial Asterisk did not answer are to go
+// before the refused ones: nobody knows of a fault of theirs.
+func (o *OutboundDial) silentFirst(c *Call) bool {
+	return len(o.silent) > 0 && c.e.now().Before(o.silentUntil)
 }
 
 // awaitAsterisk dials the silent hops again as soon as Asterisk answers a
@@ -603,10 +722,20 @@ func (o *OutboundDial) awaitAsterisk(c *Call) {
 }
 
 // hasNextHop reports whether the dial has another hop after the ringing
-// one: the line's other server, a line of the route not yet tried, a hop
-// of this round over the hops left at the ring time, or, in the first
-// round, a hop left already, which the dial goes back to (#2264).
+// one: one still to try, one Asterisk refused, whose provider may answer
+// now (#3224), or one to go back to.
 func (o *OutboundDial) hasNextHop() bool {
+	return o.hopUntried() || len(o.refused) > 0 || o.goesBack()
+}
+
+// goesBack reports whether the dial goes back, after the ringing hop, to one
+// it left already: only in the first round (#2264).
+func (o *OutboundDial) goesBack() bool { return o.pass == 0 && len(o.left)+len(o.silent) > 0 }
+
+// hopUntried reports whether a hop is still to try in this round: the line's
+// other server, a line of the route, or a hop left at the ring time in the
+// round before.
+func (o *OutboundDial) hopUntried() bool {
 	if o.second != nil || len(o.again) > 0 {
 		return true
 	}
@@ -615,12 +744,12 @@ func (o *OutboundDial) hasNextHop() bool {
 			return true
 		}
 	}
-	return o.pass == 0 && len(o.left)+len(o.silent) > 0
+	return false
 }
 
 // lineRing is how long the hop just dialled may ring: the emergency ring
-// time for an emergency call with another hop to go, shorter than the
-// outbound ring time; 0 leaves the outbound ring time, as for any outside
+// time for an emergency call with another hop to go, the outbound ring
+// time at most; 0 leaves the outbound ring time, as for any outside
 // call and for the last hop of an emergency call. Which hop is last is
 // hasNextHop's: the dial goes back to the hops it left at the ring time,
 // and the last of those rings as long as the last line did before #2264.
@@ -628,11 +757,7 @@ func (o *OutboundDial) lineRing(c *Call) time.Duration {
 	if !o.emergency || !o.hasNextHop() {
 		return 0
 	}
-	ring := o.emergencyRing(c)
-	if ring >= c.e.cfg.OutboundRingTimeout {
-		return 0
-	}
-	return ring
+	return o.emergencyRing(c)
 }
 
 // emergencyRing is the emergency ring time per line, at most the outbound ring
@@ -818,13 +943,37 @@ const catchUp = 250 * time.Millisecond
 const silentFor = 30 * time.Second
 
 // endRing ends the ringing of an emergency call at its ring time: with another
-// hop to go it moves on to it (#2264).
+// hop to go it moves on to it (#2264). When the only ones to try are those
+// Asterisk refused, the line rings on while they are checked, and as the last one
+// when no provider of theirs answers: a line that lives is not left for a dead one.
 func (o *OutboundDial) endRing(c *Call) {
+	if legs := o.lineLegs(); o.limited && len(legs) > 0 {
+		if !o.hopUntried() && !o.silentFirst(c) && len(o.refused) > 0 && o.checkedHop(c) == nil {
+			return // hopChecked asks again
+		}
+		if !o.hasNextHop() && !o.swallowed() {
+			o.ringOn(c, legs)
+			return
+		}
+	}
 	if o.limited || o.swallowed() {
 		o.leaveRinging(c)
 		return
 	}
 	c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
+}
+
+// ringOn has the ringing line ring as long as the last hop does.
+func (o *OutboundDial) ringOn(c *Call, legs []*Leg) {
+	var from time.Time
+	for _, l := range legs {
+		if l.StartedAt.After(from) {
+			from = l.StartedAt
+		}
+	}
+	o.ends, o.limited = from.Add(c.e.cfg.OutboundRingTimeout), false
+	c.dirty = true
+	c.After("outbound", max(0, o.ends.Sub(c.e.now())))
 }
 
 // leaving is a hop an emergency call leaves at its ring time: Asterisk was asked
@@ -951,6 +1100,10 @@ func (o *OutboundDial) place(c *Call) *adoptDial {
 		left = withHop(left, plain)
 	}
 	p.Left, p.Again, p.Pass = hopsOf(left), hopsOf(o.again), o.pass
+	for _, h := range o.refused {
+		// A server that does not know the mark goes back to them
+		p.Left = append(p.Left, adoptHop{Line: h.TrunkID, Second: h.Second, NoLocation: h.noLocation, Refused: true})
+	}
 	return p
 }
 
@@ -1134,6 +1287,8 @@ func (o *OutboundDial) Timer(c *Call, name string) {
 		o.recheck(c)
 	case locationTimer:
 		o.hearLine(c)
+	case checkedTimer:
+		o.hopChecked(c)
 	}
 }
 

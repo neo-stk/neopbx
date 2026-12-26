@@ -82,36 +82,94 @@ func KeepEmergencyAt(c Controller) func(ctx context.Context, at time.Time) error
 	}
 }
 
+const (
+	// lineAsked is how often LineAnswers has a line checked. An Asterisk that takes
+	// as long for one command stands still.
+	lineAsked = time.Second
+	// lineHeard is how long a provider had to answer while Asterisk did not stand
+	// still, before its silence counts.
+	lineHeard = 2 * time.Second
+	// lineLooks is how often it looks for the answer.
+	lineLooks = 100 * time.Millisecond
+	// lineSettles is when every check it sent is over: Asterisk gives each 3 seconds.
+	lineSettles = 3500 * time.Millisecond
+)
+
+var errStoodStill = errors.New("asterisk stood still during the check of a line")
+
 // LineAnswers is engine.Config.LineAnswers over the control socket. It asks again
 // every second: the first check may go out over a TCP or TLS connection that died
 // with the provider's server.
-func LineAnswers(c Controller) func(ctx context.Context, endpoint string) bool {
-	return func(ctx context.Context, endpoint string) bool {
-		const look, again = 100 * time.Millisecond, 10
-		for n := 0; ; n++ {
-			out, err := c.Command(ctx, "pjsip show aor "+endpoint)
-			if err != nil {
-				return false
+func LineAnswers(c Controller) func(ctx context.Context, endpoint string) (bool, error) {
+	return func(ctx context.Context, endpoint string) (bool, error) {
+		const again = int(lineAsked / lineLooks)
+		n := 0                  // looks since the last check that counts
+		var sent time.Time      // the first check
+		var stands bool         // Asterisk stood still
+		var stood time.Duration // for so long since then
+		command := func(line string) (string, error) {
+			began := time.Now()
+			out, err := c.Command(ctx, line+endpoint)
+			if took := time.Since(began); took >= lineAsked {
+				// What was sent before may have run out
+				n, stands, stood = 0, true, stood+took
+			} else if err != nil && ctx.Err() != nil && took >= lineAsked/4 {
+				stands = true
 			}
-			switch ParseContactLines(out)[endpoint].Status {
-			case "Avail":
-				return true
-			case "Unavail":
-			default:
-				return false // Asterisk refused it for something else
+			return out, err
+		}
+		no := func() (bool, error) {
+			if stands && (sent.IsZero() || time.Since(sent)-stood < lineHeard) {
+				return false, errStoodStill
 			}
-			if n%again == 0 {
-				if _, err := c.Command(ctx, "pjsip qualify "+endpoint); err != nil {
-					return false
+			return false, nil
+		}
+		for ; ; n++ {
+			out, err := command("pjsip show aor ")
+			switch status := ParseContactLines(out)[endpoint].Status; {
+			case err == nil && status == "Avail":
+				if !sent.IsZero() {
+					go checkOnceMore(context.WithoutCancel(ctx), c, endpoint)
+				}
+				return true, nil
+			case ctx.Err() != nil || errors.Is(err, ErrNotRunning) || errors.Is(err, fs.ErrPermission):
+				return no()
+			case err != nil:
+				n-- // it says nothing of the provider: look again
+			case status != "Unavail":
+				return false, nil // Asterisk refused it for something else
+			case n%again == 0:
+				first := sent.IsZero()
+				if first {
+					sent, stood = time.Now(), 0
+				}
+				if _, err := command("pjsip qualify "); ctx.Err() != nil {
+					return no()
+				} else if err != nil {
+					// Asterisk did not take it: again after a few looks
+					n = again - 4
+					if first {
+						sent = time.Time{}
+					}
 				}
 			}
 			select {
 			case <-ctx.Done():
-				return false
-			case <-time.After(look):
+				return no()
+			case <-time.After(lineLooks):
 			}
 		}
 	}
+}
+
+// checkOnceMore has a line that answered checked again when the checks sent before
+// that answer are over: Asterisk takes one that ran out for the line's state, also
+// after a newer one was answered.
+func checkOnceMore(ctx context.Context, c Controller, endpoint string) {
+	time.Sleep(lineSettles)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_, _ = c.Command(ctx, "pjsip qualify "+endpoint)
 }
 
 // listEndpoints is the command that lists the PJSIP endpoints, one line
@@ -146,6 +204,10 @@ func ParseEndpoints(text string) []string {
 	}
 	return out
 }
+
+// controlAgain is the pause before another try while Asterisk has as many
+// connections waiting as it keeps.
+const controlAgain = 20 * time.Millisecond
 
 // sendWait is how long Send waits for Asterisk's first answer.
 const sendWait = 2 * time.Second
@@ -182,6 +244,14 @@ func (c Control) send(ctx context.Context, command string) (net.Conn, *bufio.Rea
 	ctx, cancelTimeout := context.WithTimeout(ctx, timeout)
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", c.Path)
+	for errors.Is(err, syscall.EAGAIN) && ctx.Err() == nil {
+		// Asterisk keeps three connections waiting and refuses the next one
+		select {
+		case <-ctx.Done():
+		case <-time.After(controlAgain):
+			conn, err = d.DialContext(ctx, "unix", c.Path)
+		}
+	}
 	if err != nil {
 		cancelTimeout()
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED) {

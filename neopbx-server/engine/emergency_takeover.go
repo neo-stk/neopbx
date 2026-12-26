@@ -46,7 +46,8 @@ const recheckEvery = 3 * time.Second
 //     to try.
 //  6. The call ends only when no hop is left, or by the last hop's ring
 //     time; a hop with another to go is left at its ring time, and the
-//     hops left are dialled again once the route is through (#2264): the
+//     hops left are dialled again once the route is through (#2264), and
+//     before them those Asterisk refused, after a check (#3224): the
 //     snapshot keeps them.
 func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app asterisk.Application) bool {
 	if !resumesAsDial(s) {
@@ -172,7 +173,15 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	if s.Dial != nil {
 		// The hops left at the ring time to go back to (#2264); a snapshot
 		// from before has none
-		o.left, o.again, o.pass = hopsAgain(s.Dial.Left, choices), hopsAgain(s.Dial.Again, choices), s.Dial.Pass
+		refused := func(h adoptHop) bool { return h.Refused }
+		o.left = hopsAgain(slices.DeleteFunc(slices.Clone(s.Dial.Left), refused), choices)
+		o.again, o.pass = hopsAgain(s.Dial.Again, choices), s.Dial.Pass
+		for i, ch := range hopsAgain(slices.DeleteFunc(slices.Clone(s.Dial.Left), func(h adoptHop) bool { return !refused(h) }), choices) {
+			if hop == nil || ch.TrunkID != line || ch.Second != second {
+				o.refused = append(o.refused, &refusedHop{TrunkChoice: ch, place: i})
+			}
+			o.places = i + 1
+		}
 	}
 	var choice TrunkChoice
 	inRoute := false
@@ -210,7 +219,9 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	if inRoute && (other == "first" || other == "second" && e.hasSecond(line)) {
 		next := choice
 		next.Second = other == "second"
-		if next.Second != choice.Second {
+		// One Asterisk refused is among those already (o.refused)
+		refused := slices.ContainsFunc(o.refused, func(h *refusedHop) bool { return h.TrunkID == next.TrunkID && h.Second == next.Second })
+		if next.Second != choice.Second && !refused {
 			o.second = &next
 		}
 	}
@@ -601,6 +612,7 @@ func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) (took, told bool) {
 				}
 			}
 		}
+		o.refusedLearned(c, l, ch.Endpoint())
 		o.ringsFor(c, l, endpointOnSecond(ch.Endpoint()))
 		if l.unread {
 			// Its second read failed: it may be up by now
@@ -641,7 +653,7 @@ func (o *OutboundDial) ringsFor(c *Call, l *Leg, second bool) {
 		o.hopLearned(c, l, second, untried)
 	}
 	ring := c.e.cfg.OutboundRingTimeout
-	if untried || o.second != nil || len(o.again) > 0 || o.pass == 0 && len(o.left) > 0 {
+	if untried || o.second != nil || len(o.again)+len(o.refused) > 0 || o.pass == 0 && len(o.left) > 0 {
 		if r := o.lineRing(c); r > 0 {
 			ring = r
 		}
@@ -652,6 +664,25 @@ func (o *OutboundDial) ringsFor(c *Call, l *Leg, second bool) {
 	}
 	o.ends, o.limited = end, o.hasNextHop()
 	c.After("outbound", max(0, end.Sub(c.e.now())))
+}
+
+// refusedLearned makes the call's only line leg, read late, the ringing hop when
+// it is one Asterisk had refused: the former engine dialled it after its check. It
+// is not checked and dialled again.
+func (o *OutboundDial) refusedLearned(c *Call, l *Leg, endpoint string) {
+	i := slices.IndexFunc(o.refused, func(h *refusedHop) bool { return h.TrunkID == l.Trunk && h.Second == endpointOnSecond(endpoint) })
+	if i < 0 || len(o.lineLegs()) > 1 {
+		return
+	}
+	o.choice, o.leg, o.others = o.refused[i].TrunkChoice, l, nil
+	o.refused = slices.Delete(o.refused, i, i+1)
+	if strings.HasSuffix(endpoint, LocationSuffix) {
+		o.choice.Location = locationSent
+		c.After(locationTimer, locationSilence)
+	} else {
+		o.choice.noLocation = true
+	}
+	c.dirty = true
 }
 
 // hopLearned makes a leg read late the ringing hop in place of the

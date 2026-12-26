@@ -220,7 +220,8 @@ type adoptDial struct {
 	Extension string `json:"extension,omitempty"`
 	Device    string `json:"device,omitempty"`
 	Number    string `json:"number,omitempty"`
-	// Left are the hops the dial left at the ring time, Again those of
+	// Left are the hops the dial left at the ring time, and those Asterisk
+	// refused to dial (adoptHop.Refused), Again those of
 	// the round over them still to dial, and Pass the rounds after the
 	// first (#2264). A snapshot from before has none.
 	Left  []adoptHop `json:"left,omitempty"`
@@ -238,6 +239,9 @@ type adoptHop struct {
 	// NoLocation says the call comes back to the line without the caller's
 	// location (#2696).
 	NoLocation bool `json:"no_location,omitempty"`
+	// Refused says that Asterisk refused to dial the hop: it is checked before
+	// the call goes back to it (#3224). An older server just goes back to it.
+	Refused bool `json:"refused,omitempty"`
 }
 
 // CompanionTakeover is an optional part of a Companion whose work goes on
@@ -399,9 +403,9 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 			}
 		}
 	}
-	if o, ok := c.app.(*OutboundDial); len(legs) < 2 && !(ok && o.checking) {
-		// Without a line only while the last one is checked again (checkLast):
-		// a fresh engine finds that line among those to go back to
+	if o, ok := c.app.(*OutboundDial); len(legs) < 2 && !(ok && len(o.refused) > 0) {
+		// Without a line only while those Asterisk refused are checked again:
+		// a fresh engine finds them in the dial's place
 		return nil, ""
 	}
 	return legs, adoptRinging
@@ -1175,7 +1179,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	if s.State == adoptApp && (len(s.Legs) < 1 || s.App == nil) {
 		return "no caller or application"
 	}
-	if checked := s.State == adoptRinging && s.Dial != nil && len(s.Legs) == 1; s.State != adoptApp && len(s.Legs) < 2 && !checked {
+	if checking := s.State == adoptRinging && s.Dial != nil && len(s.Legs) == 1; s.State != adoptApp && len(s.Legs) < 2 && !checking {
 		return "no caller and callee"
 	}
 	if s.State == adoptTalking {

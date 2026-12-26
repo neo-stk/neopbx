@@ -780,11 +780,11 @@ func TestALineThatRangAndFailedDuringARestartGetsTheCallAgain(t *testing.T) {
 func TestTheLastLinesCheckKeepsTheLocation(t *testing.T) {
 	var checked []string
 	h, withLocation := locationHarness(t)
-	h.cfg.LineAnswers = func(_ context.Context, endpoint string) bool {
+	h.cfg.LineAnswers = func(_ context.Context, endpoint string) (bool, error) {
 		checked = append(checked, endpoint)
 		h.carrierA.SetOnline(true)
 		withLocation.SetOnline(true)
-		return true
+		return true, nil
 	}
 	h.restart(func() {})
 	onlyLineOne(h)
