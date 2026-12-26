@@ -2023,6 +2023,91 @@ void main() {
       });
     });
 
+    test(
+        'a call whose INVITE gets no answer ends with its CANCEL, and an '
+        'answer that comes later is ended too', () {
+      fakeAsync((async) {
+        final h = started(async);
+        h.server
+          ..dropOutgoingInvites = true
+          ..ignoreCancel = true;
+        late String callId;
+        unawaited(h.engine.dial('201').then((id) => callId = id));
+        async.elapse(const Duration(seconds: 31));
+        expect(h.engine.state.callById(callId)?.isEnded, isFalse);
+        expect(h.server.cancelCount, 0);
+        async.elapse(const Duration(milliseconds: 1500));
+        expect(h.engine.state.callById(callId)?.endReason,
+            CallEndReason.lostNetwork);
+        expect(h.server.cancelCount, 1);
+        h.server.respondToOutgoingInvite(callId,
+            statusCode: 200, sdp: buildTestSdp());
+        async.elapse(const Duration(seconds: 1));
+        expect(h.server.byeCount, 1);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a call hung up before its challenge comes never starts to ring', () {
+      fakeAsync((async) {
+        final h = started(async);
+        h.server
+          ..challengeInviteWith407 = true
+          ..challengeDelay = const Duration(seconds: 1);
+        late String callId;
+        unawaited(h.engine.dial('201').then((id) => callId = id));
+        async.elapse(const Duration(milliseconds: 500));
+        unawaited(h.engine.hangup(callId));
+        async.elapse(const Duration(seconds: 3));
+        expect(
+          h.server.receivedMessages
+              .whereType<SipRequest>()
+              .where((r) => r.method == 'INVITE'),
+          hasLength(1),
+        );
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a ringing call whose connection drops ends, and its CANCEL goes out '
+        'on the next socket', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = ringingCall(h, async);
+        h.server.activeSocket!.closeFromServer(1006, 'dropped');
+        async.elapse(const Duration(milliseconds: 100));
+        expect(h.engine.state.callById(callId)?.endReason,
+            CallEndReason.lostNetwork);
+        async.elapse(const Duration(seconds: 5));
+        expect(h.server.cancelCount, 1);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('an answer that is of no use ends the call on both sides', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = ringingCall(h, async);
+        h.media.createdPeers.last.refusesAnswers = true;
+        h.server.respondToOutgoingInvite(callId,
+            statusCode: 200, sdp: buildTestSdp());
+        async.elapse(const Duration(milliseconds: 100));
+        expect(h.engine.state.callById(callId)?.endReason,
+            CallEndReason.lostNetwork);
+        expect(h.server.byeCount, 1);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test('a hold in a restart waits for the new socket and goes out on it',
         () {
       fakeAsync((async) {

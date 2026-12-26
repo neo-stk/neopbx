@@ -237,6 +237,9 @@ class FakeSipServer {
   String? outgoingInviteReasonHeader;
   bool sendEarlyMedia183 = false;
   bool challengeInviteWith407 = false;
+
+  /// How long the challenge of an INVITE takes.
+  Duration challengeDelay = Duration.zero;
   String? outgoingAnswerPai;
 
   /// Optional status code to reject the next client re-INVITE (for example 481 or 503).
@@ -933,13 +936,18 @@ class FakeSipServer {
     }
 
     if (challengeInviteWith407 && req.header('Proxy-Authorization') == null) {
-      _sendAuthChallenge(
-        socket,
-        req,
-        407,
-        'Proxy Authentication Required',
-        'Proxy-Authenticate',
-      );
+      void challenge() => _sendAuthChallenge(
+            socket,
+            req,
+            407,
+            'Proxy Authentication Required',
+            'Proxy-Authenticate',
+          );
+      if (challengeDelay > Duration.zero) {
+        Timer(challengeDelay, challenge);
+      } else {
+        challenge();
+      }
       return;
     }
     if (req.header('Proxy-Authorization') != null &&
@@ -1288,8 +1296,14 @@ class FakePeerConnection implements CallPeerConnection {
     remoteOffers.add(sdp);
   }
 
+  /// An answer can't be used, as one to an offer without addresses.
+  bool refusesAnswers = false;
+
   @override
   Future<void> setRemoteAnswer(String sdp, {bool provisional = false}) async {
+    if (refusesAnswers) {
+      throw StateError('the answer has no address');
+    }
     if (signalingState != 'have-local-offer' &&
         signalingState != 'have-remote-pranswer') {
       throw StateError(
