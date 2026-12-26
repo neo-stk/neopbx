@@ -54,13 +54,18 @@
 		void load();
 	});
 
-	// A link from a scheduled report's mail opens its sheet
+	// A link from a scheduled report's mail opens its sheet, once: a closed
+	// one stays closed
+	let linked = '';
 	let open = $state<ReportSchedule | null | 'new'>(null);
 	$effect(() => {
 		const want = page.url.searchParams.get('schedule');
-		if (want && open === null) {
+		if (want && want !== linked && open === null) {
 			const s = rows.find((r) => r.id === want);
-			if (s) open = s;
+			if (s) {
+				linked = want;
+				open = s;
+			}
 		}
 	});
 

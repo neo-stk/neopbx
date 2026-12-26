@@ -20,8 +20,11 @@
 
 	const allowed = $derived(can('report.view'));
 	const scheduling = $derived(can('report.schedule'));
+	// The mail of a scheduled report links to ?schedule= alone
 	const tab = $derived(
-		page.url.searchParams.get('tab') === 'scheduled' && scheduling ? 'scheduled' : 'reports'
+		scheduling && (page.url.searchParams.get('tab') === 'scheduled' || page.url.searchParams.has('schedule'))
+			? 'scheduled'
+			: 'reports'
 	);
 
 	function go(id: string) {
