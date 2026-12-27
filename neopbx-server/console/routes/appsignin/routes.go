@@ -134,7 +134,16 @@ func (h *handlers) proof(w http.ResponseWriter, r *http.Request) (string, bool) 
 
 func answerLocked(w http.ResponseWriter, r *http.Request, locked *authn.LockedError) {
 	w.Header().Set("Retry-After", strconv.FormatInt(max(1, int64(math.Ceil(locked.RetryAfter.Seconds()))), 10))
-	fail(w, r, http.StatusTooManyRequests, "login_rate_limited")
+	fail(w, r, http.StatusTooManyRequests, lockedCode(locked))
+}
+
+// lockedCode is the answer's code of a lockout. Too many wrong codes have one
+// of their own, whose sentence names what still works.
+func lockedCode(locked *authn.LockedError) string {
+	if locked.Codes {
+		return "second_factor_locked"
+	}
+	return "login_rate_limited"
 }
 
 func (h *handlers) signInFailure(w http.ResponseWriter, r *http.Request, err error, method string) {
@@ -144,7 +153,7 @@ func (h *handlers) signInFailure(w http.ResponseWriter, r *http.Request, err err
 	switch {
 	case errors.As(err, &locked):
 		w.Header().Set("Retry-After", strconv.FormatInt(max(1, int64(math.Ceil(locked.RetryAfter.Seconds()))), 10))
-		status, code = http.StatusTooManyRequests, "login_rate_limited"
+		status, code = http.StatusTooManyRequests, lockedCode(locked)
 	case errors.Is(err, authn.ErrChallenge):
 		code = "challenge_ended"
 	case errors.Is(err, authn.ErrCode):

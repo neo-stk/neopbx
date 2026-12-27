@@ -225,10 +225,14 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 		if err != nil {
 			return nil, err
 		}
-		_, err = readPostgresData(ctx, file, s.schema)
+		data, err := readPostgresData(ctx, file, s.schema)
 		file.Close()
 		if err != nil {
 			return nil, err
+		}
+		// The table has a row for each migration, from the first on
+		if v := data.tables["schema_migrations"].rows; v != m.SchemaVersion {
+			return nil, fmt.Errorf("%w: the database is at migration %d and the manifest says %d", ErrCorrupt, v, m.SchemaVersion)
 		}
 	}
 

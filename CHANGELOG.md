@@ -1,8 +1,48 @@
 ## [Unreleased]
 
+### Added
+- Importing people: a switch in the console leaves out the mails with the password links. Such mails now go out behind
+  every other mail, so a password reset does not wait for them. The check says when the console address is missing (#2637).
+- Every CSV import: **Save the rows left out** gives a file with the refused rows and the reasons, to correct and import (#2637).
+- **Your account** lists a new address an administrator set and a session they ended (#2637).
+
+### Changed
+- Mail to fax: a DMARC pass alone no longer proves who sent a mail. The trusted mail server has to report a DKIM or SPF
+  pass for the sender's domain as well, or the mail goes to the person's own address with their secret. Whoever is refused for
+  that is told by mail what helps, and the log says what was missing. Some mail servers need a change, see
+  [upgrade-notes.md](docs/upgrade-notes.md) (#2567).
+
 ### Fixed
 - When the desktop app starts in the tray and its fax printer cannot start, the app says so once you open its window.
   Before, the notice was gone by then (#3226).
+- Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
+  new extension without a word (#2637).
+- The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.
+  Numbers and dates keep following **Formats** (#2593).
+
+---
+
+## [1.2.1] — 2026-12-27
+
+NeoPBX 1.2.1 fixes emergency calls, remote sites and the desktop app. Update soon, the phone and desktop apps too. If you
+have remote sites, read [Upgrading from 1.2.0](https://github.com/neo-stk/neopbx/blob/v1.2.1/CHANGELOG.md#upgrading-from-120)
+first.
+
+### Changed
+- After 20 wrong codes within an hour, an account's authenticator codes are refused for an hour. Passkeys and recovery
+  codes still work, and the person, the owners and the system administrators get a mail (#3237).
+
+### Fixed
+- An emergency call over the last line left failed at once when the provider had missed NeoPBX's last check. The line is
+  now checked again right away, and the call goes out as soon as the provider answers (#3241).
+- If that provider really is gone, the caller hears so after 4 seconds (#3241).
+- Phone and desktop app: an emergency call that you dial during another call goes out at once. Until now it waited until
+  the first call was on hold (#3239).
+- Phone and desktop app: a call dialled or running while the network is gone has sound on both sides once it is back, or
+  ends on both sides. Until now it could ring or stay up without sound (#3240).
+- Remote sites: when many calls come at once, emergency calls get their sound first. Update the gateways too (#3238).
+- A restore checks a backup's manifest against its contents and signature. Backups of every earlier version still
+  restore (#3236).
 - The desktop app for Linux stays in the tray when you close its window, so calls still ring. It asks the first time, as on
   Windows. Before, closing the window ended the app (#3212).
 - In a wide window the desktop app asks its questions at closing and quitting. Before, closing did nothing there the first
@@ -14,6 +54,28 @@
   before (#3207).
 - The `.deb` and `.rpm` of the desktop app name every library the app needs. On a bare system it did not start, or its
   window stayed black (#3207).
+- After a restart of the server, the gateway of a remote site is connected again within about a second of the server being
+  up. Until now it took up to 40 seconds. A phone at the site that dials in the meantime hears at once that the call does
+  not go through, so its user can take another phone. A call to 112 first waits 2 seconds for the server to be back. If
+  the server vanishes without a stop, ordinary calls hear it after 12 seconds. A call to 112 goes on waiting then, since
+  the line may only stand still, and hears it after up to about 30 seconds, as before. Calls that are up live through a
+  line that stands still (#3209).
+- Phones at a remote site ring again as soon as their gateway is back after a restart of the server or a long break of the
+  line. Until now they rang only once they had registered again (#3210).
+
+### Upgrading from 1.2.0
+- **Site gateways:** update them too, after the server: run
+  `curl -fsSL https://raw.githubusercontent.com/neo-stk/neopbx/v1.2.1/install/sbc/install.sh | sudo sh -s -- --version 1.2.1`
+  on the gateway while nobody is on the phone. It stays paired. An old gateway goes on working, but emergency calls do not
+  get their sound first there when many calls come at once, and phones are not told at once that the server is away.
+- **Remote sites:** during this update a site is still away for up to 40 seconds, 112 included, so have a mobile phone there
+  until the server and the gateway are back. The site's phones ring once they have registered again; restart a phone to
+  have it do so at once. From the next restart on both are quick.
+- **Sites without a mobile phone:** nobody there reaches 112 while the server is away, and nothing dials again by itself.
+  Tell them to hang up and dial again until the call goes through, and restart the server while nobody is there.
+- **Authenticator codes:** when the mail about too many wrong codes comes, somebody knows that person's password, so change
+  it. If the person has neither a passkey nor a recovery code and cannot wait, run `neopbx-server reset-password USERNAME`
+  on the server.
 
 ---
 

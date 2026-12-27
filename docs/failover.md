@@ -33,7 +33,8 @@ The active server's backup schedule copies each backup to a target (folder, SFTP
 looks at it every `sync_minutes` (default 15). It takes a backup only when it is newer than the
 one it has and was not made by itself (the manifest's secret fingerprint tells), stages it to
 check the manifest, the version, every checksum, the passphrase and the database, then keeps it
-in its backup folder and deletes the one before. A download ends at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`
+in its backup folder and deletes the one before. A file whose manifest is another backup's than its
+name says is refused. A download ends at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`
 (20 GiB), and a larger one is not fetched: the sync fails and its error names the setting. Set it
 higher on the standby when the active server's backups are larger. While the
 server is a standby, its target cannot be deleted (409 `backup_target_used_by_standby`).

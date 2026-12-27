@@ -92,9 +92,7 @@ func (h *handlers) secondFactor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, ip := r.Context(), kit.ClientIP(r)
-	a, _, err := h.a.AnswerChallengeBound(ctx, in.Challenge, ip, installBinding(key, install), func(a authn.Account) (bool, error) {
-		return h.a.VerifySecondFactor(ctx, a, in.Code)
-	})
+	a, _, err := h.a.AnswerChallengeCode(ctx, in.Challenge, in.Code, ip, installBinding(key, install))
 	if err != nil {
 		h.signInFailure(w, r, err, "second_factor")
 		return

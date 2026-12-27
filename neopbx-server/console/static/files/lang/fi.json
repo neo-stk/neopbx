@@ -61,6 +61,7 @@
     "event_app_signed_in": "Kirjauduttu sovellukseen",
     "event_codes_renewed": "Uudet palautuskoodit",
     "event_disabled": "Tili poistettu käytöstä",
+    "event_email_changed": "Sähköpostiosoite vaihdettu",
     "event_email_confirmed": "Sähköpostiosoite vahvistettu",
     "event_enabled": "Tili otettu käyttöön",
     "event_factor_off": "Toinen tekijä poistettu",
@@ -696,7 +697,8 @@
     "import_column_missing": "Tiedostossa ei ole saraketta {column}.",
     "import_department_unknown": "Osastoa {value}, johon voisit lisätä, ei ole.",
     "import_destination_unknown": "Millään alanumerolla, ryhmällä tai jonolla täällä ei ole numeroa {value}.",
-    "import_did_unknown": "Mikään numero täällä ei vastaa arvoa {value}, tai aiempi rivi käytti sen jo. Jätetty pois.",
+    "import_did_in_use": "{value} johtaa jo jonnekin ja säilyttää kohteensa. Jätetty pois.",
+    "import_did_unknown": "Mikään numero täällä ei vastaa arvoa {value}. Jätetty pois.",
     "import_invalid": "Tämä ei ole CSV-tiedosto, jossa on otsikkorivi ja vähintään yksi rivi sen alla.",
     "import_number_rounded": "Taulukkolaskenta pyöristi tämän numeron ja viimeiset numerot katosivat. Muotoile sarake tekstiksi ja tallenna tiedosto uudelleen.",
     "import_person_unknown": "Millään tilillä ei ole osoitetta {value}. Lisätty ilman henkilöä.",
@@ -1216,6 +1218,7 @@
     "schedule_range_invalid": "Jokaisella jaksolla on viikonpäivä ja alku ennen loppua muodossa HH:MM, eivätkä saman päivän jaksot mene päällekkäin.",
     "scopes_invalid": "Scopet ovat välilyönneillä erotettuja sanoja.",
     "second_factor_enrolment_required": "Ota toinen tunnistustapa käyttöön ennen kuin jatkat.",
+    "second_factor_locked": "Liian monta väärää koodia tälle tilille. Käytä pääsyavainta tai palautuskoodia tai yritä uudelleen tunnin kuluttua.",
     "second_factor_rate_limited": "Liian monta koodia. Odota 5 minuuttia ja yritä uudelleen.",
     "second_factor_required": "Tämä palvelin edellyttää toista tunnistustapaa.",
     "security_action_invalid": "Toiminto on allow tai block.",
@@ -6194,7 +6197,8 @@
     "row": "Rivi",
     "run": "Tuo",
     "run_one": "Tuo {count} rivi",
-    "run_other": "Tuo {count} riviä"
+    "run_other": "Tuo {count} riviä",
+    "save_left": "Tallenna pois jätetyt rivit"
   },
   "incoming": {
     "after": "Kun on kulunut",
@@ -8798,6 +8802,8 @@
     "forwarding_incomplete": "Soitonsiirtosäännöstä puuttuu kohde.",
     "forwarding_read_only": "Voit nähdä nämä säännöt mutta et muuttaa niitä.",
     "import_intro": "Ensimmäinen rivi nimeää sarakkeet: username, email, first_name, last_name, department ja role. Myös 3CX:n käyttäjävienti käy. Jokainen saa salasanalinkin. Enintään {max} riviä.",
+    "import_mail": "Lähetä kaikille salasanalinkki sähköpostitse",
+    "import_mail_hint": "Pois päältä: linkit näkyvät kerran tuonnin jälkeen, jotta voit välittää ne.",
     "import_title": "Tuo henkilöitä",
     "inside_callers": "{what}, sisäiset soittajat",
     "invitation_expired": "Vanhentunut {date}",
@@ -10741,12 +10747,15 @@
         "subject_out": "Faksi numeroon {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Pyydä ylläpitäjää huolehtimaan, että palvelin ilmoittaa hyväksytyn DKIM- tai SPF-tuloksen, tai ottamaan henkilökohtaiset salaisuudet käyttöön.",
+        "dmarc_only_secret": "Kirjoita sen sijaan omaan faksiosoitteeseesi. Löydät sen faksin lähetyslomakkeesta.",
         "how_address": "Lähetä faksi kirjoittamalla osoitteeseen {address} niin, että faksinumero on kohdan <number> paikalla, ja liitä asiakirja PDF:nä tai kuvana.",
         "how_subject": "Lähetä faksi kirjoittamalla osoitteeseen {address} niin, että faksinumero on aiheena, ja liitä asiakirja PDF:nä tai kuvana.",
         "lead": "Faksipostilaatikkoon lähettämääsi sähköpostia ei lähetetty faksina.",
         "lead_named": "Sähköpostiasi \"{subject}\" ei lähetetty faksina.",
         "reason": {
           "corrupt": "Liitettä ei voitu lukea.",
+          "dmarc_only": "Sähköpostipalvelin ei ilmoittanut tarpeeksi todistaakseen, että viesti on sinulta.",
           "no_document": "Sähköpostissa ei ole mitään lähetettävää. Liitä PDF tai kuva.",
           "not_allowed": "Tilisi ei saa lähettää fakseja. Se tarvitsee faksilaatikon ja alanumeron.",
           "number_missing": "Sähköpostista ei käy ilmi, mihin numeroon faksi lähtee.",
@@ -10866,6 +10875,11 @@
         "lead_passkey_unnamed": "Tilille {username} lisättiin pääsyavain.",
         "lead_totp": "Todennussovellus vahvistaa nyt kirjautumiset tilille {username}.",
         "subject": "Tilillesi lisättiin toinen tunnistustapa"
+      },
+      "second_factor_locked": {
+        "lead": "Joku antoi tilin {username} oikean salasanan ja sen jälkeen liian monta väärää koodia.",
+        "subject": "Liian monta väärää koodia tilille {username}",
+        "until": "Todennussovelluksen koodit eivät toimi tällä tilillä ennen kuin {time}. Pääsyavaimet ja palautuskoodit toimivat edelleen."
       },
       "second_factor_removed": {
         "lead_admin": "Ylläpitäjä poisti tilin {username} todennussovelluksen ja pääsyavaimet.",
@@ -11622,7 +11636,7 @@
       "mail_address": "Faksipostilaatikon osoite",
       "mail_address_help": "Esimerkiksi fax@example.com. Kun numero on osoitteessa, kirjoitetaan osoitteeseen fax+03023125417@example.com.",
       "mail_authserv_id": "Luotettu sähköpostipalvelin",
-      "mail_authserv_id_help": "Nimi, jonka sähköpostipalvelimesi kirjoittaa vastaanottamiensa viestien Authentication-Results-otsakkeeseen, esimerkiksi mx.example.com. Sen DMARC-, DKIM- ja SPF-tulokset todentavat lähettäjän. Tyhjä ei luota mihinkään otsakkeeseen.",
+      "mail_authserv_id_help": "Nimi, jonka sähköpostipalvelimesi kirjoittaa vastaanottamiensa viestien Authentication-Results-otsakkeeseen, esimerkiksi mx.example.com. Lähettäjän verkkotunnuksen hyväksytty DKIM tai SPF todentaa lähettäjän, pelkkä hyväksytty DMARC ei. Tyhjä ei luota mihinkään otsakkeeseen.",
       "mail_box_title": "Postilaatikko",
       "mail_check": "Tarkista postilaatikko",
       "mail_check_failed": "Tarkistus ei onnistunut.",
