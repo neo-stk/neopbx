@@ -45,7 +45,7 @@ const classRow = (page: import('@playwright/test').Page, name: string) =>
 
 test.describe('Music on hold', () => {
 	test('lists the seeded classes and what plays them; axe finds nothing', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/announcements', /^(Incoming calls|Announcements)$/);
+		await open(page, '/admin/incoming-calls/announcements', 'Announcements');
 		const lobby = classRow(page, 'fernhill-lobby');
 		await expect(lobby).toContainText('Your files');
 		await expect(lobby).toContainText('In order');
@@ -58,7 +58,7 @@ test.describe('Music on hold', () => {
 	});
 
 	test('a class made with its order of play takes an uploaded file', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/announcements', /^(Incoming calls|Announcements)$/);
+		await open(page, '/admin/incoming-calls/announcements', 'Announcements');
 		await page.getByRole('button', { name: 'Add class' }).click();
 		const d = dialog(page, 'Add class');
 		await d.getByRole('textbox', { name: /^Name/ }).fill('Lobby Two');
@@ -106,7 +106,7 @@ test.describe('Music on hold', () => {
 	});
 
 	test('a department plays a class of its own and the default again', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/announcements', /^(Incoming calls|Announcements)$/);
+		await open(page, '/admin/incoming-calls/announcements', 'Announcements');
 		const pick = page.getByRole('combobox', { name: 'Class for Accounting' });
 		const set = nextRequest(page, 'PUT', /^\/api\/music\/departments\/\d+$/);
 		await pick.selectOption('e2e-hold');
@@ -118,7 +118,7 @@ test.describe('Music on hold', () => {
 	});
 
 	test('removes a file and deletes the class', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/announcements', /^(Incoming calls|Announcements)$/);
+		await open(page, '/admin/incoming-calls/announcements', 'Announcements');
 		await rowMenu(page, 'Actions for e2e-hold', 'Open');
 		const s = dialog(page, 'e2e-hold');
 		await s
@@ -140,7 +140,7 @@ test.describe('Music on hold', () => {
 test.describe('as a manager', () => {
 	test.use({ role: 'manager' });
 	test('sees the classes and opens one, and picks the class of its own department only', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/announcements', /^(Incoming calls|Announcements)$/);
+		await open(page, '/admin/incoming-calls/announcements', 'Announcements');
 		await expect(classRow(page, 'fernhill-lobby')).toBeVisible();
 		const departments = page.getByRole('table', { name: 'Departments' });
 		await expect(departments.getByRole('row', { name: /^Support/ })).toBeVisible();

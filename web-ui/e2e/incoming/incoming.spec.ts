@@ -116,7 +116,7 @@ test.describe('Incoming calls as the owner', () => {
 	});
 
 	test('says per number what happens when someone calls, and axe finds nothing', async ({ page }) => {
-		await open(page, '/admin/incoming-calls?q=2312572', 'Incoming calls');
+		await open(page, '/admin/incoming-calls?q=2312572', 'Numbers');
 		const main = numberRow(page, '\\+49 30 23125 720');
 		await expect(main).toContainText('E2E main');
 		await expect(main).toContainText('E2E menu');
@@ -130,12 +130,12 @@ test.describe('Incoming calls as the owner', () => {
 	});
 
 	test('the seeded lines are off, and their numbers say so', async ({ page }) => {
-		await open(page, '/admin/incoming-calls?q=23125001', 'Incoming calls');
+		await open(page, '/admin/incoming-calls?q=23125001', 'Numbers');
 		await expect(numberRow(page, '\\+49 30 23125 001')).toContainText('Line off, calls are refused');
 	});
 
 	test('the department filter is in the address', async ({ page }) => {
-		await open(page, '/admin/incoming-calls', 'Incoming calls');
+		await open(page, '/admin/incoming-calls', 'Numbers');
 		await page.getByRole('combobox', { name: 'Department' }).selectOption({ label: 'Sales' });
 		await expect(page).toHaveURL(/department=\d+/);
 		await expect(numberRow(page, '\\+49 30 23125 100')).toBeVisible();
@@ -148,7 +148,7 @@ test.describe('Incoming calls as the owner', () => {
 	});
 
 	test('adds a range of numbers in one go, and refuses one the wrong way round', async ({ page }) => {
-		await open(page, '/admin/incoming-calls', 'Incoming calls');
+		await open(page, '/admin/incoming-calls', 'Numbers');
 		await page.getByRole('button', { name: 'Add numbers' }).click();
 		const sheet = dialog(page, 'Add numbers');
 		await sheet.getByRole('button', { name: 'A range' }).click();
@@ -177,7 +177,7 @@ test.describe('Incoming calls as the owner', () => {
 	});
 
 	test('imports numbers from a German spreadsheet and leaves out the refused row', async ({ page }) => {
-		await open(page, '/admin/incoming-calls', 'Incoming calls');
+		await open(page, '/admin/incoming-calls', 'Numbers');
 		await page.locator('.page-actions').getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Import CSV…' }).click();
 		const sheet = dialog(page, 'Import numbers');
@@ -321,7 +321,7 @@ test.describe('Incoming calls as the owner', () => {
 			if (p.startsWith('/api/') && p !== '/api/events' && p !== '/api/auth/verify')
 				idle.set(p, (idle.get(p) ?? 0) + 1);
 		});
-		await open(page, '/admin/incoming-calls?q=2312572', 'Incoming calls');
+		await open(page, '/admin/incoming-calls?q=2312572', 'Numbers');
 		await expect(numberRow(page, '\\+49 30 23125 720')).toBeVisible();
 		watching = true;
 		await sitIdle(page, 15_000);
@@ -338,7 +338,7 @@ test.describe('Incoming calls as the owner', () => {
 
 	test('on a phone the list and a number fit the width', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
-		await open(page, '/admin/incoming-calls?q=2312572', 'Incoming calls');
+		await open(page, '/admin/incoming-calls?q=2312572', 'Numbers');
 		await expect(numberRow(page, '\\+49 30 23125 720')).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 		await openNumber(page, made.dids['0'], '+49 30 23125 720');
@@ -358,7 +358,7 @@ test.describe('Incoming calls for a department role', () => {
 		page,
 		baseURL
 	}) => {
-		await open(page, '/admin/incoming-calls', 'Incoming calls');
+		await open(page, '/admin/incoming-calls', 'Numbers');
 		await expect(numberRow(page, '\\+49 30 23125 100')).toBeVisible();
 		await expect(numberRow(page, '\\+49 30 23125 001')).toHaveCount(0);
 		const api = await ownerApi(baseURL!);
@@ -372,7 +372,7 @@ test.describe('Incoming calls without the permission', () => {
 
 	test('a person without number.view is told so', async ({ page }) => {
 		await page.goto(`${UI}/admin/incoming-calls`);
-		await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Incoming calls');
+		await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Numbers');
 		await expect(page.getByRole('link', { name: /\+49 30 23125/ })).toHaveCount(0);
 	});
 });

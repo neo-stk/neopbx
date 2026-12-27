@@ -3,8 +3,9 @@
   list, top bars, phone layout, Help, search, dialogs, toasts) with what
   only NeoPBX knows: the session guard and its idle warning, live events,
   the bell's notifications, the search's settings, actions and records,
-  the "viewing as" bar, the tab title while viewing as someone and the
-  attention count beside Admin Home.
+  the "viewing as" bar, the tab title while viewing as someone, the
+  attention count beside Admin Home and the side list of an entry with more
+  than one tab.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -13,6 +14,7 @@
 	import { onImpersonationChange } from '#lib/api/impersonation.ts';
 	import { changesHomeAttention } from '#lib/home/home.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { host } from '#kit/kit/host.ts';
 	import { appPath } from '#lib/nav.ts';
 	import { REVEAL_EVENT } from '#lib/settings/reveal-event.ts';
 	import { settingEntries } from '#lib/settings/search.ts';
@@ -35,6 +37,8 @@
 	} from './notifications.svelte.ts';
 	import { runAction } from './run-action.ts';
 	import { dismissEnding, guard, staySignedIn, startGuard, stopGuard } from './session-guard.svelte.ts';
+	import SideMenu from './SideMenu.svelte';
+	import { sideEntry, type SideItem } from './side-menu.ts';
 	import ViewingAs from './ViewingAs.svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -60,6 +64,14 @@
 
 	/** The call flow editor fills the window; its own bar leads back */
 	const wholeWindow = $derived(page.route.id === '/(console)/admin/incoming-calls/call-flows/[id]');
+	/** The entry whose tabs stand beside the page; an embedded page stands alone */
+	const side = $derived(embedded ? null : sideEntry(match, appPath(page.url.pathname)));
+	const sideItems = $derived(
+		(side?.entry.tabs ?? []).map((tab): SideItem => {
+			const count = side ? (host().tabBadge?.(side.entry, tab) ?? 0) : 0;
+			return { ...tab, count, countText: count ? host().badgeLabel?.(tab, count) : undefined };
+		})
+	);
 	const inAdminArea = $derived(!embedded && shownArea?.id === 'admin');
 	const onAdminHome = $derived(appPath(page.url.pathname) === '/admin');
 
@@ -111,5 +123,7 @@
 	immersive={wholeWindow}
 >
 	{#snippet banner()}{#if session.impersonation}<ViewingAs />{/if}{/snippet}
-	{@render children()}
+	<SideMenu title={side?.entry.text ?? ''} items={sideItems} current={side?.tab.id ?? ''}>
+		{@render children()}
+	</SideMenu>
 </Frame>

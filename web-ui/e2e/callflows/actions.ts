@@ -11,7 +11,7 @@ import { confirm, dialog, open } from '../people/actions.ts';
 export const SEEDED_FLOWS = 'the seeded call flows';
 
 export async function openFlow(page: Page, name: string): Promise<void> {
-	await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+	await open(page, '/admin/incoming-calls/call-flows', 'Call flows');
 	await page.getByRole('row', { name: new RegExp(name) }).click();
 	await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 	await expect(flow(page)).toBeVisible();
@@ -19,7 +19,7 @@ export async function openFlow(page: Page, name: string): Promise<void> {
 
 /** Adds a flow in the sheet and waits for the editor; start names what it starts from */
 export async function newFlow(page: Page, name: string, number: string, start: RegExp): Promise<void> {
-	await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+	await open(page, '/admin/incoming-calls/call-flows', 'Call flows');
 	await page.getByRole('button', { name: 'Add call flow' }).click();
 	const add = dialog(page, 'Add a call flow');
 	await add.getByRole('textbox', { name: 'Name' }).fill(name);
@@ -90,7 +90,7 @@ export async function more(
 export async function deleteFlow(page: Page, name: string): Promise<void> {
 	await more(page, 'Delete call flow…');
 	await confirm(page, `Delete ${name}?`, 'Delete');
-	await expect(page.getByRole('heading', { level: 1, name: /^(Incoming calls|Call flows)$/ })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Call flows' })).toBeVisible();
 	await expect(page.getByRole('row', { name: new RegExp(name) })).toHaveCount(0);
 }
 

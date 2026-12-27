@@ -10,8 +10,6 @@
   role; a department's class prompt.edit in that department.
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
 	import {
@@ -29,7 +27,7 @@
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { usageText } from '#lib/media/media.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -204,7 +202,7 @@
 {:else}
 	<div class="page page-wide music-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'incoming-calls', t('server.nav.announcements'))}</h1>
+			<h1>{t('server.nav.announcements')}</h1>
 			{#if canEdit}
 				<div class="page-actions">
 					<Button
@@ -216,7 +214,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="incoming-calls" />
 
 		<section class="section" aria-label={t('server.nav.announcements')}>
 			<AnnouncementList {departments} {canEdit} bind:creating={announcing} />

@@ -4,4 +4,4 @@
 	import FaxPage from './FaxPage.svelte';
 </script>
 
-{#if can('fax.view') || can('fax.edit')}<FaxPage area="supervisor" entry="calls" />{:else}<NoAccess />{/if}
+{#if can('fax.view') || can('fax.edit')}<FaxPage />{:else}<NoAccess />{/if}

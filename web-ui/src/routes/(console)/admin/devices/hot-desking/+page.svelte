@@ -7,8 +7,6 @@
   feature.
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
 	import {
@@ -30,7 +28,7 @@
 	import { poll } from '#lib/state/live.ts';
 	import { reloadOnPush } from '#lib/callfeatures/live.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
@@ -212,7 +210,7 @@
 {:else}
 	<div class="page page-wide hotdesk-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'devices', t('server.nav.hot_desking'))}</h1>
+			<h1>{t('server.nav.hot_desking')}</h1>
 			<div class="page-actions">
 				{#if canEdit}
 					<Button class="share-phone" variant="primary" icon={ICONS.add} onclick={() => (sharing = null)}
@@ -226,7 +224,6 @@
 				{/if}
 			</div>
 		</div>
-		<EntryTabs area="admin" entry="devices" />
 		<ReadOnlyHint writes={['device.edit']} />
 
 		<section class="section" aria-labelledby="desks-title">

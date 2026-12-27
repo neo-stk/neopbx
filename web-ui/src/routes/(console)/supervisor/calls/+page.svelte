@@ -22,14 +22,12 @@
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { appPath, link } from '#lib/nav.ts';
 	import { partyText, playable, shownState, stateTone, STATE_KEY } from '#lib/recordings/recordings.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { searchable } from '#lib/speech/speech.ts';
 	import TranscriptPanel from '#lib/speech/TranscriptPanel.svelte';
 	import { HeldPushes } from '#lib/state/held-pushes.svelte.ts';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import {
 		EMPTY_SUPERVISOR_CALLS_VIEW,
 		callDurationSeconds,
@@ -392,7 +390,7 @@
 {:else}
 	<div class="page page-wide calls-page" data-lang={i18n.lang}>
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'supervisor', 'calls', t('server.nav.entry_calls'))}</h1>
+			<h1>{t('server.nav.call_log')}</h1>
 			{#if mode === 'calls'}
 				<div class="page-actions">
 					<button type="button" class="rail-btn" disabled={exporting} onclick={() => void onExportCsv()}>
@@ -414,8 +412,6 @@
 				</div>
 			{/if}
 		</div>
-
-		<EntryTabs area="supervisor" entry="calls" />
 
 		{#if exportMessage}
 			<FormStatus message={exportMessage} tone={exportTone} />

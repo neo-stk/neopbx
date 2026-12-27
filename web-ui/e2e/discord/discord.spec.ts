@@ -113,8 +113,10 @@ test('a call flow connects a call to the channel and goes on when nobody is ther
 });
 
 test.describe('The channels', () => {
-	test('the Discord tab has the Messaging head and tabs, and lists the seeded channel', async ({ page }) => {
-		await open(page, '/admin/messaging/discord', 'Messaging');
+	test('the Discord page stands in the side list of Messaging and lists the seeded channel', async ({
+		page
+	}) => {
+		await open(page, '/admin/messaging/discord', 'Discord');
 		const tabs = page.getByRole('navigation', { name: 'Messaging' });
 		await expect(tabs.getByRole('link', { name: 'Discord' })).toHaveAttribute('aria-current', 'page');
 		await expect(tabs.getByRole('link', { name: 'Team chat' })).toBeVisible();
@@ -127,7 +129,7 @@ test.describe('The channels', () => {
 	});
 
 	test('a channel is added, opened to everyone and deleted', async ({ page }) => {
-		await open(page, '/admin/messaging/discord', 'Messaging');
+		await open(page, '/admin/messaging/discord', 'Discord');
 		await page.getByRole('button', { name: 'Add a channel' }).click();
 		const add = dialog(page, 'Add a Discord channel');
 		await expect(add.getByLabel('Discord server')).toHaveValue(/\/1200000000000000001$/);

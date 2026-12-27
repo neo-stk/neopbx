@@ -62,7 +62,7 @@ async function expectClosedHours(page: Page): Promise<void> {
 
 test.describe('call flows as the owner', () => {
 	test('lists the seeded flows with what calls run, and axe finds nothing', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+		await open(page, '/admin/incoming-calls/call-flows', 'Call flows');
 		await expect(page.getByRole('row', { name: /680.*Order line/ })).toContainText('Version 1');
 		await expect(page.getByRole('row', { name: /680.*Order line/ })).toContainText('Changes not published');
 		await expect(page.getByRole('row', { name: /681.*After hours messages/ })).toContainText('Version 2');

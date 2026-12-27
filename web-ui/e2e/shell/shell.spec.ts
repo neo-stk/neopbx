@@ -69,7 +69,7 @@ test.describe('owner shell, tabs, Settings, search, redirects and themes', () =>
 		await expectNoAxeViolations(page);
 	});
 
-	test('under-title horizontal tabs navigate cleanly and move focus to h1', async ({ page }) => {
+	test('the side list of an entry leads to its pages and moves focus to their h1', async ({ page }) => {
 		await page.goto(`${UI}/admin/people`);
 		const h1 = page.getByRole('heading', { level: 1, name: 'People' });
 		await expect(h1).toBeVisible();
@@ -81,10 +81,31 @@ test.describe('owner shell, tabs, Settings, search, redirects and themes', () =>
 		await tabs.getByRole('link', { name: 'Departments' }).click();
 		await expect(page).toHaveURL(/\/admin\/people\/departments$/);
 		await expect(tabs.getByRole('link', { name: 'Departments' })).toHaveAttribute('aria-current', 'page');
-		await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeFocused();
+		await expect(page.getByRole('heading', { level: 1, name: 'Departments' })).toBeFocused();
+		await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 		await expectNoAxeViolations(page);
 
-		// Incoming calls tabs
+		// A department's own page stands alone
+		await page
+			.getByRole('row', { name: /Support/ })
+			.getByRole('button', { name: 'Support' })
+			.click();
+		await expect(page).toHaveURL(/\/admin\/people\/departments\/[^/]+$/);
+		await expect(tabs).toHaveCount(0);
+
+		// Too narrow for list and table: the same pages in a select, the actions beside it
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto(`${UI}/admin/people/departments`);
+		const picker = page.getByRole('combobox', { name: 'People', exact: true });
+		await expect(picker).toHaveValue('departments');
+		await expect(tabs).toHaveCount(0);
+		await expectNoAxeViolations(page);
+		await picker.selectOption({ label: 'Roles' });
+		await expect(page).toHaveURL(/\/admin\/people\/roles$/);
+		await expect(page.getByRole('heading', { level: 1, name: 'Roles' })).toBeFocused();
+		await page.setViewportSize(DESKTOP);
+
+		// The side list of Incoming calls
 		await page
 			.getByRole('navigation', { name: 'Admin', exact: true })
 			.getByRole('link', { name: 'Incoming calls' })
@@ -488,7 +509,7 @@ test.describe('role edge cases and impersonation banner', () => {
 		await expect(
 			page.getByRole('heading', { level: 1, name: "You don't have access to this page" })
 		).toHaveCount(0);
-		await expect(page.getByRole('heading', { level: 1, name: 'Calls' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Call log' })).toBeVisible();
 	});
 });
 

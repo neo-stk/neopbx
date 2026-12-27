@@ -34,7 +34,7 @@ test.describe('fax as the owner', () => {
 	test('lists the faxes of the boxes in reach with the shared list, and axe finds nothing', async ({
 		page
 	}) => {
-		await open(page, '/supervisor/calls/faxes', /^(Calls|Faxes|Fax)$/);
+		await open(page, '/supervisor/calls/faxes', 'Faxes');
 		await page.getByRole('combobox', { name: 'Box', exact: true }).selectOption({ label: 'Office fax' });
 		await expect(page).toHaveURL(/box=\d+/);
 		// Received and sent in one list, each with its direction or the unread dot
@@ -45,7 +45,7 @@ test.describe('fax as the owner', () => {
 	});
 
 	test('a fax opens beside the list with its PDF, is made unread and read again', async ({ page }) => {
-		await open(page, '/supervisor/calls/faxes', /^(Calls|Faxes|Fax)$/);
+		await open(page, '/supervisor/calls/faxes', 'Faxes');
 		const list = page.locator('.fax-list');
 		await list.getByRole('button', { name: /^(unread|received) \+49 30 23125 991/ }).click();
 		const detail = page.locator('.fax-detail');
@@ -68,7 +68,7 @@ test.describe('fax as the owner', () => {
 	});
 
 	test('a failed fax says why, and it goes again', async ({ page }) => {
-		await open(page, '/supervisor/calls/faxes', /^(Calls|Faxes|Fax)$/);
+		await open(page, '/supervisor/calls/faxes', 'Faxes');
 		const row = page.locator('.fax-list').getByRole('button', { name: /Hotel am See/ });
 		await expect(row).toContainText('Not sent. The line was busy');
 		await row.click();
@@ -79,7 +79,7 @@ test.describe('fax as the owner', () => {
 	});
 
 	test('a fax to another box of the server arrives there with its cover page', async ({ page }) => {
-		await open(page, '/supervisor/calls/faxes', /^(Calls|Faxes|Fax)$/);
+		await open(page, '/supervisor/calls/faxes', 'Faxes');
 		await page.getByRole('button', { name: 'Send a fax' }).click();
 		const sheet = dialog(page, 'New fax');
 		await sheet.getByLabel('From').selectOption({ label: 'Office fax, +49 30 23125 009' });
@@ -122,7 +122,7 @@ test.describe('fax as the owner', () => {
 			});
 			expect(res.status(), await res.text()).toBe(201);
 		}
-		await open(page, '/supervisor/calls/faxes', /^(Calls|Faxes|Fax)$/);
+		await open(page, '/supervisor/calls/faxes', 'Faxes');
 		await page.getByRole('combobox', { name: 'Box', exact: true }).selectOption({ label: 'Invoices' });
 		const list = page.locator('.fax-list');
 		const rows = [1, 2].map((n) =>
@@ -155,7 +155,7 @@ test.describe('fax as the owner', () => {
 		test.use({ allowProblems: /http 415: POST .*\/api\/faxes|status of 415/ });
 
 		test('a file that is no fax is refused with the reason before Send', async ({ page }) => {
-			await open(page, '/supervisor/calls/faxes', /^(Calls|Faxes|Fax)$/);
+			await open(page, '/supervisor/calls/faxes', 'Faxes');
 			await page.getByRole('button', { name: 'Send a fax' }).click();
 			const sheet = dialog(page, 'New fax');
 			await sheet.getByLabel('To').fill('030 23125950');
@@ -169,7 +169,7 @@ test.describe('fax as the owner', () => {
 	});
 
 	test('a box needs only a name and who reads it, and is deleted from its sheet', async ({ page }) => {
-		await open(page, '/supervisor/calls/faxes?tab=boxes', /^(Calls|Faxes|Fax)$/);
+		await open(page, '/supervisor/calls/faxes?tab=boxes', 'Fax boxes');
 		// What delivers into a box: the main number and its internal number
 		const office = page.getByRole('row', { name: /^Office fax/ });
 		await expect(office).toContainText('+49 30 23125 000');
@@ -203,7 +203,7 @@ test.describe('fax as the owner', () => {
 	});
 
 	test('More shows what each empty field uses', async ({ page }) => {
-		await open(page, '/supervisor/calls/faxes?tab=boxes', /^(Calls|Faxes|Fax)$/);
+		await open(page, '/supervisor/calls/faxes?tab=boxes', 'Fax boxes');
 		await page
 			.getByRole('row', { name: /^Office fax/ })
 			.getByRole('button', { name: 'Office fax', exact: true })
@@ -228,7 +228,7 @@ test.describe('fax as the owner', () => {
 	test("department and team boxes come first, people's own boxes behind one row and by search", async ({
 		page
 	}) => {
-		await open(page, '/supervisor/calls/faxes?tab=boxes', /^(Calls|Faxes|Fax)$/);
+		await open(page, '/supervisor/calls/faxes?tab=boxes', 'Fax boxes');
 		const ben = page.getByRole('row', { name: /^Ben Schulz/ });
 		const people = page.getByRole('button', { name: /^People's own boxes, \d+$/ });
 		await expect(page.getByRole('row', { name: /^Office fax/ })).toBeVisible();
@@ -248,7 +248,7 @@ test.describe('fax as the owner', () => {
 	});
 
 	test("a person's own box is marked and says why it cannot be deleted", async ({ page }) => {
-		await open(page, '/supervisor/calls/faxes?tab=boxes', /^(Calls|Faxes|Fax)$/);
+		await open(page, '/supervisor/calls/faxes?tab=boxes', 'Fax boxes');
 		await page.getByRole('searchbox', { name: 'Search boxes' }).fill('Ben Schulz');
 		const row = page.getByRole('row', { name: /^Ben Schulz/ });
 		await expect(row).toContainText('Their own');

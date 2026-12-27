@@ -9,10 +9,8 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, session } from '#lib/state/session.svelte.ts';
+	import { can } from '#lib/state/session.svelte.ts';
 	import Tabs from '#lib/ui/Tabs.svelte';
 	import ContactsTab from './ContactsTab.svelte';
 	import GeneralTab from './GeneralTab.svelte';
@@ -45,9 +43,8 @@
 {:else}
 	<div class="page chat-settings-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'messaging', t('server.nav.team_chat'))}</h1>
+			<h1>{t('server.nav.team_chat')}</h1>
 		</div>
-		<EntryTabs area="admin" entry="messaging" />
 		<Tabs {tabs} value={tab} label={t('server.nav.team_chat')} onchange={choose}>
 			{#snippet children(id)}
 				{#if id === 'general'}<GeneralTab />{:else if id === 'quick-replies'}<QuickRepliesTab

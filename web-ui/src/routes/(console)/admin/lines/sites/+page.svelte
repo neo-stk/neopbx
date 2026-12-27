@@ -8,8 +8,6 @@
   systems (LinksSection, once Bridges at /admin/lines/links).
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
@@ -20,7 +18,7 @@
 	import { link } from '#lib/nav.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { STATE_KEY, STATE_TONE, TRANSPORT_KEY } from '#lib/sites/sites.ts';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -146,7 +144,7 @@
 {:else}
 	<div class="page page-wide sites-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'lines', t('server.nav.sites_links'))}</h1>
+			<h1>{t('server.nav.sites_links')}</h1>
 			{#if canEdit}
 				<div class="page-actions">
 					<Button class="add-site" variant="primary" icon={ICONS.add} onclick={() => (adding = true)}
@@ -155,7 +153,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="lines" />
 
 		<section class="section" aria-labelledby="sites-title">
 			<h2 id="sites-title">{t('server.nav.sites')}</h2>

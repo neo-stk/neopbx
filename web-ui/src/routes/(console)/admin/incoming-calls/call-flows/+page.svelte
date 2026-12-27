@@ -5,8 +5,6 @@
   (?q=). Add call flow (callflow.edit) opens the sheet, then the designer.
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -17,7 +15,7 @@
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Pagination from '#lib/ui/Pagination.svelte';
@@ -131,7 +129,7 @@
 {:else}
 	<div class="page page-wide call-flows-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'incoming-calls', t('server.nav.call_flows'))}</h1>
+			<h1>{t('server.nav.call_flows')}</h1>
 			{#if canCreate}
 				<div class="page-actions">
 					<Button class="add-flow" variant="primary" icon={ICONS.add} onclick={() => (adding = true)}
@@ -140,7 +138,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="incoming-calls" />
 		<ReadOnlyHint writes={['callflow.edit']} />
 
 		<section class="section" aria-labelledby="flows-title">

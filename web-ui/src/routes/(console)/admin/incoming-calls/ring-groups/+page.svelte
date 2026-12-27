@@ -6,8 +6,6 @@
   (?q=&page=).
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -29,7 +27,7 @@
 	import { applyRingGroupCall, ringingIn, type RingingNow } from '#lib/ringgroups/ringing.ts';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -182,9 +180,9 @@
 
 	const columns = $derived<Column<RingGroup>[]>([
 		{ id: 'number', label: t('ring_groups.col_number'), cell: numberCell, class: 'col-nowrap' },
-		{ id: 'name', label: t('ring_groups.col_name'), cell: nameCell, primary: true, minWidth: '12rem' },
+		{ id: 'name', label: t('ring_groups.col_name'), cell: nameCell, primary: true, minWidth: '10rem' },
 		{ id: 'strategy', label: t('ring_groups.col_strategy'), cell: strategyCell, class: 'col-nowrap' },
-		{ id: 'members', label: t('ring_groups.col_members'), cell: membersCell, minWidth: '12rem' },
+		{ id: 'members', label: t('ring_groups.col_members'), cell: membersCell, minWidth: '11rem' },
 		{ id: 'no_answer', label: t('ring_groups.col_no_answer'), cell: noAnswerCell },
 		...(departments.length > 1
 			? [
@@ -242,7 +240,7 @@
 {:else}
 	<div class="page page-wide ring-groups-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'incoming-calls', t('server.nav.ring_groups'))}</h1>
+			<h1>{t('server.nav.ring_groups')}</h1>
 			{#if canEdit}
 				<div class="page-actions">
 					<Button
@@ -254,7 +252,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="incoming-calls" />
 		<ReadOnlyHint writes={['ringgroup.edit']} />
 
 		<section class="section" aria-labelledby="ring-groups-title">

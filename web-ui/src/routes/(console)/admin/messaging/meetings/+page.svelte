@@ -4,4 +4,4 @@
 	import MeetingsPage from '../../../phone/meetings/MeetingsPage.svelte';
 </script>
 
-{#if can('meeting.edit')}<MeetingsPage area="admin" entry="messaging" />{:else}<NoAccess />{/if}
+{#if can('meeting.edit')}<MeetingsPage />{:else}<NoAccess />{/if}

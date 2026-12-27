@@ -1,6 +1,6 @@
 <!--
-  Unified Settings (/admin/settings/*): one heading, vertical eight-section
-  side list on desktop (collapsing to a native select on narrow screens),
+  Unified Settings (every page under /admin/settings): one heading, the eight
+  sections as the side list every entry with sub-pages has (SideMenu.svelte),
   horizontal sub-section tabs when a section hosts more than one existing
   settings page, #<id> scroll/reveal highlighting and unsaved-changes guard.
 -->
@@ -20,6 +20,8 @@
 		visibleSettingsSections
 	} from '#lib/settings/sections.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
+	import SideMenu from '#lib/shell/SideMenu.svelte';
+	import type { SideItem } from '#lib/shell/side-menu.ts';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { canPanel, sectionDenied } from '#lib/state/session.svelte.ts';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
@@ -33,6 +35,15 @@
 	const allowed = $derived(isSettingsPathAllowed(sections, path));
 	const activeSection = $derived(matched.section ?? sections[0] ?? null);
 	const activeItem = $derived(matched.item);
+	const sideItems = $derived(
+		sections.map((sec): SideItem => ({
+			id: sec.id,
+			href: sec.href,
+			text: t(sec.labelKey),
+			attention:
+				sec.id === 'backup' && settingsAlerts.backupFailed ? tf('settings.attention', 'Attention') : undefined
+		}))
+	);
 
 	$effect(() => {
 		if (activeItem) setPageTitle(t(activeItem.labelKey));
@@ -75,53 +86,21 @@
 			void goto(target.pathname + target.search + target.hash).finally(() => (leaving = false));
 		});
 	});
-
-	function pickSection(e: Event) {
-		const href = (e.currentTarget as HTMLSelectElement).value;
-		if (!href) return;
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- link() adds the base
-		void goto(link(href));
-	}
 </script>
 
 <RevealTarget active={allowed} />
 {#if !allowed}
 	<NoAccess />
 {:else}
-	<div class="page settings-page" data-page="settings">
-		<div class="page-head">
-			<h1>{t('server.nav.settings')}</h1>
-		</div>
-
-		<div class="settings-mobile-picker">
-			<select
-				class="settings-select"
-				aria-label={tf('settings.section_picker', t('server.nav.settings'))}
-				value={activeSection?.href ?? ''}
-				onchange={pickSection}
-			>
-				{#each sections as sec (sec.id)}
-					<option value={sec.href}>{t(sec.labelKey)}</option>
-				{/each}
-			</select>
-		</div>
-
-		<div class="settings-grid">
-			<nav class="settings-nav" aria-label={t('server.nav.settings')}>
-				{#each sections as sec (sec.id)}
-					<a
-						class="settings-nav-item"
-						href={link(sec.href)}
-						aria-current={sec.id === activeSection?.id ? 'page' : undefined}
-					>
-						<span>{t(sec.labelKey)}</span>
-						{#if sec.id === 'backup' && settingsAlerts.backupFailed}
-							<span class="settings-nav-dot" aria-label={tf('settings.attention', 'Attention')}></span>
-						{/if}
-					</a>
-				{/each}
-			</nav>
-
+	<div class="settings-page" data-page="settings">
+		<SideMenu
+			heading
+			room={580}
+			title={t('server.nav.settings')}
+			items={sideItems}
+			current={activeSection?.id ?? ''}
+			pickerLabel={tf('settings.section_picker', t('server.nav.settings'))}
+		>
 			<div class="settings-pane">
 				{#if matched.section && matched.item}
 					<h2 class="settings-section-title">{t(matched.section.labelKey)}</h2>
@@ -144,69 +123,13 @@
 					{@render children()}
 				</div>
 			</div>
-		</div>
+		</SideMenu>
 	</div>
 {/if}
 
 <style>
 	.settings-page {
 		max-width: 1200px;
-	}
-	.settings-mobile-picker {
-		display: none;
-	}
-	/* The field frame and chevron come from the kit's base styles */
-	.settings-select {
-		width: 100%;
-		min-height: 44px;
-	}
-	.settings-grid {
-		display: grid;
-		grid-template-columns: 212px minmax(0, 1fr);
-		gap: 44px;
-		align-items: start;
-	}
-	.settings-nav {
-		position: sticky;
-		top: calc(var(--topbar-h) + 16px);
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		margin-inline-start: -12px;
-	}
-	.settings-nav-item {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		min-height: 36px;
-		padding: 0 12px;
-		border-radius: var(--nav-radius);
-		color: var(--nav-ink);
-		font-size: 14px;
-		text-decoration: none;
-		transition:
-			background-color var(--np-motion-fill),
-			color var(--np-motion-fill);
-	}
-	.settings-nav-dot {
-		flex: none;
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		background: var(--np-red);
-	}
-	/* The open section like the open entry of the entry list */
-	.settings-nav-item[aria-current='page'] {
-		background: var(--nav-current-bg);
-		color: var(--nav-current-ink);
-		font-weight: var(--nav-current-weight);
-	}
-	@media (forced-colors: active) {
-		.settings-nav-item[aria-current='page'] {
-			outline: 2px solid Highlight;
-			outline-offset: -2px;
-		}
 	}
 	.settings-pane {
 		display: flex;
@@ -304,27 +227,15 @@
 	}
 
 	@media (hover: hover) {
-		/* Hover darkens the ink only, so it never looks like the open one */
-		.settings-nav-item:not([aria-current='page']):hover,
 		.settings-subtab:not([aria-current='page']):hover {
 			background: var(--nav-hover-bg);
 			color: var(--np-ink);
 		}
 	}
 
-	@media (max-width: 899px) {
-		.settings-mobile-picker {
-			display: block;
-			margin-top: calc(-1 * var(--space-3));
-		}
-		.settings-grid {
-			grid-template-columns: minmax(0, 1fr);
-			gap: 16px;
-		}
-		.settings-nav,
-		.settings-section-title {
-			display: none;
-		}
+	/* The select above the pane says the section already */
+	.settings-page :global(.is-narrow .settings-section-title) {
+		display: none;
 	}
 	@media (max-width: 767px) {
 		.settings-subtab {

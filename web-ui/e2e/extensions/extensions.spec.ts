@@ -82,7 +82,7 @@ test('adds an extension with the next free number, a DID and its caller ID, then
 
 	await page.getByRole('button', { name: 'Delete…' }).click();
 	await confirm(page, 'Delete this extension?', 'Delete extension');
-	await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Rooms and doors' })).toBeVisible();
 	await expect(toast(page, 'Extension 260 deleted.')).toBeVisible();
 });
 

@@ -26,9 +26,7 @@
 	import { formatBytes, formatClock } from '#lib/i18n/format.ts';
 	import { pluralKey, t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { appPath, link } from '#lib/nav.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
 	import SelectionBar from '#lib/shell/SelectionBar.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { ZIP_MAX_BYTES, deleteAll } from '#lib/recordings/bulk.ts';
 	import CutText from '#lib/recordings/CutText.svelte';
 	import { askAndDelete } from '#lib/recordings/delete.ts';
@@ -50,7 +48,7 @@
 		viewSearch,
 		type ListView
 	} from '#lib/recordings/recordings.ts';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
@@ -68,8 +66,6 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import RecordingSheet from './RecordingSheet.svelte';
-
-	let { area, entry }: { area?: string; entry?: string } = $props();
 
 	const PAGE_SIZE = 50;
 
@@ -312,13 +308,8 @@
 
 <div class="page page-wide recordings-page">
 	<div class="page-head">
-		<h1>
-			{area && entry
-				? entryTitle(session.nav, area, entry, t('server.nav.recordings'))
-				: t('server.nav.recordings')}
-		</h1>
+		<h1>{t('server.nav.recordings')}</h1>
 	</div>
-	{#if area && entry}<EntryTabs {area} {entry} />{/if}
 
 	<section class="section" aria-labelledby="recordings-title">
 		<h2 id="recordings-title" class="sr-only">{t('server.nav.recordings')}</h2>

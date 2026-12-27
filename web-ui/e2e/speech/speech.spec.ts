@@ -23,7 +23,7 @@ test.describe('Transcripts', () => {
 	test('redirects /supervisor/calls/transcripts, finds a voicemail by what the caller said and shows its transcript and summary; axe finds nothing', async ({
 		page
 	}) => {
-		await open(page, '/supervisor/calls/transcripts', 'Calls');
+		await open(page, '/supervisor/calls/transcripts', 'Call log');
 		await expect(page).toHaveURL(/\/supervisor\/calls\?transcript=1$/);
 		await expect(page.getByText('Enter at least 2 characters to search.')).toBeVisible();
 		await page.getByRole('searchbox', { name: 'Search transcripts' }).fill('VPN');
@@ -48,7 +48,7 @@ test.describe('Transcripts', () => {
 	test('keeps to recordings when asked, names the speaker of each channel, and links to Call detail', async ({
 		page
 	}) => {
-		await open(page, '/supervisor/calls/transcripts?q=printer&source=recording', 'Calls');
+		await open(page, '/supervisor/calls/transcripts?q=printer&source=recording', 'Call log');
 		await expect(page).toHaveURL(/transcript=1/);
 		await expect(page).toHaveURL(/source=recording/);
 		await expect(page.getByText('1 transcript', { exact: true })).toBeVisible();
@@ -68,7 +68,7 @@ test.describe('Transcripts', () => {
 	test('the Call detail shows its clickable transcript under the player and highlights the jumped line', async ({
 		page
 	}) => {
-		await open(page, '/supervisor/calls/recordings', 'Calls');
+		await open(page, '/supervisor/calls/recordings', 'Call log');
 		await page.locator('.list-rows a.list-row', { hasText: 'Caller from Berlin' }).click();
 		await expect(page).toHaveURL(/\/supervisor\/calls\/seed0101$/);
 		await expect(page.getByRole('heading', { name: 'Transcript' })).toBeVisible();

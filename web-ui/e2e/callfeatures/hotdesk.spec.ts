@@ -21,7 +21,7 @@ test.describe.configure({ mode: 'serial' });
 test('lists the shared phones, who is logged in and the dial code, and axe finds nothing', async ({
 	page
 }) => {
-	await open(page, '/admin/devices/hot-desking', /^(Devices|Hot desking)$/);
+	await open(page, '/admin/devices/hot-desking', 'Hot desking');
 	await expect(page.locator('main tbody tr:not(.spacer)')).toHaveCount(2);
 	const window = page.getByRole('row', { name: /Desk by the window/ });
 	await expect(window).toContainText('Mira Novak (300)');
@@ -37,7 +37,7 @@ test.describe('the dial code', () => {
 	test.use({ allowProblems: /http 403: PATCH .*\/api\/hotdesk\/settings$|status of 403/ });
 
 	test('changes after the password again and goes back', async ({ page }) => {
-		await open(page, '/admin/devices/hot-desking', /^(Devices|Hot desking)$/);
+		await open(page, '/admin/devices/hot-desking', 'Hot desking');
 		const region = page.getByRole('region', { name: 'Logging in by phone' });
 		await page.getByRole('button', { name: 'Change dial code…' }).click();
 		const d = dialog(page, 'Logging in by phone');
@@ -59,7 +59,7 @@ test.describe('the dial code', () => {
 });
 
 test('logs Jonas in at the free desk and out again', async ({ page }) => {
-	await open(page, '/admin/devices/hot-desking', /^(Devices|Hot desking)$/);
+	await open(page, '/admin/devices/hot-desking', 'Hot desking');
 	await rowMenu(page, 'Actions for Desk by the door', 'Log someone in…');
 	const d = dialog(page, 'Log someone in at Desk by the door');
 	await pick(d.getByRole('combobox', { name: /^Extension/ }), /^201 /);
@@ -78,7 +78,7 @@ test('logs Jonas in at the free desk and out again', async ({ page }) => {
 });
 
 test('shows a login made elsewhere at once, because the server pushes it', async ({ page, baseURL }) => {
-	await open(page, '/admin/devices/hot-desking', /^(Devices|Hot desking)$/);
+	await open(page, '/admin/devices/hot-desking', 'Hot desking');
 	const door = page.getByRole('row', { name: /Desk by the door/ });
 	await expect(door).toContainText('Nobody');
 	const desks = await read<{ items: { device_id: string; name: string }[] }>(
@@ -98,7 +98,7 @@ test('shows a login made elsewhere at once, because the server pushes it', async
 });
 
 test('changes the logout time of a desk', async ({ page }) => {
-	await open(page, '/admin/devices/hot-desking', /^(Devices|Hot desking)$/);
+	await open(page, '/admin/devices/hot-desking', 'Hot desking');
 	await rowMenu(page, 'Actions for Desk by the door', 'Settings…');
 	const d = dialog(page, 'Settings of Desk by the door');
 	await d.getByLabel(/^Logs out at/).fill('19:30');
@@ -120,7 +120,7 @@ test('changes the logout time of a desk', async ({ page }) => {
 });
 
 test('says what a desk calls while nobody is logged in', async ({ page }) => {
-	await open(page, '/admin/devices/hot-desking', /^(Devices|Hot desking)$/);
+	await open(page, '/admin/devices/hot-desking', 'Hot desking');
 	const d = dialog(page, 'Settings of Desk by the door');
 	const rule = d.getByRole('combobox', { name: 'While nobody is logged in' });
 	for (const [name, value] of [
@@ -140,7 +140,7 @@ test('shares a new desk phone and stops sharing it', async ({ page, baseURL, alo
 	await alone('desk phones');
 	const id = await makeDeskPhone(baseURL!, '290', 'E2E spare desk');
 	try {
-		await open(page, '/admin/devices/hot-desking', /^(Devices|Hot desking)$/);
+		await open(page, '/admin/devices/hot-desking', 'Hot desking');
 		await page.getByRole('button', { name: 'Share a phone' }).click();
 		const d = dialog(page, 'Share a desk phone');
 		await pick(d.getByRole('combobox', { name: /^Phone/ }), /E2E spare desk/);
@@ -160,7 +160,7 @@ test('shares a new desk phone and stops sharing it', async ({ page, baseURL, alo
 });
 
 test('a simple PIN is refused before it is sent', async ({ page }) => {
-	await open(page, '/admin/devices/hot-desking', /^(Devices|Hot desking)$/);
+	await open(page, '/admin/devices/hot-desking', 'Hot desking');
 	let sent = false;
 	page.on('request', (r) => {
 		if (r.method() === 'PATCH' && r.url().endsWith('/hotdesk')) sent = true;

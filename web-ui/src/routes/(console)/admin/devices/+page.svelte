@@ -16,8 +16,6 @@
   server's provisioning settings.
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -237,7 +235,7 @@
 {:else}
 	<div class="page page-wide phones-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'devices', t('server.nav.desk_phones'))}</h1>
+			<h1>{t('server.nav.desk_phones')}</h1>
 			{#if canEdit && view.tab === 'phones'}
 				<div class="page-actions">
 					<Button class="add-phone" variant="primary" icon={ICONS.add} onclick={() => (adding = true)}
@@ -246,7 +244,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="devices" />
 		<ReadOnlyHint writes={['device.edit']} />
 
 		<Tabs

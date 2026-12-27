@@ -10,8 +10,6 @@
   departments may use. A row opens the line's page.
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
@@ -30,7 +28,7 @@
 	import { link } from '#lib/nav.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import { GENERIC, templateName } from '#lib/trunks/trunks.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
@@ -147,7 +145,7 @@
 {:else}
 	<div class="page page-wide lines-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'lines', t('server.nav.providers'))}</h1>
+			<h1>{t('server.nav.providers')}</h1>
 			{#if canEdit}
 				<div class="page-actions">
 					<Button class="add-provider" variant="primary" icon={ICONS.add} onclick={() => (adding = true)}
@@ -156,7 +154,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="lines" />
 		<ReadOnlyHint writes={['trunk.edit']} />
 
 		<section class="section providers" aria-labelledby="providers-title">

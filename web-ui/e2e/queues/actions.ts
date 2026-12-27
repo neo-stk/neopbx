@@ -8,7 +8,7 @@ import { UI } from '../roles.ts';
 
 export async function openQueues(page: Page): Promise<void> {
 	await page.goto(`${UI}/admin/incoming-calls/queues`);
-	await expect(page.getByRole('heading', { level: 1, name: /^(Incoming calls|Queues)$/ })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Queues' })).toBeVisible();
 }
 
 export async function openMyQueues(page: Page): Promise<void> {

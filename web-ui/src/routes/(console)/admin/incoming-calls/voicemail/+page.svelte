@@ -9,8 +9,6 @@
   Search, filter, page and tab are in the address.
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -24,7 +22,7 @@
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { withStepUp } from '#lib/people/step-up.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -233,7 +231,7 @@
 {:else}
 	<div class="page page-wide boxes-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'incoming-calls', t('server.nav.shared_voicemail'))}</h1>
+			<h1>{t('server.nav.shared_voicemail')}</h1>
 			{#if canEdit && tab === 'boxes'}
 				<div class="page-actions">
 					<Button class="add-shared-box" variant="primary" icon={ICONS.add} onclick={startAdding}
@@ -251,7 +249,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="incoming-calls" />
 		<ReadOnlyHint writes={['voicemail.edit']} />
 
 		{#if canSettings}

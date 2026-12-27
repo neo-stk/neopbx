@@ -27,7 +27,7 @@ test.describe('Remote sites', () => {
 	});
 
 	test('lists the seeded sites with their gateway and devices; axe finds nothing', async ({ page }) => {
-		await open(page, '/admin/lines/sites', /^(Lines|Sites and links)$/);
+		await open(page, '/admin/lines/sites', 'Sites and links');
 		await expect(page.getByRole('table', { name: 'Sites' }).locator('tbody tr:not(.spacer)')).toHaveCount(2);
 		const potsdam = page
 			.getByRole('table', { name: 'Sites' })
@@ -46,7 +46,7 @@ test.describe('Remote sites', () => {
 	test('a site shows its gateway, devices, the phones seen and those found by plug and play', async ({
 		page
 	}) => {
-		await open(page, '/admin/lines/sites', /^(Lines|Sites and links)$/);
+		await open(page, '/admin/lines/sites', 'Sites and links');
 		await page.getByRole('link', { name: 'Potsdam warehouse' }).click();
 		await expect(page.getByRole('heading', { level: 1, name: 'Potsdam warehouse' })).toBeVisible();
 		await expect(page.getByText('warehouse-pi, 0.0.70, arm64')).toBeVisible();
@@ -65,7 +65,7 @@ test.describe('Remote sites', () => {
 	});
 
 	test('adds a site after a wrong port is named at its field', async ({ page }) => {
-		await open(page, '/admin/lines/sites', /^(Lines|Sites and links)$/);
+		await open(page, '/admin/lines/sites', 'Sites and links');
 		await page.getByRole('button', { name: 'Add site' }).click();
 		const s = dialog(page, 'Add site');
 		await s.getByRole('textbox', { name: /^Name/ }).fill('Cottbus office');
@@ -86,7 +86,7 @@ test.describe('Remote sites', () => {
 	});
 
 	test('a pairing code comes with the line that installs and pairs the gateway', async ({ page }) => {
-		await open(page, '/admin/lines/sites', /^(Lines|Sites and links)$/);
+		await open(page, '/admin/lines/sites', 'Sites and links');
 		await page.getByRole('link', { name: 'Cottbus office' }).click();
 		const sent = nextRequest(page, 'POST', /^\/api\/sites\/\d+\/code$/);
 		await page.getByRole('button', { name: 'Pair a gateway' }).click();
@@ -103,7 +103,7 @@ test.describe('Remote sites', () => {
 	});
 
 	test("a change of the gateway's settings is saved", async ({ page }) => {
-		await open(page, '/admin/lines/sites', /^(Lines|Sites and links)$/);
+		await open(page, '/admin/lines/sites', 'Sites and links');
 		await page.getByRole('link', { name: 'Cottbus office' }).click();
 		await page.getByRole('button', { name: 'Edit site' }).click();
 		const s = dialog(page, 'Edit site');
@@ -117,7 +117,7 @@ test.describe('Remote sites', () => {
 	});
 
 	test('chooses the devices of the site', async ({ page }) => {
-		await open(page, '/admin/lines/sites', /^(Lines|Sites and links)$/);
+		await open(page, '/admin/lines/sites', 'Sites and links');
 		await page.getByRole('link', { name: 'Cottbus office' }).click();
 		await expect(page.getByText('No devices yet. Choose the desk phones of this office.')).toBeVisible();
 		await page.getByRole('button', { name: 'Choose devices' }).click();
@@ -139,7 +139,7 @@ test.describe('Remote sites', () => {
 	test.describe('a device of another site', () => {
 		test.use({ allowProblems: /http 409: PUT .*\/api\/sites\/\d+\/devices$|status of 409/ });
 		test('is refused with the reason in the sheet', async ({ page }) => {
-			await open(page, '/admin/lines/sites', /^(Lines|Sites and links)$/);
+			await open(page, '/admin/lines/sites', 'Sites and links');
 			await page.getByRole('link', { name: 'Cottbus office' }).click();
 			await page.getByRole('button', { name: 'Choose devices' }).click();
 			const s = dialog(page, 'Devices of the site');
@@ -152,12 +152,12 @@ test.describe('Remote sites', () => {
 	});
 
 	test('deletes the site it made', async ({ page }) => {
-		await open(page, '/admin/lines/sites', /^(Lines|Sites and links)$/);
+		await open(page, '/admin/lines/sites', 'Sites and links');
 		await page.getByRole('link', { name: 'Cottbus office' }).click();
 		await page.getByRole('button', { name: 'Delete site…' }).click();
 		await confirm(page, 'Delete site', 'Delete site');
 		await expectToast(page, 'Cottbus office is deleted.');
-		await expect(page.getByRole('heading', { level: 1, name: /^(Lines|Sites and links)$/ })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Sites and links' })).toBeVisible();
 		await expect(page.getByRole('table', { name: 'Sites' }).locator('tbody tr:not(.spacer)')).toHaveCount(2);
 	});
 });
@@ -165,7 +165,7 @@ test.describe('Remote sites', () => {
 test.describe('as a manager', () => {
 	test.use({ role: 'manager' });
 	test('sees the sites but cannot add or change one', async ({ page }) => {
-		await open(page, '/admin/lines/sites', /^(Lines|Sites and links)$/);
+		await open(page, '/admin/lines/sites', 'Sites and links');
 		await expect(
 			page.getByRole('table', { name: 'Sites' }).getByRole('row', { name: /Potsdam warehouse/ })
 		).toBeVisible();

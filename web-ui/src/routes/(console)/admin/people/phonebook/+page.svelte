@@ -23,11 +23,9 @@
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
 	import SelectionBar from '#lib/shell/SelectionBar.svelte';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
@@ -170,8 +168,8 @@
 	}
 
 	const columns = $derived<Column<PhonebookEntry>[]>([
-		{ id: 'name', label: t('extensions.name'), cell: nameCell, primary: true, minWidth: '11rem' },
-		{ id: 'numbers', label: t('caller.search.numbers'), cell: numbersCell, minWidth: '15rem' },
+		{ id: 'name', label: t('extensions.name'), cell: nameCell, primary: true, minWidth: '10rem' },
+		{ id: 'numbers', label: t('caller.search.numbers'), cell: numbersCell, minWidth: '11.5rem' },
 		{ id: 'company', label: t('webcaller.contacts.company'), cell: companyCell },
 		{ id: 'email', label: t('webcaller.contacts.email'), cell: emailCell },
 		...(departments.length > 1
@@ -201,7 +199,7 @@
 {:else}
 	<div class="page page-wide phonebook-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'people', t('server.nav.phonebook'))}</h1>
+			<h1>{t('server.nav.phonebook')}</h1>
 			<div class="page-actions">
 				<Button
 					class="add-contact"
@@ -240,7 +238,6 @@
 				</MenuButton>
 			</div>
 		</div>
-		<EntryTabs area="admin" entry="people" />
 
 		<section class="section" aria-labelledby="phonebook-title">
 			<h2 id="phonebook-title" class="sr-only">{t('server.nav.phonebook')}</h2>

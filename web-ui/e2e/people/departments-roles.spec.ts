@@ -20,14 +20,14 @@ test.skip(process.env.NEOPBX_FIXTURES !== '1', 'the sample data is the fixture s
 
 test.describe('Departments', () => {
 	test('lists the departments with their range and members, and axe finds nothing', async ({ page }) => {
-		await open(page, '/admin/people/departments', 'People');
+		await open(page, '/admin/people/departments', 'Departments');
 		await expect(page.getByRole('row', { name: /Support/ })).toContainText('300 to 399');
 		await expect(page.getByText('One company: departments share the directory.')).toBeVisible();
 		await expectNoAxeViolations(page);
 	});
 
 	test('a range with one end is refused before it is sent; a whole one is sent', async ({ page }) => {
-		await open(page, '/admin/people/departments', 'People');
+		await open(page, '/admin/people/departments', 'Departments');
 		await addDepartment(page, { name: 'Lager', rangeStart: '500' });
 		const sheet = dialog(page, 'Add department');
 		await expect(sheet.getByText('Enter both ends of the range, or neither.')).toBeVisible();
@@ -69,7 +69,7 @@ test.describe('Departments', () => {
 
 test.describe('Roles', () => {
 	test('lists built-in and custom roles, and axe finds nothing', async ({ page }) => {
-		await open(page, '/admin/people/roles', 'People');
+		await open(page, '/admin/people/roles', 'Roles');
 		await expect(page.getByRole('row', { name: /Night shift/ })).toContainText('Custom');
 		await expect(page.getByRole('row', { name: /^Owner/ })).toContainText('System role');
 		await expectNoAxeViolations(page);
@@ -114,7 +114,7 @@ test.describe('Roles', () => {
 	});
 
 	test('a new role from a base role takes its permissions and opens its page', async ({ page }) => {
-		await open(page, '/admin/people/roles', 'People');
+		await open(page, '/admin/people/roles', 'Roles');
 		await page.getByRole('button', { name: 'New role' }).click();
 		const d = dialog(page, 'New role');
 		await d.getByLabel(/^Name/).fill('Night shift lead');

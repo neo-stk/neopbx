@@ -14,7 +14,7 @@ export async function openExtensions(page: Page, search = ''): Promise<void> {
 	const params = new URLSearchParams(search.replace(/^\?/, ''));
 	if (!params.has('link')) params.set('link', 'all');
 	await page.goto(`${UI}/admin/devices/rooms?${params}`);
-	await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Rooms and doors' })).toBeVisible();
 }
 
 /** The page's More menu */

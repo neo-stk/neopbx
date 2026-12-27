@@ -15,9 +15,6 @@
 	import { formatClock } from '#lib/i18n/format.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { appPath, link } from '#lib/nav.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
-	import { session } from '#lib/state/session.svelte.ts';
 	import TranscriptPanel from '#lib/speech/TranscriptPanel.svelte';
 	import { searchable, searchViewFromParams, searchViewSearch, type SearchView } from '#lib/speech/speech.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -31,8 +28,6 @@
 	import Time from '#lib/ui/Time.svelte';
 	import Toolbar from '#lib/ui/Toolbar.svelte';
 	import type { Column } from '#lib/ui/table.ts';
-
-	let { area, entry }: { area?: string; entry?: string } = $props();
 
 	const PAGE_SIZE = 50;
 
@@ -135,13 +130,8 @@
 
 <div class="page page-wide transcripts-page">
 	<div class="page-head">
-		<h1>
-			{area && entry
-				? entryTitle(session.nav, area, entry, t('server.nav.transcripts'))
-				: t('server.nav.transcripts')}
-		</h1>
+		<h1>{t('server.nav.transcripts')}</h1>
 	</div>
-	{#if area && entry}<EntryTabs {area} {entry} />{/if}
 
 	<section class="section" aria-labelledby="transcripts-title">
 		<h2 id="transcripts-title" class="sr-only">{t('speech.search_results')}</h2>
