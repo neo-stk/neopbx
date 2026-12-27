@@ -111,6 +111,7 @@ class TelecomCoordinator(
     private var eventSink: ((TelecomEvent) -> Unit)? = null
     private var activeSinkId: UUID? = null
     private val callStateListeners = LinkedHashMap<UUID, (String, ManagedCall?) -> Unit>()
+    private var callBegins: (() -> Unit)? = null
     private var fcmToken: String? = null
     private var audioFocusHeld: Boolean = false
 
@@ -181,6 +182,15 @@ class TelecomCoordinator(
         return id
     }
 
+    /** [listener] hears of every call the moment it begins, ringing or dialled, before anything else does. */
+    fun onCallBegins(listener: () -> Unit) {
+        synchronized(lock) { callBegins = listener }
+    }
+
+    private fun callBegan() {
+        synchronized(lock) { callBegins }?.invoke()
+    }
+
     fun removeCallStateListener(id: UUID) {
         synchronized(lock) {
             callStateListeners.remove(id)
@@ -249,6 +259,7 @@ class TelecomCoordinator(
             )
             calls[request.callId] = call
         }
+        callBegan()
         locksPort.acquire()
         notificationPort.ensureChannels(currentConfig())
         val handed = telecomPort.addNewIncomingCall(
@@ -289,6 +300,7 @@ class TelecomCoordinator(
             )
             calls[request.callId] = call
         }
+        callBegan()
 
         for (heldId in callsToHold) {
             telecomPort.markConnectionHeld(heldId, true)
@@ -573,6 +585,7 @@ class TelecomCoordinator(
             }
         }
         if (isNew) {
+            callBegan()
             locksPort.acquire()
             scheduleUnconnectedTimeout(callId)
             emit(TelecomEvent.OutgoingCallStarted(callId, handle, hasVideo))

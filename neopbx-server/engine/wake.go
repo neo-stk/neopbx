@@ -45,9 +45,10 @@ func (c *Call) KeptAsleep(extensionID string) bool {
 }
 
 // OfferSilentWake offers a wake to a device that rings over SIP but has not
-// been heard from lately, so a frozen phone app still gets the call (#868).
+// been heard from lately, so a frozen phone app still gets the call (#868), and
+// to one whose app is not back from the server's restart (kept.go).
 func (c *Call) OfferSilentWake(device Device) bool {
-	return c.e.cfg.Silent != nil && c.e.cfg.Silent(device.ID) && c.OfferWake(device)
+	return (c.waitsForApp(device.ID) || c.e.cfg.Silent != nil && c.e.cfg.Silent(device.ID)) && c.OfferWake(device)
 }
 
 // DeclineWake ends wakes for extensionID after one of its devices declined the

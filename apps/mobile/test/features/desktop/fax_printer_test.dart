@@ -34,6 +34,7 @@ import 'package:neopbx/features/desktop/fax_printer/printout_queue.dart';
 import 'package:neopbx/features/desktop/policy.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/tray/tray_providers.dart';
+import 'package:neopbx/features/desktop/window/start_in_tray.dart';
 import 'package:neopbx/features/fax/fax_models.dart';
 import 'package:neopbx/features/fax/fax_providers.dart';
 import 'package:neopbx/features/fax/fax_repository.dart';
@@ -41,6 +42,7 @@ import 'package:neopbx/features/fax/fax_sender.dart';
 import 'package:neopbx/features/settings/app_lock_guard.dart';
 import 'package:neopbx/features/settings/settings_providers.dart';
 import 'package:neopbx/features/settings/settings_screen.dart';
+import 'package:neopbx/l10n/gen/app_localizations_en.dart';
 
 import '../../support/harness.dart';
 import '../../support/settings.dart';
@@ -458,6 +460,62 @@ void main() {
     expect(starts, greaterThan(before), reason: 'the check tried again');
     expect(window.events, ['show', 'hide']);
   }, variant: linux);
+
+  for (final passed in [false, true]) {
+    testWidgets(
+      'started in the tray, the window says that the printer fails once a person opens it (#3226), passed by then: $passed',
+      (tester) async {
+        final failing = _Printer()..result = 'failed';
+        final started = Completer<PrinterLink?>();
+        final container = await _desktop(
+          tester,
+          failing,
+          FakeFaxRepository(),
+          start: ({required wanted}) => started.future,
+          extra: [desktopLinksProvider.overrideWithValue(_WakeLinks(const Stream.empty(), hidden: true))],
+        );
+        final window = container.read(desktopWindowProvider) as FixedDesktopWindow;
+        final l10n = AppLocalizationsEn();
+        Future<void> shown(bool on) async {
+          window.shown = on;
+          for (final state
+              in on
+                  ? [AppLifecycleState.inactive, AppLifecycleState.resumed]
+                  : [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
+            tester.binding.handleAppLifecycleStateChanged(state);
+          }
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+
+        // The app asks at its start how it was started (startDesktopIntegration)
+        container.listen(unopenedInTrayProvider, (_, _) {});
+        await _settle(tester);
+        started.complete(failing);
+        // It shows for a moment until the tray takes it
+        await tester.pump(const Duration(seconds: 1));
+        await shown(false);
+        expect(window.events, isEmpty);
+
+        // A call rings in the small window, and nobody takes it
+        container.read(stripProvider.notifier).setPopup(true);
+        await shown(true);
+        container.read(stripProvider.notifier).setPopup(false);
+        await shown(false);
+        expect(find.text(l10n.desktopFaxUnavailable), findsNothing);
+
+        if (passed) {
+          failing.result = 'ready';
+          container.read(faxPrinterProvider.notifier).refresh();
+          await tester.pump(const Duration(seconds: 1));
+          expect(container.read(faxPrinterProvider).status.state, 'ready');
+        }
+        await shown(true);
+        expect(find.text(l10n.desktopFaxUnavailable), passed ? findsNothing : findsOneWidget);
+      },
+      variant: linux,
+    );
+  }
 
   testWidgets('the periodic access check keeps the fax window open and later prints shown while the system is away', (
     tester,
@@ -1692,6 +1750,103 @@ void main() {
     expect(await quit, AppExitResponse.exit);
     expect(printer.removed, isEmpty);
     expect(printer.stopped, isTrue);
+  }, variant: linux);
+
+  // #3228: a call that comes while an update is handed over leaves the app its printer
+  testWidgets('an install that is cancelled keeps the printer at sign-in, one that starts lets it go', (tester) async {
+    final printer = _Printer()..background = true;
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    final controller = container.read(faxPrinterProvider.notifier);
+    expect(await controller.confirmQuit((_) async => false, stop: false), isTrue, reason: 'nothing to ask');
+    await controller.cancelQuit();
+    expect(printer.stopped, isFalse);
+    printer.printPage('invoice');
+    await _settle(tester);
+    expect(container.read(faxPrinterProvider).count, 1);
+
+    expect(await controller.confirmQuit((_) async => false, stop: false), isTrue);
+    await controller.finishQuit();
+    expect(printer.stopped, isTrue);
+  }, variant: linux);
+
+  // #3228, P155 (2): the last step fails, or a call begins, after the program was stopped for the update
+  for (final background in [true, false]) {
+    testWidgets('an install that fails at the last step brings the printer back (at sign-in: $background)', (
+      tester,
+    ) async {
+      final printer = _Printer()
+        ..background = background
+        ..pending = 0;
+      var starts = 0;
+      final container = await _desktop(
+        tester,
+        printer,
+        FakeFaxRepository(),
+        start: ({required wanted}) async {
+          starts++;
+          return printer;
+        },
+      );
+      await _settle(tester);
+      expect(starts, 1);
+      final controller = container.read(faxPrinterProvider.notifier);
+      for (var round = 2; round <= 3; round++) {
+        printer.applied.clear();
+        expect(await controller.confirmQuit((_) async => false, stop: false), isTrue);
+        await controller.finishQuit();
+        expect(printer.stopped, isTrue);
+        container.invalidate(printerAccessProvider);
+        await _settle(tester);
+        expect(starts, round - 1, reason: 'it stays stopped while the app ends');
+        await controller.cancelQuit();
+        await _settle(tester);
+        expect(starts, round);
+        expect(printer.applied.last.want, isTrue);
+        expect(printer.stopped, isFalse);
+        expect(container.read(faxPrinterProvider).status.state, 'ready');
+      }
+      printer.printPage('invoice');
+      await _settle(tester);
+      expect(container.read(faxPrinterProvider).count, 1, reason: 'it takes printouts again');
+    }, variant: linux);
+  }
+
+  testWidgets('an install that fails at the last step goes on fetching what a kept printer still holds', (
+    tester,
+  ) async {
+    final printer = _Printer()
+      ..background = true
+      ..pending = 1;
+    var starts = 0;
+    final container = await _desktop(
+      tester,
+      printer,
+      FakeFaxRepository(),
+      start: ({required wanted}) async {
+        starts++;
+        return printer;
+      },
+    );
+    await _settle(tester);
+    // Signed out while a printout is still being made: it is fetched before the program goes
+    await container.read(phoneSystemsProvider.notifier).markSignedOut('fernhill');
+    await _settle(tester);
+    expect(container.read(faxPrinterProvider).status.state, 'kept');
+    expect(printer.stopped, isFalse, reason: 'something is still in it');
+    final controller = container.read(faxPrinterProvider.notifier);
+    expect(await controller.confirmQuit((_) async => false, stop: false), isTrue);
+    await controller.finishQuit();
+    expect(printer.stopped, isTrue);
+    await controller.cancelQuit();
+    await _settle(tester);
+    expect(starts, 2);
+    expect(printer.stopped, isFalse);
+    expect(printer.applied.last, (want: false, admin: false, keep: true));
+    printer.pending = 0;
+    printer.changes.add(const PrinterEvent('printouts'));
+    await _settle(tester);
+    expect(printer.stopped, isTrue, reason: 'fetched to the end, then let go');
+    expect(container.read(faxPrinterProvider).status.state, 'kept');
   }, variant: linux);
 
   testWidgets('signing out of every system takes the start at sign-in away with the printer', (tester) async {
@@ -3412,16 +3567,17 @@ class _Locked extends AppLockGuard {
 }
 
 class _WakeLinks implements DesktopLinks {
-  _WakeLinks(this.links);
+  _WakeLinks(this.links, {this.hidden = false});
 
   @override
   final Stream<String> links;
+  final bool hidden;
 
   @override
   Future<List<String>> takeInitialLinks() async => const [];
 
   @override
-  Future<bool> startedHidden() async => false;
+  Future<bool> startedHidden() async => hidden;
 
   @override
   Future<String?> startServer() async => null;

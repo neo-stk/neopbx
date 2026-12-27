@@ -115,6 +115,7 @@
       "departments": [],
       "emergency_location": false,
       "enabled": false,
+      "foreign_numbers": false,
       "has_password": false,
       "id": "{trunk}",
       "inbound": true,

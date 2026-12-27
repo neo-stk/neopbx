@@ -127,7 +127,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.onDestroy()
     }
 
-    private class ProcessChannels(appContext: Context) {
+    private class ProcessChannels(private val appContext: Context) {
         val permissions = Permissions(appContext)
         val appSecurity = AppSecurity()
         val chatPlatform = ChatPlatform(appContext)
@@ -151,6 +151,7 @@ class MainActivity : FlutterFragmentActivity() {
             installKey.attach(messenger)
             phonePlatform.attach(messenger)
             managedAuthorities.attach(messenger)
+            DirectBuild.attach(appContext, messenger)
         }
 
         fun bindActivity(activity: MainActivity) {

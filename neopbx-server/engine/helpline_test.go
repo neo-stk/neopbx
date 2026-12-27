@@ -409,6 +409,60 @@ func TestAHelpLineOfASitesCountryGoesOutInThatCountry(t *testing.T) {
 	})
 }
 
+// In multi-company mode a help line dialled at a hot desk of another company's
+// site stays on the lines of the caller's own company (#2526): over its line
+// in that country, else there is no route. An emergency call from there takes
+// the site's line as before.
+func TestAHelpLineAtAnotherCompanysSiteStaysOnTheOwnLines(t *testing.T) {
+	r := func(own bool) *Routing {
+		plan, err := numbering.Get("DE")
+		if err != nil {
+			t.Fatal(err)
+		}
+		line := func(id, number, department string) Trunk {
+			return Trunk{ID: id, Name: id, Enabled: true, Outbound: true, MainNumber: number, Departments: map[string]int{department: 0},
+				CallerIDFormat: numbering.FormatNational, DialFormat: numbering.FormatNational}
+		}
+		r := &Routing{Plan: plan, AreaCode: "30", MultiCompany: true, DepartmentCountry: map[string]string{"site": "FR"},
+			DepartmentEmergency: map[string]EmergencyRoute{"site": {TrunkID: "1"}},
+			Trunks:              map[string]Trunk{"1": line("1", "+33199006000", "site"), "2": line("2", "+493023125100", "d1")},
+			Outbound:            []OutboundRule{{ID: "r1", TrunkIDs: []string{"1", "2"}}}}
+		if own {
+			r.Trunks["3"] = line("3", "+33199007000", "d1")
+		}
+		return r
+	}
+	u := Extension{ID: "alice", Number: "201", DepartmentID: "d1"}
+	dev := Device{ID: "a1", ExtensionID: "alice", Country: "FR", EmergencyDepartment: "site", AtSite: true}
+	for _, c := range []struct {
+		name, department, dialled string
+		kind                      DecisionKind
+		first                     string
+		own                       bool
+	}{
+		{"a line of the own company there", "d1", "3919", DecideOutbound, "3", true},
+		{"no line of the own company there", "d1", "3919", DecideNoRoute, "", false},
+		{"somebody of the site's company", "site", "3919", DecideOutbound, "1", true},
+		{"an emergency call", "d1", "112", DecideEmergency, "1", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			who := u
+			who.DepartmentID = c.department
+			d, err := Decide(t.Context(), NewMemoryDirectory(), r(c.own), who, dev, c.dialled, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			first := ""
+			if len(d.Trunks) > 0 {
+				first = d.Trunks[0].TrunkID
+			}
+			if d.Kind != c.kind || first != c.first || c.kind == DecideOutbound && len(d.Trunks) != 1 {
+				t.Errorf("%s over %+v, want %s over line %q", d.Kind, d.Trunks, c.kind, c.first)
+			}
+		})
+	}
+}
+
 // newSiteHelpLineHarness is the help line harness on a German server with
 // alice's phone a1 at a French site of department d1; with ownLine d1 has
 // a French line of its own (trunk 2, carrier2), as P156 asks of a site

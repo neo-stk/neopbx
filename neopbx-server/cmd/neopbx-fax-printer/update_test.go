@@ -451,6 +451,13 @@ func TestTheAccountsHelperInstallsOnlyOnceTheAppEndedAndStartsItAgain(t *testing
 		t.Fatalf("started %q startedGUI %q", f.started, f.startedGUI)
 	}
 
+	// Nobody asked for it (#3228): the window comes back without the keyboard
+	f = &fakeUpdate{}
+	_ = runUpdate(append(helperArgs("exe", dir, pkg, t.TempDir(), false), "--behind"), f)
+	if len(f.startedGUI) != 1 || !slices.Equal(f.startedGUI[0], []string{filepath.Join(dir, "neopbx.exe"), "--behind"}) {
+		t.Fatalf("startedGUI %q", f.startedGUI)
+	}
+
 	// Cancelled while the app runs: nothing installed, the app is not started a second time
 	folder = t.TempDir()
 	_ = os.WriteFile(filepath.Join(folder, "cancel"), nil, 0o600)

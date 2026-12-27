@@ -50,7 +50,8 @@ server's refusal in its error (502 `mail_test_failed`).
 Every mail goes into `mail_queue` in the transaction of the change it tells about, then the route
 wakes the worker. The worker (`mail.Service.Run`, a background job) sends due rows one by one over
 a connection of its own. A mail that fails is tried again after 1, 5, 15 and 60 minutes, then every
-3 hours, eight tries in all, then marked `failed`. The rows survive a restart.
+3 hours, eight tries in all, then marked `failed`. The rows survive a restart. `welcome` mails wait behind every
+other: they go one at a time, each after what else has come meanwhile, since an import queues up to a thousand.
 
 While a mail waits, its text and HTML parts are sealed with the server secret, because a password
 link is in them. Once the mail is sent or given up on, its body is emptied; subject, recipient,

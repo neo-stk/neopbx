@@ -2194,6 +2194,9 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Instalar atualizações enquanto o NeoPBX não é usado';
+
+  @override
   String get desktopUpdateCheckFailed => 'O NeoPBX não conseguiu procurar atualizações. Volta a procurar mais tarde.';
 
   @override
@@ -2202,9 +2205,23 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateFailedShort => 'Falha na atualização';
+
+  @override
   String desktopUpdateInstall(String version) {
     return 'Instalar a versão $version';
   }
+
+  @override
+  String get desktopUpdateInterrupted =>
+      'Uma instalação de software anterior neste computador foi interrompida. Um administrador tem de executar “sudo dpkg --configure -a” antes de a atualização poder ser instalada.';
+
+  @override
+  String get desktopUpdateLocked =>
+      'Outro programa está a instalar software neste momento. Tenta a atualização mais tarde.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Não há espaço livre suficiente neste computador para a atualização.';
 
   @override
   String get desktopUpdateNotWritable =>
@@ -2213,6 +2230,17 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Outra pessoa está com o NeoPBX aberto neste computador. Instale a atualização depois que ela o fechar.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'A versão $version está pronta. O NeoPBX reinicia para a usar.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Reiniciar agora';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Um fax ainda está a caminho do sistema telefónico. Reinicia quando lá chegar.';
 
   @override
   String get desktopVoicemailMicDenied =>
@@ -2883,6 +2911,24 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get faxUnread => 'não lido';
+
+  @override
+  String forwardActiveAll(String number) {
+    return 'Todas as chamadas vão para $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'As chamadas com a linha ocupada vão para $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'As chamadas não atendidas vão para $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Desligar';
 
   @override
   String forwardingAllCallers(String when) {
@@ -4293,6 +4339,38 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Ligação';
+
+  @override
+  String get stayConnecting => 'A ligar';
+
+  @override
+  String stayMissed(String time) {
+    return 'O NeoPBX estava parado. As chamadas não tocam desde $time.';
+  }
+
+  @override
+  String get stayOffline => 'As chamadas não tocam agora';
+
+  @override
+  String get stayOpenAgain => 'Abre o NeoPBX para voltar a ligar.';
+
+  @override
+  String get stayReady => 'Pronto para chamadas';
+
+  @override
+  String get staySetting => 'Manter a ligação para chamadas';
+
+  @override
+  String get staySettingText =>
+      'Esta app não tem serviço push, por isso mantém-se ligada para tocar mesmo fechada. Isso gasta bateria.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Sem ligação a $names';
+  }
+
+  @override
   String get stepUpCode => 'Código da sua aplicação';
 
   @override
@@ -4510,6 +4588,71 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get undo => 'Anular';
+
+  @override
+  String get updateAllow => 'O Android pergunta uma vez se o NeoPBX pode instalar as suas próprias atualizações.';
+
+  @override
+  String get updateAllowButton => 'Permitir';
+
+  @override
+  String get updateBlocked => 'Este telefone não permite a atualização. Pergunta ao teu administrador.';
+
+  @override
+  String get updateBusy => 'Não durante uma chamada nem enquanto um fax é enviado. Tenta de novo depois.';
+
+  @override
+  String get updateByAdmin => 'O teu administrador atualiza esta app.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'O Android não aceitou a versão $version: a Google ainda não conhece o programador. As opções de programador do telefone podem permitir estas apps.';
+  }
+
+  @override
+  String get updateInstall => 'Atualizar';
+
+  @override
+  String get updateInstallText =>
+      'O NeoPBX fecha por um momento. As chamadas voltam a tocar logo depois, mesmo antes de o abrires.';
+
+  @override
+  String get updateLook => 'Procurar atualizações';
+
+  @override
+  String get updateLooking => 'A procurar atualizações…';
+
+  @override
+  String get updateNetwork =>
+      'O Android não conseguiu verificar a atualização. Liga o telefone à internet e tenta de novo.';
+
+  @override
+  String get updateNoSpace => 'Não há espaço suficiente neste telefone para a atualização.';
+
+  @override
+  String get updateOtherApp => 'A app que instalou o NeoPBX também o atualiza.';
+
+  @override
+  String get updateOwnBuild => 'Esta cópia não foi feita pelo NeoPBX, por isso não recebe as suas atualizações.';
+
+  @override
+  String updateReady(String version) {
+    return 'A versão $version está pronta.';
+  }
+
+  @override
+  String get updateTitle => 'Atualizações';
+
+  @override
+  String get updateUpToDate => 'O NeoPBX está atualizado.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Saiu a versão $version. É transferida quando o telefone estiver em Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Transferir só por Wi-Fi';
 
   @override
   String get username => 'Nome de utilizador';

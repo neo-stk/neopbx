@@ -34,6 +34,11 @@ val keyProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+// The APK we release ourselves (docs/mobile.md, "The APK from GitHub"): it installs its own updates and
+// stays connected without push. A property and not a product flavour, which every build and test command
+// would have to name; a store's build has neither the code nor the permissions.
+val direct = (project.findProperty("neopbxDirect") as? String)?.toBoolean() ?: false
+
 android {
     namespace = "org.neopbx.app"
     compileSdk = flutter.compileSdkVersion
@@ -52,6 +57,15 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Packages bring their libraries for every processor: a phone that is not the one this APK is
+        // built for would install an app that cannot start. Flutter names it (--target-platform), and has
+        // put all of them on the list before this runs. Unit tests run without Flutter and name none
+        val platforms = project.findProperty("target-platform") as String?
+        if (direct && platforms != null) {
+            val abis = mapOf("android-arm64" to "arm64-v8a", "android-arm" to "armeabi-v7a", "android-x64" to "x86_64")
+            ndk.abiFilters.clear()
+            ndk.abiFilters += platforms.split(',').map { abis.getValue(it) }
+        }
     }
 
     signingConfigs {
@@ -65,10 +79,23 @@ android {
         }
     }
 
+    sourceSets.getByName("main").kotlin.srcDir(if (direct) "src/direct/kotlin" else "src/store/kotlin")
+    if (direct) sourceSets.getByName("test").kotlin.srcDir("src/testDirect/kotlin")
+
+    // The Android plugin's lint of a release build crashes on Java 17, which it asks for itself
+    // (List.removeLast is Java 21's), in the lint of packages that are not ours
+    lint { checkReleaseBuilds = false }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
         }
+    }
+}
+
+if (direct) {
+    androidComponents {
+        onVariants { it.sources.manifests.addStaticManifestFile("src/direct/AndroidManifest.xml") }
     }
 }
 

@@ -62,6 +62,11 @@ type Leg struct {
 	// progress is set once the far end answered the dial with SIP 183: a
 	// phone may ring without ever saying so with a 180.
 	progress bool
+	// sipCause is the SIP status the leg ended with, 0 for none.
+	sipCause int
+	// shown is what the leg to a line was dialled with; its ShownE164 is set
+	// only when the leg showed that number (Call.DialOwnNumber).
+	shown TrunkChoice
 	// SIPCallID is the Call-ID of the INVITE a device sent for its own
 	// call (the caller leg of a device's call), "" until Asterisk told it.
 	// The phone app finds its call among the person's by it (#761).
@@ -110,7 +115,7 @@ type Leg struct {
 	// station is in it (door.go).
 	absorbed bool
 	// unmade: Asterisk did not answer the leg's dial, and has made no channel for
-	// it yet (dialAgain).
+	// it yet (dialAgain), or the dial waits for its app (kept.go).
 	unmade bool
 	// asking: a try is out. The events of its channel wait in early until
 	// Asterisk's answer says whether it is the leg's (dialled).
@@ -218,6 +223,9 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 			l.Cause = ev.Cause
 		}
 		l.lineLost = l.lineLost || noAnswerAnyMore(ev.SIPCause)
+		if ev.SIPCause != 0 {
+			l.sipCause = ev.SIPCause
+		}
 		if !ev.Soft && ev.Cause == asterisk.CauseRedirected && l.Role == RoleCallee && l.Trunk == "" && !l.Gone {
 			// A device's redirect: Asterisk sends the Dial event that
 			// names the number before or after this request, so the leg
@@ -247,6 +255,9 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 			l.Cause = ev.Cause
 		}
 		l.lineLost = l.lineLost || noAnswerAnyMore(ev.SIPCause)
+		if ev.SIPCause != 0 {
+			l.sipCause = ev.SIPCause
+		}
 		l.gone(now)
 		l.Destroyed = true
 	case asterisk.ChannelEnteredBridge:
@@ -563,6 +574,13 @@ type Call struct {
 	// offSlot is the parking slot the call left to ring somebody, until they take
 	// it: it goes back there when Asterisk makes no channel (parkApp.back).
 	offSlot *parkApp
+	// ownNumber holds the lines that did not take the caller's number on this
+	// call, by id, and the targets that had their second try on a line, by
+	// line and number (DialOwnNumber).
+	ownNumber map[string]bool
+	// transferredBy is the extension that handed the call on last, by a blind
+	// transfer (TransferredBy).
+	transferredBy string
 	// ringBackTo is the extension afterGiveUp rings again, for the
 	// adoption snapshot.
 	ringBackTo string
@@ -1041,6 +1059,10 @@ func (c *Call) DialledBy() string {
 	return ""
 }
 
+// TransferredBy is the extension that transferred the call to where it goes
+// now without asking there first, "" for none.
+func (c *Call) TransferredBy() string { return c.transferredBy }
+
 // HandedOn reports whether someone else put the call where it is (a
 // transfer, a forward, a pick-up, a park, or a call the server placed for
 // the extension without its own request): DialledBy is "" then.
@@ -1202,6 +1224,9 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		// for its new contact, at most MoveWait. An emergency call's dial
 		// never waits: on the old contact, the keeper hands it to the
 		// client, which goes back there since the device has a call
+		return l, nil
+	}
+	if !c.rec.Emergency && c.e.deferIfKept(c, l, dev, req) {
 		return l, nil
 	}
 	if res := dev.Resource(); c.e.offlineChecked == res && !c.e.waitsForQualify(res) {

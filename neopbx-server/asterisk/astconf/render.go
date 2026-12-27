@@ -657,6 +657,14 @@ func renderTrunks(cfg Config) *confWriter {
 		if t.Second != nil && !peer {
 			renderSecondEndpoint(w, cfg, t)
 		}
+		if t.hasForeignEndpoint() {
+			out := t
+			out.FromUser = ""
+			renderOutEndpoint(w, cfg, out, out, ForeignEndpoint(t.ID, false), name, false)
+			if t.Second != nil {
+				renderOutEndpoint(w, cfg, out, out.atSecond(), ForeignEndpoint(t.ID, true), SecondEndpoint(t.ID), false)
+			}
+		}
 
 		if peer {
 			w.section(name)
@@ -899,7 +907,7 @@ func lineIdentity(w *confWriter, t Trunk) {
 func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
 	name := SecondEndpoint(t.ID)
 	at := t.atSecond()
-	renderCallsOut(w, cfg, t, at, name, name)
+	renderOutEndpoint(w, cfg, t, at, name, name, t.SendPAI)
 	if t.SendsLocation {
 		renderLocationEndpoint(w, cfg, t, at, name)
 	}
@@ -928,13 +936,13 @@ func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
 // counterpart geoloc_incoming_call_profile is never written, so Asterisk reads
 // no location a caller sends.
 func renderLocationEndpoint(w *confWriter, cfg Config, t, at Trunk, name string) {
-	renderCallsOut(w, cfg, t, at, name+LocationSuffix, name)
+	renderOutEndpoint(w, cfg, t, at, name+LocationSuffix, name, t.SendPAI)
 	w.set("geoloc_outgoing_call_profile", "<prefer_incoming>")
 }
 
-// renderCallsOut writes an endpoint of the line t that only its calls out
-// take, to the server at with the address of record aor.
-func renderCallsOut(w *confWriter, cfg Config, t, at Trunk, name, aor string) {
+// renderOutEndpoint writes an endpoint only calls out take: the line t as it
+// reaches its server at, with the contacts of aor.
+func renderOutEndpoint(w *confWriter, cfg Config, t, at Trunk, name, aor string, pai bool) {
 	w.section(name)
 	w.set("type", "endpoint")
 	w.set("context", TrunkContext)
@@ -965,7 +973,7 @@ func renderCallsOut(w *confWriter, cfg Config, t, at Trunk, name, aor string) {
 	if at.OutboundProxy != "" {
 		w.set("outbound_proxy", proxyURI(at))
 	}
-	if t.SendPAI {
+	if pai {
 		w.setBool("send_pai", true)
 		w.setBool("trust_id_outbound", true)
 	}

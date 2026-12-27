@@ -321,6 +321,8 @@ type adoptLeg struct {
 	Ringing   time.Time      `json:"ringing,omitzero"`
 	Answered  time.Time      `json:"answered,omitzero"`
 	Outside   *legOutside    `json:"outside,omitempty"`
+	// Waits: the leg has no channel yet, its dial waits for an app (kept.go)
+	Waits bool `json:"waits,omitempty"`
 }
 
 // adoptable says whether the call is in the one shape a fresh engine
@@ -496,6 +498,7 @@ func (c *Call) keepForAdoption() {
 			Number: l.Number, E164: l.e164, Anonymous: l.anonymous, Exposed: l.exposed, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
 			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: l.State, Result: l.Result, Cause: l.Cause,
 			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
+			Waits: l.unmade && c.waitsForApp(l.Device.ID),
 		})
 		if t, ok := c.app.(*Talk); ok && t.Callee == l {
 			s.Callee = string(l.Channel)
@@ -1123,11 +1126,9 @@ func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, app asteri
 			l.State, l.Answered = LegUp, e.now()
 		}
 		ep := strings.TrimPrefix(ch.Endpoint(), "PJSIP/")
-		if _, trunk, ok := strings.Cut(ep, "@"+TrunkEndpointPrefix); ok {
+		if trunk := trunkOfEndpoint(ep); trunk != "" {
 			// A leg to the line's second server is the line's (#213)
-			l.Trunk = lineOfEndpoint(trunk)
-		} else if strings.HasPrefix(ep, TrunkEndpointPrefix) {
-			l.Trunk = lineOfEndpoint(strings.TrimPrefix(ep, TrunkEndpointPrefix))
+			l.Trunk = trunk
 		} else if strings.HasPrefix(ep, EndpointPrefix) {
 			l.DeviceID = strings.TrimPrefix(ep, EndpointPrefix)
 		}
@@ -1198,7 +1199,12 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		}
 	}
 	legs := make([]*Leg, 0, len(s.Legs))
+	var waited []adoptLeg
 	for i, sl := range s.Legs {
+		if sl.Waits && i > 0 && s.State == adoptRinging && s.Dest != nil && !s.Head.Emergency {
+			waited = append(waited, sl)
+			continue
+		}
 		l, why := e.adoptLegOf(sl, s.State)
 		if why != "" {
 			if why == whyNoAnswer && !s.Head.Emergency {
@@ -1213,7 +1219,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	}
 	// An emergency call whose ringing line left during the restart goes
 	// on with its next line (#2358)
-	if len(legs) < 2 && s.State != adoptApp && !(s.State == adoptRinging && s.Head.Emergency) {
+	if len(legs) < 2 && s.State != adoptApp && len(waited) == 0 && !(s.State == adoptRinging && s.Head.Emergency) {
 		return "no line leg left"
 	}
 
@@ -1296,7 +1302,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 					c.afterGiveUp = func(Outcome) Application { return c.ringBack(u, r) }
 				}
 			}
-			var ringer RingTakeover
+			var ringer, resolved RingTakeover
 			switch {
 			case s.Plain:
 				// The engine's own ringer, as before the restart: not the
@@ -1311,11 +1317,19 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 					// Whose devices ring: their rules say what follows, not
 					// those of who sent the call on (#2705)
 					app, _ := e.dests.Application(c, *s.Rings)
-					ringer, _ = app.(RingTakeover)
+					resolved, _ = app.(RingTakeover)
+					ringer = resolved
 				}
 				if ringer == nil && e.cfg.Route != nil {
 					ringer, _ = e.cfg.Route(c, c.dest).(RingTakeover)
 				}
+			}
+			if len(waited) > 0 {
+				if s.Rings != nil && resolved == nil {
+					ringer = nil // not the rules of who sent the call on
+				}
+				e.adoptWaiting(c, s, ringer, legs, waited)
+				return ""
 			}
 			if !c.rec.Emergency && ringer != nil {
 				r := ringer
@@ -1413,6 +1427,56 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	c.publish(LiveCallChanged)
 	c.save()
 	return ""
+}
+
+// adoptWaiting goes on with a ringing call that waited for apps when the server
+// stopped (kept.go): their dials had no channel, so they are dialled again, beside
+// the devices that ring on, for what is left of the ring time. When none of them
+// can be dialled any more, r rings from the start and its rules say what follows.
+// Without r, whose devices rang is gone, and nobody is there.
+func (e *Engine) adoptWaiting(c *Call, s adoptSnapshot, r RingTakeover, legs []*Leg, waited []adoptLeg) {
+	defer func() {
+		if !c.ended {
+			c.dirty = true
+			c.publish(LiveCallChanged)
+			c.save()
+		}
+	}()
+	if r == nil {
+		for _, l := range legs[1:] {
+			c.Hangup(l, asterisk.CauseNormal, LegCancelled)
+		}
+		c.GiveUp(OutcomeUnavailable, asterisk.CauseSubscriberAbsent)
+		return
+	}
+	c.app = r
+	rings := slices.Clone(legs[1:])
+	for _, sl := range waited {
+		ctx, cancel := e.command()
+		dev, err := e.deviceOf(ctx, EndpointPrefix+sl.DeviceID)
+		cancel()
+		if err != nil || dev.ID != sl.DeviceID {
+			continue
+		}
+		if sl.Extension != "" {
+			dev.ExtensionID = sl.Extension
+		}
+		endpointState(c, dev)
+		l, err := c.Dial(dev, max(s.RingEnds.Sub(e.now()), time.Second))
+		if err != nil {
+			c.dropLeg(l)
+			continue
+		}
+		rings = append(rings, l)
+		c.OfferSilentWake(dev)
+	}
+	c.Logger().Info("took over a call that waited for an app at the start", "legs", len(rings), "app", r.Name())
+	if len(rings) == 0 {
+		c.app = nil
+		c.Enter(r)
+		return
+	}
+	r.TakeOver(c, rings, s.RingEnds)
 }
 
 // connectedAlready reports whether the former engine had connected a call
@@ -1552,11 +1616,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 		if sl.CameOn != "" {
 			on = sl.CameOn
 		}
-		name := strings.TrimPrefix(ep, "PJSIP/")
-		if _, at, ok := strings.Cut(name, "@"); ok {
-			name = at
-		}
-		if id, ok := strings.CutPrefix(name, TrunkEndpointPrefix); !ok || id != on && lineOfEndpoint(id) != on {
+		if trunkOfEndpoint(ep) != on {
 			return nil, "a channel is not the line's"
 		}
 	}

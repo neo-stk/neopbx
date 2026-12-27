@@ -19,8 +19,10 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -29,6 +31,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/doors"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
@@ -54,6 +57,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	r.Put("/api/extensions/{id}/status", h.setStatus, d.RequireAuth)
 	r.Get("/api/extensions/{id}/forwarding", h.getForwarding, d.RequireAuth)
 	r.Patch("/api/extensions/{id}/forwarding", h.updateForwarding, d.RequireAuth)
+	r.Put("/api/extensions/{id}/forwarding/calls/{case}", h.setForward, d.RequireAuth)
 	r.Get("/api/extensions/{id}/forwarding/exceptions", h.listExceptions, d.RequireAuth)
 	r.Post("/api/extensions/{id}/forwarding/exceptions", h.createException, d.RequireAuth)
 	r.Patch("/api/extensions/{id}/forwarding/exceptions/{exception_id}", h.updateException, d.RequireAuth)
@@ -123,7 +127,9 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 	ok := false
 	switch need {
 	case readStatus:
-		ok = has("presence.view", "extension.view", "status.edit", "forwarding.edit", "extension.edit")
+		// What a person does takes presence.view, or a place in the
+		// account's directory (#2629)
+		ok = has("presence.view")
 	case readForwarding:
 		// Whoever sets a status sees where the calls go with it
 		ok = has("status.edit", "forwarding.edit", "extension.view", "extension.edit")
@@ -132,7 +138,7 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 	case writeRules, writeForwarding:
 		ok = has("forwarding.edit", "extension.edit")
 	}
-	if !ok && !sees {
+	if !ok && (!sees || need == readStatus) {
 		// A status in the account's directory is seen, also without a
 		// permission in its department.
 		dir, err := h.directory(r)
@@ -140,8 +146,8 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 			routeutil.Internal(w, r, "directory", err)
 			return x, false
 		}
-		sees = dir.Contains(x.DepartmentID)
-		ok = sees && need == readStatus
+		ok = need == readStatus && dir.Contains(x.DepartmentID)
+		sees = sees || dir.Contains(x.DepartmentID)
 	}
 	switch {
 	case ok && need == writeForwarding:
@@ -153,9 +159,12 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 	case ok:
 		return x, true
 	case sees:
-		if need == writeForwarding || need == writeRules {
+		switch need {
+		case writeForwarding, writeRules:
 			routeutil.Forbidden(w, r, "forwarding.edit")
-		} else {
+		case readStatus:
+			routeutil.Forbidden(w, r, "presence.view")
+		default:
 			routeutil.Forbidden(w, r, "status.edit")
 		}
 	default:
@@ -330,7 +339,14 @@ func (h *handlers) setStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	h.s.Changed()
 	h.s.Publish(info, "api")
-	info.OnCall = h.onCall(r.Context())[idText(x.ID)]
+	// The answer says what was set; whether the person is on a call only to
+	// who sees them
+	if dir, err := h.directory(r); err != nil {
+		routeutil.Internal(w, r, "directory", err)
+		return
+	} else if own := authn.From(r); dir.Contains(x.DepartmentID) || own != nil && own.Grants.ActsForSelf() && x.AccountID != nil && *x.AccountID == own.Account.ID {
+		info.OnCall = h.onCall(r.Context())[idText(x.ID)]
+	}
 	kit.OK(w, r, info)
 }
 
@@ -339,12 +355,7 @@ func (h *handlers) getForwarding(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	f, err := forwarding.GetForwarding(r.Context(), h.d.Store, x.ID)
-	if err != nil {
-		fail(w, r, "read", err)
-		return
-	}
-	kit.OK(w, r, f)
+	h.answerForwarding(w, r, x)
 }
 
 type forwardingBody struct {
@@ -354,6 +365,32 @@ type forwardingBody struct {
 	Custom2Name   *string                   `json:"custom_2_name"`
 	Profiles      []forwarding.Profile      `json:"profiles"`
 	OfficeHours   *forwarding.HoursStatuses `json:"office_hours"`
+	// ForwardedCaller: server, own or caller (#3188)
+	ForwardedCaller *string `json:"forwarded_caller"`
+}
+
+// forwardingAnswer is the forwarding settings with the lines on which a call
+// that goes on outside shows our number although the caller's is chosen, here or
+// on the server.
+type forwardingAnswer struct {
+	forwarding.Forwarding
+	LinesWithOwnNumber []routeutil.NamedLine `json:"lines_with_own_number,omitempty"`
+}
+
+// answerForwarding answers the forwarding settings of x as they are now.
+func (h *handlers) answerForwarding(w http.ResponseWriter, r *http.Request, x calling.Extension) {
+	f, err := forwarding.GetForwarding(r.Context(), h.d.Store, x.ID)
+	if err != nil {
+		fail(w, r, "read", err)
+		return
+	}
+	x.ForwardedCaller = f.ForwardedCaller
+	lines, err := routeutil.LinesWithOwnNumberOnly(r, h.d.Calling, x)
+	if err != nil {
+		routeutil.Internal(w, r, "routing", err)
+		return
+	}
+	kit.OK(w, r, forwardingAnswer{f, lines})
 }
 
 func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
@@ -376,7 +413,8 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ch := forwarding.ForwardingChange{MobileNumber: in.MobileNumber, MobileConfirm: in.MobileConfirm,
-		Custom1Name: in.Custom1Name, Custom2Name: in.Custom2Name, Profiles: in.Profiles, OfficeHours: in.OfficeHours}
+		Custom1Name: in.Custom1Name, Custom2Name: in.Custom2Name, Profiles: in.Profiles, OfficeHours: in.OfficeHours,
+		ForwardedCaller: in.ForwardedCaller}
 	if !h.write(w, r, "update forwarding", func(tx *store.Tx) error {
 		// Again inside the transaction, with the extension held: two
 		// saves on one copy that arrive together do not both pass (#892)
@@ -395,7 +433,8 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 		}
 		changed := []string{}
 		for name, set := range map[string]bool{"mobile_number": in.MobileNumber != nil, "mobile_confirm": in.MobileConfirm != nil,
-			"custom_1_name": in.Custom1Name != nil, "custom_2_name": in.Custom2Name != nil, "office_hours": in.OfficeHours != nil} {
+			"custom_1_name": in.Custom1Name != nil, "custom_2_name": in.Custom2Name != nil, "office_hours": in.OfficeHours != nil,
+			"forwarded_caller": in.ForwardedCaller != nil} {
 			if set {
 				changed = append(changed, name)
 			}
@@ -408,12 +447,88 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
-	f, err := forwarding.GetForwarding(r.Context(), h.d.Store, x.ID)
-	if err != nil {
-		fail(w, r, "read", err)
+	if in.ForwardedCaller != nil && h.d.Calling != nil {
+		// The extension's own setting lives in the call directory
+		h.d.Calling.Changed()
+	}
+	h.answerForwarding(w, r, x)
+}
+
+// setForward switches one of the extension's call forwards (#3187) on or off,
+// as its dial codes do. The number is read as the extension would dial it;
+// without one the forward keeps the number it had.
+func (h *handlers) setForward(w http.ResponseWriter, r *http.Request) {
+	x, ok := h.extension(w, r, writeForwarding)
+	if !ok {
 		return
 	}
-	kit.OK(w, r, f)
+	name := r.PathValue("case")
+	if !slices.Contains(forwarding.Cases, name) {
+		fail(w, r, "", forwarding.ErrForwardCase)
+		return
+	}
+	var in struct {
+		Enabled *bool   `json:"enabled"`
+		Number  *string `json:"number"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	if in.Enabled == nil {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.enabled_missing", "enabled_missing")
+		return
+	}
+	var target forwarding.Target
+	if in.Number != nil && strings.TrimSpace(*in.Number) != "" {
+		var err error
+		if target, err = h.forwardTarget(r.Context(), x, *in.Number); err != nil {
+			fail(w, r, "forward number", err)
+			return
+		}
+	}
+	if !h.write(w, r, "set call forward", func(tx *store.Tx) error {
+		if target.Kind == calling.KindExtension {
+			if err := CheckPlaces(h.d, r, tx, x, nil, []forwarding.Target{target}); err != nil {
+				return err
+			}
+		}
+		f, err := h.s.SetForward(r.Context(), tx, x.ID, name, *in.Enabled, target)
+		if err != nil {
+			return err
+		}
+		return audit(r, tx, forwarding.ForwardAudit(x.ID, x.DepartmentID, name, f, nil))
+	}) {
+		return
+	}
+	h.s.PublishForward(x.ID, x.DepartmentID, "api")
+	h.answerForwarding(w, r, x)
+}
+
+// forwardTarget reads the number of a call forward as the extension dials it,
+// with the settings as they are now.
+func (h *handlers) forwardTarget(ctx context.Context, x calling.Extension, number string) (forwarding.Target, error) {
+	if h.d.Calling == nil {
+		return forwarding.Target{}, forwarding.ErrTargetInvalid
+	}
+	dir, err := h.d.Calling.Directory().Fresh(ctx)
+	if err != nil {
+		return forwarding.Target{}, err
+	}
+	routing, err := dir.Routing(ctx)
+	if err == nil {
+		routing, err = bridges.AddTo(ctx, h.d.Store, routing)
+	}
+	if err != nil {
+		return forwarding.Target{}, err
+	}
+	from, err := dir.Extension(ctx, idText(x.ID))
+	if err != nil {
+		// A switched-off extension calls nobody, and its forwards wait
+		// until it is on
+		from = engine.Extension{ID: idText(x.ID), Number: x.Number, Name: x.Name, DepartmentID: idText(x.DepartmentID),
+			OutboundCallerID: x.OutboundCallerID, EmergencyCallerID: x.EmergencyCallerID, OutboundCalls: x.OutboundCalls}
+	}
+	return forwarding.ResolveForward(ctx, dir, routing, from, engine.Device{}, number)
 }
 
 // write runs a change and its audit entry in one transaction and empties

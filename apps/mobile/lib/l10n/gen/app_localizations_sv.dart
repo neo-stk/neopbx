@@ -2188,6 +2188,9 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Installera uppdateringar när NeoPBX inte används';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX kunde inte söka efter uppdateringar. Det försöker igen senare.';
 
   @override
@@ -2196,9 +2199,24 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateFailedShort => 'Uppdateringen misslyckades';
+
+  @override
   String desktopUpdateInstall(String version) {
     return 'Installera version $version';
   }
+
+  @override
+  String get desktopUpdateInterrupted =>
+      'En tidigare programinstallation på den här datorn avbröts. En administratör måste köra ”sudo dpkg --configure -a” innan uppdateringen kan installeras.';
+
+  @override
+  String get desktopUpdateLocked =>
+      'Ett annat program installerar programvara just nu. Försök med uppdateringen igen senare.';
+
+  @override
+  String get desktopUpdateNoSpace =>
+      'Det finns inte tillräckligt med ledigt utrymme på den här datorn för uppdateringen.';
 
   @override
   String get desktopUpdateNotWritable =>
@@ -2207,6 +2225,18 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Någon annan på den här datorn har NeoPBX öppet. Installera uppdateringen när de har stängt det.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'Version $version är klar. NeoPBX startar om för den.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Starta om nu';
+
+  @override
+  String get desktopUpdateWaitsFax =>
+      'Ett fax är fortfarande på väg till telefonsystemet. Starta om när det är framme.';
 
   @override
   String get desktopVoicemailMicDenied =>
@@ -2876,6 +2906,24 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get faxUnread => 'oläst';
+
+  @override
+  String forwardActiveAll(String number) {
+    return 'Alla samtal går till $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Samtal vid upptaget går till $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Obesvarade samtal går till $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Stäng av';
 
   @override
   String forwardingAllCallers(String when) {
@@ -4276,6 +4324,38 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Anslutning';
+
+  @override
+  String get stayConnecting => 'Ansluter';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX var stoppat. Samtal har inte ringt sedan $time.';
+  }
+
+  @override
+  String get stayOffline => 'Samtal ringer inte just nu';
+
+  @override
+  String get stayOpenAgain => 'Öppna NeoPBX för att ansluta igen.';
+
+  @override
+  String get stayReady => 'Redo för samtal';
+
+  @override
+  String get staySetting => 'Håll anslutningen för samtal';
+
+  @override
+  String get staySettingText =>
+      'Appen har ingen push-tjänst, så den håller sig ansluten för att ringa även när den är stängd. Det drar batteri.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Inte ansluten till $names';
+  }
+
+  @override
   String get stepUpCode => 'Kod från din app';
 
   @override
@@ -4492,6 +4572,71 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get undo => 'Ångra';
+
+  @override
+  String get updateAllow => 'Android frågar en gång om NeoPBX får installera sina egna uppdateringar.';
+
+  @override
+  String get updateAllowButton => 'Tillåt';
+
+  @override
+  String get updateBlocked => 'Telefonen tillåter inte uppdateringen. Fråga din administratör.';
+
+  @override
+  String get updateBusy => 'Inte under ett samtal eller medan ett fax är på väg. Försök igen efteråt.';
+
+  @override
+  String get updateByAdmin => 'Din administratör uppdaterar den här appen.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android tog inte emot version $version: Google känner inte till utvecklaren än. Telefonens utvecklaralternativ kan tillåta sådana appar.';
+  }
+
+  @override
+  String get updateInstall => 'Uppdatera';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX stängs en stund. Samtal ringer igen direkt efteråt, även innan du öppnar appen.';
+
+  @override
+  String get updateLook => 'Sök efter uppdateringar';
+
+  @override
+  String get updateLooking => 'Söker efter uppdateringar…';
+
+  @override
+  String get updateNetwork =>
+      'Android kunde inte kontrollera uppdateringen. Anslut telefonen till internet och försök igen.';
+
+  @override
+  String get updateNoSpace => 'Det finns inte tillräckligt med plats på telefonen för uppdateringen.';
+
+  @override
+  String get updateOtherApp => 'Appen som installerade NeoPBX uppdaterar det också.';
+
+  @override
+  String get updateOwnBuild => 'Den här kopian är inte gjord av NeoPBX och får därför inga uppdateringar därifrån.';
+
+  @override
+  String updateReady(String version) {
+    return 'Version $version är klar.';
+  }
+
+  @override
+  String get updateTitle => 'Uppdateringar';
+
+  @override
+  String get updateUpToDate => 'NeoPBX är uppdaterat.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Version $version är ute. Den hämtas när telefonen är på wifi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Hämta bara via wifi';
 
   @override
   String get username => 'Användarnamn';

@@ -1,10 +1,10 @@
 // Package schedules holds office hours: schedules with weekly hours,
-// breaks, holidays of their own and public holiday sets, a time zone, and
-// an override that opens or closes them by hand. A schedule has no
-// number: DIDs, inbound rules, IVR menus and later features point at it
-// by id and send calls elsewhere while it is not open. A department may
-// mark one schedule as its own office hours. docs/office-hours.md
-// describes the model.
+// breaks, holidays of their own and public holiday sets, open days with
+// their own hours, a time zone, and an override that opens or closes
+// them by hand. A schedule has no number: DIDs, inbound rules, IVR menus
+// and later features point at it by id and send calls elsewhere while it
+// is not open. A department may mark one schedule as its own office hours.
+// docs/office-hours.md describes the model.
 package schedules
 
 import (
@@ -35,10 +35,14 @@ func AsProblem(err error) (*Problem, bool) {
 
 // The refusals of the package.
 var (
-	ErrNotFound        = &Problem{http.StatusNotFound, "schedule_not_found"}
-	ErrNameInvalid     = &Problem{http.StatusBadRequest, "name_invalid"}
-	ErrRangeInvalid    = &Problem{http.StatusBadRequest, "schedule_range_invalid"}
-	ErrHolidayInvalid  = &Problem{http.StatusBadRequest, "schedule_holiday_invalid"}
+	ErrNotFound       = &Problem{http.StatusNotFound, "schedule_not_found"}
+	ErrNameInvalid    = &Problem{http.StatusBadRequest, "name_invalid"}
+	ErrRangeInvalid   = &Problem{http.StatusBadRequest, "schedule_range_invalid"}
+	ErrHolidayInvalid = &Problem{http.StatusBadRequest, "schedule_holiday_invalid"}
+	ErrOpenDayInvalid = &Problem{http.StatusBadRequest, "schedule_open_day_invalid"}
+	// ErrOpenDayTwice refuses two open days that meet on a date; it comes
+	// in an OpenDaysMeet, which names them.
+	ErrOpenDayTwice    = &Problem{http.StatusBadRequest, "schedule_open_day_twice"}
 	ErrSetUnknown      = &Problem{http.StatusBadRequest, "holiday_set_unknown"}
 	ErrTimeZoneInvalid = &Problem{http.StatusBadRequest, "time_zone_invalid"}
 	ErrCodeInvalid     = &Problem{http.StatusBadRequest, "schedule_code_invalid"}
@@ -56,9 +60,19 @@ var (
 	ErrSetNotFound         = &Problem{http.StatusNotFound, "holiday_set_not_found"}
 )
 
+// OpenDaysMeet is the refusal of two open days that share a date (midnight
+// UTC): ErrOpenDayTwice with their names and the first such date.
+type OpenDaysMeet struct {
+	Name, Other string
+	Date        time.Time
+}
+
+func (e *OpenDaysMeet) Error() string { return ErrOpenDayTwice.Error() }
+func (e *OpenDaysMeet) Unwrap() error { return ErrOpenDayTwice }
+
 // Refusals lists every refusal, so a test can check each has its text.
-var Refusals = []*Problem{ErrNotFound, ErrNameInvalid, ErrRangeInvalid, ErrHolidayInvalid, ErrSetUnknown,
-	ErrTimeZoneInvalid, ErrCodeInvalid, ErrCodeTaken, ErrOverrideInvalid, ErrInUse, ErrDepartment, ErrSetNotFound, ErrUsedElsewhere, ErrAnnouncementInvalid}
+var Refusals = []*Problem{ErrNotFound, ErrNameInvalid, ErrRangeInvalid, ErrHolidayInvalid, ErrOpenDayInvalid,
+	ErrOpenDayTwice, ErrSetUnknown, ErrTimeZoneInvalid, ErrCodeInvalid, ErrCodeTaken, ErrOverrideInvalid, ErrInUse, ErrDepartment, ErrSetNotFound, ErrUsedElsewhere, ErrAnnouncementInvalid}
 
 // Days are the weekdays in the order a week has them in the console,
 // Monday first.
@@ -93,6 +107,25 @@ type Holiday struct {
 	Prompt string `json:"prompt"`
 }
 
+// OpenDay is a day or a run of days with hours of its own, such as one
+// Saturday before Christmas. The dates read as a holiday's. On such a day
+// Hours alone count: the weekly hours, the breaks and a holiday of the same
+// date do not.
+type OpenDay struct {
+	Name    string `json:"name"`
+	Date    string `json:"date"`
+	EndDate string `json:"end_date"`
+	Yearly  bool   `json:"yearly"`
+	// Hours are the open times of each of its days, one at least.
+	Hours []DayRange `json:"hours"`
+}
+
+// DayRange is a stretch of an open day, from Start to End as in Range.
+type DayRange struct {
+	Start string `json:"start"`
+	End   string `json:"end"`
+}
+
 // Override opens or closes a schedule by hand, until a moment or until
 // it is taken back.
 type Override struct {
@@ -124,6 +157,7 @@ type Schedule struct {
 	Breaks      []Range    `json:"breaks"`
 	Holidays    []Holiday  `json:"holidays"`
 	HolidaySets []string   `json:"holiday_sets"`
+	OpenDays    []OpenDay  `json:"open_days"`
 	Override    *Override  `json:"override"`
 	CreatedAt   httpx.Time `json:"created_at"`
 	UpdatedAt   httpx.Time `json:"updated_at"`

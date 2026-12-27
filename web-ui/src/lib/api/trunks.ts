@@ -188,6 +188,8 @@ export const Trunk = v.object({
 	call_limit: v.number(),
 	inbound: v.boolean(),
 	outbound: v.boolean(),
+	/** The provider lets calls show numbers that are not the line's */
+	foreign_numbers: v.boolean(),
 	default_destination: v.nullable(Destination),
 	/** Sends the caller's address, floor and room with an emergency call; only over TCP or TLS */
 	emergency_location: v.boolean(),
@@ -361,6 +363,7 @@ export interface TrunkFields {
 	call_limit?: number;
 	inbound?: boolean;
 	outbound?: boolean;
+	foreign_numbers?: boolean;
 	enabled?: boolean;
 	default_destination?: Destination | null;
 	emergency_location?: boolean;

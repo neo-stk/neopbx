@@ -53,6 +53,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -272,6 +273,9 @@ type Engine struct {
 	// wait for it (keepermove.go, #2319)
 	keeperMoves map[string]*timer
 	keeperWaits map[string][]deferredDial
+	// kept are the devices the SIP keeper holds without their app since the
+	// server's restart (kept.go, #3247)
+	kept map[string]*keptDevice
 	// goneINVITEs are the INVITEs of clients that are gone and whose call
 	// is not here yet, by SIP Call-ID (keepermove.go)
 	goneINVITEs map[string]goneINVITE
@@ -734,6 +738,9 @@ func (e *Engine) handle(ev asterisk.Event) {
 	switch ev := ev.(type) {
 	case asterisk.ContactStatusChange:
 		e.contacts.Note(ev)
+		if id, ok := strings.CutPrefix(ev.Endpoint.Resource, EndpointPrefix); ok {
+			e.keptReached(id)
+		}
 	case asterisk.ContactsListed:
 		if ev.Failed {
 			// The events have to do until a list comes
@@ -741,6 +748,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 		} else {
 			e.contacts.List(ev.Contacts)
 		}
+		e.allKeptReached()
 		return
 	case asterisk.ConnectionRestored:
 		e.contacts.Forget()

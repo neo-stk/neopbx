@@ -22,6 +22,9 @@ void SetStartArguments(const std::vector<std::string>& arguments);
 // Whether the app was started with --hidden (at sign-in) or by a print.
 bool StartedHidden();
 
+// Whether an update nobody asked for started the app (--behind).
+bool StartedBehind();
+
 // Whether a print started the app (the fax printer's link): the fax window
 // shows the printout, and the main window stays hidden in the tray (#2023).
 bool StartedByPrint();

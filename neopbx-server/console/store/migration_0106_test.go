@@ -94,7 +94,8 @@ func TestASavedEasybellLineRegistersAsBeforeTheUpdate(t *testing.T) {
 		line := insert("easybell-sip-trunk", "separate-auth", saved)
 		same := insert("easybell-sip-trunk", "registration", saved)
 		other := insert("plusnet-ipfonie-extended", "ipfonie-domain", saved)
-		// Today's code reads the lines, so the migrations after it run too
+		// All the way: today's code reads the lines, with the columns later
+		// migrations add. Only 0106 changes what a line signs in with.
 		if _, err := db.MigrateWith(ctx, all); err != nil {
 			t.Fatal(err)
 		}

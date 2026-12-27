@@ -23,8 +23,10 @@
 		nextRange,
 		overlaps,
 		rangeProblem,
+		shownEnd,
 		sortWeek,
-		stretches
+		stretches,
+		takenEnd
 	} from './hours.ts';
 
 	interface Props {
@@ -42,10 +44,6 @@
 	const badHours = $derived(overlaps(hours));
 	const badBreaks = $derived(overlaps(breaks));
 
-	// The time field shows 00:00 for an end at midnight; the server takes 24:00.
-	const shown = (end: string) => (end === '24:00' ? '00:00' : end);
-	const taken = (end: string) => (end === '00:00' ? '24:00' : end);
-
 	function list(kind: 'hours' | 'breaks') {
 		return kind === 'hours' ? hours : breaks;
 	}
@@ -56,7 +54,7 @@
 	function change(kind: 'hours' | 'breaks', r: ScheduleRange, field: 'start' | 'end', value: string) {
 		set(
 			kind,
-			list(kind).map((x) => (x === r ? { ...x, [field]: field === 'end' ? taken(value) : value } : x))
+			list(kind).map((x) => (x === r ? { ...x, [field]: field === 'end' ? takenEnd(value) : value } : x))
 		);
 	}
 	function add(kind: 'hours' | 'breaks', day: Day) {
@@ -113,7 +111,7 @@
 					type="time"
 					small
 					class="time"
-					value={shown(r.end)}
+					value={shownEnd(r.end)}
 					{disabled}
 					aria-label={t(kind === 'hours' ? 'officehours.open_until' : 'officehours.break_until', {
 						day: t(DAY_KEY[day])

@@ -136,6 +136,7 @@
 		call_limit: string;
 		inbound: boolean;
 		outbound: boolean;
+		foreign_numbers: boolean;
 		/** Sends the caller's place with emergency calls; a line over UDP cannot */
 		emergency_location: boolean;
 		default_destination: Destination | null;
@@ -177,6 +178,7 @@
 			call_limit: tr.call_limit ? String(tr.call_limit) : '',
 			inbound: tr.inbound,
 			outbound: tr.outbound,
+			foreign_numbers: tr.foreign_numbers,
 			emergency_location: tr.emergency_location,
 			default_destination: tr.default_destination,
 			called_from: tr.settings ? calledFrom(tr.settings) : ''
@@ -201,6 +203,7 @@
 			call_limit: 0,
 			inbound: true,
 			outbound: true,
+			foreign_numbers: false,
 			emergency_location: false,
 			default_destination: null
 		} as unknown as Trunk),
@@ -238,6 +241,7 @@
 			if (Number(v.call_limit || 0) !== tr.call_limit) body.call_limit = Number(v.call_limit || 0);
 			if (v.inbound !== before.inbound) body.inbound = v.inbound;
 			if (v.outbound !== before.outbound) body.outbound = v.outbound;
+			if (v.foreign_numbers !== before.foreign_numbers) body.foreign_numbers = v.foreign_numbers;
 			const location = v.emergency_location && v.transport !== 'udp';
 			if (location !== before.emergency_location) body.emergency_location = location;
 			const dest = (d: Destination | null) => (d ? `${d.kind}:${d.id}` : '');
@@ -986,6 +990,19 @@
 								label={t('trunks.outbound')}
 								disabled={!canEdit}
 								bind:checked={form.values.outbound}
+							/>
+						</span>
+					</div>
+					<div class="row">
+						<span class="label"
+							>{t('extensions.forwarded_caller')}<span class="hint">{t('trunks.foreign_numbers_hint')}</span
+							></span
+						>
+						<span class="checks">
+							<Checkbox
+								label={t('trunks.foreign_numbers')}
+								disabled={!canEdit}
+								bind:checked={form.values.foreign_numbers}
 							/>
 						</span>
 					</div>

@@ -24,6 +24,9 @@ export type OutboundCalls = (typeof OUTBOUND_CALLS)[number];
 /** Whether outside calls show the extension's number: its department's default, or its own (#1873) */
 export const SHOW_NUMBER = ['department', 'always', 'never'] as const;
 export type ShowNumber = (typeof SHOW_NUMBER)[number];
+/** What a call the extension forwards to an outside number shows */
+export const FORWARDED_CALLER = ['server', 'own', 'caller'] as const;
+export type ForwardedCaller = (typeof FORWARDED_CALLER)[number];
 
 export const Extension = v.object({
 	id: v.string(),
@@ -40,6 +43,7 @@ export const Extension = v.object({
 	emergency_caller_id: v.string(),
 	outbound_calls: v.picklist(OUTBOUND_CALLS),
 	show_number: v.picklist(SHOW_NUMBER),
+	forwarded_caller: v.picklist(FORWARDED_CALLER),
 	/** 0 for the server's default */
 	ring_seconds: v.number(),
 	/** Left out of the lists people pick colleagues from */
@@ -53,7 +57,9 @@ export const Extension = v.object({
 	created_at: Time,
 	updated_at: Time,
 	/** Only on one extension's answer: the lines a hidden call of it never uses, as their provider cannot hide a number */
-	lines_that_cannot_hide: v.optional(v.array(NamedLine))
+	lines_that_cannot_hide: v.optional(v.array(NamedLine)),
+	/** The lines where a forwarded call shows our number whatever the extension chose */
+	lines_with_own_number: v.optional(v.array(NamedLine))
 });
 export type Extension = v.InferOutput<typeof Extension>;
 
@@ -206,6 +212,7 @@ export interface ExtensionFields {
 	emergency_caller_id?: string;
 	outbound_calls?: OutboundCalls;
 	show_number?: ShowNumber;
+	forwarded_caller?: ForwardedCaller;
 	ring_seconds?: number;
 	hide_in_phonebook?: boolean;
 	recording_mail?: boolean;

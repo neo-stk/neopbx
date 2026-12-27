@@ -23,6 +23,8 @@ export const Webhook = v.object({
 	send_sentiment: v.boolean(),
 	/** Why the server paused it: "failures", "gone"; "" otherwise */
 	paused_reason: v.picklist(['', 'failures', 'gone']),
+	/** No presence event is sent: who set it up may no longer see them */
+	presence_stopped: v.boolean(),
 	failures: v.number(),
 	failing_since: v.nullable(v.string()),
 	last_success_at: v.nullable(v.string()),

@@ -48,6 +48,7 @@
         "devices": 1,
         "emergency_caller_id": "",
         "enabled": false,
+        "forwarded_caller": "server",
         "hide_in_phonebook": false,
         "id": "{ext211}",
         "name": "Door phone",

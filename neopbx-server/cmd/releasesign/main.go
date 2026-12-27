@@ -22,6 +22,14 @@
 //	    checks the desktop release as the app's updater does
 //	releasesign desktop-names -version X.Y.Z [-os linux|macos|windows]
 //	    prints the full set's file names, of one system with -os
+//	releasesign android-info -version X.Y.Z
+//	    prints the Android app's version code, its APK's name, package and
+//	    certificate for a version
+//	releasesign android -dir DIST -version X.Y.Z -commit SHA [-prerelease]
+//	    reads the key from RELEASE_SIGNING_KEY and writes
+//	    android-manifest.json and its signature for the APK in DIST
+//	releasesign android-verify -dir DIST -key FILE -version X.Y.Z
+//	    checks the APK and its manifest as the app's updater does
 //	releasesign bundle -dir STAGE -version X.Y.Z -commit SHA -arch amd64 -out FILE
 //	    reads the key from RELEASE_SIGNING_KEY and writes the appliance
 //	    bundle of the files under STAGE (docs/vm-image.md)
@@ -52,7 +60,7 @@ func main() {
 
 func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: releasesign keygen|sign|verify|desktop|desktop-verify|desktop-names|bundle ...")
+		fmt.Fprintln(stderr, "usage: releasesign keygen|sign|verify|desktop|desktop-verify|desktop-names|android|android-verify|android-info|bundle ...")
 		return 2
 	}
 	var err error
@@ -71,6 +79,12 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		err = desktopVerify(args[1:], stdout)
 	case "desktop-names":
 		err = desktopNamesCommand(args[1:], stdout)
+	case "android":
+		err = android(args[1:], getenv, stdout)
+	case "android-verify":
+		err = androidVerify(args[1:], stdout)
+	case "android-info":
+		err = androidInfoCommand(args[1:], stdout)
 	default:
 		err = fmt.Errorf("unknown command %q", args[0])
 	}

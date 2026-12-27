@@ -154,7 +154,7 @@
     },
     {
       "name": "office-hours",
-      "summary": "Office hours: weekly hours, breaks, holidays and public holiday sets, opened or closed by hand."
+      "summary": "Office hours: weekly hours, breaks, holidays, public holiday sets and single open days, opened or closed by hand."
     },
     {
       "name": "ivr-menus",
@@ -6026,6 +6026,18 @@
           ]
         },
         {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call it forwards outside shows: as the server is set, our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "server",
+            "own",
+            "caller"
+          ]
+        },
+        {
           "name": "ring-seconds",
           "in": "body",
           "type": "int",
@@ -6397,6 +6409,18 @@
             "department",
             "always",
             "never"
+          ]
+        },
+        {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call it forwards outside shows: as the server is set, our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "server",
+            "own",
+            "caller"
           ]
         },
         {
@@ -7024,6 +7048,13 @@
           "help": "false sends no calls to the provider"
         },
         {
+          "name": "foreign-numbers",
+          "in": "body",
+          "type": "bool",
+          "help": "the provider lets calls show numbers that are not the line's",
+          "field": "foreign_numbers"
+        },
+        {
           "name": "enabled",
           "in": "body",
           "type": "bool",
@@ -7141,6 +7172,13 @@
           "in": "body",
           "type": "bool",
           "help": "false sends no calls to the provider"
+        },
+        {
+          "name": "foreign-numbers",
+          "in": "body",
+          "type": "bool",
+          "help": "the provider lets calls show numbers that are not the line's",
+          "field": "foreign_numbers"
         },
         {
           "name": "enabled",
@@ -8653,6 +8691,17 @@
           "type": "string",
           "help": "the extension the failsafe rings for inbound calls",
           "field": "inbound_fallback_extension_id"
+        },
+        {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call forwarded outside shows: our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "own",
+            "caller"
+          ]
         }
       ],
       "examples": [
@@ -10680,6 +10729,18 @@
           "field": "custom_2_name"
         },
         {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call that goes on outside shows: as the server is set, our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "server",
+            "own",
+            "caller"
+          ]
+        },
+        {
           "name": "profiles",
           "in": "body",
           "type": "json",
@@ -10695,6 +10756,40 @@
       ],
       "examples": [
         "neopbx forwarding set 5 --mobile-number \"030 23125090\" --mobile-confirm true"
+      ]
+    },
+    {
+      "name": "forwarding calls",
+      "summary": "Forward an extension's calls to a number in every status, or stop it.",
+      "route": "PUT /api/extensions/{id}/forwarding/calls/{case}",
+      "args": [
+        {
+          "name": "id",
+          "help": "the extension's id, from neopbx extensions list or neopbx statuses mine"
+        },
+        {
+          "name": "case",
+          "help": "all, no_answer or busy"
+        }
+      ],
+      "flags": [
+        {
+          "name": "enabled",
+          "in": "body",
+          "type": "bool",
+          "required": true,
+          "help": "true forwards the calls, false stops it"
+        },
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "an extension's or an outside number; without it the one used last"
+        }
+      ],
+      "examples": [
+        "neopbx forwarding calls 5 all --enabled true --number \"0171 39200001\"",
+        "neopbx forwarding calls 5 all --enabled false"
       ]
     },
     {
@@ -11387,6 +11482,13 @@
           "type": "list",
           "help": "public holiday sets, such as de,de-by",
           "field": "holiday_sets"
+        },
+        {
+          "name": "open-days",
+          "in": "body",
+          "type": "json",
+          "help": "single days with hours of their own as JSON: [{\"name\":\"Advent Saturday\",\"date\":\"2026-12-19\",\"end_date\":\"\",\"yearly\":false,\"hours\":[{\"start\":\"09:00\",\"end\":\"14:00\"}]}]",
+          "field": "open_days"
         }
       ],
       "examples": [
@@ -11477,11 +11579,19 @@
           "type": "list",
           "help": "public holiday sets, such as de,de-by",
           "field": "holiday_sets"
+        },
+        {
+          "name": "open-days",
+          "in": "body",
+          "type": "json",
+          "help": "single days with hours of their own as JSON: [{\"name\":\"Advent Saturday\",\"date\":\"2026-12-19\",\"end_date\":\"\",\"yearly\":false,\"hours\":[{\"start\":\"09:00\",\"end\":\"14:00\"}]}]",
+          "field": "open_days"
         }
       ],
       "examples": [
         "neopbx office-hours update 3 --holiday-sets de,de-by",
-        "neopbx office-hours update 3 --code 1"
+        "neopbx office-hours update 3 --code 1",
+        "neopbx office-hours update 3 --open-days '[{\"name\":\"Advent Saturday\",\"date\":\"2026-12-19\",\"end_date\":\"\",\"yearly\":false,\"hours\":[{\"start\":\"09:00\",\"end\":\"14:00\"}]}]'"
       ]
     },
     {
@@ -18974,6 +19084,20 @@
           "field": "outside_calls"
         },
         {
+          "name": "outside-daily-minutes",
+          "in": "body",
+          "type": "int",
+          "help": "minutes a day those calls may take together, needed with --outside-calls",
+          "field": "outside_daily_minutes"
+        },
+        {
+          "name": "outside-call-limit",
+          "in": "body",
+          "type": "int",
+          "help": "how many of those calls may be up at once (default 3)",
+          "field": "outside_call_limit"
+        },
+        {
           "name": "share-presence",
           "in": "body",
           "type": "bool",
@@ -19113,6 +19237,20 @@
           "field": "outside_calls"
         },
         {
+          "name": "outside-daily-minutes",
+          "in": "body",
+          "type": "int",
+          "help": "minutes a day those calls may take together, needed with --outside-calls",
+          "field": "outside_daily_minutes"
+        },
+        {
+          "name": "outside-call-limit",
+          "in": "body",
+          "type": "int",
+          "help": "how many of those calls may be up at once (default 3)",
+          "field": "outside_call_limit"
+        },
+        {
           "name": "share-presence",
           "in": "body",
           "type": "bool",
@@ -19223,6 +19361,20 @@
           "type": "bool",
           "help": "true lets the other side place outside calls over this server's lines",
           "field": "outside_calls"
+        },
+        {
+          "name": "outside-daily-minutes",
+          "in": "body",
+          "type": "int",
+          "help": "minutes a day those calls may take together, needed with --outside-calls",
+          "field": "outside_daily_minutes"
+        },
+        {
+          "name": "outside-call-limit",
+          "in": "body",
+          "type": "int",
+          "help": "how many of those calls may be up at once (default 3)",
+          "field": "outside_call_limit"
         },
         {
           "name": "share-presence",

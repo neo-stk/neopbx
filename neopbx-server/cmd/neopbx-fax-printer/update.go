@@ -147,7 +147,7 @@ func updateClean(args []string) int {
 type updateArgs struct {
 	kind, dir, pkg, source, name, version, result, status, cancel, nonce, work string
 	app                                                                        int
-	hidden                                                                     bool
+	hidden, behind                                                             bool
 }
 
 func parseUpdate(step string, args []string) updateArgs {
@@ -166,6 +166,7 @@ func parseUpdate(step string, args []string) updateArgs {
 	fs.StringVar(&a.work, "work", "", "the raised step's folder")
 	fs.IntVar(&a.app, "app-pid", 0, "the app's process")
 	fs.BoolVar(&a.hidden, "hidden", false, "start the app in the tray again")
+	fs.BoolVar(&a.behind, "behind", false, "start the app without taking the keyboard")
 	_ = fs.Parse(args)
 	return a
 }
@@ -232,12 +233,15 @@ func othersOpen(sys updateSystem, dir string) bool {
 	return false
 }
 
-func startApp(sys updateSystem, dir string, hidden bool) {
+func startApp(sys updateSystem, a updateArgs) {
 	var args []string
-	if hidden {
-		args = []string{"--hidden"}
+	if a.hidden {
+		args = append(args, "--hidden")
 	}
-	_, _ = sys.startGUI(filepath.Join(dir, "neopbx.exe"), args)
+	if a.behind {
+		args = append(args, "--behind")
+	}
+	_, _ = sys.startGUI(filepath.Join(a.dir, "neopbx.exe"), args)
 }
 
 // updateHelper is the account's side (see the top of this file).
@@ -254,7 +258,7 @@ func updateHelper(args []string, sys updateSystem) int {
 		}
 		if !waitForFaxPrinters(sys, a.dir) {
 			writeText(a.result, "failed fax_printer "+a.version)
-			startApp(sys, a.dir, a.hidden)
+			startApp(sys, a)
 			return 1
 		}
 		code, err := sys.run(a.pkg, []string{"/S"})
@@ -263,7 +267,7 @@ func updateHelper(args []string, sys updateSystem) int {
 		} else {
 			writeText(a.result, "ok "+a.version)
 		}
-		startApp(sys, a.dir, a.hidden)
+		startApp(sys, a)
 		return 0
 	case "msi":
 		if !nonceRE.MatchString(a.nonce) {
@@ -334,7 +338,7 @@ func updateWait(args []string, sys updateSystem) int {
 			time.Sleep(pollEvery)
 			if !exists(result) {
 				writeText(a.result, "failed no_result "+a.version)
-				startApp(sys, a.dir, a.hidden)
+				startApp(sys, a)
 				return 1
 			}
 			break
@@ -344,7 +348,7 @@ func updateWait(args []string, sys updateSystem) int {
 	if b, err := os.ReadFile(result); err == nil && strings.HasPrefix(strings.TrimSpace(string(b)), "failed") {
 		writeText(a.result, strings.TrimSpace(string(b)))
 	}
-	startApp(sys, a.dir, a.hidden)
+	startApp(sys, a)
 	return 0
 }
 

@@ -238,6 +238,7 @@ class FakeForwardingRepository implements ForwardingRepository {
   static ForwardingSnapshot defaultSnapshot({List<ForwardException>? exceptions}) => ForwardingSnapshot(
     extensionId: '200',
     forwarding: Forwarding(
+      forwardedCaller: 'server',
       extensionId: '200',
       mobileNumber: '+49 30 23125 200',
       mobileConfirm: true,
@@ -313,6 +314,7 @@ class FakeForwardingRepository implements ForwardingRepository {
       throw const ApiException(ApiFailure.refused, status: 412, code: 'changed_meanwhile');
     }
     final updated = Forwarding(
+      forwardedCaller: current.forwardedCaller,
       extensionId: current.extensionId,
       mobileNumber: body.mobileNumber ?? current.mobileNumber,
       mobileConfirm: body.mobileConfirm ?? current.mobileConfirm,

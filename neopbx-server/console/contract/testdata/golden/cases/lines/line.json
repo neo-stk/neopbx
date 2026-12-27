@@ -59,6 +59,7 @@
       "departments": [],
       "emergency_location": false,
       "enabled": true,
+      "foreign_numbers": false,
       "has_password": true,
       "id": "{line}",
       "inbound": true,

@@ -1,6 +1,7 @@
 {
   "members": {
     "Bootstrap.grants": null,
+    "BootstrapImpersonation.left_out": [],
     "Call.inbound_rule_id": "",
     "ConferenceRoom.call_list": [],
     "ConferenceRoom.call_out_extension_id": "",
@@ -11,6 +12,8 @@
     "ForwardException.rebound": false,
     "ForwardHours.skip_holidays": false,
     "ForwardHours.when": "",
+    "Forwarding.forwarded_caller": "server",
+    "Forwarding.forwards": null,
     "Forwarding.has_office_hours": false,
     "Forwarding.office_hours": null,
     "LookupContact.numbers": [],

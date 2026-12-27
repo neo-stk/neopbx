@@ -202,6 +202,8 @@ const (
 	KeyRangesSeeded      = "calling.refused_ranges_seeded"
 	KeyRetentionDays     = "calling.journal_retention_days"
 	KeyFallbackExtension = "calling.inbound_fallback_extension_id"
+	// KeyForwardedCaller is ForwardedOwn ("" reads as it) or ForwardedCaller.
+	KeyForwardedCaller = "calling.forwarded_caller"
 )
 
 // DefaultCountry is the country of a server that has not chosen one.

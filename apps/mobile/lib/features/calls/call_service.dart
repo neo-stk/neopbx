@@ -89,6 +89,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     this.emergencyCheckWait = const Duration(seconds: 2),
     this.emergencyReadAgain = const [Duration(seconds: 5), Duration(seconds: 10), Duration(seconds: 25)],
     this.ringsItself = false,
+    this.onEmergencyCall,
     Duration phoneMissingAfter = const Duration(seconds: 15),
     this.phoneRetryAfter = const Duration(seconds: 5),
     this.removeLimit = const Duration(seconds: 10),
@@ -146,6 +147,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// the desktop app plays the ring tone while a call rings and nothing
   /// else runs.
   final bool ringsItself;
+
+  /// An emergency call is up, and once more when it has ended.
+  final void Function()? onEmergencyCall;
+  bool _emergencyWasUp = false;
 
   /// Asked before the app rings itself: false while the computer's do not
   /// disturb is on (the call still shows, silently).
@@ -464,6 +469,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       _systemsInEmergency = Set.unmodifiable(emergencies);
       if (!_systemsInEmergencyChanges.isClosed) _systemsInEmergencyChanges.add(_systemsInEmergency);
     }
+    if (emergencies.isNotEmpty || _emergencyWasUp) onEmergencyCall?.call();
+    _emergencyWasUp = emergencies.isNotEmpty;
     final now = {
       for (final slot in _slots.values)
         if (!slot.parted && _holdsSignOut(slot)) slot.system.id,
@@ -491,21 +498,25 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   bool _holdsSignOut(_SystemSlot slot) {
     final live = slot.engine.state.calls.where((c) => !c.isEnded && !_isStuck(slot, c));
     if (!_emergencyUp(slot)) return live.isNotEmpty;
-    return (signOutPending?.call(slot.system.id) ?? false) && live.any((c) => !_isEmergency(slot, c));
+    return (signOutPending?.call(slot.system.id) ?? false) && live.any((c) => !_outlivesSession(slot, c));
   }
 
-  bool _isEmergency(_SystemSlot slot, ce.CallSnapshot call) =>
-      _callMeta[_callKey(slot.system.id, call.id)]?.emergency ?? false;
+  /// Whether [call] goes on when the session of its phone system ends: an emergency call the person
+  /// placed (#2598), or one that may be the emergency service calling this phone back (#3183).
+  bool _outlivesSession(_SystemSlot slot, ce.CallSnapshot call) {
+    final meta = _callMeta[_callKey(slot.system.id, call.id)];
+    return meta != null && (meta.emergency || meta.callBack);
+  }
 
-  /// Whether an emergency call the person placed is up on [systemId].
+  /// Whether an emergency call is up on [systemId]: one the person placed, or a call back.
   bool emergencyUpOn(String systemId) => switch (_slots[systemId]) {
     final slot? => _emergencyUp(slot),
     null => false,
   };
 
-  /// Whether an emergency call the person placed is up on [slot], or on its way out.
+  /// Whether a call that outlives the session is up on [slot], or an emergency call on its way out.
   bool _emergencyUp(_SystemSlot slot) =>
-      slot.placingEmergency > 0 || slot.engine.state.calls.any((c) => !c.isEnded && _isEmergency(slot, c));
+      slot.placingEmergency > 0 || slot.engine.state.calls.any((c) => !c.isEnded && _outlivesSession(slot, c));
 
   /// How many minutes a call may show no sign of life before it no longer holds back a sign-out
   /// (#1834): its audio packets stopped coming, or it never left ringing or connecting. No call is cut
@@ -1469,6 +1480,55 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
   }
 
+  /// How long a registration holds. A phone that sleeps renews it late: the
+  /// app that stays connected without push asks for more
+  /// (lib/features/updates/stay_connected.dart).
+  Duration registerExpires = const Duration(seconds: 300);
+
+  final StreamController<void> _registrationChanges = StreamController<void>.broadcast();
+
+  /// A phone system's registration came or went ([registeredSystems]).
+  Stream<void> get registrationChanges => _registrationChanges.stream;
+
+  /// The phone systems a call reaches this device on now.
+  Set<String> get registeredSystems => {
+    for (final slot in _slots.values)
+      if (slot.engine.state.registration == ce.RegistrationState.registered) slot.system.id,
+  };
+
+  /// Asks every phone system whether it still knows this device, and
+  /// connects anew where it does not: a phone that slept missed its timers,
+  /// and its socket may be dead without a word. One that does not answer
+  /// holds up no other. Done when each is registered again, or after
+  /// [limit]. A phone system with a call up or ringing is left alone: the
+  /// call's own signalling shows that its line lives, and on a slow line an
+  /// answer that comes late would cost the call its socket.
+  Future<void> confirmConnections({Duration limit = const Duration(seconds: 7)}) => Future.wait([
+    for (final slot in _slots.values)
+      if (!slot.sleeping && slot.engine.state.calls.every((c) => c.isEnded || _isStuck(slot, c)))
+        _confirmConnection(slot, limit),
+  ]);
+
+  Future<void> _confirmConnection(_SystemSlot slot, Duration limit) async {
+    final engine = slot.engine;
+    try {
+      await () async {
+        if (engine.state.registration == ce.RegistrationState.registered) {
+          if (await engine.confirmRegistered(timeout: const Duration(seconds: 3))) return;
+        } else if (engine.state.registration != ce.RegistrationState.failed) {
+          // Its own next try may be a sleep away
+          unawaited(engine.reconnectNow());
+        } else {
+          return;
+        }
+        if (engine.state.registration == ce.RegistrationState.registered) return;
+        await engine.states.firstWhere((s) => s.registration == ce.RegistrationState.registered);
+      }().timeout(limit);
+    } on Object {
+      // Not this time: the engine tries on, and the next look is minutes away
+    }
+  }
+
   Future<void> _addSlot(PhoneSystem system, ServerConnection connection) async {
     final socketBase = _wsBase(system.address);
     late final _SystemSlot slot;
@@ -1481,6 +1541,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           : (uri, {headers = const <String, String>{}}) => _connectAppSipSocket(slot, uri),
       iceServerProvider: ce.CallbackIceServerProvider(() => _fetchIceServers(slot)),
       connectivityMonitor: _connectivity,
+      registerExpires: registerExpires,
       audioRouteController: _audioBridge,
       audioCaptureConfig: _testPureTones
           ? const ce.AudioCaptureConfig(echoCancellation: false, noiseSuppression: false, autoGainControl: false)
@@ -1538,8 +1599,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     unawaited(engine.start());
   }
 
-  /// Ends the phone of a system whose session ended. An emergency call on it
-  /// goes on until somebody hangs up (#2598): the slot stays for that call
+  /// Ends the phone of a system whose session ended. An emergency call on it, or
+  /// a call back of the emergency service, goes on until somebody hangs up
+  /// (#2598, #3183): the slot stays for that call
   /// alone, and everything else of the system ends now.
   Future<void> _endSlot(String systemId) async {
     final slot = _slots[systemId];
@@ -1547,7 +1609,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (slot.parted) return;
     slot.parted = true;
     phoneWatch.settled(systemId);
-    for (final call in slot.engine.state.calls.where((c) => !c.isEnded && !_isEmergency(slot, c)).toList()) {
+    for (final call in slot.engine.state.calls.where((c) => !c.isEnded && !_outlivesSession(slot, c)).toList()) {
       // One that only rings here goes on ringing on the person's other devices
       unawaited(
         (call.state == ce.CallState.ringingIn
@@ -1765,6 +1827,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       final calls = await slot.connection.api.listMyLiveCalls(limit: 20);
       slot.ownCalls = calls.items;
       _markServerEmergencies(slot);
+      _markCallBacks(slot);
     } on Object {
       // Keep previous list on transient failure.
     }
@@ -1788,6 +1851,19 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       meta.goesOnToldToPhone = true;
       unawaited(_goesOnWhenRefused(telecomId));
     }
+  }
+
+  /// Notes which answered calls may be the emergency service calling this phone back: the server keeps
+  /// them past the end of the session (`outlives_session`). Only the call id of the INVITE tells which
+  /// call it is.
+  void _markCallBacks(_SystemSlot slot) {
+    for (final own in slot.ownCalls) {
+      for (final snap in slot.engine.state.calls) {
+        if (snap.isEnded || snap.serverCallId != own.id) continue;
+        _callMeta[_callKey(slot.system.id, snap.id)]?.callBack = own.outlivesSession ?? false;
+      }
+    }
+    _updateSystemsInCall();
   }
 
   /// Whether the server's own call of [snap] is known, past the moment in
@@ -2295,6 +2371,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final prevReg = slot.lastRegistration;
     slot.lastRegistration = state.registration;
     if (prevReg != state.registration) {
+      _registrationChanges.add(null);
       diagnostics.registration(_slots.keys.toList().indexOf(slot.system.id) + 1, state.registration, state.error);
     }
     if (state.registration == ce.RegistrationState.failed && prevReg != ce.RegistrationState.failed && !slot.parted) {
@@ -4340,6 +4417,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _phoneRetry?.cancel();
     _phoneRetry = null;
     phoneWatch.dispose();
+    unawaited(_registrationChanges.close());
     for (final meta in _callMeta.values) {
       meta.emergencyRead?.cancel();
     }
@@ -4576,6 +4654,10 @@ class _CallMeta {
   /// An emergency call: never hung up because the phone's call system
   /// refused it (P158d (2)).
   bool emergency = false;
+
+  /// The emergency service may be calling this phone back, and the person
+  /// answered: the call outlives the session (#3183).
+  bool callBack = false;
 
   /// An ordinary call to an extension whose digits are a help line where the
   /// phone is (#2692): the phone's call system may take them for an emergency

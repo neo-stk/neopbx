@@ -10,6 +10,7 @@
 				"account_name": "Lea Brandt",
 				"name": "Lea Brandt",
 				"enabled": true,
+				"forwarded_caller": "server",
 				"outbound_caller_id": "+493023125000",
 				"emergency_caller_id": "",
 				"outbound_calls": "all",

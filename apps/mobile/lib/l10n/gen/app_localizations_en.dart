@@ -2180,6 +2180,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Install updates while NeoPBX is not in use';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX could not look for updates. It looks again later.';
 
   @override
@@ -2188,9 +2191,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateFailedShort => 'Update failed';
+
+  @override
   String desktopUpdateInstall(String version) {
     return 'Install version $version';
   }
+
+  @override
+  String get desktopUpdateInterrupted =>
+      'An earlier software install on this computer was cut off. An administrator has to run “sudo dpkg --configure -a” before the update can go in.';
+
+  @override
+  String get desktopUpdateLocked => 'Another program is installing software at the moment. Try the update again later.';
+
+  @override
+  String get desktopUpdateNoSpace => 'There is not enough free space on this computer for the update.';
 
   @override
   String get desktopUpdateNotWritable =>
@@ -2199,6 +2215,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Someone else on this computer has NeoPBX open. Install the update once they have closed it.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'Version $version is ready. NeoPBX restarts for it.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Restart now';
+
+  @override
+  String get desktopUpdateWaitsFax => 'A fax is still going to the phone system. Restart once it is there.';
 
   @override
   String get desktopVoicemailMicDenied =>
@@ -2867,6 +2894,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get faxUnread => 'unread';
+
+  @override
+  String forwardActiveAll(String number) {
+    return 'All calls go to $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Calls while busy go to $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Unanswered calls go to $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Switch off';
 
   @override
   String forwardingAllCallers(String when) {
@@ -4260,6 +4305,38 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Connection';
+
+  @override
+  String get stayConnecting => 'Connecting';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX was stopped. Calls have not rung since $time.';
+  }
+
+  @override
+  String get stayOffline => 'Calls do not ring now';
+
+  @override
+  String get stayOpenAgain => 'Open NeoPBX to connect again.';
+
+  @override
+  String get stayReady => 'Ready for calls';
+
+  @override
+  String get staySetting => 'Stay connected for calls';
+
+  @override
+  String get staySettingText =>
+      'This app has no push service, so it stays connected to ring while it is closed. That costs battery.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Not connected to $names';
+  }
+
+  @override
   String get stepUpCode => 'Code from your app';
 
   @override
@@ -4476,6 +4553,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get undo => 'Undo';
+
+  @override
+  String get updateAllow => 'Android asks once whether NeoPBX may install its own updates.';
+
+  @override
+  String get updateAllowButton => 'Allow';
+
+  @override
+  String get updateBlocked => 'This phone does not allow the update. Ask your administrator.';
+
+  @override
+  String get updateBusy => 'Not during a call or while a fax is on its way. Try again afterwards.';
+
+  @override
+  String get updateByAdmin => 'Your administrator updates this app.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android did not take version $version: Google does not know its developer yet. The phone\'s developer options can allow such apps.';
+  }
+
+  @override
+  String get updateInstall => 'Update';
+
+  @override
+  String get updateInstallText => 'NeoPBX closes for a moment. Calls ring again right after, also before you open it.';
+
+  @override
+  String get updateLook => 'Look for updates';
+
+  @override
+  String get updateLooking => 'Looking for updates…';
+
+  @override
+  String get updateNetwork => 'Android could not check the update. Connect the phone to the internet and try again.';
+
+  @override
+  String get updateNoSpace => 'There is not enough space on this phone for the update.';
+
+  @override
+  String get updateOtherApp => 'The app that installed NeoPBX also updates it.';
+
+  @override
+  String get updateOwnBuild => 'This copy was not made by NeoPBX, so it gets no updates from it.';
+
+  @override
+  String updateReady(String version) {
+    return 'Version $version is ready.';
+  }
+
+  @override
+  String get updateTitle => 'Updates';
+
+  @override
+  String get updateUpToDate => 'NeoPBX is up to date.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Version $version is out. It downloads once the phone is on Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Download over Wi-Fi only';
 
   @override
   String get username => 'Username';

@@ -378,14 +378,16 @@ func newestLeg(call string, legs []*Leg) *Leg {
 }
 
 // trunkOfEndpoint is the line of a channel's endpoint ("PJSIP/trk-5",
-// "PJSIP/trk-5-2", "PJSIP/112@trk-5-loc"); "" for none.
+// "PJSIP/trk-5-2", "PJSIP/112@trk-5-loc", "PJSIP/fwd-5"); "" for none.
 func trunkOfEndpoint(ep string) string {
 	ep = strings.TrimPrefix(ep, "PJSIP/")
-	if _, trunk, ok := strings.Cut(ep, "@"+TrunkEndpointPrefix); ok {
-		return lineOfEndpoint(trunk)
+	if i := strings.LastIndexByte(ep, '@'); i >= 0 {
+		ep = ep[i+1:]
 	}
-	if strings.HasPrefix(ep, TrunkEndpointPrefix) {
-		return lineOfEndpoint(strings.TrimPrefix(ep, TrunkEndpointPrefix))
+	for _, prefix := range []string{TrunkEndpointPrefix, ForeignEndpointPrefix} {
+		if id, ok := strings.CutPrefix(ep, prefix); ok {
+			return lineOfEndpoint(id)
+		}
 	}
 	return ""
 }
