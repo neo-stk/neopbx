@@ -77,6 +77,10 @@ type OutboundDial struct {
 	plain   *TrunkChoice
 	pass    int
 	limited bool
+	// unseen is the hop the snapshot names when its leg was gone before a
+	// takeover could look, and unseenEnds the end of its ring time (wentUnseen).
+	unseen     *TrunkChoice
+	unseenEnds time.Time
 	// asked is the leg with the location whose provider is asked for a sign of
 	// life (hearLine), and dropped the one whose hang-up is out because none came
 	// (dropSilent).
@@ -1267,6 +1271,11 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 			return
 		}
 		c.e.noteTrunkFailure(leg.Trunk, fmt.Sprintf("cause_%d", leg.Cause))
+		if o.emergency && o.limited && leg.Trunk == o.choice.TrunkID && !c.e.now().Before(o.ends) {
+			// Its ring time was over: a server that stopped as it left the line
+			// may have had it hung up (#3246)
+			o.comesBack(o.choice)
+		}
 		o.tryNext(c)
 		return
 	}
