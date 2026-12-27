@@ -1,0 +1,4 @@
+# The SHA-256 of the certificate the Android app's releases are signed with
+# (docs/updates.md, The Android app). Android takes an update only from the
+# same one, so this never changes.
+5C:6D:5A:E5:D0:CD:B3:8E:B7:84:96:AD:D3:2A:BE:3E:E2:80:69:40:DB:EB:CD:C7:86:91:A4:13:7B:4F:B1:7C

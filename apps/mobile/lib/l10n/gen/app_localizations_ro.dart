@@ -4503,6 +4503,71 @@ class AppLocalizationsRo extends AppLocalizations {
   String get undo => 'Anulați';
 
   @override
+  String get updateAllow => 'Android întreabă o dată dacă NeoPBX își poate instala propriile actualizări.';
+
+  @override
+  String get updateAllowButton => 'Permite';
+
+  @override
+  String get updateBlocked => 'Acest telefon nu permite actualizarea. Întreabă administratorul.';
+
+  @override
+  String get updateBusy => 'Nu în timpul unui apel sau cât se trimite un fax. Încearcă din nou după aceea.';
+
+  @override
+  String get updateByAdmin => 'Administratorul tău actualizează această aplicație.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android nu a acceptat versiunea $version: Google nu îi cunoaște încă dezvoltatorul. Opțiunile pentru dezvoltatori ale telefonului pot permite astfel de aplicații.';
+  }
+
+  @override
+  String get updateInstall => 'Actualizează';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX se închide o clipă. Apelurile sună din nou imediat după aceea, și înainte să îl deschizi.';
+
+  @override
+  String get updateLook => 'Caută actualizări';
+
+  @override
+  String get updateLooking => 'Se caută actualizări…';
+
+  @override
+  String get updateNetwork =>
+      'Android nu a putut verifica actualizarea. Conectează telefonul la internet și încearcă din nou.';
+
+  @override
+  String get updateNoSpace => 'Nu este destul spațiu pe acest telefon pentru actualizare.';
+
+  @override
+  String get updateOtherApp => 'Aplicația care a instalat NeoPBX îl și actualizează.';
+
+  @override
+  String get updateOwnBuild => 'Această copie nu este făcută de NeoPBX, așa că nu primește actualizări de la el.';
+
+  @override
+  String updateReady(String version) {
+    return 'Versiunea $version este gata.';
+  }
+
+  @override
+  String get updateTitle => 'Actualizări';
+
+  @override
+  String get updateUpToDate => 'NeoPBX este la zi.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'A apărut versiunea $version. Se descarcă imediat ce telefonul este pe Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Descarcă doar prin Wi-Fi';
+
+  @override
   String get username => 'Nume de utilizator';
 
   @override

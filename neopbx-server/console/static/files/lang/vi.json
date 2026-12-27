@@ -8114,6 +8114,27 @@
       "search": "Tìm trong nhóm",
       "status_note": "Trạng thái"
     },
+    "update": {
+      "allow": "Android hỏi một lần xem NeoPBX có được cài các bản cập nhật của chính nó không.",
+      "allow_button": "Cho phép",
+      "blocked": "Điện thoại này không cho phép cập nhật. Hãy hỏi quản trị viên.",
+      "busy": "Không thể trong khi gọi hoặc khi đang gửi fax. Hãy thử lại sau đó.",
+      "by_admin": "Quản trị viên của bạn cập nhật ứng dụng này.",
+      "developer": "Android không nhận phiên bản {version}: Google chưa biết nhà phát triển. Tùy chọn nhà phát triển trên điện thoại có thể cho phép ứng dụng như vậy.",
+      "install": "Cập nhật",
+      "install_text": "NeoPBX đóng trong giây lát. Ngay sau đó cuộc gọi lại đổ chuông, cả trước khi bạn mở ứng dụng.",
+      "look": "Tìm bản cập nhật",
+      "looking": "Đang tìm bản cập nhật…",
+      "network": "Android không kiểm tra được bản cập nhật. Hãy kết nối điện thoại với internet và thử lại.",
+      "no_space": "Điện thoại không đủ chỗ cho bản cập nhật.",
+      "other_app": "Ứng dụng đã cài NeoPBX cũng cập nhật nó.",
+      "own_build": "Bản này không do NeoPBX tạo nên không nhận bản cập nhật.",
+      "ready": "Phiên bản {version} đã sẵn sàng.",
+      "title": "Cập nhật",
+      "up_to_date": "NeoPBX đã là bản mới nhất.",
+      "waits_wifi": "Đã có phiên bản {version}. Bản này được tải khi điện thoại dùng Wi-Fi.",
+      "wifi_only": "Chỉ tải qua Wi-Fi"
+    },
     "voicemail": {
       "access_denied": "Bạn không có quyền xem hoặc thay đổi hộp thư thoại này.",
       "active_greeting": "Lời chào đang dùng",

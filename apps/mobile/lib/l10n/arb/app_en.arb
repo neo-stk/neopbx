@@ -6461,6 +6461,97 @@
   "@undo": {
     "description": "Product key settings_ui.undo"
   },
+  "updateAllow": "Android asks once whether NeoPBX may install its own updates.",
+  "@updateAllow": {
+    "description": "Product key mobile.update.allow"
+  },
+  "updateAllowButton": "Allow",
+  "@updateAllowButton": {
+    "description": "Product key mobile.update.allow_button"
+  },
+  "updateBlocked": "This phone does not allow the update. Ask your administrator.",
+  "@updateBlocked": {
+    "description": "Product key mobile.update.blocked"
+  },
+  "updateBusy": "Not during a call or while a fax is on its way. Try again afterwards.",
+  "@updateBusy": {
+    "description": "Product key mobile.update.busy"
+  },
+  "updateByAdmin": "Your administrator updates this app.",
+  "@updateByAdmin": {
+    "description": "Product key mobile.update.by_admin"
+  },
+  "updateDeveloper": "Android did not take version {version}: Google does not know its developer yet. The phone's developer options can allow such apps.",
+  "@updateDeveloper": {
+    "description": "Product key mobile.update.developer",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateInstall": "Update",
+  "@updateInstall": {
+    "description": "Product key mobile.update.install"
+  },
+  "updateInstallText": "NeoPBX closes for a moment. Calls ring again right after, also before you open it.",
+  "@updateInstallText": {
+    "description": "Product key mobile.update.install_text"
+  },
+  "updateLook": "Look for updates",
+  "@updateLook": {
+    "description": "Product key mobile.update.look"
+  },
+  "updateLooking": "Looking for updates…",
+  "@updateLooking": {
+    "description": "Product key mobile.update.looking"
+  },
+  "updateNetwork": "Android could not check the update. Connect the phone to the internet and try again.",
+  "@updateNetwork": {
+    "description": "Product key mobile.update.network"
+  },
+  "updateNoSpace": "There is not enough space on this phone for the update.",
+  "@updateNoSpace": {
+    "description": "Product key mobile.update.no_space"
+  },
+  "updateOtherApp": "The app that installed NeoPBX also updates it.",
+  "@updateOtherApp": {
+    "description": "Product key mobile.update.other_app"
+  },
+  "updateOwnBuild": "This copy was not made by NeoPBX, so it gets no updates from it.",
+  "@updateOwnBuild": {
+    "description": "Product key mobile.update.own_build"
+  },
+  "updateReady": "Version {version} is ready.",
+  "@updateReady": {
+    "description": "Product key mobile.update.ready",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateTitle": "Updates",
+  "@updateTitle": {
+    "description": "Product key mobile.update.title"
+  },
+  "updateUpToDate": "NeoPBX is up to date.",
+  "@updateUpToDate": {
+    "description": "Product key mobile.update.up_to_date"
+  },
+  "updateWaitsWifi": "Version {version} is out. It downloads once the phone is on Wi-Fi.",
+  "@updateWaitsWifi": {
+    "description": "Product key mobile.update.waits_wifi",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateWifiOnly": "Download over Wi-Fi only",
+  "@updateWifiOnly": {
+    "description": "Product key mobile.update.wifi_only"
+  },
   "username": "Username",
   "@username": {
     "description": "Product key auth.username"

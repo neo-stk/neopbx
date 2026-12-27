@@ -4406,6 +4406,69 @@ class AppLocalizationsKo extends AppLocalizations {
   String get undo => '실행 취소';
 
   @override
+  String get updateAllow => 'NeoPBX가 자체 업데이트를 설치해도 되는지 Android가 한 번 묻습니다.';
+
+  @override
+  String get updateAllowButton => '허용';
+
+  @override
+  String get updateBlocked => '이 휴대전화는 업데이트를 허용하지 않습니다. 관리자에게 문의하세요.';
+
+  @override
+  String get updateBusy => '통화 중이거나 팩스를 보내는 동안에는 할 수 없습니다. 끝난 뒤 다시 시도하세요.';
+
+  @override
+  String get updateByAdmin => '관리자가 이 앱을 업데이트합니다.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android가 버전 $version을(를) 받아들이지 않았습니다. Google이 아직 개발자를 확인하지 않았습니다. 휴대전화의 개발자 옵션에서 이런 앱을 허용할 수 있습니다.';
+  }
+
+  @override
+  String get updateInstall => '업데이트';
+
+  @override
+  String get updateInstallText => 'NeoPBX가 잠시 닫힙니다. 열기 전에도 곧바로 다시 전화가 울립니다.';
+
+  @override
+  String get updateLook => '업데이트 확인';
+
+  @override
+  String get updateLooking => '업데이트 확인 중…';
+
+  @override
+  String get updateNetwork => 'Android가 업데이트를 확인하지 못했습니다. 휴대전화를 인터넷에 연결하고 다시 시도하세요.';
+
+  @override
+  String get updateNoSpace => '이 휴대전화에 업데이트할 공간이 부족합니다.';
+
+  @override
+  String get updateOtherApp => 'NeoPBX를 설치한 앱이 업데이트도 합니다.';
+
+  @override
+  String get updateOwnBuild => '이 사본은 NeoPBX에서 만든 것이 아니어서 업데이트를 받지 않습니다.';
+
+  @override
+  String updateReady(String version) {
+    return '버전 $version이(가) 준비되었습니다.';
+  }
+
+  @override
+  String get updateTitle => '업데이트';
+
+  @override
+  String get updateUpToDate => 'NeoPBX가 최신 상태입니다.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return '버전 $version이(가) 나왔습니다. 휴대전화가 Wi-Fi에 연결되면 다운로드합니다.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Wi-Fi에서만 다운로드';
+
+  @override
   String get username => '사용자 이름';
 
   @override

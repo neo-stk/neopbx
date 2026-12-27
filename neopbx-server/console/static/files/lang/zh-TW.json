@@ -8114,6 +8114,27 @@
       "search": "搜尋團隊",
       "status_note": "狀態"
     },
+    "update": {
+      "allow": "Android 會詢問一次是否允許 NeoPBX 安裝自己的更新。",
+      "allow_button": "允許",
+      "blocked": "此手機不允許更新。請詢問您的管理員。",
+      "busy": "通話中或傳真傳送中無法更新。請稍後再試。",
+      "by_admin": "由您的管理員更新此應用程式。",
+      "developer": "Android 未接受版本 {version}：Google 尚未認識其開發人員。可在手機的開發人員選項中允許這類應用程式。",
+      "install": "更新",
+      "install_text": "NeoPBX 會短暫關閉。之後來電會立即再次響鈴，即使您還沒開啟它。",
+      "look": "尋找更新",
+      "looking": "正在尋找更新…",
+      "network": "Android 無法檢查更新。請將手機連上網路後再試一次。",
+      "no_space": "此手機空間不足，無法更新。",
+      "other_app": "安裝 NeoPBX 的應用程式也會更新它。",
+      "own_build": "此副本不是由 NeoPBX 製作，因此不會收到更新。",
+      "ready": "版本 {version} 已就緒。",
+      "title": "更新",
+      "up_to_date": "NeoPBX 已是最新版本。",
+      "waits_wifi": "版本 {version} 已推出。手機連上 Wi-Fi 後便會下載。",
+      "wifi_only": "僅透過 Wi-Fi 下載"
+    },
     "voicemail": {
       "access_denied": "你沒有權限檢視或變更此語音信箱。",
       "active_greeting": "目前的問候語",

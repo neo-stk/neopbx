@@ -4494,6 +4494,70 @@ class AppLocalizationsId extends AppLocalizations {
   String get undo => 'Urungkan';
 
   @override
+  String get updateAllow => 'Android bertanya sekali apakah NeoPBX boleh memasang pembaruannya sendiri.';
+
+  @override
+  String get updateAllowButton => 'Izinkan';
+
+  @override
+  String get updateBlocked => 'Ponsel ini tidak mengizinkan pembaruan. Tanyakan administratormu.';
+
+  @override
+  String get updateBusy => 'Tidak saat ada panggilan atau faks sedang dikirim. Coba lagi setelahnya.';
+
+  @override
+  String get updateByAdmin => 'Administratormu memperbarui aplikasi ini.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android tidak menerima versi $version: Google belum mengenal pengembangnya. Opsi developer di ponsel dapat mengizinkan aplikasi seperti ini.';
+  }
+
+  @override
+  String get updateInstall => 'Perbarui';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX tertutup sebentar. Panggilan berdering lagi segera setelahnya, juga sebelum kamu membukanya.';
+
+  @override
+  String get updateLook => 'Cari pembaruan';
+
+  @override
+  String get updateLooking => 'Mencari pembaruan…';
+
+  @override
+  String get updateNetwork => 'Android tidak dapat memeriksa pembaruan. Hubungkan ponsel ke internet dan coba lagi.';
+
+  @override
+  String get updateNoSpace => 'Ruang di ponsel ini tidak cukup untuk pembaruan.';
+
+  @override
+  String get updateOtherApp => 'Aplikasi yang memasang NeoPBX juga memperbaruinya.';
+
+  @override
+  String get updateOwnBuild => 'Salinan ini bukan buatan NeoPBX, jadi tidak menerima pembaruan darinya.';
+
+  @override
+  String updateReady(String version) {
+    return 'Versi $version siap.';
+  }
+
+  @override
+  String get updateTitle => 'Pembaruan';
+
+  @override
+  String get updateUpToDate => 'NeoPBX sudah terbaru.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Versi $version sudah keluar. Versi ini diunduh begitu ponsel memakai Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Unduh hanya lewat Wi-Fi';
+
+  @override
   String get username => 'Nama pengguna';
 
   @override

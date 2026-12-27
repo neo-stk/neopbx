@@ -4520,6 +4520,71 @@ class AppLocalizationsFr extends AppLocalizations {
   String get undo => 'Annuler';
 
   @override
+  String get updateAllow => 'Android demande une fois si NeoPBX peut installer ses propres mises à jour.';
+
+  @override
+  String get updateAllowButton => 'Autoriser';
+
+  @override
+  String get updateBlocked => 'Ce téléphone n\'autorise pas la mise à jour. Demande à ton administrateur.';
+
+  @override
+  String get updateBusy => 'Pas pendant un appel ni pendant l\'envoi d\'un fax. Réessaie ensuite.';
+
+  @override
+  String get updateByAdmin => 'Ton administrateur met cette app à jour.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android n\'a pas accepté la version $version : Google ne connaît pas encore son développeur. Les options pour les développeurs du téléphone peuvent autoriser ces apps.';
+  }
+
+  @override
+  String get updateInstall => 'Mettre à jour';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX se ferme un instant. Les appels sonnent de nouveau juste après, même avant que tu l\'ouvres.';
+
+  @override
+  String get updateLook => 'Rechercher des mises à jour';
+
+  @override
+  String get updateLooking => 'Recherche de mises à jour…';
+
+  @override
+  String get updateNetwork =>
+      'Android n\'a pas pu vérifier la mise à jour. Connecte le téléphone à Internet et réessaie.';
+
+  @override
+  String get updateNoSpace => 'Il n\'y a pas assez de place sur ce téléphone pour la mise à jour.';
+
+  @override
+  String get updateOtherApp => 'L\'app qui a installé NeoPBX la met aussi à jour.';
+
+  @override
+  String get updateOwnBuild => 'Cette copie ne vient pas de NeoPBX, elle n\'en reçoit donc pas les mises à jour.';
+
+  @override
+  String updateReady(String version) {
+    return 'La version $version est prête.';
+  }
+
+  @override
+  String get updateTitle => 'Mises à jour';
+
+  @override
+  String get updateUpToDate => 'NeoPBX est à jour.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'La version $version est sortie. Elle se télécharge dès que le téléphone est en Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Télécharger en Wi-Fi seulement';
+
+  @override
   String get username => 'Nom d\'utilisateur';
 
   @override

@@ -20,6 +20,7 @@ import 'features/desktop/strip/strip_state.dart';
 import 'features/desktop/window/window_place.dart';
 import 'features/push/push_providers.dart';
 import 'features/shell/app_icon_badge.dart';
+import 'features/updates/app_updates.dart';
 
 Future<void> main([List<String> args = const []]) async {
   if (isDesktopPlatform && isFaxWindowProcess(args)) return runFaxWindowProcess(args);
@@ -94,6 +95,8 @@ ProviderContainer createAppContainer() {
   // must follow the app all the time.
   container.listen(carServiceProvider, (_, _) {});
   container.listen(phoneIconBadgeKeeperProvider, (_, _) {});
+  // The Android package from GitHub looks for its updates
+  container.listen(appUpdatesProvider, (_, _) {});
   // The log first, so that it has what desktop integration does.
   if (isDesktopPlatform) startAppLog(desktopAppDirectory());
   startDesktopIntegration(container);

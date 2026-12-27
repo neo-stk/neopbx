@@ -4516,6 +4516,72 @@ class AppLocalizationsDe extends AppLocalizations {
   String get undo => 'Rückgängig';
 
   @override
+  String get updateAllow => 'Android fragt einmal, ob NeoPBX seine eigenen Updates installieren darf.';
+
+  @override
+  String get updateAllowButton => 'Erlauben';
+
+  @override
+  String get updateBlocked => 'Dieses Telefon lässt das Update nicht zu. Frag deinen Administrator.';
+
+  @override
+  String get updateBusy =>
+      'Nicht während eines Anrufs oder solange ein Fax unterwegs ist. Versuch es danach noch einmal.';
+
+  @override
+  String get updateByAdmin => 'Dein Administrator aktualisiert diese App.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android hat Version $version nicht angenommen: Google kennt den Entwickler noch nicht. In den Entwickleroptionen des Telefons lassen sich solche Apps erlauben.';
+  }
+
+  @override
+  String get updateInstall => 'Aktualisieren';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX schließt sich kurz. Anrufe klingeln gleich danach wieder, auch bevor du die App öffnest.';
+
+  @override
+  String get updateLook => 'Nach Updates suchen';
+
+  @override
+  String get updateLooking => 'Suche nach Updates…';
+
+  @override
+  String get updateNetwork =>
+      'Android konnte das Update nicht prüfen. Verbinde das Telefon mit dem Internet und versuch es noch einmal.';
+
+  @override
+  String get updateNoSpace => 'Auf diesem Telefon ist nicht genug Platz für das Update.';
+
+  @override
+  String get updateOtherApp => 'Die App, die NeoPBX installiert hat, aktualisiert es auch.';
+
+  @override
+  String get updateOwnBuild => 'Diese Kopie stammt nicht von NeoPBX und bekommt deshalb keine Updates.';
+
+  @override
+  String updateReady(String version) {
+    return 'Version $version ist bereit.';
+  }
+
+  @override
+  String get updateTitle => 'Updates';
+
+  @override
+  String get updateUpToDate => 'NeoPBX ist aktuell.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Version $version ist da und wird geladen, sobald das Telefon im WLAN ist.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Nur über WLAN laden';
+
+  @override
   String get username => 'Benutzername';
 
   @override

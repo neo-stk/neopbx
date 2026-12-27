@@ -8114,6 +8114,27 @@
       "search": "Cari tim",
       "status_note": "Status"
     },
+    "update": {
+      "allow": "Android bertanya sekali apakah NeoPBX boleh memasang pembaruannya sendiri.",
+      "allow_button": "Izinkan",
+      "blocked": "Ponsel ini tidak mengizinkan pembaruan. Tanyakan administratormu.",
+      "busy": "Tidak saat ada panggilan atau faks sedang dikirim. Coba lagi setelahnya.",
+      "by_admin": "Administratormu memperbarui aplikasi ini.",
+      "developer": "Android tidak menerima versi {version}: Google belum mengenal pengembangnya. Opsi developer di ponsel dapat mengizinkan aplikasi seperti ini.",
+      "install": "Perbarui",
+      "install_text": "NeoPBX tertutup sebentar. Panggilan berdering lagi segera setelahnya, juga sebelum kamu membukanya.",
+      "look": "Cari pembaruan",
+      "looking": "Mencari pembaruan…",
+      "network": "Android tidak dapat memeriksa pembaruan. Hubungkan ponsel ke internet dan coba lagi.",
+      "no_space": "Ruang di ponsel ini tidak cukup untuk pembaruan.",
+      "other_app": "Aplikasi yang memasang NeoPBX juga memperbaruinya.",
+      "own_build": "Salinan ini bukan buatan NeoPBX, jadi tidak menerima pembaruan darinya.",
+      "ready": "Versi {version} siap.",
+      "title": "Pembaruan",
+      "up_to_date": "NeoPBX sudah terbaru.",
+      "waits_wifi": "Versi {version} sudah keluar. Versi ini diunduh begitu ponsel memakai Wi-Fi.",
+      "wifi_only": "Unduh hanya lewat Wi-Fi"
+    },
     "voicemail": {
       "access_denied": "Anda tidak memiliki izin untuk melihat atau mengubah kotak pesan ini.",
       "active_greeting": "Salam aktif",

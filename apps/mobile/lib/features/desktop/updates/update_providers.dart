@@ -246,10 +246,14 @@ String? updaterOffReason({
 /// [proxy] finds the system's proxy for https (`host:port`, or null), once,
 /// before the first request (P155a (8)).
 class UpdateHttp {
-  UpdateHttp({bool Function(Uri url)? allowed, this.bodyDeadline = const Duration(minutes: 1), this.proxy})
-    : _allowed = allowed ?? updateUrlAllowed {
+  UpdateHttp({
+    bool Function(Uri url)? allowed,
+    this.bodyDeadline = const Duration(minutes: 1),
+    this.proxy,
+    String userAgent = 'NeoPBX desktop',
+  }) : _allowed = allowed ?? updateUrlAllowed {
     client
-      ..userAgent = 'NeoPBX desktop'
+      ..userAgent = userAgent
       ..connectionTimeout = const Duration(seconds: 30);
   }
 

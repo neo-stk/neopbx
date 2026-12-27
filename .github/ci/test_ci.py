@@ -83,6 +83,7 @@ class Rules(unittest.TestCase):
                 {"mobile", "desktop-app"} | {j for j in OWN if j.startswith("sip-core-")},
             "neopbx-server/openapi/openapi.json": {"mobile"},
             "neopbx-server/updater/release-key.pub": {"mobile", "native-install", "native-walk", "vm-image"},
+            "neopbx-server/cmd/releasesign/android-certificate.txt": {"mobile", "native-install", "native-walk", "vm-image"},
         }
         for f, want in cases.items():
             with self.subTest(f=f):
@@ -735,6 +736,48 @@ class DesktopRelease(unittest.TestCase):
         if "parts/macos" in moved or "parts/linux" not in moved or "parts/windows" not in moved:
             broken.append("macOS in what is signed, or Windows or Linux missing")
         return broken
+
+    def android_rules(self, text):
+        """What breaks about the Android app's key in the workflow text: it is read by one job alone, on
+        a tag, which runs nothing of the repository's, and its APK's certificate is compared twice."""
+        broken = []
+        jobs = _workflow_jobs(text)
+        if [job for job, body in jobs.items() if "secrets.ANDROID_" in body] != ["android-sign"]:
+            broken.append("the Android key outside the job that signs with it")
+        key = jobs.get("android-sign", "")
+        for line in key.splitlines():
+            if "secrets." in line and "github.event_name == 'push' &&" not in line:
+                broken.append("the Android key without a tag push")
+        if re.search(r"actions/checkout|uses: \./|apps/mobile/|neopbx-server", key) or "permissions: {}" not in key:
+            broken.append("code of the repository beside the Android key")
+        if "secrets" in jobs.get("android", ""):
+            broken.append("a secret in the Android build")
+        sign = jobs.get("sign", "")
+        for job, body in (("android-sign", key), ("sign", sign)):
+            if 'apksigner" verify --print-certs' not in body or 'if [ "$got" != "$CERTIFICATE" ]' not in body:
+                broken.append("%s does not compare the certificate" % job)
+        compared, signed = sign.find('if [ "$got" != "$CERTIFICATE" ]'), sign.find('/releasesign" android -dir')
+        if compared < 0 or signed < compared or sign.find("gh release create") < signed:
+            broken.append("the APK signed into the list, or published, before its certificate is compared")
+        return broken
+
+    def test_the_android_key_keeps_its_rules(self):
+        text = self.read(self.WORKFLOW)
+        self.assertEqual(self.android_rules(text), [])
+        store = "          KEYSTORE: ${{ github.event_name == 'push' && secrets.ANDROID_SIGNING_KEYSTORE || '' }}\n"
+        compare = 'if [ "$got" != "$CERTIFICATE" ]'
+        for reason, changed in {
+            "the Android key outside the job that signs with it":
+                text.replace("          CODE: ${{ needs", "          K: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}\n          CODE: ${{ needs", 1),
+            "the Android key without a tag push": text.replace(store, "          KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}\n", 1),
+            "code of the repository beside the Android key":
+                text.replace("    permissions: {}\n", "", 1),
+            "android-sign does not compare the certificate": text.replace(compare, "if false", 1),
+            "sign does not compare the certificate": "if false".join(text.rsplit(compare, 1)),
+        }.items():
+            with self.subTest(reason):
+                self.assertNotEqual(changed, text, "the mutation changed nothing")
+                self.assertIn(reason, self.android_rules(changed))
 
     def test_the_workflow_keeps_its_rules(self):
         self.assertEqual(self.rules(self.read(self.WORKFLOW), self.read(self.BUILD)), [])

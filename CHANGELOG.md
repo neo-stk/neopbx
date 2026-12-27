@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+### Added
+- The Android app comes with each release as an APK, a preview for Android 9 and later. It looks for new versions itself,
+  over Wi-Fi alone if you like, checks their signature and installs one when you tap **Update**, never during a call. An
+  administrator can switch that off in the device management (`app_updates`) (#3231).
+
 ### Fixed
 - The desktop app for Linux stays in the tray when you close its window, so calls still ring. It asks the first time, as on
   Windows. Before, closing the window ended the app (#3212).

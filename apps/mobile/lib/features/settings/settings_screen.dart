@@ -32,6 +32,7 @@ import '../push/push_providers.dart';
 import '../shell/home_shell.dart';
 import '../status/status_repository.dart';
 import '../status/status_view.dart';
+import '../updates/update_widgets.dart';
 import 'account_security_repository.dart';
 import 'audio_test_panel.dart';
 import 'call_audio_service.dart';
@@ -826,7 +827,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ];
 
     final aboutItems = <Widget>[
-      if (!isDesktopPlatform) ...[GroupLabel(l10n.settingsAbout), const Hairline()],
+      if (!isDesktopPlatform) ...[const UpdatesSection(), GroupLabel(l10n.settingsAbout), const Hairline()],
       if (isDesktopPlatform) ...[
         LineRow(icon: NeoIcons.about, label: 'NeoPBX', subtitle: l10n.settingsVersion(appVersion), opens: false),
         for (final system in systems.systems)

@@ -521,6 +521,59 @@ Nothing is tagged, signed with the release key or published.
 `releasesign desktop-verify -dir DIST -key release-key.pub -version X.Y.Z` checks a desktop release
 folder the way the app does.
 
+### The Android app
+
+The Android app comes with the desktop release, under the same tag: `neopbx-android-X.Y.Z-arm64.apk` for
+Android 9 and later on 64-bit ARM phones, and a list of its own, `android-manifest.json` with
+`android-manifest.json.sig`. No desktop app reads that list, and the Android app reads no other. It has the
+fields of `manifest.json` with the product `neopbx-android`, and also `package` (`org.neopbx.app`),
+`certificate_sha256` and, per file, `version_code`.
+
+The version code is Android's own number of a version, and an update needs a higher one:
+(major × 10000 + minor × 100 + patch) × 1000, plus N for `-rc.N` and 900 for the release itself. 27.1.0 is
+270100900. 901 to 999 are free for a store's builds of the same version. A build that is no release has the
+version code 1, below every release's.
+
+Two jobs of `.github/workflows/desktop-release.yml` make it:
+
+1. **Android app (unsigned)** builds it with `apps/mobile/tool/android_release_build.sh`, without any secret,
+   and prints its SHA-256.
+2. **Android app (signed)** checks out nothing and runs only the runner's own tools: it compares the sum, signs
+   with the secrets `ANDROID_SIGNING_KEYSTORE` (a PKCS12 file in base64, alias `neopbx`) and
+   `ANDROID_SIGNING_PASSWORD`, and compares the APK's certificate with
+   `neopbx-server/cmd/releasesign/android-certificate.txt`.
+
+The sign job reads the certificate from the APK again before it signs `android-manifest.json` with the release
+key (`releasesign android`, `releasesign android-verify`). Without the secrets, or when one of the two jobs
+fails, the release goes out without an APK, and its text says so. A dry run signs with a key made for the run.
+`.github/ci/test_ci.py` keeps these rules.
+
+Android takes an update only with the certificate of the installed app. When the key is lost, every person has
+to remove the app and install it anew, so the key is in the vault, and the certificate's SHA-256 is in the
+repository and in the app.
+
+How the app looks for updates and installs them: [mobile.md](mobile.md#updates-of-the-apk-from-github).
+
+#### Google's developer verification
+
+As of 27 December 2026. Google is starting to let certified Android devices install only apps whose developer is
+registered with Google.
+
+- An APK from GitHub installs in Germany, Austria and Switzerland as before. So far only apps from seven app
+  stores in Brazil, Indonesia, Singapore and Thailand are checked, since 30 September 2026.
+- The worldwide rollout begins in January 2027 with these stores and then covers "all installation sources" in
+  all countries "over several months". Google names no date per country
+  ([Google, 19 November 2026](https://developer.android.com/blog/posts/android-developer-verification-2027)).
+- From then on an app that is not registered neither installs nor updates
+  ([Google's answers](https://developer.android.com/developer-verification/guides/faq)), unless the person turned
+  on **Allow apps from unverified developers** in the phone's developer options, which takes a day
+  ([Android Help](https://support.google.com/android/answer/17588095)).
+- Apps a device management installs on managed devices are not checked.
+- NeoPBX is not registered yet. It takes an account in the Android Developer Console for the company, and then
+  the package name with the certificate above.
+
+When Android refuses an update for this reason, the app says so and names the developer options.
+
 ### Installing an unsigned package
 
 The packages carry no code signature yet; the updater's manifest is signed, the files themselves are

@@ -8114,6 +8114,27 @@
       "search": "Search the team",
       "status_note": "Status"
     },
+    "update": {
+      "allow": "Android asks once whether NeoPBX may install its own updates.",
+      "allow_button": "Allow",
+      "blocked": "This phone does not allow the update. Ask your administrator.",
+      "busy": "Not during a call or while a fax is on its way. Try again afterwards.",
+      "by_admin": "Your administrator updates this app.",
+      "developer": "Android did not take version {version}: Google does not know its developer yet. The phone's developer options can allow such apps.",
+      "install": "Update",
+      "install_text": "NeoPBX closes for a moment. Calls ring again right after, also before you open it.",
+      "look": "Look for updates",
+      "looking": "Looking for updates…",
+      "network": "Android could not check the update. Connect the phone to the internet and try again.",
+      "no_space": "There is not enough space on this phone for the update.",
+      "other_app": "The app that installed NeoPBX also updates it.",
+      "own_build": "This copy was not made by NeoPBX, so it gets no updates from it.",
+      "ready": "Version {version} is ready.",
+      "title": "Updates",
+      "up_to_date": "NeoPBX is up to date.",
+      "waits_wifi": "Version {version} is out. It downloads once the phone is on Wi-Fi.",
+      "wifi_only": "Download over Wi-Fi only"
+    },
     "voicemail": {
       "access_denied": "You do not have permission to view or change this mailbox.",
       "active_greeting": "Active greeting",

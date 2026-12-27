@@ -4402,6 +4402,69 @@ class AppLocalizationsZh extends AppLocalizations {
   String get undo => '撤销';
 
   @override
+  String get updateAllow => 'Android 会询问一次是否允许 NeoPBX 安装自己的更新。';
+
+  @override
+  String get updateAllowButton => '允许';
+
+  @override
+  String get updateBlocked => '此手机不允许更新。请询问你的管理员。';
+
+  @override
+  String get updateBusy => '通话中或传真发送中无法更新。请稍后再试。';
+
+  @override
+  String get updateByAdmin => '由你的管理员更新此应用。';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android 未接受版本 $version：Google 尚未认识其开发者。可在手机的开发者选项中允许这类应用。';
+  }
+
+  @override
+  String get updateInstall => '更新';
+
+  @override
+  String get updateInstallText => 'NeoPBX 会短暂关闭。之后来电会立即再次响铃，即使你还没打开它。';
+
+  @override
+  String get updateLook => '查找更新';
+
+  @override
+  String get updateLooking => '正在查找更新…';
+
+  @override
+  String get updateNetwork => 'Android 无法检查更新。请将手机连上网络后重试。';
+
+  @override
+  String get updateNoSpace => '此手机空间不足，无法更新。';
+
+  @override
+  String get updateOtherApp => '安装 NeoPBX 的应用也会更新它。';
+
+  @override
+  String get updateOwnBuild => '此副本不是由 NeoPBX 制作，因此不会收到更新。';
+
+  @override
+  String updateReady(String version) {
+    return '版本 $version 已就绪。';
+  }
+
+  @override
+  String get updateTitle => '更新';
+
+  @override
+  String get updateUpToDate => 'NeoPBX 已是最新版本。';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return '版本 $version 已发布。手机连上 Wi-Fi 后便会下载。';
+  }
+
+  @override
+  String get updateWifiOnly => '仅通过 Wi-Fi 下载';
+
+  @override
   String get username => '用户名';
 
   @override
@@ -9175,6 +9238,69 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get undo => '復原';
+
+  @override
+  String get updateAllow => 'Android 會詢問一次是否允許 NeoPBX 安裝自己的更新。';
+
+  @override
+  String get updateAllowButton => '允許';
+
+  @override
+  String get updateBlocked => '此手機不允許更新。請詢問您的管理員。';
+
+  @override
+  String get updateBusy => '通話中或傳真傳送中無法更新。請稍後再試。';
+
+  @override
+  String get updateByAdmin => '由您的管理員更新此應用程式。';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android 未接受版本 $version：Google 尚未認識其開發人員。可在手機的開發人員選項中允許這類應用程式。';
+  }
+
+  @override
+  String get updateInstall => '更新';
+
+  @override
+  String get updateInstallText => 'NeoPBX 會短暫關閉。之後來電會立即再次響鈴，即使您還沒開啟它。';
+
+  @override
+  String get updateLook => '尋找更新';
+
+  @override
+  String get updateLooking => '正在尋找更新…';
+
+  @override
+  String get updateNetwork => 'Android 無法檢查更新。請將手機連上網路後再試一次。';
+
+  @override
+  String get updateNoSpace => '此手機空間不足，無法更新。';
+
+  @override
+  String get updateOtherApp => '安裝 NeoPBX 的應用程式也會更新它。';
+
+  @override
+  String get updateOwnBuild => '此副本不是由 NeoPBX 製作，因此不會收到更新。';
+
+  @override
+  String updateReady(String version) {
+    return '版本 $version 已就緒。';
+  }
+
+  @override
+  String get updateTitle => '更新';
+
+  @override
+  String get updateUpToDate => 'NeoPBX 已是最新版本。';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return '版本 $version 已推出。手機連上 Wi-Fi 後便會下載。';
+  }
+
+  @override
+  String get updateWifiOnly => '僅透過 Wi-Fi 下載';
 
   @override
   String get username => '使用者名稱';

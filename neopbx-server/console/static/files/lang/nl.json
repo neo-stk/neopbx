@@ -8114,6 +8114,27 @@
       "search": "Team doorzoeken",
       "status_note": "Status"
     },
+    "update": {
+      "allow": "Android vraagt één keer of NeoPBX zijn eigen updates mag installeren.",
+      "allow_button": "Toestaan",
+      "blocked": "Deze telefoon staat de update niet toe. Vraag het je beheerder.",
+      "busy": "Niet tijdens een oproep of terwijl een fax onderweg is. Probeer het daarna opnieuw.",
+      "by_admin": "Je beheerder werkt deze app bij.",
+      "developer": "Android nam versie {version} niet aan: Google kent de ontwikkelaar nog niet. In de ontwikkelaarsopties van de telefoon kun je zulke apps toestaan.",
+      "install": "Bijwerken",
+      "install_text": "NeoPBX sluit even. Oproepen gaan direct daarna weer over, ook voordat je de app opent.",
+      "look": "Naar updates zoeken",
+      "looking": "Zoeken naar updates…",
+      "network": "Android kon de update niet controleren. Verbind de telefoon met internet en probeer het opnieuw.",
+      "no_space": "Er is niet genoeg ruimte op deze telefoon voor de update.",
+      "other_app": "De app die NeoPBX heeft geïnstalleerd, werkt het ook bij.",
+      "own_build": "Deze kopie is niet door NeoPBX gemaakt en krijgt er dus geen updates van.",
+      "ready": "Versie {version} staat klaar.",
+      "title": "Updates",
+      "up_to_date": "NeoPBX is bijgewerkt.",
+      "waits_wifi": "Versie {version} is uit. Die wordt gedownload zodra de telefoon wifi heeft.",
+      "wifi_only": "Alleen via wifi downloaden"
+    },
     "voicemail": {
       "access_denied": "Je hebt geen rechten om deze voicemailbox te bekijken of te wijzigen.",
       "active_greeting": "Actieve begroeting",

@@ -1,0 +1,12 @@
+<!-- Only in the APK we release ourselves (-PneopbxDirect=true, docs/mobile.md,
+     "The APK from GitHub"): it installs its own updates. A store's build has none of this. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- AppUpdates.kt: an update of the app itself, and nothing else. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <application>
+        <receiver
+            android:name=".AppUpdateReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

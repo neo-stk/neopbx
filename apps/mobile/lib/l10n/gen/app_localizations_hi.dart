@@ -4477,6 +4477,70 @@ class AppLocalizationsHi extends AppLocalizations {
   String get undo => 'पूर्ववत करें';
 
   @override
+  String get updateAllow => 'Android एक बार पूछता है कि क्या NeoPBX अपने अपडेट इंस्टॉल कर सकता है।';
+
+  @override
+  String get updateAllowButton => 'अनुमति दें';
+
+  @override
+  String get updateBlocked => 'यह फ़ोन अपडेट की अनुमति नहीं देता। अपने एडमिनिस्ट्रेटर से पूछें।';
+
+  @override
+  String get updateBusy => 'कॉल के दौरान या फ़ैक्स भेजे जाते समय नहीं। उसके बाद फिर कोशिश करें।';
+
+  @override
+  String get updateByAdmin => 'आपका एडमिनिस्ट्रेटर इस ऐप को अपडेट करता है।';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android ने संस्करण $version नहीं लिया: Google इसके डेवलपर को अभी नहीं जानता। फ़ोन के डेवलपर विकल्प ऐसे ऐप की अनुमति दे सकते हैं।';
+  }
+
+  @override
+  String get updateInstall => 'अपडेट करें';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX थोड़ी देर के लिए बंद होता है। उसके तुरंत बाद कॉल फिर बजती हैं, आपके खोलने से पहले भी।';
+
+  @override
+  String get updateLook => 'अपडेट खोजें';
+
+  @override
+  String get updateLooking => 'अपडेट खोजे जा रहे हैं…';
+
+  @override
+  String get updateNetwork => 'Android अपडेट की जाँच नहीं कर सका। फ़ोन को इंटरनेट से कनेक्ट करें और फिर कोशिश करें।';
+
+  @override
+  String get updateNoSpace => 'अपडेट के लिए इस फ़ोन पर पर्याप्त जगह नहीं है।';
+
+  @override
+  String get updateOtherApp => 'जिस ऐप ने NeoPBX इंस्टॉल किया, वही इसे अपडेट भी करता है।';
+
+  @override
+  String get updateOwnBuild => 'यह कॉपी NeoPBX ने नहीं बनाई, इसलिए इसे उससे अपडेट नहीं मिलते।';
+
+  @override
+  String updateReady(String version) {
+    return 'संस्करण $version तैयार है।';
+  }
+
+  @override
+  String get updateTitle => 'अपडेट';
+
+  @override
+  String get updateUpToDate => 'NeoPBX अप टू डेट है।';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'संस्करण $version आ गया है। फ़ोन के Wi-Fi पर आते ही यह डाउनलोड होगा।';
+  }
+
+  @override
+  String get updateWifiOnly => 'केवल Wi-Fi पर डाउनलोड करें';
+
+  @override
   String get username => 'उपयोगकर्ता नाम';
 
   @override

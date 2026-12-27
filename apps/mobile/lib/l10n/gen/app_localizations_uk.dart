@@ -4487,6 +4487,70 @@ class AppLocalizationsUk extends AppLocalizations {
   String get undo => 'Скасувати';
 
   @override
+  String get updateAllow => 'Android один раз запитає, чи може NeoPBX встановлювати власні оновлення.';
+
+  @override
+  String get updateAllowButton => 'Дозволити';
+
+  @override
+  String get updateBlocked => 'Цей телефон не дозволяє оновлення. Запитай адміністратора.';
+
+  @override
+  String get updateBusy => 'Не під час дзвінка й не поки надсилається факс. Спробуй ще раз потім.';
+
+  @override
+  String get updateByAdmin => 'Цей застосунок оновлює твій адміністратор.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android не прийняв версію $version: Google ще не знає її розробника. Такі застосунки можна дозволити в параметрах розробника на телефоні.';
+  }
+
+  @override
+  String get updateInstall => 'Оновити';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX закриється на мить. Одразу після цього дзвінки знову дзвонять, ще до того, як ти його відкриєш.';
+
+  @override
+  String get updateLook => 'Шукати оновлення';
+
+  @override
+  String get updateLooking => 'Пошук оновлень…';
+
+  @override
+  String get updateNetwork => 'Android не зміг перевірити оновлення. Під\'єднай телефон до інтернету й спробуй ще раз.';
+
+  @override
+  String get updateNoSpace => 'На телефоні недостатньо місця для оновлення.';
+
+  @override
+  String get updateOtherApp => 'Застосунок, який встановив NeoPBX, також його оновлює.';
+
+  @override
+  String get updateOwnBuild => 'Цю копію зробив не NeoPBX, тому вона не отримує від нього оновлень.';
+
+  @override
+  String updateReady(String version) {
+    return 'Версія $version готова.';
+  }
+
+  @override
+  String get updateTitle => 'Оновлення';
+
+  @override
+  String get updateUpToDate => 'NeoPBX має найновішу версію.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Вийшла версія $version. Вона завантажиться, щойно телефон буде у Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Завантажувати лише через Wi-Fi';
+
+  @override
   String get username => 'Ім\'я користувача';
 
   @override

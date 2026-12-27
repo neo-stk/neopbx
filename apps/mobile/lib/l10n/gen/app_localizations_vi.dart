@@ -4481,6 +4481,71 @@ class AppLocalizationsVi extends AppLocalizations {
   String get undo => 'Hoàn tác';
 
   @override
+  String get updateAllow => 'Android hỏi một lần xem NeoPBX có được cài các bản cập nhật của chính nó không.';
+
+  @override
+  String get updateAllowButton => 'Cho phép';
+
+  @override
+  String get updateBlocked => 'Điện thoại này không cho phép cập nhật. Hãy hỏi quản trị viên.';
+
+  @override
+  String get updateBusy => 'Không thể trong khi gọi hoặc khi đang gửi fax. Hãy thử lại sau đó.';
+
+  @override
+  String get updateByAdmin => 'Quản trị viên của bạn cập nhật ứng dụng này.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android không nhận phiên bản $version: Google chưa biết nhà phát triển. Tùy chọn nhà phát triển trên điện thoại có thể cho phép ứng dụng như vậy.';
+  }
+
+  @override
+  String get updateInstall => 'Cập nhật';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX đóng trong giây lát. Ngay sau đó cuộc gọi lại đổ chuông, cả trước khi bạn mở ứng dụng.';
+
+  @override
+  String get updateLook => 'Tìm bản cập nhật';
+
+  @override
+  String get updateLooking => 'Đang tìm bản cập nhật…';
+
+  @override
+  String get updateNetwork =>
+      'Android không kiểm tra được bản cập nhật. Hãy kết nối điện thoại với internet và thử lại.';
+
+  @override
+  String get updateNoSpace => 'Điện thoại không đủ chỗ cho bản cập nhật.';
+
+  @override
+  String get updateOtherApp => 'Ứng dụng đã cài NeoPBX cũng cập nhật nó.';
+
+  @override
+  String get updateOwnBuild => 'Bản này không do NeoPBX tạo nên không nhận bản cập nhật.';
+
+  @override
+  String updateReady(String version) {
+    return 'Phiên bản $version đã sẵn sàng.';
+  }
+
+  @override
+  String get updateTitle => 'Cập nhật';
+
+  @override
+  String get updateUpToDate => 'NeoPBX đã là bản mới nhất.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Đã có phiên bản $version. Bản này được tải khi điện thoại dùng Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Chỉ tải qua Wi-Fi';
+
+  @override
   String get username => 'Tên người dùng';
 
   @override

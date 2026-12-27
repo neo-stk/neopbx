@@ -8114,6 +8114,27 @@
       "search": "Cerca nel team",
       "status_note": "Stato"
     },
+    "update": {
+      "allow": "Android chiede una volta se NeoPBX può installare i propri aggiornamenti.",
+      "allow_button": "Consenti",
+      "blocked": "Questo telefono non consente l'aggiornamento. Chiedi al tuo amministratore.",
+      "busy": "Non durante una chiamata o mentre un fax è in invio. Riprova dopo.",
+      "by_admin": "Il tuo amministratore aggiorna questa app.",
+      "developer": "Android non ha accettato la versione {version}: Google non conosce ancora il suo sviluppatore. Le opzioni sviluppatore del telefono possono consentire queste app.",
+      "install": "Aggiorna",
+      "install_text": "NeoPBX si chiude per un momento. Le chiamate squillano di nuovo subito dopo, anche prima che tu lo apra.",
+      "look": "Cerca aggiornamenti",
+      "looking": "Ricerca di aggiornamenti…",
+      "network": "Android non ha potuto controllare l'aggiornamento. Connetti il telefono a internet e riprova.",
+      "no_space": "Su questo telefono non c'è abbastanza spazio per l'aggiornamento.",
+      "other_app": "L'app che ha installato NeoPBX lo aggiorna anche.",
+      "own_build": "Questa copia non è di NeoPBX, quindi non ne riceve gli aggiornamenti.",
+      "ready": "La versione {version} è pronta.",
+      "title": "Aggiornamenti",
+      "up_to_date": "NeoPBX è aggiornato.",
+      "waits_wifi": "È uscita la versione {version}. Si scarica quando il telefono è in Wi-Fi.",
+      "wifi_only": "Scarica solo con il Wi-Fi"
+    },
     "voicemail": {
       "access_denied": "Non hai il permesso di vedere o modificare questa segreteria.",
       "active_greeting": "Messaggio di benvenuto attivo",

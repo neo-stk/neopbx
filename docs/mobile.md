@@ -269,6 +269,7 @@ configuration**. This works on devices and work profiles that a device managemen
 | Key | Type | Value |
 |---|---|---|
 | `certificate_authorities` | string | The authority's certificate in PEM (`-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`), up to 20 one after the other |
+| `app_updates` | bool | `false` stops [the APK from GitHub](#updates-of-the-apk-from-github) from looking for updates |
 
 Line breaks may be missing or written as `\n`, as a form with one line makes them.
 
@@ -1026,11 +1027,48 @@ phones scroll the upper part and keep Hang up, Answer and Decline in place.
 
 ## Accounts and keys
 
-There are no Apple, Google or signing accounts for NeoPBX yet (decision P60). The app builds and
-runs without any: debug builds, an unsigned release APK, and the iOS simulator. Keys come from
+There are no Apple or Google accounts for NeoPBX yet (decision P60). The app builds and
+runs without any: debug builds, an unsigned release APK, and the iOS simulator. The APK of our releases is signed
+in the release workflow ([updates.md](updates.md#the-android-app)). For a build of your own, keys come from
 files that are never in the repository: `android/key.properties` for the release signing, and the
 iOS team is set in Xcode by whoever has the account. No `google-services.json`, provisioning
 profile or team id goes into the repository.
+
+## The APK from GitHub
+
+Each release has an APK, as a preview ([updates.md](updates.md#the-android-app)). It is the same app as a store's
+build, with one more part in `android/app/src/direct`: it updates itself. That part and its permissions are compiled
+in only with the Gradle property `neopbxDirect`;
+`NEOPBX_DIRECT` tells the Dart side. `tool/android_release_build.sh` sets both, and
+`tool/check_android_direct.sh` checks in CI that a store's build has none of it.
+
+A store refuses apps that install packages (`REQUEST_INSTALL_PACKAGES`), so a build for a store must not have it.
+
+### Updates of the APK from GitHub
+
+The app looks about every six hours, and when somebody opens it after a longer time. It checks a release the way the
+desktop app does (`DesktopUpdater` with `UpdateProduct.android`): the list's signature against the release key, the
+product, the version, the release channel, the hosts, and the APK's size and SHA-256. It downloads over Wi-Fi alone
+until the person allows any connection. Then one line above the app's pages says that the version is ready.
+
+Nothing installs without a tap on **Update**, and nothing while a call is up or rings, a fax is on its way, or a
+hang-up has not reached its server. `AppUpdates.kt` then checks the file once more: the package name, that its only
+certificate is ours, and a higher version code. It copies the APK into an installer session, compares the SHA-256 of
+what it copied, asks again whether a call is up, and commits.
+
+Before the first update the person allows NeoPBX to install apps, on a page of Android's; the app says so first and
+goes on when they come back. From Android 12 on nothing more is asked. Android 9 to 11 ask at every update, and a
+call that begins while the question is open takes the update back. Android ends the app, and the new one registers
+again without being opened, after 10 to 20 seconds in our tests.
+
+The app does not update itself
+
+- when a store or a device management installed it: they update it;
+- when the administrator set `app_updates` to `false` in the [managed configuration](#your-own-certificate-authority-on-android);
+- when somebody else built and signed it.
+
+Settings says which of these it is. When Android refuses an update because Google does not know the developer
+([updates.md](updates.md#googles-developer-verification)), the app says that too.
 
 ## Building and testing
 

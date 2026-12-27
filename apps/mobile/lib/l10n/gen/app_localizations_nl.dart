@@ -4505,6 +4505,71 @@ class AppLocalizationsNl extends AppLocalizations {
   String get undo => 'Ongedaan maken';
 
   @override
+  String get updateAllow => 'Android vraagt één keer of NeoPBX zijn eigen updates mag installeren.';
+
+  @override
+  String get updateAllowButton => 'Toestaan';
+
+  @override
+  String get updateBlocked => 'Deze telefoon staat de update niet toe. Vraag het je beheerder.';
+
+  @override
+  String get updateBusy => 'Niet tijdens een oproep of terwijl een fax onderweg is. Probeer het daarna opnieuw.';
+
+  @override
+  String get updateByAdmin => 'Je beheerder werkt deze app bij.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android nam versie $version niet aan: Google kent de ontwikkelaar nog niet. In de ontwikkelaarsopties van de telefoon kun je zulke apps toestaan.';
+  }
+
+  @override
+  String get updateInstall => 'Bijwerken';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX sluit even. Oproepen gaan direct daarna weer over, ook voordat je de app opent.';
+
+  @override
+  String get updateLook => 'Naar updates zoeken';
+
+  @override
+  String get updateLooking => 'Zoeken naar updates…';
+
+  @override
+  String get updateNetwork =>
+      'Android kon de update niet controleren. Verbind de telefoon met internet en probeer het opnieuw.';
+
+  @override
+  String get updateNoSpace => 'Er is niet genoeg ruimte op deze telefoon voor de update.';
+
+  @override
+  String get updateOtherApp => 'De app die NeoPBX heeft geïnstalleerd, werkt het ook bij.';
+
+  @override
+  String get updateOwnBuild => 'Deze kopie is niet door NeoPBX gemaakt en krijgt er dus geen updates van.';
+
+  @override
+  String updateReady(String version) {
+    return 'Versie $version staat klaar.';
+  }
+
+  @override
+  String get updateTitle => 'Updates';
+
+  @override
+  String get updateUpToDate => 'NeoPBX is bijgewerkt.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Versie $version is uit. Die wordt gedownload zodra de telefoon wifi heeft.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Alleen via wifi downloaden';
+
+  @override
   String get username => 'Gebruikersnaam';
 
   @override

@@ -4509,6 +4509,71 @@ class AppLocalizationsPt extends AppLocalizations {
   String get undo => 'Anular';
 
   @override
+  String get updateAllow => 'O Android pergunta uma vez se o NeoPBX pode instalar as suas próprias atualizações.';
+
+  @override
+  String get updateAllowButton => 'Permitir';
+
+  @override
+  String get updateBlocked => 'Este telefone não permite a atualização. Pergunta ao teu administrador.';
+
+  @override
+  String get updateBusy => 'Não durante uma chamada nem enquanto um fax é enviado. Tenta de novo depois.';
+
+  @override
+  String get updateByAdmin => 'O teu administrador atualiza esta app.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'O Android não aceitou a versão $version: a Google ainda não conhece o programador. As opções de programador do telefone podem permitir estas apps.';
+  }
+
+  @override
+  String get updateInstall => 'Atualizar';
+
+  @override
+  String get updateInstallText =>
+      'O NeoPBX fecha por um momento. As chamadas voltam a tocar logo depois, mesmo antes de o abrires.';
+
+  @override
+  String get updateLook => 'Procurar atualizações';
+
+  @override
+  String get updateLooking => 'A procurar atualizações…';
+
+  @override
+  String get updateNetwork =>
+      'O Android não conseguiu verificar a atualização. Liga o telefone à internet e tenta de novo.';
+
+  @override
+  String get updateNoSpace => 'Não há espaço suficiente neste telefone para a atualização.';
+
+  @override
+  String get updateOtherApp => 'A app que instalou o NeoPBX também o atualiza.';
+
+  @override
+  String get updateOwnBuild => 'Esta cópia não foi feita pelo NeoPBX, por isso não recebe as suas atualizações.';
+
+  @override
+  String updateReady(String version) {
+    return 'A versão $version está pronta.';
+  }
+
+  @override
+  String get updateTitle => 'Atualizações';
+
+  @override
+  String get updateUpToDate => 'O NeoPBX está atualizado.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Saiu a versão $version. É transferida quando o telefone estiver em Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Transferir só por Wi-Fi';
+
+  @override
   String get username => 'Nome de utilizador';
 
   @override

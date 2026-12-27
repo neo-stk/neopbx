@@ -8114,6 +8114,27 @@
       "search": "Hae tiimistä",
       "status_note": "Tila"
     },
+    "update": {
+      "allow": "Android kysyy kerran, saako NeoPBX asentaa omat päivityksensä.",
+      "allow_button": "Salli",
+      "blocked": "Tämä puhelin ei salli päivitystä. Kysy järjestelmänvalvojalta.",
+      "busy": "Ei puhelun aikana eikä faksin ollessa matkalla. Yritä sen jälkeen uudelleen.",
+      "by_admin": "Järjestelmänvalvojasi päivittää tämän sovelluksen.",
+      "developer": "Android ei hyväksynyt versiota {version}: Google ei vielä tunne sen kehittäjää. Tällaiset sovellukset voi sallia puhelimen kehittäjäasetuksissa.",
+      "install": "Päivitä",
+      "install_text": "NeoPBX sulkeutuu hetkeksi. Puhelut soivat heti sen jälkeen taas, myös ennen kuin avaat sen.",
+      "look": "Etsi päivityksiä",
+      "looking": "Etsitään päivityksiä…",
+      "network": "Android ei voinut tarkistaa päivitystä. Yhdistä puhelin internetiin ja yritä uudelleen.",
+      "no_space": "Puhelimessa ei ole tarpeeksi tilaa päivitykselle.",
+      "other_app": "NeoPBX:n asentanut sovellus myös päivittää sen.",
+      "own_build": "Tämä kopio ei ole NeoPBX:n tekemä, joten se ei saa siltä päivityksiä.",
+      "ready": "Versio {version} on valmis.",
+      "title": "Päivitykset",
+      "up_to_date": "NeoPBX on ajan tasalla.",
+      "waits_wifi": "Versio {version} on julkaistu. Se ladataan, kun puhelin on Wi-Fi-verkossa.",
+      "wifi_only": "Lataa vain Wi-Fi-yhteydellä"
+    },
     "voicemail": {
       "access_denied": "Sinulla ei ole oikeutta nähdä tai muuttaa tätä vastaajaa.",
       "active_greeting": "Käytössä oleva tervehdys",

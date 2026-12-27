@@ -4475,6 +4475,69 @@ class AppLocalizationsEn extends AppLocalizations {
   String get undo => 'Undo';
 
   @override
+  String get updateAllow => 'Android asks once whether NeoPBX may install its own updates.';
+
+  @override
+  String get updateAllowButton => 'Allow';
+
+  @override
+  String get updateBlocked => 'This phone does not allow the update. Ask your administrator.';
+
+  @override
+  String get updateBusy => 'Not during a call or while a fax is on its way. Try again afterwards.';
+
+  @override
+  String get updateByAdmin => 'Your administrator updates this app.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android did not take version $version: Google does not know its developer yet. The phone\'s developer options can allow such apps.';
+  }
+
+  @override
+  String get updateInstall => 'Update';
+
+  @override
+  String get updateInstallText => 'NeoPBX closes for a moment. Calls ring again right after, also before you open it.';
+
+  @override
+  String get updateLook => 'Look for updates';
+
+  @override
+  String get updateLooking => 'Looking for updates…';
+
+  @override
+  String get updateNetwork => 'Android could not check the update. Connect the phone to the internet and try again.';
+
+  @override
+  String get updateNoSpace => 'There is not enough space on this phone for the update.';
+
+  @override
+  String get updateOtherApp => 'The app that installed NeoPBX also updates it.';
+
+  @override
+  String get updateOwnBuild => 'This copy was not made by NeoPBX, so it gets no updates from it.';
+
+  @override
+  String updateReady(String version) {
+    return 'Version $version is ready.';
+  }
+
+  @override
+  String get updateTitle => 'Updates';
+
+  @override
+  String get updateUpToDate => 'NeoPBX is up to date.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Version $version is out. It downloads once the phone is on Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Download over Wi-Fi only';
+
+  @override
   String get username => 'Username';
 
   @override

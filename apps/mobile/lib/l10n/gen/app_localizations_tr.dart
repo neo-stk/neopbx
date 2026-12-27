@@ -4484,6 +4484,70 @@ class AppLocalizationsTr extends AppLocalizations {
   String get undo => 'Geri al';
 
   @override
+  String get updateAllow => 'Android, NeoPBX\'in kendi güncellemelerini yükleyip yükleyemeyeceğini bir kez sorar.';
+
+  @override
+  String get updateAllowButton => 'İzin ver';
+
+  @override
+  String get updateBlocked => 'Bu telefon güncellemeye izin vermiyor. Yöneticine sor.';
+
+  @override
+  String get updateBusy => 'Arama sırasında veya bir faks gönderilirken olmaz. Sonra tekrar dene.';
+
+  @override
+  String get updateByAdmin => 'Bu uygulamayı yöneticin günceller.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android $version sürümünü kabul etmedi: Google geliştiricisini henüz tanımıyor. Telefonun geliştirici seçenekleri bu tür uygulamalara izin verebilir.';
+  }
+
+  @override
+  String get updateInstall => 'Güncelle';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX kısa süreliğine kapanır. Hemen ardından, sen açmadan önce de aramalar yine çalar.';
+
+  @override
+  String get updateLook => 'Güncelleme ara';
+
+  @override
+  String get updateLooking => 'Güncellemeler aranıyor…';
+
+  @override
+  String get updateNetwork => 'Android güncellemeyi denetleyemedi. Telefonu internete bağla ve tekrar dene.';
+
+  @override
+  String get updateNoSpace => 'Bu telefonda güncelleme için yeterli yer yok.';
+
+  @override
+  String get updateOtherApp => 'NeoPBX\'i yükleyen uygulama onu günceller.';
+
+  @override
+  String get updateOwnBuild => 'Bu kopyayı NeoPBX yapmadı, bu yüzden ondan güncelleme almaz.';
+
+  @override
+  String updateReady(String version) {
+    return '$version sürümü hazır.';
+  }
+
+  @override
+  String get updateTitle => 'Güncellemeler';
+
+  @override
+  String get updateUpToDate => 'NeoPBX güncel.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return '$version sürümü çıktı. Telefon Wi-Fi\'a bağlanınca indirilir.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Yalnızca Wi-Fi ile indir';
+
+  @override
   String get username => 'Kullanıcı adı';
 
   @override
