@@ -13,8 +13,13 @@ import (
 // the manifest find damage, but whoever can write to the target could write
 // a matching manifest too. The signature covers every field of the
 // manifest, and the payload by its checksum. Backups from before it have
-// none. One of a server whose secret this one does not have is checked once
-// its passphrase gave the secret it holds (stage).
+// none (unsignedSchema). One of a server whose secret this one does not have
+// is checked once its passphrase gave the secret it holds (stage).
+
+// unsignedSchema is the last migration of a server that did not sign its
+// backups yet: version 1.0.0 has 101 migrations, 1.1.0 signs and has 131. The
+// database in the backup holds its migrations too, and stage compares them.
+const unsignedSchema = 118
 
 // signatureKey is the key of the signatures, for nothing else.
 func signatureKey(secret string) []byte {
@@ -33,10 +38,16 @@ func signature(secret string, m *Manifest) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// checkSignature refuses a signed backup whose signature is wrong. secret
+// checkSignature refuses a signed backup whose signature is wrong, and an
+// encrypted one that lacks the signature its server made: the passphrase
+// protects the payload, the signature the manifest beside it. One without a
+// passphrase and a signature is restored only by its name (confirmed). secret
 // is the one the backup names by its fingerprint, "" when this server does
 // not have it.
 func checkSignature(secret string, m *Manifest) error {
+	if m.Encrypted && m.Signature == "" && m.SchemaVersion > unsignedSchema {
+		return fmt.Errorf("%w: its signature is missing", ErrCorrupt)
+	}
 	if m.Signature == "" || secret == "" {
 		return nil
 	}

@@ -1,0 +1,273 @@
+package gateway
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+)
+
+// waiting are the calls phones began and the server has not answered at all,
+// not even with 100 Trying. They go to the next tunnel when the one they went
+// into ends, and get 503 once the gateway gives the server up for them.
+//
+// Such a call may have reached Asterisk all the same, only its answer did not
+// come back. The phone has given up then, so the gateway takes the call back:
+// it sends the CANCEL as soon as there is a tunnel, and the phone gets none of
+// the answers. If somebody answered the call by then, nobody confirms it (ACK),
+// and Asterisk hangs up 32 seconds after the answer.
+type waiting struct {
+	mu    sync.Mutex
+	calls map[string]*waitingCall
+	// ordinary and emergency are what the calls of each kind take, so other
+	// calls never take a place from an emergency call.
+	ordinary, emergency room
+}
+
+type room struct{ calls, bytes int }
+
+type waitingCall struct {
+	newCall
+	refusal []byte    // what the phone was told, nil while the call waits
+	at      time.Time // of the INVITE, then of the refusal
+	due     bool      // the server is to get the INVITE, or its CANCEL once refused
+	sent    bool      // the INVITE went into a tunnel
+	settled bool      // the server answered the CANCEL or refused the INVITE
+}
+
+// newCall is a phone's INVITE of a new call.
+type newCall struct {
+	flow      string
+	emergency bool
+	invite    []byte
+	cancel    []byte // takes the INVITE back at the server
+	// away and ended are the 503 and the 487 to the INVITE
+	away, ended []byte
+	answer      func([]byte)
+}
+
+func (c *newCall) size() int { return len(c.invite) + len(c.cancel) + len(c.away) + len(c.ended) }
+
+const (
+	// phoneWaits is how long a phone sends its INVITE again (SIP's timer B).
+	phoneWaits = 32 * time.Second
+	// oweLimit is how long a CANCEL waits for a tunnel: the server's end keeps
+	// a site's calls as long.
+	oweLimit = 2 * time.Minute
+	// maxWaiting and maxWaitingBytes are how many calls of a kind are kept;
+	// further ones go on without: they get 503 only while there is no tunnel.
+	maxWaiting      = 256
+	maxWaitingBytes = 2 << 20
+)
+
+// begins reports whether a message is the INVITE of a new call.
+func begins(m *sbc.Message) bool {
+	return m.Request && m.Method == "INVITE" && !strings.Contains(strings.ToLower(m.Header("To")), ";tag=")
+}
+
+// callKey names an INVITE, its answers, its CANCEL and the ACK of a refusal.
+func callKey(flow string, m *sbc.Message) string {
+	seq, _, _ := strings.Cut(strings.TrimSpace(m.Header("CSeq")), " ")
+	return flow + "|" + m.CallID() + "|" + seq
+}
+
+func (w *waiting) room(c *waitingCall) *room {
+	if c.emergency {
+		return &w.emergency
+	}
+	return &w.ordinary
+}
+
+// drop forgets a call. w.mu is held.
+func (w *waiting) drop(key string) {
+	c := w.calls[key]
+	r := w.room(c)
+	r.calls--
+	r.bytes -= c.size()
+	delete(w.calls, key)
+}
+
+// note keeps the INVITE of a new call, or the same one sent again, for the
+// server. It returns false when there is no room.
+func (w *waiting) note(m *sbc.Message, n newCall) bool {
+	key := callKey(n.flow, m)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if c := w.calls[key]; c != nil {
+		c.due = true
+		return true
+	}
+	c := &waitingCall{newCall: n, at: time.Now(), due: true}
+	r := w.room(c)
+	if r.calls >= maxWaiting || r.bytes+c.size() > maxWaitingBytes {
+		return false
+	}
+	if w.calls == nil {
+		w.calls = map[string]*waitingCall{}
+	}
+	w.calls[key] = c
+	r.calls++
+	r.bytes += c.size()
+	return true
+}
+
+// has reports whether a message is the INVITE of a call that still waits.
+func (w *waiting) has(flow string, m *sbc.Message) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	c := w.calls[callKey(flow, m)]
+	return c != nil && c.refusal == nil
+}
+
+// answered takes an answer of the server to an INVITE or a CANCEL. It reports
+// whether the phone should not get it, because the gateway answered the call.
+func (w *waiting) answered(flow string, m *sbc.Message) (late bool) {
+	method := m.CSeqMethod()
+	if m.Request || method != "INVITE" && method != "CANCEL" {
+		return false
+	}
+	key := callKey(flow, m)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	c := w.calls[key]
+	if c == nil {
+		return false
+	}
+	if c.refusal == nil {
+		w.drop(key)
+		return false
+	}
+	if m.Status >= 300 || method == "CANCEL" {
+		c.settled, c.due = true, false
+	}
+	return true
+}
+
+// repeated takes a phone's message of a call the gateway answered: the INVITE
+// again gets the same answer, a CANCEL its 200, and the ACK goes nowhere.
+func (w *waiting) repeated(flow string, m *sbc.Message, answer func([]byte)) bool {
+	if !m.Request || m.Method != "ACK" && m.Method != "CANCEL" && !begins(m) {
+		return false
+	}
+	w.mu.Lock()
+	c := w.calls[callKey(flow, m)]
+	var refusal []byte
+	if c != nil {
+		refusal = c.refusal
+	}
+	w.mu.Unlock()
+	switch {
+	case refusal == nil:
+		return false
+	case m.Method == "INVITE":
+		answer(refusal)
+	case m.Method == "CANCEL":
+		answer(sbc.Response(m, 200, "OK"))
+	}
+	return true
+}
+
+// cancelled takes the phone's own CANCEL of a call that waits: the phone gets
+// its answers at once, and the server the CANCEL if it may have the call. A
+// later tunnel then does not bring it a call its phone gave up.
+func (w *waiting) cancelled(flow string, m *sbc.Message, answer func([]byte)) bool {
+	if !m.Request || m.Method != "CANCEL" {
+		return false
+	}
+	w.mu.Lock()
+	c := w.calls[callKey(flow, m)]
+	if c == nil || c.refusal != nil {
+		w.mu.Unlock()
+		return false
+	}
+	c.close(c.ended)
+	w.mu.Unlock()
+	answer(sbc.Response(m, 200, "OK"))
+	answer(c.ended)
+	return true
+}
+
+// close ends the wait of a call with what its phone is told.
+func (c *waitingCall) close(refusal []byte) {
+	c.refusal, c.at = refusal, time.Now()
+	c.due, c.settled = c.sent, !c.sent
+}
+
+// refuse answers the calls that wait with 503 and returns them; emergency calls
+// only with all set.
+func (w *waiting) refuse(all bool) []*waitingCall {
+	return w.refuseIf(func(c *waitingCall) bool { return all || !c.emergency })
+}
+
+func (w *waiting) refuseIf(is func(*waitingCall) bool) []*waitingCall {
+	var list []*waitingCall
+	w.mu.Lock()
+	for _, c := range w.calls {
+		if c.refusal == nil && is(c) {
+			c.close(c.away)
+			list = append(list, c)
+		}
+	}
+	w.mu.Unlock()
+	for _, c := range list {
+		c.answer(c.away)
+	}
+	return list
+}
+
+// tidy refuses calls whose phones stopped asking, which must not reach the
+// server any more, returns them, and forgets the ones that are over.
+func (w *waiting) tidy(now time.Time) []*waitingCall {
+	w.mu.Lock()
+	for key, c := range w.calls {
+		if age := now.Sub(c.at); c.refusal != nil && (age > oweLimit || c.settled && age > phoneWaits) {
+			w.drop(key)
+		}
+	}
+	w.mu.Unlock()
+	return w.refuseIf(func(c *waitingCall) bool { return now.Sub(c.at) > phoneWaits })
+}
+
+// again is for a new tunnel: the server is to get every INVITE that still
+// waits, whose phone may be long in sending it again, and every CANCEL it has
+// not answered.
+func (w *waiting) again() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, c := range w.calls {
+		c.due = !c.settled
+	}
+}
+
+// deliver puts what the server is to get into a tunnel, emergency calls first,
+// until put takes no more.
+func (w *waiting) deliver(put func(sbc.Frame) bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var due []*waitingCall
+	for _, c := range w.calls {
+		if c.due {
+			due = append(due, c)
+		}
+	}
+	rank := func(c *waitingCall) int {
+		if c.emergency && c.refusal == nil {
+			return 0
+		}
+		return 1
+	}
+	slices.SortFunc(due, func(a, b *waitingCall) int { return cmp.Or(rank(a)-rank(b), a.at.Compare(b.at)) })
+	for _, c := range due {
+		msg := c.invite
+		if c.refusal != nil {
+			msg = c.cancel
+		}
+		if !put(sbc.SIPFrame(c.flow, msg)) {
+			return
+		}
+		c.due, c.sent = false, true
+	}
+}

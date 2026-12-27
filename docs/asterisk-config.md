@@ -553,6 +553,9 @@ Apply and Plan refuse to go on while such a section exists, also in a file one o
 and name the file, the line and the section. Nothing is written then. Other sections are fine: new
 PJSIP objects, new contexts, `[globals]`.
 
+Give a sign-in in `custom/pjsip*.conf` a long random password. Automatic blocks count wrong
+passwords over TCP and TLS ([security.md](security.md#sip)).
+
 The other files take no additions: `asterisk.conf`, `rtp.conf`, `http.conf` and `ari.conf` guard
 the server's own access to Asterisk, and the rest only keep Asterisk's defaults. NeoPBX reloads a
 module only when one of its own files changed or a reload is owed; after changing a file in

@@ -90,7 +90,7 @@ are lines, and empty after that, so a key removed in NeoPBX is removed on the ph
 | Files | `y0000000000XX.cfg` (XX from the hardware, per model), then `<mac>.cfg` | `snom-<MAC>.xml` (the URL ends in `snom-{mac}.xml`) |
 | Format | `parameter = value` lines, `#!version:1.0.0.1` first | XML: `<settings>` with `<phone-settings>` and `<functionKeys>`; the M300, M400, M700 and M900 DECT bases `<settings>` with `<global>`, `<server>` and `<extension>`; the C620 and C520 conference phones `<module>.<setting> = <value>` lines |
 | MAC path names | `<mac>.cfg` (moves the phone), `y0000000000XX.cfg` (empty) | `snom<type>-<MAC>.htm` and `snom-<MAC>.xml` (move the phone), `snom<type>.htm` (empty); `snomM900-<MAC>.htm` and `snomM900.htm` for a base; `snomC620-<MAC>.htm` or `C620_<MAC>.cfg`, and `snomC620.htm` or `C620.cfg`, for the C620; `C520-WiMi_<MAC>.cfg` and `C520-WiMi.cfg` for the C520 |
-| Moving a phone to its own URL | `static.auto_provision.server.url` and a one-time `reboot_force` | a `<setting-files>` list naming its own file, which sets `setting_server` |
+| Moving a phone to its own URL | `static.auto_provision.server.url` and a one-time `reboot_force`; `pnp_enable` and `dhcp_option.enable` 0, as the phone would ask PnP and DHCP first at every start. The own common file (a multi-cell manager's `<mac>.cfg`) says the same | a `<setting-files>` list naming its own file, which sets `setting_server` |
 | User-Agent | `Yealink SIP-T54W 96.86.0.100`, MAC added with `user_agent_mac.enable` | `Mozilla/4.0 (compatible; snomD385-SIP 10.1... <MAC> ...)`; a base `Mozilla/69.0 (compatible; Snom M900 4.50.0005 <MAC>)` |
 | Resync, reboot | NOTIFY `check-sync;reboot=false`, `check-sync;reboot=true` (with `sip.notify_reboot_enable = 0`) | the same events |
 | Device certificate | per phone, from Yealink's CA: not checked ([below](#device-certificates)) | per phone with its MAC, from Snom's CA: checked (`vendors/snom/ca/SOURCE.md`) |
@@ -131,6 +131,9 @@ the C620 fetches exactly the file its URL names. That file is `snom-<MAC>.xml` l
 phone's, in the C620's own text format. Unused accounts are switched off with their password set to
 `%NULL`, which clears it. A value with spaces at either end, or `%NULL` itself, is refused, because
 the line cannot carry it as written.
+
+Both ask SIP PnP and DHCP for a server before they ask `provisioning.server_address`, so the MAC file
+and the own file switch the two off (`provisioning.pnp_enable`, `provisioning.dhcp_option_enable`).
 
 The C520 WiMi takes the same file with the same settings and three accounts. Its manual names
 `<model>.cfg` and `<model>_<MAC>.cfg` for a URL without a file name, with `C520-WiMi` as the model,
@@ -522,15 +525,20 @@ a value that holds one. A phone fetches `startup.cfg`, then `<model>.cfg` (`6930
 |---|---|
 | Models | [mitel.md](provisioning/mitel.md) |
 | Files | `startup.cfg`, `<model>.cfg`, `<MAC>.cfg` in the phone's own folder |
-| MAC path | `startup.cfg` and `<model>.cfg` go to anyone; `<MAC>.cfg` sets `download protocol` HTTPS, `https server`, `https port` and `https path` to the phone's own folder, over HTTPS only |
+| MAC path | `startup.cfg` and `<model>.cfg` go to anyone; `<MAC>.cfg` sets `download protocol` HTTPS, `https server`, `https port` and `https path` to the phone's own folder, over HTTPS only, and `dhcp config option override` -1, without which the server DHCP names goes first at every start |
 | By hand | the phone's own folder as its configuration server (web: Advanced Settings, Configuration Server: HTTPS server, port and path) |
 | Resync | NOTIFY `check-sync` compares and loads the files |
 | Device certificate | not checked ([below](#device-certificates)) |
 | Left on the phone | language (Mitel loads language packs), tones, phone book, paging, firmware, auto answer of every call, bottom softkeys |
 
+The own `<MAC>.cfg` repeats the folder and `dhcp config option override`, so the phone keeps to it, and
+names itself in `config files mandatory download`: a phone that does not get it keeps the configuration
+it has.
+
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header that names Mitel
 or Aastra and a 68xx or 69xx model); that the phone takes the new configuration server from
-`<MAC>.cfg` at once rather than at its next start.
+`<MAC>.cfg` at once rather than at its next start; that the 6900 series knows the mandatory download,
+which the guide describes for the 6800 series.
 
 ### How a phone checks the server's certificate
 
@@ -745,14 +753,16 @@ GET is the last line. NeoPBX writes:
 |---|---|
 | Models | [avaya.md](provisioning/avaya.md) |
 | Files | `J100Supgrade.txt`, `46xxsettings.txt`, `<mac>.txt` in the phone's own folder |
-| MAC path | the two common scripts go to anyone; `<mac>.txt` sets `HTTPSRVR` empty and `TLSSRVR`, `TLSPORT` and `TLSDIR` to the phone's own folder, over HTTPS only, as the guide's MAC address file on a cloud server does. DHCP option 242 points the phone at the MAC path: `TLSSRVR=<host>,TLSDIR=provisioning/mac` |
+| MAC path | the two common scripts go out when `<mac>.txt` does, because a phone that gets `J100Supgrade.txt` clears the settings it had; a request whose User-Agent names no MAC address gets them too. `<mac>.txt` sets `HTTPSRVR` empty and `TLSSRVR`, `TLSPORT` and `TLSDIR` to the phone's own folder, over HTTPS only, as the guide's MAC address file on a cloud server does. DHCP option 242 points the phone at the MAC path: `TLSSRVR=<host>,TLSDIR=provisioning/mac` |
+| Keeping to its folder | the own `<mac>.txt` names it as `TLSSRVR`, `TLSPORT` and `TLSDIR` too, which go before DHCP option 242 |
 | By hand | the phone's own URL on the Enter provisioning details screen (Config soft key) |
 | Resync | no NOTIFY event is documented for Open SIP; the phone fetches its scripts at start |
 | Device certificate | none documented |
 | Left on the phone | language (the phone loads it from Avaya's language files), tones, polling, phone book, paging, firmware, auto answer, DTMF, intercom, voicemail and park keys (no key type in Open SIP), and a time zone NeoPBX has no rule for: the preview says so, and you set it in the phone's web interface under Date & Time, Daylight Saving (Daylight Saving Mode automatic, DST Offset, DST Start and DST Stop in the same `LSunMar1U` form) |
 
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header that names Avaya
-and a J1x9 model); that the phone takes the new server from `<mac>.txt` at once rather than at its
+and a J1x9 model, as `AVAYA/J179-4.0.6.1.6 (MAC:...)` in a log an admin published); that the phone
+takes the new server from `<mac>.txt` at once rather than at its
 next start; the NOTIFY events. The guide asks for a DNS name as SIP controller in Open SIP, and the
 preview warns when the server is an address. The button modules (JBM24, JEM24) are not in the
 catalog: the guide numbers `PHONEKEY` keys 1 to 96 and does not say where module keys start.
@@ -845,7 +855,7 @@ speaker with a tone.
 |---|---|
 | Models | [algo.md](provisioning/algo.md) |
 | Files | `algop<model>.conf` (empty) and `algom<MAC>.conf` in the unit's own folder |
-| MAC path | DHCP option 66 `https://<server>/provisioning/mac`; `algop<model>.conf` is empty, `algom<MAC>.conf` sets `prov.server.method` static, `prov.server.static` and `prov.download.cfgpath` to the unit's own folder over HTTPS, and holds no login |
+| MAC path | DHCP option 66 `https://<server>/provisioning/mac`; there is no `algop<model>.conf`, because a unit without its own file takes it and sets everything it leaves out to the factory values. `algom<MAC>.conf` sets `prov.server.method` static, `prov.server.static` and `prov.download.cfgpath` to the unit's own folder over HTTPS, and holds no login |
 | By hand | Advanced Settings, Provisioning: Server Method Static, the server and the configuration path of the unit's folder, Download Method HTTPS |
 | File | `sip.proxy` (`host:port`), `sip.transp`, `sip.regexp`, `sip.srtp` (`avp` when SRTP is optional, Algo's non-standard AVP offer; `savp` when required), `audio.codec.g722`, DTMF as RTP events, the page and ring extensions, `admin.timezone`, one NTP server, syslog (`log.server`, the standard port), `admin.pwd`, the authority of the server's certificate and its check ([above](#how-a-phone-checks-the-servers-certificate)), and `sip.interop.checksync` conditional-reboot: a check-sync NOTIFY reboots the unit only when its file changed |
 | Device certificate | per unit since 2019 (firmware 1.7.1) with its MAC in the common name, from Algo's CA: checked (`vendors/algo/ca/SOURCE.md`). The unit shows it as Manufacturer Certificate under System, About |
@@ -1031,19 +1041,19 @@ Who attacks, and what holds them off:
 | Attacker | What they try | What stops them |
 |---|---|---|
 | A scanner on the internet | guesses phone URLs or MAC addresses | 256-bit tokens; the same 404 for every refusal (unknown phone, wrong token, wrong MAC, wrong model, closed window, locked address); 30 refusals in 15 minutes lock the address out for 30 minutes; 600 requests a minute per address at most; no listing of any folder |
-| Someone who knows a MAC address | fetches `/provisioning/mac/<mac>.cfg` | the MAC path answers only while the phone's window is open, from an address the phone used while it was open, or to a valid device certificate; it hands out the phone's URL, never a password; a browser session opens a window that would hand out a SIP password (a new phone with a device, another device, the window by hand) only after a step-up (#579) |
+| Someone who knows a MAC address | fetches `/provisioning/mac/<mac>.cfg` | the MAC path answers only while a window is open that a person opened, or to a valid device certificate, for some makers also from an address the phone used ([The MAC path](#the-mac-path)); it hands out the phone's URL, never a password; a browser session opens a window that would hand out a SIP password (a new phone with a device, another device, the window by hand) only after a step-up (#579) |
 | Someone who saw a phone's URL (a screenshot, a ticket) | fetches the phone's files from elsewhere | after the window, only the phone's known addresses get files (setting `first_contact = window`, the default); the URL can be rotated; with a vendor CA and `client_certificates = require`, only the phone itself |
 | A program that is not a phone | fetches with the URL | the User-Agent must be the vendor's and name the phone's model; a MAC address in it must be the phone's |
 | Someone on the network path | reads the files in transit | files with a password go out only over HTTPS (directly or through a trusted proxy); over plain HTTP only the empty placeholder files. The file encryption documented by the vendors requires a key on the phone first |
 | Someone who reads the database or a backup | takes the URLs | the store has no token; SIP passwords and admin passwords are sealed by the store with the server's secret (the device model's job) |
 | An admin of another department | reads or moves another department's phone | every route checks `device.view` or `device.edit` in the department of the phone's device; a phone it does not reach is 404; phones without a device only for system roles |
 | Someone with console access or an API token | quietly reads URLs or SIP passwords | no answer about a phone carries a SIP password: each comes from Show password for one device. Every way to a working login counts against one hourly limit of the account that acts and goes into the audit log: Show password, New password, a phone's URL and QR code, its window, a login put into its file, and adding a device has a limit of its own (decisions P91 and P98, "SIP logins from the console" below) |
-| Someone on a phone's known address | fetches the phone's file with a made-up User-Agent | outside a window a person opened, a request must identify itself as the phone did at its last fetch (form of its User-Agent, model, MAC, firmware line), and a phone that once proved itself with its factory certificate always needs it ("Identity outside the window" below) |
+| Someone at a phone's known address, such as another computer in the office | fetches the phone's files | a known address is no proof of the phone. Its own URL has the token, and the MAC path hands that out in a window a person opened; the makers for which more is allowed are listed under [The MAC path](#the-mac-path). A phone that once proved itself with its factory certificate always needs it |
 
 Every request of a phone goes into the fetch log: time, address, User-Agent, file, answer, the
 reason (`config`, `bootstrap`, `placeholder`, `address_locked`, `rate_limited`, `unknown_phone`,
 `wrong_token`, `unknown_file`, `user_agent_mismatch`, `mac_mismatch`, `certificate_invalid`,
-`certificate_required`, `needs_https`, `first_contact`, `not_ready`, `identity_changed`, `error`,
+`certificate_required`, `needs_https`, `first_contact`, `window_closed`, `not_ready`, `identity_changed`, `error`,
 `tls_refused`), whether it came over HTTPS, what the device certificate was
 ([Device certificates](#device-certificates)), and whether the phone
 identified itself differently from its last fetch (`identity_changed`, shown under the answer). On the phones' own HTTPS listener a connection
@@ -1077,24 +1087,60 @@ A phone's provisioning window opens when it is added, when its window is opened 
 redirect. It stays open for `window_seconds` (one day by default) for any address.
 
 A resync or reboot opens a short window instead: ten minutes (`ShortWindow`), bound to one address.
-The address is the host the device is registered from, as Asterisk's `pjsip show aor` names it
-(rewrite_contact is on for devices, so it is the address the registration came from), else the
-address of the phone's last fetch. A phone with neither gets no window and fetches from its known
+It counts for the phone's own URL. The address is the host the device is registered from, as Asterisk's
+`pjsip show aor` names it (rewrite_contact is on for devices, so it is the address the registration came
+from), else the address of the phone's last fetch. A phone with neither gets no window and fetches from its known
 addresses. A full window that is open stays as it is. The window is written before the NOTIFY and
 put back when the NOTIFY fails; the audit entry names the window it opened.
 
 | Setting `first_contact` | Own URL | MAC path |
 |---|---|---|
-| `window` (default) | while the window is open; after that from the addresses the phone used while it was open | the same |
+| `window` (default) | while the window is open; after that from the addresses the phone used while it was open | while a window is open that a person opened ([below](#the-mac-path)) |
 | `open` | always | as `window` |
 
 A valid device certificate passes the rule in both cases. An IPv6 address counts as its /64. A phone
 keeps its last eight addresses.
 
+### The MAC path
+
+On the MAC path a request names the phone and proves nothing. So the phone's own URL goes out there only
+while a window is open that a person opened (when the phone is added, by hand, with a redirect), or to a
+valid device certificate. The short window of a resync does not count.
+
+A phone keeps its own URL and does not need the MAC path again, except in these cases. It gets the URL
+once its window is open:
+
+- after a factory reset;
+- after **Get a new URL**, another device on the phone, or another device on a DECT base's handset. A
+  phone whose file tells it to keep to its folder also needs the new URL entered by hand, or a factory
+  reset first.
+
+A refused phone at an address the server knows for it is `window_closed` in the fetch log. That does not
+count against the address: after a power cut a whole office may ask at once. Until its next served fetch
+Admin home names the phone under **Needs attention**, and its page says so next to **Open the window**
+(`window_closed` in the `warnings` of `GET /api/phones/{id}`). A refusal within two minutes after a
+served fetch belongs to the same start and is left out (`SameStart`).
+
+A phone with settings must never lose them because it is refused here, or it could not call any more. So
+the rule follows what each maker's documents say (`macPathUseOf`):
+
+| Makers | Rule | Why |
+|---|---|---|
+| Grandstream, Panasonic, Auerswald | closed outside the window | their files switch DHCP and the other sources off, so a phone with settings does not come back |
+| Mediatrix | closed outside the window | runs the script DHCP names at every start; one that is not found is not run |
+| Yealink, Avaya, Mitel, Algo, Snom desk phones, C520 and C620 | from a known address until the phone has fetched its own files from this version once, then closed outside the window | their file keeps the phone to its own folder. Without it Avaya, Mitel and Algo phones can lose settings when they are refused; Snom does not say. A Yealink keeps its settings, as `overwrite_mode` works in a boot file only and NeoPBX serves none, but its guides do not say that it goes on to its own URL |
+| Snom M300, M400, M700 and M900 | from a known address too | the guide does not say which source comes first and what a refusal does |
+| AudioCodes | from a known address too | the manual does not confirm the value that keeps the phone away from DHCP |
+
+The mark that a phone has such a file is `last_fetch_config`. Only the fetch that took the file sets it.
+Where a known address counts, the phone must
+identify itself as before ([next section](#identity-outside-the-window)).
+
 ### Identity outside the window
 
-A known address is often a whole office's, and a resync's window is bound to the address the phone
-registers from. So outside a window a person opened (when it is added, by hand, with a redirect), a
+This keeps a phone's own URL to the phone it was given to; it does not prove who asks. A known address is
+often a whole office's, and a resync's window is bound to the address the phone registers from. So outside
+a window a person opened (when it is added, by hand, with a redirect), a
 request is served only when it identifies itself as the phone did at its last fetch:
 
 - the User-Agent parses with the phone's maker and names the phone's model;
@@ -1403,7 +1449,7 @@ The `phones` table:
 | `last_fetch_at`, `last_fetch_address`, `last_fetch_user_agent`, `last_fetch_firmware` | time, text | |
 | `last_fetch_authorities` | text | the SHA-256 of the authorities the phone holds after its last fetch, separated by spaces; `unchecked` for a model whose file turned the check off, `checked` next to them for an Algo unit whose check is on |
 | `last_fetch_hosts` | text | the hosts the phone's files named that it reaches over TLS, separated by spaces |
-| `last_fetch_config`, `config_waiting_since` | text; time, nullable | the mark of the configuration a DECT base took, and since when it is another one |
+| `last_fetch_config`, `config_waiting_since` | text; time, nullable | the mark of the configuration a DECT base took, and since when it is another one; it starts with `own-folder` for a phone whose file keeps it to its own folder ([The MAC path](#the-mac-path)) |
 | `created_at`, `updated_at` | time | |
 
 The department of a phone is its device's; a phone without a device belongs to none and only system
@@ -1598,7 +1644,9 @@ A vendor is data, templates and a small driver:
    formats, `x` for XML). Name the document's chapter next to each parameter that is not obvious.
 3. `<id>.go`: a driver built on `newTemplateDriver` that registers itself in `driverMakers`, with
    `Files` (names and order), `PhoneURL`, `BootstrapFile`, `ParseUserAgent` and the view function
-   that maps the profile with the vendor's maps and `placeKeys`.
+   that maps the profile with the vendor's maps and `placeKeys`. With a file on the MAC path, a line in
+   `macPathUseOf` after what the documents say a phone does when it is refused there, and a phone in
+   `macPathPhones` of its test.
 4. When its resync events differ from `check-sync;reboot=false` and `check-sync;reboot=true`, a
    section in astconf's `pjsip_notify.conf` and a line in `notifyTypes`.
 5. Goldens for every model (`go test ./provisioning/ -run Golden -update` finds the vendor in the

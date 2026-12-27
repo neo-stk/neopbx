@@ -155,7 +155,9 @@ Future<T?> showNeoSheet<T>({
       ),
     );
   }
-  final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+  // The navigator's own context has no overlay above it: the app's questions at closing and quitting use it
+  final over = Overlay.maybeOf(context) ?? Navigator.of(context).overlay!;
+  final overlay = over.context.findRenderObject()! as RenderBox;
   Rect? anchorRect;
   final box = anchor?.findRenderObject();
   if (box is RenderBox && box.hasSize) {

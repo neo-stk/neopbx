@@ -1,6 +1,16 @@
 # NeoPBX writes this file for the Mitel {{.ModelName}} {{.MAC}} alone. It holds the SIP passwords and is
 # sent only over HTTPS. Parameters after the Mitel 6800/6900/6900w Series SIP Phones Administrator
 # Guide, Release 6.4 SP3.
+{{- if .Dir}}
+# Its own folder is its configuration server, not the one a DHCP option names. Without this file the
+# phone keeps the configuration it has ("Enhanced Configuration File Download Mechanism").
+download protocol: HTTPS
+https server: {{v .Host}}
+https port: {{.Port}}
+https path: {{v .Dir}}
+dhcp config option override: -1
+config files mandatory download: "mac.cfg"
+{{- end}}
 sip transport protocol: {{.Transport}}
 sip customized codec: {{v .Codecs}}
 {{- if .Authority}}

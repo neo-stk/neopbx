@@ -83,6 +83,7 @@ part with the NeoPBX logo as an inline image, and a plain-text part that says th
 | `password_changed` | The own password changed, or set with a link while the account had one | `password_changed` |
 | `second_factor_added` | The authenticator app or a passkey was added | `second_factor_changed` |
 | `second_factor_removed` | The authenticator app or a passkey was removed, or an admin removed them all | `second_factor_changed` |
+| `second_factor_locked` | Too many wrong codes after the right password, so the codes are refused for an hour ([accounts.md](accounts.md#sign-in)); goes to the person, the owners and the system admins | none |
 | `token_created` | An API token was made | `token_created` |
 | `email_confirm` | The person typed a new address under Your account, or asked to confirm the one they have; goes to that address with the link that confirms it ([accounts.md](accounts.md#e-mail-addresses)) | none |
 | `email_changed` | A new address was confirmed; goes to the old address | none |
