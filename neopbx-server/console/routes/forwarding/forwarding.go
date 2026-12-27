@@ -367,6 +367,8 @@ type forwardingBody struct {
 	OfficeHours   *forwarding.HoursStatuses `json:"office_hours"`
 	// ForwardedCaller: server, own or caller (#3188)
 	ForwardedCaller *string `json:"forwarded_caller"`
+	// PhoneOutside: server, on or off, for an extension without a person (#3260)
+	PhoneOutside *string `json:"phone_forwards_outside"`
 }
 
 // forwardingAnswer is the forwarding settings with the lines on which a call
@@ -414,7 +416,8 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 	}
 	ch := forwarding.ForwardingChange{MobileNumber: in.MobileNumber, MobileConfirm: in.MobileConfirm,
 		Custom1Name: in.Custom1Name, Custom2Name: in.Custom2Name, Profiles: in.Profiles, OfficeHours: in.OfficeHours,
-		ForwardedCaller: in.ForwardedCaller}
+		ForwardedCaller: in.ForwardedCaller, PhoneOutside: in.PhoneOutside}
+	var ended []forwarding.EndedForward
 	if !h.write(w, r, "update forwarding", func(tx *store.Tx) error {
 		// Again inside the transaction, with the extension held: two
 		// saves on one copy that arrive together do not both pass (#892)
@@ -434,7 +437,7 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 		changed := []string{}
 		for name, set := range map[string]bool{"mobile_number": in.MobileNumber != nil, "mobile_confirm": in.MobileConfirm != nil,
 			"custom_1_name": in.Custom1Name != nil, "custom_2_name": in.Custom2Name != nil, "office_hours": in.OfficeHours != nil,
-			"forwarded_caller": in.ForwardedCaller != nil} {
+			"forwarded_caller": in.ForwardedCaller != nil, "phone_forwards_outside": in.PhoneOutside != nil} {
 			if set {
 				changed = append(changed, name)
 			}
@@ -442,11 +445,27 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 		for _, p := range in.Profiles {
 			changed = append(changed, "profile."+string(p.Status))
 		}
-		return audit(r, tx, auditlog.Entry{Action: "extension.forwarding_updated", TargetType: "extension", TargetID: idText(x.ID),
-			DepartmentID: x.DepartmentID, Details: map[string]any{"changed": changed}})
+		details := map[string]any{"changed": changed}
+		if in.PhoneOutside != nil {
+			details["phone_forwards_outside"] = *in.PhoneOutside
+		}
+		if err := audit(r, tx, auditlog.Entry{Action: "extension.forwarding_updated", TargetType: "extension", TargetID: idText(x.ID),
+			DepartmentID: x.DepartmentID, Details: details}); err != nil || in.PhoneOutside == nil {
+			return err
+		}
+		if ended, err = h.s.EndPhoneForwards(r.Context(), tx, x.ID); err != nil {
+			return err
+		}
+		for _, e := range ended {
+			if err := audit(r, tx, e.Audit()); err != nil {
+				return err
+			}
+		}
+		return nil
 	}) {
 		return
 	}
+	h.s.PhoneForwardsEnded(ended)
 	if in.ForwardedCaller != nil && h.d.Calling != nil {
 		// The extension's own setting lives in the call directory
 		h.d.Calling.Changed()

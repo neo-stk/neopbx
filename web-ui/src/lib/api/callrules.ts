@@ -448,7 +448,9 @@ export const CallingSettings = v.object({
 	journal_retention_days: v.number(),
 	inbound_fallback_extension_id: v.string(),
 	/** What a forwarded call shows: our number or the caller's */
-	forwarded_caller: v.picklist(['own', 'caller'])
+	forwarded_caller: v.picklist(['own', 'caller']),
+	/** Phones of extensions without a person may forward outside by dial code */
+	phones_forward_outside: v.boolean()
 });
 export type CallingSettings = v.InferOutput<typeof CallingSettings>;
 

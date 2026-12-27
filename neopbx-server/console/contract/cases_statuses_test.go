@@ -48,6 +48,10 @@ func init() {
 			Body: map[string]any{"mobile_number": "", "mobile_confirm": false},
 		},
 		contract.Case{
+			Name: "own-phone-forwards-outside", Method: "PATCH", Path: "/api/extensions/{own}/forwarding",
+			Body: map[string]any{"phone_forwards_outside": "on"}, Roles: contract.Roles("owner"),
+		},
+		contract.Case{
 			Name: "own-call-forward", Method: "PUT", Path: "/api/extensions/{own}/forwarding/calls/no_answer",
 			Body: map[string]any{"enabled": true, "number": "200"},
 		},

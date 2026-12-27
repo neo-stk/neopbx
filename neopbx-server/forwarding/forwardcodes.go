@@ -86,7 +86,7 @@ func (a *forwardCode) Enter(c *engine.Call) {
 		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseRejected)
 		return
 	}
-	ch := ForwardChange{ExtensionID: a.fc.From.ID, Case: a.name, On: a.on, Code: a.fc.Code.Code}
+	ch := ForwardChange{ExtensionID: a.fc.From.ID, Case: a.name, On: a.on, Code: a.fc.Code.Code, Device: a.fc.Device.ID, DeviceName: a.fc.Device.Name}
 	number := strings.TrimRight(a.fc.Arg, "#")
 	if number == a.fc.From.Number {
 		// The own number: the calls stay here. Phones whose # key sends what

@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -1111,6 +1112,9 @@ type settingsAnswer struct {
 	InboundFallbackExtensionID string `json:"inbound_fallback_extension_id"`
 	// ForwardedCaller is what a forwarded call shows: own or caller (#3188)
 	ForwardedCaller string `json:"forwarded_caller"`
+	// PhonesOutside: the phones of extensions without a person may forward to
+	// outside numbers by dial code (#3260)
+	PhonesOutside bool `json:"phones_forward_outside"`
 }
 
 func (h *handlers) readSettings(r *http.Request) (settingsAnswer, error) {
@@ -1134,7 +1138,11 @@ func (h *handlers) readSettings(r *http.Request) (settingsAnswer, error) {
 	if err != nil {
 		return settingsAnswer{}, err
 	}
-	return settingsAnswer{ForwardedCaller: cmp.Or(shown, calling.ForwardedOwn), Country: e.Country, AreaCode: e.AreaCode, JournalRetentionDays: days,
+	outside, err := forwarding.PhonesOutside(r.Context(), h.d.Store)
+	if err != nil {
+		return settingsAnswer{}, err
+	}
+	return settingsAnswer{PhonesOutside: outside, ForwardedCaller: cmp.Or(shown, calling.ForwardedOwn), Country: e.Country, AreaCode: e.AreaCode, JournalRetentionDays: days,
 		InboundFallbackExtensionID: fb}, nil
 }
 
@@ -1154,6 +1162,7 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		JournalRetentionDays       *int    `json:"journal_retention_days"`
 		InboundFallbackExtensionID *string `json:"inbound_fallback_extension_id"`
 		ForwardedCaller            *string `json:"forwarded_caller"`
+		PhonesOutside              *bool   `json:"phones_forward_outside"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -1183,6 +1192,8 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	p := authn.From(r)
+	proved := p == nil || p.Session == nil && p.App == nil || h.a.SessionSteppedUp(r)
 	var keep authn.Keep
 	if in.JournalRetentionDays != nil {
 		if *in.JournalRetentionDays < 0 || *in.JournalRetentionDays > 3650 {
@@ -1217,6 +1228,7 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	var ended []forwarding.EndedForward
 	if !h.write(w, r, "settings", func(tx *store.Tx) error {
 		added, err := h.s.ChangeServerCountry(r.Context(), tx, cur.Country, cur.AreaCode, e.TrunkID, e.CallerID)
 		if err != nil {
@@ -1237,6 +1249,31 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		if in.JournalRetentionDays != nil {
 			authn.KeepAudit(details, keep)
 		}
+		if in.PhonesOutside != nil {
+			was, err := forwarding.HoldPhonesOutside(r.Context(), tx)
+			if err != nil {
+				return err
+			}
+			if *in.PhonesOutside && !was && !proved {
+				// Whoever stands at such a phone can spend the company's money then
+				routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_required", "step_up_required")
+				return routeutil.ErrAnswered
+			}
+			details["phones_forward_outside"] = *in.PhonesOutside
+			if err := forwarding.SetPhonesOutside(r.Context(), tx, h.s, *in.PhonesOutside); err != nil {
+				return err
+			}
+			if !*in.PhonesOutside && h.d.Forwarding != nil {
+				if ended, err = h.d.Forwarding.EndPhoneForwards(r.Context(), tx, 0); err != nil {
+					return err
+				}
+				for _, e := range ended {
+					if err := audit(r, tx, e.Audit()); err != nil {
+						return err
+					}
+				}
+			}
+		}
 		if len(added.Refused) > 0 {
 			details["refused_ranges_added"] = added.Refused
 		}
@@ -1246,6 +1283,9 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		return audit(r, tx, auditlog.Entry{Action: "calling.settings_updated", TargetType: "settings", TargetID: "calling", Details: details})
 	}) {
 		return
+	}
+	if h.d.Forwarding != nil {
+		h.d.Forwarding.PhoneForwardsEnded(ended)
 	}
 	if countryChanged && h.d.Bus != nil {
 		// Another country, other emergency numbers: every signed-in app

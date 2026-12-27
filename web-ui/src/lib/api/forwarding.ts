@@ -110,6 +110,10 @@ export const Forwarding = v.object({
 	forwards: CallForwards,
 	/** What a call that goes on outside shows: the server's choice, our number or the caller's */
 	forwarded_caller: v.picklist(['server', 'own', 'caller']),
+	/** Whether the phone may forward outside by dial code; only for an extension without a person */
+	phone_forwards_outside: v.optional(v.picklist(['server', 'on', 'off'])),
+	/** The server's setting for it */
+	phones_forward_outside: v.optional(v.boolean()),
 	/** The lines where it shows our number whatever is chosen */
 	lines_with_own_number: v.optional(v.array(NamedLine)),
 	updated_at: v.string()
@@ -216,6 +220,7 @@ export function setCallForward(
 
 export interface ForwardingChange {
 	forwarded_caller?: Forwarding['forwarded_caller'];
+	phone_forwards_outside?: 'server' | 'on' | 'off';
 	mobile_number?: string;
 	mobile_confirm?: boolean;
 	custom_1_name?: string;

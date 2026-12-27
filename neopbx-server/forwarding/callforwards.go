@@ -78,9 +78,9 @@ var (
 )
 
 // ErrNobodysPhone refuses a dial code that would send the calls of an
-// extension without a person outside: anybody can stand at a phone in
-// reception, at a door or in a meeting room. An administrator sets it in the
-// console.
+// extension without a person outside while no administrator allows it
+// (nobodysphone.go): anybody can stand at a phone in reception, at a door or in
+// a meeting room.
 var ErrNobodysPhone = errors.New("forwarding: the phone of an extension without a person sends no calls outside")
 
 func init() {
@@ -163,6 +163,11 @@ func ResolveForward(ctx context.Context, dir engine.Directory, r *engine.Routing
 // SetForward switches a call forward on or off. A target of kind "" keeps the
 // one the forward had. It returns the forward as it is then.
 func (s *Store) SetForward(ctx context.Context, tx *store.Tx, extensionID int64, name string, on bool, t Target) (ForwardInfo, error) {
+	return s.setForward(ctx, tx, extensionID, name, on, t, false)
+}
+
+// setForward is SetForward; byPhone says that a dial code sets it.
+func (s *Store) setForward(ctx context.Context, tx *store.Tx, extensionID int64, name string, on bool, t Target, byPhone bool) (ForwardInfo, error) {
 	if !slices.Contains(Cases, name) {
 		return ForwardInfo{}, ErrForwardCase
 	}
@@ -194,9 +199,9 @@ func (s *Store) SetForward(ctx context.Context, tx *store.Tx, extensionID int64,
 		if err := checkTarget(ctx, tx, x, &t); err != nil {
 			return ForwardInfo{}, err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO call_forwards (extension_id, forward_case, enabled, target_kind, target_id, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+		if _, err := tx.Exec(ctx, `INSERT INTO call_forwards (extension_id, forward_case, enabled, target_kind, target_id, by_phone, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (extension_id, forward_case) DO UPDATE SET enabled = excluded.enabled, target_kind = excluded.target_kind,
-			target_id = excluded.target_id, updated_at = excluded.updated_at`, extensionID, name, boolInt(on), t.Kind, t.ID, now); err != nil {
+			target_id = excluded.target_id, by_phone = excluded.by_phone, updated_at = excluded.updated_at`, extensionID, name, boolInt(on), t.Kind, t.ID, boolInt(byPhone), now); err != nil {
 			return ForwardInfo{}, err
 		}
 	} else if _, err := tx.Exec(ctx, `UPDATE call_forwards SET enabled = 0, updated_at = ? WHERE extension_id = ? AND forward_case = ?`,
@@ -262,8 +267,9 @@ type ForwardChange struct {
 	On          bool
 	// Target of kind "" keeps the number the forward had.
 	Target Target
-	// Code is the dial code, for the audit entry.
-	Code string
+	// Code is the dial code, and Device and DeviceName the phone that dialled
+	// it, for the audit entry.
+	Code, Device, DeviceName string
 }
 
 // ForwardAudit is the audit entry of a changed call forward.
@@ -291,13 +297,17 @@ func (s *Store) SetForwardByCode(ctx context.Context, ch ForwardChange) (Forward
 			return err
 		}
 		department = x.DepartmentID
-		if f, err = s.SetForward(ctx, tx, id, ch.Case, ch.On, ch.Target); err != nil {
+		outside, err := mayForwardOutside(ctx, tx, id)
+		if err != nil {
 			return err
 		}
-		if f.Enabled && f.Kind == KindExternal && x.AccountID == nil {
+		if f, err = s.setForward(ctx, tx, id, ch.Case, ch.On, ch.Target, true); err != nil {
+			return err
+		}
+		if f.Enabled && f.Kind == KindExternal && !outside {
 			return ErrNobodysPhone
 		}
-		return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, ForwardAudit(id, x.DepartmentID, ch.Case, f, map[string]any{"by": "dial_code", "dial_code": ch.Code}))
+		return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, ForwardAudit(id, x.DepartmentID, ch.Case, f, map[string]any{"by": "dial_code", "dialled": ch.Code, "device_id": ch.Device, "device": ch.DeviceName}))
 	})
 	if err != nil {
 		return f, err
