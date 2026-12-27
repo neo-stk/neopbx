@@ -275,15 +275,17 @@ func (l *link) setReason(reason string) {
 	l.once.Do(func() { l.reason = reason })
 }
 
-// DeviceCalls is the part of the call engine that ends a device's calls,
-// also the ones whose INVITE just went out, by its Call-ID
-// (engine.HangUpDevice), and knows the devices that stay for an emergency
-// call.
+// DeviceCalls is the part of the server's link to Asterisk that ends a device's
+// calls, also the ones whose INVITE just went out, by its Call-ID
+// (engine.HangUpDevice), has a device that is back checked, and knows the
+// devices that stay for an emergency call.
 type DeviceCalls interface {
 	HangUpDevice(ctx context.Context, deviceID string, invites []string) (int, error)
 	EndOtherCalls(ctx context.Context, deviceID string, invites []string) (int, error)
 	EmergencyDevices(ctx context.Context) (map[string]engine.EmergencyDevice, error)
 	KeptLogin(ctx context.Context, owner string) (pbx.KeptLogin, bool)
+	// DeviceBack says that a device's socket is attached to Asterisk again.
+	DeviceBack(deviceID string)
 }
 
 // EndCallsThrough sets how the calls of a client that is gone for good end.
@@ -762,6 +764,12 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	}
 	if moving != nil {
 		p.watchRegister(moving, dev.ID, l)
+	}
+	p.mu.Lock()
+	calls := p.deviceCalls
+	p.mu.Unlock()
+	if calls != nil {
+		calls.DeviceBack(dev.ID)
 	}
 	p.devices.Seen(r.Context(), dev.ID)
 	p.metrics.Opened()

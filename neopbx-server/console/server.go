@@ -658,7 +658,11 @@ func New(o Options) (*Server, error) {
 	}
 	if auth != nil || o.WebCaller.Sessions != nil {
 		s.webCaller = sipws.Register(d, auth, o.WebCaller)
-		o.MobilePush.SetSilent(s.webCaller.Silent)
+		// An app Asterisk refuses to dial counts as registered while the SIP
+		// keeper holds its connection (#3247), and rings only once it is back
+		o.MobilePush.SetSilent(func(device string) bool {
+			return s.webCaller.Silent(device) || o.PBX.Refused(device)
+		})
 		if o.Calling != nil {
 			o.Calling.OnChange(s.webCaller.CheckNow)
 			o.Calling.OnDevicesRemoved(s.webCaller.Drop)

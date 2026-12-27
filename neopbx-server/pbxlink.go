@@ -51,6 +51,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/routepoints"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
+	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
@@ -287,8 +288,11 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		Source:      source,
 		Link:        link,
 		Control:     control,
-		Bus:         bus,
-		Metrics:     mc.Asterisk(),
+		Kept: func(ctx context.Context) map[string]time.Duration {
+			return sipkeep.Parked(ctx, sipkeep.DefaultSocket)
+		},
+		Bus:     bus,
+		Metrics: mc.Asterisk(),
 		// The console's live events, presence and the web caller's push
 		// all follow the engine's live state.
 		Sink: sinks{hub, pres, push},
