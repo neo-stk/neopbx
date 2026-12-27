@@ -1687,11 +1687,7 @@ func (a *app) httpDone(c *engine.Call, cfg *HTTPConfig, res Response) {
 		a.fail(c, err)
 		return
 	}
-	text := string(res.Body)
-	if len(text) > expr.MaxString {
-		text = text[:expr.MaxString]
-	}
-	if err := a.set(c, cfg.BodyVar, expr.Str(text)); err != nil {
+	if err := a.set(c, cfg.BodyVar, expr.Str(expr.Cut(string(res.Body), expr.MaxString))); err != nil {
 		a.fail(c, err)
 		return
 	}

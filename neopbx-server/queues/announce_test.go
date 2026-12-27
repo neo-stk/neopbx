@@ -137,7 +137,8 @@ func TestEstimatedWait(t *testing.T) {
 	if _, ok := m.estimatedWait(q, 1); ok {
 		t.Fatal("an estimate without answered calls")
 	}
-	q.stats.Answered, q.stats.TalkMS = 2, 2*62_000
+	// Three answered, one of them still talks: its time is not known yet
+	q.stats.Answered, q.stats.Talked, q.stats.TalkMS = 3, 2, 2*62_000
 	for _, mb := range []string{"a", "b"} {
 		q.members = append(q.members, &member{ext: mb, loggedIn: true})
 		m.agents[mb] = &agentState{ext: mb}

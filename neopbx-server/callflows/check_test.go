@@ -242,6 +242,7 @@ func TestSettingsOfComponentsAreChecked(t *testing.T) {
 		node("play", TypePlay, PlayConfig{Prompts: []Item{{Prompt: "no.such"}, {Prompt: "ivr.option_sales"},
 			{Prompt: "flow.say_number", Vars: map[string]string{"value": "'x'"}}, {}, {Text: "Hello {{caller.name}}"}}}).
 		node("menu", TypeMenu, MenuConfig{Options: []string{"1", "1", "A"}, TimeoutSeconds: 99, Variable: "flag"}).
+		node("rec", TypeRecord, RecordConfig{Variable: "pin", QuietLevel: 10, HeardMS: 600000}).
 		node("in", TypeInput, InputConfig{Variable: "nothing", MinDigits: 5, MaxDigits: 2, StopKey: "x"}).
 		node("tr", TypeTransfer, TransferConfig{Target: "destination", Destination: &calling.Destination{Kind: "queue", ID: "9"}}).
 		node("hours", TypeOfficeHours, OfficeHoursConfig{ScheduleID: "7"}).
@@ -266,6 +267,8 @@ func TestSettingsOfComponentsAreChecked(t *testing.T) {
 		{FindKey, "menu", "options.2"},
 		{FindRange, "menu", "timeout_seconds"},
 		{FindVariableType, "menu", "variable"},
+		{FindRange, "rec", "quiet_level"},
+		{FindRange, "rec", "heard_ms"},
 		{FindVariableUnknown, "in", "variable"},
 		{FindDigits, "in", "max_digits"},
 		{FindKey, "in", "stop_key"},

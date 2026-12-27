@@ -152,6 +152,18 @@ func TestTheSettingsKeepTheCodesApart(t *testing.T) {
 			t.Errorf("%+v was saved", bad)
 		}
 	}
+	// A code may take the place of the other one's old code, or swap with it
+	for _, s := range []Settings{
+		{ParkCode: "*10*", RetrieveCode: "*64"}, {ParkCode: "*64", RetrieveCode: "*10*"},
+		{ParkCode: "*65", RetrieveCode: "*64"}, {ParkCode: "*00*", RetrieveCode: "*10*"},
+	} {
+		if err := f.try(func(tx *store.Tx) error { return f.s.SaveSettings(f.ctx, tx, s) }); err != nil {
+			t.Errorf("%+v: %v", s, err)
+		}
+		if got, _ := GetSettings(f.ctx, f.db); got != s {
+			t.Errorf("saved %+v, want %+v", got, s)
+		}
+	}
 	f.tx(func(tx *store.Tx) error {
 		return f.s.SaveSettings(f.ctx, tx, Settings{ParkCode: "*55", RetrieveCode: "", MaxParkedCalls: 5})
 	})

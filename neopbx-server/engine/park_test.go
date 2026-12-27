@@ -348,6 +348,36 @@ func TestTheAPIParksOnTheFirstFreeSlotAndRingsWhoRetrieves(t *testing.T) {
 	wantSegments(t, w.call("c1"), "ring:bob:answered", "talk:bob:transferred", "park:bob:retrieved", "ring:carol:answered", "talk:carol:")
 }
 
+// A click to call to the slot's number takes the parked call too, and the
+// call the API placed for it ends in the journal and the live list.
+func TestACallTheAPIPlacedToASlotTakesTheCallAndEnds(t *testing.T) {
+	w := newParkWorld(t, twoSlots())
+	w.talking()
+	if !w.b1.Transfer("701") {
+		t.Fatal("bob could not transfer")
+	}
+	w.settle()
+	id, err := w.eng.MakeCall(context.Background(), CallRequest{ExtensionID: "carol", Number: "701"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	w.c1.Answer()
+	w.settle()
+	if !w.c1.TalksTo(w.a1) {
+		t.Fatal("carol and alice do not talk")
+	}
+	if live := w.liveCalls(); len(live) != 1 || live[0].ID != "c1" {
+		t.Errorf("live calls %+v", live)
+	}
+	if rec := w.call(id); rec.EndedAt.IsZero() || rec.Outcome != OutcomeFeature {
+		t.Errorf("the placed call's record %+v", rec)
+	}
+	w.a1.HangUp()
+	w.settle()
+	w.assertClean()
+}
+
 func TestASlotWithItsOwnMusicPlaysIt(t *testing.T) {
 	slots := []ParkSlot{{ID: "s1", Number: "701", MusicClass: "sales"}}
 	w := newParkWorld(t, slots)

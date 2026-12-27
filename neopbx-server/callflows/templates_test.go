@@ -20,6 +20,7 @@ func catalogueEnv(t *testing.T) Env {
 // leftToChoose is what each ready-made flow leaves to the person: the
 // check names these at the step and nothing else.
 var leftToChoose = map[string][]string{
+	"after_hours":       {"mail to"},
 	"closed_hours":      {"hours schedule_id", "team destination", "mail to"},
 	"holiday":           {"hours schedule_id", "team destination"},
 	"queue_callback":    {"call_back extension_id", "queue destination"},

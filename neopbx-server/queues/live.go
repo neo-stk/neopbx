@@ -34,9 +34,10 @@ type Counters struct {
 	CallbacksAnswered int
 	CallbacksFailed   int
 	// WaitMS is the wait of the answered callers, TalkMS the talk time of
-	// the queue's calls, both summed.
+	// the queue's calls that ended, both summed; Talked counts those calls.
 	WaitMS int64
 	TalkMS int64
+	Talked int
 }
 
 // AgentState is what an agent does in one queue.
@@ -238,12 +239,12 @@ func (m *Manager) publishAgent(ext string) {
 // estimatedWait is how long the caller at pos will wait: the queue's mean
 // handling time (talk and wrap-up) times the callers ahead per agent,
 // rounded up to ten seconds and at most 30 minutes. ok is false while the
-// queue has answered no call to learn from.
+// queue has no ended call to learn from.
 func (m *Manager) estimatedWait(q *queueState, pos int) (time.Duration, bool) {
-	if q.stats.Answered == 0 {
+	if q.stats.Talked == 0 {
 		return 0, false
 	}
-	handle := time.Duration(q.stats.TalkMS/int64(q.stats.Answered))*time.Millisecond + q.cfg.WrapUp
+	handle := time.Duration(q.stats.TalkMS/int64(q.stats.Talked))*time.Millisecond + q.cfg.WrapUp
 	agents := max(1, m.loggedIn(q))
 	rounds := (pos + agents - 1) / agents
 	ewt := time.Duration(rounds) * handle

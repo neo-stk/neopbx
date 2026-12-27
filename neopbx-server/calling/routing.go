@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -645,7 +646,7 @@ func (s *Store) CreateBlockedNumber(ctx context.Context, tx *store.Tx, b Blocked
 	default:
 		return 0, ErrRuleInvalid
 	}
-	if len(b.Note) > 200 || strings.ContainsFunc(b.Note, func(r rune) bool { return r < 0x20 }) {
+	if utf8.RuneCountInString(b.Note) > 200 || strings.ContainsFunc(b.Note, func(r rune) bool { return r < 0x20 }) {
 		return 0, ErrRuleInvalid
 	}
 	if b.DepartmentID != nil {
@@ -709,7 +710,7 @@ func (s *Store) CreateRefusedRange(ctx context.Context, tx *store.Tx, r RefusedR
 	} else if r.Prefix = strings.ToLower(r.Prefix); !numbering.ValidRange(r.Prefix) {
 		return 0, ErrPhoneNumberInvalid
 	}
-	if len(r.Note) > 200 || strings.ContainsFunc(r.Note, func(c rune) bool { return c < 0x20 }) {
+	if utf8.RuneCountInString(r.Note) > 200 || strings.ContainsFunc(r.Note, func(c rune) bool { return c < 0x20 }) {
 		return 0, ErrRuleInvalid
 	}
 	n, err := count(ctx, tx, `SELECT COUNT(*) FROM refused_ranges WHERE prefix = ?`, r.Prefix)
