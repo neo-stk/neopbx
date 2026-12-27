@@ -214,6 +214,17 @@ class FakeSipServer {
   /// Lets the [index]th held handshake (in the order the client asked) finish.
   void releaseConnect(int index) => _heldConnects[index].complete();
 
+  /// The next N handshakes get no answer: the client gives up after 15
+  /// seconds. The server may still open them ([openGivenUp]).
+  int stallNextConnects = 0;
+
+  /// Opens a handshake the client gave up: the line stood still, and what it
+  /// held arrives now. Nobody reads that socket.
+  void openGivenUp() {
+    final uri = Uri.parse('wss://pbx.example.com/ws/sip');
+    halfOpen.add(_open(uri, const <String, String>{}));
+  }
+
   /// Most sockets of the device open at once, as the server saw them.
   int maxOpenSockets = 0;
 
@@ -307,11 +318,20 @@ class FakeSipServer {
       failNextConnects--;
       throw const SipSocketConnectException('simulated connect failure');
     }
+    if (stallNextConnects > 0) {
+      stallNextConnects--;
+      await Future<void>.delayed(const Duration(seconds: 15));
+      throw const SipSocketConnectException('simulated timeout', timedOut: true);
+    }
     if (holdConnects) {
       final held = Completer<void>();
       _heldConnects.add(held);
       await held.future;
     }
+    return _open(uri, headers);
+  }
+
+  FakeSipSocket _open(Uri uri, Map<String, String> headers) {
     final socket = FakeSipSocket(
       uri: uri,
       headers: Map<String, String>.from(headers),

@@ -601,8 +601,10 @@ class SipClient implements SipUserAgent {
           _config.socketUri,
           headers: _socketHeaders,
         );
-      } finally {
         attempt.settle(_late);
+      } on Object catch (e) {
+        attempt.settle(_late, timedOut: e is SipSocketConnectException && e.timedOut);
+        rethrow;
       }
       if (_stopped || generation != _connectGeneration) {
         await socket.close(1000, 'superseded');
@@ -682,7 +684,8 @@ class SipClient implements SipUserAgent {
     if (event.code == 4000 && _late.take()) {
       // A handshake this app left opened after this socket: the server kept
       // that one and closed this one. Not another app: connect again, once
-      // for each left handshake (#1295).
+      // for each left handshake (#1295), and later each time.
+      _reconnectAttempt = _late.taken - 1;
       event = const SipSocketCloseEvent(code: 1006, reason: 'replaced by a late socket of this app');
     }
     _cancelSocketTimers();

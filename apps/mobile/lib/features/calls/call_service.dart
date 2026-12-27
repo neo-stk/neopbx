@@ -1695,7 +1695,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     } on WebSocketException catch (e) {
       throw ce.SipSocketConnectException(e.message);
     } on TimeoutException {
-      throw const ce.SipSocketConnectException('WebSocket connect timed out');
+      throw const ce.SipSocketConnectException('WebSocket connect timed out', timedOut: true);
     }
   }
 
@@ -2396,6 +2396,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
             _appDevices.add(AppDevice(systemId: slot.system.id, deviceId: '', sipPassword: ''));
           }
         }
+        if (state.error == ce.CallEngineErrorCode.replaced) {
+          slot.retryOnResume = true;
+          _watchNetworkForReplaced();
+        }
         if (state.error == ce.CallEngineErrorCode.signedOut) {
           unawaited(onSignedOut?.call(slot.system.id, slot.connection.appSessionId));
         }
@@ -2417,6 +2421,26 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _syncRingbackTone();
     _syncTicker();
     _rebuildAndEmit();
+  }
+
+  StreamSubscription<ce.NetworkStatus>? _replacedWatch;
+
+  /// A phone another copy of the app took tries once more on each new network, as it does when the app
+  /// comes to the front. It never does so by the clock: two copies would take it from each other.
+  void _watchNetworkForReplaced() {
+    if (_disposed || _replacedWatch != null) return;
+    var last = _connectivity.current;
+    _replacedWatch = _connectivity.changes.listen((next) {
+      final moved = next.connected && (!last.connected || next.type != last.type);
+      last = next;
+      if (!moved) return;
+      for (final slot in _slots.values) {
+        final state = slot.engine.state;
+        if (state.registration == ce.RegistrationState.failed && state.error == ce.CallEngineErrorCode.replaced) {
+          unawaited(slot.engine.start());
+        }
+      }
+    });
   }
 
   Future<void> _confirmAppSessionSignedOut(_SystemSlot slot) async {
@@ -4416,6 +4440,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _signOutWatch = null;
     _phoneRetry?.cancel();
     _phoneRetry = null;
+    unawaited(_replacedWatch?.cancel());
     phoneWatch.dispose();
     unawaited(_registrationChanges.close());
     for (final meta in _callMeta.values) {
