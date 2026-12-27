@@ -100,6 +100,7 @@ var stateWrites = map[string]string{
 	modulePath + "/console/passkeys.Rename":                              "a passkey's name",
 	"(*" + modulePath + "/console/passkeys.Store).used":                  "a passkey's use count after a sign-in with it",
 	"(*" + modulePath + "/console/session.Store).dropEnded":              "a session that has ended already: expired or idle too long",
+	"(*" + modulePath + "/console/session.Store).EndEnding":              "a session whose person signed out already, during an emergency call: it touches no other one",
 	"(*" + modulePath + "/console/session.Store).Create":                 "a new sign-in of the account itself pushes its oldest sessions past the limit out",
 	"(*" + modulePath + "/backup.Service).noteUpload":                    "a target's last upload result",
 	"(*" + modulePath + "/backup.Service).CreateTarget":                  "a new target, which no standby restores from yet",

@@ -41,11 +41,13 @@ Presence is a directory view, as `access.Grants.Directory` describes it in
   shared with it;
 - in multi-company mode a company sees only itself: published departments and shares do not count
   there, and a share is refused (`presence_share_multi_company`);
-- a scoped API token sees presence only when `presence.view` is among its permissions. One with
-  `extension.view`, `status.edit`, `forwarding.edit` or `extension.edit` still reads the status of an extension in that
-  permission's departments ([forwarding.md](forwarding.md)).
+- a scoped API token sees presence only when `presence.view` is among its permissions.
 
-The same rule (`presence.World.SeenBy`) decides the presence list, the list of statuses,
+`extension.view`, `status.edit`, `forwarding.edit` and `extension.edit` alone show nobody's status. Who
+may set a status without seeing it gets back what they set, with `on_call` always false.
+
+The same rule (`presence.World.SeenBy`) decides the presence list, the list of statuses, one extension's status,
+which extension a call flow's editor may newly ask for ([call-flows.md](call-flows.md)),
 `GET /api/call-control/state`, the SIP subscriptions of the phones, and who gets
 `extension.presence` on an open socket: the server asks it for each socket with the rights its account has now. A change of a
 membership, a role a person holds, multi-company mode or an extension's person reaches the open

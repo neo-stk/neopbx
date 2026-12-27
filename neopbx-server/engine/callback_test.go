@@ -213,14 +213,15 @@ func TestACallBackJoinedIntoAnotherCallStaysOne(t *testing.T) {
 // not disturb; a colleague's call does not.
 func TestOwnCallsSayWhichMayBeACallBack(t *testing.T) {
 	h := callBackHarness(t)
-	may := func() bool {
+	call := func(extension string) OwnCall {
 		t.Helper()
-		calls, err := h.eng.OwnCalls(t.Context(), Person{{ExtensionID: "bob"}})
+		calls, err := h.eng.OwnCalls(t.Context(), Person{{ExtensionID: extension}})
 		if err != nil || len(calls) != 1 {
-			t.Fatalf("Bob's calls %+v %v", calls, err)
+			t.Fatalf("the calls of %s: %+v %v", extension, calls, err)
 		}
-		return calls[0].Call.CallBack
+		return calls[0]
 	}
+	may := func() bool { t.Helper(); return call("bob").Call.CallBack }
 	fromOutside := func() {
 		h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
 		h.settle()
@@ -238,7 +239,17 @@ func TestOwnCallsSayWhichMayBeACallBack(t *testing.T) {
 	if !may() {
 		t.Error("after the emergency call an outside call to its department is no possible call-back")
 	}
+	if call("bob").Kept {
+		t.Error("it is kept for Bob's session, whose device made no emergency call")
+	}
 	h.b1.HangUp()
+	h.settle()
+	h.a1.Dial("112")
+	h.settle()
+	if !call("alice").Kept {
+		t.Error("Alice's emergency call does not outlive her session")
+	}
+	h.a1.HangUp()
 	h.settle()
 	h.a1.Dial("202")
 	h.settle()

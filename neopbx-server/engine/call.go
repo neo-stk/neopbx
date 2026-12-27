@@ -110,7 +110,7 @@ type Leg struct {
 	// station is in it (door.go).
 	absorbed bool
 	// unmade: Asterisk did not answer the leg's dial, and has made no channel for
-	// it yet (dialAgain).
+	// it yet (dialAgain), or the dial waits for its app (kept.go).
 	unmade bool
 	// asking: a try is out. The events of its channel wait in early until
 	// Asterisk's answer says whether it is the leg's (dialled).
@@ -1191,6 +1191,9 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		// for its new contact, at most MoveWait. An emergency call's dial
 		// never waits: on the old contact, the keeper hands it to the
 		// client, which goes back there since the device has a call
+		return l, nil
+	}
+	if !c.rec.Emergency && c.e.deferIfKept(c, l, dev, req) {
 		return l, nil
 	}
 	if res := dev.Resource(); c.e.offlineChecked == res && !c.e.waitsForQualify(res) {

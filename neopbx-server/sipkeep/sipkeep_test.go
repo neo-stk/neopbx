@@ -484,6 +484,48 @@ func TestTheStatusSaysWhetherItHoldsADevice(t *testing.T) {
 	}
 }
 
+// After a restart the server learns which apps are to come back, and for how much
+// longer their connection is held (#3247).
+func TestTheKeeperSaysWhichAppsAreAway(t *testing.T) {
+	k, sock, _ := startServing(t, newFakeAsterisk(t))
+	ctx := context.Background()
+	for _, device := range []string{"w1", "w2"} {
+		c, err := Dial(ctx, sock, device, "1:s1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Write(ctx, websocket.MessageText, []byte("REGISTER")); err != nil {
+			t.Fatal(err)
+		}
+		read(t, c)
+		if device == "w1" {
+			if got := Parked(ctx, sock); len(got) != 0 {
+				t.Errorf("an app that is there counts as away: %v", got)
+			}
+			_ = c.CloseNow()
+		} else {
+			defer c.CloseNow()
+		}
+	}
+	waitFor(t, "the app that is away", func() bool { return len(Parked(ctx, sock)) == 1 })
+	// The keeper of this test holds one for a minute; no server believes that
+	if left := Parked(ctx, sock)["w1"]; left != ParkFor {
+		t.Errorf("its connection is held for %v", left)
+	}
+	if left := k.parked()["w1"]; left < 50_000 || left > 60_000 {
+		t.Errorf("the keeper says %d ms", left)
+	}
+	c, err := Dial(ctx, sock, "w1", "1:s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	waitFor(t, "the app to be back", func() bool { return len(Parked(ctx, sock)) == 0 })
+	if got := Parked(ctx, sock+"-none"); len(got) != 0 {
+		t.Errorf("without a keeper: %v", got)
+	}
+}
+
 // A keeper asked to drain while it holds nothing ends at once (#2319).
 func TestADrainedKeeperWithoutConnectionsEnds(t *testing.T) {
 	_, sock, done := startServing(t, newFakeAsterisk(t))

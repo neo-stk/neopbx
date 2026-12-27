@@ -89,6 +89,39 @@ func TestHangUpDeviceNeverEndsAnEmergencyCall(t *testing.T) {
 	}
 }
 
+// The emergency service calls back and the session ends: a client that is
+// still there keeps that call, and no other one. With its tab closed the call
+// back ends, as every call it answered (#2598).
+func TestEndOtherCallsLeavesTheCallBackOfAnEmergency(t *testing.T) {
+	h := keptHarness(t)
+	h.callBackAnswered()
+	ctx := context.Background()
+	if got := emergencyDevices(t, h)["a1"]; !got.OnCall || got.SIPCalls != nil {
+		t.Fatalf("on the call back: %+v", got)
+	}
+	if n, err := h.eng.EndOtherCalls(ctx, "a1", nil); n != 0 || err != nil {
+		t.Fatalf("hung up %d legs of the call back (%v)", n, err)
+	}
+	h.settle()
+	if live := h.liveCalls(); len(live) != 1 {
+		t.Fatalf("live calls %+v", live)
+	}
+	if n := hangUpDevice(t, h.harness, "a1"); n != 1 {
+		t.Fatalf("a closed tab hung up %d legs, want 1", n)
+	}
+	h.settle()
+
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+	s.a1.Dial("202")
+	s.settle()
+	s.b1.Answer()
+	s.settle()
+	if n, err := s.eng.EndOtherCalls(ctx, "a1", nil); n != 1 || err != nil {
+		t.Fatalf("an ordinary call: hung up %d legs (%v)", n, err)
+	}
+	s.settle()
+}
+
 // A client that left as it dialled: its INVITE reaches the engine after the
 // client is gone, and the call is cancelled then (#2599). The device's next
 // call, from a page loaded meanwhile, is another INVITE and goes on.

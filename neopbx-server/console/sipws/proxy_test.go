@@ -82,6 +82,43 @@ type fakeSessions struct {
 	ended atomic.Bool
 	// afterRead runs once, after the next check read the session
 	afterRead atomic.Pointer[func()]
+
+	mu sync.Mutex
+	// ending is account 1's session once its person signed out during an
+	// emergency call, and gone are the sessions that were ended for good
+	ending *authn.EndingSession
+	gone   []int64
+}
+
+func (s *fakeSessions) EndingSessions(context.Context) ([]authn.EndingSession, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ending == nil {
+		return nil, nil
+	}
+	return []authn.EndingSession{*s.ending}, nil
+}
+
+func (s *fakeSessions) EndSession(_ context.Context, id int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ending != nil && s.ending.SessionID == id {
+		s.ending, s.gone = nil, append(s.gone, id)
+	}
+	return nil
+}
+
+// signOut is the sign-out of account 1 during an emergency call of device.
+func (s *fakeSessions) signOut(device string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ending = &authn.EndingSession{SocketSession: authn.SocketSession{AccountID: 1, SessionID: 11}, Device: device}
+}
+
+func (s *fakeSessions) endedForGood() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.gone) == 1 && s.gone[0] == 11
 }
 
 func (s *fakeSessions) SessionOfSocket(r *http.Request) (authn.SocketSession, string, bool) {
@@ -91,7 +128,16 @@ func (s *fakeSessions) SessionOfSocket(r *http.Request) (authn.SocketSession, st
 	}
 	switch c.Value {
 	case "account-1":
-		return authn.SocketSession{AccountID: 1, SessionID: 11}, "", true
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		ss := authn.SocketSession{AccountID: 1, SessionID: 11}
+		if s.ending != nil {
+			ss.Ending = s.ending.Device
+		}
+		if len(s.gone) > 0 {
+			return authn.SocketSession{}, authn.SocketSignedOut, false
+		}
+		return ss, "", true
 	case "account-2":
 		return authn.SocketSession{AccountID: 2, SessionID: 22}, "", true
 	case "account-3":
@@ -103,7 +149,9 @@ func (s *fakeSessions) SessionOfSocket(r *http.Request) (authn.SocketSession, st
 }
 
 func (s *fakeSessions) SocketSessionActive(context.Context, authn.SocketSession) bool {
-	active := !s.ended.Load()
+	s.mu.Lock()
+	active := !s.ended.Load() && s.ending == nil && len(s.gone) == 0
+	s.mu.Unlock()
 	if f := s.afterRead.Swap(nil); f != nil {
 		(*f)()
 	}

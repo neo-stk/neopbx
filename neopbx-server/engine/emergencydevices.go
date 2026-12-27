@@ -39,7 +39,11 @@ func (d emergencyDevice) recent(now time.Time) bool { return now.Sub(d.at) <= Em
 // the emergency service may still call back until Until.
 type EmergencyDevice struct {
 	OnCall bool
-	Until  time.Time
+	// SIPCalls are the SIP Call-IDs of the calls OnCall counts, nil when one
+	// of them is not known: Asterisk is asked for that of a call the device
+	// placed, not for one it answered.
+	SIPCalls []string
+	Until    time.Time
 	// Owner is whose client may open the device's socket after it was
 	// removed (pbx.Service.EmergencyDevices); the engine leaves it empty.
 	Owner string
@@ -212,6 +216,7 @@ func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevi
 				out[id] = EmergencyDevice{Until: d.at.Add(EmergencyCallBackWindow)}
 			}
 		}
+		unknown := map[string]bool{}
 		for _, c := range e.calls {
 			if c.ended {
 				continue
@@ -220,10 +225,16 @@ func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevi
 				if l.Gone || !talks(l) {
 					continue
 				}
-				_, was := e.emergencyDevices[l.Device.ID]
-				if c.rec.Emergency || was && c.MayBeCallBack() {
-					out[l.Device.ID] = EmergencyDevice{OnCall: true, Until: now.Add(EmergencyCallBackWindow)}
+				id := l.Device.ID
+				_, was := e.emergencyDevices[id]
+				if !c.rec.Emergency && !(was && c.MayBeCallBack()) {
+					continue
 				}
+				d := EmergencyDevice{OnCall: true, Until: now.Add(EmergencyCallBackWindow)}
+				if unknown[id] = unknown[id] || l.SIPCallID == ""; !unknown[id] {
+					d.SIPCalls = append(out[id].SIPCalls, l.SIPCallID)
+				}
+				out[id] = d
 			}
 		}
 		return out, nil

@@ -453,7 +453,8 @@ func (h *handlers) recordings(w http.ResponseWriter, r *http.Request) {
 
 func mayAccessRecording(r *http.Request, m *meetings.Meeting, permission string) bool {
 	v := viewer(r)
-	return (v.Grants.ActsForSelf() && m.OrganiserID() == v.AccountID) || v.Grants.HasIn(permission, m.Department())
+	own := v.Grants.ActsForSelf() && m.OrganiserID() == v.AccountID && v.Grants.OwnScope(permission).Contains(m.Department())
+	return own || v.Grants.HasIn(permission, m.Department())
 }
 
 // recording reads {id} as a recording and its meeting.

@@ -683,7 +683,10 @@ one of the device, of its extension when it belongs to that department, or of th
 trunk shows its own number. With more than one country in use each device also carries its
 country (`NPBX_EMERGENCY_COUNTRY`), and the failsafe reads that country's forms first
 ([A site in another country](trunks-and-call-rules.md#a-site-in-another-country)). Both list the trunks in the engine's order (`engine.Routing.EmergencyOrder`), each with the caller ID in
-that trunk's format, and the failsafe tries them in turn after any failure, as the engine does. A
+that trunk's format (on the line of a site's own country, unless it is the server's own emergency
+line, as that country writes numbers, on every other line as the server's does,
+`engine.Routing.EmergencyPlan`), and the failsafe tries them in turn after any failure, as the
+engine does. A
 department's own trunk works without a server trunk. The dialled forms with a prefix go out as the
 number itself. Trunks the server does not offer (TLS without a certificate) and trunks that are off
 are left out before the order is made.

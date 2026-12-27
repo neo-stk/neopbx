@@ -17,7 +17,10 @@ var ErrUnknown = errors.New("engine: unknown")
 // A person has at most one; its devices ring together. The ID is the
 // extension's id in the store, Number its internal number.
 type Extension struct {
-	ID     string
+	ID string
+	// Limits are limits of its own for outside calls, nil for none: the ones
+	// of a bridge whose other side calls out here (#2641).
+	Limits *CallerLimits
 	Number string
 	Name   string
 	// RingTimeout is how long the extension's devices ring before the call

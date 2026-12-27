@@ -3879,6 +3879,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsRemove => 'Von diesem Telefon entfernen';
 
   @override
+  String get settingsRemoveEmergency => 'Ein Notruf läuft. Leg zuerst auf.';
+
+  @override
   String get settingsRemoveText =>
       'Die App meldet sich ab und vergisst diese Telefonanlage. Du kannst sie später wieder hinzufügen.';
 

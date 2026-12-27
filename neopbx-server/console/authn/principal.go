@@ -35,6 +35,9 @@ type Principal struct {
 	Impersonator *Account
 	// Grants are what the account may do, loaded by Access.
 	Grants *access.Grants
+	// both are the grants of a request of an admin signed in as somebody,
+	// worked out while the request was identified.
+	both *access.Grants
 }
 
 type principalKey struct{}
@@ -218,7 +221,15 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		case session.None:
 			kit.SetSessionEnded(r, "session_signed_out")
 		}
-		if state != session.Active {
+		if state == session.Ending && !endingRoute(r) {
+			// Signed out, but the emergency call still needs the cookie, and
+			// the CSRF token its page has: the sign-in page in another tab
+			// must not get one of its own in its place
+			kit.SetSessionEnded(r, "session_signed_out")
+			next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, endingKey{}, sess.Binding)))
+			return
+		}
+		if state != session.Active && state != session.Ending {
 			session.ClearCookie(w, kit.Secure(r))
 			next.ServeHTTP(w, r)
 			return
@@ -242,9 +253,15 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		if sess.Impersonating != 0 {
 			target, found, err := GetAccount(ctx, s.db, sess.Impersonating)
 			switch {
-			case err == nil && found && target.Status == "active" && s.now().Before(sess.ImpersonateEnd) && s.mayStayAs(r, own.ID, target.ID):
+			case err == nil && found && target.Status == "active" && s.now().Before(sess.ImpersonateEnd):
+				both, may := s.mayStayAs(ctx, own.ID, target.ID)
+				if !may {
+					_ = s.sessions.StopImpersonation(ctx, sess.ID)
+					sess.Impersonating = 0
+					break
+				}
 				admin := own
-				p.Account, p.Impersonator = target, &admin
+				p.Account, p.Impersonator, p.both = target, &admin, both
 			default:
 				_ = s.sessions.StopImpersonation(ctx, sess.ID)
 				sess.Impersonating = 0
@@ -260,27 +277,42 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 	})
 }
 
-// mayStayAs reports whether an admin may go on signed in as an account:
-// somebody who can open or set up a door by now takes the right to set it up
-// (access.OpensDoorBeyond).
-func (s *Service) mayStayAs(r *http.Request, admin, target int64) bool {
-	beyond, err := s.OpensDoorBeyond(r.Context(), admin, target)
-	if err != nil {
-		logging.Logf("authn", "ERROR: read the doors of account %d: %v", target, err)
-	}
-	return err == nil && !beyond
+// endingKey holds the CSRF binding of a session that is ending.
+type endingKey struct{}
+
+// endingRoute reports whether a session may still make the request after its
+// person signed out during an emergency call: what the call's phone socket
+// needs to connect again, and the sign-out itself.
+func endingRoute(r *http.Request) bool {
+	return r.Method == http.MethodPost && (r.URL.Path == "/api/webcaller/credentials" || r.URL.Path == "/api/auth/logout")
 }
 
-// OpensDoorBeyond is access.OpensDoorBeyond with the grants of the account admin.
-func (s *Service) OpensDoorBeyond(ctx context.Context, admin, target int64) (bool, error) {
-	both, err := access.LoadMany(ctx, s.db, []int64{admin, target})
+// mayStayAs reports whether an admin may go on signed in as an account, and
+// with which rights. Somebody who can open or set up a door by now takes the
+// right to set it up (access.DoorBeyond).
+func (s *Service) mayStayAs(ctx context.Context, admin, target int64) (*access.Grants, bool) {
+	g, beyond, err := s.SignedInAs(ctx, admin, target)
 	if err != nil {
-		return false, err
+		logging.Logf("authn", "ERROR: read what account %d may do signed in as %d: %v", admin, target, err)
 	}
-	if both[admin] == nil || both[target] == nil {
-		return false, access.ErrNoAccount
+	return g, err == nil && !beyond
+}
+
+// SignedInAs are the rights of an admin signed in as an account: those both
+// hold (access.Both). beyond reports that the account opens a door the admin
+// may not set up, which refuses it.
+func (s *Service) SignedInAs(ctx context.Context, admin, target int64) (g *access.Grants, beyond bool, err error) {
+	each, err := access.LoadMany(ctx, s.db, []int64{admin, target})
+	if err != nil {
+		return nil, false, err
 	}
-	return access.DoorBeyond(ctx, s.db, both[admin], both[target])
+	if each[admin] == nil || each[target] == nil {
+		return nil, false, access.ErrNoAccount
+	}
+	if beyond, err = access.DoorBeyond(ctx, s.db, each[admin], each[target]); err != nil {
+		return nil, false, err
+	}
+	return access.Both(each[target], each[admin]), beyond, nil
 }
 
 // identify sets the kit identity of a principal.
@@ -359,7 +391,10 @@ func (s *Service) Access(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		g, err := access.Load(ctx, s.db, p.Account.ID)
+		g := p.both
+		if g == nil {
+			g, err = access.Load(ctx, s.db, p.Account.ID)
+		}
 		if err != nil {
 			logging.Logf("authn", "ERROR: load the grants of account %d: %v", p.Account.ID, err)
 			kit.FailCode(w, r, http.StatusServiceUnavailable, kit.T(r, "api_errors.permission_service_unavailable", nil), "permission_service_unavailable")
@@ -437,7 +472,8 @@ func (s *Service) CSRFBinding(r *http.Request) string {
 	if p := From(r); p != nil && p.Session != nil {
 		return p.Session.Binding
 	}
-	return ""
+	ending, _ := r.Context().Value(endingKey{}).(string)
+	return ending
 }
 
 // SocketSubject names who opens a socket: socket upgrades skip the

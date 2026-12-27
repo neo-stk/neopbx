@@ -61,7 +61,7 @@ export function markAllNotificationsRead(): Promise<unknown> {
 
 /* ── Session: POST /api/auth/logout, GET /api/auth/verify ── */
 
-/** Ends the session; a session that came through a provider names where its sign-out continues */
+/** Ends the session; a session that came through a provider names where its sign-out continues. */
 export function logout(): Promise<SignedOut> {
 	return api(wrapped(SignedOut), '/api/auth/logout', { method: 'POST' });
 }

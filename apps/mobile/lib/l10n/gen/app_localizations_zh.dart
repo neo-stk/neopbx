@@ -3786,6 +3786,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsRemove => '从此手机移除';
 
   @override
+  String get settingsRemoveEmergency => '紧急电话正在通话中。请先挂断。';
+
+  @override
   String get settingsRemoveText => '应用会退出并忘记此电话系统。你以后可以再次添加。';
 
   @override
@@ -8576,6 +8579,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsRemove => '從這支手機移除';
+
+  @override
+  String get settingsRemoveEmergency => '緊急電話正在通話中。請先掛斷。';
 
   @override
   String get settingsRemoveText => 'App 會登出並忘記這個電話系統。你之後可以再新增。';
