@@ -932,8 +932,11 @@ func (u *linuxUpdate) finishInstall(token, version string, uid, app int) error {
 	if err := u.allowed(m, kind); err != nil {
 		return err
 	}
-	// The last moment to end: from here on a shutdown waits for the package manager
-	if u.stopped() {
+	// The last moment to end: from here on a shutdown waits for the package manager.
+	// systemd ends the person's session first, and with it the app, before it
+	// tells this unit. The command ends with an error for every state but "running".
+	state, _, _ := u.command(context.Background(), "/usr/bin/systemctl", "is-system-running")
+	if u.stopped() || string(bytes.TrimSpace(state)) == "stopping" {
 		return refusedCancelled
 	}
 	err = u.installPackage(kind, found[0])

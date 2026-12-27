@@ -44,6 +44,7 @@ type updateLab struct {
 	before    func() // right before finish-update
 	unit      bool   // systemd runs
 	stop      bool   // finish-update was told to end
+	system    string // what systemd says of the computer
 	cutOff    bool   // dpkg is killed while it sets the package up
 }
 
@@ -91,6 +92,11 @@ func (l *updateLab) write(path, text string) {
 func (l *updateLab) run(_ context.Context, name string, args ...string) (out, errs []byte, err error) {
 	l.called = append(l.called, append([]string{name}, args...))
 	switch filepath.Base(name) {
+	case "systemctl":
+		if l.system != "" {
+			return []byte(l.system + "\n"), nil, ended(1)
+		}
+		return []byte("running\n"), nil, nil
 	case "dpkg-query":
 		return []byte(l.dpkg + " " + l.installed), []byte("a warning"), nil
 	case "dpkg-deb":
@@ -491,6 +497,20 @@ func TestFinishUpdateEndsAtAShutdownAndClearsUp(t *testing.T) {
 		l.send(append(l.stdin(), "go\n"...), false)
 		if got := l.result(); got != "1.3.1 cancelled" || len(l.installs()) != 0 {
 			t.Errorf("waits: %v, the result is %q, ran %v", waits, got, l.installs())
+		}
+		l.nothingLeft()
+	}
+}
+
+// A shutdown ends the person's session, and with it the app, before systemd
+// tells finish-update to end. A computer with a failed unit still updates.
+func TestFinishUpdateAsksWhetherTheComputerShutsDown(t *testing.T) {
+	for system, want := range map[string]string{"stopping": "cancelled", "degraded": "installed"} {
+		l := newUpdateLab(t)
+		l.system = system
+		l.send(append(l.stdin(), "go\n"...), false)
+		if got := l.result(); got != "1.3.1 "+want || (len(l.installs()) != 0) != (want == "installed") {
+			t.Errorf("%s: the result is %q, ran %v", system, got, l.installs())
 		}
 		l.nothingLeft()
 	}
