@@ -43,7 +43,7 @@ typedef SettingsRows = ({
   List<Widget> notifications,
   List<Widget> permission,
   Widget? faxAlert,
-  bool hasFax,
+  bool hasPrinter,
   bool printerManaged,
   List<Widget> security,
   Widget signOut,
@@ -229,7 +229,7 @@ class _Menu {
     SettingsTopic.keyboard => [ShortcutSettings(target: target)],
     SettingsTopic.fax => [
       if (rows.faxAlert case final alert?) ...[
-        const PrinterSettings(),
+        if (rows.hasPrinter) const PrinterSettings(),
         // Under the printer's words: a row's edge, its icon and the gap.
         if (rows.printerManaged)
           Builder(

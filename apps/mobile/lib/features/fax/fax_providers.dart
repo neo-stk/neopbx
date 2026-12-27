@@ -9,11 +9,15 @@ import '../../core/events/live_events.dart';
 import 'fax_models.dart';
 import 'fax_repository.dart';
 
-/// The fax routes of the active phone system; null for an account without
-/// NeoPBX's API (a plain SIP account, P81, or no account), which has no fax
-/// at all: no entry, no switch, no actions.
+/// The active phone system, while the person is signed in to it.
+final _faxSystemProvider = Provider<String?>(
+  (ref) => ref.watch(activeSystemProvider.select((s) => (s != null && s.signedIn) ? s.id : null)),
+);
+
+/// The fax routes of the active phone system; null without fax
+/// ([faxAvailableProvider]) and until its connection is made.
 final faxRepositoryProvider = Provider<FaxRepository?>((ref) {
-  final active = ref.watch(activeSystemProvider.select((s) => (s != null && s.signedIn) ? s.id : null));
+  final active = ref.watch(_faxSystemProvider);
   if (active == null) return null;
   final connection = ref.watch(connectionProvider(active)).value;
   if (connection == null) return null;
@@ -23,8 +27,22 @@ final faxRepositoryProvider = Provider<FaxRepository?>((ref) {
 /// The time the fax list's dates are seen from (tests fix it).
 final faxClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// The account has fax: a NeoPBX system the person is signed in to.
-final faxAvailableProvider = Provider<bool>((ref) => ref.watch(faxRepositoryProvider) != null);
+/// The account has fax: a NeoPBX system the person is signed in to. One
+/// without NeoPBX's API (a plain SIP account, P81, or no account) has none at
+/// all: no entry, no switch, no actions. Known from the stored phone system,
+/// so nothing on screen moves when the connection is made.
+final faxAvailableProvider = Provider<bool>((ref) => ref.watch(_faxSystemProvider) != null);
+
+/// [faxRepositoryProvider] for what loads from it: loading while the
+/// connection is made, an error when it could not be, null without fax.
+Future<FaxRepository?> faxRepositoryOnceConnected(Ref ref) async {
+  final repo = ref.watch(faxRepositoryProvider);
+  if (repo != null || !ref.watch(faxAvailableProvider)) return repo;
+  final id = ref.watch(_faxSystemProvider);
+  // The caller is built again with the connection
+  if (id != null && ref.watch(connectionProvider(id)).isLoading) return Completer<FaxRepository?>().future;
+  throw const ApiException(ApiFailure.network);
+}
 
 /// Every `fax.changed` message of the active system's live socket, as the
 /// fax member (docs/live-events.md#fax), and [LiveMessage.resync] as null.
@@ -170,7 +188,7 @@ class FaxController extends AsyncNotifier<FaxState> {
 
   @override
   Future<FaxState> build() async {
-    final repo = ref.watch(faxRepositoryProvider);
+    final repo = await faxRepositoryOnceConnected(ref);
     if (repo == null) return const FaxState();
     ref.listen(faxLiveChangesProvider, (_, next) {
       if (!next.hasValue) return;
@@ -186,6 +204,15 @@ class FaxController extends AsyncNotifier<FaxState> {
     final page = await repo.list(limit: pageSize);
     if (gen != _gen) return state.value ?? const FaxState();
     return FaxState(boxes: boxes, items: page.items, total: page.total);
+  }
+
+  /// Loads again after an error, over a new connection when none could be made.
+  void retryLoad() {
+    final id = ref.read(_faxSystemProvider);
+    if (id != null && ref.read(faxRepositoryProvider) == null && !ref.read(connectionProvider(id)).isLoading) {
+      ref.invalidate(connectionProvider(id));
+    }
+    ref.invalidateSelf();
   }
 
   Future<void> refresh() async {

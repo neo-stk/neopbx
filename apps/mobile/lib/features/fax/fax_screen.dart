@@ -68,7 +68,7 @@ class _FaxScreenState extends ConsumerState<FaxScreen> {
           icon: e is ApiException && e.status == 403 ? NeoIcons.lock : NeoIcons.problem,
           title: l10n.faxLoadFailed,
           text: '',
-          action: NeoButton(label: l10n.commonRetry, onPressed: () => ref.invalidate(faxControllerProvider)),
+          action: NeoButton(label: l10n.commonRetry, onPressed: controller.retryLoad),
         ),
       );
     }

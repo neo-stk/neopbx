@@ -77,7 +77,7 @@ class FaxSenderSeed extends Notifier<FaxSenderSeedValue?> {
 /// The boxes the person may send from; empty when they may not send (no
 /// extension), which the sender then says once.
 final faxSendableBoxesProvider = FutureProvider.autoDispose<List<FaxBoxInfo>>((ref) async {
-  final repo = ref.watch(faxRepositoryProvider);
+  final repo = await faxRepositoryOnceConnected(ref);
   if (repo == null) return const [];
   return repo.sendableBoxes();
 });
@@ -415,6 +415,10 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
       });
       return const SizedBox.shrink();
     }
+    // Opened before the connection was made: the pages are drawn with it
+    ref.listen(faxRepositoryProvider, (prev, next) {
+      if (prev == null && next != null) _schedule(Duration.zero);
+    });
     final boxesAsync = ref.watch(faxSendableBoxesProvider);
     final boxes = boxesAsync.value ?? const <FaxBoxInfo>[];
     ref.watch(faxLimitsProvider);
