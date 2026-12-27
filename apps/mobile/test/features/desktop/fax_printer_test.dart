@@ -461,51 +461,61 @@ void main() {
     expect(window.events, ['show', 'hide']);
   }, variant: linux);
 
-  testWidgets('started in the tray, the window says that the printer fails once a person opens it (#3226)', (
-    tester,
-  ) async {
-    final failing = _Printer()..result = 'failed';
-    final started = Completer<PrinterLink?>();
-    final container = await _desktop(
-      tester,
-      failing,
-      FakeFaxRepository(),
-      start: ({required wanted}) => started.future,
-      extra: [desktopLinksProvider.overrideWithValue(_WakeLinks(const Stream.empty(), hidden: true))],
+  for (final passed in [false, true]) {
+    testWidgets(
+      'started in the tray, the window says that the printer fails once a person opens it (#3226), passed by then: $passed',
+      (tester) async {
+        final failing = _Printer()..result = 'failed';
+        final started = Completer<PrinterLink?>();
+        final container = await _desktop(
+          tester,
+          failing,
+          FakeFaxRepository(),
+          start: ({required wanted}) => started.future,
+          extra: [desktopLinksProvider.overrideWithValue(_WakeLinks(const Stream.empty(), hidden: true))],
+        );
+        final window = container.read(desktopWindowProvider) as FixedDesktopWindow;
+        final l10n = AppLocalizationsEn();
+        Future<void> shown(bool on) async {
+          window.shown = on;
+          for (final state
+              in on
+                  ? [AppLifecycleState.inactive, AppLifecycleState.resumed]
+                  : [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
+            tester.binding.handleAppLifecycleStateChanged(state);
+          }
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+
+        // The app asks at its start how it was started (startDesktopIntegration)
+        container.listen(unopenedInTrayProvider, (_, _) {});
+        await _settle(tester);
+        started.complete(failing);
+        // It shows for a moment until the tray takes it
+        await tester.pump(const Duration(seconds: 1));
+        await shown(false);
+        expect(window.events, isEmpty);
+
+        // A call rings in the small window, and nobody takes it
+        container.read(stripProvider.notifier).setPopup(true);
+        await shown(true);
+        container.read(stripProvider.notifier).setPopup(false);
+        await shown(false);
+        expect(find.text(l10n.desktopFaxUnavailable), findsNothing);
+
+        if (passed) {
+          failing.result = 'ready';
+          container.read(faxPrinterProvider.notifier).refresh();
+          await tester.pump(const Duration(seconds: 1));
+          expect(container.read(faxPrinterProvider).status.state, 'ready');
+        }
+        await shown(true);
+        expect(find.text(l10n.desktopFaxUnavailable), passed ? findsNothing : findsOneWidget);
+      },
+      variant: linux,
     );
-    final window = container.read(desktopWindowProvider) as FixedDesktopWindow;
-    final l10n = AppLocalizationsEn();
-    Future<void> shown(bool on) async {
-      window.shown = on;
-      for (final state
-          in on
-              ? [AppLifecycleState.inactive, AppLifecycleState.resumed]
-              : [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-
-    // The app asks at its start how it was started (startDesktopIntegration)
-    container.listen(unopenedInTrayProvider, (_, _) {});
-    await _settle(tester);
-    started.complete(failing);
-    // It shows for a moment until the tray takes it
-    await tester.pump(const Duration(seconds: 1));
-    await shown(false);
-    expect(window.events, isEmpty);
-
-    // A call rings in the small window, and nobody takes it
-    container.read(stripProvider.notifier).setPopup(true);
-    await shown(true);
-    container.read(stripProvider.notifier).setPopup(false);
-    await shown(false);
-    expect(find.text(l10n.desktopFaxUnavailable), findsNothing);
-
-    await shown(true);
-    expect(find.text(l10n.desktopFaxUnavailable), findsOneWidget);
-  }, variant: linux);
+  }
 
   testWidgets('the periodic access check keeps the fax window open and later prints shown while the system is away', (
     tester,
