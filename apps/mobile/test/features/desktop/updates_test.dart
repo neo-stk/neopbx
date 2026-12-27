@@ -1153,40 +1153,43 @@ void main() {
         expect(await managed.installOnQuit(), InstallOutcome.started);
       });
 
-      test('one that changed nothing is said once and never tried again by itself; the next version waits a day', () async {
-        final prefs = MemoryPreferencesStore();
-        final (_, first) = await ready(preferences: prefs);
-        clock = quiet;
-        await first.installWhenQuiet();
-        expect(installed, hasLength(1));
+      test(
+        'one that changed nothing is said once and never tried again by itself; the next version waits a day',
+        () async {
+          final prefs = MemoryPreferencesStore();
+          final (_, first) = await ready(preferences: prefs);
+          clock = quiet;
+          await first.installWhenQuiet();
+          expect(installed, hasLength(1));
 
-        // The app comes back as the version before
-        final back = start(preferences: prefs)..read(updatesProvider);
-        await pumpEventQueue();
-        expect(back.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
-        final updates = back.read(updatesProvider.notifier);
-        await updates.check();
-        clock = quiet * 3;
-        await updates.installWhenQuiet();
-        expect(installed, hasLength(1), reason: 'no loop');
+          // The app comes back as the version before
+          final back = start(preferences: prefs)..read(updatesProvider);
+          await pumpEventQueue();
+          expect(back.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
+          final updates = back.read(updatesProvider.notifier);
+          await updates.check();
+          clock = quiet * 3;
+          await updates.installWhenQuiet();
+          expect(installed, hasLength(1), reason: 'no loop');
 
-        final later = start(preferences: prefs)..read(updatesProvider);
-        await pumpEventQueue();
-        expect(later.read(updatesProvider).failed, isNull, reason: 'said once');
+          final later = start(preferences: prefs)..read(updatesProvider);
+          await pumpEventQueue();
+          expect(later.read(updatesProvider).failed, isNull, reason: 'said once');
 
-        source.release('1.2.0');
-        final (_, next) = await ready(preferences: prefs);
-        clock = quiet * 5;
-        await next.installWhenQuiet();
-        expect(installed, hasLength(1), reason: 'the last one was today');
-        final tried = UpdateTry.read(await prefs.getString(UpdateTry.key))!;
-        await prefs.setString(
-          UpdateTry.key,
-          UpdateTry(tried.version, tried.at.subtract(Updates.quietBetween), told: true).text,
-        );
-        await next.installWhenQuiet();
-        expect(installed, hasLength(2));
-      });
+          source.release('1.2.0');
+          final (_, next) = await ready(preferences: prefs);
+          clock = quiet * 5;
+          await next.installWhenQuiet();
+          expect(installed, hasLength(1), reason: 'the last one was today');
+          final tried = UpdateTry.read(await prefs.getString(UpdateTry.key))!;
+          await prefs.setString(
+            UpdateTry.key,
+            UpdateTry(tried.version, tried.at.subtract(Updates.quietBetween), told: true).text,
+          );
+          await next.installWhenQuiet();
+          expect(installed, hasLength(2));
+        },
+      );
 
       test('one that went through leaves nothing to say', () async {
         final prefs = MemoryPreferencesStore();
@@ -1357,24 +1360,28 @@ void main() {
   }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
 
   for (final works in [true, false]) {
-    test('a new AppImage that ${works ? 'starts leaves no file of the one before' : 'does not start: the one before is back'}', () async {
-      final dir = await Directory.systemTemp.createTemp('neopbx-appimage-back');
-      addTearDown(() => dir.delete(recursive: true));
-      final started = File('${dir.path}/started');
-      final target = File('${dir.path}/NeoPBX.AppImage')
-        ..writeAsStringSync('#!/bin/sh\necho "old \$@" >> "${started.path}"\n');
-      final package = File('${dir.path}/new.AppImage')
-        ..writeAsStringSync('#!/bin/sh\necho "new \$@" >> "${started.path}"\nexit ${works ? 0 : 1}\n');
-      await Process.run('chmod', ['755', target.path]);
-      await replaceAppImage(package, target.path);
-      final ended = await Process.start('true', []);
-      await ended.exitCode;
-      final (shell, args) = appImageRestart(ended.pid, target.path, hidden: true);
-      expect(await (await Process.start(shell, args)).exitCode, 0);
-      expect(started.readAsLinesSync(), ['new --hidden', if (!works) 'old --hidden']);
-      expect(File(appImageBefore(target.path)).existsSync(), isFalse);
-      expect(target.readAsStringSync(), contains(works ? 'new' : 'old'));
-    }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
+    test(
+      'a new AppImage that ${works ? 'starts leaves no file of the one before' : 'does not start: the one before is back'}',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('neopbx-appimage-back');
+        addTearDown(() => dir.delete(recursive: true));
+        final started = File('${dir.path}/started');
+        final target = File('${dir.path}/NeoPBX.AppImage')
+          ..writeAsStringSync('#!/bin/sh\necho "old \$@" >> "${started.path}"\n');
+        final package = File('${dir.path}/new.AppImage')
+          ..writeAsStringSync('#!/bin/sh\necho "new \$@" >> "${started.path}"\nexit ${works ? 0 : 1}\n');
+        await Process.run('chmod', ['755', target.path]);
+        await replaceAppImage(package, target.path);
+        final ended = await Process.start('true', []);
+        await ended.exitCode;
+        final (shell, args) = appImageRestart(ended.pid, target.path, hidden: true);
+        expect(await (await Process.start(shell, args)).exitCode, 0);
+        expect(started.readAsLinesSync(), ['new --hidden', if (!works) 'old --hidden']);
+        expect(File(appImageBefore(target.path)).existsSync(), isFalse);
+        expect(target.readAsStringSync(), contains(works ? 'new' : 'old'));
+      },
+      skip: Platform.isWindows ? 'AppImages are Linux only' : false,
+    );
   }
 }
 
