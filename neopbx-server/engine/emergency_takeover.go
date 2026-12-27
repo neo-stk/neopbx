@@ -369,7 +369,7 @@ func (e *Engine) unnamedLineLegs(c *Call, app asterisk.Application) (legs []*Leg
 // told the first time still counts: no event for it is to come.
 func (e *Engine) lineLegOf(c *Call, id asterisk.ChannelID, ch asterisk.Channel, trunk string) (*Leg, string) {
 	l, why := e.adoptLegOf(adoptLeg{Channel: string(id), Role: RoleCallee, Index: len(c.legs), Trunk: trunk,
-		State: LegRinging, Started: ch.CreatedAt, Emergency: true, OnTrunk: true}, adoptRinging)
+		State: LegRinging, Started: ch.CreatedAt, Emergency: true, OnTrunk: true}, adoptRinging, false)
 	if why == "" && l.unread && ch.State == asterisk.StateUp {
 		l.State, l.AnsweredAt, l.unread = LegUp, e.now(), false
 	}
@@ -514,28 +514,10 @@ func (o *OutboundDial) recheck(c *Call) {
 		if !l.unread {
 			continue
 		}
-		ctx, cancel := c.e.command()
-		ch, err := c.e.port.Channel(ctx, l.Channel)
-		cancel()
-		switch {
-		case errors.Is(err, asterisk.ErrNotFound):
-			l.unread = false
-			l.Result = LegUnavailable
-			l.gone(c.e.now())
-			l.Destroyed = true
-			c.syncLeg(l)
-			c.Logger().Info("a line leg of an emergency call taken over at the start is gone", "line", l.Trunk)
-			c.e.noteTrunkFailure(l.Trunk, "gone_at_start")
+		changed, silent := c.recheckLeg(l)
+		again = again || silent
+		if changed {
 			o.Event(c, l, nil)
-		case err != nil:
-			again = true
-		default:
-			l.unread = false
-			if ch.State == asterisk.StateUp && l.State != LegUp {
-				l.State, l.AnsweredAt = LegUp, c.e.now()
-				c.syncLeg(l)
-				o.Event(c, l, nil)
-			}
 		}
 		if o.winner != nil || c.ended {
 			return
@@ -571,6 +553,38 @@ func (o *OutboundDial) recheck(c *Call) {
 	if len(o.lineLegs()) == 0 && o.leg == nil {
 		o.tryNext(c)
 	}
+}
+
+// recheckLeg asks Asterisk again about a leg a takeover could not read. changed
+// says that it is gone or was answered, silent that there is still no answer.
+func (c *Call) recheckLeg(l *Leg) (changed, silent bool) {
+	ctx, cancel := c.e.command()
+	ch, err := c.e.port.Channel(ctx, l.Channel)
+	cancel()
+	switch {
+	case errors.Is(err, asterisk.ErrNotFound):
+		l.unread = false
+		l.Result = LegUnavailable
+		l.gone(c.e.now())
+		l.Destroyed = true
+		c.syncLeg(l)
+		c.Logger().Info("a line leg of an emergency call taken over at the start is gone", "line", l.Trunk)
+		c.e.noteTrunkFailure(l.Trunk, "gone_at_start")
+		return true, false
+	case err != nil:
+		return false, true
+	}
+	l.unread = false
+	if l.Trunk == "" && l.Device.ID == "" {
+		l.Trunk = trunkOfEndpoint(ch.Endpoint())
+		c.syncLeg(l)
+	}
+	if ch.State == asterisk.StateUp && l.State != LegUp {
+		l.State, l.AnsweredAt = LegUp, c.e.now()
+		c.syncLeg(l)
+		return true, false
+	}
+	return false, false
 }
 
 // lateLineLeg takes a live line channel of an emergency call the engine

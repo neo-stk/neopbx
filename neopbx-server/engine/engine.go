@@ -52,6 +52,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -327,9 +328,20 @@ type Engine struct {
 	// read: only endUnpaired decides about them.
 	unmarked    map[asterisk.ChannelID]bool
 	heldBridges map[asterisk.BridgeID]bool
-	// doubts are the takeovers Asterisk gave no answer about (doubt): each
-	// lets go of what it keeps in heldChans and heldBridges.
-	doubts map[*func()]struct{}
+	// doubts are the takeovers Asterisk gave no answer about; what each keeps
+	// is in heldChans and heldBridges. waits is until when an emergency call
+	// in doubt waits for the answers, by its id, and answeredHeld are the
+	// channels of heldChans and unmarked that were answered meanwhile.
+	doubts       map[*doubt]struct{}
+	waits        map[string]time.Time
+	answeredHeld map[asterisk.ChannelID]bool
+	// theirs says that the last connect came after another client had the
+	// application: channels no call knows may be that client's.
+	theirs bool
+	// pairUntil is how long marked channels may wait for a partner after the
+	// pairFor-th connect (emergencyPairWait)
+	pairFor   int
+	pairUntil time.Time
 	// contacts are the registered contacts of PJSIP endpoints;
 	// offlineChecked is the device endpointState last found offline,
 	// for the Dial that follows it (#255).
@@ -870,6 +882,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 			e.dispatch(leg, ev)
 			return
 		}
+		e.doubtEvent(ch.ID, ev)
 		if !e.snoopEvent(ch.ID, ev) {
 			e.discordEvent(ch.ID, ev)
 		}
@@ -1102,19 +1115,23 @@ const stockAgain = 5 * time.Second
 // in it would stay there (#3013). ours says the channels are this engine's and
 // not another client's: only then it takes calls over and removes orphans.
 func (e *Engine) takeStock(ours bool) {
-	if ours && len(e.doubts) > 0 {
-		// The questions still out went with the last connection
-		for settle := range e.doubts {
-			(*settle)()
-		}
+	e.theirs = !ours
+	// The questions about what is in doubt went with the last connection
+	about := slices.Collect(maps.Keys(e.doubts))
+	if ours && len(about) > 0 {
 		e.adopted = false
+	}
+	if !ours {
+		for _, d := range about {
+			e.askDoubt(d)
+		}
 	}
 	if !e.adopted {
 		// A fresh engine takes over the talking calls a former one
 		// left before anything counts as an orphan (#2016). After a
 		// takeover the channels may be the other client's: no
 		// adoption then, as no orphan clean-up.
-		if ours && !e.adopt() {
+		if ours && !e.adopt(about...) {
 			e.onceAnswered(nil, askApplication, func() { e.takeStock(ours) })
 			return
 		}
@@ -1318,15 +1335,24 @@ func (e *Engine) rejoin(c *Call) {
 
 // findOrphans removes channels and bridges of the application that no
 // call knows, after OrphanGrace. The grace lets events that were queued
-// behind ConnectionRestored claim their channels first.
-func (e *Engine) findOrphans() {
+// behind ConnectionRestored claim their channels first. While the others may be
+// another client's (theirs), it looks only at what the doubts were about.
+func (e *Engine) findOrphans(about ...*doubt) {
 	ctx, cancel := e.command()
 	app, err := e.port.Application(ctx)
 	cancel()
 	if err != nil {
 		e.log.Warn("could not list the application's channels", "err", err)
-		e.onceAnswered(nil, askApplication, e.findOrphans)
+		e.onceAnswered(nil, askApplication, func() { e.findOrphans(about...) })
 		return
+	}
+	if e.theirs {
+		app.Channels = slices.DeleteFunc(app.Channels, func(id asterisk.ChannelID) bool {
+			return !slices.ContainsFunc(about, func(d *doubt) bool { return slices.Contains(d.chans, id) })
+		})
+		app.Bridges = slices.DeleteFunc(app.Bridges, func(id asterisk.BridgeID) bool {
+			return !slices.ContainsFunc(about, func(d *doubt) bool { return slices.Contains(d.bridges, id) })
+		})
 	}
 	var chans []asterisk.ChannelID
 	var bridges []asterisk.BridgeID

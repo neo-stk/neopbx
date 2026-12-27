@@ -337,7 +337,7 @@ func (c *Call) Unconfirmed(name string) bool {
 // Asterisk made it after the engine gave it up, or its call ended meanwhile. It
 // is no call of its own.
 func (e *Engine) lateChannel(id asterisk.ChannelID, kind string) {
-	if e.heldChans[id] {
+	if e.heldChans[id] || e.unmarked[id] {
 		return
 	}
 	e.log.Warn("a channel came after it was given up; it is hung up", "channel", id, "kind", kind)

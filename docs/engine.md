@@ -132,7 +132,7 @@ other is put back, as after a hold Asterisk carried out late. When Asterisk refu
 ends. Calls held through the API, emergency calls and possible call backs are left alone. What
 Asterisk gave no answer about is asked again every 5 s while the connection is up, beside the
 engine's loop, so no other call waits for it. A call that was up at the start is kept meanwhile and
-taken over once Asterisk answers: only an answer gives it up (#3022).
+taken over once Asterisk answers: only an answer gives it up (#3022), an emergency call too (#3230).
 
 What Asterisk 24.0.0 does, checked with the integration tests and the samples in
 `asterisk/ari/testdata/asterisk-24.0.0`, and what the fake does the same way:
@@ -503,14 +503,25 @@ adopts the calls it can rebuild instead of ending them (#2016):
   pair is ended 10 seconds after the start, with its call's bridge, so the caller can dial again,
   unless it may be a line leg of an emergency call the engine has (see the rules); the orphan
   check and the orphan scan leave marked channels to that. A channel whose mark Asterisk did not tell
-  counts as marked. It keeps its snapshot, and goes back to the takeover once Asterisk says that it
-  has no mark (#3028).
+  counts as marked. It keeps its snapshot, and goes back to the takeover once Asterisk says what its
+  mark is, or that it has none (#3028).
+- An emergency call Asterisk gives no answer about as the server starts goes on as it is, with every
+  channel marked as its own, and is taken over once Asterisk answers (#3230). It is asked about
+  every 5 seconds, and at once when one of its channels is answered or gone. A channel Asterisk
+  says nothing about is gone when the application's list no longer has it. A call that still rings
+  waits 10 seconds at most: it is then taken over with the caller's channel, the line's or the
+  snapshot left open, so a line that answers is connected and the next one is dialled. One that
+  talks is only given up on an answer. The doubt outlives a reconnect, also one after another
+  client had the application; then nothing but the call in doubt is taken over or ended.
 - An emergency call that was answered is never ended by a takeover, whatever its last snapshot says
   (#2625). The takeover goes on with the bridge of the call's id where there is one: a leg in it
   counts as answered, also when its channel cannot be read, and is preferred to another leg that is
   up. When the bridge cannot be read, both sides are added again, and a refusal does not end the
   call. Two marked channels that talk in their call's bridge but cannot be paired stay up without
-  the engine; it asks every 3 seconds, and ends the one that is left once the other hung up.
+  the engine; it asks every 3 seconds, beside the loop, and ends the one that is left once the other
+  hung up. While Asterisk does not tell about that bridge, two marked channels of the application count
+  as such a talk, unless both are on lines and one of them only rings: those were dialled for a caller
+  who is gone.
 
 #### The lines of an emergency call
 
