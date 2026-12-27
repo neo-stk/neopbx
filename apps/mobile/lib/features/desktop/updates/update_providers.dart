@@ -19,6 +19,7 @@ import '../policy.dart';
 import '../strip/strip_state.dart';
 import '../tray/tray_providers.dart';
 import 'desktop_updater.dart';
+import 'linux_install.dart';
 import 'quiet_moment.dart';
 import 'release_key.dart';
 import 'windows_install.dart';
@@ -45,9 +46,13 @@ String? installKind({String? executable, Map<String, String>? environment}) {
 /// before it quits (P155a (3)).
 @immutable
 class InstallStart {
-  const InstallStart({required this.quit, this.cancel});
+  const InstallStart({required this.quit, this.cancel, this.go});
 
   final bool quit;
+
+  /// The app's last word before it quits, where the step waits for one. It
+  /// throws [UpdateInstallRefused] when the step does not take it.
+  final Future<void> Function()? go;
   final Future<void> Function()? cancel;
 }
 
@@ -153,8 +158,18 @@ Future<InstallStart> installPackage(File package, String kind, AppVersion versio
       final (shell, args) = appImageRestart(pid, target, hidden: hidden);
       await Process.start(shell, args, mode: ProcessStartMode.detached);
       return const InstallStart(quit: true);
+    case 'deb' || 'rpm':
+      final step = await LinuxHandOver.start(package);
+      return InstallStart(
+        quit: true,
+        cancel: step.cancel,
+        go: () async {
+          final (shell, args) = linuxRestart(pid, await step.go(), hidden: hidden);
+          await Process.start(shell, args, mode: ProcessStartMode.detached);
+        },
+      );
     default:
-      // deb, rpm and the disk image are installed for the whole computer and only said (P155a (5))
+      // The disk image is installed for the whole computer and only said (P155a (5))
       throw const UpdateInstallRefused('failed');
   }
 }
@@ -539,6 +554,12 @@ Future<bool> windowsAdministrator() async {
 
 final windowsAdministratorProvider = Provider<Future<bool> Function()>((ref) => windowsAdministrator);
 
+/// Whether this session can install a deb or rpm, with a password.
+final linuxCanInstallProvider = Provider<Future<bool> Function()>((ref) => linuxCanInstall);
+
+/// Why the last install of a deb or rpm did not go through.
+final linuxFailureProvider = Provider<String? Function(String version)>((ref) => linuxFailure);
+
 /// A new folder for a download that only this account may use (the
 /// system's temp folder makes it with a name of its own, mode 700).
 final updateFolderProvider = Provider<Future<Directory> Function()>(
@@ -659,9 +680,9 @@ class Updates extends Notifier<UpdateState> {
     if (updater != null && selfInstalling.contains(updater.kind)) {
       ref.watch(quietMomentProvider);
       _quiet = Timer.periodic(quietEvery, (_) => unawaited(installWhenQuiet()));
-      unawaited(_afterTry(updater));
     }
     if (updater != null) {
+      if (updater.kind != 'msi') unawaited(_afterTry(updater));
       _timer = Timer(firstCheck + ref.read(updateSpreadProvider)(firstSpread), _tick);
       unawaited(ref.read(staleUpdateFoldersProvider));
     }
@@ -687,8 +708,9 @@ class Updates extends Notifier<UpdateState> {
     if (last.told) return;
     await prefs.setString(UpdateTry.key, UpdateTry(last.version, last.at, told: true).text);
     if (!ref.mounted || state.failed != null) return;
-    _log('install_failed', version: last.version, reason: 'version_before');
-    state = state.failedWith(last.version, 'failed');
+    final reason = linuxPackages.contains(updater.kind) ? ref.read(linuxFailureProvider)('${last.version}') : null;
+    _log('install_failed', version: last.version, reason: reason ?? 'version_before');
+    state = state.failedWith(last.version, reason ?? 'failed');
   }
 
   /// Installs the waiting update when nobody uses the app and nothing is
@@ -748,10 +770,11 @@ class Updates extends Notifier<UpdateState> {
       final update = await updater.check(prerelease: policy.updateChannel == 'prerelease');
       // An app installed for the whole computer is updated by an administrator, not from a person's
       // account: without those rights Settings only says that a version is out and who installs it (P155).
-      // deb, rpm and the disk image have no raised step of the app's: always only said, nothing downloaded
-      // and no installer offered (P155a (5))
+      // The disk image has no raised step of the app's: always only said, nothing downloaded and no installer
+      // offered (P155a (5)), and so are deb and rpm where no password could install them (#3229)
       final saidOnly =
-          const {'deb', 'rpm', 'dmg'}.contains(updater.kind) ||
+          updater.kind == 'dmg' ||
+          linuxPackages.contains(updater.kind) && !await ref.read(linuxCanInstallProvider)() ||
           updater.kind == 'msi' && !await ref.read(windowsAdministratorProvider)();
       if (update != null && saidOnly) {
         final ready = state.ready;
@@ -829,6 +852,8 @@ class Updates extends Notifier<UpdateState> {
     if (ready == null || updater == null || _installing || busy() || state.failed != null) {
       return InstallOutcome.notNow;
     }
+    // A password question belongs to "Install version …" alone, not to Quit
+    if (quitting && linuxPackages.contains(updater.kind)) return InstallOutcome.notNow;
     _installing = true;
     try {
       if (!await updater.verify(ready.file, ready.update)) {
@@ -855,27 +880,7 @@ class Updates extends Notifier<UpdateState> {
       try {
         start = await ref.read(packageInstallerProvider)(ready.file, updater.kind, version);
       } on Object catch (e) {
-        final reason = e is UpdateInstallRefused ? e.reason : 'failed';
-        await prefs.setString(UpdateTry.key, UpdateTry(version, DateTime.now(), told: true).text);
-        _log('install_not_started', version: version, reason: reason);
-        // Said once: in Settings now, or at the next start when Quit goes on, and offered again at the next
-        // check (P155a (4)). A package that did not check again goes
-        if (reason == 'refused') await _remove(ready.file);
-        state = UpdateState(
-          ready: reason == 'refused' ? null : ready,
-          failed: version,
-          failedReason: reason,
-          othersOpen: reason == 'others_open',
-          checkedAt: state.checkedAt,
-        );
-        if (quitting) {
-          if (ref.read(updateResultFileProvider) case final file?) keepWindowsUpdateResult(file, reason, '$version');
-          // Quit's question was asked and answered: the fax printer ends as Quit would end it
-          await gate.stop();
-        } else {
-          await gate.resume();
-        }
-        return InstallOutcome.notStarted;
+        return await _notStarted(e, gate, ready, quitting: quitting);
       }
       if (!start.quit) {
         await gate.resume();
@@ -888,6 +893,12 @@ class Updates extends Notifier<UpdateState> {
       if (busy()) return await _cancel(start, gate, version, before);
       await gate.stop();
       if (busy()) return await _cancel(start, gate, version, before);
+      try {
+        await start.go?.call();
+      } on Object catch (e) {
+        await start.cancel?.call();
+        return await _notStarted(e, gate, ready, quitting: quitting);
+      }
       _log('installing', version: version, reason: unasked ? 'quiet' : null);
       state = UpdateState(checkedAt: state.checkedAt);
       await ref.read(desktopWindowProvider).quit();
@@ -895,6 +906,37 @@ class Updates extends Notifier<UpdateState> {
     } finally {
       _installing = false;
     }
+  }
+
+  /// The install step did not start: said once, and the app goes on.
+  Future<InstallOutcome> _notStarted(
+    Object e,
+    InstallGate gate,
+    ({AvailableUpdate update, File file}) ready, {
+    required bool quitting,
+  }) async {
+    final version = ready.update.version;
+    final reason = e is UpdateInstallRefused ? e.reason : 'failed';
+    await ref.read(preferencesProvider).setString(UpdateTry.key, UpdateTry(version, DateTime.now(), told: true).text);
+    _log('install_not_started', version: version, reason: reason);
+    // Said once: in Settings now, or at the next start when Quit goes on, and offered again at the next
+    // check (P155a (4)). A package that did not check again goes
+    if (reason == 'refused') await _remove(ready.file);
+    state = UpdateState(
+      ready: reason == 'refused' ? null : ready,
+      failed: version,
+      failedReason: reason,
+      othersOpen: reason == 'others_open',
+      checkedAt: state.checkedAt,
+    );
+    if (quitting) {
+      if (ref.read(updateResultFileProvider) case final file?) keepWindowsUpdateResult(file, reason, '$version');
+      // Quit's question was asked and answered: the fax printer ends as Quit would end it
+      await gate.stop();
+    } else {
+      await gate.resume();
+    }
+    return InstallOutcome.notStarted;
   }
 
   Future<InstallOutcome> _cancel(InstallStart start, InstallGate gate, AppVersion version, String? before) async {

@@ -41,6 +41,7 @@ import '../../team/team_providers.dart';
 import '../../voicemail/voicemail_providers.dart';
 import '../desktop_providers.dart';
 import '../fax_printer/printout_widgets.dart';
+import '../updates/linux_install.dart';
 import '../updates/update_providers.dart';
 import '../window/desktop_window_chrome.dart';
 import '../window/window_place.dart';
@@ -441,7 +442,10 @@ class _WaitingUpdate extends ConsumerWidget {
       );
     }
     final ready = updates.ready;
-    if (ready == null) return const SizedBox.shrink();
+    // A deb or rpm asks for a password: that is for Settings
+    if (ready == null || linuxPackages.any((kind) => ready.update.package.name.endsWith('.$kind'))) {
+      return const SizedBox.shrink();
+    }
     return Tooltip(
       message: l10n.desktopUpdateReady('${ready.update.version}'),
       child: _StripButton(

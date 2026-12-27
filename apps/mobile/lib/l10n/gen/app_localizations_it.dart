@@ -2213,6 +2213,13 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateLocked =>
+      'Un altro programma sta installando software in questo momento. Riprova l\'aggiornamento più tardi.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Su questo computer non c\'è abbastanza spazio libero per l\'aggiornamento.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX non può sostituirsi nella sua cartella. Per ricevere gli aggiornamenti, sposta l\'AppImage in una cartella che puoi modificare.';
 

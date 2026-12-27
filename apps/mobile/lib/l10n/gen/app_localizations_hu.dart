@@ -2210,6 +2210,12 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateLocked => 'Egy másik program éppen szoftvert telepít. Próbáld újra a frissítést később.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Nincs elég szabad hely ezen a számítógépen a frissítéshez.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'A NeoPBX nem tudja lecserélni magát a mappájában. A frissítésekhez helyezd az AppImage-et egy olyan mappába, amelyet módosíthatsz.';
 

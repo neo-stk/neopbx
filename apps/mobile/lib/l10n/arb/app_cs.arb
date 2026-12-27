@@ -646,6 +646,8 @@
   "desktopUpdateFailed": "Verzi {version} se nepodařilo nainstalovat. NeoPBX běží dál jako dosud.",
   "desktopUpdateFailedShort": "Aktualizace selhala",
   "desktopUpdateInstall": "Nainstalovat verzi {version}",
+  "desktopUpdateLocked": "Jiný program právě instaluje software. Zkus aktualizaci znovu později.",
+  "desktopUpdateNoSpace": "V tomto počítači není pro aktualizaci dost volného místa.",
   "desktopUpdateNotWritable": "NeoPBX se nemůže nahradit ve své složce. Pro aktualizace přesuňte AppImage do složky, kterou můžete měnit.",
   "desktopUpdateOthersOpen": "Na tomto počítači má NeoPBX otevřené někdo jiný. Aktualizaci nainstalujte, až ho zavře.",
   "desktopUpdateReady": "Verze {version} je připravena. NeoPBX se kvůli ní restartuje.",

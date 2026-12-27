@@ -7827,6 +7827,8 @@
       "update_failed": "Non è stato possibile installare la versione {version}. NeoPBX continua a funzionare come prima.",
       "update_failed_short": "Aggiornamento non riuscito",
       "update_install": "Installa la versione {version}",
+      "update_locked": "Un altro programma sta installando software in questo momento. Riprova l'aggiornamento più tardi.",
+      "update_no_space": "Su questo computer non c'è abbastanza spazio libero per l'aggiornamento.",
       "update_not_writable": "NeoPBX non può sostituirsi nella sua cartella. Per ricevere gli aggiornamenti, sposta l'AppImage in una cartella che puoi modificare.",
       "update_others_open": "Un'altra persona ha NeoPBX aperto su questo computer. Installa l'aggiornamento quando l'avrà chiuso.",
       "update_ready": "La versione {version} è pronta. NeoPBX si riavvia per usarla.",

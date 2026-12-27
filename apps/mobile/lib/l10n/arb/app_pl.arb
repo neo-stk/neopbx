@@ -646,6 +646,8 @@
   "desktopUpdateFailed": "Nie udało się zainstalować wersji {version}. NeoPBX działa dalej jak dotąd.",
   "desktopUpdateFailedShort": "Aktualizacja nieudana",
   "desktopUpdateInstall": "Zainstaluj wersję {version}",
+  "desktopUpdateLocked": "Inny program instaluje teraz oprogramowanie. Spróbuj zaktualizować ponownie później.",
+  "desktopUpdateNoSpace": "Na tym komputerze nie ma dość wolnego miejsca na aktualizację.",
   "desktopUpdateNotWritable": "NeoPBX nie może się zastąpić w swoim folderze. Aby otrzymywać aktualizacje, przenieś plik AppImage do folderu, który możesz zmieniać.",
   "desktopUpdateOthersOpen": "Ktoś inny ma otwarty NeoPBX na tym komputerze. Zainstaluj aktualizację, gdy go zamknie.",
   "desktopUpdateReady": "Wersja {version} jest gotowa. NeoPBX uruchomi się dla niej ponownie.",

@@ -7827,6 +7827,8 @@
       "update_failed": "Versjon {version} kunne ikke installeres. NeoPBX kjører videre som før.",
       "update_failed_short": "Oppdateringen mislyktes",
       "update_install": "Installer versjon {version}",
+      "update_locked": "Et annet program installerer programvare akkurat nå. Prøv oppdateringen igjen senere.",
+      "update_no_space": "Det er ikke nok ledig plass på denne datamaskinen til oppdateringen.",
       "update_not_writable": "NeoPBX kan ikke erstatte seg selv i mappen sin. Flytt AppImage-filen til en mappe du kan endre, for å få oppdateringer.",
       "update_others_open": "Noen andre på denne datamaskinen har NeoPBX åpen. Installer oppdateringen når de har lukket den.",
       "update_ready": "Versjon {version} er klar. NeoPBX starter på nytt for den.",

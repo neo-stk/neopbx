@@ -646,6 +646,8 @@
   "desktopUpdateFailed": "تعذّر تثبيت الإصدار {version}. يستمر NeoPBX في العمل كما هو.",
   "desktopUpdateFailedShort": "فشل التحديث",
   "desktopUpdateInstall": "تثبيت الإصدار {version}",
+  "desktopUpdateLocked": "يقوم برنامج آخر بتثبيت برامج في الوقت الحالي. حاول التحديث مرة أخرى لاحقًا.",
+  "desktopUpdateNoSpace": "لا توجد مساحة خالية كافية على هذا الكمبيوتر للتحديث.",
   "desktopUpdateNotWritable": "لا يستطيع NeoPBX استبدال نفسه في مجلده. لتلقي التحديثات، انقل ملف AppImage إلى مجلد يمكنك تعديله.",
   "desktopUpdateOthersOpen": "هناك شخص آخر فتح NeoPBX على هذا الكمبيوتر. ثبّت التحديث بعد أن يغلقه.",
   "desktopUpdateReady": "الإصدار {version} جاهز. يعيد NeoPBX التشغيل لاستخدامه.",

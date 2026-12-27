@@ -2172,6 +2172,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateLocked => '지금 다른 프로그램이 소프트웨어를 설치하고 있습니다. 나중에 업데이트를 다시 시도하세요.';
+
+  @override
+  String get desktopUpdateNoSpace => '이 컴퓨터에 업데이트를 위한 여유 공간이 부족합니다.';
+
+  @override
   String get desktopUpdateNotWritable => 'NeoPBX가 자신의 폴더에서 스스로를 교체할 수 없습니다. 업데이트를 받으려면 AppImage를 변경할 수 있는 폴더로 옮기세요.';
 
   @override

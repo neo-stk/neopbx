@@ -3187,6 +3187,14 @@
       }
     }
   },
+  "desktopUpdateLocked": "Another program is installing software at the moment. Try the update again later.",
+  "@desktopUpdateLocked": {
+    "description": "Product key mobile.desktop.update_locked"
+  },
+  "desktopUpdateNoSpace": "There is not enough free space on this computer for the update.",
+  "@desktopUpdateNoSpace": {
+    "description": "Product key mobile.desktop.update_no_space"
+  },
   "desktopUpdateNotWritable": "NeoPBX can't replace itself in its folder. To get updates, move the AppImage to a folder you can change.",
   "@desktopUpdateNotWritable": {
     "description": "Product key mobile.desktop.update_not_writable"

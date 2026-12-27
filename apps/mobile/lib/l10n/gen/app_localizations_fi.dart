@@ -2207,6 +2207,12 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateLocked => 'Toinen ohjelma asentaa juuri ohjelmistoa. Yritä päivitystä myöhemmin uudelleen.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Tässä tietokoneessa ei ole tarpeeksi vapaata tilaa päivitykselle.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX ei voi korvata itseään kansiossaan. Saat päivitykset siirtämällä AppImagen kansioon, jota voit muuttaa.';
 

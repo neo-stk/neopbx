@@ -7827,6 +7827,8 @@
       "update_failed": "Versiota {version} ei voitu asentaa. NeoPBX toimii edelleen entiseen tapaan.",
       "update_failed_short": "Päivitys epäonnistui",
       "update_install": "Asenna versio {version}",
+      "update_locked": "Toinen ohjelma asentaa juuri ohjelmistoa. Yritä päivitystä myöhemmin uudelleen.",
+      "update_no_space": "Tässä tietokoneessa ei ole tarpeeksi vapaata tilaa päivitykselle.",
       "update_not_writable": "NeoPBX ei voi korvata itseään kansiossaan. Saat päivitykset siirtämällä AppImagen kansioon, jota voit muuttaa.",
       "update_others_open": "Jollakulla toisella on NeoPBX auki tässä tietokoneessa. Asenna päivitys, kun hän on sulkenut sen.",
       "update_ready": "Versio {version} on valmis. NeoPBX käynnistyy uudelleen sitä varten.",

@@ -646,6 +646,8 @@
   "desktopUpdateFailed": "Versiota {version} ei voitu asentaa. NeoPBX toimii edelleen entiseen tapaan.",
   "desktopUpdateFailedShort": "Päivitys epäonnistui",
   "desktopUpdateInstall": "Asenna versio {version}",
+  "desktopUpdateLocked": "Toinen ohjelma asentaa juuri ohjelmistoa. Yritä päivitystä myöhemmin uudelleen.",
+  "desktopUpdateNoSpace": "Tässä tietokoneessa ei ole tarpeeksi vapaata tilaa päivitykselle.",
   "desktopUpdateNotWritable": "NeoPBX ei voi korvata itseään kansiossaan. Saat päivitykset siirtämällä AppImagen kansioon, jota voit muuttaa.",
   "desktopUpdateOthersOpen": "Jollakulla toisella on NeoPBX auki tässä tietokoneessa. Asenna päivitys, kun hän on sulkenut sen.",
   "desktopUpdateReady": "Versio {version} on valmis. NeoPBX käynnistyy uudelleen sitä varten.",

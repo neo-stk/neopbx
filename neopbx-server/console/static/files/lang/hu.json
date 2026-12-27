@@ -7827,6 +7827,8 @@
       "update_failed": "A(z) {version} verziót nem sikerült telepíteni. A NeoPBX a korábbiak szerint fut tovább.",
       "update_failed_short": "Sikertelen frissítés",
       "update_install": "A(z) {version} verzió telepítése",
+      "update_locked": "Egy másik program éppen szoftvert telepít. Próbáld újra a frissítést később.",
+      "update_no_space": "Nincs elég szabad hely ezen a számítógépen a frissítéshez.",
       "update_not_writable": "A NeoPBX nem tudja lecserélni magát a mappájában. A frissítésekhez helyezd az AppImage-et egy olyan mappába, amelyet módosíthatsz.",
       "update_others_open": "Ezen a számítógépen valaki más nyitva tartja a NeoPBX-et. Telepítsd a frissítést, amikor bezárta.",
       "update_ready": "A(z) {version} verzió készen áll. A NeoPBX újraindul hozzá.",

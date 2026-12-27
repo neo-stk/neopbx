@@ -646,6 +646,8 @@
   "desktopUpdateFailed": "Versie {version} kon niet worden geïnstalleerd. NeoPBX blijft werken zoals het was.",
   "desktopUpdateFailedShort": "Update mislukt",
   "desktopUpdateInstall": "Versie {version} installeren",
+  "desktopUpdateLocked": "Een ander programma installeert op dit moment software. Probeer de update later opnieuw.",
+  "desktopUpdateNoSpace": "Er is niet genoeg vrije ruimte op deze computer voor de update.",
   "desktopUpdateNotWritable": "NeoPBX kan zichzelf niet vervangen in zijn map. Verplaats de AppImage naar een map die je kunt wijzigen om updates te krijgen.",
   "desktopUpdateOthersOpen": "Iemand anders heeft NeoPBX open op deze computer. Installeer de update zodra die het heeft gesloten.",
   "desktopUpdateReady": "Versie {version} staat klaar. NeoPBX start ervoor opnieuw.",

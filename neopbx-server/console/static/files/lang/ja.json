@@ -7827,6 +7827,8 @@
       "update_failed": "バージョン {version} をインストールできませんでした。NeoPBX はこれまでどおり動作します。",
       "update_failed_short": "更新に失敗",
       "update_install": "バージョン {version} をインストール",
+      "update_locked": "現在、別のプログラムがソフトウェアをインストールしています。後でもう一度アップデートしてください。",
+      "update_no_space": "このコンピューターにはアップデートに必要な空き容量がありません。",
       "update_not_writable": "NeoPBX は自分のフォルダーで自身を置き換えられません。アップデートを受け取るには、AppImage を変更できるフォルダーに移動してください。",
       "update_others_open": "このコンピューターで別のユーザーが NeoPBX を開いています。閉じられてからアップデートをインストールしてください。",
       "update_ready": "バージョン {version} の準備ができました。NeoPBX を再起動して使います。",

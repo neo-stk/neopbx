@@ -61,6 +61,9 @@ tree() {
     mkdir -p "$root/usr/share/icons/hicolor/${size}x${size}/apps"
     cp "$icons/app_icon_$size.png" "$root/usr/share/icons/hicolor/${size}x${size}/apps/org.neopbx.app.png"
   done
+  # The administrator's password before an update from the app (install-update of neopbx-fax-printer)
+  mkdir -p "$root/usr/share/polkit-1/actions"
+  cp linux/org.neopbx.app.policy "$root/usr/share/polkit-1/actions/"
   # Only root changes what is installed, whatever the build's umask.
   chmod -R u+rwX,go+rX,go-w "$root"
 }
@@ -98,6 +101,8 @@ case "$1" in
   remove | 0) ;;
   *) exit 0 ;;
 esac
+# What the update from the app keeps
+rm -rf /var/lib/neopbx-desktop
 if command -v lpstat >/dev/null 2>&1 && command -v lpadmin >/dev/null 2>&1; then
   LC_ALL=C lpstat -v 2>/dev/null |
     sed -nE 's|^device for (NeoPBX_Fax(_[A-Za-z0-9_]+)?): ipp://127\.0\.0\.1:[0-9]+/ipp/print$|\1|p' |
@@ -180,6 +185,7 @@ $(after_remove)
 /usr/bin/neopbx
 /usr/share/applications/neopbx.desktop
 /usr/share/icons/hicolor/*/apps/org.neopbx.app.png
+/usr/share/polkit-1/actions/org.neopbx.app.policy
 EOF
   rpmbuild --quiet --define "_topdir $top" --define "_build_id_links none" --target "$rpm_arch" \
     -bb "$top/SPECS/$name.spec"

@@ -646,6 +646,8 @@
   "desktopUpdateFailed": "संस्करण {version} इंस्टॉल नहीं हो सका। NeoPBX पहले की तरह चलता रहेगा।",
   "desktopUpdateFailedShort": "अपडेट विफल",
   "desktopUpdateInstall": "संस्करण {version} इंस्टॉल करें",
+  "desktopUpdateLocked": "अभी कोई दूसरा प्रोग्राम सॉफ़्टवेयर इंस्टॉल कर रहा है। अपडेट को बाद में फिर से आज़माएँ।",
+  "desktopUpdateNoSpace": "अपडेट के लिए इस कंप्यूटर पर पर्याप्त खाली जगह नहीं है।",
   "desktopUpdateNotWritable": "NeoPBX अपने फ़ोल्डर में खुद को बदल नहीं सकता। अपडेट पाने के लिए AppImage को ऐसे फ़ोल्डर में ले जाएँ जिसे आप बदल सकते हैं।",
   "desktopUpdateOthersOpen": "इस कंप्यूटर पर किसी और ने NeoPBX खोल रखा है। उनके बंद करने के बाद अपडेट इंस्टॉल करें।",
   "desktopUpdateReady": "संस्करण {version} तैयार है। इसके लिए NeoPBX फिर से शुरू होगा।",

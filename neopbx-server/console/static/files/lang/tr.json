@@ -7827,6 +7827,8 @@
       "update_failed": "{version} sürümü yüklenemedi. NeoPBX olduğu gibi çalışmaya devam ediyor.",
       "update_failed_short": "Güncelleme başarısız",
       "update_install": "{version} sürümünü yükle",
+      "update_locked": "Şu anda başka bir program yazılım yüklüyor. Güncellemeyi daha sonra yeniden dene.",
+      "update_no_space": "Bu bilgisayarda güncelleme için yeterli boş alan yok.",
       "update_not_writable": "NeoPBX kendi klasöründe kendini değiştiremiyor. Güncelleme almak için AppImage dosyasını değiştirebileceğin bir klasöre taşı.",
       "update_others_open": "Bu bilgisayarda başka biri NeoPBX'i açık tutuyor. Kapattıktan sonra güncellemeyi yükle.",
       "update_ready": "{version} sürümü hazır. NeoPBX bunun için yeniden başlar.",

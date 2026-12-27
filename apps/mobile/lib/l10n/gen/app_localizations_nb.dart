@@ -2203,6 +2203,13 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateLocked =>
+      'Et annet program installerer programvare akkurat nå. Prøv oppdateringen igjen senere.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Det er ikke nok ledig plass på denne datamaskinen til oppdateringen.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX kan ikke erstatte seg selv i mappen sin. Flytt AppImage-filen til en mappe du kan endre, for å få oppdateringer.';
 

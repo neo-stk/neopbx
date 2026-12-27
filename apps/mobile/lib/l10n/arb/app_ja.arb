@@ -646,6 +646,8 @@
   "desktopUpdateFailed": "バージョン {version} をインストールできませんでした。NeoPBX はこれまでどおり動作します。",
   "desktopUpdateFailedShort": "更新に失敗",
   "desktopUpdateInstall": "バージョン {version} をインストール",
+  "desktopUpdateLocked": "現在、別のプログラムがソフトウェアをインストールしています。後でもう一度アップデートしてください。",
+  "desktopUpdateNoSpace": "このコンピューターにはアップデートに必要な空き容量がありません。",
   "desktopUpdateNotWritable": "NeoPBX は自分のフォルダーで自身を置き換えられません。アップデートを受け取るには、AppImage を変更できるフォルダーに移動してください。",
   "desktopUpdateOthersOpen": "このコンピューターで別のユーザーが NeoPBX を開いています。閉じられてからアップデートをインストールしてください。",
   "desktopUpdateReady": "バージョン {version} の準備ができました。NeoPBX を再起動して使います。",

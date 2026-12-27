@@ -646,6 +646,8 @@
   "desktopUpdateFailed": "Versiunea {version} nu a putut fi instalată. NeoPBX funcționează în continuare ca până acum.",
   "desktopUpdateFailedShort": "Actualizare eșuată",
   "desktopUpdateInstall": "Instalează versiunea {version}",
+  "desktopUpdateLocked": "Alt program instalează software în acest moment. Încearcă din nou actualizarea mai târziu.",
+  "desktopUpdateNoSpace": "Nu există suficient spațiu liber pe acest computer pentru actualizare.",
   "desktopUpdateNotWritable": "NeoPBX nu se poate înlocui în propriul folder. Pentru actualizări, mută AppImage-ul într-un folder pe care îl poți modifica.",
   "desktopUpdateOthersOpen": "Altcineva are NeoPBX deschis pe acest computer. Instalează actualizarea după ce l-a închis.",
   "desktopUpdateReady": "Versiunea {version} este gata. NeoPBX repornește pentru ea.",
