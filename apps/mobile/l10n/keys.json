@@ -1447,6 +1447,13 @@
   "voicemailUnlock": "voicemail.unlock",
   "voicemailUnlocked": "voicemail.unlocked",
   "yesterday": "reports.period_yesterday",
+  "stayChannel": "mobile.stay.channel",
+  "stayConnecting": "mobile.stay.connecting",
+  "stayOffline": "mobile.stay.offline",
+  "stayReady": "mobile.stay.ready",
+  "staySetting": "mobile.stay.setting",
+  "staySettingText": "mobile.stay.setting_text",
+  "staySystemsAway": "mobile.stay.systems_away",
   "updateBlocked": "mobile.update.blocked",
   "updateBusy": "mobile.update.busy",
   "updateByAdmin": "mobile.update.by_admin",
@@ -1465,5 +1472,6 @@
   "updateWaitsWifi": "mobile.update.waits_wifi",
   "updateWifiOnly": "mobile.update.wifi_only",
   "updateAllow": "mobile.update.allow",
-  "updateAllowButton": "mobile.update.allow_button"
+  "updateAllowButton": "mobile.update.allow_button",
+  "stayOpenAgain": "mobile.stay.open_again"
 }

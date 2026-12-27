@@ -1423,6 +1423,52 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
   }
 
+  /// How long a registration holds. A phone that sleeps renews it late: the
+  /// app that stays connected without push asks for more
+  /// (lib/features/updates/stay_connected.dart).
+  Duration registerExpires = const Duration(seconds: 300);
+
+  final StreamController<void> _registrationChanges = StreamController<void>.broadcast();
+
+  /// A phone system's registration came or went ([registeredSystems]).
+  Stream<void> get registrationChanges => _registrationChanges.stream;
+
+  /// The phone systems a call reaches this device on now.
+  Set<String> get registeredSystems => {
+    for (final slot in _slots.values)
+      if (slot.engine.state.registration == ce.RegistrationState.registered) slot.system.id,
+  };
+
+  /// Asks every phone system whether it still knows this device, and
+  /// connects anew where it does not: a phone that slept missed its timers,
+  /// and its socket may be dead without a word. One that does not answer
+  /// holds up no other. Done when each is registered again, or after
+  /// [limit].
+  Future<void> confirmConnections({Duration limit = const Duration(seconds: 7)}) => Future.wait([
+    for (final slot in _slots.values)
+      if (!slot.sleeping) _confirmConnection(slot, limit),
+  ]);
+
+  Future<void> _confirmConnection(_SystemSlot slot, Duration limit) async {
+    final engine = slot.engine;
+    try {
+      await () async {
+        if (engine.state.registration == ce.RegistrationState.registered) {
+          if (await engine.confirmRegistered(timeout: const Duration(seconds: 3))) return;
+        } else if (engine.state.registration != ce.RegistrationState.failed) {
+          // Its own next try may be a sleep away
+          unawaited(engine.reconnectNow());
+        } else {
+          return;
+        }
+        if (engine.state.registration == ce.RegistrationState.registered) return;
+        await engine.states.firstWhere((s) => s.registration == ce.RegistrationState.registered);
+      }().timeout(limit);
+    } on Object {
+      // Not this time: the engine tries on, and the next look is minutes away
+    }
+  }
+
   Future<void> _addSlot(PhoneSystem system, ServerConnection connection) async {
     final socketBase = _wsBase(system.address);
     late final _SystemSlot slot;
@@ -1435,6 +1481,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           : (uri, {headers = const <String, String>{}}) => _connectAppSipSocket(slot, uri),
       iceServerProvider: ce.CallbackIceServerProvider(() => _fetchIceServers(slot)),
       connectivityMonitor: _connectivity,
+      registerExpires: registerExpires,
       audioRouteController: _audioBridge,
       audioCaptureConfig: _testPureTones
           ? const ce.AudioCaptureConfig(echoCancellation: false, noiseSuppression: false, autoGainControl: false)
@@ -2210,6 +2257,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final prevReg = slot.lastRegistration;
     slot.lastRegistration = state.registration;
     if (prevReg != state.registration) {
+      _registrationChanges.add(null);
       diagnostics.registration(_slots.keys.toList().indexOf(slot.system.id) + 1, state.registration, state.error);
     }
     if (state.registration == ce.RegistrationState.failed && prevReg != ce.RegistrationState.failed) {
@@ -4212,6 +4260,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _phoneRetry?.cancel();
     _phoneRetry = null;
     phoneWatch.dispose();
+    unawaited(_registrationChanges.close());
     for (final meta in _callMeta.values) {
       meta.emergencyRead?.cancel();
     }

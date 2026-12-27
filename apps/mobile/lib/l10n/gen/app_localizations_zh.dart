@@ -4184,6 +4184,32 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => '连接';
+
+  @override
+  String get stayConnecting => '正在连接';
+
+  @override
+  String get stayOffline => '目前来电不会响铃';
+
+  @override
+  String get stayOpenAgain => '打开 NeoPBX 以重新连接。';
+
+  @override
+  String get stayReady => '可以接听来电';
+
+  @override
+  String get staySetting => '为来电保持连接';
+
+  @override
+  String get staySettingText => '此应用没有推送服务，因此会保持连接，关闭时也能响铃。这会消耗电量。';
+
+  @override
+  String staySystemsAway(String names) {
+    return '未连接到 $names';
+  }
+
+  @override
   String get stepUpCode => '应用中的验证码';
 
   @override
@@ -9019,6 +9045,32 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String statusUntilShort(String time) {
     return '至 $time';
+  }
+
+  @override
+  String get stayChannel => '連線';
+
+  @override
+  String get stayConnecting => '正在連線';
+
+  @override
+  String get stayOffline => '目前來電不會響鈴';
+
+  @override
+  String get stayOpenAgain => '開啟 NeoPBX 以重新連線。';
+
+  @override
+  String get stayReady => '可以接聽來電';
+
+  @override
+  String get staySetting => '為來電保持連線';
+
+  @override
+  String get staySettingText => '此應用程式沒有推播服務，因此會保持連線，關閉時也能響鈴。這會消耗電量。';
+
+  @override
+  String staySystemsAway(String names) {
+    return '未連線到 $names';
   }
 
   @override

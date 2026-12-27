@@ -4281,6 +4281,33 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Kapcsolat';
+
+  @override
+  String get stayConnecting => 'Kapcsolódás';
+
+  @override
+  String get stayOffline => 'A hívások most nem csörögnek';
+
+  @override
+  String get stayOpenAgain => 'Nyisd meg a NeoPBX-et, hogy újra kapcsolódjon.';
+
+  @override
+  String get stayReady => 'Készen áll a hívásokra';
+
+  @override
+  String get staySetting => 'Maradjon kapcsolatban a hívásokhoz';
+
+  @override
+  String get staySettingText =>
+      'Az alkalmazásnak nincs push szolgáltatása, ezért kapcsolatban marad, hogy bezárva is csörögjön. Ez meríti az akkumulátort.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Nincs kapcsolat: $names';
+  }
+
+  @override
   String get stepUpCode => 'Kód az alkalmazásodból';
 
   @override

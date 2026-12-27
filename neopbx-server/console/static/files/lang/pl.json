@@ -8084,6 +8084,16 @@
       "title": "Twój status",
       "until_short": "do {time}"
     },
+    "stay": {
+      "channel": "Połączenie",
+      "connecting": "Łączenie",
+      "offline": "Połączenia teraz nie dzwonią",
+      "open_again": "Otwórz NeoPBX, aby połączyć ponownie.",
+      "ready": "Gotowe na połączenia",
+      "setting": "Pozostań w łączności dla połączeń",
+      "setting_text": "Ta aplikacja nie ma usługi push, więc pozostaje połączona, aby dzwonić także po zamknięciu. To zużywa baterię.",
+      "systems_away": "Brak połączenia z {names}"
+    },
     "systems": {
       "add": "Dodaj centralę telefoniczną",
       "detail": "{name}, numer wewnętrzny {number}",

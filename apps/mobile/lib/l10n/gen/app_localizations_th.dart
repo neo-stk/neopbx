@@ -4235,6 +4235,32 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'การเชื่อมต่อ';
+
+  @override
+  String get stayConnecting => 'กำลังเชื่อมต่อ';
+
+  @override
+  String get stayOffline => 'ขณะนี้สายไม่ดัง';
+
+  @override
+  String get stayOpenAgain => 'เปิด NeoPBX เพื่อเชื่อมต่ออีกครั้ง';
+
+  @override
+  String get stayReady => 'พร้อมรับสาย';
+
+  @override
+  String get staySetting => 'เชื่อมต่อไว้เพื่อรับสาย';
+
+  @override
+  String get staySettingText => 'แอปนี้ไม่มีบริการพุช จึงเชื่อมต่อไว้เพื่อให้ดังแม้ปิดอยู่ ซึ่งใช้แบตเตอรี่';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'ไม่ได้เชื่อมต่อกับ $names';
+  }
+
+  @override
   String get stepUpCode => 'รหัสจากแอปของคุณ';
 
   @override

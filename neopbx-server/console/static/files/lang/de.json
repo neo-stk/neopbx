@@ -8084,6 +8084,16 @@
       "title": "Dein Status",
       "until_short": "bis {time}"
     },
+    "stay": {
+      "channel": "Verbindung",
+      "connecting": "Wird verbunden",
+      "offline": "Anrufe klingeln gerade nicht",
+      "open_again": "Öffne NeoPBX, damit es sich wieder verbindet.",
+      "ready": "Bereit für Anrufe",
+      "setting": "Für Anrufe verbunden bleiben",
+      "setting_text": "Diese App hat keinen Push-Dienst. Damit sie auch geschlossen klingelt, bleibt sie verbunden. Das kostet Akku.",
+      "systems_away": "Nicht verbunden mit {names}"
+    },
     "systems": {
       "add": "Telefonanlage hinzufügen",
       "detail": "{name}, Nebenstelle {number}",

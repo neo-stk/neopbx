@@ -7,6 +7,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../desktop/updates/desktop_updater.dart';
 import 'app_updates.dart';
+import 'stay_connected.dart';
 
 /// Why an update did not go in, in one sentence.
 String updateFailedText(AppLocalizations l10n, String reason, String version) => switch (reason) {
@@ -123,6 +124,27 @@ class UpdatesSection extends ConsumerWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The switch "Stay connected for calls". Null-safe to place anywhere: it
+/// shows only where the app can stay connected.
+class StayConnectedRow extends ConsumerWidget {
+  const StayConnectedRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final on = ref.watch(stayConnectedProvider).value;
+    if (on == null) return const SizedBox.shrink();
+    return LineRow(
+      key: const ValueKey('stay-connected'),
+      icon: NeoIcons.keepRunning,
+      label: l10n.staySetting,
+      subtitle: on ? l10n.staySettingText : l10n.pushOnlyWhileOpen,
+      switchValue: on,
+      onPressed: () => unawaited(ref.read(stayConnectedProvider.notifier).set(!on)),
     );
   }
 }

@@ -6134,6 +6134,43 @@
       }
     }
   },
+  "stayChannel": "Connection",
+  "@stayChannel": {
+    "description": "Product key mobile.stay.channel"
+  },
+  "stayConnecting": "Connecting",
+  "@stayConnecting": {
+    "description": "Product key mobile.stay.connecting"
+  },
+  "stayOffline": "Calls do not ring now",
+  "@stayOffline": {
+    "description": "Product key mobile.stay.offline"
+  },
+  "stayOpenAgain": "Open NeoPBX to connect again.",
+  "@stayOpenAgain": {
+    "description": "Product key mobile.stay.open_again"
+  },
+  "stayReady": "Ready for calls",
+  "@stayReady": {
+    "description": "Product key mobile.stay.ready"
+  },
+  "staySetting": "Stay connected for calls",
+  "@staySetting": {
+    "description": "Product key mobile.stay.setting"
+  },
+  "staySettingText": "This app has no push service, so it stays connected to ring while it is closed. That costs battery.",
+  "@staySettingText": {
+    "description": "Product key mobile.stay.setting_text"
+  },
+  "staySystemsAway": "Not connected to {names}",
+  "@staySystemsAway": {
+    "description": "Product key mobile.stay.systems_away",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "stepUpCode": "Code from your app",
   "@stepUpCode": {
     "description": "Product key stepup.code"

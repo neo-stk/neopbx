@@ -4257,6 +4257,33 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Connection';
+
+  @override
+  String get stayConnecting => 'Connecting';
+
+  @override
+  String get stayOffline => 'Calls do not ring now';
+
+  @override
+  String get stayOpenAgain => 'Open NeoPBX to connect again.';
+
+  @override
+  String get stayReady => 'Ready for calls';
+
+  @override
+  String get staySetting => 'Stay connected for calls';
+
+  @override
+  String get staySettingText =>
+      'This app has no push service, so it stays connected to ring while it is closed. That costs battery.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Not connected to $names';
+  }
+
+  @override
   String get stepUpCode => 'Code from your app';
 
   @override

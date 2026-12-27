@@ -8084,6 +8084,16 @@
       "title": "Din status",
       "until_short": "indtil {time}"
     },
+    "stay": {
+      "channel": "Forbindelse",
+      "connecting": "Opretter forbindelse",
+      "offline": "Opkald ringer ikke lige nu",
+      "open_again": "Åbn NeoPBX for at oprette forbindelse igen.",
+      "ready": "Klar til opkald",
+      "setting": "Bliv forbundet for opkald",
+      "setting_text": "Appen har ingen push-tjeneste, så den forbliver forbundet for at ringe, mens den er lukket. Det koster batteri.",
+      "systems_away": "Ikke forbundet med {names}"
+    },
     "systems": {
       "add": "Tilføj et telefonsystem",
       "detail": "{name}, lokalnummer {number}",

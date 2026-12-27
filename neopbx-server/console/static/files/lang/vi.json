@@ -8084,6 +8084,16 @@
       "title": "Trạng thái của bạn",
       "until_short": "đến {time}"
     },
+    "stay": {
+      "channel": "Kết nối",
+      "connecting": "Đang kết nối",
+      "offline": "Cuộc gọi hiện không đổ chuông",
+      "open_again": "Mở NeoPBX để kết nối lại.",
+      "ready": "Sẵn sàng nhận cuộc gọi",
+      "setting": "Giữ kết nối để nhận cuộc gọi",
+      "setting_text": "Ứng dụng này không có dịch vụ đẩy nên giữ kết nối để đổ chuông cả khi đã đóng. Việc này tốn pin.",
+      "systems_away": "Chưa kết nối với {names}"
+    },
     "systems": {
       "add": "Thêm hệ thống điện thoại",
       "detail": "{name}, số máy lẻ {number}",

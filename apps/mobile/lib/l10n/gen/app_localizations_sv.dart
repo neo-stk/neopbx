@@ -4273,6 +4273,33 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Anslutning';
+
+  @override
+  String get stayConnecting => 'Ansluter';
+
+  @override
+  String get stayOffline => 'Samtal ringer inte just nu';
+
+  @override
+  String get stayOpenAgain => 'Öppna NeoPBX för att ansluta igen.';
+
+  @override
+  String get stayReady => 'Redo för samtal';
+
+  @override
+  String get staySetting => 'Håll anslutningen för samtal';
+
+  @override
+  String get staySettingText =>
+      'Appen har ingen push-tjänst, så den håller sig ansluten för att ringa även när den är stängd. Det drar batteri.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Inte ansluten till $names';
+  }
+
+  @override
   String get stepUpCode => 'Kod från din app';
 
   @override

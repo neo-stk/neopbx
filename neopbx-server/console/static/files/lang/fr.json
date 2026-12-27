@@ -8084,6 +8084,16 @@
       "title": "Votre statut",
       "until_short": "jusqu’à {time}"
     },
+    "stay": {
+      "channel": "Connexion",
+      "connecting": "Connexion en cours",
+      "offline": "Les appels ne sonnent pas pour le moment",
+      "open_again": "Ouvre NeoPBX pour te reconnecter.",
+      "ready": "Prêt pour les appels",
+      "setting": "Rester connecté pour les appels",
+      "setting_text": "Cette app n'a pas de service push. Elle reste donc connectée pour sonner même fermée. Cela consomme de la batterie.",
+      "systems_away": "Non connecté à {names}"
+    },
     "systems": {
       "add": "Ajouter un standard téléphonique",
       "detail": "{name}, poste {number}",

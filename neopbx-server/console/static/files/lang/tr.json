@@ -8084,6 +8084,16 @@
       "title": "Durumun",
       "until_short": "{time} saatine kadar"
     },
+    "stay": {
+      "channel": "Bağlantı",
+      "connecting": "Bağlanıyor",
+      "offline": "Aramalar şu anda çalmıyor",
+      "open_again": "Yeniden bağlanmak için NeoPBX'i aç.",
+      "ready": "Aramalara hazır",
+      "setting": "Aramalar için bağlı kal",
+      "setting_text": "Bu uygulamanın push hizmeti yok, bu yüzden kapalıyken de çalmak için bağlı kalır. Bu pil harcar.",
+      "systems_away": "{names} ile bağlantı yok"
+    },
     "systems": {
       "add": "Telefon sistemi ekle",
       "detail": "{name}, dahili {number}",

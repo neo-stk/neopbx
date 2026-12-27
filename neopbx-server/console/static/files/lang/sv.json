@@ -8084,6 +8084,16 @@
       "title": "Din status",
       "until_short": "till {time}"
     },
+    "stay": {
+      "channel": "Anslutning",
+      "connecting": "Ansluter",
+      "offline": "Samtal ringer inte just nu",
+      "open_again": "Öppna NeoPBX för att ansluta igen.",
+      "ready": "Redo för samtal",
+      "setting": "Håll anslutningen för samtal",
+      "setting_text": "Appen har ingen push-tjänst, så den håller sig ansluten för att ringa även när den är stängd. Det drar batteri.",
+      "systems_away": "Inte ansluten till {names}"
+    },
     "systems": {
       "add": "Lägg till ett telefonsystem",
       "detail": "{name}, anknytning {number}",

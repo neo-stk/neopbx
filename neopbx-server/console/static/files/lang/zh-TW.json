@@ -8084,6 +8084,16 @@
       "title": "你的狀態",
       "until_short": "至 {time}"
     },
+    "stay": {
+      "channel": "連線",
+      "connecting": "正在連線",
+      "offline": "目前來電不會響鈴",
+      "open_again": "開啟 NeoPBX 以重新連線。",
+      "ready": "可以接聽來電",
+      "setting": "為來電保持連線",
+      "setting_text": "此應用程式沒有推播服務，因此會保持連線，關閉時也能響鈴。這會消耗電量。",
+      "systems_away": "未連線到 {names}"
+    },
     "systems": {
       "add": "新增電話系統",
       "detail": "{name}，分機 {number}",

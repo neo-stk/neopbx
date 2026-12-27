@@ -8084,6 +8084,16 @@
       "title": "Il tuo stato",
       "until_short": "fino alle {time}"
     },
+    "stay": {
+      "channel": "Connessione",
+      "connecting": "Connessione in corso",
+      "offline": "Le chiamate ora non squillano",
+      "open_again": "Apri NeoPBX per riconnetterti.",
+      "ready": "Pronto per le chiamate",
+      "setting": "Resta connesso per le chiamate",
+      "setting_text": "Questa app non ha un servizio push, quindi resta connessa per squillare anche da chiusa. Questo consuma batteria.",
+      "systems_away": "Non connesso a {names}"
+    },
     "systems": {
       "add": "Aggiungi un centralino",
       "detail": "{name}, interno {number}",

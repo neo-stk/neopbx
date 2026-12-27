@@ -8084,6 +8084,16 @@
       "title": "Status Anda",
       "until_short": "hingga {time}"
     },
+    "stay": {
+      "channel": "Koneksi",
+      "connecting": "Menghubungkan",
+      "offline": "Panggilan tidak berdering sekarang",
+      "open_again": "Buka NeoPBX untuk terhubung lagi.",
+      "ready": "Siap menerima panggilan",
+      "setting": "Tetap terhubung untuk panggilan",
+      "setting_text": "Aplikasi ini tidak punya layanan push, jadi tetap terhubung agar berdering saat ditutup. Ini memakai baterai.",
+      "systems_away": "Tidak terhubung ke {names}"
+    },
     "systems": {
       "add": "Tambahkan sistem telepon",
       "detail": "{name}, ekstensi {number}",

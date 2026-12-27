@@ -4284,6 +4284,33 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Conexión';
+
+  @override
+  String get stayConnecting => 'Conectando';
+
+  @override
+  String get stayOffline => 'Las llamadas no suenan ahora';
+
+  @override
+  String get stayOpenAgain => 'Abre NeoPBX para volver a conectar.';
+
+  @override
+  String get stayReady => 'Listo para llamadas';
+
+  @override
+  String get staySetting => 'Seguir conectado para las llamadas';
+
+  @override
+  String get staySettingText =>
+      'Esta aplicación no tiene servicio push, así que sigue conectada para sonar aunque esté cerrada. Eso gasta batería.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Sin conexión con $names';
+  }
+
+  @override
   String get stepUpCode => 'Código de tu app';
 
   @override

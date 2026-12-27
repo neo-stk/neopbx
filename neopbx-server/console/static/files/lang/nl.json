@@ -8084,6 +8084,16 @@
       "title": "Je status",
       "until_short": "tot {time}"
     },
+    "stay": {
+      "channel": "Verbinding",
+      "connecting": "Verbinden",
+      "offline": "Oproepen gaan nu niet over",
+      "open_again": "Open NeoPBX om weer te verbinden.",
+      "ready": "Klaar voor oproepen",
+      "setting": "Verbonden blijven voor oproepen",
+      "setting_text": "Deze app heeft geen pushdienst en blijft daarom verbonden, zodat hij ook overgaat als hij dicht is. Dat kost batterij.",
+      "systems_away": "Niet verbonden met {names}"
+    },
     "systems": {
       "add": "Telefooncentrale toevoegen",
       "detail": "{name}, toestel {number}",

@@ -4188,6 +4188,32 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => '연결';
+
+  @override
+  String get stayConnecting => '연결 중';
+
+  @override
+  String get stayOffline => '지금은 전화가 울리지 않음';
+
+  @override
+  String get stayOpenAgain => 'NeoPBX를 열면 다시 연결됩니다.';
+
+  @override
+  String get stayReady => '전화를 받을 수 있음';
+
+  @override
+  String get staySetting => '전화를 위해 연결 유지';
+
+  @override
+  String get staySettingText => '이 앱에는 푸시 서비스가 없어서 닫혀 있어도 울리도록 연결을 유지합니다. 배터리를 사용합니다.';
+
+  @override
+  String staySystemsAway(String names) {
+    return '$names에 연결되지 않음';
+  }
+
+  @override
   String get stepUpCode => '앱의 코드';
 
   @override

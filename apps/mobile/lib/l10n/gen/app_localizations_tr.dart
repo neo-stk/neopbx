@@ -4265,6 +4265,33 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Bağlantı';
+
+  @override
+  String get stayConnecting => 'Bağlanıyor';
+
+  @override
+  String get stayOffline => 'Aramalar şu anda çalmıyor';
+
+  @override
+  String get stayOpenAgain => 'Yeniden bağlanmak için NeoPBX\'i aç.';
+
+  @override
+  String get stayReady => 'Aramalara hazır';
+
+  @override
+  String get staySetting => 'Aramalar için bağlı kal';
+
+  @override
+  String get staySettingText =>
+      'Bu uygulamanın push hizmeti yok, bu yüzden kapalıyken de çalmak için bağlı kalır. Bu pil harcar.';
+
+  @override
+  String staySystemsAway(String names) {
+    return '$names ile bağlantı yok';
+  }
+
+  @override
   String get stepUpCode => 'Uygulamandaki kod';
 
   @override

@@ -4285,6 +4285,33 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Verbinding';
+
+  @override
+  String get stayConnecting => 'Verbinden';
+
+  @override
+  String get stayOffline => 'Oproepen gaan nu niet over';
+
+  @override
+  String get stayOpenAgain => 'Open NeoPBX om weer te verbinden.';
+
+  @override
+  String get stayReady => 'Klaar voor oproepen';
+
+  @override
+  String get staySetting => 'Verbonden blijven voor oproepen';
+
+  @override
+  String get staySettingText =>
+      'Deze app heeft geen pushdienst en blijft daarom verbonden, zodat hij ook overgaat als hij dicht is. Dat kost batterij.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Niet verbonden met $names';
+  }
+
+  @override
   String get stepUpCode => 'Code uit je app';
 
   @override

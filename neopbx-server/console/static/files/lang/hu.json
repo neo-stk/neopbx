@@ -8084,6 +8084,16 @@
       "title": "Állapotod",
       "until_short": "{time}-ig"
     },
+    "stay": {
+      "channel": "Kapcsolat",
+      "connecting": "Kapcsolódás",
+      "offline": "A hívások most nem csörögnek",
+      "open_again": "Nyisd meg a NeoPBX-et, hogy újra kapcsolódjon.",
+      "ready": "Készen áll a hívásokra",
+      "setting": "Maradjon kapcsolatban a hívásokhoz",
+      "setting_text": "Az alkalmazásnak nincs push szolgáltatása, ezért kapcsolatban marad, hogy bezárva is csörögjön. Ez meríti az akkumulátort.",
+      "systems_away": "Nincs kapcsolat: {names}"
+    },
     "systems": {
       "add": "Telefonrendszer hozzáadása",
       "detail": "{name}, mellék: {number}",

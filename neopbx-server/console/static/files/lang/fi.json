@@ -8084,6 +8084,16 @@
       "title": "Tilasi",
       "until_short": "klo {time} asti"
     },
+    "stay": {
+      "channel": "Yhteys",
+      "connecting": "Yhdistetään",
+      "offline": "Puhelut eivät soi nyt",
+      "open_again": "Avaa NeoPBX, niin se yhdistää uudelleen.",
+      "ready": "Valmis puheluihin",
+      "setting": "Pysy yhteydessä puheluita varten",
+      "setting_text": "Tällä sovelluksella ei ole push-palvelua, joten se pysyy yhteydessä soidakseen suljettunakin. Se kuluttaa akkua.",
+      "systems_away": "Ei yhteyttä: {names}"
+    },
     "systems": {
       "add": "Lisää puhelinjärjestelmä",
       "detail": "{name}, alanumero {number}",

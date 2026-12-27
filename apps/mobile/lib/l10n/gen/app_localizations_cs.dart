@@ -4259,6 +4259,33 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Připojení';
+
+  @override
+  String get stayConnecting => 'Připojování';
+
+  @override
+  String get stayOffline => 'Hovory teď nezvoní';
+
+  @override
+  String get stayOpenAgain => 'Otevřete NeoPBX, aby se znovu připojil.';
+
+  @override
+  String get stayReady => 'Připraveno na hovory';
+
+  @override
+  String get staySetting => 'Zůstat připojeno kvůli hovorům';
+
+  @override
+  String get staySettingText =>
+      'Tato aplikace nemá službu push, a proto zůstává připojená, aby zvonila i zavřená. To stojí baterii.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Nepřipojeno: $names';
+  }
+
+  @override
   String get stepUpCode => 'Kód z tvé aplikace';
 
   @override

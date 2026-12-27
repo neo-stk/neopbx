@@ -4268,6 +4268,33 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'З\'єднання';
+
+  @override
+  String get stayConnecting => 'З\'єднання…';
+
+  @override
+  String get stayOffline => 'Дзвінки зараз не дзвонять';
+
+  @override
+  String get stayOpenAgain => 'Відкрий NeoPBX, щоб під\'єднатися знову.';
+
+  @override
+  String get stayReady => 'Готово до дзвінків';
+
+  @override
+  String get staySetting => 'Залишатися на зв\'язку для дзвінків';
+
+  @override
+  String get staySettingText =>
+      'У цього застосунку немає push-служби, тому він залишається на зв\'язку, щоб дзвонити й закритим. Це витрачає батарею.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Немає з\'єднання з $names';
+  }
+
+  @override
   String get stepUpCode => 'Код із твого застосунку';
 
   @override

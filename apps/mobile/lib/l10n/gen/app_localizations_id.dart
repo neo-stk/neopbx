@@ -4275,6 +4275,33 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Koneksi';
+
+  @override
+  String get stayConnecting => 'Menghubungkan';
+
+  @override
+  String get stayOffline => 'Panggilan tidak berdering sekarang';
+
+  @override
+  String get stayOpenAgain => 'Buka NeoPBX untuk terhubung lagi.';
+
+  @override
+  String get stayReady => 'Siap menerima panggilan';
+
+  @override
+  String get staySetting => 'Tetap terhubung untuk panggilan';
+
+  @override
+  String get staySettingText =>
+      'Aplikasi ini tidak punya layanan push, jadi tetap terhubung agar berdering saat ditutup. Ini memakai baterai.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Tidak terhubung ke $names';
+  }
+
+  @override
   String get stepUpCode => 'Kode dari aplikasi kamu';
 
   @override

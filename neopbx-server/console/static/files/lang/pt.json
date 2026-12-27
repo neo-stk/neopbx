@@ -8084,6 +8084,16 @@
       "title": "O teu estado",
       "until_short": "até {time}"
     },
+    "stay": {
+      "channel": "Ligação",
+      "connecting": "A ligar",
+      "offline": "As chamadas não tocam agora",
+      "open_again": "Abre o NeoPBX para voltar a ligar.",
+      "ready": "Pronto para chamadas",
+      "setting": "Manter a ligação para chamadas",
+      "setting_text": "Esta app não tem serviço push, por isso mantém-se ligada para tocar mesmo fechada. Isso gasta bateria.",
+      "systems_away": "Sem ligação a {names}"
+    },
     "systems": {
       "add": "Adicionar uma central telefónica",
       "detail": "{name}, extensão {number}",

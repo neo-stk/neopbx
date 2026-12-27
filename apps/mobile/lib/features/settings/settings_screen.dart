@@ -32,6 +32,7 @@ import '../push/push_providers.dart';
 import '../shell/home_shell.dart';
 import '../status/status_repository.dart';
 import '../status/status_view.dart';
+import '../updates/stay_connected.dart';
 import '../updates/update_widgets.dart';
 import 'account_security_repository.dart';
 import 'audio_test_panel.dart';
@@ -706,7 +707,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
         ),
       // A build without push (Android without Firebase) is not woken for calls.
-      if (!isDesktopPlatform && ref.watch(pushAvailableProvider).value == false)
+      if (!isDesktopPlatform &&
+          ref.watch(pushAvailableProvider).value == false &&
+          ref.watch(stayConnectedProvider).value != true)
         Padding(
           padding: const EdgeInsets.only(top: NeoSpace.s1, bottom: NeoSpace.s2),
           child: NoticeBox(icon: NeoIcons.call, text: l10n.pushOnlyWhileOpen),

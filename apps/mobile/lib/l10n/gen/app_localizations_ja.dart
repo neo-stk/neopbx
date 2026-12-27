@@ -4186,6 +4186,32 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => '接続';
+
+  @override
+  String get stayConnecting => '接続中';
+
+  @override
+  String get stayOffline => '今は着信しません';
+
+  @override
+  String get stayOpenAgain => 'NeoPBX を開くと再接続します。';
+
+  @override
+  String get stayReady => '通話を受けられます';
+
+  @override
+  String get staySetting => '着信のために接続を保つ';
+
+  @override
+  String get staySettingText => 'このアプリにはプッシュサービスがないため、閉じていても着信できるように接続を保ちます。バッテリーを消費します。';
+
+  @override
+  String staySystemsAway(String names) {
+    return '$names に接続していません';
+  }
+
+  @override
   String get stepUpCode => 'アプリのコード';
 
   @override

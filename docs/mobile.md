@@ -1037,10 +1037,10 @@ profile or team id goes into the repository.
 ## The APK from GitHub
 
 Each release has an APK, as a preview ([updates.md](updates.md#the-android-app)). It is the same app as a store's
-build, with one more part in `android/app/src/direct`: it updates itself. That part and its permissions are compiled
-in only with the Gradle property `neopbxDirect`;
+build, with two more parts in `android/app/src/direct`: it updates itself, and it [stays connected without
+push](#without-push). They and their permissions are compiled in only with the Gradle property `neopbxDirect`;
 `NEOPBX_DIRECT` tells the Dart side. `tool/android_release_build.sh` sets both, and
-`tool/check_android_direct.sh` checks in CI that a store's build has none of it.
+`tool/check_android_direct.sh` checks in CI that a store's build has neither.
 
 A store refuses apps that install packages (`REQUEST_INSTALL_PACKAGES`), so a build for a store must not have it.
 
@@ -1873,7 +1873,9 @@ Android freezes an app soon after it leaves the screen, and iOS suspends it. A f
 SIP socket open and answers nothing, so the server would ring it there and send no push. The app
 therefore unregisters 5 seconds after it left the screen, when no call is up and push reaches that
 phone system (`MobileCallService.checkIdle`), and registers again when it is back on the screen or
-a wake needs SIP. A build without push stays registered: that is its only way to get calls.
+a wake needs SIP. Without push the app does not unregister, but that alone keeps no call coming: Android
+freezes it like any other app. Only the APK from GitHub stays connected ([Without push](#without-push)); any
+other build without push gets calls while it is open.
 Before it leaves SIP the app registers its push token once more (`PushService.confirmReach`, once
 per time off the screen): when the answer has no relay id (push turned off) or says
 `wakes_failing` (the last wake to this token did not go out, such as a relay without keys for the
@@ -1891,6 +1893,57 @@ rings this device already (`answer_in_progress`). The app pairs the two by the c
 An app that unregisters in the moment a call reaches the server was still registered when the call
 chose its devices: its SIP leg fails as unavailable, and the server then offers it a wake instead
 (`RingExtension.Event`).
+
+### Without push
+
+There is no push service for the app yet, so the APK from GitHub stays connected instead
+(`-PneopbxDirect=true`, `src/direct`). A store's build has none of this.
+
+`StayConnectedService` is a foreground service with a quiet, lasting notification. It keeps the app's process, and
+with it the connection to every signed-in phone system. It runs while
+
+- somebody is signed in to a phone system no push reaches, and
+- **Stay connected for calls** is on (Settings, Calls when the app is closed; on by default).
+
+It ends with the last sign-out, and as soon as push works. It starts again by itself after a restart of the phone,
+once the phone was unlocked, and after an update of the app; the app then signs in without a screen. When Android
+ended the app, the next alarm starts it again. Where Android does not allow that, a notification says that calls do
+not ring now, and opening the app connects it. When the person ends the app in the phone's settings, it stays ended
+until they open it.
+
+A sleeping phone stops the app's timers. The app therefore asks for registrations of 20 minutes, and an alarm wakes
+it to look at every connection (`MobileCallService.confirmConnections`): each phone system must answer a REGISTER,
+else the app connects to it anew. One that does not answer holds up no other. The phone stays awake for that for 9
+seconds at most.
+
+What wakes a phone that lies still:
+
+| | How often |
+|---|---|
+| The app's alarm (`USE_EXACT_ALARM`, on Android 12 `SCHEDULE_EXACT_ALARM`) | every 4 minutes; 10 where the person took that right away |
+| The server's ping on the SIP connection, and on the one for live events | every 30 seconds each |
+| Asterisk's OPTIONS | every 60 seconds |
+
+Counted on a sleeping emulator, that is about six short bursts a minute.
+
+The notification says **Ready for calls**. A phone system that is away for more than 20 seconds is named there, and
+when all of them are, it says that calls do not ring now.
+
+What a person can rely on:
+
+- The app rings while it is closed and the phone is locked, as long as its notification says that it is ready.
+- It costs battery, on mobile data more than on Wi-Fi, because the phone keeps answering its phone system.
+- Android may still put it to sleep or end it. The battery exemption makes that less likely (Settings, Calls when the
+  app is closed). Some makers end apps in the background whatever the person chose.
+- A phone without a network gets no call and learns of it only later.
+- Emergency calls do not depend on it: they go to the phone's own dialer.
+
+So it is a preview: whoever must not miss a call keeps a desk phone, or forwards calls to the mobile number when the
+app does not answer.
+
+This was tried on emulators with Android 9, 14 and 17: a call rang within a second out of forced deep idle, without
+the battery exemption, after a restart and after an update nobody opened the app after. An emulator does not sleep as
+a phone does, so battery use and the makers' own savers are not measured.
 
 ### Message, voicemail and fax wakes
 

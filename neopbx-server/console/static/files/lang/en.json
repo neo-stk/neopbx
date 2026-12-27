@@ -8084,6 +8084,16 @@
       "title": "Your status",
       "until_short": "until {time}"
     },
+    "stay": {
+      "channel": "Connection",
+      "connecting": "Connecting",
+      "offline": "Calls do not ring now",
+      "open_again": "Open NeoPBX to connect again.",
+      "ready": "Ready for calls",
+      "setting": "Stay connected for calls",
+      "setting_text": "This app has no push service, so it stays connected to ring while it is closed. That costs battery.",
+      "systems_away": "Not connected to {names}"
+    },
     "systems": {
       "add": "Add a phone system",
       "detail": "{name}, extension {number}",

@@ -7723,6 +7723,54 @@ abstract class AppLocalizations {
   /// **'until {time}'**
   String statusUntilShort(String time);
 
+  /// Product key mobile.stay.channel
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get stayChannel;
+
+  /// Product key mobile.stay.connecting
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get stayConnecting;
+
+  /// Product key mobile.stay.offline
+  ///
+  /// In en, this message translates to:
+  /// **'Calls do not ring now'**
+  String get stayOffline;
+
+  /// Product key mobile.stay.open_again
+  ///
+  /// In en, this message translates to:
+  /// **'Open NeoPBX to connect again.'**
+  String get stayOpenAgain;
+
+  /// Product key mobile.stay.ready
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for calls'**
+  String get stayReady;
+
+  /// Product key mobile.stay.setting
+  ///
+  /// In en, this message translates to:
+  /// **'Stay connected for calls'**
+  String get staySetting;
+
+  /// Product key mobile.stay.setting_text
+  ///
+  /// In en, this message translates to:
+  /// **'This app has no push service, so it stays connected to ring while it is closed. That costs battery.'**
+  String get staySettingText;
+
+  /// Product key mobile.stay.systems_away
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected to {names}'**
+  String staySystemsAway(String names);
+
   /// Product key stepup.code
   ///
   /// In en, this message translates to:

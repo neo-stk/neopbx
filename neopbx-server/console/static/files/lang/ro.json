@@ -8084,6 +8084,16 @@
       "title": "Starea ta",
       "until_short": "până la {time}"
     },
+    "stay": {
+      "channel": "Conexiune",
+      "connecting": "Se conectează",
+      "offline": "Apelurile nu sună acum",
+      "open_again": "Deschide NeoPBX ca să se conecteze din nou.",
+      "ready": "Gata pentru apeluri",
+      "setting": "Rămâi conectat pentru apeluri",
+      "setting_text": "Aplicația nu are serviciu push, așa că rămâne conectată ca să sune și închisă. Asta consumă bateria.",
+      "systems_away": "Neconectat la {names}"
+    },
     "systems": {
       "add": "Adaugă o centrală telefonică",
       "detail": "{name}, interior {number}",

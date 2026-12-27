@@ -4284,6 +4284,33 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Conexiune';
+
+  @override
+  String get stayConnecting => 'Se conectează';
+
+  @override
+  String get stayOffline => 'Apelurile nu sună acum';
+
+  @override
+  String get stayOpenAgain => 'Deschide NeoPBX ca să se conecteze din nou.';
+
+  @override
+  String get stayReady => 'Gata pentru apeluri';
+
+  @override
+  String get staySetting => 'Rămâi conectat pentru apeluri';
+
+  @override
+  String get staySettingText =>
+      'Aplicația nu are serviciu push, așa că rămâne conectată ca să sune și închisă. Asta consumă bateria.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Neconectat la $names';
+  }
+
+  @override
   String get stepUpCode => 'Codul din aplicația ta';
 
   @override

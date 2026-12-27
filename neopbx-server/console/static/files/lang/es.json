@@ -8084,6 +8084,16 @@
       "title": "Tu estado",
       "until_short": "hasta {time}"
     },
+    "stay": {
+      "channel": "Conexión",
+      "connecting": "Conectando",
+      "offline": "Las llamadas no suenan ahora",
+      "open_again": "Abre NeoPBX para volver a conectar.",
+      "ready": "Listo para llamadas",
+      "setting": "Seguir conectado para las llamadas",
+      "setting_text": "Esta aplicación no tiene servicio push, así que sigue conectada para sonar aunque esté cerrada. Eso gasta batería.",
+      "systems_away": "Sin conexión con {names}"
+    },
     "systems": {
       "add": "Añadir una centralita",
       "detail": "{name}, extensión {number}",

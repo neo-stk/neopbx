@@ -4259,6 +4259,33 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'कनेक्शन';
+
+  @override
+  String get stayConnecting => 'कनेक्ट हो रहा है';
+
+  @override
+  String get stayOffline => 'अभी कॉल नहीं बजतीं';
+
+  @override
+  String get stayOpenAgain => 'फिर से कनेक्ट करने के लिए NeoPBX खोलें।';
+
+  @override
+  String get stayReady => 'कॉल के लिए तैयार';
+
+  @override
+  String get staySetting => 'कॉल के लिए कनेक्ट रहें';
+
+  @override
+  String get staySettingText =>
+      'इस ऐप में पुश सेवा नहीं है, इसलिए बंद रहने पर भी बजने के लिए यह कनेक्ट रहता है। इससे बैटरी खर्च होती है।';
+
+  @override
+  String staySystemsAway(String names) {
+    return '$names से कनेक्ट नहीं';
+  }
+
+  @override
   String get stepUpCode => 'आपके ऐप का कोड';
 
   @override

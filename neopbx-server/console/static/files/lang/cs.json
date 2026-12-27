@@ -8084,6 +8084,16 @@
       "title": "Tvůj stav",
       "until_short": "do {time}"
     },
+    "stay": {
+      "channel": "Připojení",
+      "connecting": "Připojování",
+      "offline": "Hovory teď nezvoní",
+      "open_again": "Otevřete NeoPBX, aby se znovu připojil.",
+      "ready": "Připraveno na hovory",
+      "setting": "Zůstat připojeno kvůli hovorům",
+      "setting_text": "Tato aplikace nemá službu push, a proto zůstává připojená, aby zvonila i zavřená. To stojí baterii.",
+      "systems_away": "Nepřipojeno: {names}"
+    },
     "systems": {
       "add": "Přidat telefonní ústřednu",
       "detail": "{name}, linka {number}",

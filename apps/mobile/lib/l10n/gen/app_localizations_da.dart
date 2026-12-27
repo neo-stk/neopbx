@@ -4264,6 +4264,33 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Forbindelse';
+
+  @override
+  String get stayConnecting => 'Opretter forbindelse';
+
+  @override
+  String get stayOffline => 'Opkald ringer ikke lige nu';
+
+  @override
+  String get stayOpenAgain => 'Åbn NeoPBX for at oprette forbindelse igen.';
+
+  @override
+  String get stayReady => 'Klar til opkald';
+
+  @override
+  String get staySetting => 'Bliv forbundet for opkald';
+
+  @override
+  String get staySettingText =>
+      'Appen har ingen push-tjeneste, så den forbliver forbundet for at ringe, mens den er lukket. Det koster batteri.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Ikke forbundet med $names';
+  }
+
+  @override
   String get stepUpCode => 'Kode fra din app';
 
   @override

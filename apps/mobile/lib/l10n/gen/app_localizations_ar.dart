@@ -4237,6 +4237,33 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'الاتصال';
+
+  @override
+  String get stayConnecting => 'جارٍ الاتصال';
+
+  @override
+  String get stayOffline => 'المكالمات لا ترن الآن';
+
+  @override
+  String get stayOpenAgain => 'افتح NeoPBX ليتصل من جديد.';
+
+  @override
+  String get stayReady => 'جاهز للمكالمات';
+
+  @override
+  String get staySetting => 'البقاء متصلاً للمكالمات';
+
+  @override
+  String get staySettingText =>
+      'لا يحتوي هذا التطبيق على خدمة إشعارات فورية، لذلك يبقى متصلاً ليرن وهو مغلق. هذا يستهلك البطارية.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'غير متصل بـ $names';
+  }
+
+  @override
   String get stepUpCode => 'الرمز من تطبيقك';
 
   @override

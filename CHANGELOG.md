@@ -4,6 +4,9 @@
 - The Android app comes with each release as an APK, a preview for Android 9 and later. It looks for new versions itself,
   over Wi-Fi alone if you like, checks their signature and installs one when you tap **Update**, never during a call. An
   administrator can switch that off in the device management (`app_updates`) (#3231).
+- Without a push service this app stays connected, so that it rings while it is closed: also after a restart of the phone
+  or an update, before you open it. That costs battery, and Android may still put it to sleep. The switch is **Stay
+  connected for calls** under **Calls when the app is closed** (#3231).
 
 ### Fixed
 - The desktop app for Linux stays in the tray when you close its window, so calls still ring. It asks the first time, as on

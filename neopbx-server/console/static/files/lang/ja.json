@@ -8084,6 +8084,16 @@
       "title": "あなたのステータス",
       "until_short": "{time}まで"
     },
+    "stay": {
+      "channel": "接続",
+      "connecting": "接続中",
+      "offline": "今は着信しません",
+      "open_again": "NeoPBX を開くと再接続します。",
+      "ready": "通話を受けられます",
+      "setting": "着信のために接続を保つ",
+      "setting_text": "このアプリにはプッシュサービスがないため、閉じていても着信できるように接続を保ちます。バッテリーを消費します。",
+      "systems_away": "{names} に接続していません"
+    },
     "systems": {
       "add": "電話システムを追加",
       "detail": "{name}、内線 {number}",

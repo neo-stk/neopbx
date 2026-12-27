@@ -4296,6 +4296,33 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Verbindung';
+
+  @override
+  String get stayConnecting => 'Wird verbunden';
+
+  @override
+  String get stayOffline => 'Anrufe klingeln gerade nicht';
+
+  @override
+  String get stayOpenAgain => 'Öffne NeoPBX, damit es sich wieder verbindet.';
+
+  @override
+  String get stayReady => 'Bereit für Anrufe';
+
+  @override
+  String get staySetting => 'Für Anrufe verbunden bleiben';
+
+  @override
+  String get staySettingText =>
+      'Diese App hat keinen Push-Dienst. Damit sie auch geschlossen klingelt, bleibt sie verbunden. Das kostet Akku.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Nicht verbunden mit $names';
+  }
+
+  @override
   String get stepUpCode => 'Code aus deiner App';
 
   @override

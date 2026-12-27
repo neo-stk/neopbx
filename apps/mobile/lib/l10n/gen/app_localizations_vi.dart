@@ -4262,6 +4262,33 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Kết nối';
+
+  @override
+  String get stayConnecting => 'Đang kết nối';
+
+  @override
+  String get stayOffline => 'Cuộc gọi hiện không đổ chuông';
+
+  @override
+  String get stayOpenAgain => 'Mở NeoPBX để kết nối lại.';
+
+  @override
+  String get stayReady => 'Sẵn sàng nhận cuộc gọi';
+
+  @override
+  String get staySetting => 'Giữ kết nối để nhận cuộc gọi';
+
+  @override
+  String get staySettingText =>
+      'Ứng dụng này không có dịch vụ đẩy nên giữ kết nối để đổ chuông cả khi đã đóng. Việc này tốn pin.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Chưa kết nối với $names';
+  }
+
+  @override
   String get stepUpCode => 'Mã từ ứng dụng của bạn';
 
   @override

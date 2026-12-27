@@ -4273,6 +4273,33 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Yhteys';
+
+  @override
+  String get stayConnecting => 'Yhdistetään';
+
+  @override
+  String get stayOffline => 'Puhelut eivät soi nyt';
+
+  @override
+  String get stayOpenAgain => 'Avaa NeoPBX, niin se yhdistää uudelleen.';
+
+  @override
+  String get stayReady => 'Valmis puheluihin';
+
+  @override
+  String get staySetting => 'Pysy yhteydessä puheluita varten';
+
+  @override
+  String get staySettingText =>
+      'Tällä sovelluksella ei ole push-palvelua, joten se pysyy yhteydessä soidakseen suljettunakin. Se kuluttaa akkua.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Ei yhteyttä: $names';
+  }
+
+  @override
   String get stepUpCode => 'Sovelluksesi koodi';
 
   @override

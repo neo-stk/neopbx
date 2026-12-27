@@ -8084,6 +8084,16 @@
       "title": "내 상태",
       "until_short": "{time}까지"
     },
+    "stay": {
+      "channel": "연결",
+      "connecting": "연결 중",
+      "offline": "지금은 전화가 울리지 않음",
+      "open_again": "NeoPBX를 열면 다시 연결됩니다.",
+      "ready": "전화를 받을 수 있음",
+      "setting": "전화를 위해 연결 유지",
+      "setting_text": "이 앱에는 푸시 서비스가 없어서 닫혀 있어도 울리도록 연결을 유지합니다. 배터리를 사용합니다.",
+      "systems_away": "{names}에 연결되지 않음"
+    },
     "systems": {
       "add": "전화 시스템 추가",
       "detail": "{name}, 내선 {number}",
