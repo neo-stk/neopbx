@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -129,4 +130,26 @@ func TestANameThatLeadsHereBetweenAppliesIsNotUsed(t *testing.T) {
 		h.clk.Advance(5 * time.Second)
 		return len(h.svc.LeftOut()) == 0 && h.knows("203.0.113.20")
 	})
+}
+
+// LineAddresses, which the attack protection spares, has every address a
+// line's name led to within the last day, also while its name server is
+// silent.
+func TestLineAddressesAreAllTheNameLedToWithinADay(t *testing.T) {
+	var says atomic.Value
+	s := &Service{o: Options{Lookup: lineAt(&says)}}
+	now := time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)
+	for i, address := range []string{"203.0.113.20", "203.0.113.21", ""} {
+		says.Store(address)
+		s.names.Look(t.Context(), s.o.Lookup, astconf.Look{Names: []string{lineName}, Now: now.Add(time.Duration(i) * 10 * time.Minute)})
+	}
+	got, err := s.LineAddresses(t.Context(), lineName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"203.0.113.20", "203.0.113.21"} {
+		if !slices.Contains(got, netip.MustParseAddr(want)) {
+			t.Errorf("%v, want %s among them", got, want)
+		}
+	}
 }

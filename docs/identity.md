@@ -294,6 +294,9 @@ sign-in: memberships the groups no longer give are removed (`account.roles_synce
 rules a new account gets the default and an existing one keeps what an admin gave it. The owner
 role is never given or taken this way.
 
+When the directory cannot say a person's groups (the group search fails), the sign-in goes on and
+the roles stay as they are. A person without an account cannot sign in until the groups can be read.
+
 A directory group matches a rule by its full DN (when the rule is written as a DN of several
 parts), by its CN, or by the group name a group search found. A provider group matches by its
 name in the groups claim.
@@ -606,7 +609,8 @@ A test of the directory connection (`POST /api/settings/ldap/test`) lays the set
 over the saved ones and connects. When it names another host, port, connection type, certificate
 check or certificate authority than the saved one, it needs the bind password in the request (400
 `directory_password_required`), for a browser session and a token alike: the stored password goes
-only to the server it was saved for (decision P151b).
+only to the server it was saved for (decision P151b). When it finds the person but the search of
+their groups fails, it answers with the directory's words for that.
 
 Changes need a step-up in a browser session. An API token with the permission, as the command line
 uses (`neopbx oidc ...`, `neopbx ldap ...`), changes single sign-on providers and the directory

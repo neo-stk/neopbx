@@ -2,8 +2,11 @@
 # is sent only over HTTPS. Settings named after the {{.ModelName}} Administrator and Provisioning Manual.
 #Model Number = {{.ModelName}}
 
-# Provisioning: this file's own URL, a check at start, on check-sync and every so often
+# Provisioning: this file's own URL, which the phone would ask only after PnP and DHCP, a check at
+# start, on check-sync and every so often
 provisioning.server_address = {{t .FileURL}}
+provisioning.dhcp_option_enable = 0
+provisioning.pnp_enable = 0
 provisioning.bootup_check_enable = 1
 provisioning.remote_check_sync_enable = 1
 {{- if .ResyncMinutes}}

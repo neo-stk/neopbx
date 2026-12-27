@@ -65,11 +65,11 @@ func (w *JSONWriter) Write(p []byte) (n int, err error) {
 	// Strip stdlib timestamp prefix if present (e.g., "2026/02/22 10:30:45.123456 ")
 	msg := stripTimestamp(line)
 
-	// Extract component from [brackets]
-	if idx := strings.Index(msg, "["); idx >= 0 {
-		if end := strings.Index(msg[idx:], "]"); end >= 0 {
-			entry.Component = msg[idx+1 : idx+end]
-			msg = strings.TrimSpace(msg[idx+end+1:])
+	// The component stands in brackets at the start; an IPv6 address there
+	// ("[::1]:5432") is none
+	if rest, ok := strings.CutPrefix(msg, "["); ok {
+		if name, after, ok := strings.Cut(rest, "]"); ok && !strings.Contains(name, ":") {
+			entry.Component, msg = name, strings.TrimSpace(after)
 		}
 	}
 

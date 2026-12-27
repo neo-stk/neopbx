@@ -32,6 +32,19 @@ type recorded struct {
 	noTranscript bool
 }
 
+// protected reports whether a message from number never gets a transcript: an
+// emergency number, a help line, or nobody can tell.
+func (s *Service) protected(ctx context.Context, number string) bool {
+	help, err := calling.CheckHelpLine(ctx, s.o.DB, number)
+	if err == nil && !help {
+		help, err = calling.CheckEmergencyNumber(ctx, s.o.DB, number)
+	}
+	if err != nil {
+		logging.Logf("voicemail", "WARN: a message gets no transcript, since its caller's number could not be checked: %v", err)
+	}
+	return help || err != nil
+}
+
 // save stores a recorded message in the background: it does not need the
 // call, which may have ended (the caller hung up after speaking).
 func (s *Service) save(r recorded) {
@@ -118,7 +131,7 @@ func (s *Service) saveRecorded(ctx context.Context, r recorded) (int64, error) {
 	tr := s.transcriber
 	push := s.push
 	s.mu.Unlock()
-	m.NoTranscript = r.noTranscript || calling.IsHelpLine(ctx, s.o.DB, r.callerNumber) || calling.IsEmergencyNumber(ctx, s.o.DB, r.callerNumber)
+	m.NoTranscript = r.noTranscript || s.protected(ctx, r.callerNumber)
 	transcribe := tr != nil && !m.NoTranscript && tr.Takes(box)
 	if transcribe {
 		m.TranscriptStatus, m.TranscriptAuto = TranscriptPending, true

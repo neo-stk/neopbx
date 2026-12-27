@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"testing/synctest"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
@@ -137,4 +139,22 @@ func TestARefusedCertificateSaysWhy(t *testing.T) {
 	if err := dial("example.com", x509.NewCertPool()); !errors.Is(err, sbc.ErrUntrusted) || !strings.Contains(err.Error(), "unknown authority") {
 		t.Errorf("an unknown authority: %v", err)
 	}
+}
+
+// A phone that takes nothing keeps its provisioning connection for a limited
+// time, also when the server has ended its side.
+func TestAPhoneThatTakesNothingLosesItsConnection(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		phone, lan := net.Pipe()
+		defer phone.Close()
+		tunnel, server := net.Pipe()
+		go func() { _, _ = server.Write([]byte("a file")); server.Close() }()
+		start := time.Now()
+		passBoth(lan, tunnel)
+		if took := time.Since(start); took != provStall {
+			t.Errorf("it ended after %v", took)
+		}
+		lan.Close()
+		tunnel.Close()
+	})
 }

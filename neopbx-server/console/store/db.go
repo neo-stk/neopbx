@@ -294,6 +294,14 @@ type Tx struct {
 	hook    *hookHolder
 }
 
+type committedKey struct{}
+
+// OnCommit is ctx whose transactions (InTx) call fn once each is
+// committed.
+func OnCommit(ctx context.Context, fn func()) context.Context {
+	return context.WithValue(ctx, committedKey{}, fn)
+}
+
 // InTx runs fn in a transaction: committed when fn returns nil, rolled back
 // when it returns an error or panics.
 func (d *DB) InTx(ctx context.Context, fn func(tx *Tx) error) (err error) {
@@ -332,6 +340,8 @@ func (d *DB) InTx(ctx context.Context, fn func(tx *Tx) error) (err error) {
 		}
 		if cErr := sqlTx.Commit(); cErr != nil {
 			err = fmt.Errorf("commit transaction: %w", cErr)
+		} else if committed, ok := ctx.Value(committedKey{}).(func()); ok {
+			committed()
 		}
 	}()
 	return fn(&Tx{tx: sqlTx, dialect: d.dialect, hook: d.hook})

@@ -3,7 +3,8 @@
   Admit and Deny for each and Admit everyone, then everybody in the meeting
   with a menu: mute the microphone, stop the camera or the screen, lower
   the hand, make a co-organiser or a participant again, and remove (last,
-  asks first). Everybody else sees who is there.
+  asks first). Somebody removed whom the room still holds can only be removed
+  again. Everybody else sees who is there.
 -->
 <script lang="ts">
 	import type { Participant, ParticipantAction } from '#lib/api/meetings.ts';
@@ -109,31 +110,33 @@
 				<span class="role">{t(ROLE_KEY[p.role])}</span>
 				{#if session.organises}
 					<MenuButton kebab label={t('meet.actions_for', { name: p.name })}>
-						<MenuItem icon="mic_off" onselect={() => void act(p, 'mute_audio')}>{t('meet.mute')}</MenuItem>
-						{#if p.via === 'browser'}
-							<MenuItem icon="videocam_off" onselect={() => void act(p, 'mute_video')}
-								>{t('meet.stop_camera')}</MenuItem
-							>
-							<MenuItem icon="present_to_all" onselect={() => void act(p, 'stop_screen_share')}
-								>{t('meet.stop_screen')}</MenuItem
-							>
-						{/if}
-						{#if p.hand_raised}
-							<MenuItem icon="pan_tool" onselect={() => void act(p, 'lower_hand')}
-								>{t('meet.lower_hand')}</MenuItem
-							>
-						{/if}
-						{#if p.via === 'browser' && p.role === 'participant'}
-							<MenuItem icon="person" onselect={() => void act(p, 'make_co_organiser')}
-								>{t('meet.make_co_organiser')}</MenuItem
-							>
-						{:else if p.role === 'co_organiser'}
-							<MenuItem icon="person" onselect={() => void act(p, 'make_participant')}
-								>{t('meet.make_participant')}</MenuItem
-							>
+						{#if p.state === 'admitted'}
+							<MenuItem icon="mic_off" onselect={() => void act(p, 'mute_audio')}>{t('meet.mute')}</MenuItem>
+							{#if p.via === 'browser'}
+								<MenuItem icon="videocam_off" onselect={() => void act(p, 'mute_video')}
+									>{t('meet.stop_camera')}</MenuItem
+								>
+								<MenuItem icon="present_to_all" onselect={() => void act(p, 'stop_screen_share')}
+									>{t('meet.stop_screen')}</MenuItem
+								>
+							{/if}
+							{#if p.hand_raised}
+								<MenuItem icon="pan_tool" onselect={() => void act(p, 'lower_hand')}
+									>{t('meet.lower_hand')}</MenuItem
+								>
+							{/if}
+							{#if p.via === 'browser' && p.role === 'participant'}
+								<MenuItem icon="person" onselect={() => void act(p, 'make_co_organiser')}
+									>{t('meet.make_co_organiser')}</MenuItem
+								>
+							{:else if p.role === 'co_organiser'}
+								<MenuItem icon="person" onselect={() => void act(p, 'make_participant')}
+									>{t('meet.make_participant')}</MenuItem
+								>
+							{/if}
 						{/if}
 						{#if p.role !== 'organiser'}
-							<MenuDivider />
+							{#if p.state === 'admitted'}<MenuDivider />{/if}
 							<MenuItem class="act-remove" icon="person_remove" danger onselect={() => void act(p, 'remove')}
 								>{t('meet.remove_menu')}</MenuItem
 							>

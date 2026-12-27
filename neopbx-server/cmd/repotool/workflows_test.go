@@ -13,13 +13,16 @@ type workflowJob struct {
 	name   string
 	writes []string // permissions with the value write
 	cond   string   // the job's if
+	own    bool     // the job sets permissions itself
 }
 
 // readWorkflow reads the triggers and jobs of a workflow file. It knows
 // only the layout the repository's workflows use: two spaces per level, the
-// triggers under a top-level on:, the jobs under jobs:.
+// triggers under a top-level on: or beside it, the jobs under jobs:. A job
+// without permissions of its own has the workflow's.
 func readWorkflow(text string) (triggers []string, jobs []workflowJob) {
 	section := ""
+	var top []string // the workflow's own permissions with the value write
 	inPerms := false
 	for _, line := range strings.Split(text, "\n") {
 		trimmed := strings.TrimSpace(line)
@@ -28,14 +31,22 @@ func readWorkflow(text string) (triggers []string, jobs []workflowJob) {
 		}
 		indent := len(line) - len(strings.TrimLeft(line, " "))
 		if indent == 0 {
-			section = strings.TrimSuffix(trimmed, ":")
+			key, value := workflowKey(trimmed)
+			section = key
+			if key == "on" && value != "" {
+				triggers = append(triggers, strings.FieldsFunc(value, func(r rune) bool { return strings.ContainsRune("[]{}:, '\"", r) })...)
+			}
+			if key == "permissions" {
+				top = append(top, inlineWrites(value)...)
+			}
 			continue
 		}
-		key, value, _ := strings.Cut(trimmed, ":")
-		value = strings.TrimSpace(value)
+		key, value := workflowKey(strings.TrimPrefix(trimmed, "- "))
 		switch {
 		case section == "on" && indent == 2:
 			triggers = append(triggers, key)
+		case section == "permissions" && value == "write":
+			top = append(top, key)
 		case section == "jobs" && indent == 2:
 			jobs = append(jobs, workflowJob{name: key})
 			inPerms = false
@@ -44,15 +55,48 @@ func readWorkflow(text string) (triggers []string, jobs []workflowJob) {
 			if key == "if" {
 				jobs[len(jobs)-1].cond = value
 			}
-			if inPerms && value == "write-all" {
-				jobs[len(jobs)-1].writes = append(jobs[len(jobs)-1].writes, "all")
+			if inPerms {
+				jobs[len(jobs)-1].own = true
+				jobs[len(jobs)-1].writes = inlineWrites(value)
 			}
 		case section == "jobs" && indent == 6 && inPerms && value == "write":
 			jobs[len(jobs)-1].writes = append(jobs[len(jobs)-1].writes, key)
 		}
 	}
+	for i := range jobs {
+		if !jobs[i].own {
+			jobs[i].writes = top
+		}
+	}
 	return triggers, jobs
 }
+
+// workflowKey splits a line into its key and value, without the key's
+// quotes and the comment behind them.
+func workflowKey(line string) (key, value string) {
+	line, _, _ = strings.Cut(line, " #")
+	key, value, _ = strings.Cut(line, ":")
+	return strings.Trim(strings.TrimSpace(key), `"'`), strings.TrimSpace(value)
+}
+
+// inlineWrites reads permissions written on one line: write-all, or a map
+// in braces.
+func inlineWrites(value string) (writes []string) {
+	if value == "write-all" {
+		return []string{"all"}
+	}
+	for _, p := range strings.Split(strings.Trim(value, "{} "), ",") {
+		if k, v := workflowKey(p); v == "write" {
+			writes = append(writes, k)
+		}
+	}
+	return writes
+}
+
+// writesByDesign are the workflows that write on pull requests and run no
+// code of them. cla.yml checks nothing out: its one step is a pinned action
+// that reads the commit authors and answers in the pull request.
+var writesByDesign = map[string]bool{"cla.yml": true}
 
 var onMainOnly = regexp.MustCompile(`github\.ref == 'refs/heads/main'`)
 
@@ -68,6 +112,12 @@ func TestPullRequestsGetNoTokenThatWrites(t *testing.T) {
 		data, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if writesByDesign[filepath.Base(f)] {
+			if strings.Contains(string(data), "actions/checkout") || strings.Contains(string(data), "run:") {
+				t.Errorf("%s runs more than its pinned action", filepath.Base(f))
+			}
+			continue
 		}
 		if problems := workflowWritesOnPullRequests(string(data)); len(problems) > 0 {
 			t.Errorf("%s: %s", filepath.Base(f), strings.Join(problems, "; "))
@@ -127,5 +177,26 @@ jobs:
 	noPR := strings.Replace(bad, "  pull_request:\n", "", 1)
 	if got := workflowWritesOnPullRequests(noPR); len(got) != 0 {
 		t.Errorf("found %q in a workflow pull requests do not start", got)
+	}
+	// A job without permissions of its own has the workflow's
+	own := "    permissions:\n      contents: write\n      packages: write\n      issues: write\n"
+	inherits := strings.Replace(strings.Replace(bad, own, "", 1), "  contents: read\n", "  contents: write\n", 1)
+	if got := workflowWritesOnPullRequests(inherits); len(got) != 1 {
+		t.Errorf("found %q, want the workflow's contents", got)
+	}
+	if got := workflowWritesOnPullRequests(strings.Replace(inherits, "    runs-on:", "    permissions:\n      contents: read\n    runs-on:", 1)); len(got) != 0 {
+		t.Errorf("found %q in a job with reading permissions of its own", got)
+	}
+	// The short forms say the same
+	on := "on:\n  pull_request:\n  push:\n    branches: [main]\n"
+	for _, short := range []string{"on: pull_request\n", "on: [push, pull_request]\n", "on:\n  - push\n  - pull_request\n", "'on': {pull_request: {}}\n"} {
+		if got := workflowWritesOnPullRequests(strings.Replace(inherits, on, short, 1)); len(got) != 1 {
+			t.Errorf("found %q with %q", got, short)
+		}
+	}
+	for _, short := range []string{"permissions: write-all\n", "permissions: {contents: write}\n", "permissions: # all\n  contents: write # push\n"} {
+		if got := workflowWritesOnPullRequests(strings.Replace(inherits, "permissions:\n  contents: write\n", short, 1)); len(got) != 1 {
+			t.Errorf("found %q with %q", got, short)
+		}
 	}
 }

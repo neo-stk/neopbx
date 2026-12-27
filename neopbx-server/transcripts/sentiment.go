@@ -110,6 +110,8 @@ func (s *Service) score(ctx context.Context, j *job) (string, error) {
 	}
 	if _, err := s.allowed(ctx, s.o.Store, row); refuses(err) {
 		return eng.Name, save(SummaryNone, nil, "")
+	} else if err != nil && !errors.Is(err, errCallGoesOn) {
+		return fail(eng.Name, err)
 	}
 	return eng.Name, save(SummaryDone, int(m[1][0]-'0'), "")
 }

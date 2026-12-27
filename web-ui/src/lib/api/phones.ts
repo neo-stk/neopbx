@@ -13,6 +13,7 @@
 import * as v from 'valibot';
 import { api, wrapped } from './client.ts';
 import { Device, DevicePage, DeviceSecret, Extension, ExtensionPage } from './extensions.ts';
+import { allItems } from './pages.ts';
 import { pageOf } from './users.ts';
 
 const Ok = v.object({ success: v.literal(true) });
@@ -75,7 +76,8 @@ const PhoneWarning = v.object({
 		'authority_by_hand',
 		'authority_missing',
 		'authority_one_place',
-		'certificate_name'
+		'certificate_name',
+		'window_closed'
 	]),
 	message: v.string()
 });
@@ -185,6 +187,7 @@ export const FETCH_REASONS = [
 	'first_contact',
 	'not_ready',
 	'identity_changed',
+	'window_closed',
 	'untrusted_proxy',
 	'tls_refused',
 	'authority',
@@ -560,9 +563,11 @@ export function saveSettings(input: SettingsInput): Promise<ProvisioningSettings
 	return api(wrapped(ProvisioningSettings), '/api/provisioning/settings', { method: 'PATCH', body: input });
 }
 
-/** The extensions the person may see, for the device picker (up to 500) */
-export async function listExtensions(signal?: AbortSignal): Promise<Extension[]> {
-	return (await api(wrapped(ExtensionPage), '/api/extensions', { query: { limit: 500 }, signal })).items;
+/** Every extension the person may see, for the device picker */
+export function listExtensions(signal?: AbortSignal): Promise<Extension[]> {
+	return allItems((limit, offset) =>
+		api(wrapped(ExtensionPage), '/api/extensions', { query: { limit, offset }, signal })
+	);
 }
 
 export async function listDevices(extensionId: string, signal?: AbortSignal): Promise<Device[]> {

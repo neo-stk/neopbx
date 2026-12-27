@@ -60,7 +60,8 @@ type Entry struct {
 var secretWords = []string{"password", "secret", "token", "code", "hash", "key", "otp", "cookie", "authorization"}
 
 // Redact replaces the values of details whose name says they hold a
-// secret with "[redacted]", in nested objects too.
+// secret with "[redacted]", in nested objects too. Codecs are audio
+// formats, no codes.
 func Redact(details map[string]any) map[string]any {
 	if details == nil {
 		return nil
@@ -70,7 +71,7 @@ func Redact(details map[string]any) map[string]any {
 		lower := strings.ToLower(k)
 		secret := false
 		for _, w := range secretWords {
-			if strings.Contains(lower, w) {
+			if lower != "codecs" && strings.Contains(lower, w) {
 				secret = true
 				break
 			}
@@ -145,6 +146,12 @@ func WriteForAccount(ctx context.Context, q store.Querier, a Actor, account int6
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	return WriteForDepartments(ctx, q, a, departments, e)
+}
+
+// WriteForDepartments stores an entry once for each of the departments, or
+// one for the whole server when there is none.
+func WriteForDepartments(ctx context.Context, q store.Querier, a Actor, departments []int64, e Entry) error {
 	if len(departments) == 0 {
 		departments = []int64{0}
 	}

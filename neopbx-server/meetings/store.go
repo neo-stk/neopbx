@@ -771,16 +771,26 @@ func GetRecording(ctx context.Context, q store.Querier, id int64) (*Recording, e
 	return r, nil
 }
 
-// runningRecording is the recording of a meeting that has not ended, nil
-// for none.
-func runningRecording(ctx context.Context, q store.Querier, meetingID int64) (*Recording, error) {
-	r, err := scanRecording(q.QueryRow(ctx, `SELECT `+recordingColumns+` FROM meeting_recordings WHERE meeting_id = ? AND state IN ('starting', 'recording')
-		ORDER BY id DESC LIMIT 1`, meetingID))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
+// runningRecordings are the recordings of a meeting that have not ended:
+// one, or more only where an older version began several at once.
+func runningRecordings(ctx context.Context, q store.Querier, meetingID int64) ([]*Recording, error) {
+	return queryRecordings(ctx, q, `meeting_id = ? AND state IN ('starting', 'recording')`, meetingID)
+}
+
+// queryRecordings lists the recordings where matches, the oldest first.
+func queryRecordings(ctx context.Context, q store.Querier, where string, args ...any) ([]*Recording, error) {
+	rows, err := q.Query(ctx, `SELECT `+recordingColumns+` FROM meeting_recordings WHERE `+where+` ORDER BY id`, args...)
 	if err != nil {
-		return nil, fmt.Errorf("read recording: %w", err)
+		return nil, fmt.Errorf("read recordings: %w", err)
 	}
-	return r, nil
+	defer rows.Close()
+	var out []*Recording
+	for rows.Next() {
+		r, err := scanRecording(rows)
+		if err != nil {
+			return nil, fmt.Errorf("read recording: %w", err)
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }

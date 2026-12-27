@@ -397,8 +397,9 @@ department, queue and extension rules with `recording.edit` in their department.
   owner's.
 - A recording the person may not see answers 404.
 
-Every play from the start, every download, every delete and every change of rules and settings
-writes an audit entry: `recording.played`, `recording.downloaded`, `recording.deleted`,
+A player that jumps around in the audio makes one play; from another address, or after an hour, it is
+the next one. Every play, every download, every delete and every change of rules and settings writes
+an audit entry: `recording.played`, `recording.downloaded`, `recording.deleted`,
 `recording.started`, `recording.paused`, `recording.resumed`, `recording.stopped` (through the API),
 `recording_rule.created`, `recording_rule.updated`, `recording_rule.deleted`,
 `recording.settings_updated`, `recording.delete_failed`, `recording.archive_copy_left`, from the jobs

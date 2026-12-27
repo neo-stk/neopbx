@@ -228,6 +228,18 @@ func TestMeetingRecordingsFollowRecordingRights(t *testing.T) {
 					check("other department", readers[1-index], false)
 					check("organiser", organiser, true)
 					check("other organiser", organisers[1-index], false)
+					reader.headers["Range"] = "bytes=1-"
+					reader.do("GET", recording+"/file", nil).want(t, 206, "a range of the file")
+					delete(reader.headers, "Range")
+					downloads := 0
+					for _, e := range owner.do("GET", "/api/audit-log?action=meeting.recording_downloaded", nil).want(t, 200, "audit").items() {
+						if e := e.(map[string]any); e["target_id"] == meeting && e["department_id"] == departments[index] {
+							downloads++
+						}
+					}
+					if downloads != 2 {
+						t.Errorf("%d entries of the downloads by two people, want 2", downloads)
+					}
 					reader.do("DELETE", recording, nil).want(t, 403, "view without delete")
 					token := func(body map[string]any) *client {
 						caller := srv.client("192.0.2.25")

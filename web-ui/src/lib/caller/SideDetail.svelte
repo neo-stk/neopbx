@@ -22,7 +22,9 @@
 </script>
 
 {#if onChat && callerChat.state.selectedId}
-	<CallerChatThread side />
+	{#key callerChat.state.selectedId}
+		<CallerChatThread side />
+	{/key}
 {:else if s?.kind === 'recent'}
 	<RecentDetail row={s.row} side />
 {:else if s?.kind === 'voicemail'}

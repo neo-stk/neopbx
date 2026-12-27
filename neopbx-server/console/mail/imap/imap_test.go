@@ -98,8 +98,10 @@ func TestTheCertificateIsChecked(t *testing.T) {
 }
 
 func TestLinkLocalAddressesAreRefused(t *testing.T) {
-	if _, err := imap.Dial(context.Background(), imap.Options{Host: "169.254.169.254", Port: 993, Security: imap.SecurityTLS}); !errors.Is(err, imap.ErrAddress) {
-		t.Fatalf("metadata address: %v", err)
+	for _, host := range []string{"169.254.169.254", "64:ff9b::a9fe:a9fe", "64:ff9b:1:a9fe:a9:fe00::"} {
+		if _, err := imap.Dial(t.Context(), imap.Options{Host: host, Port: 993, Security: imap.SecurityTLS}); !errors.Is(err, imap.ErrAddress) {
+			t.Errorf("metadata address %s: %v", host, err)
+		}
 	}
 }
 

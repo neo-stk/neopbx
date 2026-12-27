@@ -159,8 +159,9 @@ func (t *inProcess) RoundTrip(req *http.Request) (*http.Response, error) {
 	inner.TLS = t.outer.TLS
 	inner.RequestURI = req.URL.RequestURI()
 	for _, h := range []string{"X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host", "X-Real-Ip", "Accept-Language"} {
-		if v := t.outer.Header.Get(h); v != "" {
-			inner.Header.Set(h, v)
+		// Every line of each header, in order
+		if v := t.outer.Header.Values(h); len(v) > 0 {
+			inner.Header[h] = slices.Clone(v)
 		}
 	}
 	rec := &recorder{header: http.Header{}, status: http.StatusOK}

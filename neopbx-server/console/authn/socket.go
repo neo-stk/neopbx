@@ -18,7 +18,8 @@ type SocketSession struct {
 	AccountID int64
 	SessionID int64
 	App       *appsession.Session
-	ip        string
+	// ip is the address the socket came from, for the allow list.
+	ip string
 	// cookie is the session's token, to look the session up again.
 	cookie string
 }
@@ -85,32 +86,30 @@ func (s *Service) SessionOfSocket(r *http.Request) (ss SocketSession, reason str
 	if sess.MustEnrol && a.SecondFactor == "" {
 		return SocketSession{}, SocketMustEnrol, false
 	}
-	return SocketSession{AccountID: a.ID, SessionID: sess.ID, cookie: cookie}, "", true
+	return SocketSession{AccountID: a.ID, SessionID: sess.ID, ip: ip, cookie: cookie}, "", true
 }
 
 // SocketSessionActive reports whether the session behind a socket still
 // counts: it was not signed out, did not run out, its account is still
-// active, and it did not start to sign in as someone else. An open socket
-// is activity, so the session is touched: a long call does not end the
-// session for being idle. The absolute end of a session still applies.
+// active, the console's allow list still takes its address, and it did not
+// start to sign in as someone else. An open socket is activity, so the
+// session is touched: a long call does not end the session for being idle.
+// The absolute end of a session still applies.
 // A store that does not answer counts as active; the next check decides.
 func (s *Service) SocketSessionActive(ctx context.Context, ss SocketSession) bool {
 	set, err := s.Settings(ctx)
+	if err != nil {
+		return true
+	}
+	if !allowfrom.Allowed(set.AllowFrom, ss.ip) {
+		return false
+	}
 	if ss.App != nil {
-		if err != nil {
-			return true
-		}
-		if !allowfrom.Allowed(set.AllowFrom, ss.ip) {
-			return false
-		}
 		active, err := s.apps.Active(ctx, *ss.App)
 		if err != nil {
 			return true
 		}
 		return active && s.appAccountUsable(ctx, ss.App.AccountID)
-	}
-	if err != nil {
-		return true
 	}
 	sess, state, err := s.sessions.Peek(ctx, ss.cookie, set.Session)
 	if err != nil {

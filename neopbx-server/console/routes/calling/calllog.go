@@ -111,6 +111,7 @@ func filterDetails(f calling.CallFilter) map[string]string {
 	for k, v := range map[string]string{
 		"extension_id": f.ExtensionID, "direction": f.Direction, "outcome": f.Outcome, "trunk_id": f.TrunkID,
 		"number": f.Number, "q": f.Query, "queue_id": f.QueueID, "department_id": f.DepartmentID, "ended_by": f.EndedBy,
+		"tag": f.Tag,
 	} {
 		if v != "" {
 			out[k] = v
@@ -121,6 +122,9 @@ func filterDetails(f calling.CallFilter) map[string]string {
 	}
 	if f.Recorded {
 		out["recorded"] = "true"
+	}
+	if f.OnlyOwn {
+		out["own"] = "true"
 	}
 	if !f.From.IsZero() {
 		out["from"] = exportfile.Time(f.From)

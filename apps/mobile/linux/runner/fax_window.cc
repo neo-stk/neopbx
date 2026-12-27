@@ -36,6 +36,9 @@ void fax_window_register(GtkWindow* window, FlBinaryMessenger* messenger) {
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   fax_channel = fl_method_channel_new(messenger, "org.neopbx.app/fax_process", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(fax_channel, fax_method_cb, window, nullptr);
+}
+
+void fax_window_prepare(GtkWindow* window) {
   g_signal_connect(window, "delete-event", G_CALLBACK(fax_delete_cb), nullptr);
 }
 

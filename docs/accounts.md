@@ -330,7 +330,18 @@ limiter counts attempts per address on top. The `SecondFactor` limiter counts th
 step-ups per address, whatever the method: the code (`POST /api/auth/login/second-factor`) and the
 passkey (`POST /api/auth/passkey` with a `challenge`) of the second step, and the step-up
 (`POST /api/auth/step-up`) with its passkey options (`POST /api/auth/step-up/passkey`). A passkey
-sign-in without a username counts on `Login`.
+sign-in without a username counts on `Login`. The right password of an account with a second factor is
+no successful sign-in yet: the count of failures starts again only once the second factor passed.
+
+**Wrong codes** also count per account over all addresses (`authn/codes.go`), at the sign-in, in the app, at a
+step-up and wherever else a code goes with the password. After 20 within an hour the account's codes from the
+authenticator app are refused for an hour from the last of them: 429 `second_factor_locked`. Passkeys and
+recovery codes still work, open sessions stay, and nobody without the password can bring it about. The person,
+the owners and the system admins get a mail (`second_factor_locked`), and the audit log an
+`auth.sign_in_failed` with that reason. A right code, a recovery code too, starts the count again; a right
+password, a passkey or a password link does not. `neopbx-server reset-password` ends it at once. While an
+authenticator app is being set up, the 20th wrong code ends the setup (409 `totp_not_started`), and the next one
+has a new secret.
 
 TOTP secrets are sealed with AES-GCM under a key made from the server secret
 (`NEOPBX_SECRET` or `DATA_DIR/secret`); recovery codes are stored as salted PBKDF2. A server whose
@@ -648,9 +659,10 @@ address), what (the action, a target, details) and where (the department). Detai
 password, secret, token, code, hash or key are stored as `[redacted]`. `GET /api/audit-log` lists
 entries with filters, `limit`, `offset` and `total`: everything for a system role with audit.view,
 else the entries of the departments audit.view reaches. When an administrator changes an account,
-each department the person belongs to gets an entry. The same holds for the directory entries
-about an account, whether the directory check or the person's sign-in notices the change, for
-local commands such as `neopbx-server reset-password`, and for an administrator signing in as
+each department the person belongs to gets an entry. The same holds for an account a directory or
+provider makes, for the roles their groups give or take (with the departments the person leaves),
+for the directory entries about an account, whether the directory check or the person's sign-in
+notices the change, for local commands such as `neopbx-server reset-password`, and for an administrator signing in as
 someone (`impersonation.started`, `.extended`, `.stopped`), so the person's managers see that too.
 Deletion uses the memberships before removal. Someone whose audit.view reaches only some
 departments reads who did what to their members, when, and the stated reason, but not the address

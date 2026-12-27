@@ -2,6 +2,8 @@ package hotdesk
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"sync"
@@ -408,6 +410,10 @@ func (s *Store) phoneFailure(extensionID, dept string) bool {
 	snap, _ := s.load(ctx)
 	cancel()
 	u := snap.users[extensionID]
+	if !u.lockedUntil.IsZero() && !u.lockedUntil.After(s.now()) {
+		// The lockout is over: the count starts again
+		u.failures, u.lockedUntil = 0, time.Time{}
+	}
 	u.failures++
 	locked := u.failures >= MaxFailures
 	if locked {
@@ -476,9 +482,11 @@ func (s *Store) RunAutoLogout(ctx context.Context) {
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
 	for {
-		if n, err := s.AutoLogout(ctx, s.now()); err != nil {
+		n, err := s.AutoLogout(ctx, s.now())
+		if err != nil && ctx.Err() == nil {
 			logging.Logf("hotdesk", "WARN: the automatic logout: %v", err)
-		} else if n > 0 {
+		}
+		if n > 0 {
 			logging.Logf("hotdesk", "logged %d shared phones out at their logout time", n)
 		}
 		select {
@@ -490,14 +498,19 @@ func (s *Store) RunAutoLogout(ctx context.Context) {
 }
 
 // AutoLogout logs out every shared phone whose logout time has come since
-// its login, and returns how many.
+// its login, and returns how many. A phone whose logout fails holds up no
+// other one; the error names each.
 func (s *Store) AutoLogout(ctx context.Context, now time.Time) (int, error) {
 	list, _, err := ListDevices(ctx, s.db, access.Scope{All: true}, 1_000_000, 0)
 	if err != nil {
 		return 0, err
 	}
 	n := 0
+	var failed []error
 	for _, d := range list {
+		if ctx.Err() != nil {
+			break
+		}
 		if d.ExtensionID == nil || d.LogoutTime == "" || d.LoggedInAt == nil {
 			continue
 		}
@@ -521,7 +534,8 @@ func (s *Store) AutoLogout(ctx context.Context, now time.Time) (int, error) {
 				Details: map[string]any{"extension_id": idText(ext), "via": "automatic", "logout_time": d.LogoutTime}})
 		})
 		if err != nil {
-			return n, err
+			failed = append(failed, fmt.Errorf("shared phone %s: %w", d.DeviceID, err))
+			continue
 		}
 		n++
 		s.Publish(d.DeviceID, "", d.DepartmentID, "automatic")
@@ -529,7 +543,7 @@ func (s *Store) AutoLogout(ctx context.Context, now time.Time) (int, error) {
 	if n > 0 {
 		s.Changed()
 	}
-	return n, nil
+	return n, errors.Join(failed...)
 }
 
 // due reports whether the daily logout time hhmm (in loc) came after the

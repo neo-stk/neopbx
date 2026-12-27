@@ -296,10 +296,14 @@ func (s *SFU) RemoveParticipant(ctx context.Context, room, identity string) erro
 	return err
 }
 
-// MuteTrack mutes a published track.
+// MuteTrack mutes a published track; one that is gone sends nothing.
 func (s *SFU) MuteTrack(ctx context.Context, room, identity, trackSID string) error {
-	return s.twirp(ctx, "RoomService", "MutePublishedTrack", Grant{RoomAdmin: true, Room: room}, false,
+	err := s.twirp(ctx, "RoomService", "MutePublishedTrack", Grant{RoomAdmin: true, Room: room}, false,
 		map[string]any{"room": room, "identity": identity, "track_sid": trackSID, "muted": true}, nil)
+	if errors.Is(err, errSFUNotFound) {
+		return nil
+	}
+	return err
 }
 
 // Permission is what a participant in the room may do now.

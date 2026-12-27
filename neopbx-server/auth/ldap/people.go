@@ -21,9 +21,6 @@ type Listed struct {
 	// filter with any name finds more than people in some directories: in
 	// Active Directory groups and computers have a sAMAccountName too.
 	IsPerson bool
-	// GroupsUnknown: the group search for this person failed, so an empty
-	// list of groups proves nothing.
-	GroupsUnknown bool
 }
 
 // personClasses are object classes of people, and otherClasses those of
@@ -95,7 +92,7 @@ func People(ctx context.Context, c Config, d Dialer, withGroups bool) ([]Listed,
 				if !refused(err) {
 					return nil, ended(ctx, fmt.Errorf("%w: group search: %w", ErrDirectory, err))
 				}
-				l.GroupsUnknown = true
+				l.GroupsErr = err
 			}
 		}
 		out = append(out, l)

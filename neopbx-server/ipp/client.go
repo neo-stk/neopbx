@@ -22,6 +22,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/httplogin"
 )
 
@@ -184,6 +185,9 @@ var metadata = []netip.Addr{netip.MustParseAddr("fd00:ec2::254"), netip.MustPars
 // neverPrinter: link-local addresses, a cloud's metadata service and what is
 // no single machine. A CUPS on the server itself is a printer.
 func neverPrinter(ip netip.Addr) bool {
+	if slices.ContainsFunc(ssrfguard.Embedded(ip), neverPrinter) {
+		return true
+	}
 	ip = ip.Unmap().WithZone("")
 	return !ip.IsValid() || slices.Contains(metadata, ip) || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() ||
 		ip == netip.AddrFrom4([4]byte{255, 255, 255, 255})

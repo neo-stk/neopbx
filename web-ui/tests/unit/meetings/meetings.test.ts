@@ -357,6 +357,16 @@ describe('a meeting session', () => {
 		s.close();
 	});
 
+	test('lists somebody removed as long as the room still holds them', () => {
+		const s = new MeetingSession('abc', deps().d);
+		s.roster = [
+			participant({ id: '1' }),
+			participant({ id: '2', state: 'removed', in_room: true }),
+			participant({ id: '3', state: 'removed', in_room: false })
+		];
+		expect(s.present.map((p) => p.id)).toEqual(['1', '2']);
+	});
+
 	test('says why the room ended: removed by an organiser, or the network', async () => {
 		const f = deps({
 			join: async () => ({
@@ -391,6 +401,77 @@ describe('a meeting session', () => {
 		await s.join('Kai', '', { mic: true, camera: true });
 		expect(s.mayUse('microphone')).toBe(false);
 		expect(f.room.sources).toEqual([]);
+		s.close();
+	});
+
+	const connection = { url: 'u', token: 't', room: 'r', identity: 'i', expires_at: now };
+	const both = { mic: true, camera: true };
+	/** Lets a promise be answered later */
+	function later<T>() {
+		let resolve!: (v: T) => void;
+		const promise = new Promise<T>((done) => (resolve = done));
+		return { promise, resolve };
+	}
+
+	test('leaves again when the page went while the server let the person in', async () => {
+		const answer = later<Joined>();
+		const f = deps({ join: () => answer.promise });
+		const s = new MeetingSession('abc', f.d);
+		await s.load();
+		const joining = s.join('Kai', '', both);
+		s.dispose();
+		answer.resolve({ participant: participant(), key: 'k'.repeat(64), connection });
+		await joining;
+		expect(f.calls).toEqual(['leave']);
+		expect(f.room.connected).toBe('');
+		expect(f.room.sources).toEqual([]);
+	});
+
+	test('stays out when the page went while the room loaded or connected', async () => {
+		for (const wait of ['room', 'connect'] as const) {
+			const step = later<undefined>();
+			const f = deps({ join: async () => ({ participant: participant(), key: 'k'.repeat(64), connection }) });
+			if (wait === 'room') f.d.room = () => step.promise.then(() => f.room);
+			else {
+				const connect = f.room.connect.bind(f.room);
+				f.room.connect = (url, token) => step.promise.then(() => connect(url, token));
+			}
+			const s = new MeetingSession('abc', f.d);
+			await s.load();
+			const joining = s.join('Kai', '', both);
+			await new Promise((r) => setTimeout(r, 0));
+			expect(s.phase).toBe('connecting');
+			s.dispose();
+			step.resolve(undefined);
+			await joining;
+			expect(f.room.connected).toBe('');
+			expect(f.room.sources).toEqual([]);
+			expect(s.phase).not.toBe('live');
+			expect(f.calls).toEqual(['leave']);
+		}
+	});
+
+	test('does not enter after Leave in the lobby', async () => {
+		const answer = later<Me>();
+		const f = deps({ me: () => answer.promise });
+		const s = new MeetingSession('abc', f.d);
+		await s.load();
+		await s.join('Kai', '', both);
+		await f.tick();
+		await s.leave();
+		answer.resolve({ participant: participant(), meeting: state });
+		await f.tick();
+		expect(s.phase).toBe('ended');
+		expect(f.room.connected).toBe('');
+	});
+
+	test('can join on a page the browser brought back', async () => {
+		const f = deps({ join: async () => ({ participant: participant(), key: 'k'.repeat(64), connection }) });
+		const s = new MeetingSession('abc', f.d);
+		await s.load();
+		s.dispose();
+		await s.join('Kai', '', both);
+		expect(f.room.sources).toEqual(['microphone:true', 'camera:true']);
 		s.close();
 	});
 

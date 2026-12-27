@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -49,6 +51,9 @@ type Person struct {
 	// Matches reports whether a group map entry names one of the person's
 	// groups.
 	Matches func(group string) bool
+	// GroupsUnknown: the source could not say which groups the person is
+	// in, so Matches proves nothing and roles stay as they are.
+	GroupsUnknown bool
 }
 
 // Rules are what a source allows.
@@ -150,15 +155,14 @@ func Resolve(ctx context.Context, q store.Querier, m Mapping, matches func(strin
 
 // apply makes the account's memberships and system role the desired ones.
 // The owner role is never given or taken here. It reports whether
-// anything changed.
-func apply(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.Account, d Desired) (bool, error) {
+// anything changed, and the departments the account was or is in.
+func apply(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.Account, d Desired) (changed bool, touched []int64, err error) {
 	if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
-		return false, err
+		return false, nil, err
 	}
-	changed := false
 	rows, err := tx.Query(ctx, `SELECT department_id, role FROM memberships WHERE account_id = ?`, a.ID)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	have := map[int64]string{}
 	for rows.Next() {
@@ -166,18 +170,18 @@ func apply(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.A
 		var role string
 		if err := rows.Scan(&id, &role); err != nil {
 			rows.Close()
-			return false, err
+			return false, nil, err
 		}
 		have[id] = role
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return false, err
+		return false, nil, err
 	}
 	for id := range have {
 		if _, keep := d.Departments[id]; !keep {
 			if err := access.RemoveMembership(ctx, tx, proof, a.ID, id); err != nil {
-				return false, err
+				return false, nil, err
 			}
 			changed = true
 		}
@@ -187,25 +191,28 @@ func apply(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.A
 			continue
 		}
 		if err := access.SetMembership(ctx, tx, proof, a.ID, id, role); err != nil {
-			return false, err
+			return false, nil, err
 		}
 		changed = true
 	}
 	if a.SystemRole != auth.RoleOwner && a.SystemRole != d.SystemRole {
 		if err := lifecycle.LockHeldRoles(ctx, tx, a.ID); err != nil {
-			return false, err
+			return false, nil, err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET system_role = ? WHERE id = ?`, d.SystemRole, a.ID); err != nil {
-			return false, err
+			return false, nil, err
 		}
 		if a.SystemRole == "" && d.SystemRole != "" {
 			if err := lifecycle.FirstSystemRole(ctx, tx, proof, a.ID, time.Now()); err != nil {
-				return false, err
+				return false, nil, err
 			}
 		}
 		changed = true
 	}
-	return changed, nil
+	for id := range d.Departments {
+		have[id] = ""
+	}
+	return changed, slices.Sorted(maps.Keys(have)), nil
 }
 
 // names splits a display name into first and last name at the last space.
@@ -383,7 +390,7 @@ type Outcome struct {
 //     its entry's DN in any spelling; findExternal)
 //     is the person's. Its e-mail address (a provider's only when
 //     verified) and name follow the source; with a group map its roles
-//     follow the groups.
+//     follow the groups, unless those could not be read.
 //  2. Else with LinkByEmail and a verified address: the one local account
 //     with that address as a confirmed one (an admin set it, or the
 //     person confirmed it by mail: authn.Account.EmailConfirmed) becomes
@@ -391,7 +398,8 @@ type Outcome struct {
 //     (lifecycle.EndCredentials) and rules.Linked tells it. An account
 //     with a system role is never linked this way.
 //  3. Else with Create: a new account, unless the name is taken
-//     (authn.ErrCollision).
+//     (authn.ErrCollision) or its roles hang on groups that could not be
+//     read (authn.ErrDirectoryDown).
 //  4. Else authn.ErrNoAccount.
 //
 // A disabled account is authn.ErrDisabled.
@@ -434,6 +442,9 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 			ids = append(ids, id)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return authn.Account{}, out, err
+		}
 		if len(ids) == 1 {
 			if err := authn.ProvedFor(ctx, tx, proof, ids[0]); err != nil {
 				return authn.Account{}, out, err
@@ -550,9 +561,10 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 				}
 			}
 		}
-		if len(rules.Mapping.Rules) > 0 {
+		if len(rules.Mapping.Rules) > 0 && !p.GroupsUnknown {
 			had := a.SystemRole
-			if out.RolesChanged, err = apply(ctx, tx, proof, a, desired); err != nil {
+			var touched []int64
+			if out.RolesChanged, touched, err = apply(ctx, tx, proof, a, desired); err != nil {
 				return authn.Account{}, out, err
 			}
 			if out.RolesChanged && rules.Moved != nil {
@@ -562,7 +574,7 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 			}
 			if out.RolesChanged {
 				// The sync changed the roles, not the account (P151f)
-				if err := auditlog.Write(ctx, tx, syncActor(p, rules, actor), auditlog.Entry{Action: "account.roles_synced", TargetType: "account",
+				if err := auditlog.WriteForDepartments(ctx, tx, syncActor(p, rules, actor), touched, auditlog.Entry{Action: "account.roles_synced", TargetType: "account",
 					TargetID: itoa(a.ID), Details: map[string]any{"identity_source": p.Source, "system_role": desired.SystemRole,
 						"departments": departmentRoles(desired)}}); err != nil {
 					return authn.Account{}, out, err
@@ -582,6 +594,9 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 	}
 	if !rules.Create {
 		return authn.Account{}, out, authn.ErrNoAccount
+	}
+	if len(rules.Mapping.Rules) > 0 && p.GroupsUnknown {
+		return authn.Account{}, out, authn.ErrDirectoryDown
 	}
 	if _, taken, err := authn.FindAccount(ctx, tx, p.Username); err != nil {
 		return authn.Account{}, out, err
@@ -619,7 +634,8 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 	if err != nil {
 		return authn.Account{}, out, err
 	}
-	if _, err := apply(ctx, tx, proof, a, desired); err != nil {
+	_, touched, err := apply(ctx, tx, proof, a, desired)
+	if err != nil {
 		return authn.Account{}, out, err
 	}
 	if desired.SystemRole != "" {
@@ -629,7 +645,7 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 			}
 		}
 		// The sync gave the role, not the account it made (P151f)
-		if err := auditlog.Write(ctx, tx, syncActor(p, rules, actor), auditlog.Entry{Action: "account.roles_synced", TargetType: "account",
+		if err := auditlog.WriteForDepartments(ctx, tx, syncActor(p, rules, actor), touched, auditlog.Entry{Action: "account.roles_synced", TargetType: "account",
 			TargetID: itoa(a.ID), Details: map[string]any{"identity_source": p.Source, "system_role": desired.SystemRole,
 				"departments": departmentRoles(desired)}}); err != nil {
 			return authn.Account{}, out, err
@@ -641,12 +657,8 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 		created = "account.created_at_sign_in"
 		actor.ID, actor.Name = a.ID, a.Username
 	}
-	var dept int64
-	for id := range desired.Departments {
-		dept = id
-	}
-	if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: created, TargetType: "account", TargetID: itoa(a.ID),
-		DepartmentID: dept, Details: map[string]any{"identity_source": p.Source, "provider_id": itoa(p.ProviderID),
+	if err := auditlog.WriteForAccount(ctx, tx, actor, a.ID, auditlog.Entry{Action: created, TargetType: "account", TargetID: itoa(a.ID),
+		Details: map[string]any{"identity_source": p.Source, "provider_id": itoa(p.ProviderID),
 			"system_role": desired.SystemRole, "departments": departmentRoles(desired)}}); err != nil {
 		return authn.Account{}, out, err
 	}

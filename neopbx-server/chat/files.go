@@ -163,7 +163,8 @@ func cleanName(name string) string {
 	}
 	if runes(name) > 120 {
 		ext := filepath.Ext(name)
-		name = string([]rune(strings.TrimSuffix(name, ext))[:100]) + ext
+		stem, end := []rune(strings.TrimSuffix(name, ext)), []rune(ext)
+		name = string(stem[:min(len(stem), 100)]) + string(end[:min(len(end), 20)])
 	}
 	return name
 }

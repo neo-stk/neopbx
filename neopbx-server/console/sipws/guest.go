@@ -76,17 +76,12 @@ func checkFromGuest(msg []byte, user string) error {
 	if len(msg) > 0 && len(bytes.Trim(msg, "\r\n")) == 0 && len(msg) <= 4 {
 		return nil
 	}
-	head, _, _ := bytes.Cut(msg, []byte("\r\n\r\n"))
-	lines := strings.Split(string(head), "\r\n")
-	first := lines[0]
-	if strings.HasPrefix(first, "SIP/2.0 ") {
-		if n := bytes.Count(head, []byte("\r\n")); bytes.Count(head, []byte("\n")) != n || bytes.Count(head, []byte("\r")) != n {
-			return errLineEnd
-		}
-		return nil
+	first, headers, err := oneMessage(msg)
+	if err != nil {
+		return err
 	}
-	if n := bytes.Count(head, []byte("\r\n")); bytes.Count(head, []byte("\n")) != n || bytes.Count(head, []byte("\r")) != n {
-		return errLineEnd
+	if strings.HasPrefix(first, "SIP/2.0 ") {
+		return nil
 	}
 	parts := strings.Split(first, " ")
 	if len(parts) != 3 || parts[2] != "SIP/2.0" {
@@ -98,7 +93,7 @@ func checkFromGuest(msg []byte, user string) error {
 	}
 	var from, to string
 	var haveFrom, haveTo bool
-	for _, line := range lines[1:] {
+	for _, line := range headers {
 		if line == "" {
 			continue
 		}

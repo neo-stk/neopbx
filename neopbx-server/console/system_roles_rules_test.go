@@ -165,6 +165,18 @@ func TestASessionsSystemRoleChangeIsToldToTheOtherOwners(t *testing.T) {
 			t.Errorf("with mail on, %d entries say the owners were not told", n)
 		}
 
+		// The other owners hear of it also when the browser does not wait
+		// for the answer
+		before = len(relay.Mails())
+		owner.hangUp = true
+		owner.do("PUT", "/api/users/"+ben+"/system-role", map[string]any{"role": ""}).want(t, 200, "system admin taken")
+		owner.do("PUT", "/api/users/"+ben+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "system admin given again")
+		owner.hangUp = false
+		s.deliver()
+		if got := notices(before); len(got) != 1 || got["clara@fernhill-it.example"] != 2 {
+			t.Errorf("the notices of two changes whose caller hung up: %v, want two to clara", got)
+		}
+
 		// Mail off: the change is not held back, and the audit log has it
 		owner.do("PUT", "/api/settings/mail", map[string]any{"host": "", "from_address": "pbx@fernhill-it.example"}).want(t, 200, "mail off")
 		changes := auditCount(t, db, "account.system_role_changed")

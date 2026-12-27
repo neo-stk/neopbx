@@ -346,7 +346,7 @@ in the message's sheet. A box's `transcripts` follows the server or overrides it
 | `POST /api/voicemail/purge` | voicemail.edit, only from a browser session with a step-up |
 
 A box or message the account does not reach answers 404. The audio of a message streams with
-ranges; a request from the start writes `voicemail.message_listened`. Every change writes an
+ranges; a listen writes one `voicemail.message_listened`, whatever range it asks for. Every change writes an
 audit entry: `voicemail.box_created`, `_updated`, `_deleted`, `_unlocked`, `_locked`,
 `voicemail.pin_changed`, `voicemail.greeting_uploaded`, `_recorded`, `_deleted`,
 `_recording_requested`, `voicemail.message_received`, `_updated`, `_moved`, `_forwarded`,

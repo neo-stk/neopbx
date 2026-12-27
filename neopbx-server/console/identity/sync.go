@@ -238,7 +238,7 @@ func (s *Service) syncPeople(ctx context.Context, set Directory, people []ldap.L
 			if !set.SyncCreate || l.Disabled || !l.IsPerson {
 				continue
 			}
-			if names[l.Username] > 1 || l.GroupsUnknown {
+			if names[l.Username] > 1 || l.GroupsErr != nil {
 				st.Skipped++
 				continue
 			}
@@ -254,7 +254,7 @@ func (s *Service) syncPeople(ctx context.Context, set Directory, people []ldap.L
 			continue
 		}
 		roles := false
-		if len(mapping.Rules) > 0 && !l.GroupsUnknown {
+		if len(mapping.Rules) > 0 && l.GroupsErr == nil {
 			d, err := Resolve(ctx, s.db, mapping, p.Matches, multi)
 			if err != nil {
 				return all, err
@@ -390,7 +390,7 @@ func (s *Service) syncAccounts(ctx context.Context) (map[int64]*syncAccount, err
 // personOfEntry is a directory entry as the account rules need it.
 func personOfEntry(p ldap.Person) Person {
 	return Person{Source: authn.SourceLDAP, ExternalID: p.DN, EntryID: p.EntryID, Username: p.Username, Email: p.Email,
-		EmailVerified: true, DisplayName: p.DisplayName, Photo: p.Photo,
+		EmailVerified: true, DisplayName: p.DisplayName, Photo: p.Photo, GroupsUnknown: p.GroupsErr != nil,
 		Matches: func(group string) bool { return ldap.GroupMatches(group, p) }}
 }
 

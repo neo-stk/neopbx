@@ -62,6 +62,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/reload"
 	"github.com/neodeskapp/neopbx/neopbx-server/routepoints"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
@@ -550,7 +551,11 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	}
 	// Remote site gateways: the relay toward Asterisk, their phones'
 	// provisioning and the QUIC tunnel (docs/sbc.md).
-	siteSrv := newSites(cfg, db, certManager)
+	siteSecret := secret
+	if failover.IsStandby(saved) {
+		siteSecret = ""
+	}
+	siteSrv := newSites(cfg, db, certManager, siteSecret, saved[sites.KeyPorts], link.CheckDevices)
 	defer siteSrv.close()
 	certManager.SetChanged(func() {
 		if link != nil {
@@ -727,6 +732,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		log.Printf("ERROR: a listener for desk phones stopped: %v", err)
 		code = exitFailed
 	}
+	goodbye := siteSrv.stopping()
 	first.stopNow()
 	shutdown, done := context.WithTimeout(context.Background(), console.ShutdownTimeout)
 	defer done()
@@ -743,6 +749,8 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		log.Printf("WARN: call flow work was still out at the stop")
 	}
 	link.Stop()
+	goodbye()
+	srv.Sockets().CloseLate(time.Second)
 	cancel()
 	log.Printf("Stopped")
 	return code

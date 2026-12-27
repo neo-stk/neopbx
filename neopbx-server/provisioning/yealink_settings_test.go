@@ -107,6 +107,7 @@ var yealinkGuide = map[string]yealinkGuideModel{
 // tables of V83.10 and V86.60, "Supported Devices" all). N is a number.
 var ylCommon = []string{
 	"static.auto_provision.server.url", "static.auto_provision.power_on", "static.auto_provision.user_agent_mac.enable",
+	"static.auto_provision.pnp_enable", "static.auto_provision.dhcp_option.enable",
 	"static.auto_provision.repeat.enable", "static.auto_provision.repeat.minutes", "static.auto_provision.reboot_force.enable",
 	"sip.notify_reboot_enable", "static.security.default_ssl_method", "static.security.trust_certificates",
 	"static.security.cn_validation", "static.security.user_password",

@@ -7,8 +7,8 @@
 // of the departments it reaches, recording.delete lets them be deleted.
 // Rules need recording.edit; the server's own rules (the whole server, a
 // trunk) only from a system role. Settings need server.config. Every
-// change, every play from the start and every download writes an audit
-// entry. A record the permission does not reach answers 404.
+// change, every play and every download writes an audit entry. A record the
+// permission does not reach answers 404.
 package recordings
 
 import (
@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
@@ -41,6 +40,8 @@ type handlers struct {
 	a   *authn.Service
 	svc *recording.Service
 	now func() time.Time
+	// played is who has an entry of a play
+	played routeutil.Listens
 }
 
 // Register adds the group's routes and its jobs.
@@ -604,10 +605,10 @@ func (h *handlers) serve(w http.ResponseWriter, r *http.Request, attachment bool
 		return
 	}
 	defer rs.Close()
-	// A play from the start and every download count; the many range
-	// requests of a player jumping around do not.
-	rng := r.Header.Get("Range")
-	if r.Method == http.MethodGet && (attachment || rng == "" || strings.HasPrefix(rng, "bytes=0-")) {
+	// Every play and every download count; the many range requests of a
+	// player jumping around are one play.
+	now := h.now()
+	if r.Method == http.MethodGet && attachment || !attachment && h.played.Due(r, row.ID, now) {
 		action := "recording.played"
 		if attachment {
 			action = "recording.downloaded"
@@ -624,6 +625,9 @@ func (h *handlers) serve(w http.ResponseWriter, r *http.Request, attachment bool
 		if aerr != nil {
 			routeutil.Internal(w, r, "audit", aerr)
 			return
+		}
+		if !attachment {
+			h.played.Written(r, row.ID, now)
 		}
 	}
 	w.Header().Set("Content-Type", "audio/wav")

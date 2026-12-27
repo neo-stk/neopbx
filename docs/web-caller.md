@@ -79,7 +79,7 @@ What the socket holds a browser to:
 | Messages from the browser | 20 per second on average, 60 at once | close 1008 |
 | What the browser sends | a CRLF keep-alive, a SIP response, or a request of a method a web caller uses (REGISTER, INVITE, ACK, BYE, CANCEL, OPTIONS, INFO, UPDATE, REFER, NOTIFY, SUBSCRIBE, MESSAGE, PRACK); its header lines end in CRLF and carry From and To once; a request outside a dialog names the device's own user in From, and credentials name the device's user | close 1008 |
 | Sockets per device | one; a newer one closes the older (each browser has a device of its own, so this is the same browser after a reload) | close 4000 |
-| The session | checked again every 5 seconds; a sign-out, a disabled account or the start of signing in as someone else closes the socket | close 4401 |
+| The session | checked again every 5 seconds; a sign-out, a disabled account, an address the console's allow list no longer takes or the start of signing in as someone else closes the socket | close 4401 |
 | The device | checked again every 5 seconds and at once when the device changes; disabled or switched off `ws` closes with 4403, removed closes with 4404 | close 4403, 4404 |
 | Asterisk | its side closing or failing closes the browser's | close 1013 |
 

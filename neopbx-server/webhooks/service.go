@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -685,7 +686,7 @@ func (s *Service) send(ctx context.Context, w Webhook, deliveryID int64, ev Even
 		if len(a.respHeader) >= 30 {
 			break
 		}
-		a.respHeader[k] = clip(strings.Join(v, ", "), 300)
+		a.respHeader[k] = cleantext.Cut(strings.Join(v, ", "), 300)
 	}
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
@@ -758,7 +759,7 @@ func (s *Service) record(ctx context.Context, id int64, attempts int, a attemptR
 	if _, err := s.o.DB.Exec(ctx, `UPDATE webhook_deliveries SET status = ?, attempts = ?, next_attempt_at = ?, locked_until = NULL,
 		request_headers = ?, request_body = ?, response_status = ?, response_headers = ?, response_body = ?, error = ?, duration_ms = ?,
 		sentiment_department_id = ?, updated_at = ? WHERE id = ?`, status, attempts, store.TimeValue(next), jsonText(a.reqHeaders), a.body, a.status,
-		jsonText(a.respHeader), clip(a.respBody, ExcerptBytes), clip(a.err, 500), a.duration.Milliseconds(), a.scoreDept, store.TimeValue(now), id); err != nil {
+		jsonText(a.respHeader), cleantext.Cut(a.respBody, ExcerptBytes), cleantext.Cut(a.err, 500), a.duration.Milliseconds(), a.scoreDept, store.TimeValue(now), id); err != nil {
 		logging.Logf("webhooks", "ERROR: record delivery %d: %v", id, err)
 	}
 }
@@ -901,17 +902,6 @@ func (s *Service) Prune(ctx context.Context) {
 		AND NOT EXISTS (SELECT 1 FROM webhook_deliveries d WHERE d.event_id = webhook_events.id)`, cut); err != nil && ctx.Err() == nil {
 		logging.Logf("webhooks", "ERROR: prune events: %v", err)
 	}
-}
-
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	cut := n
-	for cut > 0 && s[cut]&0xC0 == 0x80 {
-		cut--
-	}
-	return s[:cut]
 }
 
 func boolInt(b bool) int {

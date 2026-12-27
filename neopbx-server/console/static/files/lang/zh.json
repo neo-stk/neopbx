@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "每个时段都有星期几，并以 HH:MM 表示早于结束的开始时间，同一天的时段不能重叠。",
     "scopes_invalid": "作用域是以空格分隔的词。",
     "second_factor_enrolment_required": "继续之前请开启第二重验证。",
+    "second_factor_locked": "此账户的错误验证码次数过多。请使用通行密钥或恢复码，或在一小时后重试。",
     "second_factor_rate_limited": "验证码次数过多。请等 5 分钟后再试。",
     "second_factor_required": "此服务器要求使用第二重验证。",
     "security_action_invalid": "操作为 allow 或 block。",
@@ -9259,6 +9260,7 @@
     "reason_unknown_phone": "没有话机使用这个 URL 或 MAC 地址。",
     "reason_untrusted_proxy": "请求经过不受信任的代理，因此其地址不能说明任何问题。",
     "reason_user_agent_mismatch": "请求不是来自该厂商的这个型号。",
+    "reason_window_closed": "话机在窗口关闭时请求了自己的 URL。打开窗口以放行。",
     "reason_wrong_token": "URL 已过期或有误。",
     "reboot": "重启",
     "reboot_confirm": "话机 {mac} 将立即重启，并中断正在进行的通话。",
@@ -9288,6 +9290,7 @@
     "rotate_confirm": "旧 URL 会立即失效。话机会继续使用它，直到获得新 URL。",
     "rotate_done": "话机已有新 URL。",
     "rotate_menu": "生成新 URL…",
+    "rotate_next": "在话机上输入新 URL，或打开它的窗口：通过 DHCP 或 SIP PnP 设置的话机会在下次启动时找到它，多数话机需要先恢复出厂设置。",
     "rotate_title": "生成新 URL？",
     "rps_configured": "已设置账户。",
     "rps_key_id": "访问密钥 ID",
@@ -10247,6 +10250,7 @@
     "allowed_countries_help": "国际电话只能拨往这些国家。你自己的国家始终允许。",
     "block_help": "0 表示一直阻止，直到有人删除该条目。",
     "block_time": "阻止时长（分钟）",
+    "blocked_phone_hint": "过去一天内未从被阻止的地址注册的电话无法从那里拨打电话，紧急号码也不行。移除该条目即可放行。",
     "calls_at_once_one": "同时 {count} 通",
     "calls_at_once_other": "同时 {count} 通",
     "calls_no_limit": "通话数不限",
@@ -10357,7 +10361,8 @@
       "feed_failed": "订阅源失败",
       "feed_fetched": "订阅源已获取",
       "limited": "已限制",
-      "spared": "已放过"
+      "spared": "已放过",
+      "unproven": "发送来源未证实"
     },
     "length_no_limit": "时长不限",
     "limits_title": "外线通话限制",
@@ -10865,6 +10870,11 @@
         "lead_passkey_unnamed": "一个通行密钥已添加到 {username}。",
         "lead_totp": "现在由身份验证器应用确认 {username} 的登录。",
         "subject": "你的账户已添加第二因素"
+      },
+      "second_factor_locked": {
+        "lead": "有人输入了 {username} 的正确密码，之后又输入了过多错误的验证码。",
+        "subject": "{username} 的错误验证码次数过多",
+        "until": "在 {time} 之前，此账户无法使用身份验证器应用的验证码。通行密钥和恢复码仍可使用。"
       },
       "second_factor_removed": {
         "lead_admin": "管理员已移除 {username} 的身份验证器应用和通行密钥。",

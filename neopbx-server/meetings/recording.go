@@ -111,16 +111,22 @@ func (s *Service) StartRecording(ctx context.Context, m *Meeting, actor auditlog
 	if err != nil {
 		return nil, err
 	}
-	running, err := runningRecording(ctx, s.db, m.id)
-	if err != nil {
-		return nil, err
-	}
-	if running != nil {
-		return nil, ErrRecordingRunning
-	}
 	now := s.now()
 	r := &Recording{State: RecordingStarting, StartedBy: startedBy, meetingID: m.id, department: m.department}
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		// Under the meeting's lock (SQLite has one writer), so of two starts at
+		// once the second sees the first
+		var locked int64
+		if err := tx.QueryRow(ctx, `SELECT id FROM meetings WHERE id = ?`+tx.Pick("", " FOR UPDATE"), m.id).Scan(&locked); err != nil {
+			return fmt.Errorf("lock the meeting: %w", err)
+		}
+		running, err := runningRecordings(ctx, tx, m.id)
+		if err != nil {
+			return err
+		}
+		if len(running) > 0 {
+			return ErrRecordingRunning
+		}
 		id, err := tx.Insert(ctx, `INSERT INTO meeting_recordings (meeting_id, department_id, session, state, started_by, started_at) VALUES (?, ?, ?, ?, ?, ?)`,
 			m.id, m.department, m.session, RecordingStarting, startedBy, store.TimeValue(now))
 		if err != nil {
@@ -146,6 +152,9 @@ func (s *Service) StartRecording(ctx context.Context, m *Meeting, actor auditlog
 		}
 	}
 	s.openFolder(r.id, filepath.Dir(path))
+	// The row has to name what the egress began, also when the one who asked is
+	// gone by then
+	ctx = context.WithoutCancel(ctx)
 	egress, err := s.sfu.StartRecording(ctx, RoomName(m.id, m.session), path, false)
 	if err != nil {
 		s.log.Warn("the egress did not start a recording", "meeting", m.ID, "err", err)
@@ -153,7 +162,16 @@ func (s *Service) StartRecording(ctx context.Context, m *Meeting, actor auditlog
 		s.closeFolder(r.id)
 		return nil, ErrSFUUnavailable
 	}
-	if _, err := s.db.Exec(ctx, `UPDATE meeting_recordings SET egress_id = ? WHERE id = ?`, egress, r.id); err != nil {
+	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		return tx.QueryRow(ctx, `UPDATE meeting_recordings SET egress_id = ? WHERE id = ? RETURNING ended_at`, egress, r.id).Scan(&r.EndedAt)
+	})
+	if err != nil || !r.EndedAt.IsZero() {
+		// Stopped before the row had the id, or no Stop can find it
+		if err := s.sfu.StopRecording(ctx, egress); err != nil {
+			s.log.Warn("the egress did not take the stop of a recording", "recording", r.ID, "err", err)
+		}
+	}
+	if err != nil {
 		return nil, err
 	}
 	r.egressID = egress
@@ -161,50 +179,70 @@ func (s *Service) StartRecording(ctx context.Context, m *Meeting, actor auditlog
 	return r, nil
 }
 
-// StopRecording stops the running recording of a meeting.
+// StopRecording stops what records a meeting.
 func (s *Service) StopRecording(ctx context.Context, m *Meeting, actor auditlog.Actor) error {
-	r, err := runningRecording(ctx, s.db, m.id)
-	if err != nil {
-		return err
+	stopped, err := s.stopRunning(ctx, m)
+	if len(stopped) > 0 {
+		if err := s.db.InTx(ctx, func(tx *store.Tx) error {
+			for _, r := range stopped {
+				if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "meeting.recording_stopped", TargetType: "meeting", TargetID: m.ID,
+					DepartmentID: m.department, Details: map[string]any{"recording_id": r.ID}}); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		s.notify(ctx, m, Update{Kind: UpdateRecording})
 	}
-	if r == nil {
+	if errors.Is(err, errNotStopped) {
+		return ErrSFUUnavailable
+	}
+	if err == nil && len(stopped) == 0 {
 		return ErrRecordingNotRunning
 	}
-	// ended_at marks the stop until the egress says the file is done; a
-	// recording that never gets there fails after recordingStopTimeout.
-	if _, err := s.db.Exec(ctx, `UPDATE meeting_recordings SET ended_at = ? WHERE id = ? AND ended_at IS NULL`,
-		store.TimeValue(s.now()), r.id); err != nil {
-		return err
-	}
-	if s.sfu != nil && r.egressID != "" {
-		if err := s.sfu.StopRecording(ctx, r.egressID); err != nil {
-			return ErrSFUUnavailable
-		}
-	}
-	err = s.db.InTx(ctx, func(tx *store.Tx) error {
-		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "meeting.recording_stopped", TargetType: "meeting", TargetID: m.ID,
-			DepartmentID: m.department, Details: map[string]any{"recording_id": r.ID}})
-	})
-	if err != nil {
-		return err
-	}
-	s.notify(ctx, m, Update{Kind: UpdateRecording})
-	return nil
+	return err
 }
 
 func (s *Service) stopRunningRecording(ctx context.Context, m *Meeting) error {
-	r, err := runningRecording(ctx, s.db, m.id)
-	if err != nil || r == nil {
-		return err
+	_, err := s.stopRunning(ctx, m)
+	return err
+}
+
+// errNotStopped is a recording the egress was not told to stop.
+var errNotStopped = errors.New("the egress did not take the stop")
+
+// stopRunning stops every recording of a meeting that runs and returns those
+// the egress was told about. One it could not be told about does not keep the
+// others running.
+func (s *Service) stopRunning(ctx context.Context, m *Meeting) (stopped []*Recording, err error) {
+	running, err := runningRecordings(ctx, s.db, m.id)
+	if err != nil {
+		return nil, err
 	}
-	if _, err := s.db.Exec(ctx, `UPDATE meeting_recordings SET ended_at = ? WHERE id = ? AND ended_at IS NULL`,
-		store.TimeValue(s.now()), r.id); err != nil {
-		return err
+	var failed error
+	for _, r := range running {
+		// ended_at marks the stop until the egress says the file is done; a
+		// recording that never gets there fails after recordingStopTimeout.
+		// The id is read with the mark: one the egress has not answered for yet
+		// is stopped by StartRecording, which sees the mark.
+		if err := s.db.InTx(ctx, func(tx *store.Tx) error {
+			return tx.QueryRow(ctx, `UPDATE meeting_recordings SET ended_at = COALESCE(ended_at, ?) WHERE id = ? RETURNING egress_id`,
+				store.TimeValue(s.now()), r.id).Scan(&r.egressID)
+		}); err != nil {
+			failed = errors.Join(failed, err)
+			continue
+		}
+		if s.sfu != nil && r.egressID != "" {
+			if err := s.sfu.StopRecording(ctx, r.egressID); err != nil {
+				failed = errors.Join(failed, fmt.Errorf("%w: %w", errNotStopped, err))
+				continue
+			}
+		}
+		stopped = append(stopped, r)
 	}
-	if s.sfu == nil || r.egressID == "" {
-		return nil
-	}
-	return s.sfu.StopRecording(ctx, r.egressID)
+	return stopped, failed
 }
 
 // egressEvent follows a recording through the egress's events.

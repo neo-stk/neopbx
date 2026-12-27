@@ -14,6 +14,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -135,6 +136,10 @@ type client struct {
 	// deadline ends each request's context after this long, so a request
 	// that waits on a lock fails instead of holding the test (0: none)
 	deadline time.Duration
+	// hangUp ends each request's context with the first statement after
+	// the audit entry of its change, as a caller does that closes the
+	// connection without waiting for the answer
+	hangUp bool
 }
 
 func (s *server) client(ip string) *client {
@@ -213,6 +218,20 @@ func (c *client) send(method, path string, body any, csrfToken string) answer {
 		r.Header.Set(k, v)
 	}
 	rec := httptest.NewRecorder()
+	if c.hangUp {
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		r = r.WithContext(ctx)
+		var written atomic.Bool
+		defer c.s.db.SetQueryHook(func(_ context.Context, query string) {
+			if written.Load() {
+				cancel()
+			}
+			if strings.HasPrefix(query, "INSERT INTO audit_log") {
+				written.Store(true)
+			}
+		})()
+	}
 	c.s.srv.ServeHTTP(rec, r)
 	res := rec.Result()
 	for _, ck := range res.Cookies() {

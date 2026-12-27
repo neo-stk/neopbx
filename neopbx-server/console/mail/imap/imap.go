@@ -22,11 +22,14 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 )
 
 // The connection's security.
@@ -99,8 +102,9 @@ func (c *Client) spend(n int) error {
 
 // refused reports addresses no mail server can have.
 func refused(ip netip.Addr) bool {
-	ip = ip.Unmap().WithZone("")
-	return ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()
+	return slices.ContainsFunc(append(ssrfguard.Embedded(ip), ip.Unmap().WithZone("")), func(ip netip.Addr) bool {
+		return ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()
+	})
 }
 
 func dial(ctx context.Context, o Options) (net.Conn, error) {

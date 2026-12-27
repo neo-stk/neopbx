@@ -78,6 +78,19 @@ func TestBindSearchSignsInWithLowerCaseNameAndGroupsFromTheGroupSearch(t *testin
 	}
 }
 
+func TestAPersonInHundredsOfGroupsHasThemAll(t *testing.T) {
+	s := directory(t)
+	for i := range 300 {
+		cn := "team-" + strconv.Itoa(i)
+		s.Put(fakeldap.Entry{DN: "cn=" + cn + ",ou=groups,dc=fernhill,dc=test", Attrs: map[string][]string{
+			"cn": {cn}, "member": {"uid=mira,ou=people,dc=fernhill,dc=test"}}})
+	}
+	p, err := Authenticate(context.Background(), config(s), local, "mira", "mira-pass")
+	if err != nil || p.GroupsErr != nil || len(p.GroupNames) != 301 {
+		t.Errorf("%d groups, %v, %v", len(p.GroupNames), p.GroupsErr, err)
+	}
+}
+
 func TestMemberOfIsUsedWhenTheEntryHasIt(t *testing.T) {
 	s := directory(t)
 	p, err := Authenticate(context.Background(), config(s), local, "ben", "ben-pass")

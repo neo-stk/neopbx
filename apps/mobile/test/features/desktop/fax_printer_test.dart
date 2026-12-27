@@ -437,6 +437,28 @@ void main() {
     expect(find.text('Page 2 of 2'), findsOneWidget);
   }, variant: linux);
 
+  testWidgets('a printer that keeps failing brings the window up once, not at every check (#3214)', (tester) async {
+    var starts = 0;
+    final container = await _desktop(
+      tester,
+      _Printer(),
+      FakeFaxRepository(),
+      start: ({required wanted}) async {
+        starts++;
+        throw const FileSystemException('no program');
+      },
+    );
+    final window = container.read(desktopWindowProvider) as FixedDesktopWindow;
+    await _settle(tester);
+    expect(window.events, ['show']);
+    await window.hide();
+    final before = starts;
+    container.read(faxPrinterProvider.notifier).refresh();
+    await _settle(tester);
+    expect(starts, greaterThan(before), reason: 'the check tried again');
+    expect(window.events, ['show', 'hide']);
+  }, variant: linux);
+
   testWidgets('the periodic access check keeps the fax window open and later prints shown while the system is away', (
     tester,
   ) async {

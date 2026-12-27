@@ -118,6 +118,9 @@ type Person struct {
 	// name attribute of the groups a group search found.
 	Groups     []string
 	GroupNames []string
+	// GroupsErr is why the groups could not be read, nil when they are
+	// known: an empty list of groups proves nothing then.
+	GroupsErr error
 	// Photo is the entry's thumbnailPhoto, else its jpegPhoto; nil when
 	// it has neither.
 	Photo []byte
@@ -134,6 +137,9 @@ var (
 	// ErrDirectory: the directory could not be reached or refused the
 	// service account.
 	ErrDirectory = errors.New("ldap: the directory did not answer as expected")
+	// ErrGroups is an ErrDirectory of Test: the person was found, and the
+	// search of their groups failed.
+	ErrGroups = errors.New("group search")
 )
 
 // Dialer opens the TCP connection; console/identity passes ssrfguard's.
@@ -252,7 +258,20 @@ func directBind(conn *ldapv3.Conn, c Config, username, password string) (Person,
 		fill(&p, sr.Entries[0], c, username)
 	}
 	groups(conn, c, &p, false)
+	if err != nil && !unreadable(err) && len(p.Groups) == 0 && p.GroupsErr == nil {
+		// The entry's memberOf is not known either
+		p.GroupsErr = err
+	}
 	return p, nil
+}
+
+// unreadable reports whether a directory's answer to the search of the
+// person's own entry says that this name has none a person can read. It is
+// the same at every sign-in: a template that is no DN (name@example.org),
+// or a directory that shows people no entries.
+func unreadable(err error) bool {
+	return ldapv3.IsErrorAnyOf(err, ldapv3.LDAPResultNoSuchObject, ldapv3.LDAPResultInvalidDNSyntax,
+		ldapv3.LDAPResultInsufficientAccessRights)
 }
 
 func bindSearch(conn *ldapv3.Conn, c Config, username, password string) (Person, error) {
@@ -332,19 +351,24 @@ func accountName(value, typed string) string {
 
 // groups runs the group search when the entry had no memberOf and a group
 // filter is set. It runs as the service account where there is one,
-// because many directories don't let people read group entries.
+// because many directories don't let people read group entries. A search
+// that fails is the person's GroupsErr: the sign-in goes on without groups.
 func groups(conn *ldapv3.Conn, c Config, p *Person, rebind bool) {
 	if len(p.Groups) > 0 || c.GroupFilter == "" {
 		return
 	}
 	if rebind && c.BindDN != "" {
 		if err := conn.Bind(c.BindDN, c.BindPassword); err != nil {
+			p.GroupsErr = err
 			return
 		}
 	}
-	// A sign-in goes on without the groups of a search that failed
-	_ = searchGroups(conn, c, p)
+	p.GroupsErr = searchGroups(conn, c, p)
 }
+
+// maxGroups is how many groups of one person the group search takes. A
+// person in more of them has groups that cannot be read.
+const maxGroups = 1000
 
 // searchGroups adds the groups the group filter finds for a person whose
 // entry has no memberOf.
@@ -358,7 +382,7 @@ func searchGroups(conn *ldapv3.Conn, c Config, p *Person) error {
 	}
 	filter := strings.ReplaceAll(c.GroupFilter, "{dn}", ldapv3.EscapeFilter(p.DN))
 	filter = strings.ReplaceAll(filter, "{username}", ldapv3.EscapeFilter(p.Username))
-	sr, err := conn.Search(ldapv3.NewSearchRequest(base, ldapv3.ScopeWholeSubtree, ldapv3.NeverDerefAliases, 200, 10, false,
+	sr, err := conn.Search(ldapv3.NewSearchRequest(base, ldapv3.ScopeWholeSubtree, ldapv3.NeverDerefAliases, maxGroups, 10, false,
 		filter, []string{c.AttrGroupName}, nil))
 	if err != nil {
 		return err
@@ -409,6 +433,9 @@ func Test(ctx context.Context, c Config, d Dialer, username string) (TestResult,
 	p := Person{DN: entry.DN}
 	fill(&p, entry, c, username)
 	groups(conn, c, &p, false)
+	if p.GroupsErr != nil {
+		return TestResult{}, fmt.Errorf("%w: %w: %w", ErrDirectory, ErrGroups, p.GroupsErr)
+	}
 	return TestResult{Found: true, Person: p}, nil
 }
 

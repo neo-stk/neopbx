@@ -124,13 +124,13 @@
 				case 'retention_days':
 				case 'message_retention_days':
 				case 'archive_after_days':
-					out[f] = days(v[f]) ?? 0;
+					out[f] = days(v[f]) ?? undefined;
 					break;
 				case 'quota_mb':
-					out.quota_bytes = fromMegabytes(v.quota_mb) ?? 0;
+					out.quota_bytes = fromMegabytes(v.quota_mb) ?? undefined;
 					break;
 				case 'min_free_mb':
-					out.min_free_bytes = fromMegabytes(v.min_free_mb) ?? 0;
+					out.min_free_bytes = fromMegabytes(v.min_free_mb) ?? undefined;
 					break;
 				case 'archive_mode':
 					out.archive_mode = v.archive_mode === 'move' ? 'move' : 'copy';
@@ -147,6 +147,7 @@
 
 	async function save() {
 		await saveAndConfirm(draft, async (changes) => {
+			if (changes.some((c) => errorOf(c.field))) throw new Error(t('certs.fix_fields'));
 			const body = change(
 				draft.values,
 				changes.map((c) => c.field)
@@ -167,6 +168,23 @@
 			return t('settings.recordings.code_same');
 		return '';
 	};
+
+	/** What the page says at a field; the two codes are checked against each other */
+	function errorOf(field: string): string {
+		switch (field) {
+			case 'retention_days':
+			case 'message_retention_days':
+			case 'archive_after_days':
+				return daysError(field);
+			case 'quota_mb':
+			case 'min_free_mb':
+				return mbError(field);
+			case 'toggle_code':
+			case 'pause_code':
+				return codeError('toggle_code') || codeError('pause_code');
+		}
+		return '';
+	}
 
 	const targetOptions = $derived([
 		{ value: '', label: t('settings.recordings.archive_none') },

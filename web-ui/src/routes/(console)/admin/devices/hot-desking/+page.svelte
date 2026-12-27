@@ -22,6 +22,7 @@
 		type ExtensionChoice,
 		type HotDeskDevice
 	} from '#lib/api/hotdesk.ts';
+	import { allItems } from '#lib/api/pages.ts';
 	import { loggedInText, shareable } from '#lib/callfeatures/hotdesk.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
@@ -63,9 +64,9 @@
 	async function load() {
 		const gen = ++generation;
 		try {
-			const page = await listDesks({ limit: 500 });
+			const list = await allItems((limit, offset) => listDesks({ limit, offset }));
 			if (gen !== generation) return;
-			rows = page.items;
+			rows = list;
 			loadError = null;
 		} catch (err) {
 			if (gen !== generation) return;

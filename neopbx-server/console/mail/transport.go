@@ -12,9 +12,12 @@ import (
 	"net/smtp"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync/atomic"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 )
 
 // Transport delivers one built message.
@@ -57,8 +60,9 @@ func refusedRelay(address string) bool {
 	if err != nil {
 		return false
 	}
-	ip = ip.Unmap().WithZone("")
-	return ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()
+	return slices.ContainsFunc(append(ssrfguard.Embedded(ip), ip.Unmap().WithZone("")), func(ip netip.Addr) bool {
+		return ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()
+	})
 }
 
 func (t *SMTP) dial(ctx context.Context, address string) (net.Conn, error) {

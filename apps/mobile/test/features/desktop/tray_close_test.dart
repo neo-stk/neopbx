@@ -158,6 +158,42 @@ void main() {
     expect(window.events, ['hide', 'hide']);
   }, variant: _desktop);
 
+  testWidgets('closing again while the question is open asks nothing more', (tester) async {
+    final (_, window, _) = await _pump(tester);
+    window
+      ..close()
+      ..close();
+    await _settle(tester);
+    window.close();
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('tray-close')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tray-close-keep')));
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('tray-close')), findsNothing);
+    expect(window.events, ['hide']);
+  }, variant: _desktop);
+
+  testWidgets('closed from the panel while minimized, the window comes back for the question', (tester) async {
+    final (_, window, _) = await _pump(tester);
+    window
+      ..shown = false
+      ..close();
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('tray-close')), findsOneWidget);
+    expect(window.events, ['show']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('a wide window asks too', (tester) async {
+    final (_, window, _) = await _pump(tester);
+    tester.view.physicalSize = const Size(1200, 800) * tester.view.devicePixelRatio;
+    await _settle(tester);
+    window.close();
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('tray-close-keep')));
+    await _settle(tester);
+    expect(window.events, ['hide']);
+  }, variant: _desktop);
+
   testWidgets('a docked strip opens its column for the question', (tester) async {
     final (container, window, _) = await _pump(tester, prefs: {'desktop.dock': 'true'});
     container.read(stripProvider.notifier).fold();

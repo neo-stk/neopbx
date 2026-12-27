@@ -160,6 +160,18 @@ systemctl restart neopbx-sbc
 within 30 neopbx-sbc status || fail "no status after a restart"
 ok "it comes back after a restart"
 
+# The folder is the gateway's: what it puts there cannot change a file outside of it
+echo outside >/root/outside
+chmod 0644 /root/outside
+mv /var/lib/neopbx-sbc/state.json /var/lib/neopbx-sbc/state.kept
+ln -s /root/outside /var/lib/neopbx-sbc/state.json
+if out=$(sh /src/install.sh --from /dist/neopbx-sbc 2>&1); then fail "it took a state that is not the gateway's"; fi
+grep -q "not the gateway's own file" <<<"$out" || fail "the state is not named: $out"
+[ "$(stat -c '%U %a' /root/outside)" = "root 644" ] || fail "a file outside the state folder changed: $(stat -c '%U %a' /root/outside)"
+mv -f /var/lib/neopbx-sbc/state.kept /var/lib/neopbx-sbc/state.json
+sh /src/install.sh --from /dist/neopbx-sbc >/dev/null 2>&1 || fail "the install after it"
+ok "the installer changes nothing outside the gateway's folder"
+
 sh /src/install.sh --uninstall --purge >/dev/null
 [ ! -e /usr/local/bin/neopbx-sbc ] || fail "the binary is left"
 [ ! -e /etc/systemd/system/neopbx-sbc.service ] || fail "the unit is left"

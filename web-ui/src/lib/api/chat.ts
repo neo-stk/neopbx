@@ -35,6 +35,7 @@
 import * as v from 'valibot';
 import { link } from '#lib/nav.ts';
 import { api, Ok, wrapped } from './client.ts';
+import { allItems } from './pages.ts';
 import { pageOf } from './users.ts';
 
 export const CONVERSATION_KINDS = ['direct', 'group', 'department', 'external'] as const;
@@ -552,7 +553,9 @@ export function saveSMSSettings(input: SMSSettingsInput): Promise<ChatSMSSetting
 }
 
 export function listSMSNumbers(signal?: AbortSignal) {
-	return api(wrapped(ChatSMSNumberPage), '/api/chat/sms/numbers', { query: { limit: 500 }, signal });
+	return allItems((limit, offset) =>
+		api(wrapped(ChatSMSNumberPage), '/api/chat/sms/numbers', { query: { limit, offset }, signal })
+	);
 }
 
 export function createSMSNumber(input: {

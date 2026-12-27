@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -80,6 +81,11 @@ func TestBridgePairsTwoServersThroughTheAPI(t *testing.T) {
 			want(t, 200, "update").data()
 		if upd["call_limit"] != float64(4) || upd["exposed"] != "201,202" || upd["host"] != "" {
 			t.Fatalf("updated %v", upd)
+		}
+		main := defaultDepartment(t, ownerA)
+		ownerA.do("PATCH", "/api/bridges/"+id, map[string]any{"department_id": main, "codecs": []string{"alaw"}}).want(t, 200, "department and codecs")
+		if _, d := lastAudit(t, db, "bridge.updated"); fmt.Sprint(d) != "map[codecs:[alaw] department_id:"+main+"]" {
+			t.Errorf("the entry of a new department and codecs: %v", d)
 		}
 		if r := ownerA.do("PATCH", "/api/bridges/"+id, map[string]any{"mode": "address"}); r.status != 400 || r.code() != "bridge_mode_invalid" {
 			t.Fatalf("mode change: %d %s", r.status, r.raw)

@@ -720,6 +720,30 @@ func TestAConferenceGoesOnAcrossARestart(t *testing.T) {
 	w.assertClean()
 }
 
+// A mute by a moderator holds over a restart, also for somebody who had
+// muted themselves before.
+func TestAModeratorsMuteOfAMutedPersonHoldsAcrossARestart(t *testing.T) {
+	w := newConfWorld(t, openRoom(), [2]string{}, false)
+	w.a1.Dial("800")
+	w.b1.Dial("800")
+	w.settle()
+	w.b1.SendDTMF("1")
+	w.settle()
+	w.advance(time.Second)
+	b, _ := member(w.room("r1"), "202")
+	if err := w.eng.ConferenceMute(context.Background(), "r1", b.CallID, true); err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	w.restart()
+	w.advance(2 * time.Second)
+	w.b1.SendDTMF("1")
+	w.settle()
+	if w.b1.Muted() != asterisk.DirectionIn {
+		t.Error("bob ended the moderator's mute")
+	}
+}
+
 // restart stops the engine and starts a fresh one that connects.
 func (w *confWorld) restart(during ...func()) {
 	w.t.Helper()

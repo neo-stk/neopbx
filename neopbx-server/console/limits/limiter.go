@@ -73,6 +73,8 @@ type Limiter struct {
 	// refusals is what each refused key asked since its last log line
 	// (refusals.go), under mu
 	refusals map[string]*refusalLog
+	// refusalsSwept is when a full refusals was last cleared of old keys
+	refusalsSwept int64
 }
 
 // New returns a limiter.

@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"slices"
@@ -920,6 +921,14 @@ func (h *handlers) testDirectory(w http.ResponseWriter, r *http.Request) {
 	tctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	res, err := ldap.Test(tctx, cfg, identity.Dialer(d), in.Username)
+	if errors.Is(err, ldap.ErrGroups) {
+		// The directory answers, but not this search: the settings it is
+		// made of and the directory's own words
+		_, words, _ := strings.Cut(err.Error(), ldap.ErrGroups.Error()+": ")
+		kit.FailCode(w, r, http.StatusBadGateway, fmt.Sprintf("%s, %s: %s", kit.T(r, "identity.group_base_dn", nil),
+			kit.T(r, "identity.group_filter", nil), strings.Join(strings.Fields(strings.ReplaceAll(words, "\x00", " ")), " ")), "directory_unreachable")
+		return
+	}
 	if err != nil {
 		key, code := "api_errors.directory_unreachable", "directory_unreachable"
 		if strings.Contains(err.Error(), "bind") {

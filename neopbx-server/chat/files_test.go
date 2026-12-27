@@ -420,6 +420,17 @@ func TestFileNamesLoseDirectionOverridesAndInvalidBytes(t *testing.T) {
 	if got := cleanName(strings.Repeat("ä", 200) + ".pdf"); utf8.RuneCountInString(got) != 104 || !strings.HasSuffix(got, ".pdf") {
 		t.Errorf("a long name: %d runes", utf8.RuneCountInString(got))
 	}
+	// A long ending is cut too, and never to one that is allowed
+	for _, stem := range []int{1, 98, 110} {
+		in := strings.Repeat("a", stem) + ".pdf" + strings.Repeat("x", 130)
+		got := cleanName(in)
+		if n := utf8.RuneCountInString(got); n > 120 || strings.ContainsRune(got, 0) {
+			t.Errorf("a long ending after %d letters: %q", stem, got)
+		}
+		if _, err := VisitorFiles.TypeOf(got, []byte("%PDF-1.7\n")); !errors.Is(err, ErrFileType) {
+			t.Errorf("a long ending after %d letters: %v", stem, err)
+		}
+	}
 }
 
 // Website visitors' uploads stop while the disk of the chat's files has

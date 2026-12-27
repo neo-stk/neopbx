@@ -339,7 +339,8 @@ func (s *Service) Callable(ctx context.Context, dept int64) ([]Channel, error) {
 }
 
 // mobileOf finds a person whose own mobile number (the one their
-// forwarding uses) is number and who may use the channel.
+// forwarding uses) is number and who may use the channel. A person whose
+// extension is off can't call from inside either.
 func (s *Service) mobileOf(ctx context.Context, ch Channel, number string, multi bool) (bool, string, error) {
 	db := s.o.DB
 	plan, err := calling.Plan(ctx, db)
@@ -353,7 +354,7 @@ func (s *Service) mobileOf(ctx context.Context, ch Channel, number string, multi
 	}
 	var found []person
 	rows, err := db.Query(ctx, `SELECT s.mobile_number, e.department_id, e.account_id, e.name FROM extension_status s
-		JOIN extensions e ON e.id = s.extension_id WHERE s.mobile_number <> ''`)
+		JOIN extensions e ON e.id = s.extension_id WHERE s.mobile_number <> '' AND e.enabled = 1`)
 	if err != nil {
 		return false, "", err
 	}
@@ -431,6 +432,9 @@ func (s *Service) CheckPIN(ctx context.Context, ech engine.DiscordChannel, c eng
 	}
 	s.mu.Lock()
 	now := s.o.Now()
+	for key := range s.failures {
+		s.recent(key, now)
+	}
 	s.failures[callerKey(ech, c)] = append(s.failures[callerKey(ech, c)], now)
 	s.failures[ech.ID] = append(s.failures[ech.ID], now)
 	locked := s.recent(ech.ID, now) >= channelPINFailures || s.recent(callerKey(ech, c), now) >= pinFailures

@@ -5,10 +5,30 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/clientaddr"
 )
+
+// A tool's request comes from the same client as the request that carries it.
+func TestAToolCallKeepsTheClientsAddress(t *testing.T) {
+	outer := httptest.NewRequest("POST", "/api/mcp", nil)
+	outer.RemoteAddr = "10.0.0.1:4711"
+	outer.Header.Add("X-Forwarded-For", "198.51.100.9")
+	outer.Header.Add("X-Forwarded-For", "192.0.2.70")
+	got := ""
+	rt := &inProcess{outer: outer, server: func() http.Handler {
+		return http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			got = clientaddr.Rightmost(r.RemoteAddr, clientaddr.Forwarded(r.Header), func(_ string, hop int) bool { return hop == 0 })
+		})
+	}}
+	if _, err := rt.RoundTrip(httptest.NewRequest("GET", "http://neopbx.local/api/health", nil)); err != nil || got != "192.0.2.70" {
+		t.Errorf("the tool call came from %q, %v", got, err)
+	}
+}
 
 // mcpSession runs `neopbx mcp` on the test table with the messages given
 // and returns the answers by id.

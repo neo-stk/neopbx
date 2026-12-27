@@ -1061,8 +1061,24 @@ func (s *Service) ActOnParticipant(ctx context.Context, m *Meeting, actor auditl
 			return nil, ErrOrganiserKept
 		}
 		if p.State == StateRemoved || p.State == StateLeft || p.State == StateDenied {
+			// The SFU may not have heard of it: whoever is still in the room
+			// goes now.
+			if p.State == StateDenied || s.sfu == nil || !m.Live() {
+				return p, nil
+			}
+			if err := s.removeFromRoom(ctx, room, p); err != nil {
+				return p, err
+			}
+			if p.InRoom {
+				if err := setInRoom(ctx, s.db, m.id, p.id, false); err != nil {
+					return p, err
+				}
+				p.InRoom = false
+			}
+			s.notify(ctx, m, Update{Kind: UpdateParticipants})
 			return p, nil
 		}
+		wasInRoom := p.InRoom
 		if err := s.db.InTx(ctx, func(tx *store.Tx) error {
 			if err := setState(ctx, tx, p, StateRemoved, now); err != nil {
 				return err
@@ -1073,6 +1089,14 @@ func (s *Service) ActOnParticipant(ctx context.Context, m *Meeting, actor auditl
 		}
 		if s.sfu != nil && m.Live() {
 			if err := s.removeFromRoom(ctx, room, p); err != nil {
+				// They are still listed as in the room, so the organisers see it
+				// and can try again.
+				if wasInRoom {
+					if err := setInRoom(context.WithoutCancel(ctx), s.db, m.id, p.id, true); err != nil {
+						s.log.Warn("a participant who is still in the room is not listed there", "meeting", m.ID, "err", err)
+					}
+					p.InRoom = true
+				}
 				return p, err
 			}
 		}
@@ -1106,24 +1130,32 @@ func (s *Service) ActOnParticipant(ctx context.Context, m *Meeting, actor auditl
 		if action == ActionDemote {
 			role = RoleParticipant
 		}
-		if p.Role == role {
+		if p.Role == role && role == RoleCoOrganiser {
 			return p, nil
 		}
-		details["role"] = role
-		if err := s.db.InTx(ctx, func(tx *store.Tx) error {
-			if err := setRole(ctx, tx, p, role); err != nil {
-				return err
+		if p.Role != role {
+			details["role"] = role
+			if err := s.db.InTx(ctx, func(tx *store.Tx) error {
+				if err := setRole(ctx, tx, p, role); err != nil {
+					return err
+				}
+				if role == RoleCoOrganiser {
+					return audit(tx, auditlog.Entry{Action: "meeting.participant_promoted"})
+				}
+				return audit(tx, auditlog.Entry{Action: "meeting.participant_demoted"})
+			}); err != nil {
+				return nil, err
 			}
-			if role == RoleCoOrganiser {
-				return audit(tx, auditlog.Entry{Action: "meeting.participant_promoted"})
-			}
-			return audit(tx, auditlog.Entry{Action: "meeting.participant_demoted"})
-		}); err != nil {
-			return nil, err
+			defer s.notify(ctx, m, Update{Kind: UpdateParticipants})
 		}
+		// A participant again is told to the SFU each time: a right it did not
+		// take away is still there.
 		if s.sfu != nil && m.Live() && p.State == StateAdmitted {
 			if err := s.sfu.UpdateParticipant(ctx, room, identity, permissionFor(m, p), attributesOf(p)); err != nil {
 				s.log.Warn("the SFU did not take a new role", "meeting", m.ID, "err", err)
+				if role == RoleParticipant {
+					return p, ErrSFUUnavailable
+				}
 			}
 			if role == RoleParticipant {
 				// Taking a right away stops what it allowed.
@@ -1135,11 +1167,12 @@ func (s *Service) ActOnParticipant(ctx context.Context, m *Meeting, actor auditl
 					}
 				}
 				if len(stop) > 0 {
-					_ = s.muteSources(ctx, room, p, stop)
+					if err := s.muteSources(ctx, room, p, stop); err != nil {
+						return p, err
+					}
 				}
 			}
 		}
-		s.notify(ctx, m, Update{Kind: UpdateParticipants})
 	case ActionLowerHand:
 		if !p.HandRaised {
 			return p, nil

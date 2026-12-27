@@ -45,12 +45,15 @@
 	let stream: MediaStream | null = null;
 	let audioCtx: AudioContext | null = null;
 	let frame = 0;
+	/** Counts the starts and stops: a stream the browser gives after the next one is not wanted */
+	let turn = 0;
 
 	$effect(() => {
 		if (!name && info.viewer_name) name = info.viewer_name;
 	});
 
 	function stop() {
+		turn++;
 		cancelAnimationFrame(frame);
 		stream?.getTracks().forEach((tr) => tr.stop());
 		stream = null;
@@ -60,22 +63,30 @@
 
 	async function start() {
 		stop();
+		const mine = turn;
 		deviceError = null;
 		if (!mic && !camera) return;
+		let got: MediaStream;
 		try {
-			stream = await navigator.mediaDevices.getUserMedia({
+			got = await navigator.mediaDevices.getUserMedia({
 				audio: mic ? (micDevice ? { deviceId: { exact: micDevice } } : true) : false,
 				video: camera ? (cameraDevice ? { deviceId: { exact: cameraDevice } } : true) : false
 			});
 		} catch {
-			deviceError = t('meet.devices_refused');
+			if (mine === turn) deviceError = t('meet.devices_refused');
 			return;
 		}
+		if (mine !== turn) {
+			got.getTracks().forEach((tr) => tr.stop());
+			return;
+		}
+		stream = got;
 		const all = await navigator.mediaDevices.enumerateDevices();
+		if (mine !== turn) return;
 		mics = all.filter((d) => d.kind === 'audioinput');
 		cameras = all.filter((d) => d.kind === 'videoinput');
-		if (preview) preview.srcObject = stream;
-		const track = stream.getAudioTracks()[0];
+		if (preview) preview.srcObject = got;
+		const track = got.getAudioTracks()[0];
 		if (track) {
 			audioCtx = new AudioContext();
 			const analyser = audioCtx.createAnalyser();

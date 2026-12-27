@@ -121,9 +121,6 @@ class TelecomCoordinator(
     // The next try for the focus Telecom still holds, and the call it is for.
     private var focusRetry: Pair<String, AutoCloseable>? = null
 
-    // A call Telecom carried was removed: it lets go of the focus it held for it.
-    private var telecomLetGo = false
-
     init {
         configStore.load()?.let { config = it }
         audioRouterPort.setOnRoutesChanged { routes, current ->
@@ -371,9 +368,7 @@ class TelecomCoordinator(
             val call = requireCallLocked(callId)
             call.isHeld = held
         }
-        if (!held) {
-            acquireAudioFocusIfNeeded(callId)
-        }
+        if (!held) acquireAudioFocusOnceFree(callId)
         telecomPort.markConnectionHeld(callId, held)
         syncForegroundNotification(preferredCallId = if (held) null else callId)
         emit(TelecomEvent.CallHeld(callId, held))
@@ -403,6 +398,7 @@ class TelecomCoordinator(
         }
         telecomPort.markConnectionHeld(activeCallId, true)
         telecomPort.markConnectionHeld(heldCallId, false)
+        acquireAudioFocusOnceFree(heldCallId)
         syncForegroundNotification(preferredCallId = newActiveSnapshot.callId)
         emit(TelecomEvent.CallHeld(newHeldSnapshot.callId, true))
         emit(TelecomEvent.CallHeld(newActiveSnapshot.callId, false))
@@ -425,6 +421,8 @@ class TelecomCoordinator(
         }
         telecomPort.markConnectionActive(callId)
         telecomPort.markConnectionActive(groupWithCallId)
+        acquireAudioFocusOnceFree(callId)
+        acquireAudioFocusOnceFree(groupWithCallId)
         emit(TelecomEvent.CallsGrouped(callId, groupWithCallId))
     }
 
@@ -531,9 +529,7 @@ class TelecomCoordinator(
             if (call.isHeld == held) return
             call.isHeld = held
         }
-        if (!held) {
-            acquireAudioFocusIfNeeded(callId)
-        }
+        if (!held) acquireAudioFocusOnceFree(callId)
         telecomPort.markConnectionHeld(callId, held)
         syncForegroundNotification(preferredCallId = if (held) null else callId)
         emit(TelecomEvent.CallHeld(callId, held))
@@ -1079,7 +1075,7 @@ class TelecomCoordinator(
     }
 
     private fun removeCallLocked(callId: String, telecomHadIt: Boolean = true): ManagedCall? {
-        if (telecomBacked.remove(callId)) telecomLetGo = true
+        telecomBacked.remove(callId)
         focusRetry?.takeIf { it.first == callId }?.let {
             it.second.close()
             focusRetry = null
@@ -1112,15 +1108,15 @@ class TelecomCoordinator(
     }
 
     /**
-     * Takes the audio focus for a call that is there and not held, as soon as Telecom lets go of
-     * it: for a moment after it refused or ended a call it still holds the focus locked, and
+     * Takes the audio focus for a call that is there, not held and not Telecom's, as soon as
+     * Telecom lets go of it: for a moment after it refused or ended a call it still holds the focus locked, and
      * Android denies it to everyone else.
      */
     private fun acquireAudioFocusOnceFree(callId: String, triesLeft: Int = FOCUS_TRIES) {
         synchronized(lock) {
+            if (calls[callId]?.isHeld != false || callId in telecomBacked) return
             focusRetry?.second?.close()
             focusRetry = null
-            if (calls[callId]?.isHeld != false) return
         }
         acquireAudioFocusIfNeeded(callId)
         synchronized(lock) {
@@ -1142,15 +1138,15 @@ class TelecomCoordinator(
                 isIdle = calls.isEmpty()
                 hadFocus = audioFocusTaken
                 hadTelecom = hadTelecomBackedCalls
-                // A call Telecom does not carry, which could not have the focus beside the one that ended
-                withoutFocus = if (telecomLetGo && !audioFocusHeld) {
+                // A call Telecom does not carry, which could not have the focus beside the one that
+                // ended, or shared its next try with it
+                withoutFocus = if (!audioFocusHeld) {
                     calls.values.firstOrNull {
                         !it.isHeld && (it.isOutgoing || it.isConnected) && it.callId !in telecomBacked
                     }?.callId
                 } else {
                     null
                 }
-                telecomLetGo = false
                 if (isIdle) {
                     audioFocusHeld = false
                     audioFocusTaken = false

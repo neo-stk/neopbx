@@ -48,7 +48,13 @@ const heldLook = 2 * time.Second
 type sipModel struct {
 	ports      []SIPPort
 	trunkHosts []string
-	own        []netip.Addr
+	// trunkNetworks are the literal ones among them
+	trunkNetworks []netip.Prefix
+	own           []netip.Addr
+	// fromConnection are the endpoints that register and whose contact has
+	// the address Asterisk took from the connection. Any other contact only
+	// keeps its address out of the two walls.
+	fromConnection map[string]bool
 }
 
 var lastSIP atomic.Pointer[sipModel]
@@ -88,9 +94,11 @@ type SIPBlocker struct {
 	Firewall Firewall
 	Reason   string
 	// Contacts are the addresses phones and trunks are registered from
-	// now (Asterisk's contacts).
-	Contacts func(ctx context.Context) ([]netip.Addr, error)
-	// Resolve looks a trunk's host name up; nil uses the system resolver.
+	// now (Asterisk's contacts), by endpoint.
+	Contacts func(ctx context.Context) (map[string][]netip.Addr, error)
+	// Resolve gives every address a trunk's host name leads to, those of
+	// its SRV records included; nil asks the system resolver, which knows
+	// the host's alone.
 	Resolve func(ctx context.Context, host string) ([]netip.Addr, error)
 	Now     func() time.Time
 	// Held reports whether a reload of Asterisk's list waits for the
@@ -101,7 +109,8 @@ type SIPBlocker struct {
 
 	mu   sync.Mutex
 	seen map[netip.Addr]time.Time
-	// exceptions are seen's addresses as of the last look, sorted
+	// exceptions are seen's addresses and the phones' (Service.phones) as
+	// of the last look, sorted
 	exceptions []netip.Prefix
 	// trunkSeen and trunks are the same for the trunks' looked-up names
 	trunkSeen map[netip.Addr]time.Time
@@ -219,10 +228,18 @@ func (b *SIPBlocker) protected(ctx context.Context, m *sipModel, rules []Rule) [
 		}
 	}
 	if b.Contacts != nil {
-		if addrs, err := b.Contacts(ctx); err == nil {
-			for _, a := range addrs {
-				keep(a)
+		if contacts, err := b.Contacts(ctx); err == nil {
+			var phones []netip.Addr
+			for endpoint, addrs := range contacts {
+				if m.fromConnection[endpoint] {
+					phones = append(phones, addrs...)
+					continue
+				}
+				for _, a := range addrs {
+					keep(a)
+				}
 			}
+			b.S.sawPhones(phones, now)
 		}
 	}
 	for _, a := range m.own {
@@ -236,7 +253,9 @@ func (b *SIPBlocker) protected(ctx context.Context, m *sipModel, rules []Rule) [
 		}
 		seen = append(seen, netip.PrefixFrom(a, a.BitLen()))
 	}
+	seen = append(seen, b.S.phonePrefixes(now)...)
 	slices.SortFunc(seen, func(x, y netip.Prefix) int { return x.Addr().Compare(y.Addr()) })
+	seen = slices.Compact(seen)
 	b.exceptions = seen
 	b.trunks = b.trunks[:0:0]
 	for a, at := range b.trunkSeen {
@@ -437,6 +456,7 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 			// Asterisk's list permits them: write it again
 			b.S.fire()
 		}
+		b.S.savePhones(ctx)
 		if !b.wait(ctx, t.C, fast.C, &retry, &gone) {
 			return
 		}

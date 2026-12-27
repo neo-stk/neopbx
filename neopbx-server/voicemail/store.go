@@ -328,25 +328,7 @@ type ForwardTarget struct {
 // multi-company mode, the specific shared mailboxes it is a member of),
 // ordered by number.
 func ListForwardTargets(ctx context.Context, q store.Querier, scope access.Scope, ownExtensionID int64, multiCompany bool, source *Box, search string, limit, offset int) ([]ForwardTarget, int, error) {
-	scoped, args := scope.SQL("b.department_id")
-	if !scope.All && ownExtensionID > 0 {
-		if multiCompany {
-			scoped = "(" + scoped + " OR b.extension_id = ?)"
-			args = append(args, ownExtensionID)
-		} else {
-			scoped = "(" + scoped + " OR b.extension_id = ? OR EXISTS (SELECT 1 FROM voicemail_box_members m WHERE m.box_id = b.id AND m.extension_id = ?))"
-			args = append(args, ownExtensionID, ownExtensionID)
-		}
-	}
-	cond := "b.enabled = 1 AND (b.extension_id IS NOT NULL OR b.kind = 'shared') AND COALESCE(e.hide_in_phonebook, 0) = 0 AND " + scoped
-	if source != nil {
-		cond += " AND b.id <> ?"
-		args = append(args, source.ID)
-		if multiCompany {
-			cond += " AND b.department_id = ?"
-			args = append(args, source.DepartmentID)
-		}
-	}
+	cond, args := forwardTargetCond(scope, ownExtensionID, multiCompany, source)
 	if search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"
 		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR lower(CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END) LIKE ? ESCAPE '\')`
@@ -374,6 +356,41 @@ func ListForwardTargets(ctx context.Context, q store.Querier, scope access.Scope
 		out = append(out, t)
 	}
 	return out, total, rows.Err()
+}
+
+// IsForwardTarget reports whether ListForwardTargets lists the box for the
+// same scope, extension and source.
+func IsForwardTarget(ctx context.Context, q store.Querier, scope access.Scope, ownExtensionID int64, multiCompany bool, source *Box, box int64) (bool, error) {
+	cond, args := forwardTargetCond(scope, ownExtensionID, multiCompany, source)
+	var n int
+	if err := q.QueryRow(ctx, `SELECT COUNT(*)`+boxFrom+` WHERE `+cond+` AND b.id = ?`, append(args, box)...).Scan(&n); err != nil {
+		return false, fmt.Errorf("check a forward target: %w", err)
+	}
+	return n > 0, nil
+}
+
+// forwardTargetCond is the condition on the boxes ListForwardTargets lists.
+func forwardTargetCond(scope access.Scope, ownExtensionID int64, multiCompany bool, source *Box) (string, []any) {
+	scoped, args := scope.SQL("b.department_id")
+	if !scope.All && ownExtensionID > 0 {
+		if multiCompany {
+			scoped = "(" + scoped + " OR b.extension_id = ?)"
+			args = append(args, ownExtensionID)
+		} else {
+			scoped = "(" + scoped + " OR b.extension_id = ? OR EXISTS (SELECT 1 FROM voicemail_box_members m WHERE m.box_id = b.id AND m.extension_id = ?))"
+			args = append(args, ownExtensionID, ownExtensionID)
+		}
+	}
+	cond := "b.enabled = 1 AND (b.extension_id IS NOT NULL OR b.kind = 'shared') AND COALESCE(e.hide_in_phonebook, 0) = 0 AND " + scoped
+	if source != nil {
+		cond += " AND b.id <> ?"
+		args = append(args, source.ID)
+		if multiCompany {
+			cond += " AND b.department_id = ?"
+			args = append(args, source.DepartmentID)
+		}
+	}
+	return cond, args
 }
 
 // GetBox reads one box.

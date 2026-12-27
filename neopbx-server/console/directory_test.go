@@ -12,6 +12,8 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeldap"
+
+	ldapv3 "github.com/go-ldap/ldap/v3"
 )
 
 // Sign-in against an LDAP directory, through the real handler, with a
@@ -121,6 +123,90 @@ func TestDirectorySignInMakesTheAccountAndNeverTakesOverALocalOne(t *testing.T) 
 		if leaks != 0 {
 			t.Error("the audit log holds the bind password")
 		}
+	})
+}
+
+// The managers of every department a directory account is or was in see in
+// the audit log that it was made and that its roles changed.
+func TestEveryDepartmentsManagerSeesTheNewDirectoryAccount(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		d := fakeDirectory(t)
+		office, sales := defaultDepartment(t, owner), s.department(owner, "Sales")
+		owner.do("PATCH", "/api/settings/ldap", directorySettings(t, owner, d, map[string]any{"group_map": []map[string]any{
+			{"group": "reception", "role": "receptionist", "department_id": office},
+			{"group": "reception", "role": "user", "department_id": sales}}})).want(t, 200, "save")
+		s.addUser(owner, "mia", office, "manager")
+		s.addUser(owner, "ulf", sales, "manager")
+		lea := map[string]any{"username": "lea", "password": "lea-directory-pass"}
+		s.client("192.0.2.101").do("POST", "/api/auth/login", lea).want(t, 200, "lea")
+		// Then the rules take her out of Sales
+		owner.do("PATCH", "/api/settings/ldap", map[string]any{"group_map": []map[string]any{
+			{"group": "reception", "role": "receptionist", "department_id": office}}}).want(t, 200, "save the rules")
+		s.client("192.0.2.101").do("POST", "/api/auth/login", lea).want(t, 200, "lea again")
+		for _, name := range []string{"mia", "ulf"} {
+			manager := s.login(name, name+"-password", "192.0.2.110")
+			for _, action := range []string{"account.created_at_sign_in", "account.roles_synced"} {
+				if n := len(manager.do("GET", "/api/audit-log?action="+action, nil).want(t, 200, "audit").items()); n != 1 {
+					t.Errorf("%s sees %d entries %s, want 1", name, n, action)
+				}
+			}
+		}
+	})
+}
+
+// A group search that fails says nothing about a person's groups: roles
+// stay as they are, and nobody new gets the default role.
+func TestRolesStayWhileTheDirectoryCannotSayTheGroups(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		d := fakeDirectory(t)
+		groups := "ou=groups,dc=fernhill,dc=test"
+		reception := func(members ...string) {
+			d.Put(fakeldap.Entry{DN: "cn=reception," + groups, Attrs: map[string][]string{"cn": {"reception"}, "member": members}})
+		}
+		const tom = "uid=tom,ou=people,dc=fernhill,dc=test"
+		reception(tom)
+		d.Put(fakeldap.Entry{DN: "uid=ida,ou=people,dc=fernhill,dc=test", Password: "ida-directory-pass",
+			Attrs: map[string][]string{"uid": {"ida"}, "objectClass": {"person"}}})
+		owner.do("PATCH", "/api/settings/ldap", directorySettings(t, owner, d, map[string]any{
+			"group_base_dn": groups, "group_filter": "(member={dn})"})).want(t, 200, "save")
+		tomsRole := func() string {
+			t.Helper()
+			tom := s.client("192.0.2.101")
+			tom.do("POST", "/api/auth/login", map[string]any{"username": "tom", "password": "tom-directory-pass"}).want(t, 200, "tom")
+			return roleOf(tom.do("GET", "/api/me", nil).want(t, 200, "me").data())
+		}
+		if got := tomsRole(); got != "receptionist" {
+			t.Fatalf("tom's role from his group: %s", got)
+		}
+		d.AnswerSearches(func(base string) int64 {
+			if base == groups {
+				return ldapv3.LDAPResultBusy
+			}
+			return 0
+		})
+		if got := tomsRole(); got != "receptionist" {
+			t.Errorf("tom's role after a group search that failed: %s", got)
+		}
+		ida := map[string]any{"username": "ida", "password": "ida-directory-pass"}
+		if a := s.client("192.0.2.102").do("POST", "/api/auth/login", ida); a.status != 503 || a.code() != "directory_unavailable" {
+			t.Errorf("a first sign-in without the groups: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("POST", "/api/settings/ldap/test", map[string]any{"username": "ida"}); a.status != 502 ||
+			a.code() != "directory_unreachable" || !strings.Contains(a.errText(), "Busy") {
+			t.Errorf("a connection test without the groups: %d %s", a.status, a.raw)
+		}
+		d.AnswerSearches(nil)
+		reception()
+		if got := tomsRole(); got != "user" {
+			t.Errorf("tom's role after he left the group: %s", got)
+		}
+		s.client("192.0.2.102").do("POST", "/api/auth/login", ida).want(t, 200, "ida, once the directory answers")
 	})
 }
 

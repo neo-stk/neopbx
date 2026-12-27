@@ -150,7 +150,8 @@ Also wipe them if the server refuses renewal.
    `challenge`, `code` and the same `install` to `POST /api/app/sign-in/second-factor`
    with a fresh proof. Use a method listed in `methods` (`totp` or `recovery_code`).
    The challenge works only with the key that gave the password and expires in five
-   minutes or after five attempts.
+   minutes or after five attempts. 429 `second_factor_locked` means that the account had too
+   many wrong codes: show the sentence, and offer a recovery code or a passkey.
 3. Take the pair from the second response if a code was required. If the server requires
    a second factor and the account needs to set one up, finish the account setup in the
    browser before trying again.

@@ -26,6 +26,7 @@
 	import { goto } from '$app/navigation';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { getFax, listDetection, listLineDetection, type Fax, type FaxBox } from '#lib/api/fax.ts';
+	import { allItems } from '#lib/api/pages.ts';
 	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import { listUsers, type User } from '#lib/api/users.ts';
 	import FaxReader from '#lib/fax/FaxReader.svelte';
@@ -204,11 +205,11 @@
 		const [d, x, p] = await Promise.allSettled([
 			allDepartments(),
 			allExtensions(),
-			listUsers({ status: 'active', limit: 500, offset: 0 })
+			allItems((limit, offset) => listUsers({ status: 'active', limit, offset }))
 		]);
 		departments = d.status === 'fulfilled' ? d.value : [];
 		extensions = x.status === 'fulfilled' ? x.value : [];
-		people = p.status === 'fulfilled' ? p.value.items : [];
+		people = p.status === 'fulfilled' ? p.value : [];
 	}
 
 	$effect(() => {

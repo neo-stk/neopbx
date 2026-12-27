@@ -48,7 +48,7 @@ func TestOnlyTheDevicesOwnRequestsPass(t *testing.T) {
 		{"a header behind a bare LF", sipMsg("INVITE sip:202@pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a\nFrom: <sip:dev-web2@pbx.example>;tag=a", "To: <sip:202@pbx.example>"), errLineEnd},
 		{"credentials behind a bare CR", sipMsg("REGISTER sip:pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", "To: <sip:dev-web1@pbx.example>",
 			`X-Note: a`+"\r"+`Authorization: Digest username="dev-web2", realm="neopbx"`), errLineEnd},
-		{"a body with bare line feeds", []byte("MESSAGE sip:202@pbx.example SIP/2.0\r\nFrom: <sip:dev-web1@pbx.example>;tag=a\r\nTo: <sip:202@pbx.example>\r\n\r\nline one\nline two\r"), nil},
+		{"a body with bare line feeds", []byte("MESSAGE sip:202@pbx.example SIP/2.0\r\nFrom: <sip:dev-web1@pbx.example>;tag=a\r\nTo: <sip:202@pbx.example>\r\nContent-Length: 18\r\n\r\nline one\nline two\r"), nil},
 		{"a folded header", sipMsg("INVITE sip:202@pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", " ;x=y", "To: <sip:202@pbx.example>"), errHeaderFolded},
 	}
 	for _, c := range cases {
@@ -57,6 +57,37 @@ func TestOnlyTheDevicesOwnRequestsPass(t *testing.T) {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+// A frame holds one whole message, from a device and from a guest.
+func TestAFrameHoldsOneMessage(t *testing.T) {
+	const ok, from, bye = "SIP/2.0 200 OK\r\n", "From: <sip:x@y>;tag=1\r\n", "BYE sip:x@y SIP/2.0\r\n\r\n"
+	for _, c := range []struct {
+		name, frame string
+		want        error
+	}{
+		{"with its body", ok + "Content-Length: 4\r\n\r\nv=0\n", nil},
+		{"a body in bytes, not letters", ok + "l : 3\t\r\n\r\nü1", nil},
+		{"line breaks behind it", ok + "Content-Length: 0\r\n\r\n\r\n\r\n", nil},
+		{"a header like the short form", ok + "Location: x\r\nContent-Type: a/b\r\n\r\n", nil},
+		{"a second message", ok + "Content-Length: 0\r\n\r\n" + bye, errFrame},
+		{"a second message behind line breaks", ok + "Content-Length: 0\r\n\r\n\r\n\r\n" + bye, errFrame},
+		{"a second message behind a body", ok + "l: 4\r\n\r\nv=0\n" + bye, errFrame},
+		{"a body without its length", ok + from + "\r\n" + bye, errFrame},
+		{"a body shorter than its length", ok + "Content-Length: 9\r\n\r\nv=0\n", errFrame},
+		{"two lengths", ok + "Content-Length: 25\r\nL: 0\r\n\r\n" + bye, errTwice},
+		{"a length that is no number", ok + "Content-Length: -1\r\n\r\n" + bye, errNotSIP},
+		{"a length on the next line", ok + "Content-Length:\r\n 0\r\n\r\n" + bye, errNotSIP},
+		{"a length behind a bare LF", ok + "X: a\nContent-Length: 0\r\n\r\n" + bye, errLineEnd},
+		{"an empty line of bare LFs", ok + "Content-Length: 0\r\nX: a\n\r\n" + bye, errLineEnd},
+	} {
+		if got := checkFromBrowser([]byte(c.frame), "dev-web1"); got != c.want {
+			t.Errorf("%s, a device: %v, want %v", c.name, got, c.want)
+		}
+		if got := checkFromGuest([]byte(c.frame), guestUser); got != c.want {
+			t.Errorf("%s, a guest: %v, want %v", c.name, got, c.want)
+		}
 	}
 }
 

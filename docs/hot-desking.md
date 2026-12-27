@@ -52,8 +52,8 @@ code table ([forwarding.md](forwarding.md)), under that table's rules:
 | `*77*` while nobody is | The phone asks for the extension, then the PIN |
 
 A wrong PIN is said and asked again, three times per call. Five wrong PINs in a row lock the
-extension out of hot desking for 15 minutes (audit `hotdesk.locked`); a new PIN ends the lockout. A
-phone that is not shared, an extension that may not log in or has no PIN hears
+extension out of hot desking for 15 minutes (audit `hotdesk.locked`); then it has five tries
+again. A new PIN ends the lockout. A phone that is not shared, an extension that may not log in or has no PIN hears
 `phone.hotdesk_refused`. A login at a second phone logs the first one out (roaming).
 
 Admins also log people in and out from the console or the API (`/login`, `/logout`).

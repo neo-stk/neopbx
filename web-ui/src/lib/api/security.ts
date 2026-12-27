@@ -16,6 +16,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { allItems } from './pages.ts';
 import { PasswordPolicy } from './password-policy.ts';
 import { pageOf } from './users.ts';
 
@@ -99,6 +100,7 @@ export type SecuritySettings = v.InferOutput<typeof SecuritySettings>;
 export const EVENT_KINDS = [
 	'blocked',
 	'spared',
+	'unproven',
 	'limited',
 	'expired',
 	'feed_fetched',
@@ -316,8 +318,10 @@ export function savePasswordPolicy(body: PasswordPolicy): Promise<PasswordPolicy
 	return api(wrapped(PasswordPolicy), '/api/security/password-policy', { method: 'PUT', body });
 }
 
-export function listWeakPasswords(): Promise<WeakPasswordPage> {
-	return api(wrapped(WeakPasswordPage), '/api/security/weak-passwords', { query: { limit: 500, offset: 0 } });
+export function listWeakPasswords(): Promise<WeakPasswordPage['items']> {
+	return allItems((limit, offset) =>
+		api(wrapped(WeakPasswordPage), '/api/security/weak-passwords', { query: { limit, offset } })
+	);
 }
 
 export function getCallLimits(): Promise<CallLimitsAnswer> {
