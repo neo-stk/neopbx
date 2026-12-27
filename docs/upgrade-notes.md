@@ -5,7 +5,13 @@ release notes of each version repeat its paragraph.
 
 ## Update the gateways of remote sites after the server
 
-Update the server first, then run the gateway's install line again with the new version. Do it while nobody is on the phone:
+Update the server first, then run this on the gateway. It stays paired:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/neo-stk/neopbx/v1.2.1/install/sbc/install.sh | sudo sh -s -- --version 1.2.1
+```
+
+Do it while nobody is on the phone:
 a call that is up at the site loses its sound when the server or the gateway restarts, and until both are back the site
 needs a mobile phone for emergency calls. An old gateway goes on working as before. With the new one, emergency calls get
 their sound first when many calls come at once, and phones are told at once that the server is away.
