@@ -108,7 +108,11 @@ the feature; screens do not change.
 `packages/telecom`, implements `CallStateSource`, `CallActions` and `CallStarter`, and overrides
 `callStateSourceProvider` and `callStarterProvider`. The shell shows the call over the tabs while
 one is up, the "Back to the call" strip while the person looks at a tab, and `ElsewhereCallStrip`
-when the person is in a call on another own device.
+when the person is in a call on another own device. `CallOverPages`
+(`lib/features/calls/call_over_pages.dart`) sits above the app's navigator. When a call begins, is
+answered or a second one rings while a page, sheet or dialog covers the shell, it pushes the call as
+a page above all of them, and removes that page when the call ends. The pages below stay as they
+are. Put aside, the call has its strip above them on phones and tablets.
 
 **Navigation: go_router.** `lib/app/router.dart` has every route. The tabs are a
 `StatefulShellRoute.indexedStack`, one branch per tab (`/team`, `/contacts`, `/dial`, `/recent`,
