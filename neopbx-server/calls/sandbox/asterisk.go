@@ -125,6 +125,10 @@ func (s *Sandbox) StartAsterisk(ctx context.Context, spec AsteriskSpec) (*Asteri
 	if spec.Host != nil {
 		shares = spec.Host.id
 	}
+	binds, err := s.runFolder(name)
+	if err != nil {
+		return nil, err
+	}
 	id, err := s.Docker.CreateContainer(ctx, docker.ContainerSpec{
 		ShareNetworkOf: shares,
 		Hostname:       hostname,
@@ -142,6 +146,7 @@ func (s *Sandbox) StartAsterisk(ctx context.Context, spec AsteriskSpec) (*Asteri
 		Network: s.Network,
 		IP:      spec.IP,
 		Ulimits: []docker.Ulimit{{Name: "core", Soft: -1, Hard: -1}},
+		Binds:   binds,
 	})
 	if err != nil {
 		return nil, err
@@ -187,6 +192,33 @@ func (s *Sandbox) StartAsterisk(ctx context.Context, spec AsteriskSpec) (*Asteri
 		return a, fmt.Errorf("%s: %w", name, err)
 	}
 	return a, nil
+}
+
+// runFolder makes the folder an Asterisk has as /run/asterisk and returns its
+// mount, none outside the test container (Outside).
+func (s *Sandbox) runFolder(name string) ([]string, error) {
+	host := os.Getenv(envRunFolders)
+	if host == "" {
+		return nil, nil
+	}
+	dir := filepath.Join(runFolders, name)
+	if err := os.Mkdir(dir, 0o770); err != nil {
+		return nil, err
+	}
+	if err := os.Chown(dir, -1, AsteriskUser); err != nil {
+		return nil, err
+	}
+	// Whatever the umask is
+	if err := os.Chmod(dir, 0o770); err != nil {
+		return nil, err
+	}
+	return []string{filepath.Join(host, name) + ":/run/asterisk"}, nil
+}
+
+// ControlSocket is Asterisk's control socket as a test reaches it
+// (pbx.Control).
+func (a *Asterisk) ControlSocket() string {
+	return filepath.Join(runFolders, a.Name, "asterisk.ctl")
 }
 
 // IPv6 is the container's IPv6 address on another network of the run

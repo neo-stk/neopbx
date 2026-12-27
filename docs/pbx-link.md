@@ -176,6 +176,21 @@ image and cannot do it: `res_pjsip` refuses to unload while it is in use (ARI an
 `modules.conf` and `asterisk.conf` are read only when the process starts. A restart takes about
 ten seconds: Asterisk waits that long for the ARI application's task processor on the way down.
 
+### The control socket
+
+Everything in the server that runs a console command shares one `pbx.Control` (`pbx.NewControl`). Asterisk
+keeps three connections waiting and turns the next one away, so the server has at most three that Asterisk
+has not greeted yet: two for everybody, and one kept for the commands of emergency calls, which so stand
+behind no other. A greeted connection counts no more, as Asterisk runs its command in a thread of its own: a
+command that takes long holds up no other. `asterisk -rx` and the container's health check use the
+socket too, and a command given up on while Asterisk stands still leaves its closed connection waiting there
+until Asterisk goes on. So a connection that is turned away is tried again until the command's time is over.
+
+An error or a timeout says nothing about a line, a phone or a fax: what was known stays, or the server asks
+again. A list without its last line ("Objects found", "results found") is an error too, and so is an empty
+answer to `core show version`, for an Asterisk that stops closes the connection as after an answer. A
+`pjsip send register` that went out and got no answer counts as a sign-in sent.
+
 ## When one of them stops
 
 | What stops | What happens |

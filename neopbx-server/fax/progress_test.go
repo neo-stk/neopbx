@@ -779,6 +779,59 @@ func (r fakeResults) ForgetFaxResult(_ context.Context, key string) error {
 	return nil
 }
 
+// busyResults is Asterisk's database behind a control socket that does not answer
+// while busy is set.
+type busyResults struct {
+	fakeResults
+	busy bool
+}
+
+func (r *busyResults) FaxResults(ctx context.Context) (map[string]string, error) {
+	if r.busy {
+		return nil, errors.New("test: the socket is busy")
+	}
+	return r.fakeResults.FaxResults(ctx)
+}
+
+// Asterisk does not say how a sent fax ended: the fax waits for that instead of
+// ending as MAYBE_SENT, for as long as for a fax that still runs.
+func TestARestartWaitsForTheResultABusyAsteriskHas(t *testing.T) {
+	for _, answers := range []bool{true, false} {
+		storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+			f := newFixture(t, db)
+			jana, b := f.sender()
+			x, _ := f.submit(jana, b, "03023125950", pngUpload(t), false)
+			f.s.Attach(&fakeSender{})
+			f.s.RunOnce(f.ctx)
+			sent, _ := GetFax(f.ctx, db, x.ID)
+			f.advance(time.Minute)
+			stored := &busyResults{busy: true, fakeResults: fakeResults{
+				sent.file: fmt.Sprintf("%d|SUCCESS||2|9600|yes|audio|+49 30 23125960", f.now.Unix())}}
+			f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: f.clock,
+				Sessions: fakeSessions{}, Results: stored})
+			_ = f.s.Reload(f.ctx)
+			f.s.Attach(&fakeSender{})
+			f.s.runStart = f.now
+			f.s.stale.Store(true)
+			f.s.RunOnce(f.ctx)
+			f.s.RunOnce(f.ctx)
+			if g, _ := GetFax(f.ctx, db, x.ID); g.Status != StatusSending {
+				t.Fatalf("while Asterisk is busy: %+v", g)
+			}
+			want, reason := StatusSent, ""
+			if stored.busy = !answers; stored.busy {
+				f.advance(2 * time.Hour)
+				want, reason = StatusFailed, ReasonMaybeSent
+			}
+			f.s.RunOnce(f.ctx)
+			f.s.RunOnce(f.ctx)
+			if g, _ := GetFax(f.ctx, db, x.ID); g.Status != want || g.Error != reason {
+				t.Fatalf("it answers %v: %+v", answers, g)
+			}
+		})
+	}
+}
+
 // A sent fax whose call ended while the server was down ends as Asterisk
 // stored it, not MAYBE_SENT, and the stored result goes; one no fax took
 // is swept after a day (#1554).

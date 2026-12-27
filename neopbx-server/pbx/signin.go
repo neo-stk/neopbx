@@ -156,7 +156,7 @@ func (s *Service) AsteriskBuild(ctx context.Context) (AsteriskBuild, error) {
 	if b.Read {
 		return b, nil
 	}
-	out, err := s.o.Control.Command(ctx, "core show version")
+	out, err := s.o.Control.Command(ctx, showVersion)
 	if err != nil {
 		return AsteriskBuild{}, err
 	}
@@ -197,10 +197,14 @@ func (s *Service) readBuild(ctx context.Context) {
 }
 
 // signInGuarded reports whether the running Asterisk has the patch the
-// sign-in guard needs. A build that cannot be read counts as older.
-func (s *Service) signInGuarded(ctx context.Context) bool {
+// sign-in guard needs. A build that cannot be read counts as older, unless a
+// sign-in of the trunk that went out with the guard still waits for its answer.
+func (s *Service) signInGuarded(ctx context.Context, resource string) bool {
 	b, err := s.AsteriskBuild(ctx)
-	return err == nil && b.Level >= LevelSignInGuard
+	if err != nil {
+		return s.signInLeft(resource) > 0
+	}
+	return b.Level >= LevelSignInGuard
 }
 
 // signInLimit is how long a sign-in holds the trunk at most: longer than
@@ -317,7 +321,7 @@ func (s *Service) SignInUnderWay(ctx context.Context, resource string) error {
 	if s == nil || s.o.Control == nil {
 		return nil
 	}
-	if !s.signInGuarded(ctx) {
+	if !s.signInGuarded(ctx, resource) {
 		s.dropSignIn(resource)
 		return nil
 	}

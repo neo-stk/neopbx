@@ -52,7 +52,7 @@ func (s *Service) RefreshRegistration(ctx context.Context, resource string) erro
 		return err
 	}
 	defer unlock()
-	guarded := s.signInGuarded(ctx)
+	guarded := s.signInGuarded(ctx, resource)
 	if guarded {
 		if err := s.SignInUnderWay(ctx, resource); err != nil {
 			return err
@@ -71,7 +71,7 @@ func (s *Service) RefreshRegistration(ctx context.Context, resource string) erro
 	}
 	sent := s.now()
 	out, err := s.sendSignIn(ctx, resource)
-	if err != nil {
+	if err != nil && !errors.Is(err, errUnanswered) {
 		return err
 	}
 	// Asterisk 24 answers "Unable to retrieve registration <name>" for a
@@ -80,9 +80,10 @@ func (s *Service) RefreshRegistration(ctx context.Context, resource string) erro
 		return ErrNoRegistration
 	}
 	if guarded {
+		// Also one whose answer did not come: it may be under way
 		s.keepSignIn(resource, sent, before)
 	}
-	return nil
+	return err
 }
 
 // HoldTrunk marks a trunk (its endpoint name, trk-<id>) as under a
@@ -205,7 +206,7 @@ func (s *Service) RegistrationNow(ctx context.Context, resource string) (Registr
 		return RegistrationLine{}, ErrNotRunning
 	}
 	s.regMu.Lock()
-	text, err := s.o.Control.Command(ctx, "pjsip show registrations")
+	text, err := s.o.Control.Command(ctx, listRegistrations)
 	if err != nil {
 		s.regMu.Unlock()
 		return RegistrationLine{}, err
@@ -405,9 +406,11 @@ func (s *Service) watchRegistration(ctx context.Context, resource string, sleep 
 		reg, err := s.RegistrationNow(qctx, resource)
 		cancel()
 		switch {
-		case err != nil || !reg.Known:
+		case errors.Is(err, ErrNotRunning) || err == nil && !reg.Known:
 			// Asterisk is gone, or the line with it: nothing to watch.
 			return
+		case err != nil:
+			// It says nothing of the line: look again
 		case time.Duration(reg.Next)*time.Second > registrationUnderWay:
 			return
 		case time.Duration(-reg.Next)*time.Second > registrationOverdue &&
@@ -423,8 +426,10 @@ func (s *Service) watchRegistration(ctx context.Context, resource string, sleep 
 			switch {
 			case errors.Is(err, ErrSignInUnderWay):
 				// The last sign-in still waits for its answer: look again
-			case err != nil:
+			case errors.Is(err, ErrNotRunning) || errors.Is(err, ErrNoRegistration):
 				return
+			case err != nil && !errors.Is(err, errUnanswered):
+				// Asterisk did not take it: again after the next look
 			default:
 				sends++
 				lastSend = waited

@@ -234,6 +234,81 @@ func TestClosingAPhoneWhileItsCallRingsEndsTheCall(t *testing.T) {
 	}
 }
 
+// An answer that crosses the caller's CANCEL stands (RFC 3261, 9.1): the phone
+// takes it and hangs up, or the far side would stay in a call nobody ends.
+func TestAnAnswerThatCrossesTheCancelIsHungUp(t *testing.T) {
+	peer, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	caller, err := NewPhone(Config{User: "crossed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer caller.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	out, err := caller.Dial(ctx, "sip:slow@"+peer.LocalAddr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// receive returns the next request of this method, answered with status and
+	// body
+	receive := func(method string) (req string, answer func(status, body string)) {
+		buf := make([]byte, 65535)
+		for {
+			_ = peer.SetReadDeadline(time.Now().Add(5 * time.Second))
+			n, from, err := peer.ReadFrom(buf)
+			if err != nil {
+				t.Fatalf("no %s came: %v", method, err)
+			}
+			if req = string(buf[:n]); strings.HasPrefix(req, method+" ") {
+				return req, func(status, body string) {
+					var b strings.Builder
+					b.WriteString("SIP/2.0 " + status + "\r\n")
+					for _, line := range strings.Split(req, "\r\n") {
+						name, _, _ := strings.Cut(line, ":")
+						switch strings.ToLower(strings.TrimSpace(name)) {
+						case "via", "from", "call-id", "cseq":
+							b.WriteString(line + "\r\n")
+						case "to":
+							if !strings.Contains(line, ";tag=") {
+								line += ";tag=slow"
+							}
+							b.WriteString(line + "\r\n")
+						}
+					}
+					if body != "" {
+						b.WriteString("Contact: <sip:slow@" + peer.LocalAddr().String() + ">\r\nContent-Type: application/sdp\r\n")
+					}
+					b.WriteString("Content-Length: " + strconv.Itoa(len(body)) + "\r\n\r\n" + body)
+					if _, err := peer.WriteTo([]byte(b.String()), from); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		}
+	}
+	invite, answer := receive("INVITE")
+	answer("180 Ringing", "")
+	if err := out.WaitRinging(ctx); err != nil {
+		t.Fatal(err)
+	}
+	hungUp := make(chan error, 1)
+	go func() { hungUp <- out.Hangup(ctx) }()
+	_, ok := receive("CANCEL")
+	_, sdp, _ := strings.Cut(invite, "\r\n\r\n")
+	answer("200 OK", sdp)
+	ok("200 OK", "")
+	receive("ACK")
+	_, ok = receive("BYE")
+	ok("200 OK", "")
+	if err := <-hungUp; err != nil {
+		t.Error(err)
+	}
+}
+
 // The farm takes sipgo's panic of #74 only: a runtime error anywhere else,
 // such as in our own code, is not taken.
 func TestTheFarmTakesOnlySipgosCancelPanic(t *testing.T) {

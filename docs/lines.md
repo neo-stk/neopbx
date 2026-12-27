@@ -352,12 +352,16 @@ or when the last line rang for its full time without an answer. A line that send
 comes back to it.
 
 Asterisk does not dial a line whose last check (OPTIONS) got no answer until a later check gets one, up
-to a minute later. When it refuses the last line an emergency call has left for that, the server has the
-line checked again at once and dials it as soon as the provider answers (#3224): the provider may only
-have been slow, or away for a moment. Without an answer within 4 seconds the call ends as when no line
-takes it. While another line is left, such a line is passed over at once and not tried again. The
-failsafe does not check a line again. The call's page shows it in the technical details, under **Why it
-went there**: the line "failed", and when its provider answered the check, the same line "tried" after it.
+to a minute later by default, though the provider may only have been slow, or away for a moment. An emergency call
+passes over such a line at once. When no other line took the call, the server has all lines it passed over
+checked again, at the same time, and dials those whose provider answers, in their order, each with the ring
+time per line (#3224). After that the call goes back to the lines that only rang. The providers have 4
+seconds together: with one line or three that are gone, the caller waits that much longer at most to hear
+that no line took the call. Only when Asterisk itself stands still during the check is it repeated once
+Asterisk goes on, for about 30 seconds at most. A line that still rings when its ring time is over is not hung up for the check:
+it rings on, and as the last line when no other provider answers. The failsafe does not check a line again.
+The call's page shows it in the technical details, under **Why it went there**: the line "failed", and when
+its provider answered the check, the same line "tried" after it.
 
 Below 15 seconds a line that works could be left while the provider is still putting the call
 through to the control room; above 120 the engine's outbound ring time ends the dial first.

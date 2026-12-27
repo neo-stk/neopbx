@@ -90,6 +90,34 @@ func TestATrunkWithoutQualifyIsNotUnreachable(t *testing.T) {
 	}
 }
 
+// While Asterisk does not list the contacts, a trunk it does not qualify is not
+// unreachable either: the last list tells, and before the first nobody knows.
+func TestATrunkIsNotUnreachableWhileAsteriskDoesNotAnswer(t *testing.T) {
+	link := newTestLink(clock.NewManual(testStart))
+	link.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{}).SetOnline(false)
+	link.AddPhone("trk-2", asterisk.Party{}, fake.Behaviour{}).SetOnline(false)
+	c := &commandControl{answers: map[string]string{listContacts: contactsOutput}}
+	s := &Service{clock: clock.NewManual(testStart), o: Options{Link: link, Control: c}}
+	reachable := func() (one, two *bool) {
+		t.Helper()
+		regs, err := s.TrunkRegistrations(t.Context(), []string{"trk-1", "trk-2"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return regs["trk-1"].Reachable, regs["trk-2"].Reachable
+	}
+	c.mute = true
+	if one, two := reachable(); one != nil || two != nil {
+		t.Errorf("before the first list: %v, %v", one, two)
+	}
+	c.mute = false
+	s.readTrunkReach(t.Context())
+	c.mute = true
+	if one, two := reachable(); one != nil || two == nil || *two {
+		t.Errorf("after it: %v, %v", one, two)
+	}
+}
+
 // The live state the console gets over the events socket says nothing of
 // the reachability of a trunk whose contacts Asterisk does not qualify, as
 // the status route does (#510): its endpoint is offline after Asterisk

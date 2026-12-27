@@ -128,6 +128,7 @@ type Call struct {
 	remoteSDP    *sdpAudio
 	remoteHeld   bool // the far side's newest offer holds the call
 	cancelReason string
+	cancelled    bool // Hangup sent a CANCEL
 	responding   bool // this phone is sending its final answer to the INVITE
 	localHold    Direction
 	media        *mediaSession
@@ -349,12 +350,16 @@ func (c *Call) waitAnswer(ctx context.Context, offer *sdpAudio) {
 			return nil
 		},
 	})
-	if err != nil {
+	res := c.cs.InviteResponse
+	// An answer that crossed the CANCEL stands: the call is up on the far side
+	// and is taken and hung up (RFC 3261, 9.1)
+	crossed := res != nil && res.IsSuccess() && c.p.ctx.Err() == nil
+	if err != nil && !crossed {
 		var de *sipgo.ErrDialogResponse
 		code, reason := 0, err.Error()
 		if errors.As(err, &de) {
 			code, reason = de.Res.StatusCode, de.Res.Reason
-		} else if res := c.cs.InviteResponse; res != nil && !res.IsProvisional() && !res.IsSuccess() {
+		} else if res != nil && !res.IsProvisional() && !res.IsSuccess() {
 			code, reason = res.StatusCode, res.Reason
 		} else if errors.Is(err, context.Canceled) {
 			code, reason = 487, "Request Terminated"
@@ -364,7 +369,6 @@ func (c *Call) waitAnswer(ctx context.Context, offer *sdpAudio) {
 		c.closeMedia()
 		return
 	}
-	res := c.cs.InviteResponse
 	remote, perr := parseSDP(res.Body())
 	c.mu.Lock()
 	if len(res.Body()) == 0 && c.prack.answer != nil {
@@ -394,6 +398,7 @@ func (c *Call) waitAnswer(ctx context.Context, offer *sdpAudio) {
 	if c.state != Ended {
 		c.state = Established
 	}
+	cancelled := c.cancelled
 	c.notifyLocked()
 	c.mu.Unlock()
 	c.logf("answered")
@@ -407,6 +412,8 @@ func (c *Call) waitAnswer(ctx context.Context, offer *sdpAudio) {
 		_ = c.cs.Bye(byeCtx)
 		c.endWith(488, perr.Error(), false)
 		c.closeMedia()
+	} else if cancelled {
+		_ = c.Hangup(ackCtx)
 	}
 }
 
@@ -832,6 +839,7 @@ func (c *Call) reject(ctx context.Context, code int, headers ...sip.Header) erro
 func (c *Call) Hangup(ctx context.Context) error {
 	c.mu.Lock()
 	state := c.state
+	c.cancelled = c.cancelled || state == Calling
 	c.mu.Unlock()
 	switch state {
 	case Ended:

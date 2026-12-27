@@ -3,6 +3,7 @@ package pbx
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -90,7 +91,7 @@ func TestRegistrationAndContactLinesAreRead(t *testing.T) {
 // answer per look (the last one stays), and counts the sign-ins sent. It
 // says it is the build in version, NeoPBX's level 14 when empty; failLooks
 // looks fail before the script goes on, and a send fails while failSend
-// is set.
+// is set. With loseSends Asterisk takes the sends and their answers are lost.
 type scriptControl struct {
 	commandControl
 	looks     []string
@@ -98,6 +99,7 @@ type scriptControl struct {
 	version   string
 	failLooks int
 	failSend  bool
+	loseSends bool
 	// failVersion makes "core show version" fail.
 	failVersion bool
 }
@@ -140,6 +142,10 @@ func (c *scriptControl) Command(ctx context.Context, command string) (string, er
 			return "", errors.New("test: the send failed")
 		}
 		c.sent++
+		if c.loseSends {
+			c.mu.Unlock()
+			return "", fmt.Errorf("test: %w", errUnanswered)
+		}
 	}
 	c.mu.Unlock()
 	return c.commandControl.Command(ctx, command)
@@ -156,7 +162,8 @@ func registration(status, exp string) string {
 // (RefreshRegistration). On NeoPBX's Asterisk the next send waits until
 // the last one is answered or signInLimit is over (#1867): three in the
 // watch's three minutes when none is ever answered. On an older Asterisk
-// the watch sends again every 15 seconds, five times, as before (P159).
+// the watch sends again every 15 seconds, five times, as before (P159). A
+// send whose answer is lost counts as any other.
 func TestWatchRegistrationSendsADroppedSignInAgain(t *testing.T) {
 	for _, c := range []struct {
 		name    string
@@ -173,21 +180,42 @@ func TestWatchRegistrationSendsADroppedSignInAgain(t *testing.T) {
 		{"dropped every time", []string{registration("Unregistered", "40s ago")}, "", 3, 0},
 		{"dropped every time, an older Asterisk", []string{registration("Unregistered", "40s ago")}, stockVersion, 5, 0},
 	} {
-		ctrl := &scriptControl{looks: c.looks, version: c.version}
-		s := NewControlOnly(ctrl, nil)
-		manual := clock.NewManual(time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
-		s.clock = manual
-		steps := 0
-		s.watchRegistration(context.Background(), "trk-1", func(d time.Duration) bool { steps++; manual.Advance(d); return true })
-		if ctrl.sent != c.sends {
-			t.Errorf("%s: %d sign-ins sent, want %d", c.name, ctrl.sent, c.sends)
+		for _, lost := range []bool{false, true} {
+			ctrl := &scriptControl{looks: c.looks, version: c.version, loseSends: lost}
+			s := NewControlOnly(ctrl, nil)
+			manual := clock.NewManual(time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
+			s.clock = manual
+			steps := 0
+			s.watchRegistration(context.Background(), "trk-1", func(d time.Duration) bool { steps++; manual.Advance(d); return true })
+			if ctrl.sent != c.sends {
+				t.Errorf("%s, answers lost %v: %d sign-ins sent, want %d", c.name, lost, ctrl.sent, c.sends)
+			}
+			if c.steps > 0 && steps != c.steps {
+				t.Errorf("%s, answers lost %v: %d steps, want %d", c.name, lost, steps, c.steps)
+			}
+			if steps > int(registrationWatchFor/registrationWatchEvery) {
+				t.Errorf("%s, answers lost %v: the watch went on for %d steps", c.name, lost, steps)
+			}
 		}
-		if c.steps > 0 && steps != c.steps {
-			t.Errorf("%s: %d steps, want %d", c.name, steps, c.steps)
-		}
-		if steps > int(registrationWatchFor/registrationWatchEvery) {
-			t.Errorf("%s: the watch went on for %d steps", c.name, steps)
-		}
+	}
+}
+
+// A look or a sign-in Asterisk did not take says nothing of the line: the watch
+// goes on.
+func TestWatchRegistrationOutlastsABusyAsterisk(t *testing.T) {
+	ctrl := &scriptControl{looks: []string{registration("Unregistered", "30s ago")}, failLooks: 2, failSend: true}
+	s := NewControlOnly(ctrl, nil)
+	manual := clock.NewManual(testStart)
+	s.clock = manual
+	steps := 0
+	s.watchRegistration(t.Context(), "trk-1", func(d time.Duration) bool {
+		steps++
+		manual.Advance(d)
+		ctrl.failSend = steps < 4
+		return ctrl.sent == 0
+	})
+	if ctrl.sent != 1 || steps != 5 {
+		t.Errorf("%d sign-ins after %d steps, want one after 5", ctrl.sent, steps)
 	}
 }
 
