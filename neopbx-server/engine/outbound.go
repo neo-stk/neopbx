@@ -63,6 +63,9 @@ type OutboundDial struct {
 	silence bool
 	// leaving are the line legs whose hang-up at the ring time is out.
 	leaving *leaving
+	// cut is the line that is gone after its answer, as the dial begins again
+	// (Call.lineCut).
+	cut *Leg
 	// left are the hops an emergency call left at the ring time without
 	// an answer, in order. Once the route is through, the dial goes back
 	// to them (again), the last one without the emergency ring time; a hop
@@ -119,7 +122,7 @@ func (o *OutboundDial) lineLegs() []*Leg {
 func (o *OutboundDial) answer(c *Call, leg *Leg) {
 	o.winner = leg
 	others := o.lineLegs()
-	c.Connect(leg)
+	o.connect(c, leg)
 	c.whenConnected(func() {
 		for _, l := range others {
 			if l != leg && !l.Gone {
@@ -127,6 +130,145 @@ func (o *OutboundDial) answer(c *Call, leg *Leg) {
 			}
 		}
 	})
+}
+
+// unsureLine is a line an emergency call is connected to although its hang-up is out:
+// the dial left it, Asterisk stood still and gave no answer, and the provider
+// answered. Asterisk may still carry the hang-up out when it goes on.
+type unsureLine struct {
+	leg  *Leg
+	dial *OutboundDial
+	// since is when Asterisk first told that the channel is there, and has told so
+	// at once since then.
+	since time.Time
+	timer *timer // for the next question
+}
+
+// hangupReadFor is how long an Asterisk that answers may take to carry out a hang-up
+// it was sent before: that can wait for something of the channel's while questions
+// are answered. Nobody waits for it: the caller talks.
+const hangupReadFor = 30 * time.Second
+
+// connect connects the caller to the line that answered, at once also when a
+// hang-up of it is out: most such lines stay, and nobody at the emergency service
+// waits in silence. When the line then goes for that hang-up, the call goes on with
+// its next line (lineCut, #3246).
+func (o *OutboundDial) connect(c *Call, leg *Leg) {
+	if !o.emergency || !leg.hangupLost {
+		c.Connect(leg)
+		return
+	}
+	c.lineSure()
+	u := &unsureLine{leg: leg, dial: o}
+	c.unsure = u
+	c.Connect(leg)
+	u.ask(c)
+}
+
+// ask asks beside the loop, every recheckEvery, until Asterisk has told for
+// hangupReadFor that the channel is there: then the hang-up is lost, and an end of
+// the line ends the call as always.
+func (u *unsureLine) ask(c *Call) {
+	if c.unsure != u {
+		return
+	}
+	quick := false
+	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
+		began := time.Now()
+		_, err := p.Channel(ctx, u.leg.Channel)
+		quick = time.Since(began) <= readsOn
+		return err
+	}, func(err error) {
+		if c.unsure != u {
+			return
+		}
+		switch {
+		case errors.Is(err, asterisk.ErrNotFound):
+			// Why it went is in its events, which are here in a moment
+			u.timer = c.e.after(readsOn, func() {
+				u.timer = nil
+				c.e.dispatch(u.leg, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: u.leg.Channel}, Cause: asterisk.CauseNormal})
+			})
+			return
+		case err != nil || !quick:
+			u.since = time.Time{} // it stands still
+		case u.since.IsZero():
+			u.since = c.e.now()
+		case !c.e.now().Before(u.since.Add(hangupReadFor)):
+			c.lineSure()
+			u.leg.hangupLost = false
+			return
+		}
+		u.timer = c.e.after(recheckEvery, func() {
+			u.timer = nil
+			u.ask(c)
+		})
+	})
+}
+
+// lineSure ends the questions about a line the call may lose (unsureLine).
+func (c *Call) lineSure() {
+	if u := c.unsure; u != nil && u.timer != nil {
+		c.e.cancel(u.timer)
+	}
+	c.unsure = nil
+}
+
+// lineCut has an emergency call go on with its next line when the one that answered
+// is gone for a hang-up from before its answer. Asterisk calls such a hang-up soft;
+// one of the other side is not, and ends the call.
+func (c *Call) lineCut(leg *Leg, ev asterisk.Event) bool {
+	u := c.unsure
+	if u == nil || u.leg != leg || !leg.Gone || c.ended || c.caller == nil || c.caller.Gone {
+		return false
+	}
+	c.lineSure()
+	if req, ok := ev.(asterisk.ChannelHangupRequest); ok && !req.Soft {
+		return false
+	}
+	c.Logger().Warn("Asterisk hung up the line of an emergency call after its answer, as it was asked to before; the call goes on", "trunk", leg.Trunk)
+	c.closeSegment("left")
+	c.stopBridgeMOH()
+	c.parties, c.holder = nil, nil
+	c.state = CallRouting
+	c.notifyCompanions()
+	if c.ended {
+		return true
+	}
+	c.publish(LiveCallChanged)
+	u.dial.cut = leg
+	c.Enter(u.dial)
+	return true
+}
+
+// beginAgain goes on after the end of a line that had answered, as when Asterisk
+// had hung it up at once.
+func (o *OutboundDial) beginAgain(c *Call, leg *Leg) {
+	c.RingCaller()
+	o.winner = nil
+	o.others = slices.DeleteFunc(o.others, func(l *Leg) bool { return l.Gone })
+	switch {
+	case o.leg == leg:
+		if o.choice.Location == "" && !o.hasNextHop() {
+			o.comesBack(o.choice) // it did answer
+		}
+		o.Event(c, leg, nil)
+	case o.leg != nil && o.leg.Gone:
+		// It rang until the other one answered
+		o.comesBack(o.choice)
+		o.leg = nil
+		o.tryNext(c)
+	default:
+		o.tryNext(c)
+	}
+	if c.ended || c.app != Application(o) {
+		return
+	}
+	if l := c.answeredLeg(o.lineLegs()); l != nil {
+		o.answer(c, l)
+	} else if len(o.lineLegs()) > 0 && c.timers["outbound"] == nil {
+		c.After("outbound", max(0, o.ends.Sub(c.e.now())))
+	}
 }
 
 // newEmergencyDial is the dial of an emergency call, with whom its route
@@ -149,6 +291,11 @@ func (o *OutboundDial) KeepsBridgeMusic() bool { return true }
 
 // Enter tries the first trunk.
 func (o *OutboundDial) Enter(c *Call) {
+	if leg := o.cut; leg != nil {
+		o.cut = nil
+		o.beginAgain(c, leg)
+		return
+	}
 	c.helpLineFor(o.d)
 	c.traceDecision(o.d)
 	c.RingCaller()
@@ -1217,7 +1364,7 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 			o.answer(c, leg)
 			return
 		}
-		c.Connect(leg)
+		o.connect(c, leg)
 		if !o.emergency {
 			c.whenConnected(func() { c.sendTones(leg, o.d.Tones) })
 		}

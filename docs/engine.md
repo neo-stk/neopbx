@@ -553,7 +553,19 @@ of a second to read an answer that came meanwhile, and is then asked once more.
 The hang-up of a line the dial leaves goes beside the loop too, so no other call waits for it. The next
 hop is dialled once Asterisk hung the line up or said that it is gone. An answer of the line that comes
 meanwhile counts after that: it connects only when the hang-up failed. Then a line that still rings is
-asked about and hung up again a second later. The lines and the caller of an emergency call that ends
+asked about and hung up again a second later.
+
+A hang-up Asterisk gave no answer to may still be carried out when it goes on, also after the line's answer
+(#3246). The caller is connected to that line at once all the same (`OutboundDial.connect`): most such lines
+stay, and nobody at the emergency service waits in silence. When the line then goes for the old hang-up, the
+call does not end but goes on as if the line had been hung up in time, with the next hop, and the caller hears
+the ringing tone again (`Call.lineCut`). The old hang-up shows as a soft `ChannelHangupRequest`, or as an end
+nobody told about, or, while the two are being connected, as a channel that has left the application; when the
+other side hangs up, the call ends. The engine asks for the channel every 3 seconds,
+beside the loop, until Asterisk has told for half a minute (`hangupReadFor`) that it is there. From then on the
+end of the line ends the call as always.
+
+The lines and the caller of an emergency call that ends
 while it rings are hung up beside the loop as well, until Asterisk answers; the call counts as over at
 once. A call with a bridge ends in the loop, as every other call does.
 A hop that was left is kept, and the call never ends while one exists: once the route is through,

@@ -117,6 +117,9 @@ type Leg struct {
 	// unmade: Asterisk did not answer the leg's dial, and has made no channel for
 	// it yet (dialAgain), or the dial waits for its app (kept.go).
 	unmade bool
+	// hangupLost: Asterisk did not answer a hang-up of the leg, and may still carry
+	// it out (OutboundDial.connect).
+	hangupLost bool
 	// asking: a try is out. The events of its channel wait in early until
 	// Asterisk's answer says whether it is the leg's (dialled).
 	asking bool
@@ -571,6 +574,9 @@ type Call struct {
 	// rebounds are asked before voicemail and afterGiveUp, the last one
 	// first, when nobody takes a call people sent elsewhere (AddRebound).
 	rebounds []rebound
+	// unsure is an emergency call's line that answered although it had been hung up,
+	// until Asterisk says that it stays (OutboundDial.connect).
+	unsure *unsureLine
 	// offSlot is the parking slot the call left to ring somebody, until they take
 	// it: it goes back there when Asterisk makes no channel (parkApp.back).
 	offSlot *parkApp
@@ -1315,6 +1321,8 @@ func (c *Call) hungUp(l *Leg, cause asterisk.Cause, err error) {
 		c.syncLeg(l)
 	case errors.Is(err, asterisk.ErrNotFound):
 		l.apply(asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: cause}, c.e.now())
+	case unanswered(err):
+		l.hangupLost = true
 	}
 }
 
@@ -1806,9 +1814,23 @@ func (c *Call) bridgeTwo(leg *Leg) error {
 // emergency call. Asterisk is asked which channel is gone; anything else ends
 // the call as failed.
 func (c *Call) notConnected(leg *Leg, err error) {
+	if u := c.unsure; u != nil && u.leg == leg && errors.Is(err, asterisk.ErrNotInApplication) && leg.bridge != c.bridge {
+		// The old hang-up is being carried out: the channel left the application
+		// and is gone in a moment
+		c.hangupBeside(leg, asterisk.CauseNormal, "")
+		if c.lineCut(leg, nil) {
+			return
+		}
+	}
 	if errors.Is(err, asterisk.ErrNotFound) && c.bridgeAlive {
 		for _, l := range []*Leg{c.caller, leg} {
 			if c.channelGone(l.Channel) {
+				if l == leg && c.unsure != nil {
+					l.apply(asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: asterisk.CauseNormal}, c.e.now())
+					if c.lineCut(l, nil) {
+						return
+					}
+				}
 				c.endAnswered(leg, l)
 				return
 			}
@@ -1980,6 +2002,7 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 		c.stopListening(FaxNotHeard)
 	}
 	c.cancelTimers()
+	c.lineSure()
 	c.stopDurationLimit()
 	now := c.e.now()
 	c.closeSegment(string(outcome))
