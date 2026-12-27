@@ -604,11 +604,12 @@ may take several seconds. It learns of the stop first (`Engine.Leaving`). Until 
 always, with calls that end, ring times that run out and new calls, and gives no emergency call up:
 
 - When no line took the call, the caller goes on hearing the ringing tone. The call is saved with every line
-  of its route still to try (`OutboundDial.staysForNext`). The engine tries them again after a second, as long
-  as it runs, and the next server does so when it starts. With no line in the route the caller hears that at
+  of its route still to try (`OutboundDial.staysForNext`). The engine tries them again after 1 second, then
+  after 2 and then every 4 (`leavingAgain`), as long as it runs, and the next server does so when it starts. With no line in the route the caller hears that at
   once.
 - When the ring time of the last line is over, the line rings on for the emergency ring time, which the next
-  server keeps to.
+  server keeps to. Asterisk's own limit for the line ends that at the latest, and then the route is dialled
+  anew.
 - A marked channel that could not be paired is left to the next server.
 
 ### A line that is gone

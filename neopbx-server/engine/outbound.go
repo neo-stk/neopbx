@@ -93,6 +93,7 @@ type OutboundDial struct {
 	refusals   map[string]int // how often Asterisk refused each hop in the call, by its endpoint
 	checkUntil time.Time
 	rang       bool // a line took the call since those checks began
+	stays      int  // how often the route began again while the server stops
 }
 
 // lineLegs are the dial's live line legs: its hop and the others.
@@ -543,8 +544,8 @@ func (o *OutboundDial) tryNext(c *Call) {
 }
 
 // leavingAgain is how soon an emergency call that no line took begins its route
-// again while the server stops.
-const leavingAgain = time.Second
+// again while the server stops, for the first, the second and every later time.
+var leavingAgain = [...]time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
 
 // staysForNext keeps an emergency call that no line took while the server stops:
 // a line may be back by the time the next one is up. The call is saved as one
@@ -552,7 +553,7 @@ const leavingAgain = time.Second
 // this server tries them again as long as it runs. A call without any line to
 // try does not stay.
 func (o *OutboundDial) staysForNext(c *Call) bool {
-	if !o.emergency || !c.e.leaving.Load() && c.e.runCtx.Err() == nil {
+	if !o.emergency || !c.e.isLeaving() {
 		return false
 	}
 	// The dial of a call taken over has only the lines that were left then
@@ -566,10 +567,10 @@ func (o *OutboundDial) staysForNext(c *Call) bool {
 	c.Logger().Warn("no line took an emergency call while the server stops; it tries them again, and so does the next server", "number", c.e.loggable(o.d.Number))
 	again := newEmergencyDial(o.d, Extension{ID: o.forExtension}, Device{ID: o.forDevice})
 	again.d.Trunks = route
-	again.asks, again.doubtful, again.holdUntil = o.asks, o.doubtful, o.holdUntil
+	again.asks, again.doubtful, again.holdUntil, again.stays = o.asks, o.doubtful, o.holdUntil, o.stays+1
+	c.After(checkedTimer, leavingAgain[min(o.stays, len(leavingAgain)-1)])
 	*o = *again
 	c.dirty = true
-	c.After(checkedTimer, leavingAgain)
 	return true
 }
 
@@ -994,7 +995,7 @@ func (o *OutboundDial) endRing(c *Call) {
 		o.leaveRinging(c)
 		return
 	}
-	if c.e.leaving.Load() {
+	if c.e.isLeaving() {
 		// The server stops: the next one goes on with the call
 		if len(o.lineLegs()) == 0 {
 			o.tryNext(c)

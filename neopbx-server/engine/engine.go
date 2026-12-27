@@ -536,6 +536,9 @@ func (e *Engine) Run(ctx context.Context) error {
 // line took stays for the next server (staysForNext).
 func (e *Engine) Leaving() { e.leaving.Store(true) }
 
+// isLeaving reports whether the server stops, or the engine has already.
+func (e *Engine) isLeaving() bool { return e.leaving.Load() || e.runCtx.Err() != nil }
+
 // post queues fn for the loop. It reports false when the engine stopped.
 func (e *Engine) post(fn func()) bool {
 	select {

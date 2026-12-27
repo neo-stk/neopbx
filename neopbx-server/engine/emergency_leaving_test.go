@@ -10,15 +10,15 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
-// silentAtDial is an Asterisk that loses dials and then does not answer the next
-// questions about the application either.
+// silentAtDial is an Asterisk that loses dials and does not answer questions about
+// the application either while it is silent.
 type silentAtDial struct {
 	dialsLost
-	next atomic.Int32
+	silent atomic.Bool
 }
 
 func (p *silentAtDial) Application(ctx context.Context) (asterisk.Application, error) {
-	if p.next.Add(-1) >= 0 {
+	if p.silent.Load() {
 		return asterisk.Application{}, errNoAnswer
 	}
 	return p.dialsLost.Application(ctx)
@@ -78,9 +78,11 @@ func TestAnEmergencyCallNoLineTookStaysForTheNextServer(t *testing.T) {
 			h.cfg.Asterisk = port
 			h.startEngine()
 			h.settle()
-			port.next.Store(1)
+			port.silent.Store(true)
 			h.a1.Dial("112")
 			savedWith(t, h, `"left":[{"line":"1"}]`)
+			h.settle()
+			port.silent.Store(false)
 		}},
 	} {
 		back := func(h *routingHarness, l *checkedLines) {
@@ -102,6 +104,7 @@ func TestAnEmergencyCallNoLineTookStaysForTheNextServer(t *testing.T) {
 			if rec := h.call("c1"); rec.Outcome != OutcomeAnswered || rec.TrunkID != "1" {
 				t.Errorf("record %+v", rec)
 			}
+			h.advance(snapRetry) // a silent Asterisk did not tell the index of the snapshots
 			h.assertClean()
 		}
 		for name, next := range map[string]bool{", the next server": true, ", this server": false} {
@@ -119,6 +122,27 @@ func TestAnEmergencyCallNoLineTookStaysForTheNextServer(t *testing.T) {
 			})
 		}
 	}
+}
+
+// A stop that takes long does not have a provider that refuses dialled every
+// second.
+func TestAnEmergencyCallTriesItsLinesLessOftenInALongStop(t *testing.T) {
+	h, _, _ := checkedHarness(t)
+	onlyLines(h, "1")
+	h.carrierA.SetNumber("112", refuses)
+	h.eng.Leaving()
+	h.a1.Dial("112")
+	h.settle()
+	dials := "1"
+	wantDials(t, h, dials)
+	for _, pause := range []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 4 * time.Second} {
+		h.advance(pause - 10*time.Millisecond)
+		wantDials(t, h, dials)
+		h.advance(10 * time.Millisecond)
+		dials += " 1"
+		wantDials(t, h, dials)
+	}
+	h.overAndClean()
 }
 
 // The last line's ring time is over while the server stops: it rings on for the
