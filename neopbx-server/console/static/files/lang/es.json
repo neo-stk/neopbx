@@ -1219,6 +1219,7 @@
     "schedule_range_invalid": "Cada franja tiene un día de la semana y un inicio antes del fin como HH:MM, y las franjas de un día no se solapan.",
     "scopes_invalid": "Los scopes son palabras separadas por espacios.",
     "second_factor_enrolment_required": "Activa un segundo factor antes de continuar.",
+    "second_factor_locked": "Demasiados códigos incorrectos para esta cuenta. Usa una llave de acceso o un código de recuperación, o inténtalo de nuevo dentro de una hora.",
     "second_factor_rate_limited": "Demasiados códigos. Espera 5 minutos e inténtalo de nuevo.",
     "second_factor_required": "Este servidor exige un segundo factor de autenticación.",
     "security_action_invalid": "La acción es allow o block.",
@@ -9268,6 +9269,7 @@
     "reason_unknown_phone": "Ningún teléfono tiene esta URL o dirección MAC.",
     "reason_untrusted_proxy": "La solicitud llegó por un proxy no fiable, así que su dirección no dice nada.",
     "reason_user_agent_mismatch": "La solicitud no viene de este modelo del fabricante.",
+    "reason_window_closed": "El teléfono pidió su URL mientras su ventana estaba cerrada. Abre la ventana para admitirlo.",
     "reason_wrong_token": "La URL es antigua o incorrecta.",
     "reboot": "Reiniciar",
     "reboot_confirm": "El teléfono {mac} se reinicia ahora y corta una llamada en curso.",
@@ -9297,6 +9299,7 @@
     "rotate_confirm": "La URL antigua deja de funcionar al instante. El teléfono sigue usándola hasta que recibe la nueva.",
     "rotate_done": "El teléfono tiene una URL nueva.",
     "rotate_menu": "Obtener una URL nueva…",
+    "rotate_next": "Introduce la nueva URL en el teléfono o abre su ventana: un teléfono configurado por DHCP o SIP PnP la encuentra en su próximo arranque, la mayoría solo tras restablecer los valores de fábrica.",
     "rotate_title": "¿Obtener una URL nueva?",
     "rps_configured": "Hay una cuenta configurada.",
     "rps_key_id": "ID de clave de acceso",
@@ -10256,6 +10259,7 @@
     "allowed_countries_help": "Las llamadas al extranjero solo van a estos países. Tu propio país siempre está permitido.",
     "block_help": "0 bloquea hasta que alguien quite la entrada.",
     "block_time": "Tiempo de bloqueo en minutos",
+    "blocked_phone_hint": "Un teléfono que no se ha registrado desde una dirección bloqueada en el último día no puede llamar desde allí, ni siquiera a los números de emergencia. Quita la entrada para dejarlo pasar.",
     "calls_at_once_one": "{count} llamada simultánea",
     "calls_at_once_other": "{count} llamadas simultáneas",
     "calls_no_limit": "Llamadas sin límite",
@@ -10366,7 +10370,8 @@
       "feed_failed": "Fuente fallida",
       "feed_fetched": "Fuente obtenida",
       "limited": "Limitado",
-      "spared": "Respetada"
+      "spared": "Respetada",
+      "unproven": "Remitente no comprobado"
     },
     "length_no_limit": "sin límite de duración",
     "limits_title": "Límites de llamadas externas",
@@ -10871,6 +10876,11 @@
         "lead_passkey_unnamed": "Se ha añadido una llave de acceso a {username}.",
         "lead_totp": "Ahora una aplicación de autenticación confirma los inicios de sesión en {username}.",
         "subject": "Se ha añadido un segundo factor a su cuenta"
+      },
+      "second_factor_locked": {
+        "lead": "Alguien introdujo la contraseña correcta de {username} y después demasiados códigos incorrectos.",
+        "subject": "Demasiados códigos incorrectos para {username}",
+        "until": "Hasta {time} no funcionan los códigos de una aplicación de autenticación para esta cuenta. Las llaves de acceso y los códigos de recuperación siguen funcionando."
       },
       "second_factor_removed": {
         "lead_admin": "Un administrador quitó la aplicación de autenticación y las llaves de acceso de {username}.",

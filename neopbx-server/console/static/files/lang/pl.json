@@ -1219,6 +1219,7 @@
     "schedule_range_invalid": "Każdy przedział ma dzień tygodnia i początek przed końcem w formacie HH:MM, a przedziały jednego dnia się nie nakładają.",
     "scopes_invalid": "Zakresy to słowa oddzielone spacjami.",
     "second_factor_enrolment_required": "Włącz drugi składnik, zanim przejdziesz dalej.",
+    "second_factor_locked": "Zbyt wiele błędnych kodów dla tego konta. Użyj klucza dostępu lub kodu odzyskiwania albo spróbuj ponownie za godzinę.",
     "second_factor_rate_limited": "Za dużo kodów. Poczekaj 5 minut i spróbuj ponownie.",
     "second_factor_required": "Ten serwer wymaga drugiego składnika uwierzytelniania.",
     "security_action_invalid": "Akcja to allow albo block.",
@@ -9268,6 +9269,7 @@
     "reason_unknown_phone": "Żaden telefon nie ma tego adresu URL ani adresu MAC.",
     "reason_untrusted_proxy": "Żądanie przyszło przez niezaufany serwer proxy, więc jego adres nic nie mówi.",
     "reason_user_agent_mismatch": "Żądanie nie pochodzi od tego modelu producenta.",
+    "reason_window_closed": "Telefon zapytał o swój adres URL, gdy jego okno było zamknięte. Otwórz okno, aby go wpuścić.",
     "reason_wrong_token": "Adres URL jest stary lub błędny.",
     "reboot": "Uruchom ponownie",
     "reboot_confirm": "Telefon {mac} uruchomi się teraz ponownie i przerwie trwającą rozmowę.",
@@ -9297,6 +9299,7 @@
     "rotate_confirm": "Stary adres URL od razu przestaje działać. Telefon używa go, dopóki nie dostanie nowego.",
     "rotate_done": "Telefon ma nowy adres URL.",
     "rotate_menu": "Utwórz nowy adres URL…",
+    "rotate_next": "Wpisz nowy adres URL w telefonie albo otwórz jego okno: telefon skonfigurowany przez DHCP lub SIP PnP znajdzie go przy następnym uruchomieniu, większość dopiero po przywróceniu ustawień fabrycznych.",
     "rotate_title": "Utworzyć nowy adres URL?",
     "rps_configured": "Konto jest skonfigurowane.",
     "rps_key_id": "Identyfikator klucza dostępu",
@@ -10258,6 +10261,7 @@
     "allowed_countries_help": "Połączenia za granicę idą tylko do tych krajów. Twój kraj jest zawsze dozwolony.",
     "block_help": "0 blokuje, dopóki ktoś nie usunie wpisu.",
     "block_time": "Czas blokady w minutach",
+    "blocked_phone_hint": "Telefon, który w ciągu ostatniej doby nie zarejestrował się z zablokowanego adresu, nie może stamtąd dzwonić, nawet na numery alarmowe. Usuń wpis, aby go przepuścić.",
     "calls_at_once_one": "Połączenia naraz: {count}",
     "calls_at_once_other": "Połączenia naraz: {count}",
     "calls_no_limit": "Dowolna liczba połączeń",
@@ -10368,7 +10372,8 @@
       "feed_failed": "Błąd kanału",
       "feed_fetched": "Pobrano kanał",
       "limited": "Ograniczono",
-      "spared": "Oszczędzono"
+      "spared": "Oszczędzono",
+      "unproven": "Nadawca niepotwierdzony"
     },
     "length_no_limit": "dowolna długość",
     "limits_title": "Limity połączeń zewnętrznych",
@@ -10873,6 +10878,11 @@
         "lead_passkey_unnamed": "Do {username} dodano klucz dostępu.",
         "lead_totp": "Aplikacja uwierzytelniająca potwierdza teraz logowania na {username}.",
         "subject": "Do Twojego konta dodano drugi składnik"
+      },
+      "second_factor_locked": {
+        "lead": "Ktoś podał prawidłowe hasło konta {username}, a potem zbyt wiele błędnych kodów.",
+        "subject": "Zbyt wiele błędnych kodów dla {username}",
+        "until": "Do {time} kody z aplikacji uwierzytelniającej nie działają dla tego konta. Klucze dostępu i kody odzyskiwania nadal działają."
       },
       "second_factor_removed": {
         "lead_admin": "Administrator usunął aplikację uwierzytelniającą i klucze dostępu dla {username}.",

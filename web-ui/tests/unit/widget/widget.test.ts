@@ -23,6 +23,10 @@ type WidgetLib = {
 	};
 };
 type CallLib = {
+	start(o: { base: string; grant: Record<string, string>; onstate: (s: string) => void }): {
+		hangup(): void;
+		mute(on: boolean): void;
+	};
 	parse(text: string): { status?: number; method?: string; headers: Record<string, string[]>; body: string };
 };
 
@@ -678,7 +682,167 @@ describe('the offer of a call', () => {
 	});
 });
 
+describe('a call that is still being set up', () => {
+	const ok = (data: unknown): Reply => ({ body: { success: true, data } });
+
+	// calling opens the chat of the tab's token and presses Call; the grant
+	// waits until the test gives it.
+	async function calling() {
+		let grant!: (r: Reply) => void;
+		sessionStorage.setItem('neopbx-widget:k1', 'npv_t');
+		const calls = server({
+			'/config': () => ({ body: config({ call_online: true }) }),
+			'/lang/en.json': () => ({ body: en }),
+			'/poll': () => new Promise<Reply>(() => {}),
+			'/call': () => new Promise<Reply>((done) => (grant = done))
+		});
+		const ctl = { hangup: vi.fn(), mute: vi.fn() };
+		const start = vi.fn(() => ctl);
+		vi.stubGlobal('NeoPBXWidgetCall', { start });
+		const { root } = await mounted();
+		const button = (text: string) =>
+			[...root().querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement;
+		await vi.waitFor(() => expect(button(en.call)).toBeTruthy());
+		button(en.call).click();
+		await vi.waitFor(() => expect(calls.some((c) => c.path.endsWith('/call'))).toBe(true));
+		return { button, start, ctl, grant: () => grant(ok({ token: 'g' })) };
+	}
+	async function settle() {
+		for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done));
+	}
+
+	test('does not start after Hang up', async () => {
+		const { button, start, grant } = await calling();
+		button(en.hang_up).click();
+		grant();
+		await settle();
+		expect(start).not.toHaveBeenCalled();
+		expect(button(en.call).disabled).toBe(false);
+	});
+
+	test('starts muted after Mute', async () => {
+		const { button, ctl, start, grant } = await calling();
+		button(en.mute).click();
+		grant();
+		await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+		expect(ctl.mute).toHaveBeenLastCalledWith(true);
+	});
+});
+
 describe('the call script', () => {
+	class Socket {
+		static all: Socket[] = [];
+		readyState = 0;
+		sent: string[] = [];
+		onopen?: () => void;
+		onmessage?: (e: { data: string }) => void;
+		onclose?: () => void;
+		constructor() {
+			Socket.all.push(this);
+		}
+		send(text: string) {
+			this.sent.push(text.split(' ')[0]!);
+		}
+		close() {
+			this.readyState = 3;
+		}
+		open() {
+			this.readyState = 1;
+			this.onopen?.();
+		}
+	}
+
+	// dial starts a call on fakes: the browser gives the microphone and
+	// finishes gathering when the test says so.
+	async function dial() {
+		Socket.all = [];
+		const track = { enabled: true, stop: vi.fn() };
+		const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
+		let allow!: () => void;
+		let gathered!: () => void;
+		vi.stubGlobal('navigator', {
+			mediaDevices: { getUserMedia: () => new Promise((done) => (allow = () => done(stream))) }
+		});
+		vi.stubGlobal('WebSocket', Socket);
+		vi.stubGlobal(
+			'RTCPeerConnection',
+			class {
+				iceGatheringState = 'gathering';
+				signalingState = 'have-local-offer';
+				localDescription = { sdp: 'v=0\r\n' };
+				addTrack() {}
+				close() {}
+				addEventListener(name: string, fn: () => void) {
+					if (name !== 'icegatheringstatechange') return;
+					gathered = () => {
+						this.iceGatheringState = 'complete';
+						fn();
+					};
+				}
+				createOffer = async () => ({ type: 'offer', sdp: 'v=0\r\n' });
+				async setLocalDescription() {}
+				setRemoteDescription = () => new Promise<void>(() => {});
+			}
+		);
+		const states: string[] = [];
+		const ctl = call.start({
+			base: 'https://pbx.fernhill.example',
+			grant: { user: 'gst-w1-1', target: 'call', token: 'g', socket_path: '/ws' },
+			onstate: (s) => states.push(s)
+		});
+		return { ctl, track, states, allow: () => allow(), gathered: () => gathered() };
+	}
+	async function settle() {
+		for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done));
+	}
+
+	test('opens no socket when it was hung up while the connection was prepared', async () => {
+		const c = await dial();
+		c.allow();
+		await settle();
+		c.ctl.hangup();
+		c.gathered();
+		await settle();
+		expect(Socket.all).toHaveLength(0);
+		expect(c.track.stop).toHaveBeenCalled();
+		expect(c.states).toEqual(['ended']);
+	});
+
+	test('calls nobody when it was hung up while the socket opened', async () => {
+		const c = await dial();
+		c.allow();
+		await settle();
+		c.gathered();
+		await settle();
+		c.ctl.hangup();
+		Socket.all[0]!.open();
+		expect(Socket.all[0]!.sent).toEqual([]);
+		expect(Socket.all[0]!.readyState).toBe(3);
+	});
+
+	test('ends an answered call with BYE before the audio stands', async () => {
+		const c = await dial();
+		c.allow();
+		await settle();
+		c.gathered();
+		await settle();
+		const ws = Socket.all[0]!;
+		ws.open();
+		ws.onmessage!({ data: 'SIP/2.0 200 OK\r\nt: <sip:call@x>;tag=2\r\nCSeq: 1 INVITE\r\n\r\nv=0\r\n' });
+		c.ctl.hangup();
+		expect(ws.sent).toEqual(['INVITE', 'ACK', 'BYE']);
+	});
+
+	test('keeps the microphone silent when Mute came before it', async () => {
+		const c = await dial();
+		c.ctl.mute(true);
+		c.allow();
+		await settle();
+		expect(c.track.enabled).toBe(false);
+		c.ctl.mute(false);
+		expect(c.track.enabled).toBe(true);
+	});
+
 	test('reads SIP messages with compact headers', () => {
 		const m = call.parse(
 			'SIP/2.0 200 OK\r\nv: SIP/2.0/WSS a;branch=z9hG4bK1\r\nf: <sip:gst-w1-1@x>;tag=1\r\nt: <sip:call@x>;tag=2\r\nCSeq: 1 INVITE\r\nm: <sip:call@127.0.0.1:5060>\r\n\r\nv=0\r\n'

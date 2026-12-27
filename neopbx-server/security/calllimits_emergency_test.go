@@ -240,7 +240,7 @@ func TestACallersOwnLimitsCountEveryKindOfNumber(t *testing.T) {
 			{"its minutes over two kinds", &engine.CallerLimits{Calls: 3, DailyMinutes: 5}, []engine.LiveOutside{up(mobile, 3), up(national, 2)}, engine.GuardDailyMinutes},
 			{"a bridge from before", &engine.CallerLimits{}, []engine.LiveOutside{up(mobile, 1)}, engine.GuardTooManyCalls},
 		} {
-			if got := g.Admit(engine.Extension{ID: "bridge:b7", Limits: c.own}, "+4989201234", c.live); got != c.want {
+			if got := g.Admit(engine.Extension{ID: "bridge:b7", Limits: c.own}, "+498999998234", c.live); got != c.want {
 				t.Errorf("%s: %q, want %q", c.name, got, c.want)
 			}
 		}

@@ -178,6 +178,7 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     CallNoticeKind.hangupNotSent ||
     CallNoticeKind.hangupDropped ||
     CallNoticeKind.actionNotSent ||
+    CallNoticeKind.replyNotSent ||
     CallNoticeKind.emergencyNotPlaced ||
     CallNoticeKind.emergencyMayNotBeOut => true,
     _ => false,
@@ -287,6 +288,7 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     CallNoticeKind.addFailed => notice.detail ?? l10n.callAddUnavailable(notice.targetName ?? ''),
     CallNoticeKind.hangupNotSent => l10n.callHangupNotSent,
     CallNoticeKind.actionNotSent => l10n.callActionNotSent,
+    CallNoticeKind.replyNotSent => l10n.chatSendFailed,
     CallNoticeKind.hangupSent => l10n.callHangupSent,
     CallNoticeKind.hangupDropped => l10n.callHangupDropped,
     CallNoticeKind.emergencyMayNotBeOut => l10n.callEmergencyMayNotBeOut,

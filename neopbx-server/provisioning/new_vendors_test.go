@@ -213,6 +213,31 @@ func TestFanvilAndGrandstreamPhoneFilesRequireHTTPS(t *testing.T) {
 	}
 }
 
+// The preview of a file says the admin password is set, as the file does,
+// and does not show it.
+func TestThePreviewHasTheAdminPasswordLine(t *testing.T) {
+	c, drivers := testDrivers(t)
+	for id, line := range map[string]string{"mitel-6930": "admin password: ", "avaya-j179": "SET ADMIN_PASSWORD "} {
+		m := c.Model(id)
+		mac := macFor(m.VendorID)
+		p := sampleProfile(id, mac, 1)
+		p.AdminPassword = strings.Repeat("Abc12", 3)
+		for _, spec := range drivers[m.VendorID].Files(m, mac) {
+			if spec.Kind != FileConfig {
+				continue
+			}
+			r, err := drivers[m.VendorID].Render(spec, RenderInput{Profile: &p, Model: m, MAC: mac, Redacted: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if body := strings.ReplaceAll(string(r.Body), `"`, ""); !strings.Contains(body, line+redactedPassword) || strings.Contains(body, p.AdminPassword) ||
+				strings.Contains(fmt.Sprint(r.Warnings), "admin password") {
+				t.Errorf("%s: %v\n%s", id, r.Warnings, body)
+			}
+		}
+	}
+}
+
 func TestGrandstreamNamedAndNumberedSettings(t *testing.T) {
 	c, drivers := testDrivers(t)
 	for _, id := range []string{"grandstream-grp2624", "grandstream-dp752", "grandstream-ht802v2", "grandstream-gds3725"} {

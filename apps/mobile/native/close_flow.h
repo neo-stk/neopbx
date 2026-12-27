@@ -1,7 +1,7 @@
 // What a request to close the window does when the app has no tray: the app
 // first writes what its log still holds ("beforeQuit",
-// lib/core/platform/desktop_window.dart), then the window closes. Shared by
-// the Windows and Linux runners; native/close_flow_test.cpp checks it.
+// lib/core/platform/desktop_window.dart), then the window closes. The Windows
+// runner's; native/close_flow_test.cpp checks it.
 #ifndef NEOPBX_NATIVE_CLOSE_FLOW_H_
 #define NEOPBX_NATIVE_CLOSE_FLOW_H_
 

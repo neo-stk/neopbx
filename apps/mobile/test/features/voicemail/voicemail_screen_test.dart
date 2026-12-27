@@ -18,6 +18,7 @@ import 'package:neopbx/features/voicemail/voicemail_providers.dart';
 import 'package:neopbx/features/voicemail/voicemail_recorder.dart';
 import 'package:neopbx/features/voicemail/voicemail_repository.dart';
 import 'package:neopbx/l10n/l10n.dart';
+import 'package:record/record.dart';
 
 import '../../support/harness.dart';
 
@@ -50,13 +51,48 @@ class _TrackingAudioRepository extends FakeVoicemailRepository {
   }
 }
 
+/// The phone's microphone, which opens when the test lets it.
+class _SlowMicrophone implements AudioRecorder {
+  final opening = <Completer<void>>[];
+  StreamController<Uint8List>? open;
+
+  @override
+  Future<bool> hasPermission({bool request = true}) async => true;
+
+  @override
+  Future<Stream<Uint8List>> startStream(RecordConfig config) async {
+    final gate = Completer<void>();
+    opening.add(gate);
+    await gate.future;
+    return (open = StreamController<Uint8List>()).stream;
+  }
+
+  @override
+  Future<String?> stop() async => _close();
+
+  @override
+  Future<void> cancel() async => _close();
+
+  @override
+  Future<void> dispose() async => _close();
+
+  String? _close() {
+    unawaited(open?.close());
+    open = null;
+    return null;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 final _fixedNow = DateTime(2026, 12, 7, 10, 0);
 
 List<Override> _vmOverrides({
   required VoicemailRepository repo,
   FakeVoicemailAudioPlatform? platform,
   FakeVoicemailAudioPlayer? player,
-  FakeVoicemailGreetingRecorder? recorder,
+  VoicemailGreetingRecorder? recorder,
   CallStarter? callStarter,
   Duration undoDuration = const Duration(milliseconds: 250),
 }) {
@@ -453,6 +489,57 @@ void main() {
   });
 
   group('Greetings and mailbox settings', () {
+    testWidgets('a greeting left before the microphone is open leaves it closed, and the next holds only its own', (
+      tester,
+    ) async {
+      final repo = FakeVoicemailRepository.fernhill(now: _fixedNow);
+      final mic = _SlowMicrophone();
+      await pumpApp(
+        tester,
+        includeVoicemailDefaults: false,
+        overrides: _vmOverrides(repo: repo, recorder: RecordVoicemailGreetingRecorder(mic)),
+      );
+      await _openVoicemailTab(tester);
+      await tester.tap(find.byKey(const Key('voicemail_greetings_button')));
+      await tester.pumpAndSettle();
+      final record = find.byKey(const Key('voicemail_greeting_record_temporary'));
+      await tester.ensureVisible(record);
+      await tester.pumpAndSettle();
+
+      Future<void> pressRecord() async {
+        await tester.tap(record);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('voicemail_record_start')));
+        await tester.pump();
+      }
+
+      await pressRecord();
+      expect(mic.opening, hasLength(1));
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      mic.opening.single.complete();
+      await tester.pump();
+      mic.open?.add(Uint8List(3200));
+      // A subscription's cancel ends outside the test's own clock
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      expect(mic.open, isNull, reason: 'the microphone is open with no sheet');
+
+      await pressRecord();
+      expect(mic.opening, hasLength(2));
+      mic.opening.last.complete();
+      await tester.pump();
+      mic.open!.add(Uint8List(640));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byKey(const Key('voicemail_record_stop')));
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      expect(mic.open, isNull);
+      await tester.tap(find.byKey(const Key('voicemail_record_save')));
+      await tester.pumpAndSettle();
+      expect(repo.uploadedGreetings.single.$3, 44 + 640);
+    });
+
     testWidgets(
       'shows active greeting, handles mic denial, records with level meter, previews, uploads and switches temporary greeting on',
       (tester) async {

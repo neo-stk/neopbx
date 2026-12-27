@@ -194,6 +194,10 @@ func (c *resolverCache) LookupNetIP(ctx context.Context, network, host string) (
 			inner = net.DefaultResolver
 		}
 		r.ips, r.err = inner.LookupNetIP(ctx, network, host)
+		if r.err != nil && errors.Is(ctx.Err(), context.Canceled) {
+			// The asker went away, which says nothing about the name
+			return nil, r.err
+		}
 		r.at = c.now()
 		c.mu.Lock()
 		if c.names == nil || len(c.names) >= resolverMax {

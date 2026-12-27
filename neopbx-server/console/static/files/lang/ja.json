@@ -1219,6 +1219,7 @@
     "schedule_range_invalid": "各時間帯には曜日と、HH:MM 形式で終了より前の開始があり、同じ日の時間帯は重なりません。",
     "scopes_invalid": "スコープはスペースで区切った語です。",
     "second_factor_enrolment_required": "続ける前に2つ目の要素をオンにしてください。",
+    "second_factor_locked": "このアカウントで間違ったコードが多すぎます。パスキーかリカバリーコードを使うか、1 時間後にもう一度お試しください。",
     "second_factor_rate_limited": "コードの入力が多すぎます。5 分待ってからもう一度試してください。",
     "second_factor_required": "このサーバーでは第2の認証要素が必須です。",
     "security_action_invalid": "アクションは allow または block です。",
@@ -9268,6 +9269,7 @@
     "reason_unknown_phone": "この URL や MAC アドレスを持つ電話機はありません。",
     "reason_untrusted_proxy": "信頼されていないプロキシ経由の要求なので、そのアドレスは何も示しません。",
     "reason_user_agent_mismatch": "要求はこのメーカーのこの機種から来ていません。",
+    "reason_window_closed": "ウィンドウが閉じている間に、電話機が自分の URL を尋ねました。許可するにはウィンドウを開いてください。",
     "reason_wrong_token": "URL が古いか間違っています。",
     "reboot": "再起動",
     "reboot_confirm": "電話機 {mac} は今すぐ再起動し、通話中の通話は切れます。",
@@ -9297,6 +9299,7 @@
     "rotate_confirm": "古い URL はすぐに使えなくなります。電話機は新しい URL を受け取るまで古いものを使い続けます。",
     "rotate_done": "電話機に新しい URL ができました。",
     "rotate_menu": "新しい URL を作成…",
+    "rotate_next": "新しい URL を電話機に入力するか、この電話機のウィンドウを開いてください。DHCP または SIP PnP で設定した電話機は次の起動時に URL を見つけます。ほとんどの機種は、工場出荷時の状態に戻してから見つけます。",
     "rotate_title": "新しい URL を作成しますか？",
     "rps_configured": "アカウントが設定されています。",
     "rps_key_id": "アクセスキー ID",
@@ -10256,6 +10259,7 @@
     "allowed_countries_help": "国際通話はこれらの国にのみ発信されます。自国は常に許可されます。",
     "block_help": "0 にすると、誰かが項目を削除するまでブロックします。",
     "block_time": "ブロック時間 (分)",
+    "blocked_phone_hint": "ブロックされたアドレスから過去 1 日間に登録していない電話機は、そこから発信できません。緊急番号にもかけられません。通すには項目を削除してください。",
     "calls_at_once_one": "同時に {count} 通話",
     "calls_at_once_other": "同時に {count} 通話",
     "calls_no_limit": "通話数は無制限",
@@ -10366,7 +10370,8 @@
       "feed_failed": "フィード失敗",
       "feed_fetched": "フィード取得",
       "limited": "制限",
-      "spared": "除外"
+      "spared": "除外",
+      "unproven": "送信元が未確認"
     },
     "length_no_limit": "長さは無制限",
     "limits_title": "外線通話の制限",
@@ -10871,6 +10876,11 @@
         "lead_passkey_unnamed": "パスキーが {username} に追加されました。",
         "lead_totp": "今後は認証アプリが {username} へのサインインを確認します。",
         "subject": "アカウントに 2 つ目の要素が追加されました"
+      },
+      "second_factor_locked": {
+        "lead": "誰かが {username} の正しいパスワードを入力し、その後に間違ったコードを何度も入力しました。",
+        "subject": "{username} で間違ったコードが多すぎます",
+        "until": "{time} まで、このアカウントでは認証アプリのコードを使えません。パスキーとリカバリーコードは引き続き使えます。"
       },
       "second_factor_removed": {
         "lead_admin": "管理者が {username} の認証アプリとパスキーを削除しました。",

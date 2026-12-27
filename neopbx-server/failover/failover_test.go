@@ -257,6 +257,50 @@ func TestAStandbyWithoutTheAutomaticRuleOnlyReports(t *testing.T) {
 	}
 }
 
+// A standby keeps the newest backup it checked when the target has an older
+// one under a newer name.
+func TestAStandbyTakesOnlyABackupUnderItsOwnName(t *testing.T) {
+	ctx := context.Background()
+	shared := t.TempDir()
+	a := newServer(t, "active")
+	b := newServer(t, "standby")
+	pass := passphrase
+	var restarts atomic.Int32
+	svc := standby(t, b, "http://127.0.0.1:9", shared, &pass, &restarts, nil)
+	older := a.backupTo(t.TempDir(), passphrase)
+	time.Sleep(1100 * time.Millisecond) // backup ids carry the second
+	newest := a.backupTo(shared, passphrase)
+	if err := svc.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(older.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(shared, "neopbx-20991231-235959-scheduled-000000.tar")
+	if err := os.WriteFile(name, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Sync(ctx); !errors.Is(err, backup.ErrCorrupt) {
+		t.Errorf("an older backup under a newer name: %v", err)
+	}
+	if st := svc.State(); st.BackupID != newest.Manifest.ID || st.SyncError == "" {
+		t.Errorf("after the sync: %+v", st)
+	}
+	if _, err := backup.Get(b.cfg.BackupDir, newest.Manifest.ID); err != nil {
+		t.Errorf("the checked backup is gone: %v", err)
+	}
+	// The next one is taken again once that file is away
+	if err := os.Remove(name); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1100 * time.Millisecond)
+	next := a.backupTo(shared, passphrase)
+	if err := svc.Sync(ctx); err != nil || svc.State().BackupID != next.Manifest.ID {
+		t.Errorf("the next backup: %v, %+v", err, svc.State())
+	}
+}
+
 func TestTheSettingsOfAStandbyCheck(t *testing.T) {
 	good := Settings{Role: RoleStandby, ActiveURL: "https://pbx.fernhill-it.example", TargetID: 1, SyncMinutes: 15, ProbeSeconds: 30, FailuresToTakeOver: 6}
 	if err := good.Check(); err != nil {

@@ -13,6 +13,21 @@ import 'chat_logic.dart';
 import 'chat_models.dart';
 import 'photo_metadata.dart';
 
+/// The account the extension [extensionId] belongs to, null when the person may chat with nobody
+/// behind it. The list finds parts of names and numbers, so [search], the extension's number or its
+/// person's name, only narrows it.
+Future<String?> colleagueAccountId(NeoPbxApi client, {required String extensionId, required String search}) async {
+  if (extensionId.isEmpty || search.isEmpty) return null;
+  for (var offset = 0; ;) {
+    final page = await client.listChatPeople(search: search, limit: 100, offset: offset);
+    for (final person in page.items) {
+      if (person.extensionId == extensionId) return person.id;
+    }
+    offset += page.items.length;
+    if (page.items.isEmpty || offset >= page.total) return null;
+  }
+}
+
 /// Everything chat reads from and writes to one phone system, plus its live
 /// event stream (`/ws/console-events`).
 abstract interface class ChatRepository {

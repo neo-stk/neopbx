@@ -12,13 +12,13 @@ import (
 
 // A message of a call that may be the emergency service calling back, or
 // of a help line, gets no transcript, and its mail does not wait for one
-// (#2843). A copy in another mailbox keeps that.
+// (#2843). Neither does one whose number could not be checked. A copy in another mailbox keeps that.
 func TestAMessageOfACallBackOrAHelpLineGetsNoTranscript(t *testing.T) {
 	plan, err := numbering.Get("DE")
 	if err != nil {
 		t.Fatal(err)
 	}
-	const did = "+493023125002"
+	const did, unread = "+493023125002", "the countries cannot be read"
 	for _, tc := range []struct {
 		name, number string
 		emergency    time.Duration
@@ -28,6 +28,7 @@ func TestAMessageOfACallBackOrAHelpLineGetsNoTranscript(t *testing.T) {
 		{"within the hour after an emergency call", "03023125017", 10 * time.Minute, true},
 		{"longer after an emergency call", "03023125017", 2 * time.Hour, false},
 		{"a help line", "116123", 0, true},
+		{unread, "03023125017", 0, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			routing := &engine.Routing{Plan: plan, Trunks: map[string]engine.Trunk{"1": {ID: "1", Name: "Carrier", Enabled: true, Inbound: true,
@@ -45,6 +46,11 @@ func TestAMessageOfACallBackOrAHelpLineGetsNoTranscript(t *testing.T) {
 			bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
 			eve, _ := h.extension("203", "Eve Example", "e1", fake.Behaviour{})
 			routing.DIDs[did] = engine.DID{Number: did, TrunkID: "1", DepartmentID: "1", Destination: engine.Ref{Kind: engine.DestinationExtension, ID: idText(bob.id)}}
+			if tc.name == unread {
+				if _, err := h.db.Exec(h.ctx, `ALTER TABLE sites RENAME TO sites_away`); err != nil {
+					t.Fatal(err)
+				}
+			}
 			carrier := h.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{})
 			carrier.CallIn("03023125002", asterisk.Party{Number: tc.number}, nil)
 			h.advance(40 * time.Second)

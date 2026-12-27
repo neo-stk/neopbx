@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 // Every field of the manifest is signed, also one that is added later.
@@ -73,18 +74,140 @@ func TestAnEncryptedBackupWithAChangedManifestIsRefused(t *testing.T) {
 		"a later time, no signature":      func(m *Manifest) { newer(m); m.Signature = "" },
 		"parts left out":                  less,
 		"parts left out and no signature": func(m *Manifest) { less(m); m.Signature = "" },
+		"no signature":                    func(m *Manifest) { m.Signature = "" },
+		"an older version, no signature":  func(m *Manifest) { m.ProductVersion, m.Signature = "1.0.0", "" },
 	} {
 		if _, err := Stage(ctx, here.env, rewriteManifest(t, made.Path, change), StageOptions{Passphrase: testPassphrase}); !errors.Is(err, ErrCorrupt) {
 			t.Errorf("%s: %v", what, err)
 		}
 	}
-	// One from before the signatures still restores
-	old := rewriteManifest(t, made.Path, func(m *Manifest) { m.Signature = "" })
-	if _, err := Stage(ctx, here.env, old, StageOptions{Passphrase: testPassphrase}); err != nil {
-		t.Errorf("without a signature: %v", err)
-	}
 	if _, err := ReadManifest(rewriteManifest(t, made.Path, func(m *Manifest) { m.CreatedAt = later })); !errors.Is(err, ErrNotBackup) {
 		t.Errorf("an id of another time: %v", err)
+	}
+}
+
+// firstRelease is an install of version 1.0.0: its database is at that
+// version's migrations, and its backups have no signature.
+func firstRelease(t *testing.T, dialect string) *install {
+	t.Helper()
+	const migrations = 101
+	ctx := context.Background()
+	in := newInstall(t, dialect)
+	in.close()
+	d := store.SQLite
+	if dialect == "postgres" {
+		d = store.Postgres
+		in.cfg().Database.DSN = freshSchemaDSN(t)
+	} else {
+		for _, suffix := range []string{"", "-wal", "-shm"} {
+			_ = os.Remove(in.cfg().DatabasePath + suffix)
+		}
+	}
+	known, err := store.Migrations(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(ctx, in.cfg().Database, in.cfg().DatabasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	for _, m := range known[:migrations] {
+		if _, err := db.Exec(ctx, m.SQL); err != nil {
+			t.Fatalf("migration %d: %v", m.Version, err)
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)`, m.Version, m.Name,
+			store.TimeValue(time.Now())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in.env.Store, in.env.Version = db, "1.0.0"
+	return in
+}
+
+// A backup of version 1.0.0 has no signature: it restores as it is, with a
+// passphrase and without, and what its payload can tell about its manifest
+// still has to fit.
+func TestABackupFromBeforeTheSignaturesRestores(t *testing.T) {
+	t.Parallel()
+	eachDialect(t, func(t *testing.T, dialect string) {
+		ctx := context.Background()
+		old := firstRelease(t, dialect)
+		old.setConfig("timezone", "Europe/Vienna")
+		unsigned := func(m *Manifest) { m.Signature = "" }
+		locked, plain := rewriteManifest(t, old.made(testPassphrase).Path, unsigned), rewriteManifest(t, old.made("").Path, unsigned)
+		for what, o := range map[string]struct {
+			path string
+			with StageOptions
+		}{
+			"with a passphrase":    {locked, StageOptions{Passphrase: testPassphrase}},
+			"without a passphrase": {plain, StageOptions{Secret: old.read("data/secret")}},
+		} {
+			here := newInstall(t, dialect)
+			res, err := here.restore(o.path, o.with)
+			if err != nil {
+				t.Errorf("%s: %v", what, err)
+			} else if got := here.config("timezone"); got != "Europe/Vienna" || res.Backup.SchemaVersion != 101 {
+				t.Errorf("%s: time zone %q from migration %d", what, got, res.Backup.SchemaVersion)
+			}
+		}
+		here := newInstall(t, dialect)
+		for what, change := range map[string]func(m *Manifest){
+			"a later time": func(m *Manifest) {
+				m.CreatedAt = m.CreatedAt.Add(24 * time.Hour)
+				m.ID = newID(KindManual, m.CreatedAt, m.ID[len(m.ID)-6:])
+			},
+			"parts left out":    func(m *Manifest) { m.Contents = []string{ContentDatabase} },
+			"another migration": func(m *Manifest) { m.SchemaVersion-- },
+		} {
+			if _, err := Stage(ctx, here.env, rewriteManifest(t, locked, change), StageOptions{Passphrase: testPassphrase}); !errors.Is(err, ErrCorrupt) {
+				t.Errorf("%s: %v", what, err)
+			}
+		}
+	})
+}
+
+// A manifest cannot count a backup among those from before the signatures:
+// the database in the payload has its migrations.
+func TestTheDatabaseSaysWhetherABackupHasToBeSigned(t *testing.T) {
+	t.Parallel()
+	eachDialect(t, func(t *testing.T, dialect string) {
+		here, other := newInstall(t, dialect), newInstall(t, dialect)
+		path := rewriteManifest(t, other.made(testPassphrase).Path, func(m *Manifest) {
+			m.SchemaVersion, m.ProductVersion, m.Signature = unsignedSchema, "1.0.0", ""
+		})
+		if _, err := Stage(context.Background(), here.env, path, StageOptions{Passphrase: testPassphrase}); !errors.Is(err, ErrCorrupt) {
+			t.Errorf("staged: %v", err)
+		}
+	})
+}
+
+// The database of a backup is the one in its payload, under the name every
+// version gives it; a manifest that names another file is no backup.
+func TestTheDatabaseIsTheOneInTheBackup(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	here := newRemoteInstall(t)
+	made := here.made(testPassphrase)
+	for _, file := range []string{"database/../../x.db", "database/../database/neopbx.db", "database/neopbx.sql", "database/schema", "database/", "neopbx.db", ""} {
+		for _, signature := range []string{made.Manifest.Signature, ""} {
+			dir := t.TempDir()
+			path := rewriteManifest(t, made.Path, func(m *Manifest) { m.Database.File, m.Signature = file, signature })
+			put(t, dir, path)
+			if _, err := ReadManifest(path); !errors.Is(err, ErrNotBackup) {
+				t.Errorf("%q: %v", file, err)
+			}
+			if _, err := Stage(ctx, here.env, path, StageOptions{Passphrase: testPassphrase}); !errors.Is(err, ErrNotBackup) {
+				t.Errorf("%q staged: %v", file, err)
+			}
+			row, err := here.s.CreateTarget(ctx, "Target "+randomHex(t), true, target.Settings{Kind: target.KindFolder, Path: dir})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := here.s.StartRemoteRestore(ctx, RemoteRestoreRequest{TargetID: row.ID, ID: made.Manifest.ID, Passphrase: testPassphrase}, auditlog.Actor{}); !errors.Is(err, ErrNotBackup) {
+				t.Errorf("%q from a target: %v", file, err)
+			}
+		}
 	}
 }
 

@@ -40,6 +40,27 @@ func TestJSONWriter(t *testing.T) {
 	}
 }
 
+// Brackets that are not the component stay in the message.
+func TestJSONKeepsAddressesInBrackets(t *testing.T) {
+	for line, want := range map[string]jsonEntry{
+		"FATAL: open the database: dial tcp [::1]:5432: refused": {Level: "fatal", Message: "FATAL: open the database: dial tcp [::1]:5432: refused"},
+		"[2001:db8::1]:4711 WARN: closed":                        {Level: "warn", Message: "[2001:db8::1]:4711 WARN: closed"},
+		"[api] ERROR: GET from [::1]:4711: timeout":              {Level: "error", Component: "api", Message: "ERROR: GET from [::1]:4711: timeout"},
+	} {
+		var out bytes.Buffer
+		if _, err := NewJSONWriter(&out).Write([]byte(line)); err != nil {
+			t.Fatal(err)
+		}
+		var got jsonEntry
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Timestamp = ""; got != want {
+			t.Errorf("%q: %+v", line, got)
+		}
+	}
+}
+
 func TestDetectLevel(t *testing.T) {
 	tests := []struct {
 		msg      string

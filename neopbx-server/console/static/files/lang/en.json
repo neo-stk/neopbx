@@ -1219,6 +1219,7 @@
     "schedule_range_invalid": "Each range has a weekday and a start before its end as HH:MM, and the ranges of one day do not overlap.",
     "scopes_invalid": "Scopes are words separated by spaces.",
     "second_factor_enrolment_required": "Turn on a second factor before you continue.",
+    "second_factor_locked": "Too many wrong codes for this account. Use a passkey or a recovery code, or try again in an hour.",
     "second_factor_rate_limited": "Too many codes. Wait 5 minutes and try again.",
     "second_factor_required": "A second factor is required on this server.",
     "security_action_invalid": "The action is allow or block.",
@@ -9268,6 +9269,7 @@
     "reason_unknown_phone": "No phone has this URL or MAC address.",
     "reason_untrusted_proxy": "The request came through an untrusted proxy, so its address says nothing.",
     "reason_user_agent_mismatch": "The request does not come from this vendor's model.",
+    "reason_window_closed": "The phone asked for its URL while its window was closed. Open the window to let it in.",
     "reason_wrong_token": "The URL is an old one or wrong.",
     "reboot": "Reboot",
     "reboot_confirm": "Phone {mac} restarts now and drops a call in progress.",
@@ -9297,6 +9299,7 @@
     "rotate_confirm": "The old URL stops working at once. The phone keeps fetching from it until it gets the new one.",
     "rotate_done": "The phone has a new URL.",
     "rotate_menu": "Get a new URL…",
+    "rotate_next": "Enter the new URL on the phone, or open its window: a phone set up over DHCP or SIP PnP finds it at its next start, most only after a factory reset.",
     "rotate_title": "Get a new URL?",
     "rps_configured": "An account is set up.",
     "rps_key_id": "Access key ID",
@@ -10256,6 +10259,7 @@
     "allowed_countries_help": "Calls abroad go only to these countries. Your own country is always allowed.",
     "block_help": "0 blocks until someone removes the entry.",
     "block_time": "Block time in minutes",
+    "blocked_phone_hint": "A phone that has not registered from a blocked address in the last day cannot call from there, not even emergency numbers. Remove the entry to let it through.",
     "calls_at_once_one": "{count} call at once",
     "calls_at_once_other": "{count} calls at once",
     "calls_no_limit": "Any number of calls",
@@ -10366,7 +10370,8 @@
       "feed_failed": "Feed failed",
       "feed_fetched": "Feed fetched",
       "limited": "Limited",
-      "spared": "Spared"
+      "spared": "Spared",
+      "unproven": "Sender not proven"
     },
     "length_no_limit": "any length",
     "limits_title": "Limits of outside calls",
@@ -10871,6 +10876,11 @@
         "lead_passkey_unnamed": "A passkey was added to {username}.",
         "lead_totp": "An authenticator app now confirms sign-ins to {username}.",
         "subject": "A second factor was added to your account"
+      },
+      "second_factor_locked": {
+        "lead": "Somebody entered the right password of {username} and then too many wrong codes.",
+        "subject": "Too many wrong codes for {username}",
+        "until": "Until {time}, codes from an authenticator app do not work for this account. Passkeys and recovery codes still do."
       },
       "second_factor_removed": {
         "lead_admin": "An administrator removed the authenticator app and the passkeys of {username}.",

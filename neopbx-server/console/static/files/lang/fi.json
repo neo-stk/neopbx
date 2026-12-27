@@ -1219,6 +1219,7 @@
     "schedule_range_invalid": "Jokaisella jaksolla on viikonpäivä ja alku ennen loppua muodossa HH:MM, eivätkä saman päivän jaksot mene päällekkäin.",
     "scopes_invalid": "Scopet ovat välilyönneillä erotettuja sanoja.",
     "second_factor_enrolment_required": "Ota toinen tunnistustapa käyttöön ennen kuin jatkat.",
+    "second_factor_locked": "Liian monta väärää koodia tälle tilille. Käytä pääsyavainta tai palautuskoodia tai yritä uudelleen tunnin kuluttua.",
     "second_factor_rate_limited": "Liian monta koodia. Odota 5 minuuttia ja yritä uudelleen.",
     "second_factor_required": "Tämä palvelin edellyttää toista tunnistustapaa.",
     "security_action_invalid": "Toiminto on allow tai block.",
@@ -9268,6 +9269,7 @@
     "reason_unknown_phone": "Millään puhelimella ei ole tätä URL- tai MAC-osoitetta.",
     "reason_untrusted_proxy": "Pyyntö tuli epäluotettavan välityspalvelimen kautta, joten sen osoite ei kerro mitään.",
     "reason_user_agent_mismatch": "Pyyntö ei tule tältä valmistajan mallilta.",
+    "reason_window_closed": "Puhelin kysyi URL-osoitettaan, kun sen ikkuna oli kiinni. Päästä se sisään avaamalla ikkuna.",
     "reason_wrong_token": "URL on vanha tai väärä.",
     "reboot": "Käynnistä uudelleen",
     "reboot_confirm": "Puhelin {mac} käynnistyy nyt uudelleen ja katkaisee käynnissä olevan puhelun.",
@@ -9297,6 +9299,7 @@
     "rotate_confirm": "Vanha URL lakkaa toimimasta heti. Puhelin käyttää sitä, kunnes saa uuden.",
     "rotate_done": "Puhelimella on uusi URL.",
     "rotate_menu": "Luo uusi URL…",
+    "rotate_next": "Syötä uusi URL puhelimeen tai avaa sen ikkuna: DHCP:n tai SIP PnP:n kautta määritetty puhelin löytää sen seuraavassa käynnistyksessä, useimmat vasta tehdasasetusten palautuksen jälkeen.",
     "rotate_title": "Luodaanko uusi URL?",
     "rps_configured": "Tili on määritetty.",
     "rps_key_id": "Käyttöavaimen tunnus",
@@ -10256,6 +10259,7 @@
     "allowed_countries_help": "Ulkomaanpuhelut menevät vain näihin maihin. Oma maasi on aina sallittu.",
     "block_help": "0 estää, kunnes joku poistaa merkinnän.",
     "block_time": "Eston kesto minuutteina",
+    "blocked_phone_hint": "Puhelin, joka ei ole rekisteröitynyt estetystä osoitteesta viimeisen vuorokauden aikana, ei voi soittaa sieltä, ei edes hätänumeroihin. Poista merkintä, niin se pääsee läpi.",
     "calls_at_once_one": "Puheluita kerralla: {count}",
     "calls_at_once_other": "Puheluita kerralla: {count}",
     "calls_no_limit": "Rajaton määrä puheluita",
@@ -10366,7 +10370,8 @@
       "feed_failed": "Syöte epäonnistui",
       "feed_fetched": "Syöte haettu",
       "limited": "Rajoitettu",
-      "spared": "Säästetty"
+      "spared": "Säästetty",
+      "unproven": "Lähettäjää ei todennettu"
     },
     "length_no_limit": "rajaton kesto",
     "limits_title": "Ulkopuheluiden rajat",
@@ -10871,6 +10876,11 @@
         "lead_passkey_unnamed": "Tilille {username} lisättiin pääsyavain.",
         "lead_totp": "Todennussovellus vahvistaa nyt kirjautumiset tilille {username}.",
         "subject": "Tilillesi lisättiin toinen tunnistustapa"
+      },
+      "second_factor_locked": {
+        "lead": "Joku antoi tilin {username} oikean salasanan ja sen jälkeen liian monta väärää koodia.",
+        "subject": "Liian monta väärää koodia tilille {username}",
+        "until": "Todennussovelluksen koodit eivät toimi tällä tilillä ennen kuin {time}. Pääsyavaimet ja palautuskoodit toimivat edelleen."
       },
       "second_factor_removed": {
         "lead_admin": "Ylläpitäjä poisti tilin {username} todennussovelluksen ja pääsyavaimet.",

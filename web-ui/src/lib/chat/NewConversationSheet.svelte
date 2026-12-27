@@ -81,7 +81,7 @@
 		if (mode !== 'sms' || numbers.length) return;
 		void untrack(async () => {
 			try {
-				numbers = (await listSMSNumbers()).items.filter((n) => n.enabled);
+				numbers = (await listSMSNumbers()).filter((n) => n.enabled);
 				if (numbers[0]) numberId = numbers[0].id;
 			} catch (err) {
 				error = err instanceof Error && err.message ? err.message : t('chat.numbers_failed');

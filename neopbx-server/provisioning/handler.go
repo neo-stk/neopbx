@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -211,8 +212,11 @@ const (
 	// ReasonIdentity: outside an open window, the phone identified itself
 	// differently from its last fetch (decision P98)
 	ReasonIdentity = "identity_changed"
-	ReasonProxy    = "untrusted_proxy"
-	ReasonError    = "error"
+	// ReasonWindowClosed: on the MAC path, a phone at an address it is known
+	// at whose window is closed: it waits until a person opens it
+	ReasonWindowClosed = "window_closed"
+	ReasonProxy        = "untrusted_proxy"
+	ReasonError        = "error"
 	// ReasonTLSRefused: the connection ended before its TLS handshake
 	// did, a firmware without TLS 1.2 or the listener's cipher suites, or
 	// a phone that does not trust the server's certificate
@@ -252,6 +256,8 @@ type outcome struct {
 // the fetch log; requests that name a known phone also into the audit log.
 func (s *Service) ServePhone(w http.ResponseWriter, r *http.Request, req PhoneRequest) {
 	ctx := r.Context()
+	// Read, compared and stored as the same text
+	req.UserAgent = userAgentText(req.UserAgent)
 	o := s.decide(ctx, req)
 	if req.Proxied {
 		s.proxySeen.Store(s.now().UnixMilli())
@@ -263,8 +269,8 @@ func (s *Service) ServePhone(w http.ResponseWriter, r *http.Request, req PhoneRe
 		s.audit(ctx, AuditEvent{Action: "provisioning.address_locked", Address: req.Address,
 			Details: map[string]any{"minutes": int(s.Guard.Lockout / time.Minute)}})
 	}
-	f := Fetch{At: s.now().UTC(), MAC: o.mac, Address: req.Address, UserAgent: truncate(req.UserAgent, 256),
-		File: truncate(req.File, 128), Status: o.status, Reason: o.reason, Secure: req.Secure, Certificate: o.cert, Result: "refused",
+	f := Fetch{At: s.now().UTC(), MAC: o.mac, Address: req.Address, UserAgent: req.UserAgent,
+		File: cleantext.Cut(req.File, 128), Status: o.status, Reason: o.reason, Secure: req.Secure, Certificate: o.cert, Result: "refused",
 		IdentityChanged: o.identityChanged}
 	if o.status == http.StatusOK {
 		f.Result = "served"
@@ -320,6 +326,9 @@ func (s *Service) audit(ctx context.Context, e AuditEvent) {
 		s.Audit(ctx, e)
 	}
 }
+
+// userAgentText is a User-Agent header as the server keeps it.
+func userAgentText(header string) string { return cleantext.Cut(header, 256) }
 
 func refuse(reason string, failure bool) outcome {
 	return outcome{status: http.StatusNotFound, reason: reason, failure: failure, cert: CertNone}
@@ -412,7 +421,11 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 		logging.Logf("provisioning", "ERROR: write %s for %s: %v", spec.Name, ph, err)
 		return notReady()
 	}
-	return s.served(ctx, set, req, &ph, o, ReasonConfig, r.Body, spec.ContentType, s.took(d, m, &ph, spec.Name, mark), trust, s.hostsFor(set, ph).tlsHosts(p.overTLS()))
+	config := s.took(d, m, &ph, spec.Name, mark)
+	if spec.Keeps && m.DECTHandsets == 0 {
+		config = keepsToItsFolder
+	}
+	return s.served(ctx, set, req, &ph, o, ReasonConfig, r.Body, spec.ContentType, config, trust, s.hostsFor(set, ph).tlsHosts(p.overTLS()))
 }
 
 // decideMAC answers a request on the MAC path.
@@ -423,16 +436,23 @@ func (s *Service) decideMAC(ctx context.Context, set Settings, req PhoneRequest)
 		if !ok {
 			continue
 		}
-		if spec.Kind == FilePlaceholder {
+		ua, uaOK := d.ParseUserAgent(req.UserAgent)
+		if mac == "" {
+			mac = ua.MAC
+		}
+		common := func() outcome {
 			r, err := d.Render(spec, RenderInput{})
 			if err != nil {
 				return outcome{status: http.StatusServiceUnavailable, reason: ReasonError, cert: CertNone}
 			}
 			return outcome{status: http.StatusOK, reason: ReasonPlaceholder, body: r.Body, ctype: spec.ContentType, cert: CertNone}
 		}
-		ua, uaOK := d.ParseUserAgent(req.UserAgent)
-		if mac == "" {
-			mac = ua.MAC
+		if spec.Kind == FilePlaceholder {
+			if !spec.Clears || mac == "" {
+				return common()
+			}
+			// It goes out when the phone's own file would, over HTTPS too
+			spec.Secret = true
 		}
 		if mac == "" {
 			return refuse(ReasonUnknownPhone, true)
@@ -484,6 +504,9 @@ func (s *Service) decideMAC(ctx context.Context, set Settings, req PhoneRequest)
 		url, err := s.PhoneURL(set, ph)
 		if err != nil {
 			return notReady()
+		}
+		if spec.Kind == FilePlaceholder {
+			return common()
 		}
 		r, err := d.Render(spec, RenderInput{Model: m, MAC: ph.MAC, PhoneURL: url, Trust: s.phoneTrust(set, ph, false)})
 		if err != nil {
@@ -561,10 +584,20 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 		// address says anything about the phone
 		open, known = false, false
 	}
+	waits := false
+	if macPath && !knownOnMACPath(m, ph) {
+		// Only a window a person opened counts. After a power cut a whole
+		// office may ask here at once: not counted against the address
+		waits = open || known || !req.Proxied && ph.LastFetch != nil && addressKey(ph.LastFetch.Address) == addressKey(req.Address)
+		open, known = open && ph.WindowAddress == "", false
+	}
 	if !open && !known && (macPath || set.FirstContact != FirstContactOpen) {
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonFirstContact, true
-		if req.Proxied {
+		switch {
+		case req.Proxied:
 			base.reason = ReasonProxy
+		case waits:
+			base.reason, base.failure = ReasonWindowClosed, false
 		}
 		return base
 	}
@@ -604,13 +637,15 @@ func identityChanged(d Driver, last *LastFetch, raw string, ua UserAgent, pushed
 	if last == nil || last.UserAgent == "" {
 		return false
 	}
-	before, ok := d.ParseUserAgent(last.UserAgent)
+	// An older version stored the header as it came
+	stored := userAgentText(last.UserAgent)
+	before, ok := d.ParseUserAgent(stored)
 	if !ok {
 		return true
 	}
 	return !strings.EqualFold(before.Model, ua.Model) || before.MAC != ua.MAC ||
 		firmwareLine(before.Firmware) != firmwareLine(ua.Firmware) && (pushed == "" || ua.Firmware != pushed) ||
-		userAgentForm(last.UserAgent, before) != userAgentForm(raw, ua)
+		userAgentForm(stored, before) != userAgentForm(raw, ua)
 }
 
 // firmwareLine is the line of a version: its parts but the last, two at
@@ -647,7 +682,7 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	if s.windowOpen(ph, req.Address) && !req.Proxied {
 		remember = addressKey(req.Address)
 	}
-	last := LastFetch{At: now.UTC(), Address: req.Address, UserAgent: truncate(req.UserAgent, 256), Firmware: o.firmware,
+	last := LastFetch{At: now.UTC(), Address: req.Address, UserAgent: req.UserAgent, Firmware: o.firmware,
 		Certified: o.cert == CertVerified}
 	if last.Certified {
 		last.CertificateEnds = authorityEnds(req.TLS, s.Catalog.Vendor(s.Catalog.Model(ph.Model).VendorID), now)
@@ -682,13 +717,6 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	}
 	o.status, o.reason, o.body, o.ctype = http.StatusOK, reason, body, ctype
 	return o
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }
 
 func sortedKeys[V any](m map[string]V) []string {

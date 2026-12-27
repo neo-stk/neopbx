@@ -10,6 +10,7 @@
 
 import * as v from 'valibot';
 import { api, wrapped } from './client.ts';
+import { allItems } from './pages.ts';
 import { pageOf } from './users.ts';
 
 export const HotDeskDevice = v.object({
@@ -119,17 +120,16 @@ export function updateDeskUser(
 	});
 }
 
-/** The extensions the person may see, by number (up to 500, enough for a picker) */
-export async function extensionChoices(signal?: AbortSignal): Promise<ExtensionChoice[]> {
-	const page = await api(wrapped(pageOf(ExtensionChoice)), '/api/extensions', {
-		query: { limit: 500 },
-		signal
-	});
-	return page.items;
+/** Every extension the person may see, by number */
+export function extensionChoices(signal?: AbortSignal): Promise<ExtensionChoice[]> {
+	return allItems((limit, offset) =>
+		api(wrapped(pageOf(ExtensionChoice)), '/api/extensions', { query: { limit, offset }, signal })
+	);
 }
 
-/** The devices the person may see (up to 500) */
-export async function deviceChoices(signal?: AbortSignal): Promise<DeviceChoice[]> {
-	const page = await api(wrapped(pageOf(DeviceChoice)), '/api/devices', { query: { limit: 500 }, signal });
-	return page.items;
+/** Every device the person may see */
+export function deviceChoices(signal?: AbortSignal): Promise<DeviceChoice[]> {
+	return allItems((limit, offset) =>
+		api(wrapped(pageOf(DeviceChoice)), '/api/devices', { query: { limit, offset }, signal })
+	);
 }

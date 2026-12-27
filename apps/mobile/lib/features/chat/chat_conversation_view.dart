@@ -1359,8 +1359,8 @@ class _Composer extends StatelessWidget {
         children: [
           if (replyTo != null)
             _ComposerBanner(
-              title: l10n.chatReplyingTo(replyTo!.author.name),
-              subtitle: replyTo!.body,
+              title: l10n.chatReplyingTo(sanitizeChatSingleLine(replyTo!.author.name)),
+              subtitle: sanitizeChatSingleLine(replyTo!.body),
               cancelLabel: l10n.chatCancelReply,
               onCancel: onCancelReply,
             ),

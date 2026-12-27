@@ -925,8 +925,12 @@
 		bar.appendChild(state);
 		bar.appendChild(mute);
 		bar.appendChild(hang);
-		var ctl = null;
+		// Until the call script runs there is nothing to hang up or mute:
+		// both are remembered here.
+		var ctl = null, over = false, muted = false;
 		function done(key) {
+			if (over) return;
+			over = true;
 			state.textContent = self.t(key);
 			self.inCall = false;
 			self.hangup = null;
@@ -940,10 +944,13 @@
 			var on = mute.getAttribute('aria-pressed') !== 'true';
 			mute.setAttribute('aria-pressed', String(on));
 			mute.textContent = on ? self.t('unmute') : self.t('mute');
+			muted = on;
 			if (ctl) ctl.mute(on);
 		});
 		this.loadCall().then(function (lib) {
+			if (over) return;
 			return self.post('call', { token: self.token }).then(function (g) {
+				if (over) return;
 				ctl = lib.start({
 					base: self.base, grant: g, name: '',
 					onstate: function (s) {
@@ -954,6 +961,7 @@
 						else if (s === 'failed') done('call_failed');
 					}
 				});
+				ctl.mute(muted);
 			});
 		}).catch(function (err) {
 			done(err && err.code === 'widget_busy' ? 'error_busy' : 'call_failed');

@@ -46,6 +46,7 @@ type Store struct {
 	db        *store.DB
 	now       func() time.Time
 	onRevoked func()
+	onSignIn  func()
 }
 
 func New(db *store.DB, now func() time.Time) *Store {
@@ -56,6 +57,20 @@ func New(db *store.DB, now func() time.Time) *Store {
 // ends an app session (eviction, refresh reuse, removal or housekeeping
 // of an expired one), so Asterisk drops its linked calling device.
 func (s *Store) SetOnRevoked(fn func()) { s.onRevoked = fn }
+
+// SetOnSignIn registers a callback called after a committed transaction
+// made a session, for the count of sign-ins.
+func (s *Store) SetOnSignIn(fn func()) { s.onSignIn = fn }
+
+// created runs the callbacks of a session that was made.
+func (s *Store) created(evicted bool) {
+	if s.onSignIn != nil {
+		s.onSignIn()
+	}
+	if evicted {
+		s.notifyRevoked()
+	}
+}
 
 func (s *Store) notifyRevoked() {
 	if s.onRevoked != nil {
@@ -165,8 +180,8 @@ func (s *Store) Create(ctx context.Context, in SignIn) (Pair, error) {
 		pair, _, _, evicted, err = s.create(ctx, tx, in)
 		return err
 	})
-	if err == nil && evicted {
-		s.notifyRevoked()
+	if err == nil {
+		s.created(evicted)
 	}
 	return pair, err
 }
@@ -185,8 +200,8 @@ func (s *Store) CreateAfter(ctx context.Context, in SignIn, check func(*store.Tx
 		pair, _, _, evicted, err = s.create(ctx, tx, in)
 		return err
 	})
-	if err == nil && evicted {
-		s.notifyRevoked()
+	if err == nil {
+		s.created(evicted)
 	}
 	return pair, err
 }

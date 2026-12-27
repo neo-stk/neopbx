@@ -144,7 +144,9 @@ func TestTheSIPBlockerKeepsTrunksPhonesAndAllowedAddressesOut(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 	contacts := []netip.Addr{netip.MustParseAddr("198.51.100.77"), netip.MustParseAddr("192.0.2.66")}
 	b := &SIPBlocker{S: s, Firewall: fw, Now: func() time.Time { return now },
-		Contacts: func(context.Context) ([]netip.Addr, error) { return contacts, nil },
+		Contacts: func(context.Context) (map[string][]netip.Addr, error) {
+			return map[string][]netip.Addr{"dev-1": contacts}, nil
+		},
 		Resolve: func(_ context.Context, host string) ([]netip.Addr, error) {
 			if host != "sip.provider.example" {
 				return nil, errors.New("unknown host")
@@ -463,7 +465,7 @@ func TestAFailedLookupKeepsTheTrunksLastAddressesOut(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 	fail := false
 	b := &SIPBlocker{S: s, Firewall: fw, Now: func() time.Time { return now },
-		Contacts: func(context.Context) ([]netip.Addr, error) { return nil, nil },
+		Contacts: func(context.Context) (map[string][]netip.Addr, error) { return nil, nil },
 		Resolve: func(context.Context, string) ([]netip.Addr, error) {
 			if fail {
 				return nil, errors.New("no answer")
@@ -506,7 +508,9 @@ func TestTheSetIsRebuiltOnlyWhenWhatItIsMadeOfChanges(t *testing.T) {
 	t.Cleanup(func() { lastSIP.Store(nil) })
 	fw := &recordingFirewall{}
 	var contacts []netip.Addr
-	b := &SIPBlocker{S: s, Firewall: fw, Contacts: func(context.Context) ([]netip.Addr, error) { return contacts, nil }}
+	b := &SIPBlocker{S: s, Firewall: fw, Contacts: func(context.Context) (map[string][]netip.Addr, error) {
+		return map[string][]netip.Addr{"dev-1": contacts}, nil
+	}}
 	sync := func(what string, want int) {
 		t.Helper()
 		if err := b.Sync(t.Context()); err != nil {
@@ -549,7 +553,9 @@ func TestAsteriskListNeverBlocksPhonesAndTrunksWithoutTheFirewall(t *testing.T) 
 	t.Cleanup(func() { lastSIP.Store(nil) })
 	var contacts []netip.Addr
 	b := &SIPBlocker{S: s, Reason: FirewallNoPermission,
-		Contacts: func(context.Context) ([]netip.Addr, error) { return contacts, nil },
+		Contacts: func(context.Context) (map[string][]netip.Addr, error) {
+			return map[string][]netip.Addr{"dev-1": contacts}, nil
+		},
 		Resolve: func(context.Context, string) ([]netip.Addr, error) {
 			return []netip.Addr{netip.MustParseAddr("203.0.113.20")}, nil
 		}}

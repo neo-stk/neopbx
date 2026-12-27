@@ -888,6 +888,15 @@ func TestLiveChatCallGrantsReachOnlyTheDestination(t *testing.T) {
 		if a := other.plain("POST", "/widget/v1/w/"+key+"/call", map[string]any{"token": second}); a.code() != "widget_busy" {
 			t.Errorf("a second call with one slot: %d %s", a.status, a.raw)
 		}
+		// Hung up before its socket opened, the visitor calls again at once
+		unused := g["token"].(string)
+		g = v.plain("POST", "/widget/v1/w/"+key+"/call", map[string]any{"token": token}).want(t, 201, "call again").data()
+		if _, err := lc.svc.OpenGrant(context.Background(), unused, sitePage, "198.51.100.90"); err == nil {
+			t.Error("a grant opens after a newer one took its place")
+		}
+		if n := lc.svc.ActiveCalls(); n != 1 {
+			t.Errorf("%d calls hold a slot, want 1", n)
+		}
 		user := g["user"].(string)
 		if _, ok := lc.svc.ClaimGuest(context.Background(), user); ok {
 			t.Error("the engine admits a guest whose socket is not open")
@@ -901,6 +910,9 @@ func TestLiveChatCallGrantsReachOnlyTheDestination(t *testing.T) {
 		}
 		if _, err := lc.svc.OpenGrant(context.Background(), g["token"].(string), sitePage, "198.51.100.90"); err == nil {
 			t.Error("a grant opens twice")
+		}
+		if a := v.plain("POST", "/widget/v1/w/"+key+"/call", map[string]any{"token": token}); a.code() != "widget_busy" {
+			t.Errorf("a second call while the first runs: %d %s", a.status, a.raw)
 		}
 		guest, ok := lc.svc.ClaimGuest(context.Background(), user)
 		if !ok || guest.Destination != (engine.Ref{Kind: "extension", ID: ext}) || guest.MaxDuration != 10*time.Minute {

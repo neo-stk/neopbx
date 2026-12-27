@@ -1219,6 +1219,7 @@
     "schedule_range_invalid": "Fiecare interval are o zi a săptămânii și un început înainte de sfârșit ca HH:MM, iar intervalele unei zile nu se suprapun.",
     "scopes_invalid": "Scope-urile sunt cuvinte separate prin spații.",
     "second_factor_enrolment_required": "Activează un al doilea factor înainte să continui.",
+    "second_factor_locked": "Prea multe coduri greșite pentru acest cont. Folosește o cheie de acces sau un cod de recuperare ori încearcă din nou peste o oră.",
     "second_factor_rate_limited": "Prea multe coduri. Așteaptă 5 minute și încearcă din nou.",
     "second_factor_required": "Pe acest server este obligatoriu un al doilea factor de autentificare.",
     "security_action_invalid": "Acțiunea este allow sau block.",
@@ -9268,6 +9269,7 @@
     "reason_unknown_phone": "Niciun telefon nu are acest URL sau această adresă MAC.",
     "reason_untrusted_proxy": "Cererea a venit printr-un proxy nesigur, deci adresa ei nu spune nimic.",
     "reason_user_agent_mismatch": "Cererea nu vine de la acest model al producătorului.",
+    "reason_window_closed": "Telefonul și-a cerut URL-ul în timp ce fereastra lui era închisă. Deschide fereastra ca să-l lași să intre.",
     "reason_wrong_token": "URL-ul este vechi sau greșit.",
     "reboot": "Repornește",
     "reboot_confirm": "Telefonul {mac} repornește acum și întrerupe un apel în curs.",
@@ -9297,6 +9299,7 @@
     "rotate_confirm": "URL-ul vechi nu mai funcționează imediat. Telefonul îl folosește până primește unul nou.",
     "rotate_done": "Telefonul are un URL nou.",
     "rotate_menu": "Obține un URL nou…",
+    "rotate_next": "Introdu noul URL pe telefon sau deschide-i fereastra: un telefon configurat prin DHCP sau SIP PnP îl găsește la următoarea pornire, cele mai multe abia după revenirea la setările din fabrică.",
     "rotate_title": "Obții un URL nou?",
     "rps_configured": "Un cont este configurat.",
     "rps_key_id": "ID cheie de acces",
@@ -10257,6 +10260,7 @@
     "allowed_countries_help": "Apelurile în străinătate merg doar către aceste țări. Țara ta este mereu permisă.",
     "block_help": "0 blochează până când cineva elimină intrarea.",
     "block_time": "Durata blocării în minute",
+    "blocked_phone_hint": "Un telefon care nu s-a înregistrat de la o adresă blocată în ultima zi nu poate suna de acolo, nici măcar la numerele de urgență. Elimină intrarea ca să îl lași să treacă.",
     "calls_at_once_one": "Apeluri simultane: {count}",
     "calls_at_once_other": "Apeluri simultane: {count}",
     "calls_no_limit": "Oricâte apeluri",
@@ -10367,7 +10371,8 @@
       "feed_failed": "Sursă eșuată",
       "feed_fetched": "Sursă descărcată",
       "limited": "Limitată",
-      "spared": "Cruțată"
+      "spared": "Cruțată",
+      "unproven": "Expeditor nedovedit"
     },
     "length_no_limit": "orice durată",
     "limits_title": "Limite pentru apelurile externe",
@@ -10872,6 +10877,11 @@
         "lead_passkey_unnamed": "A fost adăugată o cheie de acces la {username}.",
         "lead_totp": "O aplicație de autentificare confirmă acum conectările la {username}.",
         "subject": "Contului tău i s-a adăugat un al doilea factor"
+      },
+      "second_factor_locked": {
+        "lead": "Cineva a introdus parola corectă a contului {username} și apoi prea multe coduri greșite.",
+        "subject": "Prea multe coduri greșite pentru {username}",
+        "until": "Până la {time}, codurile dintr-o aplicație de autentificare nu funcționează pentru acest cont. Cheile de acces și codurile de recuperare funcționează în continuare."
       },
       "second_factor_removed": {
         "lead_admin": "Un administrator a eliminat aplicația de autentificare și cheile de acces pentru {username}.",

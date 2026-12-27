@@ -121,6 +121,7 @@
 
 	async function save() {
 		await saveAndConfirm(draft, async (changes) => {
+			if (changes.some((c) => fieldErrors[c.field])) throw new Error(t('certs.fix_fields'));
 			const body: Partial<CallingSettings> = {};
 			const handling: Partial<CallHandling> = {};
 			let tone = draft.values.monitor_tone === 'on';
@@ -157,7 +158,9 @@
 	);
 	const retentionError = $derived.by(() => {
 		const n = Number(draft.values.journal_retention_days);
-		return Number.isInteger(n) && n >= 0 && n <= 3650 ? '' : t('settings.calling.retention_invalid');
+		return draft.values.journal_retention_days.trim() && Number.isInteger(n) && n >= 0 && n <= 3650
+			? ''
+			: t('settings.calling.retention_invalid');
 	});
 	const ringError = $derived.by(() => {
 		const n = Number(draft.values.transfer_ring_seconds);
@@ -179,6 +182,13 @@
 	const areaError = $derived(
 		/^[0-9]{0,6}$/.test(draft.values.area_code.trim()) ? '' : t('settings.calling.area_code_invalid')
 	);
+	/** What the page says at each field; nothing marked is saved */
+	const fieldErrors = $derived<Record<string, string>>({
+		journal_retention_days: retentionError,
+		transfer_ring_seconds: ringError,
+		dial_by_name_per_day: namesError,
+		area_code: areaError
+	});
 </script>
 
 {#if error}

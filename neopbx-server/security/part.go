@@ -75,6 +75,7 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	// and the host's included, each permitted after the denies of a
 	// network that holds it (decisions P154a, P154c)
 	extra := append(trunkNetworks(m.Asterisk.Trunks), p.S.sipBlocker.Load().Exceptions()...)
+	extra = append(extra, p.S.phonePrefixes(p.S.now())...)
 	self := append(slices.Clone(own), host...)
 	if a, err := netip.ParseAddr(m.Asterisk.System.ExternalAddress); err == nil {
 		self = append(self, a)
@@ -101,7 +102,10 @@ var hostAddrs = sipfirewall.HostAddrs
 // ports of the SIP listeners, the trunks' servers and match entries, and
 // the server's own addresses.
 func sipModelOf(c astconf.Config, own []netip.Addr) *sipModel {
-	out := &sipModel{own: slices.Clone(own)}
+	out := &sipModel{own: slices.Clone(own), fromConnection: map[string]bool{}}
+	for _, d := range c.Devices {
+		out.fromConnection[astconf.DeviceEndpoint(d.ID)] = d.RewritesContact()
+	}
 	s := c.System
 	// Each listener with its own protocol: TLS is TCP
 	for _, l := range []struct {
@@ -116,7 +120,9 @@ func sipModelOf(c astconf.Config, own []netip.Addr) *sipModel {
 	if a, err := netip.ParseAddr(s.ExternalAddress); err == nil {
 		out.own = append(out.own, a.Unmap())
 	}
+	out.trunkNetworks = trunkNetworks(c.Trunks)
 	for _, t := range c.Trunks {
+		out.fromConnection[astconf.TrunkEndpoint(t.ID)] = t.Mode == astconf.TrunkPeer && !t.NATOff
 		out.trunkHosts = append(out.trunkHosts, t.Servers()...)
 		out.trunkHosts = append(out.trunkHosts, t.Match...)
 	}

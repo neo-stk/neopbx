@@ -29,7 +29,7 @@
 		type ConferenceRoom,
 		type Participant
 	} from '#lib/api/conferences.ts';
-	import { listDepartments } from '#lib/api/departments.ts';
+	import { allDepartments } from '#lib/api/departments.ts';
 	import { extensionChoices, type ExtensionChoice } from '#lib/api/hotdesk.ts';
 	import {
 		CALLEE_STATE,
@@ -226,8 +226,8 @@
 			(list) => (extensions = list),
 			() => (extensions = [])
 		);
-		listDepartments({ limit: 200, offset: 0 }, ctrl.signal).then(
-			(p) => (departments = p.items.map((d) => ({ value: String(d.id), label: d.name }))),
+		allDepartments(ctrl.signal).then(
+			(list) => (departments = list.map((d) => ({ value: String(d.id), label: d.name }))),
 			() => (departments = [])
 		);
 		return () => ctrl.abort();

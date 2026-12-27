@@ -3247,8 +3247,10 @@ jobs:
       max-parallel: ${{ github.event_name == 'pull_request' && 10 || 1 }}
       matrix:
         include:
+          # The oldest system the app runs on: a build needs at least the C
+          # library and GLib it was made with (desktop-release.yml too)
           - part: linux
-            os: ubuntu-latest
+            os: ubuntu-22.04
           - part: windows
             os: windows-latest
     defaults:
@@ -3265,7 +3267,8 @@ jobs:
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
             mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/package_linux.sh apps/mobile/tool/package_windows.sh apps/mobile/tool/package_macos.sh \
-            apps/mobile/tool/ci_desktop_packages.sh apps/mobile/tool/fax_printer.sh apps/mobile/tool/check_fax_printer.sh
+            apps/mobile/tool/ci_desktop_packages.sh apps/mobile/tool/check_bare_linux.sh \
+            apps/mobile/tool/fax_printer.sh apps/mobile/tool/check_fax_printer.sh
 
       - uses: ./.github/actions/go
 
@@ -3282,7 +3285,7 @@ jobs:
           packages: >-
             clang cmake ninja-build pkg-config
             libgtk-3-dev libsecret-1-dev libpulse-dev libblkid-dev liblzma-dev
-            rpm libfuse2t64 xvfb dbus-x11
+            rpm libfuse2 xvfb dbus-x11
 
       # appimagetool and the AppImage runtime, pinned by their SHA-256
       - name: appimagetool
