@@ -1560,14 +1560,21 @@ Who else can use the install key and the session on the same computer:
     server an administrator preset (#1838). A finished update's folder stays until the next
     update; uninstalling removes them all (`update clean`, run by the MSI as the system).
   - AppImage: the hand-over writes a new file beside the old one and checks it; nothing else changes
-    until the app's last word before it quits, so a cancelled one leaves nothing. Then the running
-    file gets a second name (`<name>.before-update`) and the new one is moved over it, started by a
-    small shell once the old app has ended, in the tray when it was there. When the new one ends
-    with an error in its first 20 seconds while the session goes on, the shell puts the old one back
-    and starts it; being told to end, as at a sign-out or a shutdown, is no such error. The app
-    takes the old file away once it has run for 25 seconds. A file that is no longer the one the app
+    until the app's last word before it quits, so a cancelled one leaves nothing. Then, unless a
+    call or a fax has begun, the running file gets a second name (`<name>.before-update`) and the
+    new one is moved over it, started by a small shell once the old app has ended, in the tray when
+    it was there. When the new one ends with an error in its first 20 seconds while the session goes
+    on, the shell puts the old one back and starts it; being told to end, as at a sign-out or a
+    shutdown, is no such error. The app takes the old file away once it has run for 25 seconds. One
+    that begins after that goes on: the app ends once it is over (after an emergency call an hour
+    later, and at the next quiet moment when nobody asked), with its fax printer running meanwhile.
+    When the shell does not start, the old file goes back. A file that is no longer the one the app
     was started from is neither replaced nor kept. An AppImage in a folder the account cannot change
-    (put in /opt by root) is not offered: Settings says to move it.
+    (put in /opt by root) is not offered: Settings says to move it. Two accounts that share one
+    AppImage in a folder both can change update it under each other: the one still running keeps its
+    version until it ends. A sign-out is told from a crash by the session's screen and by
+    `loginctl`; where neither says so, an app that ends with an error at the sign-out brings the old
+    file back, and the update waits for Quit or **Restart now**.
   - Disk image, deb, rpm: installed for the whole computer, with no raised step of the app's
     (P155a (5)): Settings only says that the version is out and who installs it; nothing is
     downloaded and no installer is offered.

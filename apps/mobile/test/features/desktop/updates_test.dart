@@ -638,7 +638,9 @@ void main() {
 
     var clock = Duration.zero;
     var wall = DateTime(2027);
+    Future<void> Function(bool Function() busy)? go;
     setUp(() {
+      go = null;
       clock = Duration.zero;
       wall = DateTime(2027);
     });
@@ -668,7 +670,7 @@ void main() {
           callStateSourceProvider.overrideWithValue(calls),
           packageInstallerProvider.overrideWithValue(
             (file, kind, version, {required unasked}) async =>
-                InstallStart(quit: await installer(file, kind), cancel: () async => cancels++),
+                InstallStart(quit: await installer(file, kind), cancel: () async => cancels++, go: go),
           ),
           updateResultFileProvider.overrideWithValue(resultFile),
           installGateProvider.overrideWithValue(gate),
@@ -1069,6 +1071,58 @@ void main() {
       expect(second.file.parent.existsSync(), isFalse);
     });
 
+    test('a call that begins at the last word takes the update back', () async {
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      go = (busy) async {
+        calls.set(CallSamples.active);
+        if (busy()) throw const UpdateTakenBack();
+      };
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect((cancels, window.events.length), (1, 0));
+      expect(c.read(updatesProvider).failed, isNull);
+      expect(c.read(updatesProvider).ready, isNotNull);
+    });
+
+    test('a call that begins once the new version is in place goes on, and the app ends after it', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async => true,
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      go = (_) async => calls.set(CallSamples.active);
+      final done = c.read(updatesProvider.notifier).installNow();
+      await Future<void>.delayed(Updates.overEvery * 2);
+      expect(window.events, isEmpty);
+      expect(cancels, 0);
+      expect(steps, ['stop', 'resume'], reason: 'the fax printer runs meanwhile');
+      calls.set(null);
+      expect(await done, InstallOutcome.started);
+      expect(window.events, ['quit']);
+      expect(steps.last, 'stop');
+    });
+
+    test('an emergency call that begins then is never ended by it, nor the hour after', () async {
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      go = (_) async {
+        calls.set(CallSamples.active);
+        c.read(lastEmergencyCallProvider.notifier).up();
+      };
+      final done = c.read(updatesProvider.notifier).installNow();
+      await pumpEventQueue();
+      calls.set(null);
+      clock = const Duration(minutes: 59);
+      await Future<void>.delayed(Updates.overEvery * 2);
+      expect(window.events, isEmpty, reason: 'they may call back');
+      clock = const Duration(minutes: 61);
+      expect(await done, InstallOutcome.started);
+      expect(window.events, ['quit']);
+    });
+
     group('by itself at a quiet moment (#3228)', () {
       const quiet = QuietMoment.idle;
 
@@ -1263,6 +1317,20 @@ void main() {
           expect(await updates.installNow(), InstallOutcome.started);
         },
       );
+
+      test('a fax printer that cannot pause does not have GitHub asked every minute', () async {
+        gate = InstallGate(ask: () async => false, stop: () async {}, resume: () async {});
+        final (_, updates) = await ready(
+          more: [quietInstallGateProvider.overrideWith((ref) => ref.watch(installGateProvider))],
+        );
+        clock = quiet;
+        source.fetched.clear();
+        for (var i = 0; i < 5; i++) {
+          await updates.installWhenQuiet();
+        }
+        expect(installed, isEmpty);
+        expect(source.fetched.where((u) => u.contains('api.github.com')), hasLength(1));
+      });
 
       test('no version twice, however long ago it was tried', () async {
         final prefs = MemoryPreferencesStore();
@@ -1544,12 +1612,34 @@ void main() {
       final image = running();
       final under = await handOver(image);
       target.writeAsStringSync('a build put there by hand');
-      await expectLater(under.go!(), throwsA(isA<FileSystemException>()));
+      await expectLater(under.go!(() => false), throwsA(isA<FileSystemException>()));
       await under.cancel!();
       expect(names(), {'NeoPBX.AppImage', 'new.AppImage'});
       expect(target.readAsStringSync(), 'a build put there by hand');
       await expectLater(handOver(image), throwsA(isA<FileSystemException>()));
       expect(names(), {'NeoPBX.AppImage', 'new.AppImage'});
+    });
+
+    test('a call that begins right before the move leaves the file that runs', () async {
+      final under = await handOver();
+      await expectLater(under.go!(() => true), throwsA(isA<UpdateTakenBack>()));
+      await under.cancel!();
+      expect(names(), {'NeoPBX.AppImage', 'new.AppImage'});
+      expect(target.readAsStringSync(), 'old build');
+    });
+
+    test('nothing that starts the new one: the file that runs is back in its place', () async {
+      final under = await installPackage(
+        package,
+        'appimage',
+        AppVersion.parse('1.1.0')!,
+        running: running(),
+        restartShell: '${dir.path}/no-shell',
+      );
+      await expectLater(under.go!(() => false), throwsA(isA<ProcessException>()));
+      await under.cancel!();
+      expect(names(), {'NeoPBX.AppImage', 'new.AppImage'});
+      expect(target.readAsStringSync(), 'old build');
     });
 
     test('a link in its place: nothing it points to is replaced', () async {

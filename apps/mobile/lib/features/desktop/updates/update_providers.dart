@@ -50,10 +50,16 @@ class InstallStart {
   final bool quit;
 
   /// The app's last word before it quits, where the step waits for one:
-  /// nothing it changes before this outlasts [cancel]. It throws when the
-  /// install cannot go on.
-  final Future<void> Function()? go;
+  /// nothing it changes before this outlasts [cancel]. It asks [busy] once
+  /// more right before that, and throws [UpdateTakenBack] when it is; it
+  /// throws anything else when the install cannot go on.
+  final Future<void> Function(bool Function() busy)? go;
   final Future<void> Function()? cancel;
+}
+
+/// A call or a fax began at the last moment: nothing was changed.
+class UpdateTakenBack implements Exception {
+  const UpdateTakenBack();
 }
 
 /// [unasked]: nobody pressed anything, so the window comes back behind what
@@ -142,7 +148,16 @@ class AppImageReplacement {
     final made = AppImageReplacement._(next, target, running);
     try {
       made._checkRunning();
-      await package.openRead().pipe(next.openWrite());
+      final out = await next.open(mode: FileMode.writeOnly);
+      try {
+        await for (final chunk in package.openRead()) {
+          await out.writeFrom(chunk);
+        }
+        // On the disk before it takes the other's place: a power cut must not leave half a file there
+        await out.flush();
+      } finally {
+        await out.close();
+      }
       if (await next.length() != await package.length()) throw const FileSystemException('copy');
       final chmod = await Process.run('/bin/chmod', ['755', next.path]);
       if (chmod.exitCode != 0) throw const FileSystemException('chmod');
@@ -170,8 +185,8 @@ class AppImageReplacement {
 
   /// Moves the new file over the running one in one step. The running one
   /// stays under a second name, which it gives; null where that name is
-  /// taken by something else, such as a folder.
-  Future<String?> commit() async {
+  /// taken by something else, such as a folder. Not done while [busy].
+  Future<String?> commit({bool Function()? busy}) async {
     _checkRunning();
     final before = appImageBefore(target);
     forgetAppImageBefore(target);
@@ -183,12 +198,18 @@ class AppImageReplacement {
       kept = before;
     }
     try {
-      await _next.rename(target);
+      if (busy?.call() ?? false) throw const UpdateTakenBack();
+      _next.renameSync(target);
     } on Object {
       if (kept != null) forgetAppImageBefore(target);
       rethrow;
     }
     return kept;
+  }
+
+  /// Puts the file [before] that [commit] kept back in its place.
+  void undo(String? before) {
+    if (before != null) File(before).renameSync(target);
   }
 }
 
@@ -240,6 +261,7 @@ Future<InstallStart> installPackage(
   bool hidden = false,
   bool behind = false,
   ({String path, FileStat stat})? running,
+  @visibleForTesting String? restartShell,
 }) async {
   switch (kind) {
     case 'exe' || 'msi':
@@ -287,8 +309,8 @@ Future<InstallStart> installPackage(
       return InstallStart(
         quit: true,
         cancel: replacement.drop,
-        go: () async {
-          final before = await replacement.commit();
+        go: (busy) async {
+          final before = await replacement.commit(busy: busy);
           // Started once this app has quit: started before, it would hand its start to the app still running
           final (shell, args) = appImageRestart(
             pid,
@@ -297,7 +319,13 @@ Future<InstallStart> installPackage(
             hidden: hidden,
             behind: behind,
           );
-          await Process.start(shell, args, mode: ProcessStartMode.detached);
+          try {
+            await Process.start(restartShell ?? shell, args, mode: ProcessStartMode.detached);
+          } on Object {
+            // Nothing would start the new one: the version that runs stays the one that is there
+            replacement.undo(before);
+            rethrow;
+          }
         },
       );
     default:
@@ -889,7 +917,8 @@ class Updates extends Notifier<UpdateState> {
       if (noise != null) _log('waits', version: ready.update.version, reason: noise);
     }
     if (noise != null || !await _stillOffered(ready.update.version)) return;
-    await _install(quitting: false, unasked: true);
+    // Not let through, as by a fax printer that cannot pause: not again every minute
+    if (await _install(quitting: false, unasked: true) == InstallOutcome.cancelled) _askedAgain = DateTime.now();
   }
 
   /// Looks once more right before an install nobody asked for: a release
@@ -1065,17 +1094,54 @@ class Updates extends Notifier<UpdateState> {
       await gate.stop();
       if (busy()) return await _cancel(start, gate, version, before);
       try {
-        await start.go?.call();
+        await start.go?.call(busy);
+      } on UpdateTakenBack {
+        return await _cancel(start, gate, version, before);
       } on Object catch (e) {
         await start.cancel?.call();
         return await _notStarted(e, gate, ready, quitting: quitting);
       }
       _log('installing', version: version, reason: unasked ? 'quiet' : null);
       state = UpdateState(checkedAt: state.checkedAt);
+      // One that began while the new version took its place goes on: the app ends once it is over
+      if (_busy() && !await _overAtLast(gate, version, unasked: unasked)) return InstallOutcome.started;
       await ref.read(desktopWindowProvider).quit();
       return InstallOutcome.started;
     } finally {
       _installing = false;
+    }
+  }
+
+  /// How often a waiting restart looks whether the call or the fax is over.
+  static const overEvery = Duration(seconds: 1);
+
+  /// Waits until the app may end after all, with the fax printer running
+  /// meanwhile: no call and no fax, not in the hour after an emergency call,
+  /// and quiet again when nobody asked for the update. False when the person
+  /// goes back at Quit's question: the new version then starts whenever the
+  /// app ends.
+  Future<bool> _overAtLast(InstallGate gate, AppVersion version, {required bool unasked}) async {
+    bool busy() =>
+        _busy() ||
+        ref.read(lastEmergencyCallProvider.notifier).within(QuietMoment.callBack) ||
+        unasked && ref.read(quietMomentProvider).noise != null;
+    _log('restart_waits', version: version);
+    await gate.resume();
+    while (true) {
+      while (ref.mounted && busy()) {
+        await Future<void>.delayed(overEvery);
+      }
+      if (!ref.mounted) return false;
+      if (!await gate.ask()) {
+        if (!unasked) return false;
+        await Future<void>.delayed(quietEvery);
+        continue;
+      }
+      if (!busy()) {
+        await gate.stop();
+        if (!busy()) return true;
+      }
+      await gate.resume();
     }
   }
 

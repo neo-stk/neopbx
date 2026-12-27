@@ -1711,6 +1711,48 @@ void main() {
     expect(printer.stopped, isTrue);
   }, variant: linux);
 
+  // #3228, P155 (2): the last step fails, or a call begins, after the program was stopped for the update
+  for (final background in [true, false]) {
+    testWidgets('an install that fails at the last step brings the printer back (at sign-in: $background)', (
+      tester,
+    ) async {
+      final printer = _Printer()
+        ..background = background
+        ..pending = 0;
+      var starts = 0;
+      final container = await _desktop(
+        tester,
+        printer,
+        FakeFaxRepository(),
+        start: ({required wanted}) async {
+          starts++;
+          return printer;
+        },
+      );
+      await _settle(tester);
+      expect(starts, 1);
+      final controller = container.read(faxPrinterProvider.notifier);
+      for (var round = 2; round <= 3; round++) {
+        printer.applied.clear();
+        expect(await controller.confirmQuit((_) async => false, stop: false), isTrue);
+        await controller.finishQuit();
+        expect(printer.stopped, isTrue);
+        container.invalidate(printerAccessProvider);
+        await _settle(tester);
+        expect(starts, round - 1, reason: 'it stays stopped while the app ends');
+        await controller.cancelQuit();
+        await _settle(tester);
+        expect(starts, round);
+        expect(printer.applied.last.want, isTrue);
+        expect(printer.stopped, isFalse);
+        expect(container.read(faxPrinterProvider).status.state, 'ready');
+      }
+      printer.printPage('invoice');
+      await _settle(tester);
+      expect(container.read(faxPrinterProvider).count, 1, reason: 'it takes printouts again');
+    }, variant: linux);
+  }
+
   testWidgets('signing out of every system takes the start at sign-in away with the printer', (tester) async {
     final printer = _Printer()
       ..background = true

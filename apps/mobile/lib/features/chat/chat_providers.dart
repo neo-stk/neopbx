@@ -387,11 +387,11 @@ final chatUnreadCountProvider = Provider<int>((ref) {
   return state.unread.messages;
 });
 
-/// Controller for one open conversation thread, scoped to the active phone system.
 /// The open chats, each telling whether a file waits in it that is not sent
 /// yet: it would be gone with the app.
 final openChatFilesProvider = Provider((ref) => <bool Function()>{});
 
+/// Controller for one open conversation thread, scoped to the active phone system.
 final chatThreadProvider = NotifierProvider.autoDispose.family<ChatThreadController, ChatThreadState, String>(
   ChatThreadController.new,
 );

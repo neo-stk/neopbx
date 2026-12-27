@@ -1,10 +1,11 @@
 ## [Unreleased]
 
 ### Added
-- The desktop app installs an update by itself when nobody uses it: ten minutes without a call, a fax, a key or a click. It
-  comes back as it was, in the tray or with its window. **Restart now** in the strip installs it at once. You can switch
-  it off under **Settings**, or for everyone with `"update_install": "on_quit"` in the policy file. This is for the
-  Windows installer and the AppImage. The MSI and the Linux packages stay with your administrator (#3228).
+- The desktop app installs an update by itself when nobody uses it: ten minutes without a call, a fax, a key or a click.
+  It comes back as it was, in the tray or with its window; on a Linux desktop with Wayland the window comes back
+  minimised. **Restart now** in the strip installs it at once. You can switch it off under **Settings**, or for everyone
+  with `"update_install": "on_quit"` in the policy file. This is for the Windows installer and the AppImage. The MSI and
+  the Linux packages stay with your administrator (#3228).
 
 ### Fixed
 - The desktop app for Linux stays in the tray when you close its window, so calls still ring. It asks the first time, as on
