@@ -377,9 +377,10 @@ void main() {
         }
       }
 
-      Future<void> restart({String? callFromBWhenBack, int? asteriskLate}) async {
+      Future<void> restart({String? callFromBWhenBack, int? asteriskLate, bool checkedWhileDown = false}) async {
         final restarted = control.post('/step/restart-server', <String, Object?>{
-          'down_seconds': asteriskLate == null ? 2 : 3,
+          'down_seconds': checkedWhileDown ? 5 : (asteriskLate == null ? 2 : 3),
+          'check_app_while_down': checkedWhileDown,
           'call_from_b_when_back': ?callFromBWhenBack,
           'pause_asterisk_seconds': ?asteriskLate,
         });
@@ -435,8 +436,10 @@ void main() {
       await waitUntil(tester, () => callService.current == null, label: 'ringing-through call ended');
       await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
 
-      // A call the moment the server is back, before the app's socket is
-      await restart(callFromBWhenBack: '200');
+      // A call the moment the server is back, before the app's socket is,
+      // after Asterisk's check of the app, once a minute, fell into the time
+      // the server was down and Asterisk calls the app unreachable (#3247)
+      await restart(callFromBWhenBack: '200', checkedWhileDown: true);
       await waitUntil(
         tester,
         () => callService.current?.phase == CallPhase.incoming,
