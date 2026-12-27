@@ -257,6 +257,14 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v.Warnings = h.warnings(r, set, ph)
+	waits, err := h.svc.WaitsForWindow(r.Context(), ph)
+	if err != nil {
+		routeutil.Internal(w, r, "phone fetches", err)
+		return
+	}
+	if waits {
+		v.Warnings = append(v.Warnings, phoneWarning{Code: prov.ReasonWindowClosed, Message: kit.T(r, "phones.reason_window_closed", nil)})
+	}
 	kit.OK(w, r, v)
 }
 

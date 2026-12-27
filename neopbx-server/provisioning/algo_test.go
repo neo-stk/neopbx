@@ -106,15 +106,15 @@ func TestAnAlgoPagingAdapterFile(t *testing.T) {
 	}
 }
 
-// TestAnAlgoUnitOnTheMACPath: algop8301.conf is empty for anyone;
-// algom<MAC>.conf on the MAC path names the unit's own folder over HTTPS
+// TestAnAlgoUnitOnTheMACPath: algop8301.conf, which would set a unit to the
+// factory values, is not there; algom<MAC>.conf on the MAC path names the unit's own folder over HTTPS
 // and holds no login; the own file goes to its header only.
 func TestAnAlgoUnitOnTheMACPath(t *testing.T) {
 	e := newTestEnv(t)
 	mac := macFor("algo")
 	ph := e.phone(mac, "algo-8301", "17")
 	ua := "Algo 8301 5.5"
-	if got := e.get(PhoneRequest{File: "algop8301.conf", UserAgent: ua, Secure: true}); got.status != 200 || strings.Contains(got.body, "=") {
+	if got := e.get(PhoneRequest{File: "algop8301.conf", UserAgent: ua, Secure: true}); got.status != 404 {
 		t.Fatalf("algop8301.conf: %d\n%s", got.status, got.body)
 	}
 	file := "algom" + strings.ToUpper(mac) + ".conf"

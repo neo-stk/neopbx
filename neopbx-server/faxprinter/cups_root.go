@@ -256,8 +256,12 @@ func IsFaxQueueName(name string) bool {
 // with the secret on standard input, or macOS's password dialog with the
 // secret in the hand-off file. It answers the queue's name.
 func (c *CUPS) rootStep(action, secret string) (string, error) {
-	if c.Program == "" || c.Dir == "" {
+	if c.Program == nil || c.Dir == "" {
 		return "", errors.New("faxprinter: the admin step needs the program and its folder")
+	}
+	program, err := c.Program()
+	if err != nil {
+		return "", fmt.Errorf("faxprinter: the program for the admin step: %w", err)
 	}
 	var out, errOut string
 	var code int
@@ -269,14 +273,14 @@ func (c *CUPS) rootStep(action, secret string) (string, error) {
 			defer os.Remove(filepath.Join(c.Dir, SecretHandoff))
 		}
 		script := fmt.Sprintf("do shell script %s with prompt %s with administrator privileges",
-			appleQuote(shellQuote(c.Program)+" cups-setup "+action+" --dir "+shellQuote(c.Dir)), appleQuote(adminPrompt(action)))
+			appleQuote(shellQuote(program)+" cups-setup "+action+" --dir "+shellQuote(c.Dir)), appleQuote(adminPrompt(action)))
 		out, errOut, code = run("", 5*time.Minute, "/usr/bin/osascript", "-e", script)
 	} else {
 		in := ""
 		if action == "add" {
 			in = secret + "\n"
 		}
-		out, errOut, code = run(in, 5*time.Minute, "pkexec", c.Program, "cups-setup", action, "--dir", c.Dir)
+		out, errOut, code = run(in, 5*time.Minute, "pkexec", program, "cups-setup", action, "--dir", c.Dir)
 	}
 	if code == 126 || strings.Contains(errOut, "-128") || strings.Contains(strings.ToLower(errOut), "cancel") {
 		return "", ErrCancelled

@@ -107,6 +107,19 @@ describe('attentionCopy describes each condition', () => {
 			action: 'Open the phones'
 		},
 		{
+			// Asks for its URL while its window is closed
+			item: {
+				kind: 'phone_identity_changed',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/devices/phones/7',
+				details: { name: '201 Gate', names: '201 Gate', window: 'true' }
+			},
+			title: '201 Gate: the desk phone gets no new settings',
+			detail: 'Open the window of each to let it in: 201 Gate',
+			action: 'Open the phone'
+		},
+		{
 			item: {
 				kind: 'phone_certificate_ended',
 				severity: 'warning',
@@ -802,6 +815,19 @@ describe('attentionCopy describes each condition', () => {
 			detail:
 				'The host names of these lines lead to more addresses than the phone system takes, so calls go out to only some of them: Main line, Backup line. Enter a host name with fewer addresses, or the address itself.',
 			action: 'Open lines'
+		},
+		{
+			item: {
+				kind: 'bridge_without_limit',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/lines/sites',
+				details: { names: 'Hamburg office' }
+			},
+			title: 'Outside calls over a bridge have no daily limit',
+			detail:
+				"The other side may call out over this server's lines: Hamburg office. Set the minutes per day.",
+			action: 'Open bridges'
 		},
 		{
 			item: {

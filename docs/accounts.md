@@ -330,7 +330,18 @@ limiter counts attempts per address on top. The `SecondFactor` limiter counts th
 step-ups per address, whatever the method: the code (`POST /api/auth/login/second-factor`) and the
 passkey (`POST /api/auth/passkey` with a `challenge`) of the second step, and the step-up
 (`POST /api/auth/step-up`) with its passkey options (`POST /api/auth/step-up/passkey`). A passkey
-sign-in without a username counts on `Login`.
+sign-in without a username counts on `Login`. The right password of an account with a second factor is
+no successful sign-in yet: the count of failures starts again only once the second factor passed.
+
+**Wrong codes** also count per account over all addresses (`authn/codes.go`), at the sign-in, in the app, at a
+step-up and wherever else a code goes with the password. After 20 within an hour the account's codes from the
+authenticator app are refused for an hour from the last of them: 429 `second_factor_locked`. Passkeys and
+recovery codes still work, open sessions stay, and nobody without the password can bring it about. The person,
+the owners and the system admins get a mail (`second_factor_locked`), and the audit log an
+`auth.sign_in_failed` with that reason. A right code, a recovery code too, starts the count again; a right
+password, a passkey or a password link does not. `neopbx-server reset-password` ends it at once. While an
+authenticator app is being set up, the 20th wrong code ends the setup (409 `totp_not_started`), and the next one
+has a new secret.
 
 TOTP secrets are sealed with AES-GCM under a key made from the server secret
 (`NEOPBX_SECRET` or `DATA_DIR/secret`); recovery codes are stored as salted PBKDF2. A server whose
@@ -377,9 +388,26 @@ minutes.
 admin may manage, a reason) makes the admin's session speak for the account for 30 minutes,
 extendable once by 15. For a person on a door's list it takes `door.edit` too ([doors.md](doors.md)). The bootstrap carries the banner data; audit entries name the admin as
 impersonator. Session-only routes refuse while it lasts. The rule is the API's: while it lasts,
-every route checks the permissions of the account the admin signed in as, route by route, and
-not the admin's own. The console shows only the controls that account may use, because it takes
-its permissions from the same answer, but hiding a control is not the check.
+the session has the rights **both** hold, the person and the admin, in each department and
+server-wide (`access.Both`). Nothing the person may do comes on top of the admin's own rights, and
+none of the admin's comes on top of the person's. Every route, the live events, the bootstrap and the
+navigation take that one set, worked out anew for each request and at every check of an open socket, so a right
+the person gets or loses meanwhile counts at once. The bar at the top names what is left out
+(`impersonation.left_out` in the bootstrap). A system administrator signed in as a manager, for
+example, sees everything of that manager except recordings, reports and listening in, unless the
+system administrator has those rights too; the owner has every right, so nothing is left out.
+
+What people have as their own without a permission is there too, with one exception: the person's own
+call and meeting recordings can be listed, played and downloaded only where the admin holds
+`recording.view` as well (`Grants.OwnScope`). The person's own voicemail box and chats are there as for the
+person.
+
+What would go on with the person's rights once the admin has stopped is refused with 403
+`not_while_impersonating`: report schedules (making, changing and sending one), webhooks, API tokens,
+password links, app invitations and app sign-ins, notifications of the web caller and the phone app,
+click to call pairings, kiosk links, new devices and their passwords, the person's PIN for shared
+phones and a new secret of their fax address. The fax address itself, which holds the secret, is left
+out of the answer.
 
 **Password links**: an account made without a password gets a one-time link
 (`/set-password#<token>`, 72 hours); `POST /api/users/{id}/password-link` makes a new one

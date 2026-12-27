@@ -570,6 +570,10 @@ func (h *handlers) startTOTP(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "store", err)
 		return
 	}
+	if err := h.a.ForgetSetupCodes(ctx, h.d.Store, p.Account.Username, false); err != nil {
+		routeutil.Internal(w, r, "store", err)
+		return
+	}
 	kit.OK(w, r, totpStart{Secret: secret, URI: auth.TOTPURI(secret, "NeoPBX", p.Account.Username)})
 }
 
@@ -602,9 +606,22 @@ func (h *handlers) confirmTOTP(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "open", err)
 		return
 	}
-	step, ok := auth.CheckTOTP(secret, in.Code, h.a.Now(), 0)
-	if !ok {
+	step, ended, err := h.a.CheckSetupCode(ctx, a, secret, in.Code)
+	if ended {
+		// Too many wrong codes end this setup; the next has a new secret
+		if err := h.dropPending(r, a); err != nil {
+			routeutil.Internal(w, r, "end the setup", err)
+			return
+		}
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.totp_not_started", "totp_not_started")
+		return
+	}
+	if errors.Is(err, authn.ErrCode) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.code_invalid", "code_invalid")
+		return
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "check the code", err)
 		return
 	}
 	list, err := auth.NewRecoveryCodes()
@@ -636,6 +653,9 @@ func (h *handlers) confirmTOTP(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec(ctx, `UPDATE sessions SET must_enrol = 0 WHERE account_id = ?`, a.ID); err != nil {
 			return err
 		}
+		if err := h.a.ForgetSetupCodes(ctx, tx, a.Username, true); err != nil {
+			return err
+		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "profile.second_factor_enabled", TargetType: "account",
 			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"method": auth.MethodTOTP}})
 	})
@@ -645,6 +665,16 @@ func (h *handlers) confirmTOTP(w http.ResponseWriter, r *http.Request) {
 	}
 	sender.Wake()
 	kit.OK(w, r, codes{RecoveryCodes: list})
+}
+
+// dropPending forgets the secret of a setup, unless another one began since.
+func (h *handlers) dropPending(r *http.Request, a authn.Account) error {
+	ctx := r.Context()
+	if err := authn.ProvedForOwnSignIn(ctx, h.d.Store, signinsettings.Own(r, h.a, true), a.ID); err != nil {
+		return err
+	}
+	_, err := h.d.Store.Exec(ctx, `UPDATE accounts SET totp_pending_secret = '' WHERE id = ? AND totp_pending_secret = ?`, a.ID, a.TOTPPending)
+	return err
 }
 
 // removeFactor turns the authenticator app off. Passkeys stay; with none

@@ -2,7 +2,7 @@
 
 A phone system on the internet is scanned within minutes of going online (#153): scripts try
 extension numbers and common passwords over SIP, and try to sign in to the web console. NeoPBX
-answers with one address list that both Asterisk and the console enforce, automatic blocks after
+answers with one address list that Asterisk and the console enforce, automatic blocks after
 failed requests, address lists fetched from feeds, password rules, and limits of outside calls
 against toll fraud. This page describes how they work and where the code is.
 
@@ -23,6 +23,16 @@ it and when it ends (or never). The table is `security_addresses`; a range is st
 turned into the fewest networks that cover it exactly.
 
 - **An allow entry wins** over every block, also over automatic blocks and feeds.
+- **What a block shuts off** follows from its source (`security.Reach`). `manual`, `local` and feeds:
+  SIP and the console, for everybody, emergency calls included. `sip_password`, `sip_unknown_user` and
+  `sip_bad_request`: SIP alone, so the console, the web caller and the apps stay open there, and their
+  calls, emergency calls included, go out: they reach Asterisk through the server. `web_sign_in`: SIP
+  and the console, except for whoever is signed in there already
+  ([below](#where-it-is-enforced)). When sign-ins fail from an address that is blocked for SIP, its entry becomes
+  `web_sign_in` and keeps the later of the two ends.
+- A desk phone at a blocked address calls as long as it registered from there within the last day
+  ([below](#where-it-is-enforced)). One that is new there cannot call, emergency numbers included,
+  until the entry is removed or ends. The Security page says so above the list.
 - Networks wider than /8 (IPv4) or /16 (IPv6) are refused, so one typing error cannot shut out half
   the internet. Loopback and unspecified addresses are never blocked: the server reaches Asterisk
   and proxies the web caller from there.
@@ -60,7 +70,19 @@ another process (the local command below) reaches a running server within 15 sec
 2. **The console's request pipeline.** The step "address list" comes right after the security
    headers, before sign-in and before any body is read: a blocked address gets 403 `address_blocked`
    under `/api` and a plain 403 elsewhere. The web caller's and the console's WebSockets are checked
-   the same way before the upgrade.
+   the same way before the upgrade. A block after failed SIP requests is none here
+   (`Service.CheckConsole`).
+
+   At an address blocked after failed sign-ins (`web_sign_in`), a request with a valid session of the
+   console or an app goes on, so the web caller and the app on a computer keep calling, emergency
+   numbers included, also after a restart of the server or a reload of the page. An app may renew its
+   sign-in there with a valid refresh token. The step "signed in" after the sign-in refuses everything
+   else: requests without a session, API tokens, every socket but the web caller's and the console's
+   events, and every route that signs in or proves a password, a code or a link, whoever calls it. The
+   one exception is a session's own step-up, so an admin who is signed in there can remove the entry.
+   The lockout of accounts.md counts wrong passwords there as elsewhere, and once it holds the whole
+   address, a step-up waits for it. Somebody who steps up through a provider removes the entry from
+   another address or with `neopbx-server security unblock` on the server.
 
 3. **The firewall set**, where the firewall helper runs (decisions P154, P154a, P154b). The
    helper keeps one nftables table, `inet neopbx_sip_<instance>`, named after the server's instance
@@ -265,15 +287,30 @@ that automatic SIP blocks are off.
 | `SuccessfulAuth` | makes the address known |
 | `FailedACL`, `ChallengeSent` | nothing: blocked already, or the first answer to every request |
 
-The address comes from `RemoteAddress` (`IPV4/UDP/203.0.113.7/5060`). Each address counts per kind;
+The address comes from `RemoteAddress` (`IPV4/TCP/203.0.113.7/41000`). Each address counts per kind;
 an IPv6 address counts as its /64, because a host usually holds a whole /64. When an address reaches
 the limit of its kind within the window, it is blocked for the block time.
+
+An event counts only when it has every field Asterisk writes into its security events
+(`security.EventOf`). What is left out is in the server's log, at most one line a minute.
+
+**Only failures over a connection block.** Over TCP, TLS and WebSocket the address answered the
+connection's handshake, so it is proven. Failures over UDP are counted by themselves: when they reach
+the limit, the event `unproven` says so once per window, for at most 50 addresses in ten minutes, and
+nobody is blocked. A successful sign-in makes the address known over UDP too, since it answers a
+challenge made for that address.
+
+What a sender on UDP meets instead: every request without the right password gets the same 401,
+whether the user exists or not, and the [limit of SIP requests](#the-limit-of-sip-requests) holds per
+address and per user. The server makes the SIP passwords of devices and bridges itself, 160 random
+bits; nobody can choose one.
 
 ### The console
 
 Every failed sign-in that authn records counts against its address (`web_sign_in`); a successful
 one makes the address known. The account and address lockouts of authn stay as they are; the web
-block reaches further: the console, the API and the web caller refuse the address entirely.
+block reaches further: the console, the API and the web caller refuse everybody there who is not
+signed in already.
 
 ### Settings
 
@@ -294,6 +331,27 @@ block reaches further: the console, the API and the web caller refuse the addres
 
 A known address that reaches a limit is not blocked; an event `spared` says so once per window.
 This keeps an office behind one NAT address working when one phone has a wrong password.
+
+### Addresses in use
+
+Some addresses are never blocked automatically, whatever fails from there and also with
+`trust_known_addresses` off (`Service.inUse`); the event `spared` says so in the same way:
+
+- a line's addresses: its host, outbound proxy, second server and match entries, and every address
+  their names lead to, those of SRV records included (`pbx.Service.LineAddresses`),
+- the address the gateway of a paired [remote site](sbc.md) connected from last,
+- the server's own addresses,
+- an address a phone was registered from within the last day, where Asterisk took it from the
+  connection. With `trust_known_addresses` off, failed sign-ins to the console block it all the same;
+  the phones registered there go on. A device with the NAT helpers off, except on TLS, the web caller
+  and the apps name their address themselves: it is permitted in Asterisk's list and kept out of the
+  firewall set, and no more.
+
+When the gateways' addresses cannot be read, the block waits for the next failures.
+
+The phones' addresses are kept in `server_config` (`security.phone_addresses`), written when a new one
+comes and every ten minutes. After a restart the server knows them and the addresses people signed in
+from within the last day (`sign_in_attempts`) before it writes Asterisk's list for the first time.
 
 ### The limit of SIP requests
 
@@ -363,8 +421,8 @@ server's log say that such a build is older than expected and how to update it.
 ### Events, audit and notices
 
 `security_events` keeps what the protection did, 90 days (`GET /api/security/events`): `blocked`
-(with the attempts counted and the last user name), `spared`, `limited`, `expired`, `feed_fetched`,
-`feed_failed`. Each automatic block also writes the audit entry `security.address_blocked` with the
+(with the attempts counted and the last user name), `spared`, `unproven`, `limited`, `expired`,
+`feed_fetched`, `feed_failed`. Each automatic block also writes the audit entry `security.address_blocked` with the
 actor "attack protection" and publishes `security_address_blocked` on the event bus; an expiry
 publishes `security_address_unblocked`. Changes people make write `security.address_added`,
 `security.address_changed`, `security.address_removed`, `security.settings_changed`,
@@ -515,8 +573,9 @@ NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/security
 ```
 
 - `security/*_test.go`: the address forms, ranges and the allow rule; blocks after wrong passwords,
-  unknown users and refused requests, only within the window, by /64 for IPv6; known and allowed
-  addresses spared; the block survives a restart and ends with its time; the local unblock reaches
+  unknown users and refused requests over a connection, only within the window, by /64 for IPv6;
+  failures over UDP logged, without a block; addresses in use never blocked, also after a restart;
+  known and allowed addresses spared; the block survives a restart and ends with its time; the local unblock reaches
   a running server; feeds; notices at most once per interval; the ACL written for Asterisk; the
   password rules; the call limits from the journal (SQLite and PostgreSQL).
 - `engine/guard_test.go`: the guard against the fake Asterisk: countries refused before any trunk,
@@ -525,10 +584,12 @@ NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/security
   counts again once the service leaves (in both orders), and a transferred outside call that keeps
   counting.
 - `console/security_routes_test.go`: through the whole pipeline: the address list cannot lock the
-  admin out, blocked addresses get 403 everywhere, failed sign-ins block an address, the routes need
+  admin out, blocked addresses get 403 everywhere, one blocked after failed SIP requests keeps the
+  console and the web caller, one blocked after failed sign-ins keeps whoever is signed in there and
+  lets an admin remove the block, failed sign-ins block an address, the routes need
   server.config and a step-up, and the password rules on every path that sets a password.
 - `calls/attack`: a scanner in its own container registers with wrong passwords and unknown users
-  through the real Asterisk; its security events arrive over AMI, its address is blocked in the
+  through the real Asterisk, over UDP without a block and then over TCP; its security events arrive over AMI, its address is blocked in the
   ACL, the right password from there is refused, a real phone on another address registers and
   calls with audio both ways, the block holds while the server is stopped and a new server writes
   the same ACL, and an allow entry lets the scanner in again. The manager user's command is refused.

@@ -1,7 +1,9 @@
 package pbx
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -106,5 +108,40 @@ func TestNobodyIsOfflineWhileAsteriskLoadsItsSIPPart(t *testing.T) {
 	defer rec.mu.Unlock()
 	if len(rec.connect) != 1 || !rec.connect[0]["dev-alice1"] {
 		t.Errorf("told: %v", rec.connect)
+	}
+}
+
+// Once a site's gateway is back, Asterisk is to ask the phones it did not
+// reach meanwhile, and only those: its next round is up to a minute off.
+func TestAsteriskAsksTheDevicesItDidNotReach(t *testing.T) {
+	h := newHarness(t)
+	h.control.reply = func(command string) string {
+		if command == "pjsip show contacts" {
+			return "  Contact:  <Aor/ContactUri...> <Hash....> <Status> <RTT(ms)..>\n" +
+				"  Contact:  dev-1/sip:dev-1@127.77.0.1:4001 0123456781 Unavail         nan\n" +
+				"  Contact:  dev-2/sip:dev-2@127.77.0.1:4002 0123456782 Avail         1.187\n" +
+				"  Contact:  dev-4/sip:dev-4@127.77.0.2:4004 0123456784 Unavail         nan\n"
+		}
+		return ""
+	}
+	h.start()
+	h.connect(time.Now())
+	h.eventually("the contacts", func() bool { return h.svc.DevicesKnown() })
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); h.svc.CheckDevices(ctx, []string{"dev-1", "dev-2", "dev-3"}) }()
+	asked := func() (out []string) {
+		for _, c := range h.control.got() {
+			if r, ok := strings.CutPrefix(c, "pjsip qualify "); ok {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+	h.eventually("the question", func() bool { return len(asked()) > 0 })
+	cancel()
+	<-done
+	if got := asked(); !slices.Equal(got, []string{"dev-1"}) {
+		t.Errorf("Asterisk asks %v, want dev-1 alone", got)
 	}
 }

@@ -1,8 +1,13 @@
+import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/window/window_layout.dart';
 import 'package:neopbx/features/desktop/window/window_place.dart';
 
@@ -59,4 +64,62 @@ void main() {
     await placeWindowAtStart(wayland, MemoryPreferencesStore());
     expect(wayland.frames, isEmpty);
   });
+
+  testWidgets('the small incoming-call window is not written down as the window\'s place (#3213)', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final prefs = MemoryPreferencesStore();
+    const place = Rect.fromLTWH(200, 100, 416, 720);
+    final window = FixedDesktopWindow(const DockCapabilities(DockMode.window), owner)..at = place;
+    final container = ProviderContainer(
+      overrides: [desktopWindowProvider.overrideWithValue(window), preferencesProvider.overrideWithValue(prefs)],
+    );
+    container.listen(windowKeeperProvider, (_, _) {});
+    await tester.pump(windowPlaceEvery);
+    expect(await prefs.getString(windowPlaceKey(owner)), rectText(place));
+
+    container.read(stripProvider.notifier).setPopup(true);
+    window.at = const Rect.fromLTWH(2192, 1238, 360, 104);
+    await tester.pump(windowPlaceEvery);
+    expect(await prefs.getString(windowPlaceKey(owner)), rectText(place));
+
+    // The call ended: hidden again, the window still answers with the small one's corner
+    container.read(stripProvider.notifier).setPopup(false);
+    window
+      ..shown = false
+      ..at = const Rect.fromLTWH(2192, 1238, 416, 720);
+    await tester.pump(windowPlaceEvery);
+    expect(await prefs.getString(windowPlaceKey(owner)), rectText(place));
+
+    container.dispose();
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('the app may end while the window still answers where it is', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final prefs = MemoryPreferencesStore();
+    final window = _SlowWindow(owner)..at = const Rect.fromLTWH(200, 100, 416, 720);
+    final container = ProviderContainer(
+      overrides: [desktopWindowProvider.overrideWithValue(window), preferencesProvider.overrideWithValue(prefs)],
+    );
+    container.listen(windowKeeperProvider, (_, _) {});
+    await tester.pump(windowPlaceEvery);
+    container.dispose();
+    window.answer.complete();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(await prefs.getString(windowPlaceKey(owner)), isNull);
+    debugDefaultTargetPlatformOverride = null;
+  });
+}
+
+class _SlowWindow extends FixedDesktopWindow {
+  _SlowWindow(List<ScreenInfo> screens) : super(const DockCapabilities(DockMode.window), screens);
+
+  final answer = Completer<void>();
+
+  @override
+  Future<Rect?> frame() async {
+    await answer.future;
+    return super.frame();
+  }
 }

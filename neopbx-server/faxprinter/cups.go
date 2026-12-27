@@ -44,9 +44,10 @@ type CUPS struct {
 	Socket string
 	// Darwin says the system is macOS (its admin prompt and driver).
 	Darwin bool
-	// Program and Dir are this program and the account's folder, for the
-	// admin step (cups_root.go).
-	Program, Dir string
+	// Program names this program for the admin step (cups_root.go), asked
+	// right before each one; Dir is the account's folder.
+	Program func() (string, error)
+	Dir     string
 	// AuthUser is who the requests speak as, when not the account itself:
 	// "root" in the admin step.
 	AuthUser string

@@ -3,6 +3,121 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Signed in as somebody, an admin has the rights both have
+
+**Sign in as** used to give the admin every right of that person. Now the session has only the rights both have. System
+administrators have no right to recordings, reports and listening in by default, so signed in as a manager they do not
+see those, nor that manager's own recordings. The bar at the top names what is left out. The owner notices nothing. If a
+system administrator should see these, give the right to the role under **Roles**.
+
+## A person's status only for who may see it
+
+**See the status and presence of others** now decides alone who sees a person's status, whether they are on a call
+included. The rights to view extensions, set a status or change forwarding no longer show it. All built-in roles have
+the right and people see their own departments as before; a custom role without it that works with other departments,
+and an API token without `presence.view`, no longer see statuses. Tick the right for them if they need it. A call flow's
+editor can newly pick only an extension whose status they see; saved flows keep working. A webhook gets presence events
+only while the person who set it up has the right: its list says when they stopped.
+
+## Outside calls over a bridge need a daily limit
+
+Only with **Let the other side call outside numbers over this server's trunks**. Turning it on now needs the minutes per
+day and your password. A bridge that has it on already keeps working, and Admin Home asks for the limit. A call that
+came in over a bridge no longer goes out over another bridge. If a rule relied on that, connect the two servers
+directly.
+
+## Help lines at another company's site
+
+Only with several companies and a site in another country. A help line dialled there at a shared phone goes over a line
+of the caller's own company in that country, not over the site's. Without such a line the call is refused. Emergency
+calls stay as they are.
+
+## A DMARC pass alone no longer proves a mail to fax
+
+Only with mail to fax and a **Trusted mail server** set. The server now wants a DKIM or SPF pass for the sender's domain in
+that mail server's `Authentication-Results` header; `dmarc=pass` without one of them no longer counts. Send a test mail to
+the fax mailbox and look at the topmost such header. With `dkim=pass` or `spf=pass` for your domain in it there is
+nothing to do. With only `dmarc=pass`, one of these helps
+([fax.md](fax.md#a-mail-server-that-reports-only-dmarc)):
+
+- have the mail server write the DKIM and SPF results into the same header;
+- when it writes one header per filter, set `NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS=on`, once you made sure that it removes
+  headers with its own name from incoming mail;
+- leave or turn on **Personal secrets prove senders** and have people write to the address in the form to send a fax.
+
+A person whose mail is refused for this gets a mail that says what helps, and the server's log names the missing part.
+
+## Update the gateways of remote sites after the server
+
+Update the server first, then run this on the gateway. It stays paired:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/neo-stk/neopbx/v1.2.1/install/sbc/install.sh | sudo sh -s -- --version 1.2.1
+```
+
+Do it while nobody is on the phone:
+a call that is up at the site loses its sound when the server or the gateway restarts, and until both are back the site
+needs a mobile phone for emergency calls. An old gateway goes on working as before. With the new one, emergency calls get
+their sound first when many calls come at once, and phones are told at once that the server is away.
+
+The restart of this update still takes as long as before: a site is away for up to 40 seconds, emergency calls included, and
+its phones ring once they have registered again, because the server did not keep their ports yet. Restart a phone to have it
+register at once. From the next restart on, a site is back about a second after the server is up, and its phones ring right
+away.
+
+When the server is gone without a stop, as after a power cut, somebody who dials 112 at a site still waits up to about 30
+seconds until the phone says that the call does not go through. Nothing dials again by itself. At a site without a mobile
+phone, people have to hang up and dial again until the call goes through, so restart the server while nobody is there.
+
+## Too many wrong codes pause the authenticator app
+
+After 20 wrong codes within an hour, each after the right password, an account's codes from the authenticator app are
+refused for an hour, from every address. Passkeys and recovery codes still work, and whoever is signed in stays. The
+person, the owners and the system administrators get a mail. Somebody then knows the password: change it. If the person
+has neither a passkey nor a recovery code and cannot wait, run `neopbx-server reset-password USERNAME` on the server.
+
+The right password alone no longer resets the count of failed sign-ins: ten wrong passwords and codes together from one
+address lock the account there for 15 minutes.
+
+## Desk phones that ask for their address again wait for you
+
+A desk phone set up over DHCP option 66 or 242, or SIP PnP, gets the address of its settings only while its provisioning
+window is open. Phones that work go on working and keep fetching their settings from their own address.
+
+Open the phone's window (**Desk phones**, the phone, **Open the window**) after a factory reset, after **Get a new URL**, and
+after you move the phone to another device. Admin Home names the phones that wait under **Needs attention**. After a new URL
+most phones look for it only after a factory reset, or you enter it on the phone.
+
+Yealink, Avaya, Mitel and Algo phones and Snom's desk and conference phones change over once they have fetched their
+settings from this version. They do so by themselves at their next start or check. Avaya phones fetch only at a start, so
+restart them once. A Yealink phone set up over DHCP or SIP PnP restarts one more time at its first start after the update.
+A phone has changed over when its **Fetch log** says "The phone got its configuration." after the update. Until then it gets
+its address as before: give it a new URL only after that.
+
+From then on Yealink, Avaya and Mitel phones and the Snom C520 and C620 ask NeoPBX directly and no longer the server that
+DHCP or SIP PnP names. If your server gets another name or port, keep the old one answering until each phone has fetched its
+settings once after that. To move a phone to another phone system, reset it to factory settings.
+
+Snom's DECT bases (M300, M400, M700, M900) and AudioCodes phones work as before.
+
+If you go back to 1.1.x and update again later, open the window of each Avaya and Mitel phone before it starts the next time.
+
+## A native install updated from the console keeps its Asterisk
+
+The console updates the server and leaves the running Asterisk alone, so 1.1.0's build goes on after the update. That works,
+and Admin Home does not remind you. To get the new build, run `sudo bash /opt/neopbx/neopbx.sh update --download` at a
+quiet moment, because calls end when Asterisk is replaced. With Docker the new build comes with the update.
+
+## An https address may not lead to http
+
+A sign-in provider, text service, address feed or call flow request at an https address that redirects to http is refused now.
+Enter the address it answers at in the end, with https.
+
+## The browser extension and http
+
+The extension takes plain http only for the computer it runs on. If it was paired with another http address, it asks to be
+paired again. Give the server a certificate and pair it with the https address.
+
 ## Site gateways need the update too
 
 A slow download at a remote site, such as a phone's firmware, no longer holds up the site's calls. This takes the new
@@ -13,6 +128,22 @@ version on the server and on the gateway. An old gateway goes on working as befo
 Only if your network reaches IPv4 addresses through NAT64 with a prefix of its own from `64:ff9b:1::/48`. Mail relays, IMAP
 mailboxes, printers, door cameras and webhooks at such an address are refused unless the allowed networks name it.
 Addresses under `64:ff9b:1::/96` go on as before.
+
+## Automatic blocks after failed SIP requests count TCP and TLS alone
+
+Failed SIP requests over UDP block no address any more. The security events list them as **Sender not proven**. The
+limits per address and per phone hold for UDP as before. If you relied on blocks of UDP scanners, add their addresses
+by hand or use an address feed (**Settings**, **Sign-in and security**, **Attack protection**).
+
+An automatic block after failed SIP requests now holds for SIP alone. The console, the web caller and the apps stay
+open at that address, so emergency calls from them go out. After failed sign-ins, whoever is signed in at the address
+already goes on; nobody signs in from there until the block ends. Entries an admin or a feed made shut off both, as before.
+
+The addresses of your lines, of registered phones and of the gateways of remote sites are not blocked automatically any
+more. If an entry from before holds one of a provider or a gateway, remove it by hand.
+
+Give a sign-in you wrote yourself into `custom/pjsip*.conf` a long random password. Automatic blocks count wrong
+passwords over TCP and TLS. Devices, bridges and apps already have one the server made.
 
 ## Setting a status and changing forwarding are two rights
 

@@ -77,11 +77,11 @@ class DesktopSettingsSection extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
             child: Text(l10n.signInPresetServer(presetHost), style: NeoText.caption.copyWith(color: context.neo.ink2)),
           ),
-        if (update != null && updates.failed == null)
+        if (update?.update.version ?? updates.inPlace case final version? when updates.failed == null)
           LineRow(
             key: const ValueKey('desktop-update-install'),
             icon: NeoIcons.desktop,
-            label: l10n.desktopUpdateInstall('${update.update.version}'),
+            label: updates.inPlace != null ? l10n.desktopUpdateRestart : l10n.desktopUpdateInstall('$version'),
             opens: false,
             onPressed: busy ? null : () => unawaited(ref.read(updatesProvider.notifier).installNow()),
           ),
@@ -102,6 +102,17 @@ class DesktopSettingsSection extends ConsumerWidget {
             key: const ValueKey('desktop-update-note'),
             padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
             child: Text(note, style: NeoText.caption.copyWith(color: context.neo.ink2)),
+          ),
+        if (policy.updates != false && selfInstalling.contains(ref.watch(updaterProvider)?.kind))
+          LineRow(
+            key: const ValueKey('desktop-updates-install'),
+            icon: NeoIcons.restart,
+            label: l10n.desktopUpdateByItself,
+            subtitle: policy.updatesInstall != null ? l10n.desktopPolicySet : null,
+            switchValue: settings.updatesInstall,
+            onPressed: policy.updatesInstall != null
+                ? null
+                : () => unawaited(controller.setUpdatesInstall(!settings.updatesInstall)),
           ),
         LineRow(
           key: const ValueKey('desktop-start-at-sign-in'),

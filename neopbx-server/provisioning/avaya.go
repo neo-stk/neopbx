@@ -48,7 +48,7 @@ func (d *avayaDriver) Files(_ *Model, mac string) []FileSpec {
 	return []FileSpec{
 		{Name: "J100Supgrade.txt", Kind: FilePlaceholder, Template: "upgrade.txt.tmpl", ContentType: avayaText},
 		{Name: "46xxsettings.txt", Kind: FilePlaceholder, Template: "settings.txt.tmpl", ContentType: avayaText},
-		{Name: mac + ".txt", Kind: FileConfig, Template: "mac.txt.tmpl", Secret: true, ContentType: avayaText},
+		{Name: mac + ".txt", Kind: FileConfig, Template: "mac.txt.tmpl", Secret: true, Keeps: true, ContentType: avayaText},
 	}
 }
 
@@ -56,7 +56,7 @@ func (d *avayaDriver) PhoneURL(folder string) string { return folder }
 
 func (d *avayaDriver) BootstrapFile(name string) (FileSpec, string, bool) {
 	if t, ok := avayaPlaceholders[name]; ok {
-		return FileSpec{Name: name, Kind: FilePlaceholder, Template: t, ContentType: avayaText}, "", true
+		return FileSpec{Name: name, Kind: FilePlaceholder, Template: t, ContentType: avayaText, Clears: true}, "", true
 	}
 	if m := avayaMACFile.FindStringSubmatch(name); m != nil {
 		return FileSpec{Name: name, Kind: FileBootstrap, Template: "bootstrap.txt.tmpl", Secret: true, ContentType: avayaText}, m[1], true
@@ -84,8 +84,8 @@ func avayaQuote(v any) (string, error) {
 
 type avayaData struct {
 	ModelName, MAC                     string
-	Secure                             bool
-	Host, Port, Dir                    string
+	Host                               string
+	Folder                             avayaFolder
 	Controller, User, Password         string
 	RegisterSeconds                    int
 	MediaEncryption, Codecs, Voicemail string
@@ -97,6 +97,25 @@ type avayaData struct {
 	LLDP                               bool
 	Keys                               []string
 	Authority                          string
+}
+
+// avayaFolder is a phone's own folder as the parameters of its file server
+// take it.
+type avayaFolder struct {
+	Secure          bool
+	Host, Port, Dir string
+}
+
+func avayaFolderOf(folder string) (avayaFolder, error) {
+	u, err := url.Parse(folder)
+	if err != nil || u.Host == "" {
+		return avayaFolder{}, fmt.Errorf("provisioning: the phone URL %q has no host", folder)
+	}
+	f := avayaFolder{Secure: u.Scheme == "https", Host: u.Hostname(), Port: u.Port(), Dir: strings.Trim(u.Path, "/")}
+	if f.Port == "" {
+		f.Port = map[bool]string{true: "443", false: "80"}[f.Secure]
+	}
+	return f, nil
 }
 
 // avayaAdminPassword is what ADMIN_PASSWORD takes: 6 to 31 letters and
@@ -111,20 +130,20 @@ func avayaView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...an
 		// The same for every phone: no model, no MAC address
 		return d, nil
 	case FileBootstrap:
-		u, err := url.Parse(in.PhoneURL)
-		if err != nil || u.Host == "" {
-			return nil, fmt.Errorf("provisioning: the phone URL %q has no host", in.PhoneURL)
-		}
-		d.Secure = u.Scheme == "https"
-		d.Host, d.Port = u.Hostname(), u.Port()
-		if d.Port == "" {
-			d.Port = map[bool]string{true: "443", false: "80"}[d.Secure]
-		}
-		d.Dir = strings.Trim(u.Path, "/")
-		return d, nil
+		var err error
+		d.Folder, err = avayaFolderOf(in.PhoneURL)
+		return d, err
 	}
 	p := in.Profile
 	d.ModelName = m.Name
+	if p.ProvisioningURL != "" {
+		// The settings file goes before DHCP option 242 ("Precedence of the
+		// administration methods"), so the phone keeps to its own folder
+		var err error
+		if d.Folder, err = avayaFolderOf(p.ProvisioningURL); err != nil {
+			return nil, err
+		}
+	}
 	// File names in the phone's own folder (TLSDIR), one per certificate, at
 	// most ten (MAX_TRUSTCERTS)
 	files := in.Trust.urls(9)

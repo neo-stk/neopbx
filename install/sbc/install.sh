@@ -225,7 +225,10 @@ fi
 if [ -f "$STATE/state.json" ]; then
 	chown -R "$USER_NAME:$USER_NAME" "$STATE"
 	chmod 0700 "$STATE"
-	chmod 0600 "$STATE/state.json"
+	# The gateway may put a link in its folder: its account sets the mode,
+	# which reaches nothing but its own
+	setpriv --reuid="$(id -u "$USER_NAME")" --regid="$(id -g "$USER_NAME")" --clear-groups chmod 0600 "$STATE/state.json" ||
+		die "$STATE/state.json is not the gateway's own file. Remove it and pair the gateway again."
 	if [ "$START" = yes ]; then
 		step "Starting the gateway"
 		systemctl restart neopbx-sbc.service

@@ -171,6 +171,19 @@ linux() {
     [ ! -e /opt/neopbx ] && [ ! -L /usr/bin/neopbx ]
   "
   echo "rpm: installed and removed on Fedora"
+
+  # Both on bare systems, the oldest and one that names its packages in
+  # another way, with an X server from here.
+  local x image package
+  Xvfb :77 -ac -screen 0 1100x800x24 >/dev/null 2>&1 &
+  x=$!
+  for image in debian:12 fedora:41; do
+    package="$deb"
+    [ "$image" = debian:12 ] || package="$rpm"
+    docker run --rm --ipc=host -e DISPLAY=:77 -v /tmp/.X11-unix:/tmp/.X11-unix -v "$packages:/packages:ro" \
+      -v "$PWD/tool/check_bare_linux.sh:/check.sh:ro" "$image" bash /check.sh "/packages/$(basename "$package")"
+  done
+  kill "$x"
 }
 
 windows() {

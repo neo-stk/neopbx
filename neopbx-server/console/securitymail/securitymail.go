@@ -8,6 +8,8 @@
 //   - password_changed: the password was changed or set with a link;
 //   - second_factor_added and second_factor_removed: the authenticator app
 //     or a passkey was turned on or off, or an admin removed them;
+//   - second_factor_locked: too many wrong codes after the right password,
+//     to the person, the owners and the system admins;
 //   - token_created: an API token was made for the account;
 //   - email_confirm: the link that makes a new address the account's,
 //     sent to that address (console/emailconfirm);
@@ -52,7 +54,11 @@ const (
 	KindPasswordChanged = "password_changed"
 	KindFactorAdded     = "second_factor_added"
 	KindFactorRemoved   = "second_factor_removed"
-	KindTokenCreated    = "token_created"
+	// KindFactorLocked says that the account's authenticator codes are
+	// refused until Until, after too many wrong ones. About is set in the
+	// one to an admin.
+	KindFactorLocked = "second_factor_locked"
+	KindTokenCreated = "token_created"
 	// KindSettingsByToken tells an owner that an API token changed the
 	// settings that decide where a sign-in or a reset goes (decision P148);
 	// Method names them: single_sign_on, directory, mail_server,
@@ -131,6 +137,8 @@ type Notice struct {
 	// IP and Browser describe a sign-in; At is when it happened.
 	IP, Browser string
 	At          time.Time
+	// Until is when what second_factor_locked tells of ends.
+	Until time.Time
 	// By is the admin who sent the test mail or the invitation, or who
 	// linked the account by hand (identity_linked).
 	By string
@@ -321,6 +329,19 @@ func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 		c.Paragraphs = []string{t(lead, user)}
 		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
 		c.Note = []string{notYou}
+	case KindFactorLocked:
+		of := i18n.Vars{"username": n.Account.Username, "time": s.when(n.Account, n.Until)}
+		if n.About != nil {
+			of["username"] = n.About.Username
+		} else {
+			c.Note = []string{notYou}
+		}
+		subject = t("server.mail.second_factor_locked.subject", of)
+		c.Paragraphs = []string{t("server.mail.second_factor_locked.lead", of), t("server.mail.second_factor_locked.until", of)}
+		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
+		if n.IP != "" {
+			c.Facts = append(c.Facts, brandmail.Fact{Label: t("server.mail.fact_address", nil), Value: n.IP})
+		}
 	case KindTokenCreated:
 		subject = t("server.mail.token_created.subject", nil)
 		c.Paragraphs = []string{t(named("server.mail.token_created.lead"), user)}

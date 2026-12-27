@@ -6,7 +6,6 @@
   "body": {
    "call_limit": 2,
    "enabled": false,
-   "outside_calls": true,
    "send_prepend": "0",
    "share_presence": true
   }
@@ -119,7 +118,9 @@
       "mode": "accept",
       "name": "Leipzig office",
       "outbound": true,
-      "outside_calls": true,
+      "outside_call_limit": 3,
+      "outside_calls": false,
+      "outside_daily_minutes": 0,
       "peer_name": "",
       "peer_server_id": "",
       "port": 0,
@@ -179,7 +180,9 @@
       "mode": "accept",
       "name": "Leipzig office",
       "outbound": true,
-      "outside_calls": true,
+      "outside_call_limit": 3,
+      "outside_calls": false,
+      "outside_daily_minutes": 0,
       "peer_name": "",
       "peer_server_id": "",
       "port": 0,

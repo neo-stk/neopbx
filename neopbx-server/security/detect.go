@@ -2,7 +2,9 @@ package security
 
 import (
 	"context"
+	"errors"
 	"net/netip"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -18,11 +20,15 @@ type Attempt struct {
 	Kind     string
 	Address  string
 	Username string
+	// Unproven: nothing shows that the request came from Address. Such
+	// failures are counted by themselves and block nobody.
+	Unproven bool
 }
 
 type counterKey struct {
-	kind string
-	net  netip.Prefix
+	kind     string
+	net      netip.Prefix
+	unproven bool
 }
 
 // attempts are the times of the last failures of one kind from one
@@ -74,8 +80,9 @@ func (s *Service) Known(ip string) bool {
 
 // Failed counts a failed request. When the address reached the limit of
 // its kind within the window, it is blocked for the block time, unless
-// an allow entry holds it, it is a loopback address, or it is known and
-// Settings.TrustKnownAddresses is on. It reports whether it blocked.
+// an allow entry holds it, it is a loopback address, it is known and
+// Settings.TrustKnownAddresses is on, the phone system works with it
+// (inUse), or the failures are Unproven. It reports whether it blocked.
 func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 	a, ok := ParseIP(at.Address)
 	if !ok || a.IsLoopback() || a.IsUnspecified() {
@@ -87,6 +94,9 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 		return false
 	}
 	v := s.matcher.Load().Check(a)
+	if at.Kind == SourceWebSignIn {
+		v = s.matcher.Load().CheckConsole(a)
+	}
 	if v.Action != "" {
 		// Allowed, or blocked already (a request Asterisk's ACL refused).
 		return false
@@ -94,7 +104,7 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 	key := HostKey(a)
 	now := s.now()
 	s.mu.Lock()
-	ck := counterKey{at.Kind, key}
+	ck := counterKey{at.Kind, key, at.Unproven}
 	c := s.counters[ck]
 	if c == nil {
 		c = &attempts{}
@@ -110,30 +120,43 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 	reached := len(c.times) >= limit && now.Sub(c.times[0]) <= window
 	username := c.username
 	count := len(c.times)
-	var spare bool
+	known := false
 	if reached {
-		if knownAt, ok := s.known[key]; ok && set.TrustKnownAddresses && now.Sub(knownAt) < KnownAddressHours*time.Hour {
-			spare = true
-			last, logged := s.spared[key]
-			if logged && now.Sub(last) < window {
-				reached = false // logged in this window already
-			} else {
-				s.spared[key] = now
-			}
-		}
+		knownAt, ok := s.known[key]
+		known = ok && set.TrustKnownAddresses && now.Sub(knownAt) < KnownAddressHours*time.Hour
 		delete(s.counters, ck)
 	}
 	s.mu.Unlock()
 	if !reached {
 		return false
 	}
+	spare := ""
+	switch {
+	case known:
+		spare = EventKindSpared
+	case at.Unproven:
+		spare = EventKindUnproven
+	default:
+		used, err := s.inUse(ctx, at.Kind, key)
+		if err != nil {
+			// The next failures are counted and ask again
+			s.log.Warn("security: ask whether an address is in use", "address", key.String(), "err", err)
+			return false
+		}
+		if used {
+			spare = EventKindSpared
+		}
+	}
+	if spare != "" && !s.tellsOf(key, spare, now, window) {
+		return false
+	}
 	text := key.String()
 	if key.Bits() == key.Addr().BitLen() {
 		text = key.Addr().String()
 	}
-	if spare {
+	if spare != "" {
 		if s.o.DB != nil {
-			_ = writeEvent(ctx, s.o.DB, now, eventIn{Kind: EventKindSpared, Service: serviceOf(at.Kind), Address: text,
+			_ = writeEvent(ctx, s.o.DB, now, eventIn{Kind: spare, Service: serviceOf(at.Kind), Address: text,
 				Username: username, Attempts: count, Detail: at.Kind})
 		}
 		return false
@@ -149,6 +172,9 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		var err error
 		id, err = CreateEntry(ctx, tx, now, NewEntry{Action: ActionBlock, Address: text, Source: at.Kind, ExpiresAt: expires})
+		if errors.Is(err, ErrExists) {
+			id, err = widenEntry(ctx, tx, text, at.Kind, expires)
+		}
 		if err != nil {
 			return err
 		}
@@ -176,9 +202,36 @@ func (s *Service) Failed(ctx context.Context, at Attempt) bool {
 		s.notices = s.notices[len(s.notices)-maxNotices:]
 	}
 	s.mu.Unlock()
-	s.block(ctx, Rule{Action: ActionBlock, Prefix: key, EntryID: idText(id)})
+	s.block(ctx, Rule{Action: ActionBlock, Prefix: key, Reach: reachOf(at.Kind), EntryID: idText(id)})
 	return true
 }
+
+// tellsOf reports whether an address that reached a limit and is not blocked
+// gets an event: one per window, and for unproven failures at most
+// maxUnprovenEvents within unprovenOver, so many addresses do not fill the
+// log.
+func (s *Service) tellsOf(key netip.Prefix, kind string, now time.Time, window time.Duration) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if last, told := s.spared[key]; told && now.Sub(last) < window {
+		return false
+	}
+	s.spared[key] = now
+	if kind != EventKindUnproven {
+		return true
+	}
+	s.unprovenAt = slices.DeleteFunc(s.unprovenAt, func(t time.Time) bool { return now.Sub(t) > unprovenOver })
+	if len(s.unprovenAt) >= maxUnprovenEvents {
+		return false
+	}
+	s.unprovenAt = append(s.unprovenAt, now)
+	return true
+}
+
+const (
+	unprovenOver      = 10 * time.Minute
+	maxUnprovenEvents = 50
+)
 
 // serviceOf names the service an attempt was made against.
 func serviceOf(kind string) string {

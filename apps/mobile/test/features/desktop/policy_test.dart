@@ -570,6 +570,17 @@ void main() {
       return c;
     }
 
+    test('update_install: only the two words, anything else waits for Quit', () {
+      expect(DesktopPolicy.parse('{"update_install": "automatic"}').updatesInstall, isTrue);
+      expect(DesktopPolicy.parse('{"update_install": "on_quit"}').updatesInstall, isFalse);
+      expect(DesktopPolicy.parse('{}').updatesInstall, isNull);
+      for (final other in ['"onquit"', 'true', '1']) {
+        final policy = DesktopPolicy.parse('{"update_install": $other}');
+        expect(policy.updatesInstall, isFalse, reason: other);
+        expect(policy.problems, ['update_install_invalid']);
+      }
+    });
+
     for (final broken in [
       const PolicyFile.refused('file_timeout'),
       const PolicyFile.refused('file_unchecked'),
@@ -583,6 +594,7 @@ void main() {
           file = broken;
           final policy = await app().read(desktopPolicyProvider.future);
           expect((policy.faxPrinter, policy.startAtSignIn, policy.updates), (false, false, null));
+          expect(policy.updatesInstall, isFalse, reason: 'updates wait for Quit');
           expect(policy.unread, UnreadPolicy.closed);
         },
       );

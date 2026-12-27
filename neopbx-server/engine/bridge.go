@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"regexp"
 	"slices"
@@ -38,6 +39,9 @@ type BridgeLink struct {
 	// Outside lets the other side place calls to outside numbers over this
 	// server's lines (#443): off unless an administrator turned it on.
 	Outside bool
+	// OutsideLimits are the calls at once and the daily minutes of those
+	// calls (#2641).
+	OutsideLimits CallerLimits
 	// MaxHops is how many servers a call may have passed before it is
 	// refused; 0 means DefaultBridgeHops.
 	MaxHops int
@@ -334,17 +338,35 @@ func (r *Routing) staysOffBridges(e164 string) bool {
 	return false
 }
 
-// withoutRoute is the routing data with the trunk t closed for outgoing
-// calls, so rules that name it go on to their next line.
-func (r *Routing) withoutRoute(t Trunk) *Routing {
+// withoutBridges is the routing data with every bridge closed for outgoing
+// calls, so rules that name one go on to their next line.
+func (r *Routing) withoutBridges() *Routing {
 	if r == nil {
 		return nil
 	}
 	out := *r
 	out.Trunks = maps.Clone(r.Trunks)
-	t.Outbound = false
-	out.Trunks[t.ID] = t
+	for id, t := range out.Trunks {
+		if t.Bridge != nil {
+			t.Outbound = false
+			out.Trunks[id] = t
+		}
+	}
 	return &out
+}
+
+// errOverBridges is dialTrunk's error for an outside call that came in over a
+// bridge and would leave over one.
+var errOverBridges = errors.New("engine: an outside call over a bridge does not leave over a bridge")
+
+// chainsBridges reports whether the choice would send a call that came in over
+// a bridge to an outside number over a bridge again (#2641): the other
+// side's calls use this server's lines at most, also when somebody here
+// forwards them. An internal number of another server stays reachable, with
+// the hop limit.
+func (c *Call) chainsBridges(r *Routing, choice TrunkChoice) bool {
+	return r != nil && c.caller != nil && c.caller.Trunk != "" && strings.HasPrefix(choice.E164, "+") &&
+		r.Trunks[choice.TrunkID].Bridge != nil && r.Trunks[c.caller.Trunk].Bridge != nil
 }
 
 // placeForBridge places an outside call the other side of the bridge t asks
@@ -352,11 +374,11 @@ func (r *Routing) withoutRoute(t Trunk) *Routing {
 // department: the outbound rules, block lists, refused ranges, allowed
 // countries and the limits against toll fraud apply here, whatever the
 // other server allowed, and the call shows a number of this server's line.
-// The bridge counts as one caller for the limits. The call never goes back
-// over the bridge it came from, also when a system between the two servers
-// drops the path header.
+// The bridge counts as one caller for the limits and has its own number of
+// calls at once and daily minutes. The call never leaves over a bridge.
 func (e *Engine) placeForBridge(c *Call, t Trunk, routing *Routing, caller, withheld, called string) {
-	u := Extension{ID: BridgeCallerPrefix + t.ID}
+	limits := t.Bridge.OutsideLimits
+	u := Extension{ID: BridgeCallerPrefix + t.ID, Limits: &limits}
 	for dept := range t.Departments {
 		u.DepartmentID = dept
 	}
@@ -367,7 +389,7 @@ func (e *Engine) placeForBridge(c *Call, t Trunk, routing *Routing, caller, with
 		return
 	}
 	ctx, cancel := e.command()
-	d, err := Decide(ctx, e.cfg.Directory, routing.withoutRoute(t), u, Device{}, called, c.rec.Anonymous)
+	d, err := Decide(ctx, e.cfg.Directory, routing.withoutBridges(), u, Device{}, called, c.rec.Anonymous)
 	cancel()
 	if err != nil {
 		e.log.Error("directory failed", "call", c.ID, "number", e.loggable(called), "err", err)

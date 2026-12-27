@@ -2180,12 +2180,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Install updates while NeoPBX is not in use';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX could not look for updates. It looks again later.';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'Version $version could not be installed. NeoPBX keeps running as it is.';
   }
+
+  @override
+  String get desktopUpdateFailedShort => 'Update failed';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2199,6 +2205,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Someone else on this computer has NeoPBX open. Install the update once they have closed it.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'Version $version is ready. NeoPBX restarts for it.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Restart now';
+
+  @override
+  String get desktopUpdateWaitsFax => 'A fax is still going to the phone system. Restart once it is there.';
 
   @override
   String get desktopVoicemailMicDenied =>

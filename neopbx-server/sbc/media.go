@@ -1,6 +1,8 @@
 package sbc
 
 import (
+	"container/list"
+	"crypto/sha256"
 	"errors"
 	"math/rand/v2"
 	"net"
@@ -18,14 +20,23 @@ import (
 //
 // Each end learns where its party wants media from the SDP that comes
 // from its side (Learn), and rewrites the SDP that goes to its side so the
-// party sends to the session's socket (Local). docs/sbc.md, "Audio".
+// party sends to the session's socket (Rewrite). docs/sbc.md, "Audio" and
+// "Ports".
 type Media struct {
+	// Phones is true on the gateway, whose own party is the site's phones,
+	// and false on the server, whose own party is Asterisk.
+	Phones bool
 	// Bind is the address the sockets are bound to; Advertise the one the
 	// SDP names (the gateway binds to the LAN address it advertises, the
 	// server to the site's loopback address).
 	Bind, Advertise netip.Addr
-	// PortLo and PortHi limit the ports; 0 takes any the system gives.
+	// PortLo and PortHi limit the ports; 0 takes any the system gives, for
+	// at most Max sessions of calls Asterisk took (0 is no limit).
 	PortLo, PortHi int
+	Max            int
+	// Emergency reports whether a dialled number is an emergency number;
+	// nil knows none.
+	Emergency func(dialled string) bool
 	// Target, when valid, replaces the address of every SDP this end
 	// learns from: the server always sends to its own Asterisk, whatever
 	// address Asterisk names in its SDP.
@@ -35,37 +46,76 @@ type Media struct {
 	// Idle ends a session that saw no packet for this long; 0 is 5 minutes.
 	Idle time.Duration
 
-	mu       sync.Mutex
+	mu sync.Mutex
+	// sessions are the ones with sockets.
 	sessions map[uint32]*session
-	calls    map[string]*callState
-	closed   bool
+	calls    map[[sha256.Size]byte]*call
+	// claimed are the ports an SDP named for a call that is there, also
+	// while its socket is closed.
+	claimed          map[int]bool
+	ordinary, urgent queue
+	closed           bool
 
 	PacketsIn, PacketsOut, BytesIn, BytesOut atomic.Uint64
 }
 
-type callState struct {
-	ids         []uint32
-	established bool
+type session struct {
+	id   uint32
+	call *call
+	// port is the RTP port the session has, or had when its sockets were
+	// closed: it opens there again, where the party sends to.
+	port int
+	// early is its place in the queue of a call that waits.
+	early *list.Element
+	last  atomic.Int64
+
+	// mu guards the sockets, which also need Media.mu to change, and where
+	// the party takes and sends RTP and RTCP.
+	mu                sync.Mutex
+	rtp, rtcp         *net.UDPConn
+	rtpPeer, rtcpPeer peer
+	// out are the packets on their way to the party.
+	out chan outgoing
 }
 
-type session struct {
-	id         uint32
-	rtp, rtcp  *net.UDPConn
-	mu         sync.Mutex
-	target     netip.AddrPort
-	rtcpTarget netip.AddrPort
-	last       atomic.Int64
+// outgoing is a packet for a session's party. Each session writes its own,
+// so Deliver, which serves them all, never waits.
+type outgoing struct {
+	c      *net.UDPConn
+	to     netip.AddrPort
+	packet []byte
+}
+
+// maxOut is how many packets wait for a party, more than a second of audio.
+// Further ones are dropped.
+const maxOut = 64
+
+// peer is where a session's party wants its packets: the address its SDP
+// names, or the port of that host they come from. Once some came from the
+// named port, those from another one are of another call, whose port the
+// session has now.
+type peer struct {
+	at, named netip.AddrPort
+	firm      bool
+}
+
+func (p *peer) name(at netip.AddrPort) {
+	if p.named != at {
+		*p = peer{at: at, named: at}
+	}
+}
+
+// follow reports whether a packet from there is the party's.
+func (p *peer) follow(from netip.AddrPort) bool {
+	if !p.at.IsValid() || p.at.Addr() != from.Addr() || (p.firm && from != p.named) {
+		return false
+	}
+	p.at, p.firm = from, from == p.named
+	return true
 }
 
 // ErrNoPorts is a port range with no free pair left.
 var ErrNoPorts = errors.New("sbc: no free media ports")
-
-func (m *Media) init() {
-	if m.sessions == nil {
-		m.sessions = map[uint32]*session{}
-		m.calls = map[string]*callState{}
-	}
-}
 
 // Sessions is the number of open media sessions.
 func (m *Media) Sessions() int {
@@ -74,55 +124,105 @@ func (m *Media) Sessions() int {
 	return len(m.sessions)
 }
 
-// open returns the session of a call's media line, making its sockets.
-func (m *Media) open(callID string, index int) (*session, error) {
-	id := SessionID(callID, index)
+// Busy reports whether a call is there, also one still without ports.
+func (m *Media) Busy() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.init()
-	if m.closed {
-		return nil, net.ErrClosed
+	return len(m.sessions)+m.ordinary.calls.Len()+m.urgent.calls.Len() > 0
+}
+
+// bind opens a session's sockets, at the ports it had before if they are
+// free.
+func (m *Media) bind(s *session) bool {
+	if s.port != 0 && s.call.known() {
+		// Asterisk sends there already: a call it has not answered gives
+		// the port back
+		for _, o := range m.sessions {
+			if o.early != nil && o.port >= s.port-1 && o.port <= s.port+1 {
+				m.shut(o)
+			}
+		}
 	}
-	if s, ok := m.sessions[id]; ok {
-		return s, nil
-	}
-	rtp, rtcp, err := m.listenPair()
+	rtp, rtcp, err := m.listenPair(s.port)
 	if err != nil {
-		return nil, err
+		return false
 	}
-	s := &session{id: id, rtp: rtp, rtcp: rtcp}
+	delete(m.claimed, s.port)
+	s.port = rtp.LocalAddr().(*net.UDPAddr).Port
+	m.claimed[s.port] = true
 	s.last.Store(time.Now().UnixNano())
-	m.sessions[id] = s
-	cs := m.calls[callID]
-	if cs == nil {
-		cs = &callState{}
-		m.calls[callID] = cs
-	}
-	cs.ids = append(cs.ids, id)
+	s.mu.Lock()
+	s.rtp, s.rtcp, s.out = rtp, rtcp, make(chan outgoing, maxOut)
+	go m.write(s.out)
+	s.mu.Unlock()
+	m.sessions[s.id] = s
 	go m.read(s, rtp, false)
 	go m.read(s, rtcp, true)
-	return s, nil
+	return true
+}
+
+// shut closes a session's sockets. Its call may open them again.
+func (m *Media) shut(s *session) {
+	if s.rtp == nil {
+		return
+	}
+	if s.early != nil {
+		s.call.queue.sessions.Remove(s.early)
+		s.early = nil
+	}
+	delete(m.sessions, s.id)
+	s.mu.Lock()
+	s.rtp.Close()
+	s.rtcp.Close()
+	close(s.out)
+	s.rtp, s.rtcp = nil, nil
+	s.mu.Unlock()
 }
 
 // listenPair binds an RTP socket on an even port and the RTCP socket on
-// the next one.
-func (m *Media) listenPair() (*net.UDPConn, *net.UDPConn, error) {
+// the next one, on prefer if it is free.
+func (m *Media) listenPair(prefer int) (*net.UDPConn, *net.UDPConn, error) {
 	bind := m.Bind
 	if !bind.IsValid() {
 		bind = netip.IPv4Unspecified()
 	}
+	listen := func(port int) (*net.UDPConn, error) {
+		return net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(bind, uint16(port))))
+	}
+	pair := func(port int) (*net.UDPConn, *net.UDPConn, error) {
+		rtp, err := listen(port)
+		if err != nil {
+			return nil, nil, err
+		}
+		rtcp, err := listen(rtp.LocalAddr().(*net.UDPAddr).Port + 1)
+		if err != nil {
+			rtp.Close()
+			return nil, nil, ErrNoPorts
+		}
+		return rtp, rtcp, nil
+	}
+	if prefer != 0 {
+		if rtp, rtcp, err := pair(prefer); err == nil {
+			return rtp, rtcp, nil
+		}
+	}
 	if m.PortLo == 0 {
-		for range 50 {
-			rtp, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(bind, 0)))
+		for try := range 50 {
+			rtp, rtcp, err := pair(0)
+			if err == ErrNoPorts {
+				continue
+			}
 			if err != nil {
 				return nil, nil, err
 			}
-			port := rtp.LocalAddr().(*net.UDPAddr).Port
-			rtcp, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(bind, uint16(port+1))))
-			if err == nil {
-				return rtp, rtcp, nil
+			// Pairs from an even port never overlap. Asterisk may still send
+			// another call's audio to a claimed one
+			if port := rtp.LocalAddr().(*net.UDPAddr).Port; (port%2 == 1 && try < 40) || (m.claimed[port] && try < 10) {
+				rtp.Close()
+				rtcp.Close()
+				continue
 			}
-			rtp.Close()
+			return rtp, rtcp, nil
 		}
 		return nil, nil, ErrNoPorts
 	}
@@ -136,16 +236,9 @@ func (m *Media) listenPair() (*net.UDPConn, *net.UDPConn, error) {
 		if port+1 > m.PortHi {
 			continue
 		}
-		rtp, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(bind, uint16(port))))
-		if err != nil {
-			continue
+		if rtp, rtcp, err := pair(port); err == nil {
+			return rtp, rtcp, nil
 		}
-		rtcp, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(bind, uint16(port+1))))
-		if err != nil {
-			rtp.Close()
-			continue
-		}
-		return rtp, rtcp, nil
 	}
 	return nil, nil, ErrNoPorts
 }
@@ -163,22 +256,15 @@ func (m *Media) read(s *session, c *net.UDPConn, rtcp bool) {
 		}
 		from = netip.AddrPortFrom(from.Addr().Unmap(), from.Port())
 		s.mu.Lock()
-		t := s.target
+		p := &s.rtpPeer
 		if rtcp {
-			t = s.rtcpTarget
+			p = &s.rtcpPeer
 		}
-		if !t.IsValid() || t.Addr() != from.Addr() {
-			s.mu.Unlock()
+		ours := p.follow(from)
+		s.mu.Unlock()
+		if !ours {
 			continue
 		}
-		if t != from {
-			if rtcp {
-				s.rtcpTarget = from
-			} else {
-				s.target = from
-			}
-		}
-		s.mu.Unlock()
 		s.last.Store(time.Now().UnixNano())
 		m.PacketsOut.Add(1)
 		m.BytesOut.Add(uint64(n))
@@ -189,7 +275,8 @@ func (m *Media) read(s *session, c *net.UDPConn, rtcp bool) {
 }
 
 // Deliver sends a datagram from the tunnel to the party, from its
-// session's socket. A session this end has not opened yet drops it.
+// session's socket, without waiting for it. A session this end has not
+// opened yet drops it.
 func (m *Media) Deliver(datagram []byte) {
 	id, rtcp, packet, err := ParseDatagram(datagram)
 	if err != nil {
@@ -202,154 +289,133 @@ func (m *Media) Deliver(datagram []byte) {
 		return
 	}
 	s.mu.Lock()
-	t, c := s.target, s.rtp
+	defer s.mu.Unlock()
+	t, c := s.rtpPeer.at, s.rtp
 	if rtcp {
-		t, c = s.rtcpTarget, s.rtcp
+		t, c = s.rtcpPeer.at, s.rtcp
 	}
-	s.mu.Unlock()
-	if !t.IsValid() {
+	if !t.IsValid() || c == nil {
 		return
 	}
 	s.last.Store(time.Now().UnixNano())
-	// Counted before the write, so a reader that saw the packet arrive
-	// also sees it counted.
-	m.PacketsIn.Add(1)
-	m.BytesIn.Add(uint64(len(packet)))
-	if _, err := c.WriteToUDPAddrPort(packet, t); err != nil {
-		m.PacketsIn.Add(^uint64(0))
-		m.BytesIn.Add(^uint64(len(packet) - 1))
+	select {
+	case s.out <- outgoing{c, t, packet}:
+	default:
 	}
 }
 
-// Learn reads the SDP of a message from this end's party: where it wants
-// each media line's audio. It opens the sessions, so audio from the other
-// end can go out at once.
-func (m *Media) Learn(msg *Message) {
-	if !msg.HasSDP() {
-		return
-	}
-	for _, ml := range MediaLines(msg.Body) {
-		if ml.Port == 0 || !ml.Addr.IsValid() {
-			continue
+// write sends a session's packets to its party until the session is shut.
+func (m *Media) write(out <-chan outgoing) {
+	for o := range out {
+		// Counted before the write, so a reader that saw the packet arrive
+		// also sees it counted.
+		m.PacketsIn.Add(1)
+		m.BytesIn.Add(uint64(len(o.packet)))
+		if _, err := o.c.WriteToUDPAddrPort(o.packet, o.to); err != nil {
+			m.PacketsIn.Add(^uint64(0))
+			m.BytesIn.Add(^uint64(len(o.packet) - 1))
 		}
-		s, err := m.open(msg.CallID(), ml.Index)
-		if err != nil {
-			continue
-		}
-		addr := ml.Addr.Unmap()
-		if m.Target.IsValid() {
-			addr = m.Target
-		}
-		s.mu.Lock()
-		s.target = netip.AddrPortFrom(addr, uint16(ml.Port))
-		s.rtcpTarget = netip.AddrPortFrom(addr, uint16(ml.RTCPPort))
-		s.mu.Unlock()
 	}
 }
 
-// Rewrite points the SDP of a message that goes to this end's party at
-// the sessions' sockets, opening them. A media line without a socket (no
-// free port) is turned off in the SDP.
-func (m *Media) Rewrite(msg *Message) {
-	if !msg.HasSDP() {
-		return
-	}
-	callID := msg.CallID()
-	msg.Body = RewriteSDP(msg.Body, func(index int) (Local, bool) {
-		s, err := m.open(callID, index)
-		if err != nil {
-			return Local{}, false
+// Learn takes a message of this end's own party, on its way into the
+// tunnel: what it says about its call, and where it wants the audio of each
+// media line. flow is the phone's (ParseFlow).
+func (m *Media) Learn(flow string, msg *Message) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, over := m.follow(flow, msg, m.Phones)
+	if c != nil && msg.negotiates() {
+		for _, ml := range MediaLines(msg.Body) {
+			s := m.line(c, msg.CallID(), ml.Index)
+			if s == nil {
+				break
+			}
+			if ml.Port == 0 || !ml.Addr.IsValid() {
+				continue
+			}
+			addr := ml.Addr.Unmap()
+			if m.Target.IsValid() {
+				addr = m.Target
+			}
+			s.mu.Lock()
+			s.rtpPeer.name(netip.AddrPortFrom(addr, uint16(ml.Port)))
+			s.rtcpPeer.name(netip.AddrPortFrom(addr, uint16(ml.RTCPPort)))
+			s.mu.Unlock()
+			m.open(s)
 		}
-		port := s.rtp.LocalAddr().(*net.UDPAddr).Port
+	}
+	if over {
+		m.end(c)
+	}
+}
+
+// Rewrite takes a message from the tunnel for this end's own party: what
+// it says about its call, and it points the SDP at the sessions' sockets,
+// opening them. A line that gets none names a port nobody listens on, so
+// the call goes on instead of being refused; a line over MaxMediaLines is
+// turned off.
+func (m *Media) Rewrite(flow string, msg *Message) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, over := m.follow(flow, msg, !m.Phones)
+	if msg.negotiates() {
 		adv := m.Advertise
 		if !adv.IsValid() {
 			adv = m.Bind
 		}
-		return Local{Addr: adv, Port: port, RTCPPort: port + 1}, true
-	})
-}
-
-// Follow ends a call's sessions when the message ends the call: a BYE or
-// CANCEL, or a final failure of an INVITE before any INVITE of the call
-// was answered. Call it for every message in either direction.
-func (m *Media) Follow(msg *Message) {
-	callID := msg.CallID()
-	switch {
-	case msg.Request && (msg.Method == "BYE" || msg.Method == "CANCEL"):
-		m.End(callID)
-	case !msg.Request && msg.CSeqMethod() == "INVITE" && msg.Status >= 200 && msg.Status < 300:
-		m.mu.Lock()
-		if cs := m.calls[callID]; cs != nil {
-			cs.established = true
-		}
-		m.mu.Unlock()
-	case !msg.Request && msg.CSeqMethod() == "INVITE" && msg.Status >= 300:
-		m.mu.Lock()
-		cs := m.calls[callID]
-		end := cs != nil && !cs.established
-		m.mu.Unlock()
-		if end {
-			m.End(callID)
-		}
-	}
-}
-
-// End closes a call's sessions.
-func (m *Media) End(callID string) {
-	m.mu.Lock()
-	cs := m.calls[callID]
-	delete(m.calls, callID)
-	var list []*session
-	if cs != nil {
-		for _, id := range cs.ids {
-			if s := m.sessions[id]; s != nil {
-				list = append(list, s)
-				delete(m.sessions, id)
+		msg.Body = RewriteSDP(msg.Body, func(index int) (Local, bool) {
+			l := Local{Addr: adv, Port: discardPort, RTCPPort: discardPort}
+			if c != nil {
+				if s := m.line(c, msg.CallID(), index); s != nil && m.open(s) {
+					l.Port, l.RTCPPort = s.port, s.port+1
+				}
 			}
-		}
+			return l, index < MaxMediaLines
+		})
 	}
-	m.mu.Unlock()
-	for _, s := range list {
-		s.rtp.Close()
-		s.rtcp.Close()
+	if over {
+		m.end(c)
 	}
 }
 
-// Sweep ends the sessions without a packet for Idle, and their calls.
+// Sweep ends the calls nobody answers, closes the sockets of those without
+// a packet or a message for Idle, and forgets the ones that are long over.
 func (m *Media) Sweep(now time.Time) {
 	idle := m.Idle
 	if idle <= 0 {
 		idle = 5 * time.Minute
 	}
 	m.mu.Lock()
-	var ended []string
-	for callID, cs := range m.calls {
-		quiet := true
-		for _, id := range cs.ids {
-			if s := m.sessions[id]; s != nil && now.Sub(time.Unix(0, s.last.Load())) < idle {
-				quiet = false
+	defer m.mu.Unlock()
+	for _, c := range m.calls {
+		last := c.last
+		for _, s := range c.lines {
+			if s != nil {
+				if t := time.Unix(0, s.last.Load()); t.After(last) {
+					last = t
+				}
 			}
 		}
-		if quiet {
-			ended = append(ended, callID)
+		switch quiet := now.Sub(last); {
+		case !c.heard && now.Sub(c.began) >= unanswered, quiet >= forgotten:
+			m.end(c)
+		case quiet >= idle:
+			for _, s := range c.lines {
+				if s != nil {
+					m.shut(s)
+				}
+			}
 		}
-	}
-	m.mu.Unlock()
-	for _, c := range ended {
-		m.End(c)
 	}
 }
 
-// Close ends every session; later calls open none.
+// Close ends every call; later ones get no ports.
 func (m *Media) Close() {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.closed = true
-	calls := make([]string, 0, len(m.calls))
-	for c := range m.calls {
-		calls = append(calls, c)
-	}
-	m.mu.Unlock()
-	for _, c := range calls {
-		m.End(c)
+	for _, c := range m.calls {
+		m.end(c)
 	}
 }

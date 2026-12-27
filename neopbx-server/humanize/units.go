@@ -81,14 +81,13 @@ func (r Reader) scale(v float64, ladder []scaled) string {
 		if u.fixed {
 			return r.Number(v/u.size, u.fraction) + " " + u.unit
 		}
-		return r.unit(u.unit, v/u.size, u.fraction)
+		return r.loc.unit(u.unit, v/u.size, u.fraction)
 	}
 }
 
 // unit is v in a CLDR unit's short form, Intl style unit with
 // unitDisplay short: "1.5 GB", "2 hr", "3 days".
-func (r Reader) unit(name string, v float64, maxFraction int) string {
-	d := r.loc
+func (d *localeData) unit(name string, v float64, maxFraction int) string {
 	dec, neg, ok := floatDecimal(v)
 	if !ok {
 		return ""
@@ -104,7 +103,8 @@ func (r Reader) unit(name string, v float64, maxFraction int) string {
 
 // Duration is elapsed or remaining time as its largest unit and the next
 // one when that isn't zero, in short unit names joined by a space:
-// "2 hr 5 min", "3 days 4 hr" (en), "2 Std. 5 Min." (de). It counts whole
+// "2 hr 5 min", "3 days 4 hr" (en), "2 Std. 5 Min." (de), in the reader's
+// language. It counts whole
 // seconds; under a second is "0 sec". Negative durations give "".
 func (r Reader) Duration(d time.Duration) string {
 	if d < 0 {
@@ -124,13 +124,13 @@ func (r Reader) Duration(d time.Duration) string {
 		if p.n == 0 {
 			continue
 		}
-		text := r.unit(p.unit, float64(p.n), 0)
+		text := r.words.unit(p.unit, float64(p.n), 0)
 		if i+1 < len(parts) && parts[i+1].n != 0 {
-			text += " " + r.unit(parts[i+1].unit, float64(parts[i+1].n), 0)
+			text += " " + r.words.unit(parts[i+1].unit, float64(parts[i+1].n), 0)
 		}
 		return text
 	}
-	return r.unit("second", 0, 0)
+	return r.words.unit("second", 0, 0)
 }
 
 // Millis is a duration that is often under a second, such as how long a
@@ -141,7 +141,7 @@ func (r Reader) Millis(d time.Duration) string {
 		return ""
 	}
 	if ms := d.Round(time.Millisecond) / time.Millisecond; ms < 1000 {
-		return r.unit("millisecond", float64(ms), 0)
+		return r.words.unit("millisecond", float64(ms), 0)
 	}
 	return r.Duration(d)
 }
@@ -173,12 +173,12 @@ func (r Reader) Clock(d time.Duration) string {
 // with an i sound (ICU's rule).
 var spanishE = regexp.MustCompile(`^(?i)(i.*|hi|hi[^ae].*)$`)
 
-// List joins words with the locale's "and": "A, B and C" (en-GB),
+// List joins words with the "and" of the reader's language: "A, B and C" (en-GB),
 // "A, B, and C" (en-US), "A、B和C" (zh).
 func (r Reader) List(items []string) string {
-	l := r.loc.List
+	l := r.words.List
 	join := func(pattern, a, b string) string {
-		if r.loc.lang == "es" && spanishE.MatchString(b) {
+		if r.words.lang == "es" && spanishE.MatchString(b) {
 			pattern = strings.Replace(pattern, " y ", " e ", 1)
 		}
 		return strings.Replace(strings.Replace(pattern, "{0}", a, 1), "{1}", b, 1)

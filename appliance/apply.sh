@@ -58,5 +58,7 @@ bash "$dir/install/neopbx.sh" update --from "$dir/dist" --yes || status=$?
 # the old files stay
 if [ "$status" = 0 ]; then
 	install_files
+	# The screen runs on with the script it started with
+	systemctl try-restart neopbx-console.service 2>/dev/null || true
 fi
 exit "$status"

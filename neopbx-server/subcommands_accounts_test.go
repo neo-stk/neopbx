@@ -57,7 +57,8 @@ func account(t *testing.T) *store.DB {
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET second_factor = 'totp', totp_secret = 'v1:x' WHERE id = ?`, id); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO sign_in_attempts (username, ip, success, at) VALUES ('olivia', '192.0.2.1', 0, ?)`, now)
+		// A wrong password and a wrong code of the second factor
+		_, err = tx.Exec(ctx, `INSERT INTO sign_in_attempts (username, ip, success, at) VALUES ('olivia', '192.0.2.1', 0, ?), ('olivia', '', 2, ?)`, now, now)
 		return err
 	})
 	if err != nil {

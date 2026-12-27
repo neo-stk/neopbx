@@ -150,7 +150,15 @@ class TeamController extends AsyncNotifier<TeamState> {
       final liveState = ext?['state'];
       final reg = ext?['registered_devices'];
       if (id is String && liveState is String) {
-        _applyLivePresence(extensionId: id, liveState: liveState, devicesOnline: reg is int ? reg : null);
+        final status = ext?['status'];
+        final message = ext?['status_message'];
+        _applyLivePresence(
+          extensionId: id,
+          liveState: liveState,
+          devicesOnline: reg is int ? reg : null,
+          status: status is String && status.isNotEmpty ? status : null,
+          statusMessage: message is String ? message : null,
+        );
       }
       return;
     }
@@ -164,7 +172,13 @@ class TeamController extends AsyncNotifier<TeamState> {
     }
   }
 
-  void _applyLivePresence({required String extensionId, required String liveState, int? devicesOnline}) {
+  void _applyLivePresence({
+    required String extensionId,
+    required String liveState,
+    int? devicesOnline,
+    String? status,
+    String? statusMessage,
+  }) {
     final current = state.value;
     if (current == null) return;
     final line = liveState == 'on_call' ? 'in_call' : liveState;
@@ -175,7 +189,13 @@ class TeamController extends AsyncNotifier<TeamState> {
         if (c.extensionId == extensionId)
           () {
             matched = true;
-            return c.copyWith(line: line, ringing: ringing, devicesOnline: devicesOnline ?? c.devicesOnline);
+            return c.copyWith(
+              line: line,
+              ringing: ringing,
+              devicesOnline: devicesOnline ?? c.devicesOnline,
+              status: status ?? c.status,
+              statusMessage: statusMessage ?? c.statusMessage,
+            );
           }()
         else
           c,

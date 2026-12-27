@@ -273,7 +273,7 @@ dial-codes set`.
 |---|---|
 | `GET /api/me/status` | the signed-in account's own extension; 404 `no_extension` without one |
 | `GET /api/statuses` | the extensions the presence list shows ([presence.md](presence.md#who-may-see-whom)) |
-| `GET /api/extensions/{id}/status` | own extension; else those the presence list shows, or extension.view, status.edit, forwarding.edit or extension.edit in its department |
+| `GET /api/extensions/{id}/status` | own extension; else those the presence list shows ([presence.md](presence.md#who-may-see-whom)) |
 | `PUT /api/extensions/{id}/status` | own extension; else status.edit or extension.edit in its department |
 | `GET /api/extensions/{id}/forwarding`, `.../forwarding/exceptions`, `.../status-schedule` | own extension; else status.edit, forwarding.edit, extension.view or extension.edit: whoever sets a status sees where the calls go with it |
 | `PATCH /api/extensions/{id}/forwarding`, `POST`, `PATCH`, `DELETE` of exceptions and schedule entries | own extension; else forwarding.edit or extension.edit in its department |
