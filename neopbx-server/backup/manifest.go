@@ -80,6 +80,12 @@ type Database struct {
 	Tool string `json:"tool"`
 }
 
+// known reports whether File is where a backup of the dialect has its
+// database: every version since 1.0.0 writes the same two names.
+func (d Database) known() bool {
+	return d.Dialect == "sqlite" && d.File == sqliteFile || d.Dialect == "postgres" && d.File == postgresFile
+}
+
 // LeftOut is a group that is not in the backup, and why: "passphrase"
 // (keys and the settings file need one), "not_found" (no such file on
 // this server), "unreadable" (the settings file a server names only for
@@ -147,8 +153,7 @@ func (m *Manifest) check() error {
 		return ErrFormat
 	}
 	if m.FormatVersion < 1 || !ValidID(m.ID) || m.CreatedAt.IsZero() || m.SchemaVersion < 1 ||
-		(m.Database.Dialect != "sqlite" && m.Database.Dialect != "postgres") ||
-		!strings.HasPrefix(m.Database.File, "database/") ||
+		!m.Database.known() ||
 		m.Payload.SizeBytes < 0 || len(m.Payload.SHA256) != 64 ||
 		(m.Payload.File != payloadPlain && m.Payload.File != payloadEncrypted) ||
 		m.Encrypted != (m.Payload.File == payloadEncrypted) ||

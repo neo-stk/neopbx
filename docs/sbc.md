@@ -59,9 +59,10 @@ Raspberry Pi carries a site's calls.
 **Decision: our own tunnel.** One QUIC connection from the gateway to the server's UDP port
 (443 by default, `NEOPBX_SITES_TUNNEL_PORT`), with TLS 1.3 and the server's certificate. SIP and
 control messages travel on one QUIC stream, audio as QUIC datagrams. When UDP does not get through
-(no answer within 5 seconds), the gateway opens a WebSocket to `/ws/sites` on the console's HTTPS
-address and sends the same frames over it, audio included. The gateway tries QUIC again every
-10 minutes while it runs on the WebSocket.
+(no answer within 2 seconds), the gateway opens a WebSocket to `/ws/sites` on the console's HTTPS
+address and sends the same frames over it, audio included. While it runs on the WebSocket the
+gateway tries QUIC again, after 5 seconds and then twice as long each time up to every 10 minutes,
+and moves over when no call is up.
 
 WireGuard was close, but it solves the part that is easy (an encrypted pipe) and leaves the part
 that is hard (SIP and SDP behind NAT) where it was, while asking for root and a network interface
@@ -116,7 +117,8 @@ type (1 byte) | length (3 bytes, big endian) | body
 | `refused` | server to gateway | JSON: a flow and why its request was refused, for the gateway's log |
 | `prov-open`, `prov-data`, `prov-close` | both | a provisioning connection: its id, bytes, the end |
 | `prov-window` | both | a provisioning connection's id and how many more bytes its reader has room for (4 bytes each) |
-| `ping`, `pong` | both | an 8-byte number; the gateway pings every 15 seconds and counts the round trip |
+| `ping`, `pong` | both | up to 32 bytes that start with a number; the gateway pings every 2 seconds and counts the round trip |
+| `end` | server to gateway, only on the WebSocket | text: why the server ends the connection. On QUIC the reason goes with the close |
 
 On QUIC a `media` frame is a datagram with the same body (session id, RTCP flag, packet); it is
 dropped when it does not fit, as a router drops a packet that is too big. A provisioning
@@ -136,11 +138,91 @@ failure against the address like a failed sign-in.
 
 ### Reconnecting
 
-The gateway keeps the tunnel up: after a break it waits 1 second, then twice as long each time up
-to 60 seconds, with a random part of up to a fifth, and starts small again after a connection held
-for a minute. The server keeps a site's SIP flows and media sessions for 2 minutes after its tunnel
-broke. A gateway that comes back in that time gets the same UDP sockets toward Asterisk, so the
-phones' registrations stay valid and calls go on once the audio flows again.
+The server says goodbye to its gateways as the last step of a stop (reason `server_stopping`), so a
+call placed while it shuts down still goes through. A shutdown step that hangs holds the goodbye up
+for 25 seconds at most. A gateway that hears it, or whose tunnel ended after at least 10 seconds,
+looks for the server at once: a new QUIC try every second, and after 2 seconds the WebSocket beside
+it, for 2 minutes. After that, or when the server was reached and refused the gateway, the tries come
+in rounds: 1 second apart, then twice as long each time up to a minute, with a random part of up to a
+fifth.
+
+A server that vanishes without a word is noticed by its silence:
+
+| Nothing came for | What the gateway does |
+|---|---|
+| 2 seconds | It asks twice a second, on QUIC with datagrams. Otherwise a ping goes out every 2 seconds |
+| 6 seconds | It looks for the server beside the tunnel it has |
+| 12 seconds | It refuses ordinary calls, unless the search has reached the server |
+| 30 seconds | The tunnel ends |
+
+Silence alone ends nothing before that. When the old tunnel speaks again it stays, and calls that are up
+go on. When the server answers a new connection and the old one stays silent for another half a second,
+the gateway changes over. Anything the server sends counts as a sign of life, sound included. Without a
+call, lines that lost 20 to 30 % each way with 500 ms there and back were not taken for silent once in
+an hour. A server that started anew answers a packet of the old connection with a stateless reset (RFC
+9000, 10.3), which ends that tunnel at once. Its key comes from the server's secret. A standby server
+sends no resets: it has the same secret and answers for no tunnel of the active one.
+
+The pings cost about 10 MB a day, as much as seven minutes of a G.711 call.
+
+While it runs, the server keeps a site's SIP flows and media sessions for 2 minutes after the tunnel
+broke. A gateway that comes back in that time gets the same UDP sockets toward Asterisk, so the phones'
+registrations stay valid and calls go on once the audio flows again. The newest tunnel of a site is the
+one that counts; the one before ends and cannot come back.
+
+### Phones over a restart
+
+Asterisk calls a phone at the port of its flow, and keeps the registration in its own database over
+a restart. So the server's end keeps the ports too. They are in `server_config` under
+`sites.phone_ports`: for each site the port, the phone's address, its user and until when. When the
+gateway is back after a restart, or after more than the 2 minutes, every phone whose registration
+lasts gets its old port before anything else opens one, and calls reach it without a new sign-in.
+The server then has Asterisk ask those of the site's phones it did not reach meanwhile, instead of
+taking them for offline until Asterisk's next round.
+
+- A port counts for as long as Asterisk said the registration lasts, and one read from the database
+  after a start for up to 2 hours longer. No other phone gets it in that time, also when the phone
+  itself is on another one by then.
+- The row is written 2 seconds after a phone is new and at the stop, with 2 hours more than the
+  registration lasts, so phones that only refresh cause a write every few hours. A server that is
+  killed within the 2 seconds loses the newest phones.
+- A site keeps at most 2048 ports, and 32 for one user.
+- When another program has the port after the restart, the phone gets a new one and rings once it has
+  registered again, by its own timer.
+
+### A call while the tunnel is away
+
+A call that the server has not answered at all, not even with a `100`, waits at the gateway. When the
+tunnel ends, the next one brings it to the server, emergency calls first. The gateway refuses it with
+`503 Service Unavailable` once it gives the server up, so the phone can try its next line and the
+caller knows to take another phone:
+
+| | An ordinary call | An emergency call |
+|---|---|---|
+| The server said goodbye | At once | After 2 seconds without a new tunnel |
+| The tunnel ended otherwise | After 2 seconds without a new tunnel | After 2 seconds without a new tunnel |
+| The server is silent | After 12 seconds of silence | Not while there is a tunnel, which is 30 seconds at most |
+
+A call dialled later than these 2 seconds after the end gets `503` at once. An emergency number is one
+of any country with a numbering plan, since the gateway does not know the server's rules.
+
+A silent line can be one that only stands still, and an emergency call gets through once it is back. The
+price: when the server is dead without a word, as after a power cut, somebody who dials 112 waits up to
+about 30 seconds for the `503`.
+
+A call the gateway refused must not ring on at the server. The gateway sends its `CANCEL` as soon as
+there is a tunnel, and keeps late answers from the phone. The same goes for a phone that hangs up while
+its call waits. The gateway cannot accept and end a call that was answered in between, because Asterisk
+asks for the device's password on a `BYE`, and it takes a `CANCEL` after the answer without ending the
+call. Asterisk hangs up by itself 32 seconds after an answer nobody confirmed, so the emergency service
+may have a silent call for that long.
+
+At most 256 calls or 2 MB of them wait, and as many emergency calls beside them.
+
+Nothing dials again by itself. A caller at a site without a second way out, such as a mobile phone, has
+no emergency call for those seconds: they have to hang up and dial again until the call goes through,
+which it does within a few seconds of the server being up. Tell the people at such a site, and restart
+the server while nobody is there.
 
 ## Signalling
 
@@ -157,6 +239,12 @@ and retransmission timers, and the phones keep their own.
   socket as the phone's contact, so a call to the phone comes back through the tunnel.
 - A message from Asterisk to a flow's socket goes to the gateway with the flow id, and the gateway
   sends it from its port 5060 to the phone's address.
+- Every message over UDP leaves from a short-lived socket of its own on the SIP port, and every media
+  session writes its own packets, so the loops that read the tunnel and the phones never wait for a
+  phone. Where a message can't have its own socket, it leaves from the SIP port's, and the log says
+  so once. In a network with more than 512 addresses, the gateway answers at most 256 addresses in
+  four seconds that the server has not dealt with yet, and 256 more that ask again, as a phone does:
+  Linux looks up 1024 at a time.
 
 Toward Asterisk nothing but the SDP is rewritten: Asterisk's NAT handling covers Via and Contact,
 the same as for a phone on the internet. Toward the phones the gateway also points every Contact
@@ -176,7 +264,7 @@ adds `transport=tcp` to the Contacts it writes for the phone.
 | The connection ends without a call | The phone connects and registers again, as TCP phones do |
 | The connection ends during a call | The audio goes on, since it does not run over that connection. Once the phone has connected again, the call's later messages (the hang-up, a hold) reach it on the new connection |
 | A new call for a phone whose connection ended | `480 Temporarily Unavailable` at once, so other devices ring and voicemail answers without a wait |
-| The tunnel is down | `503 Service Unavailable`, as on UDP |
+| The tunnel is down | `503 Service Unavailable`, as on UDP ([A call while the tunnel is away](#a-call-while-the-tunnel-is-away)) |
 | A phone that stops reading | Its connection is closed; the site's other phones are not held up |
 | Something that is no SIP, a message over 64 KB, more than 32 connections from one address or 1024 in all | The connection is closed |
 | Another program holds the TCP port | The gateway logs `SIP over TCP is off` and serves the phones on UDP |
@@ -196,8 +284,9 @@ request from the tunnel before it goes to Asterisk:
 - The device must be on.
 
 Anything else is answered with `403 Forbidden` by the relay itself and never reaches Asterisk.
-A response from a phone address the relay has no socket for is dropped, and a site's relay keeps
-sockets for at most 2048 phone addresses.
+A response from a phone address the relay has no socket for is dropped. A site's relay keeps
+sockets for at most 2048 phone addresses. When there are more, the quietest go of the addresses
+Asterisk took no request from, and of a user with more than 32 addresses.
 The site's status counts the refusals and keeps the last one (time, phone address, user, reason),
 and the console shows it. Responses pass, because they only answer transactions Asterisk started
 toward that flow.
@@ -228,8 +317,8 @@ from its own side:
 
 | SDP | The gateway | The server's relay |
 |---|---|---|
-| from a phone (an offer or an answer) | notes where the phone wants audio (the `c=` address and `m=` port, RTCP on the port after or from `a=rtcp`) | rewrites `c=`, `o=` and the port to its own socket for the session on the site's loopback address, which it opens now |
-| from Asterisk | rewrites `c=`, `o=` and the port to its own LAN socket for the session, which it opens now | notes Asterisk's port; the address it sends to is Asterisk's (127.0.0.1), whatever the SDP says |
+| from a phone (an offer or an answer) | notes where the phone wants audio (the `c=` address and `m=` port, RTCP on the port after or from `a=rtcp`) | rewrites `c=`, `o=` and the port to its own socket for the session on the site's loopback address, which it opens now, within [the limits](#ports) |
+| from Asterisk | rewrites `c=`, `o=` and the port to its own LAN socket for the session, opened as [Ports](#ports) says | notes Asterisk's port; the address it sends to is Asterisk's (127.0.0.1), whatever the SDP says |
 
 RTP from the phone arrives at the gateway's LAN socket, goes through the tunnel and leaves the
 server's session socket toward Asterisk; Asterisk's `rtp_symmetric` sends its audio back to that
@@ -237,9 +326,46 @@ socket, and the gateway sends it to the phone from the LAN socket the phone send
 the next port on both ends. A gateway latches to the address a phone's audio actually comes from,
 so a phone that sends from another port than its SDP names still hears.
 
-A session ends with the call's BYE or CANCEL, a final error to its INVITE, or after 5 minutes
-without a packet in either direction. Ports on the LAN come from `media_ports` (`20000-20999` by
-default).
+Once a phone has sent from the port its SDP names, packets from its other ports are not part of
+the call. Ports on the LAN come from `media_ports` (`20000-20999` by default).
+
+### Ports
+
+Asterisk answers an INVITE with 401 until it has the right password, and with `100 Trying` once it
+takes the call. Both ends of the tunnel read that answer, and a call has ports of its own from then
+on:
+
+| | The gateway | The server's relay |
+|---|---|---|
+| A phone's INVITE | notes the call and opens nothing | opens the ports, because Asterisk's SDP has to name them: at most 256 sessions for calls without an answer, and 256 more for emergency calls. Over that the oldest gives way and gets the same port back when Asterisk takes the call |
+| Asterisk takes it (1xx or 2xx) | opens the ports | keeps them |
+| Asterisk refuses it (3xx to 6xx) | forgets the call | closes them |
+| Asterisk's INVITE to a phone | opens the ports | opens them |
+| ACK, PRACK, UPDATE and answers | count within a call that is there | the same |
+| Any other method | never opens a port, its SDP passes as it is | the same |
+
+- A call has at most 8 media lines; further ones are turned off.
+- An INVITE nobody answers for 32 seconds, when SIP gives it up, is forgotten with its ports.
+- An answer counts for the INVITE it belongs to, by its CSeq. A late 401 to the first INVITE leaves
+  the second one, with the password, alone, and a call counts for the user and the number of the
+  INVITE Asterisk took.
+- The ports close with BYE, with CANCEL before the call is answered, and after 5 minutes without a
+  packet or a message. A call that rings or is on hold for longer gets them back, on the same port
+  if it is free, with the next SDP of either side.
+- **All ports in use.** The gateway has as many sessions as `media_ports` has pairs, the relay
+  2048 per site. A call that finds none takes one from a phone that has been called for 3 seconds
+  and answered nothing, or from a caller that holds more than 16 (or half of a small range), a
+  ringing call before one that is up. A phone's calls count for its user, calls to a phone for its
+  address.
+- **Without ports a call goes on.** Its SDP names port 9, where nobody listens. With port 0 the
+  phone or Asterisk would refuse the call.
+
+**Emergency calls.** A call to a number that is an emergency number in any country with a number
+plan (`numbering.EmergencyAnywhere`) waits for its answer in a queue of its own, takes ports from
+any ordinary call, and gives up its own only to another emergency call, when its phone has more
+than its share. The gateway knows the number the phone sent and nothing else. It does not know a
+number the admin added, one behind an outside line that no number plan has, an extension or a key
+that leads to 112, and the emergency services calling back. Those are ordinary calls to it.
 
 ### Audio between two phones of a site
 
@@ -417,16 +543,27 @@ fixed limit, and the status counts phones and calls.
 
 ## Tests
 
-- `sbc/*_test.go`: frames, the code, SIP reading, SDP rewriting both ways, session ids.
+- `sbc/*_test.go`: frames, the code, SIP reading, SDP rewriting both ways, session ids; which
+  messages open and close ports, sound before the answer, a call that rings for minutes, on hold or
+  with a change that fails, and who gets a port when all are in use (`calls_test.go`).
 - `sites/*_test.go`: the store, pairing (once, expiry, a new pairing cuts the old gateway off), the
   trust rule, the relay against a fake Asterisk socket, the part.
 - `sbc/gateway/*_test.go`: pairing against a test server, the state file's mode, reconnect with
-  backoff, the media relay, the provisioning relay.
+  backoff, the media relay, the provisioning relay; and how messages and sound reach a phone, partly
+  in a network of the test's own where the system lets it make one.
 - `console/sites_routes_test.go`: permissions, step-up, the audit entries, the answers.
 - `sites/stack_test.go`: the whole path in one process against a fake Asterisk, over QUIC and over
   the WebSocket: pairing with a pin, registration, a call's SIP and audio, provisioning through the
   gateway with a device certificate the server checks, the tunnel cut and back, a device of another
   site refused before Asterisk; and a phone on TCP whose connection ends during a call.
+- `sites/restart_test.go`: the server's end stops, vanishes and comes back, with ordinary calls and calls
+  to 112 placed before and meanwhile; a line that stands still for 4, 8 and 16 seconds with a call up; a
+  line that loses 30 % each way; a gateway the server refuses.
+- `sites/ports_test.go`: a phone rings after a stop, a kill and a long break without a new sign-in; a
+  port that is taken; who gets a kept port, and how often the row is written.
+- `sites/media_ports_test.go`: a call to 112 beside calls that wait, with sound before the answer,
+  through a tunnel that breaks while it rings and while it is up; and which phone addresses the relay
+  keeps.
 - `sites/e2e_calls_test.go` (tag `calls`, run by `.github/test-stack/run.sh`): the server's end in
   the test process next to the sandbox's Asterisk, a gateway on 127.0.0.2 and two phones of the farm
   on 127.0.0.3. Asterisk runs in its own container and cannot reach the office addresses, so the

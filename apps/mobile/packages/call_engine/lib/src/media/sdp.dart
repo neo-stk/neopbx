@@ -202,3 +202,7 @@ SdpDirection? _parseDirectionLine(String line) {
     _ => null,
   };
 }
+
+/// Whether an offer says where the sound can go. One made without a network does
+/// not, and once Asterisk has had it, no later offer brings the call any sound.
+bool hasAddress(String sdp) => sdp.contains('a=candidate:');

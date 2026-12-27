@@ -61,6 +61,7 @@
     "event_app_signed_in": "Přihlášení do aplikace",
     "event_codes_renewed": "Nové záchranné kódy",
     "event_disabled": "Účet zakázán",
+    "event_email_changed": "E-mailová adresa změněna",
     "event_email_confirmed": "E-mailová adresa potvrzena",
     "event_enabled": "Účet povolen",
     "event_factor_off": "Druhý faktor odebrán",
@@ -696,7 +697,8 @@
     "import_column_missing": "Soubor nemá sloupec {column}.",
     "import_department_unknown": "Neexistuje oddělení {value}, do kterého smíš přidávat.",
     "import_destination_unknown": "Žádná linka, skupina ani fronta zde nemá číslo {value}.",
-    "import_did_unknown": "Žádné číslo zde neodpovídá {value}, nebo ho už má dřívější řádek. Vynecháno.",
+    "import_did_in_use": "{value} už někam vede a ponechá si svůj cíl. Vynecháno.",
+    "import_did_unknown": "Žádné číslo zde neodpovídá {value}. Vynecháno.",
     "import_invalid": "Toto není soubor CSV s řádkem záhlaví a alespoň jedním řádkem pod ním.",
     "import_number_rounded": "Tabulkový program toto číslo zaokrouhlil a ztratil poslední číslice. Naformátuj sloupec jako text a ulož soubor znovu.",
     "import_person_unknown": "Žádný účet nemá adresu {value}. Přidáno bez osoby.",
@@ -1216,6 +1218,7 @@
     "schedule_range_invalid": "Každý úsek má den v týdnu a začátek před koncem ve tvaru HH:MM a úseky jednoho dne se nepřekrývají.",
     "scopes_invalid": "Jednotlivé rozsahy oprávnění odděl mezerami.",
     "second_factor_enrolment_required": "Než budete pokračovat, zapněte druhý faktor.",
+    "second_factor_locked": "Příliš mnoho nesprávných kódů pro tento účet. Použijte přístupový klíč nebo obnovovací kód, nebo to zkuste znovu za hodinu.",
     "second_factor_rate_limited": "Příliš mnoho kódů. Počkej 5 minut a zkus to znovu.",
     "second_factor_required": "Tento server vyžaduje druhý ověřovací faktor.",
     "security_action_invalid": "Akce je allow nebo block.",
@@ -6194,7 +6197,8 @@
     "row": "Řádek",
     "run": "Importovat",
     "run_one": "Importovat {count} řádek",
-    "run_other": "Importovat řádky: {count}"
+    "run_other": "Importovat řádky: {count}",
+    "save_left": "Uložit vynechané řádky"
   },
   "incoming": {
     "after": "Po",
@@ -8803,6 +8807,8 @@
     "forwarding_incomplete": "Pravidlu přesměrování chybí cíl.",
     "forwarding_read_only": "Tato pravidla vidíte, ale nemůžete je měnit.",
     "import_intro": "První řádek pojmenovává sloupce: username, email, first_name, last_name, department a role. Funguje i export uživatelů z 3CX. Každý dostane odkaz na heslo. Nejvýše {max} řádků.",
+    "import_mail": "Poslat každému odkaz na heslo e-mailem",
+    "import_mail_hint": "Vypnuto: odkazy se po importu jednou zobrazí, aby šly předat.",
     "import_title": "Importovat osoby",
     "inside_callers": "{what}, interní volající",
     "invitation_expired": "Vypršela {date}",
@@ -10747,12 +10753,15 @@
         "subject_out": "Fax pro {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Požádejte správce, aby server hlásil úspěšný výsledek DKIM nebo SPF, nebo aby zapnul osobní tajemství.",
+        "dmarc_only_secret": "Napište místo toho na svou osobní faxovou adresu. Najdete ji ve formuláři pro odeslání faxu.",
         "how_address": "Fax odešlete tak, že napíšete na {address} s faxovým číslem místo <number> a přiložíte dokument jako PDF nebo obrázek.",
         "how_subject": "Fax odešlete tak, že napíšete na {address} s faxovým číslem jako předmětem a přiložíte dokument jako PDF nebo obrázek.",
         "lead": "Váš e-mail do faxové schránky nebyl odeslán jako fax.",
         "lead_named": "Váš e-mail „{subject}“ nebyl odeslán jako fax.",
         "reason": {
           "corrupt": "Přílohu se nepodařilo přečíst.",
+          "dmarc_only": "Poštovní server nenahlásil dost na to, aby bylo prokázáno, že je e-mail od vás.",
           "no_document": "E-mail neobsahuje nic k odeslání. Přiložte PDF nebo obrázek.",
           "not_allowed": "Váš účet nesmí odesílat faxy. Potřebuje faxovou schránku a linku.",
           "number_missing": "E-mail neuvádí, na jaké číslo má fax jít.",
@@ -10872,6 +10881,11 @@
         "lead_passkey_unnamed": "K {username} byl přidán přístupový klíč.",
         "lead_totp": "Ověřovací aplikace nyní potvrzuje přihlášení k {username}.",
         "subject": "K vašemu účtu byl přidán druhý faktor"
+      },
+      "second_factor_locked": {
+        "lead": "Někdo zadal správné heslo účtu {username} a potom příliš mnoho nesprávných kódů.",
+        "subject": "Příliš mnoho nesprávných kódů pro {username}",
+        "until": "Do {time} u tohoto účtu nefungují kódy z ověřovací aplikace. Přístupové klíče a obnovovací kódy fungují dál."
       },
       "second_factor_removed": {
         "lead_admin": "Správce odebral ověřovací aplikaci a přístupové klíče účtu {username}.",
@@ -11628,7 +11642,7 @@
       "mail_address": "Adresa faxové schránky",
       "mail_address_help": "Například fax@example.com. S číslem v adrese se píše na fax+03023125417@example.com.",
       "mail_authserv_id": "Důvěryhodný poštovní server",
-      "mail_authserv_id_help": "Název, který váš poštovní server zapisuje do hlavičky Authentication-Results přijatých e-mailů, například mx.example.com. Jeho výsledky DMARC, DKIM a SPF prokazují odesílatele. Prázdné nedůvěřuje žádné hlavičce.",
+      "mail_authserv_id_help": "Název, který váš poštovní server zapisuje do hlavičky Authentication-Results přijatých e-mailů, například mx.example.com. Úspěšný výsledek DKIM nebo SPF pro doménu odesílatele prokazuje odesílatele, samotný úspěšný DMARC ne. Prázdné nedůvěřuje žádné hlavičce.",
       "mail_box_title": "Poštovní schránka",
       "mail_check": "Zkontrolovat schránku",
       "mail_check_failed": "Kontrola se nezdařila.",

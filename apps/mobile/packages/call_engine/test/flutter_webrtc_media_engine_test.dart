@@ -240,6 +240,42 @@ void main() {
     },
   );
 
+  test('an offer the far side did not take is withdrawn for what was agreed '
+      'before', () async {
+    final pc = await FlutterWebRtcPeerConnection.create(
+      iceServers: const <IceServer>[],
+      iceGatheringTimeout: const Duration(milliseconds: 50),
+    );
+    addTearDown(pc.close);
+    // The far side called: its description was an offer of both roles
+    final theirs =
+        '${buildTestSdp(direction: SdpDirection.sendrecv)}a=setup:actpass\r\n';
+    await pc.setRemoteOffer(theirs);
+    Future<void> state(String name) =>
+        emitPeerEvent(<String, Object?>{'event': 'signalingState', 'state': name});
+
+    await state('stable');
+    calls.clear();
+    await pc.withdrawOffer();
+    expect(calls, isEmpty, reason: 'no offer is on its way');
+
+    await pc.createReInviteOffer(direction: SdpDirection.sendonly);
+    await state('have-local-offer');
+    expect(currentDirection, 'sendonly');
+    calls.clear();
+    await pc.withdrawOffer();
+    expect(currentDirection, 'sendrecv');
+    expect(
+      calls.map((c) => c.method),
+      containsAllInOrder(['setLocalDescription', 'setRemoteDescription']),
+    );
+    final agreed =
+        (calls.firstWhere((c) => c.method == 'setRemoteDescription').arguments!
+            as Map<Object?, Object?>)['description']! as Map<Object?, Object?>;
+    expect(agreed['type'], 'answer');
+    expect(agreed['sdp'], theirs.replaceAll('actpass', 'passive'));
+  });
+
   test(
     'sendDtmf sends RFC 4733 tones when canInsertDtmf is unimplemented on mobile',
     () async {

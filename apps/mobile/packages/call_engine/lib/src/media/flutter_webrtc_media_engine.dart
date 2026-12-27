@@ -279,6 +279,28 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
   }
 
   @override
+  Future<void> withdrawOffer() async {
+    if (_closed ||
+        _lastRemoteSdp.isEmpty ||
+        _pc.signalingState !=
+            rtc.RTCSignalingState.RTCSignalingStateHaveLocalOffer) {
+      return;
+    }
+    // WebRTC has no way back that also receives again: the far side's last
+    // description, agreed once more here alone, brings both back
+    await _setAudioTransceiverDirection(SdpDirection.sendrecv);
+    final offer = await _pc.createOffer(<String, Object?>{
+      'offerToReceiveAudio': true,
+      'offerToReceiveVideo': false,
+    });
+    await _pc.setLocalDescription(offer);
+    // As an answer: the side that offered both roles took the passive one
+    await setRemoteAnswer(
+      _lastRemoteSdp.replaceAll('a=setup:actpass', 'a=setup:passive'),
+    );
+  }
+
+  @override
   Future<void> setRemoteAudioEnabled({required bool enabled}) async {
     _remoteAudioEnabled = enabled;
     if (_closed) {

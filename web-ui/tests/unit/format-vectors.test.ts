@@ -92,9 +92,9 @@ describe.skipIf(!sameData)(`intl-vectors.json (ICU ${meta.icu})`, () => {
 		const wrong: string[] = [];
 		for (const v of vectors.filter((x) => x.f === kind)) {
 			setFormatPrefs({ formats: v.l, clock: v.c ?? 'auto', timeZone: v.z ?? 'UTC' });
-			// The words of a duration follow the console language, the server's
-			// follow the Formats locale: the vectors are for a reader whose two
-			// speak the same language (#2593)
+			// The words of a duration follow the reader's language: the vectors
+			// are for a reader who has the Formats locale's own. words.json is for
+			// the others (#2593)
 			i18n.lang = v.l.split('-')[0]!;
 			const got = format(v.a);
 			if (got !== v.w)
@@ -103,6 +103,21 @@ describe.skipIf(!sameData)(`intl-vectors.json (ICU ${meta.icu})`, () => {
 				);
 		}
 		expect(wrong.slice(0, 20), `${wrong.length} differ`).toEqual([]);
+	});
+});
+
+describe.skipIf(!sameData)('words in the language of the reader, with the formats of another', () => {
+	const words = path.resolve(__dirname, '../../../neopbx-server/humanize/testdata/words.json');
+	const { readers } = JSON.parse(fs.readFileSync(words, 'utf8')) as {
+		readers: { language: string; formats: string; duration: string; number: string }[];
+	};
+	test.each(readers)('$language with $formats', (r) => {
+		setFormatPrefs({ formats: r.formats, clock: 'auto', timeZone: 'UTC' });
+		i18n.lang = r.language;
+		expect([formatDuration(7500), formatNumber(1234.5, { maximumFractionDigits: 1 })]).toEqual([
+			r.duration,
+			r.number
+		]);
 	});
 });
 

@@ -61,6 +61,7 @@
     "event_app_signed_in": "Accesso all'app effettuato",
     "event_codes_renewed": "Nuovi codici di recupero",
     "event_disabled": "Account disattivato",
+    "event_email_changed": "Indirizzo e-mail modificato",
     "event_email_confirmed": "Indirizzo email confermato",
     "event_enabled": "Account attivato",
     "event_factor_off": "Secondo fattore rimosso",
@@ -696,7 +697,8 @@
     "import_column_missing": "Il file non ha la colonna {column}.",
     "import_department_unknown": "Non c'è un reparto {value} a cui puoi aggiungere.",
     "import_destination_unknown": "Nessun interno, gruppo o coda qui ha il numero {value}.",
-    "import_did_unknown": "Nessun numero qui corrisponde a {value}, oppure una riga precedente lo ha già. Tralasciato.",
+    "import_did_in_use": "{value} porta già altrove e mantiene la sua destinazione. Tralasciato.",
+    "import_did_unknown": "Nessun numero qui corrisponde a {value}. Tralasciato.",
     "import_invalid": "Questo non è un file CSV con una riga di intestazione e almeno una riga sotto.",
     "import_number_rounded": "Il foglio di calcolo ha arrotondato questo numero e ha perso le ultime cifre. Formatta la colonna come testo e salva di nuovo il file.",
     "import_person_unknown": "Nessun account ha l'indirizzo {value}. Aggiunto senza persona.",
@@ -1216,6 +1218,7 @@
     "schedule_range_invalid": "Ogni fascia ha un giorno della settimana e un inizio prima della fine nel formato HH:MM, e le fasce di un giorno non si sovrappongono.",
     "scopes_invalid": "Gli scope sono parole separate da spazi.",
     "second_factor_enrolment_required": "Attiva un secondo fattore prima di continuare.",
+    "second_factor_locked": "Troppi codici errati per questo account. Usa una passkey o un codice di recupero, oppure riprova tra un'ora.",
     "second_factor_rate_limited": "Troppi codici. Attendi 5 minuti e riprova.",
     "second_factor_required": "Questo server richiede un secondo fattore di autenticazione.",
     "security_action_invalid": "L’azione è allow o block.",
@@ -6194,7 +6197,8 @@
     "row": "Riga",
     "run": "Importa",
     "run_one": "Importa {count} riga",
-    "run_other": "Importa {count} righe"
+    "run_other": "Importa {count} righe",
+    "save_left": "Salva le righe tralasciate"
   },
   "incoming": {
     "after": "Dopo",
@@ -8803,6 +8807,8 @@
     "forwarding_incomplete": "A una regola di inoltro manca la destinazione.",
     "forwarding_read_only": "Puoi vedere queste regole ma non modificarle.",
     "import_intro": "La prima riga indica le colonne: username, email, first_name, last_name, department e role. Va bene anche un'esportazione utenti di 3CX. Ognuno riceve un link per la password. Al massimo {max} righe.",
+    "import_mail": "Invia a tutti per mail il link per la password",
+    "import_mail_hint": "Se disattivato, i link compaiono una volta dopo l'importazione, così li consegni tu.",
     "import_title": "Importa persone",
     "inside_callers": "{what}, chiamanti interni",
     "invitation_expired": "Scaduto il {date}",
@@ -10746,12 +10752,15 @@
         "subject_out": "Fax a {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Chiedi al tuo amministratore di far riportare al server un esito DKIM o SPF positivo, o di attivare i segreti personali.",
+        "dmarc_only_secret": "Scrivi invece al tuo indirizzo fax personale. Lo trovi nel modulo per inviare un fax.",
         "how_address": "Per inviare un fax, scrivi a {address} con il numero di fax al posto di <number> e allega il documento come PDF o immagine.",
         "how_subject": "Per inviare un fax, scrivi a {address} con il numero di fax come oggetto e allega il documento come PDF o immagine.",
         "lead": "La tua mail alla casella fax non è stata inviata come fax.",
         "lead_named": "La tua mail «{subject}» non è stata inviata come fax.",
         "reason": {
           "corrupt": "Non è stato possibile leggere un allegato.",
+          "dmarc_only": "Il server di posta non ha riportato abbastanza per dimostrare che la mail è tua.",
           "no_document": "La mail non ha nulla da inviare. Allega un PDF o un'immagine.",
           "not_allowed": "Il tuo account non può inviare fax. Gli servono una casella fax e un interno.",
           "number_missing": "La mail non dice a quale numero va il fax.",
@@ -10871,6 +10880,11 @@
         "lead_passkey_unnamed": "È stata aggiunta una passkey a {username}.",
         "lead_totp": "Ora un'app di autenticazione conferma gli accessi a {username}.",
         "subject": "È stato aggiunto un secondo fattore al tuo account"
+      },
+      "second_factor_locked": {
+        "lead": "Qualcuno ha inserito la password corretta di {username} e poi troppi codici errati.",
+        "subject": "Troppi codici errati per {username}",
+        "until": "Fino a {time} i codici di un'app di autenticazione non funzionano per questo account. Le passkey e i codici di recupero funzionano ancora."
       },
       "second_factor_removed": {
         "lead_admin": "Un amministratore ha rimosso l'app di autenticazione e le passkey di {username}.",
@@ -11627,7 +11641,7 @@
       "mail_address": "Indirizzo della casella fax",
       "mail_address_help": "Per esempio fax@example.com. Con il numero nell'indirizzo, si scrive a fax+03023125417@example.com.",
       "mail_authserv_id": "Server di posta fidato",
-      "mail_authserv_id_help": "Il nome che il tuo server di posta scrive nell'intestazione Authentication-Results delle mail ricevute, per esempio mx.example.com. I suoi risultati DMARC, DKIM e SPF dimostrano il mittente. Vuoto non si fida di nessuna intestazione.",
+      "mail_authserv_id_help": "Il nome che il tuo server di posta scrive nell'intestazione Authentication-Results delle mail ricevute, per esempio mx.example.com. Un esito DKIM o SPF positivo per il dominio del mittente dimostra il mittente, un esito DMARC positivo da solo no. Vuoto non si fida di nessuna intestazione.",
       "mail_box_title": "Casella di posta",
       "mail_check": "Controlla la casella",
       "mail_check_failed": "Il controllo non ha funzionato.",

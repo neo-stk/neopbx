@@ -62,8 +62,9 @@ final windowKeeperProvider = Provider<void>((ref) {
   final prefs = ref.watch(preferencesProvider);
   Rect? last;
   Future<void> keep() async {
-    // The small incoming-call window is not the window's place (#3213)
-    bool elsewhere() => ref.read(stripDockedProvider) || ref.read(stripProvider).popup;
+    // The small incoming-call window is not the window's place (#3213), and
+    // the app may end while the system answers
+    bool elsewhere() => !ref.mounted || ref.read(stripDockedProvider) || ref.read(stripProvider).popup;
     // Hidden, the system may still answer with where the small window was
     if (elsewhere() || !await window.visible()) return;
     final frame = await window.frame();
