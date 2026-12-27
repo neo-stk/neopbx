@@ -74,6 +74,7 @@ type discordLink struct {
 	rejoining chan bool
 	// people is what PeopleChanged says.
 	people chan struct{}
+	chat   *chat
 }
 
 func (l *discordLink) Rejoining() <-chan bool { return l.rejoining }
@@ -127,6 +128,8 @@ type discordPeer struct {
 	leave chan struct{}
 	// joining counts the joins under way.
 	joining int
+	// chat is given to every link.
+	chat *chat
 }
 
 func (p *discordPeer) Open(ctx context.Context, ch DiscordChannel) (DiscordLink, error) {
@@ -162,7 +165,7 @@ func (p *discordPeer) Open(ctx context.Context, ch DiscordChannel) (DiscordLink,
 	if fail != nil {
 		return nil, fail
 	}
-	l := &discordLink{done: make(chan struct{}), humans: 2, leave: leave, rejoining: make(chan bool, 4), people: make(chan struct{}, 4)}
+	l := &discordLink{done: make(chan struct{}), humans: 2, leave: leave, rejoining: make(chan bool, 4), people: make(chan struct{}, 4), chat: p.chat}
 	if p.empty {
 		l.humans = 0
 	}

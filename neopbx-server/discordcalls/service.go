@@ -15,7 +15,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/discord"
@@ -55,6 +54,9 @@ type Options struct {
 	// server's language.
 	I18n     *i18n.Bundle
 	Language func() string
+	// Sound reads the recording of an announcement, 16 kHz mono
+	// (discord.SampleRate).
+	Sound func(key string) ([]int16, error)
 	// MediaHost is the address the bridge listens on for Asterisk's
 	// audio; "" is 127.0.0.1.
 	MediaHost string
@@ -76,6 +78,8 @@ type Service struct {
 
 	mu       sync.Mutex
 	failures map[string][]time.Time
+
+	msgs messages
 }
 
 // New makes the service. It runs no bot until Start.
@@ -113,7 +117,13 @@ func (s *Service) Manager() *discord.Manager { return s.o.Manager }
 
 // Start runs the saved bots. Without a saved token nothing runs, no port
 // opens and nothing is sent to Discord.
-func (s *Service) Start(ctx context.Context) error { return s.Reload(ctx) }
+func (s *Service) Start(ctx context.Context) error {
+	if err := s.Reload(ctx); err != nil || s.o.Manager == nil {
+		return err
+	}
+	go s.closeOld(ctx)
+	return nil
+}
 
 // Reload runs exactly the saved bots, with their current tokens.
 func (s *Service) Reload(ctx context.Context) error {
@@ -234,10 +244,13 @@ func (s *Service) channel(ctx context.Context, id string) (Channel, error) {
 
 func engineChannel(c Channel) engine.DiscordChannel {
 	fallback := fallbackOf(c)
-	return engine.DiscordChannel{ID: c.ID, Number: c.Number, Name: c.Name, DepartmentID: c.DepartmentID, AskPIN: c.HasPIN,
+	ch := engine.DiscordChannel{ID: c.ID, Number: c.Number, Name: c.Name, DepartmentID: c.DepartmentID, AskPIN: c.HasPIN,
 		MaxDuration: time.Duration(c.MaxMinutes) * time.Minute, Alone: time.Duration(c.AloneSeconds) * time.Second,
 		Fallback: engine.Ref{Kind: engine.DestinationKind(fallback.Kind), ID: fallback.ID},
-		Hears:    Hears(c.Welcome, c.Waiting, c.MusicClass, c.MuteHint)}
+		Hears:    Hears(c.Welcome, c.Waiting, c.MusicClass, c.MuteHint),
+		Message:  c.Message, Answerable: c.ControlRole != ""}
+	ch.Sounds.Set(c.SoundJoin, c.SoundLeave, c.SoundRing)
+	return ch
 }
 
 // DiscordChannel implements engine.DiscordSource.
@@ -514,6 +527,8 @@ type link struct {
 	l  *discord.Link
 	s  *Service
 	ch Channel
+	// loading are own sounds being read.
+	loading sync.WaitGroup
 }
 
 func (l *link) Address() string       { return l.l.Address() }
@@ -526,6 +541,44 @@ func (l *link) Callers(names []string) {
 }
 
 func (l *link) Rejoining() <-chan bool { return l.l.Rejoining() }
+
+// Play plays a sound to the people in the channel: a standard one, or an
+// announcement's recording, read outside the engine's loop.
+func (l *link) Play(sound string) {
+	if pcm := discord.StandardSound(sound); pcm != nil {
+		l.l.Play(pcm)
+		return
+	}
+	if l.s.o.Sound == nil {
+		return
+	}
+	l.loading.Add(1)
+	go func() {
+		defer l.loading.Done()
+		pcm, err := l.s.o.Sound(sound)
+		if err != nil {
+			l.s.o.Log.Warn("a sound in a Discord channel did not play", "channel", l.ch.Number, "sound", sound, "err", err)
+			return
+		}
+		l.l.Play(pcm)
+	}()
+}
+
+// Played waits until the sounds are over, as long as the longest one takes.
+func (l *link) Played() {
+	ctx, cancel := context.WithTimeout(context.Background(), discord.MaxSound+time.Second)
+	defer cancel()
+	loaded := make(chan struct{})
+	go func() {
+		l.loading.Wait()
+		close(loaded)
+	}()
+	select {
+	case <-loaded:
+		l.l.Played(ctx)
+	case <-ctx.Done():
+	}
+}
 
 func (l *link) PeopleChanged() <-chan struct{} { return l.l.PeopleChanged() }
 
@@ -561,24 +614,13 @@ func (d directory) ResolveNumber(ctx context.Context, number string) (engine.Des
 // Engine is the engine's Discord channels: the service as source and
 // peer, the prompts, and an audit entry for each call into a channel.
 func (s *Service) Engine(speak engine.Speaker) *engine.Discord {
-	return &engine.Discord{Source: s, Peer: s, Speak: speak, OnJoin: func(ch engine.DiscordChannel, callID string, from engine.Party) {
+	return &engine.Discord{Source: s, Peer: s, Speak: speak, OnCall: s.onCall, OnJoin: func(ch engine.DiscordChannel, callID string, from engine.Party) {
 		dept, _ := parseID(ch.DepartmentID)
 		who := from.Extension
 		if who == "" {
 			who = from.Number
 		}
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
-				return auditlog.Write(ctx, tx, auditlog.Actor{Name: who, Via: auditlog.ViaSystem}, auditlog.Entry{Action: "discord_channel.called",
-					TargetType: "discord_channel", TargetID: ch.ID, DepartmentID: dept,
-					Details: map[string]any{"call_id": callID, "name": ch.Name, "number": ch.Number, "from": who}})
-			})
-			if err != nil {
-				s.o.Log.Warn("the audit entry of a call into a Discord channel was not saved", "err", err)
-			}
-		}()
+		go s.audit("discord_channel.called", ch.ID, dept, who, map[string]any{"call_id": callID, "name": ch.Name, "number": ch.Number, "from": who})
 	}}
 }
 
@@ -587,7 +629,8 @@ type TestResult struct {
 	OK bool `json:"ok"`
 	// Reason is why it failed: token_refused, bot_off, not_in_server,
 	// no_channel, missing_permissions, channel_busy, channel_full,
-	// join_timeout or voice_unreachable.
+	// join_timeout or voice_unreachable. A test that went well with
+	// send_messages in Missing says that calls come without a message.
 	Reason  string   `json:"reason"`
 	Missing []string `json:"missing"`
 }
@@ -601,7 +644,13 @@ func (s *Service) Test(ctx context.Context, botID int64, guild, channel string) 
 	if err != nil {
 		s.o.Log.Info("a test of a Discord channel failed", "bot", botID, "err", err)
 	}
-	return testResult(err)
+	r := testResult(err)
+	if b := s.o.Manager.Bot(botID); err == nil && b != nil {
+		if missing, err := b.MissingToWrite(ctx, guild, channel); err == nil && len(missing) > 0 {
+			r.Missing = missing
+		}
+	}
+	return r
 }
 
 func testResult(err error) TestResult {
@@ -655,6 +704,41 @@ func (s *Service) VoiceChannels(botID string, guild string) ([]discord.Channel, 
 		return nil, ErrChannelInvalid
 	}
 	return list, err
+}
+
+// Roles lists a server's roles for the message and its buttons.
+func (s *Service) Roles(botID, guild string) ([]discord.RoleInfo, error) {
+	if s.o.Manager == nil {
+		return nil, ErrBotOff
+	}
+	n, _ := strconv.ParseInt(botID, 10, 64)
+	b := s.o.Manager.Bot(n)
+	if b == nil {
+		return nil, ErrBotOff
+	}
+	list, err := b.Roles(guild)
+	if errors.Is(err, discord.ErrNotInServer) {
+		return nil, ErrChannelInvalid
+	}
+	return list, err
+}
+
+// CheckRoles refuses roles the channel's server does not have.
+func (s *Service) CheckRoles(x Channel) error {
+	if x.PingRole == "" && (x.ControlRole == "" || x.ControlRole == x.GuildID) {
+		return nil
+	}
+	list, err := s.Roles(x.BotID, x.GuildID)
+	if err != nil {
+		return err
+	}
+	has := func(id string) bool {
+		return id == "" || slices.ContainsFunc(list, func(r discord.RoleInfo) bool { return r.ID == id })
+	}
+	if !has(x.PingRole) || x.ControlRole != x.GuildID && !has(x.ControlRole) {
+		return ErrRole
+	}
+	return nil
 }
 
 // Describe names a channel's server and channel as the bot sees them now,

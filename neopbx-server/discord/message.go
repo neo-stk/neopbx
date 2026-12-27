@@ -42,6 +42,9 @@ type Message struct {
 	// in it, whoever wrote it, notifies nobody.
 	PingRole string
 	Buttons  []Button
+	// Nonce names a message being created, at most 25 characters: a second
+	// try with the same one within some minutes makes no second message.
+	Nonce string
 }
 
 const flagSuppressEmbeds = 1 << 2
@@ -63,7 +66,11 @@ func (m Message) body() map[string]any {
 		}
 		rows = append(rows, map[string]any{"type": 1, "components": row})
 	}
-	return map[string]any{"content": cutRunes(m.Content, 2000), "allowed_mentions": allowedMentions(m.PingRole), "components": rows, "flags": flagSuppressEmbeds}
+	b := map[string]any{"content": cutRunes(m.Content, 2000), "allowed_mentions": allowedMentions(m.PingRole), "components": rows, "flags": flagSuppressEmbeds}
+	if m.Nonce != "" {
+		b["nonce"], b["enforce_nonce"] = m.Nonce, true
+	}
+	return b
 }
 
 func cutRunes(s string, n int) string {

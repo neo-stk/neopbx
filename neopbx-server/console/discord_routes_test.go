@@ -94,7 +94,7 @@ func TestADiscordBotsTokenIsWriteOnly(t *testing.T) {
 			}
 		}
 		b := owner.do("GET", "/api/discord/bots/"+id, nil).data()
-		if !strings.Contains(b["invite_url"].(string), "permissions=70255616") || b["application_id"] != discordfake.AppID {
+		if !strings.Contains(b["invite_url"].(string), "permissions=70257664") || b["application_id"] != discordfake.AppID {
 			t.Errorf("bot %v", b)
 		}
 		var n int

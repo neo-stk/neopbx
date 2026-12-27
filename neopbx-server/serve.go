@@ -527,6 +527,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	discordService, err := discordcalls.New(discordcalls.Options{DB: db, Secret: secret, Version: version(), I18n: bundle,
 		API: discordAPI, HTTP: discordHTTP,
 		Manager:  discord.NewManager(discord.Options{API: discordAPI, Gateway: discordGateway, LocalOnly: discordAPI != "", Version: version(), Log: slog.Default()}),
+		Sound:    discordSound(mediaFolder.Library(), cfg.DefaultLanguage),
 		Language: func() string { return cfg.DefaultLanguage }})
 	if err != nil {
 		log.Printf("FATAL: discord: %v", err)

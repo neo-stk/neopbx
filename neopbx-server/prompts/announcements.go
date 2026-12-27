@@ -60,6 +60,13 @@ func (l *Library) SetAnnouncements(m map[string]Announcement) {
 	l.notify()
 }
 
+// Recording is the path, without extension, of what an announcement plays in
+// a language; false when it has nothing to play.
+func (l *Library) Recording(key, language string) (string, bool) {
+	path, ok, _ := l.announcement(key, []string{language}, "")
+	return path, ok
+}
+
 // announcement resolves a key of an announcement: known is false for a
 // prompt of the catalogue, ok for one that has nothing to play here, being
 // gone, without a recording or another company's.

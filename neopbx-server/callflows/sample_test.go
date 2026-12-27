@@ -45,7 +45,7 @@ func sampleFlow() Document {
 		node("german", TypeSetLanguage, SetLanguageConfig{Language: "de"}).
 		node("queue", TypeQueueStatus, QueueStatusConfig{QueueID: "1", WaitingVariable: "waiting"}).
 		node("agent", TypeAgentLogin, AgentLoginConfig{Action: "logout", QueueID: "1"}).
-		node("voice_chat", TypeDiscord, DiscordConfig{ChannelID: "1", AloneSeconds: 30}).
+		node("voice_chat", TypeDiscord, DiscordConfig{ChannelID: "1", AloneSeconds: 30, Enter: DiscordRing, RingSeconds: 25, ChatMessage: "on", SoundJoin: "standard"}).
 		node("sales", TypeTransfer, TransferConfig{Target: "destination", Destination: &calling.Destination{Kind: "extension", ID: "1"}}).
 		node("outside", TypeTransfer, TransferConfig{Target: "number", Number: "+49302312{{5000 + 17}}"}).
 		node("bye", TypeDisconnect, DisconnectConfig{Prompts: []Item{{Prompt: "general.goodbye"}}}).

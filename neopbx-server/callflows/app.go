@@ -1473,7 +1473,21 @@ func (a *app) discord(c *engine.Call, cfg *DiscordConfig) {
 	next, err := c.DiscordFlow(cfg.ChannelID, engine.DiscordStep{
 		Alone: time.Duration(cfg.AloneSeconds) * time.Second, MaxDuration: time.Duration(cfg.MaxMinutes) * time.Minute,
 		Hears: func(h engine.DiscordHears) engine.DiscordHears { return discordHears(cfg, h) },
-		Ways:  a.discordWays(),
+		Change: func(ch *engine.DiscordChannel) {
+			ch.Sounds.Set(cfg.SoundJoin, cfg.SoundLeave, cfg.SoundRing)
+			switch {
+			case cfg.Enter == DiscordRing:
+				ch.Ring, ch.Message = time.Duration(cfg.RingSeconds)*time.Second, true
+				if cfg.Waiting == "" {
+					// A call that rings sounds like one, whatever a caller of
+					// the channel hears otherwise
+					ch.Hears.Waiting = engine.DiscordRinging
+				}
+			case cfg.ChatMessage != "":
+				ch.Message = cfg.ChatMessage == "on"
+			}
+		},
+		Ways: a.discordWays(),
 		Next: func(c *engine.Call, end engine.DiscordEnd, reason string) {
 			at.end, at.reason = end, reason
 			back.back = &at

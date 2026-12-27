@@ -355,6 +355,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	if err != nil {
 		return nil, err
 	}
+	if dsc != nil {
+		dsc.Connect(svc.Engine())
+	}
 	calls.OnChange(svc.Changed)
 	// A changed recording rule reaches the conferences that go on, and
 	// scheduled conferences call their people while Asterisk is connected.
