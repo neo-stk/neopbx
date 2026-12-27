@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -92,4 +93,33 @@ void main() {
     container.dispose();
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('the app may end while the window still answers where it is', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final prefs = MemoryPreferencesStore();
+    final window = _SlowWindow(owner)..at = const Rect.fromLTWH(200, 100, 416, 720);
+    final container = ProviderContainer(
+      overrides: [desktopWindowProvider.overrideWithValue(window), preferencesProvider.overrideWithValue(prefs)],
+    );
+    container.listen(windowKeeperProvider, (_, _) {});
+    await tester.pump(windowPlaceEvery);
+    container.dispose();
+    window.answer.complete();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(await prefs.getString(windowPlaceKey(owner)), isNull);
+    debugDefaultTargetPlatformOverride = null;
+  });
+}
+
+class _SlowWindow extends FixedDesktopWindow {
+  _SlowWindow(List<ScreenInfo> screens) : super(const DockCapabilities(DockMode.window), screens);
+
+  final answer = Completer<void>();
+
+  @override
+  Future<Rect?> frame() async {
+    await answer.future;
+    return super.frame();
+  }
 }

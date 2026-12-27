@@ -46,6 +46,7 @@ class DesktopPolicy {
     this.callPage,
     this.updates,
     this.updateChannel,
+    this.updatesInstall,
     this.problems = const [],
     this.unread,
   });
@@ -54,8 +55,13 @@ class DesktopPolicy {
   /// the fax printer and the start at sign-in stay off, so a managed computer
   /// never gets more than its administrator allowed. Updates go on: one may
   /// bring the repair, and only a policy that is known holds them off.
-  factory DesktopPolicy.closed(List<String> problems) =>
-      DesktopPolicy(startAtSignIn: false, faxPrinter: false, problems: problems, unread: UnreadPolicy.closed);
+  factory DesktopPolicy.closed(List<String> problems) => DesktopPolicy(
+    startAtSignIn: false,
+    faxPrinter: false,
+    updatesInstall: false,
+    problems: problems,
+    unread: UnreadPolicy.closed,
+  );
 
   /// [json]: the text as the worker decoded it ([PolicyFile.json]); when
   /// left out it is decoded here.
@@ -155,6 +161,17 @@ class DesktopPolicy {
       problems.add('update_channel_invalid');
     }
 
+    // When a waiting update installs (#3228): by itself at a quiet moment, or only as the person quits
+    bool? install;
+    final when = raw['update_install'];
+    if (when == 'automatic' || when == 'on_quit') {
+      install = when == 'automatic';
+    } else if (when != null) {
+      // Not understood: the strict side
+      install = false;
+      problems.add('update_install_invalid');
+    }
+
     const known = {
       'server',
       'start_at_sign_in',
@@ -164,6 +181,7 @@ class DesktopPolicy {
       'call_page',
       'updates',
       'update_channel',
+      'update_install',
     };
     for (final k in raw.keys.where((k) => !known.contains(k))) {
       problems.add('unknown_key:${policyProblemField(k)}');
@@ -177,6 +195,7 @@ class DesktopPolicy {
       callPage: callPage,
       updates: flag('updates'),
       updateChannel: channel,
+      updatesInstall: install,
       problems: problems,
     );
   }
@@ -193,6 +212,7 @@ class DesktopPolicy {
     callPage: callPage,
     updates: updates,
     updateChannel: updateChannel,
+    updatesInstall: updatesInstall,
     problems: problems,
     unread: UnreadPolicy.lastKnown,
   );
@@ -215,6 +235,10 @@ class DesktopPolicy {
   /// The update channel the administrator fixed: `stable` or `prerelease`.
   /// Null: stable.
   final String? updateChannel;
+
+  /// Whether a waiting update installs by itself at a quiet moment
+  /// (`update_install`: `automatic` or `on_quit`). Null: as the person set it.
+  final bool? updatesInstall;
 
   /// What the app did not understand in the file, or why it did not read
   /// it: codes such as `file_writable` or `unknown_key:colour`, for the

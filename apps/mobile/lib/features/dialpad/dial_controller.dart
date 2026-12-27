@@ -65,7 +65,13 @@ final Provider<DialContactsRepository> dialContactsProvider = Provider<DialConta
       final id = ext?['id'];
       final state = ext?['state'];
       if (id is String && state is String) {
-        repo.applyPresenceUpdate(extensionId: id, line: state, ringing: state == 'ringing');
+        final status = ext?['status'];
+        repo.applyPresenceUpdate(
+          extensionId: id,
+          line: state,
+          ringing: state == 'ringing',
+          status: status is String && status.isNotEmpty ? status : null,
+        );
         ref.read(_dialContactsRevisionProvider.notifier).bump();
       }
       return;

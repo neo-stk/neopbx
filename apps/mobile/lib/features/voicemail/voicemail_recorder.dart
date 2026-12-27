@@ -24,6 +24,9 @@ abstract interface class VoicemailGreetingRecorder {
   /// Normalized microphone input level (`0.0` to `1.0`) while recording.
   Stream<double> get levelStream;
 
+  /// A greeting is being recorded.
+  bool get recording;
+
   /// Starts recording into memory.
   Future<void> start();
 
@@ -82,6 +85,9 @@ class RecordVoicemailGreetingRecorder implements VoicemailGreetingRecorder {
 
   @override
   Stream<double> get levelStream => _levelController.stream;
+
+  @override
+  bool get recording => _recording;
 
   @override
   Future<void> start() => _inTurn(_start);
@@ -190,6 +196,9 @@ class FakeVoicemailGreetingRecorder implements VoicemailGreetingRecorder {
 
   @override
   Stream<double> get levelStream => _levelController.stream;
+
+  @override
+  bool get recording => isRecording;
 
   @override
   Future<void> start() async {

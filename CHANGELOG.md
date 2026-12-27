@@ -1,6 +1,60 @@
 ## [Unreleased]
 
+Read the [upgrade notes](docs/upgrade-notes.md) before you update: some people see less than before.
+
+### Added
+- The desktop app installs an update by itself when nobody uses it: ten minutes without a call, a fax, a key or a click.
+  It comes back as it was, in the tray or with its window; on a Linux desktop with Wayland the window comes back
+  minimised. **Restart now** in the strip installs it at once. You can switch it off under **Settings**, or for everyone
+  with `"update_install": "on_quit"` in the policy file. This is for the Windows installer and the AppImage. The MSI and
+  the Linux packages stay with your administrator (#3228).
+- Importing people: a switch in the console leaves out the mails with the password links. Such mails now go out behind
+  every other mail, so a password reset does not wait for them. The check says when the console address is missing (#2637).
+- Every CSV import: **Save the rows left out** gives a file with the refused rows and the reasons, to correct and import (#2637).
+- **Your account** lists a new address an administrator set and a session they ended (#2637).
+
+### Changed
+- Mail to fax: a DMARC pass alone no longer proves who sent a mail. The trusted mail server has to report a DKIM or SPF
+  pass for the sender's domain as well, or the mail goes to the person's own address with their secret. Whoever is refused for
+  that is told by mail what helps, and the log says what was missing. Some mail servers need a change, see
+  [upgrade-notes.md](docs/upgrade-notes.md) (#2567).
+- Signed in as somebody, an admin has only the rights both have. Until now it was every right of that person (#3159).
+- Who sees a person's status, whether they are on a call included, depends on **See the status and presence of others**
+  alone, in the apps, call flows and webhooks too (#2629).
+- Outside calls over a bridge need minutes per day and your password to turn on. A bridge has a number of outside calls at
+  once of its own, 3 at first, and a call that came in over a bridge no longer goes out over another one (#2641).
+
 ### Fixed
+- Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
+  new extension without a word (#2637).
+- The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.
+  Numbers and dates keep following **Formats** (#2593).
+- With several companies: a help line dialled at a shared phone of another company's site goes over a line of the caller's
+  own company in that country. Without such a line the call is refused. Emergency calls stay as they are (#2526).
+
+---
+
+## [1.2.1] — 2026-12-27
+
+NeoPBX 1.2.1 fixes emergency calls, remote sites and the desktop app. Update soon, the phone and desktop apps too. If you
+have remote sites, read [Upgrading from 1.2.0](https://github.com/neo-stk/neopbx/blob/v1.2.1/CHANGELOG.md#upgrading-from-120)
+first.
+
+### Changed
+- After 20 wrong codes within an hour, an account's authenticator codes are refused for an hour. Passkeys and recovery
+  codes still work, and the person, the owners and the system administrators get a mail (#3237).
+
+### Fixed
+- An emergency call over the last line left failed at once when the provider had missed NeoPBX's last check. The line is
+  now checked again right away, and the call goes out as soon as the provider answers (#3241).
+- If that provider really is gone, the caller hears so after 4 seconds (#3241).
+- Phone and desktop app: an emergency call that you dial during another call goes out at once. Until now it waited until
+  the first call was on hold (#3239).
+- Phone and desktop app: a call dialled or running while the network is gone has sound on both sides once it is back, or
+  ends on both sides. Until now it could ring or stay up without sound (#3240).
+- Remote sites: when many calls come at once, emergency calls get their sound first. Update the gateways too (#3238).
+- A restore checks a backup's manifest against its contents and signature. Backups of every earlier version still
+  restore (#3236).
 - The desktop app for Linux stays in the tray when you close its window, so calls still ring. It asks the first time, as on
   Windows. Before, closing the window ended the app (#3212).
 - In a wide window the desktop app asks its questions at closing and quitting. Before, closing did nothing there the first
@@ -25,14 +79,18 @@
   now it could go to voicemail or another number at once, and the app could stay out of reach for up to a minute (#3247).
 
 ### Upgrading from 1.2.0
-- **Site gateways:** update them too, after the server: run the gateway's install line again with the new version while
-  nobody is on the phone. An old gateway goes on working, but emergency calls do not get their sound first there when many
-  calls come at once, and phones are not told at once that the server is away.
+- **Site gateways:** update them too, after the server: run
+  `curl -fsSL https://raw.githubusercontent.com/neo-stk/neopbx/v1.2.1/install/sbc/install.sh | sudo sh -s -- --version 1.2.1`
+  on the gateway while nobody is on the phone. It stays paired. An old gateway goes on working, but emergency calls do not
+  get their sound first there when many calls come at once, and phones are not told at once that the server is away.
 - **Remote sites:** during this update a site is still away for up to 40 seconds, 112 included, so have a mobile phone there
   until the server and the gateway are back. The site's phones ring once they have registered again; restart a phone to
   have it do so at once. From the next restart on both are quick.
 - **Sites without a mobile phone:** nobody there reaches 112 while the server is away, and nothing dials again by itself.
   Tell them to hang up and dial again until the call goes through, and restart the server while nobody is there.
+- **Authenticator codes:** when the mail about too many wrong codes comes, somebody knows that person's password, so change
+  it. If the person has neither a passkey nor a recovery code and cannot wait, run `neopbx-server reset-password USERNAME`
+  on the server.
 
 ---
 

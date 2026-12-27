@@ -89,6 +89,14 @@ func TestMailToFaxSettingsAndThePersonalAddress(t *testing.T) {
 		if again := b.do("GET", "/api/fax/mail-to-fax/me", nil).want(t, 200, "me again").data(); again["personal_address"] != addr {
 			t.Errorf("the secret changed by reading it: %v", again)
 		}
+		// The secret works from any mail program, so an admin signed in as Ben
+		// does not see it (#3159)
+		owner.stepUp(ownerPassword)
+		owner.do("POST", "/api/impersonation/start", map[string]any{"user_id": ben, "reason": "Ticket 42"}).want(t, 200, "signed in as Ben")
+		if v := owner.do("GET", "/api/fax/mail-to-fax/me", nil).want(t, 200, "his address").data(); v["personal_address"] != "" {
+			t.Errorf("signed in as Ben his address shows: %v", v)
+		}
+		owner.do("POST", "/api/impersonation/stop", nil).want(t, 200, "stop")
 		renewed := b.do("POST", "/api/fax/mail-to-fax/me/secret", map[string]any{}).want(t, 200, "renew").data()
 		if renewed["personal_address"] == addr {
 			t.Error("the renewed secret is the old one")
