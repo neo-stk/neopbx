@@ -495,8 +495,10 @@ sums as its output. The sign job takes each system's artifact by its name and ch
 `apps/mobile/tool/desktop_release_check.sh`: exactly that system's packages (`releasesign
 desktop-names`), with the sums its job printed. Only then does it write and sign the manifest with
 `releasesign desktop`, which needs the full set of the systems that ship (`desktopShipped`: the five
-Windows and Linux packages) and nothing else, check it with
-`releasesign desktop-verify` against the public key the app carries, and publish the release. The
+Windows and Linux packages) and nothing else, and check it with
+`releasesign desktop-verify` against the public key the app carries. The job publish then compares
+the files with the sums the sign job printed and publishes the release. Its token alone may write to
+the repository; it runs on a tag only and has no code of the repository. The
 release is not marked as the repo's latest; that stays the server's. The workflow refuses to go on
 without the secret `RELEASE_SIGNING_KEY` of the environment `release`, which only the key test and the
 signing step read, on a tag push. `.github/ci/test_ci.py` keeps these rules.
@@ -542,6 +544,9 @@ Two jobs of `.github/workflows/desktop-release.yml` make it:
    with the secrets `ANDROID_SIGNING_KEYSTORE` (a PKCS12 file in base64, alias `neopbx`) and
    `ANDROID_SIGNING_PASSWORD`, and compares the APK's certificate with
    `neopbx-server/cmd/releasesign/android-certificate.txt`.
+
+Both secrets belong in the environment `release`, which takes only tags, like the release key (step 2 of
+[Making a release](#making-a-release)), and not in the repository's own secrets.
 
 The sign job reads the certificate from the APK again before it signs `android-manifest.json` with the release
 key (`releasesign android`, `releasesign android-verify`). Without the secrets, or when one of the two jobs

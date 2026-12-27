@@ -11,8 +11,9 @@
 # takes only tags v* and desktop-v*; read in the key test and the signing step
 # alone, in the two jobs that name the environment on a tag push) and
 # checked against neopbx-server/updater/release-key.pub as the app checks them.
-# The release is published with all of it, not as the repo's latest release
-# (that stays the server's). A release is never published unsigned.
+# The job publish, whose token alone may write to the repository, compares the files with the sign job's
+# sums and publishes the release with all of it, not as the repo's latest release (that stays the
+# server's). A release is never published unsigned.
 #
 # The Android app comes with the same release (docs/updates.md, "The Android app"): its APK, and a list of
 # its own, android-manifest.json, which no desktop app reads. The job android builds it unsigned and has no
@@ -107,7 +108,9 @@ jobs:
         working-directory: neopbx-server
         env:
           VERSION: ${{ steps.v.outputs.version }}
-        run: go run ./cmd/releasesign android-info -version "$VERSION" | tee -a "$GITHUB_OUTPUT"
+        run: |
+          set -o pipefail
+          go run ./cmd/releasesign android-info -version "$VERSION" | tee -a "$GITHUB_OUTPUT"
 
   # Each system in a job of its own: its sums are its output alone
   linux:
@@ -142,7 +145,8 @@ jobs:
     needs: check
     name: Android app (unsigned)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The desktop release waits for this job, never long for a preview
+    timeout-minutes: 30
     outputs:
       sum: ${{ steps.build.outputs.sum }}
     steps:
@@ -276,12 +280,13 @@ jobs:
     if: >-
       !cancelled() && needs.check.result == 'success' && needs.linux.result == 'success' &&
       needs.windows.result == 'success' && needs.macos.result == 'success'
-    name: sign, check and publish
+    name: sign and check
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: ${{ github.event_name == 'push' && 'release' || '' }}
-    permissions:
-      contents: write
+    outputs:
+      android: ${{ steps.android.outputs.there }}
+      sums: ${{ steps.files.outputs.sums }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -407,26 +412,54 @@ jobs:
           fi
           cat ../dist/manifest.json
 
-      - name: Keep the dry run
-        if: needs.check.outputs.publish != 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      # A dry run ends here; a release goes out from these files alone
+      - name: The files and their sums
+        id: files
+        run: |
+          sums=$(cd dist && sha256sum -- *)
+          echo "$sums"
+          { echo "sums<<SUMS"; echo "$sums"; echo "SUMS"; } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-release
           path: dist/
+          if-no-files-found: error
           retention-days: 7
 
+  # The one job whose token may write to the repository. It runs on a tag alone, checks out nothing and
+  # runs nothing of the repository's
+  publish:
+    needs: [check, sign]
+    if: ${{ !cancelled() && needs.sign.result == 'success' && needs.check.outputs.publish == 'true' && github.event_name == 'push' }}
+    name: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-release
+          path: dist
+      - name: The files are the ones that were signed and checked
+        env:
+          SUMS: ${{ needs.sign.outputs.sums }}
+        run: |
+          [ "$(cd dist && sha256sum -- *)" = "$SUMS" ] || { echo "::error::The files are not the ones the sign job checked."; exit 1; }
+
       - name: Publish the release
-        if: needs.check.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           COMMIT: ${{ needs.check.outputs.commit }}
           PRE: ${{ needs.check.outputs.prerelease }}
           VERSION: ${{ needs.check.outputs.version }}
-          ANDROID: ${{ steps.android.outputs.there }}
+          ANDROID: ${{ needs.sign.outputs.android }}
         run: |
-          now=$(git ls-remote origin "refs/tags/$TAG^{}" | cut -f1)
-          [ -n "$now" ] || now=$(git ls-remote origin "refs/tags/$TAG" | cut -f1)
+          origin="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          now=$(git ls-remote "$origin" "refs/tags/$TAG^{}" | cut -f1)
+          [ -n "$now" ] || now=$(git ls-remote "$origin" "refs/tags/$TAG" | cut -f1)
           if [ "$now" != "$COMMIT" ]; then
             echo "::error::The tag $TAG names ${now:-nothing} now; this run built $COMMIT."
             exit 1
@@ -438,11 +471,15 @@ jobs:
             echo '- Windows: installer (`.exe`) and MSI (`.msi`)'
             echo '- Linux: `.deb`, `.rpm`, and AppImage packages'
             if [ "$ANDROID" = true ]; then
-              echo "- Android 9 and later: an APK, as a preview. It updates itself. It has no push service: to ring while it is closed it stays connected, which costs battery, and Android may still put it to sleep. [What you can rely on](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/mobile.md#without-push)"
+              echo "- Android 9 and later: an APK that updates itself. **It is a preview: don't make it your only phone.** It has no push service, so it stays connected to ring while it is closed. That costs battery, and Android or the battery saver of the phone's maker may still stop it, so that calls do not ring. [What you can rely on](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/mobile.md#without-push)"
             else
               echo "- Android: this release has no APK"
             fi
-            echo '- Update metadata: signed `manifest.json` and `manifest.json.sig`, and `android-manifest.json` for the Android app'
+            if [ "$ANDROID" = true ]; then
+              echo '- Update metadata: signed `manifest.json` and `manifest.json.sig`, and `android-manifest.json` for the Android app'
+            else
+              echo '- Update metadata: signed `manifest.json` and `manifest.json.sig`'
+            fi
             echo ""
             echo "See the matching server release ([v${VERSION}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION})) and [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md) for what changed."
           } >"$RUNNER_TEMP/desktop-notes.md"
