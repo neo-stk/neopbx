@@ -97,9 +97,10 @@ const (
 	// DiscordNoAnswer: nobody was in the channel within the time a caller
 	// waits alone.
 	DiscordNoAnswer DiscordEnd = "no_answer"
-	// DiscordUnavailable: the caller may not enter, the bot could not join
-	// or its connection broke.
+	// DiscordUnavailable: the bot could not join, or its connection broke.
 	DiscordUnavailable DiscordEnd = "unavailable"
+	// DiscordNotAllowed: the channel's rules or its PIN kept the caller out.
+	DiscordNotAllowed DiscordEnd = "not_allowed"
 	// DiscordTimeUp: the longest call is over.
 	DiscordTimeUp DiscordEnd = "time_up"
 )
@@ -402,7 +403,7 @@ func (a *discordApp) say(c *Call, then func(), items ...Say) {
 // discordEnds are the ends of a caller's time with a channel by the prompt
 // that says why. What an administrator ended goes on nowhere.
 var discordEnds = map[string]DiscordEnd{
-	"discord.not_allowed": DiscordUnavailable, "discord.wrong_pin": DiscordUnavailable, "discord.unavailable": DiscordUnavailable,
+	"discord.not_allowed": DiscordNotAllowed, "discord.wrong_pin": DiscordNotAllowed, "discord.unavailable": DiscordUnavailable,
 	"discord.busy": DiscordUnavailable, "discord.full": DiscordUnavailable, "discord.removed": DiscordUnavailable, "discord.lost": DiscordUnavailable,
 	"discord.time_up": DiscordTimeUp,
 }
@@ -419,7 +420,7 @@ func (a *discordApp) next(c *Call, end DiscordEnd, key string) func() bool {
 		}
 	}
 	ref := a.ch.Fallback
-	if ref.IsZero() || end == DiscordTimeUp || key == "discord.not_allowed" || key == "discord.wrong_pin" {
+	if ref.IsZero() || end == DiscordTimeUp || end == DiscordNotAllowed {
 		// Who may not enter the channel does not get past it either
 		return nil
 	}
@@ -478,6 +479,11 @@ func (a *discordApp) leaveRoom(c *Call) {
 	}
 	a.step = "left"
 	a.dropFromRoom(c)
+	if c.state == CallTalking {
+		// Nobody is on the line until somebody takes the call
+		c.state = CallRouting
+		c.publish(LiveCallChanged)
+	}
 	if !a.asked {
 		// The recording rules count again for whom the call goes to
 		c.companionsAsked, c.companionsDue = false, false

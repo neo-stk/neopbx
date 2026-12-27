@@ -108,6 +108,59 @@ func TestTheDiscordStepGoesOnAtItsWay(t *testing.T) {
 	}
 }
 
+// A caller who is not let in takes the way of its own where there is one, and
+// a flow that sends calls round through a channel ends at its limit with every
+// step closed in the record.
+func TestADiscordStepsWaysThatNeedCare(t *testing.T) {
+	start := func(doc string, refuse bool) *harness {
+		d, err := ParseDocument([]byte(doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := newHarness(t, d)
+		h.rt.Wait()
+		h.stop()
+		<-h.done
+		src := &discordOff{refuse: refuse}
+		h.cfg.Discord = &engine.Discord{Source: src, Peer: src, Speak: func(*engine.Call, ...engine.Say) ([]string, error) { return nil, nil }}
+		h.run()
+		h.callIn()
+		for i := 0; i < 400 && h.trunk.Calls() > 0 && !h.bob.Ringing(); i++ {
+			time.Sleep(5 * time.Millisecond)
+			h.advance(100 * time.Millisecond)
+		}
+		return h
+	}
+	own := strings.Replace(discordFlow, `{"from":"talk","port":"no_answer","to":"bye"}`,
+		`{"from":"talk","port":"no_answer","to":"bye"},{"from":"talk","port":"not_allowed","to":"bye"}`, 1)
+	if h := start(own, true); h.bob.Calls() != 0 || !strings.Contains(h.ports(), "talk.not_allowed") {
+		t.Errorf("a stranger took %s, bob has %d calls", h.ports(), h.bob.Calls())
+	}
+	round := strings.Replace(discordFlow, `{"from":"talk","port":"unavailable","to":"still"}`, `{"from":"talk","port":"unavailable","to":"note"}`, 1)
+	round = strings.Replace(round, `{"from":"still","port":"kept","to":"bob"},{"from":"still","port":"else","to":"bye"}`, ``, 1)
+	round = strings.Replace(round, `,
+		{"from":"talk","port":"unavailable"`, `,{"from":"talk","port":"unavailable"`, 1)
+	round = strings.Replace(round, `{"id":"still","type":"condition","config":{"branches":[{"id":"kept","label":"","when":"kept == 'yes'"}]}},
+		{"id":"bob","type":"transfer","config":{"target":"number","number":"202"}},
+		`, ``, 1)
+	round = strings.Replace(round, `"to":"bye"},
+		]`, `"to":"bye"}]`, 1)
+	h := start(round, false)
+	if h.trunk.Calls() != 0 {
+		t.Fatal("the call goes round without end")
+	}
+	open := 0
+	for _, s := range h.record("c1").Segments {
+		if s.EndedAt.IsZero() {
+			open++
+		}
+	}
+	if open != 0 {
+		t.Errorf("%d segments of the call never ended: %+v", open, h.record("c1").Segments)
+	}
+	h.clean()
+}
+
 // A try takes the ways the script names, and an end without a way ends the
 // call.
 func TestATryAnswersTheDiscordStep(t *testing.T) {
@@ -119,7 +172,7 @@ func TestATryAnswersTheDiscordStep(t *testing.T) {
 	if HasErrors(fs) {
 		t.Fatal(show(fs))
 	}
-	for end, last := range map[string]string{"no_answer": "bye", "unavailable": "bob", "ended": "talk"} {
+	for end, last := range map[string]string{"no_answer": "bye", "unavailable": "bob", "not_allowed": "bob", "ended": "talk"} {
 		run, err := (&Debugger{}).Test(context.Background(), Flow{ID: 1, DepartmentID: 1, Number: "700"}, prog, SecretSet{},
 			Script{Discord: []ScriptDiscord{{NodeID: "talk", End: end}}})
 		if err != nil {

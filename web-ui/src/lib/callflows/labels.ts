@@ -40,6 +40,7 @@ export const PORT_KEY: Readonly<Record<string, string>> = {
 	after_call: 'callflows.port.after_call',
 	no_answer: 'callflows.port.no_answer',
 	unavailable: 'callflows.port.unavailable',
+	not_allowed: 'callflows.port.not_allowed',
 	ended: 'callflows.port.ended',
 	time_up: 'callflows.port.time_up'
 };

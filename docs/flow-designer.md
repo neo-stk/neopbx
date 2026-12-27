@@ -182,7 +182,7 @@ sentence is how the step reads on the map.
 | Voicemail of a person or a shared box | Every product | As destinations | | Send the call to the voicemail of Lea Brandt |
 | Another flow, with inputs and outputs | Genesys (reusable tasks, common modules), Amazon (modules) | Transfer to a flow; no inputs and outputs | (3) Sub-flows: "Run the flow X with order and come back with state" | Run "Customer check" with number, then go on |
 | A meeting, a parked slot | 3CX | Conference rooms as destinations; parking not a destination | (3) Park and the parking slots as a destination | Park the call and say the slot |
-| A Discord channel | | As a destination, for numbers and menus | A step with a way for each end: nobody there, not reachable, conversation over, time is up | Connect the call to the Discord channel Support |
+| A Discord channel | | As a destination, for numbers and menus | A step with a way for each end: nobody there, not reachable, not let in, conversation over, time is up | Connect the call to the Discord channel Support |
 | Queue options: position and wait, callback instead of waiting, overflow | Amazon, Genesys, Aircall | In the queue's own settings ([queues.md](queues.md)) | (3) Overflow and callback per flow transfer | (settings of "Put the call through to a queue") |
 | Callback | 3CX (make call), Aircall | Make call after the call | (2) Ready flow "Queue with callback" | Call +49 30 23125 017 back from 200 after the call |
 | Record and stop recording the call | Amazon, Genesys | Record a message only | (3) "Start recording the call", "Stop recording" through the recording part with its rules | Start recording the call |

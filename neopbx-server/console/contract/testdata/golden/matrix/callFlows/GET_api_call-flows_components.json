@@ -550,6 +550,10 @@
           "optional": false
          },
          {
+          "name": "not_allowed",
+          "optional": true
+         },
+         {
           "name": "ended",
           "optional": true
          },

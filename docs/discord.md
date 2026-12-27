@@ -125,15 +125,16 @@ A caller's time with a channel ends in one of these ways:
 
 | End | When |
 |---|---|
-| `unavailable` | The caller may not enter, the bot is busy or offline, the channel is full, or the connection breaks, also in the middle of the call |
+| `unavailable` | The bot is busy or offline, the channel is full, or the connection breaks, also in the middle of the call |
+| `not_allowed` | The channel's rules or its PIN keep the caller out |
 | `no_answer` | Nobody from Discord was in the channel within the time a caller waits alone |
 | `ended` | People were in the channel, and all of them left for that same time |
 | `time_up` | The longest call is over |
 
 A call flow has a step for a channel ([call-flows.md](call-flows.md#components)) with a way for each.
 Without a flow (the channel's number, a line, a menu key, a transfer) the channel's own fallback takes the call for
-`unavailable` and `no_answer`. A caller the channel's rules or its PIN refuse does not get the
-fallback: they hear why and the call ends. So does a call for which there is no way on, as an
+`unavailable` and `no_answer`. A caller who is not let in does not get the fallback: they hear why and
+the call ends. In a flow whose step has no way for `not_allowed` they take the one for `unavailable`. So does a call for which there is no way on, as an
 administrator's **End** always does.
 
 - Only people in Discord count as somebody there. Other callers and other bots in the channel do not.
@@ -141,7 +142,8 @@ administrator's **End** always does.
   calls see it that way until somebody comes.
 - The room closes before its callers go on, so a flow may send a call to the same channel again. A
   call may enter 20 channels, so channels that are each other's fallback do not send it round for good.
-- A caller who had muted themselves is heard again where the call goes on.
+- A caller who had muted themselves is heard again where the call goes on, and the live board shows the call as on
+  its way until somebody takes it.
 - At a server restart a call in a channel ends, also one that came through a flow.
 
 ### Never recorded
@@ -283,7 +285,8 @@ when it cannot join or the audio does not connect, instead of waiting in silence
   flows both ways; `NEOPBX_DISCORD_REJOIN_MINUTES` (a test setting, read by no server) runs it for
   that many minutes instead of three rooms. `TestACallerAloneInADiscordChannelGoesOnToAPerson` leaves a
   muted caller in an empty channel until the fallback rings: the two hear each other, and the recording
-  holds the talk alone.
+  holds the talk alone. `TestACallIsRecordedAroundADiscordChannelNotInIt` talks before, in and after a channel and
+  finds the people in Discord in neither recording.
 - `web-ui/e2e/discord` (browser): connect, test and remove a bot, add, change and delete a channel,
   against the fake Discord of the [test stack](test-stack.md#the-fake-discord).
 - The contract suite and its goldens hold the routes to openapi.json for every role.
