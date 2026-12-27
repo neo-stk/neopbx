@@ -51,6 +51,19 @@ in the live state: the background poll (every 15 seconds) reads the contacts too
 event of such a line passes on no reachability (#510). Its endpoint says offline after Asterisk
 starts and online after a reload, which tells nothing about the provider.
 
+Asterisk checks a line every minute by default (OPTIONS) and refuses calls over a line whose last check
+got no answer until the next one. The server has such a line checked sooner (`pbx/downlines.go`): at once,
+then every 30 seconds for the first five minutes and every minute until it is down for half an hour,
+so calls go out over it again soon after its provider is back. After that only Asterisk's own checks go
+on, since a provider may take many requests for an attack. Over UDP Asterisk repeats a request without an
+answer for 32 seconds, so one check is up to 11 datagrams to each address of the provider's name.
+
+The lines whose requests go to the same host (the proxy, or else the provider) share these pauses, whatever
+their port and transport: the server has one of them checked at a time, in turn, and the others as soon as
+one answers. Two names of one provider count as two hosts. A line that is not checked (`not_checked`) gets no
+request from the server either, nor does one while a connection test has it, and while the server is down
+Asterisk checks alone.
+
 A provider that answers Asterisk's checks does not make a line `up` that signs in: only its sign-in does. When
 Asterisk has started again, the server forgets what the last one said about the sign-ins, asks for them at
 once and shows such a line as `waiting` until the provider answered. Live events and webhooks (`trunk.state`) say
