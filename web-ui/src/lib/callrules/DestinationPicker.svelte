@@ -25,6 +25,8 @@
 		describedby?: string | undefined;
 		invalid?: boolean;
 		disabled?: boolean;
+		/** A kind that is picked elsewhere; a value of it stays shown */
+		without?: string | undefined;
 		/** The destinations to pick from, when the page loaded them once for several pickers */
 		choices?: DestinationOption[];
 		onchange?: (value: Destination | null) => void;
@@ -39,6 +41,7 @@
 		describedby,
 		invalid = false,
 		disabled = false,
+		without,
 		choices: given,
 		onchange
 	}: Props = $props();
@@ -76,7 +79,9 @@
 		});
 	}
 
-	const from = $derived(given ?? options);
+	const from = $derived(
+		(given ?? options).filter((o) => o.kind !== without || (value?.kind === o.kind && value.id === o.id))
+	);
 
 	const items = $derived.by(() => {
 		const list: { value: string; label: string }[] = [];

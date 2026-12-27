@@ -25680,6 +25680,19 @@
           "type": "int",
           "help": "a call ends after this long, 0 for no limit",
           "field": "max_minutes"
+        },
+        {
+          "name": "alone-seconds",
+          "in": "body",
+          "type": "int",
+          "help": "how long a caller stays with nobody from Discord in the channel, 0 without end",
+          "field": "alone_seconds"
+        },
+        {
+          "name": "fallback",
+          "in": "body",
+          "type": "json",
+          "help": "where a call goes that came without a call flow when the channel cannot be reached or nobody is there, like {\"kind\":\"queue\",\"id\":\"1\"}; null for none"
         }
       ],
       "examples": [
@@ -25792,11 +25805,25 @@
           "type": "int",
           "help": "a call ends after this long, 0 for no limit",
           "field": "max_minutes"
+        },
+        {
+          "name": "alone-seconds",
+          "in": "body",
+          "type": "int",
+          "help": "how long a caller stays with nobody from Discord in the channel, 0 without end",
+          "field": "alone_seconds"
+        },
+        {
+          "name": "fallback",
+          "in": "body",
+          "type": "json",
+          "help": "where a call goes that came without a call flow when the channel cannot be reached or nobody is there, like {\"kind\":\"queue\",\"id\":\"1\"}; null for none"
         }
       ],
       "examples": [
         "neopbx discord change 1 --callers '+49 30 23125 123'",
-        "neopbx discord change 1 --pin \"\""
+        "neopbx discord change 1 --pin \"\"",
+        "neopbx discord change 1 --alone-seconds 60 --fallback '{\"kind\":\"extension\",\"id\":\"6\"}'"
       ]
     },
     {

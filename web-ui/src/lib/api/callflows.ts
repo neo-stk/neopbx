@@ -229,6 +229,7 @@ export interface Script {
 	speech?: string;
 	extension_states?: Record<string, string>;
 	queues?: Record<string, { free?: number; logged_in?: number; waiting?: number; longest_seconds?: number }>;
+	discord?: { node_id: string; end: string }[];
 	max_seconds?: number;
 }
 

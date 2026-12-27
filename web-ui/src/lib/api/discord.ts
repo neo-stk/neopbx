@@ -21,6 +21,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { Destination } from './trunks.ts';
 import { pageOf } from './users.ts';
 
 export const BOT_STATES = ['connecting', 'connected', 'refused', 'offline'] as const;
@@ -79,6 +80,8 @@ export const DiscordChannel = v.object({
 	has_pin: v.boolean(),
 	show_caller_name: v.boolean(),
 	max_minutes: v.number(),
+	alone_seconds: v.number(),
+	fallback: v.nullable(Destination),
 	created_at: v.string(),
 	updated_at: v.string(),
 	calls: v.number(),
@@ -140,6 +143,9 @@ export interface ChannelInput {
 	pin?: string;
 	show_caller_name?: boolean;
 	max_minutes?: number;
+	alone_seconds?: number;
+	/** null for none */
+	fallback?: Destination | null;
 }
 
 const bot = (id: string) => `/api/discord/bots/${encodeURIComponent(id)}`;

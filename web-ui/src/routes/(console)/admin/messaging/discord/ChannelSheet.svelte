@@ -19,6 +19,7 @@
 	} from '#lib/api/discord.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { channelForm, channelInput, voiceLabel, type ChannelForm } from '#lib/discord/discord.ts';
+	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -234,6 +235,16 @@
 		<FormSection title={t('discord.section_call')}>
 			<Field label={t('discord.max_minutes')} hint={t('discord.max_minutes_hint')} width="short">
 				{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={form.max_minutes} />{/snippet}
+			</Field>
+			<Field label={t('discord.alone_seconds')} hint={t('discord.alone_seconds_hint')} width="short">
+				{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={form.alone_seconds} />{/snippet}
+			</Field>
+			<Field label={t('discord.fallback')} hint={t('discord.fallback_hint')}>
+				{#snippet children(f)}<DestinationPicker
+						{...f}
+						none={t('discord.fallback_none')}
+						bind:value={form.fallback}
+					/>{/snippet}
 			</Field>
 			<Checkbox
 				label={t('discord.show_name_label')}

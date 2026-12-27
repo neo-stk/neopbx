@@ -233,8 +233,10 @@ func (s *Service) channel(ctx context.Context, id string) (Channel, error) {
 }
 
 func engineChannel(c Channel) engine.DiscordChannel {
+	fallback := fallbackOf(c)
 	return engine.DiscordChannel{ID: c.ID, Number: c.Number, Name: c.Name, DepartmentID: c.DepartmentID, AskPIN: c.HasPIN,
-		MaxDuration: time.Duration(c.MaxMinutes) * time.Minute}
+		MaxDuration: time.Duration(c.MaxMinutes) * time.Minute, Alone: time.Duration(c.AloneSeconds) * time.Second,
+		Fallback: engine.Ref{Kind: engine.DestinationKind(fallback.Kind), ID: fallback.ID}}
 }
 
 // DiscordChannel implements engine.DiscordSource.

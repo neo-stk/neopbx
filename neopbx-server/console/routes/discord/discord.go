@@ -548,7 +548,8 @@ func (h *handlers) createChannel(w http.ResponseWriter, r *http.Request) {
 func accessDetails(x discordcalls.Channel, pinSet bool) map[string]any {
 	return map[string]any{"number": x.Number, "name": x.Name, "guild_id": x.GuildID, "channel_id": x.ChannelID,
 		"inside_everyone": x.InsideEveryone, "inside_department_ids": x.InsideDepartmentIDs, "outside_anyone": x.OutsideAnyone, "outside_people": x.OutsidePeople,
-		"callers": x.Callers, "pin_set": pinSet || x.HasPIN, "show_caller_name": x.ShowCallerName, "max_minutes": x.MaxMinutes}
+		"callers": x.Callers, "pin_set": pinSet || x.HasPIN, "show_caller_name": x.ShowCallerName, "max_minutes": x.MaxMinutes,
+		"alone_seconds": x.AloneSeconds, "fallback": x.Fallback}
 }
 
 func (h *handlers) answer(w http.ResponseWriter, r *http.Request, id int64, status int) {

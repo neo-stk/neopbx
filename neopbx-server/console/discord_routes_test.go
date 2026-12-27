@@ -194,6 +194,72 @@ func TestDiscordChannelsStayInTheirDepartment(t *testing.T) {
 	})
 }
 
+// A channel's fallback is a destination like any other: it exists, is not the
+// channel itself, goes with what it points at, and the audit log keeps it. A
+// published flow that sends calls into the channel holds it.
+func TestADiscordChannelsFallback(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, _ := discordServer(t, db)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		bot := connectBot(t, owner)
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Front desk", "department_id": main}).
+			want(t, 201, "extension").data()["id"].(string)
+		ch := owner.do("POST", "/api/discord/channels", supportInput(bot, main, "850")).want(t, 201, "create").data()
+		if ch["fallback"] != nil || ch["alone_seconds"] != float64(0) {
+			t.Errorf("a new channel has %v and %v", ch["fallback"], ch["alone_seconds"])
+		}
+		path := "/api/discord/channels/" + ch["id"].(string)
+		to := func(kind, id string) map[string]any {
+			return map[string]any{"fallback": map[string]any{"kind": kind, "id": id}}
+		}
+		for what, d := range map[string]map[string]any{"nothing": to("extension", "999999"), "an outside number": to("external_number", "+493023125017"),
+			"112": to("external_number", "112"), "itself": to("discord_channel", ch["id"].(string))} {
+			if a := owner.do("PATCH", path, d); a.code() != "destination_invalid" {
+				t.Errorf("%s as the fallback: %d %s", what, a.status, a.raw)
+			}
+		}
+		if a := owner.do("PATCH", path, map[string]any{"alone_seconds": 4000}); a.code() != "discord_alone_seconds_invalid" {
+			t.Errorf("more than an hour alone: %d %s", a.status, a.raw)
+		}
+		in := to("extension", ext)
+		in["alone_seconds"] = 45
+		if got := owner.do("PATCH", path, in).want(t, 200, "fallback").data(); got["alone_seconds"] != float64(45) || got["fallback"].(map[string]any)["id"] != ext {
+			t.Errorf("after the change %v", got)
+		}
+		if got := owner.do("PATCH", path, map[string]any{"name": "Voice"}).want(t, 200, "rename").data(); got["fallback"] == nil {
+			t.Error("a change of the name took the fallback away")
+		}
+		var n int
+		if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log WHERE action = 'discord_channel.updated' AND details LIKE '%"fallback":{"kind":"extension"%'`).
+			Scan(&n); err != nil || n != 2 {
+			t.Errorf("%d audit entries with the fallback, %v", n, err)
+		}
+		if got := owner.do("PATCH", path, map[string]any{"fallback": nil}).want(t, 200, "no fallback").data(); got["fallback"] != nil {
+			t.Errorf("null leaves %v", got["fallback"])
+		}
+		owner.do("PATCH", path, in).want(t, 200, "fallback again")
+		owner.do("DELETE", "/api/extensions/"+ext, nil).want(t, 200, "delete the extension")
+		if got := owner.do("GET", path, nil).want(t, 200, "read").data(); got["fallback"] != nil {
+			t.Errorf("the fallback points at a deleted extension: %v", got["fallback"])
+		}
+
+		doc := map[string]any{"format": "neopbx.call_flow", "version": 1, "time_zone": "", "language": "", "variables": []any{}, "fallback": nil,
+			"limits": map[string]any{"max_steps": 0, "max_seconds": 0, "max_requests": 0, "max_mails": 0, "max_calls": 0},
+			"nodes": []any{map[string]any{"id": "start", "type": "start", "label": "", "x": 0, "y": 0, "config": map[string]any{}},
+				map[string]any{"id": "talk", "type": "discord", "label": "", "x": 0, "y": 0, "config": map[string]any{"channel_id": ch["id"]}},
+				map[string]any{"id": "bye", "type": "disconnect", "label": "", "x": 0, "y": 0, "config": map[string]any{"prompts": []any{}}}},
+			"edges": []any{map[string]any{"from": "start", "port": "next", "to": "talk"},
+				map[string]any{"from": "talk", "port": "no_answer", "to": "bye"}, map[string]any{"from": "talk", "port": "unavailable", "to": "bye"}}}
+		flow := owner.do("POST", "/api/call-flows", map[string]any{"number": "700", "name": "Voice", "department_id": main, "document": doc}).
+			want(t, 201, "flow").data()["id"].(string)
+		owner.do("POST", "/api/call-flows/"+flow+"/publish", map[string]any{"note": ""}).want(t, 200, "publish")
+		if a := owner.do("DELETE", path, nil); a.code() != "destination_in_use" {
+			t.Errorf("deleting a channel a published flow uses: %d %s", a.status, a.raw)
+		}
+	})
+}
+
 // In multi-company mode a channel lets in people of its own company only.
 func TestADiscordChannelKeepsToItsCompany(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {

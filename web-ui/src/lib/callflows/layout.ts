@@ -17,6 +17,7 @@
  * Plain numbers in map units; no DOM.
  */
 import { waysOf, type Lane, type Shape, type Way } from './lanes.ts';
+import { isPlain } from './list.ts';
 
 export const STEP_W = 248;
 export const STEP_H = 72;
@@ -239,8 +240,7 @@ export function layoutOf(shape: Shape, labelWidth: (lane: Lane) => number): MapL
 		b.h = STEP_H;
 		let pending: Exit[] = [];
 
-		// A lone way needs no words, except one that may lead nowhere (after a call)
-		const plain = lanes.length === 1 && lanes[0]?.ports[0] !== 'after_call';
+		const plain = isPlain(lanes);
 		const [only] = lanes;
 		if (only && plain) {
 			if (only.kind !== 'open') b.spots.push(spot(only, 0, STEP_H + 26));

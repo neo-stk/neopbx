@@ -49,6 +49,8 @@
 		promptOptions?: Option[];
 		/** The queues the flow may check, for queue settings */
 		queues?: Option[];
+		/** The Discord channels the flow may connect a call to */
+		discordChannels?: Option[];
 		/** The other flows a sub-flow step may run */
 		flows?: Option[];
 		onchange: (value: unknown) => void;
@@ -69,6 +71,7 @@
 		builtins = [],
 		promptOptions = [],
 		queues = [],
+		discordChannels = [],
 		flows = [],
 		onchange
 	}: Props = $props();
@@ -267,11 +270,12 @@
 				invalid={f.invalid}
 				{disabled}
 				department={departmentId}
+				without={node.type === 'transfer' ? 'discord_channel' : undefined}
 				value={(value as Destination | null) ?? null}
 				onchange={(d) => onchange(d)}
 			/>{/snippet}
 	</Field>
-{:else if ['schedule', 'extension', 'queue', 'flow'].includes(field.kind)}
+{:else if ['schedule', 'extension', 'queue', 'discord_channel', 'flow'].includes(field.kind)}
 	{@const options = [
 		{
 			value: '',
@@ -281,7 +285,9 @@
 			? schedules
 			: field.kind === 'queue'
 				? queues
-				: field.kind === 'flow'
+				: field.kind === 'discord_channel'
+					? discordChannels
+					: field.kind === 'flow'
 					? flows
 					: extensions)
 	]}

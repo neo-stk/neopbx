@@ -160,6 +160,7 @@
 				recordings={messageVariables(d.doc)}
 				builtins={(d.catalogue?.builtins ?? []).map((b) => b.name)}
 				queues={d.queues}
+				discordChannels={d.discordChannels}
 				flows={d.flows}
 				disabled={locked(field.name)}
 				onchange={(v) => setField(field, v)}

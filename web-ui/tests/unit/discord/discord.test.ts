@@ -144,7 +144,9 @@ describe('the channel sheet', () => {
 			inside_department_ids: ['3'],
 			callers: ['+493023125001'],
 			has_pin: true,
-			max_minutes: 30
+			max_minutes: 30,
+			alone_seconds: 45,
+			fallback: { kind: 'queue', id: '1' }
 		};
 		const body = channelInput(channelForm(c, '2'));
 		expect(body).toEqual({
@@ -160,7 +162,9 @@ describe('the channel sheet', () => {
 			outside_people: false,
 			callers: ['+493023125001'],
 			show_caller_name: false,
-			max_minutes: 30
+			max_minutes: 30,
+			alone_seconds: 45,
+			fallback: { kind: 'queue', id: '1' }
 		});
 		expect('pin' in body).toBe(false);
 	});
