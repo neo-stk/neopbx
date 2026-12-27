@@ -1,6 +1,9 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
 
 #include <cstring>
 
@@ -100,8 +103,13 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
         g_object_ref(toplevel), g_object_unref);
   }
   gtk_widget_show(toplevel);
+  bool minimized = self->hidden;
+#ifdef GDK_WINDOWING_WAYLAND
+  // A program cannot refuse the keyboard on Wayland: a minimized window does not get it
+  minimized = minimized || (self->behind && GDK_IS_WAYLAND_DISPLAY(gtk_widget_get_display(toplevel)));
+#endif
   // Started at sign-in: there, but not in the way.
-  if (self->hidden) gtk_window_iconify(GTK_WINDOW(toplevel));
+  if (minimized) gtk_window_iconify(GTK_WINDOW(toplevel));
 }
 
 // Implements GApplication::activate.
