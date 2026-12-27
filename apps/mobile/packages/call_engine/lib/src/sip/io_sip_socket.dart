@@ -51,14 +51,19 @@ class IoSipSocket implements SipSocket {
       final headerMap = <String, dynamic>{
         for (final entry in headers.entries) entry.key: entry.value,
       };
-      // Ownership transfers to IoSipSocket, which closes it in close().
-      // ignore: close_sinks
-      final ws = await WebSocket.connect(
+      final opening = WebSocket.connect(
         uri.toString(),
         protocols: const <String>['sip'],
         headers: headerMap.isEmpty ? null : headerMap,
         customClient: customClient,
-      ).timeout(connectTimeout);
+      );
+      // Ownership transfers to IoSipSocket, which closes it in close().
+      // ignore: close_sinks
+      final ws = await opening.timeout(connectTimeout, onTimeout: () {
+        // One that opens after all is closed: nobody would read it
+        opening.then((late) => late.close(1000, 'too late')).ignore();
+        throw TimeoutException('WebSocket connect', connectTimeout);
+      });
       return IoSipSocket._(ws);
     } on WebSocketException catch (e) {
       throw SipSocketConnectException(
@@ -68,7 +73,7 @@ class IoSipSocket implements SipSocket {
     } on SocketException catch (e) {
       throw SipSocketConnectException(e.message);
     } on TimeoutException {
-      throw const SipSocketConnectException('WebSocket connect timed out');
+      throw const SipSocketConnectException('WebSocket connect timed out', timedOut: true);
     }
   }
 

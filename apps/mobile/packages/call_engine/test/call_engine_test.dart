@@ -1371,6 +1371,71 @@ void main() {
       });
     });
 
+    test('a timed-out handshake the server opens late does not end the phone', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 27, 16, 55)).now(),
+        );
+        // The line stands still for over 30 seconds: two handshakes time out
+        h.server.stallNextConnects = 2;
+        unawaited(h.engine.start());
+        async.elapse(const Duration(seconds: 40));
+        expect(h.server.connectCount, 3);
+        expect(h.engine.state.registration, RegistrationState.registered);
+
+        // What the line held arrives after the live socket opened
+        h.server.openGivenUp();
+        h.server.openGivenUp();
+        async.elapse(const Duration(seconds: 5));
+        expect(h.engine.state.error, isNull);
+        expect(h.engine.state.registration, RegistrationState.registered);
+        expect(h.server.connectCount, 4);
+
+        // Minutes later it is another copy of the app
+        async.elapse(const Duration(minutes: 3));
+        h.server.activeSocket!.closeFromServer(4000, 'replaced');
+        async.elapse(const Duration(minutes: 3));
+        expect(h.engine.state.error, CallEngineErrorCode.replaced);
+        expect(h.server.connectCount, 4);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('another copy of the app ends the phone also after many timed-out handshakes', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 27, 16, 55)).now(),
+        );
+        h.server.stallNextConnects = 6;
+        unawaited(h.engine.start());
+        while (h.engine.state.registration != RegistrationState.registered) {
+          async.elapse(const Duration(seconds: 1));
+        }
+        expect(h.server.connectCount, 7);
+
+        // The other copy takes the device again each time, at once
+        final waits = <int>[];
+        while (h.engine.state.registration != RegistrationState.failed) {
+          h.server.activeSocket!.closeFromServer(4000, 'replaced');
+          async.flushMicrotasks();
+          var waited = 0;
+          while (h.engine.state.registration != RegistrationState.registered &&
+              h.engine.state.registration != RegistrationState.failed) {
+            async.elapse(const Duration(seconds: 1));
+            waited++;
+          }
+          if (waited > 0) waits.add(waited);
+        }
+        expect(h.engine.state.error, CallEngineErrorCode.replaced);
+        expect(waits, <int>[1, 2, 4]);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test('a replaced socket with no late handshake of the app stays final', () {
       fakeAsync((async) {
         final h = _TestHarness(

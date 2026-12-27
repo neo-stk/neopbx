@@ -714,10 +714,11 @@ PushKit and Android self-managed `ConnectionService`).
   so with the reason on every page, on a computer under the search field and on a phone under the top
   bar, with Try again. The app also tries by itself: the engine after a lost connection, and the
   service after 5 seconds, then slower up to once a minute, when the stored sign-in could not be read
-  or the server refused the device. A device somebody removed (`4404`), one another app took over
-  (`4000`) and one whose password Asterisk refused come back only with Try again or a restart: each
-  try with a refused password counts towards the automatic block of the address, which an office
-  shares. A person without an extension has no phone to
+  or the server refused the device. A device somebody removed (`4404`) and one whose password Asterisk
+  refused come back only with Try again or a restart: each try with a refused password counts towards
+  the automatic block of the address, which an office shares. One another copy of the app took over
+  (`4000`) also tries once whenever the app comes to the front or the network changes, but never by
+  the clock: two copies would take it from each other. A person without an extension has no phone to
   miss: the dial pad's status says that they have no extension.
 - **The connection after a sign-in**: `connectionProvider` changes in the same step as the phone
   systems, so whoever asks right after a sign-in gets the new session's connection and never the one
@@ -731,7 +732,10 @@ PushKit and Android self-managed `ConnectionService`).
   opens without it. When such a left handshake still opens later, the server keeps it and
   closes the newer socket with `4000`; the app closes the late one and connects again. Each left
   handshake excuses one `4000`, from the time it is left until 5 seconds after it opened or
-  failed. Any other `4000` stays final, so two apps that hold the same device do not take it from
+  failed. A handshake that got no answer in 15 seconds is closed with its connection and excuses one
+  for 2 minutes: a line that stood still hands it to the server once it moves again. The app takes
+  at most three `4000` that way within 2 minutes, 1, 2 and 4 seconds apart.
+  Any other `4000` stays final, so two apps that hold the same device do not take it from
   each other without end.
 - **Emergency numbers**: `EmergencyNumbers` (`emergency_numbers.dart`) matches universal (`110`,
   `112`, `911`), country-specific and the phone system's (`GET /api/emergency/numbers`) emergency numbers
