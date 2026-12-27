@@ -4579,7 +4579,7 @@
     "save": "Kaydet",
     "w_barge": "Ardından bir dahili gelirse onun en yeni yanıtlanmış aramasına katılır, iki taraf da duyar.",
     "w_dnd_toggle": "Rahatsız etmeyini açar ya da müsaite döner.",
-    "w_forward": "Ardından numara tuşlanırsa çağrıları oraya, tek başına son kullanılan numaraya yönlendirir.",
+    "w_forward": "Ardından numara tuşlanırsa çağrıları oraya, tek başına son kullanılan numaraya yönlendirir. Ardından kendi numaranız tuşlanırsa yönlendirmeyi kapatır, # tuşu arama yapan telefonlarda da.",
     "w_forward_off": "Bu yönlendirmeyi kapatır.",
     "w_hotdesk": "Ortak telefonda ardından bir dahili ve sonra PIN'i gelirse o dahiliyle oturum açar; tek başına oturumu kapatır.",
     "w_hours_closed": "Ardından bir takvimin kodu gelirse, biri geri alana kadar çalışma saatlerini kapatır.",

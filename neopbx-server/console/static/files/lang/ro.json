@@ -4579,7 +4579,7 @@
     "save": "Salvează",
     "w_barge": "Urmat de un interior, intră în cel mai nou apel preluat al lui, auzit de ambele părți.",
     "w_dnd_toggle": "Pornește nu deranjați sau revine la disponibil.",
-    "w_forward": "Urmat de un număr, redirecționează apelurile acolo; singur, la ultimul număr folosit.",
+    "w_forward": "Urmat de un număr, redirecționează apelurile acolo; singur, la ultimul număr folosit. Urmat de propriul număr, oprește redirecționarea, și pe telefoanele a căror tastă # apelează.",
     "w_forward_off": "Oprește această redirecționare.",
     "w_hotdesk": "Pe un telefon partajat, urmat de un interior și apoi de PIN-ul lui, conectează acel interior; singur, deconectează.",
     "w_hours_closed": "Urmat de codul unui program, îl închide până când cineva anulează.",

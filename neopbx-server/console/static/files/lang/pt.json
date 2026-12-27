@@ -4579,7 +4579,7 @@
     "save": "Guardar",
     "w_barge": "Seguido de uma extensão, entra na sua chamada atendida mais recente, ouvido pelos dois lados.",
     "w_dnd_toggle": "Liga o não incomodar, ou volta a disponível.",
-    "w_forward": "Seguido de um número, reencaminha as chamadas para lá; sozinho, para o último número usado.",
+    "w_forward": "Seguido de um número, reencaminha as chamadas para lá; sozinho, para o último número usado. Seguido do próprio número, desliga o reencaminhamento, também em telefones cuja tecla # faz a chamada.",
     "w_forward_off": "Desliga este reencaminhamento.",
     "w_hotdesk": "Num telefone partilhado, seguido de uma extensão e depois do seu PIN, inicia sessão com essa extensão; sozinho, termina a sessão.",
     "w_hours_closed": "Seguido do código de um horário, fecha-o até alguém o anular.",

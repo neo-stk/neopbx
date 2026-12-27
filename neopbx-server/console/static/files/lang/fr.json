@@ -4579,7 +4579,7 @@
     "save": "Enregistrer",
     "w_barge": "Suivi d'un poste, rejoint son dernier appel décroché, entendu des deux côtés.",
     "w_dnd_toggle": "Active ne pas déranger, ou revient à disponible.",
-    "w_forward": "Suivi d’un numéro, renvoie les appels vers celui-ci ; seul, vers le dernier numéro utilisé.",
+    "w_forward": "Suivi d’un numéro, renvoie les appels vers celui-ci ; seul, vers le dernier numéro utilisé. Suivi de votre propre numéro, il désactive le renvoi, même sur les téléphones dont la touche # lance l’appel.",
     "w_forward_off": "Désactive ce renvoi.",
     "w_hotdesk": "Sur un téléphone partagé, suivi d'un poste puis de son code PIN, connecte ce poste ; seul, déconnecte.",
     "w_hours_closed": "Suivi du code d'un planning, ferme ses heures jusqu'à ce que quelqu'un l'annule.",

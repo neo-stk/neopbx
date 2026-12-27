@@ -4579,7 +4579,7 @@
     "save": "Salva",
     "w_barge": "Seguito da un interno, entra nella sua chiamata risposta più recente, sentito da entrambe le parti.",
     "w_dnd_toggle": "Attiva non disturbare, o torna a disponibile.",
-    "w_forward": "Seguito da un numero, devia lì le chiamate; da solo, all’ultimo numero usato.",
+    "w_forward": "Seguito da un numero, devia lì le chiamate; da solo, all’ultimo numero usato. Seguito dal proprio numero, disattiva la deviazione, anche sui telefoni il cui tasto # avvia la chiamata.",
     "w_forward_off": "Disattiva questa deviazione.",
     "w_hotdesk": "Su un telefono condiviso, seguito da un interno e poi dal suo PIN, collega quell'interno; da solo, lo scollega.",
     "w_hours_closed": "Seguito dal codice di un orario, lo chiude finché qualcuno non lo annulla.",

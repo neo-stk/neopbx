@@ -4579,7 +4579,7 @@
     "save": "Save",
     "w_barge": "Followed by an extension, joins its newest answered call, heard by both sides.",
     "w_dnd_toggle": "Turns do not disturb on, or back to available.",
-    "w_forward": "Followed by a number, forwards the calls there; alone, to the number used last.",
+    "w_forward": "Followed by a number, forwards the calls there; alone, to the number used last. Followed by your own number, it switches the forward off, also on phones whose # key dials.",
     "w_forward_off": "Switches this forward off.",
     "w_hotdesk": "At a shared phone, followed by an extension and then its PIN, logs that extension in; alone, logs out.",
     "w_hours_closed": "Followed by a schedule's code, closes its office hours until someone takes it back.",

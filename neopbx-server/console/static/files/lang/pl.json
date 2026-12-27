@@ -4579,7 +4579,7 @@
     "save": "Zapisz",
     "w_barge": "Z numerem wewnętrznym dołącza do jego najnowszego odebranego połączenia, słyszany przez obie strony.",
     "w_dnd_toggle": "Włącza nie przeszkadzać albo wraca do dostępny.",
-    "w_forward": "Z numerem przekierowuje tam połączenia, sam na ostatnio użyty numer.",
+    "w_forward": "Z numerem przekierowuje tam połączenia, sam na ostatnio użyty numer. Z własnym numerem wyłącza przekierowanie, także na telefonach, w których klawisz # wybiera numer.",
     "w_forward_off": "Wyłącza to przekierowanie.",
     "w_hotdesk": "Na wspólnym telefonie z numerem wewnętrznym, a potem jego PIN-em, loguje ten numer; sam wylogowuje.",
     "w_hours_closed": "Z kodem harmonogramu zamyka jego godziny pracy, dopóki ktoś tego nie cofnie.",

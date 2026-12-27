@@ -4579,7 +4579,7 @@
     "save": "Gem",
     "w_barge": "Efterfulgt af et lokalnummer går den ind i dets nyeste besvarede opkald, hørt af begge sider.",
     "w_dnd_toggle": "Slår forstyr ikke til, eller tilbage til tilgængelig.",
-    "w_forward": "Fulgt af et nummer viderestilles opkaldene dertil, alene til det senest brugte nummer.",
+    "w_forward": "Fulgt af et nummer viderestilles opkaldene dertil, alene til det senest brugte nummer. Med dit eget nummer slår den viderestillingen fra, også på telefoner, hvor tasten # ringer op.",
     "w_forward_off": "Slår denne viderestilling fra.",
     "w_hotdesk": "På en delt telefon logger den lokalnummeret ind, efterfulgt af et lokalnummer og derefter dets pinkode; alene logger den ud.",
     "w_hours_closed": "Efterfulgt af en plans kode lukker den dens åbningstider, indtil nogen tager det tilbage.",

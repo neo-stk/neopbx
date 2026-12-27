@@ -4579,7 +4579,7 @@
     "save": "Tallenna",
     "w_barge": "Alanumeron kanssa liittyy sen uusimpaan vastattuun puheluun, molempien osapuolten kuultavana.",
     "w_dnd_toggle": "Kytkee älä häiritse -tilan päälle tai takaisin tavoitettavaksi.",
-    "w_forward": "Numeron kanssa siirtää puhelut siihen, yksinään viimeksi käytettyyn numeroon.",
+    "w_forward": "Numeron kanssa siirtää puhelut siihen, yksinään viimeksi käytettyyn numeroon. Oman numeron kanssa kytkee siirron pois, myös puhelimissa, joiden #-näppäin soittaa.",
     "w_forward_off": "Kytkee tämän siirron pois.",
     "w_hotdesk": "Jaetussa puhelimessa alanumeron ja sen PIN-koodin kanssa kirjaa alanumeron sisään; yksinään kirjaa ulos.",
     "w_hours_closed": "Aikataulun koodin kanssa sulkee sen aukioloajat, kunnes joku perii sen.",

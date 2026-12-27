@@ -4579,7 +4579,7 @@
     "save": "Lưu",
     "w_barge": "Theo sau là số máy lẻ, tham gia cuộc gọi đã trả lời mới nhất, cả hai bên đều nghe thấy.",
     "w_dnd_toggle": "Bật không làm phiền, hoặc trở lại sẵn sàng.",
-    "w_forward": "Kèm theo một số thì chuyển cuộc gọi đến đó; bấm một mình thì đến số dùng gần nhất.",
+    "w_forward": "Kèm theo một số thì chuyển cuộc gọi đến đó; bấm một mình thì đến số dùng gần nhất. Kèm theo số của chính mình thì tắt chuyển tiếp, kể cả trên điện thoại có phím # để gọi.",
     "w_forward_off": "Tắt chuyển tiếp này.",
     "w_hotdesk": "Trên điện thoại dùng chung, theo sau là số máy lẻ rồi mã PIN của nó, đăng nhập máy lẻ đó; dùng riêng thì đăng xuất.",
     "w_hours_closed": "Theo sau là mã của lịch, đóng giờ làm việc cho đến khi có người hủy.",

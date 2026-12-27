@@ -4579,7 +4579,7 @@
     "save": "Spara",
     "w_barge": "Följd av en anknytning går den in i dess senaste besvarade samtal, hörd av båda sidor.",
     "w_dnd_toggle": "Slår på stör ej, eller tillbaka till tillgänglig.",
-    "w_forward": "Följt av ett nummer kopplas samtalen dit, ensamt till det senast använda numret.",
+    "w_forward": "Följt av ett nummer kopplas samtalen dit, ensamt till det senast använda numret. Följt av ditt eget nummer stänger den av vidarekopplingen, även på telefoner vars knapp # ringer upp.",
     "w_forward_off": "Stänger av den här vidarekopplingen.",
     "w_hotdesk": "På en delad telefon, följd av en anknytning och sedan dess pinkod, loggar den in anknytningen; ensam loggar den ut.",
     "w_hours_closed": "Följt av ett schemas kod stänger den dess kontorstider tills någon tar tillbaka det.",

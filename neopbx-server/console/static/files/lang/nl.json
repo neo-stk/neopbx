@@ -4579,7 +4579,7 @@
     "save": "Opslaan",
     "w_barge": "Gevolgd door een toestel gaat hij het nieuwste beantwoorde gesprek ervan in, gehoord door beide kanten.",
     "w_dnd_toggle": "Zet niet storen aan, of terug naar beschikbaar.",
-    "w_forward": "Met een nummer erachter gaan de gesprekken daarheen, alleen naar het laatst gebruikte nummer.",
+    "w_forward": "Met een nummer erachter gaan de gesprekken daarheen, alleen naar het laatst gebruikte nummer. Met je eigen nummer erachter gaat de doorschakeling uit, ook op telefoons waarvan de toets # belt.",
     "w_forward_off": "Zet deze doorschakeling uit.",
     "w_hotdesk": "Op een gedeelde telefoon, gevolgd door een toestel en dan de pincode, meldt hij dat toestel aan; alleen meldt hij af.",
     "w_hours_closed": "Gevolgd door de code van een schema, sluit het de kantooruren tot iemand het terugdraait.",

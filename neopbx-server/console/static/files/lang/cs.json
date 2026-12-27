@@ -4579,7 +4579,7 @@
     "save": "Uložit",
     "w_barge": "S linkou se připojí k jejímu nejnovějšímu přijatému hovoru a slyší ho obě strany.",
     "w_dnd_toggle": "Zapne nerušit, nebo vrátí stav na dostupný.",
-    "w_forward": "S číslem přesměruje hovory tam, samotný na naposledy použité číslo.",
+    "w_forward": "S číslem přesměruje hovory tam, samotný na naposledy použité číslo. S vaším vlastním číslem přesměrování vypne, i na telefonech, kde klávesa # vytáčí.",
     "w_forward_off": "Vypne toto přesměrování.",
     "w_hotdesk": "Na sdíleném telefonu s linkou a pak jejím PIN tuto linku přihlásí; samotný odhlásí.",
     "w_hours_closed": "S kódem rozvrhu za ním zavře jeho pracovní dobu, dokud to někdo nezruší.",

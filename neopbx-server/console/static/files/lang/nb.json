@@ -4579,7 +4579,7 @@
     "save": "Lagre",
     "w_barge": "Etterfulgt av et internnummer går den inn i dets nyeste besvarte samtale, hørt av begge sider.",
     "w_dnd_toggle": "Slår ikke forstyrr på, eller tilbake til tilgjengelig.",
-    "w_forward": "Fulgt av et nummer viderekobles anropene dit, alene til nummeret som ble brukt sist.",
+    "w_forward": "Fulgt av et nummer viderekobles anropene dit, alene til nummeret som ble brukt sist. Med ditt eget nummer slår den av viderekoblingen, også på telefoner der tasten # ringer opp.",
     "w_forward_off": "Slår av denne viderekoblingen.",
     "w_hotdesk": "På en delt telefon, etterfulgt av et internnummer og så PIN-koden, logger den internnummeret inn; alene logger den ut.",
     "w_hours_closed": "Etterfulgt av en tidsplans kode stenger den åpningstidene til noen tar det tilbake.",

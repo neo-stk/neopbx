@@ -4579,7 +4579,7 @@
     "save": "Simpan",
     "w_barge": "Diikuti ekstensi, bergabung ke panggilan terjawab terbarunya, terdengar oleh kedua pihak.",
     "w_dnd_toggle": "Menyalakan jangan ganggu, atau kembali ke tersedia.",
-    "w_forward": "Diikuti nomor, meneruskan panggilan ke sana; sendiri, ke nomor yang terakhir dipakai.",
+    "w_forward": "Diikuti nomor, meneruskan panggilan ke sana; sendiri, ke nomor yang terakhir dipakai. Diikuti nomor sendiri, mematikan penerusan, juga di telepon yang tombol #-nya langsung memanggil.",
     "w_forward_off": "Mematikan penerusan ini.",
     "w_hotdesk": "Di telepon bersama, diikuti ekstensi lalu PIN-nya, memasukkan ekstensi itu; sendiri, mengeluarkannya.",
     "w_hours_closed": "Diikuti kode jadwal, menutup jam kantornya sampai ada yang membatalkannya.",
