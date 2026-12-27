@@ -100,7 +100,7 @@ reports another user and counts as level 0, as does a version that names no buil
 | 12 | The file of a mixed recording keeps its time while somebody presses a key: it holds silence meanwhile (`recorder-time.patch`, #2996, [recording.md](recording.md#the-time-of-a-mixed-file)); on an older build the file is shorter by the length of each key, and the server cuts it earlier |
 | 13 | A call of the web caller goes on while media arrives on any of its streams (`rtp-timeout-any-stream.patch`, #3016, [web-caller.md](web-caller.md)); on an older build it ends after 45 seconds without a picture on its video line, also while both sides hear each other |
 | 14 | An emergency call can carry the caller's address, floor and room to the provider (`res_geolocation`, `res_pjsip_geolocation`), and the server sees whether the provider answered anything at all (`func_hangupcause`, #2696); on an older build emergency calls go out without the place |
-| 15 | A line that gave no answer to its check is asked again after seconds (`line-check.patch`, #3224, [lines.md](lines.md)); on an older build the server has it checked again, less often |
+| 15 | A line that gave no answer to its check is asked again after seconds (`line-check.patch`, #3224, [lines.md](lines.md)); on an older build the server has it checked again, less often. A phone at a blocked address can call emergency numbers and nothing else, once the server writes the section `[blocked]` into `neopbx_limits.conf` (`res_pjsip_neopbx_limits.c`, #3205, [security.md](security.md#the-limit-of-sip-requests)); on an older build a block stops these calls too |
 
 ## The steps of the build
 

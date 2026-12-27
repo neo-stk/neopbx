@@ -101,6 +101,11 @@ const LevelLocation = 14
 // With an older one the server has such a line checked (watchDownLines).
 const LevelLineChecks = 15
 
+// LevelBlockedEmergency is the first level of NeoPBX's Asterisk build that lets a
+// phone at a blocked address reach emergency numbers, when neopbx_limits.conf has
+// the section [blocked] (#3205).
+const LevelBlockedEmergency = 15
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
