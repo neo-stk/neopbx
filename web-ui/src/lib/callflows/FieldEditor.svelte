@@ -288,8 +288,8 @@
 				: field.kind === 'discord_channel'
 					? discordChannels
 					: field.kind === 'flow'
-					? flows
-					: extensions)
+						? flows
+						: extensions)
 	]}
 	<Field {label} error={errorText} width="host" required={field.required}>
 		{#snippet children(f)}<Select

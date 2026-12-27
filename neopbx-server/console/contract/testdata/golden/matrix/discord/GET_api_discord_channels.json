@@ -129,6 +129,7 @@
      "data": {
       "items": [
        {
+        "alone_seconds": 0,
         "bot_id": "<id>",
         "callers": [],
         "calls": 0,
@@ -137,6 +138,7 @@
         "connected": false,
         "created_at": "<time>",
         "department_id": "<id>",
+        "fallback": null,
         "guild_id": "<id>",
         "guild_name": "Fernhill IT",
         "has_pin": false,

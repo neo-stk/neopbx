@@ -232,19 +232,22 @@
 			{/if}
 		</FormSection>
 
-		<FormSection title={t('discord.section_call')}>
-			<Field label={t('discord.max_minutes')} hint={t('discord.max_minutes_hint')} width="short">
-				{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={form.max_minutes} />{/snippet}
-			</Field>
-			<Field label={t('discord.alone_seconds')} hint={t('discord.alone_seconds_hint')} width="short">
-				{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={form.alone_seconds} />{/snippet}
-			</Field>
-			<Field label={t('discord.fallback')} hint={t('discord.fallback_hint')}>
+		<FormSection title={t('discord.fallback')}>
+			<Field label={t('discord.fallback_to')} hint={t('discord.fallback_hint')}>
 				{#snippet children(f)}<DestinationPicker
 						{...f}
 						none={t('discord.fallback_none')}
 						bind:value={form.fallback}
 					/>{/snippet}
+			</Field>
+			<Field label={t('discord.alone_seconds')} hint={t('discord.alone_seconds_hint')} width="short">
+				{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={form.alone_seconds} />{/snippet}
+			</Field>
+		</FormSection>
+
+		<FormSection title={t('discord.section_call')}>
+			<Field label={t('discord.max_minutes')} hint={t('discord.max_minutes_hint')} width="short">
+				{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={form.max_minutes} />{/snippet}
 			</Field>
 			<Checkbox
 				label={t('discord.show_name_label')}

@@ -207,7 +207,10 @@ export const RESULT_KEY: Readonly<Record<string, string>> = {
 	removed: 'calls.result_dc_removed',
 	lost: 'calls.result_dc_lost',
 	time_up: 'calls.result_dc_time_up',
-	ended: 'calls.result_dc_ended'
+	ended: 'calls.result_dc_ended',
+	over: 'calls.result_dc_over',
+	not_allowed: 'calls.result_dc_not_allowed',
+	wrong_pin: 'calls.result_dc_wrong_pin'
 };
 
 /** What a segment was; a kind a later part adds shows as it is */

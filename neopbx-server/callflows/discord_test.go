@@ -2,6 +2,7 @@ package callflows
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -78,9 +79,19 @@ func TestTheDiscordStepGoesOnAtItsWay(t *testing.T) {
 		if src.admits != 1 {
 			t.Fatalf("the channel was asked %d times who may enter", src.admits)
 		}
+		// The trace and the record name the true reason
+		why := map[bool]string{false: "unavailable", true: "not_allowed"}[refused]
+		if !slices.ContainsFunc(h.traces, func(ev TraceEvent) bool { return ev.Event == "port" && ev.NodeID == "talk" && ev.Detail == why }) {
+			t.Errorf("the trace does not say %s: %+v", why, h.traces)
+		}
 		h.trunk.HangUp()
 		h.settle()
 		rec := h.record("c1")
+		if !slices.ContainsFunc(rec.Segments, func(s engine.Segment) bool {
+			return s.Kind == string(engine.DestinationDiscordChannel) && s.Result == why
+		}) {
+			t.Errorf("the record does not say %s: %+v", why, rec.Segments)
+		}
 		var step []string
 		for _, s := range rec.Segments {
 			if s.Kind == SegmentNode && strings.HasPrefix(s.Detail, TypeDiscord+":") {

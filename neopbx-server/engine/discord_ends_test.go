@@ -119,6 +119,7 @@ func TestACallerAloneInTheChannelGoesOnAfterItsTime(t *testing.T) {
 		if w.b1.Ringing() {
 			t.Fatal("a call that was answered went to the fallback")
 		}
+		wantSegments(t, w.call("c1"), "discord_channel:alice:over")
 		w.assertClean()
 	})
 	t.Run("the caller hangs up", func(t *testing.T) {
@@ -212,10 +213,10 @@ func TestAFlowsStepGetsTheEnd(t *testing.T) {
 		want string
 		says string
 	}{
-		{"refused", []DiscordEnd{DiscordUnavailable}, func(w *discordWorld) { w.src.allowExt = nil }, "unavailable", ""},
-		{"busy", []DiscordEnd{DiscordUnavailable}, func(w *discordWorld) { w.peer.fail = errBusyHere }, "unavailable", ""},
-		{"alone", []DiscordEnd{DiscordNoAnswer}, func(w *discordWorld) { w.peer.empty = true }, "no_answer", ""},
-		{"time up", []DiscordEnd{DiscordTimeUp}, nil, "time_up", ""},
+		{"refused", []DiscordEnd{DiscordUnavailable}, func(w *discordWorld) { w.src.allowExt = nil }, "unavailable:not_allowed", ""},
+		{"busy", []DiscordEnd{DiscordUnavailable}, func(w *discordWorld) { w.peer.fail = errBusyHere }, "unavailable:busy", ""},
+		{"alone", []DiscordEnd{DiscordNoAnswer}, func(w *discordWorld) { w.peer.empty = true }, "no_answer:no_answer", ""},
+		{"time up", []DiscordEnd{DiscordTimeUp}, nil, "time_up:time_up", ""},
 		{"time up without a way", []DiscordEnd{DiscordNoAnswer}, nil, "left:time_up", "discord.time_up"},
 		{"hangs up", []DiscordEnd{DiscordTimeUp}, nil, "left:left", ""},
 	} {
@@ -229,8 +230,8 @@ func TestAFlowsStepGetsTheEnd(t *testing.T) {
 			got := make(chan string, 4)
 			w.eng.dests.Register("test_step", ResolverFunc(func(*Call, Ref) (Application, error) {
 				return discordStep{fail: func(err error) { got <- err.Error() }, step: DiscordStep{Alone: 20 * time.Second, MaxDuration: time.Minute, Ways: tc.ways,
-					Next: func(c *Call, end DiscordEnd) {
-						got <- string(end)
+					Next: func(c *Call, end DiscordEnd, reason string) {
+						got <- string(end) + ":" + reason
 						c.End(OutcomeAnswered, EndedBySystem, asterisk.CauseNormal)
 					},
 					Left: func(_ *Call, result string) { got <- "left:" + result }}}, nil
@@ -251,6 +252,9 @@ func TestAFlowsStepGetsTheEnd(t *testing.T) {
 			}
 			if tc.says != "" && !strings.Contains(w.said(), tc.says) {
 				t.Fatalf("alice heard %s", w.said())
+			}
+			if tc.name == "refused" {
+				wantSegments(t, w.call("c1"), "discord_channel:alice:not_allowed")
 			}
 			if w.b1.Calls() != 0 {
 				t.Fatal("the channel's fallback rang")

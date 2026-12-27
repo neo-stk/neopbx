@@ -112,8 +112,9 @@ type DiscordStep struct {
 	// hears why, and the call ends.
 	Ways []DiscordEnd
 	// Next takes the call when its time with the channel ended in one of
-	// Ways. The call has left the channel's bridge.
-	Next func(c *Call, end DiscordEnd)
+	// Ways. The call has left the channel's bridge. reason says more than
+	// the end: not_allowed, wrong_pin, busy, full, lost, ...
+	Next func(c *Call, end DiscordEnd, reason string)
 	// Left runs instead when the call ends or something else takes it.
 	Left func(c *Call, result string)
 }
@@ -413,7 +414,7 @@ func (a *discordApp) next(c *Call, end DiscordEnd, key string) func() bool {
 			return nil
 		}
 		return func() bool {
-			a.flow.Next(c, end)
+			a.flow.Next(c, end, discordReason(key))
 			return true
 		}
 	}
@@ -445,9 +446,11 @@ func (a *discordApp) goesOn(c *Call, end DiscordEnd, key string) bool {
 		return false
 	}
 	a.leaveRoom(c)
-	if c.segment >= 0 && c.rec.Segments[c.segment].Kind == string(DestinationDiscordChannel) {
-		c.closeSegment(discordReason(key))
+	if c.segment < 0 || c.rec.Segments[c.segment].Kind != string(DestinationDiscordChannel) {
+		// Refused before the channel: the record says why all the same
+		c.openSegment(string(DestinationDiscordChannel), c.caller.Device.ExtensionID, c.caller.Device.ID)
 	}
+	c.closeSegment(discordReason(key))
 	c.Logger().Info("a call goes on from a Discord channel", "channel", a.ch.Number, "end", string(end), "reason", discordReason(key))
 	a.left = true
 	if next() {
@@ -736,19 +739,20 @@ func (a *discordApp) waitAlone(c *Call) {
 
 // nobody ends a caller's time in a channel where nobody is.
 func (a *discordApp) nobody(c *Call) {
-	end := DiscordNoAnswer
+	// "ended" is the record's word for an administrator's end
+	end, word := DiscordNoAnswer, "no_answer"
 	if a.met {
-		end = DiscordEnded
+		end, word = DiscordEnded, "over"
 	}
-	if a.met && a.flow == nil {
-		// They talked, and the others left: the call is over
-		a.closing(c, "discord.alone", "general.goodbye")
-		return
-	}
-	if a.goesOn(c, end, "discord."+string(end)) {
+	// Without a flow a call people took is over when they left; the
+	// fallback is for one nobody took
+	if (!a.met || a.flow != nil) && a.goesOn(c, end, "discord."+word) {
 		return
 	}
 	a.result = string(end)
+	if c.segment >= 0 {
+		c.closeSegment(word)
+	}
 	a.closing(c, "discord.alone", "general.goodbye")
 }
 

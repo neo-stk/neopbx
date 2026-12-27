@@ -197,7 +197,7 @@ func (a *app) Enter(c *engine.Call) {
 		maps.Copy(a.loops, b.loops)
 		a.path = append(a.path, b.path...)
 		a.node, a.step = a.p.Nodes[b.node], b.step
-		a.discordWay(c, b.end)
+		a.discordWay(c, b.end, b.reason)
 		return
 	}
 	// Back from a flow this one ran: go on at the step's "done" way with
@@ -1440,6 +1440,8 @@ func (a *app) transfer(c *engine.Call, cfg *TransferConfig) {
 type comeBack struct {
 	resumeState
 	end engine.DiscordEnd
+	// reason says why, for the trace: not_allowed, busy, lost, ...
+	reason string
 	// step is the step's segment in the journal, which lasts as long as the
 	// caller is in the channel.
 	step int
@@ -1456,7 +1458,7 @@ func (a *app) discord(c *engine.Call, cfg *DiscordConfig) {
 	}
 	if a.r.Discord != nil {
 		a.waited()
-		a.discordWay(c, a.r.Discord(a.node.ID))
+		a.discordWay(c, a.r.Discord(a.node.ID), "")
 		return
 	}
 	at := comeBack{resumeState: resumeState{flow: a.ref.ID, node: a.node.ID, vars: maps.Clone(a.vars), loops: maps.Clone(a.loops),
@@ -1465,8 +1467,8 @@ func (a *app) discord(c *engine.Call, cfg *DiscordConfig) {
 	next, err := c.DiscordFlow(cfg.ChannelID, engine.DiscordStep{
 		Alone: time.Duration(cfg.AloneSeconds) * time.Second, MaxDuration: time.Duration(cfg.MaxMinutes) * time.Minute,
 		Ways: a.discordWays(),
-		Next: func(c *engine.Call, end engine.DiscordEnd) {
-			at.end = end
+		Next: func(c *engine.Call, end engine.DiscordEnd, reason string) {
+			at.end, at.reason = end, reason
 			back.back = &at
 			c.Enter(&back)
 		},
@@ -1500,9 +1502,9 @@ func (a *app) discordWays() []engine.DiscordEnd {
 
 // discordWay goes on at the step's way for how the caller's time in the
 // channel ended. An end without a way ends the call, as in the channel.
-func (a *app) discordWay(c *engine.Call, end engine.DiscordEnd) {
+func (a *app) discordWay(c *engine.Call, end engine.DiscordEnd, reason string) {
 	if slices.Contains(a.discordWays(), end) {
-		a.leave(c, string(end), "")
+		a.leave(c, string(end), reason)
 		return
 	}
 	a.st = stDone

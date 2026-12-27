@@ -73,12 +73,12 @@ phone ── Asterisk mixing bridge ── externalMedia (AudioSocket, 16 kHz) �
   cannot take the bot out of the new call or reset its nickname. When every caller hangs up
   before the bot starts to join, it does not join.
 - When the room cannot open (the bot is refused, the channel is busy or full, the audio does not
-  connect within 10 seconds, the bot is removed while callers wait), each waiting caller hears
-  why and the call ends; nothing retries, the caller can call again. When the bot leaves while
-  callers are in the room, each hears why and the call ends. The server logs one line with the
-  channel and the reason, and the call log keeps the reason as the result of the call's Discord
-  stretch (busy, full, unavailable, removed, lost, time_up, ended, or left when the caller hung
-  up).
+  connect within 10 seconds, the bot is removed while callers wait) or the bot leaves while callers
+  are in the room, nothing retries. Each caller [goes on](#where-a-call-goes-on), or hears why and
+  the call ends. The server logs one line with the channel and the reason, and the call log keeps the
+  reason as the result of the call's Discord stretch (not_allowed, wrong_pin, busy, full,
+  unavailable, removed, lost, no_answer, over when the people in Discord left, time_up, ended by an
+  administrator, or left when the caller hung up).
 - End-to-end encryption that falls out of step with Discord's voice server is brought back by
   the server itself. It starts a fresh DAVE session whenever Discord re-creates the group (the
   replaced one still decrypts, for ten seconds, what people send with the old group's keys), drops
@@ -96,7 +96,8 @@ phone ── Asterisk mixing bridge ── externalMedia (AudioSocket, 16 kHz) �
   was lost and their calls end. Frames that cannot be decrypted are the
   exception: one member with a broken client looks the same, so after two resyncs the bot waits
   for a frame it can decrypt instead of resyncing again or leaving.
-- A caller who is alone in the channel stays and waits. Discord's voice server makes no DAVE group for
+- A caller who is alone in the channel stays and waits, for as long as the channel or the flow's
+  step says. Discord's voice server makes no DAVE group for
   one member, so the encryption starts once somebody joins (#2704); until then the bot sends nothing,
   and none of the limits above count. The channel's Test in the console passes in an empty channel too.
 - The server logs one warning per room in which the encryption fell out of step: how often, what
@@ -118,10 +119,36 @@ phone ── Asterisk mixing bridge ── externalMedia (AudioSocket, 16 kHz) �
 Traffic leaves the server only to Discord: HTTPS to `discord.com/api/v10`, the gateway's
 WebSocket, the voice servers' WebSocket and UDP. No port has to be opened inbound.
 
+### Where a call goes on
+
+A caller's time with a channel ends in one of these ways:
+
+| End | When |
+|---|---|
+| `unavailable` | The caller may not enter, the bot is busy or offline, the channel is full, or the connection breaks, also in the middle of the call |
+| `no_answer` | Nobody from Discord was in the channel within the time a caller waits alone |
+| `ended` | People were in the channel, and all of them left for that same time |
+| `time_up` | The longest call is over |
+
+A call flow has a step for a channel ([call-flows.md](call-flows.md#components)) with a way for each.
+Without a flow (the channel's number, a line, a menu key, a transfer) the channel's own fallback takes the call for
+`unavailable` and `no_answer`. A caller the channel's rules or its PIN refuse does not get the
+fallback: they hear why and the call ends. So does a call for which there is no way on, as an
+administrator's **End** always does.
+
+- Only people in Discord count as somebody there. Other callers and other bots in the channel do not.
+- A channel with a waiting time that is empty has not answered the call: the call log and the missed
+  calls see it that way until somebody comes.
+- The room closes before its callers go on, so a flow may send a call to the same channel again. A
+  call may enter 20 channels, so channels that are each other's fallback do not send it round for good.
+- A caller who had muted themselves is heard again where the call goes on.
+- At a server restart a call in a channel ends, also one that came through a flow.
+
 ### Never recorded
 
-A call into a Discord channel is never recorded, whatever the recording rules of the caller's
-extension or line say: the people in Discord did not agree to it. The call log keeps who called
+A call is never recorded while it is in a Discord channel, whatever the recording rules of the caller's
+extension or line or a flow's answer say: the people in Discord did not agree to it. When the call goes
+on to a person or a queue, the recording rules count for that part as for any call. The call log keeps who called
 which channel and for how long; the audit log has "discord_channel.called" for each caller.
 
 ## Setting it up
@@ -158,6 +185,9 @@ A channel of the phone system is a Discord voice channel with:
   (4 to 12 digits, not all the same and not a run like 1234) is asked after the number matched;
   five wrong PINs from one number within 15 minutes end that number's calls until the window has
   passed, twenty from all numbers hold the channel's PIN prompt for everyone;
+- **If nobody takes the call**: where the call goes when the channel cannot be reached, nobody is there or the
+  connection breaks (nowhere by default: the caller hears why and the call ends), and how many seconds a caller waits with
+  nobody in the channel (0 by default, without end; at most an hour);
 - **In the call**: whether the bot's nickname names a caller the phone system knows ("Phone:
   Alice Example"; never a number) and the longest call in minutes (180 by default, 0 for none).
 
@@ -165,7 +195,7 @@ A caller's number can be forged. The PIN is what keeps strangers out; the consol
 the outside settings.
 
 To reach a channel from a line, pick **Discord channel** as the destination of an incoming
-number, or as a key in an IVR menu.
+number, or as a key in an IVR menu. In a call flow, add the step **Connect to Discord**.
 
 Needs discord.view to see the channels of a department and discord.edit to change them. The page
 shows who is in each channel by phone; **End** ends every call in it and the bot leaves.
@@ -184,6 +214,7 @@ neopbx discord voice-channels BOT SERVER # the server's voice channels as the bo
 neopbx discord test BOT --server SERVER --voice-channel CHANNEL
 neopbx discord add --bot BOT --server SERVER --voice-channel CHANNEL --number 850 --name Support --inside-everyone --outside-people=false
 neopbx discord change CHANNEL --outside-anyone --pin-stdin < pin.txt   # anyone from outside, with a PIN
+neopbx discord change CHANNEL --alone-seconds 60 --fallback '{"kind":"queue","id":"1"}'   # where a call goes on
 neopbx discord calls CHANNEL
 ```
 
@@ -194,11 +225,12 @@ All commands: [neopbx discord](https://docs.neopbx.org/command-line/reference/di
 1. Dial the channel's number (or the line's number, or the IVR key).
 2. From outside, enter the PIN and the hash key when asked.
 3. "One moment, please", then "You are now in the Discord channel. To mute or unmute yourself,
-   press 1." If nobody is there yet: "Nobody else is in the channel right now."
+   press 1." If nobody is there yet: "Nobody else is in the channel right now." After the time a
+   caller waits alone the call goes on.
 4. **1** mutes and unmutes, with a short tone.
 5. Hang up to leave. The bot leaves with the last caller.
 
-A call ends with a sentence when the time is up, an admin ended it, the bot was removed from the
+A call that goes on somewhere does so without a word from the channel. One that does not ends with a sentence when the time is up, an admin ended it, the bot was removed from the
 channel or the connection to Discord was lost. When the bot has to join the channel again to
 repair the connection and that takes more than three seconds, the callers hear that the
 connection is being restored. A caller who waits for the bot hears a sentence too
@@ -239,6 +271,8 @@ when it cannot join or the audio does not connect, instead of waiting in silence
 - `engine` tests: admission, prompts, mute, the time limit, an admin's end and the bot's removal
   on the fake Asterisk, the prompt while the bot rejoins, an audio channel Asterisk makes late
   (`MakeExternalLate`) or after a failed request (`LoseAnswers`), and that nothing is recorded.
+  `discord_ends_test.go` has each way on: the fallback, a flow's step, and that a call is recorded again
+  after the channel. `callflows/discord_test.go` has the step with the flow's variables and the reason.
 - `console` tests: the token never comes back, channels stay in their departments and companies,
   every refusal has a text.
 - `calls/discord_test.go` (CI, job "call tests"): two inside phones and one from outside through
@@ -247,7 +281,9 @@ when it cannot join or the audio does not connect, instead of waiting in silence
   bot joins once and leaves after the last caller. `TestQuickRedialsKeepTheAudio` has the next
   caller dial the moment the last one hung up and checks every 300 ms of each room that audio
   flows both ways; `NEOPBX_DISCORD_REJOIN_MINUTES` (a test setting, read by no server) runs it for
-  that many minutes instead of three rooms.
+  that many minutes instead of three rooms. `TestACallerAloneInADiscordChannelGoesOnToAPerson` leaves a
+  muted caller in an empty channel until the fallback rings: the two hear each other, and the recording
+  holds the talk alone.
 - `web-ui/e2e/discord` (browser): connect, test and remove a bot, add, change and delete a channel,
   against the fake Discord of the [test stack](test-stack.md#the-fake-discord).
 - The contract suite and its goldens hold the routes to openapi.json for every role.

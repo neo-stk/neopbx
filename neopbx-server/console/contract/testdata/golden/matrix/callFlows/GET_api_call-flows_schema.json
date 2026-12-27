@@ -223,6 +223,27 @@
         "required": [],
         "type": "object"
        },
+       "CallFlowConfigDiscord": {
+        "additionalProperties": false,
+        "description": "The settings of a discord component.",
+        "properties": {
+         "alone_seconds": {
+          "maximum": 3600,
+          "minimum": 0,
+          "type": "integer"
+         },
+         "channel_id": {
+          "type": "string"
+         },
+         "max_minutes": {
+          "maximum": 1440,
+          "minimum": 0,
+          "type": "integer"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
        "CallFlowConfigEmail": {
         "additionalProperties": false,
         "description": "The settings of an email component.",
@@ -959,6 +980,9 @@
             "$ref": "#/$defs/CallFlowConfigTransfer"
            },
            {
+            "$ref": "#/$defs/CallFlowConfigDiscord"
+           },
+           {
             "$ref": "#/$defs/CallFlowConfigDisconnect"
            },
            {
@@ -1049,6 +1073,7 @@
            "input",
            "record",
            "transfer",
+           "discord",
            "disconnect",
            "set_language",
            "speech_input",

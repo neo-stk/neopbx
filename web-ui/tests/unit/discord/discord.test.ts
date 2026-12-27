@@ -41,6 +41,8 @@ const channel: DiscordChannel = {
 	has_pin: false,
 	show_caller_name: false,
 	max_minutes: 180,
+	alone_seconds: 0,
+	fallback: null,
 	created_at: '2026-12-01T10:00:00Z',
 	updated_at: '2026-12-01T10:00:00Z',
 	calls: 0,

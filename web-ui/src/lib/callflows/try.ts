@@ -9,16 +9,7 @@
 import type { FlowNode, Script, TraceEvent } from '#lib/api/callflows.ts';
 
 export type AskKind =
-	| 'menu'
-	| 'input'
-	| 'record'
-	| 'speech'
-	| 'hours'
-	| 'queue'
-	| 'lookup'
-	| 'request'
-	| 'extension'
-	| 'discord';
+	'menu' | 'input' | 'record' | 'speech' | 'hours' | 'queue' | 'lookup' | 'request' | 'extension' | 'discord';
 
 export interface Ask {
 	kind: AskKind;

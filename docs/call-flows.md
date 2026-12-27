@@ -89,6 +89,7 @@ waits for the caller. Ports are the outputs a node has; edges connect them.
 | `input` | call | `valid`, `invalid`, `timeout` | Takes digits with fewest and most digits, a stop key, timeouts and a check expression |
 | `record` | call | `recorded`, `empty`, `not_kept` (may lead nowhere) | Records the caller after an optional beep (the catalogue's `tone.beep`), stops on silence, a key, the maximum length or the caller hanging up. The recording counts only when the caller was heard: at least `heard_ms` (500 by default) of it louder than `quiet_level` dBFS (-45 by default, which hears a soft voice on a mobile and not line noise). Else the step takes `empty` and the file is deleted, so a caller who says nothing until the silence limit, or waits and hangs up, leaves no message. A message the caller ends by hanging up is kept when it lasted a second and was heard: the flow takes `recorded` and runs on through every step that needs no caller (mail, HTTP requests, lookups, set, conditions, office hours, log), each once, to its end, and the call log's path shows them. It stops at a step that would talk to the caller, send them on or place a call; a limit or an error then sends nobody to the fallback. At a server stop, work a flow still has out finishes first, for at most the stop's timeout |
 | `transfer` | call | `after_call` (may lead nowhere) | Sends the call to a destination or a number. When `after_call` leads somewhere and the other side hangs up first in a call of two, the caller comes back there with the flow's variables (`engine.ValueAfterCall`), once; otherwise the flow ends |
+| `discord` | call | `no_answer`, `unavailable`; `ended` and `time_up` (may lead nowhere) | Connects the caller with the people in a Discord voice channel, by the channel's own rules for who may enter ([discord.md](discord.md#where-a-call-goes-on)), and goes on by how it ended, with the flow's variables and in the version the call was in. `alone_seconds` is how long the caller stays with nobody from Discord there (60 by default, 0 without end), `max_minutes` the longest call; the channel's own longest call holds too. `unavailable` is also taken by a caller who may not enter; the trace and the call's Discord stretch name the reason (`not_allowed`, `busy`, `lost`). Without a way for `ended` or `time_up` the call ends there. The time in the channel does not count against the flow's, nothing of it is recorded, and the channel's own fallback is not used |
 | `disconnect` | call | | Says its prompts and hangs up |
 | `set_language` | call | `next` | Speaks another language from here: the flow's prompts and the menus, queues, voicemail boxes and flows the call goes on to; the caller's choice wins over a queue's or box's own language. A language the server has no sound pack for (English it always has) is refused at the step (`language_no_sounds`) |
 | `speech_input` | call | `recognized`, `no_match`, `error` | Records what the caller says and turns it into text with the speech-to-text engine of Settings › Speech ([speech.md](speech.md)); without a ready engine it takes `error` at once |
@@ -342,7 +343,7 @@ or ends; the rows of calls the new server did not take over go a minute after it
 to Asterisk.
 
 A call at any other step ends at a restart: a request, a lookup, a mail, a message, a recording,
-speech, a consent question, a step that sets variables, a flow run by another one (a sub-flow) or
+speech, a consent question, a Discord channel, a step that sets variables, a flow run by another one (a sub-flow) or
 going on after a call it put through, and a test call of a draft. A flow deleted or switched off
 meanwhile tells the caller at once that it is not available; a step an edit removed sends the call
 to the flow's fallback, or tells the caller. A variable an edit removed or gave another type takes
@@ -408,7 +409,8 @@ The script names the caller's number and name, the number dialled, the start tim
 caller presses (one entry each time the flow waits), what they do at each recording (`recordings`:
 `speak` or `silent`; `silent_caller` decides for those without an entry), answers for each HTTP node, lookup results,
 office hours states, speech results, extension states and how each queue looks (agents free, logged
-in, callers waiting, the longest wait; a queue not named has nobody logged in). Office hours the
+in, callers waiting, the longest wait; a queue not named has nobody logged in), and how the caller's time in a
+Discord channel ends (`discord`, by node). Office hours the
 script names no state for take their own state at the start time. With `live_requests` the HTTP nodes send
 real requests through the same guard as calls. A run takes the saved draft or the published
 version.
