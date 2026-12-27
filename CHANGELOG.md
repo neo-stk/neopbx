@@ -25,8 +25,6 @@ Read the [upgrade notes](docs/upgrade-notes.md) before you update: some people s
   once of its own, 3 at first, and a call that came in over a bridge no longer goes out over another one (#2641).
 
 ### Fixed
-- When the desktop app starts in the tray and its fax printer cannot start, the app says so once you open its window.
-  Before, the notice was gone by then (#3226).
 - Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
   new extension without a word (#2637).
 - The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.
