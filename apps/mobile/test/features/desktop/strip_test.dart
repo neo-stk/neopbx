@@ -222,7 +222,8 @@ void main() {
     expect(noise(), isNull);
     // In the navigator of the column, as the pages open theirs, and in the app's own
     for (final root in [false, true]) {
-      final inside = tester.element(find.byType(NeoTextField).first);
+      expect(find.byType(Navigator), findsAtLeast(2));
+      final inside = tester.state<NavigatorState>(find.byType(Navigator).last).overlay!.context;
       unawaited(
         showModalBottomSheet<void>(
           context: inside,
