@@ -653,6 +653,7 @@
   "desktopUpdateOthersOpen": "Хтось інший відкрив NeoPBX на цьому комп'ютері. Встановіть оновлення, коли він його закриє.",
   "desktopUpdateReady": "Версія {version} готова. NeoPBX перезапуститься для неї.",
   "desktopUpdateRestart": "Перезапустити",
+  "desktopUpdateWaiting": "На цьому комп’ютері вже триває оновлення NeoPBX. Воно встановиться, щойно NeoPBX там закриється.",
   "desktopUpdateWaitsFax": "Факс ще передається до телефонної системи. Перезапусти, коли він буде там.",
   "desktopVoicemailMicDenied": "NeoPBX потрібен мікрофон, щоб записати привітання. Дозвольте мікрофон для NeoPBX у налаштуваннях комп'ютера й спробуйте ще раз.",
   "dialCallAgain": "Подзвонити {name} ще раз, {number}",

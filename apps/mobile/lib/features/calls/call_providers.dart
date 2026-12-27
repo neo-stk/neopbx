@@ -351,6 +351,9 @@ class LastEmergencyCall extends Notifier<DateTime?> {
   Duration? _here;
   Duration? _written;
 
+  /// When one was last up in this run of the app, by the steady clock.
+  Duration? get lastUp => _here;
+
   /// Whether one was up within [window]: by the steady clock for one of this
   /// run of the app, by the computer's for one before it.
   bool within(Duration window) {

@@ -4057,6 +4057,12 @@ abstract class AppLocalizations {
   /// **'Restart now'**
   String get desktopUpdateRestart;
 
+  /// Product key mobile.desktop.update_waiting
+  ///
+  /// In en, this message translates to:
+  /// **'An update of NeoPBX is already on its way on this computer. It goes in once NeoPBX has closed there.'**
+  String get desktopUpdateWaiting;
+
   /// Product key mobile.desktop.update_waits_fax
   ///
   /// In en, this message translates to:

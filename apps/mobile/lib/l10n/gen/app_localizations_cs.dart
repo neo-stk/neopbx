@@ -2227,6 +2227,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopUpdateRestart => 'Restartovat';
 
   @override
+  String get desktopUpdateWaiting =>
+      'Aktualizace NeoPBX už v tomto počítači probíhá. Nainstaluje se, jakmile se tam NeoPBX ukončí.';
+
+  @override
   String get desktopUpdateWaitsFax => 'Fax se ještě předává telefonní ústředně. Restartuj, až tam bude.';
 
   @override

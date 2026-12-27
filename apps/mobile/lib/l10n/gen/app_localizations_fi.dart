@@ -2233,6 +2233,10 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopUpdateRestart => 'Käynnistä nyt';
 
   @override
+  String get desktopUpdateWaiting =>
+      'NeoPBX-päivitys on jo käynnissä tässä tietokoneessa. Se asennetaan, kun NeoPBX on siellä suljettu.';
+
+  @override
   String get desktopUpdateWaitsFax =>
       'Faksi on vielä matkalla puhelinjärjestelmään. Käynnistä uudelleen, kun se on perillä.';
 

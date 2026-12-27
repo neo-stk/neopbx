@@ -2232,6 +2232,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopUpdateRestart => 'Mulai ulang';
 
   @override
+  String get desktopUpdateWaiting =>
+      'Pembaruan NeoPBX sudah berjalan di komputer ini. Pembaruan dipasang setelah NeoPBX ditutup di sana.';
+
+  @override
   String get desktopUpdateWaitsFax => 'Faks masih dikirim ke sistem telepon. Mulai ulang setelah sampai.';
 
   @override
