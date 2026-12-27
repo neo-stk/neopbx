@@ -17,6 +17,7 @@
 	import CallButton from './CallButton.svelte';
 	import CallFrom from './CallFrom.svelte';
 	import { canPaste, markHandled, offeredNumber, readNumber } from './clipboard.ts';
+	import ForwardRows from './ForwardRows.svelte';
 	import Glyph from './Glyph.svelte';
 	import Keypad from './Keypad.svelte';
 	import { dialMatches, type DialMatch } from './matches.ts';
@@ -191,6 +192,7 @@
 		<div class="assist">
 			<!-- Call from and Number shown take the room of a match: the pad keeps its height, so the Call button stays above the tab bars -->
 			<CallFrom to={target?.number ?? ''} />
+			<ForwardRows one />
 			{#if emergencyDown}
 				<p class="failed" role="alert">{t('softphone.error.emergency_unavailable')}</p>
 			{/if}

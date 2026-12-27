@@ -10,6 +10,7 @@ import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
 import '../calls/call_service.dart';
 import '../calls/phone_watch.dart';
+import '../dialpad/number_format.dart' show formatNumber;
 import '../shell/home_shell.dart' show phoneSystemReachabilityText;
 import 'status_repository.dart';
 
@@ -143,6 +144,79 @@ class PhoneProblemRow extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The call forwards that are on, each with where the calls go and the button that switches it off.
+/// Nothing while there is none.
+class ForwardRows extends ConsumerStatefulWidget {
+  const ForwardRows({super.key});
+
+  @override
+  ConsumerState<ForwardRows> createState() => _ForwardRowsState();
+}
+
+class _ForwardRowsState extends ConsumerState<ForwardRows> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _turnOff(String forwardCase) async {
+    final l10n = context.l10n;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String? error;
+    try {
+      await ref.read(myStatusProvider.notifier).turnOffForward(forwardCase);
+    } on ApiException catch (e) {
+      error = e.message.trim().isNotEmpty ? e.message.trim() : l10n.errorTryAgain;
+    } on Object {
+      error = l10n.errorTryAgain;
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final forwards = ref.watch(myStatusProvider.select((s) => s.value?.forwards)) ?? const [];
+    if (forwards.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      key: const ValueKey('call-forwards'),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: NeoSpace.s4, vertical: NeoSpace.s1),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final f in forwards)
+            Row(
+              children: [
+                Expanded(
+                  child: NoticeBox(text: forwardText(l10n, f), icon: NeoIcons.transfer),
+                ),
+                const SizedBox(width: NeoSpace.s2),
+                NeoButton(label: l10n.forwardTurnOff, onPressed: _busy ? null : () => _turnOff(f.forwardCase)),
+              ],
+            ),
+          if (_error != null) NoticeBox(text: _error!, icon: NeoIcons.problem),
+        ],
+      ),
+    );
+  }
+}
+
+/// Which calls go where, in one sentence.
+String forwardText(AppLocalizations l10n, ActiveForward f) {
+  final number = formatNumber(f.number);
+  return switch (f.forwardCase) {
+    'no_answer' => l10n.forwardActiveNoAnswer(number),
+    'busy' => l10n.forwardActiveBusy(number),
+    _ => l10n.forwardActiveAll(number),
+  };
 }
 
 /// Why no phone is registered, in one sentence.

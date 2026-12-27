@@ -24,6 +24,11 @@ class _LocalStatusServer {
 
   /// Answers forwarding as 1.0.0 does, which knows no office hours there.
   bool olderForwarding = false;
+  Map<String, Object?> forwards = {
+    'all': {'enabled': false, 'number': '', 'kind': ''},
+    'no_answer': {'enabled': false, 'number': '', 'kind': ''},
+    'busy': {'enabled': false, 'number': '', 'kind': ''},
+  };
   int statusPutStatus = 200;
   String? statusPutErrorCode;
   String? statusPutErrorMessage;
@@ -113,6 +118,30 @@ class _LocalStatusServer {
             if (!olderForwarding)
               'office_hours': {'enabled': false, 'open': 'available', 'closed': 'dnd', 'break': 'away'},
             if (!olderForwarding) 'has_office_hours': false,
+            if (!olderForwarding) 'forwards': forwards,
+            'updated_at': '2026-12-01T08:00:00.000Z',
+          },
+        });
+        continue;
+      }
+      if (req.method == 'PUT' && req.uri.path == '/api/extensions/200/forwarding/calls/all') {
+        putBodies.add(jsonDecode(await utf8.decoder.bind(req).join()) as Map<String, Object?>);
+        forwards = {
+          ...forwards,
+          'all': {'enabled': false, 'number': '+4917139200001', 'kind': 'external_number'},
+        };
+        _reply(req, 200, {
+          'success': true,
+          'data': {
+            'extension_id': '200',
+            'mobile_number': '',
+            'mobile_confirm': false,
+            'custom_1_name': '',
+            'custom_2_name': '',
+            'profiles': profiles,
+            'office_hours': {'enabled': false, 'open': 'available', 'closed': 'dnd', 'break': 'away'},
+            'has_office_hours': false,
+            'forwards': forwards,
             'updated_at': '2026-12-01T08:00:00.000Z',
           },
         });
@@ -201,6 +230,37 @@ void main() {
     expect(snapshot.choices.map((c) => c.id), ['available', 'away', 'dnd', 'custom_1', 'custom_2']);
     expect(snapshot.choiceOf('custom_1')!.kind, PresenceKind.doNotDisturb);
     expect(snapshot.choiceOf('custom_2')!.kind, PresenceKind.away);
+  });
+
+  test('a forward set by dial code shows on the live message and is switched off', () async {
+    final server = await _LocalStatusServer.start();
+    addTearDown(server.close);
+    final conn = server.connection();
+    addTearDown(conn.close);
+    final repo = ServerStatusRepository(getConnection: () async => conn);
+    addTearDown(repo.dispose);
+    expect((await repo.load()).forwards, isEmpty);
+    final updates = StreamIterator(repo.watch());
+    addTearDown(updates.cancel);
+    for (var i = 0; i < 40 && server.sockets.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+    server.forwards = {
+      ...server.forwards,
+      'all': {'enabled': true, 'number': '+4917139200001', 'kind': 'external_number'},
+    };
+    server.sendLive({
+      'type': 'extension.forwarding',
+      'at': '2026-12-01T08:00:00.000Z',
+      'forwarding': {'extension_id': '200'},
+    });
+    while (await updates.moveNext().timeout(const Duration(seconds: 5))) {
+      if (updates.current.forwards.isNotEmpty) break;
+    }
+    expect(updates.current.forwards, [(forwardCase: 'all', number: '+4917139200001')]);
+
+    expect((await repo.turnOffForward('all')).forwards, isEmpty);
+    expect(server.putBodies.single, {'enabled': false});
   });
 
   test('sets timed status with duration_seconds, explicit until, and clears status', () async {

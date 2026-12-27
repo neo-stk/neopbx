@@ -48,6 +48,18 @@ func init() {
 			Body: map[string]any{"mobile_number": "", "mobile_confirm": false},
 		},
 		contract.Case{
+			Name: "own-call-forward", Method: "PUT", Path: "/api/extensions/{own}/forwarding/calls/no_answer",
+			Body: map[string]any{"enabled": true, "number": "200"},
+		},
+		contract.Case{
+			Name: "own-call-forward-emergency", Method: "PUT", Path: "/api/extensions/{own}/forwarding/calls/all",
+			Body: map[string]any{"enabled": true, "number": "112"}, Roles: contract.Roles("owner"),
+		},
+		contract.Case{
+			Name: "own-call-forward-off", Method: "PUT", Path: "/api/extensions/{own}/forwarding/calls/no_answer",
+			Body: map[string]any{"enabled": false},
+		},
+		contract.Case{
 			Name: "own-exception-create", Method: "POST", Path: "/api/extensions/{own}/forwarding/exceptions",
 			Body: map[string]any{"name": "Hidden numbers", "caller_pattern": "anonymous",
 				"hours":       map[string]any{"days": []int{1, 2, 3, 4, 5}, "from": "09:00", "to": "17:00"},

@@ -10612,6 +10612,40 @@
       ]
     },
     {
+      "name": "forwarding calls",
+      "summary": "Forward an extension's calls to a number in every status, or stop it.",
+      "route": "PUT /api/extensions/{id}/forwarding/calls/{case}",
+      "args": [
+        {
+          "name": "id",
+          "help": "the extension's id, from neopbx extensions list or neopbx statuses mine"
+        },
+        {
+          "name": "case",
+          "help": "all, no_answer or busy"
+        }
+      ],
+      "flags": [
+        {
+          "name": "enabled",
+          "in": "body",
+          "type": "bool",
+          "required": true,
+          "help": "true forwards the calls, false stops it"
+        },
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "an extension's or an outside number; without it the one used last"
+        }
+      ],
+      "examples": [
+        "neopbx forwarding calls 5 all --enabled true --number \"0171 39200001\"",
+        "neopbx forwarding calls 5 all --enabled false"
+      ]
+    },
+    {
       "name": "forwarding targets",
       "summary": "List the queues, ring groups, menus and other places an extension's rules may send calls to.",
       "route": "GET /api/extensions/{id}/forwarding/targets",

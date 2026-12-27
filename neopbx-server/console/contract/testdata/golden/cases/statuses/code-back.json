@@ -71,10 +71,10 @@
     "kind": "json",
     "json": {
      "data": {
-      "code": "*00*",
+      "code": "#21",
       "emergency_clash": false,
       "enabled": true,
-      "feature": "park",
+      "feature": "forward.all_off",
       "id": "<id>",
       "overlaps": "",
       "updated_at": "<time>"

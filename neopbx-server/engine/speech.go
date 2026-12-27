@@ -18,7 +18,9 @@ type Say struct {
 	// Asterisk media reference.
 	Numbers map[string]int64
 	Digits  map[string]string
-	Media   map[string]string
+	// Phones are phone numbers, said digit by digit.
+	Phones map[string]string
+	Media  map[string]string
 }
 
 // Speaker turns prompts into the media of one playback for a call. The
