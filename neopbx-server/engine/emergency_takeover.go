@@ -30,13 +30,15 @@ const recheckEvery = 3 * time.Second
 //     snapshot do not.
 //  2. Its line legs are every live channel marked as its callee on a line
 //     endpoint, named in the snapshot or not; one that cannot be read
-//     counts as alive. A channel whose mark cannot be read holds the next
-//     hop for the pair wait at most, and is never hung up by the engine.
+//     counts as alive. A channel whose mark cannot be read, or that has
+//     the mark and cannot be read itself, holds the next hop for the pair
+//     wait at most, and is never hung up by the engine.
 //  3. All are taken over. An answer on any of them connects the caller;
 //     the others are ended as answered elsewhere only after that. A leg
 //     that cannot be read is asked about again every recheckEvery.
 //  4. A live leg rings for its own start plus the ring time: the place's
 //     end for the hop it names, the channel's start for one it does not.
+//     One still unread by then is kept for the pair wait at most.
 //  5. The next hop goes out only when no line leg is alive: the first hop
 //     of the route built again for the place's extension, device and
 //     number whose line neither the place nor a live leg has reached, the
@@ -212,7 +214,7 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 			o.second = &next
 		}
 	}
-	o.choice, o.leg, o.others = choice, hop, others
+	o.choice, o.leg, o.others, o.learnedAt = choice, hop, others, e.now()
 	c.app = o
 	c.Logger().Info("took over an emergency call that rang at the start", "line", line, "second_server", second,
 		"lines_left", len(rest), "other_server", o.second != nil, "line_legs", len(o.lineLegs()),
@@ -311,9 +313,8 @@ func resumesAsDial(s adoptSnapshot) bool {
 }
 
 // unnamedLineLegs takes over the live line channels marked as the call's
-// callee that no snapshot named (rule 2): a channel that cannot be read is
-// kept as an unread leg, whose line the recheck fills in. doubtful are the
-// channels whose mark could not be read.
+// callee that no snapshot named (rule 2). doubtful are the channels that could
+// not be read, or whose mark could not: they join once they are read.
 func (e *Engine) unnamedLineLegs(c *Call, app asterisk.Application) (legs []*Leg, doubtful []asterisk.ChannelID) {
 	for _, id := range app.Channels {
 		if !e.unknownChannel(id) {
@@ -332,30 +333,36 @@ func (e *Engine) unnamedLineLegs(c *Call, app asterisk.Application) (legs []*Leg
 		ctx, cancel := e.command()
 		ch, err := e.port.Channel(ctx, id)
 		cancel()
-		var l *Leg
-		switch {
-		case errors.Is(err, asterisk.ErrNotFound):
+		if err != nil {
+			if !errors.Is(err, asterisk.ErrNotFound) {
+				doubtful = append(doubtful, id)
+			}
 			continue
-		case err != nil:
-			l = legOfSnapshot(adoptLeg{Channel: string(id), Role: RoleCallee, Index: len(c.legs), State: LegRinging,
-				Emergency: true, OnTrunk: true})
-			l.unread = true
-		default:
-			trunk := trunkOfEndpoint(ch.Endpoint())
-			if trunk == "" {
-				continue
-			}
-			var why string
-			l, why = e.adoptLegOf(adoptLeg{Channel: string(id), Role: RoleCallee, Index: len(c.legs), Trunk: trunk,
-				State: LegRinging, Started: ch.CreatedAt, Emergency: true, OnTrunk: true}, adoptRinging)
-			if why != "" {
-				continue
-			}
+		}
+		trunk := trunkOfEndpoint(ch.Endpoint())
+		if trunk == "" {
+			continue
+		}
+		l, why := e.lineLegOf(c, id, ch, trunk)
+		if why != "" {
+			continue
 		}
 		e.attachLeg(c, l)
 		legs = append(legs, l)
 	}
 	return legs, doubtful
+}
+
+// lineLegOf is adoptLegOf for a live line channel no snapshot names, which
+// Asterisk just told as ch. When it cannot tell a second time, an answer it
+// told the first time still counts: no event for it is to come.
+func (e *Engine) lineLegOf(c *Call, id asterisk.ChannelID, ch asterisk.Channel, trunk string) (*Leg, string) {
+	l, why := e.adoptLegOf(adoptLeg{Channel: string(id), Role: RoleCallee, Index: len(c.legs), Trunk: trunk,
+		State: LegRinging, Started: ch.CreatedAt, Emergency: true, OnTrunk: true}, adoptRinging)
+	if why == "" && l.unread && ch.State == asterisk.StateUp {
+		l.State, l.AnsweredAt, l.unread = LegUp, e.now(), false
+	}
+	return l, why
 }
 
 // newestLeg is the leg dialled last: the highest sequence in the call's
@@ -395,9 +402,16 @@ func trunkOfEndpoint(ep string) string {
 // legOnSecond reports whether a line leg rings at its line's second
 // server.
 func (e *Engine) legOnSecond(l *Leg) bool {
+	return endpointOnSecond(TrunkEndpointPrefix + e.legEndpoint(l))
+}
+
+// endpointOnSecond reports whether a line's endpoint is that of its second
+// server.
+func endpointOnSecond(ep string) bool {
 	// The suffix after the line's id: line 2's own endpoint, trk-2, is
 	// no second server
-	return strings.HasSuffix(strings.TrimSuffix(e.legEndpoint(l), LocationSuffix), SecondServerSuffix)
+	line := trunkOfEndpoint(ep)
+	return line != "" && strings.Contains(ep, TrunkEndpointPrefix+line+SecondServerSuffix)
 }
 
 // legWithLocation reports whether a line leg carries the caller's location.
@@ -475,7 +489,7 @@ func (e *Engine) emergencyChoicesAgain(c *Call, place *adoptDial, number string)
 }
 
 // recheck asks Asterisk again about the line legs a takeover could not
-// read and the channels whose mark it could not read (rules 2 and 3): a
+// read and the channels it is in doubt about (rules 2 and 3): a
 // leg found gone goes as a hop that failed, one found up connects, one
 // still unread is asked again; a channel found to be the call's line leg
 // joins it. Once no line leg is alive the next hop goes out, after the
@@ -506,11 +520,6 @@ func (o *OutboundDial) recheck(c *Call) {
 			again = true
 		default:
 			l.unread = false
-			if l.Trunk == "" {
-				l.Trunk = trunkOfEndpoint(ch.Endpoint())
-				o.lineLearned(l.Trunk)
-				c.syncLeg(l)
-			}
 			if ch.State == asterisk.StateUp && l.State != LegUp {
 				l.State, l.AnsweredAt = LegUp, c.e.now()
 				c.syncLeg(l)
@@ -531,7 +540,9 @@ func (o *OutboundDial) recheck(c *Call) {
 		case ok && call == "":
 			still = append(still, id)
 		case ok && call == c.ID && role == RoleCallee:
-			c.e.lateLineLeg(c, id)
+			if _, told := c.e.lateLineLeg(c, id); !told {
+				still = append(still, id)
+			}
 		}
 	}
 	o.doubtful = still
@@ -554,40 +565,55 @@ func (o *OutboundDial) recheck(c *Call) {
 // lateLineLeg takes a live line channel of an emergency call the engine
 // has over after the takeover (its mark could be read only now): it joins
 // the call's dial, where its answer connects, or, once the caller talks
-// to another leg, it is released as answered elsewhere. It reports false
-// for a channel that is no line leg of the call.
-func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) bool {
+// to another leg, it is released as answered elsewhere. took is false for a
+// channel that is no line leg of the call. told is false when Asterisk could
+// not tell about the channel: it may be one, so it is asked about again and
+// neither ended nor dialled past within the hold.
+func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) (took, told bool) {
 	if c.ended || !c.rec.Emergency {
-		return false
+		return false, true
 	}
 	ctx, cancel := e.command()
 	ch, err := e.port.Channel(ctx, id)
 	cancel()
 	if err != nil {
-		return false
+		return false, errors.Is(err, asterisk.ErrNotFound)
 	}
 	trunk := trunkOfEndpoint(ch.Endpoint())
 	if trunk == "" {
-		return false
+		return false, true
 	}
-	l, why := e.adoptLegOf(adoptLeg{Channel: string(id), Role: RoleCallee, Index: len(c.legs), Trunk: trunk,
-		State: LegRinging, Started: ch.CreatedAt, Emergency: true, OnTrunk: true}, adoptRinging)
+	l, why := e.lineLegOf(c, id, ch, trunk)
 	if why != "" {
-		return false
+		return false, true
 	}
 	e.attachLeg(c, l)
 	if o, ok := c.app.(*OutboundDial); ok && o.emergency && o.winner == nil {
 		c.Logger().Info("a line leg of an emergency call turned up after the start; it joins the dial", "line", trunk)
 		o.others = append(o.others, l)
 		o.lineLearned(trunk)
+		if strings.HasSuffix(ch.Endpoint(), LocationSuffix) {
+			// The line has had the call with the location: when the dial comes
+			// to it in the route, it goes out without it
+			for i := range o.d.Trunks[o.next:] {
+				if t := &o.d.Trunks[o.next+i]; t.TrunkID == trunk {
+					t.noLocation = true
+				}
+			}
+		}
+		o.ringsFor(c, l, endpointOnSecond(ch.Endpoint()))
+		if l.unread {
+			// Its second read failed: it may be up by now
+			c.After(recheckTimer, recheckEvery)
+		}
 		if l.State == LegUp {
 			o.answer(c, l)
 		}
-		return true
+		return true, true
 	}
 	c.Logger().Info("a line leg of an emergency call turned up after the caller was connected; released", "line", trunk)
 	c.Hangup(l, asterisk.CauseAnsweredElsewhere, LegAnsweredElsewhere)
-	return true
+	return true, true
 }
 
 // attachLeg makes a leg the takeover found the call's. No snapshot names
@@ -596,8 +622,70 @@ func (e *Engine) attachLeg(c *Call, l *Leg) {
 	c.addLeg(l)
 }
 
+// ringsFor gives a line leg the dial learned of only after the takeover the
+// ring time of rule 4, counted from its own start; beside another live leg
+// the later end counts. With a hop to go on a line that does not ring, that is
+// the emergency ring time. Otherwise the leg rings as long as the last hop
+// does, and then the dial goes back to the hops it keeps (P42), as when
+// Asterisk ends the leg. second says that it rings at its line's second server.
+func (o *OutboundDial) ringsFor(c *Call, l *Leg, second bool) {
+	o.learnedAt = c.e.now()
+	if l.StartedAt.IsZero() {
+		l.StartedAt = o.learnedAt
+	}
+	legs := o.lineLegs()
+	untried := slices.ContainsFunc(o.d.Trunks[o.next:], func(ch TrunkChoice) bool {
+		return ch.Skipped == "" && !slices.ContainsFunc(legs, func(l *Leg) bool { return l.Trunk == ch.TrunkID })
+	})
+	if o.leg == nil || o.leg == l {
+		o.hopLearned(c, l, second, untried)
+	}
+	ring := c.e.cfg.OutboundRingTimeout
+	if untried || o.second != nil || len(o.again) > 0 || o.pass == 0 && len(o.left) > 0 {
+		if r := o.lineRing(c); r > 0 {
+			ring = r
+		}
+	}
+	end := l.StartedAt.Add(ring)
+	if len(legs) > 1 && !end.After(o.ends) {
+		return
+	}
+	o.ends, o.limited = end, o.hasNextHop()
+	c.After("outbound", max(0, end.Sub(c.e.now())))
+}
+
+// hopLearned makes a leg read late the ringing hop in place of the
+// snapshot's, which is over: the former engine went on from it to this one.
+// The other server of the leg's line is next, as at the takeover; that of the
+// snapshot's line was tried before the leg, and waits behind an untried line.
+func (o *OutboundDial) hopLearned(c *Call, l *Leg, second, untried bool) {
+	if l.Trunk == o.choice.TrunkID {
+		if second != o.choice.Second {
+			o.choice.Second, o.second = second, nil
+		}
+		return
+	}
+	i := slices.IndexFunc(o.d.Trunks[o.next:], func(ch TrunkChoice) bool { return ch.TrunkID == l.Trunk })
+	if i < 0 {
+		return
+	}
+	// The route still has the leg's line: the dial goes back to it there, and
+	// not to the line of the snapshot, which failed
+	was, other := o.second, o.d.Trunks[o.next+i]
+	o.choice = TrunkChoice{Second: second}
+	if c.e.hasSecond(l.Trunk) {
+		other.Second = !second
+		o.second = &other
+	} else if untried {
+		o.second = nil
+	}
+	if was != nil && was != o.second {
+		o.left = append(o.left, *was)
+	}
+}
+
 // lineLearned counts a line the dial learned only after the takeover (a
-// leg read late, a channel whose mark was read late) as reached (rule 5):
+// channel read late, or whose mark was) as reached (rule 5):
 // its hops still to try move behind the lines nobody tried yet, a last
 // resort, never dropped (P42).
 func (o *OutboundDial) lineLearned(trunk string) {

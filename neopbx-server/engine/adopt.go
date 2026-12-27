@@ -1056,19 +1056,25 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 		}
 		// A channel that may be a line leg of an emergency call the engine
 		// has is never ended here (#2358): one whose mark cannot be read
-		// is asked about again, and a line leg of such a call joins it
-		switch call, role, ok := e.emergencyMarkOf(id); {
+		// is asked about again, as is one of such a call that cannot be read
+		// itself, and a line leg of such a call joins it
+		call, role, ok := e.emergencyMarkOf(id)
+		took, told := false, true
+		if ok && role == RoleCallee && e.calls[call] != nil {
+			took, told = e.lateLineLeg(e.calls[call], id)
+		}
+		switch {
 		case !ok && doubted:
 			ordinary = true
 			continue
-		case ok && call == "":
+		case ok && call == "", !told:
 			again := id
-			if doubted {
+			if doubted && call == "" {
 				e.unmarked[id] = true
 			}
 			e.after(recheckEvery, func() { e.endUnpaired([]asterisk.ChannelID{again}, nil) })
 			continue
-		case ok && role == RoleCallee && e.calls[call] != nil && e.lateLineLeg(e.calls[call], id):
+		case took:
 			continue
 		case ok && e.talksUnpaired(call, id):
 			talks[asterisk.BridgeID(call)] = append(talks[asterisk.BridgeID(call)], id)
@@ -1201,6 +1207,11 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	legs := make([]*Leg, 0, len(s.Legs))
 	var waited []adoptLeg
 	for i, sl := range s.Legs {
+		if i > 0 && sl.OnTrunk && sl.Trunk == "" && s.State == adoptRinging && s.Head.Emergency && resumesAsDial(s) {
+			// A line leg an older server could not read either: the dial's
+			// takeover finds it by its mark, with its line and start
+			continue
+		}
 		if sl.Waits && i > 0 && s.State == adoptRinging && s.Dest != nil && !s.Head.Emergency {
 			waited = append(waited, sl)
 			continue
