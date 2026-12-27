@@ -49,8 +49,8 @@ private final class RecordingSiriDonationSink: SiriDonationSink {
         donatedNames = names.map(\.spokenPhrase)
     }
 
-    func donateCallInteraction(for favourite: CarFavouriteItem) {
-        donatedInteractions.append(favourite.id)
+    func replaceCallInteractions(with favourites: [CarFavouriteItem]) {
+        donatedInteractions = favourites.map(\.id)
     }
 }
 #endif
@@ -373,6 +373,12 @@ struct RunnerTests {
 
         #expect(sink.donatedNames == ["Lea Brandt", "Jonas Weber", "Jonas Klein"])
         #expect(sink.donatedInteractions == ["fav-lea", "fav-jonas-1", "fav-jonas-2"])
+        #expect(SystemSiriDonationSink.callInteraction(for: contacts[0]).groupIdentifier?.isEmpty == false)
+
+        // After a sign-out the list is empty: no name and no call stays
+        handler.donateContacts([])
+        #expect(sink.donatedNames.isEmpty)
+        #expect(sink.donatedInteractions.isEmpty)
 
         let spokenLea = INPerson(
             personHandle: INPersonHandle(value: "", type: .unknown),

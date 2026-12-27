@@ -98,6 +98,10 @@ type Grants struct {
 	// disabled is set for a disabled account: it holds no permission, but
 	// its roles and ranks stay for CanManage and RankIn.
 	disabled bool
+	// admin and leftOut are set while an admin is signed in as the account
+	// (Both): the admin's own grants, and LeftOut.
+	admin   *Grants
+	leftOut []string
 }
 
 // allowed applies what caps every permission: the account's status, the
@@ -239,7 +243,7 @@ func (g *Grants) Directory(published []int64, multiCompany bool) Scope {
 	for _, id := range s.IDs {
 		seen[id] = true
 	}
-	for d := range g.departments {
+	for d := range g.roles {
 		seen[d] = true
 	}
 	if !multiCompany {

@@ -9,7 +9,6 @@ import 'package:telecom/telecom.dart' as tc;
 
 import '../../app/providers.dart';
 import '../../core/api/app_session.dart';
-import '../../core/api/generated/neopbx_api.g.dart' as api;
 import '../../core/phone_systems/phone_system.dart';
 import '../../core/platform/app_permissions.dart';
 import '../../core/platform/desktop_platform.dart';
@@ -20,6 +19,7 @@ import '../desktop/system_do_not_disturb.dart';
 import '../recent/recent_providers.dart';
 import '../settings/settings_providers.dart';
 import '../team/pictures.dart';
+import 'call_reply.dart';
 import 'call_service.dart';
 import 'call_state.dart';
 import 'call_tones.dart';
@@ -191,6 +191,7 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
     emergencyToPhoneDialer: !isDesktopPlatform,
     preferences: ref.watch(preferencesProvider),
     ringsItself: isDesktopPlatform,
+    onEmergencyCall: () => ref.read(lastEmergencyCallProvider.notifier).up(),
     mayRing: isDesktopPlatform ? () async => !await SystemDoNotDisturb().active() : null,
     callerPicture: (systemId, number) => callerPicture(ref, systemId, number),
     screenShown: _screenShownAtStart(),
@@ -277,26 +278,25 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
   return service;
 });
 
+// The replies to callers that were not sent, for [callNoticesProvider].
+final _replyNotices = Provider<StreamController<CallNotice>>((ref) {
+  final notices = StreamController<CallNotice>.broadcast();
+  ref.onDispose(() => unawaited(notices.close()));
+  return notices;
+});
+
 Future<bool> _sendReplyToCaller(Ref ref, String systemId, CallParty party, String text) async {
+  var sent = false;
   try {
     final conn = await ref.read(connectionProvider(systemId).future);
-    if (conn == null) return false;
-    final query = party.number.isNotEmpty ? party.number : party.name;
-    if (query.isEmpty) return false;
-    // Try finding an existing direct conversation matching the caller.
-    final page = await conn.api.listChatConversations(search: query, limit: 5);
-    final match = page.items.where((c) => c.kind == 'direct' && c.state != 'closed').firstOrNull;
-    if (match != null) {
-      await conn.api.sendChatMessage(
-        id: match.id,
-        body: api.SendChatMessageBody(body: text),
-      );
-      return true;
-    }
-    return false;
+    if (conn != null) sent = await sendReplyToCaller(conn.api, party, text);
   } on Object {
-    return false;
+    // Not sent, which the person is told below
   }
+  if (!sent && ref.mounted) {
+    ref.read(_replyNotices).add(CallNotice(kind: CallNoticeKind.replyNotSent, targetName: party.name));
+  }
+  return sent;
 }
 
 // Whether the app is on the screen. A push that starts the app runs the
@@ -330,6 +330,49 @@ final callDiagnosticsLinesProvider = Provider<Future<List<String>> Function()>(
   (ref) =>
       () => ref.read(mobileCallServiceProvider).callDiagnosticsLines(),
 );
+
+/// When an emergency call was last up on this computer or phone, kept over a
+/// restart: the emergency service may call back.
+final lastEmergencyCallProvider = NotifierProvider<LastEmergencyCall, DateTime?>(LastEmergencyCall.new);
+
+/// How long since the app started, by a clock nobody can set. Tests move it.
+final steadyClockProvider = Provider<Duration Function()>((ref) {
+  final watch = Stopwatch()..start();
+  return () => watch.elapsed;
+});
+
+class LastEmergencyCall extends Notifier<DateTime?> {
+  static const _key = 'calls.last_emergency_call';
+  Duration? _here;
+  Duration? _written;
+
+  /// Whether one was up within [window]: by the steady clock for one of this
+  /// run of the app, by the computer's for one before it.
+  bool within(Duration window) {
+    if (_here case final at?) return ref.read(steadyClockProvider)() - at < window;
+    final kept = state;
+    return kept != null && DateTime.now().difference(kept).abs() < window;
+  }
+
+  @override
+  DateTime? build() {
+    unawaited(() async {
+      final kept = DateTime.tryParse(await ref.read(preferencesProvider).getString(_key) ?? '');
+      if (ref.mounted && state == null) state = kept;
+    }());
+    return null;
+  }
+
+  void up() {
+    final steady = ref.read(steadyClockProvider)();
+    // Told with every step of the call: written down every few seconds
+    _here = steady;
+    if (_written case final at? when steady - at < const Duration(seconds: 10)) return;
+    _written = steady;
+    final now = state = DateTime.now();
+    unawaited(ref.read(preferencesProvider).setString(_key, now.toUtc().toIso8601String()));
+  }
+}
 
 /// The call engine's state source. Tests may override with a fake [CallStateSource].
 final callStateSourceProvider = Provider<CallStateSource>((ref) => ref.watch(mobileCallServiceProvider));
@@ -382,5 +425,13 @@ class PhoneProblems extends Notifier<Map<String, PhoneProblem>> {
 final callNoticesProvider = StreamProvider<CallNotice>((ref) {
   final source = ref.watch(callStateSourceProvider);
   if (source is! MobileCallService) return const Stream<CallNotice>.empty();
-  return source.notices;
+  final notices = StreamController<CallNotice>();
+  final from = [source.notices.listen(notices.add), ref.watch(_replyNotices).stream.listen(notices.add)];
+  ref.onDispose(() {
+    for (final s in from) {
+      unawaited(s.cancel());
+    }
+    unawaited(notices.close());
+  });
+  return notices.stream;
 });

@@ -2171,12 +2171,18 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'ติดตั้งอัปเดตเมื่อไม่ได้ใช้ NeoPBX';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX ค้นหาการอัปเดตไม่ได้ จะลองค้นหาอีกครั้งภายหลัง';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'ติดตั้งเวอร์ชัน $version ไม่ได้ NeoPBX ยังทำงานต่อเหมือนเดิม';
   }
+
+  @override
+  String get desktopUpdateFailedShort => 'อัปเดตไม่สำเร็จ';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2190,6 +2196,17 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'มีคนอื่นเปิด NeoPBX อยู่บนคอมพิวเตอร์เครื่องนี้ ติดตั้งอัปเดตหลังจากที่เขาปิดแล้ว';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'เวอร์ชัน $version พร้อมแล้ว NeoPBX จะเริ่มใหม่เพื่อใช้เวอร์ชันนี้';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'เริ่มใหม่ตอนนี้';
+
+  @override
+  String get desktopUpdateWaitsFax => 'แฟกซ์ยังส่งไปที่ระบบโทรศัพท์ไม่เสร็จ เริ่มใหม่เมื่อส่งถึงแล้ว';
 
   @override
   String get desktopVoicemailMicDenied =>

@@ -349,7 +349,7 @@
 
 	function eventDetail(e: SecurityEvent): string {
 		const parts: string[] = [];
-		if (e.kind === 'blocked' || e.kind === 'spared') {
+		if (e.kind === 'blocked' || e.kind === 'spared' || e.kind === 'unproven') {
 			const source = SOURCE_KEY[e.detail as keyof typeof SOURCE_KEY];
 			if (source) parts.push(t(source));
 			parts.push(tn('security.event_attempts_one', 'security.event_attempts_other', e.attempts));
@@ -424,6 +424,9 @@
 					{t('security.your_address', { address: status.your_address })}
 					{#if status.your_address_known}{t('security.your_address_known')}{/if}
 				</p>
+			{/if}
+			{#if addrRows.some((e) => e.action === 'block')}
+				<p class="note">{t('security.blocked_phone_hint')}</p>
 			{/if}
 			<div class="toolbar">
 				<SegmentedFilter

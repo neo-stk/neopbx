@@ -2187,12 +2187,18 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Установлювати оновлення, коли NeoPBX не використовується';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX не зміг пошукати оновлення. Він спробує пізніше.';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'Не вдалося встановити версію $version. NeoPBX і далі працює як раніше.';
   }
+
+  @override
+  String get desktopUpdateFailedShort => 'Не вдалося оновити';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2206,6 +2212,17 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Хтось інший відкрив NeoPBX на цьому комп\'ютері. Встановіть оновлення, коли він його закриє.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'Версія $version готова. NeoPBX перезапуститься для неї.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Перезапустити';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Факс ще передається до телефонної системи. Перезапусти, коли він буде там.';
 
   @override
   String get desktopVoicemailMicDenied =>

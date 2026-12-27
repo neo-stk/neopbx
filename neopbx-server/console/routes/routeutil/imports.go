@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/csvfile"
+	"github.com/neodeskapp/neopbx/neopbx-server/exportfile"
 )
 
 // The one shape of a CSV import (extensions, numbers, accounts): the form
@@ -44,13 +45,27 @@ type ImportAnswer[T any] struct {
 	LeftOut []ImportCell `json:"left_out"`
 	// IgnoredColumns are the file's columns nothing reads.
 	IgnoredColumns []string `json:"ignored_columns"`
+	// Warnings are what would refuse the import as a whole, in a check.
+	Warnings []ImportWarning `json:"warnings"`
+	// RefusedFile is a CSV with the file's header and its refused rows as
+	// they came, and why each was refused in a last column, to correct and
+	// import; "" when none was.
+	RefusedFile string `json:"refused_file"`
+}
+
+// ImportWarning is a reason the import itself would be refused.
+type ImportWarning struct {
+	Code  string `json:"code"`
+	Error string `json:"error"`
 }
 
 // ImportFile is an uploaded file with the request's choices.
 type ImportFile struct {
 	*csvfile.File
 	Check, GoodRows bool
-	ignored         []string
+	// Warnings go into the answer of a check.
+	Warnings []ImportWarning
+	ignored  []string
 }
 
 // ReadImport reads the file of an import. required names the fields whose
@@ -138,7 +153,7 @@ func Cell(field, code string, vars kit.Vars) *Refusal {
 func Import[T any](w http.ResponseWriter, r *http.Request, db *store.DB, in *ImportFile, before func(),
 	make func(ctx context.Context, tx *store.Tx, row csvfile.Row, leaveOut LeaveOut) (T, error), done func(view *T, line int, ok bool)) (*ImportAnswer[T], bool) {
 	ctx := r.Context()
-	out := &ImportAnswer[T]{Read: len(in.Rows), IgnoredColumns: in.ignored}
+	out := &ImportAnswer[T]{Read: len(in.Rows), IgnoredColumns: in.ignored, Warnings: append([]ImportWarning{}, in.Warnings...)}
 	good := map[int]bool{}
 	run := func(tx *store.Tx, only map[int]bool) error {
 		out.Valid = 0
@@ -179,6 +194,7 @@ func Import[T any](w http.ResponseWriter, r *http.Request, db *store.DB, in *Imp
 	}
 	err := db.InTx(ctx, func(tx *store.Tx) error { return run(tx, nil) })
 	if errors.Is(err, errCheckOnly) {
+		out.RefusedFile = refusedFile(in.File, out.Refused)
 		switch {
 		case in.Check:
 			kit.OK(w, r, out)
@@ -200,4 +216,39 @@ func Import[T any](w http.ResponseWriter, r *http.Request, db *store.DB, in *Imp
 	}
 	out.Created = out.Valid
 	return out, true
+}
+
+// refusedFile writes the refused rows of a file as a CSV with their
+// reasons.
+func refusedFile(f *csvfile.File, refused []ImportCell) string {
+	if len(refused) == 0 {
+		return ""
+	}
+	why := map[int]string{}
+	for _, c := range refused {
+		why[c.Row] = c.Column + ": " + c.Error
+	}
+	rows := [][]string{}
+	for _, row := range f.Rows {
+		reason, ok := why[row.Line]
+		if !ok {
+			continue
+		}
+		cells := make([]string, len(f.Header)+1)
+		copy(cells, row.Cells[:min(len(row.Cells), len(f.Header))])
+		cells[len(f.Header)] = reason
+		for i := range cells {
+			cells[i] = exportfile.Text(cells[i])
+		}
+		rows = append(rows, cells)
+	}
+	header := make([]string, 0, len(f.Header)+1)
+	for _, h := range append(append(header, f.Header...), "error") {
+		header = append(header, exportfile.Text(h))
+	}
+	data, err := exportfile.CSV(header, rows)
+	if err != nil {
+		return ""
+	}
+	return string(data)
 }

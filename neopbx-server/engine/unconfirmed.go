@@ -140,8 +140,13 @@ func (e *Engine) forgetAsked(name string, seq int) {
 // beside runs commands on Asterisk outside the loop, and done in it with the
 // answer.
 func (e *Engine) beside(fn func(ctx context.Context, p asterisk.Port) error, done func(err error)) {
+	e.besideFor(e.cfg.CommandTimeout, fn, done)
+}
+
+// besideFor is beside with a time limit of its own.
+func (e *Engine) besideFor(timeout time.Duration, fn func(ctx context.Context, p asterisk.Port) error, done func(err error)) {
 	e.stopsOut.Add(1)
-	port, parent, timeout := e.port, e.runCtx, e.cfg.CommandTimeout
+	port, parent := e.port, e.runCtx
 	go func() {
 		ctx, cancel := context.WithTimeout(parent, timeout)
 		err := fn(ctx, port)

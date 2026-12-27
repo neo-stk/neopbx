@@ -212,6 +212,9 @@ type Sources struct {
 	// Online says how many devices of an extension are online, and
 	// whether the person sees its presence; nil tells nothing about it.
 	Online func(extensionID int64, department int64) (online int, seen bool)
+	// Sees reports whether the person sees the presence of a department's
+	// extensions, and so their status in a path; nil tells it.
+	Sees func(department int64) bool
 	// Wakeable reports whether an extension has a sleeping phone app that
 	// push wakes on a call; nil means none.
 	Wakeable func(extensionID int64) bool
@@ -592,6 +595,10 @@ func (b *builder) extension(id int64, first *Step) (*Step, error) {
 		}
 	}
 	if !b.may("extension.view", x.DepartmentID) && !b.may("status.edit", x.DepartmentID) && !b.may("forwarding.edit", x.DepartmentID) && !b.may("extension.edit", x.DepartmentID) {
+		return nil, nil
+	}
+	// The next step follows the status the person has now
+	if b.s.Sees != nil && !b.s.Sees(x.DepartmentID) {
 		return nil, nil
 	}
 	st := forwarding.DefaultState(idText(x.ID))

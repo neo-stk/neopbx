@@ -652,7 +652,7 @@ class _MembersSheetState extends ConsumerState<_MembersSheet> {
     };
 
     return NeoSheet(
-      title: l10n.chatMembersTitle(conv?.title ?? ''),
+      title: l10n.chatMembersTitle(sanitizeChatSingleLine(conv?.title ?? '')),
       bottom: widget.bottom,
       actions: [
         if (conv != null && conv.kind == 'group' && conv.can.manage && !_adding)
@@ -815,7 +815,7 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
     final l10n = context.l10n;
     final c = context.neo;
     return NeoSheet(
-      title: l10n.chatTransferTitle(widget.conversation.title),
+      title: l10n.chatTransferTitle(sanitizeChatSingleLine(widget.conversation.title)),
       bottom: widget.bottom,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -864,7 +864,7 @@ Future<void> showCloseConversationSheet(BuildContext context, WidgetRef ref, Cha
     builder: (sheetContext, bottom) {
       final l10n = sheetContext.l10n;
       return NeoSheet(
-        title: l10n.chatCloseTitle(conversation.title),
+        title: l10n.chatCloseTitle(sanitizeChatSingleLine(conversation.title)),
         bottom: bottom,
         actions: [
           NeoButton(label: l10n.cancel, onPressed: () => Navigator.of(sheetContext).pop()),

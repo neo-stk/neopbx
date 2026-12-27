@@ -20,6 +20,10 @@ import (
 type Own struct {
 	AccountID int64
 	Held      []Held
+	// Recordings limits which recordings count as the person's own by their
+	// department, nil for all: an admin signed in as them hears only what the
+	// admin may hear.
+	Recordings *access.Scope
 }
 
 // Held is a time an extension was a person's: from Since (nil when they had
@@ -251,9 +255,14 @@ func RecordingJoinedSQL(extension string) string {
 
 // RecordingSQL is SQL for recordings r the person took part in.
 func (o Own) RecordingSQL() (string, []any) {
-	return o.SQL(func(h Held) (string, []any) { return h.during(RecordingJoinedSQL(idText(h.ExtensionID))) }, "r.department_id", func(id int64) (string, []any) {
+	mine, args := o.SQL(func(h Held) (string, []any) { return h.during(RecordingJoinedSQL(idText(h.ExtensionID))) }, "r.department_id", func(id int64) (string, []any) {
 		return "EXISTS (SELECT 1 FROM recording_parties op WHERE op.recording_id = r.id AND op.extension_id = ?)", []any{id}
 	})
+	if o.Recordings == nil {
+		return mine, args
+	}
+	where, a := o.Recordings.SQL("r.department_id")
+	return "(" + mine + " AND " + where + ")", append(args, a...)
 }
 
 // nameOwn sets on each call the person's extension that took part in it when

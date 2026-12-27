@@ -50,7 +50,8 @@ server's refusal in its error (502 `mail_test_failed`).
 Every mail goes into `mail_queue` in the transaction of the change it tells about, then the route
 wakes the worker. The worker (`mail.Service.Run`, a background job) sends due rows one by one over
 a connection of its own. A mail that fails is tried again after 1, 5, 15 and 60 minutes, then every
-3 hours, eight tries in all, then marked `failed`. The rows survive a restart.
+3 hours, eight tries in all, then marked `failed`. The rows survive a restart. `welcome` mails wait behind every
+other: they go one at a time, each after what else has come meanwhile, since an import queues up to a thousand.
 
 While a mail waits, its text and HTML parts are sealed with the server secret, because a password
 link is in them. Once the mail is sent or given up on, its body is emptied; subject, recipient,
@@ -83,6 +84,7 @@ part with the NeoPBX logo as an inline image, and a plain-text part that says th
 | `password_changed` | The own password changed, or set with a link while the account had one | `password_changed` |
 | `second_factor_added` | The authenticator app or a passkey was added | `second_factor_changed` |
 | `second_factor_removed` | The authenticator app or a passkey was removed, or an admin removed them all | `second_factor_changed` |
+| `second_factor_locked` | Too many wrong codes after the right password, so the codes are refused for an hour ([accounts.md](accounts.md#sign-in)); goes to the person, the owners and the system admins | none |
 | `token_created` | An API token was made | `token_created` |
 | `email_confirm` | The person typed a new address under Your account, or asked to confirm the one they have; goes to that address with the link that confirms it ([accounts.md](accounts.md#e-mail-addresses)) | none |
 | `email_changed` | A new address was confirmed; goes to the old address | none |

@@ -6,7 +6,7 @@ import '../../core/api/generated/neopbx_api.g.dart' as api;
 import '../../core/api/http_api_caller.dart';
 import '../../core/events/live_events.dart';
 import '../../core/phone_systems/connection.dart';
-import '../dialpad/number_format.dart';
+import '../chat/chat_repository.dart' show colleagueAccountId;
 import 'voicemail_models.dart';
 import 'wav_encoder.dart';
 
@@ -196,23 +196,14 @@ class ServerVoicemailRepository implements VoicemailRepository {
   @override
   Future<String?> openColleagueChat(VoicemailEntry message) async {
     if (!message.isColleague) return null;
-    final query = message.callerNumber.trim().isNotEmpty ? message.callerNumber.trim() : message.callerName.trim();
-    if (query.isEmpty) return null;
-    final page = await _api.listChatPeople(search: query, limit: 25, offset: 0);
-    api.ChatPersonResult? match;
-    if (message.callerNumber.trim().isNotEmpty) {
-      final targetDigits = dialDigits(message.callerNumber);
-      for (final person in page.items) {
-        if (person.extension.isNotEmpty && dialDigits(person.extension) == targetDigits) {
-          match = person;
-          break;
-        }
-      }
-    }
-    match ??= page.items.where((p) => p.name.toLowerCase() == message.callerName.trim().toLowerCase()).firstOrNull;
-    if (match == null) return null;
+    final extensionId = message.callerExtensionId!;
+    // A colleague who has another number by now is still found by name
+    final account =
+        await colleagueAccountId(_api, extensionId: extensionId, search: message.callerNumber.trim()) ??
+        await colleagueAccountId(_api, extensionId: extensionId, search: message.callerName.trim());
+    if (account == null) return null;
     final conv = await _api.createChatConversation(
-      body: api.CreateChatConversationBody(kind: 'direct', accountId: match.id),
+      body: api.CreateChatConversationBody(kind: 'direct', accountId: account),
     );
     return conv.id;
   }

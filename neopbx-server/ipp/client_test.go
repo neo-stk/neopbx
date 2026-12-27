@@ -79,7 +79,12 @@ func TestHostileAnswers(t *testing.T) {
 		answer func(w http.ResponseWriter, r *http.Request)
 		want   error
 	}{
-		"huge":     {func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(bytes.Repeat([]byte{2}, 5<<20)) }, ipp.ErrNotPrinter},
+		"huge": {func(w http.ResponseWriter, r *http.Request) {
+			// The request first: a connection closed with some of it unread is
+			// reset, now and then before the client read enough of the answer
+			_, _ = io.Copy(io.Discard, r.Body)
+			_, _ = w.Write(bytes.Repeat([]byte{2}, 5<<20))
+		}, ipp.ErrNotPrinter},
 		"web page": {func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>hello</html>")) }, ipp.ErrNotPrinter},
 		"redirect": {func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, other.URL, http.StatusFound)

@@ -440,7 +440,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	cancel()
 	svc.Start(ctx)
 	if sec != nil {
-		blocker := startSIPBlocker(ctx, cfg, sec, svc.ContactAddresses, svc.ACLHeld, svc.ACLHeldReason, registry)
+		blocker := startSIPBlocker(ctx, cfg, sec, svc.ContactAddresses, svc.LineAddresses, svc.ACLHeld, svc.ACLHeldReason, registry)
 		svc.SetFirewallCovers(blocker.Covers)
 	}
 	points.Attach(svc.Engine())

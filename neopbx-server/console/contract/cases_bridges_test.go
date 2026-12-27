@@ -48,11 +48,15 @@ func init() {
 		contract.Case{Name: "status", Path: "/api/bridges/{bridge}/status"},
 		contract.Case{
 			Name: "update", Method: "PATCH", Path: "/api/bridges/{bridge}",
-			Body: map[string]any{"outside_calls": true, "share_presence": true, "call_limit": 2, "enabled": false, "send_prepend": "0"},
+			Body: map[string]any{"share_presence": true, "call_limit": 2, "enabled": false, "send_prepend": "0"},
 		},
 		contract.Case{
 			Name: "update-srtp-without-tls", Method: "PATCH", Path: "/api/bridges/{bridge}", Roles: contract.Roles("owner"),
 			Body: map[string]any{"srtp": "required", "transport": "udp"},
+		},
+		contract.Case{
+			Name: "outside-calls-without-step-up", Method: "PATCH", Path: "/api/bridges/{bridge}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"outside_calls": true, "outside_daily_minutes": 60},
 		},
 		contract.Case{Name: "code-without-step-up", Method: "POST", Path: "/api/bridges/{bridge}/code"},
 		contract.Case{
@@ -61,6 +65,10 @@ func init() {
 			Roles:         admin,
 			Capture:       map[string]string{"bridge_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"bridge_token": "data.token"},
+		},
+		contract.Case{
+			Name: "outside-calls", Method: "PATCH", Path: "/api/bridges/{bridge}", Roles: admin, Headers: bearer, NoCookies: true,
+			Body: map[string]any{"outside_calls": true, "outside_daily_minutes": 60},
 		},
 		contract.Case{
 			Name: "code", Method: "POST", Path: "/api/bridges/{bridge}/code", Roles: admin, Headers: bearer, NoCookies: true,

@@ -90,7 +90,7 @@ of 3CX's user export and bulk import (V20), so a list from 3CX imports as it is
 | `FirstName`, `LastName` | The name, joined with a space; without both, the name of the matched account. |
 | `EmailAddress` | Links the extension to the account with that address, if there is one. |
 | `OutboundCallerID` | The outbound caller ID; spaces, dashes and brackets go, 00 becomes +. |
-| `DID` | One or more DIDs, joined with `:`, as 3CX writes them. Each is matched to a DID here by its number, or for 3CX's masks (`*4930...`) and numbers without the country code by the one DID whose number ends in its digits. A DID that does not match is named in the preview and left out; the row is still made. |
+| `DID` | One or more DIDs, joined with `:`, as 3CX writes them. Each is matched to a DID here by its number, or for 3CX's masks (`*4930...`) and numbers without the country code by the one DID whose number ends in its digits. A DID that does not match, or that leads somewhere already, is named in the preview and left out; the row is still made. |
 | `Department` | The department by name; a name that does not exist leaves the row out. Rows without the column take the department chosen in the sheet. |
 | `Disabled` | `1` makes the extension off. |
 | `OutboundCalls`, `EmergencyCallerID`, `RingSeconds`, `ShowNumber` | NeoPBX's own columns, as Export CSV writes them. `ShowNumber` is `department`, `always` or `never`. |
@@ -151,6 +151,9 @@ one shape:
   it, a code and a sentence. One refused row keeps the whole file out (422 `import_refused`), unless
   `good_rows=true` asks for the others.
 - `left_out` lists cells whose row goes in without them, `ignored_columns` the columns nothing reads.
+- `refused_file` holds the refused rows as a CSV, with the file's own header and cells and the reason in a last
+  column `error`, which an import does not read. The console saves it with **Save the rows left out**.
+- `warnings` says in a check what would refuse the import as a whole.
 - A cell is text whatever it starts with; nothing runs a formula. The exports put a single quote in
   front of a text that starts with `=`, `+`, `-` or `@`, and the import takes it off again.
 - A phone number may be written in E.164, with 00, with the national prefix, or as digits that start with

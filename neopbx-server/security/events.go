@@ -20,6 +20,9 @@ const (
 	// EventKindSpared: a known address reached a limit and was not
 	// blocked (Settings.TrustKnownAddresses).
 	EventKindSpared = "spared"
+	// EventKindUnproven: failed SIP requests over UDP reached a limit.
+	// Nothing proves the address they name, so it was not blocked.
+	EventKindUnproven = "unproven"
 	// EventKindExpired: an entry's time ran out.
 	EventKindExpired = "expired"
 	// EventKindFeedFetched and EventKindFeedFailed: a feed was fetched,
@@ -33,7 +36,7 @@ const (
 )
 
 // EventKinds lists the kinds in the order the console shows them.
-var EventKinds = []string{EventKindBlocked, EventKindSpared, EventKindLimited, EventKindExpired, EventKindFeedFetched, EventKindFeedFailed}
+var EventKinds = []string{EventKindBlocked, EventKindSpared, EventKindUnproven, EventKindLimited, EventKindExpired, EventKindFeedFetched, EventKindFeedFailed}
 
 // Event is one row of the security events.
 type Event struct {
