@@ -20,6 +20,7 @@
   before (#3207).
 - The `.deb` and `.rpm` of the desktop app name every library the app needs. On a bare system it did not start, or its
   window stayed black (#3207).
+- Android app: with a light page the phone's back and home buttons can be seen again. They were white on white.
 
 ---
 
