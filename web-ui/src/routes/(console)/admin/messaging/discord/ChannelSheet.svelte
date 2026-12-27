@@ -318,18 +318,22 @@
 		</Disclosure>
 
 		<Disclosure title={t('discord.section_discord')}>
-			<Checkbox
-				label={t('discord.show_name_label')}
-				hint={t('discord.show_name_hint')}
-				bind:checked={form.show_caller_name}
-			/>
-			<Checkbox
-				label={t('discord.message_label')}
-				hint={t('discord.message_hint')}
-				bind:checked={form.message}
-			/>
+			<div class="checks">
+				<Checkbox
+					label={t('discord.show_name_label')}
+					hint={t('discord.show_name_hint')}
+					bind:checked={form.show_caller_name}
+				/>
+				<Checkbox
+					label={t('discord.message_label')}
+					hint={t('discord.message_hint')}
+					bind:checked={form.message}
+				/>
+				{#if form.message}
+					<Checkbox label={t('discord.show_number_label')} bind:checked={form.show_number} />
+				{/if}
+			</div>
 			{#if form.message}
-				<Checkbox label={t('discord.show_number_label')} bind:checked={form.show_number} />
 				<Field label={t('discord.ping_role')}>
 					{#snippet children(f)}<Select
 							{...f}
@@ -377,8 +381,13 @@
 		color: var(--text-muted);
 		max-width: 60ch;
 	}
+	.checks {
+		display: grid;
+		gap: var(--space-3);
+		margin-block-end: var(--space-4);
+	}
 	h4 {
-		margin: var(--space-2) 0 0;
+		margin: var(--space-5) 0 var(--space-3);
 		font-size: var(--text-md);
 	}
 	.departments {

@@ -307,7 +307,7 @@ func (s *Service) render(m *callMessage, d engine.DiscordCall, talked bool) disc
 		}
 	}
 	lines := []string{s.text(key, vars)}
-	if m.ch.PingRole != "" {
+	if m.ch.PingRole != "" && d.State != engine.DiscordOver {
 		lines[0] = "<@&" + m.ch.PingRole + "> " + lines[0]
 	}
 	if d.AcceptedBy != "" {
