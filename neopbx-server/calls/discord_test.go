@@ -10,9 +10,11 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
@@ -405,6 +407,117 @@ func TestACallerAloneInADiscordChannelGoesOnToAPerson(t *testing.T) {
 	if recorded.RecordingID == "" || recorded.StartedAt.Before(talk.StartedAt) {
 		t.Errorf("the recording %+v, the talk %+v; segments %+v", recorded, talk, rec.Segments)
 	}
+	w.pbx.AssertIdle(ctx)
+}
+
+// ringStep is a call flow's step that lets a call ring in the channel first.
+type ringStep struct {
+	channel string
+	next    engine.Ref
+}
+
+func (ringStep) Name() string { return "ring_step" }
+func (s ringStep) Enter(c *engine.Call) {
+	app, err := c.DiscordFlow(s.channel, engine.DiscordStep{Ways: []engine.DiscordEnd{engine.DiscordSentOn},
+		Change: func(ch *engine.DiscordChannel) {
+			ch.Ring, ch.Message, ch.Hears.Waiting = time.Minute, true, engine.DiscordRinging
+		},
+		Next: func(c *engine.Call, _ engine.DiscordEnd, _ string) { c.SendTo(s.next) }})
+	if err != nil {
+		c.Logger().Error("no way into the channel", "err", err)
+		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
+		return
+	}
+	c.Enter(app)
+}
+func (ringStep) Event(*engine.Call, *engine.Leg, asterisk.Event) {}
+func (ringStep) Timer(*engine.Call, string)                      {}
+func (ringStep) Leave(*engine.Call)                              {}
+
+// A call rings in Discord first: nobody hears anybody until somebody presses
+// Answer. The buttons mute the caller, and send them on to a person who then
+// talks with them; the message ends and the bot is gone.
+func TestACallRingsInDiscordAndIsSentOn(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	var bob string
+	var w *discordWorld
+	w = newDiscordWorldWith(t, func(x *discordcalls.Channel, exts map[string]string) {
+		x.ControlRole, bob = discordfake.RoleSupport, exts["202"]
+	}, func(_ *store.DB, setup *calls.Setup) {
+		resolve, inner := setup.Resolve, setup.Engine
+		setup.Resolve = func(n string) (engine.Destination, bool) {
+			if n == "851" {
+				return engine.Destination{Kind: "ring_step", ID: "1", Number: n}, true
+			}
+			return resolve(n)
+		}
+		setup.Engine = func(p *calls.PBX, c *engine.Config) {
+			inner(p, c)
+			if c.Destinations == nil {
+				c.Destinations = engine.NewDestinations(c.RingTimeout)
+			}
+			c.Destinations.Register("ring_step", engine.ResolverFunc(func(*engine.Call, engine.Ref) (engine.Application, error) {
+				return ringStep{channel: "1", next: engine.Ref{Kind: engine.DestinationExtension, ID: bob}}, nil
+			}))
+		}
+	})
+	w.svc.Connect(w.pbx.Engine())
+	alice, bobPhone := w.pbx.Phone(w.devOf["a"]), w.pbx.Phone(w.devOf["b"])
+	speaker := w.fakeSpeakers()[0]
+	out, err := alice.Dial(ctx, "851")
+	must(t, err)
+	press := func(action string) {
+		t.Helper()
+		for {
+			if all := w.fake.Messages(); len(all) == 1 {
+				for _, b := range all[0].Buttons {
+					if strings.HasPrefix(b.ID, action+":") {
+						a, err := w.fake.Press(all[0].ID, b.ID, "1600000000000000001", discordfake.RoleSupport)
+						must(t, err)
+						if a.Text != "" {
+							t.Fatalf("%s: %s", action, a.Text)
+						}
+						return
+					}
+				}
+			}
+			if ctx.Err() != nil {
+				t.Fatalf("no button to %s: %+v", action, w.fake.Messages())
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	must(t, out.WaitAnswered(ctx))
+	time.Sleep(2 * time.Second)
+	if got := w.fake.BotChannel(discordfake.GuildID); got != "" {
+		t.Fatalf("the bot is in %q before anybody answered", got)
+	}
+	press("accept")
+	must(t, out.Hears(ctx, aliceSpeakerTone))
+	must(t, speakerHears(ctx, speaker, alice.Tone()))
+	press("mute")
+	must(t, speakerStopsHearing(ctx, speaker, alice.Tone()))
+	press("send_on")
+	in, err := bobPhone.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, in.Hears(ctx, alice.Tone()))
+	must(t, out.Hears(ctx, bobPhone.Tone()))
+	for {
+		all := w.fake.Messages()
+		if len(all) == 1 && len(all[0].Buttons) == 0 && w.fake.BotChannel(discordfake.GuildID) == "" {
+			break
+		}
+		if ctx.Err() != nil {
+			t.Fatalf("the channel is not left clean: %+v", all)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	must(t, out.Hangup(ctx))
+	_, err = w.pbx.WaitEnded(ctx, "c1")
+	must(t, err)
 	w.pbx.AssertIdle(ctx)
 }
 

@@ -1,6 +1,6 @@
 <!--
-  What a caller hears at one place: one of the given choices ("Standard",
-  "Nothing") or an announcement of the admins' own (Incoming calls >
+  What is heard at one place: one of the given choices ("Standard",
+  "Nothing"; one with a sound can be listened to) or an announcement of the admins' own (Incoming calls >
   Announcements), with a button to listen to it. Without the right to read
   the announcements only the choices and the current value are there.
 -->
@@ -17,7 +17,7 @@
 	interface Props extends Partial<FieldControl> {
 		value: string;
 		/** The choices before the announcements */
-		choices: readonly { value: string; label: string }[];
+		choices: readonly { value: string; label: string; sound?: string }[];
 		disabled?: boolean;
 		onchange?: (value: string) => void;
 	}
@@ -39,13 +39,23 @@
 	});
 
 	const options = $derived.by(() => {
-		const out = [...choices, ...list.map((a) => ({ value: a.key, label: a.name }))];
+		const out = [
+			...choices.map(({ value, label }) => ({ value, label })),
+			...list.map((a) => ({ value: a.key, label: a.name }))
+		];
 		// One the person cannot see stays shown as it is
 		if (!out.some((o) => o.value === value)) out.push({ value, label: value });
 		return out;
 	});
 	const chosen = $derived(list.find((a) => a.key === value));
 	const recording = $derived(chosen && byLanguage(chosen.recordings)[0]);
+	const choice = $derived(choices.find((c) => c.value === value));
+	/** What can be listened to */
+	const heard = $derived(
+		choice
+			? choice.sound && { name: choice.label, src: choice.sound }
+			: chosen && recording && { name: chosen.name, src: recordingPath(chosen.id, recording.language) }
+	);
 
 	function listen() {
 		if (!audio) return;
@@ -68,16 +78,16 @@
 			onchange?.(value);
 		}}
 	/>
-	{#if chosen && recording}
+	{#if heard}
 		<IconButton
 			icon={playing ? 'stop' : 'play_arrow'}
-			label={playing ? t('media.record_stop') : t('music.listen_to', { name: chosen.name })}
+			label={playing ? t('media.record_stop') : t('music.listen_to', { name: heard.name })}
 			onclick={listen}
 		/>
 		<audio
 			bind:this={audio}
 			preload="none"
-			src={link(recordingPath(chosen.id, recording.language))}
+			src={link(heard.src)}
 			onplay={() => (playing = true)}
 			onpause={() => (playing = false)}
 			onended={() => (playing = false)}

@@ -1,7 +1,7 @@
 /**
  * Discord voice channels callers can dial (docs/discord.md). Shapes as in
  * openapi.json (DiscordBot, DiscordBotPage, DiscordServerPage,
- * DiscordVoiceChannelPage, DiscordChannel, DiscordChannelPage,
+ * DiscordVoiceChannelPage, DiscordRolePage, DiscordChannel, DiscordChannelPage,
  * DiscordChannelCalls, DiscordTestResult).
  *
  *   GET    /api/discord/bots                              the bots (integration.view)
@@ -11,6 +11,8 @@
  *   POST   /api/discord/bots/{id}/test                    join a channel for a few seconds
  *   GET    /api/discord/servers                           the servers the bots are in (discord.edit)
  *   GET    /api/discord/servers/{bot}/{guild}/channels    a server's voice channels
+ *   GET    /api/discord/servers/{bot}/{guild}/roles       a server's roles
+ *   GET    /api/discord/sounds/{sound}                    a standard sound as WAV
  *   GET    /api/discord/channels                          the channels callers can dial
  *   POST   /api/discord/channels                          set one up
  *   PATCH  /api/discord/channels/{id}                     change it and who gets in
@@ -62,6 +64,10 @@ export const DiscordVoiceChannel = v.object({
 export type DiscordVoiceChannel = v.InferOutput<typeof DiscordVoiceChannel>;
 export const DiscordVoiceChannelPage = pageOf(DiscordVoiceChannel);
 
+export const DiscordRole = v.object({ id: v.string(), name: v.string(), mentionable: v.boolean() });
+export type DiscordRole = v.InferOutput<typeof DiscordRole>;
+export const DiscordRolePage = pageOf(DiscordRole);
+
 /** What a caller hears until they enter a channel */
 export const WAITING = ['music', 'ringing', 'none'] as const;
 export type Waiting = (typeof WAITING)[number];
@@ -91,6 +97,16 @@ export const DiscordChannel = v.object({
 	waiting: v.picklist(WAITING),
 	music_class: v.string(),
 	mute_hint: v.boolean(),
+	message: v.boolean(),
+	/** A role of the server, "" for none */
+	ping_role: v.string(),
+	/** A role of the server, the server's id for everyone, "" for nobody */
+	control_role: v.string(),
+	show_number: v.boolean(),
+	/** standard, none or the key of an announcement */
+	sound_join: v.string(),
+	sound_leave: v.string(),
+	sound_ring: v.string(),
 	created_at: v.string(),
 	updated_at: v.string(),
 	calls: v.number(),
@@ -127,7 +143,13 @@ export const TEST_REASONS = [
 	'join_timeout',
 	'voice_unreachable'
 ] as const;
-export const BOT_PERMISSIONS = ['view_channel', 'connect', 'speak', 'change_nickname'] as const;
+export const BOT_PERMISSIONS = [
+	'view_channel',
+	'connect',
+	'speak',
+	'change_nickname',
+	'send_messages'
+] as const;
 export const DiscordTestResult = v.object({
 	ok: v.boolean(),
 	reason: v.picklist(TEST_REASONS),
@@ -159,6 +181,13 @@ export interface ChannelInput {
 	waiting?: Waiting;
 	music_class?: string;
 	mute_hint?: boolean;
+	message?: boolean;
+	ping_role?: string;
+	control_role?: string;
+	show_number?: boolean;
+	sound_join?: string;
+	sound_leave?: string;
+	sound_ring?: string;
 }
 
 const bot = (id: string) => `/api/discord/bots/${encodeURIComponent(id)}`;
@@ -191,16 +220,25 @@ export function listServers(signal?: AbortSignal): Promise<DiscordServer[]> {
 	return api(wrapped(DiscordServerPage), '/api/discord/servers', { signal }).then((p) => p.items);
 }
 
+const server = (botId: string, guildId: string) =>
+	`/api/discord/servers/${encodeURIComponent(botId)}/${encodeURIComponent(guildId)}`;
+
+/** The standard sounds, by what they are for */
+export type DiscordSound = 'join' | 'leave' | 'ring';
+export const soundPath = (sound: DiscordSound) => `/api/discord/sounds/${sound}`;
+
+export function listRoles(botId: string, guildId: string, signal?: AbortSignal): Promise<DiscordRole[]> {
+	return api(wrapped(DiscordRolePage), `${server(botId, guildId)}/roles`, { signal }).then((p) => p.items);
+}
+
 export function listVoiceChannels(
 	botId: string,
 	guildId: string,
 	signal?: AbortSignal
 ): Promise<DiscordVoiceChannel[]> {
-	return api(
-		wrapped(DiscordVoiceChannelPage),
-		`/api/discord/servers/${encodeURIComponent(botId)}/${encodeURIComponent(guildId)}/channels`,
-		{ signal }
-	).then((p) => p.items);
+	return api(wrapped(DiscordVoiceChannelPage), `${server(botId, guildId)}/channels`, { signal }).then(
+		(p) => p.items
+	);
 }
 
 export function listChannels(

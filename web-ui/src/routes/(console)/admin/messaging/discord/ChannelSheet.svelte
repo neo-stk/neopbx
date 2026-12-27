@@ -3,22 +3,32 @@
   voice channel, its number and name, who gets in from inside (the
   permission discord.use in the departments it lets in) and from outside
   (people's own mobile numbers, a list of numbers, a PIN), the longest
-  call, and whether the bot's nickname may name a caller.
+  call, what callers hear and what happens in Discord: the message about a
+  call, who may press its buttons, and the sounds.
 -->
 <script lang="ts">
 	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import {
 		createChannel,
+		listRoles,
 		listServers,
 		listVoiceChannels,
+		soundPath,
 		updateChannel,
 		type DiscordChannel,
+		type DiscordRole,
 		type DiscordServer,
 		type DiscordVoiceChannel
 	} from '#lib/api/discord.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { channelForm, channelInput, voiceLabel, type ChannelForm } from '#lib/discord/discord.ts';
+	import {
+		channelForm,
+		channelInput,
+		roleOptions,
+		voiceLabel,
+		type ChannelForm
+	} from '#lib/discord/discord.ts';
 	import AnnouncementPicker from '#lib/announcements/AnnouncementPicker.svelte';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import MusicClassPicker from '#lib/media/MusicClassPicker.svelte';
@@ -54,6 +64,7 @@
 	let form = $state<ChannelForm>(channelForm(channel, defaultDepartment));
 	let servers = $state.raw<DiscordServer[]>([]);
 	let voice = $state.raw<DiscordVoiceChannel[]>([]);
+	let roles = $state.raw<DiscordRole[] | null>(null);
 	let serversLoaded = $state(false);
 	let busy = $state(false);
 	let status = $state('');
@@ -74,8 +85,13 @@
 	$effect(() => {
 		const [bot, guild] = form.server.split('/');
 		voice = [];
+		roles = null;
 		if (!bot || !guild) return;
 		const ctrl = new AbortController();
+		listRoles(bot, guild, ctrl.signal).then(
+			(list) => (roles = list),
+			() => (roles = [])
+		);
 		listVoiceChannels(bot, guild, ctrl.signal).then(
 			(list) => {
 				voice = list;
@@ -102,6 +118,13 @@
 			disabled: c.hidden || (!!c.configured_id && c.configured_id !== channel?.id)
 		}))
 	);
+
+	const guild = $derived(form.server.split('/')[1] ?? '');
+	const SOUNDS = [
+		{ sound: 'join', field: 'sound_join' },
+		{ sound: 'leave', field: 'sound_leave' },
+		{ sound: 'ring', field: 'sound_ring' }
+	] as const;
 
 	function toggleDepartment(id: string, on: boolean) {
 		form.inside_department_ids = on
@@ -138,7 +161,12 @@
 				<p class="note">{t('discord.no_servers_hint')}</p>
 			{/if}
 			<Field label={t('discord.server')}>
-				{#snippet children(f)}<Select {...f} options={serverOptions} bind:value={form.server} />{/snippet}
+				{#snippet children(f)}<Select
+						{...f}
+						options={serverOptions}
+						bind:value={form.server}
+						onchange={() => (form.ping_role = form.control_role = '')}
+					/>{/snippet}
 			</Field>
 			<Field label={t('discord.voice_channel')}>
 				{#snippet children(f)}<Select {...f} options={voiceOptions} bind:value={form.channel_id} />{/snippet}
@@ -257,11 +285,6 @@
 			<Field label={t('discord.max_minutes')} hint={t('discord.max_minutes_hint')} width="short">
 				{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={form.max_minutes} />{/snippet}
 			</Field>
-			<Checkbox
-				label={t('discord.show_name_label')}
-				hint={t('discord.show_name_hint')}
-				bind:checked={form.show_caller_name}
-			/>
 		</FormSection>
 
 		<Disclosure title={t('discord.section_hears')}>
@@ -293,6 +316,52 @@
 			{/if}
 			<Checkbox label={t('discord.mute_hint')} bind:checked={form.mute_hint} />
 		</Disclosure>
+
+		<Disclosure title={t('discord.section_discord')}>
+			<Checkbox
+				label={t('discord.show_name_label')}
+				hint={t('discord.show_name_hint')}
+				bind:checked={form.show_caller_name}
+			/>
+			<Checkbox
+				label={t('discord.message_label')}
+				hint={t('discord.message_hint')}
+				bind:checked={form.message}
+			/>
+			{#if form.message}
+				<Checkbox label={t('discord.show_number_label')} bind:checked={form.show_number} />
+				<Field label={t('discord.ping_role')}>
+					{#snippet children(f)}<Select
+							{...f}
+							options={roleOptions(roles, form.ping_role, t, 'ping', guild)}
+							bind:value={form.ping_role}
+						/>{/snippet}
+				</Field>
+			{/if}
+			<Field label={t('discord.control_role')} hint={t('discord.control_hint')}>
+				{#snippet children(f)}<Select
+						{...f}
+						options={roleOptions(roles, form.control_role, t, 'control', guild)}
+						bind:value={form.control_role}
+					/>{/snippet}
+			</Field>
+			<h4>{t('discord.section_sounds')}</h4>
+			{#each SOUNDS as { sound, field } (sound)}
+				<Field
+					label={t(`discord.sound_${sound}`)}
+					hint={sound === 'ring' ? t('discord.sound_ring_hint') : undefined}
+				>
+					{#snippet children(f)}<AnnouncementPicker
+							{...f}
+							choices={[
+								{ value: 'standard', label: t('discord.sound_standard'), sound: soundPath(sound) },
+								{ value: 'none', label: t('discord.sound_none') }
+							]}
+							bind:value={form[field]}
+						/>{/snippet}
+				</Field>
+			{/each}
+		</Disclosure>
 	</form>
 	{#snippet footer()}
 		<Button class="sheet-footer-start" onclick={onclose}>{t('common.cancel')}</Button>
@@ -307,6 +376,10 @@
 		margin: 0;
 		color: var(--text-muted);
 		max-width: 60ch;
+	}
+	h4 {
+		margin: var(--space-2) 0 0;
+		font-size: var(--text-md);
 	}
 	.departments {
 		display: flex;

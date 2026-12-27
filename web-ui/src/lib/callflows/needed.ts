@@ -5,7 +5,7 @@ export const NEEDED: Readonly<Record<string, readonly string[]>> = {
 	input: ['prompts', 'variable', 'min_digits', 'max_digits'],
 	record: ['prompts', 'variable', 'max_seconds'],
 	transfer: ['target', 'destination', 'number'],
-	discord: ['channel_id', 'alone_seconds'],
+	discord: ['channel_id', 'enter', 'ring_seconds', 'alone_seconds'],
 	disconnect: ['prompts'],
 	speech_input: ['prompts', 'variable'],
 	condition: ['branches'],

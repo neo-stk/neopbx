@@ -59,6 +59,7 @@ func seedDiscord(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	ch.DepartmentID, ch.BotID = strconv.FormatInt(s.departments["Support"], 10), strconv.FormatInt(bot, 10)
 	ch.GuildID, ch.GuildName, ch.ChannelID, ch.ChannelName = discordfake.GuildID, "Fernhill IT", discordfake.ChannelSupport, "Support"
 	ch.Number, ch.Name = "853", "Support voice chat"
+	ch.PingRole, ch.ControlRole = discordfake.RoleSupport, discordfake.RoleSupport
 	id, err := discordcalls.CreateChannel(ctx, tx, ch, nil, s.now)
 	if err != nil {
 		return "", err

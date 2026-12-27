@@ -18,7 +18,16 @@ export type Row =
 	| { kind: 'unreached'; key: string; depth: number };
 
 /** The ways of the steps that hand the call over: each says when it is taken, also the only one */
-const HANDED_OVER = new Set(['after_call', 'no_answer', 'unavailable', 'not_allowed', 'ended', 'time_up']);
+const HANDED_OVER = new Set([
+	'after_call',
+	'no_answer',
+	'unavailable',
+	'not_allowed',
+	'ended',
+	'time_up',
+	'declined',
+	'sent_on'
+]);
 
 /** A lone way that needs no heading */
 export const isPlain = (lanes: readonly Lane[]): boolean =>

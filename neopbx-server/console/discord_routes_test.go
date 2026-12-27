@@ -291,6 +291,48 @@ func TestWhatADiscordChannelsCallersHear(t *testing.T) {
 	})
 }
 
+// What happens in Discord: a new channel writes messages and plays the
+// joining and leaving sounds; its roles are the server's, and who may press
+// the buttons goes into the audit log as access.
+func TestWhatHappensInDiscordIsTheChannels(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, f := discordServer(t, db)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		bot := connectBot(t, owner)
+		ch := owner.do("POST", "/api/discord/channels", supportInput(bot, main, "850")).want(t, 201, "create").data()
+		if ch["message"] != true || ch["show_number"] != false || ch["sound_join"] != "standard" || ch["sound_leave"] != "standard" || ch["sound_ring"] != "none" {
+			t.Errorf("a new channel: %v", ch)
+		}
+		roles := owner.do("GET", "/api/discord/servers/"+bot+"/"+discordfake.GuildID+"/roles", nil).want(t, 200, "roles").data()["items"].([]any)
+		if len(roles) != 2 || roles[0].(map[string]any)["name"] != "Support team" || roles[1].(map[string]any)["mentionable"] != false {
+			t.Errorf("the server's roles: %v", roles)
+		}
+		path := "/api/discord/channels/" + ch["id"].(string)
+		for _, in := range []map[string]any{{"ping_role": "1400000000000000099"}, {"control_role": "1400000000000000099"}, {"ping_role": discordfake.GuildID}, {"control_role": "everyone"}} {
+			if a := owner.do("PATCH", path, in); a.code() != "discord_role_invalid" {
+				t.Errorf("%v: %d %s", in, a.status, a.raw)
+			}
+		}
+		if a := owner.do("PATCH", path, map[string]any{"sound_ring": "announcement.999999"}); a.code() != "announcement_invalid" {
+			t.Errorf("an announcement that is not there as a sound: %d %s", a.status, a.raw)
+		}
+		owner.do("PATCH", path, map[string]any{"control_role": discordfake.GuildID, "ping_role": discordfake.RoleSupport}).want(t, 200, "roles")
+		var n int
+		if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log WHERE action = 'discord_channel.access_changed' AND details LIKE ?`,
+			`%"control_role":"`+discordfake.GuildID+`"%`).Scan(&n); err != nil || n != 1 {
+			t.Errorf("%d audit entries for who may press the buttons, %v", n, err)
+		}
+
+		test := map[string]any{"guild_id": discordfake.GuildID, "channel_id": discordfake.ChannelSupport}
+		f.DenyInChannel(discordfake.GuildID, discordfake.ChannelSupport, discordfake.PermSendMessages)
+		got := owner.do("POST", "/api/discord/bots/"+bot+"/test", test).want(t, 200, "test").data()
+		if missing, _ := got["missing"].([]any); got["ok"] != true || len(missing) != 1 || missing[0] != "send_messages" {
+			t.Errorf("a bot that may not write: %v", got)
+		}
+	})
+}
+
 // In multi-company mode a channel lets in people of its own company only.
 func TestADiscordChannelKeepsToItsCompany(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {

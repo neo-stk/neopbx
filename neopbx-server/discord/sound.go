@@ -67,8 +67,11 @@ type sounds struct {
 }
 
 // Play plays a sound at SampleRate, mono, into the voice channel, after
-// what still plays.
+// what still plays. With nobody there it plays nothing.
 func (l *Link) Play(pcm []int16) {
+	if l.Humans() == 0 {
+		return
+	}
 	if most := int(MaxSound.Seconds() * SampleRate); len(pcm) > most {
 		pcm = pcm[:most]
 	}
@@ -79,13 +82,14 @@ func (l *Link) Play(pcm []int16) {
 	l.sound.mu.Unlock()
 }
 
-// Played waits until every sound went out, at most until ctx ends.
+// Played waits until every sound went out, at most until ctx ends, and not
+// at all when nobody can hear it.
 func (l *Link) Played(ctx context.Context) {
 	for {
 		l.sound.mu.Lock()
 		left := len(l.sound.pcm)
 		l.sound.mu.Unlock()
-		if left == 0 {
+		if vc := l.vc.Load(); left == 0 || vc == nil || !vc.ready() || l.Humans() == 0 {
 			return
 		}
 		select {

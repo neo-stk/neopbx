@@ -10,6 +10,7 @@ import type {
 	BotState,
 	ChannelInput,
 	DiscordChannel,
+	DiscordRole,
 	DiscordTestResult,
 	DiscordVoiceChannel,
 	Waiting
@@ -47,7 +48,8 @@ export const PERMISSION_KEY: Readonly<Record<string, string>> = {
 	view_channel: 'discord.perm_view_channel',
 	connect: 'discord.perm_connect',
 	speak: 'discord.perm_speak',
-	change_nickname: 'discord.perm_change_nickname'
+	change_nickname: 'discord.perm_change_nickname',
+	send_messages: 'discord.perm_send_messages'
 };
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -64,10 +66,32 @@ export function testSentence(
 	channel: string,
 	t: Translate
 ): { ok: boolean; text: string } {
+	const missing = formatWords(r.missing.map((m) => t(PERMISSION_KEY[m] ?? m)));
+	if (r.ok && r.missing.length) return { ok: false, text: t('discord.test_ok_silent', { channel, missing }) };
 	if (r.ok) return { ok: true, text: t('discord.test_ok', { channel }) };
 	const key = TEST_REASON_KEY[r.reason] ?? 'discord.test_voice_unreachable';
-	const missing = formatWords(r.missing.map((m) => t(PERMISSION_KEY[m] ?? m)));
 	return { ok: false, text: t(key, { channel, missing }) };
+}
+
+/** The roles to pick from: nobody, everyone where that is a choice, the server's own ones, and
+ * a saved one the bot does not see any more. null is a list that is still loading. */
+export function roleOptions(
+	roles: readonly DiscordRole[] | null,
+	saved: string,
+	t: Translate,
+	use: 'ping' | 'control',
+	guild: string
+): { value: string; label: string }[] {
+	const out = [{ value: '', label: t('discord.role_nobody') }];
+	if (use === 'control' && guild) out.push({ value: guild, label: t('discord.role_everyone') });
+	for (const r of roles ?? [])
+		out.push({
+			value: r.id,
+			label: use === 'ping' && !r.mentionable ? t('discord.role_quiet', { role: r.name }) : r.name
+		});
+	if (!out.some((o) => o.value === saved))
+		out.push({ value: saved, label: t(roles ? 'discord.role_unknown' : 'discord.loading') });
+	return out;
 }
 
 /** Who gets into a channel, as short phrases: inside, then outside. */
@@ -130,6 +154,13 @@ export interface ChannelForm {
 	waiting: Waiting;
 	music_class: string;
 	mute_hint: boolean;
+	message: boolean;
+	ping_role: string;
+	control_role: string;
+	show_number: boolean;
+	sound_join: string;
+	sound_leave: string;
+	sound_ring: string;
 }
 
 /** The form for a new channel or a channel to change. */
@@ -155,7 +186,14 @@ export function channelForm(c: DiscordChannel | null, defaultDepartment: string)
 			welcome: 'standard',
 			waiting: 'music',
 			music_class: '',
-			mute_hint: true
+			mute_hint: true,
+			message: true,
+			ping_role: '',
+			control_role: '',
+			show_number: false,
+			sound_join: 'standard',
+			sound_leave: 'standard',
+			sound_ring: 'none'
 		};
 	return {
 		department_id: c.department_id,
@@ -177,7 +215,14 @@ export function channelForm(c: DiscordChannel | null, defaultDepartment: string)
 		welcome: c.welcome,
 		waiting: c.waiting,
 		music_class: c.music_class,
-		mute_hint: c.mute_hint
+		mute_hint: c.mute_hint,
+		message: c.message,
+		ping_role: c.ping_role,
+		control_role: c.control_role,
+		show_number: c.show_number,
+		sound_join: c.sound_join,
+		sound_leave: c.sound_leave,
+		sound_ring: c.sound_ring
 	};
 }
 
@@ -208,7 +253,14 @@ export function channelInput(f: ChannelForm): ChannelInput {
 		welcome: f.welcome,
 		waiting: f.waiting,
 		music_class: f.music_class,
-		mute_hint: f.mute_hint
+		mute_hint: f.mute_hint,
+		message: f.message,
+		ping_role: f.ping_role,
+		control_role: f.control_role,
+		show_number: f.show_number,
+		sound_join: f.sound_join,
+		sound_leave: f.sound_leave,
+		sound_ring: f.sound_ring
 	};
 	if (f.remove_pin) body.pin = '';
 	else if (f.pin.trim() !== '') body.pin = f.pin.trim();

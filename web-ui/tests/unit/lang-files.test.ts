@@ -67,7 +67,7 @@ const SERVER: readonly RegExp[] = [
 	/^server\./,
 	/^app_sign_in\.return_/,
 	/^app_sign_in\.confirm_/,
-	/^discord\.nick_/,
+	/^discord\.(nick|msg|press)_/,
 	/^appliance\.console\./
 ];
 

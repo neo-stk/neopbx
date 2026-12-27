@@ -11,6 +11,7 @@ import {
 	channelForm,
 	channelInput,
 	parseCallers,
+	roleOptions,
 	testSentence,
 	voiceLabel
 } from '../../../src/lib/discord/discord.ts';
@@ -47,6 +48,13 @@ const channel: DiscordChannel = {
 	waiting: 'music' as const,
 	music_class: '',
 	mute_hint: true,
+	message: false,
+	ping_role: '',
+	control_role: '',
+	show_number: false,
+	sound_join: 'none',
+	sound_leave: 'none',
+	sound_ring: 'none',
 	created_at: '2026-12-01T10:00:00Z',
 	updated_at: '2026-12-01T10:00:00Z',
 	calls: 0,
@@ -65,11 +73,40 @@ describe('voiceLabel', () => {
 	});
 });
 
+describe('roleOptions', () => {
+	const roles = [
+		{ id: '11', name: 'Support team', mentionable: true },
+		{ id: '12', name: 'Visitors', mentionable: false }
+	];
+	test('a role Discord does not let the bot notify says so where it is to be notified', () => {
+		expect(roleOptions(roles, '', t, 'ping', '9').map((o) => o.label)).toEqual([
+			'discord.role_nobody',
+			'Support team',
+			'discord.role_quiet(role=Visitors)'
+		]);
+	});
+	test('everyone may press the buttons, and a saved role that is gone stays the choice', () => {
+		expect(roleOptions(roles, '13', t, 'control', '9').map((o) => `${o.value} ${o.label}`)).toEqual([
+			' discord.role_nobody',
+			'9 discord.role_everyone',
+			'11 Support team',
+			'12 Visitors',
+			'13 discord.role_unknown'
+		]);
+	});
+});
+
 describe('testSentence', () => {
 	test('a passed test names the channel', () => {
 		expect(testSentence({ ok: true, reason: '', missing: [] }, 'Support', t)).toEqual({
 			ok: true,
 			text: 'discord.test_ok(channel=Support)'
+		});
+	});
+	test('a bot that joins but may not write says so', () => {
+		expect(testSentence({ ok: true, reason: '', missing: ['send_messages'] }, 'Support', t)).toEqual({
+			ok: false,
+			text: 'discord.test_ok_silent(channel=Support;missing=discord.perm_send_messages)'
 		});
 	});
 	test('missing permissions are named in Discord words', () => {
@@ -155,7 +192,13 @@ describe('the channel sheet', () => {
 			fallback: { kind: 'queue', id: '1' },
 			welcome: 'announcement.3',
 			waiting: 'ringing' as const,
-			mute_hint: false
+			mute_hint: false,
+			message: true,
+			ping_role: '11',
+			control_role: '1200000000000000001',
+			show_number: true,
+			sound_join: 'standard',
+			sound_ring: 'announcement.4'
 		};
 		const body = channelInput(channelForm(c, '2'));
 		expect(body).toEqual({
@@ -177,7 +220,14 @@ describe('the channel sheet', () => {
 			welcome: 'announcement.3',
 			waiting: 'ringing',
 			music_class: '',
-			mute_hint: false
+			mute_hint: false,
+			message: true,
+			ping_role: '11',
+			control_role: '1200000000000000001',
+			show_number: true,
+			sound_join: 'standard',
+			sound_leave: 'none',
+			sound_ring: 'announcement.4'
 		});
 		expect('pin' in body).toBe(false);
 	});
