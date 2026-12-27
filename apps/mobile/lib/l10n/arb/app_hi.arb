@@ -1266,6 +1266,7 @@
   "statusUntilShort": "{time} तक",
   "stayChannel": "कनेक्शन",
   "stayConnecting": "कनेक्ट हो रहा है",
+  "stayMissed": "NeoPBX बंद था। {time} से कॉल नहीं बजीं।",
   "stayOffline": "अभी कॉल नहीं बजतीं",
   "stayOpenAgain": "फिर से कनेक्ट करने के लिए NeoPBX खोलें।",
   "stayReady": "कॉल के लिए तैयार",

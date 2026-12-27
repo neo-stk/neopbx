@@ -1266,6 +1266,7 @@
   "statusUntilShort": "至 {time}",
   "stayChannel": "连接",
   "stayConnecting": "正在连接",
+  "stayMissed": "NeoPBX 曾被停止。自 {time} 起来电没有响铃。",
   "stayOffline": "目前来电不会响铃",
   "stayOpenAgain": "打开 NeoPBX 以重新连接。",
   "stayReady": "可以接听来电",

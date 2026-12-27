@@ -190,8 +190,12 @@ class AppUpdates extends Notifier<AppUpdatesState?> with WidgetsBindingObserver 
   static const between = Duration(hours: 5, minutes: 30);
   static const betweenSpread = Duration(hours: 1);
 
+  @visibleForTesting
+  static Duration answerTakes = const Duration(seconds: 2);
+
   Timer? _timer;
   bool _checking = false;
+  bool _resumed = true;
 
   @override
   AppUpdatesState? build() {
@@ -235,6 +239,7 @@ class AppUpdates extends Notifier<AppUpdatesState?> with WidgetsBindingObserver 
   // A phone that slept stopped the timer: look when the person opens the app
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _resumed = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed && _asked) {
       _asked = false;
       unawaited(_goOn());
@@ -361,8 +366,12 @@ class AppUpdates extends Notifier<AppUpdatesState?> with WidgetsBindingObserver 
   }
 
   /// Android's question was left with the Home button: the update can be
-  /// tapped again.
+  /// tapped again. A yes brings the app back too, and takes a moment to
+  /// reach Android's installer.
   Future<void> _takeBack() async {
+    await Future<void>.delayed(answerTakes);
+    // Not mounted, answered with no, or the question has only come up now
+    if (!ref.mounted || !(state?.installing ?? false) || !_resumed) return;
     if (await ref.read(appInstallerProvider).giveUp()) _failed('cancelled');
   }
 

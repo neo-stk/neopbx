@@ -4263,6 +4263,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stayConnecting => 'Connecting';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX was stopped. Calls have not rung since $time.';
+  }
+
+  @override
   String get stayOffline => 'Calls do not ring now';
 
   @override

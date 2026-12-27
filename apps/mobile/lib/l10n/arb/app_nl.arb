@@ -1266,6 +1266,7 @@
   "statusUntilShort": "tot {time}",
   "stayChannel": "Verbinding",
   "stayConnecting": "Verbinden",
+  "stayMissed": "NeoPBX was gestopt. Oproepen gingen niet over sinds {time}.",
   "stayOffline": "Oproepen gaan nu niet over",
   "stayOpenAgain": "Open NeoPBX om weer te verbinden.",
   "stayReady": "Klaar voor oproepen",

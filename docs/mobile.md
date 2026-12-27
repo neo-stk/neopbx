@@ -1907,14 +1907,19 @@ with it the connection to every signed-in phone system. It runs while
 
 It ends with the last sign-out, and as soon as push works. It starts again by itself after a restart of the phone,
 once the phone was unlocked, and after an update of the app; the app then signs in without a screen. When Android
-ended the app, the next alarm starts it again. Where Android does not allow that, a notification says that calls do
-not ring now, and opening the app connects it. When the person ends the app in the phone's settings, it stays ended
-until they open it.
+ended the app, the next alarm starts it again, also when a maker's system ended it because the person wiped it off
+the list of recent apps. Where Android does not allow that, a notification says that calls do not ring now, and
+opening the app connects it.
+
+When the person stops the app, it stays stopped until they open it. After **Stop** in Android's list of running apps
+the notification says so at the next alarm. After **Force stop** in the phone's settings Android lets the app do
+nothing at all. In both cases a line above the app's pages says at the next opening since when calls did not ring
+(`MissedCalls.kt`), as after any longer time without the service.
 
 A sleeping phone stops the app's timers. The app therefore asks for registrations of 20 minutes, and an alarm wakes
 it to look at every connection (`MobileCallService.confirmConnections`): each phone system must answer a REGISTER,
-else the app connects to it anew. One that does not answer holds up no other. The phone stays awake for that for 9
-seconds at most.
+else the app connects to it anew. One that does not answer holds up no other, and one with a call up or ringing is
+not asked. The phone stays awake for that for 9 seconds at most.
 
 What wakes a phone that lies still:
 
@@ -1924,7 +1929,9 @@ What wakes a phone that lies still:
 | The server's ping on the SIP connection, and on the one for live events | every 30 seconds each |
 | Asterisk's OPTIONS | every 60 seconds |
 
-Counted on a sleeping emulator, that is about six short bursts a minute.
+The app has timers of its own too, which run only while something else keeps the phone awake: a ping on both
+connections every 30 seconds and SIP's keep-alive every 25. An emulator does not stop them. Counted there over eight
+minutes, a phone sends or receives in about six short bursts a minute, and the server begins two to four of them.
 
 The notification says **Ready for calls**. A phone system that is away for more than 20 seconds is named there, and
 when all of them are, it says that calls do not ring now.

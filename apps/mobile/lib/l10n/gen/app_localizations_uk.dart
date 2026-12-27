@@ -4274,6 +4274,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get stayConnecting => 'З\'єднання…';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX було зупинено. Дзвінки не дзвонили з $time.';
+  }
+
+  @override
   String get stayOffline => 'Дзвінки зараз не дзвонять';
 
   @override

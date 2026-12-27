@@ -1266,6 +1266,7 @@
   "statusUntilShort": "{time}까지",
   "stayChannel": "연결",
   "stayConnecting": "연결 중",
+  "stayMissed": "NeoPBX가 중지되어 있었습니다. {time}부터 전화가 울리지 않았습니다.",
   "stayOffline": "지금은 전화가 울리지 않음",
   "stayOpenAgain": "NeoPBX를 열면 다시 연결됩니다.",
   "stayReady": "전화를 받을 수 있음",

@@ -8087,6 +8087,7 @@
     "stay": {
       "channel": "Připojení",
       "connecting": "Připojování",
+      "missed": "NeoPBX byl ukončen. Hovory nezvonily od {time}.",
       "offline": "Hovory teď nezvoní",
       "open_again": "Otevřete NeoPBX, aby se znovu připojil.",
       "ready": "Připraveno na hovory",

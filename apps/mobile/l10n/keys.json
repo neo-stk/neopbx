@@ -1473,5 +1473,6 @@
   "updateWifiOnly": "mobile.update.wifi_only",
   "updateAllow": "mobile.update.allow",
   "updateAllowButton": "mobile.update.allow_button",
-  "stayOpenAgain": "mobile.stay.open_again"
+  "stayOpenAgain": "mobile.stay.open_again",
+  "stayMissed": "mobile.stay.missed"
 }

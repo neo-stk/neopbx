@@ -1266,6 +1266,7 @@
   "statusUntilShort": "até {time}",
   "stayChannel": "Ligação",
   "stayConnecting": "A ligar",
+  "stayMissed": "O NeoPBX estava parado. As chamadas não tocam desde {time}.",
   "stayOffline": "As chamadas não tocam agora",
   "stayOpenAgain": "Abre o NeoPBX para voltar a ligar.",
   "stayReady": "Pronto para chamadas",

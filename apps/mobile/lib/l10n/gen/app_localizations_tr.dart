@@ -4271,6 +4271,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get stayConnecting => 'Bağlanıyor';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX durdurulmuştu. Aramalar şu zamandan beri çalmadı: $time.';
+  }
+
+  @override
   String get stayOffline => 'Aramalar şu anda çalmıyor';
 
   @override

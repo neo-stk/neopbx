@@ -1266,6 +1266,7 @@
   "statusUntilShort": "jusqu’à {time}",
   "stayChannel": "Connexion",
   "stayConnecting": "Connexion en cours",
+  "stayMissed": "NeoPBX était arrêté. Les appels n’ont pas sonné depuis {time}.",
   "stayOffline": "Les appels ne sonnent pas pour le moment",
   "stayOpenAgain": "Ouvre NeoPBX pour te reconnecter.",
   "stayReady": "Prêt pour les appels",

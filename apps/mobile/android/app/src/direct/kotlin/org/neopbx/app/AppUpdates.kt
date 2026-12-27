@@ -195,9 +195,20 @@ class AppUpdates private constructor(private val context: Context) {
 
     /** The person is back in the app and Android's question is still open: it is taken back. */
     private fun giveUp(): Boolean {
-        if (!asking) return false
+        if (!asking || !unanswered()) return false
         abandon()
         return true
+    }
+
+    /**
+     * Whether Android still waits for the person's word on [session]. The APK handed over is 0.8 of a
+     * session's progress, and the installation after a yes starts at 0.9. A session that is gone has its
+     * answer on the way.
+     */
+    private fun unanswered(): Boolean = try {
+        (context.packageManager.packageInstaller.getSessionInfo(session)?.progress ?: 1f) < 0.85f
+    } catch (_: RuntimeException) {
+        false
     }
 
     private fun abandon() {
@@ -224,7 +235,9 @@ class AppUpdates private constructor(private val context: Context) {
             }
             asking = true
             try {
-                context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                // A question left with Home is still open: without CLEAR_TASK Android shows that one again, and
+                // a yes to it is a yes to the session that was taken back
+                context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             } catch (_: RuntimeException) {
                 abandon()
                 failed("failed")

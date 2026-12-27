@@ -1266,6 +1266,7 @@
   "statusUntilShort": "จนถึง {time}",
   "stayChannel": "การเชื่อมต่อ",
   "stayConnecting": "กำลังเชื่อมต่อ",
+  "stayMissed": "NeoPBX หยุดทำงานอยู่ สายไม่ดังตั้งแต่ {time}",
   "stayOffline": "ขณะนี้สายไม่ดัง",
   "stayOpenAgain": "เปิด NeoPBX เพื่อเชื่อมต่ออีกครั้ง",
   "stayReady": "พร้อมรับสาย",

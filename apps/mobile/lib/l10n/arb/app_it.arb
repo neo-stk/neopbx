@@ -1266,6 +1266,7 @@
   "statusUntilShort": "fino alle {time}",
   "stayChannel": "Connessione",
   "stayConnecting": "Connessione in corso",
+  "stayMissed": "NeoPBX era fermo. Le chiamate non hanno squillato da: {time}.",
   "stayOffline": "Le chiamate ora non squillano",
   "stayOpenAgain": "Apri NeoPBX per riconnetterti.",
   "stayReady": "Pronto per le chiamate",

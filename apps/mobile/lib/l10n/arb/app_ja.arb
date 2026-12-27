@@ -1266,6 +1266,7 @@
   "statusUntilShort": "{time}まで",
   "stayChannel": "接続",
   "stayConnecting": "接続中",
+  "stayMissed": "NeoPBX は停止していました。{time} から着信音が鳴っていません。",
   "stayOffline": "今は着信しません",
   "stayOpenAgain": "NeoPBX を開くと再接続します。",
   "stayReady": "通話を受けられます",

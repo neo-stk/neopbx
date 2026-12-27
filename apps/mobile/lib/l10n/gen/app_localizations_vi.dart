@@ -4268,6 +4268,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get stayConnecting => 'Đang kết nối';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX đã bị dừng. Cuộc gọi không đổ chuông từ $time.';
+  }
+
+  @override
   String get stayOffline => 'Cuộc gọi hiện không đổ chuông';
 
   @override

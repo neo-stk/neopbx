@@ -4296,6 +4296,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get stayConnecting => 'A ligar';
 
   @override
+  String stayMissed(String time) {
+    return 'O NeoPBX estava parado. As chamadas não tocam desde $time.';
+  }
+
+  @override
   String get stayOffline => 'As chamadas não tocam agora';
 
   @override

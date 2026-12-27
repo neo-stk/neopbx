@@ -1266,6 +1266,7 @@
   "statusUntilShort": "până la {time}",
   "stayChannel": "Conexiune",
   "stayConnecting": "Se conectează",
+  "stayMissed": "NeoPBX a fost oprit. Apelurile nu au sunat de la {time}.",
   "stayOffline": "Apelurile nu sună acum",
   "stayOpenAgain": "Deschide NeoPBX ca să se conecteze din nou.",
   "stayReady": "Gata pentru apeluri",

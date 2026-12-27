@@ -241,6 +241,7 @@ class HomeShell extends ConsumerWidget {
                     child: NoticeBox(text: reachabilityBannerText, icon: NeoIcons.problem),
                   ),
                 if (reachabilityBannerText == null) const PhoneProblemRow(),
+                const MissedSinceRow(),
                 const UpdateReadyRow(),
                 if (signedOutBannerText != null && activeSystem != null)
                   Padding(

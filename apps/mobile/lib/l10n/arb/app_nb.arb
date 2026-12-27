@@ -1266,6 +1266,7 @@
   "statusUntilShort": "til {time}",
   "stayChannel": "Tilkobling",
   "stayConnecting": "Kobler til",
+  "stayMissed": "NeoPBX var stoppet. Anrop har ikke ringt siden {time}.",
   "stayOffline": "Anrop ringer ikke nå",
   "stayOpenAgain": "Åpne NeoPBX for å koble til igjen.",
   "stayReady": "Klar for anrop",

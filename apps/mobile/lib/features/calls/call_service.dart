@@ -1443,10 +1443,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// connects anew where it does not: a phone that slept missed its timers,
   /// and its socket may be dead without a word. One that does not answer
   /// holds up no other. Done when each is registered again, or after
-  /// [limit].
+  /// [limit]. A phone system with a call up or ringing is left alone: the
+  /// call's own signalling shows that its line lives, and on a slow line an
+  /// answer that comes late would cost the call its socket.
   Future<void> confirmConnections({Duration limit = const Duration(seconds: 7)}) => Future.wait([
     for (final slot in _slots.values)
-      if (!slot.sleeping) _confirmConnection(slot, limit),
+      if (!slot.sleeping && slot.engine.state.calls.every((c) => c.isEnded || _isStuck(slot, c)))
+        _confirmConnection(slot, limit),
   ]);
 
   Future<void> _confirmConnection(_SystemSlot slot, Duration limit) async {

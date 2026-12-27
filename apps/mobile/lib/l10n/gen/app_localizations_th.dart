@@ -4241,6 +4241,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get stayConnecting => 'กำลังเชื่อมต่อ';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX หยุดทำงานอยู่ สายไม่ดังตั้งแต่ $time';
+  }
+
+  @override
   String get stayOffline => 'ขณะนี้สายไม่ดัง';
 
   @override

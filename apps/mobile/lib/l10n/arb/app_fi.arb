@@ -1266,6 +1266,7 @@
   "statusUntilShort": "klo {time} asti",
   "stayChannel": "Yhteys",
   "stayConnecting": "Yhdistetään",
+  "stayMissed": "NeoPBX oli pysäytetty. Puhelut eivät ole soineet tästä lähtien: {time}.",
   "stayOffline": "Puhelut eivät soi nyt",
   "stayOpenAgain": "Avaa NeoPBX, niin se yhdistää uudelleen.",
   "stayReady": "Valmis puheluihin",

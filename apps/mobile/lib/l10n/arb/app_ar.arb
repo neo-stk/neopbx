@@ -1266,6 +1266,7 @@
   "statusUntilShort": "حتى {time}",
   "stayChannel": "الاتصال",
   "stayConnecting": "جارٍ الاتصال",
+  "stayMissed": "كان NeoPBX متوقفًا. لم ترن المكالمات منذ {time}.",
   "stayOffline": "المكالمات لا ترن الآن",
   "stayOpenAgain": "افتح NeoPBX ليتصل من جديد.",
   "stayReady": "جاهز للمكالمات",

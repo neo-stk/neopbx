@@ -1266,6 +1266,7 @@
   "statusUntilShort": "do {time}",
   "stayChannel": "Připojení",
   "stayConnecting": "Připojování",
+  "stayMissed": "NeoPBX byl ukončen. Hovory nezvonily od {time}.",
   "stayOffline": "Hovory teď nezvoní",
   "stayOpenAgain": "Otevřete NeoPBX, aby se znovu připojil.",
   "stayReady": "Připraveno na hovory",

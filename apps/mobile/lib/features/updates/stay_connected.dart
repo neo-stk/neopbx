@@ -47,12 +47,30 @@ class ConnectionKeeper {
 
   Future<void> stop() => _channel.invokeMethod<void>('stop');
 
+  /// Since when calls did not ring, when the app was stopped and nothing
+  /// but the person brought it back.
+  Future<DateTime?> missedSince() async {
+    final at = await _channel.invokeMethod<int>('missedSince');
+    return at == null ? null : DateTime.fromMillisecondsSinceEpoch(at);
+  }
+
   /// Shows Android's own question whether the app may run in the
   /// background; false when Android has none to ask.
   Future<bool> askBattery() async => await _channel.invokeMethod<bool>('askBattery') ?? false;
 }
 
 final connectionKeeperProvider = Provider<ConnectionKeeper>((ref) => ConnectionKeeper());
+
+/// Since when calls did not ring because the app was stopped; null once the
+/// person has read it. Android lets a stopped app say nothing before that.
+class MissedSince extends Notifier<DateTime?> {
+  @override
+  DateTime? build() => null;
+
+  void say(DateTime? since) => state = since;
+}
+
+final missedSinceProvider = NotifierProvider<MissedSince, DateTime?>(MissedSince.new);
 
 /// The person's switch "Stay connected for calls"; on by default. Null
 /// where there is none: a store's build, or one that push wakes.
@@ -90,6 +108,9 @@ class StayConnected extends AsyncNotifier<bool?> {
         unawaited(push.cancel());
       });
     final on = await ref.read(preferencesProvider).getString(_key) != 'false';
+    // Before the service starts and counts as running
+    final since = await ref.read(connectionKeeperProvider).missedSince().catchError((Object _) => null);
+    if (ref.mounted && on && since != null) ref.read(missedSinceProvider.notifier).say(since);
     return on;
   }
 

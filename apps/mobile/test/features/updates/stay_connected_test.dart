@@ -37,6 +37,13 @@ class _Keeper implements ConnectionKeeper {
 
   @override
   Future<bool> askBattery() async => true;
+
+  DateTime? missed;
+  @override
+  Future<DateTime?> missedSince() async {
+    // A service that runs already was not stopped
+    return said.isEmpty ? missed : null;
+  }
 }
 
 class _Calls extends Fake implements MobileCallService {
@@ -146,6 +153,18 @@ void main() {
     systems.put([_system('a', signedIn: false), _system('b', signedIn: false)]);
     await tester.pump();
     expect(keeper.said.last, 'stop');
+  });
+
+  testWidgets('opened after it was stopped, it says since when nothing rang', (tester) async {
+    keeper.missed = DateTime(2026, 12, 27, 14, 5);
+    final c = await start(tester);
+    expect(c.read(missedSinceProvider), DateTime(2026, 12, 27, 14, 5));
+    c.dispose();
+    // Not to somebody who switched it off
+    keeper.said.clear();
+    await preferences.setString('stay_connected', 'false');
+    systems = _Systems(systems.first);
+    expect((await start(tester)).read(missedSinceProvider), isNull);
   });
 
   testWidgets('push that works ends it, and push that fails brings it back', (tester) async {

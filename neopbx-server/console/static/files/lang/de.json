@@ -8087,6 +8087,7 @@
     "stay": {
       "channel": "Verbindung",
       "connecting": "Wird verbunden",
+      "missed": "NeoPBX war beendet. Seit {time} haben Anrufe nicht geklingelt.",
       "offline": "Anrufe klingeln gerade nicht",
       "open_again": "Öffne NeoPBX, damit es sich wieder verbindet.",
       "ready": "Bereit für Anrufe",

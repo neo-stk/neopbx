@@ -4279,6 +4279,11 @@ class AppLocalizationsSv extends AppLocalizations {
   String get stayConnecting => 'Ansluter';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX var stoppat. Samtal har inte ringt sedan $time.';
+  }
+
+  @override
   String get stayOffline => 'Samtal ringer inte just nu';
 
   @override

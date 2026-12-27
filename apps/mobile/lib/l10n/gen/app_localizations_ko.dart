@@ -4194,6 +4194,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get stayConnecting => '연결 중';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX가 중지되어 있었습니다. $time부터 전화가 울리지 않았습니다.';
+  }
+
+  @override
   String get stayOffline => '지금은 전화가 울리지 않음';
 
   @override

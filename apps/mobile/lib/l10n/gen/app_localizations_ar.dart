@@ -4243,6 +4243,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get stayConnecting => 'جارٍ الاتصال';
 
   @override
+  String stayMissed(String time) {
+    return 'كان NeoPBX متوقفًا. لم ترن المكالمات منذ $time.';
+  }
+
+  @override
   String get stayOffline => 'المكالمات لا ترن الآن';
 
   @override

@@ -4190,6 +4190,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stayConnecting => '正在连接';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX 曾被停止。自 $time 起来电没有响铃。';
+  }
+
+  @override
   String get stayOffline => '目前来电不会响铃';
 
   @override
@@ -9052,6 +9057,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get stayConnecting => '正在連線';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX 曾被停止。自 $time 起來電沒有響鈴。';
+  }
 
   @override
   String get stayOffline => '目前來電不會響鈴';

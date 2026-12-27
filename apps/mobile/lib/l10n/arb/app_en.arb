@@ -6142,6 +6142,15 @@
   "@stayConnecting": {
     "description": "Product key mobile.stay.connecting"
   },
+  "stayMissed": "NeoPBX was stopped. Calls have not rung since {time}.",
+  "@stayMissed": {
+    "description": "Product key mobile.stay.missed",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "stayOffline": "Calls do not ring now",
   "@stayOffline": {
     "description": "Product key mobile.stay.offline"

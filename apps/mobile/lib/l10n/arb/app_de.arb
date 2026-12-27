@@ -1266,6 +1266,7 @@
   "statusUntilShort": "bis {time}",
   "stayChannel": "Verbindung",
   "stayConnecting": "Wird verbunden",
+  "stayMissed": "NeoPBX war beendet. Seit {time} haben Anrufe nicht geklingelt.",
   "stayOffline": "Anrufe klingeln gerade nicht",
   "stayOpenAgain": "Öffne NeoPBX, damit es sich wieder verbindet.",
   "stayReady": "Bereit für Anrufe",

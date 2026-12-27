@@ -268,17 +268,24 @@ void main() {
     });
 
     test("Android's question left with the Home button is taken back, and Update works again", () async {
+      AppUpdates.answerTakes = const Duration(milliseconds: 20);
+      addTearDown(() => AppUpdates.answerTakes = const Duration(seconds: 2));
       final c = start();
       final updates = c.read(appUpdatesProvider.notifier);
       await updates.check();
       await updates.install();
-      // Android 12 and later ask nothing: the app resumes while they install
+      // Android 12 and later ask nothing, and after a yes there is no question left: the app resumes while they install
       updates.didChangeAppLifecycleState(AppLifecycleState.resumed);
-      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(c.read(appUpdatesProvider)!.installing, isTrue);
       installer.asking = true;
       updates.didChangeAppLifecycleState(AppLifecycleState.resumed);
-      await Future<void>.delayed(Duration.zero);
+      // The question comes up after all: it stays
+      updates.didChangeAppLifecycleState(AppLifecycleState.inactive);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(c.read(appUpdatesProvider)!.installing, isTrue);
+      updates.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(c.read(appUpdatesProvider)!.installing, isFalse);
       expect(c.read(appUpdatesProvider)!.failed, isNull);
       await updates.install();

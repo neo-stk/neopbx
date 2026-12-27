@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' as intl;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/display_time.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../desktop/updates/desktop_updater.dart';
@@ -48,6 +50,41 @@ class UpdateReadyRow extends ConsumerWidget {
           NeoButton(
             label: failed == 'permission' ? l10n.updateAllowButton : l10n.updateInstall,
             onPressed: updates.installing ? null : () => unawaited(ref.read(appUpdatesProvider.notifier).install()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The line above the app's pages after the app was stopped: since when
+/// nothing rang. It stays until the person closes it.
+class MissedSinceRow extends ConsumerWidget {
+  const MissedSinceRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final since = ref.watch(missedSinceProvider);
+    if (since == null) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    final at = toDisplayTime(since);
+    final now = toDisplayTime(DateTime.now());
+    final today = at.year == now.year && at.month == now.month && at.day == now.day;
+    final time = (today ? intl.DateFormat.Hm(l10n.localeName) : intl.DateFormat.MMMd(l10n.localeName).add_Hm()).format(
+      at,
+    );
+    return Padding(
+      key: const ValueKey('missed-since'),
+      padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s4, NeoSpace.s1, NeoSpace.s4, NeoSpace.s1),
+      child: Row(
+        children: [
+          Expanded(
+            child: NoticeBox(text: l10n.stayMissed(time), icon: NeoIcons.problem),
+          ),
+          NeoIconButton(
+            icon: NeoIcons.close,
+            label: l10n.close,
+            onPressed: () => ref.read(missedSinceProvider.notifier).say(null),
           ),
         ],
       ),

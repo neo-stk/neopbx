@@ -4265,6 +4265,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get stayConnecting => 'Připojování';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX byl ukončen. Hovory nezvonily od $time.';
+  }
+
+  @override
   String get stayOffline => 'Hovory teď nezvoní';
 
   @override

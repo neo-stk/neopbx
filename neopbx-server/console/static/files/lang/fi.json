@@ -8087,6 +8087,7 @@
     "stay": {
       "channel": "Yhteys",
       "connecting": "Yhdistetään",
+      "missed": "NeoPBX oli pysäytetty. Puhelut eivät ole soineet tästä lähtien: {time}.",
       "offline": "Puhelut eivät soi nyt",
       "open_again": "Avaa NeoPBX, niin se yhdistää uudelleen.",
       "ready": "Valmis puheluihin",

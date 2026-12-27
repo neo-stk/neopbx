@@ -4290,6 +4290,11 @@ class AppLocalizationsRo extends AppLocalizations {
   String get stayConnecting => 'Se conectează';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX a fost oprit. Apelurile nu au sunat de la $time.';
+  }
+
+  @override
   String get stayOffline => 'Apelurile nu sună acum';
 
   @override

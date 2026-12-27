@@ -4281,6 +4281,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get stayConnecting => 'Menghubungkan';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX dihentikan. Panggilan tidak berdering sejak $time.';
+  }
+
+  @override
   String get stayOffline => 'Panggilan tidak berdering sekarang';
 
   @override

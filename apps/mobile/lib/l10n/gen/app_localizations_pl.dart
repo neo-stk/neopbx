@@ -4284,6 +4284,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get stayConnecting => 'Łączenie';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX był zatrzymany. Połączenia nie dzwoniły od $time.';
+  }
+
+  @override
   String get stayOffline => 'Połączenia teraz nie dzwonią';
 
   @override

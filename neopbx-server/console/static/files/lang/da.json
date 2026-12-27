@@ -8087,6 +8087,7 @@
     "stay": {
       "channel": "Forbindelse",
       "connecting": "Opretter forbindelse",
+      "missed": "NeoPBX var stoppet. Opkald har ikke ringet siden {time}.",
       "offline": "Opkald ringer ikke lige nu",
       "open_again": "Åbn NeoPBX for at oprette forbindelse igen.",
       "ready": "Klar til opkald",

@@ -1266,6 +1266,7 @@
   "statusUntilShort": "hingga {time}",
   "stayChannel": "Koneksi",
   "stayConnecting": "Menghubungkan",
+  "stayMissed": "NeoPBX dihentikan. Panggilan tidak berdering sejak {time}.",
   "stayOffline": "Panggilan tidak berdering sekarang",
   "stayOpenAgain": "Buka NeoPBX untuk terhubung lagi.",
   "stayReady": "Siap menerima panggilan",

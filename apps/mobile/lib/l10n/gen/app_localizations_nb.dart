@@ -4272,6 +4272,11 @@ class AppLocalizationsNb extends AppLocalizations {
   String get stayConnecting => 'Kobler til';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX var stoppet. Anrop har ikke ringt siden $time.';
+  }
+
+  @override
   String get stayOffline => 'Anrop ringer ikke nå';
 
   @override

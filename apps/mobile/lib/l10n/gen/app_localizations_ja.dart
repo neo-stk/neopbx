@@ -4192,6 +4192,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stayConnecting => '接続中';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX は停止していました。$time から着信音が鳴っていません。';
+  }
+
+  @override
   String get stayOffline => '今は着信しません';
 
   @override

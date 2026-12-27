@@ -1266,6 +1266,7 @@
   "statusUntilShort": "{time}-ig",
   "stayChannel": "Kapcsolat",
   "stayConnecting": "Kapcsolódás",
+  "stayMissed": "A NeoPBX le volt állítva. A hívások nem csörögtek ettől kezdve: {time}.",
   "stayOffline": "A hívások most nem csörögnek",
   "stayOpenAgain": "Nyisd meg a NeoPBX-et, hogy újra kapcsolódjon.",
   "stayReady": "Készen áll a hívásokra",

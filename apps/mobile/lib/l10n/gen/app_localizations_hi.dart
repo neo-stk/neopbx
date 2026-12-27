@@ -4265,6 +4265,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get stayConnecting => 'कनेक्ट हो रहा है';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX बंद था। $time से कॉल नहीं बजीं।';
+  }
+
+  @override
   String get stayOffline => 'अभी कॉल नहीं बजतीं';
 
   @override

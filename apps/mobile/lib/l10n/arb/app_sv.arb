@@ -1266,6 +1266,7 @@
   "statusUntilShort": "till {time}",
   "stayChannel": "Anslutning",
   "stayConnecting": "Ansluter",
+  "stayMissed": "NeoPBX var stoppat. Samtal har inte ringt sedan {time}.",
   "stayOffline": "Samtal ringer inte just nu",
   "stayOpenAgain": "Öppna NeoPBX för att ansluta igen.",
   "stayReady": "Redo för samtal",

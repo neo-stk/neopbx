@@ -1266,6 +1266,7 @@
   "statusUntilShort": "đến {time}",
   "stayChannel": "Kết nối",
   "stayConnecting": "Đang kết nối",
+  "stayMissed": "NeoPBX đã bị dừng. Cuộc gọi không đổ chuông từ {time}.",
   "stayOffline": "Cuộc gọi hiện không đổ chuông",
   "stayOpenAgain": "Mở NeoPBX để kết nối lại.",
   "stayReady": "Sẵn sàng nhận cuộc gọi",

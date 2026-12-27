@@ -4306,6 +4306,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get stayConnecting => 'Connexion en cours';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX était arrêté. Les appels n’ont pas sonné depuis $time.';
+  }
+
+  @override
   String get stayOffline => 'Les appels ne sonnent pas pour le moment';
 
   @override

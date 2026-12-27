@@ -8087,6 +8087,7 @@
     "stay": {
       "channel": "Conexiune",
       "connecting": "Se conectează",
+      "missed": "NeoPBX a fost oprit. Apelurile nu au sunat de la {time}.",
       "offline": "Apelurile nu sună acum",
       "open_again": "Deschide NeoPBX ca să se conecteze din nou.",
       "ready": "Gata pentru apeluri",

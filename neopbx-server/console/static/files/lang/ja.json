@@ -8087,6 +8087,7 @@
     "stay": {
       "channel": "接続",
       "connecting": "接続中",
+      "missed": "NeoPBX は停止していました。{time} から着信音が鳴っていません。",
       "offline": "今は着信しません",
       "open_again": "NeoPBX を開くと再接続します。",
       "ready": "通話を受けられます",

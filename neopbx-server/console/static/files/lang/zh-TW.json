@@ -8087,6 +8087,7 @@
     "stay": {
       "channel": "連線",
       "connecting": "正在連線",
+      "missed": "NeoPBX 曾被停止。自 {time} 起來電沒有響鈴。",
       "offline": "目前來電不會響鈴",
       "open_again": "開啟 NeoPBX 以重新連線。",
       "ready": "可以接聽來電",

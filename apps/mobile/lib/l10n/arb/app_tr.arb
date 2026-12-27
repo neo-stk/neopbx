@@ -1266,6 +1266,7 @@
   "statusUntilShort": "{time} saatine kadar",
   "stayChannel": "Bağlantı",
   "stayConnecting": "Bağlanıyor",
+  "stayMissed": "NeoPBX durdurulmuştu. Aramalar şu zamandan beri çalmadı: {time}.",
   "stayOffline": "Aramalar şu anda çalmıyor",
   "stayOpenAgain": "Yeniden bağlanmak için NeoPBX'i aç.",
   "stayReady": "Aramalara hazır",

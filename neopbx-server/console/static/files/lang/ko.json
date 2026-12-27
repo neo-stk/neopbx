@@ -8087,6 +8087,7 @@
     "stay": {
       "channel": "연결",
       "connecting": "연결 중",
+      "missed": "NeoPBX가 중지되어 있었습니다. {time}부터 전화가 울리지 않았습니다.",
       "offline": "지금은 전화가 울리지 않음",
       "open_again": "NeoPBX를 열면 다시 연결됩니다.",
       "ready": "전화를 받을 수 있음",

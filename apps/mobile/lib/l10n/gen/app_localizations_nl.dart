@@ -4291,6 +4291,11 @@ class AppLocalizationsNl extends AppLocalizations {
   String get stayConnecting => 'Verbinden';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX was gestopt. Oproepen gingen niet over sinds $time.';
+  }
+
+  @override
   String get stayOffline => 'Oproepen gaan nu niet over';
 
   @override

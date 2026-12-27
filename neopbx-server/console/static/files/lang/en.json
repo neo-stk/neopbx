@@ -8087,6 +8087,7 @@
     "stay": {
       "channel": "Connection",
       "connecting": "Connecting",
+      "missed": "NeoPBX was stopped. Calls have not rung since {time}.",
       "offline": "Calls do not ring now",
       "open_again": "Open NeoPBX to connect again.",
       "ready": "Ready for calls",

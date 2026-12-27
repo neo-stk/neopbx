@@ -8087,6 +8087,7 @@
     "stay": {
       "channel": "Ligação",
       "connecting": "A ligar",
+      "missed": "O NeoPBX estava parado. As chamadas não tocam desde {time}.",
       "offline": "As chamadas não tocam agora",
       "open_again": "Abre o NeoPBX para voltar a ligar.",
       "ready": "Pronto para chamadas",

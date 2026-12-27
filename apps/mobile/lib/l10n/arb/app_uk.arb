@@ -1266,6 +1266,7 @@
   "statusUntilShort": "до {time}",
   "stayChannel": "З'єднання",
   "stayConnecting": "З'єднання…",
+  "stayMissed": "NeoPBX було зупинено. Дзвінки не дзвонили з {time}.",
   "stayOffline": "Дзвінки зараз не дзвонять",
   "stayOpenAgain": "Відкрий NeoPBX, щоб під'єднатися знову.",
   "stayReady": "Готово до дзвінків",

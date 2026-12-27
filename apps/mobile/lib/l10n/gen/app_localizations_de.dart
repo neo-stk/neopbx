@@ -4302,6 +4302,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get stayConnecting => 'Wird verbunden';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX war beendet. Seit $time haben Anrufe nicht geklingelt.';
+  }
+
+  @override
   String get stayOffline => 'Anrufe klingeln gerade nicht';
 
   @override

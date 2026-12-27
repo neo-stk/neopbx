@@ -4287,6 +4287,11 @@ class AppLocalizationsHu extends AppLocalizations {
   String get stayConnecting => 'Kapcsolódás';
 
   @override
+  String stayMissed(String time) {
+    return 'A NeoPBX le volt állítva. A hívások nem csörögtek ettől kezdve: $time.';
+  }
+
+  @override
   String get stayOffline => 'A hívások most nem csörögnek';
 
   @override

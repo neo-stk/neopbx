@@ -1506,6 +1506,17 @@ void main() {
       uas['branch']!.registers = true;
       await service.confirmConnections(limit: const Duration(milliseconds: 300));
       expect(service.registeredSystems, {'fernhill', 'branch'});
+
+      // On a slow line an answer that comes late would cost a call its socket: not asked while one rings
+      final asked = (uas['fernhill']!.aliveChecks, uas['branch']!.aliveChecks);
+      final ringing = uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Anna Weber');
+      await _pumpMicrotasks();
+      await service.confirmConnections(limit: const Duration(milliseconds: 300));
+      expect((uas['fernhill']!.aliveChecks, uas['branch']!.aliveChecks), (asked.$1, asked.$2 + 1));
+      ringing.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      await service.confirmConnections(limit: const Duration(milliseconds: 300));
+      expect(uas['fernhill']!.aliveChecks, asked.$1 + 1);
     });
 
     // Handed to the phone's dialer before the app looks at its phone

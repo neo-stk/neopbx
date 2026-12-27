@@ -7735,6 +7735,12 @@ abstract class AppLocalizations {
   /// **'Connecting'**
   String get stayConnecting;
 
+  /// Product key mobile.stay.missed
+  ///
+  /// In en, this message translates to:
+  /// **'NeoPBX was stopped. Calls have not rung since {time}.'**
+  String stayMissed(String time);
+
   /// Product key mobile.stay.offline
   ///
   /// In en, this message translates to:

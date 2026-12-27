@@ -71,6 +71,7 @@ object StayConnected {
                         result.success(null)
                     }
                     "askBattery" -> result.success(askBattery(app))
+                    "missedSince" -> result.success(missedSince(app))
                     else -> result.notImplemented()
                 }
             }
@@ -81,6 +82,21 @@ object StayConnected {
         context.getSharedPreferences("stay_connected", Context.MODE_PRIVATE)
 
     fun wanted(context: Context) = prefs(context).getBoolean("wanted", false)
+
+    /**
+     * Since when nothing rang, in milliseconds since 1970, when the person opens the app after it was
+     * stopped; null when it ran, or was away no longer than between two looks. Android lets an app that was
+     * stopped by force say nothing before that.
+     */
+    private fun missedSince(context: Context): Long? = MissedCalls.since(
+        wanted = wanted(context),
+        serviceRan = StayConnectedReceiver.started,
+        lastRan = prefs(context).getLong("ran", 0),
+        now = System.currentTimeMillis(),
+        upFor = SystemClock.elapsedRealtime(),
+    )
+
+    fun ran(context: Context) = prefs(context).edit().putLong("ran", System.currentTimeMillis()).apply()
 
     /** Starts the service, or gives the running one its new notification. */
     fun start(context: Context): Boolean = try {
@@ -94,7 +110,7 @@ object StayConnected {
         false
     }
 
-    private fun sayOffline(context: Context) {
+    fun sayOffline(context: Context) {
         val prefs = prefs(context)
         val title = prefs.getString("offline", null) ?: return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -194,9 +210,10 @@ class StayConnectedService : Service() {
             return START_NOT_STICKY
         }
         StayConnected.clearOffline(this)
+        StayConnected.ran(this)
+        StayConnectedReceiver.started = true
         // Started by a restart, an update or Android itself: the engine signs in without a screen
         MainActivity.startEngineInBackground(this)
-        StayConnectedReceiver.started = true
         StayConnected.scheduleCheck(this)
         return START_STICKY
     }
@@ -243,8 +260,8 @@ class StayConnectedReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> StayConnected.start(app)
             CHECK -> {
-                // The person ended the app in the phone's settings: it stays ended until they open it
-                if (endedByPerson(app)) return
+                // The person ended the app with Android's Stop button: it stays ended until they open it
+                if (stoppedByPerson(app)) return StayConnected.sayOffline(app)
                 StayConnected.scheduleCheck(app)
                 StayConnected.start(app)
                 // The phone stays awake until every phone system answered, at most this long
@@ -259,11 +276,11 @@ class StayConnectedReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun endedByPerson(context: Context): Boolean {
+    private fun stoppedByPerson(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || started) return false
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val last = manager.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull()
-        return last?.reason == ApplicationExitInfo.REASON_USER_REQUESTED
+        return last != null && MissedCalls.stopped(last.reason == ApplicationExitInfo.REASON_USER_REQUESTED, last.description)
     }
 
     companion object {

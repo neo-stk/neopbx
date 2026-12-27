@@ -4279,6 +4279,11 @@ class AppLocalizationsFi extends AppLocalizations {
   String get stayConnecting => 'Yhdistetään';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX oli pysäytetty. Puhelut eivät ole soineet tästä lähtien: $time.';
+  }
+
+  @override
   String get stayOffline => 'Puhelut eivät soi nyt';
 
   @override

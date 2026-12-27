@@ -4270,6 +4270,11 @@ class AppLocalizationsDa extends AppLocalizations {
   String get stayConnecting => 'Opretter forbindelse';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX var stoppet. Opkald har ikke ringet siden $time.';
+  }
+
+  @override
   String get stayOffline => 'Opkald ringer ikke lige nu';
 
   @override

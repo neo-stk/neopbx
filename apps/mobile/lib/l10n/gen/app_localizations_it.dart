@@ -4293,6 +4293,11 @@ class AppLocalizationsIt extends AppLocalizations {
   String get stayConnecting => 'Connessione in corso';
 
   @override
+  String stayMissed(String time) {
+    return 'NeoPBX era fermo. Le chiamate non hanno squillato da: $time.';
+  }
+
+  @override
   String get stayOffline => 'Le chiamate ora non squillano';
 
   @override
