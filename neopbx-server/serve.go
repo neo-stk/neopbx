@@ -734,6 +734,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		log.Printf("ERROR: a listener for desk phones stopped: %v", err)
 		code = exitFailed
 	}
+	link.Leaving()
 	goodbye := siteSrv.stopping()
 	first.stopNow()
 	shutdown, done := context.WithTimeout(context.Background(), console.ShutdownTimeout)

@@ -525,6 +525,9 @@ func (o *OutboundDial) tryNext(c *Call) {
 		o.awaitAsterisk(c)
 		return
 	}
+	if o.staysForNext(c) {
+		return
+	}
 	outcome := OutcomeTrunksFailed
 	if len(o.d.Trunks) == 0 {
 		outcome = OutcomeNoRoute
@@ -537,6 +540,37 @@ func (o *OutboundDial) tryNext(c *Call) {
 		return
 	}
 	c.GiveUp(outcome, asterisk.CauseCongestion)
+}
+
+// leavingAgain is how soon an emergency call that no line took begins its route
+// again while the server stops.
+const leavingAgain = time.Second
+
+// staysForNext keeps an emergency call that no line took while the server stops:
+// a line may be back by the time the next one is up. The call is saved as one
+// whose lines are all still to try, which a server since 1.2.1 goes on with, and
+// this server tries them again as long as it runs. A call without any line to
+// try does not stay.
+func (o *OutboundDial) staysForNext(c *Call) bool {
+	if !o.emergency || !c.e.leaving.Load() && c.e.runCtx.Err() == nil {
+		return false
+	}
+	// The dial of a call taken over has only the lines that were left then
+	route, _, _ := c.e.emergencyChoicesAgain(c, &adoptDial{Extension: o.forExtension, Device: o.forDevice}, o.d.Number)
+	if len(route) == 0 {
+		route = o.d.Trunks
+	}
+	if !slices.ContainsFunc(route, func(ch TrunkChoice) bool { return ch.Skipped == "" }) {
+		return false
+	}
+	c.Logger().Warn("no line took an emergency call while the server stops; it tries them again, and so does the next server", "number", c.e.loggable(o.d.Number))
+	again := newEmergencyDial(o.d, Extension{ID: o.forExtension}, Device{ID: o.forDevice})
+	again.d.Trunks = route
+	again.asks, again.doubtful, again.holdUntil = o.asks, o.doubtful, o.holdUntil
+	*o = *again
+	c.dirty = true
+	c.After(checkedTimer, leavingAgain)
+	return true
 }
 
 // refusedHop is a hop of an emergency call Asterisk refused to dial. It refuses a
@@ -958,6 +992,17 @@ func (o *OutboundDial) endRing(c *Call) {
 	}
 	if o.limited || o.swallowed() {
 		o.leaveRinging(c)
+		return
+	}
+	if c.e.leaving.Load() {
+		// The server stops: the next one goes on with the call
+		if len(o.lineLegs()) == 0 {
+			o.tryNext(c)
+			return
+		}
+		o.ends = c.e.now().Add(o.emergencyRing(c))
+		c.dirty = true
+		c.After("outbound", o.ends.Sub(c.e.now()))
 		return
 	}
 	c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)

@@ -702,6 +702,14 @@ func (s *Service) Start(ctx context.Context) {
 	}
 }
 
+// Leaving tells the engine that the server stops, before Stop, which comes last:
+// the requests and jobs still out need the engine (engine.Engine.Leaving).
+func (s *Service) Leaving() {
+	if s != nil && s.eng != nil {
+		s.eng.Leaving()
+	}
+}
+
 // Stop ends the connection, the engine and the loop, and waits for them.
 // It sends nothing to Asterisk: calls that are up stay up, and new calls
 // take the failsafe dialplan until a server connects again.
