@@ -2210,6 +2210,10 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Egy korábbi szoftvertelepítés megszakadt ezen a számítógépen. A frissítés telepítése előtt egy rendszergazdának le kell futtatnia ezt: „sudo dpkg --configure -a”.';
+
+  @override
   String get desktopUpdateLocked => 'Egy másik program éppen szoftvert telepít. Próbáld újra a frissítést később.';
 
   @override
@@ -2230,6 +2234,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'Újraindítás most';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Egy fax még úton van a telefonrendszerhez. Indítsd újra, ha odaért.';
 
   @override
   String get desktopVoicemailMicDenied =>

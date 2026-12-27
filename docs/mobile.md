@@ -1499,19 +1499,25 @@ Who else can use the install key and the session on the same computer:
   nothing a phone system says reaches either.
   An exe or an AppImage installs a waiting update by itself at a quiet moment (`QuietMoment`,
   `quiet_moment.dart`): no call in any phone system of the app, ringing and held ones included, no
-  emergency call in the last hour (the time the server keeps for its call back), no fax on its
-  way or being written, no printout waiting, no open sheet and no words in the field with the
-  keyboard, and ten minutes without a key, a click, a call or a fax. The ten minutes count from
-  the start too, without the time the computer slept. The app looks every minute, asks the same
-  again right before and after it hands the package over, and cancels when something began
-  meanwhile. It asks nothing and brings no window up; the app comes back in the tray when it was
-  there. No version installs by itself twice, and between two such installs lies a day
-  (`UpdateTry`, kept in the preferences before the hand-over; a cancelled one does not count).
-  When the app comes back as the version before, it says so once. **Install updates while NeoPBX is
-  not in use** in Settings switches this off, and `"update_install": "on_quit"` in the policy file
-  does so for everyone (`"automatic"` fixes it on); a policy file that cannot be read counts as
-  `on_quit`. While an update waits, the strip has **Restart now** above Recent, so that no button
-  below it moves, and not during a call.
+  emergency call in the last hour (the time the server keeps for its call back, counted by a clock
+  nobody can set within one run of the app), no fax on its way or being written, no printout
+  waiting, no voicemail, greeting or recording that plays or is being recorded, no file in a chat
+  that uploads or waits to be sent, no open sheet and no words in the field with the keyboard, and
+  ten minutes without a key, a click, a call or a fax in the app. The ten minutes count from the
+  start and from a wake from sleep too. The app looks every minute, looks once more on GitHub right
+  before (a release withdrawn meanwhile stays out, and one of a channel the policy has left; while
+  GitHub does not answer it asks once an hour), asks for the quiet again right before and after it
+  hands the package over, and cancels when something began meanwhile. It asks nothing; the app comes
+  back in the tray when it was there, else with its window behind the one the person works in,
+  without the keyboard (on Wayland, where a program cannot refuse the keyboard, minimized)
+  (`--behind`). No version installs by itself twice (`UpdateTry`, kept in the preferences before the
+  hand-over), and between two such installs lies a day, also after one that worked; a cancelled one
+  does not count. When the app comes back as the version before, it says so once. **Install updates
+  while NeoPBX is not in use** in Settings switches this off, and `"update_install": "on_quit"` in
+  the policy file does so for everyone (`"automatic"` fixes it on); any other value counts as
+  `on_quit`, and so does a policy file that cannot be read. While an update waits, the strip has
+  **Restart now** above Recent, so that no button below it moves, and not during a call; when a fax
+  or a hang-up is still on its way it says so.
   Besides, the update installs when the person quits from the tray or presses "Install version …" in
   Settings, through the same checks as Quit (P155): never while a call runs or a fax is being
   handed to the phone system, and with Quit's question when printouts wait in the fax printer,
@@ -1553,35 +1559,57 @@ Who else can use the install key and the session on the same computer:
     again once the install is done, never while the old app still runs. An upgrade keeps the
     server an administrator preset (#1838). A finished update's folder stays until the next
     update; uninstalling removes them all (`update clean`, run by the MSI as the system).
-  - AppImage: a new file beside the old one, moved over it, started by a small shell once the old
-    app has ended, in the tray when it was there. The old file stays beside it
-    (`<name>.before-update`) for the new app's first 20 seconds: when the new one ends with an
-    error in that time, the shell puts the old one back and starts it. An AppImage in a folder the account cannot change
-    (put in /opt by root) is not offered: Settings says to move it.
-  - deb and rpm: **Install version …** in Settings, with an administrator's password each time, never
-    by itself and not at Quit. The app sends the signed list, its signature and the package through
-    stdin to `neopbx-fax-printer install-update`, which pkexec starts as root. Nothing comes as an
-    argument, and root opens no file of the account's. The package's polkit action
+  - AppImage: the hand-over writes a new file beside the old one and checks it; nothing else changes
+    until the app's last word before it quits, so a cancelled one leaves nothing. Then, unless a
+    call or a fax has begun, the running file gets a second name (`<name>.before-update`) and the
+    new one is moved over it, started by a small shell once the old app has ended, in the tray when
+    it was there. A call or a fax that begins after the file was moved goes on, with the fax printer
+    running: the app ends once it is over (after an emergency call an hour later, and at the next
+    quiet moment when nobody asked). Until then nothing else is downloaded or installed, and
+    **Restart now** only ends the app. Quit ends it too, and the new version starts, as after every
+    install at Quit (P155 (1)). Switching updates off during that time changes nothing, because the
+    new file is in place. Whether the app comes back in the tray or with its window is settled when
+    the file is moved. When the new one ends with an error in its first 20 seconds while the session
+    goes on, the shell puts the old one back and starts it; being told to end, as at a sign-out or a
+    shutdown, is no such error. The app takes the old file away once it has run for 25 seconds. When
+    the shell does not start, the old file goes back. A file that is no longer the one the app was
+    started from is neither replaced nor kept. An AppImage in a folder the account cannot change
+    (put in /opt by root) is not offered: Settings says to move it. Two accounts that share one
+    AppImage in a folder both can change update it under each other: the one still running keeps its
+    version until it ends. A sign-out is told from a crash by the session's screen and by
+    `loginctl`; where neither says so, an app that ends with an error at the sign-out brings the old
+    file back, and the update waits for Quit or **Restart now**.
+  - deb and rpm: **Install version …** in Settings, with an administrator's password each time,
+    never by itself and not at Quit. The app sends the signed list, its signature and the package
+    through stdin to `neopbx-fax-printer install-update`, which pkexec starts as root. Nothing comes
+    as an argument, and root opens no file of the account's. The package's polkit action
     (`linux/org.neopbx.app.policy`) covers that one command, asks each time (`auth_admin`), and only
     somebody at the computer itself. Started through pkexec, the program refuses every command but
     this one and `cups-setup`.
-    The step reads the policy file itself (one that cannot be read, or that others can write, holds
-    updates off) and makes a new folder in `/var/lib/neopbx-desktop`, after reading back that every
-    folder on the way is root's, no link, and for nobody else to write. It checks the list with the
-    key it carries, takes from it the package of its own kind and processor, at most at the size
-    signed there, and refuses a version that is not newer than the installed one, a package that
-    calls itself something else, a full disk, a package database that stays locked for a minute,
-    and another person's open NeoPBX. Then it says `ready`, and waits for the app's `go`. A closed
-    stdin before that cancels, after it nothing does.
-    The install itself is `finish-update`, in a systemd unit of its own
-    (`neopbx-desktop-update`; without systemd in a session of its own), so neither the app's end nor
-    a sign-out cuts the package manager off. It waits for the app and its fax printer, checks the
+    The step first drops what it inherits from its caller: resource limits, open files, the
+    environment. It reads the policy file itself and makes a new folder in
+    `/var/lib/neopbx-desktop`, after reading back that every folder on the way is root's, no link,
+    and for nobody else to write. The same holds for the policy file and its folder: one that cannot
+    be read, or that others can write, holds updates off. It checks the list with the key it
+    carries, takes from it the package of its own kind and processor, at most at the size signed
+    there, and refuses a version that is not newer than the installed one, a package that calls
+    itself something else, a full disk, a package database that stays locked for a minute, and
+    another person's open NeoPBX. Then it says `ready`, and waits for the app's `go`. A closed stdin
+    before that cancels, after it nothing does.
+    The install itself is `finish-update`, in a systemd unit of its own (`neopbx-desktop-update`),
+    so neither the app's end nor a sign-out cuts the package manager off, and a shutdown waits for
+    it. It waits for the app as long as that runs, since a call that began after the `go` goes on,
+    then for its fax printer. It asks the policy file and the installed version again, checks the
     package again, and runs apt-get, dnf or zypper: no questions, nothing removed, the repositories'
     signature checks as they are. What came of it is in `/var/lib/neopbx-desktop/result`; a small
-    shell of the account's waits for that and starts the app again, installed or not.
+    shell of the account's waits for that and starts the app again, installed or not, and never
+    while the unit runs.
+    An install that broke off is repaired by the next one, also at the same version. After a dpkg
+    that was killed, apt-get installs nothing until `dpkg --configure -a` has run. That finishes
+    other packages too, so the step leaves it to the administrator, and Settings names the command.
     Where this cannot work, Settings only says that the version is out and who installs it: no
-    pkexec, a system whose `/usr` is read-only, or a session polkit does not count as active, such as
-    a remote one (`can-install-update`).
+    pkexec, no systemd, a system whose `/usr` is read-only, an app that runs as root, or a session
+    polkit does not count as active, such as a remote one (`can-install-update`).
   - Disk image: installed for the whole computer, with no raised step of the app's (P155a (5)):
     Settings only says that the version is out and who installs it; nothing is downloaded and no
     installer is offered.

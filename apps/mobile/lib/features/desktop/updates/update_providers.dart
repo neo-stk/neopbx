@@ -50,70 +50,220 @@ class InstallStart {
 
   final bool quit;
 
-  /// The app's last word before it quits, where the step waits for one. It
-  /// throws [UpdateInstallRefused] when the step does not take it.
-  final Future<void> Function()? go;
+  /// The app's last word before it quits, where the step waits for one:
+  /// nothing it changes before this outlasts [cancel]. It asks [busy] once
+  /// more right before that, and throws [UpdateTakenBack] when it is; it
+  /// throws anything else when the install cannot go on.
+  final Future<void> Function(bool Function() busy)? go;
   final Future<void> Function()? cancel;
 }
 
-typedef PackageInstaller = Future<InstallStart> Function(File package, String kind, AppVersion version);
+/// A call or a fax began at the last moment: nothing was changed.
+class UpdateTakenBack implements Exception {
+  const UpdateTakenBack();
+}
+
+/// [unasked]: nobody pressed anything, so the window comes back behind what
+/// the person works in.
+typedef PackageInstaller = Future<InstallStart> Function(
+  File package,
+  String kind,
+  AppVersion version, {
+  required bool unasked,
+});
 
 /// Where the AppImage at [target] stays while the one after it shows that it starts.
 String appImageBefore(String target) => '$target.before-update';
 
 /// The command that starts the AppImage at [target] once the process [app]
 /// has ended: a small shell that waits for it. [hidden]: in the tray, as
-/// the app was. When the new one ends with an error in its first seconds, the
-/// one before takes its place again and starts, so nobody is left without
-/// their phone (#3228).
-(String, List<String>) appImageRestart(int app, String target, {bool hidden = false}) => (
+/// the app was; [behind]: without taking the keyboard. When the new one ends
+/// with an error in its first seconds, [before] takes its place again and
+/// starts, so nobody is left without their phone (#3228). A sign-out or a
+/// shutdown is no such error: the app was told to end, or the session's
+/// screen is gone.
+(String, List<String>) appImageRestart(
+  int app,
+  String target, {
+  String? before,
+  bool hidden = false,
+  bool behind = false,
+  Duration watch = const Duration(seconds: 20),
+}) => (
   '/bin/sh',
   [
     '-c',
-    r'while kill -0 "$1" 2>/dev/null; do sleep 0.1; done; t="$2"; b="$3"; shift 3; "$t" "$@" & p=$!; '
-        r'for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do sleep 1; kill -0 $p 2>/dev/null || break; done; '
-        r'if ! kill -0 $p 2>/dev/null && ! wait $p && [ -f "$b" ]; then mv -f "$b" "$t"; exec "$t" "$@"; fi; rm -f "$b"',
+    _restartScript,
     'neopbx-update',
     '$app',
     target,
-    appImageBefore(target),
+    before ?? '',
+    '${watch.inSeconds}',
     if (hidden) '--hidden',
+    if (behind) '--behind',
   ],
 );
 
-/// Puts [package] in the place of the AppImage at [target]: a new file of
-/// its own beside it, checked after the copy, made executable (755), then
-/// moved over the old one in one step. The target must be a plain file, not
-/// a link (which would replace whatever it points to).
-Future<void> replaceAppImage(File package, String target) async {
-  if (target.isEmpty || FileSystemEntity.typeSync(target, followLinks: false) != FileSystemEntityType.file) {
-    throw const FileSystemException('the AppImage is not a plain file');
-  }
-  final next = File('$target.update-${DateTime.now().microsecondsSinceEpoch}');
-  await next.create(exclusive: true);
-  try {
-    await package.openRead().pipe(next.openWrite());
-    if (await next.length() != await package.length()) throw const FileSystemException('copy');
-    final chmod = await Process.run('/bin/chmod', ['755', next.path]);
-    if (chmod.exitCode != 0) throw const FileSystemException('chmod');
-    // The one before under a second name, or a copy where a disk has none
-    final before = appImageBefore(target);
-    if (FileSystemEntity.typeSync(before, followLinks: false) != FileSystemEntityType.notFound) {
-      await File(before).delete();
+const _restartScript = r'''
+x=; w=
+case "$DISPLAY" in :*) x=${DISPLAY#:}; x=/tmp/.X11-unix/X${x%%.*};; esac
+case "$WAYLAND_DISPLAY" in "") ;; /*) w=$WAYLAND_DISPLAY;; *) w=$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY;; esac
+[ -S "$x" ] || x=
+[ -S "$w" ] || w=
+goes_on() {
+  [ -z "$x" ] || [ -S "$x" ] || return 1
+  [ -z "$w" ] || [ -S "$w" ] || return 1
+  [ -z "$XDG_SESSION_ID" ] || [ "$(loginctl show-session "$XDG_SESSION_ID" -p State --value 2>/dev/null)" != closing ]
+}
+while kill -0 "$1" 2>/dev/null; do sleep 0.1; done
+t="$2"; b="$3"; n="$4"; shift 4
+"$t" "$@" & p=$!
+i=0; while [ $i -lt "$n" ] && kill -0 $p 2>/dev/null; do sleep 1; i=$((i+1)); done
+if ! kill -0 $p 2>/dev/null; then
+  wait $p; c=$?
+  case $c in 0|129|130|137|143) exit 0;; esac
+  sleep 2; goes_on || exit 0
+  if [ -n "$b" ] && [ -f "$b" ]; then mv -f "$b" "$t" && exec "$t" "$@"; fi
+  exit 0
+fi
+[ -z "$b" ] || [ ! -f "$b" ] || rm -f "$b"
+''';
+
+/// A new AppImage beside the one at [target], whole and executable (755),
+/// that is not in its place yet. The target must be a plain file, not a link
+/// (which would replace whatever it points to), and still the file that runs
+/// ([running], as it was when the app started).
+class AppImageReplacement {
+  AppImageReplacement._(this._next, this.target, this._running);
+
+  final File _next;
+  final String target;
+  final FileStat? _running;
+
+  static Future<AppImageReplacement> prepare(File package, String target, {FileStat? running}) async {
+    if (target.isEmpty || FileSystemEntity.typeSync(target, followLinks: false) != FileSystemEntityType.file) {
+      throw const FileSystemException('the AppImage is not a plain file');
     }
-    final link = await Process.run('/bin/ln', [target, before]);
-    if (link.exitCode != 0) await File(target).copy(before);
-    await next.rename(target);
-  } on Object {
-    if (next.existsSync()) await next.delete();
-    rethrow;
+    final next = File('$target.update-${DateTime.now().microsecondsSinceEpoch}');
+    await next.create(exclusive: true);
+    final made = AppImageReplacement._(next, target, running);
+    try {
+      made._checkRunning();
+      final out = await next.open(mode: FileMode.writeOnly);
+      try {
+        await for (final chunk in package.openRead()) {
+          await out.writeFrom(chunk);
+        }
+        // On the disk before it takes the other's place: a power cut must not leave half a file there
+        await out.flush();
+      } finally {
+        await out.close();
+      }
+      if (await next.length() != await package.length()) throw const FileSystemException('copy');
+      final chmod = await Process.run('/bin/chmod', ['755', next.path]);
+      if (chmod.exitCode != 0) throw const FileSystemException('chmod');
+      return made;
+    } on Object {
+      await made.drop();
+      rethrow;
+    }
+  }
+
+  // Somebody put another file there meanwhile: neither to be replaced nor kept as the one before
+  void _checkRunning() {
+    final started = _running;
+    if (started == null) return;
+    final now = FileStat.statSync(target);
+    if (now.size != started.size || now.modified != started.modified) {
+      throw const FileSystemException('the AppImage is not the one that runs');
+    }
+  }
+
+  /// Takes the new file away again; nothing else was changed.
+  Future<void> drop() async {
+    if (_next.existsSync()) await _next.delete();
+  }
+
+  /// Moves the new file over the running one in one step. The running one
+  /// stays under a second name, which it gives; null where that name is
+  /// taken by something else, such as a folder. Not done while [busy].
+  Future<String?> commit({bool Function()? busy}) async {
+    _checkRunning();
+    final before = appImageBefore(target);
+    forgetAppImageBefore(target);
+    String? kept;
+    if (FileSystemEntity.typeSync(before, followLinks: false) == FileSystemEntityType.notFound) {
+      // A second name, or a copy where a disk has none
+      final link = await Process.run('/bin/ln', [target, before]);
+      if (link.exitCode != 0) await File(target).copy(before);
+      kept = before;
+    }
+    try {
+      if (busy?.call() ?? false) throw const UpdateTakenBack();
+      _next.renameSync(target);
+    } on Object {
+      if (kept != null) forgetAppImageBefore(target);
+      rethrow;
+    }
+    return kept;
+  }
+
+  /// Puts the file [before] that [commit] kept back in its place.
+  void undo(String? before) {
+    if (before != null) File(before).renameSync(target);
   }
 }
+
+/// Takes away the file of the version before, once the new one has shown
+/// that it starts. Only a plain file or a link: a folder of that name is
+/// somebody's.
+void forgetAppImageBefore(String target) {
+  final before = appImageBefore(target);
+  try {
+    if (const {
+      FileSystemEntityType.file,
+      FileSystemEntityType.link,
+    }.contains(FileSystemEntity.typeSync(before, followLinks: false))) {
+      File(before).deleteSync();
+    }
+  } on Object {
+    // Not this account's to change
+  }
+}
+
+/// Takes away what updates of the AppImage at [target] left beside it: the
+/// version before, and new files of a hand-over that was cut off.
+void tidyAppImage(String target) {
+  forgetAppImageBefore(target);
+  final old = DateTime.now().subtract(const Duration(hours: 1));
+  final left = RegExp('^${RegExp.escape(File(target).uri.pathSegments.last)}\\.update-\\d{10,20}\$');
+  try {
+    for (final f in File(target).parent.listSync(followLinks: false)) {
+      if (f is File && left.hasMatch(f.uri.pathSegments.last) && f.statSync().modified.isBefore(old)) f.deleteSync();
+    }
+  } on Object {
+    // Not this account's to change
+  }
+}
+
+/// The AppImage this app runs from, as it was at its start.
+final runningAppImageProvider = Provider<({String path, FileStat stat})?>((ref) {
+  final path = ownAppImage();
+  return path == null ? null : (path: path, stat: FileStat.statSync(path));
+});
 
 /// Starts a downloaded package the way its kind installs. [hidden]: the app
 /// comes back in the tray, as it was. Throws [UpdateInstallRefused] when
 /// the install does not start.
-Future<InstallStart> installPackage(File package, String kind, AppVersion version, {bool hidden = false}) async {
+Future<InstallStart> installPackage(
+  File package,
+  String kind,
+  AppVersion version, {
+  bool hidden = false,
+  bool behind = false,
+  ({String path, FileStat stat})? running,
+  @visibleForTesting String? restartShell,
+}) async {
   switch (kind) {
     case 'exe' || 'msi':
       // The fax printer program's update steps (P155a (2)): the helper hands the package over and waits; the
@@ -143,6 +293,7 @@ Future<InstallStart> installPackage(File package, String kind, AppVersion versio
           nonce: updateNonce(),
           app: pid,
           hidden: hidden,
+          behind: behind,
         ),
         mode: ProcessStartMode.detached,
       );
@@ -151,20 +302,41 @@ Future<InstallStart> installPackage(File package, String kind, AppVersion versio
       if (said != 'ready') throw UpdateInstallRefused(said);
       return InstallStart(quit: true, cancel: () => cancel.writeAsString(''));
     case 'appimage':
-      // The new AppImage takes the old one's place; the next start runs it.
-      final target = ownAppImage() ?? '';
-      await replaceAppImage(package, target);
-      // Started once this app has quit: started before, it would hand its start to the app still running
-      final (shell, args) = appImageRestart(pid, target, hidden: hidden);
-      await Process.start(shell, args, mode: ProcessStartMode.detached);
-      return const InstallStart(quit: true);
+      final replacement = await AppImageReplacement.prepare(
+        package,
+        running?.path ?? ownAppImage() ?? '',
+        running: running?.stat,
+      );
+      return InstallStart(
+        quit: true,
+        cancel: replacement.drop,
+        go: (busy) async {
+          final before = await replacement.commit(busy: busy);
+          // Started once this app has quit: started before, it would hand its start to the app still running
+          final (shell, args) = appImageRestart(
+            pid,
+            replacement.target,
+            before: before,
+            hidden: hidden,
+            behind: behind,
+          );
+          try {
+            await Process.start(restartShell ?? shell, args, mode: ProcessStartMode.detached);
+          } on Object {
+            // Nothing would start the new one: the version that runs stays the one that is there
+            replacement.undo(before);
+            rethrow;
+          }
+        },
+      );
     case 'deb' || 'rpm':
       final step = await LinuxHandOver.start(package);
       return InstallStart(
         quit: true,
         cancel: step.cancel,
-        go: () async {
-          final (shell, args) = linuxRestart(pid, await step.go(), hidden: hidden);
+        go: (busy) async {
+          if (busy()) throw const UpdateTakenBack();
+          final (shell, args) = linuxRestart(pid, await step.go(), hidden: hidden, behind: behind);
           await Process.start(shell, args, mode: ProcessStartMode.detached);
         },
       );
@@ -185,6 +357,7 @@ class UpdateState {
     this.cannotReplace = false,
     this.othersOpen = false,
     this.failedReason,
+    this.inPlace,
   });
 
   /// A checked update, downloaded and waiting to be installed.
@@ -212,6 +385,10 @@ class UpdateState {
   /// The administrator's install waits: someone else on the computer has
   /// NeoPBX open.
   final bool othersOpen;
+
+  /// The new version is in place already, and the app only has to end for it:
+  /// a call or a question held that up. Nothing else installs meanwhile.
+  final AppVersion? inPlace;
 
   UpdateState failedWith(AppVersion version, String reason) =>
       UpdateState(ready: ready, problem: problem, checkedAt: checkedAt, failed: version, failedReason: reason);
@@ -502,20 +679,37 @@ final updaterProvider = Provider<DesktopUpdater?>((ref) {
   );
 });
 
-typedef PackageStarter = Future<InstallStart> Function(File package, String kind, AppVersion version, {bool hidden});
+typedef PackageStarter = Future<InstallStart> Function(
+  File package,
+  String kind,
+  AppVersion version, {
+  bool hidden,
+  bool behind,
+});
 
 /// Starts a package's install (installPackage).
-final packageStarterProvider = Provider<PackageStarter>((ref) => installPackage);
+final packageStarterProvider = Provider<PackageStarter>(
+  (ref) =>
+      (package, kind, version, {hidden = false, behind = false}) => installPackage(
+        package,
+        kind,
+        version,
+        hidden: hidden,
+        behind: behind,
+        running: ref.read(runningAppImageProvider),
+      ),
+);
 
 /// The install as the app does it: the app comes back the way it was, in
 /// the tray when its window was hidden.
 final packageInstallerProvider = Provider<PackageInstaller>(
   (ref) =>
-      (package, kind, version) async => ref.read(packageStarterProvider)(
+      (package, kind, version, {required unasked}) async => ref.read(packageStarterProvider)(
         package,
         kind,
         version,
         hidden: !await ref.read(desktopWindowProvider).visible(),
+        behind: unasked,
       ),
 );
 
@@ -652,6 +846,8 @@ enum InstallOutcome {
 class Updates extends Notifier<UpdateState> {
   Timer? _timer;
   Timer? _quiet;
+  Timer? _settled;
+  DateTime? _askedAgain;
   String? _waitsFor;
   bool _checking = false;
   bool _installing = false;
@@ -670,16 +866,26 @@ class Updates extends Notifier<UpdateState> {
   /// The least time between two installs nobody asked for.
   static const quietBetween = Duration(days: 1);
 
+  /// When the last install nobody asked for was handed over.
+  static const unaskedKey = 'desktop.update_unasked_at';
+
+  /// How long the app runs before the file of the version before goes.
+  static const settled = Duration(seconds: 25);
+
   @override
   UpdateState build() {
     ref.onDispose(() {
       _timer?.cancel();
       _quiet?.cancel();
+      _settled?.cancel();
     });
     final updater = ref.watch(updaterProvider);
     if (updater != null && selfInstalling.contains(updater.kind)) {
       ref.watch(quietMomentProvider);
       _quiet = Timer.periodic(quietEvery, (_) => unawaited(installWhenQuiet()));
+      if (ref.read(runningAppImageProvider) case final image?) {
+        _settled = Timer(settled, () => tidyAppImage(image.path));
+      }
     }
     if (updater != null) {
       if (updater.kind != 'msi') unawaited(_afterTry(updater));
@@ -716,24 +922,42 @@ class Updates extends Notifier<UpdateState> {
   /// Installs the waiting update when nobody uses the app and nothing is
   /// under way in it (#3228): never one that was tried, and at most once a day.
   Future<void> installWhenQuiet() async {
+    final quiet = ref.read(quietMomentProvider)..minute();
     final ready = state.ready;
     final updater = ref.read(updaterProvider);
     if (ready == null || updater == null || state.failed != null || _installing || _checking) return;
     if (!selfInstalling.contains(updater.kind)) return;
     final policy = await ref.read(desktopPolicyProvider.future);
     if (policy.updates == false || !(await ref.read(desktopSettingsProvider.future)).updatesInstall) return;
-    final last = UpdateTry.read(await ref.read(preferencesProvider).getString(UpdateTry.key));
-    if (last != null &&
-        (last.version == ready.update.version || DateTime.now().difference(last.at).abs() < quietBetween)) {
-      return;
-    }
+    final prefs = ref.read(preferencesProvider);
+    final last = UpdateTry.read(await prefs.getString(UpdateTry.key));
+    final unasked = DateTime.tryParse(await prefs.getString(unaskedKey) ?? '');
+    if (last?.version == ready.update.version) return;
+    if (unasked != null && DateTime.now().difference(unasked).abs() < quietBetween) return;
     if (!ref.mounted) return;
-    final noise = ref.read(quietMomentProvider).noise;
+    final noise = quiet.noise;
     if (noise != _waitsFor) {
       _waitsFor = noise;
       if (noise != null) _log('waits', version: ready.update.version, reason: noise);
     }
-    if (noise == null) await _install(quitting: false, unasked: true);
+    if (noise != null || !await _stillOffered(ready.update.version)) return;
+    // Not let through, as by a fax printer that cannot pause: not again every minute
+    if (await _install(quitting: false, unasked: true) == InstallOutcome.cancelled) _askedAgain = DateTime.now();
+  }
+
+  /// Looks once more right before an install nobody asked for: a release
+  /// withdrawn meanwhile, or one of a channel the policy has left, stays out.
+  /// Asked at most once an hour while GitHub does not answer.
+  Future<bool> _stillOffered(AppVersion version) async {
+    final now = DateTime.now();
+    if (_askedAgain case final at? when now.difference(at).abs() < const Duration(hours: 1)) return false;
+    _askedAgain = now;
+    await check();
+    if (!ref.mounted) return false;
+    final looked = state.checkedAt;
+    final done = looked != null && !looked.isBefore(now) && state.problem == null;
+    if (done) _askedAgain = null;
+    return done && state.ready?.update.version == version;
   }
 
   Future<void> _tick() async {
@@ -749,7 +973,7 @@ class Updates extends Notifier<UpdateState> {
   /// meanwhile is not offered, and its files go.
   Future<void> check() async {
     final updater = ref.read(updaterProvider);
-    if (updater == null || _checking || _installing) return;
+    if (updater == null || _checking || _installing || state.inPlace != null) return;
     _checking = true;
     try {
       // The administrator's policy can switch updates off and fix the channel (P155)
@@ -804,7 +1028,9 @@ class Updates extends Notifier<UpdateState> {
       }
     } on UpdateException catch (e) {
       // Said in Settings, a bad signature with its own sentence, and logged (P155a (6))
-      state = UpdateState(problem: e.problem, checkedAt: DateTime.now());
+      // One that waits stays while GitHub does not answer: it was checked, and is again before it installs
+      final keeps = e.problem == UpdateProblem.unreachable ? state.ready : null;
+      state = UpdateState(ready: keeps, problem: e.problem, checkedAt: DateTime.now());
       _log('check_failed', problem: e.problem);
     } on Object catch (e) {
       state = UpdateState(problem: UpdateProblem.badDownload, checkedAt: DateTime.now());
@@ -842,14 +1068,19 @@ class Updates extends Notifier<UpdateState> {
   /// else; a call or a fax that starts while the package is handed over
   /// cancels the update for now (P155a (3)). [quitting]: asked by Quit, which
   /// goes on when the install does not start.
-  Future<InstallOutcome> installNow({bool quitting = false}) => _install(quitting: quitting, unasked: false);
+  /// With the new version in place, only the app's end is left to do; Quit
+  /// then quits as it always does, and the new version starts (P155 (1)).
+  Future<InstallOutcome> installNow({bool quitting = false}) async {
+    if (state.inPlace == null) return _install(quitting: quitting, unasked: false);
+    return quitting ? InstallOutcome.notNow : _endApp(ref.read(installGateProvider), _busy);
+  }
 
   /// [unasked]: by itself, so it has to stay quiet up to the end.
   Future<InstallOutcome> _install({required bool quitting, required bool unasked}) async {
     bool busy() => _busy() || unasked && ref.read(quietMomentProvider).noise != null;
     final ready = state.ready;
     final updater = ref.read(updaterProvider);
-    if (ready == null || updater == null || _installing || busy() || state.failed != null) {
+    if (ready == null || updater == null || _installing || busy() || state.failed != null || state.inPlace != null) {
       return InstallOutcome.notNow;
     }
     // A password question belongs to "Install version …" alone, not to Quit
@@ -874,11 +1105,12 @@ class Updates extends Notifier<UpdateState> {
       final version = ready.update.version;
       final prefs = ref.read(preferencesProvider);
       // Before the hand-over: whatever happens from here on, it was tried
-      final before = await prefs.getString(UpdateTry.key);
+      final before = (tried: await prefs.getString(UpdateTry.key), unasked: await prefs.getString(unaskedKey));
       await prefs.setString(UpdateTry.key, UpdateTry(version, DateTime.now()).text);
+      if (unasked) await prefs.setString(unaskedKey, DateTime.now().toUtc().toIso8601String());
       final InstallStart start;
       try {
-        start = await ref.read(packageInstallerProvider)(ready.file, updater.kind, version);
+        start = await ref.read(packageInstallerProvider)(ready.file, updater.kind, version, unasked: unasked);
       } on Object catch (e) {
         return await _notStarted(e, gate, ready, quitting: quitting);
       }
@@ -894,13 +1126,22 @@ class Updates extends Notifier<UpdateState> {
       await gate.stop();
       if (busy()) return await _cancel(start, gate, version, before);
       try {
-        await start.go?.call();
+        await start.go?.call(busy);
+      } on UpdateTakenBack {
+        return await _cancel(start, gate, version, before);
       } on Object catch (e) {
         await start.cancel?.call();
         return await _notStarted(e, gate, ready, quitting: quitting);
       }
       _log('installing', version: version, reason: unasked ? 'quiet' : null);
       state = UpdateState(checkedAt: state.checkedAt);
+      // One that began while the new version took its place goes on: the app ends once it is over
+      if (_busy()) {
+        _log('restart_waits', version: version);
+        state = UpdateState(inPlace: version, checkedAt: state.checkedAt);
+        await _endWhenOver(gate, unasked: unasked);
+        return InstallOutcome.started;
+      }
       await ref.read(desktopWindowProvider).quit();
       return InstallOutcome.started;
     } finally {
@@ -908,7 +1149,59 @@ class Updates extends Notifier<UpdateState> {
     }
   }
 
-  /// The install step did not start: said once, and the app goes on.
+  /// How often a waiting restart looks whether the call or the fax is over.
+  static const overEvery = Duration(seconds: 1);
+
+  bool _ending = false;
+  bool _ended = false;
+
+  /// Waits until the app may end after all, with the fax printer running
+  /// meanwhile, and ends it: no call and no fax, not in the hour after an
+  /// emergency call, and quiet again when nobody asked for the update. When
+  /// the person goes back at Quit's question, Restart now or the app's end
+  /// brings the new version.
+  Future<void> _endWhenOver(InstallGate gate, {required bool unasked}) async {
+    bool busy() =>
+        _busy() ||
+        ref.read(lastEmergencyCallProvider.notifier).within(QuietMoment.callBack) ||
+        unasked && ref.read(quietMomentProvider).noise != null;
+    await gate.resume();
+    while (true) {
+      while (ref.mounted && !_ended && (_ending || busy())) {
+        await Future<void>.delayed(overEvery);
+      }
+      if (!ref.mounted || _ended) return;
+      final outcome = await _endApp(gate, busy);
+      if (outcome == InstallOutcome.cancelled) {
+        if (!unasked) return;
+        await Future<void>.delayed(quietEvery);
+      }
+    }
+  }
+
+  /// Ends the app for the version in place: Quit's question, the fax printer,
+  /// and a last look for a call.
+  Future<InstallOutcome> _endApp(InstallGate gate, bool Function() busy) async {
+    if (_ending || _ended || busy()) return InstallOutcome.notNow;
+    _ending = true;
+    try {
+      if (!await gate.ask()) return InstallOutcome.cancelled;
+      if (!busy()) {
+        await gate.stop();
+        if (!busy()) {
+          _ended = true;
+          await ref.read(desktopWindowProvider).quit();
+          return InstallOutcome.started;
+        }
+      }
+      await gate.resume();
+      return InstallOutcome.notNow;
+    } finally {
+      _ending = false;
+    }
+  }
+
+  /// The install did not start: said once, and the app goes on.
   Future<InstallOutcome> _notStarted(
     Object e,
     InstallGate gate,
@@ -939,11 +1232,18 @@ class Updates extends Notifier<UpdateState> {
     return InstallOutcome.notStarted;
   }
 
-  Future<InstallOutcome> _cancel(InstallStart start, InstallGate gate, AppVersion version, String? before) async {
+  Future<InstallOutcome> _cancel(
+    InstallStart start,
+    InstallGate gate,
+    AppVersion version,
+    ({String? tried, String? unasked}) before,
+  ) async {
     await start.cancel?.call();
     // Not a try: nothing was installed, and the next quiet moment may do it
     final prefs = ref.read(preferencesProvider);
-    await (before == null ? prefs.remove(UpdateTry.key) : prefs.setString(UpdateTry.key, before));
+    for (final (key, value) in [(UpdateTry.key, before.tried), (unaskedKey, before.unasked)]) {
+      await (value == null ? prefs.remove(key) : prefs.setString(key, value));
+    }
     await gate.resume();
     _log('install_cancelled', version: version);
     return InstallOutcome.notNow;

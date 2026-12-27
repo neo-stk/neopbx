@@ -77,11 +77,11 @@ class DesktopSettingsSection extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
             child: Text(l10n.signInPresetServer(presetHost), style: NeoText.caption.copyWith(color: context.neo.ink2)),
           ),
-        if (update != null && updates.failed == null)
+        if (update?.update.version ?? updates.inPlace case final version? when updates.failed == null)
           LineRow(
             key: const ValueKey('desktop-update-install'),
             icon: NeoIcons.desktop,
-            label: l10n.desktopUpdateInstall('${update.update.version}'),
+            label: updates.inPlace != null ? l10n.desktopUpdateRestart : l10n.desktopUpdateInstall('$version'),
             opens: false,
             onPressed: busy ? null : () => unawaited(ref.read(updatesProvider.notifier).installNow()),
           ),
@@ -89,6 +89,7 @@ class DesktopSettingsSection extends ConsumerWidget {
               UpdateState(othersOpen: true) => l10n.desktopUpdateOthersOpen,
               UpdateState(failed: _?, failedReason: 'others_open') => l10n.desktopUpdateOthersOpen,
               UpdateState(failed: _?, failedReason: 'locked') => l10n.desktopUpdateLocked,
+              UpdateState(failed: _?, failedReason: 'interrupted') => l10n.desktopUpdateInterrupted,
               UpdateState(failed: _?, failedReason: 'no_space') => l10n.desktopUpdateNoSpace,
               UpdateState(failed: final v?) => l10n.desktopUpdateFailed('$v'),
               UpdateState(byAdministrator: final v?) => l10n.desktopUpdateByAdmin('$v'),

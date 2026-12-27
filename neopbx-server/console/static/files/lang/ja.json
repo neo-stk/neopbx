@@ -61,6 +61,7 @@
     "event_app_signed_in": "アプリにサインイン",
     "event_codes_renewed": "新しい回復コード",
     "event_disabled": "アカウント無効化",
+    "event_email_changed": "メールアドレスが変更されました",
     "event_email_confirmed": "メールアドレス確認済み",
     "event_enabled": "アカウント有効化",
     "event_factor_off": "第 2 要素を削除",
@@ -696,7 +697,8 @@
     "import_column_missing": "ファイルに列 {column} がありません。",
     "import_department_unknown": "追加できる部署 {value} はありません。",
     "import_destination_unknown": "番号 {value} の内線、グループ、キューはここにありません。",
-    "import_did_unknown": "{value} に合う番号がここにないか、前の行ですでに使われています。除外しました。",
+    "import_did_in_use": "{value} にはすでに転送先があり、そのままにします。除外しました。",
+    "import_did_unknown": "{value} に一致する番号はありません。除外しました。",
     "import_invalid": "見出し行とその下に 1 行以上ある CSV ファイルではありません。",
     "import_number_rounded": "表計算ソフトがこの番号を丸めたため、末尾の数字が失われています。列を文字列の書式にして、ファイルを保存し直してください。",
     "import_person_unknown": "アドレス {value} のアカウントはありません。ユーザーなしで追加しました。",
@@ -1216,6 +1218,7 @@
     "schedule_range_invalid": "各時間帯には曜日と、HH:MM 形式で終了より前の開始があり、同じ日の時間帯は重なりません。",
     "scopes_invalid": "スコープはスペースで区切った語です。",
     "second_factor_enrolment_required": "続ける前に2つ目の要素をオンにしてください。",
+    "second_factor_locked": "このアカウントで間違ったコードが多すぎます。パスキーかリカバリーコードを使うか、1 時間後にもう一度お試しください。",
     "second_factor_rate_limited": "コードの入力が多すぎます。5 分待ってからもう一度試してください。",
     "second_factor_required": "このサーバーでは第2の認証要素が必須です。",
     "security_action_invalid": "アクションは allow または block です。",
@@ -6194,7 +6197,8 @@
     "row": "行",
     "run": "インポート",
     "run_one": "{count} 行をインポート",
-    "run_other": "{count} 行をインポート"
+    "run_other": "{count} 行をインポート",
+    "save_left": "除外した行を保存"
   },
   "incoming": {
     "after": "経過後",
@@ -7827,12 +7831,14 @@
       "update_failed": "バージョン {version} をインストールできませんでした。NeoPBX はこれまでどおり動作します。",
       "update_failed_short": "更新に失敗",
       "update_install": "バージョン {version} をインストール",
+      "update_interrupted": "このコンピューターで以前のソフトウェアのインストールが中断されました。アップデートの前に、管理者が「sudo dpkg --configure -a」を実行する必要があります。",
       "update_locked": "現在、別のプログラムがソフトウェアをインストールしています。後でもう一度アップデートしてください。",
       "update_no_space": "このコンピューターにはアップデートに必要な空き容量がありません。",
       "update_not_writable": "NeoPBX は自分のフォルダーで自身を置き換えられません。アップデートを受け取るには、AppImage を変更できるフォルダーに移動してください。",
       "update_others_open": "このコンピューターで別のユーザーが NeoPBX を開いています。閉じられてからアップデートをインストールしてください。",
       "update_ready": "バージョン {version} の準備ができました。NeoPBX を再起動して使います。",
       "update_restart": "今すぐ再起動",
+      "update_waits_fax": "ファックスを電話システムへ送っている途中です。届いてから再起動してください。",
       "voicemail_mic_denied": "あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。"
     },
     "dial": {
@@ -8804,6 +8810,8 @@
     "forwarding_incomplete": "転送ルールに転送先がありません。",
     "forwarding_read_only": "これらのルールは表示できますが、変更はできません。",
     "import_intro": "最初の行に列名を書きます: username、email、first_name、last_name、department、role。3CX のユーザーエクスポートも使えます。全員にパスワードリンクが発行されます。最大 {max} 行です。",
+    "import_mail": "全員にパスワードリンクをメールで送る",
+    "import_mail_hint": "オフの場合、リンクはインポート後に一度だけ表示されます。ご自身で渡してください。",
     "import_title": "ユーザーをインポート",
     "inside_callers": "{what} (内線からの着信)",
     "invitation_expired": "{date} に期限切れ",
@@ -10747,12 +10755,15 @@
         "subject_out": "{to} へのファクス"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "サーバーがDKIMまたはSPFの合格を報告するようにするか、個人のシークレットを有効にするよう、管理者に依頼してください。",
+        "dmarc_only_secret": "代わりに自分専用のFAXアドレスに送ってください。FAX送信フォームで確認できます。",
         "how_address": "FAXを送るには、<number> の部分をFAX番号にして {address} 宛てに書き、文書をPDFまたは画像で添付してください。",
         "how_subject": "FAXを送るには、件名をFAX番号にして {address} 宛てに書き、文書をPDFまたは画像で添付してください。",
         "lead": "FAXメールボックスへのメールはFAXとして送信されませんでした。",
         "lead_named": "メール「{subject}」はFAXとして送信されませんでした。",
         "reason": {
           "corrupt": "添付ファイルを読み取れませんでした。",
+          "dmarc_only": "メールサーバーの報告だけでは、メールがあなたからのものだと確認できませんでした。",
           "no_document": "メールに送るものがありません。PDFまたは画像を添付してください。",
           "not_allowed": "あなたのアカウントはFAXを送信できません。FAXボックスと内線が必要です。",
           "number_missing": "メールにFAXの宛先番号が書かれていません。",
@@ -10872,6 +10883,11 @@
         "lead_passkey_unnamed": "パスキーが {username} に追加されました。",
         "lead_totp": "今後は認証アプリが {username} へのサインインを確認します。",
         "subject": "アカウントに 2 つ目の要素が追加されました"
+      },
+      "second_factor_locked": {
+        "lead": "誰かが {username} の正しいパスワードを入力し、その後に間違ったコードを何度も入力しました。",
+        "subject": "{username} で間違ったコードが多すぎます",
+        "until": "{time} まで、このアカウントでは認証アプリのコードを使えません。パスキーとリカバリーコードは引き続き使えます。"
       },
       "second_factor_removed": {
         "lead_admin": "管理者が {username} の認証アプリとパスキーを削除しました。",
@@ -11628,7 +11644,7 @@
       "mail_address": "FAXメールボックスのアドレス",
       "mail_address_help": "例: fax@example.com。番号をアドレスに入れる場合は fax+03023125417@example.com 宛てに書きます。",
       "mail_authserv_id": "信頼するメールサーバー",
-      "mail_authserv_id_help": "受信したメールの Authentication-Results ヘッダーにメールサーバーが書き込む名前です（例: mx.example.com）。そのDMARC、DKIM、SPFの結果で送信者を確認します。空欄の場合はどのヘッダーも信頼しません。",
+      "mail_authserv_id_help": "受信したメールの Authentication-Results ヘッダーにメールサーバーが書き込む名前です（例: mx.example.com）。その中で送信者のドメインについてDKIMまたはSPFが合格していれば送信者を確認できます。DMARCの合格だけでは確認できません。空欄の場合はどのヘッダーも信頼しません。",
       "mail_box_title": "メールボックス",
       "mail_check": "メールボックスを確認",
       "mail_check_failed": "確認できませんでした。",

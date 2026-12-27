@@ -3187,6 +3187,10 @@
       }
     }
   },
+  "desktopUpdateInterrupted": "An earlier software install on this computer was cut off. An administrator has to run “sudo dpkg --configure -a” before the update can go in.",
+  "@desktopUpdateInterrupted": {
+    "description": "Product key mobile.desktop.update_interrupted"
+  },
   "desktopUpdateLocked": "Another program is installing software at the moment. Try the update again later.",
   "@desktopUpdateLocked": {
     "description": "Product key mobile.desktop.update_locked"
@@ -3215,6 +3219,10 @@
   "desktopUpdateRestart": "Restart now",
   "@desktopUpdateRestart": {
     "description": "Product key mobile.desktop.update_restart"
+  },
+  "desktopUpdateWaitsFax": "A fax is still going to the phone system. Restart once it is there.",
+  "@desktopUpdateWaitsFax": {
+    "description": "Product key mobile.desktop.update_waits_fax"
   },
   "desktopVoicemailMicDenied": "NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer's settings, then try again.",
   "@desktopVoicemailMicDenied": {

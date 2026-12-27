@@ -4015,6 +4015,12 @@ abstract class AppLocalizations {
   /// **'Install version {version}'**
   String desktopUpdateInstall(String version);
 
+  /// Product key mobile.desktop.update_interrupted
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier software install on this computer was cut off. An administrator has to run “sudo dpkg --configure -a” before the update can go in.'**
+  String get desktopUpdateInterrupted;
+
   /// Product key mobile.desktop.update_locked
   ///
   /// In en, this message translates to:
@@ -4050,6 +4056,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restart now'**
   String get desktopUpdateRestart;
+
+  /// Product key mobile.desktop.update_waits_fax
+  ///
+  /// In en, this message translates to:
+  /// **'A fax is still going to the phone system. Restart once it is there.'**
+  String get desktopUpdateWaitsFax;
 
   /// Product key mobile.desktop.voicemail_mic_denied
   ///

@@ -2203,6 +2203,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Một lần cài đặt phần mềm trước đó trên máy tính này đã bị gián đoạn. Quản trị viên phải chạy “sudo dpkg --configure -a” trước khi có thể cài đặt bản cập nhật.';
+
+  @override
   String get desktopUpdateLocked => 'Một chương trình khác đang cài đặt phần mềm. Hãy thử cập nhật lại sau.';
 
   @override
@@ -2223,6 +2227,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'Khởi động lại';
+
+  @override
+  String get desktopUpdateWaitsFax =>
+      'Một bản fax vẫn đang được gửi đến hệ thống điện thoại. Hãy khởi động lại khi gửi xong.';
 
   @override
   String get desktopVoicemailMicDenied =>

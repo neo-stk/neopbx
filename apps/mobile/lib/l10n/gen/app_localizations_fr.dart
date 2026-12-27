@@ -2218,6 +2218,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Une installation de logiciel précédente a été interrompue sur cet ordinateur. Un administrateur doit exécuter « sudo dpkg --configure -a » avant que la mise à jour puisse être installée.';
+
+  @override
   String get desktopUpdateLocked =>
       'Un autre programme installe des logiciels en ce moment. Réessaie la mise à jour plus tard.';
 
@@ -2239,6 +2243,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'Redémarrer';
+
+  @override
+  String get desktopUpdateWaitsFax =>
+      'Un fax est encore en route vers le système téléphonique. Redémarre une fois qu’il y est.';
 
   @override
   String get desktopVoicemailMicDenied =>

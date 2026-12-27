@@ -34,7 +34,7 @@ String _updates(Ref ref) {
   if (updater == null) return 'Updates: off (${ref.read(updaterOffProvider) ?? 'unknown'})';
   final s = ref.read(updatesProvider);
   return 'Updates: kind=${updater.kind}, version=${updater.current}, '
-      'ready=${s.ready?.update.version ?? 'none'}, problem=${s.problem?.name ?? 'none'}, '
+      'ready=${s.ready?.update.version ?? 'none'}, ${s.inPlace == null ? '' : 'in_place=${s.inPlace}, '}problem=${s.problem?.name ?? 'none'}, '
       'checked=${s.checkedAt?.toUtc().toIso8601String() ?? 'not yet'}';
 }
 

@@ -66,23 +66,64 @@ void main() {
     await expectLater(under.go(), throwsA(isA<UpdateInstallRefused>()));
   });
 
-  test('the app starts again once root\'s result is there, not before', () async {
-    final app = await Process.start('sleep', ['30']);
-    final program = File('${dir.path}/neopbx')..writeAsStringSync('#!/bin/sh\necho "x\$@" >"${dir.path}/started"\n');
-    await Process.run('chmod', ['755', program.path]);
-    final result = File('${dir.path}/result')..writeAsStringSync('other 1.1.0 installed\n');
-    final (shell, args) = linuxRestart(app.pid, 'abc', hidden: true, result: result.path, program: program.path);
-    final waiter = await Process.start(shell, args);
-    app.kill();
-    await app.exitCode;
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    expect(File('${dir.path}/started').existsSync(), isFalse, reason: 'the result is another one\'s');
-    result.writeAsStringSync('abc 1.1.0 failed\n');
-    expect(await waiter.exitCode, 0);
-    expect(File('${dir.path}/started').readAsStringSync(), 'x--hidden\n');
-    expect(linuxFailure('1.1.0', path: result.path), 'failed');
-    expect(linuxFailure('1.2.0', path: result.path), isNull);
-    result.writeAsStringSync('abc 1.1.0 installed\n');
-    expect(linuxFailure('1.1.0', path: result.path), isNull);
+  group('the app starts again', () {
+    late File started;
+    late File result;
+    // What systemctl says about the install's unit; nothing without the file
+    late File unit;
+    late (String, List<String>) command;
+    late Process app;
+    setUp(() async {
+      started = File('${dir.path}/started');
+      unit = File('${dir.path}/unit')..writeAsStringSync('active');
+      result = File('${dir.path}/result')..writeAsStringSync('other 1.1.0 installed\n');
+      final program = File('${dir.path}/neopbx')..writeAsStringSync('#!/bin/sh\necho "x\$@" >"${started.path}"\n');
+      final systemctl = File('${dir.path}/systemctl')
+        ..writeAsStringSync('#!/bin/sh\n[ "\$*" = "is-active neopbx-desktop-update" ] && cat "${unit.path}"\n');
+      await Process.run('chmod', ['755', program.path, systemctl.path]);
+      app = await Process.start('sleep', ['30']);
+      command = linuxRestart(
+        app.pid,
+        'abc',
+        hidden: true,
+        behind: true,
+        result: result.path,
+        systemctl: systemctl.path,
+        program: program.path,
+      );
+    });
+    Future<Process> waiting() async {
+      final waiter = await Process.start(command.$1, command.$2);
+      addTearDown(waiter.kill);
+      app.kill();
+      await app.exitCode;
+      return waiter;
+    }
+
+    test('once root\'s result is there, not before', () async {
+      final waiter = await waiting();
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      expect(started.existsSync(), isFalse, reason: 'the result is another one\'s');
+      result.writeAsStringSync('abc 1.1.0 failed\n');
+      expect(await waiter.exitCode, 0);
+      expect(started.readAsStringSync(), 'x--hidden --behind\n');
+      expect(linuxFailure('1.1.0', path: result.path), 'failed');
+      expect(linuxFailure('1.2.0', path: result.path), isNull);
+      result.writeAsStringSync('abc 1.1.0 installed\n');
+      expect(linuxFailure('1.1.0', path: result.path), isNull);
+    });
+
+    test('without a result once the install\'s unit has ended, never while it runs', () async {
+      final waiter = await waiting();
+      for (final state in ['active', 'deactivating', 'activating']) {
+        unit.writeAsStringSync(state);
+        // Longer than the shell gives a unit that has ended
+        await Future<void>.delayed(const Duration(milliseconds: 2700));
+        expect(started.existsSync(), isFalse, reason: state);
+      }
+      unit.writeAsStringSync('inactive');
+      expect(await waiter.exitCode, 0);
+      expect(started.existsSync(), isTrue);
+    });
   });
 }

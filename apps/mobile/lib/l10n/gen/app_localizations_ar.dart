@@ -2190,6 +2190,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'انقطع تثبيت سابق لبرامج على هذا الكمبيوتر. يجب أن يشغّل مسؤول الأمر “sudo dpkg --configure -a” قبل أن يمكن تثبيت التحديث.';
+
+  @override
   String get desktopUpdateLocked => 'يقوم برنامج آخر بتثبيت برامج في الوقت الحالي. حاول التحديث مرة أخرى لاحقًا.';
 
   @override
@@ -2209,6 +2213,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'إعادة التشغيل الآن';
+
+  @override
+  String get desktopUpdateWaitsFax => 'لا يزال فاكس في طريقه إلى نظام الهاتف. أعد التشغيل بعد وصوله.';
 
   @override
   String get desktopVoicemailMicDenied =>

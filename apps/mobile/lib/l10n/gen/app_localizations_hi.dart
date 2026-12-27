@@ -2204,6 +2204,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'इस कंप्यूटर पर सॉफ़्टवेयर का पिछला इंस्टॉलेशन बीच में रुक गया था। अपडेट इंस्टॉल होने से पहले किसी व्यवस्थापक को “sudo dpkg --configure -a” चलाना होगा।';
+
+  @override
   String get desktopUpdateLocked =>
       'अभी कोई दूसरा प्रोग्राम सॉफ़्टवेयर इंस्टॉल कर रहा है। अपडेट को बाद में फिर से आज़माएँ।';
 
@@ -2225,6 +2229,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'अभी रीस्टार्ट करें';
+
+  @override
+  String get desktopUpdateWaitsFax => 'एक फ़ैक्स अभी फ़ोन सिस्टम तक जा रहा है। उसके पहुँचने पर रीस्टार्ट करें।';
 
   @override
   String get desktopVoicemailMicDenied =>

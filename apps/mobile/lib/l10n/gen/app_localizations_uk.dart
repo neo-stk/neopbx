@@ -2206,6 +2206,10 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Попереднє встановлення програм на цьому комп’ютері перервалося. Перш ніж оновлення можна буде встановити, адміністратор має виконати «sudo dpkg --configure -a».';
+
+  @override
   String get desktopUpdateLocked => 'Зараз інша програма встановлює програмне забезпечення. Спробуй оновити пізніше.';
 
   @override
@@ -2226,6 +2230,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'Перезапустити';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Факс ще передається до телефонної системи. Перезапусти, коли він буде там.';
 
   @override
   String get desktopVoicemailMicDenied =>

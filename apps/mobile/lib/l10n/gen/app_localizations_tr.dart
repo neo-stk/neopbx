@@ -2202,6 +2202,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Bu bilgisayardaki önceki bir yazılım kurulumu yarıda kesildi. Güncelleme yüklenmeden önce bir yöneticinin “sudo dpkg --configure -a” komutunu çalıştırması gerekir.';
+
+  @override
   String get desktopUpdateLocked => 'Şu anda başka bir program yazılım yüklüyor. Güncellemeyi daha sonra yeniden dene.';
 
   @override
@@ -2222,6 +2226,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'Şimdi başlat';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Bir faks hâlâ telefon sistemine gidiyor. Ulaştığında yeniden başlat.';
 
   @override
   String get desktopVoicemailMicDenied =>

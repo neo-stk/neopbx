@@ -14,13 +14,17 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // updateLab is a computer with NeoPBX 1.3.0 from a deb and a signed 1.3.1.
@@ -32,11 +36,20 @@ type updateLab struct {
 	list      map[string]any
 	installed string
 	dpkg      string // its state in dpkg
+	calls     string // what the package calls itself
 	called    [][]string
-	fail      bool
+	fail      error // what the package manager ends with
 	detached  [][]string
-	finish    bool // finish-update runs when it is started
+	finish    bool   // finish-update runs when it is started
+	before    func() // right before finish-update
+	unit      bool   // systemd runs
 }
+
+// ended is a program that ended with it.
+type ended int
+
+func (e ended) Error() string { return "exit status " + strconv.Itoa(int(e)) }
+func (e ended) ExitCode() int { return int(e) }
 
 func newUpdateLab(t *testing.T) *updateLab {
 	t.Helper()
@@ -47,12 +60,13 @@ func newUpdateLab(t *testing.T) *updateLab {
 	if err := os.Chmod(root, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	l := &updateLab{t: t, key: key, pkg: bytes.Repeat([]byte("package "), 40_000), installed: "1.3.0", dpkg: "installed", finish: true}
-	l.linuxUpdate = &linuxUpdate{app: root + "/opt/neopbx", state: root + "/var/neopbx-desktop", policy: root + "/policy.json",
+	l := &updateLab{t: t, key: key, pkg: bytes.Repeat([]byte("package "), 40_000), installed: "1.3.0", dpkg: "installed", calls: "neopbx-desktop 1.3.1", finish: true, unit: true}
+	l.linuxUpdate = &linuxUpdate{app: root + "/opt/neopbx", state: root + "/var/neopbx-desktop", policy: root + "/etc/neopbx/policy.json",
 		proc: root + "/proc", root: root, owner: os.Getuid(), keys: []ed25519.PublicKey{pub},
 		command: l.run, readlink: os.Readlink, locked: func(string) bool { return false }, detach: l.start,
+		exists: func(string) bool { return false }, journal: root + "/updates", systemd: func() bool { return l.unit }, log: io.Discard,
 		receive: 5 * time.Second, goWait: 5 * time.Second, lockWait: 50 * time.Millisecond, appWait: 50 * time.Millisecond, poll: 5 * time.Millisecond}
-	for _, dir := range []string{l.app, root + "/var", l.proc} {
+	for _, dir := range []string{l.app, root + "/var", l.proc, l.journal, root + "/etc/neopbx"} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -78,12 +92,20 @@ func (l *updateLab) run(_ context.Context, name string, args ...string) (out, er
 	case "dpkg-query":
 		return []byte(l.dpkg + " " + l.installed), []byte("a warning"), nil
 	case "dpkg-deb":
-		return []byte("neopbx-desktop 1.3.1"), nil, nil
-	case "apt-get":
-		if l.fail {
-			return nil, []byte("E: unmet dependencies"), errors.New("exit status 100")
+		return []byte(l.calls), nil, nil
+	case "rpm":
+		if args[0] == "-qp" {
+			return []byte(l.calls), []byte("warning: header"), nil
 		}
-		l.installed = "1.3.1"
+		return []byte("installed " + l.installed), nil, nil
+	case "apt-get", "dnf", "zypper":
+		if l.fail != nil {
+			return nil, []byte("E: unmet dependencies"), l.fail
+		}
+		if filepath.Base(name) == "apt-get" && l.interrupted("deb") {
+			return nil, []byte("E: dpkg was interrupted, you must manually run 'dpkg --configure -a' to correct the problem."), ended(100)
+		}
+		l.installed, l.dpkg = "1.3.1", "installed"
 	}
 	return nil, nil, nil
 }
@@ -91,11 +113,18 @@ func (l *updateLab) run(_ context.Context, name string, args ...string) (out, er
 func (l *updateLab) start(args []string) error {
 	l.detached = append(l.detached, args)
 	if l.finish {
+		if l.before != nil {
+			l.before()
+		}
 		uid, _ := strconv.Atoi(args[6])
-		l.linuxUpdate.finish(args[2], args[4], uid)
+		app, _ := strconv.Atoi(args[8])
+		l.linuxUpdate.finish(args[2], args[4], uid, app)
 	}
 	return nil
 }
+
+// appPid is the app that asks.
+const appPid = 40
 
 // stdin is what the app sends up to its "go".
 func (l *updateLab) stdin() []byte {
@@ -130,7 +159,7 @@ func (l *updateLab) send(data []byte, hold bool) (said []string) {
 		defer w.Close()
 	}
 	var out bytes.Buffer
-	l.install(r, &out, 1000)
+	l.install(r, &out, 1000, appPid)
 	return strings.Split(strings.TrimSpace(out.String()), "\n")
 }
 
@@ -143,7 +172,7 @@ func (l *updateLab) result() string {
 // installs reports whether the package manager was asked to change something.
 func (l *updateLab) installs() (cmds [][]string) {
 	for _, c := range l.called {
-		if filepath.Base(c[0]) == "apt-get" {
+		if slices.Contains([]string{"apt-get", "dnf", "zypper"}, filepath.Base(c[0])) {
 			cmds = append(cmds, c)
 		}
 	}
@@ -191,6 +220,44 @@ func TestInstallUpdateRepairsAnInstallThatBrokeOff(t *testing.T) {
 	if got := l.result(); got != "1.3.1 installed" {
 		t.Errorf("the result is %q", got)
 	}
+	// The new version is there but was never set up: apt-get goes on with it, not with --reinstall
+	for _, state := range []string{"unpacked", "half-configured"} {
+		l = newUpdateLab(t)
+		l.installed, l.dpkg = "1.3.1", state
+		l.send(append(l.stdin(), "go\n"...), false)
+		if got := l.result(); got != "1.3.1 installed" || slices.Contains(l.installs()[0], "--reinstall") {
+			t.Errorf("%s: the result is %q, ran %v", state, got, l.installs())
+		}
+	}
+}
+
+// After a dpkg that was cut off apt-get installs nothing before
+// "dpkg --configure -a", which finishes other people's packages too: this
+// step says so and does not run it.
+func TestInstallUpdateLeavesACutOffDpkgToTheAdministrator(t *testing.T) {
+	cut := func(l *updateLab) { l.write(l.journal+"/0001", "Package: something-else") }
+	l := newUpdateLab(t)
+	cut(l)
+	if said := l.send(append(l.stdin(), "go\n"...), false); len(said) != 1 || said[0] != string(refusedRepair) {
+		t.Errorf("said %q", said)
+	}
+	l = newUpdateLab(t)
+	l.before = func() { cut(l) }
+	l.send(append(l.stdin(), "go\n"...), false)
+	if got := l.result(); got != "1.3.1 interrupted" || len(l.installs()) != 0 {
+		t.Errorf("the result is %q, ran %v", got, l.installs())
+	}
+	for _, c := range append(l.called, l.installs()...) {
+		if filepath.Base(c[0]) == "dpkg" {
+			t.Errorf("ran %v", c)
+		}
+	}
+	// What dpkg leaves there when it ended well is no such sign
+	l = newUpdateLab(t)
+	l.write(l.journal+"/tmp.i", "")
+	if l.interrupted("deb") {
+		t.Error("tmp.i counts as cut off")
+	}
 }
 
 // Every refusal comes before "ready", and nothing is installed or left.
@@ -221,6 +288,26 @@ func TestInstallUpdateRefuses(t *testing.T) {
 		"a list that does not say":             {change: func(l *updateLab) { delete(l.list, "prerelease") }, want: refusedPolicy},
 		"updates switched off":                 {change: func(l *updateLab) { l.write(l.policy, `{"updates": false}`) }, want: refusedPolicy},
 		"a policy that does not read":          {change: func(l *updateLab) { l.write(l.policy, `{"updates": fal`) }, want: refusedPolicy},
+		"a policy folder others can write":     {change: func(l *updateLab) { _ = os.Chmod(filepath.Dir(l.policy), 0o777) }, want: refusedPolicy},
+		"no policy folder yet, and others can make it": {change: func(l *updateLab) {
+			_ = os.Remove(filepath.Dir(l.policy))
+			_ = os.Chmod(l.root+"/etc", 0o777)
+		}, want: refusedPolicy},
+		"a policy folder that is a link": {change: func(l *updateLab) {
+			_ = os.Remove(filepath.Dir(l.policy))
+			_ = os.Symlink(l.app, filepath.Dir(l.policy))
+		}, want: refusedPolicy},
+		"no systemd": {change: func(l *updateLab) { l.unit = false }, want: refusedImpossible},
+		"a package that calls itself something else": {change: func(l *updateLab) { l.calls = "openssh-server 1.3.1" }, want: refusedCheck},
+		"a package of another version":               {change: func(l *updateLab) { l.calls = "neopbx-desktop 1.2.0" }, want: refusedCheck},
+		"an earlier install still going on": {change: func(l *updateLab) {
+			_ = os.Mkdir(l.state, 0o755)
+			f, err := os.Create(l.state + "/finish.lock")
+			if err != nil || syscall.Flock(int(f.Fd()), syscall.LOCK_EX) != nil {
+				l.t.Fatal(err)
+			}
+			l.t.Cleanup(func() { _ = f.Close() })
+		}, want: refusedLocked},
 		"a policy others can write": {change: func(l *updateLab) {
 			l.write(l.policy, `{"update_channel": "prerelease"}`)
 			_ = os.Chmod(l.policy, 0o666)
@@ -305,7 +392,7 @@ func TestInstallUpdateOnlyOneAtATime(t *testing.T) {
 	defer r.Close()
 	out, say, _ := os.Pipe()
 	done := make(chan int)
-	go func() { done <- l.install(r, say, 1000) }()
+	go func() { done <- l.install(r, say, 1000, appPid) }()
 	data := l.stdin()
 	go func() { _, _ = w.Write(data) }()
 	ready := make([]byte, 6)
@@ -327,9 +414,13 @@ func TestFinishUpdateSaysWhyNothingWasInstalled(t *testing.T) {
 		want   string
 		runs   int
 	}{
-		"the package manager fails": {func(l *updateLab, _ string) { l.fail = true }, "failed", 1},
-		"the lock is taken again":   {func(l *updateLab, _ string) { l.locked = func(string) bool { return true } }, "locked", 0},
-		"the package changed":       {func(l *updateLab, dir string) { l.write(dir+"/neopbx-desktop-1.3.1-linux-"+runtime.GOARCH+".deb", "x") }, "refused", 0},
+		"the package manager fails":                  {func(l *updateLab, _ string) { l.fail = errors.New("exit status 100") }, "failed", 1},
+		"the lock is taken again":                    {func(l *updateLab, _ string) { l.locked = func(string) bool { return true } }, "locked", 0},
+		"another person opened NeoPBX":               {func(l *updateLab, _ string) { l.process("4711", "neopbx", 1002) }, "others_open", 0},
+		"a newer one was installed meanwhile":        {func(l *updateLab, _ string) { l.installed = "1.4.0" }, "not_newer", 0},
+		"updates were switched off meanwhile":        {func(l *updateLab, _ string) { l.write(l.policy, `{"updates": false}`) }, "policy", 0},
+		"the step's folder can be written by others": {func(_ *updateLab, dir string) { _ = os.Chmod(dir, 0o777) }, "failed", 0},
+		"the package changed":                        {func(l *updateLab, dir string) { l.write(dir+"/neopbx-desktop-1.3.1-linux-"+runtime.GOARCH+".deb", "x") }, "refused", 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := newUpdateLab(t)
@@ -339,24 +430,203 @@ func TestFinishUpdateSaysWhyNothingWasInstalled(t *testing.T) {
 				return detach(args)
 			}
 			l.send(append(l.stdin(), "go\n"...), false)
-			if got := l.result(); got != "1.3.1 "+c.want || len(l.installs()) != c.runs || l.installed != "1.3.0" {
+			if got := l.result(); got != "1.3.1 "+c.want || len(l.installs()) != c.runs || l.installed == "1.3.1" {
 				t.Errorf("the result is %q, ran %v, installed %s", got, l.installs(), l.installed)
 			}
 			l.nothingLeft()
 		})
 	}
-	t.Run("the app does not end", func(t *testing.T) {
+	t.Run("a program of the app's does not end", func(t *testing.T) {
 		l := newUpdateLab(t)
-		l.detach = func(args []string) error {
-			l.process("99", "neopbx", 1000)
-			l.linuxUpdate.finish(args[2], args[4], 1000)
-			return nil
-		}
+		l.before = func() { l.process("99", "neopbx-fax-printer", 1000) }
 		l.send(append(l.stdin(), "go\n"...), false)
 		if got := l.result(); got != "1.3.1 app_running" || len(l.installs()) != 0 {
 			t.Errorf("the result is %q, ran %v", got, l.installs())
 		}
 	})
+}
+
+// A call that began after the app's "go" goes on: the install waits for that
+// app as long as it runs, and not only appWait.
+func TestFinishUpdateWaitsForTheAppsOwnEnd(t *testing.T) {
+	l := newUpdateLab(t)
+	early := false
+	l.before = func() {
+		l.process(strconv.Itoa(appPid), "neopbx", 1000)
+		time.AfterFunc(6*l.appWait, func() {
+			early = len(l.installs()) != 0
+			_ = os.RemoveAll(l.proc + "/" + strconv.Itoa(appPid))
+		})
+	}
+	l.send(append(l.stdin(), "go\n"...), false)
+	if got := l.result(); got != "1.3.1 installed" || early {
+		t.Errorf("the result is %q, installed while the app ran: %v", got, early)
+	}
+}
+
+func TestInstallUpdateOfAnRpm(t *testing.T) {
+	arch := map[string]string{"amd64": "x86_64", "arm64": "aarch64"}[runtime.GOARCH]
+	for _, zypper := range []bool{false, true} {
+		l := newUpdateLab(t)
+		l.write(l.app+"/package-kind", "rpm\n")
+		entry := l.list["files"].([]map[string]any)[0]
+		entry["name"], entry["arch"] = "neopbx-desktop-1.3.1-linux-"+arch+".rpm", arch
+		l.exists = func(name string) bool { return zypper && name == "/usr/bin/zypper" }
+		// dpkg's journal says nothing about an rpm
+		l.write(l.journal+"/0001", "")
+		said := l.send(append(l.stdin(), "go\n"...), false)
+		if len(l.installs()) != 1 {
+			t.Fatalf("said %q, ran %v", said, l.installs())
+		}
+		cmd := l.installs()[0]
+		want := []string{"/usr/bin/dnf", "-y", "--setopt=exit_on_lock=True", "--disablerepo=*", "install"}
+		if zypper {
+			want = []string{"/usr/bin/zypper", "--non-interactive", "--no-refresh", "install", "--allow-unsigned-rpm"}
+		}
+		if !slices.Equal(cmd[:len(cmd)-1], want) || !strings.HasSuffix(cmd[len(cmd)-1], "/neopbx-desktop-1.3.1-linux-"+arch+".rpm") {
+			t.Errorf("ran %v", cmd)
+		}
+	}
+}
+
+// Another package manager at work is waited for, and only so long.
+func TestInstallPackageWaitsForALockOnlySoLong(t *testing.T) {
+	for kind, code := range map[string]ended{"dnf": 200, "zypper": 7} {
+		l := newUpdateLab(t)
+		l.exists = func(name string) bool { return kind == "zypper" && strings.HasSuffix(name, kind) }
+		l.fail = code
+		if err := l.installPackage("rpm", "/x.rpm"); !errors.Is(err, refusedLocked) || len(l.installs()) < 2 {
+			t.Errorf("%s: %v after %d tries", kind, err, len(l.installs()))
+		}
+		// Anything else is a failure at once
+		l.called, l.fail = nil, ended(1)
+		if err := l.installPackage("rpm", "/x.rpm"); err == nil || errors.Is(err, refusedLocked) || len(l.installs()) != len(l.managers("rpm", "")) {
+			t.Errorf("%s: %v after %d tries", kind, err, len(l.installs()))
+		}
+	}
+}
+
+func TestProveRefuses(t *testing.T) {
+	l := newUpdateLab(t)
+	dir := l.root + "/var"
+	if err := l.prove(dir); err != nil {
+		t.Fatal(err)
+	}
+	l.owner++
+	if err := l.prove(dir); err == nil && os.Getuid() != 0 {
+		t.Error("a folder of another account passes")
+	}
+	l.owner--
+	for _, path := range []string{"var", dir + "/../var", dir + "/none"} {
+		if l.prove(path) == nil {
+			t.Errorf("%s passes", path)
+		}
+	}
+	// user::rwx, user:1002:rwx, group::r-x, mask::rwx, other::r-x: the mode alone shows it as the group's right
+	acl := []byte{2, 0, 0, 0}
+	for _, e := range [][3]uint32{{1, 7, ^uint32(0)}, {2, 7, 1002}, {4, 5, ^uint32(0)}, {16, 5, ^uint32(0)}, {32, 5, ^uint32(0)}} {
+		acl = binary.LittleEndian.AppendUint16(acl, uint16(e[0]))
+		acl = binary.LittleEndian.AppendUint16(acl, uint16(e[1]))
+		acl = binary.LittleEndian.AppendUint32(acl, e[2])
+	}
+	if err := syscall.Setxattr(dir, "system.posix_acl_access", acl, 0); err != nil {
+		t.Skip("no access lists here:", err)
+	}
+	if err := l.prove(dir); err == nil {
+		t.Error("a folder with an access list passes")
+	}
+}
+
+func TestMayInstall(t *testing.T) {
+	const exe = "/opt/neopbx/neopbx-fax-printer"
+	if uid, refusal := mayInstall(nil, "1000", 0, exe, "/opt/neopbx"); uid != 1000 || refusal != "" {
+		t.Errorf("the app's way in: %d %q", uid, refusal)
+	}
+	for name, c := range map[string]struct {
+		args []string
+		uid  string
+		euid int
+		exe  string
+		say  string
+	}{
+		"an argument":         {[]string{"--version=9"}, "1000", 0, exe, "arguments"},
+		"not through pkexec":  {nil, "", 0, exe, "pkexec"},
+		"not a number":        {nil, "clara", 0, exe, "pkexec"},
+		"not root":            {nil, "1000", 1000, exe, "pkexec"},
+		"asked by root":       {nil, "0", 0, exe, "as root"},
+		"a copy of its own":   {nil, "1000", 0, "/home/clara/neopbx-fax-printer", "installed one"},
+		"a folder below that": {nil, "1000", 0, "/opt/neopbx/x/neopbx-fax-printer", "installed one"},
+	} {
+		if uid, refusal := mayInstall(c.args, c.uid, c.euid, c.exe, "/opt/neopbx"); uid != 0 || !strings.Contains(refusal, c.say) {
+			t.Errorf("%s: %d %q", name, uid, refusal)
+		}
+	}
+}
+
+// Through pkexec the program does its two admin steps and nothing else of
+// all it can do.
+func TestOnlyTheAdminStepsRunThroughPkexec(t *testing.T) {
+	source, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ := strings.Cut(string(source), "switch os.Args[1] {")
+	body, _, _ = strings.Cut(body, "\n}\n")
+	var allowed []string
+	count := 0
+	for _, line := range strings.Split(body, "\n") {
+		if names, ok := strings.CutPrefix(strings.TrimSpace(line), "case "); ok {
+			for _, name := range strings.Split(strings.TrimSuffix(names, ":"), ", ") {
+				count++
+				if name = strings.Trim(name, `"`); runsThroughPkexec(name) {
+					allowed = append(allowed, name)
+				}
+			}
+		}
+	}
+	slices.Sort(allowed)
+	if count < 20 || !slices.Equal(allowed, []string{"cups-setup", "install-update"}) {
+		t.Errorf("of %d commands these run: %v", count, allowed)
+	}
+}
+
+// What the caller set for its own processes does not reach the root step.
+func TestTheRootStepKeepsNothingOfTheCallers(t *testing.T) {
+	if os.Getenv("NEOPBX_TEST_INHERITED") == "1" {
+		closeInherited()
+		if err := setLimits(map[int]unix.Rlimit{unix.RLIMIT_FSIZE: rootLimits[unix.RLIMIT_FSIZE]}); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(t.TempDir()+"/big", make([]byte, 1<<20), 0o600); err != nil {
+			t.Error(err)
+		}
+		if _, err := unix.FcntlInt(9, unix.F_GETFD, 0); err == nil {
+			t.Error("descriptor 9 is still open")
+		}
+		return
+	}
+	cmd := exec.Command("/bin/sh", "-c", `ulimit -S -f 100; exec 9</etc/passwd; exec "$0" -test.run '^TestTheRootStepKeepsNothingOfTheCallers$'`, os.Args[0])
+	cmd.Env = append(os.Environ(), "NEOPBX_TEST_INHERITED=1", "GOCOVERDIR="+t.TempDir())
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// An app that does not read what the step says must not keep it for ever.
+func TestTimedWriterGivesUpOnAReaderThatStandsStill(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	out := timedWriter{w, 50 * time.Millisecond}
+	if _, err := out.Write([]byte("ready\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := out.Write(make([]byte, 1<<20)); !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("gave %v", err)
+	}
 }
 
 func TestNewerVersion(t *testing.T) {
@@ -375,8 +645,10 @@ func TestNewerVersion(t *testing.T) {
 
 // The repositories' signature checks stay on, and nothing asks or removes.
 func TestManagersKeepTheRepositoriesChecks(t *testing.T) {
-	for _, kind := range []string{"deb", "rpm"} {
-		for _, cmd := range managers(kind, "/x."+kind) {
+	l := newUpdateLab(t)
+	for _, kind := range []string{"deb", "rpm", "zypper"} {
+		l.exists = func(name string) bool { return strings.HasSuffix(name, kind) }
+		for _, cmd := range l.managers(strings.Replace(kind, "zypper", "rpm", 1), "/x") {
 			line := strings.Join(cmd, " ")
 			for _, never := range []string{"no-gpg-check", "nogpgcheck", "allow-unauthenticated", "allow-downgrades", "allow-remove", "allowerasing", "force-yes"} {
 				if strings.Contains(line, never) {

@@ -326,8 +326,24 @@ final callDiagnosticsLinesProvider = Provider<Future<List<String>> Function()>(
 /// restart: the emergency service may call back.
 final lastEmergencyCallProvider = NotifierProvider<LastEmergencyCall, DateTime?>(LastEmergencyCall.new);
 
+/// How long since the app started, by a clock nobody can set. Tests move it.
+final steadyClockProvider = Provider<Duration Function()>((ref) {
+  final watch = Stopwatch()..start();
+  return () => watch.elapsed;
+});
+
 class LastEmergencyCall extends Notifier<DateTime?> {
   static const _key = 'calls.last_emergency_call';
+  Duration? _here;
+  Duration? _written;
+
+  /// Whether one was up within [window]: by the steady clock for one of this
+  /// run of the app, by the computer's for one before it.
+  bool within(Duration window) {
+    if (_here case final at?) return ref.read(steadyClockProvider)() - at < window;
+    final kept = state;
+    return kept != null && DateTime.now().difference(kept).abs() < window;
+  }
 
   @override
   DateTime? build() {
@@ -339,10 +355,12 @@ class LastEmergencyCall extends Notifier<DateTime?> {
   }
 
   void up() {
-    final now = DateTime.now();
+    final steady = ref.read(steadyClockProvider)();
     // Told with every step of the call: written down every few seconds
-    if (state case final last? when now.difference(last).abs() < const Duration(seconds: 10)) return;
-    state = now;
+    _here = steady;
+    if (_written case final at? when steady - at < const Duration(seconds: 10)) return;
+    _written = steady;
+    final now = state = DateTime.now();
     unawaited(ref.read(preferencesProvider).setString(_key, now.toUtc().toIso8601String()));
   }
 }

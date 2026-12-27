@@ -53,6 +53,21 @@ export async function deleteNumbers(baseURL: string, numbers: string[]): Promise
 	}
 }
 
+/** Deletes the number, and makes it anew on a seeded line, leading nowhere, with make */
+export async function freshNumber(baseURL: string, number: string, make = true): Promise<void> {
+	const s = await ownerApi(baseURL);
+	const items = async (path: string) =>
+		((await (await s.ctx.get(path)).json()) as { data: { items: Ext[] } }).data.items;
+	try {
+		for (const d of await items(`/api/dids?q=${encodeURIComponent(number)}&limit=50`))
+			if (d.number === number) await write(s, 'DELETE', `/api/dids/${d.id}`);
+		if (make)
+			await write(s, 'POST', '/api/dids', { number, trunk_id: (await items('/api/trunks?limit=1'))[0]!.id });
+	} finally {
+		await s.ctx.dispose();
+	}
+}
+
 /** Makes an extension through the API, in the named department or the default one, and answers its id */
 export async function makeExtension(
 	baseURL: string,

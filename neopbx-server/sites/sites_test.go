@@ -493,7 +493,12 @@ func TestTheRelayPassesOnlyItsSitesDevicesToAsterisk(t *testing.T) {
 	if s, err := Get(r.ctx, r.db, hamburg.ID); err != nil || s.GatewayLANAddress != "192.168.1.5" {
 		t.Fatalf("the site does not say where phones connect to: %q %v", s.GatewayLANAddress, err)
 	}
-	phones, _, err := Phones(r.ctx, r.db, hamburg.ID)
+	// The phone's answer does not wait for the database
+	var phones []Phone
+	waitFor(t, "the phone is written", func() bool {
+		phones, _, err = Phones(r.ctx, r.db, hamburg.ID)
+		return err != nil || len(phones) > 0
+	})
 	if err != nil || len(phones) != 1 || phones[0].LANAddress != "192.168.1.20:5060" || phones[0].UserAgent != "Yealink SIP-T54W" {
 		t.Fatalf("phones %+v %v", phones, err)
 	}

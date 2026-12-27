@@ -2170,6 +2170,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted => '此计算机上之前的软件安装被中断。管理员需要先运行“sudo dpkg --configure -a”，才能安装更新。';
+
+  @override
   String get desktopUpdateLocked => '另一个程序正在安装软件。请稍后再试更新。';
 
   @override
@@ -2188,6 +2191,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => '立即重启';
+
+  @override
+  String get desktopUpdateWaitsFax => '传真仍在发往电话系统。送达后再重启。';
 
   @override
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麦克风来录制问候语。请在电脑设置中允许 NeoPBX 使用麦克风，然后重试。';
@@ -6965,6 +6971,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get desktopUpdateInterrupted => '此電腦上先前的軟體安裝被中斷。管理員需要先執行「sudo dpkg --configure -a」，才能安裝更新。';
+
+  @override
   String get desktopUpdateLocked => '另一個程式正在安裝軟體。請稍後再試更新。';
 
   @override
@@ -6983,6 +6992,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopUpdateRestart => '立即重新啟動';
+
+  @override
+  String get desktopUpdateWaitsFax => '傳真仍在送往電話系統。送達後再重新啟動。';
 
   @override
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麥克風來錄製問候語。請在電腦設定中允許 NeoPBX 使用麥克風，然後再試一次。';

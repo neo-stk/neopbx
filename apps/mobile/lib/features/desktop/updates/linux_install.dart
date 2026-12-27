@@ -37,27 +37,49 @@ String? linuxFailure(String version, {String path = linuxResult}) {
 }
 
 /// The command that starts the app again: it waits for the process [app] to
-/// end, then for root's result for [token], whatever it is.
+/// end, then for root's result for [token], whatever it is. Without a result
+/// it starts the app once the install's unit has ended, never while that
+/// still runs. [behind]: without taking the keyboard.
 (String, List<String>) linuxRestart(
   int app,
   String token, {
   bool hidden = false,
+  bool behind = false,
   String result = linuxResult,
+  String systemctl = 'systemctl',
   String program = '/opt/neopbx/neopbx',
 }) => (
   '/bin/sh',
   [
     '-c',
-    r'while kill -0 "$1" 2>/dev/null; do sleep 0.1; done; i=0; '
-        r'while ! grep -qs "^$2 " "$3" && [ $i -lt 4500 ]; do sleep 0.2; i=$((i+1)); done; shift 3; exec "$@"',
+    _restartScript,
     'neopbx-update',
     '$app',
     token,
     result,
+    systemctl,
     program,
     if (hidden) '--hidden',
+    if (behind) '--behind',
   ],
 );
+
+// The unit's name is install_update.go's updateUnit. A systemctl that says nothing for a quarter of an hour
+// leaves nobody without their phone for longer
+const _restartScript = r'''
+while kill -0 "$1" 2>/dev/null; do sleep 0.1; done
+token="$2"; result="$3"; ask="$4"; shift 4
+ended=0; silent=0
+while ! grep -qs "^$token " "$result"; do
+  case "$("$ask" is-active neopbx-desktop-update 2>/dev/null)" in
+    active|activating|deactivating|reloading) ended=0; silent=0 ;;
+    '') silent=$((silent+1)); [ $silent -lt 4500 ] || break ;;
+    *) ended=$((ended+1)); [ $ended -lt 10 ] || break ;;
+  esac
+  sleep 0.2
+done
+exec "$@"
+''';
 
 /// The root step under way: it has the package and checked it, and does
 /// nothing before [go].
@@ -66,6 +88,9 @@ class LinuxHandOver {
 
   final Process _process;
   final StreamIterator<String> _lines;
+
+  /// The list and the package on their way: until this is done, stdin takes nothing else, not even its end.
+  Future<void> _sending = Future.value();
 
   /// Asks for the password, sends the signed list, its signature and the
   /// [package] through the step's stdin, and waits until it says "ready".
@@ -88,7 +113,7 @@ class LinuxHandOver {
       process,
       StreamIterator(process.stdout.transform(utf8.decoder).transform(const LineSplitter())),
     );
-    unawaited(() async {
+    step._sending = () async {
       try {
         for (final part in parts) {
           process.stdin
@@ -100,7 +125,7 @@ class LinuxHandOver {
       } on Object {
         // As above
       }
-    }());
+    }();
     final said = await step._next(wait);
     if (said == 'ready') return step;
     await step.cancel();
@@ -119,6 +144,7 @@ class LinuxHandOver {
   /// its result will have.
   Future<String> go() async {
     try {
+      await _sending.timeout(const Duration(seconds: 10));
       _process.stdin.write('go\n');
       await _process.stdin.flush();
     } on Object {
@@ -132,6 +158,7 @@ class LinuxHandOver {
   /// Before [go]: a closed stdin, and nothing is installed.
   Future<void> cancel() async {
     try {
+      await _sending.timeout(const Duration(seconds: 10));
       await _process.stdin.close();
     } on Object {
       // Gone already

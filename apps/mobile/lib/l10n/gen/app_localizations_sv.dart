@@ -2207,6 +2207,10 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'En tidigare programinstallation på den här datorn avbröts. En administratör måste köra ”sudo dpkg --configure -a” innan uppdateringen kan installeras.';
+
+  @override
   String get desktopUpdateLocked =>
       'Ett annat program installerar programvara just nu. Försök med uppdateringen igen senare.';
 
@@ -2229,6 +2233,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'Starta om nu';
+
+  @override
+  String get desktopUpdateWaitsFax =>
+      'Ett fax är fortfarande på väg till telefonsystemet. Starta om när det är framme.';
 
   @override
   String get desktopVoicemailMicDenied =>

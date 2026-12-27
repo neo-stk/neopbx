@@ -2172,6 +2172,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'このコンピューターで以前のソフトウェアのインストールが中断されました。アップデートの前に、管理者が「sudo dpkg --configure -a」を実行する必要があります。';
+
+  @override
   String get desktopUpdateLocked => '現在、別のプログラムがソフトウェアをインストールしています。後でもう一度アップデートしてください。';
 
   @override
@@ -2190,6 +2194,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => '今すぐ再起動';
+
+  @override
+  String get desktopUpdateWaitsFax => 'ファックスを電話システムへ送っている途中です。届いてから再起動してください。';
 
   @override
   String get desktopVoicemailMicDenied => 'あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。';

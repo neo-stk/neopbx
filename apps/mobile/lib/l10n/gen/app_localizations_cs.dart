@@ -2201,6 +2201,10 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Dřívější instalace softwaru v tomto počítači byla přerušena. Než půjde aktualizace nainstalovat, musí správce spustit „sudo dpkg --configure -a“.';
+
+  @override
   String get desktopUpdateLocked => 'Jiný program právě instaluje software. Zkus aktualizaci znovu později.';
 
   @override
@@ -2221,6 +2225,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'Restartovat';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Fax se ještě předává telefonní ústředně. Restartuj, až tam bude.';
 
   @override
   String get desktopVoicemailMicDenied =>

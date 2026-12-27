@@ -2172,6 +2172,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      '이 컴퓨터에서 이전 소프트웨어 설치가 중단되었습니다. 업데이트를 설치하려면 먼저 관리자가 “sudo dpkg --configure -a”를 실행해야 합니다.';
+
+  @override
   String get desktopUpdateLocked => '지금 다른 프로그램이 소프트웨어를 설치하고 있습니다. 나중에 업데이트를 다시 시도하세요.';
 
   @override
@@ -2190,6 +2194,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => '지금 다시 시작';
+
+  @override
+  String get desktopUpdateWaitsFax => '팩스가 아직 전화 시스템으로 전송 중입니다. 도착한 후 다시 시작하세요.';
 
   @override
   String get desktopVoicemailMicDenied => '인사말을 녹음하려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 다시 시도하세요.';

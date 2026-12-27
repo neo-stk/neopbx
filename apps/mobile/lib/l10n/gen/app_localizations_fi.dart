@@ -2207,6 +2207,10 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Aiempi ohjelmistoasennus tässä tietokoneessa keskeytyi. Ylläpitäjän on suoritettava ”sudo dpkg --configure -a”, ennen kuin päivityksen voi asentaa.';
+
+  @override
   String get desktopUpdateLocked => 'Toinen ohjelma asentaa juuri ohjelmistoa. Yritä päivitystä myöhemmin uudelleen.';
 
   @override
@@ -2227,6 +2231,10 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'Käynnistä nyt';
+
+  @override
+  String get desktopUpdateWaitsFax =>
+      'Faksi on vielä matkalla puhelinjärjestelmään. Käynnistä uudelleen, kun se on perillä.';
 
   @override
   String get desktopVoicemailMicDenied =>

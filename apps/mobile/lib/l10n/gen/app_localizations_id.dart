@@ -2206,6 +2206,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Pemasangan perangkat lunak sebelumnya di komputer ini terputus. Administrator harus menjalankan “sudo dpkg --configure -a” sebelum pembaruan dapat dipasang.';
+
+  @override
   String get desktopUpdateLocked => 'Program lain sedang memasang perangkat lunak. Coba lagi pembaruannya nanti.';
 
   @override
@@ -2226,6 +2230,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'Mulai ulang';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Faks masih dikirim ke sistem telepon. Mulai ulang setelah sampai.';
 
   @override
   String get desktopVoicemailMicDenied =>

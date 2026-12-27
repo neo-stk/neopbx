@@ -2190,6 +2190,10 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'การติดตั้งซอฟต์แวร์ก่อนหน้านี้บนคอมพิวเตอร์เครื่องนี้ถูกตัดขาด ผู้ดูแลระบบต้องเรียกใช้ “sudo dpkg --configure -a” ก่อนจึงจะติดตั้งการอัปเดตได้';
+
+  @override
   String get desktopUpdateLocked => 'ขณะนี้มีโปรแกรมอื่นกำลังติดตั้งซอฟต์แวร์ ลองอัปเดตอีกครั้งในภายหลัง';
 
   @override
@@ -2210,6 +2214,9 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'เริ่มใหม่ตอนนี้';
+
+  @override
+  String get desktopUpdateWaitsFax => 'แฟกซ์ยังส่งไปที่ระบบโทรศัพท์ไม่เสร็จ เริ่มใหม่เมื่อส่งถึงแล้ว';
 
   @override
   String get desktopVoicemailMicDenied =>

@@ -37,12 +37,26 @@ type Link interface {
 	ReadMedia(ctx context.Context) ([]byte, error)
 	OpenStream(ctx context.Context, kind byte) (net.Conn, error)
 	AcceptStream(ctx context.Context) (byte, net.Conn, error)
-	// Close ends the link; reason goes to the peer where the transport can
-	// carry one.
+	// Close ends the link; a reason goes to the other end, whose ReadFrame
+	// returns it as an EndedError.
 	Close(reason string) error
 	// Done is closed when the link has ended.
 	Done() <-chan struct{}
+	// Heard counts what came from the other end, whatever it was: while it
+	// stands still, nothing comes.
+	Heard() uint64
 }
+
+// EndedError is a link the other end closed with a reason.
+type EndedError struct{ Reason string }
+
+func (e EndedError) Error() string { return "the other end closed the tunnel: " + e.Reason }
+
+// ReasonStopping is the goodbye of a server that stops.
+const ReasonStopping = "server_stopping"
+
+// goodbyeLimit is how long the WebSocket gets to take the reason.
+const goodbyeLimit = time.Second
 
 // The timeouts of the QUIC tunnel: a keep-alive every 10 seconds keeps
 // NAT bindings open, and 30 seconds of silence end the link.
@@ -109,7 +123,16 @@ func (l *quicLink) RemoteAddr() net.Addr      { return l.conn.RemoteAddr() }
 func (l *quicLink) Done() <-chan struct{}     { return l.conn.Context().Done() }
 func (l *quicLink) ReadHello() (Frame, error) { return ReadFrame(l.reader, MaxHello) }
 func (l *quicLink) Activate() Link            { return l }
-func (l *quicLink) ReadFrame() (Frame, error) { return ReadFrame(l.reader, MaxFrame) }
+func (l *quicLink) Heard() uint64             { return l.conn.ConnectionStats().PacketsReceived }
+
+func (l *quicLink) ReadFrame() (Frame, error) {
+	f, err := ReadFrame(l.reader, MaxFrame)
+	var ended *quic.ApplicationError
+	if errors.As(err, &ended) && ended.Remote && ended.ErrorMessage != "" {
+		return f, EndedError{ended.ErrorMessage}
+	}
+	return f, err
+}
 
 func (l *quicLink) WriteFrame(f Frame) error {
 	l.wmu.Lock()
@@ -191,8 +214,27 @@ func (pending pendingWS) ReadHello() (Frame, error) {
 	return DecodeFrame(msg)
 }
 
-func (pending pendingWS) Activate() Link     { return NewWSLink(pending.MessageConn) }
-func (pending pendingWS) Close(string) error { return pending.MessageConn.Close() }
+func (pending pendingWS) Activate() Link { return NewWSLink(pending.MessageConn) }
+func (pending pendingWS) Close(reason string) error {
+	sayWhy(pending.MessageConn, reason)
+	return pending.MessageConn.Close()
+}
+
+// sayWhy tells the other end of a WebSocket why it ends.
+func sayWhy(c MessageConn, reason string) {
+	if reason == "" {
+		return
+	}
+	said := make(chan struct{})
+	go func() {
+		defer close(said)
+		_ = c.WriteMessage(EncodeFrame(Frame{Type: FrameEnd, Body: []byte(reason)}))
+	}()
+	select {
+	case <-said:
+	case <-time.After(goodbyeLimit):
+	}
+}
 
 // wsLink carries frames, media and streams over one WebSocket.
 type wsLink struct {
@@ -207,7 +249,8 @@ type wsLink struct {
 	open, taken chan struct{}
 
 	refusing chan struct{} // one for each refusal on its way
-	held     atomic.Int64  // bytes of all streams, received and not read
+	heard    atomic.Uint64
+	held     atomic.Int64 // bytes of all streams, received and not read
 
 	mu      sync.Mutex
 	streams map[uint32]*wsStream
@@ -238,6 +281,7 @@ func NewWSLink(conn MessageConn) Link {
 func (l *wsLink) Transport() string     { return "websocket" }
 func (l *wsLink) RemoteAddr() net.Addr  { return l.conn.RemoteAddr() }
 func (l *wsLink) Done() <-chan struct{} { return l.done }
+func (l *wsLink) Heard() uint64         { return l.heard.Load() }
 
 func (l *wsLink) fail(err error) {
 	l.once.Do(func() {
@@ -261,12 +305,16 @@ func (l *wsLink) readLoop() {
 			l.fail(err)
 			return
 		}
+		l.heard.Add(1)
 		f, err := DecodeFrame(msg)
 		if err != nil {
 			l.fail(err)
 			return
 		}
 		switch f.Type {
+		case FrameEnd:
+			l.fail(EndedError{string(f.Body[:min(len(f.Body), 64)])})
+			return
 		case FrameMedia:
 			select {
 			case l.media <- f.Body:
@@ -442,7 +490,12 @@ func (l *wsLink) AcceptStream(ctx context.Context) (byte, net.Conn, error) {
 	}
 }
 
-func (l *wsLink) Close(string) error {
+func (l *wsLink) Close(reason string) error {
+	select {
+	case <-l.done:
+	default:
+		sayWhy(l.conn, reason)
+	}
 	l.fail(net.ErrClosed)
 	return nil
 }

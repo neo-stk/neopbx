@@ -2211,6 +2211,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Wcześniejsza instalacja oprogramowania na tym komputerze została przerwana. Zanim można zainstalować aktualizację, administrator musi uruchomić „sudo dpkg --configure -a”.';
+
+  @override
   String get desktopUpdateLocked =>
       'Inny program instaluje teraz oprogramowanie. Spróbuj zaktualizować ponownie później.';
 
@@ -2232,6 +2236,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'Uruchom ponownie';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Faks jest jeszcze przekazywany do centrali. Uruchom ponownie, gdy tam dotrze.';
 
   @override
   String get desktopVoicemailMicDenied =>

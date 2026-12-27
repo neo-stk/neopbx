@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -43,8 +44,10 @@ import (
 //     says "ready", and waits for the app's "go". Until then a closed stdin
 //     cancels; after it nothing does.
 //   - finish-update, as root in a systemd unit of its own, so that neither
-//     the app's end nor a sign-out leaves the package manager half done: it
-//     waits for the app, installs, and leaves a result the account can read.
+//     the app's end nor a sign-out leaves the package manager half done, and
+//     nothing of the caller's reaches it: it waits for the app, installs, and
+//     leaves a result the account can read. Without systemd there is no update
+//     from the app.
 
 // What stdin carries: a 4-byte length (big endian) and the list, the same
 // for the signature, the package at its signed size, then "go\n".
@@ -66,6 +69,7 @@ const (
 	refusedOthers     updateRefused = "others_open" // another person has NeoPBX open
 	refusedLocked     updateRefused = "locked"      // another program installs software
 	refusedSpace      updateRefused = "no_space"    // the disk is full
+	refusedRepair     updateRefused = "interrupted" // dpkg was cut off: an administrator lets it finish first
 	refusedRunning    updateRefused = "app_running" // the app did not end
 	refusedCancelled  updateRefused = "cancelled"   // the app took it back
 	refusedImpossible updateRefused = "impossible"  // not a system this step works on
@@ -84,10 +88,17 @@ type linuxUpdate struct {
 	// command gives what a program of the system printed, its errors apart.
 	command  func(ctx context.Context, name string, args ...string) (out, errs []byte, err error)
 	readlink func(name string) (string, error)
+	// exists reports whether a program of the system is there.
+	exists func(name string) bool
 	// locked reports whether another program holds the package database.
 	locked func(kind string) bool
-	// detach starts finish-update outside the person's session.
+	// journal is where dpkg leaves files only while it runs, or was cut off.
+	journal string
+	// systemd reports whether finish-update can have a unit of its own.
+	systemd func() bool
+	// detach starts finish-update in it.
 	detach func(args []string) error
+	log    io.Writer
 	// times
 	receive, goWait, lockWait, appWait, poll time.Duration
 }
@@ -95,9 +106,72 @@ type linuxUpdate struct {
 func newLinuxUpdate() *linuxUpdate {
 	return &linuxUpdate{
 		app: "/opt/neopbx", state: "/var/lib/neopbx-desktop", policy: "/etc/neopbx/policy.json", proc: "/proc", root: "/",
-		keys: updateKeys(), command: cleanCommand, readlink: os.Readlink, locked: packagesLocked, detach: detachFinish,
+		keys: updateKeys(), command: cleanCommand, readlink: os.Readlink, exists: fileExists, locked: packagesLocked,
+		journal: "/var/lib/dpkg/updates", systemd: systemdRuns, detach: detachFinish, log: os.Stderr,
 		receive: 5 * time.Minute, goWait: 2 * time.Minute, lockWait: time.Minute, appWait: time.Minute, poll: 200 * time.Millisecond,
 	}
+}
+
+func fileExists(name string) bool {
+	_, err := os.Stat(name)
+	return err == nil
+}
+
+func systemdRuns() bool { return fileExists("/run/systemd/system") && fileExists(systemdRun) }
+
+const systemdRun = "/usr/bin/systemd-run"
+
+// rootLimits replace what the caller may have set for this process: a file
+// size or a processor time that ends in the middle of the work.
+var rootLimits = map[int]unix.Rlimit{
+	unix.RLIMIT_AS:     {Cur: unix.RLIM_INFINITY, Max: unix.RLIM_INFINITY},
+	unix.RLIMIT_CPU:    {Cur: unix.RLIM_INFINITY, Max: unix.RLIM_INFINITY},
+	unix.RLIMIT_DATA:   {Cur: unix.RLIM_INFINITY, Max: unix.RLIM_INFINITY},
+	unix.RLIMIT_FSIZE:  {Cur: unix.RLIM_INFINITY, Max: unix.RLIM_INFINITY},
+	unix.RLIMIT_NPROC:  {Cur: unix.RLIM_INFINITY, Max: unix.RLIM_INFINITY},
+	unix.RLIMIT_STACK:  {Cur: 8 << 20, Max: unix.RLIM_INFINITY},
+	unix.RLIMIT_NOFILE: {Cur: 1024, Max: 4096},
+	unix.RLIMIT_CORE:   {},
+}
+
+func setLimits(limits map[int]unix.Rlimit) error {
+	for what, limit := range limits {
+		if err := unix.Setrlimit(what, &limit); err != nil {
+			return fmt.Errorf("limit %d: %w", what, err)
+		}
+	}
+	return nil
+}
+
+// closeInherited closes what the caller left open beyond the standard
+// three. The runtime's own descriptors are no files; those stay, and no
+// child gets them.
+func closeInherited() {
+	entries, _ := os.ReadDir("/proc/self/fd")
+	for _, e := range entries {
+		fd, err := strconv.Atoi(e.Name())
+		if err != nil || fd < 3 {
+			continue
+		}
+		to, err := os.Readlink("/proc/self/fd/" + e.Name())
+		if err == nil && strings.HasPrefix(to, "anon_inode:") {
+			unix.CloseOnExec(fd)
+			continue
+		}
+		_ = unix.Close(fd)
+	}
+}
+
+// timedWriter gives up on a reader that does not read.
+type timedWriter struct {
+	f    *os.File
+	most time.Duration
+}
+
+func (w timedWriter) Write(b []byte) (int, error) {
+	// A terminal or a file has no deadline, and does not stand still
+	_ = w.f.SetWriteDeadline(time.Now().Add(w.most))
+	return w.f.Write(b)
 }
 
 // cleanCommand runs a program of the system by its fixed path, with nothing
@@ -114,10 +188,27 @@ func cleanCommand(ctx context.Context, name string, args ...string) (out, errs [
 }
 
 func installUpdateCmd(args []string) int {
-	uid, err := strconv.Atoi(os.Getenv("PKEXEC_UID"))
-	if len(args) != 0 || os.Geteuid() != 0 || err != nil {
-		fmt.Fprintln(os.Stderr, "install-update runs through pkexec, from the app")
+	// Before anything else: nothing of the caller's stays with this process
+	closeInherited()
+	limits := setLimits(rootLimits)
+	// Through the runtime's poller, or a deadline could not end a read or a write
+	for fd := range 3 {
+		_ = unix.SetNonblock(fd, true)
+	}
+	in := os.NewFile(0, "stdin")
+	out, log := timedWriter{os.NewFile(1, "stdout"), 10 * time.Second}, timedWriter{os.NewFile(2, "stderr"), 10 * time.Second}
+	app := newLinuxUpdate().app
+	exe, err := os.Executable()
+	uid, refusal := mayInstall(args, os.Getenv("PKEXEC_UID"), os.Geteuid(), exe, app)
+	if err != nil || refusal != "" {
+		fmt.Fprintln(log, "install-update:", refusal)
+		fmt.Fprintln(out, refusedImpossible)
 		return 2
+	}
+	if limits != nil {
+		fmt.Fprintln(log, "install-update:", limits)
+		fmt.Fprintln(out, refusedFailed)
+		return 1
 	}
 	os.Clearenv()
 	syscall.Umask(0o077)
@@ -127,19 +218,31 @@ func installUpdateCmd(args []string) int {
 	if err := os.Chdir("/"); err != nil {
 		return 1
 	}
-	if exe, err := os.Executable(); err != nil || filepath.Dir(exe) != newLinuxUpdate().app {
-		fmt.Println(refusedImpossible)
-		return 1
-	}
-	// Read through the runtime's poller, or a deadline could not end a read
-	if err := unix.SetNonblock(0, true); err != nil {
-		return 1
-	}
-	return newLinuxUpdate().install(os.NewFile(0, "stdin"), os.Stdout, uid)
+	u := newLinuxUpdate()
+	u.log = log
+	// pkexec became this process: its parent is the app
+	return u.install(in, out, uid, os.Getppid())
 }
 
-func (u *linuxUpdate) install(in *os.File, out io.Writer, uid int) int {
-	token, err := u.prepare(in, out, uid)
+// mayInstall gives the account that asked, or why this is not the step's
+// own way in.
+func mayInstall(args []string, pkexecUID string, euid int, exe, app string) (uid int, refusal string) {
+	uid, err := strconv.Atoi(pkexecUID)
+	switch {
+	case len(args) != 0:
+		return 0, "it takes no arguments"
+	case euid != 0 || err != nil || uid < 0:
+		return 0, "it runs through pkexec, from the app"
+	case uid == 0:
+		return 0, "NeoPBX runs as root here: start it from a person's account, or install the package as root"
+	case filepath.Dir(exe) != app:
+		return 0, "this program is not the installed one"
+	}
+	return uid, ""
+}
+
+func (u *linuxUpdate) install(in *os.File, out io.Writer, uid, app int) int {
+	token, err := u.prepare(in, out, uid, app)
 	if err != nil {
 		var r updateRefused
 		if !errors.As(err, &r) {
@@ -148,7 +251,7 @@ func (u *linuxUpdate) install(in *os.File, out io.Writer, uid int) int {
 		if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) {
 			r = refusedSpace
 		}
-		fmt.Fprintln(os.Stderr, "install-update:", err)
+		fmt.Fprintln(u.log, "install-update:", err)
 		fmt.Fprintln(out, string(r))
 		return 1
 	}
@@ -158,7 +261,10 @@ func (u *linuxUpdate) install(in *os.File, out io.Writer, uid int) int {
 }
 
 // prepare does everything that needs no quit of the app, and starts the rest.
-func (u *linuxUpdate) prepare(in *os.File, out io.Writer, uid int) (token string, err error) {
+func (u *linuxUpdate) prepare(in *os.File, out io.Writer, uid, app int) (token string, err error) {
+	if !u.systemd() {
+		return "", refusedImpossible
+	}
 	kind, err := u.kind()
 	if err != nil {
 		return "", err
@@ -205,6 +311,9 @@ func (u *linuxUpdate) prepare(in *os.File, out io.Writer, uid int) (token string
 	if !u.waitUnlocked(kind) {
 		return "", refusedLocked
 	}
+	if u.interrupted(kind) {
+		return "", refusedRepair
+	}
 	from := bufio.NewReader(in)
 	version, err := u.receivePackage(from, dir, kind)
 	if err != nil {
@@ -217,7 +326,9 @@ func (u *linuxUpdate) prepare(in *os.File, out io.Writer, uid int) (token string
 		return "", refusedLocked
 	}
 
-	fmt.Fprintln(out, "ready")
+	if _, err := fmt.Fprintln(out, "ready"); err != nil {
+		return "", refusedCancelled
+	}
 	if err := in.SetReadDeadline(time.Now().Add(u.goWait)); err != nil {
 		return "", err
 	}
@@ -229,7 +340,8 @@ func (u *linuxUpdate) prepare(in *os.File, out io.Writer, uid int) (token string
 	if err := unix.Prctl(unix.PR_SET_PDEATHSIG, 0, 0, 0, 0); err != nil {
 		return "", err
 	}
-	if err := u.detach([]string{"finish-update", "--token", token, "--version", version, "--uid", strconv.Itoa(uid)}); err != nil {
+	if err := u.detach([]string{"finish-update", "--token", token, "--version", version, "--uid", strconv.Itoa(uid),
+		"--app", strconv.Itoa(app)}); err != nil {
 		return "", err
 	}
 	// Only once it holds its lock: until then this step's keeps a second one away
@@ -327,6 +439,17 @@ type linuxPolicy struct {
 // cannot be read holds updates off here.
 func (u *linuxUpdate) readPolicy() (linuxPolicy, error) {
 	var p linuxPolicy
+	// Who may write its folder may put another file there, also where there is none yet
+	for dir := filepath.Dir(u.policy); ; dir = filepath.Dir(dir) {
+		err := u.prove(dir)
+		if errors.Is(err, os.ErrNotExist) && dir != "/" {
+			continue
+		}
+		if err != nil {
+			return p, refusedPolicy
+		}
+		break
+	}
 	f, err := os.OpenFile(u.policy, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return p, nil
@@ -337,6 +460,9 @@ func (u *linuxUpdate) readPolicy() (linuxPolicy, error) {
 	defer f.Close()
 	var st unix.Stat_t
 	if err := unix.Fstat(int(f.Fd()), &st); err != nil || st.Mode&unix.S_IFMT != unix.S_IFREG || int(st.Uid) != u.owner || st.Mode&0o022 != 0 {
+		return p, refusedPolicy
+	}
+	if n, err := unix.Fgetxattr(int(f.Fd()), "system.posix_acl_access", nil); err == nil && n > 0 {
 		return p, refusedPolicy
 	}
 	text, err := io.ReadAll(io.LimitReader(f, 64<<10+1))
@@ -367,8 +493,8 @@ func readPart(from io.Reader, most uint32) ([]byte, error) {
 // receivePackage reads the list, checks it, then takes exactly the package
 // it names for this computer, and gives its version.
 func (u *linuxUpdate) receivePackage(from io.Reader, dir, kind string) (string, error) {
-	policy, err := u.readPolicy()
-	if err != nil {
+	// Before the package is on its way
+	if _, err := u.readPolicy(); err != nil {
 		return "", err
 	}
 	list, err := readPart(from, maxUpdateList)
@@ -383,15 +509,8 @@ func (u *linuxUpdate) receivePackage(from io.Reader, dir, kind string) (string, 
 	if err != nil {
 		return "", err
 	}
-	if m.Prerelease == nil || *m.Prerelease && policy.Channel != "prerelease" {
-		return "", refusedPolicy
-	}
-	have, err := u.installedVersion(kind)
-	if err != nil {
+	if err := u.allowed(m, kind); err != nil {
 		return "", err
-	}
-	if !newerVersion(m.Version, have) {
-		return "", refusedVersion
 	}
 	// Twice the package here, and the new files beside the old ones in the install folder. Asked now, while
 	// the app still runs: a package manager that finds the disk full half-way can leave a mess
@@ -429,6 +548,42 @@ func (u *linuxUpdate) receivePackage(from io.Reader, dir, kind string) (string, 
 		}
 	}
 	return m.Version, u.packageIs(kind, path, m.Version)
+}
+
+// allowed asks the policy file and the package manager whether m may be
+// installed: a newer version, or the installed one whose install broke off.
+func (u *linuxUpdate) allowed(m signedManifest, kind string) error {
+	policy, err := u.readPolicy()
+	if err != nil {
+		return err
+	}
+	if m.Prerelease == nil || *m.Prerelease && policy.Channel != "prerelease" {
+		return refusedPolicy
+	}
+	have, whole, err := u.installedVersion(kind)
+	if err != nil {
+		return err
+	}
+	if newerVersion(m.Version, have) || have == m.Version && !whole {
+		return nil
+	}
+	return refusedVersion
+}
+
+// interrupted reports whether dpkg was cut off, as apt sees it: apt-get
+// then installs nothing until dpkg has finished what it began. That may be
+// other people's packages, so an administrator does it.
+func (u *linuxUpdate) interrupted(kind string) bool {
+	if kind != "deb" {
+		return false
+	}
+	left, _ := os.ReadDir(u.journal)
+	for _, e := range left {
+		if strings.Trim(e.Name(), "0123456789") == "" {
+			return true
+		}
+	}
+	return false
 }
 
 // signedManifest is the signed list as this step reads it.
@@ -501,22 +656,23 @@ func newerVersion(a, b string) bool {
 func plainVersion(v string) string { return strings.Replace(strings.TrimSpace(v), "~", "-", 1) }
 
 // installedVersion is the version the package manager has. One whose last
-// install broke off counts too: installing again is what repairs it.
-func (u *linuxUpdate) installedVersion(kind string) (string, error) {
+// install broke off counts too, as not whole: installing again repairs it.
+func (u *linuxUpdate) installedVersion(kind string) (version string, whole bool, err error) {
 	ctx, done := context.WithTimeout(context.Background(), time.Minute)
 	defer done()
 	var out []byte
-	var err error
 	if kind == "deb" {
 		out, _, err = u.command(ctx, "/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", desktopPackage)
 	} else {
 		out, _, err = u.command(ctx, "/usr/bin/rpm", "-q", "--qf", "installed %{VERSION}", desktopPackage)
 	}
-	state, version, _ := strings.Cut(string(out), " ")
-	if err != nil || state == "not-installed" || state == "config-files" || !versionRE.MatchString(plainVersion(version)) {
-		return "", fmt.Errorf("the installed version is not known: %q %v", out, err)
+	state, text, _ := strings.Cut(string(out), " ")
+	version = plainVersion(text)
+	if err != nil || state == "not-installed" || state == "config-files" || !versionRE.MatchString(version) {
+		return "", false, fmt.Errorf("the installed version is not known: %q %v", out, err)
 	}
-	return plainVersion(version), nil
+	// With triggers left to run, its files and its setup are done
+	return version, state == "installed" || strings.HasPrefix(state, "triggers-"), nil
 }
 
 // packageIs checks that the package calls itself what the list says.
@@ -537,12 +693,17 @@ func (u *linuxUpdate) packageIs(kind, path, version string) error {
 	return nil
 }
 
-// processes are the programs that run from the install folder, by account.
-func (u *linuxUpdate) processes() map[string][]int {
-	found := map[string][]int{}
+// process is a program that runs from the install folder.
+type process struct {
+	pid, uid int
+	name     string
+}
+
+func (u *linuxUpdate) processes() (found []process) {
 	entries, _ := os.ReadDir(u.proc)
 	for _, e := range entries {
-		if _, err := strconv.Atoi(e.Name()); err != nil {
+		pid, err := strconv.Atoi(e.Name())
+		if err != nil {
 			continue
 		}
 		exe, err := u.readlink(filepath.Join(u.proc, e.Name(), "exe"))
@@ -560,7 +721,7 @@ func (u *linuxUpdate) processes() map[string][]int {
 			continue
 		}
 		if uid, ok := u.account(e.Name()); ok {
-			found[filepath.Base(exe)] = append(found[filepath.Base(exe)], uid)
+			found = append(found, process{pid, uid, filepath.Base(exe)})
 		}
 	}
 	return found
@@ -585,27 +746,20 @@ func (u *linuxUpdate) account(pid string) (int, bool) {
 // others reports whether another person has NeoPBX open. This step itself
 // is a neopbx-fax-printer of root's.
 func (u *linuxUpdate) others(uid int) bool {
-	for name, accounts := range u.processes() {
-		for _, account := range accounts {
-			if account != uid && (name == "neopbx" || account != 0) {
-				return true
-			}
-		}
-	}
-	return false
+	return slices.ContainsFunc(u.processes(), func(p process) bool {
+		return p.uid != uid && (p.name == "neopbx" || p.uid != 0)
+	})
 }
 
 // appRuns reports whether the person's app or a fax printer from the
 // install folder still runs.
 func (u *linuxUpdate) appRuns(uid int) bool {
-	for _, accounts := range u.processes() {
-		for _, account := range accounts {
-			if account == uid {
-				return true
-			}
-		}
-	}
-	return false
+	return slices.ContainsFunc(u.processes(), func(p process) bool { return p.uid == uid })
+}
+
+// isApp reports whether pid is the person's app itself.
+func (u *linuxUpdate) isApp(pid, uid int) bool {
+	return slices.Contains(u.processes(), process{pid, uid, "neopbx"})
 }
 
 func (u *linuxUpdate) waitUnlocked(kind string) bool {
@@ -650,29 +804,28 @@ func packagesLocked(kind string) bool {
 	return false
 }
 
-// detachFinish starts this program's last step outside the person's
-// session: as a unit of its own where systemd runs, else as a session of
-// its own.
+// detachFinish starts this program's last step in a systemd unit of its
+// own. At a shutdown only the step itself is told, and the package manager
+// has time to finish.
 func detachFinish(args []string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat("/run/systemd/system"); err == nil {
-		ctx, done := context.WithTimeout(context.Background(), 30*time.Second)
-		defer done()
-		_, out, err := cleanCommand(ctx, "/usr/bin/systemd-run", append([]string{"--quiet", "--collect",
-			"--unit=neopbx-desktop-update", "--description=Update of the NeoPBX desktop app", "--", exe}, args...)...)
-		if err != nil {
-			return fmt.Errorf("systemd-run: %w: %s", err, bytes.TrimSpace(out))
-		}
-		return nil
+	ctx, done := context.WithTimeout(context.Background(), 30*time.Second)
+	defer done()
+	_, out, err := cleanCommand(ctx, systemdRun, append([]string{"--quiet", "--collect", "--unit=" + updateUnit,
+		"--description=Update of the NeoPBX desktop app", "--property=KillMode=process", "--property=TimeoutStopSec=900",
+		"--", exe}, args...)...)
+	if err != nil {
+		return fmt.Errorf("systemd-run: %w: %s", err, bytes.TrimSpace(out))
 	}
-	cmd := exec.Command(exe, args...)
-	cmd.Dir = "/"
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	return cmd.Start()
+	return nil
 }
+
+// updateUnit is asked by the shell that starts the app again
+// (apps/mobile/lib/features/desktop/updates/linux_install.dart).
+const updateUnit = "neopbx-desktop-update"
 
 var tokenRE = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
@@ -681,23 +834,24 @@ func finishUpdateCmd(args []string) int {
 	token := fs.String("token", "", "the step's folder")
 	version := fs.String("version", "", "the version it holds")
 	uid := fs.Int("uid", -1, "whose app ends")
+	app := fs.Int("app", 0, "that app's process")
 	_ = fs.Parse(args)
 	if os.Geteuid() != 0 || !tokenRE.MatchString(*token) || !versionRE.MatchString(*version) || *uid < 0 {
 		usage()
 	}
 	syscall.Umask(0o022)
-	return newLinuxUpdate().finish(*token, *version, *uid)
+	return newLinuxUpdate().finish(*token, *version, *uid, *app)
 }
 
-func (u *linuxUpdate) finish(token, version string, uid int) int {
+func (u *linuxUpdate) finish(token, version string, uid, app int) int {
 	reason := "installed"
-	if err := u.finishInstall(token, version, uid); err != nil {
+	if err := u.finishInstall(token, version, uid, app); err != nil {
 		var r updateRefused
 		if !errors.As(err, &r) {
 			r = refusedFailed
 		}
 		reason = string(r)
-		fmt.Fprintln(os.Stderr, "finish-update:", err)
+		fmt.Fprintln(u.log, "finish-update:", err)
 	}
 	_ = os.RemoveAll(filepath.Join(u.state, "update-"+token))
 	// Last: the person's waiter starts the app once this is there
@@ -712,7 +866,7 @@ func (u *linuxUpdate) finish(token, version string, uid int) int {
 	return map[bool]int{true: 0, false: 1}[reason == "installed"]
 }
 
-func (u *linuxUpdate) finishInstall(token, version string, uid int) error {
+func (u *linuxUpdate) finishInstall(token, version string, uid, app int) error {
 	lock, err := os.OpenFile(filepath.Join(u.state, "finish.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0o600)
 	if err != nil {
 		return err
@@ -730,6 +884,10 @@ func (u *linuxUpdate) finishInstall(token, version string, uid int) error {
 	if err := u.prove(dir); err != nil {
 		return err
 	}
+	// The app ends when it can: a call that began after its "go" goes on as long as it lasts
+	for u.isApp(app, uid) {
+		time.Sleep(u.poll)
+	}
 	if !waitFor(u.appWait, u.poll, func() bool { return !u.appRuns(uid) }) {
 		return refusedRunning
 	}
@@ -746,42 +904,86 @@ func (u *linuxUpdate) finishInstall(token, version string, uid int) error {
 	if !u.waitUnlocked(kind) {
 		return refusedLocked
 	}
+	if u.interrupted(kind) {
+		return refusedRepair
+	}
+	// A shutdown from here on waits for the package manager
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGTERM)
+	// Asked again at the last moment: the app may have run on for hours since
+	list, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	if err != nil {
+		return err
+	}
+	var m signedManifest
+	if json.Unmarshal(list, &m) != nil || m.Version != version {
+		return refusedCheck
+	}
+	if err := u.allowed(m, kind); err != nil {
+		return err
+	}
 	if err := u.installPackage(kind, found[0]); err != nil {
 		return err
 	}
-	if have, err := u.installedVersion(kind); err != nil || have != version {
-		return fmt.Errorf("installed is %s, not %s: %v", have, version, err)
+	if have, whole, err := u.installedVersion(kind); err != nil || have != version || !whole {
+		return fmt.Errorf("installed is %s, whole: %v, not %s: %v", have, whole, version, err)
 	}
 	return nil
 }
 
 // managers are how each package manager installs the one file: no question,
 // nothing removed for it, and the repositories' own checks as they are.
-func managers(kind, file string) [][]string {
+// The same for the installed version whose install broke off: apt-get then
+// goes on with it, and fails on it with --reinstall.
+func (u *linuxUpdate) managers(kind, file string) [][]string {
 	if kind == "deb" {
 		return [][]string{{"/usr/bin/apt-get", "-y", "-q", "--no-remove", "-o", "DPkg::Lock::Timeout=60",
 			"-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "install", file}}
 	}
-	if _, err := os.Stat("/usr/bin/zypper"); err == nil {
+	if u.exists("/usr/bin/zypper") {
 		// The file alone may be unsigned: this step checked it
 		return [][]string{{"/usr/bin/zypper", "--non-interactive", "--no-refresh", "install", "--allow-unsigned-rpm", file}}
 	}
-	// Without the repositories first: an upgrade seldom needs one, and none has to be reached for it
-	return [][]string{{"/usr/bin/dnf", "-y", "--disablerepo=*", "install", file}, {"/usr/bin/dnf", "-y", "install", file}}
+	// Without the repositories first: an upgrade seldom needs one, and none has to be reached for it. A lock
+	// is this step's to wait for: dnf 4 would wait for ever
+	dnf := []string{"/usr/bin/dnf", "-y", "--setopt=exit_on_lock=True"}
+	return [][]string{append(slices.Clone(dnf), "--disablerepo=*", "install", file), append(slices.Clone(dnf), "install", file)}
 }
 
 func (u *linuxUpdate) installPackage(kind, file string) error {
 	var last error
-	for _, cmd := range managers(kind, file) {
-		// Never cut off: a package manager that is killed leaves half a system
-		out, errs, err := u.command(context.Background(), cmd[0], cmd[1:]...)
-		fmt.Fprintf(os.Stderr, "%s\n%s\n%s\n", strings.Join(cmd, " "), bytes.TrimSpace(out), bytes.TrimSpace(errs))
-		if err == nil {
-			return nil
+	for _, cmd := range u.managers(kind, file) {
+		for end := time.Now().Add(u.lockWait); ; time.Sleep(u.poll) {
+			// Never cut off: a package manager that is killed leaves half a system
+			out, errs, err := u.command(context.Background(), cmd[0], cmd[1:]...)
+			fmt.Fprintf(u.log, "%s\n%s\n%s\n", strings.Join(cmd, " "), bytes.TrimSpace(out), bytes.TrimSpace(errs))
+			if err == nil {
+				return nil
+			}
+			last = fmt.Errorf("%s: %w", filepath.Base(cmd[0]), err)
+			if !lockedOut(cmd[0], errs, err) && !u.locked(kind) {
+				break
+			}
+			if last = refusedLocked; time.Now().After(end) {
+				return last
+			}
 		}
-		last = fmt.Errorf("%s: %w", filepath.Base(cmd[0]), err)
 	}
 	return last
+}
+
+// lockedOut reports whether the package manager only found another one at work.
+func lockedOut(manager string, errs []byte, err error) bool {
+	var exit interface{ ExitCode() int }
+	if !errors.As(err, &exit) {
+		return false
+	}
+	switch filepath.Base(manager) {
+	case "dnf":
+		return exit.ExitCode() == 200
+	case "zypper":
+		return exit.ExitCode() == 7
+	}
+	return bytes.Contains(errs, []byte("Could not get lock"))
 }
 
 const installUpdateAction = "org.neopbx.app.install-update"
@@ -791,7 +993,8 @@ const installUpdateAction = "org.neopbx.app.install-update"
 // polkit would ask this session for a password.
 func canInstallUpdateCmd() int {
 	u := newLinuxUpdate()
-	if _, err := u.kind(); err != nil {
+	// NeoPBX as root has no account to come back to
+	if _, err := u.kind(); err != nil || !u.systemd() || os.Getuid() == 0 {
 		return 1
 	}
 	for _, dir := range []string{u.app, "/usr", "/var/lib"} {
@@ -804,7 +1007,7 @@ func canInstallUpdateCmd() int {
 		return 1
 	}
 	kind, _ := u.kind()
-	for _, name := range []string{"/usr/bin/pkexec", "/usr/bin/pkcheck", managers(kind, "")[0][0]} {
+	for _, name := range []string{"/usr/bin/pkexec", "/usr/bin/pkcheck", u.managers(kind, "")[0][0]} {
 		if _, err := os.Stat(name); err != nil {
 			return 1
 		}

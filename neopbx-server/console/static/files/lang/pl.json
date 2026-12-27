@@ -61,6 +61,7 @@
     "event_app_signed_in": "Zalogowano w aplikacji",
     "event_codes_renewed": "Nowe kody odzyskiwania",
     "event_disabled": "Konto wyłączone",
+    "event_email_changed": "Zmieniono adres e-mail",
     "event_email_confirmed": "Adres e-mail potwierdzony",
     "event_enabled": "Konto włączone",
     "event_factor_off": "Usunięto drugi składnik",
@@ -696,7 +697,8 @@
     "import_column_missing": "Plik nie ma kolumny {column}.",
     "import_department_unknown": "Nie ma działu {value}, do którego możesz dodawać.",
     "import_destination_unknown": "Żaden numer wewnętrzny, grupa ani kolejka nie ma tu numeru {value}.",
-    "import_did_unknown": "Żaden numer nie pasuje tu do {value} albo ma go już wcześniejszy wiersz. Pominięto.",
+    "import_did_in_use": "{value} prowadzi już gdzie indziej i zachowuje swój cel. Pominięto.",
+    "import_did_unknown": "Żaden numer tutaj nie pasuje do {value}. Pominięto.",
     "import_invalid": "To nie jest plik CSV z wierszem nagłówka i co najmniej jednym wierszem pod nim.",
     "import_number_rounded": "Arkusz zaokrąglił ten numer i utracił ostatnie cyfry. Sformatuj kolumnę jako tekst i zapisz plik ponownie.",
     "import_person_unknown": "Żadne konto nie ma adresu {value}. Dodano bez osoby.",
@@ -1216,6 +1218,7 @@
     "schedule_range_invalid": "Każdy przedział ma dzień tygodnia i początek przed końcem w formacie HH:MM, a przedziały jednego dnia się nie nakładają.",
     "scopes_invalid": "Zakresy to słowa oddzielone spacjami.",
     "second_factor_enrolment_required": "Włącz drugi składnik, zanim przejdziesz dalej.",
+    "second_factor_locked": "Zbyt wiele błędnych kodów dla tego konta. Użyj klucza dostępu lub kodu odzyskiwania albo spróbuj ponownie za godzinę.",
     "second_factor_rate_limited": "Za dużo kodów. Poczekaj 5 minut i spróbuj ponownie.",
     "second_factor_required": "Ten serwer wymaga drugiego składnika uwierzytelniania.",
     "security_action_invalid": "Akcja to allow albo block.",
@@ -6194,7 +6197,8 @@
     "row": "Wiersz",
     "run": "Importuj",
     "run_one": "Importuj {count} wiersz",
-    "run_other": "Importuj wiersze: {count}"
+    "run_other": "Importuj wiersze: {count}",
+    "save_left": "Zapisz pominięte wiersze"
   },
   "incoming": {
     "after": "Po",
@@ -7827,12 +7831,14 @@
       "update_failed": "Nie udało się zainstalować wersji {version}. NeoPBX działa dalej jak dotąd.",
       "update_failed_short": "Aktualizacja nieudana",
       "update_install": "Zainstaluj wersję {version}",
+      "update_interrupted": "Wcześniejsza instalacja oprogramowania na tym komputerze została przerwana. Zanim można zainstalować aktualizację, administrator musi uruchomić „sudo dpkg --configure -a”.",
       "update_locked": "Inny program instaluje teraz oprogramowanie. Spróbuj zaktualizować ponownie później.",
       "update_no_space": "Na tym komputerze nie ma dość wolnego miejsca na aktualizację.",
       "update_not_writable": "NeoPBX nie może się zastąpić w swoim folderze. Aby otrzymywać aktualizacje, przenieś plik AppImage do folderu, który możesz zmieniać.",
       "update_others_open": "Ktoś inny ma otwarty NeoPBX na tym komputerze. Zainstaluj aktualizację, gdy go zamknie.",
       "update_ready": "Wersja {version} jest gotowa. NeoPBX uruchomi się dla niej ponownie.",
       "update_restart": "Uruchom ponownie",
+      "update_waits_fax": "Faks jest jeszcze przekazywany do centrali. Uruchom ponownie, gdy tam dotrze.",
       "voicemail_mic_denied": "NeoPBX potrzebuje mikrofonu, aby nagrać powitanie. Zezwól NeoPBX na mikrofon w ustawieniach komputera i spróbuj ponownie."
     },
     "dial": {
@@ -8804,6 +8810,8 @@
     "forwarding_incomplete": "Reguła przekierowania nie ma celu.",
     "forwarding_read_only": "Możesz widzieć te reguły, ale nie możesz ich zmieniać.",
     "import_intro": "Pierwszy wiersz nazywa kolumny: username, email, first_name, last_name, department i role. Eksport użytkowników z 3CX też działa. Każdy dostaje link do hasła. Najwyżej {max} wierszy.",
+    "import_mail": "Wyślij każdemu link do hasła e-mailem",
+    "import_mail_hint": "Wyłączone: linki pojawią się raz po imporcie, aby można je było przekazać.",
     "import_title": "Importuj osoby",
     "inside_callers": "{what}, dzwoniący wewnętrzni",
     "invitation_expired": "Wygasło {date}",
@@ -10749,12 +10757,15 @@
         "subject_out": "Faks do {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Poproś administratora, aby serwer zgłaszał pozytywny wynik DKIM lub SPF, albo aby włączył osobiste sekrety.",
+        "dmarc_only_secret": "Napisz zamiast tego na swój osobisty adres faksowy. Znajdziesz go w formularzu wysyłania faksu.",
         "how_address": "Aby wysłać faks, napisz na {address} z numerem faksu w miejscu <number> i załącz dokument jako PDF lub obraz.",
         "how_subject": "Aby wysłać faks, napisz na {address} z numerem faksu jako tematem i załącz dokument jako PDF lub obraz.",
         "lead": "Twój e-mail do skrzynki faksowej nie został wysłany jako faks.",
         "lead_named": "Twój e-mail „{subject}” nie został wysłany jako faks.",
         "reason": {
           "corrupt": "Nie udało się odczytać załącznika.",
+          "dmarc_only": "Serwer poczty nie zgłosił wystarczająco dużo, aby potwierdzić, że e-mail jest od Ciebie.",
           "no_document": "E-mail nie zawiera nic do wysłania. Załącz PDF lub obraz.",
           "not_allowed": "Twoje konto nie może wysyłać faksów. Potrzebuje skrzynki faksowej i numeru wewnętrznego.",
           "number_missing": "E-mail nie mówi, na jaki numer ma iść faks.",
@@ -10874,6 +10885,11 @@
         "lead_passkey_unnamed": "Do {username} dodano klucz dostępu.",
         "lead_totp": "Aplikacja uwierzytelniająca potwierdza teraz logowania na {username}.",
         "subject": "Do Twojego konta dodano drugi składnik"
+      },
+      "second_factor_locked": {
+        "lead": "Ktoś podał prawidłowe hasło konta {username}, a potem zbyt wiele błędnych kodów.",
+        "subject": "Zbyt wiele błędnych kodów dla {username}",
+        "until": "Do {time} kody z aplikacji uwierzytelniającej nie działają dla tego konta. Klucze dostępu i kody odzyskiwania nadal działają."
       },
       "second_factor_removed": {
         "lead_admin": "Administrator usunął aplikację uwierzytelniającą i klucze dostępu dla {username}.",
@@ -11630,7 +11646,7 @@
       "mail_address": "Adres skrzynki faksowej",
       "mail_address_help": "Na przykład fax@example.com. Z numerem w adresie pisze się na fax+03023125417@example.com.",
       "mail_authserv_id": "Zaufany serwer poczty",
-      "mail_authserv_id_help": "Nazwa, którą Twój serwer poczty wpisuje w nagłówek Authentication-Results odbieranych e-maili, na przykład mx.example.com. Jego wyniki DMARC, DKIM i SPF potwierdzają nadawcę. Puste nie ufa żadnemu nagłówkowi.",
+      "mail_authserv_id_help": "Nazwa, którą Twój serwer poczty wpisuje w nagłówek Authentication-Results odbieranych e-maili, na przykład mx.example.com. Pozytywny wynik DKIM lub SPF dla domeny nadawcy potwierdza nadawcę, sam pozytywny wynik DMARC nie. Puste nie ufa żadnemu nagłówkowi.",
       "mail_box_title": "Skrzynka pocztowa",
       "mail_check": "Sprawdź skrzynkę",
       "mail_check_failed": "Sprawdzenie się nie udało.",

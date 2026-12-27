@@ -2211,6 +2211,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'O instalare anterioară de software pe acest computer a fost întreruptă. Un administrator trebuie să ruleze „sudo dpkg --configure -a” înainte ca actualizarea să poată fi instalată.';
+
+  @override
   String get desktopUpdateLocked =>
       'Alt program instalează software în acest moment. Încearcă din nou actualizarea mai târziu.';
 
@@ -2232,6 +2236,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get desktopUpdateRestart => 'Repornește acum';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Un fax este încă în drum spre sistemul telefonic. Repornește după ce ajunge.';
 
   @override
   String get desktopVoicemailMicDenied =>
