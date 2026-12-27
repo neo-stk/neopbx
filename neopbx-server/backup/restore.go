@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -602,10 +604,70 @@ type Attempt struct {
 	AdjustedPostgresSequences []string       `json:"adjusted_postgres_sequences,omitempty"`
 }
 
-// StatusPaths are what LastAttempt and Pending read, and their folder.
-func StatusPaths(dataDir string) []string {
-	dir := restoreDir(dataDir)
-	return []string{dir, filepath.Join(dir, attemptFile), filepath.Join(dir, planFile)}
+// Status is LastAttempt and Pending for a reader who may be root: it follows
+// no link in the data folder, reads plain files alone, and says when it may
+// not look.
+func Status(dataDir string) (*Attempt, *Plan, error) {
+	data, err := os.Open(dataDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	defer data.Close()
+	dir, err := openPlain(data, restoreDirName, unix.O_DIRECTORY)
+	if dir == nil {
+		return nil, nil, err
+	}
+	defer dir.Close()
+	var a *Attempt
+	var p *Plan
+	if err := readPlain(dir, attemptFile, &a); err != nil {
+		return nil, nil, err
+	}
+	if err := readPlain(dir, planFile, &p); err != nil {
+		return nil, nil, err
+	}
+	return a, p, nil
+}
+
+// openPlain opens an entry of dir that is no link; nil when it is not there.
+func openPlain(dir *os.File, name string, flags int) (*os.File, error) {
+	path := filepath.Join(dir.Name(), name)
+	fd, err := unix.Openat(int(dir.Fd()), name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC|flags, 0)
+	if errors.Is(err, unix.ENOENT) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, &fs.PathError{Op: "open", Path: path, Err: err}
+	}
+	return os.NewFile(uintptr(fd), path), nil
+}
+
+// readPlain reads a small JSON file of dir into v, which stays as it is when
+// there is none.
+func readPlain(dir *os.File, name string, v any) error {
+	f, err := openPlain(dir, name, 0)
+	if f == nil {
+		return err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s is no file", f.Name())
+	}
+	raw, err := io.ReadAll(io.LimitReader(f, 16<<20))
+	if err != nil {
+		return err
+	}
+	if json.Unmarshal(raw, v) != nil {
+		return fmt.Errorf("%s does not read", f.Name())
+	}
+	return nil
 }
 
 // LastAttempt is the latest restore a start tried to swap in, nil for

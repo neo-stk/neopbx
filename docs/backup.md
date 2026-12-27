@@ -412,11 +412,11 @@ Run as root, `neopbx-server backup` and `neopbx-server restore` open the files t
 work with the rights of the account that owns the data folder. When they cannot take these rights, they
 stop before they change anything.
 
-With `--out DIR` the finished file is root's when `DIR` and every folder above it belong to root and the
-server's account may not write to any of them, such as `/root/backups` or `/var/backups/neopbx`. The copy
-of the database is made in the backup folder on the way. Into any other folder the server's account
-writes the backup itself and needs the right to; `/tmp` is such a folder, since everybody may write
-there. A file of the same name is never replaced.
+With `--out DIR` the finished file is root's in every folder where the server's account can write neither to
+`DIR` nor to a folder above it, such as `/root/backups`, `/home/admin/backups` or a USB disk; a folder of
+root's in `/tmp` works too. The copy of the database is made in the backup folder on the way. Into any
+other folder the server's account writes the backup itself and needs the right to. A file of the same
+name is never replaced.
 
 Up to 1.2.0 a restore by root left files the server could not read. A restore by root now gives what
 belongs to root in the data folder to the server's account first, and says how many files that were.
@@ -425,6 +425,9 @@ Where it cannot, it stops and names the command:
 ```sh
 sudo chown -hR neopbx: /var/lib/neopbx
 ```
+
+A file of root's with a second name somewhere else (a hard link) may not belong to the server. The restore
+stops there and names the file: look at it, and remove that name when it does not belong in the data folder.
 
 In the Docker install the commands also work with `docker exec` without `-u neopbx`.
 

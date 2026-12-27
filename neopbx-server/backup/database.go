@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 
 	_ "modernc.org/sqlite" // the driver of the staged copy's check
 
@@ -164,6 +165,8 @@ func dumpPostgres(ctx context.Context, db *store.DB, dsn string, tools PostgresT
 	cmd := exec.CommandContext(ctx, pgDump, "--format=plain", "--no-owner", "--no-privileges", "--encoding=UTF8",
 		"--schema="+schema, "--dbname="+conn.dsn)
 	cmd.Env = conn.env()
+	// Out of the session of whoever started this: root may have, and pg_dump runs as the server's account
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdout = out
 	cmd.Stderr = &limitedWriter{w: &stderr, n: 4096}
 	if err := cmd.Run(); err != nil {

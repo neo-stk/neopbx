@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -23,21 +25,30 @@ import (
 
 const (
 	testCommand   = "NEOPBX_TEST_COMMAND"
-	testNoSwitch  = "NEOPBX_TEST_NO_SWITCH"
+	testWithout   = "NEOPBX_TEST_WITHOUT" // rights that root of a container may not have
 	rootTestOwner = 4711
 )
 
 func init() {
-	if os.Getenv(testNoSwitch) != "" {
-		// Root of a container without the right to become somebody else
+	if rights := os.Getenv(testWithout); rights != "" {
 		runtime.LockOSThread()
-		for _, right := range []uintptr{unix.CAP_SETUID, unix.CAP_SETGID} {
-			if err := unix.Prctl(unix.PR_CAPBSET_DROP, right, 0, 0, 0); err != nil {
+		for _, right := range strings.Fields(rights) {
+			if err := unix.Prctl(unix.PR_CAPBSET_DROP, uintptr(must(strconv.Atoi(right))), 0, 0, 0); err != nil {
 				panic(err)
 			}
 		}
-		os.Unsetenv(testNoSwitch)
+		os.Unsetenv(testWithout)
 		panic(syscall.Exec("/proc/self/exe", os.Args, os.Environ()))
+	}
+	if os.Getenv(testCommand) != "" && len(os.Args) > 1 && os.Args[1] == "show-what-a-tool-gets" {
+		// What pg_dump would get of this process after it gave up root's rights
+		if !loadAsDataOwner(os.Stderr) {
+			os.Exit(exitFailed)
+		}
+		cmd := exec.Command("/bin/sh", "-c", "pwd; id -u; env")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		_ = cmd.Run()
+		os.Exit(cmd.ProcessState.ExitCode())
 	}
 	if os.Getenv(testCommand) != "" && len(os.Args) > 1 && os.Args[1] != backupForRootArg {
 		os.Exit(runSubcommand(os.Args[1:], os.Stdout, os.Stderr))
@@ -179,6 +190,13 @@ func TestAsRootBackupIntoAFolderOfRoots(t *testing.T) {
 		t.Errorf("the settings file only root may read is missing: %+v", m)
 	}
 	l.nothingOfRoots()
+	// What a kill left there goes with the next backup
+	stale := l.folder(l.base+"/disk/nightly/deep/.work-123", 0, 0o700)
+	old := time.Now().Add(-48 * time.Hour)
+	l.must(os.Chtimes(stale, old, old))
+	l.must(os.Remove(path))
+	l.run(0, "backup", "--out", l.base+"/disk/nightly/deep")
+	l.archive(l.base + "/disk/nightly/deep")
 	if left := l.names(l.data + "/backups"); len(left) != 0 {
 		t.Errorf("left in the backup folder: %v", left)
 	}
@@ -192,12 +210,39 @@ func TestAsRootBackupIntoAFolderOfTheAccounts(t *testing.T) {
 		"a new one in the data folder": func(l *rootLab) string { return l.data + "/mine" },
 		"its own elsewhere":            func(l *rootLab) string { return l.folder(l.base+"/own", rootTestOwner, 0o700) },
 		"one for everybody":            func(l *rootLab) string { return l.folder(l.base+"/all", 0, 0o777) },
+		"one like /tmp":                func(l *rootLab) string { return l.folder(l.base+"/tmp", 0, 0o777|os.ModeSticky) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := newRootLab(t)
 			to := dir(l)
 			l.run(0, "backup", "--out", to)
 			if path, owner := l.archive(to); owner != rootTestOwner {
+				t.Errorf("%s belongs to %d", path, owner)
+			}
+			l.nothingOfRoots()
+		})
+	}
+}
+
+// Whoever owns a folder the account cannot write to: the file is root's, as in
+// the folder of an administrator, on a disk mounted for one, or in a folder of
+// root's below /tmp.
+func TestAsRootBackupIntoAFolderTheAccountCannotWriteTo(t *testing.T) {
+	const administrator = 4712
+	for name, dir := range map[string]func(l *rootLab) string{
+		"an administrator's": func(l *rootLab) string {
+			return l.folder(l.folder(l.base+"/admin", administrator, 0o755)+"/backups", administrator, 0o700)
+		},
+		"a new one in an administrator's": func(l *rootLab) string { return l.folder(l.base+"/admin", administrator, 0o755) + "/new" },
+		"root's below one like /tmp": func(l *rootLab) string {
+			return l.folder(l.folder(l.base+"/tmp", 0, 0o777|os.ModeSticky)+"/roots", 0, 0o700)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newRootLab(t)
+			to := dir(l)
+			l.run(0, "backup", "--out", to)
+			if path, owner := l.archive(to); owner != 0 {
 				t.Errorf("%s belongs to %d", path, owner)
 			}
 			l.nothingOfRoots()
@@ -215,13 +260,31 @@ func TestAsRootBackupTakesNoWayOfTheAccounts(t *testing.T) {
 			l.must(os.Lchown(link, rootTestOwner, rootTestOwner))
 			return link
 		},
+		"a folder of root's below one for everybody": func(l *rootLab, _ string) string {
+			return l.folder(l.folder(l.base+"/all", 0, 0o777)+"/roots", 0, 0o755)
+		},
+		"a link of the account's in one like /tmp": func(l *rootLab, private string) string {
+			link := l.folder(l.base+"/tmp", 0, 0o777|os.ModeSticky) + "/link"
+			l.must(os.Symlink(private, link))
+			l.must(os.Lchown(link, rootTestOwner, rootTestOwner))
+			return link
+		},
+		"a link of an administrator's": func(l *rootLab, private string) string {
+			link := l.base + "/link"
+			l.must(os.Symlink(private, link))
+			l.must(os.Lchown(link, 4712, 4712))
+			return link
+		},
+		"an administrator's folder in one like /tmp": func(l *rootLab, _ string) string {
+			return l.folder(l.folder(l.base+"/tmp", 0, 0o777|os.ModeSticky)+"/admin", 4712, 0o700)
+		},
 		"a folder of root's in the account's": func(l *rootLab, _ string) string { return l.folder(l.data+"/roots", 0, 0o755) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := newRootLab(t)
 			private := l.folder(l.base+"/private", 0, 0o700)
 			to := way(l, private)
-			if out := l.run(exitFailed, "backup", "--out", to); !strings.Contains(out, "every folder above it") {
+			if out := l.run(exitFailed, "backup", "--out", to); !strings.Contains(out, "such as /root/backups") {
 				t.Errorf("said %q", out)
 			}
 			if got := l.names(private); len(got) != 0 {
@@ -276,7 +339,8 @@ func TestAsRootRestoreGivesNothingAwayFromElsewhere(t *testing.T) {
 	kept, _ := l.archive(l.data + "/backups")
 	other := l.file(l.base+"/other", "root's")
 	l.must(os.Link(other, l.data+"/other"))
-	if out := l.run(exitFailed, "restore", kept, "--yes"); !strings.Contains(out, "chown -hR "+strconv.Itoa(rootTestOwner)) {
+	// A chown by hand would give it away: the message names the file and no such command
+	if out := l.run(exitFailed, "restore", kept, "--yes"); !strings.Contains(out, l.data+"/other belongs to root") || strings.Contains(out, "chown") {
 		t.Errorf("said %q", out)
 	}
 	if ownerOf(t, other) != 0 {
@@ -289,7 +353,7 @@ func TestAsRootWithoutTheRightToSwitch(t *testing.T) {
 	l := newRootLab(t)
 	l.run(0, "backup")
 	kept, _ := l.archive(l.data + "/backups")
-	t.Setenv(testNoSwitch, "1")
+	t.Setenv(testWithout, fmt.Sprint(unix.CAP_SETUID, unix.CAP_SETGID))
 	for _, args := range [][]string{{"backup", "--out", l.base + "/new/deep"}, {"backup"}, {"restore", kept, "--yes"}, {"migrate"}} {
 		if out := l.run(exitFailed, args...); !strings.Contains(out, "Nothing changed") {
 			t.Errorf("%v said %q", args, out)
@@ -300,43 +364,156 @@ func TestAsRootWithoutTheRightToSwitch(t *testing.T) {
 	}
 	l.nothingOfRoots()
 	l.run(0, "restore", "--status")
+	// One that may not look into the folder looks as the account
+	t.Setenv(testWithout, fmt.Sprint(unix.CAP_DAC_OVERRIDE, unix.CAP_DAC_READ_SEARCH))
+	l.run(0, "restore", kept, "--yes")
+	if out := l.run(0, "restore", "--status"); !strings.Contains(out, "was restored at") {
+		t.Errorf("the status says %q", out)
+	}
 	if out := l.run(0, "backup", "list"); !strings.Contains(out, "neopbx-") {
 		t.Errorf("the list says %q", out)
 	}
 }
 
-// The process that makes the backup is the account's, and no other process of
-// the account can look into it: its /proc files are root's then.
+// A program that a command starts after it gave up root's rights gets nothing
+// more of root's than it needs.
+func TestAsRootToolsGetNothingOfRoots(t *testing.T) {
+	newRootLab(t).toolsGetNothingOfRoots()
+}
+
+func (l *rootLab) toolsGetNothingOfRoots() {
+	l.t.Helper()
+	l.t.Setenv("RESTIC_PASSWORD", "root's own")
+	l.t.Setenv("PGSSLMODE", "prefer")
+	cmd := exec.Command("/proc/self/exe", "show-what-a-tool-gets")
+	cmd.Dir = "/root"
+	raw, err := cmd.CombinedOutput()
+	l.must(err)
+	out := string(raw)
+	if !strings.HasPrefix(out, "/\n"+strconv.Itoa(rootTestOwner)+"\n") || !strings.Contains(out, "PGSSLMODE=prefer") || strings.Contains(out, "RESTIC") {
+		l.t.Errorf("it gets %s", out)
+	}
+}
+
+// The process that makes the backup is the account's, no other process of the
+// account can look into it at any time, and it holds nothing of root's
+// environment and not root's terminal.
 func TestAsRootBackupRunsAsTheAccountAndKeepsToItself(t *testing.T) {
 	for name, out := range map[string]string{"into a folder of root's": "/out", "into the account's": "/data/backups"} {
 		t.Run(name, func(t *testing.T) {
 			l := newRootLab(t)
-			cmd := exec.Command("/proc/self/exe", "backup", "--out", l.base+out)
-			l.must(cmd.Start())
-			done := make(chan error, 1)
-			go func() { done <- cmd.Wait() }()
-			environ, seen := -1, 0
-			for running := true; running; {
-				select {
-				case err := <-done:
-					l.must(err)
-					running = false
-				default:
-				}
-				statuses, _ := filepath.Glob("/proc/[0-9]*/status")
-				for _, path := range statuses {
-					text, _ := os.ReadFile(path)
-					var st unix.Stat_t
-					// One that is ending has no memory left to look into
-					if strings.Contains(string(text), "Uid:\t"+strconv.Itoa(rootTestOwner)+"\t") && strings.Contains(string(text), "VmRSS:") &&
-						unix.Stat(filepath.Dir(path)+"/environ", &st) == nil {
-						environ, seen = int(st.Uid), seen+1
+			t.Setenv("RESTIC_PASSWORD", "root's own")
+			seen, read := 0, 0
+			// More than once: what is to be seen would be there for a moment at the start
+			for range 4 {
+				cmd := exec.Command("/proc/self/exe", "backup", "--out", l.base+out)
+				l.must(cmd.Start())
+				done := make(chan error, 1)
+				go func() { done <- cmd.Wait() }()
+				for running := true; running; {
+					select {
+					case err := <-done:
+						l.must(err)
+						running = false
+					default:
+						s, r := l.look(cmd.Process.Pid)
+						seen, read = seen+s, read+r
 					}
 				}
 			}
-			if seen < 5 || environ != 0 {
-				t.Errorf("seen %d times as the account, its environment belongs to %d", seen, environ)
+			if seen < 20 {
+				t.Errorf("seen only %d times as the account", seen)
+			}
+			if read == 0 && name == "into a folder of root's" {
+				t.Error("no environment could be read: this test needs the right to (CAP_SYS_PTRACE)")
 			}
 		})
+	}
+}
+
+// look checks the processes of the account that there are now, and gives
+// their number and how many environments it could read.
+func (l *rootLab) look(parent int) (seen, read int) {
+	l.t.Helper()
+	entries, _ := os.ReadDir("/proc")
+	for _, e := range entries {
+		dir := "/proc/" + e.Name()
+		text, err := os.ReadFile(dir + "/status")
+		// One that is ending has no memory left to look into
+		if err != nil || !strings.Contains(string(text), "Uid:\t"+strconv.Itoa(rootTestOwner)+"\t") || !strings.Contains(string(text), "VmRSS:") {
+			continue
+		}
+		var st unix.Stat_t
+		if unix.Stat(dir+"/environ", &st) != nil {
+			continue
+		}
+		again, err := os.ReadFile(dir + "/status")
+		if err != nil || !strings.Contains(string(again), "VmRSS:") {
+			continue
+		}
+		seen++
+		if st.Uid != 0 {
+			l.t.Errorf("the account can look into its process %s", e.Name())
+		}
+		if e.Name() == strconv.Itoa(parent) {
+			continue // root's own command, which became the account
+		}
+		if environ, err := os.ReadFile(dir + "/environ"); err == nil && len(environ) > 0 {
+			read++
+			if strings.Contains(string(environ), "RESTIC") {
+				l.t.Errorf("process %s has root's environment", e.Name())
+			}
+		}
+		if sid, err := unix.Getsid(int(must(strconv.Atoi(e.Name())))); err == nil && sid == must(unix.Getsid(0)) {
+			l.t.Errorf("process %s is in root's session", e.Name())
+		}
+	}
+	return seen, read
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+// What is mounted in the data folder is not the server's to give, also when it
+// is on the same disk, and neither is a pipe.
+func TestAsRootRestoreEntersNothingMounted(t *testing.T) {
+	l := newRootLab(t)
+	outside := l.folder(l.base+"/outside", 0, 0o755)
+	l.file(outside+"/file", "root's")
+	at := l.folder(l.data+"/mounted", rootTestOwner, 0o755)
+	if err := unix.Mount(outside, at, "", unix.MS_BIND, ""); err != nil {
+		t.Skip("cannot mount here:", err)
+	}
+	t.Cleanup(func() { _ = unix.Unmount(at, unix.MNT_DETACH) })
+	l.must(unix.Mkfifo(l.data+"/pipe", 0o600))
+	l.run(0, "backup")
+	kept, _ := l.archive(l.data + "/backups")
+	if out := l.run(0, "restore", kept, "--yes"); !strings.Contains(out, "2 more belong to root") {
+		t.Errorf("said %q", out)
+	}
+	if ownerOf(t, outside+"/file") != 0 || ownerOf(t, outside) != 0 {
+		t.Error("what is mounted was given away")
+	}
+}
+
+// Root reads how a restore ended from plain files of the folder alone.
+func TestAsRootStatusFollowsNothing(t *testing.T) {
+	l := newRootLab(t)
+	secret := l.file(l.base+"/secret.json", `{"backup_id":"root's own","outcome":"restored"}`)
+	l.folder(l.data+"/restore", rootTestOwner, 0o700)
+	for name, put := range map[string]func(path string) error{
+		"a link": func(path string) error { return os.Symlink(secret, path) },
+		"a pipe": func(path string) error { return unix.Mkfifo(path, 0o600) },
+	} {
+		path := l.data + "/restore/attempt.json"
+		l.must(put(path))
+		if out := l.run(exitFailed, "restore", "--status"); strings.Contains(out, "root's own") || !strings.Contains(out, "cannot be read") {
+			t.Errorf("%s: said %q", name, out)
+		}
+		l.must(os.Remove(path))
 	}
 }

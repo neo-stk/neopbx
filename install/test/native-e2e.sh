@@ -279,9 +279,9 @@ nightly=/root/neopbx-e2e-nightly
 as_root backup --out "$nightly/backups" >"$work/backup.out" 2>&1 || fail "backup --out as root: $(cat "$work/backup.out")"
 [ "$(stat -c '%U %a' "$nightly"/backups/*)" = "root 600" ] || fail "backup --out as root left: $(ls -lA "$nightly/backups")"
 rm -rf "$nightly"
-# Everybody may write to /var/tmp: there the server's account makes the file, and may not write below a folder of root's
-if as_root backup --out "$work/nightly" >"$work/backup.out" 2>&1; then fail "backup --out by root into a folder below /var/tmp"; fi
-grep -q 'every folder above it' "$work/backup.out" || fail "backup --out says: $(cat "$work/backup.out")"
+# The same below a folder of root's in /var/tmp, where everybody may write
+as_root backup --out "$work/nightly" >"$work/backup.out" 2>&1 || fail "backup --out below /var/tmp: $(cat "$work/backup.out")"
+[ "$(stat -c '%U %a' "$work"/nightly/*)" = "root 600" ] || fail "backup --out below /var/tmp left: $(ls -lA "$work/nightly")"
 # Into the server's own folder the file is the server's, and its list has it
 as_root backup --name listed --out /var/lib/neopbx/backups >"$work/backup.out" 2>&1 || fail "backup --out into the backup folder: $(cat "$work/backup.out")"
 [ -z "$(find /var/lib/neopbx -user root -print -quit)" ] || fail "the backup left files owned by root"

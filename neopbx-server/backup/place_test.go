@@ -73,3 +73,40 @@ func TestRemoveStaleWork(t *testing.T) {
 		t.Errorf("left %v", left)
 	}
 }
+
+// Root looks at the finished file once more, when the process that wrote it
+// has ended.
+func TestCheckFindsWhatWasChangedAfterwards(t *testing.T) {
+	env := newInstall(t, "sqlite").env
+	info, err := Create(t.Context(), env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole, err := os.ReadFile(info.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(content []byte) error {
+		path := filepath.Join(t.TempDir(), "x")
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		return (&Files{Archive: f}).Check(info.Manifest)
+	}
+	if err := check(whole); err != nil {
+		t.Errorf("a whole one: %v", err)
+	}
+	changed := append([]byte{}, whole...)
+	changed[len(changed)*3/4] ^= 1
+	if check(changed) == nil {
+		t.Error("a changed one passes")
+	}
+	if check(whole[:len(whole)/2]) == nil {
+		t.Error("half of one passes")
+	}
+}

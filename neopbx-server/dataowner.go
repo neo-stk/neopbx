@@ -9,6 +9,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -92,9 +93,60 @@ func mayTakeRights() bool {
 // memory, which holds what only root could read.
 func keepToItself() { _ = unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0) }
 
+// numbers are the account as arguments of the second process, none for nil.
+func (a *ownerAccount) numbers() []string {
+	if a == nil {
+		return nil
+	}
+	groups := make([]string, len(a.groups))
+	for i, g := range a.groups {
+		groups[i] = strconv.Itoa(g)
+	}
+	return []string{strconv.Itoa(a.uid), strconv.Itoa(a.gid), strings.Join(groups, ",")}
+}
+
+func accountOf(numbers []string) (*ownerAccount, error) {
+	if len(numbers) != 3 {
+		return nil, errors.New("not an account")
+	}
+	a := &ownerAccount{}
+	var err error
+	if a.uid, err = strconv.Atoi(numbers[0]); err != nil || a.uid <= 0 {
+		return nil, errors.New("not an account")
+	}
+	if a.gid, err = strconv.Atoi(numbers[1]); err != nil {
+		return nil, err
+	}
+	for _, g := range strings.FieldsFunc(numbers[2], func(c rune) bool { return c == ',' }) {
+		n, err := strconv.Atoi(g)
+		if err != nil {
+			return nil, err
+		}
+		a.groups = append(a.groups, n)
+	}
+	return a, nil
+}
+
+// become gives up root's rights for the account's, for the rest of this
+// process, and lets no other process of the account look into it.
+func (a *ownerAccount) become() error {
+	keepToItself()
+	err := syscall.Setgroups(a.groups)
+	if err == nil {
+		err = syscall.Setgid(a.gid)
+	}
+	if err == nil {
+		err = syscall.Setuid(a.uid)
+	}
+	keepToItself()
+	return err
+}
+
 // asDataOwner gives up root's rights for those of the data folder's owner, for
-// the rest of this process. A command opens the files that only root may read
-// before it calls this, and changes nothing before it.
+// the rest of this process, and with them root's folder and what is in its
+// environment for others: the programs this process starts are the account's.
+// A command opens the files that only root may read before it calls this, makes
+// its paths whole, and changes nothing before it.
 func asDataOwner(cfg *config.Config) error {
 	a, err := dataOwner(cfg)
 	if a == nil || err != nil {
@@ -103,69 +155,102 @@ func asDataOwner(cfg *config.Config) error {
 	if !mayTakeRights() {
 		return a.refused(cfg, fs.ErrPermission)
 	}
-	for k, v := range a.environ(cfg) {
+	environ := accountEnviron(os.Environ(), a.environ(cfg))
+	os.Clearenv()
+	for _, kv := range environ {
+		k, v, _ := strings.Cut(kv, "=")
 		if err := os.Setenv(k, v); err != nil {
 			return err
 		}
 	}
-	err = syscall.Setgroups(a.groups)
-	if err == nil {
-		err = syscall.Setgid(a.gid)
+	if err := os.Chdir("/"); err != nil {
+		return err
 	}
-	if err == nil {
-		err = syscall.Setuid(a.uid)
-	}
-	if err != nil {
+	if err := a.become(); err != nil {
 		return a.refused(cfg, err)
 	}
-	keepToItself()
 	return nil
 }
 
+// given counts what giveToOwner did.
+type given struct {
+	files int
+	// left are entries of root's that stay as they are: on another disk or a
+	// folder mounted there, or neither a file, a folder nor a link.
+	left int
+}
+
+// secondName is a file of root's that has another name somewhere else.
+type secondName struct{ path string }
+
+func (e secondName) Error() string { return e.path + " has another name too" }
+
 // giveToOwner gives the account what is root's in the data folder, as a
 // restore by root left it up to 1.2.0: the server could not start on it. It
-// follows no link, stays on the folder's disk, and leaves a file alone that
-// has another name somewhere else.
-func giveToOwner(cfg *config.Config, a *ownerAccount) (int, error) {
+// follows no link, enters nothing that is mounted there, and stops at a file
+// that has another name somewhere else.
+func giveToOwner(cfg *config.Config, a *ownerAccount) (given, error) {
+	var g given
 	root, err := os.Open(cfg.DataDir)
+	if errors.Is(err, fs.ErrPermission) {
+		return g, nil // root of a container may not look into it; the account may
+	}
 	if err != nil {
-		return 0, err
+		return g, err
 	}
 	defer root.Close()
-	var st unix.Stat_t
-	if err := unix.Fstat(int(root.Fd()), &st); err != nil {
-		return 0, err
-	}
-	n, err := giveInside(root, st.Dev, a)
+	mount, err := mountOf(int(root.Fd()))
 	if err != nil {
-		return n, fmt.Errorf("files of root's lie in %s, and this command could not give them to the account %s (%w). Nothing was restored. Do it first: sudo chown -hR %s: %s",
+		return g, err
+	}
+	err = g.inside(root, mount, a)
+	var second secondName
+	if errors.As(err, &second) {
+		return g, fmt.Errorf("%s belongs to root and has another name somewhere else, so it may be no file of the server's, and it was not given to the account %s. Nothing was restored. Look at it, and remove this name when it does not belong here",
+			second.path, a.name)
+	}
+	if err != nil {
+		return g, fmt.Errorf("files of root's lie in %s, and this command could not give them to the account %s (%w). Nothing was restored. Do it first: sudo chown -hR %s: %s",
 			cfg.DataDir, a.name, err, a.name, cfg.DataDir)
 	}
-	return n, nil
+	return g, nil
 }
 
-func giveInside(dir *os.File, disk uint64, a *ownerAccount) (given int, err error) {
+// mountOf tells what an open file or folder is mounted with: a folder mounted
+// from the same disk has another one.
+func mountOf(fd int) (string, error) {
+	text, err := os.ReadFile("/proc/self/fdinfo/" + strconv.Itoa(fd))
+	if err != nil {
+		return "", err
+	}
+	for _, line := range strings.Split(string(text), "\n") {
+		if id, ok := strings.CutPrefix(line, "mnt_id:"); ok {
+			return strings.TrimSpace(id), nil
+		}
+	}
+	return "", errors.New("the system does not say what is mounted")
+}
+
+func (g *given) inside(dir *os.File, mount string, a *ownerAccount) error {
 	names, err := dir.Readdirnames(-1)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	for _, name := range names {
-		n, err := giveOne(dir, name, disk, a)
-		given += n
-		if err != nil {
-			return given, err
+		if err := g.one(dir, name, mount, a); err != nil {
+			return err
 		}
 	}
-	return given, nil
+	return nil
 }
 
-func giveOne(dir *os.File, name string, disk uint64, a *ownerAccount) (given int, err error) {
+func (g *given) one(dir *os.File, name, mount string, a *ownerAccount) error {
 	path := filepath.Join(dir.Name(), name)
-	fail := func(err error) (int, error) {
+	fail := func(err error) error {
 		if errors.Is(err, unix.ENOENT) {
-			return given, nil // gone meanwhile
+			return nil // gone meanwhile
 		}
-		return given, &fs.PathError{Op: "chown", Path: path, Err: err}
+		return &fs.PathError{Op: "chown", Path: path, Err: err}
 	}
 	// The entry itself, whatever takes its name afterwards
 	fd, err := unix.Openat(int(dir.Fd()), name, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
@@ -177,13 +262,26 @@ func giveOne(dir *os.File, name string, disk uint64, a *ownerAccount) (given int
 	if err := unix.Fstat(fd, &st); err != nil {
 		return fail(err)
 	}
+	at, err := mountOf(fd)
+	if err != nil {
+		return fail(err)
+	}
 	kind := st.Mode & unix.S_IFMT
-	if st.Dev != disk || kind != unix.S_IFDIR && kind != unix.S_IFREG && kind != unix.S_IFLNK {
-		return 0, nil
+	if at != mount || kind != unix.S_IFDIR && kind != unix.S_IFREG && kind != unix.S_IFLNK {
+		if st.Uid == 0 {
+			g.left++
+		}
+		return nil
+	}
+	if kind == unix.S_IFDIR {
+		// What is in it first: afterwards root of a container may not enter it
+		if err := g.enter(fd, path, mount, a); err != nil {
+			return err
+		}
 	}
 	if st.Uid == 0 {
 		if kind != unix.S_IFDIR && st.Nlink > 1 {
-			return fail(errors.New("it has another name too"))
+			return secondName{path}
 		}
 		gid := -1 // a group of the server's stays
 		if st.Gid == 0 {
@@ -192,19 +290,24 @@ func giveOne(dir *os.File, name string, disk uint64, a *ownerAccount) (given int
 		if err := unix.Fchownat(fd, "", a.uid, gid, unix.AT_EMPTY_PATH); err != nil {
 			return fail(err)
 		}
-		given++
+		g.files++
 	}
-	if kind != unix.S_IFDIR {
-		return given, nil
-	}
+	return nil
+}
+
+// enter goes through a folder. One of the account's that root of a container
+// may not look into is left to the account.
+func (g *given) enter(fd int, path, mount string, a *ownerAccount) error {
 	open, err := unix.Openat(fd, ".", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	if errors.Is(err, unix.EACCES) || errors.Is(err, unix.ENOENT) {
+		return nil
+	}
 	if err != nil {
-		return fail(err)
+		return &fs.PathError{Op: "open", Path: path, Err: err}
 	}
 	inside := os.NewFile(uintptr(open), path)
 	defer inside.Close()
-	n, err := giveInside(inside, disk, a)
-	return given + n, err
+	return g.inside(inside, mount, a)
 }
 
 // openForOwner opens a file that the account of the data folder may not be

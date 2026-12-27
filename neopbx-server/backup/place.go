@@ -1,6 +1,9 @@
 package backup
 
 import (
+	"archive/tar"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -65,6 +68,39 @@ func (f *Files) Place(work, dir *os.File) (*Info, error) {
 	// The name is on the disk too, before anybody relies on it
 	_ = dir.Sync()
 	return &Info{Manifest: m, Path: filepath.Join(dir.Name(), name), SizeBytes: info.Size()}, nil
+}
+
+// Check reads the finished archive once more: it is m's, and its payload is
+// the one m names.
+func (f *Files) Check(m *Manifest) error {
+	info, err := f.Archive.Stat()
+	if err != nil {
+		return err
+	}
+	tr := tar.NewReader(io.NewSectionReader(f.Archive, 0, info.Size()))
+	now, _, err := readManifest(tr)
+	if err != nil {
+		return err
+	}
+	if now.ID != m.ID || now.Payload != m.Payload {
+		return errors.New("its manifest is another one")
+	}
+	hdr, err := tr.Next()
+	if err != nil {
+		return err
+	}
+	sum := sha256.New()
+	n, err := io.Copy(sum, tr)
+	if err != nil {
+		return err
+	}
+	if hdr.Name != m.Payload.File || n != m.Payload.SizeBytes || hex.EncodeToString(sum.Sum(nil)) != m.Payload.SHA256 {
+		return errors.New("its contents are not the ones the manifest names")
+	}
+	if _, err := tr.Next(); err != io.EOF {
+		return errors.New("something follows its contents")
+	}
+	return nil
 }
 
 // renameNew moves a file and never replaces one.

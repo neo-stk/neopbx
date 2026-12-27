@@ -9,8 +9,11 @@ import (
 	"log"
 	"maps"
 	"os"
+	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -109,6 +112,13 @@ func runBackup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 	asRoot := os.Geteuid() == 0
+	if *out != "" {
+		if *out, err = filepath.Abs(*out); err != nil {
+			fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+			return exitFailed
+		}
+		opts.Dir = *out
+	}
 	if asRoot && opts.EnvFile == nil && pass != "" {
 		// Root may be the only one who can read it
 		if cfg, err := config.Load(os.Getenv, nil); err == nil {
@@ -131,11 +141,14 @@ func runBackup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			err = unix.Access(*out, unix.W_OK|unix.X_OK)
 		}
 		if errors.Is(err, os.ErrPermission) {
-			fmt.Fprintf(stderr, "neopbx-server: the backup failed: %s has to be a folder the server's account may write to, or one that belongs to root like every folder above it, and that the server's account may not write to: %v\n", *out, err)
+			fmt.Fprintf(stderr, "neopbx-server: the backup failed: %v. The server's account may write to a folder above %s, so it makes the file itself and needs the right to write there. Take a folder it cannot change anything on the way to, such as /root/backups\n", err, *out)
 			return exitFailed
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+	// pg_dump is not in this terminal's session: it ends with this command, not by itself
+	told, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	ctx, cancel := context.WithTimeout(told, 6*time.Hour)
 	defer cancel()
 	return makeBackup(ctx, opts, nil, stdout, stderr)
 }
@@ -308,12 +321,17 @@ func runBackupChanges(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	// As root for a file only root may read, else as the account
-	m, err := backup.ReadManifest(args[0])
+	file, err := filepath.Abs(args[0])
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	m, err := backup.ReadManifest(file)
 	if !loadAsDataOwner(stderr) {
 		return exitFailed
 	}
 	if errors.Is(err, os.ErrPermission) {
-		m, err = backup.ReadManifest(args[0])
+		m, err = backup.ReadManifest(file)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
@@ -364,6 +382,10 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	secret, err := readSecretArg(*secretFile, stdin)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: read the secret: %v\n", err)
+		return exitFailed
+	}
+	if file, err = filepath.Abs(file); err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
 	opened, err := openForOwner(file)
@@ -517,23 +539,18 @@ func repairForOwner(stdout, stderr io.Writer) bool {
 	if !mayTakeRights() {
 		err = owner.refused(cfg, os.ErrPermission)
 	} else {
-		var n int
-		if n, err = giveToOwner(cfg, owner); n > 0 {
-			fmt.Fprintf(stdout, "%d files and folders in %s belonged to root. They belong to the account %s now.\n", n, cfg.DataDir, owner.name)
+		var g given
+		if g, err = giveToOwner(cfg, owner); g.files > 0 {
+			fmt.Fprintf(stdout, "%d files and folders in %s belonged to root. They belong to the account %s now.\n", g.files, cfg.DataDir, owner.name)
+		}
+		if g.left > 0 {
+			fmt.Fprintf(stdout, "%d more belong to root and stay as they are: they are mounted there, or neither files nor folders.\n", g.left)
 		}
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 	}
 	return err == nil
-}
-
-// rootOwns reports whether one of these is there and root's.
-func rootOwns(paths []string) bool {
-	return slices.ContainsFunc(paths, func(path string) bool {
-		var st unix.Stat_t
-		return unix.Lstat(path, &st) == nil && st.Uid == 0
-	})
 }
 
 // restoreStatus prints how the latest restore ended, from the data
@@ -544,26 +561,19 @@ func restoreStatus(stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
-	// As the account, since root of a container may not look into the folder; as root where a restore up to
-	// 1.2.0 left these files to root
-	if !rootOwns(backup.StatusPaths(cfg.DataDir)) && !loadToRead(stderr) {
+	a, p, err := backup.Status(cfg.DataDir)
+	if errors.Is(err, os.ErrPermission) && loadToRead(stderr) {
+		// Root of a container may not look into the folder; the account may
+		a, p, err = backup.Status(cfg.DataDir)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: how the latest restore ended cannot be read: %v\n", err)
 		return exitFailed
 	}
-	for _, path := range backup.StatusPaths(cfg.DataDir) {
-		f, err := os.Open(path)
-		if errors.Is(err, os.ErrPermission) {
-			fmt.Fprintf(stderr, "neopbx-server: how the latest restore ended cannot be read: %v\n", err)
-			return exitFailed
-		}
-		if err == nil {
-			f.Close()
-		}
-	}
-	if p, _ := backup.Pending(cfg.DataDir); p != nil && backup.LastAttempt(cfg.DataDir) == nil {
+	if p != nil && a == nil {
 		fmt.Fprintf(stdout, "The backup %s is prepared and is swapped in at the server's next start.\n", p.Backup.ID)
 		return exitOK
 	}
-	a := backup.LastAttempt(cfg.DataDir)
 	if a == nil {
 		fmt.Fprintln(stdout, "No restore was tried on this server.")
 		return exitOK
