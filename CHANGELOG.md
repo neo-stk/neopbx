@@ -25,6 +25,8 @@ Read the [upgrade notes](docs/upgrade-notes.md) before you update: some people s
   once of its own, 3 at first, and a call that came in over a bridge no longer goes out over another one (#2641).
 
 ### Fixed
+- A call to an app or the web caller right after a restart of the server rings as soon as the app is connected again. Until
+  now it could go to voicemail or another number at once, and the app could stay out of reach for up to a minute (#3247).
 - Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
   new extension without a word (#2637).
 - The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.
@@ -74,9 +76,6 @@ first.
   line that stands still (#3209).
 - Phones at a remote site ring again as soon as their gateway is back after a restart of the server or a long break of the
   line. Until now they rang only once they had registered again (#3210).
-
-- A call to an app or the web caller right after a restart of the server rings as soon as the app is connected again. Until
-  now it could go to voicemail or another number at once, and the app could stay out of reach for up to a minute (#3247).
 
 ### Upgrading from 1.2.0
 - **Site gateways:** update them too, after the server: run
