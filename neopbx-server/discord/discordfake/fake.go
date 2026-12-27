@@ -45,7 +45,7 @@ const (
 	PermConnect        = 1 << 20
 	PermSpeak          = 1 << 21
 	PermChangeNickname = 1 << 26
-	permBot            = PermViewChannel | PermConnect | PermSpeak | PermChangeNickname
+	permBot            = PermViewChannel | PermConnect | PermSpeak | PermChangeNickname | PermSendMessages
 )
 
 // Options configure a fake.
@@ -111,6 +111,9 @@ type Fake struct {
 	early atomic.Bool
 	// held holds the proposals back (HoldProposals).
 	held atomic.Bool
+	// chat are the bot's messages (messages.go), roles the server's.
+	chat  chat
+	roles []Role
 }
 
 // HoldProposals holds the voice gateway's proposals (on) until it is
@@ -287,7 +290,8 @@ func New(o Options) (*Fake, error) {
 	if o.Modes == nil {
 		o.Modes = []string{"aead_aes256_gcm_rtpsize", "aead_xchacha20_poly1305_rtpsize"}
 	}
-	f := &Fake{o: o, guilds: map[string]*Guild{}, gateways: map[*gwConn]bool{}, voiceOf: map[string]int{}, voiceQ: map[string]chan struct{}{}}
+	f := &Fake{o: o, guilds: map[string]*Guild{}, gateways: map[*gwConn]bool{}, voiceOf: map[string]int{}, voiceQ: map[string]chan struct{}{},
+		chat: chat{presses: map[string]*press{}}, roles: defaultRoles()}
 	f.guilds[GuildID] = &Guild{ID: GuildID, Name: "Fernhill IT", BotPerms: permBot, voice: map[string]string{},
 		Channels: []*Channel{{ID: ChannelSupport, Name: "Support"}, {ID: ChannelLounge, Name: "Lounge"}}}
 	if o.Addr == "" {
@@ -677,6 +681,9 @@ func (f *Fake) serveREST(w http.ResponseWriter, r *http.Request) {
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v10")
 	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if f.serveChat(w, r, parts) {
+		return
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch {
@@ -754,7 +761,7 @@ func nilIfEmpty(s string) any {
 
 func (f *Fake) guildJSON(g *Guild) map[string]any {
 	return map[string]any{"id": g.ID, "name": g.Name, "owner_id": "1500000000000000001",
-		"roles": []map[string]any{{"id": g.ID, "permissions": "0"}, {"id": botRoleID, "permissions": strconv.FormatUint(g.BotPerms, 10)}}}
+		"roles": f.rolesJSON(g)}
 }
 
 func (f *Fake) channelsJSON(g *Guild) []map[string]any {
