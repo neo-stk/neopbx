@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+Read the [upgrade notes](docs/upgrade-notes.md) before you update: some people see less than before.
+
 ### Added
 - The desktop app installs an update by itself when nobody uses it: ten minutes without a call, a fax, a key or a click.
   It comes back as it was, in the tray or with its window; on a Linux desktop with Wayland the window comes back
@@ -16,12 +18,19 @@
   pass for the sender's domain as well, or the mail goes to the person's own address with their secret. Whoever is refused for
   that is told by mail what helps, and the log says what was missing. Some mail servers need a change, see
   [upgrade-notes.md](docs/upgrade-notes.md) (#2567).
+- Signed in as somebody, an admin has only the rights both have. Until now it was every right of that person (#3159).
+- Who sees a person's status, whether they are on a call included, depends on **See the status and presence of others**
+  alone, in the apps, call flows and webhooks too (#2629).
+- Outside calls over a bridge need minutes per day and your password to turn on. A bridge has a number of outside calls at
+  once of its own, 3 at first, and a call that came in over a bridge no longer goes out over another one (#2641).
 
 ### Fixed
 - Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
   new extension without a word (#2637).
 - The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.
   Numbers and dates keep following **Formats** (#2593).
+- With several companies: a help line dialled at a shared phone of another company's site goes over a line of the caller's
+  own company in that country. Without such a line the call is refused. Emergency calls stay as they are (#2526).
 
 ---
 

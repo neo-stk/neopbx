@@ -116,6 +116,7 @@
         "last_success_at": "<time>",
         "name": "Support wallboard",
         "paused_reason": "failures",
+        "presence_stopped": false,
         "send_sentiment": false,
         "updated_at": "<time>",
         "url": "http://10.20.0.15:8080/neopbx"
@@ -137,6 +138,7 @@
         "last_success_at": "<time>",
         "name": "Ticket system",
         "paused_reason": "",
+        "presence_stopped": false,
         "send_sentiment": false,
         "updated_at": "<time>",
         "url": "https://tickets.fernhill.example/neopbx/hooks"
