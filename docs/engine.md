@@ -564,7 +564,8 @@ try but those, it has all of them checked again at the same time, beside the loo
   providers answers and there is no hop to go back to, it rings on as the last one does.
 - Hops whose dial Asterisk did not answer at all come first: nothing says that their line is down.
 
-A call that waits for the checks has no line leg, and keeps its snapshot all the same.
+An emergency dial between two lines, also one that waits for the checks or for Asterisk, has no line leg and
+keeps its snapshot all the same.
 
 Asterisk takes a check that ran out for the line's state, also when a newer one was answered. So
 `pbx.LineAnswers` has a line that answered checked once more after 3.5 seconds, when the ones before are over.
@@ -595,6 +596,21 @@ The caller's phone stays unanswered with its own ringing tone throughout; no aud
 before an answer (measured in the farm test
 `TestAnEmergencyCallThatRingsAtARestartGoesOnToTheNextLineWhenItsLineFails`). When no line leg
 is left at the takeover, the caller's phone is told to ring again, unless the bridge plays music.
+
+#### An emergency call while the server stops
+
+The engine is the last part of the server to stop: requests, jobs and flows that are still out need it, and
+may take several seconds. It learns of the stop first (`Engine.Leaving`). Until its own end it goes on as
+always, with calls that end, ring times that run out and new calls, and gives no emergency call up:
+
+- When no line took the call, the caller goes on hearing the ringing tone. The call is saved with every line
+  of its route still to try (`OutboundDial.staysForNext`). The engine tries them again after 1 second, then
+  after 2 and then every 4 (`leavingAgain`), as long as it runs, and the next server does so when it starts. With no line in the route the caller hears that at
+  once.
+- When the ring time of the last line is over, the line rings on for the emergency ring time, which the next
+  server keeps to. Asterisk's own limit for the line ends that at the latest, and then the route is dialled
+  anew.
+- A marked channel that could not be paired is left to the next server.
 
 ### A line that is gone
 

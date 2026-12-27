@@ -242,17 +242,21 @@ func TestRestartedEngineNeverEndsAnEmergencyCall(t *testing.T) {
 
 // A marked channel with no partner the new engine can pair it with is
 // ended after emergencyPairWait, so the caller can dial again: an
-// emergency call is never left stuck (rule of #2016).
+// emergency call is never left stuck (rule of #2016). An engine whose server
+// stops leaves it to the next one.
 func TestRestartedEngineEndsAnUnpairedEmergencyChannel(t *testing.T) {
-	var caller asterisk.ChannelID
-	s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
-		for _, id := range chans {
-			if !strings.HasPrefix(string(id), "c1-") {
-				caller = id
+	restarted := func(t *testing.T) *twoUsers {
+		var caller asterisk.ChannelID
+		return talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
+			for _, id := range chans {
+				if !strings.HasPrefix(string(id), "c1-") {
+					caller = id
+				}
 			}
-		}
-		markAsEmergency(t, s, chans, caller)
-	})
+			markAsEmergency(t, s, chans, caller)
+		})
+	}
+	s := restarted(t)
 	s.advance(emergencyPairWait - time.Second)
 	if s.a1.Calls() != 1 {
 		t.Fatalf("the caller's channel ended before the wait: %v", s.ast.Leftovers())
@@ -262,6 +266,13 @@ func TestRestartedEngineEndsAnUnpairedEmergencyChannel(t *testing.T) {
 		t.Fatalf("an unpaired emergency channel stays: %v", s.ast.Leftovers())
 	}
 	s.assertClean()
+
+	s = restarted(t)
+	s.eng.Leaving()
+	s.advance(emergencyPairWait + time.Second)
+	if s.a1.Calls() != 1 {
+		t.Fatalf("a server that stops ended the caller's channel: %v", s.ast.Leftovers())
+	}
 }
 
 func TestOrphanGraceLetsQueuedCallsClaimTheirChannels(t *testing.T) {
