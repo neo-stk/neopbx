@@ -124,7 +124,10 @@ func TestAsteriskStandsStillAsACallIsAnswered(t *testing.T) {
 			if port.n != want {
 				t.Errorf("Asterisk was frozen %d times, want %d", port.n, want)
 			}
-			pbx.AssertIdle(pbx.Context())
+			// The engine looks for a bridge that may still come for up to 20 seconds
+			ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+			defer cancel()
+			pbx.AssertIdle(ctx)
 		})
 	}
 }
