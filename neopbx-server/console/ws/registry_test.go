@@ -206,6 +206,32 @@ func TestAPeerThatStopsAnsweringPingsIsDropped(t *testing.T) {
 	}
 }
 
+// A resting phone holds two sockets, and each ping on its own wakes it.
+func TestAPersonsSocketsArePingedAtTheSameMoments(t *testing.T) {
+	const every = 30 * time.Second
+	moments := map[time.Duration]bool{}
+	for _, who := range []string{"account:1", "account:2", "account:3", "account:4"} {
+		var first time.Duration
+		for i, opened := range []time.Duration{0, 1, 7 * time.Second, every, 100*time.Hour + 29*time.Second} {
+			wait := firstPing(who, opened, every)
+			if wait <= 0 || wait > every {
+				t.Errorf("%s, opened after %v: the first ping after %v, want within %v", who, opened, wait, every)
+			}
+			at := (opened + wait) % every
+			if i == 0 {
+				first = at
+			}
+			if at != first {
+				t.Errorf("%s, opened after %v: pinged at %v of each %v, its other socket at %v", who, opened, at, every, first)
+			}
+		}
+		moments[first] = true
+	}
+	if len(moments) != 4 {
+		t.Errorf("4 people share %d moments, so everybody would be pinged at once", len(moments))
+	}
+}
+
 func TestCloseEndsTheSockets(t *testing.T) {
 	reg := New(Options{Subject: func(*http.Request) string { return "ada" }})
 	reg.Handle("/ws/echo", echo)

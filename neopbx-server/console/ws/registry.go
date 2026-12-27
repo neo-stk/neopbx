@@ -33,6 +33,7 @@ package ws
 
 import (
 	"context"
+	"hash/fnv"
 	"net/http"
 	"strings"
 	"sync"
@@ -283,15 +284,33 @@ func (u *Upgrade) Accept(opts AcceptOptions) (*Conn, bool) {
 	if interval <= 0 {
 		interval = PingInterval
 	}
-	conn.Heartbeat(interval)
 	subject := opts.Subject
 	if subject == "" {
 		subject = u.Subject()
 	}
+	conn.HeartbeatFrom(firstPing(subject, time.Since(started), interval), interval)
 	if subject != "" {
 		u.reg.track(subject+"\x00"+opts.Kind, conn)
 	}
 	return conn, true
+}
+
+// started is what the moments of the pings count from.
+var started = time.Now()
+
+// firstPing is how long after now a socket's first ping goes out, at most
+// one interval. All sockets of a person are pinged at the same moments: the
+// phone app holds two while it rests, and each ping on its own wakes the
+// phone. People have moments of their own, so the pings stay spread. now
+// counts from the server's start.
+func firstPing(subject string, now, interval time.Duration) time.Duration {
+	if subject == "" {
+		return interval
+	}
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(subject))
+	moment := time.Duration(h.Sum64() % uint64(interval))
+	return interval - (now-moment+interval)%interval
 }
 
 // track counts a person's socket of a kind, closes the oldest one over
