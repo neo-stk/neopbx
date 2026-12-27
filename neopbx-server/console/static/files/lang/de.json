@@ -7849,6 +7849,7 @@
       "update_others_open": "Jemand anderes hat NeoPBX auf diesem Computer geöffnet. Installiere das Update, sobald es dort geschlossen ist.",
       "update_ready": "Version {version} ist bereit. NeoPBX startet dafür neu.",
       "update_restart": "Jetzt neu starten",
+      "update_waiting": "Auf diesem Computer ist schon ein Update von NeoPBX unterwegs. Es wird installiert, sobald NeoPBX dort beendet ist.",
       "update_waits_fax": "Ein Fax ist noch auf dem Weg zur Telefonanlage. Starte neu, sobald es dort ist.",
       "voicemail_mic_denied": "NeoPBX braucht das Mikrofon, um eine Ansage aufzunehmen. Erlaube das Mikrofon für NeoPBX in den Einstellungen des Computers und versuche es erneut."
     },

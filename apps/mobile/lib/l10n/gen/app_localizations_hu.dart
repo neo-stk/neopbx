@@ -2236,6 +2236,10 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopUpdateRestart => 'Újraindítás most';
 
   @override
+  String get desktopUpdateWaiting =>
+      'Ezen a számítógépen már folyamatban van egy NeoPBX-frissítés. Akkor települ, amikor a NeoPBX ott bezárult.';
+
+  @override
   String get desktopUpdateWaitsFax => 'Egy fax még úton van a telefonrendszerhez. Indítsd újra, ha odaért.';
 
   @override

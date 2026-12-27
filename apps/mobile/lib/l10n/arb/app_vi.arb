@@ -653,6 +653,7 @@
   "desktopUpdateOthersOpen": "Một người khác đang mở NeoPBX trên máy tính này. Hãy cài bản cập nhật sau khi họ đóng nó.",
   "desktopUpdateReady": "Phiên bản {version} đã sẵn sàng. NeoPBX sẽ khởi động lại để dùng.",
   "desktopUpdateRestart": "Khởi động lại",
+  "desktopUpdateWaiting": "Một bản cập nhật NeoPBX đang được thực hiện trên máy tính này. Bản cập nhật sẽ được cài khi NeoPBX ở đó đã đóng.",
   "desktopUpdateWaitsFax": "Một bản fax vẫn đang được gửi đến hệ thống điện thoại. Hãy khởi động lại khi gửi xong.",
   "desktopVoicemailMicDenied": "NeoPBX cần micrô để ghi lời chào. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi thử lại.",
   "dialCallAgain": "Gọi lại {name}, {number}",

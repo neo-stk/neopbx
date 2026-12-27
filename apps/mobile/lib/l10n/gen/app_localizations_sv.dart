@@ -2235,6 +2235,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopUpdateRestart => 'Starta om nu';
 
   @override
+  String get desktopUpdateWaiting =>
+      'En uppdatering av NeoPBX är redan på gång på den här datorn. Den installeras när NeoPBX har stängts där.';
+
+  @override
   String get desktopUpdateWaitsFax =>
       'Ett fax är fortfarande på väg till telefonsystemet. Starta om när det är framme.';
 

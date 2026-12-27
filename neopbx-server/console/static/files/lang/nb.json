@@ -7849,6 +7849,7 @@
       "update_others_open": "Noen andre på denne datamaskinen har NeoPBX åpen. Installer oppdateringen når de har lukket den.",
       "update_ready": "Versjon {version} er klar. NeoPBX starter på nytt for den.",
       "update_restart": "Start på nytt nå",
+      "update_waiting": "En oppdatering av NeoPBX er allerede i gang på denne datamaskinen. Den installeres når NeoPBX er lukket der.",
       "update_waits_fax": "En faks er fortsatt på vei til telefonsystemet. Start på nytt når den er fremme.",
       "voicemail_mic_denied": "NeoPBX trenger mikrofonen for å spille inn en hilsen. Tillat mikrofonen for NeoPBX i datamaskinens innstillinger, og prøv igjen."
     },

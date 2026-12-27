@@ -43,6 +43,8 @@ type updateLab struct {
 	finish    bool   // finish-update runs when it is started
 	before    func() // right before finish-update
 	unit      bool   // systemd runs
+	stop      bool   // finish-update was told to end
+	cutOff    bool   // dpkg is killed while it sets the package up
 }
 
 // ended is a program that ended with it.
@@ -64,7 +66,7 @@ func newUpdateLab(t *testing.T) *updateLab {
 	l.linuxUpdate = &linuxUpdate{app: root + "/opt/neopbx", state: root + "/var/neopbx-desktop", policy: root + "/etc/neopbx/policy.json",
 		proc: root + "/proc", root: root, owner: os.Getuid(), keys: []ed25519.PublicKey{pub},
 		command: l.run, readlink: os.Readlink, locked: func(string) bool { return false }, detach: l.start,
-		exists: func(string) bool { return false }, journal: root + "/updates", systemd: func() bool { return l.unit }, log: io.Discard,
+		exists: func(string) bool { return false }, journal: root + "/updates", systemd: func() bool { return l.unit }, log: io.Discard, stopped: func() bool { return l.stop },
 		receive: 5 * time.Second, goWait: 5 * time.Second, lockWait: 50 * time.Millisecond, appWait: 50 * time.Millisecond, poll: 5 * time.Millisecond}
 	for _, dir := range []string{l.app, root + "/var", l.proc, l.journal, root + "/etc/neopbx"} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -104,6 +106,11 @@ func (l *updateLab) run(_ context.Context, name string, args ...string) (out, er
 		}
 		if filepath.Base(name) == "apt-get" && l.interrupted("deb") {
 			return nil, []byte("E: dpkg was interrupted, you must manually run 'dpkg --configure -a' to correct the problem."), ended(100)
+		}
+		if l.cutOff {
+			l.installed, l.dpkg = "1.3.1", "half-configured"
+			l.write(l.journal+"/0003", "")
+			return nil, []byte("E: Sub-process /usr/bin/dpkg received signal 9."), ended(100)
 		}
 		l.installed, l.dpkg = "1.3.1", "installed"
 	}
@@ -252,6 +259,13 @@ func TestInstallUpdateLeavesACutOffDpkgToTheAdministrator(t *testing.T) {
 			t.Errorf("ran %v", c)
 		}
 	}
+	// Cut off while it set up the new version, which the app comes back as
+	l = newUpdateLab(t)
+	l.cutOff = true
+	l.send(append(l.stdin(), "go\n"...), false)
+	if got := l.result(); got != "1.3.1 interrupted" {
+		t.Errorf("the result is %q", got)
+	}
 	// What dpkg leaves there when it ended well is no such sign
 	l = newUpdateLab(t)
 	l.write(l.journal+"/tmp.i", "")
@@ -307,7 +321,7 @@ func TestInstallUpdateRefuses(t *testing.T) {
 				l.t.Fatal(err)
 			}
 			l.t.Cleanup(func() { _ = f.Close() })
-		}, want: refusedLocked},
+		}, want: refusedWaiting},
 		"a policy others can write": {change: func(l *updateLab) {
 			l.write(l.policy, `{"update_channel": "prerelease"}`)
 			_ = os.Chmod(l.policy, 0o666)
@@ -399,7 +413,7 @@ func TestInstallUpdateOnlyOneAtATime(t *testing.T) {
 	if _, err := io.ReadFull(out, ready); err != nil || string(ready) != "ready\n" {
 		t.Fatal(string(ready), err)
 	}
-	if said := l.send(append(l.stdin(), "go\n"...), false); len(said) != 1 || said[0] != string(refusedLocked) {
+	if said := l.send(append(l.stdin(), "go\n"...), false); len(said) != 1 || said[0] != string(refusedWaiting) {
 		t.Errorf("the second one said %q", said)
 	}
 	_, _ = w.Write([]byte("go\n"))
@@ -461,6 +475,24 @@ func TestFinishUpdateWaitsForTheAppsOwnEnd(t *testing.T) {
 	l.send(append(l.stdin(), "go\n"...), false)
 	if got := l.result(); got != "1.3.1 installed" || early {
 		t.Errorf("the result is %q, installed while the app ran: %v", got, early)
+	}
+}
+
+// A shutdown while it waits for the app ends it, and nothing of it stays.
+func TestFinishUpdateEndsAtAShutdownAndClearsUp(t *testing.T) {
+	for _, waits := range []bool{true, false} {
+		l := newUpdateLab(t)
+		l.before = func() {
+			if waits {
+				l.process(strconv.Itoa(appPid), "neopbx", 1000)
+			}
+			l.stop = true
+		}
+		l.send(append(l.stdin(), "go\n"...), false)
+		if got := l.result(); got != "1.3.1 cancelled" || len(l.installs()) != 0 {
+			t.Errorf("waits: %v, the result is %q, ran %v", waits, got, l.installs())
+		}
+		l.nothingLeft()
 	}
 }
 

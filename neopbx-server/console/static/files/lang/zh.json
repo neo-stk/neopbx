@@ -7849,6 +7849,7 @@
       "update_others_open": "此电脑上有其他人打开了 NeoPBX。请在其关闭后再安装更新。",
       "update_ready": "版本 {version} 已就绪。NeoPBX 将重新启动以使用它。",
       "update_restart": "立即重启",
+      "update_waiting": "此计算机上已有一个 NeoPBX 更新正在进行。NeoPBX 在那里关闭后即会安装。",
       "update_waits_fax": "传真仍在发往电话系统。送达后再重启。",
       "voicemail_mic_denied": "NeoPBX 需要麦克风来录制问候语。请在电脑设置中允许 NeoPBX 使用麦克风，然后重试。"
     },

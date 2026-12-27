@@ -150,7 +150,8 @@ class LinuxHandOver {
     } on Object {
       throw const UpdateInstallRefused('failed');
     }
-    final said = await _next(const Duration(minutes: 1));
+    // Root has up to 50 seconds to start the last step, which then installs whatever is said here
+    final said = await _next(const Duration(minutes: 2));
     if (!said.startsWith('going ')) throw UpdateInstallRefused(said);
     return said.substring('going '.length);
   }

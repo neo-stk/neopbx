@@ -2238,6 +2238,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopUpdateRestart => 'Repornește acum';
 
   @override
+  String get desktopUpdateWaiting =>
+      'O actualizare NeoPBX este deja în curs pe acest computer. Se instalează după ce NeoPBX se închide acolo.';
+
+  @override
   String get desktopUpdateWaitsFax => 'Un fax este încă în drum spre sistemul telefonic. Repornește după ce ajunge.';
 
   @override

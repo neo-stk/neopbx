@@ -2228,6 +2228,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopUpdateRestart => 'Şimdi başlat';
 
   @override
+  String get desktopUpdateWaiting =>
+      'Bu bilgisayarda zaten bir NeoPBX güncellemesi sürüyor. NeoPBX orada kapanınca yüklenir.';
+
+  @override
   String get desktopUpdateWaitsFax => 'Bir faks hâlâ telefon sistemine gidiyor. Ulaştığında yeniden başlat.';
 
   @override

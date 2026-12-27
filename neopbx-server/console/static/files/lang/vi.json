@@ -7849,6 +7849,7 @@
       "update_others_open": "Một người khác đang mở NeoPBX trên máy tính này. Hãy cài bản cập nhật sau khi họ đóng nó.",
       "update_ready": "Phiên bản {version} đã sẵn sàng. NeoPBX sẽ khởi động lại để dùng.",
       "update_restart": "Khởi động lại",
+      "update_waiting": "Một bản cập nhật NeoPBX đang được thực hiện trên máy tính này. Bản cập nhật sẽ được cài khi NeoPBX ở đó đã đóng.",
       "update_waits_fax": "Một bản fax vẫn đang được gửi đến hệ thống điện thoại. Hãy khởi động lại khi gửi xong.",
       "voicemail_mic_denied": "NeoPBX cần micrô để ghi lời chào. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi thử lại."
     },

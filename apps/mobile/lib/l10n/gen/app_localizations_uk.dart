@@ -2232,6 +2232,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopUpdateRestart => 'Перезапустити';
 
   @override
+  String get desktopUpdateWaiting =>
+      'На цьому комп’ютері вже триває оновлення NeoPBX. Воно встановиться, щойно NeoPBX там закриється.';
+
+  @override
   String get desktopUpdateWaitsFax => 'Факс ще передається до телефонної системи. Перезапусти, коли він буде там.';
 
   @override

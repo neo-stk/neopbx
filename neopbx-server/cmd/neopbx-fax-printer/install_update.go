@@ -70,6 +70,7 @@ const (
 	refusedLocked     updateRefused = "locked"      // another program installs software
 	refusedSpace      updateRefused = "no_space"    // the disk is full
 	refusedRepair     updateRefused = "interrupted" // dpkg was cut off: an administrator lets it finish first
+	refusedWaiting    updateRefused = "waiting"     // an update is under way already, or waits for the app's end
 	refusedRunning    updateRefused = "app_running" // the app did not end
 	refusedCancelled  updateRefused = "cancelled"   // the app took it back
 	refusedImpossible updateRefused = "impossible"  // not a system this step works on
@@ -98,7 +99,9 @@ type linuxUpdate struct {
 	systemd func() bool
 	// detach starts finish-update in it.
 	detach func(args []string) error
-	log    io.Writer
+	// stopped reports whether finish-update was told to end, as at a shutdown.
+	stopped func() bool
+	log     io.Writer
 	// times
 	receive, goWait, lockWait, appWait, poll time.Duration
 }
@@ -108,6 +111,7 @@ func newLinuxUpdate() *linuxUpdate {
 		app: "/opt/neopbx", state: "/var/lib/neopbx-desktop", policy: "/etc/neopbx/policy.json", proc: "/proc", root: "/",
 		keys: updateKeys(), command: cleanCommand, readlink: os.Readlink, exists: fileExists, locked: packagesLocked,
 		journal: "/var/lib/dpkg/updates", systemd: systemdRuns, detach: detachFinish, log: os.Stderr,
+		stopped: func() bool { return false },
 		receive: 5 * time.Minute, goWait: 2 * time.Minute, lockWait: time.Minute, appWait: time.Minute, poll: 200 * time.Millisecond,
 	}
 }
@@ -278,10 +282,10 @@ func (u *linuxUpdate) prepare(in *os.File, out io.Writer, uid, app int) (token s
 	}
 	defer lock.Close()
 	if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		return "", refusedLocked
+		return "", refusedWaiting
 	}
 	if u.finishing() {
-		return "", refusedLocked
+		return "", refusedWaiting
 	}
 	u.dropOld()
 
@@ -840,7 +844,13 @@ func finishUpdateCmd(args []string) int {
 		usage()
 	}
 	syscall.Umask(0o022)
-	return newLinuxUpdate().finish(*token, *version, *uid, *app)
+	u := newLinuxUpdate()
+	// Heard, not obeyed at once: while it waits, the step ends and clears up behind itself; the package
+	// manager gets the time it needs
+	told, done := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	defer done()
+	u.stopped = func() bool { return told.Err() != nil }
+	return u.finish(*token, *version, *uid, *app)
 }
 
 func (u *linuxUpdate) finish(token, version string, uid, app int) int {
@@ -874,7 +884,7 @@ func (u *linuxUpdate) finishInstall(token, version string, uid, app int) error {
 	defer lock.Close()
 	// A moment's patience: finishing() takes it for an instant to ask
 	if !waitFor(5*time.Second, u.poll, func() bool { return unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB) == nil }) {
-		return refusedLocked
+		return refusedWaiting
 	}
 	kind, err := u.kind()
 	if err != nil {
@@ -885,10 +895,10 @@ func (u *linuxUpdate) finishInstall(token, version string, uid, app int) error {
 		return err
 	}
 	// The app ends when it can: a call that began after its "go" goes on as long as it lasts
-	for u.isApp(app, uid) {
+	for u.isApp(app, uid) && !u.stopped() {
 		time.Sleep(u.poll)
 	}
-	if !waitFor(u.appWait, u.poll, func() bool { return !u.appRuns(uid) }) {
+	if !waitFor(u.appWait, u.poll, func() bool { return !u.appRuns(uid) || u.stopped() }) {
 		return refusedRunning
 	}
 	if u.others(uid) {
@@ -907,8 +917,6 @@ func (u *linuxUpdate) finishInstall(token, version string, uid, app int) error {
 	if u.interrupted(kind) {
 		return refusedRepair
 	}
-	// A shutdown from here on waits for the package manager
-	signal.Notify(make(chan os.Signal, 1), syscall.SIGTERM)
 	// Asked again at the last moment: the app may have run on for hours since
 	list, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 	if err != nil {
@@ -921,7 +929,16 @@ func (u *linuxUpdate) finishInstall(token, version string, uid, app int) error {
 	if err := u.allowed(m, kind); err != nil {
 		return err
 	}
-	if err := u.installPackage(kind, found[0]); err != nil {
+	// The last moment to end: from here on a shutdown waits for the package manager
+	if u.stopped() {
+		return refusedCancelled
+	}
+	err = u.installPackage(kind, found[0])
+	if u.interrupted(kind) {
+		// Cut off itself: the new version may run, and nothing else installs before an administrator helps
+		return refusedRepair
+	}
+	if err != nil {
 		return err
 	}
 	if have, whole, err := u.installedVersion(kind); err != nil || have != version || !whole {

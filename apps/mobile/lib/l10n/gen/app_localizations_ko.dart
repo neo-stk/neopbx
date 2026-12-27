@@ -2196,6 +2196,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopUpdateRestart => '지금 다시 시작';
 
   @override
+  String get desktopUpdateWaiting => '이 컴퓨터에서 이미 NeoPBX 업데이트가 진행 중입니다. 그곳에서 NeoPBX가 종료되면 설치됩니다.';
+
+  @override
   String get desktopUpdateWaitsFax => '팩스가 아직 전화 시스템으로 전송 중입니다. 도착한 후 다시 시작하세요.';
 
   @override

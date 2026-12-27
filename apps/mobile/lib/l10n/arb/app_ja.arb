@@ -653,6 +653,7 @@
   "desktopUpdateOthersOpen": "このコンピューターで別のユーザーが NeoPBX を開いています。閉じられてからアップデートをインストールしてください。",
   "desktopUpdateReady": "バージョン {version} の準備ができました。NeoPBX を再起動して使います。",
   "desktopUpdateRestart": "今すぐ再起動",
+  "desktopUpdateWaiting": "このコンピューターでは NeoPBX のアップデートがすでに進行中です。そこで NeoPBX が終了するとインストールされます。",
   "desktopUpdateWaitsFax": "ファックスを電話システムへ送っている途中です。届いてから再起動してください。",
   "desktopVoicemailMicDenied": "あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。",
   "dialCallAgain": "{name} に再発信、{number}",

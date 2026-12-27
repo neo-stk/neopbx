@@ -914,11 +914,17 @@ class Updates extends Notifier<UpdateState> {
     final prefs = ref.read(preferencesProvider);
     final last = UpdateTry.read(await prefs.getString(UpdateTry.key));
     if (last == null || !ref.mounted) return;
-    if (!(last.version > updater.current)) return prefs.remove(UpdateTry.key);
+    final reason = linuxPackages.contains(updater.kind) ? ref.read(linuxFailureProvider)('${last.version}') : null;
+    if (!(last.version > updater.current)) {
+      await prefs.remove(UpdateTry.key);
+      // The new version runs, but its install was cut off: nothing else installs on this computer before an
+      // administrator has helped
+      if (reason == 'interrupted' && !last.told && ref.mounted) state = state.failedWith(last.version, 'interrupted');
+      return;
+    }
     if (last.told) return;
     await prefs.setString(UpdateTry.key, UpdateTry(last.version, last.at, told: true).text);
     if (!ref.mounted || state.failed != null) return;
-    final reason = linuxPackages.contains(updater.kind) ? ref.read(linuxFailureProvider)('${last.version}') : null;
     _log('install_failed', version: last.version, reason: reason ?? 'version_before');
     state = state.failedWith(last.version, reason ?? 'failed');
   }
@@ -1060,6 +1066,14 @@ class Updates extends Notifier<UpdateState> {
   /// has not reached its server (#2324): Quit asks about that one first.
   bool _busy() => _callRuns() || ref.read(faxUploadsProvider) > 0 || ref.read(waitingHangupsProvider).hasPendingHangups;
 
+  /// [_busy], or an emergency call was up since now, however short: they may
+  /// call back.
+  bool Function() _busyFromNow() {
+    final calls = ref.read(lastEmergencyCallProvider.notifier);
+    final before = calls.lastUp;
+    return () => _busy() || calls.lastUp != before;
+  }
+
   void _log(String step, {UpdateProblem? problem, AppVersion? version, String? reason}) => appLog?.log('update', {
     'step': step,
     'problem': ?problem?.name,
@@ -1076,12 +1090,13 @@ class Updates extends Notifier<UpdateState> {
   /// then quits as it always does, and the new version starts (P155 (1)).
   Future<InstallOutcome> installNow({bool quitting = false}) async {
     if (state.inPlace == null) return _install(quitting: quitting, unasked: false);
-    return quitting ? InstallOutcome.notNow : _endApp(ref.read(installGateProvider), _busy);
+    return quitting ? InstallOutcome.notNow : _endApp(ref.read(installGateProvider), _busyFromNow());
   }
 
   /// [unasked]: by itself, so it has to stay quiet up to the end.
   Future<InstallOutcome> _install({required bool quitting, required bool unasked}) async {
-    bool busy() => _busy() || unasked && ref.read(quietMomentProvider).noise != null;
+    final busyNow = _busyFromNow();
+    bool busy() => busyNow() || unasked && ref.read(quietMomentProvider).noise != null;
     final ready = state.ready;
     final updater = ref.read(updaterProvider);
     if (ready == null || updater == null || _installing || busy() || state.failed != null || state.inPlace != null) {
@@ -1140,7 +1155,7 @@ class Updates extends Notifier<UpdateState> {
       _log('installing', version: version, reason: unasked ? 'quiet' : null);
       state = UpdateState(checkedAt: state.checkedAt);
       // One that began while the new version took its place goes on: the app ends once it is over
-      if (_busy()) {
+      if (busyNow()) {
         _log('restart_waits', version: version);
         state = UpdateState(inPlace: version, checkedAt: state.checkedAt);
         await _endWhenOver(gate, unasked: unasked);

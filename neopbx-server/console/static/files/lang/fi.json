@@ -7849,6 +7849,7 @@
       "update_others_open": "Jollakulla toisella on NeoPBX auki tässä tietokoneessa. Asenna päivitys, kun hän on sulkenut sen.",
       "update_ready": "Versio {version} on valmis. NeoPBX käynnistyy uudelleen sitä varten.",
       "update_restart": "Käynnistä nyt",
+      "update_waiting": "NeoPBX-päivitys on jo käynnissä tässä tietokoneessa. Se asennetaan, kun NeoPBX on siellä suljettu.",
       "update_waits_fax": "Faksi on vielä matkalla puhelinjärjestelmään. Käynnistä uudelleen, kun se on perillä.",
       "voicemail_mic_denied": "NeoPBX tarvitsee mikrofonia tervehdyksen nauhoittamiseen. Salli mikrofoni NeoPBX:lle tietokoneen asetuksissa ja yritä uudelleen."
     },

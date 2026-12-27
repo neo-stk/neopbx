@@ -7849,6 +7849,7 @@
       "update_others_open": "Iemand anders heeft NeoPBX open op deze computer. Installeer de update zodra die het heeft gesloten.",
       "update_ready": "Versie {version} staat klaar. NeoPBX start ervoor opnieuw.",
       "update_restart": "Nu herstarten",
+      "update_waiting": "Er is op deze computer al een update van NeoPBX onderweg. Die wordt geïnstalleerd zodra NeoPBX daar is afgesloten.",
       "update_waits_fax": "Er is nog een fax onderweg naar het telefoonsysteem. Herstart zodra die er is.",
       "voicemail_mic_denied": "NeoPBX heeft de microfoon nodig om een begroeting op te nemen. Sta de microfoon toe voor NeoPBX in de instellingen van de computer en probeer het opnieuw."
     },

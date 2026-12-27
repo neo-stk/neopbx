@@ -2230,6 +2230,10 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopUpdateRestart => 'Genstart nu';
 
   @override
+  String get desktopUpdateWaiting =>
+      'En opdatering af NeoPBX er allerede i gang på denne computer. Den installeres, når NeoPBX er lukket der.';
+
+  @override
   String get desktopUpdateWaitsFax => 'En fax er stadig på vej til telefonsystemet. Genstart, når den er fremme.';
 
   @override

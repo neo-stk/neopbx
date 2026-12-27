@@ -1649,15 +1649,17 @@ Who else can use the install key and the session on the same computer:
     before that cancels, after it nothing does.
     The install itself is `finish-update`, in a systemd unit of its own (`neopbx-desktop-update`),
     so neither the app's end nor a sign-out cuts the package manager off, and a shutdown waits for
-    it. It waits for the app as long as that runs, since a call that began after the `go` goes on,
-    then for its fax printer. It asks the policy file and the installed version again, checks the
-    package again, and runs apt-get, dnf or zypper: no questions, nothing removed, the repositories'
-    signature checks as they are. What came of it is in `/var/lib/neopbx-desktop/result`; a small
-    shell of the account's waits for that and starts the app again, installed or not, and never
-    while the unit runs.
+    the package manager. It waits for the app as long as that runs, since a call that began after
+    the `go` goes on, then for its fax printer. It asks the policy file and the installed version
+    again, checks the package again, and runs apt-get, dnf or zypper: no questions, nothing removed,
+    the repositories' signature checks as they are. A shutdown before that ends it, and it takes its
+    folder away. Meanwhile a second install on the computer is told that one is on its way. What
+    came of it is in `/var/lib/neopbx-desktop/result`; a small shell of the account's waits for that
+    and starts the app again, installed or not, and never while the unit runs.
     An install that broke off is repaired by the next one, also at the same version. After a dpkg
-    that was killed, apt-get installs nothing until `dpkg --configure -a` has run. That finishes
-    other packages too, so the step leaves it to the administrator, and Settings names the command.
+    that was killed, also in the middle of this install, apt-get installs nothing
+    until `dpkg --configure -a` has run. That finishes other packages too, so the step leaves it to the
+    administrator, and Settings names the command.
     Where this cannot work, Settings only says that the version is out and who installs it: no
     pkexec, no systemd, a system whose `/usr` is read-only, an app that runs as root, or a session
     polkit does not count as active, such as a remote one (`can-install-update`).
