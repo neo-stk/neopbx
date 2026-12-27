@@ -1507,10 +1507,11 @@ Who else can use the install key and the session on the same computer:
   meanwhile. It asks nothing and brings no window up; the app comes back in the tray when it was
   there. No version installs by itself twice, and between two such installs lies a day
   (`UpdateTry`, kept in the preferences before the hand-over; a cancelled one does not count).
-  When the app comes back as the version before, it says so once. **Install updates while
-  NeoPBX is not in use** in Settings switches this off, and `"update_install": "on_quit"` in the policy file does so
-  for everyone (`"automatic"` fixes it on); a policy file that cannot be read counts as `on_quit`.
-  While an update waits, the strip has **Restart now** above Settings, not during a call.
+  When the app comes back as the version before, it says so once. **Install updates while NeoPBX is
+  not in use** in Settings switches this off, and `"update_install": "on_quit"` in the policy file
+  does so for everyone (`"automatic"` fixes it on); a policy file that cannot be read counts as
+  `on_quit`. While an update waits, the strip has **Restart now** above Recent, so that no button
+  below it moves, and not during a call.
   Besides, the update installs when the person quits from the tray or presses "Install version …" in
   Settings, through the same checks as Quit (P155): never while a call runs or a fax is being
   handed to the phone system, and with Quit's question when printouts wait in the fax printer,

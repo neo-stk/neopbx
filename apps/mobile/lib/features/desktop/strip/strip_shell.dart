@@ -367,6 +367,8 @@ class _Strip extends ConsumerWidget {
             ),
           ),
           const Hairline(),
+          // On top, so that nothing moves below the pointer when it comes
+          if (call == null) const _WaitingUpdate(),
           _StripButton(
             key: const ValueKey('strip-recent'),
             icon: NeoIcons.recent,
@@ -407,7 +409,6 @@ class _Strip extends ConsumerWidget {
             onPressed: () => controller.show(StripSection.chat),
           ),
           if (systems != null && systems.systems.length > 1) _Accounts(systems: systems),
-          if (call == null) const _WaitingUpdate(),
           _StripButton(
             key: const ValueKey('strip-settings'),
             icon: NeoIcons.settings,

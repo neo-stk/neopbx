@@ -174,6 +174,11 @@ void main() {
     final updates = _FixedUpdates(UpdateState(ready: update));
     await _pump(tester, callSource: calls, overrides: [updatesProvider.overrideWith(() => updates)]);
     expect(failed, findsNothing);
+    expect(
+      tester.getBottomLeft(waiting).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.byKey(const ValueKey('strip-recent'))).dy),
+      reason: 'the buttons below stay where they were',
+    );
     await tester.tap(waiting);
     await _settle(tester);
     expect(updates.asked, 1);

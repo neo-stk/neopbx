@@ -2,7 +2,7 @@
 
 ### Added
 - The desktop app installs an update by itself when nobody uses it: ten minutes without a call, a fax, a key or a click. It
-  comes back as it was, in the tray or with its window. **Restart now** beside Settings installs it at once. You can switch
+  comes back as it was, in the tray or with its window. **Restart now** in the strip installs it at once. You can switch
   it off under **Settings**, or for everyone with `"update_install": "on_quit"` in the policy file. This is for the
   Windows installer and the AppImage. The MSI and the Linux packages stay with your administrator (#3228).
 
