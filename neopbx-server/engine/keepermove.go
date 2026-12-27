@@ -28,13 +28,17 @@ type deferredDial struct {
 	l   *Leg
 	req asterisk.OriginateRequest
 	tm  *timer
+	// kept: the dial waits for an app the keeper kept (kept.go). The ring time
+	// runs on, and the wait ends with the keeper's, so tm is nil.
+	kept bool
 }
 
 // DeviceMoving tells the engine the server is about to move the device's
 // connection, or that the device came back on its new connection and
 // registers there. It answers false, and nothing changes, while the
 // device has a leg in a call (up, ringing, or dialled), not counting a
-// dial that waits for this move, and while the engine has no connection to
+// dial that waits for this move, while its app is not back from the server's
+// restart (kept.go), and while the engine has no connection to
 // Asterisk, whose failsafe rings devices without it: a move must not start then, and a device
 // whose call went to its old connection goes back there. A move that
 // DeviceMoved does not end ends after MoveWait; calling DeviceMoving again
@@ -43,7 +47,7 @@ func (e *Engine) DeviceMoving(ctx context.Context, deviceID string) (bool, error
 	return inLoop(ctx, e, func() (bool, error) {
 		// Without its connection the engine does not see the failsafe's
 		// calls, which ring devices with a plain Dial
-		if !e.connected || e.deviceInCall(deviceID) {
+		if !e.connected || e.kept[deviceID] != nil || e.deviceInCall(deviceID) {
 			return false, nil
 		}
 		if e.keeperMoves == nil {
@@ -196,6 +200,11 @@ func (e *Engine) DeviceMoved(ctx context.Context, deviceID string) error {
 func (e *Engine) endMove(deviceID string) {
 	e.cancel(e.keeperMoves[deviceID])
 	delete(e.keeperMoves, deviceID)
+	e.releaseWaits(deviceID)
+}
+
+// releaseWaits sends the dials that wait for a device out.
+func (e *Engine) releaseWaits(deviceID string) {
 	waits := e.keeperWaits[deviceID]
 	delete(e.keeperWaits, deviceID)
 	for _, d := range waits {
@@ -237,19 +246,29 @@ func (e *Engine) deferIfMoving(c *Call, l *Leg, dev Device, req asterisk.Origina
 // does not answer is tried again (dialAgain), and one it refuses ends the
 // leg as unavailable, as the application learns from the destroyed channel.
 func (c *Call) originateDeferred(d deferredDial) {
+	went := c.dialWent
+	if d.kept {
+		went = func() {}
+	}
 	if c.ended || d.l.Gone {
-		c.dialWent()
+		went()
 		return
 	}
-	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
-		_, err := p.Originate(ctx, d.req)
-		return err
-	})
+	var err error
+	if d.kept && c.e.contacts.Refused(d.l.Device.Resource()) {
+		// Asterisk would refuse it with two errors in its log (#255)
+		err = ErrNotRegistered
+	} else {
+		err = c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
+			_, err := p.Originate(ctx, d.req)
+			return err
+		})
+	}
 	again := unanswered(err) && !c.rec.Emergency
 	if again {
 		c.dialAgain(d.l, d.req)
 	}
-	c.dialWent()
+	went()
 	if err != nil && !again {
 		d.l.Result = LegUnavailable
 		c.e.dispatch(d.l, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: d.l.Channel}, Cause: asterisk.CauseSubscriberAbsent})

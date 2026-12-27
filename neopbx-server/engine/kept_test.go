@@ -1,0 +1,217 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+)
+
+// unreachable has Asterisk's check of a phone fail while its app is away.
+func (s *twoUsers) unreachable(p *fake.Phone, device string) {
+	p.SetOnline(false)
+	s.ast.Tell(asterisk.ContactStatusChange{Endpoint: asterisk.Endpoint{Tech: "PJSIP", Resource: EndpointPrefix + device},
+		Contact: asterisk.Contact{URI: "sip:" + EndpointPrefix + device + "@203.0.113.10:5060", Status: asterisk.ContactUnreachable}})
+	s.settle()
+}
+
+func (s *twoUsers) keep(t *testing.T, kept map[string]time.Duration) {
+	t.Helper()
+	if err := s.eng.KeepDevices(context.Background(), kept); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A call to an app whose connection the SIP keeper holds over the server's
+// restart waits for the app, also when Asterisk's check fell into that time and
+// it refuses to dial the app (#3247).
+func TestACallWaitsForAnAppThatIsNotBackFromTheRestart(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+	s.b2.SetOnline(false)
+	s.unreachable(s.b1, "b1")
+	s.keep(t, map[string]time.Duration{"b1": 28 * time.Second})
+	s.a1.Dial("202")
+	s.advance(10 * time.Second)
+	if n := originates(s.harness, s.b1); n != 0 || s.a1.Hears() != "ringback" {
+		t.Fatalf("%d dials, the caller hears %q", n, s.a1.Hears())
+	}
+	if startMove(t, s.harness, "b1") {
+		t.Error("an app that is not back may move")
+	}
+	s.eng.DeviceBack("b1")
+	s.settle()
+	if n := originates(s.harness, s.b1); n != 0 {
+		t.Fatal("the app was dialled before Asterisk reached it")
+	}
+	s.b1.SetOnline(true)
+	s.settle()
+	if !s.b1.Ringing() {
+		t.Fatalf("the app does not ring once it is back: %v", s.ast.Actions())
+	}
+	s.b1.Answer()
+	s.settle()
+	if !s.a1.TalksTo(s.b1) {
+		t.Fatal("the caller does not talk to the app")
+	}
+	s.a1.HangUp()
+	s.settle()
+	if !startMove(t, s.harness, "b1") {
+		t.Error("an app that is back may not move")
+	}
+	s.advance(MoveWait)
+	s.assertClean()
+}
+
+// An app that does not come back ends the call as an app that is not there,
+// without a dial Asterisk would refuse: when the keeper gives it up, and five
+// seconds after its socket came back without an answer to Asterisk.
+func TestAnAppThatDoesNotComeBackEndsTheWait(t *testing.T) {
+	for _, back := range []bool{false, true} {
+		s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+		s.b2.SetOnline(false)
+		s.unreachable(s.b1, "b1")
+		s.keep(t, map[string]time.Duration{"b1": 20 * time.Second})
+		wait := 20 * time.Second
+		if back {
+			s.eng.DeviceBack("b1")
+			wait = MoveWait
+		}
+		s.a1.Dial("202")
+		s.advance(wait - time.Millisecond)
+		if len(s.liveCalls()) != 1 {
+			t.Fatalf("back %v: the call ended before the wait did", back)
+		}
+		s.advance(time.Millisecond)
+		if rec := s.call("c1"); rec.Outcome != OutcomeUnavailable {
+			t.Errorf("back %v: outcome %q", back, rec.Outcome)
+		}
+		s.a1.Dial("202")
+		s.settle()
+		if rec := s.call("c2"); rec.Outcome != OutcomeUnavailable {
+			t.Errorf("back %v: the next call's outcome is %q at once", back, rec.Outcome)
+		}
+		if n := originates(s.harness, s.b1); n != 0 {
+			t.Errorf("back %v: %d dials to an app out of reach", back, n)
+		}
+		s.assertClean()
+	}
+}
+
+// The wait is part of the ring time: the caller's no-answer rule comes when it
+// would have come.
+func TestTheWaitForAnAppIsPartOfTheRingTime(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+	s.b2.SetOnline(false)
+	s.unreachable(s.b1, "b1")
+	s.keep(t, map[string]time.Duration{"b1": time.Minute})
+	s.a1.Dial("202")
+	s.advance(30 * time.Second)
+	if rec := s.call("c1"); rec.Outcome != OutcomeNoAnswer {
+		t.Errorf("outcome %q after the ring time", rec.Outcome)
+	}
+	s.b1.SetOnline(true)
+	s.settle()
+	if s.b1.Ringing() {
+		t.Error("the app rings for a call that is over")
+	}
+	s.advance(30 * time.Second)
+	s.assertClean()
+}
+
+// Whoever answers on another device ends the wait.
+func TestAnAnswerElsewhereEndsTheWaitForAnApp(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{AnswerAfter: time.Second})
+	s.unreachable(s.b1, "b1")
+	s.keep(t, map[string]time.Duration{"b1": 20 * time.Second})
+	s.a1.Dial("202")
+	s.advance(time.Second)
+	if !s.a1.TalksTo(s.b2) {
+		t.Fatal("the caller does not talk to the phone that answered")
+	}
+	s.eng.DeviceBack("b1")
+	s.b1.SetOnline(true)
+	s.settle()
+	if s.b1.Ringing() {
+		t.Error("the app rings for an answered call")
+	}
+	s.a1.HangUp()
+	s.settle()
+	s.assertClean()
+}
+
+// Right after the connect the server doesn't know yet whom Asterisk reaches: a
+// call to a kept app waits for the list, one Asterisk calls reachable is dialled.
+func TestACallBeforeTheListOfContactsWaitsForIt(t *testing.T) {
+	h := newHarness(t, func(c *Config) { c.ListsContacts = true })
+	s := &twoUsers{harness: h, alice: h.user("alice", "201", "Alice"), bob: h.user("bob", "202", "Bob")}
+	s.a1 = h.device(s.alice, "a1", fake.Behaviour{})
+	s.b1 = h.device(s.bob, "b1", fake.Behaviour{Unqualified: true})
+	s.b2 = h.device(s.bob, "b2", fake.Behaviour{})
+	h.settle()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	s.keep(t, map[string]time.Duration{"b1": 20 * time.Second, "b2": 20 * time.Second})
+	s.a1.Dial("202")
+	s.settle()
+	if n := originates(h, s.b1); n != 0 || !s.b2.Ringing() {
+		t.Fatalf("%d dials to the app, the one that is online rings: %v", n, s.b2.Ringing())
+	}
+	h.ast.Tell(asterisk.ContactsListed{Contacts: []asterisk.ListedContact{{Resource: "dev-b1", Key: "1", Status: asterisk.ContactNonQualified}}})
+	h.settle()
+	if !s.b1.Ringing() {
+		t.Error("the app does not ring after the list came")
+	}
+	s.a1.HangUp()
+	s.advance(20 * time.Second)
+	s.assertClean()
+}
+
+// An emergency call's dial never waits.
+func TestAnEmergencyCallDoesNotWaitForAnApp(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+	carol := s.user("carol", "203", "Carol Example")
+	c1 := s.device(carol, "c1", fake.Behaviour{})
+	s.unreachable(c1, "c1")
+	s.keep(t, map[string]time.Duration{"c1": 20 * time.Second})
+	s.a1.Dial("202")
+	s.settle()
+	err := s.eng.inLoop(context.Background(), func() error {
+		c, dev := s.eng.calls["c1"], Device{ID: "c1", ExtensionID: carol.ID, Name: "c1"}
+		if !c.Dialable(dev) {
+			t.Error("a group would leave the app out")
+		}
+		c.becomeEmergency()
+		endpointState(c, dev)
+		_, err := c.Dial(dev, 30*time.Second)
+		return err
+	})
+	if !errors.Is(err, ErrNotRegistered) {
+		t.Errorf("the emergency call's dial ends with %v", err)
+	}
+	s.a1.HangUp()
+	s.advance(20 * time.Second)
+	s.assertClean()
+}
+
+// A phone app that can be woken gets its push while the call waits: in the
+// background it doesn't come back by itself.
+func TestAPhoneAppIsWokenWhileTheCallWaits(t *testing.T) {
+	h := newHarness(t, func(c *Config) { c.Wakeable = func(id string) bool { return id == "b1" } })
+	s := &twoUsers{harness: h, alice: h.user("alice", "201", "Alice"), bob: h.user("bob", "202", "Bob")}
+	s.a1 = h.device(s.alice, "a1", fake.Behaviour{})
+	s.b1 = h.device(s.bob, "b1", fake.Behaviour{})
+	s.unreachable(s.b1, "b1")
+	s.keep(t, map[string]time.Duration{"b1": 20 * time.Second})
+	s.a1.Dial("202")
+	s.settle()
+	if live := s.liveCalls(); len(live) != 1 || !slices.Equal(live[0].WakeDevices, []string{"b1"}) {
+		t.Errorf("live calls %+v", live)
+	}
+	s.a1.HangUp()
+	s.advance(20 * time.Second)
+	s.assertClean()
+}

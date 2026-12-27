@@ -21,6 +21,9 @@
 - Phones at a remote site ring again as soon as their gateway is back after a restart of the server or a long break of the
   line. Until now they rang only once they had registered again (#3210).
 
+- A call to an app or the web caller right after a restart of the server rings as soon as the app is connected again. Until
+  now it could go to voicemail or another number at once, and the app could stay out of reach for up to a minute (#3247).
+
 ### Upgrading from 1.2.0
 - **Site gateways:** update them too, after the server: run the gateway's install line again with the new version while
   nobody is on the phone. An old gateway goes on working, but emergency calls do not get their sound first there when many

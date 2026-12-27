@@ -153,6 +153,21 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   write failed as the server went away. When the server stops, the Asterisk side closes first. The browser's
   reconnect, checked again by the new server, takes the same connection over and gets what waited.
   A browser that does not come back within the 30 seconds ends as before.
+- **Calls to an app that is not back yet**
+  ([#3247](https://github.com/neo-stk/neopbx/issues/3247)): Asterisk checks every app once a minute.
+  A check that falls into the time the app is away gets no answer; Asterisk then calls the app
+  unreachable and refuses to dial it until its next check, also after the app registered again. So
+  the server asks the keepers as it starts which connections they hold without a client and for how
+  much longer (`GET /status?parked=1` on the socket), and until then:
+  - A call to such an app waits, and the caller hears ringing. The wait is part of the ring time.
+    A phone app that can be woken gets its push. An emergency call never waits.
+  - As soon as the app's socket is attached again, the server has Asterisk check it (`pjsip qualify`),
+    and the app rings. When many apps come back at once, ten are checked every tenth of a second.
+  - An app that does not come back while the keeper holds its connection, or does not answer Asterisk
+    within 5 seconds of its return, counts as not registered: the call takes that rule.
+  - The app counts as registered meanwhile, in the presence too.
+
+  Desk phones connect to Asterisk directly, so a restart of the server does not touch them.
 - `neopbx-server sip-keeper status` prints how many connections the keeper holds (`--json`: also
   its version, its start and whether it drains). An install has two keeper slots, `sock` and
   `sock-b` in the same folder ([#2319](https://github.com/neo-stk/neopbx/issues/2319)). An
@@ -395,7 +410,9 @@ call. Neither does a browser's 1000, since the web caller hangs up itself before
 1001. Without the call engine's link to Asterisk `rtp_timeout` ends the call, as before.
 
 The registration's `qualify_frequency` of 60 seconds finds a browser that went away without
-closing its socket; `remove_unavailable` then drops the contact.
+closing its socket; `remove_unavailable` then drops the contact. When a device's socket is back and
+Asterisk calls it unreachable, the server has Asterisk check it at once instead of up to a minute
+later, so it rings ([above](#across-a-server-restart-the-sip-keeper)).
 
 ### An emergency call when the device or the session ends
 

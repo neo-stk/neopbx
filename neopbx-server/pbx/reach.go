@@ -40,10 +40,13 @@ const (
 	listTold = time.Hour
 	// backFor is how long the server looks after an app that is back: a
 	// check of Asterisk's that began before may still run out (qualify_timeout,
-	// 3 seconds). One Asterisk calls unreachable is checked backAsks times,
-	// backAgain apart: its app may need a moment.
+	// 3 seconds). One Asterisk calls unreachable is checked backAsks times: at
+	// once, after backAgain, since its app may need a moment, and after backLast,
+	// when no check that was lost can run out any more and call an app that
+	// answered since unreachable again. All that lies within engine.MoveWait.
 	backFor   = 4 * time.Second
 	backAgain = time.Second
+	backLast  = 3200 * time.Millisecond
 	backAsks  = 3
 )
 
@@ -240,11 +243,19 @@ type backDevice struct {
 // So Asterisk is asked to check such an app now. Many apps come back at once
 // after a restart: they are checked at the pace of checkContacts.
 func (s *Service) DeviceBack(deviceID string) {
-	if s == nil || s.o.Control == nil {
+	if s == nil {
 		return
 	}
+	s.eng.DeviceBack(deviceID)
 	now := s.clock.Now()
 	s.mu.Lock()
+	if until, ok := s.st.kept[engine.EndpointPrefix+deviceID]; ok && until.After(now.Add(engine.MoveWait)) {
+		s.st.kept[engine.EndpointPrefix+deviceID] = now.Add(engine.MoveWait)
+	}
+	if s.o.Control == nil {
+		s.mu.Unlock()
+		return
+	}
 	if s.st.back == nil {
 		s.st.back = map[string]*backDevice{}
 	}
@@ -256,6 +267,69 @@ func (s *Service) DeviceBack(deviceID string) {
 	}
 }
 
+// keptAsk is how long the SIP keeper has to say what it holds; keptEvery is
+// how often the server looks whether the wait for an app is over.
+const (
+	keptAsk   = time.Second
+	keptEvery = time.Second
+)
+
+// keepDevices asks the SIP keeper which apps it kept over the server's restart.
+// They count as registered, and calls to them wait (engine.KeepDevices), also
+// when Asterisk calls them unreachable, until they are back or the keeper gives
+// them up (#3247).
+func (s *Service) keepDevices(ctx context.Context) {
+	if s.o.Kept == nil {
+		return
+	}
+	actx, cancel := context.WithTimeout(ctx, keptAsk)
+	kept := s.o.Kept(actx)
+	cancel()
+	if len(kept) == 0 {
+		return
+	}
+	if s.eng.KeepDevices(ctx, kept) != nil {
+		return // the server stops
+	}
+	now := s.clock.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.st.kept = map[string]time.Time{}
+	for id, d := range kept {
+		s.st.kept[engine.EndpointPrefix+id] = now.Add(d)
+	}
+	logging.Logf("pbx", "the SIP keeper holds %d apps that are not back yet; calls wait for them", len(kept))
+}
+
+// watchKept ends the wait for the apps that are not back in time.
+func (s *Service) watchKept(ctx context.Context) {
+	for {
+		var gone []string
+		s.mu.Lock()
+		now := s.clock.Now()
+		for r, until := range s.st.kept {
+			if now.Before(until) {
+				continue
+			}
+			before := s.registered(r)
+			delete(s.st.kept, r)
+			if before && !s.registered(r) {
+				gone = append(gone, r)
+			}
+		}
+		left := len(s.st.kept)
+		s.mu.Unlock()
+		if s.o.Live != nil {
+			for _, r := range gone {
+				s.o.Live.DeviceRegistered(r, false)
+			}
+		}
+		if left == 0 || !s.wait(ctx, keptEvery) {
+			return
+		}
+	}
+}
+
 // watchBack checks the devices of DeviceBack until ctx ends.
 func (s *Service) watchBack(ctx context.Context) {
 	for {
@@ -264,14 +338,20 @@ func (s *Service) watchBack(ctx context.Context) {
 			return
 		case <-s.backDue:
 		}
+		told := false
 		for {
 			due, more := s.backNow()
 			for _, r := range due {
 				cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 				_, err := s.o.Control.Command(cctx, "pjsip qualify "+r)
 				cancel()
-				if err != nil && ctx.Err() == nil {
-					logging.Logf("pbx", "WARN: Asterisk did not check %s, whose app is back: %v", r, err)
+				if err != nil {
+					// The others would fail too, and so many lines help nobody
+					if ctx.Err() == nil && !told {
+						logging.Logf("pbx", "WARN: Asterisk did not check %s, whose app is back: %v", r, err)
+						told = true
+					}
+					break
 				}
 			}
 			if !more {
@@ -311,7 +391,13 @@ func (s *Service) backNow() (due []string, more bool) {
 	})
 	due = due[:min(len(due), checkBurst)]
 	for _, r := range due {
-		s.st.back[r].asked, s.st.back[r].next = s.st.back[r].asked+1, now.Add(backAgain)
+		d := s.st.back[r]
+		d.asked++
+		pause := backAgain
+		if d.asked == backAsks-1 {
+			pause = backLast
+		}
+		d.next, d.until = now.Add(pause), now.Add(backFor)
 	}
 	return due, len(s.st.back) > 0
 }
@@ -382,10 +468,18 @@ func (s *Service) noteContact(e asterisk.ContactStatusChange) {
 	}
 }
 
-// registered reports whether a device's endpoint is registered: online, or
-// with a contact Asterisk has not checked yet. Called with s.mu held.
+// registered reports whether a device's endpoint is registered: online, with a
+// contact Asterisk has not checked yet, or with an app that is not back from the
+// server's restart. Called with s.mu held.
 func (s *Service) registered(resource string) bool {
-	return s.st.online[resource] || s.st.contacts.Unchecked(resource)
+	return s.st.online[resource] || s.st.contacts.Unchecked(resource) || s.keptAway(resource)
+}
+
+// keptAway reports whether Asterisk calls a device unreachable only because the
+// server restarted: the SIP keeper holds its connection. Called with s.mu held.
+func (s *Service) keptAway(resource string) bool {
+	_, kept := s.st.kept[resource]
+	return kept && s.st.contacts.Refused(resource)
 }
 
 // registeredLocked are the endpoints registered is true for. Called with s.mu
@@ -399,6 +493,11 @@ func (s *Service) registeredLocked() map[string]bool {
 	}
 	for _, r := range s.st.contacts.AllUnchecked() {
 		if strings.HasPrefix(r, engine.EndpointPrefix) {
+			out[r] = true
+		}
+	}
+	for r := range s.st.kept {
+		if s.keptAway(r) {
 			out[r] = true
 		}
 	}

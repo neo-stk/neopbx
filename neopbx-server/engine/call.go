@@ -1193,6 +1193,9 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		// client, which goes back there since the device has a call
 		return l, nil
 	}
+	if !c.rec.Emergency && c.e.deferIfKept(c, l, dev, req) {
+		return l, nil
+	}
 	if res := dev.Resource(); c.e.offlineChecked == res && !c.e.waitsForQualify(res) {
 		// Offline with no contact to dial: Asterisk would refuse it with
 		// two errors in its log (#255).

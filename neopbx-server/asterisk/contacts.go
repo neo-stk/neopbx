@@ -121,6 +121,22 @@ func (c *Contacts) Unreachable(resource string) bool {
 	return false
 }
 
+// Refused reports whether Asterisk refuses to dial an endpoint: it has contacts,
+// and none of them answered the last check or is still to be checked.
+func (c *Contacts) Refused(resource string) bool {
+	refused := false
+	for _, st := range c.byResource[resource] {
+		switch st {
+		case ContactUnreachable:
+			refused = true
+		case ContactRemoved:
+		default:
+			return false
+		}
+	}
+	return refused
+}
+
 // AllUnchecked are the endpoints Unchecked is true for.
 func (c *Contacts) AllUnchecked() []string {
 	var out []string
