@@ -11,14 +11,14 @@ import (
 
 // The dial codes of the call forwards (#3187) go in switched on, and switched
 // off under a spare code where an administrator's code would start one.
-func TestMigration0137KeepsTheCodesThereAre(t *testing.T) {
+func TestMigration0140KeepsTheCodesThereAre(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		all, err := store.Migrations(db.Dialect())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.MigrateWith(ctx, all[:136]); err != nil {
+		if _, err := db.MigrateWith(ctx, all[:139]); err != nil {
 			t.Fatal(err)
 		}
 		now := store.TimeValue(time.Now().UTC())
@@ -27,7 +27,7 @@ func TestMigration0137KeepsTheCodesThereAre(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := db.MigrateWith(ctx, all[:137]); err != nil {
+		if _, err := db.MigrateWith(ctx, all[:140]); err != nil {
 			t.Fatal(err)
 		}
 		for feature, want := range map[string]struct {
