@@ -1,7 +1,10 @@
 ## [Unreleased]
 
 ### Changed
-- _(none yet)_
+- Mail to fax: a DMARC pass alone no longer proves who sent a mail. The trusted mail server has to report a DKIM or SPF
+  pass for the sender's domain as well, or the mail goes to the person's own address with their secret. Whoever is refused for
+  that is told by mail what helps, and the log says what was missing. Some mail servers need a change, see
+  [upgrade-notes.md](docs/upgrade-notes.md) (#2567).
 
 ---
 
