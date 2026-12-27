@@ -7826,11 +7826,16 @@
       "tray_keep_running": "Seguir activo",
       "update_bad_signature": "Una actualización no ha superado la comprobación: su firma no es de NeoPBX. No se ha instalado nada.",
       "update_by_admin": "Ya está disponible la versión {version}. Tu administrador la instala en este ordenador.",
+      "update_by_itself": "Instalar actualizaciones mientras NeoPBX no se usa",
       "update_check_failed": "NeoPBX no ha podido buscar actualizaciones. Lo volverá a intentar más tarde.",
       "update_failed": "No se pudo instalar la versión {version}. NeoPBX sigue funcionando como hasta ahora.",
+      "update_failed_short": "Error al actualizar",
       "update_install": "Instalar la versión {version}",
       "update_not_writable": "NeoPBX no puede reemplazarse en su carpeta. Para recibir actualizaciones, mueve el AppImage a una carpeta que puedas modificar.",
       "update_others_open": "Otra persona tiene NeoPBX abierto en este ordenador. Instala la actualización cuando lo haya cerrado.",
+      "update_ready": "La versión {version} está lista. NeoPBX se reinicia para usarla.",
+      "update_restart": "Reiniciar ahora",
+      "update_waits_fax": "Un fax todavía se está enviando a la centralita. Reinicia cuando haya llegado.",
       "voicemail_mic_denied": "NeoPBX necesita el micrófono para grabar un saludo. Permite el micrófono para NeoPBX en los ajustes del ordenador y vuelve a intentarlo."
     },
     "dial": {

@@ -7826,11 +7826,16 @@
       "tray_keep_running": "Keep running",
       "update_bad_signature": "An update did not check: its signature is not NeoPBX's. Nothing was installed.",
       "update_by_admin": "Version {version} is out. Your administrator installs it on this computer.",
+      "update_by_itself": "Install updates while NeoPBX is not in use",
       "update_check_failed": "NeoPBX could not look for updates. It looks again later.",
       "update_failed": "Version {version} could not be installed. NeoPBX keeps running as it is.",
+      "update_failed_short": "Update failed",
       "update_install": "Install version {version}",
       "update_not_writable": "NeoPBX can't replace itself in its folder. To get updates, move the AppImage to a folder you can change.",
       "update_others_open": "Someone else on this computer has NeoPBX open. Install the update once they have closed it.",
+      "update_ready": "Version {version} is ready. NeoPBX restarts for it.",
+      "update_restart": "Restart now",
+      "update_waits_fax": "A fax is still going to the phone system. Restart once it is there.",
       "voicemail_mic_denied": "NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer's settings, then try again."
     },
     "dial": {

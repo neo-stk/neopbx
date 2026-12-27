@@ -1,6 +1,9 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
 
 #include <cstring>
 
@@ -22,6 +25,8 @@ struct _MyApplication {
   // The start's arguments, and links that came before Dart asked for them.
   GPtrArray* start_links;
   gboolean hidden;
+  // Back after an update nobody asked for (--behind): without the keyboard.
+  gboolean behind;
   gboolean dart_listens;
   // --server=https://... : the phone system to set up on the first start.
   gchar* server;
@@ -86,9 +91,25 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   // The fax window shows only when the app says so
   if (self->fax_window) return;
   GtkWidget* toplevel = gtk_widget_get_toplevel(GTK_WIDGET(view));
+  // Nobody asked for the window now: the keyboard stays with what the person types in
+  if (self->hidden || self->behind) {
+    gtk_window_set_focus_on_map(GTK_WINDOW(toplevel), FALSE);
+    g_timeout_add_seconds_full(
+        G_PRIORITY_DEFAULT, 2,
+        [](gpointer window) -> gboolean {
+          gtk_window_set_focus_on_map(GTK_WINDOW(window), TRUE);
+          return G_SOURCE_REMOVE;
+        },
+        g_object_ref(toplevel), g_object_unref);
+  }
   gtk_widget_show(toplevel);
+  bool minimized = self->hidden;
+#ifdef GDK_WINDOWING_WAYLAND
+  // A program cannot refuse the keyboard on Wayland: a minimized window does not get it
+  minimized = minimized || (self->behind && GDK_IS_WAYLAND_DISPLAY(gtk_widget_get_display(toplevel)));
+#endif
   // Started at sign-in: there, but not in the way.
-  if (self->hidden) gtk_window_iconify(GTK_WINDOW(toplevel));
+  if (minimized) gtk_window_iconify(GTK_WINDOW(toplevel));
 }
 
 // Implements GApplication::activate.
@@ -164,6 +185,7 @@ static int my_application_command_line(GApplication* application,
     self->dart_entrypoint_arguments = g_strdupv(args);
     for (char** a = args; a != nullptr && *a != nullptr; a++) {
       if (g_strcmp0(*a, "--hidden") == 0) self->hidden = TRUE;
+      if (g_strcmp0(*a, "--behind") == 0) self->behind = TRUE;
       // Started by a print: the fax window shows it, the app stays in the tray (#2023)
       g_autofree gchar* lower = g_ascii_strdown(*a, -1);
       if (g_strcmp0(lower, "neopbx-fax://printouts") == 0 || g_strcmp0(lower, "neopbx-fax://printouts/") == 0) {

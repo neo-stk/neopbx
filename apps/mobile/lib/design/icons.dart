@@ -88,6 +88,7 @@ abstract final class NeoIcons {
   static const muted = Icons.notifications_off_outlined;
   static const quickReply = Icons.bolt_outlined;
   static const download = Icons.download_outlined;
+  static const restart = Icons.restart_alt;
   static const sms = Icons.sms_outlined;
   static const checkDone = Icons.done_all;
   static const clock = Icons.schedule;
