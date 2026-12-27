@@ -2213,6 +2213,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Uma instalação de software anterior neste computador foi interrompida. Um administrador tem de executar “sudo dpkg --configure -a” antes de a atualização poder ser instalada.';
+
+  @override
+  String get desktopUpdateLocked =>
+      'Outro programa está a instalar software neste momento. Tenta a atualização mais tarde.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Não há espaço livre suficiente neste computador para a atualização.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'O NeoPBX não consegue se substituir na própria pasta. Para receber atualizações, mova o AppImage para uma pasta que você possa alterar.';
 

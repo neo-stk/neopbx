@@ -2190,6 +2190,16 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'การติดตั้งซอฟต์แวร์ก่อนหน้านี้บนคอมพิวเตอร์เครื่องนี้ถูกตัดขาด ผู้ดูแลระบบต้องเรียกใช้ “sudo dpkg --configure -a” ก่อนจึงจะติดตั้งการอัปเดตได้';
+
+  @override
+  String get desktopUpdateLocked => 'ขณะนี้มีโปรแกรมอื่นกำลังติดตั้งซอฟต์แวร์ ลองอัปเดตอีกครั้งในภายหลัง';
+
+  @override
+  String get desktopUpdateNoSpace => 'คอมพิวเตอร์เครื่องนี้มีพื้นที่ว่างไม่พอสำหรับการอัปเดต';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX แทนที่ตัวเองในโฟลเดอร์ของมันไม่ได้ ย้าย AppImage ไปไว้ในโฟลเดอร์ที่คุณแก้ไขได้เพื่อรับอัปเดต';
 

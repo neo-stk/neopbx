@@ -2202,6 +2202,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Bu bilgisayardaki önceki bir yazılım kurulumu yarıda kesildi. Güncelleme yüklenmeden önce bir yöneticinin “sudo dpkg --configure -a” komutunu çalıştırması gerekir.';
+
+  @override
+  String get desktopUpdateLocked => 'Şu anda başka bir program yazılım yüklüyor. Güncellemeyi daha sonra yeniden dene.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Bu bilgisayarda güncelleme için yeterli boş alan yok.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX kendi klasöründe kendini değiştiremiyor. Güncelleme almak için AppImage dosyasını değiştirebileceğin bir klasöre taşı.';
 

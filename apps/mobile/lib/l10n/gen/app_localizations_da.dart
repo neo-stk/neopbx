@@ -2204,6 +2204,16 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'En tidligere softwareinstallation på denne computer blev afbrudt. En administrator skal køre »sudo dpkg --configure -a«, før opdateringen kan installeres.';
+
+  @override
+  String get desktopUpdateLocked => 'Et andet program installerer software lige nu. Prøv opdateringen igen senere.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Der er ikke nok ledig plads på denne computer til opdateringen.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX kan ikke erstatte sig selv i sin mappe. Flyt AppImage-filen til en mappe, du kan ændre, for at få opdateringer.';
 

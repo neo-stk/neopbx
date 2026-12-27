@@ -87,6 +87,10 @@ class DesktopSettingsSection extends ConsumerWidget {
           ),
         if (switch (updates) {
               UpdateState(othersOpen: true) => l10n.desktopUpdateOthersOpen,
+              UpdateState(failed: _?, failedReason: 'others_open') => l10n.desktopUpdateOthersOpen,
+              UpdateState(failed: _?, failedReason: 'locked') => l10n.desktopUpdateLocked,
+              UpdateState(failed: _?, failedReason: 'interrupted') => l10n.desktopUpdateInterrupted,
+              UpdateState(failed: _?, failedReason: 'no_space') => l10n.desktopUpdateNoSpace,
               UpdateState(failed: final v?) => l10n.desktopUpdateFailed('$v'),
               UpdateState(byAdministrator: final v?) => l10n.desktopUpdateByAdmin('$v'),
               UpdateState(cannotReplace: true) => l10n.desktopUpdateNotWritable,

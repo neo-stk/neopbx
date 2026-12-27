@@ -649,6 +649,8 @@ void main() {
       String kind = 'exe',
       bool admin = true,
       bool replaceable = true,
+      bool password = false,
+      String? failure,
       PreferencesStore? preferences,
       String current = '1.0.0',
       PrinterView printer = const PrinterView(),
@@ -664,6 +666,8 @@ void main() {
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
           updaterProvider.overrideWithValue(source.updater(kind: kind, current: current)),
           windowsAdministratorProvider.overrideWithValue(() async => admin),
+          linuxCanInstallProvider.overrideWithValue(() async => password),
+          linuxFailureProvider.overrideWithValue((_) => failure),
           appImageReplaceableProvider.overrideWithValue(() async => replaceable),
           updateFolderProvider.overrideWithValue(() async => Directory('${dir.path}/${folders++}')..createSync()),
           desktopWindowProvider.overrideWithValue(window),
@@ -1166,6 +1170,79 @@ void main() {
       clock = const Duration(minutes: 61);
       expect(await done, InstallOutcome.started);
       expect(window.events, ['quit']);
+    });
+
+    // #3229: with an administrator's password, so only when the person asks
+    for (final kind in ['deb', 'rpm']) {
+      test('$kind: "Install version …" installs it, never Quit and never by itself', () async {
+        source = _Releases()..release('1.1.0', kind: kind);
+        final c = start(kind: kind, password: true);
+        final updates = c.read(updatesProvider.notifier);
+        await updates.check();
+        clock = QuietMoment.idle * 2;
+        await updates.installWhenQuiet();
+        expect(await updates.installOnQuit(), InstallOutcome.notNow);
+        expect(installed, isEmpty);
+        final steps = <String>[];
+        go = (_) async => steps.add('go, ${window.events.length} quits');
+        expect(await updates.installNow(), InstallOutcome.started);
+        expect(installed, hasLength(1));
+        expect(steps, ['go, 0 quits'], reason: 'the last word before the app ends');
+        expect(window.events, ['quit']);
+      });
+    }
+
+    test('a step that does not take the "go" leaves the app and its fax printer as they were', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async => true,
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      source = _Releases()..release('1.1.0', kind: 'deb');
+      final c = start(kind: 'deb', password: true);
+      await c.read(updatesProvider.notifier).check();
+      go = (_) async => throw const UpdateInstallRefused('locked');
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notStarted);
+      expect(window.events, isEmpty);
+      expect(steps.last, 'resume');
+      expect(c.read(updatesProvider).failedReason, 'locked');
+    });
+
+    test('a call that begins after the "go" goes on; root waits for the app, and nothing else is offered', () async {
+      source = _Releases()..release('1.1.0', kind: 'deb');
+      final c = start(kind: 'deb', password: true);
+      await c.read(updatesProvider.notifier).check();
+      go = (_) async => calls.set(CallSamples.active);
+      final done = c.read(updatesProvider.notifier).installNow();
+      await Future<void>.delayed(Updates.overEvery);
+      expect(window.events, isEmpty);
+      expect(c.read(updatesProvider).inPlace, AppVersion.parse('1.1.0'));
+      calls.set(null);
+      expect(await done, InstallOutcome.started);
+      expect(window.events, ['quit']);
+    });
+
+    test('a call that starts before the "go" takes the package back', () async {
+      gate = InstallGate(ask: () async => true, stop: () async => calls.set(CallSamples.active), resume: () async {});
+      source = _Releases()..release('1.1.0', kind: 'deb');
+      final c = start(kind: 'deb', password: true);
+      await c.read(updatesProvider.notifier).check();
+      var went = false;
+      go = (_) async => went = true;
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect((went, cancels, window.events.length), (false, 1, 0));
+    });
+
+    test('back as the version before, it says root\'s reason once', () async {
+      final prefs = MemoryPreferencesStore();
+      await prefs.setString(UpdateTry.key, UpdateTry(AppVersion.parse('1.1.0')!, DateTime.now()).text);
+      final c = start(kind: 'deb', password: true, preferences: prefs, failure: 'no_space')..read(updatesProvider);
+      await pumpEventQueue();
+      expect(c.read(updatesProvider).failedReason, 'no_space');
+      final next = start(kind: 'deb', password: true, preferences: prefs, failure: 'no_space')..read(updatesProvider);
+      await pumpEventQueue();
+      expect(next.read(updatesProvider).failed, isNull);
     });
 
     group('by itself at a quiet moment (#3228)', () {
