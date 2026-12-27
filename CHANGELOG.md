@@ -1,19 +1,77 @@
 ## [Unreleased]
 
-Read the [upgrade notes](docs/upgrade-notes.md) before you update: some people see less than before.
+### Changed
+- _(none yet)_
+
+---
+
+## [1.3.0-rc.1] — 2026-12-27
+
+This is a release candidate: it is only offered to servers on the pre-release update channel.
+
+NeoPBX 1.3.0-rc.1 has a new build of Asterisk, and some people see less than before, so read
+[Upgrading from 1.2.1](https://github.com/neo-stk/neopbx/blob/v1.3.0-rc.1/CHANGELOG.md#upgrading-from-121) first.
+
+The changes most people will notice:
+
+- **Apps that update themselves:** the desktop app installs updates when nobody uses it, and there is an Android app now,
+  as a preview.
+- **Forwarding from the phone:** `*21*` and a number, as people know it from other phone systems. A forwarded call can show
+  who is calling.
+- **Emergency calls:** they try every line before they end, go on when the person is signed out, tell people on site, and
+  can carry the caller's address.
+- **Office hours:** single open days, such as one Saturday before Christmas.
+- **After a restart of the server:** apps ring again within a second. It could take a minute.
 
 ### Added
+- The Android app comes with each release as an APK, a preview for Android 9 and later. It looks for new versions itself,
+  over Wi-Fi alone if you like, checks their signature and installs one when you tap **Update**, never during a call. An
+  administrator can switch that off in the device management (`app_updates`) (#3231).
+- Without a push service this app stays connected, so that it rings while it is closed: also after a restart of the phone
+  or an update, before you open it. That costs battery, and Android or the maker's battery saver may still stop it, so
+  don't make it your only phone. The switch is **Stay connected for calls** under **Calls when the app is closed**
+  (#3231).
 - The desktop app installs an update by itself when nobody uses it: ten minutes without a call, a fax, a key or a click.
   It comes back as it was, in the tray or with its window; on a Linux desktop with Wayland the window comes back
   minimised. **Restart now** in the strip installs it at once. You can switch it off under **Settings**, or for everyone
-  with `"update_install": "on_quit"` in the policy file. This is for the Windows installer and the AppImage. The MSI and
-  the Linux packages stay with your administrator (#3228).
+  with `"update_install": "on_quit"` in the policy file. This is for the Windows installer and the AppImage. The MSI stays
+  with your administrator (#3228).
+- The desktop app from the `.deb` or `.rpm` installs updates too: **Install version …** in Settings asks for an
+  administrator's password, and the app comes back when it is done. Before, somebody had to download the package and
+  install it as root (#3229).
+- Forward your calls from the phone: `*21*` and a number sends every call there, `*61*` the unanswered ones, `*68*` the ones
+  while you are busy. The code alone takes the last number, `#21`, `#61` and `#68` switch off. The same is under **Status and
+  forwarding**; the web caller and the apps show an active forward and switch it off with one tap (#3187).
+- The phone of an extension without a person, such as one in the shop, can forward its calls to an outside number by dial
+  code when you allow it: for all of them under **Settings**, **Calling**, or for one extension on its forwarding page. Off
+  at first (#3260).
+- A call that is forwarded to a mobile or another outside number can show who is calling instead of your number. Choose it
+  for the server under **What a forwarded call shows**, or for one extension on its forwarding page. The line needs **The
+  provider allows other numbers than ours** (CLIP no screening). If the provider refuses the caller's number, the call
+  goes out once more with yours. Emergency calls stay as they are (#3188).
+- Office hours take single open days with hours of their own, such as one Saturday before Christmas: **Add open day** on
+  the page of the office hours. A run of days works too, and a day can come back every year. On such a day only its hours
+  count, not the week, the breaks or a holiday. On the command line: `neopbx office-hours update 3 --open-days` (#3189).
+- NeoPBX tells people on site when somebody dials an emergency number. They are called, get a message in the app and a
+  mail: who called, from which phone, where it is, and the number to call back. You choose them for the main office and
+  for each site on the **Emergency calls** page. The emergency call never waits for it (#2696).
+- The main office, a site or a single phone can have an address with floor and room. A line with **Send the place with
+  emergency calls** sends it with the call. If the provider refuses such a call or does not answer it, the call goes out
+  again over the same line without the address. This needs a line over TCP or TLS and the new build of Asterisk (#2696).
+- The **Emergency calls** page names each place in the United States that has no address or nobody to tell (#2696).
+- On the command line: `neopbx emergency places`, `set-place` and `set-phone` (#2696).
 - Importing people: a switch in the console leaves out the mails with the password links. Such mails now go out behind
   every other mail, so a password reset does not wait for them. The check says when the console address is missing (#2637).
-- Every CSV import: **Save the rows left out** gives a file with the refused rows and the reasons, to correct and import (#2637).
+- Every CSV import: **Save the rows left out** gives a file with the refused rows and the reasons, to correct and import
+  (#2637).
 - **Your account** lists a new address an administrator set and a session they ended (#2637).
 
 ### Changed
+- An emergency call goes on until somebody hangs up, also when the session ends or the person signs out. Everything else
+  of the session ends at once (#2598).
+- When a provider was gone for a moment, calls go out over its line again within seconds of its return, also while the
+  server is down. Until now it took up to a minute. Over TCP and TLS it can take up to two minutes. This needs this
+  version's Asterisk (#3224).
 - Mail to fax: a DMARC pass alone no longer proves who sent a mail. The trusted mail server has to report a DKIM or SPF
   pass for the sender's domain as well, or the mail goes to the person's own address with their secret. Whoever is refused for
   that is told by mail what helps, and the log says what was missing. Some mail servers need a change, see
@@ -23,19 +81,70 @@ Read the [upgrade notes](docs/upgrade-notes.md) before you update: some people s
   alone, in the apps, call flows and webhooks too (#2629).
 - Outside calls over a bridge need minutes per day and your password to turn on. A bridge has a number of outside calls at
   once of its own, 3 at first, and a call that came in over a bridge no longer goes out over another one (#2641).
-- An emergency call goes on until somebody hangs up, also when the session ends or the person signs out. Everything else
-  of the session ends at once (#2598).
+- A new voice menu repeats its greeting twice before a caller who presses nothing leaves it. Existing menus stay as they
+  are.
 
 ### Fixed
+- An emergency call tries every line before it ends, also those whose provider missed NeoPBX's last check: they are
+  checked again within 4 seconds and called when the provider answers. 1.2.1 did this for the last line only (#3224).
+- An emergency call goes on to the next line in time when Asterisk does not answer for a while, and a line that was just
+  answered is no longer hung up. Until now every call on the server waited while Asterisk was asked about it (#3224).
+- An emergency call that is being dialled while the server restarts or updates goes on, however long the stop takes and
+  also when no line took it at that moment: the server that starts tries all its lines again (#3271).
+- With 120 seconds of ring time per line an emergency call went no further than the first line that rang.
+- Phone and desktop app: a call back from the emergency service stays up when the session ends (#3183).
+- An emergency call from a site in another country shows its caller ID the way that country's line expects it (#2525).
 - A call to an app or the web caller right after a restart of the server rings as soon as the app is connected again. Until
   now it could go to voicemail or another number at once, and the app could stay out of reach for up to a minute (#3247).
-- Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
-  new extension without a word (#2637).
-- The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.
-  Numbers and dates keep following **Formats** (#2593).
+- When Asterisk is busy, lines and phones no longer show as gone, and a sent fax no longer ends as "maybe sent" after a
+  restart of the server.
+- Holding and transferring a call no longer wait for a slow database.
+- The wait a queue announces counts only calls that have ended. Before, it was too short.
+- Click to call shows on your own phone whom the call is for, not "anonymous" (#3197).
 - With several companies: a help line dialled at a shared phone of another company's site goes over a line of the caller's
   own company in that country. Without such a line the call is refused. Emergency calls stay as they are (#2526).
-- An emergency call from a site in another country shows its caller ID the way that country's line expects it (#2525).
+- The ready-made call flow for after hours asks for your mail address before you can publish it. It had an example
+  address, so check flows made from it.
+- Park and retrieve codes can swap places.
+- The page of the office hours no longer says that they open at midnight when a holiday comes next.
+- Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
+  new extension without a word (#2637).
+- A database error for a moment no longer signs people out or closes their page.
+- A person's page keeps unsaved edits when a device, role or passkey changes beside them, and says when the extension,
+  forwarding or voicemail box could not be loaded.
+- An administrator who signs in at a provider and has no password here can confirm an app invitation. Changing somebody's
+  role in a department asks for the password when it needs one.
+- **Add member** in a department offers only people who are not in it yet.
+- A link to confirm at the sign-in provider still works after a mail program looked at it for a preview.
+- The directory follows an entry that moved when its unique id is an `objectSid`.
+- A name in use is refused also when only the case of an umlaut differs (Ämter and ämter).
+- Notes, titles and names with umlauts or other scripts may use the full length.
+- The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.
+  Numbers and dates keep following **Formats** (#2593).
+- When the desktop app starts in the tray and its fax printer cannot start, the app says so once you open its window.
+  Before, the notice was gone by then (#3226).
+- Run as root on a native install, `neopbx-server restore` and `backup` leave no files the server cannot read. They work
+  with the rights of the account that owns the data folder, also with a backup, a passphrase or a settings file only root
+  may read, or stop before they change anything (#3191).
+- A restore by root repairs what a restore by root up to 1.2.0 left: files in the data folder that the server could not
+  read (#3191).
+- `neopbx.sh update` goes back to the version before also when systemd reports an error at the start of the new server.
+  Before, the script stopped there and the server stayed down (#3190).
+
+### Upgrading from 1.2.1
+- **Asterisk:** this version has a new build. With Docker it comes with the update. A native install that you update from
+  the console keeps the one before until you run `sudo bash /opt/neopbx/neopbx.sh update --download` at a quiet moment,
+  because calls end then. Everything goes on with the build before, but lines come back later after an outage of their
+  provider, and no address goes out with emergency calls.
+- **Rights:** some people see less than before. Read [upgrade-notes.md](docs/upgrade-notes.md) if you give out the right to
+  see others' status, sign in as others, or let calls go outside over a bridge.
+- **Mail to fax:** if your mail server reports only DMARC, faxes by mail are refused until it reports SPF or DKIM too. The
+  upgrade notes say what to change.
+- **Dial codes:** `*21*`, `*61*`, `*68*`, `#21`, `#61` and `#68` are new. A code of your own that gets in the way stays, and
+  the new one goes in switched off. Look at **Dial codes** after the update.
+- **Desktop app:** install this version as before. From then on the app updates itself.
+- **Many lines at one provider:** while the provider is gone, Asterisk asks each line every 8 seconds or so whether it is
+  back, for ten minutes, then more rarely. With 100 lines that is about 750 requests a minute.
 
 ---
 
