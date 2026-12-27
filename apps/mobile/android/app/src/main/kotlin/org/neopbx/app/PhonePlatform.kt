@@ -191,7 +191,9 @@ class PhonePlatform(context: Context) :
                 }
 
                 override fun onLost(network: Network) {
-                    emitNetworkStatus(currentNetworkStatus())
+                    // The default network went and none took over. Asked here, the
+                    // system can still name the lost one
+                    emitNetworkStatus("none")
                 }
             }
             cm.registerDefaultNetworkCallback(cb)

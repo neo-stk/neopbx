@@ -103,7 +103,8 @@ class _FakePeerConnection implements ce.CallPeerConnection {
 
   @override
   Future<String> createReInviteOffer({required ce.SdpDirection direction, bool iceRestart = false}) async =>
-      'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=${direction.name}\r\n';
+      'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=${direction.name}\r\n'
+      'a=candidate:1 1 udp 1 192.0.2.1 50000 typ host\r\n';
 
   @override
   Future<void> setRemoteOffer(String sdp) async {}
@@ -264,6 +265,9 @@ class _FakeSipSession implements ce.SipCallSession {
   Future<String> Function(String? remoteSdp, ce.CallParty? updatedParty)? onRemoteReInvite;
   @override
   FutureOr<void> Function(String remoteSdp)? onRemoteAckAnswer;
+
+  @override
+  Future<String> Function()? onNewOffer;
   @override
   void Function(ce.CallParty party)? onRemoteIdentityUpdate;
   @override
