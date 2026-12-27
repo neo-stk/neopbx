@@ -245,7 +245,7 @@ func TestADiscordStepRingsFirst(t *testing.T) {
 	if ch.Sounds != (engine.DiscordSounds{Leave: engine.DiscordSoundLeave, Ring: engine.DiscordSoundRing}) {
 		t.Errorf("the channel hears %+v", ch.Sounds)
 	}
-	if err := h.eng.DiscordPress(context.Background(), "c1", "5", engine.DiscordDecline, "1600000000000000001"); err != nil {
+	if err := h.eng.DiscordPress(context.Background(), "c1", 1, engine.DiscordDecline, "1600000000000000001"); err != nil {
 		t.Fatal(err)
 	}
 	h.settle()
@@ -262,7 +262,7 @@ func TestADiscordStepRingsFirst(t *testing.T) {
 // A call that rings where nobody may answer it is warned about.
 func TestADiscordStepWarnsWhenNobodyMayAnswer(t *testing.T) {
 	env := testEnv
-	env.DiscordAnswers = func(string) bool { return false }
+	env.DiscordRings = func(string) string { return FindDiscordAnswers }
 	for enter, want := range map[string]bool{DiscordRing: true, DiscordJoin: false} {
 		doc, err := ParseDocument([]byte(strings.Replace(discordFlow, `"alone_seconds":30`, `"alone_seconds":30,"enter":"`+enter+`"`, 1)))
 		if err != nil {

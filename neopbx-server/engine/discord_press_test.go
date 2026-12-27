@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -28,6 +29,9 @@ func (h *chat) words() string {
 		w := string(s.State)
 		if s.Muted && s.State != DiscordOver {
 			w += "+muted"
+		}
+		if s.SelfMuted && s.State != DiscordOver {
+			w += "+self"
 		}
 		if s.State == DiscordOver {
 			w += ":" + s.Reason
@@ -59,10 +63,16 @@ func (l *discordLink) Play(sound string) {
 		l.chat.mu.Unlock()
 	}
 }
-func (l *discordLink) Played() {}
+func (l *discordLink) Played()         {}
+func (l *discordLink) GiveWay(on bool) { l.yields.Store(on) }
 
 func (w *discordWorld) press(a DiscordAction) error {
-	return w.eng.DiscordPress(context.Background(), "c1", "dc1", a, "user1")
+	return w.pressAt(1, a)
+}
+
+// pressAt presses under the message of the call's visit to the channel.
+func (w *discordWorld) pressAt(visit int64, a DiscordAction) error {
+	return w.eng.DiscordPress(context.Background(), "c1", visit, a, "user1")
 }
 
 // ringingWorld has the flow's step at 859 that rings for 30 seconds in the
@@ -164,7 +174,7 @@ func TestACallThatRingsInDiscordInVain(t *testing.T) {
 		{"nobody", []DiscordEnd{DiscordNoAnswer}, func(_ *testing.T, w *discordWorld) { w.advance(31 * time.Second) }, "no_answer:no_answer", "ringing ended:no_answer"},
 		{"nobody, no way", nil, func(_ *testing.T, w *discordWorld) { w.advance(31 * time.Second) }, "", "ringing ended:no_answer"},
 		{"no message", []DiscordEnd{DiscordUnavailable}, func(t *testing.T, w *discordWorld) {
-			if err := w.eng.DiscordUnwritten(context.Background(), "c1", "dc1"); err != nil {
+			if err := w.eng.DiscordUnwritten(context.Background(), "c1", 1); err != nil {
 				t.Fatal(err)
 			}
 		}, "unavailable:no_message", "ringing ended:no_message"},
@@ -273,5 +283,148 @@ func TestARefusedCallerIsNotTold(t *testing.T) {
 	if h.words() != "" {
 		t.Fatalf("the message was told %q", h.words())
 	}
+	w.assertClean()
+}
+
+// A caller Discord muted does not open the line with their own key, and one
+// who muted themselves is not opened by Discord.
+func TestAMuteIsTakenBackByWhoSetIt(t *testing.T) {
+	w, h := messageWorld(t, Ref{})
+	w.a1.Dial("850")
+	w.until("the talk", func() bool { return h.last().State == DiscordTalking })
+	heard := func(want bool, when string) {
+		t.Helper()
+		w.settle()
+		if got := len(w.ast.ExternalHears(w.media())) == 1; got != want {
+			t.Fatalf("%s the channel hears the caller: %v", when, got)
+		}
+	}
+	press := func(a DiscordAction) {
+		t.Helper()
+		if err := w.press(a); err != nil {
+			t.Fatal(a, err)
+		}
+	}
+	press(DiscordMute)
+	w.a1.SendDTMF(DiscordMuteKey)
+	heard(false, "after the caller's key")
+	press(DiscordUnmute)
+	heard(true, "after Discord took its mute back")
+	w.a1.SendDTMF(DiscordMuteKey)
+	heard(false, "after the caller muted")
+	press(DiscordMute)
+	press(DiscordUnmute)
+	heard(false, "after Discord took back only its own mute")
+	w.a1.SendDTMF(DiscordMuteKey)
+	heard(true, "after the caller unmuted")
+	if got, want := h.words(), "waiting talking talking+muted talking talking+self talking+muted+self talking+self talking"; got != want {
+		t.Fatalf("the message was told %q, want %q", got, want)
+	}
+	w.a1.HangUp()
+	w.until("the call to end", w.ended("c1"))
+	w.assertClean()
+}
+
+// messageWorld is a channel with a message about each call.
+func messageWorld(t *testing.T, fallback Ref) (*discordWorld, *chat) {
+	t.Helper()
+	ch := supportChannel()
+	ch.Message, ch.Answerable, ch.Fallback = true, true, fallback
+	w, h := newDiscordWorld(t, ch), &chat{}
+	w.cfg.Discord.OnCall = func(d DiscordCall) {
+		h.mu.Lock()
+		h.states = append(h.states, d)
+		h.mu.Unlock()
+	}
+	return w, h
+}
+
+// A call that comes back to the channel has a message of its own; the buttons
+// of the first one do nothing to it.
+func TestAnOldButtonDoesNothingToACallThatCameBack(t *testing.T) {
+	w, h := messageWorld(t, Ref{})
+	var step DiscordStep
+	step = DiscordStep{Ways: []DiscordEnd{DiscordSentOn}, Next: func(c *Call, _ DiscordEnd, _ string) {
+		app, err := c.DiscordFlow("dc1", step)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		c.Enter(app)
+	}}
+	w.stepIs(step)
+	w.a1.Dial("859")
+	w.until("the talk", func() bool { return h.last().State == DiscordTalking })
+	if err := w.pressAt(1, DiscordSendOn); err != nil {
+		t.Fatal(err)
+	}
+	w.until("the second talk", func() bool { return h.last().State == DiscordTalking && h.last().Visit == 2 })
+	if err := w.pressAt(1, DiscordHangUp); !errors.Is(err, ErrDiscordTooLate) {
+		t.Fatalf("a button of the first message: %v", err)
+	}
+	if err := w.pressAt(2, DiscordHangUp); err != nil {
+		t.Fatal(err)
+	}
+	w.until("the call to end", w.ended("c1"))
+	w.assertClean()
+}
+
+// Ending a channel's calls ends one that only rings there too.
+func TestEndingTheCallsEndsARingingOne(t *testing.T) {
+	w, h, _ := ringingWorld(t, DiscordNoAnswer)
+	w.a1.Dial("859")
+	w.until("the message about a ringing call", func() bool { return h.last().State == DiscordRingingState })
+	if st := w.channels(); len(st) != 1 || st[0].ChannelID != "dc1" || st[0].Waiting != 1 {
+		t.Fatalf("channels %+v", st)
+	}
+	if err := w.eng.DiscordEnd(context.Background(), "dc1"); err != nil {
+		t.Fatal(err)
+	}
+	w.until("the call to end", w.ended("c1"))
+	if got := h.last(); got.State != DiscordOver || got.Reason != "ended" {
+		t.Fatalf("the message was told %+v", got)
+	}
+	w.assertClean()
+}
+
+// The bot gives way while only ringing calls want it in the channel, and
+// after the last caller left.
+func TestTheBotGivesWayWhenItIsThereForASound(t *testing.T) {
+	w, h, _ := ringingWorld(t)
+	ch := w.src.channels["dc1"]
+	ch.Sounds.Ring = DiscordSoundRing
+	w.src.channels["dc1"] = ch
+	w.a1.Dial("859")
+	w.until("the bot to be there for the sound", func() bool { return w.peer.link(0) != nil && w.peer.link(0).yields.Load() })
+	if !w.peer.onlySound.Load() {
+		t.Error("the bot was not told that it comes for a sound")
+	}
+	if err := w.press(DiscordAccept); err != nil {
+		t.Fatal(err)
+	}
+	w.until("the talk", func() bool { return h.last().State == DiscordTalking })
+	if w.peer.link(0).yields.Load() {
+		t.Fatal("the bot gives way though somebody talks")
+	}
+	w.a1.HangUp()
+	w.until("the call to end", w.ended("c1"))
+	waitTrue(t, "the bot to give way for the last sound", w.peer.link(0).yields.Load)
+	w.assertClean()
+}
+
+// What the line sent as the caller's name is no name the phone system knows.
+func TestTheNameTheLineSentStaysHere(t *testing.T) {
+	w, h := messageWorld(t, Ref{})
+	w.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123", Name: "04066969123"}, nil)
+	w.until("the message", func() bool { return h.last().State != "" })
+	d := h.last()
+	if d.Number != "+494066969123" {
+		t.Fatalf("the number is %q", d.Number)
+	}
+	if d.Number = ""; strings.Contains(fmt.Sprintf("%+v", d), "4066969123") {
+		t.Fatalf("the message is told the number as a name: %+v", d)
+	}
+	w.carrierA.HangUp()
+	w.until("the call to end", w.ended("c1"))
 	w.assertClean()
 }

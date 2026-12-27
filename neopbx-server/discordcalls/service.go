@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/discord"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonebook"
 	"github.com/neodeskapp/neopbx/neopbx-server/pinhash"
 )
 
@@ -271,7 +272,9 @@ func (s *Service) DiscordChannel(ctx context.Context, id string) (engine.Discord
 // From outside, a withheld number never gets in; a number on the
 // channel's list does, and so does the mobile number of a person who
 // could get in from inside, when the channel lets people's own numbers
-// in. A caller's number can be forged: the PIN is what holds.
+// in. A caller's number can be forged: the PIN is what holds. The name is the
+// person's, or the one the company phonebook has for the number; what the
+// line sent as a name is nobody the phone system knows.
 func (s *Service) Admit(ctx context.Context, ech engine.DiscordChannel, c engine.DiscordCaller) (bool, string, error) {
 	ch, err := s.channel(ctx, ech.ID)
 	if err != nil {
@@ -303,13 +306,26 @@ func (s *Service) Admit(ctx context.Context, ech engine.DiscordChannel, c engine
 	if c.Anonymous || c.Number == "" {
 		return false, "", nil
 	}
-	if ch.OutsideAnyone || slices.Contains(ch.Callers, c.Number) {
+	ok, name := ch.OutsideAnyone || slices.Contains(ch.Callers, c.Number), ""
+	if !ok && ch.OutsidePeople {
+		if ok, name, err = s.mobileOf(ctx, ch, c.Number, multi); err != nil {
+			return false, "", err
+		}
+	}
+	if !ok || name != "" || !ch.ShowCallerName {
+		return ok, name, nil
+	}
+	dept, _ := parseID(ch.DepartmentID)
+	m, found, err := phonebook.CompanyLookup(ctx, db, dept, c.Number)
+	if err != nil {
+		// The call goes on without a name
+		s.o.Log.Warn("the phonebook could not be asked who calls a Discord channel", "channel", ch.Number, "err", err)
 		return true, "", nil
 	}
-	if !ch.OutsidePeople {
-		return false, "", nil
+	if found {
+		name = m.Entry.Name()
 	}
-	return s.mobileOf(ctx, ch, c.Number, multi)
+	return true, name, nil
 }
 
 // personMay reports whether the account of an extension in dept may use
@@ -472,7 +488,7 @@ func (s *Service) Open(ctx context.Context, ech engine.DiscordChannel) (engine.D
 	}
 	bot, _ := parseID(ch.BotID)
 	l, err := s.o.Manager.Open(ctx, discord.LinkRequest{BotID: bot, GuildID: ch.GuildID, ChannelID: ch.ChannelID,
-		Nick: s.Nick(ch, nil), AsteriskHost: s.o.MediaHost})
+		Nick: s.Nick(ch, nil), AsteriskHost: s.o.MediaHost, GivesWay: ech.OnlySound})
 	if err != nil {
 		return nil, err
 	}
@@ -579,11 +595,16 @@ func (l *link) Played() {
 	}
 }
 
+func (l *link) GiveWay(on bool) { l.l.GiveWay(on) }
+
 func (l *link) PeopleChanged() <-chan struct{} { return l.l.PeopleChanged() }
 
 func (l *link) EndPrompt() string {
-	if l.l.Reason() == discord.ReasonLost {
+	switch l.l.Reason() {
+	case discord.ReasonLost:
 		return "discord.lost"
+	case discord.ReasonGaveWay:
+		return "discord.busy"
 	}
 	return "discord.removed"
 }
@@ -721,6 +742,37 @@ func (s *Service) Roles(botID, guild string) ([]discord.RoleInfo, error) {
 	}
 	return list, err
 }
+
+// Unanswerable says why nobody can answer a call that rings in a channel:
+// AnswersNobody, AnswersNoMessage, or "" when somebody can or it is not known.
+// It asks Discord nothing: the bot keeps what Discord tells it.
+func (s *Service) Unanswerable(x Channel) string {
+	if x.ControlRole == "" {
+		return AnswersNobody
+	}
+	if s.o.Manager == nil {
+		return ""
+	}
+	n, _ := strconv.ParseInt(x.BotID, 10, 64)
+	b := s.o.Manager.Bot(n)
+	if b == nil {
+		return ""
+	}
+	if list, err := b.Roles(x.GuildID); err == nil && x.ControlRole != x.GuildID &&
+		!slices.ContainsFunc(list, func(r discord.RoleInfo) bool { return r.ID == x.ControlRole }) {
+		return AnswersNobody
+	}
+	if b.CannotWrite(x.GuildID, x.ChannelID) {
+		return AnswersNoMessage
+	}
+	return ""
+}
+
+// What Unanswerable says.
+const (
+	AnswersNobody    = "nobody"
+	AnswersNoMessage = "no_message"
+)
 
 // CheckRoles refuses roles the channel's server does not have.
 func (s *Service) CheckRoles(x Channel) error {

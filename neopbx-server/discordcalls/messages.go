@@ -28,8 +28,8 @@ import (
 
 // Calls is the engine the buttons act on.
 type Calls interface {
-	DiscordPress(ctx context.Context, callID, channelID string, action engine.DiscordAction, by string) error
-	DiscordUnwritten(ctx context.Context, callID, channelID string) error
+	DiscordPress(ctx context.Context, callID string, visit int64, action engine.DiscordAction, by string) error
+	DiscordUnwritten(ctx context.Context, callID string, visit int64) error
 }
 
 const (
@@ -41,8 +41,15 @@ const (
 	// messageGiveUp is how long the end of a call is tried to be written; the
 	// next start of the server tries again.
 	messageGiveUp = 10 * time.Minute
-	// pressTime is what a press may take; Discord waits three seconds.
-	pressTime = 2 * time.Second
+	// pressTime is what a press may take in all, its answer too: Discord waits
+	// three seconds. pressWork is what of it the checks and the call may take.
+	pressTime = 2500 * time.Millisecond
+	pressWork = 1500 * time.Millisecond
+	// editEvery is the least time between two states of a message.
+	editEvery = time.Second
+	// pressedLate is how long a message that is over still tells who presses
+	// its buttons that they are too late.
+	pressedLate = time.Minute
 	// maxNameInMessage cuts long names.
 	maxNameInMessage = 80
 )
@@ -51,18 +58,19 @@ type messages struct {
 	mu    sync.Mutex
 	calls Calls
 	// open holds the messages of calls that go on by the id their buttons
-	// carry, current the same by the call and the channel.
+	// carry, current the same by the call's visit to the channel.
 	open    map[string]*callMessage
-	current map[string]*callMessage
+	current map[int64]*callMessage
 }
 
 // callMessage is the message about one call.
 type callMessage struct {
-	id  string
-	bot int64
-	// ch is the channel when the call came.
-	ch   Channel
+	id   string
 	wake chan struct{}
+	// bot and ch, the channel when the call came, are set before written is
+	// closed and never change after.
+	bot int64
+	ch  Channel
 
 	mu    sync.Mutex
 	state engine.DiscordCall
@@ -95,10 +103,9 @@ func (s *Service) onCall(d engine.DiscordCall) {
 	if s.o.Manager == nil {
 		return
 	}
-	key := d.CallID + "/" + d.Channel.ID
 	s.msgs.mu.Lock()
 	defer s.msgs.mu.Unlock()
-	m := s.msgs.current[key]
+	m := s.msgs.current[d.Visit]
 	if m == nil {
 		if d.State == engine.DiscordOver {
 			return
@@ -107,9 +114,9 @@ func (s *Service) onCall(d engine.DiscordCall) {
 		_, _ = rand.Read(b)
 		m = &callMessage{id: hex.EncodeToString(b), wake: make(chan struct{}, 1), written: make(chan struct{}), state: d}
 		if s.msgs.open == nil {
-			s.msgs.open, s.msgs.current = map[string]*callMessage{}, map[string]*callMessage{}
+			s.msgs.open, s.msgs.current = map[string]*callMessage{}, map[int64]*callMessage{}
 		}
-		s.msgs.open[m.id], s.msgs.current[key] = m, m
+		s.msgs.open[m.id], s.msgs.current[d.Visit] = m, m
 		go s.keepMessage(m)
 	}
 	m.mu.Lock()
@@ -117,8 +124,7 @@ func (s *Service) onCall(d engine.DiscordCall) {
 	m.talked = m.talked || d.State == engine.DiscordTalking
 	m.mu.Unlock()
 	if d.State == engine.DiscordOver {
-		// The call may come to the channel once more, with a message of its own
-		delete(s.msgs.current, key)
+		delete(s.msgs.current, d.Visit)
 	}
 	select {
 	case m.wake <- struct{}{}:
@@ -136,9 +142,11 @@ func (m *callMessage) now() (engine.DiscordCall, bool) {
 // over.
 func (s *Service) keepMessage(m *callMessage) {
 	defer func() {
-		s.msgs.mu.Lock()
-		delete(s.msgs.open, m.id)
-		s.msgs.mu.Unlock()
+		time.AfterFunc(pressedLate, func() {
+			s.msgs.mu.Lock()
+			delete(s.msgs.open, m.id)
+			s.msgs.mu.Unlock()
+		})
 	}()
 	// shown is what Discord shows, as far as that is known
 	shown := ""
@@ -157,16 +165,18 @@ func (s *Service) keepMessage(m *callMessage) {
 		if calls := s.callsNow(); calls != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), messageTry)
 			defer cancel()
-			_ = calls.DiscordUnwritten(ctx, d.CallID, d.Channel.ID)
+			_ = calls.DiscordUnwritten(ctx, d.CallID, d.Visit)
 		}
 		return
 	}
 	if m.message == "" {
 		return // over before anything was written
 	}
-	wait := time.Second
+	wait, last := time.Second, time.Now()
 	var overSince time.Time
 	for {
+		// What comes in between is left out, the state after the wait is not
+		time.Sleep(time.Until(last.Add(editEvery)))
 		d, talked := m.now()
 		msg := s.render(m, d, talked)
 		over := d.State == engine.DiscordOver
@@ -177,6 +187,7 @@ func (s *Service) keepMessage(m *callMessage) {
 			ctx, cancel := context.WithTimeout(context.Background(), messageTry)
 			err := s.o.Manager.Edit(ctx, m.bot, m.ch.ChannelID, m.message, msg)
 			cancel()
+			last = time.Now()
 			switch {
 			case err == nil:
 				shown, wait = text, time.Second
@@ -240,7 +251,7 @@ func (s *Service) create(m *callMessage) (shown string, err error) {
 			if calls := s.callsNow(); calls != nil {
 				// Nobody can answer: the call goes on, the message may still turn up
 				ctx, cancel := context.WithTimeout(context.Background(), messageTry)
-				_ = calls.DiscordUnwritten(ctx, d.CallID, d.Channel.ID)
+				_ = calls.DiscordUnwritten(ctx, d.CallID, d.Visit)
 				cancel()
 			}
 		}
@@ -262,9 +273,7 @@ func (s *Service) text(key string, vars i18n.Vars) string {
 func (s *Service) callerText(ch Channel, d engine.DiscordCall) string {
 	name := ""
 	if ch.ShowCallerName {
-		if name = d.Person; name == "" {
-			name = d.Name
-		}
+		name = d.Person
 	}
 	if name = discord.EscapeText(name, maxNameInMessage); name != "" {
 		name = "**" + name + "**"
@@ -313,8 +322,12 @@ func (s *Service) render(m *callMessage, d engine.DiscordCall, talked bool) disc
 	if d.AcceptedBy != "" {
 		lines = append(lines, s.text("discord.msg_answered_by", i18n.Vars{"who": userText(d.AcceptedBy)}))
 	}
-	if d.Muted && d.State != engine.DiscordOver {
+	switch {
+	case d.State == engine.DiscordOver:
+	case d.Muted:
 		lines = append(lines, s.text("discord.msg_muted", nil))
+	case d.SelfMuted:
+		lines = append(lines, s.text("discord.msg_muted_self", nil))
 	}
 	msg := discord.Message{Content: strings.Join(lines, "\n")}
 	if d.State == engine.DiscordOver || !d.Channel.Answerable {
@@ -343,13 +356,13 @@ func (s *Service) render(m *callMessage, d engine.DiscordCall, talked bool) disc
 
 // press does what a button says, once every check holds.
 func (s *Service) press(p discord.Press) {
-	ctx, cancel := context.WithTimeout(context.Background(), pressTime)
+	answer, cancel := context.WithTimeout(context.Background(), pressTime)
 	defer cancel()
+	ctx, stop := context.WithTimeout(answer, pressWork)
+	defer stop()
 	log := s.o.Log.With("bot", p.BotID)
 	tell := func(text string) {
-		ctx, cancel := context.WithTimeout(context.Background(), pressTime)
-		defer cancel()
-		if err := p.Tell(ctx, text); err != nil {
+		if err := p.Tell(answer, text); err != nil {
 			log.Info("the answer to a button in Discord did not arrive", "err", err)
 		}
 	}
@@ -360,7 +373,7 @@ func (s *Service) press(p discord.Press) {
 	s.msgs.mu.Unlock()
 	if m == nil {
 		// The call is long over, or the server started again since
-		if err := p.TakeButtons(ctx); err != nil {
+		if err := p.TakeButtons(answer); err != nil {
 			log.Info("the buttons of an old message in Discord did not go", "err", err)
 		}
 		return
@@ -368,6 +381,8 @@ func (s *Service) press(p discord.Press) {
 	select {
 	case <-m.written: // a press may be faster than the answer to the message
 	case <-ctx.Done():
+		tell(s.text("discord.action_failed", nil))
+		return
 	}
 	d, _ := m.now()
 	m.mu.Lock()
@@ -393,7 +408,7 @@ func (s *Service) press(p discord.Press) {
 		tell(s.text("discord.press_no_role", nil))
 		return
 	}
-	switch err := calls.DiscordPress(ctx, d.CallID, d.Channel.ID, engine.DiscordAction(action), p.UserID); {
+	switch err := calls.DiscordPress(ctx, d.CallID, d.Visit, engine.DiscordAction(action), p.UserID); {
 	case err == nil:
 	case errors.Is(err, engine.ErrDiscordTooLate):
 		tell(s.text("discord.press_too_late", nil))
@@ -403,8 +418,6 @@ func (s *Service) press(p discord.Press) {
 		tell(s.text("discord.action_failed", nil))
 		return
 	}
-	answer, done := context.WithTimeout(context.Background(), pressTime)
-	defer done()
 	if err := p.Accept(answer); err != nil {
 		log.Info("the answer to a button in Discord did not arrive", "err", err)
 	}

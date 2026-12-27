@@ -107462,7 +107462,7 @@
           "calls": {
             "type": "integer",
             "minimum": 0,
-            "description": "How many callers are in the channel now."
+            "description": "How many callers are in the channel, wait to enter it or ring there now."
           },
           "connected": {
             "type": "boolean",

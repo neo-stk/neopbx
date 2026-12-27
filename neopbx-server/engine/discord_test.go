@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -75,6 +76,8 @@ type discordLink struct {
 	// people is what PeopleChanged says.
 	people chan struct{}
 	chat   *chat
+	// yields is what GiveWay said.
+	yields atomic.Bool
 }
 
 func (l *discordLink) Rejoining() <-chan bool { return l.rejoining }
@@ -130,9 +133,12 @@ type discordPeer struct {
 	joining int
 	// chat is given to every link.
 	chat *chat
+	// onlySound is what the last Open was told.
+	onlySound atomic.Bool
 }
 
 func (p *discordPeer) Open(ctx context.Context, ch DiscordChannel) (DiscordLink, error) {
+	p.onlySound.Store(ch.OnlySound)
 	p.mu.Lock()
 	p.opens++
 	gate, fail, leave := p.gate, p.fail, p.leave

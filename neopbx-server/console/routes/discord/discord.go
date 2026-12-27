@@ -448,7 +448,8 @@ func (h *handlers) sound(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(audio.WAVFromPCM(dc.SampleRate, pcm))
 }
 
-// channelView is a channel with how many callers are in it now.
+// channelView is a channel with how many callers are in it, wait for it or
+// ring there now.
 type channelView struct {
 	discordcalls.Channel
 	Calls     int  `json:"calls"`
@@ -465,7 +466,7 @@ func (h *handlers) withLive(r *http.Request, list []discordcalls.Channel) []chan
 		v := channelView{Channel: c}
 		for _, s := range live {
 			if s.ChannelID == c.ID {
-				v.Calls, v.Connected = len(s.Members), s.Connected
+				v.Calls, v.Connected = len(s.Members)+s.Waiting, s.Connected
 			}
 		}
 		out = append(out, v)

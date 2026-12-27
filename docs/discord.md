@@ -41,7 +41,7 @@ itself with a real bot on 2026-12-08. Messages and buttons were checked against 
   as a channel to dial, and the Test says View Channel is missing. Once the bot gets View
   Channel, Discord sends the full channel and the console shows its name.
 - One voice connection per bot and server: a second channel of the same server waits until the
-  first is free ("in use in another channel"). A second bot in the same server can serve another
+  first is free ("in use in another channel"), unless the bot is there [for a sound only](#sounds-in-discord). A second bot in the same server can serve another
   channel at the same time.
 
 ## How it works
@@ -164,8 +164,9 @@ own chat and edits it as the call goes on: it rings, the caller waits or talks s
 and who ended it. It can notify one role, once, when it is written.
 
 - It says "A caller" unless the channel shows names, and holds the number only with **Show the caller's number in the
-  message** (off by default). A withheld number stays withheld. Names from outside are plain text: they
-  cannot mention, link or format anything.
+  message** (off by default). A withheld number stays withheld. A name is the person's, or the one the company phonebook
+  of the channel's department has for the number, as in the bot's nickname. The name the line sent, which is often the number,
+  never goes to Discord. Names are plain text: they cannot mention, link or format anything.
 - Somebody who may not enter the channel is never written about.
 - The buttons are **Answer** and **Decline** while a call rings, then **Mute**, **Send on** and **Hang up**. Send on is
   there only when the call has somewhere to go: the step's way for it, or the channel's fallback. They are
@@ -174,6 +175,9 @@ and who ended it. It can notify one role, once, when it is written.
   role now, by the roles Discord sends with the press, and that the call is still in the state the button was for. A second press, or
   two people at once, do one thing. Whoever may not press or comes too late is told so in a message only they
   see. The audit log has each press that counted, with the person's Discord id.
+- A mute belongs to who set it: a caller muted in Discord stays muted until **Unmute** there, and hears the mute tone when
+  they press 1; a caller who muted themselves stays muted when Discord takes back its own mute.
+- A message changes at most once a second. What comes in between is left out, the last state is always written.
 - A message that cannot be written (no permission, Discord down) holds up no call. A call that rings goes on
   as `unavailable` with the reason `no_message`, because nobody could answer it.
 - When a call ends in any way, its message ends and its buttons go. The server remembers the open messages: after a
@@ -183,15 +187,17 @@ and who ended it. It can notify one role, once, when it is written.
 
 A call flow's step lets a call join at once (the default) or **ring first**: the message comes with Answer and Decline, the
 caller hears ringing (or what the step says), and the bot joins once somebody answers. Nobody within the step's
-time (30 seconds by default) is `no_answer`. The channel's rules and its PIN come before the ringing. It needs
-a role that may answer; the designer warns when the channel has none, and such a call goes on as `unavailable`.
+time (30 seconds by default) is `no_answer`. **End** in the console ends a ringing call too. The channel's rules and its PIN come before the ringing. It needs
+a role that may answer and a bot that may write. The designer warns when nobody may answer, when the role is gone from the server and when the
+bot may not write there, by what Discord last told the bot; such a call goes on as `unavailable`.
 
 ### Sounds in Discord
 
 The people in the voice channel hear a short soft sound when a caller joins and when one leaves, and with
 **Sound when a call rings** also every six seconds while a call rings first. Each is the standard sound, none, or the first five seconds of
 an [announcement](prompts.md) of your own; callers do not hear them. For the ringing sound the bot is in the channel while the call
-rings; when it cannot join, the call rings on without the sound. With nobody in the channel nothing plays.
+rings; when it cannot join, the call rings on without the sound. A bot that is in a channel only for a sound leaves it at once when a
+call needs it in another channel of that server. With nobody in the channel nothing plays.
 
 ### Never recorded
 
@@ -286,7 +292,7 @@ All commands: [neopbx discord](https://docs.neopbx.org/command-line/reference/di
 3. "One moment, please", or the channel's own welcome, then "You are now in the Discord channel. To mute or unmute yourself,
    press 1." If nobody is there yet: "Nobody else is in the channel right now." After the time a
    caller waits alone the call goes on.
-4. **1** mutes and unmutes, with a short tone.
+4. **1** mutes and unmutes, with a short tone. Somebody in Discord may mute a caller too; then only they unmute them.
 5. Hang up to leave. The bot leaves with the last caller.
 
 A call that goes on somewhere does so without a word from the channel. One that does not ends with a sentence when the time is up, an admin ended it, the bot was removed from the

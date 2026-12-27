@@ -92,6 +92,9 @@ type DiscordChannel struct {
 	Answerable bool
 	// Sounds are what people in the channel hear.
 	Sounds DiscordSounds
+	// OnlySound is set for DiscordPeer.Open when nobody but calls that ring
+	// want the bot there (DiscordYielder).
+	OnlySound bool
 	// Ring is how long a call rings in Discord before it enters; zero lets
 	// it enter at once. Only a call flow's step sets it.
 	Ring time.Duration
@@ -200,7 +203,12 @@ type DiscordStep struct {
 // that are each other's fallback do not send it round without end.
 const maxDiscordVisits = 20
 
-const valueDiscordVisits = "discord.visits"
+const (
+	valueDiscordVisits = "discord.visits"
+	// valueDiscordWarned is set once the call's log says that a channel's
+	// fallback is out of reach.
+	valueDiscordWarned = "discord.warned"
+)
 
 // DiscordCaller is who calls a channel.
 type DiscordCaller struct {
@@ -219,8 +227,8 @@ type DiscordCaller struct {
 type DiscordSource interface {
 	DiscordChannel(ctx context.Context, id string) (DiscordChannel, bool, error)
 	// Admit says whether the caller may enter the channel, and the name
-	// of the person of the phone system the caller is ("" when unknown),
-	// which the bot may show.
+	// the phone system knows the caller by ("" when it does not), a person's
+	// or a contact's, which the bot may show.
 	Admit(ctx context.Context, ch DiscordChannel, caller DiscordCaller) (bool, string, error)
 	// CheckPIN checks a PIN and counts a wrong one; locked reports that
 	// the caller or the channel has had too many wrong PINs lately.
@@ -279,6 +287,13 @@ type DiscordSounder interface {
 	Played()
 }
 
+// DiscordYielder is a DiscordLink that gives way at once, while on, to a call
+// for another channel its bot has to go to: it is in the channel for a sound
+// only.
+type DiscordYielder interface {
+	GiveWay(on bool)
+}
+
 // DiscordCallState is where a call is with a channel.
 type DiscordCallState string
 
@@ -294,10 +309,14 @@ const (
 type DiscordCall struct {
 	Channel DiscordChannel
 	CallID  string
-	// Person is who the caller is in the phone system ("" when unknown);
-	// Name and Number are what the call says of them, "" when withheld.
-	Person, Name, Number string
-	State                DiscordCallState
+	// Visit tells apart the times calls came to a channel: a call may come
+	// back.
+	Visit int64
+	// Person is whom the phone system knows the caller as, from Admit, ""
+	// when it does not: never the name the line sent. Number is "" when
+	// withheld.
+	Person, Number string
+	State          DiscordCallState
 	// Started is when the call came to the channel, Since when the state
 	// began.
 	Started, Since time.Time
@@ -307,7 +326,9 @@ type DiscordCall struct {
 	// caller hung up), busy, lost, ...
 	AcceptedBy, EndedBy string
 	Reason              string
-	Muted               bool
+	// Muted is set while Discord mutes the caller, SelfMuted while the caller
+	// does.
+	Muted, SelfMuted bool
 	// SendOn says there is somewhere to send the call on to.
 	SendOn bool
 }
@@ -383,6 +404,8 @@ type discordState struct {
 	// the old link's leave cannot take the new one out.
 	last map[string]chan struct{}
 	seq  int
+	// visits counts the times a call came to a channel.
+	visits int64
 }
 
 // discordRoom is a channel with callers. A room is one join of the bot:
@@ -521,11 +544,15 @@ type discordApp struct {
 	// being restored; it stops when the bot is back.
 	notice asterisk.PlaybackID
 	music  bool
-	muted  bool
+	// muted is what Asterisk does: the caller muted themselves (selfMuted),
+	// or Discord did (held), which only Discord takes back.
+	muted, selfMuted, held bool
 	// greeting is set while an own welcome plays: the caller enters after it.
 	greeting bool
 	// acceptedBy is who in Discord took the ringing call, endedBy who ended it.
 	acceptedBy, endedBy string
+	// visit is the number of this time in a channel.
+	visit int64
 	// startedAt is when the call came to the channel, told its last state
 	// for the message about it.
 	startedAt time.Time
@@ -578,7 +605,10 @@ func (a *discordApp) next(c *Call, end DiscordEnd, key string) func() bool {
 		return nil
 	}
 	if !c.MayReachFrom(a.ch.DepartmentID, ref) {
-		c.Logger().Warn("the Discord channel's fallback lies in another company", "channel", a.ch.Number, "kind", ref.Kind, "id", ref.ID)
+		if warned, _ := c.Value(valueDiscordWarned).(bool); !warned {
+			c.SetValue(valueDiscordWarned, true)
+			c.Logger().Warn("the Discord channel's fallback lies in another company", "channel", a.ch.Number, "kind", ref.Kind, "id", ref.ID)
+		}
 		return nil
 	}
 	return func() bool {
@@ -624,9 +654,7 @@ func (a *discordApp) leaveRoom(c *Call) {
 	c.Cancel("ring")
 	a.stopSaying(c)
 	a.stopMusic(c)
-	if a.muted {
-		c.e.discordMute(a, false)
-	}
+	a.setMute(false, false)
 	if a.step == "joined" {
 		if err := c.LeaveBridge(c.caller); err != nil {
 			c.Logger().Warn("could not take a caller out of a Discord channel's bridge", "err", err)
@@ -749,7 +777,9 @@ func (a *discordApp) Enter(c *Call) {
 
 // enter lets an admitted caller into the channel, or rings there first.
 func (a *discordApp) enter(c *Call) {
-	a.startedAt = c.e.now()
+	st := c.e.discords()
+	st.visits++
+	a.startedAt, a.visit = c.e.now(), st.visits
 	if a.ch.Ring > 0 {
 		a.ring(c)
 		return
@@ -777,7 +807,9 @@ func (a *discordApp) ring(c *Call) {
 		a.startWaiting(c)
 	}
 	if a.ch.Sounds.Ring != "" {
-		a.room = c.e.discordRoom(a.ch)
+		ch := a.ch
+		ch.OnlySound = true
+		a.room = c.e.discordRoom(ch)
 		a.room.waiting = append(a.room.waiting, a)
 		c.e.discordRings(a.room)
 	}
@@ -794,13 +826,13 @@ func (a *discordApp) tell(c *Call, state DiscordCallState) {
 		return
 	}
 	now := c.e.now()
-	x := DiscordCall{Channel: a.ch, CallID: c.ID, Person: a.person, State: state, Started: a.startedAt, Since: now, AcceptedBy: a.acceptedBy, Muted: a.muted,
+	x := DiscordCall{Channel: a.ch, CallID: c.ID, Visit: a.visit, Person: a.person, State: state, Started: a.startedAt, Since: now, AcceptedBy: a.acceptedBy, Muted: a.held, SelfMuted: a.selfMuted,
 		SendOn: a.next(c, DiscordSentOn, "discord.sent_on") != nil}
 	if x.State == a.told.State {
 		x.Since = a.told.Since
 	}
 	if !c.rec.Anonymous {
-		x.Name, x.Number = a.caller.Name, a.caller.Number
+		x.Number = a.caller.Number
 	}
 	if x == a.told {
 		return
@@ -874,6 +906,7 @@ func (a *discordApp) connect(c *Call) {
 	if !slices.Contains(r.waiting, a) {
 		r.waiting = append(r.waiting, a)
 	}
+	r.giveWay()
 	// The call log's stretch in the channel starts while the caller
 	// waits for the bot, so a bot that cannot join shows there too.
 	if c.segment < 0 || c.rec.Segments[c.segment].Kind != string(DestinationDiscordChannel) {
@@ -977,6 +1010,7 @@ func (a *discordApp) join(c *Call, r *discordRoom) {
 	now := e.now()
 	a.joinedAt = now
 	r.members = append(r.members, a)
+	r.giveWay()
 	if c.segment < 0 || c.rec.Segments[c.segment].Kind != string(DestinationDiscordChannel) {
 		c.openSegment(string(DestinationDiscordChannel), c.caller.Device.ExtensionID, c.caller.Device.ID)
 	}
@@ -1114,21 +1148,15 @@ func (a *discordApp) key(c *Call, digit string) {
 		if digit != DiscordMuteKey {
 			return
 		}
-		e := c.e
-		r := e.discords().rooms[a.ch.ID]
-		if r == nil {
+		if a.held {
+			// The caller hears that they still are
+			a.say(c, func() {}, Say{Key: "tone.mute"})
 			return
 		}
-		if !e.discordMute(a, !a.muted) {
+		if !a.setMute(!a.selfMuted, false) {
 			return
 		}
-		key := "tone.unmute"
-		if a.muted {
-			key = "tone.mute"
-		}
-		a.say(c, func() {}, Say{Key: key})
-		a.tell(c, a.told.State)
-		e.discordChanged(r)
+		a.sayMuted(c)
 	}
 }
 
@@ -1248,7 +1276,15 @@ func (a *discordApp) dropFromRoom(c *Call) {
 	if len(r.members) == 0 && len(r.waiting) == 0 {
 		e.closeDiscordRoom(r)
 	}
+	r.giveWay()
 	e.discordChanged(r)
+}
+
+// giveWay tells the bot whether anybody but calls that ring needs it here.
+func (r *discordRoom) giveWay() {
+	if y, ok := r.link.(DiscordYielder); ok && !r.closed {
+		y.GiveWay(len(r.members) == 0 && !slices.ContainsFunc(r.waiting, func(a *discordApp) bool { return a.step != "ringing" }))
+	}
 }
 
 // discordRoom returns the channel's room, making it and starting the bot
@@ -1319,6 +1355,9 @@ func (r *discordRoom) left() {
 // channel's next join waits until it has.
 func (e *Engine) discordLeave(r *discordRoom, link DiscordLink) {
 	go func() {
+		if y, ok := link.(DiscordYielder); ok {
+			y.GiveWay(true)
+		}
 		if s, ok := link.(DiscordSounder); ok {
 			// The last caller's leaving is heard before the bot goes
 			s.Played()
@@ -1349,6 +1388,7 @@ func (e *Engine) discordOpened(r *discordRoom, link DiscordLink, err error) {
 		return
 	}
 	r.link = link
+	r.giveWay()
 	e.discordRings(r)
 	if rj, ok := link.(DiscordRejoiner); ok {
 		go func() {
@@ -1759,6 +1799,28 @@ func discordReason(prompt string) string {
 	return strings.TrimPrefix(prompt, "discord.")
 }
 
+// setMute sets who mutes the caller, and with it whether Asterisk does.
+func (a *discordApp) setMute(self, held bool) bool {
+	if (self || held) != a.muted && !a.call.e.discordMute(a, self || held) {
+		return false
+	}
+	a.selfMuted, a.held = self, held
+	return true
+}
+
+// sayMuted tells the caller and everybody else what a mute changed.
+func (a *discordApp) sayMuted(c *Call) {
+	key := "tone.unmute"
+	if a.muted {
+		key = "tone.mute"
+	}
+	a.say(c, func() {}, Say{Key: key})
+	a.tell(c, a.told.State)
+	if a.room != nil {
+		c.e.discordChanged(a.room)
+	}
+}
+
 func (e *Engine) discordMute(a *discordApp, mute bool) bool {
 	c := a.call
 	id := c.caller.Channel
@@ -1796,6 +1858,17 @@ func (r *discordRoom) state() DiscordState {
 	return s
 }
 
+// discordRinging lists the calls that ring in a channel, "" in any.
+func (e *Engine) discordRinging(channelID string) []*discordApp {
+	var out []*discordApp
+	for _, c := range e.calls {
+		if a, ok := c.app.(*discordApp); ok && !c.ended && a.step == "ringing" && (channelID == "" || a.ch.ID == channelID) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 // DiscordChannels returns every channel with callers.
 func (e *Engine) DiscordChannels(ctx context.Context) ([]DiscordState, error) {
 	return inLoop(ctx, e, func() ([]DiscordState, error) {
@@ -1805,6 +1878,18 @@ func (e *Engine) DiscordChannels(ctx context.Context) ([]DiscordState, error) {
 		var out []DiscordState
 		for _, r := range e.dc.rooms {
 			out = append(out, r.state())
+		}
+		// A call that rings without a sound has no room
+		for _, a := range e.discordRinging("") {
+			if a.room != nil {
+				continue
+			}
+			i := slices.IndexFunc(out, func(s DiscordState) bool { return s.ChannelID == a.ch.ID })
+			if i < 0 {
+				i = len(out)
+				out = append(out, DiscordState{ChannelID: a.ch.ID, DepartmentID: a.ch.DepartmentID, StartedAt: a.startedAt})
+			}
+			out[i].Waiting++
 		}
 		slices.SortFunc(out, func(a, b DiscordState) int { return a.StartedAt.Compare(b.StartedAt) })
 		return out, nil
@@ -1838,26 +1923,30 @@ func (e *Engine) discordRings(r *discordRoom) {
 	})
 }
 
-// discordCaller is a call's application in a channel, nil when the call is
-// not there any more.
-func (e *Engine) discordCaller(callID, channelID string) *discordApp {
+// discordCaller is a call's application in a channel, nil when that visit is
+// over.
+func (e *Engine) discordCaller(callID string, visit int64) *discordApp {
 	c := e.calls[callID]
 	if c == nil || c.ended {
 		return nil
 	}
 	a, ok := c.app.(*discordApp)
-	if !ok || a.ch.ID != channelID {
+	if !ok || a.visit != visit {
 		return nil
 	}
 	return a
 }
 
 // DiscordPress does what a button under a call's message says, once: a second
-// press, or one for a call that has moved on, answers ErrDiscordTooLate. Who
-// may press is the caller's to check; by is their Discord user id.
-func (e *Engine) DiscordPress(ctx context.Context, callID, channelID string, action DiscordAction, by string) error {
+// press, or one for a call that has moved on, answers ErrDiscordTooLate, and
+// nothing happens once ctx has ended. Who may press is the caller's to check;
+// by is their Discord user id.
+func (e *Engine) DiscordPress(ctx context.Context, callID string, visit int64, action DiscordAction, by string) error {
 	return e.inLoop(ctx, func() error {
-		a := e.discordCaller(callID, channelID)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		a := e.discordCaller(callID, visit)
 		if a == nil {
 			return ErrDiscordTooLate
 		}
@@ -1879,22 +1968,11 @@ func (e *Engine) DiscordPress(ctx context.Context, callID, channelID string, act
 				a.unanswered(c, DiscordDeclined)
 			}
 		case (action == DiscordMute || action == DiscordUnmute) && a.step == "joined":
-			mute := action == DiscordMute
-			if a.muted == mute {
+			hold := action == DiscordMute
+			if a.held == hold || !a.setMute(a.selfMuted, hold) {
 				return ErrDiscordTooLate
 			}
-			if !e.discordMute(a, mute) {
-				return ErrDiscordTooLate
-			}
-			key := "tone.unmute"
-			if mute {
-				key = "tone.mute"
-			}
-			a.say(c, func() {}, Say{Key: key})
-			a.tell(c, a.told.State)
-			if a.room != nil {
-				e.discordChanged(a.room)
-			}
+			a.sayMuted(c)
 		case action == DiscordHangUp && in:
 			a.endedBy = by
 			// Without a flow the call ends: the fallback is for one nobody took
@@ -1927,9 +2005,9 @@ func (e *Engine) DiscordPress(ctx context.Context, callID, channelID string, act
 // DiscordUnwritten says that the message about a call did not go out, and
 // why: a call that rings goes on at once, as nobody can answer it; every other
 // one goes on without a message.
-func (e *Engine) DiscordUnwritten(ctx context.Context, callID, channelID string) error {
+func (e *Engine) DiscordUnwritten(ctx context.Context, callID string, visit int64) error {
 	return e.inLoop(ctx, func() error {
-		if a := e.discordCaller(callID, channelID); a != nil && a.step == "ringing" {
+		if a := e.discordCaller(callID, visit); a != nil && a.step == "ringing" {
 			a.refuse(a.call, "discord.no_message")
 			if !a.call.ended && a.call.dirty {
 				a.call.save()
@@ -1946,11 +2024,17 @@ func (e *Engine) DiscordEnd(ctx context.Context, channelID string) error {
 		if e.cfg.Discord == nil {
 			return ErrDiscordOff
 		}
-		r := e.discords().rooms[channelID]
-		if r == nil {
+		callers := e.discordRinging(channelID)
+		if r := e.discords().rooms[channelID]; r != nil {
+			callers = append(append(callers, r.members...), r.waiting...)
+		}
+		if len(callers) == 0 {
 			return ErrDiscordNotFound
 		}
-		for _, a := range append(append([]*discordApp(nil), r.members...), r.waiting...) {
+		for _, a := range callers {
+			if a.step == "closing" {
+				continue // on both lists, or ending already
+			}
 			if !a.call.ended {
 				a.result = "closed"
 				a.closing(a.call, "discord.ended")

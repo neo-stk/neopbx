@@ -324,8 +324,42 @@ func TestWhatHappensInDiscordIsTheChannels(t *testing.T) {
 			t.Errorf("%d audit entries for who may press the buttons, %v", n, err)
 		}
 
+		// The designer says why a call cannot ring there: nobody may answer it,
+		// the role is gone, or the bot may not write
+		check := func(code, when string) {
+			t.Helper()
+			doc := map[string]any{"format": "neopbx.call_flow", "version": 1, "time_zone": "", "language": "", "variables": []any{}, "fallback": nil,
+				"limits": map[string]any{"max_steps": 0, "max_seconds": 0, "max_requests": 0, "max_mails": 0, "max_calls": 0},
+				"nodes": []any{map[string]any{"id": "start", "type": "start", "label": "", "x": 0, "y": 0, "config": map[string]any{}},
+					map[string]any{"id": "talk", "type": "discord", "label": "", "x": 0, "y": 0, "config": map[string]any{"channel_id": ch["id"], "enter": "ring"}},
+					map[string]any{"id": "bye", "type": "disconnect", "label": "", "x": 0, "y": 0, "config": map[string]any{"prompts": []any{}}}},
+				"edges": []any{map[string]any{"from": "start", "port": "next", "to": "talk"},
+					map[string]any{"from": "talk", "port": "no_answer", "to": "bye"}, map[string]any{"from": "talk", "port": "unavailable", "to": "bye"}}}
+			for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+				var got []string
+				for _, f := range owner.do("POST", "/api/call-flows/check", map[string]any{"document": doc, "department_id": main}).want(t, 200, "check").data()["findings"].([]any) {
+					if m := f.(map[string]any); m["field"] == "enter" {
+						got = append(got, m["code"].(string))
+					}
+				}
+				if strings.Join(got, " ") == code {
+					return
+				}
+				if time.Now().After(end) {
+					t.Fatalf("%s the check says %v, want %q", when, got, code)
+				}
+			}
+		}
+		check("", "with everyone")
+		owner.do("PATCH", path, map[string]any{"control_role": discordfake.RoleSupport}).want(t, 200, "a role")
+		check("", "with a role")
+		f.RemoveRole(discordfake.GuildID, discordfake.RoleSupport)
+		check("discord_answers", "without the role")
+		owner.do("PATCH", path, map[string]any{"control_role": discordfake.GuildID, "ping_role": ""}).want(t, 200, "everyone again")
+
 		test := map[string]any{"guild_id": discordfake.GuildID, "channel_id": discordfake.ChannelSupport}
 		f.DenyInChannel(discordfake.GuildID, discordfake.ChannelSupport, discordfake.PermSendMessages)
+		check("discord_writes", "for a bot that may not write")
 		got := owner.do("POST", "/api/discord/bots/"+bot+"/test", test).want(t, 200, "test").data()
 		if missing, _ := got["missing"].([]any); got["ok"] != true || len(missing) != 1 || missing[0] != "send_messages" {
 			t.Errorf("a bot that may not write: %v", got)

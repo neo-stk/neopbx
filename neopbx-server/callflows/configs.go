@@ -361,8 +361,10 @@ func (c *checker) configs() {
 			c.integer("ring_seconds", x.RingSeconds)
 			if !slices.Contains(discordEnters, x.Enter) {
 				c.err(FindChoice, "enter", nil)
-			} else if x.Enter == DiscordRing && x.ChannelID != "" && c.env.DiscordAnswers != nil && !c.env.DiscordAnswers(x.ChannelID) {
-				c.add(SeverityWarning, FindDiscordAnswers, "enter", nil)
+			} else if x.Enter == DiscordRing && x.ChannelID != "" && c.env.DiscordRings != nil {
+				if why := c.env.DiscordRings(x.ChannelID); why != "" {
+					c.add(SeverityWarning, why, "enter", nil)
+				}
 			}
 			if !slices.Contains(discordHints, x.ChatMessage) {
 				c.err(FindChoice, "chat_message", nil)

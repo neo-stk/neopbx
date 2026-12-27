@@ -3,6 +3,7 @@ package discordcalls_test
 import (
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,5 +124,44 @@ func TestWhoGetsInFromOutside(t *testing.T) {
 	got, err := discordcalls.Get(ctx, db, id)
 	if err != nil || !got.OutsideAnyone {
 		t.Fatalf("the channel keeps anyone as %v, %v", got.OutsideAnyone, err)
+	}
+}
+
+// Discord hears only names the phone system knows: a contact's, never the
+// one the line sent, which may be the number.
+func TestTheNameOfACallerIsOneThePhoneSystemKnows(t *testing.T) {
+	w := newMessageWorld(t, func(x *discordcalls.Channel) { x.OutsideAnyone, x.ShowCallerName = true, true })
+	ctx := context.Background()
+	const number = "+493023125001"
+	who := func() string {
+		t.Helper()
+		ok, name, err := w.svc.Admit(ctx, w.call.Channel, engine.DiscordCaller{Number: number, Name: number})
+		if err != nil || !ok {
+			t.Fatal(ok, err)
+		}
+		return name
+	}
+	w.call.Person = who()
+	w.state(engine.DiscordWaiting, nil)
+	if m := w.says("A caller", "Hang up"); strings.Contains(m.Content, "3023125001") {
+		t.Fatalf("the number went out as the name: %s", m.Content)
+	}
+	if err := w.db.InTx(ctx, func(tx *store.Tx) error {
+		dept, err := access.DefaultDepartment(ctx, tx)
+		if err != nil {
+			return err
+		}
+		id, err := tx.Insert(ctx, `INSERT INTO phonebook_entries (scope, department_id, first_name, last_name, company, email, created_at, updated_at) VALUES ('company', ?, 'Anna', 'Berg', '', '', ?, ?)`,
+			dept, store.TimeValue(time.Now()), store.TimeValue(time.Now()))
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO phonebook_numbers (entry_id, kind, number) VALUES (?, 'mobile', ?)`, id, number)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := who(); got != "Anna Berg" {
+		t.Fatalf("a contact is %q", got)
 	}
 }

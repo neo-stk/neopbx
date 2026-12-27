@@ -32,14 +32,14 @@ type pressed struct {
 	unwritten chan string
 }
 
-func (p *pressed) DiscordPress(_ context.Context, call, channel string, a engine.DiscordAction, by string) error {
+func (p *pressed) DiscordPress(_ context.Context, call string, _ int64, a engine.DiscordAction, by string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.got = append(p.got, call+" "+string(a)+" "+by)
 	return p.err
 }
 
-func (p *pressed) DiscordUnwritten(_ context.Context, call, _ string) error {
+func (p *pressed) DiscordUnwritten(_ context.Context, call string, _ int64) error {
 	select {
 	case p.unwritten <- call:
 	default:
@@ -106,7 +106,7 @@ func newMessageWorld(t *testing.T, change func(*discordcalls.Channel)) *messageW
 		t.Fatalf("the channel: %v %v", ok, err)
 	}
 	now := time.Now()
-	w.call = engine.DiscordCall{Channel: ch, CallID: "c1", Person: "Mira Vogt", Name: "Mira", Number: "+493023125001", State: engine.DiscordRingingState, Started: now, Since: now}
+	w.call = engine.DiscordCall{Channel: ch, CallID: "c1", Visit: 1, Person: "Mira Vogt", Number: "+493023125001", State: engine.DiscordRingingState, Started: now, Since: now}
 	return w
 }
 
@@ -227,7 +227,7 @@ func (w *messageWorld) open() int {
 // when the channel shows it.
 func TestAMessageNamesTheCallerWhenTheChannelLetsIt(t *testing.T) {
 	w := newMessageWorld(t, func(x *discordcalls.Channel) { x.ShowCallerName, x.ShowNumber = true, true })
-	w.call.Person, w.call.Name = "", "@everyone [x](https://example.org)"
+	w.call.Person = "@everyone [x](https://example.org)"
 	w.state(engine.DiscordWaiting, nil)
 	m := w.says(`\+493023125001`, "Hang up")
 	if strings.Contains(m.Content, "@everyone") || strings.Contains(m.Content, "[x](") {
@@ -297,7 +297,7 @@ func TestAMessageThatCannotBeWritten(t *testing.T) {
 
 	// The bot may not write any more
 	w.fake.DenyInChannel(discordfake.GuildID, discordfake.ChannelSupport, discordfake.PermSendMessages)
-	w.call.CallID = "c2"
+	w.call.CallID, w.call.Visit = "c2", 2
 	w.state(engine.DiscordRingingState, nil)
 	select {
 	case call := <-w.calls.unwritten:
@@ -327,5 +327,77 @@ func TestAServersStartClosesOldMessages(t *testing.T) {
 	}
 	if got := w.calls.calls(); len(got) != 0 {
 		t.Fatalf("an old button reached a call: %v", got)
+	}
+}
+
+// Two callers in one channel have a message each, and a press goes to the
+// call its message is about. A press on a message whose call is over is too
+// late, also in the moment the caller hangs up.
+func TestTwoCallersHaveAMessageEach(t *testing.T) {
+	w := newMessageWorld(t, func(x *discordcalls.Channel) { x.ShowCallerName = true })
+	first, second := w.call, w.call
+	first.State, second.State = engine.DiscordTalking, engine.DiscordTalking
+	second.CallID, second.Visit, second.Person = "c2", 2, "Jonas Weber"
+	w.on(first)
+	w.on(second)
+	var of map[string]discordfake.Message
+	w.until("two messages", func() bool {
+		of = map[string]discordfake.Message{}
+		for _, m := range w.fake.Messages() {
+			of[strings.Split(m.Content, "**")[1]] = m
+		}
+		return len(of) == 2
+	})
+	const user = "1600000000000000001"
+	jonas := of["Jonas Weber"]
+	hangUp := button(t, jonas, "Hang up")
+	if a, err := w.fake.Press(jonas.ID, hangUp, user, discordfake.RoleSupport); err != nil || a.Text != "" {
+		t.Fatalf("answer %+v, %v", a, err)
+	}
+	if a, err := w.fake.Press(of["Mira Vogt"].ID, hangUp, user, discordfake.RoleSupport); err != nil || !a.Private {
+		t.Fatalf("a button under the other call's message: %+v, %v", a, err)
+	}
+	if got := w.calls.calls(); !slices.Equal(got, []string{"c2 hang_up " + user}) {
+		t.Fatalf("the calls got %v", got)
+	}
+	// The caller hangs up while somebody presses: the engine has moved on, the
+	// message has not
+	w.calls.mu.Lock()
+	w.calls.err = engine.ErrDiscordTooLate
+	w.calls.mu.Unlock()
+	mira := of["Mira Vogt"]
+	pressed := make(chan discordfake.Answer, 1)
+	go func() {
+		a, _ := w.fake.Press(mira.ID, button(t, mira, "Mute"), user, discordfake.RoleSupport)
+		pressed <- a
+	}()
+	first.State, first.Since, first.Reason = engine.DiscordOver, time.Now(), "left"
+	w.on(first)
+	if a := <-pressed; !a.Private || !strings.Contains(a.Text, "changed") {
+		t.Fatalf("a press as the caller hangs up: %+v", a)
+	}
+	w.until("the message to end", func() bool {
+		return slices.ContainsFunc(w.fake.Messages(), func(m discordfake.Message) bool { return m.ID == mira.ID && len(m.Buttons) == 0 })
+	})
+	if a, err := w.fake.Press(mira.ID, button(t, mira, "Mute"), user, discordfake.RoleSupport); err != nil || !a.Private || !strings.Contains(a.Text, "changed") {
+		t.Fatalf("a press after the end: %+v, %v", a, err)
+	}
+}
+
+// States that follow each other quickly become few edits, and the last one is
+// always written.
+func TestAMessageIsNotEditedForEveryState(t *testing.T) {
+	w := newMessageWorld(t, nil)
+	w.state(engine.DiscordTalking, nil)
+	w.says("has been talking", "Mute", "Hang up")
+	began := time.Now()
+	for i := range 20 {
+		w.state(engine.DiscordTalking, func(d *engine.DiscordCall) { d.Muted = i%2 == 0 })
+		time.Sleep(20 * time.Millisecond)
+	}
+	w.state(engine.DiscordOver, func(d *engine.DiscordCall) { d.Reason = "left" })
+	m := w.says("ended at")
+	if most := 2 + int(time.Since(began)/time.Second); len(m.Contents) > most {
+		t.Fatalf("%d versions in %s", len(m.Contents), time.Since(began))
 	}
 }

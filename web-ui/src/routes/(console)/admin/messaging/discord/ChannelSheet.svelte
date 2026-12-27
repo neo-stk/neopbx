@@ -342,7 +342,10 @@
 						/>{/snippet}
 				</Field>
 			{/if}
-			<Field label={t('discord.control_role')} hint={t('discord.control_hint')}>
+			<Field
+				label={t('discord.control_role')}
+				hint={form.message ? t('discord.control_hint') : t('discord.control_hint_ring')}
+			>
 				{#snippet children(f)}<Select
 						{...f}
 						options={roleOptions(roles, form.control_role, t, 'control', guild)}
