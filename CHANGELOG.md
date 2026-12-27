@@ -5,7 +5,7 @@
 
 ---
 
-## [1.3.0] — 2026-12-28
+## [1.3.0] — 2026-12-27
 
 NeoPBX 1.3.0 has a new build of Asterisk, and some people see less than before, so read
 [Upgrading from 1.2.1](https://github.com/neo-stk/neopbx/blob/v1.3.0/CHANGELOG.md#upgrading-from-121) first.
