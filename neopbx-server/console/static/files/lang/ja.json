@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "各時間帯には曜日と、HH:MM 形式で終了より前の開始があり、同じ日の時間帯は重なりません。",
     "scopes_invalid": "スコープはスペースで区切った語です。",
     "second_factor_enrolment_required": "続ける前に2つ目の要素をオンにしてください。",
+    "second_factor_locked": "このアカウントで間違ったコードが多すぎます。パスキーかリカバリーコードを使うか、1 時間後にもう一度お試しください。",
     "second_factor_rate_limited": "コードの入力が多すぎます。5 分待ってからもう一度試してください。",
     "second_factor_required": "このサーバーでは第2の認証要素が必須です。",
     "security_action_invalid": "アクションは allow または block です。",
@@ -10866,6 +10867,11 @@
         "lead_passkey_unnamed": "パスキーが {username} に追加されました。",
         "lead_totp": "今後は認証アプリが {username} へのサインインを確認します。",
         "subject": "アカウントに 2 つ目の要素が追加されました"
+      },
+      "second_factor_locked": {
+        "lead": "誰かが {username} の正しいパスワードを入力し、その後に間違ったコードを何度も入力しました。",
+        "subject": "{username} で間違ったコードが多すぎます",
+        "until": "{time} まで、このアカウントでは認証アプリのコードを使えません。パスキーとリカバリーコードは引き続き使えます。"
       },
       "second_factor_removed": {
         "lead_admin": "管理者が {username} の認証アプリとパスキーを削除しました。",

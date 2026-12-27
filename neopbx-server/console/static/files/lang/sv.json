@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Varje intervall har en veckodag och en början före slutet som HH:MM, och intervall samma dag överlappar inte.",
     "scopes_invalid": "Skilj åtkomstomfången åt med mellanslag.",
     "second_factor_enrolment_required": "Slå på en andra faktor innan du fortsätter.",
+    "second_factor_locked": "För många felaktiga koder för det här kontot. Använd en nyckel eller en återställningskod, eller försök igen om en timme.",
     "second_factor_rate_limited": "För många koder. Vänta 5 minuter och försök igen.",
     "second_factor_required": "Den här servern kräver en andra autentiseringsfaktor.",
     "security_action_invalid": "Åtgärden är allow eller block.",
@@ -10866,6 +10867,11 @@
         "lead_passkey_unnamed": "En nyckel har lagts till på {username}.",
         "lead_totp": "En autentiseringsapp bekräftar nu inloggningar på {username}.",
         "subject": "En andra faktor har lagts till på ditt konto"
+      },
+      "second_factor_locked": {
+        "lead": "Någon angav rätt lösenord för {username} och sedan för många felaktiga koder.",
+        "subject": "För många felaktiga koder för {username}",
+        "until": "Till {time} fungerar inte koder från en autentiseringsapp för det här kontot. Nycklar och återställningskoder fungerar fortfarande."
       },
       "second_factor_removed": {
         "lead_admin": "En administratör har tagit bort autentiseringsappen och nycklarna för {username}.",

@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Minden idősávnak van egy hétköznapja és egy vége előtti kezdete ÓÓ:PP formában, és egy nap idősávjai nem fedik egymást.",
     "scopes_invalid": "A scope-ok szóközzel elválasztott szavak.",
     "second_factor_enrolment_required": "A folytatás előtt kapcsolj be egy második faktort.",
+    "second_factor_locked": "Túl sok hibás kód ehhez a fiókhoz. Használj jelkulcsot vagy helyreállító kódot, vagy próbáld újra egy óra múlva.",
     "second_factor_rate_limited": "Túl sok kód. Várj 5 percet, és próbáld újra.",
     "second_factor_required": "Ezen a kiszolgálón kötelező a második hitelesítési faktor.",
     "security_action_invalid": "A művelet allow vagy block.",
@@ -10866,6 +10867,11 @@
         "lead_passkey_unnamed": "Jelkulcsot adtak hozzá ehhez: {username}.",
         "lead_totp": "Mostantól egy hitelesítő alkalmazás erősíti meg a bejelentkezéseket ebbe: {username}.",
         "subject": "Második tényezőt adtak a fiókodhoz"
+      },
+      "second_factor_locked": {
+        "lead": "Valaki megadta a(z) {username} fiók helyes jelszavát, majd túl sok hibás kódot.",
+        "subject": "Túl sok hibás kód ehhez: {username}",
+        "until": "Eddig az időpontig a hitelesítő alkalmazás kódjai nem működnek ennél a fióknál: {time}. A jelkulcsok és a helyreállító kódok továbbra is működnek."
       },
       "second_factor_removed": {
         "lead_admin": "Egy rendszergazda eltávolította a(z) {username} hitelesítő alkalmazását és jelkulcsait.",
