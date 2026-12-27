@@ -1,0 +1,121 @@
+package callflows
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+)
+
+// discordOff is a Discord channel whose bot never joins: every caller who
+// may enter finds it unreachable.
+type discordOff struct {
+	mu     sync.Mutex
+	admits int
+	refuse bool
+}
+
+func (*discordOff) DiscordChannel(_ context.Context, id string) (engine.DiscordChannel, bool, error) {
+	return engine.DiscordChannel{ID: id, Number: "850", Name: "Support", DepartmentID: "1",
+		Fallback: engine.Ref{Kind: engine.DestinationExtension, ID: "alice"}}, id == "5", nil
+}
+
+func (d *discordOff) Admit(context.Context, engine.DiscordChannel, engine.DiscordCaller) (bool, string, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.admits++
+	return !d.refuse, "", nil
+}
+
+func (*discordOff) CheckPIN(context.Context, engine.DiscordChannel, engine.DiscordCaller, string) (bool, bool, error) {
+	return true, false, nil
+}
+func (*discordOff) PINLocked(engine.DiscordChannel, engine.DiscordCaller) bool { return false }
+func (*discordOff) Open(context.Context, engine.DiscordChannel) (engine.DiscordLink, error) {
+	return nil, context.DeadlineExceeded
+}
+func (*discordOff) RefusalPrompt(error) string { return "discord.unavailable" }
+
+const discordFlow = `{"format":"neopbx.call_flow","version":1,
+	"variables":[{"name":"kept","type":"string","default":""}],
+	"nodes":[{"id":"start","type":"start"},
+		{"id":"note","type":"set","config":{"assignments":[{"variable":"kept","value":"'yes'"}]}},
+		{"id":"talk","type":"discord","config":{"channel_id":"5","alone_seconds":30}},
+		{"id":"still","type":"condition","config":{"branches":[{"id":"kept","label":"","when":"kept == 'yes'"}]}},
+		{"id":"bob","type":"transfer","config":{"target":"number","number":"202"}},
+		{"id":"bye","type":"disconnect","config":{"prompts":[{"prompt":"general.goodbye"}]}}],
+	"edges":[{"from":"start","port":"next","to":"note"},{"from":"note","port":"next","to":"talk"},
+		{"from":"talk","port":"unavailable","to":"still"},{"from":"talk","port":"no_answer","to":"bye"},
+		{"from":"still","port":"kept","to":"bob"},{"from":"still","port":"else","to":"bye"}]}`
+
+// A Discord channel that cannot be reached sends the call on at the step's
+// way, with the flow's variables, past the channel's own fallback; who may
+// enter is the channel's to say on this way too.
+func TestTheDiscordStepGoesOnAtItsWay(t *testing.T) {
+	for _, refused := range []bool{false, true} {
+		doc, err := ParseDocument([]byte(discordFlow))
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := newHarness(t, doc)
+		h.rt.Wait()
+		h.stop()
+		<-h.done
+		src := &discordOff{refuse: refused}
+		h.cfg.Discord = &engine.Discord{Source: src, Peer: src, Speak: func(*engine.Call, ...engine.Say) ([]string, error) { return nil, nil }}
+		h.run()
+		h.callIn()
+		for i := 0; i < 200 && !h.bob.Ringing(); i++ {
+			time.Sleep(5 * time.Millisecond)
+			h.advance(100 * time.Millisecond)
+		}
+		if !h.bob.Ringing() || h.alice.Calls() != 0 {
+			t.Fatalf("refused %v: bob rings %v, the channel's fallback has %d calls; ways %s", refused, h.bob.Ringing(), h.alice.Calls(), h.ports())
+		}
+		if src.admits != 1 {
+			t.Fatalf("the channel was asked %d times who may enter", src.admits)
+		}
+		h.trunk.HangUp()
+		h.settle()
+		rec := h.record("c1")
+		var step []string
+		for _, s := range rec.Segments {
+			if s.Kind == SegmentNode && strings.HasPrefix(s.Detail, TypeDiscord+":") {
+				if s.EndedAt.IsZero() {
+					t.Error("the step's segment never ended")
+				}
+				step = append(step, s.Result)
+			}
+		}
+		if len(step) != 1 || step[0] != "unavailable" {
+			t.Fatalf("the step's segments ended as %v", step)
+		}
+		h.clean()
+	}
+}
+
+// A try takes the ways the script names, and an end without a way ends the
+// call.
+func TestATryAnswersTheDiscordStep(t *testing.T) {
+	doc, err := ParseDocument([]byte(discordFlow))
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog, fs := Check(doc, Env{})
+	if HasErrors(fs) {
+		t.Fatal(show(fs))
+	}
+	for end, last := range map[string]string{"no_answer": "bye", "unavailable": "bob", "ended": "talk"} {
+		run, err := (&Debugger{}).Test(context.Background(), Flow{ID: 1, DepartmentID: 1, Number: "700"}, prog, SecretSet{},
+			Script{Discord: []ScriptDiscord{{NodeID: "talk", End: end}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := run.Path[len(run.Path)-1]; got != last {
+			t.Errorf("%s ends at %s, want %s (%v)", end, got, last, run.Path)
+		}
+	}
+}

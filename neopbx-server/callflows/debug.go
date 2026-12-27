@@ -51,6 +51,10 @@ type Script struct {
 	// Queues answer the queue check, by queue id; a queue not listed has
 	// nobody logged in.
 	Queues map[string]ScriptQueue `json:"queues"`
+	// Discord says how the caller's time in a Discord channel ended, by
+	// node, in order; the last one holds for every further visit, and a
+	// node not listed ended with people in the channel.
+	Discord []ScriptDiscord `json:"discord"`
 	// MaxSeconds is how long the run may last on its clock; 0 is 600.
 	MaxSeconds int `json:"max_seconds"`
 	// Recordings say what the caller does at each recording, in the order the
@@ -82,6 +86,13 @@ type ScriptQueue struct {
 	LoggedIn       int `json:"logged_in"`
 	Waiting        int `json:"waiting"`
 	LongestSeconds int `json:"longest_seconds"`
+}
+
+// ScriptDiscord is how a caller's time in a Discord channel ended in a test
+// run.
+type ScriptDiscord struct {
+	NodeID string `json:"node_id"`
+	End    string `json:"end"`
 }
 
 // ScriptResponse is one scripted answer to an HTTP request.
@@ -165,6 +176,15 @@ func (s *Script) Check() error {
 	}
 	for _, r := range s.Responses {
 		if r.Status < 0 || r.Status > 599 || len(r.Body) > 1<<20 {
+			return ErrScriptInvalid
+		}
+	}
+	discord, _ := ComponentByType(TypeDiscord)
+	if len(s.Discord) > 50 {
+		return ErrScriptInvalid
+	}
+	for _, d := range s.Discord {
+		if !slices.Contains(PortsOf(discord, nil), d.End) {
 			return ErrScriptInvalid
 		}
 	}
@@ -287,6 +307,26 @@ func (s *scriptLookups) Lookup(_ context.Context, _ int64, _ string) (LookupResu
 		}
 	}
 	return LookupResult{}, false, nil
+}
+
+// scriptDiscord answers the Discord steps of a run. It is asked in the
+// engine's loop only.
+func scriptDiscord(list []ScriptDiscord) func(nodeID string) engine.DiscordEnd {
+	list = slices.Clone(list)
+	return func(node string) engine.DiscordEnd {
+		end := engine.DiscordEnded
+		for i, d := range list {
+			if d.NodeID != node {
+				continue
+			}
+			end = engine.DiscordEnd(d.End)
+			if slices.ContainsFunc(list[i+1:], func(x ScriptDiscord) bool { return x.NodeID == node }) {
+				list = slices.Delete(list, i, i+1)
+			}
+			break
+		}
+		return end
+	}
 }
 
 type scriptMailer struct {
@@ -437,6 +477,7 @@ func (dbg *Debugger) Test(ctx context.Context, flow Flow, prog *Program, secrets
 				Longest: time.Duration(q.LongestSeconds) * time.Second}, nil
 		},
 		DryCalls: true,
+		Discord:  scriptDiscord(s.Discord),
 		Finished: func(_, result string, vars map[string]expr.Value) {
 			mu.Lock()
 			finalResult, finalVars = result, vars

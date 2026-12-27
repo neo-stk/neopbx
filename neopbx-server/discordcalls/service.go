@@ -524,6 +524,8 @@ func (l *link) Callers(names []string) {
 
 func (l *link) Rejoining() <-chan bool { return l.l.Rejoining() }
 
+func (l *link) PeopleChanged() <-chan struct{} { return l.l.PeopleChanged() }
+
 func (l *link) EndPrompt() string {
 	if l.l.Reason() == discord.ReasonLost {
 		return "discord.lost"

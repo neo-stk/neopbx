@@ -127,8 +127,10 @@ type Bot struct {
 	// channel: until then, a voice state without a channel is that
 	// confirmation and not a removal of a link that joined since.
 	lateLeaves map[string]int
-	ready      chan struct{}
-	readyHit   bool
+	// bots are the users known to be bots, by id.
+	bots     map[string]bool
+	ready    chan struct{}
+	readyHit bool
 	// pending are the servers READY named that have not arrived yet.
 	pending map[string]bool
 
@@ -140,7 +142,7 @@ func newBot(m *Manager, id int64, token string) *Bot {
 	log := m.o.Log.With("discord_bot", id)
 	rest := NewREST(m.o.API, token, m.o.Version, m.o.HTTP)
 	b := &Bot{id: id, token: token, rest: rest, log: log, m: m, state: StateConnecting,
-		guilds: map[string]*guildState{}, joins: map[string]*joining{}, links: map[string]*Link{}, leaving: map[string]*Link{}, leftVoice: map[string]chan struct{}{}, lateLeaves: map[string]int{}, ready: make(chan struct{}), done: make(chan struct{})}
+		guilds: map[string]*guildState{}, joins: map[string]*joining{}, links: map[string]*Link{}, leaving: map[string]*Link{}, leftVoice: map[string]chan struct{}{}, lateLeaves: map[string]int{}, bots: map[string]bool{}, ready: make(chan struct{}), done: make(chan struct{})}
 	b.gw = &gateway{rest: rest, token: token, handler: b, log: log, url: m.o.Gateway, http: m.o.HTTP}
 	return b
 }
@@ -243,6 +245,7 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 				UserID    string `json:"user_id"`
 				ChannelID string `json:"channel_id"`
 			} `json:"voice_states"`
+			Members []member `json:"members"`
 		}
 		if json.Unmarshal(d, &g) != nil || g.Unavailable {
 			return
@@ -258,6 +261,9 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 		} else {
 			gs.guild = g.Guild
 			gs.guild.ID = g.ID
+			// The list is whole: who left while the gateway was away is
+			// not in it
+			clear(gs.voice)
 			for _, ch := range g.Channels {
 				ch.GuildID = g.ID
 				gs.channels[ch.ID] = ch
@@ -266,9 +272,16 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 				gs.voice[vs.UserID] = vs.ChannelID
 			}
 		}
+		for _, m := range g.Members {
+			b.sawUser(m)
+		}
 		delete(b.pending, g.ID)
 		b.checkReady()
+		l := b.links[g.ID]
 		b.mu.Unlock()
+		if l != nil {
+			l.peopleChanged()
+		}
 	case "GUILD_DELETE":
 		var g struct {
 			ID          string `json:"id"`
@@ -312,6 +325,7 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 			ChannelID *string `json:"channel_id"`
 			UserID    string  `json:"user_id"`
 			SessionID string  `json:"session_id"`
+			Member    member  `json:"member"`
 		}
 		if json.Unmarshal(d, &vs) != nil || vs.GuildID == "" {
 			return
@@ -328,6 +342,8 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 				gs.voice[vs.UserID] = channel
 			}
 		}
+		b.sawUser(vs.Member)
+		here := b.links[vs.GuildID]
 		var lost *Link
 		if vs.UserID == b.user.ID {
 			// asked: the bot left because it asked to.
@@ -355,6 +371,8 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 		b.mu.Unlock()
 		if lost != nil {
 			lost.end(ReasonBotRemoved)
+		} else if here != nil {
+			here.peopleChanged()
 		}
 	case "VOICE_SERVER_UPDATE":
 		var vs struct {
@@ -474,8 +492,41 @@ func (b *Bot) channelInfo(guild, channel string) (Guild, Channel, error) {
 	return gs.guild, ch, nil
 }
 
-// HumansIn counts the people (other users than the bot) in a voice
-// channel.
+// member is a member of a server as voice states carry it.
+type member struct {
+	User struct {
+		ID  string `json:"id"`
+		Bot bool   `json:"bot"`
+	} `json:"user"`
+}
+
+// sawUser keeps which users are bots. The caller holds b.mu.
+func (b *Bot) sawUser(m member) {
+	if m.User.ID != "" && m.User.Bot {
+		b.bots[m.User.ID] = true
+	}
+}
+
+// PeopleIn counts the people in a voice channel, without this bot and any
+// other one, such as a bot that plays music there.
+func (b *Bot) PeopleIn(guild, channel string) int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	gs := b.guilds[guild]
+	if gs == nil {
+		return 0
+	}
+	n := 0
+	for user, ch := range gs.voice {
+		if ch == channel && user != b.user.ID && !b.bots[user] {
+			n++
+		}
+	}
+	return n
+}
+
+// HumansIn counts the users besides the bot in a voice channel, who take
+// its places.
 func (b *Bot) HumansIn(guild, channel string) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
