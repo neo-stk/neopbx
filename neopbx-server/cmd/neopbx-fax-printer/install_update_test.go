@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"io"
 	"os"
@@ -383,5 +384,48 @@ func TestManagersKeepTheRepositoriesChecks(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// The packages' polkit action: this one command, a password each time, and
+// only at the computer itself; its question in every language of the app.
+func TestPolkitActionStaysNarrow(t *testing.T) {
+	text, err := os.ReadFile("../../../apps/mobile/linux/org.neopbx.app.policy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p struct {
+		Actions []struct {
+			ID       string `xml:"id,attr"`
+			Messages []struct {
+				Lang string `xml:"lang,attr"`
+			} `xml:"message"`
+			Any      string `xml:"defaults>allow_any"`
+			Inactive string `xml:"defaults>allow_inactive"`
+			Active   string `xml:"defaults>allow_active"`
+			Notes    []struct {
+				Key  string `xml:"key,attr"`
+				Text string `xml:",chardata"`
+			} `xml:"annotate"`
+		} `xml:"action"`
+	}
+	if err := xml.Unmarshal(text, &p); err != nil || len(p.Actions) != 1 {
+		t.Fatalf("%d actions, %v", len(p.Actions), err)
+	}
+	a := p.Actions[0]
+	if a.ID != installUpdateAction || a.Any != "no" || a.Inactive != "no" || a.Active != "auth_admin" {
+		t.Errorf("the action is %+v", a)
+	}
+	notes := map[string]string{}
+	for _, n := range a.Notes {
+		notes[n.Key] = n.Text
+	}
+	if len(notes) != 2 || notes["org.freedesktop.policykit.exec.path"] != newLinuxUpdate().app+"/neopbx-fax-printer" ||
+		notes["org.freedesktop.policykit.exec.argv1"] != "install-update" {
+		t.Errorf("it covers %v", notes)
+	}
+	langs, _ := filepath.Glob("../../console/static/files/lang/*.json")
+	if len(langs) == 0 || len(a.Messages) != len(langs) {
+		t.Errorf("%d languages, the app has %d", len(a.Messages), len(langs))
 	}
 }
