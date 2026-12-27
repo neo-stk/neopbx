@@ -397,7 +397,9 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 			}
 		}
 	}
-	if len(legs) < 2 {
+	if o, ok := c.app.(*OutboundDial); len(legs) < 2 && !(ok && o.checking) {
+		// Without a line only while the last one is checked again (checkLast):
+		// a fresh engine finds that line among those to go back to
 		return nil, ""
 	}
 	return legs, adoptRinging
@@ -1166,7 +1168,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	if s.State == adoptApp && (len(s.Legs) < 1 || s.App == nil) {
 		return "no caller or application"
 	}
-	if s.State != adoptApp && len(s.Legs) < 2 {
+	if checked := s.State == adoptRinging && s.Dial != nil && len(s.Legs) == 1; s.State != adoptApp && len(s.Legs) < 2 && !checked {
 		return "no caller and callee"
 	}
 	if s.State == adoptTalking {

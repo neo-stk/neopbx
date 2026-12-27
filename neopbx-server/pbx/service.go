@@ -615,6 +615,7 @@ func New(o Options) (*Service, error) {
 	}
 	if o.Control != nil {
 		ecfg.KeepEmergencyAt = KeepEmergencyAt(o.Control)
+		ecfg.LineAnswers = LineAnswers(o.Control)
 	}
 	if o.Tune != nil {
 		o.Tune(&ecfg)

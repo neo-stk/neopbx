@@ -76,7 +76,8 @@ const PhoneWarning = v.object({
 		'authority_by_hand',
 		'authority_missing',
 		'authority_one_place',
-		'certificate_name'
+		'certificate_name',
+		'window_closed'
 	]),
 	message: v.string()
 });
@@ -186,6 +187,7 @@ export const FETCH_REASONS = [
 	'first_contact',
 	'not_ready',
 	'identity_changed',
+	'window_closed',
 	'untrusted_proxy',
 	'tls_refused',
 	'authority',

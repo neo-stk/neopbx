@@ -1218,6 +1218,7 @@
     "schedule_range_invalid": "각 구간에는 요일과 HH:MM 형식으로 끝보다 앞선 시작이 있으며, 같은 날의 구간은 겹치지 않습니다.",
     "scopes_invalid": "스코프는 공백으로 구분한 단어입니다.",
     "second_factor_enrolment_required": "계속하기 전에 두 번째 인증 요소를 켜세요.",
+    "second_factor_locked": "이 계정에 잘못된 코드가 너무 많이 입력되었습니다. 패스키나 복구 코드를 사용하거나 한 시간 후에 다시 시도하세요.",
     "second_factor_rate_limited": "코드가 너무 많습니다. 5분 기다린 후 다시 시도하세요.",
     "second_factor_required": "이 서버에서는 두 번째 인증 요소가 필요합니다.",
     "security_action_invalid": "작업은 allow 또는 block입니다.",
@@ -9285,6 +9286,7 @@
     "reason_unknown_phone": "이 URL이나 MAC 주소를 가진 전화기가 없습니다.",
     "reason_untrusted_proxy": "신뢰하지 않는 프록시를 통한 요청이라 주소로는 알 수 있는 것이 없습니다.",
     "reason_user_agent_mismatch": "요청이 이 제조사의 이 모델에서 오지 않았습니다.",
+    "reason_window_closed": "창이 닫혀 있는 동안 전화기가 자신의 URL을 요청했습니다. 허용하려면 창을 여세요.",
     "reason_wrong_token": "URL이 오래되었거나 잘못되었습니다.",
     "reboot": "재시작",
     "reboot_confirm": "전화기 {mac}이(가) 지금 재시작하며 진행 중인 통화가 끊깁니다.",
@@ -9314,6 +9316,7 @@
     "rotate_confirm": "이전 URL은 즉시 작동을 멈춥니다. 전화기는 새 URL을 받을 때까지 이전 URL을 계속 사용합니다.",
     "rotate_done": "전화기에 새 URL이 생겼습니다.",
     "rotate_menu": "새 URL 만들기…",
+    "rotate_next": "전화기에 새 URL을 입력하거나 이 전화기의 창을 여세요. DHCP 또는 SIP PnP로 설정한 전화기는 다음에 시작할 때 URL을 찾으며, 대부분은 공장 초기화 후에만 찾습니다.",
     "rotate_title": "새 URL을 만들까요?",
     "rps_configured": "계정이 설정되어 있습니다.",
     "rps_key_id": "액세스 키 ID",
@@ -10273,6 +10276,7 @@
     "allowed_countries_help": "국제 전화는 이 국가로만 걸 수 있습니다. 자국은 항상 허용됩니다.",
     "block_help": "0이면 누군가 항목을 삭제할 때까지 차단합니다.",
     "block_time": "차단 시간(분)",
+    "blocked_phone_hint": "지난 하루 동안 차단된 주소에서 등록하지 않은 전화기는 그곳에서 전화를 걸 수 없으며, 긴급 번호로도 걸 수 없습니다. 허용하려면 항목을 제거하세요.",
     "calls_at_once_one": "동시에 {count}통",
     "calls_at_once_other": "동시에 {count}통",
     "calls_no_limit": "통화 수 제한 없음",
@@ -10383,7 +10387,8 @@
       "feed_failed": "피드 실패",
       "feed_fetched": "피드 가져옴",
       "limited": "제한됨",
-      "spared": "제외"
+      "spared": "제외",
+      "unproven": "발신지 확인 안 됨"
     },
     "length_no_limit": "길이 제한 없음",
     "limits_title": "외부 통화 제한",
@@ -10901,6 +10906,11 @@
         "lead_passkey_unnamed": "패스키가 {username}에 추가되었습니다.",
         "lead_totp": "이제 인증 앱이 {username}의 로그인을 확인합니다.",
         "subject": "계정에 두 번째 인증 수단이 추가되었습니다"
+      },
+      "second_factor_locked": {
+        "lead": "누군가 {username}의 올바른 비밀번호를 입력한 뒤 잘못된 코드를 너무 많이 입력했습니다.",
+        "subject": "{username}에 잘못된 코드가 너무 많이 입력됨",
+        "until": "{time}까지 이 계정에서는 인증 앱의 코드를 사용할 수 없습니다. 패스키와 복구 코드는 계속 사용할 수 있습니다."
       },
       "second_factor_removed": {
         "lead_admin": "관리자가 {username}의 인증 앱과 패스키를 제거했습니다.",

@@ -15,7 +15,7 @@ import (
 // every refused one by its reason.
 func TestSignInsAreCounted(t *testing.T) {
 	mc := metrics.New(metrics.Settings{Auth: true, DB: true})
-	s := newServerWith(t, storetest.Migrated(t), map[string]string{"NEOPBX_LOGIN_MAX_FAILURES": "2"}, func(o *Options) { o.Metrics = mc })
+	s := newServerWith(t, storetest.Migrated(t), map[string]string{"NEOPBX_LOGIN_MAX_FAILURES": "3"}, func(o *Options) { o.Metrics = mc })
 	counts := func() string {
 		t.Helper()
 		var out bytes.Buffer
@@ -59,15 +59,16 @@ func TestSignInsAreCounted(t *testing.T) {
 	c.do("POST", "/api/auth/login/second-factor", map[string]any{"challenge": step, "code": totp(t, s, secret, 0)}).want(t, 200, "the code")
 	want("the code", "2 signed in, 2 failed, 0 locked, 1 codes")
 	s.clock.Add(time.Second)
-	password("wrong").want(t, 401, "a wrong password")
-	password("wrong").want(t, 401, "a wrong password")
+	for range 3 {
+		password("wrong").want(t, 401, "a wrong password")
+	}
 	password(ownerPassword).want(t, 429, "past the limit")
-	want("past the limit", "2 signed in, 4 failed, 1 locked, 1 codes")
+	want("past the limit", "2 signed in, 5 failed, 1 locked, 1 codes")
 
 	s.clock.Add(31 * time.Second)
 	app := newPhoneApp(s)
 	step = app.password("olivia", ownerPassword).want(t, 200, "the password in the app").data()["challenge"]
 	app.request("POST", "/api/app/sign-in/second-factor", "", "",
 		map[string]any{"challenge": step, "code": totp(t, s, secret, 0), "install": appInstall}).want(t, 200, "the code in the app")
-	want("the app", "3 signed in, 4 failed, 1 locked, 1 codes")
+	want("the app", "3 signed in, 5 failed, 1 locked, 1 codes")
 }

@@ -165,6 +165,11 @@ type Config struct {
 	// it tries the next trunk, as for a trunk that is down (#899). Nil
 	// holds none.
 	TrunkHeld func(trunkID string) bool
+	// LineAnswers has Asterisk check a line at once whose last check got no
+	// answer, and reports whether its provider answers now (#3224): Asterisk
+	// refuses to dial such a line, the last one of an emergency call too. It
+	// runs beside the loop until ctx ends. Nil checks none.
+	LineAnswers func(ctx context.Context, endpoint string) bool
 	// OutboundRingTimeout is how long an outside number may ring. The
 	// default is two minutes.
 	OutboundRingTimeout time.Duration

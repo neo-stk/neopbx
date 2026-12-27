@@ -1218,6 +1218,7 @@
     "schedule_range_invalid": "Mỗi khoảng có một ngày trong tuần và giờ bắt đầu trước giờ kết thúc dạng HH:MM, các khoảng trong một ngày không chồng nhau.",
     "scopes_invalid": "Scope là các từ cách nhau bằng dấu cách.",
     "second_factor_enrolment_required": "Hãy bật yếu tố thứ hai trước khi tiếp tục.",
+    "second_factor_locked": "Quá nhiều mã sai cho tài khoản này. Hãy dùng khóa truy cập hoặc mã khôi phục, hoặc thử lại sau một giờ.",
     "second_factor_rate_limited": "Quá nhiều mã. Hãy đợi 5 phút rồi thử lại.",
     "second_factor_required": "Máy chủ này yêu cầu yếu tố xác thực thứ hai.",
     "security_action_invalid": "Hành động là allow hoặc block.",
@@ -9285,6 +9286,7 @@
     "reason_unknown_phone": "Không có điện thoại nào có URL hoặc địa chỉ MAC này.",
     "reason_untrusted_proxy": "Yêu cầu đến qua proxy không tin cậy nên địa chỉ của nó không có ý nghĩa.",
     "reason_user_agent_mismatch": "Yêu cầu không đến từ mẫu máy này của nhà sản xuất.",
+    "reason_window_closed": "Điện thoại hỏi URL của nó khi cửa sổ đang đóng. Mở cửa sổ để cho phép.",
     "reason_wrong_token": "URL đã cũ hoặc sai.",
     "reboot": "Khởi động lại",
     "reboot_confirm": "Điện thoại {mac} khởi động lại ngay và ngắt cuộc gọi đang diễn ra.",
@@ -9314,6 +9316,7 @@
     "rotate_confirm": "URL cũ ngừng hoạt động ngay. Điện thoại vẫn dùng nó cho đến khi nhận URL mới.",
     "rotate_done": "Điện thoại đã có URL mới.",
     "rotate_menu": "Tạo URL mới…",
+    "rotate_next": "Nhập URL mới trên điện thoại, hoặc mở cửa sổ của nó: điện thoại được thiết lập qua DHCP hoặc SIP PnP sẽ tìm thấy URL ở lần khởi động tiếp theo, phần lớn chỉ sau khi khôi phục cài đặt gốc.",
     "rotate_title": "Tạo URL mới?",
     "rps_configured": "Đã thiết lập một tài khoản.",
     "rps_key_id": "ID khóa truy cập",
@@ -10273,6 +10276,7 @@
     "allowed_countries_help": "Cuộc gọi quốc tế chỉ tới các quốc gia này. Quốc gia của bạn luôn được phép.",
     "block_help": "0 chặn cho tới khi có người gỡ mục.",
     "block_time": "Thời gian chặn tính bằng phút",
+    "blocked_phone_hint": "Điện thoại không đăng ký từ một địa chỉ bị chặn trong ngày qua không thể gọi từ đó, kể cả số khẩn cấp. Hãy xóa mục này để cho phép.",
     "calls_at_once_one": "{count} cuộc gọi cùng lúc",
     "calls_at_once_other": "{count} cuộc gọi cùng lúc",
     "calls_no_limit": "Không giới hạn số cuộc gọi",
@@ -10383,7 +10387,8 @@
       "feed_failed": "Nguồn cấp lỗi",
       "feed_fetched": "Đã lấy nguồn cấp",
       "limited": "Bị giới hạn",
-      "spared": "Được miễn"
+      "spared": "Được miễn",
+      "unproven": "Chưa xác thực nơi gửi"
     },
     "length_no_limit": "không giới hạn thời lượng",
     "limits_title": "Giới hạn cuộc gọi ra ngoài",
@@ -10901,6 +10906,11 @@
         "lead_passkey_unnamed": "Đã thêm một khóa truy cập vào {username}.",
         "lead_totp": "Giờ đây một ứng dụng xác thực sẽ xác nhận các lần đăng nhập vào {username}.",
         "subject": "Đã thêm yếu tố thứ hai vào tài khoản của bạn"
+      },
+      "second_factor_locked": {
+        "lead": "Ai đó đã nhập đúng mật khẩu của {username} rồi nhập quá nhiều mã sai.",
+        "subject": "Quá nhiều mã sai cho {username}",
+        "until": "Đến {time}, mã từ ứng dụng xác thực không dùng được cho tài khoản này. Khóa truy cập và mã khôi phục vẫn dùng được."
       },
       "second_factor_removed": {
         "lead_admin": "Một quản trị viên đã gỡ ứng dụng xác thực và các khóa truy cập của {username}.",

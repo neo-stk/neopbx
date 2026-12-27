@@ -186,8 +186,8 @@ func TestSecurityEventsOfPJSIPCount(t *testing.T) {
 	if s.Check("203.0.113.30").Blocked() {
 		t.Fatal("events that do not count blocked")
 	}
-	ev("InvalidAccountID", "IPV6/UDP/2001:db8:7::9/5060")
-	if !ev("InvalidAccountID", "IPV6/UDP/2001:db8:7::9/5060") || !s.Check("2001:db8:7::1").Blocked() {
+	ev("InvalidAccountID", "IPV6/TLS/2001:db8:7::9/5060")
+	if !ev("InvalidAccountID", "IPV6/TLS/2001:db8:7::9/5060") || !s.Check("2001:db8:7::1").Blocked() {
 		t.Fatal("unknown users over IPv6 did not block")
 	}
 	ev("ChallengeResponseFailed", "IPV4/TCP/203.0.113.31/41000")

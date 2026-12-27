@@ -153,8 +153,7 @@ func TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls(t *testing.T) {
 	client := ami.New(ami.Config{Addr: net.JoinHostPort(p.Asterisk.IP, "5038"), Username: astconf.AMIUser, Secret: amiSecret})
 	go client.Run(watchCtx, func(e ami.Event) {
 		if e.Name() != security.LimitEvent {
-			sec.HandleSecurityEvent(watchCtx, security.SecurityEvent{Name: e.Name(), Service: e["Service"],
-				AccountID: e["AccountID"], RemoteAddress: e["RemoteAddress"]})
+			sec.HandleManagerEvent(watchCtx, e)
 			return
 		}
 		dropped, _ := strconv.Atoi(e["Dropped"])

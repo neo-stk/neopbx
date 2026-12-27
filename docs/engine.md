@@ -522,6 +522,12 @@ last hop fails, so each round is shorter than the one before. A hop with early m
 counts as ringing, so it is left and dialled again too. The failsafe does the same in
 `neopbx-failsafe-emergency-next` ([asterisk-config.md](asterisk-config.md)).
 
+Asterisk refuses to create a channel to a line whose last check got no answer. When nothing else is
+left to try, the dial has that hop checked again beside the loop (`OutboundDial.checkLast`,
+`Config.LineAnswers`: `pjsip qualify`, then the state of its contact) and dials it as any other once the
+provider answers. The check has 4 seconds, also when Asterisk refuses the hop once more after it. A
+fresh engine that starts meanwhile finds the hop in the snapshot among those to go back to (#3224).
+
 #### An emergency call that rings at the start
 
 An emergency dial keeps its place in the call's snapshot: the lines it reached, whether the

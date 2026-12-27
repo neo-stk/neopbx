@@ -766,3 +766,28 @@ func TestALineThatRangAndFailedDuringARestartGetsTheCallAgain(t *testing.T) {
 		})
 	}
 }
+
+// Asterisk refuses the only line with the location and without it, as it does while
+// the line's check gets no answer. Once the provider answers the check the call goes
+// out with the location (#3224): it was not what Asterisk refused.
+func TestTheLastLinesCheckKeepsTheLocation(t *testing.T) {
+	var checked []string
+	h, withLocation := locationHarness(t)
+	h.cfg.LineAnswers = func(_ context.Context, endpoint string) bool {
+		checked = append(checked, endpoint)
+		h.carrierA.SetOnline(true)
+		withLocation.SetOnline(true)
+		return true
+	}
+	h.restart(func() {})
+	onlyLineOne(h)
+	h.carrierA.SetOnline(false)
+	withLocation.SetOnline(false)
+	h.a1.Dial("112")
+	h.advance(2 * time.Second)
+	if !h.a1.TalksTo(withLocation) || len(h.carrierA.Dials()) != 0 || len(checked) != 1 || checked[0] != "trk-1" {
+		t.Errorf("with the location %v, without %v, checked %q", withLocation.Dials(), h.carrierA.Dials(), checked)
+	}
+	h.a1.HangUp()
+	h.assertClean()
+}

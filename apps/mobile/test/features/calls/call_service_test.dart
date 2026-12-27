@@ -90,14 +90,21 @@ class _FakePeerConnection implements ce.CallPeerConnection {
   Future<void> addAudioTransceiver() async {}
 
   @override
-  Future<void> attachLocalTrack(ce.LocalAudioTrack? track) async {}
+  Future<void> withdrawOffer() async {}
+
+  /// The microphone the call sends; null for silence.
+  ce.LocalAudioTrack? microphone;
+
+  @override
+  Future<void> attachLocalTrack(ce.LocalAudioTrack? track) async => microphone = track;
 
   @override
   Future<String> createOffer({bool iceRestart = false}) async => 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n';
 
   @override
   Future<String> createReInviteOffer({required ce.SdpDirection direction, bool iceRestart = false}) async =>
-      'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=${direction.name}\r\n';
+      'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=${direction.name}\r\n'
+      'a=candidate:1 1 udp 1 192.0.2.1 50000 typ host\r\n';
 
   @override
   Future<void> setRemoteOffer(String sdp) async {}
@@ -228,6 +235,9 @@ class _FakeSipSession implements ce.SipCallSession {
   Future<String> Function(String? remoteSdp, ce.CallParty? updatedParty)? onRemoteReInvite;
   @override
   FutureOr<void> Function(String remoteSdp)? onRemoteAckAnswer;
+
+  @override
+  Future<String> Function()? onNewOffer;
   @override
   void Function(ce.CallParty party)? onRemoteIdentityUpdate;
   @override
@@ -246,6 +256,9 @@ class _FakeSipSession implements ce.SipCallSession {
   Object? answerError;
   Object? reInviteError;
 
+  /// The server never answers a re-INVITE.
+  bool ignoresReInvites = false;
+
   @override
   Future<void> answer(String localSdpAnswer) async {
     if (answerError != null) throw answerError!;
@@ -261,6 +274,7 @@ class _FakeSipSession implements ce.SipCallSession {
 
   @override
   Future<String> sendReInvite(String localSdpOffer) async {
+    if (ignoresReInvites) await Completer<void>().future;
     if (reInviteError != null) throw reInviteError!;
     sentReInvites.add(localSdpOffer);
     return 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=sendrecv\r\n';
@@ -1876,6 +1890,181 @@ void main() {
       expect(service.current?.phase, CallPhase.active);
       expect(notices.map((x) => x.kind), [CallNoticeKind.actionNotSent]);
     });
+
+    for (final where in ['in the app', 'on a computer', "on the phone's call screen"]) {
+      final onPhone = where.startsWith('on the phone');
+      for (final ignored in [false, true]) {
+        test('an emergency number dialled $where during a call of '
+            'another phone system goes out at once, its hold ${ignored ? 'never answered' : 'refused'}', () async {
+          callers['fernhill'] = _FakeApiCaller()
+            ..deviceId = 'dev-1'
+            ..emergencyNumbers = const ['112'];
+          callers['branch'] = _FakeApiCaller()..deviceId = 'dev-2';
+          await sync([
+            _system('fernhill', host: 'pbx1.fernhill.example', ext: '200'),
+            _system('branch', host: 'pbx2.fernhill.example', ext: '300'),
+          ], activeId: 'fernhill');
+          final first = uas['branch']!.simulateIncoming(number: '305', displayName: 'Branch Reception');
+          await _pumpMicrotasks();
+          service.answer();
+          await _pumpMicrotasks();
+          expect(service.current?.phase, CallPhase.active);
+          first
+            ..ignoresReInvites = ignored
+            ..reInviteError = const ce.SipTransactionException('re-INVITE rejected', statusCode: 488);
+          final id = telecom.activeCalls.single.callId;
+
+          dialer.canDialResult = false;
+          telecom.holdsOthers = where != 'on a computer';
+          if (onPhone) {
+            telecom
+              ..simulateSystemHold(id, held: true)
+              ..simulateSystemOutgoingCall(callId: 'car-112', handle: '112');
+          } else {
+            unawaited(service.call('112'));
+          }
+          await _pumpMicrotasks(12);
+          expect(uas['fernhill']!.dialedTargets, ['112']);
+          await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+          await _pumpMicrotasks(12);
+          expect(service.current?.party.number, '112');
+          expect(service.current?.phase, CallPhase.active);
+          expect(service.current?.onHoldCall?.number, '305');
+          expect(media.peerConnections.map((pc) => pc.microphone != null), [false, true]);
+          if (onPhone) expect(telecom.calls[id]?.state, tc.FakeCallState.held);
+        });
+      }
+    }
+
+    test('an emergency number goes out at once during a call whose hold is never answered', () async {
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['112'];
+      await sync([_system('fernhill')]);
+      await service.call('201');
+      await _pumpMicrotasks();
+      final first = uas['fernhill']!.sessions.last;
+      await first.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      first.ignoresReInvites = true;
+      dialer.canDialResult = false;
+      unawaited(service.call('112'));
+      await _pumpMicrotasks(12);
+      expect(uas['fernhill']!.dialedTargets, ['201', '112']);
+      await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      expect(service.current?.party.number, '112');
+      expect(service.current?.onHoldCall?.number, '201');
+      expect(media.peerConnections.map((pc) => pc.microphone != null), [false, true]);
+    });
+
+    for (final number in ['112', '203']) {
+      test('$number dialled while a first dial still rings is the call on the screen and the one End ends', () async {
+        callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['112'];
+        await sync([_system('fernhill')]);
+        await service.call('201');
+        await _pumpMicrotasks();
+        final first = uas['fernhill']!.sessions.last;
+        dialer.canDialResult = false;
+        unawaited(service.call(number));
+        await _pumpMicrotasks(12);
+        expect(uas['fernhill']!.dialedTargets, ['201', number]);
+        expect(service.current?.party.number, number);
+        final second = uas['fernhill']!.sessions.last;
+        await second.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        expect(service.current?.party.number, number);
+        expect(service.current?.phase, CallPhase.active);
+        service.hangUp();
+        await _pumpMicrotasks();
+        expect(second.hungUp, isTrue);
+        expect(first.hungUp, isFalse);
+        expect(service.current?.party.number, '201');
+      });
+    }
+
+    test('a call answered on another phone system comes before a dial that rings', () async {
+      callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+      callers['branch'] = _FakeApiCaller()..deviceId = 'dev-2';
+      await sync([
+        _system('fernhill', host: 'pbx1.fernhill.example', ext: '200'),
+        _system('branch', host: 'pbx2.fernhill.example', ext: '300'),
+      ], activeId: 'fernhill');
+      await service.call('201');
+      await _pumpMicrotasks();
+      final dial = uas['fernhill']!.sessions.last;
+      final other = uas['branch']!.simulateIncoming(number: '305', displayName: 'Branch Reception');
+      await _pumpMicrotasks();
+      service.holdAndAnswer();
+      await _pumpMicrotasks(12);
+      expect(service.current?.party.number, '305');
+      service.hangUp();
+      await _pumpMicrotasks();
+      expect(other.hungUp, isTrue);
+      expect(dial.hungUp, isFalse);
+    });
+
+    test('of two emergency calls that are up the one dialled last is on the screen', () async {
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([_system('fernhill')]);
+      dialer.canDialResult = false;
+      unawaited(service.call('112'));
+      await _pumpMicrotasks(12);
+      final first = uas['fernhill']!.sessions.last;
+      await first.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      first.reInviteError = const ce.SipTransactionException('re-INVITE rejected', statusCode: 488);
+      unawaited(service.call('110'));
+      await _pumpMicrotasks(12);
+      await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      expect(service.current?.party.number, '110');
+    });
+
+    test('a hold from the phone while a second call only rings goes back when the server refuses', () async {
+      await sync([_system('fernhill')]);
+      await service.call('201');
+      await _pumpMicrotasks();
+      final first = uas['fernhill']!.sessions.last;
+      await first.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      uas['fernhill']!.simulateIncoming(number: '203', displayName: 'Mara');
+      await _pumpMicrotasks();
+      first.reInviteError = const ce.SipTransactionException('SIP WebSocket is not open', connectionLost: true);
+      final id = telecom.activeCalls.firstWhere((c) => c.handle == '201').callId;
+      telecom.simulateSystemHold(id, held: true);
+      await _pumpMicrotasks();
+      expect(notices.map((x) => x.kind), [CallNoticeKind.actionNotSent]);
+      expect(telecom.calls[id]?.state, tc.FakeCallState.active);
+    });
+
+    for (final fromTheSystem in [false, true]) {
+      test('a call of another phone system answered ${fromTheSystem ? 'on the lock screen' : 'in the app'} '
+          'keeps the first one on hold when its server refuses', () async {
+        final s1 = _system('fernhill', host: 'pbx1.fernhill.example', ext: '200');
+        final s2 = _system('branch', host: 'pbx2.fernhill.example', ext: '300');
+        callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+        callers['branch'] = _FakeApiCaller()..deviceId = 'dev-2';
+        await sync([s1, s2], activeId: 'fernhill');
+        await service.call('201');
+        await _pumpMicrotasks();
+        final first = uas['fernhill']!.sessions.last;
+        await first.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        first.reInviteError = const ce.SipTransactionException('re-INVITE rejected', statusCode: 491);
+        uas['branch']!.simulateIncoming(number: '305', displayName: 'Branch Reception');
+        await _pumpMicrotasks();
+
+        if (fromTheSystem) {
+          telecom.simulateSystemHold(telecom.activeCalls.firstWhere((c) => c.handle == '201').callId, held: true);
+          telecom.simulateSystemAnswer(telecom.activeCalls.firstWhere((c) => c.handle != '201').callId);
+        } else {
+          service.holdAndAnswer();
+        }
+        await _pumpMicrotasks();
+        expect(service.current?.party.number, '305');
+        expect(service.current?.onHoldCall?.number, '201');
+        expect(telecom.activeCalls.firstWhere((c) => c.handle == '201').state, tc.FakeCallState.held);
+      });
+    }
 
     // A system in a server's restart stays in the emergency call's wait and
     // takes the call the moment its socket is back (#2311 review 93).
