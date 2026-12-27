@@ -281,7 +281,7 @@ administrator sets an outside number in the console.
 
 Many networks use `*67*` for busy. NeoPBX does not, because `*67` before an emergency number calls the
 emergency services in every country. Installations where one of these codes was taken get theirs switched off
-under a spare code (migration 0137).
+under a spare code (migration 0140).
 
 A phone sends what its own dial plan lets through. The plan NeoPBX sets on a Grandstream DP755 passes
 these codes, but its `#` key also sends, so there the own number after `*21*` is the sure way to switch
