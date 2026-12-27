@@ -610,13 +610,23 @@ func (s *Service) CheckPasskeySignIn(ctx context.Context, a Account, ip string) 
 // ErrProviderSignInNeeded. Local accounts, and directory accounts with
 // the directory switched off, pass without asking.
 func (s *Service) CheckDirectoryEntry(ctx context.Context, a Account) error {
-	if s.ProviderStale(ctx, a) {
+	stale, err := s.ProviderStale(ctx, a)
+	if err != nil {
+		return err
+	}
+	if stale {
 		return ErrProviderSignInNeeded
 	}
 	if dir := s.directory; dir != nil && a.IdentitySource == SourceLDAP && dir.Enabled(ctx) {
 		return dir.Holds(ctx, a)
 	}
 	return nil
+}
+
+// EntryRefused reports whether an error of CheckDirectoryEntry says the
+// account may not pass, rather than that the store could not be read.
+func EntryRefused(err error) bool {
+	return errors.Is(err, ErrDisabled) || errors.Is(err, ErrDirectoryDown) || errors.Is(err, ErrProviderSignInNeeded)
 }
 
 // RecordFailure counts a refused proof of the account from the address

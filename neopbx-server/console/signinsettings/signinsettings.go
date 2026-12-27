@@ -566,7 +566,7 @@ func aboutAccount(ctx context.Context, q store.Querier, acct authn.Account) (*se
 // directory's or provider's group mapping gave an account its first system
 // role (decision P151f): the notice of a change of a system role, with the
 // mapping as its cause. provider is the provider's name, "" for the
-// directory.
+// directory. The caller wakes the mail queue after the commit.
 func RoleByMapping(ctx context.Context, tx *store.Tx, d *kit.Deps, a *authn.Service, acct authn.Account, source, provider string) error {
 	owners, err := activeOwners(ctx, tx, acct.ID)
 	if err != nil {
@@ -601,6 +601,5 @@ func RoleByMapping(ctx context.Context, tx *store.Tx, d *kit.Deps, a *authn.Serv
 			return err
 		}
 	}
-	sender.Wake()
 	return nil
 }

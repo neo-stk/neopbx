@@ -12,6 +12,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { assignableRoles, roleName } from '#lib/people/people.ts';
 	import { roleList } from '#lib/people/roles-cache.svelte.ts';
+	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -26,13 +27,11 @@
 
 	interface Props {
 		department: Department;
-		/** Ids of the accounts in the department already */
-		members: ReadonlySet<string>;
 		onclose: () => void;
 		onsaved: () => void;
 	}
 
-	let { department, members, onclose, onsaved }: Props = $props();
+	let { department, onclose, onsaved }: Props = $props();
 
 	$effect(() => {
 		untrack(() => void roleList.load());
@@ -47,7 +46,7 @@
 		const timer = setTimeout(() => {
 			listUsers({ q, limit: 10, offset: 0 }).then(
 				(page) => {
-					found = page.items.filter((u) => !members.has(u.id));
+					found = page.items.filter((u) => !u.memberships.some((m) => m.department_id === department.id));
 					searchError = null;
 				},
 				(err) => (searchError = err instanceof Error ? err.message : t('departments.search_failed'))
@@ -67,7 +66,12 @@
 		initial: { user: '', role: 'user' },
 		validate: (v) => ({ user: v.user ? undefined : t('departments.pick_account') }),
 		submit: async (v) => {
-			await setMember(department.id, v.user, v.role);
+			try {
+				await withStepUp(() => setMember(department.id, v.user, v.role));
+			} catch (err) {
+				if (err instanceof StepUpCancelled) return;
+				throw err;
+			}
 			const name = found?.find((u) => u.id === v.user)?.display_name ?? '';
 			toast.success(t('departments.member_added', { name, department: department.name }));
 			onsaved();
@@ -111,7 +115,7 @@
 		<Field label={t('users.role')} hint={t('users.role_hint')}>
 			{#snippet children(f)}<Select {...f} options={roleOptions} bind:value={form.values.role} />{/snippet}
 		</Field>
-		<FormStatus status={form.status} />
+		{#if form.status.state === 'error'}<FormStatus status={form.status} />{/if}
 	</form>
 	{#snippet footer()}
 		<Button onclick={onclose}>{t('common.cancel')}</Button>

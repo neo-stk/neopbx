@@ -267,13 +267,13 @@ export const fromMinutes = (minutes: number): number => Math.round(minutes * 60)
 /** A session's browser and system in a few words, from its user agent: "Firefox, Linux" */
 export function deviceOf(userAgent: string): { browser: string; system: string } {
 	const ua = userAgent;
-	const browser = /Edg\//.test(ua)
+	const browser = /Edg(A|iOS)?\//.test(ua)
 		? 'Edge'
 		: /OPR\//.test(ua)
 			? 'Opera'
-			: /Firefox\//.test(ua)
+			: /(Firefox|FxiOS)\//.test(ua)
 				? 'Firefox'
-				: /Chrome\//.test(ua)
+				: /(Chrome|CriOS)\//.test(ua)
 					? 'Chrome'
 					: /Safari\//.test(ua)
 						? 'Safari'

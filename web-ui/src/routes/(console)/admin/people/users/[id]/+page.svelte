@@ -36,7 +36,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { mailAddressSetting } from '#lib/people/mail-address.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
-	import { deleteExtension, getExtension, updateExtension } from '#lib/api/extensions.ts';
+	import { deleteExtension, getExtension, updateExtension, type Extension } from '#lib/api/extensions.ts';
 	import { allDIDs, type DID } from '#lib/api/trunks.ts';
 	import {
 		getForwarding,
@@ -133,14 +133,18 @@
 	let box = $state.raw<Box | null>(null);
 	/** The extension's updated_at as loaded: its change is refused when someone saved it since */
 	let extensionVersion = $state('');
+	/** Why a part of the person could not be read, '' when it was */
+	let forwardingError = $state('');
+	let boxError = $state('');
+	let extensionError = $state('');
 
 	/**
-	 * Loads the person and the form. `keep` (a live resync, the phone engine
-	 * coming or going) keeps what the admin edited and has not saved yet.
+	 * Loads the person and the form. `keep` (a live resync, an action that
+	 * takes effect at once) keeps what the admin edited and has not saved yet.
 	 */
 	async function load(keep = false) {
-		const edits =
-			keep && dirty ? { mine: $state.snapshot(values) as Values, was: JSON.parse(initial) as Values } : null;
+		const extensionWas = person?.extension?.id;
+		const boxWas = box?.id;
 		try {
 			const { engine: state, may: mayHere, ...p } = await getPerson(id);
 			person = p;
@@ -148,43 +152,80 @@
 			may = mayHere;
 			loadError = null;
 			notFound = false;
-			await Promise.all([loadForwarding(p), loadBox(p), loadExtensionVersion(p)]);
+			await Promise.all([loadForwarding(p, keep), loadBox(p, keep), loadExtensionVersion(p, keep)]);
+			const edits =
+				keep && dirty
+					? { mine: $state.snapshot(values) as Values, was: JSON.parse(initial) as Values }
+					: null;
 			reset();
-			if (edits) values = keepEdits(values, edits.mine, edits.was);
+			if (edits) {
+				const fresh = values;
+				values = withoutGone(keepEdits(fresh, edits.mine, edits.was), fresh, extensionWas, boxWas);
+			}
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 404) notFound = true;
 			else loadError = err instanceof Error && err.message ? err.message : t('users.load_failed');
 		}
 	}
 
-	async function loadForwarding(p: Person) {
-		forwarding = null;
-		if (!p.extension || !(can('status.edit') || can('forwarding.edit') || can('extension.view') || self))
-			return;
+	/** Drops edits of an extension or a mailbox that is gone or another one now: their fields are hidden or not about it */
+	function withoutGone(kept: Values, fresh: Values, extensionWas?: string, boxWas?: string): Values {
+		const { number, department_id, caller_id, profile, box_enabled, box_mail } = fresh;
+		const out = { ...kept };
+		if (!extensionWas || person?.extension?.id !== extensionWas)
+			Object.assign(out, { number, department_id, caller_id, profile });
+		// The rules could not be read
+		if (!profile) out.profile = null;
+		if (!boxWas || box?.id !== boxWas) Object.assign(out, { box_enabled, box_mail });
+		return out;
+	}
+
+	// With `keep`, a part that cannot be read again stays as it was loaded: its
+	// version still refuses a Save over somebody else's change.
+
+	/** The sentence for a part that failed to load, '' for one the caller may not see */
+	const partError = (err: unknown) =>
+		err instanceof ApiError && (err.isPermission || err.status === 404)
+			? ''
+			: err instanceof Error && err.message
+				? err.message
+				: t('forwarding.load_failed');
+
+	async function loadForwarding(p: Person, keep: boolean) {
+		const seen = can('status.edit') || can('forwarding.edit') || can('extension.view') || self;
+		if (!keep || !p.extension || !seen) forwarding = null;
+		forwardingError = '';
+		if (!p.extension || !seen) return;
 		try {
 			forwarding = await getForwarding(p.extension.id);
-		} catch {
-			forwarding = null;
+		} catch (err) {
+			const text = partError(err);
+			if (!text) forwarding = null;
+			else if (!forwarding) forwardingError = text;
 		}
 	}
 
-	async function loadExtensionVersion(p: Person) {
-		extensionVersion = '';
+	async function loadExtensionVersion(p: Person, keep: boolean) {
+		if (!keep || !p.extension) extensionVersion = '';
+		extensionError = '';
 		if (!p.extension || !canEditExtension) return;
 		try {
 			extensionVersion = (await getExtension(p.extension.id)).updated_at;
 		} catch {
-			extensionVersion = '';
+			if (!extensionVersion) extensionError = t('extensions.load_failed');
 		}
 	}
 
-	async function loadBox(p: Person) {
-		box = null;
+	async function loadBox(p: Person, keep: boolean) {
+		if (!keep || box?.id !== p.voicemail_box_id) box = null;
+		boxError = '';
 		if (!p.voicemail_box_id) return;
 		try {
 			box = await getBox(p.voicemail_box_id);
-		} catch {
-			box = null;
+		} catch (err) {
+			const text = partError(err);
+			if (!text) box = null;
+			else if (!box) boxError = text;
 		}
 	}
 
@@ -218,6 +259,14 @@
 
 	let departments = $state.raw<Department[]>([]);
 	let dids = $state.raw<DID[]>([]);
+	async function loadDIDs(signal?: AbortSignal) {
+		if (!can('number.view')) return;
+		try {
+			dids = await allDIDs(signal);
+		} catch {
+			// The numbers stay as they were read before
+		}
+	}
 
 	// The person's own numbers (#1300): one switch lets all of them take
 	// faxes into the person's own box (PUT/DELETE /api/users/{id}/fax)
@@ -245,11 +294,7 @@
 					(list) => (departments = list),
 					() => (departments = [])
 				);
-			if (can('number.view'))
-				allDIDs(ctrl.signal).then(
-					(list) => (dids = list),
-					() => (dids = [])
-				);
+			void loadDIDs(ctrl.signal);
 			// The targets a rule may name, as the status page offers them
 			allItems((limit, offset) => listStatuses({ limit, offset })).then(
 				(list) => (extensions = list.map((x) => ({ id: x.extension_id, number: x.number, name: x.name }))),
@@ -410,18 +455,19 @@
 		});
 		if (ext && Object.keys(extensionChange).length) {
 			const { caller_id, ...rest } = extensionChange;
-			await step(['number', 'department_id', 'caller_id'], () =>
+			await step(['number', 'department_id', 'caller_id'], async () => {
+				// Without its version another admin's change would go unnoticed
+				if (!extensionVersion) throw new Error(t('extensions.load_failed'));
 				// A move that keeps recordings for less needs a step-up (#2891)
-				withStepUp(() =>
+				const x = await withStepUp(() =>
 					updateExtension(
 						ext.id,
 						{ ...rest, ...(caller_id !== undefined ? { outbound_caller_id: caller_id } : {}) },
-						extensionVersion || undefined
+						extensionVersion
 					)
-				).then((x) => {
-					if (extensionVersion) extensionVersion = x.updated_at;
-				})
-			);
+				);
+				extensionVersion = x.updated_at;
+			});
 		}
 		if (ext && forwarding && v.profile && JSON.stringify(v.profile) !== JSON.stringify(before.profile)) {
 			// Only the profile this page edits: the other statuses' rules stay as they are
@@ -499,6 +545,8 @@
 	 * other fields, so a second Save sends those on the current copy.
 	 */
 	async function showChangedMeanwhile(mine: Values, was: Values, problems: string[]) {
+		const extensionWas = person?.extension?.id;
+		const boxWas = box?.id;
 		await load();
 		const fresh = JSON.parse(initial) as Values;
 		const keys = Object.keys(FIELD_LABEL) as (keyof Values)[];
@@ -506,7 +554,7 @@
 		const theirs = keys.filter((k) => !same(fresh[k], was[k]));
 		const merged = { ...fresh } as Record<string, unknown>;
 		for (const k of keys) if (!same(mine[k], was[k]) && !theirs.includes(k)) merged[k] = mine[k];
-		values = merged as unknown as Values;
+		values = withoutGone(merged as unknown as Values, fresh, extensionWas, boxWas);
 		const said = theirs.length
 			? t('people.changed_meanwhile', { fields: formatWords(theirs.map((k) => t(FIELD_LABEL[k]))) })
 			: t('people.changed_meanwhile_other');
@@ -522,7 +570,8 @@
 	let signInAs = $state(false);
 	/** The sheet that says where the person signs in */
 	let sourceOpen = $state(false);
-	let extensionSheet = $state(false);
+	/** The sheet that adds an extension, or the settings of the one the person has */
+	let extensionSheet = $state.raw<{ extension: Extension | null } | null>(null);
 	let actionBusy = $state('');
 
 	const failed = (err: unknown) => {
@@ -600,7 +649,7 @@
 		try {
 			await withStepUp(() => removeSecondFactor(u.id));
 			toast.success(t('users.factor_removed', { name: u.display_name }));
-			void load();
+			void load(true);
 		} catch (err) {
 			failed(err);
 		}
@@ -620,7 +669,7 @@
 		try {
 			await withStepUp(() => releaseDirectoryEntry(u.id));
 			toast.success(t('users.entry_released', { name: u.display_name }));
-			void load();
+			void load(true);
 		} catch (err) {
 			failed(err);
 		}
@@ -643,7 +692,7 @@
 		try {
 			await withStepUp(() => (disable ? disableUser(u.id) : enableUser(u.id)));
 			toast.success(t(disable ? 'users.disabled_done' : 'users.enabled_done', { name: u.display_name }));
-			void load();
+			void load(true);
 		} catch (err) {
 			failed(err);
 		} finally {
@@ -675,6 +724,16 @@
 		}
 	}
 
+	async function openExtension() {
+		const x = person?.extension;
+		if (!x) return;
+		try {
+			extensionSheet = { extension: await getExtension(x.id) };
+		} catch (err) {
+			failed(err);
+		}
+	}
+
 	async function setExtensionEnabled(enabled: boolean) {
 		const x = person?.extension;
 		if (!x) return;
@@ -694,7 +753,7 @@
 			toast.success(
 				t(enabled ? 'extensions.enabled_done' : 'extensions.disabled_done', { number: x.number })
 			);
-			void load();
+			void load(true);
 		} catch (err) {
 			failed(err);
 		} finally {
@@ -717,7 +776,7 @@
 		try {
 			await deleteExtension(x.id);
 			toast.success(t('extensions.deleted_done', { number: x.number }));
-			void load();
+			void load(true);
 		} catch (err) {
 			failed(err);
 		} finally {
@@ -807,7 +866,9 @@
 		<p><Button href={link('/admin/people')} icon={ICONS.open}>{t('users.back_to_list')}</Button></p>
 	</div>
 {:else if loadError}
-	<div class="page page-reading"><States kind="error" message={loadError} onretry={() => void load()} /></div>
+	<div class="page page-reading">
+		<States kind="error" message={loadError} onretry={() => void load(true)} />
+	</div>
 {:else if !person}
 	<div class="page page-reading"><States kind="loading" message={t('users.loading_one')} /></div>
 {:else}
@@ -891,7 +952,7 @@
 						class="act-extension"
 						icon={ICONS.edit}
 						haspopup="dialog"
-						onselect={() => (extensionSheet = true)}>{t('people.extension_more_menu')}</MenuItem
+						onselect={() => void openExtension()}>{t('people.extension_more_menu')}</MenuItem
 					>
 				{/if}
 				{#if canAudit}
@@ -932,7 +993,7 @@
 					<Notice title={band.title} message={band.text}>
 						{#if p.reach === 'no_extension' && canEditExtension}
 							<p class="band-action">
-								<Button size="sm" variant="primary" onclick={() => (extensionSheet = true)}
+								<Button size="sm" variant="primary" onclick={() => (extensionSheet = { extension: null })}
 									>{t('extensions.add')}</Button
 								>
 							</p>
@@ -1049,10 +1110,13 @@
 						</div>
 					{/if}
 				</div>
+				{#if extensionError}
+					<States kind="error" message={extensionError} onretry={() => void load(true)} />
+				{/if}
 			</section>
 
 			{#if p.extension && p.devices}
-				<DevicesSection extensionId={p.extension.id} devices={p.devices} onchanged={() => void load()} />
+				<DevicesSection extensionId={p.extension.id} devices={p.devices} onchanged={() => void load(true)} />
 			{/if}
 
 			{#if values.profile}
@@ -1108,6 +1172,11 @@
 						{/each}
 					</div>
 				</section>
+			{:else if forwardingError}
+				<section class="section" aria-labelledby="person-forwarding-title">
+					<h2 id="person-forwarding-title" class="section-title">{t('people.section_forwarding')}</h2>
+					<States kind="error" message={forwardingError} onretry={() => void load(true)} />
+				</section>
 			{/if}
 
 			{#if box}
@@ -1146,6 +1215,11 @@
 						>{t('people.voicemail_open')}</a
 					>
 				</section>
+			{:else if boxError}
+				<section class="section" aria-labelledby="person-voicemail-title">
+					<h2 id="person-voicemail-title" class="section-title">{t('people.section_voicemail')}</h2>
+					<States kind="error" message={boxError} onretry={() => void load(true)} />
+				</section>
 			{/if}
 
 			{#if canEditAccount || canEditExtension || canEditForwarding || canEditBox}
@@ -1183,10 +1257,10 @@
 			/>
 		{/if}
 
-		<AccessSection user={p.user} {departments} {self} onchanged={() => void load()} />
+		<AccessSection user={p.user} {departments} {self} onchanged={() => void load(true)} />
 
 		{#if canEditAccount && !self}
-			<PasskeysSection user={p.user} mayDropFactor={canManageSignIn} onchanged={() => void load()} />
+			<PasskeysSection user={p.user} mayDropFactor={canManageSignIn} onchanged={() => void load(true)} />
 		{/if}
 
 		{#if canEditAccount || canDeleteAccount || (p.extension && (canEditExtension || canDeleteExtension))}
@@ -1260,15 +1334,19 @@
 
 	{#if extensionSheet}
 		<ExtensionSheet
-			extension={null}
+			extension={extensionSheet.extension}
 			{departments}
 			account={{ id: p.user.id, display_name: p.user.display_name }}
-			onclose={() => (extensionSheet = false)}
-			onsaved={() => void load()}
+			onclose={() => {
+				extensionSheet = null;
+				// The sheet sets the numbers that lead to the extension last
+				void loadDIDs();
+			}}
+			onsaved={() => void load(true)}
 		/>
 	{/if}
 	{#if sourceOpen}
-		<SignInSourceSheet user={p.user} onclose={() => (sourceOpen = false)} onsaved={() => void load()} />
+		<SignInSourceSheet user={p.user} onclose={() => (sourceOpen = false)} onsaved={() => void load(true)} />
 	{/if}
 
 	{#if signInAs}

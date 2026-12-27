@@ -145,11 +145,11 @@ func Get(ctx context.Context, q store.Querier, id int64) (Provider, error) {
 }
 
 func checkName(ctx context.Context, tx *store.Tx, name string, id int64) error {
-	var n int
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM lookup_providers WHERE lower(name) = lower(?) AND id <> ?`, name, id).Scan(&n); err != nil {
+	taken, err := store.NameTaken(ctx, tx, "lookup_providers", name, id, "")
+	if err != nil {
 		return err
 	}
-	if n > 0 {
+	if taken {
 		return ErrNameTaken
 	}
 	return nil

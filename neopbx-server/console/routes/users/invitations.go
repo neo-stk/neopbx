@@ -129,21 +129,18 @@ func (h *handlers) createInvitation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		secret, inv, err := invitations.Create(ctx, tx, signinsettings.ProofOf(r), invitations.New{Account: a, By: actor, Hours: hours}, now)
+		n := invitations.New{Account: a, By: actor, Hours: hours}
+		if in.SendMail {
+			n.Mail = func(secret string, inv invitations.Invitation) (bool, error) {
+				return sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindAppInvitation, Account: a,
+					BaseURL: origin, Link: h.invitationLink(origin, secret), LinkExpires: inv.ExpiresAt.Time, By: by})
+			}
+		}
+		secret, inv, err := invitations.Create(ctx, tx, signinsettings.ProofOf(r), n, now)
 		if err != nil {
 			return err
 		}
-		out = invitationAnswer{Invitation: inv, Link: h.invitationLink(origin, secret), Server: origin}
-		if in.SendMail {
-			if out.MailQueued, err = sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindAppInvitation, Account: a,
-				BaseURL: origin, Link: out.Link, LinkExpires: inv.ExpiresAt.Time, By: by}); err != nil {
-				return err
-			}
-			if out.MailQueued {
-				out.Invitation.Mailed = true
-				return invitations.SetMailed(ctx, tx, inv.ID)
-			}
-		}
+		out = invitationAnswer{Invitation: inv, Link: h.invitationLink(origin, secret), Server: origin, MailQueued: inv.Mailed}
 		return nil
 	})
 	switch {

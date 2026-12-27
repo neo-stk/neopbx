@@ -200,12 +200,11 @@ func recordings(ctx context.Context, q store.Querier, id int64, each func(id int
 }
 
 func nameTaken(ctx context.Context, q store.Querier, department int64, name string, except int64) error {
-	var n int
-	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM announcements WHERE department_id = ? AND lower(name) = lower(?) AND id <> ?`,
-		department, name, except).Scan(&n); err != nil {
+	taken, err := store.NameTaken(ctx, q, "announcements", name, except, "department_id = ?", department)
+	if err != nil {
 		return err
 	}
-	if n > 0 {
+	if taken {
 		return ErrNameTaken
 	}
 	return nil

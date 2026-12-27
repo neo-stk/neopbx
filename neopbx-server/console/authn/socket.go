@@ -83,7 +83,13 @@ func (s *Service) SessionOfSocket(r *http.Request) (ss SocketSession, reason str
 		logging.Logf("authn", "ERROR: read account %d: %v", sess.AccountID, err)
 		return SocketSession{}, SocketUnavailable, false
 	}
-	if !found || !s.Usable(ctx, a) {
+	if !found {
+		return SocketSession{}, SocketSignedOut, false
+	}
+	if usable, err := s.Usable(ctx, a); err != nil {
+		logging.Logf("authn", "ERROR: %v", err)
+		return SocketSession{}, SocketUnavailable, false
+	} else if !usable {
 		return SocketSession{}, SocketSignedOut, false
 	}
 	if sess.Impersonating != 0 && s.now().Before(sess.ImpersonateEnd) {
@@ -139,7 +145,12 @@ func (s *Service) SocketSessionActive(ctx context.Context, ss SocketSession) boo
 	if err != nil {
 		return true
 	}
-	if !found || !s.Usable(ctx, a) || a.ID != ss.AccountID {
+	if !found || a.ID != ss.AccountID {
+		return false
+	}
+	if usable, err := s.Usable(ctx, a); err != nil {
+		return true
+	} else if !usable {
 		return false
 	}
 	if err := s.sessions.Touch(ctx, sess); err != nil {

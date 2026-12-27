@@ -9,6 +9,7 @@
 	import { endMySession } from '#lib/api/me.ts';
 	import { endUserSession, listActiveSessions, type ActiveSession } from '#lib/api/users.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { deviceOf } from '#lib/people/people.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
 	import { session as currentSession } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -52,27 +53,8 @@
 	function clientLabel(ua: string): string {
 		const s = ua.trim();
 		if (!s) return '';
-		const browser = /Edg\//.test(s)
-			? 'Edge'
-			: /Firefox\//.test(s)
-				? 'Firefox'
-				: /Chrome\//.test(s)
-					? 'Chrome'
-					: /Safari\//.test(s)
-						? 'Safari'
-						: '';
-		const os = /Windows/.test(s)
-			? 'Windows'
-			: /Mac OS X|Macintosh/.test(s)
-				? 'macOS'
-				: /Android/.test(s)
-					? 'Android'
-					: /iPhone|iPad/.test(s)
-						? 'iOS'
-						: /Linux/.test(s)
-							? 'Linux'
-							: '';
-		if (browser && os) return t('sessions.browser_on', { browser, system: os });
+		const { browser, system } = deviceOf(s);
+		if (browser && system) return t('sessions.browser_on', { browser, system });
 		if (browser) return browser;
 		return s.length > 60 ? `${s.slice(0, 57)}…` : s;
 	}

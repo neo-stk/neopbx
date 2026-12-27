@@ -534,10 +534,11 @@ func validHost(h string) bool {
 // sends a help line across a bridge anyway.
 func checkStore(ctx context.Context, q store.Querier, b Bridge, prefix bool) error {
 	var n int
-	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM bridges WHERE lower(name) = lower(?) AND id <> ?`, b.Name, b.ID).Scan(&n); err != nil {
+	taken, err := store.NameTaken(ctx, q, "bridges", b.Name, b.ID, "")
+	if err != nil {
 		return err
 	}
-	if n > 0 {
+	if taken {
 		return ErrNameTaken
 	}
 	if b.DepartmentID != nil {

@@ -228,6 +228,9 @@ func (h *handlers) passkeySignIn(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.As(err, &locked):
 			reason = "locked"
+		case !authn.EntryRefused(err):
+			signInError(w, r, err)
+			return
 		case errors.Is(err, authn.ErrEntryGone):
 			reason = "directory_entry_gone"
 		case errors.Is(err, authn.ErrDirectoryDown):

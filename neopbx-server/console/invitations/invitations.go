@@ -148,8 +148,9 @@ type New struct {
 	By auditlog.Actor
 	// Hours is one of Lifetimes.
 	Hours int
-	// Mailed says the caller queues the mail in the same transaction.
-	Mailed bool
+	// Mail queues the invitation's mail in the same transaction and
+	// reports whether it did; nil sends none.
+	Mail func(secret string, inv Invitation) (bool, error)
 }
 
 // Create makes an invitation and ends the account's open one and any app
@@ -195,17 +196,27 @@ func Create(ctx context.Context, tx *store.Tx, proof signinproof.Proof, n New, n
 		by = n.By.ID
 	}
 	end := now.Add(time.Duration(n.Hours) * time.Hour)
-	mailed := 0
-	if n.Mailed {
-		mailed = 1
-	}
-	id, err := tx.Insert(ctx, `INSERT INTO app_invitations (account_id, secret_hash, created_by, created_by_name, created_at, expires_at, mailed)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, a.ID, auth.HashToken(secret), by, n.By.Name, store.TimeValue(now), store.TimeValue(end), mailed)
+	id, err := tx.Insert(ctx, `INSERT INTO app_invitations (account_id, secret_hash, created_by, created_by_name, created_at, expires_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, a.ID, auth.HashToken(secret), by, n.By.Name, store.TimeValue(now), store.TimeValue(end))
 	if err != nil {
 		return "", Invitation{}, err
 	}
+	inv, err := scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM app_invitations WHERE id = ?`, id), now)
+	if err != nil {
+		return "", Invitation{}, err
+	}
+	if n.Mail != nil {
+		if inv.Mailed, err = n.Mail(secret, inv); err != nil {
+			return "", Invitation{}, err
+		}
+		if inv.Mailed {
+			if err := setMailed(ctx, tx, id); err != nil {
+				return "", Invitation{}, err
+			}
+		}
+	}
 	details := map[string]any{"invitation_id": strconv.FormatInt(id, 10), "expires_at": httpx.TimeOf(end), "hours": n.Hours,
-		"mailed": n.Mailed}
+		"mailed": inv.Mailed}
 	if len(replaced) > 0 {
 		details["replaced"] = replaced
 	}
@@ -213,12 +224,11 @@ func Create(ctx context.Context, tx *store.Tx, proof signinproof.Proof, n New, n
 		TargetID: strconv.FormatInt(a.ID, 10), Details: details}); err != nil {
 		return "", Invitation{}, err
 	}
-	inv, err := scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM app_invitations WHERE id = ?`, id), now)
-	return secret, inv, err
+	return secret, inv, nil
 }
 
-// SetMailed records that the invitation's mail was queued.
-func SetMailed(ctx context.Context, tx *store.Tx, id string) error {
+// setMailed records that the invitation's mail was queued.
+func setMailed(ctx context.Context, tx *store.Tx, id int64) error {
 	_, err := tx.Exec(ctx, `UPDATE app_invitations SET mailed = 1 WHERE id = ?`, id)
 	return err
 }

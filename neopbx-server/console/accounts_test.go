@@ -817,3 +817,37 @@ func TestSetupAsksForNoCodeWithoutTheSetting(t *testing.T) {
 		}
 	})
 }
+
+// While the database cannot say whose session a request has, the answers are
+// 503: a 401 makes the page leave for the sign-in page. The page's session,
+// its CSRF token and "sign in as" go on afterwards.
+func TestAPageOutlastsASessionThatCannotBeChecked(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		token := owner.token()
+		body := map[string]any{"first_name": "Olivia"}
+		for _, table := range []string{"sessions", "accounts"} {
+			if _, err := db.Exec(t.Context(), `ALTER TABLE `+table+` RENAME TO away`); err != nil {
+				t.Fatal(err)
+			}
+			asked := map[string]answer{
+				"signed-in route":  owner.send("GET", "/api/me", nil, ""),
+				"permission route": owner.send("GET", "/api/users", nil, ""),
+				"write":            owner.send("PATCH", "/api/me", body, token),
+			}
+			owner.headers["X-NeoPBX-Viewing-As"] = "1"
+			asked["signed in as"] = owner.send("GET", "/api/me", nil, "")
+			delete(owner.headers, "X-NeoPBX-Viewing-As")
+			if _, err := db.Exec(t.Context(), `ALTER TABLE away RENAME TO `+table); err != nil {
+				t.Fatal(err)
+			}
+			for what, a := range asked {
+				if a.status != 503 || a.code() != "internal" {
+					t.Errorf("%s, %s cannot be read: %d %s", what, table, a.status, a.raw)
+				}
+			}
+			owner.send("PATCH", "/api/me", body, token).want(t, 200, "the page's next write")
+		}
+	})
+}

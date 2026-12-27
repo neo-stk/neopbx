@@ -417,6 +417,10 @@ func publishPicturesChanged(d *kit.Deps, accountID int64) {
 			depts = append(depts, id)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			logging.Logf("livepush", "WARN: pictures changed: %v", err)
+			return
+		}
 		aud = live.Audience{Permission: "account.view", MemberDepartments: depts, Accounts: []int64{accountID}}
 	}
 	live.PublishPicturesChanged(d.Bus, aud)

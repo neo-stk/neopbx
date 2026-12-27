@@ -428,11 +428,11 @@ func (s *Store) writeTrunk(ctx context.Context, tx *store.Tx, t Trunk, sealed st
 	if t.DefaultDestination != nil {
 		kind, dest = t.DefaultDestination.Kind, t.DefaultDestination.ID
 	}
-	n, err := count(ctx, tx, `SELECT COUNT(*) FROM trunks WHERE lower(name) = lower(?) AND id <> ?`, t.Name, t.ID)
+	taken, err := store.NameTaken(ctx, tx, "trunks", t.Name, t.ID, "")
 	if err != nil {
 		return 0, err
 	}
-	if n > 0 {
+	if taken {
 		return 0, ErrTrunkNameTaken
 	}
 	now := store.TimeValue(s.now())

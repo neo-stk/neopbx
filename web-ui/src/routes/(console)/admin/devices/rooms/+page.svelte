@@ -285,8 +285,8 @@
 			const { limit: _l, offset: _o, ...query } = extensionQuery(view, PAGE_SIZE);
 			const [list, dids, people] = await Promise.all([
 				allExtensions(query),
-				can('number.view') ? allDIDs().catch(() => [] as DID[]) : Promise.resolve([] as DID[]),
-				can('account.view') ? allUsers().catch(() => []) : Promise.resolve([])
+				can('number.view') ? allDIDs() : Promise.resolve([] as DID[]),
+				can('account.view') ? allUsers() : Promise.resolve([])
 			]);
 			const emails = new Map(people.map((u) => [u.id, u.email]));
 			const csv = extensionsCsv(list, {

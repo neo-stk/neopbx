@@ -64,9 +64,13 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 	id.SetPromoted(func(ctx context.Context, tx *store.Tx, acct authn.Account, source, provider string) error {
 		return signinsettings.RoleByMapping(ctx, tx, d, a, acct, source, provider)
 	})
-	if d.Calling != nil {
-		id.SetEndedApps(d.Calling.Changed)
-	}
+	id.SetEndedApps(func() {
+		// The owners' notice of a first system role was queued with it
+		securitymail.New(d).Wake()
+		if d.Calling != nil {
+			d.Calling.Changed()
+		}
+	})
 	// A mapping that moves an account between companies leaves its
 	// extensions there (#766)
 	id.SetMoved(func(ctx context.Context, tx *store.Tx, account int64, actor auditlog.Actor) error {

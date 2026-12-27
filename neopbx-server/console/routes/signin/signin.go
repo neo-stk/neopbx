@@ -641,6 +641,10 @@ func (h *handlers) stepUp(w http.ResponseWriter, r *http.Request) {
 		// A directory account's passkey passes only while the directory
 		// has its entry, as at sign-in
 		if err := h.a.CheckDirectoryEntry(ctx, p.Account); err != nil {
+			if !authn.EntryRefused(err) {
+				routeutil.Internal(w, r, "passkey account", err)
+				return
+			}
 			routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_failed", "step_up_failed")
 			return
 		}
