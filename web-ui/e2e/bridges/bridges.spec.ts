@@ -133,6 +133,8 @@ test.describe('Bridges', () => {
 		const outside = s.getByRole('checkbox', { name: /^Let the other side call outside numbers/ });
 		await expect(outside).not.toBeChecked();
 		await outside.check();
+		// It takes a limit of its own (#2641)
+		await s.getByRole('spinbutton', { name: /^Minutes of these calls per day/ }).fill('60');
 		const share = s.getByRole('checkbox', { name: /^Show the other side/ });
 		await expect(share).not.toBeChecked();
 		await share.check();
@@ -145,6 +147,8 @@ test.describe('Bridges', () => {
 			call_limit: 3,
 			enabled: false,
 			outside_calls: true,
+			outside_daily_minutes: 60,
+			outside_call_limit: 3,
 			share_presence: true,
 			codecs: ['g722', 'alaw', 'ulaw']
 		});

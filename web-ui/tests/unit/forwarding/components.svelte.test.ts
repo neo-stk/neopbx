@@ -118,7 +118,14 @@ describe('StatusSection', () => {
 		});
 		vi.stubGlobal('fetch', fetchMock);
 		const changed = vi.fn();
-		render(StatusSection, { status, codes: new Map([['dnd', '*32']]), writable: true, onchanged: changed });
+		render(StatusSection, {
+			extensionId: '7',
+			status,
+			names: status.names,
+			codes: new Map([['dnd', '*32']]),
+			writable: true,
+			onchanged: changed
+		});
 		expect(screen.getByText('Dial *32 on a phone')).toBeTruthy();
 		await fireEvent.click(screen.getByRole('radio', { name: /Do not disturb/ }));
 		await fireEvent.input(screen.getByRole('textbox', { name: 'Message' }), {
@@ -147,14 +154,23 @@ describe('StatusSection', () => {
 				json({ success: false, error: 'Choose one of the five statuses.', code: 'status_invalid' }, 400)
 			)
 		);
-		render(StatusSection, { status, codes: new Map(), writable: true, onchanged: vi.fn() });
+		render(StatusSection, {
+			extensionId: '7',
+			status,
+			names: status.names,
+			codes: new Map(),
+			writable: true,
+			onchanged: vi.fn()
+		});
 		await fireEvent.click(screen.getByRole('button', { name: 'Set status' }));
 		expect(await screen.findByText('Choose one of the five statuses.')).toBeTruthy();
 	});
 
 	test('shows busy on a call, the own name of a custom status, and no form without the right to change', () => {
 		render(StatusSection, {
+			extensionId: '7',
 			status: { ...status, status: 'custom_2', on_call: true },
+			names: status.names,
 			codes: new Map(),
 			writable: false,
 			onchanged: vi.fn()
@@ -162,6 +178,19 @@ describe('StatusSection', () => {
 		expect(screen.getByText('Busy')).toBeTruthy();
 		expect(screen.getByText('On a call now. The status is At a customer.')).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Set status' })).toBeNull();
+	});
+
+	test('offers the form without the status to somebody who may set it and not see it', () => {
+		render(StatusSection, {
+			extensionId: '7',
+			status: null,
+			names: status.names,
+			codes: new Map(),
+			writable: true,
+			onchanged: vi.fn()
+		});
+		expect(screen.getByRole('button', { name: 'Set status' })).toBeTruthy();
+		expect(document.querySelector('.now')).toBeNull();
 	});
 });
 
