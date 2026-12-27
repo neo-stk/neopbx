@@ -71,6 +71,7 @@ abstract final class NeoIcons {
   static const passkey = Icons.key_outlined;
   static const problem = Icons.error_outline;
   static const offline = Icons.wifi_off;
+  static const wifi = Icons.wifi;
   static const notifications = Icons.notifications_none;
   static const copy = Icons.copy_outlined;
   static const paste = Icons.content_paste_outlined;

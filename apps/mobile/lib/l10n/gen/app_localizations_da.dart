@@ -4284,6 +4284,38 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Forbindelse';
+
+  @override
+  String get stayConnecting => 'Opretter forbindelse';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX var stoppet. Opkald har ikke ringet siden $time.';
+  }
+
+  @override
+  String get stayOffline => 'Opkald ringer ikke lige nu';
+
+  @override
+  String get stayOpenAgain => 'Åbn NeoPBX for at oprette forbindelse igen.';
+
+  @override
+  String get stayReady => 'Klar til opkald';
+
+  @override
+  String get staySetting => 'Bliv forbundet for opkald';
+
+  @override
+  String get staySettingText =>
+      'Appen har ingen push-tjeneste, så den forbliver forbundet for at ringe, mens den er lukket. Det koster batteri.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Ikke forbundet med $names';
+  }
+
+  @override
   String get stepUpCode => 'Kode fra din app';
 
   @override
@@ -4501,6 +4533,70 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get undo => 'Fortryd';
+
+  @override
+  String get updateAllow => 'Android spørger én gang, om NeoPBX må installere sine egne opdateringer.';
+
+  @override
+  String get updateAllowButton => 'Tillad';
+
+  @override
+  String get updateBlocked => 'Telefonen tillader ikke opdateringen. Spørg din administrator.';
+
+  @override
+  String get updateBusy => 'Ikke under et opkald, eller mens en fax er på vej. Prøv igen bagefter.';
+
+  @override
+  String get updateByAdmin => 'Din administrator opdaterer denne app.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android tog ikke version $version: Google kender endnu ikke udvikleren. Telefonens udviklerindstillinger kan tillade sådanne apps.';
+  }
+
+  @override
+  String get updateInstall => 'Opdater';
+
+  @override
+  String get updateInstallText => 'NeoPBX lukker et øjeblik. Opkald ringer igen lige efter, også før du åbner den.';
+
+  @override
+  String get updateLook => 'Søg efter opdateringer';
+
+  @override
+  String get updateLooking => 'Søger efter opdateringer…';
+
+  @override
+  String get updateNetwork =>
+      'Android kunne ikke kontrollere opdateringen. Slut telefonen til internettet, og prøv igen.';
+
+  @override
+  String get updateNoSpace => 'Der er ikke plads nok på telefonen til opdateringen.';
+
+  @override
+  String get updateOtherApp => 'Den app, der installerede NeoPBX, opdaterer den også.';
+
+  @override
+  String get updateOwnBuild => 'Denne kopi er ikke lavet af NeoPBX og får derfor ingen opdateringer derfra.';
+
+  @override
+  String updateReady(String version) {
+    return 'Version $version er klar.';
+  }
+
+  @override
+  String get updateTitle => 'Opdateringer';
+
+  @override
+  String get updateUpToDate => 'NeoPBX er opdateret.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Version $version er udkommet. Den hentes, når telefonen er på Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Hent kun via Wi-Fi';
 
   @override
   String get username => 'Brugernavn';

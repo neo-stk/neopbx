@@ -1552,6 +1552,43 @@ void main() {
       expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
     });
 
+    test('the look at the connections finds a dead socket, and a server that is gone holds up no other', () async {
+      callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+      callers['branch'] = _FakeApiCaller()..deviceId = 'dev-2';
+      await sync([_system('fernhill'), _system('branch', host: 'pbx2.fernhill.example')], activeId: 'fernhill');
+      final changes = <Set<String>>[];
+      final sub = service.registrationChanges.listen((_) => changes.add(service.registeredSystems));
+      addTearDown(sub.cancel);
+      expect(service.registeredSystems, {'fernhill', 'branch'});
+
+      // Both sockets died while the phone slept; the branch server is down
+      uas['fernhill']!.alive = false;
+      uas['branch']!
+        ..alive = false
+        ..registers = false;
+      final watch = Stopwatch()..start();
+      await service.confirmConnections(limit: const Duration(milliseconds: 300));
+      expect(watch.elapsedMilliseconds, inInclusiveRange(250, 2000));
+      expect(service.registeredSystems, {'fernhill'});
+      expect(changes, isNotEmpty);
+
+      // The next look connects the one that is away again
+      uas['branch']!.registers = true;
+      await service.confirmConnections(limit: const Duration(milliseconds: 300));
+      expect(service.registeredSystems, {'fernhill', 'branch'});
+
+      // On a slow line an answer that comes late would cost a call its socket: not asked while one rings
+      final asked = (uas['fernhill']!.aliveChecks, uas['branch']!.aliveChecks);
+      final ringing = uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Anna Weber');
+      await _pumpMicrotasks();
+      await service.confirmConnections(limit: const Duration(milliseconds: 300));
+      expect((uas['fernhill']!.aliveChecks, uas['branch']!.aliveChecks), (asked.$1, asked.$2 + 1));
+      ringing.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      await service.confirmConnections(limit: const Duration(milliseconds: 300));
+      expect(uas['fernhill']!.aliveChecks, asked.$1 + 1);
+    });
+
     // Handed to the phone's dialer before the app looks at its phone
     // systems: also signed out, with the send key pressed twice (P157b).
     test('112## goes to the phone dialer while signed out', () async {

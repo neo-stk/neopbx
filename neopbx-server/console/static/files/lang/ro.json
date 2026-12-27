@@ -8103,6 +8103,17 @@
       "title": "Starea ta",
       "until_short": "până la {time}"
     },
+    "stay": {
+      "channel": "Conexiune",
+      "connecting": "Se conectează",
+      "missed": "NeoPBX a fost oprit. Apelurile nu au sunat de la {time}.",
+      "offline": "Apelurile nu sună acum",
+      "open_again": "Deschide NeoPBX ca să se conecteze din nou.",
+      "ready": "Gata pentru apeluri",
+      "setting": "Rămâi conectat pentru apeluri",
+      "setting_text": "Aplicația nu are serviciu push, așa că rămâne conectată ca să sune și închisă. Asta consumă bateria.",
+      "systems_away": "Neconectat la {names}"
+    },
     "systems": {
       "add": "Adaugă o centrală telefonică",
       "detail": "{name}, interior {number}",
@@ -8132,6 +8143,27 @@
       "queue_waiting": "{state}, {count} în așteptare",
       "search": "Caută în echipă",
       "status_note": "Stare"
+    },
+    "update": {
+      "allow": "Android întreabă o dată dacă NeoPBX își poate instala propriile actualizări.",
+      "allow_button": "Permite",
+      "blocked": "Acest telefon nu permite actualizarea. Întreabă administratorul.",
+      "busy": "Nu în timpul unui apel sau cât se trimite un fax. Încearcă din nou după aceea.",
+      "by_admin": "Administratorul tău actualizează această aplicație.",
+      "developer": "Android nu a acceptat versiunea {version}: Google nu îi cunoaște încă dezvoltatorul. Opțiunile pentru dezvoltatori ale telefonului pot permite astfel de aplicații.",
+      "install": "Actualizează",
+      "install_text": "NeoPBX se închide o clipă. Apelurile sună din nou imediat după aceea, și înainte să îl deschizi.",
+      "look": "Caută actualizări",
+      "looking": "Se caută actualizări…",
+      "network": "Android nu a putut verifica actualizarea. Conectează telefonul la internet și încearcă din nou.",
+      "no_space": "Nu este destul spațiu pe acest telefon pentru actualizare.",
+      "other_app": "Aplicația care a instalat NeoPBX îl și actualizează.",
+      "own_build": "Această copie nu este făcută de NeoPBX, așa că nu primește actualizări de la el.",
+      "ready": "Versiunea {version} este gata.",
+      "title": "Actualizări",
+      "up_to_date": "NeoPBX este la zi.",
+      "waits_wifi": "A apărut versiunea {version}. Se descarcă imediat ce telefonul este pe Wi-Fi.",
+      "wifi_only": "Descarcă doar prin Wi-Fi"
     },
     "voicemail": {
       "access_denied": "Nu ai permisiunea să vezi sau să modifici această căsuță vocală.",

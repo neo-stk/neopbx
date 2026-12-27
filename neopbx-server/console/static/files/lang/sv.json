@@ -8103,6 +8103,17 @@
       "title": "Din status",
       "until_short": "till {time}"
     },
+    "stay": {
+      "channel": "Anslutning",
+      "connecting": "Ansluter",
+      "missed": "NeoPBX var stoppat. Samtal har inte ringt sedan {time}.",
+      "offline": "Samtal ringer inte just nu",
+      "open_again": "Öppna NeoPBX för att ansluta igen.",
+      "ready": "Redo för samtal",
+      "setting": "Håll anslutningen för samtal",
+      "setting_text": "Appen har ingen push-tjänst, så den håller sig ansluten för att ringa även när den är stängd. Det drar batteri.",
+      "systems_away": "Inte ansluten till {names}"
+    },
     "systems": {
       "add": "Lägg till ett telefonsystem",
       "detail": "{name}, anknytning {number}",
@@ -8132,6 +8143,27 @@
       "queue_waiting": "{state}, {count} väntar",
       "search": "Sök i teamet",
       "status_note": "Status"
+    },
+    "update": {
+      "allow": "Android frågar en gång om NeoPBX får installera sina egna uppdateringar.",
+      "allow_button": "Tillåt",
+      "blocked": "Telefonen tillåter inte uppdateringen. Fråga din administratör.",
+      "busy": "Inte under ett samtal eller medan ett fax är på väg. Försök igen efteråt.",
+      "by_admin": "Din administratör uppdaterar den här appen.",
+      "developer": "Android tog inte emot version {version}: Google känner inte till utvecklaren än. Telefonens utvecklaralternativ kan tillåta sådana appar.",
+      "install": "Uppdatera",
+      "install_text": "NeoPBX stängs en stund. Samtal ringer igen direkt efteråt, även innan du öppnar appen.",
+      "look": "Sök efter uppdateringar",
+      "looking": "Söker efter uppdateringar…",
+      "network": "Android kunde inte kontrollera uppdateringen. Anslut telefonen till internet och försök igen.",
+      "no_space": "Det finns inte tillräckligt med plats på telefonen för uppdateringen.",
+      "other_app": "Appen som installerade NeoPBX uppdaterar det också.",
+      "own_build": "Den här kopian är inte gjord av NeoPBX och får därför inga uppdateringar därifrån.",
+      "ready": "Version {version} är klar.",
+      "title": "Uppdateringar",
+      "up_to_date": "NeoPBX är uppdaterat.",
+      "waits_wifi": "Version {version} är ute. Den hämtas när telefonen är på wifi.",
+      "wifi_only": "Hämta bara via wifi"
     },
     "voicemail": {
       "access_denied": "Du har inte behörighet att visa eller ändra den här röstbrevlådan.",

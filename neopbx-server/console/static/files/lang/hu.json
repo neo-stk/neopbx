@@ -8103,6 +8103,17 @@
       "title": "Állapotod",
       "until_short": "{time}-ig"
     },
+    "stay": {
+      "channel": "Kapcsolat",
+      "connecting": "Kapcsolódás",
+      "missed": "A NeoPBX le volt állítva. A hívások nem csörögtek ettől kezdve: {time}.",
+      "offline": "A hívások most nem csörögnek",
+      "open_again": "Nyisd meg a NeoPBX-et, hogy újra kapcsolódjon.",
+      "ready": "Készen áll a hívásokra",
+      "setting": "Maradjon kapcsolatban a hívásokhoz",
+      "setting_text": "Az alkalmazásnak nincs push szolgáltatása, ezért kapcsolatban marad, hogy bezárva is csörögjön. Ez meríti az akkumulátort.",
+      "systems_away": "Nincs kapcsolat: {names}"
+    },
     "systems": {
       "add": "Telefonrendszer hozzáadása",
       "detail": "{name}, mellék: {number}",
@@ -8132,6 +8143,27 @@
       "queue_waiting": "{state}, {count} várakozik",
       "search": "Keresés a csapatban",
       "status_note": "Állapot"
+    },
+    "update": {
+      "allow": "Az Android egyszer megkérdezi, hogy a NeoPBX telepítheti-e a saját frissítéseit.",
+      "allow_button": "Engedélyezés",
+      "blocked": "Ez a telefon nem engedi a frissítést. Kérdezd meg a rendszergazdádat.",
+      "busy": "Hívás közben vagy fax küldése alatt nem. Próbáld újra utána.",
+      "by_admin": "Ezt az alkalmazást a rendszergazdád frissíti.",
+      "developer": "Az Android nem fogadta el a(z) {version} verziót: a Google még nem ismeri a fejlesztőjét. A telefon fejlesztői beállításai engedélyezhetik az ilyen alkalmazásokat.",
+      "install": "Frissítés",
+      "install_text": "A NeoPBX egy pillanatra bezárul. A hívások rögtön utána újra csörögnek, még mielőtt megnyitnád.",
+      "look": "Frissítések keresése",
+      "looking": "Frissítések keresése…",
+      "network": "Az Android nem tudta ellenőrizni a frissítést. Csatlakoztasd a telefont az internethez, és próbáld újra.",
+      "no_space": "Nincs elég hely a telefonon a frissítéshez.",
+      "other_app": "Az az alkalmazás frissíti is a NeoPBX-et, amelyik telepítette.",
+      "own_build": "Ezt a példányt nem a NeoPBX készítette, ezért nem kap tőle frissítést.",
+      "ready": "A(z) {version} verzió készen áll.",
+      "title": "Frissítések",
+      "up_to_date": "A NeoPBX naprakész.",
+      "waits_wifi": "Megjelent a(z) {version} verzió. Letöltődik, amint a telefon Wi-Fin van.",
+      "wifi_only": "Letöltés csak Wi-Fin"
     },
     "voicemail": {
       "access_denied": "Nincs jogosultságod ennek a hangpostafióknak a megtekintéséhez vagy módosításához.",

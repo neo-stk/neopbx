@@ -8103,6 +8103,17 @@
       "title": "Durumun",
       "until_short": "{time} saatine kadar"
     },
+    "stay": {
+      "channel": "Bağlantı",
+      "connecting": "Bağlanıyor",
+      "missed": "NeoPBX durdurulmuştu. Aramalar şu zamandan beri çalmadı: {time}.",
+      "offline": "Aramalar şu anda çalmıyor",
+      "open_again": "Yeniden bağlanmak için NeoPBX'i aç.",
+      "ready": "Aramalara hazır",
+      "setting": "Aramalar için bağlı kal",
+      "setting_text": "Bu uygulamanın push hizmeti yok, bu yüzden kapalıyken de çalmak için bağlı kalır. Bu pil harcar.",
+      "systems_away": "{names} ile bağlantı yok"
+    },
     "systems": {
       "add": "Telefon sistemi ekle",
       "detail": "{name}, dahili {number}",
@@ -8132,6 +8143,27 @@
       "queue_waiting": "{state}, {count} bekliyor",
       "search": "Ekipte ara",
       "status_note": "Durum"
+    },
+    "update": {
+      "allow": "Android, NeoPBX'in kendi güncellemelerini yükleyip yükleyemeyeceğini bir kez sorar.",
+      "allow_button": "İzin ver",
+      "blocked": "Bu telefon güncellemeye izin vermiyor. Yöneticine sor.",
+      "busy": "Arama sırasında veya bir faks gönderilirken olmaz. Sonra tekrar dene.",
+      "by_admin": "Bu uygulamayı yöneticin günceller.",
+      "developer": "Android {version} sürümünü kabul etmedi: Google geliştiricisini henüz tanımıyor. Telefonun geliştirici seçenekleri bu tür uygulamalara izin verebilir.",
+      "install": "Güncelle",
+      "install_text": "NeoPBX kısa süreliğine kapanır. Hemen ardından, sen açmadan önce de aramalar yine çalar.",
+      "look": "Güncelleme ara",
+      "looking": "Güncellemeler aranıyor…",
+      "network": "Android güncellemeyi denetleyemedi. Telefonu internete bağla ve tekrar dene.",
+      "no_space": "Bu telefonda güncelleme için yeterli yer yok.",
+      "other_app": "NeoPBX'i yükleyen uygulama onu günceller.",
+      "own_build": "Bu kopyayı NeoPBX yapmadı, bu yüzden ondan güncelleme almaz.",
+      "ready": "{version} sürümü hazır.",
+      "title": "Güncellemeler",
+      "up_to_date": "NeoPBX güncel.",
+      "waits_wifi": "{version} sürümü çıktı. Telefon Wi-Fi'a bağlanınca indirilir.",
+      "wifi_only": "Yalnızca Wi-Fi ile indir"
     },
     "voicemail": {
       "access_denied": "Bu sesli mesaj kutusunu görüntüleme veya değiştirme iznin yok.",

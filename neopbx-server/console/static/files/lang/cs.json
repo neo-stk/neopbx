@@ -8103,6 +8103,17 @@
       "title": "Tvůj stav",
       "until_short": "do {time}"
     },
+    "stay": {
+      "channel": "Připojení",
+      "connecting": "Připojování",
+      "missed": "NeoPBX byl ukončen. Hovory nezvonily od {time}.",
+      "offline": "Hovory teď nezvoní",
+      "open_again": "Otevřete NeoPBX, aby se znovu připojil.",
+      "ready": "Připraveno na hovory",
+      "setting": "Zůstat připojeno kvůli hovorům",
+      "setting_text": "Tato aplikace nemá službu push, a proto zůstává připojená, aby zvonila i zavřená. To stojí baterii.",
+      "systems_away": "Nepřipojeno: {names}"
+    },
     "systems": {
       "add": "Přidat telefonní ústřednu",
       "detail": "{name}, linka {number}",
@@ -8132,6 +8143,27 @@
       "queue_waiting": "{state}, {count} čeká",
       "search": "Hledat v týmu",
       "status_note": "Stav"
+    },
+    "update": {
+      "allow": "Android se jednou zeptá, zda NeoPBX smí instalovat vlastní aktualizace.",
+      "allow_button": "Povolit",
+      "blocked": "Tento telefon aktualizaci nedovoluje. Zeptejte se správce.",
+      "busy": "Ne během hovoru ani při odesílání faxu. Zkuste to potom znovu.",
+      "by_admin": "Tuto aplikaci aktualizuje váš správce.",
+      "developer": "Android nepřijal verzi {version}: Google jejího vývojáře ještě nezná. Takové aplikace lze povolit v možnostech pro vývojáře v telefonu.",
+      "install": "Aktualizovat",
+      "install_text": "NeoPBX se na chvíli zavře. Hovory hned potom zase zvoní, i než ji otevřete.",
+      "look": "Vyhledat aktualizace",
+      "looking": "Hledání aktualizací…",
+      "network": "Android nemohl aktualizaci ověřit. Připojte telefon k internetu a zkuste to znovu.",
+      "no_space": "V telefonu není dost místa pro aktualizaci.",
+      "other_app": "Aplikace, která NeoPBX nainstalovala, ji také aktualizuje.",
+      "own_build": "Tato kopie nepochází od NeoPBX, a proto od něj nedostává aktualizace.",
+      "ready": "Verze {version} je připravena.",
+      "title": "Aktualizace",
+      "up_to_date": "NeoPBX je aktuální.",
+      "waits_wifi": "Vyšla verze {version}. Stáhne se, jakmile bude telefon na Wi-Fi.",
+      "wifi_only": "Stahovat jen přes Wi-Fi"
     },
     "voicemail": {
       "access_denied": "Nemáš oprávnění zobrazit nebo měnit tuto schránku.",

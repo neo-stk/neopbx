@@ -3,4 +3,6 @@
 <resources>
     <string name="restriction_authorities">Certificate authorities (PEM)</string>
     <string name="restriction_authorities_description">Certificates of your own certificate authority, in PEM. The app trusts it for your NeoPBX server, in addition to the authorities Android knows.</string>
+    <string name="restriction_updates">The app updates itself</string>
+    <string name="restriction_updates_description">For the app from GitHub only: it looks for new versions and offers them. Off leaves updates to the device management. An app from a store never does this.</string>
 </resources>

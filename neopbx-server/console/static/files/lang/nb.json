@@ -8103,6 +8103,17 @@
       "title": "Din status",
       "until_short": "til {time}"
     },
+    "stay": {
+      "channel": "Tilkobling",
+      "connecting": "Kobler til",
+      "missed": "NeoPBX var stoppet. Anrop har ikke ringt siden {time}.",
+      "offline": "Anrop ringer ikke nå",
+      "open_again": "Åpne NeoPBX for å koble til igjen.",
+      "ready": "Klar for anrop",
+      "setting": "Hold tilkoblingen for anrop",
+      "setting_text": "Appen har ingen push-tjeneste, så den holder seg tilkoblet for å ringe mens den er lukket. Det koster batteri.",
+      "systems_away": "Ikke koblet til {names}"
+    },
     "systems": {
       "add": "Legg til et telefonsystem",
       "detail": "{name}, internnummer {number}",
@@ -8132,6 +8143,27 @@
       "queue_waiting": "{state}, {count} venter",
       "search": "Søk i teamet",
       "status_note": "Status"
+    },
+    "update": {
+      "allow": "Android spør én gang om NeoPBX kan installere sine egne oppdateringer.",
+      "allow_button": "Tillat",
+      "blocked": "Telefonen tillater ikke oppdateringen. Spør administratoren din.",
+      "busy": "Ikke under et anrop eller mens en faks er på vei. Prøv igjen etterpå.",
+      "by_admin": "Administratoren din oppdaterer denne appen.",
+      "developer": "Android tok ikke imot versjon {version}: Google kjenner ikke utvikleren ennå. Utvikleralternativene på telefonen kan tillate slike apper.",
+      "install": "Oppdater",
+      "install_text": "NeoPBX lukkes et øyeblikk. Anrop ringer igjen rett etterpå, også før du åpner den.",
+      "look": "Se etter oppdateringer",
+      "looking": "Ser etter oppdateringer…",
+      "network": "Android kunne ikke kontrollere oppdateringen. Koble telefonen til internett og prøv igjen.",
+      "no_space": "Det er ikke nok plass på telefonen til oppdateringen.",
+      "other_app": "Appen som installerte NeoPBX, oppdaterer den også.",
+      "own_build": "Denne kopien er ikke laget av NeoPBX og får derfor ingen oppdateringer derfra.",
+      "ready": "Versjon {version} er klar.",
+      "title": "Oppdateringer",
+      "up_to_date": "NeoPBX er oppdatert.",
+      "waits_wifi": "Versjon {version} er ute. Den lastes ned når telefonen er på Wi-Fi.",
+      "wifi_only": "Last ned bare over Wi-Fi"
     },
     "voicemail": {
       "access_denied": "Du har ikke tilgang til å se eller endre denne talepostkassen.",

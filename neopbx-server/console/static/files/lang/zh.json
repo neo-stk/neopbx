@@ -8103,6 +8103,17 @@
       "title": "你的状态",
       "until_short": "至 {time}"
     },
+    "stay": {
+      "channel": "连接",
+      "connecting": "正在连接",
+      "missed": "NeoPBX 曾被停止。自 {time} 起来电没有响铃。",
+      "offline": "目前来电不会响铃",
+      "open_again": "打开 NeoPBX 以重新连接。",
+      "ready": "可以接听来电",
+      "setting": "为来电保持连接",
+      "setting_text": "此应用没有推送服务，因此会保持连接，关闭时也能响铃。这会消耗电量。",
+      "systems_away": "未连接到 {names}"
+    },
     "systems": {
       "add": "添加电话系统",
       "detail": "{name}，分机 {number}",
@@ -8132,6 +8143,27 @@
       "queue_waiting": "{state}，{count} 人等待",
       "search": "搜索团队",
       "status_note": "状态"
+    },
+    "update": {
+      "allow": "Android 会询问一次是否允许 NeoPBX 安装自己的更新。",
+      "allow_button": "允许",
+      "blocked": "此手机不允许更新。请询问你的管理员。",
+      "busy": "通话中或传真发送中无法更新。请稍后再试。",
+      "by_admin": "由你的管理员更新此应用。",
+      "developer": "Android 未接受版本 {version}：Google 尚未认识其开发者。可在手机的开发者选项中允许这类应用。",
+      "install": "更新",
+      "install_text": "NeoPBX 会短暂关闭。之后来电会立即再次响铃，即使你还没打开它。",
+      "look": "查找更新",
+      "looking": "正在查找更新…",
+      "network": "Android 无法检查更新。请将手机连上网络后重试。",
+      "no_space": "此手机空间不足，无法更新。",
+      "other_app": "安装 NeoPBX 的应用也会更新它。",
+      "own_build": "此副本不是由 NeoPBX 制作，因此不会收到更新。",
+      "ready": "版本 {version} 已就绪。",
+      "title": "更新",
+      "up_to_date": "NeoPBX 已是最新版本。",
+      "waits_wifi": "版本 {version} 已发布。手机连上 Wi-Fi 后便会下载。",
+      "wifi_only": "仅通过 Wi-Fi 下载"
     },
     "voicemail": {
       "access_denied": "你没有权限查看或更改此语音信箱。",

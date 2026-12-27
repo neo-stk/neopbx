@@ -8103,6 +8103,17 @@
       "title": "Tu estado",
       "until_short": "hasta {time}"
     },
+    "stay": {
+      "channel": "Conexión",
+      "connecting": "Conectando",
+      "missed": "NeoPBX estaba detenido. Las llamadas no han sonado desde {time}.",
+      "offline": "Las llamadas no suenan ahora",
+      "open_again": "Abre NeoPBX para volver a conectar.",
+      "ready": "Listo para llamadas",
+      "setting": "Seguir conectado para las llamadas",
+      "setting_text": "Esta aplicación no tiene servicio push, así que sigue conectada para sonar aunque esté cerrada. Eso gasta batería.",
+      "systems_away": "Sin conexión con {names}"
+    },
     "systems": {
       "add": "Añadir una centralita",
       "detail": "{name}, extensión {number}",
@@ -8132,6 +8143,27 @@
       "queue_waiting": "{state}, {count} en espera",
       "search": "Buscar en el equipo",
       "status_note": "Estado"
+    },
+    "update": {
+      "allow": "Android pregunta una vez si NeoPBX puede instalar sus propias actualizaciones.",
+      "allow_button": "Permitir",
+      "blocked": "Este teléfono no permite la actualización. Pregunta a tu administrador.",
+      "busy": "No durante una llamada ni mientras se envía un fax. Inténtalo después.",
+      "by_admin": "Tu administrador actualiza esta aplicación.",
+      "developer": "Android no aceptó la versión {version}: Google aún no conoce a su desarrollador. Las opciones de desarrollador del teléfono pueden permitir estas aplicaciones.",
+      "install": "Actualizar",
+      "install_text": "NeoPBX se cierra un momento. Las llamadas vuelven a sonar enseguida, también antes de que la abras.",
+      "look": "Buscar actualizaciones",
+      "looking": "Buscando actualizaciones…",
+      "network": "Android no pudo comprobar la actualización. Conecta el teléfono a internet e inténtalo de nuevo.",
+      "no_space": "No hay espacio suficiente en este teléfono para la actualización.",
+      "other_app": "La aplicación que instaló NeoPBX también la actualiza.",
+      "own_build": "Esta copia no la hizo NeoPBX, así que no recibe sus actualizaciones.",
+      "ready": "La versión {version} está lista.",
+      "title": "Actualizaciones",
+      "up_to_date": "NeoPBX está al día.",
+      "waits_wifi": "Ya está la versión {version}. Se descarga cuando el teléfono esté en una red Wi-Fi.",
+      "wifi_only": "Descargar solo por Wi-Fi"
     },
     "voicemail": {
       "access_denied": "No tienes permiso para ver o cambiar este buzón.",

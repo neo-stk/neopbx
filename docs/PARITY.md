@@ -370,7 +370,7 @@ it names exist and pass.
 | CLI-22 | Desktop app setup through single sign-on | planned | 12 | `web:lets a sign-in through an identity provider leave the server for a while` | Desktop app: the person signs in in the window, also through an identity provider; the server's address is typed once. |
 | CLI-23 | Set up the phone apps from the desktop app | done | 12 | `e2e:sets up the phone app by QR code, supports hide and replace, and clears on redeem` | The desktop app uses the web caller setup section (#530, #397). |
 | CLI-24 | iOS app | planned | 12 |  |  |
-| CLI-25 | Android app | planned | 12 |  |  |
+| CLI-25 | Android app | planned | 12 | `flutter:downloads the update and installs it with the tap, never by itself`<br>`flutter:it runs while someone is signed in, and says which phone system is away` | Each release has an APK that updates itself and stays connected without push (docs/mobile.md). It is in no store and has no push yet. |
 | CLI-26 | QR and file provisioning | done | 2 | `go:TestAppEnrolmentAndSIPDevice` | One-time app enrolment by QR code, link and file (#397). |
 | CLI-27 | Push notifications | planned | 12 | `go:TestMobilePushThroughConsoleRelayAndProviders`<br>`go:TestMobilePushNotifierDiscardsOnlyGoneTokensAndReportsErrors`<br>`e2e:mobile push saves through the section Save bar and delivery is visible at the phone engine` | The server and relay deliver calls, chat and voicemail through local push service fakes. Phone app integration is in the mobile-push workstream. |
 | CLI-28 | Tunnel in apps | planned | 14 |  |  |
