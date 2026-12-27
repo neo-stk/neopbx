@@ -3788,6 +3788,102 @@ void main() {
     });
   });
 
+  group('The microphone after a call (#3286)', () {
+    ({_TestHarness h, String first}) connecting(FakeAsync async) {
+      final h = _TestHarness(
+        clock: () => async.getClock(DateTime.utc(2026, 12, 27, 18, 0)).now(),
+      );
+      unawaited(h.engine.start());
+      async.flushMicrotasks();
+      final first = h.server.sendIncomingInvite(callId: 'in-first');
+      async.flushMicrotasks();
+      unawaited(h.engine.answer(first));
+      async.flushMicrotasks();
+      expect(h.engine.state.callById(first)!.state, CallState.connecting);
+      expect(h.media.createdPeers.single.attachedTrack!.enabled, isTrue);
+      return (h: h, first: first);
+    }
+
+    for (final far in <bool>[true, false]) {
+      test('a call ${far ? 'the other side' : 'this side'} ends while it connects releases it', () {
+        fakeAsync((async) {
+          final (:h, :first) = connecting(async);
+          if (far) {
+            unawaited(h.server.sendRemoteBye(first));
+          } else {
+            unawaited(h.engine.hangup(first));
+          }
+          async.elapse(const Duration(seconds: 1));
+          expect(h.media.createdPeers.single.closed, isTrue);
+          expect(h.media.createdPeers.single.closedWithSound, isFalse);
+          expect(h.media.openedTracks.single.disposed, isTrue);
+
+          // The next call has its own
+          final next = h.server.sendIncomingInvite(callId: 'in-next');
+          async.flushMicrotasks();
+          unawaited(h.engine.answer(next));
+          async.flushMicrotasks();
+          expect(h.media.createdPeers.last.attachedTrack!.enabled, isTrue);
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
+    test('a call that goes on keeps it when another one ends', () {
+      fakeAsync((async) {
+        final (:h, :first) = connecting(async);
+        h.server.sendAckForIncoming(first);
+        async.flushMicrotasks();
+        final mic = h.media.openedTracks.single;
+        final second = h.server.sendIncomingInvite(callId: 'in-second');
+        async.flushMicrotasks();
+        unawaited(h.engine.answer(second));
+        async.elapse(const Duration(seconds: 1));
+        expect(h.engine.state.callById(first)!.state, CallState.heldByMe);
+
+        // The one that connects ends; the held one comes back with sound
+        unawaited(h.server.sendRemoteBye(second));
+        async.elapse(const Duration(seconds: 1));
+        expect(mic.enabled, isTrue);
+        expect(mic.disposed, isFalse);
+        unawaited(h.engine.resume(first));
+        async.elapse(const Duration(seconds: 1));
+        expect(h.media.createdPeers.first.attachedTrack, same(mic));
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a call being answered keeps it when the one before ends just then', () {
+      fakeAsync((async) {
+        final (:h, :first) = connecting(async);
+        h.server.sendAckForIncoming(first);
+        async.flushMicrotasks();
+        final second = h.server.sendIncomingInvite(callId: 'in-second');
+        async.flushMicrotasks();
+        final gate = h.media.nextPeerAnswerGate = Completer<void>();
+        unawaited(h.engine.answer(second));
+        async.flushMicrotasks();
+        expect(h.engine.state.callById(second)!.state, CallState.ringingIn);
+
+        unawaited(h.server.sendRemoteBye(first));
+        async.elapse(const Duration(seconds: 1));
+        gate.complete();
+        async.flushMicrotasks();
+        expect(h.engine.state.callById(second)!.state, CallState.connecting);
+        final mic = h.media.createdPeers.last.attachedTrack! as FakeLocalAudioTrack;
+        expect(mic.disposed, isFalse);
+        expect(mic.enabled, isTrue);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+  });
+
   group('a microphone lost during a call (#1259)', () {
     RtcStatEntry capture(LocalAudioTrack track, double seconds) => RtcStatEntry(
           id: 'source-${track.id}',
