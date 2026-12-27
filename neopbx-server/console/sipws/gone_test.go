@@ -3,6 +3,7 @@ package sipws
 import (
 	"context"
 	"maps"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -19,6 +20,8 @@ type hangUps struct {
 	got       []string
 	invites   []string
 	emergency map[string]engine.EmergencyDevice
+	// back are the devices whose socket was attached
+	back []string
 }
 
 func (h *hangUps) HangUpDevice(_ context.Context, id string, invites []string) (int, error) {
@@ -37,6 +40,12 @@ func (h *hangUps) EmergencyDevices(context.Context) (map[string]engine.Emergency
 
 func (h *hangUps) KeptLogin(context.Context, string) (pbx.KeptLogin, bool) {
 	return pbx.KeptLogin{}, false
+}
+
+func (h *hangUps) DeviceBack(deviceID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.back = append(h.back, deviceID)
 }
 
 // setEmergency says which devices stay for an emergency call.
@@ -212,5 +221,22 @@ func TestADeviceThatComesBackKeepsTheCallItIsSettingUp(t *testing.T) {
 		if n := calls.count(); n != 0 || len(calls.invites) != 0 {
 			t.Errorf("close %d: hung up %d times, the engine heard of %v", code, n, calls.invites)
 		}
+	}
+}
+
+// Each socket that reached Asterisk says that its device is back, so Asterisk
+// checks an app it gave up while the server was away (#3247).
+func TestASocketThatIsAttachedSaysItsDeviceIsBack(t *testing.T) {
+	r := newRig(t)
+	calls := &hangUps{}
+	r.proxy.EndCallsThrough(calls)
+	for n := 1; n <= 2; n++ {
+		c, _ := r.dial("account-1", "web1")
+		waitFor(t, func() bool {
+			calls.mu.Lock()
+			defer calls.mu.Unlock()
+			return slices.Equal(calls.back, slices.Repeat([]string{"web1"}, n))
+		})
+		_ = c.CloseNow()
 	}
 }

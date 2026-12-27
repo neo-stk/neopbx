@@ -1,6 +1,7 @@
 package pbx
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -37,6 +38,13 @@ const (
 	listAgainMax = 5 * time.Minute
 	// listTold is how often the log says that the list still fails.
 	listTold = time.Hour
+	// backFor is how long the server looks after an app that is back: a
+	// check of Asterisk's that began before may still run out (qualify_timeout,
+	// 3 seconds). One Asterisk calls unreachable is checked backAsks times,
+	// backAgain apart: its app may need a moment.
+	backFor   = 4 * time.Second
+	backAgain = time.Second
+	backAsks  = 3
 )
 
 var errNoContactList = errors.New("asterisk printed no list of contacts")
@@ -216,6 +224,96 @@ func (s *Service) CheckDevices(ctx context.Context, devices []string) {
 			return
 		}
 	}
+}
+
+// backDevice is an app that attached its socket again.
+type backDevice struct {
+	until, next time.Time
+	asked       int
+}
+
+// DeviceBack says that the device's app has its socket again (package sipws).
+// When Asterisk's check, once a minute, fell into the time the app was away,
+// say while the server restarted and the SIP keeper held its connection,
+// Asterisk calls the app unreachable and refuses to dial it until the next
+// check, also after a REGISTER, which only refreshes the contact it has (#3247).
+// So Asterisk is asked to check such an app now. Many apps come back at once
+// after a restart: they are checked at the pace of checkContacts.
+func (s *Service) DeviceBack(deviceID string) {
+	if s == nil || s.o.Control == nil {
+		return
+	}
+	now := s.clock.Now()
+	s.mu.Lock()
+	if s.st.back == nil {
+		s.st.back = map[string]*backDevice{}
+	}
+	s.st.back[engine.EndpointPrefix+deviceID] = &backDevice{until: now.Add(backFor), next: now}
+	s.mu.Unlock()
+	select {
+	case s.backDue <- struct{}{}:
+	default:
+	}
+}
+
+// watchBack checks the devices of DeviceBack until ctx ends.
+func (s *Service) watchBack(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.backDue:
+		}
+		for {
+			due, more := s.backNow()
+			for _, r := range due {
+				cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+				_, err := s.o.Control.Command(cctx, "pjsip qualify "+r)
+				cancel()
+				if err != nil && ctx.Err() == nil {
+					logging.Logf("pbx", "WARN: Asterisk did not check %s, whose app is back: %v", r, err)
+				}
+			}
+			if !more {
+				break
+			}
+			if !s.wait(ctx, checkEvery) {
+				return
+			}
+		}
+	}
+}
+
+// backNow are up to checkBurst devices Asterisk is to check now, those that wait
+// longest first, and whether any is still looked after.
+func (s *Service) backNow() (due []string, more bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.clock.Now()
+	if !s.st.connected || !s.st.contacts.Listed() {
+		// Who is unreachable is not known yet: the time counts from then.
+		for _, d := range s.st.back {
+			d.until = now.Add(backFor)
+		}
+		return nil, len(s.st.back) > 0
+	}
+	for r, d := range s.st.back {
+		ask := d.asked < backAsks && s.st.contacts.Unreachable(r)
+		switch {
+		case ask && !now.Before(d.next):
+			due = append(due, r)
+		case !ask && !now.Before(d.until):
+			delete(s.st.back, r)
+		}
+	}
+	slices.SortFunc(due, func(a, b string) int {
+		return cmp.Or(s.st.back[a].next.Compare(s.st.back[b].next), strings.Compare(a, b))
+	})
+	due = due[:min(len(due), checkBurst)]
+	for _, r := range due {
+		s.st.back[r].asked, s.st.back[r].next = s.st.back[r].asked+1, now.Add(backAgain)
+	}
+	return due, len(s.st.back) > 0
 }
 
 // uncheckedDevices are the endpoints of the devices with an unchecked contact.

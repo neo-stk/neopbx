@@ -804,6 +804,8 @@ func toneWAV(hz float64, d time.Duration) []byte {
 // has no server around the engine, so no login is kept for an app.
 type engineCalls struct{ *engine.Engine }
 
+func (engineCalls) DeviceBack(string) {}
+
 func (engineCalls) KeptLogin(context.Context, string) (link.KeptLogin, bool) {
 	return link.KeptLogin{}, false
 }

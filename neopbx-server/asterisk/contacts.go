@@ -110,6 +110,17 @@ func (c *Contacts) Unreached(resource string) bool {
 	return false
 }
 
+// Unreachable reports whether an endpoint has a contact that did not answer
+// Asterisk, which refuses to dial it from then on.
+func (c *Contacts) Unreachable(resource string) bool {
+	for _, st := range c.byResource[resource] {
+		if st == ContactUnreachable {
+			return true
+		}
+	}
+	return false
+}
+
 // AllUnchecked are the endpoints Unchecked is true for.
 func (c *Contacts) AllUnchecked() []string {
 	var out []string
