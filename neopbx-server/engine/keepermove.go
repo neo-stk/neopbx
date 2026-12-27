@@ -252,6 +252,7 @@ func (c *Call) originateDeferred(d deferredDial) {
 	if d.kept {
 		went = func() {}
 		d.l.unmade = false
+		c.dirty = true // the snapshot says that the leg waits
 	}
 	if c.ended || d.l.Gone {
 		went()

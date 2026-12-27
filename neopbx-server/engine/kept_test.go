@@ -268,6 +268,113 @@ func TestACallThatWaitsForAnAppGoesOnAfterAnotherRestart(t *testing.T) {
 	}
 }
 
+// restartWaiting restarts the engine while a call waits for b1's app, with b2 on
+// the line or not. route is the engine's, nil for its own, and change comes before
+// the new start.
+func restartWaiting(t *testing.T, b2 bool, route Route, change func(*harness)) *twoUsers {
+	t.Helper()
+	list := func(h *harness) {
+		h.ast.Tell(asterisk.ContactsListed{Contacts: []asterisk.ListedContact{
+			{Resource: "dev-b1", Key: asterisk.ContactKey("sip:dev-b1@203.0.113.10:5060"), Status: asterisk.ContactUnreachable}}})
+	}
+	h := newHarness(t, func(c *Config) { c.ListsContacts, c.Route = true, route })
+	s := &twoUsers{harness: h, alice: h.user("alice", "201", "Alice"), bob: h.user("bob", "202", "Bob")}
+	s.a1, s.b1, s.b2 = h.device(s.alice, "a1", fake.Behaviour{}), h.device(s.bob, "b1", fake.Behaviour{}), h.device(s.bob, "b2", fake.Behaviour{})
+	s.b2.SetOnline(b2)
+	list(h)
+	s.unreachable(s.b1, "b1")
+	s.keep(t, map[string]time.Duration{"b1": 28 * time.Second})
+	s.a1.Dial("202")
+	s.advance(2 * time.Second)
+	s.stopEngine()
+	change(h)
+	s.startEngine()
+	s.ast.Disconnect()
+	s.keep(t, map[string]time.Duration{"b1": 20 * time.Second})
+	s.ast.Reconnect()
+	list(h)
+	s.settle()
+	s.advance(5 * time.Second)
+	return s
+}
+
+// Beside a desk phone that rings on, the app that waited rings once it is back,
+// for what is left of the ring time.
+func TestAnAppBesideARingingPhoneRingsAfterAnotherRestart(t *testing.T) {
+	s := restartWaiting(t, true, nil, func(*harness) {})
+	if !s.b2.Ringing() {
+		t.Fatal("the desk phone stopped ringing")
+	}
+	s.eng.DeviceBack("b1")
+	s.eng.DeviceChecked("b1")
+	s.b1.SetOnline(true)
+	s.settle()
+	if !s.b1.Ringing() {
+		t.Fatalf("the app does not ring once it is back: %v", s.ast.Actions())
+	}
+	s.advance(23*time.Second - time.Millisecond)
+	if !s.b1.Ringing() || !s.b2.Ringing() {
+		t.Error("the ring time ended early")
+	}
+	s.advance(time.Millisecond)
+	if rec := s.call("c1"); rec.Outcome != OutcomeNoAnswer || s.b1.Ringing() || s.b2.Ringing() {
+		t.Errorf("after the ring time: outcome %q", rec.Outcome)
+	}
+	s.advance(20 * time.Second)
+	s.assertClean()
+}
+
+// Somebody who declined while the server was down is not rung again: only a call
+// that waited for an app goes on without a leg.
+func TestADeclineWhileTheServerIsDownRingsNobodyAgain(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+	s.b2.SetOnline(false)
+	s.settle()
+	s.a1.Dial("202")
+	s.settle()
+	s.stopEngine()
+	s.b1.HangUp()
+	s.startEngine()
+	s.ast.Disconnect()
+	s.ast.Reconnect()
+	s.settle()
+	s.advance(5 * time.Second)
+	if s.b1.Ringing() {
+		t.Error("the phone rings again after the decline")
+	}
+	s.a1.HangUp()
+	s.advance(time.Minute)
+}
+
+// When whose devices rang is gone after the restart, nobody is there: the call is
+// not sent to its first destination once more.
+func TestAWaitingCallWhoseExtensionIsGoneEndsAsUnavailable(t *testing.T) {
+	menu := &enteredApp{}
+	s := restartWaiting(t, true, func(_ *Call, dest Destination) Application {
+		return statusRinger{NewRingExtension(dest.Extension, 30*time.Second)}
+	}, func(h *harness) {
+		h.cfg.Route = func(*Call, Destination) Application { return menu }
+	})
+	if rec := s.call("c1"); rec.Outcome != OutcomeUnavailable || menu.entered || s.b2.Ringing() {
+		t.Errorf("outcome %q, the first destination was entered: %v, the desk phone rings: %v", rec.Outcome, menu.entered, s.b2.Ringing())
+	}
+	s.advance(20 * time.Second)
+	s.assertClean()
+}
+
+// statusRinger stands in for another package's ringer (package forwarding), whose
+// destination a new start resolves again.
+type statusRinger struct{ *RingExtension }
+
+// enteredApp is an application that rings nobody.
+type enteredApp struct{ entered bool }
+
+func (a *enteredApp) Name() string                      { return "menu" }
+func (a *enteredApp) Enter(*Call)                       { a.entered = true }
+func (a *enteredApp) Event(*Call, *Leg, asterisk.Event) {}
+func (a *enteredApp) Timer(*Call, string)               {}
+func (a *enteredApp) Leave(*Call)                       {}
+
 // The link to Asterisk breaks while a call waits: the leg has no channel to ask
 // about, and the call waits on.
 func TestACallWaitsForAnAppOverALostConnection(t *testing.T) {
