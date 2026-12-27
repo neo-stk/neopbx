@@ -27,6 +27,8 @@ Read the [upgrade notes](docs/upgrade-notes.md) before you update: some people s
   of the session ends at once (#2598).
 
 ### Fixed
+- A call to an app or the web caller right after a restart of the server rings as soon as the app is connected again. Until
+  now it could go to voicemail or another number at once, and the app could stay out of reach for up to a minute (#3247).
 - Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
   new extension without a word (#2637).
 - The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.

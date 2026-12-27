@@ -51,6 +51,9 @@ type Options struct {
 	// reloads modules while the ARI connection is down. Nil leaves both
 	// to ARI: a restart is then refused.
 	Control Controller
+	// Kept asks the SIP keeper which devices it holds without their app, and
+	// for how much longer (package sipkeep). Nil when there is no keeper.
+	Kept func(ctx context.Context) map[string]time.Duration
 	// Journal gets the engine's call records. Nil keeps the newest 1000
 	// in memory.
 	Journal engine.Journal
@@ -305,6 +308,8 @@ type Service struct {
 	linkUp   chan struct{}
 	// contactsDue gets the number of each new connection (watchContacts).
 	contactsDue chan int
+	// backDue says that back has a device (watchBack).
+	backDue chan struct{}
 	// files guards the configuration folder: an apply and the status's
 	// comparison take turns.
 	files chan struct{}
@@ -491,6 +496,12 @@ type state struct {
 	contacts      asterisk.Contacts
 	connection    int
 	devicesKnown  bool
+	// back are the devices whose app attached its socket again, by endpoint
+	// (DeviceBack).
+	back map[string]*backDevice
+	// kept are the devices the SIP keeper holds without their app since the
+	// server's restart, by endpoint, and until when (keepDevices).
+	kept map[string]time.Time
 	// before is who was registered as the connection went, away whom Asterisk's
 	// restart at awaySince cost and who is not back (away.go).
 	before    before
@@ -553,6 +564,7 @@ func New(o Options) (*Service, error) {
 		requests:    make(chan applyRequest),
 		linkUp:      make(chan struct{}, 1),
 		contactsDue: make(chan int, 1),
+		backDue:     make(chan struct{}, 1),
 		lineOut:     make(chan struct{}, 1),
 		files:       make(chan struct{}, 1),
 	}
@@ -645,9 +657,15 @@ func (s *Service) Start(ctx context.Context) {
 	s.recallBefore()
 	run(func() { s.rememberEmergencies(ctx) })
 	run(func() { s.loop(ctx) })
-	run(func() { _ = s.o.Link.Run(ctx) })
+	run(func() {
+		// Before the connection, so the first call knows them
+		s.keepDevices(ctx)
+		run(func() { s.watchKept(ctx) })
+		_ = s.o.Link.Run(ctx)
+	})
 	run(func() { s.tap.run(ctx) })
 	run(func() { s.watchContacts(ctx) })
+	run(func() { s.watchBack(ctx) })
 	run(func() { s.watchRegistrations(ctx) })
 	run(func() { s.watchNames(ctx) })
 	run(func() { s.watchAddresses(ctx) })
