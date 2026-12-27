@@ -100,3 +100,17 @@ func TestASoundGoesIntoTheChannel(t *testing.T) {
 	l.Played(ctx)
 	waitFor(t, "the bot to be silent again", 5*time.Second, func() bool { return !f.BotSpeaking(discordfake.GuildID) })
 }
+
+// When Asterisk stops sending in the middle of speech, as it does when the
+// only caller is muted, Discord does not show the bot as speaking for good.
+func TestTheBotIsSilentWhenTheAudioStops(t *testing.T) {
+	f := startFake(t, discordfake.Options{})
+	m := startManager(t, f, discordfake.Token)
+	f.AddSpeaker(discordfake.GuildID, discordfake.ChannelSupport, "1600000000000000001", 700)
+	l := open(t, m, discordfake.ChannelSupport)
+	waitFor(t, "the encryption", 10*time.Second, l.Ready)
+	p := newPhone(t, l, 1100)
+	waitFor(t, "the bot to speak", 10*time.Second, func() bool { return f.BotSpeaking(discordfake.GuildID) })
+	p.still.Store(true)
+	waitFor(t, "the bot to be silent", 5*time.Second, func() bool { return !f.BotSpeaking(discordfake.GuildID) })
+}

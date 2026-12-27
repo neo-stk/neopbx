@@ -300,12 +300,32 @@ func (b *Bot) MissingToWrite(ctx context.Context, guild, channel string) ([]stri
 	if err != nil {
 		return nil, err
 	}
+	b.mu.Lock()
+	b.setMine(guild, member.Roles)
+	b.mu.Unlock()
 	perms := Permissions(g, member, me, ch)
 	out := missingPermissions(perms&^PermChangeNickname&(PermViewChannel|PermConnect) | PermSpeak | PermChangeNickname)
 	if perms&PermSendMessages == 0 {
 		out = append(out, "send_messages")
 	}
 	return out, nil
+}
+
+// CannotWrite reports whether the bot is known not to be able to write into a
+// voice channel's chat, from what Discord told it, without asking.
+func (b *Bot) CannotWrite(guild, channel string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	gs := b.guilds[guild]
+	if gs == nil || !gs.knowsMe {
+		return false
+	}
+	ch, ok := gs.channels[channel]
+	if !ok {
+		return false
+	}
+	const need = PermViewChannel | PermConnect | PermSendMessages
+	return ch.Hidden() || Permissions(gs.guild, Member{Roles: gs.mine}, b.user.ID, ch)&need != need
 }
 
 // Write writes a message into a voice channel's chat with one of the phone

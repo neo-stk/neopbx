@@ -875,6 +875,7 @@ func (f *Fake) serveGateway(w http.ResponseWriter, r *http.Request) {
 					vs = append(vs, map[string]any{"user_id": u, "channel_id": ch})
 				}
 				c["voice_states"] = vs
+				c["members"] = []map[string]any{{"user": map[string]any{"id": BotUserID, "bot": true}, "roles": []string{botRoleID}}}
 				creates = append(creates, c)
 			}
 			f.mu.Unlock()

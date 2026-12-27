@@ -135,6 +135,9 @@ type phone struct {
 	hz    float64
 	amp   float64 // the tone's peak, 8000 when 0
 	muted bool
+	// still sends nothing at all, as Asterisk does while its only caller is
+	// muted.
+	still atomic.Bool
 	stop  chan struct{}
 	once  sync.Once
 	// sent counts the 20 ms frames the phone sent; uplink reads the
@@ -195,6 +198,9 @@ func (p *phone) send() {
 		case <-p.stop:
 			return
 		case <-tk.C:
+		}
+		if p.still.Load() {
+			continue
 		}
 		p.mu.Lock()
 		muted, amp, hz := p.muted, p.amp, p.hz
@@ -760,5 +766,35 @@ func TestTheLeaveAfterAFailedJoinIsNotARemoval(t *testing.T) {
 			t.Fatalf("the leave after the failed join ended the link as %q", l.Reason())
 		}
 	case <-time.After(time.Second):
+	}
+}
+
+// A bot that is in a channel for a sound only leaves it for a call in another
+// channel of the server; one that callers need there does not.
+func TestABotThereForASoundGivesWay(t *testing.T) {
+	f := startFake(t, discordfake.Options{})
+	m := startManager(t, f, discordfake.Token)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	first, err := m.Open(ctx, discord.LinkRequest{BotID: 1, GuildID: discordfake.GuildID, ChannelID: discordfake.ChannelSupport, Nick: "Phone connected", GivesWay: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lounge := discord.LinkRequest{BotID: 1, GuildID: discordfake.GuildID, ChannelID: discordfake.ChannelLounge, Nick: "Phone connected"}
+	first.GiveWay(false)
+	if _, err := m.Open(ctx, lounge); !errors.Is(err, discord.ErrChannelBusy) {
+		t.Fatalf("a bot callers need left its channel: %v", err)
+	}
+	first.GiveWay(true)
+	second, err := m.Open(ctx, lounge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	if got := first.Reason(); got != discord.ReasonGaveWay {
+		t.Fatalf("the first link ended as %q", got)
+	}
+	if got := f.BotChannel(discordfake.GuildID); got != discordfake.ChannelLounge {
+		t.Fatalf("the bot is in %q", got)
 	}
 }

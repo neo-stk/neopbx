@@ -136,14 +136,13 @@ func (s *sounds) waits() (some, taken bool) {
 	return len(s.pcm) > 0, time.Since(s.last) < 3*FrameMillis*time.Millisecond
 }
 
-// soundClock sends the sounds while no audio comes from Asterisk: before
-// the first caller is in the room and after the last one left. After a
-// sound it goes on until the speech gate is closed, so Discord shows the bot
-// as silent again.
+// soundClock takes over while no audio comes from Asterisk: before the first
+// caller is in the room, after the last one left, and while every caller is
+// muted. It sends the sounds, and silence until the speech gate is closed, so
+// Discord does not go on showing the bot as speaking.
 func (l *Link) soundClock() {
 	t := time.NewTicker(FrameMillis * time.Millisecond)
 	defer t.Stop()
-	alone := false
 	for {
 		select {
 		case <-l.ctx.Done():
@@ -152,11 +151,13 @@ func (l *Link) soundClock() {
 		}
 		some, taken := l.sound.waits()
 		if vc := l.vc.Load(); taken || vc == nil || !vc.ready() {
-			alone = false
 			continue
 		}
-		if some || alone {
-			alone = l.up(make([]int16, FrameLen))
+		l.upMu.Lock()
+		open := l.gate.open
+		l.upMu.Unlock()
+		if some || open {
+			l.up(make([]int16, FrameLen))
 		}
 	}
 }

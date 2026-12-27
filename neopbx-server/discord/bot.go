@@ -86,6 +86,17 @@ type guildState struct {
 	channels map[string]Channel
 	// voice maps a user id to the voice channel the user is in.
 	voice map[string]string
+	// mine are the bot's own roles, known once Discord told them: with the
+	// server, with a change of them, or in answer to a question.
+	mine    []string
+	knowsMe bool
+}
+
+// setMine notes the bot's own roles in a server. The caller holds b.mu.
+func (b *Bot) setMine(guild string, roles []string) {
+	if gs := b.guilds[guild]; gs != nil {
+		gs.mine, gs.knowsMe = roles, true
+	}
 }
 
 // joining is a voice join under way: the two halves Discord sends.
@@ -277,6 +288,9 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 		}
 		for _, m := range g.Members {
 			b.sawUser(m)
+			if m.User.ID == b.user.ID {
+				b.setMine(g.ID, m.Roles)
+			}
 		}
 		delete(b.pending, g.ID)
 		b.checkReady()
@@ -285,6 +299,20 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 		if l != nil {
 			l.peopleChanged()
 		}
+	case "GUILD_MEMBER_UPDATE":
+		// Without the intent for members it comes for the bot itself only
+		var m struct {
+			member
+			GuildID string `json:"guild_id"`
+		}
+		if json.Unmarshal(d, &m) != nil {
+			return
+		}
+		b.mu.Lock()
+		if m.User.ID == b.user.ID {
+			b.setMine(m.GuildID, m.Roles)
+		}
+		b.mu.Unlock()
 	case "INTERACTION_CREATE":
 		b.interaction(d)
 	case "GUILD_ROLE_CREATE", "GUILD_ROLE_UPDATE", "GUILD_ROLE_DELETE":
@@ -505,6 +533,7 @@ type member struct {
 		ID  string `json:"id"`
 		Bot bool   `json:"bot"`
 	} `json:"user"`
+	Roles []string `json:"roles"`
 }
 
 // sawUser keeps which users are bots. The caller holds b.mu.
@@ -594,6 +623,9 @@ func (b *Bot) check(ctx context.Context, guild, channel string) error {
 		}
 		return err
 	}
+	b.mu.Lock()
+	b.setMine(guild, member.Roles)
+	b.mu.Unlock()
 	if missing := missingPermissions(Permissions(g, member, me, ch)); len(missing) > 0 {
 		return &PermissionError{Missing: missing}
 	}
