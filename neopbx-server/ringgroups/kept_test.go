@@ -27,6 +27,7 @@ func TestAGroupWaitsForAMembersAppAfterTheRestart(t *testing.T) {
 		t.Fatal("the group left out the member whose app is not back")
 	}
 	h.eng.DeviceBack("2a")
+	h.eng.DeviceChecked("2a")
 	m2.SetOnline(true)
 	h.settle()
 	if !m2.Ringing() {

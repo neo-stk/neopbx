@@ -234,6 +234,54 @@ func TestAnAppACheckRunsOutForIsCheckedAgain(t *testing.T) {
 	}
 }
 
+// The call engine learns of an app that is back, and its five seconds begin with
+// the app's first check: with hundreds of apps that is seconds later.
+func TestAnAppsTimeBeginsWithItsFirstCheck(t *testing.T) {
+	const apps = 600
+	h := newHarness(t)
+	list := "  Contact:  <Aor/ContactUri...> <Hash....> <Status> <RTT(ms)..>\n"
+	for i := range apps {
+		list += fmt.Sprintf("  Contact:  dev-%03d/sip:dev-%03d@127.77.0.1:%d 0123456%03d Unavail         nan\n", i, i, 4000+i, i)
+	}
+	h.control.reply = func(command string) string {
+		if command == "pjsip show contacts" {
+			return list
+		}
+		return ""
+	}
+	h.start()
+	h.connect(time.Now())
+	h.eventually("the contacts", func() bool { return h.svc.DevicesKnown() })
+	for i := range apps {
+		h.svc.DeviceBack(fmt.Sprintf("%03d", i))
+	}
+	waits := func(id string) bool {
+		may, err := h.svc.DeviceMoving(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return !may
+	}
+	if !waits("000") || !waits("599") {
+		t.Fatal("the engine does not know that the apps are back")
+	}
+	began := h.clk.Now()
+	h.eventually("the last app's first check", func() bool {
+		if slices.Contains(h.checked(), "dev-599") {
+			return true
+		}
+		h.clk.Advance(checkEvery)
+		return false
+	})
+	late := h.clk.Now().Sub(began)
+	h.clk.Advance(engine.MoveWait - time.Second)
+	if late < engine.MoveWait || !waits("599") {
+		t.Errorf("checked after %v, and not waited for 4 s later", late)
+	}
+	h.clk.Advance(2 * time.Second)
+	h.eventually("the end of the wait", func() bool { return !waits("599") })
+}
+
 // Without Asterisk's control socket the server says so once, not for each app.
 func TestAppsThatAreBackWithoutTheControlSocketAreToldOnce(t *testing.T) {
 	h := newHarness(t)
@@ -258,6 +306,11 @@ func TestAppsThatAreBackWithoutTheControlSocketAreToldOnce(t *testing.T) {
 	log.SetOutput(&logged)
 	for i := range 40 {
 		h.svc.DeviceBack(strconv.Itoa(i))
+	}
+	// The first that fails ends the burst: the others keep their three checks
+	h.eventually("the first try", func() bool { return h.asked() > 0 })
+	if n := h.asked(); n != 1 {
+		t.Errorf("%d checks are counted, one was tried", n)
 	}
 	h.eventually("the end of the look", func() bool { h.clk.Advance(checkEvery); return h.lookedAfter() == 0 })
 	log.SetOutput(previous)
@@ -294,8 +347,7 @@ func TestAnAppTheKeeperHoldsCountsAsRegistered(t *testing.T) {
 	}
 	// The second one's app is back, and does not answer Asterisk
 	h.svc.DeviceBack("2")
-	h.clk.Advance(engine.MoveWait + keptEvery)
-	h.eventually("the end of the second", func() bool { online, heard := rec.device("dev-2"); return heard && !online })
+	h.eventually("the end of the second", func() bool { h.clk.Advance(checkEvery); online, heard := rec.device("dev-2"); return heard && !online })
 	if got := h.svc.OnlineDevices(); !maps.Equal(got, map[string]bool{"dev-1": true}) {
 		t.Errorf("registered: %v", got)
 	}
@@ -366,4 +418,14 @@ func (h *harness) lookedAfter() int {
 	h.svc.mu.Lock()
 	defer h.svc.mu.Unlock()
 	return len(h.svc.st.back)
+}
+
+// asked is how many checks of apps that are back were tried.
+func (h *harness) asked() (n int) {
+	h.svc.mu.Lock()
+	defer h.svc.mu.Unlock()
+	for _, d := range h.svc.st.back {
+		n += d.asked
+	}
+	return n
 }

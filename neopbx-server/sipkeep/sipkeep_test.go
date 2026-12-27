@@ -487,7 +487,7 @@ func TestTheStatusSaysWhetherItHoldsADevice(t *testing.T) {
 // After a restart the server learns which apps are to come back, and for how much
 // longer their connection is held (#3247).
 func TestTheKeeperSaysWhichAppsAreAway(t *testing.T) {
-	_, sock, _ := startServing(t, newFakeAsterisk(t))
+	k, sock, _ := startServing(t, newFakeAsterisk(t))
 	ctx := context.Background()
 	for _, device := range []string{"w1", "w2"} {
 		c, err := Dial(ctx, sock, device, "1:s1")
@@ -508,8 +508,12 @@ func TestTheKeeperSaysWhichAppsAreAway(t *testing.T) {
 		}
 	}
 	waitFor(t, "the app that is away", func() bool { return len(Parked(ctx, sock)) == 1 })
-	if left := Parked(ctx, sock)["w1"]; left <= 0 || left > time.Minute {
+	// The keeper of this test holds one for a minute; no server believes that
+	if left := Parked(ctx, sock)["w1"]; left != ParkFor {
 		t.Errorf("its connection is held for %v", left)
+	}
+	if left := k.parked()["w1"]; left < 50_000 || left > 60_000 {
+		t.Errorf("the keeper says %d ms", left)
 	}
 	c, err := Dial(ctx, sock, "w1", "1:s1")
 	if err != nil {

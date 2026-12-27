@@ -18,10 +18,14 @@ import (
 // device that moves to another keeper, which is there again after a moment. An
 // emergency call's dial never waits.
 
+// backWait is the longest an app that is back waits for its check: as long as
+// the SIP keeper holds a connection. Hundreds of apps take seconds.
+const backWait = 30 * time.Second
+
 // keptDevice is an app the keeper kept; tm ends its wait.
 type keptDevice struct {
 	tm *timer
-	// back: the app has its socket again
+	// back: the app has its socket again, and Asterisk is asked about it
 	back bool
 }
 
@@ -35,16 +39,34 @@ func (e *Engine) KeepDevices(ctx context.Context, kept map[string]time.Duration)
 			e.kept = map[string]*keptDevice{}
 		}
 		for id, d := range kept {
-			e.kept[id] = &keptDevice{tm: e.after(d, func() { e.endKept(id) })}
+			if e.kept[id] == nil { // else its app is back already
+				e.kept[id] = &keptDevice{tm: e.after(d, func() { e.endKept(id) })}
+			}
 		}
 		return nil
 	})
 }
 
 // DeviceBack says that a device's app has its socket again. Asterisk is asked to
-// check it then; a dial that waits goes out with the answer, at most after
-// MoveWait.
+// check it next (DeviceChecked). An app the keeper did not name, since it was
+// back before the server asked, is waited for from now on when Asterisk refuses
+// to dial it.
 func (e *Engine) DeviceBack(deviceID string) {
+	e.post(func() {
+		if e.kept[deviceID] != nil || !e.refused(Device{ID: deviceID}.Resource()) {
+			return
+		}
+		if e.kept == nil {
+			e.kept = map[string]*keptDevice{}
+		}
+		e.kept[deviceID] = &keptDevice{tm: e.after(backWait, func() { e.endKept(deviceID) })}
+	})
+}
+
+// DeviceChecked says that Asterisk is asked about an app that is back, or knows
+// that it is there: a dial that waits goes out with the answer, at most after
+// MoveWait.
+func (e *Engine) DeviceChecked(deviceID string) {
 	e.post(func() {
 		k := e.kept[deviceID]
 		if k == nil || k.back {
@@ -109,12 +131,29 @@ func (e *Engine) deferIfKept(c *Call, l *Leg, dev Device, req asterisk.Originate
 		return false
 	}
 	e.offlineChecked = ""
+	l.unmade = true
 	if e.keeperWaits == nil {
 		e.keeperWaits = map[string][]deferredDial{}
 	}
 	e.keeperWaits[dev.ID] = append(e.keeperWaits[dev.ID], deferredDial{c: c, l: l, req: req, kept: true})
 	c.Logger().Info("the app is not back from the server's restart; its dial waits for it", "device", dev.ID)
 	return true
+}
+
+// WaitsForApps reports whether nothing of the ringer rings: each of its legs
+// waits for an app that is not back from the server's restart.
+func (r *Ringer) WaitsForApps(c *Call) bool {
+	waits := false
+	for _, l := range r.Legs {
+		if l.Gone {
+			continue
+		}
+		if !l.unmade || !c.waitsForApp(l.Device.ID) {
+			return false
+		}
+		waits = true
+	}
+	return waits
 }
 
 // waitsForApp reports whether the call has a dial that waits for a kept app.

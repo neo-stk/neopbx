@@ -380,7 +380,7 @@ void main() {
       Future<void> restart({String? callFromBWhenBack, int? asteriskLate, bool checkedWhileDown = false}) async {
         final restarted = control.post('/step/restart-server', <String, Object?>{
           'down_seconds': checkedWhileDown ? 5 : (asteriskLate == null ? 2 : 3),
-          'check_app_while_down': checkedWhileDown,
+          'check_app_while_down': ?(checkedWhileDown ? deviceId : null),
           'call_from_b_when_back': ?callFromBWhenBack,
           'pause_asterisk_seconds': ?asteriskLate,
         });

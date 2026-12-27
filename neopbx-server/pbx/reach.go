@@ -233,6 +233,8 @@ func (s *Service) CheckDevices(ctx context.Context, devices []string) {
 type backDevice struct {
 	until, next time.Time
 	asked       int
+	// seen: its first look is over (looksAt)
+	seen bool
 }
 
 // DeviceBack says that the device's app has its socket again (package sipws).
@@ -247,15 +249,12 @@ func (s *Service) DeviceBack(deviceID string) {
 		return
 	}
 	s.eng.DeviceBack(deviceID)
-	now := s.clock.Now()
-	s.mu.Lock()
-	if until, ok := s.st.kept[engine.EndpointPrefix+deviceID]; ok && until.After(now.Add(engine.MoveWait)) {
-		s.st.kept[engine.EndpointPrefix+deviceID] = now.Add(engine.MoveWait)
-	}
 	if s.o.Control == nil {
-		s.mu.Unlock()
+		s.looksAt(deviceID)
 		return
 	}
+	now := s.clock.Now()
+	s.mu.Lock()
 	if s.st.back == nil {
 		s.st.back = map[string]*backDevice{}
 	}
@@ -264,6 +263,19 @@ func (s *Service) DeviceBack(deviceID string) {
 	select {
 	case s.backDue <- struct{}{}:
 	default:
+	}
+}
+
+// looksAt says that Asterisk is asked about an app that is back, or needs not
+// be: from now on it has engine.MoveWait to answer. Many apps wait for their
+// turn before (backNow).
+func (s *Service) looksAt(deviceID string) {
+	s.eng.DeviceChecked(deviceID)
+	r, until := engine.EndpointPrefix+deviceID, s.clock.Now().Add(engine.MoveWait)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.st.kept[r]; ok {
+		s.st.kept[r] = until
 	}
 }
 
@@ -340,8 +352,12 @@ func (s *Service) watchBack(ctx context.Context) {
 		}
 		told := false
 		for {
-			due, more := s.backNow()
+			seen, due, more := s.backNow()
+			for _, id := range seen {
+				s.looksAt(id)
+			}
 			for _, r := range due {
+				s.askedBack(r)
 				cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 				_, err := s.o.Control.Command(cctx, "pjsip qualify "+r)
 				cancel()
@@ -364,9 +380,26 @@ func (s *Service) watchBack(ctx context.Context) {
 	}
 }
 
+// askedBack counts a check of a device that is back.
+func (s *Service) askedBack(r string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d := s.st.back[r]
+	if d == nil {
+		return
+	}
+	d.asked++
+	pause, now := backAgain, s.clock.Now()
+	if d.asked == backAsks-1 {
+		pause = backLast
+	}
+	d.next, d.until = now.Add(pause), now.Add(backFor)
+}
+
 // backNow are up to checkBurst devices Asterisk is to check now, those that wait
-// longest first, and whether any is still looked after.
-func (s *Service) backNow() (due []string, more bool) {
+// longest first, the devices (without the prefix) whose first look this is, and
+// whether any is still looked after.
+func (s *Service) backNow() (seen, due []string, more bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.clock.Now()
@@ -375,10 +408,13 @@ func (s *Service) backNow() (due []string, more bool) {
 		for _, d := range s.st.back {
 			d.until = now.Add(backFor)
 		}
-		return nil, len(s.st.back) > 0
+		return nil, nil, len(s.st.back) > 0
 	}
 	for r, d := range s.st.back {
 		ask := d.asked < backAsks && s.st.contacts.Unreachable(r)
+		if !ask && !d.seen {
+			d.seen, seen = true, append(seen, strings.TrimPrefix(r, engine.EndpointPrefix))
+		}
 		switch {
 		case ask && !now.Before(d.next):
 			due = append(due, r)
@@ -391,15 +427,11 @@ func (s *Service) backNow() (due []string, more bool) {
 	})
 	due = due[:min(len(due), checkBurst)]
 	for _, r := range due {
-		d := s.st.back[r]
-		d.asked++
-		pause := backAgain
-		if d.asked == backAsks-1 {
-			pause = backLast
+		if d := s.st.back[r]; !d.seen {
+			d.seen, seen = true, append(seen, strings.TrimPrefix(r, engine.EndpointPrefix))
 		}
-		d.next, d.until = now.Add(pause), now.Add(backFor)
 	}
-	return due, len(s.st.back) > 0
+	return seen, due, len(s.st.back) > 0
 }
 
 // uncheckedDevices are the endpoints of the devices with an unchecked contact.
@@ -466,6 +498,17 @@ func (s *Service) noteContact(e asterisk.ContactStatusChange) {
 	if before != now && s.o.Live != nil {
 		s.o.Live.DeviceRegistered(r, now)
 	}
+}
+
+// Refused reports whether Asterisk refuses to dial a device: its app did not
+// answer the last check.
+func (s *Service) Refused(deviceID string) bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.st.contacts.Refused(engine.EndpointPrefix + deviceID)
 }
 
 // registered reports whether a device's endpoint is registered: online, with a

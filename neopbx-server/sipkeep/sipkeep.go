@@ -654,7 +654,10 @@ func Parked(ctx context.Context, base string) map[string]time.Duration {
 			continue
 		}
 		for device, ms := range st.Parked {
-			out[device] = max(out[device], time.Duration(ms)*time.Millisecond)
+			// Never longer than a keeper holds one, whatever it says
+			if left := time.Duration(min(ms, ParkFor.Milliseconds())) * time.Millisecond; left > 0 {
+				out[device] = max(out[device], left)
+			}
 		}
 	}
 	return out

@@ -160,11 +160,12 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   the server asks the keepers as it starts which connections they hold without a client and for how
   much longer (`GET /status?parked=1` on the socket), and until then:
   - A call to such an app waits, and the caller hears ringing. The wait is part of the ring time.
-    A phone app that can be woken gets its push. An emergency call never waits.
+    A phone app that can be woken gets its push at once. An emergency call never waits. In a queue
+    an offer that only waited is no missed call. The wait goes on over another restart of the server.
   - As soon as the app's socket is attached again, the server has Asterisk check it (`pjsip qualify`),
     and the app rings. When many apps come back at once, ten are checked every tenth of a second.
   - An app that does not come back while the keeper holds its connection, or does not answer Asterisk
-    within 5 seconds of its return, counts as not registered: the call takes that rule.
+    within 5 seconds of its first check, counts as not registered: the call takes that rule.
   - The app counts as registered meanwhile, in the presence too.
 
   Desk phones connect to Asterisk directly, so a restart of the server does not touch them.

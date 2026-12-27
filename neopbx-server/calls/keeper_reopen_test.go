@@ -154,6 +154,7 @@ func TestACallBeforeTheAppIsBackFromTheServersRestartRings(t *testing.T) {
 	time.Sleep(time.Second)
 	server.start(t)
 	pbx.Engine().DeviceBack(device)
+	pbx.Engine().DeviceChecked(device)
 	qualify()
 	in, err := app.WaitCall(ctx)
 	if err != nil {

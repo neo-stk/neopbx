@@ -1208,7 +1208,10 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	}
 	// An emergency call whose ringing line left during the restart goes
 	// on with its next line (#2358)
-	if len(legs) < 2 && s.State != adoptApp && !(s.State == adoptRinging && s.Head.Emergency) {
+	// A call whose only leg waited for an app (kept.go) had no channel for it:
+	// it goes to its destination again
+	again := len(legs) == 1 && s.State == adoptRinging && s.Dest != nil && !s.Head.Emergency
+	if len(legs) < 2 && s.State != adoptApp && !again && !(s.State == adoptRinging && s.Head.Emergency) {
 		return "no line leg left"
 	}
 
@@ -1311,6 +1314,24 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 				if ringer == nil && e.cfg.Route != nil {
 					ringer, _ = e.cfg.Route(c, c.dest).(RingTakeover)
 				}
+			}
+			if again {
+				app := Application(ringer)
+				if ringer == nil && e.cfg.Route != nil {
+					app = e.cfg.Route(c, c.dest)
+				}
+				c.Logger().Info("took over a call that waited at the start", "destination", c.dest.Kind)
+				if app == nil {
+					c.GiveUp(OutcomeUnavailable, asterisk.CauseSubscriberAbsent)
+				} else {
+					c.Enter(app)
+				}
+				if !c.ended {
+					c.dirty = true
+					c.publish(LiveCallChanged)
+					c.save()
+				}
+				return ""
 			}
 			if !c.rec.Emergency && ringer != nil {
 				r := ringer

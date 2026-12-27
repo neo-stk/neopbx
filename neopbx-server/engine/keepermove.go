@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -68,7 +69,8 @@ func (e *Engine) DeviceMoving(ctx context.Context, deviceID string) (bool, error
 // changes nothing.
 func (e *Engine) DeviceInCall(ctx context.Context, deviceID string) (bool, error) {
 	return inLoop(ctx, e, func() (bool, error) {
-		return e.deviceInCall(deviceID) || len(e.keeperWaits[deviceID]) > 0, nil
+		waits := slices.ContainsFunc(e.keeperWaits[deviceID], func(d deferredDial) bool { return !d.c.ended && !d.l.Gone })
+		return waits || e.deviceInCall(deviceID), nil
 	})
 }
 
@@ -249,6 +251,7 @@ func (c *Call) originateDeferred(d deferredDial) {
 	went := c.dialWent
 	if d.kept {
 		went = func() {}
+		d.l.unmade = false
 	}
 	if c.ended || d.l.Gone {
 		went()

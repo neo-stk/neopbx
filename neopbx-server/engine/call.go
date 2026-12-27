@@ -110,7 +110,7 @@ type Leg struct {
 	// station is in it (door.go).
 	absorbed bool
 	// unmade: Asterisk did not answer the leg's dial, and has made no channel for
-	// it yet (dialAgain).
+	// it yet (dialAgain), or the dial waits for its app (kept.go).
 	unmade bool
 	// asking: a try is out. The events of its channel wait in early until
 	// Asterisk's answer says whether it is the leg's (dialled).
