@@ -50,7 +50,8 @@ func TestMain(m *testing.M) {
 
 // scan registers count times as user (with a number added for the mode
 // "users") and prints "STATUS <user> <code>" for each answer: 200 for a
-// registration that worked, the SIP code of a refusal, 0 for none.
+// registration that worked, the SIP code of a refusal, 0 for none. The mode
+// "emergency" calls 112 over UDP without a password instead.
 func scan(args []string) int {
 	if len(args) != 6 {
 		fmt.Println("usage: <mode> <registrar> <user> <password> <count> <transport>")
@@ -59,6 +60,18 @@ func scan(args []string) int {
 	mode, registrar, user, password := args[0], args[1], args[2], args[3]
 	count, _ := strconv.Atoi(args[4])
 	ip := ownIP()
+	if mode == "emergency" {
+		r, err := dialRaw("udp4", ip, registrar, user)
+		if err != nil {
+			fmt.Println("ERROR", err)
+			return 1
+		}
+		defer r.conn.Close()
+		for range count {
+			fmt.Printf("STATUS %s %d\n", user, r.status("INVITE", "112"))
+		}
+		return 0
+	}
 	for i := range count {
 		u := user
 		if mode == "users" {
