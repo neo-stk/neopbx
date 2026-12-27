@@ -602,6 +602,12 @@ type Attempt struct {
 	AdjustedPostgresSequences []string       `json:"adjusted_postgres_sequences,omitempty"`
 }
 
+// StatusPaths are what LastAttempt and Pending read, and their folder.
+func StatusPaths(dataDir string) []string {
+	dir := restoreDir(dataDir)
+	return []string{dir, filepath.Join(dir, attemptFile), filepath.Join(dir, planFile)}
+}
+
 // LastAttempt is the latest restore a start tried to swap in, nil for
 // none.
 func LastAttempt(dataDir string) *Attempt {

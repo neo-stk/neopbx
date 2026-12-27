@@ -65,50 +65,6 @@ type CreateOptions struct {
 	Speech func(storage.Converted)
 }
 
-// Files are empty files, open for reading and writing: the payload, which is
-// of no use afterwards, and the archive.
-type Files struct{ Payload, Archive *os.File }
-
-// NewFiles makes the two files in dir, which must be empty; the archive is
-// its file ArchiveFile. The caller closes them.
-func NewFiles(dir string) (*Files, error) {
-	payload, err := newFile(filepath.Join(dir, "payload"))
-	if err != nil {
-		return nil, err
-	}
-	archive, err := newFile(filepath.Join(dir, ArchiveFile))
-	if err != nil {
-		payload.Close()
-		return nil, err
-	}
-	return &Files{Payload: payload, Archive: archive}, nil
-}
-
-// ArchiveFile is a new archive's name until Place.
-const ArchiveFile = "archive.tar"
-
-func newFile(path string) (*os.File, error) {
-	return os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
-}
-
-// Place gives a finished archive its name in dir, which is on the same disk.
-func Place(archive, dir string) (*Info, error) {
-	m, err := ReadManifest(archive)
-	if err != nil {
-		return nil, err
-	}
-	final := filepath.Join(dir, FileName(m.ID))
-	if err := os.Rename(archive, final); err != nil {
-		return nil, err
-	}
-	syncDir(dir)
-	info, err := os.Stat(final)
-	if err != nil {
-		return nil, err
-	}
-	return &Info{Manifest: m, Path: final, SizeBytes: info.Size()}, nil
-}
-
 // ErrLeaveOut is the error of a group that cannot be left out.
 var ErrLeaveOut = errors.New("only recordings and other optional groups can be left out")
 
@@ -160,7 +116,8 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 		ProductVersion: env.Version, Encrypted: o.Passphrase != "",
 		Contents: []string{}, LeftOut: []LeftOut{},
 	}
-	work, err := os.MkdirTemp(dir, ".work-")
+	RemoveStaleWork(dir, env.now())
+	work, err := os.MkdirTemp(dir, WorkPrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +161,12 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 	}
 	into := o.Into
 	if into == nil {
-		if into, err = NewFiles(work); err != nil {
+		folder, err := os.Open(work)
+		if err != nil {
+			return nil, err
+		}
+		defer folder.Close()
+		if into, err = NewFiles(folder); err != nil {
 			return nil, err
 		}
 		defer into.Payload.Close()
@@ -330,13 +292,28 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 		return nil, err
 	}
 	if o.Into == nil {
-		return Place(filepath.Join(work, ArchiveFile), dir)
+		return into.placeIn(work, dir)
 	}
 	info, err := into.Archive.Stat()
 	if err != nil {
 		return nil, err
 	}
 	return &Info{Manifest: m, SizeBytes: info.Size()}, nil
+}
+
+// placeIn is Place for folders by their path.
+func (f *Files) placeIn(work, dir string) (*Info, error) {
+	from, err := os.Open(work)
+	if err != nil {
+		return nil, err
+	}
+	defer from.Close()
+	to, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer to.Close()
+	return f.Place(from, to)
 }
 
 // syncDir makes a rename in dir durable.

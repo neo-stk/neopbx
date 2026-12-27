@@ -277,7 +277,13 @@ chmod 0600 "$work/root.tar"
 # A nightly job of root's, into a folder only root may enter
 as_root backup --out "$work/nightly/backups" >"$work/backup.out" 2>&1 || fail "backup --out as root: $(cat "$work/backup.out")"
 [ "$(stat -c '%U %a' "$work"/nightly/backups/*)" = "root 600" ] || fail "backup --out as root left: $(ls -lA "$work/nightly/backups")"
+# Into the server's own folder the file is the server's, and its list has it
+as_root backup --name listed --out /var/lib/neopbx/backups >"$work/backup.out" 2>&1 || fail "backup --out into the backup folder: $(cat "$work/backup.out")"
+[ -z "$(find /var/lib/neopbx -user root -print -quit)" ] || fail "the backup left files owned by root"
+as_root backup list | grep -q listed || fail "the list misses the backup of root's"
 systemctl stop "$SERVER"
+# What a restore by root left up to 1.2.0
+chown root:root /var/lib/neopbx/neopbx.db /var/lib/neopbx/secret /var/lib/neopbx/backups
 as_root restore "$work/root.tar" --passphrase-file "$work/passphrase" --yes >"$work/restore.out" 2>&1 || fail "restore as root: $(cat "$work/restore.out")"
 [ -z "$(find /var/lib/neopbx -user root -print -quit)" ] || fail "the restore left files owned by root"
 systemctl start "$SERVER"

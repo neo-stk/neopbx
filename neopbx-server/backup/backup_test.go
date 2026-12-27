@@ -743,7 +743,7 @@ func archiveAt(dst string, m *Manifest, payloadPath string) error {
 		return err
 	}
 	defer payload.Close()
-	f, err := newFile(dst)
+	f, err := os.OpenFile(dst, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}
@@ -765,7 +765,7 @@ func rewritePayload(t *testing.T, path string, change func(dir string)) string {
 	}
 	change(dir)
 	payload := filepath.Join(t.TempDir(), payloadPlain)
-	file, err := newFile(payload)
+	file, err := os.OpenFile(payload, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}

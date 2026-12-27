@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,19 +34,30 @@ func TestBackupForRootPlacesOnlyAWholeFile(t *testing.T) {
 		{"not placed", backup.CreateOptions{}, errPlace, exitFailed, errPlace.Error(), 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			work, dir := t.TempDir(), t.TempDir()
+			dir := t.TempDir()
+			open := func(path string) *os.File {
+				f, err := os.Open(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = f.Close() })
+				return f
+			}
+			work, to := open(t.TempDir()), open(dir)
 			files, err := backup.NewFiles(work)
 			if err != nil {
 				t.Fatal(err)
 			}
+			placed := 0
 			defer files.Payload.Close()
 			defer files.Archive.Close()
 			var out, errOut bytes.Buffer
 			code, err := superviseBackup(tc.options, files, nil, nil, func() (string, error) {
+				placed++
 				if tc.place != nil {
 					return "", tc.place
 				}
-				info, err := backup.Place(filepath.Join(work, backup.ArchiveFile), dir)
+				info, err := files.Place(work, to)
 				if err != nil {
 					return "", err
 				}
@@ -53,6 +65,10 @@ func TestBackupForRootPlacesOnlyAWholeFile(t *testing.T) {
 			}, &out, &errOut)
 			if err != nil || code != tc.code || !strings.Contains(errOut.String(), tc.says) {
 				t.Fatalf("exit %d, %v\n%s%s", code, err, out.String(), errOut.String())
+			}
+			// Root is asked for the name only once the account says that the archive is whole
+			if want := 1; tc.options.LeaveOut != nil && placed != 0 || tc.options.LeaveOut == nil && placed != want {
+				t.Errorf("placed %d times", placed)
 			}
 			list, err := backup.List(dir)
 			if err != nil || len(list) != tc.archives {
@@ -68,5 +84,18 @@ func TestBackupForRootPlacesOnlyAWholeFile(t *testing.T) {
 				t.Errorf("left in the backup folder: %v", left)
 			}
 		})
+	}
+}
+
+// Of root's environment the second process gets the server's settings and
+// what the programs need, and nothing else of root's.
+func TestAccountEnviron(t *testing.T) {
+	got := accountEnviron([]string{"NEOPBX_LOG_LEVEL=info", "NEOPBX_DATA_DIR=/wrong", "PGPASSFILE=/x", "PATH=/bin", "HOME=/root", "TZ=UTC",
+		"LANG=C", "SSH_AUTH_SOCK=/run/agent", "RESTIC_PASSWORD=x", "MAILTO=root", "PATHS=x", "XNEOPBX_=x"},
+		map[string]string{"NEOPBX_DATA_DIR": "/data", "HOME": "/home/neopbx"})
+	slices.Sort(got)
+	want := []string{"HOME=/home/neopbx", "LANG=C", "NEOPBX_DATA_DIR=/data", "NEOPBX_LOG_LEVEL=info", "PATH=/bin", "PGPASSFILE=/x", "TZ=UTC"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q", got)
 	}
 }

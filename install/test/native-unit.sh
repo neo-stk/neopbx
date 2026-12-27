@@ -964,6 +964,41 @@ check "a start that returns an error puts the server from before back" "1 yes 0.
 	"$? $(grep -q 'rolled back: the server runs 0.0.9 again' <<<"$out" && echo yes || echo no) $(binary_version "$B") $(grep start "$units" | xargs)"
 rm -rf "$D/before-update" "$D"/neopbx.db.before-rollback-*
 rm -f "$units"
+# So does every other call of systemctl: with the new program in place the
+# check goes on and says it, and before that nothing has changed
+# shellcheck disable=SC2329
+with_errors_of() { # CALLS
+	(
+		set -e
+		calls=" $1 " up=true
+		systemctl() {
+			case "$1" in
+			show) return 0 ;;
+			stop | start) echo "$1" >>"$units" ;;
+			esac
+			case "$calls" in *" $1 "*) return 1 ;; esac
+		}
+		active() { [ "$up" = true ]; }
+		restarts() { echo 0; }
+		wait_server() { return 0; }
+		write_system_files() { reload_units; }
+		NEW_SERVER=$work/s1 NEW_SERVER_VERSION=0.0.8
+		update_server
+	) 2>&1
+}
+before=$(sha256 "$B")
+out=$(with_errors_of "stop")
+check "a server that cannot be stopped is not updated" "1 yes stop" \
+	"$? $(grep -q 'stopped before it changed anything' <<<"$out" && echo yes || echo no) $(xargs <"$units")"
+check "and its binary stays" "$before" "$(sha256 "$B")"
+rm -f "$units"
+out=$(with_errors_of "daemon-reload enable")
+check "an error of daemon-reload and of enable does not end an update" "0 0.0.8 2" \
+	"$? $(binary_version "$B") $(grep -cE 'could not read the changed units|may not start with the computer' <<<"$out")"
+cp "$work/s2" "$B"
+state_set server_version 0.0.9
+rm -rf "$D/before-update" "$D"/neopbx.db.before-rollback-*
+rm -f "$units"
 
 echo 'NEOPBX_DATABASE_URL=postgres://pbx@db/pbx' >>"$env_file"
 out=$(snapshot_db 2>&1)

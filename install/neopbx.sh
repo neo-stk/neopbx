@@ -1111,7 +1111,7 @@ remove_firewall() {
 		systemctl disable --now "$FIREWALL_UNIT" >/dev/null 2>&1 || true
 		rm -f "$(at "$UNIT_DIR/$FIREWALL_UNIT")"
 		systemctl reset-failed "$FIREWALL_UNIT" >/dev/null 2>&1 || true
-		systemctl daemon-reload
+		reload_units
 	fi
 	if command -v nft >/dev/null 2>&1 && nft list table inet neopbx_sip_neopbx >/dev/null 2>&1; then
 		nft delete table inet neopbx_sip_neopbx || warn "Could not remove the firewall table inet neopbx_sip_neopbx."
@@ -1696,7 +1696,7 @@ write_livekit() {
 			systemctl disable --now "$LIVEKIT_UNIT" >/dev/null 2>&1 || true
 			systemctl reset-failed "$LIVEKIT_UNIT" 2>/dev/null || true
 			rm -f "$(at "$UNIT_DIR/$LIVEKIT_UNIT")"
-			systemctl daemon-reload
+			reload_units
 			ok "Meetings are off: $LIVEKIT_UNIT is removed"
 		fi
 		rm -rf "$(at "$LIVEKIT_DIR")"
@@ -1707,7 +1707,7 @@ write_livekit() {
 	fi
 	install_livekit
 	livekit_unit | write_file "$UNIT_DIR/$LIVEKIT_UNIT" 0644
-	systemctl daemon-reload
+	reload_units
 }
 
 # apply_meetings: the server reads the meetings' settings, and writes
@@ -2102,7 +2102,7 @@ write_bundled() {
 		remove_bundled_unit "$SIP_UNIT" "$SIP_DIR"
 		remove_bundled_unit "$VALKEY_UNIT" "$VALKEY_DIR"
 		if [ "$REMOVED_UNITS" = true ]; then
-			systemctl daemon-reload
+			reload_units
 			ok "Dial-in by phone is off: $SIP_UNIT and $VALKEY_UNIT are removed"
 		fi
 		local key
@@ -2122,7 +2122,7 @@ write_bundled() {
 		die "LiveKit SIP does not start on this system: $("$(at "$SIP_DIR/bin/livekit-sip")" --help 2>&1 | tail -n 1)"
 	valkey_unit | write_file "$UNIT_DIR/$VALKEY_UNIT" 0644
 	sip_unit | write_file "$UNIT_DIR/$SIP_UNIT" 0644
-	systemctl daemon-reload
+	reload_units
 }
 
 # bundled_want DIR PROGRAM CONFIG: what a unit should run, the SHA-256 of
@@ -2496,6 +2496,13 @@ cmd_realnet_timer() {
 	esac
 }
 
+# reload_units has systemd read the changed units. An error of systemd's must
+# not end an update half-way: what does not start is noticed by the checks after
+# it, which go back to the version before (#3190)
+reload_units() {
+	systemctl daemon-reload || warn "systemd could not read the changed units: systemctl daemon-reload says why."
+}
+
 # write_system_files: units, rotation, the command line, and systemd told
 write_system_files() {
 	if sip_firewall_wanted && ! command -v nft >/dev/null 2>&1; then
@@ -2524,7 +2531,7 @@ write_system_files() {
 	cli_wrapper | write_file "$CLI" 0755
 	install -d -m 0755 "$(at "${COPY_CONFIG%/*}")"
 	copy_config_script | write_file "$COPY_CONFIG" 0755
-	systemctl daemon-reload
+	reload_units
 	systemctl enable --now "$LOGROTATE_TIMER" >/dev/null 2>&1 || warn "Could not start $LOGROTATE_TIMER."
 	systemctl enable --now "$UPDATE_PATH" >/dev/null 2>&1 || warn "Could not start $UPDATE_PATH."
 	if sip_firewall_wanted; then
@@ -3799,7 +3806,10 @@ update_server() {
 	fits=$(opens "$bin")
 	COPY_BEFORE=$(copy_info at)
 	SNAPSHOT_MADE=false
-	systemctl stop "$SERVER_UNIT"
+	if ! systemctl stop "$SERVER_UNIT" && active "$SERVER_UNIT"; then
+		die "The update stopped before it changed anything: systemd could not stop the server. It runs $(state_get server_version)." \
+			"systemctl status $SERVER_UNIT says why. Then update again."
+	fi
 	if [ "$SERVER_COPIES" != true ] && ! snapshot_db; then
 		# Nothing changed yet: the server before starts again
 		local again
@@ -3815,7 +3825,7 @@ update_server() {
 	server_env_missing "$bin"
 	write_system_files
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
-	systemctl enable "$SERVER_UNIT" >/dev/null 2>&1
+	systemctl enable "$SERVER_UNIT" >/dev/null 2>&1 || warn "The server may not start with the computer: systemctl enable $SERVER_UNIT says why."
 	local base
 	base=$(restarts "$SERVER_UNIT")
 	systemctl start "$SERVER_UNIT" || true

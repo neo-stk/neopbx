@@ -299,7 +299,11 @@ func manifestOf(f *os.File) (*Manifest, error) {
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
-	m, _, err := readManifest(tar.NewReader(f))
+	return manifestFrom(f)
+}
+
+func manifestFrom(r io.Reader) (*Manifest, error) {
+	m, _, err := readManifest(tar.NewReader(r))
 	return m, err
 }
 

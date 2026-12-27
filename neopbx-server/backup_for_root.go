@@ -10,6 +10,8 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -17,11 +19,11 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 )
 
-// "backup --out DIR" by root, where only root may write to DIR (a nightly cron
-// job): root opens the files in DIR and gives the finished one its name, and
-// this program, started once more with the rights of the data folder's owner,
-// makes the backup into them. That process gets the two open files and nothing
-// else of DIR.
+// "backup --out DIR" by root, where DIR is root's alone (a nightly cron job):
+// root opens the files in DIR and gives the finished one its name, and this
+// program, started once more with the rights of the data folder's owner, makes
+// the backup into them. That process gets the two open files and nothing else
+// of DIR. Anywhere else the account makes the whole backup itself.
 
 // backupForRootArg starts that second process.
 const backupForRootArg = "backup-for-root"
@@ -49,8 +51,8 @@ type backupPlaced struct {
 
 // backupForRoot makes the backup for root. done is false when it is not
 // needed or not possible, and the caller goes on as the account alone: the
-// process is not root's, or root may not write to dir either, as in a
-// container without that right or on a network folder.
+// process is not root's, dir is not root's alone, or root may not write to it
+// either, as in a container without that right or on a network folder.
 func backupForRoot(dir string, o backup.CreateOptions, stdout, stderr io.Writer) (code int, done bool) {
 	fail := func(err error) (int, bool) {
 		fmt.Fprintf(stderr, "neopbx-server: the backup failed: %v\n", err)
@@ -67,18 +69,36 @@ func backupForRoot(dir string, o backup.CreateOptions, stdout, stderr io.Writer)
 	if owner == nil {
 		return 0, false
 	}
-	err = os.MkdirAll(dir, 0o700)
-	work := ""
-	if err == nil {
-		work, err = os.MkdirTemp(dir, ".work-")
+	// Before anything is made
+	if !mayTakeRights() {
+		return fail(owner.refused(cfg, fs.ErrPermission))
 	}
-	if errors.Is(err, fs.ErrPermission) {
+	folder, err := openRootFolder(dir, owner)
+	if errors.Is(err, errNotRootsAlone) || errors.Is(err, fs.ErrPermission) {
 		return 0, false
 	}
 	if err != nil {
 		return fail(fmt.Errorf("make the backup folder: %w", err))
 	}
-	defer os.RemoveAll(work)
+	defer folder.Close()
+	backup.RemoveStaleWork(folder.Name(), time.Now())
+	work, err := folder.work()
+	if errors.Is(err, fs.ErrPermission) {
+		folder.undo()
+		return 0, false
+	}
+	if err != nil {
+		folder.undo()
+		return fail(fmt.Errorf("make the backup folder: %w", err))
+	}
+	whole := false
+	defer func() {
+		work.Close()
+		_ = os.RemoveAll(work.Name())
+		if !whole {
+			folder.undo()
+		}
+	}()
 	files, err := backup.NewFiles(work)
 	if err != nil {
 		return fail(err)
@@ -90,10 +110,11 @@ func backupForRoot(dir string, o backup.CreateOptions, stdout, stderr io.Writer)
 		cred.Groups = append(cred.Groups, uint32(g))
 	}
 	code, err = superviseBackup(o, files, &syscall.SysProcAttr{Credential: cred}, owner.environ(cfg), func() (string, error) {
-		info, err := backup.Place(work+"/"+backup.ArchiveFile, dir)
+		info, err := files.Place(work, folder.File)
 		if err != nil {
 			return "", err
 		}
+		whole = true
 		return info.Path, nil
 	}, stdout, stderr)
 	if errors.Is(err, fs.ErrPermission) {
@@ -120,10 +141,9 @@ func superviseBackup(o backup.CreateOptions, files *backup.Files, as *syscall.Sy
 	cmd := exec.CommandContext(ctx, "/proc/self/exe", backupForRootArg)
 	cmd.Stdout, cmd.Stderr, cmd.SysProcAttr = stdout, stderr, as
 	cmd.ExtraFiles = []*os.File{files.Payload, files.Archive, doneW}
-	cmd.Env = os.Environ()
-	for k, v := range env {
-		cmd.Env = append(cmd.Env, k+"="+v)
-	}
+	// Of root's environment only what the backup needs, and none of its folder
+	cmd.Dir = "/"
+	cmd.Env = accountEnviron(os.Environ(), env)
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = 20 * time.Second
 	orders, err := cmd.StdinPipe()
@@ -160,12 +180,34 @@ func superviseBackup(o backup.CreateOptions, files *backup.Files, as *syscall.Sy
 	return exitOK, nil
 }
 
+// accountEnviron is what the second process gets of root's environment: the
+// server's settings, PostgreSQL's, and where programs and time zones are. own
+// goes before those.
+func accountEnviron(environ []string, own map[string]string) []string {
+	var out []string
+	for _, kv := range environ {
+		name, _, _ := strings.Cut(kv, "=")
+		if _, ok := own[name]; ok {
+			continue
+		}
+		if strings.HasPrefix(name, "NEOPBX_") || strings.HasPrefix(name, "PG") || slices.Contains([]string{"PATH", "HOME", "TZ", "LANG"}, name) {
+			out = append(out, kv)
+		}
+	}
+	for name, value := range own {
+		out = append(out, name+"="+value)
+	}
+	return out
+}
+
 // maybeBackupForRoot is the second process, before anything else of main: the
 // settings are in its environment, and it may not be able to read their file.
 func maybeBackupForRoot() {
 	if len(os.Args) != 2 || os.Args[1] != backupForRootArg {
 		return
 	}
+	// First of all: it is about to hold root's passphrase
+	keepToItself()
 	os.Exit(runBackupForRoot(os.Stdin, os.NewFile(payloadFD, "payload"), os.NewFile(archiveFD, "archive"), os.NewFile(doneFD, "done"),
 		os.Stdout, os.Stderr))
 }
