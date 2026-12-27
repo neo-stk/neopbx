@@ -234,7 +234,8 @@ A site can have one line for emergency calls while the server is away: a device 
 that takes calls over SIP on UDP, such as an analogue adapter with an outside port, a mobile gateway, or
 the router with the office's phone line. The gateway calls the emergency numbers of the site's country
 over it, in every form the server reads there (`0112`, `9112` with an outside line of 9), and nothing
-else. The server keeps the line's settings and gives them to the gateway with the numbers, and the
+else. A number that is only the server's country's, such as 110 at a site in Austria, would reach nobody
+over the line and waits for the server. The server keeps the line's settings and gives them to the gateway with the numbers, and the
 gateway keeps them in `state.json`, so the line works when gateway and server lost power together.
 
 | The server | When a call to 112 goes over the site's line |

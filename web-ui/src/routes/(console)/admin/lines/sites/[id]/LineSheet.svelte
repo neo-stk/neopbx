@@ -2,11 +2,13 @@
   Set a site's own line for emergency calls (trunk.edit, a step-up): the
   device's address, and only when it asks for one the user name and the
   password. The port and the calls at once are under More settings. The
-  saved password stays when its field is empty.
+  saved password stays when its field is empty. At a site with a country of its
+  own it says that only that country's emergency numbers use the line.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { setSiteLine, type Site } from '#lib/api/sites.ts';
+	import { regionName } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { lineErrors } from '#lib/sites/sites.ts';
@@ -76,7 +78,10 @@
 	{onclose}
 >
 	<form id={form.id} onsubmit={form.onsubmit} novalidate>
-		<p class="intro">{t('sites.line_intro')}</p>
+		<p class="intro">
+			{t('sites.line_intro')}
+			{#if site.country}{t('sites.line_country', { country: regionName(site.country, site.country) })}{/if}
+		</p>
 		<Field
 			label={t('sites.line_address')}
 			hint={t('sites.line_address_hint')}

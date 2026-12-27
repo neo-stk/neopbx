@@ -12397,6 +12397,7 @@
     "line_address_hint": "The IP address, in the site's own network, of the adapter or router the line is connected to. It must take calls over SIP.",
     "line_address_invalid": "Enter an IP address of the site's own network, such as 192.168.1.30.",
     "line_calls_invalid": "Use a number from 1 to 30.",
+    "line_country": "Only the emergency numbers of the site's country ({country}) go out over this line; any others still need the connection to the server.",
     "line_intro": "While the gateway can't reach the server, it calls the emergency numbers over this line.",
     "line_login": "The device asks for a password",
     "line_login_hint": "The password is saved on the gateway too. Use an account that is only for this.",

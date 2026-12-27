@@ -12397,6 +12397,7 @@
     "line_address_hint": "Annak az adapternek vagy routernek az IP-címe a telephely saját hálózatában, amelyre a vonal csatlakozik. SIP-en kell hívásokat fogadnia.",
     "line_address_invalid": "Adj meg egy IP-címet a telephely saját hálózatából, például 192.168.1.30.",
     "line_calls_invalid": "1 és 30 közötti számot adj meg.",
+    "line_country": "Ezen a vonalon csak a telephely országának ({country}) segélyhívó számai mennek ki; a többihez továbbra is kell a kapcsolat a szerverrel.",
     "line_intro": "Amíg az átjáró nem éri el a szervert, ezen a vonalon hívja a segélyhívó számokat.",
     "line_login": "Az eszköz jelszót kér",
     "line_login_hint": "A jelszó az átjárón is mentésre kerül. Olyan fiókot használj, amely csak erre való.",

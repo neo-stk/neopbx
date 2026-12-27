@@ -12397,6 +12397,7 @@
     "line_address_hint": "Die IP-Adresse des Adapters oder Routers, an dem die Leitung hängt, im Netz des Standorts. Er muss Anrufe über SIP annehmen.",
     "line_address_invalid": "Gib eine IP-Adresse aus dem Netz des Standorts ein, etwa 192.168.1.30.",
     "line_calls_invalid": "Nimm eine Zahl von 1 bis 30.",
+    "line_country": "Über diese Leitung gehen nur die Notrufnummern des Landes, in dem der Standort liegt ({country}); alle anderen brauchen weiter die Verbindung zum Server.",
     "line_intro": "Solange das Gateway den Server nicht erreicht, ruft es die Notrufnummern über diese Leitung an.",
     "line_login": "Das Gerät verlangt ein Passwort",
     "line_login_hint": "Das Passwort wird auch auf dem Gateway gespeichert. Nimm ein Konto, das nur dafür da ist.",

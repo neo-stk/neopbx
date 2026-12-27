@@ -12397,6 +12397,7 @@
     "line_address_hint": "Alamat IP, di jaringan lokasi itu sendiri, dari adaptor atau router tempat jalur tersambung. Perangkat harus menerima panggilan lewat SIP.",
     "line_address_invalid": "Masukkan alamat IP dari jaringan lokasi itu sendiri, misalnya 192.168.1.30.",
     "line_calls_invalid": "Gunakan angka dari 1 sampai 30.",
+    "line_country": "Hanya nomor darurat negara tempat lokasi ini ({country}) yang keluar lewat jalur ini; nomor lainnya tetap memerlukan koneksi ke server.",
     "line_intro": "Selama gateway tidak dapat menjangkau server, gateway menghubungi nomor darurat lewat jalur ini.",
     "line_login": "Perangkat meminta kata sandi",
     "line_login_hint": "Kata sandi juga disimpan di gateway. Gunakan akun yang hanya untuk ini.",

@@ -12399,6 +12399,7 @@
     "line_address_hint": "IP adresa adaptéru nebo routeru v síti pobočky, ke kterému je linka připojená. Musí přijímat hovory přes SIP.",
     "line_address_invalid": "Zadej IP adresu ze sítě pobočky, například 192.168.1.30.",
     "line_calls_invalid": "Použij číslo od 1 do 30.",
+    "line_country": "Přes tuto linku jdou jen tísňová čísla země pobočky ({country}); ostatní dál potřebují spojení se serverem.",
     "line_intro": "Dokud se brána nedostane k serveru, volá tísňová čísla přes tuto linku.",
     "line_login": "Zařízení vyžaduje heslo",
     "line_login_hint": "Heslo se ukládá i na bránu. Použij účet, který slouží jen k tomuto.",

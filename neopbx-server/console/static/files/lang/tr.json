@@ -12397,6 +12397,7 @@
     "line_address_hint": "Hattın bağlı olduğu adaptörün ya da yönlendiricinin şube ağındaki IP adresi. SIP üzerinden arama kabul etmelidir.",
     "line_address_invalid": "Şubenin kendi ağından bir IP adresi gir, örneğin 192.168.1.30.",
     "line_calls_invalid": "1 ile 30 arasında bir sayı kullan.",
+    "line_country": "Bu hattan yalnızca şubenin bulunduğu ülkenin ({country}) acil numaraları aranır; diğerleri yine sunucu bağlantısına ihtiyaç duyar.",
     "line_intro": "Ağ geçidi sunucuya ulaşamadığında acil numaraları bu hat üzerinden arar.",
     "line_login": "Cihaz parola istiyor",
     "line_login_hint": "Parola ağ geçidinde de saklanır. Yalnızca bu iş için olan bir hesap kullan.",

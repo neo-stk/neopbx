@@ -12397,6 +12397,7 @@
     "line_address_hint": "IP-adressen, i platsens eget nätverk, till adaptern eller routern som linjen är ansluten till. Den måste ta emot samtal över SIP.",
     "line_address_invalid": "Ange en IP-adress i platsens eget nätverk, till exempel 192.168.1.30.",
     "line_calls_invalid": "Använd ett tal från 1 till 30.",
+    "line_country": "Bara larmnumren i platsens land ({country}) går över den här linjen; alla andra behöver fortfarande anslutningen till servern.",
     "line_intro": "Så länge gatewayen inte når servern ringer den larmnumren över den här linjen.",
     "line_login": "Enheten kräver ett lösenord",
     "line_login_hint": "Lösenordet sparas även på gatewayen. Använd ett konto som bara är till för detta.",

@@ -12397,6 +12397,7 @@
     "line_address_hint": "IP-adressen, i stedets eget nettverk, til adapteren eller ruteren linjen er koblet til. Den må ta imot anrop over SIP.",
     "line_address_invalid": "Skriv inn en IP-adresse fra stedets eget nettverk, for eksempel 192.168.1.30.",
     "line_calls_invalid": "Bruk et tall fra 1 til 30.",
+    "line_country": "Bare nødnumrene i stedets land ({country}) går over denne linjen; alle andre trenger fortsatt forbindelsen til serveren.",
     "line_intro": "Så lenge gatewayen ikke når serveren, ringer den nødnumrene over denne linjen.",
     "line_login": "Enheten ber om et passord",
     "line_login_hint": "Passordet lagres også på gatewayen. Bruk en konto som bare er til dette.",

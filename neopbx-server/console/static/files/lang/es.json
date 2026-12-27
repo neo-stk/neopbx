@@ -12397,6 +12397,7 @@
     "line_address_hint": "La dirección IP, en la red de la sede, del adaptador o rúter al que está conectada la línea. Debe aceptar llamadas por SIP.",
     "line_address_invalid": "Escribe una dirección IP de la red de la sede, por ejemplo 192.168.1.30.",
     "line_calls_invalid": "Usa un número de 1 a 30.",
+    "line_country": "Por esta línea solo salen los números de emergencia del país de la sede ({country}); los demás siguen necesitando la conexión con el servidor.",
     "line_intro": "Mientras la pasarela no llega al servidor, llama a los números de emergencia por esta línea.",
     "line_login": "El dispositivo pide una contraseña",
     "line_login_hint": "La contraseña se guarda también en la pasarela. Usa una cuenta que solo sirva para esto.",

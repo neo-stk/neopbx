@@ -12397,6 +12397,7 @@
     "line_address_hint": "Het IP-adres, in het netwerk van de locatie, van de adapter of router waarop de lijn is aangesloten. Die moet oproepen via SIP aannemen.",
     "line_address_invalid": "Vul een IP-adres uit het netwerk van de locatie in, zoals 192.168.1.30.",
     "line_calls_invalid": "Gebruik een getal van 1 tot 30.",
+    "line_country": "Alleen de alarmnummers van het land van de locatie ({country}) gaan via deze lijn; andere hebben nog steeds de verbinding met de server nodig.",
     "line_intro": "Zolang de gateway de server niet bereikt, belt die de alarmnummers via deze lijn.",
     "line_login": "Het apparaat vraagt om een wachtwoord",
     "line_login_hint": "Het wachtwoord wordt ook op de gateway opgeslagen. Gebruik een account dat alleen hiervoor is.",

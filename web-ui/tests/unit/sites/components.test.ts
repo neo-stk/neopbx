@@ -354,6 +354,7 @@ describe('LineSection', () => {
 		expect(screen.getByText(en.sites.line_none)).toBeInTheDocument();
 		await fireEvent.click(screen.getByRole('button', { name: en.sites.line_add }));
 		expect(screen.queryByRole('textbox', { name: /^User name/ })).toBeNull();
+		expect(screen.queryByText(/emergency numbers of the site's country/)).toBeNull();
 		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
 		expect(await screen.findByText(en.sites.line_address_invalid)).toBeInTheDocument();
 		await type(/^Address of the device/, ' 192.168.1.30 ');
@@ -366,6 +367,14 @@ describe('LineSection', () => {
 			password: '',
 			calls: 1
 		});
+	});
+
+	test('says which numbers use the line at a site with a country of its own', async () => {
+		show({ country: 'AT' });
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.line_add }));
+		expect(
+			screen.getByText(/Only the emergency numbers of the site's country \(Austria\) go out over this line/)
+		).toBeInTheDocument();
 	});
 
 	test('keeps the saved password for the same device only', async () => {

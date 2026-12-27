@@ -12397,6 +12397,7 @@
     "line_address_hint": "L'adresse IP, dans le réseau du site, de l'adaptateur ou du routeur auquel la ligne est reliée. Il doit accepter les appels en SIP.",
     "line_address_invalid": "Saisis une adresse IP du réseau du site, par exemple 192.168.1.30.",
     "line_calls_invalid": "Utilise un nombre de 1 à 30.",
+    "line_country": "Seuls les numéros d'urgence du pays du site ({country}) passent par cette ligne ; les autres ont toujours besoin de la connexion au serveur.",
     "line_intro": "Tant que la passerelle ne joint pas le serveur, elle appelle les numéros d'urgence par cette ligne.",
     "line_login": "L'appareil demande un mot de passe",
     "line_login_hint": "Le mot de passe est aussi enregistré sur la passerelle. Utilise un compte réservé à cet usage.",

@@ -12399,6 +12399,7 @@
     "line_address_hint": "Adresa IP, din rețeaua locației, a adaptorului sau routerului la care este conectată linia. Trebuie să accepte apeluri prin SIP.",
     "line_address_invalid": "Introdu o adresă IP din rețeaua locației, de exemplu 192.168.1.30.",
     "line_calls_invalid": "Folosește un număr de la 1 la 30.",
+    "line_country": "Pe această linie ies doar numerele de urgență ale țării locației ({country}); celelalte au nevoie în continuare de conexiunea la server.",
     "line_intro": "Cât timp gateway-ul nu ajunge la server, sună numerele de urgență pe această linie.",
     "line_login": "Dispozitivul cere o parolă",
     "line_login_hint": "Parola se salvează și pe gateway. Folosește un cont care este doar pentru asta.",

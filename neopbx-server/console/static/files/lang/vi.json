@@ -12397,6 +12397,7 @@
     "line_address_hint": "Địa chỉ IP, trong mạng của địa điểm, của bộ chuyển đổi hoặc bộ định tuyến mà đường dây được nối vào. Thiết bị phải nhận cuộc gọi qua SIP.",
     "line_address_invalid": "Nhập một địa chỉ IP trong mạng của địa điểm, ví dụ 192.168.1.30.",
     "line_calls_invalid": "Dùng một số từ 1 đến 30.",
+    "line_country": "Chỉ các số khẩn cấp của quốc gia nơi đặt địa điểm ({country}) được gọi qua đường dây này; các số khác vẫn cần kết nối tới máy chủ.",
     "line_intro": "Khi cổng không liên lạc được với máy chủ, cổng gọi các số khẩn cấp qua đường dây này.",
     "line_login": "Thiết bị yêu cầu mật khẩu",
     "line_login_hint": "Mật khẩu cũng được lưu trên cổng. Hãy dùng một tài khoản chỉ dành cho việc này.",

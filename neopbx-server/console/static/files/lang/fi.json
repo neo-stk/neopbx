@@ -12397,6 +12397,7 @@
     "line_address_hint": "Sen sovittimen tai reitittimen IP-osoite toimipisteen omassa verkossa, johon linja on kytketty. Sen on otettava puheluita vastaan SIP:llä.",
     "line_address_invalid": "Anna toimipisteen oman verkon IP-osoite, esimerkiksi 192.168.1.30.",
     "line_calls_invalid": "Käytä lukua väliltä 1–30.",
+    "line_country": "Tämän linjan kautta soitetaan vain toimipisteen maan ({country}) hätänumeroihin; muut tarvitsevat edelleen yhteyden palvelimeen.",
     "line_intro": "Kun yhdyskäytävä ei tavoita palvelinta, se soittaa hätänumeroihin tämän linjan kautta.",
     "line_login": "Laite pyytää salasanaa",
     "line_login_hint": "Salasana tallennetaan myös yhdyskäytävään. Käytä tiliä, joka on vain tätä varten.",

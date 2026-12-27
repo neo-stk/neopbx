@@ -12397,6 +12397,7 @@
     "line_address_hint": "L'indirizzo IP, nella rete della sede, dell'adattatore o del router a cui è collegata la linea. Deve accettare chiamate via SIP.",
     "line_address_invalid": "Inserisci un indirizzo IP della rete della sede, per esempio 192.168.1.30.",
     "line_calls_invalid": "Usa un numero da 1 a 30.",
+    "line_country": "Su questa linea escono solo i numeri di emergenza del paese della sede ({country}); gli altri hanno ancora bisogno del collegamento al server.",
     "line_intro": "Finché il gateway non raggiunge il server, chiama i numeri di emergenza su questa linea.",
     "line_login": "Il dispositivo chiede una password",
     "line_login_hint": "La password viene salvata anche sul gateway. Usa un account che serve solo a questo.",

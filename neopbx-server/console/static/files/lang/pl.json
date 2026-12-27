@@ -12401,6 +12401,7 @@
     "line_address_hint": "Adres IP, w sieci lokalizacji, adaptera lub routera, do którego podłączona jest linia. Musi przyjmować połączenia przez SIP.",
     "line_address_invalid": "Podaj adres IP z sieci lokalizacji, na przykład 192.168.1.30.",
     "line_calls_invalid": "Użyj liczby od 1 do 30.",
+    "line_country": "Przez tę linię wychodzą tylko numery alarmowe kraju lokalizacji ({country}); pozostałe nadal wymagają połączenia z serwerem.",
     "line_intro": "Dopóki bramka nie ma połączenia z serwerem, dzwoni pod numery alarmowe przez tę linię.",
     "line_login": "Urządzenie wymaga hasła",
     "line_login_hint": "Hasło jest zapisywane także na bramce. Użyj konta, które służy tylko do tego.",
