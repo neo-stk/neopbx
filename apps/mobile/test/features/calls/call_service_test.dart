@@ -2146,6 +2146,17 @@ void main() {
       await _pumpMicrotasks();
       expect(session.lastReferTarget, contains('110'));
       expect(dialer.openedNumbers, isEmpty);
+
+      await desktop.call('112');
+      await _pumpMicrotasks();
+      final second = localUas['fernhill']!.sessions.last;
+      expect(second, isNot(same(session)));
+      await second.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      final before = told;
+      second.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      expect(told, greaterThan(before), reason: 'the time for a call back counts from the end');
     });
 
     // The phone's country is its time zone's on an iPhone (P95, #1336),

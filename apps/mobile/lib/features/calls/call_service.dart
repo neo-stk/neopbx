@@ -148,8 +148,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// else runs.
   final bool ringsItself;
 
-  /// An emergency call is up: told again and again until it ends.
+  /// An emergency call is up, and once more when it has ended.
   final void Function()? onEmergencyCall;
+  bool _emergencyUp = false;
 
   /// Asked before the app rings itself: false while the computer's do not
   /// disturb is on (the call still shows, silently).
@@ -455,13 +456,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       for (final slot in _slots.values)
         if (slot.engine.state.calls.any((c) => !c.isEnded && !_isStuck(slot, c))) slot.system.id,
     };
-    if (_slots.values.any(
+    final emergency = _slots.values.any(
       (slot) => slot.engine.state.calls.any(
         (c) => !c.isEnded && (_callMeta[_callKey(slot.system.id, c.id)]?.emergency ?? false),
       ),
-    )) {
-      onEmergencyCall?.call();
-    }
+    );
+    if (emergency || _emergencyUp) onEmergencyCall?.call();
+    _emergencyUp = emergency;
     if (setEquals(now, _systemsInCall)) return;
     // The last call of a system with a sign-out waiting ended: its phone goes now, before anything
     // else can ring or be dialled on it (#1834)
