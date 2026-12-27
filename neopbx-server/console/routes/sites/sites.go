@@ -374,7 +374,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
-	h.svc.Drop(s.ID)
+	h.svc.Forget(s)
 	h.changed()
 	kit.OK(w, r, nil)
 }
@@ -462,8 +462,7 @@ func (h *handlers) unpair(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
-	h.svc.ForgetLine(s.ID)
-	h.svc.Drop(s.ID)
+	h.svc.Forget(s)
 	if saved, ok := h.reread(w, r, s.ID); ok {
 		kit.OK(w, r, saved)
 	}
@@ -529,18 +528,22 @@ func (h *handlers) testLine(w http.ResponseWriter, r *http.Request) {
 	if !ok || !system(w, r, "trunk.edit") || !h.stepUp(w, r) {
 		return
 	}
-	if err := h.svc.StartLineTest(r.Context(), s, in.Number); err != nil {
-		fail(w, r, "test the emergency line", err)
-		return
-	}
-	line := h.svc.LineStatus(s.ID)
+	var number string
 	if !h.write(w, r, "test the emergency line", func(tx *store.Tx) error {
+		var err error
+		if number, err = h.svc.CheckLineTest(r.Context(), tx, s, in.Number); err != nil {
+			return err
+		}
 		return audit(r, tx, auditlog.Entry{Action: sites.ActionLineTested, TargetType: "site", TargetID: idText(s.ID), DepartmentID: dept(s),
-			Details: map[string]any{"name": s.Name, "number": line.Test.Number}})
+			Details: map[string]any{"name": s.Name, "number": number}})
 	}) {
 		return
 	}
-	kit.OK(w, r, line)
+	if err := h.svc.StartLineTest(s.ID, number); err != nil {
+		fail(w, r, "test the emergency line", err)
+		return
+	}
+	kit.OK(w, r, h.svc.LineStatus(s.ID))
 }
 
 // Status is the tunnel's state of a site.

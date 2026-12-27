@@ -9,6 +9,7 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -30,10 +31,13 @@ const ringsFor = 5 * time.Minute
 // the people on site. The gateway tells a call again until this returns nil.
 func siteLineCalled(db *store.DB, tell func(onsite.Notice)) func(context.Context, int64, sbc.LineCall) error {
 	journal := calling.NewJournal(db)
+	var one sync.Mutex // a gateway may tell a call again before the first is written
 	return func(ctx context.Context, siteID int64, c sbc.LineCall) error {
 		if len(c.ID) > 64 || c.ID == "" || strings.Trim(c.ID, "0123456789abcdef") != "" {
 			return nil // no call this server can keep
 		}
+		one.Lock()
+		defer one.Unlock()
 		id := fmt.Sprintf("site%d-%s", siteID, c.ID)
 		var had int
 		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM calls WHERE id = ?`, id).Scan(&had); err != nil || had > 0 {
@@ -44,14 +48,20 @@ func siteLineCalled(db *store.DB, tell func(onsite.Notice)) func(context.Context
 			return err
 		}
 		now := time.Now()
+		// The gateway's clock may be wrong by years: what counts is how long ago
+		// each time was as it told the call
 		at := func(unix int64) time.Time {
 			if unix <= 0 {
 				return time.Time{}
 			}
-			if t := time.Unix(unix, 0); t.Before(now) {
+			t := time.Unix(unix, 0)
+			if c.Now > 0 {
+				t = now.Add(-time.Duration(max(c.Now-unix, 0)) * time.Second)
+			}
+			if t.Before(now) {
 				return t
 			}
-			return now // the gateway's clock is ahead
+			return now
 		}
 		rec := engine.CallRecord{ID: id, Direction: engine.DirectionOutbound, Emergency: true, To: engine.Party{Number: c.Number},
 			StartedAt: at(c.At), AnsweredAt: at(c.AnsweredAt), EndedAt: at(c.EndedAt), EndedBy: engine.EndedByCaller}

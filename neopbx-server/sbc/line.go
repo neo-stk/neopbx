@@ -97,6 +97,9 @@ const (
 // it can be reached. Times are Unix seconds, 0 for never.
 type LineCall struct {
 	ID string `json:"id"`
+	// Now is the gateway's clock as it tells the call. A small machine has no clock
+	// that goes on without power, so the server counts the other times from it.
+	Now int64 `json:"now"`
 	// LANAddress is the phone's address, User the name it called as, which
 	// nobody checked.
 	LANAddress string `json:"lan_address"`

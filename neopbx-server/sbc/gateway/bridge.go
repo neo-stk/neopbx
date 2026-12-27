@@ -31,14 +31,14 @@ type side struct {
 	// from as well: a phone behind a NAT of its own sends from there.
 	to, toRTCP netip.AddrPort
 	host       netip.Addr
-	heard      time.Time // its last packet of sound
+	heard      time.Time // its last packet, of sound or RTCP
 }
 
-// talks reports whether sound came from the side within the last seconds.
-func (s *side) talks() bool {
+// lastHeard is when the last packet came from the side, zero for never.
+func (s *side) lastHeard() time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return time.Since(s.heard) < 5*time.Second
+	return s.heard
 }
 
 func (s *side) port() int { return s.rtp.LocalAddr().(*net.UDPAddr).Port }
@@ -145,9 +145,7 @@ func pass(from, to *side, rtcp bool) {
 		ours := at.Addr() == want.Addr() || at.Addr() == from.host
 		if ours {
 			*want = at
-			if !rtcp {
-				from.heard = time.Now()
-			}
+			from.heard = time.Now()
 		}
 		from.mu.Unlock()
 		if !ours {

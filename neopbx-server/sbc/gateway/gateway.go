@@ -47,11 +47,14 @@ type Gateway struct {
 
 	mu    sync.Mutex
 	state State
-	link  sbc.Link
-	out   *outbox // writes into link
-	gone  bool    // nothing came over link for goneAfter
-	away  bool    // nothing came over link for ownAfter
-	byWS  bool    // the last tunnel was a WebSocket
+	// sure is a LAN that was given, or found on the way to the server; any
+	// other is looked for again (findLAN).
+	sure bool
+	link sbc.Link
+	out  *outbox // writes into link
+	gone bool    // nothing came over link for goneAfter
+	away bool    // nothing came over link for ownAfter
+	byWS bool    // the last tunnel was a WebSocket
 	// holdUntil is how long after its end calls wait for the next tunnel;
 	// goodbye is whether the server said that it stops
 	holdUntil time.Time
@@ -147,9 +150,8 @@ func (g *Gateway) Run(ctx context.Context) error {
 	g.mu.Lock()
 	settings := g.state.Settings.WithDefaults()
 	g.mu.Unlock()
-	if !g.LAN.IsValid() {
-		g.LAN = lanAddressToward(g.server())
-	}
+	g.sure = g.LAN.IsValid()
+	g.findLAN(ctx)
 	g.log().SetLevel(settings.LogLevel)
 	g.lan = newLANSide(g)
 	if err := g.lan.apply(ctx, settings); err != nil {
@@ -207,7 +209,9 @@ func (g *Gateway) welcome(ctx context.Context, body []byte) error {
 	g.mu.Lock()
 	g.state.SiteName = w.SiteName
 	g.state.Settings = w.Settings
-	g.state.Line = w.Line
+	if !w.KeepLine {
+		g.state.Line = w.Line
+	}
 	for _, p := range w.Pins {
 		if n, ok := sbc.NormalizePin(p); ok && !slices.Contains(g.state.Pins, n) {
 			g.state.Pins = append(g.state.Pins, n)
@@ -227,8 +231,26 @@ func (g *Gateway) welcome(ctx context.Context, body []byte) error {
 	if err := g.lan.apply(ctx, settings); err != nil {
 		return err
 	}
-	g.lan.own.apply(ctx, w.Line)
+	g.lan.own.apply(ctx, s.Line)
 	return nil
+}
+
+// forgetLine drops the site's own line with its password: the server does not know
+// this gateway any more.
+func (g *Gateway) forgetLine(ctx context.Context) {
+	g.mu.Lock()
+	had := g.state.Line != nil
+	g.state.Line = nil
+	s := g.state
+	g.mu.Unlock()
+	if !had {
+		return
+	}
+	g.log().Errorf("the server does not know this gateway any more; it forgets the site's emergency line")
+	if err := SaveState(g.Dir, s); err != nil {
+		g.log().Errorf("save the state: %v", err)
+	}
+	g.lan.own.apply(ctx, nil)
 }
 
 func (g *Gateway) mediaLoop(ctx context.Context, l sbc.Link) {
@@ -339,18 +361,76 @@ func (g *Gateway) StatusHandler() http.Handler {
 	return mux
 }
 
-// lanAddressToward is the address this machine uses toward the server,
-// which is its LAN address in an office whose router does NAT.
-func lanAddressToward(u *url.URL) netip.Addr {
-	host := "192.0.2.1"
+// nameLimit is how long a start waits for the server's name: without the internet
+// nobody resolves it, and the phones wait.
+const nameLimit = 2 * time.Second
+
+// lanAddressToward is the address this machine uses toward the server, which is its
+// LAN address in an office whose router does NAT. While the server's name does not
+// resolve it is the one toward the internet, and sure is false.
+func lanAddressToward(ctx context.Context, u *url.URL) (a netip.Addr, sure bool) {
+	ctx, cancel := context.WithTimeout(ctx, nameLimit)
+	defer cancel()
 	if u != nil && u.Hostname() != "" {
-		host = u.Hostname()
+		if a, err := routeTo(ctx, net.JoinHostPort(u.Hostname(), "443")); err == nil {
+			return a, true
+		}
 	}
-	c, err := net.Dial("udp", net.JoinHostPort(host, "443"))
+	if a, err := routeTo(ctx, "192.0.2.1:443"); err == nil {
+		return a, false
+	}
+	return netip.IPv4Unspecified(), false
+}
+
+// routeTo is this machine's address toward another one. Nothing is sent.
+func routeTo(ctx context.Context, addr string) (netip.Addr, error) {
+	c, err := (&net.Dialer{}).DialContext(ctx, "udp", addr)
 	if err != nil {
-		return netip.IPv4Unspecified()
+		return netip.Addr{}, err
 	}
 	defer c.Close()
-	a, _ := netip.ParseAddrPort(c.LocalAddr().String())
-	return a.Addr().Unmap()
+	return c.LocalAddr().(*net.UDPAddr).AddrPort().Addr().Unmap().WithZone(""), nil
+}
+
+// lanAddress is the address phones reach the gateway at.
+func (g *Gateway) lanAddress() netip.Addr {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.LAN
+}
+
+// findLAN looks for that address, unless it is known for sure: a gateway that started
+// without a network or a name server finds it once it reaches the server.
+func (g *Gateway) findLAN(ctx context.Context) {
+	g.mu.Lock()
+	sure, old := g.sure, g.LAN
+	g.mu.Unlock()
+	if sure {
+		return
+	}
+	a, sure := lanAddressToward(ctx, g.server())
+	if a.IsUnspecified() && old.IsValid() {
+		return
+	}
+	g.mu.Lock()
+	g.LAN, g.sure = a, sure
+	g.mu.Unlock()
+	if g.lan != nil && a != old {
+		g.log().Infof("phones reach the gateway at %s", a)
+		if m := g.lan.mediaNow(); m != nil {
+			m.SetAdvertise(a)
+		}
+	}
+}
+
+// toward is the gateway's address on the way to a device of the site, such as the
+// phone of a call it carries itself.
+func (g *Gateway) toward(a netip.Addr) netip.Addr {
+	if g.Bind.IsValid() {
+		return g.Bind
+	}
+	if own, err := routeTo(context.Background(), netip.AddrPortFrom(a, 9).String()); err == nil {
+		return own
+	}
+	return g.lanAddress()
 }

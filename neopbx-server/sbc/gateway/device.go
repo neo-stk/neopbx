@@ -31,8 +31,9 @@ const (
 	// included.
 	deviceSilent = 4 * time.Second
 	// deviceSlow is how long a device that said it is trying gets to ring: a
-	// mobile adapter may need a while to find its network.
-	deviceSlow = 30 * time.Second
+	// mobile adapter may need a while to find its network. The server gets the
+	// call meanwhile when it is there (waiting.deliver).
+	deviceSlow = 20 * time.Second
 	// hangUpFor is how long a BYE or a CANCEL is sent again.
 	hangUpFor = 8 * time.Second
 )
@@ -468,6 +469,8 @@ func (c *deviceCall) transaction(raw []byte, br, uri, to string, seq uint64) *sb
 		case <-over:
 			return nil
 		case <-slow.C:
+			// The call goes on elsewhere at once, and the device is told
+			c.tell(deviceFailed, nil)
 			c.hangUp()
 		case <-stop:
 			// A CANCEL may only follow the device's first word

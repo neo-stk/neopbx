@@ -39,7 +39,8 @@ type waitingCall struct {
 	// trying is a call the site's own line has now, tried one it did not take;
 	// giveUp ends the try.
 	trying, tried bool
-	giveUp        func()
+	giveUp        func(server bool)
+	line          bool // the call is the line's
 }
 
 // newCall is a phone's INVITE of a new call.
@@ -69,7 +70,11 @@ const (
 	oweLimit = 2 * time.Minute
 	// maxWaiting and maxWaitingBytes are how many calls of a kind are kept;
 	// further ones go on without: they get 503 only while there is no tunnel.
-	maxWaiting      = 256
+	maxWaiting = 256
+	// lineAlone is how long the site's own line has a call for itself while the
+	// server is silent. If nothing rings by then the call goes into the silent
+	// tunnel as well: the line may only stand still.
+	lineAlone       = 5 * time.Second
 	maxWaitingBytes = 2 << 20
 )
 
@@ -147,8 +152,14 @@ func (w *waiting) answered(flow string, m *sbc.Message) (late bool) {
 		return false
 	}
 	if c.refusal == nil {
+		if c.trying && m.Status >= 300 && m.Status != 401 && m.Status != 407 {
+			// The server can't take the call, as while it starts: the line goes
+			// on, and the server gets the call again if that fails
+			c.due = false
+			return true
+		}
 		if c.giveUp != nil {
-			c.giveUp()
+			c.giveUp(true)
 		}
 		w.drop(key)
 		return false
@@ -208,8 +219,16 @@ func (c *waitingCall) close(refusal []byte) {
 	c.refusal, c.at = refusal, time.Now()
 	c.due, c.settled = c.sent, !c.sent
 	if c.giveUp != nil {
-		c.giveUp()
+		c.giveUp(false)
 	}
+}
+
+// ofLine reports whether a message belongs to a call the site's own line took.
+func (w *waiting) ofLine(flow string, m *sbc.Message) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	c := w.calls[callKey(flow, m)]
+	return c != nil && c.line
 }
 
 // divert are the calls the site's own line may try, which it does now.
@@ -226,16 +245,17 @@ func (w *waiting) divert() map[string]*waitingCall {
 	return out
 }
 
-// tries notes how to end the line's try; false when the call is over.
-func (w *waiting) tries(key string, giveUp func()) bool {
+// tries notes how to end the line's try, and ends it when the server answered or
+// the phone hung up in between.
+func (w *waiting) tries(key string, giveUp func(server bool)) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	c := w.calls[key]
 	if c == nil || c.refusal != nil {
-		return false
+		giveUp(c == nil)
+		return
 	}
 	c.giveUp = giveUp
-	return true
 }
 
 // untried has a call wait for the server again. With later the line may try it
@@ -250,17 +270,19 @@ func (w *waiting) untried(key string, later bool) {
 }
 
 // taken makes a call the line's: the server's answers do not reach the phone any
-// more, and it gets the CANCEL. nil when the server answered it first or the
+// more, and it gets the CANCEL. own is told under the lock, so that no message of
+// the phone falls between the two. nil when the server answered it first or the
 // phone gave up.
-func (w *waiting) taken(key string) *waitingCall {
+func (w *waiting) taken(key string, own func()) *waitingCall {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	c := w.calls[key]
 	if c == nil || c.refusal != nil {
 		return nil
 	}
-	c.giveUp, c.trying = nil, false
+	c.giveUp, c.trying, c.line = nil, false, true
 	c.close(c.away)
+	own()
 	return c
 }
 
@@ -311,13 +333,14 @@ func (w *waiting) again() {
 }
 
 // deliver puts what the server is to get into a tunnel, emergency calls first,
-// until put takes no more.
-func (w *waiting) deliver(put func(sbc.Frame) bool) {
+// until put takes no more. A call the site's own line tries goes there too, unless
+// the server is away.
+func (w *waiting) deliver(put func(sbc.Frame) bool, away bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	var due []*waitingCall
 	for _, c := range w.calls {
-		if c.due && !c.trying {
+		if c.due && !(c.trying && away && time.Since(c.at) < lineAlone) {
 			due = append(due, c)
 		}
 	}

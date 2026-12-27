@@ -136,8 +136,10 @@ tunnel have unread over 16 MiB. The gateway opens at most 256 at once, and furth
 
 On both transports the server accepts at most 4 KiB for the `hello` body. It reads the next
 frame only after it has verified the gateway and checked that the site is enabled.
-A `hello` with a wrong secret ends the connection with `site_auth_failed`; the server counts the
-failure against the address like a failed sign-in.
+A `hello` with a secret no site has ends the connection with `site_auth_failed`; the server counts the
+failure against the address like a failed sign-in. After ten within 15 minutes it refuses the address
+with `too_many_failures` before it reads a secret, so that nobody's guesses make a gateway think its site
+is gone.
 
 ### Reconnecting
 
@@ -244,6 +246,7 @@ gateway keeps them in `state.json`, so the line works when gateway and server lo
 | said goodbye | At once |
 | the tunnel ended otherwise | After 2 seconds without a new tunnel |
 | is silent | After 8 seconds of silence: 6 for the gateway to give the tunnel up, 2 for its search |
+| comes back while the line still tries | The server gets the call as well, and whoever answers first has it |
 
 A silent server may have got the call as well, so the emergency services can get a second call that
 nobody speaks on; the gateway cancels it as soon as it reaches the server.
@@ -251,17 +254,26 @@ nobody speaks on; the gateway cancels it as soon as it reaches the server.
 - **A line that does not take the call** changes nothing: when it refuses or says nothing for 4 seconds,
   the call waits for the server as at a site without a line, and hears `503` when that is over. So does
   a call when all calls the line takes at once are in use (`calls`, 1 unless set).
+- **A device that says only that it is trying** (`100`) has 20 seconds to ring, since a mobile adapter may
+  look for its network first. The call does not wait for it alone: a server that is back gets it at once,
+  and a tunnel that is silent gets it 5 seconds after it was dialled, because the line may only stand
+  still. The server's first word ends the try at the line; a refusal of the server does not. When the 20
+  seconds are over and there is no server, the phone hears `503`.
 - **A call stays where it is.** Once it rings on the line it stays there when the server is back, and
   one that was answered ends only when one of the two hangs up. If the phone's confirmation of the
   answer never comes, the call goes on as long as the phone sends sound.
+- **A phone that is gone**, with an empty battery for example, must not keep the line. Once nothing at
+  all came from the phone for 10 seconds, no sound, no RTCP and no message, a new emergency call takes
+  the line from its call. Without a new one the call ends after 10 minutes.
 - **Who may use it:** any phone with an address in one of the gateway's own private networks. The
   gateway can't check a phone's password without the server. It has no list of who may call, because a
   call to the emergency services must not fail for that.
-- **Afterwards** the gateway tells the server about every call, with the time, the phone's address and
-  the user name the phone gave, which nobody checked. The server writes it into the call log and the
-  event log and tells the people on site ([who hears of an emergency call](trunks-and-call-rules.md)).
-  Their phones ring only for a call of the last 5 minutes. Until the server has written a call down, the
-  gateway keeps it in `line-calls.json`, at most 200.
+- **Afterwards** the gateway tells the server about every call the line had or did not take, with the
+  phone's address and the user name the phone gave, which nobody checked. It says how long ago the call
+  was, since a small machine may have the wrong time after a power cut. The server writes it into the
+  call log and the event log and tells the people on site ([who hears of an emergency
+  call](trunks-and-call-rules.md)). Their phones ring only for a call of the last 5 minutes. Until the
+  server has written a call down, the gateway keeps it in `line-calls.json`, at most 200.
 - **The number shown** is the site's emergency caller ID, in From and `P-Asserted-Identity`. Whether the
   device or its line uses it is up to them.
 - **Audio** goes through the gateway, from the phone to the device. The two agree on the codec
@@ -285,6 +297,15 @@ password, make an account that is only for this, because the password is also in
 `state.json`, which only its own user can read. If a gateway is lost or stolen, change that password on
 the device. The people at the site should know that only emergency numbers work while the server is
 away. A call back over the line does not reach NeoPBX (#3244), so keep a phone connected to it.
+
+When the site is deleted or its gateway forgotten, a connected gateway drops the line and its password
+before the tunnel ends, and one that is away as soon as it reaches the server, which does not know it any
+more (`site_auth_failed`). When the server can't read the line's settings for a moment, it tells the
+gateway to keep what it has.
+
+The gateway may start before its network or a name server is there. For a call over the line it names its
+own address on the way to that phone, and it opens the way to the device again every 5 seconds and at each
+call.
 
 A gateway from before this knows no such line. It gets neither the settings nor the password, answers
 `503` as before, and the site's page says that it needs an update.

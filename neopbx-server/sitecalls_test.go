@@ -3,6 +3,7 @@ package main
 import (
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -86,6 +87,35 @@ func TestACallOverASitesOwnLineIsWrittenDownOnce(t *testing.T) {
 		if err := db.QueryRow(ctx, `SELECT COUNT(*), MAX(details) FROM event_log WHERE code LIKE 'site.emergency_call%'`).Scan(&n, &details); err != nil || n != 2 || !strings.Contains(details, "192.168.1.") {
 			t.Errorf("%d events, %s, %v", n, details, err)
 		}
+		// Told many times at once it is still one call, and one word to the people
+		var all sync.WaitGroup
+		many := sbc.LineCall{ID: "cc33", Number: "112", Outcome: sbc.LineAnswered, At: now.Add(-time.Minute).Unix(), EndedAt: now.Unix()}
+		for range 8 {
+			all.Go(func() {
+				if err := called(ctx, site, many); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		all.Wait()
+		if len(told) != 3 {
+			t.Fatalf("the people on site are told %d times", len(told)-2)
+		}
+		told = told[:2]
+		// A gateway whose clock begins in 1970 says how long ago the call was
+		if err := called(ctx, site, sbc.LineCall{ID: "dd44", Number: "112", Outcome: sbc.LineAnswered, Now: 1000, At: 910, AnsweredAt: 915, EndedAt: 940}); err != nil {
+			t.Fatal(err)
+		}
+		var began, ended string
+		if err := db.QueryRow(ctx, `SELECT started_at, ended_at FROM calls WHERE id LIKE '%-dd44'`).Scan(&began, &ended); err != nil {
+			t.Fatal(err)
+		}
+		for text, ago := range map[string]time.Duration{began: 90 * time.Second, ended: time.Minute} {
+			if at, err := time.Parse(time.RFC3339, text); err != nil || time.Since(at)-ago < -2*time.Second || time.Since(at)-ago > 10*time.Second {
+				t.Errorf("a time %s ago is written down as %s, %v", ago, text, err)
+			}
+		}
+		told = told[:2]
 		if len(told) != 2 || told[0].DeviceID != device || told[0].Quiet || told[0].Site != site || told[1].DeviceID != 0 || !told[1].Quiet || told[1].SiteName != "Hamburg" {
 			t.Errorf("the people on site are told %+v", told)
 		}

@@ -102,7 +102,7 @@ func (s *lanSide) apply(ctx context.Context, set sbc.Settings) error {
 				go s.sipLoop(c)
 			}
 		}
-		s.g.log().Infof("phones register at %s:%d", s.g.LAN, set.SIPPort)
+		s.g.log().Infof("phones register at %s:%d", s.g.lanAddress(), set.SIPPort)
 	}
 	if s.sipTCP == nil {
 		// Another program on the TCP port must not keep the phones on UDP
@@ -123,7 +123,7 @@ func (s *lanSide) apply(ctx context.Context, set sbc.Settings) error {
 		if s.media != nil {
 			s.media.Close()
 		}
-		s.media = &sbc.Media{Phones: true, Bind: s.g.Bind, Advertise: s.g.LAN, PortLo: lo, PortHi: hi,
+		s.media = &sbc.Media{Phones: true, Bind: s.g.Bind, Advertise: s.g.lanAddress(), PortLo: lo, PortHi: hi,
 			Emergency: numbering.EmergencyAnywhere, Send: s.sendMedia}
 		go s.sweep(ctx, s.media)
 	}
@@ -146,7 +146,7 @@ func (s *lanSide) apply(ctx context.Context, set sbc.Settings) error {
 		s.pnp = &provisioning.PnP{URL: func(context.Context) string {
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			return "https://" + net.JoinHostPort(s.g.LAN.String(), strconv.Itoa(s.settings.ProvisioningPort)) + "/provisioning/mac/"
+			return "https://" + net.JoinHostPort(s.g.lanAddress().String(), strconv.Itoa(s.settings.ProvisioningPort)) + "/provisioning/mac/"
 		}}
 		go func() {
 			_ = s.pnp.Serve(pctx, in, out)
@@ -322,7 +322,7 @@ func (s *lanSide) sendUDP(flow string, to netip.AddrPort, raw []byte) {
 // fromPhone passes a phone's message into the tunnel; answer sends the
 // phone what the gateway says itself.
 func (s *lanSide) fromPhone(flow string, msg *sbc.Message, answer func([]byte)) {
-	if s.own.takes(flow, msg) || s.waiting.repeated(flow, msg, answer) || s.own.registers(flow, msg, answer) {
+	if s.own.takes(flow, msg) || s.waiting.ofLine(flow, msg) && s.own.takes(flow, msg) || s.waiting.repeated(flow, msg, answer) || s.own.registers(flow, msg, answer) {
 		return
 	}
 	if s.waiting.cancelled(flow, msg, answer) {
@@ -395,11 +395,9 @@ func (s *lanSide) divert() {
 			continue
 		}
 		w.answer(sbc.Response(invite, 100, "Trying"))
-		if !s.waiting.tries(key, c.giveUp) {
-			c.giveUp() // the phone hung up in between
-		}
+		s.waiting.tries(key, c.giveUp)
 		go c.run(func() bool {
-			w := s.waiting.taken(key)
+			w := s.waiting.taken(key, c.own)
 			if w == nil {
 				return false
 			}
@@ -465,7 +463,7 @@ func (s *lanSide) toPhone(flow string, raw []byte) {
 			s.mu.Lock()
 			port := s.settings.SIPPort
 			s.mu.Unlock()
-			msg.PointContactsAt(netip.AddrPortFrom(s.g.LAN, uint16(port)).String())
+			msg.PointContactsAt(netip.AddrPortFrom(s.g.lanAddress(), uint16(port)).String())
 			if tcp {
 				msg.SetContactTransport("tcp")
 			}

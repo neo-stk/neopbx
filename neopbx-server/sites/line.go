@@ -1,10 +1,13 @@
 package sites
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -174,6 +177,9 @@ type lineConn struct {
 	knows  bool // the gateway knows such a line
 	state  *sbc.LineState
 	pushed string // the line the gateway has
+	// forgets and forgot wait for the gateway to have dropped its line (takeLine).
+	forgets []byte
+	forgot  chan struct{}
 }
 
 // TestsPerDay is how many test calls a site makes within 24 hours: they cost
@@ -218,24 +224,24 @@ func (s *Service) LineStatus(id int64) LineStatus {
 	return out
 }
 
-// lineOf is the line as the gateway gets it, nil for none.
-func (s *Service) lineOf(ctx context.Context, site Site) *sbc.EmergencyLine {
+// lineOf is the line as the gateway gets it, nil for none. An error says that it
+// could not be read, which is not the same.
+func (s *Service) lineOf(ctx context.Context, site Site) (*sbc.EmergencyLine, error) {
 	l := site.EmergencyLine
 	if l == nil || s.o.Secrets == nil {
-		return nil
+		return nil, nil
 	}
 	out := &sbc.EmergencyLine{Address: l.Address, Port: l.Port, User: l.User, Calls: l.Calls, CallerID: site.EmergencyCallerID}
 	var err error
 	if l.sealed != "" {
 		if out.Password, err = s.o.Secrets.Open(l.sealed); err != nil {
-			log.Printf("ERROR: sites: the password of the emergency line of %q cannot be read, enter it again: %v", site.Name, err)
+			return nil, fmt.Errorf("its password cannot be read, enter it again: %w", err)
 		}
 	}
 	if out.Forms, out.Codes, out.Outside, err = calling.SiteNumbers(ctx, s.o.DB, site.Country); err != nil {
-		log.Printf("ERROR: sites: the emergency numbers for the line of %q: %v", site.Name, err)
-		return nil
+		return nil, fmt.Errorf("its emergency numbers: %w", err)
 	}
-	return out
+	return out, nil
 }
 
 // lineChanged pushes the settings again when the line is another one than the
@@ -251,9 +257,18 @@ func (sc *siteConn) lineChanged(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	if line := sc.s.lineOf(ctx, site); lineText(line) != pushed && (line != nil || site.EmergencyLine == nil) {
+	if line, err := sc.s.lineOf(ctx, site); err == nil && lineText(line) != pushed {
 		sc.s.Push(ctx, sc.id)
 	}
+}
+
+// pushedText names the line of a welcome for lineChanged; one the gateway was told
+// to keep is pushed again once it can be read.
+func pushedText(w sbc.Welcome) string {
+	if w.KeepLine {
+		return "kept"
+	}
+	return lineText(w.Line)
 }
 
 func lineText(l *sbc.EmergencyLine) string {
@@ -264,76 +279,136 @@ func lineText(l *sbc.EmergencyLine) string {
 	return string(b)
 }
 
-// ForgetLine takes the line from a connected gateway before the site's gateway is
-// forgotten, so its password does not stay there.
-func (s *Service) ForgetLine(id int64) {
+// Forget is for a site that was deleted or whose gateway was forgotten: a connected
+// gateway drops the emergency line with its password, and then the tunnel ends. One
+// that is away drops it when it asks for the site again and the server does not know
+// it (sbc.ReasonUnknownGateway).
+func (s *Service) Forget(site Site) {
+	s.takeLine(site)
+	s.Drop(site.ID)
+}
+
+// takeLine has the gateway drop its line and returns once it did, at the latest
+// after forgetLimit: what is written into a tunnel that ends at once is lost.
+func (s *Service) takeLine(site Site) {
 	s.mu.Lock()
-	sc := s.live[id]
+	sc := s.live[site.ID]
 	s.mu.Unlock()
 	if sc == nil {
 		return
 	}
-	site, err := Get(sc.ctx, s.o.DB, id)
-	if err != nil {
+	token, forgot := []byte(sbc.NewSecret()[:32]), make(chan struct{})
+	sc.mu.Lock()
+	l, knows := sc.link, sc.line.knows
+	sc.line.forgets, sc.line.forgot = token, forgot
+	sc.mu.Unlock()
+	if l == nil || !knows {
 		return
 	}
 	site.EmergencyLine = nil
-	sc.mu.Lock()
-	l, knows := sc.link, sc.line.knows
-	sc.mu.Unlock()
-	if l != nil && knows {
-		_ = l.WriteFrame(jsonFrame(sbc.FrameConfig, s.welcome(sc.ctx, site, knows)))
+	go func() {
+		// The answer to the ping says that the settings before it were saved
+		if l.WriteFrame(jsonFrame(sbc.FrameConfig, s.welcome(sc.ctx, site, knows))) == nil {
+			_ = l.WriteFrame(sbc.Frame{Type: sbc.FramePing, Body: token})
+		}
+	}()
+	select {
+	case <-forgot:
+	case <-l.Done():
+	case <-time.After(forgetLimit):
 	}
 }
 
-// StartLineTest has a site's gateway call an ordinary number over its line.
-func (s *Service) StartLineTest(ctx context.Context, site Site, number string) error {
+// forgetLimit is how long a site that goes waits for its gateway.
+const forgetLimit = 2 * time.Second
+
+func (sc *siteConn) lineForgotten(token []byte) {
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	if sc.line.forgot != nil && bytes.Equal(token, sc.line.forgets) {
+		close(sc.line.forgot)
+		sc.line.forgot = nil
+	}
+}
+
+// CheckLineTest reports whether a site may make a test call to a number now, and
+// gives the number back as it is dialled. The route writes the audit entry, which
+// counts the calls, in the same transaction, and only then starts the call.
+func (s *Service) CheckLineTest(ctx context.Context, q store.Querier, site Site, number string) (string, error) {
 	if site.EmergencyLine == nil {
-		return ErrLineNone
+		return "", ErrLineNone
 	}
-	plan, err := calling.Plan(ctx, s.o.DB)
+	plan, err := calling.Plan(ctx, q)
 	if err != nil {
-		return err
-	}
-	var made int
-	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = ? AND target_id = ? AND at > ?`,
-		ActionLineTested, itoa(site.ID), store.TimeValue(s.o.Now().Add(-24*time.Hour))).Scan(&made); err != nil {
-		return err
+		return "", err
 	}
 	number = strings.NewReplacer(" ", "", "-", "", "/", "", "(", "", ")", "").Replace(number)
 	if !testNumber(number) || numbering.EmergencyAnywhere(number) {
-		return ErrLineTestNumber
+		return "", ErrLineTestNumber
 	}
 	if _, emergency := plan.Emergency(number); emergency {
-		return ErrLineTestNumber
+		return "", ErrLineTestNumber
 	}
+	if _, err := s.testable(site.ID); err != nil {
+		return "", err
+	}
+	var made int
+	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = ? AND target_id = ? AND at > ?`,
+		ActionLineTested, itoa(site.ID), store.TimeValue(s.o.Now().Add(-24*time.Hour))).Scan(&made); err != nil {
+		return "", err
+	}
+	if made >= TestsPerDay {
+		return "", ErrLineTestLimit
+	}
+	return number, nil
+}
+
+// testable is the tunnel a test call can be asked for over.
+func (s *Service) testable(id int64) (sbc.Link, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sc := s.live[site.ID]
+	return s.testLink(id)
+}
+
+// testLink is testable with s.mu held.
+func (s *Service) testLink(id int64) (sbc.Link, error) {
+	sc := s.live[id]
 	if sc == nil {
-		return ErrLineGateway
+		return nil, ErrLineGateway
 	}
 	sc.mu.Lock()
 	l, knows := sc.link, sc.line.knows
 	sc.mu.Unlock()
 	if l == nil || !knows {
-		return ErrLineGateway
+		return nil, ErrLineGateway
 	}
-	now := s.o.Now()
-	if t := s.tests[site.ID]; t != nil && t.Outcome == "" && now.Sub(t.At.Time) <= testOver {
-		return ErrLineTestRunning
+	if t := s.tests[id]; t != nil && t.Outcome == "" && s.o.Now().Sub(t.At.Time) <= testOver {
+		return nil, ErrLineTestRunning
 	}
-	if made >= TestsPerDay {
-		return ErrLineTestLimit
-	}
-	t := &LineTest{Number: number, At: httpx.TimeOf(now), id: sbc.NewSecret()[:16]}
-	if err := l.WriteFrame(jsonFrame(sbc.FrameLine, sbc.LineMessage{Test: &sbc.LineTest{ID: t.id, Number: number}})); err != nil {
-		return ErrLineGateway
+	return l, nil
+}
+
+// StartLineTest has a site's gateway call a number CheckLineTest allowed over its
+// line.
+func (s *Service) StartLineTest(id int64, number string) error {
+	t := &LineTest{Number: number, At: httpx.TimeOf(s.o.Now()), id: sbc.NewSecret()[:16]}
+	s.mu.Lock()
+	l, err := s.testLink(id)
+	if err != nil {
+		s.mu.Unlock()
+		return err
 	}
 	if s.tests == nil {
 		s.tests = map[int64]*LineTest{}
 	}
-	s.tests[site.ID] = t
+	s.tests[id] = t
+	s.mu.Unlock()
+	if err := l.WriteFrame(jsonFrame(sbc.FrameLine, sbc.LineMessage{Test: &sbc.LineTest{ID: t.id, Number: number}})); err != nil {
+		s.mu.Lock()
+		delete(s.tests, id)
+		s.mu.Unlock()
+		return ErrLineGateway
+	}
 	return nil
 }
 
@@ -369,7 +444,7 @@ func (sc *siteConn) fromLine(l sbc.Link, body []byte) {
 		if sc.s.o.LineCalled == nil {
 			return
 		}
-		call := *m.Call
+		call := clean(*m.Call)
 		go func() {
 			// The gateway tells it again until the server says it is written down
 			if err := sc.s.o.LineCalled(sc.ctx, sc.id, call); err != nil {
@@ -381,4 +456,22 @@ func (sc *siteConn) fromLine(l sbc.Link, body []byte) {
 			_ = l.WriteFrame(jsonFrame(sbc.FrameLine, sbc.LineMessage{Noted: call.ID}))
 		}()
 	}
+}
+
+// clean cuts what a gateway says about a call to what such a call can have.
+func clean(c sbc.LineCall) sbc.LineCall {
+	c.Number = strings.Map(func(r rune) rune {
+		if strings.ContainsRune("+*#0123456789", r) {
+			return r
+		}
+		return -1
+	}, c.Number)
+	c.Number = c.Number[:min(len(c.Number), 32)]
+	c.User = clip(c.User)
+	if a, err := netip.ParseAddr(c.LANAddress); err == nil {
+		c.LANAddress = a.String()
+	} else {
+		c.LANAddress = ""
+	}
+	return c
 }

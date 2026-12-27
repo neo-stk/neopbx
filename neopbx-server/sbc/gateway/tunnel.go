@@ -228,11 +228,15 @@ func (g *Gateway) find(ctx context.Context, soon bool, short int, old func() boo
 				return tunnel{}, false
 			}
 			var t tunnel
+			g.findLAN(ctx)
 			if t, err = hello(ctx, l, g.hello()); err == nil {
 				return t, true
 			}
 			l.Close("")
 			var no refusedError
+			if errors.As(err, &no) && no.reason == sbc.ReasonUnknownGateway {
+				g.forgetLine(ctx)
+			}
 			if errors.As(err, &no) && no.reason != sbc.ReasonStopping {
 				soon = false
 			}
@@ -358,7 +362,7 @@ func (g *Gateway) hello() sbc.Frame {
 	secret := g.state.Secret
 	g.mu.Unlock()
 	host, _ := os.Hostname()
-	b, _ := json.Marshal(sbc.Hello{Secret: secret, Version: g.Version, Host: host, Arch: runtime.GOARCH, LANAddress: g.LAN.String(), Can: []string{sbc.CanLine}})
+	b, _ := json.Marshal(sbc.Hello{Secret: secret, Version: g.Version, Host: host, Arch: runtime.GOARCH, LANAddress: g.lanAddress().String(), Can: []string{sbc.CanLine}})
 	return sbc.Frame{Type: sbc.FrameHello, Body: b}
 }
 
@@ -657,7 +661,7 @@ func (g *Gateway) send(f sbc.Frame) bool {
 // deliver sends the tunnel what the server is to get of the calls that wait. The
 // tunnel is read under the calls' lock: what still went into one that a new one
 // replaces is due again, since take asks for everything after the change.
-func (g *Gateway) deliver() { g.lan.waiting.deliver(g.send) }
+func (g *Gateway) deliver() { g.lan.waiting.deliver(g.send, g.serverAway()) }
 
 // takes reports whether a new call goes to the server or waits for a tunnel to
 // it. A silent server does not count as away for an emergency call.

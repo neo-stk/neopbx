@@ -295,8 +295,8 @@ func (s *Service) Push(ctx context.Context, id int64) {
 	if l != nil {
 		w := s.welcome(ctx, site, knows)
 		sc.mu.Lock()
-		sc.line.pushed = lineText(w.Line)
-		if w.Line == nil {
+		sc.line.pushed = pushedText(w)
+		if w.Line == nil && !w.KeepLine {
 			sc.line.state = nil
 		}
 		sc.mu.Unlock()
@@ -349,7 +349,12 @@ func (s *Service) welcome(ctx context.Context, site Site, knowsLine bool) sbc.We
 		w.Pins = s.o.Pins()
 	}
 	if knowsLine {
-		w.Line = s.lineOf(ctx, site)
+		line, err := s.lineOf(ctx, site)
+		if w.Line = line; err != nil {
+			// Without a line the gateway would drop the one it has, password and all
+			log.Printf("ERROR: sites: the emergency line of %q, whose gateway keeps the one it has: %v", site.Name, err)
+			w.KeepLine = true
+		}
 	}
 	return w
 }
@@ -499,7 +504,7 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 		return
 	}
 	if s.failed(remote, false) {
-		pending.Close("site_auth_failed")
+		pending.Close("too_many_failures")
 		return
 	}
 	type first struct {
@@ -530,8 +535,11 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 		if errors.Is(err, ErrNotFound) {
 			s.failed(remote, true)
 			log.Printf("WARN: sites: a gateway from %s sent an unknown secret", remote)
+			pending.Close(sbc.ReasonUnknownGateway)
+			return
 		}
-		pending.Close("site_auth_failed")
+		log.Printf("ERROR: sites: read the site of a gateway from %s: %v", remote, err)
+		pending.Close("server_error")
 		return
 	}
 	if !site.Enabled {
@@ -546,7 +554,7 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 		link.Close("")
 		return
 	}
-	sc := s.attach(site, link, remote, lineConn{knows: knows, pushed: lineText(w.Line)})
+	sc := s.attach(site, link, remote, lineConn{knows: knows, pushed: pushedText(w)})
 	if sc == nil {
 		reason := "site_dropped"
 		if s.stopping() {
@@ -764,6 +772,8 @@ func (sc *siteConn) frameLoop(l sbc.Link) {
 			sc.fromLine(l, f.Body)
 		case sbc.FramePing:
 			_ = l.WriteFrame(sbc.Frame{Type: sbc.FramePong, Body: f.Body})
+		case sbc.FramePong:
+			sc.lineForgotten(f.Body)
 		case sbc.FrameStats:
 			var st sbc.Stats
 			if json.Unmarshal(f.Body, &st) == nil {

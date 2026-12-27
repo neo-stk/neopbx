@@ -134,6 +134,9 @@ type Welcome struct {
 	Pins []string `json:"pins"`
 	// Line is the site's own emergency line, nil without one.
 	Line *EmergencyLine `json:"emergency_line,omitempty"`
+	// KeepLine says that the server could not read the line now: the gateway keeps
+	// the one it has.
+	KeepLine bool `json:"keep_emergency_line,omitempty"`
 }
 
 // Stats is what a gateway reports every 30 seconds.

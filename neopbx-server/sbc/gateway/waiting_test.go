@@ -19,6 +19,7 @@ type desk struct {
 	t     *testing.T
 	w     waiting
 	heard []string
+	away  bool // the server
 }
 
 func sipMessage(t *testing.T, start, callID, cseq string, pad int) *sbc.Message {
@@ -59,7 +60,7 @@ func (d *desk) tunnel(n int) (got []string) {
 		m, _ := sbc.ParseMessage(raw)
 		got = append(got, m.Method+" "+m.CallID())
 		return true
-	})
+	}, d.away)
 	return got
 }
 
@@ -307,5 +308,49 @@ func TestACallGoesIntoTheTunnelThatReplacesTheOld(t *testing.T) {
 	<-done
 	if len(old.frames) != 0 || len(current.frames) != 1 {
 		t.Errorf("the old tunnel has %d calls, the new one %d", len(old.frames), len(current.frames))
+	}
+}
+
+// A call the site's own line tries goes to the server as well once that is there, and
+// into a silent tunnel after a moment. Whoever answers first has it: the server with
+// its first word, but not with a refusal, since the line may still take the call.
+func TestACallAtTheLineGoesToTheServerToo(t *testing.T) {
+	d := &desk{t: t, away: true}
+	var gaveUp []bool
+	begin := func(callID string) {
+		m := sipMessage(t, "INVITE sip:112@pbx.test SIP/2.0", callID, "1 INVITE", 0)
+		d.w.note(m, newCall{flow: deskFlow, emergency: true, number: "112", raw: m.Bytes(), invite: m.Bytes(), cancel: sbc.Cancel(m),
+			away: sbc.Response(m, 503, "Service Unavailable"), answer: d.hear})
+		for key := range d.w.divert() {
+			d.w.tries(key, func(server bool) { gaveUp = append(gaveUp, server) })
+		}
+	}
+	begin("a")
+	d.want("a server that is away", d.tunnel(9))
+	d.away = false
+	d.want("one that is back", d.tunnel(9), "INVITE a")
+	if !d.answers(503, "INVITE", "a", "1") || len(gaveUp) != 0 {
+		t.Error("a refusal of the server ends the line's try")
+	}
+	key := deskFlow + "|a|1"
+	d.w.untried(key, false)
+	d.want("the server again, as the line failed", d.tunnel(9), "INVITE a")
+	if d.answers(503, "INVITE", "a", "1") {
+		t.Error("the phone does not hear the last refusal")
+	}
+
+	begin("b")
+	d.away = true
+	d.w.mu.Lock()
+	d.w.calls[deskFlow+"|b|1"].at = time.Now().Add(-lineAlone)
+	d.w.mu.Unlock()
+	d.want("a silent tunnel after a moment", d.tunnel(9), "INVITE b")
+	if d.answers(100, "INVITE", "b", "1") || !slices.Equal(gaveUp, []bool{true}) {
+		t.Errorf("the server's first word leaves the line at it: %v", gaveUp)
+	}
+	begin("c")
+	own := 0
+	if d.w.taken(deskFlow+"|c|1", func() { own++ }) == nil || own != 1 || !d.w.ofLine(deskFlow, sipMessage(t, "CANCEL sip:112@pbx.test SIP/2.0", "c", "1 CANCEL", 0)) {
+		t.Error("the line does not have the call it took")
 	}
 }

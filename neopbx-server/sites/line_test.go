@@ -2,6 +2,7 @@ package sites
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/icholy/digest"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc/gateway"
@@ -31,6 +33,7 @@ type adapter struct {
 	mu       sync.Mutex
 	password string
 	mute     bool // it says nothing at all
+	tries    bool // it says 100 Trying and nothing more
 	refuses  int  // the status it refuses calls with
 	rings    time.Duration
 	seen     []string // what it got, "INVITE 112", "ACK", ...
@@ -100,7 +103,7 @@ func (a *adapter) run() {
 			continue
 		}
 		a.mu.Lock()
-		mute, refuses, rings, password := a.mute, a.refuses, a.rings, a.password
+		mute, tries, refuses, rings, password := a.mute, a.tries, a.refuses, a.rings, a.password
 		send := func(raw []byte) { a.sip.WriteToUDPAddrPort(raw, from) }
 		first := m.Method + " " + m.CallID() + m.Header("CSeq")
 		if !mute && !calls[first] && m.Method != "REGISTER" && m.Method != "OPTIONS" {
@@ -139,6 +142,9 @@ func (a *adapter) run() {
 			send(sbc.Response(m, refuses, "No"))
 		default:
 			send(sbc.Response(m, 100, "Trying"))
+			if tries {
+				continue
+			}
 			invite := m
 			a.set(func() {
 				a.hangUp = func() {
@@ -154,10 +160,15 @@ func (a *adapter) run() {
 }
 
 // plainSecrets leaves the tests' passwords readable.
-type plainSecrets struct{}
+type plainSecrets struct{ broken *atomic.Bool }
 
 func (plainSecrets) Seal(s string) (string, error) { return "sealed " + s, nil }
-func (plainSecrets) Open(s string) (string, error) { return strings.TrimPrefix(s, "sealed "), nil }
+func (p plainSecrets) Open(s string) (string, error) {
+	if p.broken != nil && p.broken.Load() {
+		return "", errors.New("another secret sealed it")
+	}
+	return strings.TrimPrefix(s, "sealed "), nil
+}
 
 // lineOffice is an office over a wire whose site has a line of its own.
 func lineOffice(t *testing.T, a *adapter, password string, calls int) (*stack, *office, *wire) {
@@ -369,7 +380,7 @@ func TestALineThatDoesNotTakeTheCallLeavesItToTheServer(t *testing.T) {
 			if c.back {
 				time.Sleep(time.Second)
 				st.again(t, w)
-				st.back(t, o, 5*time.Second)
+				st.back(t, o, 15*time.Second)
 				st.gets(t, "INVITE sos")
 				return
 			}
@@ -403,7 +414,7 @@ func TestALineThatDoesNotTakeTheCallLeavesItToTheServer(t *testing.T) {
 // after the server is back goes there.
 func TestWhatPhonesHearBesideTheLine(t *testing.T) {
 	a := newAdapter(t)
-	a.rings = time.Hour
+	a.set(func() { a.rings = time.Hour })
 	st, o, w := lineOffice(t, a, "", 1)
 	ph, second := newPhone(t, o, o.mine), newPhone(t, o, o.mine)
 	st.away(t, o, w, "goodbye")
@@ -432,7 +443,7 @@ func TestWhatPhonesHearBesideTheLine(t *testing.T) {
 	a.got("one call", "INVITE 112", "CANCEL")
 
 	st.again(t, w)
-	st.back(t, o, 5*time.Second)
+	st.back(t, o, 15*time.Second)
 	if call := st.called.wait(t, 1); len(call) != 1 || call[0].Outcome != sbc.LineCancelled {
 		t.Errorf("the server is told %+v", call)
 	}
@@ -520,11 +531,194 @@ func TestOnlyAGatewayThatKnowsTheLineGetsIt(t *testing.T) {
 	if f := jsonFrame(sbc.FrameWelcome, st.svc.welcome(st.ctx, site, false)); strings.Contains(string(f.Body), "secret") || strings.Contains(string(f.Body), "emergency_line") {
 		t.Errorf("an older gateway gets %s", f.Body)
 	}
-	st.svc.ForgetLine(o.site.ID)
-	waitFor(t, "the password is gone", func() bool {
-		b, _ := os.ReadFile(filepath.Join(o.dir, gateway.StateFile))
-		return !strings.Contains(string(b), "adapter-secret")
+}
+
+// password reports whether the gateway's state has the line's password.
+func (o *office) password(t *testing.T) bool {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(o.dir, gateway.StateFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Contains(string(b), "adapter-secret")
+}
+
+// A site whose gateway is forgotten or that is deleted leaves no password there: a
+// connected gateway drops the line before its tunnel ends, and one that was away as
+// soon as the server says that it does not know it. It answers and calls nothing any
+// more then. A server that cannot say, since somebody tried secrets from the same
+// address or its database fails, changes nothing.
+func TestAForgottenGatewayKeepsNoPassword(t *testing.T) {
+	for _, how := range []string{"over QUIC", "over the WebSocket", "away", "too many failures"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			a := newAdapter(t)
+			st := newStack(t, how != "over the WebSocket")
+			o := st.office(t)
+			st.giveLine(t, o, a, "adapter-secret", 1)
+			if !o.password(t) {
+				t.Fatal("the gateway has no line")
+			}
+			site, err := Get(st.ctx, st.db, o.site.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			unpair := func() {
+				if err := st.tx(func(tx *store.Tx) error { return Unpair(st.ctx, tx, site.ID) }); err != nil {
+					t.Fatal(err)
+				}
+			}
+			switch how {
+			case "away":
+				o.stop()
+				unpair()
+				st.svc.Forget(site)
+				o.restart(t)
+				waitFor(t, "the gateway drops the line", func() bool { return !o.password(t) })
+				ph := newPhone(t, o, o.mine)
+				ph.dial("sos")
+				ph.refused("sos", atOnce)
+				ph.send(ph.register("reg"))
+				if m := ph.read(); m.Status != 503 {
+					t.Errorf("a REGISTER hears %d", m.Status)
+				}
+				a.got("after that")
+			case "too many failures":
+				for range maxFailures {
+					st.svc.failed("127.0.0.1:1", true)
+				}
+				st.svc.Drop(site.ID)
+				waitFor(t, "the gateway is refused", func() bool { return strings.Contains(o.gw.Status().LastError, "too_many_failures") })
+				if !o.password(t) {
+					t.Error("the gateway dropped the line of a site that has it")
+				}
+			default: // in the route's order
+				unpair()
+				st.svc.Forget(site)
+				if o.password(t) {
+					t.Error("the tunnel ended before the gateway dropped the line")
+				}
+			}
+		})
+	}
+}
+
+// A line the server cannot read at the moment is not a site without one: the gateway
+// keeps what it has, with new settings and at its next welcome.
+func TestTheGatewayKeepsALineTheServerCannotRead(t *testing.T) {
+	a := newAdapter(t)
+	st, o, _ := lineOffice(t, a, "adapter-secret", 1)
+	st.broken.Store(true)
+	st.svc.Push(st.ctx, o.site.ID)
+	reconnects := o.gw.Status().Reconnects
+	st.svc.mu.Lock()
+	sc := st.svc.live[o.site.ID]
+	st.svc.mu.Unlock()
+	sc.current().Close("cut")
+	waitFor(t, "the gateway is back", func() bool { s := o.gw.Status(); return s.Connected && s.Reconnects > reconnects })
+	time.Sleep(200 * time.Millisecond)
+	if !o.password(t) {
+		t.Fatal("the gateway lost its line")
+	}
+	// It is pushed again once it can be read
+	st.broken.Store(false)
+	sc.lineChanged(st.ctx)
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	if !strings.Contains(sc.line.pushed, "adapter-secret") {
+		t.Errorf("the server gave it %q", sc.line.pushed)
+	}
+}
+
+// A gateway that starts after a power cut, with nobody to resolve the server's name
+// and no address given, names its address toward the phone, so the caller is heard.
+func TestALineCallNamesTheAddressTowardThePhone(t *testing.T) {
+	a := newAdapter(t)
+	st, o, w := lineOffice(t, a, "", 1)
+	st.away(t, o, w, "goodbye")
+	o.stop()
+	state, err := gateway.LoadState(o.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.Server = "https://pbx.invalid"
+	state.Settings.SIPPort, state.Settings.ProvisioningPort = freePort(t, "0.0.0.0"), 0
+	if err := gateway.SaveState(o.dir, state); err != nil {
+		t.Fatal(err)
+	}
+	gw := &gateway.Gateway{Dir: o.dir, Version: "0.0.1", NoPnP: true, QUICTimeout: time.Second, Backoff: 50 * time.Millisecond}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- gw.Run(ctx) }()
+	defer func() { cancel(); <-done }()
+	ph := newPhone(t, o, o.mine)
+	ph.gw = netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(state.Settings.SIPPort))
+	waitFor(t, "the gateway serves phones", func() bool {
+		c, err := net.Dial("tcp", ph.gw.String())
+		if err == nil {
+			c.Close()
+		}
+		return err == nil
 	})
+	ph.dial("sos")
+	ok := ph.hears("sos")
+	for ok.Status < 200 {
+		ok = ph.hears("sos")
+	}
+	if want := "@" + ph.gw.String() + ">"; ok.Status != 200 || !strings.Contains(ok.Header("Contact"), want) {
+		t.Fatalf("the phone hears %d with %s, want %s", ok.Status, ok.Header("Contact"), want)
+	}
+	ph.talks(ok)
+	ph.inCall("BYE", ok)
+	a.got("the call", "INVITE 112", "ACK", "BYE")
+}
+
+// A device that only says it is trying does not keep the call from a server that is
+// back: it gets the call at once, and once it answers, the device is told that the
+// call is over. No call over the line is written down then, the server has its own.
+func TestALineThatOnlyTriesLeavesTheCallToAServerThatIsBack(t *testing.T) {
+	a := newAdapter(t)
+	a.set(func() { a.tries = true })
+	st, o, w := lineOffice(t, a, "", 1)
+	st.away(t, o, w, "goodbye")
+	ph := newPhone(t, o, o.mine)
+	ph.dial("sos")
+	a.got("while the server is away", "INVITE 112")
+	st.again(t, w)
+	st.back(t, o, 15*time.Second)
+	m, from := st.asteriskRead(t)
+	if m.Method != "INVITE" || m.CallID() != "sos" {
+		t.Fatalf("Asterisk gets %s %s", m.Method, m.CallID())
+	}
+	st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 180, "", "")), from)
+	if got := ph.hears("sos"); got.Status != 180 {
+		t.Fatalf("the phone hears %d", got.Status)
+	}
+	a.got("once the server has it", "CANCEL")
+	time.Sleep(hangUpWait)
+	st.called.mu.Lock()
+	defer st.called.mu.Unlock()
+	if len(st.called.calls) != 0 {
+		t.Errorf("the server is told of %+v", st.called.calls)
+	}
+}
+
+// hangUpWait is longer than the gateway asks a device to end a call it does not
+// answer about.
+const hangUpWait = 9 * time.Second
+
+// A gateway says about a call what such a call can have, whatever it sends.
+func TestAGatewaysReportIsCut(t *testing.T) {
+	long := strings.Repeat("9", 500)
+	for _, c := range []struct{ in, want sbc.LineCall }{
+		{sbc.LineCall{Number: "112", LANAddress: "192.168.1.20", User: "dev-7"}, sbc.LineCall{Number: "112", LANAddress: "192.168.1.20", User: "dev-7"}},
+		{sbc.LineCall{Number: "1<b>12\n", LANAddress: "<b>", User: "a\nb"}, sbc.LineCall{Number: "112", User: "ab"}},
+		{sbc.LineCall{Number: long, LANAddress: long, User: long}, sbc.LineCall{Number: long[:32], User: clip(long)}},
+	} {
+		if got := clean(c.in); got != c.want {
+			t.Errorf("%+v becomes %+v", c.in, got)
+		}
+	}
 }
 
 // A test call goes to an ordinary number only, one at a time and a few a day, plays
@@ -533,16 +727,29 @@ func TestATestCallOverTheLine(t *testing.T) {
 	a := newAdapter(t)
 	st, o, w := lineOffice(t, a, "", 1)
 	site, _ := Get(st.ctx, st.db, o.site.ID)
+	// As the route does: the audit entry comes before the call
+	start := func(number string) error {
+		var err error
+		if err := st.tx(func(tx *store.Tx) error {
+			if number, err = st.svc.CheckLineTest(st.ctx, tx, site, number); err != nil {
+				return err
+			}
+			return auditlog.Write(st.ctx, tx, auditlog.Actor{}, auditlog.Entry{Action: ActionLineTested, TargetType: "site", TargetID: itoa(site.ID)})
+		}); err != nil {
+			return err
+		}
+		return st.svc.StartLineTest(site.ID, number)
+	}
 	for _, n := range []string{"112", "0112", "110", "911", "1 1 2", "", "+", "12", "sip:1", "*31#112"} {
-		if err := st.svc.StartLineTest(st.ctx, site, n); err != ErrLineTestNumber {
+		if err := start(n); err != ErrLineTestNumber {
 			t.Errorf("a test call to %q: %v", n, err)
 		}
 	}
 	test := func() *LineTest { return st.svc.LineStatus(o.site.ID).Test }
-	if err := st.svc.StartLineTest(st.ctx, site, "+49 30 23125 000"); err != nil {
+	if err := start("+49 30 23125 000"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.svc.StartLineTest(st.ctx, site, "+493023125000"); err != ErrLineTestRunning {
+	if err := start("+493023125000"); err != ErrLineTestRunning {
 		t.Errorf("a second test at once: %v", err)
 	}
 	waitFor(t, "the test is over", func() bool { return test().Outcome != "" })
@@ -555,7 +762,7 @@ func TestATestCallOverTheLine(t *testing.T) {
 	}
 
 	a.set(func() { a.rings = time.Hour })
-	if err := st.svc.StartLineTest(st.ctx, site, "+493023125000"); err != nil {
+	if err := start("+493023125000"); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "it rings", func() bool { n := 0; a.set(func() { n = len(a.seen) }); return n == 1 })
@@ -568,5 +775,35 @@ func TestATestCallOverTheLine(t *testing.T) {
 	a.got("112 ends the test call", "INVITE +493023125000", "CANCEL", "INVITE 112")
 	if len(st.called.wait(t, 0)) != 0 {
 		t.Error("a test call counts as an emergency call")
+	}
+}
+
+// The tenth test call of a day is the last, and yesterday's do not count.
+func TestTestCallsAreLimitedPerDay(t *testing.T) {
+	a := newAdapter(t)
+	st, o, _ := lineOffice(t, a, "", 1)
+	site, _ := Get(st.ctx, st.db, o.site.ID)
+	made := func(n int, ago time.Duration) {
+		if err := st.tx(func(tx *store.Tx) error {
+			for range n {
+				if err := auditlog.Write(st.ctx, tx, auditlog.Actor{}, auditlog.Entry{Action: ActionLineTested, TargetType: "site", TargetID: itoa(site.ID)}); err != nil {
+					return err
+				}
+			}
+			_, err := tx.Exec(st.ctx, `UPDATE audit_log SET at = ? WHERE action = ? AND at > ?`, store.TimeValue(time.Now().Add(-ago)), ActionLineTested, store.TimeValue(time.Now().Add(-time.Minute)))
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func() error { _, err := st.svc.CheckLineTest(st.ctx, st.db, site, "+493023125000"); return err }
+	made(TestsPerDay, 25*time.Hour)
+	made(TestsPerDay-1, 2*time.Hour)
+	if err := check(); err != nil {
+		t.Errorf("the tenth: %v", err)
+	}
+	made(1, 2*time.Hour)
+	if err := check(); err != ErrLineTestLimit {
+		t.Errorf("the eleventh: %v", err)
 	}
 }

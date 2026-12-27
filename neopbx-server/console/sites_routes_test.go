@@ -228,8 +228,11 @@ func TestASitesOwnEmergencyLine(t *testing.T) {
 		id := owner.do("POST", "/api/sites", map[string]any{"name": "Office"}).want(t, 201, "create").data()["id"].(string)
 		path := "/api/sites/" + id + "/emergency-line"
 		line := map[string]any{"address": "192.168.1.30", "user": "gateway", "password": "adapter-secret"}
-		if r := owner.do("PUT", path, line); r.status != 403 || r.code() != "step_up_required" {
-			t.Fatalf("without a step-up: %d %s", r.status, r.raw)
+		for route, body := range map[string]map[string]any{"PUT ": line, "DELETE ": nil, "POST /test": {"number": "+493023125000"}} {
+			method, rest, _ := strings.Cut(route, " ")
+			if r := owner.do(method, path+rest, body); r.status != 403 || r.code() != "step_up_required" {
+				t.Fatalf("%s without a step-up: %d %s", route, r.status, r.raw)
+			}
 		}
 		owner.stepUp(ownerPassword)
 		got := owner.do("PUT", path, line).want(t, 200, "set").data()["emergency_line"].(map[string]any)
