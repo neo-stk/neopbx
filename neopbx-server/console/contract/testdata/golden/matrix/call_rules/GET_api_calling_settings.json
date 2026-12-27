@@ -98,7 +98,8 @@
       "country": "DE",
       "forwarded_caller": "own",
       "inbound_fallback_extension_id": "",
-      "journal_retention_days": 365
+      "journal_retention_days": 365,
+      "phones_forward_outside": false
      },
      "success": true
     }

@@ -56,6 +56,7 @@ vi.mock('#lib/api/callrules.ts', async (orig) => ({
 		area_code: '30',
 		journal_retention_days: 365,
 		forwarded_caller: 'own',
+		phones_forward_outside: false,
 		inbound_fallback_extension_id: ''
 	}),
 	listCountries: async () => [],

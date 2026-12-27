@@ -8702,6 +8702,13 @@
             "own",
             "caller"
           ]
+        },
+        {
+          "name": "phones-forward-outside",
+          "in": "body",
+          "type": "bool",
+          "help": "phones of extensions without a person may forward to outside numbers by dial code",
+          "field": "phones_forward_outside"
         }
       ],
       "examples": [
@@ -10738,6 +10745,18 @@
             "server",
             "own",
             "caller"
+          ]
+        },
+        {
+          "name": "phone-forwards-outside",
+          "in": "body",
+          "type": "string",
+          "help": "whether the phone of an extension without a person may forward to outside numbers by dial code: as the server is set, on or off",
+          "field": "phone_forwards_outside",
+          "enum": [
+            "server",
+            "on",
+            "off"
           ]
         },
         {

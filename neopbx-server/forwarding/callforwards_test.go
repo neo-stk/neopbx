@@ -284,15 +284,15 @@ func TestForwardDialCodes(t *testing.T) {
 		want         *forwarding.ForwardChange
 		tone         string
 	}{
-		{"*21*202", "*21*", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", On: true, Target: *to("extension", "bob"), Code: "*21*"}, "1400"},
-		{"*21*04066969123", "*21*", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", On: true, Target: *to("external_number", "+494066969123"), Code: "*21*"}, "1400"},
-		{"*21*04066969123#", "*21*", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", On: true, Target: *to("external_number", "+494066969123"), Code: "*21*"}, "1400"},
-		{"*21*", "*21*", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", On: true, Code: "*21*"}, "400"},
-		{"#21", "#21", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", Code: "#21"}, "900"},
-		{"#21#", "#21", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", Code: "#21"}, "900"},
+		{"*21*202", "*21*", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", On: true, Target: *to("extension", "bob"), Code: "*21*", Device: "a1", DeviceName: "a1"}, "1400"},
+		{"*21*04066969123", "*21*", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", On: true, Target: *to("external_number", "+494066969123"), Code: "*21*", Device: "a1", DeviceName: "a1"}, "1400"},
+		{"*21*04066969123#", "*21*", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", On: true, Target: *to("external_number", "+494066969123"), Code: "*21*", Device: "a1", DeviceName: "a1"}, "1400"},
+		{"*21*", "*21*", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", On: true, Code: "*21*", Device: "a1", DeviceName: "a1"}, "400"},
+		{"#21", "#21", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", Code: "#21", Device: "a1", DeviceName: "a1"}, "900"},
+		{"#21#", "#21", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", Code: "#21", Device: "a1", DeviceName: "a1"}, "900"},
 		{"*21*112", "*21*", nil, "400"},
 		{"*21*08001110111", "*21*", nil, "400"},
-		{"*21*201", "*21*", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", Code: "*21*"}, "900"},
+		{"*21*201", "*21*", &forwarding.ForwardChange{ExtensionID: "alice", Case: "all", Code: "*21*", Device: "a1", DeviceName: "a1"}, "900"},
 		{"*21*#31#04066969123", "*21*", nil, "400"},
 		{"*21*999", "*21*", nil, "400"},
 	} {

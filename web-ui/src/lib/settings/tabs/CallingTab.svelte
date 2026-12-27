@@ -46,6 +46,7 @@
 		transfer_ring_back: 'on' | 'off';
 		dial_by_name_per_day: string;
 		forwarded_caller: string;
+		phones_forward_outside: 'on' | 'off';
 	};
 
 	/** The most seconds a transfer target rings (calling.TransferRingMax) */
@@ -63,7 +64,8 @@
 		transfer_ring_seconds: String(h?.transfer_ring_seconds ?? 20),
 		transfer_ring_back: (h?.transfer_ring_back ?? true) ? 'on' : 'off',
 		dial_by_name_per_day: String(h?.dial_by_name_per_day ?? 30),
-		forwarded_caller: s?.forwarded_caller ?? 'own'
+		forwarded_caller: s?.forwarded_caller ?? 'own',
+		phones_forward_outside: s?.phones_forward_outside ? 'on' : 'off'
 	});
 
 	const draft = new SettingsDraft<Values>(valuesOf(null), {
@@ -85,6 +87,10 @@
 		forwarded_caller: {
 			label: t('extensions.forwarded_caller'),
 			format: (v) => t(v === 'caller' ? 'extensions.forwarded_caller_number' : 'extensions.forwarded_own')
+		},
+		phones_forward_outside: {
+			label: t('settings.calling.phones_outside'),
+			format: (v) => (v === 'on' ? t('supervisor.tone_on') : t('supervisor.tone_off'))
 		}
 	});
 	$effect(() => draft.track());
@@ -138,6 +144,8 @@
 				else if (c.field === 'country') body.country = draft.values.country;
 				else if (c.field === 'forwarded_caller')
 					body.forwarded_caller = draft.values.forwarded_caller as CallingSettings['forwarded_caller'];
+				else if (c.field === 'phones_forward_outside')
+					body.phones_forward_outside = draft.values.phones_forward_outside === 'on';
 				else if (c.field === 'area_code') body.area_code = draft.values.area_code.trim();
 				else if (c.field === 'inbound_fallback_extension_id')
 					body.inbound_fallback_extension_id = draft.values.inbound_fallback_extension_id;
@@ -326,6 +334,14 @@
 					/>
 				{/snippet}
 			</SettingRow>
+			<SettingRow
+				id="calling-phones-outside"
+				label={t('settings.calling.phones_outside')}
+				help={t('settings.calling.phones_outside_help')}
+				checked={draft.values.phones_forward_outside === 'on'}
+				onchange={(on) => draft.set('phones_forward_outside', on ? 'on' : 'off')}
+				changed={draft.isChanged('phones_forward_outside')}
+			/>
 		</SettingsGroup>
 
 		<SettingsMore id="calling-more" title={t('settings.calling.more')}>

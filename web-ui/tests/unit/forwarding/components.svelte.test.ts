@@ -329,6 +329,35 @@ describe('CallForwards', () => {
 		]);
 	});
 
+	test('has the switch for outside numbers from the phone only where nobody has the extension', async () => {
+		const nobodys = {
+			...forwarding('', 'v1'),
+			phone_forwards_outside: 'server' as const,
+			phones_forward_outside: false
+		};
+		const chosen = { ...nobodys, phone_forwards_outside: 'on' as const, updated_at: 'v2' };
+		const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(json({ success: true, data: chosen })));
+		vi.stubGlobal('fetch', fetchMock);
+		const onchanged = vi.fn();
+		const view = render(CallForwards, {
+			forwarding: forwarding('', 'v1'),
+			codes: [],
+			writable: true,
+			onchanged
+		});
+		expect(screen.queryByRole('combobox', { name: 'Outside numbers by dial code' })).toBeNull();
+		await view.rerender({ forwarding: nobodys });
+		const select = screen.getByRole('combobox', { name: 'Outside numbers by dial code' });
+		expect(screen.getByRole('option', { name: 'As on the server: off' })).toBeTruthy();
+		await fireEvent.change(select, { target: { value: 'on' } });
+		await waitFor(() => expect(onchanged).toHaveBeenCalledWith(chosen));
+		const init = fetchMock.mock.calls[0]?.[1];
+		expect(JSON.parse(init?.body as string)).toEqual({ phone_forwards_outside: 'on' });
+		expect(new Headers(init?.headers).get('If-Match')).toBe('"v1"');
+		await view.rerender({ forwarding: { ...nobodys, phones_forward_outside: true } });
+		expect(screen.getByRole('option', { name: 'As on the server: on' })).toBeTruthy();
+	});
+
 	test('names the lines that show our number when the caller’s is chosen, and saves on the version it has', async () => {
 		const chosen = {
 			...forwarding('', 'v2'),

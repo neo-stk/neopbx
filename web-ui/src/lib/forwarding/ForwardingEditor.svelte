@@ -170,6 +170,8 @@
 				...forwarding,
 				forwards: f.forwards,
 				forwarded_caller: f.forwarded_caller,
+				phone_forwards_outside: f.phone_forwards_outside,
+				phones_forward_outside: f.phones_forward_outside,
 				lines_with_own_number: f.lines_with_own_number,
 				updated_at: f.updated_at
 			};

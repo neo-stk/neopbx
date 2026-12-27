@@ -38,6 +38,7 @@
 	let busy = $state<ForwardCase | null>(null);
 	let done = $state('');
 	let shownError = $state('');
+	let outsideError = $state('');
 
 	const code = (feature: string) => codes.find((c) => c.feature === feature && c.enabled)?.code ?? '';
 	function codeHint(c: ForwardCase): string | undefined {
@@ -79,7 +80,7 @@
 
 	/** Saved at once, like the switches above, on the version the page has */
 	async function chooseShown(select: HTMLSelectElement) {
-		done = shownError = '';
+		done = shownError = outsideError = '';
 		try {
 			const forwarded_caller = select.value as Forwarding['forwarded_caller'];
 			onchanged(await updateForwarding(forwarding.extension_id, { forwarded_caller }, forwarding.updated_at));
@@ -87,6 +88,21 @@
 		} catch (err) {
 			select.value = forwarding.forwarded_caller;
 			shownError = err instanceof Error && err.message ? err.message : t('forwarding.action_failed');
+		}
+	}
+
+	/** Off ends the forwards the phone set, which the answer shows */
+	async function chooseOutside(select: HTMLSelectElement) {
+		done = shownError = outsideError = '';
+		try {
+			const phone_forwards_outside = select.value as 'server' | 'on' | 'off';
+			onchanged(
+				await updateForwarding(forwarding.extension_id, { phone_forwards_outside }, forwarding.updated_at)
+			);
+			done = t('forwarding.saved');
+		} catch (err) {
+			select.value = forwarding.phone_forwards_outside ?? 'server';
+			outsideError = err instanceof Error && err.message ? err.message : t('forwarding.action_failed');
 		}
 	}
 </script>
@@ -126,6 +142,33 @@
 			</div>
 		</form>
 	{/each}
+	{#if forwarding.phone_forwards_outside}
+		<Field
+			label={t('forwarding.phone_outside')}
+			hint={t('forwarding.phone_outside_hint')}
+			error={outsideError}
+			width="host"
+		>
+			{#snippet children(field)}<Select
+					{...field}
+					disabled={!writable}
+					options={[
+						{
+							value: 'server',
+							label: t(
+								forwarding.phones_forward_outside
+									? 'forwarding.phone_outside_server_on'
+									: 'forwarding.phone_outside_server_off'
+							)
+						},
+						{ value: 'on', label: t('supervisor.tone_on') },
+						{ value: 'off', label: t('supervisor.tone_off') }
+					]}
+					value={forwarding.phone_forwards_outside}
+					onchange={(e) => void chooseOutside(e.currentTarget)}
+				/>{/snippet}
+		</Field>
+	{/if}
 	<Field label={t('extensions.forwarded_caller')} error={shownError} width="host">
 		{#snippet children(field)}<Select
 				{...field}

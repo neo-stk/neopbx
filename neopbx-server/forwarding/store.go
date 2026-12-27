@@ -64,7 +64,7 @@ func init() {
 var Refusals = []*calling.Problem{
 	ErrStatusInvalid, ErrMessageInvalid, ErrUntilInvalid, ErrTargetInvalid, ErrProfileInvalid, ErrHoursInvalid,
 	ErrExceptionNotFound, ErrScheduleNotFound, ErrFeatureCodeInvalid, ErrFeatureCodeTaken, ErrFeatureCodeMissing,
-	ErrNoExtension, ErrNoOfficeHours, ErrForwardCase, ErrForwardNumber, ErrTargetBarred,
+	ErrNoExtension, ErrNoOfficeHours, ErrForwardCase, ErrForwardNumber, ErrTargetBarred, ErrPhoneOutsideInvalid, ErrPhoneOutsidePerson,
 }
 
 // The settings keys of the system-wide names of the two custom statuses.
@@ -786,6 +786,11 @@ type Forwarding struct {
 	// ForwardedCaller is what a call that goes on outside shows, the
 	// extension's own setting (calling.Extension.ForwardedCaller).
 	ForwardedCaller string `json:"forwarded_caller"`
+	// PhoneOutside is whether the phone of an extension without a person may
+	// forward outside by dial code (server, on or off), and PhoneOutsideServer
+	// the server's setting; both are left out for an extension with a person.
+	PhoneOutside       string `json:"phone_forwards_outside,omitempty"`
+	PhoneOutsideServer *bool  `json:"phones_forward_outside,omitempty"`
 	// UpdatedAt is the settings' version for If-Match: when they were
 	// last saved, the extension's creation before the first save (#890).
 	UpdatedAt httpx.Time `json:"updated_at"`
@@ -800,6 +805,16 @@ func GetForwarding(ctx context.Context, q store.Querier, extensionID int64) (For
 		return f, err
 	}
 	f.ForwardedCaller = x.ForwardedCaller
+	if x.AccountID == nil {
+		if f.PhoneOutside, _, err = phoneChoice(ctx, q, extensionID, ""); err != nil {
+			return f, err
+		}
+		allowed, err := PhonesOutside(ctx, q)
+		if err != nil {
+			return f, err
+		}
+		f.PhoneOutsideServer = &allowed
+	}
 	err = q.QueryRow(ctx, `SELECT mobile_number, mobile_confirm, custom_1_name, custom_2_name, hours_follow, hours_open, hours_closed,
 		hours_break, forwarding_updated_at FROM extension_status WHERE extension_id = ?`, extensionID).Scan(&f.MobileNumber,
 		&f.MobileConfirm, &f.Custom1Name, &f.Custom2Name, &f.OfficeHours.Enabled, &f.OfficeHours.Open, &f.OfficeHours.Closed,
@@ -847,6 +862,8 @@ type ForwardingChange struct {
 	OfficeHours   *HoursStatuses
 	// ForwardedCaller is the extension's calling.Extension.ForwardedCaller.
 	ForwardedCaller *string
+	// PhoneOutside is Forwarding.PhoneOutside. EndPhoneForwards goes with it.
+	PhoneOutside *string
 }
 
 // UpdateForwarding saves a change of an extension's forwarding settings.
@@ -872,6 +889,11 @@ func (s *Store) UpdateForwarding(ctx context.Context, tx *store.Tx, extensionID 
 	}
 	if ch.ForwardedCaller != nil {
 		if err := calling.SetForwardedCaller(ctx, tx, extensionID, *ch.ForwardedCaller); err != nil {
+			return err
+		}
+	}
+	if ch.PhoneOutside != nil {
+		if err := setPhoneOutside(ctx, tx, extensionID, *ch.PhoneOutside); err != nil {
 			return err
 		}
 	}

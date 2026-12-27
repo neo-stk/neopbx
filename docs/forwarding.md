@@ -275,9 +275,29 @@ extension's number (`*21*201` from 201), for phones whose `#` key sends what was
 this way and nobody else's: the engine refuses these codes to a call that was transferred or placed for
 somebody (P147a), and at a shared phone they act for who is logged in. The phone hears the number or that
 the forward is off, and without prompts a tone of one second: 1400 Hz for on, 900 Hz for off, 400 Hz for
-refused. The call log keeps the code without the number, which may be a help line's. The phone of an
-extension without a person (reception, a door, a meeting room) sends its calls to an extension only; an
-administrator sets an outside number in the console.
+refused. The call log keeps the code without the number, which may be a help line's. The audit log has the
+number and the phone.
+
+#### The phone of an extension without a person
+
+Anybody can stand at a phone in reception, at a door or in a workshop, and calls to an outside number
+cost money. So the phone of an extension without a person sends its calls to an extension only, until an
+administrator allows more (#3260, `forwarding/nobodysphone.go`):
+
+- **For the server:** `phones_forward_outside` of `PATCH /api/calling/settings`, off at first. It takes
+  server.config, and in a browser or app session a step-up to turn it on.
+- **For one extension:** `phone_forwards_outside` of its forwarding settings: `server` (at first), `on` or
+  `off`. Whoever may change its forwarding may change this, without a step-up.
+
+Everything else stays: the number is read as the extension would dial it, so barred, blocked and emergency
+numbers and help lines are refused, and each forwarded call counts against the extension's call limits.
+
+When it ends, by either setting, the forwards to outside numbers that a dial code set at these extensions
+are switched off (`call_forwards.by_phone`), each with an entry `extension.call_forward_changed` whose `by`
+is `phone_forwards_outside`. Forwards set in the console or through the API stay, and so do those to an
+extension. An extension with a person has no such setting: once it gets one, that person's phone sets
+every forward. A shared phone nobody is logged in at reaches only the hot desking code
+([hot-desking.md](hot-desking.md)), whatever is set here.
 
 Many networks use `*67*` for busy. NeoPBX does not, because `*67` before an emergency number calls the
 emergency services in every country. Installations where one of these codes was taken get theirs switched off

@@ -780,6 +780,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'calling',
+		'calling-phones-outside',
+		'settings.calling.phones_outside',
+		'settings.calling.handling_title',
+		['settings.calling.phones_outside_help'],
+		'server.config'
+	],
+	[
+		'calling',
 		'calling-retention',
 		'settings.calling.retention',
 		'settings.calling.journal_title',

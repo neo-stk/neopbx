@@ -27115,7 +27115,7 @@
         "operationId": "setCallingSettings",
         "tags": ["call_rules"],
         "summary": "Change the calling settings",
-        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers, and with 409 (country_bridge_prefixes), naming the bridges, when a bridge's prefix would take its outside numbers, emergency numbers or help lines; a clash the server holds already does not block it. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
+        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers, and with 409 (country_bridge_prefixes), naming the bridges, when a bridge's prefix would take its outside numbers, emergency numbers or help lines; a clash the server holds already does not block it. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Turning phones_forward_outside on needs a step-up in a browser or app session (403 `step_up_required`); turning it off switches off the call forwards to outside numbers that phones set at extensions which follow the server.",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -27134,7 +27134,11 @@
                   "area_code": { "type": "string" },
                   "journal_retention_days": { "type": "integer" },
                   "inbound_fallback_extension_id": { "type": "string" },
-                  "forwarded_caller": { "type": "string", "enum": ["own", "caller"], "description": "What a call forwarded to an outside number shows where the extension does not choose: our number, or the caller's on lines whose provider allows it (foreign_numbers)." }
+                  "forwarded_caller": { "type": "string", "enum": ["own", "caller"], "description": "What a call forwarded to an outside number shows where the extension does not choose: our number, or the caller's on lines whose provider allows it (foreign_numbers)." },
+                  "phones_forward_outside": {
+                    "type": "boolean",
+                    "description": "The phones of extensions without a person may forward their calls to outside numbers by dial code, where the extension does not choose."
+                  }
                 }
               }
             }
@@ -28930,7 +28934,7 @@
           "statuses"
         ],
         "summary": "Change an extension's forwarding settings",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, forwarded_caller_invalid, changed_meanwhile. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, forwarded_caller_invalid, phone_forwards_outside_invalid, phone_forwards_outside_person (the extension has a person), changed_meanwhile. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -28991,6 +28995,15 @@
                     "type": "string",
                     "enum": ["server", "own", "caller"],
                     "description": "What a call that goes on to an outside number shows: the server's setting, our number, or the caller's on lines whose provider allows it."
+                  },
+                  "phone_forwards_outside": {
+                    "type": "string",
+                    "enum": [
+                      "server",
+                      "on",
+                      "off"
+                    ],
+                    "description": "Only at an extension without a person: whether its phone may forward its calls to an outside number by dial code, as the server is set (phones_forward_outside), on or off. Once it is not allowed any more, the forwards to outside numbers that the phone set are switched off; those set in the console or through the API stay."
                   },
                   "office_hours": {
                     "$ref": "#/components/schemas/HoursStatuses"
@@ -83911,12 +83924,16 @@
       },
       "CallingSettings": {
         "type": "object",
-        "required": ["country", "area_code", "journal_retention_days", "inbound_fallback_extension_id", "forwarded_caller"],
+        "required": ["country", "area_code", "journal_retention_days", "inbound_fallback_extension_id", "forwarded_caller", "phones_forward_outside"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string", "description": "ISO 3166-1 alpha-2; its number plan applies." },
           "area_code": { "type": "string" },
           "forwarded_caller": { "type": "string", "enum": ["own", "caller"], "description": "What a call forwarded to an outside number shows where the extension does not choose: our number, or the caller's on lines whose provider allows it (foreign_numbers)." },
+          "phones_forward_outside": {
+            "type": "boolean",
+            "description": "The phones of extensions without a person may forward their calls to outside numbers by dial code, where the extension does not choose. Off at first."
+          },
           "journal_retention_days": {
             "type": "integer",
             "description": "How long the call journal keeps a call; 0 keeps every call."
@@ -85466,6 +85483,19 @@
             "type": "string",
             "enum": ["server", "own", "caller"],
             "description": "What a call that goes on to an outside number shows: the server's setting, our number, or the caller's on lines whose provider allows it."
+          },
+          "phone_forwards_outside": {
+            "type": "string",
+            "enum": [
+              "server",
+              "on",
+              "off"
+            ],
+            "description": "Only at an extension without a person: whether its phone may forward its calls to an outside number by dial code, as the server is set (phones_forward_outside), on or off."
+          },
+          "phones_forward_outside": {
+            "type": "boolean",
+            "description": "Only at an extension without a person: the server's setting."
           },
           "lines_with_own_number": {
             "type": "array",
