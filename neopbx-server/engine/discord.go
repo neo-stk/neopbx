@@ -507,7 +507,7 @@ func (a *discordApp) leaveRoom(c *Call) {
 			c.Logger().Warn("could not take a caller out of a Discord channel's bridge", "err", err)
 		}
 	}
-	a.step = "left"
+	a.step, a.greeting = "left", false
 	a.dropFromRoom(c)
 	if c.state == CallTalking {
 		// Nobody is on the line until somebody takes the call
@@ -547,7 +547,9 @@ func (a *discordApp) refuse(c *Call, key string) {
 		return
 	}
 	a.result = string(end)
-	a.step = "closing"
+	a.step, a.greeting = "closing", false
+	// Why comes at once, not after what still plays
+	a.stopSaying(c)
 	c.Cancel("pin")
 	a.stopMusic(c)
 	if c.segment >= 0 {
@@ -936,7 +938,8 @@ func (a *discordApp) Timer(c *Call, name string) {
 
 // closing tells a caller in the room why the call ends, then ends it.
 func (a *discordApp) closing(c *Call, key string, more ...string) {
-	a.step = "closing"
+	a.step, a.greeting = "closing", false
+	a.stopSaying(c)
 	a.stopMusic(c)
 	if c.segment >= 0 {
 		c.closeSegment(discordReason(key))

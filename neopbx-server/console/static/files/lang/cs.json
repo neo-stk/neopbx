@@ -3165,6 +3165,8 @@
         "caller_number": "číslo volajícího",
         "caller_original": "číslo, ze kterého hovor vyšel"
       },
+      "way_as": "Jako „{way}“",
+      "way_ends": "Ukončí hovor",
       "ways": "Kam to pokračuje",
       "webhook_event": "Oznámit webhookům {event}",
       "webhook_event_none": "Oznámit webhookům (zatím bez názvu)",

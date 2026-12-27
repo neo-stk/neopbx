@@ -181,7 +181,7 @@
 		{label}
 		hint={fieldHint(field.name)}
 		error={errorText}
-		width={field.name === 'record' ? 'host' : 'medium'}
+		width={field.name === 'record' || node.type === 'discord' ? 'host' : 'medium'}
 		required={field.required}
 	>
 		{#snippet children(f)}<Select
@@ -193,7 +193,7 @@
 			/>{/snippet}
 	</Field>
 {:else if field.kind === 'welcome'}
-	<Field {label} error={errorText}>
+	<Field {label} error={errorText} width="host">
 		{#snippet children(f)}<AnnouncementPicker
 				{...f}
 				choices={(field.options ?? []).map((o) => ({ value: o, label: choiceLabel(o) }))}
@@ -203,7 +203,7 @@
 			/>{/snippet}
 	</Field>
 {:else if field.kind === 'music_class'}
-	<Field {label} error={errorText} width="medium">
+	<Field {label} error={errorText} width="host">
 		{#snippet children(f)}<MusicClassPicker
 				{...f}
 				none={t('callflows.choice.as_channel')}

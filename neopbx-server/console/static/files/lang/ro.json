@@ -3165,6 +3165,8 @@
         "caller_number": "numărul apelantului",
         "caller_original": "numărul de la care a pornit apelul"
       },
+      "way_as": "Ca „{way}”",
+      "way_ends": "Încheie apelul",
       "ways": "Unde continuă",
       "webhook_event": "Anunță webhook-urile: {event}",
       "webhook_event_none": "Anunță webhook-urile (încă fără nume)",

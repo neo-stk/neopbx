@@ -3165,6 +3165,8 @@
         "caller_number": "발신자 번호",
         "caller_original": "통화를 시작한 번호"
       },
+      "way_as": "“{way}”와(과) 같음",
+      "way_ends": "통화 종료",
       "ways": "이어지는 곳",
       "webhook_event": "웹훅에 {event} 알리기",
       "webhook_event_none": "웹훅에 알리기 (아직 이름 없음)",

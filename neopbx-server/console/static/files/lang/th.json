@@ -3165,6 +3165,8 @@
         "caller_number": "หมายเลขผู้โทร",
         "caller_original": "หมายเลขที่เริ่มการโทร"
       },
+      "way_as": "เหมือน “{way}”",
+      "way_ends": "วางสาย",
       "ways": "ไปต่อที่ไหน",
       "webhook_event": "แจ้งเว็บฮุก {event}",
       "webhook_event_none": "แจ้งเว็บฮุก (ยังไม่มีชื่อ)",

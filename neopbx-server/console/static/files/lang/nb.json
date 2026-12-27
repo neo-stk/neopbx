@@ -3165,6 +3165,8 @@
         "caller_number": "innringerens nummer",
         "caller_original": "nummeret samtalen startet fra"
       },
+      "way_as": "Som «{way}»",
+      "way_ends": "Avslutter samtalen",
       "ways": "Hvor det går videre",
       "webhook_event": "Fortell webhookene {event}",
       "webhook_event_none": "Fortell webhookene (intet navn ennå)",

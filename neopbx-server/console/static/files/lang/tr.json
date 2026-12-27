@@ -3165,6 +3165,8 @@
         "caller_number": "arayanın numarası",
         "caller_original": "aramanın başladığı numara"
       },
+      "way_as": "“{way}” gibi",
+      "way_ends": "Çağrıyı bitirir",
       "ways": "Nereden devam eder",
       "webhook_event": "Webhook'lara {event} bildir",
       "webhook_event_none": "Webhook'lara bildir (henüz ad yok)",

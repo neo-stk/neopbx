@@ -3165,6 +3165,8 @@
         "caller_number": "số người gọi",
         "caller_original": "số máy bắt đầu cuộc gọi"
       },
+      "way_as": "Như “{way}”",
+      "way_ends": "Kết thúc cuộc gọi",
       "ways": "Đi tiếp đến đâu",
       "webhook_event": "Báo webhook {event}",
       "webhook_event_none": "Báo webhook (chưa có tên)",

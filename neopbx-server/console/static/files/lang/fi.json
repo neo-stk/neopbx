@@ -3165,6 +3165,8 @@
         "caller_number": "soittajan numero",
         "caller_original": "numero, josta puhelu alkoi"
       },
+      "way_as": "Kuten ”{way}”",
+      "way_ends": "Lopettaa puhelun",
       "ways": "Mihin se jatkuu",
       "webhook_event": "Kerro webhookeille {event}",
       "webhook_event_none": "Kerro webhookeille (ei vielä nimeä)",

@@ -3165,6 +3165,8 @@
         "caller_number": "來電者的號碼",
         "caller_original": "發起通話的號碼"
       },
+      "way_as": "同「{way}」",
+      "way_ends": "結束通話",
       "ways": "接下來去哪裡",
       "webhook_event": "告訴 Webhook {event}",
       "webhook_event_none": "告訴 Webhook（還沒有名稱）",

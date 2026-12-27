@@ -3165,6 +3165,8 @@
         "caller_number": "رقم المتصل",
         "caller_original": "الرقم الذي بدأت منه المكالمة"
       },
+      "way_as": "مثل «{way}»",
+      "way_ends": "ينهي المكالمة",
       "ways": "إلى أين يستمر",
       "webhook_event": "إخبار خطافات الويب بـ {event}",
       "webhook_event_none": "إخبار خطافات الويب (لا اسم بعد)",

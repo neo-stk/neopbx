@@ -3165,6 +3165,8 @@
         "caller_number": "nomor penelepon",
         "caller_original": "nomor asal panggilan dimulai"
       },
+      "way_as": "Seperti “{way}”",
+      "way_ends": "Mengakhiri panggilan",
       "ways": "Ke mana lanjutnya",
       "webhook_event": "Beri tahu webhook {event}",
       "webhook_event_none": "Beri tahu webhook (belum ada nama)",

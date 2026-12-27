@@ -52,6 +52,12 @@ const PORT_AT: Readonly<Record<string, string>> = {
 	'agent_login:done': 'callflows.port.agent_done'
 };
 
+/** The way a call takes instead of an optional one that leads nowhere; without one here the call ends */
+export const WAY_INSTEAD: Readonly<Record<string, string>> = {
+	'record:not_kept': 'empty',
+	'discord:not_allowed': 'unavailable'
+};
+
 /** What the server calls an output in a finding: it knows the output, not the step it is of */
 export const plainPort = (port: string): string =>
 	/^[0-9*#]$/.test(port) ? t('callflows.port_key', { key: port }) : textOf(PORT_KEY, port);

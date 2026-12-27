@@ -3165,6 +3165,8 @@
         "caller_number": "a hívó száma",
         "caller_original": "a szám, ahonnan a hívás indult"
       },
+      "way_as": "Mint: „{way}”",
+      "way_ends": "Befejezi a hívást",
       "ways": "Hová megy tovább",
       "webhook_event": "{event} jelzése a webhookoknak",
       "webhook_event_none": "Jelzés a webhookoknak (még nincs név)",

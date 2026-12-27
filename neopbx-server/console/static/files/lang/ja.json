@@ -3165,6 +3165,8 @@
         "caller_number": "発信者の番号",
         "caller_original": "通話を始めた番号"
       },
+      "way_as": "「{way}」と同じ",
+      "way_ends": "通話を終了",
       "ways": "続く先",
       "webhook_event": "Webhook に {event} を知らせる",
       "webhook_event_none": "Webhook に知らせる (名前なし)",

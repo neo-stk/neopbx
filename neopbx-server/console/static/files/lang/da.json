@@ -3165,6 +3165,8 @@
         "caller_number": "den opkaldendes nummer",
         "caller_original": "nummeret, opkaldet startede fra"
       },
+      "way_as": "Som \"{way}\"",
+      "way_ends": "Afslutter opkaldet",
       "ways": "Hvor det går videre",
       "webhook_event": "Fortæl webhooks {event}",
       "webhook_event_none": "Fortæl webhooks (intet navn endnu)",

@@ -441,3 +441,49 @@ func TestWhatACallerOfAChannelHears(t *testing.T) {
 		w.assertClean()
 	})
 }
+
+// An own welcome does not hold up what comes in between: the bot that is
+// lost, the caller who hangs up; and one that cannot play lets them in.
+func TestAnOwnWelcomeIsNotInTheWay(t *testing.T) {
+	start := func(t *testing.T) *discordWorld {
+		ch := supportChannel()
+		ch.Hears.Welcome = "announcement.7"
+		return newDiscordWorld(t, ch)
+	}
+	t.Run("the bot is lost", func(t *testing.T) {
+		w := start(t)
+		w.a1.Dial("850")
+		w.connected()
+		w.peer.link(0).remove("discord.lost")
+		w.until("alice to hear why", func() bool { return strings.Contains(w.said(), "discord.lost") })
+		actions := w.ast.Actions()
+		stopped := slices.IndexFunc(actions, func(a string) bool { return strings.HasPrefix(a, "stop-playback ") })
+		told := slices.IndexFunc(actions, func(a string) bool { return strings.HasPrefix(a, "play ") && strings.Contains(a, "discord.lost") })
+		if stopped < 0 || told < stopped {
+			t.Errorf("the reason waits for the welcome: %v", actions)
+		}
+		w.until("the call to end", w.ended("c1"))
+		w.assertClean()
+	})
+	t.Run("the caller hangs up", func(t *testing.T) {
+		w := start(t)
+		w.a1.Dial("850")
+		w.connected()
+		w.a1.HangUp()
+		w.until("the call to end", w.ended("c1"))
+		waitTrue(t, "the bot to leave", w.peer.link(0).isClosed)
+		w.assertClean()
+	})
+	t.Run("the announcement cannot play", func(t *testing.T) {
+		w := start(t)
+		w.mu.Lock()
+		w.silent = "announcement.7"
+		w.mu.Unlock()
+		w.a1.Dial("850")
+		w.connected()
+		w.until("alice to be in the channel", func() bool { return len(w.channels()[0].Members) == 1 })
+		w.a1.HangUp()
+		w.until("the call to end", w.ended("c1"))
+		w.assertClean()
+	})
+}

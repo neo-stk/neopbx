@@ -3165,6 +3165,8 @@
         "caller_number": "het nummer van de beller",
         "caller_original": "het nummer waarvan de oproep kwam"
       },
+      "way_as": "Zoals ‘{way}’",
+      "way_ends": "Beëindigt het gesprek",
       "ways": "Waar het verdergaat",
       "webhook_event": "{event} aan de webhooks melden",
       "webhook_event_none": "Aan de webhooks melden (nog geen naam)",

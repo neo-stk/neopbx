@@ -3165,6 +3165,8 @@
         "caller_number": "il numero di chi chiama",
         "caller_original": "il numero da cui è partita la chiamata"
       },
+      "way_as": "Come “{way}”",
+      "way_ends": "Termina la chiamata",
       "ways": "Dove prosegue",
       "webhook_event": "Segnalare {event} ai webhook",
       "webhook_event_none": "Segnalare ai webhook (ancora senza nome)",
