@@ -30,6 +30,7 @@ type updateLab struct {
 	pkg       []byte
 	list      map[string]any
 	installed string
+	dpkg      string // its state in dpkg
 	called    [][]string
 	fail      bool
 	detached  [][]string
@@ -45,10 +46,10 @@ func newUpdateLab(t *testing.T) *updateLab {
 	if err := os.Chmod(root, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	l := &updateLab{t: t, key: key, pkg: bytes.Repeat([]byte("package "), 40_000), installed: "1.3.0", finish: true}
+	l := &updateLab{t: t, key: key, pkg: bytes.Repeat([]byte("package "), 40_000), installed: "1.3.0", dpkg: "installed", finish: true}
 	l.linuxUpdate = &linuxUpdate{app: root + "/opt/neopbx", state: root + "/var/neopbx-desktop", policy: root + "/policy.json",
 		proc: root + "/proc", root: root, owner: os.Getuid(), keys: []ed25519.PublicKey{pub},
-		command: l.run, locked: func(string) bool { return false }, detach: l.start,
+		command: l.run, readlink: os.Readlink, locked: func(string) bool { return false }, detach: l.start,
 		receive: 5 * time.Second, goWait: 5 * time.Second, lockWait: 50 * time.Millisecond, appWait: 50 * time.Millisecond, poll: 5 * time.Millisecond}
 	for _, dir := range []string{l.app, root + "/var", l.proc} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -70,20 +71,20 @@ func (l *updateLab) write(path, text string) {
 	}
 }
 
-func (l *updateLab) run(_ context.Context, name string, args ...string) ([]byte, error) {
+func (l *updateLab) run(_ context.Context, name string, args ...string) (out, errs []byte, err error) {
 	l.called = append(l.called, append([]string{name}, args...))
 	switch filepath.Base(name) {
 	case "dpkg-query":
-		return []byte("installed " + l.installed), nil
+		return []byte(l.dpkg + " " + l.installed), []byte("a warning"), nil
 	case "dpkg-deb":
-		return []byte("neopbx-desktop 1.3.1"), nil
+		return []byte("neopbx-desktop 1.3.1"), nil, nil
 	case "apt-get":
 		if l.fail {
-			return []byte("E: unmet dependencies"), errors.New("exit status 100")
+			return nil, []byte("E: unmet dependencies"), errors.New("exit status 100")
 		}
 		l.installed = "1.3.1"
 	}
-	return nil, nil
+	return nil, nil, nil
 }
 
 func (l *updateLab) start(args []string) error {
@@ -128,7 +129,7 @@ func (l *updateLab) send(data []byte, hold bool) (said []string) {
 		defer w.Close()
 	}
 	var out bytes.Buffer
-	l.install(r, &out, os.Getuid()+1)
+	l.install(r, &out, 1000)
 	return strings.Split(strings.TrimSpace(out.String()), "\n")
 }
 
@@ -157,6 +158,8 @@ func (l *updateLab) nothingLeft() {
 
 func TestInstallUpdateInstallsTheSignedPackage(t *testing.T) {
 	l := newUpdateLab(t)
+	// This step itself runs from the install folder as root
+	l.process("50", "neopbx-fax-printer", 0)
 	said := l.send(append(l.stdin(), "go\n"...), false)
 	if len(said) != 2 || said[0] != "ready" || !strings.HasPrefix(said[1], "going ") {
 		t.Fatalf("said %q", said)
@@ -180,6 +183,15 @@ func TestInstallUpdateInstallsTheSignedPackage(t *testing.T) {
 	l.nothingLeft()
 }
 
+func TestInstallUpdateRepairsAnInstallThatBrokeOff(t *testing.T) {
+	l := newUpdateLab(t)
+	l.dpkg = "half-installed"
+	l.send(append(l.stdin(), "go\n"...), false)
+	if got := l.result(); got != "1.3.1 installed" {
+		t.Errorf("the result is %q", got)
+	}
+}
+
 // Every refusal comes before "ready", and nothing is installed or left.
 func TestInstallUpdateRefuses(t *testing.T) {
 	entry := func(l *updateLab) map[string]any { return l.list["files"].([]map[string]any)[0] }
@@ -200,6 +212,7 @@ func TestInstallUpdateRefuses(t *testing.T) {
 		"a huge size":                          {change: func(l *updateLab) { entry(l)["size_bytes"] = int64(1) << 50 }, want: refusedCheck},
 		"no size":                              {change: func(l *updateLab) { entry(l)["size_bytes"] = -1 }, want: refusedCheck},
 		"a huge list":                          {data: func(_ *updateLab, d []byte) []byte { return append([]byte{0xff, 0xff, 0xff, 0xff}, d[4:]...) }, want: refusedCheck},
+		"a package that was removed":           {change: func(l *updateLab) { l.dpkg = "config-files" }, want: refusedFailed},
 		"the installed version":                {change: func(l *updateLab) { l.installed = "1.3.1" }, want: refusedVersion},
 		"an older version":                     {change: func(l *updateLab) { l.installed = "1.10.0" }, want: refusedVersion},
 		"a candidate of the installed version": {change: func(l *updateLab) { l.installed = "1.3.1"; l.list["version"] = "1.3.1-rc.2" }, want: refusedVersion},
@@ -213,8 +226,12 @@ func TestInstallUpdateRefuses(t *testing.T) {
 		}, want: refusedPolicy},
 		"software being installed": {change: func(l *updateLab) { l.locked = func(string) bool { return true } }, want: refusedLocked},
 		"an AppImage":              {change: func(l *updateLab) { l.write(l.app+"/package-kind", "appimage") }, want: refusedImpossible},
-		"another person's app":     {change: func(l *updateLab) { l.process("4711", "neopbx") }, want: refusedOthers},
-		"stdin cut off":            {data: func(_ *updateLab, d []byte) []byte { return d[:len(d)/2] }, want: refusedCancelled},
+		"another person's app":     {change: func(l *updateLab) { l.process("4711", "neopbx", 1002) }, want: refusedOthers},
+		"another person's app, its program not to be read": {change: func(l *updateLab) {
+			l.process("4712", "neopbx", 1002)
+			l.readlink = func(string) (string, error) { return "", os.ErrPermission }
+		}, want: refusedOthers},
+		"stdin cut off": {data: func(_ *updateLab, d []byte) []byte { return d[:len(d)/2] }, want: refusedCancelled},
 		"the state is a link": {change: func(l *updateLab) {
 			_ = os.Mkdir(l.root+"/mine", 0o755)
 			_ = os.Symlink(l.root+"/mine", l.state)
@@ -246,11 +263,12 @@ func TestInstallUpdateRefuses(t *testing.T) {
 	}
 }
 
-// process is a program of the install folder, of the test's own account,
-// which is not the person's.
-func (l *updateLab) process(pid, name string) {
+// process is a program of the install folder, started by account.
+func (l *updateLab) process(pid, name string, account int) {
 	_ = os.MkdirAll(l.proc+"/"+pid, 0o755)
 	_ = os.Symlink(l.app+"/"+name, l.proc+"/"+pid+"/exe")
+	l.write(l.proc+"/"+pid+"/cmdline", l.app+"/"+name+"\x00--hidden\x00")
+	l.write(l.proc+"/"+pid+"/status", "Name:\t"+name+"\nUid:\t"+strconv.Itoa(account)+"\t0\t0\t0\n")
 }
 
 func TestInstallUpdateWaitsForTheGo(t *testing.T) {
@@ -286,7 +304,7 @@ func TestInstallUpdateOnlyOneAtATime(t *testing.T) {
 	defer r.Close()
 	out, say, _ := os.Pipe()
 	done := make(chan int)
-	go func() { done <- l.install(r, say, os.Getuid()+1) }()
+	go func() { done <- l.install(r, say, 1000) }()
 	data := l.stdin()
 	go func() { _, _ = w.Write(data) }()
 	ready := make([]byte, 6)
@@ -329,9 +347,8 @@ func TestFinishUpdateSaysWhyNothingWasInstalled(t *testing.T) {
 	t.Run("the app does not end", func(t *testing.T) {
 		l := newUpdateLab(t)
 		l.detach = func(args []string) error {
-			_ = os.MkdirAll(l.proc+"/99", 0o755)
-			_ = os.Symlink(l.app+"/neopbx", l.proc+"/99/exe")
-			l.linuxUpdate.finish(args[2], args[4], os.Getuid())
+			l.process("99", "neopbx", 1000)
+			l.linuxUpdate.finish(args[2], args[4], 1000)
 			return nil
 		}
 		l.send(append(l.stdin(), "go\n"...), false)

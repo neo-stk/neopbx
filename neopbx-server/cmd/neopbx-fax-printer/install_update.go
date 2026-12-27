@@ -74,14 +74,16 @@ const (
 
 // linuxUpdate is the step's view of the computer; the tests have their own.
 type linuxUpdate struct {
-	app     string // the install folder
-	state   string // the step's own folder
-	policy  string
-	proc    string
-	root    string // where the way to a folder starts
-	owner   int    // who alone may write the folders: root
-	keys    []ed25519.PublicKey
-	command func(ctx context.Context, name string, args ...string) ([]byte, error)
+	app    string // the install folder
+	state  string // the step's own folder
+	policy string
+	proc   string
+	root   string // where the way to a folder starts
+	owner  int    // who alone may write the folders: root
+	keys   []ed25519.PublicKey
+	// command gives what a program of the system printed, its errors apart.
+	command  func(ctx context.Context, name string, args ...string) (out, errs []byte, err error)
+	readlink func(name string) (string, error)
 	// locked reports whether another program holds the package database.
 	locked func(kind string) bool
 	// detach starts finish-update outside the person's session.
@@ -93,19 +95,22 @@ type linuxUpdate struct {
 func newLinuxUpdate() *linuxUpdate {
 	return &linuxUpdate{
 		app: "/opt/neopbx", state: "/var/lib/neopbx-desktop", policy: "/etc/neopbx/policy.json", proc: "/proc", root: "/",
-		keys: updateKeys(), command: cleanCommand, locked: packagesLocked, detach: detachFinish,
+		keys: updateKeys(), command: cleanCommand, readlink: os.Readlink, locked: packagesLocked, detach: detachFinish,
 		receive: 5 * time.Minute, goWait: 2 * time.Minute, lockWait: time.Minute, appWait: time.Minute, poll: 200 * time.Millisecond,
 	}
 }
 
 // cleanCommand runs a program of the system by its fixed path, with nothing
 // of the caller's environment.
-func cleanCommand(ctx context.Context, name string, args ...string) ([]byte, error) {
+func cleanCommand(ctx context.Context, name string, args ...string) (out, errs []byte, err error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = "/"
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C", "HOME=/root", "DEBIAN_FRONTEND=noninteractive",
 		"NEEDRESTART_SUSPEND=1", "ZYPP_LOCK_TIMEOUT=60"}
-	return cmd.CombinedOutput()
+	var o, e bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &o, &e
+	err = cmd.Run()
+	return o.Bytes(), e.Bytes(), err
 }
 
 func installUpdateCmd(args []string) int {
@@ -195,6 +200,10 @@ func (u *linuxUpdate) prepare(in *os.File, out io.Writer, uid int) (token string
 	// A stdin that stands still must not keep the step for ever
 	if err := in.SetReadDeadline(time.Now().Add(u.receive)); err != nil {
 		return "", err
+	}
+	// Before the installed version is asked for: rpm does not answer well while its database is locked
+	if !u.waitUnlocked(kind) {
+		return "", refusedLocked
 	}
 	from := bufio.NewReader(in)
 	version, err := u.receivePackage(from, dir, kind)
@@ -384,13 +393,16 @@ func (u *linuxUpdate) receivePackage(from io.Reader, dir, kind string) (string, 
 	if !newerVersion(m.Version, have) {
 		return "", refusedVersion
 	}
-	// Twice the package: the package manager unpacks beside it
-	var fs unix.Statfs_t
-	if err := unix.Statfs(dir, &fs); err != nil {
-		return "", err
-	}
-	if uint64(fs.Bavail)*uint64(fs.Bsize) < 2*uint64(file.Size) {
-		return "", refusedSpace
+	// Twice the package here, and the new files beside the old ones in the install folder. Asked now, while
+	// the app still runs: a package manager that finds the disk full half-way can leave a mess
+	for where, times := range map[string]uint64{dir: 2, u.app: 4} {
+		var fs unix.Statfs_t
+		if err := unix.Statfs(where, &fs); err != nil {
+			return "", err
+		}
+		if uint64(fs.Bavail)*uint64(fs.Bsize) < times*uint64(file.Size) {
+			return "", refusedSpace
+		}
 	}
 	path := filepath.Join(dir, file.Name)
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY|syscall.O_NOFOLLOW, 0o600)
@@ -488,18 +500,20 @@ func newerVersion(a, b string) bool {
 // a candidate as 1.3.0~rc.1.
 func plainVersion(v string) string { return strings.Replace(strings.TrimSpace(v), "~", "-", 1) }
 
+// installedVersion is the version the package manager has. One whose last
+// install broke off counts too: installing again is what repairs it.
 func (u *linuxUpdate) installedVersion(kind string) (string, error) {
 	ctx, done := context.WithTimeout(context.Background(), time.Minute)
 	defer done()
 	var out []byte
 	var err error
 	if kind == "deb" {
-		out, err = u.command(ctx, "/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", desktopPackage)
+		out, _, err = u.command(ctx, "/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", desktopPackage)
 	} else {
-		out, err = u.command(ctx, "/usr/bin/rpm", "-q", "--qf", "installed %{VERSION}", desktopPackage)
+		out, _, err = u.command(ctx, "/usr/bin/rpm", "-q", "--qf", "installed %{VERSION}", desktopPackage)
 	}
 	state, version, _ := strings.Cut(string(out), " ")
-	if err != nil || state != "installed" || !versionRE.MatchString(plainVersion(version)) {
+	if err != nil || state == "not-installed" || state == "config-files" || !versionRE.MatchString(plainVersion(version)) {
 		return "", fmt.Errorf("the installed version is not known: %q %v", out, err)
 	}
 	return plainVersion(version), nil
@@ -512,9 +526,9 @@ func (u *linuxUpdate) packageIs(kind, path, version string) error {
 	var out []byte
 	var err error
 	if kind == "deb" {
-		out, err = u.command(ctx, "/usr/bin/dpkg-deb", "--show", "--showformat=${Package} ${Version}", path)
+		out, _, err = u.command(ctx, "/usr/bin/dpkg-deb", "--show", "--showformat=${Package} ${Version}", path)
 	} else {
-		out, err = u.command(ctx, "/usr/bin/rpm", "-qp", "--nosignature", "--qf", "%{NAME} %{VERSION}", path)
+		out, _, err = u.command(ctx, "/usr/bin/rpm", "-qp", "--nosignature", "--qf", "%{NAME} %{VERSION}", path)
 	}
 	name, v, _ := strings.Cut(strings.TrimSpace(string(out)), " ")
 	if err != nil || name != desktopPackage || plainVersion(v) != version {
@@ -531,18 +545,41 @@ func (u *linuxUpdate) processes() map[string][]int {
 		if _, err := strconv.Atoi(e.Name()); err != nil {
 			continue
 		}
-		exe, err := os.Readlink(filepath.Join(u.proc, e.Name(), "exe"))
+		exe, err := u.readlink(filepath.Join(u.proc, e.Name(), "exe"))
+		if errors.Is(err, os.ErrPermission) {
+			// Even root may not read it everywhere, as in a container: then what it was started as
+			line, _ := os.ReadFile(filepath.Join(u.proc, e.Name(), "cmdline"))
+			first, _, _ := bytes.Cut(line, []byte{0})
+			exe = string(first)
+			if real, err := filepath.EvalSymlinks(exe); err == nil && filepath.IsAbs(exe) {
+				exe = real
+			}
+		}
 		exe = strings.TrimSuffix(exe, " (deleted)")
-		if err != nil || filepath.Dir(exe) != u.app {
+		if filepath.Dir(exe) != u.app {
 			continue
 		}
-		if st, err := os.Stat(filepath.Join(u.proc, e.Name())); err == nil {
-			if sys, ok := st.Sys().(*syscall.Stat_t); ok {
-				found[filepath.Base(exe)] = append(found[filepath.Base(exe)], int(sys.Uid))
-			}
+		if uid, ok := u.account(e.Name()); ok {
+			found[filepath.Base(exe)] = append(found[filepath.Base(exe)], uid)
 		}
 	}
 	return found
+}
+
+// account is whose process pid is. Not by the folder's owner: that is root
+// for a moment while a process ends.
+func (u *linuxUpdate) account(pid string) (int, bool) {
+	text, err := os.ReadFile(filepath.Join(u.proc, pid, "status"))
+	if err != nil {
+		return 0, false
+	}
+	for _, line := range strings.Split(string(text), "\n") {
+		if f := strings.Fields(line); len(f) > 1 && f[0] == "Uid:" {
+			uid, err := strconv.Atoi(f[1])
+			return uid, err == nil
+		}
+	}
+	return 0, false
 }
 
 // others reports whether another person has NeoPBX open. This step itself
@@ -624,7 +661,7 @@ func detachFinish(args []string) error {
 	if _, err := os.Stat("/run/systemd/system"); err == nil {
 		ctx, done := context.WithTimeout(context.Background(), 30*time.Second)
 		defer done()
-		out, err := cleanCommand(ctx, "/usr/bin/systemd-run", append([]string{"--quiet", "--collect",
+		_, out, err := cleanCommand(ctx, "/usr/bin/systemd-run", append([]string{"--quiet", "--collect",
 			"--unit=neopbx-desktop-update", "--description=Update of the NeoPBX desktop app", "--", exe}, args...)...)
 		if err != nil {
 			return fmt.Errorf("systemd-run: %w: %s", err, bytes.TrimSpace(out))
@@ -737,8 +774,8 @@ func (u *linuxUpdate) installPackage(kind, file string) error {
 	var last error
 	for _, cmd := range managers(kind, file) {
 		// Never cut off: a package manager that is killed leaves half a system
-		out, err := u.command(context.Background(), cmd[0], cmd[1:]...)
-		fmt.Fprintf(os.Stderr, "%s\n%s\n", strings.Join(cmd, " "), bytes.TrimSpace(out))
+		out, errs, err := u.command(context.Background(), cmd[0], cmd[1:]...)
+		fmt.Fprintf(os.Stderr, "%s\n%s\n%s\n", strings.Join(cmd, " "), bytes.TrimSpace(out), bytes.TrimSpace(errs))
 		if err == nil {
 			return nil
 		}
