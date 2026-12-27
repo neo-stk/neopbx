@@ -11,17 +11,26 @@ Discord.
 ## What Discord requires
 
 Checked against Discord's public developer documentation and change log, and against Discord
-itself with a real bot on 2026-12-08.
+itself with a real bot on 2026-12-08. Messages and buttons were checked against the documentation on
+2026-12-27 and run against the fake Discord only.
 
 - A **bot** of the organisation's own Discord application. A person's account token is refused
   (Discord's terms allow automation only with bot tokens): the console refuses tokens of the old
   `mfa.` form, and a token whose user is not a bot.
 - **Gateway intents** `GUILDS` and `GUILD_VOICE_STATES`, both non-privileged. No message content,
   no member list.
-- **Permissions** in the voice channel: View Channel, Connect, Speak, and Change Nickname on the
-  server (70255616 in the invitation link). The bot shows "Phone connected" (or the caller's name,
+- **Permissions** in the voice channel: View Channel, Connect, Speak, Send Messages, and Change Nickname on the
+  server (70257664 in the invitation link). The bot shows "Phone connected" (or the caller's name,
   if the channel allows it) as its nickname while a phone is in the channel, so nobody talks to
-  a phone without seeing it. A bot that may not change its nickname does not join.
+  a phone without seeing it. A bot that may not change its nickname does not join. One that may not
+  send messages joins all the same, and calls come [without a message](#the-message-about-a-call): a bot
+  added before NeoPBX wrote messages lacks that permission until somebody opens the invitation link again.
+- **Messages and buttons.** A voice channel has a chat of its own under the channel's id. A press on a button
+  comes over the gateway as `INTERACTION_CREATE`, needs no intent and no address Discord can reach, and is
+  answered over REST within three seconds. Discord sends it over the gateway only while the
+  application has no "Interactions Endpoint URL" in the developer portal: leave that field empty. A message
+  notifies a role only when the role allows anyone to mention it; the bot does not ask for the
+  permission to mention every role.
 - **Voice gateway version 8** with UDP, one of the `_rtpsize` AEAD modes
   (`aead_aes256_gcm_rtpsize`, `aead_xchacha20_poly1305_rtpsize`) and **DAVE**, Discord's
   end-to-end encryption (MLS, protocol version 1). Discord chose `aead_aes256_gcm_rtpsize` and
@@ -130,11 +139,13 @@ A caller's time with a channel ends in one of these ways:
 | `no_answer` | Nobody from Discord was in the channel within the time a caller waits alone |
 | `ended` | People were in the channel, and all of them left for that same time |
 | `time_up` | The longest call is over |
+| `declined` | The call rang in Discord first, and somebody pressed **Decline** |
+| `sent_on` | Somebody in Discord pressed **Send on** |
 
 A call flow has a step for a channel ([call-flows.md](call-flows.md#components)) with a way for each.
 Without a flow (the channel's number, a line, a menu key, a transfer) the channel's own fallback takes the call for
-`unavailable` and `no_answer`. A caller who is not let in does not get the fallback: they hear why and
-the call ends. In a flow whose step has no way for `not_allowed` they take the one for `unavailable`. So does a call for which there is no way on, as an
+`unavailable`, `no_answer` and `sent_on`. A caller who is not let in does not get the fallback: they hear why and
+the call ends. In a flow whose step has no way for `not_allowed` they take the one for `unavailable`, and a declined call without a way for `declined` takes the one for `no_answer`. Somebody who presses **Hang up** ends the call, or in a flow sends it to the way for `ended`. So does a call for which there is no way on, as an
 administrator's **End** always does.
 
 - Only people in Discord count as somebody there. Other callers and other bots in the channel do not.
@@ -145,6 +156,42 @@ administrator's **End** always does.
 - A caller who had muted themselves is heard again where the call goes on, and the live board shows the call as on
   its way until somebody takes it.
 - At a server restart a call in a channel ends, also one that came through a flow.
+
+### The message about a call
+
+With **Write a message about each call** the bot writes one message per call into the voice channel's
+own chat and edits it as the call goes on: it rings, the caller waits or talks since when, who answered, how it ended
+and who ended it. It can notify one role, once, when it is written.
+
+- It says "A caller" unless the channel shows names, and holds the number only with **Show the caller's number in the
+  message** (off by default). A withheld number stays withheld. Names from outside are plain text: they
+  cannot mention, link or format anything.
+- Somebody who may not enter the channel is never written about.
+- The buttons are **Answer** and **Decline** while a call rings, then **Mute**, **Send on** and **Hang up**. Send on is
+  there only when the call has somewhere to go: the step's way for it, or the channel's fallback. They are
+  there only when the channel names a role that may press them.
+- The server checks every press: that it is this bot's message about this call in this channel, that the person has the
+  role now, by the roles Discord sends with the press, and that the call is still in the state the button was for. A second press, or
+  two people at once, do one thing. Whoever may not press or comes too late is told so in a message only they
+  see. The audit log has each press that counted, with the person's Discord id.
+- A message that cannot be written (no permission, Discord down) holds up no call. A call that rings goes on
+  as `unavailable` with the reason `no_message`, because nobody could answer it.
+- When a call ends in any way, its message ends and its buttons go. The server remembers the open messages: after a
+  restart in the middle of a call it ends them as soon as it is back.
+
+### Ring first
+
+A call flow's step lets a call join at once (the default) or **ring first**: the message comes with Answer and Decline, the
+caller hears ringing (or what the step says), and the bot joins once somebody answers. Nobody within the step's
+time (30 seconds by default) is `no_answer`. The channel's rules and its PIN come before the ringing. It needs
+a role that may answer; the designer warns when the channel has none, and such a call goes on as `unavailable`.
+
+### Sounds in Discord
+
+The people in the voice channel hear a short soft sound when a caller joins and when one leaves, and with
+**Sound when a call rings** also every six seconds while a call rings first. Each is the standard sound, none, or the first five seconds of
+an [announcement](prompts.md) of your own; callers do not hear them. For the ringing sound the bot is in the channel while the call
+rings; when it cannot join, the call rings on without the sound. With nobody in the channel nothing plays.
 
 ### Never recorded
 
@@ -166,7 +213,8 @@ which channel and for how long; the audit log has "discord_channel.called" for e
 The bot's line shows its connection (connected, connecting, refused, offline) and its servers.
 **Test** lets the bot join a voice channel for a moment and says in words what failed: token
 refused, bot not in the server, the channel missing, a permission missing (named as Discord names
-it), channel full, the voice connection not coming up. Replacing a token or removing a bot ends
+it), channel full, the voice connection not coming up. It also says when the bot joins but may not write
+messages there. Replacing a token or removing a bot ends
 its calls.
 
 Needs integration.edit with a fresh sign-in (step-up), like the other integrations.
@@ -193,8 +241,11 @@ A channel of the phone system is a Discord voice channel with:
 - **What the caller hears** (folded): the welcome, which is the standard sentences, nothing, or an
   [announcement](prompts.md) of your own, which plays to its end before the caller enters; what plays while the caller waits
   for the bot (music of a class, ringing or nothing); and whether callers hear how to mute themselves (the key works either way);
-- **In the call**: whether the bot's nickname names a caller the phone system knows ("Phone:
-  Alice Example"; never a number) and the longest call in minutes (180 by default, 0 for none).
+- **What happens in Discord** (folded): whether the bot's nickname ("Phone: Alice Example") and the message name a caller the phone
+  system knows; the [message](#the-message-about-a-call), whether it shows the number, and the role it notifies; the role that may answer, mute,
+  hang up and send on (nobody by default, or everyone in the server); and the [sounds](#sounds-in-discord). A new channel
+  writes messages and has the sounds for joining and leaving; a channel set up before these settings stays silent until you turn them on;
+- **In the call**: the longest call in minutes (180 by default, 0 for none).
 
 A caller's number can be forged. The PIN is what keeps strangers out; the console says so next to
 the outside settings.
@@ -221,6 +272,8 @@ neopbx discord add --bot BOT --server SERVER --voice-channel CHANNEL --number 85
 neopbx discord change CHANNEL --outside-anyone --pin-stdin < pin.txt   # anyone from outside, with a PIN
 neopbx discord change CHANNEL --alone-seconds 60 --fallback '{"kind":"queue","id":"1"}'   # where a call goes on
 neopbx discord change CHANNEL --welcome announcement.3 --waiting ringing --mute-hint=false     # what callers hear
+neopbx discord roles BOT SERVER          # the server's roles, for the two below
+neopbx discord change CHANNEL --message --ping-role ROLE --control-role ROLE --sound-join announcement.4
 neopbx discord calls CHANNEL
 ```
 
@@ -279,6 +332,10 @@ when it cannot join or the audio does not connect, instead of waiting in silence
   (`MakeExternalLate`) or after a failed request (`LoseAnswers`), and that nothing is recorded.
   `discord_ends_test.go` has each way on: the fallback, a flow's step, and that a call is recorded again
   after the channel. `callflows/discord_test.go` has the step with the flow's variables and the reason.
+  `discord_press_test.go` has a call that rings first, every button, presses that come twice or too late, and the sounds.
+- `discordcalls/messages_test.go`: the message of a call from ringing to its end against the fake Discord, names and numbers in it,
+  presses without the role or for another bot, server, channel or message, a slow Discord, one that refuses the message, and a
+  server that starts again in the middle of a call.
 - `console` tests: the token never comes back, channels stay in their departments and companies,
   every refusal has a text.
 - `calls/discord_test.go` (CI, job "call tests"): two inside phones and one from outside through
@@ -290,7 +347,8 @@ when it cannot join or the audio does not connect, instead of waiting in silence
   that many minutes instead of three rooms. `TestACallerAloneInADiscordChannelGoesOnToAPerson` leaves a
   muted caller in an empty channel until the fallback rings: the two hear each other, and the recording
   holds the talk alone. `TestACallIsRecordedAroundADiscordChannelNotInIt` talks before, in and after a channel and
-  finds the people in Discord in neither recording.
+  finds the people in Discord in neither recording. `TestACallRingsInDiscordAndIsSentOn` answers a ringing call by its button,
+  mutes the caller and sends them on to a phone.
 - `web-ui/e2e/discord` (browser): connect, test and remove a bot, add, change and delete a channel,
   against the fake Discord of the [test stack](test-stack.md#the-fake-discord).
 - The contract suite and its goldens hold the routes to openapi.json for every role.
@@ -306,7 +364,8 @@ NEOPBX_DISCORD_LIVE_TOKEN=... NEOPBX_DISCORD_LIVE_GUILD=... NEOPBX_DISCORD_LIVE_
   go test ./discord/ -run TestALiveDiscordChannel -count=1 -v
 ```
 
-The test needs nobody in the channel. By hand: call an empty channel, stay a minute, then have somebody
+The test needs nobody in the channel and presses no button. By hand, for the message: let a call ring first with a role to notify, answer, mute
+and send on with two accounts, one without the role. By hand, for the voice: call an empty channel, stay a minute, then have somebody
 join and talk both ways, leave and join again.
 
 Put the token into the environment from a password manager, not on the command line. The test

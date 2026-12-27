@@ -492,8 +492,7 @@ func (s *Service) RefusalPrompt(err error) string {
 
 // Nick is the bot's nickname while callers are in a channel: it always
 // says that a phone is connected, and with the channel's setting the
-// name of a caller the phone system knows. A number never goes to
-// Discord.
+// name of a caller the phone system knows, never a number.
 func (s *Service) Nick(ch Channel, names []string) string {
 	lang := s.o.Language()
 	text := func(key string, vars i18n.Vars) string {

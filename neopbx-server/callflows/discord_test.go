@@ -17,11 +17,14 @@ type discordOff struct {
 	mu     sync.Mutex
 	admits int
 	refuse bool
+	// answerable lets a call ring there.
+	answerable bool
 }
 
-func (*discordOff) DiscordChannel(_ context.Context, id string) (engine.DiscordChannel, bool, error) {
+func (d *discordOff) DiscordChannel(_ context.Context, id string) (engine.DiscordChannel, bool, error) {
 	return engine.DiscordChannel{ID: id, Number: "850", Name: "Support", DepartmentID: "1",
-		Fallback: engine.Ref{Kind: engine.DestinationExtension, ID: "alice"}}, id == "5", nil
+		Fallback: engine.Ref{Kind: engine.DestinationExtension, ID: "alice"}, Answerable: d.answerable,
+		Sounds: engine.DiscordSounds{Join: engine.DiscordSoundJoin, Leave: engine.DiscordSoundLeave}}, id == "5", nil
 }
 
 func (d *discordOff) Admit(context.Context, engine.DiscordChannel, engine.DiscordCaller) (bool, string, error) {
@@ -205,5 +208,71 @@ func TestTheDiscordStepsAnnouncements(t *testing.T) {
 	}
 	if !slices.Contains(names, "announcement.9") || !slices.Contains(names, "calm") {
 		t.Errorf("the flow does not count as playing them: %v", names)
+	}
+}
+
+// A step that lets a call ring in Discord first writes its message whatever
+// the channel says, with the step's sounds; a declined call takes the way for
+// nobody there while it has none of its own.
+func TestADiscordStepRingsFirst(t *testing.T) {
+	doc, err := ParseDocument([]byte(strings.Replace(discordFlow, `"alone_seconds":30`, `"alone_seconds":30,"enter":"ring","ring_seconds":20,"sound_join":"none","sound_ring":"standard"`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, doc)
+	h.rt.Wait()
+	h.stop()
+	<-h.done
+	src := &discordOff{answerable: true}
+	told := make(chan engine.DiscordCall, 8)
+	h.cfg.Discord = &engine.Discord{Source: src, Peer: src, Speak: func(*engine.Call, ...engine.Say) ([]string, error) { return nil, nil },
+		OnCall: func(d engine.DiscordCall) { told <- d }}
+	h.run()
+	h.callIn()
+	var d engine.DiscordCall
+	for i := 0; i < 200 && d.State == ""; i++ {
+		time.Sleep(5 * time.Millisecond)
+		h.advance(100 * time.Millisecond)
+		select {
+		case d = <-told:
+		default:
+		}
+	}
+	ch := d.Channel
+	if d.State != engine.DiscordRingingState || ch.Ring != 20*time.Second || ch.Hears.Waiting != engine.DiscordRinging {
+		t.Fatalf("the call came as %+v", d)
+	}
+	if ch.Sounds != (engine.DiscordSounds{Leave: engine.DiscordSoundLeave, Ring: engine.DiscordSoundRing}) {
+		t.Errorf("the channel hears %+v", ch.Sounds)
+	}
+	if err := h.eng.DiscordPress(context.Background(), "c1", "5", engine.DiscordDecline, "1600000000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	if !slices.ContainsFunc(h.traces, func(ev TraceEvent) bool {
+		return ev.Event == "port" && ev.NodeID == "talk" && ev.Port == "no_answer" && ev.Detail == "declined"
+	}) {
+		t.Errorf("the declined call went %+v", h.traces)
+	}
+	h.trunk.HangUp()
+	h.settle()
+	h.clean()
+}
+
+// A call that rings where nobody may answer it is warned about.
+func TestADiscordStepWarnsWhenNobodyMayAnswer(t *testing.T) {
+	env := testEnv
+	env.DiscordAnswers = func(string) bool { return false }
+	for enter, want := range map[string]bool{DiscordRing: true, DiscordJoin: false} {
+		doc, err := ParseDocument([]byte(strings.Replace(discordFlow, `"alone_seconds":30`, `"alone_seconds":30,"enter":"`+enter+`"`, 1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, fs := Check(doc, env)
+		if got := slices.ContainsFunc(fs, func(f Finding) bool {
+			return f.Code == FindDiscordAnswers && f.Severity == SeverityWarning && f.Field == "enter"
+		}); got != want {
+			t.Errorf("%s: warned %v; %+v", enter, got, fs)
+		}
 	}
 }
