@@ -80,13 +80,19 @@ func (s *Service) ProviderSignOut(r *http.Request, sessionID int64) string {
 // LockedError is a sign-in refused by the lockout.
 type LockedError struct {
 	// Address is set when the address is blocked for every account.
-	Address    bool
+	Address bool
+	// Codes is set when only the account's authenticator codes are refused,
+	// from every address (CheckCode).
+	Codes      bool
 	RetryAfter time.Duration
 }
 
 func (e *LockedError) Error() string {
 	if e.Address {
 		return "authn: too many failed sign-ins from this address"
+	}
+	if e.Codes {
+		return "authn: too many wrong codes for this account"
 	}
 	return "authn: the account is locked for this address"
 }
@@ -164,15 +170,18 @@ func (s *Service) record(ctx context.Context, username, ip string, ok bool) {
 	}
 }
 
-// ClearLockout forgets the failed attempts of an account, for the
-// reset-password command.
+// ClearLockout forgets the failed attempts of an account, once a link or an
+// invitation set its password. Its wrong codes still count: the password says
+// nothing about the second factor.
 func (s *Service) ClearLockout(ctx context.Context, username string) error {
 	_, err := s.db.Exec(ctx, `DELETE FROM sign_in_attempts WHERE username = ? AND success = 0`, NormalizeUsername(username))
 	return err
 }
 
 // CheckPassword checks a sign-in's username and password under the
-// lockout and records the attempt. It returns the account when both fit.
+// lockout and records the attempt. It returns the account when both fit. An
+// account with a second factor has shown it by then (a passkey), or
+// ConfirmCredentials and SignInBound are the ones to use.
 func (s *Service) CheckPassword(ctx context.Context, username, password, ip string) (Account, error) {
 	a, name, addr, err := s.verifyPassword(ctx, username, password, ip)
 	if err != nil {
@@ -191,13 +200,8 @@ func (s *Service) ConfirmCredentials(ctx context.Context, username, password, co
 		return Account{}, err
 	}
 	if a.SecondFactor != "" {
-		ok, err := s.VerifySecondFactor(ctx, a, code)
-		if err != nil {
+		if err := s.CheckCode(ctx, a, code, ip); err != nil {
 			return Account{}, err
-		}
-		if !ok {
-			s.record(ctx, name, addr, false)
-			return Account{}, ErrCode
 		}
 	}
 	s.record(ctx, name, addr, true)
@@ -281,9 +285,10 @@ func (s *Service) SignIn(ctx context.Context, username, password, ip string, rem
 }
 
 // SignInBound checks the password and binds any second-factor challenge
-// to one app install. The browser's challenges have an empty binding.
+// to one app install. The browser's challenges have an empty binding. With a
+// challenge the sign-in counts as successful only once it is answered.
 func (s *Service) SignInBound(ctx context.Context, username, password, ip string, remember bool, binding string) (Outcome, error) {
-	a, err := s.CheckPassword(ctx, username, password, ip)
+	a, name, addr, err := s.verifyPassword(ctx, username, password, ip)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -309,6 +314,7 @@ func (s *Service) SignInBound(ctx context.Context, username, password, ip string
 		}
 		return Outcome{Account: a, Challenge: token, Methods: methods}, nil
 	}
+	s.record(ctx, name, addr, true)
 	set, err := s.Settings(ctx)
 	if err != nil {
 		return Outcome{}, err
@@ -328,7 +334,15 @@ func boolInt(b bool) int {
 // to be remembered. A wrong code counts as a failed sign-in for the
 // lockout; after ChallengeAttempts codes the step ends.
 func (s *Service) AnswerChallenge(ctx context.Context, token, code, ip string) (Account, bool, error) {
-	return s.AnswerChallengeWith(ctx, token, ip, func(a Account) (bool, error) { return s.VerifySecondFactor(ctx, a, code) })
+	return s.AnswerChallengeCode(ctx, token, code, ip, "")
+}
+
+// AnswerChallengeCode is AnswerChallengeBound with a code.
+func (s *Service) AnswerChallengeCode(ctx context.Context, token, code, ip, binding string) (Account, bool, error) {
+	return s.AnswerChallengeBound(ctx, token, ip, binding, func(a Account) (bool, error) {
+		err := s.CheckCode(ctx, a, code, ip)
+		return err == nil, err
+	})
 }
 
 // ChallengeAccount reads the account a live second-factor step waits for,
@@ -443,16 +457,8 @@ type Factor interface {
 	Verify(ctx context.Context, a Account, code string) (ok bool, err error)
 }
 
-// VerifySecondFactor checks a code of the account's factor, or one of its
-// recovery codes, which is used up then. A refused code is counted.
-func (s *Service) VerifySecondFactor(ctx context.Context, a Account, code string) (bool, error) {
-	ok, err := s.verifySecondFactor(ctx, a, code)
-	if err == nil && !ok {
-		s.metrics.TwoFactorFailure()
-	}
-	return ok, err
-}
-
+// verifySecondFactor checks a code of the account's factor, or one of its
+// recovery codes, which is used up then. CheckCode counts it.
 func (s *Service) verifySecondFactor(ctx context.Context, a Account, code string) (bool, error) {
 	if f, ok := s.factors[a.SecondFactor]; ok {
 		good, err := f.Verify(ctx, a, code)
@@ -460,6 +466,10 @@ func (s *Service) verifySecondFactor(ctx context.Context, a Account, code string
 			return good, err
 		}
 	}
+	return s.useRecoveryCode(ctx, a, code)
+}
+
+func (s *Service) useRecoveryCode(ctx context.Context, a Account, code string) (bool, error) {
 	if a.RecoveryCodes == "" {
 		return false, nil
 	}

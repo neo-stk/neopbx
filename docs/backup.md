@@ -205,9 +205,13 @@ A backup without a signature was made before backups were signed, or was changed
 Without a passphrase, nothing says it is this server's: the page warns, names the newest signed
 backup on the target (`newest_signed_at`), and the restore asks for the backup's name, or its id when
 it has none (`confirm`). A backup in the server's folder may have been uploaded from anywhere: without
-a passphrase and a signature this server can check (`signed` is false) its restore warns and asks for the name too. An encrypted backup needs no signature, since its passphrase protects the
-payload; the payload holds the time it was made, and one whose manifest says another time, or does
-not name a part that is in it, is refused.
+a passphrase and a signature this server can check (`signed` is false) its restore warns and asks for the name too.
+
+The passphrase of an encrypted backup protects the payload, not the manifest beside it. So one that lacks the
+signature its server made is refused as damaged. Only a backup from before the signatures (1.0.0, up to migration
+118) restores without one, and the database in it says that it is that old. Every backup is also held against its
+payload: the time it was made, the parts in it and the database's migrations must be the ones in the manifest, and
+the database is always the payload's own (`database/neopbx.db` or `database/neopbx.sql`).
 
 The audit log names who, which target, which backup and `unsigned` in `backup.restore_started`, and
 in `backup.restored` in the restored database.

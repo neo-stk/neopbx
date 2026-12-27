@@ -185,7 +185,8 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 			return err
 		}
 		forget = firstowner.Forget(db, cfg.DataDir, localActor(), a.ID, a.Username)
-		if _, err := tx.Exec(ctx, `DELETE FROM sign_in_attempts WHERE username = ? AND success = 0`, a.Username); err != nil {
+		// The wrong codes of its second factor too
+		if _, err := tx.Exec(ctx, `DELETE FROM sign_in_attempts WHERE username = ? AND success <> 1`, a.Username); err != nil {
 			return err
 		}
 		if *dropFactor {

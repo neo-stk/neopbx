@@ -6,7 +6,8 @@
   again. With refused rows the button imports only the good ones and says
   how many. A page gives the call, its columns and what rows without a
   value get (controls); a change of that checks the file again
-  (dependsOn).
+  (dependsOn). A warning says why the import itself would be refused. The
+  rows left out can be saved as a file, to correct and import.
 -->
 <script lang="ts" generics="T extends ImportRow">
 	import { untrack, type Snippet } from 'svelte';
@@ -17,12 +18,13 @@
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FilePicker from '#lib/ui/FilePicker.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
-	import { rowNotes } from './imports.ts';
+	import { refusedName, rowNotes } from './imports.ts';
 
 	interface Props {
 		title: string;
@@ -94,6 +96,15 @@
 		}
 	}
 
+	function saveLeft(text: string) {
+		const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+		const link = document.createElement('a');
+		link.href = url;
+		link.download = refusedName(files?.[0]?.name ?? '');
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+	}
+
 	const valid = $derived(answer?.valid ?? 0);
 	const left = $derived(answer ? answer.read - answer.valid : 0);
 	const notes = $derived(answer ? rowNotes(answer) : new Map<number, string[]>());
@@ -129,6 +140,9 @@
 	{@render controls?.()}
 	{#if answer}
 		<section class="preview" aria-label={t('extensions.preview')}>
+			{#each answer.warnings as warning (warning.code)}
+				<Notice tone="warning" message={warning.error} />
+			{/each}
 			{#if answer.ignored_columns.length}
 				<p class="intro">
 					{t('extensions.import_ignored', { columns: formatWords(answer.ignored_columns) })}
@@ -144,6 +158,12 @@
 					values={{ count: valid, left }}
 				/>
 			</div>
+			{#if answer.refused_file}
+				{@const text = answer.refused_file}
+				<div>
+					<Button class="import-save-left" onclick={() => saveLeft(text)}>{t('imports.save_left')}</Button>
+				</div>
+			{/if}
 			<Table rows={answer.rows} columns={all} key={(r) => String(r.row)} label={t('extensions.preview')} />
 		</section>
 	{/if}
@@ -153,7 +173,7 @@
 			class="import-run"
 			variant="primary"
 			busy={importing || checking}
-			disabled={!valid}
+			disabled={!valid || !!answer?.warnings.length}
 			onclick={() => void run()}
 			>{valid ? tn('imports.run_one', 'imports.run_other', valid) : t('imports.run')}</Button
 		>

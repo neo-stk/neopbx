@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import '../media/sdp.dart';
 import '../models/call_snapshot.dart';
 import '../models/call_state.dart';
 import 'digest_auth.dart';
@@ -276,6 +277,22 @@ class SipClient implements SipUserAgent {
       final frame = session._answerFrame;
       if (frame != null && !session._ended && !session._confirmed) {
         _sendRaw(frame);
+      }
+    }
+  }
+
+  /// Sends again each INVITE that waits for its challenge: one sent while the
+  /// network was gone may never have arrived. Without the signature it has rung
+  /// nowhere.
+  void _resendUnansweredInvites() {
+    for (final session in _sessionsByCallId.values.toList()) {
+      final invite = session._activeInitialInvite;
+      if (invite != null &&
+          session._ringingOut &&
+          !session._provisionalSeen &&
+          invite.header('Authorization') == null &&
+          invite.header('Proxy-Authorization') == null) {
+        _sendRaw(invite.serialize());
       }
     }
   }
@@ -618,6 +635,7 @@ class SipClient implements SipUserAgent {
       // Hang-ups go out first, then answers and what else waited (#2324)
       _settleHangupWaiters(true);
       scheduleMicrotask(_resendUnconfirmedAnswers);
+      scheduleMicrotask(_resendUnansweredInvites);
       _settleSocketWaiters(true);
       _messageSub = socket.messages.listen(_handleRawFrame);
       _startKeepAlive();
@@ -681,6 +699,15 @@ class SipClient implements SipUserAgent {
     // (#2324)
     final keepInvites =
         (sipCloseKeepsDevice(event.code) || _restarting) && !_stopped;
+    if (!keepInvites &&
+        !_stopped &&
+        !_fatalCloseCodes.contains(event.code)) {
+      // The call may ring or be answered there all the same: it ends here
+      // and its CANCEL waits for the next socket
+      for (final session in _sessionsByCallId.values.toList()) {
+        session._giveUpRinging();
+      }
+    }
     _failAllTransactions(
       'WebSocket closed (${event.code})',
       keep: keepInvites ? (tx) => tx.method == 'INVITE' : null,
@@ -1025,6 +1052,7 @@ class SipClient implements SipUserAgent {
     void Function(SipResponse response)? onResponse,
     bool sendAckOnFailure = false,
     bool Function()? stillWanted,
+    Future<void> Function()? beforeRetry,
   }) async {
     var attempts = 0;
     String? authHeaderName;
@@ -1064,7 +1092,9 @@ class SipClient implements SipUserAgent {
           method: method,
           uri: requestUri,
         );
-        if (builtAuth == null) {
+        await beforeRetry?.call();
+        // A call given up meanwhile never starts to ring
+        if (builtAuth == null || (stillWanted != null && !stillWanted())) {
           return response;
         }
         attempts++;
@@ -1114,6 +1144,16 @@ class SipClient implements SipUserAgent {
     );
     _transactions[branch] = tx;
     tx.timer = Timer(_config.transactionTimeout, () {
+      // A call's INVITE may still arrive, as on a connection that stalls: the
+      // call ends with its CANCEL behind it, and a late answer is ended too
+      for (final session in _sessionsByCallId.values.toList()) {
+        if (session._activeInitialInvite?.topViaBranch == branch) {
+          session._giveUpRinging();
+        }
+      }
+      if (tx.kept) {
+        return;
+      }
       if (_transactions.remove(branch) != null && !completer.isCompleted) {
         completer.completeError(
           const SipTransactionException(
@@ -1660,6 +1700,9 @@ class _SipClientSession implements SipCallSession {
   FutureOr<void> Function(String remoteSdp)? onRemoteAckAnswer;
 
   @override
+  Future<String> Function()? onNewOffer;
+
+  @override
   void Function(CallParty party)? onRemoteIdentityUpdate;
 
   @override
@@ -1677,11 +1720,20 @@ class _SipClientSession implements SipCallSession {
   }
 
   Future<void> _runInitialInvite(String localSdpOffer) async {
+    var offer = localSdpOffer;
     try {
       final response = await _client._sendRequestWithAuth(
         method: 'INVITE',
         requestUri: _remoteTarget,
         sendAckOnFailure: true,
+        stillWanted: () => !_ended,
+        // The challenge came: the network carries again
+        beforeRetry: () async {
+          final newOffer = onNewOffer;
+          if (!_ended && newOffer != null && !hasAddress(offer)) {
+            offer = await newOffer();
+          }
+        },
         buildRequest:
             (String branch, String? authHeaderName, String? authValue) {
           _cseq++;
@@ -1707,7 +1759,7 @@ class _SipClientSession implements SipCallSession {
               if (authHeaderName != null && authValue != null)
                 SipHeader(authHeaderName, authValue),
             ],
-            body: localSdpOffer,
+            body: offer,
           );
           _activeInitialInvite = req;
           return req;
@@ -1770,16 +1822,12 @@ class _SipClientSession implements SipCallSession {
       }
     } on SipTransactionException catch (e) {
       if (!_ended) {
-        final isLocalTimeout =
-            e.statusCode == 0 && e.reasonPhrase == 'Request Timeout';
         _finish(
           SipSessionEnd(
             originator: SipEndOriginator.system,
             statusCode: e.statusCode,
             reasonPhrase: e.reasonPhrase,
-            cause: isLocalTimeout
-                ? 'request_timeout'
-                : (e.statusCode == 408 ? 'no_answer' : 'connection_error'),
+            cause: e.statusCode == 408 ? 'no_answer' : 'connection_error',
           ),
         );
       }
@@ -1791,6 +1839,9 @@ class _SipClientSession implements SipCallSession {
             cause: 'connection_error',
           ),
         );
+        // Whoever answered is not left on a line without sound. An emergency
+        // call that left without an address stays there: the number is seen
+        if (_answered && hasAddress(offer)) unawaited(_sendBye());
       }
     }
   }
@@ -1968,16 +2019,16 @@ class _SipClientSession implements SipCallSession {
     });
   }
 
-  /// A ringing outgoing call whose server did not come back: it ends as a
-  /// failure, and its CANCEL waits for the next socket. True when it was
-  /// one.
+  /// A ringing outgoing call whose server does not answer or did not come
+  /// back: it ends as a failure, and its CANCEL goes out now or waits for the
+  /// next socket. True when it was one.
   bool _giveUpRinging() {
     if (_ended || direction != CallDirection.outgoing || _answered) {
       return false;
     }
     _cancelPending = true;
     _client._keepInvite(_activeInitialInvite?.topViaBranch);
-    if (_provisionalSeen) _sendCancel();
+    _sendCancel();
     _finish(
       const SipSessionEnd(
         originator: SipEndOriginator.system,

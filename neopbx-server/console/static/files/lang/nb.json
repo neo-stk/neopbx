@@ -61,6 +61,7 @@
     "event_app_signed_in": "Logget på i appen",
     "event_codes_renewed": "Nye gjenopprettingskoder",
     "event_disabled": "Konto deaktivert",
+    "event_email_changed": "E-postadresse endret",
     "event_email_confirmed": "E-postadresse bekreftet",
     "event_enabled": "Konto aktivert",
     "event_factor_off": "Andre faktor fjernet",
@@ -696,7 +697,8 @@
     "import_column_missing": "Filen har ingen kolonne {column}.",
     "import_department_unknown": "Det finnes ingen avdeling {value} du kan legge til i.",
     "import_destination_unknown": "Ingen internnummer, grupper eller køer her har nummeret {value}.",
-    "import_did_unknown": "Ingen numre her passer til {value}, eller en tidligere rad har det allerede. Utelatt.",
+    "import_did_in_use": "{value} fører allerede et sted og beholder målet sitt. Utelatt.",
+    "import_did_unknown": "Ingen numre her passer til {value}. Utelatt.",
     "import_invalid": "Dette er ikke en CSV-fil med en overskriftsrad og minst én rad under.",
     "import_number_rounded": "Regnearket har rundet av dette nummeret, og de siste sifrene er borte. Formater kolonnen som tekst og lagre filen på nytt.",
     "import_person_unknown": "Ingen konto har adressen {value}. Lagt til uten person.",
@@ -1216,6 +1218,7 @@
     "schedule_range_invalid": "Hvert tidsrom har en ukedag og en start før slutten som HH:MM, og tidsrom samme dag overlapper ikke.",
     "scopes_invalid": "Skill tilgangsomfangene med mellomrom.",
     "second_factor_enrolment_required": "Slå på en andre faktor før du fortsetter.",
+    "second_factor_locked": "For mange feil koder for denne kontoen. Bruk en tilgangsnøkkel eller en gjenopprettingskode, eller prøv igjen om en time.",
     "second_factor_rate_limited": "For mange koder. Vent 5 minutter og prøv igjen.",
     "second_factor_required": "Denne serveren krever en andre autentiseringsfaktor.",
     "security_action_invalid": "Handlingen er allow eller block.",
@@ -6194,7 +6197,8 @@
     "row": "Rad",
     "run": "Importer",
     "run_one": "Importer {count} rad",
-    "run_other": "Importer {count} rader"
+    "run_other": "Importer {count} rader",
+    "save_left": "Lagre de utelatte radene"
   },
   "incoming": {
     "after": "Etter",
@@ -8798,6 +8802,8 @@
     "forwarding_incomplete": "En viderekoblingsregel mangler mål.",
     "forwarding_read_only": "Du kan se disse reglene, men ikke endre dem.",
     "import_intro": "Den første raden navngir kolonnene: username, email, first_name, last_name, department og role. En brukereksport fra 3CX fungerer også. Alle får en passordlenke. Høyst {max} rader.",
+    "import_mail": "Send alle passordlenken på e-post",
+    "import_mail_hint": "Av: lenkene vises én gang etter importen, så du kan gi dem videre.",
     "import_title": "Importer personer",
     "inside_callers": "{what}, interne innringere",
     "invitation_expired": "Utløp {date}",
@@ -10741,12 +10747,15 @@
         "subject_out": "Faks til {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Be administratoren om at serveren melder et bestått DKIM eller SPF, eller om å slå på personlige hemmeligheter.",
+        "dmarc_only_secret": "Skriv heller til din personlige faksadresse. Du finner den i skjemaet for å sende faks.",
         "how_address": "Send en faks ved å skrive til {address} med faksnummeret i stedet for <number> og legge ved dokumentet som PDF eller bilde.",
         "how_subject": "Send en faks ved å skrive til {address} med faksnummeret som emne og legge ved dokumentet som PDF eller bilde.",
         "lead": "E-posten din til fakspostkassen ble ikke sendt som faks.",
         "lead_named": "E-posten din «{subject}» ble ikke sendt som faks.",
         "reason": {
           "corrupt": "Et vedlegg kunne ikke leses.",
+          "dmarc_only": "E-postserveren meldte ikke nok til å bevise at e-posten er din.",
           "no_document": "E-posten har ingenting å sende. Legg ved en PDF eller et bilde.",
           "not_allowed": "Kontoen din kan ikke sende faks. Den trenger en faksboks og et internnummer.",
           "number_missing": "E-posten sier ikke hvilket nummer faksen skal til.",
@@ -10866,6 +10875,11 @@
         "lead_passkey_unnamed": "Det er lagt til en tilgangsnøkkel på {username}.",
         "lead_totp": "En autentiseringsapp bekrefter nå innlogginger på {username}.",
         "subject": "En annen faktor er lagt til på kontoen din"
+      },
+      "second_factor_locked": {
+        "lead": "Noen skrev inn riktig passord for {username} og deretter for mange feil koder.",
+        "subject": "For mange feil koder for {username}",
+        "until": "Til {time} virker ikke koder fra en autentiseringsapp for denne kontoen. Tilgangsnøkler og gjenopprettingskoder virker fortsatt."
       },
       "second_factor_removed": {
         "lead_admin": "En administrator har fjernet autentiseringsappen og tilgangsnøklene for {username}.",
@@ -11622,7 +11636,7 @@
       "mail_address": "Adressen til fakspostkassen",
       "mail_address_help": "For eksempel fax@example.com. Med nummeret i adressen skriver man til fax+03023125417@example.com.",
       "mail_authserv_id": "Klarert e-postserver",
-      "mail_authserv_id_help": "Navnet e-postserveren din skriver i overskriften Authentication-Results i e-postene den mottar, for eksempel mx.example.com. Resultatene for DMARC, DKIM og SPF beviser avsenderen. Tomt stoler ikke på noen overskrift.",
+      "mail_authserv_id_help": "Navnet e-postserveren din skriver i overskriften Authentication-Results i e-postene den mottar, for eksempel mx.example.com. Et bestått DKIM eller SPF for avsenderens domene beviser avsenderen, et bestått DMARC alene gjør ikke. Tomt stoler ikke på noen overskrift.",
       "mail_box_title": "Postkasse",
       "mail_check": "Sjekk postkassen",
       "mail_check_failed": "Sjekken virket ikke.",

@@ -194,10 +194,15 @@ class FakeTelecom implements Telecom {
     );
   }
 
+  /// Whether the call system puts the other calls on hold for a new one; a
+  /// computer has none that does.
+  bool holdsOthers = true;
+
   @override
   Future<void> startOutgoingCall(OutgoingCallRequest request) async {
     if (!request.goesOnWhenRefused) _ensureCapacity();
     for (final existing in activeCalls) {
+      if (!holdsOthers) break;
       if (existing.state == FakeCallState.active) {
         existing.state = FakeCallState.held;
         _emit(CallHeldEvent(existing.callId, held: true));

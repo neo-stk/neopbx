@@ -358,6 +358,11 @@ func (s *Service) sync(ctx context.Context, set Settings) error {
 			_ = os.Remove(path)
 			return fmt.Errorf("%s: %w", obj.Name, err)
 		}
+		if m.ID != id {
+			// The name decides which backup is the newest
+			_ = os.Remove(path)
+			return fmt.Errorf("%s: %w: it is not the backup its name says", obj.Name, backup.ErrCorrupt)
+		}
 		if own != "" && m.SecretFingerprint == own {
 			// A backup of this standby itself
 			_ = os.Remove(path)

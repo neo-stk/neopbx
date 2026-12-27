@@ -61,6 +61,7 @@
     "event_app_signed_in": "已登入應用程式",
     "event_codes_renewed": "新的復原碼",
     "event_disabled": "帳戶已停用",
+    "event_email_changed": "電子郵件地址已變更",
     "event_email_confirmed": "電子郵件地址已確認",
     "event_enabled": "帳戶已啟用",
     "event_factor_off": "已移除第二因素",
@@ -696,7 +697,8 @@
     "import_column_missing": "檔案中沒有欄 {column}。",
     "import_department_unknown": "沒有您可以新增至的部門 {value}。",
     "import_destination_unknown": "這裡沒有號碼為 {value} 的分機、群組或佇列。",
-    "import_did_unknown": "這裡沒有號碼符合 {value}，或前面的列已使用它。已略過。",
+    "import_did_in_use": "{value} 已有去向，保持不變。已略過。",
+    "import_did_unknown": "這裡沒有與 {value} 相符的號碼。已略過。",
     "import_invalid": "這不是含有標題列且其下至少有一列的 CSV 檔案。",
     "import_number_rounded": "試算表將此號碼四捨五入，末尾數字已遺失。請將該欄設為文字格式並重新儲存檔案。",
     "import_person_unknown": "沒有帳戶使用地址 {value}。已新增，但未連結人員。",
@@ -1216,6 +1218,7 @@
     "schedule_range_invalid": "每個時段都有星期幾，並以 HH:MM 表示早於結束的開始時間，同一天的時段不可重疊。",
     "scopes_invalid": "範圍是以空格分隔的字詞。",
     "second_factor_enrolment_required": "繼續之前請開啟第二重驗證。",
+    "second_factor_locked": "此帳號的錯誤驗證碼次數過多。請使用通行金鑰或恢復碼，或在一小時後再試。",
     "second_factor_rate_limited": "驗證碼次數過多。請等 5 分鐘後再試。",
     "second_factor_required": "此伺服器要求使用第二重驗證。",
     "security_action_invalid": "動作為 allow 或 block。",
@@ -6194,7 +6197,8 @@
     "row": "列",
     "run": "匯入",
     "run_one": "匯入 {count} 列",
-    "run_other": "匯入 {count} 列"
+    "run_other": "匯入 {count} 列",
+    "save_left": "儲存略過的列"
   },
   "incoming": {
     "after": "經過",
@@ -8798,6 +8802,8 @@
     "forwarding_incomplete": "有一條轉接規則缺少目標。",
     "forwarding_read_only": "你可以查看這些規則，但不能變更。",
     "import_intro": "第一列為欄名：username、email、first_name、last_name、department 和 role。也可使用 3CX 的使用者匯出檔。每個人都會取得一個密碼鏈接。最多 {max} 列。",
+    "import_mail": "將密碼連結以郵件寄給每個人",
+    "import_mail_hint": "關閉時，連結會在匯入後顯示一次，由你轉交。",
     "import_title": "匯入人員",
     "inside_callers": "{what}，內部來電",
     "invitation_expired": "於 {date} 過期",
@@ -10741,12 +10747,15 @@
         "subject_out": "發往 {to} 的傳真"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "請管理員讓該伺服器回報 DKIM 或 SPF 通過，或啟用個人密鑰。",
+        "dmarc_only_secret": "請改寄到你的個人傳真地址。可在傳送傳真的表單中找到。",
         "how_address": "要傳送傳真，請寫信到 {address}，把 <number> 換成傳真號碼，並以 PDF 或圖片附上文件。",
         "how_subject": "要傳送傳真，請寫信到 {address}，以傳真號碼作為主旨，並以 PDF 或圖片附上文件。",
         "lead": "你寄到傳真信箱的郵件未以傳真送出。",
         "lead_named": "你的郵件「{subject}」未以傳真送出。",
         "reason": {
           "corrupt": "無法讀取某個附件。",
+          "dmarc_only": "郵件伺服器回報的資訊不足以證明該郵件是你寄的。",
           "no_document": "郵件中沒有可傳送的內容。請附上 PDF 或圖片。",
           "not_allowed": "你的帳號不能傳送傳真。需要傳真箱和分機。",
           "number_missing": "郵件沒有說明傳真要送到哪個號碼。",
@@ -10866,6 +10875,11 @@
         "lead_passkey_unnamed": "一個通行金鑰已新增至 {username}。",
         "lead_totp": "現在由驗證器應用程式確認 {username} 的登入。",
         "subject": "您的帳戶已新增第二因素"
+      },
+      "second_factor_locked": {
+        "lead": "有人輸入了 {username} 的正確密碼，之後又輸入了過多錯誤的驗證碼。",
+        "subject": "{username} 的錯誤驗證碼次數過多",
+        "until": "在 {time} 之前，此帳號無法使用驗證器應用程式的驗證碼。通行金鑰和恢復碼仍可使用。"
       },
       "second_factor_removed": {
         "lead_admin": "管理員已移除 {username} 的驗證器應用程式和通行金鑰。",
@@ -11622,7 +11636,7 @@
       "mail_address": "傳真信箱地址",
       "mail_address_help": "例如 fax@example.com。號碼寫在地址中時，寫信到 fax+03023125417@example.com。",
       "mail_authserv_id": "受信任的郵件伺服器",
-      "mail_authserv_id_help": "你的郵件伺服器寫入所收郵件 Authentication-Results 標頭的名稱，例如 mx.example.com。它的 DMARC、DKIM 和 SPF 結果用來證明寄件者。留空則不信任任何標頭。",
+      "mail_authserv_id_help": "你的郵件伺服器寫入所收郵件 Authentication-Results 標頭的名稱，例如 mx.example.com。其中寄件者網域的 DKIM 或 SPF 通過即可證明寄件者，僅 DMARC 通過則不能。留空則不信任任何標頭。",
       "mail_box_title": "郵件信箱",
       "mail_check": "檢查信箱",
       "mail_check_failed": "檢查未成功。",

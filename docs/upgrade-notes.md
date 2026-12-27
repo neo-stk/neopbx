@@ -3,6 +3,53 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## A DMARC pass alone no longer proves a mail to fax
+
+Only with mail to fax and a **Trusted mail server** set. The server now wants a DKIM or SPF pass for the sender's domain in
+that mail server's `Authentication-Results` header; `dmarc=pass` without one of them no longer counts. Send a test mail to
+the fax mailbox and look at the topmost such header. With `dkim=pass` or `spf=pass` for your domain in it there is
+nothing to do. With only `dmarc=pass`, one of these helps
+([fax.md](fax.md#a-mail-server-that-reports-only-dmarc)):
+
+- have the mail server write the DKIM and SPF results into the same header;
+- when it writes one header per filter, set `NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS=on`, once you made sure that it removes
+  headers with its own name from incoming mail;
+- leave or turn on **Personal secrets prove senders** and have people write to the address in the form to send a fax.
+
+A person whose mail is refused for this gets a mail that says what helps, and the server's log names the missing part.
+
+## Update the gateways of remote sites after the server
+
+Update the server first, then run this on the gateway. It stays paired:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/neo-stk/neopbx/v1.2.1/install/sbc/install.sh | sudo sh -s -- --version 1.2.1
+```
+
+Do it while nobody is on the phone:
+a call that is up at the site loses its sound when the server or the gateway restarts, and until both are back the site
+needs a mobile phone for emergency calls. An old gateway goes on working as before. With the new one, emergency calls get
+their sound first when many calls come at once, and phones are told at once that the server is away.
+
+The restart of this update still takes as long as before: a site is away for up to 40 seconds, emergency calls included, and
+its phones ring once they have registered again, because the server did not keep their ports yet. Restart a phone to have it
+register at once. From the next restart on, a site is back about a second after the server is up, and its phones ring right
+away.
+
+When the server is gone without a stop, as after a power cut, somebody who dials 112 at a site still waits up to about 30
+seconds until the phone says that the call does not go through. Nothing dials again by itself. At a site without a mobile
+phone, people have to hang up and dial again until the call goes through, so restart the server while nobody is there.
+
+## Too many wrong codes pause the authenticator app
+
+After 20 wrong codes within an hour, each after the right password, an account's codes from the authenticator app are
+refused for an hour, from every address. Passkeys and recovery codes still work, and whoever is signed in stays. The
+person, the owners and the system administrators get a mail. Somebody then knows the password: change it. If the person
+has neither a passkey nor a recovery code and cannot wait, run `neopbx-server reset-password USERNAME` on the server.
+
+The right password alone no longer resets the count of failed sign-ins: ten wrong passwords and codes together from one
+address lock the account there for 15 minutes.
+
 ## Desk phones that ask for their address again wait for you
 
 A desk phone set up over DHCP option 66 or 242, or SIP PnP, gets the address of its settings only while its provisioning
