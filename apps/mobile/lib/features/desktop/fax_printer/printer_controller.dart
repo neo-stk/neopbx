@@ -570,6 +570,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (!_quitStopped || _disposed) return;
     _quitStopped = false;
     _exiting = false;
+    // Kept after a sign-out, with printouts still being fetched from it: that starts over, as at the app's start
+    if (_draining != null) {
+      _endDrain();
+      _status = const PrinterStatus('off');
+    }
     await _run(() => _apply(admin: false));
   }
 

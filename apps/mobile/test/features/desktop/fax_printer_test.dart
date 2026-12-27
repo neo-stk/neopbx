@@ -1753,6 +1753,44 @@ void main() {
     }, variant: linux);
   }
 
+  testWidgets('an install that fails at the last step goes on fetching what a kept printer still holds', (
+    tester,
+  ) async {
+    final printer = _Printer()
+      ..background = true
+      ..pending = 1;
+    var starts = 0;
+    final container = await _desktop(
+      tester,
+      printer,
+      FakeFaxRepository(),
+      start: ({required wanted}) async {
+        starts++;
+        return printer;
+      },
+    );
+    await _settle(tester);
+    // Signed out while a printout is still being made: it is fetched before the program goes
+    await container.read(phoneSystemsProvider.notifier).markSignedOut('fernhill');
+    await _settle(tester);
+    expect(container.read(faxPrinterProvider).status.state, 'kept');
+    expect(printer.stopped, isFalse, reason: 'something is still in it');
+    final controller = container.read(faxPrinterProvider.notifier);
+    expect(await controller.confirmQuit((_) async => false, stop: false), isTrue);
+    await controller.finishQuit();
+    expect(printer.stopped, isTrue);
+    await controller.cancelQuit();
+    await _settle(tester);
+    expect(starts, 2);
+    expect(printer.stopped, isFalse);
+    expect(printer.applied.last, (want: false, admin: false, keep: true));
+    printer.pending = 0;
+    printer.changes.add(const PrinterEvent('printouts'));
+    await _settle(tester);
+    expect(printer.stopped, isTrue, reason: 'fetched to the end, then let go');
+    expect(container.read(faxPrinterProvider).status.state, 'kept');
+  }, variant: linux);
+
   testWidgets('signing out of every system takes the start at sign-in away with the printer', (tester) async {
     final printer = _Printer()
       ..background = true

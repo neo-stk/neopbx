@@ -345,6 +345,7 @@ class UpdateState {
     this.cannotReplace = false,
     this.othersOpen = false,
     this.failedReason,
+    this.inPlace,
   });
 
   /// A checked update, downloaded and waiting to be installed.
@@ -372,6 +373,10 @@ class UpdateState {
   /// The administrator's install waits: someone else on the computer has
   /// NeoPBX open.
   final bool othersOpen;
+
+  /// The new version is in place already, and the app only has to end for it:
+  /// a call or a question held that up. Nothing else installs meanwhile.
+  final AppVersion? inPlace;
 
   UpdateState failedWith(AppVersion version, String reason) =>
       UpdateState(ready: ready, problem: problem, checkedAt: checkedAt, failed: version, failedReason: reason);
@@ -949,7 +954,7 @@ class Updates extends Notifier<UpdateState> {
   /// meanwhile is not offered, and its files go.
   Future<void> check() async {
     final updater = ref.read(updaterProvider);
-    if (updater == null || _checking || _installing) return;
+    if (updater == null || _checking || _installing || state.inPlace != null) return;
     _checking = true;
     try {
       // The administrator's policy can switch updates off and fix the channel (P155)
@@ -1043,14 +1048,19 @@ class Updates extends Notifier<UpdateState> {
   /// else; a call or a fax that starts while the package is handed over
   /// cancels the update for now (P155a (3)). [quitting]: asked by Quit, which
   /// goes on when the install does not start.
-  Future<InstallOutcome> installNow({bool quitting = false}) => _install(quitting: quitting, unasked: false);
+  /// With the new version in place, only the app's end is left to do; Quit
+  /// then quits as it always does, and the new version starts (P155 (1)).
+  Future<InstallOutcome> installNow({bool quitting = false}) async {
+    if (state.inPlace == null) return _install(quitting: quitting, unasked: false);
+    return quitting ? InstallOutcome.notNow : _endApp(ref.read(installGateProvider), _busy);
+  }
 
   /// [unasked]: by itself, so it has to stay quiet up to the end.
   Future<InstallOutcome> _install({required bool quitting, required bool unasked}) async {
     bool busy() => _busy() || unasked && ref.read(quietMomentProvider).noise != null;
     final ready = state.ready;
     final updater = ref.read(updaterProvider);
-    if (ready == null || updater == null || _installing || busy() || state.failed != null) {
+    if (ready == null || updater == null || _installing || busy() || state.failed != null || state.inPlace != null) {
       return InstallOutcome.notNow;
     }
     _installing = true;
@@ -1104,7 +1114,12 @@ class Updates extends Notifier<UpdateState> {
       _log('installing', version: version, reason: unasked ? 'quiet' : null);
       state = UpdateState(checkedAt: state.checkedAt);
       // One that began while the new version took its place goes on: the app ends once it is over
-      if (_busy() && !await _overAtLast(gate, version, unasked: unasked)) return InstallOutcome.started;
+      if (_busy()) {
+        _log('restart_waits', version: version);
+        state = UpdateState(inPlace: version, checkedAt: state.checkedAt);
+        await _endWhenOver(gate, unasked: unasked);
+        return InstallOutcome.started;
+      }
       await ref.read(desktopWindowProvider).quit();
       return InstallOutcome.started;
     } finally {
@@ -1115,33 +1130,52 @@ class Updates extends Notifier<UpdateState> {
   /// How often a waiting restart looks whether the call or the fax is over.
   static const overEvery = Duration(seconds: 1);
 
+  bool _ending = false;
+  bool _ended = false;
+
   /// Waits until the app may end after all, with the fax printer running
-  /// meanwhile: no call and no fax, not in the hour after an emergency call,
-  /// and quiet again when nobody asked for the update. False when the person
-  /// goes back at Quit's question: the new version then starts whenever the
-  /// app ends.
-  Future<bool> _overAtLast(InstallGate gate, AppVersion version, {required bool unasked}) async {
+  /// meanwhile, and ends it: no call and no fax, not in the hour after an
+  /// emergency call, and quiet again when nobody asked for the update. When
+  /// the person goes back at Quit's question, Restart now or the app's end
+  /// brings the new version.
+  Future<void> _endWhenOver(InstallGate gate, {required bool unasked}) async {
     bool busy() =>
         _busy() ||
         ref.read(lastEmergencyCallProvider.notifier).within(QuietMoment.callBack) ||
         unasked && ref.read(quietMomentProvider).noise != null;
-    _log('restart_waits', version: version);
     await gate.resume();
     while (true) {
-      while (ref.mounted && busy()) {
+      while (ref.mounted && !_ended && (_ending || busy())) {
         await Future<void>.delayed(overEvery);
       }
-      if (!ref.mounted) return false;
-      if (!await gate.ask()) {
-        if (!unasked) return false;
+      if (!ref.mounted || _ended) return;
+      final outcome = await _endApp(gate, busy);
+      if (outcome == InstallOutcome.cancelled) {
+        if (!unasked) return;
         await Future<void>.delayed(quietEvery);
-        continue;
       }
+    }
+  }
+
+  /// Ends the app for the version in place: Quit's question, the fax printer,
+  /// and a last look for a call.
+  Future<InstallOutcome> _endApp(InstallGate gate, bool Function() busy) async {
+    if (_ending || _ended || busy()) return InstallOutcome.notNow;
+    _ending = true;
+    try {
+      if (!await gate.ask()) return InstallOutcome.cancelled;
       if (!busy()) {
         await gate.stop();
-        if (!busy()) return true;
+        if (!busy()) {
+          _ended = true;
+          await ref.read(desktopWindowProvider).quit();
+          return InstallOutcome.started;
+        }
       }
       await gate.resume();
+      return InstallOutcome.notNow;
+    } finally {
+      _ending = false;
     }
   }
 

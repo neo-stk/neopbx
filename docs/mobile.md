@@ -1563,13 +1563,17 @@ Who else can use the install key and the session on the same computer:
     until the app's last word before it quits, so a cancelled one leaves nothing. Then, unless a
     call or a fax has begun, the running file gets a second name (`<name>.before-update`) and the
     new one is moved over it, started by a small shell once the old app has ended, in the tray when
-    it was there. When the new one ends with an error in its first 20 seconds while the session goes
-    on, the shell puts the old one back and starts it; being told to end, as at a sign-out or a
-    shutdown, is no such error. The app takes the old file away once it has run for 25 seconds. One
-    that begins after that goes on: the app ends once it is over (after an emergency call an hour
-    later, and at the next quiet moment when nobody asked), with its fax printer running meanwhile.
-    When the shell does not start, the old file goes back. A file that is no longer the one the app
-    was started from is neither replaced nor kept. An AppImage in a folder the account cannot change
+    it was there. A call or a fax that begins after the file was moved goes on, with the fax printer
+    running: the app ends once it is over (after an emergency call an hour later, and at the next
+    quiet moment when nobody asked). Until then nothing else is downloaded or installed, and
+    **Restart now** only ends the app. Quit ends it too, and the new version starts, as after every
+    install at Quit (P155 (1)). Switching updates off during that time changes nothing, because the
+    new file is in place. Whether the app comes back in the tray or with its window is settled when
+    the file is moved. When the new one ends with an error in its first 20 seconds while the session
+    goes on, the shell puts the old one back and starts it; being told to end, as at a sign-out or a
+    shutdown, is no such error. The app takes the old file away once it has run for 25 seconds. When
+    the shell does not start, the old file goes back. A file that is no longer the one the app was
+    started from is neither replaced nor kept. An AppImage in a folder the account cannot change
     (put in /opt by root) is not offered: Settings says to move it. Two accounts that share one
     AppImage in a folder both can change update it under each other: the one still running keeps its
     version until it ends. A sign-out is told from a crash by the session's screen and by

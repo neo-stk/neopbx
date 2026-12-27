@@ -1105,6 +1105,51 @@ void main() {
       expect(steps.last, 'stop');
     });
 
+    test(
+      'the new version is in place: nothing else installs, Restart now only ends the app, and Quit just quits',
+      () async {
+        var answer = false;
+        final steps = <String>[];
+        gate = InstallGate(
+          ask: () async {
+            steps.add('ask');
+            return steps.length == 1 || answer;
+          },
+          stop: () async {},
+          resume: () async {},
+        );
+        final c = start();
+        final updates = c.read(updatesProvider.notifier);
+        await updates.check();
+        go = (_) async => calls.set(CallSamples.active);
+        final first = updates.installNow();
+        await Future<void>.delayed(Updates.overEvery);
+        expect(await updates.installNow(), InstallOutcome.notNow, reason: 'the call goes on');
+        calls.set(null);
+        // Back at the question about waiting printouts
+        expect(await first, InstallOutcome.started);
+        expect(window.events, isEmpty);
+        expect(c.read(updatesProvider).inPlace, AppVersion.parse('1.1.0'));
+
+        source.fetched.clear();
+        source.release('1.2.0');
+        await updates.check();
+        clock = QuietMoment.idle * 2;
+        await updates.installWhenQuiet();
+        expect(await updates.installOnQuit(), InstallOutcome.notNow, reason: 'Quit quits by itself');
+        expect(source.fetched, isEmpty);
+        expect(installed, hasLength(1), reason: 'no second hand-over');
+        expect((c.read(updatesProvider).ready, c.read(updatesProvider).failed), (null, null));
+        expect(window.events, isEmpty);
+
+        expect(await updates.installNow(), InstallOutcome.cancelled);
+        answer = true;
+        expect(await updates.installNow(), InstallOutcome.started);
+        expect(window.events, ['quit']);
+        expect(installed, hasLength(1));
+      },
+    );
+
     test('an emergency call that begins then is never ended by it, nor the hour after', () async {
       final c = start();
       await c.read(updatesProvider.notifier).check();

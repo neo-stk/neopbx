@@ -441,10 +441,10 @@ class _WaitingUpdate extends ConsumerWidget {
         onPressed: () => ref.read(stripProvider.notifier).show(StripSection.settings),
       );
     }
-    final ready = updates.ready;
-    if (ready == null) return const SizedBox.shrink();
+    final version = updates.ready?.update.version ?? updates.inPlace;
+    if (version == null) return const SizedBox.shrink();
     return Tooltip(
-      message: l10n.desktopUpdateReady('${ready.update.version}'),
+      message: l10n.desktopUpdateReady('$version'),
       child: _StripButton(
         key: const ValueKey('strip-update'),
         icon: NeoIcons.restart,

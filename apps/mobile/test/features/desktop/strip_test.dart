@@ -246,6 +246,14 @@ void main() {
     expect(noise(), isNull);
   }, variant: _desktop);
 
+  testWidgets('Restart now stays while the new version is in place and waits for the app\'s end', (tester) async {
+    final updates = _FixedUpdates(UpdateState(inPlace: AppVersion.parse('1.1.0')));
+    await _pump(tester, overrides: [updatesProvider.overrideWith(() => updates)]);
+    await tester.tap(find.byKey(const ValueKey('strip-update')));
+    await _settle(tester);
+    expect(updates.asked, 1);
+  }, variant: _desktop);
+
   testWidgets('Restart now says why it waits: a fax on its way, a hang-up not sent', (tester) async {
     final updates = _FixedUpdates(UpdateState(ready: _update()), outcome: InstallOutcome.notNow);
     final (container, _) = await _pump(tester, overrides: [updatesProvider.overrideWith(() => updates)]);

@@ -470,6 +470,9 @@ void main() {
     expect(install().onPressed, isNull, reason: 'during a call');
     await row(UpdateState(ready: ready), fax: true);
     expect(install().onPressed, isNull, reason: 'while a fax is being sent');
+    await row(UpdateState(inPlace: AppVersion.parse('1.1.0')));
+    expect(install().onPressed, isNotNull);
+    expect(install().label, 'Restart now');
     await row(UpdateState(ready: ready, failed: AppVersion.parse('1.1.0')));
     expect(find.byKey(const ValueKey('desktop-update-install')), findsNothing);
     expect(_label('Version 1.1.0 could not be installed. NeoPBX keeps running as it is.'), findsOneWidget);
