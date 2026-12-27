@@ -1499,19 +1499,24 @@ Who else can use the install key and the session on the same computer:
   nothing a phone system says reaches either.
   An exe or an AppImage installs a waiting update by itself at a quiet moment (`QuietMoment`,
   `quiet_moment.dart`): no call in any phone system of the app, ringing and held ones included, no
-  emergency call in the last hour (the time the server keeps for its call back), no fax on its
-  way or being written, no printout waiting, no open sheet and no words in the field with the
-  keyboard, and ten minutes without a key, a click, a call or a fax. The ten minutes count from
-  the start too, without the time the computer slept. The app looks every minute, asks the same
-  again right before and after it hands the package over, and cancels when something began
-  meanwhile. It asks nothing and brings no window up; the app comes back in the tray when it was
-  there. No version installs by itself twice, and between two such installs lies a day
-  (`UpdateTry`, kept in the preferences before the hand-over; a cancelled one does not count).
-  When the app comes back as the version before, it says so once. **Install updates while NeoPBX is
-  not in use** in Settings switches this off, and `"update_install": "on_quit"` in the policy file
-  does so for everyone (`"automatic"` fixes it on); a policy file that cannot be read counts as
-  `on_quit`. While an update waits, the strip has **Restart now** above Recent, so that no button
-  below it moves, and not during a call.
+  emergency call in the last hour (the time the server keeps for its call back, counted by a clock
+  nobody can set within one run of the app), no fax on its way or being written, no printout
+  waiting, no voicemail, greeting or recording that plays or is being recorded, no file in a chat
+  that uploads or waits to be sent, no open sheet and no words in the field with the keyboard, and
+  ten minutes without a key, a click, a call or a fax in the app. The ten minutes count from the
+  start and from a wake from sleep too. The app looks every minute, looks once more on GitHub right
+  before (a release withdrawn meanwhile stays out, and one of a channel the policy has left; while
+  GitHub does not answer it asks once an hour), asks for the quiet again right before and after it
+  hands the package over, and cancels when something began meanwhile. It asks nothing; the app comes
+  back in the tray when it was there, else with its window behind the one the person works in,
+  without the keyboard (`--behind`). No version installs by itself twice (`UpdateTry`, kept in the
+  preferences before the hand-over), and between two such installs lies a day, also after one that
+  worked; a cancelled one does not count. When the app comes back as the version before, it says so
+  once. **Install updates while NeoPBX is not in use** in Settings switches this off, and
+  `"update_install": "on_quit"` in the policy file does so for everyone (`"automatic"` fixes it on);
+  any other value counts as `on_quit`, and so does a policy file that cannot be read. While an
+  update waits, the strip has **Restart now** above Recent, so that no button below it moves, and
+  not during a call; when a fax or a hang-up is still on its way it says so.
   Besides, the update installs when the person quits from the tray or presses "Install version …" in
   Settings, through the same checks as Quit (P155): never while a call runs or a fax is being
   handed to the phone system, and with Quit's question when printouts wait in the fax printer,
@@ -1553,10 +1558,14 @@ Who else can use the install key and the session on the same computer:
     again once the install is done, never while the old app still runs. An upgrade keeps the
     server an administrator preset (#1838). A finished update's folder stays until the next
     update; uninstalling removes them all (`update clean`, run by the MSI as the system).
-  - AppImage: a new file beside the old one, moved over it, started by a small shell once the old
-    app has ended, in the tray when it was there. The old file stays beside it
-    (`<name>.before-update`) for the new app's first 20 seconds: when the new one ends with an
-    error in that time, the shell puts the old one back and starts it. An AppImage in a folder the account cannot change
+  - AppImage: the hand-over writes a new file beside the old one and checks it; nothing else changes
+    until the app's last word before it quits, so a cancelled one leaves nothing. Then the running
+    file gets a second name (`<name>.before-update`) and the new one is moved over it, started by a
+    small shell once the old app has ended, in the tray when it was there. When the new one ends
+    with an error in its first 20 seconds while the session goes on, the shell puts the old one back
+    and starts it; being told to end, as at a sign-out or a shutdown, is no such error. The app
+    takes the old file away once it has run for 25 seconds. A file that is no longer the one the app
+    was started from is neither replaced nor kept. An AppImage in a folder the account cannot change
     (put in /opt by root) is not offered: Settings says to move it.
   - Disk image, deb, rpm: installed for the whole computer, with no raised step of the app's
     (P155a (5)): Settings only says that the version is out and who installs it; nothing is
