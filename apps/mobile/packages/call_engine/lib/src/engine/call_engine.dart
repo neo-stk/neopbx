@@ -174,6 +174,11 @@ class CallEngine {
   RegistrationState _registration = RegistrationState.off;
   CallEngineErrorCode? _error;
   String? _activeCallId;
+
+  /// What the person turned to last: a call, or a dial until its call is
+  /// there (a [Completer] that ends with it). Dial, answer, resume and switch wait for others; after that they
+  /// take the microphone only while nothing came after them.
+  Object? _turnedTo;
   bool _muted = false;
   bool _noiseSuppressionEnabled;
   AudioRoute _audioRoute;
@@ -349,6 +354,8 @@ class CallEngine {
       call.recoveryTimer = null;
       call.retentionTimer?.cancel();
       call.retentionTimer = null;
+      call.holdTimer?.cancel();
+      call.holdTimer = null;
     }
     await stop();
     await _stateController.close();
@@ -364,7 +371,10 @@ class CallEngine {
   /// With [microphoneOptional] (an emergency number) the call goes on when
   /// the microphone cannot be opened: the other side still gets the
   /// caller's number and hears silence, the snapshot says
-  /// `microphoneMissing`, and [retryMicrophone] tries again.
+  /// `microphoneMissing`, and [retryMicrophone] tries again. Such a call goes
+  /// out at once: the others are put aside when it is on its way, whatever
+  /// the server answers to that. When it can't go out they stay as they are.
+  /// Any other call goes out after the holds of the others.
   ///
   /// Throws [ArgumentError] if [input] is not a dialable number, or
   /// [CallEngineException] when not registered.
@@ -390,7 +400,38 @@ class CallEngine {
       );
     }
 
-    await _holdOthers(exceptId: null);
+    final before = _turnedTo;
+    final turn = Completer<void>();
+    _turnedTo = turn;
+    try {
+      return await _place(
+        ua,
+        target,
+        turn: turn,
+        microphoneOptional: microphoneOptional,
+        waitForSocket: waitForSocket,
+      );
+    } catch (_) {
+      // Nothing came of it: the person is back where they were
+      if (identical(_turnedTo, turn)) {
+        _turnedTo = before;
+      }
+      rethrow;
+    } finally {
+      turn.complete();
+    }
+  }
+
+  Future<String> _place(
+    SipUserAgent ua,
+    String target, {
+    required Completer<void> turn,
+    required bool microphoneOptional,
+    required bool waitForSocket,
+  }) async {
+    if (!microphoneOptional) {
+      await _holdOthers(exceptId: null, turnedTo: turn);
+    }
 
     final pc = await _config.mediaEngine.createPeerConnection(
       iceServers: _iceServers,
@@ -426,27 +467,35 @@ class CallEngine {
     }
 
     _ManagedCall? call;
+    void placed(SipCallSession session) {
+      final created = _registerCall(
+        session: session,
+        initialState: CallState.dialing,
+        peerConnection: pc,
+        fallbackNumber: target,
+      )..microphoneOptional = microphoneOptional;
+      call = created;
+      if (microphoneOptional || identical(_turnedTo, turn)) {
+        _turnedTo = created;
+        _activeCallId = created.id;
+      } else {
+        // The person went on to another call while this one was being placed
+        created.putAside = true;
+      }
+    }
+
     final SipCallSession session;
     try {
-      session = await ua.invite(
-        target,
-        offer,
-        onCreated: (created) {
-          call = _registerCall(
-            session: created,
-            initialState: CallState.dialing,
-            peerConnection: pc,
-            fallbackNumber: target,
-          )..microphoneOptional = microphoneOptional;
-          _activeCallId = call!.id;
-        },
-      );
+      session = await ua.invite(target, offer, onCreated: placed);
     } catch (e) {
       if (call != null) {
         _calls.remove(call!.id);
         _callOrder.remove(call!.id);
         if (_activeCallId == call!.id) {
           _activeCallId = null;
+        }
+        if (identical(_turnedTo, call)) {
+          _turnedTo = turn;
         }
       }
       await pc.close();
@@ -459,16 +508,16 @@ class CallEngine {
       );
     }
 
-    call ??= _registerCall(
-      session: session,
-      initialState: CallState.dialing,
-      peerConnection: pc,
-      fallbackNumber: target,
-    )..microphoneOptional = microphoneOptional;
-    if (!call!.isEnded) {
+    if (call == null) {
+      placed(session);
+    }
+    if (!call!.isEnded && identical(_turnedTo, call)) {
       _activeCallId = call!.id;
     }
     _emit();
+    if (microphoneOptional) {
+      _putOthersAside(call!);
+    }
     return call!.id;
   }
 
@@ -480,6 +529,7 @@ class CallEngine {
       return;
     }
     call.answering = true;
+    _turnedTo = call;
 
     LocalAudioTrack mic;
     try {
@@ -500,7 +550,7 @@ class CallEngine {
     }
 
     await _ensureAudioActivated();
-    await _holdOthers(exceptId: call.id);
+    await _holdOthers(exceptId: call.id, turnedTo: call);
 
     if (call.isEnded || !_started || _disposed) {
       call.answering = false;
@@ -535,6 +585,10 @@ class CallEngine {
       await pc.attachLocalTrack(mic);
       await pc.setRemoteAudioEnabled(enabled: true);
       final answerSdp = await pc.createAnswer(direction: SdpDirection.sendrecv);
+      if (!identical(_turnedTo, call)) {
+        // The person went on to another call meanwhile
+        await _leave(call);
+      }
       if (call.isEnded || !_started || _disposed) {
         call.answering = false;
         await call.closePeerConnection();
@@ -543,7 +597,9 @@ class CallEngine {
       }
       call.answering = false;
       call.state = CallState.connecting;
-      _activeCallId = call.id;
+      if (!call.putAside) {
+        _activeCallId = call.id;
+      }
       _emit();
       await call.session.answer(answerSdp);
     } catch (e) {
@@ -594,12 +650,33 @@ class CallEngine {
   }
 
   /// Puts a talking call on hold via an in-dialog re-INVITE (`sendonly`/`inactive`).
-  Future<void> hold(String callId) async {
+  ///
+  /// When the server refuses it, the call goes on as before and this throws.
+  /// With [forAnotherCall] the person talks in another call now: this one
+  /// stays on hold here, without microphone and sound, whatever the server
+  /// answers. A refused hold is sent once more a second later. One that is
+  /// not up yet goes on hold when it is. An emergency call always goes on as
+  /// before: whoever took it keeps hearing the person.
+  Future<void> hold(String callId, {bool forAnotherCall = false}) async {
     _ensureNotDisposed();
     final call = _requireLiveCall(callId);
-    if (call.localHold ||
-        (call.state != CallState.answered &&
-            call.state != CallState.heldByRemote)) {
+    if (identical(_turnedTo, call)) {
+      _turnedTo = null;
+    }
+    if (!call.localHold &&
+        call.state != CallState.answered &&
+        call.state != CallState.heldByRemote) {
+      if (forAnotherCall &&
+          !call.microphoneOptional &&
+          call.state != CallState.ringingIn) {
+        await _leave(call);
+      }
+      return;
+    }
+    if (forAnotherCall) {
+      call.putAside = true;
+    }
+    if (call.localHold) {
       return;
     }
     final pc = call.peerConnection;
@@ -613,18 +690,22 @@ class CallEngine {
     await pc.attachLocalTrack(null);
     _emit();
 
-    final dir =
-        call.remoteHold ? SdpDirection.inactive : SdpDirection.sendonly;
     try {
-      final offer = await pc.createReInviteOffer(direction: dir);
-      final answer = await call.session.sendReInvite(offer);
-      if (!call.isEnded && answer.isNotEmpty) {
-        await pc.setRemoteAnswer(answer);
-      }
+      await _sendHold(call, pc);
     } catch (e) {
+      if (!call.isEnded && !call.localHold) {
+        // Resumed while the hold was on its way
+        return;
+      }
+      if (call.putAside && !call.microphoneOptional) {
+        _sendHoldAgain(call, pc);
+        return;
+      }
       if (!call.isEnded) {
+        call.putAside = false;
         call.localHold = false;
         call.state = previousState;
+        await _withdrawOffer(call, pc);
         await pc.setRemoteAudioEnabled(enabled: true);
         if (_micTrack != null) {
           await pc.attachLocalTrack(_micTrack);
@@ -636,7 +717,94 @@ class CallEngine {
     }
   }
 
+  Future<void> _sendHold(_ManagedCall call, CallPeerConnection pc) {
+    final sent = () async {
+      final offer =
+          await pc.createReInviteOffer(direction: _desiredOfferDirection(call));
+      final answer = await call.session.sendReInvite(offer);
+      call.holdTaken = true;
+      // Resumed meanwhile, the call has another offer on its way
+      if (!call.isEnded && call.localHold && answer.isNotEmpty) {
+        await pc.setRemoteAnswer(answer);
+      }
+    }();
+    call.holdUnderWay = sent.catchError((Object _) {});
+    return sent;
+  }
+
+  /// Both sides hear each other again as before a hold the server never took.
+  /// An offer of a reconnect stays: its answer brings that.
+  static Future<void> _withdrawOffer(
+    _ManagedCall call,
+    CallPeerConnection pc,
+  ) async {
+    if (call.recoveryInFlight) {
+      return;
+    }
+    try {
+      await pc.withdrawOffer();
+    } on Object {
+      // The next offer the server takes brings it back.
+    }
+  }
+
+  /// Puts every call but [emergency] aside at once and waits for none.
+  void _putOthersAside(_ManagedCall emergency) {
+    for (final other in _liveCalls()) {
+      if (!identical(other, emergency)) {
+        unawaited(
+          hold(other.id, forAnotherCall: true).catchError((Object _) {}),
+        );
+      }
+    }
+  }
+
+  /// Leaves a call that is not up, or not up yet: no microphone and no sound
+  /// here. It goes on hold as soon as it is up ([_onSessionConfirmed]), one
+  /// that reconnects with that.
+  Future<void> _leave(_ManagedCall call) async {
+    call.putAside = true;
+    if (call.answeredAt != null) {
+      call.localHold = true;
+    }
+    final pc = call.peerConnection;
+    if (pc != null) {
+      await pc.attachLocalTrack(null);
+      await pc.setRemoteAudioEnabled(enabled: false);
+    }
+  }
+
+  /// Sends the hold of a call put aside in a second, unless the server has
+  /// taken one, or the call was resumed or ended by then: once more after a
+  /// refusal. A call that reconnects sends its hold with that.
+  void _sendHoldAgain(_ManagedCall call, CallPeerConnection pc) {
+    if (_disposed || call.isEnded || !call.localHold) {
+      return;
+    }
+    call.holdTimer?.cancel();
+    call.holdTimer = Timer(const Duration(seconds: 1), () async {
+      call.holdTimer = null;
+      if (call.isEnded ||
+          !call.localHold ||
+          call.holdTaken ||
+          call.recovering) {
+        return;
+      }
+      try {
+        await _sendHold(call, pc);
+      } on Object {
+        // It stays on hold here.
+      }
+    });
+  }
+
   /// Resumes a locally held call via re-INVITE (`sendrecv`/`recvonly`), holding other calls.
+  ///
+  /// A call whose hold the server never took comes back whatever the server
+  /// answers. One it holds and does not give back stays on hold, this throws,
+  /// and the call that was left for it goes on if the server still has it.
+  /// When the person turns to another call before this one is back, it stays
+  /// on hold: the last one they turned to has the microphone.
   Future<void> resume(String callId) async {
     _ensureNotDisposed();
     final call = _requireLiveCall(callId);
@@ -647,8 +815,12 @@ class CallEngine {
     if (pc == null) {
       return;
     }
+    call.putAside = false;
+    call.holdTimer?.cancel();
+    call.holdTimer = null;
+    _turnedTo = call;
 
-    await _holdOthers(exceptId: call.id);
+    final left = await _holdOthers(exceptId: call.id, turnedTo: call);
     if (call.isEnded || !_started || _disposed) {
       return;
     }
@@ -657,31 +829,77 @@ class CallEngine {
       await _releaseAudioIfIdle();
       return;
     }
+    if (!identical(_turnedTo, call)) {
+      call.putAside = true;
+      _sendHoldAgain(call, pc);
+      return;
+    }
+    if (!call.localHold) {
+      return;
+    }
+    call.putAside = false;
     call.localHold = false;
     call.state = _talkingState(call);
     _activeCallId = call.id;
     await pc.attachLocalTrack(mic);
+    if (!call.holdTaken) {
+      await _withdrawOffer(call, pc);
+    }
     await pc.setRemoteAudioEnabled(enabled: true);
     _emit();
 
+    // The server takes one re-INVITE at a time
+    await call.holdUnderWay;
+    if (call.isEnded || call.localHold) {
+      return;
+    }
     final dir =
         call.remoteHold ? SdpDirection.recvonly : SdpDirection.sendrecv;
     try {
       final offer = await pc.createReInviteOffer(direction: dir);
       final answer = await call.session.sendReInvite(offer);
+      call.holdTaken = false;
       if (!call.isEnded && answer.isNotEmpty) {
         await pc.setRemoteAnswer(answer);
       }
     } catch (e) {
+      if (!call.isEnded && !call.holdTaken) {
+        return;
+      }
       if (!call.isEnded) {
         call.localHold = true;
         call.state = CallState.heldByMe;
         await pc.attachLocalTrack(null);
         await pc.setRemoteAudioEnabled(enabled: false);
+        if (identical(_turnedTo, call)) {
+          await _goBackTo(left);
+        }
         _emit();
       }
       _throwIfConnectionLost(e, 'The resume did not reach the server');
       rethrow;
+    }
+  }
+
+  /// Gives back the calls [left] for one that could not be resumed, unless
+  /// the server holds them: nobody is left without a call.
+  Future<void> _goBackTo(List<_ManagedCall> left) async {
+    for (final call in left) {
+      call.holdTimer?.cancel();
+      call.holdTimer = null;
+      await call.holdUnderWay;
+      final pc = call.peerConnection;
+      if (call.isEnded || !call.localHold || call.holdTaken || pc == null) {
+        continue;
+      }
+      call.putAside = false;
+      call.localHold = false;
+      call.state = _talkingState(call);
+      _turnedTo = call;
+      _activeCallId = call.id;
+      await pc.attachLocalTrack(_micTrack);
+      await _withdrawOffer(call, pc);
+      await pc.setRemoteAudioEnabled(enabled: true);
     }
   }
 
@@ -701,8 +919,13 @@ class CallEngine {
       await resume(callId);
       return;
     }
-    await _holdOthers(exceptId: call.id);
-    if (call.isEnded || !_started || _disposed) {
+    call.putAside = false;
+    _turnedTo = call;
+    await _holdOthers(exceptId: call.id, turnedTo: call);
+    if (call.isEnded ||
+        !_started ||
+        _disposed ||
+        !identical(_turnedTo, call)) {
       return;
     }
     _activeCallId = call.id;
@@ -711,6 +934,9 @@ class CallEngine {
       final mic = await _microphoneFor(call);
       if (call.isEnded || !_started || _disposed) {
         await _releaseAudioIfIdle();
+        return;
+      }
+      if (!identical(_turnedTo, call)) {
         return;
       }
       await pc.attachLocalTrack(mic);
@@ -886,7 +1112,7 @@ class CallEngine {
       }
       _micTrack = nextMic;
       for (final call in _liveCalls()) {
-        if (!call.localHold && call.peerConnection != null) {
+        if (!call.isAside && call.peerConnection != null) {
           await call.peerConnection!.attachLocalTrack(nextMic);
         }
       }
@@ -1479,6 +1705,8 @@ class CallEngine {
             iceRestart: true,
           );
           final answer = await call.session.sendReInvite(offer);
+          call.holdTaken =
+              dir == SdpDirection.sendonly || dir == SdpDirection.inactive;
           if (call.isEnded) {
             return;
           }
@@ -1683,12 +1911,12 @@ class CallEngine {
     if (pc != null && finalSdp.isNotEmpty) {
       await pc.setRemoteAnswer(finalSdp);
       call.lastProvisionalRemoteSdp = null;
-      await pc.setRemoteAudioEnabled(enabled: !call.localHold);
+      await pc.setRemoteAudioEnabled(enabled: !call.isAside);
     }
 
     try {
       final mic = await _ensureMicrophone();
-      if (!call.isEnded && pc != null && !call.localHold) {
+      if (!call.isEnded && pc != null && !call.isAside) {
         await pc.attachLocalTrack(mic);
       }
     } on CallEngineException {
@@ -1701,7 +1929,9 @@ class CallEngine {
       _emit();
     }
 
-    if (!call.isEnded && call.state != CallState.answered) {
+    if (!call.isEnded &&
+        call.state != CallState.answered &&
+        call.state != CallState.heldByMe) {
       call.state = CallState.connecting;
       _emit();
     }
@@ -1712,6 +1942,12 @@ class CallEngine {
       return;
     }
     call.answeredAt ??= _config.clock();
+    final pc = call.peerConnection;
+    if (call.putAside && !call.localHold && pc != null) {
+      // The person went on to another call before this one was up
+      call.localHold = true;
+      _sendHoldAgain(call, pc);
+    }
     if (!call.recovering) {
       call.state = _talkingState(call);
     }
@@ -1811,6 +2047,8 @@ class CallEngine {
     }
     call.recoveryTimer?.cancel();
     call.recoveryTimer = null;
+    call.holdTimer?.cancel();
+    call.holdTimer = null;
     call.recovering = false;
     call.transferring = false;
     call.state = CallState.ended;
@@ -1859,19 +2097,50 @@ class CallEngine {
     });
   }
 
-  Future<void> _holdOthers({required String? exceptId}) async {
-    for (final other in _liveCalls()) {
-      if (other.id == exceptId || other.localHold) {
-        continue;
-      }
-      if (other.state == CallState.answered ||
-          other.state == CallState.heldByRemote) {
-        try {
-          await hold(other.id);
-        } catch (_) {
-          // Keep proceeding with the new call if hold fails on an older leg.
+  /// Puts the other calls aside for [turnedTo] and answers with those talked
+  /// in until now. It stops when the person turns to yet another call, and
+  /// goes on when that was a dial that fails.
+  Future<List<_ManagedCall>> _holdOthers({
+    required String? exceptId,
+    required Object turnedTo,
+  }) async {
+    final left = <_ManagedCall>[];
+    while (true) {
+      for (final other in _liveCalls()) {
+        if (!identical(_turnedTo, turnedTo)) {
+          break;
+        }
+        if (other.id == exceptId) {
+          continue;
+        }
+        if (other.localHold) {
+          // Also one whose hold the server has not answered yet
+          other.putAside = true;
+          continue;
+        }
+        if (other.state == CallState.connecting ||
+            (other.state == CallState.reconnecting &&
+                !other.microphoneOptional)) {
+          await _leave(other);
+          continue;
+        }
+        if (other.state == CallState.answered ||
+            other.state == CallState.heldByRemote) {
+          left.add(other);
+          try {
+            await hold(other.id, forAnotherCall: true);
+          } catch (_) {
+            // Keep proceeding with the new call if hold fails on an older leg.
+          }
         }
       }
+      final dial = _turnedTo;
+      if (identical(dial, turnedTo) ||
+          dial is! Completer<void> ||
+          dial.isCompleted) {
+        return left;
+      }
+      await dial.future;
     }
   }
 
@@ -2520,6 +2789,22 @@ class _ManagedCall {
   int iceRestartAttempts = 0;
   Timer? recoveryTimer;
   Timer? retentionTimer;
+
+  /// The person went on with another call: it stays on hold here until it is
+  /// resumed, whatever the server answers ([CallEngine.hold]).
+  bool putAside = false;
+
+  /// The server has the call on hold: it took the last hold and no resume since.
+  bool holdTaken = false;
+
+  /// On hold here, or on its way there before it is up.
+  bool get isAside => localHold || putAside;
+
+  /// The last hold sent; it completes with the server's answer, also a refusal.
+  Future<void>? holdUnderWay;
+
+  /// Sends a refused hold once more ([CallEngine.hold]).
+  Timer? holdTimer;
 
   CallStatistics? statistics;
   CallPeerConnection? peerConnection;

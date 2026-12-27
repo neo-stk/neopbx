@@ -242,6 +242,9 @@ class FakeSipServer {
   /// Optional status code to reject the next client re-INVITE (for example 481 or 503).
   final List<int> nextReInviteErrorStatuses = <int>[];
 
+  /// How long the server takes to answer a client re-INVITE.
+  Duration reInviteDelay = Duration.zero;
+
   /// Reject REGISTER with this status code even when password matches.
   int? forceRegisterErrorStatus;
 
@@ -877,7 +880,11 @@ class FakeSipServer {
     );
   }
 
-  void _handleClientInvite(FakeSipSocket socket, SipRequest req) {
+  void _handleClientInvite(
+    FakeSipSocket socket,
+    SipRequest req, {
+    bool late = false,
+  }) {
     final callId = req.callId ?? '';
     final isReInvite = req.to?.tag != null && req.to!.tag!.isNotEmpty;
 
@@ -885,14 +892,23 @@ class FakeSipServer {
       final dir = readAudioDirection(req.body);
       final ufragMatch = RegExp(r'^a=ice-ufrag:(\S+)', multiLine: true)
           .firstMatch(req.body);
-      clientReInvites.add(
-        RecordedReInvite(
-          callId: callId,
-          sdp: req.body,
-          direction: dir,
-          iceUfrag: ufragMatch?.group(1),
-        ),
-      );
+      if (!late) {
+        clientReInvites.add(
+          RecordedReInvite(
+            callId: callId,
+            sdp: req.body,
+            direction: dir,
+            iceUfrag: ufragMatch?.group(1),
+          ),
+        );
+        if (reInviteDelay > Duration.zero) {
+          Timer(
+            reInviteDelay,
+            () => _handleClientInvite(socket, req, late: true),
+          );
+          return;
+        }
+      }
       if (nextReInviteErrorStatuses.isNotEmpty) {
         final code = nextReInviteErrorStatuses.removeAt(0);
         _sendResponse(socket, req, code, 'Re-INVITE Error');
@@ -1256,6 +1272,7 @@ class FakePeerConnection implements CallPeerConnection {
       throw StateError('createOffer called in wrong state: $signalingState');
     }
     signalingState = 'have-local-offer';
+    _offered = SdpDirection.sendrecv;
     if (iceRestart) {
       _ufragCounter++;
     }
@@ -1280,6 +1297,7 @@ class FakePeerConnection implements CallPeerConnection {
       );
     }
     signalingState = provisional ? 'have-remote-pranswer' : 'stable';
+    _agreed = _offered;
     remoteAnswers.add(sdp);
     remoteAnswerTypes.add(provisional ? 'pranswer' : 'answer');
   }
@@ -1294,6 +1312,7 @@ class FakePeerConnection implements CallPeerConnection {
       throw StateError('createAnswer called in wrong state: $signalingState');
     }
     signalingState = 'stable';
+    _agreed = direction ?? SdpDirection.sendrecv;
     answerDirections.add(direction);
     return prioritizeAudioCodecs(
       buildTestSdp(
@@ -1317,10 +1336,33 @@ class FakePeerConnection implements CallPeerConnection {
     if (iceRestart) {
       _ufragCounter++;
     }
+    _offered = direction;
     reInviteOffers.add((direction: direction, iceRestart: iceRestart));
     return prioritizeAudioCodecs(
       buildTestSdp(direction: direction, iceUfrag: _ufragCounter),
     );
+  }
+
+  SdpDirection _offered = SdpDirection.sendrecv;
+  SdpDirection _agreed = SdpDirection.sendrecv;
+
+  /// Whether sound of the far side comes in, as in WebRTC: an offer on its
+  /// way decides already, taken or not.
+  bool get receives => switch (
+          signalingState == 'have-local-offer' ? _offered : _agreed) {
+        SdpDirection.sendrecv || SdpDirection.recvonly => true,
+        _ => false,
+      };
+
+  /// Offers taken back before the far side answered them.
+  int withdrawn = 0;
+
+  @override
+  Future<void> withdrawOffer() async {
+    if (signalingState == 'have-local-offer') {
+      withdrawn++;
+      signalingState = 'stable';
+    }
   }
 
   @override
@@ -1366,6 +1408,9 @@ class FakePeerConnection implements CallPeerConnection {
 class FakeMediaEngine implements MediaEngine {
   bool failMicrophone = false;
 
+  /// When set, no peer connection can be made, and it takes that long.
+  Duration? failPeerConnectionAfter;
+
   /// When set, opening the microphone waits for it (a system prompt).
   Completer<void>? microphoneGate;
   bool canSendRtpDtmf = true;
@@ -1408,6 +1453,11 @@ class FakeMediaEngine implements MediaEngine {
     required List<IceServer> iceServers,
     Duration? iceGatheringTimeout,
   }) async {
+    final failAfter = failPeerConnectionAfter;
+    if (failAfter != null) {
+      await Future<void>.delayed(failAfter);
+      throw StateError('no peer connection');
+    }
     final pc = FakePeerConnection(
       iceServers: List<IceServer>.from(iceServers),
       iceGatheringTimeout: iceGatheringTimeout,
