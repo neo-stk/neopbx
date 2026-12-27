@@ -99,6 +99,7 @@
         "created_at": "<time>",
         "default_destination": null,
         "departments": [],
+        "emergency_location": false,
         "enabled": true,
         "foreign_numbers": false,
         "has_password": false,
@@ -153,6 +154,7 @@
           "department_id": "<id>"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
         "foreign_numbers": false,
         "has_password": true,
@@ -237,6 +239,7 @@
         "created_at": "<time>",
         "default_destination": null,
         "departments": [],
+        "emergency_location": false,
         "enabled": true,
         "foreign_numbers": false,
         "has_password": false,
@@ -299,6 +302,7 @@
           "department_id": "<id>"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
         "foreign_numbers": false,
         "has_password": true,
@@ -384,6 +388,7 @@
         "created_at": "<time>",
         "default_destination": null,
         "departments": [],
+        "emergency_location": false,
         "enabled": true,
         "foreign_numbers": false,
         "has_password": false,
@@ -446,6 +451,7 @@
           "department_id": "<id>"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
         "foreign_numbers": false,
         "has_password": true,
@@ -498,6 +504,7 @@
           "department_id": "<id>"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
         "foreign_numbers": false,
         "has_password": true,

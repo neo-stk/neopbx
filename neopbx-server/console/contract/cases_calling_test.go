@@ -182,6 +182,26 @@ func init() {
 			Body: map[string]any{"ring_seconds": 10}, Roles: contract.Roles("system_admin"),
 		},
 		contract.Case{Name: "emergency-department", Method: "PUT", Path: "/api/emergency/departments/999999999", Body: map[string]any{"caller_id": ""}},
+		// Where phones are and who is told (#2696): an address that does not
+		// check, one that does, and none again for the cases after
+		contract.Case{Name: "emergency-places", Path: "/api/emergency/places"},
+		contract.Case{
+			Name: "emergency-place-invalid", Method: "PUT", Path: "/api/emergency/places/main", Roles: contract.Roles("system_admin"),
+			Body: map[string]any{"location": map[string]any{"street": "Fifth Avenue", "city": "New York", "state": "NY", "postal_code": "1", "country": "US"}},
+		},
+		contract.Case{
+			Name: "emergency-place", Method: "PUT", Path: "/api/emergency/places/main", Roles: contract.Roles("system_admin"),
+			Body: map[string]any{"extension_ids": []string{"{ext200}"}, "addresses": []string{"front.desk@fernhill.example"},
+				"location": map[string]any{"house_number": "350", "street": "Fifth Avenue", "city": "New York", "state": "NY", "postal_code": "10118", "country": "US", "floor": "3"}},
+		},
+		contract.Case{
+			Name: "emergency-place-cleared", Method: "PUT", Path: "/api/emergency/places/main", Roles: contract.Roles("system_admin"),
+			Body: map[string]any{"location": map[string]any{}, "extension_ids": []string{}, "addresses": []string{}},
+		},
+		contract.Case{
+			Name: "emergency-phone-place", Method: "PUT", Path: "/api/emergency/phones/999999999", Roles: contract.Roles("system_admin"),
+			Body: map[string]any{"location": map[string]any{"room": "7B"}},
+		},
 		contract.Case{
 			Name: "emergency-dry-run", Method: "POST", Path: "/api/emergency/dry-run",
 			Body: map[string]any{"extension_id": "{ext200}", "number": "0112"},

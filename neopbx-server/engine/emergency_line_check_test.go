@@ -154,6 +154,12 @@ func TestACallThatEndsDuringItsLinesCheckDialsNothing(t *testing.T) {
 	h.a1.Dial("112")
 	<-asked
 	h.a1.HangUp()
+	// The engine knows of the hang-up before the check is answered
+	for end := time.Now().Add(10 * time.Second); h.call("c1").EndedAt.IsZero(); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the call did not end")
+		}
+	}
 	close(answer)
 	h.advance(5 * time.Second)
 	if rec := h.call("c1"); rec.Outcome != OutcomeCancelled || checks.Load() != 1 || len(h.carrierA.Dials()) != 0 {

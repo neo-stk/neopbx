@@ -45,6 +45,7 @@
 				"inbound": true,
 				"outbound": true,
 				"default_destination": null,
+				"emergency_location": false,
 				"departments": [
 					{
 						"department_id": "1",
@@ -105,6 +106,7 @@
 				"inbound": true,
 				"outbound": true,
 				"default_destination": null,
+				"emergency_location": false,
 				"departments": [
 					{
 						"department_id": "3",

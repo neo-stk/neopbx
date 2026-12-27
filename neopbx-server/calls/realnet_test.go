@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -37,6 +38,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/webui"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -63,15 +65,17 @@ const (
 
 // realnetServer is the server side of the test.
 type realnetServer struct {
-	t     *testing.T
-	pbx   *calls.PBX
-	db    *store.DB
-	calls *calling.Store
-	svc   *pbx.Service
-	url   string
-	log   *lockedBuffer
-	setup string // the setup job's token
-	base  astconf.Config
+	// emergencyDialled hears of the engine's emergency calls, once set
+	emergencyDialled atomic.Pointer[func(engine.EmergencyDial)]
+	t                *testing.T
+	pbx              *calls.PBX
+	db               *store.DB
+	calls            *calling.Store
+	svc              *pbx.Service
+	url              string
+	log              *lockedBuffer
+	setup            string // the setup job's token
+	base             astconf.Config
 }
 
 // lockedBuffer collects the process log while the test runs.
@@ -231,6 +235,13 @@ func startRealnetServer(t *testing.T, password string, change ...func(*carriersi
 		Link: syncLink{Client: client, dir: dir, ast: s.pbx.Asterisk}, Control: cliControl{dir: dir, ast: s.pbx.Asterisk},
 		Directory: s.calls.Directory(), Routing: s.calls.Directory(), Features: s.calls.Features(), Journal: journal,
 		RingTimeout: 45 * time.Second, Debounce: 100 * time.Millisecond,
+		Tune: func(c *engine.Config) {
+			c.EmergencyDialled = func(d engine.EmergencyDial) {
+				if fn := s.emergencyDialled.Load(); fn != nil {
+					(*fn)(d)
+				}
+			}
+		},
 	})
 	if err != nil {
 		t.Fatal(err)

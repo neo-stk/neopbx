@@ -257,3 +257,17 @@ func TestNoCountIsWrittenInsideALine(t *testing.T) {
 		t.Errorf("a count went into a line:\n%q", buf.String())
 	}
 }
+
+// Where a caller is stays out of the log, whatever their header says; the
+// module's other lines and a line that only quotes this one pass (#2696).
+func TestACallersLocationStaysOutOfTheLog(t *testing.T) {
+	line := func(header string) string {
+		return "[" + at(clock) + "] NOTICE[32]: res_pjsip_geolocation.c:189 handle_incoming_request:  PJSIP/trk-1-00000001: Message has Geolocation header '" + header + "' but endpoint has no geoloc_incoming_call_profile. Done.\n"
+	}
+	other := "[" + at(clock) + "] ERROR[32]: res_pjsip_geolocation.c:503 handle_outgoing_request:  PJSIP/trk-1-loc-00000001: Unable to add Geolocation header\n"
+	quoted := "[" + at(clock) + "] NOTICE[32]: chan_pjsip.c:1 x: " + line("<cid:x>")
+	in := line("<geo:40.7484,-73.9857>") + other + line("'\\ <sip:350 Fifth Avenue>") + quoted
+	if out := run(t, in, clock); out != other+quoted {
+		t.Errorf("the log:\n%s", out)
+	}
+}

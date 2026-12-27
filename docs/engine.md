@@ -537,8 +537,8 @@ fresh engine that starts meanwhile finds the hop in the snapshot among those to 
 
 An emergency dial keeps its place in the call's snapshot: the lines it reached, whether the
 ringing hop is a line's second server and whether that line's other server is still to try, when
-the hop's ring time ends, the hops it left at the ring time and those of the round over them still
-to dial (#2264; a snapshot from before has none), and the extension, device and number its route was built for (who
+the hop's ring time ends, whether it carries the caller's location, the hops it left at the ring time
+and those of the round over them still to dial (#2264; a snapshot from before has none), and the extension, device and number its route was built for (who
 dialled, or who transferred the call to the number; a help line's number stays out). A fresh
 engine takes such a call over by these rules, each pinned by the test named after it in
 engine/emergency_takeover_test.go:

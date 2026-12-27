@@ -198,6 +198,7 @@ type trunkFields struct {
 	ForeignNumbers     *bool                    `json:"foreign_numbers"`
 	Enabled            *bool                    `json:"enabled"`
 	DefaultDestination calling.DestPatch        `json:"default_destination"`
+	EmergencyLocation  *bool                    `json:"emergency_location"`
 	// Numbers and DepartmentID are for a new trunk: its DIDs, owned by
 	// the department (the default one when none is given).
 	Numbers      []string `json:"numbers"`
@@ -254,6 +255,12 @@ func (f trunkFields) apply(t *calling.Trunk) {
 		t.Enabled = *f.Enabled
 	}
 	f.DefaultDestination.Apply(&t.DefaultDestination)
+	if f.EmergencyLocation != nil {
+		t.EmergencyLocation = *f.EmergencyLocation
+	} else if t.EmergencyLocation && !t.TakesLocation() {
+		// A line that goes back to UDP loses the setting
+		t.EmergencyLocation = false
+	}
 }
 
 func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {

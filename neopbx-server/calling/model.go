@@ -69,6 +69,7 @@ var (
 	ErrTransportInvalid     = invalid("transport_invalid")
 	ErrPhoneNumberInvalid   = invalid("phone_number_invalid")
 	ErrEmergencyRingInvalid = invalid("emergency_ring_invalid")
+	ErrLocationTransport    = invalid("emergency_location_transport")
 	ErrOutboundCallsInvalid = invalid("outbound_calls_invalid")
 	ErrShowNumberInvalid    = invalid("show_number_invalid")
 	// ErrForwardedCallerInvalid: not what a forwarded call can show (#3188)
@@ -348,11 +349,14 @@ type Trunk struct {
 	Outbound    bool            `json:"outbound"`
 	// ForeignNumbers: the provider lets a call show a number that is not the
 	// line's, so forwarded calls may show their caller's (#3188).
-	ForeignNumbers     bool              `json:"foreign_numbers"`
-	DefaultDestination *Destination      `json:"default_destination"`
-	Departments        []TrunkDepartment `json:"departments"`
-	CreatedAt          httpx.Time        `json:"created_at"`
-	UpdatedAt          httpx.Time        `json:"updated_at"`
+	ForeignNumbers     bool         `json:"foreign_numbers"`
+	DefaultDestination *Destination `json:"default_destination"`
+	// EmergencyLocation sends the caller's location with an emergency call
+	// (package onsite). Only a line over TCP or TLS can (TakesLocation).
+	EmergencyLocation bool              `json:"emergency_location"`
+	Departments       []TrunkDepartment `json:"departments"`
+	CreatedAt         httpx.Time        `json:"created_at"`
+	UpdatedAt         httpx.Time        `json:"updated_at"`
 
 	sealed string
 }

@@ -434,6 +434,9 @@ type Call struct {
 	// woken phone app of the called extension that answers is a plain
 	// answer, no hand-over.
 	handedOn bool
+	// notice marks a call about an emergency call (CallRequest.Notice): the
+	// journal has none, and an engine after a restart takes none over.
+	notice bool
 	// personal says the person placed this call themselves (a device dial,
 	// their own click to call): their setting for the number on outside
 	// calls applies to it (P161 (1)).
@@ -1170,6 +1173,10 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	shown, named := c.ringName(dev, c.shownCaller(dev))
 	if as != nil {
 		shown, named = *as, false
+	} else if c.precall && shown.Number != "" {
+		// The server rings the person first (click to call, a notice): there
+		// is no caller's channel yet, and Asterisk would write "anonymous"
+		named = true
 	}
 	// Asterisk shows the party of the channel the dial names, whatever
 	// CallerID says: a dial that shows someone else names their channel, or
@@ -1207,6 +1214,10 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		Timeout:   backstop,
 		AppArgs:   []string{"leg", c.ID},
 		Variables: dialVars,
+	}
+	if c.notice {
+		c.dialBeside(l, req)
+		return l, nil
 	}
 	if !c.rec.Emergency && c.e.deferIfMoving(c, l, dev, req) {
 		// The device moves to another SIP keeper (#2319): the dial waits
@@ -1289,7 +1300,13 @@ func (c *Call) Hangup(l *Leg, cause asterisk.Cause, result LegResult) {
 	err := c.Do("hang up", func(ctx context.Context, p asterisk.Port) error {
 		return p.Hangup(ctx, l.Channel, cause)
 	})
+	c.hungUp(l, cause, err)
+}
+
+// hungUp takes Asterisk's answer to the hang-up of a leg.
+func (c *Call) hungUp(l *Leg, cause asterisk.Cause, err error) {
 	switch {
+	case l.Gone:
 	case err == nil:
 		if l.Cause == 0 {
 			l.Cause = cause
@@ -2111,6 +2128,9 @@ func (c *Call) closeSegment(result string) {
 
 func (c *Call) save() {
 	c.dirty = false
+	if c.notice {
+		return
+	}
 	ctx, cancel := context.WithTimeout(c.e.runCtx, c.e.cfg.CommandTimeout)
 	defer cancel()
 	rec := c.rec.clone()

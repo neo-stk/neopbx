@@ -191,6 +191,8 @@ export const Trunk = v.object({
 	/** The provider lets calls show numbers that are not the line's */
 	foreign_numbers: v.boolean(),
 	default_destination: v.nullable(Destination),
+	/** Sends the caller's address, floor and room with an emergency call; only over TCP or TLS */
+	emergency_location: v.boolean(),
 	departments: v.array(TrunkDepartment),
 	created_at: v.string(),
 	updated_at: v.string()
@@ -364,6 +366,7 @@ export interface TrunkFields {
 	foreign_numbers?: boolean;
 	enabled?: boolean;
 	default_destination?: Destination | null;
+	emergency_location?: boolean;
 	/** A new trunk's DIDs (E.164) */
 	numbers?: string[];
 	department_id?: string;

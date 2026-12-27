@@ -45,6 +45,7 @@ var staticFiles = map[string]struct {
 	"ccss.conf":           {comment: "Call completion keeps Asterisk's defaults.", sections: []staticSection{{name: "general"}}},
 	"chan_websocket.conf": {comment: "No WebSocket media channels are configured."},
 	"features.conf":       {comment: "The call engine does transfers, parking and pickup; Asterisk's feature codes keep their defaults.", sections: []staticSection{{name: "general"}}},
+	"geolocation.conf":    {comment: "The location of an emergency call comes with the call (docs/calling.md, Emergency calls)."},
 	"pjproject.conf": {comment: "pjproject's errors (level 1) go to the log as warnings: any packet from the internet can make its SIP parser fail.", sections: []staticSection{{name: "log_mappings", options: [][2]string{
 		{"type", "log_mappings"}, {"asterisk_error", "0"}, {"asterisk_warning", "1,2"}}}}},
 	"pjsip_notify.conf": {comment: "NOTIFY types for desk phones (docs/provisioning.md).", sections: []staticSection{
@@ -204,7 +205,11 @@ func renderModules(cfg Config) *confWriter {
 	}
 	names := make([]string, 0, len(cfg.Modules))
 	for _, m := range cfg.Modules {
-		names = append(names, strings.TrimSuffix(m, ".so"))
+		m = strings.TrimSuffix(m, ".so")
+		if slices.Contains(LocationModules, m) && !SendsLocations(cfg) {
+			continue
+		}
+		names = append(names, m)
 	}
 	sort.Strings(names)
 	for _, n := range names {
@@ -646,6 +651,9 @@ func renderTrunks(cfg Config) *confWriter {
 		if t.OutboundProxy != "" {
 			w.set("outbound_proxy", proxyURI(t))
 		}
+		if t.SendsLocation {
+			renderLocationEndpoint(w, cfg, t, t, name)
+		}
 		if t.Second != nil && !peer {
 			renderSecondEndpoint(w, cfg, t)
 		}
@@ -900,6 +908,10 @@ func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
 	name := SecondEndpoint(t.ID)
 	at := t.atSecond()
 	renderOutEndpoint(w, cfg, t, at, name, name, t.SendPAI)
+	if t.SendsLocation {
+		renderLocationEndpoint(w, cfg, t, at, name)
+	}
+
 	w.section(name)
 	w.set("type", "aor")
 	w.set("contact", sipURI("", at.Host, at.Port, at.Transport))
@@ -916,6 +928,18 @@ func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
 	}
 }
 
+// renderLocationEndpoint writes the endpoint an emergency call that carries the
+// caller's location takes to the server of the endpoint called name (#2696).
+// Asterisk leaves out an endpoint with this option while its module for
+// locations is not loaded, so the line's own endpoints never have it. The
+// option names no profile of ours: the location comes with each call. Its
+// counterpart geoloc_incoming_call_profile is never written, so Asterisk reads
+// no location a caller sends.
+func renderLocationEndpoint(w *confWriter, cfg Config, t, at Trunk, name string) {
+	renderOutEndpoint(w, cfg, t, at, name+LocationSuffix, name, t.SendPAI)
+	w.set("geoloc_outgoing_call_profile", "<prefer_incoming>")
+}
+
 // renderOutEndpoint writes an endpoint only calls out take: the line t as it
 // reaches its server at, with the contacts of aor.
 func renderOutEndpoint(w *confWriter, cfg Config, t, at Trunk, name, aor string, pai bool) {
@@ -928,8 +952,8 @@ func renderOutEndpoint(w *confWriter, cfg Config, t, at Trunk, name, aor string,
 	if t.Password != "" {
 		w.set("outbound_auth", TrunkEndpoint(t.ID))
 	}
-	// Nothing comes in on it: identify points the second server's
-	// requests at the line's own endpoint
+	// Nothing comes in on it: identify points the servers' requests at the
+	// line's own endpoint
 	w.set("identify_by", "ip")
 	w.set("disallow", "all")
 	w.set("allow", strings.Join(t.Codecs, ","))

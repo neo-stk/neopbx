@@ -37,6 +37,9 @@ func (s *Service) liveEndpoint(e asterisk.EndpointStateChange) {
 		registered := s.registered(e.Endpoint.Resource)
 		s.mu.Unlock()
 		s.o.Live.DeviceRegistered(e.Endpoint.Resource, registered)
+	case strings.HasSuffix(e.Endpoint.Resource, engine.LocationSuffix):
+		// It shares its address with the line's own endpoint, which speaks
+		// for both
 	case strings.HasPrefix(e.Endpoint.Resource, engine.TrunkEndpointPrefix):
 		s.mu.Lock()
 		if s.st.trunkReach == nil {

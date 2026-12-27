@@ -93,6 +93,15 @@ type Config struct {
 	// database, for the failsafe (astconf.EmergencyAtKey). It runs beside the
 	// loop. Nil leaves it out.
 	KeepEmergencyAt func(ctx context.Context, at time.Time) error
+	// EmergencyDialled hears of each call to an emergency number, also one a
+	// transfer makes, once its first line was dialled (#2696). It runs in the
+	// loop and must not block. A help line such as 988 tells nobody. Nil drops
+	// it.
+	EmergencyDialled func(EmergencyDial)
+	// EmergencyLocation is the civic address of a device for an emergency
+	// call, "" for one nobody knows. It runs in the loop and must not block.
+	// Nil sends none.
+	EmergencyLocation func(deviceID string) string
 	// Sink receives live state. Nil drops it.
 	Sink Sink
 	// Wakeable reports whether an offline device may receive a mobile wake.
@@ -597,6 +606,23 @@ func (e *Engine) drain() int {
 			n++
 		default:
 			return n
+		}
+	}
+}
+
+// handleWaiting handles the events that are here already, before what comes from
+// a request beside the loop counts.
+func (e *Engine) handleWaiting() {
+	for {
+		select {
+		case ev, ok := <-e.port.Events():
+			if !ok {
+				return
+			}
+			e.handle(ev)
+			e.stepDone()
+		default:
+			return
 		}
 	}
 }
