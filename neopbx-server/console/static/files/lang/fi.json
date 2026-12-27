@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Jokaisella jaksolla on viikonpäivä ja alku ennen loppua muodossa HH:MM, eivätkä saman päivän jaksot mene päällekkäin.",
     "scopes_invalid": "Scopet ovat välilyönneillä erotettuja sanoja.",
     "second_factor_enrolment_required": "Ota toinen tunnistustapa käyttöön ennen kuin jatkat.",
+    "second_factor_locked": "Liian monta väärää koodia tälle tilille. Käytä pääsyavainta tai palautuskoodia tai yritä uudelleen tunnin kuluttua.",
     "second_factor_rate_limited": "Liian monta koodia. Odota 5 minuuttia ja yritä uudelleen.",
     "second_factor_required": "Tämä palvelin edellyttää toista tunnistustapaa.",
     "security_action_invalid": "Toiminto on allow tai block.",
@@ -10898,6 +10899,11 @@
         "lead_passkey_unnamed": "Tilille {username} lisättiin pääsyavain.",
         "lead_totp": "Todennussovellus vahvistaa nyt kirjautumiset tilille {username}.",
         "subject": "Tilillesi lisättiin toinen tunnistustapa"
+      },
+      "second_factor_locked": {
+        "lead": "Joku antoi tilin {username} oikean salasanan ja sen jälkeen liian monta väärää koodia.",
+        "subject": "Liian monta väärää koodia tilille {username}",
+        "until": "Todennussovelluksen koodit eivät toimi tällä tilillä ennen kuin {time}. Pääsyavaimet ja palautuskoodit toimivat edelleen."
       },
       "second_factor_removed": {
         "lead_admin": "Ylläpitäjä poisti tilin {username} todennussovelluksen ja pääsyavaimet.",

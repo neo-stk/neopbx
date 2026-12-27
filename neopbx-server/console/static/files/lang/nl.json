@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Elk tijdvak heeft een weekdag en een begin vóór het einde als UU:MM, en tijdvakken van één dag overlappen niet.",
     "scopes_invalid": "Scopes zijn woorden, gescheiden door spaties.",
     "second_factor_enrolment_required": "Zet een tweede factor aan voordat je verdergaat.",
+    "second_factor_locked": "Te veel foute codes voor dit account. Gebruik een passkey of een herstelcode, of probeer het over een uur opnieuw.",
     "second_factor_rate_limited": "Te veel codes. Wacht 5 minuten en probeer het opnieuw.",
     "second_factor_required": "Deze server vereist een tweede verificatiefactor.",
     "security_action_invalid": "De actie is allow of block.",
@@ -10898,6 +10899,11 @@
         "lead_passkey_unnamed": "Er is een passkey aan {username} toegevoegd.",
         "lead_totp": "Een authenticator-app bevestigt nu aanmeldingen bij {username}.",
         "subject": "Er is een tweede factor aan je account toegevoegd"
+      },
+      "second_factor_locked": {
+        "lead": "Iemand heeft het juiste wachtwoord van {username} ingevoerd en daarna te veel foute codes.",
+        "subject": "Te veel foute codes voor {username}",
+        "until": "Tot {time} werken codes uit een authenticator-app niet voor dit account. Passkeys en herstelcodes werken nog wel."
       },
       "second_factor_removed": {
         "lead_admin": "Een beheerder heeft de authenticator-app en de passkeys van {username} verwijderd.",

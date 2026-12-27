@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Každý úsek má den v týdnu a začátek před koncem ve tvaru HH:MM a úseky jednoho dne se nepřekrývají.",
     "scopes_invalid": "Jednotlivé rozsahy oprávnění odděl mezerami.",
     "second_factor_enrolment_required": "Než budete pokračovat, zapněte druhý faktor.",
+    "second_factor_locked": "Příliš mnoho nesprávných kódů pro tento účet. Použijte přístupový klíč nebo obnovovací kód, nebo to zkuste znovu za hodinu.",
     "second_factor_rate_limited": "Příliš mnoho kódů. Počkej 5 minut a zkus to znovu.",
     "second_factor_required": "Tento server vyžaduje druhý ověřovací faktor.",
     "security_action_invalid": "Akce je allow nebo block.",
@@ -10899,6 +10900,11 @@
         "lead_passkey_unnamed": "K {username} byl přidán přístupový klíč.",
         "lead_totp": "Ověřovací aplikace nyní potvrzuje přihlášení k {username}.",
         "subject": "K vašemu účtu byl přidán druhý faktor"
+      },
+      "second_factor_locked": {
+        "lead": "Někdo zadal správné heslo účtu {username} a potom příliš mnoho nesprávných kódů.",
+        "subject": "Příliš mnoho nesprávných kódů pro {username}",
+        "until": "Do {time} u tohoto účtu nefungují kódy z ověřovací aplikace. Přístupové klíče a obnovovací kódy fungují dál."
       },
       "second_factor_removed": {
         "lead_admin": "Správce odebral ověřovací aplikaci a přístupové klíče účtu {username}.",

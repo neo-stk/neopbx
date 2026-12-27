@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Cada franja tiene un día de la semana y un inicio antes del fin como HH:MM, y las franjas de un día no se solapan.",
     "scopes_invalid": "Los scopes son palabras separadas por espacios.",
     "second_factor_enrolment_required": "Activa un segundo factor antes de continuar.",
+    "second_factor_locked": "Demasiados códigos incorrectos para esta cuenta. Usa una llave de acceso o un código de recuperación, o inténtalo de nuevo dentro de una hora.",
     "second_factor_rate_limited": "Demasiados códigos. Espera 5 minutos e inténtalo de nuevo.",
     "second_factor_required": "Este servidor exige un segundo factor de autenticación.",
     "security_action_invalid": "La acción es allow o block.",
@@ -10898,6 +10899,11 @@
         "lead_passkey_unnamed": "Se ha añadido una llave de acceso a {username}.",
         "lead_totp": "Ahora una aplicación de autenticación confirma los inicios de sesión en {username}.",
         "subject": "Se ha añadido un segundo factor a su cuenta"
+      },
+      "second_factor_locked": {
+        "lead": "Alguien introdujo la contraseña correcta de {username} y después demasiados códigos incorrectos.",
+        "subject": "Demasiados códigos incorrectos para {username}",
+        "until": "Hasta {time} no funcionan los códigos de una aplicación de autenticación para esta cuenta. Las llaves de acceso y los códigos de recuperación siguen funcionando."
       },
       "second_factor_removed": {
         "lead_admin": "Un administrador quitó la aplicación de autenticación y las llaves de acceso de {username}.",

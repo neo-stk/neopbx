@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Hvert tidsrum har en ugedag og en start før slutningen som HH:MM, og tidsrum samme dag overlapper ikke.",
     "scopes_invalid": "Scopes er ord adskilt af mellemrum.",
     "second_factor_enrolment_required": "Slå en anden faktor til, før du fortsætter.",
+    "second_factor_locked": "For mange forkerte koder til denne konto. Brug en adgangsnøgle eller en gendannelseskode, eller prøv igen om en time.",
     "second_factor_rate_limited": "For mange koder. Vent 5 minutter, og prøv igen.",
     "second_factor_required": "Denne server kræver en anden godkendelsesfaktor.",
     "security_action_invalid": "Handlingen er allow eller block.",
@@ -10898,6 +10899,11 @@
         "lead_passkey_unnamed": "Der er tilføjet en adgangsnøgle til {username}.",
         "lead_totp": "En godkendelsesapp bekræfter nu login på {username}.",
         "subject": "Der er tilføjet en anden faktor til din konto"
+      },
+      "second_factor_locked": {
+        "lead": "Nogen har indtastet den rigtige adgangskode til {username} og derefter for mange forkerte koder.",
+        "subject": "For mange forkerte koder til {username}",
+        "until": "Indtil {time} virker koder fra en godkendelsesapp ikke til denne konto. Adgangsnøgler og gendannelseskoder virker stadig."
       },
       "second_factor_removed": {
         "lead_admin": "En administrator har fjernet godkendelsesappen og adgangsnøglerne fra {username}.",

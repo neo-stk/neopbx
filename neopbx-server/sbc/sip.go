@@ -3,6 +3,7 @@ package sbc
 import (
 	"bytes"
 	"errors"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -122,6 +123,36 @@ func (m *Message) CSeqMethod() string {
 		return ""
 	}
 	return strings.ToUpper(f[1])
+}
+
+// cseq is the number of the CSeq header, 0 without one.
+func (m *Message) cseq() uint64 {
+	f := strings.Fields(m.Header("CSeq"))
+	if len(f) == 0 {
+		return 0
+	}
+	n, _ := strconv.ParseUint(f[0], 10, 32)
+	return n
+}
+
+// callMethod is a request's method, or that of the request a response
+// answers.
+func (m *Message) callMethod() string {
+	if m.Request {
+		return m.Method
+	}
+	return m.CSeqMethod()
+}
+
+// negotiates reports whether the message carries an offer or an answer of
+// a call. The SDP of others, such as a phone's answer to OPTIONS, only
+// lists what it could do.
+func (m *Message) negotiates() bool {
+	switch m.callMethod() {
+	case "INVITE", "ACK", "PRACK", "UPDATE":
+		return m.HasSDP()
+	}
+	return false
 }
 
 // FromUser is the user part of From's URI.
@@ -393,6 +424,33 @@ func Response(req *Message, status int, reason string) []byte {
 	b.WriteString("Call-ID: " + req.CallID() + "\r\n")
 	b.WriteString("CSeq: " + req.Header("CSeq") + "\r\n")
 	b.WriteString("Server: neopbx-sbc\r\n")
+	b.WriteString("Content-Length: 0\r\n\r\n")
+	return b.Bytes()
+}
+
+// Dialled is the number a request is for, "" when it names none.
+func Dialled(m *Message) string {
+	n, err := url.PathUnescape(URIUser(m.RequestURI))
+	if err != nil || len(n) > 64 {
+		return ""
+	}
+	return n
+}
+
+// Cancel is the CANCEL of a phone for its INVITE.
+func Cancel(invite *Message) []byte {
+	seq, _, _ := strings.Cut(strings.TrimSpace(invite.Header("CSeq")), " ")
+	var b bytes.Buffer
+	b.WriteString("CANCEL " + invite.RequestURI + " SIP/2.0\r\n")
+	b.WriteString("Via: " + invite.Header("Via") + "\r\n")
+	b.WriteString("Max-Forwards: 70\r\n")
+	for _, v := range invite.Headers("Route") {
+		b.WriteString("Route: " + v + "\r\n")
+	}
+	b.WriteString("From: " + invite.Header("From") + "\r\n")
+	b.WriteString("To: " + invite.Header("To") + "\r\n")
+	b.WriteString("Call-ID: " + invite.CallID() + "\r\n")
+	b.WriteString("CSeq: " + seq + " CANCEL\r\n")
 	b.WriteString("Content-Length: 0\r\n\r\n")
 	return b.Bytes()
 }

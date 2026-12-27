@@ -99,6 +99,17 @@ func (c *Contacts) Unchecked(resource string) bool {
 	return false
 }
 
+// Unreached reports whether an endpoint has a contact that did not answer
+// Asterisk, or was not asked yet.
+func (c *Contacts) Unreached(resource string) bool {
+	for _, st := range c.byResource[resource] {
+		if st == ContactUnreachable || st == ContactUnknown {
+			return true
+		}
+	}
+	return false
+}
+
 // AllUnchecked are the endpoints Unchecked is true for.
 func (c *Contacts) AllUnchecked() []string {
 	var out []string

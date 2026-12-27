@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "每個時段都有星期幾，並以 HH:MM 表示早於結束的開始時間，同一天的時段不可重疊。",
     "scopes_invalid": "範圍是以空格分隔的字詞。",
     "second_factor_enrolment_required": "繼續之前請開啟第二重驗證。",
+    "second_factor_locked": "此帳號的錯誤驗證碼次數過多。請使用通行金鑰或恢復碼，或在一小時後再試。",
     "second_factor_rate_limited": "驗證碼次數過多。請等 5 分鐘後再試。",
     "second_factor_required": "此伺服器要求使用第二重驗證。",
     "security_action_invalid": "動作為 allow 或 block。",
@@ -10898,6 +10899,11 @@
         "lead_passkey_unnamed": "一個通行金鑰已新增至 {username}。",
         "lead_totp": "現在由驗證器應用程式確認 {username} 的登入。",
         "subject": "您的帳戶已新增第二因素"
+      },
+      "second_factor_locked": {
+        "lead": "有人輸入了 {username} 的正確密碼，之後又輸入了過多錯誤的驗證碼。",
+        "subject": "{username} 的錯誤驗證碼次數過多",
+        "until": "在 {time} 之前，此帳號無法使用驗證器應用程式的驗證碼。通行金鑰和恢復碼仍可使用。"
       },
       "second_factor_removed": {
         "lead_admin": "管理員已移除 {username} 的驗證器應用程式和通行金鑰。",

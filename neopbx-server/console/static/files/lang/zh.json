@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "每个时段都有星期几，并以 HH:MM 表示早于结束的开始时间，同一天的时段不能重叠。",
     "scopes_invalid": "作用域是以空格分隔的词。",
     "second_factor_enrolment_required": "继续之前请开启第二重验证。",
+    "second_factor_locked": "此账户的错误验证码次数过多。请使用通行密钥或恢复码，或在一小时后重试。",
     "second_factor_rate_limited": "验证码次数过多。请等 5 分钟后再试。",
     "second_factor_required": "此服务器要求使用第二重验证。",
     "security_action_invalid": "操作为 allow 或 block。",
@@ -10898,6 +10899,11 @@
         "lead_passkey_unnamed": "一个通行密钥已添加到 {username}。",
         "lead_totp": "现在由身份验证器应用确认 {username} 的登录。",
         "subject": "你的账户已添加第二因素"
+      },
+      "second_factor_locked": {
+        "lead": "有人输入了 {username} 的正确密码，之后又输入了过多错误的验证码。",
+        "subject": "{username} 的错误验证码次数过多",
+        "until": "在 {time} 之前，此账户无法使用身份验证器应用的验证码。通行密钥和恢复码仍可使用。"
       },
       "second_factor_removed": {
         "lead_admin": "管理员已移除 {username} 的身份验证器应用和通行密钥。",

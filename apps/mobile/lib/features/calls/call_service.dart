@@ -2095,6 +2095,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       // An emergency call never waits for a socket that dropped: the person
       // is told at once (#2311)
       final engineCallId = await slot.engine.dial(target, microphoneOptional: emergency, waitForSocket: !emergency);
+      if (emergency) _putOthersAside(slot, forEmergency: true);
       final key = _callKey(slot.system.id, engineCallId);
       final meta = _callMeta.putIfAbsent(key, () => _CallMeta(systemId: slot.system.id, engineCallId: engineCallId));
       meta
@@ -2684,7 +2685,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         final toHold = _lookupByTelecomId(heldCallId);
         final toResume = _lookupByTelecomId(activeCallId);
         if (toHold != null) {
-          unawaited(_reconcileEngineHold(toHold, held: true));
+          unawaited(_reconcileEngineHold(toHold, held: true, forAnotherCall: true));
         }
         if (toResume != null) {
           unawaited(_reconcileEngineHold(toResume, held: false));
@@ -2697,7 +2698,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         _joinEngineOnly();
       case tc.OutgoingCallStartedEvent(:final callId, :final handle):
         final (target, system) = _fromCallList(handle);
-        unawaited(_startCall(target, existingTelecomCallId: callId, on: system));
+        // The phone put the others on hold for this one, or does so now
+        _startingOnPhone++;
+        _allLiveCalls().where((c) => _inFlightEngineHold[c.key] ?? false).forEach(_putAside);
+        unawaited(_startCall(target, existingTelecomCallId: callId, on: system).whenComplete(() => _startingOnPhone--));
       case tc.AudioRoutesChangedEvent():
       case tc.AudioSessionStateEvent():
       case tc.ProximityChangedEvent():
@@ -2725,6 +2729,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       unawaited(slot.engine.decline(engineCallId, statusCode: 480, reasonPhrase: 'Temporarily Unavailable'));
       return;
     }
+    if (slot.engine.state.callById(engineCallId)?.state == ce.CallState.ringingIn) _putOthersAside(slot);
     try {
       await slot.engine.answer(engineCallId);
     } on ce.CallEngineException catch (e) {
@@ -2882,10 +2887,40 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
   }
 
+  /// Calls the phone's own call screen, a car or a watch is starting now.
+  int _startingOnPhone = 0;
+
+  /// Whether the person is in another call than [key], or starts one on the
+  /// phone's call screen; one that only rings or is on hold is none.
+  bool _inAnotherCall(String key) =>
+      _startingOnPhone > 0 ||
+      _allLiveCalls().any(
+        (c) => c.key != key && c.snapshot.state != ce.CallState.ringingIn && c.snapshot.state != ce.CallState.heldByMe,
+      );
+
+  /// Puts the calls of the other phone systems aside for one answered on
+  /// [slot], or an emergency call placed there; the engine does so with those
+  /// of its own. Another emergency call is left as it is. Calls that nobody
+  /// answered yet go aside for an emergency call only.
+  void _putOthersAside(_SystemSlot slot, {bool forEmergency = false}) {
+    for (final c in _allLiveCalls()) {
+      if (identical(c.slot, slot) || (_callMeta[c.key]?.emergency ?? false)) continue;
+      final up = switch (c.snapshot.state) {
+        ce.CallState.connecting || ce.CallState.answered || ce.CallState.heldByRemote || ce.CallState.heldByMe => true,
+        _ => false,
+      };
+      if (up || forEmergency) _putAside(c);
+    }
+  }
+
+  void _putAside(_LiveCallRef c) =>
+      unawaited(c.slot.engine.hold(c.snapshot.id, forAnotherCall: true).catchError((Object _) {}));
+
   Future<void> _reconcileEngineHold(
     ({_SystemSlot slot, String engineCallId, String key}) ref, {
     required bool held,
     String? revertTelecomIdOnFailure,
+    bool forAnotherCall = false,
   }) async {
     final inFlight = _inFlightEngineHold[ref.key];
     if (inFlight == held) return;
@@ -2896,7 +2931,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _inFlightEngineHold[ref.key] = held;
     try {
       if (held) {
-        await ref.slot.engine.hold(ref.engineCallId);
+        await ref.slot.engine.hold(ref.engineCallId, forAnotherCall: forAnotherCall || _inAnotherCall(ref.key));
       } else {
         await ref.slot.engine.resume(ref.engineCallId);
       }
@@ -3257,7 +3292,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (pair.active.slot.system.id == pair.held.slot.system.id) {
       unawaited(pair.active.slot.engine.swap());
     } else {
-      unawaited(pair.active.slot.engine.hold(pair.active.snapshot.id));
+      unawaited(pair.active.slot.engine.hold(pair.active.snapshot.id, forAnotherCall: true));
       unawaited(pair.held.slot.engine.resume(pair.held.snapshot.id));
     }
     return pair;
@@ -3452,7 +3487,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final active = _primaryCall();
     if (active != null && active.key != waiting.key) {
       if (active.slot.system.id != waiting.slot.system.id) {
-        unawaited(active.slot.engine.hold(active.snapshot.id));
+        unawaited(active.slot.engine.hold(active.snapshot.id, forAnotherCall: true));
       }
       final activeTid = _keyToTelecom[active.key];
       if (activeTid != null) {
@@ -3852,17 +3887,25 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final live = _allLiveCalls();
     if (live.isEmpty) return null;
     // Prefer an active / non-held / non-ringingIn call; then held; then incoming.
-    for (final c in live) {
-      if (c.snapshot.state == ce.CallState.answered ||
-          c.snapshot.state == ce.CallState.connecting ||
-          c.snapshot.state == ce.CallState.reconnecting ||
-          c.snapshot.state == ce.CallState.dialing ||
-          c.snapshot.state == ce.CallState.ringingOut ||
-          c.snapshot.state == ce.CallState.earlyMedia ||
-          c.snapshot.state == ce.CallState.heldByRemote) {
-        return c;
-      }
-    }
+    final going = [
+      for (final c in live)
+        if (c.snapshot.state == ce.CallState.answered ||
+            c.snapshot.state == ce.CallState.connecting ||
+            c.snapshot.state == ce.CallState.reconnecting ||
+            c.snapshot.state == ce.CallState.dialing ||
+            c.snapshot.state == ce.CallState.ringingOut ||
+            c.snapshot.state == ce.CallState.earlyMedia ||
+            c.snapshot.state == ce.CallState.heldByRemote)
+          c,
+    ];
+    // Several while a first dial still rings or calls reconnect: an emergency
+    // call, else the one the person turned to. Each phone system has one of
+    // these: there a call that is up comes before a dial that rings
+    int rank(_LiveCallRef c) =>
+        ((_callMeta[c.key]?.emergency ?? false) ? 4 : 0) +
+        (c.snapshot.id == c.slot.engine.state.activeCallId ? 2 : 0) +
+        (c.snapshot.isEstablished || c.snapshot.state == ce.CallState.connecting ? 1 : 0);
+    if (going.isNotEmpty) return going.reduce((a, b) => rank(b) > rank(a) ? b : a);
     for (final c in live) {
       if (c.snapshot.state == ce.CallState.heldByMe) return c;
     }

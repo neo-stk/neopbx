@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Her aralığın bir haftanın günü ve SS:DD biçiminde bitişten önce bir başlangıcı vardır; bir günün aralıkları çakışmaz.",
     "scopes_invalid": "Scope'lar boşlukla ayrılmış sözcüklerdir.",
     "second_factor_enrolment_required": "Devam etmeden önce ikinci bir faktörü aç.",
+    "second_factor_locked": "Bu hesap için çok fazla yanlış kod girildi. Bir geçiş anahtarı ya da kurtarma kodu kullanın veya bir saat sonra yeniden deneyin.",
     "second_factor_rate_limited": "Çok fazla kod girildi. 5 dakika bekleyip yeniden deneyin.",
     "second_factor_required": "Bu sunucu ikinci bir kimlik doğrulama faktörü gerektiriyor.",
     "security_action_invalid": "İşlem allow veya block olur.",
@@ -10898,6 +10899,11 @@
         "lead_passkey_unnamed": "{username} hesabına bir geçiş anahtarı eklendi.",
         "lead_totp": "Artık bir kimlik doğrulama uygulaması {username} hesabındaki oturum açmaları onaylıyor.",
         "subject": "Hesabınıza ikinci bir faktör eklendi"
+      },
+      "second_factor_locked": {
+        "lead": "Birisi {username} hesabının doğru parolasını ve ardından çok fazla yanlış kod girdi.",
+        "subject": "{username} için çok fazla yanlış kod",
+        "until": "Kimlik doğrulama uygulamasının kodları bu hesapta şu zamana kadar çalışmaz: {time}. Geçiş anahtarları ve kurtarma kodları çalışmaya devam eder."
       },
       "second_factor_removed": {
         "lead_admin": "Bir yönetici {username} hesabının kimlik doğrulama uygulamasını ve geçiş anahtarlarını kaldırdı.",

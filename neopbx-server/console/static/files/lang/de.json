@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Jeder Zeitraum hat einen Wochentag und einen Beginn vor dem Ende als HH:MM, und Zeiträume eines Tages überschneiden sich nicht.",
     "scopes_invalid": "Scopes sind Wörter, getrennt durch Leerzeichen.",
     "second_factor_enrolment_required": "Richte einen zweiten Faktor ein, bevor du weitermachst.",
+    "second_factor_locked": "Zu viele falsche Codes für dieses Konto. Nimm einen Passkey oder einen Wiederherstellungscode oder versuche es in einer Stunde erneut.",
     "second_factor_rate_limited": "Zu viele Codes. Warte 5 Minuten und versuche es erneut.",
     "second_factor_required": "Auf diesem Server ist ein zweiter Faktor Pflicht.",
     "security_action_invalid": "Die Aktion ist allow oder block.",
@@ -10898,6 +10899,11 @@
         "lead_passkey_unnamed": "Zu {username} wurde ein Passkey hinzugefügt.",
         "lead_totp": "Eine Authenticator-App bestätigt jetzt Anmeldungen bei {username}.",
         "subject": "Deinem Konto wurde ein zweiter Faktor hinzugefügt"
+      },
+      "second_factor_locked": {
+        "lead": "Jemand hat das richtige Passwort von {username} und danach zu viele falsche Codes eingegeben.",
+        "subject": "Zu viele falsche Codes für {username}",
+        "until": "Bis {time} gelten für dieses Konto keine Codes aus einer Authenticator-App. Passkeys und Wiederherstellungscodes gelten weiter."
       },
       "second_factor_removed": {
         "lead_admin": "Ein Administrator hat die Authenticator-App und die Passkeys von {username} entfernt.",

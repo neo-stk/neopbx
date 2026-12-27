@@ -75,6 +75,10 @@ type Registry struct {
 	mux    *http.ServeMux
 	ctx    context.Context
 	cancel context.CancelFunc
+	// late are the sockets of HandleLate
+	late       sync.WaitGroup
+	lateCtx    context.Context
+	lateCancel context.CancelFunc
 
 	mu      sync.Mutex
 	stopped bool
@@ -86,12 +90,20 @@ type Registry struct {
 // New returns a registry without sockets.
 func New(opts Options) *Registry {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Registry{opts: opts, mux: http.NewServeMux(), ctx: ctx, cancel: cancel, open: map[string][]*Conn{}}
+	late, lateCancel := context.WithCancel(context.Background())
+	return &Registry{opts: opts, mux: http.NewServeMux(), ctx: ctx, cancel: cancel, lateCtx: late, lateCancel: lateCancel,
+		open: map[string][]*Conn{}}
 }
 
 // Handle registers a socket path. It panics on a pattern ServeMux does not
 // take or one that is registered already.
-func (g *Registry) Handle(pattern string, h Handler) {
+func (g *Registry) Handle(pattern string, h Handler) { g.handle(pattern, h, g.ctx, &g.running) }
+
+// HandleLate registers a socket path whose sockets stay open at a stop until
+// CloseLate, or until their handler ends them: they carry calls that go on.
+func (g *Registry) HandleLate(pattern string, h Handler) { g.handle(pattern, h, g.lateCtx, &g.late) }
+
+func (g *Registry) handle(pattern string, h Handler, ctx context.Context, running *sync.WaitGroup) {
 	g.mux.HandleFunc("GET "+pattern, func(w http.ResponseWriter, r *http.Request) {
 		g.mu.Lock()
 		if g.stopped {
@@ -99,10 +111,10 @@ func (g *Registry) Handle(pattern string, h Handler) {
 			http.Error(w, "the server is stopping", http.StatusServiceUnavailable)
 			return
 		}
-		g.running.Add(1)
+		running.Add(1)
 		g.mu.Unlock()
-		defer g.running.Done()
-		h(&Upgrade{W: w, R: r, reg: g})
+		defer running.Done()
+		h(&Upgrade{W: w, R: r, reg: g, ctx: ctx})
 	})
 }
 
@@ -134,16 +146,28 @@ func headerHasToken(h http.Header, name, token string) bool {
 	return false
 }
 
-// Close ends every socket and waits until their handlers returned, at most
-// timeout. It reports whether they all did.
+// Close takes no new socket, ends every one but those of HandleLate and waits
+// until their handlers returned, at most timeout. It reports whether they all
+// did.
 func (g *Registry) Close(timeout time.Duration) bool {
 	g.mu.Lock()
 	g.stopped = true
 	g.mu.Unlock()
-	g.cancel()
+	return end(g.cancel, &g.running, timeout)
+}
+
+// CloseLate, after Close, waits until the handlers of HandleLate returned, and
+// ends their sockets after timeout.
+func (g *Registry) CloseLate(timeout time.Duration) bool {
+	defer g.lateCancel()
+	return end(func() {}, &g.late, timeout)
+}
+
+func end(cancel func(), running *sync.WaitGroup, timeout time.Duration) bool {
+	cancel()
 	done := make(chan struct{})
 	go func() {
-		g.running.Wait()
+		running.Wait()
 		close(done)
 	}()
 	select {
@@ -172,6 +196,7 @@ type Upgrade struct {
 	W        http.ResponseWriter
 	R        *http.Request
 	reg      *Registry
+	ctx      context.Context // ends the socket
 	answered bool
 	// originChecked says CheckOrigin ran and passed
 	originChecked bool
@@ -253,7 +278,7 @@ func (u *Upgrade) Accept(opts AcceptOptions) (*Conn, bool) {
 	if err != nil {
 		return nil, false
 	}
-	conn := newConn(u.reg.ctx, c, opts.MaxPayload, c.Subprotocol())
+	conn := newConn(u.ctx, c, opts.MaxPayload, c.Subprotocol())
 	interval := u.reg.opts.Heartbeat
 	if interval <= 0 {
 		interval = PingInterval

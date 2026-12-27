@@ -224,6 +224,10 @@ abstract interface class SipCallSession {
   /// Remote party sent an SDP answer in the `ACK` following an offerless re-INVITE.
   set onRemoteAckAnswer(FutureOr<void> Function(String remoteSdp)? handler);
 
+  /// Makes a new offer for a call placed here whose first one has no address
+  /// ([hasAddress]): the network was gone when it was made.
+  set onNewOffer(Future<String> Function()? handler);
+
   /// Remote party identity updated via `P-Asserted-Identity` (re-INVITE or UPDATE).
   set onRemoteIdentityUpdate(void Function(CallParty party)? handler);
 

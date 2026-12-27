@@ -82,6 +82,38 @@ func KeepEmergencyAt(c Controller) func(ctx context.Context, at time.Time) error
 	}
 }
 
+// LineAnswers is engine.Config.LineAnswers over the control socket. It asks again
+// every second: the first check may go out over a TCP or TLS connection that died
+// with the provider's server.
+func LineAnswers(c Controller) func(ctx context.Context, endpoint string) bool {
+	return func(ctx context.Context, endpoint string) bool {
+		const look, again = 100 * time.Millisecond, 10
+		for n := 0; ; n++ {
+			out, err := c.Command(ctx, "pjsip show aor "+endpoint)
+			if err != nil {
+				return false
+			}
+			switch ParseContactLines(out)[endpoint].Status {
+			case "Avail":
+				return true
+			case "Unavail":
+			default:
+				return false // Asterisk refused it for something else
+			}
+			if n%again == 0 {
+				if _, err := c.Command(ctx, "pjsip qualify "+endpoint); err != nil {
+					return false
+				}
+			}
+			select {
+			case <-ctx.Done():
+				return false
+			case <-time.After(look):
+			}
+		}
+	}
+}
+
 // listEndpoints is the command that lists the PJSIP endpoints, one line
 // each.
 const listEndpoints = "pjsip list endpoints"

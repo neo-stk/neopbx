@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "Hvert tidsrom har en ukedag og en start før slutten som HH:MM, og tidsrom samme dag overlapper ikke.",
     "scopes_invalid": "Skill tilgangsomfangene med mellomrom.",
     "second_factor_enrolment_required": "Slå på en andre faktor før du fortsetter.",
+    "second_factor_locked": "For mange feil koder for denne kontoen. Bruk en tilgangsnøkkel eller en gjenopprettingskode, eller prøv igjen om en time.",
     "second_factor_rate_limited": "For mange koder. Vent 5 minutter og prøv igjen.",
     "second_factor_required": "Denne serveren krever en andre autentiseringsfaktor.",
     "security_action_invalid": "Handlingen er allow eller block.",
@@ -10898,6 +10899,11 @@
         "lead_passkey_unnamed": "Det er lagt til en tilgangsnøkkel på {username}.",
         "lead_totp": "En autentiseringsapp bekrefter nå innlogginger på {username}.",
         "subject": "En annen faktor er lagt til på kontoen din"
+      },
+      "second_factor_locked": {
+        "lead": "Noen skrev inn riktig passord for {username} og deretter for mange feil koder.",
+        "subject": "For mange feil koder for {username}",
+        "until": "Til {time} virker ikke koder fra en autentiseringsapp for denne kontoen. Tilgangsnøkler og gjenopprettingskoder virker fortsatt."
       },
       "second_factor_removed": {
         "lead_admin": "En administrator har fjernet autentiseringsappen og tilgangsnøklene for {username}.",

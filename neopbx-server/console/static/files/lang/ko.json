@@ -1216,6 +1216,7 @@
     "schedule_range_invalid": "각 구간에는 요일과 HH:MM 형식으로 끝보다 앞선 시작이 있으며, 같은 날의 구간은 겹치지 않습니다.",
     "scopes_invalid": "스코프는 공백으로 구분한 단어입니다.",
     "second_factor_enrolment_required": "계속하기 전에 두 번째 인증 요소를 켜세요.",
+    "second_factor_locked": "이 계정에 잘못된 코드가 너무 많이 입력되었습니다. 패스키나 복구 코드를 사용하거나 한 시간 후에 다시 시도하세요.",
     "second_factor_rate_limited": "코드가 너무 많습니다. 5분 기다린 후 다시 시도하세요.",
     "second_factor_required": "이 서버에서는 두 번째 인증 요소가 필요합니다.",
     "security_action_invalid": "작업은 allow 또는 block입니다.",
@@ -10898,6 +10899,11 @@
         "lead_passkey_unnamed": "패스키가 {username}에 추가되었습니다.",
         "lead_totp": "이제 인증 앱이 {username}의 로그인을 확인합니다.",
         "subject": "계정에 두 번째 인증 수단이 추가되었습니다"
+      },
+      "second_factor_locked": {
+        "lead": "누군가 {username}의 올바른 비밀번호를 입력한 뒤 잘못된 코드를 너무 많이 입력했습니다.",
+        "subject": "{username}에 잘못된 코드가 너무 많이 입력됨",
+        "until": "{time}까지 이 계정에서는 인증 앱의 코드를 사용할 수 없습니다. 패스키와 복구 코드는 계속 사용할 수 있습니다."
       },
       "second_factor_removed": {
         "lead_admin": "관리자가 {username}의 인증 앱과 패스키를 제거했습니다.",
