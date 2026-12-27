@@ -1,9 +1,9 @@
 # Office hours
 
 Office hours say when calls are taken. A schedule has weekly hours, breaks, holidays of its own,
-public holiday sets and a time zone, and someone can open or close it by hand. DIDs, inbound rules
-and IVR menus follow a schedule and send calls elsewhere while it is not open. A schedule has no
-number: things point at it by id.
+public holiday sets, open days with their own hours and a time zone, and someone can open or close it
+by hand. DIDs, inbound rules and IVR menus follow a schedule and send calls elsewhere while it is not
+open. A schedule has no number: things point at it by id. An emergency call never asks office hours.
 
 The code:
 
@@ -25,6 +25,7 @@ The code:
 | `hours`, `breaks` | Ranges of a weekday, `{"day": "monday", "start": "08:00", "end": "17:00"}`. `24:00` ends a day; a range over midnight is two ranges. Ranges of one day do not overlap |
 | `holidays` | Days of its own: `name`, `date`, `end_date` for a run of days, `yearly` for every year on the same month and day (a yearly run may cross New Year), `prompt` for what an IVR menu plays on it before the call goes on: an announcement's key or a prompt |
 | `holiday_sets` | Ids of public holiday sets, at most 10 |
+| `open_days` | Days with hours of their own, such as one Saturday before Christmas: `name`, `date`, `end_date` and `yearly` as for a holiday, and `hours`, one or more `{"start": "09:00", "end": "14:00"}` that hold on each of its days. At most 200, and no two on one date (`schedule_open_day_twice` names both) |
 | `override` | The state set by hand, with `until` (null: until taken back), `set_at` and `set_by` |
 
 ## The state at a moment
@@ -32,12 +33,19 @@ The code:
 `Schedule.StateAt` answers, in this order:
 
 1. an override that has not ended: its state (`open`, `closed`, `break` or `holiday`);
-2. a holiday of its own or of a public set on the local date: `holiday`, with the holiday's name;
-3. a break whose range holds: `break` (a break counts whenever its range holds, also outside the hours);
-4. office hours whose range holds: `open`;
-5. otherwise `closed`.
+2. an open day on the local date: `open` during its own hours and `closed` for the rest of the day.
+   The weekly hours, the breaks and a holiday on that date do not count;
+3. a holiday of its own or of a public set on the local date: `holiday`, with the holiday's name;
+4. a break whose range holds: `break` (a break counts whenever its range holds, also outside the hours);
+5. office hours whose range holds: `open`;
+6. otherwise `closed`.
 
-The API adds when the state changes next, looking up to eight days ahead. The engine asks
+A date starts and ends at midnight in the schedule's zone, and times are read on the clock there, also
+on the days it changes. A yearly day or run comes back on the same month and day, also over New Year;
+29 February is 1 March in other years.
+
+The API adds when the state changes next (`until`) and to what (`next`), looking up to eight days
+ahead, and the name of the open day that decides today (`open_day`). The engine asks
 `schedules.Store.HoursState`, which answers from memory and reads the table again after a change
 (`calling.Store.Changed`).
 
@@ -118,24 +126,26 @@ A schedule answers with its state now (`state`), and one schedule also with what
 (`used_by`: DIDs, inbound rules, IVR menus, live chat widgets, queues, ring groups and SMS numbers). Office hours something still
 follows cannot be deleted (`schedule_in_use`), and in multi-company mode they do not move to a
 department of another company while something of their company follows them
-(`used_by_another_company`). The audit
+(`used_by_another_company`). `GET /api/schedules/{id}/holidays` leaves out a date with an open day. The audit
 actions are `schedule.created`, `schedule.updated`, `schedule.deleted`, `schedule.override_set` and
-`schedule.override_cleared`. The command line has the group `office-hours`; DIDs and inbound rules
+`schedule.override_cleared`; `schedule.updated` names the members that changed. The command line has the
+group `office-hours`, where `--open-days` and `--holidays` take JSON; DIDs and inbound rules
 take `--schedule`, `--closed-destination`, `--break-destination` and `--holiday-destination`.
 
 ## The console
 
 Office hours (`/admin/incoming-calls/office-hours`) lists the schedules with their state. A schedule's page has the
 state with Open now and Close now, the settings, the week grid (two time fields per range, a bar
-per day, a menu per day to copy it to the weekdays or the week, or to clear it), the holidays of its
-own, the public holiday sets by country, the holidays of a year as they fall, and what follows the
-schedule, where Send a number by these hours puts a DID or an inbound rule on the schedule.
+per day, a menu per day to copy it to the weekdays or the week, or to clear it), the holidays and open
+days of its own in one list, the public holiday sets by country, the holidays of a year as they fall, and what follows the
+schedule, where Send a number by these hours puts a DID or an inbound rule on the schedule. A new open
+day starts with the next Saturday and the hours of the first weekday that has some.
 
 ## Tests
 
 ```sh
 cd neopbx-server
-go test ./schedules/ ./engine/ -run 'Hours|Holiday|Override|Feature|Store'
+go test ./schedules/ ./engine/ -run 'Hours|Holiday|OpenDay|NextChange|Override|Feature|Store'
 go test ./console/ -run OfficeHoursRoutes
 go test -tags calls -run TestClosedOfficeHoursSendAnOutsideCallerPastTheMenu ./calls/
 cd ../web-ui && npx vitest run tests/unit/officehours && npx playwright test officehours --project chromium

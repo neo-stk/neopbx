@@ -29,7 +29,9 @@ func init() {
 			Body: map[string]any{"name": "Contract hours", "time_zone": "Europe/Berlin", "code": "9", "hours": weekdays,
 				"breaks":       []any{map[string]any{"day": "monday", "start": "12:00", "end": "12:30"}},
 				"holidays":     []any{map[string]any{"name": "Company outing", "date": "2027-06-09", "end_date": "", "yearly": false}},
-				"holiday_sets": []string{"de", "de-be"}},
+				"holiday_sets": []string{"de", "de-be"},
+				"open_days": []any{map[string]any{"name": "Advent Saturday", "date": "2027-12-18", "end_date": "", "yearly": true,
+					"hours": []any{map[string]any{"start": "09:00", "end": "14:00"}}}}},
 			Capture: map[string]string{"schedule": "data.id"}, Volatile: state,
 		},
 		contract.Case{
@@ -39,6 +41,14 @@ func init() {
 		contract.Case{
 			Name: "create-unknown-set", Method: "POST", Path: "/api/schedules", Roles: contract.Roles("owner"),
 			Body: map[string]any{"name": "Bad", "holiday_sets": []string{"de-xx"}},
+		},
+		contract.Case{
+			Name: "create-open-days-meet", Method: "POST", Path: "/api/schedules", Roles: contract.Roles("owner"),
+			Body: map[string]any{"name": "Bad", "open_days": []any{
+				map[string]any{"name": "Advent Saturday", "date": "2027-12-18", "end_date": "", "yearly": false,
+					"hours": []any{map[string]any{"start": "09:00", "end": "14:00"}}},
+				map[string]any{"name": "Inventory", "date": "2027-12-17", "end_date": "2027-12-19", "yearly": false,
+					"hours": []any{map[string]any{"start": "10:00", "end": "12:00"}}}}},
 		},
 		contract.Case{Name: "read", Path: "/api/schedules/{schedule}", Volatile: state},
 		contract.Case{Name: "holidays", Path: "/api/schedules/{schedule}/holidays", Query: url.Values{"year": {"2027"}}},
