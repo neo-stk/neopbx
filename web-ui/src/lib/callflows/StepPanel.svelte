@@ -287,7 +287,7 @@
 		margin-block-end: 0;
 	}
 	/* The folded groups are no grid: their fields keep the same distance */
-	.body :global(details) [data-field] + [data-field] {
+	.body :global(details [data-field] + [data-field]) {
 		margin-block-start: var(--space-4);
 	}
 	.loose,
