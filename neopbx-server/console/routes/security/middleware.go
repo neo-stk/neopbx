@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
@@ -53,6 +54,9 @@ func SignedIn(s *security.Service) kit.Middleware {
 			if s != nil && !renews(r) {
 				ip := kit.ClientIP(r)
 				v := s.CheckConsole(ip)
+				if v.Blocked() && v.Reach == security.ReachAll && signedIn(r) {
+					s.Tried(strconv.FormatInt(authn.From(r).Account.ID, 10), ip)
+				}
 				if v.Blocked() && (!signedIn(r) || provesPassword(r) || v.Reach == security.ReachAll && !(s.EmergencyOnly(ip) && callsEmergency(r))) {
 					Refuse(w, r)
 					return

@@ -85,7 +85,13 @@ type Service struct {
 	phones      map[netip.Addr]time.Time
 	phonesSaved time.Time
 	remembered  bool
-	notices     []Notice
+	// deviceAt is where each phone registered from last, by device, and tried
+	// the blocked address somebody signed in tried from, by account (hits.go)
+	deviceAt, tried map[string]lastSeen
+	devicesSaved    time.Time
+	// devicesChanged: a phone may have been removed since the last look
+	devicesChanged atomic.Bool
+	notices        []Notice
 	// noticeSeq is the number of the last notice made.
 	noticeSeq uint64
 	// limited are the sources of too many SIP requests (limits.go);
@@ -117,7 +123,8 @@ type Service struct {
 func New(o Options) *Service {
 	s := &Service{o: o, now: o.Now, log: o.Logger, counters: map[counterKey]*attempts{},
 		known: map[netip.Prefix]time.Time{}, spared: map[netip.Prefix]time.Time{},
-		phones: map[netip.Addr]time.Time{}, limited: map[limitedKey]*limitedSource{}}
+		phones: map[netip.Addr]time.Time{}, limited: map[limitedKey]*limitedSource{},
+		deviceAt: map[string]lastSeen{}, tried: map[string]lastSeen{}}
 	if s.now == nil {
 		s.now = time.Now
 	}

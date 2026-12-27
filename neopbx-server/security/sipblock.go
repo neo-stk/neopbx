@@ -245,9 +245,11 @@ func (b *SIPBlocker) protected(ctx context.Context, m *sipModel, rules []Rule) [
 	if b.Contacts != nil {
 		if contacts, err := b.Contacts(ctx); err == nil {
 			var phones []netip.Addr
+			proven := map[string][]netip.Addr{}
 			for endpoint, addrs := range contacts {
 				if m.fromConnection[endpoint] {
 					phones = append(phones, addrs...)
+					proven[endpoint] = addrs
 					continue
 				}
 				for _, a := range addrs {
@@ -255,6 +257,7 @@ func (b *SIPBlocker) protected(ctx context.Context, m *sipModel, rules []Rule) [
 				}
 			}
 			b.S.sawPhones(phones, now)
+			b.S.sawDevices(proven, now)
 		}
 	}
 	for _, a := range m.own {
@@ -475,6 +478,7 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 			b.S.fire()
 		}
 		b.S.savePhones(ctx)
+		b.S.saveDevices(ctx)
 		if !b.wait(ctx, t.C, fast.C, &retry, &gone) {
 			return
 		}

@@ -190,6 +190,22 @@ connection, and ten wrong passwords per phone. UDP counts apart from TCP and TLS
 those who see the whole server, and the security event `emergency_call` holds the address, the extension and
 the number.
 
+### A block that keeps somebody out
+
+Admin Home names a block under **Needs attention** when it keeps a phone, a person or a remote site out
+(`address_blocked`, `security.Hits`), with whom and one click that lifts it. Scanners and feeds bring thousands of
+addresses nobody misses, so a block counts only when
+
+- a phone was registered from its address last, and Asterisk doesn't spare that address any more (a day after the phone
+  was there). The server keeps where each phone registered from last for 90 days, or until the phone is removed
+  (`security.device_addresses` of `server_config`);
+- somebody who is signed in sent a request from it within the last seven days, since the server started;
+- the gateway of a remote site connected from it last.
+
+Asterisk refuses a phone's own tries before it reads who calls, so a phone that never registered from the address isn't
+named. At most three blocks show, those with the most first, and only to those who may change the list. Lifting one is what
+the list does, with the same right, step-up and audit entry: an entry is removed, and an address of a feed is allowed.
+
 ### Where the server may change the firewall
 
 The server never holds the right to change the firewall. A helper of its own does, and only where

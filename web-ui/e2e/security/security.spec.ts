@@ -1,7 +1,8 @@
 /**
  * Security against a seeded server (.github/test-stack/up.sh), as its
  * owner: the seeded blocked and allowed addresses, a network blocked with
- * an end and removed again after a step-up, an address checked, the
+ * an end and removed again after a step-up, a block that keeps a remote
+ * site out lifted on Admin Home, an address checked, the
  * thresholds saved and put back, a feed added and removed, the events of
  * the automatic blocks, the password rules, and a department's own call
  * limits; the page closed to a manager. The browser comes from the
@@ -14,6 +15,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import {
 	answerStepUps,
+	askForPassword,
 	confirm,
 	dialog,
 	nextRequest,
@@ -114,6 +116,23 @@ test('removes several addresses at once', async ({ page }) => {
 	await page.getByRole('combobox', { name: 'Source' }).selectOption('sip_password');
 	await expect(page.getByRole('button', { name: /^Remove all \d+…$/ })).toBeVisible();
 	await expect(list(page)).not.toContainText('203.0.113.0/24');
+});
+
+test('Admin Home names a block that keeps a site out and lifts it after a step-up', async ({ page }) => {
+	await openTab(page);
+	await page.getByRole('button', { name: 'Add address' }).click();
+	const sheet = dialog(page, 'Add an address');
+	await sheet.getByLabel(/Address, network or range/).fill('198.51.100.24');
+	await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+	await stepUpIfAsked(page, rowOf(page, '198.51.100.24', 'Blocked and allowed addresses'));
+
+	await open(page, '/admin', 'Home');
+	const row = rowOf(page, "Potsdam warehouse can't connect: 198.51.100.24 is blocked");
+	await expect(row).toBeVisible();
+	await askForPassword(page, '**/api/security/addresses/*', 1);
+	await row.getByRole('button', { name: 'Unblock' }).click();
+	await expect(page.getByText('The entry is removed.').first()).toBeVisible();
+	await expect(row).toBeHidden();
 });
 
 test('refuses a block of its own address', async ({ page }) => {
