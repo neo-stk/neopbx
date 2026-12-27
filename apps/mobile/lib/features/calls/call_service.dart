@@ -2436,7 +2436,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       if (!moved) return;
       for (final slot in _slots.values) {
         final state = slot.engine.state;
-        if (state.registration == ce.RegistrationState.failed && state.error == ce.CallEngineErrorCode.replaced) {
+        // A slot kept for an emergency call after its sign-out goes with that call
+        if (!slot.parted &&
+            state.registration == ce.RegistrationState.failed &&
+            state.error == ce.CallEngineErrorCode.replaced) {
           unawaited(slot.engine.start());
         }
       }
