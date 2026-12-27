@@ -777,7 +777,8 @@ When the server starts, it looks at the faxes a previous run left `sending` or `
 - one Asterisk no longer runs had its call end while the server was down. A fax sent ends as it
   went when Asterisk kept its result: the fax helper writes it into Asterisk's database (family
   `neopbx-fax`, the fax's folder as the key, with the time), and the server reads it over the
-  control socket, then removes it; one no fax took is removed after a day. The database lives in
+  control socket, then removes it; one no fax took is removed after a day. While Asterisk does not
+  answer there, the fax stays `sending`, up to an hour after its start. The database lives in
   `/var/lib/asterisk`, which the Docker and native installs keep across an update; the Helm chart
   does not, so there a recreated Asterisk loses it and the fax ends as below (#1554). Without a
   kept result, a fax sent whose call was

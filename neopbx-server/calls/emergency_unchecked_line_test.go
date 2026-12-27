@@ -4,6 +4,7 @@ package calls_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"regexp"
@@ -165,13 +166,17 @@ func waitContact(ctx context.Context, t *testing.T, pbx *calls.PBX, line, status
 	}
 }
 
-// checksLines has the engine check a refused last line again, as the server does.
+// checksLines has the engine check refused lines again as the server does, over
+// Asterisk's control socket.
 func checksLines(setup calls.Setup) calls.Setup {
 	setup.Engine = func(p *calls.PBX, cfg *engine.Config) {
-		cfg.LineAnswers = pbx.LineAnswers(cliControl{ast: p.Asterisk})
+		cfg.LineAnswers = pbx.LineAnswers(controlOf(p.Asterisk))
 	}
 	return setup
 }
+
+// controlOf is an Asterisk's control socket as the server has it.
+func controlOf(ast *sandbox.Asterisk) pbx.Control { return pbx.NewControl(ast.ControlSocket()) }
 
 // providerAway pauses the simulator until back is called. After a change of the
 // configuration Asterisk checks a line at a random moment within 10 seconds, for 3
@@ -479,6 +484,92 @@ func TestAnEmergencyCallKeepsTheLineThatRingsWhileAnotherIsChecked(t *testing.T)
 	}
 }
 
+// Six people call at once, and each call has six lines, of which only the last is
+// back. The server asks Asterisk for much else meanwhile, over the same socket, and
+// reloads its configuration: every call gets through.
+func TestSixEmergencyCallsGetTheOneLineOfSixThatIsBack(t *testing.T) {
+	t.Parallel()
+	const callers = 6
+	more := []string{"x0", "x1", "x2", "x3"}
+	gone := append([]string{calls.TrunkRegistration}, more...)
+	setup := uncheckedLines(uncheckedWay{}, "", append(slices.Clone(gone), calls.TrunkAddress)...)
+	for i := range callers {
+		setup.Extensions[0].Devices = append(setup.Extensions[0].Devices, calls.Device{ID: fmt.Sprintf("m%d", i)})
+	}
+	routing, configure := setup.Routing, setup.Configure
+	setup.Routing = func(p *calls.PBX) *engine.Routing {
+		r := routing(p)
+		for _, id := range more {
+			line := r.Trunks[calls.TrunkAddress]
+			line.ID, line.Name, line.Numbers = id, id, nil
+			r.Trunks[id] = line
+		}
+		return r
+	}
+	setup.Configure = func(p *calls.PBX, cfg *astconf.Config) error {
+		for i, id := range more {
+			line := cfg.Trunks[0]
+			line.ID, line.Port = id, 5070+i
+			cfg.Trunks = append(cfg.Trunks, line)
+		}
+		return configure(p, cfg)
+	}
+	var control pbx.Control
+	setup.Engine = func(p *calls.PBX, cfg *engine.Config) {
+		control = controlOf(p.Asterisk)
+		cfg.LineAnswers = pbx.LineAnswers(control)
+	}
+	p := calls.Start(t, setup)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	atNobody(ctx, t, p, false, gone...)
+	back := providerAway(ctx, t, p)
+	checkEvery(ctx, t, p, 600, calls.TrunkAddress)
+	waitContact(ctx, t, p, calls.TrunkAddress, "Unavail")
+	back()
+
+	busy, stop := context.WithCancel(ctx)
+	var others, all sync.WaitGroup
+	for i := range 20 {
+		command := []string{"pjsip show contacts", "pjsip show registrations", "database show registrar/contact"}[i%3]
+		if i == 0 {
+			command = "module reload res_pjsip.so"
+		}
+		others.Go(func() {
+			for busy.Err() == nil {
+				if _, err := control.Command(busy, command); err != nil && busy.Err() == nil {
+					t.Errorf("%s: %v", command, err)
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+		})
+	}
+	for i := range callers {
+		all.Go(func() {
+			began := time.Now()
+			out, err := p.Phone(fmt.Sprintf("m%d", i)).Dial(ctx, "112")
+			if err == nil {
+				err = out.WaitAnswered(ctx)
+			}
+			t.Logf("caller %d after %.1f s: %v", i, time.Since(began).Seconds(), err)
+			if err != nil {
+				t.Errorf("caller %d did not get through: %v", i, err)
+				return
+			}
+			if err := errors.Join(out.HearsOnly(ctx, carriersim.EmergencyTone), out.Hangup(ctx)); err != nil {
+				t.Errorf("caller %d: %v", i, err)
+			}
+		})
+	}
+	all.Wait()
+	stop()
+	others.Wait()
+	if recs := waitRecords(t, p, answeredEmergencies(callers)); len(recs) != callers {
+		t.Errorf("the provider got %d calls, want %d: %+v", len(recs), callers, recs)
+	}
+	p.AssertIdle(ctx)
+}
+
 // A line that takes the caller's location gets it after the check too.
 func TestAnUncheckedLineGetsTheCallersLocation(t *testing.T) {
 	t.Parallel()
@@ -488,7 +579,7 @@ func TestAnUncheckedLineGetsTheCallersLocation(t *testing.T) {
 			delete(r.R.Trunks, calls.TrunkRegistration)
 		}
 		cfg.LineAnswers = func(ctx context.Context, endpoint string) (bool, error) {
-			return pbx.LineAnswers(cliControl{ast: p.Asterisk})(ctx, endpoint)
+			return pbx.LineAnswers(controlOf(p.Asterisk))(ctx, endpoint)
 		}
 	})
 	back := providerAway(ctx, t, p)
@@ -502,38 +593,19 @@ func TestAnUncheckedLineGetsTheCallersLocation(t *testing.T) {
 	must(t, out.Hangup(ctx))
 }
 
-// standsControl has Asterisk stand still for 6 seconds as its line is checked.
-// Its console says nothing until then, as over the control socket.
-type standsControl struct {
-	cliControl
-	t      *testing.T
-	stands sync.Once
-	goesOn chan struct{}
-	at     time.Time // when it went on
-}
-
-func (c *standsControl) stand(ast *sandbox.Asterisk) {
-	docker := sandbox.Get(c.t).Docker
-	c.ast = ast
+// standStill has Asterisk stand still for 6 seconds and returns when it goes on.
+func standStill(t *testing.T, ast *sandbox.Asterisk) <-chan time.Time {
+	docker, goesOn := sandbox.Get(t).Docker, make(chan time.Time, 1)
 	if err := docker.PauseContainer(context.Background(), ast.ID); err != nil {
-		c.t.Error(err)
+		t.Error(err)
 	}
 	time.AfterFunc(6*time.Second, func() {
 		if err := docker.UnpauseContainer(context.Background(), ast.ID); err != nil {
-			c.t.Error(err)
+			t.Error(err)
 		}
-		c.at = time.Now()
-		close(c.goesOn)
+		goesOn <- time.Now()
 	})
-}
-
-func (c *standsControl) Command(ctx context.Context, cmd string) (string, error) {
-	select {
-	case <-c.goesOn:
-		return c.cliControl.Command(ctx, cmd)
-	case <-ctx.Done():
-		return "", ctx.Err()
-	}
+	return goesOn
 }
 
 // The provider is back, and Asterisk stands still for longer than the check of its
@@ -542,11 +614,13 @@ func (c *standsControl) Command(ctx context.Context, cmd string) (string, error)
 func TestAnEmergencyCallOutlastsAnAsteriskThatStandsStillDuringTheCheck(t *testing.T) {
 	t.Parallel()
 	setup := uncheckedLines(uncheckedWay{}, "", calls.TrunkAddress)
-	control := &standsControl{t: t, goesOn: make(chan struct{})}
+	var once sync.Once
+	var goesOn <-chan time.Time
 	setup.Engine = func(p *calls.PBX, cfg *engine.Config) {
+		answers := pbx.LineAnswers(controlOf(p.Asterisk))
 		cfg.LineAnswers = func(ctx context.Context, endpoint string) (bool, error) {
-			control.stands.Do(func() { control.stand(p.Asterisk) })
-			return pbx.LineAnswers(control)(ctx, endpoint)
+			once.Do(func() { goesOn = standStill(t, p.Asterisk) })
+			return answers(ctx, endpoint)
 		}
 	}
 	p := calls.Start(t, setup)
@@ -561,8 +635,8 @@ func TestAnEmergencyCallOutlastsAnAsteriskThatStandsStillDuringTheCheck(t *testi
 	out, err := p.Phone("a1").Dial(ctx, "112")
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
-	<-control.goesOn
-	took, after := time.Since(began), time.Since(control.at)
+	took := time.Since(began)
+	after := time.Since(<-goesOn)
 	t.Logf("answered after %.1f s, %.1f s after Asterisk went on", took.Seconds(), after.Seconds())
 	if took < 6*time.Second || after > 6*time.Second {
 		t.Errorf("answered after %s, %s after Asterisk went on, want it soon after that", took, after)
@@ -633,7 +707,7 @@ func TestALineThatAnsweredItsCheckStaysAvailable(t *testing.T) {
 	time.AfterFunc(500*time.Millisecond, func() { provider.back.Store(true) })
 	began := time.Now()
 	check, over := context.WithTimeout(ctx, 12*time.Second)
-	up, err := pbx.LineAnswers(cliControl{ast: p.Asterisk})(check, engine.TrunkEndpointPrefix+calls.TrunkAddress)
+	up, err := pbx.LineAnswers(controlOf(p.Asterisk))(check, engine.TrunkEndpointPrefix+calls.TrunkAddress)
 	over()
 	t.Logf("answered %v after %.1f s", up, time.Since(began).Seconds())
 	if err != nil || !up {

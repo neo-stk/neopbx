@@ -555,9 +555,9 @@ try but those, it has all of them checked again at the same time, beside the loo
   through; nothing is dialled beside it.
 - When Asterisk refuses the hop again although its provider answered, it is checked once more, in the time
   left, or in 4 new seconds when that time ran out while a line rang. Then it has failed.
-- An error from `Config.LineAnswers` says that Asterisk stood still, and the provider had less than 2 seconds
-  to answer: nobody knows about the line, so it is checked anew, with 4 new seconds and 7 times more at most
-  (`lineStands`).
+- An error from `Config.LineAnswers` says that Asterisk stood still or turned the commands away, and the
+  provider had less than 2 seconds to answer: nobody knows about the line, so it is checked anew, with 4 new
+  seconds and 7 times more at most (`lineStands`).
 - When another server took the application over, an answer dials nothing until this one has it back. A
   server that stops during a check leaves the hop to the next one.
 - A line that rings at the end of its ring time stays up while the others are checked. When none of their
@@ -568,6 +568,8 @@ A call that waits for the checks has no line leg, and keeps its snapshot all the
 
 Asterisk takes a check that ran out for the line's state, also when a newer one was answered. So
 `pbx.LineAnswers` has a line that answered checked once more after 3.5 seconds, when the ones before are over.
+Calls that wait for the same line share its looks and its checks, one check a second. Their commands stand
+behind no other on the control socket ([pbx-link.md](pbx-link.md#the-control-socket)).
 
 #### An emergency call that rings at the start
 

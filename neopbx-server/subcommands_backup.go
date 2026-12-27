@@ -609,7 +609,7 @@ func lookForOlderDatabase(ctx context.Context, cfg *config.Config, db *store.DB,
 // reloadAfterRestore writes Asterisk's configuration from the restored
 // store and has Asterisk read all of it again, its custom/ folder too,
 // which an apply alone does not look at.
-func reloadAfterRestore(ctx context.Context, cfg *config.Config, link *pbx.Service) {
+func reloadAfterRestore(ctx context.Context, link *pbx.Service) {
 	if link == nil {
 		return
 	}
@@ -617,7 +617,7 @@ func reloadAfterRestore(ctx context.Context, cfg *config.Config, link *pbx.Servi
 		if _, err := link.Apply(ctx); err != nil {
 			log.Printf("WARN: apply Asterisk's configuration after the restore: %v", err)
 		}
-		if _, err := (pbx.Control{Path: cfg.AsteriskControl}).Command(ctx, "core reload"); err != nil && !errors.Is(err, pbx.ErrNotRunning) {
+		if err := link.ReadAgain(ctx); err != nil && !errors.Is(err, pbx.ErrNotRunning) {
 			log.Printf("WARN: reload Asterisk after the restore: %v", err)
 		}
 	}()

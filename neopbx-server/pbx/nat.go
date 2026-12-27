@@ -18,6 +18,8 @@ type natCheck struct {
 	cfg   astconf.Config
 	at    time.Time
 	found []astconf.NATProblem
+	// phones are the addresses the last list of the contacts had.
+	phones []netip.Addr
 }
 
 // natCheckEvery is how long a finding holds, natCheckBudget how long a check
@@ -54,13 +56,12 @@ func (s *Service) NATProblems(ctx context.Context) []astconf.NATProblem {
 	}
 	ctx, cancel := context.WithTimeout(ctx, natCheckBudget)
 	defer cancel()
-	var phones []netip.Addr
 	if s.o.Control != nil {
 		if text, err := s.o.Control.Command(ctx, listContacts); err == nil {
-			phones = ParsePhoneAddresses(text)
+			c.phones = ParsePhoneAddresses(text)
 		}
 	}
-	c.found, c.at = s.natView().Problems(ctx, c.cfg, phones), s.clock.Now()
+	c.found, c.at = s.natView().Problems(ctx, c.cfg, c.phones), s.clock.Now()
 	return s.withLinesWithoutAddress(c.found)
 }
 

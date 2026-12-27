@@ -21,18 +21,21 @@ type lineControl struct {
 	// slow is how long the n-th command takes
 	slow map[int]time.Duration
 	n    int
-	// broken is the answer to the first broke commands, or to all of them for 0
-	broken error
-	broke  int
+	// broken is the answer to the first broke commands, or to all of them for 0,
+	// after the first works, each after as long as brokenFor
+	broken       error
+	works, broke int
+	brokenFor    time.Duration
 }
 
 func (c *lineControl) Command(ctx context.Context, command string) (string, error) {
 	c.mu.Lock()
 	c.n++
 	slow := c.slow[c.n]
-	broken := c.broken != nil && (c.broke == 0 || c.n <= c.broke)
+	broken := c.broken != nil && c.n > c.works && (c.broke == 0 || c.n <= c.broke)
 	c.mu.Unlock()
 	if broken {
+		time.Sleep(c.brokenFor)
 		return "", c.broken
 	}
 	if c.silent || slow > 0 {
@@ -78,6 +81,7 @@ func (*lineControl) Send(context.Context, string) error { return errors.New("not
 
 func TestLineAnswers(t *testing.T) {
 	never := func(int) (string, error) { return "", nil }
+	full := errors.New("no more connections allowed")
 	for _, tc := range []struct {
 		name, state string
 		checked     func(n int) (string, error)
@@ -88,7 +92,9 @@ func TestLineAnswers(t *testing.T) {
 		checks      int
 		stood       bool // nobody knows
 		broken      error
+		works       int
 		broke       int
+		brokenFor   time.Duration
 	}{
 		{name: "it answers", state: "Unavail", checked: func(int) (string, error) { return "Avail", nil }, answers: true, checks: 1},
 		{name: "it answers the second check", state: "Unavail", checked: func(n int) (string, error) {
@@ -105,7 +111,14 @@ func TestLineAnswers(t *testing.T) {
 			return "Avail", nil
 		}, answers: true, checks: 2},
 		{name: "Asterisk does not run", state: "Unavail", broken: ErrNotRunning, limit: 300 * time.Millisecond},
-		{name: "Asterisk refuses the first looks", state: "Avail", broken: errors.New("no more connections allowed"), broke: 3, answers: true},
+		{name: "Asterisk refuses the first looks", state: "Avail", broken: full, broke: 3, answers: true},
+		{name: "Asterisk refuses all looks", state: "Unavail", broken: full, stood: true},
+		{name: "Asterisk takes no check", state: "Unavail", checked: func(int) (string, error) { return "", full }, limit: 3950 * time.Millisecond, checks: 10, stood: true},
+		{name: "Asterisk refuses the looks after the check", state: "Unavail", checked: never, broken: full, works: 2, checks: 1, stood: true},
+		{name: "Asterisk fails slowly after the check", state: "Unavail", checked: never, broken: full, works: 2,
+			brokenFor: 700 * time.Millisecond, checks: 1, stood: true},
+		{name: "Asterisk refuses the first looks, and the provider had its time", state: "Unavail", checked: never, broken: full, broke: 10,
+			limit: 3950 * time.Millisecond, checks: 3},
 		{name: "Asterisk is silent", state: "Unavail", silent: true, limit: 300 * time.Millisecond, stood: true},
 		{name: "Asterisk goes on just before the time is over", state: "Unavail", checked: never,
 			slow: map[int]time.Duration{1: 3100 * time.Millisecond}, checks: 1, stood: true},
@@ -129,7 +142,7 @@ func TestLineAnswers(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx, cancel := context.WithTimeout(t.Context(), tc.limit)
 				defer cancel()
-				c := &lineControl{state: tc.state, checked: tc.checked, silent: tc.silent, slow: tc.slow, broken: tc.broken, broke: tc.broke}
+				c := &lineControl{state: tc.state, checked: tc.checked, silent: tc.silent, slow: tc.slow, broken: tc.broken, works: tc.works, broke: tc.broke, brokenFor: tc.brokenFor}
 				began := time.Now()
 				got, err := LineAnswers(c)(ctx, "trk-1")
 				if _, checks := c.after(); got != tc.answers || (err != nil) != tc.stood || checks != tc.checks {
@@ -167,5 +180,44 @@ func TestALineThatAnsweredIsCheckedOnceMore(t *testing.T) {
 		if state, checks := c.after(); !got || state != "Avail" || checks != 3 {
 			t.Errorf("answers %v, the line is %s after %d checks", got, state, checks)
 		}
+	})
+}
+
+// Calls that wait for the same line at once have it checked once a second together.
+// One that gives up ends nothing for the others.
+func TestCallsShareTheChecksOfALine(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := &lineControl{state: "Unavail", slow: map[int]time.Duration{1: 200 * time.Millisecond}}
+		began := time.Now()
+		c.checked = func(int) (string, error) {
+			if time.Since(began) > 3*time.Second {
+				return "Avail", nil // whoever asks
+			}
+			return "", nil
+		}
+		answers := LineAnswers(c)
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+			defer cancel()
+			if up, _ := answers(ctx, "trk-1"); up {
+				t.Error("the line answers a call that gave up before")
+			}
+		})
+		for i := range 6 {
+			wg.Go(func() {
+				time.Sleep(time.Duration(i) * 130 * time.Millisecond)
+				ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+				defer cancel()
+				if up, err := answers(ctx, "trk-1"); !up || err != nil {
+					t.Errorf("call %d: %v, %v", i, up, err)
+				}
+			})
+		}
+		wg.Wait()
+		if _, checks := c.after(); checks != 4 {
+			t.Errorf("%d checks, want one a second", checks)
+		}
+		time.Sleep(2 * lineSettles) // the checks after it
 	})
 }
