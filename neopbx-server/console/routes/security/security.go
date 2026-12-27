@@ -162,7 +162,7 @@ func (h *handlers) status(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "status", err)
 		return
 	}
-	st.ACLDeny, st.ACLPermit, st.ACLLeftOut = security.ACLStatus()
+	st.ACLDeny, st.ACLPermit, st.ACLLeftOut = h.s.ACLStatus()
 	st.SIPEvents = "off"
 	if configured, connected := h.s.SIPWatching(); configured {
 		st.SIPEvents = map[bool]string{true: "connected", false: "disconnected"}[connected]

@@ -57,7 +57,7 @@ export const SecurityStatus = v.object({
 	acl_left_out: v.number(),
 	sip_events: v.picklist(['connected', 'disconnected', 'off']),
 	sip_block: v.object({
-		mode: v.picklist(['firewall', 'acl']),
+		mode: v.picklist(['firewall', 'acl', 'module']),
 		reason: v.picklist(['', 'off', 'no_helper', 'helper_gone', 'no_nft', 'no_permission', 'failed']),
 		entries: v.number(),
 		protected: v.number(),
@@ -102,6 +102,7 @@ export const EVENT_KINDS = [
 	'spared',
 	'unproven',
 	'limited',
+	'emergency_call',
 	'expired',
 	'feed_fetched',
 	'feed_failed'

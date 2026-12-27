@@ -265,6 +265,11 @@ export async function emergencyCallBack(): Promise<number> {
 	return (await step('/emergency-service/call-back')).hz as number;
 }
 
+/** Blocks the browser's address as an admin does, or takes the block away. */
+export async function blockBrowser(on: boolean): Promise<void> {
+	await step(`/browser-address/${on ? 'block' : 'unblock'}`);
+}
+
 /** What Asterisk says about a device's endpoint: "online" with a registration. */
 export async function deviceState(device: string): Promise<string> {
 	return (await step(`/devices/${device}/state`, {}, 'GET')).state as string;

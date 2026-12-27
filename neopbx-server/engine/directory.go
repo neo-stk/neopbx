@@ -97,6 +97,9 @@ type Device struct {
 	// department allows video calls between colleagues (#396): a talking
 	// call between two such devices may carry video (CallSnapshot.Video).
 	Video bool
+	// Web says the device is a web caller or an app: its calls reach Asterisk
+	// from the server, over the socket of its client.
+	Web bool
 	// NamesLine says the device is a web caller or desktop app: it shows on
 	// its own what a call came in for (OwnCall.CalledFor), so its caller's
 	// name says nothing of it.

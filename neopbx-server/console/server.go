@@ -667,6 +667,10 @@ func New(o Options) (*Server, error) {
 			o.Calling.OnChange(s.webCaller.CheckNow)
 			o.Calling.OnDevicesRemoved(s.webCaller.Drop)
 		}
+		if o.Security != nil {
+			s.webCaller.SetEmergencyOnly(o.Security.EmergencyOnly)
+			o.Security.SetWebPhones(s.webCaller.Address)
+		}
 		if auth != nil {
 			var chatSvc *chat.Service
 			if chatGroup != nil {
@@ -727,7 +731,8 @@ func (s *Server) Sockets() *ws.Registry { return s.sockets }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.sockets.Serves(r) {
 		r = kit.Begin(r, s.trust, s.deps.I18n)
-		if s.security != nil && socketBlocked(s.security.CheckConsole(kit.ClientIP(r)), r.URL.Path) {
+		if ip := kit.ClientIP(r); s.security != nil && socketBlocked(s.security.CheckConsole(ip), r.URL.Path) &&
+			!(r.URL.Path == sipws.Path && s.security.EmergencyOnly(ip)) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte("Forbidden\n"))
@@ -745,7 +750,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // socketBlocked reports whether a socket is refused for its address. After
 // failed sign-ins the web caller's and the console's event sockets go on:
-// both take nobody but who is signed in.
+// both take nobody but who is signed in. At any other blocked address the web
+// caller's opens for an emergency call (security.Service.EmergencyOnly).
 func socketBlocked(v security.Verdict, path string) bool {
 	return v.Blocked() && !(v.Reach == security.ReachSignIn && (path == sipws.Path || path == livepush.Path))
 }

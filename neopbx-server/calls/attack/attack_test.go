@@ -29,6 +29,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/docker"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
@@ -51,7 +52,9 @@ func TestMain(m *testing.M) {
 // scan registers count times as user (with a number added for the mode
 // "users") and prints "STATUS <user> <code>" for each answer: 200 for a
 // registration that worked, the SIP code of a refusal, 0 for none. The mode
-// "emergency" calls 112 over UDP without a password instead.
+// "emergency" calls 112 over UDP without a password instead, and
+// "call:<number>" calls the number and prints 200 once it heard the simulated
+// emergency service.
 func scan(args []string) int {
 	if len(args) != 6 {
 		fmt.Println("usage: <mode> <registrar> <user> <password> <count> <transport>")
@@ -69,6 +72,13 @@ func scan(args []string) int {
 		defer r.conn.Close()
 		for range count {
 			fmt.Printf("STATUS %s %d\n", user, r.status("INVITE", "112"))
+		}
+		return 0
+	}
+	if number, ok := strings.CutPrefix(mode, "call:"); ok {
+		for range count {
+			fmt.Printf("STATUS %s %d\n", user, callOnce(phonefarm.Config{User: user, Password: password, Registrar: registrar, IP: ip,
+				Transport: phonefarm.Transport(args[5])}, number))
 		}
 		return 0
 	}
@@ -98,6 +108,34 @@ func scan(args []string) int {
 		ph.Close()
 	}
 	return 0
+}
+
+// callOnce calls number and returns 200 once the call has the audio of the
+// simulated emergency service, else the SIP code of its end, 0 for none.
+func callOnce(cfg phonefarm.Config, number string) int {
+	ph, err := phonefarm.NewPhone(cfg)
+	if err != nil {
+		fmt.Println("ERROR", err)
+		return 0
+	}
+	defer ph.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	call, err := ph.Dial(ctx, number)
+	if err != nil {
+		fmt.Println("ERROR", err)
+		return 0
+	}
+	if call.WaitAnswered(ctx) != nil {
+		code, _ := call.WaitFailed(ctx)
+		return code
+	}
+	if err := call.HearsOnly(ctx, carriersim.EmergencyTone); err != nil {
+		fmt.Println("ERROR", err)
+		return 0
+	}
+	_ = call.Hangup(ctx)
+	return 200
 }
 
 func ownIP() string {

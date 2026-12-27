@@ -44,6 +44,10 @@ const (
 	// keptOwnerFor is how long the owner of a kept device is remembered for
 	// its reconnect.
 	keptOwnerFor = 2 * time.Hour
+	// calledFromFor is how long it is remembered where a client called from:
+	// well over the time a call takes to the engine, also while the SIP keeper
+	// waits for the client.
+	calledFromFor = 10 * time.Minute
 )
 
 // keptDevice is a device whose socket was kept, for the reconnect of the same
@@ -267,27 +271,47 @@ func (s *keptState) refusesWhileKept(msg []byte) bool {
 	if kept == keptNot {
 		return false
 	}
+	method, inDialog, callID := sipRequest(msg)
+	if method != "INVITE" {
+		return startsAnother(method, inDialog)
+	}
+	if inDialog {
+		return !s.mayRenew(callID)
+	}
+	if kept != keptRemoved {
+		return true
+	}
+	s.dialogs.Lock()
+	if !slices.Contains(s.placed, callID) {
+		s.placed = append(s.placed, callID)
+	}
+	s.dialogs.Unlock()
+	return false
+}
+
+// refusesWhileBlocked is refusesWhileKept for the socket of a client at a
+// blocked address: its calls go on to the engine, which decides about them. One
+// that replaces another call would not get there.
+func refusesWhileBlocked(msg []byte) bool {
+	method, inDialog, _ := sipRequest(msg)
+	return startsAnother(method, inDialog) || method == "INVITE" && replaces(msg)
+}
+
+// replaces reports whether a request has the header Replaces, which has no
+// short form.
+func replaces(msg []byte) bool {
 	head, _, _ := strings.Cut(string(msg), "\r\n\r\n")
-	lines := strings.Split(head, "\r\n")
-	method, _, _ := strings.Cut(lines[0], " ")
-	inDialog := hasTag(headerOf(lines[1:], "to", "t"))
+	return slices.ContainsFunc(strings.Split(head, "\r\n"), func(line string) bool {
+		name, _, _ := strings.Cut(line, ":")
+		return strings.EqualFold(strings.TrimSpace(name), "replaces")
+	})
+}
+
+// startsAnother reports whether a request other than a call starts something
+// new, goes on with a subscription, or hands a call on.
+func startsAnother(method string, inDialog bool) bool {
 	switch method {
-	case "INVITE":
-		callID := strings.TrimSpace(headerOf(lines[1:], "call-id", "i"))
-		if inDialog {
-			return !s.mayRenew(callID)
-		}
-		if kept != keptRemoved {
-			return true
-		}
-		s.dialogs.Lock()
-		if !slices.Contains(s.placed, callID) {
-			s.placed = append(s.placed, callID)
-		}
-		s.dialogs.Unlock()
-		return false
 	case "SUBSCRIBE", "REFER":
-		// Nor does it go on with a subscription it had, or hand a call on
 		return true
 	case "MESSAGE", "OPTIONS", "NOTIFY", "INFO", "UPDATE":
 		return !inDialog
@@ -295,6 +319,15 @@ func (s *keptState) refusesWhileKept(msg []byte) bool {
 		// Answers, keep-alives, ACK, BYE, CANCEL, PRACK and REGISTER
 		return false
 	}
+}
+
+// sipRequest is the method of a request, whether it belongs to a dialog, and
+// its Call-ID.
+func sipRequest(msg []byte) (method string, inDialog bool, callID string) {
+	head, _, _ := strings.Cut(string(msg), "\r\n\r\n")
+	lines := strings.Split(head, "\r\n")
+	method, _, _ = strings.Cut(lines[0], " ")
+	return method, hasTag(headerOf(lines[1:], "to", "t")), strings.TrimSpace(headerOf(lines[1:], "call-id", "i"))
 }
 
 // headerOf is the value of a header by its name or its short form, "" for
@@ -316,12 +349,84 @@ func hiddenWhileKept(kept int32, msg []byte) bool {
 	return kept != keptNot && strings.HasPrefix(string(msg[:min(len(msg), 7)]), "NOTIFY ")
 }
 
-// forbidden is the answer 403 to a request of the client that is not passed
-// on.
-func forbidden(msg []byte) []byte {
+// SetEmergencyOnly names the function that says of a client's address that it
+// is blocked and gets emergency calls alone (security.Service.EmergencyOnly).
+// A socket from there carries the device's registration and its calls, which
+// the call engine lets go to an emergency number only (Address). Nobody's call
+// rings there but the emergency service's that calls back.
+func (p *Proxy) SetEmergencyOnly(f func(address string) bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.emergencyOnly = f
+}
+
+// calledFrom is where and when a client sent an INVITE.
+type calledFrom struct {
+	address string
+	at      time.Time
+}
+
+// noteCall notes where a client sends an INVITE from, before Asterisk has it.
+func (p *Proxy) noteCall(deviceID, address string, msg []byte) {
+	if !strings.HasPrefix(string(msg[:min(len(msg), 7)]), "INVITE ") {
+		return
+	}
+	now := p.now()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for id, c := range p.calledFrom {
+		if now.Sub(c.at) > calledFromFor {
+			delete(p.calledFrom, id)
+		}
+	}
+	if p.calledFrom == nil {
+		p.calledFrom = map[string]calledFrom{}
+	}
+	p.calledFrom[deviceID] = calledFrom{address, now}
+}
+
+// Address is where the device's client sent its last call from, or without
+// one has its socket open from, "" for neither. The client may be gone, or back
+// from somewhere else, when the call engine asks.
+func (p *Proxy) Address(deviceID string) string {
+	if p == nil {
+		return ""
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if c, ok := p.calledFrom[deviceID]; ok {
+		return c.address
+	}
+	if l := p.open[deviceID]; l != nil {
+		return l.address
+	}
+	return ""
+}
+
+// forEmergencyOnly reports whether the socket is there for an emergency call
+// alone now: the block may have come or gone since it opened.
+func (p *Proxy) forEmergencyOnly(l *link) bool {
+	p.mu.Lock()
+	f := p.emergencyOnly
+	p.mu.Unlock()
+	return f != nil && l.address != "" && f(l.address)
+}
+
+// ringsInVain reports whether a message is a new call to a device at a blocked
+// address that is not the emergency service calling back.
+func (p *Proxy) ringsInVain(ctx context.Context, deviceID string, msg []byte) bool {
+	if method, inDialog, _ := sipRequest(msg); method != "INVITE" || inDialog {
+		return false
+	}
+	_, stays := p.staysForEmergency(ctx, deviceID)
+	return !stays
+}
+
+// refusal is the answer with status to a request that is not passed on.
+func refusal(msg []byte, status string) []byte {
 	head, _, _ := strings.Cut(string(msg), "\r\n\r\n")
 	var b strings.Builder
-	b.WriteString("SIP/2.0 403 Forbidden\r\n")
+	b.WriteString("SIP/2.0 " + status + "\r\n")
 	for _, line := range strings.Split(head, "\r\n")[1:] {
 		name, value, _ := strings.Cut(line, ":")
 		switch strings.ToLower(strings.TrimSpace(name)) {

@@ -84851,10 +84851,10 @@
           "at": { "type": "string", "format": "date-time", "description": "RFC 3339 in UTC with milliseconds." },
           "kind": {
             "type": "string",
-            "enum": ["number", "incoming_line", "caller_block", "inbound_rule", "hours", "destination", "dialled", "outbound_rule", "line", "call_limit", "forward", "cut"],
-            "description": "What was decided on: the called number of an incoming call, the line it came in on, a block of the caller, an inbound rule, office hours, where the call was sent, what a dialled number is, an outbound rule, an outside line, a limit of outside calls, a forward. cut says that more steps followed than a trace holds."
+            "enum": ["number", "incoming_line", "caller_block", "inbound_rule", "hours", "destination", "dialled", "outbound_rule", "line", "call_limit", "blocked_address", "forward", "cut"],
+            "description": "What was decided on: the called number of an incoming call, the line it came in on, a block of the caller, an inbound rule, office hours, where the call was sent, what a dialled number is, an outbound rule, an outside line, a limit of outside calls, that the call came from a blocked address, a forward. cut says that more steps followed than a trace holds."
           },
-          "target_kind": { "type": "string", "description": "What the step names: trunk, inbound_rule, outbound_rule, schedule, or the kind of a destination; empty for none." },
+          "target_kind": { "type": "string", "description": "What the step names: trunk, inbound_rule, outbound_rule, schedule, address (an IP address, in target_id and target_name), or the kind of a destination; empty for none." },
           "target_id": { "type": "string", "description": "Its id; empty when it is hidden or has none, such as an outside number." },
           "target_name": { "type": "string" },
           "hidden": { "type": "boolean", "description": "True for a target the caller may not see, or one that is gone." },
@@ -88881,17 +88881,17 @@
           "acl_deny": {
             "type": "integer",
             "minimum": 0,
-            "description": "Networks Asterisk's SIP ACL denies, as last written."
+            "description": "Networks Asterisk refuses, as last written: its SIP ACL, or NeoPBX's module in it (sip_block.mode)."
           },
           "acl_permit": {
             "type": "integer",
             "minimum": 0,
-            "description": "Networks the ACL permits: allow entries and the trunks' addresses."
+            "description": "Networks that list permits: allow entries, the trunks', the phones' and the server's own addresses."
           },
           "acl_left_out": {
             "type": "integer",
             "minimum": 0,
-            "description": "Feed networks left out because the ACL holds at most 20000."
+            "description": "Feed networks left out because the list was full: the ACL holds at most 20000, the module 100000."
           },
           "sip_events": {
             "type": "string",
@@ -88900,18 +88900,18 @@
           },
           "sip_block": {
             "type": "object",
-            "description": "How blocked addresses' SIP packets are kept out at this moment: dropped by the firewall helper's table (firewall), or rejected by Asterisk's ACL with their log lines counted (acl).",
+            "description": "How blocked addresses' SIP packets are kept out at this moment: dropped by the firewall helper's table (firewall), or rejected by Asterisk's ACL with their log lines counted (acl), or rejected by NeoPBX's module in Asterisk, which lets calls to emergency numbers through (module).",
             "required": ["mode", "reason", "entries", "protected", "applied_at", "left", "reload_held"],
             "additionalProperties": false,
             "properties": {
               "mode": {
                 "type": "string",
-                "enum": ["firewall", "acl"]
+                "enum": ["firewall", "acl", "module"]
               },
               "reason": {
                 "type": "string",
                 "enum": ["", "off", "no_helper", "helper_gone", "no_nft", "no_permission", "failed"],
-                "description": "Why Asterisk's ACL is in effect and not the firewall; empty in firewall mode. helper_gone: the helper answered since the server started and went; its table keeps dropping what was blocked until it is back."
+                "description": "Why Asterisk's ACL is in effect and not the firewall; empty in firewall and module mode. helper_gone: the helper answered since the server started and went; its table keeps dropping what was blocked until it is back."
               },
               "entries": {
                 "type": "integer",
@@ -89075,7 +89075,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["blocked", "spared", "unproven", "limited", "expired", "feed_fetched", "feed_failed"]
+            "enum": ["blocked", "spared", "unproven", "limited", "emergency_call", "expired", "feed_fetched", "feed_failed"]
           },
           "service": {
             "type": "string",

@@ -362,7 +362,13 @@ func renderExtensions(cfg Config) *confWriter {
 			if kind == "trunk" {
 				callerEntry(w)
 			}
-			w.dialplan(fmt.Sprintf(" same => n(%s),Stasis(%s,%s)", stasis, ARIApplication, kind))
+			args := kind
+			if kind == "device" && cfg.Blocked != nil {
+				// From a blocked address the engine takes emergency calls
+				// only (engine.Config.FromBlocked)
+				args += ",${CHANNEL(pjsip,remote_addr)}"
+			}
+			w.dialplan(fmt.Sprintf(" same => n(%s),Stasis(%s,%s)", stasis, ARIApplication, args))
 			if kind != "device" {
 				w.dialplan(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?failed)`)
 				w.dialplan(" same => n,Hangup()")

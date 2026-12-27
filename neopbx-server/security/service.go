@@ -102,6 +102,8 @@ type Service struct {
 	sipWatcher atomic.Pointer[func() bool]
 	sipBlocker atomic.Pointer[SIPBlocker]
 	gateways   atomic.Pointer[func(context.Context) ([]netip.Addr, error)]
+	webPhones  atomic.Pointer[webPhones]
+	moduleList atomic.Pointer[blockedList]
 
 	feedMu sync.Mutex
 	// listMu orders the readings of the list (Load) and the blocks added
@@ -178,6 +180,10 @@ func (s *Service) OnChange(fn func()) {
 	s.listeners = append(s.listeners, fn)
 	s.listenersMu.Unlock()
 }
+
+// BlocksMoved runs the listeners after the list moved between the firewall
+// and Asterisk's module, so the firewall follows at once.
+func (s *Service) BlocksMoved() { s.fire() }
 
 func (s *Service) fire() {
 	s.listenersMu.Lock()

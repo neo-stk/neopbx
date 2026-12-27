@@ -286,6 +286,7 @@ type adoptFlags struct {
 	Personal    bool   `json:"personal,omitempty"`
 	HandedOn    bool   `json:"handed_on,omitempty"`
 	HelpLine    bool   `json:"help_line,omitempty"`
+	FromBlocked bool   `json:"from_blocked,omitempty"`
 	NameShown   bool   `json:"name_shown,omitempty"`
 	CallerFor   string `json:"caller_for,omitempty"`
 	ShownNumber string `json:"shown_number,omitempty"`
@@ -440,7 +441,7 @@ func (c *Call) keepForAdoption() {
 	head.Legs, head.Segments = nil, nil
 	s := adoptSnapshot{
 		V: adoptVersion, Call: c.ID, State: state, Head: adoptRecord(head), Seg: c.segment, Seq: c.seq, Holds: c.holds,
-		Flags: adoptFlags{Personal: c.personal, HandedOn: c.handedOn, HelpLine: c.helpLine, NameShown: c.nameShown,
+		Flags: adoptFlags{Personal: c.personal, HandedOn: c.handedOn, HelpLine: c.helpLine, FromBlocked: c.fromBlocked, NameShown: c.nameShown,
 			CallerFor: c.callerFor, ShownNumber: c.shownNumber, Steered: c.steered,
 			CalledBackAt: c.calledBackAt, CalledFor: c.calledFor},
 		Limit: c.limitFor, LimitEnds: c.limitEnds, EmergFrom: c.emergencyFrom,
@@ -1659,7 +1660,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	}
 
 	c := &Call{ID: s.Call, e: e, adopted: true, state: CallTalking, timers: map[string]*timer{}, segment: s.Seg, seq: s.Seq + adoptSeqGap, holds: s.Holds,
-		personal: s.Flags.Personal, handedOn: s.Flags.HandedOn, helpLine: s.Flags.HelpLine, nameShown: s.Flags.NameShown,
+		personal: s.Flags.Personal, handedOn: s.Flags.HandedOn, helpLine: s.Flags.HelpLine, fromBlocked: s.Flags.FromBlocked, nameShown: s.Flags.NameShown,
 		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, steered: s.Flags.Steered, calledBackAt: s.Flags.CalledBackAt, calledFor: s.Flags.CalledFor, limitFor: s.Limit, emergencyFrom: s.EmergFrom, lineNames: s.LineNames}
 	if s.Bridge != "" && slices.Contains(app.Bridges, asterisk.BridgeID(s.Bridge)) {
 		c.bridge, c.bridgeAlive = asterisk.BridgeID(s.Bridge), true

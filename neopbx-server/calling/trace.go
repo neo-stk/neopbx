@@ -36,7 +36,7 @@ func writeTrace(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
 	}
 	for i, s := range engine.CleanTrace(r.Trace, r.HelpLine) {
 		id := s.Target.ID
-		if _, ok := parseID(id); !ok {
+		if _, ok := parseID(id); !ok && s.Target.Kind != engine.TargetAddress {
 			id = ""
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO call_trace (call_id, at, position, kind, target_kind, target_id, result, cause)
@@ -128,6 +128,9 @@ func CallTrace(ctx context.Context, q store.Querier, callID string, acc TraceAcc
 // that is gone has no name and stays hidden, since nobody can say whose it
 // was.
 func traceTarget(ctx context.Context, q store.Querier, kind engine.DestinationKind, id string, acc TraceAccess) (string, bool, error) {
+	if kind == engine.TargetAddress {
+		return id, acc.ServerWide, nil
+	}
 	n, ok := parseID(id)
 	if !ok {
 		return "", false, nil

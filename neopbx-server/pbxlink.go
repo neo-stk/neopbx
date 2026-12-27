@@ -335,6 +335,12 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 			if widgets != nil {
 				widgets.Tune(c)
 			}
+			if sec != nil {
+				c.FromBlocked = func(dev engine.Device, source string) (string, bool) { return sec.FromBlocked(dev.ID, dev.Web, source) }
+				c.BlockedCall = func(b engine.BlockedCall) {
+					sec.EmergencyCall(ctx, security.EmergencyCall{Address: b.Address, Extension: b.Extension, Number: b.Number})
+				}
+			}
 			c.CallerNames = lookups.EngineNames()
 			// The pages of a running fax, from the manager interface (or
 			// the simulation), and the result of a fax that ran on while
@@ -451,8 +457,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	cancel()
 	svc.Start(ctx)
 	if sec != nil {
-		blocker := startSIPBlocker(ctx, cfg, sec, svc.ContactAddresses, svc.LineAddresses, svc.ACLHeld, svc.ACLHeldReason, registry)
+		blocker := startSIPBlocker(ctx, cfg, sec, svc.ContactAddresses, svc.LineAddresses, svc.ACLHeld, svc.ACLHeldReason, svc.ModuleHoldsBlocks, registry)
 		svc.SetFirewallCovers(blocker.Covers)
+		svc.SetBlocksMoved(sec.BlocksMoved)
 	}
 	points.Attach(svc.Engine())
 	sup.Monitor.Attach(svc.Engine())

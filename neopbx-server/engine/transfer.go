@@ -188,6 +188,9 @@ type plannedTransfer struct {
 // the limits (the ringing consultation call of a join). It changes
 // nothing.
 func (c *Call) planTransfer(x *Leg, number string, except *Call) (*plannedTransfer, error) {
+	if c.fromBlocked {
+		return nil, ErrFromBlocked
+	}
 	if err := c.mayControl(x); err != nil {
 		return nil, err
 	}
@@ -449,6 +452,9 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	c1, c2 := x.call, y.call
 	if c1 == c2 {
 		return ErrAlreadyConnected
+	}
+	if c1.fromBlocked || c2.fromBlocked {
+		return ErrFromBlocked
 	}
 	if x.Device.ExtensionID == "" || x.Device.ExtensionID != y.Device.ExtensionID {
 		return ErrNotJoinable

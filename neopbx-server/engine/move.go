@@ -232,6 +232,9 @@ func (c *Call) moverLeg(extensionID string) (*Leg, error) {
 }
 
 func (c *Call) startMove(req MoveRequest) (MoveState, error) {
+	if c.fromBlocked {
+		return MoveState{}, ErrNotMovable
+	}
 	x, err := c.moverLeg(req.ExtensionID)
 	if err != nil {
 		return MoveState{}, err

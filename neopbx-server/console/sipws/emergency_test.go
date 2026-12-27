@@ -2,7 +2,9 @@ package sipws
 
 import (
 	"context"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -242,5 +244,72 @@ func TestAKeptDeviceReconnectsAfterARestart(t *testing.T) {
 	calls.setEmergency(nil)
 	if _, status := r.dial("account-1", "web1"); status != 404 {
 		t.Errorf("after the call back's hour: status %d", status)
+	}
+}
+
+// A socket from a blocked address carries the registration and new calls, which
+// the engine decides about, and nothing else that is new. Nobody's call rings
+// there but the emergency service's that calls back. It is an ordinary one again
+// once the block is gone.
+func TestASocketFromABlockedAddressIsThereForAnEmergencyCall(t *testing.T) {
+	r := newRig(t)
+	calls := &hangUps{}
+	r.proxy.EndCallsThrough(calls)
+	var blocked atomic.Bool
+	r.proxy.SetEmergencyOnly(func(address string) bool { return address == r.proxy.Address("web1") && blocked.Load() })
+	c, _ := r.dial("account-1", "web1")
+	waitFor(t, func() bool { return r.proxy.Open() == 1 })
+	if a := r.proxy.Address("web1"); a == "" || r.proxy.Address("web2") != "" {
+		t.Fatalf("the address of the socket is %q", a)
+	}
+	blocked.Store(true)
+	invite := request("INVITE", "<sip:112@pbx.example>")
+	for _, msg := range []string{register("dev-web1"), invite, request("BYE", "<sip:112@pbx.example>;tag=b")} {
+		send(t, c, msg)
+		r.waitArrived(msg)
+	}
+	for _, msg := range []string{request("SUBSCRIBE", "<sip:201@pbx.example>"), request("MESSAGE", "<sip:201@pbx.example>"),
+		request("OPTIONS", "<sip:201@pbx.example>"), request("REFER", "<sip:112@pbx.example>;tag=b"),
+		strings.Replace(invite, "Call-ID: k", "REPLACES : other;to-tag=1;from-tag=2\r\nCall-ID: k", 1)} {
+		send(t, c, msg)
+		if got := next(t, c); !strings.HasPrefix(got, "SIP/2.0 403 ") {
+			t.Errorf("%q was answered %q", msg[:9], got)
+		}
+	}
+	rings := strings.Replace(request("INVITE", "<sip:dev-web1@pbx.example>"), "Call-ID: k", "Call-ID: rings", 1)
+	toBrowser(t, r, request("NOTIFY", "<sip:dev-web1@pbx.example>;tag=a"))
+	toBrowser(t, r, rings)
+	waitFor(t, func() bool {
+		return slices.ContainsFunc(r.ast.received(), func(m string) bool {
+			return strings.HasPrefix(m, "SIP/2.0 480 ") && strings.Contains(m, "Call-ID: rings\r\n")
+		})
+	})
+	calls.setEmergency(map[string]engine.EmergencyDevice{"web1": {}})
+	toBrowser(t, r, rings)
+	if got := next(t, c); got != rings {
+		t.Errorf("while the emergency service may call back the browser got %q", got)
+	}
+	calls.setEmergency(nil)
+	blocked.Store(false)
+	toBrowser(t, r, rings)
+	if got := next(t, c); got != rings {
+		t.Errorf("without the block the browser got %q", got)
+	}
+}
+
+// A client that dials and leaves at once to come back on a new socket: the call
+// engine asks where the call came from after the socket is gone, and is told.
+func TestACallCameFromWhereItsClientSentIt(t *testing.T) {
+	r := newRig(t)
+	c, _ := r.dial("account-1", "web1")
+	waitFor(t, func() bool { return r.proxy.Open() == 1 })
+	from := r.proxy.Address("web1")
+	invite := request("INVITE", "<sip:202@pbx.example>")
+	send(t, c, invite)
+	r.waitArrived(invite)
+	_ = c.Close(CloseComingBack, "")
+	waitFor(t, func() bool { return r.proxy.Open() == 0 })
+	if a := r.proxy.Address("web1"); from == "" || a != from {
+		t.Errorf("the call came from %q, want %q", a, from)
 	}
 }

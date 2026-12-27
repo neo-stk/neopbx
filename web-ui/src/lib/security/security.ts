@@ -11,6 +11,7 @@ import type {
 	EventKind,
 	SecurityEntry,
 	SecuritySettings,
+	SecurityStatus,
 	Source
 } from '#lib/api/security.ts';
 
@@ -92,6 +93,7 @@ export const EVENT_KEY: Readonly<Record<EventKind, string>> = {
 	spared: 'security.kind.spared',
 	unproven: 'security.kind.unproven',
 	limited: 'security.kind.limited',
+	emergency_call: 'calls.direction_emergency',
 	expired: 'security.kind.expired',
 	feed_fetched: 'security.kind.feed_fetched',
 	feed_failed: 'security.kind.feed_failed'
@@ -106,6 +108,7 @@ export function eventTone(kind: EventKind): string {
 		case 'spared':
 		case 'unproven':
 		case 'limited':
+		case 'emergency_call':
 			return 'warning';
 		case 'feed_fetched':
 			return 'good';
@@ -340,10 +343,12 @@ export function hasOwnLimits(d: DepartmentLimits): boolean {
 /**
  * The line that says how blocked addresses' SIP packets are kept out: the
  * server's firewall set drops them, or Asterisk rejects them, and why the
- * firewall does not (decision P154).
+ * firewall does not (decision P154). NeoPBX's module in Asterisk rejects them
+ * too but for their emergency calls.
  */
-export function sipBlockKey(s: { mode: 'firewall' | 'acl'; reason: string }): string {
+export function sipBlockKey(s: Pick<SecurityStatus['sip_block'], 'mode' | 'reason'>): string {
 	if (s.mode === 'firewall') return 'security.sip_block_firewall';
+	if (s.mode === 'module') return 'security.sip_block_module';
 	switch (s.reason) {
 		case 'no_helper':
 			return 'security.sip_block_acl_no_helper';

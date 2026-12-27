@@ -9,13 +9,16 @@ import (
 	"net/netip"
 	"slices"
 	"sync/atomic"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
 // Part writes the address list into Asterisk's configuration: the blocked
-// networks as the SIP ACL (pjsip_acl.conf), and the manager interface
+// networks as the SIP ACL (pjsip_acl.conf) and for NeoPBX's own module
+// (neopbx_limits.conf), of which the pbx service keeps the one the running
+// Asterisk needs (pbx/blocks.go), and the manager interface
 // that reports Asterisk's security events to the server. Add it after the
 // parts that add trunks: their addresses are always permitted, so a block
 // can never cut a provider off.
@@ -42,16 +45,113 @@ type aclState struct {
 	deny, permit, left int
 }
 
+// lastACL is the last list for Asterisk's own ACL.
 var lastACL atomic.Pointer[aclState]
 
+// blockedList is the last list for the module, which holds more. Its matcher
+// says whether an address is blocked in Asterisk: in a blocked network and not
+// among the exceptions.
+type blockedList struct {
+	list    astconf.Blocked
+	matcher *Matcher
+	left    int
+}
+
 // ACLStatus is how many networks the last configuration denied and
-// permitted, and how many feed networks were left out because the ACL
-// was full.
-func ACLStatus() (deny, permit, left int) {
+// permitted, and how many feed networks were left out because the list was
+// full.
+func (s *Service) ACLStatus() (deny, permit, left int) {
+	if b := s.moduleList.Load(); b != nil && s.sipBlocker.Load().inModule() {
+		return len(b.list.Networks), len(b.list.Except), b.left
+	}
 	if s := lastACL.Load(); s != nil {
 		return s.deny, s.permit, s.left
 	}
 	return 0, 0, 0
+}
+
+// EmergencyOnly reports whether a blocked address gets nothing from the
+// console, the API, the web caller and the apps but what an emergency call of
+// somebody signed in there needs: an admin blocked it, or a feed did. Without
+// the module it gets nothing at all, as phones there don't either.
+func (s *Service) EmergencyOnly(ip string) bool {
+	if s == nil || !s.sipBlocker.Load().inModule() {
+		return false
+	}
+	v := s.CheckConsole(ip)
+	return v.Blocked() && v.Reach == ReachAll
+}
+
+// SetWebPhones names the function that gives the address a web caller or an
+// app sent its last call from, "" for none: Asterisk sees the server's.
+func (s *Service) SetWebPhones(address func(deviceID string) string) {
+	s.webPhones.Store(&webPhones{address: address, since: s.now()})
+}
+
+// webPhones gives the address a web caller or an app sent its last call from.
+type webPhones struct {
+	address func(deviceID string) string
+	// since is when this server began to know
+	since time.Time
+}
+
+// webPhonesBack is how long after its start the server may get a call that
+// the server before it passed on: Asterisk holds one for a server that is on
+// its way back (astconf.ServerWaitTries), and its client may not be back yet.
+const webPhonesBack = time.Minute
+
+// FromBlocked reports whether a device's call came from a blocked address, and
+// from which. source is where Asterisk took it from, with its port or without.
+// Only an emergency call gets here from there. It answers no while the module
+// doesn't hold the list, since nothing gets through then. web is a web caller
+// or an app, which Asterisk takes from the server alone: a call of one whose
+// address is not known counts as one from a blocked address, and address is "",
+// but not in the first minute of this server (webPhonesBack).
+func (s *Service) FromBlocked(deviceID string, web bool, source string) (address string, blocked bool) {
+	if s == nil || !s.sipBlocker.Load().inModule() {
+		return "", false
+	}
+	f := s.webPhones.Load()
+	if f != nil {
+		address = f.address(deviceID)
+	}
+	if web && address == "" && f != nil && s.now().Sub(f.since) < webPhonesBack {
+		return "", false
+	}
+	if web || address != "" {
+		if address == "" || s.EmergencyOnly(address) {
+			return address, true
+		}
+		return "", false
+	}
+	a, err := netip.ParseAddr(source)
+	if ap, perr := netip.ParseAddrPort(source); perr == nil {
+		a, err = ap.Addr(), nil
+	}
+	b := s.moduleList.Load()
+	if err != nil || b == nil || !b.matcher.Check(a).Blocked() {
+		return "", false
+	}
+	return a.Unmap().WithZone("").String(), true
+}
+
+// noteModuleList keeps the list FromBlocked asks.
+func (s *Service) noteModuleList(networks, except []string, left int) {
+	if b := s.moduleList.Load(); b != nil && b.left == left && slices.Equal(b.list.Networks, networks) && slices.Equal(b.list.Except, except) {
+		return
+	}
+	rules := make([]Rule, 0, len(networks)+len(except))
+	for _, l := range []struct {
+		action string
+		list   []string
+	}{{ActionBlock, networks}, {ActionAllow, except}} {
+		for _, n := range l.list {
+			if p, err := netip.ParsePrefix(n); err == nil {
+				rules = append(rules, Rule{Action: l.action, Prefix: p})
+			}
+		}
+	}
+	s.moduleList.Store(&blockedList{astconf.Blocked{Networks: networks, Except: except}, NewMatcher(rules), left})
 }
 
 // Fill implements pbx.Part.
@@ -87,6 +187,9 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	}
 	deny, permit, left := p.S.Matcher().acl(astconf.MaxACLEntries, own, extra)
 	m.Asterisk.ACL = astconf.ACL{Deny: deny, Permit: permit}
+	networks, except, over := p.S.Matcher().acl(astconf.MaxBlockedNetworks, own, extra)
+	m.Asterisk.Blocked = &astconf.Blocked{Networks: networks, Except: except}
+	p.S.noteModuleList(networks, except, over)
 	m.Asterisk.RequestLimit = p.S.requestLimit(m.Asterisk.Trunks, host)
 	lastACL.Store(&aclState{deny: len(deny), permit: len(permit), left: left})
 	// The firewall's cut keeps the same addresses out: the helper takes no
