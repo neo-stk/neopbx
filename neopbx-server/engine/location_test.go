@@ -616,3 +616,153 @@ func TestTheOnlyLineOnlyTriesTheCallWithTheLocation(t *testing.T) {
 		})
 	}
 }
+
+// A standstill of Asterisk that ends just as the question arrives, or that comes
+// back at the second one: Asterisk says that nothing came, and reads the
+// provider's answer a moment later. The line is not hung up for that (#2696).
+func TestAnAnswerReadAMomentAfterTheQuestionConnects(t *testing.T) {
+	for _, late := range []int{1, 2} {
+		t.Run(fmt.Sprintf("read after question %d", late), func(t *testing.T) {
+			h, withLocation, port := hookedLocationHarness(t)
+			port.silent = true
+			withLocation.SetNumber("112", fake.Behaviour{RespondAfter: locationSilence - 100*time.Millisecond, AnswerAfter: time.Hour})
+			asked := 0
+			port.set(&port.heard, func(context.Context) error {
+				if asked++; asked > late {
+					return nil
+				}
+				if asked == 2 {
+					time.Sleep(readsOn + 50*time.Millisecond)
+				}
+				if asked == late {
+					time.AfterFunc(readsOn/8, func() {
+						withLocation.Answer()
+						h.ast.ReleaseEvents("c1-1")
+					})
+				}
+				return nil
+			})
+			// The hang-up would come after the answer
+			port.set(&port.hangup, func(context.Context) error { time.Sleep(readsOn / 4); return nil })
+			h.a1.Dial("112")
+			h.settle()
+			h.ast.HoldEvents("c1-1")
+			h.advance(8 * time.Second)
+			if !h.a1.TalksTo(withLocation) || len(h.carrierA.Dials())+len(h.carrierB.Dials()) != 0 {
+				t.Fatalf("asked %d times; without the location %v, next line %v", asked, h.carrierA.Dials(), h.carrierB.Dials())
+			}
+			h.a1.HangUp()
+			h.assertClean()
+		})
+	}
+}
+
+// The only line refuses the location in the last second of its time: the call
+// without it gets the emergency ring time, and no more than that.
+func TestARefusalInTheLastSecondLeavesTheOnlyLineTime(t *testing.T) {
+	for _, answers := range []bool{true, false} {
+		t.Run(fmt.Sprintf("answers %v", answers), func(t *testing.T) {
+			h, withLocation := locationHarness(t)
+			onlyLineOne(h)
+			h.r.EmergencyRing = 20 * time.Second
+			withLocation.SetNumber("112", fake.Behaviour{RespondAfter: time.Hour})
+			h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+			if answers {
+				h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: 15 * time.Second})
+			}
+			h.a1.Dial("112")
+			h.advance(h.eng.cfg.OutboundRingTimeout - time.Second)
+			if !withLocation.Refuse(asterisk.CauseRejected) {
+				t.Fatal("the line has no call")
+			}
+			h.advance(19 * time.Second)
+			if h.a1.TalksTo(h.carrierA) != answers || h.a1.Calls() != 1 || len(h.carrierA.Dials()) != 1 {
+				t.Fatalf("after 19 s: talks %v, dials %v", h.a1.TalksTo(h.carrierA), h.carrierA.Dials())
+			}
+			if !answers {
+				h.advance(2 * time.Second)
+				if rec := h.call("c1"); rec.Outcome != OutcomeNoAnswer {
+					t.Errorf("after 21 s: %q", rec.Outcome)
+				}
+			}
+			h.a1.HangUp()
+			h.assertClean()
+		})
+	}
+}
+
+// After a restart two lines ring. One refuses the location while the other rings
+// on, and gets the call without it once the other is busy, also over one more
+// restart in between.
+func TestARefusalBesideAnotherLineIsNotForgotten(t *testing.T) {
+	for _, again := range []bool{false, true} {
+		t.Run(fmt.Sprintf("one more restart %v", again), func(t *testing.T) {
+			h, withLocation := locationHarness(t)
+			withLocation.SetNumber("112", fake.Behaviour{RespondAfter: time.Hour})
+			h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+			h.a1.Dial("112")
+			h.advance(time.Second)
+			h.restart(func() {
+				if _, err := h.ast.Originate(t.Context(), asterisk.OriginateRequest{ID: "c1-9", Endpoint: "PJSIP/112@" + TrunkEndpointPrefix + "2",
+					AppArgs: []string{"leg", "c1"}, Variables: map[string]string{EmergencyVar: "c1:callee"}}); err != nil {
+					t.Fatal(err)
+				}
+				for h.ast.Pending() > 0 {
+					<-h.ast.Events()
+				}
+			})
+			h.advance(time.Second)
+			if !withLocation.Refuse(asterisk.CauseRejected) {
+				t.Fatal("the line has no call")
+			}
+			h.advance(time.Second)
+			if n := len(h.carrierA.Dials()); n != 0 {
+				t.Fatalf("%d calls beside a line that rings", n)
+			}
+			if again {
+				h.restart(nil)
+			}
+			h.advance(time.Second)
+			h.carrierB.Refuse(asterisk.CauseBusy)
+			h.advance(3 * time.Second)
+			if !h.a1.TalksTo(h.carrierA) || len(withLocation.Dials()) != 1 {
+				t.Fatalf("with the location %v, without %v", withLocation.Dials(), h.carrierA.Dials())
+			}
+			h.a1.HangUp()
+			h.assertClean()
+		})
+	}
+}
+
+// A line rang with the location and failed while no engine ran. Nobody saw why, so
+// the call comes back to it without the location, after the lines nobody tried.
+func TestALineThatRangAndFailedDuringARestartGetsTheCallAgain(t *testing.T) {
+	for _, only := range []bool{true, false} {
+		t.Run(fmt.Sprintf("the only line %v", only), func(t *testing.T) {
+			h, withLocation := locationHarness(t)
+			if only {
+				onlyLineOne(h)
+			}
+			withLocation.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+			h.carrierB.SetNumber("112", fake.Behaviour{RespondAfter: 2 * time.Second, FailCause: asterisk.CauseCongestion})
+			h.a1.Dial("112")
+			h.advance(3 * time.Second)
+			h.restart(func() {
+				withLocation.Refuse(asterisk.CauseCongestion)
+				for h.ast.Pending() > 0 {
+					<-h.ast.Events()
+				}
+			})
+			h.advance(time.Second)
+			if n := len(h.carrierA.Dials()); !only && (n != 0 || len(h.carrierB.Dials()) != 1) {
+				t.Fatalf("the first line %d, the next one %v", n, h.carrierB.Dials())
+			}
+			h.advance(4 * time.Second)
+			if !h.a1.TalksTo(h.carrierA) || len(withLocation.Dials()) != 1 || len(h.carrierA.Dials()) != 1 {
+				t.Fatalf("with the location %v, without %v", withLocation.Dials(), h.carrierA.Dials())
+			}
+			h.a1.HangUp()
+			h.assertClean()
+		})
+	}
+}

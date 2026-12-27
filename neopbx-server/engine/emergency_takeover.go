@@ -198,6 +198,12 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		// location
 		plain := choice
 		o.plain, o.ends = &plain, s.Dial.Ends
+	case carried && inRoute:
+		// It rang, and nobody saw whether it failed or was not answered: the
+		// call comes back to it without the location after the other lines
+		plain := choice
+		plain.noLocation = true
+		o.comesBack(plain)
 	}
 	if inRoute && (other == "first" || other == "second" && e.hasSecond(line)) {
 		next := choice

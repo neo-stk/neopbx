@@ -66,8 +66,8 @@ type OutboundDial struct {
 	limited bool
 	// asked is the leg with the location whose provider is asked for a sign of
 	// life (hearLine), and dropped the one whose hang-up is out because none came
-	// (dropSilent). stood is the one Asterisk last said nothing about.
-	asked, dropped, stood *Leg
+	// (dropSilent).
+	asked, dropped *Leg
 	// silent are the hops whose dial Asterisk did not answer. Once no other hop
 	// is left they are dialled once more when it answers, until silentUntil (#3015).
 	silent      []TrunkChoice
@@ -199,8 +199,10 @@ const locationSilence = 4 * time.Second
 
 const locationTimer = "location"
 
-// readsOn is how long an Asterisk that stood still gets to read what the
-// provider sent meanwhile, before it counts that nothing came.
+// readsOn is how long Asterisk gets to read what the provider sent while it stood
+// still, before it counts that nothing came. A standstill can end just as the
+// question arrives, so Asterisk is always asked once more after that time, and
+// its answer counts only when it comes as fast.
 const readsOn = 250 * time.Millisecond
 
 // hearLine asks Asterisk beside the loop whether the provider answered
@@ -217,7 +219,7 @@ func (o *OutboundDial) hearLine(c *Call) {
 		return
 	}
 	o.asked = leg
-	said, stood := false, o.stood == leg
+	said := false
 	ask := func(ctx context.Context, p asterisk.Port) error {
 		heard, err := p.Variable(ctx, leg.Channel, "HANGUPCAUSE_KEYS()")
 		if said = heard != ""; err != nil || said {
@@ -228,24 +230,25 @@ func (o *OutboundDial) hearLine(c *Call) {
 		return err
 	}
 	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
-		began := time.Now()
-		if err := ask(ctx, p); err != nil || said || !stood && time.Since(began) <= readsOn {
+		if err := ask(ctx, p); err != nil || said {
 			return err
 		}
 		select {
 		case <-time.After(readsOn):
-			return ask(ctx, p)
 		case <-ctx.Done():
 			return ctx.Err()
 		}
+		began := time.Now()
+		err := ask(ctx, p)
+		if err == nil && !said && time.Since(began) > readsOn {
+			err = context.DeadlineExceeded // it stood still again
+		}
+		return err
 	}, func(err error) {
 		// An answer whose event is here connects, whatever was told
 		c.e.handleWaiting()
 		if o.asked == leg {
-			o.asked, o.stood = nil, nil
-			if err != nil {
-				o.stood = leg
-			}
+			o.asked = nil
 		}
 		switch {
 		case !silent():
@@ -278,7 +281,6 @@ func (o *OutboundDial) dropSilent(c *Call, leg *Leg) {
 			if !leg.Gone {
 				o.dropped = nil
 				if leg.State != LegUp {
-					o.stood = leg
 					c.After(locationTimer, time.Second)
 				}
 			}
@@ -341,7 +343,12 @@ func (o *OutboundDial) tryNext(c *Call) {
 			// not take, for what is left of its time
 			choice, o.plain = *o.plain, nil
 			choice.Location, choice.noLocation = "", true
-			if rest = o.ends.Sub(c.e.now()); rest <= 0 {
+			if rest = o.ends.Sub(c.e.now()); rest > 0 && !o.hasNextHop() {
+				// No other line waits for it: it gets a line's time at least
+				rest = max(rest, o.emergencyRing(c))
+				o.ends = c.e.now().Add(rest)
+			}
+			if rest <= 0 {
 				// Told only after its time: the call comes back to it
 				o.comesBack(choice)
 				continue
@@ -536,14 +543,20 @@ func (o *OutboundDial) lineRing(c *Call) time.Duration {
 	if !o.emergency || !o.hasNextHop() {
 		return 0
 	}
-	ctx, cancel := c.e.command()
-	routing, _ := c.e.routing(ctx)
-	cancel()
-	ring := routing.emergencyRing()
+	ring := o.emergencyRing(c)
 	if ring >= c.e.cfg.OutboundRingTimeout {
 		return 0
 	}
 	return ring
+}
+
+// emergencyRing is the emergency ring time per line, at most the outbound ring
+// time.
+func (o *OutboundDial) emergencyRing(c *Call) time.Duration {
+	ctx, cancel := c.e.command()
+	routing, _ := c.e.routing(ctx)
+	cancel()
+	return min(routing.emergencyRing(), c.e.cfg.OutboundRingTimeout)
 }
 
 // leaveRinging leaves the hop of an emergency call whose ring time ran out
@@ -591,10 +604,19 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 }
 
 // comesBack keeps a hop to go back to, once.
-func (o *OutboundDial) comesBack(ch TrunkChoice) {
-	if !slices.ContainsFunc(o.left, func(l TrunkChoice) bool { return l.TrunkID == ch.TrunkID && l.Second == ch.Second }) {
-		o.left = append(o.left, ch)
+func (o *OutboundDial) comesBack(ch TrunkChoice) { o.left = withHop(o.left, ch) }
+
+// withHop adds a hop to a list that does not have it. One that is there loses
+// the location when ch has none.
+func withHop(hops []TrunkChoice, ch TrunkChoice) []TrunkChoice {
+	i := slices.IndexFunc(hops, func(l TrunkChoice) bool { return l.TrunkID == ch.TrunkID && l.Second == ch.Second })
+	if i < 0 {
+		return append(hops, ch)
 	}
+	if ch.noLocation {
+		hops[i].Location, hops[i].noLocation = "", true
+	}
+	return hops
 }
 
 // swallowed reports whether the line took the call with the location and nothing
@@ -629,7 +651,14 @@ func (o *OutboundDial) place(c *Call) *adoptDial {
 			p.Other = "second"
 		}
 	}
-	p.Left, p.Again, p.Pass = hopsOf(slices.Concat(o.silent, o.left)), hopsOf(o.again), o.pass
+	left := slices.Concat(o.silent, o.left)
+	if o.plain != nil {
+		// Still to come, as while another line leg rings
+		plain := *o.plain
+		plain.noLocation = true
+		left = withHop(left, plain)
+	}
+	p.Left, p.Again, p.Pass = hopsOf(left), hopsOf(o.again), o.pass
 	return p
 }
 
@@ -704,6 +733,11 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	// The trunk's leg is gone without an answer.
 	c.traceLineEnd(leg)
 	o.leg = nil
+	refused := o.choice.Location != "" && refusesLocation(leg)
+	if refused {
+		plain := o.choice
+		o.plain = &plain
+	}
 	if live := o.lineLegs(); len(live) > 0 {
 		// Another line leg still rings: it is the hop now, and nothing is
 		// dialled while it lives (#2358)
@@ -714,10 +748,8 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	// An emergency call tries every trunk it has, whatever the last one
 	// answered; an outside call tries the next after a refusal on a trunk
 	// a connection test holds.
-	if o.choice.Location != "" && refusesLocation(leg) {
+	if refused {
 		c.Logger().Warn("an emergency call goes out again without its location, which the line did not take", "trunk", leg.Trunk, "cause", leg.Cause)
-		plain := o.choice
-		o.plain = &plain
 		o.tryNext(c)
 		return
 	}
