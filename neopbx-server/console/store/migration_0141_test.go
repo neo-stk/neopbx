@@ -9,17 +9,17 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
 
-// Migration 0138 (#3188) leaves every extension with the server's setting and
+// Migration 0141 (#3188) leaves every extension with the server's setting and
 // switches other numbers on for the lines of the two products whose provider
 // always takes them, and for no other line.
-func TestMigration0138SwitchesOnlyTheTwoProductsOn(t *testing.T) {
+func TestMigration0141SwitchesOnlyTheTwoProductsOn(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		all, err := store.Migrations(db.Dialect())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.MigrateWith(ctx, all[:137]); err != nil {
+		if _, err := db.MigrateWith(ctx, all[:140]); err != nil {
 			t.Fatal(err)
 		}
 		now := store.TimeValue(time.Now().UTC())
@@ -31,7 +31,7 @@ func TestMigration0138SwitchesOnlyTheTwoProductsOn(t *testing.T) {
 		if _, err := db.Exec(ctx, `INSERT INTO extensions (number, name, department_id, created_at, updated_at) SELECT '201', 'Uma', MIN(id), ?, ? FROM departments`, now, now); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.MigrateWith(ctx, all[:138]); err != nil {
+		if _, err := db.MigrateWith(ctx, all[:141]); err != nil {
 			t.Fatal(err)
 		}
 		for template, want := range map[string]int{"generic": 0, "htp-business-flex-pure": 1, "htp-business-flex-smart": 1, "colt-sip-trunking": 0} {
