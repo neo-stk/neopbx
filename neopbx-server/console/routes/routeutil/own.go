@@ -33,7 +33,11 @@ func OwnCalls(r *http.Request, q store.Querier) (calling.Own, error) {
 	if p == nil || !p.Grants.ActsForSelf() {
 		return calling.Own{}, nil
 	}
-	return calling.OwnOf(r.Context(), q, p.Account.ID)
+	own, err := calling.OwnOf(r.Context(), q, p.Account.ID)
+	if s := p.Grants.OwnScope("recording.view"); !s.All {
+		own.Recordings = &s
+	}
+	return own, err
 }
 
 // RefuseTokenNotForSelf answers 403 token_not_for_self and reports true

@@ -215,6 +215,9 @@ type impersonationBanner struct {
 	ExpiresAt        httpx.Time `json:"expires_at"`
 	CanExtend        bool       `json:"can_extend"`
 	ServerNow        httpx.Time `json:"server_now"`
+	// LeftOut are the permissions of the person that this session does not
+	// have, because the admin lacks them.
+	LeftOut []string `json:"left_out"`
 }
 
 // bootGrants says where the account holds its permissions, so that a
@@ -370,7 +373,7 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 			AdminUsername: p.Impersonator.Username, AdminDisplayName: p.Impersonator.DisplayName(),
 			Reason: p.Session.ImpersonateReason, StartedAt: httpx.TimeOf(p.Session.ImpersonateStart),
 			ExpiresAt: httpx.TimeOf(p.Session.ImpersonateEnd), CanExtend: !p.Session.ImpersonateExtend,
-			ServerNow: httpx.TimeOf(h.a.Now()),
+			ServerNow: httpx.TimeOf(h.a.Now()), LeftOut: append([]string{}, p.Grants.LeftOut()...),
 		}
 	}
 	kit.OK(w, r, out)

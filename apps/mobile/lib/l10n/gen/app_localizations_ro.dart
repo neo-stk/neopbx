@@ -2192,12 +2192,18 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Instalează actualizările când NeoPBX nu este folosit';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX nu a putut căuta actualizări. Încearcă din nou mai târziu.';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'Versiunea $version nu a putut fi instalată. NeoPBX funcționează în continuare ca până acum.';
   }
+
+  @override
+  String get desktopUpdateFailedShort => 'Actualizare eșuată';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2211,6 +2217,17 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Altcineva are NeoPBX deschis pe acest computer. Instalează actualizarea după ce l-a închis.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'Versiunea $version este gata. NeoPBX repornește pentru ea.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Repornește acum';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Un fax este încă în drum spre sistemul telefonic. Repornește după ce ajunge.';
 
   @override
   String get desktopVoicemailMicDenied =>

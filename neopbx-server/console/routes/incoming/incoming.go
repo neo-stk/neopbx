@@ -90,6 +90,7 @@ func (h *handlers) sources(r *http.Request) (incoming.Sources, error) {
 		for _, e := range entries {
 			online[e.ExtensionID] = e.DevicesOnline
 		}
+		s.Sees = seen.Contains
 		s.Online = func(id, department int64) (int, bool) {
 			n, ok := online[id]
 			return n, ok && seen.Contains(department)

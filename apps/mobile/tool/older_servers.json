@@ -1,6 +1,7 @@
 {
   "members": {
     "Bootstrap.grants": null,
+    "BootstrapImpersonation.left_out": [],
     "Call.inbound_rule_id": "",
     "ConferenceRoom.call_list": [],
     "ConferenceRoom.call_out_extension_id": "",

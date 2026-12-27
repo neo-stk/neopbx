@@ -37,10 +37,17 @@ describe('webhooks', () => {
 	});
 
 	test('a webhook says whether it runs, why the server paused it, or that it is off', () => {
-		expect(webhookState({ enabled: true, paused_reason: '' })).toBe('running');
-		expect(webhookState({ enabled: false, paused_reason: 'failures' })).toBe('paused_failures');
-		expect(webhookState({ enabled: false, paused_reason: 'gone' })).toBe('paused_gone');
-		expect(webhookState({ enabled: false, paused_reason: '' })).toBe('off');
+		expect(webhookState({ enabled: true, paused_reason: '', presence_stopped: false })).toBe('running');
+		expect(webhookState({ enabled: true, paused_reason: '', presence_stopped: true })).toBe(
+			'presence_stopped'
+		);
+		expect(webhookState({ enabled: false, paused_reason: 'failures', presence_stopped: false })).toBe(
+			'paused_failures'
+		);
+		expect(webhookState({ enabled: false, paused_reason: 'gone', presence_stopped: false })).toBe(
+			'paused_gone'
+		);
+		expect(webhookState({ enabled: false, paused_reason: '', presence_stopped: false })).toBe('off');
 	});
 
 	test('the catalogue keeps its order in groups and can leave out the test event', () => {
