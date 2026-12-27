@@ -3,6 +3,7 @@ package sbc
 import (
 	"bytes"
 	"errors"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -423,6 +424,33 @@ func Response(req *Message, status int, reason string) []byte {
 	b.WriteString("Call-ID: " + req.CallID() + "\r\n")
 	b.WriteString("CSeq: " + req.Header("CSeq") + "\r\n")
 	b.WriteString("Server: neopbx-sbc\r\n")
+	b.WriteString("Content-Length: 0\r\n\r\n")
+	return b.Bytes()
+}
+
+// Dialled is the number a request is for, "" when it names none.
+func Dialled(m *Message) string {
+	n, err := url.PathUnescape(URIUser(m.RequestURI))
+	if err != nil || len(n) > 64 {
+		return ""
+	}
+	return n
+}
+
+// Cancel is the CANCEL of a phone for its INVITE.
+func Cancel(invite *Message) []byte {
+	seq, _, _ := strings.Cut(strings.TrimSpace(invite.Header("CSeq")), " ")
+	var b bytes.Buffer
+	b.WriteString("CANCEL " + invite.RequestURI + " SIP/2.0\r\n")
+	b.WriteString("Via: " + invite.Header("Via") + "\r\n")
+	b.WriteString("Max-Forwards: 70\r\n")
+	for _, v := range invite.Headers("Route") {
+		b.WriteString("Route: " + v + "\r\n")
+	}
+	b.WriteString("From: " + invite.Header("From") + "\r\n")
+	b.WriteString("To: " + invite.Header("To") + "\r\n")
+	b.WriteString("Call-ID: " + invite.CallID() + "\r\n")
+	b.WriteString("CSeq: " + seq + " CANCEL\r\n")
 	b.WriteString("Content-Length: 0\r\n\r\n")
 	return b.Bytes()
 }

@@ -2,6 +2,7 @@ package sites
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/binary"
 	"encoding/json"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/quic-go/quic-go"
@@ -44,6 +46,15 @@ type Options struct {
 	// Grace is how long a site's flows and media outlive a broken tunnel;
 	// 0 is 2 minutes.
 	Grace time.Duration
+	// ResetKey lets a server that started anew tell gateways that the tunnel
+	// they still use is gone (a stateless reset, RFC 9000 10.3): the same
+	// bytes after every start, and secret. Empty says nothing.
+	ResetKey []byte
+	// Ports is the row KeyPorts as it was at the start.
+	Ports string
+	// Check has Asterisk ask devices ("dev-5") whether they are there, once
+	// their site's gateway is back; nil leaves that to Asterisk's own rounds.
+	Check func(ctx context.Context, users []string)
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -56,6 +67,8 @@ type Service struct {
 	live     map[int64]*siteConn
 	fails    map[string][]time.Time
 	quicPort int
+	stopped  bool
+	ports    *ports
 
 	amu      sync.Mutex
 	assign   Assignment
@@ -79,7 +92,13 @@ func New(o Options) *Service {
 	if !o.AsteriskMedia.IsValid() {
 		o.AsteriskMedia = o.Asterisk.Addr()
 	}
-	return &Service{o: o, live: map[int64]*siteConn{}, fails: map[string][]time.Time{}}
+	s := &Service{o: o, live: map[int64]*siteConn{}, fails: map[string][]time.Time{}}
+	var write func(context.Context, string) error
+	if o.DB != nil {
+		write = func(ctx context.Context, row string) error { return o.DB.SetConfig(ctx, KeyPorts, row) }
+	}
+	s.ports = newPorts(o.Ports, write, o.Now)
+	return s
 }
 
 // MaxSiteID is the highest site id that has addresses of its own
@@ -150,6 +169,8 @@ type siteConn struct {
 	refusals  int
 	last      *RefusalRecord
 	graceStop *time.Timer
+
+	checking atomic.Bool
 }
 
 // flow is one phone's address on the LAN and its socket toward Asterisk.
@@ -159,7 +180,8 @@ type flow struct {
 	userAgent string
 	last      time.Time
 	// user is the first one Asterisk took a request of from there.
-	user string
+	user   string
+	noting atomic.Bool // its phone is being written to the database
 }
 
 // State is the live state of a site's tunnel.
@@ -206,6 +228,41 @@ func (s *Service) Drop(id int64) {
 	if sc != nil {
 		sc.shutdown("site_dropped")
 	}
+}
+
+// Stop says goodbye to every gateway, which then looks for the server at once
+// instead of missing its answers, and takes no new one. It returns when the
+// goodbyes are out and the phones' ports are written, at the latest after twice
+// goodbyeLimit.
+func (s *Service) Stop() {
+	s.mu.Lock()
+	s.stopped = true
+	live := s.live
+	s.live = map[int64]*siteConn{}
+	s.mu.Unlock()
+	var all sync.WaitGroup
+	for _, sc := range live {
+		all.Go(func() { sc.shutdown(sbc.ReasonStopping) })
+	}
+	said := make(chan struct{})
+	go func() { all.Wait(); close(said) }()
+	select {
+	case <-said:
+	case <-time.After(goodbyeLimit):
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), goodbyeLimit)
+	defer cancel()
+	s.ports.flush(ctx)
+}
+
+// goodbyeLimit is how long a stop waits for a gateway whose line stands still,
+// and for a database that does.
+const goodbyeLimit = 2 * time.Second
+
+func (s *Service) stopping() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.stopped
 }
 
 // Push sends a site's settings to its connected gateway.
@@ -288,13 +345,32 @@ func (s *Service) ListenQUIC(ctx context.Context, addr string, tlsConf *tls.Conf
 	tc := tlsConf.Clone()
 	tc.NextProtos = []string{sbc.ALPN}
 	tc.MinVersion = tls.VersionTLS13
-	ln, err := quic.ListenAddr(addr, tc, sbc.QUICConfig())
+	at, err := net.ResolveUDPAddr("udp", addr)
 	if err != nil {
+		return nil, err
+	}
+	conn, err := net.ListenUDP("udp", at)
+	if err != nil {
+		return nil, err
+	}
+	tr := &quic.Transport{Conn: conn}
+	if len(s.o.ResetKey) > 0 {
+		key := quic.StatelessResetKey(sha256.Sum256(s.o.ResetKey))
+		tr.StatelessResetKey = &key
+		// A reset token is bound to a connection's id: 8 random bytes keep both
+		// from being guessed.
+		tr.ConnectionIDLength = 8
+	}
+	ln, err := tr.Listen(tc, sbc.QUICConfig())
+	if err != nil {
+		conn.Close()
 		return nil, err
 	}
 	go func() {
 		<-ctx.Done()
 		ln.Close()
+		tr.Close()
+		conn.Close()
 	}()
 	go func() {
 		for {
@@ -398,6 +474,10 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 	if a := pending.RemoteAddr(); a != nil {
 		remote = a.String()
 	}
+	if s.stopping() {
+		pending.Close(sbc.ReasonStopping)
+		return
+	}
 	if s.failed(remote, false) {
 		pending.Close("site_auth_failed")
 		return
@@ -422,7 +502,7 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 		pending.Close("hello_expected")
 		return
 	case <-ctx.Done():
-		pending.Close("server_stopping")
+		pending.Close(sbc.ReasonStopping)
 		return
 	}
 	site, err := BySecret(ctx, s.o.DB, hello.Secret)
@@ -439,16 +519,28 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 		return
 	}
 	g := Gateway{Host: hello.Host, Version: hello.Version, Arch: hello.Arch, Address: remote, LANAddress: hello.LANAddress}
-	if err := Seen(ctx, s.o.DB, site.ID, g, s.o.Now()); err != nil {
-		log.Printf("WARN: sites: note the gateway of site %d: %v", site.ID, err)
-	}
 	link := pending.Activate()
 	if err := link.WriteFrame(jsonFrame(sbc.FrameWelcome, s.welcome(site))); err != nil {
 		link.Close("")
 		return
 	}
 	sc := s.attach(site, link, remote)
+	if sc == nil {
+		reason := "site_dropped"
+		if s.stopping() {
+			reason = sbc.ReasonStopping
+		}
+		link.Close(reason)
+		return
+	}
+	go sc.check()
 	log.Printf("sites: the gateway of %q connected over %s from %s (version %s)", site.Name, link.Transport(), remote, clip(hello.Version))
+	// A database that is busy, as after a restart, holds up no site's calls
+	go func() {
+		if err := Seen(ctx, s.o.DB, site.ID, g, s.o.Now()); err != nil && ctx.Err() == nil {
+			log.Printf("WARN: sites: note the gateway of site %d: %v", site.ID, err)
+		}
+	}()
 	go sc.mediaLoop(link)
 	go sc.streamLoop(link)
 	sc.frameLoop(link)
@@ -456,10 +548,34 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 	log.Printf("sites: the gateway of %q disconnected", site.Name)
 }
 
+// check has Asterisk ask the site's devices whether they are there: it may have
+// asked while the tunnel was away, and would count them as offline until it
+// asks again a minute later.
+func (sc *siteConn) check() {
+	if sc.s.o.Check == nil || !sc.checking.CompareAndSwap(false, true) {
+		return
+	}
+	defer sc.checking.Store(false)
+	a := sc.s.assignments(sc.ctx)
+	var users []string
+	for dev, of := range a.Site {
+		if of == sc.id && a.Enabled[dev] {
+			users = append(users, "dev-"+itoa(dev))
+		}
+	}
+	slices.Sort(users)
+	sc.s.o.Check(sc.ctx, users)
+}
+
 // attach makes the link the site's current one; a link the site had is
-// closed (a gateway that came back before the old link timed out).
+// closed (a gateway that came back before the old link timed out). It returns
+// nil when the site was dropped meanwhile and once the server stops.
 func (s *Service) attach(site Site, l sbc.Link, remote string) *siteConn {
 	s.mu.Lock()
+	if s.stopped {
+		s.mu.Unlock()
+		return nil
+	}
 	sc := s.live[site.ID]
 	if sc == nil {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -468,9 +584,13 @@ func (s *Service) attach(site Site, l sbc.Link, remote string) *siteConn {
 			Emergency: numbering.EmergencyAnywhere, Send: sc.sendMedia}
 		s.live[site.ID] = sc
 		go sc.sweep()
+		sc.mu.Lock()
+		s.mu.Unlock()
+		sc.reopen()
+	} else {
+		s.mu.Unlock()
+		sc.mu.Lock()
 	}
-	s.mu.Unlock()
-	sc.mu.Lock()
 	old := sc.link
 	sc.link, sc.since, sc.remote = l, s.o.Now(), remote
 	if sc.graceStop != nil {
@@ -480,6 +600,9 @@ func (s *Service) attach(site Site, l sbc.Link, remote string) *siteConn {
 	sc.mu.Unlock()
 	if old != nil {
 		old.Close("replaced")
+	}
+	if sc.ctx.Err() != nil {
+		return nil // dropped in between, or the server stops
 	}
 	return sc
 }
@@ -553,10 +676,10 @@ func (sc *siteConn) sweep() {
 		case now := <-t.C:
 			sc.media.Sweep(now)
 			// A flow without a message for 10 minutes is a phone that went
-			// away; a registered phone refreshes far sooner.
+			// away, unless Asterisk still has its registration.
 			sc.mu.Lock()
 			for id, f := range sc.flows {
-				if now.Sub(f.last) > 10*time.Minute {
+				if now.Sub(f.last) > 10*time.Minute && !sc.s.ports.held(sc.id, portOf(f.conn), id) {
 					f.conn.Close()
 					delete(sc.flows, id)
 				}
@@ -748,14 +871,19 @@ func (sc *siteConn) flow(id string, create bool) (*flow, error) {
 			return nil, errors.New("too many phone addresses at the site")
 		}
 	}
-	conn, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(sc.bind, 0)))
+	conn, err := sc.listen(id)
 	if err != nil {
 		return nil, err
 	}
+	return sc.newFlow(id, conn), nil
+}
+
+// newFlow starts a flow on its socket; sc.mu is held.
+func (sc *siteConn) newFlow(id string, conn *net.UDPConn) *flow {
 	f := &flow{id: id, conn: conn, last: sc.s.o.Now()}
 	sc.flows[id] = f
 	go sc.fromAsterisk(f)
-	return f, nil
+	return f
 }
 
 // dropFlows makes room for another phone address: the tenth quiet longest
@@ -812,13 +940,15 @@ func (sc *siteConn) fromAsterisk(f *flow) {
 	}
 }
 
-// sawRegistration notes the phone of a registration Asterisk took, unless
-// it was the phone's goodbye (an expiry of 0).
+// sawRegistration notes the port and the phone of a registration Asterisk
+// took, unless it was the phone's goodbye (an expiry of 0).
 func (sc *siteConn) sawRegistration(f *flow, msg *sbc.Message) {
-	dev, ok := deviceOf(sbc.URIUser(msg.Header("To")))
+	user := sbc.URIUser(msg.Header("To"))
+	dev, ok := deviceOf(user)
 	if !ok {
 		return
 	}
+	sc.s.ports.registered(sc.id, portOf(f.conn), f.id, user, registrationLasts(msg))
 	if strings.Contains(strings.ReplaceAll(strings.ToLower(msg.Header("Contact")), " ", ""), "expires=0") || msg.Header("Contact") == "" {
 		return
 	}
@@ -829,9 +959,17 @@ func (sc *siteConn) sawRegistration(f *flow, msg *sbc.Message) {
 	if at, _, ok := sbc.ParseFlow(f.id); ok {
 		lan = at.String()
 	}
-	if err := SawPhone(sc.ctx, sc.s.o.DB, sc.id, dev, lan, ua, sc.s.o.Now()); err != nil {
-		log.Printf("WARN: sites: note a phone of %q: %v", sc.name, err)
+	// What Asterisk sends the phone next, such as an answer to a call, does not
+	// wait for the database
+	if !f.noting.CompareAndSwap(false, true) {
+		return
 	}
+	go func() {
+		defer f.noting.Store(false)
+		if err := SawPhone(sc.ctx, sc.s.o.DB, sc.id, dev, lan, ua, sc.s.o.Now()); err != nil && sc.ctx.Err() == nil {
+			log.Printf("WARN: sites: note a phone of %q: %v", sc.name, err)
+		}
+	}()
 }
 
 // TunnelPort is the UDP port gateways reach QUIC on, 0 when it is off.

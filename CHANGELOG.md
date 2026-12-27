@@ -12,6 +12,24 @@
   before (#3207).
 - The `.deb` and `.rpm` of the desktop app name every library the app needs. On a bare system it did not start, or its
   window stayed black (#3207).
+- After a restart of the server, the gateway of a remote site is connected again within about a second of the server being
+  up. Until now it took up to 40 seconds. A phone at the site that dials in the meantime hears at once that the call does
+  not go through, so its user can take another phone. A call to 112 first waits 2 seconds for the server to be back. If
+  the server vanishes without a stop, ordinary calls hear it after 12 seconds. A call to 112 goes on waiting then, since
+  the line may only stand still, and hears it after up to about 30 seconds, as before. Calls that are up live through a
+  line that stands still (#3209).
+- Phones at a remote site ring again as soon as their gateway is back after a restart of the server or a long break of the
+  line. Until now they rang only once they had registered again (#3210).
+
+### Upgrading from 1.2.0
+- **Site gateways:** update them too, after the server: run the gateway's install line again with the new version while
+  nobody is on the phone. An old gateway goes on working, but emergency calls do not get their sound first there when many
+  calls come at once, and phones are not told at once that the server is away.
+- **Remote sites:** during this update a site is still away for up to 40 seconds, 112 included, so have a mobile phone there
+  until the server and the gateway are back. The site's phones ring once they have registered again; restart a phone to
+  have it do so at once. From the next restart on both are quick.
+- **Sites without a mobile phone:** nobody there reaches 112 while the server is away, and nothing dials again by itself.
+  Tell them to hang up and dial again until the call goes through, and restart the server while nobody is there.
 
 ---
 
