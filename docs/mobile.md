@@ -1497,7 +1497,21 @@ Who else can use the install key and the session on the same computer:
   replaced meanwhile goes, with its files. An administrator's policy file switches updates off
   (`"updates": false`) or fixes the channel (`"update_channel": "stable"` or `"prerelease"`);
   nothing a phone system says reaches either.
-  The update installs when the person quits from the tray or presses "Install version …" in
+  An exe or an AppImage installs a waiting update by itself at a quiet moment (`QuietMoment`,
+  `quiet_moment.dart`): no call in any phone system of the app, ringing and held ones included, no
+  emergency call in the last hour (the time the server keeps for its call back), no fax on its
+  way or being written, no printout waiting, no open sheet and no words in the field with the
+  keyboard, and ten minutes without a key, a click, a call or a fax. The ten minutes count from
+  the start too, without the time the computer slept. The app looks every minute, asks the same
+  again right before and after it hands the package over, and cancels when something began
+  meanwhile. It asks nothing and brings no window up; the app comes back in the tray when it was
+  there. No version installs by itself twice, and between two such installs lies a day
+  (`UpdateTry`, kept in the preferences before the hand-over; a cancelled one does not count).
+  When the app comes back as the version before, it says so once. **Install updates while
+  NeoPBX is not in use** in Settings switches this off, and `"update_install": "on_quit"` in the policy file does so
+  for everyone (`"automatic"` fixes it on); a policy file that cannot be read counts as `on_quit`.
+  While an update waits, the strip has **Restart now** above Settings, not during a call.
+  Besides, the update installs when the person quits from the tray or presses "Install version …" in
   Settings, through the same checks as Quit (P155): never while a call runs or a fax is being
   handed to the phone system, and with Quit's question when printouts wait in the fax printer,
   which stays paused until the install has started. One install at a time. A call or a fax that
@@ -1539,7 +1553,9 @@ Who else can use the install key and the session on the same computer:
     server an administrator preset (#1838). A finished update's folder stays until the next
     update; uninstalling removes them all (`update clean`, run by the MSI as the system).
   - AppImage: a new file beside the old one, moved over it, started by a small shell once the old
-    app has ended, in the tray when it was there. An AppImage in a folder the account cannot change
+    app has ended, in the tray when it was there. The old file stays beside it
+    (`<name>.before-update`) for the new app's first 20 seconds: when the new one ends with an
+    error in that time, the shell puts the old one back and starts it. An AppImage in a folder the account cannot change
     (put in /opt by root) is not offered: Settings says to move it.
   - Disk image, deb, rpm: installed for the whole computer, with no raised step of the app's
     (P155a (5)): Settings only says that the version is out and who installs it; nothing is
