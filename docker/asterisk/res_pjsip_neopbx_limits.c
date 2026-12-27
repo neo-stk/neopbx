@@ -15,6 +15,9 @@
  * leaves out what is over the limits in neopbx_limits.conf. docs/security.md in NeoPBX's
  * repository has the rules.
  *
+ * The section [blocked] names networks whose requests are refused here as res_pjsip_acl would,
+ * except for calls to emergency numbers (on_blocked). What follows is for all other addresses.
+ *
  * What always passes, in this order: an address of [exempt] (the lines' providers),
  * a call to an emergency number of [emergency], and a request inside a call
  * that is there. A phone that registered has an allowance of its own, by its address, port
@@ -34,7 +37,11 @@
 #include "asterisk.h"
 
 #include <arpa/inet.h>
+#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include <pthread.h>
+#include <sys/stat.h>
 #include <time.h>
 
 #include <pjsip.h>
@@ -46,6 +53,7 @@
 #include "asterisk/manager.h"
 #include "asterisk/module.h"
 #include "asterisk/options.h"
+#include "asterisk/paths.h"
 #include "asterisk/res_pjsip.h"
 #include "asterisk/utils.h"
 #include "asterisk/vector.h"
@@ -73,6 +81,16 @@
 #define MAX_ANSWERS 50
 #define RETRY_AFTER 5
 #define USER_SIZE 48
+/*! \brief Requests a second for calls to emergency numbers from a blocked address, and from one user
+ * there. A call takes two */
+#define BLOCKED_ADDRESS_RATE 20
+#define BLOCKED_PHONE_RATE 1
+/*! \brief After this many wrong passwords in them a phone's calls from there are left out, until
+ * BLOCKED_WRONG_MS after the last. It is what source_get() gives a new source at a rate of 1 */
+#define BLOCKED_WRONG BURST_SECONDS
+#define BLOCKED_WRONG_MS (600 * 1000LL)
+/*! \brief How many codes before an emergency number from there are read */
+#define BLOCKED_CODES 3
 
 enum source_kind {
 	/*! Everyone at an address, an IPv6 address as its /64 */
@@ -85,6 +103,12 @@ enum source_kind {
 	SOURCE_USER,
 	/*! What is set aside at an address for its SOURCE_USERs */
 	SOURCE_ASIDE,
+	/*! Everyone at a blocked address, for calls to emergency numbers */
+	SOURCE_BLOCKED_ADDRESS,
+	/*! One user there */
+	SOURCE_BLOCKED_PHONE,
+	/*! The wrong passwords for one phone there */
+	SOURCE_BLOCKED_WRONG,
 };
 
 /*! \brief What a source is found by; compared as bytes, so it is cleared before use */
@@ -117,6 +141,26 @@ struct network {
 
 AST_VECTOR(networks, struct network);
 
+struct range {
+	unsigned char first[16];
+	unsigned char last[16];
+};
+
+/*! \brief Networks as ranges, sorted and without overlaps: the list may hold many thousand and is
+ * searched for every request */
+AST_VECTOR(ranges, struct range);
+
+/*! \brief The section [blocked]. The first list of networks is for IPv6, the second for IPv4 */
+struct blocked {
+	struct ranges networks[2];
+	/*! What is not blocked, also inside a blocked network */
+	struct ranges except[2];
+	/*! Every way to dial an emergency number, whole and sorted; an X stands for any digit */
+	struct ast_vector_string numbers;
+	/*! What may stand before one, up to BLOCKED_CODES times: the codes that hide the caller */
+	struct ast_vector_string codes;
+};
+
 struct settings {
 	/*! Requests a second; 0 is no limit */
 	int address_rate;
@@ -126,6 +170,7 @@ struct settings {
 	 * from, and allowed addresses. Only the limit per phone counts there */
 	struct networks shared;
 	struct ast_vector_string emergency;
+	struct blocked blocked;
 };
 
 /*! \brief Guards settings and sources */
@@ -149,9 +194,19 @@ static int64_t now_ms(void)
 
 static void settings_free(struct settings *s)
 {
+	int i;
+
 	if (!s) {
 		return;
 	}
+	for (i = 0; i < 2; i++) {
+		AST_VECTOR_FREE(&s->blocked.networks[i]);
+		AST_VECTOR_FREE(&s->blocked.except[i]);
+	}
+	AST_VECTOR_CALLBACK_VOID(&s->blocked.numbers, ast_free);
+	AST_VECTOR_FREE(&s->blocked.numbers);
+	AST_VECTOR_CALLBACK_VOID(&s->blocked.codes, ast_free);
+	AST_VECTOR_FREE(&s->blocked.codes);
 	AST_VECTOR_FREE(&s->exempt);
 	AST_VECTOR_FREE(&s->shared);
 	AST_VECTOR_CALLBACK_VOID(&s->emergency, ast_free);
@@ -208,6 +263,119 @@ static int networks_hold(const struct networks *nets, const unsigned char *addr)
 	return 0;
 }
 
+static int is_ipv4(const unsigned char *addr)
+{
+	static const unsigned char mapped[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff };
+
+	return !memcmp(addr, mapped, sizeof(mapped));
+}
+
+static int ranges_add(struct ranges *lists, const struct network *net)
+{
+	struct range r;
+	int i;
+
+	for (i = 0; i < 16; i++) {
+		int bits = MAX(0, MIN(8, net->bits - 8 * i));
+		unsigned char mask = 0xff << (8 - bits);
+
+		r.first[i] = net->addr[i] & mask;
+		r.last[i] = r.first[i] | (unsigned char) ~mask;
+	}
+	return AST_VECTOR_APPEND(&lists[net->bits >= 96 && is_ipv4(net->addr)], r);
+}
+
+static int range_compare(const void *a, const void *b)
+{
+	return memcmp(((const struct range *) a)->first, ((const struct range *) b)->first, 16);
+}
+
+/*! \brief Sorts the ranges and joins those that overlap */
+static void ranges_sort(struct ranges *list)
+{
+	int count = AST_VECTOR_SIZE(list);
+	int last = 0;
+	int i;
+
+	if (count < 2) {
+		return;
+	}
+	AST_VECTOR_SORT(list, range_compare);
+	for (i = 1; i < count; i++) {
+		struct range *before = AST_VECTOR_GET_ADDR(list, last);
+		struct range *r = AST_VECTOR_GET_ADDR(list, i);
+
+		if (memcmp(r->first, before->last, 16) > 0) {
+			*AST_VECTOR_GET_ADDR(list, ++last) = *r;
+		} else if (memcmp(r->last, before->last, 16) > 0) {
+			memcpy(before->last, r->last, 16);
+		}
+	}
+	list->current = last + 1;
+}
+
+static int ranges_hold(const struct ranges *lists, const unsigned char *addr)
+{
+	const struct ranges *list = &lists[is_ipv4(addr)];
+	int low = 0;
+	int high = AST_VECTOR_SIZE(list);
+
+	/* The first range that starts after the address; the one before it may hold it */
+	while (low < high) {
+		int middle = low + (high - low) / 2;
+
+		if (memcmp(AST_VECTOR_GET_ADDR(list, middle)->first, addr, 16) > 0) {
+			high = middle;
+		} else {
+			low = middle + 1;
+		}
+	}
+	return low > 0 && memcmp(AST_VECTOR_GET_ADDR(list, low - 1)->last, addr, 16) >= 0;
+}
+
+static int string_compare(const void *a, const void *b)
+{
+	return strcmp(*(char *const *) a, *(char *const *) b);
+}
+
+/*! \brief Reads the section [blocked]; a line that does not read is left out */
+static int blocked_read(struct ast_config *cfg, struct blocked *b)
+{
+	struct ast_variable *v;
+	int i;
+
+	for (v = ast_variable_browse(cfg, "blocked"); v; v = v->next) {
+		struct ranges *lists = !strcasecmp(v->name, "network") ? b->networks
+			: !strcasecmp(v->name, "except") ? b->except : NULL;
+		struct ast_vector_string *strings = !strcasecmp(v->name, "number") ? &b->numbers
+			: !strcasecmp(v->name, "code") ? &b->codes : NULL;
+		struct network net;
+
+		if ((!lists && !strings) || (lists && network_parse(v->value, &net)) || (strings && ast_strlen_zero(v->value))) {
+			ast_log(LOG_WARNING, "%s: cannot read %s at line %d\n", CONFIG_FILE, v->name, v->lineno);
+		} else if (lists) {
+			if (ranges_add(lists, &net)) {
+				return -1;
+			}
+		} else {
+			char *text = ast_strdup(v->value);
+
+			if (!text || AST_VECTOR_APPEND(strings, text)) {
+				ast_free(text);
+				return -1;
+			}
+		}
+	}
+	for (i = 0; i < 2; i++) {
+		ranges_sort(&b->networks[i]);
+		ranges_sort(&b->except[i]);
+	}
+	if (AST_VECTOR_SIZE(&b->numbers)) {
+		AST_VECTOR_SORT(&b->numbers, string_compare);
+	}
+	return 0;
+}
+
 static struct settings *settings_read(struct ast_config *cfg)
 {
 	struct settings *s = ast_calloc(1, sizeof(*s));
@@ -247,6 +415,9 @@ static struct settings *settings_read(struct ast_config *cfg)
 			goto fail;
 		}
 	}
+	if (blocked_read(cfg, &s->blocked)) {
+		goto fail;
+	}
 	return s;
 
 fail:
@@ -254,16 +425,38 @@ fail:
 	return NULL;
 }
 
+/*!
+ * \brief Whether the file is there, when Asterisk says it is missing
+ *
+ * It says so too of one that it cannot open, for want of a file descriptor for
+ * example. Only a file that is known not to be there counts as missing.
+ */
+static int file_is_there(void)
+{
+	char path[PATH_MAX];
+	struct stat st;
+
+	snprintf(path, sizeof(path), "%s/%s", ast_config_AST_CONFIG_DIR, CONFIG_FILE);
+	return !stat(path, &st) || errno != ENOENT;
+}
+
 /*! \brief Reads the settings; without the file nothing is limited */
 static int settings_load(int reload)
 {
-	struct ast_flags flags = { reload ? CONFIG_FLAG_FILEUNCHANGED : 0 };
+	/* The file was not opened the last time, and Asterisk takes it for one it knows */
+	static int unread;
+	struct ast_flags flags = { reload && !unread ? CONFIG_FLAG_FILEUNCHANGED : 0 };
 	struct ast_config *cfg = ast_config_load(CONFIG_FILE, flags);
 	struct settings *s;
 	struct settings *old;
 
 	if (cfg == CONFIG_STATUS_FILEUNCHANGED) {
 		return 0;
+	}
+	unread = cfg == CONFIG_STATUS_FILEMISSING && file_is_there();
+	if (unread) {
+		ast_log(LOG_ERROR, "%s is there but cannot be opened; the limits stay as they were\n", CONFIG_FILE);
+		return -1;
 	}
 	if (cfg == CONFIG_STATUS_FILEINVALID) {
 		ast_log(LOG_ERROR, "%s does not read; the limits stay as they were\n", CONFIG_FILE);
@@ -299,13 +492,6 @@ static int address_of(const pj_sockaddr *sa, unsigned char *addr, unsigned short
 	}
 	*port = pj_sockaddr_get_port(sa);
 	return 0;
-}
-
-static int is_ipv4(const unsigned char *addr)
-{
-	static const unsigned char mapped[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff };
-
-	return !memcmp(addr, mapped, sizeof(mapped));
 }
 
 static void address_text(const struct source_key *key, char *buf, size_t size)
@@ -488,6 +674,140 @@ static int is_emergency(const struct settings *s, pjsip_uri *uri)
 	return ends_emergency(s, digits, len);
 }
 
+/*! \brief The bytes at p that only separate digits, as numbering.EmergencyKey of the server has them */
+static int separator(const char *p, int left)
+{
+	static const char *const wide[] = {
+		"\u00ad", "\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212",
+		"\u2002", "\u2003", "\u2004", "\u2005", "\u2006", "\u2007", "\u2008", "\u2009", "\u200a",
+		"\u202f", "\u205f", "\u3000",
+	};
+	int i;
+
+	for (i = 0; (*p & 0x80) && i < ARRAY_LEN(wide); i++) {
+		int n = strlen(wide[i]);
+
+		if (n <= left && !memcmp(p, wide[i], n)) {
+			return n;
+		}
+	}
+	/* The last two are a no-break space */
+	return *p && strchr(" \t\n\v\f\r-./()\xc2\xa0", *p) ? 1 : 0;
+}
+
+/*!
+ * \brief Reads the number of a dialled string as the server does (numbering.EmergencyKey)
+ *
+ * It ends at a pause, tones or parameters, separators and a # sent as the send key are left out.
+ * \return its length, 0 with any other character in it
+ */
+static int dialled_number(const pj_str_t *user, char *number)
+{
+	/* Asterisk dials no more of it than this */
+	int size = MIN(user->slen, AST_MAX_EXTENSION - 1);
+	int len = 0;
+	int end;
+	int i = 0;
+
+	while (i < size) {
+		const char *p = user->ptr + i;
+		int skip = separator(p, size - i);
+
+		if (skip) {
+			i += skip;
+		} else if (*p && strchr("0123456789*#+", *p)) {
+			number[len++] = *p;
+			i++;
+		} else if ((*p && strchr(";,:xXpPwW", *p)) || (size - i >= 3 && !strncasecmp(p, "ext", 3))) {
+			break;
+		} else {
+			return 0;
+		}
+	}
+	for (end = len; end > 0 && number[end - 1] == '#'; end--) {
+	}
+	return end > 0 && isdigit((unsigned char) number[end - 1]) ? end : len;
+}
+
+/*! \brief The first of the sorted forms from low to high that has c or more at a place, where all
+ * are the same before it */
+static int forms_from(const struct ast_vector_string *forms, int at, int c, int low, int high)
+{
+	while (low < high) {
+		int middle = low + (high - low) / 2;
+
+		if ((unsigned char) AST_VECTOR_GET(forms, middle)[at] < c) {
+			low = middle + 1;
+		} else {
+			high = middle;
+		}
+	}
+	return low;
+}
+
+/*!
+ * \brief Whether a number is one of the sorted forms from low to high, which begin like it up to a
+ * place
+ *
+ * Each character narrows them down with a binary search, so that thousands take little longer than
+ * a few.
+ */
+static int is_form(const struct ast_vector_string *forms, const char *number, int len, int at, int low, int high)
+{
+	for (; at < len && low < high; at++) {
+		int c = (unsigned char) number[at];
+
+		if (isdigit(c)) {
+			int any = forms_from(forms, at, 'X', low, high);
+
+			if (is_form(forms, number, len, at + 1, any, forms_from(forms, at, 'X' + 1, any, high))) {
+				return 1;
+			}
+		}
+		low = forms_from(forms, at, c, low, high);
+		high = forms_from(forms, at, c + 1, low, high);
+	}
+	/* The one that ends here comes before the longer ones */
+	return low < high && !AST_VECTOR_GET(forms, low)[len];
+}
+
+/*! \brief Whether a number is an emergency number after so many codes at most */
+static int is_blocked_number(const struct blocked *b, const char *number, int len, int codes)
+{
+	int i;
+
+	if (is_form(&b->numbers, number, len, 0, 0, AST_VECTOR_SIZE(&b->numbers))) {
+		return 1;
+	}
+	for (i = 0; codes > 0 && i < AST_VECTOR_SIZE(&b->codes); i++) {
+		const char *code = AST_VECTOR_GET(&b->codes, i);
+		int n = strlen(code);
+
+		if (n < len && !memcmp(number, code, n) && is_blocked_number(b, number + n, len - n, codes - 1)) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/*!
+ * \brief Whether a URI dials an emergency number and nothing else; limits_lock is held
+ *
+ * As against is_emergency() the whole number has to be one of [blocked], after any codes.
+ */
+static int is_only_emergency(const struct blocked *b, pjsip_uri *uri)
+{
+	char number[AST_MAX_EXTENSION];
+	pj_str_t user;
+	int len;
+
+	if (!uri_user(uri, &user)) {
+		return 0;
+	}
+	len = dialled_number(&user, number);
+	return len && is_blocked_number(b, number, len, BLOCKED_CODES);
+}
+
 /*! \brief Whether the request can belong to a call, as against a registration or a subscription */
 static int is_call_method(const pjsip_method *method)
 {
@@ -548,6 +868,220 @@ static void answer_busy(pjsip_rx_data *rdata)
 	pjsip_endpt_respond_stateless(ast_sip_get_pjsip_endpoint(), rdata, PJSIP_SC_SERVICE_UNAVAILABLE, NULL, &hdrs, NULL);
 }
 
+/*! \brief Leaves out a request of a source that is over its limit */
+static void leave_out(pjsip_rx_data *rdata, const struct source_key *key, int64_t now)
+{
+	struct source *over;
+	int answer = 0;
+
+	ast_mutex_lock(&limits_lock);
+	/* The sweep may have forgotten it meanwhile */
+	if ((over = source_get(key, 0, now))) {
+		answer = over->dropped++ < MAX_ANSWERS;
+	}
+	ast_mutex_unlock(&limits_lock);
+
+	/* Over UDP there is no answer: a phone sends again after half a second, then after one
+	 * and so on, and gets through once there is room. A 503 would make it give up, and would
+	 * go to whoever the sender claims to be. */
+	if (answer && rdata->msg_info.msg->line.req.method.id != PJSIP_ACK_METHOD
+		&& PJSIP_TRANSPORT_IS_RELIABLE(rdata->tp_info.transport)) {
+		answer_busy(rdata);
+	}
+}
+
+/*! \brief Refuses a request as res_pjsip_acl does */
+static void refuse_blocked(pjsip_rx_data *rdata)
+{
+	char address[PJ_INET6_ADDRSTRLEN + 10];
+
+	/* The address list's own line, so neopbx-asterisk-log counts it with the others */
+	ast_log(__LOG_WARNING, "res_pjsip_acl.c", 158, "apply_acl", "Incoming SIP message from %s did not pass ACL test\n",
+		pj_sockaddr_print(&rdata->pkt_info.src_addr, address, sizeof(address), 3));
+	if (rdata->msg_info.msg->line.req.method.id != PJSIP_ACK_METHOD) {
+		pjsip_endpt_respond_stateless(ast_sip_get_pjsip_endpoint(), rdata, PJSIP_SC_FORBIDDEN, NULL, NULL, NULL);
+	}
+}
+
+/*! \brief Whether the password in a request is wrong. Asterisk checks it again after this module,
+ * and answers and reports it as from any address */
+static int password_wrong(pjsip_rx_data *rdata, struct ast_sip_endpoint *endpoint)
+{
+	pjsip_tx_data *tdata;
+	int wrong;
+
+	if (pjsip_endpt_create_response(ast_sip_get_pjsip_endpoint(), rdata, PJSIP_SC_UNAUTHORIZED, NULL, &tdata) != PJ_SUCCESS) {
+		return 1;
+	}
+	wrong = ast_sip_check_authentication(endpoint, rdata, tdata) == AST_SIP_AUTHENTICATION_FAILED;
+	pjsip_tx_data_dec_ref(tdata);
+	return wrong;
+}
+
+/*! \brief Whether a request came over TCP or TLS, where nobody else can send as this address */
+static int is_stream(pjsip_rx_data *rdata)
+{
+	return PJSIP_TRANSPORT_IS_RELIABLE(rdata->tp_info.transport) ? 1 : 0;
+}
+
+/*!
+ * \brief Whether a call to an emergency number from a blocked address is over what is allowed there
+ *
+ * What comes over TCP and TLS counts apart from what comes over UDP, where the sender may be
+ * forged, and there each connection of a user has its own part.
+ */
+static int over_blocked(pjsip_rx_data *rdata, const unsigned char *addr, const pj_str_t *user, int64_t now, struct source_key *over)
+{
+	int stream = is_stream(rdata);
+	struct source_key key;
+	struct source *everyone;
+	struct source *phone = NULL;
+	int is_over;
+
+	key_fill(over, SOURCE_BLOCKED_ADDRESS, addr, 0, NULL);
+	over->port = stream;
+	key_fill(&key, SOURCE_BLOCKED_PHONE, addr, 0, user);
+	key.port = stream ? pj_sockaddr_get_port(&rdata->pkt_info.src_addr) : 0;
+	ast_mutex_lock(&limits_lock);
+	everyone = source_get(over, BLOCKED_ADDRESS_RATE, now);
+	is_over = everyone && !source_has(everyone, BLOCKED_ADDRESS_RATE, now);
+	/* Names take room only within the limit of their address */
+	if (!is_over && (phone = source_get(&key, BLOCKED_PHONE_RATE, now)) && !source_has(phone, BLOCKED_PHONE_RATE, now)) {
+		*over = key;
+		is_over = 1;
+	}
+	if (!is_over && everyone) {
+		everyone->left--;
+	}
+	if (!is_over && phone) {
+		phone->left--;
+	}
+	ast_mutex_unlock(&limits_lock);
+	return is_over;
+}
+
+/*!
+ * \brief Whether a phone had too many wrong passwords in such calls, this one not counted
+ *
+ * They count against the phone they are for, so whoever tries them for one takes nothing from the
+ * others at the address. A name that is no phone counts like one, so nobody learns which are.
+ */
+static int over_wrong(pjsip_rx_data *rdata, struct ast_sip_endpoint *endpoint, const unsigned char *addr, const pj_str_t *user,
+	int64_t now, struct source_key *over)
+{
+	pj_str_t name = *user;
+	struct source *tries;
+	int is_over;
+
+	if (endpoint) {
+		pj_cstr(&name, ast_sorcery_object_get_id(endpoint));
+	}
+	key_fill(over, SOURCE_BLOCKED_WRONG, addr, 0, &name);
+	over->port = is_stream(rdata);
+	ast_mutex_lock(&limits_lock);
+	/* These stay for a while: made-up names must not take the room of what counts now. Without
+	 * room to count there is no try for a phone, not even with the right password: the answer
+	 * would tell it from a wrong one */
+	if ((tries = source_get(over, endpoint || source_count < MAX_SOURCES / 4 ? 1 : 0, now))) {
+		is_over = tries->until > now && tries->left < 1;
+		tries->at = now;
+	} else {
+		is_over = endpoint != NULL;
+	}
+	ast_mutex_unlock(&limits_lock);
+	return is_over;
+}
+
+static void count_wrong(const struct source_key *key, int64_t now)
+{
+	struct source *tries;
+
+	ast_mutex_lock(&limits_lock);
+	if ((tries = source_get(key, 0, now))) {
+		if (tries->until <= now) {
+			tries->left = BLOCKED_WRONG;
+		}
+		tries->left--;
+		tries->until = now + BLOCKED_WRONG_MS;
+	}
+	ast_mutex_unlock(&limits_lock);
+}
+
+enum blocked_verdict {
+	BLOCKED_PASS,
+	BLOCKED_LEAVE_OUT,
+	BLOCKED_REFUSE,
+};
+
+/*! \brief What becomes of a call to an emergency number from a blocked address; over is the limit it
+ * is left out for */
+static enum blocked_verdict emergency_from_blocked(pjsip_rx_data *rdata, const unsigned char *addr, pj_str_t user, int64_t now,
+	struct source_key *over)
+{
+	RAII_VAR(struct ast_sip_endpoint *, endpoint, NULL, ao2_cleanup);
+	RAII_VAR(struct ast_sip_endpoint *, asked, NULL, ao2_cleanup);
+	const char *options = user.slen > 0 ? memchr(user.ptr, ';', user.slen) : NULL;
+
+	/* Asterisk looks the name up without its options: with others it is the same phone */
+	if (options) {
+		user.slen = options - user.ptr;
+	}
+	if (over_blocked(rdata, addr, &user, now, over)) {
+		return BLOCKED_LEAVE_OUT;
+	}
+	/* The one Asterisk will ask for the password: its artificial endpoint for a name it doesn't
+	 * know. A line found by its address is asked for none, and no call from here goes without */
+	endpoint = ast_sip_identify_endpoint(rdata);
+	asked = endpoint ? ao2_bump(endpoint) : ast_sip_get_artificial_endpoint();
+	if (!ast_sip_requires_authentication(asked, rdata)) {
+		return BLOCKED_REFUSE;
+	}
+	if (pjsip_msg_find_hdr(rdata->msg_info.msg, PJSIP_H_AUTHORIZATION, NULL)) {
+		if (over_wrong(rdata, endpoint, addr, &user, now, over)) {
+			return BLOCKED_LEAVE_OUT;
+		}
+		if (password_wrong(rdata, asked)) {
+			count_wrong(over, now);
+		}
+	}
+	return BLOCKED_PASS;
+}
+
+/*!
+ * \brief A request from a blocked address
+ *
+ * It is refused, but for a call to an emergency number, which goes on to the check of its
+ * password like any other, and for what belongs to a call that is there. REFER and Replaces are
+ * refused there too: they lead to other calls.
+ */
+static pj_bool_t on_blocked(pjsip_rx_data *rdata, const unsigned char *addr, const pj_str_t *user, int emergency,
+	int64_t now)
+{
+	static const pj_str_t replaces = { "Replaces", 8 };
+	const pjsip_method *method = &rdata->msg_info.msg->line.req.method;
+	struct source_key over;
+
+	if (!is_call_method(method) || !pj_strcmp2(&method->name, "REFER")
+		|| pjsip_msg_find_hdr_by_name(rdata->msg_info.msg, &replaces, NULL)) {
+		refuse_blocked(rdata);
+		return PJ_TRUE;
+	}
+	if (in_call(rdata)) {
+		return PJ_FALSE;
+	}
+	switch (emergency ? emergency_from_blocked(rdata, addr, *user, now, &over) : BLOCKED_REFUSE) {
+	case BLOCKED_PASS:
+		return PJ_FALSE;
+	case BLOCKED_LEAVE_OUT:
+		leave_out(rdata, &over, now);
+		return PJ_TRUE;
+	case BLOCKED_REFUSE:
+		break;
+	}
+	refuse_blocked(rdata);
+	return PJ_TRUE;
+}
+
 static pj_bool_t limits_on_rx_request(pjsip_rx_data *rdata)
 {
 	const pjsip_method *method = &rdata->msg_info.msg->line.req.method;
@@ -561,7 +1095,6 @@ static pj_bool_t limits_on_rx_request(pjsip_rx_data *rdata)
 	unsigned char addr[16];
 	unsigned short port;
 	pj_str_t user = { NULL, 0 };
-	int answer = 0;
 
 	/* Until Asterisk has started it answers nobody, and the phones that try meanwhile must
 	 * not find their allowance used up */
@@ -572,6 +1105,13 @@ static pj_bool_t limits_on_rx_request(pjsip_rx_data *rdata)
 	uri_user(rdata->msg_info.from->uri, &user);
 
 	ast_mutex_lock(&limits_lock);
+	if (settings && ranges_hold(settings->blocked.networks, addr) && !ranges_hold(settings->blocked.except, addr)) {
+		int emergency = method->id == PJSIP_INVITE_METHOD
+			&& is_only_emergency(&settings->blocked, rdata->msg_info.msg->line.req.uri);
+
+		ast_mutex_unlock(&limits_lock);
+		return on_blocked(rdata, addr, &user, emergency, now);
+	}
 	if (!settings || (!settings->address_rate && !settings->phone_rate)
 		|| networks_hold(&settings->exempt, addr)
 		|| (call_method && is_emergency(settings, rdata->msg_info.msg->line.req.uri))) {
@@ -645,21 +1185,7 @@ static pj_bool_t limits_on_rx_request(pjsip_rx_data *rdata)
 	if (call_method && in_call(rdata)) {
 		return PJ_FALSE;
 	}
-
-	ast_mutex_lock(&limits_lock);
-	/* The sweep may have forgotten it meanwhile */
-	if ((over = source_get(&key, 0, now))) {
-		answer = over->dropped++ < MAX_ANSWERS;
-	}
-	ast_mutex_unlock(&limits_lock);
-
-	/* Over UDP there is no answer: a phone sends again after half a second, then after one
-	 * and so on, and gets through once there is room. A 503 would make it give up, and would
-	 * go to whoever the sender claims to be. */
-	if (answer && method->id != PJSIP_ACK_METHOD
-		&& PJSIP_TRANSPORT_IS_RELIABLE(rdata->tp_info.transport)) {
-		answer_busy(rdata);
-	}
+	leave_out(rdata, &key, now);
 	return PJ_TRUE;
 }
 
@@ -786,7 +1312,7 @@ static void *sweep_run(void *data)
 				"User: %s\r\n"
 				"Registered: %s\r\n"
 				"Dropped: %u\r\n",
-				address, key->kind == SOURCE_ADDRESS ? "address" : "phone", user,
+				address, key->kind == SOURCE_ADDRESS || key->kind == SOURCE_BLOCKED_ADDRESS ? "address" : "phone", user,
 				key->kind == SOURCE_KNOWN ? "yes" : "no", reports[i].dropped);
 		}
 		ast_mutex_lock(&limits_lock);

@@ -487,6 +487,16 @@ func (s *Service) takeContacts(ev asterisk.ContactsListed) {
 // when a phone Asterisk had not checked turns out to be gone.
 func (s *Service) noteContact(e asterisk.ContactStatusChange) {
 	r := e.Endpoint.Resource
+	if e.Endpoint.Tech == "PJSIP" && strings.HasPrefix(r, engine.TrunkEndpointPrefix) {
+		// For watchDownLines, once a contact: Asterisk tells its change for each
+		// endpoint that shares it, and the line's own has its address of record
+		if e.Contact.AOR != "" && e.Contact.AOR != r {
+			return
+		}
+		s.mu.Lock()
+		s.st.contacts.Note(e)
+		s.mu.Unlock()
+	}
 	if e.Endpoint.Tech != "PJSIP" || !strings.HasPrefix(r, engine.EndpointPrefix) {
 		return
 	}

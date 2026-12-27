@@ -92,16 +92,26 @@ func TestWhatTheEngineAsksNeverWaitsForTheDatabase(t *testing.T) {
 			return nil
 		},
 	}
-	calls.Changed()
+	// Until its job runs, a store reads the database for whoever asks
+	type asker struct{}
+	var itself atomic.Bool
+	unhook := db.SetQueryHook(func(ctx context.Context, _ string) {
+		if ctx.Value(asker{}) != nil {
+			itself.Store(true)
+		}
+	})
 	for name, ask := range questions {
 		for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(5 * time.Millisecond) {
-			if err := ask(ctx); err == nil {
+			calls.Changed()
+			itself.Store(false)
+			if err := ask(context.WithValue(ctx, asker{}, true)); err == nil && !itself.Load() {
 				break
 			} else if time.Now().After(deadline) {
-				t.Fatalf("%s before the database stands still: %v", name, err)
+				t.Fatalf("%s before the database stands still: %v, read for the one who asks: %v", name, err, itself.Load())
 			}
 		}
 	}
+	unhook()
 
 	release := make(chan struct{})
 	restore := db.SetQueryHook(func(ctx context.Context, _ string) {

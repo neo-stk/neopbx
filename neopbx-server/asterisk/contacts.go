@@ -3,6 +3,7 @@ package asterisk
 import (
 	"crypto/md5"
 	"encoding/hex"
+	"maps"
 )
 
 // ListedContact is one contact of Asterisk's own list. Asterisk cuts long
@@ -85,6 +86,11 @@ func (c *Contacts) List(contacts []ListedContact) {
 // Drop forgets an endpoint's contacts.
 func (c *Contacts) Drop(resource string) { delete(c.byResource, resource) }
 
+// DropFunc forgets the contacts of the endpoints gone is true for.
+func (c *Contacts) DropFunc(gone func(resource string) bool) {
+	maps.DeleteFunc(c.byResource, func(res string, _ map[string]ContactStatus) bool { return gone(res) })
+}
+
 // Unchecked reports whether an endpoint has a contact Asterisk has not
 // checked yet: a new registration before the answer to the first OPTIONS, or
 // one from before Asterisk's restart. Asterisk calls the endpoint offline, but
@@ -146,4 +152,14 @@ func (c *Contacts) AllUnchecked() []string {
 		}
 	}
 	return out
+}
+
+// Reachable reports whether a contact of the endpoint answered its last check.
+func (c *Contacts) Reachable(resource string) bool {
+	for _, st := range c.byResource[resource] {
+		if st == ContactReachable {
+			return true
+		}
+	}
+	return false
 }

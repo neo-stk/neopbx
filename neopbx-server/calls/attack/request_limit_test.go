@@ -34,6 +34,12 @@ func flood(t *testing.T, ip, registrar string, perSecond int, user func(i int) s
 // send is flood for any method.
 func send(t *testing.T, ip, registrar, method string, perSecond int, user func(i int) string) (stop func() (sent, answered int64)) {
 	t.Helper()
+	return sendTo(t, ip, registrar, method, registrar, perSecond, user)
+}
+
+// sendTo is send to a number at the registrar ("112@" and its address).
+func sendTo(t *testing.T, ip, registrar, method, to string, perSecond int, user func(i int) string) (stop func() (sent, answered int64)) {
+	t.Helper()
 	conn, err := net.DialUDP("udp4", &net.UDPAddr{IP: net.ParseIP(ip)}, mustUDP(t, registrar))
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +78,7 @@ func send(t *testing.T, ip, registrar, method string, perSecond int, user func(i
 			u := user(i)
 			fmt.Fprintf(conn, "%s sip:%s SIP/2.0\r\nVia: SIP/2.0/UDP %s;branch=z9hG4bKflood%d;rport\r\nMax-Forwards: 70\r\n"+
 				"From: <sip:%s@%s>;tag=f%d\r\nTo: <sip:%s@%s>\r\nCall-ID: flood-%d-%s\r\nCSeq: 1 %s\r\nContact: <sip:%s@%s>\r\nContent-Length: 0\r\n\r\n",
-				method, registrar, local, i, u, registrar, i, u, registrar, i, local, method, u, local)
+				method, to, local, i, u, registrar, i, u, registrar, i, local, method, u, local)
 			sent.Add(1)
 		}
 	}()

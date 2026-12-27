@@ -51,6 +51,34 @@ in the live state: the background poll (every 15 seconds) reads the contacts too
 event of such a line passes on no reachability (#510). Its endpoint says offline after Asterisk
 starts and online after a reload, which tells nothing about the provider.
 
+Asterisk checks a line every minute by default (OPTIONS) and refuses calls over a line whose last check
+got no answer until the next one. So NeoPBX's Asterisk (build level 15, `line-check.patch`) asks such a line
+again 5 seconds after the check failed, which it does after 3 seconds without an answer, and once the line is
+down for 10 minutes, 30 seconds after it, also while the server is down. Once the line answers it is asked
+every minute again from the next check on. A check is never later than the line's own interval says. A line
+that goes down anew starts with the short pause; a reload changes nothing. Asterisk asks each line by itself,
+however many are at one provider. Over UDP it repeats a request without an answer for 32 seconds, so one check
+is up to 11 datagrams to each address of the provider's name: a provider that is away gets about 80 a minute
+for each line, and 20 after 10 minutes. Phones, and other systems that sign in here, are asked once a minute as
+before.
+
+Over UDP calls go out over the line again within seconds of its provider's return, or within about 33 seconds
+once it is down for 10 minutes. Over TCP and TLS that is so when the provider refused the connection meanwhile.
+When it sent nothing back at all, the connection from before stays open and the checks wait in it until the
+system sends again, which it does ever less often: the longer the provider was away, the longer the line takes,
+up to two minutes.
+
+On an older Asterisk image the server has such a line checked sooner instead (`pbx/downlines.go`); it reads the
+build after every connect and leaves the lines to an Asterisk that asks them itself. It checks a line at once,
+then every 30 seconds for the first five minutes and every minute until it is down for half an hour. After
+that only Asterisk's own checks go on, since a provider may take many requests for an attack.
+
+The lines whose requests go to the same host (the proxy, or else the provider) share the server's pauses,
+whatever their port and transport: it has one of them checked at a time, in turn, and the others as soon as
+one answers. Two names of one provider count as two hosts. A line that is not checked (`not_checked`) gets no
+request from the server either, nor does one while a connection test has it, and while the server is down
+Asterisk checks alone.
+
 A provider that answers Asterisk's checks does not make a line `up` that signs in: only its sign-in does. When
 Asterisk has started again, the server forgets what the last one said about the sign-ins, asks for them at
 once and shows such a line as `waiting` until the provider answered. Live events and webhooks (`trunk.state`) say
@@ -351,8 +379,9 @@ or when the last line rang for its full time without an answer. A line that send
 (183 with audio) and never answers counts as ringing: it is left at the ring time and the call
 comes back to it.
 
-Asterisk does not dial a line whose last check (OPTIONS) got no answer until a later check gets one, up
-to a minute later by default, though the provider may only have been slow, or away for a moment. An emergency call
+Asterisk does not dial a line whose last check (OPTIONS) got no answer until a later check gets one, some
+seconds later (up to two minutes over TCP and TLS, see [States](#states), and up to a minute by default on an
+older Asterisk image), though the provider may only have been slow, or away for a moment. An emergency call
 passes over such a line at once. When no other line took the call, the server has all lines it passed over
 checked again, at the same time, and dials those whose provider answers, in their order, each with the ring
 time per line (#3224). After that the call goes back to the lines that only rang. The providers have 4

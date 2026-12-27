@@ -148,7 +148,7 @@ AREAS = {
         "words": ["register", "bulkreg", "signin", "second", "external", "nat", "natcheck", "trunk", "trunks",
                   "trunknames", "names", "outbound", "outside", "outsidelines", "bridge", "samehosts", "password",
                   "credentials", "limits", "calllimits_total", "numbers", "dids", "order", "transports", "routing"],
-        "calls": ["line*", "ipv6_line", "own_number_line", "second_server", "shared_address", "silent_line",
+        "calls": ["line*", "down_line", "ipv6_line", "own_number_line", "second_server", "shared_address", "silent_line",
                   "slowprovider", "refused_signin", "refusal", "bulk_registration", "block_*", "provider_dns", "nat",
                   "behind_nat", "external_name", "other_domain", "routing", "realnet", "bridge*", "connection"],
         "browser": ["lines", "bridges", "sites", "calling"],

@@ -96,10 +96,20 @@ const LevelAnyStream = 13
 // emergency call goes out without it.
 const LevelLocation = 14
 
+// LevelLineChecks is the first level of NeoPBX's Asterisk build that asks a line
+// that gave no answer again after seconds (#3224, docker/asterisk/line-check.patch).
+// With an older one the server has such a line checked (watchDownLines).
+const LevelLineChecks = 15
+
+// LevelBlockedEmergency is the first level of NeoPBX's Asterisk build that lets a
+// phone at a blocked address reach emergency numbers, when neopbx_limits.conf has
+// the section [blocked] (#3205).
+const LevelBlockedEmergency = 15
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
-const ExpectedAsteriskLevel = LevelLocation
+const ExpectedAsteriskLevel = LevelLineChecks
 
 // AsteriskBuild is which build of Asterisk the server talks to, from the
 // build user NeoPBX's build sets: "neopbx level <level> <recipe ref>".

@@ -324,46 +324,57 @@ func TestALineFollowsItsProvidersIPVersion(t *testing.T) {
 
 // Only a line that Asterisk holds for unreachable is asked again after its
 // name leads elsewhere, until it answers; one that is reachable is left alone
-// (#3024).
+// (#3024). An Asterisk that asks it again by itself is told once (#3224).
 func TestOnlyAnUnreachableLineIsAskedAtItsNewAddress(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		contacts := func(one string) string {
-			return "  Contact:  trk-1/sip:sip.example.net  0a1b2c3d4e " + one + "  nan\n" +
-				"  Contact:  trk-2/sip:sip.example.com  0a1b2c3d4f Avail  1.5\n"
-		}
-		ctrl := &commandControl{}
-		ctrl.setAnswer("pjsip show contacts", contacts("Avail"))
-		s := &Service{o: Options{Control: ctrl}}
-		go s.askUnreachable(t.Context(), []string{"trk-1", "trk-2"})
-		asked := func(command string) (n int) {
-			ctrl.mu.Lock()
-			defer ctrl.mu.Unlock()
-			for _, c := range ctrl.commands {
-				if c == command {
-					n++
+	for _, tc := range []struct {
+		name, version string
+		want          int
+	}{
+		{"an older Asterisk", strings.Replace(patchedVersion, "level 15", "level 14", 1), 2},
+		{"an Asterisk that asks by itself", patchedVersion, 1},
+		{"Asterisk has not said which build it is", "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				contacts := func(one string) string {
+					return "  Contact:  trk-1/sip:sip.example.net  0a1b2c3d4e " + one + "  nan\n" +
+						"  Contact:  trk-2/sip:sip.example.com  0a1b2c3d4f Avail  1.5\n"
 				}
-			}
-			return n
-		}
-		time.Sleep(time.Second)
-		if n := asked("pjsip qualify trk-1"); n != 0 {
-			t.Errorf("a reachable line was asked %d times", n)
-		}
-		// Asterisk's own check comes back from the old address only now
-		ctrl.setAnswer("pjsip show contacts", contacts("Unavail"))
-		time.Sleep(2 * time.Second)
-		if n := asked("pjsip qualify trk-1"); n != 2 {
-			t.Errorf("the unreachable line was asked %d times, want 2", n)
-		}
-		ctrl.setAnswer("pjsip show contacts", contacts("Avail"))
-		time.Sleep(time.Minute)
-		if n := asked("pjsip qualify trk-1"); n != 2 {
-			t.Errorf("the line was asked %d times once it answered", n-2)
-		}
-		if n := asked("pjsip qualify trk-2"); n != 0 {
-			t.Errorf("the other line was asked %d times", n)
-		}
-	})
+				ctrl := &scriptControl{version: tc.version, failVersion: tc.version == ""}
+				ctrl.setAnswer("pjsip show contacts", contacts("Avail"))
+				s := &Service{o: Options{Control: ctrl}}
+				go s.askUnreachable(t.Context(), []string{"trk-1", "trk-2"})
+				asked := func(command string) (n int) {
+					ctrl.mu.Lock()
+					defer ctrl.mu.Unlock()
+					for _, c := range ctrl.commands {
+						if c == command {
+							n++
+						}
+					}
+					return n
+				}
+				time.Sleep(time.Second)
+				if n := asked("pjsip qualify trk-1"); n != 0 {
+					t.Errorf("a reachable line was asked %d times", n)
+				}
+				// Asterisk's own check comes back from the old address only now
+				ctrl.setAnswer("pjsip show contacts", contacts("Unavail"))
+				time.Sleep(2 * time.Second)
+				if n := asked("pjsip qualify trk-1"); n != tc.want {
+					t.Errorf("the unreachable line was asked %d times, want %d", n, tc.want)
+				}
+				ctrl.setAnswer("pjsip show contacts", contacts("Avail"))
+				time.Sleep(time.Minute)
+				if n := asked("pjsip qualify trk-1"); n != tc.want {
+					t.Errorf("the line was asked %d times once it answered", n-tc.want)
+				}
+				if n := asked("pjsip qualify trk-2"); n != 0 {
+					t.Errorf("the other line was asked %d times", n)
+				}
+			})
+		})
+	}
 }
 
 // Lines whose names lead to more addresses than Asterisk takes do not stop a

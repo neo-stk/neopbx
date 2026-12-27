@@ -235,7 +235,8 @@ The names the call engine relies on (decision P8):
   change within about a minute, and on a cold start without DNS writes a line's first addresses as
   soon as they resolve. A server the provider took out of its records gets no more requests from
   then on. A line that Asterisk holds for unreachable when its addresses change is asked again at
-  once instead of at its next check, up to a minute later (#3024). The file has at most 20,000
+  once instead of at its next check, up to a minute later (#3024): once on Asterisk's build level 15,
+  which goes on by itself, up to six times within 17 seconds on an older one. The file has at most 20,000
   lines. When the names lead to more, those with the most addresses get fewer, the first servers of
   their records before the others, and the log and Admin Home (`line_addresses_cut`) name the lines;
   their calls still come in from all addresses (#3031). Asterisk follows its own SRV order and fails over to the next server as

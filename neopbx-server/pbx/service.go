@@ -497,8 +497,11 @@ type state struct {
 	// contacts of this one are read.
 	online, heard map[string]bool
 	contacts      asterisk.Contacts
-	connection    int
-	devicesKnown  bool
+	// lineAt is where the requests of each line go that Asterisk has, by
+	// endpoint (lineAddresses)
+	lineAt       map[string]string
+	connection   int
+	devicesKnown bool
 	// back are the devices whose app attached its socket again, by endpoint
 	// (DeviceBack).
 	back map[string]*backDevice
@@ -668,6 +671,7 @@ func (s *Service) Start(ctx context.Context) {
 	})
 	run(func() { s.tap.run(ctx) })
 	run(func() { s.watchContacts(ctx) })
+	run(func() { s.watchDownLines(ctx) })
 	run(func() { s.watchBack(ctx) })
 	run(func() { s.watchRegistrations(ctx) })
 	run(func() { s.watchNames(ctx) })
@@ -1344,6 +1348,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		s.st.appliedAt = now
 	}
 	if err == nil {
+		s.noteLinesLocked(model.Asterisk.Trunks)
 		for _, module := range res.Reloaded {
 			delete(s.st.pending, module)
 			// A held reload counts as done for astconf; Asterisk still
