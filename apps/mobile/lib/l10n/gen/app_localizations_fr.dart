@@ -2245,6 +2245,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopUpdateRestart => 'Redémarrer';
 
   @override
+  String get desktopUpdateWaiting =>
+      'Une mise à jour de NeoPBX est déjà en cours sur cet ordinateur. Elle s’installe dès que NeoPBX y est fermé.';
+
+  @override
   String get desktopUpdateWaitsFax =>
       'Un fax est encore en route vers le système téléphonique. Redémarre une fois qu’il y est.';
 

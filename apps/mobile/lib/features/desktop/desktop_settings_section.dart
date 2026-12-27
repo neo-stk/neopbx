@@ -89,6 +89,7 @@ class DesktopSettingsSection extends ConsumerWidget {
               UpdateState(othersOpen: true) => l10n.desktopUpdateOthersOpen,
               UpdateState(failed: _?, failedReason: 'others_open') => l10n.desktopUpdateOthersOpen,
               UpdateState(failed: _?, failedReason: 'locked') => l10n.desktopUpdateLocked,
+              UpdateState(failed: _?, failedReason: 'waiting') => l10n.desktopUpdateWaiting,
               UpdateState(failed: _?, failedReason: 'interrupted') => l10n.desktopUpdateInterrupted,
               UpdateState(failed: _?, failedReason: 'no_space') => l10n.desktopUpdateNoSpace,
               UpdateState(failed: final v?) => l10n.desktopUpdateFailed('$v'),

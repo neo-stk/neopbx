@@ -653,6 +653,7 @@
   "desktopUpdateOthersOpen": "Na tomto počítači má NeoPBX otevřené někdo jiný. Aktualizaci nainstalujte, až ho zavře.",
   "desktopUpdateReady": "Verze {version} je připravena. NeoPBX se kvůli ní restartuje.",
   "desktopUpdateRestart": "Restartovat",
+  "desktopUpdateWaiting": "Aktualizace NeoPBX už v tomto počítači probíhá. Nainstaluje se, jakmile se tam NeoPBX ukončí.",
   "desktopUpdateWaitsFax": "Fax se ještě předává telefonní ústředně. Restartuj, až tam bude.",
   "desktopVoicemailMicDenied": "NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu.",
   "dialCallAgain": "Znovu zavolat {name}, {number}",

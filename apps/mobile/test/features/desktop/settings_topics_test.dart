@@ -479,6 +479,8 @@ void main() {
     // #3229: root cannot repair this one by itself, so Settings names the command
     await row(UpdateState(ready: ready, failed: AppVersion.parse('1.1.0'), failedReason: 'interrupted'));
     expect(find.textContaining('sudo dpkg --configure -a'), findsOneWidget);
+    await row(UpdateState(ready: ready, failed: AppVersion.parse('1.1.0'), failedReason: 'waiting'));
+    expect(find.textContaining('already on its way on this computer'), findsOneWidget);
   }, variant: _desktop);
 
   // #3228: only where the app installs by itself, and fixed by the policy file

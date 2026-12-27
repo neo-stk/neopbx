@@ -2193,6 +2193,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopUpdateRestart => '立即重启';
 
   @override
+  String get desktopUpdateWaiting => '此计算机上已有一个 NeoPBX 更新正在进行。NeoPBX 在那里关闭后即会安装。';
+
+  @override
   String get desktopUpdateWaitsFax => '传真仍在发往电话系统。送达后再重启。';
 
   @override
@@ -7107,6 +7110,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopUpdateRestart => '立即重新啟動';
+
+  @override
+  String get desktopUpdateWaiting => '此電腦上已有一個 NeoPBX 更新正在進行。NeoPBX 在那裡關閉後即會安裝。';
 
   @override
   String get desktopUpdateWaitsFax => '傳真仍在送往電話系統。送達後再重新啟動。';

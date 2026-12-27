@@ -2238,6 +2238,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopUpdateRestart => 'Reiniciar ahora';
 
   @override
+  String get desktopUpdateWaiting =>
+      'Ya hay una actualización de NeoPBX en curso en este ordenador. Se instala en cuanto NeoPBX se cierre allí.';
+
+  @override
   String get desktopUpdateWaitsFax => 'Un fax todavía se está enviando a la centralita. Reinicia cuando haya llegado.';
 
   @override

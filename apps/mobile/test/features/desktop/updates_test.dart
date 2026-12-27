@@ -1097,8 +1097,13 @@ void main() {
       );
       final c = start();
       await c.read(updatesProvider.notifier).check();
-      go = (_) async => calls.set(CallSamples.active);
+      final went = Completer<void>();
+      go = (_) async {
+        calls.set(CallSamples.active);
+        went.complete();
+      };
       final done = c.read(updatesProvider.notifier).installNow();
+      await went.future;
       await Future<void>.delayed(Updates.overEvery * 2);
       expect(window.events, isEmpty);
       expect(cancels, 0);
@@ -1125,9 +1130,14 @@ void main() {
         final c = start();
         final updates = c.read(updatesProvider.notifier);
         await updates.check();
-        go = (_) async => calls.set(CallSamples.active);
+        final went = Completer<void>();
+        go = (_) async {
+          calls.set(CallSamples.active);
+          went.complete();
+        };
         final first = updates.installNow();
-        await Future<void>.delayed(Updates.overEvery);
+        await went.future;
+        await pumpEventQueue();
         expect(await updates.installNow(), InstallOutcome.notNow, reason: 'the call goes on');
         calls.set(null);
         // Back at the question about waiting printouts
@@ -1154,22 +1164,45 @@ void main() {
       },
     );
 
-    test('an emergency call that begins then is never ended by it, nor the hour after', () async {
+    // The call begins and ends, or only begins, while the new version takes its place
+    for (final over in [false, true]) {
+      test('an emergency call then is never ended by it, nor the hour after (over already: $over)', () async {
+        final c = start();
+        await c.read(updatesProvider.notifier).check();
+        final went = Completer<void>();
+        go = (_) async {
+          calls.set(CallSamples.active);
+          c.read(lastEmergencyCallProvider.notifier).up();
+          if (over) calls.set(null);
+          went.complete();
+        };
+        final done = c.read(updatesProvider.notifier).installNow();
+        await went.future;
+        calls.set(null);
+        clock = const Duration(minutes: 59);
+        await Future<void>.delayed(Updates.overEvery * 2);
+        expect(window.events, isEmpty, reason: 'they may call back');
+        clock = const Duration(minutes: 61);
+        expect(await done, InstallOutcome.started);
+        expect(window.events, ['quit']);
+      });
+    }
+
+    test('an emergency call that began and ended while the package was handed over takes the update back', () async {
       final c = start();
       await c.read(updatesProvider.notifier).check();
-      go = (_) async {
-        calls.set(CallSamples.active);
+      installer = (file, kind) async {
+        clock = const Duration(minutes: 1);
         c.read(lastEmergencyCallProvider.notifier).up();
+        return true;
       };
-      final done = c.read(updatesProvider.notifier).installNow();
-      await pumpEventQueue();
-      calls.set(null);
-      clock = const Duration(minutes: 59);
-      await Future<void>.delayed(Updates.overEvery * 2);
-      expect(window.events, isEmpty, reason: 'they may call back');
-      clock = const Duration(minutes: 61);
-      expect(await done, InstallOutcome.started);
-      expect(window.events, ['quit']);
+      var went = false;
+      go = (_) async => went = true;
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect((went, cancels, window.events.length), (false, 1, 0));
+      // Asked for again, it goes in: the person knows of the call
+      installer = (file, kind) async => true;
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
     });
 
     // #3229: with an administrator's password, so only when the person asks
@@ -1209,13 +1242,31 @@ void main() {
       expect(c.read(updatesProvider).failedReason, 'locked');
     });
 
+    test('back as the new version whose install was cut off, it says once that an administrator has to help', () async {
+      final prefs = MemoryPreferencesStore();
+      for (final (reason, said) in [('interrupted', 'interrupted'), ('interrupted', null), ('failed', null)]) {
+        if (said != null || reason == 'failed') {
+          await prefs.setString(UpdateTry.key, UpdateTry(AppVersion.parse('1.1.0')!, DateTime.now()).text);
+        }
+        final c = start(kind: 'deb', password: true, preferences: prefs, failure: reason, current: '1.1.0')
+          ..read(updatesProvider);
+        await pumpEventQueue();
+        expect(c.read(updatesProvider).failedReason, said);
+      }
+    });
+
     test('a call that begins after the "go" goes on; root waits for the app, and nothing else is offered', () async {
       source = _Releases()..release('1.1.0', kind: 'deb');
       final c = start(kind: 'deb', password: true);
       await c.read(updatesProvider.notifier).check();
-      go = (_) async => calls.set(CallSamples.active);
+      final went = Completer<void>();
+      go = (_) async {
+        calls.set(CallSamples.active);
+        went.complete();
+      };
       final done = c.read(updatesProvider.notifier).installNow();
-      await Future<void>.delayed(Updates.overEvery);
+      await went.future;
+      await pumpEventQueue();
       expect(window.events, isEmpty);
       expect(c.read(updatesProvider).inPlace, AppVersion.parse('1.1.0'));
       calls.set(null);

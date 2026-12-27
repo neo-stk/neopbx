@@ -2196,6 +2196,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopUpdateRestart => '今すぐ再起動';
 
   @override
+  String get desktopUpdateWaiting => 'このコンピューターでは NeoPBX のアップデートがすでに進行中です。そこで NeoPBX が終了するとインストールされます。';
+
+  @override
   String get desktopUpdateWaitsFax => 'ファックスを電話システムへ送っている途中です。届いてから再起動してください。';
 
   @override
