@@ -36,7 +36,14 @@
 
 <Sheet open title={status ? `${status.number} ${status.name}` : t('forwarding.set_status')} {onclose}>
 	{#if status}
-		<StatusSection {status} codes={noCodes} writable onchanged={(s) => (status = s)} />
+		<StatusSection
+			{extensionId}
+			{status}
+			names={status.names}
+			codes={noCodes}
+			writable
+			onchanged={(s) => (status = s)}
+		/>
 	{:else if failed}
 		<div role="alert">
 			<p>{failed}</p>

@@ -151,7 +151,9 @@ export const Bootstrap = v.object({
 			started_at: TimeMsSet,
 			expires_at: TimeMsSet,
 			can_extend: v.boolean(),
-			server_now: TimeMsSet
+			server_now: TimeMsSet,
+			/** Permissions of the person this session lacks, as the admin lacks them */
+			left_out: v.array(v.string())
 		})
 	)
 });

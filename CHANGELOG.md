@@ -1,13 +1,8 @@
 ## [Unreleased]
 
+Read the [upgrade notes](docs/upgrade-notes.md) before you update: some people see less than before.
+
 ### Added
-- The Android app comes with each release as an APK, a preview for Android 9 and later. It looks for new versions itself,
-  over Wi-Fi alone if you like, checks their signature and installs one when you tap **Update**, never during a call. An
-  administrator can switch that off in the device management (`app_updates`) (#3231).
-- Without a push service this app stays connected, so that it rings while it is closed: also after a restart of the phone
-  or an update, before you open it. That costs battery, and Android or the maker's battery saver may still stop it, so
-  don't make it your only phone. The switch is **Stay connected for calls** under **Calls when the app is closed**
-  (#3231).
 - The desktop app installs an update by itself when nobody uses it: ten minutes without a call, a fax, a key or a click.
   It comes back as it was, in the tray or with its window; on a Linux desktop with Wayland the window comes back
   minimised. **Restart now** in the strip installs it at once. You can switch it off under **Settings**, or for everyone
@@ -23,13 +18,19 @@
   pass for the sender's domain as well, or the mail goes to the person's own address with their secret. Whoever is refused for
   that is told by mail what helps, and the log says what was missing. Some mail servers need a change, see
   [upgrade-notes.md](docs/upgrade-notes.md) (#2567).
+- Signed in as somebody, an admin has only the rights both have. Until now it was every right of that person (#3159).
+- Who sees a person's status, whether they are on a call included, depends on **See the status and presence of others**
+  alone, in the apps, call flows and webhooks too (#2629).
+- Outside calls over a bridge need minutes per day and your password to turn on. A bridge has a number of outside calls at
+  once of its own, 3 at first, and a call that came in over a bridge no longer goes out over another one (#2641).
 
 ### Fixed
 - Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
   new extension without a word (#2637).
 - The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.
   Numbers and dates keep following **Formats** (#2593).
-- Android app: with a light page the phone's back and home buttons can be seen again. They were white on white.
+- With several companies: a help line dialled at a shared phone of another company's site goes over a line of the caller's
+  own company in that country. Without such a line the call is refused. Emergency calls stay as they are (#2526).
 
 ---
 
