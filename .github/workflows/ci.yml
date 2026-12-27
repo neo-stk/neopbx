@@ -682,7 +682,8 @@ jobs:
             pkgs=./console/
             run="^($tests)\$"
           fi
-          ../.github/ci/go test -race -count=1 -timeout 20m -v -run "$run" $pkgs 2>&1 | tee "$RUNNER_TEMP/store.log"
+          # Those that need root run in "repo tests"
+          ../.github/ci/go test -race -count=1 -timeout 20m -v -run "$run" -skip '^TestAsRoot' $pkgs 2>&1 | tee "$RUNNER_TEMP/store.log"
           if grep -q -- "--- SKIP" "$RUNNER_TEMP/store.log"; then
             echo "A PostgreSQL test was skipped although the server runs"
             exit 1
