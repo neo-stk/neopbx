@@ -4,7 +4,13 @@
   or without an end. The dial codes that set each status stand below.
 -->
 <script lang="ts">
-	import { STATUSES, setStatus, type ExtensionStatus, type StatusValue } from '#lib/api/forwarding.ts';
+	import {
+		STATUSES,
+		setStatus,
+		type ExtensionStatus,
+		type StatusNames,
+		type StatusValue
+	} from '#lib/api/forwarding.ts';
 	import { formatDateTime, formatDuration } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -17,27 +23,30 @@
 	import { DURATIONS, statusLabel, statusMark } from './forwarding.ts';
 
 	interface Props {
-		status: ExtensionStatus;
+		extensionId: string;
+		/** null for somebody who may set it and not see it: only the form shows */
+		status: ExtensionStatus | null;
+		names: StatusNames;
 		/** Dial codes by status, from the feature code table */
 		codes: Map<string, string>;
 		writable: boolean;
 		onchanged: (s: ExtensionStatus) => void;
 	}
 
-	let { status, codes, writable, onchanged }: Props = $props();
+	let { extensionId, status, names, codes, writable, onchanged }: Props = $props();
 
 	const uid = $props.id();
 	// The form starts from the status as it was loaded
 	// svelte-ignore state_referenced_locally
-	let next = $state<StatusValue>(status.status);
+	let next = $state<StatusValue>(status?.status ?? 'available');
 	// svelte-ignore state_referenced_locally
-	let message = $state(status.message);
+	let message = $state(status?.message ?? '');
 	let duration = $state(0);
 	let busy = $state(false);
 	let result = $state<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
-	const label = (s: StatusValue) => statusLabel(s, status.names, t);
-	const mark = $derived(statusMark(status));
+	const label = (s: StatusValue) => statusLabel(s, names, t);
+	const mark = $derived(status && statusMark(status));
 	const durationOptions = $derived(
 		DURATIONS.map((d) => ({ value: d, label: d === 0 ? t('forwarding.duration_none') : formatDuration(d) }))
 	);
@@ -48,7 +57,7 @@
 		busy = true;
 		result = null;
 		try {
-			const saved = await setStatus(status.extension_id, {
+			const saved = await setStatus(extensionId, {
 				status: next,
 				message: message.trim(),
 				...(duration ? { duration_seconds: duration } : {})
@@ -71,13 +80,15 @@
 
 <section class="section status-section" aria-labelledby="{uid}-title">
 	<h2 id="{uid}-title">{t('forwarding.status_title')}</h2>
-	<p class="now">
-		<Status tone={mark.tone} label={mark.busy ? t('forwarding.busy_now') : label(status.status)} />
-		{#if mark.busy}<span class="muted">{t('forwarding.busy_note', { status: label(status.status) })}</span
-			>{/if}
-	</p>
-	{#if status.message}<p class="message">{status.message}</p>{/if}
-	{#if status.until}
+	{#if status && mark}
+		<p class="now">
+			<Status tone={mark.tone} label={mark.busy ? t('forwarding.busy_now') : label(status.status)} />
+			{#if mark.busy}<span class="muted">{t('forwarding.busy_note', { status: label(status.status) })}</span
+				>{/if}
+		</p>
+		{#if status.message}<p class="message">{status.message}</p>{/if}
+	{/if}
+	{#if status?.until}
 		<p class="muted until">
 			{t('forwarding.until_line', {
 				at: formatDateTime(status.until),

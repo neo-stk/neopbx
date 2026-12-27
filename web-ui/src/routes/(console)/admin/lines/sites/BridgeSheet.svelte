@@ -17,6 +17,7 @@
 	import { BRIDGE_CODECS, DEFAULT_BRIDGE_CODECS, exposedOk, hostOk, prefixOk } from '#lib/bridges/bridges.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import CodecOrder from '#lib/media/CodecOrder.svelte';
+	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -45,6 +46,7 @@
 	// svelte-ignore state_referenced_locally
 	const initial = bridge;
 	const isNew = !initial;
+	const inRange = (text: string, max: number) => /^\d{1,5}$/.test(text) && +text >= 1 && +text <= max;
 	const form = createForm({
 		initial: {
 			name: initial?.name ?? '',
@@ -62,6 +64,8 @@
 			inbound: initial?.inbound ?? true,
 			outbound: initial?.outbound ?? true,
 			outside_calls: initial?.outside_calls ?? false,
+			outside_daily_minutes: initial?.outside_daily_minutes ? String(initial.outside_daily_minutes) : '',
+			outside_call_limit: String(initial?.outside_call_limit || 3),
 			share_presence: initial?.share_presence ?? false
 		},
 		validate: (v) => ({
@@ -73,6 +77,14 @@
 			prefix: prefixOk(v.prefix.trim()) ? undefined : t('bridges.prefix_invalid'),
 			exposed: exposedOk(v.exposed) ? undefined : t('bridges.exposed_invalid'),
 			call_limit: /^\d{1,5}$/.test(v.call_limit) ? undefined : t('bridges.limit_invalid'),
+			outside_daily_minutes:
+				v.outside_calls && !inRange(v.outside_daily_minutes, 14400)
+					? t('api_errors.bridge_outside_minutes')
+					: undefined,
+			outside_call_limit:
+				v.outside_calls && !inRange(v.outside_call_limit, 1000)
+					? t('api_errors.bridge_outside_limit')
+					: undefined,
 			srtp: v.srtp !== 'off' && v.transport !== 'tls' ? t('bridges.srtp_needs_tls') : undefined
 		}),
 		submit: async (v) => {
@@ -90,6 +102,10 @@
 				outside_calls: v.outside_calls,
 				share_presence: v.share_presence
 			};
+			if (v.outside_calls) {
+				fields.outside_daily_minutes = Number(v.outside_daily_minutes);
+				fields.outside_call_limit = Number(v.outside_call_limit);
+			}
 			const mode = initial?.mode ?? v.mode;
 			if (mode !== 'register') fields.transport = v.transport;
 			if (mode === 'address') {
@@ -100,7 +116,12 @@
 				fields.mode = v.mode;
 				oncreated(await createBridge(fields));
 			} else {
-				await updateBridge(initial.id, fields);
+				try {
+					await withStepUp(() => updateBridge(initial.id, fields));
+				} catch (err) {
+					if (err instanceof StepUpCancelled) return;
+					throw err;
+				}
 				onsaved();
 			}
 		}
@@ -251,6 +272,37 @@
 					hint={t('bridges.outside_calls_hint')}
 					bind:checked={form.values.outside_calls}
 				/>
+				<ShowWhen id="bridge-outside-limits" when={form.values.outside_calls}>
+					<Field
+						label={t('bridges.outside_daily_minutes')}
+						error={form.errors.outside_daily_minutes}
+						width="short"
+						required
+					>
+						{#snippet children(f)}<Input
+								{...f}
+								type="number"
+								min={1}
+								max={14400}
+								placeholder="60"
+								bind:value={form.values.outside_daily_minutes}
+							/>{/snippet}
+					</Field>
+					<Field
+						label={t('bridges.outside_call_limit')}
+						error={form.errors.outside_call_limit}
+						width="short"
+						required
+					>
+						{#snippet children(f)}<Input
+								{...f}
+								type="number"
+								min={1}
+								max={1000}
+								bind:value={form.values.outside_call_limit}
+							/>{/snippet}
+					</Field>
+				</ShowWhen>
 				<Checkbox
 					label={t('bridges.share_presence')}
 					hint={t(

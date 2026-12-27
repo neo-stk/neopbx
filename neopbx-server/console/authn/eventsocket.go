@@ -30,8 +30,10 @@ type ConsoleSocket struct {
 	Restricted bool
 	// impersonating is the account viewed at the open, 0 for none.
 	impersonating int64
-	cookie        string
-	ip            string
+	// admin is the admin behind it, 0 for none
+	admin  int64
+	cookie string
+	ip     string
 }
 
 // Impersonating reports whether the socket views another account via "sign in as".
@@ -173,7 +175,7 @@ func (s *Service) checkConsoleSocket(ctx context.Context, cs *ConsoleSocket, ope
 	if open {
 		cs.SessionID, cs.impersonating, cs.AccountID = sess.ID, viewing, sess.AccountID
 		if viewing != 0 {
-			cs.AccountID = viewing
+			cs.AccountID, cs.admin = viewing, sess.AccountID
 		}
 		return "", true
 	}
@@ -185,10 +187,18 @@ func (s *Service) checkConsoleSocket(ctx context.Context, cs *ConsoleSocket, ope
 }
 
 // ConsoleSocketGrants are what the socket's account may do now: nothing
-// while the session must enrol a second factor first.
+// while the session must enrol a second factor first, and during "sign in as"
+// what a request of the same session may do (SignedInAs).
 func (s *Service) ConsoleSocketGrants(ctx context.Context, cs ConsoleSocket) (*access.Grants, error) {
 	if cs.Restricted {
 		return &access.Grants{AccountID: cs.AccountID, Restricted: true}, nil
+	}
+	if cs.admin != 0 {
+		g, beyond, err := s.SignedInAs(ctx, cs.admin, cs.AccountID)
+		if err == nil && beyond {
+			g = &access.Grants{AccountID: cs.AccountID, Restricted: true}
+		}
+		return g, err
 	}
 	return access.Load(ctx, s.db, cs.AccountID)
 }

@@ -45,7 +45,7 @@
 	$effect(() => {
 		if (!send) return;
 		getMyFaxMail()
-			.then((m) => (byMail = m.enabled && m.can_send ? m : null))
+			.then((m) => (byMail = m.enabled && m.can_send && m.personal_address ? m : null))
 			.catch(() => (byMail = null));
 	});
 
