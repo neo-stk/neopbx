@@ -268,6 +268,89 @@ func TestAWokenPhoneDeclinesItsCall(t *testing.T) {
 	})
 }
 
+// The server restarted while Asterisk checked a phone app: the app counts as
+// registered, since the SIP keeper holds its connection, but Asterisk refuses to
+// dial it. A call wakes it at once (#3247).
+func TestAPhoneAppThatIsNotBackFromARestartIsWoken(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		relay := newFakeRelay(t)
+		dir := t.TempDir()
+		src := &controlSource{dir: dir}
+		ast := fake.New(intclock.Real(), fake.Options{})
+		var mobile *mobilepush.Service
+		var svc *pbx.Service
+		s := newServerWith(t, db, nil, func(o *Options) {
+			o.Now = time.Now
+			var err error
+			mobile, err = mobilepush.New(mobilepush.Options{DB: db, Secret: o.Secret, Now: o.Now, HTTP: relay.srv.Client(),
+				Registered: func(id string) bool { return svc.OnlineDevices()["dev-"+id] }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			o.MobilePush = mobile
+			svc, err = pbx.New(pbx.Options{ConfigDir: dir, Source: src, Control: &noContacts{}, Link: controlLink{ast}, Sink: mobile,
+				Kept: func(context.Context) map[string]time.Duration {
+					return map[string]time.Duration{"1": 20 * time.Second, "2": 20 * time.Second}
+				},
+				Tune: func(c *engine.Config) { c.Wakeable, c.Silent = mobile.Wakeable, mobile.Silent }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			o.PBX = svc
+		})
+		svc.Start(context.Background())
+		t.Cleanup(svc.Stop)
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() { defer close(done); mobile.Run(ctx) }()
+		t.Cleanup(func() { cancel(); <-done })
+
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", pushSettingsPath, map[string]any{"mode": "own", "url": relay.srv.URL, "register": true}).want(t, 200, "register relay")
+		department := defaultDepartment(t, owner)
+		nora := s.addUser(owner, "nora", department, "user")
+		phone := s.login("nora", "nora-password", "192.0.2.50")
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "204", "name": "Nora", "account_id": nora}).want(t, 201, "extension").data()["id"].(string)
+		callerExt := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Caller Example"}).want(t, 201, "caller").data()["id"].(string)
+		app, password := mobileDevice(t, owner, ext, "Nora phone")
+		callerDev := owner.do("POST", "/api/devices", map[string]any{"extension_id": callerExt, "name": "Caller desk", "kind": "desk_phone"}).want(t, 201, "caller desk").data()["id"].(string)
+		cred := protocol.Handle() + protocol.Handle()
+		phone.headers["X-Neopbx-Sip-Password"] = password
+		phone.do("PUT", "/api/me/devices/"+app+"/push", pushRegistration(protocol.Android, strings.Repeat("d", 64), cred)).want(t, 200, "register")
+
+		src.mu.Lock()
+		src.users = []engine.Extension{{ID: ext, Number: "204", Name: "Nora", DepartmentID: department}, {ID: callerExt, Number: "201", Name: "Caller Example", DepartmentID: department}}
+		src.devices = []engine.Device{{ID: app, ExtensionID: ext}, {ID: callerDev, ExtensionID: callerExt}}
+		src.mu.Unlock()
+		if _, err := svc.Apply(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		caller := ast.AddPhone("dev-"+callerDev, asterisk.Party{Name: "Caller Example", Number: "201"}, fake.Behaviour{})
+		ast.AddPhone("dev-"+app, asterisk.Party{Name: "Nora", Number: "204"}, fake.Behaviour{}).SetOnline(false)
+		ast.Tell(asterisk.ContactStatusChange{Endpoint: asterisk.Endpoint{Tech: "PJSIP", Resource: "dev-" + app},
+			Contact: asterisk.Contact{URI: "sip:dev-" + app + "@203.0.113.10:5060", Status: asterisk.ContactUnreachable}})
+		waitMobile(t, "the app to count as registered", func() bool { return svc.OnlineDevices()["dev-"+app] })
+		if !mobile.Wakeable(app) {
+			t.Error("the app is not wakeable")
+		}
+		caller.Dial("204")
+		waitMobile(t, "the wake", func() bool { return len(relay.sent()) == 1 })
+		caller.HangUp()
+		waitMobile(t, "the caller hung up", func() bool { return caller.Calls() == 0 })
+	})
+}
+
+// noContacts is an Asterisk whose list of contacts is empty.
+type noContacts struct{ pbxControl }
+
+func (c *noContacts) Command(ctx context.Context, cmd string) (string, error) {
+	if _, err := c.pbxControl.Command(ctx, cmd); err != nil || cmd != "pjsip show contacts" {
+		return "", err
+	}
+	return "No objects found.", nil
+}
+
 // A call fax detection took from the ringing phones (#1488, #1493): its
 // answer by the fax keeps the woken phone's call ringing until the end,
 // and the end closes it when the fax brought a page (answered elsewhere,

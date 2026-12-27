@@ -3850,6 +3850,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get settingsRemove => 'Fjern fra denne telefon';
 
   @override
+  String get settingsRemoveEmergency => 'Et nødopkald er i gang. Læg på først.';
+
+  @override
   String get settingsRemoveText => 'Appen logger ud og glemmer dette telefonsystem. Du kan tilføje det igen senere.';
 
   @override

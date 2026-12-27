@@ -179,6 +179,99 @@ describe('registration', () => {
 		expect(r.uas).toHaveLength(2);
 	});
 
+	test('an emergency call outlives the session on its socket, and nothing else does (#2598)', async () => {
+		await registered();
+		await phone.call('202');
+		const ringing = r.ua().ring('204');
+		await phone.call('112');
+		const ua = r.ua();
+		const [other, emergency] = [ua.sessions[0]!, ua.sessions[2]!];
+		emergency.emit('accepted');
+		emergency.emit('confirmed');
+		phone.endSession();
+		const states = () => phone.snapshot().calls.map((c) => c.state);
+		expect(states()).toEqual(['ended', 'ended', 'active']);
+		expect(other.did).toContain('hangup');
+		// It goes on ringing on the person's other devices
+		expect(ringing.did).toEqual([]);
+		expect(ua.detached).toBe(false);
+
+		// No new call, in or out
+		const late = ua.ring('205');
+		expect(states()).toHaveLength(3);
+		expect(late.did).toEqual([]);
+		await expect(phone.call('203')).rejects.toThrow();
+
+		// A lost socket leaves the audio: the server takes no new one
+		ua.emit('disconnected', 1006);
+		expect(states()[2]).toBe('active');
+		expect(ua.detached).toBe(true);
+		expect(r.uas).toHaveLength(1);
+
+		phone.hangup(phone.snapshot().calls[2]!.id);
+		expect(emergency.did).toContain('hangup');
+		expect(ua.stopped).toBe(true);
+		expect(phone.snapshot()).toMatchObject({ registration: 'failed', error: 'signed_out' });
+	});
+
+	test('a sign-out during an emergency call leaves it a connection that comes back (#2598)', async () => {
+		await registered();
+		await phone.call('202');
+		await phone.call('112');
+		const ua = r.ua();
+		const [other, emergency] = [ua.sessions[0]!, ua.sessions[1]!];
+		emergency.emit('accepted');
+		emergency.emit('confirmed');
+		phone.endSession(true);
+		expect(other.did).toContain('hangup');
+		ua.ring('205');
+		expect(phone.snapshot().calls).toHaveLength(2);
+		await expect(phone.call('203')).rejects.toThrow();
+		ua.emit('disconnected', 1006);
+		expect(ua.detached).toBe(false);
+		expect(phone.snapshot().calls[1]!.state).toBe('recovering');
+		ua.up();
+		await settle();
+		expect(phone.snapshot().registration).toBe('registered');
+	});
+
+	test('signed out everywhere meanwhile, a lost connection ends the emergency call only once it hears nothing (#2598)', async () => {
+		vi.useFakeTimers();
+		await registered();
+		await phone.call('112');
+		const ua = r.ua();
+		const emergency = ua.sessions[0]!;
+		emergency.emit('accepted');
+		emergency.emit('confirmed');
+		phone.endSession(true);
+		// The server ended the session for good: no socket and no credentials
+		r.credentials = [{ status: 401, code: 'session_signed_out' }];
+		for (let i = 0; i < 5; i++) ua.emit('disconnected', 1006);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(ua.detached).toBe(true);
+		expect(phone.snapshot().calls[0]!.state).toBe('active');
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(phone.snapshot().calls[0]!.state).toBe('active');
+		phone.hangup(phone.snapshot().calls[0]!.id);
+		expect(phone.snapshot()).toMatchObject({ registration: 'failed', error: 'signed_out' });
+	});
+
+	test('a call that may be the emergency service calling back outlives the session too (#2598)', async () => {
+		await registered();
+		const back = r.ua().ring('030112');
+		const id = phone.snapshot().calls[0]!.id;
+		await phone.answer(id);
+		back.emit('accepted');
+		back.emit('confirmed');
+		expect(phone.emergencyCallUp()).toBe(false);
+		phone.setCallBack(id, true);
+		expect(phone.emergencyCallUp()).toBe(true);
+		await phone.endCalls();
+		phone.endSession();
+		expect(phone.snapshot().calls[0]!.state).toBe('active');
+		expect(back.did).not.toContain('hangup');
+	});
+
 	test('new credentials of another device wait while the server keeps this one for the call back', async () => {
 		vi.useFakeTimers();
 		await registered();

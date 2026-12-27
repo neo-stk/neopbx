@@ -23,14 +23,19 @@ Read the [upgrade notes](docs/upgrade-notes.md) before you update: some people s
   alone, in the apps, call flows and webhooks too (#2629).
 - Outside calls over a bridge need minutes per day and your password to turn on. A bridge has a number of outside calls at
   once of its own, 3 at first, and a call that came in over a bridge no longer goes out over another one (#2641).
+- An emergency call goes on until somebody hangs up, also when the session ends or the person signs out. Everything else
+  of the session ends at once (#2598).
 
 ### Fixed
+- A call to an app or the web caller right after a restart of the server rings as soon as the app is connected again. Until
+  now it could go to voicemail or another number at once, and the app could stay out of reach for up to a minute (#3247).
 - Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
   new extension without a word (#2637).
 - The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.
   Numbers and dates keep following **Formats** (#2593).
 - With several companies: a help line dialled at a shared phone of another company's site goes over a line of the caller's
   own company in that country. Without such a line the call is refused. Emergency calls stay as they are (#2526).
+- An emergency call from a site in another country shows its caller ID the way that country's line expects it (#2525).
 
 ---
 

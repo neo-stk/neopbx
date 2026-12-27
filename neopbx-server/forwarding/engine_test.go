@@ -169,6 +169,36 @@ func TestUnregisteredRuleWhenNoDeviceIsOnline(t *testing.T) {
 	h.assertClean()
 }
 
+// A person whose app is not back from the server's restart is not registered only
+// once the wait for the app is over (#3247).
+func TestTheUnregisteredRuleWaitsForAnAppAfterTheRestart(t *testing.T) {
+	h := newHarness(t)
+	h.a1.SetOnline(false)
+	h.ast.Tell(asterisk.ContactStatusChange{Endpoint: asterisk.Endpoint{Tech: "PJSIP", Resource: "dev-a1"},
+		Contact: asterisk.Contact{URI: "sip:dev-a1@203.0.113.10:5060", Status: asterisk.ContactUnreachable}})
+	h.state("alice", func(st *forwarding.State) {
+		profile(st, forwarding.Available, func(p *forwarding.Profile) {
+			p.Forward.Unregistered.Internal = to("extension", "bob")
+		})
+	})
+	h.settle()
+	if err := h.eng.KeepDevices(context.Background(), map[string]time.Duration{"a1": 10 * time.Second}); err != nil {
+		t.Fatal(err)
+	}
+	h.c1.Dial("201")
+	h.advance(10*time.Second - time.Millisecond)
+	if h.b1.Ringing() {
+		t.Fatal("the rule came while the app may still come back")
+	}
+	h.advance(time.Millisecond)
+	if !h.b1.Ringing() {
+		t.Fatal("the rule did not come after the wait")
+	}
+	h.c1.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
 // Do not disturb rings nothing: the no-answer rule takes the call at once,
 // and a rule may answer busy.
 func TestDoNotDisturbRingsNothing(t *testing.T) {

@@ -157,6 +157,76 @@ void main() {
     return (c, keys);
   }
 
+  // #2598: the person signs out during their emergency call. The app shows them signed out at once; the
+  // session lives until the call is over, so its phone can connect again and the hang-up arrives
+  test('a sign-out during an emergency call goes out of sight at once and reaches the server after the call', () async {
+    final (stored, secrets) = storesWith([fernhill()]);
+    final sent = <String>[];
+    ProviderContainer container() => ProviderContainer(
+      overrides: [
+        preferencesProvider.overrideWithValue(stored),
+        secretStoreProvider.overrideWithValue(secrets),
+        installKeyStoreProvider.overrideWithValue(MemoryInstallKeyStore()),
+        sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+        sessionRevokerProvider.overrideWithValue((_, _, pair) async {
+          sent.add(pair.sessionId);
+          return true;
+        }),
+      ],
+    );
+    final c = container();
+    await c.read(phoneSystemsProvider.future);
+    final connection = (await c.read(connectionProvider('fernhill').future))!;
+    c.read(systemsInEmergencyProvider.notifier).set({'fernhill'});
+    await c.read(phoneSystemsProvider.notifier).signOut('fernhill');
+    bool signedIn() => c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn;
+    expect(signedIn(), isFalse);
+    expect(await c.read(connectionProvider('fernhill').future), isNull, reason: 'nothing else gets it any more');
+    expect(await connection.appAuthHeaders('GET', '/ws/sip'), isNotEmpty, reason: 'the call still has the session');
+
+    // A call of another phone system ends: it is not this one's
+    c.read(systemsInCallProvider.notifier).set({'kanzlei'});
+    c.read(systemsInCallProvider.notifier).set({});
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(sent, isEmpty);
+
+    // The app ends meanwhile: the next start signs out, and says so to the server
+    final next = container();
+    addTearDown(next.dispose);
+    expect((await next.read(phoneSystemsProvider.future)).byId('fernhill')!.signedIn, isFalse);
+    await until(() => sent.isNotEmpty && stored.values[PendingSignOuts.key] == null);
+    expect(sent, ['sess-1']);
+    c.dispose();
+  });
+
+  test('signing in again during the call takes the sign-out back and lets go of the old connection', () async {
+    final (c, keys) = containerWith([fernhill()]);
+    await c.read(phoneSystemsProvider.future);
+    final systems = c.read(phoneSystemsProvider.notifier);
+    await c.read(connectionProvider('fernhill').future);
+    c.read(systemsInEmergencyProvider.notifier).set({'fernhill'});
+    await systems.signOut('fernhill');
+    expect(c.read(heldConnectionsProvider).holds('fernhill'), isTrue);
+    await keys.ensureKey('key-new');
+    await systems.addAppSession(fernhill(), testAppSession(sessionId: 'sess-new', keyId: 'key-new'));
+    expect(c.read(pendingSignOutsProvider), isEmpty);
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
+    expect(c.read(heldConnectionsProvider).holds('fernhill'), isFalse);
+  });
+
+  test('a sign-out during an emergency call ends the session once the call is over', () async {
+    final (c, _) = containerWith([fernhill()]);
+    await c.read(phoneSystemsProvider.future);
+    c.read(systemsInEmergencyProvider.notifier).set({'fernhill'});
+    await c.read(phoneSystemsProvider.notifier).signOut('fernhill');
+    expect(c.read(pendingSignOutsProvider), isNotEmpty);
+    c.read(systemsInEmergencyProvider.notifier).set({});
+    await until(() => c.read(pendingSignOutsProvider).isEmpty);
+    final repo = c.read(phoneSystemsRepositoryProvider);
+    expect(await repo.appSession(fernhill()), isNull);
+    expect((await repo.load()).byId('fernhill')!.signedIn, isFalse, reason: 'saved now');
+  });
+
   test('a signed-in phone system has a DPoP app connection with its stored session', () async {
     final (c, _) = containerWith([fernhill()]);
     final connection = await c.read(connectionProvider('fernhill').future);

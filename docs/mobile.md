@@ -1196,8 +1196,7 @@ Who else can use the install key and the session on the same computer:
   the system its call engine and connection, says "Your session ended. Sign in again after this
   call." for the call's own system (the call window and, under the call's time, the strip on a
   computer; the call screen on a phone), and signs out once the last call there has ended
-  (`PhoneSystemsController.markSignedOut`, `MobileCallService.systemsInCall`). On a computer that
-  keeps an emergency call up. Sign out in Settings during a call waits the same way, and the person
+  (`PhoneSystemsController.markSignedOut`, `MobileCallService.systemsInCall`). Sign out in Settings during a call waits the same way, and the person
   can take it back until then; ending this device's session in Sessions and devices and Sign out
   everywhere go at once ([#1834](https://github.com/neo-stk/neopbx/issues/1834)):
   - The sign-out that waits is noted in the preferences, so a restart during the call starts signed
@@ -1208,6 +1207,18 @@ Who else can use the install key and the session on the same computer:
     hold one back: a call counts no more when for 15 minutes no audio packet came, or it stayed
     ringing or connecting that long. For a call on hold and one whose packets the system does not
     count it is two hours. A call that is heard is never cut, and an emergency call never either.
+- **An emergency call holds no sign-out back and outlives every one**
+  ([#2598](https://github.com/neo-stk/neopbx/issues/2598)), also Sign out everywhere and the end of
+  this device's session. The system is signed out at once: its lists and chats go, its other calls
+  end, one that only rings here goes on ringing on the person's other devices, and nothing can be
+  dialled on it. The emergency call stays on the screen with Mute and Hang up until somebody hangs up
+  (`MobileCallService._endSlot`), and says that the person signs in again after it. A sign-in
+  meanwhile gets its phone once that call is over. When the person signs out themselves, the session
+  ends on the server only after the call, out of their sight: until then its phone can connect again,
+  as from Wi-Fi to mobile data, and the hang-up arrives. A restart in between carries the sign-out
+  out at the start. Signing in again takes it back. A sign-out that already waits for another call
+  still waits for that one. While it is up, the app does not remove its phone system and says to hang
+  up first.
 - **A sign-out reaches the server** also when the preferences refuse the note of it
   ([#2479](https://github.com/neo-stk/neopbx/issues/2479)): it is sent at once, and while the server
   does not answer it is sent again as long as the app runs. The note is for a restart in between.
