@@ -2229,6 +2229,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopUpdateRestart => 'Reiniciar agora';
 
   @override
+  String get desktopUpdateWaitsFax => 'Um fax ainda está a caminho do sistema telefónico. Reinicia quando lá chegar.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'O NeoPBX precisa do microfone para gravar uma saudação. Permita o microfone para o NeoPBX nas definições do computador e tente novamente.';
 

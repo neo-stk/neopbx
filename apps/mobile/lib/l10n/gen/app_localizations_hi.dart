@@ -2220,6 +2220,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopUpdateRestart => 'अभी रीस्टार्ट करें';
 
   @override
+  String get desktopUpdateWaitsFax => 'एक फ़ैक्स अभी फ़ोन सिस्टम तक जा रहा है। उसके पहुँचने पर रीस्टार्ट करें।';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'अभिवादन रिकॉर्ड करने के लिए NeoPBX को माइक्रोफ़ोन चाहिए। कंप्यूटर की सेटिंग में NeoPBX के लिए माइक्रोफ़ोन की अनुमति दें, फिर दोबारा कोशिश करें।';
 

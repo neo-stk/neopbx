@@ -3208,6 +3208,10 @@
   "@desktopUpdateRestart": {
     "description": "Product key mobile.desktop.update_restart"
   },
+  "desktopUpdateWaitsFax": "A fax is still going to the phone system. Restart once it is there.",
+  "@desktopUpdateWaitsFax": {
+    "description": "Product key mobile.desktop.update_waits_fax"
+  },
   "desktopVoicemailMicDenied": "NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer's settings, then try again.",
   "@desktopVoicemailMicDenied": {
     "description": "Product key mobile.desktop.voicemail_mic_denied"

@@ -7831,6 +7831,7 @@
       "update_others_open": "Une autre personne a NeoPBX ouvert sur cet ordinateur. Installez la mise à jour quand elle l'aura fermé.",
       "update_ready": "La version {version} est prête. NeoPBX redémarre pour l'utiliser.",
       "update_restart": "Redémarrer",
+      "update_waits_fax": "Un fax est encore en route vers le système téléphonique. Redémarre une fois qu’il y est.",
       "voicemail_mic_denied": "NeoPBX a besoin du micro pour enregistrer une annonce. Autorisez le micro pour NeoPBX dans les réglages de l'ordinateur, puis réessayez."
     },
     "dial": {

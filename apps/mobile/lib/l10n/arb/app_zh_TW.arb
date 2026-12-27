@@ -650,6 +650,7 @@
   "desktopUpdateOthersOpen": "此電腦上有其他人開啟了 NeoPBX。請在對方關閉後再安裝更新。",
   "desktopUpdateReady": "版本 {version} 已就緒。NeoPBX 將重新啟動以使用它。",
   "desktopUpdateRestart": "立即重新啟動",
+  "desktopUpdateWaitsFax": "傳真仍在送往電話系統。送達後再重新啟動。",
   "desktopVoicemailMicDenied": "NeoPBX 需要麥克風來錄製問候語。請在電腦設定中允許 NeoPBX 使用麥克風，然後再試一次。",
   "dialCallAgain": "再次撥打給 {name}，{number}",
   "dialCallTarget": "撥打給 {name}",

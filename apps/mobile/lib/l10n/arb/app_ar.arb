@@ -650,6 +650,7 @@
   "desktopUpdateOthersOpen": "هناك شخص آخر فتح NeoPBX على هذا الكمبيوتر. ثبّت التحديث بعد أن يغلقه.",
   "desktopUpdateReady": "الإصدار {version} جاهز. يعيد NeoPBX التشغيل لاستخدامه.",
   "desktopUpdateRestart": "إعادة التشغيل الآن",
+  "desktopUpdateWaitsFax": "لا يزال فاكس في طريقه إلى نظام الهاتف. أعد التشغيل بعد وصوله.",
   "desktopVoicemailMicDenied": "يحتاج NeoPBX إلى الميكروفون لتسجيل رسالة ترحيب. اسمح باستخدام الميكروفون لـ NeoPBX في إعدادات الكمبيوتر، ثم حاول مرة أخرى.",
   "dialCallAgain": "الاتصال بـ {name} مرة أخرى، {number}",
   "dialCallTarget": "اتصال بـ {name}",

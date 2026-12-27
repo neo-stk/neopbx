@@ -2186,6 +2186,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopUpdateRestart => '今すぐ再起動';
 
   @override
+  String get desktopUpdateWaitsFax => 'ファックスを電話システムへ送っている途中です。届いてから再起動してください。';
+
+  @override
   String get desktopVoicemailMicDenied => 'あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。';
 
   @override

@@ -2184,6 +2184,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopUpdateRestart => '立即重启';
 
   @override
+  String get desktopUpdateWaitsFax => '传真仍在发往电话系统。送达后再重启。';
+
+  @override
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麦克风来录制问候语。请在电脑设置中允许 NeoPBX 使用麦克风，然后重试。';
 
   @override
@@ -6971,6 +6974,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopUpdateRestart => '立即重新啟動';
+
+  @override
+  String get desktopUpdateWaitsFax => '傳真仍在送往電話系統。送達後再重新啟動。';
 
   @override
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麥克風來錄製問候語。請在電腦設定中允許 NeoPBX 使用麥克風，然後再試一次。';

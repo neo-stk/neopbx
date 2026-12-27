@@ -76,6 +76,7 @@ List<String> windowsHelperArgs({
   required String nonce,
   required int app,
   required bool hidden,
+  bool behind = false,
 }) => [
   'update',
   'helper',
@@ -98,6 +99,7 @@ List<String> windowsHelperArgs({
   '--app-pid',
   '$app',
   if (hidden) '--hidden',
+  if (behind) '--behind',
 ];
 
 /// What the helper wrote to [status] within [limit]: `ready`, or the reason

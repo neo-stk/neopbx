@@ -2219,6 +2219,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopUpdateRestart => 'Khởi động lại';
 
   @override
+  String get desktopUpdateWaitsFax =>
+      'Một bản fax vẫn đang được gửi đến hệ thống điện thoại. Hãy khởi động lại khi gửi xong.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX cần micrô để ghi lời chào. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi thử lại.';
 

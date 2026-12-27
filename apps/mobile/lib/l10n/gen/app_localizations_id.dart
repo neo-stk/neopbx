@@ -2222,6 +2222,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopUpdateRestart => 'Mulai ulang';
 
   @override
+  String get desktopUpdateWaitsFax => 'Faks masih dikirim ke sistem telepon. Mulai ulang setelah sampai.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX memerlukan mikrofon untuk merekam salam. Izinkan mikrofon untuk NeoPBX di pengaturan komputer, lalu coba lagi.';
 

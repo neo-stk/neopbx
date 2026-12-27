@@ -2227,6 +2227,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopUpdateRestart => 'Uruchom ponownie';
 
   @override
+  String get desktopUpdateWaitsFax => 'Faks jest jeszcze przekazywany do centrali. Uruchom ponownie, gdy tam dotrze.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX potrzebuje mikrofonu, aby nagrać powitanie. Zezwól NeoPBX na mikrofon w ustawieniach komputera i spróbuj ponownie.';
 

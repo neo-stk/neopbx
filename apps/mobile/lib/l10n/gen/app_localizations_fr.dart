@@ -2234,6 +2234,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopUpdateRestart => 'Redémarrer';
 
   @override
+  String get desktopUpdateWaitsFax =>
+      'Un fax est encore en route vers le système téléphonique. Redémarre une fois qu’il y est.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX a besoin du micro pour enregistrer une annonce. Autorisez le micro pour NeoPBX dans les réglages de l\'ordinateur, puis réessayez.';
 

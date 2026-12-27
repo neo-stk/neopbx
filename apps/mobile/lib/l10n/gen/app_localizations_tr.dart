@@ -2218,6 +2218,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopUpdateRestart => 'Şimdi başlat';
 
   @override
+  String get desktopUpdateWaitsFax => 'Bir faks hâlâ telefon sistemine gidiyor. Ulaştığında yeniden başlat.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX\'in karşılama mesajı kaydetmek için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra tekrar dene.';
 

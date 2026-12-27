@@ -7831,6 +7831,7 @@
       "update_others_open": "Na tomto počítači má NeoPBX otevřené někdo jiný. Aktualizaci nainstalujte, až ho zavře.",
       "update_ready": "Verze {version} je připravena. NeoPBX se kvůli ní restartuje.",
       "update_restart": "Restartovat",
+      "update_waits_fax": "Fax se ještě předává telefonní ústředně. Restartuj, až tam bude.",
       "voicemail_mic_denied": "NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu."
     },
     "dial": {

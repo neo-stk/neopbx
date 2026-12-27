@@ -650,6 +650,7 @@
   "desktopUpdateOthersOpen": "이 컴퓨터에서 다른 사람이 NeoPBX를 열어 두었습니다. 그 사람이 닫은 후에 업데이트를 설치하세요.",
   "desktopUpdateReady": "버전 {version}이 준비되었습니다. 적용하려면 NeoPBX가 다시 시작됩니다.",
   "desktopUpdateRestart": "지금 다시 시작",
+  "desktopUpdateWaitsFax": "팩스가 아직 전화 시스템으로 전송 중입니다. 도착한 후 다시 시작하세요.",
   "desktopVoicemailMicDenied": "인사말을 녹음하려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 다시 시도하세요.",
   "dialCallAgain": "{name}에게 다시 전화, {number}",
   "dialCallTarget": "{name}에게 전화",

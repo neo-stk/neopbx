@@ -2223,6 +2223,10 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopUpdateRestart => 'Käynnistä nyt';
 
   @override
+  String get desktopUpdateWaitsFax =>
+      'Faksi on vielä matkalla puhelinjärjestelmään. Käynnistä uudelleen, kun se on perillä.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX tarvitsee mikrofonia tervehdyksen nauhoittamiseen. Salli mikrofoni NeoPBX:lle tietokoneen asetuksissa ja yritä uudelleen.';
 

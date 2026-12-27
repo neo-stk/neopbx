@@ -2222,6 +2222,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopUpdateRestart => 'Перезапустити';
 
   @override
+  String get desktopUpdateWaitsFax => 'Факс ще передається до телефонної системи. Перезапусти, коли він буде там.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX потрібен мікрофон, щоб записати привітання. Дозвольте мікрофон для NeoPBX у налаштуваннях комп\'ютера й спробуйте ще раз.';
 

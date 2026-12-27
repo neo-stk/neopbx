@@ -2217,6 +2217,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopUpdateRestart => 'Restartovat';
 
   @override
+  String get desktopUpdateWaitsFax => 'Fax se ještě předává telefonní ústředně. Restartuj, až tam bude.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu.';
 

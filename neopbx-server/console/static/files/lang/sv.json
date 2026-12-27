@@ -7831,6 +7831,7 @@
       "update_others_open": "Någon annan på den här datorn har NeoPBX öppet. Installera uppdateringen när de har stängt det.",
       "update_ready": "Version {version} är klar. NeoPBX startar om för den.",
       "update_restart": "Starta om nu",
+      "update_waits_fax": "Ett fax är fortfarande på väg till telefonsystemet. Starta om när det är framme.",
       "voicemail_mic_denied": "NeoPBX behöver mikrofonen för att spela in en hälsning. Tillåt mikrofonen för NeoPBX i datorns inställningar och försök igen."
     },
     "dial": {

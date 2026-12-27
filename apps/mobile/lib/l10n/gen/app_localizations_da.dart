@@ -2220,6 +2220,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopUpdateRestart => 'Genstart nu';
 
   @override
+  String get desktopUpdateWaitsFax => 'En fax er stadig på vej til telefonsystemet. Genstart, når den er fremme.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX skal bruge mikrofonen for at optage en hilsen. Tillad mikrofonen for NeoPBX i computerens indstillinger, og prøv igen.';
 

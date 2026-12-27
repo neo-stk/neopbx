@@ -7831,6 +7831,7 @@
       "update_others_open": "Altcineva are NeoPBX deschis pe acest computer. Instalează actualizarea după ce l-a închis.",
       "update_ready": "Versiunea {version} este gata. NeoPBX repornește pentru ea.",
       "update_restart": "Repornește acum",
+      "update_waits_fax": "Un fax este încă în drum spre sistemul telefonic. Repornește după ce ajunge.",
       "voicemail_mic_denied": "NeoPBX are nevoie de microfon pentru a înregistra un mesaj de întâmpinare. Permite microfonul pentru NeoPBX în setările computerului, apoi încearcă din nou."
     },
     "dial": {

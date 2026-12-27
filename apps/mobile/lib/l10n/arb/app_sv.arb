@@ -650,6 +650,7 @@
   "desktopUpdateOthersOpen": "Någon annan på den här datorn har NeoPBX öppet. Installera uppdateringen när de har stängt det.",
   "desktopUpdateReady": "Version {version} är klar. NeoPBX startar om för den.",
   "desktopUpdateRestart": "Starta om nu",
+  "desktopUpdateWaitsFax": "Ett fax är fortfarande på väg till telefonsystemet. Starta om när det är framme.",
   "desktopVoicemailMicDenied": "NeoPBX behöver mikrofonen för att spela in en hälsning. Tillåt mikrofonen för NeoPBX i datorns inställningar och försök igen.",
   "dialCallAgain": "Ring {name} igen, {number}",
   "dialCallTarget": "Ring {name}",

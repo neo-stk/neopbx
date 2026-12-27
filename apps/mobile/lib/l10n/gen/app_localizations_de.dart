@@ -2235,6 +2235,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopUpdateRestart => 'Jetzt neu starten';
 
   @override
+  String get desktopUpdateWaitsFax => 'Ein Fax ist noch auf dem Weg zur Telefonanlage. Starte neu, sobald es dort ist.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX braucht das Mikrofon, um eine Ansage aufzunehmen. Erlaube das Mikrofon für NeoPBX in den Einstellungen des Computers und versuche es erneut.';
 

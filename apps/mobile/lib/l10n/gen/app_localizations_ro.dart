@@ -2227,6 +2227,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopUpdateRestart => 'Repornește acum';
 
   @override
+  String get desktopUpdateWaitsFax => 'Un fax este încă în drum spre sistemul telefonic. Repornește după ce ajunge.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX are nevoie de microfon pentru a înregistra un mesaj de întâmpinare. Permite microfonul pentru NeoPBX în setările computerului, apoi încearcă din nou.';
 

@@ -7831,6 +7831,7 @@
       "update_others_open": "Orang lain di komputer ini sedang membuka NeoPBX. Pasang pembaruan setelah mereka menutupnya.",
       "update_ready": "Versi {version} siap. NeoPBX dimulai ulang untuk memakainya.",
       "update_restart": "Mulai ulang",
+      "update_waits_fax": "Faks masih dikirim ke sistem telepon. Mulai ulang setelah sampai.",
       "voicemail_mic_denied": "NeoPBX memerlukan mikrofon untuk merekam salam. Izinkan mikrofon untuk NeoPBX di pengaturan komputer, lalu coba lagi."
     },
     "dial": {

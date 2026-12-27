@@ -2206,6 +2206,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopUpdateRestart => 'เริ่มใหม่ตอนนี้';
 
   @override
+  String get desktopUpdateWaitsFax => 'แฟกซ์ยังส่งไปที่ระบบโทรศัพท์ไม่เสร็จ เริ่มใหม่เมื่อส่งถึงแล้ว';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX ต้องใช้ไมโครโฟนเพื่ออัดคำทักทาย อนุญาตไมโครโฟนให้ NeoPBX ในการตั้งค่าของคอมพิวเตอร์ แล้วลองอีกครั้ง';
 

@@ -2205,6 +2205,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopUpdateRestart => 'إعادة التشغيل الآن';
 
   @override
+  String get desktopUpdateWaitsFax => 'لا يزال فاكس في طريقه إلى نظام الهاتف. أعد التشغيل بعد وصوله.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'يحتاج NeoPBX إلى الميكروفون لتسجيل رسالة ترحيب. اسمح باستخدام الميكروفون لـ NeoPBX في إعدادات الكمبيوتر، ثم حاول مرة أخرى.';
 

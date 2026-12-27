@@ -2226,6 +2226,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopUpdateRestart => 'Újraindítás most';
 
   @override
+  String get desktopUpdateWaitsFax => 'Egy fax még úton van a telefonrendszerhez. Indítsd újra, ha odaért.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'A NeoPBX-nek mikrofon kell az üdvözlés felvételéhez. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd próbáld újra.';
 

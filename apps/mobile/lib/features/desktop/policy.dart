@@ -167,6 +167,8 @@ class DesktopPolicy {
     if (when == 'automatic' || when == 'on_quit') {
       install = when == 'automatic';
     } else if (when != null) {
+      // Not understood: the strict side
+      install = false;
       problems.add('update_install_invalid');
     }
 

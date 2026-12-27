@@ -4039,6 +4039,12 @@ abstract class AppLocalizations {
   /// **'Restart now'**
   String get desktopUpdateRestart;
 
+  /// Product key mobile.desktop.update_waits_fax
+  ///
+  /// In en, this message translates to:
+  /// **'A fax is still going to the phone system. Restart once it is there.'**
+  String get desktopUpdateWaitsFax;
+
   /// Product key mobile.desktop.voicemail_mic_denied
   ///
   /// In en, this message translates to:

@@ -2186,6 +2186,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopUpdateRestart => '지금 다시 시작';
 
   @override
+  String get desktopUpdateWaitsFax => '팩스가 아직 전화 시스템으로 전송 중입니다. 도착한 후 다시 시작하세요.';
+
+  @override
   String get desktopVoicemailMicDenied => '인사말을 녹음하려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 다시 시도하세요.';
 
   @override

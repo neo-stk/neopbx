@@ -649,6 +649,7 @@
   "desktopUpdateOthersOpen": "mobile.desktop.update_others_open",
   "desktopUpdateReady": "mobile.desktop.update_ready",
   "desktopUpdateRestart": "mobile.desktop.update_restart",
+  "desktopUpdateWaitsFax": "mobile.desktop.update_waits_fax",
   "desktopVoicemailMicDenied": "mobile.desktop.voicemail_mic_denied",
   "dialCallAgain": "mobile.dial.call_again",
   "dialCallTarget": "mobile.dial.call_target",

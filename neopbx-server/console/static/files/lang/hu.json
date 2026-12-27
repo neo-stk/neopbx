@@ -7831,6 +7831,7 @@
       "update_others_open": "Ezen a számítógépen valaki más nyitva tartja a NeoPBX-et. Telepítsd a frissítést, amikor bezárta.",
       "update_ready": "A(z) {version} verzió készen áll. A NeoPBX újraindul hozzá.",
       "update_restart": "Újraindítás most",
+      "update_waits_fax": "Egy fax még úton van a telefonrendszerhez. Indítsd újra, ha odaért.",
       "voicemail_mic_denied": "A NeoPBX-nek mikrofon kell az üdvözlés felvételéhez. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd próbáld újra."
     },
     "dial": {
