@@ -2172,6 +2172,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'このコンピューターで以前のソフトウェアのインストールが中断されました。アップデートの前に、管理者が「sudo dpkg --configure -a」を実行する必要があります。';
+
+  @override
+  String get desktopUpdateLocked => '現在、別のプログラムがソフトウェアをインストールしています。後でもう一度アップデートしてください。';
+
+  @override
+  String get desktopUpdateNoSpace => 'このコンピューターにはアップデートに必要な空き容量がありません。';
+
+  @override
   String get desktopUpdateNotWritable => 'NeoPBX は自分のフォルダーで自身を置き換えられません。アップデートを受け取るには、AppImage を変更できるフォルダーに移動してください。';
 
   @override
@@ -4206,6 +4216,37 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => '接続';
+
+  @override
+  String get stayConnecting => '接続中';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX は停止していました。$time から着信音が鳴っていません。';
+  }
+
+  @override
+  String get stayOffline => '今は着信しません';
+
+  @override
+  String get stayOpenAgain => 'NeoPBX を開くと再接続します。';
+
+  @override
+  String get stayReady => '通話を受けられます';
+
+  @override
+  String get staySetting => '着信のために接続を保つ';
+
+  @override
+  String get staySettingText => 'このアプリにはプッシュサービスがないため、閉じていても着信できるように接続を保ちます。バッテリーを消費します。';
+
+  @override
+  String staySystemsAway(String names) {
+    return '$names に接続していません';
+  }
+
+  @override
   String get stepUpCode => 'アプリのコード';
 
   @override
@@ -4422,6 +4463,69 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get undo => '元に戻す';
+
+  @override
+  String get updateAllow => 'NeoPBX が自分のアップデートをインストールしてよいか、Android が一度だけ確認します。';
+
+  @override
+  String get updateAllowButton => '許可';
+
+  @override
+  String get updateBlocked => 'このスマートフォンではアップデートが許可されていません。管理者に確認してください。';
+
+  @override
+  String get updateBusy => '通話中やファックスの送信中はできません。終わってからもう一度お試しください。';
+
+  @override
+  String get updateByAdmin => 'このアプリは管理者がアップデートします。';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android はバージョン $version を受け付けませんでした。Google が開発者をまだ確認していません。スマートフォンの開発者向けオプションで許可できます。';
+  }
+
+  @override
+  String get updateInstall => 'アップデート';
+
+  @override
+  String get updateInstallText => 'NeoPBX は一時的に閉じます。開く前でも、すぐにまた着信します。';
+
+  @override
+  String get updateLook => 'アップデートを確認';
+
+  @override
+  String get updateLooking => 'アップデートを確認中…';
+
+  @override
+  String get updateNetwork => 'Android がアップデートを確認できませんでした。インターネットに接続してもう一度お試しください。';
+
+  @override
+  String get updateNoSpace => 'アップデートに必要な空き容量がありません。';
+
+  @override
+  String get updateOtherApp => 'NeoPBX をインストールしたアプリがアップデートも行います。';
+
+  @override
+  String get updateOwnBuild => 'このコピーは NeoPBX が作成したものではないため、アップデートを受け取りません。';
+
+  @override
+  String updateReady(String version) {
+    return 'バージョン $version の準備ができました。';
+  }
+
+  @override
+  String get updateTitle => 'アップデート';
+
+  @override
+  String get updateUpToDate => 'NeoPBX は最新です。';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'バージョン $version が公開されました。Wi-Fi に接続するとダウンロードします。';
+  }
+
+  @override
+  String get updateWifiOnly => 'Wi-Fi でのみダウンロード';
 
   @override
   String get username => 'ユーザー名';

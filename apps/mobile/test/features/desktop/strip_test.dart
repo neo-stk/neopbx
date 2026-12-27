@@ -87,10 +87,10 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 /// An update that waits.
-({AvailableUpdate update, File file}) _update() => (
+({AvailableUpdate update, File file}) _update([String kind = 'AppImage']) => (
   update: AvailableUpdate(
     version: AppVersion.parse('1.1.0')!,
-    package: const UpdatePackage(name: 'p.AppImage', os: 'linux', arch: 'x64', size: 1, sha256: ''),
+    package: UpdatePackage(name: 'p.$kind', os: 'linux', arch: 'x64', size: 1, sha256: ''),
     url: Uri.parse('https://github.com/x'),
     notes: '',
     manifest: Uint8List(0),
@@ -244,6 +244,16 @@ void main() {
     await tester.enterText(find.byType(NeoTextField).first, '');
     await _settle(tester);
     expect(noise(), isNull);
+  }, variant: _desktop);
+
+  testWidgets('a deb or rpm that waits is offered in Settings alone, where the password is asked for', (tester) async {
+    for (final kind in ['deb', 'rpm']) {
+      await _pump(
+        tester,
+        overrides: [updatesProvider.overrideWith(() => _FixedUpdates(UpdateState(ready: _update(kind))))],
+      );
+      expect(find.byKey(const ValueKey('strip-update')), findsNothing);
+    }
   }, variant: _desktop);
 
   testWidgets('Restart now stays while the new version is in place and waits for the app\'s end', (tester) async {

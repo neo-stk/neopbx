@@ -2206,6 +2206,16 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Попереднє встановлення програм на цьому комп’ютері перервалося. Перш ніж оновлення можна буде встановити, адміністратор має виконати «sudo dpkg --configure -a».';
+
+  @override
+  String get desktopUpdateLocked => 'Зараз інша програма встановлює програмне забезпечення. Спробуй оновити пізніше.';
+
+  @override
+  String get desktopUpdateNoSpace => 'На цьому комп’ютері недостатньо вільного місця для оновлення.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX не може замінити себе у своїй теці. Щоб отримувати оновлення, перемістіть AppImage до теки, яку ви можете змінювати.';
 
@@ -4288,6 +4298,38 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'З\'єднання';
+
+  @override
+  String get stayConnecting => 'З\'єднання…';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX було зупинено. Дзвінки не дзвонили з $time.';
+  }
+
+  @override
+  String get stayOffline => 'Дзвінки зараз не дзвонять';
+
+  @override
+  String get stayOpenAgain => 'Відкрий NeoPBX, щоб під\'єднатися знову.';
+
+  @override
+  String get stayReady => 'Готово до дзвінків';
+
+  @override
+  String get staySetting => 'Залишатися на зв\'язку для дзвінків';
+
+  @override
+  String get staySettingText =>
+      'У цього застосунку немає push-служби, тому він залишається на зв\'язку, щоб дзвонити й закритим. Це витрачає батарею.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Немає з\'єднання з $names';
+  }
+
+  @override
   String get stepUpCode => 'Код із твого застосунку';
 
   @override
@@ -4505,6 +4547,70 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get undo => 'Скасувати';
+
+  @override
+  String get updateAllow => 'Android один раз запитає, чи може NeoPBX встановлювати власні оновлення.';
+
+  @override
+  String get updateAllowButton => 'Дозволити';
+
+  @override
+  String get updateBlocked => 'Цей телефон не дозволяє оновлення. Запитай адміністратора.';
+
+  @override
+  String get updateBusy => 'Не під час дзвінка й не поки надсилається факс. Спробуй ще раз потім.';
+
+  @override
+  String get updateByAdmin => 'Цей застосунок оновлює твій адміністратор.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android не прийняв версію $version: Google ще не знає її розробника. Такі застосунки можна дозволити в параметрах розробника на телефоні.';
+  }
+
+  @override
+  String get updateInstall => 'Оновити';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX закриється на мить. Одразу після цього дзвінки знову дзвонять, ще до того, як ти його відкриєш.';
+
+  @override
+  String get updateLook => 'Шукати оновлення';
+
+  @override
+  String get updateLooking => 'Пошук оновлень…';
+
+  @override
+  String get updateNetwork => 'Android не зміг перевірити оновлення. Під\'єднай телефон до інтернету й спробуй ще раз.';
+
+  @override
+  String get updateNoSpace => 'На телефоні недостатньо місця для оновлення.';
+
+  @override
+  String get updateOtherApp => 'Застосунок, який встановив NeoPBX, також його оновлює.';
+
+  @override
+  String get updateOwnBuild => 'Цю копію зробив не NeoPBX, тому вона не отримує від нього оновлень.';
+
+  @override
+  String updateReady(String version) {
+    return 'Версія $version готова.';
+  }
+
+  @override
+  String get updateTitle => 'Оновлення';
+
+  @override
+  String get updateUpToDate => 'NeoPBX має найновішу версію.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Вийшла версія $version. Вона завантажиться, щойно телефон буде у Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Завантажувати лише через Wi-Fi';
 
   @override
   String get username => 'Ім\'я користувача';

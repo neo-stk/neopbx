@@ -19,6 +19,7 @@ import '../policy.dart';
 import '../strip/strip_state.dart';
 import '../tray/tray_providers.dart';
 import 'desktop_updater.dart';
+import 'linux_install.dart';
 import 'quiet_moment.dart';
 import 'release_key.dart';
 import 'windows_install.dart';
@@ -328,8 +329,19 @@ Future<InstallStart> installPackage(
           }
         },
       );
+    case 'deb' || 'rpm':
+      final step = await LinuxHandOver.start(package);
+      return InstallStart(
+        quit: true,
+        cancel: step.cancel,
+        go: (busy) async {
+          if (busy()) throw const UpdateTakenBack();
+          final (shell, args) = linuxRestart(pid, await step.go(), hidden: hidden, behind: behind);
+          await Process.start(shell, args, mode: ProcessStartMode.detached);
+        },
+      );
     default:
-      // deb, rpm and the disk image are installed for the whole computer and only said (P155a (5))
+      // The disk image is installed for the whole computer and only said (P155a (5))
       throw const UpdateInstallRefused('failed');
   }
 }
@@ -486,10 +498,14 @@ String? updaterOffReason({
 /// [proxy] finds the system's proxy for https (`host:port`, or null), once,
 /// before the first request (P155a (8)).
 class UpdateHttp {
-  UpdateHttp({bool Function(Uri url)? allowed, this.bodyDeadline = const Duration(minutes: 1), this.proxy})
-    : _allowed = allowed ?? updateUrlAllowed {
+  UpdateHttp({
+    bool Function(Uri url)? allowed,
+    this.bodyDeadline = const Duration(minutes: 1),
+    this.proxy,
+    String userAgent = 'NeoPBX desktop',
+  }) : _allowed = allowed ?? updateUrlAllowed {
     client
-      ..userAgent = 'NeoPBX desktop'
+      ..userAgent = userAgent
       ..connectionTimeout = const Duration(seconds: 30);
   }
 
@@ -736,6 +752,12 @@ Future<bool> windowsAdministrator() async {
 
 final windowsAdministratorProvider = Provider<Future<bool> Function()>((ref) => windowsAdministrator);
 
+/// Whether this session can install a deb or rpm, with a password.
+final linuxCanInstallProvider = Provider<Future<bool> Function()>((ref) => linuxCanInstall);
+
+/// Why the last install of a deb or rpm did not go through.
+final linuxFailureProvider = Provider<String? Function(String version)>((ref) => linuxFailure);
+
 /// A new folder for a download that only this account may use (the
 /// system's temp folder makes it with a name of its own, mode 700).
 final updateFolderProvider = Provider<Future<Directory> Function()>(
@@ -865,12 +887,12 @@ class Updates extends Notifier<UpdateState> {
     if (updater != null && selfInstalling.contains(updater.kind)) {
       ref.watch(quietMomentProvider);
       _quiet = Timer.periodic(quietEvery, (_) => unawaited(installWhenQuiet()));
-      unawaited(_afterTry(updater));
       if (ref.read(runningAppImageProvider) case final image?) {
         _settled = Timer(settled, () => tidyAppImage(image.path));
       }
     }
     if (updater != null) {
+      if (updater.kind != 'msi') unawaited(_afterTry(updater));
       _timer = Timer(firstCheck + ref.read(updateSpreadProvider)(firstSpread), _tick);
       unawaited(ref.read(staleUpdateFoldersProvider));
     }
@@ -896,8 +918,9 @@ class Updates extends Notifier<UpdateState> {
     if (last.told) return;
     await prefs.setString(UpdateTry.key, UpdateTry(last.version, last.at, told: true).text);
     if (!ref.mounted || state.failed != null) return;
-    _log('install_failed', version: last.version, reason: 'version_before');
-    state = state.failedWith(last.version, 'failed');
+    final reason = linuxPackages.contains(updater.kind) ? ref.read(linuxFailureProvider)('${last.version}') : null;
+    _log('install_failed', version: last.version, reason: reason ?? 'version_before');
+    state = state.failedWith(last.version, reason ?? 'failed');
   }
 
   /// Installs the waiting update when nobody uses the app and nothing is
@@ -975,10 +998,11 @@ class Updates extends Notifier<UpdateState> {
       final update = await updater.check(prerelease: policy.updateChannel == 'prerelease');
       // An app installed for the whole computer is updated by an administrator, not from a person's
       // account: without those rights Settings only says that a version is out and who installs it (P155).
-      // deb, rpm and the disk image have no raised step of the app's: always only said, nothing downloaded
-      // and no installer offered (P155a (5))
+      // The disk image has no raised step of the app's: always only said, nothing downloaded and no installer
+      // offered (P155a (5)), and so are deb and rpm where no password could install them (#3229)
       final saidOnly =
-          const {'deb', 'rpm', 'dmg'}.contains(updater.kind) ||
+          updater.kind == 'dmg' ||
+          linuxPackages.contains(updater.kind) && !await ref.read(linuxCanInstallProvider)() ||
           updater.kind == 'msi' && !await ref.read(windowsAdministratorProvider)();
       if (update != null && saidOnly) {
         final ready = state.ready;
@@ -1063,6 +1087,8 @@ class Updates extends Notifier<UpdateState> {
     if (ready == null || updater == null || _installing || busy() || state.failed != null || state.inPlace != null) {
       return InstallOutcome.notNow;
     }
+    // A password question belongs to "Install version …" alone, not to Quit
+    if (quitting && linuxPackages.contains(updater.kind)) return InstallOutcome.notNow;
     _installing = true;
     try {
       if (!await updater.verify(ready.file, ready.update)) {

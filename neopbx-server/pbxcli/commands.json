@@ -154,7 +154,7 @@
     },
     {
       "name": "office-hours",
-      "summary": "Office hours: weekly hours, breaks, holidays and public holiday sets, opened or closed by hand."
+      "summary": "Office hours: weekly hours, breaks, holidays, public holiday sets and single open days, opened or closed by hand."
     },
     {
       "name": "ivr-menus",
@@ -11301,6 +11301,13 @@
           "type": "list",
           "help": "public holiday sets, such as de,de-by",
           "field": "holiday_sets"
+        },
+        {
+          "name": "open-days",
+          "in": "body",
+          "type": "json",
+          "help": "single days with hours of their own as JSON: [{\"name\":\"Advent Saturday\",\"date\":\"2026-12-19\",\"end_date\":\"\",\"yearly\":false,\"hours\":[{\"start\":\"09:00\",\"end\":\"14:00\"}]}]",
+          "field": "open_days"
         }
       ],
       "examples": [
@@ -11391,11 +11398,19 @@
           "type": "list",
           "help": "public holiday sets, such as de,de-by",
           "field": "holiday_sets"
+        },
+        {
+          "name": "open-days",
+          "in": "body",
+          "type": "json",
+          "help": "single days with hours of their own as JSON: [{\"name\":\"Advent Saturday\",\"date\":\"2026-12-19\",\"end_date\":\"\",\"yearly\":false,\"hours\":[{\"start\":\"09:00\",\"end\":\"14:00\"}]}]",
+          "field": "open_days"
         }
       ],
       "examples": [
         "neopbx office-hours update 3 --holiday-sets de,de-by",
-        "neopbx office-hours update 3 --code 1"
+        "neopbx office-hours update 3 --code 1",
+        "neopbx office-hours update 3 --open-days '[{\"name\":\"Advent Saturday\",\"date\":\"2026-12-19\",\"end_date\":\"\",\"yearly\":false,\"hours\":[{\"start\":\"09:00\",\"end\":\"14:00\"}]}]'"
       ]
     },
     {

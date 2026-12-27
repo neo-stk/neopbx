@@ -11,8 +11,16 @@
 # takes only tags v* and desktop-v*; read in the key test and the signing step
 # alone, in the two jobs that name the environment on a tag push) and
 # checked against neopbx-server/updater/release-key.pub as the app checks them.
-# The release is published with all of it, not as the repo's latest release
-# (that stays the server's). A release is never published unsigned.
+# The job publish, whose token alone may write to the repository, compares the files with the sign job's
+# sums and publishes the release with all of it, not as the repo's latest release (that stays the
+# server's). A release is never published unsigned.
+#
+# The Android app comes with the same release (docs/updates.md, "The Android app"): its APK, and a list of
+# its own, android-manifest.json, which no desktop app reads. The job android builds it unsigned and has no
+# secret; android-sign checks out nothing, runs nothing of the repository's, and alone reads the app's key
+# (ANDROID_SIGNING_KEYSTORE and ANDROID_SIGNING_PASSWORD); the sign job compares the APK's certificate with
+# the one in the repository before anything is signed or published. Without the key, or when the APK fails,
+# the release goes out without an APK and says so.
 #
 # Started by hand it is a dry run: the same build and manifest, signed with a
 # key made for the run and checked with it, kept as the artifact
@@ -47,6 +55,9 @@ jobs:
       prerelease: ${{ steps.v.outputs.prerelease }}
       publish: ${{ steps.v.outputs.publish }}
       commit: ${{ steps.v.outputs.commit }}
+      android_code: ${{ steps.android.outputs.code }}
+      android_name: ${{ steps.android.outputs.name }}
+      android_certificate: ${{ steps.android.outputs.certificate }}
     steps:
       # The whole history: a tag's commit must be on main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -91,6 +102,16 @@ jobs:
             exit 1
           fi
 
+      - uses: ./.github/actions/go
+      - name: The Android app's version code, file name and certificate
+        id: android
+        working-directory: neopbx-server
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          set -o pipefail
+          go run ./cmd/releasesign android-info -version "$VERSION" | tee -a "$GITHUB_OUTPUT"
+
   # Each system in a job of its own: its sums are its output alone
   linux:
     needs: check
@@ -120,14 +141,152 @@ jobs:
       version: ${{ needs.check.outputs.version }}
       commit: ${{ needs.check.outputs.commit }}
 
+  android:
+    needs: check
+    name: Android app (unsigned)
+    runs-on: ubuntu-latest
+    # The desktop release waits for this job, never long for a preview
+    timeout-minutes: 30
+    outputs:
+      sum: ${{ steps.build.outputs.sum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: ./.github/actions/flutter
+        with:
+          flutter-version-file: apps/mobile/pubspec.yaml
+          cache: true
+          pub-cache: true
+
+      - name: Packages
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Gradle with retried downloads
+        uses: ./.github/actions/gradle
+        with:
+          project: apps/mobile
+
+      - name: The release build
+        id: build
+        working-directory: apps/mobile
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          CODE: ${{ needs.check.outputs.android_code }}
+        run: |
+          bash tool/android_release_build.sh "$VERSION" "$CODE" "$RUNNER_TEMP/unsigned.apk"
+          sum=$(sha256sum "$RUNNER_TEMP/unsigned.apk" | cut -d' ' -f1)
+          echo "$sum  unsigned.apk"
+          echo "sum=$sum" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # The one job that reads the Android key. It checks out nothing and runs only the runner's own tools on
+  # the APK the build job made; a dry run signs with a key of its own and reads no secret
+  android-sign:
+    needs: [check, android]
+    name: Android app (signed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
+    permissions: {}
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+      certificate: ${{ steps.key.outputs.certificate }}
+      sum: ${{ steps.apk.outputs.sum }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: android-unsigned
+          path: apk
+
+      - name: The APK is the one the build job made
+        env:
+          SUM: ${{ needs.android.outputs.sum }}
+        run: echo "$SUM  apk/unsigned.apk" | sha256sum --check --strict
+
+      - name: The key
+        id: key
+        env:
+          PUBLISH: ${{ needs.check.outputs.publish }}
+          CERTIFICATE: ${{ needs.check.outputs.android_certificate }}
+          KEYSTORE: ${{ github.event_name == 'push' && secrets.ANDROID_SIGNING_KEYSTORE || '' }}
+          PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_SIGNING_PASSWORD || '' }}
+        run: |
+          umask 077
+          store="$RUNNER_TEMP/android.p12"
+          if [ "$PUBLISH" != true ]; then
+            PASSWORD=dry-run
+            keytool -genkeypair -alias neopbx -keyalg RSA -keysize 3072 -validity 2 -dname CN=dry-run \
+              -storetype PKCS12 -keystore "$store" -storepass "$PASSWORD"
+            CERTIFICATE=$(keytool -exportcert -alias neopbx -keystore "$store" -storepass "$PASSWORD" | sha256sum | cut -d' ' -f1)
+          elif [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo "::warning::No secret ANDROID_SIGNING_KEYSTORE or ANDROID_SIGNING_PASSWORD: this release has no Android app."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          else
+            printf %s "$KEYSTORE" | base64 -d > "$store"
+          fi
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
+          "$tools/zipalign" -c -P 16 4 apk/unsigned.apk
+          # Android 9 and later: the v2 and v3 signatures
+          PASSWORD="$PASSWORD" "$tools/apksigner" sign --ks "$store" --ks-type PKCS12 --ks-key-alias neopbx \
+            --ks-pass env:PASSWORD --key-pass env:PASSWORD --v1-signing-enabled false --out apk/signed.apk apk/unsigned.apk
+          rm -f "$store"
+          echo "certificate=$CERTIFICATE" >> "$GITHUB_OUTPUT"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: The APK has the certificate every release has
+        id: apk
+        if: steps.key.outputs.signed == 'true'
+        env:
+          CERTIFICATE: ${{ steps.key.outputs.certificate }}
+          NAME: ${{ needs.check.outputs.android_name }}
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
+          said=$("$tools/apksigner" verify --print-certs apk/signed.apk)
+          echo "$said"
+          got=$(sed -n 's/.*certificate SHA-256 digest: //p' <<<"$said")
+          if [ "$got" != "$CERTIFICATE" ]; then
+            echo "::error::The APK is signed with the certificate ${got:-none}, not $CERTIFICATE."
+            exit 1
+          fi
+          mkdir out && mv apk/signed.apk "out/$NAME"
+          echo "sum=$(sha256sum "out/$NAME" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.key.outputs.signed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-signed
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
   sign:
-    needs: [check, linux, windows, macos]
-    name: sign, check and publish
+    needs: [check, linux, windows, macos, android, android-sign]
+    # The desktop app does not wait for an Android app that failed: the release then says it has none
+    if: >-
+      !cancelled() && needs.check.result == 'success' && needs.linux.result == 'success' &&
+      needs.windows.result == 'success' && needs.macos.result == 'success'
+    name: sign and check
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: ${{ github.event_name == 'push' && 'release' || '' }}
-    permissions:
-      contents: write
+    outputs:
+      android: ${{ steps.android.outputs.there }}
+      sums: ${{ steps.files.outputs.sums }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -172,6 +331,37 @@ jobs:
           # What ships: Windows and Linux (releasesign's desktopShipped); macOS stays out of the release
           mv parts/linux/* parts/windows/* dist/
 
+      # The Android app, when there is one: what the signing job made, with the certificate the repository
+      # names (a dry run's own in a dry run), read again here
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.android-sign.result == 'success' && needs.android-sign.outputs.signed == 'true'
+        with:
+          name: android-signed
+          path: parts/android
+      - name: The Android app is the signed one
+        id: android
+        env:
+          SIGNED: ${{ needs.android-sign.result == 'success' && needs.android-sign.outputs.signed == 'true' }}
+          SUM: ${{ needs.android-sign.outputs.sum }}
+          NAME: ${{ needs.check.outputs.android_name }}
+          PUBLISH: ${{ needs.check.outputs.publish }}
+          CERTIFICATE: ${{ needs.check.outputs.publish == 'true' && needs.check.outputs.android_certificate || needs.android-sign.outputs.certificate }}
+        run: |
+          if [ "$SIGNED" != true ]; then
+            echo "::warning::This release goes out without the Android app."
+            echo "there=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [ "$(ls -A parts/android)" = "$NAME" ]
+          echo "$SUM  parts/android/$NAME" | sha256sum --check --strict
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
+          got=$("$tools/apksigner" verify --print-certs "parts/android/$NAME" | sed -n 's/.*certificate SHA-256 digest: //p')
+          if [ "$got" != "$CERTIFICATE" ]; then
+            echo "::error::The APK is signed with the certificate ${got:-none}, not $CERTIFICATE."
+            exit 1
+          fi
+          { echo "there=true"; echo "certificate=$got"; } >> "$GITHUB_OUTPUT"
+
       - name: Signed with the release key, and checked as the app checks it
         if: needs.check.outputs.publish == 'true'
         working-directory: neopbx-server
@@ -180,11 +370,18 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
           PRE: ${{ needs.check.outputs.prerelease }}
           COMMIT: ${{ needs.check.outputs.commit }}
+          ANDROID: ${{ steps.android.outputs.there }}
+          CERTIFICATE: ${{ steps.android.outputs.certificate }}
         run: |
           flags=()
           if [ "$PRE" = true ]; then flags+=(-prerelease); fi
           "$RUNNER_TEMP/releasesign" desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"
           "$RUNNER_TEMP/releasesign" desktop-verify -dir ../dist -key updater/release-key.pub -version "$VERSION"
+          if [ "$ANDROID" = true ]; then
+            mv ../parts/android/* ../dist/
+            "$RUNNER_TEMP/releasesign" android -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"
+            "$RUNNER_TEMP/releasesign" android-verify -dir ../dist -key updater/release-key.pub -version "$VERSION"
+          fi
 
       # A dry run: a key of the run's own, never the release key
       - name: Signed with a key of this run, and checked with it
@@ -194,6 +391,8 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
           PRE: ${{ needs.check.outputs.prerelease }}
           COMMIT: ${{ needs.check.outputs.commit }}
+          ANDROID: ${{ steps.android.outputs.there }}
+          CERTIFICATE: ${{ steps.android.outputs.certificate }}
         run: |
           keys="$RUNNER_TEMP/dry-run-key"
           mkdir -p "$keys"
@@ -203,38 +402,84 @@ jobs:
           RELEASE_SIGNING_KEY="$(cat "$keys/release-signing-key.pem")" \
             "$RUNNER_TEMP/releasesign" desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"
           "$RUNNER_TEMP/releasesign" desktop-verify -dir ../dist -key "$keys/release-key.pub" -version "$VERSION"
+          if [ "$ANDROID" = true ]; then
+            mv ../parts/android/* ../dist/
+            RELEASE_SIGNING_KEY="$(cat "$keys/release-signing-key.pem")" "$RUNNER_TEMP/releasesign" android \
+              -dir ../dist -version "$VERSION" -commit "$COMMIT" -certificate "$CERTIFICATE" "${flags[@]}"
+            "$RUNNER_TEMP/releasesign" android-verify -dir ../dist -key "$keys/release-key.pub" -version "$VERSION" \
+              -certificate "$CERTIFICATE"
+            cat ../dist/android-manifest.json
+          fi
           cat ../dist/manifest.json
 
-      - name: Keep the dry run
-        if: needs.check.outputs.publish != 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      # A dry run ends here; a release goes out from these files alone
+      - name: The files and their sums
+        id: files
+        run: |
+          sums=$(cd dist && sha256sum -- *)
+          echo "$sums"
+          { echo "sums<<SUMS"; echo "$sums"; echo "SUMS"; } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-release
           path: dist/
+          if-no-files-found: error
           retention-days: 7
 
+  # The one job whose token may write to the repository. It runs on a tag alone, checks out nothing and
+  # runs nothing of the repository's
+  publish:
+    needs: [check, sign]
+    if: ${{ !cancelled() && needs.sign.result == 'success' && needs.check.outputs.publish == 'true' && github.event_name == 'push' }}
+    name: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-release
+          path: dist
+      - name: The files are the ones that were signed and checked
+        env:
+          SUMS: ${{ needs.sign.outputs.sums }}
+        run: |
+          [ "$(cd dist && sha256sum -- *)" = "$SUMS" ] || { echo "::error::The files are not the ones the sign job checked."; exit 1; }
+
       - name: Publish the release
-        if: needs.check.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           COMMIT: ${{ needs.check.outputs.commit }}
           PRE: ${{ needs.check.outputs.prerelease }}
           VERSION: ${{ needs.check.outputs.version }}
+          ANDROID: ${{ needs.sign.outputs.android }}
         run: |
-          now=$(git ls-remote origin "refs/tags/$TAG^{}" | cut -f1)
-          [ -n "$now" ] || now=$(git ls-remote origin "refs/tags/$TAG" | cut -f1)
+          origin="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          now=$(git ls-remote "$origin" "refs/tags/$TAG^{}" | cut -f1)
+          [ -n "$now" ] || now=$(git ls-remote "$origin" "refs/tags/$TAG" | cut -f1)
           if [ "$now" != "$COMMIT" ]; then
             echo "::error::The tag $TAG names ${now:-nothing} now; this run built $COMMIT."
             exit 1
           fi
           # Describe what this release holds and link to the matching server release and CHANGELOG.md (#2493)
           {
-            echo "Unsigned desktop packages for NeoPBX ${VERSION}:"
+            echo "The desktop and Android apps for NeoPBX ${VERSION}. The desktop packages are not signed by a certificate Windows knows:"
             echo ""
             echo '- Windows: installer (`.exe`) and MSI (`.msi`)'
             echo '- Linux: `.deb`, `.rpm`, and AppImage packages'
-            echo '- Update metadata: signed `manifest.json` and `manifest.json.sig`'
+            if [ "$ANDROID" = true ]; then
+              echo "- Android 9 and later: an APK that updates itself. **It is a preview: don't make it your only phone.** It has no push service, so it stays connected to ring while it is closed. That costs battery, and Android or the battery saver of the phone's maker may still stop it, so that calls do not ring. [What you can rely on](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/mobile.md#without-push)"
+            else
+              echo "- Android: this release has no APK"
+            fi
+            if [ "$ANDROID" = true ]; then
+              echo '- Update metadata: signed `manifest.json` and `manifest.json.sig`, and `android-manifest.json` for the Android app'
+            else
+              echo '- Update metadata: signed `manifest.json` and `manifest.json.sig`'
+            fi
             echo ""
             echo "See the matching server release ([v${VERSION}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION})) and [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md) for what changed."
           } >"$RUNNER_TEMP/desktop-notes.md"

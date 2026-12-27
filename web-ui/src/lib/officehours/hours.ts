@@ -5,7 +5,13 @@
  * these up; the server checks everything again.
  */
 
-import { DAYS, type Day, type HoursState, type ScheduleRange } from '#lib/api/schedules.ts';
+import {
+	DAYS,
+	type Day,
+	type HoursState,
+	type ScheduleOpenDay,
+	type ScheduleRange
+} from '#lib/api/schedules.ts';
 import { dayKey, dayStart, shiftDay, wallClockText } from '#lib/i18n/format.ts';
 import { joinParts } from '#lib/i18n/parts.ts';
 
@@ -69,6 +75,32 @@ export function nextRange(list: readonly ScheduleRange[], day: Day, kind: 'hours
 	const clock = (m: number) =>
 		`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 	return { day, start: clock(start), end: clock(end) };
+}
+
+/** What a time field shows for an end: 00:00 at midnight, which the server writes 24:00 */
+export const shownEnd = (end: string) => (end === '24:00' ? '00:00' : end);
+/** The end a time field means, the other way round */
+export const takenEnd = (end: string) => (end === '00:00' ? '24:00' : end);
+
+/** The hours a new open day starts with: those of the first weekday that has some, else 08:00 to 17:00 */
+export function normalHours(hours: readonly ScheduleRange[]): ScheduleOpenDay['hours'] {
+	const day = DAYS.slice(0, 5).find((d) => dayRanges(hours, d).length);
+	const ranges = day ? dayRanges(hours, day) : [nextRange([], 'monday', 'hours')];
+	return ranges.map(({ start, end }) => ({ start, end }));
+}
+
+/** The weekday of a date (YYYY-MM-DD), 0 for Sunday */
+function weekdayOf(date: string): number {
+	const [y, mo, d] = date.split('-').map(Number) as [number, number, number];
+	return new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+}
+
+/** The next Saturday after today (YYYY-MM-DD) on which no open day starts */
+export function nextSaturday(today: string, openDays: readonly ScheduleOpenDay[]): string {
+	const weekday = weekdayOf(today);
+	let day = shiftDay(today, (6 - weekday + 7) % 7 || 7);
+	while (openDays.some((o) => o.date === day)) day = shiftDay(day, 7);
+	return day;
 }
 
 /** A stretch of a day in the week grid, in percent of the day */
@@ -157,7 +189,7 @@ export function overrideUntil(length: OverrideLength, now: Date, zone = ''): str
 	return null;
 }
 
-/** Holidays of a schedule's own, checked: a name, a date, an end not before it */
+/** Holidays and open days of a schedule's own, checked: a name, a date, an end not before it */
 export function holidayProblem(h: {
 	name: string;
 	date: string;
@@ -188,6 +220,15 @@ export function groupSets<T extends { id: string; country: string; region: strin
 		}));
 }
 
+type Words = (key: string, values?: Record<string, string>) => string;
+
+/** The ranges of a day in one line: "09:00 to 12:00, 13:00 to 17:00" */
+export function rangesText(ranges: readonly Pick<ScheduleRange, 'start' | 'end'>[], t: Words): string {
+	return joinParts(
+		ranges.map((r) => t('officehours.summary_range', { start: r.start, end: shownEnd(r.end) }))
+	);
+}
+
 /**
  * A week of office hours in one line, days with the same hours together:
  * "Mon to Thu 08:30 to 17:30, Fri 08:30 to 15:00". day names a weekday
@@ -197,15 +238,9 @@ export function groupSets<T extends { id: string; country: string; region: strin
 export function weekSummary(
 	hours: readonly ScheduleRange[],
 	day: (index: number) => string,
-	t: (key: string, values?: Record<string, string>) => string
+	t: Words
 ): string {
-	const text = DAYS.map((d) =>
-		joinParts(
-			dayRanges(hours, d).map((r) =>
-				t('officehours.summary_range', { start: r.start, end: r.end === '24:00' ? '00:00' : r.end })
-			)
-		)
-	);
+	const text = DAYS.map((d) => rangesText(dayRanges(hours, d), t));
 	const parts: string[] = [];
 	for (let i = 0; i < DAYS.length;) {
 		let j = i;
@@ -222,7 +257,8 @@ export function weekSummary(
 /** The weekday and the minute after midnight at an instant on the wall clock of zone (the reader's when empty) */
 export function zoneNow(zone: string, at: number = Date.now()): { day: Day; minutes: number } {
 	const wall = wallClockText(at, zone);
-	const [y, mo, d] = wall.slice(0, 10).split('-').map(Number) as [number, number, number];
-	const weekday = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
-	return { day: DAYS[(weekday + 6) % 7] ?? 'monday', minutes: minutes(wall.slice(11, 16)) };
+	return {
+		day: DAYS[(weekdayOf(wall.slice(0, 10)) + 6) % 7] ?? 'monday',
+		minutes: minutes(wall.slice(11, 16))
+	};
 }

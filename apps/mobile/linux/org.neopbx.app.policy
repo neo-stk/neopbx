@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- The password question before the desktop app's update (docs/mobile.md, "Updates"): this one command of
+     this one program, each time anew (auth_admin, never _keep), and only at the computer itself -->
+<policyconfig>
+  <vendor>NeoPBX</vendor>
+  <vendor_url>https://neopbx.org</vendor_url>
+  <action id="org.neopbx.app.install-update">
+    <description>Install an update of NeoPBX</description>
+    <description xml:lang="ar">تثبيت تحديث لـ NeoPBX</description>
+    <description xml:lang="cs">Nainstalovat aktualizaci NeoPBX</description>
+    <description xml:lang="da">Installer en opdatering af NeoPBX</description>
+    <description xml:lang="de">Ein Update von NeoPBX installieren</description>
+    <description xml:lang="es">Instalar una actualización de NeoPBX</description>
+    <description xml:lang="fi">Asenna NeoPBX-päivitys</description>
+    <description xml:lang="fr">Installer une mise à jour de NeoPBX</description>
+    <description xml:lang="hi">NeoPBX का अपडेट इंस्टॉल करें</description>
+    <description xml:lang="hu">NeoPBX-frissítés telepítése</description>
+    <description xml:lang="id">Pasang pembaruan NeoPBX</description>
+    <description xml:lang="it">Installa un aggiornamento di NeoPBX</description>
+    <description xml:lang="ja">NeoPBX のアップデートをインストール</description>
+    <description xml:lang="ko">NeoPBX 업데이트 설치</description>
+    <description xml:lang="nb">Installer en oppdatering av NeoPBX</description>
+    <description xml:lang="nl">Een update van NeoPBX installeren</description>
+    <description xml:lang="pl">Zainstaluj aktualizację NeoPBX</description>
+    <description xml:lang="pt">Instalar uma atualização do NeoPBX</description>
+    <description xml:lang="ro">Instalează o actualizare NeoPBX</description>
+    <description xml:lang="sv">Installera en uppdatering av NeoPBX</description>
+    <description xml:lang="th">ติดตั้งการอัปเดต NeoPBX</description>
+    <description xml:lang="tr">NeoPBX güncellemesi yükle</description>
+    <description xml:lang="uk">Встановити оновлення NeoPBX</description>
+    <description xml:lang="vi">Cài đặt bản cập nhật NeoPBX</description>
+    <description xml:lang="zh_CN">安装 NeoPBX 更新</description>
+    <description xml:lang="zh_TW">安裝 NeoPBX 更新</description>
+    <message>Installing an update of NeoPBX needs an administrator's password</message>
+    <message xml:lang="ar">يتطلب تثبيت تحديث لـ NeoPBX كلمة مرور مسؤول</message>
+    <message xml:lang="cs">Instalace aktualizace NeoPBX vyžaduje heslo správce</message>
+    <message xml:lang="da">Installation af en opdatering af NeoPBX kræver en administrators adgangskode</message>
+    <message xml:lang="de">Für ein Update von NeoPBX ist das Passwort eines Administrators nötig</message>
+    <message xml:lang="es">Instalar una actualización de NeoPBX requiere la contraseña de un administrador</message>
+    <message xml:lang="fi">NeoPBX-päivityksen asentaminen vaatii ylläpitäjän salasanan</message>
+    <message xml:lang="fr">L’installation d’une mise à jour de NeoPBX demande le mot de passe d’un administrateur</message>
+    <message xml:lang="hi">NeoPBX का अपडेट इंस्टॉल करने के लिए व्यवस्थापक का पासवर्ड चाहिए</message>
+    <message xml:lang="hu">A NeoPBX frissítésének telepítéséhez rendszergazdai jelszó szükséges</message>
+    <message xml:lang="id">Memasang pembaruan NeoPBX memerlukan kata sandi administrator</message>
+    <message xml:lang="it">Per installare un aggiornamento di NeoPBX serve la password di un amministratore</message>
+    <message xml:lang="ja">NeoPBX のアップデートのインストールには管理者のパスワードが必要です</message>
+    <message xml:lang="ko">NeoPBX 업데이트를 설치하려면 관리자 비밀번호가 필요합니다</message>
+    <message xml:lang="nb">Installasjon av en oppdatering av NeoPBX krever passordet til en administrator</message>
+    <message xml:lang="nl">Voor het installeren van een update van NeoPBX is het wachtwoord van een beheerder nodig</message>
+    <message xml:lang="pl">Instalacja aktualizacji NeoPBX wymaga hasła administratora</message>
+    <message xml:lang="pt">A instalação de uma atualização do NeoPBX requer a palavra-passe de um administrador</message>
+    <message xml:lang="ro">Instalarea unei actualizări NeoPBX necesită parola unui administrator</message>
+    <message xml:lang="sv">Installation av en uppdatering av NeoPBX kräver en administratörs lösenord</message>
+    <message xml:lang="th">การติดตั้งการอัปเดต NeoPBX ต้องใช้รหัสผ่านของผู้ดูแลระบบ</message>
+    <message xml:lang="tr">NeoPBX güncellemesini yüklemek için bir yöneticinin parolası gerekir</message>
+    <message xml:lang="uk">Для встановлення оновлення NeoPBX потрібен пароль адміністратора</message>
+    <message xml:lang="vi">Cài đặt bản cập nhật NeoPBX cần mật khẩu của quản trị viên</message>
+    <message xml:lang="zh_CN">安装 NeoPBX 更新需要管理员密码</message>
+    <message xml:lang="zh_TW">安裝 NeoPBX 更新需要管理員密碼</message>
+    <icon_name>org.neopbx.app</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/neopbx/neopbx-fax-printer</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install-update</annotate>
+  </action>
+</policyconfig>

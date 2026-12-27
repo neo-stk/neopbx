@@ -19,6 +19,7 @@ import '../desktop/system_do_not_disturb.dart';
 import '../recent/recent_providers.dart';
 import '../settings/settings_providers.dart';
 import '../team/pictures.dart';
+import '../updates/app_updates.dart' show directBuildProvider;
 import 'call_reply.dart';
 import 'call_service.dart';
 import 'call_state.dart';
@@ -205,6 +206,10 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
       }
     },
   );
+
+  // Longer than the time Android may let the phone sleep between two looks
+  // at the connection (StayConnected.kt); set before the first one is made
+  if (ref.watch(directBuildProvider)) service.registerExpires = const Duration(minutes: 20);
 
   void syncFromSystems(PhoneSystems? systems) {
     if (systems == null) return;

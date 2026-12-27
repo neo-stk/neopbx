@@ -106,7 +106,8 @@ OWN = {
     # and texts made from the server's files
     "mobile": ["apps/mobile/**", "neopbx-server/console/contract/testdata/golden/cases/**", PLANS, FORMS,
                "web-ui/tests/fixtures/smart-paste.json", "neopbx-server/console/appsession/testdata/**",
-               "neopbx-server/updater/release-key.pub", OPENAPI, "design/**"],
+               "neopbx-server/updater/release-key.pub",
+               "neopbx-server/cmd/releasesign/android-certificate.txt", OPENAPI, "design/**"],
     "mobile-call-engine": ["apps/mobile/packages/call_engine/**", PLANS, FORMS],
     "mobile-ios": ["@ios"],
     "mobile-calling-android": ["@android", "apps/mobile/integration_test/calling_test.dart",
@@ -271,6 +272,7 @@ GROUPS = {
         "apps/mobile/integration_test/sign_in_test.dart",
         "apps/mobile/test_driver/**",
         "apps/mobile/tool/ci_android_fcm.py",
+        "apps/mobile/tool/check_android_direct.sh",
     ],
 }
 

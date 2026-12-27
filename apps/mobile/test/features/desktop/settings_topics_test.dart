@@ -476,6 +476,9 @@ void main() {
     await row(UpdateState(ready: ready, failed: AppVersion.parse('1.1.0')));
     expect(find.byKey(const ValueKey('desktop-update-install')), findsNothing);
     expect(_label('Version 1.1.0 could not be installed. NeoPBX keeps running as it is.'), findsOneWidget);
+    // #3229: root cannot repair this one by itself, so Settings names the command
+    await row(UpdateState(ready: ready, failed: AppVersion.parse('1.1.0'), failedReason: 'interrupted'));
+    expect(find.textContaining('sudo dpkg --configure -a'), findsOneWidget);
   }, variant: _desktop);
 
   // #3228: only where the app installs by itself, and fixed by the policy file

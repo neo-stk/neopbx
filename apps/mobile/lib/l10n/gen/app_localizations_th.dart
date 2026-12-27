@@ -2190,6 +2190,16 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'การติดตั้งซอฟต์แวร์ก่อนหน้านี้บนคอมพิวเตอร์เครื่องนี้ถูกตัดขาด ผู้ดูแลระบบต้องเรียกใช้ “sudo dpkg --configure -a” ก่อนจึงจะติดตั้งการอัปเดตได้';
+
+  @override
+  String get desktopUpdateLocked => 'ขณะนี้มีโปรแกรมอื่นกำลังติดตั้งซอฟต์แวร์ ลองอัปเดตอีกครั้งในภายหลัง';
+
+  @override
+  String get desktopUpdateNoSpace => 'คอมพิวเตอร์เครื่องนี้มีพื้นที่ว่างไม่พอสำหรับการอัปเดต';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX แทนที่ตัวเองในโฟลเดอร์ของมันไม่ได้ ย้าย AppImage ไปไว้ในโฟลเดอร์ที่คุณแก้ไขได้เพื่อรับอัปเดต';
 
@@ -4255,6 +4265,37 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'การเชื่อมต่อ';
+
+  @override
+  String get stayConnecting => 'กำลังเชื่อมต่อ';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX หยุดทำงานอยู่ สายไม่ดังตั้งแต่ $time';
+  }
+
+  @override
+  String get stayOffline => 'ขณะนี้สายไม่ดัง';
+
+  @override
+  String get stayOpenAgain => 'เปิด NeoPBX เพื่อเชื่อมต่ออีกครั้ง';
+
+  @override
+  String get stayReady => 'พร้อมรับสาย';
+
+  @override
+  String get staySetting => 'เชื่อมต่อไว้เพื่อรับสาย';
+
+  @override
+  String get staySettingText => 'แอปนี้ไม่มีบริการพุช จึงเชื่อมต่อไว้เพื่อให้ดังแม้ปิดอยู่ ซึ่งใช้แบตเตอรี่';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'ไม่ได้เชื่อมต่อกับ $names';
+  }
+
+  @override
   String get stepUpCode => 'รหัสจากแอปของคุณ';
 
   @override
@@ -4471,6 +4512,69 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get undo => 'เลิกทำ';
+
+  @override
+  String get updateAllow => 'Android จะถามหนึ่งครั้งว่าให้ NeoPBX ติดตั้งการอัปเดตของตัวเองได้หรือไม่';
+
+  @override
+  String get updateAllowButton => 'อนุญาต';
+
+  @override
+  String get updateBlocked => 'โทรศัพท์นี้ไม่อนุญาตการอัปเดต สอบถามผู้ดูแลระบบของคุณ';
+
+  @override
+  String get updateBusy => 'ทำไม่ได้ระหว่างโทรหรือขณะกำลังส่งแฟกซ์ ลองอีกครั้งหลังจากนั้น';
+
+  @override
+  String get updateByAdmin => 'ผู้ดูแลระบบของคุณเป็นผู้อัปเดตแอปนี้';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android ไม่รับเวอร์ชัน $version: Google ยังไม่รู้จักผู้พัฒนา ตัวเลือกสำหรับนักพัฒนาในโทรศัพท์อนุญาตแอปเช่นนี้ได้';
+  }
+
+  @override
+  String get updateInstall => 'อัปเดต';
+
+  @override
+  String get updateInstallText => 'NeoPBX จะปิดสักครู่ หลังจากนั้นสายจะดังอีกครั้งทันที แม้คุณยังไม่ได้เปิดแอป';
+
+  @override
+  String get updateLook => 'ค้นหาการอัปเดต';
+
+  @override
+  String get updateLooking => 'กำลังค้นหาการอัปเดต…';
+
+  @override
+  String get updateNetwork => 'Android ตรวจสอบการอัปเดตไม่ได้ เชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง';
+
+  @override
+  String get updateNoSpace => 'พื้นที่ในโทรศัพท์ไม่พอสำหรับการอัปเดต';
+
+  @override
+  String get updateOtherApp => 'แอปที่ติดตั้ง NeoPBX เป็นผู้อัปเดตด้วย';
+
+  @override
+  String get updateOwnBuild => 'สำเนานี้ไม่ได้สร้างโดย NeoPBX จึงไม่ได้รับการอัปเดต';
+
+  @override
+  String updateReady(String version) {
+    return 'เวอร์ชัน $version พร้อมแล้ว';
+  }
+
+  @override
+  String get updateTitle => 'การอัปเดต';
+
+  @override
+  String get updateUpToDate => 'NeoPBX เป็นเวอร์ชันล่าสุดแล้ว';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'เวอร์ชัน $version ออกแล้ว จะดาวน์โหลดเมื่อโทรศัพท์ใช้ Wi-Fi';
+  }
+
+  @override
+  String get updateWifiOnly => 'ดาวน์โหลดผ่าน Wi-Fi เท่านั้น';
 
   @override
   String get username => 'ชื่อผู้ใช้';

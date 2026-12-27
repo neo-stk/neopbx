@@ -2201,6 +2201,16 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Dřívější instalace softwaru v tomto počítači byla přerušena. Než půjde aktualizace nainstalovat, musí správce spustit „sudo dpkg --configure -a“.';
+
+  @override
+  String get desktopUpdateLocked => 'Jiný program právě instaluje software. Zkus aktualizaci znovu později.';
+
+  @override
+  String get desktopUpdateNoSpace => 'V tomto počítači není pro aktualizaci dost volného místa.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX se nemůže nahradit ve své složce. Pro aktualizace přesuňte AppImage do složky, kterou můžete měnit.';
 
@@ -4279,6 +4289,38 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Připojení';
+
+  @override
+  String get stayConnecting => 'Připojování';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX byl ukončen. Hovory nezvonily od $time.';
+  }
+
+  @override
+  String get stayOffline => 'Hovory teď nezvoní';
+
+  @override
+  String get stayOpenAgain => 'Otevřete NeoPBX, aby se znovu připojil.';
+
+  @override
+  String get stayReady => 'Připraveno na hovory';
+
+  @override
+  String get staySetting => 'Zůstat připojeno kvůli hovorům';
+
+  @override
+  String get staySettingText =>
+      'Tato aplikace nemá službu push, a proto zůstává připojená, aby zvonila i zavřená. To stojí baterii.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Nepřipojeno: $names';
+  }
+
+  @override
   String get stepUpCode => 'Kód z tvé aplikace';
 
   @override
@@ -4496,6 +4538,69 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get undo => 'Zpět';
+
+  @override
+  String get updateAllow => 'Android se jednou zeptá, zda NeoPBX smí instalovat vlastní aktualizace.';
+
+  @override
+  String get updateAllowButton => 'Povolit';
+
+  @override
+  String get updateBlocked => 'Tento telefon aktualizaci nedovoluje. Zeptejte se správce.';
+
+  @override
+  String get updateBusy => 'Ne během hovoru ani při odesílání faxu. Zkuste to potom znovu.';
+
+  @override
+  String get updateByAdmin => 'Tuto aplikaci aktualizuje váš správce.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android nepřijal verzi $version: Google jejího vývojáře ještě nezná. Takové aplikace lze povolit v možnostech pro vývojáře v telefonu.';
+  }
+
+  @override
+  String get updateInstall => 'Aktualizovat';
+
+  @override
+  String get updateInstallText => 'NeoPBX se na chvíli zavře. Hovory hned potom zase zvoní, i než ji otevřete.';
+
+  @override
+  String get updateLook => 'Vyhledat aktualizace';
+
+  @override
+  String get updateLooking => 'Hledání aktualizací…';
+
+  @override
+  String get updateNetwork => 'Android nemohl aktualizaci ověřit. Připojte telefon k internetu a zkuste to znovu.';
+
+  @override
+  String get updateNoSpace => 'V telefonu není dost místa pro aktualizaci.';
+
+  @override
+  String get updateOtherApp => 'Aplikace, která NeoPBX nainstalovala, ji také aktualizuje.';
+
+  @override
+  String get updateOwnBuild => 'Tato kopie nepochází od NeoPBX, a proto od něj nedostává aktualizace.';
+
+  @override
+  String updateReady(String version) {
+    return 'Verze $version je připravena.';
+  }
+
+  @override
+  String get updateTitle => 'Aktualizace';
+
+  @override
+  String get updateUpToDate => 'NeoPBX je aktuální.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Vyšla verze $version. Stáhne se, jakmile bude telefon na Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Stahovat jen přes Wi-Fi';
 
   @override
   String get username => 'Uživatelské jméno';
