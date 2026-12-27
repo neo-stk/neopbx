@@ -54,6 +54,12 @@
 	const shown = (f: CatalogueField) =>
 		!(node.type === 'transfer' && f.name === 'destination' && node.config.target !== 'destination') &&
 		!(node.type === 'transfer' && f.name === 'number' && node.config.target !== 'number') &&
+		// Another class of music only where music plays
+		!(
+			node.type === 'discord' &&
+			f.name === 'music_class' &&
+			['ringing', 'none'].includes(String(node.config.waiting))
+		) &&
 		(!isAttachment(node, f.name) || offersAttachment(d.doc, node));
 	const fields = $derived((componentOf(d.catalogue, node.type)?.fields ?? []).filter(shown));
 	const needed = $derived(fields.filter((f) => NEEDED[node.type]?.includes(f.name)));

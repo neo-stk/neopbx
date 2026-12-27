@@ -19,9 +19,12 @@
 	} from '#lib/api/discord.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { channelForm, channelInput, voiceLabel, type ChannelForm } from '#lib/discord/discord.ts';
+	import AnnouncementPicker from '#lib/announcements/AnnouncementPicker.svelte';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
+	import MusicClassPicker from '#lib/media/MusicClassPicker.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -255,6 +258,36 @@
 				bind:checked={form.show_caller_name}
 			/>
 		</FormSection>
+
+		<Disclosure title={t('discord.section_hears')}>
+			<Field label={t('discord.welcome')}>
+				{#snippet children(f)}<AnnouncementPicker
+						{...f}
+						choices={[
+							{ value: 'standard', label: t('discord.welcome_standard') },
+							{ value: 'none', label: t('discord.nothing') }
+						]}
+						bind:value={form.welcome}
+					/>{/snippet}
+			</Field>
+			<Field label={t('discord.waiting')} width="medium">
+				{#snippet children(f)}<Select
+						{...f}
+						options={[
+							{ value: 'music', label: t('discord.waiting_music') },
+							{ value: 'ringing', label: t('discord.waiting_ringing') },
+							{ value: 'none', label: t('discord.nothing') }
+						]}
+						bind:value={form.waiting}
+					/>{/snippet}
+			</Field>
+			{#if form.waiting === 'music'}
+				<Field label={t('discord.music_class')} width="medium">
+					{#snippet children(f)}<MusicClassPicker {...f} bind:value={form.music_class} />{/snippet}
+				</Field>
+			{/if}
+			<Checkbox label={t('discord.mute_hint')} bind:checked={form.mute_hint} />
+		</Disclosure>
 	</form>
 	{#snippet footer()}
 		<Button class="sheet-footer-start" onclick={onclose}>{t('common.cancel')}</Button>

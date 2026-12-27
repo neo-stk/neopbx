@@ -29,6 +29,7 @@ import (
 	dc "github.com/neodeskapp/neopbx/neopbx-server/discord"
 	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/music"
 )
 
 type handlers struct {
@@ -525,6 +526,9 @@ func (h *handlers) createChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
+		if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, x.MusicClass); err != nil {
+			return err
+		}
 		var err error
 		if id, err = discordcalls.CreateChannel(r.Context(), tx, x, nil, h.now()); err != nil {
 			return err
@@ -549,7 +553,8 @@ func accessDetails(x discordcalls.Channel, pinSet bool) map[string]any {
 	return map[string]any{"number": x.Number, "name": x.Name, "guild_id": x.GuildID, "channel_id": x.ChannelID,
 		"inside_everyone": x.InsideEveryone, "inside_department_ids": x.InsideDepartmentIDs, "outside_anyone": x.OutsideAnyone, "outside_people": x.OutsidePeople,
 		"callers": x.Callers, "pin_set": pinSet || x.HasPIN, "show_caller_name": x.ShowCallerName, "max_minutes": x.MaxMinutes,
-		"alone_seconds": x.AloneSeconds, "fallback": x.Fallback}
+		"alone_seconds": x.AloneSeconds, "fallback": x.Fallback,
+		"welcome": x.Welcome, "waiting": x.Waiting, "music_class": x.MusicClass, "mute_hint": x.MuteHint}
 }
 
 func (h *handlers) answer(w http.ResponseWriter, r *http.Request, id int64, status int) {
@@ -595,6 +600,11 @@ func (h *handlers) updateChannel(w http.ResponseWriter, r *http.Request) {
 	accessChanged := x.InsideEveryone != before.InsideEveryone || !slices.Equal(x.InsideDepartmentIDs, before.InsideDepartmentIDs) ||
 		x.OutsideAnyone != before.OutsideAnyone || x.OutsidePeople != before.OutsidePeople || !slices.Equal(x.Callers, before.Callers) || pin != nil
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if x.MusicClass != before.MusicClass {
+			if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, x.MusicClass); err != nil {
+				return err
+			}
+		}
 		if err := discordcalls.UpdateChannel(r.Context(), tx, x, h.svc.HashPIN(id, pin), h.now()); err != nil {
 			return err
 		}

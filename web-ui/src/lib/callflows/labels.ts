@@ -213,7 +213,11 @@ export const FIELD_KEY: Readonly<Record<string, string>> = {
 	name: 'callflows.field.name',
 	channel_id: 'callflows.field.channel_id',
 	alone_seconds: 'callflows.field.alone_seconds',
-	max_minutes: 'callflows.field.max_minutes'
+	max_minutes: 'callflows.field.max_minutes',
+	welcome: 'discord.welcome',
+	waiting: 'discord.waiting',
+	music_class: 'discord.music_class',
+	mute_hint: 'discord.mute_hint'
 };
 
 /** Hints under some settings */
@@ -255,7 +259,14 @@ export const CHOICE_KEY: Readonly<Record<string, string>> = {
 	yes: 'callflows.choice.yes',
 	no: 'callflows.choice.no',
 	login: 'callflows.choice.login',
-	logout: 'callflows.choice.logout'
+	logout: 'callflows.choice.logout',
+	'': 'callflows.choice.as_channel',
+	standard: 'discord.welcome_standard',
+	music: 'discord.waiting_music',
+	ringing: 'discord.waiting_ringing',
+	none: 'discord.nothing',
+	on: 'callflows.choice.on',
+	off: 'callflows.choice.off'
 };
 
 export const choiceLabel = (v: string) => textOf(CHOICE_KEY, v);

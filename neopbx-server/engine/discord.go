@@ -84,7 +84,29 @@ type DiscordChannel struct {
 	// step, when the channel cannot be reached or nobody is there; empty
 	// tells the caller why and ends the call.
 	Fallback Ref
+	Hears    DiscordHears
 }
+
+// DiscordHears is what callers of a channel hear besides the people there.
+type DiscordHears struct {
+	// Welcome is what they hear first: "" the standard sentences,
+	// DiscordSilent nothing, else the key of a prompt or an announcement,
+	// which plays to its end before they enter.
+	Welcome string
+	// Waiting is what they hear until they enter: "" music, DiscordRinging
+	// or DiscordSilent.
+	Waiting string
+	// MusicClass is the music; "" is the server's.
+	MusicClass string
+	// NoMuteHint leaves out how to mute oneself; the key works all the same.
+	NoMuteHint bool
+}
+
+// The values of DiscordHears besides its own ones.
+const (
+	DiscordSilent  = "none"
+	DiscordRinging = "ringing"
+)
 
 // DiscordEnd is how a caller's time with a channel ended. A call flow's
 // step has a way for each.
@@ -108,6 +130,9 @@ const (
 // times are the step's; the channel's own longest call holds too.
 type DiscordStep struct {
 	Alone, MaxDuration time.Duration
+	// Hears is what the caller hears, from what the channel has; nil leaves
+	// that as it is.
+	Hears func(channel DiscordHears) DiscordHears
 	// Ways are the ends the step has a way for. Without one the caller
 	// hears why, and the call ends.
 	Ways []DiscordEnd
@@ -339,6 +364,9 @@ func (c *Call) DiscordFlow(id string, step DiscordStep) (Application, error) {
 	}
 	a.flow = &step
 	a.ch.Alone = step.Alone
+	if step.Hears != nil {
+		a.ch.Hears = step.Hears(a.ch.Hears)
+	}
 	if step.MaxDuration > 0 && (a.ch.MaxDuration == 0 || step.MaxDuration < a.ch.MaxDuration) {
 		a.ch.MaxDuration = step.MaxDuration
 	}
@@ -376,6 +404,8 @@ type discordApp struct {
 	notice asterisk.PlaybackID
 	music  bool
 	muted  bool
+	// greeting is set while an own welcome plays: the caller enters after it.
+	greeting bool
 	// alone is set while the time alone in the channel runs, isAnswered
 	// once the channel counts as having answered the call.
 	alone, isAnswered bool
@@ -618,7 +648,8 @@ func (a *discordApp) connect(c *Call) {
 	e := c.e
 	r := e.discordRoom(a.ch)
 	a.room = r
-	if r.open {
+	own := a.ch.Hears.Welcome != "" && a.ch.Hears.Welcome != DiscordSilent
+	if r.open && !own {
 		a.join(c, r)
 		return
 	}
@@ -627,15 +658,55 @@ func (a *discordApp) connect(c *Call) {
 	// The call log's stretch in the channel starts while the caller
 	// waits for the bot, so a bot that cannot join shows there too.
 	c.openSegment(string(DestinationDiscordChannel), c.caller.Device.ExtensionID, c.caller.Device.ID)
-	a.say(c, func() { a.startMusic(c) }, Say{Key: "discord.connecting"})
+	switch {
+	case own:
+		a.greeting = true
+		a.say(c, func() { a.greeted(c) }, Say{Key: a.ch.Hears.Welcome})
+	case a.ch.Hears.Welcome == DiscordSilent:
+		a.startWaiting(c)
+	default:
+		a.say(c, func() { a.startWaiting(c) }, Say{Key: "discord.connecting"})
+	}
 	e.discordChanged(r)
+}
+
+// greeted goes on after an own welcome: into the room when it is open, else
+// the caller waits for it.
+func (a *discordApp) greeted(c *Call) {
+	a.greeting = false
+	r := a.room
+	if a.step != "waiting" || r == nil {
+		return
+	}
+	if !r.open {
+		a.startWaiting(c)
+		return
+	}
+	r.waiting = slices.DeleteFunc(r.waiting, func(x *discordApp) bool { return x == a })
+	a.join(c, r)
+}
+
+// startWaiting plays what a caller hears until they enter.
+func (a *discordApp) startWaiting(c *Call) {
+	switch a.ch.Hears.Waiting {
+	case DiscordSilent:
+	case DiscordRinging:
+		if a.step == "waiting" {
+			c.RingCaller()
+		}
+	default:
+		a.startMusic(c)
+	}
 }
 
 func (a *discordApp) startMusic(c *Call) {
 	if a.step != "waiting" || a.music {
 		return
 	}
-	class := a.cfg(c).MusicClass
+	class := a.ch.Hears.MusicClass
+	if class == "" {
+		class = a.cfg(c).MusicClass
+	}
 	if class == "" {
 		class = c.e.features().MusicClass
 	}
@@ -646,6 +717,7 @@ func (a *discordApp) startMusic(c *Call) {
 }
 
 func (a *discordApp) stopMusic(c *Call) {
+	c.StopRingingCaller()
 	if !a.music {
 		return
 	}
@@ -690,15 +762,32 @@ func (a *discordApp) join(c *Call, r *discordRoom) {
 	if a.ch.MaxDuration > 0 {
 		c.After("limit", a.ch.MaxDuration)
 	}
-	items := []Say{{Key: "discord.joined", Digits: map[string]string{"key": DiscordMuteKey}}}
-	if !a.met {
-		items = append(items, Say{Key: "discord.alone"})
+	if items := a.joinedItems(); len(items) > 0 {
+		a.say(c, func() {}, items...)
 	}
-	a.say(c, func() {}, items...)
 	if d := a.cfg(c); d.OnJoin != nil {
 		d.OnJoin(a.ch, c.ID, c.rec.From)
 	}
 	e.discordChanged(r)
+}
+
+// joinedItems is what a caller hears who entered the channel.
+func (a *discordApp) joinedItems() []Say {
+	key := map[string]string{"key": DiscordMuteKey}
+	h := a.ch.Hears
+	var items []Say
+	switch {
+	case h.Welcome == "" && !h.NoMuteHint:
+		items = append(items, Say{Key: "discord.joined", Digits: key})
+	case h.Welcome == "":
+		items = append(items, Say{Key: "discord.entered"})
+	case !h.NoMuteHint:
+		items = append(items, Say{Key: "discord.mute_hint", Digits: key})
+	}
+	if !a.met && h.Welcome != DiscordSilent {
+		items = append(items, Say{Key: "discord.alone"})
+	}
+	return items
 }
 
 // answered marks the call as answered by the channel. A caller who waits
@@ -1167,6 +1256,9 @@ func (e *Engine) discordMediaUp(r *discordRoom) {
 	}
 	r.open = true
 	for _, a := range slices.Clone(r.waiting) {
+		if a.greeting && !a.call.ended {
+			continue // enters once the welcome has played (greeted)
+		}
 		// The others stay on the list: one who cannot join does not close
 		// the room under them
 		r.waiting = slices.DeleteFunc(r.waiting, func(x *discordApp) bool { return x == a })

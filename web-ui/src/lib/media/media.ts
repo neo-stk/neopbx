@@ -188,7 +188,13 @@ export function warningsFor(s: MediaSettings | null, t: Target): MediaSettings['
 export function usageText(
 	c: Pick<MusicClass, 'in_use'>,
 	departments: ReadonlyMap<string, string>,
-	labels: { default: string; department: (name: string) => string; queue: (name: string) => string }
+	labels: {
+		default: string;
+		department: (name: string) => string;
+		queue: (name: string) => string;
+		discord: (name: string) => string;
+		flow: (name: string) => string;
+	}
 ): string[] {
 	return c.in_use.map((u) => {
 		if (u === 'default') return labels.default;
@@ -197,6 +203,8 @@ export function usageText(
 		const rest = at < 0 ? '' : u.slice(at + 1);
 		if (kind === 'department' && rest) return labels.department(departments.get(rest) ?? rest);
 		if (kind === 'queue' && rest) return labels.queue(rest);
+		if (kind === 'discord_channel' && rest) return labels.discord(rest);
+		if (kind === 'call_flow' && rest) return labels.flow(rest);
 		return u;
 	});
 }

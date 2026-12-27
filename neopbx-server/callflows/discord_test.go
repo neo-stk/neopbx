@@ -130,3 +130,27 @@ func TestATryAnswersTheDiscordStep(t *testing.T) {
 		}
 	}
 }
+
+// The step's own settings go over the channel's; what it leaves open is the
+// channel's.
+func TestTheDiscordStepsAnnouncements(t *testing.T) {
+	channel := engine.DiscordHears{Welcome: "announcement.1", Waiting: engine.DiscordRinging, MusicClass: "jazz", NoMuteHint: true}
+	if got := discordHears(&DiscordConfig{}, channel); got != channel {
+		t.Errorf("a step that says nothing changes the channel's to %+v", got)
+	}
+	own := &DiscordConfig{Welcome: "standard", Waiting: "music", MusicClass: "calm", MuteHint: "on"}
+	if got := discordHears(own, channel); got != (engine.DiscordHears{MusicClass: "calm"}) {
+		t.Errorf("a step's own settings give %+v", got)
+	}
+	doc, err := ParseDocument([]byte(strings.Replace(discordFlow, `"alone_seconds":30`, `"alone_seconds":30,"welcome":"announcement.9","music_class":"calm"`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, r := range References(doc) {
+		names = append(names, r.Announcement+r.Music)
+	}
+	if !slices.Contains(names, "announcement.9") || !slices.Contains(names, "calm") {
+		t.Errorf("the flow does not count as playing them: %v", names)
+	}
+}

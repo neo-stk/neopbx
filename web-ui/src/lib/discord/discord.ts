@@ -11,7 +11,8 @@ import type {
 	ChannelInput,
 	DiscordChannel,
 	DiscordTestResult,
-	DiscordVoiceChannel
+	DiscordVoiceChannel,
+	Waiting
 } from '#lib/api/discord.ts';
 
 export const BOT_STATE_KEY: Readonly<Record<BotState, string>> = {
@@ -125,6 +126,10 @@ export interface ChannelForm {
 	max_minutes: string;
 	alone_seconds: string;
 	fallback: Destination | null;
+	welcome: string;
+	waiting: Waiting;
+	music_class: string;
+	mute_hint: boolean;
 }
 
 /** The form for a new channel or a channel to change. */
@@ -146,7 +151,11 @@ export function channelForm(c: DiscordChannel | null, defaultDepartment: string)
 			show_caller_name: false,
 			max_minutes: '180',
 			alone_seconds: '0',
-			fallback: null
+			fallback: null,
+			welcome: 'standard',
+			waiting: 'music',
+			music_class: '',
+			mute_hint: true
 		};
 	return {
 		department_id: c.department_id,
@@ -164,7 +173,11 @@ export function channelForm(c: DiscordChannel | null, defaultDepartment: string)
 		show_caller_name: c.show_caller_name,
 		max_minutes: String(c.max_minutes),
 		alone_seconds: String(c.alone_seconds),
-		fallback: c.fallback
+		fallback: c.fallback,
+		welcome: c.welcome,
+		waiting: c.waiting,
+		music_class: c.music_class,
+		mute_hint: c.mute_hint
 	};
 }
 
@@ -191,7 +204,11 @@ export function channelInput(f: ChannelForm): ChannelInput {
 		show_caller_name: f.show_caller_name,
 		max_minutes: whole(f.max_minutes),
 		alone_seconds: whole(f.alone_seconds),
-		fallback: f.fallback
+		fallback: f.fallback,
+		welcome: f.welcome,
+		waiting: f.waiting,
+		music_class: f.music_class,
+		mute_hint: f.mute_hint
 	};
 	if (f.remove_pin) body.pin = '';
 	else if (f.pin.trim() !== '') body.pin = f.pin.trim();
