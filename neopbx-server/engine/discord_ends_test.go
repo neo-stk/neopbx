@@ -213,7 +213,7 @@ func TestAFlowsStepGetsTheEnd(t *testing.T) {
 		want string
 		says string
 	}{
-		{"refused", []DiscordEnd{DiscordUnavailable}, func(w *discordWorld) { w.src.allowExt = nil }, "unavailable:not_allowed", ""},
+		{"refused", []DiscordEnd{DiscordNotAllowed}, func(w *discordWorld) { w.src.allowExt = nil }, "not_allowed:not_allowed", ""},
 		{"busy", []DiscordEnd{DiscordUnavailable}, func(w *discordWorld) { w.peer.fail = errBusyHere }, "unavailable:busy", ""},
 		{"alone", []DiscordEnd{DiscordNoAnswer}, func(w *discordWorld) { w.peer.empty = true }, "no_answer:no_answer", ""},
 		{"time up", []DiscordEnd{DiscordTimeUp}, nil, "time_up:time_up", ""},
@@ -262,6 +262,118 @@ func TestAFlowsStepGetsTheEnd(t *testing.T) {
 			w.assertClean()
 		})
 	}
+}
+
+// Two callers in one room each go their own way when its connection breaks.
+func TestCallersOfOneRoomGoTheirOwnWays(t *testing.T) {
+	ch := supportChannel()
+	ch.Fallback = toBob()
+	w := newDiscordWorld(t, ch)
+	went := make(chan string, 1)
+	w.stepIs(DiscordStep{Ways: []DiscordEnd{DiscordUnavailable}, Next: func(c *Call, end DiscordEnd, reason string) {
+		if c.State() != CallRouting {
+			t.Errorf("the call is %s while nobody is on the line", c.State())
+		}
+		went <- string(end) + ":" + reason
+		c.End(OutcomeAnswered, EndedBySystem, asterisk.CauseNormal)
+	}})
+	w.a1.Dial("850")
+	w.connected()
+	w.a2.Dial("859")
+	w.until("both to be in the room", func() bool { st := w.channels(); return len(st) == 1 && len(st[0].Members) == 2 })
+	w.peer.link(0).remove("discord.lost")
+	w.until("the direct call to ring bob and the flow's to go its way", func() bool { return w.b1.Ringing() && w.ended("c2")() })
+	if got := <-went; got != "unavailable:lost" {
+		t.Fatalf("the flow got %s", got)
+	}
+	if n := w.b1.Calls(); n != 1 {
+		t.Fatalf("bob has %d calls", n)
+	}
+	w.a1.HangUp()
+	w.until("the call to end", w.ended("c1"))
+	w.assertClean()
+}
+
+// A second caller who joins while the first one's time alone runs has a time
+// of their own, and the bot stays for them.
+func TestEachCallerAloneHasTheirOwnTime(t *testing.T) {
+	ch := supportChannel()
+	ch.Alone = 30 * time.Second
+	w := newDiscordWorld(t, ch)
+	w.peer.empty = true
+	w.a1.Dial("850")
+	w.connected()
+	w.settle()
+	w.advance(20 * time.Second)
+	w.b1.Dial("850")
+	w.until("bob to join", func() bool { st := w.channels(); return len(st) == 1 && len(st[0].Members) == 2 })
+	w.advance(15 * time.Second)
+	w.until("alice's call to end", w.ended("c1"))
+	if st := w.channels(); len(st) != 1 || len(st[0].Members) != 1 || w.peer.link(0).isClosed() {
+		t.Fatalf("bob's time was not his own: %+v", st)
+	}
+	w.advance(20 * time.Second)
+	w.until("bob's call to end", w.ended("c2"))
+	if w.peer.opens != 1 {
+		t.Fatalf("the bot joined %d times", w.peer.opens)
+	}
+	w.assertClean()
+}
+
+// A flow may send a call to the same channel again: it gets a room of its own.
+func TestACallMayEnterTheSameChannelAgain(t *testing.T) {
+	w := newDiscordWorld(t, supportChannel())
+	w.peer.fail = errBusyHere
+	again := 0
+	var step DiscordStep
+	step = DiscordStep{Ways: []DiscordEnd{DiscordUnavailable}, Next: func(c *Call, _ DiscordEnd, _ string) {
+		if again++; again == 3 {
+			w.peer.mu.Lock()
+			w.peer.fail = nil
+			w.peer.mu.Unlock()
+		}
+		app, err := c.DiscordFlow("dc1", step)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		c.Enter(app)
+	}}
+	w.stepIs(step)
+	w.a1.Dial("859")
+	w.connected()
+	if again != 3 || len(w.channels()[0].Members) != 1 {
+		t.Fatalf("after %d tries: %+v", again, w.channels())
+	}
+	w.a1.HangUp()
+	w.until("the call to end", w.ended("c1"))
+	waitTrue(t, "the bot to leave", w.peer.link(0).isClosed)
+	w.assertClean()
+}
+
+// In multi-company mode a fallback that lies in another company by the time
+// of the call takes none.
+func TestAFallbackInAnotherCompanyTakesNoCall(t *testing.T) {
+	ch := supportChannel()
+	ch.Fallback = toBob()
+	w := newDiscordWorld(t, ch)
+	w.r.MultiCompany = true
+	w.r.Departments = map[Ref]string{{Kind: DestinationDiscordChannel, ID: ch.ID}: "d1", {Kind: DestinationExtension, ID: "alice"}: "d1",
+		toBob(): "d2"}
+	w.peer.fail = errBusyHere
+	w.a1.Dial("850")
+	w.until("the call to end", w.ended("c1"))
+	if !strings.Contains(w.said(), "discord.busy") || w.b1.Calls() != 0 {
+		t.Fatalf("alice heard %s, bob has %d calls", w.said(), w.b1.Calls())
+	}
+	w.assertClean()
+}
+
+// stepIs makes the number 859 a flow's step into the channel.
+func (w *discordWorld) stepIs(s DiscordStep) {
+	w.eng.dests.Register("test_step", ResolverFunc(func(*Call, Ref) (Application, error) {
+		return discordStep{fail: func(err error) { w.t.Error(err) }, step: s}, nil
+	}))
 }
 
 // What a caller hears is the channel's to say: an own welcome plays to its

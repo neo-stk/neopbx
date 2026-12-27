@@ -538,6 +538,55 @@
           "name": "max_minutes",
           "options": null,
           "required": false
+         },
+         {
+          "default": null,
+          "kind": "welcome",
+          "max": null,
+          "min": null,
+          "name": "welcome",
+          "options": [
+           "",
+           "standard",
+           "none"
+          ],
+          "required": false
+         },
+         {
+          "default": null,
+          "kind": "choice",
+          "max": null,
+          "min": null,
+          "name": "waiting",
+          "options": [
+           "",
+           "music",
+           "ringing",
+           "none"
+          ],
+          "required": false
+         },
+         {
+          "default": null,
+          "kind": "music_class",
+          "max": null,
+          "min": null,
+          "name": "music_class",
+          "options": null,
+          "required": false
+         },
+         {
+          "default": null,
+          "kind": "choice",
+          "max": null,
+          "min": null,
+          "name": "mute_hint",
+          "options": [
+           "",
+           "on",
+           "off"
+          ],
+          "required": false
          }
         ],
         "ports": [
@@ -548,6 +597,10 @@
          {
           "name": "unavailable",
           "optional": false
+         },
+         {
+          "name": "not_allowed",
+          "optional": true
          },
          {
           "name": "ended",

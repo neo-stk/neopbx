@@ -125,15 +125,16 @@ A caller's time with a channel ends in one of these ways:
 
 | End | When |
 |---|---|
-| `unavailable` | The caller may not enter, the bot is busy or offline, the channel is full, or the connection breaks, also in the middle of the call |
+| `unavailable` | The bot is busy or offline, the channel is full, or the connection breaks, also in the middle of the call |
+| `not_allowed` | The channel's rules or its PIN keep the caller out |
 | `no_answer` | Nobody from Discord was in the channel within the time a caller waits alone |
 | `ended` | People were in the channel, and all of them left for that same time |
 | `time_up` | The longest call is over |
 
 A call flow has a step for a channel ([call-flows.md](call-flows.md#components)) with a way for each.
 Without a flow (the channel's number, a line, a menu key, a transfer) the channel's own fallback takes the call for
-`unavailable` and `no_answer`. A caller the channel's rules or its PIN refuse does not get the
-fallback: they hear why and the call ends. So does a call for which there is no way on, as an
+`unavailable` and `no_answer`. A caller who is not let in does not get the fallback: they hear why and
+the call ends. In a flow whose step has no way for `not_allowed` they take the one for `unavailable`. So does a call for which there is no way on, as an
 administrator's **End** always does.
 
 - Only people in Discord count as somebody there. Other callers and other bots in the channel do not.
@@ -141,7 +142,8 @@ administrator's **End** always does.
   calls see it that way until somebody comes.
 - The room closes before its callers go on, so a flow may send a call to the same channel again. A
   call may enter 20 channels, so channels that are each other's fallback do not send it round for good.
-- A caller who had muted themselves is heard again where the call goes on.
+- A caller who had muted themselves is heard again where the call goes on, and the live board shows the call as on
+  its way until somebody takes it.
 - At a server restart a call in a channel ends, also one that came through a flow.
 
 ### Never recorded
@@ -188,6 +190,9 @@ A channel of the phone system is a Discord voice channel with:
 - **If nobody takes the call**: where the call goes when the channel cannot be reached, nobody is there or the
   connection breaks (nowhere by default: the caller hears why and the call ends), and how many seconds a caller waits with
   nobody in the channel (0 by default, without end; at most an hour);
+- **What the caller hears** (folded): the welcome, which is the standard sentences, nothing, or an
+  [announcement](prompts.md) of your own, which plays to its end before the caller enters; what plays while the caller waits
+  for the bot (music of a class, ringing or nothing); and whether callers hear how to mute themselves (the key works either way);
 - **In the call**: whether the bot's nickname names a caller the phone system knows ("Phone:
   Alice Example"; never a number) and the longest call in minutes (180 by default, 0 for none).
 
@@ -215,6 +220,7 @@ neopbx discord test BOT --server SERVER --voice-channel CHANNEL
 neopbx discord add --bot BOT --server SERVER --voice-channel CHANNEL --number 850 --name Support --inside-everyone --outside-people=false
 neopbx discord change CHANNEL --outside-anyone --pin-stdin < pin.txt   # anyone from outside, with a PIN
 neopbx discord change CHANNEL --alone-seconds 60 --fallback '{"kind":"queue","id":"1"}'   # where a call goes on
+neopbx discord change CHANNEL --welcome announcement.3 --waiting ringing --mute-hint=false     # what callers hear
 neopbx discord calls CHANNEL
 ```
 
@@ -224,7 +230,7 @@ All commands: [neopbx discord](https://docs.neopbx.org/command-line/reference/di
 
 1. Dial the channel's number (or the line's number, or the IVR key).
 2. From outside, enter the PIN and the hash key when asked.
-3. "One moment, please", then "You are now in the Discord channel. To mute or unmute yourself,
+3. "One moment, please", or the channel's own welcome, then "You are now in the Discord channel. To mute or unmute yourself,
    press 1." If nobody is there yet: "Nobody else is in the channel right now." After the time a
    caller waits alone the call goes on.
 4. **1** mutes and unmutes, with a short tone.
@@ -283,7 +289,8 @@ when it cannot join or the audio does not connect, instead of waiting in silence
   flows both ways; `NEOPBX_DISCORD_REJOIN_MINUTES` (a test setting, read by no server) runs it for
   that many minutes instead of three rooms. `TestACallerAloneInADiscordChannelGoesOnToAPerson` leaves a
   muted caller in an empty channel until the fallback rings: the two hear each other, and the recording
-  holds the talk alone.
+  holds the talk alone. `TestACallIsRecordedAroundADiscordChannelNotInIt` talks before, in and after a channel and
+  finds the people in Discord in neither recording.
 - `web-ui/e2e/discord` (browser): connect, test and remove a bot, add, change and delete a channel,
   against the fake Discord of the [test stack](test-stack.md#the-fake-discord).
 - The contract suite and its goldens hold the routes to openapi.json for every role.

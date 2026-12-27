@@ -138,6 +138,11 @@ func (a *app) trace(c *engine.Call, event, port, detail string) {
 
 func (a *app) Enter(c *engine.Call) {
 	a.call, a.step, a.stepAgain = c, -1, -1
+	if a.back != nil {
+		// Back from a Discord channel: the step ends here, also when the
+		// flow may not go on
+		a.step = a.back.step
+	}
 	visits, _ := strconv.Atoi(c.StringValue(valueVisits))
 	visits++
 	c.SetValue(valueVisits, strconv.Itoa(visits))
@@ -151,6 +156,7 @@ func (a *app) Enter(c *engine.Call) {
 		a.duration = min(own, left)
 	}
 	if visits > MaxVisits {
+		a.closeStep(c, ResultLoopLimit)
 		c.CloseSegmentWith(ResultLoopLimit, "")
 		// Flows that send the call round end at the fallback (#1013), once
 		// per call and never in a call flow: two flows whose fallbacks are
@@ -196,7 +202,7 @@ func (a *app) Enter(c *engine.Call) {
 		maps.Copy(a.vars, b.vars)
 		maps.Copy(a.loops, b.loops)
 		a.path = append(a.path, b.path...)
-		a.node, a.step = a.p.Nodes[b.node], b.step
+		a.node = a.p.Nodes[b.node]
 		a.discordWay(c, b.end, b.reason)
 		return
 	}
@@ -1515,12 +1521,15 @@ func discordHears(cfg *DiscordConfig, h engine.DiscordHears) engine.DiscordHears
 }
 
 // discordWays are the ends of a caller's time in a Discord channel the step
-// has a way for. The required ones count also in a flow that leaves them
-// open, which then fails there.
+// has a way for, its own or the one that stands in for it (discordElse). The
+// required ones count also in a flow that leaves them open, which then fails
+// there.
 func (a *app) discordWays() []engine.DiscordEnd {
 	var out []engine.DiscordEnd
 	for _, p := range a.node.Component.Ports {
-		if _, ok := a.node.Next[p.Name]; ok || !p.Optional {
+		_, own := a.node.Next[p.Name]
+		_, other := discordElse[engine.DiscordEnd(p.Name)]
+		if own || other || !p.Optional {
 			out = append(out, engine.DiscordEnd(p.Name))
 		}
 	}
@@ -1531,6 +1540,9 @@ func (a *app) discordWays() []engine.DiscordEnd {
 // channel ended. An end without a way ends the call, as in the channel.
 func (a *app) discordWay(c *engine.Call, end engine.DiscordEnd, reason string) {
 	if slices.Contains(a.discordWays(), end) {
+		if _, own := a.node.Next[string(end)]; !own && discordElse[end] != "" {
+			end = discordElse[end]
+		}
 		a.leave(c, string(end), reason)
 		return
 	}

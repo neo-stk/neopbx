@@ -92699,7 +92699,7 @@
           }
         }
       },
-      "CallFlowScriptDiscord": {"type": "object", "additionalProperties": false, "description": "How a caller's time in a Discord channel ends in a test run.", "required": ["node_id", "end"], "properties": {"node_id": {"type": "string"}, "end": {"enum": ["no_answer", "unavailable", "ended", "time_up"]}}},
+      "CallFlowScriptDiscord": {"type": "object", "additionalProperties": false, "description": "How a caller's time in a Discord channel ends in a test run.", "required": ["node_id", "end"], "properties": {"node_id": {"type": "string"}, "end": {"enum": ["no_answer", "unavailable", "not_allowed", "ended", "time_up"]}}},
       "CallFlowScriptLookup": {
         "type": "object",
         "additionalProperties": false,

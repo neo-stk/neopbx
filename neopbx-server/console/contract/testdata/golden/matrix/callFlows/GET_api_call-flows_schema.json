@@ -239,6 +239,27 @@
           "maximum": 1440,
           "minimum": 0,
           "type": "integer"
+         },
+         "music_class": {
+          "type": "string"
+         },
+         "mute_hint": {
+          "enum": [
+           "",
+           "on",
+           "off"
+          ]
+         },
+         "waiting": {
+          "enum": [
+           "",
+           "music",
+           "ringing",
+           "none"
+          ]
+         },
+         "welcome": {
+          "type": "string"
          }
         },
         "required": [],

@@ -63,6 +63,10 @@ const (
 	DefaultHeardMS    = 500
 )
 
+// discordElse are the ways of a Discord step that another one stands in for
+// while they lead nowhere.
+var discordElse = map[engine.DiscordEnd]engine.DiscordEnd{engine.DiscordNotAllowed: engine.DiscordUnavailable}
+
 // DefaultDiscordAlone is how many seconds a caller stays alone in a Discord
 // channel unless the step says otherwise.
 const DefaultDiscordAlone = 60
@@ -490,7 +494,7 @@ var Components = []Component{
 			{Name: "destination", Kind: FieldDestination}, {Name: "number", Kind: FieldTemplate}}},
 	{Type: TypeDiscord, Category: "call", Terminal: true, Waits: true,
 		Ports: append(ports(string(engine.DiscordNoAnswer), string(engine.DiscordUnavailable)),
-			Port{Name: string(engine.DiscordEnded), Optional: true}, Port{Name: string(engine.DiscordTimeUp), Optional: true}),
+			Port{Name: string(engine.DiscordNotAllowed), Optional: true}, Port{Name: string(engine.DiscordEnded), Optional: true}, Port{Name: string(engine.DiscordTimeUp), Optional: true}),
 		config: func() any { return &DiscordConfig{AloneSeconds: DefaultDiscordAlone} },
 		Fields: []Field{{Name: "channel_id", Kind: FieldDiscord, Required: true},
 			{Name: "alone_seconds", Kind: FieldInteger, Min: ip(0), Max: ip(3600), Default: DefaultDiscordAlone},

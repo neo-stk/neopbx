@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -10,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 	"github.com/neodeskapp/neopbx/neopbx-server/parking"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
@@ -88,5 +90,18 @@ func TestTheLiveStateSeesASharedPhoneAsItsPerson(t *testing.T) {
 	d, err := f.liveLookup(calls.Directory()).DeviceByResource(ctx, "dev-"+strconv.FormatInt(desk, 10))
 	if err != nil || d.ExtensionID != strconv.FormatInt(alice, 10) {
 		t.Fatalf("the live state sees the phone as %+v (%v), want alice's", d, err)
+	}
+}
+
+// What the engine's parts say is in the language the caller chose in a menu
+// or a call flow, before the server's.
+func TestTheSpeakerTakesTheCallersLanguage(t *testing.T) {
+	lib := prompts.NewLibrary(prompts.MustLoad())
+	lib.SetAnnouncements(map[string]prompts.Announcement{"1": {Files: map[string]string{"de": "/a/de", "en": "/a/en"}}})
+	call := &engine.Call{}
+	call.SetValue(engine.ValueLanguage, "en")
+	media, err := speaker(lib, "de")(call, engine.Say{Key: "announcement.1"})
+	if err != nil || len(media) != 1 || !strings.Contains(media[0], "/a/en") {
+		t.Fatalf("a caller who chose English hears %v, %v", media, err)
 	}
 }

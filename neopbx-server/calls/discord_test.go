@@ -361,22 +361,7 @@ func TestACallerAloneInADiscordChannelGoesOnToAPerson(t *testing.T) {
 	w := newDiscordWorldWith(t, func(x *discordcalls.Channel, exts map[string]string) {
 		x.AloneSeconds, x.Fallback = 6, &calling.Destination{Kind: calling.KindExtension, ID: exts["202"]}
 	}, func(db *store.DB, setup *calls.Setup) {
-		set := recording.DefaultSettings()
-		set.MinFreeBytes, set.Stereo = 0, false
-		must(t, recording.SaveSettings(ctx, db, set, time.Now()))
-		rule := recording.RuleRow{Name: "Everything", AppliesTo: recording.AppliesServer, Enabled: true, Mode: recording.ModeAlways, Direction: recording.DirectionAll, Announcement: recording.AnnounceNone}
-		must(t, recording.CheckRule(ctx, db, &rule))
-		_, err := recording.CreateRule(ctx, db, rule, time.Now())
-		must(t, err)
-		svc, err = recording.New(recording.Options{Store: db, MediaDir: t.TempDir(), Secret: "test-only-secret-0123456789",
-			Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
-		must(t, err)
-		must(t, svc.Reload(ctx))
-		svc.CheckStorage(ctx)
-		runCtx, stop := context.WithCancel(context.Background())
-		done := make(chan struct{})
-		go func() { svc.Run(runCtx); close(done) }()
-		t.Cleanup(func() { stop(); <-done })
+		svc = recordsEverything(t, db)
 		setup.Companions, setup.Observe = svc.Companions, svc.Observe
 	})
 	svc.SetPort(w.pbx.ARI())
@@ -419,6 +404,95 @@ func TestACallerAloneInADiscordChannelGoesOnToAPerson(t *testing.T) {
 	}
 	if recorded.RecordingID == "" || recorded.StartedAt.Before(talk.StartedAt) {
 		t.Errorf("the recording %+v, the talk %+v; segments %+v", recorded, talk, rec.Segments)
+	}
+	w.pbx.AssertIdle(ctx)
+}
+
+// recordsEverything is a recording service whose one rule records every call.
+func recordsEverything(t *testing.T, db *store.DB) *recording.Service {
+	t.Helper()
+	ctx := context.Background()
+	set := recording.DefaultSettings()
+	set.MinFreeBytes, set.Stereo = 0, false
+	must(t, recording.SaveSettings(ctx, db, set, time.Now()))
+	rule := recording.RuleRow{Name: "Everything", AppliesTo: recording.AppliesServer, Enabled: true, Mode: recording.ModeAlways, Direction: recording.DirectionAll, Announcement: recording.AnnounceNone}
+	must(t, recording.CheckRule(ctx, db, &rule))
+	_, err := recording.CreateRule(ctx, db, rule, time.Now())
+	must(t, err)
+	svc, err := recording.New(recording.Options{Store: db, MediaDir: t.TempDir(), Secret: "test-only-secret-0123456789",
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	must(t, err)
+	must(t, svc.Reload(ctx))
+	svc.CheckStorage(ctx)
+	runCtx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { svc.Run(runCtx); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+	return svc
+}
+
+// A call recorded before the channel and after it has two recordings, and
+// neither holds anything of the people in Discord.
+func TestACallIsRecordedAroundADiscordChannelNotInIt(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	var svc *recordingSvc
+	w := newDiscordWorldWith(t, func(x *discordcalls.Channel, exts map[string]string) {
+		x.Fallback = &calling.Destination{Kind: calling.KindExtension, ID: exts["203"]}
+	}, func(db *store.DB, setup *calls.Setup) {
+		svc = &recordingSvc{Service: recordsEverything(t, db), db: db}
+		setup.Companions, setup.Observe = svc.Companions, svc.Observe
+	})
+	svc.SetPort(w.pbx.ARI())
+	svc.SetFileTime(keepsTime(w.pbx.ARI()))
+	alice, bob, carol := w.pbx.Phone(w.devOf["a"]), w.pbx.Phone(w.devOf["b"]), w.pbx.Phone(w.devOf["c"])
+	speaker := w.fakeSpeakers()[0]
+
+	out, err := alice.Dial(ctx, "202")
+	must(t, err)
+	in, err := bob.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.Hears(ctx, bob.Tone()))
+	time.Sleep(time.Second)
+	// Bob sends her into the channel, where she talks with a person
+	must(t, in.Transfer(ctx, "850"))
+	must(t, out.Hears(ctx, aliceSpeakerTone))
+	must(t, speakerHears(ctx, speaker, alice.Tone()))
+	time.Sleep(2 * time.Second)
+	// The bot is taken out: the call goes on to carol
+	w.fake.KickBot(discordfake.GuildID)
+	on, err := carol.WaitCall(ctx)
+	must(t, err)
+	must(t, on.Answer(ctx))
+	must(t, out.Hears(ctx, carol.Tone()))
+	time.Sleep(2 * time.Second)
+	must(t, out.Hangup(ctx))
+	_, err = w.pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+
+	var rows []recording.Row
+	for {
+		rows, _, err = recording.List(ctx, svc.db, recording.Filter{Scope: "1=1", CallID: "c1", Limit: 10})
+		must(t, err)
+		if len(rows) == 2 && rows[0].State == recording.StateReady && rows[1].State == recording.StateReady {
+			break
+		}
+		svc.Changed()
+		time.Sleep(100 * time.Millisecond)
+	}
+	heardBob, heardCarol := false, false
+	for _, r := range rows {
+		file := channels(t, svc, r)[0]
+		if anyHeard(file, aliceSpeakerTone) {
+			t.Errorf("the recording %s holds a person in Discord", r.ID)
+		}
+		heardBob = heardBob || anyHeard(file, bob.Tone())
+		heardCarol = heardCarol || anyHeard(file, carol.Tone())
+	}
+	if !heardBob || !heardCarol {
+		t.Errorf("the talks before (%v) and after (%v) the channel are not both recorded", heardBob, heardCarol)
 	}
 	w.pbx.AssertIdle(ctx)
 }

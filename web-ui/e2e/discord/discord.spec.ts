@@ -147,6 +147,12 @@ test.describe('The channels', () => {
 		await edit.getByLabel('PIN', { exact: true }).fill('4827');
 		await edit.getByLabel('The call goes to').selectOption({ label: 'Queue 700, Support line' });
 		await edit.getByLabel('Seconds a caller waits alone').fill('60');
+		await edit.getByText('What the caller hears').click();
+		await edit.getByLabel('Welcome', { exact: true }).selectOption({ label: 'Nothing' });
+		await edit.getByLabel('While waiting').selectOption({ label: 'Ringing' });
+		await expect(edit.getByLabel('Which music')).toHaveCount(0);
+		await edit.getByRole('checkbox', { name: 'Say how to mute' }).uncheck();
+		await expectNoAxeViolations(page);
 		await edit.getByRole('button', { name: 'Save' }).click();
 		await expect(toast(page, 'Lounge by phone is saved.')).toBeVisible();
 		await expect(row).toContainText('Inside: everyone');
@@ -156,6 +162,9 @@ test.describe('The channels', () => {
 		await rowMenu(page, 'Actions for Lounge by phone', 'Change');
 		await expect(edit.getByLabel('The call goes to').locator('option:checked')).toHaveText(/Support line/);
 		await expect(edit.getByLabel('Seconds a caller waits alone')).toHaveValue('60');
+		await edit.getByText('What the caller hears').click();
+		await expect(edit.getByLabel('While waiting')).toHaveValue('ringing');
+		await expect(edit.getByRole('checkbox', { name: 'Say how to mute' })).not.toBeChecked();
 		await edit.getByRole('button', { name: 'Cancel' }).click();
 
 		await rowMenu(page, 'Actions for Lounge by phone', 'Delete');

@@ -236,7 +236,12 @@
 		</FormSection>
 
 		<FormSection title={t('discord.fallback')}>
-			<Field label={t('discord.fallback_to')} hint={t('discord.fallback_hint')}>
+			<Field
+				label={t('discord.fallback_to')}
+				hint={Number(form.alone_seconds) === 0
+					? t('discord.fallback_hint_waits')
+					: t('discord.fallback_hint')}
+			>
 				{#snippet children(f)}<DestinationPicker
 						{...f}
 						none={t('discord.fallback_none')}
