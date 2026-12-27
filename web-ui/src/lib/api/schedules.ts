@@ -1,7 +1,7 @@
 /**
  * /api/schedules and /api/holiday-sets: office hours with their weekly
- * hours, breaks, holidays and public holiday sets, the override that opens
- * or closes them by hand, and the public holiday sets. Also the DIDs and
+ * hours, breaks, holidays, public holiday sets and open days, the override
+ * that opens or closes them by hand, and the public holiday sets. Also the DIDs and
  * inbound rules that follow office hours (/api/dids, /api/inbound-rules).
  * Shapes as in openapi.json (Schedule, SchedulePage, HolidayDatePage,
  * HolidaySet, HolidaySetPage, HolidaySetYear, DID, DIDPage, InboundRule,
@@ -34,6 +34,16 @@ export const ScheduleHoliday = v.object({
 });
 export type ScheduleHoliday = v.InferOutput<typeof ScheduleHoliday>;
 
+/** A day or a run of days with hours of its own, dates as a holiday's */
+export const ScheduleOpenDay = v.object({
+	name: v.string(),
+	date: v.string(),
+	end_date: v.string(),
+	yearly: v.boolean(),
+	hours: v.array(v.object({ start: v.string(), end: v.string() }))
+});
+export type ScheduleOpenDay = v.InferOutput<typeof ScheduleOpenDay>;
+
 export const ScheduleOverride = v.object({
 	state: v.picklist(HOURS_STATES),
 	until: v.nullable(v.string()),
@@ -45,7 +55,11 @@ export const ScheduleState = v.object({
 	state: v.picklist(HOURS_STATES),
 	reason: v.picklist(['hours', 'break', 'holiday', 'override', 'closed']),
 	holiday: v.string(),
+	/** The open day whose hours decide today; '' on any other day */
+	open_day: v.string(),
 	until: v.nullable(v.string()),
+	/** The state from until on; '' without one */
+	next: v.picklist(['', ...HOURS_STATES]),
 	time_zone: v.string()
 });
 export type ScheduleState = v.InferOutput<typeof ScheduleState>;
@@ -76,6 +90,7 @@ export const Schedule = v.object({
 	breaks: v.array(ScheduleRange),
 	holidays: v.array(ScheduleHoliday),
 	holiday_sets: v.array(v.string()),
+	open_days: v.array(ScheduleOpenDay),
 	override: v.nullable(ScheduleOverride),
 	created_at: v.string(),
 	updated_at: v.string(),
@@ -120,6 +135,7 @@ export interface ScheduleFields {
 	breaks?: ScheduleRange[];
 	holidays?: ScheduleHoliday[];
 	holiday_sets?: string[];
+	open_days?: ScheduleOpenDay[];
 }
 
 export function listSchedules(

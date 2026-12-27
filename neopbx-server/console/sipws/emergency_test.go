@@ -48,7 +48,7 @@ func staysOpen(t *testing.T, r *rig, c *websocket.Conn) {
 // Whoever takes a person's device away while they are on an emergency call
 // does not end their side of it (#2840).
 func TestASocketStaysOpenForAnEmergencyCall(t *testing.T) {
-	onCall := map[string]engine.EmergencyDevice{"web1": {OnCall: true}}
+	onCall := map[string]engine.EmergencyDevice{"web1": {OnCall: true, SIPCalls: []string{"k"}}}
 	callBack := map[string]engine.EmergencyDevice{"web1": {}}
 	for _, tc := range []struct {
 		name string
@@ -58,11 +58,13 @@ func TestASocketStaysOpenForAnEmergencyCall(t *testing.T) {
 		// still reaches the engine
 		after          websocket.StatusCode
 		window, invite bool
+		// others: the device's other calls end during the emergency call
+		others bool
 	}{
-		{"the device was removed", func(r *rig) { r.devices.Remove(1); r.proxy.Drop("web1") }, CloseDeviceRemoved, true, true},
-		{"the device was removed by its extension's change", func(r *rig) { r.devices.Remove(1); r.proxy.CheckNow() }, CloseDeviceRemoved, true, true},
-		{"the device was switched off", func(r *rig) { r.devices.SetDisabled(1, true) }, CloseDeviceGone, true, true},
-		{"the session ended", func(r *rig) { r.sessions.ended.Store(true) }, CloseSignedOut, false, false},
+		{"the device was removed", func(r *rig) { r.devices.Remove(1); r.proxy.Drop("web1") }, CloseDeviceRemoved, true, true, false},
+		{"the device was removed by its extension's change", func(r *rig) { r.devices.Remove(1); r.proxy.CheckNow() }, CloseDeviceRemoved, true, true, false},
+		{"the device was switched off", func(r *rig) { r.devices.SetDisabled(1, true) }, CloseDeviceGone, true, true, false},
+		{"the session ended", func(r *rig) { r.sessions.ended.Store(true) }, CloseSignedOut, false, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRig(t)
@@ -73,8 +75,26 @@ func TestASocketStaysOpenForAnEmergencyCall(t *testing.T) {
 			waitFor(t, func() bool { return r.proxy.Open() == 1 })
 			tc.take(r)
 			staysOpen(t, r, c)
-			if n := calls.count(); n != 0 {
-				t.Fatalf("hung up %d times during the emergency call", n)
+			// With the session the device's other calls end at once (#2598),
+			// and at each check, for one that was answered since
+			if tc.others {
+				waitFor(t, func() bool { return calls.otherEnds() >= 2 })
+			} else if n := calls.otherEnds(); n != 0 {
+				t.Fatalf("its other calls were ended %d times during the emergency call", n)
+			}
+			// What belongs to the emergency call goes on, no other call is
+			// renewed and none is handed on
+			for _, method := range []string{"INVITE", "UPDATE", "INFO"} {
+				msg := request(method, "<sip:112@pbx.example>;tag=b")
+				send(t, c, msg)
+				r.waitArrived(msg)
+			}
+			for _, msg := range []string{request("REFER", "<sip:112@pbx.example>;tag=b"),
+				strings.Replace(request("INVITE", "<sip:202@pbx.example>;tag=b"), "Call-ID: k", "Call-ID: other", 1)} {
+				send(t, c, msg)
+				if got := next(t, c); !strings.HasPrefix(got, "SIP/2.0 403 ") {
+					t.Fatalf("%.40q was answered %q", msg, got)
+				}
 			}
 			// It registers on, and starts nothing else
 			send(t, c, register("dev-web1"))
@@ -102,8 +122,11 @@ func TestASocketStaysOpenForAnEmergencyCall(t *testing.T) {
 			}
 			if tc.window {
 				calls.setEmergency(callBack)
-				waitFor(t, func() bool { return calls.count() == 1 })
+				waitFor(t, func() bool { return calls.otherEnds() >= 1 })
 				staysOpen(t, r, c)
+			}
+			if n := calls.count(); n != 0 {
+				t.Fatalf("the calls of a client that is still there were hung up %d times", n)
 			}
 			calls.setEmergency(nil)
 			if code := closeCode(t, c); code != tc.after {
@@ -145,6 +168,25 @@ func TestAKeptDeviceReconnects(t *testing.T) {
 	if _, status := r.dial("account-1", "web1"); status != 404 {
 		t.Errorf("after the call back's hour: status %d", status)
 	}
+}
+
+// The person closes the tab of a kept socket: every call it answered ends,
+// also a call back, as with any closed tab.
+func TestAClosedTabOfAKeptSocketEndsItsCalls(t *testing.T) {
+	r := newRig(t)
+	r.proxy.leavingWait = time.Millisecond
+	calls := &hangUps{}
+	calls.setEmergency(map[string]engine.EmergencyDevice{"web1": {OnCall: true}})
+	r.proxy.EndCallsThrough(calls)
+	c, _ := r.dial("account-1", "web1")
+	waitFor(t, func() bool { return r.proxy.Open() == 1 })
+	r.sessions.ended.Store(true)
+	waitFor(t, func() bool { return calls.otherEnds() > 0 })
+	if n := calls.count(); n != 0 {
+		t.Fatalf("hung up %d times while the tab was open", n)
+	}
+	_ = c.Close(CloseLeaving, "")
+	waitFor(t, func() bool { return calls.count() == 1 })
 }
 
 // A call placed just before the device went away reaches the engine first.

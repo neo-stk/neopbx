@@ -8,4 +8,10 @@
         android:description="@string/restriction_authorities_description"
         android:restrictionType="string"
         android:defaultValue="" />
+    <restriction
+        android:key="app_updates"
+        android:title="@string/restriction_updates"
+        android:description="@string/restriction_updates_description"
+        android:restrictionType="bool"
+        android:defaultValue="true" />
 </restrictions>

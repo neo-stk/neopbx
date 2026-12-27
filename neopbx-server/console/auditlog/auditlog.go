@@ -246,11 +246,19 @@ func List(ctx context.Context, q store.Querier, f Filter, limit, offset int) ([]
 	return out, total, err
 }
 
-// refusedSignIn is the action of a sign-in that did not work.
-const refusedSignIn = "auth.sign_in_failed"
+const (
+	// refusedSignIn is the action of a sign-in that did not work.
+	refusedSignIn = "auth.sign_in_failed"
+	// sessionEnded is the end of one session; ended by an administrator, its
+	// details name the account.
+	sessionEnded = "session.ended"
+	// accountUpdated is a change of a person's details by an administrator.
+	accountUpdated = "account.updated"
+)
 
 // OfAccount lists the newest entries about one account: the actions own
-// of the account itself, the actions target anybody took on it, and the
+// of the account itself, the actions target anybody took on it, a new
+// address and the end of a single session by an administrator, and the
 // sign-ins refused under its username since the account was made. An
 // entry WriteForAccount stored once for each department counts once.
 func OfAccount(ctx context.Context, q store.Querier, account int64, username string, since time.Time, own, target []string, limit int) ([]Row, error) {
@@ -264,15 +272,23 @@ func OfAccount(ctx context.Context, q store.Querier, account int64, username str
 	args := append([]any{account}, ownArgs...)
 	args = append(args, id)
 	args = append(args, targetArgs...)
+	args = append(args, id, accountUpdated, `%"email_changed":true%`)
+	args = append(args, sessionEnded, store.TimeValue(since), `%"account_id":"`+id+`"%`)
 	args = append(args, refusedSignIn, store.TimeValue(since), `%"username":`+store.EscapeLike(string(name))+`%`)
 	rows, err := read(ctx, q, `(actor_id = ? AND action IN `+ownIn+`) OR (target_type = 'account' AND target_id = ? AND action IN `+targetIn+`)
+		OR (target_type = 'account' AND target_id = ? AND action = ? AND details LIKE ?)
+		OR (action = ? AND at >= ? AND details LIKE ?)
 		OR (action = ? AND at >= ? AND details LIKE ? ESCAPE '\') ORDER BY at DESC, id DESC LIMIT ?`, append(args, 4*limit))
 	if err != nil {
 		return nil, err
 	}
 	out := []Row{}
 	for _, r := range rows {
-		if n := len(out); n > 0 && r.Action == out[n-1].Action && r.TargetID == out[n-1].TargetID && r.TargetType == "account" &&
+		if of, ok := r.Details["account_id"]; ok && r.Action == sessionEnded && of != id {
+			// Somebody else's session, which this account ended
+			continue
+		}
+		if n := len(out); n > 0 && r.Action == out[n-1].Action && r.TargetID == out[n-1].TargetID && (r.TargetType == "account" || r.Action == sessionEnded) &&
 			r.DepartmentID != nil && out[n-1].DepartmentID != nil && *r.DepartmentID != *out[n-1].DepartmentID &&
 			out[n-1].At.Sub(r.At.Time) < time.Second {
 			// Compared with the copy before it, so three departments count once

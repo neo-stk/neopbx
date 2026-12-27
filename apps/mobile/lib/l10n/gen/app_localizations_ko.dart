@@ -2153,12 +2153,18 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'NeoPBX를 사용하지 않을 때 업데이트 설치';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX가 업데이트를 확인할 수 없습니다. 나중에 다시 확인합니다.';
 
   @override
   String desktopUpdateFailed(String version) {
     return '버전 $version을(를) 설치하지 못했습니다. NeoPBX는 지금처럼 계속 실행됩니다.';
   }
+
+  @override
+  String get desktopUpdateFailedShort => '업데이트 실패';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2170,6 +2176,17 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopUpdateOthersOpen => '이 컴퓨터에서 다른 사람이 NeoPBX를 열어 두었습니다. 그 사람이 닫은 후에 업데이트를 설치하세요.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return '버전 $version이 준비되었습니다. 적용하려면 NeoPBX가 다시 시작됩니다.';
+  }
+
+  @override
+  String get desktopUpdateRestart => '지금 다시 시작';
+
+  @override
+  String get desktopUpdateWaitsFax => '팩스가 아직 전화 시스템으로 전송 중입니다. 도착한 후 다시 시작하세요.';
 
   @override
   String get desktopVoicemailMicDenied => '인사말을 녹음하려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 다시 시도하세요.';
@@ -3790,6 +3807,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsRemove => '이 전화에서 제거';
 
   @override
+  String get settingsRemoveEmergency => '긴급 전화가 진행 중입니다. 먼저 통화를 종료하세요.';
+
+  @override
   String get settingsRemoveText => '앱이 로그아웃하고 이 전화 시스템을 잊습니다. 나중에 다시 추가할 수 있습니다.';
 
   @override
@@ -4206,6 +4226,37 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => '연결';
+
+  @override
+  String get stayConnecting => '연결 중';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX가 중지되어 있었습니다. $time부터 전화가 울리지 않았습니다.';
+  }
+
+  @override
+  String get stayOffline => '지금은 전화가 울리지 않음';
+
+  @override
+  String get stayOpenAgain => 'NeoPBX를 열면 다시 연결됩니다.';
+
+  @override
+  String get stayReady => '전화를 받을 수 있음';
+
+  @override
+  String get staySetting => '전화를 위해 연결 유지';
+
+  @override
+  String get staySettingText => '이 앱에는 푸시 서비스가 없어서 닫혀 있어도 울리도록 연결을 유지합니다. 배터리를 사용합니다.';
+
+  @override
+  String staySystemsAway(String names) {
+    return '$names에 연결되지 않음';
+  }
+
+  @override
   String get stepUpCode => '앱의 코드';
 
   @override
@@ -4422,6 +4473,69 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get undo => '실행 취소';
+
+  @override
+  String get updateAllow => 'NeoPBX가 자체 업데이트를 설치해도 되는지 Android가 한 번 묻습니다.';
+
+  @override
+  String get updateAllowButton => '허용';
+
+  @override
+  String get updateBlocked => '이 휴대전화는 업데이트를 허용하지 않습니다. 관리자에게 문의하세요.';
+
+  @override
+  String get updateBusy => '통화 중이거나 팩스를 보내는 동안에는 할 수 없습니다. 끝난 뒤 다시 시도하세요.';
+
+  @override
+  String get updateByAdmin => '관리자가 이 앱을 업데이트합니다.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android가 버전 $version을(를) 받아들이지 않았습니다. Google이 아직 개발자를 확인하지 않았습니다. 휴대전화의 개발자 옵션에서 이런 앱을 허용할 수 있습니다.';
+  }
+
+  @override
+  String get updateInstall => '업데이트';
+
+  @override
+  String get updateInstallText => 'NeoPBX가 잠시 닫힙니다. 열기 전에도 곧바로 다시 전화가 울립니다.';
+
+  @override
+  String get updateLook => '업데이트 확인';
+
+  @override
+  String get updateLooking => '업데이트 확인 중…';
+
+  @override
+  String get updateNetwork => 'Android가 업데이트를 확인하지 못했습니다. 휴대전화를 인터넷에 연결하고 다시 시도하세요.';
+
+  @override
+  String get updateNoSpace => '이 휴대전화에 업데이트할 공간이 부족합니다.';
+
+  @override
+  String get updateOtherApp => 'NeoPBX를 설치한 앱이 업데이트도 합니다.';
+
+  @override
+  String get updateOwnBuild => '이 사본은 NeoPBX에서 만든 것이 아니어서 업데이트를 받지 않습니다.';
+
+  @override
+  String updateReady(String version) {
+    return '버전 $version이(가) 준비되었습니다.';
+  }
+
+  @override
+  String get updateTitle => '업데이트';
+
+  @override
+  String get updateUpToDate => 'NeoPBX가 최신 상태입니다.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return '버전 $version이(가) 나왔습니다. 휴대전화가 Wi-Fi에 연결되면 다운로드합니다.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Wi-Fi에서만 다운로드';
 
   @override
   String get username => '사용자 이름';

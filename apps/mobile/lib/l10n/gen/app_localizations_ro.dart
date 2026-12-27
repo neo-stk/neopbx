@@ -2192,12 +2192,18 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Instalează actualizările când NeoPBX nu este folosit';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX nu a putut căuta actualizări. Încearcă din nou mai târziu.';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'Versiunea $version nu a putut fi instalată. NeoPBX funcționează în continuare ca până acum.';
   }
+
+  @override
+  String get desktopUpdateFailedShort => 'Actualizare eșuată';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2211,6 +2217,17 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Altcineva are NeoPBX deschis pe acest computer. Instalează actualizarea după ce l-a închis.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'Versiunea $version este gata. NeoPBX repornește pentru ea.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Repornește acum';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Un fax este încă în drum spre sistemul telefonic. Repornește după ce ajunge.';
 
   @override
   String get desktopVoicemailMicDenied =>
@@ -3868,6 +3885,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get settingsRemove => 'Elimină de pe acest telefon';
 
   @override
+  String get settingsRemoveEmergency => 'Un apel de urgență este în curs. Închide mai întâi.';
+
+  @override
   String get settingsRemoveText =>
       'Aplicația se deconectează și uită această centrală. O poți adăuga din nou mai târziu.';
 
@@ -4302,6 +4322,38 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Conexiune';
+
+  @override
+  String get stayConnecting => 'Se conectează';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX a fost oprit. Apelurile nu au sunat de la $time.';
+  }
+
+  @override
+  String get stayOffline => 'Apelurile nu sună acum';
+
+  @override
+  String get stayOpenAgain => 'Deschide NeoPBX ca să se conecteze din nou.';
+
+  @override
+  String get stayReady => 'Gata pentru apeluri';
+
+  @override
+  String get staySetting => 'Rămâi conectat pentru apeluri';
+
+  @override
+  String get staySettingText =>
+      'Aplicația nu are serviciu push, așa că rămâne conectată ca să sune și închisă. Asta consumă bateria.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Neconectat la $names';
+  }
+
+  @override
   String get stepUpCode => 'Codul din aplicația ta';
 
   @override
@@ -4519,6 +4571,71 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get undo => 'Anulați';
+
+  @override
+  String get updateAllow => 'Android întreabă o dată dacă NeoPBX își poate instala propriile actualizări.';
+
+  @override
+  String get updateAllowButton => 'Permite';
+
+  @override
+  String get updateBlocked => 'Acest telefon nu permite actualizarea. Întreabă administratorul.';
+
+  @override
+  String get updateBusy => 'Nu în timpul unui apel sau cât se trimite un fax. Încearcă din nou după aceea.';
+
+  @override
+  String get updateByAdmin => 'Administratorul tău actualizează această aplicație.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android nu a acceptat versiunea $version: Google nu îi cunoaște încă dezvoltatorul. Opțiunile pentru dezvoltatori ale telefonului pot permite astfel de aplicații.';
+  }
+
+  @override
+  String get updateInstall => 'Actualizează';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX se închide o clipă. Apelurile sună din nou imediat după aceea, și înainte să îl deschizi.';
+
+  @override
+  String get updateLook => 'Caută actualizări';
+
+  @override
+  String get updateLooking => 'Se caută actualizări…';
+
+  @override
+  String get updateNetwork =>
+      'Android nu a putut verifica actualizarea. Conectează telefonul la internet și încearcă din nou.';
+
+  @override
+  String get updateNoSpace => 'Nu este destul spațiu pe acest telefon pentru actualizare.';
+
+  @override
+  String get updateOtherApp => 'Aplicația care a instalat NeoPBX îl și actualizează.';
+
+  @override
+  String get updateOwnBuild => 'Această copie nu este făcută de NeoPBX, așa că nu primește actualizări de la el.';
+
+  @override
+  String updateReady(String version) {
+    return 'Versiunea $version este gata.';
+  }
+
+  @override
+  String get updateTitle => 'Actualizări';
+
+  @override
+  String get updateUpToDate => 'NeoPBX este la zi.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'A apărut versiunea $version. Se descarcă imediat ce telefonul este pe Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Descarcă doar prin Wi-Fi';
 
   @override
   String get username => 'Nume de utilizator';

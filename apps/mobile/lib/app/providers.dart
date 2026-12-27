@@ -448,6 +448,47 @@ class PendingSignOuts extends Notifier<Map<String, PendingSignOut>> {
 /// The phone systems with a call up here now (the call service sets it).
 final systemsInCallProvider = NotifierProvider<SystemsInCall, Set<String>>(SystemsInCall.new);
 
+/// The phone systems with an emergency call of the person up here now, also one that outlived its
+/// session (the call service sets it).
+final systemsInEmergencyProvider = NotifierProvider<SystemsInCall, Set<String>>(SystemsInCall.new);
+
+/// The connections an emergency call still needs after the person signed out during it (#2598).
+final heldConnectionsProvider = Provider<HeldConnections>((ref) {
+  final held = HeldConnections();
+  ref.onDispose(held.releaseAll);
+  return held;
+});
+
+/// Keeps a phone system's connection open while [hold] is asked for it, so that the emergency call's
+/// phone can connect again, as from Wi-Fi to mobile data.
+class HeldConnections {
+  final _ids = <String>{};
+  final _kept = <String, ServerConnection>{};
+
+  void hold(String systemId) => _ids.add(systemId);
+
+  bool holds(String systemId) => _ids.contains(systemId);
+
+  /// Takes a connection that is about to close; false when nothing holds it.
+  bool keep(String systemId, ServerConnection connection) {
+    if (!_ids.contains(systemId) || _kept.containsKey(systemId)) return false;
+    _kept[systemId] = connection;
+    return true;
+  }
+
+  void release(String systemId) {
+    _ids.remove(systemId);
+    if (_kept.remove(systemId) case final connection?) closeConnection(connection);
+  }
+
+  void releaseAll() => {..._ids, ..._kept.keys}.forEach(release);
+
+  static void closeConnection(ServerConnection connection) {
+    connection.cookies.clear();
+    connection.close();
+  }
+}
+
 class SystemsInCall extends Notifier<Set<String>> {
   @override
   Set<String> build() => const {};
@@ -469,11 +510,9 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
   Future<PhoneSystems> build() async {
     // The last call of a system with a sign-out waiting has ended: the call service took its phone away
     // in that same step, so no call is answered or placed before the sign-out (#1834)
-    ref.listen(systemsInCallProvider, (_, inCall) {
-      for (final e in ref.read(pendingSignOutsProvider).entries.where((e) => !inCall.contains(e.key)).toList()) {
-        unawaited(_carryOut(e.key, e.value));
-      }
-    });
+    ref
+      ..listen(systemsInCallProvider, (_, _) => _settlePending())
+      ..listen(systemsInEmergencyProvider, (_, _) => _settlePending());
     final loaded = await _repo.load();
     // A sign-out that waited for a call when the app ended: no call is up now, so it is carried out, and
     // the app starts with the system signed out (#1834)
@@ -514,7 +553,7 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
         Future<void>.microtask(() async {
           for (final e in left.entries) {
             final system = loaded.byId(e.key);
-            if (system == null || !system.signedIn) continue;
+            if (system == null) continue;
             await _finish(system, e.value);
           }
           await ref.read(preferencesProvider).remove(PendingSignOuts.key);
@@ -534,6 +573,46 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     if (ended.isEmpty) return false;
     final now = await _repo.sessionIdOf(system);
     return now != null && now != ended;
+  }
+
+  /// Carries out the sign-outs whose last call ended. One the person asked for also waits for an
+  /// emergency call, out of their sight.
+  void _settlePending() {
+    final inCall = ref.read(systemsInCallProvider);
+    final inEmergency = ref.read(systemsInEmergencyProvider);
+    for (final MapEntry(key: id, value: pending) in ref.read(pendingSignOutsProvider).entries.toList()) {
+      if (inCall.contains(id)) continue;
+      if (pending.byPerson && inEmergency.contains(id)) {
+        _signOutInSight(id);
+      } else if (_carrying.add(id)) {
+        unawaited(_carryOut(id, pending).whenComplete(() => _carrying.remove(id)));
+      }
+    }
+  }
+
+  final _carrying = <String>{};
+
+  /// Adds to the person's waiting sign-out of [id] which session it is for, when this run has not read
+  /// it yet: without it a start after a restart could not end that session.
+  Future<void> _noteSession(String id) async {
+    final noted = ref.read(pendingSignOutsProvider)[id];
+    if (noted == null || noted.session != null) return;
+    final session = await _sessionOf(id);
+    if (!ref.mounted || session == null || session.sessionId.isEmpty || _carrying.contains(id)) return;
+    if (!identical(ref.read(pendingSignOutsProvider)[id], noted)) return;
+    await _pending.put(id, PendingSignOut(reason: noted.reason, session: session, byPerson: noted.byPerson));
+  }
+
+  /// Shows [id] signed out while its session lives on for the emergency call (#2598): until that is
+  /// over it can connect again, and its hang-up arrives. The list is not saved, so a restart finds the
+  /// system signed in, with the sign-out noted.
+  void _signOutInSight(String id) {
+    final now = state.value;
+    if (now == null || !(now.byId(id)?.signedIn ?? false)) return;
+    ref.read(heldConnectionsProvider).hold(id);
+    state = AsyncData(
+      PhoneSystems([for (final s in now.systems) s.id == id ? s.copyWith(signedIn: false) : s], now.activeId),
+    );
   }
 
   /// The pending sign-out of [id], once its last call ended.
@@ -698,6 +777,8 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     final committing = _repo.commitAppSession(stored, session);
     // A sign-out that waits for a call's end was for the session before: signing in again takes it back
     await _pending.remove(stored.id);
+    // The old session's connection, held for an emergency call, goes with it
+    ref.read(heldConnectionsProvider).release(stored.id);
     await _set(PhoneSystems(List.unmodifiable(list), stored.id));
     await committing;
     // The sessions before are replaced in the keyring: their notes go, a
@@ -838,8 +919,9 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
   /// keyring refuses that, the system is signed out all the same and
   /// [sessionDeleteFailuresProvider] has it.
   Future<void> signOut(String id) async {
-    // During a call it waits for the call's end, and the person can take it back until then (#1834)
-    if (ref.read(systemsInCallProvider).contains(id)) {
+    // During a call it waits for the call's end, and the person can take it back until then (#1834).
+    // During an emergency call only that call is left at once (#2598)
+    if (ref.read(systemsInCallProvider).contains(id) || ref.read(systemsInEmergencyProvider).contains(id)) {
       final waiting = ref.read(pendingSignOutsProvider)[id];
       // One the server asked for goes all the same; the person's own adds nothing to it
       if (waiting == null) {
@@ -847,6 +929,8 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
         final known = system == null ? null : _repo.knownSession(system);
         await _pending.put(id, PendingSignOut(reason: AppSignOutReason.none, session: known, byPerson: true));
       }
+      _settlePending();
+      if (waiting == null) await _noteSession(id);
       return;
     }
     await _signOutNow(id);
@@ -933,6 +1017,7 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
       await work;
     } finally {
       _signingOut.removeWhere((k, v) => k == key && identical(v, work));
+      if (ref.mounted) ref.read(heldConnectionsProvider).release(id);
     }
   }
 
@@ -1200,9 +1285,9 @@ final connectionProvider = FutureProvider.family<ServerConnection?, String>((ref
     lock: ref.read(sessionRefreshLockProvider),
     refreshGate: ref.read(refreshGateProvider),
   );
+  final held = ref.read(heldConnectionsProvider);
   ref.onDispose(() {
-    connection.cookies.clear();
-    connection.close();
+    if (!held.keep(id, connection)) HeldConnections.closeConnection(connection);
   });
   // A sign-out a server did not answer before is sent again with each new connection (#1833)
   unawaited(repo.payRevokes().catchError((Object _) => false));

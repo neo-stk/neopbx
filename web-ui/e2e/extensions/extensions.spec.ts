@@ -13,7 +13,16 @@ import fs from 'node:fs';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { confirm, dialog, rowMenu, stepUpIfAsked } from '../people/actions.ts';
 import { UI } from '../roles.ts';
-import { deleteNumbers, makeDevices, makeExtension, more, openExtensions, sheet, toast } from './actions.ts';
+import {
+	deleteNumbers,
+	freshNumber,
+	makeDevices,
+	makeExtension,
+	more,
+	openExtensions,
+	sheet,
+	toast
+} from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
@@ -289,10 +298,13 @@ test('Add several checks first, leaves out a taken number and adds the rest', as
 
 test('imports a CSV in 3CX layout after a preview of every row', async ({ page, baseURL }) => {
 	await deleteNumbers(baseURL!, ['280', '281']);
+	const free = '+493023125281';
+	await freshNumber(baseURL!, free);
 	const csv = [
 		'Number,FirstName,LastName,EmailAddress,DID,Department,MAC',
 		'280,Import,One,,,Support,000b82000001',
-		'281,Import,Two,,+49 30 23125006,,',
+		// The support queue's number, which stays there, and one that leads nowhere
+		'281,Import,Two,,+49 30 23125006:+49 30 23125281,,',
 		'200,Taken,Row,,,,',
 		',No,Number,,,,'
 	].join('\r\n');
@@ -305,7 +317,9 @@ test('imports a CSV in 3CX layout after a preview of every row', async ({ page, 
 	await expect(s.getByText('Columns not read: MAC.')).toBeVisible();
 	await expect(s.getByText('2 rows are left out. Rows to import: 2.')).toBeVisible();
 	await expect(s.getByRole('row', { name: /Import One/ }).getByText('Support')).toBeVisible();
-	await expect(s.getByRole('row', { name: /Import Two/ }).getByText('+493023125006')).toBeVisible();
+	const two = s.getByRole('row', { name: /Import Two/ });
+	await expect(two.getByText('+493023125006 already leads somewhere')).toBeVisible();
+	await expect(two.getByText(free, { exact: true })).toBeVisible();
 	await expect(s.getByText('Number: This cell is empty.')).toBeVisible();
 	await expectNoAxeViolations(page);
 	await s.getByRole('button', { name: 'Import 2 rows' }).click();
@@ -319,8 +333,11 @@ test('imports a CSV in 3CX layout after a preview of every row', async ({ page, 
 		.getByRole('button', { name: /^281/ })
 		.click();
 	await expect(page.getByRole('heading', { level: 1, name: '281 Import Two' })).toBeVisible();
-	await expect(page.getByRole('table', { name: 'DIDs' }).getByText('+493023125006')).toBeVisible();
+	const dids = page.getByRole('table', { name: 'DIDs' });
+	await expect(dids.getByText(free)).toBeVisible();
+	await expect(dids.getByText('+493023125006')).toHaveCount(0);
 	await deleteNumbers(baseURL!, ['280', '281']);
+	await freshNumber(baseURL!, free, false);
 });
 
 test('exports the filtered list as CSV in 3CX layout', async ({ page }) => {

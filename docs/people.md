@@ -49,8 +49,11 @@ Department and Role; the same file then makes the extensions
 ([extensions.md](extensions.md#add-several-and-import-csv)) and links them by address. A row without a username
 gets one from its address or name, one without a role becomes user. Every system role and every role
 the importer could not give by hand is refused. Each account gets a one-time password link, mailed when
-the server sends mail (`send_mail=false` keeps it back); the console then shows the links that were
-not mailed, once. A password column is not read. [CSV imports](extensions.md#csv-imports) has the rules every
+the server sends mail (**Mail everyone their password link** in the console, `send_mail=false` in the API and
+`--send-mail false` on the command line keep it back); the console then shows the links that were
+not mailed, once. These mails wait behind every other mail, so a password reset never waits for an import
+([mail.md](mail.md#the-queue)). When the console address is missing, the check says so in `warnings`, since the import
+would be refused with 409 `public_url_required`. A password column is not read. [CSV imports](extensions.md#csv-imports) has the rules every
 import shares.
 
 **Export CSV** (account.view, `GET /api/users/export`, `neopbx users export`) writes the people of the search

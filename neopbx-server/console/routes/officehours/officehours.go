@@ -1,5 +1,5 @@
 // Package officehours holds the routes of office hours: schedules with
-// their hours, breaks, holidays and public holiday sets, the override
+// their hours, breaks, holidays, public holiday sets and open days, the override
 // that opens or closes them by hand, and the public holiday sets
 // themselves. docs/office-hours.md describes the model.
 //
@@ -10,7 +10,9 @@
 package officehours
 
 import (
+	"errors"
 	"net/http"
+	"reflect"
 	"strconv"
 	"time"
 
@@ -23,6 +25,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/humanize"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
 
@@ -54,7 +57,12 @@ func Register(d *kit.Deps, a *authn.Service) {
 // fail answers a refusal of the store with its code, anything else 500.
 func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 	if p, ok := schedules.AsProblem(err); ok {
-		routeutil.Fail(w, r, p.Status, "api_errors."+p.Code, p.Code)
+		var vars kit.Vars
+		var meet *schedules.OpenDaysMeet
+		if errors.As(err, &meet) {
+			vars = kit.Vars{"name": meet.Name, "other": meet.Other, "date": dateText(r, meet.Date)}
+		}
+		kit.FailCode(w, r, p.Status, kit.T(r, "api_errors."+p.Code, vars), p.Code)
 		return
 	}
 	if p, ok := calling.AsProblem(err); ok {
@@ -62,6 +70,40 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 		return
 	}
 	routeutil.Internal(w, r, where, err)
+}
+
+// dateText writes a date (midnight UTC) as the person reads dates.
+func dateText(r *http.Request, day time.Time) string {
+	a := humanize.Account{Language: kit.Lang(r), AcceptLanguage: r.Header.Get("Accept-Language"), TimeZone: "UTC"}
+	if p := authn.From(r); p != nil {
+		a.Formats = p.Account.Formats
+	}
+	return humanize.ForAccount(a).Date(day)
+}
+
+// changedMembers names the members a change touched, for the audit entry.
+func changedMembers(before, after schedules.Schedule) []string {
+	out := []string{}
+	for _, m := range []struct {
+		name string
+		a, b any
+	}{
+		{"name", before.Name, after.Name},
+		{"department_id", before.DepartmentID, after.DepartmentID},
+		{"time_zone", before.TimeZone, after.TimeZone},
+		{"department_hours", before.DepartmentHours, after.DepartmentHours},
+		{"code", before.Code, after.Code},
+		{"hours", before.Hours, after.Hours},
+		{"breaks", before.Breaks, after.Breaks},
+		{"holidays", before.Holidays, after.Holidays},
+		{"holiday_sets", before.HolidaySets, after.HolidaySets},
+		{"open_days", before.OpenDays, after.OpenDays},
+	} {
+		if !reflect.DeepEqual(m.a, m.b) {
+			out = append(out, m.name)
+		}
+	}
+	return out
 }
 
 // View is a schedule as the API answers it: with its state now and, for
@@ -112,6 +154,7 @@ type fields struct {
 	Breaks          *[]schedules.Range   `json:"breaks"`
 	Holidays        *[]schedules.Holiday `json:"holidays"`
 	HolidaySets     *[]string            `json:"holiday_sets"`
+	OpenDays        *[]schedules.OpenDay `json:"open_days"`
 }
 
 func (f fields) apply(x *schedules.Schedule) error {
@@ -146,6 +189,9 @@ func (f fields) apply(x *schedules.Schedule) error {
 	if f.HolidaySets != nil {
 		x.HolidaySets = *f.HolidaySets
 	}
+	if f.OpenDays != nil {
+		x.OpenDays = *f.OpenDays
+	}
 	for _, l := range []*[]schedules.Range{&x.Hours, &x.Breaks} {
 		if *l == nil {
 			*l = []schedules.Range{}
@@ -156,6 +202,9 @@ func (f fields) apply(x *schedules.Schedule) error {
 	}
 	if x.HolidaySets == nil {
 		x.HolidaySets = []string{}
+	}
+	if x.OpenDays == nil {
+		x.OpenDays = []schedules.OpenDay{}
 	}
 	return nil
 }
@@ -276,13 +325,13 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	from := x.DepartmentID
+	before := x
 	if err := in.apply(&x); err != nil {
 		fail(w, r, "", err)
 		return
 	}
 	// A schedule that moves needs the permission in both departments.
-	if x.DepartmentID != from && !authn.Grants(r).HasIn("officehours.edit", x.DepartmentID) {
+	if x.DepartmentID != before.DepartmentID && !authn.Grants(r).HasIn("officehours.edit", x.DepartmentID) {
 		routeutil.Forbidden(w, r, "officehours.edit")
 		return
 	}
@@ -291,7 +340,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "schedule.updated", TargetType: "schedule", TargetID: routeutil.IDText(x.ID),
-			DepartmentID: x.DepartmentID, Details: map[string]any{"name": x.Name}})
+			DepartmentID: x.DepartmentID, Details: map[string]any{"name": x.Name, "changed": changedMembers(before, x)}})
 	}) {
 		return
 	}

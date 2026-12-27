@@ -10708,7 +10708,7 @@
           "me"
         ],
         "summary": "The own sign-ins and security changes",
-        "description": "The newest 50 sign-ins of the signed-in person, sign-ins refused under their username, and changes of how the account is signed in to, from the audit log. API tokens get 403 `token_not_allowed`.",
+        "description": "The newest 50 sign-ins of the signed-in person, sign-ins refused under their username, and changes of how the account is signed in to, a new address and a session an administrator ended included, from the audit log. API tokens get 403 `token_not_allowed`.",
         "security": [
           {
             "session": []
@@ -12489,7 +12489,7 @@
           "users"
         ],
         "summary": "Import accounts from a CSV",
-        "description": "Makes accounts from a file with the columns username, email, first_name, last_name, department, role, language and time_zone, or 3CX's EmailAddress, FirstName, LastName, Department and Role. Each gets a one-time password link, answered this once and mailed unless `send_mail` is false. A role above the caller's and every system role is refused, as in POST /api/users. 409 `public_url_required`. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
+        "description": "Makes accounts from a file with the columns username, email, first_name, last_name, department, role, language and time_zone, or 3CX's EmailAddress, FirstName, LastName, Department and Role. Each gets a one-time password link, answered this once and mailed unless `send_mail` is false. A role above the caller's and every system role is refused, as in POST /api/users. The mails go out behind all other mail. 409 `public_url_required`, which a check says in `warnings`. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
         "x-permission": "account.create",
         "security": [
           {
@@ -31226,6 +31226,14 @@
                     },
                     "description": "Ids of public holiday sets. Left out, new office hours get the nationwide set of the server's country."
                   },
+                  "open_days": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "$ref": "#/components/schemas/ScheduleOpenDay"
+                    },
+                    "description": "Days with hours of their own; no two on one date."
+                  },
                   "department_id": {
                     "type": "string"
                   }
@@ -31418,6 +31426,14 @@
                     },
                     "description": "Ids of public holiday sets."
                   },
+                  "open_days": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "$ref": "#/components/schemas/ScheduleOpenDay"
+                    },
+                    "description": "Days with hours of their own; no two on one date."
+                  },
                   "department_id": {
                     "type": "string"
                   }
@@ -31542,7 +31558,7 @@
           "office_hours"
         ],
         "summary": "List the holidays of office hours in a year",
-        "description": "Their own holidays and those of their public holiday sets, by date.",
+        "description": "Their own holidays and those of their public holiday sets, by date. A date with an open day is left out.",
         "x-permission": "officehours.view",
         "security": [
           {
@@ -44700,7 +44716,7 @@
           "extensions"
         ],
         "summary": "Import extensions from a CSV",
-        "description": "Makes extensions from a file in the column layout of 3CX's user export: Number, FirstName, LastName, EmailAddress, OutboundCallerID, DID (several joined with a colon), Department, Disabled, and NeoPBX's OutboundCalls, EmergencyCallerID, RingSeconds and ShowNumber. EmailAddress links the one account the caller sees with that address, DID points numbers the caller may change at the extension; one that does not match is in `left_out` and the row goes in without it. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
+        "description": "Makes extensions from a file in the column layout of 3CX's user export: Number, FirstName, LastName, EmailAddress, OutboundCallerID, DID (several joined with a colon), Department, Disabled, and NeoPBX's OutboundCalls, EmergencyCallerID, RingSeconds and ShowNumber. EmailAddress links the one account the caller sees with that address, DID points numbers the caller may change at the extension; one that does not match, or that leads somewhere already, is in `left_out` and the row goes in without it. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
         "x-permission": "extension.edit",
         "security": [
           {
@@ -49821,6 +49837,14 @@
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
                   },
+                  "outside_daily_minutes": {
+                    "type": "integer",
+                    "description": "How many minutes a day those calls may take together, 1 to 14400. Needed to turn outside_calls on, which in a browser session also takes a step-up."
+                  },
+                  "outside_call_limit": {
+                    "type": "integer",
+                    "description": "How many of those calls may be up at once, 1 to 1000; 3 for a new bridge."
+                  },
                   "share_presence": {
                     "type": "boolean",
                     "description": "true shows the other side whether the extensions it reaches are free, ringing or busy; false when left out of a new bridge."
@@ -49960,6 +49984,14 @@
                   "outside_calls": {
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
+                  },
+                  "outside_daily_minutes": {
+                    "type": "integer",
+                    "description": "How many minutes a day those calls may take together, 1 to 14400. Needed to turn outside_calls on, which in a browser session also takes a step-up."
+                  },
+                  "outside_call_limit": {
+                    "type": "integer",
+                    "description": "How many of those calls may be up at once, 1 to 1000; 3 for a new bridge."
                   },
                   "share_presence": {
                     "type": "boolean",
@@ -50203,6 +50235,14 @@
                   "outside_calls": {
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
+                  },
+                  "outside_daily_minutes": {
+                    "type": "integer",
+                    "description": "How many minutes a day those calls may take together, 1 to 14400. Needed to turn outside_calls on, which in a browser session also takes a step-up."
+                  },
+                  "outside_call_limit": {
+                    "type": "integer",
+                    "description": "How many of those calls may be up at once, 1 to 1000; 3 for a new bridge."
                   },
                   "share_presence": {
                     "type": "boolean",
@@ -56888,7 +56928,7 @@
                   "authserv_id": {
                     "type": "string",
                     "maxLength": 200,
-                    "description": "The name the receiving mail server writes into its Authentication-Results header. Only that header's DMARC, DKIM and SPF results prove a sender; empty trusts no header."
+                    "description": "The name the receiving mail server writes into its Authentication-Results header. Only a DKIM or SPF pass for the sender's domain in that header proves a sender, a DMARC pass alone does not; empty trusts no header."
                   },
                   "secrets": {
                     "type": "boolean",
@@ -76748,7 +76788,8 @@
                   "started_at",
                   "expires_at",
                   "can_extend",
-                  "server_now"
+                  "server_now",
+                  "left_out"
                 ],
                 "additionalProperties": false,
                 "properties": {
@@ -76770,6 +76811,11 @@
                     "type": "string",
                     "format": "date-time",
                     "description": "RFC 3339 in UTC with milliseconds."
+                  },
+                  "left_out": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Permissions of the person this session does not have, because the admin lacks them."
                   }
                 }
               },
@@ -80814,6 +80860,10 @@
           "may_be_callback": {
             "type": "boolean",
             "description": "The emergency service may be on the call, calling back after an emergency call: transferred to a colleague or with one added, it rings them in do not disturb too."
+          },
+          "outlives_session": {
+            "type": "boolean",
+            "description": "The call goes on when your session ends: an emergency call you made, or one that may be the emergency service calling back the device it is on. Left out when false."
           },
           "shown_number": {
             "type": "string",
@@ -85772,6 +85822,62 @@
           }
         }
       },
+      "ScheduleOpenDay": {
+        "type": "object",
+        "required": [
+          "name",
+          "date",
+          "end_date",
+          "yearly",
+          "hours"
+        ],
+        "additionalProperties": false,
+        "description": "A day or a run of days with hours of its own. Only they count on it: not the weekly hours, the breaks or a holiday of the same date.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "YYYY-MM-DD."
+          },
+          "end_date": {
+            "type": "string",
+            "description": "YYYY-MM-DD of the last day; empty for one day."
+          },
+          "yearly": {
+            "type": "boolean",
+            "description": "Comes back on the same month and day every year."
+          },
+          "hours": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "start",
+                "end"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                  "description": "HH:MM."
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$",
+                  "description": "HH:MM after start; 24:00 is the end of the day."
+                }
+              }
+            },
+            "description": "The open times of each of its days; they do not overlap."
+          }
+        }
+      },
       "ScheduleOverride": {
         "type": "object",
         "required": [
@@ -85817,7 +85923,9 @@
           "state",
           "reason",
           "holiday",
+          "open_day",
           "until",
+          "next",
           "time_zone"
         ],
         "additionalProperties": false,
@@ -85846,6 +85954,10 @@
             "type": "string",
             "description": "The holiday's name on a holiday."
           },
+          "open_day": {
+            "type": "string",
+            "description": "The name of the open day whose hours decide today, also while they are over; empty on any other day."
+          },
           "until": {
             "type": [
               "string",
@@ -85853,6 +85965,17 @@
             ],
             "format": "date-time",
             "description": "When the state changes next, within eight days; null when it does not."
+          },
+          "next": {
+            "type": "string",
+            "enum": [
+              "",
+              "open",
+              "closed",
+              "break",
+              "holiday"
+            ],
+            "description": "The state from until on; empty when until is null."
           },
           "time_zone": {
             "type": "string",
@@ -85902,12 +86025,13 @@
           "breaks",
           "holidays",
           "holiday_sets",
+          "open_days",
           "override",
           "created_at",
           "updated_at",
           "state"
         ],
-        "description": "Office hours: weekly hours, breaks, holidays, public holiday sets and a state set by hand.",
+        "description": "Office hours: weekly hours, breaks, holidays, public holiday sets, open days and a state set by hand.",
         "properties": {
           "id": {
             "type": "string",
@@ -85956,6 +86080,14 @@
               "type": "string"
             },
             "description": "Ids of public holiday sets."
+          },
+          "open_days": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/ScheduleOpenDay"
+            },
+            "description": "Days with hours of their own; no two on one date."
           },
           "override": {
             "anyOf": [
@@ -87941,6 +88073,7 @@
               "rtp_blocked_port",
               "nat_address",
               "line_addresses_cut",
+              "bridge_without_limit",
               "rtp_too_small",
               "music_unreadable",
               "sound_packs_missing",
@@ -89769,7 +89902,9 @@
           "rows",
           "refused",
           "left_out",
-          "ignored_columns"
+          "ignored_columns",
+          "warnings",
+          "refused_file"
         ],
         "additionalProperties": false,
         "properties": {
@@ -89854,6 +89989,23 @@
               "type": "string"
             },
             "description": "Columns of the file that are not read."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "code": { "type": "string" },
+                "error": { "type": "string", "description": "Why, in the request language." }
+              }
+            },
+            "description": "In a check, what would refuse the import as a whole, such as `public_url_required`; else empty."
+          },
+          "refused_file": {
+            "type": "string",
+            "description": "The refused rows as a CSV: the file's own header and cells, and the reason in a last column `error`, to correct and import. Empty when no row was refused."
           }
         }
       },
@@ -89866,7 +90018,9 @@
           "rows",
           "refused",
           "left_out",
-          "ignored_columns"
+          "ignored_columns",
+          "warnings",
+          "refused_file"
         ],
         "additionalProperties": false,
         "properties": {
@@ -89948,6 +90102,23 @@
               "type": "string"
             },
             "description": "Columns of the file that are not read."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "code": { "type": "string" },
+                "error": { "type": "string", "description": "Why, in the request language." }
+              }
+            },
+            "description": "In a check, what would refuse the import as a whole, such as `public_url_required`; else empty."
+          },
+          "refused_file": {
+            "type": "string",
+            "description": "The refused rows as a CSV: the file's own header and cells, and the reason in a last column `error`, to correct and import. Empty when no row was refused."
           }
         }
       },
@@ -89960,7 +90131,9 @@
           "rows",
           "refused",
           "left_out",
-          "ignored_columns"
+          "ignored_columns",
+          "warnings",
+          "refused_file"
         ],
         "additionalProperties": false,
         "properties": {
@@ -90052,6 +90225,23 @@
               "type": "string"
             },
             "description": "Columns of the file that are not read."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "code": { "type": "string" },
+                "error": { "type": "string", "description": "Why, in the request language." }
+              }
+            },
+            "description": "In a check, what would refuse the import as a whole, such as `public_url_required`; else empty."
+          },
+          "refused_file": {
+            "type": "string",
+            "description": "The refused rows as a CSV: the file's own header and cells, and the reason in a last column `error`, to correct and import. Empty when no row was refused."
           }
         }
       },
@@ -92538,6 +92728,8 @@
           "inbound",
           "outbound",
           "outside_calls",
+          "outside_daily_minutes",
+          "outside_call_limit",
           "share_presence",
           "created_at",
           "updated_at"
@@ -92646,6 +92838,14 @@
             "type": "boolean",
             "description": "Whether the other side may place outside calls over this server's lines, by this server's outbound rules, blocks and limits. Emergency numbers and help lines never come in over a bridge."
           },
+          "outside_daily_minutes": {
+            "type": "integer",
+            "description": "How many minutes a day those calls may take together; 0 on a bridge that had them on before this limit existed, or that never had them on."
+          },
+          "outside_call_limit": {
+            "type": "integer",
+            "description": "How many of those calls may be up at once; 0 takes the call limits of the bridge's department or the server."
+          },
           "share_presence": {
             "type": "boolean",
             "description": "Whether the other side sees if an extension it reaches is free, ringing or busy, and nothing else about it."
@@ -92704,6 +92904,8 @@
           "inbound",
           "outbound",
           "outside_calls",
+          "outside_daily_minutes",
+          "outside_call_limit",
           "share_presence",
           "created_at",
           "updated_at",
@@ -92812,6 +93014,14 @@
           "outside_calls": {
             "type": "boolean",
             "description": "Whether the other side may place outside calls over this server's lines, by this server's outbound rules, blocks and limits. Emergency numbers and help lines never come in over a bridge."
+          },
+          "outside_daily_minutes": {
+            "type": "integer",
+            "description": "How many minutes a day those calls may take together; 0 on a bridge that had them on before this limit existed, or that never had them on."
+          },
+          "outside_call_limit": {
+            "type": "integer",
+            "description": "How many of those calls may be up at once; 0 takes the call limits of the bridge's department or the server."
           },
           "share_presence": {
             "type": "boolean",
@@ -95155,6 +95365,7 @@
           "enabled",
           "send_sentiment",
           "paused_reason",
+          "presence_stopped",
           "failures",
           "failing_since",
           "last_success_at",
@@ -95193,6 +95404,10 @@
             "type": "string",
             "enum": ["", "failures", "gone"],
             "description": "Why the server paused it: after repeated failed deliveries, or because its receiver answered 410 Gone. Empty when it runs or a person switched it off."
+          },
+          "presence_stopped": {
+            "type": "boolean",
+            "description": "true when no presence event is sent, because the person who set the webhook up may no longer see what people do. Somebody who may saves the webhook to send them again."
           },
           "failures": {
             "type": "integer",
@@ -98435,7 +98650,7 @@
           "authserv_id": {
             "type": "string",
             "maxLength": 200,
-            "description": "The name the receiving mail server writes into its Authentication-Results header. Only that header's DMARC, DKIM and SPF results prove a sender; empty trusts no header."
+            "description": "The name the receiving mail server writes into its Authentication-Results header. Only a DKIM or SPF pass for the sender's domain in that header proves a sender, a DMARC pass alone does not; empty trusts no header."
           },
           "secrets": {
             "type": "boolean",
