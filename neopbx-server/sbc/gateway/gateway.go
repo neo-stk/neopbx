@@ -452,7 +452,7 @@ func (g *Gateway) probeQUIC(ctx context.Context, ws sbc.Link) {
 			return
 		case <-t.C:
 		}
-		if m := g.lan.mediaNow(); m != nil && m.Sessions() > 0 {
+		if m := g.lan.mediaNow(); m != nil && m.Busy() {
 			continue
 		}
 		l, err := g.dialQUIC(ctx, g.server(), port)
@@ -546,7 +546,7 @@ func (g *Gateway) StatusHandler() http.Handler {
 		fmt.Fprintf(w, "# HELP neopbx_sbc_tunnel_up Whether the tunnel to the server is up.\n# TYPE neopbx_sbc_tunnel_up gauge\nneopbx_sbc_tunnel_up %d\n", up)
 		fmt.Fprintf(w, "# HELP neopbx_sbc_tunnel_reconnects_total Tunnels that ended since the start.\n# TYPE neopbx_sbc_tunnel_reconnects_total counter\nneopbx_sbc_tunnel_reconnects_total %d\n", s.Reconnects)
 		fmt.Fprintf(w, "# HELP neopbx_sbc_rtt_seconds Round trip to the server.\n# TYPE neopbx_sbc_rtt_seconds gauge\nneopbx_sbc_rtt_seconds %g\n", float64(s.Stats.RTTMs)/1000)
-		fmt.Fprintf(w, "# HELP neopbx_sbc_phones Phones that sent SIP in the last 10 minutes.\n# TYPE neopbx_sbc_phones gauge\nneopbx_sbc_phones %d\n", s.Stats.Phones)
+		fmt.Fprintf(w, "# HELP neopbx_sbc_phones Phones the server took a request from or sent one in the last 10 minutes.\n# TYPE neopbx_sbc_phones gauge\nneopbx_sbc_phones %d\n", s.Stats.Phones)
 		fmt.Fprintf(w, "# HELP neopbx_sbc_media_sessions Media sessions being relayed.\n# TYPE neopbx_sbc_media_sessions gauge\nneopbx_sbc_media_sessions %d\n", s.Stats.MediaSessions)
 		fmt.Fprintf(w, "# HELP neopbx_sbc_packets_total Media packets relayed.\n# TYPE neopbx_sbc_packets_total counter\nneopbx_sbc_packets_total{direction=\"to_server\"} %d\nneopbx_sbc_packets_total{direction=\"to_phones\"} %d\n", s.Stats.PacketsOut, s.Stats.PacketsIn)
 		fmt.Fprintf(w, "# HELP neopbx_sbc_bytes_total Media bytes relayed.\n# TYPE neopbx_sbc_bytes_total counter\nneopbx_sbc_bytes_total{direction=\"to_server\"} %d\nneopbx_sbc_bytes_total{direction=\"to_phones\"} %d\n", s.Stats.BytesOut, s.Stats.BytesIn)

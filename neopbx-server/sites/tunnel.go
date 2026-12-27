@@ -20,6 +20,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 )
 
@@ -157,6 +158,8 @@ type flow struct {
 	conn      *net.UDPConn
 	userAgent string
 	last      time.Time
+	// user is the first one Asterisk took a request of from there.
+	user string
 }
 
 // State is the live state of a site's tunnel.
@@ -461,7 +464,8 @@ func (s *Service) attach(site Site, l sbc.Link, remote string) *siteConn {
 	if sc == nil {
 		ctx, cancel := context.WithCancel(context.Background())
 		sc = &siteConn{s: s, id: site.ID, name: site.Name, bind: s.o.Bind(site.ID), flows: map[string]*flow{}, ctx: ctx, cancel: cancel}
-		sc.media = &sbc.Media{Bind: sc.bind, Advertise: sc.bind, Target: s.o.AsteriskMedia, Send: sc.sendMedia}
+		sc.media = &sbc.Media{Bind: sc.bind, Advertise: sc.bind, Max: maxMedia, Target: s.o.AsteriskMedia,
+			Emergency: numbering.EmergencyAnywhere, Send: sc.sendMedia}
 		s.live[site.ID] = sc
 		go sc.sweep()
 	}
@@ -540,7 +544,7 @@ func (sc *siteConn) sendMedia(d []byte) {
 }
 
 func (sc *siteConn) sweep() {
-	t := time.NewTicker(30 * time.Second)
+	t := time.NewTicker(10 * time.Second)
 	defer t.Stop()
 	for {
 		select {
@@ -701,8 +705,7 @@ func (sc *siteConn) fromGateway(l sbc.Link, id string, raw []byte) {
 		}
 		return
 	}
-	sc.media.Rewrite(msg)
-	sc.media.Follow(msg)
+	sc.media.Rewrite(id, msg)
 	if msg.Request && msg.Method == "REGISTER" {
 		sc.mu.Lock()
 		f.userAgent = msg.Header("User-Agent")
@@ -711,10 +714,16 @@ func (sc *siteConn) fromGateway(l sbc.Link, id string, raw []byte) {
 	_, _ = f.conn.WriteToUDPAddrPort(msg.Bytes(), sc.s.o.Asterisk)
 }
 
-// maxFlows is how many phone addresses a site's relay keeps sockets for;
-// a gateway or a device on its LAN that sends from ever new ports gets no
-// more.
-const maxFlows = 2048
+const (
+	// maxFlows is how many phone addresses a site's relay keeps sockets
+	// for, userFlows how many of them one user keeps when there are more
+	// (dropFlows).
+	maxFlows  = 2048
+	userFlows = 32
+	// maxMedia is how many media sessions a site has at most, far more than
+	// one gateway carries calls.
+	maxMedia = 2048
+)
 
 // errNoFlow is a flow that does not exist and is not to be made.
 var errNoFlow = errors.New("sites: no such flow")
@@ -735,7 +744,9 @@ func (sc *siteConn) flow(id string, create bool) (*flow, error) {
 		return nil, net.ErrClosed
 	}
 	if len(sc.flows) >= maxFlows {
-		return nil, errors.New("too many phone addresses at the site")
+		if sc.dropFlows(); len(sc.flows) >= maxFlows {
+			return nil, errors.New("too many phone addresses at the site")
+		}
 	}
 	conn, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(sc.bind, 0)))
 	if err != nil {
@@ -745,6 +756,27 @@ func (sc *siteConn) flow(id string, create bool) (*flow, error) {
 	sc.flows[id] = f
 	go sc.fromAsterisk(f)
 	return f, nil
+}
+
+// dropFlows makes room for another phone address: the tenth quiet longest
+// goes, of the addresses Asterisk took nothing from and of a user that has
+// more than its share. sc.mu is held.
+func (sc *siteConn) dropFlows() {
+	held := map[string]int{}
+	for _, f := range sc.flows {
+		held[f.user]++
+	}
+	var list []*flow
+	for _, f := range sc.flows {
+		if f.user == "" || held[f.user] > userFlows {
+			list = append(list, f)
+		}
+	}
+	slices.SortFunc(list, func(a, b *flow) int { return a.last.Compare(b.last) })
+	for _, f := range list[:min(len(list), maxFlows/10)] {
+		f.conn.Close()
+		delete(sc.flows, f.id)
+	}
 }
 
 // fromAsterisk passes what Asterisk sends to a phone's socket into the
@@ -761,8 +793,14 @@ func (sc *siteConn) fromAsterisk(f *flow) {
 		}
 		raw := append([]byte(nil), buf[:n]...)
 		if msg, err := sbc.ParseMessage(raw); err == nil {
-			sc.media.Learn(msg)
-			sc.media.Follow(msg)
+			sc.media.Learn(f.id, msg)
+			if !msg.Request && msg.Status < 300 {
+				sc.mu.Lock()
+				if f.user == "" {
+					f.user = sbc.URIUser(msg.Header("From"))
+				}
+				sc.mu.Unlock()
+			}
 			if !msg.Request && msg.Status == 200 && msg.CSeqMethod() == "REGISTER" {
 				sc.sawRegistration(f, msg)
 			}

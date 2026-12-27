@@ -57,6 +57,11 @@ paired again. Give the server a certificate and pair it with the https address.
 A slow download at a remote site, such as a phone's firmware, no longer holds up the site's calls. This takes the new
 version on the server and on the gateway. An old gateway goes on working as before.
 
+With 1.2.1 emergency calls at a site get their sound first when many calls come at once. This needs 1.2.1 on the gateway
+too. Update the server first, then run the gateway's install line again with the new version. Do it while nobody is on the
+phone: a call that is up at the site loses its sound when the server or the gateway restarts, and until both are back the
+site needs a mobile phone for emergency calls.
+
 ## Networks with only IPv6
 
 Only if your network reaches IPv4 addresses through NAT64 with a prefix of its own from `64:ff9b:1::/48`. Mail relays, IMAP

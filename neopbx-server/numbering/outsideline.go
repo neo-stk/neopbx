@@ -4,6 +4,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // OutsideLine is how an outbound rule rewrites what people dial before it
@@ -81,6 +82,26 @@ func EmergencyReadingOf(plans []*Plan, lines []OutsideLine) func(dialled string)
 		}
 	}
 	return emergencyReading(forms, PresentationCodesOf(plans), lines)
+}
+
+var anywhere = sync.OnceValue(func() func(string) (string, bool) {
+	var all []*Plan
+	for _, c := range Countries() {
+		if p, err := Get(c); err == nil {
+			all = append(all, p)
+		}
+	}
+	return EmergencyReadingOf(all, nil)
+})
+
+// EmergencyAnywhere reports whether a dialled string is an emergency number
+// of any country with a plan. It is for a place that knows neither its
+// country nor the server's rules, such as the gateway of a remote site. An
+// ordinary number, an extension 110 say, can read as one: give a call room
+// for it, and refuse or route none by it.
+func EmergencyAnywhere(dialled string) bool {
+	_, ok := anywhere()(dialled)
+	return ok
 }
 
 // PresentationCodesOf are the codes that hide or show the caller's
