@@ -341,9 +341,12 @@ func TestFailsafeTriesEveryLineOfALongEmergencyRoute(t *testing.T) {
 		Carrier:    &carriersim.Options{RefuseEmergency: carriersim.Address},
 		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
 			var addr astconf.Trunk
-			for _, tr := range cfg.Trunks {
-				if tr.ID == calls.TrunkAddress {
-					addr = tr
+			for i := range cfg.Trunks {
+				if tr := &cfg.Trunks[i]; tr.ID == calls.TrunkAddress {
+					// Not checked: a line whose check gets no answer in time on a
+					// busy machine is passed over
+					tr.QualifySeconds = -1
+					addr = *tr
 				}
 			}
 			var route []astconf.EmergencyHop

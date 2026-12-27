@@ -878,15 +878,17 @@ func (s *Service) finishStale(ctx context.Context) {
 	rows.Close()
 	waiting := false
 	var stored map[string]string
+	var unread error
 	if s.o.Results != nil && len(list) > 0 {
-		stored, _ = s.o.Results.FaxResults(ctx)
+		stored, unread = s.o.Results.FaxResults(ctx)
 	}
 	for _, x := range list {
 		file := s.spoolFile(x.file)
 		if x.direction == DirectionOut {
 			file = filepath.Join(s.folder(x.file), tifName)
 		}
-		gone := s.now().Sub(x.started.Time) > s.o.StaleAfter
+		overdue := s.now().Sub(x.started.Time) > s.o.StaleAfter
+		gone := overdue
 		if !gone && s.o.Sessions != nil {
 			_, runs, err := s.o.Sessions.FaxState(ctx, file)
 			gone = err == nil && !runs
@@ -894,7 +896,8 @@ func (s *Service) finishStale(ctx context.Context) {
 				s.resume(x.id, x.direction, x.file, file, x.pages, x.status == StatusReceiving)
 			}
 		}
-		if !gone {
+		if !gone || unread != nil && !overdue && x.direction == DirectionOut && x.callID != "" {
+			// Also while Asterisk does not say how it went
 			waiting = true
 			continue
 		}

@@ -220,7 +220,8 @@ type adoptDial struct {
 	Extension string `json:"extension,omitempty"`
 	Device    string `json:"device,omitempty"`
 	Number    string `json:"number,omitempty"`
-	// Left are the hops the dial left at the ring time, Again those of
+	// Left are the hops the dial left at the ring time, and those Asterisk
+	// refused to dial (adoptHop.Refused), Again those of
 	// the round over them still to dial, and Pass the rounds after the
 	// first (#2264). A snapshot from before has none.
 	Left  []adoptHop `json:"left,omitempty"`
@@ -238,6 +239,9 @@ type adoptHop struct {
 	// NoLocation says the call comes back to the line without the caller's
 	// location (#2696).
 	NoLocation bool `json:"no_location,omitempty"`
+	// Refused says that Asterisk refused to dial the hop: it is checked before
+	// the call goes back to it (#3224). An older server just goes back to it.
+	Refused bool `json:"refused,omitempty"`
 }
 
 // CompanionTakeover is an optional part of a Companion whose work goes on
@@ -399,9 +403,9 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 			}
 		}
 	}
-	if o, ok := c.app.(*OutboundDial); len(legs) < 2 && !(ok && o.checking) {
-		// Without a line only while the last one is checked again (checkLast):
-		// a fresh engine finds that line among those to go back to
+	if o, ok := c.app.(*OutboundDial); len(legs) < 2 && !(ok && len(o.refused) > 0) {
+		// Without a line only while those Asterisk refused are checked again:
+		// a fresh engine finds them in the dial's place
 		return nil, ""
 	}
 	return legs, adoptRinging
@@ -1056,19 +1060,25 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 		}
 		// A channel that may be a line leg of an emergency call the engine
 		// has is never ended here (#2358): one whose mark cannot be read
-		// is asked about again, and a line leg of such a call joins it
-		switch call, role, ok := e.emergencyMarkOf(id); {
+		// is asked about again, as is one of such a call that cannot be read
+		// itself, and a line leg of such a call joins it
+		call, role, ok := e.emergencyMarkOf(id)
+		took, told := false, true
+		if ok && role == RoleCallee && e.calls[call] != nil {
+			took, told = e.lateLineLeg(e.calls[call], id)
+		}
+		switch {
 		case !ok && doubted:
 			ordinary = true
 			continue
-		case ok && call == "":
+		case ok && call == "", !told:
 			again := id
-			if doubted {
+			if doubted && call == "" {
 				e.unmarked[id] = true
 			}
 			e.after(recheckEvery, func() { e.endUnpaired([]asterisk.ChannelID{again}, nil) })
 			continue
-		case ok && role == RoleCallee && e.calls[call] != nil && e.lateLineLeg(e.calls[call], id):
+		case took:
 			continue
 		case ok && e.talksUnpaired(call, id):
 			talks[asterisk.BridgeID(call)] = append(talks[asterisk.BridgeID(call)], id)
@@ -1169,7 +1179,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	if s.State == adoptApp && (len(s.Legs) < 1 || s.App == nil) {
 		return "no caller or application"
 	}
-	if checked := s.State == adoptRinging && s.Dial != nil && len(s.Legs) == 1; s.State != adoptApp && len(s.Legs) < 2 && !checked {
+	if checking := s.State == adoptRinging && s.Dial != nil && len(s.Legs) == 1; s.State != adoptApp && len(s.Legs) < 2 && !checking {
 		return "no caller and callee"
 	}
 	if s.State == adoptTalking {
@@ -1201,6 +1211,11 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	legs := make([]*Leg, 0, len(s.Legs))
 	var waited []adoptLeg
 	for i, sl := range s.Legs {
+		if i > 0 && sl.OnTrunk && sl.Trunk == "" && s.State == adoptRinging && s.Head.Emergency && resumesAsDial(s) {
+			// A line leg an older server could not read either: the dial's
+			// takeover finds it by its mark, with its line and start
+			continue
+		}
 		if sl.Waits && i > 0 && s.State == adoptRinging && s.Dest != nil && !s.Head.Emergency {
 			waited = append(waited, sl)
 			continue

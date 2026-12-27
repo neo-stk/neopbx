@@ -170,11 +170,40 @@ func TestControlRefusesATruncatedAnswer(t *testing.T) {
 	answer := strings.Repeat("x", 1<<20) + "\n0 results found.\n"
 	path, _ := consoleServer(t, answer)
 	control := Control{Path: path}
-	if text, err := control.Command(t.Context(), "core show version"); err == nil || text != "" {
+	if text, err := control.Command(t.Context(), "core show uptime"); err == nil || text != "" {
 		t.Error("an oversized answer must not be returned as complete")
 	}
 	if text, err := control.Command(t.Context(), "database show registrar/contact"); err != nil || text != answer {
 		t.Error("lost the end of a large contact listing")
+	}
+}
+
+// Asterisk that stops, or starts, closes the connection too: a list without its end
+// says of nothing that it is gone, and no version is not that of a stock Asterisk.
+func TestControlRefusesAListWithoutItsEnd(t *testing.T) {
+	for _, tc := range []struct {
+		command, answer string
+		whole           bool
+	}{
+		{listContacts, contactsOutput, true},
+		{listContacts, "No objects found.\n\n", true},
+		{listContacts, contactsOutput[:300], false},
+		{listContacts, "", false},
+		{listRegistrations, "No such command 'pjsip show registrations' (type 'core show help pjsip show' for other possible commands)\n", false},
+		{listTransports, "", false},
+		{listEndpoints, "", false},
+		{"pjsip show aor trk-1", "", false},
+		{"pjsip show aor trk-1", "Unable to find object trk-1.\n\n", true},
+		{"database show fax", "", false},
+		{"database show fax", "0 results found.\n", true},
+		{"core show channels concise", "", true},
+		{showVersion, "", false},
+		{showVersion, stockVersion, true},
+	} {
+		path, _ := consoleServer(t, tc.answer)
+		if out, err := (Control{Path: path}).Command(t.Context(), tc.command); (err == nil) != tc.whole || tc.whole && out != tc.answer {
+			t.Errorf("%s with %q: %q, %v", tc.command, tc.answer, out, err)
+		}
 	}
 }
 

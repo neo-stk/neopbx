@@ -808,6 +808,16 @@ func (s *Service) Restart(ctx context.Context, when RestartWhen) error {
 	return nil
 }
 
+// ReadAgain has Asterisk read all of its configuration again, the custom/ folder
+// too, which an apply alone does not look at.
+func (s *Service) ReadAgain(ctx context.Context) error {
+	if s.o.Control == nil {
+		return ErrNotRunning
+	}
+	_, err := s.o.Control.Command(ctx, "core reload")
+	return err
+}
+
 // Port returns the port to Asterisk, for parts that set device, presence
 // and mailbox states. A nil service returns nil.
 func (s *Service) Port() asterisk.Port {

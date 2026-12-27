@@ -104,6 +104,8 @@ type TrunkChoice struct {
 	// itself too, from its answer on, so the talk before the transfer stays
 	// what it was (#2709).
 	added, transferred, helpLine bool
+	// last marks the last hop of an emergency call (DialTrunk).
+	last bool
 }
 
 // Decision is what happens to a number one extension dials.

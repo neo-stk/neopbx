@@ -78,7 +78,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		return nil, err
 	}
 	var link pbx.Link
-	var control pbx.Controller = pbx.Control{Path: cfg.AsteriskControl}
+	var control pbx.Controller = pbx.NewControl(cfg.AsteriskControl)
 	configDir := cfg.AsteriskConfigDir
 	if cfg.AsteriskSimulated {
 		link, control = simulated.New(simulatedPhones(db)), nil

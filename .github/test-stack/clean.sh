@@ -15,4 +15,6 @@ networks=$(docker network ls -q --filter label=io.neopbx.sandbox.run)
 networks+=" $(docker network ls -q --filter name=^neopbx-astconf-test-)"
 for c in $containers; do docker rm -f "$c" > /dev/null; done
 for n in $networks; do docker network rm "$n" > /dev/null; done
+# The run folders of its Asterisks, by the run's id of ten digits
+rm -rf "${TMPDIR:-/tmp}"/neopbx-calls-??????????-*
 echo "clean.sh: removed $(wc -w <<<"$containers") containers and $(wc -w <<<"$networks") networks"

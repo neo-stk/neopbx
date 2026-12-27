@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -30,6 +31,14 @@ type Controller interface {
 // control socket: the socket file is missing or refuses connections.
 var ErrNotRunning = errors.New("asterisk is not running")
 
+// errCutShort is Control's error for a list without its end: what is missing in
+// it is not gone.
+var errCutShort = errors.New("asterisk did not finish its answer")
+
+// errUnanswered is Control's error for a command that went out and whose answer did
+// not come: Asterisk may have run it.
+var errUnanswered = errors.New("asterisk did not answer the command")
+
 // Control is Asterisk's remote console over its control socket, the same
 // way "asterisk -rx" talks to it: Asterisk sends a line with its host
 // name, process id and version, the client sends the command after
@@ -46,6 +55,50 @@ type Control struct {
 	// Timeout limits one command when ctx has no earlier deadline. Zero
 	// means 15 seconds.
 	Timeout time.Duration
+	// places are those of NewControl, nil for none.
+	places *places
+}
+
+// NewControl is the control socket for everything in a server, which shares its
+// places: an emergency call's commands stand behind no other.
+func NewControl(path string) Control {
+	return Control{Path: path, places: &places{open: make(chan struct{}, 2), kept: make(chan struct{}, 1)}}
+}
+
+// places are for connections Asterisk has not greeted yet, together as many as
+// it keeps waiting (its listen backlog of 2 holds three). One it has greeted runs
+// in a thread of its own and takes no place, however long its command takes. So a
+// command waits here only while Asterisk takes no connection, and the wait counts
+// as Asterisk's own.
+type places struct {
+	// kept is for the commands of emergency calls, open for all.
+	open, kept chan struct{}
+}
+
+// take waits for a place and returns what gives it back.
+func (p *places) take(ctx context.Context) (leave func(), err error) {
+	if p == nil {
+		return func() {}, nil
+	}
+	var kept chan struct{} // nil is never ready
+	if ctx.Value(emergencyKey{}) != nil {
+		kept = p.kept
+	}
+	select {
+	case p.open <- struct{}{}:
+		return func() { <-p.open }, nil
+	case kept <- struct{}{}:
+		return func() { <-p.kept }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+type emergencyKey struct{}
+
+// forEmergency marks the commands of an emergency call.
+func forEmergency(ctx context.Context) context.Context {
+	return context.WithValue(ctx, emergencyKey{}, true)
 }
 
 // Command runs command and returns its output.
@@ -65,16 +118,37 @@ func (c Control) Command(ctx context.Context, command string) (string, error) {
 		return "", errors.New("control response too large")
 	}
 	if err != nil {
-		return string(out), fmt.Errorf("control socket %s: %w", c.Path, err)
+		return string(out), fmt.Errorf("control socket %s: %w: %w", c.Path, errUnanswered, err)
+	}
+	if !finished(command, string(out)) {
+		return "", fmt.Errorf("control socket %s: %s: %w", c.Path, command, errCutShort)
 	}
 	return string(out), nil
+}
+
+// finished reports whether the answer to a command that lists something has its
+// last line, and the one to "core show version" its start. An Asterisk that stops
+// closes the connection as after an answer, and one that starts may not know the
+// command yet.
+func finished(command, answer string) bool {
+	switch {
+	case strings.HasPrefix(command, "database show "):
+		return strings.HasSuffix(strings.TrimSpace(answer), "results found.")
+	case strings.HasPrefix(command, "pjsip show aor "):
+		return strings.Contains(answer, "Aor:") || strings.Contains(answer, "Unable to find object")
+	case command == listEndpoints || command == listContacts || command == listRegistrations || command == listTransports:
+		return strings.Contains(answer, "\nObjects found: ") || strings.Contains(answer, "No objects found.")
+	case command == showVersion:
+		return strings.HasPrefix(answer, "Asterisk ")
+	}
+	return true
 }
 
 // KeepEmergencyAt writes engine.Config.KeepEmergencyAt's entry. ARI may not
 // write to Asterisk's database.
 func KeepEmergencyAt(c Controller) func(ctx context.Context, at time.Time) error {
 	return func(ctx context.Context, at time.Time) error {
-		out, err := c.Command(ctx, fmt.Sprintf("database put %s %s %d", astconf.EmergencyAtFamily, astconf.EmergencyAtKey, at.Unix()))
+		out, err := c.Command(forEmergency(ctx), fmt.Sprintf("database put %s %s %d", astconf.EmergencyAtFamily, astconf.EmergencyAtKey, at.Unix()))
 		if err == nil && !strings.Contains(out, "successfully") {
 			err = fmt.Errorf("asterisk: %s", strings.TrimSpace(out))
 		}
@@ -82,36 +156,192 @@ func KeepEmergencyAt(c Controller) func(ctx context.Context, at time.Time) error
 	}
 }
 
+const (
+	// lineAsked is how often LineAnswers has a line checked. An Asterisk that takes
+	// as long for one command stands still.
+	lineAsked = time.Second
+	// lineHeard is how long a provider had to answer while Asterisk did not stand
+	// still, before its silence counts.
+	lineHeard = 2 * time.Second
+	// lineLooks is how often it looks for the answer.
+	lineLooks = 100 * time.Millisecond
+	// lineSettles is when every check it sent is over: Asterisk gives each 3 seconds.
+	lineSettles = 3500 * time.Millisecond
+)
+
+// errStoodStill also stands for an Asterisk that turned the commands away, and for a
+// time that was over before the line was checked once.
+var errStoodStill = errors.New("asterisk stood still during the check of a line")
+
 // LineAnswers is engine.Config.LineAnswers over the control socket. It asks again
 // every second: the first check may go out over a TCP or TLS connection that died
-// with the provider's server.
-func LineAnswers(c Controller) func(ctx context.Context, endpoint string) bool {
-	return func(ctx context.Context, endpoint string) bool {
-		const look, again = 100 * time.Millisecond, 10
-		for n := 0; ; n++ {
-			out, err := c.Command(ctx, "pjsip show aor "+endpoint)
-			if err != nil {
-				return false
+// with the provider's server. The calls that wait for the same line share its looks
+// and its checks.
+func LineAnswers(c Controller) func(ctx context.Context, endpoint string) (bool, error) {
+	lines := &lineAsks{c: c, asks: map[string]*lineAsk{}, took: map[string]time.Time{}}
+	return func(ctx context.Context, endpoint string) (bool, error) {
+		const again = int(lineAsked / lineLooks)
+		n := 0                  // looks since the last check that counts
+		var sent time.Time      // the first check
+		var stands bool         // Asterisk stood still or turned a command away
+		var stood time.Duration // for so long since then
+		timed := func(ask func() error) error {
+			began := time.Now()
+			err := ask()
+			if took := time.Since(began); took >= lineAsked {
+				// What was sent before may have run out
+				n, stands, stood = 0, true, stood+took
+			} else if err != nil {
+				stood += took
+				stands = stands || ctx.Err() != nil && took >= lineAsked/4
 			}
-			switch ParseContactLines(out)[endpoint].Status {
-			case "Avail":
-				return true
-			case "Unavail":
-			default:
-				return false // Asterisk refused it for something else
+			return err
+		}
+		no := func() (bool, error) {
+			if sent.IsZero() && ctx.Err() != nil || stands && (sent.IsZero() || time.Since(sent)-stood < lineHeard) {
+				return false, errStoodStill
 			}
-			if n%again == 0 {
-				if _, err := c.Command(ctx, "pjsip qualify "+endpoint); err != nil {
-					return false
+			return false, nil
+		}
+		for ; ; n++ {
+			var out string
+			err := timed(func() (err error) {
+				out, err = lines.ask(ctx, "pjsip show aor "+endpoint, 0)
+				return err
+			})
+			switch status := ParseContactLines(out)[endpoint].Status; {
+			case err == nil && status == "Avail":
+				if !sent.IsZero() {
+					go lines.checkOnceMore(context.WithoutCancel(ctx), endpoint)
+				}
+				return true, nil
+			case ctx.Err() != nil || errors.Is(err, ErrNotRunning) || errors.Is(err, fs.ErrPermission):
+				return no()
+			case err != nil:
+				// It says nothing of the provider: look again
+				n--
+				stands, stood = true, stood+lineLooks
+			case status != "Unavail":
+				return false, nil // Asterisk refused it for something else
+			case n%again == 0:
+				first := sent.IsZero()
+				if first {
+					sent, stood = time.Now(), 0
+				}
+				var at time.Time
+				if err := timed(func() (err error) {
+					at, err = lines.check(ctx, endpoint)
+					return err
+				}); ctx.Err() != nil {
+					return no()
+				} else if err != nil {
+					// Asterisk did not take it: again after a few looks
+					n, stands = again-4, true
+					if first {
+						sent = time.Time{}
+					}
+				} else {
+					// Another call may have had it checked a moment ago
+					n = int(time.Since(at) / lineLooks)
 				}
 			}
 			select {
 			case <-ctx.Done():
-				return false
-			case <-time.After(look):
+				return no()
+			case <-time.After(lineLooks):
 			}
 		}
 	}
+}
+
+// lineAsks are the commands about lines that emergency calls wait for. Those that
+// ask the same at the same moment share one.
+type lineAsks struct {
+	c  Controller
+	mu sync.Mutex
+	// asks are under way, by command
+	asks map[string]*lineAsk
+	// took is when Asterisk last took a command
+	took map[string]time.Time
+}
+
+type lineAsk struct {
+	waiting int
+	cancel  context.CancelFunc
+	done    chan struct{} // closed once out and err are there
+	out     string
+	err     error
+}
+
+// ask runs a command, or waits for the one under way, which ends with the last of
+// those who wait for it. It does nothing when Asterisk took the same within pause.
+func (l *lineAsks) ask(ctx context.Context, command string, pause time.Duration) (string, error) {
+	l.mu.Lock()
+	a := l.asks[command]
+	if a == nil && time.Since(l.took[command]) < pause {
+		l.mu.Unlock()
+		return "", nil
+	}
+	if a == nil {
+		one, cancel := context.WithCancel(forEmergency(context.WithoutCancel(ctx)))
+		a = &lineAsk{cancel: cancel, done: make(chan struct{})}
+		l.asks[command] = a
+		go func() {
+			a.out, a.err = l.c.Command(one, command)
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			if a.err == nil {
+				l.took[command] = time.Now()
+			}
+			l.over(command, a)
+			close(a.done)
+		}()
+	}
+	a.waiting++
+	l.mu.Unlock()
+	defer func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if a.waiting--; a.waiting == 0 {
+			l.over(command, a)
+			a.cancel()
+		}
+	}()
+	select {
+	case <-a.done:
+		return a.out, a.err
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+// over has the next one who asks the same ask Asterisk again. mu is held.
+func (l *lineAsks) over(command string, a *lineAsk) {
+	if l.asks[command] == a {
+		delete(l.asks, command)
+	}
+}
+
+// check has a line checked, unless it was within the last second, and returns when
+// it was.
+func (l *lineAsks) check(ctx context.Context, endpoint string) (time.Time, error) {
+	command := "pjsip qualify " + endpoint
+	if _, err := l.ask(ctx, command, lineAsked); err != nil {
+		return time.Time{}, err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.took[command], nil
+}
+
+// checkOnceMore has a line that answered checked again when the checks sent before
+// that answer are over: Asterisk takes one that ran out for the line's state, also
+// after a newer one was answered.
+func (l *lineAsks) checkOnceMore(ctx context.Context, endpoint string) {
+	time.Sleep(lineSettles)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_, _ = l.ask(ctx, "pjsip qualify "+endpoint, 0)
 }
 
 // listEndpoints is the command that lists the PJSIP endpoints, one line
@@ -121,6 +351,12 @@ const listEndpoints = "pjsip list endpoints"
 // listContacts is the command that lists the PJSIP contacts, about 90 bytes
 // each.
 const listContacts = "pjsip show contacts"
+
+// listRegistrations is the command that lists the sign-ins of the lines.
+const listRegistrations = "pjsip show registrations"
+
+// showVersion is the command that says which build of Asterisk runs.
+const showVersion = "core show version"
 
 // PJSIPEndpoints lists the PJSIP endpoints Asterisk runs, so an apply checks
 // that a reload of res_pjsip.so took effect (astconf.EndpointLister).
@@ -146,6 +382,10 @@ func ParseEndpoints(text string) []string {
 	}
 	return out
 }
+
+// controlAgain is the pause before another try while Asterisk has as many
+// connections waiting as it keeps.
+const controlAgain = 20 * time.Millisecond
 
 // sendWait is how long Send waits for Asterisk's first answer.
 const sendWait = 2 * time.Second
@@ -180,8 +420,22 @@ func (c Control) send(ctx context.Context, command string) (net.Conn, *bufio.Rea
 		timeout = 15 * time.Second
 	}
 	ctx, cancelTimeout := context.WithTimeout(ctx, timeout)
+	leave, err := c.places.take(ctx)
+	if err != nil {
+		cancelTimeout()
+		return nil, nil, nil, fmt.Errorf("control socket %s: %w", c.Path, err)
+	}
+	defer leave()
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", c.Path)
+	for errors.Is(err, syscall.EAGAIN) && ctx.Err() == nil {
+		// Asterisk keeps three connections waiting and refuses the next one
+		select {
+		case <-ctx.Done():
+		case <-time.After(controlAgain):
+			conn, err = d.DialContext(ctx, "unix", c.Path)
+		}
+	}
 	if err != nil {
 		cancelTimeout()
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED) {
