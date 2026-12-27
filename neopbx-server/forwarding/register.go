@@ -146,7 +146,7 @@ func decideOutside(c *engine.Call, by engine.Extension, e164 string) (engine.Dec
 	}
 	plan := routing.Plan
 	dialled := plan.Format(e164, numbering.FormatNational)
-	if _, ok := plan.Emergency(dialled); ok {
+	if _, ok := plan.Emergency(dialled); ok || numbering.EmergencyAbroad(e164) {
 		return engine.Decision{}, "emergency"
 	}
 	ctx, cancel := lookupContext()

@@ -68,6 +68,23 @@
       "custom_1_name": "",
       "custom_2_name": "",
       "extension_id": "{own}",
+      "forwards": {
+       "all": {
+        "enabled": false,
+        "kind": "",
+        "number": ""
+       },
+       "busy": {
+        "enabled": false,
+        "kind": "",
+        "number": ""
+       },
+       "no_answer": {
+        "enabled": false,
+        "kind": "",
+        "number": ""
+       }
+      },
       "has_office_hours": true,
       "mobile_confirm": false,
       "mobile_number": "",
@@ -235,6 +252,23 @@
       "custom_1_name": "",
       "custom_2_name": "",
       "extension_id": "{own}",
+      "forwards": {
+       "all": {
+        "enabled": false,
+        "kind": "",
+        "number": ""
+       },
+       "busy": {
+        "enabled": false,
+        "kind": "",
+        "number": ""
+       },
+       "no_answer": {
+        "enabled": false,
+        "kind": "",
+        "number": ""
+       }
+      },
       "has_office_hours": false,
       "mobile_confirm": false,
       "mobile_number": "",
@@ -402,6 +436,23 @@
       "custom_1_name": "",
       "custom_2_name": "At a customer",
       "extension_id": "{ext200}",
+      "forwards": {
+       "all": {
+        "enabled": false,
+        "kind": "",
+        "number": ""
+       },
+       "busy": {
+        "enabled": false,
+        "kind": "",
+        "number": ""
+       },
+       "no_answer": {
+        "enabled": false,
+        "kind": "",
+        "number": ""
+       }
+      },
       "has_office_hours": true,
       "mobile_confirm": true,
       "mobile_number": "+493023125090",

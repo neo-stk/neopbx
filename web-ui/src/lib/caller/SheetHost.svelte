@@ -14,6 +14,7 @@
 	import { session } from '#lib/state/session.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import Btn from './Btn.svelte';
+	import ForwardRows from './ForwardRows.svelte';
 	import Keypad from './Keypad.svelte';
 	import LineRow from './LineRow.svelte';
 	import MoveCallSheet from './MoveCallSheet.svelte';
@@ -139,6 +140,7 @@
 				</Option>
 			{/each}
 		</Rows>
+		<ForwardRows />
 		<LineRow label={t('webcaller.status.forwarding')} glyph="transfer" href={link('/phone/status')} />
 	{:else if kind === 'system'}
 		{@const activeDetail = caller.profile?.extension

@@ -48,7 +48,8 @@ func TestCodeClash(t *testing.T) {
 		t.Error("the Dutch *31* does not clash with a code that goes on after it, or clashes with *31")
 	}
 	defaults := map[string]bool{"*20*": true, "*30": false, "*31": false, "*32": false, "*33": false, "*34": false, "*35": false,
-		"*97": false, "*4": true, "*00*": true, "*10*": true, "*77*": true, "*80": true, "*81": true, "*82": true}
+		"*97": false, "*4": true, "*00*": true, "*10*": true, "*77*": true, "*80": true, "*81": true, "*82": true,
+		"*21*": true, "#21": false, "*61*": true, "#61": false, "*68*": true, "#68": false}
 	for _, country := range Countries() {
 		p, err := Get(country)
 		if err != nil {

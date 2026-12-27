@@ -598,6 +598,25 @@ func (p *Plan) Emergency(dialled string) (string, bool) {
 // shows it, so an emergency number after one of them is still one.
 var clirCodes = []string{"#31#", "*31#"}
 
+// EmergencyAbroad reports whether a number in E.164 is an emergency number of
+// any country behind that country's code ("+43133", "+1911"), with its national
+// prefix or without. No subscriber has a number that short.
+func EmergencyAbroad(e164 string) bool { return emergencyAbroad()[e164] }
+
+var emergencyAbroad = sync.OnceValue(func() map[string]bool {
+	out := map[string]bool{}
+	for _, country := range Countries() {
+		p, err := Get(country)
+		if err != nil {
+			continue
+		}
+		for _, n := range p.EmergencyPlan.Numbers {
+			out["+"+p.CountryCode+n], out["+"+p.CountryCode+p.NationalPrefix+n] = true, true
+		}
+	}
+	return out
+})
+
 // EmergencyForms maps every form in which a phone, an app, a link or a
 // redial can carry an emergency number of the plan to the number itself.
 // For each number N of the plan (Germany: 112) these are:

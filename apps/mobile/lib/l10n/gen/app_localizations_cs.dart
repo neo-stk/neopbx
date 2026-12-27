@@ -2898,6 +2898,24 @@ class AppLocalizationsCs extends AppLocalizations {
   String get faxUnread => 'nepřečtený';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Všechny hovory jdou na $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Hovory při obsazení jdou na $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Nepřijaté hovory jdou na $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Vypnout';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: všichni volající';
   }

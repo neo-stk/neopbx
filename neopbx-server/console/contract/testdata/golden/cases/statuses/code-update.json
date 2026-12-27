@@ -129,7 +129,7 @@
       "code": "*70",
       "emergency_clash": false,
       "enabled": true,
-      "feature": "park",
+      "feature": "forward.all_off",
       "id": "<id>",
       "overlaps": "",
       "updated_at": "<time>"

@@ -2902,6 +2902,24 @@ class AppLocalizationsNb extends AppLocalizations {
   String get faxUnread => 'ulest';
 
   @override
+  String forwardActiveAll(String number) {
+    return 'Alle anrop går til $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Anrop ved opptatt går til $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Ubesvarte anrop går til $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Slå av';
+
+  @override
   String forwardingAllCallers(String when) {
     return '$when: alle som ringer';
   }

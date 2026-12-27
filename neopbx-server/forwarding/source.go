@@ -28,6 +28,8 @@ type State struct {
 	Schedule   string
 	Profiles   map[Status]Profile
 	Exceptions []Exception
+	// Forwards are the person's call forwards by case (Cases).
+	Forwards map[string]CallForward
 }
 
 // DefaultState is the state of an extension nobody changed.
