@@ -10,13 +10,7 @@
 - The **Emergency calls** page names each place in the United States that has no address or nobody to tell (#2696).
 - On the command line: `neopbx emergency places`, `set-place` and `set-phone` (#2696).
 
-### Changed
-- An emergency call goes on until somebody hangs up, also when the session ends or the person signs out. Everything else
-  of the session ends at once (#2598).
-
 ### Fixed
-- Phone and desktop app: a call back from the emergency service stays up when the session ends (#3183).
-- An emergency call from a site in another country shows its caller ID the way that country's line expects it (#2525).
 - Click to call shows on your own phone whom the call is for, not "anonymous" (#3197).
 
 ---
