@@ -348,6 +348,16 @@ jobs:
           install/test/release.sh
           appliance/test/unit.sh
 
+      # The commands as root on the data folder of another account, as a cron
+      # job runs them on a native install: skipped everywhere else
+      - name: Backup and restore by root
+        working-directory: neopbx-server
+        run: |
+          go test -c -o "$RUNNER_TEMP/server.test" .
+          sudo env -i PATH="$PATH" "$RUNNER_TEMP/server.test" -test.v -test.run '^TestAsRoot' | tee "$RUNNER_TEMP/root.log"
+          grep -q '^--- PASS: TestAsRoot' "$RUNNER_TEMP/root.log"
+          ! grep -q -e '--- SKIP' "$RUNNER_TEMP/root.log"
+
       # LiveKit's pins, amd64 and arm64, against its release's checksums.txt;
       # native-unit.sh checks how they are used without the network
       - name: LiveKit's pins

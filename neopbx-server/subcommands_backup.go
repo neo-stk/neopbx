@@ -9,9 +9,14 @@ import (
 	"log"
 	"maps"
 	"os"
+	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
@@ -106,8 +111,51 @@ func runBackup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return exitFailed
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+	asRoot := os.Geteuid() == 0
+	if *out != "" {
+		if *out, err = filepath.Abs(*out); err != nil {
+			fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+			return exitFailed
+		}
+		opts.Dir = *out
+	}
+	if asRoot && opts.EnvFile == nil && pass != "" {
+		// Root may be the only one who can read it
+		if cfg, err := config.Load(os.Getenv, nil); err == nil {
+			if file, _ := backup.SettingsFilePath(cfg); file != "" {
+				opts.EnvFile, _ = os.ReadFile(file)
+			}
+		}
+	}
+	if *out != "" {
+		if code, done := backupForRoot(*out, opts, stdout, stderr); done {
+			return code
+		}
+	}
+	if !loadAsDataOwner(stderr) {
+		return exitFailed
+	}
+	if *out != "" && asRoot && os.Geteuid() != 0 {
+		err := os.MkdirAll(*out, 0o700)
+		if err == nil {
+			err = unix.Access(*out, unix.W_OK|unix.X_OK)
+		}
+		if errors.Is(err, os.ErrPermission) {
+			fmt.Fprintf(stderr, "neopbx-server: the backup failed: %v. The server's account may write to a folder above %s, so it makes the file itself and needs the right to write there. Take a folder it cannot change anything on the way to, such as /root/backups\n", err, *out)
+			return exitFailed
+		}
+	}
+	// pg_dump is not in this terminal's session: it ends with this command, not by itself
+	told, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	ctx, cancel := context.WithTimeout(told, 6*time.Hour)
 	defer cancel()
+	return makeBackup(ctx, opts, nil, stdout, stderr)
+}
+
+// makeBackup makes a backup and says what it holds. place, when it is given,
+// puts the finished file where it goes and answers the path.
+func makeBackup(ctx context.Context, opts backup.CreateOptions, place func() (string, error), stdout, stderr io.Writer) int {
 	cfg, db, ok := backupStore(ctx, stderr)
 	if !ok {
 		return exitFailed
@@ -115,6 +163,9 @@ func runBackup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	defer db.Close()
 	opts.Speech = speechProgress(stderr)
 	info, err := backup.Create(ctx, backup.Env{Config: cfg, Store: db, Version: version()}, opts)
+	if err == nil && place != nil {
+		info.Path, err = place()
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: the backup failed: %v\n", err)
 		return exitFailed
@@ -195,6 +246,9 @@ func runBackupList(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: neopbx-server "+subcommands["backup"].usage)
 		return exitUsage
 	}
+	if !loadToRead(stderr) {
+		return exitFailed
+	}
 	cfg, err := config.Load(os.Getenv, nil)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
@@ -223,9 +277,9 @@ func runBackupList(args []string, stdout, stderr io.Writer) int {
 // not open (a migration that failed, a database from a newer release, a
 // damaged file). Instead of a safety backup the database is kept as it
 // lies, copied as files or by pg_dump.
-func restoreAsIs(ctx context.Context, cfg *config.Config, file, pass, secret string, stdout, stderr io.Writer) int {
+func restoreAsIs(ctx context.Context, cfg *config.Config, file string, from backup.StageOptions, stdout, stderr io.Writer) int {
 	env := backup.Env{Config: cfg, Version: version()}
-	staged, err := backup.Stage(ctx, env, file, backup.StageOptions{Passphrase: pass, Secret: secret})
+	staged, err := backup.Stage(ctx, env, file, from)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", restoreHint(err))
 		return exitFailed
@@ -266,7 +320,19 @@ func runBackupChanges(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: neopbx-server "+subcommands["backup"].usage)
 		return exitUsage
 	}
-	m, err := backup.ReadManifest(args[0])
+	// As root for a file only root may read, else as the account
+	file, err := filepath.Abs(args[0])
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	m, err := backup.ReadManifest(file)
+	if !loadAsDataOwner(stderr) {
+		return exitFailed
+	}
+	if errors.Is(err, os.ErrPermission) {
+		m, err = backup.ReadManifest(file)
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
@@ -318,11 +384,27 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "neopbx-server: read the secret: %v\n", err)
 		return exitFailed
 	}
+	if file, err = filepath.Abs(file); err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	opened, err := openForOwner(file)
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	if opened != nil {
+		defer opened.Close()
+	}
+	if !repairForOwner(stdout, stderr) || !loadAsDataOwner(stderr) {
+		return exitFailed
+	}
 	cfg, err := config.Load(os.Getenv, nil)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
+	from := backup.StageOptions{Passphrase: pass, Secret: secret, File: opened}
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
 	defer cancel()
 	if err := backup.CheckRestoreTarget(ctx, backup.Env{Config: cfg}); err != nil {
@@ -350,7 +432,7 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "neopbx-server: --database-as-is replaces the database without opening it to count its accounts; add --yes to do it.")
 			return exitUsage
 		}
-		return restoreAsIs(ctx, cfg, file, pass, secret, stdout, stderr)
+		return restoreAsIs(ctx, cfg, file, from, stdout, stderr)
 	}
 
 	cfg, db, ok := backupStore(ctx, stderr)
@@ -358,7 +440,7 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	env := backup.Env{Config: cfg, Store: db, Version: version()}
-	staged, err := backup.Stage(ctx, env, file, backup.StageOptions{Passphrase: pass, Secret: secret})
+	staged, err := backup.Stage(ctx, env, file, from)
 	if err != nil {
 		db.Close()
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", restoreHint(err))
@@ -443,6 +525,37 @@ var attemptNext = map[string]string{
 	"restore_stopped":        "it could not be finished or rolled back. The plan and both sets of files are kept and the server does not start: the server's log says why; fix that and start the server again.",
 }
 
+// repairForOwner gives the server's account what an earlier restore by root
+// left to root.
+func repairForOwner(stdout, stderr io.Writer) bool {
+	cfg, err := config.Load(os.Getenv, nil)
+	if err != nil {
+		return true // said by the next look
+	}
+	owner, err := dataOwner(cfg)
+	if owner == nil || err != nil {
+		return true
+	}
+	if !mayTakeRights() {
+		err = owner.refused(cfg, os.ErrPermission)
+	} else {
+		var g given
+		if g, err = giveToOwner(cfg, owner); g.files > 0 {
+			fmt.Fprintf(stdout, "%d files and folders in %s belonged to root. They belong to the account %s now.\n", g.files, cfg.DataDir, owner.name)
+		}
+		if g.left > 0 {
+			fmt.Fprintf(stdout, "%d more belong to root and stay as they are: they are mounted there, or neither files nor folders.\n", g.left)
+		}
+		if g.unseen > 0 {
+			fmt.Fprintf(stdout, "%d folders in %s could not be looked into: files of root's in them stay as they are.\n", g.unseen, cfg.DataDir)
+		}
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+	}
+	return err == nil
+}
+
 // restoreStatus prints how the latest restore ended, from the data
 // folder alone, so it works while the server does not start.
 func restoreStatus(stdout, stderr io.Writer) int {
@@ -451,11 +564,19 @@ func restoreStatus(stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
-	if p, _ := backup.Pending(cfg.DataDir); p != nil && backup.LastAttempt(cfg.DataDir) == nil {
+	a, p, err := backup.Status(cfg.DataDir)
+	if errors.Is(err, os.ErrPermission) && loadToRead(stderr) {
+		// Root of a container may not look into the folder; the account may
+		a, p, err = backup.Status(cfg.DataDir)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: how the latest restore ended cannot be read: %v\n", err)
+		return exitFailed
+	}
+	if p != nil && a == nil {
 		fmt.Fprintf(stdout, "The backup %s is prepared and is swapped in at the server's next start.\n", p.Backup.ID)
 		return exitOK
 	}
-	a := backup.LastAttempt(cfg.DataDir)
 	if a == nil {
 		fmt.Fprintln(stdout, "No restore was tried on this server.")
 		return exitOK

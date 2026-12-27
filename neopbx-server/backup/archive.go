@@ -3,6 +3,7 @@ package backup
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -73,16 +74,26 @@ type payloadWriter struct {
 	now   time.Time
 }
 
-func newPayloadWriter(path, passphrase string, now time.Time) (*payloadWriter, error) {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return nil, err
+// untilDone writes to w until ctx ends.
+type untilDone struct {
+	ctx context.Context
+	w   io.Writer
+}
+
+func (u untilDone) Write(b []byte) (int, error) {
+	if err := u.ctx.Err(); err != nil {
+		return 0, err
 	}
+	return u.w.Write(b)
+}
+
+// newPayloadWriter writes into an open, empty file until ctx ends.
+func newPayloadWriter(ctx context.Context, f *os.File, passphrase string, now time.Time) (*payloadWriter, error) {
 	p := &payloadWriter{file: f, sum: sha256.New(), now: now}
-	var w io.Writer = io.MultiWriter(f, p.sum)
+	var w io.Writer = untilDone{ctx, io.MultiWriter(f, p.sum)}
 	if passphrase != "" {
+		var err error
 		if p.enc, err = Encrypt(w, passphrase); err != nil {
-			f.Close()
 			return nil, err
 		}
 		w = p.enc
@@ -209,6 +220,7 @@ func (p *payloadWriter) addTree(name, src string, settled time.Duration) error {
 // close writes files.json as the last entry and finishes the payload.
 // files.json comes last because only then are the checksums known; a
 // restore reads the whole payload anyway.
+// close ends the payload. The file stays open at its end.
 func (p *payloadWriter) close() (Blob, error) {
 	list, err := json.Marshal(p.files)
 	if err != nil {
@@ -239,54 +251,33 @@ func (p *payloadWriter) close() (Blob, error) {
 	if err := p.file.Sync(); err != nil {
 		return Blob{}, err
 	}
-	if err := p.file.Close(); err != nil {
-		return Blob{}, err
-	}
 	return Blob{SizeBytes: info.Size(), SHA256: hex.EncodeToString(p.sum.Sum(nil))}, nil
 }
 
-func (p *payloadWriter) abort() { _ = p.file.Close() }
-
-// writeArchive writes the archive file: the manifest, then the payload.
-func writeArchive(dst string, m *Manifest, payloadPath string) error {
+// writeArchive writes the archive into an open, empty file: the manifest,
+// then the payload.
+func writeArchive(f *os.File, m *Manifest, payload io.Reader) error {
 	raw, err := marshalManifest(m)
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
 	tw := tar.NewWriter(f)
-	fail := func(err error) error {
-		f.Close()
-		_ = os.Remove(dst)
-		return err
-	}
 	if err := tw.WriteHeader(&tar.Header{Name: manifestFile, Mode: 0o600, Size: int64(len(raw)), ModTime: m.CreatedAt, Typeflag: tar.TypeReg, Format: tar.FormatPAX}); err != nil {
-		return fail(err)
+		return err
 	}
 	if _, err := tw.Write(raw); err != nil {
-		return fail(err)
+		return err
 	}
-	payload, err := os.Open(payloadPath)
-	if err != nil {
-		return fail(err)
-	}
-	defer payload.Close()
 	if err := tw.WriteHeader(&tar.Header{Name: m.Payload.File, Mode: 0o600, Size: m.Payload.SizeBytes, ModTime: m.CreatedAt, Typeflag: tar.TypeReg, Format: tar.FormatPAX}); err != nil {
-		return fail(err)
+		return err
 	}
 	if _, err := io.Copy(tw, payload); err != nil {
-		return fail(err)
+		return err
 	}
 	if err := tw.Close(); err != nil {
-		return fail(err)
+		return err
 	}
-	if err := f.Sync(); err != nil {
-		return fail(err)
-	}
-	return f.Close()
+	return f.Sync()
 }
 
 // maxManifestBytes caps the manifest a reader takes.
@@ -300,7 +291,19 @@ func ReadManifest(path string) (*Manifest, error) {
 		return nil, err
 	}
 	defer f.Close()
-	m, _, err := readManifest(tar.NewReader(f))
+	return manifestOf(f)
+}
+
+// manifestOf is ReadManifest of an open file, read from its start.
+func manifestOf(f *os.File) (*Manifest, error) {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	return manifestFrom(f)
+}
+
+func manifestFrom(r io.Reader) (*Manifest, error) {
+	m, _, err := readManifest(tar.NewReader(r))
 	return m, err
 }
 
@@ -326,16 +329,14 @@ func readManifest(tr *tar.Reader) (*Manifest, []byte, error) {
 // maxPayloadFiles caps the entries a payload may have.
 const maxPayloadFiles = 1_000_000
 
-// extract checks a backup file and unpacks its payload into dir, which
+// extract checks an open backup file and unpacks its payload into dir, which
 // must be empty: the payload's checksum, the passphrase, every file's
 // checksum against files.json, and that nothing is outside dir or missing.
 // It returns the manifest and the payload's files.
-func extract(path, passphrase, dir string) (*Manifest, []FileEntry, error) {
-	f, err := os.Open(path)
-	if err != nil {
+func extract(f *os.File, passphrase, dir string) (*Manifest, []FileEntry, error) {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return nil, nil, err
 	}
-	defer f.Close()
 	outer := tar.NewReader(f)
 	m, _, err := readManifest(outer)
 	if err != nil {

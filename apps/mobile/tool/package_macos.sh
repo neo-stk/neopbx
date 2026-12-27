@@ -35,6 +35,15 @@ printf 'dmg\n' >"$work/image/NeoPBX.app/Contents/MacOS/package-kind"
 bash tool/fax_printer.sh "$work/image/NeoPBX.app/Contents/MacOS" macos
 codesign --force --deep --sign - "$work/image/NeoPBX.app"
 ln -s /Applications "$work/image/Applications"
-hdiutil create -quiet -volname NeoPBX -srcfolder "$work/image" -ov -format UDZO \
-  "$out/neopbx-desktop-$version-macos-universal.dmg"
+# hdiutil fails now and then while the system still looks at the files just signed
+for try in 1 2 3; do
+  if hdiutil create -volname NeoPBX -srcfolder "$work/image" -ov -format UDZO \
+    "$out/neopbx-desktop-$version-macos-universal.dmg" >"$work/hdiutil.out" 2>&1; then
+    break
+  fi
+  echo "package_macos.sh: hdiutil create failed (attempt $try of 3):" >&2
+  cat "$work/hdiutil.out" >&2
+  [ "$try" -lt 3 ] || exit 1
+  sleep 10
+done
 ls -l "$out"
