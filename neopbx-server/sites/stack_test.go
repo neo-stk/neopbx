@@ -210,6 +210,7 @@ type office struct {
 	foreign   int64
 	stop      context.CancelFunc
 	gatewayIP netip.Addr
+	forgets   time.Duration // ForgetAfter
 }
 
 var offices atomic.Int32
@@ -270,7 +271,7 @@ func (st *stack) office(t *testing.T) *office {
 func (o *office) restart(t *testing.T) {
 	t.Helper()
 	o.gw = &gateway.Gateway{Dir: o.dir, LAN: o.gatewayIP, Bind: o.gatewayIP, Version: "0.0.1", NoPnP: true,
-		QUICTimeout: time.Second, Backoff: 50 * time.Millisecond}
+		QUICTimeout: time.Second, Backoff: 50 * time.Millisecond, ForgetAfter: o.forgets}
 	gctx, gcancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	o.stop = func() { gcancel(); <-done }

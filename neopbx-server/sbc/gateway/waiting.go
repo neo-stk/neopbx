@@ -22,6 +22,10 @@ import (
 type waiting struct {
 	mu    sync.Mutex
 	calls map[string]*waitingCall
+	// other names the calls the site's own line may have by the phone's address
+	// without its port: a phone on TCP may send its INVITE again over a new
+	// connection.
+	other map[string]string
 	// ordinary and emergency are what the calls of each kind take, so other
 	// calls never take a place from an emergency call.
 	ordinary, emergency room
@@ -41,6 +45,7 @@ type waitingCall struct {
 	trying, tried bool
 	giveUp        func(server bool)
 	line          bool // the call is the line's
+	other         string
 }
 
 // newCall is a phone's INVITE of a new call.
@@ -89,6 +94,24 @@ func callKey(flow string, m *sbc.Message) string {
 	return flow + "|" + m.CallID() + "|" + seq
 }
 
+// otherKey is callKey for a phone whose port may have changed.
+func otherKey(flow string, m *sbc.Message) string {
+	at, _, _ := sbc.ParseFlow(flow)
+	return callKey(at.Addr().String(), m)
+}
+
+// find is the call a message belongs to. w.mu is held.
+func (w *waiting) find(flow string, m *sbc.Message) (string, *waitingCall) {
+	key := callKey(flow, m)
+	if c := w.calls[key]; c != nil || len(w.other) == 0 {
+		return key, c
+	}
+	if k, ok := w.other[otherKey(flow, m)]; ok {
+		return k, w.calls[k]
+	}
+	return key, nil
+}
+
 func (w *waiting) room(c *waitingCall) *room {
 	if c.emergency {
 		return &w.emergency
@@ -103,19 +126,22 @@ func (w *waiting) drop(key string) {
 	r.calls--
 	r.bytes -= c.size()
 	delete(w.calls, key)
+	if c.other != "" && w.other[c.other] == key {
+		delete(w.other, c.other)
+	}
 }
 
 // note keeps the INVITE of a new call, or the same one sent again, for the
 // server. It returns false when there is no room.
 func (w *waiting) note(m *sbc.Message, n newCall) bool {
-	key := callKey(n.flow, m)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if c := w.calls[key]; c != nil {
-		c.due = true
+	key, c := w.find(n.flow, m)
+	if c != nil {
+		c.due, c.answer = true, n.answer
 		return true
 	}
-	c := &waitingCall{newCall: n, at: time.Now(), due: true}
+	c = &waitingCall{newCall: n, at: time.Now(), due: true}
 	r := w.room(c)
 	if r.calls >= maxWaiting || r.bytes+c.size() > maxWaitingBytes {
 		return false
@@ -124,6 +150,13 @@ func (w *waiting) note(m *sbc.Message, n newCall) bool {
 		w.calls = map[string]*waitingCall{}
 	}
 	w.calls[key] = c
+	if n.number != "" {
+		if w.other == nil {
+			w.other = map[string]string{}
+		}
+		c.other = otherKey(n.flow, m)
+		w.other[c.other] = key
+	}
 	r.calls++
 	r.bytes += c.size()
 	return true
@@ -133,7 +166,7 @@ func (w *waiting) note(m *sbc.Message, n newCall) bool {
 func (w *waiting) has(flow string, m *sbc.Message) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	c := w.calls[callKey(flow, m)]
+	_, c := w.find(flow, m)
 	return c != nil && c.refusal == nil
 }
 
@@ -144,10 +177,9 @@ func (w *waiting) answered(flow string, m *sbc.Message) (late bool) {
 	if m.Request || method != "INVITE" && method != "CANCEL" {
 		return false
 	}
-	key := callKey(flow, m)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	c := w.calls[key]
+	key, c := w.find(flow, m)
 	if c == nil {
 		return false
 	}
@@ -177,7 +209,7 @@ func (w *waiting) repeated(flow string, m *sbc.Message, answer func([]byte)) boo
 		return false
 	}
 	w.mu.Lock()
-	c := w.calls[callKey(flow, m)]
+	_, c := w.find(flow, m)
 	var refusal []byte
 	if c != nil {
 		refusal = c.refusal
@@ -202,7 +234,7 @@ func (w *waiting) cancelled(flow string, m *sbc.Message, answer func([]byte)) bo
 		return false
 	}
 	w.mu.Lock()
-	c := w.calls[callKey(flow, m)]
+	_, c := w.find(flow, m)
 	if c == nil || c.refusal != nil {
 		w.mu.Unlock()
 		return false
@@ -227,7 +259,7 @@ func (c *waitingCall) close(refusal []byte) {
 func (w *waiting) ofLine(flow string, m *sbc.Message) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	c := w.calls[callKey(flow, m)]
+	_, c := w.find(flow, m)
 	return c != nil && c.line
 }
 

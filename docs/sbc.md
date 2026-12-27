@@ -261,10 +261,13 @@ nobody speaks on; the gateway cancels it as soon as it reaches the server.
   seconds are over and there is no server, the phone hears `503`.
 - **A call stays where it is.** Once it rings on the line it stays there when the server is back, and
   one that was answered ends only when one of the two hangs up. If the phone's confirmation of the
-  answer never comes, the call goes on as long as the phone sends sound.
+  answer never comes, the call goes on as long as the phone sends or answers anything.
 - **A phone that is gone**, with an empty battery for example, must not keep the line. Once nothing at
-  all came from the phone for 10 seconds, no sound, no RTCP and no message, a new emergency call takes
-  the line from its call. Without a new one the call ends after 10 minutes.
+  all came from the phone of an answered call for 10 seconds, no sound, no RTCP and no message, a new
+  emergency call may take the line from it. The gateway asks that phone first, with `OPTIONS` inside the
+  call, because one on hold or one that leaves out silence sends nothing either. Any answer within 2
+  seconds keeps the call, and the new one is refused as on a line that is in use. Without a new call the
+  gateway asks after 10 minutes of silence, and the call ends when the phone does not answer.
 - **Who may use it:** any phone with an address in one of the gateway's own private networks. The
   gateway can't check a phone's password without the server. It has no list of who may call, because a
   call to the emergency services must not fail for that.
@@ -299,9 +302,11 @@ the device. The people at the site should know that only emergency numbers work 
 away. A call back over the line does not reach NeoPBX (#3244), so keep a phone connected to it.
 
 When the site is deleted or its gateway forgotten, a connected gateway drops the line and its password
-before the tunnel ends, and one that is away as soon as it reaches the server, which does not know it any
-more (`site_auth_failed`). When the server can't read the line's settings for a moment, it tells the
-gateway to keep what it has.
+before the tunnel ends. One that is away hears from the server that it does not know it any more
+(`site_auth_failed`), and drops the line once that was so for 10 minutes without a welcome in between. A
+server that was restored from an older backup, or a standby that is behind, may only not know it for a
+while, and until then the line stays usable. When the server can't read the line's settings for a
+moment, it tells the gateway to keep what it has.
 
 The gateway may start before its network or a name server is there. For a call over the line it names its
 own address on the way to that phone, and it opens the way to the device again every 5 seconds and at each

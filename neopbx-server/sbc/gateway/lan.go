@@ -406,8 +406,8 @@ func (s *lanSide) divert() {
 			}
 			s.g.deliver() // the CANCEL, if the server may have the call
 			return true
-		}, func() {
-			s.waiting.untried(key, false)
+		}, func(busy bool) {
+			s.waiting.untried(key, busy)
 			s.g.deliver()
 			if !s.g.takes(true) {
 				s.unanswered(true)

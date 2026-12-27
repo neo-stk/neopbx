@@ -41,6 +41,9 @@ type Gateway struct {
 	// Backoff is the time between two tries, and the first pause once they
 	// come in rounds; 0 is a second.
 	Backoff time.Duration
+	// ForgetAfter is how long the server must have said that it does not know the
+	// gateway until that forgets the site's emergency line; 0 is 10 minutes.
+	ForgetAfter time.Duration
 	// NoPnP keeps SIP plug and play off whatever the settings say
 	// (tests, which cannot join a multicast group).
 	NoPnP bool
@@ -50,11 +53,13 @@ type Gateway struct {
 	// sure is a LAN that was given, or found on the way to the server; any
 	// other is looked for again (findLAN).
 	sure bool
-	link sbc.Link
-	out  *outbox // writes into link
-	gone bool    // nothing came over link for goneAfter
-	away bool    // nothing came over link for ownAfter
-	byWS bool    // the last tunnel was a WebSocket
+	// unknown is since when the server says that it does not know the gateway
+	unknown time.Time
+	link    sbc.Link
+	out     *outbox // writes into link
+	gone    bool    // nothing came over link for goneAfter
+	away    bool    // nothing came over link for ownAfter
+	byWS    bool    // the last tunnel was a WebSocket
 	// holdUntil is how long after its end calls wait for the next tunnel;
 	// goodbye is whether the server said that it stops
 	holdUntil time.Time
@@ -150,10 +155,14 @@ func (g *Gateway) Run(ctx context.Context) error {
 	g.mu.Lock()
 	settings := g.state.Settings.WithDefaults()
 	g.mu.Unlock()
+	g.mu.Lock()
 	g.sure = g.LAN.IsValid()
+	g.mu.Unlock()
 	g.findLAN(ctx)
 	g.log().SetLevel(settings.LogLevel)
+	g.mu.Lock()
 	g.lan = newLANSide(g)
+	g.mu.Unlock()
 	if err := g.lan.apply(ctx, settings); err != nil {
 		return err
 	}
@@ -235,10 +244,26 @@ func (g *Gateway) welcome(ctx context.Context, body []byte) error {
 	return nil
 }
 
-// forgetLine drops the site's own line with its password: the server does not know
-// this gateway any more.
-func (g *Gateway) forgetLine(ctx context.Context) {
+// forgetAfter is ForgetAfter unless it is set. A server that was restored from an
+// older backup, or a standby that is behind, does not know the gateway either, for a
+// while, and the site may need its line just then.
+const forgetAfter = 10 * time.Minute
+
+// notKnown drops the site's own line with its password once the server has said for
+// long enough that it does not know this gateway, without a welcome in between.
+func (g *Gateway) notKnown(ctx context.Context) {
+	after := g.ForgetAfter
+	if after == 0 {
+		after = forgetAfter
+	}
 	g.mu.Lock()
+	if g.unknown.IsZero() {
+		g.unknown = time.Now()
+	}
+	if time.Since(g.unknown) < after {
+		g.mu.Unlock()
+		return
+	}
 	had := g.state.Line != nil
 	g.state.Line = nil
 	s := g.state
@@ -266,9 +291,12 @@ func (g *Gateway) mediaLoop(ctx context.Context, l sbc.Link) {
 // Stats are the gateway's counters.
 func (g *Gateway) Stats() sbc.Stats {
 	st := sbc.Stats{RTTMs: g.rtt.Load()}
-	if g.lan != nil {
-		st.Phones = g.lan.phones()
-		m := g.lan.mediaNow()
+	g.mu.Lock()
+	lan := g.lan // nil while the gateway starts
+	g.mu.Unlock()
+	if lan != nil {
+		st.Phones = lan.phones()
+		m := lan.mediaNow()
 		if m != nil {
 			st.MediaSessions = m.Sessions()
 			st.PacketsIn, st.PacketsOut = m.PacketsIn.Load(), m.PacketsOut.Load()
@@ -368,15 +396,16 @@ const nameLimit = 2 * time.Second
 // lanAddressToward is the address this machine uses toward the server, which is its
 // LAN address in an office whose router does NAT. While the server's name does not
 // resolve it is the one toward the internet, and sure is false.
-func lanAddressToward(ctx context.Context, u *url.URL) (a netip.Addr, sure bool) {
-	ctx, cancel := context.WithTimeout(ctx, nameLimit)
-	defer cancel()
+func lanAddressToward(ctx context.Context, u *url.URL, route func(context.Context, string) (netip.Addr, error)) (a netip.Addr, sure bool) {
 	if u != nil && u.Hostname() != "" {
-		if a, err := routeTo(ctx, net.JoinHostPort(u.Hostname(), "443")); err == nil {
+		// A time of its own: a name server that answers nothing uses it up
+		named, cancel := context.WithTimeout(ctx, nameLimit)
+		defer cancel()
+		if a, err := route(named, net.JoinHostPort(u.Hostname(), "443")); err == nil {
 			return a, true
 		}
 	}
-	if a, err := routeTo(ctx, "192.0.2.1:443"); err == nil {
+	if a, err := route(ctx, "192.0.2.1:443"); err == nil {
 		return a, false
 	}
 	return netip.IPv4Unspecified(), false
@@ -408,7 +437,7 @@ func (g *Gateway) findLAN(ctx context.Context) {
 	if sure {
 		return
 	}
-	a, sure := lanAddressToward(ctx, g.server())
+	a, sure := lanAddressToward(ctx, g.server(), routeTo)
 	if a.IsUnspecified() && old.IsValid() {
 		return
 	}

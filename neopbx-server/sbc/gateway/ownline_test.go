@@ -1,9 +1,11 @@
 package gateway
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"net/netip"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +21,8 @@ type lineDevice struct {
 	mu   sync.Mutex
 	got  []string
 	busy bool
+	mute bool          // it answers nothing
+	wait time.Duration // from 100 Trying to the answer
 }
 
 func newLineDevice(t *testing.T) *lineDevice {
@@ -42,6 +46,7 @@ func newLineDevice(t *testing.T) *lineDevice {
 			}
 			status, sdp := 200, []byte(nil)
 			d.mu.Lock()
+			mute, wait := d.mute, d.wait
 			switch m.Method {
 			case "INVITE":
 				if status, sdp = 486, nil; !d.busy {
@@ -53,11 +58,24 @@ func newLineDevice(t *testing.T) *lineDevice {
 				time.AfterFunc(200*time.Millisecond, func() { d.mu.Lock(); d.busy = false; d.mu.Unlock() })
 			}
 			d.mu.Unlock()
-			conn.WriteToUDPAddrPort(sbc.ResponseWith(m, status, "Answer", []string{fmt.Sprintf("Contact: <sip:l@%s>", conn.LocalAddr())}, sdp), from)
+			if mute {
+				continue
+			}
+			say := func() {
+				conn.WriteToUDPAddrPort(sbc.ResponseWith(m, status, "Answer", []string{fmt.Sprintf("Contact: <sip:l@%s>", conn.LocalAddr())}, sdp), from)
+			}
+			if m.Method == "INVITE" && wait > 0 {
+				conn.WriteToUDPAddrPort(sbc.Response(m, 100, "Trying"), from)
+				time.AfterFunc(wait, say)
+				continue
+			}
+			say()
 		}
 	}()
 	return d
 }
+
+func (d *lineDevice) set(f func()) { d.mu.Lock(); defer d.mu.Unlock(); f() }
 
 func (d *lineDevice) heard() string {
 	d.mu.Lock()
@@ -105,7 +123,7 @@ func TestAnEmergencyCallEndsATestCall(t *testing.T) {
 	eventually(t, "no test call", func() bool { return d.heard() == "030555 200" })
 	c := o.calls112(t, 9)
 	took := make(chan struct{})
-	go c.run(func() bool { close(took); return true }, func() { t.Error("the line did not take the call") })
+	go c.run(func() bool { close(took); return true }, func(bool) { t.Error("the line did not take the call") })
 	select {
 	case <-took:
 	case <-time.After(6 * time.Second):
@@ -133,7 +151,7 @@ func TestAnAnsweredCallWithoutAnACKLastsWhileThePhoneTalks(t *testing.T) {
 			defer rtp.Close()
 			c := o.calls112(t, rtp.LocalAddr().(*net.UDPAddr).Port)
 			over := make(chan struct{})
-			go func() { c.run(func() bool { return true }, func() {}); close(over) }()
+			go func() { c.run(func() bool { return true }, func(bool) {}); close(over) }()
 			if talks {
 				go func() {
 					for {
@@ -196,7 +214,7 @@ func TestACallWhosePhoneIsGoneGivesTheLineUp(t *testing.T) {
 	run := func(c *ownCall) (over chan struct{}) {
 		over = make(chan struct{})
 		go func() {
-			c.run(func() bool { c.own(); return true }, func() { t.Error("the line did not take a call") })
+			c.run(func() bool { c.own(); return true }, func(bool) { t.Error("the line did not take a call") })
 			close(over)
 		}()
 		eventually(t, "the call is not answered", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.up })
@@ -222,7 +240,7 @@ func TestACallWhosePhoneIsGoneGivesTheLineUp(t *testing.T) {
 	began := time.Now()
 	select {
 	case <-over:
-	case <-time.After(15 * time.Second):
+	case <-time.After(25 * time.Second):
 		t.Fatal("a call without a phone keeps the line for good")
 	}
 	if took := time.Since(began); took < 2*time.Second {
@@ -251,7 +269,7 @@ func TestAMessageGoesToWhoeverHasTheCall(t *testing.T) {
 				c.giveUp(true)
 			}
 			return !serverFirst
-		}, func() {})
+		}, func(bool) {})
 		<-asked
 		if before || after == serverFirst {
 			t.Errorf("the server first: %v: the line takes the ACK before %v, after %v", serverFirst, before, after)
@@ -286,12 +304,12 @@ func TestTwoCallsWithOneCallID(t *testing.T) {
 		t.Error("a message goes to the wrong call")
 	}
 	first.giveUp(false)
-	first.run(func() bool { return false }, func() {})
+	first.run(func() bool { return false }, func(bool) {})
 	if find("CANCEL", 2, "") != second || find("BYE", 3, ";tag=x") != second {
 		t.Error("the second call is lost")
 	}
 	second.giveUp(false)
-	second.run(func() bool { return false }, func() {})
+	second.run(func() bool { return false }, func(bool) {})
 }
 
 // The socket toward the device cannot be opened as the gateway starts, such as before
@@ -318,7 +336,7 @@ func TestTheWayToTheDeviceIsTriedAgain(t *testing.T) {
 			if how == "at a call" {
 				c := o.calls112(t, 9)
 				c.giveUp(false)
-				c.run(func() bool { return false }, func() {})
+				c.run(func() bool { return false }, func(bool) {})
 				return
 			}
 			time.Sleep(openAgain)
@@ -340,7 +358,7 @@ func TestASilentCheckKeepsNoCallBack(t *testing.T) {
 	})
 	c := o.calls112(t, 9)
 	took := make(chan struct{})
-	go c.run(func() bool { c.own(); close(took); return true }, func() { t.Error("the line did not take the call") })
+	go c.run(func() bool { c.own(); close(took); return true }, func(bool) { t.Error("the line did not take the call") })
 	select {
 	case <-took:
 	case <-time.After(3 * time.Second):
@@ -394,5 +412,236 @@ func TestACallsTimesFollowTheClock(t *testing.T) {
 	// Read back from the file only the clock of the day is left
 	if c := (toldCall{LineCall: sbc.LineCall{At: 5, EndedAt: 9}}).now(); c.At != 5 || c.EndedAt != 9 || c.Now == 0 {
 		t.Errorf("a call of an earlier run is told as %+v", c)
+	}
+}
+
+// opens opens the gateway's LAN side at a free port, so phones reach it as they do.
+func (o *ownLine) opens(t *testing.T) netip.AddrPort {
+	t.Helper()
+	port := 0
+	for port == 0 { // free for UDP and TCP
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := ln.Addr().(*net.TCPAddr)
+		if c, err := net.ListenUDP("udp", &net.UDPAddr{IP: at.IP, Port: at.Port}); err == nil {
+			port = at.Port
+			c.Close()
+		}
+		ln.Close()
+	}
+	o.g.NoPnP = true
+	if err := o.s.apply(t.Context(), sbc.Settings{SIPPort: port, MediaPorts: "45000-45999"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(o.s.close)
+	return netip.AddrPortFrom(o.g.LAN, uint16(port))
+}
+
+// aPhone is a phone on UDP that sends no sound. It confirms answers, and says what it
+// heard to its calls.
+type aPhone struct {
+	conn  *net.UDPConn
+	mu    sync.Mutex
+	heard map[string][]string
+	there bool // it answers requests
+}
+
+func newAPhone(t *testing.T, at netip.AddrPort) *aPhone {
+	t.Helper()
+	conn, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(at))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	p := &aPhone{conn: conn, heard: map[string][]string{}, there: true}
+	go func() {
+		buf := make([]byte, 65536)
+		for {
+			n, err := conn.Read(buf)
+			if err != nil {
+				return
+			}
+			m, err := sbc.ParseMessage(buf[:n])
+			if err != nil {
+				continue
+			}
+			p.mu.Lock()
+			what := fmt.Sprint(m.Status)
+			if m.Request {
+				what = m.Method
+			}
+			if list := p.heard[m.CallID()]; len(list) == 0 || list[len(list)-1] != what {
+				p.heard[m.CallID()] = append(list, what)
+			}
+			there := p.there
+			p.mu.Unlock()
+			switch {
+			case m.Request && there:
+				conn.Write(sbc.Response(m, 501, "Not Implemented"))
+			case m.Status == 200 && m.CSeqMethod() == "INVITE":
+				p.sends("ACK", m.CallID(), 1, m.Header("To"))
+			}
+		}
+	}()
+	return p
+}
+
+func (p *aPhone) sends(method, callID string, seq int, to string) {
+	body := ""
+	if method == "INVITE" {
+		body = "v=0\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 9 RTP/AVP 8\r\n"
+	}
+	fmt.Fprintf(p.conn, "%[1]s sip:112@%[2]s SIP/2.0\r\nVia: SIP/2.0/UDP %[3]s;branch=z9hG4bK%[4]s%[5]d\r\nFrom: <sip:dev-1@h>;tag=a\r\nTo: %[6]s\r\nCall-ID: %[4]s\r\nCSeq: %[5]d %[1]s\r\nContact: <sip:dev-1@%[3]s>\r\nContent-Type: application/sdp\r\nContent-Length: %[7]d\r\n\r\n%[8]s",
+		method, p.conn.RemoteAddr(), p.conn.LocalAddr(), callID, seq, to, len(body), body)
+}
+
+func (p *aPhone) said(callID string) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return strings.Join(p.heard[callID], " ")
+}
+
+const to112 = "<sip:112@h>"
+
+// A phone on hold sends nothing at all, as one does that leaves out silence. It is
+// asked before its call gives the line up, and any answer keeps the call, for a new
+// one as for the end after long silence. Only a phone that does not answer is gone.
+func TestAPhoneThatAnswersKeepsItsCall(t *testing.T) {
+	t.Parallel()
+	d := newLineDevice(t)
+	o := d.line(t)
+	o.gone, o.lost = 200*time.Millisecond, 1500*time.Millisecond
+	at := o.opens(t)
+	held, second := newAPhone(t, at), newAPhone(t, at)
+	held.sends("INVITE", "held", 1, to112)
+	eventually(t, "the call is not answered", func() bool { return held.said("held") == "100 200" })
+	time.Sleep(3 * time.Second) // longer than the end after silence
+	second.sends("INVITE", "second", 1, to112)
+	eventually(t, "the second call hears nothing", func() bool { return second.said("second") == "100 503" })
+	if got := d.heard(); got != "112 200" || held.said("held") != "100 200 OPTIONS" {
+		t.Fatalf("a call on hold: the device got %s, its phone %s", got, held.said("held"))
+	}
+	held.mu.Lock()
+	held.there = false // the battery is empty
+	held.mu.Unlock()
+	time.Sleep(300 * time.Millisecond)
+	second.sends("INVITE", "third", 1, to112)
+	eventually(t, "a phone that is gone keeps the line", func() bool { return second.said("third") == "100 200" })
+}
+
+// Once somebody hung up the line is free, although its device has not confirmed that:
+// whoever dials again at once is not told that the line is in use.
+func TestTheLineIsFreeAfterAHangUp(t *testing.T) {
+	for _, how := range []string{"BYE", "CANCEL"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			d := newLineDevice(t)
+			if how == "CANCEL" {
+				d.set(func() { d.wait = time.Hour })
+			}
+			o := d.line(t)
+			p := newAPhone(t, o.opens(t))
+			p.sends("INVITE", "first", 1, to112)
+			want, seq, to := "100 200", 2, to112+";tag=x"
+			if how == "CANCEL" {
+				want, seq, to = "100", 1, to112
+			}
+			eventually(t, "the first call", func() bool { return p.said("first") == want && strings.HasPrefix(d.heard(), "112") })
+			d.set(func() { d.mute = true })
+			p.sends(how, "first", seq, to)
+			time.Sleep(200 * time.Millisecond)
+			p.sends("INVITE", "again", 1, to112)
+			time.Sleep(time.Second)
+			if got := p.said("again"); got != "100" {
+				t.Errorf("the next call hears %s", got)
+			}
+			if got := d.heard(); strings.Count(got, "112") < 2 {
+				t.Errorf("the device got %s", got)
+			}
+		})
+	}
+}
+
+// A phone on TCP loses its connection while the line tries, and sends the same INVITE
+// over a new one: it is one call, and the phone hears the rest there.
+func TestAPhoneOnTCPConnectsAgainWhileTheLineTries(t *testing.T) {
+	t.Parallel()
+	d := newLineDevice(t)
+	d.set(func() { d.wait = time.Second })
+	o := d.line(t)
+	at := o.opens(t)
+	body := "v=0\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 9 RTP/AVP 8\r\n"
+	dial := func() net.Conn {
+		c, err := net.Dial("tcp", at.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.Close() })
+		fmt.Fprintf(c, "INVITE sip:112@h SIP/2.0\r\nVia: SIP/2.0/TCP 127.0.0.1:9;branch=z9hG4bK1\r\nFrom: <sip:dev-1@h>;tag=a\r\nTo: <sip:112@h>\r\nCall-ID: t\r\nCSeq: 1 INVITE\r\nContact: <sip:dev-1@127.0.0.1:9;transport=tcp>\r\nContent-Type: application/sdp\r\nContent-Length: %d\r\n\r\n%s", len(body), body)
+		return c
+	}
+	first := dial()
+	eventually(t, "the line does not try", func() bool { return d.heard() == "112 200" })
+	second := dial() // the first is not closed yet, as after a change of the network
+	second.SetReadDeadline(time.Now().Add(4 * time.Second))
+	buf, got := make([]byte, 65536), ""
+	for !strings.Contains(got, "SIP/2.0 200") {
+		n, err := second.Read(buf)
+		if err != nil {
+			t.Fatalf("over the new connection the phone hears %q, %v", got, err)
+		}
+		got += string(buf[:n])
+	}
+	if strings.Contains(got, "SIP/2.0 503") || d.heard() != "112 200" {
+		t.Errorf("the phone hears %q, the device got %s", got, d.heard())
+	}
+	first.Close()
+}
+
+// A name server that answers nothing uses up the time for the server's name. The
+// gateway then has the address on the way to the internet all the same.
+func TestTheLANAddressWithoutANameServer(t *testing.T) {
+	t.Parallel()
+	want := netip.MustParseAddr("192.168.1.7")
+	u, _ := url.Parse("https://pbx.example.com")
+	got, sure := lanAddressToward(t.Context(), u, func(ctx context.Context, addr string) (netip.Addr, error) {
+		if strings.HasPrefix(addr, "pbx.") {
+			<-ctx.Done()
+		}
+		return want, ctx.Err()
+	})
+	if got != want || sure {
+		t.Errorf("the gateway takes %s, sure %v", got, sure)
+	}
+}
+
+// The line is forgotten once the server has not known the gateway for long enough,
+// and a welcome in between starts the time anew.
+func TestTheLineIsNotForgottenAtOnce(t *testing.T) {
+	d := newLineDevice(t)
+	o := d.line(t)
+	g := o.g
+	g.state.Line, g.ForgetAfter = o.line, 300*time.Millisecond
+	has := func() bool { g.mu.Lock(); defer g.mu.Unlock(); return g.state.Line != nil }
+	g.notKnown(t.Context())
+	time.Sleep(200 * time.Millisecond)
+	g.notKnown(t.Context())
+	if !has() || o.reads("112") == "" {
+		t.Fatal("the line is gone at the server's first word")
+	}
+	g.mu.Lock()
+	g.unknown = time.Time{} // a welcome (take)
+	g.mu.Unlock()
+	time.Sleep(200 * time.Millisecond)
+	g.notKnown(t.Context())
+	if !has() {
+		t.Fatal("a welcome in between does not count")
+	}
+	time.Sleep(400 * time.Millisecond)
+	g.notKnown(t.Context())
+	if has() || o.reads("112") != "" {
+		t.Error("the line stays for good")
 	}
 }

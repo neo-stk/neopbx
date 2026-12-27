@@ -544,12 +544,13 @@ func (o *office) password(t *testing.T) bool {
 }
 
 // A site whose gateway is forgotten or that is deleted leaves no password there: a
-// connected gateway drops the line before its tunnel ends, and one that was away as
-// soon as the server says that it does not know it. It answers and calls nothing any
-// more then. A server that cannot say, since somebody tried secrets from the same
-// address or its database fails, changes nothing.
+// connected gateway drops the line before its tunnel ends, and one that was away once
+// the server has said for a while that it does not know it. Until then the line works,
+// and after that the gateway answers and calls nothing any more. A server that cannot
+// say, since somebody tried secrets from the same address or its database fails,
+// changes nothing.
 func TestAForgottenGatewayKeepsNoPassword(t *testing.T) {
-	for _, how := range []string{"over QUIC", "over the WebSocket", "away", "too many failures"} {
+	for _, how := range []string{"over QUIC", "over the WebSocket", "away", "too many failures", "the database fails"} {
 		t.Run(how, func(t *testing.T) {
 			t.Parallel()
 			a := newAdapter(t)
@@ -573,9 +574,17 @@ func TestAForgottenGatewayKeepsNoPassword(t *testing.T) {
 				o.stop()
 				unpair()
 				st.svc.Forget(site)
+				o.forgets = 3 * time.Second
 				o.restart(t)
-				waitFor(t, "the gateway drops the line", func() bool { return !o.password(t) })
+				waitFor(t, "the gateway is refused", func() bool { return strings.Contains(o.gw.Status().LastError, sbc.ReasonUnknownGateway) })
 				ph := newPhone(t, o, o.mine)
+				ph.dial("first")
+				if m := ph.hears("first"); m.Status != 180 {
+					t.Fatalf("the phone hears %d while the server may only be behind", m.Status)
+				}
+				waitFor(t, "the gateway drops the line", func() bool { return !o.password(t) })
+				a.got("before that", "INVITE 112", "ACK")
+				ph = newPhone(t, o, o.mine)
 				ph.dial("sos")
 				ph.refused("sos", atOnce)
 				ph.send(ph.register("reg"))
@@ -589,6 +598,23 @@ func TestAForgottenGatewayKeepsNoPassword(t *testing.T) {
 				}
 				st.svc.Drop(site.ID)
 				waitFor(t, "the gateway is refused", func() bool { return strings.Contains(o.gw.Status().LastError, "too_many_failures") })
+				if !o.password(t) {
+					t.Error("the gateway dropped the line of a site that has it")
+				}
+			case "the database fails":
+				rename := func(from, to string) {
+					if err := st.tx(func(tx *store.Tx) error {
+						_, err := tx.Exec(st.ctx, "ALTER TABLE "+from+" RENAME TO "+to)
+						return err
+					}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				rename("sites", "sites_away")
+				st.svc.Drop(site.ID)
+				waitFor(t, "the gateway is refused", func() bool { return strings.Contains(o.gw.Status().LastError, "server_error") })
+				rename("sites_away", "sites")
+				st.back(t, o, 15*time.Second)
 				if !o.password(t) {
 					t.Error("the gateway dropped the line of a site that has it")
 				}

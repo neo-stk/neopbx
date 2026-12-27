@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
@@ -68,6 +69,10 @@ const (
 	phoneGone = 10 * time.Second
 	// phoneLost is when such a call ends by itself.
 	phoneLost = 10 * time.Minute
+	// phoneAnswers is how long a phone that sent nothing has to answer when it is
+	// asked whether it is there, which it is before its call ends for that: one on
+	// hold, or one that leaves out silence, sends nothing either.
+	phoneAnswers = 2 * time.Second
 )
 
 // apply takes the line from the state or the server; nil takes it away. Calls
@@ -272,6 +277,11 @@ type ownCall struct {
 	once    sync.Once
 	yield   chan struct{} // closed when a new call takes the line
 	freed   bool          // it takes no place on the line any more; o.mu guards it
+	asked   bool          // its phone is being asked for a new call; o.mu guards it
+	// from is the call this one takes the line from, once its phone does not answer.
+	from *ownCall
+	dial func() *deviceCall
+	seq  atomic.Uint32 // of the gateway's requests to the phone
 
 	mu    sync.Mutex
 	flow  string
@@ -298,29 +308,66 @@ func (c *ownCall) quiet() time.Duration {
 	return time.Since(last)
 }
 
-// place makes room for one more call: free, or taken from the call whose phone has
-// been gone longest. gave says that a call had to go. o.mu is held.
-func (o *ownLine) place() (ok, gave bool) {
-	used, old, longest := 0, (*ownCall)(nil), cmp.Or(o.gone, phoneGone)
+// answers asks the phone of an answered call inside the call whether it is there.
+// Whatever comes from it meanwhile is an answer.
+func (c *ownCall) answers() bool {
+	began := time.Now()
+	for pause := sipT1; time.Since(began) < phoneAnswers; pause *= 2 {
+		c.toPhone(c.request("OPTIONS"))
+		for until := time.Now().Add(pause); time.Now().Before(until); time.Sleep(20 * time.Millisecond) {
+			if c.quiet() < time.Since(began) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// place looks for room for one more call. from is the call whose phone sent nothing
+// for longest, which has to be asked first, when the line is full without it; late
+// says that the device may still be busy with a call that just ended. o.mu is held.
+func (o *ownLine) place() (from *ownCall, late, ok bool) {
+	used, longest := 0, cmp.Or(o.gone, phoneGone)
 	for _, c := range o.calls {
 		if c.freed {
+			late = true
 			continue
 		}
 		used++
-		if q := c.quiet(); q >= longest {
-			old, longest = c, q
+		if q := c.quiet(); q >= longest && !c.asked {
+			from, longest = c, q
 		}
 	}
 	if used < o.line.Calls {
-		return true, false
+		return nil, late, true
 	}
-	if old == nil {
-		return false, false
+	if from != nil {
+		from.asked = true
 	}
-	o.g.log().Errorf("nothing came from the phone of an emergency call for %s; a new one takes the line", longest.Round(time.Second))
-	old.freed = true
-	close(old.yield)
-	return true, true
+	return from, late, from != nil
+}
+
+// replace takes the line from the call before, unless its phone answers.
+func (c *ownCall) replace() bool {
+	old, o := c.from, c.o
+	there := old.answers()
+	select {
+	case <-c.stop:
+		there = true // nobody needs the line any more
+	default:
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	old.asked = false
+	if there {
+		return false
+	}
+	if !old.freed {
+		o.g.log().Errorf("the phone of an emergency call sends nothing and does not answer; a new call takes the line")
+		old.freed = true
+		close(old.yield)
+	}
+	return true
 }
 
 // begin tries a call that waits at the line. invite is the phone's, as it came.
@@ -347,8 +394,8 @@ func (o *ownLine) begin(flow string, invite *sbc.Message, number string) (*ownCa
 		b.close()
 		return nil, errors.New("the phone offers no audio")
 	}
-	free, gave := o.place()
-	if !free {
+	from, late, ok := o.place()
+	if !ok {
 		b.close()
 		return nil, errLineBusy
 	}
@@ -361,17 +408,19 @@ func (o *ownLine) begin(flow string, invite *sbc.Message, number string) (*ownCa
 		c.contact = strings.Replace(c.contact, ">", ";transport=tcp>", 1)
 	}
 	dev := o.dev
-	dial := func() *deviceCall {
+	c.from, c.dial = from, func() *deviceCall {
 		return dev.dial(number, offer, func(again []byte) []byte { return b.agreed(again, offer, &b.device) })
 	}
 	if o.test != nil {
 		o.test.hangUp()
-		gave = true
+		late = true
 	}
-	if gave {
-		c.again = dial
+	if late || from != nil {
+		c.again = c.dial
 	}
-	c.dev = dial()
+	if from == nil {
+		c.dev = c.dial()
+	}
 	o.calls = append(o.calls, c)
 	o.g.log().Errorf("the server is away: an emergency call from %s goes out over the site's own line", flow)
 	return c, nil
@@ -429,7 +478,11 @@ func (o *ownLine) takes(flow string, msg *sbc.Message) bool {
 	c.mu.Lock()
 	was, _, _ := sbc.ParseFlow(c.flow)
 	now, _, _ := sbc.ParseFlow(flow)
-	ours := c.mine && was.Addr() == now.Addr()
+	same := was.Addr() == now.Addr()
+	if same && !c.mine && begins(msg) {
+		c.flow = flow // it connected again while the line tries: it hears the rest there
+	}
+	ours := c.mine && same
 	if ours {
 		c.flow, c.heard = flow, time.Now()
 	}
@@ -444,10 +497,20 @@ func (o *ownLine) takes(flow string, msg *sbc.Message) bool {
 }
 
 func (c *ownCall) toPhone(raw []byte) {
+	if raw == nil {
+		return
+	}
 	c.mu.Lock()
 	flow := c.flow
 	c.mu.Unlock()
 	c.o.s.sendPhone(flow, raw, true)
+}
+
+// drop forgets a call.
+func (o *ownLine) drop(c *ownCall) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.calls = slices.DeleteFunc(o.calls, func(x *ownCall) bool { return x == c })
 }
 
 // free gives the call's place on the line to the next one.
@@ -459,18 +522,26 @@ func (c *ownCall) free() {
 
 // run follows the call to its end. took is asked once the line says more than
 // that it tries: whether the call is the line's now, or the server answered it
-// first. gave is told when the line did not take it.
-func (c *ownCall) run(took func() bool, gave func()) {
+// first. gave is told when the line did not take it, with busy when it was in use.
+func (c *ownCall) run(took func() bool, gave func(busy bool)) {
 	o := c.o
 	outcome, status := sbc.LineCancelled, 0
+	if c.from != nil && !c.replace() {
+		c.b.close()
+		o.drop(c)
+		gave(true)
+		return
+	}
+	if c.dev == nil {
+		c.dev = c.dial()
+	}
 	defer func() {
+		c.free() // the next call need not wait until the device answered
 		c.dev.hangUp()
 		c.b.close()
 		for range c.dev.out { // until the device was told
 		}
-		o.mu.Lock()
-		o.calls = slices.DeleteFunc(o.calls, func(x *ownCall) bool { return x == c })
-		o.mu.Unlock()
+		o.drop(c)
 		if c.served {
 			return // the server has the call, and writes it down itself
 		}
@@ -485,6 +556,15 @@ func (c *ownCall) run(took func() bool, gave func()) {
 		pause  time.Duration
 		until  time.Time
 	)
+	// A phone that sent nothing for long is asked beside the loop, and the call
+	// ends only when it does not answer
+	var gone chan bool
+	ask := func() {
+		if gone == nil {
+			gone = make(chan bool, 1)
+			go func(out chan<- bool) { out <- !c.answers() }(gone)
+		}
+	}
 	lost := cmp.Or(o.lost, phoneLost)
 	looks := time.NewTicker(lost / 60)
 	defer looks.Stop()
@@ -511,19 +591,22 @@ func (c *ownCall) run(took func() bool, gave func()) {
 			return
 		case <-looks.C:
 			if c.quiet() >= lost {
-				o.g.log().Errorf("nothing came from the phone of an emergency call for %s; the call ends", lost)
+				ask()
+			}
+		case is := <-gone:
+			if gone = nil; is {
+				o.g.log().Errorf("the phone of an emergency call sends nothing and does not answer; the call ends")
 				end()
 				return
 			}
 		case <-resend:
 			if time.Now().After(until) {
-				if at := c.b.phone.lastHeard(); !at.IsZero() && time.Since(at) < 5*time.Second {
-					resend = nil // its ACK got lost, the call did not
-					continue
+				// The phone never confirmed the answer. While it sends or answers
+				// anything only its ACK got lost, not the call
+				if resend = nil; c.quiet() >= time.Second {
+					ask()
 				}
-				// The phone never confirmed the answer and says nothing
-				end()
-				return
+				continue
 			}
 			c.toPhone(last)
 			pause = min(2*pause, sipT2)
@@ -568,7 +651,7 @@ func (c *ownCall) run(took func() bool, gave func()) {
 				if mine {
 					c.toPhone(sbc.Response(c.invite, 503, "Service Unavailable"))
 				} else {
-					gave()
+					gave(false)
 				}
 				return
 			}
@@ -578,12 +661,16 @@ func (c *ownCall) run(took func() bool, gave func()) {
 			case m.Method == "ACK":
 				resend = nil
 			case m.Method == "CANCEL":
+				if outcome != sbc.LineAnswered {
+					c.free() // before the phone hears of it and dials again
+				}
 				c.toPhone(sbc.Response(m, 200, "OK"))
 				if outcome != sbc.LineAnswered {
 					c.toPhone(sbc.Response(c.invite, 487, "Request Terminated"))
 					return
 				}
 			case m.Method == "BYE":
+				c.free()
 				c.toPhone(sbc.Response(m, 200, "OK"))
 				return
 			case m.Method == "INVITE" && m.CSeqNumber() == c.invite.CSeqNumber():
@@ -602,11 +689,12 @@ func (c *ownCall) run(took func() bool, gave func()) {
 	}
 }
 
-// bye ends the call at the phone.
-func (c *ownCall) bye() {
+// request is one of the gateway's own to the phone inside the call, nil for a phone
+// that named no contact.
+func (c *ownCall) request(method string) []byte {
 	uri := sbc.URI(c.invite.Header("Contact"))
 	if uri == "" {
-		return
+		return nil
 	}
 	from := ""
 	if ok, err := sbc.ParseMessage(sbc.Response(c.invite, 200, "OK")); err == nil {
@@ -620,8 +708,16 @@ func (c *ownCall) bye() {
 		transport = "TCP"
 	}
 	_, sipPort := c.o.s.ports()
-	raw := fmt.Appendf(nil, "BYE %s SIP/2.0\r\nVia: SIP/2.0/%s %s;branch=%s;rport\r\nMax-Forwards: 70\r\nFrom: %s\r\nTo: %s\r\nCall-ID: %s\r\nCSeq: 1 BYE\r\nUser-Agent: neopbx-sbc\r\nContent-Length: 0\r\n\r\n",
-		uri, transport, netip.AddrPortFrom(c.at, uint16(sipPort)), newBranch(), from, c.invite.Header("From"), c.invite.CallID())
+	return fmt.Appendf(nil, "%[1]s %[2]s SIP/2.0\r\nVia: SIP/2.0/%[3]s %[4]s;branch=%[5]s;rport\r\nMax-Forwards: 70\r\nFrom: %[6]s\r\nTo: %[7]s\r\nCall-ID: %[8]s\r\nCSeq: %[9]d %[1]s\r\nUser-Agent: neopbx-sbc\r\nContent-Length: 0\r\n\r\n",
+		method, uri, transport, netip.AddrPortFrom(c.at, uint16(sipPort)), newBranch(), from, c.invite.Header("From"), c.invite.CallID(), c.seq.Add(1))
+}
+
+// bye ends the call at the phone.
+func (c *ownCall) bye() {
+	raw := c.request("BYE")
+	if raw == nil {
+		return
+	}
 	over := time.After(hangUpFor)
 	for pause := sipT1; ; pause = min(2*pause, sipT2) {
 		c.toPhone(raw)

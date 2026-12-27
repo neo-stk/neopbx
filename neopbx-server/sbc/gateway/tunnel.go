@@ -235,7 +235,7 @@ func (g *Gateway) find(ctx context.Context, soon bool, short int, old func() boo
 			l.Close("")
 			var no refusedError
 			if errors.As(err, &no) && no.reason == sbc.ReasonUnknownGateway {
-				g.forgetLine(ctx)
+				g.notKnown(ctx)
 			}
 			if errors.As(err, &no) && no.reason != sbc.ReasonStopping {
 				soon = false
@@ -397,7 +397,7 @@ func (g *Gateway) take(ctx context.Context, t tunnel) (*outbox, error) {
 	go out.run()
 	g.mu.Lock()
 	g.link, g.out, g.since, g.lastErr = t.link, out, time.Now(), ""
-	g.gone, g.away, g.byWS = false, false, t.link.Transport() == "websocket"
+	g.gone, g.away, g.byWS, g.unknown = false, false, t.link.Transport() == "websocket", time.Time{}
 	g.mu.Unlock()
 	g.log().Infof("the tunnel is up over %s", t.link.Transport())
 	g.lan.waiting.again()
