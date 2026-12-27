@@ -1250,6 +1250,10 @@ class FakePeerConnection implements CallPeerConnection {
   bool transceiverAdded = false;
   bool remoteAudioEnabled = false;
   bool closed = false;
+
+  /// Closed while its microphone track was still on. A connection that never
+  /// sent keeps the system recording then.
+  bool closedWithSound = false;
   LocalAudioTrack? attachedTrack;
   final List<LocalAudioTrack?> attachedHistory = <LocalAudioTrack?>[];
   final List<String> remoteOffers = <String>[];
@@ -1439,6 +1443,7 @@ class FakePeerConnection implements CallPeerConnection {
 
   @override
   Future<void> close() async {
+    closedWithSound = !closed && (attachedTrack?.enabled ?? false);
     closed = true;
     _iceState = PeerIceState.closed;
     if (!_iceChanges.isClosed) {
