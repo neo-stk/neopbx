@@ -260,3 +260,56 @@ func TestAStoppingServerSaysItGoesAway(t *testing.T) {
 		t.Fatal("the client heard nothing")
 	}
 }
+
+// A socket that carries calls stays open at a stop until its handler ends it,
+// and the client still gets what the handler says last.
+func TestALateSocketOutlivesClose(t *testing.T) {
+	reg := New(Options{Subject: func(*http.Request) string { return "ada" }})
+	last := make(chan struct{})
+	reg.HandleLate("/ws/late", func(u *Upgrade) {
+		conn, ok := u.Accept(AcceptOptions{Kind: "late"})
+		if !ok {
+			return
+		}
+		defer conn.Wait()
+		go func() {
+			<-last
+			conn.Send(true, []byte("goodbye"))
+			conn.Close(CloseNormal, "")
+		}()
+		for {
+			binary, data, err := conn.Read()
+			if err != nil {
+				return
+			}
+			conn.Send(binary, data)
+		}
+	})
+	srv := httptest.NewServer(reg)
+	defer srv.Close()
+	c, _, err := dial(t, srv, "/ws/late", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if !reg.Close(5 * time.Second) {
+		t.Fatal("Close waited for the late socket")
+	}
+	if err := c.Write(ctx, websocket.MessageBinary, []byte("still here")); err != nil {
+		t.Fatal(err)
+	}
+	if _, got, err := c.Read(ctx); string(got) != "still here" {
+		t.Fatalf("after Close the client read %q, %v", got, err)
+	}
+	close(last)
+	said := make(chan string, 1)
+	go func() { _, got, _ := c.Read(ctx); said <- string(got); _, _, _ = c.Read(ctx) }()
+	if !reg.CloseLate(2 * time.Second) {
+		t.Error("the handler did not return")
+	}
+	if got := <-said; got != "goodbye" {
+		t.Errorf("the client read %q last", got)
+	}
+}

@@ -12,11 +12,39 @@ const (
 	ActionBlock = "block"
 )
 
+// Reach is what a block shuts off.
+type Reach int
+
+const (
+	// ReachAll: SIP and the console, for everybody (an admin's entry or a
+	// feed's).
+	ReachAll Reach = iota
+	// ReachSignIn: the same, but whoever is signed in already goes on in
+	// the console, the web caller and the apps (after failed sign-ins).
+	ReachSignIn
+	// ReachSIP: SIP alone (after failed SIP requests).
+	ReachSIP
+	reaches
+)
+
+// reachOf is what a block of a source shuts off.
+func reachOf(source string) Reach {
+	switch source {
+	case SourceSIPPassword, SourceSIPUnknownUser, SourceSIPBadRequest:
+		return ReachSIP
+	case SourceWebSignIn:
+		return ReachSignIn
+	}
+	return ReachAll
+}
+
 // Rule is one network of the list with what it does and where it came
 // from.
 type Rule struct {
 	Action string
 	Prefix netip.Prefix
+	// Reach is what a block shuts off.
+	Reach Reach
 	// EntryID is the entry's id; FeedID the feed's for an address of a
 	// feed (then EntryID is empty).
 	EntryID string
@@ -30,6 +58,8 @@ type Verdict struct {
 	Action  string
 	EntryID string
 	FeedID  string
+	// Reach is what the block shuts off.
+	Reach Reach
 }
 
 // Blocked reports whether the address is blocked.
@@ -125,11 +155,13 @@ func (t *table) clone() *table {
 // over every block entry. It is read-only after NewMatcher and safe for
 // any number of readers; With makes a new one with a block more.
 type Matcher struct {
-	allow, block *table
-	// added holds the blocks With added since NewMatcher, a small table
-	// next to the large one, so an automatic block during an attack does
+	allow *table
+	// block holds the blocks by their reach
+	block [reaches]*table
+	// added holds the blocks With added since NewMatcher, small tables
+	// next to the large ones, so an automatic block during an attack does
 	// not copy or read the whole list again (#462).
-	added *table
+	added [reaches]*table
 	// rules are every rule, masked, in the order given; extra those of
 	// With.
 	rules []Rule
@@ -138,14 +170,17 @@ type Matcher struct {
 
 // NewMatcher builds a matcher.
 func NewMatcher(rules []Rule) *Matcher {
-	m := &Matcher{allow: newTable(), block: newTable()}
+	m := &Matcher{allow: newTable()}
+	for i := range m.block {
+		m.block[i] = newTable()
+	}
 	for _, r := range rules {
 		r.Prefix = r.Prefix.Masked()
 		m.rules = append(m.rules, r)
 		if r.Action == ActionAllow {
 			m.allow.add(r)
 		} else {
-			m.block.add(r)
+			m.block[r.Reach].add(r)
 		}
 	}
 	return m
@@ -159,12 +194,12 @@ func (m *Matcher) With(r Rule) *Matcher {
 	}
 	r.Action, r.Prefix = ActionBlock, r.Prefix.Masked()
 	n := *m
-	if m.added == nil {
-		n.added = newTable()
+	if m.added[r.Reach] == nil {
+		n.added[r.Reach] = newTable()
 	} else {
-		n.added = m.added.clone()
+		n.added[r.Reach] = m.added[r.Reach].clone()
 	}
-	n.added.add(r)
+	n.added[r.Reach].add(r)
 	n.extra = append(slices.Clip(m.extra), r)
 	return &n
 }
@@ -177,8 +212,24 @@ func (m *Matcher) all() []Rule {
 	return append(slices.Clip(m.rules), m.extra...)
 }
 
-// Check says what the list does with an address.
+// Check says what the list does with an address on SIP, which every block
+// shuts off.
 func (m *Matcher) Check(a netip.Addr) Verdict {
+	return m.check(a, ReachAll, ReachSignIn, ReachSIP)
+}
+
+// CheckConsole says what the list does with an address in the console, the
+// API, the web caller and the apps. A verdict of ReachSignIn lets whoever
+// is signed in already go on.
+func (m *Matcher) CheckConsole(a netip.Addr) Verdict {
+	if v := m.check(a, ReachAll); v.Action != "" {
+		return v
+	}
+	return m.check(a, ReachSignIn)
+}
+
+// check asks the allow entries and the blocks of the given reaches.
+func (m *Matcher) check(a netip.Addr, of ...Reach) Verdict {
 	if m == nil || !a.IsValid() {
 		return Verdict{}
 	}
@@ -186,12 +237,17 @@ func (m *Matcher) Check(a netip.Addr) Verdict {
 	if r, ok := m.allow.find(a); ok {
 		return Verdict{Action: ActionAllow, EntryID: r.EntryID, FeedID: r.FeedID}
 	}
-	r, ok := m.block.find(a)
-	if x, found := m.added.find(a); found && (!ok || x.Prefix.Bits() > r.Prefix.Bits()) {
-		r, ok = x, true
+	var r Rule
+	ok := false
+	for _, reach := range of {
+		for _, t := range []*table{m.block[reach], m.added[reach]} {
+			if x, found := t.find(a); found && (!ok || x.Prefix.Bits() > r.Prefix.Bits()) {
+				r, ok = x, true
+			}
+		}
 	}
 	if ok {
-		return Verdict{Action: ActionBlock, EntryID: r.EntryID, FeedID: r.FeedID}
+		return Verdict{Action: ActionBlock, EntryID: r.EntryID, FeedID: r.FeedID, Reach: r.Reach}
 	}
 	return Verdict{}
 }
@@ -233,7 +289,7 @@ func (m *Matcher) Lists() (blocked, allowed []netip.Prefix) {
 		})
 		return out
 	}
-	return collect(m.block, m.added), collect(m.allow)
+	return collect(append(m.block[:], m.added[:]...)...), collect(m.allow)
 }
 
 // Size is the number of networks in the matcher.
@@ -241,9 +297,11 @@ func (m *Matcher) Size() int {
 	if m == nil {
 		return 0
 	}
-	n := len(m.allow.nets) + len(m.block.nets)
-	if m.added != nil {
-		n += len(m.added.nets)
+	n := len(m.allow.nets)
+	for _, t := range append(m.block[:], m.added[:]...) {
+		if t != nil {
+			n += len(t.nets)
+		}
 	}
 	return n
 }

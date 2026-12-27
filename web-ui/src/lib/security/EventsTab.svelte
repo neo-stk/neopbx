@@ -62,7 +62,7 @@
 	/** What a block counted, or what a fetch did */
 	function detail(e: SecurityEvent): string {
 		const parts: string[] = [];
-		if (e.kind === 'blocked' || e.kind === 'spared') {
+		if (e.kind === 'blocked' || e.kind === 'spared' || e.kind === 'unproven') {
 			const source = SOURCE_KEY[e.detail as keyof typeof SOURCE_KEY];
 			if (source) parts.push(t(source));
 			parts.push(tn('security.event_attempts_one', 'security.event_attempts_other', e.attempts));

@@ -1218,6 +1218,7 @@
     "schedule_range_invalid": "Minden idősávnak van egy hétköznapja és egy vége előtti kezdete ÓÓ:PP formában, és egy nap idősávjai nem fedik egymást.",
     "scopes_invalid": "A scope-ok szóközzel elválasztott szavak.",
     "second_factor_enrolment_required": "A folytatás előtt kapcsolj be egy második faktort.",
+    "second_factor_locked": "Túl sok hibás kód ehhez a fiókhoz. Használj jelkulcsot vagy helyreállító kódot, vagy próbáld újra egy óra múlva.",
     "second_factor_rate_limited": "Túl sok kód. Várj 5 percet, és próbáld újra.",
     "second_factor_required": "Ezen a kiszolgálón kötelező a második hitelesítési faktor.",
     "security_action_invalid": "A művelet allow vagy block.",
@@ -9269,6 +9270,7 @@
     "reason_unknown_phone": "Egy telefonnak sincs ilyen URL-je vagy MAC-címe.",
     "reason_untrusted_proxy": "A kérés nem megbízható proxyn át jött, így a címe semmit sem mond.",
     "reason_user_agent_mismatch": "A kérés nem a gyártó ezen modelljétől jön.",
+    "reason_window_closed": "A telefon az URL-jét kérte, miközben az ablaka zárva volt. Nyisd meg az ablakot, hogy beengedd.",
     "reason_wrong_token": "Az URL régi vagy hibás.",
     "reboot": "Újraindítás",
     "reboot_confirm": "A(z) {mac} telefon most újraindul, és megszakít egy folyamatban lévő hívást.",
@@ -9298,6 +9300,7 @@
     "rotate_confirm": "A régi URL azonnal megszűnik működni. A telefon addig használja, amíg meg nem kapja az újat.",
     "rotate_done": "A telefonnak új URL-je van.",
     "rotate_menu": "Új URL kérése…",
+    "rotate_next": "Írd be az új URL-t a telefonon, vagy nyisd meg az ablakát: a DHCP-n vagy SIP PnP-n keresztül beállított telefon a következő induláskor megtalálja, a legtöbb csak a gyári beállítások visszaállítása után.",
     "rotate_title": "Új URL-t kérsz?",
     "rps_configured": "Van beállított fiók.",
     "rps_key_id": "Hozzáférési kulcs azonosítója",
@@ -10257,6 +10260,7 @@
     "allowed_countries_help": "A külföldi hívások csak ezekbe az országokba mennek. A saját ország mindig engedélyezett.",
     "block_help": "A 0 addig tilt, amíg valaki el nem távolítja a bejegyzést.",
     "block_time": "Tiltás ideje percben",
+    "blocked_phone_hint": "Az a telefon, amely az elmúlt napban nem regisztrált egy letiltott címről, onnan nem tud hívni, még segélyhívó számot sem. Távolítsd el a bejegyzést, hogy átengedd.",
     "calls_at_once_one": "Egyszerre: {count} hívás",
     "calls_at_once_other": "Egyszerre: {count} hívás",
     "calls_no_limit": "Korlátlan számú hívás",
@@ -10367,7 +10371,8 @@
       "feed_failed": "Forrás hibás",
       "feed_fetched": "Forrás letöltve",
       "limited": "Korlátozva",
-      "spared": "Kímélve"
+      "spared": "Kímélve",
+      "unproven": "A feladó nem igazolt"
     },
     "length_no_limit": "korlátlan hossz",
     "limits_title": "Külső hívások korlátai",
@@ -10872,6 +10877,11 @@
         "lead_passkey_unnamed": "Jelkulcsot adtak hozzá ehhez: {username}.",
         "lead_totp": "Mostantól egy hitelesítő alkalmazás erősíti meg a bejelentkezéseket ebbe: {username}.",
         "subject": "Második tényezőt adtak a fiókodhoz"
+      },
+      "second_factor_locked": {
+        "lead": "Valaki megadta a(z) {username} fiók helyes jelszavát, majd túl sok hibás kódot.",
+        "subject": "Túl sok hibás kód ehhez: {username}",
+        "until": "Eddig az időpontig a hitelesítő alkalmazás kódjai nem működnek ennél a fióknál: {time}. A jelkulcsok és a helyreállító kódok továbbra is működnek."
       },
       "second_factor_removed": {
         "lead_admin": "Egy rendszergazda eltávolította a(z) {username} hitelesítő alkalmazását és jelkulcsait.",

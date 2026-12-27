@@ -467,6 +467,7 @@ class _GreetingRecorderSheetState extends ConsumerState<_GreetingRecorderSheet> 
   static const _barCount = 20;
 
   _RecorderPhase _phase = _RecorderPhase.checking;
+  bool _starting = false;
   final List<double> _levels = List<double>.filled(_barCount, 0.08);
   StreamSubscription<double>? _levelSub;
   Timer? _elapsedTimer;
@@ -497,6 +498,16 @@ class _GreetingRecorderSheetState extends ConsumerState<_GreetingRecorderSheet> 
   }
 
   Future<void> _startRecording() async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      await _record();
+    } finally {
+      _starting = false;
+    }
+  }
+
+  Future<void> _record() async {
     setState(() {
       _error = null;
       _elapsed = Duration.zero;
@@ -505,6 +516,7 @@ class _GreetingRecorderSheetState extends ConsumerState<_GreetingRecorderSheet> 
       }
     });
     await _player.stop();
+    if (!mounted) return;
     try {
       await _recorder.start();
       if (!mounted) return;
@@ -618,7 +630,7 @@ class _GreetingRecorderSheetState extends ConsumerState<_GreetingRecorderSheet> 
   void dispose() {
     _elapsedTimer?.cancel();
     unawaited(_levelSub?.cancel());
-    if (_phase == _RecorderPhase.recording) {
+    if (_starting || _phase == _RecorderPhase.recording) {
       unawaited(_recorder.cancel());
     }
     if (_player.current.sourceKey == _previewKey) {

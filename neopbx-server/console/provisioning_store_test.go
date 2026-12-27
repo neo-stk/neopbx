@@ -116,6 +116,80 @@ func TestARefusedPhoneNeedsAttentionUntilItsNextFetch(t *testing.T) {
 	})
 }
 
+// A phone that asks for its own URL while its window is closed waits for a
+// person: Admin home and its page name it until its next served fetch. One
+// that got its files at the same start does not wait.
+func TestAPhoneWaitsForItsWindowUntilItsNextFetch(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServerWith(t, db, nil, nil)
+		owner := s.setup()
+		devID, _ := storeDevice(t, owner, defaultDepartment(t, owner), "201")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example"}).want(t, 200, "settings")
+		id := owner.do("POST", "/api/phones", map[string]any{"mac": "00:15:65:AA:BB:01", "model": "yealink-t54w", "device_id": devID}).
+			want(t, 201, "create").data()["id"].(string)
+		url := owner.do("GET", "/api/phones/"+id+"/provisioning", nil).want(t, 200, "provisioning").data()["url"].(string)
+		phone := s.client("198.51.100.20")
+		phone.https = true
+		phone.headers["User-Agent"] = "Yealink SIP-T54W 96.86.0.100 00:15:65:aa:bb:01"
+		fetch := func(path string, want int) {
+			t.Helper()
+			if got := phone.send("GET", path, nil, "").status; got != want {
+				t.Fatalf("%s: %d, want %d", path, got, want)
+			}
+		}
+		waits := func(want bool, when string) {
+			t.Helper()
+			item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["phone_identity_changed"]
+			if (item != nil) != want {
+				t.Fatalf("%s, under Needs attention: %v", when, item)
+			}
+			if want && (item["href"] != "/admin/devices/phones/"+id || item["details"].(map[string]any)["window"] != "true") {
+				t.Errorf("%s, under Needs attention: %v", when, item)
+			}
+			data := owner.do("GET", "/api/phones/"+id, nil).want(t, 200, "phone").data()
+			newSchemaCheck(t).want(data, "Phone")
+			warned := false
+			list, _ := data["warnings"].([]any)
+			for _, w := range list {
+				warned = warned || w.(map[string]any)["code"] == "window_closed"
+			}
+			if warned != want {
+				t.Errorf("%s, on its page: %v", when, list)
+			}
+		}
+		own, asked := strings.TrimPrefix(url, "https://pbx.example"), "/provisioning/mac/001565aabb01.cfg"
+		fetch(own+"y000000000096.cfg", 200)
+		fetch(own+"001565aabb01.cfg", 200)
+		if _, err := db.Exec(context.Background(), `UPDATE phones SET window_until = NULL`); err != nil {
+			t.Fatal(err)
+		}
+		waits(false, "served")
+		fetch(asked, 404)
+		waits(false, "refused right after its files")
+		fetch(asked, 404)
+		waits(false, "refused twice at the start that gave it its files")
+		// Its last files are from three minutes earlier: a later start
+		ph, err := s.srv.Phones().Store.Phone(context.Background(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(context.Background(), `UPDATE phones SET last_fetch_at = ?`, store.TimeValue(ph.LastFetch.At.Add(-3*time.Minute))); err != nil {
+			t.Fatal(err)
+		}
+		log := owner.do("GET", "/api/phones/"+id+"/fetches", nil).want(t, 200, "fetches").items()
+		newSchemaCheck(t).want(log[0], "PhoneFetch")
+		if log[0].(map[string]any)["reason"] != "window_closed" {
+			t.Fatalf("the fetch log: %v", log[0])
+		}
+		waits(true, "refused at a later start")
+		owner.stepUp(ownerPassword)
+		owner.do("POST", "/api/phones/"+id+"/provisioning/window", nil).want(t, 200, "window")
+		fetch(asked, 200)
+		waits(false, "let in")
+	})
+}
+
 func TestTheRedirectServiceFollowsANewURLAMoveAndADelete(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		fake := provisioning.NewFakeRedirector()

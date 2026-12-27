@@ -17,6 +17,9 @@ const (
 	fileMode = 0o640
 )
 
+// chmod is os.Chmod; a test stands in for the sandbox with it.
+var chmod = os.Chmod
+
 // repair gives every folder and file of the media folder that the server
 // owns the folder's group and the modes Asterisk reads them with. A sound
 // pack unpacked before #359, or a folder a restore or a hand made, can
@@ -38,6 +41,10 @@ func repair(dir string) (fixed int, err error) {
 			return nil
 		}
 		st, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) && strings.HasSuffix(path, remakeSuffix) {
+			// Left by a start that was killed, and in its place by now
+			return fs.SkipDir
+		}
 		if err != nil {
 			return err
 		}
@@ -58,11 +65,26 @@ func repair(dir string) (fixed int, err error) {
 			}
 			changed = true
 		}
-		if st.Mode()&(fs.ModePerm|os.ModeSetgid) != want {
-			if err := os.Chmod(path, want); err != nil {
+		if have := st.Mode() & (fs.ModePerm | os.ModeSetgid); have != want {
+			err := chmod(path, want)
+			if errors.Is(err, fs.ErrPermission) && st.IsDir() {
+				// The native server's sandbox (RestrictSUIDSGID) sets no
+				// setgid, but a folder made below one that has it gets it
+				if remake(path) == nil {
+					fixed++
+					return nil
+				}
+				// Asterisk reads the folder without it too; what is made in
+				// it later gets its group at the next start
+				want = dirMode.Perm()
+				if err = nil; have != want {
+					err = chmod(path, want)
+				}
+			}
+			if err != nil {
 				return err
 			}
-			changed = true
+			changed = changed || have != want
 		}
 		if changed {
 			fixed++
@@ -70,6 +92,60 @@ func repair(dir string) (fixed int, err error) {
 		return nil
 	})
 	return fixed, walkErr
+}
+
+// remakeSuffix names the folder remake moves a folder's contents into.
+const remakeSuffix = ".neopbx-group"
+
+// remake puts a new folder in the place of dir, with all that is in it. Made
+// below a folder that hands its group on (setgid), the new one does so too,
+// which the sandbox lets nobody ask for. A start that ended in the middle left
+// a part of the contents beside dir; they come along.
+func remake(dir string) error {
+	parent, err := os.Stat(filepath.Dir(dir))
+	if err != nil {
+		return err
+	}
+	if parent.Mode()&os.ModeSetgid == 0 {
+		return fmt.Errorf("%s hands no group on", filepath.Dir(dir))
+	}
+	made := dir + remakeSuffix
+	if _, err := os.Lstat(made); err == nil {
+		if err := errors.Join(moveAll(made, dir), os.Remove(made)); err != nil {
+			return err
+		}
+	}
+	if err := os.Mkdir(made, dirMode.Perm()); err != nil {
+		return err
+	}
+	err = moveAll(dir, made)
+	if err == nil {
+		// It takes the place of the folder that is empty now in one step
+		// (os.Rename refuses a folder that is there)
+		err = syscall.Rename(made, dir)
+	}
+	if err != nil {
+		// As it was: a folder that is a disk of its own, for example
+		if back := moveAll(made, dir); back != nil {
+			return errors.Join(err, back)
+		}
+		_ = os.Remove(made)
+	}
+	return err
+}
+
+// moveAll moves everything in one folder to another.
+func moveAll(from, to string) error {
+	entries, err := os.ReadDir(from)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := os.Rename(filepath.Join(from, e.Name()), filepath.Join(to, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // readable reports whether Asterisk, through the group gid, reads the

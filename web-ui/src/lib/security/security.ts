@@ -90,6 +90,7 @@ export const SOURCE_KEY: Readonly<Record<Source, string>> = {
 export const EVENT_KEY: Readonly<Record<EventKind, string>> = {
 	blocked: 'security.kind.blocked',
 	spared: 'security.kind.spared',
+	unproven: 'security.kind.unproven',
 	limited: 'security.kind.limited',
 	expired: 'security.kind.expired',
 	feed_fetched: 'security.kind.feed_fetched',
@@ -103,6 +104,7 @@ export function eventTone(kind: EventKind): string {
 		case 'feed_failed':
 			return 'danger';
 		case 'spared':
+		case 'unproven':
 		case 'limited':
 			return 'warning';
 		case 'feed_fetched':

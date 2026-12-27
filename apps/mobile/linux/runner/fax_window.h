@@ -12,6 +12,10 @@
 // calls "closed".
 void fax_window_register(GtkWindow* window, FlBinaryMessenger* messenger);
 
+// Takes the window's close. Before the Flutter view is made: the view
+// connects a handler of its own that takes every close, and ends the process.
+void fax_window_prepare(GtkWindow* window);
+
 // Whether the command line starts the fax window's process.
 gboolean fax_window_wanted(int argc, char** argv);
 

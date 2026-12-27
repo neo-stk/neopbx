@@ -255,6 +255,12 @@
        },
        {
         "changed": 0,
+        "keys": 3,
+        "name": "second_factor_locked",
+        "subject": "Too many wrong codes for mia.weber"
+       },
+       {
+        "changed": 0,
         "keys": 5,
         "name": "second_factor_removed",
         "subject": "A second factor was removed from your account"
@@ -316,7 +322,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 36
+      "total": 37
      },
      "success": true
     }

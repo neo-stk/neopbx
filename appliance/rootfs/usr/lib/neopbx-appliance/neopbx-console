@@ -28,6 +28,10 @@ unit_state() {
 	fi
 }
 
+# The screen itself, for a question whose answer is read: whiptail draws on
+# its standard output and answers on standard error, which is the journal here
+exec 4>&1
+
 # box KIND TITLE ...: whiptail with its buttons in the screen's language
 box() {
 	local kind=$1 title=$2
@@ -77,7 +81,7 @@ network_menu() {
 	choice=$(box menu "$title" "$(t network_now "Now:")\n$current" 18 70 3 \
 		dhcp "$(t network_dhcp "Get the address by DHCP")" \
 		static "$(t network_static "Set a fixed address")" \
-		back "$(t back "Back")" 3>&1 1>&2 2>&3) || return
+		back "$(t back "Back")" 3>&1 1>&4 2>&3) || return
 	case "$choice" in
 	dhcp)
 		if out=$("$AGENT" network dhcp 2>&1); then
@@ -88,9 +92,9 @@ network_menu() {
 		;;
 	static)
 		title="$TITLE: $(t static_title "Fixed address")"
-		addr=$(box inputbox "$title" "$(t static_address "Address with prefix length, such as 192.168.1.20/24")" 10 70 3>&1 1>&2 2>&3) || return
-		gw=$(box inputbox "$title" "$(t static_gateway "Gateway, such as 192.168.1.1")" 10 70 3>&1 1>&2 2>&3) || return
-		dns=$(box inputbox "$title" "$(t static_dns "DNS servers, separated by commas")" 10 70 "$gw" 3>&1 1>&2 2>&3) || return
+		addr=$(box inputbox "$title" "$(t static_address "Address with prefix length, such as 192.168.1.20/24")" 10 70 3>&1 1>&4 2>&3) || return
+		gw=$(box inputbox "$title" "$(t static_gateway "Gateway, such as 192.168.1.1")" 10 70 3>&1 1>&4 2>&3) || return
+		dns=$(box inputbox "$title" "$(t static_dns "DNS servers, separated by commas")" 10 70 "$gw" 3>&1 1>&4 2>&3) || return
 		if out=$("$AGENT" network static "$addr" "$gw" "$dns" 2>&1); then
 			message "$(t static_done "The network uses {address} now." address="$addr")"
 		else
@@ -103,7 +107,7 @@ network_menu() {
 timezone_menu() {
 	local zone out
 	zone=$(box inputbox "$TITLE: $(t menu_timezone "Time zone")" "$(t timezone_ask "Time zone, such as Europe/Berlin. The update window follows it.")" 10 70 \
-		"$("$AGENT" timezone show 2>/dev/null)" 3>&1 1>&2 2>&3) || return
+		"$("$AGENT" timezone show 2>/dev/null)" 3>&1 1>&4 2>&3) || return
 	if out=$("$AGENT" timezone set "$zone" 2>&1); then
 		message "$(t timezone_done "The time zone is {zone} now." zone="$zone")"
 	else
@@ -113,7 +117,7 @@ timezone_menu() {
 
 password_menu() {
 	local user pw status=0
-	user=$(box inputbox "$TITLE: $(t password_title "New password")" "$(t password_ask "User name of the account that gets a new password. Its sessions end.")" 10 70 owner 3>&1 1>&2 2>&3) || return
+	user=$(box inputbox "$TITLE: $(t password_title "New password")" "$(t password_ask "User name of the account that gets a new password. Its sessions end.")" 10 70 owner 3>&1 1>&4 2>&3) || return
 	pw=$("$AGENT" new-password "$user" 2>&1) || status=$?
 	if [ "$status" -eq 4 ]; then
 		box yesno "$TITLE" "$(t password_here_ask "{user} signs in through a provider or the directory. Let this owner sign in with a password here from now on? Passkeys, API tokens and app sign-ins end too." user="$user")" 11 70 || return
@@ -150,7 +154,7 @@ menu() {
 		shutdown "$(t menu_shutdown "Shut down")"
 		back "$(t back "Back")"
 	)
-	choice=$(box menu "$TITLE" "" 17 60 $((${#entries[@]} / 2)) "${entries[@]}" 3>&1 1>&2 2>&3) || return
+	choice=$(box menu "$TITLE" "" 17 60 $((${#entries[@]} / 2)) "${entries[@]}" 3>&1 1>&4 2>&3) || return
 	case "$choice" in
 	network) network_menu ;;
 	timezone) timezone_menu ;;
