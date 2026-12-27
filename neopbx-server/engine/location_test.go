@@ -514,9 +514,16 @@ func TestTheNextLineIsAskedAboutTheLocationToo(t *testing.T) {
 		h.clk.Advance(time.Millisecond)
 	}
 	h.clk.Advance(locationSilence)
+	var more time.Duration
 	for end := time.Now().Add(5 * time.Second); len(h.carrierB.Dials()) == 0; time.Sleep(time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatal("the next line does not get the call without the location")
+		}
+		// The engine may have set its timer only after the four seconds went by,
+		// or asks once more; the line's ring time is far from over
+		if more < locationSilence+time.Second {
+			more += 5 * time.Millisecond
+			h.clk.Advance(5 * time.Millisecond)
 		}
 	}
 	close(answer)

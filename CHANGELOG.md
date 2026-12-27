@@ -1,7 +1,23 @@
 ## [Unreleased]
 
+### Added
+- NeoPBX tells people on site when somebody dials an emergency number. They are called, get a message in the app and a
+  mail: who called, from which phone, where it is, and the number to call back. You choose them for the main office and
+  for each site on the **Emergency calls** page. The emergency call never waits for it (#2696).
+- The main office, a site or a single phone can have an address with floor and room. A line with **Send the place with
+  emergency calls** sends it with the call. If the provider refuses such a call or does not answer it, the call goes out
+  again over the same line without the address. This needs a line over TCP or TLS and the new build of Asterisk (#2696).
+- The **Emergency calls** page names each place in the United States that has no address or nobody to tell (#2696).
+- On the command line: `neopbx emergency places`, `set-place` and `set-phone` (#2696).
+
 ### Changed
-- _(none yet)_
+- An emergency call goes on until somebody hangs up, also when the session ends or the person signs out. Everything else
+  of the session ends at once (#2598).
+
+### Fixed
+- Phone and desktop app: a call back from the emergency service stays up when the session ends (#3183).
+- An emergency call from a site in another country shows its caller ID the way that country's line expects it (#2525).
+- Click to call shows on your own phone whom the call is for, not "anonymous" (#3197).
 
 ---
 
