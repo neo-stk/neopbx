@@ -18,6 +18,7 @@ type hangUps struct {
 	mu        sync.Mutex
 	got       []string
 	invites   []string
+	others    int
 	emergency map[string]engine.EmergencyDevice
 }
 
@@ -27,6 +28,20 @@ func (h *hangUps) HangUpDevice(_ context.Context, id string, invites []string) (
 	h.got = append(h.got, id)
 	h.invites = append(h.invites, invites...)
 	return 1, nil
+}
+
+func (h *hangUps) EndOtherCalls(context.Context, string, []string) (int, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.others++
+	return 1, nil
+}
+
+// otherEnds is how often the other calls of a kept device were ended.
+func (h *hangUps) otherEnds() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.others
 }
 
 func (h *hangUps) EmergencyDevices(context.Context) (map[string]engine.EmergencyDevice, error) {

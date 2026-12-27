@@ -81,6 +81,18 @@ func (e *Engine) DeviceInCall(ctx context.Context, deviceID string) (bool, error
 // that nobody answered yet: a call of one of them that reaches the engine
 // only after this is hung up as soon as it is here (#2599).
 func (e *Engine) HangUpDevice(ctx context.Context, deviceID string, invites []string) (int, error) {
+	return e.hangUpDevice(ctx, deviceID, invites, false)
+}
+
+// EndOtherCalls is HangUpDevice for a device whose client is still there and
+// keeps its socket for an emergency call: a call that may be the emergency
+// service calling back the device stays too, as one EmergencyDevices counts
+// as OnCall.
+func (e *Engine) EndOtherCalls(ctx context.Context, deviceID string, invites []string) (int, error) {
+	return e.hangUpDevice(ctx, deviceID, invites, true)
+}
+
+func (e *Engine) hangUpDevice(ctx context.Context, deviceID string, invites []string, keepCallBack bool) (int, error) {
 	return inLoop(ctx, e, func() (int, error) {
 		if deviceID == "" {
 			return 0, nil
@@ -88,8 +100,9 @@ func (e *Engine) HangUpDevice(ctx context.Context, deviceID string, invites []st
 		n := 0
 		e.expectGone(deviceID, invites)
 		var failed error
+		_, called := e.emergencyDevices[deviceID]
 		for _, c := range e.calls {
-			if c.ended || c.rec.Emergency {
+			if c.ended || c.rec.Emergency || keepCallBack && called && c.MayBeCallBack() {
 				continue
 			}
 			for _, l := range c.legs {
