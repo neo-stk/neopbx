@@ -280,7 +280,8 @@ as_root backup --out "$work/nightly/backups" >"$work/backup.out" 2>&1 || fail "b
 # Into the server's own folder the file is the server's, and its list has it
 as_root backup --name listed --out /var/lib/neopbx/backups >"$work/backup.out" 2>&1 || fail "backup --out into the backup folder: $(cat "$work/backup.out")"
 [ -z "$(find /var/lib/neopbx -user root -print -quit)" ] || fail "the backup left files owned by root"
-as_root backup list | grep -q listed || fail "the list misses the backup of root's"
+as_root backup list >"$work/list.out" 2>&1 || fail "backup list as root: $(cat "$work/list.out")"
+grep -q listed "$work/list.out" || fail "the list misses the backup root made: $(cat "$work/list.out")"
 systemctl stop "$SERVER"
 # What a restore by root left up to 1.2.0
 chown root:root /var/lib/neopbx/neopbx.db /var/lib/neopbx/secret /var/lib/neopbx/backups
