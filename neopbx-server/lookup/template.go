@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
@@ -274,7 +275,7 @@ func (c ContactMap) check() error {
 		return ErrFieldMap
 	}
 	for _, f := range c.Fields {
-		if strings.TrimSpace(f.Label) == "" || len(f.Label) > 60 || f.Path == "" {
+		if strings.TrimSpace(f.Label) == "" || utf8.RuneCountInString(f.Label) > 60 || f.Path == "" {
 			return ErrFieldMap
 		}
 		if err := CheckPath(f.Path); err != nil {

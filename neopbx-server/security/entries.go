@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -40,7 +41,7 @@ func Automatic(source string) bool {
 	return false
 }
 
-// MaxReason is the longest reason, in bytes.
+// MaxReason is the longest reason, in characters.
 const MaxReason = 500
 
 // The errors of the entry functions.
@@ -114,7 +115,7 @@ func scanEntry(row interface{ Scan(...any) error }) (Entry, error) {
 // checkText refuses a reason that is too long or holds control
 // characters.
 func checkText(s string) error {
-	if len(s) > MaxReason {
+	if utf8.RuneCountInString(s) > MaxReason {
 		return ErrReason
 	}
 	for _, r := range s {

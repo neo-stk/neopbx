@@ -93,6 +93,9 @@ func (s *Store) Tick(ctx context.Context, done map[int64]string) error {
 			zones[id] = zone(tz)
 		}
 		zr.Close()
+		if err := zr.Err(); err != nil {
+			return err
+		}
 		for _, e := range entries {
 			loc, ok := zones[e.ExtensionID]
 			if !ok {
@@ -104,7 +107,7 @@ func (s *Store) Tick(ctx context.Context, done map[int64]string) error {
 				day = 7
 			}
 			minute := local.Format("2006-01-02 15:04")
-			if local.Format("15:04") != e.Time || (len(e.Days) > 0 && !slices.Contains(e.Days, day)) || done[e.ID] == minute {
+			if at, ok := ParseClock(e.Time); !ok || at != local.Hour()*60+local.Minute() || (len(e.Days) > 0 && !slices.Contains(e.Days, day)) || done[e.ID] == minute {
 				continue
 			}
 			done[e.ID] = minute

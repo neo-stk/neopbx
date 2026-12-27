@@ -45,6 +45,9 @@ const (
 	EnvImage = "NEOPBX_ASTERISK_IMAGE"
 	// envInside is set in the test container: "<network>/<run id>".
 	envInside = "NEOPBX_SANDBOX"
+	// envRunFolders names the host's folder with the run folder of every
+	// Asterisk (runFolders).
+	envRunFolders = "NEOPBX_SANDBOX_RUN_FOLDERS"
 )
 
 // DefaultImage is the Asterisk image the tests use when EnvImage is unset.
@@ -59,6 +62,11 @@ const Prefix = "neopbx-calls-"
 
 // binPath is where the test binary is mounted in its container.
 const binPath = "/neopbx-sandbox/test"
+
+// runFolders is where the test container has the run folder of every
+// Asterisk, by the container's name, with its control socket. The path is
+// short: a socket's may have 107 bytes.
+const runFolders = "/neopbx-sandbox/run"
 
 // Main runs the package's tests inside the sandbox and returns the exit
 // status for os.Exit:
@@ -148,6 +156,12 @@ func runInside(o Options) (int, error) {
 
 	run := newRunID()
 	network := Prefix + run
+	runs, err := os.MkdirTemp("", network+"-")
+	if err != nil {
+		return 0, fmt.Errorf("the folder for Asterisk's control sockets: %w", err)
+	}
+	// After removeRun: no container uses it any more
+	defer os.RemoveAll(runs)
 	labels := map[string]string{LabelRun: run}
 	if err := createNetwork(ctx, dc, network, labels); err != nil {
 		return 0, err
@@ -169,10 +183,11 @@ func runInside(o Options) (int, error) {
 	if err := os.MkdirAll(cores, 0o755); err != nil {
 		return 0, fmt.Errorf("the folder for Asterisk's cores: %w", err)
 	}
-	env := []string{envInside + "=" + network + "/" + run, EnvImage + "=" + image, envCores + "=" + cores, envBinary + "=" + exe}
+	env := []string{envInside + "=" + network + "/" + run, EnvImage + "=" + image, envCores + "=" + cores, envBinary + "=" + exe,
+		envRunFolders + "=" + runs}
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if name == envInside || name == EnvImage || name == envCores || name == envBinary || name == "DOCKER_HOST" {
+		if name == envInside || name == EnvImage || name == envCores || name == envBinary || name == envRunFolders || name == "DOCKER_HOST" {
 			continue
 		}
 		if strings.HasPrefix(name, "NEOPBX_") || passEnv[name] {
@@ -183,6 +198,7 @@ func runInside(o Options) (int, error) {
 		exe + ":" + binPath + ":ro",
 		cwd + ":" + cwd + ":ro",
 		socket + ":" + docker.DefaultSocket,
+		runs + ":" + runFolders,
 	}
 	for _, dir := range o.ReadOnly {
 		abs := dir
@@ -212,9 +228,11 @@ func runInside(o Options) (int, error) {
 		Network:    network,
 		Binds:      binds,
 		Tmpfs:      map[string]string{"/tmp": "rw,exec,size=512m"},
+		// Asterisk's group, for its control socket, as the server has it
+		GroupAdd: []string{fmt.Sprint(AsteriskUser)},
 	}
 	if sockGID != "" {
-		spec.GroupAdd = []string{sockGID}
+		spec.GroupAdd = append(spec.GroupAdd, sockGID)
 	}
 	id, err := dc.CreateContainer(ctx, spec)
 	if err != nil {

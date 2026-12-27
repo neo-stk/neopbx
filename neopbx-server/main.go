@@ -53,6 +53,8 @@ func main() {
 	// The local speech engine runs the same way, at a lower priority
 	// (speech/whisper).
 	whisper.MaybeLimitedExec()
+	// And the part of a backup by root that works as the server's account
+	maybeBackupForRoot(runBackupForRoot)
 	if cliName(os.Args[0]) {
 		os.Exit(runCLI(os.Args[1:], os.Stdout, os.Stderr))
 	}

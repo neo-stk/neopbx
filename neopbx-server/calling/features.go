@@ -4,7 +4,6 @@ import (
 	"context"
 	"regexp"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
@@ -134,56 +133,34 @@ func (s *Store) SetCallHandling(ctx context.Context, tx *store.Tx, c CallHandlin
 	return nil
 }
 
-// Features is the engine's FeatureSource: the settings from the store,
-// read again after a write calls Changed.
-type Features struct {
-	s     *Store
-	mu    sync.Mutex
-	dirty bool
-	cur   engine.Features
-	names int
-}
+// Features is the engine's FeatureSource. The settings are part of the
+// directory's reading, so with Directory.Run going the engine never waits
+// for the database.
+type Features struct{ dir *Directory }
 
 var _ engine.FeatureSource = (*Features)(nil)
 
 // Features returns the store's FeatureSource.
-func (s *Store) Features() *Features {
-	s.featOnce.Do(func() {
-		s.feat = &Features{s: s, dirty: true, cur: engine.DefaultFeatures(), names: DefaultDialByNamePerDay}
-		s.OnChange(func() {
-			s.feat.mu.Lock()
-			s.feat.dirty = true
-			s.feat.mu.Unlock()
-		})
-	})
-	return s.feat
-}
+func (s *Store) Features() *Features { return &Features{dir: s.Directory()} }
 
-// Features returns the current features. When the store cannot be read it
-// keeps what it knew.
+// Features returns the current features.
 func (f *Features) Features(ctx context.Context) (engine.Features, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if !f.dirty {
-		return f.cur, nil
-	}
-	c, err := GetCallHandling(ctx, f.s.db)
+	snap, err := f.dir.current(ctx)
 	if err != nil {
-		logging.Logf("calling", "WARN: the call handling settings could not be read: %v", err)
-		return f.cur, nil
+		return engine.DefaultFeatures(), err
 	}
-	f.cur, f.names, f.dirty = c.Features(), c.DialByNamePerDay, false
-	return f.cur, nil
+	return snap.handling.Features(), nil
 }
 
 // DialByNamePerDay is the current setting of that name, for the menus.
 func (f *Features) DialByNamePerDay() int {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_, _ = f.Features(ctx)
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.names
+	snap, err := f.dir.current(ctx)
+	if err != nil {
+		return DefaultDialByNamePerDay
+	}
+	return snap.handling.DialByNamePerDay
 }
 
 // MusicPart is the pbx.Part that makes every device suggest the music on

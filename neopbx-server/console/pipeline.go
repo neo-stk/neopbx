@@ -75,7 +75,9 @@ func (s *Server) csrfProvider(protector *csrf.Protector) kit.Middleware {
 	return func(next http.Handler) http.Handler {
 		provided := protector.Provider(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if p := authn.From(r); p != nil && p.App != nil {
+			// A new token would not fit the session once it can be checked
+			// again, and the page's own would be gone
+			if p := authn.From(r); p != nil && p.App != nil || kit.SessionUnchecked(r) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -88,7 +90,8 @@ func (s *Server) csrfProvider(protector *csrf.Protector) kit.Middleware {
 // route another server calls (kit.MachineCall) through. When a write's
 // session cookie just ended, its token was bound to that session and
 // answering 401 with the session's end reason tells the browser why
-// instead of hiding it behind 403 csrf_invalid.
+// instead of hiding it behind 403 csrf_invalid; so does 503 for a session
+// that could not be checked.
 func (s *Server) csrfGate(protector *csrf.Protector) kit.Middleware {
 	return func(next http.Handler) http.Handler {
 		gated := protector.Gate(next)
@@ -98,7 +101,7 @@ func (s *Server) csrfGate(protector *csrf.Protector) kit.Middleware {
 				next.ServeHTTP(w, r)
 				return
 			}
-			if protector.Check(r) != nil && protector.DoubleSubmitted(r) && kit.SessionEnded(r) != "" {
+			if protector.Check(r) != nil && protector.DoubleSubmitted(r) && (kit.SessionEnded(r) != "" || kit.SessionUnchecked(r)) {
 				kit.SignInRequired(w, r)
 				return
 			}

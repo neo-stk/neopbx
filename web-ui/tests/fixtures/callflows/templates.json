@@ -957,7 +957,7 @@
 							"x": 320,
 							"y": 500,
 							"config": {
-								"to": "office@example.com",
+								"to": "",
 								"subject": "Message from {{caller.number}}",
 								"body": "{{caller.name}} ({{caller.number}}) left a message.",
 								"recording": "message"

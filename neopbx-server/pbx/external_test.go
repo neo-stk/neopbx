@@ -15,6 +15,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 )
 
 const externalName = "pbx.example.net"
@@ -150,6 +151,23 @@ func TestAPrivateAddressOfTheExternalNameIsNotWritten(t *testing.T) {
 	}
 	if l := h.svc.CheckLineNAT(context.Background(), "7"); l.Kind != astconf.NATExternalPrivate {
 		t.Errorf("the connection test says %q", l.Kind)
+	}
+}
+
+// While Asterisk does not list its contacts, the phones it had stay the phones that
+// Admin Home warns of.
+func TestThePhonesOutsideStayWhileAsteriskDoesNotAnswer(t *testing.T) {
+	c := &commandControl{answers: map[string]string{
+		listContacts: strings.Replace(contactsOutput, "192.0.2.30", "192.168.8.20", 1)}}
+	manual := clock.NewManual(testStart)
+	s := &Service{clock: manual, o: Options{Control: c, SendsFrom: fromPrivate}}
+	s.nat.applied(astconf.Config{System: astconf.System{ExternalAddress: "203.0.113.10"}})
+	for _, mute := range []bool{false, true} {
+		c.mute = mute
+		if p := s.NATProblems(t.Context()); len(p) != 1 || p[0].Kind != astconf.NATPhonesNotLocal || p[0].Phones != 1 {
+			t.Errorf("Asterisk is silent %v: %+v", mute, p)
+		}
+		manual.Advance(2 * natCheckEvery)
 	}
 }
 

@@ -362,10 +362,21 @@ func (s *Store) SaveSettings(ctx context.Context, tx *store.Tx, x Settings) erro
 	if err := CheckSettings(x); err != nil {
 		return err
 	}
-	for feature, code := range map[string]string{FeaturePark: x.ParkCode, FeatureRetrieve: x.RetrieveCode} {
-		if err := forwarding.SetFeatureCodeOf(ctx, tx, feature, code, s.now()); err != nil {
+	if err := calling.LockNumbering(ctx, tx); err != nil {
+		return err
+	}
+	// A park code that changes frees its old one first: the retrieve code
+	// may take it, and the other way round
+	if x.ParkCode != "" {
+		if _, err := tx.Exec(ctx, `UPDATE feature_codes SET code = 'changing' WHERE feature = ? AND code <> ?`, FeaturePark, x.ParkCode); err != nil {
 			return err
 		}
+	}
+	if err := forwarding.SetFeatureCodeOf(ctx, tx, FeatureRetrieve, x.RetrieveCode, s.now()); err != nil {
+		return err
+	}
+	if err := forwarding.SetFeatureCodeOf(ctx, tx, FeaturePark, x.ParkCode, s.now()); err != nil {
+		return err
 	}
 	return s.calls.SetConfig(ctx, tx, KeyMaxParked, strconv.Itoa(x.MaxParkedCalls))
 }

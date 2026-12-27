@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
@@ -195,7 +196,7 @@ func GetFeed(ctx context.Context, q store.Querier, id int64) (Feed, error) {
 func (f FeedFields) check() error {
 	if f.Name != nil {
 		n := strings.TrimSpace(*f.Name)
-		if n == "" || len(n) > maxFeedName || checkText(n) != nil {
+		if n == "" || utf8.RuneCountInString(n) > maxFeedName || checkText(n) != nil {
 			return ErrFeedName
 		}
 		*f.Name = n

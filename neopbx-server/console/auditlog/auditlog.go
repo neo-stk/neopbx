@@ -275,13 +275,26 @@ func OfAccount(ctx context.Context, q store.Querier, account int64, username str
 	args = append(args, id, accountUpdated, `%"email_changed":true%`)
 	args = append(args, sessionEnded, store.TimeValue(since), `%"account_id":"`+id+`"%`)
 	args = append(args, refusedSignIn, store.TimeValue(since), `%"username":`+store.EscapeLike(string(name))+`%`)
-	rows, err := read(ctx, q, `(actor_id = ? AND action IN `+ownIn+`) OR (target_type = 'account' AND target_id = ? AND action IN `+targetIn+`)
+	where := `(actor_id = ? AND action IN ` + ownIn + `) OR (target_type = 'account' AND target_id = ? AND action IN ` + targetIn + `)
 		OR (target_type = 'account' AND target_id = ? AND action = ? AND details LIKE ?)
 		OR (action = ? AND at >= ? AND details LIKE ?)
-		OR (action = ? AND at >= ? AND details LIKE ? ESCAPE '\') ORDER BY at DESC, id DESC LIMIT ?`, append(args, 4*limit))
-	if err != nil {
-		return nil, err
+		OR (action = ? AND at >= ? AND details LIKE ? ESCAPE '\') ORDER BY at DESC, id DESC LIMIT ?`
+	// The copies of one entry fill the rows of an account in many
+	// departments, so read more until there are enough entries or no more rows
+	for n := 4 * limit; ; n *= 4 {
+		rows, err := read(ctx, q, where, append(args, n))
+		if err != nil {
+			return nil, err
+		}
+		if out := foldCopies(rows, limit, id); len(out) == limit || len(rows) < n {
+			return out, nil
+		}
 	}
+}
+
+// foldCopies are the newest limit entries of rows about the account id, the
+// copies WriteForAccount stored of one counted once.
+func foldCopies(rows []Row, limit int, id string) []Row {
 	out := []Row{}
 	for _, r := range rows {
 		if of, ok := r.Details["account_id"]; ok && r.Action == sessionEnded && of != id {
@@ -300,7 +313,7 @@ func OfAccount(ctx context.Context, q store.Querier, account int64, username str
 		}
 		out = append(out, r)
 	}
-	return out, nil
+	return out
 }
 
 // read reads the entries a condition picks.

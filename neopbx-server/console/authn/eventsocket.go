@@ -157,7 +157,13 @@ func (s *Service) checkConsoleSocket(ctx context.Context, cs *ConsoleSocket, ope
 		logging.Logf("authn", "ERROR: read account %d: %v", sess.AccountID, err)
 		return SocketRefusedNoAnswer, false
 	}
-	if !found || !s.Usable(ctx, own) {
+	if !found {
+		return SocketRefusedNoAccount, false
+	}
+	if usable, err := s.Usable(ctx, own); err != nil {
+		logging.Logf("authn", "ERROR: %v", err)
+		return SocketRefusedNoAnswer, false
+	} else if !usable {
 		return SocketRefusedNoAccount, false
 	}
 	// A session that must enrol a second factor first keeps its socket

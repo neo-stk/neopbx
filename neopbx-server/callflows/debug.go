@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
@@ -140,8 +141,8 @@ func (s *Script) Check() error {
 		s.CallerNumber = "+493023125017"
 	}
 	if !reE164Script.MatchString(s.CallerNumber) || (s.DID != "" && !reE164Script.MatchString(s.DID)) ||
-		len(s.CallerName) > 80 || len(s.Inputs) > 50 || len(s.Responses) > 50 || len(s.Lookups) > 50 ||
-		s.MaxSeconds < 0 || s.MaxSeconds > 3600 || len(s.Speech) > 500 || len(s.Hours) > 50 || len(s.ExtensionStates) > 50 ||
+		utf8.RuneCountInString(s.CallerName) > 80 || len(s.Inputs) > 50 || len(s.Responses) > 50 || len(s.Lookups) > 50 ||
+		s.MaxSeconds < 0 || s.MaxSeconds > 3600 || utf8.RuneCountInString(s.Speech) > 500 || len(s.Hours) > 50 || len(s.ExtensionStates) > 50 ||
 		len(s.Queues) > 50 || len(s.Recordings) > 50 ||
 		slices.ContainsFunc(s.Recordings, func(r string) bool { return r != ScriptSpeak && r != ScriptSilent }) {
 		return ErrScriptInvalid

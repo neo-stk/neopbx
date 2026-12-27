@@ -53,9 +53,6 @@ type Store struct {
 	dirOnce sync.Once
 	dir     *Directory
 
-	featOnce sync.Once
-	feat     *Features
-
 	// guard holds the limits against toll fraud (SetGuard); every
 	// reading of the directory carries it in Routing.Guard.
 	guard atomic.Pointer[guardBox]

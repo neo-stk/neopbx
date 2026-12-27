@@ -565,7 +565,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		siteSrv.svc.PushPins(ctx)
 	})
 	if restored != nil {
-		reloadAfterRestore(ctx, cfg, link)
+		reloadAfterRestore(ctx, link)
 	}
 
 	// Desk phones and their fetch log are kept in the database

@@ -186,3 +186,28 @@ func TestAnEmptyPasswordNeverReachesTheDirectory(t *testing.T) {
 		t.Errorf("an empty password reached the directory: binds %q", binds)
 	}
 }
+
+// An entry whose unique id is bytes under a name that does not end in
+// "guid" is followed when it moves, as one of an objectGUID is.
+func TestARenamedEntryIsFoundByItsObjectSid(t *testing.T) {
+	s := directory(t)
+	const was, is = "uid=lea," + baseDN, "uid=lea,ou=sales," + baseDN
+	s.Put(fakeldap.Entry{DN: was, Attrs: map[string][]string{"uid": {"lea"}, "objectClass": {"person"},
+		"objectSid": {"\x01\x05\x00\x00\x00\x00\x00\x05\xe8\x03\x00\x00"}}})
+	c := config(s)
+	c.AttrEntryID = "objectSid"
+	states := func(ref EntryRef) EntryAnswer {
+		t.Helper()
+		got, err := EntryStates(context.Background(), c, local, []EntryRef{ref})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got[0]
+	}
+	ref := EntryRef{DN: was, Name: "lea"}
+	ref.ID = states(ref).ID
+	s.Rename(was, is)
+	if got := states(ref); got.State != EntryHere || got.DN != is {
+		t.Errorf("after the move: %+v (id %s)", got, ref.ID)
+	}
+}

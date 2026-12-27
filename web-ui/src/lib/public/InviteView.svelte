@@ -43,6 +43,8 @@
 
 	type Phase = 'loading' | 'failed' | 'none' | 'invalid' | 'form' | 'done';
 	let phase = $state<Phase>('loading');
+	/** Why the link could not be read */
+	let failure = $state('');
 	let found = $state.raw<LinkInfo | null>(null);
 	let heading = $state<HTMLElement | null>(null);
 
@@ -66,7 +68,10 @@
 			if (err instanceof ApiError && err.status === 404) {
 				onspent?.();
 				phase = 'invalid';
-			} else phase = 'failed';
+			} else {
+				failure = refusalText(err, 'errors.network');
+				phase = 'failed';
+			}
 		}
 	}
 
@@ -112,12 +117,7 @@
 		{#if phase === 'loading'}
 			<States kind="loading" lines={2} />
 		{:else if phase === 'failed'}
-			<States
-				kind="error"
-				message={t('errors.network')}
-				retryLabel={t('errors.try_again')}
-				onretry={() => void load()}
-			/>
+			<States kind="error" message={failure} retryLabel={t('errors.try_again')} onretry={() => void load()} />
 		{:else if phase === 'none'}
 			<p>{t('invite.no_code')}</p>
 			<div><Button href={link('/login')}>{t('errors.go_sign_in')}</Button></div>

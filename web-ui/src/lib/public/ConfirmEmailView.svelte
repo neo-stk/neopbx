@@ -28,6 +28,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import States from '#lib/ui/States.svelte';
 	import PublicFrame from './PublicFrame.svelte';
+	import { refusalText } from './login.ts';
 
 	interface Props {
 		/** The token from the link's fragment; '' when the address had none */
@@ -40,6 +41,8 @@
 
 	type Phase = 'loading' | 'failed' | 'invalid' | 'ask' | 'done' | 'refused';
 	let phase = $state<Phase>('loading');
+	/** Why the link could not be read */
+	let failure = $state('');
 	let found = $state.raw<EmailConfirmationInfo | null>(null);
 	let heading = $state<HTMLElement | null>(null);
 	let busy = $state(false);
@@ -55,7 +58,8 @@
 		phase = 'loading';
 		try {
 			setCsrfToken((await getAuthState()).csrf_token);
-		} catch {
+		} catch (err) {
+			failure = refusalText(err, 'errors.network');
 			phase = 'failed';
 			return;
 		}
@@ -70,7 +74,10 @@
 			if (err instanceof ApiError && err.status === 404) {
 				onspent?.();
 				phase = 'invalid';
-			} else phase = 'failed';
+			} else {
+				failure = refusalText(err, 'errors.network');
+				phase = 'failed';
+			}
 		}
 	}
 
@@ -103,12 +110,7 @@
 		{#if phase === 'loading'}
 			<States kind="loading" lines={2} />
 		{:else if phase === 'failed'}
-			<States
-				kind="error"
-				message={t('errors.network')}
-				retryLabel={t('errors.try_again')}
-				onretry={() => void load()}
-			/>
+			<States kind="error" message={failure} retryLabel={t('errors.try_again')} onretry={() => void load()} />
 		{:else if phase === 'invalid'}
 			<Notice tone="warning" message={t('confirm_email.invalid')} />
 			<div><Button href={link('/login')}>{t('errors.go_sign_in')}</Button></div>

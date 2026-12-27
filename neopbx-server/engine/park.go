@@ -953,7 +953,7 @@ func (e *Engine) findParked(from Extension, slotID, by string) (*parkApp, bool) 
 }
 
 // retrieve moves the caller's channel of c into the parked call and
-// connects it there. c was never published, so it disappears. It reports
+// connects it there. c disappears or ends (takeChannel). It reports
 // false when the channel could not be answered.
 func (e *Engine) retrieve(c *Call, a *parkApp) bool {
 	t := a.call
@@ -969,8 +969,13 @@ func (e *Engine) retrieve(c *Call, a *parkApp) bool {
 }
 
 // takeChannel answers c's caller channel and moves it into t with role.
-// c ends without a record of its own.
+// c ends without a record of its own; one the API placed ends with it
+// (joinCall).
 func (e *Engine) takeChannel(c, t *Call, role LegRole) bool {
+	if c.placed {
+		_, ok := e.joinCall(c, t, role)
+		return ok
+	}
 	leg := c.caller
 	if err := c.Do("answer", func(ctx context.Context, p asterisk.Port) error {
 		return p.Answer(ctx, leg.Channel)

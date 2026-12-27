@@ -128,6 +128,18 @@ func TestAQueueMailsItsSupervisorsWhatItIsSetTo(t *testing.T) {
 		if n := len(queued()); n != 1 || batched() != 2 {
 			t.Fatalf("%d mails and %d kept before the digest, want 1 and 2", n, batched())
 		}
+		// A queue that cannot be read keeps its callers for the next digest
+		rename := func(from, to string) {
+			if _, err := db.Exec(f.ctx, `ALTER TABLE `+from+` RENAME TO `+to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rename("queue_agents", "queue_agents_away")
+		f.s.sendDigests(f.ctx)
+		rename("queue_agents_away", "queue_agents")
+		if n := len(queued()); n != 1 || batched() != 2 {
+			t.Fatalf("%d mails and %d kept after a digest that failed, want 1 and 2", n, batched())
+		}
 		f.s.sendDigests(f.ctx)
 		want = append(want, "clara@fernhill-it.example de queue_digest Anrufer zum Nachsehen in 700 Support")
 		if got := queued(); strings.Join(got, "\n") != strings.Join(want, "\n") || batched() != 0 {

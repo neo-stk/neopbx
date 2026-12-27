@@ -31,7 +31,8 @@
 	import MultiCompanyLine from '#lib/people/MultiCompanyLine.svelte';
 	import { assignableRoles, roleName } from '#lib/people/people.ts';
 	import { roleList } from '#lib/people/roles-cache.svelte.ts';
-	import { failureText } from '#lib/people/step-up.svelte.ts';
+	import StepUpHost from '#lib/people/StepUpHost.svelte';
+	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
@@ -139,9 +140,10 @@
 
 	async function changeRole(m: Member, role: string) {
 		if (!department || role === m.role) return;
+		const d = department;
 		busy = m.user_id;
 		try {
-			await setMember(department.id, m.user_id, role);
+			await withStepUp(() => setMember(d.id, m.user_id, role));
 			line = {
 				message: t('departments.role_changed', {
 					name: m.display_name,
@@ -160,6 +162,7 @@
 
 	async function remove(m: Member) {
 		if (!department) return;
+		const d = department;
 		const ok = await confirm({
 			title: t('departments.remove_member_title'),
 			message: t('departments.remove_member_confirm', { name: m.display_name, department: department.name }),
@@ -168,7 +171,7 @@
 		});
 		if (!ok) return;
 		try {
-			await removeMember(department.id, m.user_id);
+			await withStepUp(() => removeMember(d.id, m.user_id));
 			line = { message: t('departments.member_removed', { name: m.display_name }), tone: 'ok' };
 			void load();
 			void loadMembers();
@@ -391,7 +394,6 @@
 	{#if adding}
 		<AddMemberDialog
 			{department}
-			members={new Set(members.map((m) => m.user_id))}
 			onclose={() => (adding = false)}
 			onsaved={() => {
 				void load();
@@ -399,6 +401,7 @@
 			}}
 		/>
 	{/if}
+	<StepUpHost />
 {/if}
 
 <style>

@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.2.2-dev.13"
+VERSION="1.2.2-dev.16"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="1.2.2-dev.12"
-PIN_COMMIT="5ba5af9aa92818b80f19d1d5b97f24408c44247b"
-PIN_SERVER_AMD64="sha256:f4eddc40d99446e86c3636b598350b7b5d0ede936ae2d51e31297a32a606419d"
-PIN_SERVER_ARM64="sha256:b370316d842217fc1221c988a808e506c78f10be6dad99c8acde906f6f8b20f6"
+PIN_VERSION="1.2.2-dev.15"
+PIN_COMMIT="a4bc6468c3990881adace61e72df4e86c132261b"
+PIN_SERVER_AMD64="sha256:32e6fbb2d149dfb0de9bac6f0dc371fce6d5ad0e21de60ea02b630d9d7e81b24"
+PIN_SERVER_ARM64="sha256:3fa1d372bfba77e9f4dda13d114ec208ba0ff0d9320db75c9a776f778c49ec43"
 PIN_ASTERISK_REF="24.0.0-8fb1cf2841b2"
 PIN_ASTERISK_AMD64="sha256:443fd83d4322d300fa564af4027472f4f415c8ef370d0f6e2d0534542b497d65"
 PIN_ASTERISK_ARM64="sha256:52b9df780b54f04060fabbbd58c4ff38d72217173b545bb973e6afad14aaf02f"
@@ -1111,7 +1111,7 @@ remove_firewall() {
 		systemctl disable --now "$FIREWALL_UNIT" >/dev/null 2>&1 || true
 		rm -f "$(at "$UNIT_DIR/$FIREWALL_UNIT")"
 		systemctl reset-failed "$FIREWALL_UNIT" >/dev/null 2>&1 || true
-		systemctl daemon-reload
+		reload_units
 	fi
 	if command -v nft >/dev/null 2>&1 && nft list table inet neopbx_sip_neopbx >/dev/null 2>&1; then
 		nft delete table inet neopbx_sip_neopbx || warn "Could not remove the firewall table inet neopbx_sip_neopbx."
@@ -1696,7 +1696,7 @@ write_livekit() {
 			systemctl disable --now "$LIVEKIT_UNIT" >/dev/null 2>&1 || true
 			systemctl reset-failed "$LIVEKIT_UNIT" 2>/dev/null || true
 			rm -f "$(at "$UNIT_DIR/$LIVEKIT_UNIT")"
-			systemctl daemon-reload
+			reload_units
 			ok "Meetings are off: $LIVEKIT_UNIT is removed"
 		fi
 		rm -rf "$(at "$LIVEKIT_DIR")"
@@ -1707,7 +1707,7 @@ write_livekit() {
 	fi
 	install_livekit
 	livekit_unit | write_file "$UNIT_DIR/$LIVEKIT_UNIT" 0644
-	systemctl daemon-reload
+	reload_units
 }
 
 # apply_meetings: the server reads the meetings' settings, and writes
@@ -1726,7 +1726,7 @@ apply_meetings() {
 		rm -f "$(at "$LIVEKIT_CONFIG")"
 		local base
 		base=$(restarts "$SERVER_UNIT")
-		systemctl restart "$SERVER_UNIT"
+		systemctl restart "$SERVER_UNIT" || true
 		wait_server "$base" || {
 			journal "$SERVER_UNIT"
 			die "The server did not come up with the new meetings settings." "Its log: sudo bash $OPT/neopbx.sh logs server"
@@ -2102,7 +2102,7 @@ write_bundled() {
 		remove_bundled_unit "$SIP_UNIT" "$SIP_DIR"
 		remove_bundled_unit "$VALKEY_UNIT" "$VALKEY_DIR"
 		if [ "$REMOVED_UNITS" = true ]; then
-			systemctl daemon-reload
+			reload_units
 			ok "Dial-in by phone is off: $SIP_UNIT and $VALKEY_UNIT are removed"
 		fi
 		local key
@@ -2122,7 +2122,7 @@ write_bundled() {
 		die "LiveKit SIP does not start on this system: $("$(at "$SIP_DIR/bin/livekit-sip")" --help 2>&1 | tail -n 1)"
 	valkey_unit | write_file "$UNIT_DIR/$VALKEY_UNIT" 0644
 	sip_unit | write_file "$UNIT_DIR/$SIP_UNIT" 0644
-	systemctl daemon-reload
+	reload_units
 }
 
 # bundled_want DIR PROGRAM CONFIG: what a unit should run, the SHA-256 of
@@ -2496,6 +2496,13 @@ cmd_realnet_timer() {
 	esac
 }
 
+# reload_units has systemd read the changed units. An error of systemd's must
+# not end an update half-way: what does not start is noticed by the checks after
+# it, which go back to the version before (#3190)
+reload_units() {
+	systemctl daemon-reload || warn "systemd could not read the changed units: systemctl daemon-reload says why."
+}
+
 # write_system_files: units, rotation, the command line, and systemd told
 write_system_files() {
 	if sip_firewall_wanted && ! command -v nft >/dev/null 2>&1; then
@@ -2524,7 +2531,7 @@ write_system_files() {
 	cli_wrapper | write_file "$CLI" 0755
 	install -d -m 0755 "$(at "${COPY_CONFIG%/*}")"
 	copy_config_script | write_file "$COPY_CONFIG" 0755
-	systemctl daemon-reload
+	reload_units
 	systemctl enable --now "$LOGROTATE_TIMER" >/dev/null 2>&1 || warn "Could not start $LOGROTATE_TIMER."
 	systemctl enable --now "$UPDATE_PATH" >/dev/null 2>&1 || warn "Could not start $UPDATE_PATH."
 	if sip_firewall_wanted; then
@@ -3024,7 +3031,7 @@ cmd_install() {
 	# Before the server listens: the first-run setup asks for this code
 	make_setup_code || true
 	step "Starting the server"
-	systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1
+	systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1 || true
 	wait_server || {
 		journal "$SERVER_UNIT"
 		die "The server did not come up." "Its log: sudo bash $OPT/neopbx.sh logs server"
@@ -3032,7 +3039,7 @@ cmd_install() {
 	state_set meetings_settings "$(meetings_settings)"
 	systemctl enable --now "$KEEPER_UNIT" >/dev/null 2>&1 || warn "Could not start $KEEPER_UNIT."
 	step "Starting Asterisk"
-	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
+	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 	wait_asterisk || {
 		journal "$ASTERISK_UNIT"
 		die "Asterisk did not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
@@ -3746,7 +3753,7 @@ rollback_server() {
 	fi
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	base=$(restarts "$SERVER_UNIT")
-	systemctl start "$SERVER_UNIT"
+	systemctl start "$SERVER_UNIT" || true
 	if ! wait_server "$base"; then
 		[ "$restored" = false ] || [ -z "$ASIDE" ] || warn "The database of the new version lies in $ASIDE."
 		return 1
@@ -3779,11 +3786,11 @@ update_server() {
 		if active "$SERVER_UNIT" && [ "$SOUNDS_CHANGED" = true ]; then
 			# The server installs the sound packs at its start
 			step "Restarting the server for the new sound packs"
-			systemctl restart "$SERVER_UNIT"
+			systemctl restart "$SERVER_UNIT" || true
 			wait_server || die "The server did not come up." "Its log: sudo bash $OPT/neopbx.sh logs server"
 		fi
 		active "$SERVER_UNIT" || {
-			systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1
+			systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1 || true
 			wait_server || die "The server did not come up." "Its log: sudo bash $OPT/neopbx.sh logs server"
 		}
 		return
@@ -3799,7 +3806,10 @@ update_server() {
 	fits=$(opens "$bin")
 	COPY_BEFORE=$(copy_info at)
 	SNAPSHOT_MADE=false
-	systemctl stop "$SERVER_UNIT"
+	if ! systemctl stop "$SERVER_UNIT" && active "$SERVER_UNIT"; then
+		die "The update stopped before it changed anything: systemd could not stop the server. It runs $(state_get server_version)." \
+			"systemctl status $SERVER_UNIT says why. Then update again."
+	fi
 	if [ "$SERVER_COPIES" != true ] && ! snapshot_db; then
 		# Nothing changed yet: the server before starts again
 		local again
@@ -3815,10 +3825,10 @@ update_server() {
 	server_env_missing "$bin"
 	write_system_files
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
-	systemctl enable "$SERVER_UNIT" >/dev/null 2>&1
+	systemctl enable "$SERVER_UNIT" >/dev/null 2>&1 || warn "The server may not start with the computer: systemctl enable $SERVER_UNIT says why."
 	local base
 	base=$(restarts "$SERVER_UNIT")
-	systemctl start "$SERVER_UNIT"
+	systemctl start "$SERVER_UNIT" || true
 	if wait_server "$base"; then
 		rm -f "$bin.older"
 		ok "The server runs $NEW_SERVER_VERSION; the binary before is $OPT/bin/neopbx-server.prev"
@@ -3871,7 +3881,7 @@ update_asterisk() {
 	start)
 		step "Starting Asterisk"
 		state_set asterisk_changed_by ""
-		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
+		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 		wait_asterisk || die "Asterisk did not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
 		return
 		;;
@@ -3893,7 +3903,7 @@ update_asterisk() {
 	systemctl stop "$ASTERISK_UNIT" || true
 	swap_asterisk "$NEW_TARBALL"
 	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
-	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
+	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 	if wait_asterisk; then
 		ok "Asterisk runs $NEW_ASTERISK_REF; the tree before is $OPT/asterisk.prev"
 		# Going back from this version puts that tree back too (#823)
@@ -3915,7 +3925,7 @@ update_asterisk() {
 		state_set asterisk_changed_by ""
 	fi
 	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
-	systemctl start "$ASTERISK_UNIT"
+	systemctl start "$ASTERISK_UNIT" || true
 	wait_asterisk || die "The new Asterisk did not come up, and the one before does not either." \
 		"Look at the log: sudo bash $OPT/neopbx.sh logs asterisk"
 	die "The Asterisk update failed and was rolled back."
@@ -3946,7 +3956,7 @@ rollback_asterisk() {
 	state_set asterisk_ref "$(sed -n 's/^recipe_ref=//p' "$dir/share/neopbx/buildinfo.txt" 2>/dev/null)"
 	state_set asterisk_changed_by "$2"
 	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
-	systemctl start "$ASTERISK_UNIT"
+	systemctl start "$ASTERISK_UNIT" || true
 	wait_asterisk || die "The Asterisk build from before does not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
 	ok "Asterisk runs $(state_get asterisk_ref) again; the newer build is $OPT/asterisk.prev"
 }
@@ -4344,7 +4354,7 @@ cmd_start() {
 		local was=false
 		! active "$SERVER_UNIT" || was=true
 		systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
-		systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1
+		systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1 || true
 		wait_server || {
 			journal "$SERVER_UNIT"
 			die "The server did not come up." "Its log: sudo bash $OPT/neopbx.sh logs server"
@@ -4354,7 +4364,7 @@ cmd_start() {
 	fi
 	if [ "$TARGET" != server ]; then
 		systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
-		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
+		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 		wait_asterisk || {
 			journal "$ASTERISK_UNIT"
 			die "Asterisk did not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"

@@ -204,10 +204,11 @@ func (s Site) check() error {
 
 func checkStore(ctx context.Context, q store.Querier, s Site) error {
 	var n int
-	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM sites WHERE lower(name) = lower(?) AND id <> ?`, s.Name, s.ID).Scan(&n); err != nil {
+	taken, err := store.NameTaken(ctx, q, "sites", s.Name, s.ID, "")
+	if err != nil {
 		return err
 	}
-	if n > 0 {
+	if taken {
 		return ErrNameTaken
 	}
 	if s.DepartmentID != nil {

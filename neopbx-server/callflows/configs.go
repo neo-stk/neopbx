@@ -322,6 +322,8 @@ func (c *checker) configs() {
 			c.variable("variable", x.Variable, true, expr.String)
 			c.integer("max_seconds", x.MaxSeconds)
 			c.integer("silence_seconds", x.SilenceSeconds)
+			c.integer("quiet_level", x.QuietLevel)
+			c.integer("heard_ms", x.HeardMS)
 			c.key("stop_key", x.StopKey)
 		case *TransferConfig:
 			switch x.Target {

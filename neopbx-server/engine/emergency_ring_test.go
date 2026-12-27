@@ -289,6 +289,22 @@ func TestAnEmergencyCallKeepsALineThatAnswersAtItsRingTime(t *testing.T) {
 			h.assertClean()
 		})
 	}
+	t.Run("the last line, the timer handled first", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		h.carrierA.SetNumber("112", fake.Behaviour{FailCause: asterisk.CauseCongestion})
+		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: h.eng.cfg.OutboundRingTimeout})
+		h.a1.Dial("112")
+		h.settle()
+		h.ast.HoldEvents(lineChannel(h, "2"))
+		h.advance(h.eng.cfg.OutboundRingTimeout + time.Second)
+		h.ast.ReleaseEvents(lineChannel(h, "2"))
+		h.settle()
+		if !h.a1.TalksTo(h.carrierB) {
+			t.Fatalf("the last line's answer was cut: %v", h.ast.Leftovers())
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	})
 }
 
 // A line with a second server (#213, #2320, #2347): the ring time counts

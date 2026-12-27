@@ -248,11 +248,11 @@ func checkDepartment(ctx context.Context, tx *store.Tx, d Department) error {
 	if name == "" || len([]rune(name)) > 80 {
 		return ErrDepartmentName
 	}
-	var taken int
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM departments WHERE lower(name) = lower(?) AND id <> ?`, name, d.ID).Scan(&taken); err != nil {
+	taken, err := store.NameTaken(ctx, tx, "departments", name, d.ID, "")
+	if err != nil {
 		return err
 	}
-	if taken > 0 {
+	if taken {
 		return ErrDepartmentNameTaken
 	}
 	if _, err := CheckPromptSet(ctx, tx, d.PromptSetID, d.ID); err != nil {

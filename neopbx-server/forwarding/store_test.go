@@ -163,6 +163,33 @@ func TestScheduleChangesTheStatusInTheDepartmentsZone(t *testing.T) {
 	})
 }
 
+// A time with a sign reads as a time: it is kept as the clock shows it, and
+// an entry an older version kept as it was sent runs too.
+func TestAScheduleTimeWithASignRuns(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.now = start.Add(-2 * time.Hour) // Monday 09:00 in Berlin
+		var id int64
+		f.tx(func(tx *store.Tx) (err error) {
+			id, err = f.s.CreateScheduleEntry(f.ctx, tx, forwarding.ScheduleEntry{ExtensionID: f.alice, Time: "+9:00", Status: forwarding.Custom1})
+			return err
+		})
+		if e, err := forwarding.ListSchedule(f.ctx, db, f.alice); err != nil || len(e) != 1 || e[0].Time != "09:00" {
+			t.Fatalf("saved as %+v %v", e, err)
+		}
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE status_schedule SET at_time = '+9:00' WHERE id = ?`, id)
+			return err
+		})
+		if err := f.s.Tick(f.ctx, map[int64]string{}); err != nil {
+			t.Fatal(err)
+		}
+		if info, _ := f.s.GetStatus(f.ctx, db, f.alice); info.Status != forwarding.Custom1 {
+			t.Errorf("at 09:00 the status is %s", info.Status)
+		}
+	})
+}
+
 func TestScheduleOffChangesNoStatusButTemporaryStatusesStillEnd(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)

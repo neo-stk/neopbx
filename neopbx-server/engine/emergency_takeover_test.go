@@ -152,8 +152,14 @@ func behindTheDial(t *testing.T, h *routingHarness, between func()) {
 // engine knows of: an originate whose answer the former engine missed.
 func strayLeg(t *testing.T, h *routingHarness) {
 	t.Helper()
+	strayLegOn(t, h, "1")
+}
+
+// strayLegOn is strayLeg for a leg on another line.
+func strayLegOn(t *testing.T, h *routingHarness, trunk string) {
+	t.Helper()
 	ctx := context.Background()
-	if _, err := h.ast.Originate(ctx, asterisk.OriginateRequest{ID: "c1-9", Endpoint: "PJSIP/112@trk-1",
+	if _, err := h.ast.Originate(ctx, asterisk.OriginateRequest{ID: "c1-9", Endpoint: "PJSIP/112@" + TrunkEndpointPrefix + trunk,
 		AppArgs: []string{"leg", "c1"}, Variables: map[string]string{EmergencyVar: "c1:callee"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -377,6 +383,105 @@ func TestTakeoverRule2TheCallsLineLegs(t *testing.T) {
 		h.a1.HangUp()
 		h.assertClean()
 	})
+	// The mark tells that it is the call's, but the channel itself cannot be
+	// read then: it may be a line that rings
+	for name, marks := range map[string]int{"as it joins the dial": 3, "as the clean-up asks about it": 9} {
+		t.Run("a channel that cannot be read "+name, func(t *testing.T) {
+			h, third := withLine3(t)
+			var first asterisk.ChannelID
+			var reads *readsFail
+			behindTheDial(t, h, func() {
+				first = lineChannel(h, "2")
+				h.ast.FailVariableReads(first, marks)
+				reads = &readsFail{Port: h.ast, id: first, from: 1, to: 1}
+				h.cfg.Asterisk = reads
+			})
+			h.advance(emergencyPairWait - time.Second)
+			if n := len(h.carrierB.Dials()) + len(third.Dials()); n != 1 {
+				t.Fatalf("within the hold: lines 2 and 3 were dialled %d times, want line 2's one ringing call", n)
+			}
+			h.advance(4 * recheckEvery)
+			if reads.n < 2 {
+				t.Fatalf("the channel was read %d times, want again after the failed read", reads.n)
+			}
+			if _, err := h.ast.Channel(context.Background(), first); err != nil {
+				t.Fatalf("the ringing line leg was ended: %v", err)
+			}
+			h.carrierB.Answer()
+			h.settle()
+			h.advance(time.Second)
+			if !h.a1.TalksTo(h.carrierB) || h.carrierB.Calls() != 1 || third.Calls() != 0 {
+				t.Fatalf("its answer did not connect alone: line 2 %d calls, line 3 %d; %v", h.carrierB.Calls(), third.Calls(), h.ast.Leftovers())
+			}
+			h.a1.HangUp()
+			h.assertClean()
+		})
+	}
+	// As with a mark that cannot be read: the call moves on after the hold, and
+	// the channel joins once it is read
+	for name, beside := range map[string]bool{"alone": false, "beside the snapshot's leg": true} {
+		t.Run("a channel that cannot be read for long, "+name, func(t *testing.T) {
+			h, third := withLine3(t)
+			var id asterisk.ChannelID
+			if beside {
+				ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+				h.restart(func() {
+					id = "c1-9"
+					h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+					strayLegOn(t, h, "2")
+					h.ast.FailChannelReads(id, 1000)
+				})
+				h.advance(DefaultEmergencyRing - 2*time.Second)
+			} else {
+				behindTheDial(t, h, func() {
+					id = lineChannel(h, "2")
+					h.ast.FailChannelReads(id, 1000)
+				})
+				h.advance(emergencyPairWait - time.Second)
+				if n := len(h.carrierB.Dials()) + len(third.Dials()); n != 1 {
+					t.Fatalf("within the hold: lines 2 and 3 were dialled %d times", n)
+				}
+			}
+			h.advance(recheckEvery + time.Second)
+			// Nobody knows whose line it is on: line 2 is next in the route
+			if n := len(h.carrierB.Dials()); n != 2 || h.carrierB.Calls() != 2 || h.carrierA.Calls() != 0 {
+				t.Fatalf("after it: line 2 %d dials, %d calls, line 1 %d calls", n, h.carrierB.Calls(), h.carrierA.Calls())
+			}
+			h.carrierB.Answer() // the first of the two
+			h.settle()
+			h.ast.FailChannelReads(id, 0)
+			h.advance(recheckEvery + time.Second)
+			if !h.a1.TalksTo(h.carrierB) || h.carrierB.Calls() != 1 || third.Calls() != 0 {
+				t.Fatalf("its answer did not connect alone: line 2 %d calls; %v", h.carrierB.Calls(), h.ast.Leftovers())
+			}
+			h.a1.HangUp()
+			h.assertClean()
+		})
+	}
+	// Version 1.2 kept such a channel as a leg without a line
+	t.Run("a leg without a line in the snapshot", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		behindTheDial(t, h, nil)
+		h.advance(time.Second)
+		h.restart(func() {
+			editSnapshots(t, h, func(m map[string]any) {
+				for _, l := range m["legs"].([]any)[1:] {
+					delete(l.(map[string]any), "trunk")
+				}
+			})
+		})
+		h.advance(emergencyPairWait + time.Second)
+		if n := len(h.carrierB.Dials()); n != 1 || h.carrierB.Calls() != 1 {
+			t.Fatalf("line 2 was dialled %d times and has %d calls, want its one ringing call kept", n, h.carrierB.Calls())
+		}
+		h.carrierB.Answer()
+		h.settle()
+		if !h.a1.TalksTo(h.carrierB) {
+			t.Fatalf("the answer on line 2 did not connect: %v", h.ast.Leftovers())
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	})
 	t.Run("a channel whose mark is read only after the caller talks is released", func(t *testing.T) {
 		h := newRoutingHarness(t)
 		var stray asterisk.ChannelID
@@ -580,6 +685,360 @@ func TestTakeoverRule4ALiveLegsRingTime(t *testing.T) {
 		}
 		h.assertClean()
 	})
+}
+
+// A line leg Asterisk cannot tell about as its ring time runs out may have
+// answered while no engine ran: the dial asks again for the pair wait at most.
+func TestTakeoverRule4ALegUnreadAtItsRingTime(t *testing.T) {
+	// The restart lasts until past the ring time and the pair wait
+	over := func(t *testing.T, between func(h *routingHarness)) *routingHarness {
+		h := newRoutingHarness(t)
+		h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		h.a1.Dial("112")
+		h.advance(2 * time.Second)
+		h.restart(func() {
+			h.clk.Advance(DefaultEmergencyRing + emergencyPairWait)
+			between(h)
+		})
+		return h
+	}
+	t.Run("it answered", func(t *testing.T) {
+		h := over(t, func(h *routingHarness) {
+			line := lineChannel(h, "1")
+			h.carrierA.Answer()
+			for h.ast.Pending() > 0 {
+				<-h.ast.Events()
+			}
+			h.ast.FailChannelReads(line, 4)
+		})
+		h.advance(emergencyPairWait)
+		if !h.a1.TalksTo(h.carrierA) || len(h.carrierB.Dials()) != 0 {
+			t.Fatalf("line 1's answer did not connect: line 2 %d dials; %v", len(h.carrierB.Dials()), h.ast.Leftovers())
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("it cannot be read any more", func(t *testing.T) {
+		h := over(t, func(h *routingHarness) { h.ast.FailChannelReads(lineChannel(h, "1"), 1000) })
+		h.advance(emergencyPairWait - time.Second)
+		if h.carrierA.Calls() != 1 || h.carrierB.Calls() != 0 {
+			t.Fatalf("within the pair wait: line 1 %d calls, line 2 %d", h.carrierA.Calls(), h.carrierB.Calls())
+		}
+		h.advance(recheckEvery + time.Second)
+		if h.carrierA.Calls() != 0 || h.carrierB.Calls() != 1 {
+			t.Fatalf("after it: line 1 %d calls, line 2 %d", h.carrierA.Calls(), h.carrierB.Calls())
+		}
+		h.a1.HangUp()
+		h.advance(stockAgain) // the check after the reconnect asks no more
+		h.assertClean()
+	})
+}
+
+// A line leg the dial learns of only after the takeover, because Asterisk
+// failed a read, has the ring time of rule 4 too: with another line to go
+// the dial moves on after the emergency ring time, else the leg rings on.
+func TestTakeoverRule4ALegLearnedLate(t *testing.T) {
+	unread := map[string]func(h *routingHarness){
+		"its channel could not be read": func(h *routingHarness) { h.ast.FailChannelReads(lineChannel(h, "2"), 1) },
+		"its mark could not be read":    func(h *routingHarness) { h.ast.FailVariableReads(lineChannel(h, "2"), 3) },
+	}
+	for name, fail := range unread {
+		t.Run(name+", another line to go", func(t *testing.T) {
+			h, third := withLine3(t)
+			behindTheDial(t, h, func() { fail(h) })
+			h.advance(DefaultEmergencyRing - 5*time.Second)
+			if h.carrierB.Calls() != 1 || third.Calls() != 0 {
+				t.Fatalf("within its ring time: line 2 %d calls, line 3 %d", h.carrierB.Calls(), third.Calls())
+			}
+			h.advance(6 * time.Second)
+			if h.carrierB.Calls() != 0 || third.Calls() != 1 {
+				t.Fatalf("after its ring time: line 2 %d calls, line 3 %d", h.carrierB.Calls(), third.Calls())
+			}
+			third.Answer()
+			h.settle()
+			if !h.a1.TalksTo(third) {
+				t.Fatalf("the answer on line 3 did not connect: %v", h.ast.Leftovers())
+			}
+			h.a1.HangUp()
+			h.assertClean()
+		})
+		t.Run(name+", the last line", func(t *testing.T) {
+			h := newRoutingHarness(t)
+			behindTheDial(t, h, func() { fail(h) })
+			h.advance(h.eng.cfg.OutboundRingTimeout - 5*time.Second)
+			if n := len(h.carrierB.Dials()); n != 1 || h.carrierB.Calls() != 1 {
+				t.Fatalf("line 2 was dialled %d times and has %d calls, want its one ringing call kept", n, h.carrierB.Calls())
+			}
+			h.advance(6 * time.Second)
+			if n := len(h.carrierB.Dials()); n != 2 || h.carrierB.Calls() != 1 {
+				t.Fatalf("after the ring time: line 2 %d dials, %d calls; want it dialled again", n, h.carrierB.Calls())
+			}
+			// Line 1 failed before the restart: the dial does not go back to it
+			h.advance(h.eng.cfg.OutboundRingTimeout + 10*time.Second)
+			if n := len(h.carrierA.Dials()); n != 1 {
+				t.Fatalf("line 1, which failed, was dialled %d times", n)
+			}
+			h.a1.HangUp()
+			h.assertClean()
+		})
+	}
+}
+
+// The ring time of a line leg learned late (rule 4) beside what else goes on
+// with the dial: another leg that rings, fails or runs out of time before, and
+// the other server of a line. An answer is never cut, and no line that was not
+// tried waits behind one that was.
+func TestTakeoverRule4ALegLearnedLateBesideOthers(t *testing.T) {
+	hour := fake.Behaviour{AnswerAfter: time.Hour}
+	// rings checks which lines ring, each with one call, and that no other does
+	rings := func(t *testing.T, h *routingHarness, when string, on ...*fake.Phone) {
+		t.Helper()
+		all := 0
+		for id := range h.r.Trunks {
+			for _, ep := range []string{id, id + SecondServerSuffix} {
+				if ch := lineChannelAt(h, TrunkEndpointPrefix+ep); ch != "" {
+					all++
+				}
+			}
+		}
+		for _, p := range on {
+			if p.Calls() != 1 {
+				t.Fatalf("%s: a line that should ring has %d calls; %v", when, p.Calls(), h.ast.Leftovers())
+			}
+		}
+		if all != len(on) || len(h.liveCalls()) != 1 {
+			t.Fatalf("%s: %d lines ring, want %d; %d live calls; %v", when, all, len(on), len(h.liveCalls()), h.ast.Leftovers())
+		}
+	}
+	// markReadAt makes the reads of the stray leg's mark fail until the
+	// recheck n: it is read at the start and at the takeover before
+	markReadAt := func(h *routingHarness, n int) { h.ast.FailVariableReads("c1-9", 1+n) }
+	// line1Rings rings line 1 for d with every other line ringing on
+	line1Rings := func(h *routingHarness, d time.Duration) {
+		h.carrierA.SetNumber("112", hour)
+		h.carrierB.SetNumber("112", hour)
+		h.a1.Dial("112")
+		h.advance(d)
+	}
+	// line1StartedLater moves the start of line 1's leg in the snapshots
+	line1StartedLater := func(t *testing.T, h *routingHarness, d time.Duration) {
+		editSnapshots(t, h, func(m map[string]any) {
+			dial := m["dial"].(map[string]any)
+			ends, err := time.Parse(time.RFC3339Nano, dial["ends"].(string))
+			if err != nil {
+				t.Fatal(err)
+			}
+			dial["ends"] = ends.Add(d)
+		})
+	}
+
+	t.Run("another line rings: both ring to the later end", func(t *testing.T) {
+		h, third := withLine3(t)
+		line1Rings(h, 10*time.Second)
+		h.restart(func() { strayLegOn(t, h, "2"); markReadAt(h, 2) })
+		h.advance(DefaultEmergencyRing - 2*time.Second)
+		rings(t, h, "before the later end", h.carrierA, h.carrierB)
+		h.advance(3 * time.Second)
+		rings(t, h, "after it", third)
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("the other line's time ran out before, and its own is over", func(t *testing.T) {
+		h, third := withLine3(t)
+		line1Rings(h, 2*time.Second)
+		h.restart(func() {
+			strayLegOn(t, h, "2")
+			line1StartedLater(t, h, 3*time.Second)
+			h.clk.Advance(27 * time.Second)
+			markReadAt(h, 3)
+		})
+		h.advance(2*recheckEvery - time.Second)
+		rings(t, h, "after line 1's ring time", h.carrierB)
+		h.advance(2*recheckEvery + time.Second)
+		rings(t, h, "once line 2's leg was read", third)
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("the other line failed before: its own time counts", func(t *testing.T) {
+		h, third := withLine3(t)
+		line1Rings(h, 2*time.Second)
+		h.restart(func() {
+			strayLegOn(t, h, "2")
+			line1StartedLater(t, h, 10*time.Second)
+			markReadAt(h, 2)
+		})
+		h.carrierA.HangUp()
+		h.advance(DefaultEmergencyRing - time.Second)
+		rings(t, h, "within its ring time", h.carrierB)
+		h.advance(2 * time.Second)
+		rings(t, h, "after its ring time", third)
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("the last hop failed and its time ran out before", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		line1Rings(h, 2*time.Second)
+		h.carrierA.HangUp()
+		h.advance(h.eng.cfg.OutboundRingTimeout - 4*time.Second)
+		h.restart(func() { strayLeg(t, h); markReadAt(h, 3) })
+		h.carrierB.HangUp()
+		h.advance(2 * recheckEvery)
+		rings(t, h, "after line 2's ring time", h.carrierA)
+		h.advance(2 * recheckEvery)
+		h.carrierA.Answer()
+		h.settle()
+		if !h.a1.TalksTo(h.carrierA) {
+			t.Fatalf("line 1's answer did not connect: %v", h.ast.Leftovers())
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("a leg that cannot be read yet may have answered", func(t *testing.T) {
+		h, third := withLine3(t)
+		behindTheDial(t, h, func() {
+			strayLegOn(t, h, "3")
+			h.clk.Advance(DefaultEmergencyRing + time.Second)
+			third.Answer()
+			for h.ast.Pending() > 0 {
+				<-h.ast.Events()
+			}
+			h.ast.FailChannelReads(lineChannel(h, "2"), 1)
+			h.ast.FailChannelReads("c1-9", 1000)
+		})
+		h.advance(4 * recheckEvery)
+		h.ast.FailChannelReads("c1-9", 0)
+		h.advance(recheckEvery)
+		if !h.a1.TalksTo(third) || h.carrierB.Calls() != 0 {
+			t.Fatalf("line 3's answer did not connect alone: line 2 %d calls; %v", h.carrierB.Calls(), h.ast.Leftovers())
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	// Its first read tells the answer, no read after it works
+	for name, marks := range map[string]int{"as it joins": 3, "at the takeover": 0} {
+		t.Run("a leg that answered and cannot be read again "+name, func(t *testing.T) {
+			h, third := withLine3(t)
+			behindTheDial(t, h, func() {
+				id := lineChannel(h, "2")
+				h.clk.Advance(DefaultEmergencyRing)
+				h.carrierB.Answer()
+				for h.ast.Pending() > 0 {
+					<-h.ast.Events()
+				}
+				h.ast.FailVariableReads(id, marks)
+				h.cfg.Asterisk = &readsFail{Port: h.ast, id: id, from: 2, to: 1000}
+			})
+			h.advance(4 * recheckEvery)
+			if !h.a1.TalksTo(h.carrierB) || len(third.Dials()) != 0 {
+				t.Fatalf("line 2's answer did not connect: line 3 %d dials; %v", len(third.Dials()), h.ast.Leftovers())
+			}
+			h.a1.HangUp()
+			h.advance(stockAgain) // the check after the reconnect asks no more
+			h.assertClean()
+		})
+	}
+	t.Run("both lines left ring: neither is cut for the other", func(t *testing.T) {
+		h, third := withLine3(t)
+		behindTheDial(t, h, func() {
+			strayLegOn(t, h, "3")
+			h.ast.FailChannelReads(lineChannel(h, "2"), 1)
+			h.ast.FailChannelReads("c1-9", 1)
+		})
+		h.advance(h.eng.cfg.OutboundRingTimeout - 5*time.Second)
+		rings(t, h, "with no line left that does not ring", h.carrierB, third)
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("the second server of the snapshot's line: the next line follows", func(t *testing.T) {
+		h, second := newSecondHarness(t, nil)
+		second.SetNumber("112", hour)
+		line1Rings(h, 2*time.Second)
+		old := snapshots(h)
+		h.carrierA.HangUp()
+		h.advance(time.Second)
+		h.restart(func() {
+			putSnapshots(h, old)
+			h.ast.FailChannelReads(lineChannel(h, "1"), 2)
+		})
+		h.advance(DefaultEmergencyRing - 3*time.Second)
+		rings(t, h, "within the second server's ring time", second)
+		h.advance(3 * time.Second)
+		rings(t, h, "after it", h.carrierB)
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("the snapshot's line has a second server: an untried line goes first", func(t *testing.T) {
+		h, third := withLine3(t)
+		second := secondServerOf(h, "1")
+		line1Rings(h, 2*time.Second)
+		old := snapshots(h)
+		h.carrierA.HangUp()
+		h.settle()
+		second.HangUp()
+		h.advance(time.Second)
+		h.restart(func() {
+			putSnapshots(h, old)
+			h.ast.FailChannelReads(lineChannel(h, "2"), 1)
+		})
+		h.advance(DefaultEmergencyRing - 3*time.Second)
+		rings(t, h, "within line 2's ring time", h.carrierB)
+		h.advance(3 * time.Second)
+		rings(t, h, "after it", third)
+		// Never dropped (P42): line 2 again, then line 1's second server
+		h.advance(2 * DefaultEmergencyRing)
+		rings(t, h, "once the route is through", second)
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("the line's own second server is next", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		second := secondServerOf(h, "2")
+		behindTheDial(t, h, func() { h.ast.FailChannelReads(lineChannel(h, "2"), 1) })
+		h.advance(DefaultEmergencyRing + time.Second)
+		rings(t, h, "after the first server's ring time", second)
+		h.a1.HangUp()
+		h.assertClean()
+	})
+}
+
+// secondServerOf gives a line a second server, which rings for an hour on 112.
+func secondServerOf(h *routingHarness, trunk string) *fake.Phone {
+	tr := h.r.Trunks[trunk]
+	tr.Second = true
+	h.r.Trunks[trunk] = tr
+	p := h.ast.AddPhone(TrunkEndpointPrefix+trunk+SecondServerSuffix, asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Hour})
+	p.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+	return p
+}
+
+// lineChannelAt is the live channel on a line's endpoint.
+func lineChannelAt(h *routingHarness, endpoint string) asterisk.ChannelID {
+	ctx := context.Background()
+	app, _ := h.ast.Application(ctx)
+	for _, id := range app.Channels {
+		if ch, err := h.ast.Channel(ctx, id); err == nil && strings.HasSuffix(ch.Endpoint(), endpoint) {
+			return id
+		}
+	}
+	return ""
+}
+
+// readsFail is an Asterisk that cannot tell about a channel from one time it
+// is asked to another; n counts the times.
+type readsFail struct {
+	asterisk.Port
+	id          asterisk.ChannelID
+	from, to, n int
+}
+
+func (p *readsFail) Channel(ctx context.Context, id asterisk.ChannelID) (asterisk.Channel, error) {
+	if id == p.id {
+		if p.n++; p.n >= p.from && p.n <= p.to {
+			return asterisk.Channel{}, &asterisk.Error{Op: "get channel", Kind: asterisk.ErrFailed, Status: 500}
+		}
+	}
+	return p.Port.Channel(ctx, id)
 }
 
 // Rule 5: the next hop goes out only when no line leg is alive: the first

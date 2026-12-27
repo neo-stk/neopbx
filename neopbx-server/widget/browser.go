@@ -20,13 +20,13 @@ func BrowserName(ua string) string {
 	has := func(s string) bool { return strings.Contains(ua, s) }
 	browser := ""
 	switch {
-	case has("Edg/"):
+	case has("Edg/"), has("EdgA/"), has("EdgiOS/"):
 		browser = "Edge"
 	case has("OPR/"):
 		browser = "Opera"
-	case has("Firefox/"):
+	case has("Firefox/"), has("FxiOS/"):
 		browser = "Firefox"
-	case has("Chrome/"):
+	case has("Chrome/"), has("CriOS/"):
 		browser = "Chrome"
 	case has("Safari/"):
 		browser = "Safari"

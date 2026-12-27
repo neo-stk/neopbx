@@ -557,11 +557,13 @@ func summary(s queues.LiveSummary) liveSummary {
 	}
 	if c.Answered > 0 {
 		out.Counters.AverageWaitMS = c.WaitMS / int64(c.Answered)
-		out.Counters.AverageTalkMS = c.TalkMS / int64(c.Answered)
 		if c.AnsweredInSLA > 0 || c.SLABreached > 0 {
 			p := c.AnsweredInSLA * 100 / c.Answered
 			out.Counters.ServiceLevelPercent = &p
 		}
+	}
+	if c.Talked > 0 {
+		out.Counters.AverageTalkMS = c.TalkMS / int64(c.Talked)
 	}
 	return out
 }
@@ -712,27 +714,29 @@ func (h *handlers) setAgent(w http.ResponseWriter, r *http.Request) {
 // login writes a login or logout with an audit entry per queue that
 // changed. queueID 0 means every queue of the extension.
 func (h *handlers) login(w http.ResponseWriter, r *http.Request, queueID, ext int64, in bool, reason string) bool {
-	return h.write(w, r, "login", func(tx *store.Tx) error {
-		changed, err := h.s.Store.SetLogin(r.Context(), tx, queueID, ext, in)
+	return h.write(w, r, "login", func(tx *store.Tx) error { return h.loginTx(r, tx, queueID, ext, in, reason) })
+}
+
+func (h *handlers) loginTx(r *http.Request, tx *store.Tx, queueID, ext int64, in bool, reason string) error {
+	changed, err := h.s.Store.SetLogin(r.Context(), tx, queueID, ext, in)
+	if err != nil {
+		return err
+	}
+	for _, q := range changed {
+		x, err := queuestore.Get(r.Context(), tx, q)
 		if err != nil {
 			return err
 		}
-		for _, q := range changed {
-			x, err := queuestore.Get(r.Context(), tx, q)
-			if err != nil {
-				return err
-			}
-			e := auditlog.Entry{TargetType: "queue", TargetID: idText(q), DepartmentID: x.DepartmentID,
-				Details: map[string]any{"extension_id": idText(ext), "reason": reason}}
-			if in {
-				e.Action = "queue.agent_logged_in"
-			} else {
-				e.Action = "queue.agent_logged_out"
-			}
-			if err := audit(r, tx, e); err != nil {
-				return err
-			}
+		e := auditlog.Entry{TargetType: "queue", TargetID: idText(q), DepartmentID: x.DepartmentID,
+			Details: map[string]any{"extension_id": idText(ext), "reason": reason}}
+		if in {
+			e.Action = "queue.agent_logged_in"
+		} else {
+			e.Action = "queue.agent_logged_out"
 		}
-		return nil
-	})
+		if err := audit(r, tx, e); err != nil {
+			return err
+		}
+	}
+	return nil
 }

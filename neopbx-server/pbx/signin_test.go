@@ -87,6 +87,23 @@ func TestABuildThatCannotBeReadGetsNoGuard(t *testing.T) {
 	}
 }
 
+// The connection was lost, and Asterisk does not say its build: a sign-in that went
+// out with the guard holds the trunk all the same.
+func TestAnUnreadBuildLetsNoSecondSignInOut(t *testing.T) {
+	s, ctrl, _ := guarded(t, patchedVersion, registration("Registered", "3500s"))
+	if err := s.RefreshRegistration(t.Context(), "trk-1"); err != nil {
+		t.Fatal(err)
+	}
+	s.observe(asterisk.ConnectionLost{Err: errors.New("test: the connection went")})
+	ctrl.failVersion = true
+	if err := s.SignInUnderWay(t.Context(), "trk-1"); !errors.Is(err, ErrSignInUnderWay) {
+		t.Errorf("SignInUnderWay: %v", err)
+	}
+	if err := s.RefreshRegistration(t.Context(), "trk-1"); !errors.Is(err, ErrSignInUnderWay) || ctrl.sent != 1 {
+		t.Errorf("the second sign-in: %v, %d sent", err, ctrl.sent)
+	}
+}
+
 // Asterisk is replaced by an older build while the server runs. Between
 // the lost connection and the next connect's read, the guard asks the
 // Asterisk that answers now instead of using the old one's level.
@@ -310,7 +327,7 @@ func TestAnUnnamedBuildIsSaidToo(t *testing.T) {
 	if b, ok := s.AsteriskOutdated(); !ok || b.User != "" {
 		t.Errorf("Admin Home: %+v %v", b, ok)
 	}
-	if s.signInGuarded(ctx) {
+	if s.signInGuarded(ctx, "trk-1") {
 		t.Error("the guard is on")
 	}
 }

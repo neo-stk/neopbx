@@ -18,8 +18,9 @@ import (
 
 func init() {
 	subcommands["security"] = subcommand{
-		usage: "security list | show ADDRESS | unblock ADDRESS [--reason TEXT]   the address list: list it, check an address, unblock one",
-		run:   runSecurity,
+		usage:   "security list | show ADDRESS | unblock ADDRESS [--reason TEXT]   the address list: list it, check an address, unblock one",
+		run:     runSecurity,
+		asOwner: true,
 	}
 }
 

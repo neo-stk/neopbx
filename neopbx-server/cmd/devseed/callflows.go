@@ -45,6 +45,7 @@ func seedCallFlows(ctx context.Context, s *seeder, tx *store.Tx) (string, error)
 		return "", err
 	}
 	night, _ := callflows.TemplateByID("after_hours")
+	night.Nodes[4].Config = json.RawMessage(`{"to":"office@fernhill.example","subject":"Message from {{caller.number}}","body":"{{caller.name}} ({{caller.number}}) left a message.","recording":"message"}`)
 	nightID, err := add("681", "After hours messages", "Outside office hours callers leave a message, which goes to the office by mail.", fern, night)
 	if err != nil {
 		return "", err

@@ -80,13 +80,13 @@ func (s *Sender) NoteBrowser(ctx context.Context, w http.ResponseWriter, r *http
 func BrowserName(ua string) string {
 	browser := ""
 	switch {
-	case strings.Contains(ua, "Edg/"):
+	case strings.Contains(ua, "Edg/"), strings.Contains(ua, "EdgA/"), strings.Contains(ua, "EdgiOS/"):
 		browser = "Edge"
 	case strings.Contains(ua, "OPR/"):
 		browser = "Opera"
-	case strings.Contains(ua, "Firefox/"):
+	case strings.Contains(ua, "Firefox/"), strings.Contains(ua, "FxiOS/"):
 		browser = "Firefox"
-	case strings.Contains(ua, "Chrome/"):
+	case strings.Contains(ua, "Chrome/"), strings.Contains(ua, "CriOS/"):
 		browser = "Chrome"
 	case strings.Contains(ua, "Safari/"):
 		browser = "Safari"

@@ -44,6 +44,29 @@ func TestCallHandlingReachesTheEngine(t *testing.T) {
 	})
 }
 
+// A hold or a transfer asks for the settings on the engine's loop: while the
+// database does not answer it gets the last ones at once.
+func TestCallHandlingNeverWaitsForTheStore(t *testing.T) {
+	f := newFixture(t, storetest.Migrated(t))
+	dir, feat := f.s.Directory(), f.s.Features()
+	runDirectory(t, dir)
+	release := hangingStore(t, dir)
+	f.tx(func(tx *store.Tx) error {
+		return f.s.SetCallHandling(f.ctx, tx, CallHandling{MusicClass: "office", TransferRingSeconds: 45})
+	})
+	f.s.Changed()
+	if got, err := feat.Features(f.ctx); err != nil || got != engine.DefaultFeatures() {
+		t.Errorf("while the store hangs: %+v %v, want the last settings", got, err)
+	}
+	release()
+	if _, err := dir.Fresh(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := feat.Features(f.ctx); got.MusicClass != "office" {
+		t.Errorf("once it answers: %+v", got)
+	}
+}
+
 // Devices suggest the class of the settings when Asterisk has it, so a
 // phone that holds plays it to the other side.
 func TestMusicPartSetsTheDevicesClass(t *testing.T) {

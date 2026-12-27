@@ -238,6 +238,9 @@ func TestIVRMenuRoutesKeepGreetingsAndReleaseWhatSendsCallsToADeletedMenu(t *tes
 		if menu["greetings"].([]any)[0].(map[string]any)["prompt"] != "ivr.welcome" {
 			t.Fatalf("a new menu's greeting %v", menu["greetings"])
 		}
+		if menu["repeats"] != float64(2) {
+			t.Errorf("a new menu that names no repeats plays %v more times, want 2", menu["repeats"])
+		}
 		if lookup := owner.do("GET", "/api/numbers/500", nil).want(t, 200, "number").data(); lookup["free"] != false {
 			t.Fatalf("500 in the number space: %v", lookup)
 		}

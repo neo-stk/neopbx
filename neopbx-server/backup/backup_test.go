@@ -438,11 +438,43 @@ func TestABackupWithoutPassphraseHoldsNoKeys(t *testing.T) {
 	}
 }
 
+// Root opens a backup file that only it may read, then gives its rights up:
+// the path does not open any more.
+func TestRestoreFromAnOpenFile(t *testing.T) {
+	t.Parallel()
+	in := newInstall(t, "sqlite")
+	info, err := Create(context.Background(), in.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(info.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := os.Remove(info.Path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := in.restore(info.Path, StageOptions{Passphrase: testPassphrase, File: f}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// extractPath is extract of an unencrypted backup by its path.
+func extractPath(path, dir string) (*Manifest, []FileEntry, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer f.Close()
+	return extract(f, "", dir)
+}
+
 // payloadNames lists the entries of an unencrypted backup's payload.
 func payloadNames(t *testing.T, path string) []string {
 	t.Helper()
 	dir := t.TempDir()
-	_, list, err := extract(path, "", dir)
+	_, list, err := extractPath(path, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -536,7 +568,7 @@ func rewriteManifest(t *testing.T, path string, change func(m *Manifest)) string
 	}
 	out.Close()
 	dst := filepath.Join(t.TempDir(), FileName(m.ID))
-	if err := writeArchive(dst, m, payload); err != nil {
+	if err := archiveAt(dst, m, payload); err != nil {
 		t.Fatal(err)
 	}
 	return dst
@@ -704,6 +736,21 @@ func TestAPsqlCommandInADumpIsRefused(t *testing.T) {
 	}
 }
 
+// archiveAt writes the archive of a payload to dst.
+func archiveAt(dst string, m *Manifest, payloadPath string) error {
+	payload, err := os.Open(payloadPath)
+	if err != nil {
+		return err
+	}
+	defer payload.Close()
+	f, err := os.OpenFile(dst, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return writeArchive(f, m, payload)
+}
+
 // rewritePayload copies an unencrypted backup with its payload changed by
 // change, the checksums made to fit, as someone who crafts a file would.
 func rewritePayload(t *testing.T, path string, change func(dir string)) string {
@@ -713,12 +760,17 @@ func rewritePayload(t *testing.T, path string, change func(dir string)) string {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	if _, _, err := extract(path, "", dir); err != nil {
+	if _, _, err := extractPath(path, dir); err != nil {
 		t.Fatal(err)
 	}
 	change(dir)
 	payload := filepath.Join(t.TempDir(), payloadPlain)
-	pw, err := newPayloadWriter(payload, "", m.CreatedAt)
+	file, err := os.OpenFile(payload, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	pw, err := newPayloadWriter(context.Background(), file, "", m.CreatedAt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -737,7 +789,7 @@ func rewritePayload(t *testing.T, path string, change func(dir string)) string {
 	blob.File = payloadPlain
 	m.Payload = blob
 	dst := filepath.Join(t.TempDir(), FileName(m.ID))
-	if err := writeArchive(dst, m, payload); err != nil {
+	if err := archiveAt(dst, m, payload); err != nil {
 		t.Fatal(err)
 	}
 	return dst
@@ -786,14 +838,14 @@ func TestAPayloadThatLeavesItsFolderIsRefused(t *testing.T) {
 				Database: Database{Dialect: "sqlite", File: sqliteFile},
 				Payload:  Blob{File: payloadPlain, SizeBytes: info.Size(), SHA256: hex.EncodeToString(sum.Sum(nil))}}
 			archive := filepath.Join(root, FileName(m.ID))
-			if err := writeArchive(archive, m, payload); err != nil {
+			if err := archiveAt(archive, m, payload); err != nil {
 				t.Fatal(err)
 			}
 			dir := filepath.Join(root, "a", "b", "staged")
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := extract(archive, "", dir); !errors.Is(err, ErrCorrupt) {
+			if _, _, err := extractPath(archive, dir); !errors.Is(err, ErrCorrupt) {
 				t.Errorf("extract = %v, want ErrCorrupt", err)
 			}
 			for _, p := range []string{filepath.Join(root, "a", "b", "escaped"), filepath.Join(dir, "elsewhere"), filepath.Join(dir, "files", "asterisk_custom", "link")} {

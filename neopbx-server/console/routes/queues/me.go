@@ -201,11 +201,18 @@ func (h *handlers) setMyAgent(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.invalid_body", "invalid_body")
 		return
 	}
-	if in.LoggedIn != nil && !h.login(w, r, 0, x.ID, *in.LoggedIn, "self") {
+	toBreak := in.OnBreak != nil || hasReason
+	if !toBreak && !h.login(w, r, 0, x.ID, *in.LoggedIn, "self") {
 		return
 	}
-	if in.OnBreak != nil || hasReason {
+	if toBreak {
 		if !h.write(w, r, "break", func(tx *store.Tx) error {
+			// In one transaction: a refused break leaves the login as it was
+			if in.LoggedIn != nil {
+				if err := h.loginTx(r, tx, 0, x.ID, *in.LoggedIn, "self"); err != nil {
+					return err
+				}
+			}
 			cur, err := queuestore.BreakDetails(r.Context(), tx, x.ID)
 			if err != nil {
 				return err

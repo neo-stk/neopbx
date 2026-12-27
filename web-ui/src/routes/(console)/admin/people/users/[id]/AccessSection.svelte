@@ -74,6 +74,7 @@
 	let busy = $state(false);
 	let accessOpen = $state(false);
 	let accessCapped = $state<number | null>(null);
+	let accessFailed = $state(false);
 	let appSessionsRevision = $state(0);
 
 	$effect(() => {
@@ -82,10 +83,12 @@
 	});
 
 	async function loadAccess() {
+		accessFailed = false;
 		try {
 			accessCapped = Object.keys((await getUserPanelAccess(user.id)).sections).length;
 		} catch {
 			accessCapped = null;
+			accessFailed = true;
 		}
 	}
 	$effect(() => {
@@ -110,7 +113,7 @@
 		});
 		if (!ok) return;
 		try {
-			await removeMember(m.department_id, user.id);
+			await withStepUp(() => removeMember(m.department_id, user.id));
 			membersLine = {
 				message: t('users.membership_removed', { name: user.display_name, department: m.department_name }),
 				tone: 'ok'
@@ -296,12 +299,19 @@
 		<div class="inline-controls" id="panel-access">
 			<span class="label">{t('access.title')}</span>
 			<span class="access-summary">
-				{accessCapped === null
-					? t('common.loading')
-					: accessCapped
-						? tn('access.capped_one', 'access.capped_other', accessCapped)
-						: t('access.none_capped')}
+				{accessFailed
+					? t('access.load_failed')
+					: accessCapped === null
+						? t('common.loading')
+						: accessCapped
+							? tn('access.capped_one', 'access.capped_other', accessCapped)
+							: t('access.none_capped')}
 			</span>
+			{#if accessFailed}
+				<Button size="sm" icon={ICONS.refresh} onclick={() => void loadAccess()}
+					>{t('errors.try_again')}</Button
+				>
+			{/if}
 			<Button class="open-access" size="sm" variant="ghost" onclick={() => (accessOpen = true)}
 				>{canEditAccess ? t('access.change_menu') : t('access.show_menu')}</Button
 			>

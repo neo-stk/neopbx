@@ -1318,6 +1318,43 @@ func (c *Call) hungUp(l *Leg, cause asterisk.Cause, err error) {
 	}
 }
 
+// hangupBeside is Hangup for a leg an emergency call is done with, whatever
+// comes: the leg counts as gone at once, and Asterisk is asked beside the loop
+// until it answered, so no other call waits for it.
+func (c *Call) hangupBeside(l *Leg, cause asterisk.Cause, result LegResult) {
+	if l.Gone || l.unmade {
+		c.Hangup(l, cause, result)
+		return
+	}
+	if l.Result == "" {
+		l.Result = result
+	}
+	c.hungUp(l, cause, nil)
+	id, pause := l.Channel, dialAgainWait
+	var ask func()
+	ask = func() {
+		if l.Destroyed {
+			return
+		}
+		c.e.beside(func(ctx context.Context, p asterisk.Port) error { return p.Hangup(ctx, id, cause) }, func(err error) {
+			switch {
+			case err == nil, l.Destroyed, c.e.calls[c.ID] != c && errors.Is(err, asterisk.ErrNotFound):
+			case errors.Is(err, asterisk.ErrNotFound):
+				l.apply(asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: id}, Cause: cause}, c.e.now())
+				if c.dirty {
+					c.save()
+				}
+				c.e.maybeRemove(c)
+			default:
+				c.Logger().Warn("Asterisk did not hang up a channel; it is asked again", "channel", id, "err", err)
+				c.e.after(pause, ask)
+				pause = min(2*pause, giveUpLast)
+			}
+		})
+	}
+	ask()
+}
+
 // Play plays media to a leg, or into the call's bridge when leg is nil,
 // and returns the playback's id. PlaybackStarted and PlaybackFinished go
 // to the application's Event.
@@ -2014,6 +2051,10 @@ func (c *Call) cleanup() {
 		}
 		if l.State == LegUp {
 			result = LegHungUp
+		}
+		if c.rec.Emergency && !c.bridgeAlive && !c.holdBridgeAlive {
+			c.hangupBeside(l, cause, result)
+			continue
 		}
 		c.Hangup(l, cause, result)
 	}
