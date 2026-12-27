@@ -45,6 +45,7 @@
 		transfer_ring_seconds: string;
 		transfer_ring_back: 'on' | 'off';
 		dial_by_name_per_day: string;
+		forwarded_caller: string;
 	};
 
 	/** The most seconds a transfer target rings (calling.TransferRingMax) */
@@ -61,7 +62,8 @@
 		music_on_hold_class: h?.music_on_hold_class ?? 'default',
 		transfer_ring_seconds: String(h?.transfer_ring_seconds ?? 20),
 		transfer_ring_back: (h?.transfer_ring_back ?? true) ? 'on' : 'off',
-		dial_by_name_per_day: String(h?.dial_by_name_per_day ?? 30)
+		dial_by_name_per_day: String(h?.dial_by_name_per_day ?? 30),
+		forwarded_caller: s?.forwarded_caller ?? 'own'
 	});
 
 	const draft = new SettingsDraft<Values>(valuesOf(null), {
@@ -79,7 +81,11 @@
 			label: t('settings.calling.ring_back'),
 			format: (v) => (v === 'on' ? t('supervisor.tone_on') : t('supervisor.tone_off'))
 		},
-		dial_by_name_per_day: { label: t('settings.calling.names_per_day') }
+		dial_by_name_per_day: { label: t('settings.calling.names_per_day') },
+		forwarded_caller: {
+			label: t('extensions.forwarded_caller'),
+			format: (v) => t(v === 'caller' ? 'extensions.forwarded_caller_number' : 'extensions.forwarded_own')
+		}
 	});
 	$effect(() => draft.track());
 
@@ -121,6 +127,7 @@
 
 	async function save() {
 		await saveAndConfirm(draft, async (changes) => {
+			if (changes.some((c) => fieldErrors[c.field])) throw new Error(t('certs.fix_fields'));
 			const body: Partial<CallingSettings> = {};
 			const handling: Partial<CallHandling> = {};
 			let tone = draft.values.monitor_tone === 'on';
@@ -129,6 +136,8 @@
 				if (c.field === 'journal_retention_days')
 					body.journal_retention_days = Number(draft.values.journal_retention_days);
 				else if (c.field === 'country') body.country = draft.values.country;
+				else if (c.field === 'forwarded_caller')
+					body.forwarded_caller = draft.values.forwarded_caller as CallingSettings['forwarded_caller'];
 				else if (c.field === 'area_code') body.area_code = draft.values.area_code.trim();
 				else if (c.field === 'inbound_fallback_extension_id')
 					body.inbound_fallback_extension_id = draft.values.inbound_fallback_extension_id;
@@ -157,7 +166,9 @@
 	);
 	const retentionError = $derived.by(() => {
 		const n = Number(draft.values.journal_retention_days);
-		return Number.isInteger(n) && n >= 0 && n <= 3650 ? '' : t('settings.calling.retention_invalid');
+		return draft.values.journal_retention_days.trim() && Number.isInteger(n) && n >= 0 && n <= 3650
+			? ''
+			: t('settings.calling.retention_invalid');
 	});
 	const ringError = $derived.by(() => {
 		const n = Number(draft.values.transfer_ring_seconds);
@@ -179,6 +190,13 @@
 	const areaError = $derived(
 		/^[0-9]{0,6}$/.test(draft.values.area_code.trim()) ? '' : t('settings.calling.area_code_invalid')
 	);
+	/** What the page says at each field; nothing marked is saved */
+	const fieldErrors = $derived<Record<string, string>>({
+		journal_retention_days: retentionError,
+		transfer_ring_seconds: ringError,
+		dial_by_name_per_day: namesError,
+		area_code: areaError
+	});
 </script>
 
 {#if error}
@@ -288,6 +306,26 @@
 				onchange={(on) => draft.set('transfer_ring_back', on ? 'on' : 'off')}
 				changed={draft.isChanged('transfer_ring_back')}
 			/>
+			<SettingRow
+				id="calling-forwarded-caller"
+				label={t('extensions.forwarded_caller')}
+				help={t('settings.calling.forwarded_caller_help')}
+				changed={draft.isChanged('forwarded_caller')}
+			>
+				{#snippet control(f)}
+					<Select
+						id={f.id}
+						describedby={f.describedby}
+						width="medium"
+						options={[
+							{ value: 'own', label: t('extensions.forwarded_own') },
+							{ value: 'caller', label: t('extensions.forwarded_caller_number') }
+						]}
+						value={draft.values.forwarded_caller}
+						onchange={(e) => draft.set('forwarded_caller', e.currentTarget.value)}
+					/>
+				{/snippet}
+			</SettingRow>
 		</SettingsGroup>
 
 		<SettingsMore id="calling-more" title={t('settings.calling.more')}>

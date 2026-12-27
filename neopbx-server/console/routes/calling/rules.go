@@ -1,6 +1,7 @@
 package calling
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -54,6 +55,7 @@ func (h *handlers) registerRules() {
 	d.Router.Get("/api/emergency/numbers", h.getEmergencyNumbers, d.RequireAuth)
 	d.Router.Put("/api/emergency", h.setEmergency, d.RequirePermission("trunk.edit"))
 	d.Router.Put("/api/emergency/departments/{id}", h.setDepartmentEmergency, d.RequirePermission("route.edit"))
+	h.registerPlaces()
 	d.Router.Post("/api/emergency/dry-run", h.emergencyDryRun, d.RequirePermission("route.view"))
 
 	d.Router.Get("/api/calling/settings", h.getSettings, d.RequirePermission("server.config"))
@@ -1107,6 +1109,8 @@ type settingsAnswer struct {
 	AreaCode                   string `json:"area_code"`
 	JournalRetentionDays       int    `json:"journal_retention_days"`
 	InboundFallbackExtensionID string `json:"inbound_fallback_extension_id"`
+	// ForwardedCaller is what a forwarded call shows: own or caller (#3188)
+	ForwardedCaller string `json:"forwarded_caller"`
 }
 
 func (h *handlers) readSettings(r *http.Request) (settingsAnswer, error) {
@@ -1126,7 +1130,11 @@ func (h *handlers) readSettings(r *http.Request) (settingsAnswer, error) {
 	if err != nil {
 		return settingsAnswer{}, err
 	}
-	return settingsAnswer{Country: e.Country, AreaCode: e.AreaCode, JournalRetentionDays: days,
+	shown, _, err := h.d.Store.GetConfig(r.Context(), calling.KeyForwardedCaller)
+	if err != nil {
+		return settingsAnswer{}, err
+	}
+	return settingsAnswer{ForwardedCaller: cmp.Or(shown, calling.ForwardedOwn), Country: e.Country, AreaCode: e.AreaCode, JournalRetentionDays: days,
 		InboundFallbackExtensionID: fb}, nil
 }
 
@@ -1145,6 +1153,7 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		AreaCode                   *string `json:"area_code"`
 		JournalRetentionDays       *int    `json:"journal_retention_days"`
 		InboundFallbackExtensionID *string `json:"inbound_fallback_extension_id"`
+		ForwardedCaller            *string `json:"forwarded_caller"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -1167,6 +1176,12 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.AreaCode != nil {
 		cur.AreaCode = *in.AreaCode
+	}
+	if in.ForwardedCaller != nil {
+		if cur.ForwardedCaller = *in.ForwardedCaller; cur.ForwardedCaller != calling.ForwardedOwn && cur.ForwardedCaller != calling.ForwardedCaller {
+			problem(w, r, calling.ErrForwardedCallerInvalid)
+			return
+		}
 	}
 	var keep authn.Keep
 	if in.JournalRetentionDays != nil {
@@ -1215,7 +1230,10 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		if err := h.s.SetConfig(r.Context(), tx, calling.KeyFallbackExtension, cur.InboundFallbackExtensionID); err != nil {
 			return err
 		}
-		details := map[string]any{"country": cur.Country, "area_code": cur.AreaCode, "journal_retention_days": cur.JournalRetentionDays}
+		if err := h.s.SetConfig(r.Context(), tx, calling.KeyForwardedCaller, cur.ForwardedCaller); err != nil {
+			return err
+		}
+		details := map[string]any{"country": cur.Country, "area_code": cur.AreaCode, "forwarded_caller": cur.ForwardedCaller, "journal_retention_days": cur.JournalRetentionDays}
 		if in.JournalRetentionDays != nil {
 			authn.KeepAudit(details, keep)
 		}

@@ -457,8 +457,14 @@ func (a *waitApp) Timer(c *engine.Call, name string) {
 			// offer is no missed call yet.
 			return
 		}
-		r.Stop(c, nil, asterisk.CauseNormal, engine.LegNoAnswer)
-		m.offerEnded(cl, ext, engine.LegNoAnswer)
+		result := engine.LegNoAnswer
+		if r.WaitsForApps(c) {
+			// Nothing rang: the agent's app is not back from the server's
+			// restart, so they missed nothing
+			result = engine.LegUnavailable
+		}
+		r.Stop(c, nil, asterisk.CauseNormal, result)
+		m.offerEnded(cl, ext, result)
 		return
 	}
 	switch name {

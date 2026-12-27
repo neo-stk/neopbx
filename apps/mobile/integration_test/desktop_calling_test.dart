@@ -307,23 +307,39 @@ void main() {
 
     // 8d. In the tray: a ringing call brings up the small incoming-call window (#1483), 360 by 104, over
     // other programs; Answer in it answers, and the app is back with the call. A hidden window draws no
-    // frames, so everything while it is hidden waits in real time (runAsync), never on pump.
+    // frames, so everything from the hiding on waits in real time (runAsync), never on pump: a pump waits
+    // for a frame that something else brings, minutes later, with the window (#3214).
     final window = container.read(desktopWindowProvider);
-    await pumpWhileWaiting(tester, window.hide());
     inFront = false;
     var frame = '';
+    final watched = <String>[];
+    void note(String what) {
+      if (watched.isEmpty || !watched.last.endsWith(what)) {
+        watched.add('${DateTime.now().toIso8601String().substring(11, 23)} $what');
+      }
+    }
+
     await tester.runAsync(() async {
+      await window.hide();
       await control.post('/step/call-from-b', const <String, Object?>{'target': '200'});
       final end = DateTime.now().add(const Duration(seconds: 30));
       while (DateTime.now().isBefore(end)) {
         frame = '${(await Process.run('xwininfo', ['-name', 'NeoPBX'])).stdout}';
+        note(
+          'call ${callService.current?.phase.name}, call window ${container.read(stripProvider).popup}, '
+          'window shown ${await window.visible()}',
+        );
         if (container.read(stripProvider).popup && frame.contains('Width: 360') && frame.contains('Height: 104')) {
           return;
         }
         await Future<void>.delayed(const Duration(milliseconds: 200));
       }
     });
-    expect(container.read(stripProvider).popup, isTrue, reason: 'no incoming-call window for the call in the tray');
+    expect(
+      container.read(stripProvider).popup,
+      isTrue,
+      reason: 'no incoming-call window for the call in the tray:\n${watched.join('\n')}\n$frame',
+    );
     expect(frame, allOf(contains('Width: 360'), contains('Height: 104')), reason: frame);
     await waitForFinder(tester, find.text('Answer'));
     await shot('desktop-call-window');
@@ -361,9 +377,10 @@ void main() {
         }
       }
 
-      Future<void> restart({String? callFromBWhenBack, int? asteriskLate}) async {
+      Future<void> restart({String? callFromBWhenBack, int? asteriskLate, bool checkedWhileDown = false}) async {
         final restarted = control.post('/step/restart-server', <String, Object?>{
-          'down_seconds': asteriskLate == null ? 2 : 3,
+          'down_seconds': checkedWhileDown ? 5 : (asteriskLate == null ? 2 : 3),
+          'check_app_while_down': ?(checkedWhileDown ? deviceId : null),
           'call_from_b_when_back': ?callFromBWhenBack,
           'pause_asterisk_seconds': ?asteriskLate,
         });
@@ -419,8 +436,10 @@ void main() {
       await waitUntil(tester, () => callService.current == null, label: 'ringing-through call ended');
       await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
 
-      // A call the moment the server is back, before the app's socket is
-      await restart(callFromBWhenBack: '200');
+      // A call the moment the server is back, before the app's socket is,
+      // after Asterisk's check of the app, once a minute, fell into the time
+      // the server was down and Asterisk calls the app unreachable (#3247)
+      await restart(callFromBWhenBack: '200', checkedWhileDown: true);
       await waitUntil(
         tester,
         () => callService.current?.phase == CallPhase.incoming,

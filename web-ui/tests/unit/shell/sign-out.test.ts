@@ -21,6 +21,7 @@ const push = { forgetPush: vi.fn(async () => true), browserPushSubscription: vi.
 vi.mock('#lib/webcaller/push.ts', () => push);
 
 const { keepForEmergency } = await import('#lib/state/keep-page.ts');
+const { sessionOver } = await import('../../../src/lib/shell/session-over.svelte.ts');
 const { onSignOut, signOut } = await import('../../../src/lib/shell/sign-out.ts');
 
 describe('sign-out', () => {
@@ -67,15 +68,27 @@ describe('sign-out', () => {
 		expect(order).toEqual(['calls end', 'hang-ups answered', 'logout']);
 	});
 
-	test('an emergency call goes on: the session ends once it is over (#2840)', async () => {
+	test('during an emergency call the server knows at once and only the call is left; the page leaves after it (#2598)', async () => {
 		const over = keepForEmergency();
-		const done = signOut();
-		await new Promise((r) => setTimeout(r));
-		expect(logout).not.toHaveBeenCalled();
-		over();
-		await done;
+		await signOut();
 		expect(logout).toHaveBeenCalledOnce();
-		expect(location.assign).toHaveBeenCalledWith('/login');
+		expect(guard.broadcastExpired).toHaveBeenCalledWith('logout');
+		expect(sessionOver).toMatchObject({ shown: true, signedIn: true });
+		expect(location.assign).not.toHaveBeenCalled();
+		over();
+		expect(location.assign).toHaveBeenCalledExactlyOnceWith('/login');
+		expect(logout).toHaveBeenCalledOnce();
+		sessionOver.shown = false;
+	});
+
+	test('a sign-out the server did not take leaves the page as it is, also during an emergency call', async () => {
+		const over = keepForEmergency();
+		logout.mockRejectedValueOnce(new Error('offline'));
+		await signOut();
+		expect(toast.error).toHaveBeenCalledWith('errors.logout_failed');
+		expect(sessionOver.shown).toBe(false);
+		over();
+		expect(location.assign).not.toHaveBeenCalled();
 	});
 
 	test('a session from a provider that signs out there too goes on to the provider', async () => {

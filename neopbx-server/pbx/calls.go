@@ -157,10 +157,10 @@ func ParseContacts(text string) map[string][]string {
 	return out
 }
 
-// ContactAddresses are the IP addresses of Asterisk's contacts now: the
-// addresses phones registered from and the trunks' contacts. The
-// firewall set of blocked SIP addresses never holds them (#1187).
-func (s *Service) ContactAddresses(ctx context.Context) ([]netip.Addr, error) {
+// ContactAddresses are the IP addresses of Asterisk's contacts now by their
+// endpoint: the addresses phones registered from and the trunks' contacts.
+// The firewall set of blocked SIP addresses never holds them (#1187).
+func (s *Service) ContactAddresses(ctx context.Context) (map[string][]netip.Addr, error) {
 	if s.o.Control == nil {
 		return nil, ErrNotRunning
 	}
@@ -171,12 +171,12 @@ func (s *Service) ContactAddresses(ctx context.Context) ([]netip.Addr, error) {
 	return ParseContactAddresses(text), nil
 }
 
-// ParseContactAddresses reads the IP addresses of the contacts in the
+// ParseContactAddresses reads the IP addresses of each endpoint's contacts in the
 // output of "pjsip show contacts" (see ParseContacts); a contact with a
 // host name gives none.
-func ParseContactAddresses(text string) []netip.Addr {
-	var out []netip.Addr
-	eachContact(text, func(_, _ string, a netip.Addr) { out = append(out, a) })
+func ParseContactAddresses(text string) map[string][]netip.Addr {
+	out := map[string][]netip.Addr{}
+	eachContact(text, func(aor, _ string, a netip.Addr) { out[aor] = append(out[aor], a) })
 	return out
 }
 
@@ -474,4 +474,13 @@ func (s *Service) HangUpDevice(ctx context.Context, deviceID string, invites []s
 		return 0, ErrOff
 	}
 	return s.eng.HangUpDevice(ctx, deviceID, invites)
+}
+
+// EndOtherCalls ends the calls of a device but those it stays for
+// (engine.EndOtherCalls, #2598).
+func (s *Service) EndOtherCalls(ctx context.Context, deviceID string, invites []string) (int, error) {
+	if s == nil {
+		return 0, ErrOff
+	}
+	return s.eng.EndOtherCalls(ctx, deviceID, invites)
 }

@@ -53,6 +53,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -92,6 +93,15 @@ type Config struct {
 	// database, for the failsafe (astconf.EmergencyAtKey). It runs beside the
 	// loop. Nil leaves it out.
 	KeepEmergencyAt func(ctx context.Context, at time.Time) error
+	// EmergencyDialled hears of each call to an emergency number, also one a
+	// transfer makes, once its first line was dialled (#2696). It runs in the
+	// loop and must not block. A help line such as 988 tells nobody. Nil drops
+	// it.
+	EmergencyDialled func(EmergencyDial)
+	// EmergencyLocation is the civic address of a device for an emergency
+	// call, "" for one nobody knows. It runs in the loop and must not block.
+	// Nil sends none.
+	EmergencyLocation func(deviceID string) string
 	// Sink receives live state. Nil drops it.
 	Sink Sink
 	// Wakeable reports whether an offline device may receive a mobile wake.
@@ -156,6 +166,11 @@ type Config struct {
 	// it tries the next trunk, as for a trunk that is down (#899). Nil
 	// holds none.
 	TrunkHeld func(trunkID string) bool
+	// LineAnswers has Asterisk check a line at once whose last check got no
+	// answer, and reports whether its provider answers now (#3224): Asterisk
+	// refuses to dial such a line, the last one of an emergency call too. It
+	// runs beside the loop until ctx ends. Nil checks none.
+	LineAnswers func(ctx context.Context, endpoint string) bool
 	// OutboundRingTimeout is how long an outside number may ring. The
 	// default is two minutes.
 	OutboundRingTimeout time.Duration
@@ -258,6 +273,9 @@ type Engine struct {
 	// wait for it (keepermove.go, #2319)
 	keeperMoves map[string]*timer
 	keeperWaits map[string][]deferredDial
+	// kept are the devices the SIP keeper holds without their app since the
+	// server's restart (kept.go, #3247)
+	kept map[string]*keptDevice
 	// goneINVITEs are the INVITEs of clients that are gone and whose call
 	// is not here yet, by SIP Call-ID (keepermove.go)
 	goneINVITEs map[string]goneINVITE
@@ -592,6 +610,23 @@ func (e *Engine) drain() int {
 	}
 }
 
+// handleWaiting handles the events that are here already, before what comes from
+// a request beside the loop counts.
+func (e *Engine) handleWaiting() {
+	for {
+		select {
+		case ev, ok := <-e.port.Events():
+			if !ok {
+				return
+			}
+			e.handle(ev)
+			e.stepDone()
+		default:
+			return
+		}
+	}
+}
+
 // Calls returns the live calls, oldest first. Ended calls are not in it.
 func (e *Engine) Calls(ctx context.Context) ([]CallSnapshot, error) {
 	out := make(chan []CallSnapshot, 1)
@@ -703,6 +738,9 @@ func (e *Engine) handle(ev asterisk.Event) {
 	switch ev := ev.(type) {
 	case asterisk.ContactStatusChange:
 		e.contacts.Note(ev)
+		if id, ok := strings.CutPrefix(ev.Endpoint.Resource, EndpointPrefix); ok {
+			e.keptReached(id)
+		}
 	case asterisk.ContactsListed:
 		if ev.Failed {
 			// The events have to do until a list comes
@@ -710,6 +748,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 		} else {
 			e.contacts.List(ev.Contacts)
 		}
+		e.allKeptReached()
 		return
 	case asterisk.ConnectionRestored:
 		e.contacts.Forget()

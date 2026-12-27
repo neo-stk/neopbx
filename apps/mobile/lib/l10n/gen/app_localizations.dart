@@ -3985,6 +3985,12 @@ abstract class AppLocalizations {
   /// **'Version {version} is out. Your administrator installs it on this computer.'**
   String desktopUpdateByAdmin(String version);
 
+  /// Product key mobile.desktop.update_by_itself
+  ///
+  /// In en, this message translates to:
+  /// **'Install updates while NeoPBX is not in use'**
+  String get desktopUpdateByItself;
+
   /// Product key mobile.desktop.update_check_failed
   ///
   /// In en, this message translates to:
@@ -3997,11 +4003,35 @@ abstract class AppLocalizations {
   /// **'Version {version} could not be installed. NeoPBX keeps running as it is.'**
   String desktopUpdateFailed(String version);
 
+  /// Product key mobile.desktop.update_failed_short
+  ///
+  /// In en, this message translates to:
+  /// **'Update failed'**
+  String get desktopUpdateFailedShort;
+
   /// Product key mobile.desktop.update_install
   ///
   /// In en, this message translates to:
   /// **'Install version {version}'**
   String desktopUpdateInstall(String version);
+
+  /// Product key mobile.desktop.update_interrupted
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier software install on this computer was cut off. An administrator has to run “sudo dpkg --configure -a” before the update can go in.'**
+  String get desktopUpdateInterrupted;
+
+  /// Product key mobile.desktop.update_locked
+  ///
+  /// In en, this message translates to:
+  /// **'Another program is installing software at the moment. Try the update again later.'**
+  String get desktopUpdateLocked;
+
+  /// Product key mobile.desktop.update_no_space
+  ///
+  /// In en, this message translates to:
+  /// **'There is not enough free space on this computer for the update.'**
+  String get desktopUpdateNoSpace;
 
   /// Product key mobile.desktop.update_not_writable
   ///
@@ -4014,6 +4044,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Someone else on this computer has NeoPBX open. Install the update once they have closed it.'**
   String get desktopUpdateOthersOpen;
+
+  /// Product key mobile.desktop.update_ready
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is ready. NeoPBX restarts for it.'**
+  String desktopUpdateReady(String version);
+
+  /// Product key mobile.desktop.update_restart
+  ///
+  /// In en, this message translates to:
+  /// **'Restart now'**
+  String get desktopUpdateRestart;
+
+  /// Product key mobile.desktop.update_waiting
+  ///
+  /// In en, this message translates to:
+  /// **'An update of NeoPBX is already on its way on this computer. It goes in once NeoPBX has closed there.'**
+  String get desktopUpdateWaiting;
+
+  /// Product key mobile.desktop.update_waits_fax
+  ///
+  /// In en, this message translates to:
+  /// **'A fax is still going to the phone system. Restart once it is there.'**
+  String get desktopUpdateWaitsFax;
 
   /// Product key mobile.desktop.voicemail_mic_denied
   ///
@@ -5166,6 +5220,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'unread'**
   String get faxUnread;
+
+  /// Product key forwarding.active_all
+  ///
+  /// In en, this message translates to:
+  /// **'All calls go to {number}'**
+  String forwardActiveAll(String number);
+
+  /// Product key forwarding.active_busy
+  ///
+  /// In en, this message translates to:
+  /// **'Calls while busy go to {number}'**
+  String forwardActiveBusy(String number);
+
+  /// Product key forwarding.active_no_answer
+  ///
+  /// In en, this message translates to:
+  /// **'Unanswered calls go to {number}'**
+  String forwardActiveNoAnswer(String number);
+
+  /// Product key forwarding.turn_off
+  ///
+  /// In en, this message translates to:
+  /// **'Switch off'**
+  String get forwardTurnOff;
 
   /// Product key forwarding.all_callers
   ///
@@ -6961,6 +7039,12 @@ abstract class AppLocalizations {
   /// **'Remove from this phone'**
   String get settingsRemove;
 
+  /// Product key mobile.settings.remove_emergency
+  ///
+  /// In en, this message translates to:
+  /// **'An emergency call is up. Hang up first.'**
+  String get settingsRemoveEmergency;
+
   /// Product key mobile.settings.remove_text
   ///
   /// In en, this message translates to:
@@ -7723,6 +7807,60 @@ abstract class AppLocalizations {
   /// **'until {time}'**
   String statusUntilShort(String time);
 
+  /// Product key mobile.stay.channel
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get stayChannel;
+
+  /// Product key mobile.stay.connecting
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get stayConnecting;
+
+  /// Product key mobile.stay.missed
+  ///
+  /// In en, this message translates to:
+  /// **'NeoPBX was stopped. Calls have not rung since {time}.'**
+  String stayMissed(String time);
+
+  /// Product key mobile.stay.offline
+  ///
+  /// In en, this message translates to:
+  /// **'Calls do not ring now'**
+  String get stayOffline;
+
+  /// Product key mobile.stay.open_again
+  ///
+  /// In en, this message translates to:
+  /// **'Open NeoPBX to connect again.'**
+  String get stayOpenAgain;
+
+  /// Product key mobile.stay.ready
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for calls'**
+  String get stayReady;
+
+  /// Product key mobile.stay.setting
+  ///
+  /// In en, this message translates to:
+  /// **'Stay connected for calls'**
+  String get staySetting;
+
+  /// Product key mobile.stay.setting_text
+  ///
+  /// In en, this message translates to:
+  /// **'This app has no push service, so it stays connected to ring while it is closed. That costs battery.'**
+  String get staySettingText;
+
+  /// Product key mobile.stay.systems_away
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected to {names}'**
+  String staySystemsAway(String names);
+
   /// Product key stepup.code
   ///
   /// In en, this message translates to:
@@ -8106,6 +8244,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Undo'**
   String get undo;
+
+  /// Product key mobile.update.allow
+  ///
+  /// In en, this message translates to:
+  /// **'Android asks once whether NeoPBX may install its own updates.'**
+  String get updateAllow;
+
+  /// Product key mobile.update.allow_button
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get updateAllowButton;
+
+  /// Product key mobile.update.blocked
+  ///
+  /// In en, this message translates to:
+  /// **'This phone does not allow the update. Ask your administrator.'**
+  String get updateBlocked;
+
+  /// Product key mobile.update.busy
+  ///
+  /// In en, this message translates to:
+  /// **'Not during a call or while a fax is on its way. Try again afterwards.'**
+  String get updateBusy;
+
+  /// Product key mobile.update.by_admin
+  ///
+  /// In en, this message translates to:
+  /// **'Your administrator updates this app.'**
+  String get updateByAdmin;
+
+  /// Product key mobile.update.developer
+  ///
+  /// In en, this message translates to:
+  /// **'Android did not take version {version}: Google does not know its developer yet. The phone\'s developer options can allow such apps.'**
+  String updateDeveloper(String version);
+
+  /// Product key mobile.update.install
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateInstall;
+
+  /// Product key mobile.update.install_text
+  ///
+  /// In en, this message translates to:
+  /// **'NeoPBX closes for a moment. Calls ring again right after, also before you open it.'**
+  String get updateInstallText;
+
+  /// Product key mobile.update.look
+  ///
+  /// In en, this message translates to:
+  /// **'Look for updates'**
+  String get updateLook;
+
+  /// Product key mobile.update.looking
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for updates…'**
+  String get updateLooking;
+
+  /// Product key mobile.update.network
+  ///
+  /// In en, this message translates to:
+  /// **'Android could not check the update. Connect the phone to the internet and try again.'**
+  String get updateNetwork;
+
+  /// Product key mobile.update.no_space
+  ///
+  /// In en, this message translates to:
+  /// **'There is not enough space on this phone for the update.'**
+  String get updateNoSpace;
+
+  /// Product key mobile.update.other_app
+  ///
+  /// In en, this message translates to:
+  /// **'The app that installed NeoPBX also updates it.'**
+  String get updateOtherApp;
+
+  /// Product key mobile.update.own_build
+  ///
+  /// In en, this message translates to:
+  /// **'This copy was not made by NeoPBX, so it gets no updates from it.'**
+  String get updateOwnBuild;
+
+  /// Product key mobile.update.ready
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is ready.'**
+  String updateReady(String version);
+
+  /// Product key mobile.update.title
+  ///
+  /// In en, this message translates to:
+  /// **'Updates'**
+  String get updateTitle;
+
+  /// Product key mobile.update.up_to_date
+  ///
+  /// In en, this message translates to:
+  /// **'NeoPBX is up to date.'**
+  String get updateUpToDate;
+
+  /// Product key mobile.update.waits_wifi
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is out. It downloads once the phone is on Wi-Fi.'**
+  String updateWaitsWifi(String version);
+
+  /// Product key mobile.update.wifi_only
+  ///
+  /// In en, this message translates to:
+  /// **'Download over Wi-Fi only'**
+  String get updateWifiOnly;
 
   /// Product key auth.username
   ///

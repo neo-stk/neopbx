@@ -14,7 +14,8 @@
 // An account with a second factor gets a challenge after the right
 // password: a token that, with a code from the factor or a recovery code,
 // gives the session. While the setting "second factor required" is on, an
-// account without one gets a session that may only enrol one.
+// account without one gets a session that may only enrol one. Wrong codes
+// count per account over all addresses too (CheckCode).
 //
 // # Who a request speaks for
 //
@@ -44,6 +45,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
 )
 
 // Options are what New needs.
@@ -54,6 +56,8 @@ type Options struct {
 	Secret string
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
+	// Metrics counts the sign-ins; nil is fine.
+	Metrics *metrics.AuthMetrics
 }
 
 // Service is the sign-in part.
@@ -66,12 +70,16 @@ type Service struct {
 	apps     *appsession.Store
 	sealer   *auth.Sealer
 	factors  map[string]Factor
+	metrics  *metrics.AuthMetrics
 	// directory checks the passwords of directory accounts, nil when no
 	// directory is plugged in
 	directory Directory
 	// providerSignOut names a provider's sign-out address, nil without
 	// providers
 	providerSignOut func(r *http.Request, sessionID int64) string
+	// onEmergency names the device of a sign-in that is on an emergency call,
+	// nil without the phone socket
+	onEmergency func(ctx context.Context, p *Principal) (string, bool)
 	// observe and observePassword are the attack protection's hooks
 	// (SetObservers), nil without one
 	observe         func(ctx context.Context, username, address string, ok bool)
@@ -79,6 +87,11 @@ type Service struct {
 
 	// keeping is held by one change of how long something is kept at a time
 	keeping sync.Mutex
+
+	// codes is held by one check of a second-factor code at a time, and
+	// onCodesLocked hears of an account whose codes are refused (codes.go)
+	codes         sync.Mutex
+	onCodesLocked func(ctx context.Context, l CodesLocked)
 
 	mu       sync.Mutex
 	cached   Settings
@@ -94,6 +107,21 @@ type Service struct {
 func (s *Service) SetObservers(attempt func(ctx context.Context, username, address string, ok bool),
 	password func(ctx context.Context, a Account, password string)) {
 	s.observe, s.observePassword = attempt, password
+}
+
+// SetOnEmergency plugs in who knows the emergency calls of the sign-ins
+// (package sipws). Set it before the server serves.
+func (s *Service) SetOnEmergency(fn func(ctx context.Context, p *Principal) (device string, ok bool)) {
+	s.onEmergency = fn
+}
+
+// OnEmergency is the device of the request's browser session that is on an
+// emergency call now; ok is false for none.
+func (s *Service) OnEmergency(ctx context.Context, p *Principal) (device string, ok bool) {
+	if s.onEmergency == nil || p == nil || p.Session == nil {
+		return "", false
+	}
+	return s.onEmergency(ctx, p)
 }
 
 // New builds the service.
@@ -112,7 +140,9 @@ func New(o Options) (*Service, error) {
 		tokens:   admintoken.NewStore(o.Store, now),
 		apps:     appsession.New(o.Store, now),
 		sealer:   sealer,
+		metrics:  o.Metrics,
 	}
+	s.apps.SetOnSignIn(func() { s.metrics.Login(metrics.LoginSuccess) })
 	s.factors = map[string]Factor{auth.MethodTOTP: totpFactor{s: s}}
 	return s, nil
 }

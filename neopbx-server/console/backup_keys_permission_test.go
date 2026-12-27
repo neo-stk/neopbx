@@ -2,9 +2,12 @@ package console
 
 import (
 	"context"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
 
 // A backup with keys holds the server secret and a target is where backups
@@ -89,4 +92,63 @@ func auditCountBy(t *testing.T, db *store.DB, action, actor string) int {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// A change of the scheduled backups' targets by an admin without
+// backup.restore stays refused when one read of the settings fails.
+func TestTheSchedulesTargetsStayWhenAReadFails(t *testing.T) {
+	db := storetest.Migrated(t)
+	s := newServer(t, db, nil)
+	owner := s.setup()
+	dept := defaultDepartment(t, owner)
+	owner.stepUp(ownerPassword)
+	sam := owner.do("POST", "/api/users", map[string]any{"username": "sam", "password": "sam-password-1", "department_id": dept, "role": "user"}).
+		want(t, 201, "sam").data()["user"].(map[string]any)["id"].(string)
+	owner.do("PUT", "/api/users/"+sam+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "sam system admin")
+	admin := s.login("sam", "sam-password-1", "192.0.2.61")
+	admin.stepUp("sam-password-1")
+	tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir()}).
+		want(t, 201, "a target").data()["id"].(string)
+	body := map[string]any{"enabled": false, "frequency": "daily", "time": "02:00", "keep_count": 7, "target_ids": []string{},
+		"passphrase": "a long passphrase for keys"}
+	owner.do("PUT", "/api/backups/schedule", body).want(t, 200, "a schedule with a passphrase")
+	delete(body, "passphrase")
+	body["target_ids"] = []string{tgt}
+
+	type own struct{}
+	ctx := context.WithValue(context.Background(), own{}, true)
+	for fail, failed := 1, true; failed; fail++ {
+		var mu sync.Mutex
+		reads, away := 0, false
+		failed = false
+		restore := db.SetQueryHook(func(c context.Context, query string) {
+			if c.Value(own{}) != nil {
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			rename := ""
+			if away {
+				rename, away = `ALTER TABLE server_config_away RENAME TO server_config`, false
+			} else if strings.Contains(query, "SELECT value FROM server_config") {
+				if reads++; reads == fail {
+					rename, away, failed = `ALTER TABLE server_config RENAME TO server_config_away`, true, true
+				}
+			}
+			if rename != "" {
+				if _, err := db.Exec(ctx, rename); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+		if a := admin.do("PUT", "/api/backups/schedule", body); a.status < 400 {
+			t.Errorf("read %d fails: %d %s, want a refusal", fail, a.status, a.raw)
+		}
+		restore()
+		if away {
+			if _, err := db.Exec(ctx, `ALTER TABLE server_config_away RENAME TO server_config`); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 }

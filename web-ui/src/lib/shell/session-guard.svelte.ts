@@ -29,10 +29,10 @@
 
 import { ApiError, setUnauthorizedHandler } from '#lib/api/client.ts';
 import { appPath, link } from '#lib/nav.ts';
-import { whenPageMayLeave } from '#lib/state/keep-page.ts';
 import { poll } from '#lib/state/live.ts';
 import type { SessionPolicy } from '#lib/api/console.ts';
 import { verifySession, type SessionInfo } from './api.ts';
+import { leaveForGood, sessionOver } from './session-over.svelte.ts';
 
 export const CHANNEL = 'neopbx-console-session';
 export const EXPIRED_KEY = 'neopbx_session_expired';
@@ -114,12 +114,12 @@ function onSignInPage(): boolean {
 	return appPath(location.pathname).startsWith('/login');
 }
 
-/** Leave for the sign-in page (once), telling the other tabs first; an emergency call here ends before that */
+/** Leave for the sign-in page (once), telling the other tabs first; an emergency call here goes on before that (#2598) */
 export function goLogin(code: string | null = 'session_expired'): void {
-	if (leaving || onSignInPage()) return;
+	if (leaving || sessionOver.shown || onSignInPage()) return;
 	leaving = true;
 	broadcastExpired(code ?? 'session_expired');
-	whenPageMayLeave(() => location.assign(loginUrl(code)));
+	leaveForGood(() => location.assign(loginUrl(code)));
 }
 
 function clearTimers(): void {

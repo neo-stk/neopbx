@@ -2,22 +2,27 @@ package sites
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"log"
+	"maps"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/quic-go/quic-go"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 )
 
@@ -41,6 +46,15 @@ type Options struct {
 	// Grace is how long a site's flows and media outlive a broken tunnel;
 	// 0 is 2 minutes.
 	Grace time.Duration
+	// ResetKey lets a server that started anew tell gateways that the tunnel
+	// they still use is gone (a stateless reset, RFC 9000 10.3): the same
+	// bytes after every start, and secret. Empty says nothing.
+	ResetKey []byte
+	// Ports is the row KeyPorts as it was at the start.
+	Ports string
+	// Check has Asterisk ask devices ("dev-5") whether they are there, once
+	// their site's gateway is back; nil leaves that to Asterisk's own rounds.
+	Check func(ctx context.Context, users []string)
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -53,6 +67,8 @@ type Service struct {
 	live     map[int64]*siteConn
 	fails    map[string][]time.Time
 	quicPort int
+	stopped  bool
+	ports    *ports
 
 	amu      sync.Mutex
 	assign   Assignment
@@ -76,7 +92,13 @@ func New(o Options) *Service {
 	if !o.AsteriskMedia.IsValid() {
 		o.AsteriskMedia = o.Asterisk.Addr()
 	}
-	return &Service{o: o, live: map[int64]*siteConn{}, fails: map[string][]time.Time{}}
+	s := &Service{o: o, live: map[int64]*siteConn{}, fails: map[string][]time.Time{}}
+	var write func(context.Context, string) error
+	if o.DB != nil {
+		write = func(ctx context.Context, row string) error { return o.DB.SetConfig(ctx, KeyPorts, row) }
+	}
+	s.ports = newPorts(o.Ports, write, o.Now)
+	return s
 }
 
 // MaxSiteID is the highest site id that has addresses of its own
@@ -147,6 +169,8 @@ type siteConn struct {
 	refusals  int
 	last      *RefusalRecord
 	graceStop *time.Timer
+
+	checking atomic.Bool
 }
 
 // flow is one phone's address on the LAN and its socket toward Asterisk.
@@ -155,6 +179,9 @@ type flow struct {
 	conn      *net.UDPConn
 	userAgent string
 	last      time.Time
+	// user is the first one Asterisk took a request of from there.
+	user   string
+	noting atomic.Bool // its phone is being written to the database
 }
 
 // State is the live state of a site's tunnel.
@@ -201,6 +228,41 @@ func (s *Service) Drop(id int64) {
 	if sc != nil {
 		sc.shutdown("site_dropped")
 	}
+}
+
+// Stop says goodbye to every gateway, which then looks for the server at once
+// instead of missing its answers, and takes no new one. It returns when the
+// goodbyes are out and the phones' ports are written, at the latest after twice
+// goodbyeLimit.
+func (s *Service) Stop() {
+	s.mu.Lock()
+	s.stopped = true
+	live := s.live
+	s.live = map[int64]*siteConn{}
+	s.mu.Unlock()
+	var all sync.WaitGroup
+	for _, sc := range live {
+		all.Go(func() { sc.shutdown(sbc.ReasonStopping) })
+	}
+	said := make(chan struct{})
+	go func() { all.Wait(); close(said) }()
+	select {
+	case <-said:
+	case <-time.After(goodbyeLimit):
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), goodbyeLimit)
+	defer cancel()
+	s.ports.flush(ctx)
+}
+
+// goodbyeLimit is how long a stop waits for a gateway whose line stands still,
+// and for a database that does.
+const goodbyeLimit = 2 * time.Second
+
+func (s *Service) stopping() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.stopped
 }
 
 // Push sends a site's settings to its connected gateway.
@@ -283,13 +345,32 @@ func (s *Service) ListenQUIC(ctx context.Context, addr string, tlsConf *tls.Conf
 	tc := tlsConf.Clone()
 	tc.NextProtos = []string{sbc.ALPN}
 	tc.MinVersion = tls.VersionTLS13
-	ln, err := quic.ListenAddr(addr, tc, sbc.QUICConfig())
+	at, err := net.ResolveUDPAddr("udp", addr)
 	if err != nil {
+		return nil, err
+	}
+	conn, err := net.ListenUDP("udp", at)
+	if err != nil {
+		return nil, err
+	}
+	tr := &quic.Transport{Conn: conn}
+	if len(s.o.ResetKey) > 0 {
+		key := quic.StatelessResetKey(sha256.Sum256(s.o.ResetKey))
+		tr.StatelessResetKey = &key
+		// A reset token is bound to a connection's id: 8 random bytes keep both
+		// from being guessed.
+		tr.ConnectionIDLength = 8
+	}
+	ln, err := tr.Listen(tc, sbc.QUICConfig())
+	if err != nil {
+		conn.Close()
 		return nil, err
 	}
 	go func() {
 		<-ctx.Done()
 		ln.Close()
+		tr.Close()
+		conn.Close()
 	}()
 	go func() {
 		for {
@@ -312,33 +393,78 @@ func (s *Service) ListenQUIC(ctx context.Context, addr string, tlsConf *tls.Conf
 	return ln.Addr(), nil
 }
 
-// maxFailures is how many failed hellos an address may send in 15
-// minutes.
-const maxFailures = 10
+const (
+	// maxFailures is how many failed hellos an address (an IPv6 network
+	// /64 counts as one) may send in failureWindow.
+	maxFailures   = 10
+	failureWindow = 15 * time.Minute
+	// maxFailedHosts is how many addresses are counted at most: when the
+	// list is full, the ones whose last failures are the oldest go first.
+	maxFailedHosts = 10000
+)
 
-func (s *Service) failed(addr string, record bool) bool {
+// failureHost is the part of an address its failures count for.
+func failureHost(addr string) string {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
 		host = addr
 	}
+	a, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	if a = a.Unmap().WithZone(""); a.Is6() {
+		p, _ := a.Prefix(64)
+		return p.String()
+	}
+	return a.String()
+}
+
+func (s *Service) failed(addr string, record bool) bool {
+	host := failureHost(addr)
 	now := s.o.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	list := s.fails[host][:0]
-	for _, t := range s.fails[host] {
-		if now.Sub(t) < 15*time.Minute {
-			list = append(list, t)
-		}
-	}
+	list := s.recentFailures(host, now)
 	if record {
+		if len(list) == 0 && len(s.fails) >= maxFailedHosts {
+			s.dropFailures(now)
+		}
 		list = append(list, now)
-	}
-	if len(list) == 0 {
-		delete(s.fails, host)
-	} else {
 		s.fails[host] = list
 	}
 	return len(list) >= maxFailures
+}
+
+// recentFailures is a host's failures within the window; the host goes
+// from the list when none are left. s.mu is held.
+func (s *Service) recentFailures(host string, now time.Time) []time.Time {
+	list := s.fails[host]
+	for len(list) > 0 && now.Sub(list[0]) >= failureWindow {
+		list = list[1:]
+	}
+	if len(list) == 0 {
+		delete(s.fails, host)
+		return nil
+	}
+	s.fails[host] = list
+	return list
+}
+
+// dropFailures makes room in a full list. s.mu is held.
+func (s *Service) dropFailures(now time.Time) {
+	for host := range s.fails {
+		s.recentFailures(host, now)
+	}
+	if len(s.fails) < maxFailedHosts {
+		return
+	}
+	// A tenth at once, so a full list is not sorted for every address
+	last := func(host string) time.Time { return s.fails[host][len(s.fails[host])-1] }
+	hosts := slices.SortedFunc(maps.Keys(s.fails), func(a, b string) int { return last(a).Compare(last(b)) })
+	for _, host := range hosts[:maxFailedHosts/10] {
+		delete(s.fails, host)
+	}
 }
 
 // Serve runs one link until it ends: the hello, then frames, media and
@@ -347,6 +473,10 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 	remote := ""
 	if a := pending.RemoteAddr(); a != nil {
 		remote = a.String()
+	}
+	if s.stopping() {
+		pending.Close(sbc.ReasonStopping)
+		return
 	}
 	if s.failed(remote, false) {
 		pending.Close("site_auth_failed")
@@ -372,7 +502,7 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 		pending.Close("hello_expected")
 		return
 	case <-ctx.Done():
-		pending.Close("server_stopping")
+		pending.Close(sbc.ReasonStopping)
 		return
 	}
 	site, err := BySecret(ctx, s.o.DB, hello.Secret)
@@ -389,16 +519,28 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 		return
 	}
 	g := Gateway{Host: hello.Host, Version: hello.Version, Arch: hello.Arch, Address: remote, LANAddress: hello.LANAddress}
-	if err := Seen(ctx, s.o.DB, site.ID, g, s.o.Now()); err != nil {
-		log.Printf("WARN: sites: note the gateway of site %d: %v", site.ID, err)
-	}
 	link := pending.Activate()
 	if err := link.WriteFrame(jsonFrame(sbc.FrameWelcome, s.welcome(site))); err != nil {
 		link.Close("")
 		return
 	}
 	sc := s.attach(site, link, remote)
+	if sc == nil {
+		reason := "site_dropped"
+		if s.stopping() {
+			reason = sbc.ReasonStopping
+		}
+		link.Close(reason)
+		return
+	}
+	go sc.check()
 	log.Printf("sites: the gateway of %q connected over %s from %s (version %s)", site.Name, link.Transport(), remote, clip(hello.Version))
+	// A database that is busy, as after a restart, holds up no site's calls
+	go func() {
+		if err := Seen(ctx, s.o.DB, site.ID, g, s.o.Now()); err != nil && ctx.Err() == nil {
+			log.Printf("WARN: sites: note the gateway of site %d: %v", site.ID, err)
+		}
+	}()
 	go sc.mediaLoop(link)
 	go sc.streamLoop(link)
 	sc.frameLoop(link)
@@ -406,20 +548,49 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 	log.Printf("sites: the gateway of %q disconnected", site.Name)
 }
 
+// check has Asterisk ask the site's devices whether they are there: it may have
+// asked while the tunnel was away, and would count them as offline until it
+// asks again a minute later.
+func (sc *siteConn) check() {
+	if sc.s.o.Check == nil || !sc.checking.CompareAndSwap(false, true) {
+		return
+	}
+	defer sc.checking.Store(false)
+	a := sc.s.assignments(sc.ctx)
+	var users []string
+	for dev, of := range a.Site {
+		if of == sc.id && a.Enabled[dev] {
+			users = append(users, "dev-"+itoa(dev))
+		}
+	}
+	slices.Sort(users)
+	sc.s.o.Check(sc.ctx, users)
+}
+
 // attach makes the link the site's current one; a link the site had is
-// closed (a gateway that came back before the old link timed out).
+// closed (a gateway that came back before the old link timed out). It returns
+// nil when the site was dropped meanwhile and once the server stops.
 func (s *Service) attach(site Site, l sbc.Link, remote string) *siteConn {
 	s.mu.Lock()
+	if s.stopped {
+		s.mu.Unlock()
+		return nil
+	}
 	sc := s.live[site.ID]
 	if sc == nil {
 		ctx, cancel := context.WithCancel(context.Background())
 		sc = &siteConn{s: s, id: site.ID, name: site.Name, bind: s.o.Bind(site.ID), flows: map[string]*flow{}, ctx: ctx, cancel: cancel}
-		sc.media = &sbc.Media{Bind: sc.bind, Advertise: sc.bind, Target: s.o.AsteriskMedia, Send: sc.sendMedia}
+		sc.media = &sbc.Media{Bind: sc.bind, Advertise: sc.bind, Max: maxMedia, Target: s.o.AsteriskMedia,
+			Emergency: numbering.EmergencyAnywhere, Send: sc.sendMedia}
 		s.live[site.ID] = sc
 		go sc.sweep()
+		sc.mu.Lock()
+		s.mu.Unlock()
+		sc.reopen()
+	} else {
+		s.mu.Unlock()
+		sc.mu.Lock()
 	}
-	s.mu.Unlock()
-	sc.mu.Lock()
 	old := sc.link
 	sc.link, sc.since, sc.remote = l, s.o.Now(), remote
 	if sc.graceStop != nil {
@@ -429,6 +600,9 @@ func (s *Service) attach(site Site, l sbc.Link, remote string) *siteConn {
 	sc.mu.Unlock()
 	if old != nil {
 		old.Close("replaced")
+	}
+	if sc.ctx.Err() != nil {
+		return nil // dropped in between, or the server stops
 	}
 	return sc
 }
@@ -493,7 +667,7 @@ func (sc *siteConn) sendMedia(d []byte) {
 }
 
 func (sc *siteConn) sweep() {
-	t := time.NewTicker(30 * time.Second)
+	t := time.NewTicker(10 * time.Second)
 	defer t.Stop()
 	for {
 		select {
@@ -502,10 +676,10 @@ func (sc *siteConn) sweep() {
 		case now := <-t.C:
 			sc.media.Sweep(now)
 			// A flow without a message for 10 minutes is a phone that went
-			// away; a registered phone refreshes far sooner.
+			// away, unless Asterisk still has its registration.
 			sc.mu.Lock()
 			for id, f := range sc.flows {
-				if now.Sub(f.last) > 10*time.Minute {
+				if now.Sub(f.last) > 10*time.Minute && !sc.s.ports.held(sc.id, portOf(f.conn), id) {
 					f.conn.Close()
 					delete(sc.flows, id)
 				}
@@ -654,8 +828,7 @@ func (sc *siteConn) fromGateway(l sbc.Link, id string, raw []byte) {
 		}
 		return
 	}
-	sc.media.Rewrite(msg)
-	sc.media.Follow(msg)
+	sc.media.Rewrite(id, msg)
 	if msg.Request && msg.Method == "REGISTER" {
 		sc.mu.Lock()
 		f.userAgent = msg.Header("User-Agent")
@@ -664,10 +837,16 @@ func (sc *siteConn) fromGateway(l sbc.Link, id string, raw []byte) {
 	_, _ = f.conn.WriteToUDPAddrPort(msg.Bytes(), sc.s.o.Asterisk)
 }
 
-// maxFlows is how many phone addresses a site's relay keeps sockets for;
-// a gateway or a device on its LAN that sends from ever new ports gets no
-// more.
-const maxFlows = 2048
+const (
+	// maxFlows is how many phone addresses a site's relay keeps sockets
+	// for, userFlows how many of them one user keeps when there are more
+	// (dropFlows).
+	maxFlows  = 2048
+	userFlows = 32
+	// maxMedia is how many media sessions a site has at most, far more than
+	// one gateway carries calls.
+	maxMedia = 2048
+)
 
 // errNoFlow is a flow that does not exist and is not to be made.
 var errNoFlow = errors.New("sites: no such flow")
@@ -688,16 +867,44 @@ func (sc *siteConn) flow(id string, create bool) (*flow, error) {
 		return nil, net.ErrClosed
 	}
 	if len(sc.flows) >= maxFlows {
-		return nil, errors.New("too many phone addresses at the site")
+		if sc.dropFlows(); len(sc.flows) >= maxFlows {
+			return nil, errors.New("too many phone addresses at the site")
+		}
 	}
-	conn, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(sc.bind, 0)))
+	conn, err := sc.listen(id)
 	if err != nil {
 		return nil, err
 	}
+	return sc.newFlow(id, conn), nil
+}
+
+// newFlow starts a flow on its socket; sc.mu is held.
+func (sc *siteConn) newFlow(id string, conn *net.UDPConn) *flow {
 	f := &flow{id: id, conn: conn, last: sc.s.o.Now()}
 	sc.flows[id] = f
 	go sc.fromAsterisk(f)
-	return f, nil
+	return f
+}
+
+// dropFlows makes room for another phone address: the tenth quiet longest
+// goes, of the addresses Asterisk took nothing from and of a user that has
+// more than its share. sc.mu is held.
+func (sc *siteConn) dropFlows() {
+	held := map[string]int{}
+	for _, f := range sc.flows {
+		held[f.user]++
+	}
+	var list []*flow
+	for _, f := range sc.flows {
+		if f.user == "" || held[f.user] > userFlows {
+			list = append(list, f)
+		}
+	}
+	slices.SortFunc(list, func(a, b *flow) int { return a.last.Compare(b.last) })
+	for _, f := range list[:min(len(list), maxFlows/10)] {
+		f.conn.Close()
+		delete(sc.flows, f.id)
+	}
 }
 
 // fromAsterisk passes what Asterisk sends to a phone's socket into the
@@ -714,8 +921,14 @@ func (sc *siteConn) fromAsterisk(f *flow) {
 		}
 		raw := append([]byte(nil), buf[:n]...)
 		if msg, err := sbc.ParseMessage(raw); err == nil {
-			sc.media.Learn(msg)
-			sc.media.Follow(msg)
+			sc.media.Learn(f.id, msg)
+			if !msg.Request && msg.Status < 300 {
+				sc.mu.Lock()
+				if f.user == "" {
+					f.user = sbc.URIUser(msg.Header("From"))
+				}
+				sc.mu.Unlock()
+			}
 			if !msg.Request && msg.Status == 200 && msg.CSeqMethod() == "REGISTER" {
 				sc.sawRegistration(f, msg)
 			}
@@ -727,13 +940,15 @@ func (sc *siteConn) fromAsterisk(f *flow) {
 	}
 }
 
-// sawRegistration notes the phone of a registration Asterisk took, unless
-// it was the phone's goodbye (an expiry of 0).
+// sawRegistration notes the port and the phone of a registration Asterisk
+// took, unless it was the phone's goodbye (an expiry of 0).
 func (sc *siteConn) sawRegistration(f *flow, msg *sbc.Message) {
-	dev, ok := deviceOf(sbc.URIUser(msg.Header("To")))
+	user := sbc.URIUser(msg.Header("To"))
+	dev, ok := deviceOf(user)
 	if !ok {
 		return
 	}
+	sc.s.ports.registered(sc.id, portOf(f.conn), f.id, user, registrationLasts(msg))
 	if strings.Contains(strings.ReplaceAll(strings.ToLower(msg.Header("Contact")), " ", ""), "expires=0") || msg.Header("Contact") == "" {
 		return
 	}
@@ -744,9 +959,17 @@ func (sc *siteConn) sawRegistration(f *flow, msg *sbc.Message) {
 	if at, _, ok := sbc.ParseFlow(f.id); ok {
 		lan = at.String()
 	}
-	if err := SawPhone(sc.ctx, sc.s.o.DB, sc.id, dev, lan, ua, sc.s.o.Now()); err != nil {
-		log.Printf("WARN: sites: note a phone of %q: %v", sc.name, err)
+	// What Asterisk sends the phone next, such as an answer to a call, does not
+	// wait for the database
+	if !f.noting.CompareAndSwap(false, true) {
+		return
 	}
+	go func() {
+		defer f.noting.Store(false)
+		if err := SawPhone(sc.ctx, sc.s.o.DB, sc.id, dev, lan, ua, sc.s.o.Now()); err != nil && sc.ctx.Err() == nil {
+			log.Printf("WARN: sites: note a phone of %q: %v", sc.name, err)
+		}
+	}()
 }
 
 // TunnelPort is the UDP port gateways reach QUIC on, 0 when it is off.

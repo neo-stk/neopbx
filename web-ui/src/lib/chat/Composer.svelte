@@ -7,7 +7,7 @@
   not go out.
 -->
 <script lang="ts">
-	import { uploadFile, type ChatFile, type ChatMessage, type ChatQuickReply } from '#lib/api/chat.ts';
+	import { uploadFile, type ChatMessage, type ChatQuickReply } from '#lib/api/chat.ts';
 	import { formatBytes } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -16,6 +16,7 @@
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
+	import { ChatDraft } from './draft.svelte.ts';
 
 	interface Props {
 		/** The field's name for screen readers: "Message to Ben Schulz" */
@@ -26,12 +27,11 @@
 		accept?: string;
 		maxRunes: number;
 		quickReplies?: ChatQuickReply[];
-		replyTo?: ChatMessage | null;
-		editing?: ChatMessage | null;
+		/** What is being written; a new one when the caller keeps none */
+		draft?: ChatDraft;
 		disabled?: boolean;
 		onsend: (body: string, fileIds: string[]) => Promise<void>;
 		onedit?: (m: ChatMessage, body: string) => Promise<void>;
-		oncancel?: () => void;
 		ontype?: () => void;
 	}
 
@@ -41,61 +41,43 @@
 		accept = '',
 		maxRunes,
 		quickReplies = [],
-		replyTo = null,
-		editing = null,
+		draft = new ChatDraft(),
 		disabled = false,
 		onsend,
 		onedit,
-		oncancel,
 		ontype
 	}: Props = $props();
 
 	const hintId = `composer-hint-${Math.random().toString(36).slice(2, 8)}`;
-	let text = $state('');
-	let attached = $state.raw<ChatFile[]>([]);
-	let busy = $state(false);
-	let uploading = $state(false);
-	let error = $state('');
 	let field = $state<HTMLTextAreaElement | null>(null);
 	let picker = $state<HTMLInputElement | null>(null);
 
-	// An edit starts with the message's text
-	let lastEdit: string | null = null;
 	$effect(() => {
-		const id = editing?.id ?? null;
-		if (id !== lastEdit) {
-			lastEdit = id;
-			if (editing) {
-				text = editing.body;
-				field?.focus();
-			}
-		}
-	});
-	$effect(() => {
-		if (replyTo) field?.focus();
+		if (draft.replyTo || draft.editing) field?.focus();
 	});
 
-	const runes = $derived([...text].length);
+	const runes = $derived([...draft.text].length);
 	const tooLong = $derived(runes > maxRunes);
-	const empty = $derived(text.trim() === '' && attached.length === 0);
+	const empty = $derived(draft.text.trim() === '' && draft.files.length === 0);
 
 	async function submit() {
-		if (busy || disabled || empty || tooLong) return;
-		busy = true;
-		error = '';
+		if (draft.busy || disabled || empty || tooLong) return;
+		// The reader may open another conversation while this waits
+		const d = draft;
+		d.busy = true;
+		d.error = '';
 		try {
-			if (editing && onedit) await onedit(editing, text);
+			if (d.editing && onedit) await onedit(d.editing, d.text);
 			else
 				await onsend(
-					text,
-					attached.map((f) => f.id)
+					d.text,
+					d.files.map((f) => f.id)
 				);
-			text = '';
-			attached = [];
+			d.sent();
 		} catch (err) {
-			error = err instanceof Error && err.message ? err.message : t('chat.send_failed');
+			d.error = err instanceof Error && err.message ? err.message : t('chat.send_failed');
 		} finally {
-			busy = false;
+			d.busy = false;
 			field?.focus();
 		}
 	}
@@ -104,30 +86,33 @@
 		if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
 			e.preventDefault();
 			void submit();
-		} else if (e.key === 'Escape' && (replyTo || editing)) {
+		} else if (e.key === 'Escape' && (draft.replyTo || draft.editing)) {
 			e.preventDefault();
-			if (editing) text = '';
-			oncancel?.();
+			draft.cancel();
 		}
 	}
 
 	async function pick() {
 		const list = picker?.files;
 		if (!list?.length) return;
-		uploading = true;
-		error = '';
+		const d = draft;
+		d.uploading = true;
+		d.error = '';
 		try {
-			for (const f of Array.from(list)) attached = [...attached, await uploadFile(f)];
+			for (const f of Array.from(list)) {
+				const file = await uploadFile(f);
+				d.files = [...d.files, file];
+			}
 		} catch (err) {
-			error = err instanceof Error && err.message ? err.message : t('chat.upload_failed');
+			d.error = err instanceof Error && err.message ? err.message : t('chat.upload_failed');
 		} finally {
-			uploading = false;
+			d.uploading = false;
 			if (picker) picker.value = '';
 		}
 	}
 
 	function insert(q: ChatQuickReply) {
-		text = text ? text.replace(/\s*$/, '\n') + q.body : q.body;
+		draft.text = draft.text ? draft.text.replace(/\s*$/, '\n') + q.body : q.body;
 		field?.focus();
 	}
 </script>
@@ -139,33 +124,30 @@
 		void submit();
 	}}
 >
-	{#if replyTo || editing}
+	{#if draft.replyTo || draft.editing}
 		<div class="context">
 			<span class="context-text">
-				{#if editing}{t('chat.editing')}{:else if replyTo}{t('chat.replying_to', {
-						name: replyTo.author.name || t('chat.someone')
+				{#if draft.editing}{t('chat.editing')}{:else if draft.replyTo}{t('chat.replying_to', {
+						name: draft.replyTo.author.name || t('chat.someone')
 					})}{/if}
 			</span>
 			<IconButton
 				icon="close"
-				label={editing ? t('chat.cancel_edit') : t('chat.cancel_reply')}
-				onclick={() => {
-					if (editing) text = '';
-					oncancel?.();
-				}}
+				label={draft.editing ? t('chat.cancel_edit') : t('chat.cancel_reply')}
+				onclick={() => draft.cancel()}
 			/>
 		</div>
 	{/if}
-	{#if attached.length}
+	{#if draft.files.length}
 		<ul class="attached" aria-label={t('chat.attached_files')}>
-			{#each attached as f (f.id)}
+			{#each draft.files as f (f.id)}
 				<li>
 					<span>{f.name}</span>
 					<span class="size">{formatBytes(f.size_bytes)}</span>
 					<IconButton
 						icon="close"
 						label={t('chat.remove_file', { name: f.name })}
-						onclick={() => (attached = attached.filter((x) => x.id !== f.id))}
+						onclick={() => (draft.files = draft.files.filter((x) => x.id !== f.id))}
 					/>
 				</li>
 			{/each}
@@ -174,7 +156,7 @@
 	<div class="row">
 		<Textarea
 			bind:element={field}
-			bind:value={text}
+			bind:value={draft.text}
 			class="composer-input"
 			rows={2}
 			aria-label={label}
@@ -185,7 +167,7 @@
 			oninput={() => ontype?.()}
 		/>
 		<div class="tools">
-			{#if allowFiles && !editing}
+			{#if allowFiles && !draft.editing}
 				<input
 					bind:this={picker}
 					type="file"
@@ -199,11 +181,11 @@
 				<IconButton
 					icon="attach_file"
 					label={t('chat.attach')}
-					disabled={disabled || uploading}
+					disabled={disabled || draft.uploading}
 					onclick={() => picker?.click()}
 				/>
 			{/if}
-			{#if quickReplies.length && !editing}
+			{#if quickReplies.length && !draft.editing}
 				<MenuButton label={t('chat.quick_replies')} icon="quickreply" variant="ghost" align="end" {disabled}>
 					{#each quickReplies as q (q.id)}
 						<MenuItem hint={q.category} onselect={() => insert(q)}>{q.title}</MenuItem>
@@ -214,15 +196,15 @@
 				type="submit"
 				variant="primary"
 				icon="send"
-				busy={busy || uploading}
-				disabled={disabled || empty || tooLong}>{editing ? t('chat.save_edit') : t('chat.send')}</Button
+				busy={draft.busy || draft.uploading}
+				disabled={disabled || empty || tooLong}>{draft.editing ? t('chat.save_edit') : t('chat.send')}</Button
 			>
 		</div>
 	</div>
 	<p class="hint" id={hintId}>
 		{#if tooLong}{t('chat.too_long', { max: maxRunes })}{:else}{t('chat.composer_hint')}{/if}
 	</p>
-	{#if error}<FormStatus tone="error" message={error} />{/if}
+	{#if draft.error}<FormStatus tone="error" message={draft.error} />{/if}
 </form>
 
 <style>

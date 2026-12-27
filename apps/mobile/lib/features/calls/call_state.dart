@@ -195,6 +195,9 @@ enum CallNoticeKind {
   /// what it was before (#2324).
   actionNotSent,
 
+  /// The message a caller was declined with did not go out.
+  replyNotSent,
+
   /// A hang-up told as waiting reached the server (#2324).
   hangupSent,
 

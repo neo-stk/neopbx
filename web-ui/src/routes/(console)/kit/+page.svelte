@@ -1565,7 +1565,9 @@
 					state: 'open',
 					reason: 'hours',
 					holiday: '',
+					open_day: '',
 					until: '2027-03-05T16:00:00.000Z',
+					next: 'closed',
 					time_zone: 'Europe/Berlin'
 				}}
 			/>
@@ -1574,7 +1576,9 @@
 					state: 'break',
 					reason: 'break',
 					holiday: '',
+					open_day: '',
 					until: '2027-03-05T11:30:00.000Z',
+					next: 'open',
 					time_zone: 'Europe/Berlin'
 				}}
 			/>
@@ -1583,12 +1587,14 @@
 					state: 'holiday',
 					reason: 'holiday',
 					holiday: 'Good Friday',
+					open_day: '',
 					until: null,
+					next: '',
 					time_zone: 'Europe/Berlin'
 				}}
 			/>
 			<HoursStatus
-				value={{ state: 'closed', reason: 'override', holiday: '', until: null, time_zone: 'Europe/Berlin' }}
+				value={{ state: 'closed', reason: 'override', holiday: '', open_day: '', until: null, next: '', time_zone: 'Europe/Berlin' }}
 			/>
 		</div>
 		<WeekEditor bind:hours={kitHours} bind:breaks={kitBreaks} />

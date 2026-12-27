@@ -154,7 +154,7 @@
     },
     {
       "name": "office-hours",
-      "summary": "Office hours: weekly hours, breaks, holidays and public holiday sets, opened or closed by hand."
+      "summary": "Office hours: weekly hours, breaks, holidays, public holiday sets and single open days, opened or closed by hand."
     },
     {
       "name": "ivr-menus",
@@ -6026,6 +6026,18 @@
           ]
         },
         {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call it forwards outside shows: as the server is set, our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "server",
+            "own",
+            "caller"
+          ]
+        },
+        {
           "name": "ring-seconds",
           "in": "body",
           "type": "int",
@@ -6397,6 +6409,18 @@
             "department",
             "always",
             "never"
+          ]
+        },
+        {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call it forwards outside shows: as the server is set, our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "server",
+            "own",
+            "caller"
           ]
         },
         {
@@ -7005,6 +7029,13 @@
           "field": "call_limit"
         },
         {
+          "name": "emergency-location",
+          "in": "body",
+          "type": "bool",
+          "help": "send the caller's address, floor and room with emergency calls; needs TCP or TLS",
+          "field": "emergency_location"
+        },
+        {
           "name": "inbound",
           "in": "body",
           "type": "bool",
@@ -7015,6 +7046,13 @@
           "in": "body",
           "type": "bool",
           "help": "false sends no calls to the provider"
+        },
+        {
+          "name": "foreign-numbers",
+          "in": "body",
+          "type": "bool",
+          "help": "the provider lets calls show numbers that are not the line's",
+          "field": "foreign_numbers"
         },
         {
           "name": "enabled",
@@ -7117,6 +7155,13 @@
           "field": "call_limit"
         },
         {
+          "name": "emergency-location",
+          "in": "body",
+          "type": "bool",
+          "help": "send the caller's address, floor and room with emergency calls; needs TCP or TLS",
+          "field": "emergency_location"
+        },
+        {
           "name": "inbound",
           "in": "body",
           "type": "bool",
@@ -7127,6 +7172,13 @@
           "in": "body",
           "type": "bool",
           "help": "false sends no calls to the provider"
+        },
+        {
+          "name": "foreign-numbers",
+          "in": "body",
+          "type": "bool",
+          "help": "the provider lets calls show numbers that are not the line's",
+          "field": "foreign_numbers"
         },
         {
           "name": "enabled",
@@ -8478,6 +8530,78 @@
       ]
     },
     {
+      "name": "emergency places",
+      "summary": "Show where the phones are and who is told about an emergency call from there.",
+      "route": "GET /api/emergency/places",
+      "permission": "trunk.edit",
+      "examples": [
+        "neopbx emergency places"
+      ]
+    },
+    {
+      "name": "emergency set-place",
+      "summary": "Set where the phones of a site are and who is told when somebody there dials an emergency number.",
+      "description": "Give only what changes. The people are called and get a message in the app, the addresses get a mail. The address goes out with the call over lines with --emergency-location.",
+      "route": "PUT /api/emergency/places/{id}",
+      "permission": "trunk.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the site's id, from neopbx sites list, or main for phones at no site"
+        }
+      ],
+      "flags": [
+        {
+          "name": "location",
+          "in": "body",
+          "type": "json",
+          "help": "the address, floor and room as JSON: {\"house_number\":\"350\",\"street\":\"Fifth Avenue\",\"city\":\"New York\",\"state\":\"NY\",\"postal_code\":\"10118\",\"country\":\"US\",\"floor\":\"3\"}"
+        },
+        {
+          "name": "people",
+          "in": "body",
+          "type": "list",
+          "help": "the ids of the extensions to tell; empty for nobody",
+          "field": "extension_ids"
+        },
+        {
+          "name": "addresses",
+          "in": "body",
+          "type": "list",
+          "help": "the mail addresses to tell; empty for none"
+        }
+      ],
+      "examples": [
+        "neopbx emergency set-place main --people 4,7 --addresses front.desk@example.com",
+        "neopbx emergency set-place main --location '{\"house_number\":\"350\",\"street\":\"Fifth Avenue\",\"city\":\"New York\",\"state\":\"NY\",\"postal_code\":\"10118\",\"country\":\"US\",\"floor\":\"3\"}'"
+      ]
+    },
+    {
+      "name": "emergency set-phone",
+      "summary": "Set where one phone is, when its site's address does not say it.",
+      "description": "Only a floor or a room refines the site's address; a street address takes its place.",
+      "route": "PUT /api/emergency/phones/{id}",
+      "permission": "trunk.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the device's id, from neopbx devices list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "location",
+          "in": "body",
+          "type": "json",
+          "help": "as in neopbx emergency set-place; {} for none of its own",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx emergency set-phone 12 --location '{\"floor\":\"7\",\"room\":\"712\"}'"
+      ]
+    },
+    {
       "name": "emergency dry-run",
       "summary": "Show where an emergency call from an extension would go.",
       "route": "POST /api/emergency/dry-run",
@@ -8567,6 +8691,17 @@
           "type": "string",
           "help": "the extension the failsafe rings for inbound calls",
           "field": "inbound_fallback_extension_id"
+        },
+        {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call forwarded outside shows: our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "own",
+            "caller"
+          ]
         }
       ],
       "examples": [
@@ -10594,6 +10729,18 @@
           "field": "custom_2_name"
         },
         {
+          "name": "forwarded-caller",
+          "in": "body",
+          "type": "string",
+          "help": "what a call that goes on outside shows: as the server is set, our number or the caller's",
+          "field": "forwarded_caller",
+          "enum": [
+            "server",
+            "own",
+            "caller"
+          ]
+        },
+        {
           "name": "profiles",
           "in": "body",
           "type": "json",
@@ -10609,6 +10756,40 @@
       ],
       "examples": [
         "neopbx forwarding set 5 --mobile-number \"030 23125090\" --mobile-confirm true"
+      ]
+    },
+    {
+      "name": "forwarding calls",
+      "summary": "Forward an extension's calls to a number in every status, or stop it.",
+      "route": "PUT /api/extensions/{id}/forwarding/calls/{case}",
+      "args": [
+        {
+          "name": "id",
+          "help": "the extension's id, from neopbx extensions list or neopbx statuses mine"
+        },
+        {
+          "name": "case",
+          "help": "all, no_answer or busy"
+        }
+      ],
+      "flags": [
+        {
+          "name": "enabled",
+          "in": "body",
+          "type": "bool",
+          "required": true,
+          "help": "true forwards the calls, false stops it"
+        },
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "an extension's or an outside number; without it the one used last"
+        }
+      ],
+      "examples": [
+        "neopbx forwarding calls 5 all --enabled true --number \"0171 39200001\"",
+        "neopbx forwarding calls 5 all --enabled false"
       ]
     },
     {
@@ -11301,6 +11482,13 @@
           "type": "list",
           "help": "public holiday sets, such as de,de-by",
           "field": "holiday_sets"
+        },
+        {
+          "name": "open-days",
+          "in": "body",
+          "type": "json",
+          "help": "single days with hours of their own as JSON: [{\"name\":\"Advent Saturday\",\"date\":\"2026-12-19\",\"end_date\":\"\",\"yearly\":false,\"hours\":[{\"start\":\"09:00\",\"end\":\"14:00\"}]}]",
+          "field": "open_days"
         }
       ],
       "examples": [
@@ -11391,11 +11579,19 @@
           "type": "list",
           "help": "public holiday sets, such as de,de-by",
           "field": "holiday_sets"
+        },
+        {
+          "name": "open-days",
+          "in": "body",
+          "type": "json",
+          "help": "single days with hours of their own as JSON: [{\"name\":\"Advent Saturday\",\"date\":\"2026-12-19\",\"end_date\":\"\",\"yearly\":false,\"hours\":[{\"start\":\"09:00\",\"end\":\"14:00\"}]}]",
+          "field": "open_days"
         }
       ],
       "examples": [
         "neopbx office-hours update 3 --holiday-sets de,de-by",
-        "neopbx office-hours update 3 --code 1"
+        "neopbx office-hours update 3 --code 1",
+        "neopbx office-hours update 3 --open-days '[{\"name\":\"Advent Saturday\",\"date\":\"2026-12-19\",\"end_date\":\"\",\"yearly\":false,\"hours\":[{\"start\":\"09:00\",\"end\":\"14:00\"}]}]'"
       ]
     },
     {
@@ -14141,7 +14337,7 @@
     },
     {
       "name": "security events",
-      "summary": "List the security events: blocks, spared known addresses, sources over the limit of SIP requests, expired entries and feed fetches.",
+      "summary": "List the security events: blocks, spared known addresses, failures over UDP, sources over the limit of SIP requests, expired entries and feed fetches.",
       "route": "GET /api/security/events",
       "permission": "server.config",
       "list": true,
@@ -14154,6 +14350,7 @@
           "enum": [
             "blocked",
             "spared",
+            "unproven",
             "limited",
             "expired",
             "feed_fetched",
@@ -18887,6 +19084,20 @@
           "field": "outside_calls"
         },
         {
+          "name": "outside-daily-minutes",
+          "in": "body",
+          "type": "int",
+          "help": "minutes a day those calls may take together, needed with --outside-calls",
+          "field": "outside_daily_minutes"
+        },
+        {
+          "name": "outside-call-limit",
+          "in": "body",
+          "type": "int",
+          "help": "how many of those calls may be up at once (default 3)",
+          "field": "outside_call_limit"
+        },
+        {
           "name": "share-presence",
           "in": "body",
           "type": "bool",
@@ -19026,6 +19237,20 @@
           "field": "outside_calls"
         },
         {
+          "name": "outside-daily-minutes",
+          "in": "body",
+          "type": "int",
+          "help": "minutes a day those calls may take together, needed with --outside-calls",
+          "field": "outside_daily_minutes"
+        },
+        {
+          "name": "outside-call-limit",
+          "in": "body",
+          "type": "int",
+          "help": "how many of those calls may be up at once (default 3)",
+          "field": "outside_call_limit"
+        },
+        {
           "name": "share-presence",
           "in": "body",
           "type": "bool",
@@ -19136,6 +19361,20 @@
           "type": "bool",
           "help": "true lets the other side place outside calls over this server's lines",
           "field": "outside_calls"
+        },
+        {
+          "name": "outside-daily-minutes",
+          "in": "body",
+          "type": "int",
+          "help": "minutes a day those calls may take together, needed with --outside-calls",
+          "field": "outside_daily_minutes"
+        },
+        {
+          "name": "outside-call-limit",
+          "in": "body",
+          "type": "int",
+          "help": "how many of those calls may be up at once (default 3)",
+          "field": "outside_call_limit"
         },
         {
           "name": "share-presence",

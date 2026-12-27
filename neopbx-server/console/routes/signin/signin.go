@@ -44,6 +44,7 @@ type handlers struct {
 // Register adds the group's routes.
 func Register(d *kit.Deps, a *authn.Service) {
 	h := &handlers{d: d, a: a}
+	a.SetOnCodesLocked(h.codesLocked)
 	login := d.Limits.Login.Middleware
 	second := d.Limits.SecondFactor.Middleware
 	d.Router.Get("/api/auth/state", h.setupState)
@@ -389,9 +390,12 @@ func signInError(w http.ResponseWriter, r *http.Request, err error) {
 			secs = 1
 		}
 		w.Header().Set("Retry-After", strconv.FormatInt(secs, 10))
-		if locked.Address {
+		switch {
+		case locked.Address:
 			routeutil.Fail(w, r, http.StatusTooManyRequests, "api_errors.address_blocked", "address_blocked")
-		} else {
+		case locked.Codes:
+			routeutil.Fail(w, r, http.StatusTooManyRequests, "api_errors.second_factor_locked", "second_factor_locked")
+		default:
 			routeutil.Fail(w, r, http.StatusTooManyRequests, "api_errors.account_locked", "account_locked")
 		}
 	case errors.Is(err, authn.ErrCredentials):
@@ -501,11 +505,26 @@ func (h *handlers) logout(w http.ResponseWriter, r *http.Request) {
 	if p != nil && p.Session != nil {
 		ctx := r.Context()
 		out.ProviderSignOutURL = h.a.ProviderSignOut(r, p.Session.ID)
+		if device, ok := h.a.OnEmergency(ctx, p); ok {
+			// Signed out for everything but that call, whose page keeps the
+			// cookie for it. The server ends the session after the call (#2598)
+			if p.Session.EndingAt.IsZero() {
+				if err := h.a.Sessions().SetEnding(ctx, p.Session.ID, device); err != nil {
+					routeutil.Internal(w, r, "end the session", err)
+					return
+				}
+				_ = auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "auth.signed_out", TargetType: "session", TargetID: routeutil.IDText(p.Session.ID)})
+			}
+			kit.OK(w, r, out)
+			return
+		}
 		if err := h.a.Sessions().Delete(ctx, signinproof.Server(signinproof.SignOut), p.Session.ID); err != nil {
 			routeutil.Internal(w, r, "end the session", err)
 			return
 		}
-		_ = auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "auth.signed_out", TargetType: "session", TargetID: routeutil.IDText(p.Session.ID)})
+		if p.Session.EndingAt.IsZero() {
+			_ = auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "auth.signed_out", TargetType: "session", TargetID: routeutil.IDText(p.Session.ID)})
+		}
 	}
 	session.ClearCookie(w, kit.Secure(r))
 	kit.OK(w, r, out)
@@ -628,7 +647,13 @@ func (h *handlers) stepUp(w http.ResponseWriter, r *http.Request) {
 		byPasskey, verified = true, uv
 	}
 	if !verified {
-		a, err := h.a.CheckPassword(ctx, p.Account.Username, in.Password, kit.ClientIP(r))
+		var a authn.Account
+		var err error
+		if byPasskey {
+			a, err = h.a.CheckPassword(ctx, p.Account.Username, in.Password, kit.ClientIP(r))
+		} else {
+			a, err = h.a.ConfirmCredentials(ctx, p.Account.Username, in.Password, in.Code, kit.ClientIP(r))
+		}
 		var locked *authn.LockedError
 		if errors.As(err, &locked) {
 			signInError(w, r, err)
@@ -637,19 +662,12 @@ func (h *handlers) stepUp(w http.ResponseWriter, r *http.Request) {
 		// The password must prove the session's own account: a directory
 		// finds the entry by name, and that entry can be another account's
 		if err != nil || a.ID != p.Account.ID {
+			if err != nil && !refused(err) {
+				routeutil.Internal(w, r, "step-up", err)
+				return
+			}
 			routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_failed", "step_up_failed")
 			return
-		}
-		if a.SecondFactor != "" && !byPasskey {
-			ok, err := h.a.VerifySecondFactor(ctx, a, in.Code)
-			if err != nil {
-				routeutil.Internal(w, r, "second factor", err)
-				return
-			}
-			if !ok {
-				routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_failed", "step_up_failed")
-				return
-			}
 		}
 	}
 	if err := h.a.Sessions().SetStepUp(ctx, p.Session.ID); err != nil {
@@ -833,7 +851,7 @@ func (h *handlers) startImpersonation(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.impersonation_not_allowed", "permission_denied")
 		return
 	}
-	if beyond, err := h.a.OpensDoorBeyond(ctx, p.Account.ID, id); err != nil {
+	if _, beyond, err := h.a.SignedInAs(ctx, p.Account.ID, id); err != nil {
 		routeutil.Internal(w, r, "doors", err)
 		return
 	} else if beyond {

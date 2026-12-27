@@ -2195,6 +2195,9 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Updates installeren terwijl NeoPBX niet wordt gebruikt';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX kon niet naar updates zoeken. Het zoekt later opnieuw.';
 
   @override
@@ -2203,9 +2206,23 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateFailedShort => 'Update mislukt';
+
+  @override
   String desktopUpdateInstall(String version) {
     return 'Versie $version installeren';
   }
+
+  @override
+  String get desktopUpdateInterrupted =>
+      'Een eerdere software-installatie op deze computer is afgebroken. Een beheerder moet “sudo dpkg --configure -a” uitvoeren voordat de update geïnstalleerd kan worden.';
+
+  @override
+  String get desktopUpdateLocked =>
+      'Een ander programma installeert op dit moment software. Probeer de update later opnieuw.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Er is niet genoeg vrije ruimte op deze computer voor de update.';
 
   @override
   String get desktopUpdateNotWritable =>
@@ -2214,6 +2231,21 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Iemand anders heeft NeoPBX open op deze computer. Installeer de update zodra die het heeft gesloten.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'Versie $version staat klaar. NeoPBX start ervoor opnieuw.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Nu herstarten';
+
+  @override
+  String get desktopUpdateWaiting =>
+      'Er is op deze computer al een update van NeoPBX onderweg. Die wordt geïnstalleerd zodra NeoPBX daar is afgesloten.';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Er is nog een fax onderweg naar het telefoonsysteem. Herstart zodra die er is.';
 
   @override
   String get desktopVoicemailMicDenied =>
@@ -2886,6 +2918,24 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get faxUnread => 'ongelezen';
+
+  @override
+  String forwardActiveAll(String number) {
+    return 'Alle gesprekken gaan naar $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Gesprekken bij bezet gaan naar $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Onbeantwoorde gesprekken gaan naar $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Uitzetten';
 
   @override
   String forwardingAllCallers(String when) {
@@ -3852,6 +3902,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get settingsRemove => 'Van deze telefoon verwijderen';
 
   @override
+  String get settingsRemoveEmergency => 'Er loopt een noodoproep. Hang eerst op.';
+
+  @override
   String get settingsRemoveText =>
       'De app meldt zich af en vergeet deze telefooncentrale. Je kunt hem later weer toevoegen.';
 
@@ -4285,6 +4338,38 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Verbinding';
+
+  @override
+  String get stayConnecting => 'Verbinden';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX was gestopt. Oproepen gingen niet over sinds $time.';
+  }
+
+  @override
+  String get stayOffline => 'Oproepen gaan nu niet over';
+
+  @override
+  String get stayOpenAgain => 'Open NeoPBX om weer te verbinden.';
+
+  @override
+  String get stayReady => 'Klaar voor oproepen';
+
+  @override
+  String get staySetting => 'Verbonden blijven voor oproepen';
+
+  @override
+  String get staySettingText =>
+      'Deze app heeft geen pushdienst en blijft daarom verbonden, zodat hij ook overgaat als hij dicht is. Dat kost batterij.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Niet verbonden met $names';
+  }
+
+  @override
   String get stepUpCode => 'Code uit je app';
 
   @override
@@ -4503,6 +4588,71 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get undo => 'Ongedaan maken';
+
+  @override
+  String get updateAllow => 'Android vraagt één keer of NeoPBX zijn eigen updates mag installeren.';
+
+  @override
+  String get updateAllowButton => 'Toestaan';
+
+  @override
+  String get updateBlocked => 'Deze telefoon staat de update niet toe. Vraag het je beheerder.';
+
+  @override
+  String get updateBusy => 'Niet tijdens een oproep of terwijl een fax onderweg is. Probeer het daarna opnieuw.';
+
+  @override
+  String get updateByAdmin => 'Je beheerder werkt deze app bij.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android nam versie $version niet aan: Google kent de ontwikkelaar nog niet. In de ontwikkelaarsopties van de telefoon kun je zulke apps toestaan.';
+  }
+
+  @override
+  String get updateInstall => 'Bijwerken';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX sluit even. Oproepen gaan direct daarna weer over, ook voordat je de app opent.';
+
+  @override
+  String get updateLook => 'Naar updates zoeken';
+
+  @override
+  String get updateLooking => 'Zoeken naar updates…';
+
+  @override
+  String get updateNetwork =>
+      'Android kon de update niet controleren. Verbind de telefoon met internet en probeer het opnieuw.';
+
+  @override
+  String get updateNoSpace => 'Er is niet genoeg ruimte op deze telefoon voor de update.';
+
+  @override
+  String get updateOtherApp => 'De app die NeoPBX heeft geïnstalleerd, werkt het ook bij.';
+
+  @override
+  String get updateOwnBuild => 'Deze kopie is niet door NeoPBX gemaakt en krijgt er dus geen updates van.';
+
+  @override
+  String updateReady(String version) {
+    return 'Versie $version staat klaar.';
+  }
+
+  @override
+  String get updateTitle => 'Updates';
+
+  @override
+  String get updateUpToDate => 'NeoPBX is bijgewerkt.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Versie $version is uit. Die wordt gedownload zodra de telefoon wifi heeft.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Alleen via wifi downloaden';
 
   @override
   String get username => 'Gebruikersnaam';

@@ -72,6 +72,9 @@
         "privacy": "id",
         "anonymous_from": true
       },
+      "foreign_numbers": {
+        "always": true
+      },
       "inbound": [
         {
           "source": "request_uri",
@@ -142,6 +145,9 @@
           "https://business.htp.net/fileadmin/Downloads/Downloadpool/Installations_und_Bedienungsanleitung/GK_Anleitungen/Technische_Spezifikationen_htp_Business_FleX_SIP-Trunk_Services.pdf"
         ],
         "/emergency": [
+          "https://business.htp.net/fileadmin/Downloads/Downloadpool/Installations_und_Bedienungsanleitung/GK_Anleitungen/Technische_Spezifikationen_htp_Business_FleX_SIP-Trunk_Services.pdf"
+        ],
+        "/foreign_numbers": [
           "https://business.htp.net/fileadmin/Downloads/Downloadpool/Installations_und_Bedienungsanleitung/GK_Anleitungen/Technische_Spezifikationen_htp_Business_FleX_SIP-Trunk_Services.pdf"
         ],
         "/inbound": [
@@ -238,6 +244,9 @@
         "privacy": "id",
         "anonymous_from": true
       },
+      "foreign_numbers": {
+        "always": true
+      },
       "inbound": [
         {
           "source": "request_uri",
@@ -308,6 +317,9 @@
           "https://business.htp.net/fileadmin/Downloads/Downloadpool/Installations_und_Bedienungsanleitung/GK_Anleitungen/Technische_Spezifikationen_htp_Business_FleX_SIP-Trunk_Services.pdf"
         ],
         "/emergency": [
+          "https://business.htp.net/fileadmin/Downloads/Downloadpool/Installations_und_Bedienungsanleitung/GK_Anleitungen/Technische_Spezifikationen_htp_Business_FleX_SIP-Trunk_Services.pdf"
+        ],
+        "/foreign_numbers": [
           "https://business.htp.net/fileadmin/Downloads/Downloadpool/Installations_und_Bedienungsanleitung/GK_Anleitungen/Technische_Spezifikationen_htp_Business_FleX_SIP-Trunk_Services.pdf"
         ],
         "/inbound": [

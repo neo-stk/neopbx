@@ -112,8 +112,11 @@ func (c *Call) ExtensionOnCall(userID string) bool {
 func (c *Call) EndpointState(dev Device) (known, on bool) { return endpointState(c, dev) }
 
 // Dialable reports whether Dial would dial a device that EndpointState just
-// found offline: it has a contact Asterisk has not checked yet.
-func (c *Call) Dialable(dev Device) bool { return c.e.waitsForQualify(dev.Resource()) }
+// found offline: it has a contact Asterisk has not checked yet, or its app is
+// not back from the server's restart and the dial waits for it (kept.go).
+func (c *Call) Dialable(dev Device) bool {
+	return c.e.waitsForQualify(dev.Resource()) || !c.rec.Emergency && c.e.kept[dev.ID] != nil && c.e.contacts.Refused(dev.Resource())
+}
 
 // DropLeg removes the newest leg when its dial failed at once, so a
 // device that never rang stays out of the record.
@@ -182,6 +185,16 @@ func (c *Call) AddSegment(kind, userID, closing, result string) {
 
 // CloseSegment ends the open segment with a result.
 func (c *Call) CloseSegment(result string) { c.closeSegment(result) }
+
+// OutsideRefusal says why an outside call for u over the lines of d would not
+// be placed now: a call limit of u, or no line of d that can take it; "" when it
+// would. It counts nothing.
+func (c *Call) OutsideRefusal(u Extension, d Decision) string {
+	if why := c.outsideRefusal(u, d.Number, nil); why != "" {
+		return why
+	}
+	return c.noUsableTrunk(d, nil)
+}
 
 // NewForwardDial returns the application that places a forwarded call to
 // an outside number: the trunks of the decision in order, with failover,

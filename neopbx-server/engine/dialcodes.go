@@ -39,6 +39,8 @@ type FeatureCall struct {
 	Arg    string
 	From   Extension
 	Device Device
+	// private: the record holds the code without Arg (HandlePrivate)
+	private bool
 }
 
 // FeatureHandler runs a feature for a call that dialled its code. It
@@ -49,6 +51,8 @@ type FeatureHandler func(c *Call, fc FeatureCall) Application
 type feature struct {
 	handler  FeatureHandler
 	takesArg bool
+	// private keeps the argument out of the call's record (HandlePrivate)
+	private bool
 }
 
 // DialCodes is the registry of dial code features.
@@ -71,6 +75,15 @@ func (f *DialCodes) Handle(name string, takesArg bool, h FeatureHandler) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.handlers[name] = feature{handler: h, takesArg: takesArg}
+}
+
+// HandlePrivate is Handle with an argument that stays out of the call's record
+// and its live events, which then hold the code alone: a phone number behind a
+// code may be a help line's, which is kept nowhere.
+func (f *DialCodes) HandlePrivate(name string, h FeatureHandler) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.handlers[name] = feature{handler: h, takesArg: true, private: true}
 }
 
 // Names lists the features that have a handler.
@@ -131,10 +144,10 @@ func (f *DialCodes) Lookup(ctx context.Context, dialled string) (FeatureCall, Fe
 			continue
 		}
 		if code.Code == dialled {
-			return FeatureCall{Code: code}, h.handler, true
+			return FeatureCall{Code: code, private: h.private}, h.handler, true
 		}
 		if h.takesArg && strings.HasPrefix(dialled, code.Code) && len(code.Code) > len(best.Code.Code) {
-			best, bestH, found = FeatureCall{Code: code, Arg: dialled[len(code.Code):]}, h.handler, true
+			best, bestH, found = FeatureCall{Code: code, Arg: dialled[len(code.Code):], private: h.private}, h.handler, true
 		}
 	}
 	return best, bestH, found
@@ -195,17 +208,21 @@ func (e *Engine) featureCall(c *Call, dev Device, from Extension, number string)
 	if !ok {
 		return false
 	}
+	shown := number
+	if fc.private {
+		shown = fc.Code.Code
+	}
 	if c.HandedOn() {
 		// Someone else put the call here (a call placed for the
 		// extension, a voicemail call-back on a transferred call): no
 		// dial code acts for the extension then (P147a).
-		c.rec.To = Party{Number: number}
+		c.rec.To = Party{Number: shown}
 		c.RefuseNotFromThisCall()
 		return true
 	}
 	fc.From, fc.Device = from, dev
 	c.rec.Direction = DirectionInternal
-	c.rec.To = Party{Number: number}
+	c.rec.To = Party{Number: shown}
 	c.save()
 	app := h(c, fc)
 	if c.ended {

@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
+	import { allItems } from '#lib/api/pages.ts';
 	import {
 		FREQUENCIES,
 		createSchedule,
@@ -93,8 +94,8 @@
 
 	let people = $state.raw<{ id: string; name: string; email: string }[]>([]);
 	$effect(() => {
-		listUsers({ status: 'active', limit: 500, offset: 0 }).then(
-			(p) => (people = p.items.map((u) => ({ id: u.id, name: u.display_name, email: u.email }))),
+		allItems((limit, offset) => listUsers({ status: 'active', limit, offset })).then(
+			(list) => (people = list.map((u) => ({ id: u.id, name: u.display_name, email: u.email }))),
 			() => (people = session.user ? [{ id: meId, name: session.user.display_name ?? '', email: '' }] : [])
 		);
 	});

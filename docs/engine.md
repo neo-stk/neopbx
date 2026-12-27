@@ -435,6 +435,11 @@ adopts the calls it can rebuild instead of ending them (#2016):
   restart. The device that answers is connected and the others stop as answered elsewhere. A
   decline stops the others and ends the call busy. When the ring time runs out, the status rules
   decide what follows (a forward, the voicemail box).
+- A device whose app was not back from the restart before has no channel in such a call: its dial
+  waits ([web-caller.md](web-caller.md#across-a-server-restart-the-sip-keeper)). The snapshot marks
+  it (`waits`), and the new engine dials it again beside the devices that ring on, for what is left
+  of the ring time. When whose devices rang no longer exists, the call ends as unavailable. A call
+  somebody places with a click whose own app is the one that waits is lost over such a second restart.
 - A caller who was up when the ringing began (a menu or a flow answered them, or the API made the
   call) hears the ringing tone inside the call. The snapshot says so (`tones`), and a call that
   rings at the takeover with its caller up and no music in its bridge counts as one that plays the
@@ -522,12 +527,18 @@ last hop fails, so each round is shorter than the one before. A hop with early m
 counts as ringing, so it is left and dialled again too. The failsafe does the same in
 `neopbx-failsafe-emergency-next` ([asterisk-config.md](asterisk-config.md)).
 
+Asterisk refuses to create a channel to a line whose last check got no answer. When nothing else is
+left to try, the dial has that hop checked again beside the loop (`OutboundDial.checkLast`,
+`Config.LineAnswers`: `pjsip qualify`, then the state of its contact) and dials it as any other once the
+provider answers. The check has 4 seconds, also when Asterisk refuses the hop once more after it. A
+fresh engine that starts meanwhile finds the hop in the snapshot among those to go back to (#3224).
+
 #### An emergency call that rings at the start
 
 An emergency dial keeps its place in the call's snapshot: the lines it reached, whether the
 ringing hop is a line's second server and whether that line's other server is still to try, when
-the hop's ring time ends, the hops it left at the ring time and those of the round over them still
-to dial (#2264; a snapshot from before has none), and the extension, device and number its route was built for (who
+the hop's ring time ends, whether it carries the caller's location, the hops it left at the ring time
+and those of the round over them still to dial (#2264; a snapshot from before has none), and the extension, device and number its route was built for (who
 dialled, or who transferred the call to the number; a help line's number stays out). A fresh
 engine takes such a call over by these rules, each pinned by the test named after it in
 engine/emergency_takeover_test.go:

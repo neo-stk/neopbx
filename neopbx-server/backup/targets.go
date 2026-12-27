@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 )
 
 // TargetRow is a target as the store keeps it, its secrets opened.
@@ -413,7 +414,7 @@ func (s *Service) listOn(ctx context.Context, st target.Settings) ([]target.Obje
 
 func (s *Service) noteUpload(ctx context.Context, id int64, err error) {
 	if err != nil {
-		_, _ = s.env.Store.Exec(ctx, `UPDATE backup_targets SET last_error = ? WHERE id = ?`, truncate(err.Error(), 500), id)
+		_, _ = s.env.Store.Exec(ctx, `UPDATE backup_targets SET last_error = ? WHERE id = ?`, cleantext.Cut(err.Error(), 500), id)
 		return
 	}
 	_, _ = s.env.Store.Exec(ctx, `UPDATE backup_targets SET last_error = '', last_upload_at = ? WHERE id = ?`, store.TimeValue(s.clock.Now()), id)
@@ -424,13 +425,6 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }
 
 // StandbySettingsKey is the server_config row of the standby server's

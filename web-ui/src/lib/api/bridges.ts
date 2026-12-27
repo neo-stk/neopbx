@@ -43,6 +43,9 @@ export const Bridge = v.object({
 	outbound: v.boolean(),
 	/** Whether the other side may place outside calls over this server's trunks */
 	outside_calls: v.boolean(),
+	/** Their minutes a day and how many at once; 0 on a bridge from before the limits */
+	outside_daily_minutes: v.number(),
+	outside_call_limit: v.number(),
 	share_presence: v.boolean(),
 	created_at: v.string(),
 	updated_at: v.string()
@@ -83,6 +86,8 @@ export interface BridgeFields {
 	inbound?: boolean;
 	outbound?: boolean;
 	outside_calls?: boolean;
+	outside_daily_minutes?: number;
+	outside_call_limit?: number;
 	share_presence?: boolean;
 }
 

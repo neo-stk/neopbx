@@ -17,7 +17,10 @@ var ErrUnknown = errors.New("engine: unknown")
 // A person has at most one; its devices ring together. The ID is the
 // extension's id in the store, Number its internal number.
 type Extension struct {
-	ID     string
+	ID string
+	// Limits are limits of its own for outside calls, nil for none: the ones
+	// of a bridge whose other side calls out here (#2641).
+	Limits *CallerLimits
 	Number string
 	Name   string
 	// RingTimeout is how long the extension's devices ring before the call
@@ -36,6 +39,9 @@ type Extension struct {
 	// "national" only numbers of the server's country, "internal" none.
 	// Emergency calls are never barred.
 	OutboundCalls string
+	// ForwardedCaller is what a call it forwards to an outside number shows:
+	// ForwardedShowsCaller, ForwardedShowsOwn, or "" for the server's choice.
+	ForwardedCaller string
 	// HideNumber hides the number on its outside calls, from its own
 	// setting or its department's default (#1873). *31# shows it for one
 	// call; an emergency call always carries it.

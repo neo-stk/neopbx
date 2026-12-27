@@ -21,6 +21,9 @@ import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/desktop/updates/desktop_updater.dart';
+import 'package:neopbx/features/desktop/updates/quiet_moment.dart';
+import 'package:neopbx/features/desktop/updates/update_providers.dart';
 import 'package:neopbx/features/desktop/window/window_layout.dart';
 import 'package:neopbx/features/desktop/window/window_place.dart';
 import 'package:neopbx/features/fax/fax_providers.dart';
@@ -83,6 +86,37 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// An update that waits.
+({AvailableUpdate update, File file}) _update([String kind = 'AppImage']) => (
+  update: AvailableUpdate(
+    version: AppVersion.parse('1.1.0')!,
+    package: UpdatePackage(name: 'p.$kind', os: 'linux', arch: 'x64', size: 1, sha256: ''),
+    url: Uri.parse('https://github.com/x'),
+    notes: '',
+    manifest: Uint8List(0),
+    signature: Uint8List(0),
+  ),
+  file: File('p'),
+);
+
+/// Updates that stay in one state and count what asks for the install.
+class _FixedUpdates extends Updates {
+  _FixedUpdates(this.fixed, {this.outcome = InstallOutcome.started});
+
+  final UpdateState fixed;
+  final InstallOutcome outcome;
+  int asked = 0;
+
+  @override
+  UpdateState build() => fixed;
+
+  @override
+  Future<InstallOutcome> installNow({bool quitting = false}) async {
+    asked++;
+    return outcome;
+  }
+}
+
 const _desktop = TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux});
 
 Future<(ProviderContainer, FixedDesktopWindow)> _pump(
@@ -136,6 +170,130 @@ Future<void> _resize(WidgetTester tester, Size size) async {
 }
 
 void main() {
+  // #3228: said in one place of the strip, and gone while a call is up
+  testWidgets('a waiting update: Restart now installs it, a failed one leads to Settings', (tester) async {
+    final update = _update();
+    final waiting = find.byKey(const ValueKey('strip-update'));
+    final failed = find.byKey(const ValueKey('strip-update-failed'));
+    final calls = _Calls();
+    final updates = _FixedUpdates(UpdateState(ready: update));
+    await _pump(tester, callSource: calls, overrides: [updatesProvider.overrideWith(() => updates)]);
+    expect(failed, findsNothing);
+    expect(
+      tester.getBottomLeft(waiting).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.byKey(const ValueKey('strip-recent'))).dy),
+      reason: 'the buttons below stay where they were',
+    );
+    await tester.tap(waiting);
+    await _settle(tester);
+    expect(updates.asked, 1);
+    calls.set(CallSamples.active);
+    await _settle(tester);
+    expect(waiting, findsNothing);
+
+    await _pump(
+      tester,
+      overrides: [
+        updatesProvider.overrideWith(
+          () => _FixedUpdates(UpdateState(ready: update, failed: AppVersion.parse('1.1.0'))),
+        ),
+      ],
+    );
+    expect(waiting, findsNothing);
+    await tester.tap(failed);
+    await _settle(tester);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+  }, variant: _desktop);
+
+  // #3228: a restart would lose what is open or half written
+  testWidgets('no quiet moment while a sheet is open or words are typed', (tester) async {
+    var clock = Duration.zero;
+    final (container, _) = await _pump(
+      tester,
+      docked: false,
+      overrides: [steadyClockProvider.overrideWithValue(() => clock)],
+    );
+    container.listen(quietMomentProvider, (_, _) {});
+    String? noise() {
+      clock += QuietMoment.idle * 2;
+      return container.read(quietMomentProvider).noise;
+    }
+
+    expect(noise(), isNull);
+    // In the navigator of the column, as the pages open theirs, and in the app's own
+    for (final root in [false, true]) {
+      expect(find.byType(Navigator), findsAtLeast(2));
+      final inside = tester.state<NavigatorState>(find.byType(Navigator).last).overlay!.context;
+      unawaited(
+        showModalBottomSheet<void>(
+          context: inside,
+          useRootNavigator: root,
+          builder: (_) => const SizedBox(height: 100, child: Text('a sheet')),
+        ),
+      );
+      await _settle(tester);
+      expect(noise(), 'draft', reason: 'root: $root');
+      Navigator.of(tester.element(find.text('a sheet'))).pop();
+      await _settle(tester);
+      expect(noise(), isNull);
+    }
+
+    await tester.enterText(find.byType(NeoTextField).first, '030 2312');
+    await _settle(tester);
+    expect(noise(), 'draft');
+    await tester.enterText(find.byType(NeoTextField).first, '');
+    await _settle(tester);
+    expect(noise(), isNull);
+  }, variant: _desktop);
+
+  testWidgets('a deb or rpm that waits is offered in Settings alone, where the password is asked for', (tester) async {
+    for (final kind in ['deb', 'rpm']) {
+      await _pump(
+        tester,
+        overrides: [updatesProvider.overrideWith(() => _FixedUpdates(UpdateState(ready: _update(kind))))],
+      );
+      expect(find.byKey(const ValueKey('strip-update')), findsNothing);
+    }
+  }, variant: _desktop);
+
+  testWidgets('Restart now stays while the new version is in place and waits for the app\'s end', (tester) async {
+    final updates = _FixedUpdates(UpdateState(inPlace: AppVersion.parse('1.1.0')));
+    await _pump(tester, overrides: [updatesProvider.overrideWith(() => updates)]);
+    await tester.tap(find.byKey(const ValueKey('strip-update')));
+    await _settle(tester);
+    expect(updates.asked, 1);
+  }, variant: _desktop);
+
+  testWidgets('Restart now says why it waits: a fax on its way, a hang-up not sent', (tester) async {
+    final updates = _FixedUpdates(UpdateState(ready: _update()), outcome: InstallOutcome.notNow);
+    final (container, _) = await _pump(tester, overrides: [updatesProvider.overrideWith(() => updates)]);
+    final done = Completer<void>();
+    final sending = container.read(faxUploadsProvider.notifier).during(() => done.future);
+    await tester.tap(find.byKey(const ValueKey('strip-update')));
+    await _settle(tester);
+    expect(find.text('A fax is still going to the phone system. Restart once it is there.'), findsOneWidget);
+    done.complete();
+    await sending;
+  }, variant: _desktop);
+
+  testWidgets('the update\'s words stay readable in every language', (tester) async {
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final failed in [null, AppVersion.parse('1.1.0')]) {
+        await _pump(
+          tester,
+          locale: locale,
+          overrides: [updatesProvider.overrideWith(() => _FixedUpdates(UpdateState(ready: _update(), failed: failed)))],
+        );
+        final label = find.descendant(
+          of: find.byKey(ValueKey(failed == null ? 'strip-update' : 'strip-update-failed')),
+          matching: find.byType(FittedBox),
+        );
+        final words = tester.getSize(find.descendant(of: label, matching: find.byType(RichText)));
+        expect(tester.getSize(label).width / words.width, greaterThan(0.75), reason: '$locale, failed: $failed');
+      }
+    }
+  }, variant: _desktop);
+
   testWidgets('a saved dock: the strip docks, and the log says so once', (tester) async {
     final dir = Directory.systemTemp.createTempSync('neopbx-dock-log');
     final log = appLog = AppLog(dir.path);

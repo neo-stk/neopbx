@@ -48,7 +48,7 @@ AREAS = {
                      "roles", "departments", "tokens", "me", "who-can-manage", "phonebook", "lookup"],
     },
     "emergency": {
-        "server": ["numbering", "serverzone"],
+        "server": ["onsite", "numbering", "serverzone"],
         "web": ["lib/dialcodes"],
         "words": ["emergency", "emergencydevices", "failsafe", "sitecountry", "refuse", "guard"],
         "calls": ["emergency_*", "failsafe*", "store_failsafe", "country", "leading_separator", "clicktocall_emergency",

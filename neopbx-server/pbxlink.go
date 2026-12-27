@@ -41,6 +41,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
 	"github.com/neodeskapp/neopbx/neopbx-server/music"
 	"github.com/neodeskapp/neopbx/neopbx-server/notifications"
+	"github.com/neodeskapp/neopbx/neopbx-server/onsite"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
@@ -51,6 +52,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/routepoints"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
+	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
@@ -192,6 +194,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	groups.Register(dests)
 	dialCodes := engine.NewDialCodes(statuses)
 	forwarding.RegisterFeatures(dialCodes, statuses, statuses.SetStatusByCode)
+	forwarding.RegisterForwardCodes(dialCodes, feats.speak, statuses.SetForwardByCode)
 	// Listen, whisper and barge by dial code (docs/supervisor.md).
 	sup.Monitor.RegisterFeatures(dialCodes)
 	// IVR menus are a destination kind of their own. Their prompts play
@@ -287,8 +290,11 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		Source:      source,
 		Link:        link,
 		Control:     control,
-		Bus:         bus,
-		Metrics:     mc.Asterisk(),
+		Kept: func(ctx context.Context) map[string]time.Duration {
+			return sipkeep.Parked(ctx, sipkeep.DefaultSocket)
+		},
+		Bus:     bus,
+		Metrics: mc.Asterisk(),
 		// The console's live events, presence and the web caller's push
 		// all follow the engine's live state.
 		Sink: sinks{hub, pres, push},
@@ -320,6 +326,8 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 			c.Silent = push.Silent
 			c.PushOff = pushOff
 			c.HasNow = calls.Directory().HasNow
+			c.EmergencyDialled = func(d engine.EmergencyDial) { feats.onsite.Tell(onsite.NoticeOf(d)) }
+			c.EmergencyLocation = feats.locations.Of
 			c.AnswersItself = answersItself(ringgroups.For(calls), phoneOf)
 			c.CalledForText = func(number string) string {
 				return texts.T(texts.Default(), "server.pbx.called_for", i18n.Vars{"extension": number})
@@ -440,7 +448,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	cancel()
 	svc.Start(ctx)
 	if sec != nil {
-		blocker := startSIPBlocker(ctx, cfg, sec, svc.ContactAddresses, svc.ACLHeld, svc.ACLHeldReason, registry)
+		blocker := startSIPBlocker(ctx, cfg, sec, svc.ContactAddresses, svc.LineAddresses, svc.ACLHeld, svc.ACLHeldReason, registry)
 		svc.SetFirewallCovers(blocker.Covers)
 	}
 	points.Attach(svc.Engine())

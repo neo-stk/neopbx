@@ -38,6 +38,18 @@ export async function liveKitRoom(): Promise<RoomPort> {
 		screen_share: lk.Track.Source.ScreenShare
 	};
 
+	// A microphone or camera the browser opens after the room was left, as when
+	// its question is answered late, closes at once
+	let left = false;
+	const lp = room.localParticipant;
+	const createTracks = lp.createTracks.bind(lp);
+	lp.createTracks = async (options) => {
+		const tracks = await createTracks(options);
+		if (!left) return tracks;
+		tracks.forEach((tr) => tr.stop());
+		throw new Error('the meeting was left');
+	};
+
 	const E = lk.RoomEvent;
 	for (const ev of [
 		E.ParticipantConnected,
@@ -112,11 +124,11 @@ export async function liveKitRoom(): Promise<RoomPort> {
 			await room.startAudio().catch(() => undefined);
 		},
 		async disconnect() {
+			left = true;
 			await room.disconnect(true);
 			audio.remove();
 		},
 		async setSource(source, on, deviceId) {
-			const lp = room.localParticipant;
 			if (source === 'microphone') await lp.setMicrophoneEnabled(on, deviceId ? { deviceId } : undefined);
 			else if (source === 'camera') await lp.setCameraEnabled(on, deviceId ? { deviceId } : undefined);
 			else await lp.setScreenShareEnabled(on, { audio: true });

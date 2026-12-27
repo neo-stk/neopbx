@@ -52,6 +52,7 @@ import { browserSoftphoneDeps } from '#lib/softphone/browser.ts';
 import { setRingTone } from '#lib/softphone/media.ts';
 import { SoftphoneState } from '#lib/softphone/softphone.svelte.ts';
 import type { SoftphoneDeps } from '#lib/softphone/softphone.ts';
+import { forwardingChanged, myForwards } from './forwards.svelte.ts';
 import type { CallSnapshot, Snapshot } from '#lib/softphone/types.ts';
 import { readPref, writePref } from '#lib/util/storage.ts';
 import { choicePref, effectiveChoice, NO_CHOICE, parseChoice, type CallChoice } from './callfrom.ts';
@@ -153,7 +154,16 @@ class Caller {
 			phone.phone
 		);
 		this.ownCalls = own;
-		this.stops.push(own.subscribe((s) => (this.own = s)));
+		this.stops.push(
+			own.subscribe((s) => {
+				this.own = s;
+				// The server says which call outlives the session: the emergency service calling back (#2598)
+				for (const c of phone.snapshot.calls) {
+					const engine = c.state === 'ended' ? null : own.engineCallOf(c);
+					if (engine) phone.phone.setCallBack(c.id, engine.outlives_session === true);
+				}
+			})
+		);
 		this.stops.push(phone.phone.subscribe((s) => this.follow(s)));
 		// The person's choice of this browser; no microphone is open yet
 		if (readPref(CALLER_PREF.noise) === 'off') void phone.phone.setNoiseSuppression(false);
@@ -177,6 +187,8 @@ class Caller {
 					this.refreshOwnSoon();
 				if (ev.type === 'device.registration' || ev.type === 'resync') void this.loadMyDevices();
 				if (ev.type === 'resync' && this.profile?.extension) void this.loadCallerIds();
+				if (this.profile?.extension && forwardingChanged(ev, this.profile.extension.id))
+					void this.loadForwarding(this.profile.extension.id);
 				// Everything else of the person hangs on the profile
 				if (ev.type === 'resync' && this.profileFailed) void this.loadProfile();
 			})
@@ -193,6 +205,27 @@ class Caller {
 		this.seenRinging.clear();
 	}
 
+	/**
+	 * The session ended while an emergency call is up here (#2598): that
+	 * call and its softphone stay, everything else of the person goes.
+	 * signedIn: the server still takes the phone socket back (sign-out.ts).
+	 */
+	endSession(signedIn: boolean): void {
+		for (const s of this.stops.splice(0)) s();
+		this.phone?.phone.endSession(signedIn);
+		this.ownCalls = null;
+		this.own = { calls: [], elsewhere: [], moves: {}, failed: false };
+		this.profile = null;
+		this.names = {};
+		this.colleagues = [];
+		this.favs = [];
+		this.conferences = {};
+		this.myDevices = [];
+		this.callerIds = null;
+		this.answerCall = null;
+		this.prefill = null;
+	}
+
 	async loadProfile(): Promise<void> {
 		try {
 			this.profile = await getWebCallerProfile();
@@ -202,7 +235,7 @@ class Caller {
 				this.picked = parseChoice(readPref(choicePref(this.profile.extension.id)));
 				void this.loadCallerIds();
 				void this.loadMyDevices();
-				void this.loadMobile(this.profile.extension.id);
+				void this.loadForwarding(this.profile.extension.id);
 				void this.loadSMS();
 			}
 		} catch {
@@ -243,17 +276,20 @@ class Caller {
 		if (ext) writePref(choicePref(ext.id), JSON.stringify(this.picked));
 	}
 
-	private async loadMobile(extensionId: string): Promise<void> {
+	/** Whether the person has a mobile to move calls to, and their call forwards */
+	async loadForwarding(extensionId: string): Promise<void> {
 		try {
-			this.hasMobile = (await getForwarding(extensionId)).mobile_number !== '';
+			const f = await getForwarding(extensionId);
+			this.hasMobile = f.mobile_number !== '';
+			myForwards.current = f;
 		} catch {
-			this.hasMobile = false;
+			/* what was read last stays */
 		}
 	}
 
 	private async loadSMS(): Promise<void> {
 		try {
-			this.hasSMS = (await listSMSNumbers()).items.some((n) => n.enabled);
+			this.hasSMS = (await listSMSNumbers()).some((n) => n.enabled);
 		} catch {
 			this.hasSMS = false;
 		}

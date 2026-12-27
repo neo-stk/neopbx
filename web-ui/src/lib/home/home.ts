@@ -332,15 +332,24 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			return { title, detail, actionLabel: t('home.att_live_chat_full_action') };
 		}
 		case 'phone_identity_changed':
+			// One that waits for its window did not identify itself differently
 			return item.count === 1 && d.name
 				? {
 						title: t('home.att_phone_refused_title_named', { name: d.name }),
-						detail: t('home.att_phone_refused_detail'),
+						detail:
+							d.window === 'true'
+								? t('home.att_phone_cert_ended_detail', { names: d.names ?? '' })
+								: t('home.att_phone_refused_detail'),
 						actionLabel: t('home.att_phone_refused_action')
 					}
 				: {
 						title: t('home.att_phone_refused_title_count', { count: formatNumber(item.count) }),
-						detail: t('home.att_phone_refused_detail_names', { names: d.names ?? '' }),
+						detail: t(
+							d.window === 'true'
+								? 'home.att_phone_cert_ended_detail'
+								: 'home.att_phone_refused_detail_names',
+							{ names: d.names ?? '' }
+						),
 						actionLabel: t('home.att_phone_refused_action_all')
 					};
 		case 'phone_certificate_ended':
@@ -639,6 +648,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				title: t('home.att_line_addresses_title'),
 				detail: t('home.att_line_addresses_detail', { names: d.names ?? '' }),
 				actionLabel: t('home.att_lines_action')
+			};
+		case 'bridge_without_limit':
+			return {
+				title: t('home.att_bridge_limit_title'),
+				detail: t('home.att_bridge_limit_detail', { names: d.names ?? '' }),
+				actionLabel: t('home.att_bridge_limit_action')
 			};
 		case 'plain_http_open':
 			return {

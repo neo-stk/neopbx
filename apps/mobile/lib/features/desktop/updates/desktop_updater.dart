@@ -9,8 +9,23 @@ import 'package:flutter/foundation.dart';
 /// What a desktop release is called on GitHub: the tag `desktop-vX.Y.Z`.
 const desktopTagPrefix = 'desktop-v';
 
-/// The product every desktop manifest names.
-const desktopProduct = 'neopbx-desktop';
+/// What an app looks for in a release: the product its signed list names,
+/// and the list's file. The Android app comes with the desktop release and
+/// has a list of its own beside it.
+enum UpdateProduct {
+  desktop('neopbx-desktop', 'manifest.json', inEveryRelease: true),
+  android('neopbx-android', 'android-manifest.json', inEveryRelease: false);
+
+  const UpdateProduct(this.name, this.manifest, {required this.inEveryRelease});
+
+  /// The start of its packages' names too.
+  final String name;
+  final String manifest;
+
+  /// Whether a release without the list is a fault; else it is passed over
+  /// for the newest one that has it.
+  final bool inEveryRelease;
+}
 
 /// Why an update was not taken. Each fails closed: nothing is installed.
 enum UpdateProblem {
@@ -237,6 +252,7 @@ class UpdatePackage {
     required this.arch,
     required this.size,
     required this.sha256,
+    this.versionCode = 0,
   });
 
   final String name;
@@ -244,6 +260,9 @@ class UpdatePackage {
   final String arch;
   final int size;
   final String sha256;
+
+  /// Android's own number of the version; 0 elsewhere.
+  final int versionCode;
 }
 
 /// A newer release whose manifest checked.
@@ -256,6 +275,7 @@ class AvailableUpdate {
     required this.notes,
     required this.manifest,
     required this.signature,
+    this.certificate = '',
   });
 
   final AppVersion version;
@@ -267,6 +287,10 @@ class AvailableUpdate {
   /// for a step that checks it again (the administrator's, P155).
   final Uint8List manifest;
   final Uint8List signature;
+
+  /// The SHA-256 of the certificate the Android package is signed with, as
+  /// the signed list names it; empty elsewhere.
+  final String certificate;
 }
 
 /// Reads at most [maxBytes] of [url] (only allowed hosts, every redirect
@@ -276,7 +300,8 @@ typedef Fetch = Future<Uint8List> Function(Uri url, int maxBytes);
 /// The body of [url] as it comes, for the package.
 typedef OpenStream = Future<Stream<List<int>>> Function(Uri url);
 
-/// Finds, checks and downloads desktop releases, the way the server checks
+/// Finds, checks and downloads releases of the desktop app and of the
+/// Android app that comes with them ([product]), the way the server checks
 /// its own (docs/updates.md): the newest `desktop-vX.Y.Z` release on GitHub
 /// newer than this build, its `manifest.json` signed with the release key,
 /// the package for this system with the size and SHA-256 the manifest
@@ -290,17 +315,20 @@ class DesktopUpdater {
     required this._fetch,
     required this._open,
     required this._key,
+    this.product = UpdateProduct.desktop,
     this.packageDeadline = const Duration(minutes: 20),
     this.source = 'https://api.github.com/repos/neo-stk/neopbx/releases',
   });
 
   final AppVersion current;
 
-  /// windows, macos or linux; and x64 or arm64.
+  final UpdateProduct product;
+
+  /// windows, macos, linux or android; and x64 or arm64.
   final String os;
   final String arch;
 
-  /// The package this install came from (exe, msi, dmg, appimage, deb, rpm):
+  /// The package this install came from (exe, msi, dmg, appimage, deb, rpm, apk):
   /// an update comes as the same kind.
   final String kind;
   final String source;
@@ -329,6 +357,11 @@ class DesktopUpdater {
       final tag = r['tag_name'];
       if (tag is! String || !tag.startsWith(desktopTagPrefix) || r['draft'] != false) continue;
       if (r['prerelease'] != false && !prerelease) continue;
+      final assets = r['assets'];
+      if (!product.inEveryRelease &&
+          !(assets is List && assets.any((a) => a is Map<String, Object?> && a['name'] == product.manifest))) {
+        continue;
+      }
       final v = AppVersion.parse(tag.substring(desktopTagPrefix.length));
       if (v != null) yield (r, v);
     }
@@ -380,8 +413,8 @@ class DesktopUpdater {
       return null;
     }
 
-    final manifestUrl = asset('manifest.json');
-    final sigUrl = asset('manifest.json.sig');
+    final manifestUrl = asset(product.manifest);
+    final sigUrl = asset('${product.manifest}.sig');
     if (manifestUrl == null || sigUrl == null) throw const UpdateException(UpdateProblem.badManifest, 'unsigned');
     final manifest = await _get(manifestUrl, maxManifestBytes);
     final sig = await _get(sigUrl, maxSignatureBytes);
@@ -407,20 +440,22 @@ class DesktopUpdater {
       notes: notes is String ? notes : '',
       manifest: manifest,
       signature: sig,
+      certificate: m.$4,
     );
   }
 
-  /// The manifest's version, packages and whether it is a pre-release. A
+  /// The manifest's version, packages, whether it is a pre-release, and the
+  /// certificate of Android's packages. A
   /// package entry the app cannot use (a name, size or hash of another
   /// shape) is left out; the others stay (P155).
-  (AppVersion, List<UpdatePackage>, bool) _parseManifest(Uint8List data) {
+  (AppVersion, List<UpdatePackage>, bool, String) _parseManifest(Uint8List data) {
     final Object? raw;
     try {
       raw = jsonDecode(utf8.decode(data));
     } on FormatException catch (e) {
       throw UpdateException(UpdateProblem.badManifest, e.message);
     }
-    if (raw is! Map<String, Object?> || raw['product'] != desktopProduct || raw['schema_version'] != 1) {
+    if (raw is! Map<String, Object?> || raw['product'] != product.name || raw['schema_version'] != 1) {
       throw const UpdateException(UpdateProblem.badManifest, 'product');
     }
     final version = AppVersion.parse('${raw['version']}');
@@ -434,7 +469,7 @@ class DesktopUpdater {
       if (f is! Map<String, Object?>) continue;
       final name = f['name'], os = f['os'], arch = f['arch'], size = f['size_bytes'], sum = f['sha256'];
       if (name is! String ||
-          !RegExp(r'^neopbx-desktop-[A-Za-z0-9._-]{1,120}$').hasMatch(name) ||
+          !RegExp('^${product.name}-[A-Za-z0-9._-]{1,120}\$').hasMatch(name) ||
           os is! String ||
           arch is! String ||
           size is! int ||
@@ -444,9 +479,14 @@ class DesktopUpdater {
           !RegExp(r'^[0-9a-f]{64}$').hasMatch(sum)) {
         continue;
       }
-      out.add(UpdatePackage(name: name, os: os, arch: arch, size: size, sha256: sum));
+      final code = f['version_code'];
+      if (product == UpdateProduct.android && (code is! int || code <= 0)) continue;
+      out.add(
+        UpdatePackage(name: name, os: os, arch: arch, size: size, sha256: sum, versionCode: code is int ? code : 0),
+      );
     }
-    return (version, out, pre);
+    final certificate = raw['certificate_sha256'];
+    return (version, out, pre, certificate is String ? certificate : '');
   }
 
   /// Downloads [update]'s package into [folder] (a folder only this account

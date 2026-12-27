@@ -1,6 +1,19 @@
 ## NeoPBX writes this file for the Avaya {{.ModelName}} {{.MAC}} alone. It holds the SIP password
 ## and is sent only over HTTPS. Parameters after "Installing and Administering Avaya J100 Series
 ## SIP IP Phones in Open SIP", Release 4.0.11.
+{{- if .Folder.Host}}
+## Its own folder, which goes before what DHCP names
+SET HTTPSRVR ""
+{{- if .Folder.Secure}}
+SET TLSSRVR {{q .Folder.Host}}
+SET TLSPORT {{q .Folder.Port}}
+SET TLSDIR {{q .Folder.Dir}}
+{{- else}}
+SET HTTPSRVR {{q .Folder.Host}}
+SET HTTPPORT {{q .Folder.Port}}
+SET HTTPDIR {{q .Folder.Dir}}
+{{- end}}
+{{- end}}
 SET SIP_CONTROLLER_LIST {{q .Controller}}
 SET SIPDOMAIN {{q .Host}}
 SET FORCE_SIP_USERNAME {{q .User}}

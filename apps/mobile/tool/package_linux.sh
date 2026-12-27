@@ -61,8 +61,22 @@ tree() {
     mkdir -p "$root/usr/share/icons/hicolor/${size}x${size}/apps"
     cp "$icons/app_icon_$size.png" "$root/usr/share/icons/hicolor/${size}x${size}/apps/org.neopbx.app.png"
   done
+  # The administrator's password before an update from the app (install-update of neopbx-fax-printer)
+  mkdir -p "$root/usr/share/polkit-1/actions"
+  cp linux/org.neopbx.app.policy "$root/usr/share/polkit-1/actions/"
   # Only root changes what is installed, whatever the build's umask.
   chmod -R u+rwX,go+rX,go-w "$root"
+}
+
+# What the app needs to start on a bare system. The app and its libraries are
+# linked against part of it; libepoxy opens libGLESv2, libEGL and libGL by name
+# for Flutter, so nothing but these lists names them. Without libGL the app
+# starts with a black window. The C library's version
+# is the one this build asks for: an older system refuses the package instead
+# of installing an app that cannot start.
+glibc_needed() {
+  find "$bundle" -type f \( -name '*.so' -o -name neopbx \) -exec objdump -T {} + 2>/dev/null |
+    grep -oE 'GLIBC_[0-9.]+' | sort -uV | tail -n 1 | cut -d_ -f2
 }
 
 # The menu entry. The app writes its own, hidden one for phone links
@@ -87,6 +101,8 @@ case "$1" in
   remove | 0) ;;
   *) exit 0 ;;
 esac
+# What the update from the app keeps
+rm -rf /var/lib/neopbx-desktop
 if command -v lpstat >/dev/null 2>&1 && command -v lpadmin >/dev/null 2>&1; then
   LC_ALL=C lpstat -v 2>/dev/null |
     sed -nE 's|^device for (NeoPBX_Fax(_[A-Za-z0-9_]+)?): ipp://127\.0\.0\.1:[0-9]+/ipp/print$|\1|p' |
@@ -117,6 +133,8 @@ make_deb() {
   tree "$root" deb
   mkdir -p "$root/DEBIAN"
   local size
+  local glibc
+  glibc="$(glibc_needed)"
   size="$(du -sk "$root/opt" | cut -f1)"
   cat >"$root/DEBIAN/control" <<EOF
 Package: $name
@@ -124,8 +142,8 @@ Version: $pkgversion
 Architecture: $deb_arch
 Maintainer: NeoPBX <support@neode.sk>
 Installed-Size: $size
-Depends: libgtk-3-0 | libgtk-3-0t64, libsecret-1-0, libpulse0
-Recommends: libayatana-appindicator3-1
+Depends: libc6 (>= $glibc), libgtk-3-0 | libgtk-3-0t64, libsecret-1-0, libpulse0, libgbm1, libdrm2, libgles2, libegl1, libgl1
+Recommends: xdg-utils, pulseaudio-utils | pipewire-bin | alsa-utils
 Section: net
 Priority: optional
 Homepage: https://neopbx.org
@@ -140,7 +158,8 @@ EOF
 make_rpm() {
   local top="$work/rpm"
   mkdir -p "$top"/{BUILD,RPMS,SOURCES,SPECS,SRPMS,BUILDROOT}
-  local root="$top/root"
+  local root="$top/root" glibc
+  glibc="$(glibc_needed)"
   tree "$root" rpm
   cat >"$top/SPECS/$name.spec" <<EOF
 Name: $name
@@ -149,7 +168,10 @@ Release: 1
 Summary: $summary
 License: AGPL-3.0-or-later
 URL: https://neopbx.org
-Requires: gtk3, libsecret, pulseaudio-libs
+Requires: libc.so.6(GLIBC_$glibc)(64bit)
+Requires: libgtk-3.so.0()(64bit), libsecret-1.so.0()(64bit), libpulse.so.0()(64bit), libpulse-simple.so.0()(64bit)
+Requires: libgbm.so.1()(64bit), libdrm.so.2()(64bit), libGLESv2.so.2()(64bit), libEGL.so.1()(64bit), libGL.so.1()(64bit)
+Recommends: xdg-utils, pulseaudio-utils
 AutoReqProv: no
 %description
 Calls, chat, voicemail and fax of a NeoPBX phone system.
@@ -163,6 +185,7 @@ $(after_remove)
 /usr/bin/neopbx
 /usr/share/applications/neopbx.desktop
 /usr/share/icons/hicolor/*/apps/org.neopbx.app.png
+/usr/share/polkit-1/actions/org.neopbx.app.policy
 EOF
   rpmbuild --quiet --define "_topdir $top" --define "_build_id_links none" --target "$rpm_arch" \
     -bb "$top/SPECS/$name.spec"

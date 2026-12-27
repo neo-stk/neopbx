@@ -1285,7 +1285,7 @@
           "apps"
         ],
         "summary": "Finish app sign-in with a code",
-        "description": "Use a TOTP or recovery code with the password challenge and the original install.",
+        "description": "Use a TOTP or recovery code with the password challenge and the original install. After too many wrong codes for the account, TOTP codes are refused for an hour (429 `second_factor_locked`); recovery codes and passkeys still work.",
         "security": [],
         "parameters": [
           {
@@ -7617,7 +7617,7 @@
         "operationId": "signInSecondFactor",
         "tags": ["auth"],
         "summary": "Second step of a sign-in: a TOTP or recovery code",
-        "description": "A challenge takes five codes and lives five minutes. A code works once.",
+        "description": "A challenge takes five codes and lives five minutes. A code works once. After 20 wrong codes for the account within an hour, from any address, its TOTP codes are refused for an hour (429 `second_factor_locked` with Retry-After); recovery codes and passkeys still work.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -7924,7 +7924,7 @@
         "operationId": "stepUp",
         "tags": ["auth"],
         "summary": "Prove the password (and second factor) again",
-        "description": "The password and, when the account has a second factor, a code of it or a passkey's answer. A passkey whose authenticator verified the person (a PIN, a fingerprint) proves both and needs no password.",
+        "description": "The password and, when the account has a second factor, a code of it or a passkey's answer. A passkey whose authenticator verified the person (a PIN, a fingerprint) proves both and needs no password. A wrong code counts as one at the sign-in does (429 `second_factor_locked`).",
         "security": [
           { "session": [] }
         ],
@@ -10605,7 +10605,7 @@
         "operationId": "confirmTOTP",
         "tags": ["me"],
         "summary": "Turn TOTP on with a code",
-        "description": "Answers 8 recovery codes, shown this once.",
+        "description": "Answers 8 recovery codes, shown this once. The 20th wrong code ends the setup (409 `totp_not_started`): start it again for a new secret.",
         "security": [
           { "session": [] }
         ],
@@ -10708,7 +10708,7 @@
           "me"
         ],
         "summary": "The own sign-ins and security changes",
-        "description": "The newest 50 sign-ins of the signed-in person, sign-ins refused under their username, and changes of how the account is signed in to, from the audit log. API tokens get 403 `token_not_allowed`.",
+        "description": "The newest 50 sign-ins of the signed-in person, sign-ins refused under their username, and changes of how the account is signed in to, a new address and a session an administrator ended included, from the audit log. API tokens get 403 `token_not_allowed`.",
         "security": [
           {
             "session": []
@@ -12489,7 +12489,7 @@
           "users"
         ],
         "summary": "Import accounts from a CSV",
-        "description": "Makes accounts from a file with the columns username, email, first_name, last_name, department, role, language and time_zone, or 3CX's EmailAddress, FirstName, LastName, Department and Role. Each gets a one-time password link, answered this once and mailed unless `send_mail` is false. A role above the caller's and every system role is refused, as in POST /api/users. 409 `public_url_required`. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
+        "description": "Makes accounts from a file with the columns username, email, first_name, last_name, department, role, language and time_zone, or 3CX's EmailAddress, FirstName, LastName, Department and Role. Each gets a one-time password link, answered this once and mailed unless `send_mail` is false. A role above the caller's and every system role is refused, as in POST /api/users. The mails go out behind all other mail. 409 `public_url_required`, which a check says in `warnings`. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
         "x-permission": "account.create",
         "security": [
           {
@@ -19943,7 +19943,7 @@
         "operationId": "redirectPhone",
         "tags": ["phones"],
         "summary": "Point the phone here through its vendor's redirect service",
-        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window, which counts like POST /api/phones/{id}/provisioning/window (429 `password_reveal_limited`, decision P98). 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused.",
+        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window, which counts like POST /api/phones/{id}/provisioning/window (429 `password_reveal_limited`, decision P98). 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -21526,6 +21526,7 @@
                   "emergency_caller_id": { "type": "string" },
                   "outbound_calls": { "type": "string" },
                   "show_number": { "type": "string" },
+                  "forwarded_caller": { "type": "string", "enum": ["server", "own", "caller"], "description": "What a call it forwards to an outside number shows; server takes the server's setting." },
                   "ring_seconds": { "type": "integer" },
                   "hide_in_phonebook": { "type": "boolean" },
                   "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
@@ -21735,6 +21736,7 @@
                   "emergency_caller_id": { "type": "string" },
                   "outbound_calls": { "type": "string" },
                   "show_number": { "type": "string" },
+                  "forwarded_caller": { "type": "string", "enum": ["server", "own", "caller"], "description": "What a call it forwards to an outside number shows; server takes the server's setting." },
                   "ring_seconds": { "type": "integer" },
                   "hide_in_phonebook": { "type": "boolean" },
                   "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
@@ -23421,12 +23423,17 @@
                   "call_limit": { "type": "integer" },
                   "inbound": { "type": "boolean" },
                   "outbound": { "type": "boolean" },
+                  "foreign_numbers": { "type": "boolean", "description": "The provider lets calls show numbers that are not the line's. A new line takes it from its provider template." },
                   "enabled": { "type": "boolean" },
                   "default_destination": {
                     "anyOf": [
                       { "$ref": "#/components/schemas/Destination" },
                       { "type": "null" }
                     ]
+                  },
+                  "emergency_location": {
+                    "type": "boolean",
+                    "description": "Sends the caller's address, floor and room with an emergency call, where somebody set them (PUT /api/emergency/places/{id}). Off by default. Only a line over TCP or TLS can (400 `emergency_location_transport`): over UDP the call does not fit one packet. A line that goes back to UDP loses it."
                   },
                   "numbers": {
                     "type": "array",
@@ -23630,12 +23637,17 @@
                   "call_limit": { "type": "integer" },
                   "inbound": { "type": "boolean" },
                   "outbound": { "type": "boolean" },
+                  "foreign_numbers": { "type": "boolean", "description": "The provider lets calls show numbers that are not the line's. A new line takes it from its provider template." },
                   "enabled": { "type": "boolean" },
                   "default_destination": {
                     "anyOf": [
                       { "$ref": "#/components/schemas/Destination" },
                       { "type": "null" }
                     ]
+                  },
+                  "emergency_location": {
+                    "type": "boolean",
+                    "description": "Sends the caller's address, floor and room with an emergency call, where somebody set them (PUT /api/emergency/places/{id}). Off by default. Only a line over TCP or TLS can (400 `emergency_location_transport`): over UDP the call does not fit one packet. A line that goes back to UDP loses it."
                   },
                   "numbers": {
                     "type": "array",
@@ -26757,6 +26769,174 @@
         }
       }
     },
+    "/api/emergency/places": {
+      "get": {
+        "operationId": "getEmergencyPlaces",
+        "tags": ["call_rules"],
+        "summary": "Read where the phones are and who is told about an emergency call",
+        "description": "Needs trunk.edit from a system role: an address may be somebody's home.",
+        "x-permission": "trunk.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/EmergencyPlaces" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/emergency/places/{id}": {
+      "put": {
+        "operationId": "setEmergencyPlace",
+        "tags": ["call_rules"],
+        "summary": "Set where the phones of a site are and who is told",
+        "description": "Needs trunk.edit from a system role. What the request leaves out stays. When a phone there dials an emergency number, the people are called and get a message in the app, and the addresses get a mail; the emergency call waits for none of it. The location goes out with the call over lines with emergency_location, and with every notice. A part that does not check is refused (emergency_place_invalid).",
+        "x-permission": "trunk.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The site's id, or main for the phones at no site."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "location": { "$ref": "#/components/schemas/EmergencyLocationIn" },
+                  "extension_ids": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "The people, by extension; at most 20."
+                  },
+                  "addresses": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Mail addresses; at most 10."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/EmergencyPlaces" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/emergency/phones/{id}": {
+      "put": {
+        "operationId": "setEmergencyPhonePlace",
+        "tags": ["call_rules"],
+        "summary": "Set where one phone is",
+        "description": "Needs trunk.edit from a system role. Only a floor or a room refines the address of the phone's site; a street address takes its place. An app or a web caller goes where its person goes, so it sends a location only with a street address set here. An empty location removes the phone's own.",
+        "x-permission": "trunk.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The device's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["location"],
+                "additionalProperties": false,
+                "properties": {
+                  "location": { "$ref": "#/components/schemas/EmergencyLocationIn" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/EmergencyPlaces" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/emergency/numbers": {
       "get": {
         "operationId": "getEmergencyNumbers",
@@ -26953,7 +27133,8 @@
                   "country": { "type": "string" },
                   "area_code": { "type": "string" },
                   "journal_retention_days": { "type": "integer" },
-                  "inbound_fallback_extension_id": { "type": "string" }
+                  "inbound_fallback_extension_id": { "type": "string" },
+                  "forwarded_caller": { "type": "string", "enum": ["own", "caller"], "description": "What a call forwarded to an outside number shows where the extension does not choose: our number, or the caller's on lines whose provider allows it (foreign_numbers)." }
                 }
               }
             }
@@ -28749,7 +28930,7 @@
           "statuses"
         ],
         "summary": "Change an extension's forwarding settings",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, changed_meanwhile. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, forwarded_caller_invalid, changed_meanwhile. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -28805,6 +28986,11 @@
                     "items": {
                       "$ref": "#/components/schemas/StatusProfile"
                     }
+                  },
+                  "forwarded_caller": {
+                    "type": "string",
+                    "enum": ["server", "own", "caller"],
+                    "description": "What a call that goes on to an outside number shows: the server's setting, our number, or the caller's on lines whose provider allows it."
                   },
                   "office_hours": {
                     "$ref": "#/components/schemas/HoursStatuses"
@@ -28928,6 +29114,112 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/extensions/{id}/forwarding/calls/{case}": {
+      "put": {
+        "operationId": "setCallForward",
+        "tags": [
+          "statuses"
+        ],
+        "summary": "Switch a call forward on or off",
+        "description": "A call forward lies over the forwarding exceptions and the status rules and holds in every status until it is switched off: all sends every call on, no_answer and busy take the place of the status's rule for that. The number is read as the extension dials it, an extension's or an outside number; without it the forward keeps the one it had. Your own extension needs no permission. Another extension needs, in its department, forwarding.edit or extension.edit. Its dial codes do the same (forward.all and the others of GET /api/feature-codes). Codes: enabled_missing, forward_number_missing, forward_target_invalid, forward_target_barred, forward_target_emergency, forward_target_help_line; 404 forward_case_not_found. While a door that lists the extension lets an outside number open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The extension's id."
+          },
+          {
+            "name": "case",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "no_answer",
+                "busy"
+              ]
+            },
+            "description": "Which calls: all, the ones nobody answers, or the ones while the extension is busy."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "number": {
+                    "type": "string",
+                    "description": "Where the calls go, as people dial it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Forwarding"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
         }
       }
     },
@@ -31120,6 +31412,14 @@
                     },
                     "description": "Ids of public holiday sets. Left out, new office hours get the nationwide set of the server's country."
                   },
+                  "open_days": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "$ref": "#/components/schemas/ScheduleOpenDay"
+                    },
+                    "description": "Days with hours of their own; no two on one date."
+                  },
                   "department_id": {
                     "type": "string"
                   }
@@ -31312,6 +31612,14 @@
                     },
                     "description": "Ids of public holiday sets."
                   },
+                  "open_days": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "$ref": "#/components/schemas/ScheduleOpenDay"
+                    },
+                    "description": "Days with hours of their own; no two on one date."
+                  },
                   "department_id": {
                     "type": "string"
                   }
@@ -31436,7 +31744,7 @@
           "office_hours"
         ],
         "summary": "List the holidays of office hours in a year",
-        "description": "Their own holidays and those of their public holiday sets, by date.",
+        "description": "Their own holidays and those of their public holiday sets, by date. A date with an open day is left out.",
         "x-permission": "officehours.view",
         "security": [
           {
@@ -44594,7 +44902,7 @@
           "extensions"
         ],
         "summary": "Import extensions from a CSV",
-        "description": "Makes extensions from a file in the column layout of 3CX's user export: Number, FirstName, LastName, EmailAddress, OutboundCallerID, DID (several joined with a colon), Department, Disabled, and NeoPBX's OutboundCalls, EmergencyCallerID, RingSeconds and ShowNumber. EmailAddress links the one account the caller sees with that address, DID points numbers the caller may change at the extension; one that does not match is in `left_out` and the row goes in without it. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
+        "description": "Makes extensions from a file in the column layout of 3CX's user export: Number, FirstName, LastName, EmailAddress, OutboundCallerID, DID (several joined with a colon), Department, Disabled, and NeoPBX's OutboundCalls, EmergencyCallerID, RingSeconds and ShowNumber. EmailAddress links the one account the caller sees with that address, DID points numbers the caller may change at the extension; one that does not match, or that leads somewhere already, is in `left_out` and the row goes in without it. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
         "x-permission": "extension.edit",
         "security": [
           {
@@ -49715,6 +50023,14 @@
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
                   },
+                  "outside_daily_minutes": {
+                    "type": "integer",
+                    "description": "How many minutes a day those calls may take together, 1 to 14400. Needed to turn outside_calls on, which in a browser session also takes a step-up."
+                  },
+                  "outside_call_limit": {
+                    "type": "integer",
+                    "description": "How many of those calls may be up at once, 1 to 1000; 3 for a new bridge."
+                  },
                   "share_presence": {
                     "type": "boolean",
                     "description": "true shows the other side whether the extensions it reaches are free, ringing or busy; false when left out of a new bridge."
@@ -49854,6 +50170,14 @@
                   "outside_calls": {
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
+                  },
+                  "outside_daily_minutes": {
+                    "type": "integer",
+                    "description": "How many minutes a day those calls may take together, 1 to 14400. Needed to turn outside_calls on, which in a browser session also takes a step-up."
+                  },
+                  "outside_call_limit": {
+                    "type": "integer",
+                    "description": "How many of those calls may be up at once, 1 to 1000; 3 for a new bridge."
                   },
                   "share_presence": {
                     "type": "boolean",
@@ -50097,6 +50421,14 @@
                   "outside_calls": {
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
+                  },
+                  "outside_daily_minutes": {
+                    "type": "integer",
+                    "description": "How many minutes a day those calls may take together, 1 to 14400. Needed to turn outside_calls on, which in a browser session also takes a step-up."
+                  },
+                  "outside_call_limit": {
+                    "type": "integer",
+                    "description": "How many of those calls may be up at once, 1 to 1000; 3 for a new bridge."
                   },
                   "share_presence": {
                     "type": "boolean",
@@ -56782,7 +57114,7 @@
                   "authserv_id": {
                     "type": "string",
                     "maxLength": 200,
-                    "description": "The name the receiving mail server writes into its Authentication-Results header. Only that header's DMARC, DKIM and SPF results prove a sender; empty trusts no header."
+                    "description": "The name the receiving mail server writes into its Authentication-Results header. Only a DKIM or SPF pass for the sender's domain in that header proves a sender, a DMARC pass alone does not; empty trusts no header."
                   },
                   "secrets": {
                     "type": "boolean",
@@ -72530,7 +72862,7 @@
         }
       },
       "RateLimited": {
-        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, mail_test_rate_limited, avatar_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), device_add_limited when it added its devices of the hour, and lookup_search_limited when the person searched every lookup provider too often. The code rate_limited comes with limited_by: address when the limit counts the requests of one network address, which other people may share, and person when it counts those of the signed-in person.",
+        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, second_factor_locked when an account had too many wrong codes, password_change_rate_limited, mail_test_rate_limited, avatar_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), device_add_limited when it added its devices of the hour, and lookup_search_limited when the person searched every lookup provider too often. The code rate_limited comes with limited_by: address when the limit counts the requests of one network address, which other people may share, and person when it counts those of the signed-in person.",
         "headers": {
           "Retry-After": {
             "description": "Seconds until a request may be sent again.",
@@ -76642,7 +76974,8 @@
                   "started_at",
                   "expires_at",
                   "can_extend",
-                  "server_now"
+                  "server_now",
+                  "left_out"
                 ],
                 "additionalProperties": false,
                 "properties": {
@@ -76664,6 +76997,11 @@
                     "type": "string",
                     "format": "date-time",
                     "description": "RFC 3339 in UTC with milliseconds."
+                  },
+                  "left_out": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Permissions of the person this session does not have, because the admin lacks them."
                   }
                 }
               },
@@ -77751,7 +78089,7 @@
           "id": { "type": "string" },
           "kind": {
             "type": "string",
-            "description": "welcome, password_link, password_reset, new_sign_in, password_changed, second_factor_added, second_factor_removed or token_created."
+            "description": "welcome, password_link, password_reset, new_sign_in, password_changed, second_factor_added, second_factor_removed, second_factor_locked or token_created."
           },
           "recipient": { "type": "string" },
           "subject": { "type": "string" },
@@ -79395,8 +79733,8 @@
         "additionalProperties": false,
         "properties": {
           "code": {
-            "enum": ["no_tones", "no_codec", "server_unchecked", "authority_by_hand", "authority_missing", "authority_one_place", "certificate_name"],
-            "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail. The rest is about the server's certificate. server_unchecked: the model cannot be given its authority, so the phone does not check the server; authority_by_hand: a person has to load the authority on the phone; authority_missing: the server does not have the authority; authority_one_place: the certificate is about to change, and the model cannot hold the next one's authority next to the one in use; certificate_name: the certificate does not name the address the phone uses."
+            "enum": ["no_tones", "no_codec", "server_unchecked", "authority_by_hand", "authority_missing", "authority_one_place", "certificate_name", "window_closed"],
+            "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail. The rest is about the server's certificate. server_unchecked: the model cannot be given its authority, so the phone does not check the server; authority_by_hand: a person has to load the authority on the phone; authority_missing: the server does not have the authority; authority_one_place: the certificate is about to change, and the model cannot hold the next one's authority next to the one in use; certificate_name: the certificate does not name the address the phone uses. window_closed, only in GET /api/phones/{id}: the phone asked for its own URL since its last served fetch and got none, because its window is closed."
           },
           "message": { "type": "string", "description": "The same with the advice, in the request's language." }
         }
@@ -79798,6 +80136,7 @@
               "first_contact",
               "not_ready",
               "identity_changed",
+              "window_closed",
               "untrusted_proxy",
               "error",
               "tls_refused",
@@ -80350,6 +80689,7 @@
           "emergency_caller_id",
           "outbound_calls",
           "show_number",
+          "forwarded_caller",
           "ring_seconds",
           "hide_in_phonebook",
           "recording_mail",
@@ -80417,6 +80757,7 @@
             ],
             "description": "Whether outside calls show the extension's number: its department's hide_number, or always or never. *31# and #31# decide for one call; emergency calls always show it."
           },
+          "forwarded_caller": { "type": "string", "enum": ["server", "own", "caller"], "description": "What a call it forwards to an outside number shows; server takes the server's setting." },
           "ring_seconds": {
             "type": "integer",
             "description": "How long the devices ring; 0 for the server's default."
@@ -80451,6 +80792,16 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "lines_with_own_number": {
+            "type": "array",
+            "description": "Only in the answer of GET for one extension, and only when there are any: the lines its outbound rules use that it may use, that are on and take outbound calls, and whose provider takes no number but the line's (foreign_numbers off), so a call it forwards shows our number there although the caller's is chosen, by the extension or by the server's setting. Missing while neither chose it. The id and name are empty for a line the viewer may not see.",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "additionalProperties": false,
+              "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+            }
           },
           "lines_that_cannot_hide": {
             "type": "array",
@@ -80707,6 +81058,10 @@
           "may_be_callback": {
             "type": "boolean",
             "description": "The emergency service may be on the call, calling back after an emergency call: transferred to a colleague or with one added, it rings them in do not disturb too."
+          },
+          "outlives_session": {
+            "type": "boolean",
+            "description": "The call goes on when your session ends: an emergency call you made, or one that may be the emergency service calling back the device it is on. Left out when false."
           },
           "shown_number": {
             "type": "string",
@@ -81867,7 +82222,9 @@
           "call_limit",
           "inbound",
           "outbound",
+          "foreign_numbers",
           "default_destination",
+          "emergency_location",
           "departments",
           "created_at",
           "updated_at"
@@ -81887,11 +82244,16 @@
           "call_limit": { "type": "integer" },
           "inbound": { "type": "boolean" },
           "outbound": { "type": "boolean" },
+          "foreign_numbers": { "type": "boolean", "description": "The provider lets calls show numbers that are not the line's. A new line takes it from its provider template." },
           "default_destination": {
             "anyOf": [
               { "$ref": "#/components/schemas/Destination" },
               { "type": "null" }
             ]
+          },
+          "emergency_location": {
+            "type": "boolean",
+            "description": "Whether the line sends the caller's address, floor and room with an emergency call."
           },
           "departments": {
             "type": "array",
@@ -83365,6 +83727,116 @@
           }
         }
       },
+      "EmergencyLocation": {
+        "type": "object",
+        "required": [
+          "house_number",
+          "street",
+          "city",
+          "state",
+          "postal_code",
+          "country",
+          "floor",
+          "room"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "house_number": { "type": "string" },
+          "street": { "type": "string" },
+          "city": { "type": "string" },
+          "state": {
+            "type": "string",
+            "description": "The state or province; in the United States its two letters."
+          },
+          "postal_code": { "type": "string" },
+          "country": { "type": "string", "description": "ISO 3166-1 alpha-2, such as US." },
+          "floor": { "type": "string" },
+          "room": { "type": "string" }
+        },
+        "description": "Where help has to go: a street address and where in the building. Every part is empty when nobody set it."
+      },
+      "EmergencyLocationIn": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "house_number": { "type": "string" },
+          "street": { "type": "string" },
+          "city": { "type": "string" },
+          "state": {
+            "type": "string",
+            "description": "The state or province; in the United States its two letters."
+          },
+          "postal_code": { "type": "string" },
+          "country": { "type": "string", "description": "ISO 3166-1 alpha-2, such as US." },
+          "floor": { "type": "string" },
+          "room": { "type": "string" }
+        },
+        "description": "A street address needs a city and a country, in the United States also the state and the ZIP code."
+      },
+      "EmergencyPlace": {
+        "type": "object",
+        "required": ["id", "name", "location", "people", "addresses"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The site's id, or main for the phones at no site."
+          },
+          "name": {
+            "type": "string",
+            "description": "The site's name, empty for the main office."
+          },
+          "location": { "$ref": "#/components/schemas/EmergencyLocation" },
+          "people": {
+            "type": "array",
+            "description": "Who is called and gets a message in the app when somebody there dials an emergency number.",
+            "items": {
+              "type": "object",
+              "required": ["extension_id", "number", "name"],
+              "additionalProperties": false,
+              "properties": {
+                "extension_id": { "type": "string" },
+                "number": { "type": "string" },
+                "name": { "type": "string" }
+              }
+            }
+          },
+          "addresses": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Mail addresses that get a mail about it."
+          }
+        }
+      },
+      "EmergencyPlaces": {
+        "type": "object",
+        "required": ["places", "phones"],
+        "additionalProperties": false,
+        "properties": {
+          "places": {
+            "type": "array",
+            "description": "The main office first, then every site.",
+            "items": { "$ref": "#/components/schemas/EmergencyPlace" }
+          },
+          "phones": {
+            "type": "array",
+            "description": "The phones with a location of their own.",
+            "items": {
+              "type": "object",
+              "required": ["device_id", "name", "extension_id", "number", "location"],
+              "additionalProperties": false,
+              "properties": {
+                "device_id": { "type": "string" },
+                "name": { "type": "string" },
+                "extension_id": { "type": "string" },
+                "number": { "type": "string" },
+                "location": { "$ref": "#/components/schemas/EmergencyLocation" }
+              }
+            }
+          }
+        },
+        "description": "Where phones are, and who is told about an emergency call from there."
+      },
       "EmergencyRoute": {
         "type": "object",
         "required": ["department_id", "lines", "hidden_lines", "caller_id", "gap"],
@@ -83439,11 +83911,12 @@
       },
       "CallingSettings": {
         "type": "object",
-        "required": ["country", "area_code", "journal_retention_days", "inbound_fallback_extension_id"],
+        "required": ["country", "area_code", "journal_retention_days", "inbound_fallback_extension_id", "forwarded_caller"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string", "description": "ISO 3166-1 alpha-2; its number plan applies." },
           "area_code": { "type": "string" },
+          "forwarded_caller": { "type": "string", "enum": ["own", "caller"], "description": "What a call forwarded to an outside number shows where the extension does not choose: our number, or the caller's on lines whose provider allows it (foreign_numbers)." },
           "journal_retention_days": {
             "type": "integer",
             "description": "How long the call journal keeps a call; 0 keeps every call."
@@ -84890,6 +85363,54 @@
         },
         "unevaluatedProperties": false
       },
+      "CallForward": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "number",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "number": {
+            "type": "string",
+            "description": "The extension's number or the outside number in E.164; empty when none was ever set. It stays while the forward is off."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "",
+              "extension",
+              "external_number"
+            ]
+          }
+        },
+        "description": "One call forward of an extension."
+      },
+      "CallForwards": {
+        "type": "object",
+        "required": [
+          "all",
+          "no_answer",
+          "busy"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/CallForward"
+          },
+          "no_answer": {
+            "$ref": "#/components/schemas/CallForward"
+          },
+          "busy": {
+            "$ref": "#/components/schemas/CallForward"
+          }
+        },
+        "description": "The call forwards of an extension, which hold in every status."
+      },
       "Forwarding": {
         "type": "object",
         "required": [
@@ -84901,6 +85422,8 @@
           "profiles",
           "office_hours",
           "has_office_hours",
+          "forwards",
+          "forwarded_caller",
           "updated_at"
         ],
         "additionalProperties": false,
@@ -84938,6 +85461,24 @@
           },
           "office_hours": {
             "$ref": "#/components/schemas/HoursStatuses"
+          },
+          "forwarded_caller": {
+            "type": "string",
+            "enum": ["server", "own", "caller"],
+            "description": "What a call that goes on to an outside number shows: the server's setting, our number, or the caller's on lines whose provider allows it."
+          },
+          "lines_with_own_number": {
+            "type": "array",
+            "description": "Only when there are any, and only while the caller's number is chosen, by the extension or by the server's setting: the lines on which such a call shows our number all the same, because their provider takes no other. The id and name are empty for a line the viewer may not see.",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "additionalProperties": false,
+              "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+            }
+          },
+          "forwards": {
+            "$ref": "#/components/schemas/CallForwards"
           },
           "has_office_hours": {
             "type": "boolean",
@@ -85613,6 +86154,62 @@
           }
         }
       },
+      "ScheduleOpenDay": {
+        "type": "object",
+        "required": [
+          "name",
+          "date",
+          "end_date",
+          "yearly",
+          "hours"
+        ],
+        "additionalProperties": false,
+        "description": "A day or a run of days with hours of its own. Only they count on it: not the weekly hours, the breaks or a holiday of the same date.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "YYYY-MM-DD."
+          },
+          "end_date": {
+            "type": "string",
+            "description": "YYYY-MM-DD of the last day; empty for one day."
+          },
+          "yearly": {
+            "type": "boolean",
+            "description": "Comes back on the same month and day every year."
+          },
+          "hours": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "start",
+                "end"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                  "description": "HH:MM."
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$",
+                  "description": "HH:MM after start; 24:00 is the end of the day."
+                }
+              }
+            },
+            "description": "The open times of each of its days; they do not overlap."
+          }
+        }
+      },
       "ScheduleOverride": {
         "type": "object",
         "required": [
@@ -85658,7 +86255,9 @@
           "state",
           "reason",
           "holiday",
+          "open_day",
           "until",
+          "next",
           "time_zone"
         ],
         "additionalProperties": false,
@@ -85687,6 +86286,10 @@
             "type": "string",
             "description": "The holiday's name on a holiday."
           },
+          "open_day": {
+            "type": "string",
+            "description": "The name of the open day whose hours decide today, also while they are over; empty on any other day."
+          },
           "until": {
             "type": [
               "string",
@@ -85694,6 +86297,17 @@
             ],
             "format": "date-time",
             "description": "When the state changes next, within eight days; null when it does not."
+          },
+          "next": {
+            "type": "string",
+            "enum": [
+              "",
+              "open",
+              "closed",
+              "break",
+              "holiday"
+            ],
+            "description": "The state from until on; empty when until is null."
           },
           "time_zone": {
             "type": "string",
@@ -85743,12 +86357,13 @@
           "breaks",
           "holidays",
           "holiday_sets",
+          "open_days",
           "override",
           "created_at",
           "updated_at",
           "state"
         ],
-        "description": "Office hours: weekly hours, breaks, holidays, public holiday sets and a state set by hand.",
+        "description": "Office hours: weekly hours, breaks, holidays, public holiday sets, open days and a state set by hand.",
         "properties": {
           "id": {
             "type": "string",
@@ -85797,6 +86412,14 @@
               "type": "string"
             },
             "description": "Ids of public holiday sets."
+          },
+          "open_days": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/ScheduleOpenDay"
+            },
+            "description": "Days with hours of their own; no two on one date."
           },
           "override": {
             "anyOf": [
@@ -87782,6 +88405,7 @@
               "rtp_blocked_port",
               "nat_address",
               "line_addresses_cut",
+              "bridge_without_limit",
               "rtp_too_small",
               "music_unreadable",
               "sound_packs_missing",
@@ -88393,7 +89017,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["blocked", "spared", "limited", "expired", "feed_fetched", "feed_failed"]
+            "enum": ["blocked", "spared", "unproven", "limited", "expired", "feed_fetched", "feed_failed"]
           },
           "service": {
             "type": "string",
@@ -89610,7 +90234,9 @@
           "rows",
           "refused",
           "left_out",
-          "ignored_columns"
+          "ignored_columns",
+          "warnings",
+          "refused_file"
         ],
         "additionalProperties": false,
         "properties": {
@@ -89695,6 +90321,23 @@
               "type": "string"
             },
             "description": "Columns of the file that are not read."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "code": { "type": "string" },
+                "error": { "type": "string", "description": "Why, in the request language." }
+              }
+            },
+            "description": "In a check, what would refuse the import as a whole, such as `public_url_required`; else empty."
+          },
+          "refused_file": {
+            "type": "string",
+            "description": "The refused rows as a CSV: the file's own header and cells, and the reason in a last column `error`, to correct and import. Empty when no row was refused."
           }
         }
       },
@@ -89707,7 +90350,9 @@
           "rows",
           "refused",
           "left_out",
-          "ignored_columns"
+          "ignored_columns",
+          "warnings",
+          "refused_file"
         ],
         "additionalProperties": false,
         "properties": {
@@ -89789,6 +90434,23 @@
               "type": "string"
             },
             "description": "Columns of the file that are not read."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "code": { "type": "string" },
+                "error": { "type": "string", "description": "Why, in the request language." }
+              }
+            },
+            "description": "In a check, what would refuse the import as a whole, such as `public_url_required`; else empty."
+          },
+          "refused_file": {
+            "type": "string",
+            "description": "The refused rows as a CSV: the file's own header and cells, and the reason in a last column `error`, to correct and import. Empty when no row was refused."
           }
         }
       },
@@ -89801,7 +90463,9 @@
           "rows",
           "refused",
           "left_out",
-          "ignored_columns"
+          "ignored_columns",
+          "warnings",
+          "refused_file"
         ],
         "additionalProperties": false,
         "properties": {
@@ -89893,6 +90557,23 @@
               "type": "string"
             },
             "description": "Columns of the file that are not read."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "code": { "type": "string" },
+                "error": { "type": "string", "description": "Why, in the request language." }
+              }
+            },
+            "description": "In a check, what would refuse the import as a whole, such as `public_url_required`; else empty."
+          },
+          "refused_file": {
+            "type": "string",
+            "description": "The refused rows as a CSV: the file's own header and cells, and the reason in a last column `error`, to correct and import. Empty when no row was refused."
           }
         }
       },
@@ -92379,6 +93060,8 @@
           "inbound",
           "outbound",
           "outside_calls",
+          "outside_daily_minutes",
+          "outside_call_limit",
           "share_presence",
           "created_at",
           "updated_at"
@@ -92487,6 +93170,14 @@
             "type": "boolean",
             "description": "Whether the other side may place outside calls over this server's lines, by this server's outbound rules, blocks and limits. Emergency numbers and help lines never come in over a bridge."
           },
+          "outside_daily_minutes": {
+            "type": "integer",
+            "description": "How many minutes a day those calls may take together; 0 on a bridge that had them on before this limit existed, or that never had them on."
+          },
+          "outside_call_limit": {
+            "type": "integer",
+            "description": "How many of those calls may be up at once; 0 takes the call limits of the bridge's department or the server."
+          },
           "share_presence": {
             "type": "boolean",
             "description": "Whether the other side sees if an extension it reaches is free, ringing or busy, and nothing else about it."
@@ -92545,6 +93236,8 @@
           "inbound",
           "outbound",
           "outside_calls",
+          "outside_daily_minutes",
+          "outside_call_limit",
           "share_presence",
           "created_at",
           "updated_at",
@@ -92653,6 +93346,14 @@
           "outside_calls": {
             "type": "boolean",
             "description": "Whether the other side may place outside calls over this server's lines, by this server's outbound rules, blocks and limits. Emergency numbers and help lines never come in over a bridge."
+          },
+          "outside_daily_minutes": {
+            "type": "integer",
+            "description": "How many minutes a day those calls may take together; 0 on a bridge that had them on before this limit existed, or that never had them on."
+          },
+          "outside_call_limit": {
+            "type": "integer",
+            "description": "How many of those calls may be up at once; 0 takes the call limits of the bridge's department or the server."
           },
           "share_presence": {
             "type": "boolean",
@@ -94996,6 +95697,7 @@
           "enabled",
           "send_sentiment",
           "paused_reason",
+          "presence_stopped",
           "failures",
           "failing_since",
           "last_success_at",
@@ -95034,6 +95736,10 @@
             "type": "string",
             "enum": ["", "failures", "gone"],
             "description": "Why the server paused it: after repeated failed deliveries, or because its receiver answered 410 Gone. Empty when it runs or a person switched it off."
+          },
+          "presence_stopped": {
+            "type": "boolean",
+            "description": "true when no presence event is sent, because the person who set the webhook up may no longer see what people do. Somebody who may saves the webhook to send them again."
           },
           "failures": {
             "type": "integer",
@@ -98276,7 +98982,7 @@
           "authserv_id": {
             "type": "string",
             "maxLength": 200,
-            "description": "The name the receiving mail server writes into its Authentication-Results header. Only that header's DMARC, DKIM and SPF results prove a sender; empty trusts no header."
+            "description": "The name the receiving mail server writes into its Authentication-Results header. Only a DKIM or SPF pass for the sender's domain in that header proves a sender, a DMARC pass alone does not; empty trusts no header."
           },
           "secrets": {
             "type": "boolean",

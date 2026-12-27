@@ -34,6 +34,9 @@ type Expectation struct {
 func (s State) Expect(u engine.Extension, online bool, now time.Time, def time.Duration) Expectation {
 	status := s.Current(now)
 	prof := s.Profile(status)
+	if t, on := s.forward(CaseAll); on {
+		return Expectation{Condition: NoAnswer, Target: &t}
+	}
 	devices := prof.RingDevices && status != DND
 	mobile := prof.RingMobile && status != DND && s.MobileNumber != ""
 	e := Expectation{Condition: NoAnswer}
@@ -44,6 +47,6 @@ func (s State) Expect(u engine.Extension, online bool, now time.Time, def time.D
 	default:
 		e.Rings, e.RingTime = true, RingTime(prof, u, def)
 	}
-	e.Target = prof.Forward.For(e.Condition).For(External)
+	e.Target = s.rule(prof, e.Condition, External)
 	return e
 }

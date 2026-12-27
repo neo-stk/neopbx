@@ -2184,6 +2184,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Cài đặt bản cập nhật khi không dùng NeoPBX';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX không thể tìm bản cập nhật. Ứng dụng sẽ thử lại sau.';
 
   @override
@@ -2192,9 +2195,22 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateFailedShort => 'Cập nhật thất bại';
+
+  @override
   String desktopUpdateInstall(String version) {
     return 'Cài đặt phiên bản $version';
   }
+
+  @override
+  String get desktopUpdateInterrupted =>
+      'Một lần cài đặt phần mềm trước đó trên máy tính này đã bị gián đoạn. Quản trị viên phải chạy “sudo dpkg --configure -a” trước khi có thể cài đặt bản cập nhật.';
+
+  @override
+  String get desktopUpdateLocked => 'Một chương trình khác đang cài đặt phần mềm. Hãy thử cập nhật lại sau.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Máy tính này không đủ dung lượng trống cho bản cập nhật.';
 
   @override
   String get desktopUpdateNotWritable =>
@@ -2203,6 +2219,22 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Một người khác đang mở NeoPBX trên máy tính này. Hãy cài bản cập nhật sau khi họ đóng nó.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'Phiên bản $version đã sẵn sàng. NeoPBX sẽ khởi động lại để dùng.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Khởi động lại';
+
+  @override
+  String get desktopUpdateWaiting =>
+      'Một bản cập nhật NeoPBX đang được thực hiện trên máy tính này. Bản cập nhật sẽ được cài khi NeoPBX ở đó đã đóng.';
+
+  @override
+  String get desktopUpdateWaitsFax =>
+      'Một bản fax vẫn đang được gửi đến hệ thống điện thoại. Hãy khởi động lại khi gửi xong.';
 
   @override
   String get desktopVoicemailMicDenied =>
@@ -2870,6 +2902,24 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get faxUnread => 'chưa đọc';
+
+  @override
+  String forwardActiveAll(String number) {
+    return 'Tất cả cuộc gọi đến $number';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Cuộc gọi khi bận đến $number';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Cuộc gọi không trả lời đến $number';
+  }
+
+  @override
+  String get forwardTurnOff => 'Tắt';
 
   @override
   String forwardingAllCallers(String when) {
@@ -3835,6 +3885,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsRemove => 'Gỡ khỏi điện thoại này';
 
   @override
+  String get settingsRemoveEmergency => 'Đang có cuộc gọi khẩn cấp. Hãy gác máy trước.';
+
+  @override
   String get settingsRemoveText => 'Ứng dụng sẽ đăng xuất và quên hệ thống điện thoại này. Bạn có thể thêm lại sau.';
 
   @override
@@ -4262,6 +4315,38 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Kết nối';
+
+  @override
+  String get stayConnecting => 'Đang kết nối';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX đã bị dừng. Cuộc gọi không đổ chuông từ $time.';
+  }
+
+  @override
+  String get stayOffline => 'Cuộc gọi hiện không đổ chuông';
+
+  @override
+  String get stayOpenAgain => 'Mở NeoPBX để kết nối lại.';
+
+  @override
+  String get stayReady => 'Sẵn sàng nhận cuộc gọi';
+
+  @override
+  String get staySetting => 'Giữ kết nối để nhận cuộc gọi';
+
+  @override
+  String get staySettingText =>
+      'Ứng dụng này không có dịch vụ đẩy nên giữ kết nối để đổ chuông cả khi đã đóng. Việc này tốn pin.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Chưa kết nối với $names';
+  }
+
+  @override
   String get stepUpCode => 'Mã từ ứng dụng của bạn';
 
   @override
@@ -4479,6 +4564,71 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get undo => 'Hoàn tác';
+
+  @override
+  String get updateAllow => 'Android hỏi một lần xem NeoPBX có được cài các bản cập nhật của chính nó không.';
+
+  @override
+  String get updateAllowButton => 'Cho phép';
+
+  @override
+  String get updateBlocked => 'Điện thoại này không cho phép cập nhật. Hãy hỏi quản trị viên.';
+
+  @override
+  String get updateBusy => 'Không thể trong khi gọi hoặc khi đang gửi fax. Hãy thử lại sau đó.';
+
+  @override
+  String get updateByAdmin => 'Quản trị viên của bạn cập nhật ứng dụng này.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android không nhận phiên bản $version: Google chưa biết nhà phát triển. Tùy chọn nhà phát triển trên điện thoại có thể cho phép ứng dụng như vậy.';
+  }
+
+  @override
+  String get updateInstall => 'Cập nhật';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX đóng trong giây lát. Ngay sau đó cuộc gọi lại đổ chuông, cả trước khi bạn mở ứng dụng.';
+
+  @override
+  String get updateLook => 'Tìm bản cập nhật';
+
+  @override
+  String get updateLooking => 'Đang tìm bản cập nhật…';
+
+  @override
+  String get updateNetwork =>
+      'Android không kiểm tra được bản cập nhật. Hãy kết nối điện thoại với internet và thử lại.';
+
+  @override
+  String get updateNoSpace => 'Điện thoại không đủ chỗ cho bản cập nhật.';
+
+  @override
+  String get updateOtherApp => 'Ứng dụng đã cài NeoPBX cũng cập nhật nó.';
+
+  @override
+  String get updateOwnBuild => 'Bản này không do NeoPBX tạo nên không nhận bản cập nhật.';
+
+  @override
+  String updateReady(String version) {
+    return 'Phiên bản $version đã sẵn sàng.';
+  }
+
+  @override
+  String get updateTitle => 'Cập nhật';
+
+  @override
+  String get updateUpToDate => 'NeoPBX đã là bản mới nhất.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Đã có phiên bản $version. Bản này được tải khi điện thoại dùng Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Chỉ tải qua Wi-Fi';
 
   @override
   String get username => 'Tên người dùng';

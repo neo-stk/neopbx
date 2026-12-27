@@ -10,6 +10,9 @@ import '../../core/platform/app_permissions.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
+import '../updates/app_updates.dart' show directBuildProvider;
+import '../updates/stay_connected.dart';
+import '../updates/update_widgets.dart';
 import 'push_providers.dart';
 import 'push_service.dart';
 
@@ -23,10 +26,13 @@ typedef PhoneProblem = ({PhoneCheck check, bool canAsk});
 /// Reads what on the phone keeps calls from ringing, and opens the system's
 /// page for each.
 class PhoneChecks {
-  const PhoneChecks(this._permissions, this._telecom);
+  const PhoneChecks(this._permissions, this._telecom, [this._keeper]);
 
   final AppPermissions _permissions;
   final tc.Telecom _telecom;
+
+  /// Asks for the battery exemption by name, in the build that may.
+  final ConnectionKeeper? _keeper;
 
   Future<List<PhoneProblem>> problems() async {
     tc.TelecomPermissionsStatus? status;
@@ -47,6 +53,14 @@ class PhoneChecks {
     ];
   }
 
+  Future<bool> _askBattery() async {
+    try {
+      return await _keeper?.askBattery() ?? false;
+    } on Object {
+      return false;
+    }
+  }
+
   /// Asks for the permission, or opens the system's page for [problem].
   Future<void> fix(PhoneProblem problem) async {
     switch (problem.check) {
@@ -59,6 +73,7 @@ class PhoneChecks {
       case PhoneCheck.fullScreen:
         await _telecom.openFullScreenIntentSettings();
       case PhoneCheck.battery:
+        if (await _askBattery()) return;
         await _telecom.openBatteryOptimizationSettings();
       case PhoneCheck.doNotDisturb:
         await _permissions.openDoNotDisturbSettings();
@@ -67,7 +82,11 @@ class PhoneChecks {
 }
 
 final phoneChecksProvider = Provider<PhoneChecks>(
-  (ref) => PhoneChecks(ref.watch(appPermissionsProvider), ref.watch(telecomProvider)),
+  (ref) => PhoneChecks(
+    ref.watch(appPermissionsProvider),
+    ref.watch(telecomProvider),
+    ref.watch(directBuildProvider) ? ref.watch(connectionKeeperProvider) : null,
+  ),
 );
 
 /// What keeps calls from ringing now. Read again when the app comes back
@@ -195,11 +214,16 @@ class _PhoneChecksPanelState extends ConsumerState<PhoneChecksPanel> with Widget
             text: phoneCheckText(l10n, problem.check),
             action: problem.canAsk
                 ? (problem.check == PhoneCheck.microphone ? l10n.setupMicAllow : l10n.settingsAllowNotifications)
+                : problem.check == PhoneCheck.battery && ref.watch(directBuildProvider)
+                ? l10n.updateAllowButton
                 : l10n.settingsOpenPhoneSettings,
             onPressed: () => unawaited(_fix(problem)),
           ),
-        // A build without push gets calls only while it is open.
-        if (pushAvailable == false)
+        // Without push: the switch that keeps the app connected, or, where
+        // there is none, that calls come only while it is open.
+        if (pushAvailable == false && ref.watch(stayConnectedProvider).value != null)
+          const StayConnectedRow()
+        else if (pushAvailable == false)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
             child: NoticeBox(icon: NeoIcons.call, text: l10n.pushOnlyWhileOpen),

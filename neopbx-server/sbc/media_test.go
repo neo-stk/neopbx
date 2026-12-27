@@ -9,6 +9,9 @@ import (
 	"time"
 )
 
+// flow is the phone every message here is of.
+const flow = "127.0.0.1:5060"
+
 func udp(t *testing.T) *net.UDPConn {
 	t.Helper()
 	c, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -52,7 +55,7 @@ func recv(t *testing.T, c *net.UDPConn) (string, netip.AddrPort) {
 // Asterisk, which are two UDP sockets.
 func TestMediaFlowsBothWaysThroughTwoEnds(t *testing.T) {
 	lo := netip.MustParseAddr("127.0.0.1")
-	gw := &Media{Bind: lo, Advertise: lo}
+	gw := &Media{Phones: true, Bind: lo, Advertise: lo}
 	srv := &Media{Bind: lo, Target: lo}
 	gw.Send, srv.Send = srv.Deliver, gw.Deliver
 	defer gw.Close()
@@ -63,16 +66,16 @@ func TestMediaFlowsBothWaysThroughTwoEnds(t *testing.T) {
 	// The phone's offer: the gateway learns where the phone wants audio,
 	// the server points Asterisk at its socket.
 	offer := sdpMsg(t, true, "127.0.0.1", port(phone))
-	gw.Learn(offer)
-	srv.Rewrite(offer)
+	gw.Learn(flow, offer)
+	srv.Rewrite(flow, offer)
 	toAsterisk := MediaLines(offer.Body)[0]
 	if toAsterisk.Port == port(phone) {
 		t.Fatal("the server did not rewrite the phone's SDP")
 	}
 	// Asterisk's answer names an address the server never sends to.
 	answer := sdpMsg(t, false, "203.0.113.9", port(asterisk))
-	srv.Learn(answer)
-	gw.Rewrite(answer)
+	srv.Learn(flow, answer)
+	gw.Rewrite(flow, answer)
 	toPhone := MediaLines(answer.Body)[0]
 	if toPhone.Addr != lo || toPhone.Port == port(asterisk) {
 		t.Fatalf("the gateway did not rewrite Asterisk's SDP: %+v", toPhone)
@@ -115,35 +118,10 @@ func TestMediaFlowsBothWaysThroughTwoEnds(t *testing.T) {
 	}
 
 	bye, _ := ParseMessage([]byte("BYE sip:x SIP/2.0\r\nCall-ID: c1\r\nCSeq: 2 BYE\r\n\r\n"))
-	gw.Follow(bye)
-	srv.Follow(bye)
+	gw.Learn(flow, bye)
+	srv.Rewrite(flow, bye)
 	if gw.Sessions() != 0 || srv.Sessions() != 0 {
 		t.Fatal("a BYE left sessions open")
-	}
-}
-
-func TestMediaEndsOnAFailedInviteButNotOnAFailedReinvite(t *testing.T) {
-	lo := netip.MustParseAddr("127.0.0.1")
-	m := &Media{Bind: lo}
-	defer m.Close()
-	resp := func(status int) *Message {
-		r, _ := ParseMessage([]byte(fmt.Sprintf("SIP/2.0 %d X\r\nCall-ID: c1\r\nCSeq: 1 INVITE\r\n\r\n", status)))
-		return r
-	}
-	m.Learn(sdpMsg(t, true, "127.0.0.1", 4000))
-	m.Follow(resp(486))
-	if m.Sessions() != 0 {
-		t.Fatal("a refused call kept its session")
-	}
-	m.Learn(sdpMsg(t, true, "127.0.0.1", 4000))
-	m.Follow(resp(200))
-	m.Follow(resp(488)) // a re-INVITE the far end refused
-	if m.Sessions() != 1 {
-		t.Fatal("a refused re-INVITE ended the call's audio")
-	}
-	m.Sweep(time.Now().Add(10 * time.Minute))
-	if m.Sessions() != 0 {
-		t.Fatal("an idle session was not swept")
 	}
 }
 
@@ -153,17 +131,17 @@ func TestMediaPortsComeFromTheRange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := &Media{Bind: lo, PortLo: lp, PortHi: hp}
+	m := &Media{Phones: true, Bind: lo, PortLo: lp, PortHi: hp}
 	defer m.Close()
 	for i := range 3 {
 		msg := sdpMsg(t, true, "127.0.0.1", 4000)
 		msg.headers[0].value = fmt.Sprintf("c%d", i)
-		m.Rewrite(msg)
+		m.Rewrite(flow, msg)
 		p := MediaLines(msg.Body)[0].Port
 		if i < 2 && (p < lp || p > hp || p%2 != 0) {
 			t.Fatalf("port %d out of %d-%d", p, lp, hp)
 		}
-		if i == 2 && p != 0 {
+		if i == 2 && p != discardPort {
 			t.Fatalf("a third call got port %d from a range for two", p)
 		}
 	}

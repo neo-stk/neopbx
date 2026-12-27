@@ -94,6 +94,7 @@ export const ExtensionChoice = v.object({
 	emergency_caller_id: v.string(),
 	outbound_calls: v.string(),
 	show_number: v.string(),
+	forwarded_caller: v.string(),
 	hide_in_phonebook: v.boolean(),
 	recording_mail: v.boolean(),
 	recording_transcripts: v.string(),
@@ -104,7 +105,8 @@ export const ExtensionChoice = v.object({
 	created_at: v.string(),
 	updated_at: v.string(),
 	/** Only on one extension's answer; the pickers do not read it */
-	lines_that_cannot_hide: v.optional(v.array(NamedLine))
+	lines_that_cannot_hide: v.optional(v.array(NamedLine)),
+	lines_with_own_number: v.optional(v.array(NamedLine))
 });
 export type ExtensionChoice = v.InferOutput<typeof ExtensionChoice>;
 export const ExtensionChoicePage = pageOf(ExtensionChoice);

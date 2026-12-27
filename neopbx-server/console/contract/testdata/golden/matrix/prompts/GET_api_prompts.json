@@ -99,6 +99,43 @@
       "items": [
        {
         "group": "general",
+        "key": "general.emergency_notice",
+        "sounds": [
+         {
+          "duration_ms": null,
+          "form": "",
+          "id": "<id>",
+          "piece": 1,
+          "recording": null,
+          "source": "missing",
+          "text": "Attention. Somebody at extension"
+         },
+         {
+          "duration_ms": null,
+          "form": "",
+          "id": "<id>",
+          "piece": 2,
+          "recording": null,
+          "source": "missing",
+          "text": "has made an emergency call. You will find the details in the app."
+         }
+        ],
+        "texts": [
+         {
+          "form": "",
+          "text": "Attention. Somebody at extension {extension} has made an emergency call. You will find the details in the app."
+         }
+        ],
+        "tone": false,
+        "vars": [
+         {
+          "name": "extension",
+          "type": "digits"
+         }
+        ]
+       },
+       {
+        "group": "general",
         "key": "general.welcome",
         "sounds": [
          {
@@ -1290,39 +1327,11 @@
           "type": "key"
          }
         ]
-       },
-       {
-        "group": "ivr",
-        "key": "ivr.option_directory",
-        "sounds": [
-         {
-          "duration_ms": null,
-          "form": "",
-          "id": "<id>",
-          "piece": 1,
-          "recording": null,
-          "source": "missing",
-          "text": "To find someone by name, press"
-         }
-        ],
-        "texts": [
-         {
-          "form": "",
-          "text": "To find someone by name, press {key}."
-         }
-        ],
-        "tone": false,
-        "vars": [
-         {
-          "name": "key",
-          "type": "key"
-         }
-        ]
        }
       ],
       "limit": 50,
       "offset": 0,
-      "total": 427
+      "total": 428
      },
      "success": true
     }

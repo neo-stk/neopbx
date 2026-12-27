@@ -470,9 +470,60 @@ void main() {
     expect(install().onPressed, isNull, reason: 'during a call');
     await row(UpdateState(ready: ready), fax: true);
     expect(install().onPressed, isNull, reason: 'while a fax is being sent');
+    await row(UpdateState(inPlace: AppVersion.parse('1.1.0')));
+    expect(install().onPressed, isNotNull);
+    expect(install().label, 'Restart now');
     await row(UpdateState(ready: ready, failed: AppVersion.parse('1.1.0')));
     expect(find.byKey(const ValueKey('desktop-update-install')), findsNothing);
     expect(_label('Version 1.1.0 could not be installed. NeoPBX keeps running as it is.'), findsOneWidget);
+    // #3229: root cannot repair this one by itself, so Settings names the command
+    await row(UpdateState(ready: ready, failed: AppVersion.parse('1.1.0'), failedReason: 'interrupted'));
+    expect(find.textContaining('sudo dpkg --configure -a'), findsOneWidget);
+    await row(UpdateState(ready: ready, failed: AppVersion.parse('1.1.0'), failedReason: 'waiting'));
+    expect(find.textContaining('already on its way on this computer'), findsOneWidget);
+  }, variant: _desktop);
+
+  // #3228: only where the app installs by itself, and fixed by the policy file
+  testWidgets('installing by itself is a switch for exe and AppImage', (tester) async {
+    final row = find.byKey(const ValueKey('desktop-updates-install'));
+    Future<ProviderContainer> show(String kind, [DesktopPolicy policy = DesktopPolicy.none]) async {
+      final container = await _show(
+        tester,
+        more: [
+          updatesProvider.overrideWith(() => _FixedUpdates(const UpdateState())),
+          updaterProvider.overrideWithValue(
+            DesktopUpdater(
+              current: AppVersion.parse('1.0.0')!,
+              os: 'linux',
+              arch: 'x64',
+              kind: kind,
+              fetch: (_, _) => throw StateError('offline'),
+              open: (_) => throw StateError('offline'),
+              key: Uint8List(32),
+            ),
+          ),
+          desktopPolicyProvider.overrideWith((ref) async => policy),
+        ],
+      );
+      await _search(tester, 'startup');
+      await openSettingsTopic(tester, 'computer');
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    final container = await show('appimage');
+    expect(tester.widget<LineRow>(row).switchValue, isTrue, reason: 'on by default');
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(tester.widget<LineRow>(row).switchValue, isFalse);
+    expect((await container.read(desktopSettingsProvider.future)).updatesInstall, isFalse);
+
+    await show('appimage', DesktopPolicy.parse('{"update_install": "on_quit"}'));
+    final fixed = tester.widget<LineRow>(row);
+    expect((fixed.switchValue, fixed.onPressed), (false, null));
+
+    await show('deb');
+    expect(row, findsNothing);
   }, variant: _desktop);
 }
 

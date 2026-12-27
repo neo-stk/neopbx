@@ -21,6 +21,7 @@ import 'shortcuts/global_shortcuts.dart';
 import 'strip/strip_state.dart';
 import 'tray/tray_providers.dart';
 import 'updates/update_providers.dart';
+import 'window/start_in_tray.dart';
 import 'window/window_place.dart';
 
 /// Starting with the computer and taking links, per system.
@@ -55,6 +56,7 @@ class DesktopSettings {
     this.dockToEdge = false,
     this.dockScreen,
     this.keepInTray = true,
+    this.updatesInstall = true,
   });
 
   /// tel:, callto: and sip: links from other programs come to NeoPBX.
@@ -105,6 +107,10 @@ class DesktopSettings {
   /// ring (P87: on by default). Off, closing the window quits.
   final bool keepInTray;
 
+  /// A waiting update installs by itself while nobody uses the app (#3228:
+  /// on by default). Off, it installs when the person quits.
+  final bool updatesInstall;
+
   DesktopSettings copyWith({
     bool? openPhoneLinks,
     bool? faxPrinter,
@@ -119,6 +125,7 @@ class DesktopSettings {
     bool? dockToEdge,
     Rect? dockScreen,
     bool? keepInTray,
+    bool? updatesInstall,
   }) => DesktopSettings(
     openPhoneLinks: openPhoneLinks ?? this.openPhoneLinks,
     faxPrinter: faxPrinter ?? this.faxPrinter,
@@ -133,6 +140,7 @@ class DesktopSettings {
     dockToEdge: dockToEdge ?? this.dockToEdge,
     dockScreen: dockScreen ?? this.dockScreen,
     keepInTray: keepInTray ?? this.keepInTray,
+    updatesInstall: updatesInstall ?? this.updatesInstall,
   );
 }
 
@@ -148,6 +156,7 @@ const _widthKey = 'desktop.column_width';
 const _dockKey = 'desktop.dock';
 const _dockScreenKey = 'desktop.dock_screen';
 const _keepInTrayKey = 'desktop.keep_in_tray';
+const _updatesInstallKey = 'desktop.updates_install';
 
 /// The person's own start at sign-in from before a policy fixed it, put
 /// back when the policy goes.
@@ -189,6 +198,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     final dock = await prefs.getString(_dockKey) == 'true';
     final dockScreen = _rectFrom(await prefs.getString(_dockScreenKey));
     final keepInTray = await prefs.getString(_keepInTrayKey) != 'false';
+    final updatesInstall = await prefs.getString(_updatesInstallKey) != 'false';
     final width = (int.tryParse(await prefs.getString(_widthKey) ?? '') ?? StripSize.column).clamp(
       StripSize.column,
       1600,
@@ -250,6 +260,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
       dockToEdge: dock,
       dockScreen: dockScreen,
       keepInTray: keepInTray,
+      updatesInstall: policy.updatesInstall ?? updatesInstall,
     );
   }
 
@@ -291,6 +302,13 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     } on Object {
       // Kept as set; the next start tries again.
     }
+  }
+
+  Future<void> setUpdatesInstall(bool on) async {
+    if ((await ref.read(desktopPolicyProvider.future)).updatesInstall != null) return;
+    final current = await future;
+    await ref.read(preferencesProvider).setString(_updatesInstallKey, '$on');
+    state = AsyncData(current.copyWith(updatesInstall: on));
   }
 
   Future<void> setFaxPrinter(bool on) async {
@@ -378,6 +396,7 @@ void startDesktopIntegration(ProviderContainer container) {
   container.listen(callNotificationsProvider, (_, _) {});
   // Listened, not read: the window's place is kept while the app runs.
   container.listen(windowKeeperProvider, (_, _) {});
+  container.listen(unopenedInTrayProvider, (_, _) {});
   container.listen(trayProvider, (_, _) {});
   container.listen(shortcutsProvider, (_, _) {});
   container.listen(headsetProvider, (_, _) {});

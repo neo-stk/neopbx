@@ -51,6 +51,9 @@ type Options struct {
 	// reloads modules while the ARI connection is down. Nil leaves both
 	// to ARI: a restart is then refused.
 	Control Controller
+	// Kept asks the SIP keeper which devices it holds without their app, and
+	// for how much longer (package sipkeep). Nil when there is no keeper.
+	Kept func(ctx context.Context) map[string]time.Duration
 	// Journal gets the engine's call records. Nil keeps the newest 1000
 	// in memory.
 	Journal engine.Journal
@@ -305,6 +308,8 @@ type Service struct {
 	linkUp   chan struct{}
 	// contactsDue gets the number of each new connection (watchContacts).
 	contactsDue chan int
+	// backDue says that back has a device (watchBack).
+	backDue chan struct{}
 	// files guards the configuration folder: an apply and the status's
 	// comparison take turns.
 	files chan struct{}
@@ -474,6 +479,9 @@ type state struct {
 	// noBulkRegistration says the running Asterisk cannot sign a line in
 	// for a block of numbers (learnBulkRegistration, bulkreg.go)
 	noBulkRegistration bool
+	// noLocations says the running Asterisk cannot send a caller's location
+	// (learnLocations, locations.go)
+	noLocations bool
 	// noOpus says the running Asterisk does not translate Opus
 	// (learnOpus, opus.go)
 	noOpus bool
@@ -491,6 +499,12 @@ type state struct {
 	contacts      asterisk.Contacts
 	connection    int
 	devicesKnown  bool
+	// back are the devices whose app attached its socket again, by endpoint
+	// (DeviceBack).
+	back map[string]*backDevice
+	// kept are the devices the SIP keeper holds without their app since the
+	// server's restart, by endpoint, and until when (keepDevices).
+	kept map[string]time.Time
 	// before is who was registered as the connection went, away whom Asterisk's
 	// restart at awaySince cost and who is not back (away.go).
 	before    before
@@ -553,6 +567,7 @@ func New(o Options) (*Service, error) {
 		requests:    make(chan applyRequest),
 		linkUp:      make(chan struct{}, 1),
 		contactsDue: make(chan int, 1),
+		backDue:     make(chan struct{}, 1),
 		lineOut:     make(chan struct{}, 1),
 		files:       make(chan struct{}, 1),
 	}
@@ -612,6 +627,7 @@ func New(o Options) (*Service, error) {
 	}
 	if o.Control != nil {
 		ecfg.KeepEmergencyAt = KeepEmergencyAt(o.Control)
+		ecfg.LineAnswers = LineAnswers(o.Control)
 	}
 	if o.Tune != nil {
 		o.Tune(&ecfg)
@@ -644,9 +660,15 @@ func (s *Service) Start(ctx context.Context) {
 	s.recallBefore()
 	run(func() { s.rememberEmergencies(ctx) })
 	run(func() { s.loop(ctx) })
-	run(func() { _ = s.o.Link.Run(ctx) })
+	run(func() {
+		// Before the connection, so the first call knows them
+		s.keepDevices(ctx)
+		run(func() { s.watchKept(ctx) })
+		_ = s.o.Link.Run(ctx)
+	})
 	run(func() { s.tap.run(ctx) })
 	run(func() { s.watchContacts(ctx) })
+	run(func() { s.watchBack(ctx) })
 	run(func() { s.watchRegistrations(ctx) })
 	run(func() { s.watchNames(ctx) })
 	run(func() { s.watchAddresses(ctx) })
@@ -917,6 +939,7 @@ func (s *Service) loop(ctx context.Context) {
 	// What the running Asterisk serves decides where devices on TLS run
 	s.learnTransports(ctx)
 	s.learnBulkRegistration(ctx)
+	s.learnLocations(ctx)
 	s.learnOpus(ctx)
 	_, _ = s.apply(ctx, "start")
 	var timer clock.Timer
@@ -962,6 +985,7 @@ func (s *Service) loop(ctx context.Context) {
 			// one: the TLS listener moves the devices set to TLS onto it
 			moved := s.learnTransports(ctx)
 			moved = s.learnBulkRegistration(ctx) || moved
+			moved = s.learnLocations(ctx) || moved
 			moved = s.learnOpus(ctx) || moved
 			s.mu.Lock()
 			pending := s.st.loginPending > 0 || s.st.pending["res_pjsip.so"]
@@ -982,11 +1006,14 @@ func (s *Service) apply(ctx context.Context, why string) (ApplyResult, error) {
 	defer s.applies.Add(1)
 	for pass := 0; pass < 2; pass++ {
 		s.mu.Lock()
-		served, noBulk, noOpus := s.st.servesTLS, s.st.noBulkRegistration, s.st.noOpus
+		served, noBulk, noOpus, noLocations := s.st.servesTLS, s.st.noBulkRegistration, s.st.noOpus, s.st.noLocations
 		s.mu.Unlock()
 		model, sourceErr := s.o.Source.Model(WithOpus(WithBulkRegistration(WithServesTLS(ctx, served), !noBulk), !noOpus))
 		if noOpus {
 			model.Asterisk = astconf.WithoutOpus(model.Asterisk)
+		}
+		if noLocations {
+			model.Asterisk = astconf.WithoutLocations(model.Asterisk)
 		}
 		s.mu.Lock()
 		pending := s.st.loginPending
@@ -1244,7 +1271,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 			}
 		}
 	}
-	rl := &reloader{s: s, holdPJSIP: hold, recheck: recheck, current: func() bool {
+	rl := &reloader{s: s, locations: astconf.SendsLocations(model.Asterisk), holdPJSIP: hold, recheck: recheck, current: func() bool {
 		return model.PublicationsCurrent == nil || model.PublicationsCurrent(ctx, model.LoginChanges)
 	}}
 	if !rl.current() {
@@ -1611,6 +1638,8 @@ type reloader struct {
 	current func() bool
 	failed  []string
 	skipped []string
+	// locations says a line sends locations (loadLocations)
+	locations bool
 	// holdPJSIP leaves res_pjsip.so's reload out, held tells it was
 	// (holdACL). recheck, for a reload that could have waited, looks once
 	// more right before it goes out, so a call that came meanwhile holds
@@ -1648,6 +1677,9 @@ func (r *reloader) ReloadModule(ctx context.Context, name string) error {
 	if name == "res_pjsip.so" && !r.current() {
 		r.failed = append(r.failed, name)
 		return errGeneration
+	}
+	if name == "res_pjsip.so" && r.locations {
+		r.s.loadLocations(ctx)
 	}
 	if r.s.Connected() {
 		err := r.s.reloadLink(ctx, name)

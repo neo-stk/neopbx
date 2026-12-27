@@ -42,6 +42,7 @@
         "devices": 3,
         "emergency_caller_id": "",
         "enabled": true,
+        "forwarded_caller": "server",
         "hide_in_phonebook": false,
         "id": "{ext301}",
         "name": "Ben Schulz",

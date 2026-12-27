@@ -21,7 +21,7 @@
 	import { promptAddressOnce } from '#lib/account/address-prompt.ts';
 	import type { Snippet } from 'svelte';
 	import { onMount, untrack } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { getUnread } from '#lib/api/chat.ts';
 	import { ApiError } from '#lib/api/client.ts';
@@ -32,6 +32,7 @@
 	import DialPad from '#lib/caller/DialPad.svelte';
 	import { callerFax, callerPrintouts } from '#lib/caller/fax.svelte.ts';
 	import type { FaxEvent } from '#lib/fax/store.svelte.ts';
+	import EmergencyOnly from '#lib/caller/EmergencyOnly.svelte';
 	import FirstRun from '#lib/caller/FirstRun.svelte';
 	import Glyph from '#lib/caller/Glyph.svelte';
 	import { keyAction } from '#lib/caller/keyboard.ts';
@@ -69,7 +70,8 @@
 	import BrandLogo from '#lib/shell/BrandLogo.svelte';
 	import HelpPanel from '#lib/shell/HelpPanel.svelte';
 	import IdleWarning from '#lib/shell/IdleWarning.svelte';
-	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
+	import { onConsoleEvents, resetLiveEvents } from '#lib/shell/live-events.svelte.ts';
+	import { resetNotifications } from '#lib/shell/notifications.svelte.ts';
 	import PhoneBottomRail from '#lib/shell/PhoneBottomRail.svelte';
 	import Rail from '#lib/shell/Rail.svelte';
 	import RailIcon from '#lib/shell/RailIcon.svelte';
@@ -84,13 +86,16 @@
 		startGuard,
 		stopGuard
 	} from '#lib/shell/session-guard.svelte.ts';
+	import { sessionOver } from '#lib/shell/session-over.svelte.ts';
 	import { signOut } from '#lib/shell/sign-out.ts';
 	import ViewingAs from '#lib/shell/ViewingAs.svelte';
 	import { viewedName, viewingTitle } from '#lib/shell/viewing-as.ts';
 	import { EMERGENCY_NOTICE_KEY, ERROR_KEY } from '#lib/softphone/labels.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
 	import { poll } from '#lib/state/live.ts';
+	import { emergencyHere } from '#lib/state/keep-page.ts';
 	import {
+		clearSession,
 		session,
 		startRefusedByAddress,
 		startRefusedFor,
@@ -129,6 +134,8 @@
 	let desktopUnreadChats = $state(0);
 	let desktopUnreadVoicemails = $state(0);
 	let desktopExtrasNotify: (() => void) | null = null;
+	/** Stops what the desktop app gets besides the calls */
+	let stopDesktopLists: () => void = () => undefined;
 
 	/** Starts the caller with everything after a start; set once mounted (onMount) */
 	let launch: () => void = () => void start();
@@ -191,6 +198,8 @@
 
 	/** Builds the non-softphone fields reported to the desktop app's tray and badges. */
 	function desktopExtras(): DesktopStateExtras {
+		if (sessionOver.shown)
+			return { missed_calls: 0, unread_voicemails: 0, unread_chats: 0, recent_numbers: [] };
 		const extById = new Map(caller.colleagues.map((c) => [c.extension_id, c.number]));
 		const rows = recent.rows((id) => extById.get(id) ?? '');
 		const recent_numbers: RecentNumber[] = [];
@@ -254,6 +263,7 @@
 			},
 			dial: (n) => caller.place(n),
 			prefill: (n) => {
+				if (sessionOver.shown) return;
 				caller.prefill = n;
 				// eslint-disable-next-line svelte/no-navigation-without-resolve
 				void goto(link('/phone'));
@@ -273,6 +283,7 @@
 			},
 			onQuiet: (quiet) => phone.phone.setRingMuted(quiet),
 			onSystemEvent: (ev) => {
+				if (sessionOver.shown) return;
 				if (ev.type === 'resume' || (ev.type === 'network' && ev.online)) {
 					phone.phone.recoverConnection();
 					void caller.loadColleagues();
@@ -286,11 +297,16 @@
 		});
 		// Printouts of the app's fax printer open the fax sender (lib/fax/printouts.svelte.ts)
 		const stopPrintouts = callerPrintouts.start(bridge);
-		return () => {
+		stopDesktopLists = () => {
 			stopPrintouts();
-			stopBridge();
 			stopCountsPoll();
 			stopCountsEvents();
+			desktopExtrasNotify?.();
+			stopDesktopLists = () => undefined;
+		};
+		return () => {
+			stopDesktopLists();
+			stopBridge();
 			desktopSystems.clear();
 		};
 	}
@@ -372,6 +388,27 @@
 			mini.hide();
 			caller.stop();
 		};
+	});
+
+	// The session ended during an emergency call here (#2598): the call goes
+	// on, and nothing else of the session does
+	$effect(() => {
+		if (!sessionOver.shown) return;
+		untrack(() => {
+			clearTimeout(again);
+			stopGuard();
+			resetLiveEvents();
+			resetNotifications();
+			stopDesktopLists();
+			mini.hide();
+			caller.endSession(sessionOver.signedIn);
+			// Its phone still asks for its credentials until the call is over
+			if (!sessionOver.signedIn) clearSession();
+		});
+	});
+	// Another page of the app would end that call
+	beforeNavigate((nav) => {
+		if (sessionOver.shown && emergencyHere() && !nav.willUnload) nav.cancel();
 	});
 
 	// The profile names the extension: its status and its recent calls.
@@ -559,6 +596,7 @@
 	});
 
 	function onkeydown(e: KeyboardEvent) {
+		if (sessionOver.shown) return;
 		const target = e.target as HTMLElement | null;
 		const typing = !!target?.closest('input, textarea, select, [contenteditable="true"]');
 		const onButton = !!target?.closest('button, a, [role="option"]') && !target?.closest('.np-key');
@@ -628,6 +666,7 @@
 	}
 
 	function onpaste(e: ClipboardEvent) {
+		if (sessionOver.shown) return;
 		const target = e.target as HTMLElement | null;
 		if (target?.closest('input, textarea, [contenteditable="true"]') || up.length) return;
 		// The same rules as Paste and the phone app (lib/caller/smartpaste.ts)
@@ -698,7 +737,9 @@
 	</nav>
 {/snippet}
 
-{#if session.ready}
+{#if sessionOver.shown}
+	<EmergencyOnly />
+{:else if session.ready}
 	<SkipLink />
 	{#if session.impersonation}<ViewingAs />{/if}
 	<div class="caller-frame">

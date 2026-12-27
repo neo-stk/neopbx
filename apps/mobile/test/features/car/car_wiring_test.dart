@@ -5,8 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/api/generated/neopbx_api.g.dart' as api;
+import 'package:neopbx/core/api/server_address.dart';
+import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/car/car_wiring.dart';
@@ -77,7 +80,12 @@ void main() {
   late _Source source;
   late FakeStatusRepository status;
 
-  Future<ProviderContainer> start(WidgetTester tester, {Locale? locale, List<Override> more = const []}) async {
+  Future<ProviderContainer> start(
+    WidgetTester tester, {
+    Locale? locale,
+    List<PhoneSystem>? systems,
+    List<Override> more = const [],
+  }) async {
     car = FakeCarBridge();
     calls = _Calls();
     source = _Source();
@@ -86,6 +94,7 @@ void main() {
     final container = await pumpApp(
       tester,
       locale: locale,
+      systems: systems,
       statusRepository: status,
       overrides: [
         carBridgeProvider.overrideWithValue(car),
@@ -128,6 +137,45 @@ void main() {
     expect(s.status, isNotNull);
     expect(car.model!.tabs.map((t) => t.title), ['Favourites', 'Recent', 'Voicemail', 'More']);
     expect(car.donations.last.map((c) => c.name), contains('Jonas Weber'));
+  });
+
+  testWidgets('a sign-out empties what the voice assistant knows, also of an earlier run', (tester) async {
+    final container = await start(tester);
+    expect(car.donations, isEmpty, reason: 'without a car nobody was told');
+    await container.read(phoneSystemsProvider.notifier).markSignedOut('fernhill');
+    await tester.pumpAndSettle();
+    expect(car.donations.last, isEmpty);
+    expect(car.donations, hasLength(1));
+  });
+
+  testWidgets('a start without a sign-in empties what the voice assistant knows', (tester) async {
+    await start(tester, systems: [fernhill(signedIn: false)]);
+    expect(car.donations.single, isEmpty);
+  });
+
+  testWidgets('the sign-out of one of two phone systems empties what the voice assistant knows', (tester) async {
+    final north = PhoneSystem(
+      id: 'north',
+      address: ServerAddress.parse('north.fernhill.example').$1!,
+      name: 'North branch',
+      version: '1.0.0',
+      username: 'clara',
+      displayName: 'Clara Fernhill',
+      extension: '400',
+      signedIn: true,
+      installKeyId: 'key-north',
+    );
+    final container = await start(tester, systems: [fernhill(), north]);
+    await connect(tester);
+    expect(car.donations.last, isNotEmpty);
+    car.simulateDrivingState(CarDrivingState.disconnected);
+    await tester.pumpAndSettle();
+    await container.read(phoneSystemsProvider.notifier).setActive('north');
+    await tester.pumpAndSettle();
+    await container.read(phoneSystemsProvider.notifier).markSignedOut('fernhill');
+    await tester.pumpAndSettle();
+    expect(car.latest!.signedIn, isTrue);
+    expect(car.donations.last, isEmpty);
   });
 
   testWidgets("colleagues' pictures show on the car's rows (#1101)", (tester) async {

@@ -195,8 +195,10 @@ type trunkFields struct {
 	CallLimit          *int                     `json:"call_limit"`
 	Inbound            *bool                    `json:"inbound"`
 	Outbound           *bool                    `json:"outbound"`
+	ForeignNumbers     *bool                    `json:"foreign_numbers"`
 	Enabled            *bool                    `json:"enabled"`
 	DefaultDestination calling.DestPatch        `json:"default_destination"`
+	EmergencyLocation  *bool                    `json:"emergency_location"`
 	// Numbers and DepartmentID are for a new trunk: its DIDs, owned by
 	// the department (the default one when none is given).
 	Numbers      []string `json:"numbers"`
@@ -246,10 +248,19 @@ func (f trunkFields) apply(t *calling.Trunk) {
 	if f.Outbound != nil {
 		t.Outbound = *f.Outbound
 	}
+	if f.ForeignNumbers != nil {
+		t.ForeignNumbers = *f.ForeignNumbers
+	}
 	if f.Enabled != nil {
 		t.Enabled = *f.Enabled
 	}
 	f.DefaultDestination.Apply(&t.DefaultDestination)
+	if f.EmergencyLocation != nil {
+		t.EmergencyLocation = *f.EmergencyLocation
+	} else if t.EmergencyLocation && !t.TakesLocation() {
+		// A line that goes back to UDP loses the setting
+		t.EmergencyLocation = false
+	}
 }
 
 func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
@@ -266,6 +277,9 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 		t.TemplateID = *in.TemplateID
 	}
 	in.apply(&t)
+	if in.ForeignNumbers == nil {
+		t.ForeignNumbers = calling.ForeignNumbersAlways(t)
+	}
 	password := ""
 	if in.Password != nil {
 		password = *in.Password

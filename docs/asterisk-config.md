@@ -262,6 +262,22 @@ The names the call engine relies on (decision P8):
   takes effect at start: Apply reloads `res_pjsip.so` for any change of `pjsip.conf`, and owes a
   restart for `pjsip.conf` too when this option changed (or the file is new).
 
+### A line that sends the caller's place
+
+A line with **Send the place with emergency calls** gets one more endpoint, `trk-<id>-loc`, and
+`trk-<id>-2-loc` for its second server. It has the line's own settings, address of record and
+credentials, and `geoloc_outgoing_call_profile = <prefer_incoming>`: the place comes with each call,
+as channel variables the engine sets. Nothing comes in on it. The line's own endpoints never have the
+option, because Asterisk leaves out an endpoint that has it while `res_geolocation` is not loaded.
+
+`modules.conf` loads `res_geolocation` and `res_pjsip_geolocation` only while a line sends the place,
+and never with `require`. Turning the setting on needs no restart: the server loads both before it
+reloads `res_pjsip.so`. Once loaded they stay until Asterisk starts again.
+
+No file ever has `geoloc_incoming_call_profile`. Without it Asterisk does not read a location that
+comes in with a call, so no XML from outside reaches its parser
+(`TestOnlyEndpointsForLocationsNeedTheModule`).
+
 ## The dialplan
 
 The dialplan is small. The call engine decides what happens to every call; the dialplan only hands
@@ -552,6 +568,9 @@ Files in `custom/` must not use the names NeoPBX writes into the same configurat
 Apply and Plan refuse to go on while such a section exists, also in a file one of them includes,
 and name the file, the line and the section. Nothing is written then. Other sections are fine: new
 PJSIP objects, new contexts, `[globals]`.
+
+Give a sign-in in `custom/pjsip*.conf` a long random password. Automatic blocks count wrong
+passwords over TCP and TLS ([security.md](security.md#sip)).
 
 The other files take no additions: `asterisk.conf`, `rtp.conf`, `http.conf` and `ari.conf` guard
 the server's own access to Asterisk, and the rest only keep Asterisk's defaults. NeoPBX reloads a

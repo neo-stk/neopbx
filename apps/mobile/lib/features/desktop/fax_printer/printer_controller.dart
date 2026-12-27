@@ -491,6 +491,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
   /// paused, its waiting printouts let go ([confirmQuit] with stop false).
   PrinterLink? _quitHeld;
 
+  /// [finishQuit] stopped the program, and the app has not ended yet.
+  bool _quitStopped = false;
+
   /// Asks about waiting printouts and pauses the printer for the app's end.
   /// With [stop], the program then stops; without it, it stays paused until
   /// [finishQuit] stops it or [cancelQuit] lets it go on (an install that
@@ -500,6 +503,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (link == null) return ask(state.unlisted ? null : state.count);
     // The program at sign-in keeps its printouts when the app goes: nothing to ask
     if (link.background) {
+      // Held only: an install that is cancelled leaves the app its printer
+      if (!stop) {
+        _quitHeld = link;
+        return true;
+      }
       faxPrinterLog('let_go', kind: 'quit');
       _exiting = true;
       _link = null;
@@ -545,16 +553,42 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _quitHeld = null;
     if (link == null || _link != link || _disposed) return;
     _exiting = true;
-    _link = null;
-    unawaited(_events?.cancel());
+    _quitStopped = true;
+    _forgetLink();
     await link.stop();
   }
 
-  /// The app does not end after all: the held program takes printouts again.
+  /// The app does not end after all: the held program takes printouts
+  /// again, and one that [finishQuit] stopped already starts anew.
   Future<void> cancelQuit() async {
     final link = _quitHeld;
     _quitHeld = null;
-    if (link != null) await _resume(link);
+    if (link != null) {
+      if (!link.background) await _resume(link);
+      return;
+    }
+    if (!_quitStopped || _disposed) return;
+    _quitStopped = false;
+    _exiting = false;
+    // Kept after a sign-out, with printouts still being fetched from it: that starts over, as at the app's start
+    if (_draining != null) {
+      _endDrain();
+      _status = const PrinterStatus('off');
+    }
+    await _run(() => _apply(admin: false));
+  }
+
+  /// Nothing of the program that was is left: the next one starts as at the app's start.
+  void _forgetLink() {
+    _link = null;
+    _jobs = null;
+    _offerOnly.clear();
+    _boundaryNeeded = false;
+    _recoverList = false;
+    _listFailed = false;
+    _disconnected = false;
+    _queue = PrintoutQueue();
+    unawaited(_events?.cancel());
   }
 
   Future<void> _resume(PrinterLink link, [int delay = 1]) async {
@@ -588,8 +622,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
       } on Object catch (error) {
         final reason = error is PrinterStoreFailure ? 'storage' : 'failed';
         faxPrinterLog('error', kind: errorFields(error)['code'] as String?, state: reason);
+        // Said when it begins: the check every ten minutes would bring the window out of the tray each time
+        if (_status.state != reason) _notice = (reason: reason, max: null);
         _status = PrinterStatus(reason);
-        _notice = (reason: reason, max: null);
       } finally {
         _busy = false;
         _publish();
@@ -701,6 +736,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _endDrain();
     _status = await link.apply(want: want, admin: admin && _status.supportsAdmin, keep: !want && access.keep && !admin);
     if (_status.state != before) faxPrinterLog('status', state: _status.state);
+    // Nobody has read yet why it did not work, and now it does
+    if (_status.state == 'ready' && before != 'ready' && _notice?.reason == before) _notice = null;
     if (want && _status.state == 'ready') {
       if (_activating && _status.waiting != null) _queue.expectWaiting(_status.waiting);
       _activating = false;
@@ -766,15 +803,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _drainRetry = null;
     if (snapshot.items.isNotEmpty || snapshot.pending != 0) return;
     _endDrain();
-    _link = null;
-    _jobs = null;
-    _offerOnly.clear();
-    _boundaryNeeded = false;
-    _recoverList = false;
-    _listFailed = false;
-    _disconnected = false;
-    _queue = PrintoutQueue();
-    unawaited(_events?.cancel());
+    _forgetLink();
     await link.stop();
     // The printer is out, or on Windows kept with nothing in it: its start at sign-in goes with it. On Linux
     // and macOS a kept queue keeps its program on its port (P145, P149)

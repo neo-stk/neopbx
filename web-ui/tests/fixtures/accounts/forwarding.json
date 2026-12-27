@@ -3,7 +3,31 @@
 		"custom_1_name": "",
 		"custom_2_name": "At a customer",
 		"extension_id": "102",
+		"forwarded_caller": "caller",
+		"forwards": {
+			"all": {
+				"enabled": true,
+				"number": "+4917139200001",
+				"kind": "external_number"
+			},
+			"busy": {
+				"enabled": false,
+				"number": "",
+				"kind": ""
+			},
+			"no_answer": {
+				"enabled": false,
+				"number": "",
+				"kind": ""
+			}
+		},
 		"has_office_hours": true,
+		"lines_with_own_number": [
+			{
+				"id": "1",
+				"name": "Head office"
+			}
+		],
 		"mobile_confirm": false,
 		"mobile_number": "",
 		"office_hours": {

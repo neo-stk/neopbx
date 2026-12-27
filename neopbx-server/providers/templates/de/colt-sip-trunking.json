@@ -58,6 +58,9 @@
         "privacy": "id",
         "anonymous_from": true
       },
+      "foreign_numbers": {
+        "diversion": true
+      },
       "media": {
         "codecs": [
           "alaw"
@@ -94,6 +97,9 @@
           "https://coltonlinehelp.colt.net/sip-trunking-external-technical-guide/"
         ],
         "/clir": [
+          "https://coltonlinehelp.colt.net/sip-trunking-external-technical-guide/"
+        ],
+        "/foreign_numbers": [
           "https://coltonlinehelp.colt.net/sip-trunking-external-technical-guide/"
         ],
         "/media": [

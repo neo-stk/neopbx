@@ -2183,6 +2183,9 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'NeoPBX kullanılmazken güncellemeleri yükle';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX güncellemeleri arayamadı. Daha sonra yeniden arayacak.';
 
   @override
@@ -2191,9 +2194,22 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateFailedShort => 'Güncelleme başarısız';
+
+  @override
   String desktopUpdateInstall(String version) {
     return '$version sürümünü yükle';
   }
+
+  @override
+  String get desktopUpdateInterrupted =>
+      'Bu bilgisayardaki önceki bir yazılım kurulumu yarıda kesildi. Güncelleme yüklenmeden önce bir yöneticinin “sudo dpkg --configure -a” komutunu çalıştırması gerekir.';
+
+  @override
+  String get desktopUpdateLocked => 'Şu anda başka bir program yazılım yüklüyor. Güncellemeyi daha sonra yeniden dene.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Bu bilgisayarda güncelleme için yeterli boş alan yok.';
 
   @override
   String get desktopUpdateNotWritable =>
@@ -2202,6 +2218,21 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Bu bilgisayarda başka biri NeoPBX\'i açık tutuyor. Kapattıktan sonra güncellemeyi yükle.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return '$version sürümü hazır. NeoPBX bunun için yeniden başlar.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Şimdi başlat';
+
+  @override
+  String get desktopUpdateWaiting =>
+      'Bu bilgisayarda zaten bir NeoPBX güncellemesi sürüyor. NeoPBX orada kapanınca yüklenir.';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Bir faks hâlâ telefon sistemine gidiyor. Ulaştığında yeniden başlat.';
 
   @override
   String get desktopVoicemailMicDenied =>
@@ -2870,6 +2901,24 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get faxUnread => 'okunmamış';
+
+  @override
+  String forwardActiveAll(String number) {
+    return 'Tüm çağrılar $number numarasına gidiyor';
+  }
+
+  @override
+  String forwardActiveBusy(String number) {
+    return 'Meşgulken gelen çağrılar $number numarasına gidiyor';
+  }
+
+  @override
+  String forwardActiveNoAnswer(String number) {
+    return 'Yanıtlanmayan çağrılar $number numarasına gidiyor';
+  }
+
+  @override
+  String get forwardTurnOff => 'Kapat';
 
   @override
   String forwardingAllCallers(String when) {
@@ -3834,6 +3883,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsRemove => 'Bu telefondan kaldır';
 
   @override
+  String get settingsRemoveEmergency => 'Bir acil arama sürüyor. Önce aramayı kapatın.';
+
+  @override
   String get settingsRemoveText =>
       'Uygulama oturumu kapatır ve bu telefon sistemini unutur. Daha sonra yeniden ekleyebilirsin.';
 
@@ -4265,6 +4317,38 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Bağlantı';
+
+  @override
+  String get stayConnecting => 'Bağlanıyor';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX durdurulmuştu. Aramalar şu zamandan beri çalmadı: $time.';
+  }
+
+  @override
+  String get stayOffline => 'Aramalar şu anda çalmıyor';
+
+  @override
+  String get stayOpenAgain => 'Yeniden bağlanmak için NeoPBX\'i aç.';
+
+  @override
+  String get stayReady => 'Aramalara hazır';
+
+  @override
+  String get staySetting => 'Aramalar için bağlı kal';
+
+  @override
+  String get staySettingText =>
+      'Bu uygulamanın push hizmeti yok, bu yüzden kapalıyken de çalmak için bağlı kalır. Bu pil harcar.';
+
+  @override
+  String staySystemsAway(String names) {
+    return '$names ile bağlantı yok';
+  }
+
+  @override
   String get stepUpCode => 'Uygulamandaki kod';
 
   @override
@@ -4482,6 +4566,70 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get undo => 'Geri al';
+
+  @override
+  String get updateAllow => 'Android, NeoPBX\'in kendi güncellemelerini yükleyip yükleyemeyeceğini bir kez sorar.';
+
+  @override
+  String get updateAllowButton => 'İzin ver';
+
+  @override
+  String get updateBlocked => 'Bu telefon güncellemeye izin vermiyor. Yöneticine sor.';
+
+  @override
+  String get updateBusy => 'Arama sırasında veya bir faks gönderilirken olmaz. Sonra tekrar dene.';
+
+  @override
+  String get updateByAdmin => 'Bu uygulamayı yöneticin günceller.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android $version sürümünü kabul etmedi: Google geliştiricisini henüz tanımıyor. Telefonun geliştirici seçenekleri bu tür uygulamalara izin verebilir.';
+  }
+
+  @override
+  String get updateInstall => 'Güncelle';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX kısa süreliğine kapanır. Hemen ardından, sen açmadan önce de aramalar yine çalar.';
+
+  @override
+  String get updateLook => 'Güncelleme ara';
+
+  @override
+  String get updateLooking => 'Güncellemeler aranıyor…';
+
+  @override
+  String get updateNetwork => 'Android güncellemeyi denetleyemedi. Telefonu internete bağla ve tekrar dene.';
+
+  @override
+  String get updateNoSpace => 'Bu telefonda güncelleme için yeterli yer yok.';
+
+  @override
+  String get updateOtherApp => 'NeoPBX\'i yükleyen uygulama onu günceller.';
+
+  @override
+  String get updateOwnBuild => 'Bu kopyayı NeoPBX yapmadı, bu yüzden ondan güncelleme almaz.';
+
+  @override
+  String updateReady(String version) {
+    return '$version sürümü hazır.';
+  }
+
+  @override
+  String get updateTitle => 'Güncellemeler';
+
+  @override
+  String get updateUpToDate => 'NeoPBX güncel.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return '$version sürümü çıktı. Telefon Wi-Fi\'a bağlanınca indirilir.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Yalnızca Wi-Fi ile indir';
 
   @override
   String get username => 'Kullanıcı adı';

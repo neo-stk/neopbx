@@ -28,12 +28,15 @@ const (
 	FrameStreamOpen  byte = 8  // WebSocket only: a stream id and its kind
 	FrameStreamData  byte = 9  // WebSocket only: a stream id and bytes
 	FrameStreamClose byte = 10 // WebSocket only: a stream id
-	FramePing        byte = 11 // both: 8 bytes
-	FramePong        byte = 12 // both: the 8 bytes of the ping
+	FramePing        byte = 11 // both: 8 bytes, the time, and perhaps more
+	FramePong        byte = 12 // both: the bytes of the ping
 	FrameDiscovered  byte = 13 // gateway to server: JSON Discovered (SIP plug and play)
 	// WebSocket only: a stream id and how many more bytes its reader has room
 	// for. An end from before it ignores the frame and sends none.
 	FrameStreamWindow byte = 14
+	// WebSocket only: why this end closes the tunnel, as text. QUIC says it
+	// itself.
+	FrameEnd byte = 15
 )
 
 // MaxFrame is the largest frame body: 24 bits of length.

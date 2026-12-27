@@ -44,6 +44,10 @@ type Behaviour struct {
 	// cause after RespondAfter, the way a provider answers with an error
 	// (34 for SIP 503, 38 for 500, 18 for 408, 17 for 486).
 	FailCause asterisk.Cause
+	// FailSIP is the SIP status that comes with FailCause, and FailRings
+	// makes the far end ring before it refuses.
+	FailSIP   int
+	FailRings bool
 	// Redirect makes the phone answer every call with a redirect (SIP
 	// 302) to this number after RespondAfter, as a phone's forward key
 	// does: a final Dial event with CANCEL and the number as Forward, then
@@ -404,6 +408,21 @@ func (p *Phone) HangUp() bool {
 	cause := asterisk.CauseNormal
 	if c.dialing {
 		cause = asterisk.CauseRejected
+	}
+	f.hangupLocked(c, cause, false)
+	return true
+}
+
+// Refuse ends the phone's newest call with a hangup cause of its own, as a
+// provider that rang and then gave up does (19 for SIP 480). It reports false
+// when the phone has no call.
+func (p *Phone) Refuse(cause asterisk.Cause) bool {
+	f := p.f
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c := p.currentLocked()
+	if c == nil {
+		return false
 	}
 	f.hangupLocked(c, cause, false)
 	return true

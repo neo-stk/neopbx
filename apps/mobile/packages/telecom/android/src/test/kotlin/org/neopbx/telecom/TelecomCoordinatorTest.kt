@@ -389,6 +389,25 @@ class TelecomCoordinatorTest {
     }
 
     @Test
+    fun everyCallSaysThatItBeginsWhoeverStartsIt() {
+        val h = createSoundHarness()
+        var begun = 0
+        h.coordinator.onCallBegins { begun++ }
+        h.coordinator.reportIncomingCall(incoming("b1"))
+        assertEquals(1, begun, "an incoming call")
+        h.coordinator.onSystemAnswer("b1")
+        h.coordinator.endCall("b1", WireEndReason.REMOTE_ENDED)
+        assertEquals(1, begun, "what becomes of it is no new call")
+        h.coordinator.startOutgoingCall(
+            WireOutgoingCallRequest("b2", "+493023125107", WireHandleType.PHONE_NUMBER, null, false, null, false),
+        )
+        assertEquals(2, begun, "a call from the app")
+        h.coordinator.endCall("b2", WireEndReason.LOCAL_ENDED)
+        h.coordinator.onSystemOutgoingCallCreated("b3", "+493023125107", hasVideo = false)
+        assertEquals(3, begun, "a call from a car or a watch")
+    }
+
+    @Test
     fun aSecondCallDuringACallPlaysTheCallWaitingToneInsteadOfRinging() {
         val h = createSoundHarness()
         h.coordinator.startOutgoingCall(

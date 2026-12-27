@@ -62,6 +62,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/reload"
 	"github.com/neodeskapp/neopbx/neopbx-server/routepoints"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
@@ -415,7 +416,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	}
 	// Parking, conference rooms and hot desking share the calling store
 	// with their routes.
-	feats, err := newCallFeatures(cfg, calls, secret, bus, mediaFolder.Library(), registry)
+	feats, err := newCallFeatures(cfg, db, calls, secret, bus, mediaFolder.Library(), registry)
 	if err != nil {
 		log.Printf("FATAL: parking, conferences and hot desking: %v", err)
 		return exitFailed
@@ -550,7 +551,11 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	}
 	// Remote site gateways: the relay toward Asterisk, their phones'
 	// provisioning and the QUIC tunnel (docs/sbc.md).
-	siteSrv := newSites(cfg, db, certManager)
+	siteSecret := secret
+	if failover.IsStandby(saved) {
+		siteSecret = ""
+	}
+	siteSrv := newSites(cfg, db, certManager, siteSecret, saved[sites.KeyPorts], link.CheckDevices)
 	defer siteSrv.close()
 	certManager.SetChanged(func() {
 		if link != nil {
@@ -583,9 +588,11 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		return exitFailed
 	}
 	notifier.SetConnected(srv.WebCaller().Connected)
+	go srv.WebCaller().EndSessionsAfterCalls(ctx)
 	// A closed tab or an ended session leaves no call up (#1834)
 	if link != nil {
 		srv.WebCaller().EndCallsThrough(link)
+		tellOnSite(ctx, feats.onsite, db, srv, calls, link, mediaFolder.Library(), cfg)
 		link.SetEmergencyDetails(func(ctx context.Context, deviceID string) pbx.EmergencyDetails {
 			return pbx.EmergencyDetails{Owner: srv.WebCaller().Owner(deviceID), Push: mobile.KeptFor(ctx, deviceID)}
 		})
@@ -727,6 +734,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		log.Printf("ERROR: a listener for desk phones stopped: %v", err)
 		code = exitFailed
 	}
+	goodbye := siteSrv.stopping()
 	first.stopNow()
 	shutdown, done := context.WithTimeout(context.Background(), console.ShutdownTimeout)
 	defer done()
@@ -743,6 +751,8 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		log.Printf("WARN: call flow work was still out at the stop")
 	}
 	link.Stop()
+	goodbye()
+	srv.Sockets().CloseLate(time.Second)
 	cancel()
 	log.Printf("Stopped")
 	return code

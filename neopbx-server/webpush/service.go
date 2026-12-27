@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -443,7 +444,7 @@ func (s *Service) SendTo(ctx context.Context, accounts []int64, m Message) (sent
 	}
 	now := s.o.Now()
 	rows, err := s.o.DB.Query(ctx, `SELECT `+subColumns+`, se.created_at, se.last_seen_at, se.expires_at, se.remember
-		FROM push_subscriptions JOIN sessions se ON se.id = push_subscriptions.session_id
+		FROM push_subscriptions JOIN sessions se ON se.id = push_subscriptions.session_id AND se.ending_at IS NULL
 		WHERE push_subscriptions.account_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(accounts)), ",")+`)
 		ORDER BY push_subscriptions.id`, args...)
 	if err != nil {
@@ -563,10 +564,7 @@ func (s *Service) record(ctx context.Context, sub Subscription, r Result) {
 	case r.Gone:
 		_, err = s.o.DB.Exec(ctx, `DELETE FROM push_subscriptions WHERE id = ?`, sub.ID)
 	case r.Err != nil:
-		msg := r.Err.Error()
-		if len(msg) > 200 {
-			msg = msg[:200]
-		}
+		msg := cleantext.Cut(r.Err.Error(), 200)
 		_, err = s.o.DB.Exec(ctx, `UPDATE push_subscriptions SET last_error = ? WHERE id = ?`, msg, sub.ID)
 		logging.Logf("push", "push to subscription %d (%s): %v", sub.ID, sub.Service, r.Err)
 	default:

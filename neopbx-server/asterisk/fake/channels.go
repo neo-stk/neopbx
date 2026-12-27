@@ -109,7 +109,10 @@ func (f *Fake) dialLocked(c *channel, timeout time.Duration) {
 	c.behaviour = &b
 	switch {
 	case b.FailCause != 0:
-		f.afterLocked(c, b.RespondAfter, func() { f.hangupLocked(c, b.FailCause, false) })
+		if b.FailRings {
+			f.setStateLocked(c, asterisk.StateRinging)
+		}
+		f.afterLocked(c, b.RespondAfter, func() { c.sipCause = b.FailSIP; f.hangupLocked(c, b.FailCause, false) })
 		return
 	case b.Busy:
 		f.afterLocked(c, b.RespondAfter, func() { f.hangupLocked(c, asterisk.CauseBusy, false) })
@@ -406,6 +409,14 @@ func (f *Fake) SendDTMF(ctx context.Context, id asterisk.ChannelID, dtmf asteris
 func (f *Fake) Variable(ctx context.Context, id asterisk.ChannelID, name string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if c := f.channels[id]; c != nil && name == "HANGUPCAUSE_KEYS()" && f.checkLocked(ctx, "get channel variable") == nil {
+		// Who answered the call anything, for a channel anywhere in Asterisk:
+		// a phone out of reach did not (Behaviour.Unreachable)
+		if c.behaviour != nil && !c.behaviour.Unreachable {
+			return c.Name, nil
+		}
+		return "", nil
+	}
 	c, err := f.controlLocked(ctx, "get channel variable", id)
 	if err != nil {
 		return "", err

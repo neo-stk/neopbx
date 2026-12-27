@@ -359,6 +359,7 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 	c.startBridgeMOH()
 	c.rebounds = nil
 	c.leaveSlot()
+	c.transferredBy = u.ID
 	if f.TransferRingBack {
 		c.afterGiveUp = func(Outcome) Application { return c.ringBack(u, r) }
 		c.ringBackTo = u.ID

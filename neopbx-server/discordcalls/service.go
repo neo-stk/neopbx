@@ -432,6 +432,9 @@ func (s *Service) CheckPIN(ctx context.Context, ech engine.DiscordChannel, c eng
 	}
 	s.mu.Lock()
 	now := s.o.Now()
+	for key := range s.failures {
+		s.recent(key, now)
+	}
 	s.failures[callerKey(ech, c)] = append(s.failures[callerKey(ech, c)], now)
 	s.failures[ech.ID] = append(s.failures[ech.ID], now)
 	locked := s.recent(ech.ID, now) >= channelPINFailures || s.recent(callerKey(ech, c), now) >= pinFailures

@@ -169,6 +169,8 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
           value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
             statusBarColor: c.bg,
             systemNavigationBarColor: c.bg,
+            // Both of Flutter's styles have light buttons here
+            systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
             systemNavigationBarDividerColor: c.line,
             // Android 15 lays a bar of its own over the app's edge, in the
             // colours the app was started with
