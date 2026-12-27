@@ -52,6 +52,11 @@ bool FlutterWindow::OnCreate() {
     // Started at sign-in: there, but not in the way.
     if (StartedHidden()) {
       ShowWindow(GetHandle(), SW_SHOWMINNOACTIVE);
+    } else if (StartedBehind()) {
+      // Back after an update nobody asked for: below the window the person works in, without the keyboard
+      HWND front = GetForegroundWindow();
+      SetWindowPos(GetHandle(), front ? front : HWND_BOTTOM, 0, 0, 0, 0,
+                   SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else {
       this->Show();
     }

@@ -7826,11 +7826,16 @@
       "tray_keep_running": "Nechat běžet",
       "update_bad_signature": "Aktualizace neprošla kontrolou: její podpis není od NeoPBX. Nic se nenainstalovalo.",
       "update_by_admin": "Vyšla verze {version}. Na tomto počítači ji instaluje váš správce.",
+      "update_by_itself": "Instalovat aktualizace, když se NeoPBX nepoužívá",
       "update_check_failed": "NeoPBX nemohl vyhledat aktualizace. Zkusí to znovu později.",
       "update_failed": "Verzi {version} se nepodařilo nainstalovat. NeoPBX běží dál jako dosud.",
+      "update_failed_short": "Aktualizace selhala",
       "update_install": "Nainstalovat verzi {version}",
       "update_not_writable": "NeoPBX se nemůže nahradit ve své složce. Pro aktualizace přesuňte AppImage do složky, kterou můžete měnit.",
       "update_others_open": "Na tomto počítači má NeoPBX otevřené někdo jiný. Aktualizaci nainstalujte, až ho zavře.",
+      "update_ready": "Verze {version} je připravena. NeoPBX se kvůli ní restartuje.",
+      "update_restart": "Restartovat",
+      "update_waits_fax": "Fax se ještě předává telefonní ústředně. Restartuj, až tam bude.",
       "voicemail_mic_denied": "NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu."
     },
     "dial": {

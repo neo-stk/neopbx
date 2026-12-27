@@ -41,6 +41,7 @@ import '../../team/team_providers.dart';
 import '../../voicemail/voicemail_providers.dart';
 import '../desktop_providers.dart';
 import '../fax_printer/printout_widgets.dart';
+import '../updates/update_providers.dart';
 import '../window/desktop_window_chrome.dart';
 import '../window/window_place.dart';
 import 'strip_state.dart';
@@ -366,6 +367,8 @@ class _Strip extends ConsumerWidget {
             ),
           ),
           const Hairline(),
+          // On top, so that nothing moves below the pointer when it comes
+          if (call == null) const _WaitingUpdate(),
           _StripButton(
             key: const ValueKey('strip-recent'),
             icon: NeoIcons.recent,
@@ -420,6 +423,52 @@ class _Strip extends ConsumerWidget {
   }
 }
 
+/// An update that waits (#3228): Restart now installs it. One that did not go
+/// through leads to Settings, which says so.
+class _WaitingUpdate extends ConsumerWidget {
+  const _WaitingUpdate();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final updates = ref.watch(updatesProvider);
+    if (updates.failed != null) {
+      return _StripButton(
+        key: const ValueKey('strip-update-failed'),
+        icon: NeoIcons.problem,
+        label: l10n.desktopUpdateFailedShort,
+        twoLines: true,
+        onPressed: () => ref.read(stripProvider.notifier).show(StripSection.settings),
+      );
+    }
+    final version = updates.ready?.update.version ?? updates.inPlace;
+    if (version == null) return const SizedBox.shrink();
+    return Tooltip(
+      message: l10n.desktopUpdateReady('$version'),
+      child: _StripButton(
+        key: const ValueKey('strip-update'),
+        icon: NeoIcons.restart,
+        label: l10n.desktopUpdateRestart,
+        twoLines: true,
+        onPressed: () => unawaited(_restart(context, ref)),
+      ),
+    );
+  }
+
+  /// Says why when it cannot be now: a call hides the button, the others do not show here.
+  Future<void> _restart(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    if (await ref.read(updatesProvider.notifier).installNow() != InstallOutcome.notNow || !context.mounted) return;
+    final why = ref.read(waitingHangupsProvider).hasPendingHangups
+        ? l10n.callHangupNotSent
+        : ref.read(faxUploadsProvider) > 0
+        ? l10n.desktopUpdateWaitsFax
+        : null;
+    if (why != null) messenger.showSnackBar(SnackBar(content: Text(why)));
+  }
+}
+
 class _Mark extends StatelessWidget {
   const _Mark({required this.onPressed, required this.expanded});
 
@@ -458,9 +507,12 @@ class _Mark extends StatelessWidget {
 /// every text size, drawn a little smaller where it would touch the strip's
 /// sides ("Einstellungen" at 125 %), never cut.
 class _StripLabel extends StatelessWidget {
-  const _StripLabel(this.text, {required this.style});
+  const _StripLabel(this.text, {required this.style, this.twoLines = false});
 
   final String text;
+
+  /// Two lines for words that would shrink too much in one.
+  final bool twoLines;
   final TextStyle style;
 
   /// The room a word has: the strip less 4 px at each side.
@@ -471,9 +523,30 @@ class _StripLabel extends StatelessWidget {
     width: width,
     child: FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(text, maxLines: 1, softWrap: false, textAlign: TextAlign.center, style: style),
+      child: Text(
+        twoLines ? _halved(context) : text,
+        maxLines: 2,
+        softWrap: false,
+        textAlign: TextAlign.center,
+        style: style,
+      ),
     ),
   );
+
+  String _halved(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final fits = painter.width <= width;
+    painter.dispose();
+    final spaces = [for (final m in ' '.allMatches(text)) m.start];
+    if (fits || spaces.isEmpty) return text;
+    int uneven(int at) => (text.length - 2 * at).abs();
+    final at = spaces.reduce((a, b) => uneven(a) <= uneven(b) ? a : b);
+    return '${text.substring(0, at)}\n${text.substring(at + 1)}';
+  }
 }
 
 /// An icon with its word under it, and the count beside the icon.
@@ -486,10 +559,12 @@ class _StripButton extends StatelessWidget {
     this.count = 0,
     this.sending,
     this.selected = false,
+    this.twoLines = false,
   });
 
   final IconData icon;
   final String label;
+  final bool twoLines;
   final int count;
 
   /// A fax being sent: how far it is, as a line under the word.
@@ -539,6 +614,7 @@ class _StripButton extends StatelessWidget {
             const SizedBox(height: 2),
             _StripLabel(
               label,
+              twoLines: twoLines,
               style: NeoText.caption.copyWith(color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
             ),
             if (sending case final fax?)

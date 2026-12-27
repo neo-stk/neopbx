@@ -143,6 +143,13 @@ bool StartedHidden() {
   return StartedByPrint();
 }
 
+bool StartedBehind() {
+  for (const auto& a : g_start_arguments) {
+    if (a == "--behind") return true;
+  }
+  return false;
+}
+
 void RegisterDesktopLinksChannel(flutter::BinaryMessenger* messenger) {
   g_channel = std::make_unique<flutter::MethodChannel<EncodableValue>>(
       messenger, "org.neopbx.app/desktop_links",
