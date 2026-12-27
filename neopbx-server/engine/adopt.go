@@ -403,9 +403,9 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 			}
 		}
 	}
-	if o, ok := c.app.(*OutboundDial); len(legs) < 2 && !(ok && len(o.refused) > 0) {
-		// Without a line only while those Asterisk refused are checked again:
-		// a fresh engine finds them in the dial's place
+	if o, ok := c.app.(*OutboundDial); len(legs) < 2 && !(ok && o.emergency) {
+		// Without a line leg only an emergency dial, which has a line still to
+		// try then: a fresh engine finds it in the dial's place
 		return nil, ""
 	}
 	return legs, adoptRinging
@@ -1029,6 +1029,9 @@ func (c *Call) SnapshotChanged() {
 // One whose mark could not be read at the takeover, and says now that it has
 // none, is an ordinary call's: it goes back to the takeover (#3028).
 func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.BridgeID) {
+	if e.leaving.Load() {
+		return // the next server looks for them itself
+	}
 	ordinary := false
 	defer func() {
 		if ordinary {

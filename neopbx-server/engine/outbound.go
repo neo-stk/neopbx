@@ -93,6 +93,7 @@ type OutboundDial struct {
 	refusals   map[string]int // how often Asterisk refused each hop in the call, by its endpoint
 	checkUntil time.Time
 	rang       bool // a line took the call since those checks began
+	stays      int  // how often the route began again while the server stops
 }
 
 // lineLegs are the dial's live line legs: its hop and the others.
@@ -525,6 +526,9 @@ func (o *OutboundDial) tryNext(c *Call) {
 		o.awaitAsterisk(c)
 		return
 	}
+	if o.staysForNext(c) {
+		return
+	}
 	outcome := OutcomeTrunksFailed
 	if len(o.d.Trunks) == 0 {
 		outcome = OutcomeNoRoute
@@ -537,6 +541,37 @@ func (o *OutboundDial) tryNext(c *Call) {
 		return
 	}
 	c.GiveUp(outcome, asterisk.CauseCongestion)
+}
+
+// leavingAgain is how soon an emergency call that no line took begins its route
+// again while the server stops, for the first, the second and every later time.
+var leavingAgain = [...]time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
+
+// staysForNext keeps an emergency call that no line took while the server stops:
+// a line may be back by the time the next one is up. The call is saved as one
+// whose lines are all still to try, which a server since 1.2.1 goes on with, and
+// this server tries them again as long as it runs. A call without any line to
+// try does not stay.
+func (o *OutboundDial) staysForNext(c *Call) bool {
+	if !o.emergency || !c.e.isLeaving() {
+		return false
+	}
+	// The dial of a call taken over has only the lines that were left then
+	route, _, _ := c.e.emergencyChoicesAgain(c, &adoptDial{Extension: o.forExtension, Device: o.forDevice}, o.d.Number)
+	if len(route) == 0 {
+		route = o.d.Trunks
+	}
+	if !slices.ContainsFunc(route, func(ch TrunkChoice) bool { return ch.Skipped == "" }) {
+		return false
+	}
+	c.Logger().Warn("no line took an emergency call while the server stops; it tries them again, and so does the next server", "number", c.e.loggable(o.d.Number))
+	again := newEmergencyDial(o.d, Extension{ID: o.forExtension}, Device{ID: o.forDevice})
+	again.d.Trunks = route
+	again.asks, again.doubtful, again.holdUntil, again.stays = o.asks, o.doubtful, o.holdUntil, o.stays+1
+	c.After(checkedTimer, leavingAgain[min(o.stays, len(leavingAgain)-1)])
+	*o = *again
+	c.dirty = true
+	return true
 }
 
 // refusedHop is a hop of an emergency call Asterisk refused to dial. It refuses a
@@ -958,6 +993,17 @@ func (o *OutboundDial) endRing(c *Call) {
 	}
 	if o.limited || o.swallowed() {
 		o.leaveRinging(c)
+		return
+	}
+	if c.e.isLeaving() {
+		// The server stops: the next one goes on with the call
+		if len(o.lineLegs()) == 0 {
+			o.tryNext(c)
+			return
+		}
+		o.ends = c.e.now().Add(o.emergencyRing(c))
+		c.dirty = true
+		c.After("outbound", o.ends.Sub(c.e.now()))
 		return
 	}
 	c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)

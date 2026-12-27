@@ -493,7 +493,7 @@ func (e *Engine) emergencyChoicesAgain(c *Call, place *adoptDial, number string)
 				return d.Trunks, d.Number, b
 			}
 		}
-		c.Logger().Error("an emergency call taken over at the start has no number to go on with")
+		c.Logger().Error("an emergency call has no number to go on with")
 		return nil, number, b
 	}
 	return emergencyDecision(routing, b.ext, b.dev, Decision{}, number).Trunks, number, b
