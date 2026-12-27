@@ -94,7 +94,9 @@ func TestASavedEasybellLineRegistersAsBeforeTheUpdate(t *testing.T) {
 		line := insert("easybell-sip-trunk", "separate-auth", saved)
 		same := insert("easybell-sip-trunk", "registration", saved)
 		other := insert("plusnet-ipfonie-extended", "ipfonie-domain", saved)
-		if _, err := db.MigrateWith(ctx, all[:at+1]); err != nil {
+		// All the way: today's code reads the lines, with the columns later
+		// migrations add. Only 0106 changes what a line signs in with.
+		if _, err := db.MigrateWith(ctx, all); err != nil {
 			t.Fatal(err)
 		}
 		check := func(what string, tr calling.Trunk, want map[string]string, format numbering.Format) {

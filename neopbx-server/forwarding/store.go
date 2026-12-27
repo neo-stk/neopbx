@@ -64,7 +64,7 @@ func init() {
 var Refusals = []*calling.Problem{
 	ErrStatusInvalid, ErrMessageInvalid, ErrUntilInvalid, ErrTargetInvalid, ErrProfileInvalid, ErrHoursInvalid,
 	ErrExceptionNotFound, ErrScheduleNotFound, ErrFeatureCodeInvalid, ErrFeatureCodeTaken, ErrFeatureCodeMissing,
-	ErrNoExtension, ErrNoOfficeHours,
+	ErrNoExtension, ErrNoOfficeHours, ErrForwardCase, ErrForwardNumber, ErrTargetBarred,
 }
 
 // The settings keys of the system-wide names of the two custom statuses.
@@ -295,6 +295,9 @@ func readStates(ctx context.Context, q store.Querier) (map[string]State, error) 
 			st.Profiles[p.Status] = p
 		}
 		out[st.ExtensionID] = st
+	}
+	if err := readForwards(ctx, q, get, func(st State) { out[st.ExtensionID] = st }); err != nil {
+		return nil, err
 	}
 	exc, err := readExceptions(ctx, q, 0)
 	if err != nil {
@@ -777,6 +780,12 @@ type Forwarding struct {
 	// HasOfficeHours says whether it has office hours of its own.
 	OfficeHours    HoursStatuses `json:"office_hours"`
 	HasOfficeHours bool          `json:"has_office_hours"`
+	// Forwards are the person's call forwards, changed one by one
+	// (SetForward) and not part of the settings' version.
+	Forwards CallForwards `json:"forwards"`
+	// ForwardedCaller is what a call that goes on outside shows, the
+	// extension's own setting (calling.Extension.ForwardedCaller).
+	ForwardedCaller string `json:"forwarded_caller"`
 	// UpdatedAt is the settings' version for If-Match: when they were
 	// last saved, the extension's creation before the first save (#890).
 	UpdatedAt httpx.Time `json:"updated_at"`
@@ -790,6 +799,7 @@ func GetForwarding(ctx context.Context, q store.Querier, extensionID int64) (For
 	if err != nil {
 		return f, err
 	}
+	f.ForwardedCaller = x.ForwardedCaller
 	err = q.QueryRow(ctx, `SELECT mobile_number, mobile_confirm, custom_1_name, custom_2_name, hours_follow, hours_open, hours_closed,
 		hours_break, forwarding_updated_at FROM extension_status WHERE extension_id = ?`, extensionID).Scan(&f.MobileNumber,
 		&f.MobileConfirm, &f.Custom1Name, &f.Custom2Name, &f.OfficeHours.Enabled, &f.OfficeHours.Open, &f.OfficeHours.Closed,
@@ -805,6 +815,9 @@ func GetForwarding(ctx context.Context, q store.Querier, extensionID int64) (For
 		return f, err
 	}
 	f.HasOfficeHours = hours != 0
+	if f.Forwards, err = getForwards(ctx, q, extensionID); err != nil {
+		return f, err
+	}
 	saved, err := readProfiles(ctx, q, extensionID)
 	if err != nil {
 		return f, err
@@ -832,6 +845,8 @@ type ForwardingChange struct {
 	Custom2Name   *string
 	Profiles      []Profile
 	OfficeHours   *HoursStatuses
+	// ForwardedCaller is the extension's calling.Extension.ForwardedCaller.
+	ForwardedCaller *string
 }
 
 // UpdateForwarding saves a change of an extension's forwarding settings.
@@ -853,6 +868,11 @@ func (s *Store) UpdateForwarding(ctx context.Context, tx *store.Tx, extensionID 
 			if err := checkStatusName(*n); err != nil {
 				return err
 			}
+		}
+	}
+	if ch.ForwardedCaller != nil {
+		if err := calling.SetForwardedCaller(ctx, tx, extensionID, *ch.ForwardedCaller); err != nil {
+			return err
 		}
 	}
 	seen := map[Status]bool{}
@@ -994,7 +1014,7 @@ func normalNumber(ctx context.Context, q store.Querier, n string) (string, error
 	if err != nil {
 		return "", err
 	}
-	if _, ok := plan.Emergency(plan.Format(e, numbering.FormatNational)); ok {
+	if _, ok := plan.Emergency(plan.Format(e, numbering.FormatNational)); ok || numbering.EmergencyAbroad(e) {
 		return "", ErrTargetEmergency
 	}
 	if calling.IsHelpLine(ctx, q, e) {

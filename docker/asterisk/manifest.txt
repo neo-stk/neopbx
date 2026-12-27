@@ -54,5 +54,6 @@ lib/deps/libvorbisenc.so.2                       ubuntu:libvorbis         BSD-3-
 lib/deps/libvorbisfile.so.3                      ubuntu:libvorbis         BSD-3-Clause
 lib/deps/libwebp.so.7                            ubuntu:libwebp           BSD-3-Clause
 lib/deps/libxml2.so.2                            ubuntu:libxml2           MIT
+lib/deps/libxslt.so.1                            ubuntu:libxslt           MIT
 lib/deps/libzstd.so.1                            ubuntu:libzstd           BSD-3-Clause OR GPL-2.0-only
 lib/deps/libz.so.1                               ubuntu:zlib              Zlib

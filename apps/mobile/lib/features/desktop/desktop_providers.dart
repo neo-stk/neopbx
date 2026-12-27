@@ -21,6 +21,7 @@ import 'shortcuts/global_shortcuts.dart';
 import 'strip/strip_state.dart';
 import 'tray/tray_providers.dart';
 import 'updates/update_providers.dart';
+import 'window/start_in_tray.dart';
 import 'window/window_place.dart';
 
 /// Starting with the computer and taking links, per system.
@@ -395,6 +396,7 @@ void startDesktopIntegration(ProviderContainer container) {
   container.listen(callNotificationsProvider, (_, _) {});
   // Listened, not read: the window's place is kept while the app runs.
   container.listen(windowKeeperProvider, (_, _) {});
+  container.listen(unopenedInTrayProvider, (_, _) {});
   container.listen(trayProvider, (_, _) {});
   container.listen(shortcutsProvider, (_, _) {});
   container.listen(headsetProvider, (_, _) {});

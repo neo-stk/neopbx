@@ -59,6 +59,10 @@ func ValidFormat(f Format) bool {
 type Range struct {
 	Prefix string `json:"prefix"`
 	Note   string `json:"note"`
+	// Callers: ordinary people call from here, and a new server refuses the
+	// range for its price alone (the Caribbean countries of +1), so it says
+	// nothing against a caller (SubscriberNumber).
+	Callers bool `json:"callers,omitempty"`
 }
 
 // The classes of number ranges of a country file (Plan.Classes).
@@ -145,6 +149,10 @@ type Plan struct {
 	// AllowedByDefault are whole numbers inside those ranges a new server
 	// lets through all the same.
 	AllowedByDefault []Range `json:"allowed_by_default,omitempty"`
+	// NoCallers are more ranges nobody calls from, beside those of
+	// RefusedByDefault: closed premium ranges a caller may still claim
+	// (SubscriberNumber).
+	NoCallers []Range `json:"no_callers,omitempty"`
 	// Classes name the ranges of special kinds of number, so a rule can
 	// treat them as data: the real-network test refuses shared-cost and
 	// personal numbers (#411).
@@ -597,6 +605,50 @@ func (p *Plan) Emergency(dialled string) (string, bool) {
 // show (*31#) the caller's number for one call. An emergency call always
 // shows it, so an emergency number after one of them is still one.
 var clirCodes = []string{"#31#", "*31#"}
+
+// EmergencyAbroad reports whether a number in E.164 is an emergency number of
+// any country behind that country's code ("+43133", "+1911"), with its national
+// prefix or without. No subscriber has a number that short.
+func EmergencyAbroad(e164 string) bool { return emergencyAbroad()[e164] }
+
+var emergencyAbroad = sync.OnceValue(func() map[string]bool {
+	out := map[string]bool{}
+	for _, country := range Countries() {
+		p, err := Get(country)
+		if err != nil {
+			continue
+		}
+		for _, n := range p.EmergencyPlan.Numbers {
+			out["+"+p.CountryCode+n], out["+"+p.CountryCode+p.NationalPrefix+n] = true, true
+		}
+	}
+	return out
+})
+
+// SubscriberNumber reports whether a number in E.164 is one a person or a
+// company calls from: whole, and no emergency number, help line, short service
+// number, European 116 number or premium number (a range a new server refuses)
+// of the country it belongs to. Of a country without a plan here only the
+// length says it.
+func SubscriberNumber(e164 string) bool {
+	if !ValidE164(e164) || len(e164) < 8 || EmergencyAbroad(e164) {
+		return false
+	}
+	for _, country := range Countries() {
+		p, err := Get(country)
+		if err != nil || !p.Domestic(e164) {
+			continue
+		}
+		nsn := strings.TrimPrefix(e164, "+"+p.CountryCode)
+		_, help := p.HelpLine(e164)
+		if help || !p.WholeNumber(e164) || p.ShortNumber(nsn) || p.ShortNumber(p.NationalPrefix+nsn) ||
+			len(nsn) == 6 && strings.HasPrefix(nsn, "116") ||
+			slices.ContainsFunc(slices.Concat(p.RefusedByDefault, p.NoCallers), func(r Range) bool { return !r.Callers && InRange(r.Prefix, e164) }) {
+			return false
+		}
+	}
+	return true
+}
 
 // EmergencyForms maps every form in which a phone, an app, a link or a
 // redial can carry an emergency number of the plan to the number itself.

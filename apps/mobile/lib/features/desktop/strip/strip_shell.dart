@@ -904,6 +904,7 @@ class _Column extends ConsumerWidget {
               children: [
                 _Head(field: field, docks: docks, left: left, section: strip.section),
                 const PhoneProblemRow(),
+                const ForwardRows(),
                 ?sending,
                 Expanded(child: _content(ref, strip)),
               ],
@@ -919,6 +920,7 @@ class _Column extends ConsumerWidget {
                   children: [
                     _Head(field: field, docks: docks, left: left, section: strip.section),
                     const PhoneProblemRow(),
+                    const ForwardRows(),
                     ?sending,
                     Expanded(child: _content(ref, strip)),
                   ],

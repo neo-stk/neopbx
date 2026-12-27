@@ -45,7 +45,9 @@
         "created_at": "<time>",
         "default_destination": null,
         "departments": [],
+        "emergency_location": false,
         "enabled": true,
+        "foreign_numbers": false,
         "has_password": false,
         "id": "{trunk}",
         "inbound": false,
@@ -106,7 +108,9 @@
           "department_id": "<id>"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
+        "foreign_numbers": false,
         "has_password": true,
         "id": "<id>",
         "inbound": true,
@@ -157,7 +161,9 @@
           "department_id": "{trunk}"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
+        "foreign_numbers": false,
         "has_password": true,
         "id": "<id>",
         "inbound": true,
@@ -241,7 +247,9 @@
         "created_at": "<time>",
         "default_destination": null,
         "departments": [],
+        "emergency_location": false,
         "enabled": true,
+        "foreign_numbers": false,
         "has_password": false,
         "id": "{trunk}",
         "inbound": false,
@@ -302,7 +310,9 @@
           "department_id": "<id>"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
+        "foreign_numbers": false,
         "has_password": true,
         "id": "{device}",
         "inbound": true,
@@ -353,7 +363,9 @@
           "department_id": "{trunk}"
          }
         ],
+        "emergency_location": false,
         "enabled": false,
+        "foreign_numbers": false,
         "has_password": true,
         "id": "<id>",
         "inbound": true,

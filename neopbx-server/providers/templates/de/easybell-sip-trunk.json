@@ -16,6 +16,10 @@
     {
       "url": "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/",
       "read_date": "2026-12-05"
+    },
+    {
+      "url": "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
+      "read_date": "2026-12-26"
     }
   ],
   "variants": [
@@ -83,6 +87,9 @@
           "purpose": "display"
         }
       ],
+      "foreign_numbers": {
+        "display": true
+      },
       "emergency": {
         "numbers": [
           "110",
@@ -98,7 +105,8 @@
         "symmetric_rtp": true
       },
       "quirks": [
-        "Put the trunk head number first in the number list. The FreePBX profile uses that number with an international 00 prefix in the registration Contact."
+        "Put the trunk head number first in the number list. The FreePBX profile uses that number with an international 00 prefix in the registration Contact.",
+        "To show the caller's number on forwarded calls, choose \"PBX determines caller ID (CLIP No Screening)\" for the connection in my.easybell. From-Display, Preferred-Identity and Asserted-Identity all work as the field."
       ],
       "media": {
         "codecs": [
@@ -136,6 +144,9 @@
         "/emergency": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"
         ],
+        "/foreign_numbers": [
+          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/"
+        ],
         "/media": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"
         ],
@@ -146,7 +157,8 @@
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"
         ],
         "/quirks": [
-          "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"
+          "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/",
+          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/"
         ],
         "/recommended_transport": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"
@@ -245,6 +257,9 @@
           "purpose": "display"
         }
       ],
+      "foreign_numbers": {
+        "display": true
+      },
       "emergency": {
         "numbers": [
           "110",
@@ -261,7 +276,8 @@
       },
       "quirks": [
         "Put the trunk head number first in the number list. The Asterisk guide registers that number with 00 and names it with the country code alone in the Contact.",
-        "The SIP user name only signs in; the registration carries the head number."
+        "The SIP user name only signs in; the registration carries the head number.",
+        "To show the caller's number on forwarded calls, choose \"PBX determines caller ID (CLIP No Screening)\" for the connection in my.easybell. From-Display, Preferred-Identity and Asserted-Identity all work as the field."
       ],
       "media": {
         "codecs": [
@@ -299,6 +315,9 @@
         "/emergency": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"
         ],
+        "/foreign_numbers": [
+          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/"
+        ],
         "/media": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"
         ],
@@ -313,6 +332,9 @@
         ],
         "/quirks/1": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"
+        ],
+        "/quirks/2": [
+          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/"
         ],
         "/recommended_transport": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"

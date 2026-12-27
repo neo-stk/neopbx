@@ -3,8 +3,8 @@
  * code starts and what it does. The status codes take the status's own
  * word, and the names an admin gave the two own statuses.
  */
-import type { StatusNames, StatusValue } from '#lib/api/forwarding.ts';
-import { STATUS_KEY, statusLabel } from '#lib/forwarding/forwarding.ts';
+import type { ForwardCase, StatusNames, StatusValue } from '#lib/api/forwarding.ts';
+import { CASE_KEY, STATUS_KEY, statusLabel } from '#lib/forwarding/forwarding.ts';
 
 /** The name and the description of every feature that is no status */
 export const FEATURE_KEYS: Record<string, { name: string; what: string }> = {
@@ -43,10 +43,23 @@ function statusOf(feature: string): StatusValue | null {
 	return s in STATUS_KEY ? (s as StatusValue) : null;
 }
 
+/** The case of a call forward's code and whether the code switches it off */
+function forwardOf(feature: string): { key: string; off: boolean } | null {
+	const m = /^forward\.(all|no_answer|busy)(_off)?$/.exec(feature);
+	return m ? { key: CASE_KEY[m[1] as ForwardCase], off: !!m[2] } : null;
+}
+
 /** The feature's name in the console's words, '' for a feature it has none for */
-export function featureName(feature: string, names: StatusNames | null, t: (key: string) => string): string {
+export function featureName(
+	feature: string,
+	names: StatusNames | null,
+	t: (key: string, params?: Record<string, string>) => string
+): string {
 	const status = statusOf(feature);
 	if (status) return statusLabel(status, names, t);
+	const forward = forwardOf(feature);
+	if (forward)
+		return t(forward.off ? 'dialcodes.f_forward_off' : 'dialcodes.f_forward', { case: t(forward.key) });
 	const keys = FEATURE_KEYS[feature];
 	return keys ? t(keys.name) : '';
 }
@@ -59,6 +72,8 @@ export function featureWhat(
 ): string {
 	const status = statusOf(feature);
 	if (status) return t('dialcodes.w_status', { status: statusLabel(status, names, t) });
+	const forward = forwardOf(feature);
+	if (forward) return t(forward.off ? 'dialcodes.w_forward_off' : 'dialcodes.w_forward');
 	const keys = FEATURE_KEYS[feature];
 	return keys ? t(keys.what) : '';
 }
@@ -67,7 +82,7 @@ export function featureWhat(
 export function dialCodeLabel(
 	c: { code: string; feature: string },
 	names: StatusNames | null,
-	t: (key: string) => string
+	t: (key: string, params?: Record<string, string>) => string
 ): string {
 	const name = featureName(c.feature, names, t);
 	return name ? `${c.code} (${name})` : c.code;

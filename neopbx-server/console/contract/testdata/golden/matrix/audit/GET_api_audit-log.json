@@ -1312,6 +1312,7 @@
         "details": {
          "area_code": "[redacted]",
          "country": "DE",
+         "forwarded_caller": "own",
          "journal_retention_days": 365
         },
         "id": "<id>",

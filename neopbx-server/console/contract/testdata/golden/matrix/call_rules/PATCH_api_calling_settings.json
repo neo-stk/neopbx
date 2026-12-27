@@ -97,6 +97,7 @@
      "data": {
       "area_code": "30",
       "country": "DE",
+      "forwarded_caller": "own",
       "inbound_fallback_extension_id": "",
       "journal_retention_days": 365
      },

@@ -46,7 +46,10 @@ const (
 	// TypeStatus carries a change to an extension's user-selected status
 	// (available, away, dnd, custom_1, custom_2).
 	TypeStatus = "extension.status"
-	TypeLink   = "pbx.link"
+	// TypeForwarding says that an extension's call forwards changed; the
+	// client reads them again.
+	TypeForwarding = "extension.forwarding"
+	TypeLink       = "pbx.link"
 	// TypeSettings says that calls began or stopped to run on older settings
 	// (refresh.Readings); GET /api/console/home says which.
 	TypeSettings = "settings.readings"
@@ -96,6 +99,8 @@ type Message struct {
 	FaxComputer string           `json:"computer,omitempty"`
 	QueueMissed *QueueMissed     `json:"queue_missed,omitempty"`
 	Status      *ExtensionStatus `json:"status,omitempty"`
+	// Forwarding is the extension of extension.forwarding.
+	Forwarding *ExtensionForwarding `json:"forwarding,omitempty"`
 	// RingGroupCall and PagingCall are the messages of groups.go (#319).
 	RingGroupCall *RingGroupCall `json:"ring_group_call,omitempty"`
 	PagingCall    *PagingCall    `json:"paging_call,omitempty"`
@@ -240,6 +245,12 @@ type ExtensionStatus struct {
 	Status       string      `json:"status"`
 	Message      string      `json:"message"`
 	Until        *httpx.Time `json:"until"`
+}
+
+// ExtensionForwarding names an extension whose call forwards changed. Where
+// they go is left out: who may read it asks the API.
+type ExtensionForwarding struct {
+	ExtensionID string `json:"extension_id"`
 }
 
 // Chat is a change in a conversation or a colleague's chat online state.

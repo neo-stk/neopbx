@@ -62,6 +62,10 @@ type TrunkChoice struct {
 	CallerID string
 	// CallerIDE164 is the same number in E.164.
 	CallerIDE164 string
+	// ShownE164 is the number the call shows in place of the line's, "" for
+	// none: the caller's on a forwarded call (Call.ShowCaller). The line's
+	// CallerID still goes with it for the provider.
+	ShownE164 string
 	// Skipped says why the trunk is not tried; "" when it is.
 	Skipped string
 	// For is the extension the call goes out for, E164 the number in
@@ -87,6 +91,12 @@ type TrunkChoice struct {
 	// Second dials the line's second server (Trunk.Second) instead of its
 	// first; OutboundDial sets it.
 	Second bool
+	// Location is the civic address the call carries, as Asterisk's
+	// geolocation takes it (onsite.Location.CivicAddress), "" for none;
+	// OutboundDial sets it on an emergency call. noLocation marks the attempt
+	// after one the provider refused with it.
+	Location   string
+	noLocation bool
 	// added marks the leg of a party being added to a call: it counts in
 	// the call limits by itself (legOutside), and helpLine keeps its number
 	// out of everything while the call is not one to a help line yet.

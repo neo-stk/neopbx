@@ -62,6 +62,11 @@ type Leg struct {
 	// progress is set once the far end answered the dial with SIP 183: a
 	// phone may ring without ever saying so with a 180.
 	progress bool
+	// sipCause is the SIP status the leg ended with, 0 for none.
+	sipCause int
+	// shown is what the leg to a line was dialled with; its ShownE164 is set
+	// only when the leg showed that number (Call.DialOwnNumber).
+	shown TrunkChoice
 	// SIPCallID is the Call-ID of the INVITE a device sent for its own
 	// call (the caller leg of a device's call), "" until Asterisk told it.
 	// The phone app finds its call among the person's by it (#761).
@@ -218,6 +223,9 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 			l.Cause = ev.Cause
 		}
 		l.lineLost = l.lineLost || noAnswerAnyMore(ev.SIPCause)
+		if ev.SIPCause != 0 {
+			l.sipCause = ev.SIPCause
+		}
 		if !ev.Soft && ev.Cause == asterisk.CauseRedirected && l.Role == RoleCallee && l.Trunk == "" && !l.Gone {
 			// A device's redirect: Asterisk sends the Dial event that
 			// names the number before or after this request, so the leg
@@ -247,6 +255,9 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 			l.Cause = ev.Cause
 		}
 		l.lineLost = l.lineLost || noAnswerAnyMore(ev.SIPCause)
+		if ev.SIPCause != 0 {
+			l.sipCause = ev.SIPCause
+		}
 		l.gone(now)
 		l.Destroyed = true
 	case asterisk.ChannelEnteredBridge:
@@ -423,6 +434,9 @@ type Call struct {
 	// woken phone app of the called extension that answers is a plain
 	// answer, no hand-over.
 	handedOn bool
+	// notice marks a call about an emergency call (CallRequest.Notice): the
+	// journal has none, and an engine after a restart takes none over.
+	notice bool
 	// personal says the person placed this call themselves (a device dial,
 	// their own click to call): their setting for the number on outside
 	// calls applies to it (P161 (1)).
@@ -560,6 +574,13 @@ type Call struct {
 	// offSlot is the parking slot the call left to ring somebody, until they take
 	// it: it goes back there when Asterisk makes no channel (parkApp.back).
 	offSlot *parkApp
+	// ownNumber holds the lines that did not take the caller's number on this
+	// call, by id, and the targets that had their second try on a line, by
+	// line and number (DialOwnNumber).
+	ownNumber map[string]bool
+	// transferredBy is the extension that handed the call on last, by a blind
+	// transfer (TransferredBy).
+	transferredBy string
 	// ringBackTo is the extension afterGiveUp rings again, for the
 	// adoption snapshot.
 	ringBackTo string
@@ -1038,6 +1059,10 @@ func (c *Call) DialledBy() string {
 	return ""
 }
 
+// TransferredBy is the extension that transferred the call to where it goes
+// now without asking there first, "" for none.
+func (c *Call) TransferredBy() string { return c.transferredBy }
+
 // HandedOn reports whether someone else put the call where it is (a
 // transfer, a forward, a pick-up, a park, or a call the server placed for
 // the extension without its own request): DialledBy is "" then.
@@ -1148,6 +1173,10 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	shown, named := c.ringName(dev, c.shownCaller(dev))
 	if as != nil {
 		shown, named = *as, false
+	} else if c.precall && shown.Number != "" {
+		// The server rings the person first (click to call, a notice): there
+		// is no caller's channel yet, and Asterisk would write "anonymous"
+		named = true
 	}
 	// Asterisk shows the party of the channel the dial names, whatever
 	// CallerID says: a dial that shows someone else names their channel, or
@@ -1185,6 +1214,10 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		Timeout:   backstop,
 		AppArgs:   []string{"leg", c.ID},
 		Variables: dialVars,
+	}
+	if c.notice {
+		c.dialBeside(l, req)
+		return l, nil
 	}
 	if !c.rec.Emergency && c.e.deferIfMoving(c, l, dev, req) {
 		// The device moves to another SIP keeper (#2319): the dial waits
@@ -1267,7 +1300,13 @@ func (c *Call) Hangup(l *Leg, cause asterisk.Cause, result LegResult) {
 	err := c.Do("hang up", func(ctx context.Context, p asterisk.Port) error {
 		return p.Hangup(ctx, l.Channel, cause)
 	})
+	c.hungUp(l, cause, err)
+}
+
+// hungUp takes Asterisk's answer to the hang-up of a leg.
+func (c *Call) hungUp(l *Leg, cause asterisk.Cause, err error) {
 	switch {
+	case l.Gone:
 	case err == nil:
 		if l.Cause == 0 {
 			l.Cause = cause
@@ -2089,6 +2128,9 @@ func (c *Call) closeSegment(result string) {
 
 func (c *Call) save() {
 	c.dirty = false
+	if c.notice {
+		return
+	}
 	ctx, cancel := context.WithTimeout(c.e.runCtx, c.e.cfg.CommandTimeout)
 	defer cancel()
 	rec := c.rec.clone()
