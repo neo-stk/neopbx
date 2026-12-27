@@ -5,12 +5,10 @@
 
 ---
 
-## [1.3.0-rc.1] — 2026-12-27
+## [1.3.0] — 2026-12-28
 
-This is a release candidate: it is only offered to servers on the pre-release update channel.
-
-NeoPBX 1.3.0-rc.1 has a new build of Asterisk, and some people see less than before, so read
-[Upgrading from 1.2.1](https://github.com/neo-stk/neopbx/blob/v1.3.0-rc.1/CHANGELOG.md#upgrading-from-121) first.
+NeoPBX 1.3.0 has a new build of Asterisk, and some people see less than before, so read
+[Upgrading from 1.2.1](https://github.com/neo-stk/neopbx/blob/v1.3.0/CHANGELOG.md#upgrading-from-121) first.
 
 The changes most people will notice:
 
@@ -93,6 +91,12 @@ The changes most people will notice:
   also when no line took it at that moment: the server that starts tries all its lines again (#3271).
 - With 120 seconds of ring time per line an emergency call went no further than the first line that rang.
 - Phone and desktop app: a call back from the emergency service stays up when the session ends (#3183).
+- Phone and desktop app: after a line that stood still for more than 15 seconds the app could stop ringing until somebody
+  tapped **Try again**, because it took its own late connection for another copy of the app. It connects again now (#3284).
+- Phone and desktop app: the microphone is released also when a call ends while its sound is still connecting, and a second
+  call answered in the moment the first one ends has sound (#3286).
+- Phone and desktop app: a call comes to the front also while Settings or another page is open. Afterwards you are back
+  where you were (#3280).
 - An emergency call from a site in another country shows its caller ID the way that country's line expects it (#2525).
 - A call to an app or the web caller right after a restart of the server rings as soon as the app is connected again. Until
   now it could go to voicemail or another number at once, and the app could stay out of reach for up to a minute (#3247).
@@ -145,6 +149,12 @@ The changes most people will notice:
 - **Desktop app:** install this version as before. From then on the app updates itself.
 - **Many lines at one provider:** while the provider is gone, Asterisk asks each line every 8 seconds or so whether it is
   back, for ten minutes, then more rarely. With 100 lines that is about 750 requests a minute.
+
+---
+
+## [1.3.0-rc.1] — 2026-12-27
+
+This release candidate came before 1.3.0: see the changes there.
 
 ---
 
