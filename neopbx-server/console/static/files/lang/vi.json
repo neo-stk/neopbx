@@ -61,6 +61,7 @@
     "event_app_signed_in": "Đã đăng nhập vào ứng dụng",
     "event_codes_renewed": "Mã khôi phục mới",
     "event_disabled": "Đã tắt tài khoản",
+    "event_email_changed": "Địa chỉ email đã thay đổi",
     "event_email_confirmed": "Đã xác nhận địa chỉ email",
     "event_enabled": "Đã bật tài khoản",
     "event_factor_off": "Đã xóa yếu tố thứ hai",
@@ -699,7 +700,8 @@
     "import_column_missing": "Tệp không có cột {column}.",
     "import_department_unknown": "Không có phòng ban {value} nào mà bạn được thêm vào.",
     "import_destination_unknown": "Không có máy lẻ, nhóm hay hàng đợi nào ở đây có số {value}.",
-    "import_did_unknown": "Không có số nào ở đây khớp với {value}, hoặc một hàng trước đã dùng số đó. Đã bỏ qua.",
+    "import_did_in_use": "{value} đã dẫn tới nơi khác và giữ nguyên đích. Đã bỏ qua.",
+    "import_did_unknown": "Không có số nào ở đây khớp với {value}. Đã bỏ qua.",
     "import_invalid": "Đây không phải là tệp CSV có hàng tiêu đề và ít nhất một hàng bên dưới.",
     "import_number_rounded": "Bảng tính đã làm tròn số này và mất các chữ số cuối. Hãy định dạng cột là văn bản rồi lưu lại tệp.",
     "import_person_unknown": "Không có tài khoản nào có địa chỉ {value}. Đã thêm mà không có người.",
@@ -6204,7 +6206,8 @@
     "row": "Hàng",
     "run": "Nhập",
     "run_one": "Nhập {count} hàng",
-    "run_other": "Nhập {count} hàng"
+    "run_other": "Nhập {count} hàng",
+    "save_left": "Lưu các hàng bị bỏ qua"
   },
   "incoming": {
     "after": "Sau",
@@ -8808,6 +8811,8 @@
     "forwarding_incomplete": "Một quy tắc chuyển tiếp thiếu đích.",
     "forwarding_read_only": "Bạn có thể xem các quy tắc này nhưng không thể thay đổi.",
     "import_intro": "Hàng đầu tiên đặt tên các cột: username, email, first_name, last_name, department và role. Tệp xuất người dùng từ 3CX cũng dùng được. Mỗi người nhận một liên kết mật khẩu. Tối đa {max} hàng.",
+    "import_mail": "Gửi email liên kết mật khẩu cho mọi người",
+    "import_mail_hint": "Khi tắt, các liên kết hiện một lần sau khi nhập để bạn tự chuyển.",
     "import_title": "Nhập người",
     "inside_callers": "{what}, người gọi nội bộ",
     "invitation_expired": "Hết hạn ngày {date}",
@@ -10751,12 +10756,15 @@
         "subject_out": "Fax tới {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Hãy nhờ quản trị viên cho máy chủ báo kết quả DKIM hoặc SPF đạt, hoặc bật bí mật cá nhân.",
+        "dmarc_only_secret": "Thay vào đó, hãy gửi tới địa chỉ fax cá nhân của bạn. Bạn thấy địa chỉ này trong biểu mẫu gửi fax.",
         "how_address": "Để gửi fax, hãy viết tới {address} với số fax thay cho <number> và đính kèm tài liệu dạng PDF hoặc hình ảnh.",
         "how_subject": "Để gửi fax, hãy viết tới {address} với số fax làm tiêu đề và đính kèm tài liệu dạng PDF hoặc hình ảnh.",
         "lead": "Email bạn gửi tới hộp thư fax chưa được gửi dưới dạng fax.",
         "lead_named": "Email \"{subject}\" của bạn chưa được gửi dưới dạng fax.",
         "reason": {
           "corrupt": "Không đọc được một tệp đính kèm.",
+          "dmarc_only": "Máy chủ email không báo đủ thông tin để chứng minh email là của bạn.",
           "no_document": "Email không có gì để gửi. Hãy đính kèm PDF hoặc hình ảnh.",
           "not_allowed": "Tài khoản của bạn không được gửi fax. Cần có hộp fax và số máy lẻ.",
           "number_missing": "Email không cho biết fax gửi tới số nào.",
@@ -11637,7 +11645,7 @@
       "mail_address": "Địa chỉ hộp thư fax",
       "mail_address_help": "Ví dụ fax@example.com. Khi số nằm trong địa chỉ, mọi người viết tới fax+03023125417@example.com.",
       "mail_authserv_id": "Máy chủ email tin cậy",
-      "mail_authserv_id_help": "Tên mà máy chủ email của bạn ghi vào tiêu đề Authentication-Results của các email nhận được, ví dụ mx.example.com. Kết quả DMARC, DKIM và SPF của nó chứng minh người gửi. Để trống thì không tin tiêu đề nào.",
+      "mail_authserv_id_help": "Tên mà máy chủ email của bạn ghi vào tiêu đề Authentication-Results của các email nhận được, ví dụ mx.example.com. Kết quả DKIM hoặc SPF đạt cho tên miền của người gửi chứng minh người gửi, chỉ riêng DMARC đạt thì không. Để trống thì không tin tiêu đề nào.",
       "mail_box_title": "Hộp thư",
       "mail_check": "Kiểm tra hộp thư",
       "mail_check_failed": "Kiểm tra không thành công.",

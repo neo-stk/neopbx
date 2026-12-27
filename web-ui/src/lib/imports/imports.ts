@@ -18,3 +18,9 @@ export function rowNotes<T extends ImportRow>(answer: ImportAnswer<T>): Map<numb
 	}
 	return notes;
 }
+
+/** The name for the file of the rows left out: "people.csv" gives "people-left-out.csv" */
+export function refusedName(file: string): string {
+	const base = file.replace(/\.[^.]*$/, '') || 'import';
+	return `${base}-left-out.csv`;
+}

@@ -61,6 +61,7 @@
     "event_app_signed_in": "已登录应用",
     "event_codes_renewed": "新的恢复代码",
     "event_disabled": "账户已停用",
+    "event_email_changed": "电子邮件地址已更改",
     "event_email_confirmed": "邮箱地址已确认",
     "event_enabled": "账户已启用",
     "event_factor_off": "已移除第二因素",
@@ -699,7 +700,8 @@
     "import_column_missing": "文件中没有列 {column}。",
     "import_department_unknown": "没有您可以添加到的部门 {value}。",
     "import_destination_unknown": "这里没有号码为 {value} 的分机、群组或队列。",
-    "import_did_unknown": "这里没有号码与 {value} 匹配，或者前面的行已使用它。已略过。",
+    "import_did_in_use": "{value} 已有去向，保持不变。已略过。",
+    "import_did_unknown": "这里没有与 {value} 匹配的号码。已略过。",
     "import_invalid": "这不是带有标题行且其下至少有一行的 CSV 文件。",
     "import_number_rounded": "电子表格对该号码进行了四舍五入，末尾数字已丢失。请将该列设为文本格式并重新保存文件。",
     "import_person_unknown": "没有账户使用地址 {value}。已添加，但未关联人员。",
@@ -6204,7 +6206,8 @@
     "row": "行",
     "run": "导入",
     "run_one": "导入 {count} 行",
-    "run_other": "导入 {count} 行"
+    "run_other": "导入 {count} 行",
+    "save_left": "保存略过的行"
   },
   "incoming": {
     "after": "经过",
@@ -8808,6 +8811,8 @@
     "forwarding_incomplete": "有一条转接规则缺少目标。",
     "forwarding_read_only": "你可以查看这些规则，但不能更改。",
     "import_intro": "第一行为列名：username、email、first_name、last_name、department 和 role。也可使用 3CX 的用户导出文件。每个人都会获得一个密码链接。最多 {max} 行。",
+    "import_mail": "将密码链接通过邮件发送给每个人",
+    "import_mail_hint": "关闭时，链接会在导入后显示一次，由你转交。",
     "import_title": "导入人员",
     "inside_callers": "{what}，内部来电",
     "invitation_expired": "于 {date} 过期",
@@ -10751,12 +10756,15 @@
         "subject_out": "发往 {to} 的传真"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "请管理员让该服务器报告 DKIM 或 SPF 通过，或启用个人密钥。",
+        "dmarc_only_secret": "请改为发送到你的个人传真地址。可在发送传真的表单中找到。",
         "how_address": "要发送传真，请写信到 {address}，把 <number> 换成传真号码，并以 PDF 或图片附上文档。",
         "how_subject": "要发送传真，请写信到 {address}，以传真号码作为主题，并以 PDF 或图片附上文档。",
         "lead": "你发送到传真邮箱的邮件未作为传真发送。",
         "lead_named": "你的邮件“{subject}”未作为传真发送。",
         "reason": {
           "corrupt": "无法读取某个附件。",
+          "dmarc_only": "邮件服务器报告的信息不足以证明该邮件是你发送的。",
           "no_document": "邮件中没有可发送的内容。请附上 PDF 或图片。",
           "not_allowed": "你的账户不能发送传真。需要传真箱和分机。",
           "number_missing": "邮件没有说明传真发往哪个号码。",
@@ -11637,7 +11645,7 @@
       "mail_address": "传真邮箱地址",
       "mail_address_help": "例如 fax@example.com。号码写在地址中时，写信到 fax+03023125417@example.com。",
       "mail_authserv_id": "受信任的邮件服务器",
-      "mail_authserv_id_help": "你的邮件服务器写入所收邮件 Authentication-Results 头的名称，例如 mx.example.com。它的 DMARC、DKIM 和 SPF 结果用于证明发件人。留空则不信任任何邮件头。",
+      "mail_authserv_id_help": "你的邮件服务器写入所收邮件 Authentication-Results 头的名称，例如 mx.example.com。其中发件人域名的 DKIM 或 SPF 通过即可证明发件人，仅 DMARC 通过则不能。留空则不信任任何邮件头。",
       "mail_box_title": "邮箱",
       "mail_check": "检查邮箱",
       "mail_check_failed": "检查未成功。",

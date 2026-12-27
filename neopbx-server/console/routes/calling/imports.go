@@ -153,8 +153,9 @@ func oneOf(row csvfile.Row, field string, words ...string) (string, error) {
 
 // importExtensions makes extensions from a CSV in the layout of 3CX's user
 // export (#332, EXT-41). EmailAddress links the account with that address
-// and DID points existing numbers at the extension; one that does not
-// match is left out of its row.
+// and DID points existing numbers without a destination of their own at the
+// extension; one that does not match, or leads elsewhere already, is left
+// out of its row.
 func (h *handlers) importExtensions(w http.ResponseWriter, r *http.Request) {
 	in, ok := routeutil.ReadImport(w, r, extensionColumns, "number")
 	if !ok {
@@ -258,6 +259,12 @@ func (h *handlers) importExtensions(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 				i := matchDID(entry, dids)
+				if i >= 0 && dids[i].Destination != nil {
+					// It leads somewhere already, or to an earlier row: it stays
+					// there, and where to is not said, as the caller may not see it
+					leaveOut(routeutil.Cell("did", "import_did_in_use", kit.Vars{"value": dids[i].Number}))
+					continue
+				}
 				if i >= 0 {
 					d := dids[i]
 					d.Destination = &calling.Destination{Kind: calling.KindExtension, ID: idText(id)}
@@ -266,7 +273,7 @@ func (h *handlers) importExtensions(w http.ResponseWriter, r *http.Request) {
 						err = h.s.UpdateDID(ctx, tx, d)
 					}
 					if err == nil {
-						dids = slices.Delete(dids, i, i+1)
+						dids[i] = d
 						v.DIDs = append(v.DIDs, d.Number)
 						if err := audit(r, tx, auditlog.Entry{Action: "did.updated", TargetType: "did", TargetID: idText(d.ID),
 							DepartmentID: d.DepartmentID, Details: map[string]any{"number": d.Number, "import": true}}); err != nil {

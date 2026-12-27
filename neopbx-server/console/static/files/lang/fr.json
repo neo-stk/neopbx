@@ -61,6 +61,7 @@
     "event_app_signed_in": "Connexion à l'application",
     "event_codes_renewed": "Nouveaux codes de récupération",
     "event_disabled": "Compte désactivé",
+    "event_email_changed": "Adresse e-mail modifiée",
     "event_email_confirmed": "Adresse e-mail confirmée",
     "event_enabled": "Compte activé",
     "event_factor_off": "Second facteur supprimé",
@@ -699,7 +700,8 @@
     "import_column_missing": "Le fichier n'a pas de colonne {column}.",
     "import_department_unknown": "Il n'y a pas de service {value} auquel vous pouvez ajouter.",
     "import_destination_unknown": "Aucun poste, groupe ou file d'attente ici n'a le numéro {value}.",
-    "import_did_unknown": "Aucun numéro ici ne correspond à {value}, ou une ligne précédente l'a déjà. Laissé de côté.",
+    "import_did_in_use": "{value} mène déjà ailleurs et garde sa destination. Laissé de côté.",
+    "import_did_unknown": "Aucun numéro ici ne correspond à {value}. Laissé de côté.",
     "import_invalid": "Ce n'est pas un fichier CSV avec une ligne d'en-tête et au moins une ligne en dessous.",
     "import_number_rounded": "Le tableur a arrondi ce numéro et perdu ses derniers chiffres. Mettez la colonne au format texte et enregistrez à nouveau le fichier.",
     "import_person_unknown": "Aucun compte n'a l'adresse {value}. Ajouté sans personne.",
@@ -6204,7 +6206,8 @@
     "row": "Rangée",
     "run": "Importer",
     "run_one": "Importer {count} ligne",
-    "run_other": "Importer {count} lignes"
+    "run_other": "Importer {count} lignes",
+    "save_left": "Enregistrer les lignes laissées de côté"
   },
   "incoming": {
     "after": "Après",
@@ -8808,6 +8811,8 @@
     "forwarding_incomplete": "Une règle de renvoi n'a pas de destination.",
     "forwarding_read_only": "Vous pouvez voir ces règles, mais pas les modifier.",
     "import_intro": "La première ligne nomme les colonnes : username, email, first_name, last_name, department et role. Un export d'utilisateurs de 3CX convient aussi. Chacun reçoit un lien de mot de passe. {max} lignes au plus.",
+    "import_mail": "Envoyer à chacun son lien de mot de passe par mail",
+    "import_mail_hint": "Désactivé, les liens s'affichent une fois après l'import, à vous de les transmettre.",
     "import_title": "Importer des personnes",
     "inside_callers": "{what}, appelants internes",
     "invitation_expired": "Expirée le {date}",
@@ -10751,12 +10756,15 @@
         "subject_out": "Fax à {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Demandez à votre administrateur que le serveur signale un résultat DKIM ou SPF réussi, ou d'activer les secrets personnels.",
+        "dmarc_only_secret": "Écrivez plutôt à votre adresse de fax personnelle. Vous la trouvez dans le formulaire d'envoi de fax.",
         "how_address": "Pour envoyer un fax, écrivez à {address} avec le numéro de fax à la place de <number> et joignez le document en PDF ou en image.",
         "how_subject": "Pour envoyer un fax, écrivez à {address} avec le numéro de fax comme objet et joignez le document en PDF ou en image.",
         "lead": "Votre mail à la boîte de fax n'a pas été envoyé comme fax.",
         "lead_named": "Votre mail « {subject} » n'a pas été envoyé comme fax.",
         "reason": {
           "corrupt": "Une pièce jointe n'a pas pu être lue.",
+          "dmarc_only": "Le serveur de mail n'a pas signalé assez d'éléments pour prouver que le mail vient de vous.",
           "no_document": "Le mail n'a rien à envoyer. Joignez un PDF ou une image.",
           "not_allowed": "Votre compte ne peut pas envoyer de fax. Il lui faut une boîte de fax et un poste.",
           "number_missing": "Le mail n'indique pas à quel numéro envoyer le fax.",
@@ -11637,7 +11645,7 @@
       "mail_address": "Adresse de la boîte de fax",
       "mail_address_help": "Par exemple fax@example.com. Avec le numéro dans l'adresse, on écrit à fax+03023125417@example.com.",
       "mail_authserv_id": "Serveur de mail de confiance",
-      "mail_authserv_id_help": "Le nom que votre serveur de mail écrit dans l'en-tête Authentication-Results des mails reçus, par exemple mx.example.com. Ses résultats DMARC, DKIM et SPF prouvent l'expéditeur. Vide ne fait confiance à aucun en-tête.",
+      "mail_authserv_id_help": "Le nom que votre serveur de mail écrit dans l'en-tête Authentication-Results des mails reçus, par exemple mx.example.com. Un résultat DKIM ou SPF réussi pour le domaine de l'expéditeur y prouve l'expéditeur, un DMARC réussi seul ne suffit pas. Vide ne fait confiance à aucun en-tête.",
       "mail_box_title": "Boîte mail",
       "mail_check": "Vérifier la boîte",
       "mail_check_failed": "La vérification n'a pas fonctionné.",

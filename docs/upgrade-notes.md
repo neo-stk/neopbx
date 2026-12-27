@@ -32,6 +32,21 @@ Only with several companies and a site in another country. A help line dialled t
 of the caller's own company in that country, not over the site's. Without such a line the call is refused. Emergency
 calls stay as they are.
 
+## A DMARC pass alone no longer proves a mail to fax
+
+Only with mail to fax and a **Trusted mail server** set. The server now wants a DKIM or SPF pass for the sender's domain in
+that mail server's `Authentication-Results` header; `dmarc=pass` without one of them no longer counts. Send a test mail to
+the fax mailbox and look at the topmost such header. With `dkim=pass` or `spf=pass` for your domain in it there is
+nothing to do. With only `dmarc=pass`, one of these helps
+([fax.md](fax.md#a-mail-server-that-reports-only-dmarc)):
+
+- have the mail server write the DKIM and SPF results into the same header;
+- when it writes one header per filter, set `NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS=on`, once you made sure that it removes
+  headers with its own name from incoming mail;
+- leave or turn on **Personal secrets prove senders** and have people write to the address in the form to send a fax.
+
+A person whose mail is refused for this gets a mail that says what helps, and the server's log names the missing part.
+
 ## Update the gateways of remote sites after the server
 
 Update the server first, then run this on the gateway. It stays paired:

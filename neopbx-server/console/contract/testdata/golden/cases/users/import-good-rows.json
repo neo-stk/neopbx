@@ -106,6 +106,7 @@
         "row": 3
        }
       ],
+      "refused_file": "﻿username,first_name,last_name,role,error\r\nk.captain,Kira,Captain,captain,role: This is not a department role.\r\n",
       "rows": [
        {
         "department": "Sales",
@@ -123,7 +124,8 @@
         "username": "k.import"
        }
       ],
-      "valid": 1
+      "valid": 1,
+      "warnings": []
      },
      "success": true
     }
@@ -166,6 +168,7 @@
         "row": 3
        }
       ],
+      "refused_file": "﻿username,first_name,last_name,role,error\r\nk.captain,Kira,Captain,captain,role: This is not a department role.\r\n",
       "rows": [
        {
         "department": "Support",
@@ -183,7 +186,8 @@
         "username": "k.import"
        }
       ],
-      "valid": 1
+      "valid": 1,
+      "warnings": []
      },
      "success": true
     }
@@ -227,6 +231,7 @@
         "row": 3
        }
       ],
+      "refused_file": "﻿username,first_name,last_name,role,error\r\nk.captain,Kira,Captain,captain,role: This is not a department role.\r\n",
       "rows": [
        {
         "department": "Fernhill IT",
@@ -244,7 +249,8 @@
         "username": "k.import"
        }
       ],
-      "valid": 1
+      "valid": 1,
+      "warnings": []
      },
      "success": true
     }

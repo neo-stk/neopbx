@@ -2,6 +2,8 @@ package humanize
 
 import (
 	"encoding/json"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -222,6 +224,28 @@ func TestPluralCategory(t *testing.T) {
 	} {
 		if got := PluralCategory(c.lang, c.n); got != c.want {
 			t.Errorf("PluralCategory(%s, %d) = %s, want %s", c.lang, c.n, got, c.want)
+		}
+	}
+}
+
+// The words of a duration and a list are in the reader's language, numbers
+// in their Formats locale, as in the console (#2593, #430).
+func TestWordsAreInTheReadersLanguage(t *testing.T) {
+	raw, err := os.ReadFile("testdata/words.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Readers []struct{ Language, Formats, Duration, List, Number string }
+	}
+	if err := json.Unmarshal(raw, &file); err != nil || len(file.Readers) == 0 {
+		t.Fatalf("words.json: %v", err)
+	}
+	for _, x := range file.Readers {
+		r := New(Prefs{Language: x.Language, Formats: x.Formats})
+		got := []string{r.Duration(7500 * time.Second), r.List([]string{"A", "B", "C"}), r.Number(1234.5, 1)}
+		if want := []string{x.Duration, x.List, x.Number}; !slices.Equal(got, want) {
+			t.Errorf("%s with %s formats: %q, want %q", x.Language, x.Formats, got, want)
 		}
 	}
 }
