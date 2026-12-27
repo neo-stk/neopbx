@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -26,6 +27,8 @@ import (
 const (
 	testCommand   = "NEOPBX_TEST_COMMAND"
 	testWithout   = "NEOPBX_TEST_WITHOUT" // rights that root of a container may not have
+	testTools     = "NEOPBX_TEST_TOOLS"   // the second process starts pg_dump
+	testLateWrite = "NEOPBX_TEST_LATE_WRITE"
 	rootTestOwner = 4711
 )
 
@@ -45,10 +48,8 @@ func init() {
 		if !loadAsDataOwner(os.Stderr) {
 			os.Exit(exitFailed)
 		}
-		cmd := exec.Command("/bin/sh", "-c", "pwd; id -u; env")
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		_ = cmd.Run()
-		os.Exit(cmd.ProcessState.ExitCode())
+		dumpWithStandIn()
+		os.Exit(exitOK)
 	}
 	if os.Getenv(testCommand) != "" && len(os.Args) > 1 && os.Args[1] != backupForRootArg {
 		os.Exit(runSubcommand(os.Args[1:], os.Stdout, os.Stderr))
@@ -366,7 +367,9 @@ func TestAsRootWithoutTheRightToSwitch(t *testing.T) {
 	l.run(0, "restore", "--status")
 	// One that may not look into the folder looks as the account
 	t.Setenv(testWithout, fmt.Sprint(unix.CAP_DAC_OVERRIDE, unix.CAP_DAC_READ_SEARCH))
-	l.run(0, "restore", kept, "--yes")
+	if out := l.run(0, "restore", kept, "--yes"); !strings.Contains(out, "could not be looked into") {
+		t.Errorf("the restore says %q", out)
+	}
 	if out := l.run(0, "restore", "--status"); !strings.Contains(out, "was restored at") {
 		t.Errorf("the status says %q", out)
 	}
@@ -375,23 +378,76 @@ func TestAsRootWithoutTheRightToSwitch(t *testing.T) {
 	}
 }
 
-// A program that a command starts after it gave up root's rights gets nothing
-// more of root's than it needs.
-func TestAsRootToolsGetNothingOfRoots(t *testing.T) {
-	newRootLab(t).toolsGetNothingOfRoots()
+// dumpWithStandIn starts pg_dump as a backup does, without a server.
+func dumpWithStandIn() {
+	out := filepath.Join(os.Getenv("NEOPBX_DATA_DIR"), "dump.sql")
+	if _, err := (backup.PostgresTools{BinDir: os.Getenv("NEOPBX_POSTGRES_BIN_DIR")}).Dump(context.Background(), 17, "public",
+		"postgres://neopbx@localhost/neopbx", out); err != nil {
+		panic(err)
+	}
 }
 
-func (l *rootLab) toolsGetNothingOfRoots() {
-	l.t.Helper()
-	l.t.Setenv("RESTIC_PASSWORD", "root's own")
-	l.t.Setenv("PGSSLMODE", "prefer")
-	cmd := exec.Command("/proc/self/exe", "show-what-a-tool-gets")
-	cmd.Dir = "/root"
-	raw, err := cmd.CombinedOutput()
-	l.must(err)
-	out := string(raw)
-	if !strings.HasPrefix(out, "/\n"+strconv.Itoa(rootTestOwner)+"\n") || !strings.Contains(out, "PGSSLMODE=prefer") || strings.Contains(out, "RESTIC") {
-		l.t.Errorf("it gets %s", out)
+// PostgreSQL's program runs as the account, in a session of its own, and gets
+// nothing of root's: no open file, no folder and nothing of the environment
+// that it does not need. A stand-in writes down what it got.
+func TestAsRootToolsGetNothingOfRoots(t *testing.T) {
+	for name, args := range map[string][]string{
+		"a command's":          {"show-what-a-tool-gets"},
+		"the second process's": {"backup", "--out"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newRootLab(t)
+			seen := l.file(l.base+"/seen", "")
+			l.must(os.Chown(seen, rootTestOwner, rootTestOwner))
+			bin := l.folder(l.base+"/bin", 0, 0o755)
+			l.file(bin+"/pg_dump", `#!/bin/sh
+{
+	echo "call ${1%%=*}"
+	echo "account $(id -u)"
+	echo "folder $(pwd)"
+	[ "$(cut -d' ' -f6 "/proc/$$/stat")" = "$$" ] && echo "session its own" || echo "session another's"
+	for fd in 3 4 5 6 7 8 9; do [ ! -e "/proc/$$/fd/$fd" ] || echo "open $fd $(readlink "/proc/$$/fd/$fd")"; done
+	env | grep -e RESTIC -e PGSSLMODE
+} >>`+seen+`
+echo "pg_dump (PostgreSQL) 17.0"
+`)
+			l.must(os.Chmod(bin+"/pg_dump", 0o755))
+			t.Setenv("NEOPBX_POSTGRES_BIN_DIR", bin)
+			t.Setenv(testTools, "1")
+			t.Setenv("RESTIC_PASSWORD", "root's own")
+			t.Setenv("PGSSLMODE", "prefer")
+			if name == "the second process's" {
+				args = append(args, l.base+"/out")
+			}
+			cmd := exec.Command("/proc/self/exe", args...)
+			cmd.Dir = "/root"
+			// What root's shell may have open, as with flock in a nightly job
+			for range 5 {
+				f := must(os.Open(l.file(l.base+"/lock", "")))
+				defer f.Close()
+				cmd.ExtraFiles = append(cmd.ExtraFiles, f)
+			}
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			got := fmt.Sprintf("account %d\nfolder /\nsession its own\nPGSSLMODE=prefer\n", rootTestOwner)
+			if text := string(must(os.ReadFile(seen))); text != "call --version\n"+got+"call --format\n"+got {
+				t.Errorf("it got:\n%s", text)
+			}
+		})
+	}
+}
+
+// The account's process has the archive open up to its end: what it writes
+// after root gave the file its name is found, and the file goes.
+func TestAsRootBackupChecksTheFileAtTheEnd(t *testing.T) {
+	l := newRootLab(t)
+	t.Setenv(testLateWrite, "1")
+	if out := l.run(exitFailed, "backup", "--out", l.base+"/out"); !strings.Contains(out, "is not whole") {
+		t.Errorf("said %q", out)
+	}
+	if got := l.names(l.base + "/out"); len(got) != 0 {
+		t.Errorf("left: %v", got)
 	}
 }
 

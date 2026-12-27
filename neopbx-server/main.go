@@ -54,7 +54,7 @@ func main() {
 	// (speech/whisper).
 	whisper.MaybeLimitedExec()
 	// And the part of a backup by root that works as the server's account
-	maybeBackupForRoot()
+	maybeBackupForRoot(runBackupForRoot)
 	if cliName(os.Args[0]) {
 		os.Exit(runCLI(os.Args[1:], os.Stdout, os.Stderr))
 	}

@@ -219,23 +219,24 @@ func accountEnviron(environ []string, own map[string]string) []string {
 
 // maybeBackupForRoot is the second process, before anything else of main: the
 // settings are in its environment, and it may not be able to read their file.
-func maybeBackupForRoot() {
+func maybeBackupForRoot(run func(stdin io.Reader, payload, archive, done *os.File, stdout, stderr io.Writer) int) {
 	if len(os.Args) < 2 || os.Args[1] != backupForRootArg {
 		return
 	}
 	// First of all, and still as root: it is about to hold root's passphrase
 	keepToItself()
-	if len(os.Args) > 2 {
-		a, err := accountOf(os.Args[2:])
-		if err == nil {
+	err := keepFilesToItself()
+	if err == nil && len(os.Args) > 2 {
+		var a *ownerAccount
+		if a, err = accountOf(os.Args[2:]); err == nil {
 			err = a.become()
 		}
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "neopbx-server: %v\n", err)
-			os.Exit(exitNoRights)
-		}
 	}
-	os.Exit(runBackupForRoot(os.Stdin, os.NewFile(payloadFD, "payload"), os.NewFile(archiveFD, "archive"), os.NewFile(doneFD, "done"),
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "neopbx-server: %v\n", err)
+		os.Exit(exitNoRights)
+	}
+	os.Exit(run(os.Stdin, os.NewFile(payloadFD, "payload"), os.NewFile(archiveFD, "archive"), os.NewFile(doneFD, "done"),
 		os.Stdout, os.Stderr))
 }
 

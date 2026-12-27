@@ -546,6 +546,9 @@ func repairForOwner(stdout, stderr io.Writer) bool {
 		if g.left > 0 {
 			fmt.Fprintf(stdout, "%d more belong to root and stay as they are: they are mounted there, or neither files nor folders.\n", g.left)
 		}
+		if g.unseen > 0 {
+			fmt.Fprintf(stdout, "%d folders in %s could not be looked into: files of root's in them stay as they are.\n", g.unseen, cfg.DataDir)
+		}
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)

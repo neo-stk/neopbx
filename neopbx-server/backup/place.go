@@ -2,8 +2,10 @@ package backup
 
 import (
 	"archive/tar"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -82,7 +84,11 @@ func (f *Files) Check(m *Manifest) error {
 	if err != nil {
 		return err
 	}
-	if now.ID != m.ID || now.Payload != m.Payload {
+	was, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	if is, err := json.Marshal(now); err != nil || !bytes.Equal(is, was) {
 		return errors.New("its manifest is another one")
 	}
 	hdr, err := tr.Next()

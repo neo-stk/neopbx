@@ -93,6 +93,22 @@ func mayTakeRights() bool {
 // memory, which holds what only root could read.
 func keepToItself() { _ = unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0) }
 
+// keepFilesToItself keeps what is open beside the three standard files, such
+// as what root's shell or the first process passed on, out of the programs
+// this process starts.
+func keepFilesToItself() error {
+	open, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		return fmt.Errorf("see which files are open: %w", err)
+	}
+	for _, e := range open {
+		if fd, err := strconv.Atoi(e.Name()); err == nil && fd > 2 {
+			unix.CloseOnExec(fd)
+		}
+	}
+	return nil
+}
+
 // numbers are the account as arguments of the second process, none for nil.
 func (a *ownerAccount) numbers() []string {
 	if a == nil {
@@ -166,6 +182,9 @@ func asDataOwner(cfg *config.Config) error {
 	if err := os.Chdir("/"); err != nil {
 		return err
 	}
+	if err := keepFilesToItself(); err != nil {
+		return err
+	}
 	if err := a.become(); err != nil {
 		return a.refused(cfg, err)
 	}
@@ -178,6 +197,9 @@ type given struct {
 	// left are entries of root's that stay as they are: on another disk or a
 	// folder mounted there, or neither a file, a folder nor a link.
 	left int
+	// unseen are folders that root of a container may not look into. What is
+	// root's in them stays as it is.
+	unseen int
 }
 
 // secondName is a file of root's that has another name somewhere else.
@@ -193,7 +215,8 @@ func giveToOwner(cfg *config.Config, a *ownerAccount) (given, error) {
 	var g given
 	root, err := os.Open(cfg.DataDir)
 	if errors.Is(err, fs.ErrPermission) {
-		return g, nil // root of a container may not look into it; the account may
+		g.unseen++
+		return g, nil // the account may look into it
 	}
 	if err != nil {
 		return g, err
@@ -295,11 +318,15 @@ func (g *given) one(dir *os.File, name, mount string, a *ownerAccount) error {
 	return nil
 }
 
-// enter goes through a folder. One of the account's that root of a container
-// may not look into is left to the account.
+// enter goes through a folder. One that root of a container may not look into
+// is counted and passed.
 func (g *given) enter(fd int, path, mount string, a *ownerAccount) error {
 	open, err := unix.Openat(fd, ".", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
-	if errors.Is(err, unix.EACCES) || errors.Is(err, unix.ENOENT) {
+	if errors.Is(err, unix.EACCES) {
+		g.unseen++
+		return nil
+	}
+	if errors.Is(err, unix.ENOENT) {
 		return nil
 	}
 	if err != nil {

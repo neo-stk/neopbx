@@ -55,6 +55,15 @@ func (t PostgresTools) path(name string) (string, error) {
 
 var toolVersion = regexp.MustCompile(`\(PostgreSQL\) ([0-9]+)(?:\.([0-9]+))?`)
 
+// command is a PostgreSQL program, in a session of its own: root may have
+// started this process, whose rights are the server's account's by now, and
+// no program of that account gets root's terminal.
+func command(ctx context.Context, program string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, program, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	return cmd
+}
+
 // check runs "<tool> --version" and refuses a client older than the
 // server: pg_dump refuses to dump a newer server. It returns the version line.
 func (t PostgresTools) check(ctx context.Context, name string, serverMajor int) (string, string, error) {
@@ -62,7 +71,7 @@ func (t PostgresTools) check(ctx context.Context, name string, serverMajor int) 
 	if err != nil {
 		return "", "", err
 	}
-	out, err := exec.CommandContext(ctx, p, "--version").Output()
+	out, err := command(ctx, p, "--version").Output()
 	if err != nil {
 		return "", "", fmt.Errorf("%w: %s --version: %v", ErrPostgresTools, p, err)
 	}
@@ -145,34 +154,39 @@ func dumpPostgres(ctx context.Context, db *store.DB, dsn string, tools PostgresT
 	if err != nil {
 		return "", "", err
 	}
-	pgDump, line, err := tools.check(ctx, "pg_dump", major)
-	if err != nil {
-		return "", "", err
-	}
 	if schema, err = currentSchema(ctx, db); err != nil {
 		return "", "", err
 	}
+	tool, err = tools.Dump(ctx, major, schema, dsn, path)
+	return schema, tool, err
+}
+
+// Dump writes a schema of a server of the major version into path. It
+// returns pg_dump's version line.
+func (t PostgresTools) Dump(ctx context.Context, major int, schema, dsn, path string) (string, error) {
+	pgDump, line, err := t.check(ctx, "pg_dump", major)
+	if err != nil {
+		return "", err
+	}
 	conn, err := splitPostgresDSN(dsn)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	out, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	defer out.Close()
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, pgDump, "--format=plain", "--no-owner", "--no-privileges", "--encoding=UTF8",
+	cmd := command(ctx, pgDump, "--format=plain", "--no-owner", "--no-privileges", "--encoding=UTF8",
 		"--schema="+schema, "--dbname="+conn.dsn)
 	cmd.Env = conn.env()
-	// Out of the session of whoever started this: root may have, and pg_dump runs as the server's account
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdout = out
 	cmd.Stderr = &limitedWriter{w: &stderr, n: 4096}
 	if err := cmd.Run(); err != nil {
-		return "", "", fmt.Errorf("pg_dump: %v: %s", err, strings.TrimSpace(stderr.String()))
+		return "", fmt.Errorf("pg_dump: %v: %s", err, strings.TrimSpace(stderr.String()))
 	}
-	return schema, line, out.Close()
+	return line, out.Close()
 }
 
 // limitedWriter keeps the first n bytes.

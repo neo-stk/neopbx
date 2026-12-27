@@ -3,17 +3,40 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 )
 
-// The second process is this test binary.
-func init() { maybeBackupForRoot() }
+// The second process is this test binary. As a test wants it, it starts
+// PostgreSQL's program before the backup, or writes into the archive after
+// root gave it its name.
+func init() {
+	maybeBackupForRoot(func(stdin io.Reader, payload, archive, done *os.File, stdout, stderr io.Writer) int {
+		if os.Getenv(testTools) != "" {
+			dumpWithStandIn()
+		}
+		late := os.NewFile(uintptr(must(unix.FcntlInt(archive.Fd(), unix.F_DUPFD_CLOEXEC, 10))), "late")
+		code := runBackupForRoot(stdin, payload, archive, done, stdout, stderr)
+		if os.Getenv(testLateWrite) != "" {
+			start := make([]byte, 4096)
+			_ = must(late.ReadAt(start, 0))
+			_, version, found := bytes.Cut(start, []byte(`"product_version": "`))
+			if !found {
+				panic("no version in the manifest")
+			}
+			_ = must(late.WriteAt([]byte("9"), int64(len(start)-len(version))))
+		}
+		return code
+	})
+}
 
 // Root's part and the account's part of "backup --out", here both as the same
 // account: the finished file gets its name only once it is whole, and a
