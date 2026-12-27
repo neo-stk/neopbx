@@ -1630,9 +1630,40 @@ Who else can use the install key and the session on the same computer:
     version until it ends. A sign-out is told from a crash by the session's screen and by
     `loginctl`; where neither says so, an app that ends with an error at the sign-out brings the old
     file back, and the update waits for Quit or **Restart now**.
-  - Disk image, deb, rpm: installed for the whole computer, with no raised step of the app's
-    (P155a (5)): Settings only says that the version is out and who installs it; nothing is
-    downloaded and no installer is offered.
+  - deb and rpm: **Install version …** in Settings, with an administrator's password each time,
+    never by itself and not at Quit. The app sends the signed list, its signature and the package
+    through stdin to `neopbx-fax-printer install-update`, which pkexec starts as root. Nothing comes
+    as an argument, and root opens no file of the account's. The package's polkit action
+    (`linux/org.neopbx.app.policy`) covers that one command, asks each time (`auth_admin`), and only
+    somebody at the computer itself. Started through pkexec, the program refuses every command but
+    this one and `cups-setup`.
+    The step first drops what it inherits from its caller: resource limits, open files, the
+    environment. It reads the policy file itself and makes a new folder in
+    `/var/lib/neopbx-desktop`, after reading back that every folder on the way is root's, no link,
+    and for nobody else to write. The same holds for the policy file and its folder: one that cannot
+    be read, or that others can write, holds updates off. It checks the list with the key it
+    carries, takes from it the package of its own kind and processor, at most at the size signed
+    there, and refuses a version that is not newer than the installed one, a package that calls
+    itself something else, a full disk, a package database that stays locked for a minute, and
+    another person's open NeoPBX. Then it says `ready`, and waits for the app's `go`. A closed stdin
+    before that cancels, after it nothing does.
+    The install itself is `finish-update`, in a systemd unit of its own (`neopbx-desktop-update`),
+    so neither the app's end nor a sign-out cuts the package manager off, and a shutdown waits for
+    it. It waits for the app as long as that runs, since a call that began after the `go` goes on,
+    then for its fax printer. It asks the policy file and the installed version again, checks the
+    package again, and runs apt-get, dnf or zypper: no questions, nothing removed, the repositories'
+    signature checks as they are. What came of it is in `/var/lib/neopbx-desktop/result`; a small
+    shell of the account's waits for that and starts the app again, installed or not, and never
+    while the unit runs.
+    An install that broke off is repaired by the next one, also at the same version. After a dpkg
+    that was killed, apt-get installs nothing until `dpkg --configure -a` has run. That finishes
+    other packages too, so the step leaves it to the administrator, and Settings names the command.
+    Where this cannot work, Settings only says that the version is out and who installs it: no
+    pkexec, no systemd, a system whose `/usr` is read-only, an app that runs as root, or a session
+    polkit does not count as active, such as a remote one (`can-install-update`).
+  - Disk image: installed for the whole computer, with no raised step of the app's (P155a (5)):
+    Settings only says that the version is out and who installs it; nothing is downloaded and no
+    installer is offered.
 
   It fetches only over https from GitHub's hosts (`updateHosts`), each redirect checked by hand,
   through the system's proxy for https (Windows' Internet settings, macOS' `scutil --proxy`, else

@@ -4015,6 +4015,24 @@ abstract class AppLocalizations {
   /// **'Install version {version}'**
   String desktopUpdateInstall(String version);
 
+  /// Product key mobile.desktop.update_interrupted
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier software install on this computer was cut off. An administrator has to run “sudo dpkg --configure -a” before the update can go in.'**
+  String get desktopUpdateInterrupted;
+
+  /// Product key mobile.desktop.update_locked
+  ///
+  /// In en, this message translates to:
+  /// **'Another program is installing software at the moment. Try the update again later.'**
+  String get desktopUpdateLocked;
+
+  /// Product key mobile.desktop.update_no_space
+  ///
+  /// In en, this message translates to:
+  /// **'There is not enough free space on this computer for the update.'**
+  String get desktopUpdateNoSpace;
+
   /// Product key mobile.desktop.update_not_writable
   ///
   /// In en, this message translates to:

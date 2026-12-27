@@ -2203,6 +2203,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Một lần cài đặt phần mềm trước đó trên máy tính này đã bị gián đoạn. Quản trị viên phải chạy “sudo dpkg --configure -a” trước khi có thể cài đặt bản cập nhật.';
+
+  @override
+  String get desktopUpdateLocked => 'Một chương trình khác đang cài đặt phần mềm. Hãy thử cập nhật lại sau.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Máy tính này không đủ dung lượng trống cho bản cập nhật.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX không thể tự thay thế trong thư mục của nó. Để nhận bản cập nhật, hãy chuyển AppImage sang thư mục bạn có thể thay đổi.';
 

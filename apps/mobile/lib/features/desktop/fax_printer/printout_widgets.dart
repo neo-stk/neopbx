@@ -7,6 +7,7 @@ import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../fax/fax_widgets.dart';
 import '../strip/strip_state.dart';
+import '../window/start_in_tray.dart';
 import 'printer_controller.dart';
 
 String waitingText(AppLocalizations l10n, PrinterView printer) {
@@ -33,13 +34,21 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.listenManual(faxPrinterProvider, _changed, fireImmediately: true);
+      if (!mounted) return;
+      ref
+        ..listenManual(faxPrinterProvider, _changed, fireImmediately: true)
+        // What waited for the window to be opened
+        ..listenManual(unopenedInTrayProvider, (_, unopened) {
+          if (!unopened) _changed(null, ref.read(faxPrinterProvider));
+        });
     });
   }
 
   void _changed(PrinterView? previous, PrinterView next) {
     final l10n = context.l10n;
     final notice = next.notice;
+    // Why the printer does not work is no reason to come out of the tray at the start
+    if (notice != null && notice.reason == next.status.state && ref.read(unopenedInTrayProvider)) return;
     final waiting =
         next.canOpen &&
         next.waitingCount > 0 &&

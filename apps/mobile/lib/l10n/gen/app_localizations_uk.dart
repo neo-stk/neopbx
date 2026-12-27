@@ -2206,6 +2206,16 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Попереднє встановлення програм на цьому комп’ютері перервалося. Перш ніж оновлення можна буде встановити, адміністратор має виконати «sudo dpkg --configure -a».';
+
+  @override
+  String get desktopUpdateLocked => 'Зараз інша програма встановлює програмне забезпечення. Спробуй оновити пізніше.';
+
+  @override
+  String get desktopUpdateNoSpace => 'На цьому комп’ютері недостатньо вільного місця для оновлення.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX не може замінити себе у своїй теці. Щоб отримувати оновлення, перемістіть AppImage до теки, яку ви можете змінювати.';
 

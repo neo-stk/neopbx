@@ -2201,6 +2201,16 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Dřívější instalace softwaru v tomto počítači byla přerušena. Než půjde aktualizace nainstalovat, musí správce spustit „sudo dpkg --configure -a“.';
+
+  @override
+  String get desktopUpdateLocked => 'Jiný program právě instaluje software. Zkus aktualizaci znovu později.';
+
+  @override
+  String get desktopUpdateNoSpace => 'V tomto počítači není pro aktualizaci dost volného místa.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX se nemůže nahradit ve své složce. Pro aktualizace přesuňte AppImage do složky, kterou můžete měnit.';
 

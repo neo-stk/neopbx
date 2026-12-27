@@ -2170,6 +2170,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted => '此计算机上之前的软件安装被中断。管理员需要先运行“sudo dpkg --configure -a”，才能安装更新。';
+
+  @override
+  String get desktopUpdateLocked => '另一个程序正在安装软件。请稍后再试更新。';
+
+  @override
+  String get desktopUpdateNoSpace => '此计算机上没有足够的可用空间进行更新。';
+
+  @override
   String get desktopUpdateNotWritable => 'NeoPBX 无法在其文件夹中替换自身。要获取更新，请将 AppImage 移到你可以修改的文件夹。';
 
   @override
@@ -7075,6 +7084,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String desktopUpdateInstall(String version) {
     return '安裝版本 $version';
   }
+
+  @override
+  String get desktopUpdateInterrupted => '此電腦上先前的軟體安裝被中斷。管理員需要先執行「sudo dpkg --configure -a」，才能安裝更新。';
+
+  @override
+  String get desktopUpdateLocked => '另一個程式正在安裝軟體。請稍後再試更新。';
+
+  @override
+  String get desktopUpdateNoSpace => '此電腦沒有足夠的可用空間進行更新。';
 
   @override
   String get desktopUpdateNotWritable => 'NeoPBX 無法在其資料夾中取代自身。若要取得更新，請將 AppImage 移到你可以修改的資料夾。';

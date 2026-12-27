@@ -2207,6 +2207,18 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'En tidigare programinstallation på den här datorn avbröts. En administratör måste köra ”sudo dpkg --configure -a” innan uppdateringen kan installeras.';
+
+  @override
+  String get desktopUpdateLocked =>
+      'Ett annat program installerar programvara just nu. Försök med uppdateringen igen senare.';
+
+  @override
+  String get desktopUpdateNoSpace =>
+      'Det finns inte tillräckligt med ledigt utrymme på den här datorn för uppdateringen.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX kan inte ersätta sig själv i sin mapp. Flytta AppImage-filen till en mapp som du kan ändra för att få uppdateringar.';
 

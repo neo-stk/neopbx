@@ -2190,6 +2190,16 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'انقطع تثبيت سابق لبرامج على هذا الكمبيوتر. يجب أن يشغّل مسؤول الأمر “sudo dpkg --configure -a” قبل أن يمكن تثبيت التحديث.';
+
+  @override
+  String get desktopUpdateLocked => 'يقوم برنامج آخر بتثبيت برامج في الوقت الحالي. حاول التحديث مرة أخرى لاحقًا.';
+
+  @override
+  String get desktopUpdateNoSpace => 'لا توجد مساحة خالية كافية على هذا الكمبيوتر للتحديث.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'لا يستطيع NeoPBX استبدال نفسه في مجلده. لتلقي التحديثات، انقل ملف AppImage إلى مجلد يمكنك تعديله.';
 

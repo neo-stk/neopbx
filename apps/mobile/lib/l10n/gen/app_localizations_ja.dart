@@ -2172,6 +2172,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'このコンピューターで以前のソフトウェアのインストールが中断されました。アップデートの前に、管理者が「sudo dpkg --configure -a」を実行する必要があります。';
+
+  @override
+  String get desktopUpdateLocked => '現在、別のプログラムがソフトウェアをインストールしています。後でもう一度アップデートしてください。';
+
+  @override
+  String get desktopUpdateNoSpace => 'このコンピューターにはアップデートに必要な空き容量がありません。';
+
+  @override
   String get desktopUpdateNotWritable => 'NeoPBX は自分のフォルダーで自身を置き換えられません。アップデートを受け取るには、AppImage を変更できるフォルダーに移動してください。';
 
   @override

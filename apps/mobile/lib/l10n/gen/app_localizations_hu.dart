@@ -2210,6 +2210,16 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Egy korábbi szoftvertelepítés megszakadt ezen a számítógépen. A frissítés telepítése előtt egy rendszergazdának le kell futtatnia ezt: „sudo dpkg --configure -a”.';
+
+  @override
+  String get desktopUpdateLocked => 'Egy másik program éppen szoftvert telepít. Próbáld újra a frissítést később.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Nincs elég szabad hely ezen a számítógépen a frissítéshez.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'A NeoPBX nem tudja lecserélni magát a mappájában. A frissítésekhez helyezd az AppImage-et egy olyan mappába, amelyet módosíthatsz.';
 

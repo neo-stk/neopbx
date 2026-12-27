@@ -40,10 +40,10 @@ func main() {
 	if len(os.Args) < 2 {
 		usage()
 	}
-	// pkexec's prompt names the admin step (the polkit action of the deb and rpm), and polkit cannot
-	// limit the arguments: as root from pkexec this program does that step and nothing else
-	if os.Getenv("PKEXEC_UID") != "" && os.Geteuid() == 0 && os.Args[1] != "cups-setup" {
-		fmt.Fprintln(os.Stderr, "from the admin prompt this program only runs cups-setup")
+	// pkexec's prompt names the admin steps (the polkit actions of the deb and rpm), and polkit cannot
+	// limit the arguments: as root from pkexec this program does those steps and nothing else
+	if os.Getenv("PKEXEC_UID") != "" && os.Geteuid() == 0 && !runsThroughPkexec(os.Args[1]) {
+		fmt.Fprintln(os.Stderr, "from the admin prompt this program only runs cups-setup and install-update")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -70,6 +70,12 @@ func main() {
 		os.Exit(checkUpdateCmd(os.Args[2:]))
 	case "update":
 		os.Exit(updateCmd(os.Args[2:]))
+	case "can-install-update":
+		os.Exit(canInstallUpdateCmd())
+	case "install-update":
+		os.Exit(installUpdateCmd(os.Args[2:]))
+	case "finish-update":
+		os.Exit(finishUpdateCmd(os.Args[2:]))
 	case "paper-printers":
 		os.Exit(paperPrintersCmd(os.Args[2:]))
 	case "paper-print":
@@ -88,8 +94,12 @@ func main() {
 	usage()
 }
 
+func runsThroughPkexec(command string) bool {
+	return command == "cups-setup" || command == "install-update"
+}
+
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | dnd | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt) | check-update --dir DIR --name FILE --version V | update helper|raised|finish|wait ... | proxy (Windows: the desktop app's update)")
+	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | dnd | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt) | check-update --dir DIR --name FILE --version V | update helper|raised|finish|wait ... | proxy (Windows: the desktop app's update) | can-install-update | install-update (as root, from the admin prompt) | finish-update ... (Linux: the update of a deb or rpm)")
 	os.Exit(2)
 }
 

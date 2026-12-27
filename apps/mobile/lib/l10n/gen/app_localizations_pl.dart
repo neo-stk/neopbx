@@ -2211,6 +2211,17 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateInterrupted =>
+      'Wcześniejsza instalacja oprogramowania na tym komputerze została przerwana. Zanim można zainstalować aktualizację, administrator musi uruchomić „sudo dpkg --configure -a”.';
+
+  @override
+  String get desktopUpdateLocked =>
+      'Inny program instaluje teraz oprogramowanie. Spróbuj zaktualizować ponownie później.';
+
+  @override
+  String get desktopUpdateNoSpace => 'Na tym komputerze nie ma dość wolnego miejsca na aktualizację.';
+
+  @override
   String get desktopUpdateNotWritable =>
       'NeoPBX nie może się zastąpić w swoim folderze. Aby otrzymywać aktualizacje, przenieś plik AppImage do folderu, który możesz zmieniać.';
 
