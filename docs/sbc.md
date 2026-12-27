@@ -284,7 +284,7 @@ tested, and an emergency call ends a test call.
 password, make an account that is only for this, because the password is also in the gateway's
 `state.json`, which only its own user can read. If a gateway is lost or stolen, change that password on
 the device. The people at the site should know that only emergency numbers work while the server is
-away.
+away. A call back over the line does not reach NeoPBX (#3244), so keep a phone connected to it.
 
 A gateway from before this knows no such line. It gets neither the settings nor the password, answers
 `503` as before, and the site's page says that it needs an update.
