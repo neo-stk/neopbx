@@ -212,7 +212,7 @@
 		if (!hasConfig) return;
 		weakLoading = true;
 		try {
-			weak = (await listWeakPasswords()).items;
+			weak = await listWeakPasswords();
 			weakError = null;
 		} catch (err) {
 			weakError = err instanceof ApiError && err.status === 403 ? err.message : t('security.weak_failed');

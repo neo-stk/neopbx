@@ -109,6 +109,11 @@ export class MeetingSession {
 		this.deps = deps;
 	}
 
+	/** The person left or the page went: whatever still waits must not go on */
+	private get over(): boolean {
+		return this.stopped || this.phase === 'ended';
+	}
+
 	/** Organisers and co-organisers run the meeting */
 	get organises(): boolean {
 		return this.me?.role === 'organiser' || this.me?.role === 'co_organiser';
@@ -154,8 +159,15 @@ export class MeetingSession {
 		if (this.phase !== 'prejoin') return;
 		this.phase = 'joining';
 		this.error = null;
+		// The browser may bring back a page that had gone
+		this.stopped = false;
 		try {
 			const j = await this.deps.join(this.link, name, passcode);
+			if (this.over) {
+				this.phase = 'prejoin';
+				await this.deps.leave(this.link, j.key).catch(() => undefined);
+				return;
+			}
 			this.key = j.key;
 			this.me = j.participant;
 			if (j.connection) {
@@ -165,6 +177,8 @@ export class MeetingSession {
 			this.phase = 'waiting';
 			void this.waitInLobby(media);
 		} catch (err) {
+			// Left while it still connected
+			if (this.ended) return;
 			this.error = message(err);
 			this.phase = 'prejoin';
 		}
@@ -177,10 +191,12 @@ export class MeetingSession {
 			if (this.phase !== 'waiting' || this.stopped) return;
 			try {
 				const m = await this.deps.me(this.link, this.key);
+				if (this.over) return;
 				this.me = m.participant;
 				this.meeting = m.meeting;
 				if (m.participant.state === 'admitted') {
-					await this.enter(await this.deps.token(this.link, this.key), media);
+					const conn = await this.deps.token(this.link, this.key);
+					if (!this.over) await this.enter(conn, media);
 					return;
 				}
 				if (m.participant.state !== 'waiting') {
@@ -200,6 +216,7 @@ export class MeetingSession {
 	private async enter(conn: Connection, media: MediaChoice) {
 		this.phase = 'connecting';
 		const room = await this.deps.room();
+		if (this.over) return void room.disconnect().catch(() => undefined);
 		this.room = room;
 		this.offs.push(
 			room.onChange(() => this.syncPeers()),
@@ -209,18 +226,22 @@ export class MeetingSession {
 		try {
 			await room.connect(conn.url, conn.token);
 		} catch (err) {
+			if (this.over) return;
 			this.error = message(err);
 			this.finish('network');
 			return;
 		}
+		// close() hung up already, but the room may have connected after that
+		if (this.over) return void room.disconnect().catch(() => undefined);
 		this.phase = 'live';
 		await this.refresh();
 		for (const [source, on, device] of [
 			['microphone', media.mic, media.micDevice],
 			['camera', media.camera, media.cameraDevice]
 		] as const) {
-			if (on && this.mayUse(source)) await this.setSource(source, true, device);
+			if (on && !this.over && this.mayUse(source)) await this.setSource(source, true, device);
 		}
+		if (this.over) return;
 		this.syncPeers();
 		// The room's messages bring every change; this catches one that got lost
 		this.stopRoster = poll(() => this.refreshRoster(), {
@@ -316,7 +337,7 @@ export class MeetingSession {
 		try {
 			await this.room.setSource(source, on, deviceId);
 		} catch (err) {
-			this.error = message(err);
+			if (!this.over) this.error = message(err);
 		}
 		this.syncPeers();
 	}

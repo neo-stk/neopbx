@@ -72,6 +72,18 @@ func TestRequestsGoThroughTheGuard(t *testing.T) {
 	}
 }
 
+// The trace of a failed request shows no part of a secret, also when one
+// secret holds another.
+func TestSecretsAreMaskedWhole(t *testing.T) {
+	secrets := map[string]string{"a": "abc", "b": "abc123", "c": "x abc123/y", "d": `q"abc`, "none": ""}
+	for range 50 {
+		got := scrubSecrets(`Location "https://h/%zz?k=abc123&l=abc&m=x+abc123%2Fy&n=q\"abc"`, secrets)
+		if want := `Location "https://h/%zz?k=••••&l=••••&m=••••&n=••••"`; got != want {
+			t.Fatalf("got %s, want %s", got, want)
+		}
+	}
+}
+
 func TestSettingsAreChecked(t *testing.T) {
 	in := DefaultSettings()
 	in.AllowedNetworks = []string{" 10.0.0.0/8 ", "192.168.1.5"}

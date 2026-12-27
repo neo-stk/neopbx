@@ -422,3 +422,52 @@ func TestARemovedSettingIsSwitchedOff(t *testing.T) {
 		}
 	}
 }
+
+// slowDNS answers as inner does once ready is closed, and an asker that
+// goes away before with its own error.
+type slowDNS struct {
+	inner Resolver
+	asked chan struct{}
+	ready chan struct{}
+}
+
+func (d *slowDNS) LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error) {
+	d.asked <- struct{}{}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-d.ready:
+		return d.inner.LookupNetIP(ctx, network, host)
+	}
+}
+
+// A request that ends while a name is looked up leaves nothing behind for
+// the next one; a name that does not resolve is remembered.
+func TestADroppedRequestIsNoAnswerForAName(t *testing.T) {
+	dns := &slowDNS{inner: fakeDNS{"log.lan": "192.168.1.9"}, asked: make(chan struct{}, 10), ready: make(chan struct{})}
+	cache := &resolverCache{inner: dns, now: time.Now}
+	set := Settings{BaseURL: "https://pbx.example.com"}
+	ctx, hangUp := context.WithCancel(context.Background())
+	done := make(chan error)
+	go func() {
+		_, err := set.SyslogTarget(ctx, "log.lan", cache)
+		done <- err
+	}()
+	<-dns.asked
+	hangUp()
+	if err := <-done; err == nil {
+		t.Fatal("the dropped request got an answer")
+	}
+	close(dns.ready)
+	if got, err := set.SyslogTarget(context.Background(), "log.lan", cache); err != nil || got != "192.168.1.9" {
+		t.Errorf("the next request: %q %v", got, err)
+	}
+	for range 2 {
+		if _, err := set.SyslogTarget(context.Background(), "unknown.lan", cache); err == nil {
+			t.Error("an unknown name resolved")
+		}
+	}
+	if n := len(dns.asked); n != 2 {
+		t.Errorf("%d lookups after the dropped one, want one for each name", n)
+	}
+}

@@ -160,32 +160,59 @@ func (s *Service) onlineEndpoints(ctx context.Context) []asterisk.ListedContact 
 // max_initial_qualify_time; whom it reached meanwhile is left out.
 func (s *Service) checkContacts(ctx context.Context, conn int) {
 	for range checkRounds {
-		sent := 0
-		for _, r := range s.uncheckedDevices() {
-			if !s.sameConnection(conn) {
-				return
-			}
-			s.mu.Lock()
-			due := s.st.contacts.Unchecked(r)
-			s.mu.Unlock()
-			if !due {
-				continue
-			}
-			if sent > 0 && sent%checkBurst == 0 && !s.wait(ctx, checkEvery) {
-				return
-			}
-			sent++
-			cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-			_, err := s.o.Control.Command(cctx, "pjsip qualify "+r)
-			cancel()
-			if err != nil {
-				if ctx.Err() == nil {
-					logging.Logf("pbx", "WARN: Asterisk did not check %s: %v", r, err)
-				}
-				break
-			}
+		sent, ok := s.askDevices(ctx, conn, s.uncheckedDevices(), (*asterisk.Contacts).Unchecked)
+		if !ok || sent == 0 || !s.wait(ctx, checkAgain) {
+			return
 		}
-		if sent == 0 || !s.wait(ctx, checkAgain) {
+	}
+}
+
+// askDevices has Asterisk send an OPTIONS to the devices that are still due,
+// spread over time. It returns how many it asked, and false once the
+// connection is another one.
+func (s *Service) askDevices(ctx context.Context, conn int, devices []string, due func(*asterisk.Contacts, string) bool) (sent int, ok bool) {
+	for _, r := range devices {
+		if !s.sameConnection(conn) {
+			return sent, false
+		}
+		s.mu.Lock()
+		still := due(&s.st.contacts, r)
+		s.mu.Unlock()
+		if !still {
+			continue
+		}
+		if sent > 0 && sent%checkBurst == 0 && !s.wait(ctx, checkEvery) {
+			return sent, false
+		}
+		sent++
+		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		_, err := s.o.Control.Command(cctx, "pjsip qualify "+r)
+		cancel()
+		if err != nil {
+			if ctx.Err() == nil {
+				logging.Logf("pbx", "WARN: Asterisk did not check %s: %v", r, err)
+			}
+			break
+		}
+	}
+	return sent, true
+}
+
+// CheckDevices has Asterisk ask the devices it did not reach ("dev-5") once
+// more: their way was away and is back, and Asterisk's own next round is up to
+// a minute off. It looks again for those Asterisk asked just before.
+func (s *Service) CheckDevices(ctx context.Context, devices []string) {
+	if s == nil || s.o.Control == nil {
+		return
+	}
+	for range checkRounds {
+		s.mu.Lock()
+		conn, ready := s.st.connection, s.st.connected && s.st.contacts.Listed()
+		s.mu.Unlock()
+		if ready {
+			s.askDevices(ctx, conn, devices, (*asterisk.Contacts).Unreached)
+		}
+		if !s.wait(ctx, checkAgain) {
 			return
 		}
 	}

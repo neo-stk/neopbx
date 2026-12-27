@@ -525,4 +525,12 @@ func TestTheNumberOfAHelpLineGoesToNoProvider(t *testing.T) {
 	if got := f.who(pia); got != "Pia Krause" {
 		t.Errorf("another number: %q", got)
 	}
+	// Nor does a number nobody can check
+	asked := c.Lookups()
+	if _, err := f.db.Exec(t.Context(), `ALTER TABLE sites RENAME TO sites_away`); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.s.Providers(t.Context(), []int64{support}, pia); err == nil || got != nil || c.Lookups() != asked {
+		t.Errorf("without the countries: %+v %v after %d requests", got, err, c.Lookups()-asked)
+	}
 }

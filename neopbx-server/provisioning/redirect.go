@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -56,6 +57,22 @@ type RedirectError struct {
 
 func (e *RedirectError) Error() string {
 	return fmt.Sprintf("redirect service: HTTP %d, %s %s", e.Status, e.Code, e.Message)
+}
+
+// RedirectUnclear reports whether the service may have taken a phone
+// although asking it ended in err: no answer came, or none that says yes or
+// no. After a refusal, or when the service was never reached, it took nothing.
+func RedirectUnclear(err error) bool {
+	if err == nil || errors.Is(err, ErrRedirectNotSetUp) || errors.Is(err, ErrRedirectNotBuilt) {
+		return false
+	}
+	if e := (*RedirectError)(nil); errors.As(err, &e) {
+		return e.Code == "" && (e.Status < 400 || e.Status >= 500)
+	}
+	if e := (*net.OpError)(nil); errors.As(err, &e) && e.Op == "dial" {
+		return false
+	}
+	return true
 }
 
 // YealinkRPS is a client of Yealink's redirect service through the API of
@@ -274,7 +291,8 @@ func (f *FakeRedirector) URL(mac string) string {
 }
 
 // Redirect points a phone at its own URL through its vendor's redirect
-// service.
+// service. With an error it names the service only when it was asked
+// (RedirectUnclear).
 func (s *Service) Redirect(ctx context.Context, set Settings, ph Phone) (string, error) {
 	m := s.Catalog.Model(ph.Model)
 	if m == nil {

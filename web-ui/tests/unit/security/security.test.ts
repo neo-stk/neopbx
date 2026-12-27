@@ -153,13 +153,13 @@ describe('the automatic blocks', () => {
 		]);
 	});
 
-	test('never send a negative number', () => {
+	test('send a number below 0 as it is, for the server to refuse', () => {
 		expect(
 			toProtectionChange({ ...toProtectionValues(null), sip_password_failures: -3 }, [
 				'sip_password_failures'
 			])
 		).toEqual({
-			sip_password_failures: 0
+			sip_password_failures: -3
 		});
 	});
 });
@@ -174,6 +174,19 @@ describe('the call limits', () => {
 			...answer.server,
 			allowed_countries: ['31', '43'],
 			max_call_seconds: 5400
+		});
+	});
+
+	test('only a typed 0 becomes 0, which is no limit', () => {
+		const values = toLimitValues(answer.server);
+		expect(toCallLimits({ ...values, max_outbound_calls: -2, daily_mobile_minutes: 0.3 })).toMatchObject({
+			max_outbound_calls: -2,
+			daily_mobile_minutes: 1
+		});
+		const own = toDepartmentValues(answer.departments[0]!.own);
+		expect(toDepartmentLimits({ ...own, max_call_minutes: -1, daily_mobile_minutes: 0 })).toMatchObject({
+			max_call_seconds: -60,
+			daily_mobile_minutes: 0
 		});
 	});
 

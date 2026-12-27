@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -563,10 +564,7 @@ func (s *Service) record(ctx context.Context, sub Subscription, r Result) {
 	case r.Gone:
 		_, err = s.o.DB.Exec(ctx, `DELETE FROM push_subscriptions WHERE id = ?`, sub.ID)
 	case r.Err != nil:
-		msg := r.Err.Error()
-		if len(msg) > 200 {
-			msg = msg[:200]
-		}
+		msg := cleantext.Cut(r.Err.Error(), 200)
 		_, err = s.o.DB.Exec(ctx, `UPDATE push_subscriptions SET last_error = ? WHERE id = ?`, msg, sub.ID)
 		logging.Logf("push", "push to subscription %d (%s): %v", sub.ID, sub.Service, r.Err)
 	default:

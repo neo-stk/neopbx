@@ -351,6 +351,14 @@ or when the last line rang for its full time without an answer. A line that send
 (183 with audio) and never answers counts as ringing: it is left at the ring time and the call
 comes back to it.
 
+Asterisk does not dial a line whose last check (OPTIONS) got no answer until a later check gets one, up
+to a minute later. When it refuses the last line an emergency call has left for that, the server has the
+line checked again at once and dials it as soon as the provider answers (#3224): the provider may only
+have been slow, or away for a moment. Without an answer within 4 seconds the call ends as when no line
+takes it. While another line is left, such a line is passed over at once and not tried again. The
+failsafe does not check a line again. The call's page shows it in the technical details, under **Why it
+went there**: the line "failed", and when its provider answered the check, the same line "tried" after it.
+
 Below 15 seconds a line that works could be left while the provider is still putting the call
 through to the control room; above 120 the engine's outbound ring time ends the dial first.
 

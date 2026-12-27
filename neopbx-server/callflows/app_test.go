@@ -876,6 +876,10 @@ func TestSpeechGoesThroughTheSpeechSeam(t *testing.T) {
 	if !strings.Contains(h.ports(), "listen.recognized") {
 		t.Fatalf("ports %s", h.ports())
 	}
+	// The name tells it from a message a caller left (removeOldRecordings)
+	if !h.ast.Did("record callflows/1-heard-c1-1") {
+		t.Errorf("actions %v", h.ast.Actions())
+	}
 	h.clean()
 }
 

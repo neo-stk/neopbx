@@ -588,8 +588,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
       } on Object catch (error) {
         final reason = error is PrinterStoreFailure ? 'storage' : 'failed';
         faxPrinterLog('error', kind: errorFields(error)['code'] as String?, state: reason);
+        // Said when it begins: the check every ten minutes would bring the window out of the tray each time
+        if (_status.state != reason) _notice = (reason: reason, max: null);
         _status = PrinterStatus(reason);
-        _notice = (reason: reason, max: null);
       } finally {
         _busy = false;
         _publish();

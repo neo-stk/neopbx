@@ -1218,6 +1218,7 @@
     "schedule_range_invalid": "Hvert tidsrom har en ukedag og en start før slutten som HH:MM, og tidsrom samme dag overlapper ikke.",
     "scopes_invalid": "Skill tilgangsomfangene med mellomrom.",
     "second_factor_enrolment_required": "Slå på en andre faktor før du fortsetter.",
+    "second_factor_locked": "For mange feil koder for denne kontoen. Bruk en tilgangsnøkkel eller en gjenopprettingskode, eller prøv igjen om en time.",
     "second_factor_rate_limited": "For mange koder. Vent 5 minutter og prøv igjen.",
     "second_factor_required": "Denne serveren krever en andre autentiseringsfaktor.",
     "security_action_invalid": "Handlingen er allow eller block.",
@@ -9264,6 +9265,7 @@
     "reason_unknown_phone": "Ingen telefon har denne URL-en eller MAC-adressen.",
     "reason_untrusted_proxy": "Forespørselen kom gjennom en proxy som ikke er klarert, så adressen sier ingenting.",
     "reason_user_agent_mismatch": "Forespørselen kommer ikke fra denne modellen fra produsenten.",
+    "reason_window_closed": "Telefonen spurte etter URL-en sin mens vinduet var lukket. Åpne vinduet for å slippe den inn.",
     "reason_wrong_token": "URL-en er gammel eller feil.",
     "reboot": "Start på nytt",
     "reboot_confirm": "Telefon {mac} starter på nytt nå og avbryter en pågående samtale.",
@@ -9293,6 +9295,7 @@
     "rotate_confirm": "Den gamle URL-en slutter å virke med en gang. Telefonen fortsetter å bruke den til den får den nye.",
     "rotate_done": "Telefonen har en ny URL.",
     "rotate_menu": "Lag en ny URL…",
+    "rotate_next": "Skriv inn den nye URL-en på telefonen, eller åpne vinduet dens: En telefon som er satt opp via DHCP eller SIP PnP, finner den ved neste oppstart, de fleste først etter tilbakestilling til fabrikkinnstillinger.",
     "rotate_title": "Lage en ny URL?",
     "rps_configured": "En konto er satt opp.",
     "rps_key_id": "Tilgangsnøkkel-ID",
@@ -10252,6 +10255,7 @@
     "allowed_countries_help": "Samtaler til utlandet går bare til disse landene. Ditt eget land er alltid tillatt.",
     "block_help": "0 blokkerer til noen fjerner oppføringen.",
     "block_time": "Blokkeringstid i minutter",
+    "blocked_phone_hint": "En telefon som ikke har registrert seg fra en blokkert adresse det siste døgnet, kan ikke ringe derfra, heller ikke til nødnumre. Fjern oppføringen for å slippe den inn.",
     "calls_at_once_one": "{count} samtale samtidig",
     "calls_at_once_other": "{count} samtaler samtidig",
     "calls_no_limit": "Ubegrenset antall samtaler",
@@ -10362,7 +10366,8 @@
       "feed_failed": "Feed mislyktes",
       "feed_fetched": "Feed hentet",
       "limited": "Begrenset",
-      "spared": "Skånet"
+      "spared": "Skånet",
+      "unproven": "Avsender ikke bekreftet"
     },
     "length_no_limit": "ubegrenset lengde",
     "limits_title": "Grenser for eksterne samtaler",
@@ -10867,6 +10872,11 @@
         "lead_passkey_unnamed": "Det er lagt til en tilgangsnøkkel på {username}.",
         "lead_totp": "En autentiseringsapp bekrefter nå innlogginger på {username}.",
         "subject": "En annen faktor er lagt til på kontoen din"
+      },
+      "second_factor_locked": {
+        "lead": "Noen skrev inn riktig passord for {username} og deretter for mange feil koder.",
+        "subject": "For mange feil koder for {username}",
+        "until": "Til {time} virker ikke koder fra en autentiseringsapp for denne kontoen. Tilgangsnøkler og gjenopprettingskoder virker fortsatt."
       },
       "second_factor_removed": {
         "lead_admin": "En administrator har fjernet autentiseringsappen og tilgangsnøklene for {username}.",

@@ -1285,7 +1285,7 @@
           "apps"
         ],
         "summary": "Finish app sign-in with a code",
-        "description": "Use a TOTP or recovery code with the password challenge and the original install.",
+        "description": "Use a TOTP or recovery code with the password challenge and the original install. After too many wrong codes for the account, TOTP codes are refused for an hour (429 `second_factor_locked`); recovery codes and passkeys still work.",
         "security": [],
         "parameters": [
           {
@@ -7617,7 +7617,7 @@
         "operationId": "signInSecondFactor",
         "tags": ["auth"],
         "summary": "Second step of a sign-in: a TOTP or recovery code",
-        "description": "A challenge takes five codes and lives five minutes. A code works once.",
+        "description": "A challenge takes five codes and lives five minutes. A code works once. After 20 wrong codes for the account within an hour, from any address, its TOTP codes are refused for an hour (429 `second_factor_locked` with Retry-After); recovery codes and passkeys still work.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -7924,7 +7924,7 @@
         "operationId": "stepUp",
         "tags": ["auth"],
         "summary": "Prove the password (and second factor) again",
-        "description": "The password and, when the account has a second factor, a code of it or a passkey's answer. A passkey whose authenticator verified the person (a PIN, a fingerprint) proves both and needs no password.",
+        "description": "The password and, when the account has a second factor, a code of it or a passkey's answer. A passkey whose authenticator verified the person (a PIN, a fingerprint) proves both and needs no password. A wrong code counts as one at the sign-in does (429 `second_factor_locked`).",
         "security": [
           { "session": [] }
         ],
@@ -10605,7 +10605,7 @@
         "operationId": "confirmTOTP",
         "tags": ["me"],
         "summary": "Turn TOTP on with a code",
-        "description": "Answers 8 recovery codes, shown this once.",
+        "description": "Answers 8 recovery codes, shown this once. The 20th wrong code ends the setup (409 `totp_not_started`): start it again for a new secret.",
         "security": [
           { "session": [] }
         ],
@@ -19943,7 +19943,7 @@
         "operationId": "redirectPhone",
         "tags": ["phones"],
         "summary": "Point the phone here through its vendor's redirect service",
-        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window, which counts like POST /api/phones/{id}/provisioning/window (429 `password_reveal_limited`, decision P98). 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused.",
+        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window, which counts like POST /api/phones/{id}/provisioning/window (429 `password_reveal_limited`, decision P98). 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -72530,7 +72530,7 @@
         }
       },
       "RateLimited": {
-        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, mail_test_rate_limited, avatar_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), device_add_limited when it added its devices of the hour, and lookup_search_limited when the person searched every lookup provider too often. The code rate_limited comes with limited_by: address when the limit counts the requests of one network address, which other people may share, and person when it counts those of the signed-in person.",
+        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, second_factor_locked when an account had too many wrong codes, password_change_rate_limited, mail_test_rate_limited, avatar_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), device_add_limited when it added its devices of the hour, and lookup_search_limited when the person searched every lookup provider too often. The code rate_limited comes with limited_by: address when the limit counts the requests of one network address, which other people may share, and person when it counts those of the signed-in person.",
         "headers": {
           "Retry-After": {
             "description": "Seconds until a request may be sent again.",
@@ -77751,7 +77751,7 @@
           "id": { "type": "string" },
           "kind": {
             "type": "string",
-            "description": "welcome, password_link, password_reset, new_sign_in, password_changed, second_factor_added, second_factor_removed or token_created."
+            "description": "welcome, password_link, password_reset, new_sign_in, password_changed, second_factor_added, second_factor_removed, second_factor_locked or token_created."
           },
           "recipient": { "type": "string" },
           "subject": { "type": "string" },
@@ -79395,8 +79395,8 @@
         "additionalProperties": false,
         "properties": {
           "code": {
-            "enum": ["no_tones", "no_codec", "server_unchecked", "authority_by_hand", "authority_missing", "authority_one_place", "certificate_name"],
-            "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail. The rest is about the server's certificate. server_unchecked: the model cannot be given its authority, so the phone does not check the server; authority_by_hand: a person has to load the authority on the phone; authority_missing: the server does not have the authority; authority_one_place: the certificate is about to change, and the model cannot hold the next one's authority next to the one in use; certificate_name: the certificate does not name the address the phone uses."
+            "enum": ["no_tones", "no_codec", "server_unchecked", "authority_by_hand", "authority_missing", "authority_one_place", "certificate_name", "window_closed"],
+            "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail. The rest is about the server's certificate. server_unchecked: the model cannot be given its authority, so the phone does not check the server; authority_by_hand: a person has to load the authority on the phone; authority_missing: the server does not have the authority; authority_one_place: the certificate is about to change, and the model cannot hold the next one's authority next to the one in use; certificate_name: the certificate does not name the address the phone uses. window_closed, only in GET /api/phones/{id}: the phone asked for its own URL since its last served fetch and got none, because its window is closed."
           },
           "message": { "type": "string", "description": "The same with the advice, in the request's language." }
         }
@@ -79798,6 +79798,7 @@
               "first_contact",
               "not_ready",
               "identity_changed",
+              "window_closed",
               "untrusted_proxy",
               "error",
               "tls_refused",
@@ -88393,7 +88394,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["blocked", "spared", "limited", "expired", "feed_fetched", "feed_failed"]
+            "enum": ["blocked", "spared", "unproven", "limited", "expired", "feed_fetched", "feed_failed"]
           },
           "service": {
             "type": "string",

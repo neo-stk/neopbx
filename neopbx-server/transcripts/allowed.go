@@ -248,7 +248,12 @@ func refuses(err error) bool {
 // never does; then the mailbox it is in decides, and one that follows the
 // server has the server's setting.
 func (s *Service) voicemailAllowed(ctx context.Context, q store.Querier, m voicemail.Message, b voicemail.Box) (auto bool, err error) {
-	if m.NoTranscript || calling.IsEmergencyNumber(ctx, q, m.CallerNumber) {
+	if m.NoTranscript {
+		return false, ErrProtectedCall
+	}
+	if emergency, err := calling.CheckEmergencyNumber(ctx, q, m.CallerNumber); err != nil {
+		return false, err
+	} else if emergency {
 		return false, ErrProtectedCall
 	}
 	var emergency int

@@ -6,6 +6,7 @@ import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import type { Phone } from '../../../src/lib/api/phones.ts';
 import { FETCH_REASONS } from '../../../src/lib/api/phones.ts';
 import {
+	newURL,
 	phoneState,
 	phonesViewFromParams,
 	registrationState,
@@ -46,6 +47,16 @@ describe('readMAC', () => {
 	])('refuses %s', (input) => {
 		expect(readMAC(input)).toBeNull();
 	});
+});
+
+test('newURL: another device on the phone or on a handset, not a first one', () => {
+	const phone = (device_id: string | null, handset?: string) =>
+		({ device_id, handsets: handset ? [{ slot: 2, device_id: handset }] : [] }) as unknown as Phone;
+	expect(newURL(phone('1'), phone('2'))).toBe(true);
+	expect(newURL(phone('1', '3'), phone('1', '4'))).toBe(true);
+	expect(newURL(phone(null), phone('1'))).toBe(false);
+	expect(newURL(phone('1', '3'), phone('1', '3'))).toBe(false);
+	expect(newURL(phone('1'), phone('1', '3'))).toBe(false);
 });
 
 describe('phoneState', () => {

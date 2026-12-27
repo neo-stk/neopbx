@@ -12,6 +12,7 @@
 	import { STATUSES, getStatusNames, type StatusNames, type StatusValue } from '#lib/api/forwarding.ts';
 	import { untrack } from 'svelte';
 	import { updateExtensions, type ExtensionsChange } from '#lib/api/imports.ts';
+	import { allItems } from '#lib/api/pages.ts';
 	import { listDestinations, type DestinationOption } from '#lib/api/trunks.ts';
 	import { listBoxes, type Box } from '#lib/api/voicemail.ts';
 	import { OUTBOUND_KEY } from '#lib/extensions/labels.ts';
@@ -71,8 +72,8 @@
 				() => undefined
 			);
 			if (canGreet)
-				listBoxes({ kind: 'extension', limit: 500, offset: 0 }).then(
-					(p) => (greeted = p.items.filter((b) => b.extension_id && b.greetings.includes('unavailable'))),
+				allItems((limit, offset) => listBoxes({ kind: 'extension', limit, offset })).then(
+					(list) => (greeted = list.filter((b) => b.extension_id && b.greetings.includes('unavailable'))),
 					() => undefined
 				);
 		});

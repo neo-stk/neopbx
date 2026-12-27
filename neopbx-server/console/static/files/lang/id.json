@@ -1218,6 +1218,7 @@
     "schedule_range_invalid": "Setiap rentang punya hari dan awal sebelum akhir dalam bentuk HH:MM, dan rentang dalam satu hari tidak tumpang tindih.",
     "scopes_invalid": "Scope adalah kata yang dipisahkan spasi.",
     "second_factor_enrolment_required": "Aktifkan faktor kedua sebelum melanjutkan.",
+    "second_factor_locked": "Terlalu banyak kode salah untuk akun ini. Gunakan kunci sandi atau kode pemulihan, atau coba lagi dalam satu jam.",
     "second_factor_rate_limited": "Terlalu banyak kode. Tunggu 5 menit lalu coba lagi.",
     "second_factor_required": "Server ini mewajibkan penggunaan faktor autentikasi kedua.",
     "security_action_invalid": "Tindakannya allow atau block.",
@@ -9264,6 +9265,7 @@
     "reason_unknown_phone": "Tidak ada telepon dengan URL atau alamat MAC ini.",
     "reason_untrusted_proxy": "Permintaan datang lewat proxy yang tidak dipercaya, jadi alamatnya tidak berarti apa-apa.",
     "reason_user_agent_mismatch": "Permintaan tidak berasal dari model pabrikan ini.",
+    "reason_window_closed": "Telepon meminta URL-nya saat jendelanya tertutup. Buka jendela untuk mengizinkannya.",
     "reason_wrong_token": "URL-nya lama atau salah.",
     "reboot": "Mulai ulang",
     "reboot_confirm": "Telepon {mac} dimulai ulang sekarang dan memutus panggilan yang sedang berlangsung.",
@@ -9293,6 +9295,7 @@
     "rotate_confirm": "URL lama langsung berhenti berfungsi. Telepon tetap memakainya sampai mendapat yang baru.",
     "rotate_done": "Telepon punya URL baru.",
     "rotate_menu": "Buat URL baru…",
+    "rotate_next": "Masukkan URL baru di telepon, atau buka jendelanya: telepon yang disiapkan lewat DHCP atau SIP PnP menemukannya saat menyala berikutnya, sebagian besar baru setelah reset ke setelan pabrik.",
     "rotate_title": "Buat URL baru?",
     "rps_configured": "Sebuah akun sudah diatur.",
     "rps_key_id": "ID kunci akses",
@@ -10252,6 +10255,7 @@
     "allowed_countries_help": "Panggilan ke luar negeri hanya ke negara-negara ini. Negara Anda sendiri selalu diizinkan.",
     "block_help": "0 memblokir sampai seseorang menghapus entri.",
     "block_time": "Lama blokir dalam menit",
+    "blocked_phone_hint": "Telepon yang tidak terdaftar dari alamat yang diblokir dalam sehari terakhir tidak dapat menelepon dari sana, bahkan ke nomor darurat. Hapus entri untuk mengizinkannya.",
     "calls_at_once_one": "{count} panggilan sekaligus",
     "calls_at_once_other": "{count} panggilan sekaligus",
     "calls_no_limit": "Panggilan tanpa batas",
@@ -10362,7 +10366,8 @@
       "feed_failed": "Feed gagal",
       "feed_fetched": "Feed diambil",
       "limited": "Dibatasi",
-      "spared": "Dikecualikan"
+      "spared": "Dikecualikan",
+      "unproven": "Pengirim tidak terbukti"
     },
     "length_no_limit": "durasi tanpa batas",
     "limits_title": "Batas panggilan keluar",
@@ -10867,6 +10872,11 @@
         "lead_passkey_unnamed": "Sebuah kunci sandi ditambahkan ke {username}.",
         "lead_totp": "Kini aplikasi autentikator mengonfirmasi setiap masuk ke {username}.",
         "subject": "Faktor kedua ditambahkan ke akun Anda"
+      },
+      "second_factor_locked": {
+        "lead": "Seseorang memasukkan kata sandi yang benar untuk {username}, lalu terlalu banyak kode salah.",
+        "subject": "Terlalu banyak kode salah untuk {username}",
+        "until": "Hingga {time}, kode dari aplikasi autentikator tidak berlaku untuk akun ini. Kunci sandi dan kode pemulihan tetap berlaku."
       },
       "second_factor_removed": {
         "lead_admin": "Seorang administrator menghapus aplikasi autentikator dan kunci sandi milik {username}.",

@@ -285,6 +285,34 @@ func TestRecordPhoneFetchKeepsEightAddressesAndChangesNothingElse(t *testing.T) 
 	})
 }
 
+// The mark of what a phone took is the fetch's that took it: a request
+// answered beside it, which read the phone before, leaves the mark alone.
+func TestRecordPhoneFetchKeepsTheMarkOfTheFetchThatTookIt(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		dev, _ := f.device("201", f.main, "")
+		p := f.phone("000413000001", dev)
+		record := func(config string, settles bool, want string) {
+			t.Helper()
+			if err := f.s.RecordPhoneFetch(f.ctx, p.ID, prov.LastFetch{At: time.Now(), Address: "192.0.2.1", Config: config, Settles: settles}, ""); err != nil {
+				t.Fatal(err)
+			}
+			got, err := f.s.Phone(f.ctx, p.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.LastFetch.Config != want {
+				t.Errorf("after %q (%t): %q, want %q", config, settles, got.LastFetch.Config, want)
+			}
+		}
+		record("", false, "")
+		record("own-folder", true, "own-folder")
+		record("", false, "own-folder")
+		record("an older mark", false, "own-folder")
+		record("own-folder and more", true, "own-folder and more")
+	})
+}
+
 func TestRecordPhoneFetchesAtOnceLoseNoAddress(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)

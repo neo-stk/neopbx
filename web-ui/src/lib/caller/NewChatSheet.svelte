@@ -69,8 +69,8 @@
 		busy = false;
 		if (can('chat.view')) {
 			void listSMSNumbers()
-				.then((p) => {
-					const enabled = p.items.filter((n) => n.enabled);
+				.then((list) => {
+					const enabled = list.filter((n) => n.enabled);
 					smsNumbers = enabled;
 					if (!smsNumberId && enabled[0]) smsNumberId = enabled[0].id;
 				})

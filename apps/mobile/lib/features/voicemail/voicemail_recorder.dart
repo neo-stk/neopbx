@@ -50,6 +50,15 @@ class RecordVoicemailGreetingRecorder implements VoicemailGreetingRecorder {
   final _pcmChunks = BytesBuilder(copy: false);
   StreamSubscription<Uint8List>? _pcmSub;
   bool _recording = false;
+  Future<void> _last = Future<void>.value();
+
+  // One step after the other: what comes while a start waits for the microphone finds it open and
+  // can close it.
+  Future<T> _inTurn<T>(Future<T> Function() step) {
+    final done = _last.then((_) => step());
+    _last = done.then<void>((_) {}, onError: (Object _) {});
+    return done;
+  }
 
   @override
   Future<GreetingMicPermission> checkPermission() async {
@@ -75,7 +84,9 @@ class RecordVoicemailGreetingRecorder implements VoicemailGreetingRecorder {
   Stream<double> get levelStream => _levelController.stream;
 
   @override
-  Future<void> start() async {
+  Future<void> start() => _inTurn(_start);
+
+  Future<void> _start() async {
     if (_recording) return;
     _pcmChunks.clear();
     const config = RecordConfig(encoder: AudioEncoder.pcm16bits, sampleRate: greetingSampleRate, numChannels: 1);
@@ -93,7 +104,9 @@ class RecordVoicemailGreetingRecorder implements VoicemailGreetingRecorder {
   }
 
   @override
-  Future<Uint8List> stop() async {
+  Future<Uint8List> stop() => _inTurn(_stop);
+
+  Future<Uint8List> _stop() async {
     if (!_recording) return Uint8List(0);
     _recording = false;
     await _pcmSub?.cancel();
@@ -109,7 +122,9 @@ class RecordVoicemailGreetingRecorder implements VoicemailGreetingRecorder {
   }
 
   @override
-  Future<void> cancel() async {
+  Future<void> cancel() => _inTurn(_cancel);
+
+  Future<void> _cancel() async {
     _recording = false;
     await _pcmSub?.cancel();
     _pcmSub = null;
