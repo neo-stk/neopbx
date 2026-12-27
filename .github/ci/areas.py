@@ -103,7 +103,7 @@ AREAS = {
                    "console/routes/mediasettings", "console/media", "conferences", "parking", "hotdesk",
                    "mediaconf"],
         "web": ["lib/ivr", "lib/callflows", "lib/incoming", "lib/officehours", "lib/ringgroups", "lib/prompts",
-                "lib/forwarding", "lib/callfeatures", "lib/media", "routes/(console)/call-flows",
+                "lib/announcements", "lib/forwarding", "lib/callfeatures", "lib/media", "routes/(console)/call-flows",
                 "routes/(console)/receptionists", "routes/(console)/office-hours", "routes/(console)/ring-groups",
                 "routes/(console)/paging-groups", "routes/(console)/music-on-hold", "routes/(console)/prompts",
                 "routes/(console)/admin/incoming-calls", "routes/(console)/conference-rooms", "routes/(console)/parking",
