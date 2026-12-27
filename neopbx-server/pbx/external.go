@@ -234,9 +234,11 @@ var askAgainAfter = []time.Duration{500 * time.Millisecond, time.Second, time.Se
 // askUnreachable asks the providers of lines whose names lead elsewhere now,
 // as long as Asterisk holds a line for unreachable: the last check may have
 // gone to the old address, and until the next one, up to a minute away, no
-// call goes out on the line, emergency calls included (#3024). A line that is
-// reachable is not asked, so nothing that works is disturbed.
+// call goes out on the line, emergency calls included (#3024). An Asterisk that
+// asks such a line again by itself (LevelLineChecks) is told of it once. A line
+// that is reachable is not asked, so nothing that works is disturbed.
 func (s *Service) askUnreachable(ctx context.Context, endpoints []string) {
+	told := map[string]bool{}
 	for _, wait := range askAgainAfter {
 		select {
 		case <-ctx.Done():
@@ -244,15 +246,21 @@ func (s *Service) askUnreachable(ctx context.Context, endpoints []string) {
 		case <-time.After(wait):
 		}
 		look, cancel := context.WithTimeout(ctx, 5*time.Second)
-		text, err := s.o.Control.Command(look, listContacts)
+		build, err := s.AsteriskBuild(look)
+		var text string
+		if err == nil {
+			text, err = s.o.Control.Command(look, listContacts)
+		}
 		contacts := ParseContactLines(text)
 		for _, endpoint := range endpoints {
-			if err != nil || contacts[endpoint].Status != "Unavail" {
+			if err != nil || told[endpoint] || contacts[endpoint].Status != "Unavail" {
 				continue
 			}
-			if err := s.Qualify(look, endpoint); err != nil && ctx.Err() == nil {
+			err := s.Qualify(look, endpoint)
+			if err != nil && ctx.Err() == nil {
 				logging.Logf("pbx", "WARN: Asterisk did not ask the provider of %s at its new address: %v", endpoint, err)
 			}
+			told[endpoint] = err == nil && build.Level >= LevelLineChecks
 		}
 		cancel()
 	}

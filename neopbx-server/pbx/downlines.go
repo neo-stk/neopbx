@@ -13,14 +13,16 @@ import (
 )
 
 // Asterisk checks a line (OPTIONS) every minute by default, and after a check that
-// got no answer it refuses every call over the line until the next one. The server
-// has such a line checked sooner, so calls go out over it again soon after its
-// provider is back. A provider may take many requests for an attack, and Asterisk
-// repeats one without an answer for 32 seconds over UDP, up to 11 datagrams in all.
-// So the lines at one address share the pauses: one of them is checked at a time,
-// and the others follow at once when it answers. The pauses grow, and after half an
-// hour only Asterisk's own checks go on. A line whose check is turned off is never
-// unreachable, so it is not checked here either.
+// got no answer it refuses every call over the line until the next one. NeoPBX's
+// Asterisk brings that one forward by itself (LevelLineChecks). An older one does
+// not, so there the server has such a line checked sooner: calls go out over it
+// again soon after its provider is back. Only one of the two does it. A provider may
+// take many requests for an attack, and Asterisk repeats one without an answer for
+// 32 seconds over UDP, up to 11 datagrams in all. So the lines at one address share
+// the server's pauses: one of them is checked at a time, and the others follow at
+// once when it answers. The pauses grow, and after half an hour only Asterisk's own
+// checks go on. A line whose check is turned off is never unreachable, so it is not
+// checked here either.
 
 // downLook is how often the server looks for lines that are down.
 const downLook = 5 * time.Second
@@ -67,15 +69,24 @@ type downLines struct {
 	next  map[string]time.Time
 }
 
+func newDownLines() downLines {
+	return downLines{lines: map[string]*downLine{}, next: map[string]time.Time{}}
+}
+
 // watchDownLines has the lines checked that Asterisk holds for unreachable, until
-// ctx ends.
+// ctx ends. It does nothing while the running Asterisk does that itself, or has not
+// said which build it is.
 func (s *Service) watchDownLines(ctx context.Context) {
 	if s.o.Control == nil {
 		return
 	}
-	down := downLines{lines: map[string]*downLine{}, next: map[string]time.Time{}}
-	failing := false
+	down, failing := newDownLines(), false
 	for s.wait(ctx, downLook) {
+		if !s.checksDownLines(ctx) {
+			// An older Asterisk that comes back later starts anew
+			down = newDownLines()
+			continue
+		}
 		for {
 			name := down.due(s.lineChecks(), s.clock.Now())
 			if name == "" {
@@ -95,6 +106,22 @@ func (s *Service) watchDownLines(ctx context.Context) {
 			failing = false
 		}
 	}
+}
+
+// checksDownLines reports whether the server is the one to have lines that are down
+// checked. It asks Asterisk for its build only while there is such a line.
+func (s *Service) checksDownLines(ctx context.Context) bool {
+	down := false
+	for _, c := range s.lineChecks() {
+		down = down || c.down
+	}
+	if !down {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	build, err := s.AsteriskBuild(ctx)
+	return err == nil && build.Level < LevelLineChecks
 }
 
 // due takes what is known of the lines now and returns the line to check next, ""

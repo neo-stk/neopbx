@@ -129,6 +129,10 @@ apply silent-line.patch
 # recording that is cut ends where it was cut (#2996).
 apply recorder-time.patch
 
+# A line that gave no answer to its check is asked again after seconds, not only
+# after a minute, so calls leave over it soon after its provider is back (#3224).
+apply line-check.patch
+
 # Build the bundled pjproject libraries one after the other where its own
 # makefiles build one again from another, so make -j never has two sub-makes
 # write the same library (#1864).

@@ -2,8 +2,10 @@ package pbx
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +22,7 @@ type downPasses struct {
 }
 
 func newDownPasses(lines int, at string) *downPasses {
-	p := &downPasses{down: downLines{lines: map[string]*downLine{}, next: map[string]time.Time{}}, at: testStart, now: map[string]lineCheck{}}
+	p := &downPasses{down: newDownLines(), at: testStart, now: map[string]lineCheck{}}
 	for i := range lines {
 		p.now[fmt.Sprintf("trk-%02d", i)] = lineCheck{at: at, down: true}
 	}
@@ -207,6 +209,7 @@ func (c silentControl) Send(context.Context, string) error { return nil }
 func TestAStalledControlSocketEndsTheLook(t *testing.T) {
 	clk, sent := clock.NewManual(testStart), make(chan string, 10)
 	s := &Service{o: Options{Control: silentControl{sent}}, clock: clk}
+	s.st.build = AsteriskBuild{Read: true, Level: LevelLineChecks - 1}
 	s.st.lineAt = map[string]string{}
 	for i := range 3 {
 		name, host := fmt.Sprintf("trk-%d", i), fmt.Sprintf("198.51.100.%d", i)
@@ -227,5 +230,59 @@ func TestAStalledControlSocketEndsTheLook(t *testing.T) {
 			t.Fatalf("%d commands after %d looks", len(sent), look)
 		}
 		clk.Advance(downLook)
+	}
+}
+
+// Only one of the two asks a line that is down again. The server does on an Asterisk
+// that does not do it by itself, and not before it knows which one runs. It follows
+// when the one is replaced by the other while it runs.
+func TestOnlyAsteriskOrTheServerAsksALineAgain(t *testing.T) {
+	clk, ctrl := clock.NewManual(testStart), &scriptControl{failVersion: true}
+	s := NewControlOnly(ctrl, nil)
+	s.clock = clk
+	s.st.lineAt = map[string]string{"trk-1": "198.51.100.1"}
+	down := contact("trk-1", "trk-1", "198.51.100.1", asterisk.ContactUnreachable)
+	s.st.contacts.Note(down)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); s.watchDownLines(ctx) }()
+	defer func() { cancel(); <-done }()
+	looked := func() {
+		for end := time.Now().Add(testWait); clk.Waiting() == 0; time.Sleep(50 * time.Microsecond) {
+			if time.Now().After(end) {
+				t.Fatal("the server does not look again")
+			}
+		}
+	}
+	looked()
+	older := strings.Replace(patchedVersion, "level 15", "level 14", 1)
+	for _, step := range []struct {
+		name, version string
+		replaced      bool
+		want          int
+	}{
+		{"Asterisk has not said which build it is", "", false, 0},
+		{"it is an older one", older, false, 35},
+		{"replaced by one that asks by itself", patchedVersion, true, 0},
+		{"replaced by the older one again", older, true, 35},
+	} {
+		if step.replaced {
+			s.observe(asterisk.ConnectionLost{Err: errors.New("test: Asterisk is replaced")})
+			s.mu.Lock()
+			s.st.contacts.Note(down)
+			s.mu.Unlock()
+		}
+		ctrl.mu.Lock()
+		ctrl.version, ctrl.failVersion, ctrl.commands = step.version, step.version == "", nil
+		ctrl.mu.Unlock()
+		for range time.Hour / downLook {
+			clk.Advance(downLook)
+			looked()
+		}
+		ctrl.mu.Lock()
+		if n := len(ctrl.commands); n != step.want {
+			t.Errorf("%s: the server had the line checked %d times in an hour, want %d", step.name, n, step.want)
+		}
+		ctrl.mu.Unlock()
 	}
 }

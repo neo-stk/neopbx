@@ -1,0 +1,127 @@
+Ask a line that gave no answer to its check (OPTIONS) again soon, not only after its
+qualify_frequency, in res/res_pjsip/pjsip_options.c of Asterisk 24.0.0. Asterisk refuses
+every call out over such a line, an emergency call too, until it answers. The next check
+comes 5 seconds after one that failed, and 30 seconds after it once the line is down for 10
+minutes, but never later than its qualify_frequency says. Once the line answers it is asked
+at its qualify_frequency from the next check on. A line whose contact is new, or goes down
+again, starts the 10 minutes anew, a reload does not. A line is an address of record whose
+contacts all come from pjsip.conf; phones, which register their contact, are asked as often
+as before.
+Applies to the pristine release on its own.
+
+On an Asterisk upgrade look again at who creates, replaces and cancels
+aor_options->sched_task: each on the serializer of the address of record, as here, or before
+anybody else knows it.
+
+--- a/res/res_pjsip/pjsip_options.c
++++ b/res/res_pjsip/pjsip_options.c
+@@ -177,6 +177,8 @@
+ 	unsigned int available;
+ 	/*! \brief Frequency to send OPTIONS requests to AOR contacts. 0 is disabled. */
+ 	unsigned int qualify_frequency;
++	/*! \brief When the AOR went down, in seconds; 0 once a contact answered (NeoPBX) */
++	time_t down_since;
+ 	/*! \brief If true only authenticate if OPTIONS response is 2XX */
+ 	int qualify_2xx_only;
+ 	/*! If true authenticate the qualify challenge response if needed */
+@@ -819,6 +821,81 @@
+ 	}
+ }
+ 
++static int sip_options_qualify_aor(void *obj);
++
++/*! \brief Seconds from a line's failed check to the next one (NeoPBX) */
++#define LINE_AGAIN 5
++/*! \brief The same for a line that is down for longer than LINE_AGAIN_FOR (NeoPBX) */
++#define LINE_AGAIN_LATER 30
++/*! \brief Seconds a line is down before LINE_AGAIN_LATER counts (NeoPBX) */
++#define LINE_AGAIN_FOR 600
++
++/*!
++ * \brief Milliseconds from one check of an AOR to the next (NeoPBX)
++ * \note Run by aor_options->serializer
++ *
++ * Nobody can call out over a line that gave no answer until it answers, so it is asked
++ * again soon. Only an AOR whose contacts all come from the configuration is a line: a
++ * phone registers its contact, and is away for days. The interval holds also when a check
++ * is not sent, as in a reload, while the AOR has no endpoint.
++ */
++static int sip_options_qualify_interval(struct sip_options_aor *aor_options)
++{
++	int interval = aor_options->qualify_frequency * 1000;
++	time_t now = ast_tvnow().tv_sec;
++	int again;
++
++	if (!aor_options->down_since || aor_options->available
++		|| ao2_container_count(aor_options->dynamic_contacts)) {
++		return interval;
++	}
++	if (now < aor_options->down_since) {
++		/* Somebody set the clock back */
++		aor_options->down_since = now;
++	}
++	again = now - aor_options->down_since < LINE_AGAIN_FOR ? LINE_AGAIN : LINE_AGAIN_LATER;
++	/* The check fails after the timeout; without one PJSIP gives up after 32 seconds */
++	again = 1000 * (again + (aor_options->qualify_timeout ?: 32));
++
++	return MIN(again, interval);
++}
++
++/*!
++ * \brief A contact of an AOR answered its check, or gave no answer (NeoPBX)
++ * \note Run by aor_options->serializer
++ *
++ * When a line goes down its next check is due at its qualify_frequency still, so it is
++ * brought forward once. Every later one follows from sip_options_qualify_interval.
++ */
++static void sip_options_qualify_result(struct sip_options_aor *aor_options, int went_down)
++{
++	if (aor_options->available) {
++		aor_options->down_since = 0;
++		return;
++	}
++	if (aor_options->down_since && !went_down) {
++		return;
++	}
++	aor_options->down_since = ast_tvnow().tv_sec;
++
++	/* Without a task the AOR was removed, or Asterisk stops, while the check was out */
++	if (!aor_options->sched_task || ao2_container_count(aor_options->dynamic_contacts)
++		|| ast_sip_sched_task_get_next_run(aor_options->sched_task) <= LINE_AGAIN * 1000) {
++		return;
++	}
++
++	ast_sip_sched_task_cancel(aor_options->sched_task);
++	ao2_ref(aor_options->sched_task, -1);
++	aor_options->sched_task = ast_sip_schedule_task(aor_options->serializer,
++		LINE_AGAIN * 1000, sip_options_qualify_aor,
++		ast_taskprocessor_name(aor_options->serializer), aor_options,
++		AST_SIP_SCHED_TASK_VARIABLE | AST_SIP_SCHED_TASK_DATA_AO2);
++	if (!aor_options->sched_task) {
++		ast_log(LOG_ERROR, "Unable to schedule qualify for contacts of AOR '%s'\n",
++			aor_options->name);
++	}
++}
++
+ /*!
+  * \brief Task to notify an AOR of a contact status change
+  * \note Run by aor_options->serializer
+@@ -941,6 +1018,9 @@
+ 		contact_callback_data->aor_options->name,
+ 		contact_callback_data->aor_options->available);
+ 
++	sip_options_qualify_result(contact_callback_data->aor_options,
++		cs_new->status != cs_new->last_status);
++
+ 	ao2_ref(cs_new, -1);
+ 	ao2_ref(contact_callback_data, -1);
+ 
+@@ -1354,7 +1434,7 @@
+ 		(struct sip_options_aor *) aor_options);
+ 
+ 	/* Always reschedule to the frequency we should go */
+-	return aor_options->qualify_frequency * 1000;
++	return sip_options_qualify_interval(aor_options);
+ }
+ 
+ /*! \brief Forward declaration of this helpful function */
