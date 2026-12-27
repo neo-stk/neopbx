@@ -1,6 +1,11 @@
 ## [Unreleased]
 
 ### Added
+- The desktop app installs an update by itself when nobody uses it: ten minutes without a call, a fax, a key or a click.
+  It comes back as it was, in the tray or with its window; on a Linux desktop with Wayland the window comes back
+  minimised. **Restart now** in the strip installs it at once. You can switch it off under **Settings**, or for everyone
+  with `"update_install": "on_quit"` in the policy file. This is for the Windows installer and the AppImage. The MSI and
+  the Linux packages stay with your administrator (#3228).
 - Importing people: a switch in the console leaves out the mails with the password links. Such mails now go out behind
   every other mail, so a password reset does not wait for them. The check says when the console address is missing (#2637).
 - Every CSV import: **Save the rows left out** gives a file with the refused rows and the reasons, to correct and import (#2637).
