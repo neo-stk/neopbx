@@ -5,7 +5,8 @@
 // A Reader carries the four settings that decide the format: the text
 // language, the Formats locale (date order, month names, digits,
 // separators, currency style), the clock (12 or 24 hours) and the time
-// zone. Its output equals what a browser's Intl gives for the same locale
+// zone. The words of a duration and the "and" of a list are in the text
+// language, whatever the Formats locale: they stand in its sentences. Its output equals what a browser's Intl gives for the same locale
 // and options; testdata/intl-vectors.json holds the proof, written by
 // Node.
 //
@@ -22,8 +23,9 @@ import (
 
 // Prefs are a reader's settings as the account profile stores them.
 type Prefs struct {
-	// Language is the console language ("de", "pt", "zh-TW"). It decides
-	// the Formats locale only when Formats is Automatic.
+	// Language is the console language ("de", "pt", "zh-TW"). The words of
+	// durations and lists are in it; it decides the Formats locale only when
+	// Formats is Automatic. Empty is the language of the Formats locale.
 	Language string
 	// Formats is "auto" (or empty) or a BCP 47 tag from locales.json.
 	Formats string
@@ -40,7 +42,8 @@ type Prefs struct {
 // New or System.
 type Reader struct {
 	loc   *localeData
-	cycle string // "auto", "h12", "h23"
+	words *localeData // of durations and lists
+	cycle string      // "auto", "h12", "h23"
 	zone  *time.Location
 }
 
@@ -49,6 +52,7 @@ type Reader struct {
 // with a region, else the default region of the language (en is en-GB).
 func New(p Prefs) Reader {
 	r := Reader{loc: locales[ResolveFormats(p.Language, p.Formats, p.AcceptLanguage)], cycle: "auto", zone: p.Zone}
+	r.words = locales[wordsLocale(p.Language, r.loc)]
 	switch p.Clock {
 	case "12h":
 		r.cycle = "h12"
@@ -73,6 +77,18 @@ func (r Reader) Locale() string { return r.loc.tag }
 
 // Zone is where the reader's times are shown.
 func (r Reader) Zone() *time.Location { return r.zone }
+
+// wordsLocale is the locale of a language's words for a reader with the
+// Formats locale: that one when it is of the language ("de-AT" for German),
+// else the language's default ("en-GB" for English with German formats). The
+// console does the same (textLocale in the kit's format.ts).
+func wordsLocale(language string, formats *localeData) string {
+	lang, region := splitTag(normalizeTag(language))
+	if own, ok := languageDefault(lang, region); ok && lang != formats.lang {
+		return own
+	}
+	return formats.tag
+}
 
 // ResolveFormats is the Formats locale for a language, a stored Formats
 // setting and an Accept-Language header, as New resolves it. The result
