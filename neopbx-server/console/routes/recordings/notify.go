@@ -76,11 +76,12 @@ func mailStorage(ctx context.Context, d *kit.Deps, full bool, st recording.Stora
 			Facts:      []brandmail.Fact{{Label: t("server.mail.fact_time"), Value: time.Now().UTC().Format("2006-01-02 15:04") + " (UTC)"}},
 		}
 		if full {
+			sizes := humanize.ForAccount(humanize.Account{Language: lang})
 			reason := t("server.mail.recording_storage.reason_disk")
 			if st.Reason == "quota" {
-				reason = t("server.mail.recording_storage.reason_quota") + " (" + humanize.System(time.UTC).Bytes(st.UsedBytes) + ")"
+				reason = t("server.mail.recording_storage.reason_quota") + " (" + sizes.Bytes(st.UsedBytes) + ")"
 			} else if st.FreeBytes >= 0 {
-				reason += " (" + humanize.System(time.UTC).Bytes(st.FreeBytes) + ")"
+				reason += " (" + sizes.Bytes(st.FreeBytes) + ")"
 			}
 			c.Facts = append(c.Facts, brandmail.Fact{Label: t("server.mail.recording_storage.reason"), Value: reason})
 		}

@@ -61,6 +61,7 @@
     "event_app_signed_in": "Inloggad i appen",
     "event_codes_renewed": "Nya återställningskoder",
     "event_disabled": "Konto inaktiverat",
+    "event_email_changed": "E-postadress ändrad",
     "event_email_confirmed": "E-postadress bekräftad",
     "event_enabled": "Konto aktiverat",
     "event_factor_off": "Andra faktor borttagen",
@@ -696,7 +697,8 @@
     "import_column_missing": "Filen har ingen kolumn {column}.",
     "import_department_unknown": "Det finns ingen avdelning {value} som du får lägga till i.",
     "import_destination_unknown": "Ingen anknytning, grupp eller kö här har numret {value}.",
-    "import_did_unknown": "Inget nummer här passar {value}, eller så har en tidigare rad det redan. Utelämnat.",
+    "import_did_in_use": "{value} leder redan någonstans och behåller sitt mål. Utelämnat.",
+    "import_did_unknown": "Inget nummer här passar {value}. Utelämnat.",
     "import_invalid": "Det här är ingen CSV-fil med en rubrikrad och minst en rad under den.",
     "import_number_rounded": "Kalkylbladet har avrundat numret och de sista siffrorna är borta. Formatera kolumnen som text och spara filen igen.",
     "import_person_unknown": "Inget konto har adressen {value}. Tillagd utan person.",
@@ -6195,7 +6197,8 @@
     "row": "Rad",
     "run": "Importera",
     "run_one": "Importera {count} rad",
-    "run_other": "Importera {count} rader"
+    "run_other": "Importera {count} rader",
+    "save_left": "Spara de utelämnade raderna"
   },
   "incoming": {
     "after": "Efter",
@@ -8831,6 +8834,8 @@
     "forwarding_incomplete": "En vidarekopplingsregel saknar mål.",
     "forwarding_read_only": "Du kan se de här reglerna men inte ändra dem.",
     "import_intro": "Första raden anger kolumnerna: username, email, first_name, last_name, department och role. En användarexport från 3CX fungerar också. Alla får en lösenordslänk. Högst {max} rader.",
+    "import_mail": "Mejla alla deras lösenordslänk",
+    "import_mail_hint": "Av: länkarna visas en gång efter importen så att du kan lämna dem vidare.",
     "import_title": "Importera personer",
     "inside_callers": "{what}, interna uppringare",
     "invitation_expired": "Gick ut {date}",
@@ -10774,12 +10779,15 @@
         "subject_out": "Fax till {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Be administratören att låta servern rapportera ett godkänt DKIM eller SPF, eller att slå på personliga hemligheter.",
+        "dmarc_only_secret": "Skriv i stället till din personliga faxadress. Du hittar den i formuläret för att skicka fax.",
         "how_address": "Skicka ett fax genom att skriva till {address} med faxnumret i stället för <number> och bifoga dokumentet som PDF eller bild.",
         "how_subject": "Skicka ett fax genom att skriva till {address} med faxnumret som ämne och bifoga dokumentet som PDF eller bild.",
         "lead": "Ditt mejl till faxbrevlådan skickades inte som fax.",
         "lead_named": "Ditt mejl \"{subject}\" skickades inte som fax.",
         "reason": {
           "corrupt": "En bilaga kunde inte läsas.",
+          "dmarc_only": "Mejlservern rapporterade inte tillräckligt för att bevisa att mejlet är ditt.",
           "no_document": "Mejlet har inget att skicka. Bifoga en PDF eller en bild.",
           "not_allowed": "Ditt konto får inte skicka fax. Det behöver en faxlåda och en anknytning.",
           "number_missing": "Mejlet säger inte vilket nummer faxet ska till.",
@@ -11660,7 +11668,7 @@
       "mail_address": "Faxbrevlådans adress",
       "mail_address_help": "Till exempel fax@example.com. Med numret i adressen skriver man till fax+03023125417@example.com.",
       "mail_authserv_id": "Betrodd mejlserver",
-      "mail_authserv_id_help": "Namnet som din mejlserver skriver i rubriken Authentication-Results i de mejl den tar emot, till exempel mx.example.com. Dess resultat för DMARC, DKIM och SPF bevisar avsändaren. Tomt litar inte på någon rubrik.",
+      "mail_authserv_id_help": "Namnet som din mejlserver skriver i rubriken Authentication-Results i de mejl den tar emot, till exempel mx.example.com. Ett godkänt DKIM eller SPF för avsändarens domän bevisar avsändaren, ett godkänt DMARC ensamt gör det inte. Tomt litar inte på någon rubrik.",
       "mail_box_title": "Brevlåda",
       "mail_check": "Kontrollera brevlådan",
       "mail_check_failed": "Kontrollen fungerade inte.",

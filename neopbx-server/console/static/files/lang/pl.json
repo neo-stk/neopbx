@@ -61,6 +61,7 @@
     "event_app_signed_in": "Zalogowano w aplikacji",
     "event_codes_renewed": "Nowe kody odzyskiwania",
     "event_disabled": "Konto wyłączone",
+    "event_email_changed": "Zmieniono adres e-mail",
     "event_email_confirmed": "Adres e-mail potwierdzony",
     "event_enabled": "Konto włączone",
     "event_factor_off": "Usunięto drugi składnik",
@@ -696,7 +697,8 @@
     "import_column_missing": "Plik nie ma kolumny {column}.",
     "import_department_unknown": "Nie ma działu {value}, do którego możesz dodawać.",
     "import_destination_unknown": "Żaden numer wewnętrzny, grupa ani kolejka nie ma tu numeru {value}.",
-    "import_did_unknown": "Żaden numer nie pasuje tu do {value} albo ma go już wcześniejszy wiersz. Pominięto.",
+    "import_did_in_use": "{value} prowadzi już gdzie indziej i zachowuje swój cel. Pominięto.",
+    "import_did_unknown": "Żaden numer tutaj nie pasuje do {value}. Pominięto.",
     "import_invalid": "To nie jest plik CSV z wierszem nagłówka i co najmniej jednym wierszem pod nim.",
     "import_number_rounded": "Arkusz zaokrąglił ten numer i utracił ostatnie cyfry. Sformatuj kolumnę jako tekst i zapisz plik ponownie.",
     "import_person_unknown": "Żadne konto nie ma adresu {value}. Dodano bez osoby.",
@@ -6195,7 +6197,8 @@
     "row": "Wiersz",
     "run": "Importuj",
     "run_one": "Importuj {count} wiersz",
-    "run_other": "Importuj wiersze: {count}"
+    "run_other": "Importuj wiersze: {count}",
+    "save_left": "Zapisz pominięte wiersze"
   },
   "incoming": {
     "after": "Po",
@@ -8831,6 +8834,8 @@
     "forwarding_incomplete": "Reguła przekierowania nie ma celu.",
     "forwarding_read_only": "Możesz widzieć te reguły, ale nie możesz ich zmieniać.",
     "import_intro": "Pierwszy wiersz nazywa kolumny: username, email, first_name, last_name, department i role. Eksport użytkowników z 3CX też działa. Każdy dostaje link do hasła. Najwyżej {max} wierszy.",
+    "import_mail": "Wyślij każdemu link do hasła e-mailem",
+    "import_mail_hint": "Wyłączone: linki pojawią się raz po imporcie, aby można je było przekazać.",
     "import_title": "Importuj osoby",
     "inside_callers": "{what}, dzwoniący wewnętrzni",
     "invitation_expired": "Wygasło {date}",
@@ -10776,12 +10781,15 @@
         "subject_out": "Faks do {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Poproś administratora, aby serwer zgłaszał pozytywny wynik DKIM lub SPF, albo aby włączył osobiste sekrety.",
+        "dmarc_only_secret": "Napisz zamiast tego na swój osobisty adres faksowy. Znajdziesz go w formularzu wysyłania faksu.",
         "how_address": "Aby wysłać faks, napisz na {address} z numerem faksu w miejscu <number> i załącz dokument jako PDF lub obraz.",
         "how_subject": "Aby wysłać faks, napisz na {address} z numerem faksu jako tematem i załącz dokument jako PDF lub obraz.",
         "lead": "Twój e-mail do skrzynki faksowej nie został wysłany jako faks.",
         "lead_named": "Twój e-mail „{subject}” nie został wysłany jako faks.",
         "reason": {
           "corrupt": "Nie udało się odczytać załącznika.",
+          "dmarc_only": "Serwer poczty nie zgłosił wystarczająco dużo, aby potwierdzić, że e-mail jest od Ciebie.",
           "no_document": "E-mail nie zawiera nic do wysłania. Załącz PDF lub obraz.",
           "not_allowed": "Twoje konto nie może wysyłać faksów. Potrzebuje skrzynki faksowej i numeru wewnętrznego.",
           "number_missing": "E-mail nie mówi, na jaki numer ma iść faks.",
@@ -11662,7 +11670,7 @@
       "mail_address": "Adres skrzynki faksowej",
       "mail_address_help": "Na przykład fax@example.com. Z numerem w adresie pisze się na fax+03023125417@example.com.",
       "mail_authserv_id": "Zaufany serwer poczty",
-      "mail_authserv_id_help": "Nazwa, którą Twój serwer poczty wpisuje w nagłówek Authentication-Results odbieranych e-maili, na przykład mx.example.com. Jego wyniki DMARC, DKIM i SPF potwierdzają nadawcę. Puste nie ufa żadnemu nagłówkowi.",
+      "mail_authserv_id_help": "Nazwa, którą Twój serwer poczty wpisuje w nagłówek Authentication-Results odbieranych e-maili, na przykład mx.example.com. Pozytywny wynik DKIM lub SPF dla domeny nadawcy potwierdza nadawcę, sam pozytywny wynik DMARC nie. Puste nie ufa żadnemu nagłówkowi.",
       "mail_box_title": "Skrzynka pocztowa",
       "mail_check": "Sprawdź skrzynkę",
       "mail_check_failed": "Sprawdzenie się nie udało.",
