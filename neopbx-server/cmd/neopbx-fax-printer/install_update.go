@@ -901,6 +901,9 @@ func (u *linuxUpdate) finishInstall(token, version string, uid, app int) error {
 	if !waitFor(u.appWait, u.poll, func() bool { return !u.appRuns(uid) || u.stopped() }) {
 		return refusedRunning
 	}
+	if u.stopped() {
+		return refusedCancelled
+	}
 	if u.others(uid) {
 		return refusedOthers
 	}

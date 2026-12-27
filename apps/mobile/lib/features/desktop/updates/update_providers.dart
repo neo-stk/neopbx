@@ -1095,13 +1095,14 @@ class Updates extends Notifier<UpdateState> {
 
   /// [unasked]: by itself, so it has to stay quiet up to the end.
   Future<InstallOutcome> _install({required bool quitting, required bool unasked}) async {
-    final busyNow = _busyFromNow();
-    bool busy() => busyNow() || unasked && ref.read(quietMomentProvider).noise != null;
     final ready = state.ready;
     final updater = ref.read(updaterProvider);
-    if (ready == null || updater == null || _installing || busy() || state.failed != null || state.inPlace != null) {
+    if (ready == null || updater == null || _installing || state.failed != null || state.inPlace != null) {
       return InstallOutcome.notNow;
     }
+    final busyNow = _busyFromNow();
+    bool busy() => busyNow() || unasked && ref.read(quietMomentProvider).noise != null;
+    if (busy()) return InstallOutcome.notNow;
     // A password question belongs to "Install version …" alone, not to Quit
     if (quitting && linuxPackages.contains(updater.kind)) return InstallOutcome.notNow;
     _installing = true;
