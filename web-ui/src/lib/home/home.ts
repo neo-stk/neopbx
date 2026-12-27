@@ -636,6 +636,14 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				}),
 				actionLabel: t('home.att_emergency_action')
 			};
+		case 'site_own_line':
+			return {
+				title: tn('home.att_own_line_title_one', 'home.att_own_line_title_other', item.count, {
+					site: d.site ?? ''
+				}),
+				detail: t(d.line_state === 'refused' ? 'home.att_own_line_refused' : 'home.att_own_line_silent'),
+				actionLabel: t('sites.open')
+			};
 		case 'rtp_blocked_port':
 			return {
 				title: t('home.att_rtp_blocked_title'),

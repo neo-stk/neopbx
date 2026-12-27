@@ -41,13 +41,16 @@ type Site struct {
 	// EmergencyCallerID is the number (E.164) an emergency call from a
 	// device at the site shows, after the device's and the extension's
 	// and before the department's and the server's (#1859); "" for none.
-	EmergencyCallerID string       `json:"emergency_caller_id"`
-	Enabled           bool         `json:"enabled"`
-	Settings          sbc.Settings `json:"settings"`
-	Paired            bool         `json:"paired"`
-	GatewayHost       string       `json:"gateway_host"`
-	GatewayVersion    string       `json:"gateway_version"`
-	GatewayArch       string       `json:"gateway_arch"`
+	EmergencyCallerID string `json:"emergency_caller_id"`
+	// EmergencyLine is the line on the site's own network its gateway places
+	// emergency calls over while the server is away (#2868), nil for none.
+	EmergencyLine  *Line        `json:"emergency_line"`
+	Enabled        bool         `json:"enabled"`
+	Settings       sbc.Settings `json:"settings"`
+	Paired         bool         `json:"paired"`
+	GatewayHost    string       `json:"gateway_host"`
+	GatewayVersion string       `json:"gateway_version"`
+	GatewayArch    string       `json:"gateway_arch"`
 	// GatewayLANAddress is the gateway's address in the office, where the
 	// phones there connect to; "" until it connected.
 	GatewayLANAddress string      `json:"gateway_lan_address"`
@@ -99,14 +102,15 @@ var (
 
 // Refusals lists every refusal, for the test that each has its text.
 var Refusals = []error{ErrNotFound, ErrName, ErrNameTaken, ErrDepartment, ErrDepartmentRequired, ErrSettings, ErrCode,
-	ErrDevice, ErrDeviceKind, ErrDeviceTaken, ErrDeviceDepartment}
+	ErrDevice, ErrDeviceKind, ErrDeviceTaken, ErrDeviceDepartment, ErrLineAddress, ErrLineInvalid, ErrLineNone, ErrLineGateway,
+	ErrLineTestNumber, ErrLineTestRunning, ErrLineTestLimit}
 
 // CodeTTL is how long a pairing code works.
 const CodeTTL = 24 * time.Hour
 
 const maxNameLen = 80
 
-const siteColumns = `s.id, s.name, s.department_id, s.country, s.emergency_caller_id, s.enabled, s.settings, s.secret_hash, s.code_expires_at, s.gateway_host,
+const siteColumns = `s.id, s.name, s.department_id, s.country, s.emergency_caller_id, s.emergency_line, s.enabled, s.settings, s.secret_hash, s.code_expires_at, s.gateway_host,
 	s.gateway_version, s.gateway_arch, COALESCE(s.gateway_lan_address, ''), s.paired_at, s.last_seen_at, s.last_address, s.created_at, s.updated_at,
 	(SELECT COUNT(*) FROM site_devices d WHERE d.site_id = s.id),
 	(SELECT COUNT(*) FROM site_phones p WHERE p.site_id = s.id)`
@@ -115,9 +119,9 @@ func scan(row interface{ Scan(...any) error }) (Site, error) {
 	var s Site
 	var dept sql.NullInt64
 	var enabled int
-	var settings string
+	var settings, line string
 	var codeExp, paired, seen httpx.Time
-	err := row.Scan(&s.ID, &s.Name, &dept, &s.Country, &s.EmergencyCallerID, &enabled, &settings, &s.secretHash, &codeExp, &s.GatewayHost, &s.GatewayVersion,
+	err := row.Scan(&s.ID, &s.Name, &dept, &s.Country, &s.EmergencyCallerID, &line, &enabled, &settings, &s.secretHash, &codeExp, &s.GatewayHost, &s.GatewayVersion,
 		&s.GatewayArch, &s.GatewayLANAddress, &paired, &seen, &s.LastAddress, &s.CreatedAt, &s.UpdatedAt, &s.DeviceCount, &s.PhoneCount)
 	if err != nil {
 		return s, err
@@ -129,6 +133,7 @@ func scan(row interface{ Scan(...any) error }) (Site, error) {
 	s.Enabled = enabled == 1
 	_ = json.Unmarshal([]byte(settings), &s.Settings)
 	s.Settings = s.Settings.WithDefaults()
+	s.EmergencyLine = readLine(line)
 	s.Paired = s.secretHash != ""
 	s.PairedAt, s.LastSeenAt = ptr(paired), ptr(seen)
 	if !codeExp.IsZero() && codeExp.After(time.Now()) {

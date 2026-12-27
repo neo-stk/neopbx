@@ -34,6 +34,8 @@ This page is the design and the reference for people who work on it. The code:
   the phones that registered through it, the calls on it, and the last refusal.
 - An admin changes a gateway's settings in the console; the server pushes them to the gateway over
   the tunnel (HOST-09).
+- A site with a line of its own reaches the emergency services over it while the gateway can't reach
+  the server ([A line of the site's own](#a-line-of-the-sites-own)).
 
 Not part of it: two gateways for one site with failover (HOST-08), phones that run the gateway
 themselves (PHN-30), the apps' tunnel (CLI-28), and audio that stays in the office when two phones
@@ -108,9 +110,9 @@ type (1 byte) | length (3 bytes, big endian) | body
 
 | Type | Direction | Body |
 |---|---|---|
-| `hello` | gateway to server | JSON: the secret, version, host name, architecture, LAN address |
-| `welcome` | server to gateway | JSON: the site's id and name, the settings, the certificate pins |
-| `config` | server to gateway | JSON: new settings or pins |
+| `hello` | gateway to server | JSON: the secret, version, host name, architecture, LAN address, and in `can` what it knows (`emergency_line`) |
+| `welcome` | server to gateway | JSON: the site's id and name, the settings, the certificate pins, and the site's own emergency line for a gateway that knows one |
+| `config` | server to gateway | JSON: new settings, pins or emergency line |
 | `sip` | both | flow id (2-byte length and text), then one SIP message as it is on the wire |
 | `media` | both, only on the WebSocket | session id (4 bytes), RTCP flag (1 byte), the RTP or RTCP packet |
 | `stats` | gateway to server | JSON: phones, calls, packets and bytes each way, every 30 seconds |
@@ -118,6 +120,7 @@ type (1 byte) | length (3 bytes, big endian) | body
 | `prov-open`, `prov-data`, `prov-close` | both | a provisioning connection: its id, bytes, the end |
 | `prov-window` | both | a provisioning connection's id and how many more bytes its reader has room for (4 bytes each) |
 | `ping`, `pong` | both | up to 32 bytes that start with a number; the gateway pings every 2 seconds and counts the round trip |
+| `line` | both | JSON about the site's own emergency line. To the server: how the line is, a call that went over it, how a test call went. To the gateway: a call the server has written down, a test call to make |
 | `end` | server to gateway, only on the WebSocket | text: why the server ends the connection. On QUIC the reason goes with the close |
 
 On QUIC a `media` frame is a datagram with the same body (session id, RTCP flag, packet); it is
@@ -195,7 +198,8 @@ taking them for offline until Asterisk's next round.
 A call that the server has not answered at all, not even with a `100`, waits at the gateway. When the
 tunnel ends, the next one brings it to the server, emergency calls first. The gateway refuses it with
 `503 Service Unavailable` once it gives the server up, so the phone can try its next line and the
-caller knows to take another phone:
+caller knows to take another phone. At a site with [a line of its own](#a-line-of-the-sites-own) the emergency
+calls go there instead; the table is for a site without one, and for a call that line does not take:
 
 | | An ordinary call | An emergency call |
 |---|---|---|
@@ -219,10 +223,70 @@ may have a silent call for that long.
 
 At most 256 calls or 2 MB of them wait, and as many emergency calls beside them.
 
-Nothing dials again by itself. A caller at a site without a second way out, such as a mobile phone, has
+Nothing dials again by itself. A caller at a site without a second way out, such as a line of its own or a mobile phone, has
 no emergency call for those seconds: they have to hang up and dial again until the call goes through,
 which it does within a few seconds of the server being up. Tell the people at such a site, and restart
 the server while nobody is there.
+
+### A line of the site's own
+
+A site can have one line for emergency calls while the server is away: a device on the site's network
+that takes calls over SIP on UDP, such as an analogue adapter with an outside port, a mobile gateway, or
+the router with the office's phone line. The gateway calls the emergency numbers of the site's country
+over it, in every form the server reads there (`0112`, `9112` with an outside line of 9), and nothing
+else. The server keeps the line's settings and gives them to the gateway with the numbers, and the
+gateway keeps them in `state.json`, so the line works when gateway and server lost power together.
+
+| The server | When a call to 112 goes over the site's line |
+|---|---|
+| is there | Never: the server has the call |
+| said goodbye | At once |
+| the tunnel ended otherwise | After 2 seconds without a new tunnel |
+| is silent | After 8 seconds of silence: 6 for the gateway to give the tunnel up, 2 for its search |
+
+A silent server may have got the call as well, so the emergency services can get a second call that
+nobody speaks on; the gateway cancels it as soon as it reaches the server.
+
+- **A line that does not take the call** changes nothing: when it refuses or says nothing for 4 seconds,
+  the call waits for the server as at a site without a line, and hears `503` when that is over. So does
+  a call when all calls the line takes at once are in use (`calls`, 1 unless set).
+- **A call stays where it is.** Once it rings on the line it stays there when the server is back, and
+  one that was answered ends only when one of the two hangs up. If the phone's confirmation of the
+  answer never comes, the call goes on as long as the phone sends sound.
+- **Who may use it:** any phone with an address in one of the gateway's own private networks. The
+  gateway can't check a phone's password without the server. It has no list of who may call, because a
+  call to the emergency services must not fail for that.
+- **Afterwards** the gateway tells the server about every call, with the time, the phone's address and
+  the user name the phone gave, which nobody checked. The server writes it into the call log and the
+  event log and tells the people on site ([who hears of an emergency call](trunks-and-call-rules.md)).
+  Their phones ring only for a call of the last 5 minutes. Until the server has written a call down, the
+  gateway keeps it in `line-calls.json`, at most 200.
+- **The number shown** is the site's emergency caller ID, in From and `P-Asserted-Identity`. Whether the
+  device or its line uses it is up to them.
+- **Audio** goes through the gateway, from the phone to the device. The two agree on the codec
+  themselves, so the device needs one the phone has; G.711 works with every phone.
+
+**Phones keep dialling.** A phone whose registration has run out may refuse to dial. So while the server
+is away, the gateway of a site with a line answers a phone's `REGISTER` itself, for 60 seconds at
+most. This is a registration nowhere on the server, and the phone's next `REGISTER` goes to the server
+once it is back. An ordinary number hears `503` at once.
+
+**The check.** Every minute the gateway asks the device whether it is there: with the account, when one
+is set (`REGISTER`), else with `OPTIONS`. The site's page and Admin Home say when it doesn't answer or
+refuses the account. The answer is for the admin only: a call is tried whatever the last check said.
+
+**The test call** on the site's page calls an ordinary number over the line, plays a tone for 5 seconds
+to whoever takes it and hangs up. A site makes at most 10 within 24 hours. No emergency number can be
+tested, and an emergency call ends a test call.
+
+**Setting it up.** Give the device a fixed address and a line that is in the building. If it asks for a
+password, make an account that is only for this, because the password is also in the gateway's
+`state.json`, which only its own user can read. If a gateway is lost or stolen, change that password on
+the device. The people at the site should know that only emergency numbers work while the server is
+away.
+
+A gateway from before this knows no such line. It gets neither the settings nor the password, answers
+`503` as before, and the site's page says that it needs an update.
 
 ## Signalling
 
@@ -428,7 +492,7 @@ under the site.
 
 | Table | Columns |
 |---|---|
-| `sites` | `id`, `name` (unique), `department_id` (nullable, on delete cascade), `country` (the country of the site's department for emergency numbers and tones, the same on every site of that department, empty for the server's), `emergency_caller_id` (E.164, what emergency calls from phones at the site show, empty for none), `enabled`, `settings` (JSON: `sip_port`, `media_ports`, `provisioning_port`, `provisioning_http_port`, `pnp`, `log_level`), `secret_hash`, `code_hash`, `code_expires_at`, `gateway_host`, `gateway_version`, `gateway_arch`, `gateway_lan_address` (from the hello, null until the gateway connected), `paired_at`, `last_seen_at`, `last_address`, timestamps |
+| `sites` | `id`, `name` (unique), `department_id` (nullable, on delete cascade), `country` (the country of the site's department for emergency numbers and tones, the same on every site of that department, empty for the server's), `emergency_caller_id` (E.164, what emergency calls from phones at the site show, empty for none), `emergency_line` (JSON: `address`, `port`, `user`, `password` sealed with the server's secret, `calls`; empty for none), `enabled`, `settings` (JSON: `sip_port`, `media_ports`, `provisioning_port`, `provisioning_http_port`, `pnp`, `log_level`), `secret_hash`, `code_hash`, `code_expires_at`, `gateway_host`, `gateway_version`, `gateway_arch`, `gateway_lan_address` (from the hello, null until the gateway connected), `paired_at`, `last_seen_at`, `last_address`, timestamps |
 | `site_devices` | `site_id`, `device_id` (unique, on delete cascade) |
 | `site_phones` | `site_id`, `device_id`, `lan_address`, `user_agent`, `last_seen_at`: who registered through the gateway |
 | `site_discovered` | `site_id`, `mac`, `vendor`, `model`, `firmware`, `lan_address`, `last_seen_at`: plug and play |
@@ -453,20 +517,23 @@ department.
 | `DELETE /api/sites/{id}` | Deletes a site; its gateway is cut off |
 | `POST /api/sites/{id}/code` | A new pairing code and the install line (step-up for browser sessions) |
 | `POST /api/sites/{id}/unpair` | Forgets the gateway: its secret stops working |
-| `GET /api/sites/{id}/status` | The tunnel: connected, transport, since, round trip, calls, counters, the last refusal |
+| `PUT`, `DELETE /api/sites/{id}/emergency-line` | The line of the site's own for emergency calls (step-up for browser sessions). The password goes in and never comes out |
+| `POST /api/sites/{id}/emergency-line/test` | A test call over it to an ordinary number (step-up for browser sessions) |
+| `GET /api/sites/{id}/status` | The tunnel: connected, transport, since, round trip, calls, counters, the last refusal; how the site's own line is and its last test call |
 | `GET`, `PUT /api/sites/{id}/devices` | The devices that may come through the gateway |
 | `GET /api/sites/{id}/phones` | The phones seen there and the phones found by plug and play |
 | `POST /api/sites/pair` | The gateway redeems its code; no sign-in |
 
 Audit actions: `site.created`, `site.updated`, `site.deleted`, `site.code_made`, `site.paired`,
-`site.unpaired`, `site.devices_changed`.
+`site.unpaired`, `site.devices_changed`, `site.emergency_line_set`, `site.emergency_line_removed`,
+`site.emergency_line_tested`.
 
 The tunnel's WebSocket is `/ws/sites`, authenticated by the gateway's secret in the
 `Authorization` header; it is not part of the API.
 
 ### The command line
 
-`neopbx sites list|countries|show|create|update|delete|code|unpair|status|devices|set-devices|phones|discovered`;
+`neopbx sites list|countries|show|create|update|delete|code|unpair|status|devices|set-devices|phones|discovered|set-emergency-line|remove-emergency-line|test-emergency-line`;
 `neopbx sites update 2 --country AT` gives a site and every other site of its department that country
 ([neopbx sites](https://docs.neopbx.org/command-line/reference/sites)).
 
@@ -475,7 +542,7 @@ The tunnel's WebSocket is `/ws/sites`, authenticated by the gateway's secret in 
 **Lines › Sites** lists the sites with their department, the gateway's state and version, and the
 phones. **Add site** opens a sheet, with the site's **Country** for emergency numbers and tones and its **Emergency caller ID**
 ([A site in another country](trunks-and-call-rules.md#a-site-in-another-country)). A site's page shows the gateway's state, **Pair a gateway**
-(a step-up, then a dialog with the code and the install line), the devices of the site, the phones
+(a step-up, then a dialog with the code and the install line), **Own line for emergency calls**, the devices of the site, the phones
 seen there and the last refusal, the gateway's settings, **Forget gateway** and **Delete site**.
 
 ## The gateway
@@ -489,7 +556,7 @@ neopbx-sbc version
 
 | Flag or variable | Default | What |
 |---|---|---|
-| `--state-dir`, `SBC_STATE_DIR` | `/var/lib/neopbx-sbc` | The folder of `state.json` |
+| `--state-dir`, `SBC_STATE_DIR` | `/var/lib/neopbx-sbc` | The folder of `state.json` and `line-calls.json` |
 | `--lan`, `SBC_LAN_ADDRESS` | found from the route to the server | The LAN address phones use |
 | `--status`, `SBC_STATUS_ADDRESS` | `127.0.0.1:5098` | Status as JSON at `/status` and Prometheus metrics at `/metrics`; on the loopback address only unless set |
 
@@ -559,6 +626,10 @@ fixed limit, and the status counts phones and calls.
 - `sites/restart_test.go`: the server's end stops, vanishes and comes back, with ordinary calls and calls
   to 112 placed before and meanwhile; a line that stands still for 4, 8 and 16 seconds with a call up; a
   line that loses 30 % each way; a gateway the server refuses.
+- `sites/line_test.go`: calls over a line of the site's own after a goodbye, a tunnel that ended and a silent
+  server; a line that refuses or says nothing; what other phones and numbers hear meanwhile; a gateway that starts
+  without the server; one that knows no line; the test call. `sbc/gateway/ownline_test.go`: an emergency call during a
+  test call, and a phone whose confirmation never comes.
 - `sites/ports_test.go`: a phone rings after a stop, a kill and a long break without a new sign-in; a
   port that is taken; who gets a kept port, and how often the row is written.
 - `sites/media_ports_test.go`: a call to 112 beside calls that wait, with sound before the answer,
@@ -571,8 +642,8 @@ fixed limit, and the status counts phones and calls.
   connections pass. Registration through the gateway; calls from the office to a phone at the
   server, back, and between the two office phones, each with audio checked by frequency both ways;
   the tunnel cut and a call to the office once it is back; a phone of the office that speaks for a
-  device of another site, refused before Asterisk. The same runs with phones on TCP and a tunnel over
-  the WebSocket.
+  device of another site, refused before Asterisk; and, once the server is away, a call to 112 over a line of the
+  site's own with audio both ways and a hold. The same runs with phones on TCP and a tunnel over the WebSocket.
 - `install/sbc/test.sh`: the install script and the unit on Debian and Ubuntu in a container that
   boots systemd.
 - `web-ui/e2e/sites/sites.spec.ts`: the pages against the seeded server.
@@ -584,9 +655,9 @@ fixed limit, and the status counts phones and calls.
 - Two gateways for one site with failover (HOST-08, #636).
 - SIP over TLS between phones and the gateway on the LAN (#637): the gateway has no certificate that
   phones trust for its LAN address.
-- Calls while the tunnel is down, emergency calls over a line of the site included (#2868): the
-  gateway answers `503` and has no line of its own. A site needs another way to reach the emergency
-  services, such as a mobile phone.
+- Ordinary calls while the tunnel is down: the gateway answers `503`.
+- The site's own emergency line when the server is there and none of its lines takes the call (#3243),
+  calls that come in on it, such as the emergency service calling back (#3244), and TLS to its device (#3245).
 - The apps' own tunnel (CLI-28) and phones that run the gateway (PHN-30).
 - A test of the gateway's plug and play answer, and the end-to-end test through a NAT that allows
   only outbound connections (#638).

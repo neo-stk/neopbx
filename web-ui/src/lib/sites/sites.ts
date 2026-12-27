@@ -7,7 +7,8 @@
 
 import type { Device } from '#lib/api/extensions.ts';
 import type { Extension } from '#lib/api/extensions.ts';
-import type { RefusalReason, Site, SiteCountries, SiteState } from '#lib/api/sites.ts';
+import type { LineState, RefusalReason, Site, SiteCountries, SiteState } from '#lib/api/sites.ts';
+import type { SiteLineTest } from '#lib/api/sites.ts';
 
 export const STATE_KEY: Readonly<Record<SiteState, string>> = {
 	connected: 'sites.state_connected',
@@ -49,6 +50,53 @@ export const LOG_LEVEL_KEY: Readonly<Record<'error' | 'info' | 'debug', string>>
 	info: 'sites.log_info',
 	debug: 'sites.log_debug'
 };
+
+export const LINE_KEY: Readonly<Record<LineState, string>> = {
+	ok: 'sites.line_ok',
+	silent: 'sites.line_silent',
+	refused: 'sites.line_refused',
+	unknown: 'sites.line_unknown',
+	outdated_gateway: 'sites.line_outdated'
+};
+
+export const LINE_TONE: Readonly<Record<LineState, 'good' | 'danger' | 'waiting' | 'neutral'>> = {
+	ok: 'good',
+	silent: 'danger',
+	refused: 'danger',
+	unknown: 'neutral',
+	outdated_gateway: 'waiting'
+};
+
+/** What the last test call over a site's own line came to, as a language key */
+export function lineTestKey(test: Pick<SiteLineTest, 'outcome' | 'reason' | 'status'>): string {
+	if (!test.outcome) return 'sites.line_test_running';
+	if (test.outcome === 'answered') return 'sites.line_test_answered';
+	if (test.reason === 'busy') return 'sites.line_test_busy';
+	return test.status ? 'sites.line_test_refused' : 'sites.line_test_failed';
+}
+
+export interface LineForm {
+	address: string;
+	port: string;
+	/** The device asks for a password */
+	login: boolean;
+	user: string;
+	calls: string;
+}
+
+/** The language key of each field of the line that does not hold; the server has the last word */
+export function lineErrors(f: LineForm): Partial<Record<keyof LineForm, string>> {
+	const out: Partial<Record<keyof LineForm, string>> = {};
+	const address = f.address.trim();
+	if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(address) && !/^[\da-f:.]*:[\da-f:.]*$/i.test(address)) {
+		out.address = 'sites.line_address_invalid';
+	}
+	if (!portOk(f.port)) out.port = 'sites.port_invalid';
+	if (f.login && !/^\S+$/.test(f.user.trim())) out.user = 'sites.line_user_invalid';
+	const calls = Number(f.calls.trim());
+	if (!/^\d{1,2}$/.test(f.calls.trim()) || calls < 1 || calls > 30) out.calls = 'sites.line_calls_invalid';
+	return out;
+}
 
 /** A port as typed: 1 to 65535, or 0 when the port may be off */
 export function portOk(text: string, zeroOff = false): boolean {

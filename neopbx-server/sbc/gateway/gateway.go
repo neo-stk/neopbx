@@ -50,6 +50,7 @@ type Gateway struct {
 	link  sbc.Link
 	out   *outbox // writes into link
 	gone  bool    // nothing came over link for goneAfter
+	away  bool    // nothing came over link for ownAfter
 	byWS  bool    // the last tunnel was a WebSocket
 	// holdUntil is how long after its end calls wait for the next tunnel;
 	// goodbye is whether the server said that it stops
@@ -155,6 +156,11 @@ func (g *Gateway) Run(ctx context.Context) error {
 		return err
 	}
 	defer g.lan.close()
+	g.lan.own.load()
+	g.mu.Lock()
+	line := g.state.Line
+	g.mu.Unlock()
+	g.lan.own.apply(ctx, line)
 	go g.report(ctx)
 	go g.lan.tidy(ctx)
 	g.keepUp(ctx)
@@ -201,6 +207,7 @@ func (g *Gateway) welcome(ctx context.Context, body []byte) error {
 	g.mu.Lock()
 	g.state.SiteName = w.SiteName
 	g.state.Settings = w.Settings
+	g.state.Line = w.Line
 	for _, p := range w.Pins {
 		if n, ok := sbc.NormalizePin(p); ok && !slices.Contains(g.state.Pins, n) {
 			g.state.Pins = append(g.state.Pins, n)
@@ -217,7 +224,11 @@ func (g *Gateway) welcome(ctx context.Context, body []byte) error {
 		g.log().Errorf("save the state: %v", err)
 	}
 	g.log().SetLevel(settings.LogLevel)
-	return g.lan.apply(ctx, settings)
+	if err := g.lan.apply(ctx, settings); err != nil {
+		return err
+	}
+	g.lan.own.apply(ctx, w.Line)
+	return nil
 }
 
 func (g *Gateway) mediaLoop(ctx context.Context, l sbc.Link) {

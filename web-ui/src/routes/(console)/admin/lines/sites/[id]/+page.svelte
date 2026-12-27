@@ -2,7 +2,8 @@
   A remote site (/sites/<id>, trunk.view): the gateway's state (connected
   or not, over what, since when, from where, its version and round trip),
   the devices that may come through it, the phones seen there and those
-  found by plug and play, and the last request the server refused. With
+  found by plug and play, the last request the server refused, and the
+  site's own line for emergency calls (LineSection). With
   trunk.edit from a system role: Pair a gateway (a step-up, then the code
   and the install line), Edit, Choose devices, and Forget gateway and
   Delete site in the danger zone. The state follows the tunnel every
@@ -67,6 +68,7 @@
 	import SiteSheet from '../SiteSheet.svelte';
 	import CodeDialog from './CodeDialog.svelte';
 	import DevicesSheet from './DevicesSheet.svelte';
+	import LineSection from './LineSection.svelte';
 
 	const allowed = can('trunk.view');
 	const canEdit = canWrite('trunk.edit');
@@ -99,16 +101,20 @@
 		untrack(() => void load());
 	});
 
-	// The tunnel's state follows the gateway.
+	// The tunnel's state follows the gateway, a test call over the site's own
+	// line closer.
+	const testing = $derived(status?.emergency_line?.test?.outcome === '');
+	let again = $state(0);
 	$effect(() => {
 		if (!allowed || !id) return;
+		void again;
 		const siteId = id;
 		return poll(
 			async () => {
 				status = await getSiteStatus(siteId);
 				if (site && status.state !== site.state) void load();
 			},
-			{ every: 15000 }
+			{ every: testing ? 2000 : 15000 }
 		);
 	});
 
@@ -372,6 +378,20 @@
 			{#if !site.paired}<p class="note">{t('sites.how_note')}</p>{/if}
 		</section>
 
+		<LineSection
+			{site}
+			status={status?.emergency_line ?? null}
+			{canEdit}
+			{busy}
+			{act}
+			onsaved={(s, message) => {
+				site = s;
+				line = { message, tone: 'ok' };
+				again++;
+			}}
+			ontested={() => again++}
+		/>
+
 		<section class="section" aria-labelledby="site-devices-title">
 			<div class="section-head">
 				<h2 id="site-devices-title">{t('sites.devices_title')}</h2>
@@ -483,7 +503,7 @@
 		/>
 	{/if}
 	{#if code}
-		<CodeDialog {code} name={site.name} onclose={() => (code = null)} />
+		<CodeDialog {code} name={site.name} ownLine={!!site.emergency_line} onclose={() => (code = null)} />
 	{/if}
 	<StepUpHost />
 {/if}

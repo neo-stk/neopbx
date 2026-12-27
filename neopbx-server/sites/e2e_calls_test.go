@@ -151,7 +151,7 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 	own := netip.MustParseAddr(pbx.Sandbox.IP)
 	astIP := netip.MustParseAddr(pbx.Asterisk.IP)
 	svc := New(Options{DB: f.db, Asterisk: netip.AddrPortFrom(astIP, 5060), AsteriskMedia: astIP,
-		Bind: func(int64) netip.Addr { return own }})
+		Bind: func(int64) netip.Addr { return own }, Secrets: plainSecrets{}})
 	url, pin := serveGateways(t, svc)
 	if tunnel == "websocket" {
 		svc.SetTunnelPort(0) // QUIC is off
@@ -266,6 +266,41 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 		t.Fatalf("the refusal was not noted: %+v", l)
 	}
 	pbx.AssertIdle(ctx)
+
+	// The server goes away. An office phone still registers, and its call to the
+	// emergency services goes out over the site's own line, here another phone of
+	// the farm that asks nobody; an ordinary call fails at once (#2868).
+	line := farm.Phone("line", phonefarm.Tone(phonefarm.Tones[4]))
+	at := netip.MustParseAddrPort(line.Addr())
+	if err := f.tx(func(tx *store.Tx) error {
+		return SaveLine(f.ctx, tx, svc.o.Secrets, office, LineInput{Address: at.Addr().String(), Port: int(at.Port())})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	svc.Push(f.ctx, office.ID)
+	waitFor(t, "the line is there", func() bool { return svc.LineStatus(office.ID).State == sbc.LineOK })
+	svc.Stop()
+	waitFor(t, "the server is away", func() bool { return !gw.Status().Connected })
+	must(t, annaPhone.Register(ctx))
+	out, err := annaPhone.Dial(ctx, "112")
+	must(t, err)
+	in, err := line.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, line.Tone()))
+	must(t, in.HearsOnly(ctx, annaPhone.Tone()))
+	must(t, out.Hold(ctx))
+	must(t, out.Resume(ctx))
+	must(t, in.HearsOnly(ctx, annaPhone.Tone()))
+	time.Sleep(2 * time.Second) // the time calls wait for a new tunnel
+	ordinary, err := benPhone.Dial(ctx, "203")
+	must(t, err)
+	if code, err := ordinary.WaitFailed(ctx); err != nil || code != 503 {
+		t.Errorf("an ordinary call hears %d, %v", code, err)
+	}
+	must(t, in.Hangup(ctx))
+	must(t, out.WaitEnded(ctx))
 }
 
 func must(t *testing.T, err error) {

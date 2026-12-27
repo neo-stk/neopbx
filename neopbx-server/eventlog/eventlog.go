@@ -132,6 +132,11 @@ const (
 	// phones that sign in with their own password and kept working
 	// (console/identity, rule 2).
 	CodeLinkedPhonesKept = "accounts.linked_phones_kept"
+	// A remote site called an emergency number over a line of its own while
+	// the server was away, or tried to (details: site, number, address, user:
+	// what the phone called itself, which nobody checked).
+	CodeSiteEmergencyCall       = "site.emergency_call"
+	CodeSiteEmergencyCallFailed = "site.emergency_call_failed"
 )
 
 // Codes lists every code with its level and source.
@@ -177,6 +182,9 @@ var Codes = map[string][2]string{
 	CodeDirectoryUnchecked:   {LevelWarning, SourceAccounts},
 	CodeDirectorySyncHeld:    {LevelWarning, SourceAccounts},
 	CodeLinkedPhonesKept:     {LevelWarning, SourceAccounts},
+
+	CodeSiteEmergencyCall:       {LevelWarning, SourceServer},
+	CodeSiteEmergencyCallFailed: {LevelError, SourceServer},
 }
 
 // Event is one entry of the event log.

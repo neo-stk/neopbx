@@ -14,7 +14,18 @@
 	import Time from '#lib/ui/Time.svelte';
 	import ValueField from '#lib/ui/ValueField.svelte';
 
-	let { code, name, onclose }: { code: SiteCode; name: string; onclose: () => void } = $props();
+	let {
+		code,
+		name,
+		ownLine = false,
+		onclose
+	}: {
+		code: SiteCode;
+		name: string;
+		/** The site has a line of its own for emergency calls */
+		ownLine?: boolean;
+		onclose: () => void;
+	} = $props();
 </script>
 
 <Dialog class="site-code-dialog" size="large" title={t('sites.code_title', { name })} {onclose}>
@@ -24,7 +35,7 @@
 		<p class="note">{t('sites.code_until')} <Time value={code.expires_at} relative={false} /></p>
 		<CodeBlock code={code.install_command} title={t('sites.install_label')} />
 		<CodeBlock code={code.pair_command} title={t('sites.pair_label')} />
-		<p class="down">{t('sites.gateway_down_calls')}</p>
+		<p class="down">{ownLine ? t('sites.gateway_down_own_line') : t('sites.gateway_down_calls')}</p>
 	</div>
 	{#snippet footer()}
 		<Button variant="primary" onclick={onclose}>{t('common.close')}</Button>

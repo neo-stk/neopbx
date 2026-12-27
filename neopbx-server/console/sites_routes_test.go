@@ -217,3 +217,60 @@ func TestSitesBelongToTheWholeServer(t *testing.T) {
 		}
 	})
 }
+
+// The emergency line of the site's own (#2868): set and removed with a step-up by
+// whoever may change the server's lines, its password never given out again nor
+// kept for another device, and a test call only while a gateway is there.
+func TestASitesOwnEmergencyLine(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		id := owner.do("POST", "/api/sites", map[string]any{"name": "Office"}).want(t, 201, "create").data()["id"].(string)
+		path := "/api/sites/" + id + "/emergency-line"
+		line := map[string]any{"address": "192.168.1.30", "user": "gateway", "password": "adapter-secret"}
+		if r := owner.do("PUT", path, line); r.status != 403 || r.code() != "step_up_required" {
+			t.Fatalf("without a step-up: %d %s", r.status, r.raw)
+		}
+		owner.stepUp(ownerPassword)
+		got := owner.do("PUT", path, line).want(t, 200, "set").data()["emergency_line"].(map[string]any)
+		if got["address"] != "192.168.1.30" || got["port"] != 5060.0 || got["calls"] != 1.0 || got["has_password"] != true || got["user"] != "gateway" {
+			t.Fatalf("the line %v", got)
+		}
+		for _, bad := range []map[string]any{{"address": "203.0.113.7"}, {"address": "adapter.lan"}, {"address": ""},
+			{"address": "192.168.1.30", "port": 70000}, {"address": "192.168.1.30", "calls": 31}, {"address": "192.168.1.30", "user": "a b"},
+			{"address": "192.168.1.30", "user": "a", "password": "a\r\nb"}} {
+			if r := owner.do("PUT", path, bad); r.status != 400 {
+				t.Errorf("%v: %d %s", bad, r.status, r.raw)
+			}
+		}
+		keeps := owner.do("PUT", path, map[string]any{"address": "192.168.1.30", "user": "gateway", "calls": 2}).want(t, 200, "calls").data()["emergency_line"].(map[string]any)
+		other := owner.do("PUT", path, map[string]any{"address": "192.168.1.31", "user": "gateway"}).want(t, 200, "another device").data()["emergency_line"].(map[string]any)
+		if keeps["has_password"] != true || keeps["calls"] != 2.0 || other["has_password"] != false {
+			t.Errorf("the password after a change: %v, for another device %v", keeps, other)
+		}
+		owner.do("PUT", path, line).want(t, 200, "set again")
+		st := owner.do("GET", "/api/sites/"+id+"/status", nil).want(t, 200, "status").data()["emergency_line"].(map[string]any)
+		if st["state"] != "unknown" || st["test"] != nil {
+			t.Errorf("the line's state %v", st)
+		}
+		if r := owner.do("POST", path+"/test", map[string]any{"number": "112"}); r.status != 400 || r.code() != "site_line_test_number" {
+			t.Errorf("a test call to 112: %d %s", r.status, r.raw)
+		}
+		if r := owner.do("POST", path+"/test", map[string]any{"number": "+493023125000"}); r.status != 409 || r.code() != "site_line_gateway" {
+			t.Errorf("a test call without a gateway: %d %s", r.status, r.raw)
+		}
+		owner.do("DELETE", path, nil).want(t, 200, "remove")
+		if r := owner.do("DELETE", path, nil); r.status != 404 || r.code() != "site_line_none" {
+			t.Errorf("removed twice: %d %s", r.status, r.raw)
+		}
+		audit := string(owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit").raw)
+		for _, action := range []string{"site.emergency_line_set", "site.emergency_line_removed"} {
+			if !strings.Contains(audit, `"`+action+`"`) {
+				t.Errorf("no audit entry %s", action)
+			}
+		}
+		if all := audit + string(owner.do("GET", "/api/sites", nil).raw); strings.Contains(all, "adapter-secret") {
+			t.Error("the password shows")
+		}
+	})
+}

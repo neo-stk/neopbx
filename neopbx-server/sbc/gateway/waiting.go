@@ -36,6 +36,10 @@ type waitingCall struct {
 	due     bool      // the server is to get the INVITE, or its CANCEL once refused
 	sent    bool      // the INVITE went into a tunnel
 	settled bool      // the server answered the CANCEL or refused the INVITE
+	// trying is a call the site's own line has now, tried one it did not take;
+	// giveUp ends the try.
+	trying, tried bool
+	giveUp        func()
 }
 
 // newCall is a phone's INVITE of a new call.
@@ -47,9 +51,15 @@ type newCall struct {
 	// away and ended are the 503 and the 487 to the INVITE
 	away, ended []byte
 	answer      func([]byte)
+	// number is the emergency number the site's own line may be called with, ""
+	// without one, and raw the INVITE as the phone sent it.
+	number string
+	raw    []byte
 }
 
-func (c *newCall) size() int { return len(c.invite) + len(c.cancel) + len(c.away) + len(c.ended) }
+func (c *newCall) size() int {
+	return len(c.raw) + len(c.invite) + len(c.cancel) + len(c.away) + len(c.ended)
+}
 
 const (
 	// phoneWaits is how long a phone sends its INVITE again (SIP's timer B).
@@ -137,6 +147,9 @@ func (w *waiting) answered(flow string, m *sbc.Message) (late bool) {
 		return false
 	}
 	if c.refusal == nil {
+		if c.giveUp != nil {
+			c.giveUp()
+		}
 		w.drop(key)
 		return false
 	}
@@ -194,6 +207,61 @@ func (w *waiting) cancelled(flow string, m *sbc.Message, answer func([]byte)) bo
 func (c *waitingCall) close(refusal []byte) {
 	c.refusal, c.at = refusal, time.Now()
 	c.due, c.settled = c.sent, !c.sent
+	if c.giveUp != nil {
+		c.giveUp()
+	}
+}
+
+// divert are the calls the site's own line may try, which it does now.
+func (w *waiting) divert() map[string]*waitingCall {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := map[string]*waitingCall{}
+	for key, c := range w.calls {
+		if c.refusal == nil && c.number != "" && !c.trying && !c.tried {
+			c.trying = true
+			out[key] = c
+		}
+	}
+	return out
+}
+
+// tries notes how to end the line's try; false when the call is over.
+func (w *waiting) tries(key string, giveUp func()) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	c := w.calls[key]
+	if c == nil || c.refusal != nil {
+		return false
+	}
+	c.giveUp = giveUp
+	return true
+}
+
+// untried has a call wait for the server again. With later the line may try it
+// once more.
+func (w *waiting) untried(key string, later bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if c := w.calls[key]; c != nil && c.refusal == nil {
+		c.trying, c.tried, c.giveUp = false, !later, nil
+		c.due = true
+	}
+}
+
+// taken makes a call the line's: the server's answers do not reach the phone any
+// more, and it gets the CANCEL. nil when the server answered it first or the
+// phone gave up.
+func (w *waiting) taken(key string) *waitingCall {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	c := w.calls[key]
+	if c == nil || c.refusal != nil {
+		return nil
+	}
+	c.giveUp, c.trying = nil, false
+	c.close(c.away)
+	return c
 }
 
 // refuse answers the calls that wait with 503 and returns them; emergency calls
@@ -206,7 +274,7 @@ func (w *waiting) refuseIf(is func(*waitingCall) bool) []*waitingCall {
 	var list []*waitingCall
 	w.mu.Lock()
 	for _, c := range w.calls {
-		if c.refusal == nil && is(c) {
+		if c.refusal == nil && !c.trying && is(c) {
 			c.close(c.away)
 			list = append(list, c)
 		}
@@ -249,7 +317,7 @@ func (w *waiting) deliver(put func(sbc.Frame) bool) {
 	defer w.mu.Unlock()
 	var due []*waitingCall
 	for _, c := range w.calls {
-		if c.due {
+		if c.due && !c.trying {
 			due = append(due, c)
 		}
 	}

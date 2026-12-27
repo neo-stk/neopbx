@@ -1,6 +1,7 @@
 /**
  * Remote sites and their gateways (docs/sbc.md). Shapes as in openapi.json
  * (Site, SitePage, SiteSettings, SiteCode, SiteStatus, SiteRefusal,
+ * SiteEmergencyLine, SiteLineStatus, SiteLineTest,
  * SiteDevicePage, SitePhonePage, SiteDiscoveredPage).
  *
  *   GET    /api/sites                      the list
@@ -9,6 +10,8 @@
  *   GET    /api/sites/{id}, PATCH, DELETE
  *   POST   /api/sites/{id}/code            a one-time pairing code (step-up in the browser)
  *   POST   /api/sites/{id}/unpair          forget the gateway
+ *   PUT    /api/sites/{id}/emergency-line, DELETE  the site's own emergency line (step-up)
+ *   POST   /api/sites/{id}/emergency-line/test     a test call over it (step-up)
  *   GET    /api/sites/{id}/status          the tunnel's state
  *   GET    /api/sites/{id}/devices, PUT    the devices that may come through
  *   GET    /api/sites/{id}/phones          the phones seen there
@@ -43,6 +46,38 @@ export const SiteSettings = v.object({
 });
 export type SiteSettings = v.InferOutput<typeof SiteSettings>;
 
+export const LINE_STATES = ['ok', 'silent', 'refused', 'unknown', 'outdated_gateway'] as const;
+export type LineState = (typeof LINE_STATES)[number];
+
+/** A line of the site's own for emergency calls while its gateway can't reach the server */
+export const SiteEmergencyLine = v.object({
+	address: v.string(),
+	port: v.number(),
+	user: v.string(),
+	has_password: v.boolean(),
+	/** How many calls the line takes at once */
+	calls: v.number()
+});
+export type SiteEmergencyLine = v.InferOutput<typeof SiteEmergencyLine>;
+
+export const SiteLineTest = v.object({
+	number: v.string(),
+	at: v.string(),
+	/** '' while the call runs */
+	outcome: v.picklist(['', 'answered', 'failed']),
+	reason: v.string(),
+	status: v.number()
+});
+export type SiteLineTest = v.InferOutput<typeof SiteLineTest>;
+
+export const SiteLineStatus = v.object({
+	state: v.picklist(LINE_STATES),
+	status: v.number(),
+	checked_at: v.nullable(v.string()),
+	test: v.nullable(SiteLineTest)
+});
+export type SiteLineStatus = v.InferOutput<typeof SiteLineStatus>;
+
 const TRANSPORT = v.picklist(['', 'quic', 'websocket']);
 
 export const Site = v.object({
@@ -71,7 +106,8 @@ export const Site = v.object({
 	transport: TRANSPORT,
 	connected_since: v.nullable(v.string()),
 	created_at: v.string(),
-	updated_at: v.string()
+	updated_at: v.string(),
+	emergency_line: v.nullable(SiteEmergencyLine)
 });
 export type Site = v.InferOutput<typeof Site>;
 export const SitePage = pageOf(Site);
@@ -109,7 +145,8 @@ export const SiteStatus = v.object({
 	bytes_in: v.number(),
 	bytes_out: v.number(),
 	refusals: v.number(),
-	last_refusal: v.nullable(SiteRefusal)
+	last_refusal: v.nullable(SiteRefusal),
+	emergency_line: v.nullable(SiteLineStatus)
 });
 export type SiteStatus = v.InferOutput<typeof SiteStatus>;
 
@@ -189,6 +226,30 @@ export function makeSiteCode(id: string): Promise<SiteCode> {
 
 export function unpairSite(id: string): Promise<Site> {
 	return api(wrapped(Site), `/api/sites/${enc(id)}/unpair`, { method: 'POST' });
+}
+
+/** What a save of a site's own emergency line sends; without a password the saved one stays */
+export interface SiteLineFields {
+	address: string;
+	port: number;
+	user: string;
+	password?: string;
+	calls: number;
+}
+
+export function setSiteLine(id: string, fields: SiteLineFields): Promise<Site> {
+	return api(wrapped(Site), `/api/sites/${enc(id)}/emergency-line`, { method: 'PUT', body: fields });
+}
+
+export function removeSiteLine(id: string): Promise<Site> {
+	return api(wrapped(Site), `/api/sites/${enc(id)}/emergency-line`, { method: 'DELETE' });
+}
+
+export function testSiteLine(id: string, number: string): Promise<SiteLineStatus> {
+	return api(wrapped(SiteLineStatus), `/api/sites/${enc(id)}/emergency-line/test`, {
+		method: 'POST',
+		body: { number }
+	});
 }
 
 export function getSiteStatus(id: string, signal?: AbortSignal): Promise<SiteStatus> {

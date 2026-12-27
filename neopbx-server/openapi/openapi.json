@@ -61678,6 +61678,271 @@
         }
       }
     },
+    "/api/sites/{id}/emergency-line": {
+      "put": {
+        "operationId": "setSiteEmergencyLine",
+        "tags": [
+          "sites"
+        ],
+        "summary": "Set a site's own emergency line",
+        "description": "From a system role. A browser session needs a step-up; an API token does not. The site's gateway calls the emergency numbers over this line while it can't reach the server. Codes: site_line_address_invalid, site_line_invalid.",
+        "x-permission": "trunk.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "address"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The IP address of the device with the line, in the site's own network."
+                  },
+                  "port": {
+                    "type": "integer",
+                    "description": "Its SIP port over UDP, 1 to 65535; 5060 when left out."
+                  },
+                  "user": {
+                    "type": "string",
+                    "description": "The user name the device asks for; empty for none."
+                  },
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "description": "The password the device asks for; empty for none. Left out, it stays as long as the address, the port and the user name do."
+                  },
+                  "calls": {
+                    "type": "integer",
+                    "description": "How many calls the line takes at once, 1 to 30; 1 when left out."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Site"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSiteEmergencyLine",
+        "tags": [
+          "sites"
+        ],
+        "summary": "Remove a site's own emergency line",
+        "description": "From a system role. A browser session needs a step-up; an API token does not. Emergency calls from the site need the connection to the server again. Code: site_line_none.",
+        "x-permission": "trunk.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Site"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/sites/{id}/emergency-line/test": {
+      "post": {
+        "operationId": "testSiteEmergencyLine",
+        "tags": [
+          "sites"
+        ],
+        "summary": "Make a test call over a site's own emergency line",
+        "description": "From a system role. A browser session needs a step-up; an API token does not. The gateway calls the number over the line, plays a tone for a few seconds and hangs up; how it went is in the site's status. At most 10 within 24 hours for a site. Codes: site_line_none, site_line_test_number, site_line_gateway, site_line_test_running, site_line_test_limit.",
+        "x-permission": "trunk.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "number"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "description": "The number to call, as a phone on the line dials it. Not an emergency number."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SiteLineStatus"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/sites/{id}/unpair": {
       "post": {
         "operationId": "unpairSite",
@@ -88625,6 +88890,7 @@
               "number_emergency",
               "phone_config_not_loaded",
               "site_emergency_line",
+              "site_own_line",
               "asterisk_outdated",
               "opus_missing",
               "sip_requests_limited",
@@ -100696,7 +100962,8 @@
           "transport",
           "connected_since",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "emergency_line"
         ],
         "additionalProperties": false,
         "properties": {
@@ -100812,6 +101079,10 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "emergency_line": {
+            "oneOf": [{ "type": "null" }, { "$ref": "#/components/schemas/SiteEmergencyLine" }],
+            "description": "The emergency line of the site's own; null for none."
           }
         },
         "description": "A remote site and its gateway (docs/sbc.md)."
@@ -100914,6 +101185,127 @@
         },
         "description": "What a gateway gets for its code."
       },
+      "SiteEmergencyLine": {
+        "type": "object",
+        "required": [
+          "address",
+          "port",
+          "user",
+          "has_password",
+          "calls"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The IP address of the device with the line, in the site's own network."
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "user": {
+            "type": "string",
+            "description": "The user name the device asks for; empty for none."
+          },
+          "has_password": {
+            "type": "boolean",
+            "description": "Whether a password is set. Nothing gives it out again."
+          },
+          "calls": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "How many calls the line takes at once."
+          }
+        },
+        "description": "A line of a site's own for emergency calls while its gateway can't reach the server (docs/sbc.md)."
+      },
+      "SiteLineStatus": {
+        "type": "object",
+        "required": [
+          "state",
+          "status",
+          "checked_at",
+          "test"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "silent",
+              "refused",
+              "unknown",
+              "outdated_gateway"
+            ],
+            "description": "What the gateway's check every minute found: the device answers, doesn't answer, or refuses the user name and password. unknown while the gateway is away or has not checked yet, outdated_gateway for a gateway that needs an update first."
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The SIP status the device refused with; 0 for none."
+          },
+          "checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "test": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SiteLineTest"
+              }
+            ],
+            "description": "The last test call since the server started; null for none."
+          }
+        }
+      },
+      "SiteLineTest": {
+        "type": "object",
+        "required": [
+          "number",
+          "at",
+          "outcome",
+          "reason",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "",
+              "answered",
+              "failed"
+            ],
+            "description": "Empty while the call runs."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why there was no call: busy, no_line or emergency_number; empty otherwise."
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The SIP status the line refused the call with; 0 for none."
+          }
+        }
+      },
       "SiteStatus": {
         "type": "object",
         "required": [
@@ -100931,7 +101323,8 @@
           "bytes_in",
           "bytes_out",
           "refusals",
-          "last_refusal"
+          "last_refusal",
+          "emergency_line"
         ],
         "additionalProperties": false,
         "properties": {
@@ -101015,6 +101408,10 @@
                 "$ref": "#/components/schemas/SiteRefusal"
               }
             ]
+          },
+          "emergency_line": {
+            "oneOf": [{ "type": "null" }, { "$ref": "#/components/schemas/SiteLineStatus" }],
+            "description": "How the site's own emergency line is; null without one."
           }
         },
         "description": "The tunnel of a site, from the server's memory."

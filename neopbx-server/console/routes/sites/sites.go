@@ -60,6 +60,9 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Delete("/api/sites/{id}", h.remove, d.RequirePermission("trunk.edit"))
 	d.Router.Post("/api/sites/{id}/code", h.code, d.RequirePermission("trunk.edit"))
 	d.Router.Post("/api/sites/{id}/unpair", h.unpair, d.RequirePermission("trunk.edit"))
+	d.Router.Put("/api/sites/{id}/emergency-line", h.setLine, d.RequirePermission("trunk.edit"))
+	d.Router.Delete("/api/sites/{id}/emergency-line", h.removeLine, d.RequirePermission("trunk.edit"))
+	d.Router.Post("/api/sites/{id}/emergency-line/test", h.testLine, d.RequirePermission("trunk.edit"))
 	d.Router.Get("/api/sites/{id}/status", h.status, d.RequirePermission("trunk.view"))
 	d.Router.Get("/api/sites/{id}/devices", h.devices, d.RequirePermission("trunk.view"))
 	d.Router.Put("/api/sites/{id}/devices", h.setDevices, d.RequirePermission("trunk.edit"))
@@ -459,10 +462,85 @@ func (h *handlers) unpair(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+	h.svc.ForgetLine(s.ID)
 	h.svc.Drop(s.ID)
 	if saved, ok := h.reread(w, r, s.ID); ok {
 		kit.OK(w, r, saved)
 	}
+}
+
+// setLine sets the emergency line of the site's own (#2868).
+func (h *handlers) setLine(w http.ResponseWriter, r *http.Request) {
+	var in sites.LineInput
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	s, ok := h.site(w, r)
+	if !ok || !system(w, r, "trunk.edit") || !h.stepUp(w, r) {
+		return
+	}
+	h.saveLine(w, r, s, "site.emergency_line_set", func(tx *store.Tx) error {
+		return sites.SaveLine(r.Context(), tx, h.d.Calling, s, in)
+	})
+}
+
+func (h *handlers) removeLine(w http.ResponseWriter, r *http.Request) {
+	s, ok := h.site(w, r)
+	if !ok || !system(w, r, "trunk.edit") || !h.stepUp(w, r) {
+		return
+	}
+	h.saveLine(w, r, s, "site.emergency_line_removed", func(tx *store.Tx) error { return sites.DeleteLine(r.Context(), tx, s) })
+}
+
+func (h *handlers) saveLine(w http.ResponseWriter, r *http.Request, s sites.Site, action string, save func(*store.Tx) error) {
+	if !h.write(w, r, "emergency line", func(tx *store.Tx) error {
+		if err := save(tx); err != nil {
+			return err
+		}
+		saved, err := sites.Get(r.Context(), tx, s.ID)
+		if err != nil {
+			return err
+		}
+		details := map[string]any{"name": s.Name}
+		if l := saved.EmergencyLine; l != nil {
+			// Never the password, only that there is one
+			details["address"], details["port"], details["user"], details["signs_in"], details["calls"] = l.Address, l.Port, l.User, l.HasPassword, l.Calls
+		}
+		return audit(r, tx, auditlog.Entry{Action: action, TargetType: "site", TargetID: idText(s.ID), DepartmentID: dept(s), Details: details})
+	}) {
+		return
+	}
+	h.svc.Push(r.Context(), s.ID)
+	if saved, ok := h.reread(w, r, s.ID); ok {
+		kit.OK(w, r, saved)
+	}
+}
+
+// testLine has the gateway call an ordinary number over the site's own line; how it
+// went is in the site's status.
+func (h *handlers) testLine(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Number string `json:"number"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	s, ok := h.site(w, r)
+	if !ok || !system(w, r, "trunk.edit") || !h.stepUp(w, r) {
+		return
+	}
+	if err := h.svc.StartLineTest(r.Context(), s, in.Number); err != nil {
+		fail(w, r, "test the emergency line", err)
+		return
+	}
+	line := h.svc.LineStatus(s.ID)
+	if !h.write(w, r, "test the emergency line", func(tx *store.Tx) error {
+		return audit(r, tx, auditlog.Entry{Action: sites.ActionLineTested, TargetType: "site", TargetID: idText(s.ID), DepartmentID: dept(s),
+			Details: map[string]any{"name": s.Name, "number": line.Test.Number}})
+	}) {
+		return
+	}
+	kit.OK(w, r, line)
 }
 
 // Status is the tunnel's state of a site.
@@ -482,6 +560,8 @@ type Status struct {
 	BytesOut       uint64         `json:"bytes_out"`
 	Refusals       int            `json:"refusals"`
 	LastRefusal    *RefusalStatus `json:"last_refusal"`
+	// EmergencyLine is how the site's own emergency line is, nil without one.
+	EmergencyLine *sites.LineStatus `json:"emergency_line"`
 }
 
 // RefusalStatus is the last request the trust rule refused.
@@ -507,6 +587,10 @@ func (h *handlers) status(w http.ResponseWriter, r *http.Request) {
 	if l.LastRefusal != nil {
 		out.LastRefusal = &RefusalStatus{At: httpx.TimeOf(l.LastRefusal.At), Address: l.LastRefusal.Flow, User: l.LastRefusal.User,
 			Reason: l.LastRefusal.Reason}
+	}
+	if s.EmergencyLine != nil {
+		line := h.svc.LineStatus(s.ID)
+		out.EmergencyLine = &line
 	}
 	kit.OK(w, r, out)
 }

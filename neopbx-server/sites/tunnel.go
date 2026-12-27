@@ -55,6 +55,12 @@ type Options struct {
 	// Check has Asterisk ask devices ("dev-5") whether they are there, once
 	// their site's gateway is back; nil leaves that to Asterisk's own rounds.
 	Check func(ctx context.Context, users []string)
+	// Secrets opens the passwords of the sites' own emergency lines; without it
+	// no gateway gets such a line.
+	Secrets Secrets
+	// LineCalled writes down an emergency call a gateway placed over the site's
+	// own line. The same call may come more than once.
+	LineCalled func(ctx context.Context, site int64, call sbc.LineCall) error
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -68,6 +74,7 @@ type Service struct {
 	fails    map[string][]time.Time
 	quicPort int
 	stopped  bool
+	tests    map[int64]*LineTest // the last test call of each site
 	ports    *ports
 
 	amu      sync.Mutex
@@ -169,6 +176,7 @@ type siteConn struct {
 	refusals  int
 	last      *RefusalRecord
 	graceStop *time.Timer
+	line      lineConn
 
 	checking atomic.Bool
 }
@@ -282,10 +290,17 @@ func (s *Service) Push(ctx context.Context, id int64) {
 		return
 	}
 	sc.mu.Lock()
-	l := sc.link
+	l, knows := sc.link, sc.line.knows
 	sc.mu.Unlock()
 	if l != nil {
-		_ = l.WriteFrame(jsonFrame(sbc.FrameConfig, s.welcome(site)))
+		w := s.welcome(ctx, site, knows)
+		sc.mu.Lock()
+		sc.line.pushed = lineText(w.Line)
+		if w.Line == nil {
+			sc.line.state = nil
+		}
+		sc.mu.Unlock()
+		_ = l.WriteFrame(jsonFrame(sbc.FrameConfig, w))
 	}
 }
 
@@ -326,10 +341,15 @@ func (s *Service) assignments(ctx context.Context) Assignment {
 	return a
 }
 
-func (s *Service) welcome(site Site) sbc.Welcome {
+// welcome are the settings for a site's gateway, with its own emergency line for
+// one that knows it.
+func (s *Service) welcome(ctx context.Context, site Site, knowsLine bool) sbc.Welcome {
 	w := sbc.Welcome{SiteID: itoa(site.ID), SiteName: site.Name, Settings: site.Settings, Pins: []string{}}
 	if s.o.Pins != nil {
 		w.Pins = s.o.Pins()
+	}
+	if knowsLine {
+		w.Line = s.lineOf(ctx, site)
 	}
 	return w
 }
@@ -520,11 +540,13 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 	}
 	g := Gateway{Host: hello.Host, Version: hello.Version, Arch: hello.Arch, Address: remote, LANAddress: hello.LANAddress}
 	link := pending.Activate()
-	if err := link.WriteFrame(jsonFrame(sbc.FrameWelcome, s.welcome(site))); err != nil {
+	knows := slices.Contains(hello.Can, sbc.CanLine)
+	w := s.welcome(ctx, site, knows)
+	if err := link.WriteFrame(jsonFrame(sbc.FrameWelcome, w)); err != nil {
 		link.Close("")
 		return
 	}
-	sc := s.attach(site, link, remote)
+	sc := s.attach(site, link, remote, lineConn{knows: knows, pushed: lineText(w.Line)})
 	if sc == nil {
 		reason := "site_dropped"
 		if s.stopping() {
@@ -570,7 +592,7 @@ func (sc *siteConn) check() {
 // attach makes the link the site's current one; a link the site had is
 // closed (a gateway that came back before the old link timed out). It returns
 // nil when the site was dropped meanwhile and once the server stops.
-func (s *Service) attach(site Site, l sbc.Link, remote string) *siteConn {
+func (s *Service) attach(site Site, l sbc.Link, remote string, line lineConn) *siteConn {
 	s.mu.Lock()
 	if s.stopped {
 		s.mu.Unlock()
@@ -592,7 +614,7 @@ func (s *Service) attach(site Site, l sbc.Link, remote string) *siteConn {
 		sc.mu.Lock()
 	}
 	old := sc.link
-	sc.link, sc.since, sc.remote = l, s.o.Now(), remote
+	sc.link, sc.since, sc.remote, sc.line = l, s.o.Now(), remote, line
 	if sc.graceStop != nil {
 		sc.graceStop.Stop()
 		sc.graceStop = nil
@@ -669,12 +691,16 @@ func (sc *siteConn) sendMedia(d []byte) {
 func (sc *siteConn) sweep() {
 	t := time.NewTicker(10 * time.Second)
 	defer t.Stop()
+	ticks := 0
 	for {
 		select {
 		case <-sc.ctx.Done():
 			return
 		case now := <-t.C:
 			sc.media.Sweep(now)
+			if ticks++; ticks%6 == 0 {
+				go sc.lineChanged(sc.ctx)
+			}
 			// A flow without a message for 10 minutes is a phone that went
 			// away, unless Asterisk still has its registration.
 			sc.mu.Lock()
@@ -734,6 +760,8 @@ func (sc *siteConn) frameLoop(l sbc.Link) {
 				continue
 			}
 			sc.fromGateway(l, id, msg)
+		case sbc.FrameLine:
+			sc.fromLine(l, f.Body)
 		case sbc.FramePing:
 			_ = l.WriteFrame(sbc.Frame{Type: sbc.FramePong, Body: f.Body})
 		case sbc.FrameStats:

@@ -25,6 +25,8 @@ type Hello struct {
 	Host       string `json:"host"`
 	Arch       string `json:"arch"`
 	LANAddress string `json:"lan_address"`
+	// Can is what the gateway knows beyond the first version (CanLine).
+	Can []string `json:"can,omitempty"`
 }
 
 // Settings are the gateway's settings, set in the console and pushed over
@@ -130,6 +132,8 @@ type Welcome struct {
 	// hex, current and newer; the gateway saves them (docs/sbc.md, "Trust
 	// in the server").
 	Pins []string `json:"pins"`
+	// Line is the site's own emergency line, nil without one.
+	Line *EmergencyLine `json:"emergency_line,omitempty"`
 }
 
 // Stats is what a gateway reports every 30 seconds.
