@@ -777,6 +777,10 @@ type OwnCall struct {
 	// is with the person at another one: the emergency service may be calling
 	// back, and they called from there (#2881).
 	CalledFor string
+	// Kept says that the device in the call keeps it when the person's
+	// session ends: an emergency call, or one that may be the emergency
+	// service calling back this device (EmergencyDevices).
+	Kept bool
 	// Movable is set when the person may move it now (MoveCall).
 	Movable bool
 	// Move is the move that rings, nil when none does.
@@ -851,6 +855,9 @@ func (e *Engine) OwnCalls(ctx context.Context, who Person) ([]OwnCall, error) {
 				oc.DoorID, oc.DoorOpens = d.ExtensionID, c.state == CallTalking && d.Code != "" && !slices.ContainsFunc(c.parties, func(l *Leg) bool {
 					return !l.Gone && l.Device.ExtensionID == extensionID && c.onHold(l)
 				})
+			}
+			if _, called := e.emergencyDevices[oc.DeviceID]; oc.DeviceID != "" {
+				oc.Kept = c.rec.Emergency || called && c.MayBeCallBack()
 			}
 			oc.Call = c.snapshot()
 			out = append(out, oc)

@@ -269,6 +269,7 @@ configuration**. This works on devices and work profiles that a device managemen
 | Key | Type | Value |
 |---|---|---|
 | `certificate_authorities` | string | The authority's certificate in PEM (`-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`), up to 20 one after the other |
+| `app_updates` | bool | `false` stops [the APK from GitHub](#updates-of-the-apk-from-github) from looking for updates |
 
 Line breaks may be missing or written as `\n`, as a form with one line makes them.
 
@@ -1026,11 +1027,48 @@ phones scroll the upper part and keep Hang up, Answer and Decline in place.
 
 ## Accounts and keys
 
-There are no Apple, Google or signing accounts for NeoPBX yet (decision P60). The app builds and
-runs without any: debug builds, an unsigned release APK, and the iOS simulator. Keys come from
+There are no Apple or Google accounts for NeoPBX yet (decision P60). The app builds and
+runs without any: debug builds, an unsigned release APK, and the iOS simulator. The APK of our releases is signed
+in the release workflow ([updates.md](updates.md#the-android-app)). For a build of your own, keys come from
 files that are never in the repository: `android/key.properties` for the release signing, and the
 iOS team is set in Xcode by whoever has the account. No `google-services.json`, provisioning
 profile or team id goes into the repository.
+
+## The APK from GitHub
+
+Each release has an APK, as a preview ([updates.md](updates.md#the-android-app)). It is the same app as a store's
+build, with two more parts in `android/app/src/direct`: it updates itself, and it [stays connected without
+push](#without-push). They and their permissions are compiled in only with the Gradle property `neopbxDirect`;
+`NEOPBX_DIRECT` tells the Dart side. `tool/android_release_build.sh` sets both, and
+`tool/check_android_direct.sh` checks in CI that a store's build has neither.
+
+A store refuses apps that install packages (`REQUEST_INSTALL_PACKAGES`), so a build for a store must not have it.
+
+### Updates of the APK from GitHub
+
+The app looks about every six hours, and when somebody opens it after a longer time. It checks a release the way the
+desktop app does (`DesktopUpdater` with `UpdateProduct.android`): the list's signature against the release key, the
+product, the version, the release channel, the hosts, and the APK's size and SHA-256. It downloads over Wi-Fi alone
+until the person allows any connection. Then one line above the app's pages says that the version is ready.
+
+Nothing installs without a tap on **Update**, and nothing while a call is up or rings, a fax is on its way, or a
+hang-up has not reached its server. `AppUpdates.kt` then checks the file once more: the package name, that its only
+certificate is ours, and a higher version code. It copies the APK into an installer session, compares the SHA-256 of
+what it copied, asks again whether a call is up, and commits.
+
+Before the first update the person allows NeoPBX to install apps, on a page of Android's; the app says so first and
+goes on when they come back. From Android 12 on nothing more is asked. Android 9 to 11 ask at every update, and a
+call that begins while the question is open takes the update back. Android ends the app, and the new one registers
+again without being opened, after 10 to 20 seconds in our tests.
+
+The app does not update itself
+
+- when a store or a device management installed it: they update it;
+- when the administrator set `app_updates` to `false` in the [managed configuration](#your-own-certificate-authority-on-android);
+- when somebody else built and signed it.
+
+Settings says which of these it is. When Android refuses an update because Google does not know the developer
+([updates.md](updates.md#googles-developer-verification)), the app says that too.
 
 ## Building and testing
 
@@ -1196,8 +1234,7 @@ Who else can use the install key and the session on the same computer:
   the system its call engine and connection, says "Your session ended. Sign in again after this
   call." for the call's own system (the call window and, under the call's time, the strip on a
   computer; the call screen on a phone), and signs out once the last call there has ended
-  (`PhoneSystemsController.markSignedOut`, `MobileCallService.systemsInCall`). On a computer that
-  keeps an emergency call up. Sign out in Settings during a call waits the same way, and the person
+  (`PhoneSystemsController.markSignedOut`, `MobileCallService.systemsInCall`). Sign out in Settings during a call waits the same way, and the person
   can take it back until then; ending this device's session in Sessions and devices and Sign out
   everywhere go at once ([#1834](https://github.com/neo-stk/neopbx/issues/1834)):
   - The sign-out that waits is noted in the preferences, so a restart during the call starts signed
@@ -1208,6 +1245,20 @@ Who else can use the install key and the session on the same computer:
     hold one back: a call counts no more when for 15 minutes no audio packet came, or it stayed
     ringing or connecting that long. For a call on hold and one whose packets the system does not
     count it is two hours. A call that is heard is never cut, and an emergency call never either.
+- **An emergency call holds no sign-out back and outlives every one**
+  ([#2598](https://github.com/neo-stk/neopbx/issues/2598)), also Sign out everywhere and the end of
+  this device's session. The system is signed out at once: its lists and chats go, its other calls
+  end, one that only rings here goes on ringing on the person's other devices, and nothing can be
+  dialled on it. The emergency call stays on the screen with Mute and Hang up until somebody hangs up
+  (`MobileCallService._endSlot`), and says that the person signs in again after it. A sign-in
+  meanwhile gets its phone once that call is over. When the person signs out themselves, the session
+  ends on the server only after the call, out of their sight: until then its phone can connect again,
+  as from Wi-Fi to mobile data, and the hang-up arrives. A restart in between carries the sign-out
+  out at the start. Signing in again takes it back. A sign-out that already waits for another call
+  still waits for that one. While it is up, the app does not remove its phone system and says to hang
+  up first. All of this holds as well for a call back of the emergency service that the person
+  answered on the phone they called from ([#3183](https://github.com/neo-stk/neopbx/issues/3183)): the
+  server says so with the person's live calls (`outlives_session` of `GET /api/me/calls`).
 - **A sign-out reaches the server** also when the preferences refuse the note of it
   ([#2479](https://github.com/neo-stk/neopbx/issues/2479)): it is sent at once, and while the server
   does not answer it is sent again as long as the app runs. The note is for a restart in between.
@@ -1497,7 +1548,28 @@ Who else can use the install key and the session on the same computer:
   replaced meanwhile goes, with its files. An administrator's policy file switches updates off
   (`"updates": false`) or fixes the channel (`"update_channel": "stable"` or `"prerelease"`);
   nothing a phone system says reaches either.
-  The update installs when the person quits from the tray or presses "Install version …" in
+  An exe or an AppImage installs a waiting update by itself at a quiet moment (`QuietMoment`,
+  `quiet_moment.dart`): no call in any phone system of the app, ringing and held ones included, no
+  emergency call in the last hour (the time the server keeps for its call back, counted by a clock
+  nobody can set within one run of the app), no fax on its way or being written, no printout
+  waiting, no voicemail, greeting or recording that plays or is being recorded, no file in a chat
+  that uploads or waits to be sent, no open sheet and no words in the field with the keyboard, and
+  ten minutes without a key, a click, a call or a fax in the app. The ten minutes count from the
+  start and from a wake from sleep too. The app looks every minute, looks once more on GitHub right
+  before (a release withdrawn meanwhile stays out, and one of a channel the policy has left; while
+  GitHub does not answer it asks once an hour), asks for the quiet again right before and after it
+  hands the package over, and cancels when something began meanwhile. It asks nothing; the app comes
+  back in the tray when it was there, else with its window behind the one the person works in,
+  without the keyboard (on Wayland, where a program cannot refuse the keyboard, minimized)
+  (`--behind`). No version installs by itself twice (`UpdateTry`, kept in the preferences before the
+  hand-over), and between two such installs lies a day, also after one that worked; a cancelled one
+  does not count. When the app comes back as the version before, it says so once. **Install updates
+  while NeoPBX is not in use** in Settings switches this off, and `"update_install": "on_quit"` in
+  the policy file does so for everyone (`"automatic"` fixes it on); any other value counts as
+  `on_quit`, and so does a policy file that cannot be read. While an update waits, the strip has
+  **Restart now** above Recent, so that no button below it moves, and not during a call; when a fax
+  or a hang-up is still on its way it says so.
+  Besides, the update installs when the person quits from the tray or presses "Install version …" in
   Settings, through the same checks as Quit (P155): never while a call runs or a fax is being
   handed to the phone system, and with Quit's question when printouts wait in the fax printer,
   which stays paused until the install has started. One install at a time. A call or a fax that
@@ -1538,9 +1610,26 @@ Who else can use the install key and the session on the same computer:
     again once the install is done, never while the old app still runs. An upgrade keeps the
     server an administrator preset (#1838). A finished update's folder stays until the next
     update; uninstalling removes them all (`update clean`, run by the MSI as the system).
-  - AppImage: a new file beside the old one, moved over it, started by a small shell once the old
-    app has ended, in the tray when it was there. An AppImage in a folder the account cannot change
-    (put in /opt by root) is not offered: Settings says to move it.
+  - AppImage: the hand-over writes a new file beside the old one and checks it; nothing else changes
+    until the app's last word before it quits, so a cancelled one leaves nothing. Then, unless a
+    call or a fax has begun, the running file gets a second name (`<name>.before-update`) and the
+    new one is moved over it, started by a small shell once the old app has ended, in the tray when
+    it was there. A call or a fax that begins after the file was moved goes on, with the fax printer
+    running: the app ends once it is over (after an emergency call an hour later, and at the next
+    quiet moment when nobody asked). Until then nothing else is downloaded or installed, and
+    **Restart now** only ends the app. Quit ends it too, and the new version starts, as after every
+    install at Quit (P155 (1)). Switching updates off during that time changes nothing, because the
+    new file is in place. Whether the app comes back in the tray or with its window is settled when
+    the file is moved. When the new one ends with an error in its first 20 seconds while the session
+    goes on, the shell puts the old one back and starts it; being told to end, as at a sign-out or a
+    shutdown, is no such error. The app takes the old file away once it has run for 25 seconds. When
+    the shell does not start, the old file goes back. A file that is no longer the one the app was
+    started from is neither replaced nor kept. An AppImage in a folder the account cannot change
+    (put in /opt by root) is not offered: Settings says to move it. Two accounts that share one
+    AppImage in a folder both can change update it under each other: the one still running keeps its
+    version until it ends. A sign-out is told from a crash by the session's screen and by
+    `loginctl`; where neither says so, an app that ends with an error at the sign-out brings the old
+    file back, and the update waits for Quit or **Restart now**.
   - Disk image, deb, rpm: installed for the whole computer, with no raised step of the app's
     (P155a (5)): Settings only says that the version is out and who installs it; nothing is
     downloaded and no installer is offered.
@@ -1835,7 +1924,9 @@ Android freezes an app soon after it leaves the screen, and iOS suspends it. A f
 SIP socket open and answers nothing, so the server would ring it there and send no push. The app
 therefore unregisters 5 seconds after it left the screen, when no call is up and push reaches that
 phone system (`MobileCallService.checkIdle`), and registers again when it is back on the screen or
-a wake needs SIP. A build without push stays registered: that is its only way to get calls.
+a wake needs SIP. Without push the app does not unregister, but that alone keeps no call coming: Android
+freezes it like any other app. Only the APK from GitHub stays connected ([Without push](#without-push)); any
+other build without push gets calls while it is open.
 Before it leaves SIP the app registers its push token once more (`PushService.confirmReach`, once
 per time off the screen): when the answer has no relay id (push turned off) or says
 `wakes_failing` (the last wake to this token did not go out, such as a relay without keys for the
@@ -1853,6 +1944,64 @@ rings this device already (`answer_in_progress`). The app pairs the two by the c
 An app that unregisters in the moment a call reaches the server was still registered when the call
 chose its devices: its SIP leg fails as unavailable, and the server then offers it a wake instead
 (`RingExtension.Event`).
+
+### Without push
+
+There is no push service for the app yet, so the APK from GitHub stays connected instead
+(`-PneopbxDirect=true`, `src/direct`). A store's build has none of this.
+
+`StayConnectedService` is a foreground service with a quiet, lasting notification. It keeps the app's process, and
+with it the connection to every signed-in phone system. It runs while
+
+- somebody is signed in to a phone system no push reaches, and
+- **Stay connected for calls** is on (Settings, Calls when the app is closed; on by default).
+
+It ends with the last sign-out, and as soon as push works. It starts again by itself after a restart of the phone,
+once the phone was unlocked, and after an update of the app; the app then signs in without a screen. When Android
+ended the app, the next alarm starts it again, also when a maker's system ended it because the person wiped it off
+the list of recent apps. Where Android does not allow that, a notification says that calls do not ring now, and
+opening the app connects it.
+
+When the person stops the app, it stays stopped until they open it. After **Stop** in Android's list of running apps
+the notification says so at the next alarm. After **Force stop** in the phone's settings Android lets the app do
+nothing at all. In both cases a line above the app's pages says at the next opening since when calls did not ring
+(`MissedCalls.kt`), as after any longer time without the service.
+
+A sleeping phone stops the app's timers. The app therefore asks for registrations of 20 minutes, and an alarm wakes
+it to look at every connection (`MobileCallService.confirmConnections`): each phone system must answer a REGISTER,
+else the app connects to it anew. One that does not answer holds up no other, and one with a call up or ringing is
+not asked. The phone stays awake for that for 9 seconds at most.
+
+What wakes a phone that lies still:
+
+| | How often |
+|---|---|
+| The app's alarm (`USE_EXACT_ALARM`, on Android 12 `SCHEDULE_EXACT_ALARM`) | every 4 minutes; 10 where the person took that right away |
+| The server's ping on the SIP connection, and on the one for live events | every 30 seconds each |
+| Asterisk's OPTIONS | every 60 seconds |
+
+The app has timers of its own too, which run only while something else keeps the phone awake: a ping on both
+connections every 30 seconds and SIP's keep-alive every 25. An emulator does not stop them. Counted there over eight
+minutes, a phone sends or receives in about six short bursts a minute, and the server begins two to four of them.
+
+The notification says **Ready for calls**. A phone system that is away for more than 20 seconds is named there, and
+when all of them are, it says that calls do not ring now.
+
+What a person can rely on:
+
+- The app rings while it is closed and the phone is locked, as long as its notification says that it is ready.
+- It costs battery, on mobile data more than on Wi-Fi, because the phone keeps answering its phone system.
+- Android may still put it to sleep or end it. The battery exemption makes that less likely (Settings, Calls when the
+  app is closed). Some makers end apps in the background whatever the person chose.
+- A phone without a network gets no call and learns of it only later.
+- Emergency calls do not depend on it: they go to the phone's own dialer.
+
+So it is a preview: whoever must not miss a call keeps a desk phone, or forwards calls to the mobile number when the
+app does not answer.
+
+This was tried on emulators with Android 9, 14 and 17: a call rang within a second out of forced deep idle, without
+the battery exemption, after a restart and after an update nobody opened the app after. An emulator does not sleep as
+a phone does, so battery use and the makers' own savers are not measured.
 
 ### Message, voicemail and fax wakes
 

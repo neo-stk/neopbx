@@ -73,7 +73,7 @@ test.describe('Office hours as the owner', () => {
 		const answered = page.waitForResponse(
 			(r) => r.request().method() === 'PATCH' && /\/api\/schedules\/\d+$/.test(r.url())
 		);
-		await page.getByRole('button', { name: 'Save the week and the holidays' }).click();
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
 		const body = bodyOf(await sent);
 		expect(body.hours).toContainEqual({ day: 'saturday', start: '10:00', end: '14:00' });
 		expect(body.breaks).toContainEqual({ day: 'saturday', start: '12:00', end: '12:30' });
@@ -113,7 +113,7 @@ test.describe('Office hours as the owner', () => {
 		await d.getByLabel('Last day').fill('2027-01-05');
 		await d.getByRole('button', { name: 'Add holiday' }).click();
 		const sent = nextRequest(page, 'PATCH', /^\/api\/schedules\/\d+$/);
-		await page.getByRole('button', { name: 'Save the week and the holidays' }).click();
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
 		expect(bodyOf(await sent).holidays).toEqual([
 			{ name: 'Stocktaking', date: '2027-01-04', end_date: '2027-01-05', yearly: false, prompt: '' }
 		]);
@@ -127,6 +127,71 @@ test.describe('Office hours as the owner', () => {
 			page.getByRole('heading', { level: 1, name: /^(Incoming calls|Office hours)$/ })
 		).toBeVisible();
 		await expect(page.getByRole('link', { name: /Warehouse/ })).toHaveCount(0);
+	});
+
+	test('an open day takes the place of a holiday, and two on one date are refused', async ({
+		page,
+		problems
+	}) => {
+		problems.allow.push(/http 400: PATCH .*\/api\/schedules\/\d+$|status of 400/);
+		await open(page, '/admin/incoming-calls/office-hours', /^(Incoming calls|Office hours)$/);
+		await page.getByRole('button', { name: 'Add office hours' }).click();
+		const sheet = dialog(page, 'Add office hours');
+		await sheet.getByRole('textbox', { name: 'Name' }).fill('Shop');
+		await sheet.getByRole('button', { name: 'Add office hours' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Shop' })).toBeVisible();
+		const calendar = page.getByRole('table', { name: 'Holidays in 2027' });
+		await page.getByRole('combobox', { name: 'Year' }).selectOption('2027');
+		await expect(calendar.getByRole('row', { name: /Christmas Day/ })).toBeVisible();
+
+		await page.getByRole('button', { name: 'Add open day' }).click();
+		const d = dialog(page, 'Add an open day');
+		// It starts with a Saturday and the hours of a normal weekday
+		const first = await d.getByLabel('First day').inputValue();
+		expect(new Date(`${first}T00:00:00Z`).getUTCDay()).toBe(6);
+		await expect(d.getByLabel('Open from')).toHaveValue('08:00');
+		await expect(d.getByLabel('Open until')).toHaveValue('17:00');
+		await d.getByRole('textbox', { name: 'Name' }).fill('Christmas market');
+		await d.getByLabel('First day').fill('2027-12-25');
+		await d.getByLabel('Open from').fill('09:00');
+		await d.getByLabel('Open until').fill('14:00');
+		await d.getByRole('button', { name: 'Add hours' }).click();
+		await d.getByLabel('Open until').nth(1).fill('00:00');
+		await expectNoAxeViolations(page);
+		await d.getByRole('button', { name: 'Add open day' }).click();
+		const sent = nextRequest(page, 'PATCH', /^\/api\/schedules\/\d+$/);
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		expect(bodyOf(await sent).open_days).toEqual([
+			{
+				name: 'Christmas market',
+				date: '2027-12-25',
+				end_date: '',
+				yearly: false,
+				hours: [
+					{ start: '09:00', end: '14:00' },
+					{ start: '15:00', end: '24:00' }
+				]
+			}
+		]);
+		const list = page.getByRole('list', { name: 'Holidays and open days' });
+		await expect(list.getByRole('listitem')).toContainText(['Open 09:00 to 14:00, 15:00 to 00:00']);
+		await expect(calendar.getByRole('row', { name: /Christmas Day/ })).toHaveCount(0);
+
+		await page.getByRole('button', { name: 'Add open day' }).click();
+		await d.getByRole('textbox', { name: 'Name' }).fill('Late shift');
+		await d.getByLabel('First day').fill('2027-12-24');
+		await d.getByLabel('Last day').fill('2027-12-26');
+		await d.getByRole('button', { name: 'Add open day' }).click();
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(page.getByText(/"(Late shift|Christmas market)" and .* are both on/)).toBeVisible();
+		await page.getByRole('button', { name: 'Remove Late shift' }).click();
+		await expect(list.getByRole('listitem')).toHaveCount(1);
+
+		await page.reload();
+		await expect(list.getByRole('listitem')).toHaveCount(1);
+		await page.getByRole('button', { name: 'Delete…' }).click();
+		await confirm(page, 'Delete office hours?', 'Delete office hours');
+		await expect(page.getByRole('link', { name: /Shop/ })).toHaveCount(0);
 	});
 
 	test('a number is sent by the office hours to a menu while they are closed', async ({ page }) => {
@@ -189,7 +254,7 @@ test.describe('Office hours as a receptionist', () => {
 	test('may close and open by hand, but not change the week', async ({ page }) => {
 		await openSeeded(page);
 		await expect(page.getByRole('button', { name: 'Close now…' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Save the week and the holidays' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
 		await expect(page.getByLabel('Monday, open from')).toBeDisabled();
 		await expectNoAxeViolations(page);
 	});

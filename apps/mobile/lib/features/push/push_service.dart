@@ -153,6 +153,11 @@ class PushService {
   /// Every change of the platform's push tokens.
   Stream<tc.PushTokens> get tokenChanges => _tokenChanges.stream;
 
+  final StreamController<void> _reachChanges = StreamController<void>.broadcast();
+
+  /// What [isRegistered] says of a phone system may have changed.
+  Stream<void> get reachChanges => _reachChanges.stream;
+
   /// Whether [systemId] has this install's push registration and the relay's
   /// id for it, so a wake can reach this phone.
   bool isRegistered(String systemId) =>
@@ -312,6 +317,7 @@ class PushService {
         // A push can reach this phone now: an app without a screen may
         // unregister (#868).
         _calls.checkIdle();
+        if (!_reachChanges.isClosed) _reachChanges.add(null);
       } on ApiException catch (e) {
         _trace('registration ${registration.platform}: ${e.failure.name} ${e.status} ${e.code}');
         // Tried again with the next credentials or token.
@@ -642,6 +648,7 @@ class PushService {
     await _eventsSub?.cancel();
     await _devicesSub?.cancel();
     await _tokenChanges.close();
+    await _reachChanges.close();
   }
 }
 

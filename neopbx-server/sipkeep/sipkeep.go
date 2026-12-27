@@ -36,11 +36,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -139,8 +141,10 @@ type held struct {
 	buf        []message
 	bufSize    int
 	park       *time.Timer
-	parks      int // counts the parks, so a late timer of an earlier one does nothing
-	ended      bool
+	// parkedUntil is when park fires
+	parkedUntil time.Time
+	parks       int // counts the parks, so a late timer of an earlier one does nothing
+	ended       bool
 }
 
 func (k *Keeper) logf(format string, args ...any) {
@@ -174,6 +178,25 @@ type State struct {
 	// Holds says whether the keeper holds the connection of the device
 	// asked about, for that owner (GET /status?device=&owner=)
 	Holds bool `json:"holds,omitempty"`
+	// Parked are the devices whose app is away, and for how many more
+	// milliseconds the keeper holds their connection (GET /status?parked=1)
+	Parked map[string]int64 `json:"parked,omitempty"`
+}
+
+// parked lists the devices without a server side with the time that is left.
+func (k *Keeper) parked() map[string]int64 {
+	k.mu.Lock()
+	all := slices.Collect(maps.Values(k.held))
+	k.mu.Unlock()
+	out := map[string]int64{}
+	for _, h := range all {
+		h.mu.Lock()
+		if left := time.Until(h.parkedUntil); !h.ended && h.park != nil && left > 0 {
+			out[h.device] = left.Milliseconds()
+		}
+		h.mu.Unlock()
+	}
+	return out
 }
 
 func (k *Keeper) state() State {
@@ -230,6 +253,9 @@ func (k *Keeper) Serve(ctx context.Context, ln *net.UnixListener) error {
 		st := k.state()
 		if device := r.URL.Query().Get("device"); device != "" {
 			st.Holds = k.holds(device, r.URL.Query().Get("owner"))
+		}
+		if r.URL.Query().Get("parked") != "" {
+			st.Parked = k.parked()
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(st)
@@ -475,6 +501,7 @@ func (h *held) detach(c *websocket.Conn, status websocket.StatusCode) {
 	}
 	h.parks++
 	n := h.parks
+	h.parkedUntil = time.Now().Add(h.k.parkFor())
 	h.park = time.AfterFunc(h.k.parkFor(), func() {
 		h.mu.Lock()
 		still := h.server == nil && h.parks == n
@@ -610,6 +637,30 @@ func StatusFor(ctx context.Context, socket, device, owner string) (State, error)
 	q := url.Values{"device": {device}, "owner": {owner}}
 	err := keeperCall(ctx, socket, http.MethodGet, "/status?"+q.Encode(), &st)
 	return st, err
+}
+
+// Parked asks the keepers of a server for the devices they hold whose app is
+// away, and for how much longer: after a restart of the server, the apps that
+// are to come back (#3247). base is as in Sockets. A keeper that does not
+// answer, or is from before this question, names none.
+func Parked(ctx context.Context, base string) map[string]time.Duration {
+	out := map[string]time.Duration{}
+	for _, socket := range Sockets(base) {
+		if _, err := os.Stat(socket); err != nil {
+			continue
+		}
+		var st State
+		if err := keeperCall(ctx, socket, http.MethodGet, "/status?parked=1", &st); err != nil {
+			continue
+		}
+		for device, ms := range st.Parked {
+			// Never longer than a keeper holds one, whatever it says
+			if left := time.Duration(min(ms, ParkFor.Milliseconds())) * time.Millisecond; left > 0 {
+				out[device] = max(out[device], left)
+			}
+		}
+	}
+	return out
 }
 
 // Drain asks the keeper at socket to end once it holds no connection

@@ -45,7 +45,8 @@ func importFile(cmd *Command, o *options, env *Env, c *conn, req request) int {
 }
 
 // showImport shows an import's answer: the rows, then the cells that were
-// refused and the ones left out of their row. A refused import names its
+// refused, the ones left out of their row, and what would refuse the
+// import as a whole. A refused import names its
 // cells too.
 func showImport(env *Env, cmd *Command, o *options, res *response) int {
 	code := show(env, cmd, o, res)
@@ -72,6 +73,14 @@ func showImport(env *Env, cmd *Command, o *options, res *response) int {
 		for _, cell := range cells {
 			m, _ := cell.(map[string]any)
 			fmt.Fprintf(out, "  row %s, %s: %s\n", plainValue(m["row"]), visible(plainValue(m["column"])), visible(plainValue(m["error"])))
+		}
+	}
+	v, _ := at(body, "data.warnings")
+	if warnings, _ := v.([]any); len(warnings) > 0 {
+		fmt.Fprint(out, "\nThe import would be refused:\n")
+		for _, w := range warnings {
+			m, _ := w.(map[string]any)
+			fmt.Fprintf(out, "  %s\n", visible(plainValue(m["error"])))
 		}
 	}
 	return code

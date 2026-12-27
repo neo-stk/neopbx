@@ -73,6 +73,27 @@ func TestOfficeHoursRoutesSwitchByHandAndKeepDepartmentsApart(t *testing.T) {
 		if len(cal) < 10 || cal[0].(map[string]any)["date"] != "2027-01-01" {
 			t.Fatalf("holidays %v", cal)
 		}
+		// An open day takes the place of the holiday on its date; two on one
+		// date are refused by name.
+		day := func(name, end string) map[string]any {
+			return map[string]any{"name": name, "date": "2027-12-25", "end_date": end, "yearly": false,
+				"hours": []any{map[string]any{"start": "09:00", "end": "24:00"}}}
+		}
+		headPath := "/api/schedules/" + head["id"].(string)
+		twice := owner.do("PATCH", headPath, map[string]any{"open_days": []any{day("Market", ""), day("Late shift", "2027-12-27")}})
+		if text, _ := twice.body["error"].(string); twice.status != 400 || twice.code() != "schedule_open_day_twice" ||
+			!strings.Contains(text, "Market") || !strings.Contains(text, "Late shift") || !strings.Contains(text, "2027") {
+			t.Fatalf("two open days on one date: %d %s", twice.status, twice.raw)
+		}
+		owner.do("PATCH", headPath, map[string]any{"open_days": []any{day("Market", "")}}).want(t, 200, "open day")
+		if got := owner.do("GET", headPath, nil).want(t, 200, "read").data()["open_days"].([]any); len(got) != 1 || got[0].(map[string]any)["name"] != "Market" {
+			t.Fatalf("open days %v", got)
+		}
+		for _, d := range owner.do("GET", headPath+"/holidays?year=2027", nil).want(t, 200, "holidays").items() {
+			if d.(map[string]any)["date"] == "2027-12-25" {
+				t.Fatalf("the open day is among the holidays: %v", d)
+			}
+		}
 		set := owner.do("GET", "/api/holiday-sets/de-sn?year=2026", nil).want(t, 200, "set").data()
 		if !strings.Contains(string(mustJSON(t, set["days"])), "2026-11-18") || len(set["sources"].([]any)) == 0 {
 			t.Fatalf("set %v", set)
@@ -82,6 +103,9 @@ func TestOfficeHoursRoutesSwitchByHandAndKeepDepartmentsApart(t *testing.T) {
 			if !strings.Contains(string(log.raw), `"`+action+`"`) {
 				t.Errorf("no audit entry %s", action)
 			}
+		}
+		if !strings.Contains(string(log.raw), `"changed":["open_days"]`) {
+			t.Errorf("the audit entry does not name the open days: %s", log.raw)
 		}
 	})
 }

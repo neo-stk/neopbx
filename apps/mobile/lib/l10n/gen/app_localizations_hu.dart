@@ -2191,12 +2191,18 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Frissítések telepítése, amikor a NeoPBX nincs használatban';
+
+  @override
   String get desktopUpdateCheckFailed => 'A NeoPBX nem tudott frissítéseket keresni. Később újra megpróbálja.';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'A(z) $version verziót nem sikerült telepíteni. A NeoPBX a korábbiak szerint fut tovább.';
   }
+
+  @override
+  String get desktopUpdateFailedShort => 'Sikertelen frissítés';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2210,6 +2216,17 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Ezen a számítógépen valaki más nyitva tartja a NeoPBX-et. Telepítsd a frissítést, amikor bezárta.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'A(z) $version verzió készen áll. A NeoPBX újraindul hozzá.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Újraindítás most';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Egy fax még úton van a telefonrendszerhez. Indítsd újra, ha odaért.';
 
   @override
   String get desktopVoicemailMicDenied =>
@@ -3867,6 +3884,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get settingsRemove => 'Eltávolítás erről a telefonról';
 
   @override
+  String get settingsRemoveEmergency => 'Segélyhívás van folyamatban. Előbb bontsd a hívást.';
+
+  @override
   String get settingsRemoveText =>
       'Az alkalmazás kijelentkezik, és elfelejti ezt a telefonrendszert. Később újra hozzáadhatod.';
 
@@ -4299,6 +4319,38 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Kapcsolat';
+
+  @override
+  String get stayConnecting => 'Kapcsolódás';
+
+  @override
+  String stayMissed(String time) {
+    return 'A NeoPBX le volt állítva. A hívások nem csörögtek ettől kezdve: $time.';
+  }
+
+  @override
+  String get stayOffline => 'A hívások most nem csörögnek';
+
+  @override
+  String get stayOpenAgain => 'Nyisd meg a NeoPBX-et, hogy újra kapcsolódjon.';
+
+  @override
+  String get stayReady => 'Készen áll a hívásokra';
+
+  @override
+  String get staySetting => 'Maradjon kapcsolatban a hívásokhoz';
+
+  @override
+  String get staySettingText =>
+      'Az alkalmazásnak nincs push szolgáltatása, ezért kapcsolatban marad, hogy bezárva is csörögjön. Ez meríti az akkumulátort.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Nincs kapcsolat: $names';
+  }
+
+  @override
   String get stepUpCode => 'Kód az alkalmazásodból';
 
   @override
@@ -4516,6 +4568,71 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get undo => 'Visszavonás';
+
+  @override
+  String get updateAllow => 'Az Android egyszer megkérdezi, hogy a NeoPBX telepítheti-e a saját frissítéseit.';
+
+  @override
+  String get updateAllowButton => 'Engedélyezés';
+
+  @override
+  String get updateBlocked => 'Ez a telefon nem engedi a frissítést. Kérdezd meg a rendszergazdádat.';
+
+  @override
+  String get updateBusy => 'Hívás közben vagy fax küldése alatt nem. Próbáld újra utána.';
+
+  @override
+  String get updateByAdmin => 'Ezt az alkalmazást a rendszergazdád frissíti.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Az Android nem fogadta el a(z) $version verziót: a Google még nem ismeri a fejlesztőjét. A telefon fejlesztői beállításai engedélyezhetik az ilyen alkalmazásokat.';
+  }
+
+  @override
+  String get updateInstall => 'Frissítés';
+
+  @override
+  String get updateInstallText =>
+      'A NeoPBX egy pillanatra bezárul. A hívások rögtön utána újra csörögnek, még mielőtt megnyitnád.';
+
+  @override
+  String get updateLook => 'Frissítések keresése';
+
+  @override
+  String get updateLooking => 'Frissítések keresése…';
+
+  @override
+  String get updateNetwork =>
+      'Az Android nem tudta ellenőrizni a frissítést. Csatlakoztasd a telefont az internethez, és próbáld újra.';
+
+  @override
+  String get updateNoSpace => 'Nincs elég hely a telefonon a frissítéshez.';
+
+  @override
+  String get updateOtherApp => 'Az az alkalmazás frissíti is a NeoPBX-et, amelyik telepítette.';
+
+  @override
+  String get updateOwnBuild => 'Ezt a példányt nem a NeoPBX készítette, ezért nem kap tőle frissítést.';
+
+  @override
+  String updateReady(String version) {
+    return 'A(z) $version verzió készen áll.';
+  }
+
+  @override
+  String get updateTitle => 'Frissítések';
+
+  @override
+  String get updateUpToDate => 'A NeoPBX naprakész.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Megjelent a(z) $version verzió. Letöltődik, amint a telefon Wi-Fin van.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Letöltés csak Wi-Fin';
 
   @override
   String get username => 'Felhasználónév';

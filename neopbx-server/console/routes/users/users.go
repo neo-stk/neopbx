@@ -393,23 +393,28 @@ func (h *handlers) checkAccount(w http.ResponseWriter, r *http.Request, in accou
 // accounts, "" when none is set. It answers the refusal itself when a mail
 // would go out without one.
 func (h *handlers) linkAddress(w http.ResponseWriter, r *http.Request, hasEmail bool, send *bool) (string, bool) {
-	ctx := r.Context()
-	publicURL := h.a.MailURL(ctx)
+	publicURL, missing, err := h.addressMissing(r.Context(), hasEmail, send)
+	if err != nil {
+		routeutil.Internal(w, r, "mail settings", err)
+		return "", false
+	}
+	return publicURL, !missing || routeutil.RequireMailAddress(w, r, publicURL)
+}
+
+// addressMissing is the check of linkAddress: the console address, and
+// whether links that would go out by mail need one that is not set.
+func (h *handlers) addressMissing(ctx context.Context, hasEmail bool, send *bool) (publicURL string, missing bool, err error) {
+	publicURL = h.a.MailURL(ctx)
 	if publicURL != "" || !hasEmail || send != nil && !*send {
-		return publicURL, true
+		return publicURL, false, nil
 	}
 	ready := false
 	if h.d.Mail != nil {
-		var err error
 		if _, ready, err = h.d.Mail.Ready(ctx, nil); err != nil {
-			routeutil.Internal(w, r, "mail settings", err)
-			return "", false
+			return "", false, err
 		}
 	}
-	if (ready || send != nil) && !routeutil.RequireMailAddress(w, r, publicURL) {
-		return "", false
-	}
-	return publicURL, true
+	return "", ready || send != nil, nil
 }
 
 // insertAccount writes a checked account in the transaction: the account,

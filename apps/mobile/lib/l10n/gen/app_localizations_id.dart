@@ -2187,12 +2187,18 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => 'Pasang pembaruan saat NeoPBX tidak digunakan';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX tidak dapat mencari pembaruan. NeoPBX akan mencoba lagi nanti.';
 
   @override
   String desktopUpdateFailed(String version) {
     return 'Versi $version tidak dapat dipasang. NeoPBX tetap berjalan seperti biasa.';
   }
+
+  @override
+  String get desktopUpdateFailedShort => 'Pembaruan gagal';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2206,6 +2212,17 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get desktopUpdateOthersOpen =>
       'Orang lain di komputer ini sedang membuka NeoPBX. Pasang pembaruan setelah mereka menutupnya.';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return 'Versi $version siap. NeoPBX dimulai ulang untuk memakainya.';
+  }
+
+  @override
+  String get desktopUpdateRestart => 'Mulai ulang';
+
+  @override
+  String get desktopUpdateWaitsFax => 'Faks masih dikirim ke sistem telepon. Mulai ulang setelah sampai.';
 
   @override
   String get desktopVoicemailMicDenied =>
@@ -3860,6 +3877,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsRemove => 'Hapus dari telepon ini';
 
   @override
+  String get settingsRemoveEmergency => 'Panggilan darurat sedang berlangsung. Tutup telepon dulu.';
+
+  @override
   String get settingsRemoveText =>
       'Aplikasi keluar dan melupakan sistem telepon ini. Anda dapat menambahkannya lagi nanti.';
 
@@ -4293,6 +4313,38 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => 'Koneksi';
+
+  @override
+  String get stayConnecting => 'Menghubungkan';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX dihentikan. Panggilan tidak berdering sejak $time.';
+  }
+
+  @override
+  String get stayOffline => 'Panggilan tidak berdering sekarang';
+
+  @override
+  String get stayOpenAgain => 'Buka NeoPBX untuk terhubung lagi.';
+
+  @override
+  String get stayReady => 'Siap menerima panggilan';
+
+  @override
+  String get staySetting => 'Tetap terhubung untuk panggilan';
+
+  @override
+  String get staySettingText =>
+      'Aplikasi ini tidak punya layanan push, jadi tetap terhubung agar berdering saat ditutup. Ini memakai baterai.';
+
+  @override
+  String staySystemsAway(String names) {
+    return 'Tidak terhubung ke $names';
+  }
+
+  @override
   String get stepUpCode => 'Kode dari aplikasi kamu';
 
   @override
@@ -4510,6 +4562,70 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get undo => 'Urungkan';
+
+  @override
+  String get updateAllow => 'Android bertanya sekali apakah NeoPBX boleh memasang pembaruannya sendiri.';
+
+  @override
+  String get updateAllowButton => 'Izinkan';
+
+  @override
+  String get updateBlocked => 'Ponsel ini tidak mengizinkan pembaruan. Tanyakan administratormu.';
+
+  @override
+  String get updateBusy => 'Tidak saat ada panggilan atau faks sedang dikirim. Coba lagi setelahnya.';
+
+  @override
+  String get updateByAdmin => 'Administratormu memperbarui aplikasi ini.';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android tidak menerima versi $version: Google belum mengenal pengembangnya. Opsi developer di ponsel dapat mengizinkan aplikasi seperti ini.';
+  }
+
+  @override
+  String get updateInstall => 'Perbarui';
+
+  @override
+  String get updateInstallText =>
+      'NeoPBX tertutup sebentar. Panggilan berdering lagi segera setelahnya, juga sebelum kamu membukanya.';
+
+  @override
+  String get updateLook => 'Cari pembaruan';
+
+  @override
+  String get updateLooking => 'Mencari pembaruan…';
+
+  @override
+  String get updateNetwork => 'Android tidak dapat memeriksa pembaruan. Hubungkan ponsel ke internet dan coba lagi.';
+
+  @override
+  String get updateNoSpace => 'Ruang di ponsel ini tidak cukup untuk pembaruan.';
+
+  @override
+  String get updateOtherApp => 'Aplikasi yang memasang NeoPBX juga memperbaruinya.';
+
+  @override
+  String get updateOwnBuild => 'Salinan ini bukan buatan NeoPBX, jadi tidak menerima pembaruan darinya.';
+
+  @override
+  String updateReady(String version) {
+    return 'Versi $version siap.';
+  }
+
+  @override
+  String get updateTitle => 'Pembaruan';
+
+  @override
+  String get updateUpToDate => 'NeoPBX sudah terbaru.';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return 'Versi $version sudah keluar. Versi ini diunduh begitu ponsel memakai Wi-Fi.';
+  }
+
+  @override
+  String get updateWifiOnly => 'Unduh hanya lewat Wi-Fi';
 
   @override
   String get username => 'Nama pengguna';

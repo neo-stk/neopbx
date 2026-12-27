@@ -34,7 +34,7 @@ String _updates(Ref ref) {
   if (updater == null) return 'Updates: off (${ref.read(updaterOffProvider) ?? 'unknown'})';
   final s = ref.read(updatesProvider);
   return 'Updates: kind=${updater.kind}, version=${updater.current}, '
-      'ready=${s.ready?.update.version ?? 'none'}, problem=${s.problem?.name ?? 'none'}, '
+      'ready=${s.ready?.update.version ?? 'none'}, ${s.inPlace == null ? '' : 'in_place=${s.inPlace}, '}problem=${s.problem?.name ?? 'none'}, '
       'checked=${s.checkedAt?.toUtc().toIso8601String() ?? 'not yet'}';
 }
 
@@ -86,7 +86,7 @@ List<String> policyDiagnosticLines(DesktopPolicy policy, {int maxProblems = 20})
   return [
     'Policy file: server=${policy.server != null}, start_at_sign_in=${policy.startAtSignIn}, '
         'open_phone_links=${policy.openPhoneLinks}, shortcuts=${policy.shortcuts.length}, '
-        'updates=${policy.updates}, update_channel=${policy.updateChannel}, '
+        'updates=${policy.updates}, update_channel=${policy.updateChannel}, update_install=${policy.updatesInstall}, '
         'problems=${policy.problems.length}',
     for (final p in policy.problems.take(maxProblems)) 'Policy file problem: ${code.hasMatch(p) ? p : '?'}',
   ];

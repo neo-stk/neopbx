@@ -81,6 +81,7 @@
 #                           web-ui/tests/fixtures/smart-paste.json,
 #                           neopbx-server/console/appsession/testdata,
 #                           neopbx-server/updater/release-key.pub,
+#                           neopbx-server/cmd/releasesign/android-certificate.txt,
 #                           neopbx-server/openapi/openapi.json, design
 #   mobile-call-engine      apps/mobile/packages/call_engine,
 #                           neopbx-server/numbering/countries,
@@ -171,7 +172,8 @@
 #                           apps/mobile/pubspec.lock,
 #                           apps/mobile/integration_test/sign_in_test.dart,
 #                           apps/mobile/test_driver,
-#                           apps/mobile/tool/ci_android_fcm.py
+#                           apps/mobile/tool/ci_android_fcm.py,
+#                           apps/mobile/tool/check_android_direct.sh
 #
 #   On main, at night and by hand; in a pull request only when its block
 #   of this file changes, else the job behind it stands for it:
@@ -2602,6 +2604,12 @@ jobs:
         if: matrix.part == 'android'
         working-directory: apps/mobile/android
         run: ./gradlew :app:testDebugUnitTest --no-daemon
+
+      # The APK of our releases installs its own updates; a store's build must not even ask for it
+      - name: The APK from GitHub, its tests and permissions, and that a store's build has none of them
+        if: matrix.part == 'android'
+        working-directory: apps/mobile
+        run: bash tool/check_android_direct.sh
 
       - name: Keep Gradle's caches for the next runs
         if: matrix.part == 'android'

@@ -20,6 +20,7 @@ import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/platform/diagnostics_exporter.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/design/widgets/buttons.dart';
+import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/chat/chat_notifications.dart';
 import 'package:neopbx/features/chat/chat_providers.dart';
 import 'package:neopbx/features/chat/chat_repository.dart';
@@ -138,6 +139,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(await prefs.getString('system.kanzlei.draft'), isNull);
     expect(container.read(phoneSystemsProvider).value!.systems.map((s) => s.id), ['fernhill']);
+  });
+
+  // Without the phone system the app has no screen to hang up on (#2598)
+  testWidgets('a phone system with an emergency call up is not removed, also when the call starts at the question', (
+    tester,
+  ) async {
+    var up = true;
+    final container = await pumpApp(
+      tester,
+      systems: [fernhill(), _secondSystem],
+      overrides: [emergencyUpProvider.overrideWithValue((id) => up && id == 'fernhill')],
+    );
+    List<String> systems() => [for (final s in container.read(phoneSystemsProvider).value!.systems) s.id];
+    final said = find.text('An emergency call is up. Hang up first.');
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove from this phone').first);
+    await tester.pumpAndSettle();
+    expect(said, findsOneWidget);
+    await tester.tap(find.widgetWithText(NeoButton, 'Close'));
+    await tester.pumpAndSettle();
+
+    up = false;
+    await tester.tap(find.text('Remove from this phone').first);
+    await tester.pumpAndSettle();
+    expect(said, findsNothing);
+    up = true;
+    await tester.tap(find.text('Remove from this phone').last);
+    await tester.pumpAndSettle();
+    expect(said, findsOneWidget);
+    expect(systems(), ['fernhill', 'kanzlei']);
   });
 
   testWidgets('calls section persists toggles, ring tone, audio route and runs audio test', (tester) async {

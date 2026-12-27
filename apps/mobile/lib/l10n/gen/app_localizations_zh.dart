@@ -2151,12 +2151,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdateByItself => '在 NeoPBX 未使用时安装更新';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX 无法检查更新，稍后会再次检查。';
 
   @override
   String desktopUpdateFailed(String version) {
     return '无法安装版本 $version。NeoPBX 会照常运行。';
   }
+
+  @override
+  String get desktopUpdateFailedShort => '更新失败';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -2168,6 +2174,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get desktopUpdateOthersOpen => '此电脑上有其他人打开了 NeoPBX。请在其关闭后再安装更新。';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return '版本 $version 已就绪。NeoPBX 将重新启动以使用它。';
+  }
+
+  @override
+  String get desktopUpdateRestart => '立即重启';
+
+  @override
+  String get desktopUpdateWaitsFax => '传真仍在发往电话系统。送达后再重启。';
 
   @override
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麦克风来录制问候语。请在电脑设置中允许 NeoPBX 使用麦克风，然后重试。';
@@ -3787,6 +3804,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsRemove => '从此手机移除';
 
   @override
+  String get settingsRemoveEmergency => '紧急电话正在通话中。请先挂断。';
+
+  @override
   String get settingsRemoveText => '应用会退出并忘记此电话系统。你以后可以再次添加。';
 
   @override
@@ -4202,6 +4222,37 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get stayChannel => '连接';
+
+  @override
+  String get stayConnecting => '正在连接';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX 曾被停止。自 $time 起来电没有响铃。';
+  }
+
+  @override
+  String get stayOffline => '目前来电不会响铃';
+
+  @override
+  String get stayOpenAgain => '打开 NeoPBX 以重新连接。';
+
+  @override
+  String get stayReady => '可以接听来电';
+
+  @override
+  String get staySetting => '为来电保持连接';
+
+  @override
+  String get staySettingText => '此应用没有推送服务，因此会保持连接，关闭时也能响铃。这会消耗电量。';
+
+  @override
+  String staySystemsAway(String names) {
+    return '未连接到 $names';
+  }
+
+  @override
   String get stepUpCode => '应用中的验证码';
 
   @override
@@ -4418,6 +4469,69 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get undo => '撤销';
+
+  @override
+  String get updateAllow => 'Android 会询问一次是否允许 NeoPBX 安装自己的更新。';
+
+  @override
+  String get updateAllowButton => '允许';
+
+  @override
+  String get updateBlocked => '此手机不允许更新。请询问你的管理员。';
+
+  @override
+  String get updateBusy => '通话中或传真发送中无法更新。请稍后再试。';
+
+  @override
+  String get updateByAdmin => '由你的管理员更新此应用。';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android 未接受版本 $version：Google 尚未认识其开发者。可在手机的开发者选项中允许这类应用。';
+  }
+
+  @override
+  String get updateInstall => '更新';
+
+  @override
+  String get updateInstallText => 'NeoPBX 会短暂关闭。之后来电会立即再次响铃，即使你还没打开它。';
+
+  @override
+  String get updateLook => '查找更新';
+
+  @override
+  String get updateLooking => '正在查找更新…';
+
+  @override
+  String get updateNetwork => 'Android 无法检查更新。请将手机连上网络后重试。';
+
+  @override
+  String get updateNoSpace => '此手机空间不足，无法更新。';
+
+  @override
+  String get updateOtherApp => '安装 NeoPBX 的应用也会更新它。';
+
+  @override
+  String get updateOwnBuild => '此副本不是由 NeoPBX 制作，因此不会收到更新。';
+
+  @override
+  String updateReady(String version) {
+    return '版本 $version 已就绪。';
+  }
+
+  @override
+  String get updateTitle => '更新';
+
+  @override
+  String get updateUpToDate => 'NeoPBX 已是最新版本。';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return '版本 $version 已发布。手机连上 Wi-Fi 后便会下载。';
+  }
+
+  @override
+  String get updateWifiOnly => '仅通过 Wi-Fi 下载';
 
   @override
   String get username => '用户名';
@@ -6944,12 +7058,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get desktopUpdateByItself => '在 NeoPBX 未使用時安裝更新';
+
+  @override
   String get desktopUpdateCheckFailed => 'NeoPBX 無法檢查更新，稍後會再次檢查。';
 
   @override
   String desktopUpdateFailed(String version) {
     return '無法安裝版本 $version。NeoPBX 會照常運作。';
   }
+
+  @override
+  String get desktopUpdateFailedShort => '更新失敗';
 
   @override
   String desktopUpdateInstall(String version) {
@@ -6961,6 +7081,17 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopUpdateOthersOpen => '此電腦上有其他人開啟了 NeoPBX。請在對方關閉後再安裝更新。';
+
+  @override
+  String desktopUpdateReady(String version) {
+    return '版本 $version 已就緒。NeoPBX 將重新啟動以使用它。';
+  }
+
+  @override
+  String get desktopUpdateRestart => '立即重新啟動';
+
+  @override
+  String get desktopUpdateWaitsFax => '傳真仍在送往電話系統。送達後再重新啟動。';
 
   @override
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麥克風來錄製問候語。請在電腦設定中允許 NeoPBX 使用麥克風，然後再試一次。';
@@ -8580,6 +8711,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settingsRemove => '從這支手機移除';
 
   @override
+  String get settingsRemoveEmergency => '緊急電話正在通話中。請先掛斷。';
+
+  @override
   String get settingsRemoveText => 'App 會登出並忘記這個電話系統。你之後可以再新增。';
 
   @override
@@ -8995,6 +9129,37 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get stayChannel => '連線';
+
+  @override
+  String get stayConnecting => '正在連線';
+
+  @override
+  String stayMissed(String time) {
+    return 'NeoPBX 曾被停止。自 $time 起來電沒有響鈴。';
+  }
+
+  @override
+  String get stayOffline => '目前來電不會響鈴';
+
+  @override
+  String get stayOpenAgain => '開啟 NeoPBX 以重新連線。';
+
+  @override
+  String get stayReady => '可以接聽來電';
+
+  @override
+  String get staySetting => '為來電保持連線';
+
+  @override
+  String get staySettingText => '此應用程式沒有推播服務，因此會保持連線，關閉時也能響鈴。這會消耗電量。';
+
+  @override
+  String staySystemsAway(String names) {
+    return '未連線到 $names';
+  }
+
+  @override
   String get stepUpCode => '應用程式中的驗證碼';
 
   @override
@@ -9211,6 +9376,69 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get undo => '復原';
+
+  @override
+  String get updateAllow => 'Android 會詢問一次是否允許 NeoPBX 安裝自己的更新。';
+
+  @override
+  String get updateAllowButton => '允許';
+
+  @override
+  String get updateBlocked => '此手機不允許更新。請詢問您的管理員。';
+
+  @override
+  String get updateBusy => '通話中或傳真傳送中無法更新。請稍後再試。';
+
+  @override
+  String get updateByAdmin => '由您的管理員更新此應用程式。';
+
+  @override
+  String updateDeveloper(String version) {
+    return 'Android 未接受版本 $version：Google 尚未認識其開發人員。可在手機的開發人員選項中允許這類應用程式。';
+  }
+
+  @override
+  String get updateInstall => '更新';
+
+  @override
+  String get updateInstallText => 'NeoPBX 會短暫關閉。之後來電會立即再次響鈴，即使您還沒開啟它。';
+
+  @override
+  String get updateLook => '尋找更新';
+
+  @override
+  String get updateLooking => '正在尋找更新…';
+
+  @override
+  String get updateNetwork => 'Android 無法檢查更新。請將手機連上網路後再試一次。';
+
+  @override
+  String get updateNoSpace => '此手機空間不足，無法更新。';
+
+  @override
+  String get updateOtherApp => '安裝 NeoPBX 的應用程式也會更新它。';
+
+  @override
+  String get updateOwnBuild => '此副本不是由 NeoPBX 製作，因此不會收到更新。';
+
+  @override
+  String updateReady(String version) {
+    return '版本 $version 已就緒。';
+  }
+
+  @override
+  String get updateTitle => '更新';
+
+  @override
+  String get updateUpToDate => 'NeoPBX 已是最新版本。';
+
+  @override
+  String updateWaitsWifi(String version) {
+    return '版本 $version 已推出。手機連上 Wi-Fi 後便會下載。';
+  }
+
+  @override
+  String get updateWifiOnly => '僅透過 Wi-Fi 下載';
 
   @override
   String get username => '使用者名稱';

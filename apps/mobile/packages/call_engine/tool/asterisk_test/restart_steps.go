@@ -125,6 +125,10 @@ func (c *controlServer) restartServer(w http.ResponseWriter, r *http.Request) {
 		// server's down time for that long: the app's socket opens on the
 		// new server and its first REGISTER waits (#2311 review B3)
 		PauseAsteriskSeconds int `json:"pause_asterisk_seconds"`
+		// CheckAppWhileDown is the app's device: Asterisk checks it one second into the
+		// server's down time, as it does by itself once a minute, and waits until
+		// it calls the app unreachable: down_seconds must be 5 or more (#3247)
+		CheckAppWhileDown string `json:"check_app_while_down"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&in)
 	cmd := os.Getenv("CALL_ENGINE_RESTART_CMD")
@@ -133,7 +137,7 @@ func (c *controlServer) restartServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	container := os.Getenv("CALL_ENGINE_ASTERISK_CONTAINER")
-	if in.PauseAsteriskSeconds > 0 && container == "" {
+	if (in.PauseAsteriskSeconds > 0 || in.CheckAppWhileDown != "") && container == "" {
 		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "CALL_ENGINE_ASTERISK_CONTAINER is not set"})
 		return
 	}
@@ -160,6 +164,11 @@ func (c *controlServer) restartServer(w http.ResponseWriter, r *http.Request) {
 		pausedAt = time.Now()
 		fmt.Printf("asterisk_test: Asterisk paused for %d s while the server comes back\n", in.PauseAsteriskSeconds)
 	}
+	var checked error
+	if in.CheckAppWhileDown != "" {
+		time.Sleep(time.Second)
+		checked = appUnreachable(ctx, container, in.CheckAppWhileDown)
+	}
 	res := <-done
 	out, err := res.out, res.err
 	took := time.Since(start)
@@ -176,11 +185,43 @@ func (c *controlServer) restartServer(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": fmt.Sprintf("restart: %v: %s", err, strings.TrimSpace(string(out)))})
 		return
 	}
+	if checked != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": checked.Error()})
+		return
+	}
 	fmt.Printf("asterisk_test: the server restarted in %v (down %d s), the SIP keeper held %d before\n", took.Round(time.Millisecond), in.DownSeconds, held)
 	if in.CallFromBWhenBack != "" {
 		c.dialFromB(in.CallFromBWhenBack)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "took_ms": took.Milliseconds(), "keeper_held": held})
+}
+
+// appUnreachable has Asterisk check the app's device and waits until it calls it
+// unreachable: Asterisk gives up after 3 seconds.
+func appUnreachable(ctx context.Context, container, device string) error {
+	asterisk := func(command string) (string, error) {
+		out, err := exec.CommandContext(ctx, "docker", "exec", container, "asterisk", "-rx", command).CombinedOutput()
+		if err != nil {
+			return "", fmt.Errorf("%s: %v: %s", command, err, out)
+		}
+		return string(out), nil
+	}
+	if _, err := asterisk("pjsip qualify dev-" + device); err != nil {
+		return err
+	}
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		out, err := asterisk("pjsip show contacts")
+		if err != nil {
+			return err
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if strings.Contains(line, " dev-"+device+"/") && strings.Contains(line, " Unavail ") {
+				fmt.Printf("asterisk_test: Asterisk calls dev-%s unreachable while the server is down\n", device)
+				return nil
+			}
+		}
+	}
+	return fmt.Errorf("Asterisk does not call dev-%s unreachable while the server is down", device)
 }
 
 // keeperHeld is how many connections the SIP keeper holds, -1 when the

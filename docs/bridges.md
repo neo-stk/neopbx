@@ -65,7 +65,9 @@ answered by the API.
 | `send_prepend` | Digits put before each number that goes across, for another side whose numbers need a lead digit. Usually empty. |
 | `exposed` | The internal numbers calls from the other side may reach: numbers and ranges such as `200-299,301`. Empty is the extensions, ring groups, queues, menus and call flows; every other kind (paging groups, intercom, voicemail boxes and the voicemail menu, conference rooms, meeting dial-in, park slots and codes, fax numbers, Discord channels, route points, queue and hot desk codes, office hours codes) is reached only when its number is in the list. A number in the list is reached whatever its kind. A menu or call flow the call reaches passes it on as it is built. |
 | `department_id` | A bridge limited to a department: only its people may call across, and calls from there reach only its numbers, by the same rule as `exposed`. Null is every department. Deleting the department deletes the bridge. |
-| `outside_calls` | Whether the other side may place outside calls over this server's trunks (below). Off by default. |
+| `outside_calls` | Whether the other side may place outside calls over this server's trunks (below). Off by default. Turning it on takes both limits below. In a browser or app session a step-up is needed to turn it on and, while it is on, to raise a limit or change the host or port. |
+| `outside_daily_minutes` | How many minutes of those calls a day, 1 to 14400, whatever the kind of number. |
+| `outside_call_limit` | How many of those calls at once, 1 to 1000; 3 for a new bridge. |
 | `share_presence` | Whether the other side sees if an extension it reaches is free, ringing or busy ([below](#lamps-for-the-other-sides-extensions)). Off by default. |
 | `call_limit` | Calls at once in both directions; 0 for no limit. A call over the limit is refused with a busy cause. |
 | `max_hops` | How many servers a call may have passed before it is refused; 0 for the default of 4. |
@@ -107,16 +109,17 @@ help line; without one there is no route. Emergency calls do not use rules at al
 bridge until a system role turns it on, and the audit log names the change. They are billed here, so
 this server decides about each of them, whatever the other one allowed: its outbound rules (those of the
 bridge's department and of the whole server), block lists, refused ranges, allowed countries, and the
-call limits. The bridge counts as one caller of its department for the calls at once and the daily
-minutes (`bridge:<trunk id>` in the journal's `outside_for`); a bridge without a department has the
-server's limits. A new server has no daily minutes ([security.md](security.md)): set them before you
-turn this on. The call shows the main number of the line, or what the rule sets. Only a number in E.164
-with its plus is taken. An emergency number or a help line, of this server's country or of a site's, is
-refused with `bridge_refused` and never sent out, and its number is kept nowhere, live events included.
-The call never goes back over the bridge it came from, also when a system between the two servers drops
-the path header: a rule that names that bridge goes on to its next line. Every refusal answers 404, so
-the other server tries its next trunk. In multi-company mode a bridge without a department has no trunk
-it may use.
+call limits. The bridge counts as one caller (`bridge:<trunk id>` in the journal's `outside_for`) with
+its own calls at once and daily minutes; the daily minutes per kind of number of its department or of
+the server ([security.md](security.md)) apply too. A bridge that had this on before it had limits of its
+own goes on with its department's or the server's, and Admin Home asks for the daily minutes
+(`bridge_without_limit`). The call shows the main number of the line, or what the rule sets. Only a
+number in E.164 with its plus is taken. An emergency number or a help line, of this server's country or
+of a site's, is refused with `bridge_refused` and never sent out, and its number is kept nowhere, live
+events included. The call never leaves over a bridge again, neither the one it came from nor another
+one, also when somebody here forwards it to an outside number: a rule that names a bridge goes on to its
+next line. Every refusal answers 404, so the other server tries its next trunk. In multi-company mode a
+bridge without a department has no trunk it may use.
 
 **In.** A call over a bridge goes to the number in the request URI. The engine refuses it when:
 

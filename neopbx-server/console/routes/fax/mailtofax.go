@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
@@ -21,7 +22,7 @@ func registerMail(d *kit.Deps, h *handlers) {
 	r.Patch("/api/fax/mail-to-fax", h.setMail, need, h.a.StepUpForSessions)
 	r.Post("/api/fax/mail-to-fax/check", h.checkMail, need, d.Limits.MailTest.Middleware)
 	r.Get("/api/fax/mail-to-fax/me", h.myMail, d.RequireAuth)
-	r.Post("/api/fax/mail-to-fax/me/secret", h.renewSecret, d.RequireAuth)
+	r.Post("/api/fax/mail-to-fax/me/secret", h.renewSecret, d.RequireAuth, h.a.NotSignedInAs)
 }
 
 // mailView is the settings as the API answers them. The password never
@@ -225,6 +226,12 @@ func (h *handlers) myMailAnswer(w http.ResponseWriter, r *http.Request, renew bo
 	}
 	v.CanSend, v.BoxName, v.FaxNumber = true, b.Name, b.FaxNumber
 	secret := ""
+	if imp := authn.From(r); imp != nil && imp.Impersonator != nil {
+		// The secret sends faxes as the person from any mail program, also
+		// once the admin has stopped
+		kit.OK(w, r, v)
+		return
+	}
 	if m.Secrets {
 		err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 			var err error

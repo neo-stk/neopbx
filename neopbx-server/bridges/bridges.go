@@ -110,6 +110,12 @@ type Bridge struct {
 	// OutsideCalls lets the other side place outside calls over this
 	// server's lines (#443); off by default.
 	OutsideCalls bool `json:"outside_calls"`
+	// OutsideDailyMinutes is how many minutes of those calls a day are
+	// allowed, and OutsideCallLimit how many of them at once (#2641). Turning
+	// OutsideCalls on takes both; a bridge that had it on before they
+	// existed has 0, which is the department's or the server's limits.
+	OutsideDailyMinutes int `json:"outside_daily_minutes"`
+	OutsideCallLimit    int `json:"outside_call_limit"`
 	// SharePresence lets the other side see on its phones' keys whether an
 	// extension it reaches is free, ringing or busy (#445); off by default.
 	SharePresence bool       `json:"share_presence"`
@@ -151,6 +157,8 @@ var (
 	ErrCodecs            = invalid("bridge_codecs_invalid")
 	ErrSRTP              = invalid("bridge_srtp_needs_tls")
 	ErrLimit             = invalid("bridge_limit_invalid")
+	ErrOutsideMinutes    = invalid("bridge_outside_minutes")
+	ErrOutsideLimit      = invalid("bridge_outside_limit")
 	ErrCode              = invalid("bridge_code_invalid")
 	ErrOwnCode           = invalid("bridge_code_own")
 	ErrNoCode            = conflict("bridge_no_code")
@@ -167,7 +175,7 @@ var (
 
 // Refusals lists every refusal, for the test that each has its text.
 var Refusals = []error{ErrNotFound, ErrName, ErrNameTaken, ErrMode, ErrPrefix, ErrPrefixTaken, ErrPrefixNumber, ErrExposed,
-	ErrHost, ErrHostShort, ErrHostUnknown, ErrTransport, ErrCodecs, ErrSRTP, ErrLimit, ErrCode, ErrOwnCode, ErrNoCode, ErrNoPassword, ErrDepartment,
+	ErrHost, ErrHostShort, ErrHostUnknown, ErrTransport, ErrCodecs, ErrSRTP, ErrLimit, ErrOutsideMinutes, ErrOutsideLimit, ErrCode, ErrOwnCode, ErrNoCode, ErrNoPassword, ErrDepartment,
 	ErrNumberIsPrefix, ErrSendPrepend, ErrPrefixOutsideLine, ErrCountryPrefixes}
 
 var (
@@ -182,7 +190,12 @@ var (
 const (
 	MaxCallLimit = 10000
 	MaxHops      = 16
-	maxNameLen   = 80
+	// DefaultOutsideCallLimit is how many outside calls at once the other side
+	// of a new bridge may have here.
+	DefaultOutsideCallLimit = 3
+	MaxOutsideCallLimit     = 1000
+	MaxOutsideDailyMinutes  = 14400
+	maxNameLen              = 80
 )
 
 func init() {
@@ -288,7 +301,8 @@ func newPassword() string {
 }
 
 const bridgeColumns = `id, name, mode, prefix, send_prepend, exposed, host, port, transport, username, password, peer_server_id,
-	peer_name, codecs, srtp, call_limit, max_hops, department_id, enabled, inbound, outbound, outside_calls, share_presence, created_at, updated_at`
+	peer_name, codecs, srtp, call_limit, max_hops, department_id, enabled, inbound, outbound, outside_calls, outside_daily_minutes,
+	outside_call_limit, share_presence, created_at, updated_at`
 
 func scan(s interface{ Scan(...any) error }) (Bridge, error) {
 	var b Bridge
@@ -296,7 +310,8 @@ func scan(s interface{ Scan(...any) error }) (Bridge, error) {
 	var dept sql.NullInt64
 	var enabled, inbound, outbound, outside, share int
 	err := s.Scan(&b.ID, &b.Name, &b.Mode, &b.Prefix, &b.SendPrepend, &b.Exposed, &b.Host, &b.Port, &b.Transport, &b.Username,
-		&b.sealed, &b.PeerServerID, &b.PeerName, &codecs, &b.SRTP, &b.CallLimit, &b.MaxHops, &dept, &enabled, &inbound, &outbound, &outside, &share,
+		&b.sealed, &b.PeerServerID, &b.PeerName, &codecs, &b.SRTP, &b.CallLimit, &b.MaxHops, &dept, &enabled, &inbound, &outbound, &outside,
+		&b.OutsideDailyMinutes, &b.OutsideCallLimit, &share,
 		&b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
 		return b, err
@@ -457,6 +472,37 @@ func (b Bridge) check() error {
 	return nil
 }
 
+// checkOutside refuses outside calls from the other side without both of
+// their limits.
+func (b Bridge) checkOutside() error {
+	switch {
+	case b.OutsideDailyMinutes < 0 || b.OutsideDailyMinutes > MaxOutsideDailyMinutes || b.OutsideCalls && b.OutsideDailyMinutes == 0:
+		return ErrOutsideMinutes
+	case b.OutsideCallLimit < 0 || b.OutsideCallLimit > MaxOutsideCallLimit || b.OutsideCalls && b.OutsideCallLimit == 0:
+		return ErrOutsideLimit
+	}
+	return nil
+}
+
+// WithoutOutsideLimit are the names of the bridges that are on and let the
+// other side call out here without daily minutes of their own.
+func WithoutOutsideLimit(ctx context.Context, q store.Querier) ([]string, error) {
+	rows, err := q.Query(ctx, `SELECT name FROM bridges WHERE enabled = 1 AND outside_calls = 1 AND outside_daily_minutes = 0 ORDER BY lower(name), id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
 // validHost reports an IP address or a DNS name that Asterisk may connect
 // to as a trunk: no loopback, unspecified, link-local or multicast address.
 func validHost(h string) bool {
@@ -614,6 +660,9 @@ func Create(ctx context.Context, tx *store.Tx, s Sealer, b Bridge, password stri
 	if password == "" && (b.Mode == ModeAccept || b.Mode == ModeAddress && b.PeerServerID == "") {
 		password = newPassword()
 	}
+	if err := b.checkOutside(); err != nil {
+		return 0, err
+	}
 	if b.Mode == ModeRegister && password == "" {
 		return 0, ErrCode
 	}
@@ -626,11 +675,13 @@ func Create(ctx context.Context, tx *store.Tx, s Sealer, b Bridge, password stri
 	}
 	now := store.TimeValue(time.Now())
 	return tx.Insert(ctx, `INSERT INTO bridges (name, mode, prefix, send_prepend, exposed, host, port, transport, username, password,
-		peer_server_id, peer_name, codecs, srtp, call_limit, max_hops, department_id, enabled, inbound, outbound, outside_calls, share_presence, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		peer_server_id, peer_name, codecs, srtp, call_limit, max_hops, department_id, enabled, inbound, outbound, outside_calls,
+		outside_daily_minutes, outside_call_limit, share_presence, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		b.Name, b.Mode, b.Prefix, b.SendPrepend, b.Exposed, b.Host, b.Port, b.Transport, b.Username, sealed,
 		b.PeerServerID, b.PeerName, strings.Join(b.Codecs, ","), b.SRTP, b.CallLimit, b.MaxHops, deptValue(b.DepartmentID),
-		boolInt(b.Enabled), boolInt(b.Inbound), boolInt(b.Outbound), boolInt(b.OutsideCalls), boolInt(b.SharePresence), now, now)
+		boolInt(b.Enabled), boolInt(b.Inbound), boolInt(b.Outbound), boolInt(b.OutsideCalls),
+		b.OutsideDailyMinutes, b.OutsideCallLimit, boolInt(b.SharePresence), now, now)
 }
 
 func deptValue(d *int64) any {
@@ -648,7 +699,9 @@ func Update(ctx context.Context, tx *store.Tx, b Bridge) error {
 		return err
 	}
 	var saved, host string
-	if err := tx.QueryRow(ctx, `SELECT prefix, host FROM bridges WHERE id = ?`, b.ID).Scan(&saved, &host); errors.Is(err, sql.ErrNoRows) {
+	var outside, minutes, calls int
+	if err := tx.QueryRow(ctx, `SELECT prefix, host, outside_calls, outside_daily_minutes, outside_call_limit FROM bridges WHERE id = ?`, b.ID).
+		Scan(&saved, &host, &outside, &minutes, &calls); errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	} else if err != nil {
 		return err
@@ -656,14 +709,22 @@ func Update(ctx context.Context, tx *store.Tx, b Bridge) error {
 	if b.Host != host && astconf.IsShortAddress(b.Host) {
 		return ErrHostShort
 	}
+	// One that had outside calls on without limits goes on until they are set
+	if outside == 0 || b.OutsideDailyMinutes != minutes || b.OutsideCallLimit != calls {
+		if err := b.checkOutside(); err != nil {
+			return err
+		}
+	}
 	if err := checkStore(ctx, tx, b, b.Prefix != saved); err != nil {
 		return err
 	}
 	res, err := tx.Exec(ctx, `UPDATE bridges SET name = ?, prefix = ?, send_prepend = ?, exposed = ?, host = ?, port = ?, transport = ?,
-		codecs = ?, srtp = ?, call_limit = ?, max_hops = ?, department_id = ?, enabled = ?, inbound = ?, outbound = ?, outside_calls = ?, share_presence = ?, updated_at = ?
+		codecs = ?, srtp = ?, call_limit = ?, max_hops = ?, department_id = ?, enabled = ?, inbound = ?, outbound = ?, outside_calls = ?,
+		outside_daily_minutes = ?, outside_call_limit = ?, share_presence = ?, updated_at = ?
 		WHERE id = ?`,
 		b.Name, b.Prefix, b.SendPrepend, b.Exposed, b.Host, b.Port, b.Transport, strings.Join(b.Codecs, ","), b.SRTP, b.CallLimit,
-		b.MaxHops, deptValue(b.DepartmentID), boolInt(b.Enabled), boolInt(b.Inbound), boolInt(b.Outbound), boolInt(b.OutsideCalls), boolInt(b.SharePresence),
+		b.MaxHops, deptValue(b.DepartmentID), boolInt(b.Enabled), boolInt(b.Inbound), boolInt(b.Outbound), boolInt(b.OutsideCalls),
+		b.OutsideDailyMinutes, b.OutsideCallLimit, boolInt(b.SharePresence),
 		store.TimeValue(time.Now()), b.ID)
 	if err != nil {
 		return err

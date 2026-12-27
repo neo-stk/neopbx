@@ -336,7 +336,7 @@ func (s *Service) present(ctx context.Context, account int64) bool {
 	since, until := store.TimeValue(now.Add(-PresentWithin)), store.TimeValue(now)
 	// A browser's session, or the phone app's own sign-in (app_sessions).
 	var one int
-	err := s.o.DB.QueryRow(ctx, `SELECT 1 FROM sessions WHERE account_id = ? AND last_seen_at > ? AND expires_at > ?
+	err := s.o.DB.QueryRow(ctx, `SELECT 1 FROM sessions WHERE account_id = ? AND last_seen_at > ? AND expires_at > ? AND ending_at IS NULL
 		UNION ALL SELECT 1 FROM app_sessions WHERE account_id = ? AND last_used_at > ? AND expires_at > ? LIMIT 1`,
 		account, since, until, account, since, until).Scan(&one)
 	return err == nil

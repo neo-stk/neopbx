@@ -153,6 +153,10 @@ shows first.
 | United Kingdom | 999, 112, 18000 | GOV.UK, 999 and 112; BT price list, Relay UK (18000, the text relay) |
 | United States | 911, 988 | 47 CFR 9.16 (911) and 52.200 (988) |
 
+In the United States, 47 CFR 9.16 also asks a multi-line phone system for a notice to somebody on
+site and for a dispatchable location (address, floor, room) with each 911 call. The server sends
+neither yet; the call itself goes out as every emergency call does.
+
 Each plan names the article behind each of its numbers (`emergency.basis`); the loader refuses a
 number without one.
 
@@ -244,6 +248,10 @@ setting it on one site sets it on all of them. Read this before you set one:
 - The server's own numbers dialled there go out over the department's line as they are: 110 from
   an Austrian site leaves over the Austrian line as 110 and reaches nobody there. Dial the
   country's own numbers there.
+- In multi-company mode a help line dialled at a hot desk of another company's site stays on the lines of
+  the caller's own company in the site's country: the line of its emergency calls there, then its
+  other lines whose main number is of that country. Without one there is no route. Emergency calls
+  take the site's line as everywhere.
 - The country's help lines count as help lines for these phones, as the server's do: the number is
   kept nowhere, the call is never recorded and nobody can listen in. Such a call goes out as a
   number of that country over the department's line, the one its emergency calls take, because
@@ -262,7 +270,9 @@ setting it on one site sets it on all of them. Read this before you set one:
 - The caller ID of these phones' emergency calls is the device's own emergency number, else its
   extension's when that extension belongs to the department, else the department's, else each
   line's own number; never the server's. Give the department an emergency number at the site's
-  address. At a site in the server's country it is the device's own, else the extension's when
+  address. The department's line gets it as its country writes numbers, for a provider that wants
+  the national form: 01 03125900 for a Vienna number on the Austrian line, 0043 1 03125900 on the
+  server's German one. At a site in the server's country it is the device's own, else the extension's when
   the extension belongs to the site's department (at a site of no department: to a department
   with no line or country of its own), else the site department's, else the server's.
 - With the server down the failsafe reads the emergency numbers of every country in use for every

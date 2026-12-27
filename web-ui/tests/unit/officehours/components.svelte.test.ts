@@ -91,7 +91,9 @@ describe('HoursStatus', () => {
 					state: 'holiday',
 					reason: 'holiday',
 					holiday: 'Good Friday',
+					open_day: '',
 					until: null,
+					next: '',
 					time_zone: 'Europe/Berlin'
 				}
 			}
@@ -99,7 +101,15 @@ describe('HoursStatus', () => {
 		expect(screen.getByText('Holiday: Good Friday')).toBeTruthy();
 		render(HoursStatus, {
 			props: {
-				value: { state: 'closed', reason: 'override', holiday: '', until: null, time_zone: 'Europe/Berlin' }
+				value: {
+					state: 'closed',
+					reason: 'override',
+					holiday: '',
+					open_day: '',
+					until: null,
+					next: '',
+					time_zone: 'Europe/Berlin'
+				}
 			}
 		});
 		expect(screen.getByText('set by hand')).toBeTruthy();
