@@ -358,6 +358,7 @@ class CallEngine {
       call.holdTimer = null;
     }
     await stop();
+    _lateSockets.dispose();
     await _stateController.close();
     await _stepController.close();
     await _deliveries.close();

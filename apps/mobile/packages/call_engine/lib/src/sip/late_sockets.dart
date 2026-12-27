@@ -41,12 +41,34 @@ class LateSockets {
     final settled = _counting.where((a) => a._settled);
     _counting.remove(settled.isNotEmpty ? settled.first : _counting.first);
     _taken++;
-    Timer(lostWindow, () => _taken--);
+    _after(lostWindow, () => _taken--);
     return true;
   }
 
+  final Set<Timer> _timers = <Timer>{};
+  bool _disposed = false;
+
   void _forgetAfter(Duration window, LateSocketAttempt attempt) =>
-      Timer(window, () => _counting.remove(attempt));
+      _after(window, () => _counting.remove(attempt));
+
+  void _after(Duration window, void Function() then) {
+    if (_disposed) return;
+    late final Timer timer;
+    timer = Timer(window, () {
+      _timers.remove(timer);
+      then();
+    });
+    _timers.add(timer);
+  }
+
+  /// The engine is over: nothing counts down any more.
+  void dispose() {
+    _disposed = true;
+    for (final timer in _timers) {
+      timer.cancel();
+    }
+    _timers.clear();
+  }
 }
 
 /// One handshake of a SIP client.

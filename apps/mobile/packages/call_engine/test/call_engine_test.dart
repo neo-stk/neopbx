@@ -1431,8 +1431,19 @@ void main() {
         expect(h.engine.state.error, CallEngineErrorCode.replaced);
         expect(waits, <int>[1, 2, 4]);
 
+        // Two minutes later the count starts anew
+        async.elapse(const Duration(minutes: 2));
+        h.server.stallNextConnects = 1;
+        unawaited(h.engine.start());
+        async.elapse(const Duration(seconds: 20));
+        h.server.activeSocket!.closeFromServer(4000, 'replaced');
+        async.elapse(const Duration(seconds: 1));
+        expect(h.engine.state.registration, RegistrationState.registered);
+
         unawaited(h.dispose());
         async.flushMicrotasks();
+        // Only the ended calls' own timers may be left, none of the counts
+        expect(async.pendingTimers.where((t) => t.duration == const Duration(minutes: 2)), isEmpty);
       });
     });
 
