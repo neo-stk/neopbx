@@ -46,6 +46,7 @@
         "default_destination": null,
         "departments": [],
         "enabled": true,
+        "foreign_numbers": false,
         "has_password": false,
         "id": "{seed_trunk}",
         "inbound": false,

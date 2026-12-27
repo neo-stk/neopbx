@@ -172,6 +172,7 @@ func decideOutside(c *engine.Call, by engine.Extension, e164 string) (engine.Dec
 			}
 		}
 	}
+	c.ShowCaller(routing, &d, by)
 	return d, ""
 }
 

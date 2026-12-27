@@ -19,6 +19,14 @@
     {
       "url": "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/wo-kann-ich-mein-sip-passwort-aendern/",
       "read_date": "2026-12-10"
+    },
+    {
+      "url": "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
+      "read_date": "2026-12-26"
+    },
+    {
+      "url": "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/yeastar-s-serie-ip-telefonanlagen/",
+      "read_date": "2026-12-26"
     }
   ],
   "variants": [
@@ -47,6 +55,9 @@
           "literal": "secure.sip.easybell.com"
         }
       },
+      "foreign_numbers": {
+        "display": true
+      },
       "media": {
         "codecs": [
           "g722",
@@ -63,7 +74,8 @@
       },
       "quirks": [
         "The SIP user name and password are in the customer portal under the line's settings. Older accounts use the number as the user name, newer ones a name of their own.",
-        "Keep G.711 A-law among the codecs: easybell needs it for emergency calls."
+        "Keep G.711 A-law among the codecs: easybell needs it for emergency calls.",
+        "To show the caller's number on forwarded calls, choose \"PBX determines caller ID (CLIP No Screening)\" for the connection in my.easybell. From-Display, Preferred-Identity and Asserted-Identity all work as the field."
       ],
       "fields": [
         {
@@ -86,6 +98,10 @@
         "/auth": [
           "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/"
         ],
+        "/foreign_numbers": [
+          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/yeastar-s-serie-ip-telefonanlagen/"
+        ],
         "/media": [
           "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/"
         ],
@@ -94,7 +110,8 @@
         ],
         "/quirks": [
           "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/wo-kann-ich-mein-sip-passwort-aendern/",
-          "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/"
+          "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/",
+          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/"
         ],
         "/registrar": [
           "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/"
@@ -154,6 +171,9 @@
           "input": "login"
         }
       },
+      "foreign_numbers": {
+        "display": true
+      },
       "media": {
         "codecs": [
           "g722",
@@ -170,7 +190,8 @@
       },
       "quirks": [
         "The SIP user name and password are in the customer portal under the line's settings. Older accounts use the number as the user name, newer ones a name of their own.",
-        "Keep G.711 A-law among the codecs: easybell needs it for emergency calls."
+        "Keep G.711 A-law among the codecs: easybell needs it for emergency calls.",
+        "To show the caller's number on forwarded calls, choose \"PBX determines caller ID (CLIP No Screening)\" for the connection in my.easybell. From-Display, Preferred-Identity and Asserted-Identity all work as the field."
       ],
       "fields": [
         {
@@ -193,6 +214,10 @@
         "/auth": [
           "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/"
         ],
+        "/foreign_numbers": [
+          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/yeastar-s-serie-ip-telefonanlagen/"
+        ],
         "/media": [
           "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/"
         ],
@@ -201,7 +226,8 @@
         ],
         "/quirks": [
           "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/wo-kann-ich-mein-sip-passwort-aendern/",
-          "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/"
+          "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/",
+          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/"
         ],
         "/registrar": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/allgemein/allgemeine-anleitung-zur-voip-konfiguration/",

@@ -288,3 +288,33 @@ func (g *countingGuard) Admit(engine.Extension, string, []engine.LiveOutside) st
 func (g *countingGuard) OutsideEnded(string, string, engine.LiveOutside)    {}
 func (g *countingGuard) MaxDuration(engine.Extension) time.Duration         { return 0 }
 func (g *countingGuard) MaxInternalDuration(engine.Extension) time.Duration { return 0 }
+
+// The mobile a queue rings shows the queue's caller where the line allows it
+// (#3188), and rings with our number when the provider refuses that.
+func TestTheMobileOfAQueueShowsTheCaller(t *testing.T) {
+	for _, refused := range []bool{false, true} {
+		h, carrier, _ := mobileHarness(t, func(r *engine.Routing, _ *engine.Config) {
+			tr := r.Trunks["1"]
+			tr.ForeignNumbers = true
+			r.Trunks["1"], r.ForwardedCaller = tr, true
+			r.DIDs = map[string]engine.DID{"+493023125000": {Number: "+493023125000", TrunkID: "1", Destination: engine.Ref{Kind: Kind, ID: "q1"}}}
+		})
+		h.m.opts.Announcer = &heard{}
+		fwd := h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{})
+		if refused {
+			fwd.SetNumber(mobileA1, fake.Behaviour{FailCause: asterisk.CauseRejected, FailSIP: 403})
+		}
+		h.agents(1, fake.Behaviour{})
+		h.load(h.queue("q1", "801", Hunt, 1, func(q *Queue) { q.RingMobiles = true }))
+		carrier.CallIn("03023125000", asterisk.Party{Number: "04066969123"}, nil)
+		h.advance(2 * time.Second)
+		shown, own := fwd.Dials(), carrier.Dials()
+		if len(shown) != 1 || shown[0].Variables["CONNECTEDLINE(num)"] != "+494066969123" ||
+			shown[0].Variables["PJSIP_HEADER(add,P-Asserted-Identity)"] != "<sip:+493023125000@carrier.example>" {
+			t.Fatalf("refused %v: calls that show the caller %+v", refused, shown)
+		}
+		if refused != (len(own) == 1) || refused && own[0].Variables["CONNECTEDLINE(num)"] != "+493023125000" {
+			t.Errorf("refused %v: calls with our number %+v", refused, own)
+		}
+	}
+}

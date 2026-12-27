@@ -772,6 +772,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'calling',
+		'calling-forwarded-caller',
+		'extensions.forwarded_caller',
+		'settings.calling.handling_title',
+		['settings.calling.forwarded_caller_help'],
+		'server.config'
+	],
+	[
+		'calling',
 		'calling-retention',
 		'settings.calling.retention',
 		'settings.calling.journal_title',

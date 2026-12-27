@@ -63,6 +63,9 @@ const (
 	TraceOff          = "off"
 	TraceTaken        = "taken"
 	TraceDialFailed   = "dial_failed"
+	// TraceOwnNumber: the line did not take the caller's number on a
+	// forwarded call, and was dialled again with its own (#3188).
+	TraceOwnNumber = "own_number"
 )
 
 // TraceStep is one decision about a call.
@@ -101,7 +104,7 @@ var (
 
 var traceWords = set(
 	TraceKnown, TraceUnknown, TraceOtherCompany, TraceUsed, TraceClosedNext, TraceNoLine, TraceTried, TraceSecondServer, TraceOff,
-	TraceTaken, TraceDialFailed,
+	TraceTaken, TraceDialFailed, TraceOwnNumber,
 	string(HoursOpen), string(HoursClosed), string(HoursBreak), string(HoursHoliday),
 	string(DecideInternal), string(DecideOutbound), string(DecideEmergency), string(DecideBlocked), string(DecideRefused),
 	string(DecideBarred), string(DecideNoRoute), string(DecideCannotHide), string(DecideUnknown), string(DecideCountry),

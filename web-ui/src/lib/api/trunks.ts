@@ -188,6 +188,8 @@ export const Trunk = v.object({
 	call_limit: v.number(),
 	inbound: v.boolean(),
 	outbound: v.boolean(),
+	/** The provider lets calls show numbers that are not the line's */
+	foreign_numbers: v.boolean(),
 	default_destination: v.nullable(Destination),
 	departments: v.array(TrunkDepartment),
 	created_at: v.string(),
@@ -359,6 +361,7 @@ export interface TrunkFields {
 	call_limit?: number;
 	inbound?: boolean;
 	outbound?: boolean;
+	foreign_numbers?: boolean;
 	enabled?: boolean;
 	default_destination?: Destination | null;
 	/** A new trunk's DIDs (E.164) */

@@ -8,6 +8,7 @@
 		"account_name": "Jonas Becker",
 		"name": "Jonas Becker",
 		"enabled": true,
+		"forwarded_caller": "server",
 		"outbound_caller_id": "",
 		"emergency_caller_id": "",
 		"outbound_calls": "all",

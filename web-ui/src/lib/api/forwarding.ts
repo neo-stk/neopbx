@@ -13,6 +13,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { NamedLine } from './departments.ts';
 import { allItems } from './pages.ts';
 import { DestinationOption, DestinationOptionPage } from './trunks.ts';
 import { pageOf } from './users.ts';
@@ -107,6 +108,10 @@ export const Forwarding = v.object({
 	/** The department has office hours of its own, which statuses and exceptions can follow */
 	has_office_hours: v.boolean(),
 	forwards: CallForwards,
+	/** What a call that goes on outside shows: the server's choice, our number or the caller's */
+	forwarded_caller: v.picklist(['server', 'own', 'caller']),
+	/** The lines where it shows our number whatever is chosen */
+	lines_with_own_number: v.optional(v.array(NamedLine)),
 	updated_at: v.string()
 });
 export type Forwarding = v.InferOutput<typeof Forwarding>;
@@ -210,6 +215,7 @@ export function setCallForward(
 }
 
 export interface ForwardingChange {
+	forwarded_caller?: Forwarding['forwarded_caller'];
 	mobile_number?: string;
 	mobile_confirm?: boolean;
 	custom_1_name?: string;

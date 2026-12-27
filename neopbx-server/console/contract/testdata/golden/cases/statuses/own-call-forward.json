@@ -72,6 +72,7 @@
       "custom_1_name": "",
       "custom_2_name": "",
       "extension_id": "{own}",
+      "forwarded_caller": "server",
       "forwards": {
        "all": {
         "enabled": false,
@@ -256,6 +257,7 @@
       "custom_1_name": "",
       "custom_2_name": "",
       "extension_id": "{own}",
+      "forwarded_caller": "server",
       "forwards": {
        "all": {
         "enabled": false,

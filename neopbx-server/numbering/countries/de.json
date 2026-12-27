@@ -56,6 +56,9 @@
     {"prefix": "+881", "note": "Global mobile satellite systems"},
     {"prefix": "+882", "note": "International networks"}
   ],
+  "no_callers": [
+    {"prefix": "+49190", "note": "Premium services (0190), closed at the end of 2005, now 0900"}
+  ],
   "classes": [
     {"prefix": "+49180", "class": "shared_cost", "note": "Shared-cost services (0180)"},
     {"prefix": "+49700", "class": "personal", "note": "Personal numbers (0700)"},

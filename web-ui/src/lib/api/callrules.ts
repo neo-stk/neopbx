@@ -379,7 +379,9 @@ export const CallingSettings = v.object({
 	country: v.string(),
 	area_code: v.string(),
 	journal_retention_days: v.number(),
-	inbound_fallback_extension_id: v.string()
+	inbound_fallback_extension_id: v.string(),
+	/** What a forwarded call shows: our number or the caller's */
+	forwarded_caller: v.picklist(['own', 'caller'])
 });
 export type CallingSettings = v.InferOutput<typeof CallingSettings>;
 

@@ -783,6 +783,9 @@ type Forwarding struct {
 	// Forwards are the person's call forwards, changed one by one
 	// (SetForward) and not part of the settings' version.
 	Forwards CallForwards `json:"forwards"`
+	// ForwardedCaller is what a call that goes on outside shows, the
+	// extension's own setting (calling.Extension.ForwardedCaller).
+	ForwardedCaller string `json:"forwarded_caller"`
 	// UpdatedAt is the settings' version for If-Match: when they were
 	// last saved, the extension's creation before the first save (#890).
 	UpdatedAt httpx.Time `json:"updated_at"`
@@ -796,6 +799,7 @@ func GetForwarding(ctx context.Context, q store.Querier, extensionID int64) (For
 	if err != nil {
 		return f, err
 	}
+	f.ForwardedCaller = x.ForwardedCaller
 	err = q.QueryRow(ctx, `SELECT mobile_number, mobile_confirm, custom_1_name, custom_2_name, hours_follow, hours_open, hours_closed,
 		hours_break, forwarding_updated_at FROM extension_status WHERE extension_id = ?`, extensionID).Scan(&f.MobileNumber,
 		&f.MobileConfirm, &f.Custom1Name, &f.Custom2Name, &f.OfficeHours.Enabled, &f.OfficeHours.Open, &f.OfficeHours.Closed,
@@ -841,6 +845,8 @@ type ForwardingChange struct {
 	Custom2Name   *string
 	Profiles      []Profile
 	OfficeHours   *HoursStatuses
+	// ForwardedCaller is the extension's calling.Extension.ForwardedCaller.
+	ForwardedCaller *string
 }
 
 // UpdateForwarding saves a change of an extension's forwarding settings.
@@ -862,6 +868,11 @@ func (s *Store) UpdateForwarding(ctx context.Context, tx *store.Tx, extensionID 
 			if err := checkStatusName(*n); err != nil {
 				return err
 			}
+		}
+	}
+	if ch.ForwardedCaller != nil {
+		if err := calling.SetForwardedCaller(ctx, tx, extensionID, *ch.ForwardedCaller); err != nil {
+			return err
 		}
 	}
 	seen := map[Status]bool{}

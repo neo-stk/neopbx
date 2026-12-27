@@ -39,6 +39,7 @@
 					"second_server": null
 				},
 				"has_password": true,
+				"foreign_numbers": false,
 				"main_number": "+493023125000",
 				"call_limit": 0,
 				"inbound": true,
@@ -98,6 +99,7 @@
 					"second_server": null
 				},
 				"has_password": true,
+				"foreign_numbers": false,
 				"main_number": "+493023125100",
 				"call_limit": 4,
 				"inbound": true,
