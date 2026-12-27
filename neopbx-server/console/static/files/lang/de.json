@@ -61,6 +61,7 @@
     "event_app_signed_in": "In der App angemeldet",
     "event_codes_renewed": "Neue Wiederherstellungscodes",
     "event_disabled": "Konto deaktiviert",
+    "event_email_changed": "E-Mail-Adresse geändert",
     "event_email_confirmed": "E-Mail-Adresse bestätigt",
     "event_enabled": "Konto aktiviert",
     "event_factor_off": "Zweiter Faktor entfernt",
@@ -696,7 +697,8 @@
     "import_column_missing": "Die Datei hat keine Spalte {column}.",
     "import_department_unknown": "Es gibt keine Abteilung {value}, zu der du etwas hinzufügen darfst.",
     "import_destination_unknown": "Keine Nebenstelle, Gruppe oder Warteschlange hier hat die Nummer {value}.",
-    "import_did_unknown": "Keine Rufnummer hier passt zu {value}, oder eine frühere Zeile hat sie schon. Ausgelassen.",
+    "import_did_in_use": "{value} führt schon irgendwohin und behält das Ziel. Ausgelassen.",
+    "import_did_unknown": "Keine Rufnummer hier passt zu {value}. Ausgelassen.",
     "import_invalid": "Das ist keine CSV-Datei mit einer Kopfzeile und mindestens einer Zeile darunter.",
     "import_number_rounded": "Die Tabellenkalkulation hat diese Nummer gerundet, die letzten Ziffern fehlen. Formatiere die Spalte als Text und speichere die Datei neu.",
     "import_person_unknown": "Kein Konto hat die Adresse {value}. Ohne Person hinzugefügt.",
@@ -6197,7 +6199,8 @@
     "row": "Zeile",
     "run": "Importieren",
     "run_one": "{count} Zeile importieren",
-    "run_other": "{count} Zeilen importieren"
+    "run_other": "{count} Zeilen importieren",
+    "save_left": "Ausgelassene Zeilen speichern"
   },
   "incoming": {
     "after": "Nach",
@@ -8809,6 +8812,8 @@
     "forwarding_incomplete": "Einer Weiterleitungsregel fehlt das Ziel.",
     "forwarding_read_only": "Du kannst diese Regeln sehen, aber nicht ändern.",
     "import_intro": "Die erste Zeile nennt die Spalten: username, email, first_name, last_name, department und role. Ein Benutzer-Export aus 3CX geht auch. Alle bekommen einen Passwortlink. Höchstens {max} Zeilen.",
+    "import_mail": "Allen ihren Passwort-Link mailen",
+    "import_mail_hint": "Aus: Die Links erscheinen einmal nach dem Import, damit du sie weitergeben kannst.",
     "import_title": "Personen importieren",
     "inside_callers": "{what}, Anrufer von intern",
     "invitation_expired": "Abgelaufen am {date}",
@@ -10752,12 +10757,15 @@
         "subject_out": "Fax an {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Bitte deine Administration, dass er ein bestandenes DKIM oder SPF meldet oder dass sie persönliche Geheimnisse einschaltet.",
+        "dmarc_only_secret": "Schreib stattdessen an deine persönliche Faxadresse. Du findest sie im Formular zum Faxsenden.",
         "how_address": "Für ein Fax schreibst du an {address}, mit der Faxnummer statt <number>, und hängst das Dokument als PDF oder Bild an.",
         "how_subject": "Für ein Fax schreibst du an {address}, mit der Faxnummer als Betreff, und hängst das Dokument als PDF oder Bild an.",
         "lead": "Deine Mail an das Faxpostfach wurde nicht als Fax gesendet.",
         "lead_named": "Deine Mail „{subject}“ wurde nicht als Fax gesendet.",
         "reason": {
           "corrupt": "Ein Anhang konnte nicht gelesen werden.",
+          "dmarc_only": "Der Mailserver hat nicht genug gemeldet, um nachzuweisen, dass die Mail von dir ist.",
           "no_document": "Die Mail enthält nichts zum Senden. Häng ein PDF oder ein Bild an.",
           "not_allowed": "Dein Konto darf keine Faxe senden. Es braucht ein Faxpostfach und eine Nebenstelle.",
           "number_missing": "Die Mail sagt nicht, an welche Nummer das Fax geht.",
@@ -11638,7 +11646,7 @@
       "mail_address": "Adresse des Faxpostfachs",
       "mail_address_help": "Zum Beispiel fax@example.com. Steht die Nummer in der Adresse, schreiben Personen an fax+03023125417@example.com.",
       "mail_authserv_id": "Vertrauenswürdiger Mailserver",
-      "mail_authserv_id_help": "Der Name, den dein Mailserver in den Header Authentication-Results der empfangenen Mails schreibt, zum Beispiel mx.example.com. Seine Ergebnisse für DMARC, DKIM und SPF weisen den Absender nach. Leer vertraut keinem Header.",
+      "mail_authserv_id_help": "Der Name, den dein Mailserver in den Header Authentication-Results der empfangenen Mails schreibt, zum Beispiel mx.example.com. Ein bestandenes DKIM oder SPF für die Domain des Absenders in diesem Header weist den Absender nach, ein bestandenes DMARC allein nicht. Leer vertraut keinem Header.",
       "mail_box_title": "Postfach",
       "mail_check": "Postfach prüfen",
       "mail_check_failed": "Die Prüfung hat nicht geklappt.",

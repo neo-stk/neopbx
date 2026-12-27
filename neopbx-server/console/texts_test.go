@@ -92,7 +92,7 @@ func TestEveryCodeHasAText(t *testing.T) {
 	add("call flows", "server.callflows.problem.", expr.Codes...)
 	add("media", "server.media.warning.", mediaconf.WarningCodes...)
 	add("media", "server.media.held.", mediaconf.Reasons...)
-	add("mail to fax", "server.mail.fax_mail_refused.", "subject", "lead", "lead_named", "how_address", "how_subject")
+	add("mail to fax", "server.mail.fax_mail_refused.", "subject", "lead", "lead_named", "how_address", "how_subject", "dmarc_only_admin", "dmarc_only_secret")
 	for _, code := range fax.MailAnswered {
 		add("mail to fax", "", fax.MailReasonKey(code))
 	}

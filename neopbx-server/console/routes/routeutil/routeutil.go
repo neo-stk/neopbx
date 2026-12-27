@@ -58,12 +58,21 @@ func RequireMailAddress(w http.ResponseWriter, r *http.Request, publicURL string
 	if publicURL != "" {
 		return true
 	}
-	key := "api_errors.public_url_required_ask"
-	if g := authn.Grants(r); g != nil && g.Has("server.config") {
-		key = "api_errors.public_url_required"
-	}
-	Fail(w, r, http.StatusConflict, key, "public_url_required")
+	Fail(w, r, http.StatusConflict, mailAddressKey(r), "public_url_required")
 	return false
+}
+
+// MailAddressWarning is RequireMailAddress's refusal as the warning of an
+// import's check.
+func MailAddressWarning(r *http.Request) ImportWarning {
+	return ImportWarning{Code: "public_url_required", Error: kit.T(r, mailAddressKey(r), nil)}
+}
+
+func mailAddressKey(r *http.Request) string {
+	if g := authn.Grants(r); g != nil && g.Has("server.config") {
+		return "api_errors.public_url_required"
+	}
+	return "api_errors.public_url_required_ask"
 }
 
 // ID reads a path value as an id: digits, more than 0. A bad one answers

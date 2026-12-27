@@ -61,6 +61,7 @@
     "event_app_signed_in": "Masuk ke aplikasi",
     "event_codes_renewed": "Kode pemulihan baru",
     "event_disabled": "Akun dinonaktifkan",
+    "event_email_changed": "Alamat email diubah",
     "event_email_confirmed": "Alamat email dikonfirmasi",
     "event_enabled": "Akun diaktifkan",
     "event_factor_off": "Faktor kedua dihapus",
@@ -696,7 +697,8 @@
     "import_column_missing": "Berkas tidak memiliki kolom {column}.",
     "import_department_unknown": "Tidak ada departemen {value} yang boleh kamu tambahi.",
     "import_destination_unknown": "Tidak ada ekstensi, grup, atau antrean di sini dengan nomor {value}.",
-    "import_did_unknown": "Tidak ada nomor di sini yang cocok dengan {value}, atau baris sebelumnya sudah memakainya. Dilewati.",
+    "import_did_in_use": "{value} sudah mengarah ke suatu tujuan dan tetap di sana. Dilewati.",
+    "import_did_unknown": "Tidak ada nomor di sini yang cocok dengan {value}. Dilewati.",
     "import_invalid": "Ini bukan berkas CSV dengan baris judul dan setidaknya satu baris di bawahnya.",
     "import_number_rounded": "Lembar kerja membulatkan nomor ini dan angka terakhirnya hilang. Format kolom sebagai teks lalu simpan lagi berkasnya.",
     "import_person_unknown": "Tidak ada akun dengan alamat {value}. Ditambahkan tanpa orang.",
@@ -6197,7 +6199,8 @@
     "row": "Baris",
     "run": "Impor",
     "run_one": "Impor {count} baris",
-    "run_other": "Impor {count} baris"
+    "run_other": "Impor {count} baris",
+    "save_left": "Simpan baris yang dilewati"
   },
   "incoming": {
     "after": "Setelah",
@@ -8809,6 +8812,8 @@
     "forwarding_incomplete": "Satu aturan pengalihan tidak punya tujuan.",
     "forwarding_read_only": "Anda bisa melihat aturan ini tetapi tidak bisa mengubahnya.",
     "import_intro": "Baris pertama menamai kolom: username, email, first_name, last_name, department, dan role. Ekspor pengguna dari 3CX juga bisa. Setiap orang mendapat tautan kata sandi. Paling banyak {max} baris.",
+    "import_mail": "Kirim tautan kata sandi ke semua orang lewat email",
+    "import_mail_hint": "Jika mati, tautan tampil sekali setelah impor agar Anda dapat meneruskannya.",
     "import_title": "Impor orang",
     "inside_callers": "{what}, penelepon internal",
     "invitation_expired": "Kedaluwarsa pada {date}",
@@ -10752,12 +10757,15 @@
         "subject_out": "Faks ke {to}"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "Minta administrator agar server melaporkan hasil DKIM atau SPF yang lulus, atau mengaktifkan rahasia pribadi.",
+        "dmarc_only_secret": "Tulislah ke alamat faks pribadi Anda. Anda menemukannya di formulir kirim faks.",
         "how_address": "Untuk mengirim faks, tulis ke {address} dengan nomor faks menggantikan <number> dan lampirkan dokumen sebagai PDF atau gambar.",
         "how_subject": "Untuk mengirim faks, tulis ke {address} dengan nomor faks sebagai subjek dan lampirkan dokumen sebagai PDF atau gambar.",
         "lead": "Email Anda ke kotak surat faks tidak dikirim sebagai faks.",
         "lead_named": "Email Anda \"{subject}\" tidak dikirim sebagai faks.",
         "reason": {
           "corrupt": "Ada lampiran yang tidak dapat dibaca.",
+          "dmarc_only": "Server email tidak melaporkan cukup bukti bahwa email itu dari Anda.",
           "no_document": "Email tidak berisi apa pun untuk dikirim. Lampirkan PDF atau gambar.",
           "not_allowed": "Akun Anda tidak boleh mengirim faks. Akun memerlukan kotak faks dan ekstensi.",
           "number_missing": "Email tidak menyebutkan nomor tujuan faks.",
@@ -11638,7 +11646,7 @@
       "mail_address": "Alamat kotak surat faks",
       "mail_address_help": "Misalnya fax@example.com. Jika nomor ada di alamat, orang menulis ke fax+03023125417@example.com.",
       "mail_authserv_id": "Server email tepercaya",
-      "mail_authserv_id_help": "Nama yang ditulis server email Anda di header Authentication-Results pada email yang diterimanya, misalnya mx.example.com. Hasil DMARC, DKIM, dan SPF-nya membuktikan pengirim. Kosong berarti tidak memercayai header apa pun.",
+      "mail_authserv_id_help": "Nama yang ditulis server email Anda di header Authentication-Results pada email yang diterimanya, misalnya mx.example.com. Hasil DKIM atau SPF yang lulus untuk domain pengirim membuktikan pengirim, DMARC yang lulus saja tidak. Kosong berarti tidak memercayai header apa pun.",
       "mail_box_title": "Kotak surat",
       "mail_check": "Periksa kotak surat",
       "mail_check_failed": "Pemeriksaan tidak berhasil.",

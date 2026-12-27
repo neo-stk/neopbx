@@ -61,6 +61,7 @@
     "event_app_signed_in": "앱 로그인",
     "event_codes_renewed": "새 복구 코드",
     "event_disabled": "계정 비활성화됨",
+    "event_email_changed": "이메일 주소 변경됨",
     "event_email_confirmed": "이메일 주소 확인됨",
     "event_enabled": "계정 활성화됨",
     "event_factor_off": "2단계 인증 제거됨",
@@ -696,7 +697,8 @@
     "import_column_missing": "파일에 {column} 열이 없습니다.",
     "import_department_unknown": "추가할 수 있는 부서 {value}이(가) 없습니다.",
     "import_destination_unknown": "번호가 {value}인 내선, 그룹 또는 대기열이 없습니다.",
-    "import_did_unknown": "{value}에 맞는 번호가 없거나 앞의 행에서 이미 사용했습니다. 제외했습니다.",
+    "import_did_in_use": "{value}은(는) 이미 연결된 곳이 있어 그대로 둡니다. 제외됨.",
+    "import_did_unknown": "여기에는 {value}와(과) 일치하는 번호가 없습니다. 제외됨.",
     "import_invalid": "머리글 행과 그 아래에 한 행 이상이 있는 CSV 파일이 아닙니다.",
     "import_number_rounded": "스프레드시트가 이 번호를 반올림하여 마지막 숫자가 사라졌습니다. 열을 텍스트 형식으로 바꾸고 파일을 다시 저장하세요.",
     "import_person_unknown": "주소가 {value}인 계정이 없습니다. 사람 없이 추가했습니다.",
@@ -6197,7 +6199,8 @@
     "row": "행",
     "run": "가져오기",
     "run_one": "{count}개 행 가져오기",
-    "run_other": "{count}개 행 가져오기"
+    "run_other": "{count}개 행 가져오기",
+    "save_left": "제외된 행 저장"
   },
   "incoming": {
     "after": "다음 시간 후",
@@ -8809,6 +8812,8 @@
     "forwarding_incomplete": "착신 전환 규칙에 대상이 없습니다.",
     "forwarding_read_only": "이 규칙을 볼 수는 있지만 바꿀 수는 없습니다.",
     "import_intro": "첫 행에 열 이름을 적습니다: username, email, first_name, last_name, department, role. 3CX의 사용자 내보내기 파일도 됩니다. 모든 사람이 비밀번호 링크를 받습니다. 최대 {max}개 행입니다.",
+    "import_mail": "모두에게 비밀번호 링크를 메일로 보내기",
+    "import_mail_hint": "끄면 가져온 후 링크가 한 번 표시되므로 직접 전달하면 됩니다.",
     "import_title": "사람 가져오기",
     "inside_callers": "{what}, 내부 발신자",
     "invitation_expired": "{date}에 만료됨",
@@ -10752,12 +10757,15 @@
         "subject_out": "{to}(으)로 보낸 팩스"
       },
       "fax_mail_refused": {
+        "dmarc_only_admin": "서버가 DKIM 또는 SPF 통과를 알리도록 하거나 개인 비밀값을 켜 달라고 관리자에게 요청하세요.",
+        "dmarc_only_secret": "대신 개인 팩스 주소로 보내세요. 팩스 보내기 양식에서 볼 수 있습니다.",
         "how_address": "팩스를 보내려면 <number> 자리에 팩스 번호를 넣어 {address}로 메일을 쓰고 문서를 PDF나 이미지로 첨부하세요.",
         "how_subject": "팩스를 보내려면 제목에 팩스 번호를 넣어 {address}로 메일을 쓰고 문서를 PDF나 이미지로 첨부하세요.",
         "lead": "팩스 메일함으로 보낸 메일이 팩스로 전송되지 않았습니다.",
         "lead_named": "\"{subject}\" 메일이 팩스로 전송되지 않았습니다.",
         "reason": {
           "corrupt": "첨부 파일을 읽을 수 없습니다.",
+          "dmarc_only": "메일 서버가 알려 준 내용만으로는 메일이 본인에게서 왔는지 확인할 수 없습니다.",
           "no_document": "메일에 보낼 내용이 없습니다. PDF나 이미지를 첨부하세요.",
           "not_allowed": "계정에서 팩스를 보낼 수 없습니다. 팩스함과 내선 번호가 필요합니다.",
           "number_missing": "메일에 팩스를 보낼 번호가 없습니다.",
@@ -11638,7 +11646,7 @@
       "mail_address": "팩스 메일함 주소",
       "mail_address_help": "예: fax@example.com. 번호를 주소에 넣으면 fax+03023125417@example.com으로 메일을 씁니다.",
       "mail_authserv_id": "신뢰하는 메일 서버",
-      "mail_authserv_id_help": "받은 메일의 Authentication-Results 헤더에 메일 서버가 쓰는 이름입니다(예: mx.example.com). 이 서버의 DMARC, DKIM, SPF 결과로 보낸 사람을 확인합니다. 비워 두면 어떤 헤더도 신뢰하지 않습니다.",
+      "mail_authserv_id_help": "받은 메일의 Authentication-Results 헤더에 메일 서버가 쓰는 이름입니다(예: mx.example.com). 이 헤더에서 보낸 사람의 도메인에 대한 DKIM 또는 SPF 통과가 보낸 사람을 확인해 주며, DMARC 통과만으로는 확인되지 않습니다. 비워 두면 어떤 헤더도 신뢰하지 않습니다.",
       "mail_box_title": "메일함",
       "mail_check": "메일함 확인",
       "mail_check_failed": "확인하지 못했습니다.",

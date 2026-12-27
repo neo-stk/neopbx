@@ -1,11 +1,25 @@
 ## [Unreleased]
 
 ### Added
+- Importing people: a switch in the console leaves out the mails with the password links. Such mails now go out behind
+  every other mail, so a password reset does not wait for them. The check says when the console address is missing (#2637).
+- Every CSV import: **Save the rows left out** gives a file with the refused rows and the reasons, to correct and import (#2637).
+- **Your account** lists a new address an administrator set and a session they ended (#2637).
 - Office hours take single open days with hours of their own, such as one Saturday before Christmas: **Add open day** on
   the page of the office hours. A run of days works too, and a day can come back every year. On such a day only its hours
   count, not the week, the breaks or a holiday. On the command line: `neopbx office-hours update 3 --open-days` (#3189).
 
+### Changed
+- Mail to fax: a DMARC pass alone no longer proves who sent a mail. The trusted mail server has to report a DKIM or SPF
+  pass for the sender's domain as well, or the mail goes to the person's own address with their secret. Whoever is refused for
+  that is told by mail what helps, and the log says what was missing. Some mail servers need a change, see
+  [upgrade-notes.md](docs/upgrade-notes.md) (#2567).
+
 ### Fixed
+- Importing extensions: a number that already leads somewhere keeps its destination and is named. Before, it moved to the
+  new extension without a word (#2637).
+- The words of durations in mails and PDFs are in the language of the text, also with the formats of another country.
+  Numbers and dates keep following **Formats** (#2593).
 - The page of the office hours no longer says that they open at midnight when a holiday comes next.
 
 ---

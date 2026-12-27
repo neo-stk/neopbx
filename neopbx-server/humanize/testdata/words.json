@@ -1,0 +1,40 @@
+{
+  "about": "Readers whose language and Formats locale differ (#2593): what the console and the server both write. Read by humanize_test.go and web-ui/tests/unit/format-vectors.test.ts.",
+  "readers": [
+    {
+      "language": "en",
+      "formats": "de-DE",
+      "duration": "2 hrs 5 mins",
+      "list": "A, B and C",
+      "number": "1.234,5"
+    },
+    {
+      "language": "de",
+      "formats": "en-US",
+      "duration": "2 Std. 5 Min.",
+      "list": "A, B und C",
+      "number": "1,234.5"
+    },
+    {
+      "language": "de",
+      "formats": "de-AT",
+      "duration": "2 Std. 5 Min.",
+      "list": "A, B und C",
+      "number": "1 234,5"
+    },
+    {
+      "language": "en",
+      "formats": "en-US",
+      "duration": "2 hr 5 min",
+      "list": "A, B, and C",
+      "number": "1,234.5"
+    },
+    {
+      "language": "ja",
+      "formats": "fr-FR",
+      "duration": "2 時間 5 分",
+      "list": "A、B、C",
+      "number": "1 234,5"
+    }
+  ]
+}
