@@ -1,6 +1,5 @@
 #include "desktop_window.h"
 
-#include "../../native/close_flow.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -21,8 +20,6 @@ struct State {
   gboolean dock_type = FALSE;
   // The tray is there: closing the window hides it instead.
   gboolean close_to_tray = FALSE;
-  // Closing without the tray: the app writes its log first (close_flow.h).
-  CloseFlow close;
   // The strip's edge, also for the incoming-call window.
   bool right = true;
   // The window is the incoming-call window.
@@ -417,7 +414,6 @@ void MethodCall(FlMethodChannel* channel, FlMethodCall* call, gpointer) {
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (strcmp(name, "quit") == 0) {
     g_state.close_to_tray = FALSE;
-    g_state.close.OnQuit();
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
     fl_method_call_respond(call, response, nullptr);
     g_application_quit(g_application_get_default());
@@ -479,39 +475,11 @@ void OnCloseAnswered(GObject* object, GAsyncResult* result, gpointer) {
 
 // Closing the window while the tray is there asks the app, which keeps it
 // running in the tray or quits as the person's setting says
-// (lib/features/desktop/tray/tray_providers.dart).
-gboolean CloseNow(gpointer) {
-  // Once: the answer or the time limit, whichever comes first.
-  if (g_state.close.OnWritten() && g_state.window != nullptr) gtk_window_close(g_state.window);
-  return G_SOURCE_REMOVE;
-}
-
-void OnQuitAnswered(GObject* object, GAsyncResult* result, gpointer) {
-  g_autoptr(GError) error = nullptr;
-  g_autoptr(FlMethodResponse) response =
-      fl_method_channel_invoke_method_finish(FL_METHOD_CHANNEL(object), result, &error);
-  // Answered or not, the app has had its chance.
-  (void)response;
-  CloseNow(nullptr);
-}
-
+// (lib/features/desktop/tray/tray_providers.dart). Without the tray the
+// close goes on to Flutter's own handler, which asks the app whether it may
+// quit (onExitRequested in lib/app/app.dart).
 gboolean OnDelete(GtkWidget*, GdkEvent*, gpointer) {
-  if (!g_state.close_to_tray) {
-    // Without the tray a close quits: the app first writes what its log
-    // still holds (lib/core/platform/desktop_window.dart), at most 1.5 s.
-    // A second close while it writes waits for the same answer.
-    switch (g_state.close.OnRequest()) {
-      case CloseStep::kWait:
-        return TRUE;
-      case CloseStep::kClose:
-        return FALSE;
-      case CloseStep::kAskApp:
-        break;
-    }
-    g_timeout_add(1500, CloseNow, nullptr);
-    fl_method_channel_invoke_method(g_state.channel, "beforeQuit", nullptr, nullptr, OnQuitAnswered, nullptr);
-    return TRUE;
-  }
+  if (!g_state.close_to_tray || g_state.channel == nullptr) return FALSE;
   fl_method_channel_invoke_method(g_state.channel, "onClose", nullptr, nullptr, OnCloseAnswered, nullptr);
   return TRUE;
 }
@@ -520,6 +488,9 @@ gboolean OnDelete(GtkWidget*, GdkEvent*, gpointer) {
 
 void desktop_window_prepare(GtkWindow* window) {
   g_state.window = window;
+  // Before the Flutter view, which connects a handler of its own that takes
+  // every close: the first one connected decides.
+  g_signal_connect(window, "delete-event", G_CALLBACK(OnDelete), nullptr);
   gtk_window_set_decorated(window, FALSE);
   gtk_widget_set_size_request(GTK_WIDGET(window), kMinWidth, kMinHeight);
   const char* off = getenv("NEOPBX_DOCK");
@@ -552,5 +523,4 @@ void desktop_window_register(GtkWindow* window, FlBinaryMessenger* messenger) {
   g_state.channel = fl_method_channel_new(messenger, "org.neopbx.app/desktop_window",
                                           FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(g_state.channel, MethodCall, nullptr, nullptr);
-  g_signal_connect(window, "delete-event", G_CALLBACK(OnDelete), nullptr);
 }

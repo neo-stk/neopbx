@@ -66,7 +66,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Get("/api/sites/{id}/phones", h.phones, d.RequirePermission("trunk.view"))
 	d.Router.Get("/api/sites/{id}/discovered", h.discovered, d.RequirePermission("trunk.view"))
 	if d.Sockets != nil {
-		d.Sockets.Handle(sbc.SocketPath, h.socket)
+		d.Sockets.HandleLate(sbc.SocketPath, h.socket)
 	}
 }
 

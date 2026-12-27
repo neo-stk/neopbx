@@ -1222,6 +1222,7 @@
     "schedule_range_invalid": "Jeder Zeitraum hat einen Wochentag und einen Beginn vor dem Ende als HH:MM, und Zeiträume eines Tages überschneiden sich nicht.",
     "scopes_invalid": "Scopes sind Wörter, getrennt durch Leerzeichen.",
     "second_factor_enrolment_required": "Richte einen zweiten Faktor ein, bevor du weitermachst.",
+    "second_factor_locked": "Zu viele falsche Codes für dieses Konto. Nimm einen Passkey oder einen Wiederherstellungscode oder versuche es in einer Stunde erneut.",
     "second_factor_rate_limited": "Zu viele Codes. Warte 5 Minuten und versuche es erneut.",
     "second_factor_required": "Auf diesem Server ist ein zweiter Faktor Pflicht.",
     "security_action_invalid": "Die Aktion ist allow oder block.",
@@ -4583,7 +4584,7 @@
     "save": "Speichern",
     "w_barge": "Gefolgt von einer Nebenstelle, schaltet sich in ihren neuesten angenommenen Anruf, von beiden Seiten gehört.",
     "w_dnd_toggle": "Schaltet Nicht stören an oder wieder auf verfügbar.",
-    "w_forward": "Mit einer Nummer dahinter gehen die Anrufe dorthin, allein an die zuletzt benutzte Nummer.",
+    "w_forward": "Mit einer Nummer dahinter gehen die Anrufe dorthin, allein an die zuletzt benutzte Nummer. Mit der eigenen Nummer dahinter ist die Umleitung aus, auch an Telefonen, deren Taste # wählt.",
     "w_forward_off": "Schaltet diese Umleitung aus.",
     "w_hotdesk": "Am geteilten Telefon, gefolgt von einer Nebenstelle und dann ihrer PIN, meldet die Nebenstelle an; allein meldet ab.",
     "w_hours_closed": "Gefolgt vom Code eines Zeitplans, schließt dessen Bürozeiten, bis jemand es zurücknimmt.",
@@ -9286,6 +9287,7 @@
     "reason_unknown_phone": "Kein Telefon hat diese URL oder MAC-Adresse.",
     "reason_untrusted_proxy": "Die Anfrage kam über einen nicht vertrauten Proxy, ihre Adresse sagt also nichts.",
     "reason_user_agent_mismatch": "Die Anfrage kommt nicht von diesem Modell des Herstellers.",
+    "reason_window_closed": "Das Telefon hat nach seiner URL gefragt, während sein Fenster zu war. Öffne das Fenster, um es zuzulassen.",
     "reason_wrong_token": "Die URL ist alt oder falsch.",
     "reboot": "Neu starten",
     "reboot_confirm": "Telefon {mac} startet jetzt neu und beendet ein laufendes Gespräch.",
@@ -9315,6 +9317,7 @@
     "rotate_confirm": "Die alte URL funktioniert sofort nicht mehr. Das Telefon ruft weiter von ihr ab, bis es die neue bekommt.",
     "rotate_done": "Das Telefon hat eine neue URL.",
     "rotate_menu": "Neue URL erzeugen…",
+    "rotate_next": "Gib die neue URL am Telefon ein oder öffne sein Fenster: Ein Telefon, das über DHCP oder SIP PnP eingerichtet ist, findet sie beim nächsten Start, die meisten erst nach dem Zurücksetzen auf Werkseinstellungen.",
     "rotate_title": "Neue URL erzeugen?",
     "rps_configured": "Ein Konto ist eingerichtet.",
     "rps_key_id": "Access-Key-ID",
@@ -10274,6 +10277,7 @@
     "allowed_countries_help": "Anrufe ins Ausland gehen nur in diese Länder. Dein eigenes Land ist immer erlaubt.",
     "block_help": "0 sperrt, bis jemand den Eintrag entfernt.",
     "block_time": "Sperrzeit in Minuten",
+    "blocked_phone_hint": "Ein Telefon, das sich im letzten Tag nicht von einer gesperrten Adresse registriert hat, kann von dort nicht anrufen, auch keinen Notruf. Entferne den Eintrag, um es durchzulassen.",
     "calls_at_once_one": "{count} Anruf gleichzeitig",
     "calls_at_once_other": "{count} Anrufe gleichzeitig",
     "calls_no_limit": "Beliebig viele Anrufe",
@@ -10384,7 +10388,8 @@
       "feed_failed": "Feed fehlgeschlagen",
       "feed_fetched": "Feed geholt",
       "limited": "Begrenzt",
-      "spared": "Verschont"
+      "spared": "Verschont",
+      "unproven": "Absender nicht belegt"
     },
     "length_no_limit": "beliebig lang",
     "limits_title": "Grenzen für externe Anrufe",
@@ -10889,6 +10894,11 @@
         "lead_passkey_unnamed": "Zu {username} wurde ein Passkey hinzugefügt.",
         "lead_totp": "Eine Authenticator-App bestätigt jetzt Anmeldungen bei {username}.",
         "subject": "Deinem Konto wurde ein zweiter Faktor hinzugefügt"
+      },
+      "second_factor_locked": {
+        "lead": "Jemand hat das richtige Passwort von {username} und danach zu viele falsche Codes eingegeben.",
+        "subject": "Zu viele falsche Codes für {username}",
+        "until": "Bis {time} gelten für dieses Konto keine Codes aus einer Authenticator-App. Passkeys und Wiederherstellungscodes gelten weiter."
       },
       "second_factor_removed": {
         "lead_admin": "Ein Administrator hat die Authenticator-App und die Passkeys von {username} entfernt.",

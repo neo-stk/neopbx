@@ -1222,6 +1222,7 @@
     "schedule_range_invalid": "Varje intervall har en veckodag och en början före slutet som HH:MM, och intervall samma dag överlappar inte.",
     "scopes_invalid": "Skilj åtkomstomfången åt med mellanslag.",
     "second_factor_enrolment_required": "Slå på en andra faktor innan du fortsätter.",
+    "second_factor_locked": "För många felaktiga koder för det här kontot. Använd en nyckel eller en återställningskod, eller försök igen om en timme.",
     "second_factor_rate_limited": "För många koder. Vänta 5 minuter och försök igen.",
     "second_factor_required": "Den här servern kräver en andra autentiseringsfaktor.",
     "security_action_invalid": "Åtgärden är allow eller block.",
@@ -4583,7 +4584,7 @@
     "save": "Spara",
     "w_barge": "Följd av en anknytning går den in i dess senaste besvarade samtal, hörd av båda sidor.",
     "w_dnd_toggle": "Slår på stör ej, eller tillbaka till tillgänglig.",
-    "w_forward": "Följt av ett nummer kopplas samtalen dit, ensamt till det senast använda numret.",
+    "w_forward": "Följt av ett nummer kopplas samtalen dit, ensamt till det senast använda numret. Följt av ditt eget nummer stänger den av vidarekopplingen, även på telefoner vars knapp # ringer upp.",
     "w_forward_off": "Stänger av den här vidarekopplingen.",
     "w_hotdesk": "På en delad telefon, följd av en anknytning och sedan dess pinkod, loggar den in anknytningen; ensam loggar den ut.",
     "w_hours_closed": "Följt av ett schemas kod stänger den dess kontorstider tills någon tar tillbaka det.",
@@ -9286,6 +9287,7 @@
     "reason_unknown_phone": "Ingen telefon har den här URL:en eller MAC-adressen.",
     "reason_untrusted_proxy": "Förfrågan kom via en proxy som inte är betrodd, så dess adress säger ingenting.",
     "reason_user_agent_mismatch": "Förfrågan kommer inte från den här modellen från tillverkaren.",
+    "reason_window_closed": "Telefonen frågade efter sin URL medan dess fönster var stängt. Öppna fönstret för att släppa in den.",
     "reason_wrong_token": "URL:en är gammal eller fel.",
     "reboot": "Starta om",
     "reboot_confirm": "Telefon {mac} startar om nu och avbryter ett pågående samtal.",
@@ -9315,6 +9317,7 @@
     "rotate_confirm": "Den gamla URL:en slutar fungera direkt. Telefonen fortsätter använda den tills den får den nya.",
     "rotate_done": "Telefonen har en ny URL.",
     "rotate_menu": "Skapa en ny URL…",
+    "rotate_next": "Ange den nya URL:en på telefonen eller öppna dess fönster: en telefon som är inställd via DHCP eller SIP PnP hittar den vid nästa start, de flesta först efter en fabriksåterställning.",
     "rotate_title": "Skapa en ny URL?",
     "rps_configured": "Ett konto är inställt.",
     "rps_key_id": "Åtkomstnyckel-ID",
@@ -10274,6 +10277,7 @@
     "allowed_countries_help": "Samtal till utlandet går bara till dessa länder. Ditt eget land är alltid tillåtet.",
     "block_help": "0 blockerar tills någon tar bort posten.",
     "block_time": "Blockeringstid i minuter",
+    "blocked_phone_hint": "En telefon som inte har registrerat sig från en blockerad adress det senaste dygnet kan inte ringa därifrån, inte ens till nödnummer. Ta bort posten för att släppa fram den.",
     "calls_at_once_one": "{count} samtal samtidigt",
     "calls_at_once_other": "{count} samtal samtidigt",
     "calls_no_limit": "Valfritt antal samtal",
@@ -10384,7 +10388,8 @@
       "feed_failed": "Flöde misslyckades",
       "feed_fetched": "Flöde hämtat",
       "limited": "Begränsad",
-      "spared": "Skonad"
+      "spared": "Skonad",
+      "unproven": "Avsändare inte styrkt"
     },
     "length_no_limit": "valfri längd",
     "limits_title": "Gränser för externa samtal",
@@ -10889,6 +10894,11 @@
         "lead_passkey_unnamed": "En nyckel har lagts till på {username}.",
         "lead_totp": "En autentiseringsapp bekräftar nu inloggningar på {username}.",
         "subject": "En andra faktor har lagts till på ditt konto"
+      },
+      "second_factor_locked": {
+        "lead": "Någon angav rätt lösenord för {username} och sedan för många felaktiga koder.",
+        "subject": "För många felaktiga koder för {username}",
+        "until": "Till {time} fungerar inte koder från en autentiseringsapp för det här kontot. Nycklar och återställningskoder fungerar fortfarande."
       },
       "second_factor_removed": {
         "lead_admin": "En administratör har tagit bort autentiseringsappen och nycklarna för {username}.",

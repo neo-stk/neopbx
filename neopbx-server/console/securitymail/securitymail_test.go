@@ -38,6 +38,8 @@ func TestEveryMailRendersInEveryLanguage(t *testing.T) {
 		{Kind: securitymail.KindFactorRemoved, Method: securitymail.MethodTOTP, At: time.Now()},
 		{Kind: securitymail.KindFactorRemoved, Method: securitymail.MethodPasskey, Name: "Laptop", At: time.Now()},
 		{Kind: securitymail.KindFactorRemoved, Method: securitymail.MethodAdmin, At: time.Now()},
+		{Kind: securitymail.KindFactorLocked, IP: "203.0.113.9", At: time.Now(), Until: time.Now().Add(time.Hour)},
+		{Kind: securitymail.KindFactorLocked, IP: "203.0.113.9", At: time.Now(), Until: time.Now().Add(time.Hour), About: &securitymail.About{Username: "mia"}},
 		{Kind: securitymail.KindTokenCreated, Name: "Wallboard", At: time.Now()},
 		{Kind: securitymail.KindSettingsBySession, By: "clara", Method: "roles", At: time.Now()},
 		{Kind: securitymail.KindTest, By: "clara"},

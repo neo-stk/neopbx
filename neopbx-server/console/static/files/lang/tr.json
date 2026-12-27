@@ -1222,6 +1222,7 @@
     "schedule_range_invalid": "Her aralığın bir haftanın günü ve SS:DD biçiminde bitişten önce bir başlangıcı vardır; bir günün aralıkları çakışmaz.",
     "scopes_invalid": "Scope'lar boşlukla ayrılmış sözcüklerdir.",
     "second_factor_enrolment_required": "Devam etmeden önce ikinci bir faktörü aç.",
+    "second_factor_locked": "Bu hesap için çok fazla yanlış kod girildi. Bir geçiş anahtarı ya da kurtarma kodu kullanın veya bir saat sonra yeniden deneyin.",
     "second_factor_rate_limited": "Çok fazla kod girildi. 5 dakika bekleyip yeniden deneyin.",
     "second_factor_required": "Bu sunucu ikinci bir kimlik doğrulama faktörü gerektiriyor.",
     "security_action_invalid": "İşlem allow veya block olur.",
@@ -4583,7 +4584,7 @@
     "save": "Kaydet",
     "w_barge": "Ardından bir dahili gelirse onun en yeni yanıtlanmış aramasına katılır, iki taraf da duyar.",
     "w_dnd_toggle": "Rahatsız etmeyini açar ya da müsaite döner.",
-    "w_forward": "Ardından numara tuşlanırsa çağrıları oraya, tek başına son kullanılan numaraya yönlendirir.",
+    "w_forward": "Ardından numara tuşlanırsa çağrıları oraya, tek başına son kullanılan numaraya yönlendirir. Ardından kendi numaranız tuşlanırsa yönlendirmeyi kapatır, # tuşu arama yapan telefonlarda da.",
     "w_forward_off": "Bu yönlendirmeyi kapatır.",
     "w_hotdesk": "Ortak telefonda ardından bir dahili ve sonra PIN'i gelirse o dahiliyle oturum açar; tek başına oturumu kapatır.",
     "w_hours_closed": "Ardından bir takvimin kodu gelirse, biri geri alana kadar çalışma saatlerini kapatır.",
@@ -9286,6 +9287,7 @@
     "reason_unknown_phone": "Bu URL'ye veya MAC adresine sahip telefon yok.",
     "reason_untrusted_proxy": "İstek güvenilmeyen bir proxy üzerinden geldi, bu yüzden adresi bir şey söylemiyor.",
     "reason_user_agent_mismatch": "İstek bu üreticinin bu modelinden gelmiyor.",
+    "reason_window_closed": "Telefon, penceresi kapalıyken URL'sini sordu. İzin vermek için pencereyi aç.",
     "reason_wrong_token": "URL eski ya da yanlış.",
     "reboot": "Yeniden başlat",
     "reboot_confirm": "{mac} telefonu şimdi yeniden başlar ve süren bir görüşmeyi keser.",
@@ -9315,6 +9317,7 @@
     "rotate_confirm": "Eski URL hemen çalışmayı durdurur. Telefon yenisini alana kadar onu kullanmaya devam eder.",
     "rotate_done": "Telefonun yeni bir URL'si var.",
     "rotate_menu": "Yeni URL al…",
+    "rotate_next": "Yeni URL'yi telefona gir ya da penceresini aç: DHCP veya SIP PnP ile kurulan bir telefon onu bir sonraki açılışında bulur, çoğu ancak fabrika ayarlarına döndürüldükten sonra.",
     "rotate_title": "Yeni URL alınsın mı?",
     "rps_configured": "Bir hesap ayarlı.",
     "rps_key_id": "Erişim anahtarı kimliği",
@@ -10274,6 +10277,7 @@
     "allowed_countries_help": "Yurt dışı aramalar yalnızca bu ülkelere gider. Kendi ülkeniz her zaman izinlidir.",
     "block_help": "0, biri kaydı kaldırana kadar engeller.",
     "block_time": "Dakika olarak engelleme süresi",
+    "blocked_phone_hint": "Son bir gün içinde engellenen bir adresten kaydolmamış bir telefon oradan arama yapamaz, acil numaraları bile arayamaz. Geçmesine izin vermek için girdiyi kaldır.",
     "calls_at_once_one": "Aynı anda {count} arama",
     "calls_at_once_other": "Aynı anda {count} arama",
     "calls_no_limit": "Sınırsız arama",
@@ -10384,7 +10388,8 @@
       "feed_failed": "Akış başarısız",
       "feed_fetched": "Akış alındı",
       "limited": "Sınırlandı",
-      "spared": "Korundu"
+      "spared": "Korundu",
+      "unproven": "Gönderen kanıtlanmadı"
     },
     "length_no_limit": "sınırsız süre",
     "limits_title": "Dış arama sınırları",
@@ -10889,6 +10894,11 @@
         "lead_passkey_unnamed": "{username} hesabına bir geçiş anahtarı eklendi.",
         "lead_totp": "Artık bir kimlik doğrulama uygulaması {username} hesabındaki oturum açmaları onaylıyor.",
         "subject": "Hesabınıza ikinci bir faktör eklendi"
+      },
+      "second_factor_locked": {
+        "lead": "Birisi {username} hesabının doğru parolasını ve ardından çok fazla yanlış kod girdi.",
+        "subject": "{username} için çok fazla yanlış kod",
+        "until": "Kimlik doğrulama uygulamasının kodları bu hesapta şu zamana kadar çalışmaz: {time}. Geçiş anahtarları ve kurtarma kodları çalışmaya devam eder."
       },
       "second_factor_removed": {
         "lead_admin": "Bir yönetici {username} hesabının kimlik doğrulama uygulamasını ve geçiş anahtarlarını kaldırdı.",

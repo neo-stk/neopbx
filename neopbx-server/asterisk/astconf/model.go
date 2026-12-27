@@ -582,6 +582,13 @@ type Device struct {
 	T38 bool
 }
 
+// RewritesContact reports whether Asterisk puts the address a device
+// registers from into its contact. Otherwise the contact is what the device
+// wrote itself.
+func (d Device) RewritesContact() bool {
+	return !d.WebRTC && (!d.NATOff || d.Transport == TransportTLS)
+}
+
 // TrunkMode says how a trunk finds the provider.
 type TrunkMode string
 

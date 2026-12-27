@@ -14236,7 +14236,7 @@
     },
     {
       "name": "security events",
-      "summary": "List the security events: blocks, spared known addresses, sources over the limit of SIP requests, expired entries and feed fetches.",
+      "summary": "List the security events: blocks, spared known addresses, failures over UDP, sources over the limit of SIP requests, expired entries and feed fetches.",
       "route": "GET /api/security/events",
       "permission": "server.config",
       "list": true,
@@ -14249,6 +14249,7 @@
           "enum": [
             "blocked",
             "spared",
+            "unproven",
             "limited",
             "expired",
             "feed_fetched",

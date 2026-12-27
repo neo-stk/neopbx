@@ -268,6 +268,29 @@ func CreateEntry(ctx context.Context, tx *store.Tx, now time.Time, n NewEntry) (
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, n.Action, net.Text, n.Reason, n.Source, by, n.CreatedByName, store.TimeValue(now), expires)
 }
 
+// widenEntry gives a block after failed SIP requests, which shuts off SIP
+// alone, a source that shuts off more, until the later of the two ends. An
+// entry that shuts off more already is ErrExists.
+func widenEntry(ctx context.Context, tx *store.Tx, address, source string, expires time.Time) (int64, error) {
+	e, found, err := findEntry(ctx, tx, ActionBlock, address)
+	if err != nil {
+		return 0, err
+	}
+	if !found || reachOf(e.Source) != ReachSIP || reachOf(source) == ReachSIP {
+		return 0, ErrExists
+	}
+	var end any
+	if e.ExpiresAt != nil && !expires.IsZero() {
+		if e.ExpiresAt.After(expires) {
+			expires = e.ExpiresAt.Time
+		}
+		end = store.TimeValue(expires)
+	}
+	id := idNumber(e.ID)
+	_, err = tx.Exec(ctx, `UPDATE security_addresses SET source = ?, expires_at = ? WHERE id = ?`, source, end, id)
+	return id, err
+}
+
 // UpdateEntry changes the reason and the expiry of an entry. A nil
 // pointer keeps the value; a zero expiry means never.
 func UpdateEntry(ctx context.Context, tx *store.Tx, now time.Time, id int64, reason *string, expires *time.Time) error {
@@ -348,15 +371,15 @@ func SelectEntries(ctx context.Context, q store.Querier, s Selection) ([]Entry, 
 // activeRules reads every entry that has not expired and every address
 // of the enabled feeds as rules.
 func activeRules(ctx context.Context, q store.Querier, now time.Time) ([]Rule, error) {
-	rows, err := q.Query(ctx, `SELECT id, action, address FROM security_addresses WHERE expires_at IS NULL OR expires_at > ?`, store.TimeValue(now))
+	rows, err := q.Query(ctx, `SELECT id, action, address, source FROM security_addresses WHERE expires_at IS NULL OR expires_at > ?`, store.TimeValue(now))
 	if err != nil {
 		return nil, err
 	}
 	var out []Rule
 	for rows.Next() {
 		var id int64
-		var action, address string
-		if err := rows.Scan(&id, &action, &address); err != nil {
+		var action, address, source string
+		if err := rows.Scan(&id, &action, &address, &source); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -365,7 +388,7 @@ func activeRules(ctx context.Context, q store.Querier, now time.Time) ([]Rule, e
 			continue
 		}
 		for _, p := range n.Prefixes {
-			out = append(out, Rule{Action: action, Prefix: p, EntryID: strconv.FormatInt(id, 10)})
+			out = append(out, Rule{Action: action, Prefix: p, Reach: reachOf(source), EntryID: strconv.FormatInt(id, 10)})
 		}
 	}
 	rows.Close()

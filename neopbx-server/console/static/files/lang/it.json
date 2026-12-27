@@ -1222,6 +1222,7 @@
     "schedule_range_invalid": "Ogni fascia ha un giorno della settimana e un inizio prima della fine nel formato HH:MM, e le fasce di un giorno non si sovrappongono.",
     "scopes_invalid": "Gli scope sono parole separate da spazi.",
     "second_factor_enrolment_required": "Attiva un secondo fattore prima di continuare.",
+    "second_factor_locked": "Troppi codici errati per questo account. Usa una passkey o un codice di recupero, oppure riprova tra un'ora.",
     "second_factor_rate_limited": "Troppi codici. Attendi 5 minuti e riprova.",
     "second_factor_required": "Questo server richiede un secondo fattore di autenticazione.",
     "security_action_invalid": "L’azione è allow o block.",
@@ -4583,7 +4584,7 @@
     "save": "Salva",
     "w_barge": "Seguito da un interno, entra nella sua chiamata risposta più recente, sentito da entrambe le parti.",
     "w_dnd_toggle": "Attiva non disturbare, o torna a disponibile.",
-    "w_forward": "Seguito da un numero, devia lì le chiamate; da solo, all’ultimo numero usato.",
+    "w_forward": "Seguito da un numero, devia lì le chiamate; da solo, all’ultimo numero usato. Seguito dal proprio numero, disattiva la deviazione, anche sui telefoni il cui tasto # avvia la chiamata.",
     "w_forward_off": "Disattiva questa deviazione.",
     "w_hotdesk": "Su un telefono condiviso, seguito da un interno e poi dal suo PIN, collega quell'interno; da solo, lo scollega.",
     "w_hours_closed": "Seguito dal codice di un orario, lo chiude finché qualcuno non lo annulla.",
@@ -9286,6 +9287,7 @@
     "reason_unknown_phone": "Nessun telefono ha questo URL o indirizzo MAC.",
     "reason_untrusted_proxy": "La richiesta è passata da un proxy non attendibile, quindi il suo indirizzo non dice nulla.",
     "reason_user_agent_mismatch": "La richiesta non proviene da questo modello del produttore.",
+    "reason_window_closed": "Il telefono ha chiesto il suo URL mentre la sua finestra era chiusa. Apri la finestra per ammetterlo.",
     "reason_wrong_token": "L'URL è vecchio o sbagliato.",
     "reboot": "Riavvia",
     "reboot_confirm": "Il telefono {mac} si riavvia ora e interrompe una chiamata in corso.",
@@ -9315,6 +9317,7 @@
     "rotate_confirm": "Il vecchio URL smette subito di funzionare. Il telefono continua a usarlo finché non riceve quello nuovo.",
     "rotate_done": "Il telefono ha un nuovo URL.",
     "rotate_menu": "Ottieni un nuovo URL…",
+    "rotate_next": "Inserisci il nuovo URL sul telefono o apri la sua finestra: un telefono configurato tramite DHCP o SIP PnP lo trova al prossimo avvio, la maggior parte solo dopo il ripristino delle impostazioni di fabbrica.",
     "rotate_title": "Ottenere un nuovo URL?",
     "rps_configured": "Un account è configurato.",
     "rps_key_id": "ID chiave di accesso",
@@ -10274,6 +10277,7 @@
     "allowed_countries_help": "Le chiamate all’estero vanno solo verso questi paesi. Il tuo paese è sempre consentito.",
     "block_help": "0 blocca finché qualcuno non rimuove la voce.",
     "block_time": "Durata del blocco in minuti",
+    "blocked_phone_hint": "Un telefono che nell’ultimo giorno non si è registrato da un indirizzo bloccato non può chiamare da lì, nemmeno i numeri di emergenza. Rimuovi la voce per lasciarlo passare.",
     "calls_at_once_one": "{count} chiamata contemporanea",
     "calls_at_once_other": "{count} chiamate contemporanee",
     "calls_no_limit": "Chiamate illimitate",
@@ -10384,7 +10388,8 @@
       "feed_failed": "Feed non riuscito",
       "feed_fetched": "Feed scaricato",
       "limited": "Limitato",
-      "spared": "Risparmiato"
+      "spared": "Risparmiato",
+      "unproven": "Mittente non provato"
     },
     "length_no_limit": "durata illimitata",
     "limits_title": "Limiti delle chiamate esterne",
@@ -10889,6 +10894,11 @@
         "lead_passkey_unnamed": "È stata aggiunta una passkey a {username}.",
         "lead_totp": "Ora un'app di autenticazione conferma gli accessi a {username}.",
         "subject": "È stato aggiunto un secondo fattore al tuo account"
+      },
+      "second_factor_locked": {
+        "lead": "Qualcuno ha inserito la password corretta di {username} e poi troppi codici errati.",
+        "subject": "Troppi codici errati per {username}",
+        "until": "Fino a {time} i codici di un'app di autenticazione non funzionano per questo account. Le passkey e i codici di recupero funzionano ancora."
       },
       "second_factor_removed": {
         "lead_admin": "Un amministratore ha rimosso l'app di autenticazione e le passkey di {username}.",

@@ -49,7 +49,11 @@ func (s *Service) configMark(ctx context.Context, set Settings, ph Phone) (strin
 		h.Write([]byte("\x00" + spec.Name + "\x00"))
 		h.Write(r.Body)
 	}
-	return base64.RawURLEncoding.EncodeToString(h.Sum(nil)), nil
+	mark := base64.RawURLEncoding.EncodeToString(h.Sum(nil))
+	if macPathUseOf(m) == macPathUntilOwnFile {
+		mark = keepsToItsFolder + " " + mark
+	}
+	return mark, nil
 }
 
 // took notes that a base took one of its files and returns the mark once it

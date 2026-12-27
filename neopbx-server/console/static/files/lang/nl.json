@@ -1222,6 +1222,7 @@
     "schedule_range_invalid": "Elk tijdvak heeft een weekdag en een begin vóór het einde als UU:MM, en tijdvakken van één dag overlappen niet.",
     "scopes_invalid": "Scopes zijn woorden, gescheiden door spaties.",
     "second_factor_enrolment_required": "Zet een tweede factor aan voordat je verdergaat.",
+    "second_factor_locked": "Te veel foute codes voor dit account. Gebruik een passkey of een herstelcode, of probeer het over een uur opnieuw.",
     "second_factor_rate_limited": "Te veel codes. Wacht 5 minuten en probeer het opnieuw.",
     "second_factor_required": "Deze server vereist een tweede verificatiefactor.",
     "security_action_invalid": "De actie is allow of block.",
@@ -4583,7 +4584,7 @@
     "save": "Opslaan",
     "w_barge": "Gevolgd door een toestel gaat hij het nieuwste beantwoorde gesprek ervan in, gehoord door beide kanten.",
     "w_dnd_toggle": "Zet niet storen aan, of terug naar beschikbaar.",
-    "w_forward": "Met een nummer erachter gaan de gesprekken daarheen, alleen naar het laatst gebruikte nummer.",
+    "w_forward": "Met een nummer erachter gaan de gesprekken daarheen, alleen naar het laatst gebruikte nummer. Met je eigen nummer erachter gaat de doorschakeling uit, ook op telefoons waarvan de toets # belt.",
     "w_forward_off": "Zet deze doorschakeling uit.",
     "w_hotdesk": "Op een gedeelde telefoon, gevolgd door een toestel en dan de pincode, meldt hij dat toestel aan; alleen meldt hij af.",
     "w_hours_closed": "Gevolgd door de code van een schema, sluit het de kantooruren tot iemand het terugdraait.",
@@ -9286,6 +9287,7 @@
     "reason_unknown_phone": "Geen telefoon heeft deze URL of dit MAC-adres.",
     "reason_untrusted_proxy": "Het verzoek kwam via een niet-vertrouwde proxy, dus het adres zegt niets.",
     "reason_user_agent_mismatch": "Het verzoek komt niet van dit model van de fabrikant.",
+    "reason_window_closed": "De telefoon vroeg om zijn URL terwijl zijn venster dicht was. Open het venster om hem toe te laten.",
     "reason_wrong_token": "De URL is oud of fout.",
     "reboot": "Herstarten",
     "reboot_confirm": "Telefoon {mac} herstart nu en verbreekt een lopend gesprek.",
@@ -9315,6 +9317,7 @@
     "rotate_confirm": "De oude URL werkt meteen niet meer. De telefoon blijft hem gebruiken tot hij de nieuwe krijgt.",
     "rotate_done": "De telefoon heeft een nieuwe URL.",
     "rotate_menu": "Nieuwe URL maken…",
+    "rotate_next": "Voer de nieuwe URL in op de telefoon of open zijn venster: een telefoon die via DHCP of SIP PnP is ingesteld, vindt hem bij de volgende start, de meeste pas na terugzetten naar de fabrieksinstellingen.",
     "rotate_title": "Nieuwe URL maken?",
     "rps_configured": "Er is een account ingesteld.",
     "rps_key_id": "Access key-ID",
@@ -10274,6 +10277,7 @@
     "allowed_countries_help": "Gesprekken naar het buitenland gaan alleen naar deze landen. Je eigen land is altijd toegestaan.",
     "block_help": "0 blokkeert tot iemand de vermelding verwijdert.",
     "block_time": "Blokkeertijd in minuten",
+    "blocked_phone_hint": "Een telefoon die zich de afgelopen dag niet vanaf een geblokkeerd adres heeft geregistreerd, kan daarvandaan niet bellen, ook geen alarmnummers. Verwijder de vermelding om hem door te laten.",
     "calls_at_once_one": "{count} gesprek tegelijk",
     "calls_at_once_other": "{count} gesprekken tegelijk",
     "calls_no_limit": "Onbeperkt aantal gesprekken",
@@ -10384,7 +10388,8 @@
       "feed_failed": "Feed mislukt",
       "feed_fetched": "Feed opgehaald",
       "limited": "Begrensd",
-      "spared": "Gespaard"
+      "spared": "Gespaard",
+      "unproven": "Afzender niet bewezen"
     },
     "length_no_limit": "onbeperkte duur",
     "limits_title": "Limieten voor externe gesprekken",
@@ -10889,6 +10894,11 @@
         "lead_passkey_unnamed": "Er is een passkey aan {username} toegevoegd.",
         "lead_totp": "Een authenticator-app bevestigt nu aanmeldingen bij {username}.",
         "subject": "Er is een tweede factor aan je account toegevoegd"
+      },
+      "second_factor_locked": {
+        "lead": "Iemand heeft het juiste wachtwoord van {username} ingevoerd en daarna te veel foute codes.",
+        "subject": "Te veel foute codes voor {username}",
+        "until": "Tot {time} werken codes uit een authenticator-app niet voor dit account. Passkeys en herstelcodes werken nog wel."
       },
       "second_factor_removed": {
         "lead_admin": "Een beheerder heeft de authenticator-app en de passkeys van {username} verwijderd.",
