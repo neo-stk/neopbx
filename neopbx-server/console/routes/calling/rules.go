@@ -1192,13 +1192,8 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if in.PhonesOutside != nil && *in.PhonesOutside && !cur.PhonesOutside {
-		// Whoever stands at such a phone can spend the company's money then
-		if p := authn.From(r); p != nil && (p.Session != nil || p.App != nil) && !h.a.SessionSteppedUp(r) {
-			routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_required", "step_up_required")
-			return
-		}
-	}
+	p := authn.From(r)
+	proved := p == nil || p.Session == nil && p.App == nil || h.a.SessionSteppedUp(r)
 	var keep authn.Keep
 	if in.JournalRetentionDays != nil {
 		if *in.JournalRetentionDays < 0 || *in.JournalRetentionDays > 3650 {
@@ -1255,6 +1250,15 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			authn.KeepAudit(details, keep)
 		}
 		if in.PhonesOutside != nil {
+			was, err := forwarding.HoldPhonesOutside(r.Context(), tx)
+			if err != nil {
+				return err
+			}
+			if *in.PhonesOutside && !was && !proved {
+				// Whoever stands at such a phone can spend the company's money then
+				routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_required", "step_up_required")
+				return routeutil.ErrAnswered
+			}
 			details["phones_forward_outside"] = *in.PhonesOutside
 			if err := forwarding.SetPhonesOutside(r.Context(), tx, h.s, *in.PhonesOutside); err != nil {
 				return err

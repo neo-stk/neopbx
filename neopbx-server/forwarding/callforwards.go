@@ -307,7 +307,7 @@ func (s *Store) SetForwardByCode(ctx context.Context, ch ForwardChange) (Forward
 		if f.Enabled && f.Kind == KindExternal && !outside {
 			return ErrNobodysPhone
 		}
-		return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, ForwardAudit(id, x.DepartmentID, ch.Case, f, map[string]any{"by": "dial_code", "dial_code": ch.Code, "device_id": ch.Device, "device": ch.DeviceName}))
+		return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, ForwardAudit(id, x.DepartmentID, ch.Case, f, map[string]any{"by": "dial_code", "dialled": ch.Code, "device_id": ch.Device, "device": ch.DeviceName}))
 	})
 	if err != nil {
 		return f, err

@@ -345,9 +345,9 @@ describe('CallForwards', () => {
 			writable: true,
 			onchanged
 		});
-		expect(screen.queryByRole('combobox', { name: 'Outside numbers by dial code' })).toBeNull();
+		expect(screen.queryByRole('combobox', { name: 'Forward outside by dial code' })).toBeNull();
 		await view.rerender({ forwarding: nobodys });
-		const select = screen.getByRole('combobox', { name: 'Outside numbers by dial code' });
+		const select = screen.getByRole('combobox', { name: 'Forward outside by dial code' });
 		expect(screen.getByRole('option', { name: 'As on the server: off' })).toBeTruthy();
 		await fireEvent.change(select, { target: { value: 'on' } });
 		await waitFor(() => expect(onchanged).toHaveBeenCalledWith(chosen));

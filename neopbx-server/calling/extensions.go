@@ -372,7 +372,9 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	var left []LeftMembership
 	var leftKeys int
 	var leftKeyDevices []int64
-	if err := tx.QueryRow(ctx, `SELECT account_id, department_id FROM extensions WHERE id = ?`, x.ID).Scan(&prevAccount, &prevDept); err != nil && !isNoRows(err) {
+	// Held from here on: what a dial code sets beside this comes before all of it
+	// or after (forwarding.SetForwardByCode)
+	if err := tx.QueryRow(ctx, `SELECT account_id, department_id FROM extensions WHERE id = ?`+tx.Pick("", " FOR NO KEY UPDATE"), x.ID).Scan(&prevAccount, &prevDept); err != nil && !isNoRows(err) {
 		return MoveEffect{}, err
 	}
 	if prevDept != 0 && x.DepartmentID != prevDept {

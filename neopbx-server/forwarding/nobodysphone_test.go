@@ -1,12 +1,14 @@
 package forwarding_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
@@ -90,7 +92,7 @@ func TestNobodysPhoneForwardsOutsideWhereItIsAllowed(t *testing.T) {
 			t.Fatal(err)
 		}
 		var d map[string]any
-		if err := json.Unmarshal([]byte(details), &d); err != nil || d["device_id"] != "7" || d["device"] != "Workshop" || d["number"] != mobile.ID {
+		if err := json.Unmarshal([]byte(details), &d); err != nil || d["device_id"] != "7" || d["device"] != "Workshop" || d["number"] != mobile.ID || d["dialled"] != "*21*" {
 			t.Errorf("the audit log says %s, %v", details, err)
 		}
 
@@ -182,6 +184,113 @@ func TestADialCodeDoesNotPassTheEndOfThePermission(t *testing.T) {
 		}
 		if got, err := forwarding.GetForwarding(f.ctx, db, f.alice); err != nil || got.Forwards.All.Enabled {
 			t.Errorf("the forward is on: %+v, %v", got.Forwards.All, err)
+		}
+	})
+}
+
+// whileLeaving runs in the middle of a person's departure, after their forwards went.
+var whileLeaving func()
+
+func init() {
+	calling.RegisterPersonLeaving(func(context.Context, *store.Tx, int64, time.Time) error {
+		if whileLeaving != nil {
+			whileLeaving()
+		}
+		return nil
+	})
+}
+
+// The extension's own choice ends with a person's arrival and departure and with a
+// move to another company, where the outside forward its phone set ends too. A
+// dial code beside a departure leaves no outside forward behind.
+func TestTheChoiceEndsWithAPersonAndTheCompany(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		calls, err := calling.New(db, "test-only-server-secret-of-some-length")
+		if err != nil {
+			t.Fatal(err)
+		}
+		now := store.TimeValue(time.Now())
+		var ada, sales int64
+		f.tx(func(tx *store.Tx) error {
+			if ada, err = tx.Insert(f.ctx, `INSERT INTO accounts (username, created_at, updated_at) VALUES ('ada', ?, ?)`, now, now); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(f.ctx, `INSERT INTO memberships (account_id, department_id, role, created_at) VALUES (?, ?, 'user', ?)`, ada, f.main, now); err != nil {
+				return err
+			}
+			sales, err = access.CreateDepartment(f.ctx, tx, access.Department{Name: "Sales", NumberRangeStart: "300", NumberRangeEnd: "399"})
+			return err
+		})
+		save := func(tx *store.Tx, change func(*calling.Extension)) (calling.MoveEffect, error) {
+			x, err := calling.GetExtension(f.ctx, tx, f.alice)
+			if err != nil {
+				return calling.MoveEffect{}, err
+			}
+			change(&x)
+			return calls.UpdateExtension(f.ctx, tx, x)
+		}
+		update := func(change func(*calling.Extension)) (effect calling.MoveEffect) {
+			t.Helper()
+			f.tx(func(tx *store.Tx) error { effect, err = save(tx, change); return err })
+			return effect
+		}
+		choose := func() {
+			t.Helper()
+			on := forwarding.PhoneOn
+			f.tx(func(tx *store.Tx) error {
+				return f.s.UpdateForwarding(f.ctx, tx, f.alice, forwarding.ForwardingChange{PhoneOutside: &on})
+			})
+		}
+		dial := func() error {
+			_, err := f.s.SetForwardByCode(f.ctx, forwarding.ForwardChange{ExtensionID: itoa(f.alice), Case: "all", On: true,
+				Target: *to("external_number", "+494066969123"), Code: "*21*"})
+			return err
+		}
+		read := func() forwarding.Forwarding {
+			t.Helper()
+			got, err := forwarding.GetForwarding(f.ctx, db, f.alice)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return got
+		}
+
+		choose()
+		update(func(x *calling.Extension) { x.Name = "Workshop" })
+		if got := read(); got.PhoneOutside != forwarding.PhoneOn {
+			t.Errorf("a new name ended the choice: %q", got.PhoneOutside)
+		}
+		update(func(x *calling.Extension) { x.AccountID = &ada })
+		dialled := make(chan error, 1)
+		whileLeaving = func() {
+			go func() { dialled <- dial() }()
+			time.Sleep(300 * time.Millisecond)
+		}
+		update(func(x *calling.Extension) { x.AccountID = nil })
+		whileLeaving = nil
+		if err := <-dialled; !errors.Is(err, forwarding.ErrNobodysPhone) {
+			t.Errorf("a dial code beside the departure: %v", err)
+		}
+		if got := read(); got.PhoneOutside != forwarding.PhoneAsServer || got.Forwards.All.Enabled {
+			t.Errorf("after the person left: %q, the forward %+v", got.PhoneOutside, got.Forwards.All)
+		}
+
+		choose()
+		if err := dial(); err != nil {
+			t.Fatal(err)
+		}
+		f.tx(func(tx *store.Tx) error { return access.SetMultiCompany(f.ctx, tx, true) })
+		effect := update(func(x *calling.Extension) { x.DepartmentID, x.Number = sales, "301" })
+		if got := read(); got.PhoneOutside != forwarding.PhoneAsServer || got.Forwards.All.Enabled {
+			t.Errorf("in the other company: %q, the forward %+v", got.PhoneOutside, got.Forwards.All)
+		}
+		named := false
+		for _, l := range effect.Left {
+			named = named || l.Kind == "call_forward" && l.Name == "all" && l.Details["target_id"] == "+494066969123"
+		}
+		if !named {
+			t.Errorf("the move names %+v", effect.Left)
 		}
 	})
 }

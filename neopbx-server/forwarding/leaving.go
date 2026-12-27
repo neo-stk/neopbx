@@ -48,8 +48,10 @@ func init() { calling.RegisterCompanyMove(companyMove) }
 // forwards and exceptions to places of the phone system outside the
 // department it moves to (#2543): they would send its calls into the old
 // company, and its next save of forwarding refuses them (checkTarget).
-// Forwards to outside numbers, its mobile and busy stay.
-func companyMove(ctx context.Context, tx *store.Tx, extension, department int64, _ time.Time) (calling.CompanyLeft, error) {
+// Forwards to outside numbers, its mobile and busy stay, except those its phone set
+// where only the extension's own choice allowed them (nobodysphone.go): that was the
+// old company's.
+func companyMove(ctx context.Context, tx *store.Tx, extension, department int64, now time.Time) (calling.CompanyLeft, error) {
 	// elsewhere reports whether a target lies outside the department or
 	// is gone (the box the extension leaves behind, #766)
 	elsewhere := func(kind, id string) (bool, error) {
@@ -159,6 +161,17 @@ func companyMove(ctx context.Context, tx *store.Tx, extension, department int64,
 		}
 		left.Left = append(left.Left, calling.LeftMembership{Kind: "call_forward", Name: name,
 			Details: map[string]any{"case": name, "target_kind": calling.KindExtension, "target_id": targets[name]}})
+	}
+	if err := forgetPhoneChoice(ctx, tx, extension); err != nil {
+		return calling.CompanyLeft{}, err
+	}
+	ended, err := endPhoneForwards(ctx, tx, extension, now)
+	if err != nil {
+		return calling.CompanyLeft{}, err
+	}
+	for _, e := range ended {
+		left.Left = append(left.Left, calling.LeftMembership{Kind: "call_forward", Name: e.Case,
+			Details: map[string]any{"case": e.Case, "target_kind": KindExternal, "target_id": e.Forward.Number}})
 	}
 	return left, nil
 }

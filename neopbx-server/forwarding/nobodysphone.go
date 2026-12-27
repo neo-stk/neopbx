@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -57,6 +58,12 @@ func heldPhonesOutside(ctx context.Context, tx *store.Tx) (bool, error) {
 	return phonesOutside(ctx, tx, tx.Pick("", " FOR SHARE"))
 }
 
+// HoldPhonesOutside reads the server's setting before a change of it, and holds
+// it until the transaction ends.
+func HoldPhonesOutside(ctx context.Context, tx *store.Tx) (bool, error) {
+	return phonesOutside(ctx, tx, tx.Pick("", " FOR UPDATE"))
+}
+
 // SetPhonesOutside saves the server's setting.
 func SetPhonesOutside(ctx context.Context, tx *store.Tx, s *calling.Store, on bool) error {
 	v := ""
@@ -74,6 +81,20 @@ func phoneChoice(ctx context.Context, q store.Querier, extensionID int64, lock s
 		err = calling.ErrExtensionNotFound
 	}
 	return choice, account.Valid, err
+}
+
+func init() {
+	// The choice was made for the extension as it was: whoever gets it, or
+	// whoever leaves it, ends it.
+	calling.RegisterExtensionReassignment(func(ctx context.Context, tx *store.Tx, x calling.Extension, _ time.Time) error {
+		return forgetPhoneChoice(ctx, tx, x.ID)
+	})
+}
+
+// forgetPhoneChoice has the extension follow the server again.
+func forgetPhoneChoice(ctx context.Context, tx *store.Tx, extensionID int64) error {
+	_, err := tx.Exec(ctx, `UPDATE extensions SET phone_forwards_outside = 'server' WHERE id = ?`, extensionID)
+	return err
 }
 
 // setPhoneOutside saves the choice of an extension without a person.
@@ -116,6 +137,10 @@ type EndedForward struct {
 // through the API stays. The caller writes the audit entries (Audit), and tells
 // PhoneForwardsEnded after the commit.
 func (s *Store) EndPhoneForwards(ctx context.Context, tx *store.Tx, extensionID int64) ([]EndedForward, error) {
+	return endPhoneForwards(ctx, tx, extensionID, s.now())
+}
+
+func endPhoneForwards(ctx context.Context, tx *store.Tx, extensionID int64, at time.Time) ([]EndedForward, error) {
 	allowed, err := heldPhonesOutside(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -140,7 +165,7 @@ func (s *Store) EndPhoneForwards(ctx context.Context, tx *store.Tx, extensionID 
 		return nil, err
 	}
 	_ = rows.Close()
-	now := store.TimeValue(s.now())
+	now := store.TimeValue(at)
 	for _, e := range out {
 		if _, err := tx.Exec(ctx, `UPDATE call_forwards SET enabled = 0, updated_at = ? WHERE extension_id = ? AND forward_case = ?`,
 			now, e.ExtensionID, e.Case); err != nil {

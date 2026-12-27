@@ -296,8 +296,12 @@ When it ends, by either setting, the forwards to outside numbers that a dial cod
 are switched off (`call_forwards.by_phone`), each with an entry `extension.call_forward_changed` whose `by`
 is `phone_forwards_outside`. Forwards set in the console or through the API stay, and so do those to an
 extension. An extension with a person has no such setting: once it gets one, that person's phone sets
-every forward. A shared phone nobody is logged in at reaches only the hot desking code
-([hot-desking.md](hot-desking.md)), whatever is set here.
+every forward. The extension's own choice ends (`server` again) when it gets a person, when its person
+leaves, and when it moves to another company.
+
+A shared phone nobody is logged in at reaches only the hot desking code while its `idle_calls` is
+`emergency`, whatever is set here. With `all` it dials as its home extension, whose permission counts
+([hot-desking.md](hot-desking.md)).
 
 Many networks use `*67*` for busy. NeoPBX does not, because `*67` before an emergency number calls the
 emergency services in every country. Installations where one of these codes was taken get theirs switched off
