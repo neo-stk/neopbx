@@ -2861,6 +2861,7 @@
     "pages": "Hívásfolyam-oldalak",
     "panel_width": "A panel szélessége",
     "pick": "Válassz",
+    "place_by_hand": "Elhelyezés kézzel",
     "place_here": "Ide teszem: {where}",
     "place_hint": "Válaszd ki, hová kerüljön",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Áthelyezés",
     "step_name": "Név",
     "step_paste": "Beillesztés utána",
+    "steps_search": "Lépés keresése",
+    "steps_title": "Lépések",
     "story": {
       "add": {
         "agent_login": "A hívó be- vagy kijelentkeztetése egy sorban",
@@ -3224,6 +3227,8 @@
     "test_trace": "Menet",
     "test_value": "Mit vizsgál",
     "test_variables": "Változók a végén",
+    "tidy": "Rendezés",
+    "tidy_hint": "Minden lépést visszatesz a helyére",
     "time_from_of": "A(z) {n}. időpontok kezdete",
     "time_to_of": "A(z) {n}. időpontok vége",
     "time_zone": "Időzóna",

@@ -2861,6 +2861,7 @@
     "pages": "Các trang luồng cuộc gọi",
     "panel_width": "Độ rộng bảng bên",
     "pick": "Chọn một",
+    "place_by_hand": "Đặt bằng tay",
     "place_here": "Đặt vào đây: {where}",
     "place_hint": "Chọn chỗ đặt",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Di chuyển",
     "step_name": "Tên",
     "step_paste": "Dán phía sau",
+    "steps_search": "Tìm một bước",
+    "steps_title": "Các bước",
     "story": {
       "add": {
         "agent_login": "Đăng nhập hoặc đăng xuất người gọi khỏi hàng đợi",
@@ -3224,6 +3227,8 @@
     "test_trace": "Dấu vết",
     "test_value": "Cần kiểm tra gì",
     "test_variables": "Biến lúc kết thúc",
+    "tidy": "Sắp xếp lại",
+    "tidy_hint": "Đưa mọi bước về đúng chỗ của nó",
     "time_from_of": "Bắt đầu của khung giờ {n}",
     "time_to_of": "Kết thúc của khung giờ {n}",
     "time_zone": "Múi giờ",

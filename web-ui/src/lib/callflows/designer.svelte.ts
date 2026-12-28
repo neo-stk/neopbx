@@ -42,17 +42,19 @@ import {
 import { FlowEditor } from './editor.svelte.ts';
 import { firstOf, grouped, setOf } from './group.ts';
 import { plainPort, portLabel } from './labels.ts';
-import { optionalPorts, shapeOf, waysOf, type Lane, type Way } from './lanes.ts';
-import { layoutOf } from './layout.ts';
+import { optionalPorts, shapeOf, waysOf, type Lane, type Shape, type Way } from './lanes.ts';
+import { layoutOf, STEP_H, STEP_W, type MapLayout } from './layout.ts';
 import { listRows } from './list.ts';
-import { componentOf, defaultsOf } from './model.ts';
+import { addNode, componentOf, defaultsOf, updateNode } from './model.ts';
 import { either, makeNames, promptText, type Prompt } from './names.ts';
 import { NEEDED } from './needed.ts';
+import { arrange, hangsUnder, offsetsOf, placeBy, tidy, type Offset } from './placed.ts';
 import { departmentHours, withHours, type HoursChoice } from './officehours.ts';
 import {
 	messageVariables,
 	refusal,
 	restrictedIn,
+	typeReason,
 	withoutAttachments,
 	type Restricted
 } from './restricted.ts';
@@ -66,9 +68,16 @@ export interface Option {
 
 /** What waits for a place: steps for a + , or the end of a line for a step */
 export type Placing =
+	| { kind: 'new'; type: string }
 	| { kind: 'move'; id: string }
 	| { kind: 'paste'; fragment: Fragment }
 	| { kind: 'link'; ways: readonly Way[] };
+
+/** What the open view does with a step dragged in from the sidebar; the point is the pointer's */
+export interface DropPlace {
+	over(p: { x: number; y: number } | null): void;
+	drop(p: { x: number; y: number }): void;
+}
 
 /** Where the step picker is open: the line, and what it opens beside */
 export interface Picking {
@@ -104,6 +113,10 @@ export class Designer {
 	placing = $state.raw<Placing | null>(null);
 	/** The pointer holds what waits for a place */
 	dragging = $state(false);
+	/** The map or the list, whichever is open */
+	dropPlace: DropPlace | null = null;
+	/** The step that is being placed by hand right now, and how far from its own place */
+	held = $state.raw<({ id: string } & Offset) | null>(null);
 	/** What the view puts the keyboard on next: a key of the map and the list */
 	focus = $state.raw<{ key: string } | null>(null);
 	/** The step that stays where it is on the map while the flow changes around it */
@@ -129,7 +142,13 @@ export class Designer {
 	readonly selected = $derived.by(() => this.doc.nodes.find((n) => n.id === this.editor.selected) ?? null);
 	readonly shape = $derived.by(() => shapeOf(this.doc, this.catalogue));
 	readonly rows = $derived.by(() => listRows(this.shape));
-	readonly layout = $derived.by(() => layoutOf(this.shape, (l) => textWidth(this.laneText(l)) + 24));
+	/** Every step at its own place */
+	readonly #own = $derived.by(() => this.#layoutOf(this.shape));
+	readonly offsets = $derived.by(() => offsetsOf(this.doc));
+	readonly layout = $derived.by(() => {
+		const { held } = this;
+		return arrange(this.#own, this.shape, held ? offsetsOf(placeBy(this.doc, held.id, held)) : this.offsets);
+	});
 	readonly scheduleOptions = $derived.by(() => this.schedules.map((s) => ({ value: s.id, label: s.name })));
 	readonly names = $derived.by(() =>
 		makeNames({
@@ -221,6 +240,10 @@ export class Designer {
 			return finding && r.kind === 'open' ? [{ finding, end: r.lane.key }] : [];
 		})
 	);
+
+	#layoutOf(shape: Shape): MapLayout {
+		return layoutOf(shape, (l) => textWidth(this.laneText(l)) + 24);
+	}
 
 	/** What a step does, in words */
 	say(n: FlowNode): string {
@@ -325,14 +348,43 @@ export class Designer {
 		this.editor.apply(withHours(ready, departmentHours(this.schedules, this.flow?.department_id ?? '')));
 	}
 
-	/** Adds a step on a line and opens it */
-	add(type: string, ways: readonly Way[]): void {
+	/** Puts a step at a point of the map */
+	#putAt(doc: FlowDocument, id: string, at: { x: number; y: number }): FlowDocument {
+		const bare = placeBy(doc, id, null);
+		const shape = shapeOf(bare, this.catalogue);
+		const own = arrange(this.#layoutOf(shape), shape, offsetsOf(bare)).steps.find((s) => s.id === id);
+		return own ? placeBy(bare, id, { x: at.x - own.x, y: at.y - own.y }) : bare;
+	}
+
+	/** Places a step so far from its own place; several in a row are one step of undo */
+	placeStep(id: string, by: Offset, merge = ''): void {
+		if (this.readonly || this.shape.nodes.get(id)?.type === 'start') return;
+		this.anchor = hangsUnder(this.shape).get(id) ?? '';
+		this.editor.apply(placeBy(this.doc, id, by), merge);
+	}
+
+	/** Puts every step back to its own place */
+	tidy(): void {
+		if (this.readonly) return;
+		this.anchor = this.shape.roots[0] ?? '';
+		this.editor.apply(tidy(this.doc));
+	}
+
+	/** Adds a step on a line and opens it; without a line it stands apart, around the point given */
+	add(type: string, ways: readonly Way[], apart?: { x: number; y: number }): void {
 		const comp = componentOf(this.catalogue, type);
-		if (!comp || this.readonly) return;
+		if (!comp || this.readonly || typeReason(this.restricted, type)) return;
 		const { config, variable } = this.#newConfig(type);
 		const doc = variable ? ensureVariable(this.doc, variable.name, variable.type) : this.doc;
-		this.anchor = ways[0]?.from ?? '';
-		const added = insertStep(doc, this.catalogue, ways, comp, config);
+		this.anchor = ways[0]?.from ?? this.shape.roots[0] ?? '';
+		let added: { doc: FlowDocument; id: string };
+		if (apart) {
+			added = addNode(doc, comp, { x: 0, y: 0 });
+			added.doc = this.#putAt(updateNode(added.doc, added.id, { config }), added.id, {
+				x: apart.x - STEP_W / 2,
+				y: apart.y - STEP_H / 2
+			});
+		} else added = insertStep(doc, this.catalogue, ways, comp, config);
 		this.editor.apply(added.doc);
 		this.editor.selected = added.id;
 		const node = added.doc.nodes.find((n) => n.id === added.id);
@@ -353,7 +405,13 @@ export class Designer {
 	link(ways: readonly Way[], to: string): void {
 		if (this.readonly || to === this.doc.nodes.find((n) => n.type === 'start')?.id) return;
 		this.anchor = ways[0]?.from ?? '';
-		this.editor.apply(send(this.doc, ways, to));
+		const next = send(this.doc, ways, to);
+		// A step that stood apart where a person put it stays there when a line reaches it
+		const at =
+			this.offsets.has(to) && this.shape.roots.includes(to)
+				? this.layout.steps.find((s) => s.id === to)
+				: undefined;
+		this.editor.apply(at ? this.#putAt(next, to, at) : next);
 		const w = ways[0];
 		if (to) announce(t('callflows.story.went_on_at', { step: this.nameOf(to) }));
 		if (w) this.focus = { key: `step:${w.from}` };
@@ -495,7 +553,7 @@ export class Designer {
 	fits(ways: readonly Way[]): boolean {
 		const p = this.placing;
 		if (!p || p.kind === 'link') return false;
-		return p.kind === 'paste' || canMove(this.doc, p.id, ways, this.#lifted);
+		return p.kind !== 'move' ? ways.length > 0 : canMove(this.doc, p.id, ways, this.#lifted);
 	}
 
 	/** Puts what waits for a place on a line */
@@ -503,7 +561,8 @@ export class Designer {
 		const p = this.placing;
 		if (!p || !this.fits(ways)) return;
 		this.placing = null;
-		if (p.kind === 'paste') this.paste(ways, p.fragment);
+		if (p.kind === 'new') this.add(p.type, ways);
+		else if (p.kind === 'paste') this.paste(ways, p.fragment);
 		else if (p.kind === 'move') {
 			this.anchor = ways[0]?.from ?? '';
 			this.editor.apply(moveStep(this.doc, this.catalogue, p.id, ways));

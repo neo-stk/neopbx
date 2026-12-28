@@ -25,11 +25,16 @@ step side by side. Each step says what it does in words, with its settings in th
 the call through to Support line (600)"); each line says when it is taken ("Presses 1", "No key",
 "Closed, Break or Holiday"). Ids, ports and component names never show.
 
-- **Nobody places a step.** `layout.ts` works out where everything stands from the flow alone. The
-  step a person works on stays where it is on the screen while the flow changes around it.
+- **Nobody has to place a step, and everybody may.** `layout.ts` works out where everything stands
+  from the flow alone. A step dragged onto free room stays where it is dropped, and what follows it
+  comes along; **Tidy up** puts every step back. The step a person works on stays where it is on the
+  screen while the flow changes around it.
+- **The steps are beside the flow**, to drag onto it: onto a + or a row of the list to put the step
+  on that line, onto free room of the map to leave it there and connect it later. A click takes a
+  step up, and the next click on a + puts it there. The button before the flow's name hides them.
 - **A + on every line and at every open end** opens the step picker right there, the common steps
   first. The new step is connected at once, and what came after it follows each of its ways. A way
-  that leads nowhere ends in a visible **Add step**; there is nothing else to connect.
+  that leads nowhere ends in a visible **Add step**.
 - **The settings are docked at the side** and only there while a step is selected: what the step
   needs to work, the rest under **More settings**. The map changes while a person types.
 - **The editor fills the window**: one bar, then the map. Everything about the flow as a whole is
@@ -37,13 +42,15 @@ the call through to Support line (600)"); each line says when it is taken ("Pres
 - **The same flow as a list** is what a phone shows first and what a screen reader hears. It is no
   second editor: the list and the map are two drawings of the same rows and share the selection,
   the settings, the picker, the step's menu, the keys and every edit. In the page's own structure
-  the map *is* that list, with its rows laid out in two dimensions.
+  the map *is* that list, with its rows laid out in two dimensions. The list numbers the steps, so a
+  way that goes on at a step further down says which one on its own line ("Otherwise → 8 Put the call
+  through to 200"); a line down the side shows which ways belong to which step.
 
 What was considered and not taken:
 
 | Option | Why not |
 |---|---|
-| A free canvas where people place steps and draw wires | Placing and connecting is work that says nothing about the call. Wires cross as soon as a menu has three keys |
+| A canvas where every step has to be placed and every wire drawn | Placing and connecting is work that says nothing about the call. Placing is an offer instead: the flow is in order without it, and a step put elsewhere keeps its distance from its own place while the flow changes |
 | The story beside the map as a second editor | Two ways to add, connect and set the same step; every change had to be learned and built twice |
 | A form per step type | A path spread over pages shows nowhere whole |
 | A graph or layout library | See [The layout](#the-layout) |
@@ -73,8 +80,15 @@ start at one step and mostly branch and join, which `layout.ts` uses to keep the
 order of the keys and the picture calm. A flow of 300 steps, the maximum, is laid out in a few
 milliseconds; moving, zooming and dragging it run at the screen's 60 frames a second.
 
-The document keeps `x` and `y` for each step (the format did not change). The editor ignores them
-and writes them back as they are.
+- **Steps placed by hand.** A step a person put elsewhere has an `offset` in the document: how far it
+  stands from its own place, in map units, at most 100,000 each way. Nothing else is stored, so a step
+  added above still moves everything below it. `placed.ts` moves the step, what hangs under it and
+  their lines; a line whose two ends moved apart finds a new way, and only there can lines cross or
+  run behind a step. A step moved onto a line loses its `offset`. Where a step stands is no change to
+  publish.
+
+The document also keeps `x` and `y` for each step, from a former canvas. The editor ignores them and
+writes them back as they are.
 
 ## What a person does
 
@@ -82,10 +96,12 @@ and writes them back as they are.
 |---|---|---|---|
 | Add a step | + on a line | + on a step, or go to the + with the arrows and press Enter | tap the + |
 | Open its settings | click | Enter | tap |
-| Move it | drag it onto a + | M, then the arrows and Enter | Move in the step's menu, then tap a + |
+| Add a step from the sidebar | drag it onto a + or free room, or click it and then a + | Enter on it, then the arrows and Enter | tap it, then a + |
+| Place it by hand | drag it onto free room | Shift and the arrows | |
+| Move it to another line | drag it onto a + | M, then the arrows and Enter | Move in the step's menu, then tap a + |
 | Send a line to another step | drag the line onto the step | **Go on at another step** in the picker | the same |
 | Copy, cut, paste, duplicate, remove | right-click | Ctrl+C, X, V, D, Delete | the step's menu |
-| Look around | wheel, drag the background, Ctrl and the wheel | the arrows; Ctrl+0 shows the whole flow | one finger, two fingers |
+| Look around | the wheel zooms, drag the background | the arrows; Ctrl+0 shows the whole flow | one finger, two fingers |
 | Undo, redo, save, search | the bar and More | Ctrl+Z, Y, S, F | the bar and More |
 
 What goes along with a step that is moved, copied or removed: a step with one way on goes alone,
@@ -227,10 +243,12 @@ exists breaks.
 - `layout.test.ts`: over the order line, the ready flows, 1500 random flows and flows of 300 steps,
   nothing overlaps, no line runs through a step or lies on another step's line, and every way is
   drawn.
+- `placed.test.ts`: places in older documents move nothing; what follows a placed step comes along;
+  over 600 random flows with steps placed anywhere, every line leads from its step to the right one.
 - `edits.test.ts`: adding, moving, removing, copying and pasting, on the order line and on random
   flows, with the check that nothing else in the document changes and no step is lost.
 - `list.test.ts`, `condition.test.ts`, `try.test.ts`: the list's rows, conditions both ways, and the
   part of a tried call that is shown.
 - `e2e/callflows`: the closed-hours flow from an empty flow by mouse, by keyboard alone and by touch
-  at 390 px; the seeded flows drawn without overlaps and saved back unchanged; dragging steps and
-  lines; a try; Arabic; the Flat rules in light and dark; axe in every state.
+  at 390 px; the seeded flows drawn without overlaps and saved back unchanged; dragging steps, lines
+  and steps from the sidebar; placing a step by hand and tidying up; a try; Arabic; the Flat rules in light and dark; axe in every state.

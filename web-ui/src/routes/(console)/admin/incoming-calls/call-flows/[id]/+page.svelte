@@ -51,6 +51,7 @@
 	import { sentence } from '#lib/callflows/sentence.ts';
 	import StepMenu, { type MenuAt } from '#lib/callflows/StepMenu.svelte';
 	import StepPanel from '#lib/callflows/StepPanel.svelte';
+	import StepSidebar from '#lib/callflows/StepSidebar.svelte';
 	import StepPicker from '#lib/callflows/StepPicker.svelte';
 	import { TryCall } from '#lib/callflows/try.svelte.ts';
 	import TryPanel from '#lib/callflows/TryPanel.svelte';
@@ -108,6 +109,13 @@
 	let map = $state<ReturnType<typeof FlowMap> | null>(null);
 	let findBar = $state<ReturnType<typeof FindBar> | null>(null);
 	let menu = $state.raw<MenuAt | null>(null);
+
+	/** The steps to drag from, beside the flow; the try-out takes their place while it is open */
+	let sidebar = $state(readStored('steps') !== 'hidden');
+	function toggleSidebar() {
+		sidebar = !sidebar;
+		writeStored('steps', sidebar ? '' : 'hidden');
+	}
 
 	const PHONE = '(max-width: 767px)';
 	let phone = $state(matchMedia(PHONE).matches);
@@ -590,6 +598,16 @@
 				aria-label={t('callflows.back_to_list')}
 				title={t('callflows.back_to_list')}><Icon name="arrow_back" /></a
 			>
+			{#if canEdit}
+				<IconButton
+					class="steps-toggle"
+					icon="apps"
+					label={t('callflows.steps_title')}
+					aria-pressed={sidebar && !trying}
+					disabled={trying}
+					onclick={toggleSidebar}
+				/>
+			{/if}
 			<h1 title={flow.description || undefined}>{flow.name} <span class="number">{flow.number}</span></h1>
 			{#if canEdit && !phone}{@render acts()}{/if}
 			{#if d.inOrder.length && !blank}
@@ -676,6 +694,8 @@
 				<Dock side="start" name="try" label={t('callflows.panel_width')} half>
 					<TryPanel {d} {call} published={!!publishedDoc} onstart={() => void tryIt()} onclose={stopTrying} />
 				</Dock>
+			{:else if canEdit && sidebar}
+				<div class="sidebar"><StepSidebar {d} /></div>
 			{/if}
 			<div class="flow">
 				{#if view === 'map'}<FlowMap bind:this={map} {d} onmenu={openMenu} />{:else}<FlowList
@@ -879,6 +899,16 @@
 		flex: 1;
 		min-inline-size: 0;
 		min-block-size: 0;
+	}
+	.sidebar {
+		display: flex;
+		flex: none;
+	}
+	@media (max-width: 1023px) {
+		.sidebar,
+		.bar :global(.steps-toggle) {
+			display: none;
+		}
 	}
 	.placing {
 		position: absolute;

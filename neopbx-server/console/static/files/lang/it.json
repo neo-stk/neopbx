@@ -2861,6 +2861,7 @@
     "pages": "Pagine dei flussi chiamate",
     "panel_width": "Larghezza del pannello",
     "pick": "Scegli",
+    "place_by_hand": "Posiziona a mano",
     "place_here": "Mettilo qui: {where}",
     "place_hint": "Scegli dove metterlo",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Sposta",
     "step_name": "Nome",
     "step_paste": "Incolla dopo",
+    "steps_search": "Cerca un passaggio",
+    "steps_title": "Passaggi",
     "story": {
       "add": {
         "agent_login": "Far entrare o uscire chi chiama da una coda",
@@ -3224,6 +3227,8 @@
     "test_trace": "Traccia",
     "test_value": "Cosa controllare",
     "test_variables": "Variabili alla fine",
+    "tidy": "Riordina",
+    "tidy_hint": "Rimette ogni passaggio al suo posto",
     "time_from_of": "Inizio degli orari {n}",
     "time_to_of": "Fine degli orari {n}",
     "time_zone": "Fuso orario",

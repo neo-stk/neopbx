@@ -14,6 +14,8 @@
  * A way back to an earlier step and a way into another part end in a small
  * mark that names the step instead of a line across the map.
  *
+ * placed.ts then moves the steps a person placed by hand.
+ *
  * Plain numbers in map units; no DOM.
  */
 import { waysOf, type Lane, type Shape, type Way } from './lanes.ts';
@@ -77,6 +79,8 @@ export interface Wire {
 export interface MapLayout {
 	width: number;
 	height: number;
+	/** What the map takes up: more than width and height when steps were placed by hand */
+	bounds: { x: number; y: number; w: number; h: number };
 	steps: StepBox[];
 	ends: EndBox[];
 	spots: Spot[];
@@ -213,6 +217,16 @@ const middle = (xs: number[]): number => {
 	return s.length % 2 ? (s[m] ?? 0) : ((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2;
 };
 
+/**
+ * The place nearest to where something would like to stand that leaves a
+ * line straight: a turn of a few units looks like a fault in the line
+ */
+const STRAIGHT = 40;
+function straight(want: number, xs: readonly number[]): number {
+	const near = xs.reduce((a, x) => (Math.abs(x - want) < Math.abs(a - want) ? x : a), Infinity);
+	return Math.abs(near - want) < STRAIGHT ? near : want;
+}
+
 /** labelWidth: how wide a lane's words are on the map */
 export function layoutOf(shape: Shape, labelWidth: (lane: Lane) => number): MapLayout {
 	const endBlock = (lane: Lane): Block => {
@@ -283,7 +297,10 @@ export function layoutOf(shape: Shape, labelWidth: (lane: Lane) => number): MapL
 				x += prev ? prev.right + GAP_X + c.left : 0;
 				c.x = x;
 			});
-			const shift = Math.round(((cols[0]?.x ?? 0) + (cols[cols.length - 1]?.x ?? 0)) / 2);
+			const shift = straight(
+				Math.round(((cols[0]?.x ?? 0) + (cols[cols.length - 1]?.x ?? 0)) / 2),
+				cols.map((c) => c.x)
+			);
 			for (const c of cols) {
 				c.x -= shift;
 				b.left = Math.max(b.left, c.left - c.x);
@@ -328,7 +345,10 @@ export function layoutOf(shape: Shape, labelWidth: (lane: Lane) => number): MapL
 					to,
 					exits,
 					under,
-					want: middle(exits.map((e) => e.x)),
+					want: straight(
+						middle(exits.map((e) => e.x)),
+						exits.map((e) => e.x)
+					),
 					left: under?.left ?? PASS_W / 2,
 					right: under?.right ?? PASS_W / 2,
 					x: 0
@@ -419,6 +439,7 @@ export function layoutOf(shape: Shape, labelWidth: (lane: Lane) => number): MapL
 	return {
 		width: Math.max(0, x - GAP_X * 2),
 		height: all.h,
+		bounds: { x: 0, y: 0, w: Math.max(0, x - GAP_X * 2), h: all.h },
 		steps: all.steps,
 		ends: all.ends,
 		spots: all.spots,

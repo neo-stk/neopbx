@@ -2861,6 +2861,7 @@
     "pages": "Sidor med samtalsflöden",
     "panel_width": "Panelens bredd",
     "pick": "Välj en",
+    "place_by_hand": "Placera för hand",
     "place_here": "Sätt den här: {where}",
     "place_hint": "Välj var den ska ligga",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Flytta",
     "step_name": "Namn",
     "step_paste": "Klistra in efter",
+    "steps_search": "Sök ett steg",
+    "steps_title": "Steg",
     "story": {
       "add": {
         "agent_login": "Logga in den som ringer i en kö eller ut",
@@ -3224,6 +3227,8 @@
     "test_trace": "Förlopp",
     "test_value": "Vad som kontrolleras",
     "test_variables": "Variabler i slutet",
+    "tidy": "Städa upp",
+    "tidy_hint": "Sätter tillbaka varje steg på sin plats",
     "time_from_of": "Början av tider {n}",
     "time_to_of": "Slut av tider {n}",
     "time_zone": "Tidszon",

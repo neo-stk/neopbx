@@ -2861,6 +2861,7 @@
     "pages": "呼叫流程分页",
     "panel_width": "面板宽度",
     "pick": "请选择",
+    "place_by_hand": "手动放置",
     "place_here": "放在这里：{where}",
     "place_hint": "选择放置位置",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "移动",
     "step_name": "名称",
     "step_paste": "粘贴到后面",
+    "steps_search": "查找步骤",
+    "steps_title": "步骤",
     "story": {
       "add": {
         "agent_login": "让来电者登录或退出队列",
@@ -3224,6 +3227,8 @@
     "test_trace": "跟踪",
     "test_value": "检查什么",
     "test_variables": "结束时的变量",
+    "tidy": "整理",
+    "tidy_hint": "将每个步骤放回原位",
     "time_from_of": "时间段 {n} 的开始",
     "time_to_of": "时间段 {n} 的结束",
     "time_zone": "时区",

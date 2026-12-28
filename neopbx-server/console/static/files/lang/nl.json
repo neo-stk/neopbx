@@ -2861,6 +2861,7 @@
     "pages": "Pagina's met belstromen",
     "panel_width": "Breedte van het paneel",
     "pick": "Kies er een",
+    "place_by_hand": "Met de hand plaatsen",
     "place_here": "Hier plaatsen: {where}",
     "place_hint": "Kies waar het komt",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Verplaatsen",
     "step_name": "Naam",
     "step_paste": "Erna plakken",
+    "steps_search": "Stap zoeken",
+    "steps_title": "Stappen",
     "story": {
       "add": {
         "agent_login": "De beller aan- of afmelden bij een wachtrij",
@@ -3224,6 +3227,8 @@
     "test_trace": "Verloop",
     "test_value": "Wat te controleren",
     "test_variables": "Variabelen aan het einde",
+    "tidy": "Opruimen",
+    "tidy_hint": "Zet elke stap terug op zijn plaats",
     "time_from_of": "Begin van tijden {n}",
     "time_to_of": "Einde van tijden {n}",
     "time_zone": "Tijdzone",

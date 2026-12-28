@@ -2861,6 +2861,7 @@
     "pages": "Paginile fluxurilor de apeluri",
     "panel_width": "Lățimea panoului",
     "pick": "Alege",
+    "place_by_hand": "Plasează manual",
     "place_here": "Pune aici: {where}",
     "place_hint": "Alege unde să ajungă",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Mută",
     "step_name": "Nume",
     "step_paste": "Lipește după",
+    "steps_search": "Caută un pas",
+    "steps_title": "Pași",
     "story": {
       "add": {
         "agent_login": "Autentificați sau deconectați apelantul într-o coadă",
@@ -3224,6 +3227,8 @@
     "test_trace": "Traseu",
     "test_value": "Ce se verifică",
     "test_variables": "Variabile la final",
+    "tidy": "Aranjează",
+    "tidy_hint": "Pune fiecare pas înapoi la locul lui",
     "time_from_of": "Începutul orelor {n}",
     "time_to_of": "Sfârșitul orelor {n}",
     "time_zone": "Fus orar",

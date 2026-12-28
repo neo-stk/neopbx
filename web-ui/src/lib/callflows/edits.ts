@@ -12,6 +12,7 @@
 
 import type { Catalogue, Component, Edge, FlowDocument, FlowNode, Variable } from '#lib/api/callflows.ts';
 import { optionalPorts, type Way } from './lanes.ts';
+import { atHome, placeBy } from './placed.ts';
 import { addNode, connect, placeFor, portsOf, startOf, targetOf } from './model.ts';
 
 /** Sends every way of a line to a step; '' leads them nowhere */
@@ -178,7 +179,8 @@ export function moveStep(
 	let out: FlowDocument = { ...doc, edges };
 	const before = leadsTo(out, at);
 	out = send(out, at, id);
-	return follow(out, cat, steps, id, ends, steps.has(before) ? '' : before);
+	// On a line it stands where the line has room for it
+	return placeBy(follow(out, cat, steps, id, ends, steps.has(before) ? '' : before), id, null);
 }
 
 /** Steps on the clipboard: a fragment of a flow that another flow can take */
@@ -262,6 +264,9 @@ export function parseFragment(text: string): Fragment | null {
 			label: typeof n.label === 'string' ? n.label : '',
 			x: Number(n.x) || 0,
 			y: Number(n.y) || 0,
+			...(Number.isInteger(n.offset?.x) && Number.isInteger(n.offset?.y)
+				? { offset: { x: n.offset?.x ?? 0, y: n.offset?.y ?? 0 } }
+				: {}),
 			config: n.config && typeof n.config === 'object' ? n.config : {}
 		})),
 		edges: edgesOf(f.edges),
@@ -305,7 +310,10 @@ export function pasteSteps(
 	}
 	const idOf = (old: string) => ids.get(old) ?? old;
 	const home = !!source && frag.source === source;
-	const nodes = frag.nodes.map((n) => ({ ...structuredClone(n), id: idOf(n.id) }));
+	const nodes = frag.nodes.map((n) => ({
+		...structuredClone(n.id === frag.root ? atHome(n) : n),
+		id: idOf(n.id)
+	}));
 	const have = new Set(doc.variables.map((v) => v.name));
 	const before = leadsTo(doc, at);
 	let next: FlowDocument = {

@@ -2861,6 +2861,7 @@
     "pages": "Strony przepływów połączeń",
     "panel_width": "Szerokość panelu",
     "pick": "Wybierz",
+    "place_by_hand": "Umieść ręcznie",
     "place_here": "Wstaw tutaj: {where}",
     "place_hint": "Wybierz miejsce",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Przenieś",
     "step_name": "Nazwa",
     "step_paste": "Wklej po",
+    "steps_search": "Znajdź krok",
+    "steps_title": "Kroki",
     "story": {
       "add": {
         "agent_login": "Zaloguj dzwoniącego do kolejki lub wyloguj",
@@ -3224,6 +3227,8 @@
     "test_trace": "Przebieg",
     "test_value": "Co sprawdzić",
     "test_variables": "Zmienne na końcu",
+    "tidy": "Uporządkuj",
+    "tidy_hint": "Ustawia każdy krok z powrotem na jego miejscu",
     "time_from_of": "Początek godzin {n}",
     "time_to_of": "Koniec godzin {n}",
     "time_zone": "Strefa czasowa",

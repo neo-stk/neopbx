@@ -2861,6 +2861,7 @@
     "pages": "Çağrı akışı sayfaları",
     "panel_width": "Panel genişliği",
     "pick": "Birini seç",
+    "place_by_hand": "Elle yerleştir",
     "place_here": "Buraya koy: {where}",
     "place_hint": "Nereye gideceğini seçin",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Taşı",
     "step_name": "Ad",
     "step_paste": "Sonrasına yapıştır",
+    "steps_search": "Adım bul",
+    "steps_title": "Adımlar",
     "story": {
       "add": {
         "agent_login": "Arayanı bir kuyruğa giriş yaptır veya çıkar",
@@ -3224,6 +3227,8 @@
     "test_trace": "İz",
     "test_value": "Ne kontrol edilecek",
     "test_variables": "Sondaki değişkenler",
+    "tidy": "Düzenle",
+    "tidy_hint": "Her adımı kendi yerine geri koyar",
     "time_from_of": "{n}. saatlerin başlangıcı",
     "time_to_of": "{n}. saatlerin bitişi",
     "time_zone": "Saat dilimi",

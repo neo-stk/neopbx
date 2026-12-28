@@ -2861,6 +2861,7 @@
     "pages": "Páginas de flujos de llamadas",
     "panel_width": "Ancho del panel",
     "pick": "Elige uno",
+    "place_by_hand": "Colocar a mano",
     "place_here": "Ponerlo aquí: {where}",
     "place_hint": "Elige dónde va",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Mover",
     "step_name": "Nombre",
     "step_paste": "Pegar después",
+    "steps_search": "Buscar un paso",
+    "steps_title": "Pasos",
     "story": {
       "add": {
         "agent_login": "Iniciar o cerrar la sesión de quien llama en una cola",
@@ -3224,6 +3227,8 @@
     "test_trace": "Traza",
     "test_value": "Qué se comprueba",
     "test_variables": "Variables al final",
+    "tidy": "Ordenar",
+    "tidy_hint": "Devuelve cada paso a su sitio",
     "time_from_of": "Inicio de los horarios {n}",
     "time_to_of": "Fin de los horarios {n}",
     "time_zone": "Zona horaria",

@@ -1113,6 +1113,9 @@
           "description": "What the designer shows; empty shows the component's name.",
           "type": "string"
          },
+         "offset": {
+          "$ref": "#/$defs/CallFlowOffset"
+         },
          "type": {
           "enum": [
            "start",
@@ -1149,11 +1152,11 @@
           ]
          },
          "x": {
-          "description": "The place on the canvas, across.",
+          "description": "The place on a former canvas, across. The editor works out where a component stands and keeps this as it is.",
           "type": "integer"
          },
          "y": {
-          "description": "The place on the canvas, down.",
+          "description": "The place on a former canvas, down.",
           "type": "integer"
          }
         },
@@ -1164,6 +1167,29 @@
          "x",
          "y",
          "config"
+        ],
+        "type": "object"
+       },
+       "CallFlowOffset": {
+        "additionalProperties": false,
+        "description": "How far from its own place on the map a person put a component; missing when it stands there. What follows the component stands as much further.",
+        "properties": {
+         "x": {
+          "description": "To the side: above 0 in the reading direction.",
+          "maximum": 100000,
+          "minimum": -100000,
+          "type": "integer"
+         },
+         "y": {
+          "description": "Down.",
+          "maximum": 100000,
+          "minimum": -100000,
+          "type": "integer"
+         }
+        },
+        "required": [
+         "x",
+         "y"
         ],
         "type": "object"
        },

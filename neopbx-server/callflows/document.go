@@ -62,11 +62,21 @@ type Node struct {
 	ID    string `json:"id"`
 	Type  string `json:"type"`
 	Label string `json:"label"`
-	// X and Y place the node on the canvas, in canvas units.
+	// X and Y are the node's place on a former canvas. The editor works out
+	// where a node stands and writes them back as they are.
 	X int `json:"x"`
 	Y int `json:"y"`
+	// Offset is how far from its own place a person put the node; nil when
+	// it stands there.
+	Offset *Offset `json:"offset,omitempty"`
 	// Config holds the component's settings; Components describes them.
 	Config json.RawMessage `json:"config"`
+}
+
+// Offset is a distance on the map, in map units.
+type Offset struct {
+	X int `json:"x"`
+	Y int `json:"y"`
 }
 
 // Edge connects an output port of a node to another node.
@@ -101,6 +111,9 @@ var (
 const (
 	MaxNodes     = 300
 	MaxVariables = 100
+	// MaxOffset is how far from its own place a node may stand, in each
+	// direction; a flow of 300 nodes takes up less.
+	MaxOffset = 100000
 	// MaxDocumentBytes is the largest document the server takes.
 	MaxDocumentBytes = 512 << 10
 	// MaxQuickSteps is how many components a call may pass through one
@@ -164,6 +177,11 @@ func ParseDocument(raw []byte) (Document, error) {
 	if dec.More() {
 		return d, ErrDocumentInvalid
 	}
+	for _, n := range d.Nodes {
+		if o := n.Offset; o != nil && (o.X < -MaxOffset || o.X > MaxOffset || o.Y < -MaxOffset || o.Y > MaxOffset) {
+			return d, ErrDocumentInvalid
+		}
+	}
 	d.normalize()
 	return d, nil
 }
@@ -181,6 +199,9 @@ func (d *Document) normalize() {
 	for i := range d.Nodes {
 		if len(d.Nodes[i].Config) == 0 || string(d.Nodes[i].Config) == "null" {
 			d.Nodes[i].Config = json.RawMessage(`{}`)
+		}
+		if o := d.Nodes[i].Offset; o != nil && *o == (Offset{}) {
+			d.Nodes[i].Offset = nil
 		}
 	}
 }

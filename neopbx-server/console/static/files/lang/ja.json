@@ -2861,6 +2861,7 @@
     "pages": "コールフローのページ",
     "panel_width": "パネルの幅",
     "pick": "選択してください",
+    "place_by_hand": "手動で配置",
     "place_here": "ここに置く: {where}",
     "place_hint": "置く場所を選んでください",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "移動",
     "step_name": "名前",
     "step_paste": "後に貼り付け",
+    "steps_search": "ステップを検索",
+    "steps_title": "ステップ",
     "story": {
       "add": {
         "agent_login": "発信者をキューにログインまたはログアウトさせる",
@@ -3224,6 +3227,8 @@
     "test_trace": "トレース",
     "test_value": "調べる対象",
     "test_variables": "終了時の変数",
+    "tidy": "整列",
+    "tidy_hint": "すべてのステップを元の位置に戻します",
     "time_from_of": "時間帯 {n} の開始",
     "time_to_of": "時間帯 {n} の終了",
     "time_zone": "タイムゾーン",

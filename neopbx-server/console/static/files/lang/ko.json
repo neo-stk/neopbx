@@ -2861,6 +2861,7 @@
     "pages": "콜 플로 페이지",
     "panel_width": "패널 너비",
     "pick": "하나 선택",
+    "place_by_hand": "직접 배치",
     "place_here": "여기에 놓기: {where}",
     "place_hint": "놓을 곳을 선택하세요",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "이동",
     "step_name": "이름",
     "step_paste": "다음에 붙여넣기",
+    "steps_search": "단계 찾기",
+    "steps_title": "단계",
     "story": {
       "add": {
         "agent_login": "발신자를 대기열에 로그인 또는 로그아웃",
@@ -3224,6 +3227,8 @@
     "test_trace": "추적",
     "test_value": "확인할 값",
     "test_variables": "종료 시 변수",
+    "tidy": "정리",
+    "tidy_hint": "모든 단계를 제자리로 되돌립니다",
     "time_from_of": "시간 {n}의 시작",
     "time_to_of": "시간 {n}의 끝",
     "time_zone": "시간대",

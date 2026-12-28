@@ -2861,6 +2861,7 @@
     "pages": "Seiten der Call Flows",
     "panel_width": "Breite des Bereichs",
     "pick": "Wähle aus",
+    "place_by_hand": "Von Hand platzieren",
     "place_here": "Hier einfügen: {where}",
     "place_hint": "Wähle, wohin es soll",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Verschieben",
     "step_name": "Name",
     "step_paste": "Danach einfügen",
+    "steps_search": "Schritt suchen",
+    "steps_title": "Schritte",
     "story": {
       "add": {
         "agent_login": "Anrufer bei einer Warteschlange an- oder abmelden",
@@ -3224,6 +3227,8 @@
     "test_trace": "Verlauf",
     "test_value": "Was geprüft wird",
     "test_variables": "Variablen am Ende",
+    "tidy": "Aufräumen",
+    "tidy_hint": "Stellt jeden Schritt zurück an seinen Platz",
     "time_from_of": "Beginn von Zeiten {n}",
     "time_to_of": "Ende von Zeiten {n}",
     "time_zone": "Zeitzone",

@@ -2861,6 +2861,7 @@
     "pages": "Halaman alur panggilan",
     "panel_width": "Lebar panel",
     "pick": "Pilih satu",
+    "place_by_hand": "Tempatkan secara manual",
     "place_here": "Taruh di sini: {where}",
     "place_hint": "Pilih tempatnya",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Pindahkan",
     "step_name": "Nama",
     "step_paste": "Tempel sesudahnya",
+    "steps_search": "Cari langkah",
+    "steps_title": "Langkah",
     "story": {
       "add": {
         "agent_login": "Masukkan atau keluarkan penelepon dari antrean",
@@ -3224,6 +3227,8 @@
     "test_trace": "Jejak",
     "test_value": "Yang diperiksa",
     "test_variables": "Variabel di akhir",
+    "tidy": "Rapikan",
+    "tidy_hint": "Mengembalikan setiap langkah ke tempatnya",
     "time_from_of": "Awal waktu {n}",
     "time_to_of": "Akhir waktu {n}",
     "time_zone": "Zona waktu",

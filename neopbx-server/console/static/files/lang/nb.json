@@ -2861,6 +2861,7 @@
     "pages": "Sider med samtaleflyter",
     "panel_width": "Bredden på panelet",
     "pick": "Velg en",
+    "place_by_hand": "Plasser for hånd",
     "place_here": "Sett den her: {where}",
     "place_hint": "Velg hvor det skal",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Flytt",
     "step_name": "Navn",
     "step_paste": "Lim inn etter",
+    "steps_search": "Finn et trinn",
+    "steps_title": "Trinn",
     "story": {
       "add": {
         "agent_login": "Logg den som ringer inn i eller ut av en kø",
@@ -3224,6 +3227,8 @@
     "test_trace": "Forløp",
     "test_value": "Hva som sjekkes",
     "test_variables": "Variabler til slutt",
+    "tidy": "Rydd opp",
+    "tidy_hint": "Setter hvert trinn tilbake på plassen sin",
     "time_from_of": "Start på tider {n}",
     "time_to_of": "Slutt på tider {n}",
     "time_zone": "Tidssone",

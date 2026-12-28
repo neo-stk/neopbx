@@ -2861,6 +2861,7 @@
     "pages": "Puhelunkulkujen sivut",
     "panel_width": "Paneelin leveys",
     "pick": "Valitse",
+    "place_by_hand": "Sijoita käsin",
     "place_here": "Laita tähän: {where}",
     "place_hint": "Valitse paikka",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Siirrä",
     "step_name": "Nimi",
     "step_paste": "Liitä perään",
+    "steps_search": "Etsi vaihe",
+    "steps_title": "Vaiheet",
     "story": {
       "add": {
         "agent_login": "Kirjaa soittaja jonoon tai ulos",
@@ -3224,6 +3227,8 @@
     "test_trace": "Kulku",
     "test_value": "Mitä tarkistetaan",
     "test_variables": "Muuttujat lopussa",
+    "tidy": "Järjestä",
+    "tidy_hint": "Palauttaa jokaisen vaiheen omalle paikalleen",
     "time_from_of": "Aikojen {n} alku",
     "time_to_of": "Aikojen {n} loppu",
     "time_zone": "Aikavyöhyke",

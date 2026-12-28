@@ -2861,6 +2861,7 @@
     "pages": "Pages of call flows",
     "panel_width": "Width of the panel",
     "pick": "Pick one",
+    "place_by_hand": "Place it by hand",
     "place_here": "Put it here: {where}",
     "place_hint": "Choose where it goes",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Move",
     "step_name": "Name",
     "step_paste": "Paste after",
+    "steps_search": "Find a step",
+    "steps_title": "Steps",
     "story": {
       "add": {
         "agent_login": "Log the caller in to a queue or out",
@@ -3224,6 +3227,8 @@
     "test_trace": "Trace",
     "test_value": "What to check",
     "test_variables": "Variables at the end",
+    "tidy": "Tidy up",
+    "tidy_hint": "Puts every step back to its own place",
     "time_from_of": "Start of times {n}",
     "time_to_of": "End of times {n}",
     "time_zone": "Time zone",

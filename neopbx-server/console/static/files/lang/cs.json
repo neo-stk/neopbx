@@ -2861,6 +2861,7 @@
     "pages": "Stránky toků hovorů",
     "panel_width": "Šířka panelu",
     "pick": "Vyber",
+    "place_by_hand": "Umístit ručně",
     "place_here": "Vložit sem: {where}",
     "place_hint": "Vyber, kam patří",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Přesunout",
     "step_name": "Název",
     "step_paste": "Vložit za",
+    "steps_search": "Najít krok",
+    "steps_title": "Kroky",
     "story": {
       "add": {
         "agent_login": "Přihlásit nebo odhlásit volajícího ve frontě",
@@ -3224,6 +3227,8 @@
     "test_trace": "Průběh",
     "test_value": "Co se kontroluje",
     "test_variables": "Proměnné na konci",
+    "tidy": "Uspořádat",
+    "tidy_hint": "Vrátí každý krok na jeho místo",
     "time_from_of": "Začátek časů {n}",
     "time_to_of": "Konec časů {n}",
     "time_zone": "Časové pásmo",

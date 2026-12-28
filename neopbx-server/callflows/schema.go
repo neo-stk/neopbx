@@ -106,13 +106,19 @@ func Schemas(ref func(name string) string) map[string]any {
 		configs = append(configs, r(name))
 		types = append(types, c.Type)
 	}
+	distance := func(way string) map[string]any {
+		return map[string]any{"type": "integer", "minimum": -MaxOffset, "maximum": MaxOffset, "description": way}
+	}
+	out["CallFlowOffset"] = object("How far from its own place on the map a person put a component; missing when it stands there. What follows the component stands as much further.",
+		map[string]any{"x": distance("To the side: above 0 in the reading direction."), "y": distance("Down.")}, "x", "y")
 	out["CallFlowNode"] = object("A component on the canvas. Its config holds the settings of its type (CallFlowConfig<Type>).",
 		map[string]any{
 			"id":     map[string]any{"type": "string", "pattern": `^[a-z0-9][a-z0-9_-]{0,39}$`},
 			"type":   map[string]any{"enum": types},
 			"label":  str("What the designer shows; empty shows the component's name."),
-			"x":      integer("The place on the canvas, across."),
-			"y":      integer("The place on the canvas, down."),
+			"x":      integer("The place on a former canvas, across. The editor works out where a component stands and keeps this as it is."),
+			"y":      integer("The place on a former canvas, down."),
+			"offset": r("CallFlowOffset"),
 			"config": map[string]any{"anyOf": configs, "description": "The settings of the node's type."},
 		}, "id", "type", "label", "x", "y", "config")
 	return out

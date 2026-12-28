@@ -27,7 +27,7 @@ what `callflows.Schemas` generates.
 |---|---|
 | `time_zone`, `language` | The zone date and time components use (empty: the server's) and the language of prompts (empty: the department's) |
 | `variables` | Up to 100, each with `name`, `type` (`string`, `number` or `bool`) and `initial` |
-| `nodes` | Up to 300, each with `id`, `type`, `label`, `x`, `y` and `config` |
+| `nodes` | Up to 300, each with `id`, `type`, `label`, `x`, `y` and `config`, and `offset` when a person placed it by hand ([flow-designer.md](flow-designer.md#the-layout)) |
 | `edges` | `from`, `port` and `to`; one edge per port |
 | `limits` | `steps`, `seconds`, `requests`, `mails`, `calls` per call; 0 takes the default |
 | `fallback` | Where a call goes on failure or a limit that allows a fallback; null says the service is not available and hangs up |

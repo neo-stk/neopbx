@@ -2861,6 +2861,7 @@
     "pages": "通話流程分頁",
     "panel_width": "面板寬度",
     "pick": "請選擇",
+    "place_by_hand": "手動放置",
     "place_here": "放在這裡：{where}",
     "place_hint": "選擇放置位置",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "移動",
     "step_name": "名稱",
     "step_paste": "貼到後面",
+    "steps_search": "尋找步驟",
+    "steps_title": "步驟",
     "story": {
       "add": {
         "agent_login": "讓來電者登入或登出佇列",
@@ -3224,6 +3227,8 @@
     "test_trace": "追蹤",
     "test_value": "檢查什麼",
     "test_variables": "結束時的變數",
+    "tidy": "整理",
+    "tidy_hint": "將每個步驟放回原位",
     "time_from_of": "時段 {n} 的開始",
     "time_to_of": "時段 {n} 的結束",
     "time_zone": "時區",

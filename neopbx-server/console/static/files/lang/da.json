@@ -2861,6 +2861,7 @@
     "pages": "Sider med opkaldsflows",
     "panel_width": "Bredden af panelet",
     "pick": "Vælg en",
+    "place_by_hand": "Placer i hånden",
     "place_here": "Sæt den her: {where}",
     "place_hint": "Vælg, hvor det skal hen",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Flyt",
     "step_name": "Navn",
     "step_paste": "Indsæt efter",
+    "steps_search": "Find et trin",
+    "steps_title": "Trin",
     "story": {
       "add": {
         "agent_login": "Log den, der ringer, ind i eller ud af en kø",
@@ -3224,6 +3227,8 @@
     "test_trace": "Forløb",
     "test_value": "Hvad der tjekkes",
     "test_variables": "Variabler til sidst",
+    "tidy": "Ryd op",
+    "tidy_hint": "Sætter hvert trin tilbage på sin plads",
     "time_from_of": "Start af tider {n}",
     "time_to_of": "Slut af tider {n}",
     "time_zone": "Tidszone",

@@ -2861,6 +2861,7 @@
     "pages": "Pages des flux d'appels",
     "panel_width": "Largeur du panneau",
     "pick": "Choisissez",
+    "place_by_hand": "Placer à la main",
     "place_here": "La placer ici : {where}",
     "place_hint": "Choisissez où la placer",
     "port": {
@@ -2993,6 +2994,8 @@
     "step_move": "Déplacer",
     "step_name": "Nom",
     "step_paste": "Coller après",
+    "steps_search": "Chercher une étape",
+    "steps_title": "Étapes",
     "story": {
       "add": {
         "agent_login": "Connecter l'appelant à une file ou l'en déconnecter",
@@ -3224,6 +3227,8 @@
     "test_trace": "Trace",
     "test_value": "Ce qui est vérifié",
     "test_variables": "Variables à la fin",
+    "tidy": "Ranger",
+    "tidy_hint": "Remet chaque étape à sa place",
     "time_from_of": "Début des horaires {n}",
     "time_to_of": "Fin des horaires {n}",
     "time_zone": "Fuseau horaire",
