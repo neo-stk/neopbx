@@ -309,9 +309,9 @@ func onlyTries(t *testing.T, restart bool) {
 // nothing as Asterisk was asked.
 type lineHooks struct {
 	asterisk.Port
-	silent            bool
-	mu                sync.Mutex
-	heard, up, hangup func(ctx context.Context) error
+	silent                   bool
+	mu                       sync.Mutex
+	heard, up, hangup, enter func(ctx context.Context) error
 }
 
 func (p *lineHooks) run(ctx context.Context, hook *func(context.Context) error) error {
@@ -355,6 +355,13 @@ func (p *lineHooks) Hangup(ctx context.Context, id asterisk.ChannelID, cause ast
 		return err
 	}
 	return p.Port.Hangup(ctx, id, cause)
+}
+
+func (p *lineHooks) AddToBridge(ctx context.Context, bridge asterisk.BridgeID, id asterisk.ChannelID, opts asterisk.BridgeOptions) error {
+	if err := p.run(ctx, &p.enter); err != nil {
+		return err
+	}
+	return p.Port.AddToBridge(ctx, bridge, id, opts)
 }
 
 var errNoAnswer = &asterisk.Error{Op: "ask", Kind: asterisk.ErrUnavailable, Err: context.DeadlineExceeded}

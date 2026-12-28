@@ -73,6 +73,9 @@ func (t *Talk) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		c.publish(LiveCallChanged)
 		return
 	}
+	if c.lineCut(leg, ev) {
+		return
+	}
 	if leg != c.caller && c.caller != nil && !c.caller.Gone {
 		// The other side hung up first: a call that asked to go on after
 		// the call goes there with the caller, once (ValueAfterCall).

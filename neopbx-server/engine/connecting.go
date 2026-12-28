@@ -38,7 +38,10 @@ func (*connecting) Enter(*Call) {}
 
 // Event ends the call when one of the two hangs up: it was answered, as when
 // they do so in the moment of the answer.
-func (a *connecting) Event(c *Call, leg *Leg, _ asterisk.Event) {
+func (a *connecting) Event(c *Call, leg *Leg, ev asterisk.Event) {
+	if leg == a.leg && c.lineCut(leg, ev) {
+		return
+	}
 	if leg != nil && leg.Gone && (leg == a.leg || leg == c.caller) {
 		c.endAnswered(a.leg, leg)
 	}

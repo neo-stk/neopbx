@@ -44,7 +44,8 @@ const recheckEvery = 3 * time.Second
 //     of the route built again for the place's extension, device and
 //     number whose line neither the place nor a live leg has reached, the
 //     line's other server first when the place or a leg says it is still
-//     to try.
+//     to try. The place's hop counts as left when the former engine may
+//     have gone on from it at its ring time without writing that (#3246).
 //  6. The call ends only when no hop is left, or by the last hop's ring
 //     time; a hop with another to go is left at its ring time, and the
 //     hops left are dialled again once the route is through (#2264), and
@@ -102,6 +103,19 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	other, second := "", false
 	if s.Dial != nil {
 		other, second = s.Dial.Other, s.Dial.Second
+	}
+	// The hops the former engine went on from when a leg rings that the snapshot
+	// does not name: the snapshot's own, also when only its try with the location
+	// can have failed, and its line's other server
+	var was []adoptHop
+	if fresh && snapHop != nil {
+		left := s.Dial == nil || leftFor(hop, s.Dial.Ends)
+		if left || s.Dial.Location {
+			was = append(was, adoptHop{Line: line, Second: second, NoLocation: true})
+		}
+		if left && s.Dial != nil && other != "" && e.hasSecond(line) {
+			was = append(was, adoptHop{Line: line, Second: other == "second"})
+		}
 	}
 	switch {
 	case fresh:
@@ -184,6 +198,9 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 			o.places = i + 1
 		}
 	}
+	if fresh {
+		o.wentOn(hopsAgain(was, choices), line, second)
+	}
 	var choice TrunkChoice
 	inRoute := false
 	for _, ch := range choices {
@@ -220,13 +237,18 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	if inRoute && (other == "first" || other == "second" && e.hasSecond(line)) {
 		next := choice
 		next.Second = other == "second"
-		// One Asterisk refused is among those already (o.refused)
-		refused := slices.ContainsFunc(o.refused, func(h *refusedHop) bool { return h.TrunkID == next.TrunkID && h.Second == next.Second })
-		if next.Second != choice.Second && !refused {
+		// One Asterisk refused is among those already (o.refused), and one of the
+		// round the ringing hop began has its turn in it (takeUp)
+		known := slices.ContainsFunc(o.refused, func(h *refusedHop) bool { return h.at(line, next.Second) }) ||
+			slices.ContainsFunc(o.again, func(ch TrunkChoice) bool { return ch.at(line, next.Second) })
+		if next.Second != choice.Second && !known {
 			o.second = &next
 		}
 	}
 	o.choice, o.leg, o.others, o.learnedAt = choice, hop, others, e.now()
+	if hop == nil && inRoute && s.Dial != nil && snapHop != nil {
+		o.wentUnseen(c, choice, s.Dial.Ends)
+	}
 	c.app = o
 	c.Logger().Info("took over an emergency call that rang at the start", "line", line, "second_server", second,
 		"lines_left", len(rest), "other_server", o.second != nil, "line_legs", len(o.lineLegs()),
@@ -285,6 +307,87 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		o.tryNext(c)
 	}
 	return true
+}
+
+// leftFor reports whether the former engine may have left the snapshot's hop at
+// its ring time, at ends, to dial l, which the snapshot does not name: it stopped
+// before it wrote that down (#3246). A leg dialled earlier than that says that the
+// hop failed. The second is for the clocks and what they leave out.
+func leftFor(l *Leg, ends time.Time) bool {
+	return ends.IsZero() || l.StartedAt.IsZero() || !l.StartedAt.Before(ends.Add(-time.Second))
+}
+
+// wentOn keeps the hops the former engine left for the one that rings now, at a
+// line's second server or its first, to go back to.
+func (o *OutboundDial) wentOn(was []TrunkChoice, line string, second bool) {
+	if len(was) > 0 && was[0].at(line, second) {
+		return // the same hop once more, without the location
+	}
+	for _, ch := range was {
+		if !ch.at(line, second) {
+			o.comesBack(ch)
+		}
+	}
+	o.takeUp(line, second)
+}
+
+// wentUnseen notes a hop whose leg was gone when the engine first looked. It had
+// failed, unless its ring time was over: then the former engine may just have left
+// it for the next one, and the call comes back to it. So it does when a leg turns
+// up that shows that the former engine went on (snapshotBehind).
+func (o *OutboundDial) wentUnseen(c *Call, hop TrunkChoice, ends time.Time) {
+	hop.Location, hop.noLocation = "", true
+	o.unseen, o.unseenEnds = &hop, ends
+	if !ends.IsZero() && !c.e.now().Before(ends) && o.hasNextHop() {
+		o.comesBack(hop)
+	}
+}
+
+// snapshotBehind is wentOn for a line leg read only after the takeover.
+func (o *OutboundDial) snapshotBehind(l *Leg, endpoint string) {
+	was := o.unseen
+	if was == nil {
+		return
+	}
+	o.unseen = nil
+	if was.at(l.Trunk, endpointOnSecond(endpoint)) {
+		if !strings.HasSuffix(endpoint, LocationSuffix) {
+			o.plain = nil // it is out already
+			if o.choice.at(was.TrunkID, was.Second) {
+				o.choice.Location, o.choice.noLocation = "", true
+			}
+		}
+		return
+	}
+	if o.plain != nil || leftFor(l, o.unseenEnds) {
+		o.plain = nil
+		o.comesBack(*was)
+	}
+}
+
+// takeUp takes a hop that rings out of those the dial goes back to, so it is not
+// dialled again in the same round. One of the round to come begins that round.
+func (o *OutboundDial) takeUp(line string, second bool) (TrunkChoice, bool) {
+	at := func(ch TrunkChoice) bool { return ch.at(line, second) }
+	if i := slices.IndexFunc(o.again, at); i >= 0 {
+		ch := o.again[i]
+		o.again = slices.Delete(o.again, i, i+1)
+		return ch, true
+	}
+	i := slices.IndexFunc(o.left, at)
+	if i < 0 || slices.ContainsFunc(o.d.Trunks[o.next:], func(ch TrunkChoice) bool { return ch.Skipped == "" }) {
+		return TrunkChoice{}, false
+	}
+	ch := o.left[i]
+	o.again, o.left = append(o.again, slices.Delete(o.left, i, i+1)...), nil
+	o.pass++
+	return ch, true
+}
+
+// at reports whether the choice is the hop of a line at its second server or its
+// first.
+func (ch TrunkChoice) at(line string, second bool) bool {
+	return ch.TrunkID == line && ch.Second == second
 }
 
 // locationSent stands for the location of a leg a takeover found: only that it
@@ -510,7 +613,12 @@ func (o *OutboundDial) recheck(c *Call) {
 	if o.winner != nil || c.ended {
 		return
 	}
-	c.askAgain(o.lineLegs(), func() bool { return c.app == Application(o) && o.winner == nil }, func(l *Leg) { o.Event(c, l, nil) }, func(silent bool) {
+	c.askAgain(o.lineLegs(), func() bool { return c.app == Application(o) && o.winner == nil }, func(l *Leg) {
+		if l.Gone && l == o.leg {
+			o.wentUnseen(c, o.choice, o.ends)
+		}
+		o.Event(c, l, nil)
+	}, func(silent bool) {
 		o.rechecked(c, silent)
 	})
 }
@@ -663,7 +771,8 @@ func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) (took, told bool) {
 				}
 			}
 		}
-		o.refusedLearned(c, l, ch.Endpoint())
+		o.snapshotBehind(l, ch.Endpoint())
+		o.hopAgainLearned(c, l, ch.Endpoint())
 		o.ringsFor(c, l, endpointOnSecond(ch.Endpoint()))
 		if l.unread {
 			// Its second read failed: it may be up by now
@@ -725,16 +834,23 @@ func (o *OutboundDial) ringsFor(c *Call, l *Leg, second bool) {
 	c.After("outbound", max(0, end.Sub(c.e.now())))
 }
 
-// refusedLearned makes the call's only line leg, read late, the ringing hop when
-// it is one Asterisk had refused: the former engine dialled it after its check. It
-// is not checked and dialled again.
-func (o *OutboundDial) refusedLearned(c *Call, l *Leg, endpoint string) {
-	i := slices.IndexFunc(o.refused, func(h *refusedHop) bool { return h.TrunkID == l.Trunk && h.Second == endpointOnSecond(endpoint) })
-	if i < 0 || len(o.lineLegs()) > 1 {
+// hopAgainLearned makes the call's only line leg, read late, the ringing hop when
+// it is one Asterisk had refused, which the former engine dialled after its check,
+// or one it had gone back to. It is not checked or dialled again.
+func (o *OutboundDial) hopAgainLearned(c *Call, l *Leg, endpoint string) {
+	if len(o.lineLegs()) > 1 {
 		return
 	}
-	o.choice, o.leg, o.others = o.refused[i].TrunkChoice, l, nil
-	o.refused = slices.Delete(o.refused, i, i+1)
+	second := endpointOnSecond(endpoint)
+	if i := slices.IndexFunc(o.refused, func(h *refusedHop) bool { return h.at(l.Trunk, second) }); i >= 0 {
+		o.choice = o.refused[i].TrunkChoice
+		o.refused = slices.Delete(o.refused, i, i+1)
+	} else if ch, ok := o.takeUp(l.Trunk, second); ok {
+		o.choice = ch
+	} else {
+		return
+	}
+	o.leg, o.others = l, nil
 	if strings.HasSuffix(endpoint, LocationSuffix) {
 		o.choice.Location = locationSent
 		c.After(locationTimer, locationSilence)

@@ -553,14 +553,27 @@ of a second to read an answer that came meanwhile, and is then asked once more.
 The hang-up of a line the dial leaves goes beside the loop too, so no other call waits for it. The next
 hop is dialled once Asterisk hung the line up or said that it is gone. An answer of the line that comes
 meanwhile counts after that: it connects only when the hang-up failed. Then a line that still rings is
-asked about and hung up again a second later. The lines and the caller of an emergency call that ends
+asked about and hung up again a second later.
+
+A hang-up Asterisk gave no answer to may still be carried out when it goes on, also after the line's answer
+(#3246). The caller is connected to that line at once all the same (`OutboundDial.connect`): most such lines
+stay, and nobody at the emergency service waits in silence. When the line then goes for the old hang-up, the
+call does not end but goes on as if the line had been hung up in time, with the next hop, and the caller hears
+the ringing tone again (`Call.lineCut`). The old hang-up shows as a soft `ChannelHangupRequest`, or as an end
+nobody told about, or, while the two are being connected, as a channel that has left the application; when the
+other side hangs up, the call ends. The engine asks for the channel every 3 seconds,
+beside the loop, until Asterisk has told for half a minute (`hangupReadFor`) that it is there. From then on the
+end of the line ends the call as always.
+
+The lines and the caller of an emergency call that ends
 while it rings are hung up beside the loop as well, until Asterisk answers; the call counts as over at
 once. A call with a bridge ends in the loop, as every other call does.
 A hop that was left is kept, and the call never ends while one exists: once the route is through,
 the dial goes back to the hops it left, in their order, the last of them with the outbound ring
 time, and those count as hops still to go for the ones before it. A hop that refused or failed is
 not dialled again. A hop left again in that round is kept for one more round only if the round's
-last hop fails, so each round is shorter than the one before. A hop with early media and no answer
+last hop fails, so each round is shorter than the one before. A line that goes once its ring time is over counts as
+left, also when the engine had not hung it up yet. A hop with early media and no answer
 counts as ringing, so it is left and dialled again too. The failsafe does the same in
 `neopbx-failsafe-emergency-next` ([asterisk-config.md](asterisk-config.md)).
 
@@ -612,7 +625,7 @@ engine/emergency_takeover_test.go:
 | 2. The call's line legs (`TestTakeoverRule2TheCallsLineLegs`) | Every live channel Asterisk has that is marked as the call's callee on a line endpoint, named in the snapshot or not. A channel that cannot be read counts as alive. A channel whose mark cannot be read, or that has the mark and cannot be read itself, holds the next hop for the pair wait (10 s) at most; after that the next hop may go out, but the engine never hangs that channel up: once both can be read and it is the call's, it joins the dial, or is released as answered elsewhere if the caller already talks. |
 | 3. What happens to the line legs (`TestTakeoverRule3WhatHappensToTheLineLegs`) | All are taken over. An answer on any of them connects the caller, and the others are ended as answered elsewhere only after the caller is connected. Otherwise the engine hangs none up and dials none again. A leg that cannot be read is asked about every 3 s until a read works. |
 | 4. A live leg's ring time (`TestTakeoverRule4ALiveLegsRingTime`) | Its own start plus the ring time: the place's end for the hop it names, the start an older snapshot gives its hop, the channel's creation for a leg no snapshot names. The ring time is the emergency ring time per line while another hop is to go (a hop of the route, or a hop left at the ring time to go back to), else the outbound ring time. When it runs out the dial leaves the line, keeps it to go back to and tries the next hop, or on the last hop gives up, as without the restart (#2264). A leg the engine learns only after the takeover (`TestTakeoverRule4ALegLearnedLate`) has the same ring time from its channel's creation, also when that is over by then; beside another live leg the later end counts, and a line that rings is no hop to go. A leg the snapshot names and that Asterisk still cannot tell about when its ring time is over (`TestTakeoverRule4ALegUnreadAtItsRingTime`) is kept for the pair wait at most, counted from that end or from when the engine learned of it, and asked about every 3 s: it may have answered while no engine ran. |
-| 5. The next hop (`TestTakeoverRule5TheNextHop`) | Dialled only when no line leg of the call is alive: the first hop of the route built again for the place's extension, device and number whose line neither the place nor a live leg has reached, the line's other server first when the place or a leg says it is still to try. An older snapshot counts the lines up to its ringing line in the route built again as reached, and reads which server rang from the channel. A line the engine learns only after the takeover (a channel read late, or whose mark is read late) stays in the hops to try, behind the lines nobody tried yet. A line removed meanwhile is not tried again. Once the route is through, the hops Asterisk refused, after a check (#3224), and those the snapshot names as left at the ring time, in their order (#2264). |
+| 5. The next hop (`TestTakeoverRule5TheNextHop`) | Dialled only when no line leg of the call is alive: the first hop of the route built again for the place's extension, device and number whose line neither the place nor a live leg has reached, the line's other server first when the place or a leg says it is still to try. An older snapshot counts the lines up to its ringing line in the route built again as reached, and reads which server rang from the channel. A line the engine learns only after the takeover (a channel read late, or whose mark is read late) stays in the hops to try, behind the lines nobody tried yet. A line removed meanwhile is not tried again. Once the route is through, the hops Asterisk refused, after a check (#3224), and those the snapshot names as left at the ring time, in their order (#2264). The hop the snapshot says is ringing counts as left too when the former engine went on from it at its ring time and stopped before it wrote that down (`TestAnEmergencyCallGoesBackToTheLineItsStateStillNames`, #3246): its leg is gone, and its ring time was over when the leg the snapshot does not name was made, or by now when there is none. A hop whose leg went before that had failed; when it had the caller's location, the call comes back to it without. A hop of an earlier round that rings is not dialled again in that round. |
 | 6. Ending (`TestTakeoverRule6Ending`) | Only when no hop is left, neither of the route nor one Asterisk refused or one left at the ring time, or by the last hop's ring time of rule 4. |
 
 The caller's phone stays unanswered with its own ringing tone throughout; no audio reaches it
