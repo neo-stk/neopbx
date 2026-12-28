@@ -543,13 +543,18 @@ func (c *controlServer) verifyDTMF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Keys string `json:"keys"`
+		Keys  string `json:"keys"`
+		Muted bool   `json:"muted"` // the app is: no sound comes after the keys
 	}
 	_ = json.NewDecoder(r.Body).Decode(&in)
 	ctx, cancel := context.WithTimeout(r.Context(), stepTimeout)
 	defer cancel()
 	if err := callB.WaitDTMF(ctx, in.Keys); err != nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": fmt.Sprintf("phone B DTMF %q: %v", in.Keys, err)})
+		return
+	}
+	if in.Muted {
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}
 	// WaitDTMF returns on the first RFC 4733 packet of the final digit; wait
