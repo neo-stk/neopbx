@@ -2,6 +2,7 @@ import 'package:call_engine/call_engine.dart';
 import 'package:call_engine/flutter_webrtc.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
 import 'fakes.dart';
 
@@ -14,6 +15,10 @@ void main() {
   late Set<String> disposedTrackIds;
   late List<MethodCall> calls;
   late bool hasAttachedSenderTrack;
+  late bool senderActive;
+  // Before the two sides agreed, WebRTC lists no encoding of the sender
+  late bool agreed;
+  late int refusedParameters;
   late String currentDirection;
 
   Future<void> emitPeerEvent(Map<String, Object?> event) async {
@@ -41,7 +46,14 @@ void main() {
       'transactionId': 'tx-1',
       'rtcp': <String, Object?>{'cname': 'c', 'reducedSize': false},
       'headerExtensions': <Object?>[],
-      'encodings': <Object?>[],
+      'encodings': <Object?>[
+        if (agreed) <String, Object?>{
+            'active': senderActive,
+            // As the desktop's plugin gives a limit that is not set
+            'maxBitrate': 0,
+            'ssrc': 1,
+          },
+      ],
       'codecs': <Object?>[],
     },
   };
@@ -76,6 +88,9 @@ void main() {
     disposedTrackIds = <String>{};
     calls = <MethodCall>[];
     hasAttachedSenderTrack = true;
+    senderActive = true;
+    agreed = true;
+    refusedParameters = 0;
     currentDirection = 'sendrecv';
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -116,12 +131,18 @@ void main() {
             case 'rtpTransceiverSetDirection':
               currentDirection = (args['direction'] as String?) ?? 'sendrecv';
               return null;
+            case 'createAnswer':
+              return <String, Object?>{
+                'sdp': buildTestSdp(direction: SdpDirection.sendrecv),
+                'type': 'answer',
+              };
             case 'createOffer':
               return <String, Object?>{
                 'sdp': buildTestSdp(direction: SdpDirection.sendonly),
                 'type': 'offer',
               };
             case 'setLocalDescription':
+              agreed = true;
               await emitPeerEvent(<String, Object?>{
                 'event': 'iceGatheringState',
                 'state': 'complete',
@@ -143,6 +164,30 @@ void main() {
                 );
               }
               return null;
+            case 'rtpSenderSetParameters':
+              if (refusedParameters > 0) {
+                refusedParameters--;
+                throw PlatformException(code: 'error', message: 'refused');
+              }
+              final parameters = args['parameters']! as Map<Object?, Object?>;
+              final encodings = parameters['encodings']! as List<Object?>;
+              final encoding = encodings.single! as Map<Object?, Object?>;
+              expect(encoding.keys, unorderedEquals(<String>['active', 'priority']));
+              senderActive = encoding['active']! as bool;
+              return <String, Object?>{'result': true};
+            case 'getUserMedia':
+              return <String, Object?>{
+                'streamId': 'stream-1',
+                'audioTracks': <Object?>[
+                  <String, Object?>{
+                    'id': 'mic-native',
+                    'label': 'audio',
+                    'kind': 'audio',
+                    'enabled': true,
+                  },
+                ],
+                'videoTracks': <Object?>[],
+              };
             case 'canInsertDtmf':
               // Match flutter_webrtc on Android and iOS, where canInsertDtmf is
               // not implemented on the native method channel.
@@ -321,4 +366,158 @@ void main() {
       expect(await pc.sendDtmf('1'), isFalse);
     },
   );
+
+  group('a muted microphone (#3291)', () {
+    setUp(() => FlutterWebRtcPeerConnection.tryAgainAfter = const Duration(milliseconds: 60));
+    late FlutterWebRtcPeerConnection pc;
+    late FlutterWebRtcLocalAudioTrack mic;
+
+    setUp(() async {
+      hasAttachedSenderTrack = false;
+      pc = await FlutterWebRtcPeerConnection.create(
+        iceServers: const <IceServer>[],
+        iceGatheringTimeout: const Duration(milliseconds: 50),
+      );
+      addTearDown(pc.close);
+      await pc.setRemoteOffer(
+        '${buildTestSdp(direction: SdpDirection.sendrecv)}'
+        'a=rtpmap:101 telephone-event/8000\r\n',
+      );
+      final stream = await rtc.navigator.mediaDevices.getUserMedia(
+        <String, Object?>{'audio': true},
+      );
+      mic = FlutterWebRtcLocalAudioTrack(
+        nativeStream: stream,
+        nativeTrack: stream.getAudioTracks().single,
+      );
+    });
+
+    List<Object?> sent() => <Object?>[
+      for (final c in calls)
+        if (c.method == 'rtpSenderReplaceTrack')
+          (c.arguments! as Map<Object?, Object?>)['trackId'],
+    ];
+    Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 5));
+
+    test('is taken by the call once it is unmuted', () async {
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      await settle();
+      expect(sent(), isEmpty);
+      expect(senderActive, isFalse, reason: 'WebRTC records for all that send');
+
+      mic.enabled = true;
+      await settle();
+      expect(sent(), <Object?>['mic-native']);
+      expect(senderActive, isTrue);
+
+      // Muting during the call leaves it attached: WebRTC stops recording
+      mic.enabled = false;
+      mic.enabled = true;
+      await settle();
+      expect(sent(), hasLength(1));
+    });
+
+    test('keeps an incoming call silent from its answer on', () async {
+      agreed = false;
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      expect(senderActive, isTrue, reason: 'nothing to switch off yet');
+      await pc.createAnswer(direction: SdpDirection.sendrecv);
+      expect(senderActive, isFalse);
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isTrue);
+      expect(sent(), <Object?>['mic-native']);
+    });
+
+    test('goes to no call that was put on hold or ended meanwhile', () async {
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      await pc.attachLocalTrack(null);
+      calls.clear();
+      mic.enabled = true;
+      await settle();
+      expect(sent(), isEmpty);
+      // Resumed, it sends again
+      await pc.attachLocalTrack(mic);
+      expect(senderActive, isTrue);
+
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      await pc.close();
+      calls.clear();
+      mic.enabled = true;
+      await settle();
+      expect(sent(), isEmpty);
+    });
+
+    test('a call muted while it is up sends again after the other side changed it', () async {
+      await pc.attachLocalTrack(mic);
+      expect(senderActive, isTrue);
+      mic.enabled = false;
+      // The other side holds, or its network changed: a new offer
+      await pc.createAnswer(direction: SdpDirection.sendrecv);
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isTrue, reason: 'unmuted, the other side hears it');
+    });
+
+    test('tries on when WebRTC refuses to switch it on', () async {
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      expect(senderActive, isFalse);
+      refusedParameters = 4;
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isFalse, reason: 'refused twice');
+      await Future<void>.delayed(FlutterWebRtcPeerConnection.tryAgainAfter * 2.5);
+      expect(refusedParameters, 0);
+      expect(senderActive, isTrue);
+    });
+
+    test('muted again before it could be switched on, it waits for the next time', () async {
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      refusedParameters = 2;
+      mic.enabled = true;
+      await settle();
+      mic.enabled = false;
+      await Future<void>.delayed(FlutterWebRtcPeerConnection.tryAgainAfter * 1.5);
+      expect(senderActive, isFalse, reason: 'muted');
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isTrue);
+    });
+
+    test('a call that ends no longer tries', () async {
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      refusedParameters = 1000;
+      mic.enabled = true;
+      await settle();
+      await pc.close();
+      calls.clear();
+      await Future<void>.delayed(FlutterWebRtcPeerConnection.tryAgainAfter * 1.5);
+      expect(calls, isEmpty);
+    });
+
+    test('never leaves an unmuted call silent when WebRTC refuses once', () async {
+      refusedParameters = 1;
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      expect(senderActive, isTrue, reason: 'the call goes on as before');
+      mic.enabled = true;
+      await settle();
+      expect(sent(), <Object?>['mic-native']);
+
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      expect(senderActive, isFalse);
+      refusedParameters = 1;
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isTrue);
+    });
+  });
 }
