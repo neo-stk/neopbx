@@ -45,6 +45,18 @@
 	);
 	const numbered = (id: string) => `${numbers.get(id)?.n ?? ''} ${d.nameOf(id)}`;
 
+	/** What a screen reader hears for a way drawn on one line: also which way of which step it is (#1016) */
+	function spoken(r: Row, way: boolean): string | undefined {
+		if (r.kind !== 'jump' && (r.kind !== 'open' || !way || d.readonly)) return undefined;
+		const from = { way: d.laneText(r.lane), step: d.nameOf(r.lane.from) };
+		if (r.kind === 'open') {
+			const add = t('callflows.add_on_way', from);
+			return d.placing ? t('callflows.place_here', { where: add }) : add;
+		}
+		const goes = t('callflows.story.jump', { step: numbered(r.lane.to) });
+		return way ? `${from.way}: ${goes} ${t('callflows.story.branch_of', from)}` : goes;
+	}
+
 	/** The rows as they are drawn: a way that only goes on elsewhere or nowhere is one line with where it goes */
 	const lines = $derived(
 		shown.flatMap((r, i) => {
@@ -221,9 +233,7 @@
 						class={['main', r.kind === 'step' && d.passed.has(r.node.id) && 'is-passed']}
 						data-key={r.key}
 						tabindex={r.key === tab ? 0 : -1}
-						aria-label={r.kind === 'jump'
-							? t('callflows.story.jump', { step: numbered(r.lane.to) })
-							: undefined}
+						aria-label={spoken(r, !!way)}
 						aria-expanded={r.kind === 'branch' ? !folded.has(r.key) : undefined}
 						aria-current={r.kind === 'step' && d.editor.selected === r.node.id ? 'true' : undefined}
 						onclick={(e) => activate(r, e.currentTarget)}

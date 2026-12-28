@@ -42,6 +42,11 @@
 			<MenuItem icon="open_with" onselect={() => (d.placing = { kind: 'move', id })}
 				>{t('callflows.step_move')}</MenuItem
 			>
+			{#if d.offsets.has(id)}
+				<MenuItem icon="undo" onselect={() => d.placeStep(id, { x: 0, y: 0 })}
+					>{t('callflows.step_home')}</MenuItem
+				>
+			{/if}
 		{/if}
 		{#if !start}
 			<MenuItem icon={ICONS.copy} onselect={() => void d.copy(id)}>{t('callflows.story.copy')}</MenuItem>

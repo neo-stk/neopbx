@@ -27,7 +27,7 @@ the call through to Support line (600)"); each line says when it is taken ("Pres
 
 - **Nobody has to place a step, and everybody may.** `layout.ts` works out where everything stands
   from the flow alone. A step dragged onto free room stays where it is dropped, and what follows it
-  comes along; **Tidy up** puts every step back. The step a person works on stays where it is on the
+  comes along; **Back to its place** in its menu puts it back, **Tidy up** every step. The step a person works on stays where it is on the
   screen while the flow changes around it.
 - **The steps are beside the flow**, to drag onto it: onto a + or a row of the list to put the step
   on that line, onto free room of the map to leave it there and connect it later. A click takes a
@@ -78,7 +78,7 @@ No library is used. Of the layout libraries, dagre places any graph and moves st
 is added, and elkjs is more than a megabyte with a licence that needs care next to the AGPL. The flows here
 start at one step and mostly branch and join, which `layout.ts` uses to keep the
 order of the keys and the picture calm. A flow of 300 steps, the maximum, is laid out in a few
-milliseconds; moving, zooming and dragging it run at the screen's 60 frames a second.
+milliseconds.
 
 - **Steps placed by hand.** A step a person put elsewhere has an `offset` in the document: how far it
   stands from its own place, in map units, at most 100,000 each way. Nothing else is stored, so a step
@@ -96,7 +96,7 @@ writes them back as they are.
 |---|---|---|---|
 | Add a step | + on a line | + on a step, or go to the + with the arrows and press Enter | tap the + |
 | Open its settings | click | Enter | tap |
-| Add a step from the sidebar | drag it onto a + or free room, or click it and then a + | Enter on it, then the arrows and Enter | tap it, then a + |
+| Add a step from the sidebar | drag it onto a + or free room, or click it and then a + | Enter on it, then the arrows and Enter | on a wide screen: tap it, then a + |
 | Place it by hand | drag it onto free room | Shift and the arrows | |
 | Move it to another line | drag it onto a + | M, then the arrows and Enter | Move in the step's menu, then tap a + |
 | Send a line to another step | drag the line onto the step | **Go on at another step** in the picker | the same |

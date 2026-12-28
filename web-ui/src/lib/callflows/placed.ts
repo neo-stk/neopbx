@@ -38,10 +38,13 @@ export function atHome(n: FlowNode): FlowNode {
 
 const within = (v: number) => Math.round(Math.max(-FAR, Math.min(FAR, v)));
 
+/** An offset the server takes */
+export const clamped = (by: Offset): Offset => ({ x: within(by.x), y: within(by.y) });
+
 /** Puts a step so far from its own place; null puts it back */
 export function placeBy(doc: FlowDocument, id: string, by: Offset | null): FlowDocument {
 	const node = doc.nodes.find((n) => n.id === id);
-	const offset = by && { x: within(by.x), y: within(by.y) };
+	const offset = by && clamped(by);
 	const hand = !!offset && !same(offset, NONE);
 	if (!node || (!hand && !node.offset)) return doc;
 	const next = hand ? { ...node, offset } : atHome(node);

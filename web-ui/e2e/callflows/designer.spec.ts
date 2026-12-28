@@ -217,7 +217,7 @@ test.describe('call flows as the owner', () => {
 			await page.setViewportSize({ width, height });
 			await openFlow(page, 'Order line');
 			const box = (await page.locator('.map').boundingBox())!;
-			expect((box.width * box.height) / (width * height)).toBeGreaterThanOrEqual(0.8);
+			expect((box.width * box.height) / (width * height)).toBeGreaterThanOrEqual(0.75);
 			expect(
 				await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
 			).toBeLessThanOrEqual(0);
@@ -315,6 +315,16 @@ test.describe('call flows as the owner', () => {
 		await page.mouse.move(shop.x - 57, shop.y + 71, { steps: 3 });
 		await page.mouse.up();
 		const placed = await box('Ask shop.example');
+		// A click with an unsteady hand moves nothing, and its menu puts one step back
+		await page.mouse.move(placed.x + 60, placed.y + 20);
+		await page.mouse.down();
+		await page.mouse.move(placed.x + 65, placed.y + 23, { steps: 3 });
+		await page.mouse.up();
+		expect((await box('Ask shop.example')).x).toBeCloseTo(placed.x, 0);
+		await step(page, 'Ask shop.example').click({ button: 'right' });
+		await page.getByRole('menuitem', { name: 'Back to its place' }).click();
+		await expect(page.getByRole('button', { name: 'Tidy up' })).toHaveCount(0);
+		await page.getByRole('button', { name: 'Undo' }).click();
 		expect(Math.round(placed.x - shop.x)).toBe(-117);
 		const along = await box('Check which of these');
 		expect(Math.abs(along.x - under.x - (placed.x - shop.x))).toBeLessThan(2);

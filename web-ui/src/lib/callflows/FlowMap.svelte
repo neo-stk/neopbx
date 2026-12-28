@@ -210,7 +210,7 @@
 		const p = d.placing;
 		if (p === placed) return;
 		placed = p;
-		if (!p || p.kind === 'link' || drag) return;
+		if (!p || p.kind === 'link' || drag || d.dragging) return;
 		untrack(() => {
 			const from = stops.find((s) => s.key === cursor) ?? stops[0];
 			const near = layout.spots
@@ -334,6 +334,7 @@
 	function hold(id: string, p: { x: number; y: number }) {
 		if (!taken) return;
 		const by = { x: taken.by.x + p.x - taken.at.x, y: taken.by.y + p.y - taken.at.y };
+		const raw = { ...by };
 		const now = steps.get(id);
 		if (!now) return;
 		const was = d.held ?? taken.by;
@@ -354,6 +355,12 @@
 		const row = nearest('y');
 		if (col) by.x += col.x - at.x;
 		if (row) by.y += row.y - at.y;
+		// Its own place comes before every other step's
+		if (Math.abs(raw.x) < near && Math.abs(raw.y) < near) {
+			guide = [];
+			d.held = { id, x: 0, y: 0 };
+			return;
+		}
 		const x = col?.x ?? at.x;
 		const y = row?.y ?? at.y;
 		guide = [
@@ -514,6 +521,7 @@
 		d.dragging = false;
 		const to = e.type === 'pointerup' ? drag?.over : '';
 		const { held } = d;
+		const by = taken?.by ?? { x: 0, y: 0 };
 		drag = null;
 		taken = null;
 		guide = [];
@@ -527,7 +535,9 @@
 		} else if (ways) d.place(ways);
 		else {
 			d.placing = null;
-			if (held && e.type === 'pointerup') d.placeStep(held.id, held);
+			// A click with an unsteady hand places nothing
+			if (held && e.type === 'pointerup' && Math.hypot(held.x - by.x, held.y - by.y) >= 8)
+				d.placeStep(held.id, held);
 		}
 	}
 

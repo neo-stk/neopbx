@@ -12,7 +12,7 @@
 
 import type { Catalogue, Component, Edge, FlowDocument, FlowNode, Variable } from '#lib/api/callflows.ts';
 import { optionalPorts, type Way } from './lanes.ts';
-import { atHome, placeBy } from './placed.ts';
+import { atHome, clamped, placeBy } from './placed.ts';
 import { addNode, connect, placeFor, portsOf, startOf, targetOf } from './model.ts';
 
 /** Sends every way of a line to a step; '' leads them nowhere */
@@ -265,7 +265,7 @@ export function parseFragment(text: string): Fragment | null {
 			x: Number(n.x) || 0,
 			y: Number(n.y) || 0,
 			...(Number.isInteger(n.offset?.x) && Number.isInteger(n.offset?.y)
-				? { offset: { x: n.offset?.x ?? 0, y: n.offset?.y ?? 0 } }
+				? { offset: clamped({ x: n.offset?.x ?? 0, y: n.offset?.y ?? 0 }) }
 				: {}),
 			config: n.config && typeof n.config === 'object' ? n.config : {}
 		})),

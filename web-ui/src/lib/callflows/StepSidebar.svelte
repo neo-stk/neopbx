@@ -86,11 +86,11 @@
 							type="button"
 							class={[d.placing?.kind === 'new' && d.placing.type === s.type && 'is-taken']}
 							disabled={!!s.reason}
-							title={s.reason || s.about || undefined}
+							title={s.about || undefined}
 							onpointerdown={(e) => ondown(e, s)}
 							onclick={() => take(s)}
 						>
-							<Icon name={stepIcon(s.type)} /><span>{s.name}</span>
+							<Icon name={stepIcon(s.type)} /><span>{s.name}<small>{s.reason || s.short}</small></span>
 						</button>
 					</li>
 				{/each}
@@ -118,7 +118,7 @@
 		flex-direction: column;
 		gap: var(--space-2);
 		box-sizing: border-box;
-		inline-size: 208px;
+		inline-size: 244px;
 		min-block-size: 0;
 		padding-block-start: var(--space-3);
 		border-inline-end: 1px solid var(--rule);
@@ -146,12 +146,11 @@
 	}
 	button {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		gap: 10px;
 		box-sizing: border-box;
 		inline-size: 100%;
-		min-block-size: 34px;
-		padding: 5px var(--space-3);
+		padding: 7px var(--space-3);
 		border: 0;
 		background: none;
 		color: var(--np-ink);
@@ -184,6 +183,12 @@
 	button span {
 		min-inline-size: 0;
 		overflow-wrap: anywhere;
+	}
+	small {
+		display: block;
+		color: var(--np-ink-2);
+		font-size: 12px;
+		line-height: 16px;
 	}
 	p {
 		margin: var(--space-3);
