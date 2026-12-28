@@ -3329,6 +3329,16 @@ void main() {
         expect(h.media.createdPeers.single.rtpDtmfSent, <String>['159#']);
         expect(h.server.dtmfInfos, isEmpty);
 
+        // Muted, no sound goes out that could carry them (#3298).
+        unawaited(h.engine.setMuted(muted: true));
+        unawaited(h.engine.sendDtmf(callId, '7'));
+        async.elapse(const Duration(milliseconds: 250));
+        expect(h.media.createdPeers.single.rtpDtmfSent, <String>['159#']);
+        expect(h.server.dtmfInfos.map((d) => d.signal).toList(), <String>['7']);
+        expect(h.engine.state.muted, isTrue);
+        h.server.dtmfInfos.clear();
+        unawaited(h.engine.setMuted(muted: false));
+
         // Disable RTP DTMF -> falls back to SIP INFO application/dtmf-relay.
         h.media.createdPeers.single.canSendRtpDtmf = false;
         unawaited(h.engine.sendDtmf(callId, '4*'));

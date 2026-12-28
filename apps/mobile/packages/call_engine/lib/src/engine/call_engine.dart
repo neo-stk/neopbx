@@ -987,6 +987,8 @@ class CallEngine {
   }
 
   /// Sends DTMF tones (`0-9`, `*`, `#`, `A-D`) as RFC 4733 events with SIP INFO fallback.
+  /// The events go out between the packets of the sent sound. Muted there are none, so the tones
+  /// go as SIP INFO then (#3298).
   Future<void> sendDtmf(String callId, String tones) async {
     _ensureNotDisposed();
     final normalized = normalizeDtmfTones(tones);
@@ -1001,6 +1003,7 @@ class CallEngine {
 
     final pc = call.peerConnection;
     final sentViaRtp = pc != null &&
+        !_muted &&
         await pc.sendDtmf(
           normalized,
           durationMs: 100,
