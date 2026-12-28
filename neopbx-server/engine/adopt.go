@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,7 +35,8 @@ import (
 // answers, also without a snapshot by pairing the marked channels of one
 // call. A marked channel the engine cannot pair within emergencyPairWait
 // after the start is ended, so the caller can dial again; the orphan check
-// and the orphan scan leave marked channels to that.
+// and the orphan scan leave marked channels to that. A call Asterisk gave no
+// answer about is asked about again instead (doubtEmergency).
 
 // AdoptVar is the channel variable that held a call's adoption snapshot
 // up to 0.0.531. A started engine still reads it for one release, so an
@@ -593,7 +595,13 @@ func (c *Call) lineStays(l *Leg) {
 // ok false for a channel without one. A channel it cannot ask about counts
 // as marked with no call: an orphan clean-up that is not sure leaves it.
 func (e *Engine) emergencyMarkOf(id asterisk.ChannelID) (callID string, role LegRole, ok bool) {
-	ctx, cancel := e.command()
+	return e.emergencyMarkWithin(e.command, id)
+}
+
+// emergencyMarkWithin is emergencyMarkOf with the time each question gets: command in
+// the loop, besideLoop beside it.
+func (e *Engine) emergencyMarkWithin(within questionTime, id asterisk.ChannelID) (callID string, role LegRole, ok bool) {
+	ctx, cancel := within()
 	v, err := e.port.Variable(ctx, id, EmergencyVar)
 	cancel()
 	switch {
@@ -614,16 +622,28 @@ func (e *Engine) isEmergencyChannel(id asterisk.ChannelID) bool {
 	return ok
 }
 
-// adopt takes over the calls a former engine left in Asterisk. It runs
-// once, at the engine's first connect, before the orphan clean-up. It reports
-// false when Asterisk did not say what is there: then nothing was done.
-func (e *Engine) adopt() bool {
+// adopt takes over the calls a former engine left in Asterisk. It runs at the
+// engine's first connect, before the orphan clean-up, and again for what is
+// left once Asterisk answered the doubts in about. It reports false when
+// Asterisk did not say what is there: then nothing was done, and those doubts
+// stand. While the other channels may be another client's (theirs), only what
+// the doubts are about is taken over.
+func (e *Engine) adopt(about ...*doubt) bool {
+	e.silences = new(int)
+	defer func() { e.silences = nil }()
 	ctx, cancel := e.command()
 	app, err := e.port.Application(ctx)
 	cancel()
 	if err != nil {
 		e.log.Warn("could not list the application's channels to adopt calls", "err", err)
 		return false
+	}
+	kept := map[string]adoptSnapshot{} // the snapshots that were read before
+	for _, d := range about {
+		if d.known != nil {
+			kept[d.call] = *d.known
+		}
+		e.settle(d)
 	}
 	e.snaps.begin()
 	var found []adoptSnapshot
@@ -654,12 +674,12 @@ func (e *Engine) adopt() bool {
 	// and the index
 	marked := map[string][]asterisk.ChannelID{}
 	var markedAll, others []asterisk.ChannelID
-	callOf := map[asterisk.ChannelID]string{}
+	callOf, roleOf := map[asterisk.ChannelID]string{}, map[asterisk.ChannelID]LegRole{}
 	for _, id := range app.Channels {
 		if !e.unknownChannel(id) {
 			continue
 		}
-		call, _, ok := e.emergencyMarkOf(id)
+		call, role, ok := e.emergencyMarkOf(id)
 		if !ok {
 			others = append(others, id)
 			continue
@@ -667,9 +687,32 @@ func (e *Engine) adopt() bool {
 		markedAll = append(markedAll, id)
 		if call != "" {
 			marked[call] = append(marked[call], id)
-			callOf[id] = call
+			callOf[id], roleOf[id] = call, role
 		}
+	}
+	if e.theirs {
+		asked, calls := map[asterisk.ChannelID]bool{}, map[string]bool{}
+		for _, d := range about {
+			calls[d.call] = true
+			for _, id := range d.chans {
+				asked[id], calls[callOf[id]] = true, true
+			}
+		}
+		delete(calls, "")
+		others = slices.DeleteFunc(others, func(id asterisk.ChannelID) bool { return !asked[id] })
+		markedAll = slices.DeleteFunc(markedAll, func(id asterisk.ChannelID) bool { return !asked[id] && !calls[callOf[id]] })
+		maps.DeleteFunc(marked, func(call string, _ []asterisk.ChannelID) bool { return !calls[call] })
+	}
+	for _, id := range markedAll {
 		snapshotOf(id)
+	}
+	for call, s := range kept {
+		// Known still, when Asterisk does not tell it once more: without it the
+		// call would lose its other lines, or its caller
+		if !seen[call] && slices.ContainsFunc(s.channels(), func(id asterisk.ChannelID) bool { return slices.Contains(unread, id) }) {
+			seen[call] = true
+			found = append(found, s)
+		}
 	}
 	// Emergency calls first (rule of #2016), then by start.
 	slices.SortStableFunc(found, func(a, b adoptSnapshot) int {
@@ -685,29 +728,67 @@ func (e *Engine) adopt() bool {
 	// unpaired ones, before any other call (rule P163): the takeovers of
 	// other calls ring agents and devices.
 	rest := found[:0:0]
+	snapOf, inDoubt := map[string]adoptSnapshot{}, map[string]bool{}
+	takeEmergency := func(s adoptSnapshot) {
+		snapOf[s.Call] = s
+		why := e.adoptCall(s, app)
+		if why == whyNoAnswer && s.bridgeOptional() && e.waited(s.Call) {
+			// Only its bridge stays untold: both parties are there
+			if p, ok, silent := e.pairEmergency(s.Call, marked[s.Call], roleOf, app); ok && !silent {
+				why = e.adoptCall(p, app)
+			}
+		}
+		switch why {
+		case "":
+		case whyNoAnswer:
+			// It goes on as it is until Asterisk answers: never ended below
+			inDoubt[s.Call] = true
+			e.doubtEmergency(s, true, marked[s.Call])
+		default:
+			e.log.Warn("could not adopt a call that was up at the start", "call", s.Call, "why", why, "emergency", true)
+		}
+	}
 	for _, s := range found {
 		if !s.Head.Emergency {
 			rest = append(rest, s)
 			continue
 		}
-		if why := e.adoptCall(s, app); why != "" {
-			e.log.Warn("could not adopt a call that was up at the start", "call", s.Call, "why", why, "emergency", true)
-		}
+		takeEmergency(s)
 	}
 	// Emergency calls without a snapshot that could be taken: pair the
-	// marked channels of one call.
+	// marked channels of one call. That loses the call's other lines, so a
+	// snapshot Asterisk said nothing about is waited for first, unless a line
+	// answered already: then the caller is connected at once.
 	for call, ids := range marked {
-		if _, done := e.calls[call]; done {
+		if _, done := e.calls[call]; done || inDoubt[call] {
 			continue
 		}
-		if s, ok := e.pairEmergency(call, ids, app); ok {
-			if why := e.adoptCall(s, app); why != "" {
+		s, ok, silent := e.pairEmergency(call, ids, roleOf, app)
+		known, has := snapOf[call]
+		untold := !has && slices.ContainsFunc(ids, func(id asterisk.ChannelID) bool { return slices.Contains(unread, id) })
+		if ok && (!untold || e.waited(call) || slices.ContainsFunc(s.Legs[1:], func(l adoptLeg) bool { return l.State == LegUp })) {
+			switch why := e.adoptCall(s, app); why {
+			case "":
+			case whyNoAnswer:
+				e.doubtEmergency(s, false, ids)
+			default:
 				e.log.Warn("could not take over an emergency call that was up at the start", "call", call, "why", why)
 			}
+			continue
+		}
+		// Its line may be the channel whose mark Asterisk did not tell
+		silent = silent || slices.ContainsFunc(markedAll, func(id asterisk.ChannelID) bool { return callOf[id] == "" })
+		// A caller without a line may have lines to try yet, which only the
+		// snapshot tells: that nobody could read it is no reason to end the call
+		waits := adoptSnapshot{Call: call}
+		if len(ids) == 1 && untold && roleOf[ids[0]] == RoleCaller {
+			waits.Legs = []adoptLeg{{Channel: string(ids[0]), Role: RoleCaller}}
+		}
+		if len(waits.Legs) > 0 || (silent || untold) && !e.waited(call) && !(has && known.left(app)) {
+			e.doubtEmergency(waits, false, ids)
 		}
 	}
-	var unpaired []asterisk.ChannelID
-	var bridges []asterisk.BridgeID
+	var unpaired []unpairedChannel
 	for _, id := range markedAll {
 		if e.unknownChannel(id) && !e.unmarked[id] {
 			if callOf[id] == "" {
@@ -716,15 +797,18 @@ func (e *Engine) adopt() bool {
 				}
 				e.unmarked[id] = true
 			}
-			unpaired = append(unpaired, id)
-			if call := callOf[id]; call != "" && slices.Contains(app.Bridges, asterisk.BridgeID(call)) &&
-				!slices.Contains(bridges, asterisk.BridgeID(call)) {
-				bridges = append(bridges, asterisk.BridgeID(call))
+			u := unpairedChannel{id: id, found: e.connects}
+			if bridge := asterisk.BridgeID(callOf[id]); bridge != "" && slices.Contains(app.Bridges, bridge) {
+				u.bridge = bridge
 			}
+			unpaired = append(unpaired, u)
 		}
 	}
+	if e.pairFor != e.connects {
+		e.pairFor, e.pairUntil = e.connects, e.now().Add(emergencyPairWait)
+	}
 	if len(unpaired) > 0 {
-		e.after(emergencyPairWait, func() { e.endUnpaired(unpaired, bridges) })
+		e.after(max(0, e.pairUntil.Sub(e.now())), func() { e.endUnpaired(unpaired) })
 	}
 	// Then the other calls: the index (the snapshots of channels that ended
 	// while no engine ran go), and their snapshots
@@ -739,9 +823,7 @@ func (e *Engine) adopt() bool {
 	for _, s := range later {
 		if s.Head.Emergency {
 			// A snapshot of an emergency call found on an unmarked channel
-			if why := e.adoptCall(s, app); why != "" {
-				e.log.Warn("could not adopt a call that was up at the start", "call", s.Call, "why", why, "emergency", true)
-			}
+			takeEmergency(s)
 			continue
 		}
 		rest = append(rest, s)
@@ -770,13 +852,17 @@ func (e *Engine) adopt() bool {
 	unread = slices.DeleteFunc(unread, func(id asterisk.ChannelID) bool { return slices.Contains(markedAll, id) || !e.unknownChannel(id) })
 	if len(unread) > 0 {
 		e.log.Warn("Asterisk did not say which calls some channels belong to that were up at the start; it is asked again", "channels", len(unread))
-		e.doubt(unread, nil, func(ctx context.Context, p asterisk.Port) error {
+		e.doubt(&doubt{chans: unread, ask: func(ctx context.Context, p asterisk.Port) error {
 			_, err := p.GlobalVariable(ctx, SnapshotVar(unread[0]))
 			return err
-		})
+		}})
 	}
+	maps.DeleteFunc(e.answeredHeld, func(id asterisk.ChannelID, _ bool) bool { return !e.heldChans[id] && !e.unmarked[id] })
+	maps.DeleteFunc(e.waits, func(call string, _ time.Time) bool { return e.doubtOf(call) == nil })
 	// What no call took over loses its snapshot
-	e.snaps.sweep()
+	if !e.theirs {
+		e.snaps.sweep()
+	}
 	if len(e.held) > 0 && e.heldTimer == nil {
 		e.heldTimer = e.after(adoptHoldMax, func() {
 			e.heldTimer = nil
@@ -790,68 +876,248 @@ func (e *Engine) adopt() bool {
 // questions: the call may well talk on.
 const whyNoAnswer = "Asterisk did not answer a question about it"
 
-// doubtCall keeps a call whose takeover Asterisk gave no answer about.
-func (e *Engine) doubtCall(s adoptSnapshot) {
-	var chans []asterisk.ChannelID
-	for _, l := range s.Legs {
-		chans = append(chans, asterisk.ChannelID(l.Channel))
-	}
-	var bridges []asterisk.BridgeID
-	for _, b := range append([]string{s.Bridge, s.HoldBridge}, s.Bridges...) {
-		if b != "" {
-			bridges = append(bridges, asterisk.BridgeID(b))
-		}
-	}
-	e.log.Warn("Asterisk did not answer a question about a call that was up at the start; it is asked again", "call", s.Call)
-	first := asterisk.BridgeID("")
-	if len(bridges) > 0 {
-		first = bridges[0]
-	}
-	e.doubt(chans, bridges, askAbout(chans, first))
+// doubt is a takeover Asterisk gave no answer about.
+type doubt struct {
+	// call is the emergency call it is about, "" for any other
+	call    string
+	chans   []asterisk.ChannelID
+	bridges []asterisk.BridgeID
+	// known is the emergency call's snapshot, once it could be read, until another
+	// client had the application
+	known *adoptSnapshot
+	// ask is what Asterisk has to answer before the takeover is tried again
+	ask func(ctx context.Context, p asterisk.Port) error
+	// due asks at once when an emergency call waited long enough
+	due *timer
+	// asked counts the rounds of questions: only the last one goes on
+	asked int
 }
 
-// doubt keeps channels and bridges of a former engine's call from the orphan
-// clean-up, and looks for calls to take over again once Asterisk answers ask:
-// only an answer gives a call up (#3022). Each doubt asks for itself, so a
-// channel Asterisk stays silent about holds up no other call.
-func (e *Engine) doubt(chans []asterisk.ChannelID, bridges []asterisk.BridgeID, ask func(ctx context.Context, p asterisk.Port) error) {
+// doubtCall keeps a call whose takeover Asterisk gave no answer about.
+func (e *Engine) doubtCall(s adoptSnapshot) {
+	if s.Head.Emergency {
+		e.doubtEmergency(s, true, nil)
+		return
+	}
+	e.logDoubt(s.Call, false)
+	d := &doubt{chans: s.channels(), bridges: s.bridges()}
+	first := asterisk.BridgeID("")
+	if len(d.bridges) > 0 {
+		first = d.bridges[0]
+	}
+	d.ask = askAbout(d.chans, first)
+	e.doubt(d)
+}
+
+func (e *Engine) logDoubt(call string, emergency bool) {
+	e.log.Warn("Asterisk did not answer a question about a call that was up at the start; it is asked again", "call", call, "emergency", emergency)
+}
+
+// doubtEmergency keeps an emergency call whose takeover Asterisk gave no
+// answer about, with every channel marked as the call's. known says that its
+// snapshot could be read; else s names the caller when nobody else is there, or
+// the two that could be paired. The doubt is over once Asterisk answered about all
+// of it, or lists no longer who has to be there: a channel it says nothing
+// about but does not list is gone. A call that may still ring waits for
+// emergencyPairWait at most, for the caller has nobody yet: it is then taken
+// over with what Asterisk does not tell left open (adoptLegOf). One that talks
+// needs nobody and is only given up on an answer; when no more than its bridge
+// stays untold, its two channels are paired after that wait. A caller without a
+// line whose snapshot nobody could read waits for the snapshot. One lost answer
+// costs nothing: the first question goes out at once, beside the loop.
+func (e *Engine) doubtEmergency(s adoptSnapshot, known bool, marked []asterisk.ChannelID) {
+	e.logDoubt(s.Call, true)
+	d := &doubt{call: s.Call, chans: s.channels(), bridges: s.bridges()}
+	for _, id := range marked {
+		if !slices.Contains(d.chans, id) {
+			d.chans = append(d.chans, id)
+		}
+	}
+	if id := asterisk.BridgeID(s.Call); !slices.Contains(d.bridges, id) {
+		d.bridges = append(d.bridges, id)
+	}
+	if e.waits == nil {
+		e.waits = map[string]time.Time{}
+	}
+	_, again := e.waits[s.Call]
+	if !again {
+		e.waits[s.Call] = e.now().Add(emergencyPairWait)
+	}
+	if known {
+		d.known = &s
+	}
+	until, clock := e.waits[s.Call], e.clock
+	d.ask = func(ctx context.Context, p asterisk.Port) error {
+		app, err := p.Application(ctx)
+		if err != nil {
+			return err
+		}
+		there := slices.DeleteFunc(slices.Clone(marked), func(id asterisk.ChannelID) bool { return !slices.Contains(app.Channels, id) })
+		over := !clock.Now().Before(until)
+		switch {
+		case known && s.left(app), !known && len(there) == 0:
+			return nil
+		case over && (known && s.State == adoptRinging || !known && len(s.Legs) != 1):
+			return nil
+		}
+		if known {
+			bridge := asterisk.BridgeID(s.Bridge)
+			if s.bridgeOptional() && !clock.Now().Before(until) {
+				bridge = ""
+			}
+			return askAbout(s.channels(), bridge)(ctx, p)
+		}
+		up := false
+		for _, id := range marked {
+			if over {
+				break // only the snapshot is missing
+			}
+			ch, err := p.Channel(ctx, id)
+			if silence(err) {
+				return err
+			}
+			up = up || ch.State == asterisk.StateUp
+		}
+		if up {
+			return nil // a line that answered does not wait for the snapshot
+		}
+		for _, id := range marked {
+			if _, err := p.GlobalVariable(ctx, SnapshotVar(id)); silence(err) {
+				return err
+			}
+		}
+		return nil
+	}
+	e.doubt(d)
+	if !again {
+		e.askNow(d)
+	}
+	if wait := until.Sub(e.now()); wait > 0 {
+		d.due = e.after(wait, func() {
+			d.due = nil
+			if !known && len(s.Legs) == 1 {
+				e.log.Warn("an emergency caller waits without a line: Asterisk does not tell the call's state, which says whether lines are left to try", "call", s.Call)
+			}
+			e.askNow(d)
+		})
+	}
+}
+
+// waited reports whether an emergency call was in doubt for emergencyPairWait.
+func (e *Engine) waited(call string) bool {
+	until, ok := e.waits[call]
+	return ok && !e.now().Before(until)
+}
+
+// doubt keeps the channels and bridges of a former engine's call from the
+// orphan clean-up, and looks for calls to take over again once Asterisk answers
+// what the doubt asks: only an answer gives a call up (#3022). Each doubt asks
+// for itself, so a channel Asterisk stays silent about holds up no other call.
+func (e *Engine) doubt(d *doubt) {
 	if e.heldChans == nil {
 		e.heldChans, e.heldBridges = map[asterisk.ChannelID]bool{}, map[asterisk.BridgeID]bool{}
 	}
-	for _, id := range chans {
+	for _, id := range d.chans {
 		e.heldChans[id] = true
 	}
-	for _, id := range bridges {
+	for _, id := range d.bridges {
 		e.heldBridges[id] = true
 	}
 	if e.doubts == nil {
-		e.doubts = map[*func()]struct{}{}
+		e.doubts = map[*doubt]struct{}{}
 	}
-	var settle func()
-	settle = func() {
-		delete(e.doubts, &settle)
-		for _, id := range chans {
-			delete(e.heldChans, id)
+	e.doubts[d] = struct{}{}
+	e.askDoubt(d)
+}
+
+// askDoubt asks a doubt's question until it is answered or the connection goes;
+// the next connect asks again (takeStock).
+func (e *Engine) askDoubt(d *doubt) {
+	d.asked++
+	n := d.asked
+	stands := func() bool { _, ok := e.doubts[d]; return ok && d.asked == n }
+	e.onceAnswered(stands, d.ask, func() {
+		if stands() {
+			e.takeOverAgain(d)
 		}
-		for _, id := range bridges {
-			delete(e.heldBridges, id)
+	})
+}
+
+// settle ends a doubt: its channels and bridges are the takeover's again.
+func (e *Engine) settle(d *doubt) {
+	if _, ok := e.doubts[d]; !ok {
+		return
+	}
+	delete(e.doubts, d)
+	e.cancel(d.due)
+	for _, id := range d.chans {
+		delete(e.heldChans, id)
+	}
+	for _, id := range d.bridges {
+		delete(e.heldBridges, id)
+	}
+}
+
+// doubtOf is the doubt about an emergency call, nil for none.
+func (e *Engine) doubtOf(call string) *doubt {
+	for d := range e.doubts {
+		if d.call == call && call != "" {
+			return d
 		}
 	}
-	e.doubts[&settle] = struct{}{}
-	e.onceAnswered(nil, ask, func() {
-		settle()
-		e.takeOverAgain()
+	return nil
+}
+
+// doubtEvent asks at once about an emergency call in doubt when one of its
+// channels is answered or gone. That a channel was answered is kept, for Asterisk
+// may still not tell it when it is asked (adoptLegOf).
+func (e *Engine) doubtEvent(id asterisk.ChannelID, ev asterisk.Event) {
+	if !e.heldChans[id] && !e.unmarked[id] {
+		return
+	}
+	switch ev := ev.(type) {
+	case asterisk.ChannelStateChange:
+		if ev.Channel.State != asterisk.StateUp {
+			return
+		}
+		if e.answeredHeld == nil {
+			e.answeredHeld = map[asterisk.ChannelID]bool{}
+		}
+		e.answeredHeld[id] = true
+	case asterisk.ChannelDestroyed, asterisk.StasisEnd:
+		delete(e.answeredHeld, id)
+	default:
+		return
+	}
+	for d := range e.doubts {
+		if d.call != "" && slices.Contains(d.chans, id) {
+			e.askNow(d)
+		}
+	}
+}
+
+// askNow asks a doubt's question once, besides the regular ones (askDoubt).
+func (e *Engine) askNow(d *doubt) {
+	if _, stands := e.doubts[d]; !stands || !e.connected {
+		return
+	}
+	n := e.connects
+	e.beside(d.ask, func(err error) {
+		if _, stands := e.doubts[d]; stands && e.connected && e.connects == n && (err == nil || errors.Is(err, asterisk.ErrNotFound)) {
+			e.takeOverAgain(d)
+		}
 	})
 }
 
 // takeOverAgain looks for calls to take over again, those that are left
-// besides the ones in doubt.
-func (e *Engine) takeOverAgain() {
-	if !e.adopt() {
-		e.onceAnswered(nil, askApplication, e.takeOverAgain)
+// besides the other ones in doubt. While Asterisk does not even say what is
+// there, the doubt stands.
+func (e *Engine) takeOverAgain(d *doubt) {
+	if !e.adopt(d) {
+		e.doubt(d)
 		return
 	}
-	e.findOrphans()
+	e.findOrphans(d)
 }
 
 // adoptHoldMax is how long a takeover waits for its destination's
@@ -1020,32 +1286,53 @@ func (c *Call) SnapshotChanged() {
 	}
 }
 
+// unpairedChannel is a marked channel the adoption could not pair, with its call's
+// bridge when that is there, and the connect it was found at (Engine.connects).
+type unpairedChannel struct {
+	id     asterisk.ChannelID
+	bridge asterisk.BridgeID
+	found  int
+}
+
 // endUnpaired ends the marked channels the adoption could not pair, so
 // their callers can dial again (rule of #2016), and removes their calls'
 // bridges that no call took. The journal closed their call's record at
 // its start. A channel that still talks to another one of its call is left
-// alone and asked about again (#2625).
+// alone and asked about again (#2625). The bridge stays as long as one of its
+// channels does. While the server is not connected it waits: commands reach
+// Asterisk then too, but another client may have the application and the call.
 //
-// One whose mark could not be read at the takeover, and says now that it has
-// none, is an ordinary call's: it goes back to the takeover (#3028).
-func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.BridgeID) {
-	if e.leaving.Load() {
+// One whose mark could not be read at the takeover goes back to it once its
+// mark can be read: it is an ordinary call's (#3028), or one of an emergency
+// call no takeover knew of (#3230).
+func (e *Engine) endUnpaired(chans []unpairedChannel) {
+	if e.isLeaving() {
 		return // the next server looks for them itself
 	}
-	ordinary := false
+	if !e.connected {
+		e.after(recheckEvery, func() { e.endUnpaired(chans) })
+		return
+	}
+	var back []asterisk.ChannelID
+	stays := map[asterisk.BridgeID]bool{}
 	defer func() {
-		if ordinary {
-			e.takeOverAgain()
+		if len(back) > 0 {
+			e.takeOverAgain(&doubt{chans: back, ask: askApplication})
 		}
 	}()
-	talks := map[asterisk.BridgeID][]asterisk.ChannelID{}
+	talks := map[asterisk.BridgeID][]unpairedChannel{}
 	defer func() {
-		for id, chans := range talks {
-			e.after(recheckEvery, func() { e.endUnpaired(chans, []asterisk.BridgeID{id}) })
+		for id, talking := range talks {
+			e.watchUnpaired(id, talking)
 		}
-		for _, id := range bridges {
-			if _, ok := e.bridges[id]; ok || talks[id] != nil {
+		for _, u := range chans {
+			id := u.bridge
+			if _, ok := e.bridges[id]; ok || id == "" || stays[id] || e.heldBridges[id] {
 				continue
+			}
+			stays[id] = true // once
+			if e.isLeaving() {
+				return
 			}
 			ctx, cancel := e.command()
 			err := e.port.DestroyBridge(ctx, id)
@@ -1055,37 +1342,63 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 			}
 		}
 	}()
-	for _, id := range ids {
+	for _, u := range chans {
+		id := u.id
 		doubted := e.unmarked[id]
 		delete(e.unmarked, id)
 		if !e.unknownChannel(id) {
+			continue
+		}
+		again := func() {
+			stays[u.bridge] = true
+			e.after(recheckEvery, func() { e.endUnpaired([]unpairedChannel{u}) })
+		}
+		if !doubted {
+			if taken, told := e.takenSince(u.found, id); !told {
+				again()
+				continue
+			} else if taken {
+				stays[u.bridge] = true
+				continue
+			}
+		}
+		call, role, ok := e.emergencyMarkOf(id)
+		if d := e.doubtOf(call); d != nil {
+			// Its call's takeover decides
+			d.chans = append(d.chans, id)
+			e.heldChans[id] = true
+			stays[asterisk.BridgeID(call)] = true
 			continue
 		}
 		// A channel that may be a line leg of an emergency call the engine
 		// has is never ended here (#2358): one whose mark cannot be read
 		// is asked about again, as is one of such a call that cannot be read
 		// itself, and a line leg of such a call joins it
-		call, role, ok := e.emergencyMarkOf(id)
 		took, told := false, true
 		if ok && role == RoleCallee && e.calls[call] != nil {
 			took, told = e.lateLineLeg(e.calls[call], id)
 		}
 		switch {
-		case !ok && doubted:
-			ordinary = true
-			continue
 		case ok && call == "", !told:
-			again := id
 			if doubted && call == "" {
 				e.unmarked[id] = true
 			}
-			e.after(recheckEvery, func() { e.endUnpaired([]asterisk.ChannelID{again}, nil) })
+			again()
 			continue
 		case took:
 			continue
-		case ok && e.talksUnpaired(call, id):
-			talks[asterisk.BridgeID(call)] = append(talks[asterisk.BridgeID(call)], id)
+		case doubted:
+			back = append(back, id)
+			stays[asterisk.BridgeID(call)] = true
 			continue
+		case ok && e.talksUnpaired(e.command, call, id):
+			stays[asterisk.BridgeID(call)] = true
+			u.bridge = asterisk.BridgeID(call)
+			talks[u.bridge] = append(talks[u.bridge], u)
+			continue
+		}
+		if e.isLeaving() {
+			return // began while Asterisk was asked
 		}
 		ctx, cancel := e.command()
 		err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
@@ -1098,28 +1411,86 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 	}
 }
 
+// watchUnpaired looks every recheckEvery whether channels of a call no takeover
+// took still talk, and has endUnpaired decide once they do not, or once the call
+// is the engine's or in doubt. It asks beside the loop: while Asterisk does not
+// tell about their bridge, every look takes as long as a command may.
+func (e *Engine) watchUnpaired(bridge asterisk.BridgeID, chans []unpairedChannel) {
+	call := string(bridge)
+	e.after(recheckEvery, func() {
+		talk := true
+		e.beside(func(context.Context, asterisk.Port) error {
+			for _, u := range chans {
+				talk = talk && e.talksUnpaired(e.besideLoop, call, u.id)
+			}
+			return nil
+		}, func(error) {
+			if talk && e.calls[call] == nil && e.doubtOf(call) == nil && !e.leaving.Load() {
+				e.watchUnpaired(bridge, chans)
+				return
+			}
+			e.endUnpaired(chans)
+		})
+	})
+}
+
 // talksUnpaired reports whether a marked channel no call took is in its
 // call's bridge with another marked channel of the call: an emergency call
-// that goes on without the engine. A bridge or a mark that cannot be read
-// counts as one.
-func (e *Engine) talksUnpaired(call string, id asterisk.ChannelID) bool {
-	ctx, cancel := e.command()
+// that goes on without the engine. A mark that cannot be read counts as one.
+// When the bridge cannot be read, another channel of the application counts,
+// unless both are on lines and one of them only rings: those are hops of a dial
+// whose caller is gone. It only asks Asterisk, so it may run beside the loop, then
+// within besideLoop.
+func (e *Engine) talksUnpaired(within questionTime, call string, id asterisk.ChannelID) bool {
+	ctx, cancel := within()
 	br, err := e.port.Bridge(ctx, asterisk.BridgeID(call))
 	cancel()
-	if err != nil {
-		return !errors.Is(err, asterisk.ErrNotFound)
+	if errors.Is(err, asterisk.ErrNotFound) {
+		return false
 	}
-	return slices.Contains(br.Channels, id) && slices.ContainsFunc(br.Channels, func(other asterisk.ChannelID) bool {
-		of, _, ok := e.emergencyMarkOf(other)
-		return other != id && ok && (of == call || of == "")
+	in, untold := br.Channels, err != nil
+	onLine, rings := false, false
+	if untold {
+		onLine, rings = e.lineRings(within, id)
+		ctx, cancel := within()
+		app, err := e.port.Application(ctx)
+		cancel()
+		if err != nil {
+			return true
+		}
+		in = app.Channels
+	}
+	return slices.Contains(in, id) && slices.ContainsFunc(in, func(other asterisk.ChannelID) bool {
+		if other == id {
+			return false
+		}
+		if of, _, ok := e.emergencyMarkWithin(within, other); !ok || of != call && of != "" {
+			return false
+		}
+		if !onLine {
+			return true
+		}
+		otherOnLine, otherRings := e.lineRings(within, other)
+		return !otherOnLine || !rings && !otherRings
 	})
+}
+
+// lineRings reports whether a channel is on a line, and whether it only rings
+// there. One that cannot be read is neither.
+func (e *Engine) lineRings(within questionTime, id asterisk.ChannelID) (onLine, rings bool) {
+	ctx, cancel := within()
+	ch, err := e.port.Channel(ctx, id)
+	cancel()
+	onLine = err == nil && trunkOfEndpoint(ch.Endpoint()) != ""
+	return onLine, onLine && ch.State != asterisk.StateUp
 }
 
 // pairEmergency makes a snapshot for an emergency call whose channels
 // carry no usable one: its caller's channel and the line legs still up,
 // read from Asterisk. ok is false when there is no caller and line leg to
-// pair.
-func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, app asterisk.Application) (adoptSnapshot, bool) {
+// pair. silent says that Asterisk said nothing about a channel; once the call
+// waited for it long enough, that channel is paired from its mark alone.
+func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, roles map[asterisk.ChannelID]LegRole, app asterisk.Application) (_ adoptSnapshot, ok, silent bool) {
 	s := adoptSnapshot{V: adoptVersion, Call: call, State: adoptRinging, Seg: -1, Holds: 100, paired: true}
 	s.Head = adoptRecord{ID: call, Direction: DirectionOutbound, Emergency: true, StartedAt: e.now()}
 	var caller *asterisk.Channel
@@ -1127,15 +1498,16 @@ func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, app asteri
 		ctx, cancel := e.command()
 		ch, err := e.port.Channel(ctx, id)
 		cancel()
-		if err != nil {
+		silent = silent || silence(err)
+		if err != nil && !(silence(err) && e.waited(call)) {
 			continue
 		}
-		_, role, _ := e.emergencyMarkOf(id)
+		role := roles[id]
 		if n, err := strconv.Atoi(strings.TrimPrefix(string(id), call+"-")); err == nil && n > s.Seq {
 			s.Seq = n
 		}
 		l := adoptLeg{Channel: string(id), Role: role, Index: len(s.Legs), State: LegRinging, Started: e.now(), Emergency: role == RoleCallee}
-		if ch.State == asterisk.StateUp {
+		if ch.State == asterisk.StateUp || err != nil && e.answeredHeld[id] {
 			l.State, l.Answered = LegUp, e.now()
 		}
 		ep := strings.TrimPrefix(ch.Endpoint(), "PJSIP/")
@@ -1147,7 +1519,7 @@ func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, app asteri
 		}
 		if role == RoleCaller {
 			if caller != nil {
-				return s, false
+				return s, false, silent
 			}
 			c := ch
 			caller = &c
@@ -1156,11 +1528,11 @@ func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, app asteri
 			continue
 		}
 		l.Role = RoleCallee
-		l.OnTrunk = l.Trunk != ""
+		l.OnTrunk = l.Trunk != "" || err != nil
 		s.Legs = append(s.Legs, l)
 	}
 	if caller == nil || len(s.Legs) < 2 {
-		return s, false
+		return s, false, silent
 	}
 	for i := range s.Legs {
 		s.Legs[i].Index = i
@@ -1168,7 +1540,42 @@ func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, app asteri
 	if slices.Contains(app.Bridges, asterisk.BridgeID(call)) {
 		s.Bridge = call
 	}
-	return s, true
+	return s, true, silent
+}
+
+// channels are the channels a snapshot names.
+func (s adoptSnapshot) channels() []asterisk.ChannelID {
+	var ids []asterisk.ChannelID
+	for _, l := range s.Legs {
+		ids = append(ids, asterisk.ChannelID(l.Channel))
+	}
+	return ids
+}
+
+// bridges are the bridges a snapshot names.
+func (s adoptSnapshot) bridges() []asterisk.BridgeID {
+	var ids []asterisk.BridgeID
+	for _, b := range append([]string{s.Bridge, s.HoldBridge}, s.Bridges...) {
+		if b != "" {
+			ids = append(ids, asterisk.BridgeID(b))
+		}
+	}
+	return ids
+}
+
+// bridgeOptional reports whether a talk can be taken over without a look at its
+// bridge: nobody is out of it to hold the call.
+func (s adoptSnapshot) bridgeOptional() bool { return s.State == adoptTalking && s.Holder == "" }
+
+// left reports whether the application no longer has somebody the call cannot
+// go on without: the caller, or either party of a talk.
+func (s adoptSnapshot) left(app asterisk.Application) bool {
+	for i, id := range s.channels() {
+		if (i == 0 || s.State == adoptTalking) && !slices.Contains(app.Channels, id) {
+			return true
+		}
+	}
+	return false
 }
 
 // adoptCall rebuilds one call from its snapshot; it returns why it could
@@ -1193,6 +1600,9 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		br, err := e.port.Bridge(ctx, asterisk.BridgeID(s.Bridge))
 		cancel()
 		if silence(err) {
+			if s.Head.Emergency && s.left(app) {
+				return "a channel is gone"
+			}
 			return whyNoAnswer
 		}
 		if err != nil {
@@ -1223,9 +1633,16 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 			waited = append(waited, sl)
 			continue
 		}
-		l, why := e.adoptLegOf(sl, s.State)
+		// The application's list tells of an emergency call's channel Asterisk
+		// says nothing about: one that is not in it is gone, and one that is
+		// may be taken over unread once the call waited
+		listed := slices.Contains(app.Channels, asterisk.ChannelID(sl.Channel))
+		l, why := e.adoptLegOf(sl, s.State, s.Head.Emergency && s.State == adoptRinging && listed && e.waited(s.Call))
+		if why == whyNoAnswer && s.Head.Emergency && !listed {
+			why = "a channel is gone"
+		}
 		if why != "" {
-			if why == whyNoAnswer && !s.Head.Emergency {
+			if why == whyNoAnswer && (!s.Head.Emergency || s.State == adoptRinging) {
 				return why
 			}
 			if (s.State == adoptRinging || s.State == adoptApp) && i > 0 {
@@ -1271,6 +1688,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		c.caller.calledBack = true
 	}
 	e.calls[c.ID] = c
+	delete(e.waits, c.ID)
 	e.order = append(e.order, c)
 	if c.bridgeAlive {
 		e.bridges[c.bridge] = c
@@ -1311,7 +1729,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 			if s.RingBack != "" {
 				// The transferrer is rung again when the target does not
 				// answer, as without the restart
-				ctx, cancel := e.command()
+				ctx, cancel := e.lookup()
 				u, err := c.Directory().Extension(ctx, s.RingBack)
 				cancel()
 				if err == nil {
@@ -1379,6 +1797,9 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		if l := c.answeredLeg(legs[1:]); l != nil {
 			ring.winner = l
 			c.Connect(l)
+		}
+		if !c.ended && c.app == ring && slices.ContainsFunc(legs[1:], func(l *Leg) bool { return l.unread }) {
+			c.After(recheckTimer, recheckEvery)
 		}
 		if !c.ended && c.app == ring && !s.RingEnds.IsZero() {
 			left := s.RingEnds.Sub(e.now())
@@ -1470,7 +1891,7 @@ func (e *Engine) adoptWaiting(c *Call, s adoptSnapshot, r RingTakeover, legs []*
 	c.app = r
 	rings := slices.Clone(legs[1:])
 	for _, sl := range waited {
-		ctx, cancel := e.command()
+		ctx, cancel := e.lookup()
 		dev, err := e.deviceOf(ctx, EndpointPrefix+sl.DeviceID)
 		cancel()
 		if err != nil || dev.ID != sl.DeviceID {
@@ -1597,8 +2018,9 @@ func (c *Call) answeredLeg(legs []*Leg) *Leg {
 
 // adoptLegOf rebuilds a leg from its snapshot after checking its channel:
 // it is there, in the state the snapshot needs, and its endpoint is the
-// device or line the snapshot names.
-func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
+// device or line the snapshot names. With late a channel Asterisk says nothing
+// about is taken over all the same, unread.
+func (e *Engine) adoptLegOf(sl adoptLeg, state string, late bool) (*Leg, string) {
 	id := asterisk.ChannelID(sl.Channel)
 	if !e.unknownChannel(id) {
 		return nil, "a channel belongs to another call"
@@ -1606,18 +2028,17 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 	ctx, cancel := e.command()
 	ch, err := e.port.Channel(ctx, id)
 	cancel()
-	if err != nil {
-		if !errors.Is(err, asterisk.ErrNotFound) && state == adoptRinging && sl.Emergency && sl.Trunk != "" {
-			// An emergency call's line leg Asterisk could not tell about
-			// is not taken for gone: the takeover asks again and never
-			// dials past a hop that may still ring (#2358)
-			l := legOfSnapshot(sl)
-			l.unread = true
-			return l, ""
-		}
-		if silence(err) {
-			return nil, whyNoAnswer
-		}
+	unread := err != nil
+	switch {
+	case err == nil:
+	case !errors.Is(err, asterisk.ErrNotFound) && state == adoptRinging && sl.Emergency && sl.Trunk != "":
+		// An emergency call's line leg Asterisk could not tell about
+		// is not taken for gone: the takeover asks again and never
+		// dials past a hop that may still ring (#2358)
+	case silence(err) && late:
+	case silence(err):
+		return nil, whyNoAnswer
+	default:
 		return nil, "a channel is gone"
 	}
 	if state == adoptTalking && ch.State != asterisk.StateUp {
@@ -1625,6 +2046,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 	}
 	ep := ch.Endpoint()
 	switch {
+	case unread:
 	case sl.DeviceID != "":
 		if ep != "PJSIP/"+EndpointPrefix+sl.DeviceID {
 			return nil, "a channel is not the device's"
@@ -1639,14 +2061,16 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 		}
 	}
 	l := legOfSnapshot(sl)
-	if ch.State == asterisk.StateUp && l.State != LegUp {
+	up := ch.State == asterisk.StateUp || unread && e.answeredHeld[id]
+	l.unread = unread && !up
+	if up && l.State != LegUp {
 		l.State = LegUp
 		if l.AnsweredAt.IsZero() {
 			l.AnsweredAt = e.now()
 		}
 	}
 	if sl.DeviceID != "" {
-		ctx, cancel := e.command()
+		ctx, cancel := e.lookup()
 		dev, err := e.deviceOf(ctx, EndpointPrefix+sl.DeviceID)
 		cancel()
 		if err != nil || dev.ID != sl.DeviceID {
@@ -1684,7 +2108,7 @@ func (e *Engine) adoptRecordOf(s adoptSnapshot, legs []*Leg) (CallRecord, int) {
 	} else if e.noHistory {
 		rec.Continued = true
 	} else if r, ok := e.cfg.Journal.(JournalReader); ok {
-		ctx, cancel := e.command()
+		ctx, cancel := e.lookup()
 		hl, hs, found, err := r.History(ctx, s.Call)
 		cancel()
 		if err != nil {
@@ -1874,6 +2298,15 @@ func (a *adoptedRing) Event(c *Call, leg *Leg, ev asterisk.Event) {
 }
 
 func (a *adoptedRing) Timer(c *Call, name string) {
+	if name == recheckTimer {
+		others := slices.DeleteFunc(slices.Clone(c.legs), func(l *Leg) bool { return l == c.caller })
+		c.askAgain(others, func() bool { return c.app == Application(a) && a.winner == nil }, func(l *Leg) { a.Event(c, l, nil) }, func(silent bool) {
+			if silent {
+				c.After(recheckTimer, recheckEvery)
+			}
+		})
+		return
+	}
 	if name != "ring" {
 		return
 	}

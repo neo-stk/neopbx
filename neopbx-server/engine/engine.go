@@ -52,6 +52,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -327,9 +328,23 @@ type Engine struct {
 	// read: only endUnpaired decides about them.
 	unmarked    map[asterisk.ChannelID]bool
 	heldBridges map[asterisk.BridgeID]bool
-	// doubts are the takeovers Asterisk gave no answer about (doubt): each
-	// lets go of what it keeps in heldChans and heldBridges.
-	doubts map[*func()]struct{}
+	// doubts are the takeovers Asterisk gave no answer about; what each keeps
+	// is in heldChans and heldBridges. waits is until when an emergency call
+	// in doubt waits for the answers, by its id, and answeredHeld are the
+	// channels of heldChans and unmarked that were answered meanwhile.
+	doubts       map[*doubt]struct{}
+	waits        map[string]time.Time
+	answeredHeld map[asterisk.ChannelID]bool
+	// theirs says that the last connect came after another client had the
+	// application: channels no call knows may be that client's.
+	theirs bool
+	// silences counts the commands in a row that ran out while the engine looks for
+	// calls to take over (command), nil at any other time.
+	silences *int
+	// pairUntil is how long marked channels may wait for a partner after the
+	// pairFor-th connect (emergencyPairWait)
+	pairFor   int
+	pairUntil time.Time
 	// contacts are the registered contacts of PJSIP endpoints;
 	// offlineChecked is the device endpointState last found offline,
 	// for the Dial that follows it (#255).
@@ -737,9 +752,43 @@ func (e *Engine) stopTimers() {
 	}
 }
 
-// command returns a context for one Asterisk command.
-func (e *Engine) command() (context.Context, context.CancelFunc) {
+// takeoverSilences is how many commands of one look for calls to take over may run
+// out in a row before the rest of it gets a brief time each: Asterisk stands still,
+// and the loop serves no other call until the look is over.
+const takeoverSilences = 2
+
+// questionTime gives one question its context: command, lookup or besideLoop.
+type questionTime func() (context.Context, context.CancelFunc)
+
+// lookup returns a context for a question to the database, which an Asterisk that
+// stands still does not shorten (command).
+func (e *Engine) lookup() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(e.runCtx, e.cfg.CommandTimeout)
+}
+
+// besideLoop returns a context for one Asterisk command that runs beside the loop,
+// where command must not be called.
+func (e *Engine) besideLoop() (context.Context, context.CancelFunc) { return e.lookup() }
+
+// command returns a context for one Asterisk command. Loop only: it counts the
+// silences of a takeover.
+func (e *Engine) command() (context.Context, context.CancelFunc) {
+	timeout, silences := e.cfg.CommandTimeout, e.silences
+	if silences == nil {
+		return context.WithTimeout(e.runCtx, timeout)
+	}
+	if *silences >= takeoverSilences {
+		timeout = max(timeout/20, min(timeout, 50*time.Millisecond))
+	}
+	ctx, cancel := context.WithTimeout(e.runCtx, timeout)
+	return ctx, func() {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			*silences++
+		} else {
+			*silences = 0
+		}
+		cancel()
+	}
 }
 
 func (e *Engine) now() time.Time { return e.clock.Now() }
@@ -870,6 +919,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 			e.dispatch(leg, ev)
 			return
 		}
+		e.doubtEvent(ch.ID, ev)
 		if !e.snoopEvent(ch.ID, ev) {
 			e.discordEvent(ch.ID, ev)
 		}
@@ -1102,19 +1152,26 @@ const stockAgain = 5 * time.Second
 // in it would stay there (#3013). ours says the channels are this engine's and
 // not another client's: only then it takes calls over and removes orphans.
 func (e *Engine) takeStock(ours bool) {
-	if ours && len(e.doubts) > 0 {
-		// The questions still out went with the last connection
-		for settle := range e.doubts {
-			(*settle)()
-		}
+	e.theirs = !ours
+	// The questions about what is in doubt went with the last connection
+	about := slices.Collect(maps.Keys(e.doubts))
+	if ours && len(about) > 0 {
 		e.adopted = false
+	}
+	if !ours {
+		for _, d := range about {
+			// What the other client did with the call nobody knows: only what
+			// Asterisk tells from now on counts
+			d.known = nil
+			e.askDoubt(d)
+		}
 	}
 	if !e.adopted {
 		// A fresh engine takes over the talking calls a former one
 		// left before anything counts as an orphan (#2016). After a
 		// takeover the channels may be the other client's: no
 		// adoption then, as no orphan clean-up.
-		if ours && !e.adopt() {
+		if ours && !e.adopt(about...) {
 			e.onceAnswered(nil, askApplication, func() { e.takeStock(ours) })
 			return
 		}
@@ -1318,15 +1375,24 @@ func (e *Engine) rejoin(c *Call) {
 
 // findOrphans removes channels and bridges of the application that no
 // call knows, after OrphanGrace. The grace lets events that were queued
-// behind ConnectionRestored claim their channels first.
-func (e *Engine) findOrphans() {
+// behind ConnectionRestored claim their channels first. While the others may be
+// another client's (theirs), it looks only at what the doubts were about.
+func (e *Engine) findOrphans(about ...*doubt) {
 	ctx, cancel := e.command()
 	app, err := e.port.Application(ctx)
 	cancel()
 	if err != nil {
 		e.log.Warn("could not list the application's channels", "err", err)
-		e.onceAnswered(nil, askApplication, e.findOrphans)
+		e.onceAnswered(nil, askApplication, func() { e.findOrphans(about...) })
 		return
+	}
+	if e.theirs {
+		app.Channels = slices.DeleteFunc(app.Channels, func(id asterisk.ChannelID) bool {
+			return !slices.ContainsFunc(about, func(d *doubt) bool { return slices.Contains(d.chans, id) })
+		})
+		app.Bridges = slices.DeleteFunc(app.Bridges, func(id asterisk.BridgeID) bool {
+			return !slices.ContainsFunc(about, func(d *doubt) bool { return slices.Contains(d.bridges, id) })
+		})
 	}
 	var chans []asterisk.ChannelID
 	var bridges []asterisk.BridgeID
@@ -1343,40 +1409,89 @@ func (e *Engine) findOrphans() {
 	if len(chans) == 0 && len(bridges) == 0 {
 		return
 	}
-	e.after(e.cfg.OrphanGrace, func() {
-		for _, id := range chans {
-			if !e.unknownChannel(id) {
-				continue
-			}
-			if e.unmarked[id] || e.isEmergencyChannel(id) {
-				e.log.Warn("left a channel of an emergency call that no call knows", "channel", id)
-				continue
-			}
+	found := e.connects
+	e.after(e.cfg.OrphanGrace, func() { e.endOrphans(found, chans, bridges) })
+}
+
+// endOrphans ends the channels and bridges findOrphans found at the found-th connect,
+// if still no call knows them. Another client may have had the application since: what
+// it took over is left alone (takenSince). It may as well have been a connection this
+// server had given up itself, and then nobody else ends what is left (#3013).
+func (e *Engine) endOrphans(found int, chans []asterisk.ChannelID, bridges []asterisk.BridgeID) {
+	if !e.connected {
+		e.after(recheckEvery, func() { e.endOrphans(found, chans, bridges) })
+		return
+	}
+	var later []asterisk.ChannelID
+	ended := map[asterisk.ChannelID]bool{}
+	for _, id := range chans {
+		if !e.unknownChannel(id) {
+			continue
+		}
+		if e.unmarked[id] || e.isEmergencyChannel(id) {
+			e.log.Warn("left a channel of an emergency call that no call knows", "channel", id)
+			continue
+		}
+		if taken, told := e.takenSince(found, id); !told {
+			later = append(later, id)
+			continue
+		} else if taken {
+			continue
+		}
+		ended[id] = true
+		ctx, cancel := e.command()
+		err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
+		cancel()
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.log.Warn("could not hang up a channel no call knows", "channel", id, "err", err)
+		}
+	}
+	var laterBridges []asterisk.BridgeID
+	for _, id := range bridges {
+		if _, ok := e.bridges[id]; ok || e.confBridge(id) || e.discordBridge(id) || e.heldBridges[id] {
+			continue
+		}
+		if e.theirs && found != e.connects {
 			ctx, cancel := e.command()
-			err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
+			br, err := e.port.Bridge(ctx, id)
 			cancel()
-			if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-				e.log.Warn("could not hang up a channel no call knows", "channel", id, "err", err)
+			if silence(err) || slices.ContainsFunc(br.Channels, func(ch asterisk.ChannelID) bool { return slices.Contains(later, ch) }) {
+				laterBridges = append(laterBridges, id)
+				continue
+			} else if slices.ContainsFunc(br.Channels, func(ch asterisk.ChannelID) bool { return !ended[ch] }) {
+				continue
 			}
 		}
-		for _, id := range bridges {
-			if _, ok := e.bridges[id]; ok || e.confBridge(id) || e.discordBridge(id) || e.heldBridges[id] {
-				continue
-			}
-			ctx, cancel := e.command()
-			kept := e.adoptBridgeKept(ctx, id)
-			cancel()
-			if kept {
-				continue
-			}
-			ctx, cancel = e.command()
-			err := e.port.DestroyBridge(ctx, id)
-			cancel()
-			if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-				e.log.Warn("could not destroy a bridge no call knows", "bridge", id, "err", err)
-			}
+		ctx, cancel := e.command()
+		kept := e.adoptBridgeKept(ctx, id)
+		cancel()
+		if kept {
+			continue
 		}
-	})
+		ctx, cancel = e.command()
+		err := e.port.DestroyBridge(ctx, id)
+		cancel()
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.log.Warn("could not destroy a bridge no call knows", "bridge", id, "err", err)
+		}
+	}
+	if len(later)+len(laterBridges) > 0 {
+		e.after(recheckEvery, func() { e.endOrphans(found, later, laterBridges) })
+	}
+}
+
+// takenSince reports whether another client took a call over with a channel that no
+// call knew at the found-th connect: the channel has a snapshot again, for this engine
+// removed those of what it found (snapStore.sweep). told is false while Asterisk does
+// not say, or that removal is still to come.
+func (e *Engine) takenSince(found int, id asterisk.ChannelID) (taken, told bool) {
+	if !e.theirs || found == e.connects {
+		return false, true
+	}
+	ctx, cancel := e.command()
+	v, err := e.port.GlobalVariable(ctx, SnapshotVar(id))
+	cancel()
+	return v != "", !silence(err) && (v == "" || !e.snaps.index[id])
 }
 
 // unknownChannel reports whether the engine has no call leg, snoop or

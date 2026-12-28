@@ -323,6 +323,46 @@ func TestReconnectAfterATakeoverLeavesUnknownCallsAlone(t *testing.T) {
 	s.assertClean()
 }
 
+// The server connects, finds what is left of a call, and is replaced before it ends
+// that: by a connection of its own that it had given up, or by another client that
+// takes the call over. What nobody took does not stay (#3013).
+func TestWhatAnotherClientDidNotTakeOverIsStillEnded(t *testing.T) {
+	t.Run("its own old connection", func(t *testing.T) {
+		s := talkThenRestart(t, func(s *twoUsers, _ []asterisk.ChannelID) { s.a1.HangUp() })
+		s.advance(100 * time.Millisecond)
+		s.ast.Replace()
+		s.ast.Reconnect()
+		s.advance(20 * time.Second)
+		if s.b1.Calls() != 0 {
+			t.Fatalf("b1 stays in the call alone: %v", s.ast.Leftovers())
+		}
+		s.assertClean()
+	})
+	t.Run("a client that took the call", func(t *testing.T) {
+		kept := map[asterisk.ChannelID]string{}
+		s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
+			for _, id := range chans {
+				kept[id], _ = s.ast.GlobalVariable(t.Context(), SnapshotVar(id))
+				if err := s.ast.SetGlobalVariable(t.Context(), SnapshotVar(id), ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+		s.advance(100 * time.Millisecond)
+		for id, v := range kept {
+			if err := s.ast.SetGlobalVariable(t.Context(), SnapshotVar(id), v); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s.ast.Replace()
+		s.ast.Reconnect()
+		s.advance(20 * time.Second)
+		if !s.a1.TalksTo(s.b1) || !s.b1.TalksTo(s.a1) {
+			t.Fatalf("the other client's call was ended: %v", s.ast.Leftovers())
+		}
+	})
+}
+
 // A channel the engine cannot ask about after a reconnect skips only its
 // own call: the other calls are still checked and the orphan check runs
 // (#31).

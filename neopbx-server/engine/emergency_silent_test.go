@@ -472,9 +472,11 @@ func TestAnEmergencyCallGoesOnOnceWhenAsteriskTellsLate(t *testing.T) {
 		h.ast.HoldEvents(lineChannel(h, "1"))
 		h.carrierA.HangUp()
 		h.clk.Advance(recheckEvery)
-		h.handled()
-		if h.carrierB.Calls() != 1 {
-			t.Fatalf("the recheck did not go on: %v", h.ast.Leftovers())
+		for end := time.Now().Add(5 * time.Second); h.carrierB.Calls() != 1; h.handled() {
+			if time.Now().After(end) {
+				t.Fatalf("the recheck did not go on: %v", h.ast.Leftovers())
+			}
+			time.Sleep(time.Millisecond)
 		}
 		told(t, h, port, third, [3]int{0, 1, 0}, [3]int{1, 1, 0})
 	})

@@ -25,7 +25,8 @@ func (p *silentAtDial) Application(ctx context.Context) (asterisk.Application, e
 }
 
 // The server stops, which takes longer than the lines of an emergency call need to
-// fail. The call is not given up: the next server dials the lines anew, and this
+// fail. The call is not given up: the next server dials the lines anew, also when
+// Asterisk does not answer its first questions about the caller (#3230), and this
 // one does while it still runs.
 func TestAnEmergencyCallNoLineTookStaysForTheNextServer(t *testing.T) {
 	refused := func(l *checkedLines, lines ...string) {
@@ -95,7 +96,11 @@ func TestAnEmergencyCallNoLineTookStaysForTheNextServer(t *testing.T) {
 		}
 		talks := func(t *testing.T, h *routingHarness) {
 			t.Helper()
-			h.advance(3 * time.Second)
+			for range 6 { // it asks again every five seconds
+				if h.advance(3 * time.Second); h.a1.TalksTo(h.carrierA) {
+					break
+				}
+			}
 			if !h.a1.TalksTo(h.carrierA) {
 				t.Fatalf("a1 does not talk to line 1, dialled %q: %+v", lineDials(h), h.call("c1"))
 			}
@@ -107,14 +112,18 @@ func TestAnEmergencyCallNoLineTookStaysForTheNextServer(t *testing.T) {
 			h.advance(snapRetry) // a silent Asterisk did not tell the index of the snapshots
 			h.assertClean()
 		}
-		for name, next := range map[string]bool{", the next server": true, ", this server": false} {
+		for name, next := range map[string]func(h *routingHarness){
+			", the next server":                     func(*routingHarness) {},
+			", the next server, Asterisk is silent": func(h *routingHarness) { h.ast.FailChannelReads(dialler(h), 3) },
+			", this server":                         nil,
+		} {
 			t.Run(tc.name+name, func(t *testing.T) {
 				h, _, l := checkedHarness(t)
 				onlyLines(h, tc.lines...)
 				tc.fails(t, h, l)
 				h.settle()
-				if next {
-					h.restart(func() { back(h, l) })
+				if next != nil {
+					h.restart(func() { back(h, l); next(h) })
 				} else {
 					back(h, l)
 				}

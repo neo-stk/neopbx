@@ -132,7 +132,7 @@ other is put back, as after a hold Asterisk carried out late. When Asterisk refu
 ends. Calls held through the API, emergency calls and possible call backs are left alone. What
 Asterisk gave no answer about is asked again every 5 s while the connection is up, beside the
 engine's loop, so no other call waits for it. A call that was up at the start is kept meanwhile and
-taken over once Asterisk answers: only an answer gives it up (#3022).
+taken over once Asterisk answers: only an answer gives it up (#3022), an emergency call too (#3230).
 
 What Asterisk 24.0.0 does, checked with the integration tests and the samples in
 `asterisk/ari/testdata/asterisk-24.0.0`, and what the fake does the same way:
@@ -503,14 +503,37 @@ adopts the calls it can rebuild instead of ending them (#2016):
   pair is ended 10 seconds after the start, with its call's bridge, so the caller can dial again,
   unless it may be a line leg of an emergency call the engine has (see the rules); the orphan
   check and the orphan scan leave marked channels to that. A channel whose mark Asterisk did not tell
-  counts as marked. It keeps its snapshot, and goes back to the takeover once Asterisk says that it
-  has no mark (#3028).
+  counts as marked. It keeps its snapshot, and goes back to the takeover once Asterisk says what its
+  mark is, or that it has none (#3028).
+- An emergency call Asterisk gives no answer about as the server starts goes on as it is, with every
+  channel marked as its own, and is taken over once Asterisk answers (#3230). It is asked about at
+  once, every 5 seconds, when one of its channels is answered or gone, and at the end of its wait,
+  always beside the loop. A channel Asterisk says nothing about is gone when the application's list
+  no longer has it. A call that still rings waits 10 seconds at most: it is then taken over with the
+  caller's channel, the line's or the snapshot left open, so a line that answers is connected and the
+  next one is dialled. One that talks is only given up on an answer. A snapshot that was read once is
+  kept for the takeover that follows, also when Asterisk does not tell it again, until another client had
+  the application. A caller without a
+  line whose snapshot nobody could read waits for it, since only the snapshot tells whether lines are
+  left to try. The doubt outlives a reconnect, also one after another client had the application; then
+  nothing but the call in doubt is taken over or ended.
+- An Asterisk that stands still holds the takeover up only briefly: after two commands in a row that
+  ran out, each further one of that look gets a twentieth of the command timeout (at least 50 ms)
+  until one is answered.
+- A clean-up that is due while the server is not connected waits. When another client had the
+  application since the server found an orphan or an unpaired channel, the one that has a snapshot
+  again is in a call that client took over, and stays with its bridge. Everything else is still
+  ended: the other client may have been a connection the server had given up itself (#3013). The
+  bridge of an unpaired call stays as long as one of its channels is left alone.
 - An emergency call that was answered is never ended by a takeover, whatever its last snapshot says
   (#2625). The takeover goes on with the bridge of the call's id where there is one: a leg in it
   counts as answered, also when its channel cannot be read, and is preferred to another leg that is
   up. When the bridge cannot be read, both sides are added again, and a refusal does not end the
   call. Two marked channels that talk in their call's bridge but cannot be paired stay up without
-  the engine; it asks every 3 seconds, and ends the one that is left once the other hung up.
+  the engine; it asks every 3 seconds, beside the loop, and ends the one that is left once the other
+  hung up. While Asterisk does not tell about that bridge, two marked channels of the application count
+  as such a talk, unless both are on lines and one of them only rings: those were dialled for a caller
+  who is gone.
 
 #### The lines of an emergency call
 
@@ -585,7 +608,7 @@ engine/emergency_takeover_test.go:
 
 | Rule | What the takeover does |
 |---|---|
-| 1. Resumes only an emergency dial (`TestTakeoverRule1ResumesOnlyAnEmergencyDial`) | Only a call whose own emergency dial wrote the place resumes as a dial; for one release also an older snapshot whose ringing callee is a line leg to the emergency number. Everything else keeps the plain ringing takeover (`adoptedRing`), which connects an answer and ends the call at the first failure: a phone, a mobile or an outside number the emergency service was handed on to, and channels paired without a snapshot. |
+| 1. Resumes only an emergency dial (`TestTakeoverRule1ResumesOnlyAnEmergencyDial`) | Only a call whose own emergency dial wrote the place resumes as a dial; for one release also an older snapshot whose ringing callee is a line leg to the emergency number. Everything else keeps the plain ringing takeover (`adoptedRing`), which connects an answer and ends the call at the first failure: a phone, a mobile or an outside number the emergency service was handed on to, and channels paired without a snapshot. A line leg of such a call whose mark or channel is read later rings on for it until one answers. |
 | 2. The call's line legs (`TestTakeoverRule2TheCallsLineLegs`) | Every live channel Asterisk has that is marked as the call's callee on a line endpoint, named in the snapshot or not. A channel that cannot be read counts as alive. A channel whose mark cannot be read, or that has the mark and cannot be read itself, holds the next hop for the pair wait (10 s) at most; after that the next hop may go out, but the engine never hangs that channel up: once both can be read and it is the call's, it joins the dial, or is released as answered elsewhere if the caller already talks. |
 | 3. What happens to the line legs (`TestTakeoverRule3WhatHappensToTheLineLegs`) | All are taken over. An answer on any of them connects the caller, and the others are ended as answered elsewhere only after the caller is connected. Otherwise the engine hangs none up and dials none again. A leg that cannot be read is asked about every 3 s until a read works. |
 | 4. A live leg's ring time (`TestTakeoverRule4ALiveLegsRingTime`) | Its own start plus the ring time: the place's end for the hop it names, the start an older snapshot gives its hop, the channel's creation for a leg no snapshot names. The ring time is the emergency ring time per line while another hop is to go (a hop of the route, or a hop left at the ring time to go back to), else the outbound ring time. When it runs out the dial leaves the line, keeps it to go back to and tries the next hop, or on the last hop gives up, as without the restart (#2264). A leg the engine learns only after the takeover (`TestTakeoverRule4ALegLearnedLate`) has the same ring time from its channel's creation, also when that is over by then; beside another live leg the later end counts, and a line that rings is no hop to go. A leg the snapshot names and that Asterisk still cannot tell about when its ring time is over (`TestTakeoverRule4ALegUnreadAtItsRingTime`) is kept for the pair wait at most, counted from that end or from when the engine learned of it, and asked about every 3 s: it may have answered while no engine ran. |

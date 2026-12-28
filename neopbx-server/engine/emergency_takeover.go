@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -369,7 +370,7 @@ func (e *Engine) unnamedLineLegs(c *Call, app asterisk.Application) (legs []*Leg
 // told the first time still counts: no event for it is to come.
 func (e *Engine) lineLegOf(c *Call, id asterisk.ChannelID, ch asterisk.Channel, trunk string) (*Leg, string) {
 	l, why := e.adoptLegOf(adoptLeg{Channel: string(id), Role: RoleCallee, Index: len(c.legs), Trunk: trunk,
-		State: LegRinging, Started: ch.CreatedAt, Emergency: true, OnTrunk: true}, adoptRinging)
+		State: LegRinging, Started: ch.CreatedAt, Emergency: true, OnTrunk: true}, adoptRinging, false)
 	if why == "" && l.unread && ch.State == asterisk.StateUp {
 		l.State, l.AnsweredAt, l.unread = LegUp, e.now(), false
 	}
@@ -464,7 +465,7 @@ type builtFor struct {
 // device that is gone leaves the extension; an extension that is gone
 // takes the route of calls without a department of their own.
 func (e *Engine) emergencyChoicesAgain(c *Call, place *adoptDial, number string) ([]TrunkChoice, string, builtFor) {
-	ctx, cancel := e.command()
+	ctx, cancel := e.lookup()
 	defer cancel()
 	var b builtFor
 	routing, err := e.routing(ctx)
@@ -509,38 +510,14 @@ func (o *OutboundDial) recheck(c *Call) {
 	if o.winner != nil || c.ended {
 		return
 	}
-	again := false
-	for _, l := range o.lineLegs() {
-		if !l.unread {
-			continue
-		}
-		ctx, cancel := c.e.command()
-		ch, err := c.e.port.Channel(ctx, l.Channel)
-		cancel()
-		switch {
-		case errors.Is(err, asterisk.ErrNotFound):
-			l.unread = false
-			l.Result = LegUnavailable
-			l.gone(c.e.now())
-			l.Destroyed = true
-			c.syncLeg(l)
-			c.Logger().Info("a line leg of an emergency call taken over at the start is gone", "line", l.Trunk)
-			c.e.noteTrunkFailure(l.Trunk, "gone_at_start")
-			o.Event(c, l, nil)
-		case err != nil:
-			again = true
-		default:
-			l.unread = false
-			if ch.State == asterisk.StateUp && l.State != LegUp {
-				l.State, l.AnsweredAt = LegUp, c.e.now()
-				c.syncLeg(l)
-				o.Event(c, l, nil)
-			}
-		}
-		if o.winner != nil || c.ended {
-			return
-		}
-	}
+	c.askAgain(o.lineLegs(), func() bool { return c.app == Application(o) && o.winner == nil }, func(l *Leg) { o.Event(c, l, nil) }, func(silent bool) {
+		o.rechecked(c, silent)
+	})
+}
+
+// rechecked is the rest of recheck, once Asterisk was asked about the line legs;
+// again says that it still told nothing about one.
+func (o *OutboundDial) rechecked(c *Call, again bool) {
 	var still []asterisk.ChannelID
 	for _, id := range o.doubtful {
 		if !c.e.unknownChannel(id) {
@@ -573,13 +550,87 @@ func (o *OutboundDial) recheck(c *Call) {
 	}
 }
 
+// askAgain asks Asterisk again about those of the legs that a takeover could not
+// read, all at once and beside the loop: other calls do not wait for an Asterisk that
+// is silent about one. changed gets each that is gone or was answered, and then runs
+// with whether there is still no answer about one. Both only while the call goes on
+// and goesOn says so.
+func (c *Call) askAgain(legs []*Leg, goesOn func() bool, changed func(l *Leg), then func(silent bool)) {
+	legs = slices.DeleteFunc(slices.Clone(legs), func(l *Leg) bool { return !l.unread || l.Gone })
+	if len(legs) == 0 {
+		then(false)
+		return
+	}
+	ids := make([]asterisk.ChannelID, len(legs))
+	for i, l := range legs {
+		ids[i] = l.Channel
+	}
+	chans, errs := make([]asterisk.Channel, len(legs)), make([]error, len(legs))
+	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
+		var asked sync.WaitGroup
+		for i, id := range ids {
+			asked.Go(func() { chans[i], errs[i] = p.Channel(ctx, id) })
+		}
+		asked.Wait()
+		return nil
+	}, func(error) {
+		silent := false
+		for i, l := range legs {
+			if c.ended || !goesOn() {
+				return
+			}
+			if l.Gone || !l.unread {
+				continue // an event told it meanwhile
+			}
+			news, untold := c.legTold(l, chans[i], errs[i])
+			silent = silent || untold
+			if news {
+				changed(l)
+			}
+		}
+		if !c.ended && goesOn() {
+			then(silent)
+		}
+	})
+}
+
+// legTold takes what Asterisk said about a leg a takeover could not read. changed
+// says that it is gone or was answered, silent that there is still no answer.
+func (c *Call) legTold(l *Leg, ch asterisk.Channel, err error) (changed, silent bool) {
+	switch {
+	case errors.Is(err, asterisk.ErrNotFound):
+		l.unread = false
+		l.Result = LegUnavailable
+		l.gone(c.e.now())
+		l.Destroyed = true
+		c.syncLeg(l)
+		c.Logger().Info("a line leg of an emergency call taken over at the start is gone", "line", l.Trunk)
+		c.e.noteTrunkFailure(l.Trunk, "gone_at_start")
+		return true, false
+	case err != nil:
+		return false, true
+	}
+	l.unread = false
+	if l.Trunk == "" && l.Device.ID == "" {
+		l.Trunk = trunkOfEndpoint(ch.Endpoint())
+		c.syncLeg(l)
+	}
+	if ch.State == asterisk.StateUp && l.State != LegUp {
+		l.State, l.AnsweredAt = LegUp, c.e.now()
+		c.syncLeg(l)
+		return true, false
+	}
+	return false, false
+}
+
 // lateLineLeg takes a live line channel of an emergency call the engine
 // has over after the takeover (its mark could be read only now): it joins
-// the call's dial, where its answer connects, or, once the caller talks
-// to another leg, it is released as answered elsewhere. took is false for a
-// channel that is no line leg of the call. told is false when Asterisk could
-// not tell about the channel: it may be one, so it is asked about again and
-// neither ended nor dialled past within the hold.
+// the call's dial, or the ringing of a call taken over from its marks, where its
+// answer connects, or, once the caller talks to another leg, it is released as
+// answered elsewhere. took is false for a channel that is no line leg of the
+// call. told is false when Asterisk could not tell about the channel: it may be
+// one, so it is asked about again and neither ended nor dialled past within the
+// hold.
 func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) (took, told bool) {
 	if c.ended || !c.rec.Emergency {
 		return false, true
@@ -621,6 +672,14 @@ func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) (took, told bool) {
 		if l.State == LegUp {
 			o.answer(c, l)
 		}
+		return true, true
+	}
+	if a, ok := c.app.(*adoptedRing); ok && a.winner == nil {
+		c.Logger().Info("a line leg of an emergency call turned up after the start; it rings on", "line", trunk)
+		if l.unread {
+			c.After(recheckTimer, recheckEvery)
+		}
+		a.Event(c, l, nil)
 		return true, true
 	}
 	c.Logger().Info("a line leg of an emergency call turned up after the caller was connected; released", "line", trunk)
