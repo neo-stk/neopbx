@@ -24,6 +24,8 @@ import (
 	"os"
 	"strings"
 	"time"
+	// The time zone data, for a system without the tzdata package.
+	_ "time/tzdata"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/envfile"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
