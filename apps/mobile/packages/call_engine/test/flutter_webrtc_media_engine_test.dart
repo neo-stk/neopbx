@@ -47,7 +47,12 @@ void main() {
       'rtcp': <String, Object?>{'cname': 'c', 'reducedSize': false},
       'headerExtensions': <Object?>[],
       'encodings': <Object?>[
-        if (agreed) <String, Object?>{'active': senderActive, 'ssrc': 1},
+        if (agreed) <String, Object?>{
+            'active': senderActive,
+            // As the desktop's plugin gives a limit that is not set
+            'maxBitrate': 0,
+            'ssrc': 1,
+          },
       ],
       'codecs': <Object?>[],
     },
@@ -166,8 +171,9 @@ void main() {
               }
               final parameters = args['parameters']! as Map<Object?, Object?>;
               final encodings = parameters['encodings']! as List<Object?>;
-              senderActive =
-                  (encodings.single! as Map<Object?, Object?>)['active']! as bool;
+              final encoding = encodings.single! as Map<Object?, Object?>;
+              expect(encoding.keys, unorderedEquals(<String>['active', 'priority']));
+              senderActive = encoding['active']! as bool;
               return <String, Object?>{'result': true};
             case 'getUserMedia':
               return <String, Object?>{

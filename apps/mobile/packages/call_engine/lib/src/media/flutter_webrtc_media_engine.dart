@@ -236,15 +236,23 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
     var at = sender;
     for (var tries = active ? 2 : 1; tries > 0; tries--) {
       try {
-        final parameters = at.parameters;
-        final encodings = parameters.encodings ?? <rtc.RTCRtpEncoding>[];
+        final encodings = at.parameters.encodings ?? <rtc.RTCRtpEncoding>[];
         if (encodings.isEmpty && !active) {
           return;
         }
-        for (final encoding in encodings) {
-          encoding.active = active;
-        }
-        if (await at.setParameters(parameters)) {
+        // Only this goes back: the desktop's plugin reads a limit that is not
+        // set as 0, and written back that would be the limit
+        final change = rtc.RTCRtpParameters(
+          encodings: <rtc.RTCRtpEncoding>[
+            for (final _ in encodings)
+              rtc.RTCRtpEncoding(
+                active: active,
+                numTemporalLayers: null,
+                scaleResolutionDownBy: null,
+              ),
+          ],
+        );
+        if (await at.setParameters(change)) {
           _active = active;
           return;
         }
