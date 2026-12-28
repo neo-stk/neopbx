@@ -465,7 +465,7 @@ type builtFor struct {
 // device that is gone leaves the extension; an extension that is gone
 // takes the route of calls without a department of their own.
 func (e *Engine) emergencyChoicesAgain(c *Call, place *adoptDial, number string) ([]TrunkChoice, string, builtFor) {
-	ctx, cancel := e.command()
+	ctx, cancel := e.lookup()
 	defer cancel()
 	var b builtFor
 	routing, err := e.routing(ctx)
@@ -625,11 +625,12 @@ func (c *Call) legTold(l *Leg, ch asterisk.Channel, err error) (changed, silent 
 
 // lateLineLeg takes a live line channel of an emergency call the engine
 // has over after the takeover (its mark could be read only now): it joins
-// the call's dial, where its answer connects, or, once the caller talks
-// to another leg, it is released as answered elsewhere. took is false for a
-// channel that is no line leg of the call. told is false when Asterisk could
-// not tell about the channel: it may be one, so it is asked about again and
-// neither ended nor dialled past within the hold.
+// the call's dial, or the ringing of a call taken over from its marks, where its
+// answer connects, or, once the caller talks to another leg, it is released as
+// answered elsewhere. took is false for a channel that is no line leg of the
+// call. told is false when Asterisk could not tell about the channel: it may be
+// one, so it is asked about again and neither ended nor dialled past within the
+// hold.
 func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) (took, told bool) {
 	if c.ended || !c.rec.Emergency {
 		return false, true
@@ -671,6 +672,14 @@ func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) (took, told bool) {
 		if l.State == LegUp {
 			o.answer(c, l)
 		}
+		return true, true
+	}
+	if a, ok := c.app.(*adoptedRing); ok && a.winner == nil {
+		c.Logger().Info("a line leg of an emergency call turned up after the start; it rings on", "line", trunk)
+		if l.unread {
+			c.After(recheckTimer, recheckEvery)
+		}
+		a.Event(c, l, nil)
 		return true, true
 	}
 	c.Logger().Info("a line leg of an emergency call turned up after the caller was connected; released", "line", trunk)

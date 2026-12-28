@@ -287,3 +287,162 @@ func TestATakeoverWaitsBrieflyForAnAsteriskThatStandsStill(t *testing.T) {
 		t.Errorf("after an answer the next one has %s", has)
 	}
 }
+
+// Another client takes the application over, and the server is not connected again yet:
+// its commands still reach Asterisk. The clean-up of a caller nobody could take over
+// waits until it is, and then leaves a call of that client alone.
+func TestACleanUpWaitsUntilTheServerIsConnectedAgain(t *testing.T) {
+	for _, takes := range []bool{true, false} {
+		kept := map[asterisk.ChannelID]string{}
+		h := callerAlone(t, func(h *routingHarness) {
+			kept = snapshots(h)
+			putSnapshots(h, nil)
+		})
+		h.advance(time.Second)
+		if takes {
+			putSnapshots(h, kept)
+		}
+		told := func(evs ...asterisk.Event) {
+			if err := h.eng.Exec(t.Context(), func() {
+				for _, ev := range evs {
+					h.eng.handle(ev)
+				}
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		told(asterisk.ApplicationReplaced{}, asterisk.ConnectionLost{})
+		h.advance(3 * emergencyPairWait)
+		if h.a1.Calls() != 1 {
+			t.Fatal("the caller was cut off while another client had the application")
+		}
+		told(asterisk.ConnectionRestored{})
+		h.advance(emergencyPairWait)
+		if stays := h.a1.Calls() == 1; stays != takes {
+			t.Errorf("another client has the call: %v, it goes on: %v", takes, stays)
+		}
+	}
+}
+
+// Asterisk did not tell a line's channel for so long that the next line was dialled
+// (rule 2). Once it does, that line is released when the caller talks on the other one,
+// and also when the caller is gone.
+func TestALineReadAfterTheNextOneWasDialledIsReleased(t *testing.T) {
+	for _, hangsUp := range []bool{false, true} {
+		h := newRoutingHarness(t)
+		var first asterisk.ChannelID
+		behindTheDial(t, h, func() {
+			first = lineChannel(h, "2")
+			h.ast.FailChannelReads(first, forGood)
+		})
+		h.advance(emergencyPairWait + recheckEvery + time.Second)
+		if h.carrierB.Calls() != 2 {
+			t.Fatalf("line 2 has %d calls after the wait, want the next dial beside the first", h.carrierB.Calls())
+		}
+		want := 1
+		if hangsUp {
+			h.a1.HangUp()
+			want = 0
+		} else {
+			h.carrierB.AnswerNewest()
+		}
+		h.advance(time.Second)
+		h.ast.FailChannelReads(first, 0)
+		h.advance(2 * recheckEvery)
+		if h.carrierB.Calls() != want || h.a1.TalksTo(h.carrierB) == hangsUp {
+			t.Errorf("caller gone %v: line 2 has %d calls, talks %v", hangsUp, h.carrierB.Calls(), h.a1.TalksTo(h.carrierB))
+		}
+		endsWithTheCaller(t, h)
+	}
+}
+
+// A call that goes on from its marks alone has two lines, and Asterisk told the mark of
+// the second one later: that line rings on for the call, and its answer connects.
+func TestALineWhoseMarkIsToldLateJoinsACallTakenOverFromItsMarks(t *testing.T) {
+	for _, answered := range []bool{false, true} {
+		h := silentHarness(t, time.Hour)
+		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		h.restart(func() {
+			putSnapshots(h, nil)
+			strayLegOn(t, h, "2")
+			h.ast.FailVariableReads("c1-9", forGood)
+		})
+		h.advance(emergencyPairWait + time.Second)
+		if live := h.liveCalls(); len(live) != 1 || h.carrierA.Calls() != 1 || h.carrierB.Calls() != 1 {
+			t.Fatalf("live calls %+v, line 1 has %d calls, line 2 %d", live, h.carrierA.Calls(), h.carrierB.Calls())
+		}
+		if answered {
+			h.carrierB.Answer()
+			h.settle()
+		}
+		h.ast.FailVariableReads("c1-9", 0)
+		h.advance(2 * recheckEvery)
+		if !answered {
+			if h.carrierA.Calls() != 1 || h.carrierB.Calls() != 1 {
+				t.Fatalf("line 1 has %d calls, line 2 %d, want both to ring on", h.carrierA.Calls(), h.carrierB.Calls())
+			}
+			h.carrierB.Answer()
+			h.settle()
+		}
+		h.advance(time.Second)
+		if !h.a1.TalksTo(h.carrierB) || h.carrierA.Calls() != 0 {
+			t.Fatalf("a1 talks to line 2: %v, line 1 has %d calls: %v", h.a1.TalksTo(h.carrierB), h.carrierA.Calls(), h.ast.Leftovers())
+		}
+		endsWithTheCaller(t, h)
+	}
+}
+
+// Another client had the application since the call's state was read. What it did with
+// the call nobody knows, so only what Asterisk tells now counts: no line is dialled from
+// the old state.
+func TestAnOldStateOfAnEmergencyCallDoesNotOutliveAnotherClient(t *testing.T) {
+	h := callerAlone(t, func(h *routingHarness) { h.ast.FailChannelReads(dialler(h), 3) })
+	before := len(h.carrierA.Dials())
+	h.advance(time.Second)
+	h.ast.Replace()
+	h.ast.Stall("get global variable", forGood)
+	h.ast.Reconnect()
+	h.advance(3 * emergencyPairWait)
+	if n := len(h.carrierA.Dials()); n != before || h.a1.Calls() != 1 {
+		t.Fatalf("line 1 was dialled %d times before Asterisk told the state, a1 has %d calls", n-before, h.a1.Calls())
+	}
+	h.ast.Stall("get global variable", -forGood)
+	h.advance(2 * stockAgain)
+	talksToTheLastDialled(t, h, h.carrierA)
+}
+
+// slowRouting is a database that takes a while.
+type slowRouting struct {
+	RoutingSource
+	takes time.Duration
+}
+
+func (s slowRouting) Routing(ctx context.Context) (*Routing, error) {
+	select {
+	case <-time.After(s.takes):
+		return s.RoutingSource.Routing(ctx)
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// An Asterisk that stands still shortens the questions to it, not those to the database:
+// without the route the call would have no line to try.
+func TestAStillAsteriskDoesNotShortenTheLookForTheRoute(t *testing.T) {
+	h := silentHarness(t, time.Hour)
+	h.restart(func() {
+		h.cfg.CommandTimeout, h.cfg.Routing = 2*time.Second, slowRouting{h.cfg.Routing, 150 * time.Millisecond}
+	})
+	var choices []TrunkChoice
+	if err := h.eng.Exec(t.Context(), func() {
+		silences := takeoverSilences
+		h.eng.silences = &silences
+		choices, _, _ = h.eng.emergencyChoicesAgain(h.eng.calls["c1"], nil, "112")
+		h.eng.silences = nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(choices) != 2 {
+		t.Errorf("the route has %d lines, want 2", len(choices))
+	}
+}

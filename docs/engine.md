@@ -512,7 +512,8 @@ adopts the calls it can rebuild instead of ending them (#2016):
   no longer has it. A call that still rings waits 10 seconds at most: it is then taken over with the
   caller's channel, the line's or the snapshot left open, so a line that answers is connected and the
   next one is dialled. One that talks is only given up on an answer. A snapshot that was read once is
-  kept for the takeover that follows, also when Asterisk does not tell it again. A caller without a
+  kept for the takeover that follows, also when Asterisk does not tell it again, until another client had
+  the application. A caller without a
   line whose snapshot nobody could read waits for it, since only the snapshot tells whether lines are
   left to try. The doubt outlives a reconnect, also one after another client had the application; then
   nothing but the call in doubt is taken over or ended.
@@ -522,7 +523,7 @@ adopts the calls it can rebuild instead of ending them (#2016):
 - The orphan clean-up ends only what it found while that connection lasts. After another client had
   the application, a marked channel nobody could pair is ended only when it has no snapshot: one that
   has a snapshot is in a call of that client. The bridge of an unpaired call stays as long as one of
-  its channels is left alone.
+  its channels is left alone. While the server is not connected, that clean-up waits.
 - An emergency call that was answered is never ended by a takeover, whatever its last snapshot says
   (#2625). The takeover goes on with the bridge of the call's id where there is one: a leg in it
   counts as answered, also when its channel cannot be read, and is preferred to another leg that is
@@ -606,7 +607,7 @@ engine/emergency_takeover_test.go:
 
 | Rule | What the takeover does |
 |---|---|
-| 1. Resumes only an emergency dial (`TestTakeoverRule1ResumesOnlyAnEmergencyDial`) | Only a call whose own emergency dial wrote the place resumes as a dial; for one release also an older snapshot whose ringing callee is a line leg to the emergency number. Everything else keeps the plain ringing takeover (`adoptedRing`), which connects an answer and ends the call at the first failure: a phone, a mobile or an outside number the emergency service was handed on to, and channels paired without a snapshot. |
+| 1. Resumes only an emergency dial (`TestTakeoverRule1ResumesOnlyAnEmergencyDial`) | Only a call whose own emergency dial wrote the place resumes as a dial; for one release also an older snapshot whose ringing callee is a line leg to the emergency number. Everything else keeps the plain ringing takeover (`adoptedRing`), which connects an answer and ends the call at the first failure: a phone, a mobile or an outside number the emergency service was handed on to, and channels paired without a snapshot. A line leg of such a call whose mark or channel is read later rings on for it until one answers. |
 | 2. The call's line legs (`TestTakeoverRule2TheCallsLineLegs`) | Every live channel Asterisk has that is marked as the call's callee on a line endpoint, named in the snapshot or not. A channel that cannot be read counts as alive. A channel whose mark cannot be read, or that has the mark and cannot be read itself, holds the next hop for the pair wait (10 s) at most; after that the next hop may go out, but the engine never hangs that channel up: once both can be read and it is the call's, it joins the dial, or is released as answered elsewhere if the caller already talks. |
 | 3. What happens to the line legs (`TestTakeoverRule3WhatHappensToTheLineLegs`) | All are taken over. An answer on any of them connects the caller, and the others are ended as answered elsewhere only after the caller is connected. Otherwise the engine hangs none up and dials none again. A leg that cannot be read is asked about every 3 s until a read works. |
 | 4. A live leg's ring time (`TestTakeoverRule4ALiveLegsRingTime`) | Its own start plus the ring time: the place's end for the hop it names, the start an older snapshot gives its hop, the channel's creation for a leg no snapshot names. The ring time is the emergency ring time per line while another hop is to go (a hop of the route, or a hop left at the ring time to go back to), else the outbound ring time. When it runs out the dial leaves the line, keeps it to go back to and tries the next hop, or on the last hop gives up, as without the restart (#2264). A leg the engine learns only after the takeover (`TestTakeoverRule4ALegLearnedLate`) has the same ring time from its channel's creation, also when that is over by then; beside another live leg the later end counts, and a line that rings is no hop to go. A leg the snapshot names and that Asterisk still cannot tell about when its ring time is over (`TestTakeoverRule4ALegUnreadAtItsRingTime`) is kept for the pair wait at most, counted from that end or from when the engine learned of it, and asked about every 3 s: it may have answered while no engine ran. |

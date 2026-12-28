@@ -876,7 +876,8 @@ type doubt struct {
 	call    string
 	chans   []asterisk.ChannelID
 	bridges []asterisk.BridgeID
-	// known is the emergency call's snapshot, once it could be read
+	// known is the emergency call's snapshot, once it could be read, until another
+	// client had the application
 	known *adoptSnapshot
 	// ask is what Asterisk has to answer before the takeover is tried again
 	ask func(ctx context.Context, p asterisk.Port) error
@@ -988,6 +989,9 @@ func (e *Engine) doubtEmergency(s adoptSnapshot, known bool, marked []asterisk.C
 	if wait := until.Sub(e.now()); wait > 0 {
 		d.due = e.after(wait, func() {
 			d.due = nil
+			if !known && len(s.Legs) == 1 {
+				e.log.Warn("an emergency caller waits without a line: Asterisk does not tell the call's state, which says whether lines are left to try", "call", s.Call)
+			}
 			e.askNow(d)
 		})
 	}
@@ -1288,7 +1292,8 @@ type unpairedChannel struct {
 // bridges that no call took. The journal closed their call's record at
 // its start. A channel that still talks to another one of its call is left
 // alone and asked about again (#2625). The bridge stays as long as one of its
-// channels does.
+// channels does. While the server is not connected it waits: commands reach
+// Asterisk then too, but another client may have the application and the call.
 //
 // One whose mark could not be read at the takeover goes back to it once its
 // mark can be read: it is an ordinary call's (#3028), or one of an emergency
@@ -1296,6 +1301,10 @@ type unpairedChannel struct {
 func (e *Engine) endUnpaired(chans []unpairedChannel) {
 	if e.isLeaving() {
 		return // the next server looks for them itself
+	}
+	if !e.connected {
+		e.after(recheckEvery, func() { e.endUnpaired(chans) })
+		return
 	}
 	var back []asterisk.ChannelID
 	stays := map[asterisk.BridgeID]bool{}
@@ -1720,7 +1729,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 			if s.RingBack != "" {
 				// The transferrer is rung again when the target does not
 				// answer, as without the restart
-				ctx, cancel := e.command()
+				ctx, cancel := e.lookup()
 				u, err := c.Directory().Extension(ctx, s.RingBack)
 				cancel()
 				if err == nil {
@@ -1882,7 +1891,7 @@ func (e *Engine) adoptWaiting(c *Call, s adoptSnapshot, r RingTakeover, legs []*
 	c.app = r
 	rings := slices.Clone(legs[1:])
 	for _, sl := range waited {
-		ctx, cancel := e.command()
+		ctx, cancel := e.lookup()
 		dev, err := e.deviceOf(ctx, EndpointPrefix+sl.DeviceID)
 		cancel()
 		if err != nil || dev.ID != sl.DeviceID {
@@ -2061,7 +2070,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string, late bool) (*Leg, string)
 		}
 	}
 	if sl.DeviceID != "" {
-		ctx, cancel := e.command()
+		ctx, cancel := e.lookup()
 		dev, err := e.deviceOf(ctx, EndpointPrefix+sl.DeviceID)
 		cancel()
 		if err != nil || dev.ID != sl.DeviceID {
@@ -2099,7 +2108,7 @@ func (e *Engine) adoptRecordOf(s adoptSnapshot, legs []*Leg) (CallRecord, int) {
 	} else if e.noHistory {
 		rec.Continued = true
 	} else if r, ok := e.cfg.Journal.(JournalReader); ok {
-		ctx, cancel := e.command()
+		ctx, cancel := e.lookup()
 		hl, hs, found, err := r.History(ctx, s.Call)
 		cancel()
 		if err != nil {

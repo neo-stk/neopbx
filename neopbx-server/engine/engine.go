@@ -757,6 +757,12 @@ func (e *Engine) stopTimers() {
 // and the loop serves no other call until the look is over.
 const takeoverSilences = 2
 
+// lookup returns a context for a question to the database, which an Asterisk that
+// stands still does not shorten (command).
+func (e *Engine) lookup() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(e.runCtx, e.cfg.CommandTimeout)
+}
+
 // command returns a context for one Asterisk command.
 func (e *Engine) command() (context.Context, context.CancelFunc) {
 	timeout, silences := e.cfg.CommandTimeout, e.silences
@@ -1146,6 +1152,9 @@ func (e *Engine) takeStock(ours bool) {
 	}
 	if !ours {
 		for _, d := range about {
+			// What the other client did with the call nobody knows: only what
+			// Asterisk tells from now on counts
+			d.known = nil
 			e.askDoubt(d)
 		}
 	}
