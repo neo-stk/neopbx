@@ -49,20 +49,62 @@ void main() {
     });
   }
 
-  test('a handshake of the call engine that opens after its time is closed', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
-    final closed = Completer<int?>();
-    server.listen((request) async {
-      await Future<void>.delayed(limit * 2);
-      // ignore: close_sinks
-      final socket = await WebSocketTransformer.upgrade(request, protocolSelector: (_) => 'sip');
-      socket.listen(null, onDone: () => closed.complete(socket.closeCode));
-    });
+  test('a handshake of the call engine without an answer in time is closed', () async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    final closed = Completer<void>();
+    server.listen((socket) => socket.listen(null, onDone: closed.complete, onError: (Object _) => closed.complete()));
     await expectLater(
       ce.IoSipSocket.connect(Uri.parse('ws://127.0.0.1:${server.port}/ws/sip'), connectTimeout: limit),
       throwsA(isA<ce.SipSocketConnectException>().having((e) => e.timedOut, 'timedOut', isTrue)),
     );
-    expect(await closed.future.timeout(const Duration(seconds: 3)), 1000);
+    await closed.future.timeout(const Duration(seconds: 2));
+  });
+
+  test('one that opened in time stays open', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      // ignore: close_sinks
+      final socket = await WebSocketTransformer.upgrade(request, protocolSelector: (_) => 'sip');
+      socket.listen(socket.add);
+    });
+    final socket = await ce.IoSipSocket.connect(
+      Uri.parse('ws://127.0.0.1:${server.port}/ws/sip'),
+      connectTimeout: const Duration(seconds: 5),
+    );
+    await Future<void>.delayed(limit);
+    final answer = socket.messages.first;
+    socket.send('still here');
+    expect(await answer.timeout(const Duration(seconds: 2)), 'still here');
+    await socket.close();
+  });
+
+  test('a server that takes a given-up handshake late loses it at once', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final over = Completer<void>();
+    server.listen((request) async {
+      await Future<void>.delayed(limit * 2);
+      try {
+        // ignore: close_sinks
+        final socket = await WebSocketTransformer.upgrade(request, protocolSelector: (_) => 'sip');
+        socket.listen(null, onDone: over.complete, onError: (Object _) {});
+      } on Object {
+        over.complete();
+      }
+    });
+    await expectLater(
+      openAppSocket(
+        ServerAddress.parse('http://127.0.0.1:${server.port}', allowPlainHttp: true).$1!,
+        '/ws/sip',
+        protocols: const ['sip'],
+        authHeaders: (_, _) async => const {},
+        client: HttpClient(),
+        timeout: limit,
+      ),
+      throwsA(isA<TimeoutException>()),
+    );
+    await over.future.timeout(const Duration(seconds: 3));
   });
 }
