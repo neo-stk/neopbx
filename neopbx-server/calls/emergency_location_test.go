@@ -247,12 +247,14 @@ func TestASilentLineCostsAnEmergencyCallItsLocationOnly(t *testing.T) {
 }
 
 // standsAfterAsked freezes Asterisk as soon as it said that nothing came back from
-// a line, for the next time in stands.
+// a line, for the next time in stands. goesOn gets the moment it goes on: Docker may
+// take seconds to freeze it on a busy machine.
 type standsAfterAsked struct {
 	asterisk.Port
 	t      *testing.T
 	pbx    func() *calls.PBX
 	stands chan time.Duration
+	goesOn chan time.Time
 }
 
 func (p standsAfterAsked) Variable(ctx context.Context, id asterisk.ChannelID, name string) (string, error) {
@@ -267,9 +269,11 @@ func (p standsAfterAsked) Variable(ctx context.Context, id asterisk.ChannelID, n
 			p.t.Error(err)
 		}
 		time.AfterFunc(stands, func() {
+			now := time.Now()
 			if err := docker.UnpauseContainer(context.Background(), box); err != nil {
 				p.t.Error(err)
 			}
+			p.goesOn <- now
 		})
 	default:
 	}
@@ -285,22 +289,24 @@ func (p standsAfterAsked) Variable(ctx context.Context, id asterisk.ChannelID, n
 func TestAsteriskStandsStillAsASilentLineIsAskedAboutTheLocation(t *testing.T) {
 	t.Parallel()
 	var pbx *calls.PBX
-	stands := make(chan time.Duration, 1)
+	stands, goesOn := make(chan time.Duration, 1), make(chan time.Time, 1)
 	pbx, ctx, what, waitFor := locationProvider(t, "16", func(cfg *engine.Config) {
 		cfg.CommandTimeout = 1500 * time.Millisecond
-		cfg.Asterisk = standsAfterAsked{cfg.Asterisk, t, func() *calls.PBX { return pbx }, stands}
+		cfg.Asterisk = standsAfterAsked{cfg.Asterisk, t, func() *calls.PBX { return pbx }, stands, goesOn}
+		// Not over while Asterisk stands still
+		cfg.Routing.(engine.StaticRouting).R.EmergencyRing = time.Minute
 	})
 	dial := func(d time.Duration) (*phonefarm.Call, time.Duration) {
 		t.Helper()
 		stands <- d
-		start := time.Now()
 		out, err := pbx.Phone("a1").Dial(ctx, "112")
 		must(t, err)
 		must(t, out.WaitAnswered(ctx))
 		if len(stands) != 0 {
-			t.Error("Asterisk did not stand still")
+			t.Fatal("Asterisk did not stand still")
 		}
-		return out, time.Since(start)
+		answered := time.Now()
+		return out, answered.Sub(<-goesOn)
 	}
 
 	out, took := dial(4500 * time.Millisecond)
@@ -308,8 +314,8 @@ func TestAsteriskStandsStillAsASilentLineIsAskedAboutTheLocation(t *testing.T) {
 	waitFor(1, "with INVITE", "with answers", "with ACK")
 	time.Sleep(3 * time.Second)
 	must(t, out.HearsOnly(ctx, phonefarm.Tones[0]))
-	if got := what(2); len(got) > 0 || took > 10*time.Second {
-		t.Errorf("answered after %s; a second call: %q", took, got)
+	if got := what(2); len(got) > 0 || took > 5*time.Second {
+		t.Errorf("answered %s after Asterisk went on; a second call: %q", took, got)
 	}
 	must(t, out.Hangup(ctx))
 	waitFor(1, "with INVITE", "with answers", "with ACK", "with BYE")
@@ -318,8 +324,8 @@ func TestAsteriskStandsStillAsASilentLineIsAskedAboutTheLocation(t *testing.T) {
 	must(t, out.HearsOnly(ctx, phonefarm.Tones[1]))
 	waitFor(2, "with INVITE")
 	waitFor(3, "without INVITE", "without answers", "without ACK")
-	if got := what(4); len(got) > 0 || took > 10*time.Second {
-		t.Errorf("answered after %s; one more call: %q", took, got)
+	if got := what(4); len(got) > 0 || took > 5*time.Second {
+		t.Errorf("answered %s after Asterisk went on; one more call: %q", took, got)
 	}
 	must(t, out.Hangup(ctx))
 	for _, id := range []string{"c1", "c2"} {
