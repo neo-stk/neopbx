@@ -220,15 +220,16 @@ export function listServers(signal?: AbortSignal): Promise<DiscordServer[]> {
 	return api(wrapped(DiscordServerPage), '/api/discord/servers', { signal }).then((p) => p.items);
 }
 
-const server = (botId: string, guildId: string) =>
-	`/api/discord/servers/${encodeURIComponent(botId)}/${encodeURIComponent(guildId)}`;
-
 /** The standard sounds, by what they are for */
 export type DiscordSound = 'join' | 'leave' | 'ring';
 export const soundPath = (sound: DiscordSound) => `/api/discord/sounds/${sound}`;
 
 export function listRoles(botId: string, guildId: string, signal?: AbortSignal): Promise<DiscordRole[]> {
-	return api(wrapped(DiscordRolePage), `${server(botId, guildId)}/roles`, { signal }).then((p) => p.items);
+	return api(
+		wrapped(DiscordRolePage),
+		`/api/discord/servers/${encodeURIComponent(botId)}/${encodeURIComponent(guildId)}/roles`,
+		{ signal }
+	).then((p) => p.items);
 }
 
 export function listVoiceChannels(
@@ -236,9 +237,11 @@ export function listVoiceChannels(
 	guildId: string,
 	signal?: AbortSignal
 ): Promise<DiscordVoiceChannel[]> {
-	return api(wrapped(DiscordVoiceChannelPage), `${server(botId, guildId)}/channels`, { signal }).then(
-		(p) => p.items
-	);
+	return api(
+		wrapped(DiscordVoiceChannelPage),
+		`/api/discord/servers/${encodeURIComponent(botId)}/${encodeURIComponent(guildId)}/channels`,
+		{ signal }
+	).then((p) => p.items);
 }
 
 export function listChannels(
