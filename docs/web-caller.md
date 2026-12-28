@@ -362,7 +362,7 @@ while the other goes on. What Asterisk does, and what NeoPBX sets for it:
 
 | Setting on a web device's endpoint | Value | Why |
 |---|---|---|
-| `rtp_timeout` | 45 | Asterisk hangs up a call that sent it nothing on any of its streams for this long, neither audio nor video: a tab that was closed or a laptop that went to sleep. The web caller restarts ICE within 30 seconds of a network change, so a call that recovers is never hit. Without it such a call stayed up on Asterisk's side until the far end hung up. |
+| `rtp_timeout` | 45 | Asterisk hangs up a call from which it read no packet on any of its streams for this long: a tab that was closed or a laptop that went to sleep. Every packet counts, not only audio and video: a browser or an app that is muted and sends no sound still sends ICE checks and RTCP reports every few seconds, as long as its connection exists. The web caller restarts ICE within 30 seconds of a network change, so a call that recovers is never hit. Without it such a call stayed up on Asterisk's side until the far end hung up. |
 | `rtp_timeout_hold` | 300 | The same on hold. The browser keeps sending audio on hold, but the far end may hold a call for long. After a hold the 45 seconds count from the resume. |
 | `timers` | `no` | The web caller never asks for session timers. With them Asterisk may send its own refresh re-INVITE, and one that meets a socket that is reconnecting ends the call. Liveness comes from `rtp_timeout` and the socket instead. |
 
