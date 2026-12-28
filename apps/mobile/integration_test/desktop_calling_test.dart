@@ -267,6 +267,9 @@ void main() {
     await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
 
     // 7. Hang up.
+    // Muted: the next call starts that way (#3291)
+    await tester.tap(find.bySemanticsLabel('Mute'));
+    await waitUntil(tester, () => callService.current?.muted ?? false, label: 'muted before the hang-up');
     await tester.tap(find.text('Hang up'));
     await waitUntil(tester, () => callService.current == null, label: 'outgoing call ended');
     await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
@@ -280,6 +283,11 @@ void main() {
     await tester.tap(find.text('Answer'));
     await waitUntil(tester, () => callService.current?.phase == CallPhase.active, label: 'incoming call answered');
     await pumpWhileWaiting(tester, control.post('/step/wait-b-answered'));
+    // It started muted: the microphone opens now, and the other side hears it
+    expect(callService.current?.muted, isTrue);
+    await waitForFinder(tester, find.byType(ActiveCallScreen));
+    await tester.tap(find.bySemanticsLabel('Mute'));
+    await waitUntil(tester, () => !(callService.current?.muted ?? true), label: 'incoming call unmuted');
     await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
     await tester.tap(find.text('Hang up'));
     await waitUntil(tester, () => callService.current == null, label: 'incoming call ended');
