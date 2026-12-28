@@ -247,6 +247,25 @@ void main() {
     await tester.tap(find.descendant(of: sheet, matching: find.text('Done')));
     await tester.pump(const Duration(milliseconds: 300));
 
+    // 6b. A key pressed while muted arrives too, and before the microphone is on again (#3298).
+    await tester.tap(find.bySemanticsLabel('Mute'));
+    await waitUntil(tester, () => callService.current?.muted ?? false, label: 'muted');
+    // The last sound is out
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Keypad'));
+    await waitForFinder(tester, find.byType(KeypadSheet));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.descendant(of: find.byType(KeypadSheet), matching: find.bySemanticsLabel('7')));
+    await pumpWhileWaiting(
+      tester,
+      control.post('/step/verify-dtmf', const <String, Object?>{'keys': '159#7', 'muted': true}),
+    );
+    await tester.tap(find.descendant(of: find.byType(KeypadSheet), matching: find.text('Done')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.bySemanticsLabel('Mute'));
+    await waitUntil(tester, () => !(callService.current?.muted ?? true), label: 'unmuted');
+    await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+
     // 7. Hang up.
     await tester.tap(find.text('Hang up'));
     await waitUntil(tester, () => callService.current == null, label: 'outgoing call ended');
