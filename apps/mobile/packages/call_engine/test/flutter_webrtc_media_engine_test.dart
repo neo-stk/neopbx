@@ -368,6 +368,7 @@ void main() {
   );
 
   group('a muted microphone (#3291)', () {
+    setUp(() => FlutterWebRtcPeerConnection.tryAgainAfter = const Duration(milliseconds: 60));
     late FlutterWebRtcPeerConnection pc;
     late FlutterWebRtcLocalAudioTrack mic;
 
@@ -449,6 +450,56 @@ void main() {
       mic.enabled = true;
       await settle();
       expect(sent(), isEmpty);
+    });
+
+    test('a call muted while it is up sends again after the other side changed it', () async {
+      await pc.attachLocalTrack(mic);
+      expect(senderActive, isTrue);
+      mic.enabled = false;
+      // The other side holds, or its network changed: a new offer
+      await pc.createAnswer(direction: SdpDirection.sendrecv);
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isTrue, reason: 'unmuted, the other side hears it');
+    });
+
+    test('tries on when WebRTC refuses to switch it on', () async {
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      expect(senderActive, isFalse);
+      refusedParameters = 4;
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isFalse, reason: 'refused twice');
+      await Future<void>.delayed(FlutterWebRtcPeerConnection.tryAgainAfter * 2.5);
+      expect(refusedParameters, 0);
+      expect(senderActive, isTrue);
+    });
+
+    test('muted again before it could be switched on, it waits for the next time', () async {
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      refusedParameters = 2;
+      mic.enabled = true;
+      await settle();
+      mic.enabled = false;
+      await Future<void>.delayed(FlutterWebRtcPeerConnection.tryAgainAfter * 1.5);
+      expect(senderActive, isFalse, reason: 'muted');
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isTrue);
+    });
+
+    test('a call that ends no longer tries', () async {
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      refusedParameters = 1000;
+      mic.enabled = true;
+      await settle();
+      await pc.close();
+      calls.clear();
+      await Future<void>.delayed(FlutterWebRtcPeerConnection.tryAgainAfter * 1.5);
+      expect(calls, isEmpty);
     });
 
     test('never leaves an unmuted call silent when WebRTC refuses once', () async {

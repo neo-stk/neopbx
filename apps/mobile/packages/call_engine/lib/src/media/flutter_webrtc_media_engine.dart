@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
@@ -190,6 +191,7 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
     final native = track is FlutterWebRtcLocalAudioTrack ? track : null;
     _local?._waiting.remove(this);
     _local = native;
+    _again?.cancel();
     if (native != null && !native.enabled) {
       // WebRTC records for every connection that sends, also one with a
       // silent track or none: the system would show the microphone in use
@@ -202,17 +204,21 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
       await _keepSilent();
       return;
     }
-    await _send(native);
+    if (!await _send(native)) {
+      _tryAgain(native!);
+    }
   }
 
   /// Sends nothing while the microphone waits to be unmuted. Before the two
   /// sides agreed on the media the sender has no encoding to switch off, so
-  /// this comes again once they have.
+  /// this comes again once they have. That includes a new agreement in a call
+  /// muted while it was up, whose track is attached.
   Future<void> _keepSilent() async {
     final local = _local;
     if (_closed || local == null || local.enabled) {
       return;
     }
+    local._waiting.add(this);
     await _setActive(await _findAudioSender(), false);
     if (local.enabled) {
       // Unmuted meanwhile
@@ -224,21 +230,26 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
 
   bool _active = true;
 
-  /// Lets the connection send, or not. The media stays as agreed.
+  /// How long a microphone WebRTC did not switch on waits for the next try.
+  @visibleForTesting
+  static Duration tryAgainAfter = const Duration(seconds: 1);
+
+  /// Lets the connection send, or not. The media stays as agreed. False when
+  /// it could not be switched on.
   ///
   /// Not switched off, the call goes on as it is, with the microphone open.
   /// Switched on again it has to be, or the other side hears nothing: tried
   /// twice, with the sender's parameters as they are then.
-  Future<void> _setActive(rtc.RTCRtpSender? sender, bool active) async {
+  Future<bool> _setActive(rtc.RTCRtpSender? sender, bool active) async {
     if (sender == null || _active == active) {
-      return;
+      return true;
     }
     var at = sender;
     for (var tries = active ? 2 : 1; tries > 0; tries--) {
       try {
         final encodings = at.parameters.encodings ?? <rtc.RTCRtpEncoding>[];
         if (encodings.isEmpty && !active) {
-          return;
+          return true;
         }
         // Only this goes back: the desktop's plugin reads a limit that is not
         // set as 0, and written back that would be the limit
@@ -254,7 +265,7 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
         );
         if (await at.setParameters(change)) {
           _active = active;
-          return;
+          return true;
         }
       } catch (_) {
         // The plugin throws when WebRTC refuses the parameters.
@@ -263,33 +274,50 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
         at = await _findAudioSender() ?? at;
       }
     }
-    if (active) {
-      throw StateError('The microphone could not be switched on for the call');
-    }
+    return !active;
   }
 
-  Future<void> _send(FlutterWebRtcLocalAudioTrack? native) async {
+  /// False when the connection has the track and does not send it.
+  Future<bool> _send(FlutterWebRtcLocalAudioTrack? native) async {
     final sender = await _findAudioSender();
     if (sender != null) {
       await sender.replaceTrack(native?.nativeTrack);
-      if (native != null) {
-        await _setActive(sender, true);
-      }
-      return;
+      return native == null || await _setActive(sender, true);
     }
     if (native != null) {
       await _pc.addTrack(native.nativeTrack, native.nativeStream);
     }
+    return true;
   }
+
+  Timer? _again;
 
   Future<void> _attachUnmuted(FlutterWebRtcLocalAudioTrack track) async {
     if (_closed || !identical(_local, track)) {
       return;
     }
+    if (!track.enabled) {
+      // Muted again meanwhile
+      track._waiting.add(this);
+      return;
+    }
+    var sends = false;
     try {
-      await _send(track);
+      sends = await _send(track);
     } catch (_) {
-      // A connection that closes meanwhile.
+      // Tried again below, unless the connection closes.
+    }
+    if (!sends) {
+      _tryAgain(track);
+    }
+  }
+
+  /// An unmuted call the other side does not hear tries on until it does, is
+  /// muted or ends.
+  void _tryAgain(FlutterWebRtcLocalAudioTrack track) {
+    _again?.cancel();
+    if (!_closed) {
+      _again = Timer(tryAgainAfter, () => unawaited(_attachUnmuted(track)));
     }
   }
 
@@ -506,6 +534,7 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
       return;
     }
     _closed = true;
+    _again?.cancel();
     _local?._waiting.remove(this);
     _remoteAudioTracks.clear();
     _iceState = PeerIceState.closed;
