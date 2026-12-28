@@ -1468,7 +1468,9 @@ void main() {
     final container = await _desktop(tester, printer, FakeFaxRepository(boxes: []));
     container.read(stripProvider.notifier).show(StripSection.settings);
     await _settle(tester);
-    expect(find.byKey(const ValueKey('topic-fax')), findsNothing);
+    await openSettingsTopic(tester, 'fax');
+    expect(find.byKey(const ValueKey('desktop-fax-printer')), findsNothing);
+    expect(find.byKey(const ValueKey('settings-notify-fax')), findsOneWidget);
     expect(printer.applied.single.want, isFalse);
     expect(printer.stopped, isFalse);
   }, variant: linux);

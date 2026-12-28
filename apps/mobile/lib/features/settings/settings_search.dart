@@ -130,7 +130,6 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
       text.settingsNotifyMessages,
       text.settingsNotifyHidePreview,
       text.settingsNotifyVoicemail,
-      if (rows.hasFax && rows.faxAlert == null) text.settingsNotifyFax,
       text.settingsNotifyMissed,
       for (final row in rows.permission.whereType<LineRow>()) row.label,
     ],
@@ -173,15 +172,19 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
     index(
       SettingsTopic.fax,
       [
-        text.desktopFaxSettingsTitle,
-        text.desktopFaxBackgroundSwitch,
-        if (defaultTargetPlatform == TargetPlatform.windows) text.desktopFaxPreviewReadySwitch,
+        if (rows.hasPrinter) ...[
+          text.desktopFaxSettingsTitle,
+          text.desktopFaxBackgroundSwitch,
+          if (defaultTargetPlatform == TargetPlatform.windows) text.desktopFaxPreviewReadySwitch,
+        ],
         text.settingsNotifications,
       ],
       aliases: {
-        text.desktopSearchPrinter: text.desktopFaxSettingsTitle,
-        text.desktopFaxSetup: text.desktopFaxSettingsTitle,
-        text.desktopFaxRemove: text.desktopFaxSettingsTitle,
+        if (rows.hasPrinter) ...{
+          text.desktopSearchPrinter: text.desktopFaxSettingsTitle,
+          text.desktopFaxSetup: text.desktopFaxSettingsTitle,
+          text.desktopFaxRemove: text.desktopFaxSettingsTitle,
+        },
         text.settingsNotifyFax: text.settingsNotifications,
       },
     );

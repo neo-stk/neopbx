@@ -11,7 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/logging/app_log.dart';
+import 'package:neopbx/core/phone_systems/connection.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
@@ -134,6 +136,7 @@ Future<(ProviderContainer, FixedDesktopWindow)> _pump(
   double pixelRatio = 3,
   Locale? locale,
   Size size = const Size(416, 720),
+  bool connectedFax = false,
 }) async {
   window ??= FixedDesktopWindow(DockCapabilities(mode));
   final calls = callSource ?? _Calls();
@@ -144,6 +147,7 @@ Future<(ProviderContainer, FixedDesktopWindow)> _pump(
     textScale: textScale,
     pixelRatio: pixelRatio,
     locale: locale,
+    connectedFax: connectedFax,
     extraPrefs: {'desktop.dock': docked ? 'true' : 'false', ...extraPrefs},
     overrides: [
       desktopWindowProvider.overrideWithValue(window),
@@ -493,6 +497,32 @@ void main() {
       expect(find.byKey(const ValueKey('strip-fax')), findsOneWidget);
       final settings = tester.getRect(find.byKey(const ValueKey('strip-settings')));
       expect(settings.bottom <= _smallestInside.height, isTrue);
+    }, variant: _desktop);
+
+    testWidgets('Fax is on the strip before the connection is made, and loads until then', (tester) async {
+      final made = <Completer<ServerConnection?>>[];
+      await _pump(
+        tester,
+        docked: false,
+        connectedFax: true,
+        overrides: [
+          connectionProvider.overrideWith((ref, id) {
+            made.add(Completer());
+            return made.last.future;
+          }),
+        ],
+      );
+      await tester.tap(find.byKey(const ValueKey('strip-fax')));
+      await _settle(tester);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byKey(const ValueKey('fax-no-box')), findsNothing);
+      made.single.complete(null);
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('strip-fax')), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      await _settle(tester);
+      expect(made, hasLength(2), reason: 'a connection that could not be made is asked for again');
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
     }, variant: _desktop);
 
     testWidgets('where the system can dock, the app is still a window: strip and content, nothing folds', (

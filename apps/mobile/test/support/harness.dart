@@ -198,6 +198,8 @@ Future<ProviderContainer> pumpApp(
   ChatLocalNotifier? chatNotifier,
   ChatPlatform? chatPlatform,
   FaxRepository? faxRepository,
+  // Fax over the phone system's connection, as in the app, instead of [faxRepository].
+  bool connectedFax = false,
   FaxFilePlatform? faxFiles,
   FaxScanner? faxScanner,
 }) async {
@@ -233,7 +235,10 @@ Future<ProviderContainer> pumpApp(
     recentRepositoryProvider.overrideWithValue(FakeRecentRepository.empty()),
     // No fax unless a test gives the account a fax server: what a plain SIP
     // account shows (P81).
-    faxRepositoryProvider.overrideWithValue(faxRepository),
+    if (!connectedFax) ...[
+      faxRepositoryProvider.overrideWithValue(faxRepository),
+      faxAvailableProvider.overrideWith((ref) => ref.watch(faxRepositoryProvider) != null),
+    ],
     startPrinterProvider.overrideWithValue(({required wanted}) async => null),
     faxFilePlatformProvider.overrideWithValue(faxFiles ?? FakeFaxFiles()),
     faxScannerProvider.overrideWithValue(faxScanner ?? FakeFaxScanner()),
