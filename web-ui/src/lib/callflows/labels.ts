@@ -357,6 +357,40 @@ export const ADD_KEY: Readonly<Record<string, string>> = {
 	show_caller_as: 'callflows.story.add.show_caller_as'
 };
 
+/** A few words under each step in the sidebar */
+export const SHORT_KEY: Readonly<Record<string, string>> = {
+	play: 'callflows.story.short.play',
+	menu: 'callflows.story.short.menu',
+	transfer: 'callflows.story.short.transfer',
+	office_hours: 'callflows.story.short.office_hours',
+	record: 'callflows.story.short.record',
+	email: 'callflows.story.short.email',
+	disconnect: 'callflows.story.short.disconnect',
+	input: 'callflows.story.short.input',
+	speech_input: 'callflows.story.short.speech_input',
+	set_language: 'callflows.story.short.set_language',
+	discord: 'callflows.story.short.discord',
+	condition: 'callflows.story.short.condition',
+	date_time: 'callflows.story.short.date_time',
+	queue_status: 'callflows.story.short.queue_status',
+	loop: 'callflows.story.short.loop',
+	http_request: 'callflows.story.short.http_request',
+	lookup: 'callflows.story.short.lookup',
+	send_sms: 'callflows.story.short.send_sms',
+	chat_post: 'callflows.story.short.chat_post',
+	webhook_event: 'callflows.story.short.webhook_event',
+	make_call: 'callflows.story.short.make_call',
+	sub_flow: 'callflows.story.short.sub_flow',
+	go_back: 'callflows.story.short.go_back',
+	record_call: 'callflows.story.short.record_call',
+	tag_call: 'callflows.story.short.tag_call',
+	show_caller_as: 'callflows.story.short.show_caller_as',
+	agent_login: 'callflows.story.short.agent_login',
+	set: 'callflows.story.short.set',
+	extension_status: 'callflows.story.short.extension_status',
+	log: 'callflows.story.short.log'
+};
+
 /** The steps in the picker: the common ones first, then the rest by what they are for */
 export const STEP_GROUPS: readonly { key: string; types: readonly string[] }[] = [
 	{

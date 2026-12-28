@@ -45,7 +45,8 @@ export const step = (page: Page, words: string | RegExp): Locator =>
 export const plus = (page: Page, name: string | RegExp): Locator => flow(page).getByRole('button', { name });
 
 /** The visible ends of ways that lead nowhere */
-export const openEnds = (page: Page): Locator => flow(page).getByRole('button', { name: /^Add step$/ });
+export const openEnds = (page: Page): Locator =>
+	flow(page).locator('button:is([data-key^="end:"], [data-key^="open:"])', { hasText: 'Add step' });
 
 /** The settings of the selected step */
 export const panel = (page: Page, title: string | RegExp): Locator =>

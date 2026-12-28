@@ -30,6 +30,8 @@ export const FlowNode = v.object({
 	label: v.string(),
 	x: v.number(),
 	y: v.number(),
+	/** How far from its own place on the map a person put it; missing when it stands there */
+	offset: v.optional(v.object({ x: v.number(), y: v.number() })),
 	config: Config
 });
 export type FlowNode = v.InferOutput<typeof FlowNode>;

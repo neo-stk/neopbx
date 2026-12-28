@@ -14,9 +14,7 @@
 	import { portal } from '#lib/ui/portal.ts';
 	import type { Designer, Picking } from './designer.svelte.ts';
 	import { stepIcon } from './icons.ts';
-	import { ADD_KEY, STEP_GROUPS, textOf, TYPE_ABOUT_KEY } from './labels.ts';
-	import { componentOf } from './model.ts';
-	import { typeReason } from './restricted.ts';
+	import { matches, stepChoices } from './choices.ts';
 
 	let { d, picking: given }: { d: Designer; picking: Picking } = $props();
 
@@ -40,15 +38,9 @@
 		take: () => void;
 	}
 
-	const words = (s: string) => s.toLocaleLowerCase();
-	const matches = (...texts: string[]) => {
-		const q = words(query.trim());
-		return !q || texts.some((x) => words(x).includes(q));
-	};
-
 	const steps = $derived(
 		d.targets
-			.filter((x) => matches(x.label))
+			.filter((x) => matches(query, x.label))
 			.map((x): Choice => ({
 				id: `at:${x.value}`,
 				group: t('callflows.story.go_on_at'),
@@ -63,24 +55,19 @@
 	const choices = $derived.by(() => {
 		if (goOn) return steps;
 		const out: Choice[] = [];
-		for (const g of STEP_GROUPS)
-			for (const type of g.types) {
-				if (!componentOf(d.catalogue, type)) continue;
-				const name = textOf(ADD_KEY, type);
-				if (!matches(name, textOf(TYPE_ABOUT_KEY, type, ''))) continue;
-				const reason = typeReason(d.restricted, type);
+		for (const { group, steps: list } of stepChoices(d, query))
+			for (const { type, name, reason } of list)
 				out.push({
 					id: type,
-					group: t(g.key),
+					group,
 					icon: stepIcon(type),
 					name,
 					note: reason,
 					disabled: !!reason,
 					take: () => d.add(type, picking.ways)
 				});
-			}
 		const more = t('callflows.story.group.flow');
-		if (d.canPaste() && matches(t('callflows.story.paste')))
+		if (d.canPaste() && matches(query, t('callflows.story.paste')))
 			out.push({
 				id: 'paste',
 				group: more,

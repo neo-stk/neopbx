@@ -217,7 +217,7 @@ test.describe('call flows as the owner', () => {
 			await page.setViewportSize({ width, height });
 			await openFlow(page, 'Order line');
 			const box = (await page.locator('.map').boundingBox())!;
-			expect((box.width * box.height) / (width * height)).toBeGreaterThanOrEqual(0.8);
+			expect((box.width * box.height) / (width * height)).toBeGreaterThanOrEqual(0.75);
 			expect(
 				await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
 			).toBeLessThanOrEqual(0);
@@ -299,22 +299,97 @@ test.describe('call flows as the owner', () => {
 		await expect(page.getByRole('heading', { name: 'Steps no call reaches' })).toHaveCount(0);
 	});
 
-	test('the map pans with the wheel and the background, zooms with Ctrl and the wheel, and fits', async ({
+	test('a step dropped on free room stays there with what follows it, also after a save; Tidy up puts it back', async ({
+		page,
+		alone
+	}) => {
+		await alone(SEEDED_FLOWS);
+		await openFlow(page, 'Order line');
+		const box = async (words: string | RegExp) => (await step(page, words).boundingBox())!;
+		const shop = await box('Ask shop.example');
+		const under = await box('Check which of these');
+		const start = await box('When someone calls');
+		await page.mouse.move(shop.x + 60, shop.y + 20);
+		await page.mouse.down();
+		await page.mouse.move(shop.x - 40, shop.y + 60, { steps: 6 });
+		await page.mouse.move(shop.x - 57, shop.y + 71, { steps: 3 });
+		await page.mouse.up();
+		const placed = await box('Ask shop.example');
+		// A click with an unsteady hand moves nothing, and its menu puts one step back
+		await page.mouse.move(placed.x + 60, placed.y + 20);
+		await page.mouse.down();
+		await page.mouse.move(placed.x + 65, placed.y + 23, { steps: 3 });
+		await page.mouse.up();
+		expect((await box('Ask shop.example')).x).toBeCloseTo(placed.x, 0);
+		await step(page, 'Ask shop.example').click({ button: 'right' });
+		await page.getByRole('menuitem', { name: 'Back to its place' }).click();
+		await expect(page.getByRole('button', { name: 'Tidy up' })).toHaveCount(0);
+		await page.getByRole('button', { name: 'Undo' }).click();
+		expect(Math.round(placed.x - shop.x)).toBe(-117);
+		const along = await box('Check which of these');
+		expect(Math.abs(along.x - under.x - (placed.x - shop.x))).toBeLessThan(2);
+		expect(Math.abs(along.y - under.y - (placed.y - shop.y))).toBeLessThan(2);
+		expect(Math.abs((await box('When someone calls')).x - start.x)).toBeLessThan(2);
+		await saveDraft(page);
+		await page.reload();
+		await expect(flow(page)).toBeVisible();
+		const [a, b] = [await box('When someone calls'), await box('Ask shop.example')];
+		expect(Math.abs(b.x - a.x - (placed.x - start.x))).toBeLessThan(2);
+		await page.getByRole('button', { name: 'Tidy up' }).click();
+		await expect(page.getByRole('button', { name: 'Tidy up' })).toHaveCount(0);
+		await expect
+			.poll(async () => Math.abs((await box('Ask shop.example')).x - (await box('Looking it up')).x))
+			.toBeLessThan(2);
+		await saveDraft(page);
+	});
+
+	test('a step from the sidebar goes on the line it is dropped at, and stands apart on free room', async ({
 		page
 	}) => {
 		await openFlow(page, 'Order line');
+		const steps = page.getByRole('region', { name: 'Steps', exact: true });
+		await drag(
+			page,
+			steps.getByRole('button', { name: 'Record a message' }),
+			plus(page, /^Add step at No key/)
+		);
+		await expect(step(page, 'Record a message')).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Steps no call reaches' })).toHaveCount(0);
+		await page.getByRole('button', { name: 'Undo' }).click();
+		const map = (await page.locator('.map').boundingBox())!;
+		const from = (await steps.getByRole('button', { name: 'Send a mail' }).boundingBox())!;
+		const to = { x: map.x + map.width - 130, y: map.y + map.height - 120 };
+		await page.mouse.move(from.x + 40, from.y + 10);
+		await page.mouse.down();
+		await page.mouse.move(to.x, to.y, { steps: 8 });
+		await page.mouse.up();
+		await expect(page.getByRole('heading', { name: 'Steps no call reaches' })).toBeVisible();
+		await page.getByRole('button', { name: 'Undo' }).click();
+		// By keyboard: the step is taken up and the nearest + has the keyboard
+		await steps.getByRole('button', { name: 'Hang up' }).press('Enter');
+		await expect(
+			flow(page)
+				.getByRole('button', { name: /^Put it here: / })
+				.and(page.locator(':focus'))
+		).toHaveCount(1);
+		await page.keyboard.press('Escape');
+		// The list takes a step the same way
+		await show(page, 'list');
+		await drag(page, steps.getByRole('button', { name: 'Record a message' }), step(page, 'Looking it up'));
+		await expect(step(page, 'Record a message')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+	});
+
+	test('the map moves with the background, zooms with the wheel, and fits', async ({ page }) => {
+		await openFlow(page, 'Order line');
 		const at = async () => (await step(page, 'When someone calls').boundingBox())!;
 		const a = await at();
-		await page.mouse.move(120, 300);
-		await page.mouse.wheel(0, 100);
-		await expect.poll(async () => Math.round((await at()).y - a.y)).toBe(-100);
+		await page.mouse.move(320, 300);
 		await page.mouse.down();
-		await page.mouse.move(170, 340, { steps: 4 });
+		await page.mouse.move(370, 340, { steps: 4 });
 		await page.mouse.up();
 		await expect.poll(async () => Math.round((await at()).x - a.x)).toBe(50);
-		await page.keyboard.down('Control');
 		await page.mouse.wheel(0, -300);
-		await page.keyboard.up('Control');
 		await expect.poll(async () => (await at()).width).toBeGreaterThan(a.width * 1.1);
 		await page.getByRole('button', { name: 'Show the whole flow' }).click();
 		await expect(step(page, 'Put the call through to 200')).toBeInViewport({ ratio: 0.99 });

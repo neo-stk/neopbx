@@ -9,6 +9,7 @@
 		['Enter', t('callflows.step_edit')],
 		['+', t('callflows.story.add_after')],
 		['M', t('callflows.step_move')],
+		['Shift+↑ ↓ ← →', t('callflows.place_by_hand')],
 		['Ctrl+C', t('callflows.story.copy')],
 		['Ctrl+X', t('callflows.story.cut')],
 		['Ctrl+V', t('callflows.step_paste')],

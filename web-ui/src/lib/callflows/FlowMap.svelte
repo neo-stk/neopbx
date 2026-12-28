@@ -1,30 +1,33 @@
 <!--
   The flow as a map (docs/flow-designer.md). layout.ts says where everything
-  stands; nobody places steps by hand. In the DOM the map is the flow's list
+  stands, placed.ts what a person moved from there. In the DOM the map is the flow's list
   (list.ts) in reading order, so a screen reader hears the same as in the
   list view; the lines are drawn for the eye.
 
-  Looking around: the wheel, a drag on the background or a finger moves the
-  map, Ctrl with the wheel or a pinch zooms, the buttons zoom and fit.
+  Looking around: the wheel or a pinch zooms, a drag on the background or a
+  finger moves the map, the buttons zoom and fit.
   Editing: a click on a step opens its settings, a + opens the step picker,
-  a step dragged onto a + moves there, a line dragged onto a step goes on
-  there, a right-click opens the step's menu.
-  Keyboard: one tab stop; arrows go to the nearest step or +, Enter opens,
-  and the keys of keys.ts. While something waits for a place (Move, Paste),
+  a step dragged onto a + goes on that line and anywhere else stays where it
+  is dropped, a line dragged onto a step goes on there, a right-click opens
+  the step's menu. A step from the sidebar is dropped the same way.
+  Keyboard: one tab stop; arrows go to the nearest step or +, Shift with an
+  arrow places a step by hand, Enter opens, and the keys of keys.ts. While something waits for a place (Move, Paste),
   the + it can go to are marked and Enter puts it there.
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { stepIcon } from './icons.ts';
 	import type { Designer, Placing } from './designer.svelte.ts';
 	import { stepKey } from './keys.ts';
 	import { waysOf, type Lane, type Way } from './lanes.ts';
-	import { END_H, END_W, STEP_H, STEP_W, type Spot } from './layout.ts';
+	import { END_H, END_W, STEP_H, STEP_W, type Spot, type Wire } from './layout.ts';
 	import type { Row } from './list.ts';
+	import { comesAlong } from './placed.ts';
 	import { saysLine } from './sentence.ts';
 
 	interface Props {
@@ -67,6 +70,7 @@
 	const spots = $derived(new Map(layout.spots.map((s) => [s.key, s])));
 	/** From the layout's x to the screen's side: mirrored where people read from the right */
 	const fx = (x: number, w = 0) => (rtl ? layout.width - x - w : x);
+	const bounds = $derived(layout.bounds);
 	const at = (x: number, y: number, w = 0) => `transform:translate(${fx(x, w)}px,${y}px)`;
 
 	/** Everything the keyboard reaches, with its middle */
@@ -88,17 +92,19 @@
 	/** The whole flow, or its start at a zoom one can read */
 	function fit(whole = false, smooth = false) {
 		if (!size.w || !layout.width) return;
-		const k = Math.min(1, (size.w - 2 * EDGE) / layout.width, (size.h - 2 * EDGE) / layout.height);
+		const k = Math.min(1, (size.w - 2 * EDGE) / bounds.w, (size.h - 2 * EDGE) / bounds.h);
 		const z = clamp(whole ? k : Math.max(READABLE, k));
 		const first = layout.steps[0];
 		const middle = first ? fx(first.x, STEP_W) + STEP_W / 2 : 0;
-		const wide = layout.width * z;
-		const high = layout.height * z;
+		const wide = bounds.w * z;
+		const high = bounds.h * z;
 		move(
 			{
 				k: z,
-				x: wide <= size.w ? (size.w - wide) / 2 : size.w / 2 - middle * z,
-				y: layout.steps.length > 1 && high <= size.h ? Math.max(EDGE, (size.h - high) / 4) : EDGE
+				x: wide <= size.w ? (size.w - wide) / 2 - fx(bounds.x, bounds.w) * z : size.w / 2 - middle * z,
+				y:
+					(layout.steps.length > 1 && high <= size.h ? Math.max(EDGE, (size.h - high) / 4) : EDGE) -
+					bounds.y * z
 			},
 			smooth
 		);
@@ -204,7 +210,7 @@
 		const p = d.placing;
 		if (p === placed) return;
 		placed = p;
-		if (!p || p.kind === 'link' || drag) return;
+		if (!p || p.kind === 'link' || drag || d.dragging) return;
 		untrack(() => {
 			const from = stops.find((s) => s.key === cursor) ?? stops[0];
 			const near = layout.spots
@@ -252,10 +258,29 @@
 		return e && e.kind === 'open' ? waysOf(e.lane) : null;
 	}
 
+	/** How far a key places a step */
+	const GRID = 20;
+	const ARROWS: Readonly<Record<string, [number, number]>> = {
+		ArrowUp: [0, -1],
+		ArrowDown: [0, 1],
+		ArrowLeft: [-1, 0],
+		ArrowRight: [1, 0]
+	};
+
 	function onkeydown(e: KeyboardEvent) {
 		const el = (e.target as HTMLElement).closest<HTMLElement>('[data-key]');
 		if (!el) return;
 		const key = el.dataset.key ?? '';
+		const arrow = ARROWS[e.key];
+		if (arrow && e.shiftKey && key.startsWith('step:') && !d.placing) {
+			e.preventDefault();
+			const id = key.slice(5);
+			const now = d.offsets.get(id) ?? { x: 0, y: 0 };
+			const [dx, dy] = arrow;
+			d.placeStep(id, { x: now.x + (rtl ? -dx : dx) * GRID, y: now.y + dy * GRID }, `place:${id}`);
+			void tick().then(() => revealKey(key));
+			return;
+		}
 		if (
 			['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) &&
 			!e.ctrlKey &&
@@ -288,16 +313,10 @@
 	function onwheel(e: WheelEvent) {
 		e.preventDefault();
 		const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? size.h : 1;
-		if (e.ctrlKey || e.metaKey) {
-			const r = box?.getBoundingClientRect();
-			// One notch of a wheel is about a fifth; a trackpad's pinch sends small steps
-			const by = Math.max(-60, Math.min(60, e.deltaY * unit));
-			zoom(Math.exp(-by * 0.0035), e.clientX - (r?.left ?? 0), e.clientY - (r?.top ?? 0));
-			return;
-		}
-		fitted = false;
-		const [dx, dy] = e.shiftKey && !e.deltaX ? [e.deltaY, 0] : [e.deltaX, e.deltaY];
-		move({ ...view, x: view.x - dx * unit, y: view.y - dy * unit });
+		const r = box?.getBoundingClientRect();
+		// One notch of a wheel is about a fifth; a trackpad sends small steps
+		const by = Math.max(-60, Math.min(60, e.deltaY * unit));
+		if (by) zoom(Math.exp(-by * 0.0035), e.clientX - (r?.left ?? 0), e.clientY - (r?.top ?? 0));
 	}
 
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the page is drawn from it
@@ -306,6 +325,87 @@
 	let grip: { kind: 'pan' } | { kind: 'place'; what: Placing } = { kind: 'pan' };
 	let from = { x: 0, y: 0 };
 	let creep: ReturnType<typeof setInterval> | undefined;
+	/** The step being dragged: where it was taken, how far it stood from its own place, and what comes along */
+	let taken: { at: { x: number; y: number }; by: { x: number; y: number }; along: Set<string> } | null = null;
+	/** The step the dragged one lines up with */
+	let guide = $state.raw<{ x1: number; y1: number; x2: number; y2: number }[]>([]);
+
+	/** Places the dragged step under the pointer; near the middle or the top of another step it lines up */
+	function hold(id: string, p: { x: number; y: number }) {
+		if (!taken) return;
+		const by = { x: taken.by.x + p.x - taken.at.x, y: taken.by.y + p.y - taken.at.y };
+		const raw = { ...by };
+		const now = steps.get(id);
+		if (!now) return;
+		const was = d.held ?? taken.by;
+		const at = { x: now.x + by.x - was.x, y: now.y + by.y - was.y };
+		const near = 8 / Math.min(1, view.k);
+		const nearest = (axis: 'x' | 'y') => {
+			let best: { id: string; x: number; y: number } | undefined;
+			for (const s of layout.steps)
+				if (
+					!taken?.along.has(s.id) &&
+					Math.abs(s[axis] - at[axis]) < near &&
+					(!best || Math.abs(s[axis] - at[axis]) < Math.abs(best[axis] - at[axis]))
+				)
+					best = s;
+			return best;
+		};
+		const col = nearest('x');
+		const row = nearest('y');
+		if (col) by.x += col.x - at.x;
+		if (row) by.y += row.y - at.y;
+		// Its own place comes before every other step's
+		if (Math.abs(raw.x) < near && Math.abs(raw.y) < near) {
+			guide = [];
+			d.held = { id, x: 0, y: 0 };
+			return;
+		}
+		const x = col?.x ?? at.x;
+		const y = row?.y ?? at.y;
+		guide = [
+			...(col
+				? [{ x1: x + STEP_W / 2, y1: y + STEP_H / 2, x2: x + STEP_W / 2, y2: col.y + STEP_H / 2 }]
+				: []),
+			...(row ? [{ x1: x + STEP_W / 2, y1: y + STEP_H / 2, x2: row.x + STEP_W / 2, y2: y + STEP_H / 2 }] : [])
+		];
+		d.held = { id, ...by };
+	}
+
+	/** What is dragged is at a point of the map */
+	function carry(p: { x: number; y: number }) {
+		drag = { ...p, over: over(p) };
+		if (grip.kind !== 'place' || grip.what.kind !== 'move') return;
+		hold(grip.what.id, p);
+		if (drag.over) guide = [];
+	}
+
+	/** A step dragged in from the sidebar */
+	$effect(() => {
+		d.dropPlace = {
+			over(p) {
+				grip = d.placing ? { kind: 'place', what: d.placing } : { kind: 'pan' };
+				drag = p && inside(p) ? { ...place(p), over: over(place(p)) } : null;
+			},
+			drop(p) {
+				const what = d.placing;
+				const at = place(p);
+				const ways = target(over(at));
+				drag = null;
+				if (what?.kind !== 'new' || !inside(p)) d.placing = null;
+				else if (ways) d.place(ways);
+				else {
+					d.placing = null;
+					d.add(what.type, [], at);
+				}
+			}
+		};
+		return () => (d.dropPlace = null);
+	});
+	function inside(p: { x: number; y: number }): boolean {
+		const r = box?.getBoundingClientRect();
+		return !!r && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
+	}
 
 	function ondown(e: PointerEvent, what: Placing | null = null) {
 		// The left button drags steps and lines; the middle one moves the map from anywhere
@@ -340,9 +440,12 @@
 			return s && d.shape.nodes.get(s.id)?.type !== 'start' ? `step:${s.id}` : '';
 		}
 		let best = '';
-		let least = Math.max(90, 60 / view.k);
+		// A flow with nothing in it yet has one place for a step, wherever it is dropped
+		let least =
+			grip.what.kind === 'move' ? 44 : layout.steps.length < 2 ? Infinity : Math.max(110, 70 / view.k);
 		for (const s of stops) {
 			const away = dist(s, p);
+			if (taken?.along.has(target(s.key)?.[0]?.from ?? '')) continue;
 			if (away < least && !s.key.startsWith('step:') && target(s.key)) {
 				least = away;
 				best = s.key;
@@ -373,6 +476,16 @@
 			if (grip.kind === 'place') {
 				d.placing = grip.what;
 				d.dragging = true;
+				if (grip.what.kind === 'move') {
+					const id = grip.what.id;
+					taken = {
+						at: place(from),
+						by: d.offsets.get(id) ?? { x: 0, y: 0 },
+						along: comesAlong(d.shape, id)
+					};
+					// The rest of the map stays where it is
+					d.anchor = layout.steps.find((s) => !taken?.along.has(s.id))?.id ?? '';
+				}
 				creep = setInterval(edge, 16);
 			} else gesture = true;
 		}
@@ -380,10 +493,7 @@
 		if (grip.kind === 'pan') {
 			fitted = false;
 			move({ ...view, x: view.x + now.x - last.x, y: view.y + now.y - last.y });
-		} else {
-			const p = place(now);
-			drag = { ...p, over: over(p) };
-		}
+		} else carry(place(now));
 	}
 
 	/** While something is dragged to the edge, the map comes along */
@@ -397,8 +507,7 @@
 		if (!dx && !dy) return;
 		fitted = false;
 		move({ ...view, x: view.x + dx, y: view.y + dy });
-		const w = place(p);
-		drag = { ...w, over: over(w) };
+		carry(place(p));
 	}
 
 	function onup(e: PointerEvent) {
@@ -411,7 +520,12 @@
 		gesture = false;
 		d.dragging = false;
 		const to = e.type === 'pointerup' ? drag?.over : '';
+		const { held } = d;
+		const by = taken?.by ?? { x: 0, y: 0 };
 		drag = null;
+		taken = null;
+		guide = [];
+		d.held = null;
 		if (!moved || grip.kind !== 'place') return;
 		const what = grip.what;
 		const ways = to ? target(to) : null;
@@ -419,7 +533,12 @@
 			d.placing = null;
 			if (to) d.link(what.ways, to.slice(5));
 		} else if (ways) d.place(ways);
-		else d.placing = null;
+		else {
+			d.placing = null;
+			// A click with an unsteady hand places nothing
+			if (held && e.type === 'pointerup' && Math.hypot(held.x - by.x, held.y - by.y) >= 8)
+				d.placeStep(held.id, held);
+		}
 	}
 
 	/** A drag that ends on a button is no click on it */
@@ -437,8 +556,10 @@
 		window.removeEventListener('pointercancel', onup);
 	});
 
-	/** A line with round corners */
-	function path(points: readonly [number, number][]): string {
+	/** A line with round corners; where ways part or meet, it leaves or joins the others at a right angle */
+	function path({ points, key }: Wire): string {
+		const parts = key.startsWith('wire:') && points.length > 2;
+		const meets = key.startsWith('lane:');
 		const p = points.map(([x, y]) => [fx(x), y] as const);
 		let out = '';
 		p.forEach(([x, y], i) => {
@@ -447,9 +568,18 @@
 			if (!a) out = `M${x} ${y}`;
 			else if (!b) out += `L${x} ${y}`;
 			else {
+				// A turn of a few units is one soft bend, not two corners that touch
+				const before = p[i - 2];
+				const after = p[i + 2];
+				if (after && y === b[1] && Math.abs(b[0] - x) < 20) {
+					const h = Math.min(20, Math.abs(y - a[1]), Math.abs(after[1] - y));
+					out += `L${x} ${y - Math.sign(y - a[1]) * h}C${x} ${y} ${b[0]} ${y} ${b[0]} ${y + Math.sign(after[1] - y) * h}`;
+					return;
+				}
+				if (before && y === a[1] && Math.abs(x - a[0]) < 20) return;
 				const la = Math.abs(x - a[0]) + Math.abs(y - a[1]);
 				const lb = Math.abs(b[0] - x) + Math.abs(b[1] - y);
-				const r = Math.min(8, la / 2, lb / 2);
+				const r = (parts && i === 1) || (meets && i === p.length - 2) ? 0 : Math.min(8, la / 2, lb / 2);
 				out += `L${x - Math.sign(x - a[0]) * r} ${y - Math.sign(y - a[1]) * r}Q${x} ${y} ${x + Math.sign(b[0] - x) * r} ${y + Math.sign(b[1] - y) * r}`;
 			}
 		});
@@ -525,7 +655,7 @@
 		<div
 			class="hem"
 			aria-hidden="true"
-			style={`inline-size:${layout.width + 60}px;block-size:${layout.height + 60}px`}
+			style={`left:${fx(bounds.x, bounds.w) - 30}px;top:${bounds.y - 30}px;inline-size:${bounds.w + 60}px;block-size:${bounds.h + 60}px`}
 		></div>
 		<svg class="wires" aria-hidden="true" width="1" height="1">
 			<defs>
@@ -542,8 +672,10 @@
 					<path d="M0 0L8 4L0 8z" />
 				</marker>
 			</defs>
+			<!-- All lines as one: drawn one by one, they would look thicker where several share a stretch -->
+			<path class="line" d={layout.wires.map(path).join('')} />
 			{#each layout.wires as w (w.key)}
-				{@const line = path(w.points)}
+				{@const line = path(w)}
 				<g class={['wire', w.lanes.some(isTaken) && 'is-taken']}>
 					<path class="line" d={line} marker-end={w.arrow ? 'url(#flow-arrow)' : undefined} />
 					{#if !d.readonly}
@@ -557,6 +689,9 @@
 						/>
 					{/if}
 				</g>
+			{/each}
+			{#each guide as g, i (i)}
+				<line class="guide" x1={fx(g.x1)} y1={g.y1} x2={fx(g.x2)} y2={g.y2} />
 			{/each}
 			{#if source && drag}
 				<path class="line is-new" d={`M${fx(source.x)} ${source.y}L${fx(drag.x)} ${drag.y}`} />
@@ -753,11 +888,6 @@
 				{/if}
 			{/each}
 		</ol>
-		{#if drag && d.placing?.kind === 'move'}
-			<div class="ghost" style={at(drag.x - STEP_W / 2, drag.y - 20, STEP_W)} aria-hidden="true">
-				{d.nameOf(d.placing.id)}
-			</div>
-		{/if}
 	</div>
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div class="zoom" onpointerdown={(e) => e.stopPropagation()}>
@@ -773,6 +903,11 @@
 			onclick={() => zoom(1.25, undefined, undefined, true)}
 		/>
 		<IconButton icon="fit_screen" label={t('callflows.zoom_fit')} onclick={showAll} />
+		{#if d.offsets.size && !d.readonly}
+			<Button size="sm" class="tidy" title={t('callflows.tidy_hint')} onclick={() => d.tidy()}
+				>{t('callflows.tidy')}</Button
+			>
+		{/if}
 	</div>
 </div>
 
@@ -813,8 +948,6 @@
 	}
 	.hem {
 		position: absolute;
-		inset-block-start: -30px;
-		left: -30px;
 		box-sizing: border-box;
 		border: 1px solid var(--np-bg);
 		pointer-events: none;
@@ -840,6 +973,10 @@
 		fill: none;
 		stroke: var(--border);
 		stroke-width: 1.5;
+	}
+	/* Drawn already; its own stroke shows only when it says something */
+	.wire .line {
+		stroke: transparent;
 	}
 	marker path {
 		fill: var(--border);
@@ -867,7 +1004,6 @@
 	.plus,
 	.end,
 	.words,
-	.ghost,
 	.unreached {
 		position: absolute;
 		inset-block-start: 0;
@@ -943,7 +1079,12 @@
 		background: color-mix(in srgb, var(--np-blue) 10%, var(--np-bg));
 	}
 	.step.is-lifted {
-		opacity: 0.45;
+		z-index: 2;
+		border: 2px solid var(--np-blue);
+	}
+	.guide {
+		stroke: var(--np-blue);
+		stroke-width: 1;
 	}
 	:is(.step-main, .plus, .end):focus-visible {
 		outline: 2px solid var(--np-focus);
@@ -1095,20 +1236,6 @@
 		margin: 0;
 		font-size: 14px;
 		color: var(--np-ink-2);
-	}
-	.ghost {
-		box-sizing: border-box;
-		inline-size: 248px;
-		padding: 10px 12px;
-		overflow: hidden;
-		border: 2px solid var(--np-blue);
-		border-radius: var(--radius);
-		background: var(--np-bg);
-		font-size: 14px;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		pointer-events: none;
-		opacity: 0.9;
 	}
 	.zoom {
 		position: absolute;

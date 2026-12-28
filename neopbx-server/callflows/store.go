@@ -562,7 +562,26 @@ func (s *Store) differs(ctx context.Context, q store.Querier, f Flow, draft []by
 		f.PublishedVersion).Scan(&raw); err != nil {
 		return false, err
 	}
-	return !bytes.Equal([]byte(raw), draft), nil
+	return !sameForCalls([]byte(raw), draft), nil
+}
+
+// sameForCalls tells whether two stored documents do the same with a call:
+// a step that only stands elsewhere on the map is nothing to publish.
+func sameForCalls(a, b []byte) bool {
+	if bytes.Equal(a, b) {
+		return true
+	}
+	bare := func(raw []byte) []byte {
+		var d Document
+		if json.Unmarshal(raw, &d) != nil {
+			return raw
+		}
+		for i := range d.Nodes {
+			d.Nodes[i].Offset = nil
+		}
+		return d.JSON()
+	}
+	return bytes.Equal(bare(a), bare(b))
 }
 
 func boolInt(b bool) int {
@@ -621,7 +640,7 @@ func (s *Store) Publish(ctx context.Context, tx *store.Tx, id int64, d Document,
 		return 0, err
 	}
 	_, err = tx.Exec(ctx, `UPDATE call_flows SET published_version = ?, draft_changed = ?, updated_at = ? WHERE id = ?`,
-		version, boolInt(!bytes.Equal([]byte(draft), raw)), now, f.ID)
+		version, boolInt(!sameForCalls([]byte(draft), raw)), now, f.ID)
 	return version, err
 }
 

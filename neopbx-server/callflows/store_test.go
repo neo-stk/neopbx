@@ -393,3 +393,29 @@ func TestADraftThatAsksTheLookupProvidersRuns(t *testing.T) {
 		}
 	})
 }
+
+// A step placed by hand is kept as it is, one at its own place writes no
+// member, and a step that only stands elsewhere is nothing to publish.
+func TestAStepPlacedByHand(t *testing.T) {
+	plain := NewDocument()
+	if strings.Contains(string(plain.JSON()), "offset") {
+		t.Fatalf("a document without a placed step: %s", plain.JSON())
+	}
+	placed := NewDocument()
+	placed.Nodes[1].Offset = &Offset{X: -120, Y: 40}
+	placed.Nodes[2].Offset = &Offset{}
+	back, err := ParseDocument(placed.JSON())
+	if err != nil || back.Nodes[1].Offset == nil || *back.Nodes[1].Offset != (Offset{X: -120, Y: 40}) || back.Nodes[2].Offset != nil {
+		t.Fatalf("read back: %+v %v", back.Nodes, err)
+	}
+	if !sameForCalls(plain.JSON(), placed.JSON()) {
+		t.Fatal("a step that stands elsewhere counts as a change to publish")
+	}
+	placed.Nodes[1].Label = "Hello"
+	if sameForCalls(plain.JSON(), placed.JSON()) {
+		t.Fatal("a renamed step counts as no change")
+	}
+	placed.Nodes[1].Offset.Y = MaxOffset + 1
+	_, err = ParseDocument(placed.JSON())
+	want(t, err, ErrDocumentInvalid)
+}
