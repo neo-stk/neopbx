@@ -8311,6 +8311,12 @@ abstract class AppLocalizations {
   /// **'Android could not check the update. Connect the phone to the internet and try again.'**
   String get updateNetwork;
 
+  /// Product key mobile.update.no_package
+  ///
+  /// In en, this message translates to:
+  /// **'The new version has no package for this device.'**
+  String get updateNoPackage;
+
   /// Product key mobile.update.no_space
   ///
   /// In en, this message translates to:

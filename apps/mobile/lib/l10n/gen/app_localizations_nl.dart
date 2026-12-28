@@ -4627,6 +4627,9 @@ class AppLocalizationsNl extends AppLocalizations {
       'Android kon de update niet controleren. Verbind de telefoon met internet en probeer het opnieuw.';
 
   @override
+  String get updateNoPackage => 'De nieuwe versie heeft geen pakket voor dit apparaat.';
+
+  @override
   String get updateNoSpace => 'Er is niet genoeg ruimte op deze telefoon voor de update.';
 
   @override

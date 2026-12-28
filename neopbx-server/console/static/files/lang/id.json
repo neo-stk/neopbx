@@ -8351,6 +8351,7 @@
       "look": "Cari pembaruan",
       "looking": "Mencari pembaruan…",
       "network": "Android tidak dapat memeriksa pembaruan. Hubungkan ponsel ke internet dan coba lagi.",
+      "no_package": "Versi baru tidak memiliki paket untuk perangkat ini.",
       "no_space": "Ruang di ponsel ini tidak cukup untuk pembaruan.",
       "other_app": "Aplikasi yang memasang NeoPBX juga memperbaruinya.",
       "own_build": "Salinan ini bukan buatan NeoPBX, jadi tidak menerima pembaruan darinya.",

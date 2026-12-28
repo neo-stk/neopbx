@@ -4574,6 +4574,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateNetwork => 'تعذّر على Android فحص التحديث. صِل الهاتف بالإنترنت وحاول مرة أخرى.';
 
   @override
+  String get updateNoPackage => 'لا تحتوي النسخة الجديدة على حزمة لهذا الجهاز.';
+
+  @override
   String get updateNoSpace => 'لا توجد مساحة كافية على هذا الهاتف للتحديث.';
 
   @override

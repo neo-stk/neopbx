@@ -1362,6 +1362,7 @@
   "updateLook": "Güncelleme ara",
   "updateLooking": "Güncellemeler aranıyor…",
   "updateNetwork": "Android güncellemeyi denetleyemedi. Telefonu internete bağla ve tekrar dene.",
+  "updateNoPackage": "Yeni sürümde bu cihaz için paket yok.",
   "updateNoSpace": "Bu telefonda güncelleme için yeterli yer yok.",
   "updateOtherApp": "NeoPBX'i yükleyen uygulama onu günceller.",
   "updateOwnBuild": "Bu kopyayı NeoPBX yapmadı, bu yüzden ondan güncelleme almaz.",

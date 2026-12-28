@@ -8351,6 +8351,7 @@
       "look": "Frissítések keresése",
       "looking": "Frissítések keresése…",
       "network": "Az Android nem tudta ellenőrizni a frissítést. Csatlakoztasd a telefont az internethez, és próbáld újra.",
+      "no_package": "Az új verzióhoz nincs csomag ehhez az eszközhöz.",
       "no_space": "Nincs elég hely a telefonon a frissítéshez.",
       "other_app": "Az az alkalmazás frissíti is a NeoPBX-et, amelyik telepítette.",
       "own_build": "Ezt a példányt nem a NeoPBX készítette, ezért nem kap tőle frissítést.",

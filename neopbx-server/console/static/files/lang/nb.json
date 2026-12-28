@@ -8351,6 +8351,7 @@
       "look": "Se etter oppdateringer",
       "looking": "Ser etter oppdateringer…",
       "network": "Android kunne ikke kontrollere oppdateringen. Koble telefonen til internett og prøv igjen.",
+      "no_package": "Den nye versjonen har ingen pakke for denne enheten.",
       "no_space": "Det er ikke nok plass på telefonen til oppdateringen.",
       "other_app": "Appen som installerte NeoPBX, oppdaterer den også.",
       "own_build": "Denne kopien er ikke laget av NeoPBX og får derfor ingen oppdateringer derfra.",

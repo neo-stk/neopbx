@@ -4518,6 +4518,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateNetwork => 'Android 无法检查更新。请将手机连上网络后重试。';
 
   @override
+  String get updateNoPackage => '新版本没有适用于此设备的安装包。';
+
+  @override
   String get updateNoSpace => '此手机空间不足，无法更新。';
 
   @override
@@ -9435,6 +9438,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get updateNetwork => 'Android 無法檢查更新。請將手機連上網路後再試一次。';
+
+  @override
+  String get updateNoPackage => '新版本沒有適用於此裝置的套件。';
 
   @override
   String get updateNoSpace => '此手機空間不足，無法更新。';

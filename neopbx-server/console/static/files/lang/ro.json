@@ -8351,6 +8351,7 @@
       "look": "Caută actualizări",
       "looking": "Se caută actualizări…",
       "network": "Android nu a putut verifica actualizarea. Conectează telefonul la internet și încearcă din nou.",
+      "no_package": "Versiunea nouă nu are un pachet pentru acest dispozitiv.",
       "no_space": "Nu este destul spațiu pe acest telefon pentru actualizare.",
       "other_app": "Aplicația care a instalat NeoPBX îl și actualizează.",
       "own_build": "Această copie nu este făcută de NeoPBX, așa că nu primește actualizări de la el.",

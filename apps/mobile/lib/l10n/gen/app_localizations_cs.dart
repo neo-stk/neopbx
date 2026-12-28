@@ -4597,6 +4597,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get updateNetwork => 'Android nemohl aktualizaci ověřit. Připojte telefon k internetu a zkuste to znovu.';
 
   @override
+  String get updateNoPackage => 'Nová verze nemá balíček pro toto zařízení.';
+
+  @override
   String get updateNoSpace => 'V telefonu není dost místa pro aktualizaci.';
 
   @override

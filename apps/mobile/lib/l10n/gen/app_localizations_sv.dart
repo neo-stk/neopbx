@@ -4615,6 +4615,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Android kunde inte kontrollera uppdateringen. Anslut telefonen till internet och försök igen.';
 
   @override
+  String get updateNoPackage => 'Den nya versionen har inget paket för den här enheten.';
+
+  @override
   String get updateNoSpace => 'Det finns inte tillräckligt med plats på telefonen för uppdateringen.';
 
   @override

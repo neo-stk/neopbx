@@ -1477,6 +1477,7 @@
   "updateLook": "mobile.update.look",
   "updateLooking": "mobile.update.looking",
   "updateNetwork": "mobile.update.network",
+  "updateNoPackage": "mobile.update.no_package",
   "updateNoSpace": "mobile.update.no_space",
   "updateOtherApp": "mobile.update.other_app",
   "updateOwnBuild": "mobile.update.own_build",

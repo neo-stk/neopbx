@@ -4571,6 +4571,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get updateNetwork => 'Android ตรวจสอบการอัปเดตไม่ได้ เชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง';
 
   @override
+  String get updateNoPackage => 'เวอร์ชันใหม่ไม่มีแพ็กเกจสำหรับอุปกรณ์นี้';
+
+  @override
   String get updateNoSpace => 'พื้นที่ในโทรศัพท์ไม่พอสำหรับการอัปเดต';
 
   @override

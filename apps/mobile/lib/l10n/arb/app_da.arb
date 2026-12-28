@@ -1362,6 +1362,7 @@
   "updateLook": "Søg efter opdateringer",
   "updateLooking": "Søger efter opdateringer…",
   "updateNetwork": "Android kunne ikke kontrollere opdateringen. Slut telefonen til internettet, og prøv igen.",
+  "updateNoPackage": "Den nye version har ingen pakke til denne enhed.",
   "updateNoSpace": "Der er ikke plads nok på telefonen til opdateringen.",
   "updateOtherApp": "Den app, der installerede NeoPBX, opdaterer den også.",
   "updateOwnBuild": "Denne kopi er ikke lavet af NeoPBX og får derfor ingen opdateringer derfra.",

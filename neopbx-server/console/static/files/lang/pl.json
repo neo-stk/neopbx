@@ -8351,6 +8351,7 @@
       "look": "Szukaj aktualizacji",
       "looking": "Szukanie aktualizacji…",
       "network": "Android nie mógł sprawdzić aktualizacji. Połącz telefon z internetem i spróbuj ponownie.",
+      "no_package": "Nowa wersja nie ma pakietu dla tego urządzenia.",
       "no_space": "W telefonie brakuje miejsca na aktualizację.",
       "other_app": "Aplikacja, która zainstalowała NeoPBX, także go aktualizuje.",
       "own_build": "Ta kopia nie pochodzi od NeoPBX, więc nie dostaje od niego aktualizacji.",

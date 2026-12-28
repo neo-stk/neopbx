@@ -8351,6 +8351,7 @@
       "look": "Tìm bản cập nhật",
       "looking": "Đang tìm bản cập nhật…",
       "network": "Android không kiểm tra được bản cập nhật. Hãy kết nối điện thoại với internet và thử lại.",
+      "no_package": "Phiên bản mới không có gói cho thiết bị này.",
       "no_space": "Điện thoại không đủ chỗ cho bản cập nhật.",
       "other_app": "Ứng dụng đã cài NeoPBX cũng cập nhật nó.",
       "own_build": "Bản này không do NeoPBX tạo nên không nhận bản cập nhật.",
