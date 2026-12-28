@@ -791,7 +791,7 @@ func (e *Engine) adopt(about ...*doubt) bool {
 				}
 				e.unmarked[id] = true
 			}
-			u := unpairedChannel{id: id}
+			u := unpairedChannel{id: id, found: e.connects}
 			if bridge := asterisk.BridgeID(callOf[id]); bridge != "" && slices.Contains(app.Bridges, bridge) {
 				u.bridge = bridge
 			}
@@ -1281,10 +1281,11 @@ func (c *Call) SnapshotChanged() {
 }
 
 // unpairedChannel is a marked channel the adoption could not pair, with its call's
-// bridge when that is there.
+// bridge when that is there, and the connect it was found at (Engine.connects).
 type unpairedChannel struct {
 	id     asterisk.ChannelID
 	bridge asterisk.BridgeID
+	found  int
 }
 
 // endUnpaired ends the marked channels the adoption could not pair, so
@@ -1313,10 +1314,10 @@ func (e *Engine) endUnpaired(chans []unpairedChannel) {
 			e.takeOverAgain(&doubt{chans: back, ask: askApplication})
 		}
 	}()
-	talks := map[asterisk.BridgeID][]asterisk.ChannelID{}
+	talks := map[asterisk.BridgeID][]unpairedChannel{}
 	defer func() {
-		for id, ids := range talks {
-			e.watchUnpaired(id, ids)
+		for id, talking := range talks {
+			e.watchUnpaired(id, talking)
 		}
 		for _, u := range chans {
 			id := u.bridge
@@ -1346,16 +1347,11 @@ func (e *Engine) endUnpaired(chans []unpairedChannel) {
 			stays[u.bridge] = true
 			e.after(recheckEvery, func() { e.endUnpaired([]unpairedChannel{u}) })
 		}
-		if e.theirs && !doubted {
-			// Another client had the application since. A call it took over has a
-			// snapshot; this engine removed what it found before
-			ctx, cancel := e.command()
-			v, err := e.port.GlobalVariable(ctx, SnapshotVar(id))
-			cancel()
-			if silence(err) {
+		if !doubted {
+			if taken, told := e.takenSince(u.found, id); !told {
 				again()
 				continue
-			} else if v != "" {
+			} else if taken {
 				stays[u.bridge] = true
 				continue
 			}
@@ -1391,7 +1387,8 @@ func (e *Engine) endUnpaired(chans []unpairedChannel) {
 			continue
 		case ok && e.talksUnpaired(call, id):
 			stays[asterisk.BridgeID(call)] = true
-			talks[asterisk.BridgeID(call)] = append(talks[asterisk.BridgeID(call)], id)
+			u.bridge = asterisk.BridgeID(call)
+			talks[u.bridge] = append(talks[u.bridge], u)
 			continue
 		}
 		if e.isLeaving() {
@@ -1412,13 +1409,13 @@ func (e *Engine) endUnpaired(chans []unpairedChannel) {
 // took still talk, and has endUnpaired decide once they do not, or once the call
 // is the engine's or in doubt. It asks beside the loop: while Asterisk does not
 // tell about their bridge, every look takes as long as a command may.
-func (e *Engine) watchUnpaired(bridge asterisk.BridgeID, chans []asterisk.ChannelID) {
+func (e *Engine) watchUnpaired(bridge asterisk.BridgeID, chans []unpairedChannel) {
 	call := string(bridge)
 	e.after(recheckEvery, func() {
 		talk := true
 		e.beside(func(context.Context, asterisk.Port) error {
-			for _, id := range chans {
-				talk = talk && e.talksUnpaired(call, id)
+			for _, u := range chans {
+				talk = talk && e.talksUnpaired(call, u.id)
 			}
 			return nil
 		}, func(error) {
@@ -1426,11 +1423,7 @@ func (e *Engine) watchUnpaired(bridge asterisk.BridgeID, chans []asterisk.Channe
 				e.watchUnpaired(bridge, chans)
 				return
 			}
-			var left []unpairedChannel
-			for _, id := range chans {
-				left = append(left, unpairedChannel{id: id, bridge: bridge})
-			}
-			e.endUnpaired(left)
+			e.endUnpaired(chans)
 		})
 	})
 }

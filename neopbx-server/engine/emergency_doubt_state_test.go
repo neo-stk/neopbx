@@ -411,6 +411,23 @@ func TestAnOldStateOfAnEmergencyCallDoesNotOutliveAnotherClient(t *testing.T) {
 	talksToTheLastDialled(t, h, h.carrierA)
 }
 
+// A call in doubt that cannot be taken over after all is ended after the wait, so the
+// caller can dial again. That its state is still there does not make it the call of
+// another client that had the application before.
+func TestAnEmergencyCallNobodyCanTakeOverEndsAfterAnotherClient(t *testing.T) {
+	h := callerAlone(t, func(h *routingHarness) {
+		editSnapshots(t, h, func(m map[string]any) { m["legs"].([]any)[0].(map[string]any)["device"] = "gone" })
+		h.ast.FailChannelReads(dialler(h), 3)
+	})
+	h.advance(time.Second)
+	h.ast.Replace()
+	h.ast.Reconnect()
+	h.advance(3 * emergencyPairWait)
+	if h.a1.Calls() != 0 {
+		t.Errorf("the caller waits for nobody: %v", h.ast.Leftovers())
+	}
+}
+
 // slowRouting is a database that takes a while.
 type slowRouting struct {
 	RoutingSource

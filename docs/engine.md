@@ -520,10 +520,11 @@ adopts the calls it can rebuild instead of ending them (#2016):
 - An Asterisk that stands still holds the takeover up only briefly: after two commands in a row that
   ran out, each further one of that look gets a twentieth of the command timeout (at least 50 ms)
   until one is answered.
-- The orphan clean-up ends only what it found while that connection lasts. After another client had
-  the application, a marked channel nobody could pair is ended only when it has no snapshot: one that
-  has a snapshot is in a call of that client. The bridge of an unpaired call stays as long as one of
-  its channels is left alone. While the server is not connected, that clean-up waits.
+- A clean-up that is due while the server is not connected waits. When another client had the
+  application since the server found an orphan or an unpaired channel, the one that has a snapshot
+  again is in a call that client took over, and stays with its bridge. Everything else is still
+  ended: the other client may have been a connection the server had given up itself (#3013). The
+  bridge of an unpaired call stays as long as one of its channels is left alone.
 - An emergency call that was answered is never ended by a takeover, whatever its last snapshot says
   (#2625). The takeover goes on with the bridge of the call's id where there is one: a leg in it
   counts as answered, also when its channel cannot be read, and is preferred to another leg that is

@@ -1401,42 +1401,89 @@ func (e *Engine) findOrphans(about ...*doubt) {
 	if len(chans) == 0 && len(bridges) == 0 {
 		return
 	}
-	// The next connect looks anew: another client may have had the application by
-	// then, and what was nobody's may be its
-	e.whileConnected(e.cfg.OrphanGrace, func() {
-		for _, id := range chans {
-			if !e.unknownChannel(id) {
-				continue
-			}
-			if e.unmarked[id] || e.isEmergencyChannel(id) {
-				e.log.Warn("left a channel of an emergency call that no call knows", "channel", id)
-				continue
-			}
+	found := e.connects
+	e.after(e.cfg.OrphanGrace, func() { e.endOrphans(found, chans, bridges) })
+}
+
+// endOrphans ends the channels and bridges findOrphans found at the found-th connect,
+// if still no call knows them. Another client may have had the application since: what
+// it took over is left alone (takenSince). It may as well have been a connection this
+// server had given up itself, and then nobody else ends what is left (#3013).
+func (e *Engine) endOrphans(found int, chans []asterisk.ChannelID, bridges []asterisk.BridgeID) {
+	if !e.connected {
+		e.after(recheckEvery, func() { e.endOrphans(found, chans, bridges) })
+		return
+	}
+	var later []asterisk.ChannelID
+	ended := map[asterisk.ChannelID]bool{}
+	for _, id := range chans {
+		if !e.unknownChannel(id) {
+			continue
+		}
+		if e.unmarked[id] || e.isEmergencyChannel(id) {
+			e.log.Warn("left a channel of an emergency call that no call knows", "channel", id)
+			continue
+		}
+		if taken, told := e.takenSince(found, id); !told {
+			later = append(later, id)
+			continue
+		} else if taken {
+			continue
+		}
+		ended[id] = true
+		ctx, cancel := e.command()
+		err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
+		cancel()
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.log.Warn("could not hang up a channel no call knows", "channel", id, "err", err)
+		}
+	}
+	var laterBridges []asterisk.BridgeID
+	for _, id := range bridges {
+		if _, ok := e.bridges[id]; ok || e.confBridge(id) || e.discordBridge(id) || e.heldBridges[id] {
+			continue
+		}
+		if e.theirs && found != e.connects {
 			ctx, cancel := e.command()
-			err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
+			br, err := e.port.Bridge(ctx, id)
 			cancel()
-			if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-				e.log.Warn("could not hang up a channel no call knows", "channel", id, "err", err)
+			if silence(err) || slices.ContainsFunc(br.Channels, func(ch asterisk.ChannelID) bool { return slices.Contains(later, ch) }) {
+				laterBridges = append(laterBridges, id)
+				continue
+			} else if slices.ContainsFunc(br.Channels, func(ch asterisk.ChannelID) bool { return !ended[ch] }) {
+				continue
 			}
 		}
-		for _, id := range bridges {
-			if _, ok := e.bridges[id]; ok || e.confBridge(id) || e.discordBridge(id) || e.heldBridges[id] {
-				continue
-			}
-			ctx, cancel := e.command()
-			kept := e.adoptBridgeKept(ctx, id)
-			cancel()
-			if kept {
-				continue
-			}
-			ctx, cancel = e.command()
-			err := e.port.DestroyBridge(ctx, id)
-			cancel()
-			if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-				e.log.Warn("could not destroy a bridge no call knows", "bridge", id, "err", err)
-			}
+		ctx, cancel := e.command()
+		kept := e.adoptBridgeKept(ctx, id)
+		cancel()
+		if kept {
+			continue
 		}
-	})
+		ctx, cancel = e.command()
+		err := e.port.DestroyBridge(ctx, id)
+		cancel()
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.log.Warn("could not destroy a bridge no call knows", "bridge", id, "err", err)
+		}
+	}
+	if len(later)+len(laterBridges) > 0 {
+		e.after(recheckEvery, func() { e.endOrphans(found, later, laterBridges) })
+	}
+}
+
+// takenSince reports whether another client took a call over with a channel that no
+// call knew at the found-th connect: the channel has a snapshot again, for this engine
+// removed those of what it found (snapStore.sweep). told is false while Asterisk does
+// not say, or that removal is still to come.
+func (e *Engine) takenSince(found int, id asterisk.ChannelID) (taken, told bool) {
+	if !e.theirs || found == e.connects {
+		return false, true
+	}
+	ctx, cancel := e.command()
+	v, err := e.port.GlobalVariable(ctx, SnapshotVar(id))
+	cancel()
+	return v != "", !silence(err) && (v == "" || !e.snaps.index[id])
 }
 
 // unknownChannel reports whether the engine has no call leg, snoop or
