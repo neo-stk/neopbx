@@ -113,6 +113,14 @@ ThemeData neoTheme(NeoColors colors) {
     dividerColor: colors.line,
     fontFamily: NeoFonts.text,
     splashFactory: NoSplash.splashFactory,
+    // Android's page change draws the pages into pictures by default. Without a visible screen, such as a
+    // page opened while the phone sleeps, that can end the app where Flutter draws with OpenGL (#3282).
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        ...const PageTransitionsTheme().builders,
+        TargetPlatform.android: const PredictiveBackPageTransitionsBuilder(allowSnapshotting: false),
+      },
+    ),
     highlightColor: Colors.transparent,
     hoverColor: colors.hover,
     focusColor: colors.focus.withValues(alpha: 0.2),
