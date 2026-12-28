@@ -522,6 +522,27 @@
           "required": true
          },
          {
+          "default": "join",
+          "kind": "choice",
+          "max": null,
+          "min": null,
+          "name": "enter",
+          "options": [
+           "join",
+           "ring"
+          ],
+          "required": false
+         },
+         {
+          "default": 30,
+          "kind": "integer",
+          "max": 300,
+          "min": 5,
+          "name": "ring_seconds",
+          "options": null,
+          "required": false
+         },
+         {
           "default": 60,
           "kind": "integer",
           "max": 3600,
@@ -587,6 +608,58 @@
            "off"
           ],
           "required": false
+         },
+         {
+          "default": null,
+          "kind": "choice",
+          "max": null,
+          "min": null,
+          "name": "chat_message",
+          "options": [
+           "",
+           "on",
+           "off"
+          ],
+          "required": false
+         },
+         {
+          "default": null,
+          "kind": "sound",
+          "max": null,
+          "min": null,
+          "name": "sound_join",
+          "options": [
+           "",
+           "standard",
+           "none"
+          ],
+          "required": false
+         },
+         {
+          "default": null,
+          "kind": "sound",
+          "max": null,
+          "min": null,
+          "name": "sound_leave",
+          "options": [
+           "",
+           "standard",
+           "none"
+          ],
+          "required": false
+         },
+         {
+          "default": null,
+          "kind": "sound",
+          "max": null,
+          "min": null,
+          "name": "sound_ring",
+          "options": [
+           "",
+           "standard",
+           "none"
+          ],
+          "required": false
          }
         ],
         "ports": [
@@ -608,6 +681,14 @@
          },
          {
           "name": "time_up",
+          "optional": true
+         },
+         {
+          "name": "declined",
+          "optional": true
+         },
+         {
+          "name": "sent_on",
           "optional": true
          }
         ],

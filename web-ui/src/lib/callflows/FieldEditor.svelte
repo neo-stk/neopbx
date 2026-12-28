@@ -23,7 +23,8 @@
 	import Select from '#lib/ui/Select.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import { ICONS } from '#lib/util/display.ts';
-	import { choiceLabel, DAYS, EXAMPLE, fieldHint, fieldLabel } from './labels.ts';
+	import { choiceLabel, DAYS, EXAMPLE, fieldHint, fieldLabel, SOUND_CHOICE_KEY, textOf } from './labels.ts';
+	import { soundPath, type DiscordSound } from '#lib/api/discord.ts';
 	import { findingsOfField, KEYS } from './model.ts';
 	import { isAttachment } from './restricted.ts';
 	import SayField from './SayField.svelte';
@@ -197,6 +198,20 @@
 		{#snippet children(f)}<AnnouncementPicker
 				{...f}
 				choices={(field.options ?? []).map((o) => ({ value: o, label: choiceLabel(o) }))}
+				value={str(value)}
+				{disabled}
+				{onchange}
+			/>{/snippet}
+	</Field>
+{:else if field.kind === 'sound'}
+	<Field {label} error={errorText}>
+		{#snippet children(f)}<AnnouncementPicker
+				{...f}
+				choices={(field.options ?? []).map((o) => ({
+					value: o,
+					label: textOf(SOUND_CHOICE_KEY, o),
+					sound: o === 'standard' ? soundPath(field.name.replace('sound_', '') as DiscordSound) : undefined
+				}))}
 				value={str(value)}
 				{disabled}
 				{onchange}

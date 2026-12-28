@@ -25542,6 +25542,45 @@
       ]
     },
     {
+      "name": "discord roles",
+      "summary": "List a Discord server's roles, for the message about a call and its buttons.",
+      "route": "GET /api/discord/servers/{bot_id}/{guild_id}/roles",
+      "permission": "discord.edit",
+      "args": [
+        {
+          "name": "bot_id",
+          "help": "the bot's id, from neopbx discord servers"
+        },
+        {
+          "name": "guild_id",
+          "help": "the Discord server's id, from neopbx discord servers"
+        }
+      ],
+      "rows": "items",
+      "columns": [
+        "id",
+        "name",
+        "mentionable"
+      ],
+      "examples": [
+        "neopbx discord roles 1 1200000000000000001"
+      ]
+    },
+    {
+      "name": "discord sound",
+      "summary": "Save a standard sound of the Discord channels as a WAV file to listen to.",
+      "route": "GET /api/discord/sounds/{sound}",
+      "args": [
+        {
+          "name": "sound",
+          "help": "join, leave or ring"
+        }
+      ],
+      "examples": [
+        "neopbx discord sound join -o join.wav"
+      ]
+    },
+    {
       "name": "discord channels",
       "summary": "List the Discord channels callers can dial, with how many callers are in each.",
       "route": "GET /api/discord/channels",
@@ -25671,7 +25710,7 @@
           "name": "show-caller-name",
           "in": "body",
           "type": "bool",
-          "help": "the bot's nickname names a caller the phone system knows",
+          "help": "the bot's nickname and the message name a caller the phone system knows",
           "field": "show_caller_name"
         },
         {
@@ -25719,6 +25758,54 @@
           "type": "bool",
           "help": "callers hear how to mute themselves",
           "field": "mute_hint"
+        },
+        {
+          "name": "message",
+          "in": "body",
+          "type": "bool",
+          "help": "write about each call into the voice channel's own chat"
+        },
+        {
+          "name": "ping-role",
+          "in": "body",
+          "type": "string",
+          "help": "the role the message notifies, from neopbx discord roles; empty for none",
+          "field": "ping_role"
+        },
+        {
+          "name": "control-role",
+          "in": "body",
+          "type": "string",
+          "help": "the role that may answer, mute, hang up and send on by the message's buttons; the server's id for everyone, empty for nobody",
+          "field": "control_role"
+        },
+        {
+          "name": "show-number",
+          "in": "body",
+          "type": "bool",
+          "help": "the message shows the caller's number",
+          "field": "show_number"
+        },
+        {
+          "name": "sound-join",
+          "in": "body",
+          "type": "string",
+          "help": "what people in the channel hear when a caller joins: standard, none or an announcement's key",
+          "field": "sound_join"
+        },
+        {
+          "name": "sound-leave",
+          "in": "body",
+          "type": "string",
+          "help": "what people in the channel hear when a caller leaves: standard, none or an announcement's key",
+          "field": "sound_leave"
+        },
+        {
+          "name": "sound-ring",
+          "in": "body",
+          "type": "string",
+          "help": "what people in the channel hear when a call rings first: standard, none or an announcement's key",
+          "field": "sound_ring"
         }
       ],
       "examples": [
@@ -25822,7 +25909,7 @@
           "name": "show-caller-name",
           "in": "body",
           "type": "bool",
-          "help": "the bot's nickname names a caller the phone system knows",
+          "help": "the bot's nickname and the message name a caller the phone system knows",
           "field": "show_caller_name"
         },
         {
@@ -25870,6 +25957,54 @@
           "type": "bool",
           "help": "callers hear how to mute themselves",
           "field": "mute_hint"
+        },
+        {
+          "name": "message",
+          "in": "body",
+          "type": "bool",
+          "help": "write about each call into the voice channel's own chat"
+        },
+        {
+          "name": "ping-role",
+          "in": "body",
+          "type": "string",
+          "help": "the role the message notifies, from neopbx discord roles; empty for none",
+          "field": "ping_role"
+        },
+        {
+          "name": "control-role",
+          "in": "body",
+          "type": "string",
+          "help": "the role that may answer, mute, hang up and send on by the message's buttons; the server's id for everyone, empty for nobody",
+          "field": "control_role"
+        },
+        {
+          "name": "show-number",
+          "in": "body",
+          "type": "bool",
+          "help": "the message shows the caller's number",
+          "field": "show_number"
+        },
+        {
+          "name": "sound-join",
+          "in": "body",
+          "type": "string",
+          "help": "what people in the channel hear when a caller joins: standard, none or an announcement's key",
+          "field": "sound_join"
+        },
+        {
+          "name": "sound-leave",
+          "in": "body",
+          "type": "string",
+          "help": "what people in the channel hear when a caller leaves: standard, none or an announcement's key",
+          "field": "sound_leave"
+        },
+        {
+          "name": "sound-ring",
+          "in": "body",
+          "type": "string",
+          "help": "what people in the channel hear when a call rings first: standard, none or an announcement's key",
+          "field": "sound_ring"
         }
       ],
       "examples": [

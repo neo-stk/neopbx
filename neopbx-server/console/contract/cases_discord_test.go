@@ -52,6 +52,9 @@ func init() {
 		},
 		contract.Case{Name: "servers", Path: "/api/discord/servers"},
 		contract.Case{Name: "voice-channels-without-bot", Path: "/api/discord/servers/" + missing + "/1200000000000000001/channels"},
+		contract.Case{Name: "roles-without-bot", Path: "/api/discord/servers/" + missing + "/1200000000000000001/roles"},
+		contract.Case{Name: "sound", Path: "/api/discord/sounds/join"},
+		contract.Case{Name: "sound-unknown", Path: "/api/discord/sounds/loud"},
 		contract.Case{Name: "channels", Path: "/api/discord/channels", Query: url.Values{"limit": {"10"}}},
 		contract.Case{Name: "create-without-bot", Method: "POST", Path: "/api/discord/channels", Body: support},
 		contract.Case{

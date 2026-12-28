@@ -87,6 +87,10 @@ test('a call flow connects a call to the channel and goes on when nobody is ther
 		.getByLabel('Discord channel', { exact: true })
 		.selectOption({ label: 'Support voice chat (853)' });
 	await expect(settings.getByLabel('Seconds the caller waits alone')).toHaveValue('60');
+	// A call rings for a time only when it rings first
+	await expect(settings.getByLabel('Seconds it rings')).toHaveCount(0);
+	await settings.getByLabel('When a call comes').selectOption({ label: 'Ring first' });
+	await expect(settings.getByLabel('Seconds it rings')).toHaveValue('30');
 	// Nobody there and not reachable share a line until they lead to different places
 	await expect(openEnds(page)).toHaveCount(1);
 	await addStep(page, openEnds(page).first(), 'Put the call through');
@@ -102,7 +106,7 @@ test('a call flow connects a call to the channel and goes on when nobody is ther
 
 	await page.getByRole('button', { name: 'Try it' }).click();
 	const tryIt = panel(page, 'Try it');
-	await tryIt.getByRole('button', { name: 'Nobody there' }).click();
+	await tryIt.getByRole('button', { name: 'Declined' }).click();
 	await expect(tryIt.getByText('Sent the call on')).toBeVisible();
 	await tryIt.getByRole('button', { name: 'Close', exact: true }).click();
 	await deleteFlow(page, 'E2E Discord');
@@ -152,6 +156,15 @@ test.describe('The channels', () => {
 		await edit.getByLabel('While waiting').selectOption({ label: 'Ringing' });
 		await expect(edit.getByLabel('Which music')).toHaveCount(0);
 		await edit.getByRole('checkbox', { name: 'Say how to mute' }).uncheck();
+		await edit.getByText('What happens in Discord').click();
+		await expect(edit.getByLabel('Sound when a caller joins')).toHaveValue('standard');
+		await expect(edit.getByRole('button', { name: 'Listen to The standard sound' }).first()).toBeVisible();
+		await edit.getByLabel('Sound when a caller leaves').selectOption({ label: 'No sound' });
+		await edit.getByLabel('Notify a role').selectOption({ label: 'Support team' });
+		await expect(
+			edit.getByLabel('Notify a role').getByRole('option', { name: /^Visitors \(Discord does not/ })
+		).toHaveCount(1);
+		await edit.getByLabel(/^Who may answer/).selectOption({ label: 'Everyone in the server' });
 		await expectNoAxeViolations(page);
 		await edit.getByRole('button', { name: 'Save' }).click();
 		await expect(toast(page, 'Lounge by phone is saved.')).toBeVisible();
@@ -165,6 +178,9 @@ test.describe('The channels', () => {
 		await edit.getByText('What the caller hears').click();
 		await expect(edit.getByLabel('While waiting')).toHaveValue('ringing');
 		await expect(edit.getByRole('checkbox', { name: 'Say how to mute' })).not.toBeChecked();
+		await edit.getByText('What happens in Discord').click();
+		await expect(edit.getByLabel('Sound when a caller leaves')).toHaveValue('none');
+		await expect(edit.getByLabel('Notify a role').locator('option:checked')).toHaveText('Support team');
 		await edit.getByRole('button', { name: 'Cancel' }).click();
 
 		await rowMenu(page, 'Actions for Lounge by phone', 'Delete');

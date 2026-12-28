@@ -51,7 +51,13 @@ func init() {
 		list, _, err := List(ctx, q, access.Scope{All: true}, 1_000_000, 0)
 		for _, x := range list {
 			dept, _ := parseID(x.DepartmentID)
-			add(x.Welcome, announcements.Use{Kind: KindDiscordChannel, ID: x.ID, Name: x.Name, DepartmentID: dept})
+			seen := map[string]bool{}
+			for _, key := range []string{x.Welcome, x.SoundJoin, x.SoundLeave, x.SoundRing} {
+				if !seen[key] {
+					seen[key] = true
+					add(key, announcements.Use{Kind: KindDiscordChannel, ID: x.ID, Name: x.Name, DepartmentID: dept})
+				}
+			}
 		}
 		return err
 	})
@@ -86,6 +92,7 @@ var (
 	ErrWelcome          = problem(http.StatusBadRequest, announcements.ErrInvalid.Code)
 	ErrWaiting          = problem(http.StatusBadRequest, "discord_waiting_invalid")
 	ErrMusicClass       = problem(http.StatusBadRequest, "music_class_invalid")
+	ErrRole             = problem(http.StatusBadRequest, "discord_role_invalid")
 	ErrDepartments      = problem(http.StatusBadRequest, "discord_departments_invalid")
 	ErrBotOff           = problem(http.StatusConflict, "discord_bot_off")
 	ErrNobodyInChannel  = problem(http.StatusConflict, "discord_channel_empty")
@@ -97,7 +104,7 @@ var (
 
 // Refusals lists the refusals above that the API answers.
 var Refusals = []error{ErrBotNotFound, ErrChannelNotFound, ErrTokenInvalid, ErrUserToken, ErrTokenRefused, ErrUnreachable,
-	ErrNameInvalid, ErrChannelTaken, ErrChannelInvalid, ErrCallerInvalid, ErrMaxMinutes, ErrAloneSeconds, ErrWelcome, ErrWaiting, ErrMusicClass, ErrDepartments, ErrBotOff,
+	ErrNameInvalid, ErrChannelTaken, ErrChannelInvalid, ErrCallerInvalid, ErrMaxMinutes, ErrAloneSeconds, ErrWelcome, ErrWaiting, ErrMusicClass, ErrRole, ErrDepartments, ErrBotOff,
 	ErrNobodyInChannel, ErrPINInvalid, ErrPINSimple}
 
 // Limits.
@@ -162,9 +169,24 @@ type Channel struct {
 	Waiting    string `json:"waiting"`
 	MusicClass string `json:"music_class"`
 	// MuteHint says how to mute oneself.
-	MuteHint  bool       `json:"mute_hint"`
-	CreatedAt httpx.Time `json:"created_at"`
-	UpdatedAt httpx.Time `json:"updated_at"`
+	MuteHint bool `json:"mute_hint"`
+	// Message writes about each call into the voice channel's own chat.
+	// PingRole is the role of the server it notifies, "" none.
+	Message  bool   `json:"message"`
+	PingRole string `json:"ping_role"`
+	// ControlRole is who may press the buttons under it; the server's id is
+	// everyone in the server, "" nobody.
+	ControlRole string `json:"control_role"`
+	// ShowNumber writes the caller's number into the message.
+	ShowNumber bool `json:"show_number"`
+	// The sounds people in the channel hear when a caller joins, leaves, or
+	// rings there first (a call flow's step): SoundStandard, HearNothing or
+	// the key of an announcement.
+	SoundJoin  string     `json:"sound_join"`
+	SoundLeave string     `json:"sound_leave"`
+	SoundRing  string     `json:"sound_ring"`
+	CreatedAt  httpx.Time `json:"created_at"`
+	UpdatedAt  httpx.Time `json:"updated_at"`
 
 	pin string
 }
@@ -193,6 +215,14 @@ type ChannelInput struct {
 	Waiting    *string         `json:"waiting"`
 	MusicClass *string         `json:"music_class"`
 	MuteHint   *bool           `json:"mute_hint"`
+
+	Message     *bool   `json:"message"`
+	PingRole    *string `json:"ping_role"`
+	ControlRole *string `json:"control_role"`
+	ShowNumber  *bool   `json:"show_number"`
+	SoundJoin   *string `json:"sound_join"`
+	SoundLeave  *string `json:"sound_leave"`
+	SoundRing   *string `json:"sound_ring"`
 }
 
 // What callers hear.
@@ -201,6 +231,7 @@ const (
 	WaitMusic       = "music"
 	WaitRinging     = engine.DiscordRinging
 	HearNothing     = engine.DiscordSilent
+	SoundStandard   = engine.DiscordStandard
 )
 
 // Hears is what the engine plays to callers.
@@ -219,6 +250,13 @@ func Hears(welcome, waiting, musicClass string, muteHint bool) engine.DiscordHea
 func ValidWelcome(w string) bool {
 	_, own := announcements.ParseKey(w)
 	return own || w == WelcomeStandard || w == HearNothing
+}
+
+// ValidSound reports whether a sound in Discord may be v; that the
+// announcement exists is announcements.Check's to say.
+func ValidSound(v string) bool {
+	_, own := announcements.ParseKey(v)
+	return own || v == SoundStandard || v == HearNothing
 }
 
 // ValidWaiting reports whether a caller may hear w while waiting.
@@ -362,22 +400,24 @@ func DeleteBot(ctx context.Context, tx *store.Tx, id int64) ([]Channel, error) {
 const channelColumns = `c.id, c.department_id, c.bot_id, c.guild_id, c.guild_name, c.channel_id, c.channel_name, c.number, c.name,
 	c.inside_everyone, c.outside_anyone, c.outside_people, c.pin, c.show_caller_name, c.max_minutes, c.alone_seconds, c.fallback_kind, c.fallback_id,
 	c.welcome, c.waiting, c.music_class, c.mute_hint,
+	c.message, c.ping_role, c.control_role, c.show_number, c.sound_join, c.sound_leave, c.sound_ring,
 	c.created_at, c.updated_at`
 
 func scanChannel(row interface{ Scan(...any) error }) (Channel, error) {
 	var x Channel
 	var id, dept, bot int64
-	var everyone, anyone, people, show, hint int
+	var everyone, anyone, people, show, hint, message, number int
 	var fallback calling.Destination
 	err := row.Scan(&id, &dept, &bot, &x.GuildID, &x.GuildName, &x.ChannelID, &x.ChannelName, &x.Number, &x.Name,
 		&everyone, &anyone, &people, &x.pin, &show, &x.MaxMinutes, &x.AloneSeconds, &fallback.Kind, &fallback.ID,
-		&x.Welcome, &x.Waiting, &x.MusicClass, &hint, &x.CreatedAt, &x.UpdatedAt)
+		&x.Welcome, &x.Waiting, &x.MusicClass, &hint,
+		&message, &x.PingRole, &x.ControlRole, &number, &x.SoundJoin, &x.SoundLeave, &x.SoundRing, &x.CreatedAt, &x.UpdatedAt)
 	if !fallback.IsZero() {
 		x.Fallback = &fallback
 	}
 	x.ID, x.DepartmentID, x.BotID = idText(id), idText(dept), idText(bot)
 	x.InsideEveryone, x.OutsideAnyone, x.OutsidePeople, x.ShowCallerName = everyone == 1, anyone == 1, people == 1, show == 1
-	x.HasPIN, x.MuteHint = x.pin != "", hint == 1
+	x.HasPIN, x.MuteHint, x.Message, x.ShowNumber = x.pin != "", hint == 1, message == 1, number == 1
 	x.InsideDepartmentIDs, x.Callers = []string{}, []string{}
 	return x, err
 }
@@ -467,9 +507,11 @@ func Get(ctx context.Context, q store.Querier, id int64) (Channel, error) {
 }
 
 // NewChannel is a channel with the defaults: closed from outside but for
-// people's own mobile numbers, no names on Discord, three hours at most.
+// people's own mobile numbers, no names on Discord, three hours at most, a
+// message about each call and a soft sound when a caller joins or leaves.
 func NewChannel() Channel {
 	return Channel{OutsidePeople: true, MaxMinutes: DefaultMaxMinutes, Welcome: WelcomeStandard, Waiting: WaitMusic, MuteHint: true,
+		Message: true, SoundJoin: SoundStandard, SoundLeave: SoundStandard, SoundRing: HearNothing,
 		InsideDepartmentIDs: []string{}, Callers: []string{}}
 }
 
@@ -483,7 +525,23 @@ func Apply(ctx context.Context, q store.Querier, x *Channel, in ChannelInput) (*
 	}
 	set(&x.DepartmentID, in.DepartmentID)
 	set(&x.BotID, in.BotID)
+	server := x.GuildID
 	set(&x.GuildID, in.GuildID)
+	if x.GuildID != server {
+		// Roles belong to one server
+		x.PingRole, x.ControlRole = "", ""
+	}
+	set(&x.PingRole, in.PingRole)
+	set(&x.ControlRole, in.ControlRole)
+	set(&x.SoundJoin, in.SoundJoin)
+	set(&x.SoundLeave, in.SoundLeave)
+	set(&x.SoundRing, in.SoundRing)
+	if in.Message != nil {
+		x.Message = *in.Message
+	}
+	if in.ShowNumber != nil {
+		x.ShowNumber = *in.ShowNumber
+	}
 	set(&x.ChannelID, in.ChannelID)
 	set(&x.Number, in.Number)
 	set(&x.Name, in.Name)
@@ -604,7 +662,13 @@ func check(ctx context.Context, q store.Querier, x Channel, dept int64) error {
 	if !ValidWelcome(x.Welcome) {
 		return ErrWelcome
 	}
-	if err := announcements.Check(ctx, q, dept, x.Welcome); errors.Is(err, announcements.ErrInvalid) {
+	if !ValidSound(x.SoundJoin) || !ValidSound(x.SoundLeave) || !ValidSound(x.SoundRing) {
+		return ErrWelcome
+	}
+	if x.PingRole != "" && (!snowflake(x.PingRole) || x.PingRole == x.GuildID) || x.ControlRole != "" && !snowflake(x.ControlRole) {
+		return ErrRole
+	}
+	if err := announcements.Check(ctx, q, dept, x.Welcome, x.SoundJoin, x.SoundLeave, x.SoundRing); errors.Is(err, announcements.ErrInvalid) {
 		return ErrWelcome
 	} else if err != nil {
 		return err
@@ -682,12 +746,13 @@ func CreateChannel(ctx context.Context, tx *store.Tx, x Channel, pinHash *string
 	fallback := fallbackOf(x)
 	id, err := tx.Insert(ctx, `INSERT INTO discord_channels (department_id, bot_id, guild_id, guild_name, channel_id, channel_name, number, name,
 		inside_everyone, outside_anyone, outside_people, pin, show_caller_name, max_minutes, alone_seconds, fallback_kind, fallback_id,
-		welcome, waiting, music_class, mute_hint, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		welcome, waiting, music_class, mute_hint, message, ping_role, control_role, show_number, sound_join, sound_leave, sound_ring, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		dept, bot, x.GuildID, x.GuildName, x.ChannelID, x.ChannelName, x.Number, x.Name, boolInt(x.InsideEveryone),
 		boolInt(x.OutsideAnyone), boolInt(x.OutsidePeople),
 		pin, boolInt(x.ShowCallerName), x.MaxMinutes, x.AloneSeconds, fallback.Kind, fallback.ID,
-		x.Welcome, x.Waiting, x.MusicClass, boolInt(x.MuteHint), store.TimeValue(now), store.TimeValue(now))
+		x.Welcome, x.Waiting, x.MusicClass, boolInt(x.MuteHint),
+		boolInt(x.Message), x.PingRole, x.ControlRole, boolInt(x.ShowNumber), x.SoundJoin, x.SoundLeave, x.SoundRing, store.TimeValue(now), store.TimeValue(now))
 	if err != nil {
 		return 0, err
 	}
@@ -760,10 +825,12 @@ func UpdateChannel(ctx context.Context, tx *store.Tx, x Channel, pinHash *string
 	fallback := fallbackOf(x)
 	res, err := tx.Exec(ctx, `UPDATE discord_channels SET department_id = ?, bot_id = ?, guild_id = ?, guild_name = ?, channel_id = ?,
 		channel_name = ?, number = ?, name = ?, inside_everyone = ?, outside_anyone = ?, outside_people = ?, pin = ?, show_caller_name = ?, max_minutes = ?,
-		alone_seconds = ?, fallback_kind = ?, fallback_id = ?, welcome = ?, waiting = ?, music_class = ?, mute_hint = ?, updated_at = ? WHERE id = ?`,
+		alone_seconds = ?, fallback_kind = ?, fallback_id = ?, welcome = ?, waiting = ?, music_class = ?, mute_hint = ?,
+		message = ?, ping_role = ?, control_role = ?, show_number = ?, sound_join = ?, sound_leave = ?, sound_ring = ?, updated_at = ? WHERE id = ?`,
 		dept, bot, x.GuildID, x.GuildName, x.ChannelID, x.ChannelName, x.Number, x.Name, boolInt(x.InsideEveryone),
 		boolInt(x.OutsideAnyone), boolInt(x.OutsidePeople), pin, boolInt(x.ShowCallerName), x.MaxMinutes,
-		x.AloneSeconds, fallback.Kind, fallback.ID, x.Welcome, x.Waiting, x.MusicClass, boolInt(x.MuteHint), store.TimeValue(now), id)
+		x.AloneSeconds, fallback.Kind, fallback.ID, x.Welcome, x.Waiting, x.MusicClass, boolInt(x.MuteHint),
+		boolInt(x.Message), x.PingRole, x.ControlRole, boolInt(x.ShowNumber), x.SoundJoin, x.SoundLeave, x.SoundRing, store.TimeValue(now), id)
 	if err != nil {
 		return err
 	}

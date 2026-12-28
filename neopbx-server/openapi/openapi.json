@@ -72101,6 +72101,8 @@
         }
       }
     },
+    "/api/discord/servers/{bot_id}/{guild_id}/roles": {"get": {"operationId": "listDiscordRoles", "tags": ["discord"], "summary": "List a Discord server's roles", "x-permission": "discord.edit", "security": [{"session": []}, {"apiToken": []}], "parameters": [{"name": "bot_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "The bot's id."}, {"name": "guild_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "The Discord server's id."}], "responses": {"200": {"description": "Done.", "content": {"application/json": {"schema": {"type": "object", "required": ["success", "data"], "additionalProperties": false, "properties": {"success": {"const": true}, "data": {"$ref": "#/components/schemas/DiscordRolePage"}}}}}}, "400": {"$ref": "#/components/responses/Error"}, "401": {"$ref": "#/components/responses/SignInRequired"}, "403": {"$ref": "#/components/responses/Forbidden"}, "409": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/RateLimited"}}}},
+    "/api/discord/sounds/{sound}": {"get": {"operationId": "getDiscordSound", "tags": ["discord"], "summary": "Listen to a standard sound", "description": "What people in a Discord channel hear with the standard sound. 404 `not_found` for another name.", "security": [{"session": []}, {"apiToken": []}], "parameters": [{"name": "sound", "in": "path", "required": true, "schema": {"type": "string", "enum": ["join", "leave", "ring"]}, "description": "A caller joins, a caller leaves, a call rings."}], "responses": {"200": {"description": "The sound as 16 kHz mono WAV.", "content": {"audio/wav": {"schema": {"type": "string", "format": "binary"}}}}, "401": {"$ref": "#/components/responses/SignInRequired"}, "404": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/RateLimited"}}}},
     "/api/discord/channels": {
       "get": {
         "operationId": "listDiscordChannels",
@@ -72263,7 +72265,14 @@
                   "welcome": {"type": "string", "description": "What a caller hears first: standard, none or the key of an announcement (announcement.<id>), which plays to its end before the caller enters."},
                   "waiting": {"type": "string", "enum": ["music", "ringing", "none"], "description": "What a caller hears until they enter."},
                   "music_class": {"type": "string", "description": "The music on hold class that plays while waiting; \"\" for the server's default."},
-                  "mute_hint": {"type": "boolean", "description": "Callers hear how to mute themselves."}
+                  "mute_hint": {"type": "boolean", "description": "Callers hear how to mute themselves."},
+                  "message": {"type": "boolean", "description": "Each call is written about in the voice channel's own chat: one message, edited as the call goes on."},
+                  "ping_role": {"type": "string", "description": "The role of the Discord server the message notifies, \"\" for none."},
+                  "control_role": {"type": "string", "description": "The role whose people may press the buttons under the message: answer, decline, mute, hang up and send on. The server's own id is everyone in the server, \"\" is nobody and leaves the buttons out."},
+                  "show_number": {"type": "boolean", "description": "The message shows the caller's number, unless it is withheld."},
+                  "sound_join": {"type": "string", "description": "What people in the channel hear when a caller joins: standard, none or the key of an announcement (announcement.<id>), of which the first 5 seconds play. Callers do not hear it."},
+                  "sound_leave": {"type": "string", "description": "What people in the channel hear when a caller leaves: standard, none or the key of an announcement (announcement.<id>), of which the first 5 seconds play. Callers do not hear it."},
+                  "sound_ring": {"type": "string", "description": "What people in the channel hear when a call rings that a call flow's step lets ring first; the bot is in the channel for it: standard, none or the key of an announcement (announcement.<id>), of which the first 5 seconds play. Callers do not hear it."}
                 }
               }
             }
@@ -72474,7 +72483,14 @@
                   "welcome": {"type": "string", "description": "What a caller hears first: standard, none or the key of an announcement (announcement.<id>), which plays to its end before the caller enters."},
                   "waiting": {"type": "string", "enum": ["music", "ringing", "none"], "description": "What a caller hears until they enter."},
                   "music_class": {"type": "string", "description": "The music on hold class that plays while waiting; \"\" for the server's default."},
-                  "mute_hint": {"type": "boolean", "description": "Callers hear how to mute themselves."}
+                  "mute_hint": {"type": "boolean", "description": "Callers hear how to mute themselves."},
+                  "message": {"type": "boolean", "description": "Each call is written about in the voice channel's own chat: one message, edited as the call goes on."},
+                  "ping_role": {"type": "string", "description": "The role of the Discord server the message notifies, \"\" for none."},
+                  "control_role": {"type": "string", "description": "The role whose people may press the buttons under the message: answer, decline, mute, hang up and send on. The server's own id is everyone in the server, \"\" is nobody and leaves the buttons out."},
+                  "show_number": {"type": "boolean", "description": "The message shows the caller's number, unless it is withheld."},
+                  "sound_join": {"type": "string", "description": "What people in the channel hear when a caller joins: standard, none or the key of an announcement (announcement.<id>), of which the first 5 seconds play. Callers do not hear it."},
+                  "sound_leave": {"type": "string", "description": "What people in the channel hear when a caller leaves: standard, none or the key of an announcement (announcement.<id>), of which the first 5 seconds play. Callers do not hear it."},
+                  "sound_ring": {"type": "string", "description": "What people in the channel hear when a call rings that a call flow's step lets ring first; the bot is in the channel for it: standard, none or the key of an announcement (announcement.<id>), of which the first 5 seconds play. Callers do not hear it."}
                 }
               }
             }
@@ -91234,7 +91250,7 @@
         "required": [],
         "type": "object"
       },
-      "CallFlowConfigDiscord": {"additionalProperties": false, "description": "The settings of a discord component.", "properties": {"alone_seconds": {"maximum": 3600, "minimum": 0, "type": "integer"}, "channel_id": {"type": "string"}, "max_minutes": {"maximum": 1440, "minimum": 0, "type": "integer"}, "music_class": {"type": "string"}, "mute_hint": {"enum": ["", "on", "off"]}, "waiting": {"enum": ["", "music", "ringing", "none"]}, "welcome": {"type": "string"}}, "required": [], "type": "object"},
+      "CallFlowConfigDiscord": {"additionalProperties": false, "description": "The settings of a discord component.", "properties": {"alone_seconds": {"maximum": 3600, "minimum": 0, "type": "integer"}, "channel_id": {"type": "string"}, "chat_message": {"enum": ["", "on", "off"]}, "enter": {"enum": ["join", "ring"]}, "max_minutes": {"maximum": 1440, "minimum": 0, "type": "integer"}, "music_class": {"type": "string"}, "mute_hint": {"enum": ["", "on", "off"]}, "ring_seconds": {"maximum": 300, "minimum": 0, "type": "integer"}, "sound_join": {"type": "string"}, "sound_leave": {"type": "string"}, "sound_ring": {"type": "string"}, "waiting": {"enum": ["", "music", "ringing", "none"]}, "welcome": {"type": "string"}}, "required": [], "type": "object"},
       "CallFlowConfigDisconnect": {
         "additionalProperties": false,
         "description": "The settings of a disconnect component.",
@@ -92058,7 +92074,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "What the setting is: prompts, boolean, integer, text, expression, template, secret_template, variable, choice, keys, key, destination, branches, assignments, headers, extracts, times, dates, numbers, schedule, extension, language, queue, variables, flow, discord_channel, welcome or music_class."
+            "description": "What the setting is: prompts, boolean, integer, text, expression, template, secret_template, variable, choice, keys, key, destination, branches, assignments, headers, extracts, times, dates, numbers, schedule, extension, language, queue, variables, flow, discord_channel, welcome, sound or music_class."
           },
           "required": {
             "type": "boolean"
@@ -107177,7 +107193,7 @@
           },
           "invite_url": {
             "type": "string",
-            "description": "The link that adds the bot to a Discord server with exactly the permissions it needs: see the channel, connect, speak, change its own nickname."
+            "description": "The link that adds the bot to a Discord server with exactly the permissions it needs: see the channel, connect, speak, change its own nickname, send messages. Opening it again gives a bot added earlier what it lacks."
           },
           "servers": {
             "type": "array",
@@ -107302,6 +107318,8 @@
         },
         "unevaluatedProperties": false
       },
+      "DiscordRole": {"type": "object", "required": ["id", "name", "mentionable"], "additionalProperties": false, "description": "A role of a Discord server people can have.", "properties": {"id": {"type": "string", "description": "The role's id."}, "name": {"type": "string"}, "mentionable": {"type": "boolean", "description": "A message of the bot notifies the role; Discord asks for \"Allow anyone to @mention this role\"."}}},
+      "DiscordRolePage": {"allOf": [{"$ref": "#/components/schemas/Page"}], "type": "object", "properties": {"items": {"items": {"$ref": "#/components/schemas/DiscordRole"}}}, "unevaluatedProperties": false},
       "DiscordChannel": {
         "type": "object",
         "required": [
@@ -107328,6 +107346,13 @@
           "waiting",
           "music_class",
           "mute_hint",
+          "message",
+          "ping_role",
+          "control_role",
+          "show_number",
+          "sound_join",
+          "sound_leave",
+          "sound_ring",
           "created_at",
           "updated_at",
           "calls",
@@ -107403,7 +107428,7 @@
           },
           "show_caller_name": {
             "type": "boolean",
-            "description": "The bot's nickname names a caller the phone system knows. A number never goes to Discord."
+            "description": "The bot's nickname and the message about a call name a caller the phone system knows."
           },
           "max_minutes": {
             "type": "integer",
@@ -107417,6 +107442,13 @@
           "waiting": {"type": "string", "enum": ["music", "ringing", "none"], "description": "What a caller hears until they enter."},
           "music_class": {"type": "string", "description": "The music on hold class that plays while waiting; \"\" for the server's default."},
           "mute_hint": {"type": "boolean", "description": "Callers hear how to mute themselves."},
+          "message": {"type": "boolean", "description": "Each call is written about in the voice channel's own chat: one message, edited as the call goes on."},
+          "ping_role": {"type": "string", "description": "The role of the Discord server the message notifies, \"\" for none."},
+          "control_role": {"type": "string", "description": "The role whose people may press the buttons under the message: answer, decline, mute, hang up and send on. The server's own id is everyone in the server, \"\" is nobody and leaves the buttons out."},
+          "show_number": {"type": "boolean", "description": "The message shows the caller's number, unless it is withheld."},
+          "sound_join": {"type": "string", "description": "What people in the channel hear when a caller joins: standard, none or the key of an announcement (announcement.<id>), of which the first 5 seconds play. Callers do not hear it."},
+          "sound_leave": {"type": "string", "description": "What people in the channel hear when a caller leaves: standard, none or the key of an announcement (announcement.<id>), of which the first 5 seconds play. Callers do not hear it."},
+          "sound_ring": {"type": "string", "description": "What people in the channel hear when a call rings that a call flow's step lets ring first; the bot is in the channel for it: standard, none or the key of an announcement (announcement.<id>), of which the first 5 seconds play. Callers do not hear it."},
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -107430,7 +107462,7 @@
           "calls": {
             "type": "integer",
             "minimum": 0,
-            "description": "How many callers are in the channel now."
+            "description": "How many callers are in the channel, wait to enter it or ring there now."
           },
           "connected": {
             "type": "boolean",
@@ -107553,10 +107585,11 @@
                 "view_channel",
                 "connect",
                 "speak",
-                "change_nickname"
+                "change_nickname",
+                "send_messages"
               ]
             },
-            "description": "The permissions the bot lacks in the channel."
+            "description": "The permissions the bot lacks in the channel. After a test that worked: what it lacks to write messages; calls work without them."
           }
         }
       },

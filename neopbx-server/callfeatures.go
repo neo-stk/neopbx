@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/audio"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/conferences"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
@@ -113,6 +116,21 @@ func speaker(lib *prompts.Library, lang string) engine.Speaker {
 		p := prompts.Player{Library: lib, Languages: prompts.Languages(c.StringValue(engine.ValueLanguage), "", "", lang), Now: time.Now,
 			Department: c.DepartmentID(), Extension: c.Record().From.ExtensionID, Company: c.CompanyOf(c.DepartmentID())}
 		return p.Media(list...)
+	}
+}
+
+// discordSound reads an announcement as a sound for a Discord voice channel.
+func discordSound(lib *prompts.Library, lang string) func(string) ([]int16, error) {
+	return func(key string) ([]int16, error) {
+		path, ok := lib.Recording(key, lang)
+		if !ok {
+			return nil, fmt.Errorf("the announcement %s has no recording", key)
+		}
+		data, err := os.ReadFile(path + "." + audio.FormatSLN16)
+		if err != nil {
+			return nil, err
+		}
+		return audio.ReadSLN(data), nil
 	}
 }
 

@@ -94,7 +94,7 @@ func TestADiscordBotsTokenIsWriteOnly(t *testing.T) {
 			}
 		}
 		b := owner.do("GET", "/api/discord/bots/"+id, nil).data()
-		if !strings.Contains(b["invite_url"].(string), "permissions=70255616") || b["application_id"] != discordfake.AppID {
+		if !strings.Contains(b["invite_url"].(string), "permissions=70257664") || b["application_id"] != discordfake.AppID {
 			t.Errorf("bot %v", b)
 		}
 		var n int
@@ -287,6 +287,82 @@ func TestWhatADiscordChannelsCallersHear(t *testing.T) {
 		}
 		if a := owner.do("DELETE", "/api/announcements/"+ann["id"].(string), nil); a.code() != "announcement_in_use" {
 			t.Errorf("deleting an announcement a channel plays: %d %s", a.status, a.raw)
+		}
+	})
+}
+
+// What happens in Discord: a new channel writes messages and plays the
+// joining and leaving sounds; its roles are the server's, and who may press
+// the buttons goes into the audit log as access.
+func TestWhatHappensInDiscordIsTheChannels(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, f := discordServer(t, db)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		bot := connectBot(t, owner)
+		ch := owner.do("POST", "/api/discord/channels", supportInput(bot, main, "850")).want(t, 201, "create").data()
+		if ch["message"] != true || ch["show_number"] != false || ch["sound_join"] != "standard" || ch["sound_leave"] != "standard" || ch["sound_ring"] != "none" {
+			t.Errorf("a new channel: %v", ch)
+		}
+		roles := owner.do("GET", "/api/discord/servers/"+bot+"/"+discordfake.GuildID+"/roles", nil).want(t, 200, "roles").data()["items"].([]any)
+		if len(roles) != 2 || roles[0].(map[string]any)["name"] != "Support team" || roles[1].(map[string]any)["mentionable"] != false {
+			t.Errorf("the server's roles: %v", roles)
+		}
+		path := "/api/discord/channels/" + ch["id"].(string)
+		for _, in := range []map[string]any{{"ping_role": "1400000000000000099"}, {"control_role": "1400000000000000099"}, {"ping_role": discordfake.GuildID}, {"control_role": "everyone"}} {
+			if a := owner.do("PATCH", path, in); a.code() != "discord_role_invalid" {
+				t.Errorf("%v: %d %s", in, a.status, a.raw)
+			}
+		}
+		if a := owner.do("PATCH", path, map[string]any{"sound_ring": "announcement.999999"}); a.code() != "announcement_invalid" {
+			t.Errorf("an announcement that is not there as a sound: %d %s", a.status, a.raw)
+		}
+		owner.do("PATCH", path, map[string]any{"control_role": discordfake.GuildID, "ping_role": discordfake.RoleSupport}).want(t, 200, "roles")
+		var n int
+		if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log WHERE action = 'discord_channel.access_changed' AND details LIKE ?`,
+			`%"control_role":"`+discordfake.GuildID+`"%`).Scan(&n); err != nil || n != 1 {
+			t.Errorf("%d audit entries for who may press the buttons, %v", n, err)
+		}
+
+		// The designer says why a call cannot ring there: nobody may answer it,
+		// the role is gone, or the bot may not write
+		check := func(code, when string) {
+			t.Helper()
+			doc := map[string]any{"format": "neopbx.call_flow", "version": 1, "time_zone": "", "language": "", "variables": []any{}, "fallback": nil,
+				"limits": map[string]any{"max_steps": 0, "max_seconds": 0, "max_requests": 0, "max_mails": 0, "max_calls": 0},
+				"nodes": []any{map[string]any{"id": "start", "type": "start", "label": "", "x": 0, "y": 0, "config": map[string]any{}},
+					map[string]any{"id": "talk", "type": "discord", "label": "", "x": 0, "y": 0, "config": map[string]any{"channel_id": ch["id"], "enter": "ring"}},
+					map[string]any{"id": "bye", "type": "disconnect", "label": "", "x": 0, "y": 0, "config": map[string]any{"prompts": []any{}}}},
+				"edges": []any{map[string]any{"from": "start", "port": "next", "to": "talk"},
+					map[string]any{"from": "talk", "port": "no_answer", "to": "bye"}, map[string]any{"from": "talk", "port": "unavailable", "to": "bye"}}}
+			for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+				var got []string
+				for _, f := range owner.do("POST", "/api/call-flows/check", map[string]any{"document": doc, "department_id": main}).want(t, 200, "check").data()["findings"].([]any) {
+					if m := f.(map[string]any); m["field"] == "enter" {
+						got = append(got, m["code"].(string))
+					}
+				}
+				if strings.Join(got, " ") == code {
+					return
+				}
+				if time.Now().After(end) {
+					t.Fatalf("%s the check says %v, want %q", when, got, code)
+				}
+			}
+		}
+		check("", "with everyone")
+		owner.do("PATCH", path, map[string]any{"control_role": discordfake.RoleSupport}).want(t, 200, "a role")
+		check("", "with a role")
+		f.RemoveRole(discordfake.GuildID, discordfake.RoleSupport)
+		check("discord_answers", "without the role")
+		owner.do("PATCH", path, map[string]any{"control_role": discordfake.GuildID, "ping_role": ""}).want(t, 200, "everyone again")
+
+		test := map[string]any{"guild_id": discordfake.GuildID, "channel_id": discordfake.ChannelSupport}
+		f.DenyInChannel(discordfake.GuildID, discordfake.ChannelSupport, discordfake.PermSendMessages)
+		check("discord_writes", "for a bot that may not write")
+		got := owner.do("POST", "/api/discord/bots/"+bot+"/test", test).want(t, 200, "test").data()
+		if missing, _ := got["missing"].([]any); got["ok"] != true || len(missing) != 1 || missing[0] != "send_messages" {
+			t.Errorf("a bot that may not write: %v", got)
 		}
 	})
 }

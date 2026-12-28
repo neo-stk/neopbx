@@ -349,12 +349,25 @@ func (c *checker) configs() {
 			}
 			c.integer("alone_seconds", x.AloneSeconds)
 			c.integer("max_minutes", x.MaxMinutes)
-			if _, own := announcements.ParseKey(x.Welcome); own {
-				if c.env.Announcement != nil && !c.env.Announcement(x.Welcome) {
-					c.err(FindPrompt, "welcome", map[string]string{"prompt": clip(x.Welcome)})
+			for _, f := range []struct{ name, value string }{{"welcome", x.Welcome}, {"sound_join", x.SoundJoin}, {"sound_leave", x.SoundLeave}, {"sound_ring", x.SoundRing}} {
+				if _, own := announcements.ParseKey(f.value); own {
+					if c.env.Announcement != nil && !c.env.Announcement(f.value) {
+						c.err(FindPrompt, f.name, map[string]string{"prompt": clip(f.value)})
+					}
+				} else if !slices.Contains(discordWelcomes, f.value) {
+					c.err(FindChoice, f.name, nil)
 				}
-			} else if !slices.Contains(discordWelcomes, x.Welcome) {
-				c.err(FindChoice, "welcome", nil)
+			}
+			c.integer("ring_seconds", x.RingSeconds)
+			if !slices.Contains(discordEnters, x.Enter) {
+				c.err(FindChoice, "enter", nil)
+			} else if x.Enter == DiscordRing && x.ChannelID != "" && c.env.DiscordRings != nil {
+				if why := c.env.DiscordRings(x.ChannelID); why != "" {
+					c.add(SeverityWarning, why, "enter", nil)
+				}
+			}
+			if !slices.Contains(discordHints, x.ChatMessage) {
+				c.err(FindChoice, "chat_message", nil)
 			}
 			if !slices.Contains(discordWaiting, x.Waiting) {
 				c.err(FindChoice, "waiting", nil)

@@ -12,6 +12,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/darui3018823/opus"
 )
 
 // Reason says why a link ended.
@@ -24,6 +26,9 @@ const (
 	// ReasonBotRemoved: someone took the bot out of the channel or the
 	// server, deleted the channel, or the admin removed the bot.
 	ReasonBotRemoved Reason = "bot_removed"
+	// ReasonGaveWay: it was there for a sound only, and a call needed the
+	// bot in another channel of the server.
+	ReasonGaveWay Reason = "gave_way"
 	// ReasonLost: the connection to Discord's voice server broke and
 	// joining again failed.
 	ReasonLost Reason = "lost"
@@ -40,6 +45,8 @@ type LinkRequest struct {
 	// AsteriskHost is the address the bridge listens on for Asterisk's
 	// audio; "" is 127.0.0.1.
 	AsteriskHost string
+	// GivesWay is GiveWay from the start.
+	GivesWay bool
 }
 
 // Link is the bot in one voice channel, bridged to a mixing bridge in
@@ -97,6 +104,15 @@ type Link struct {
 	rejoining chan bool
 	// people is PeopleChanged.
 	people chan struct{}
+	// joined is set once the link is in the channel, givesWay by GiveWay.
+	joined, givesWay atomic.Bool
+	// sound are the sounds for the channel; upMu keeps the frames that go up
+	// one after the other, with the encoder and the gate.
+	sound  sounds
+	upMu   sync.Mutex
+	enc    *opus.Encoder
+	gate   gate
+	stereo []int16
 }
 
 // Open joins a voice channel for callers. It tries the channel's own bot
@@ -138,11 +154,8 @@ func (m *Manager) openWith(ctx context.Context, b *Bot, req LinkRequest) (*Link,
 	if err := b.waitLeft(ctx, req.GuildID); err != nil {
 		return nil, err
 	}
-	b.mu.Lock()
-	busy := b.links[req.GuildID] != nil
-	b.mu.Unlock()
-	if busy {
-		return nil, ErrChannelBusy
+	if err := b.waitGivesWay(ctx, req.GuildID); err != nil {
+		return nil, err
 	}
 	if err := b.check(ctx, req.GuildID, req.ChannelID); err != nil {
 		return nil, err
@@ -159,6 +172,7 @@ func (m *Manager) openWith(ctx context.Context, b *Bot, req LinkRequest) (*Link,
 	l := &Link{m: m, bot: b, guild: req.GuildID, channel: req.ChannelID, swap: make(chan struct{}, 1), media: media, session: newUUID(),
 		nick: req.Nick, nickSet: make(chan struct{}, 1), done: make(chan struct{}), ctx: lctx, cancel: lcancel, dave: newDaveReport(),
 		rejoining: make(chan bool, 8), people: make(chan struct{}, 1)}
+	l.givesWay.Store(req.GivesWay)
 	// Claim the server's voice slot of this bot before joining, so a
 	// second channel of the same server waits for it.
 	b.mu.Lock()
@@ -197,6 +211,13 @@ func (m *Manager) openWith(ctx context.Context, b *Bot, req LinkRequest) (*Link,
 		return nil, err
 	}
 	l.vc.Store(vc)
+	if l.enc, err = newEncoder(); err != nil {
+		l.fail()
+		return nil, err
+	}
+	l.stereo = make([]int16, FrameLen*2)
+	l.joined.Store(true)
+	go l.soundClock()
 	go l.uplink()
 	go l.downlink()
 	go l.watch()
@@ -204,6 +225,35 @@ func (m *Manager) openWith(ctx context.Context, b *Bot, req LinkRequest) (*Link,
 	b.log.Info("joined a Discord voice channel for a call", "guild", req.GuildID, "channel", req.ChannelID)
 	return l, nil
 }
+
+// waitGivesWay answers ErrChannelBusy while callers need the bot in another
+// channel of the guild. A link that is there for a sound only (GiveWay) ends,
+// once it has joined.
+func (b *Bot) waitGivesWay(ctx context.Context, guild string) error {
+	for {
+		b.mu.Lock()
+		l := b.links[guild]
+		b.mu.Unlock()
+		switch {
+		case l == nil:
+			return b.waitLeft(ctx, guild)
+		case !l.givesWay.Load():
+			return ErrChannelBusy
+		case l.joined.Load():
+			l.end(ReasonGaveWay)
+			return b.waitLeft(ctx, guild)
+		}
+		select {
+		case <-ctx.Done():
+			return ErrChannelBusy
+		case <-time.After(FrameMillis * time.Millisecond):
+		}
+	}
+}
+
+// GiveWay says whether the link ends at once when a call for another channel
+// of the server needs its bot.
+func (l *Link) GiveWay(on bool) { l.givesWay.Store(on) }
 
 // waitLeft waits until the bot's last link in the guild has left Discord:
 // its leave would otherwise take the bot out of the channel, and reset its
@@ -508,15 +558,8 @@ func (l *Link) tellRejoining(on bool) {
 // uplink carries the callers' audio to Discord: AudioSocket from
 // Asterisk, the speech gate, Opus, DAVE, the voice server.
 func (l *Link) uplink() {
-	enc, err := newEncoder()
-	if err != nil {
-		l.endErr(ReasonLost, err)
-		return
-	}
-	var g gate
 	pcm := make([]int16, 0, FrameLen*4)
 	frame := make([]int16, FrameLen)
-	stereo := make([]int16, FrameLen*2)
 	for {
 		conn, err := l.media.Accept()
 		if err != nil {
@@ -550,33 +593,11 @@ func (l *Link) uplink() {
 			for len(pcm) >= FrameLen {
 				copy(frame, pcm[:FrameLen])
 				pcm = append(pcm[:0], pcm[FrameLen:]...)
-				for i, v := range frame {
-					stereo[2*i], stereo[2*i+1] = v, v
-				}
 				if d := l.uplinkWork.Load(); d > 0 {
 					time.Sleep(time.Duration(d))
 				}
-				opusFrame, err := enc.Encode(stereo, FrameLen)
-				if err != nil {
-					continue
-				}
-				out := g.feed(append([]byte(nil), opusFrame...), rms(frame))
-				vc := l.vc.Load()
-				if vc == nil {
-					continue
-				}
-				if len(out) == 0 {
-					if !g.open {
-						vc.quiet()
-						vc.skip()
-					}
-					continue
-				}
-				for _, f := range out {
-					if err := vc.send(f); err == nil {
-						l.stats.toDiscord.Add(1)
-					}
-				}
+				l.sound.phone()
+				l.up(frame)
 			}
 		}
 		conn.Close()
@@ -586,6 +607,43 @@ func (l *Link) uplink() {
 		}
 		l.connMu.Unlock()
 	}
+}
+
+// up sends one frame of the callers' audio, with the sounds that play, to
+// Discord through the speech gate. A sound opens the gate, however soft. It
+// reports whether the gate is open.
+func (l *Link) up(frame []int16) (open bool) {
+	l.upMu.Lock()
+	defer l.upMu.Unlock()
+	loud := rms(frame)
+	if l.sound.mix(frame) {
+		loud = max(loud, gateLevel+1)
+	}
+	for i, v := range frame {
+		l.stereo[2*i], l.stereo[2*i+1] = v, v
+	}
+	opusFrame, err := l.enc.Encode(l.stereo, FrameLen)
+	if err != nil {
+		return l.gate.open
+	}
+	out := l.gate.feed(append([]byte(nil), opusFrame...), loud)
+	vc := l.vc.Load()
+	if vc == nil {
+		return l.gate.open
+	}
+	if len(out) == 0 {
+		if !l.gate.open {
+			vc.quiet()
+			vc.skip()
+		}
+		return l.gate.open
+	}
+	for _, f := range out {
+		if err := vc.send(f); err == nil {
+			l.stats.toDiscord.Add(1)
+		}
+	}
+	return l.gate.open
 }
 
 // uplinkQueue is how many of Asterisk's messages wait for the uplink:

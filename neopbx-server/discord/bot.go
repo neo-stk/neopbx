@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -85,6 +86,17 @@ type guildState struct {
 	channels map[string]Channel
 	// voice maps a user id to the voice channel the user is in.
 	voice map[string]string
+	// mine are the bot's own roles, known once Discord told them: with the
+	// server, with a change of them, or in answer to a question.
+	mine    []string
+	knowsMe bool
+}
+
+// setMine notes the bot's own roles in a server. The caller holds b.mu.
+func (b *Bot) setMine(guild string, roles []string) {
+	if gs := b.guilds[guild]; gs != nil {
+		gs.mine, gs.knowsMe = roles, true
+	}
 }
 
 // joining is a voice join under way: the two halves Discord sends.
@@ -128,7 +140,9 @@ type Bot struct {
 	// confirmation and not a removal of a link that joined since.
 	lateLeaves map[string]int
 	// bots are the users known to be bots, by id.
-	bots     map[string]bool
+	bots map[string]bool
+	// presses holds a place for each button press handled now.
+	presses  chan struct{}
 	ready    chan struct{}
 	readyHit bool
 	// pending are the servers READY named that have not arrived yet.
@@ -142,7 +156,7 @@ func newBot(m *Manager, id int64, token string) *Bot {
 	log := m.o.Log.With("discord_bot", id)
 	rest := NewREST(m.o.API, token, m.o.Version, m.o.HTTP)
 	b := &Bot{id: id, token: token, rest: rest, log: log, m: m, state: StateConnecting,
-		guilds: map[string]*guildState{}, joins: map[string]*joining{}, links: map[string]*Link{}, leaving: map[string]*Link{}, leftVoice: map[string]chan struct{}{}, lateLeaves: map[string]int{}, bots: map[string]bool{}, ready: make(chan struct{}), done: make(chan struct{})}
+		guilds: map[string]*guildState{}, joins: map[string]*joining{}, links: map[string]*Link{}, leaving: map[string]*Link{}, leftVoice: map[string]chan struct{}{}, lateLeaves: map[string]int{}, bots: map[string]bool{}, presses: make(chan struct{}, maxPresses), ready: make(chan struct{}), done: make(chan struct{})}
 	b.gw = &gateway{rest: rest, token: token, handler: b, log: log, url: m.o.Gateway, http: m.o.HTTP}
 	return b
 }
@@ -274,6 +288,9 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 		}
 		for _, m := range g.Members {
 			b.sawUser(m)
+			if m.User.ID == b.user.ID {
+				b.setMine(g.ID, m.Roles)
+			}
 		}
 		delete(b.pending, g.ID)
 		b.checkReady()
@@ -282,6 +299,24 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 		if l != nil {
 			l.peopleChanged()
 		}
+	case "GUILD_MEMBER_UPDATE":
+		// Without the intent for members it comes for the bot itself only
+		var m struct {
+			member
+			GuildID string `json:"guild_id"`
+		}
+		if json.Unmarshal(d, &m) != nil {
+			return
+		}
+		b.mu.Lock()
+		if m.User.ID == b.user.ID {
+			b.setMine(m.GuildID, m.Roles)
+		}
+		b.mu.Unlock()
+	case "INTERACTION_CREATE":
+		b.interaction(d)
+	case "GUILD_ROLE_CREATE", "GUILD_ROLE_UPDATE", "GUILD_ROLE_DELETE":
+		b.roleChanged(t, d)
 	case "GUILD_DELETE":
 		var g struct {
 			ID          string `json:"id"`
@@ -498,6 +533,7 @@ type member struct {
 		ID  string `json:"id"`
 		Bot bool   `json:"bot"`
 	} `json:"user"`
+	Roles []string `json:"roles"`
 }
 
 // sawUser keeps which users are bots. The caller holds b.mu.
@@ -587,6 +623,9 @@ func (b *Bot) check(ctx context.Context, guild, channel string) error {
 		}
 		return err
 	}
+	b.mu.Lock()
+	b.setMine(guild, member.Roles)
+	b.mu.Unlock()
 	if missing := missingPermissions(Permissions(g, member, me, ch)); len(missing) > 0 {
 		return &PermissionError{Missing: missing}
 	}
@@ -691,7 +730,14 @@ type Manager struct {
 	mu    sync.Mutex
 	bots  map[int64]*Bot
 	links map[string]*Link // by channel id
+	// onPress gets the buttons pressed under the bots' messages (OnPress).
+	onPress atomic.Pointer[func(Press)]
 }
+
+// OnPress sets who gets the buttons pressed in Discord. It runs on a
+// goroutine of its own for each press and may block; Discord waits three
+// seconds for an answer.
+func (m *Manager) OnPress(fn func(Press)) { m.onPress.Store(&fn) }
 
 // Options configure a Manager.
 type Options struct {

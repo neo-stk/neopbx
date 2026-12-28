@@ -65,11 +65,19 @@ const (
 
 // discordElse are the ways of a Discord step that another one stands in for
 // while they lead nowhere.
-var discordElse = map[engine.DiscordEnd]engine.DiscordEnd{engine.DiscordNotAllowed: engine.DiscordUnavailable}
+var discordElse = map[engine.DiscordEnd]engine.DiscordEnd{engine.DiscordNotAllowed: engine.DiscordUnavailable, engine.DiscordDeclined: engine.DiscordNoAnswer}
 
 // DefaultDiscordAlone is how many seconds a caller stays alone in a Discord
 // channel unless the step says otherwise.
 const DefaultDiscordAlone = 60
+
+// How a call comes to a Discord channel: it joins at once, or rings there
+// until somebody presses Answer, DefaultDiscordRing seconds at most.
+const (
+	DiscordJoin        = "join"
+	DiscordRing        = "ring"
+	DefaultDiscordRing = 30
+)
 
 // The configs of the components.
 type (
@@ -153,6 +161,20 @@ type (
 		// MuteHint says how to mute oneself: "" as the channel says, "on" or
 		// "off".
 		MuteHint string `json:"mute_hint"`
+		// Enter is DiscordJoin or DiscordRing; RingSeconds is how long a call
+		// rings.
+		Enter       string `json:"enter"`
+		RingSeconds int    `json:"ring_seconds"`
+		// ChatMessage writes about the call into the channel's chat: "" as the
+		// channel says, "on" or "off". A call that rings always has one, as
+		// its buttons are there.
+		ChatMessage string `json:"chat_message"`
+		// What people in the channel hear when the caller joins, leaves and
+		// rings: "" as the channel says, "standard", "none" or the key of an
+		// announcement.
+		SoundJoin  string `json:"sound_join"`
+		SoundLeave string `json:"sound_leave"`
+		SoundRing  string `json:"sound_ring"`
 	}
 
 	DisconnectConfig struct {
@@ -391,6 +413,7 @@ const (
 	FieldQueue       = "queue"           // the id of a queue
 	FieldDiscord     = "discord_channel" // the id of a Discord channel
 	FieldWelcome     = "welcome"         // one of Options or the key of an announcement
+	FieldSound       = "sound"           // one of Options or the key of an announcement
 	FieldMusic       = "music_class"     // the name of a music class, or "" for none of its own
 	FieldVariables   = "variables"       // a list of the flow's variables
 	FieldFlow        = "flow"            // the id of another call flow
@@ -456,6 +479,7 @@ var (
 	discordWelcomes = []string{"", "standard", engine.DiscordSilent}
 	discordWaiting  = []string{"", "music", engine.DiscordRinging, engine.DiscordSilent}
 	discordHints    = []string{"", "on", "off"}
+	discordEnters   = []string{DiscordJoin, DiscordRing}
 )
 
 // Components is the catalogue of component types, in the palette's order.
@@ -494,15 +518,24 @@ var Components = []Component{
 			{Name: "destination", Kind: FieldDestination}, {Name: "number", Kind: FieldTemplate}}},
 	{Type: TypeDiscord, Category: "call", Terminal: true, Waits: true,
 		Ports: append(ports(string(engine.DiscordNoAnswer), string(engine.DiscordUnavailable)),
-			Port{Name: string(engine.DiscordNotAllowed), Optional: true}, Port{Name: string(engine.DiscordEnded), Optional: true}, Port{Name: string(engine.DiscordTimeUp), Optional: true}),
-		config: func() any { return &DiscordConfig{AloneSeconds: DefaultDiscordAlone} },
+			Port{Name: string(engine.DiscordNotAllowed), Optional: true}, Port{Name: string(engine.DiscordEnded), Optional: true}, Port{Name: string(engine.DiscordTimeUp), Optional: true},
+			Port{Name: string(engine.DiscordDeclined), Optional: true}, Port{Name: string(engine.DiscordSentOn), Optional: true}),
+		config: func() any {
+			return &DiscordConfig{AloneSeconds: DefaultDiscordAlone, Enter: DiscordJoin, RingSeconds: DefaultDiscordRing}
+		},
 		Fields: []Field{{Name: "channel_id", Kind: FieldDiscord, Required: true},
+			{Name: "enter", Kind: FieldChoice, Options: discordEnters, Default: DiscordJoin},
+			{Name: "ring_seconds", Kind: FieldInteger, Min: ip(5), Max: ip(300), Default: DefaultDiscordRing},
 			{Name: "alone_seconds", Kind: FieldInteger, Min: ip(0), Max: ip(3600), Default: DefaultDiscordAlone},
 			{Name: "max_minutes", Kind: FieldInteger, Min: ip(0), Max: ip(1440), Default: 0},
 			{Name: "welcome", Kind: FieldWelcome, Options: discordWelcomes},
 			{Name: "waiting", Kind: FieldChoice, Options: discordWaiting},
 			{Name: "music_class", Kind: FieldMusic},
-			{Name: "mute_hint", Kind: FieldChoice, Options: discordHints}}},
+			{Name: "mute_hint", Kind: FieldChoice, Options: discordHints},
+			{Name: "chat_message", Kind: FieldChoice, Options: discordHints},
+			{Name: "sound_join", Kind: FieldSound, Options: discordWelcomes},
+			{Name: "sound_leave", Kind: FieldSound, Options: discordWelcomes},
+			{Name: "sound_ring", Kind: FieldSound, Options: discordWelcomes}}},
 	{Type: TypeDisconnect, Category: "call", Terminal: true, Waits: true, config: func() any { return &DisconnectConfig{} },
 		Fields: []Field{{Name: "prompts", Kind: FieldPrompts}}},
 	{Type: TypeSetLanguage, Category: "call", Ports: ports("next"), config: func() any { return &SetLanguageConfig{} },

@@ -966,6 +966,8 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'DiscordServerPage',
 		'DiscordVoiceChannel',
 		'DiscordVoiceChannelPage',
+		'DiscordRole',
+		'DiscordRolePage',
 		'DiscordChannel',
 		'DiscordChannelPage',
 		'DiscordCall',

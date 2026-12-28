@@ -92,9 +92,14 @@ const (
 	FindMethodBody      = "body_not_allowed"
 	FindQueue           = "queue_invalid"
 	FindMusic           = "music_class_invalid"
-	FindEventName       = "event_name_invalid"
-	FindFlow            = "flow_invalid"
-	FindTag             = "tag_invalid"
+	// FindDiscordAnswers: a call rings in a Discord channel nobody may answer
+	// it in, so it goes on as not reachable.
+	FindDiscordAnswers = "discord_answers"
+	// FindDiscordWrites: the same, as the bot may not write the message there.
+	FindDiscordWrites = "discord_writes"
+	FindEventName     = "event_name_invalid"
+	FindFlow          = "flow_invalid"
+	FindTag           = "tag_invalid"
 	// FindRecordWithoutYes: a step that records the call is reached when
 	// the caller says nothing or presses a wrong key, so silence counts as
 	// agreement (P100).
@@ -114,7 +119,7 @@ var FindingCodes = []string{FindFormat, FindNoStart, FindManyStarts, FindTooMany
 	FindVariableType, FindTooManyVars, FindEdgeFrom, FindEdgeTo, FindEdgePort, FindEdgeTwice, FindPortOpen,
 	FindUnreachable, FindLoop, FindQuickLoop, FindLimits, FindTimeZone, FindLanguage, FindLanguageSounds, FindSelfTransfer, FindFlowRound, FindPrompt, FindPromptVar, FindItem,
 	FindDestination, FindSchedule, FindExtension, FindProvider, FindSecret, FindKey, FindBranch, FindTime, FindDate,
-	FindNumber, FindHeader, FindPath, FindNoSpeech, FindNoTTS, FindDigits, FindMethodBody, FindQueue, FindMusic, FindEventName, FindFlow, FindTag, FindRecordWithoutYes, FindConsentQuestion,
+	FindNumber, FindHeader, FindPath, FindNoSpeech, FindNoTTS, FindDigits, FindMethodBody, FindQueue, FindMusic, FindDiscordAnswers, FindDiscordWrites, FindEventName, FindFlow, FindTag, FindRecordWithoutYes, FindConsentQuestion,
 	FindMailRecording, FindMailRecipient}
 
 // Env is what the check asks the server: whether the prompts,
@@ -138,6 +143,9 @@ type Env struct {
 	Extension func(id string) bool
 	// Music reports whether a music class with this name exists.
 	Music func(name string) bool
+	// DiscordRings says why a call cannot ring in a Discord channel,
+	// FindDiscordAnswers or FindDiscordWrites; "" when it can or nobody knows.
+	DiscordRings func(channelID string) string
 	// Queue reports whether a queue with this id exists and is in the
 	// flow's reach.
 	Queue func(id string) bool

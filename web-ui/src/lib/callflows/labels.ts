@@ -42,7 +42,9 @@ export const PORT_KEY: Readonly<Record<string, string>> = {
 	unavailable: 'callflows.port.unavailable',
 	not_allowed: 'callflows.port.not_allowed',
 	ended: 'callflows.port.ended',
-	time_up: 'callflows.port.time_up'
+	time_up: 'callflows.port.time_up',
+	declined: 'callflows.port.declined',
+	sent_on: 'callflows.port.sent_on'
 };
 
 /** Outputs that mean something else at one kind of step */
@@ -55,7 +57,8 @@ const PORT_AT: Readonly<Record<string, string>> = {
 /** The way a call takes instead of an optional one that leads nowhere; without one here the call ends */
 export const WAY_INSTEAD: Readonly<Record<string, string>> = {
 	'record:not_kept': 'empty',
-	'discord:not_allowed': 'unavailable'
+	'discord:not_allowed': 'unavailable',
+	'discord:declined': 'no_answer'
 };
 
 /** What the server calls an output in a finding: it knows the output, not the step it is of */
@@ -224,7 +227,13 @@ export const FIELD_KEY: Readonly<Record<string, string>> = {
 	welcome: 'discord.welcome',
 	waiting: 'discord.waiting',
 	music_class: 'discord.music_class',
-	mute_hint: 'discord.mute_hint'
+	mute_hint: 'discord.mute_hint',
+	enter: 'callflows.field.enter',
+	ring_seconds: 'callflows.field.ring_seconds',
+	chat_message: 'callflows.field.chat_message',
+	sound_join: 'discord.sound_join',
+	sound_leave: 'discord.sound_leave',
+	sound_ring: 'discord.sound_ring'
 };
 
 /** Hints under some settings */
@@ -249,7 +258,8 @@ export const FIELD_HINT_KEY: Readonly<Record<string, string>> = {
 	outputs: 'callflows.hint.outputs',
 	tag: 'callflows.hint.tag',
 	alone_seconds: 'callflows.hint.alone_seconds',
-	max_minutes: 'callflows.hint.max_minutes'
+	max_minutes: 'callflows.hint.max_minutes',
+	enter: 'callflows.hint.enter'
 };
 
 export const fieldLabel = (name: string) => textOf(FIELD_KEY, name);
@@ -273,7 +283,16 @@ export const CHOICE_KEY: Readonly<Record<string, string>> = {
 	ringing: 'discord.waiting_ringing',
 	none: 'discord.nothing',
 	on: 'callflows.choice.on',
-	off: 'callflows.choice.off'
+	off: 'callflows.choice.off',
+	join: 'callflows.choice.join',
+	ring: 'callflows.choice.ring'
+};
+
+/** The words of the choices of a sound in Discord */
+export const SOUND_CHOICE_KEY: Readonly<Record<string, string>> = {
+	'': 'callflows.choice.as_channel',
+	standard: 'discord.sound_standard',
+	none: 'discord.sound_none'
 };
 
 export const choiceLabel = (v: string) => textOf(CHOICE_KEY, v);

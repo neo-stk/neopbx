@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/audio"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -54,6 +55,10 @@ func Register(d *kit.Deps, a *authn.Service, svc *discordcalls.Service) {
 	view, edit := d.RequirePermission("discord.view"), d.RequirePermission("discord.edit")
 	d.Router.Get("/api/discord/servers", h.servers, edit)
 	d.Router.Get("/api/discord/servers/{bot_id}/{guild_id}/channels", h.voiceChannels, edit)
+	d.Router.Get("/api/discord/servers/{bot_id}/{guild_id}/roles", h.roles, edit)
+	// What a standard sound sounds like, for the channel's settings and the
+	// call flow designer
+	d.Router.Get("/api/discord/sounds/{sound}", h.sound, d.RequireAuth)
 	d.Router.Get("/api/discord/channels", h.listChannels, view)
 	d.Router.Post("/api/discord/channels", h.createChannel, edit)
 	d.Router.Get("/api/discord/channels/{id}", h.getChannel, view)
@@ -423,7 +428,28 @@ func (h *handlers) voiceChannels(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, kit.Page[voiceChannelView]{Items: out, Total: len(out), Limit: len(out), Offset: 0})
 }
 
-// channelView is a channel with how many callers are in it now.
+func (h *handlers) roles(w http.ResponseWriter, r *http.Request) {
+	list, err := h.svc.Roles(r.PathValue("bot_id"), r.PathValue("guild_id"))
+	if err != nil {
+		fail(w, r, "roles", err)
+		return
+	}
+	kit.OK(w, r, kit.Page[dc.RoleInfo]{Items: list, Total: len(list), Limit: len(list), Offset: 0})
+}
+
+func (h *handlers) sound(w http.ResponseWriter, r *http.Request) {
+	pcm := dc.StandardSound(r.PathValue("sound"))
+	if pcm == nil {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.not_found", "not_found")
+		return
+	}
+	w.Header().Set("Content-Type", "audio/wav")
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	_, _ = w.Write(audio.WAVFromPCM(dc.SampleRate, pcm))
+}
+
+// channelView is a channel with how many callers are in it, wait for it or
+// ring there now.
 type channelView struct {
 	discordcalls.Channel
 	Calls     int  `json:"calls"`
@@ -440,7 +466,7 @@ func (h *handlers) withLive(r *http.Request, list []discordcalls.Channel) []chan
 		v := channelView{Channel: c}
 		for _, s := range live {
 			if s.ChannelID == c.ID {
-				v.Calls, v.Connected = len(s.Members), s.Connected
+				v.Calls, v.Connected = len(s.Members)+s.Waiting, s.Connected
 			}
 		}
 		out = append(out, v)
@@ -524,6 +550,10 @@ func (h *handlers) createChannel(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "describe", err)
 		return
 	}
+	if err := h.svc.CheckRoles(x); err != nil {
+		fail(w, r, "roles", err)
+		return
+	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, x.MusicClass); err != nil {
@@ -554,7 +584,9 @@ func accessDetails(x discordcalls.Channel, pinSet bool) map[string]any {
 		"inside_everyone": x.InsideEveryone, "inside_department_ids": x.InsideDepartmentIDs, "outside_anyone": x.OutsideAnyone, "outside_people": x.OutsidePeople,
 		"callers": x.Callers, "pin_set": pinSet || x.HasPIN, "show_caller_name": x.ShowCallerName, "max_minutes": x.MaxMinutes,
 		"alone_seconds": x.AloneSeconds, "fallback": x.Fallback,
-		"welcome": x.Welcome, "waiting": x.Waiting, "music_class": x.MusicClass, "mute_hint": x.MuteHint}
+		"welcome": x.Welcome, "waiting": x.Waiting, "music_class": x.MusicClass, "mute_hint": x.MuteHint,
+		"message": x.Message, "ping_role": x.PingRole, "control_role": x.ControlRole, "show_number": x.ShowNumber,
+		"sound_join": x.SoundJoin, "sound_leave": x.SoundLeave, "sound_ring": x.SoundRing}
 }
 
 func (h *handlers) answer(w http.ResponseWriter, r *http.Request, id int64, status int) {
@@ -596,9 +628,15 @@ func (h *handlers) updateChannel(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if x.PingRole != before.PingRole || x.ControlRole != before.ControlRole {
+		if err := h.svc.CheckRoles(x); err != nil {
+			fail(w, r, "roles", err)
+			return
+		}
+	}
 	id := parseID(x.ID)
 	accessChanged := x.InsideEveryone != before.InsideEveryone || !slices.Equal(x.InsideDepartmentIDs, before.InsideDepartmentIDs) ||
-		x.OutsideAnyone != before.OutsideAnyone || x.OutsidePeople != before.OutsidePeople || !slices.Equal(x.Callers, before.Callers) || pin != nil
+		x.OutsideAnyone != before.OutsideAnyone || x.OutsidePeople != before.OutsidePeople || !slices.Equal(x.Callers, before.Callers) || pin != nil || x.ControlRole != before.ControlRole
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
 		if x.MusicClass != before.MusicClass {
 			if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, x.MusicClass); err != nil {

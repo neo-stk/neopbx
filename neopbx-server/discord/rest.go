@@ -32,13 +32,14 @@ const DefaultAPI = "https://discord.com/api/v10"
 const (
 	PermAdministrator  uint64 = 1 << 3
 	PermViewChannel    uint64 = 1 << 10
+	PermSendMessages   uint64 = 1 << 11
 	PermConnect        uint64 = 1 << 20
 	PermSpeak          uint64 = 1 << 21
 	PermChangeNickname uint64 = 1 << 26
 	// BotPermissions is what the invitation link asks for: see the
 	// channel, connect, speak, and change its own nickname so people in
 	// the channel see that a phone is listening.
-	BotPermissions = PermViewChannel | PermConnect | PermSpeak | PermChangeNickname
+	BotPermissions = PermViewChannel | PermConnect | PermSpeak | PermChangeNickname | PermSendMessages
 )
 
 // The channel types the bot can join.
@@ -211,6 +212,9 @@ func redactPath(p string) string {
 		if _, err := strconv.ParseUint(s, 10, 64); err == nil {
 			parts[i] = "{id}"
 		}
+		if i == 3 && parts[1] == "interactions" {
+			parts[i] = "{token}"
+		}
 	}
 	return strings.Join(parts, "/")
 }
@@ -239,7 +243,12 @@ type Guild struct {
 // Role is a role of a server.
 type Role struct {
 	ID          string `json:"id"`
+	Name        string `json:"name"`
 	Permissions string `json:"permissions"`
+	Position    int    `json:"position"`
+	// Managed is a role of a bot or an integration.
+	Managed     bool `json:"managed"`
+	Mentionable bool `json:"mentionable"`
 }
 
 // Overwrite is a channel's permission overwrite for a role (type 0) or a
