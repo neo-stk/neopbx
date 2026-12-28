@@ -3565,10 +3565,19 @@ void main() {
       expect(service.current?.muted, isTrue);
       expect(telecom.activeCalls.single.muted, isTrue);
 
+      // Muted, no sound goes out that could carry the keys: they go as SIP INFO (#3298)
       service.sendTone('5#');
+      await _pumpUntil(() => session.sentDtmfInfo.length == 2);
+      expect(session.sentDtmfInfo, ['5', '#']);
+      expect(media.peerConnections.last.sentDtmf, isEmpty);
+      expect(service.current?.muted, isTrue);
+      service.setMuted(false);
       await _pumpMicrotasks();
-      expect(media.peerConnections.last.sentDtmf, ['5#']);
-      expect(telecom.dtmfTones, ['5#'], reason: 'the person hears the keys');
+      service.sendTone('7');
+      await _pumpMicrotasks();
+      expect(media.peerConnections.last.sentDtmf, ['7']);
+      expect(session.sentDtmfInfo, hasLength(2));
+      expect(telecom.dtmfTones, ['5#', '7'], reason: 'the person hears the keys');
 
       service.setHeld(true);
       await _pumpMicrotasks();
