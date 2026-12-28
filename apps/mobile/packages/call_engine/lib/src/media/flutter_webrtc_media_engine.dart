@@ -345,6 +345,7 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
     final preferred = prioritizeAudioCodecs(offer.sdp ?? '');
     return _setLocalAndGatherIce(
       rtc.RTCSessionDescription(preferred, offer.type),
+      anew: iceRestart,
     );
   }
 
@@ -604,9 +605,17 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
     await transceiver.setDirection(rtcDir);
   }
 
+  /// Sets the description and waits for the addresses that belong to it.
+  ///
+  /// With [anew] they are looked for once more, and the state can still be the
+  /// end of the last time: only an end after a beginning counts. Without that
+  /// an offer went out with no address, and the next try threw away the ones
+  /// that had just come.
   Future<String> _setLocalAndGatherIce(
-    rtc.RTCSessionDescription description,
-  ) async {
+    rtc.RTCSessionDescription description, {
+    bool anew = false,
+  }) async {
+    var begun = !anew;
     final completer = Completer<void>();
     Timer? hardTimer;
     Timer? settleTimer;
@@ -622,7 +631,10 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
     }
 
     _pc.onIceGatheringState = (rtc.RTCIceGatheringState state) {
-      if (state == rtc.RTCIceGatheringState.RTCIceGatheringStateComplete) {
+      if (state == rtc.RTCIceGatheringState.RTCIceGatheringStateGathering) {
+        begun = true;
+      } else if (begun &&
+          state == rtc.RTCIceGatheringState.RTCIceGatheringStateComplete) {
         finish();
       }
     };
@@ -643,8 +655,9 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
 
     await _pc.setLocalDescription(description);
     await _keepSilent();
-    if (_pc.iceGatheringState ==
-        rtc.RTCIceGatheringState.RTCIceGatheringStateComplete) {
+    if (begun &&
+        _pc.iceGatheringState ==
+            rtc.RTCIceGatheringState.RTCIceGatheringStateComplete) {
       finish();
     } else {
       await completer.future;
