@@ -195,6 +195,8 @@
  "discord.not_allowed": "You cannot join this Discord channel from this phone. Goodbye.",
  "discord.connecting": "One moment, please. You are being connected to the Discord channel.",
  "discord.joined": "You are now in the Discord channel. To mute or unmute yourself, press {key}.",
+ "discord.entered": "You are now in the Discord channel.",
+ "discord.mute_hint": "To mute or unmute yourself, press {key}.",
  "discord.alone": "Nobody else is in the channel right now.",
  "discord.unavailable": "The Discord channel cannot be reached right now. Please try again later.",
  "discord.busy": "The phone connection is in use in another channel of this Discord server. Please try again later.",

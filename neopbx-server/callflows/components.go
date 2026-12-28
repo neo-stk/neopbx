@@ -142,6 +142,17 @@ type (
 		// MaxMinutes is the longest call; 0 leaves it to the channel, whose
 		// own longest call holds in any case.
 		MaxMinutes int `json:"max_minutes"`
+		// Welcome is what the caller hears first: "" as the channel says,
+		// "standard", "none" or the key of an announcement.
+		Welcome string `json:"welcome"`
+		// Waiting is what the caller hears until they enter: "" as the channel
+		// says, "music", "ringing" or "none". MusicClass is the music, "" the
+		// channel's.
+		Waiting    string `json:"waiting"`
+		MusicClass string `json:"music_class"`
+		// MuteHint says how to mute oneself: "" as the channel says, "on" or
+		// "off".
+		MuteHint string `json:"mute_hint"`
 	}
 
 	DisconnectConfig struct {
@@ -379,6 +390,8 @@ const (
 	FieldLanguage    = "language"        // a language code, such as de or en-GB
 	FieldQueue       = "queue"           // the id of a queue
 	FieldDiscord     = "discord_channel" // the id of a Discord channel
+	FieldWelcome     = "welcome"         // one of Options or the key of an announcement
+	FieldMusic       = "music_class"     // the name of a music class, or "" for none of its own
 	FieldVariables   = "variables"       // a list of the flow's variables
 	FieldFlow        = "flow"            // the id of another call flow
 )
@@ -438,6 +451,13 @@ var Keys = []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "*", "#"}
 // methods are the HTTP methods a request may use.
 var methods = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
 
+// What a caller of a Discord channel may hear; "" is as the channel says.
+var (
+	discordWelcomes = []string{"", "standard", engine.DiscordSilent}
+	discordWaiting  = []string{"", "music", engine.DiscordRinging, engine.DiscordSilent}
+	discordHints    = []string{"", "on", "off"}
+)
+
 // Components is the catalogue of component types, in the palette's order.
 var Components = []Component{
 	{Type: TypeStart, Category: "call", Ports: ports("next"), config: func() any { return &StartConfig{} }},
@@ -478,7 +498,11 @@ var Components = []Component{
 		config: func() any { return &DiscordConfig{AloneSeconds: DefaultDiscordAlone} },
 		Fields: []Field{{Name: "channel_id", Kind: FieldDiscord, Required: true},
 			{Name: "alone_seconds", Kind: FieldInteger, Min: ip(0), Max: ip(3600), Default: DefaultDiscordAlone},
-			{Name: "max_minutes", Kind: FieldInteger, Min: ip(0), Max: ip(1440), Default: 0}}},
+			{Name: "max_minutes", Kind: FieldInteger, Min: ip(0), Max: ip(1440), Default: 0},
+			{Name: "welcome", Kind: FieldWelcome, Options: discordWelcomes},
+			{Name: "waiting", Kind: FieldChoice, Options: discordWaiting},
+			{Name: "music_class", Kind: FieldMusic},
+			{Name: "mute_hint", Kind: FieldChoice, Options: discordHints}}},
 	{Type: TypeDisconnect, Category: "call", Terminal: true, Waits: true, config: func() any { return &DisconnectConfig{} },
 		Fields: []Field{{Name: "prompts", Kind: FieldPrompts}}},
 	{Type: TypeSetLanguage, Category: "call", Ports: ports("next"), config: func() any { return &SetLanguageConfig{} },

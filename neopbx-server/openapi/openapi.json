@@ -72259,7 +72259,11 @@
                     "type": "integer"
                   },
                   "alone_seconds": {"type": "integer", "minimum": 0, "maximum": 3600, "description": "How many seconds a caller stays with nobody from Discord in the channel; 0 is without end."},
-                  "fallback": {"oneOf": [{"$ref": "#/components/schemas/Destination"}, {"type": "null"}], "description": "null for none; missing keeps it."}
+                  "fallback": {"oneOf": [{"$ref": "#/components/schemas/Destination"}, {"type": "null"}], "description": "null for none; missing keeps it."},
+                  "welcome": {"type": "string", "description": "What a caller hears first: standard, none or the key of an announcement (announcement.<id>), which plays to its end before the caller enters."},
+                  "waiting": {"type": "string", "enum": ["music", "ringing", "none"], "description": "What a caller hears until they enter."},
+                  "music_class": {"type": "string", "description": "The music on hold class that plays while waiting; \"\" for the server's default."},
+                  "mute_hint": {"type": "boolean", "description": "Callers hear how to mute themselves."}
                 }
               }
             }
@@ -72466,7 +72470,11 @@
                     "type": "integer"
                   },
                   "alone_seconds": {"type": "integer", "minimum": 0, "maximum": 3600, "description": "How many seconds a caller stays with nobody from Discord in the channel; 0 is without end."},
-                  "fallback": {"oneOf": [{"$ref": "#/components/schemas/Destination"}, {"type": "null"}], "description": "null for none; missing keeps it."}
+                  "fallback": {"oneOf": [{"$ref": "#/components/schemas/Destination"}, {"type": "null"}], "description": "null for none; missing keeps it."},
+                  "welcome": {"type": "string", "description": "What a caller hears first: standard, none or the key of an announcement (announcement.<id>), which plays to its end before the caller enters."},
+                  "waiting": {"type": "string", "enum": ["music", "ringing", "none"], "description": "What a caller hears until they enter."},
+                  "music_class": {"type": "string", "description": "The music on hold class that plays while waiting; \"\" for the server's default."},
+                  "mute_hint": {"type": "boolean", "description": "Callers hear how to mute themselves."}
                 }
               }
             }
@@ -80510,7 +80518,7 @@
         "additionalProperties": false,
         "description": "A record that plays the announcement. One of a department the account does not see has no id and no name.",
         "properties": {
-          "kind": { "type": "string", "enum": ["queue", "ivr_menu", "call_flow", "schedule"] },
+          "kind": { "type": "string", "enum": ["queue", "ivr_menu", "call_flow", "schedule", "discord_channel"] },
           "id": { "type": "string" },
           "name": { "type": "string" },
           "department_id": { "type": "string" }
@@ -91226,7 +91234,7 @@
         "required": [],
         "type": "object"
       },
-      "CallFlowConfigDiscord": {"additionalProperties": false, "description": "The settings of a discord component.", "properties": {"alone_seconds": {"maximum": 3600, "minimum": 0, "type": "integer"}, "channel_id": {"type": "string"}, "max_minutes": {"maximum": 1440, "minimum": 0, "type": "integer"}}, "required": [], "type": "object"},
+      "CallFlowConfigDiscord": {"additionalProperties": false, "description": "The settings of a discord component.", "properties": {"alone_seconds": {"maximum": 3600, "minimum": 0, "type": "integer"}, "channel_id": {"type": "string"}, "max_minutes": {"maximum": 1440, "minimum": 0, "type": "integer"}, "music_class": {"type": "string"}, "mute_hint": {"enum": ["", "on", "off"]}, "waiting": {"enum": ["", "music", "ringing", "none"]}, "welcome": {"type": "string"}}, "required": [], "type": "object"},
       "CallFlowConfigDisconnect": {
         "additionalProperties": false,
         "description": "The settings of a disconnect component.",
@@ -92050,7 +92058,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "What the setting is: prompts, boolean, integer, text, expression, template, secret_template, variable, choice, keys, key, destination, branches, assignments, headers, extracts, times, dates, numbers, schedule, extension, language, queue, variables, flow or discord_channel."
+            "description": "What the setting is: prompts, boolean, integer, text, expression, template, secret_template, variable, choice, keys, key, destination, branches, assignments, headers, extracts, times, dates, numbers, schedule, extension, language, queue, variables, flow, discord_channel, welcome or music_class."
           },
           "required": {
             "type": "boolean"
@@ -107316,6 +107324,10 @@
           "max_minutes",
           "alone_seconds",
           "fallback",
+          "welcome",
+          "waiting",
+          "music_class",
+          "mute_hint",
           "created_at",
           "updated_at",
           "calls",
@@ -107401,6 +107413,10 @@
           },
           "alone_seconds": {"type": "integer", "minimum": 0, "maximum": 3600, "description": "How many seconds a caller stays with nobody from Discord in the channel; 0 is without end."},
           "fallback": {"oneOf": [{"$ref": "#/components/schemas/Destination"}, {"type": "null"}], "description": "Where a call goes that came without a call flow when the channel cannot be reached or nobody is there; null tells the caller why and ends the call."},
+          "welcome": {"type": "string", "description": "What a caller hears first: standard, none or the key of an announcement (announcement.<id>), which plays to its end before the caller enters."},
+          "waiting": {"type": "string", "enum": ["music", "ringing", "none"], "description": "What a caller hears until they enter."},
+          "music_class": {"type": "string", "description": "The music on hold class that plays while waiting; \"\" for the server's default."},
+          "mute_hint": {"type": "boolean", "description": "Callers hear how to mute themselves."},
           "created_at": {
             "type": "string",
             "format": "date-time",

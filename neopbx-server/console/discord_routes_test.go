@@ -260,6 +260,37 @@ func TestADiscordChannelsFallback(t *testing.T) {
 	})
 }
 
+// What callers of a channel hear: only an announcement that exists is a
+// welcome, and one a channel plays is not deleted under it.
+func TestWhatADiscordChannelsCallersHear(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, _ := discordServer(t, db)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		bot := connectBot(t, owner)
+		ch := owner.do("POST", "/api/discord/channels", supportInput(bot, main, "850")).want(t, 201, "create").data()
+		if ch["welcome"] != "standard" || ch["waiting"] != "music" || ch["mute_hint"] != true {
+			t.Errorf("a new channel's callers hear %v, %v, %v", ch["welcome"], ch["waiting"], ch["mute_hint"])
+		}
+		path := "/api/discord/channels/" + ch["id"].(string)
+		ann := owner.do("POST", "/api/announcements", map[string]any{"name": "Welcome to the voice chat", "department_id": main}).want(t, 201, "announcement").data()
+		for in, code := range map[string]string{"announcement.999999": "announcement_invalid", "ivr.welcome": "announcement_invalid"} {
+			if a := owner.do("PATCH", path, map[string]any{"welcome": in}); a.code() != code {
+				t.Errorf("%s as the welcome: %d %s", in, a.status, a.raw)
+			}
+		}
+		if a := owner.do("PATCH", path, map[string]any{"waiting": "loud"}); a.code() != "discord_waiting_invalid" {
+			t.Errorf("an unknown sound while waiting: %d %s", a.status, a.raw)
+		}
+		if got := owner.do("PATCH", path, map[string]any{"welcome": ann["key"], "waiting": "ringing", "mute_hint": false}).want(t, 200, "own welcome").data(); got["welcome"] != ann["key"] || got["waiting"] != "ringing" || got["mute_hint"] != false {
+			t.Errorf("after the change %v", got)
+		}
+		if a := owner.do("DELETE", "/api/announcements/"+ann["id"].(string), nil); a.code() != "announcement_in_use" {
+			t.Errorf("deleting an announcement a channel plays: %d %s", a.status, a.raw)
+		}
+	})
+}
+
 // In multi-company mode a channel lets in people of its own company only.
 func TestADiscordChannelKeepsToItsCompany(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {

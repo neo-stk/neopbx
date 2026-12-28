@@ -140,7 +140,9 @@ describe('music on hold', () => {
 		const labels = {
 			default: 'Default',
 			department: (n: string) => `Department ${n}`,
-			queue: (n: string) => `Queue ${n}`
+			queue: (n: string) => `Queue ${n}`,
+			discord: (n: string) => `Discord channel ${n}`,
+			flow: (n: string) => `Call flow ${n}`
 		};
 		const words = Object.fromEntries(classes.map((c) => [c.name, usageText(c, names, labels)]));
 		expect(words).toEqual({
@@ -148,10 +150,13 @@ describe('music on hold', () => {
 			'fernhill-lobby': [],
 			'fernhill-sales': ['Department Sales']
 		});
-		expect(usageText({ in_use: ['queue:Support: first line', 'parking:3'] }, names, labels)).toEqual([
-			'Queue Support: first line',
-			'parking:3'
-		]);
+		expect(
+			usageText(
+				{ in_use: ['queue:Support: first line', 'discord_channel:Lounge', 'call_flow:Night', 'parking:3'] },
+				names,
+				labels
+			)
+		).toEqual(['Queue Support: first line', 'Discord channel Lounge', 'Call flow Night', 'parking:3']);
 		const lobby = v.parse(MusicClassWithFiles, read('class.json'));
 		expect(lobby.file_list.map((f) => [f.position, f.title])).toEqual([
 			[1, 'Morning theme'],

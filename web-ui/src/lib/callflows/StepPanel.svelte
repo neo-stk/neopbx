@@ -54,6 +54,8 @@
 	const shown = (f: CatalogueField) =>
 		!(node.type === 'transfer' && f.name === 'destination' && node.config.target !== 'destination') &&
 		!(node.type === 'transfer' && f.name === 'number' && node.config.target !== 'number') &&
+		// Another class of music only where music plays
+		!(node.type === 'discord' && f.name === 'music_class' && node.config.waiting !== 'music') &&
 		(!isAttachment(node, f.name) || offersAttachment(d.doc, node));
 	const fields = $derived((componentOf(d.catalogue, node.type)?.fields ?? []).filter(shown));
 	const needed = $derived(fields.filter((f) => NEEDED[node.type]?.includes(f.name)));
@@ -279,6 +281,10 @@
 	.body :global(.form-group:last-child),
 	.body > div > :global(.form-group) {
 		margin-block-end: 0;
+	}
+	/* The folded groups are no grid: their fields keep the same distance */
+	.body :global(details [data-field] + [data-field]) {
+		margin-block-start: var(--space-4);
 	}
 	.loose,
 	.reason {

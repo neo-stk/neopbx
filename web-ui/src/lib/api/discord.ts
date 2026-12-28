@@ -62,6 +62,10 @@ export const DiscordVoiceChannel = v.object({
 export type DiscordVoiceChannel = v.InferOutput<typeof DiscordVoiceChannel>;
 export const DiscordVoiceChannelPage = pageOf(DiscordVoiceChannel);
 
+/** What a caller hears until they enter a channel */
+export const WAITING = ['music', 'ringing', 'none'] as const;
+export type Waiting = (typeof WAITING)[number];
+
 export const DiscordChannel = v.object({
 	id: v.string(),
 	department_id: v.string(),
@@ -82,6 +86,11 @@ export const DiscordChannel = v.object({
 	max_minutes: v.number(),
 	alone_seconds: v.number(),
 	fallback: v.nullable(Destination),
+	/** standard, none or the key of an announcement */
+	welcome: v.string(),
+	waiting: v.picklist(WAITING),
+	music_class: v.string(),
+	mute_hint: v.boolean(),
 	created_at: v.string(),
 	updated_at: v.string(),
 	calls: v.number(),
@@ -146,6 +155,10 @@ export interface ChannelInput {
 	alone_seconds?: number;
 	/** null for none */
 	fallback?: Destination | null;
+	welcome?: string;
+	waiting?: Waiting;
+	music_class?: string;
+	mute_hint?: boolean;
 }
 
 const bot = (id: string) => `/api/discord/bots/${encodeURIComponent(id)}`;

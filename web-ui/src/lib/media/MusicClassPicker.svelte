@@ -16,9 +16,13 @@
 
 	interface Props extends Partial<FieldControl> {
 		value: string;
+		/** The label of no class, "The default class" when left out */
+		none?: string;
+		disabled?: boolean;
+		onchange?: (value: string) => void;
 	}
 
-	let { value = $bindable(), ...field }: Props = $props();
+	let { value = $bindable(), none, onchange, ...field }: Props = $props();
 
 	let classes = $state.raw<MusicClass[] | null>(null);
 	onMount(() => {
@@ -30,11 +34,13 @@
 		return () => ac.abort();
 	});
 
-	const options = $derived(classes ? musicClassOptions(classes, value, t('music.server_default')) : []);
+	const options = $derived(
+		classes ? musicClassOptions(classes, value, none ?? t('music.server_default')) : []
+	);
 </script>
 
 {#if classes}
-	<Select {...field} {options} bind:value />
+	<Select {...field} {options} bind:value onchange={() => onchange?.(value)} />
 {:else}
-	<Input {...field} bind:value />
+	<Input {...field} bind:value onchange={() => onchange?.(value)} />
 {/if}

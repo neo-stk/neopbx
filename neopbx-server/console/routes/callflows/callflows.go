@@ -32,6 +32,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/music"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
@@ -365,6 +366,7 @@ func (h *handlers) envOn(ctx context.Context, q store.Querier, flowID, dept int6
 		}
 		return h.d.Media.Library().Pack(base) != nil
 	}
+	env.Music = func(name string) bool { return music.CheckClass(ctx, h.d.Store, h.d.Media, q, name) == nil }
 	env.Providers = Providers
 	env.TextToSpeech, env.SpeechToText = h.speechReady()
 	if cat := h.catalogue(); cat != nil {

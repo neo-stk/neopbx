@@ -25693,6 +25693,32 @@
           "in": "body",
           "type": "json",
           "help": "where a call goes that came without a call flow when the channel cannot be reached or nobody is there, like {\"kind\":\"queue\",\"id\":\"1\"}; null for none"
+        },
+        {
+          "name": "welcome",
+          "in": "body",
+          "type": "string",
+          "help": "what a caller hears first: standard, none or an announcement's key like announcement.3"
+        },
+        {
+          "name": "waiting",
+          "in": "body",
+          "type": "string",
+          "help": "what a caller hears until they enter: music, ringing or none"
+        },
+        {
+          "name": "music-class",
+          "in": "body",
+          "type": "string",
+          "help": "the music on hold class while waiting; empty for the server's default",
+          "field": "music_class"
+        },
+        {
+          "name": "mute-hint",
+          "in": "body",
+          "type": "bool",
+          "help": "callers hear how to mute themselves",
+          "field": "mute_hint"
         }
       ],
       "examples": [
@@ -25818,6 +25844,32 @@
           "in": "body",
           "type": "json",
           "help": "where a call goes that came without a call flow when the channel cannot be reached or nobody is there, like {\"kind\":\"queue\",\"id\":\"1\"}; null for none"
+        },
+        {
+          "name": "welcome",
+          "in": "body",
+          "type": "string",
+          "help": "what a caller hears first: standard, none or an announcement's key like announcement.3"
+        },
+        {
+          "name": "waiting",
+          "in": "body",
+          "type": "string",
+          "help": "what a caller hears until they enter: music, ringing or none"
+        },
+        {
+          "name": "music-class",
+          "in": "body",
+          "type": "string",
+          "help": "the music on hold class while waiting; empty for the server's default",
+          "field": "music_class"
+        },
+        {
+          "name": "mute-hint",
+          "in": "body",
+          "type": "bool",
+          "help": "callers hear how to mute themselves",
+          "field": "mute_hint"
         }
       ],
       "examples": [

@@ -9,7 +9,9 @@
 <script lang="ts">
 	import type { Destination } from '#lib/api/trunks.ts';
 	import type { Field as CatalogueField, Finding, FlowNode, Variable } from '#lib/api/callflows.ts';
+	import AnnouncementPicker from '#lib/announcements/AnnouncementPicker.svelte';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
+	import MusicClassPicker from '#lib/media/MusicClassPicker.svelte';
 	import { formatWeekday, languageName } from '#lib/i18n/format.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -179,7 +181,7 @@
 		{label}
 		hint={fieldHint(field.name)}
 		error={errorText}
-		width={field.name === 'record' ? 'host' : 'medium'}
+		width={node.type === 'discord' ? undefined : field.name === 'record' ? 'host' : 'medium'}
 		required={field.required}
 	>
 		{#snippet children(f)}<Select
@@ -188,6 +190,26 @@
 				value={str(value)}
 				{disabled}
 				onchange={(e) => onchange(e.currentTarget.value)}
+			/>{/snippet}
+	</Field>
+{:else if field.kind === 'welcome'}
+	<Field {label} error={errorText}>
+		{#snippet children(f)}<AnnouncementPicker
+				{...f}
+				choices={(field.options ?? []).map((o) => ({ value: o, label: choiceLabel(o) }))}
+				value={str(value)}
+				{disabled}
+				{onchange}
+			/>{/snippet}
+	</Field>
+{:else if field.kind === 'music_class'}
+	<Field {label} error={errorText}>
+		{#snippet children(f)}<MusicClassPicker
+				{...f}
+				none={t('callflows.choice.as_channel')}
+				value={str(value)}
+				{disabled}
+				{onchange}
 			/>{/snippet}
 	</Field>
 {:else if field.kind === 'language'}
@@ -291,7 +313,12 @@
 						? flows
 						: extensions)
 	]}
-	<Field {label} error={errorText} width="host" required={field.required}>
+	<Field
+		{label}
+		error={errorText}
+		width={field.kind === 'discord_channel' ? undefined : 'host'}
+		required={field.required}
+	>
 		{#snippet children(f)}<Select
 				{...f}
 				{options}

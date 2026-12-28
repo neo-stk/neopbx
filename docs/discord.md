@@ -190,6 +190,9 @@ A channel of the phone system is a Discord voice channel with:
 - **If nobody takes the call**: where the call goes when the channel cannot be reached, nobody is there or the
   connection breaks (nowhere by default: the caller hears why and the call ends), and how many seconds a caller waits with
   nobody in the channel (0 by default, without end; at most an hour);
+- **What the caller hears** (folded): the welcome, which is the standard sentences, nothing, or an
+  [announcement](prompts.md) of your own, which plays to its end before the caller enters; what plays while the caller waits
+  for the bot (music of a class, ringing or nothing); and whether callers hear how to mute themselves (the key works either way);
 - **In the call**: whether the bot's nickname names a caller the phone system knows ("Phone:
   Alice Example"; never a number) and the longest call in minutes (180 by default, 0 for none).
 
@@ -217,6 +220,7 @@ neopbx discord test BOT --server SERVER --voice-channel CHANNEL
 neopbx discord add --bot BOT --server SERVER --voice-channel CHANNEL --number 850 --name Support --inside-everyone --outside-people=false
 neopbx discord change CHANNEL --outside-anyone --pin-stdin < pin.txt   # anyone from outside, with a PIN
 neopbx discord change CHANNEL --alone-seconds 60 --fallback '{"kind":"queue","id":"1"}'   # where a call goes on
+neopbx discord change CHANNEL --welcome announcement.3 --waiting ringing --mute-hint=false     # what callers hear
 neopbx discord calls CHANNEL
 ```
 
@@ -226,7 +230,7 @@ All commands: [neopbx discord](https://docs.neopbx.org/command-line/reference/di
 
 1. Dial the channel's number (or the line's number, or the IVR key).
 2. From outside, enter the PIN and the hash key when asked.
-3. "One moment, please", then "You are now in the Discord channel. To mute or unmute yourself,
+3. "One moment, please", or the channel's own welcome, then "You are now in the Discord channel. To mute or unmute yourself,
    press 1." If nobody is there yet: "Nobody else is in the channel right now." After the time a
    caller waits alone the call goes on.
 4. **1** mutes and unmutes, with a short tone.

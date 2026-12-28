@@ -43,6 +43,10 @@ const channel: DiscordChannel = {
 	max_minutes: 180,
 	alone_seconds: 0,
 	fallback: null,
+	welcome: 'standard',
+	waiting: 'music' as const,
+	music_class: '',
+	mute_hint: true,
 	created_at: '2026-12-01T10:00:00Z',
 	updated_at: '2026-12-01T10:00:00Z',
 	calls: 0,
@@ -148,7 +152,10 @@ describe('the channel sheet', () => {
 			has_pin: true,
 			max_minutes: 30,
 			alone_seconds: 45,
-			fallback: { kind: 'queue', id: '1' }
+			fallback: { kind: 'queue', id: '1' },
+			welcome: 'announcement.3',
+			waiting: 'ringing' as const,
+			mute_hint: false
 		};
 		const body = channelInput(channelForm(c, '2'));
 		expect(body).toEqual({
@@ -166,7 +173,11 @@ describe('the channel sheet', () => {
 			show_caller_name: false,
 			max_minutes: 30,
 			alone_seconds: 45,
-			fallback: { kind: 'queue', id: '1' }
+			fallback: { kind: 'queue', id: '1' },
+			welcome: 'announcement.3',
+			waiting: 'ringing',
+			music_class: '',
+			mute_hint: false
 		});
 		expect('pin' in body).toBe(false);
 	});

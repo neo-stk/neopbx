@@ -24,7 +24,7 @@ export const AnnouncementRecording = v.object({
 export type AnnouncementRecording = v.InferOutput<typeof AnnouncementRecording>;
 
 export const AnnouncementUse = v.object({
-	kind: v.picklist(['queue', 'ivr_menu', 'call_flow', 'schedule']),
+	kind: v.picklist(['queue', 'ivr_menu', 'call_flow', 'schedule', 'discord_channel']),
 	/** '' with the name for a record of a department the account does not see */
 	id: v.string(),
 	name: v.string(),

@@ -1213,6 +1213,19 @@
    }
   },
   {
+   "id": "discord.entered",
+   "group": "discord",
+   "about": "The caller is in the channel, where how to mute is not said."
+  },
+  {
+   "id": "discord.mute_hint",
+   "group": "discord",
+   "about": "After an own welcome: how to mute oneself in the channel.",
+   "vars": {
+    "key": "digits"
+   }
+  },
+  {
    "id": "discord.alone",
    "group": "discord",
    "about": "Nobody is in the Discord channel yet."

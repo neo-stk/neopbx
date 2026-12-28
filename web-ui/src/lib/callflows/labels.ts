@@ -52,6 +52,12 @@ const PORT_AT: Readonly<Record<string, string>> = {
 	'agent_login:done': 'callflows.port.agent_done'
 };
 
+/** The way a call takes instead of an optional one that leads nowhere; without one here the call ends */
+export const WAY_INSTEAD: Readonly<Record<string, string>> = {
+	'record:not_kept': 'empty',
+	'discord:not_allowed': 'unavailable'
+};
+
 /** What the server calls an output in a finding: it knows the output, not the step it is of */
 export const plainPort = (port: string): string =>
 	/^[0-9*#]$/.test(port) ? t('callflows.port_key', { key: port }) : textOf(PORT_KEY, port);
@@ -214,7 +220,11 @@ export const FIELD_KEY: Readonly<Record<string, string>> = {
 	name: 'callflows.field.name',
 	channel_id: 'callflows.field.channel_id',
 	alone_seconds: 'callflows.field.alone_seconds',
-	max_minutes: 'callflows.field.max_minutes'
+	max_minutes: 'callflows.field.max_minutes',
+	welcome: 'discord.welcome',
+	waiting: 'discord.waiting',
+	music_class: 'discord.music_class',
+	mute_hint: 'discord.mute_hint'
 };
 
 /** Hints under some settings */
@@ -256,7 +266,14 @@ export const CHOICE_KEY: Readonly<Record<string, string>> = {
 	yes: 'callflows.choice.yes',
 	no: 'callflows.choice.no',
 	login: 'callflows.choice.login',
-	logout: 'callflows.choice.logout'
+	logout: 'callflows.choice.logout',
+	'': 'callflows.choice.as_channel',
+	standard: 'discord.welcome_standard',
+	music: 'discord.waiting_music',
+	ringing: 'discord.waiting_ringing',
+	none: 'discord.nothing',
+	on: 'callflows.choice.on',
+	off: 'callflows.choice.off'
 };
 
 export const choiceLabel = (v: string) => textOf(CHOICE_KEY, v);

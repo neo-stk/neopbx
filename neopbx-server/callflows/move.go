@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strconv"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/music"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
@@ -20,6 +22,7 @@ import (
 // there, and a destination moves only while no published flow of another
 // department points at it.
 func init() {
+	music.RegisterUse(musicUse)
 	calling.RegisterMoveCheck(publishedOutside)
 	calling.RegisterDestinationRelease(refuseWhilePublished)
 	announcements.RegisterUse(func(ctx context.Context, q store.Querier, add func(string, announcements.Use)) error {
@@ -55,6 +58,8 @@ type Reference struct {
 	Schedule    string
 	// Announcement is the key of an announcement the flow plays.
 	Announcement string
+	// Music is a music class it plays.
+	Music string
 }
 
 // References lists the records a document points at, in the order the
@@ -68,6 +73,10 @@ func References(doc Document) []Reference {
 		},
 		Announcement: func(key string) bool {
 			out = append(out, Reference{Announcement: key})
+			return true
+		},
+		Music: func(name string) bool {
+			out = append(out, Reference{Music: name})
 			return true
 		},
 		Extension: func(id string) bool {
@@ -90,6 +99,26 @@ func References(doc Document) []Reference {
 	return out
 }
 
+// musicUse names the flows whose published version plays a music class, so it
+// is not deleted under them.
+func musicUse(ctx context.Context, q store.Querier, class string) ([]string, error) {
+	flows, _, err := List(ctx, q, access.Scope{All: true}, 1_000_000, 0)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range flows {
+		doc, err := published(ctx, q, f.ID)
+		if err != nil {
+			return nil, err
+		}
+		if slices.ContainsFunc(References(doc), func(r Reference) bool { return r.Music == class }) {
+			out = append(out, Kind+":"+f.Name)
+		}
+	}
+	return out, nil
+}
+
 // referenceDepartment is the department of a referenced record; ok is
 // false for one that is gone or is no record of the phone system.
 func referenceDepartment(ctx context.Context, q store.Querier, r Reference) (int64, bool, error) {
@@ -99,6 +128,10 @@ func referenceDepartment(ctx context.Context, q store.Querier, r Reference) (int
 			return 0, false, nil
 		}
 		return s.DepartmentID, err == nil, err
+	}
+	if r.Music != "" {
+		// Music classes belong to no department
+		return 0, false, nil
 	}
 	if r.Announcement != "" {
 		id, _ := announcements.ParseKey(r.Announcement)
@@ -181,7 +214,7 @@ func publishedNaming(ctx context.Context, q store.Querier, d calling.Destination
 			continue
 		}
 		for _, r := range References(doc) {
-			if r.Schedule == "" && r.Announcement == "" && r.Destination == d {
+			if r.Schedule == "" && r.Announcement == "" && r.Music == "" && r.Destination == d {
 				n++
 				break
 			}

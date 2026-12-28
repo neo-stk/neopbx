@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -348,6 +349,22 @@ func (c *checker) configs() {
 			}
 			c.integer("alone_seconds", x.AloneSeconds)
 			c.integer("max_minutes", x.MaxMinutes)
+			if _, own := announcements.ParseKey(x.Welcome); own {
+				if c.env.Announcement != nil && !c.env.Announcement(x.Welcome) {
+					c.err(FindPrompt, "welcome", map[string]string{"prompt": clip(x.Welcome)})
+				}
+			} else if !slices.Contains(discordWelcomes, x.Welcome) {
+				c.err(FindChoice, "welcome", nil)
+			}
+			if !slices.Contains(discordWaiting, x.Waiting) {
+				c.err(FindChoice, "waiting", nil)
+			}
+			if !slices.Contains(discordHints, x.MuteHint) {
+				c.err(FindChoice, "mute_hint", nil)
+			}
+			if x.MusicClass != "" && (!reMusicClass.MatchString(x.MusicClass) || c.env.Music != nil && !c.env.Music(x.MusicClass)) {
+				c.err(FindMusic, "music_class", nil)
+			}
 		case *DisconnectConfig:
 			c.prompts("prompts", x.Prompts, false)
 		case *SpeechInputConfig:

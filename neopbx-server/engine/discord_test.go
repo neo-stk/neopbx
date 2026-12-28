@@ -198,6 +198,8 @@ type discordWorld struct {
 	spoken     []string
 	joins      []string
 	companions int
+	// silent is a prompt the speaker has no sound for.
+	silent string
 }
 
 // newDiscordWorld has a channel "Support" with the internal number 850,
@@ -215,6 +217,9 @@ func newDiscordWorld(t *testing.T, ch DiscordChannel) *discordWorld {
 			w.mu.Lock()
 			defer w.mu.Unlock()
 			for _, it := range items {
+				if it.Key == w.silent && w.silent != "" {
+					return nil, errors.New("no such sound")
+				}
 				w.spoken = append(w.spoken, it.Key)
 				media = append(media, "sound:"+it.Key)
 			}

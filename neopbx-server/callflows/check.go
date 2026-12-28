@@ -91,6 +91,7 @@ const (
 	FindDigits          = "digits_range_invalid"
 	FindMethodBody      = "body_not_allowed"
 	FindQueue           = "queue_invalid"
+	FindMusic           = "music_class_invalid"
 	FindEventName       = "event_name_invalid"
 	FindFlow            = "flow_invalid"
 	FindTag             = "tag_invalid"
@@ -113,7 +114,7 @@ var FindingCodes = []string{FindFormat, FindNoStart, FindManyStarts, FindTooMany
 	FindVariableType, FindTooManyVars, FindEdgeFrom, FindEdgeTo, FindEdgePort, FindEdgeTwice, FindPortOpen,
 	FindUnreachable, FindLoop, FindQuickLoop, FindLimits, FindTimeZone, FindLanguage, FindLanguageSounds, FindSelfTransfer, FindFlowRound, FindPrompt, FindPromptVar, FindItem,
 	FindDestination, FindSchedule, FindExtension, FindProvider, FindSecret, FindKey, FindBranch, FindTime, FindDate,
-	FindNumber, FindHeader, FindPath, FindNoSpeech, FindNoTTS, FindDigits, FindMethodBody, FindQueue, FindEventName, FindFlow, FindTag, FindRecordWithoutYes, FindConsentQuestion,
+	FindNumber, FindHeader, FindPath, FindNoSpeech, FindNoTTS, FindDigits, FindMethodBody, FindQueue, FindMusic, FindEventName, FindFlow, FindTag, FindRecordWithoutYes, FindConsentQuestion,
 	FindMailRecording, FindMailRecipient}
 
 // Env is what the check asks the server: whether the prompts,
@@ -135,6 +136,8 @@ type Env struct {
 	// Extension reports whether an extension with this id exists for the
 	// flow.
 	Extension func(id string) bool
+	// Music reports whether a music class with this name exists.
+	Music func(name string) bool
 	// Queue reports whether a queue with this id exists and is in the
 	// flow's reach.
 	Queue func(id string) bool
@@ -191,7 +194,9 @@ var (
 	reE164      = regexp.MustCompile(`^\+[1-9][0-9]{4,14}$`)
 	reHeader    = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$")
 	rePath      = regexp.MustCompile(`^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,15}$`)
-	reBranch    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,29}$`)
+	// reMusicClass is the name of a music class
+	reMusicClass = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
+	reBranch     = regexp.MustCompile(`^[a-z][a-z0-9_]{0,29}$`)
 )
 
 // reservedPorts are port names a branch may not take.

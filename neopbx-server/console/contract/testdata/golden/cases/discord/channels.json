@@ -146,12 +146,16 @@
         "inside_department_ids": [],
         "inside_everyone": false,
         "max_minutes": 180,
+        "music_class": "",
+        "mute_hint": true,
         "name": "Support voice chat",
         "number": "853",
         "outside_anyone": false,
         "outside_people": true,
         "show_caller_name": false,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "waiting": "music",
+        "welcome": "standard"
        }
       ],
       "limit": 10,

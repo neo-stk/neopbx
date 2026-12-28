@@ -236,7 +236,8 @@ func engineChannel(c Channel) engine.DiscordChannel {
 	fallback := fallbackOf(c)
 	return engine.DiscordChannel{ID: c.ID, Number: c.Number, Name: c.Name, DepartmentID: c.DepartmentID, AskPIN: c.HasPIN,
 		MaxDuration: time.Duration(c.MaxMinutes) * time.Minute, Alone: time.Duration(c.AloneSeconds) * time.Second,
-		Fallback: engine.Ref{Kind: engine.DestinationKind(fallback.Kind), ID: fallback.ID}}
+		Fallback: engine.Ref{Kind: engine.DestinationKind(fallback.Kind), ID: fallback.ID},
+		Hears:    Hears(c.Welcome, c.Waiting, c.MusicClass, c.MuteHint)}
 }
 
 // DiscordChannel implements engine.DiscordSource.

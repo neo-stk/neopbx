@@ -375,3 +375,115 @@ func (w *discordWorld) stepIs(s DiscordStep) {
 		return discordStep{fail: func(err error) { w.t.Error(err) }, step: s}, nil
 	}))
 }
+
+// What a caller hears is the channel's to say: an own welcome plays to its
+// end before they enter, also when the bot is there already; the mute hint
+// and the music go one by one, and nothing at all is silence.
+func TestWhatACallerOfAChannelHears(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		hears DiscordHears
+		wait  string
+		said  string
+	}{
+		{"standard", DiscordHears{}, "moh", "discord.connecting discord.joined"},
+		{"own welcome", DiscordHears{Welcome: "announcement.7", Waiting: DiscordRinging}, "ringback", "announcement.7 discord.mute_hint"},
+		{"no hint", DiscordHears{NoMuteHint: true, MusicClass: "jazz"}, "moh", "discord.connecting discord.entered"},
+		{"nothing", DiscordHears{Welcome: DiscordSilent, Waiting: DiscordSilent, NoMuteHint: true}, "silence", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ch := supportChannel()
+			ch.Hears = tc.hears
+			w := newDiscordWorld(t, ch)
+			w.peer.gate = make(chan struct{})
+			w.a1.Dial("850")
+			w.until("the bot to be asked for", func() bool { w.peer.mu.Lock(); defer w.peer.mu.Unlock(); return w.peer.opens == 1 })
+			w.advance(3 * time.Second)
+			if got := w.a1.Hears(); got != tc.wait {
+				t.Errorf("alice hears %q while the bot joins, want %q", got, tc.wait)
+			}
+			close(w.peer.gate)
+			w.connected()
+			w.advance(3 * time.Second)
+			if got := w.said(); got != tc.said {
+				t.Errorf("alice heard %q, want %q", got, tc.said)
+			}
+			w.a1.HangUp()
+			w.until("the call to end", w.ended("c1"))
+			w.assertClean()
+		})
+	}
+	t.Run("the bot is there first", func(t *testing.T) {
+		ch := supportChannel()
+		ch.Hears.Welcome = "announcement.7"
+		w := newDiscordWorld(t, ch)
+		w.a1.Dial("850")
+		w.connected()
+		w.settle()
+		if n := len(w.channels()[0].Members); n != 0 {
+			t.Fatalf("%d callers entered during the welcome", n)
+		}
+		w.advance(3 * time.Second)
+		if n := len(w.channels()[0].Members); n != 1 {
+			t.Fatalf("%d callers entered after the welcome", n)
+		}
+		// Bob hears it too, while alice hangs up: the room stays for him
+		w.b1.Dial("850")
+		w.until("bob to hear the welcome", func() bool { return strings.Count(w.said(), "announcement.7") == 2 })
+		w.a1.HangUp()
+		w.settle()
+		w.advance(3 * time.Second)
+		if st := w.channels(); len(st) != 1 || len(st[0].Members) != 1 || w.peer.opens != 1 {
+			t.Fatalf("after alice left: %+v, %d joins", st, w.peer.opens)
+		}
+		w.b1.HangUp()
+		w.until("the calls to end", func() bool { return w.ended("c1")() && w.ended("c2")() })
+		w.assertClean()
+	})
+}
+
+// An own welcome does not hold up what comes in between: the bot that is
+// lost, the caller who hangs up; and one that cannot play lets them in.
+func TestAnOwnWelcomeIsNotInTheWay(t *testing.T) {
+	start := func(t *testing.T) *discordWorld {
+		ch := supportChannel()
+		ch.Hears.Welcome = "announcement.7"
+		return newDiscordWorld(t, ch)
+	}
+	t.Run("the bot is lost", func(t *testing.T) {
+		w := start(t)
+		w.a1.Dial("850")
+		w.connected()
+		w.peer.link(0).remove("discord.lost")
+		w.until("alice to hear why", func() bool { return strings.Contains(w.said(), "discord.lost") })
+		actions := w.ast.Actions()
+		stopped := slices.IndexFunc(actions, func(a string) bool { return strings.HasPrefix(a, "stop-playback ") })
+		told := slices.IndexFunc(actions, func(a string) bool { return strings.HasPrefix(a, "play ") && strings.Contains(a, "discord.lost") })
+		if stopped < 0 || told < stopped {
+			t.Errorf("the reason waits for the welcome: %v", actions)
+		}
+		w.until("the call to end", w.ended("c1"))
+		w.assertClean()
+	})
+	t.Run("the caller hangs up", func(t *testing.T) {
+		w := start(t)
+		w.a1.Dial("850")
+		w.connected()
+		w.a1.HangUp()
+		w.until("the call to end", w.ended("c1"))
+		waitTrue(t, "the bot to leave", w.peer.link(0).isClosed)
+		w.assertClean()
+	})
+	t.Run("the announcement cannot play", func(t *testing.T) {
+		w := start(t)
+		w.mu.Lock()
+		w.silent = "announcement.7"
+		w.mu.Unlock()
+		w.a1.Dial("850")
+		w.connected()
+		w.until("alice to be in the channel", func() bool { return len(w.channels()[0].Members) == 1 })
+		w.a1.HangUp()
+		w.until("the call to end", w.ended("c1"))
+		w.assertClean()
+	})
+}

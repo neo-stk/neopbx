@@ -195,6 +195,8 @@
  "discord.not_allowed": "Von diesem Telefon aus können Sie diesem Discord-Kanal nicht beitreten. Auf Wiederhören.",
  "discord.connecting": "Einen Moment bitte. Sie werden mit dem Discord-Kanal verbunden.",
  "discord.joined": "Sie sind jetzt im Discord-Kanal. Um Ihr Mikrofon aus- oder einzuschalten, drücken Sie die Taste {key}.",
+ "discord.entered": "Sie sind jetzt im Discord-Kanal.",
+ "discord.mute_hint": "Um Ihr Mikrofon aus- oder einzuschalten, drücken Sie die Taste {key}.",
  "discord.alone": "Im Moment ist sonst niemand im Kanal.",
  "discord.unavailable": "Der Discord-Kanal ist im Moment nicht erreichbar. Bitte versuchen Sie es später noch einmal.",
  "discord.busy": "Die Telefonverbindung wird gerade in einem anderen Kanal dieses Discord-Servers genutzt. Bitte versuchen Sie es später noch einmal.",

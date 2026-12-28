@@ -169,7 +169,9 @@
 	{@const words = usageText(c, deptNames, {
 		default: t('music.used_default'),
 		department: (name) => t('music.used_department', { name }),
-		queue: (name) => t('music.used_queue', { name })
+		queue: (name) => t('music.used_queue', { name }),
+		discord: (name) => `${t('callrules.kind_discord_channel')} ${name}`,
+		flow: (name) => `${t('callrules.kind_call_flow')} ${name}`
 	})}
 	{#if words.length}{joinParts(words)}{:else}<Empty word={t('music.unused')} />{/if}
 {/snippet}

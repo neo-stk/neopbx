@@ -1472,7 +1472,8 @@ func (a *app) discord(c *engine.Call, cfg *DiscordConfig) {
 	back := app{r: a.r, run: a.run, ref: a.ref, outside: a.outside, recorded: a.recorded}
 	next, err := c.DiscordFlow(cfg.ChannelID, engine.DiscordStep{
 		Alone: time.Duration(cfg.AloneSeconds) * time.Second, MaxDuration: time.Duration(cfg.MaxMinutes) * time.Minute,
-		Ways: a.discordWays(),
+		Hears: func(h engine.DiscordHears) engine.DiscordHears { return discordHears(cfg, h) },
+		Ways:  a.discordWays(),
 		Next: func(c *engine.Call, end engine.DiscordEnd, reason string) {
 			at.end, at.reason = end, reason
 			back.back = &at
@@ -1491,6 +1492,32 @@ func (a *app) discord(c *engine.Call, cfg *DiscordConfig) {
 	a.st = stDone
 	a.closeSegment(c, ResultTransfer)
 	c.Enter(next)
+}
+
+// discordHears is what the caller hears: the step's own settings over the
+// channel's.
+func discordHears(cfg *DiscordConfig, h engine.DiscordHears) engine.DiscordHears {
+	switch cfg.Welcome {
+	case "":
+	case "standard":
+		h.Welcome = ""
+	default:
+		h.Welcome = cfg.Welcome
+	}
+	switch cfg.Waiting {
+	case "":
+	case "music":
+		h.Waiting = ""
+	default:
+		h.Waiting = cfg.Waiting
+	}
+	if cfg.MusicClass != "" {
+		h.MusicClass = cfg.MusicClass
+	}
+	if cfg.MuteHint != "" {
+		h.NoMuteHint = cfg.MuteHint == "off"
+	}
+	return h
 }
 
 // discordWays are the ends of a caller's time in a Discord channel the step
