@@ -20,6 +20,9 @@ void main() {
   late bool agreed;
   late int refusedParameters;
   late String currentDirection;
+  // The addresses found, and whether they come after the description is set
+  late bool gathersLate;
+  late List<String> candidates;
 
   Future<void> emitPeerEvent(Map<String, Object?> event) async {
     final encoded = const StandardMethodCodec().encodeSuccessEnvelope(event);
@@ -92,6 +95,8 @@ void main() {
     agreed = true;
     refusedParameters = 0;
     currentDirection = 'sendrecv';
+    gathersLate = false;
+    candidates = <String>[];
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -143,6 +148,10 @@ void main() {
               };
             case 'setLocalDescription':
               agreed = true;
+              if (gathersLate) {
+                candidates = <String>[];
+                return null;
+              }
               await emitPeerEvent(<String, Object?>{
                 'event': 'iceGatheringState',
                 'state': 'complete',
@@ -150,7 +159,9 @@ void main() {
               return null;
             case 'getLocalDescription':
               return <String, Object?>{
-                'sdp': buildTestSdp(direction: SdpDirection.sendonly),
+                'sdp':
+                    buildTestSdp(direction: SdpDirection.sendonly) +
+                    candidates.map((c) => 'a=candidate:$c\r\n').join(),
                 'type': 'offer',
               };
             case 'setRemoteDescription':
@@ -284,6 +295,39 @@ void main() {
       expect(lastArgs['enabled'], isTrue);
     },
   );
+
+  test('an offer that restarts ICE waits for its own addresses, not for the '
+      "last round's end (#3314)", () async {
+    final pc = await FlutterWebRtcPeerConnection.create(
+      iceServers: const <IceServer>[],
+      iceGatheringTimeout: const Duration(seconds: 2),
+    );
+    addTearDown(pc.close);
+    Future<void> gathering(String state) => emitPeerEvent(<String, Object?>{
+      'event': 'iceGatheringState',
+      'state': state,
+    });
+    await pc.createOffer();
+
+    gathersLate = true;
+    var done = false;
+    final offer = pc
+        .createReInviteOffer(
+          direction: SdpDirection.sendrecv,
+          iceRestart: true,
+        )
+        .whenComplete(() => done = true);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    // The end of the round before can still be on its way
+    await gathering('complete');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(done, isFalse, reason: 'it has no address yet');
+
+    await gathering('gathering');
+    candidates = <String>['1 1 udp 2130706431 192.0.2.7 40000 typ host'];
+    await gathering('complete');
+    expect(await offer, contains('192.0.2.7'));
+  });
 
   test('an offer the far side did not take is withdrawn for what was agreed '
       'before', () async {
