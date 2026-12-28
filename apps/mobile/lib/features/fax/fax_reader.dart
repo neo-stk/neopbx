@@ -239,6 +239,10 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final c = context.neo;
+    // Opened before the connection was made: the fax is read with it
+    ref.listen(faxRepositoryProvider, (prev, next) {
+      if (prev == null && next != null && _loaded == null) unawaited(_load());
+    });
     // The server's limits, kept while the fax is open: they say whether Forward is offered
     ref.watch(faxLimitsProvider);
     final fromList = ref.watch(

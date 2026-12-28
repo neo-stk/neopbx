@@ -3,6 +3,39 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## New dial codes for call forwarding
+
+`*21*`, `*61*`, `*68*`, `#21`, `#61` and `#68` now switch a person's call forwarding on and off. If one of your own dial
+codes gets in the way of one of these, yours stays and the new one goes in switched off under another code. Look at **Dial
+codes** after the update and give it a code of your choice there. On a phone whose `#` key dials, the on code with one's own
+number switches the forward off too, such as `*21*201` at extension 201.
+
+## Forwarded calls can show the caller's number
+
+Nothing changes until you choose it: forwarded calls go on showing your number. To show the caller's, set **What a forwarded
+call shows** to **The caller's number** and turn on **The provider allows other numbers than ours** on each line whose
+provider allows it. The update has turned that switch on for lines of htp Business FleX Pure and Smart, because htp allows it
+on every line. At easybell, choose CLIP no screening in the customer portal first.
+
+## Phones without a person can forward outside when you allow it
+
+Nothing changes until you turn it on. **Phones without a person may forward outside** under **Settings**, **Calling** lets
+the phones of extensions that belong to nobody forward their calls to outside numbers, with `*21*`, `*61*` and `*68*`.
+Anyone at such a phone can then do so, and the calls cost money. Turn it on for single extensions on their forwarding page
+if only a few need it, and look at their call limits. When you turn it off, the outside forwards these phones set end.
+
+## Lines come back sooner
+Calls go out over a line again within seconds of its provider's return, also while the server is down. Over TCP and TLS
+it can take up to two minutes when the provider sent nothing back at all, and over UDP about half a minute once the line
+is down for 10 minutes. This needs this version's Asterisk image. With an older one the server has the lines checked
+again, less often. Nothing to set.
+
+## Backups by root into a folder of their own
+
+`neopbx-server backup --out DIR` as root, as in a nightly cron job, goes on as before: the file is root's in every folder
+the server's account can't write to, such as `/root/backups`, `/home/admin/backups` or a USB disk. Into any other folder
+the server's account writes the backup, and the file is the account's.
+
 ## Signed in as somebody, an admin has the rights both have
 
 **Sign in as** used to give the admin every right of that person. Now the session has only the rights both have. System

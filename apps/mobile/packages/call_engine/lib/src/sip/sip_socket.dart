@@ -18,12 +18,15 @@ class SipSocketCloseEvent {
 
 /// Exception thrown when opening the SIP WebSocket fails during handshake.
 class SipSocketConnectException implements Exception {
-  const SipSocketConnectException(this.message, {this.httpStatus});
+  const SipSocketConnectException(this.message, {this.httpStatus, this.timedOut = false});
 
   final String message;
 
   /// HTTP status code returned by the upgrade endpoint when known (401, 403, 404, 503).
   final int? httpStatus;
+
+  /// No answer came in time: the server may still open this handshake.
+  final bool timedOut;
 
   @override
   String toString() =>

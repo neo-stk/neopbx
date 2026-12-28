@@ -1371,6 +1371,82 @@ void main() {
       });
     });
 
+    test('a timed-out handshake the server opens late does not end the phone', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 27, 16, 55)).now(),
+        );
+        // The line stands still for over 30 seconds: two handshakes time out
+        h.server.stallNextConnects = 2;
+        unawaited(h.engine.start());
+        async.elapse(const Duration(seconds: 40));
+        expect(h.server.connectCount, 3);
+        expect(h.engine.state.registration, RegistrationState.registered);
+
+        // What the line held arrives after the live socket opened
+        h.server.openGivenUp();
+        h.server.openGivenUp();
+        async.elapse(const Duration(seconds: 5));
+        expect(h.engine.state.error, isNull);
+        expect(h.engine.state.registration, RegistrationState.registered);
+        expect(h.server.connectCount, 4);
+
+        // Minutes later it is another copy of the app
+        async.elapse(const Duration(minutes: 3));
+        h.server.activeSocket!.closeFromServer(4000, 'replaced');
+        async.elapse(const Duration(minutes: 3));
+        expect(h.engine.state.error, CallEngineErrorCode.replaced);
+        expect(h.server.connectCount, 4);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('another copy of the app ends the phone also after many timed-out handshakes', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 27, 16, 55)).now(),
+        );
+        h.server.stallNextConnects = 6;
+        unawaited(h.engine.start());
+        while (h.engine.state.registration != RegistrationState.registered) {
+          async.elapse(const Duration(seconds: 1));
+        }
+        expect(h.server.connectCount, 7);
+
+        // The other copy takes the device again each time, at once
+        final waits = <int>[];
+        while (h.engine.state.registration != RegistrationState.failed) {
+          h.server.activeSocket!.closeFromServer(4000, 'replaced');
+          async.flushMicrotasks();
+          var waited = 0;
+          while (h.engine.state.registration != RegistrationState.registered &&
+              h.engine.state.registration != RegistrationState.failed) {
+            async.elapse(const Duration(seconds: 1));
+            waited++;
+          }
+          if (waited > 0) waits.add(waited);
+        }
+        expect(h.engine.state.error, CallEngineErrorCode.replaced);
+        expect(waits, <int>[1, 2, 4]);
+
+        // Two minutes later the count starts anew
+        async.elapse(const Duration(minutes: 2));
+        h.server.stallNextConnects = 1;
+        unawaited(h.engine.start());
+        async.elapse(const Duration(seconds: 20));
+        h.server.activeSocket!.closeFromServer(4000, 'replaced');
+        async.elapse(const Duration(seconds: 1));
+        expect(h.engine.state.registration, RegistrationState.registered);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+        // Only the ended calls' own timers may be left, none of the counts
+        expect(async.pendingTimers.where((t) => t.duration == const Duration(minutes: 2)), isEmpty);
+      });
+    });
+
     test('a replaced socket with no late handshake of the app stays final', () {
       fakeAsync((async) {
         final h = _TestHarness(
@@ -3716,6 +3792,102 @@ void main() {
         expect(stats.jitterMs, closeTo(8.0, 0.001));
         expect(stats.packetsLostPercent, closeTo(1.0, 0.001));
         expect(h.server.sipwsViolations, isEmpty);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+  });
+
+  group('The microphone after a call (#3286)', () {
+    ({_TestHarness h, String first}) connecting(FakeAsync async) {
+      final h = _TestHarness(
+        clock: () => async.getClock(DateTime.utc(2026, 12, 27, 18, 0)).now(),
+      );
+      unawaited(h.engine.start());
+      async.flushMicrotasks();
+      final first = h.server.sendIncomingInvite(callId: 'in-first');
+      async.flushMicrotasks();
+      unawaited(h.engine.answer(first));
+      async.flushMicrotasks();
+      expect(h.engine.state.callById(first)!.state, CallState.connecting);
+      expect(h.media.createdPeers.single.attachedTrack!.enabled, isTrue);
+      return (h: h, first: first);
+    }
+
+    for (final far in <bool>[true, false]) {
+      test('a call ${far ? 'the other side' : 'this side'} ends while it connects releases it', () {
+        fakeAsync((async) {
+          final (:h, :first) = connecting(async);
+          if (far) {
+            unawaited(h.server.sendRemoteBye(first));
+          } else {
+            unawaited(h.engine.hangup(first));
+          }
+          async.elapse(const Duration(seconds: 1));
+          expect(h.media.createdPeers.single.closed, isTrue);
+          expect(h.media.createdPeers.single.closedWithSound, isFalse);
+          expect(h.media.openedTracks.single.disposed, isTrue);
+
+          // The next call has its own
+          final next = h.server.sendIncomingInvite(callId: 'in-next');
+          async.flushMicrotasks();
+          unawaited(h.engine.answer(next));
+          async.flushMicrotasks();
+          expect(h.media.createdPeers.last.attachedTrack!.enabled, isTrue);
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
+    test('a call that goes on keeps it when another one ends', () {
+      fakeAsync((async) {
+        final (:h, :first) = connecting(async);
+        h.server.sendAckForIncoming(first);
+        async.flushMicrotasks();
+        final mic = h.media.openedTracks.single;
+        final second = h.server.sendIncomingInvite(callId: 'in-second');
+        async.flushMicrotasks();
+        unawaited(h.engine.answer(second));
+        async.elapse(const Duration(seconds: 1));
+        expect(h.engine.state.callById(first)!.state, CallState.heldByMe);
+
+        // The one that connects ends; the held one comes back with sound
+        unawaited(h.server.sendRemoteBye(second));
+        async.elapse(const Duration(seconds: 1));
+        expect(mic.enabled, isTrue);
+        expect(mic.disposed, isFalse);
+        unawaited(h.engine.resume(first));
+        async.elapse(const Duration(seconds: 1));
+        expect(h.media.createdPeers.first.attachedTrack, same(mic));
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a call being answered keeps it when the one before ends just then', () {
+      fakeAsync((async) {
+        final (:h, :first) = connecting(async);
+        h.server.sendAckForIncoming(first);
+        async.flushMicrotasks();
+        final second = h.server.sendIncomingInvite(callId: 'in-second');
+        async.flushMicrotasks();
+        final gate = h.media.nextPeerAnswerGate = Completer<void>();
+        unawaited(h.engine.answer(second));
+        async.flushMicrotasks();
+        expect(h.engine.state.callById(second)!.state, CallState.ringingIn);
+
+        unawaited(h.server.sendRemoteBye(first));
+        async.elapse(const Duration(seconds: 1));
+        gate.complete();
+        async.flushMicrotasks();
+        expect(h.engine.state.callById(second)!.state, CallState.connecting);
+        final mic = h.media.createdPeers.last.attachedTrack! as FakeLocalAudioTrack;
+        expect(mic.disposed, isFalse);
+        expect(mic.enabled, isTrue);
 
         unawaited(h.dispose());
         async.flushMicrotasks();

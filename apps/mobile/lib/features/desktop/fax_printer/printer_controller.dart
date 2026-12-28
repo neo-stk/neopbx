@@ -193,7 +193,7 @@ final canPresentPrintoutProvider = Provider<bool Function()>(
         ref.read(faxSenderSeedProvider) == null &&
         path != '/add' &&
         path != '/setup' &&
-        ref.read(faxAvailableProvider);
+        ref.read(faxRepositoryProvider) != null;
   },
 );
 

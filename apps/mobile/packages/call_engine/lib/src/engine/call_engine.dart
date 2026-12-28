@@ -358,6 +358,7 @@ class CallEngine {
       call.holdTimer = null;
     }
     await stop();
+    _lateSockets.dispose();
     await _stateController.close();
     await _stepController.close();
     await _deliveries.close();
@@ -2116,6 +2117,7 @@ class CallEngine {
     call.sipStatusCode = sipStatusCode;
     call.sipReasonPhrase = sipReasonPhrase;
     call.endedAt = _config.clock();
+    _muteIdleMicrophone();
     await call.closePeerConnection();
     if (identical(_turnedTo, call)) {
       await _backToDials();
@@ -2301,7 +2303,8 @@ class CallEngine {
 
   Future<LocalAudioTrack> _ensureMicrophone() async {
     if (_micTrack != null) {
-      return _micTrack!;
+      // Muted when the call before ended ([_muteIdleMicrophone])
+      return _micTrack!..enabled = !_muted;
     }
     if (_openingMic != null) {
       return _openingMic!;
@@ -2349,12 +2352,26 @@ class CallEngine {
     await _config.audioRouteController.onCallAudioActivated();
   }
 
+  /// Whether a call has the microphone or is about to: one that is being
+  /// answered counts, one that only rings does not.
+  bool get _audioInUse => _liveCalls().any(
+        (c) =>
+            c.answering ||
+            (c.state != CallState.ringingIn && c.state != CallState.dialing),
+      );
+
+  /// Mutes the microphone before the last call's connection closes. The
+  /// connections share the track, and WebRTC stops recording once none of
+  /// them has it unmuted. One that closes unmuted before it ever sent, a call
+  /// that ends while it connects, would leave the system recording (#3286).
+  void _muteIdleMicrophone() {
+    if (!_audioInUse) {
+      _micTrack?.enabled = false;
+    }
+  }
+
   Future<void> _releaseAudioIfIdle({bool force = false}) async {
-    final anyAudioCall = !force &&
-        _liveCalls().any(
-          (c) => c.state != CallState.ringingIn && c.state != CallState.dialing,
-        );
-    if (anyAudioCall) {
+    if (!force && _audioInUse) {
       return;
     }
     final mic = _micTrack;
