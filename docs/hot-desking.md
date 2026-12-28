@@ -56,7 +56,10 @@ extension out of hot desking for 15 minutes (audit `hotdesk.locked`); then it ha
 again. A new PIN ends the lockout. A phone that is not shared, an extension that may not log in or has no PIN hears
 `phone.hotdesk_refused`. A login at a second phone logs the first one out (roaming).
 
-Admins also log people in and out from the console or the API (`/login`, `/logout`).
+Admins also log people in and out from the console or the API (`/login`, `/logout`). The login asks for
+no PIN, so it needs `device.edit` in the department of the phone and in that of the extension, as adding
+a phone to the extension does; one's own extension needs it for the phone only,
+unless an admin is signed in as the person.
 
 ## How the phone follows the person
 

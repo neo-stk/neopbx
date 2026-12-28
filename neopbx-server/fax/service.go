@@ -135,6 +135,9 @@ type Options struct {
 	// seconds) for its turn and is then refused with ErrBusy (#490).
 	Conversions int
 	ConvertWait time.Duration
+	// ConvertTime is how long turning one fax's uploads into pages may
+	// take; zero goes by the setting max_pages (convertTime).
+	ConvertTime time.Duration
 }
 
 // SendWindow is the time the setting max_faxes_per_10_minutes counts a
@@ -385,11 +388,30 @@ func forgetSends(ctx context.Context, q store.Querier, now time.Time) error {
 // convertTurn waits for a converter: one per holder (an account with all
 // its sessions and tokens) and one of the server's few, so one person's
 // uploads cannot take every converter (#1486). It fails with ErrBusy when
-// none is free within ConvertWait. An empty holder takes only the
-// server's turn.
-func (s *Service) convertTurn(ctx context.Context, holder string) (release func(), err error) {
-	return s.converters.take(ctx, holder, s.converting, s.o.ConvertWait)
+// none is free within wait (0 is ConvertWait). An empty holder takes only
+// the server's turn.
+func (s *Service) convertTurn(ctx context.Context, holder string, wait time.Duration) (release func(), err error) {
+	if wait <= 0 {
+		wait = s.o.ConvertWait
+	}
+	return s.converters.take(ctx, holder, s.converting, wait)
 }
+
+// convertTime is how long turning one fax's uploads into pages may take: a
+// start and a time for each page a fax may have, so a long document has it
+// on a slow server too.
+func (s *Service) convertTime(set Settings) time.Duration {
+	if s.o.ConvertTime > 0 {
+		return s.o.ConvertTime
+	}
+	return convertStart + time.Duration(set.MaxPages)*convertPage
+}
+
+// convertStart and convertPage are the parts of convertTime.
+const (
+	convertStart = 2 * time.Minute
+	convertPage  = 15 * time.Second
+)
 
 // Settings returns the cached settings.
 func (s *Service) Settings() Settings { return s.cache.Load().settings }

@@ -95,6 +95,12 @@ func writes(r *http.Request) bool {
 	return p == nil || p.Token == nil || !p.Token.ReadOnly
 }
 
+// holdsMailSecret: reading and renewing the secret of a person's address for
+// faxes by mail takes the right to send from their own box.
+func holdsMailSecret(r *http.Request) bool {
+	return writes(r) && sendsOwnBoxes(r)
+}
+
 // withAllowed sets `allowed` on boxes the request sees, with one query for
 // the boxes the account reads, one for its extension and one for the printers.
 func (h *handlers) withAllowed(r *http.Request, boxes []fax.Box) error {
@@ -102,7 +108,7 @@ func (h *handlers) withAllowed(r *http.Request, boxes []fax.Box) error {
 	for i, b := range boxes {
 		ids[i] = b.ID
 	}
-	reads, err := fax.ReadsBoxes(r.Context(), h.d.Store, accountID(r), ids)
+	reads, err := fax.ReadsBoxes(r.Context(), h.d.Store, readerID(r), ids)
 	if err != nil {
 		return err
 	}
@@ -173,7 +179,7 @@ func (h *handlers) withRetryable(r *http.Request, faxes []fax.Fax) ([]fax.Fax, e
 			}
 			may = mayResend(r, *b, false)
 			if !may {
-				reads, err := fax.Reads(ctx, h.d.Store, accountID(r), *b)
+				reads, err := fax.Reads(ctx, h.d.Store, readerID(r), *b)
 				if err != nil {
 					return nil, err
 				}

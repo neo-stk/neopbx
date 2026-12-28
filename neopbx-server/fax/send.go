@@ -46,6 +46,8 @@ type SendInput struct {
 	// account with all its sessions and tokens, the admin for someone
 	// they signed in as); each holder converts one upload at a time.
 	Holder string
+	// Wait is how long to wait for that turn; 0 is ConvertWait.
+	Wait time.Duration
 	// CountFor is the account whose allowance of faxes from the console
 	// or the API (max_faxes_per_10_minutes) the fax counts against once
 	// the server takes it; 0 counts against none (mail to fax has its own
@@ -113,22 +115,26 @@ func (s *Service) pagesOf(ctx context.Context, in SendInput, set Settings, ext c
 	}
 	if len(uploads) > 0 {
 		// Converting is the costly part: only a few run at once (#490).
-		release, err := s.convertTurn(ctx, in.Holder)
+		release, err := s.convertTurn(ctx, in.Holder, in.Wait)
 		if err != nil {
 			return nil, err
 		}
 		defer release()
 	}
+	convert, cancel := context.WithTimeout(ctx, s.convertTime(set))
+	defer cancel()
 	for _, u := range uploads {
 		room := set.MaxPages - len(pages)
 		if room <= 0 {
 			return nil, ErrUploadTooManyPage
 		}
-		got, err := document.FromUpload(ctx, u, document.UploadOptions{
+		got, err := document.FromUpload(convert, u, document.UploadOptions{
 			MaxBytes: set.MaxUploadBytes, MaxPages: room, YRes: set.YRes(), Rasterizer: s.o.Rasterizer,
 		})
 		switch {
-		case errors.Is(err, document.ErrTooLarge):
+		case err != nil && ctx.Err() != nil:
+			return nil, ctx.Err()
+		case errors.Is(err, document.ErrTooLarge), err != nil && convert.Err() != nil:
 			return nil, ErrUploadTooManyPage
 		case errors.Is(err, document.ErrUnsupported):
 			return nil, ErrUploadUnsupported

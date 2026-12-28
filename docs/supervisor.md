@@ -36,7 +36,8 @@ of its own:
 - **Started three ways.** The dial codes `*80`, `*81` and `*82` followed by an extension's number
   (`*80201`) listen, whisper or barge into that extension's newest answered call
   (`monitor.listen`, `monitor.whisper`, `monitor.barge` in the feature code table; an admin can
-  change them). `POST /api/calls/{id}/monitor` with `mode` rings the person's device first (one
+  change them). In multi-company mode the codes answer the same at every extension of another company,
+  unless the person may listen there. `POST /api/calls/{id}/monitor` with `mode` rings the person's device first (one
   device with `device_id`, else every device of their extension) and joins once it answers; the
   live calls page and the queue monitor use it. During a session the supervisor's keys 4, 5 and 6
   switch to listen, whisper and barge, as Asterisk's ChanSpy has them; `PATCH

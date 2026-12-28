@@ -74,7 +74,7 @@
     "system_admin",
     "owner"
    ],
-   "status": 404,
+   "status": 403,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -94,8 +94,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "phone_not_found",
-     "error": "This phone does not exist.",
+     "code": "step_up_required",
+     "error": "Confirm your password first.",
      "success": false
     }
    }

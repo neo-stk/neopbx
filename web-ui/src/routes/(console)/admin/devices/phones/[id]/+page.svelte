@@ -238,7 +238,7 @@
 
 	const redirect = (on: boolean) =>
 		act('redirect', async () => {
-			phone = await setRedirect(id, on);
+			phone = await (on ? withStepUp(() => setRedirect(id, true)) : setRedirect(id, false));
 			redirectLost = false;
 			return on ? t('phones.redirect_set_done') : t('phones.redirect_removed_done');
 		});

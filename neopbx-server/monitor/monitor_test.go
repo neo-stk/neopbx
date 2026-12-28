@@ -406,6 +406,58 @@ func TestRefusedWhenAuthorizeSaysNo(t *testing.T) {
 	h.assertClean()
 }
 
+// In multi-company mode the codes answer the same at every extension of
+// another company: one prompt and the same live events. The audit log has
+// the reason. Whoever may listen there listens, and that call is marked.
+func TestTheCodesAnswerTheSameAtAnotherCompanysExtensions(t *testing.T) {
+	h := newHarness(t, func(o *options) {
+		ref := func(id string) engine.Ref { return engine.Ref{Kind: engine.DestinationExtension, ID: id} }
+		o.routing = &engine.Routing{MultiCompany: true, Departments: map[engine.Ref]string{ref("a"): "d1", ref("k"): "d1", ref("b"): "d1", ref("s"): "d2"},
+			DepartmentKinds: map[engine.DestinationKind]bool{engine.DestinationExtension: true}}
+	})
+	h.allow = errors.New("no")
+	caller, _, sup := h.talking()
+	h.ext("b", "202")
+	h.dir.AddExtension(engine.Extension{ID: "s", Number: "900", Name: "Ext 900", DepartmentID: "d2"})
+	for i, code := range []string{"*80201", "*80202"} {
+		sup.Dial(code)
+		h.settleAsync(func() bool { return len(h.changeKinds()) > i })
+		h.advance(30 * time.Second)
+	}
+	if k := h.changeKinds(); !slices.Equal(k, []string{"refused:not_allowed", "refused:no_call"}) {
+		t.Fatalf("changes %v", k)
+	}
+	did := strings.Join(h.ast.Actions(), "\n")
+	if strings.Count(did, PromptNoCall) != 2 || strings.Contains(did, PromptRefused) {
+		t.Errorf("the prompts differ: %s", did)
+	}
+	if one, two := h.sink.Types("c2"), h.sink.Types("c3"); len(one) == 0 || !slices.Equal(one, two) {
+		t.Errorf("the live events differ: %v and %v", one, two)
+	}
+	one, _ := h.journal.Get("c2")
+	two, _ := h.journal.Get("c3")
+	if one.Outcome != two.Outcome || one.Cause != two.Cause || len(one.Segments) != len(two.Segments) || one.To.Name+two.To.Name != "" {
+		t.Errorf("the records differ: %+v and %+v", one, two)
+	}
+	h.mu.Lock()
+	h.allow = nil
+	h.mu.Unlock()
+	sup.Dial("*80201")
+	h.waitForStart(sup)
+	if audible(sup) == "" {
+		t.Fatal("whoever may listen there hears nothing")
+	}
+	calls, err := h.eng.Calls(t.Context())
+	if err != nil || !slices.ContainsFunc(calls, func(c engine.CallSnapshot) bool {
+		return c.ID == "c4" && c.Monitor != nil && c.Monitor.CallID == "c1" && c.Monitor.DepartmentID == "d1"
+	}) {
+		t.Errorf("the session is not marked: %+v, %v", calls, err)
+	}
+	sup.HangUp()
+	caller.HangUp()
+	h.assertClean()
+}
+
 func TestNoCallToListenTo(t *testing.T) {
 	h := newHarness(t)
 	h.ext("a", "201")

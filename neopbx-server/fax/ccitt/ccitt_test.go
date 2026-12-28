@@ -7,6 +7,8 @@ import (
 	"image/png"
 	"math/rand/v2"
 	"os"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -292,4 +294,28 @@ func FuzzDecode(f *testing.F) {
 			t.Fatal("image size does not match")
 		}
 	})
+}
+
+// A row has as many runs as its width allows; one with more is a bad row.
+func TestARowHasNoMoreRunsThanItsWidthAllows(t *testing.T) {
+	var bits strings.Builder
+	for range 100 {
+		bits.WriteString("00110101" + "0000110111") // no white, no black
+	}
+	bits.WriteString("10011") // eight white
+	for bits.Len()%8 != 0 {
+		bits.WriteByte('0')
+	}
+	var data []byte
+	for s := bits.String(); s != ""; s = s[8:] {
+		v, err := strconv.ParseUint(s[:8], 2, 8)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data = append(data, byte(v))
+	}
+	img, err := Decode(data, Options{Coding: MH, Width: 8, Rows: 1})
+	if err != nil || img.BadRows != 1 {
+		t.Fatalf("%+v, %v", img, err)
+	}
 }

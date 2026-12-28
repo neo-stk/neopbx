@@ -1041,7 +1041,7 @@ Who attacks, and what holds them off:
 | Attacker | What they try | What stops them |
 |---|---|---|
 | A scanner on the internet | guesses phone URLs or MAC addresses | 256-bit tokens; the same 404 for every refusal (unknown phone, wrong token, wrong MAC, wrong model, closed window, locked address); 30 refusals in 15 minutes lock the address out for 30 minutes; 600 requests a minute per address at most; no listing of any folder |
-| Someone who knows a MAC address | fetches `/provisioning/mac/<mac>.cfg` | the MAC path answers only while a window is open that a person opened, or to a valid device certificate, for some makers also from an address the phone used ([The MAC path](#the-mac-path)); it hands out the phone's URL, never a password; a browser session opens a window that would hand out a SIP password (a new phone with a device, another device, the window by hand) only after a step-up (#579) |
+| Someone who knows a MAC address | fetches `/provisioning/mac/<mac>.cfg` | the MAC path answers only while a window is open that a person opened, or to a valid device certificate, for some makers also from an address the phone used ([The MAC path](#the-mac-path)); it hands out the phone's URL, never a password; a browser session opens a window that would hand out a SIP password (a new phone with a device, another device, the window by hand, a redirect) only after a step-up (#579) |
 | Someone who saw a phone's URL (a screenshot, a ticket) | fetches the phone's files from elsewhere | after the window, only the phone's known addresses get files (setting `first_contact = window`, the default); the URL can be rotated; with a vendor CA and `client_certificates = require`, only the phone itself |
 | A program that is not a phone | fetches with the URL | the User-Agent must be the vendor's and name the phone's model; a MAC address in it must be the phone's |
 | Someone on the network path | reads the files in transit | files with a password go out only over HTTPS (directly or through a trusted proxy); over plain HTTP only the empty placeholder files. The file encryption documented by the vendors requires a key on the phone first |
@@ -1373,8 +1373,10 @@ Permissions: `device.view` and `device.edit` (docs/accounts.md: "See phones and 
 for a browser session, a step-up. The phone's URL and QR code, and a new URL, need a step-up too
 for a browser session; an API token with `device.edit` gets them without (decision P26). So do the
 changes that put a SIP password into what the MAC path can hand out (#579): a new phone with a
-device (`device_id` or `new_device`), moving a phone to another device, and opening its window by
-hand. No new permission names were needed.
+device (`device_id` or `new_device`), moving a phone to another device, opening its window by hand,
+the redirect service, which opens the window too, and another MAC address of a phone that is at the
+service. Taking a phone off the service needs none.
+No new permission names were needed.
 
 | Route | What it does |
 |---|---|

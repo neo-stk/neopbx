@@ -629,7 +629,8 @@ const (
 	// FeatureMenu opens the dial-in menu, at the caller's own box first.
 	FeatureMenu = "voicemail.menu"
 	// FeatureLeave, followed by an extension's or a shared box's number,
-	// leaves a message there without ringing.
+	// leaves a message there without ringing. A box of another company is
+	// a number without one.
 	FeatureLeave = "voicemail.leave"
 )
 
@@ -641,7 +642,7 @@ func (s *Service) RegisterDialCodes(codes *engine.DialCodes) {
 	codes.Handle(FeatureLeave, true, func(c *engine.Call, fc engine.FeatureCall) engine.Application {
 		snap := s.current()
 		if snap != nil {
-			if b, ok := snap.boxByNumber(fc.Arg); ok && b.Enabled {
+			if b, ok := snap.boxByNumber(fc.Arg); ok && b.Enabled && c.MayReach(engine.Ref{Kind: KindVoicemail, ID: idText(b.ID)}) {
 				return s.leave(b.ID, ReasonDirect)
 			}
 		}

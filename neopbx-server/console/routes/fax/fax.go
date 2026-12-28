@@ -145,6 +145,18 @@ func accountID(r *http.Request) int64 {
 	return 0
 }
 
+// readerID is the account whose own boxes the request reaches: its own, 0
+// for a scoped API token that names no permission for faxes.
+func readerID(r *http.Request) int64 {
+	g := authn.Grants(r)
+	for _, p := range []string{"fax.view", "fax.send", "fax.edit"} {
+		if g.ActsForSelfWith(p) {
+			return accountID(r)
+		}
+	}
+	return 0
+}
+
 // reaches reports whether the request's permissions reach box b
 // (fax.Reaches, which the live audience of its faxes asks too): by
 // decision P107 fax.edit reaches every box of its departments, fax.view
@@ -165,7 +177,7 @@ func (h *handlers) box(w http.ResponseWriter, r *http.Request, id int64) (fax.Bo
 	if reaches(r, b) {
 		return b, true
 	}
-	reads, err := fax.Reads(r.Context(), h.d.Store, accountID(r), b)
+	reads, err := fax.Reads(r.Context(), h.d.Store, readerID(r), b)
 	if err != nil {
 		routeutil.Internal(w, r, "read box", err)
 		return b, false
@@ -222,7 +234,7 @@ func (h *handlers) listBoxes(w http.ResponseWriter, r *http.Request) {
 		routeutil.BadFilter(w, r, "sendable")
 		return
 	}
-	f := fax.BoxFilter{Scope: scope, EditScope: edit, AccountID: accountID(r), Kind: r.URL.Query().Get("kind"), Sending: r.URL.Query().Get("sendable") == "true"}
+	f := fax.BoxFilter{Scope: scope, EditScope: edit, AccountID: readerID(r), Kind: r.URL.Query().Get("kind"), Sending: r.URL.Query().Get("sendable") == "true"}
 	if !mineOnly(w, r, &f.Scope, &f.EditScope) {
 		return
 	}
@@ -498,7 +510,7 @@ func (h *handlers) listFaxes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	f := fax.FaxFilter{Scope: authn.Grants(r).Scope("fax.view"), EditScope: authn.Grants(r).Scope("fax.edit"), AccountID: accountID(r),
+	f := fax.FaxFilter{Scope: authn.Grants(r).Scope("fax.view"), EditScope: authn.Grants(r).Scope("fax.edit"), AccountID: readerID(r),
 		Direction: q.Get("direction"), Status: q.Get("status"),
 		Unread: q.Get("unread") == "1" || q.Get("unread") == "true"}
 	if !mineOnly(w, r, &f.Scope, &f.EditScope) {
@@ -552,7 +564,7 @@ func (h *handlers) fax(w http.ResponseWriter, r *http.Request, id int64) (fax.Fa
 	if reaches(r, b) {
 		return f, b, true
 	}
-	reads, err := fax.Reads(r.Context(), h.d.Store, accountID(r), b)
+	reads, err := fax.Reads(r.Context(), h.d.Store, readerID(r), b)
 	if err != nil {
 		routeutil.Internal(w, r, "read box", err)
 		return f, b, false
@@ -588,7 +600,7 @@ func (h *handlers) mayDelete(r *http.Request, b fax.Box) (bool, error) {
 	if mayDeleteFaxes(r, b, false) {
 		return true, nil
 	}
-	reads, err := fax.Reads(r.Context(), h.d.Store, accountID(r), b)
+	reads, err := fax.Reads(r.Context(), h.d.Store, readerID(r), b)
 	return mayDeleteFaxes(r, b, reads), err
 }
 
@@ -681,7 +693,7 @@ func (h *handlers) document(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if f.Direction == fax.DirectionIn && f.ReadAt.IsZero() {
-		if reads, err := fax.Reads(r.Context(), h.d.Store, accountID(r), b); err == nil && reads {
+		if reads, err := fax.Reads(r.Context(), h.d.Store, readerID(r), b); err == nil && reads {
 			if fax.MarkRead(r.Context(), h.d.Store, f.ID, h.a.Now()) == nil {
 				h.s.Notify(r.Context(), "read", f)
 			}
@@ -760,7 +772,7 @@ func (h *handlers) allows(w http.ResponseWriter, r *http.Request, b fax.Box, rul
 	if rule(r, b, false) {
 		return true
 	}
-	reads, err := fax.Reads(r.Context(), h.d.Store, accountID(r), b)
+	reads, err := fax.Reads(r.Context(), h.d.Store, readerID(r), b)
 	if err != nil {
 		routeutil.Internal(w, r, "check box", err)
 		return false

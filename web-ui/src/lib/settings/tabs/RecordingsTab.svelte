@@ -186,9 +186,11 @@
 		return '';
 	}
 
-	const targetOptions = $derived([
+	const targetOptions: { value: string; label: string }[] = $derived([
 		{ value: '', label: t('settings.recordings.archive_none') },
-		...targets.map((x) => ({ value: x.id, label: x.name }))
+		...targets
+			.filter((x) => x.enabled || x.id === draft.loaded.archive_target_id)
+			.map((x) => ({ value: x.id, label: x.name }))
 	]);
 	const modeOptions = $derived([
 		{ value: 'copy', label: t('settings.recordings.archive_copy') },

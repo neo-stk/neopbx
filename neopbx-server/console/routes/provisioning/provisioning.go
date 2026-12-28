@@ -166,7 +166,8 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	d.Router.Get("/api/phones/{id}/config", h.config, edit)
 	d.Router.Post("/api/phones/{id}/resync", h.resync, edit)
 	d.Router.Post("/api/phones/{id}/reboot", h.reboot, edit)
-	d.Router.Post("/api/phones/{id}/redirect", h.redirect, edit)
+	// It opens the window too
+	d.Router.Post("/api/phones/{id}/redirect", h.redirect, edit, a.StepUpForSessions)
 	d.Router.Delete("/api/phones/{id}/redirect", h.unredirect, edit)
 	d.Router.Get("/api/phones/{id}/fetches", h.fetches, view)
 	if d.Jobs != nil {

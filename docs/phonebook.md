@@ -23,7 +23,7 @@ The code: `neopbx-server/phonebook` (the model, the store, CSV and vCard), `neop
 
 | Book | Sees | Changes |
 |---|---|---|
-| Personal (`scope` `personal`) | only its account | its account, without a permission |
+| Personal (`scope` `personal`) | only its account | its account, without a permission; a scoped API token with `phonebook.view` or `phonebook.edit` |
 | Company (`scope` `company`) | `phonebook.view` in the entry's department; outside multi-company mode also everyone with `phonebook.view` when the department is published | `phonebook.edit` in the entry's department |
 
 Every built-in role from user upwards holds `phonebook.view` in its departments; manager, group

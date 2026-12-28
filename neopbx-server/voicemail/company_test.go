@@ -3,10 +3,14 @@ package voicemail
 import (
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
 // In multi-company mode the mail about a new message of a shared box goes
@@ -70,4 +74,30 @@ func TestANewMessageMailsNoMemberOfAnotherCompany(t *testing.T) {
 			t.Errorf("in multi-company mode the mail goes to %v, want ana alone", got)
 		}
 	})
+}
+
+// In multi-company mode the code that leaves a message reaches the boxes of
+// the caller's own company; a number of another one is an unknown number.
+func TestTheCodeToLeaveAMessageStaysInTheCompany(t *testing.T) {
+	routing := &engine.Routing{MultiCompany: true, Departments: map[engine.Ref]string{},
+		DepartmentKinds: map[engine.DestinationKind]bool{KindVoicemail: true}}
+	h := newHarnessWith(t, func(c *engine.Config) { c.Routing = engine.StaticRouting{R: routing} })
+	_, a1 := h.extension("201", "Alice Example", "a1", fake.Behaviour{})
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	carl, _ := h.extension("301", "Carl Example", "c1", fake.Behaviour{})
+	routing.Departments[engine.Ref{Kind: KindVoicemail, ID: idText(h.box(bob).ID)}] = "1"
+	routing.Departments[engine.Ref{Kind: KindVoicemail, ID: idText(h.box(carl).ID)}] = "2"
+	for i, number := range []string{"301", "999"} { // another company's, nobody's
+		a1.Dial("*4" + number)
+		h.advance(6 * time.Second)
+		rec, ok := h.journal.Get([]string{"c1", "c2"}[i])
+		if !ok || rec.Outcome != engine.OutcomeUnknownNumber || rec.Cause != asterisk.CauseUnallocated || !rec.AnsweredAt.IsZero() || len(rec.Segments) != 0 {
+			t.Fatalf("*4%s: %+v", number, rec)
+		}
+	}
+	a1.Dial("*4202")
+	h.advance(6 * time.Second)
+	if !h.recordingStarted("c3") {
+		t.Fatalf("no message in the own company: %v", h.ast.Actions())
+	}
 }

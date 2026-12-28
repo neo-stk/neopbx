@@ -55,10 +55,16 @@ func (v Viewer) CompanyScope() access.Scope {
 	return s
 }
 
+// OwnBook reports whether the request reaches the account's personal book: a
+// scoped API token when its permissions name one of the phonebook.
+func (v Viewer) OwnBook() bool {
+	return v.Grants.ActsForSelfWith("phonebook.view") || v.Grants.ActsForSelfWith("phonebook.edit")
+}
+
 // MayEdit reports whether the viewer may change an entry.
 func (v Viewer) MayEdit(e Entry) bool {
 	if e.Scope == ScopePersonal {
-		return e.accountID != nil && *e.accountID == v.AccountID
+		return v.OwnBook() && e.accountID != nil && *e.accountID == v.AccountID
 	}
 	return e.DepartmentID != nil && v.Grants.HasIn("phonebook.edit", *e.DepartmentID)
 }
@@ -66,16 +72,19 @@ func (v Viewer) MayEdit(e Entry) bool {
 // visible is the SQL condition of the entries the viewer sees in scope
 // ("" for both books).
 func (v Viewer) visible(scope string) (string, []any) {
-	personal := `(p.scope = 'personal' AND p.account_id = ?)`
+	personal, own := `(p.scope = 'personal' AND p.account_id = ?)`, []any{v.AccountID}
+	if !v.OwnBook() {
+		personal, own = `(1=0)`, nil
+	}
 	cond, args := v.CompanyScope().SQL("p.department_id")
 	company := `(p.scope = 'company' AND ` + cond + `)`
 	switch scope {
 	case ScopePersonal:
-		return personal, []any{v.AccountID}
+		return personal, own
 	case ScopeCompany:
 		return company, args
 	}
-	return `(` + personal + ` OR ` + company + `)`, append([]any{v.AccountID}, args...)
+	return `(` + personal + ` OR ` + company + `)`, append(own, args...)
 }
 
 // Filter narrows a list.
@@ -269,6 +278,9 @@ type Owner struct {
 func Place(ctx context.Context, q store.Querier, v Viewer, scope string, department int64) (Owner, error) {
 	switch scope {
 	case ScopePersonal:
+		if !v.OwnBook() {
+			return Owner{}, errForbidden
+		}
 		id := v.AccountID
 		return Owner{scope: ScopePersonal, account: &id}, nil
 	case ScopeCompany:

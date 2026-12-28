@@ -114,3 +114,75 @@ func TestMailToFaxSettingsAndThePersonalAddress(t *testing.T) {
 		}
 	})
 }
+
+// The secret in a person's address for faxes by mail goes to requests that
+// may send from their own box. The others get the address without it, make
+// none and renew none.
+func TestTheSecretOfAFaxAddressGoesToWhoMaySendWithIt(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": t.TempDir(), "NEOPBX_ASTERISK_SPOOL_DIR": t.TempDir()})
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/fax/mail-to-fax", map[string]any{"enabled": true, "host": "imap.example.com", "username": "fax", "password": "imap-route-test-pw",
+			"address": "fax@example.com", "secrets": true}).want(t, 200, "mail to fax on")
+		ben := s.addUser(owner, "ben", main, "manager")
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "account_id": ben}).want(t, 201, "extension").data()["id"].(string)
+		owner.do("POST", "/api/fax/boxes", map[string]any{"name": "Ben's fax", "kind": "user", "extension_id": ext, "fax_number": "+493023125021"}).want(t, 201, "box")
+		session := s.login("ben", "ben-password", "192.0.2.201")
+		token := func(body map[string]any) *client {
+			c := s.client("192.0.2.202")
+			c.bearer = session.do("POST", "/api/tokens", body).want(t, 201, "token").data()["token"].(string)
+			return c
+		}
+		read := func(c *client) string {
+			t.Helper()
+			me := c.do("GET", "/api/fax/mail-to-fax/me", nil).want(t, 200, "me").data()
+			if me["can_send"] != true {
+				t.Errorf("me %v", me)
+			}
+			return me["personal_address"].(string)
+		}
+		secrets := func() (n int) {
+			t.Helper()
+			if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM fax_mail_secrets`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		without := map[string]*client{
+			"a full read-only token":           token(map[string]any{"name": "a", "full": true, "read_only": true}),
+			"a read-only token with fax.send":  token(map[string]any{"name": "b", "permissions": []string{"fax.send"}, "read_only": true}),
+			"a limited token without fax.send": token(map[string]any{"name": "c", "permissions": []string{"fax.view"}}),
+		}
+		for name, c := range without {
+			if got := read(c); got != "fax+<number>@example.com" {
+				t.Errorf("%s: %q", name, got)
+			}
+			if a := c.do("POST", "/api/fax/mail-to-fax/me/secret", map[string]any{}); a.status != 403 {
+				t.Errorf("%s makes a new one: %d %s", name, a.status, a.raw)
+			}
+		}
+		if n := secrets(); n != 0 {
+			t.Fatalf("%d secrets were made", n)
+		}
+		want := read(session)
+		if !strings.HasPrefix(want, "fax+<number>+") {
+			t.Fatalf("the person's own session: %q", want)
+		}
+		for name, c := range map[string]*client{
+			"a full token":                  token(map[string]any{"name": "d", "full": true}),
+			"a limited token with fax.send": token(map[string]any{"name": "e", "permissions": []string{"fax.send"}}),
+		} {
+			if got := read(c); got != want {
+				t.Errorf("%s: %q, want %q", name, got, want)
+			}
+			want = c.do("POST", "/api/fax/mail-to-fax/me/secret", map[string]any{}).want(t, 200, "renew").data()["personal_address"].(string)
+		}
+		for name, c := range without {
+			if got := read(c); got != "fax+<number>@example.com" {
+				t.Errorf("%s, once there is a secret: %q", name, got)
+			}
+		}
+	})
+}

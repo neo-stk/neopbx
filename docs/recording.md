@@ -460,7 +460,9 @@ mail has no link.
   with the server's secret: a list somebody changed does not count. The server lists, takes back and
   deletes no other copy there. While another server with the same id uses the target, such as a copy of a whole
   install, it removes none ([backup.md](backup.md#two-servers-with-the-same-id)). The backup part's target interface is used through
-  `target.OpenFiles`, which takes recordings' names and never touches the backups on the target. One
+  `target.OpenFiles`, which takes recordings' names and never touches the backups on the target. A target
+  that is switched off gets no copies: the archive stops and Admin home says so, while recordings moved there
+  still play and can be deleted, and it cannot be chosen anew. One
   that cannot be archived holds none of the others back and is tried again an hour later. The row names
   the copy before it is written, and a deletion ends the copy of its recording and waits for it, so the
   row stays until its copy is gone, whenever the server stops.

@@ -84,6 +84,9 @@ func Register(d *kit.Deps, a *authn.Service) {
 			return target.Settings{}, errors.New("recording: the archive target's secrets do not open with this server's secret")
 		}
 		return t.Settings, nil
+	}, func(ctx context.Context, id int64) error {
+		_, err := targets.CopyTarget(ctx, id)
+		return err
 	}, target.Options{})
 	if d.Jobs != nil {
 		d.Job("recording jobs", func(ctx context.Context) { h.svc.RunJobs(ctx, h.systemAudit) })
@@ -784,9 +787,12 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.ArchiveTargetID != "" {
+		// One that is switched off takes no copies: it is not chosen anew,
+		// and other settings still save while it is the one set
 		n, _ := routeutil.ParseID(s.ArchiveTargetID)
+		was, _ := routeutil.ParseID(before.ArchiveTargetID)
 		var found int
-		if err := h.d.Store.QueryRow(r.Context(), `SELECT COUNT(*) FROM backup_targets WHERE id = ?`, n).Scan(&found); err != nil || found == 0 {
+		if err := h.d.Store.QueryRow(r.Context(), `SELECT COUNT(*) FROM backup_targets WHERE id = ? AND (enabled = 1 OR id = ?)`, n, was).Scan(&found); err != nil || found == 0 {
 			fail(w, r, "settings", &recording.ErrSettings{Field: "archive_target_id"})
 			return
 		}

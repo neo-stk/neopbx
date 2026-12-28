@@ -258,3 +258,63 @@ func TestHotDeskingNeedsAnAllowedExtensionAndKeepsThePINToItsPerson(t *testing.T
 		}
 	})
 }
+
+// Logging somebody else in at a shared phone takes the right to change
+// devices in their department, as adding a phone to their extension does.
+// One's own extension takes only the right on the phone. Both departments'
+// logs name the login.
+func TestALoginAtASharedPhoneTakesTheRightOnTheExtension(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		front := defaultDepartment(t, owner)
+		back := owner.do("POST", "/api/departments", map[string]any{"name": "Back office"}).want(t, 201, "department").data()["id"].(string)
+		mia := s.addUser(owner, "mia", front, "manager")
+		number := func(number, dept string, account any) string {
+			t.Helper()
+			id := owner.do("POST", "/api/extensions", map[string]any{"number": number, "name": "Ext " + number, "department_id": dept, "account_id": account}).
+				want(t, 201, number).data()["id"].(string)
+			owner.do("PATCH", "/api/extensions/"+id+"/hotdesk", map[string]any{"allowed": true}).want(t, 200, "allow "+number)
+			return id
+		}
+		home, hers, theirs := number("290", front, nil), number("201", front, mia), number("301", back, nil)
+		owner.stepUp(ownerPassword)
+		desk := owner.do("POST", "/api/devices", map[string]any{"extension_id": home, "name": "Window desk", "kind": "desk_phone"}).want(t, 201, "desk").data()["id"].(string)
+		owner.do("PUT", "/api/hotdesk/devices/"+desk, nil).want(t, 200, "share")
+		grant := func(permissions ...string) {
+			t.Helper()
+			owner.do("PUT", "/api/roles/looks/permissions", map[string]any{"permissions": permissions}).want(t, 200, "the role's permissions")
+		}
+		owner.do("POST", "/api/roles", map[string]any{"key": "looks", "name": "Looks", "base_role": "manager", "permissions": []string{"call.view"}}).want(t, 201, "role")
+		owner.do("PUT", "/api/departments/"+back+"/members/"+mia, map[string]any{"role": "looks"}).want(t, 200, "her role in the back office")
+		login := func(ext string) answer {
+			return s.login("mia", "mia-password", "192.0.2.185").do("POST", "/api/hotdesk/devices/"+desk+"/login", map[string]any{"extension_id": ext})
+		}
+		if a := login(theirs); a.status != 404 {
+			t.Errorf("an extension she cannot see: %d %s", a.status, a.raw)
+		}
+		grant("extension.view", "device.view")
+		if a := login(theirs); a.status != 403 || a.code() != "permission_denied" {
+			t.Errorf("one she can see only: %d %s", a.status, a.raw)
+		}
+		if d := owner.do("GET", "/api/hotdesk/devices/"+desk, nil).want(t, 200, "desk").data(); d["extension_id"] != nil {
+			t.Fatalf("somebody is logged in: %v", d)
+		}
+		login(hers).want(t, 200, "her own")
+		owner.do("POST", "/api/hotdesk/devices/"+desk+"/logout", nil).want(t, 200, "logout")
+		owner.do("PATCH", "/api/extensions/"+hers, map[string]any{"department_id": back}).want(t, 200, "her extension moves")
+		as := s.login("olivia", ownerPassword, "192.0.2.186")
+		as.stepUp(ownerPassword)
+		as.do("POST", "/api/impersonation/start", map[string]any{"user_id": mia, "reason": "Help with the phone"}).want(t, 200, "sign in as")
+		if a := as.do("POST", "/api/hotdesk/devices/"+desk+"/login", map[string]any{"extension_id": hers}); a.status != 403 || a.code() != "permission_denied" {
+			t.Errorf("an admin signed in as her: %d %s", a.status, a.raw)
+		}
+		login(hers).want(t, 200, "her own in another department")
+		grant("extension.view", "device.view", "device.edit")
+		login(theirs).want(t, 200, "one whose devices she may change")
+		var n int
+		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM audit_log WHERE action = 'hotdesk.logged_in' AND department_id = ?`, back).Scan(&n); err != nil || n != 2 {
+			t.Errorf("%d entries in the extension's department: %v", n, err)
+		}
+	})
+}

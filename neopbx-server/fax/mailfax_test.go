@@ -1014,6 +1014,144 @@ func TestAFailingMailIsSetAsideAfterThreeTries(t *testing.T) {
 	})
 }
 
+// busy takes every converter and returns what gives them back.
+func (m *mailFixture) busy() (free func()) {
+	for range cap(m.s.converting) {
+		m.s.converting <- struct{}{}
+	}
+	return func() {
+		for range cap(m.s.converting) {
+			<-m.s.converting
+		}
+	}
+}
+
+// waits reads the mailbox and expects mails to wait for a converter.
+func (m *mailFixture) waits() {
+	m.t.Helper()
+	if err := m.s.PollMail(m.ctx); !errors.Is(err, ErrBusy) {
+		m.t.Fatalf("a reading while mails wait: %v", err)
+	}
+	if st := m.s.MailStatus(); st.LastError != ErrBusy.Code {
+		m.t.Fatalf("last error %q", st.LastError)
+	}
+}
+
+// A mail that finds the converters busy stays new, however often, and goes
+// out once one is free.
+func TestAMailWaitsWhileTheConvertersAreBusy(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		free := m.busy()
+		for range mailTries + 1 {
+			m.waits()
+			m.advance(10 * time.Minute)
+		}
+		if left := m.srv.Mails(); len(left) != 1 || left[0].Seen || len(m.outcomes()) != 0 {
+			t.Fatalf("while busy: left %+v, outcomes %v", left, m.outcomes())
+		}
+		free()
+		m.poll()
+		if got := m.outcomes(); len(m.faxesOut()) != 1 || !slices.Equal(got, []string{MailQueued}) || m.s.MailStatus().LastError != "" {
+			t.Fatalf("%d faxes, outcomes %v", len(m.faxesOut()), got)
+		}
+	})
+}
+
+// After an hour of waiting each mail is refused with an answer of its own.
+// Waiting mails count towards the hourly limit. When no answer can go out,
+// the mail is set aside and stays in the mailbox.
+func TestAMailWaitsAnHourAtMostAndIsAnswered(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.set.MaxPerHour = 3
+		m.save()
+		send := func(subject string) {
+			m.add(msg{subject: subject, auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		}
+		for i := range 4 {
+			send(fmt.Sprintf("Plan %d", i+1))
+		}
+		free := m.busy()
+		m.waits()
+		if got := m.outcomes(); !slices.Equal(got, []string{MailTooMany}) {
+			t.Fatalf("a fourth mail while three wait: %v", got)
+		}
+		m.advance(mailWaits - time.Minute)
+		m.waits()
+		if n := len(m.srv.Mails()); n != 3 {
+			t.Fatalf("%d mails wait before the hour is over", n)
+		}
+		m.advance(time.Minute)
+		m.poll()
+		if got := m.outcomes(); !slices.Equal(got, []string{MailTooMany, MailBusy, MailBusy, MailBusy}) || len(m.srv.Mails()) != 0 {
+			t.Fatalf("after the hour: %v, left %+v", got, m.srv.Mails())
+		}
+		var busy int
+		answers := refusals(m.sinkMails())
+		for _, a := range answers {
+			if strings.Contains(a.Text, "api_errors.fax_busy") {
+				busy++
+			}
+		}
+		if len(answers) != 4 || busy != 3 {
+			t.Errorf("%d answers, %d of them for the waiting", len(answers), busy)
+		}
+
+		m.advance(2 * time.Hour)
+		send("Later")
+		m.waits()
+		m.s.SetMail(nil)
+		m.advance(mailWaits)
+		if err := m.s.PollMail(m.ctx); !errors.Is(err, ErrMailSkipped) {
+			t.Fatalf("no answer can go out: %v", err)
+		}
+		if left := m.srv.Mails(); len(left) != 1 || !left[0].Seen || left[0].Deleted {
+			t.Fatalf("left %+v", left)
+		}
+		free()
+	})
+}
+
+// Mails that wait hold up no others: a reading waits for a converter once,
+// and somebody else's mail goes out in it.
+func TestWaitingMailsHoldUpNoOthers(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 400 * time.Millisecond
+		ben := m.account("ben", "ben@example.com", m.main)
+		ext := m.extension("202", m.main, ben)
+		m.box(Box{DepartmentID: m.main, Name: "Ben's fax", Kind: KindUser, ExtensionID: &ext, FaxNumber: "+493023125089", Header: "Fernhill IT"})
+		for range 15 {
+			m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		}
+		// Jana's own turn is taken by an upload of hers
+		release, err := m.s.convertTurn(m.ctx, "account:"+idText(m.jana), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range 3 {
+			m.add(msg{from: "Ben <ben@example.com>", auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+			start := time.Now()
+			m.waits()
+			if took := time.Since(start); took > 3*time.Second {
+				t.Fatalf("a reading took %s", took)
+			}
+			if got := m.outcomes(); len(got) != i+1 || got[i] != MailQueued {
+				t.Fatalf("Ben's mails: %v", got)
+			}
+		}
+		release()
+		m.poll()
+		if n := len(m.faxesOut()); n != 15 || len(m.srv.Mails()) != 0 {
+			t.Fatalf("%d faxes of Jana, left %+v", n, m.srv.Mails())
+		}
+	})
+}
+
 // With delete on and UIDPLUS, the reading removes only the mails it took
 // (#790).
 func TestTheReadingRemovesOnlyTheMailsItTook(t *testing.T) {

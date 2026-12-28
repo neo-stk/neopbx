@@ -22,7 +22,8 @@ import (
 // allowed, is a call of its own that ends at once with the outcome
 // nothing_to_pick_up or pickup_refused. A directed pickup is refused
 // before anything is looked up, so a refusal says nothing about whether a
-// call rings there (#352).
+// call rings there (#352). At an extension of another company, where the
+// caller may not pick up, it finds nothing, as at a number nobody has.
 type Pickup struct {
 	// Code starts a pickup, such as "*20*". Empty turns pickup off. With
 	// Config.DialCodes the code is the table's (FeaturePickup) instead,
@@ -93,8 +94,10 @@ func (e *Engine) pickup(c *Call, from Extension, dialled, rest string) {
 	if directed {
 		dest, err := e.cfg.Directory.ResolveNumber(ctx, rest)
 		if err == nil && dest.Kind == DestinationExtension {
-			c.rec.To = Party{ExtensionID: dest.Extension.ID, Extension: dest.Extension.Number, Name: dest.Extension.Name, Number: dialled}
 			targets = []Extension{dest.Extension}
+			if c.MayReach(Ref{Kind: DestinationExtension, ID: dest.Extension.ID}) {
+				c.rec.To = pickedAt(dest.Extension, dialled)
+			}
 		}
 	} else {
 		for _, id := range e.ringingExtensions(from.ID) {
@@ -146,6 +149,11 @@ func (e *Engine) pickup(c *Call, from Extension, dialled, rest string) {
 	}()
 }
 
+// pickedAt is the party a directed pickup names.
+func pickedAt(x Extension, dialled string) Party {
+	return Party{ExtensionID: x.ID, Extension: x.Number, Name: x.Name, Number: dialled}
+}
+
 // pickupRuleWait is how long a pickup waits for the rule's answer.
 const pickupRuleWait = 5 * time.Second
 
@@ -157,9 +165,11 @@ func (e *Engine) pickUp(c *Call, from Extension, directed bool, targets []Extens
 	switch {
 	case directed && len(targets) == 1:
 		if ok[targets[0].ID] {
+			c.rec.To = pickedAt(targets[0], c.rec.To.Number)
 			target = e.ringingAt(targets[0].ID, from)
 		} else {
-			refused = true
+			// Another company's extension is an unknown number
+			refused = c.rec.To.ExtensionID != ""
 		}
 	case !directed:
 		target = e.groupPickup(from, ok)

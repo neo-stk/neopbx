@@ -9,6 +9,8 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"io"
+	"time"
 
 	"golang.org/x/image/bmp"
 	xtiff "golang.org/x/image/tiff"
@@ -76,10 +78,14 @@ const (
 	rasterDPI = 204
 	// imageMaxScale is how far a small image may grow on the page.
 	imageMaxScale = 2
+	// imageTime is how long decoding one image may take, as long as
+	// Poppler has for one page.
+	imageTime = time.Minute
 )
 
 // FromUpload turns an uploaded PDF or image into fax pages. A PDF gives one
-// page per page; an image one page; a bilevel TIFF one page per page.
+// page per page; an image one page; a bilevel TIFF one page per page. It
+// ends with ctx; the caller asks ctx whether that was the reason.
 func FromUpload(ctx context.Context, data []byte, o UploadOptions) ([]*Page, error) {
 	if o.MaxBytes > 0 && len(data) > o.MaxBytes {
 		return nil, tooLarge("%d bytes", len(data))
@@ -102,7 +108,7 @@ func FromUpload(ctx context.Context, data []byte, o UploadOptions) ([]*Page, err
 		})
 		return pages, err
 	case KindTIFF:
-		pages, err := fromFaxTIFF(data, o)
+		pages, err := fromFaxTIFF(ctx, data, o)
 		if err == nil {
 			return pages, nil
 		}
@@ -110,7 +116,7 @@ func FromUpload(ctx context.Context, data []byte, o UploadOptions) ([]*Page, err
 			return nil, err
 		}
 	}
-	img, err := decodeImage(kind, data)
+	img, err := decodeImage(ctx, kind, data)
 	if err != nil {
 		return nil, err
 	}
@@ -120,10 +126,13 @@ func FromUpload(ctx context.Context, data []byte, o UploadOptions) ([]*Page, err
 func isNotFax(err error) bool { return errors.Is(err, ErrNotFax) }
 
 // fromFaxTIFF reads a bilevel TIFF and fits each page.
-func fromFaxTIFF(data []byte, o UploadOptions) ([]*Page, error) {
+func fromFaxTIFF(ctx context.Context, data []byte, o UploadOptions) ([]*Page, error) {
 	var pages []*Page
 	lim := Limits{MaxBytes: o.MaxBytes, MaxPages: o.MaxPages, MaxPagePixels: maxImagePixels}
 	_, err := ReadTIFF(data, lim, func(p *Page) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		// Making the pixels square must not grow the page past the image
 		// limit: the resolutions come from the file.
 		if p.YRes > 0 && float64(p.Width)*float64(p.Height)*max(1, p.XRes/p.YRes) > maxImagePixels {
@@ -152,40 +161,58 @@ func stretch(g *Gray, xres, yres float64) *Gray {
 	return resample(g, g.Width, max(1, int(float64(g.Height)*xres/yres+0.5)))
 }
 
-func decodeImage(kind Kind, data []byte) (image.Image, error) {
+// ctxReader reads from memory until its context ends. The decoders of
+// images know no context, but each reads on while it works.
+type ctxReader struct {
+	ctx context.Context
+	r   *bytes.Reader
+}
+
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
+}
+
+// ReadAt is what the TIFF decoder reads through.
+func (c ctxReader) ReadAt(p []byte, off int64) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.ReadAt(p, off)
+}
+
+func decodeImage(ctx context.Context, kind Kind, data []byte) (image.Image, error) {
 	type codec struct {
-		config func([]byte) (image.Config, error)
-		decode func([]byte) (image.Image, error)
-	}
-	rd := func(f func(r *bytes.Reader) (image.Config, error)) func([]byte) (image.Config, error) {
-		return func(b []byte) (image.Config, error) { return f(bytes.NewReader(b)) }
-	}
-	dd := func(f func(r *bytes.Reader) (image.Image, error)) func([]byte) (image.Image, error) {
-		return func(b []byte) (image.Image, error) { return f(bytes.NewReader(b)) }
+		config func(io.Reader) (image.Config, error)
+		decode func(io.Reader) (image.Image, error)
 	}
 	codecs := map[Kind]codec{
-		KindPNG: {rd(func(r *bytes.Reader) (image.Config, error) { return png.DecodeConfig(r) }), dd(func(r *bytes.Reader) (image.Image, error) { return png.Decode(r) })},
-		KindJPEG: {rd(func(r *bytes.Reader) (image.Config, error) { return jpeg.DecodeConfig(r) }),
-			dd(func(r *bytes.Reader) (image.Image, error) { return jpeg.Decode(r) })},
-		KindGIF: {rd(func(r *bytes.Reader) (image.Config, error) { return gif.DecodeConfig(r) }), dd(func(r *bytes.Reader) (image.Image, error) { return gif.Decode(r) })},
-		KindWebP: {rd(func(r *bytes.Reader) (image.Config, error) { return webp.DecodeConfig(r) }),
-			dd(func(r *bytes.Reader) (image.Image, error) { return webp.Decode(r) })},
-		KindBMP: {rd(func(r *bytes.Reader) (image.Config, error) { return bmp.DecodeConfig(r) }), dd(func(r *bytes.Reader) (image.Image, error) { return bmp.Decode(r) })},
-		KindTIFF: {rd(func(r *bytes.Reader) (image.Config, error) { return xtiff.DecodeConfig(r) }),
-			dd(func(r *bytes.Reader) (image.Image, error) { return xtiff.Decode(r) })},
+		KindPNG:  {png.DecodeConfig, png.Decode},
+		KindJPEG: {jpeg.DecodeConfig, jpeg.Decode},
+		KindGIF:  {gif.DecodeConfig, gif.Decode},
+		KindWebP: {webp.DecodeConfig, webp.Decode},
+		KindBMP:  {bmp.DecodeConfig, bmp.Decode},
+		KindTIFF: {xtiff.DecodeConfig, xtiff.Decode},
 	}
 	c, ok := codecs[kind]
 	if !ok {
 		return nil, ErrUnsupported
 	}
-	cfg, err := c.config(data)
+	ctx, cancel := context.WithTimeout(ctx, imageTime)
+	defer cancel()
+	cfg, err := c.config(ctxReader{ctx, bytes.NewReader(data)})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
 	}
 	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > maxImageSide || cfg.Height > maxImageSide || cfg.Width*cfg.Height > maxImagePixels {
 		return nil, tooLarge("an image of %d by %d pixels", cfg.Width, cfg.Height)
 	}
-	img, err := c.decode(data)
+	img, err := c.decode(ctxReader{ctx, bytes.NewReader(data)})
+	if ctx.Err() != nil {
+		return nil, tooLarge("an image that takes longer than %s", imageTime)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
 	}

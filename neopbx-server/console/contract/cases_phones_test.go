@@ -124,7 +124,9 @@ func init() {
 		contract.Case{Name: "config-without-device", Path: "/api/phones/{phone}/config", Roles: admin},
 		contract.Case{Name: "resync-without-asterisk", Method: "POST", Path: "/api/phones/{phone}/resync", Roles: admin},
 		contract.Case{Name: "reboot-without-asterisk", Method: "POST", Path: "/api/phones/{phone}/reboot", Roles: admin},
-		contract.Case{Name: "redirect-without-account", Method: "POST", Path: "/api/phones/{phone}/redirect", Roles: admin},
+		// It opens the window too
+		contract.Case{Name: "redirect-without-step-up", Method: "POST", Path: "/api/phones/{phone}/redirect", Roles: admin},
+		contract.Case{Name: "redirect-without-account", Method: "POST", Path: "/api/phones/{phone}/redirect", Roles: admin, Headers: bearer, NoCookies: true},
 		contract.Case{Name: "unredirect", Method: "DELETE", Path: "/api/phones/{phone}/redirect", Roles: admin},
 		// What a phone fetches: a placeholder on the MAC path, a refusal
 		// with a wrong token

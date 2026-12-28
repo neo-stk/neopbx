@@ -59,7 +59,8 @@ box's mail addresses. A box the request may not reach answers 404 on every route
 leave it out. Sending also needs an extension of one's own, whose outbound rules decide whether the
 number may be dialled. A limited API token needs `fax.send` even for the person's own box.
 Someone without `fax.send` can send from their own box when signed in or with a full token,
-but cannot give a limited token that permission.
+but cannot give a limited token that permission. A limited token reads the person's boxes only when
+it names `fax.view`, `fax.send` or `fax.edit`.
 
 Every box answer (`GET /api/fax/boxes`, `GET/POST/PATCH /api/fax/boxes/{id}`) carries `allowed`: what
 the request may do with that box and its faxes (`read`, `send`, `retry`, `cancel`, `delete`,
@@ -490,7 +491,11 @@ them together. The server:
 Two uploads are turned into pages at a time, and one per account with all its sessions and API
 tokens (an admin signed in as someone uses the admin's turn), so one person's large files cannot
 hold every turn; another upload waits up to 30 seconds for its turn and is then refused with
-`fax_busy` (503, `Retry-After`); the preview and mail to fax wait for the same turn. A person sends at
+`fax_busy` (503, `Retry-After`); the preview and mail to fax wait for the same turn. A conversion
+takes at most two minutes and 15 seconds for each page `max_pages` allows (14.5 minutes for 50
+pages, 52 for 200), and one picture or one PDF page at most a minute, or the file is refused as
+`fax_upload_too_many_pages`. When the request is gone, its conversion ends. A TIFF whose strips add
+up to more than the file is refused as `fax_upload_corrupt`. A person sends at
 most `max_faxes_per_10_minutes` faxes (30 by default) in 10 minutes from the console or the API
 (`fax_rate_limited`, 429, `Retry-After`); mail to fax has its own limit. Only a fax the server takes
 counts, in the same transaction that stores it, so a refused number or file uses up nothing. The
@@ -1353,6 +1358,14 @@ person's mail. Then it fetches up to 50 proven mails whole and takes them (the r
 next reading). Each mail taken is marked read, and with `delete` deleted. A mail larger than the
 upload limit in base64 plus 2 MiB is not fetched whole: its header is enough to refuse it.
 
+A mail that finds no converter free within 30 seconds stays unread and waits for a later reading,
+for an hour at most. Then it is tried once more, and when still none is free it is refused with an
+answer (`fax_busy`). A mail that waited always gets its answer, also when the sender had one within the
+hour. While mails wait, the last reading's error is `fax_busy`. Waiting mails hold up no others:
+one reading waits for a converter once, new mails come before those that wait, and a mail is
+fetched only when a converter may be free for it. Waiting mails count towards `max_per_hour`. When the server can't send mail, one whose hour is over is
+set aside as below.
+
 A mail that fails without a refusal (the database or the PDF drawing fails) stays unread and is
 tried at the next reading, and the reading goes on with the next mail. After three failures it is
 set aside: marked read, not deleted, with an entry in the server's log, and the last reading's error
@@ -1398,7 +1411,9 @@ Taking mail over SMTP directly, without a mailbox, is #775.
 reading (`last_poll_at`, `last_error`). `POST /api/fax/mail-to-fax/check` signs in and opens the
 folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address with their secret
 (made on first use), which the console shows in the form to send a fax;
-`POST /api/fax/mail-to-fax/me/secret` makes a new one and ends the old. The CLI has them as
+`POST /api/fax/mail-to-fax/me/secret` makes a new one and ends the old. Both give the secret only to
+a request that may send from the person's own box: a read-only API token and a limited one without
+`fax.send` get the address without it. An admin signed in as the person gets no address. The CLI has them as
 `neopbx fax mail`, `mail-set`, `mail-check`, `mail-address` and `mail-new-secret`.
 
 ## Settings
