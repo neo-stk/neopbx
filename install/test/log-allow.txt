@@ -9,6 +9,11 @@ ERROR\[[0-9]+\]: file\.c:[0-9]+ __ast_file_read_dirs: Error opening directory - 
 # server's start put it right (#1885); Asterisk's reload then cannot open it
 ERROR\[[0-9]+\]: file\.c:[0-9]+ __ast_file_read_dirs: Error opening directory - /var/lib/neopbx(-media|/media)/moh/default: Permission denied
 
+# Both tests start Asterisk without NeoPBX's module on purpose, to see its
+# own list and the firewall hold the blocked addresses (#3205); this stays
+# with that test
+ERROR\[[0-9]+\]: loader\.c:[0-9]+ .*res_pjsip_neopbx_limits
+
 # The way back's test brings an update whose extra migration fails on
 # purpose, so its server never comes up (#123); this stays with that test
 e2e_update_marker

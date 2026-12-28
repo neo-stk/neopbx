@@ -479,7 +479,11 @@ helper_table() { nft list table inet "$FW_TABLE"; }
 FW_PASSWORD=$(owner_password)
 # Debian 13 waits for the count of a quiet minute
 ! grep -qx 'VERSION_ID="13"' /etc/os-release || FW_QUIET_MINUTE=1
-fw_acl_check journalctl -u "$ASTERISK" -o cat --no-pager
+fw_log() { journalctl -u "$ASTERISK" -o cat --no-pager --since "@$1"; }
+fw_restart() { systemctl restart "$ASTERISK"; }
+fw_refuse_check module
+fw_module_away fw_restart env
+FW_QUIET_MINUTE=0 fw_refuse_check acl
 
 step "the firewall helper: update --sip-firewall adds it, the server holds no right to the firewall"
 [ "$(fw_mode)" = acl ] || fail "the Security page says $(fw_mode) before the helper runs"
@@ -527,7 +531,8 @@ helper_stop() { systemctl stop "$FIREWALL"; }
 helper_start() { systemctl start "$FIREWALL"; }
 spid=$(pid "$SERVER")
 fw_stop_check helper_stop helper_start helper_table
-[ "$(pid "$SERVER")" = "$spid" ] || fail "the server was restarted with the helper"
+fw_module_back fw_restart helper_table env
+[ "$(pid "$SERVER")" = "$spid" ] || fail "the server was restarted with the helper or the module"
 
 step "uninstall: the data stays"
 journalctl -u "$SERVER" -u "$ASTERISK" -u "$FIREWALL" --no-pager --since "$since" >"$work/journal-1.log" 2>&1 || true

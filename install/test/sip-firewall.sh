@@ -1,20 +1,28 @@
 # shellcheck shell=bash disable=SC2034,SC2154
 # The firewall helper on a real kernel, for the Docker and the native
 # install test (decision P154b). Sourced by e2e.sh and native-e2e.sh after
-# the owner signed in ($work/jar); they set BASE, work, fail, pass, step
-# and wait_for. It needs root, ip, python3 and a kernel with nftables.
+# the owner signed in ($work/jar); they set BASE, work, fail, pass, step,
+# wait_for and ast, and define fw_log SINCE, which prints Asterisk's log
+# from that time (seconds since 1970) on. It needs root, ip, python3 and a
+# kernel with nftables.
+#
+# NeoPBX's module in Asterisk holds the blocked addresses when it is there,
+# and the firewall then drops none (#3205). The checks run with it first,
+# then without it, as with an Asterisk from before it had the list, and at
+# the end the module takes the list back from the firewall.
 #
 # Two addresses in a network namespace of their own send SIP OPTIONS to
 # the host over a veth pair: one is blocked in the console, one is not.
 # With the helper the blocked one gets no answer at all (Asterisk alone
-# would answer it 403) and the other one gets an answer; once unblocked,
-# the first one is answered again.
+# answers it 403) and the other one gets an answer; once unblocked, the
+# first one is answered again.
 
 FW_NS=neopbx-fwtest
 FW_HOST=198.51.100.1
 FW_BLOCKED=198.51.100.2
 FW_ALLOWED=198.51.100.3
 FW_TABLE=neopbx_sip_neopbx
+FW_MODULE=res_pjsip_neopbx_limits.so
 # The socket as the host sees it; e2e.sh sets the Docker volume's path
 FW_SOCKET=${FW_SOCKET:-/run/neopbx-sip-firewall/sock}
 
@@ -38,8 +46,8 @@ fw_net_down() {
 	ip link del neopbx-fw0 2>/dev/null || true
 }
 
-# fw_options FROM: "answered" or "silent" for an OPTIONS request from FROM
-# to the host's SIP port over UDP
+# fw_options FROM: "refused" (403), "answered" (anything else) or "silent"
+# for an OPTIONS request from FROM to the host's SIP port over UDP
 fw_options() {
 	ip netns exec "$FW_NS" python3 - "$1" "$FW_HOST" <<'EOF'
 import socket, sys, uuid
@@ -52,16 +60,17 @@ call = uuid.uuid4().hex
 msg = (f"OPTIONS sip:{dst} SIP/2.0\r\nVia: SIP/2.0/UDP {src}:{port};branch=z9hG4bK{call[:16]};rport\r\n"
        f"Max-Forwards: 70\r\nFrom: <sip:probe@{src}>;tag={call[16:24]}\r\nTo: <sip:{dst}>\r\n"
        f"Call-ID: {call}\r\nCSeq: 1 OPTIONS\r\nContent-Length: 0\r\n\r\n")
-answered = False
+answer = "silent"
 for _ in range(2):
     s.sendto(msg.encode(), (dst, 5060))
     try:
         data, _ = s.recvfrom(4096)
-        answered = data.startswith(b"SIP/2.0 ")
+        if data.startswith(b"SIP/2.0 "):
+            answer = "refused" if data.startswith(b"SIP/2.0 403 ") else "answered"
         break
     except socket.timeout:
         pass
-print("answered" if answered else "silent")
+print(answer)
 EOF
 }
 
@@ -73,7 +82,8 @@ fw_api() {
 		-X "$1" ${3:+--data-binary "$3"} "$BASE$2"
 }
 
-# fw_mode: the Security page's mode of blocked SIP addresses, firewall or acl
+# fw_mode: the Security page's mode of blocked SIP addresses: module,
+# firewall or acl
 fw_mode() { fw_api GET /api/security/status | sed -n 's/.*"sip_block":{"mode":"\([a-z]*\)".*/\1/p'; }
 fw_in_mode() { [ "$(fw_mode)" = "$1" ]; }
 fw_reason() { fw_api GET /api/security/status | sed -n 's/.*"sip_block":{"mode":"[a-z]*","reason":"\([a-z_]*\)".*/\1/p'; }
@@ -95,6 +105,44 @@ fw_stop_check() {
 	pass "the table kept the blocked address while the helper was away; the server heard it went and took it up again without a restart"
 }
 fw_answered() { [ "$(fw_options "$1")" = answered ]; }
+fw_refused() { [ "$(fw_options "$1")" = refused ]; }
+
+# fw_module_away RESTART RUN...: Asterisk without its module. RUN runs a
+# command as root where Asterisk's files are, RESTART restarts Asterisk.
+fw_module_away() {
+	local restart=$1
+	shift
+	step "Asterisk without NeoPBX's module: its own list holds the blocked addresses"
+	FW_MODULE_DIR=$(ast 'core show settings' | sed -n 's/^ *Module directory: *//p')
+	[ -n "$FW_MODULE_DIR" ] || fail "Asterisk does not name its module directory"
+	"$@" mv "$FW_MODULE_DIR/$FW_MODULE" "$FW_MODULE_DIR/$FW_MODULE.away" || fail "$FW_MODULE could not be moved away"
+	$restart
+	wait_for "the Security page in ACL mode without the module" 90 fw_in_mode acl
+	pass "without the module the server gives the list back to Asterisk's own"
+}
+
+# fw_module_back RESTART LISTER RUN...: the module is there again while the
+# firewall drops a blocked address, as after the update that brings it: it
+# takes the list, the firewall lets go and Asterisk refuses the address.
+fw_module_back() {
+	local restart=$1 lister=$2 i
+	shift 2
+	step "NeoPBX's module takes the blocked addresses from the firewall"
+	fw_net_up
+	[ "$(fw_options "$FW_BLOCKED")" = silent ] || fail "the firewall does not drop the blocked address before the module is back"
+	"$@" mv "$FW_MODULE_DIR/$FW_MODULE.away" "$FW_MODULE_DIR/$FW_MODULE" || fail "$FW_MODULE could not be moved back"
+	$restart
+	wait_for "the Security page in module mode" 90 fw_in_mode module
+	for ((i = 0; i < 30; i++)); do
+		fw_listed "$lister" 2>/dev/null || break
+		sleep 1
+	done
+	fw_listed "$lister" 2>/dev/null && fail "the firewall still holds the blocked address with the module there"
+	fw_refused "$FW_BLOCKED" || fail "the blocked address is $(fw_options "$FW_BLOCKED"), not refused, with the module"
+	fw_answered "$FW_ALLOWED" || fail "the address that is not blocked gets no answer with the module"
+	pass "the module holds the list, the firewall drops nothing, and Asterisk refuses the blocked address"
+	fw_net_down
+}
 
 # fw_hello UID GID: the helper's answer to a hello from that user and
 # group. Root steps into the socket's folder first, so only the folder's
@@ -168,52 +216,48 @@ fw_check() {
 	pass "the server's user is answered; another user cannot connect, and in the server's group is refused"
 }
 
-# fw_logged PATTERN LOGGER...: the log the command prints has a line with
-# the fixed text PATTERN
-fw_logged() {
-	local pattern=$1
-	shift
-	"$@" 2>&1 | grep -qF -- "$pattern"
-}
+# fw_logged SINCE PATTERN: Asterisk's log has a line with the fixed text
+# PATTERN from SINCE on
+fw_logged() { fw_log "$1" 2>&1 | grep -F -- "$2" >/dev/null; }
 
-# fw_acl_check LOGGER...: without the firewall, Asterisk's list rejects a
-# blocked address with 403, and the log filter between Asterisk and its log
-# (neopbx-asterisk-log) keeps Asterisk's two lines per rejected packet out
-# of the log the command prints: one line when the address is first
-# rejected and one with the count once it has been quiet for a minute. An
-# unrelated line of Asterisk's passes untouched.
+# fw_refuse_check MODE: without the firewall, Asterisk rejects a blocked
+# address with 403, by NeoPBX's module (MODE module) or its own list (acl).
+# The log filter between Asterisk and its log (neopbx-asterisk-log) keeps
+# Asterisk's lines per rejected packet out of the log: one line when the
+# address is first rejected and one with the count once it has been quiet
+# for a minute. An unrelated line of Asterisk's passes untouched.
 #
 # The quiet minute passes for real only with FW_QUIET_MINUTE=1, which the
 # native install on Debian 13 sets: the filter is the same program
 # everywhere, and docker/asterisk/test/quiet-acl.sh tests its counts.
-fw_acl_check() {
-	local id i
-	step "without the firewall: the log counts a blocked address's rejected packets"
+fw_refuse_check() {
+	local mode=$1 id i since
+	step "without the firewall ($mode): the log counts a blocked address's rejected packets"
 	fw_net_up
-	[ "$(fw_mode)" = acl ] || fail "the Security page says $(fw_mode) before the helper runs"
+	since=$(date +%s)
+	[ "$(fw_mode)" = "$mode" ] || fail "the Security page says $(fw_mode) before the helper runs, not $mode"
 	id=$(fw_block)
-	# Asterisk's list takes the block with its next reload: until then the
-	# address is answered as any other
+	# Asterisk takes the block with its next reload: until then the address
+	# is answered as any other
 	for ((i = 0; i < 30; i++)); do
-		fw_answered "$FW_BLOCKED" || true
-		fw_logged "SIP from $FW_BLOCKED is rejected by the address list" "$@" && break
+		fw_refused "$FW_BLOCKED" && fw_logged "$since" "SIP from $FW_BLOCKED is rejected by the address list" && break
 		sleep 1
 	done
-	fw_logged "SIP from $FW_BLOCKED is rejected by the address list" "$@" ||
+	fw_logged "$since" "SIP from $FW_BLOCKED is rejected by the address list" ||
 		fail "no first-rejection line of the log filter for $FW_BLOCKED"
 	for ((i = 0; i < 3; i++)); do
-		[ "$(fw_options "$FW_BLOCKED")" = answered ] || fail "Asterisk's list does not answer the blocked address with a refusal"
+		fw_refused "$FW_BLOCKED" || fail "Asterisk does not refuse the blocked address ($mode)"
 	done
 	fw_answered "$FW_ALLOWED" || fail "the address that is not blocked gets no answer"
-	fw_logged "SIP ACL: Rejecting '$FW_BLOCKED'" "$@" && fail "Asterisk's ACL line for $FW_BLOCKED reached the log"
-	fw_logged "Incoming SIP message from $FW_BLOCKED:" "$@" && fail "Asterisk's res_pjsip_acl line for $FW_BLOCKED reached the log"
-	fw_logged "probe@$FW_ALLOWED" "$@" || fail "Asterisk's line about the address that is not blocked did not pass"
-	pass "Asterisk rejects the blocked address; its two lines are out of the log, the filter's first line in, other lines pass"
+	fw_logged "$since" "SIP ACL: Rejecting '$FW_BLOCKED'" && fail "Asterisk's ACL line for $FW_BLOCKED reached the log"
+	fw_logged "$since" "Incoming SIP message from $FW_BLOCKED:" && fail "Asterisk's res_pjsip_acl line for $FW_BLOCKED reached the log"
+	fw_logged "$since" "probe@$FW_ALLOWED" || fail "Asterisk's line about the address that is not blocked did not pass"
+	pass "Asterisk rejects the blocked address; its lines are out of the log, the filter's first line in, other lines pass"
 	if [ "${FW_QUIET_MINUTE:-0}" = 1 ]; then
 		wait_for "the count once the address was quiet for a minute" 100 \
-			fw_logged "SIP from $FW_BLOCKED: " "$@"
-		"$@" 2>&1 | grep -E -- "SIP from $FW_BLOCKED: [0-9]+ messages? rejected by the address list" | grep -qvE ': [012] messages? ' ||
-			fail "the count of $FW_BLOCKED is not at least three: $("$@" 2>&1 | grep -F "SIP from $FW_BLOCKED: ")"
+			fw_logged "$since" "SIP from $FW_BLOCKED: "
+		fw_log "$since" 2>&1 | grep -E -- "SIP from $FW_BLOCKED: [0-9]+ messages? rejected by the address list" | grep -qvE ': [012] messages? ' ||
+			fail "the count of $FW_BLOCKED is not at least three: $(fw_log "$since" 2>&1 | grep -F "SIP from $FW_BLOCKED: ")"
 		pass "the count line follows a quiet minute"
 	fi
 	fw_api DELETE "/api/security/addresses/$id" >/dev/null
