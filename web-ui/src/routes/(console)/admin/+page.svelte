@@ -14,7 +14,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
-	import { getConsoleHome, type ConsoleHome } from '#lib/api/home.ts';
+	import { getConsoleHome, type ConsoleHome, type HomeAttentionItem } from '#lib/api/home.ts';
+	import { createSecurityAddress, deleteSecurityAddress } from '#lib/api/security.ts';
 	import {
 		activityLine,
 		attentionCopy,
@@ -26,6 +27,8 @@
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
+	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
@@ -39,6 +42,7 @@
 	import NewEntries from '#lib/ui/NewEntries.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import { announce } from '#lib/ui/announce.svelte.ts';
+	import { toast } from '#lib/ui/toasts.svelte.ts';
 
 	const allowed = $derived(session.nav.some((a) => a.id === 'admin'));
 
@@ -102,6 +106,26 @@
 	}
 
 	const held = new HeldPushes(() => load(false));
+
+	let unblocking = false;
+	/** Lifts a block that keeps somebody out, as the address list does: its entry goes, or a feed's address is allowed */
+	async function unblock(item: HomeAttentionItem) {
+		if (unblocking) return;
+		unblocking = true;
+		const { entry, address = '' } = item.details;
+		try {
+			await withStepUp(() =>
+				entry ? deleteSecurityAddress(entry) : createSecurityAddress({ action: 'allow', address })
+			);
+			toast.success(t(entry ? 'security.removed' : 'security.added'));
+		} catch (err) {
+			const message = failureText(err, t('security.remove_failed'));
+			if (message) toast.error(message);
+		} finally {
+			unblocking = false;
+		}
+		void load(true);
+	}
 
 	$effect(() => {
 		if (!allowed) return;
@@ -211,7 +235,7 @@
 				<section class="home-section" aria-labelledby="home-attention-heading">
 					<h2 id="home-attention-heading">{t('home.attention_title')}</h2>
 					<ul class="attention-list">
-						{#each home.attention as item (`${item.kind}:${item.details?.folder ?? ''}:${item.details?.target ?? item.details?.targets ?? ''}`)}
+						{#each home.attention as item (`${item.kind}:${item.details?.folder ?? ''}:${item.details?.target ?? item.details?.targets ?? ''}:${item.details?.address ?? ''}`)}
 							{@const copy = attentionCopy(item)}
 							<li>
 								<AttentionRow
@@ -219,7 +243,8 @@
 									title={copy.title}
 									detail={copy.detail}
 									action={copy.actionLabel}
-									href={item.href ? link(item.href) : undefined}
+									href={item.href && item.kind !== 'address_blocked' ? link(item.href) : undefined}
+									onclick={item.kind === 'address_blocked' ? () => void unblock(item) : undefined}
 								/>
 							</li>
 						{/each}
@@ -307,6 +332,7 @@
 			{/if}
 		{/if}
 	</div>
+	<StepUpHost />
 {/if}
 
 <style>

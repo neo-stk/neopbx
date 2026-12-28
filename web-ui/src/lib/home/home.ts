@@ -195,6 +195,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_sip_limited_detail'),
 				actionLabel: t('home.att_sip_limited_action')
 			};
+		case 'address_blocked':
+			return {
+				title: t('home.att_blocked_title', { address: d.address ?? '', names: d.names ?? '' }),
+				detail: t(d.entry ? 'home.att_blocked_detail' : 'home.att_blocked_detail_feed'),
+				actionLabel: t('callrules.unblock')
+			};
 		case 'phone_engine_down':
 			return {
 				title: t('home.att_engine_down_title'),

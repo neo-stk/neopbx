@@ -59,6 +59,19 @@ func TestTheJournalKeepsATraceAsLongAsItsCall(t *testing.T) {
 		if err := db.QueryRow(f.ctx, `SELECT outbound_rule_id FROM calls WHERE id = 'c1'`).Scan(&rule7); err != nil || rule7 != "" {
 			t.Errorf("the journal names the rule of a call to a help line: %q %v", rule7, err)
 		}
+		// The address of a call from a blocked one, for those who see the server's
+		if got := save(true, step(15, engine.TraceBlockedAddress, engine.TargetAddress, "192.0.2.66")); !strings.HasSuffix(got, "blocked_address address:192.0.2.66") {
+			t.Errorf("a call from a blocked address: %s", got)
+		}
+		for _, all := range []bool{true, false} {
+			steps, err := CallTrace(f.ctx, db, "c1", TraceAccess{ServerWide: all, May: func(string, int64) bool { return true }, Trunk: func(Trunk) bool { return true }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s := steps[len(steps)-1]; s.Hidden == all || (s.TargetName == "192.0.2.66") != all || (s.TargetID == "") == all {
+				t.Errorf("the address, seen by somebody with the whole server %v: %+v", all, s)
+			}
+		}
 		if _, err := db.Exec(f.ctx, `DELETE FROM calls WHERE id = 'c1'`); err != nil {
 			t.Fatal(err)
 		}

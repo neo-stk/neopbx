@@ -87,6 +87,15 @@ type Config struct {
 	// another extension, by that extension's number: "For 201". Nil shows
 	// the number alone. It must not block.
 	CalledForText func(number string) string
+	// FromBlocked reports whether a device's call came from a blocked address,
+	// and from which; that is "" when it can't tell where a web caller or an
+	// app called from. source is the address Asterisk took the call from, ""
+	// when it doesn't say. Such a call may only be an emergency call
+	// (blocked.go). It must not block. Nil is no address.
+	FromBlocked func(dev Device, source string) (address string, blocked bool)
+	// BlockedCall hears of each emergency call from a blocked address. It must
+	// not block. Nil drops it.
+	BlockedCall func(BlockedCall)
 	// EmergencyNoted hears that EmergencyMemory changed: a device joined or
 	// left an emergency call. It must not block. Nil drops it.
 	EmergencyNoted func()

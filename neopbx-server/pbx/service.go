@@ -400,6 +400,10 @@ type Service struct {
 	// for; watchNames looks them up again (#2810).
 	silent     atomic.Pointer[[]string]
 	namesWatch chan struct{}
+	// blocksAsk has the module asked for the address list (blocks.go);
+	// blocksMoved runs after the list moved, guarded by mu
+	blocksAsk   chan struct{}
+	blocksMoved func()
 	// testing counts the connection tests running on each trunk, by
 	// endpoint name (HoldTrunk).
 	testMu  sync.Mutex
@@ -454,6 +458,8 @@ type state struct {
 	// aclHeld says the pending res_pjsip.so reload is one the address
 	// list alone asked for, held while calls are up (holdACL).
 	aclHeld bool
+	// blocks is where the address list is held (blocks.go)
+	blocks blockState
 	// aclStart says that hold was made before the server started: it
 	// waits for calls in the failsafe only (P154e)
 	aclStart bool
@@ -567,6 +573,7 @@ func New(o Options) (*Service, error) {
 		dir:         newDirectory(),
 		changed:     make(chan struct{}, 1),
 		namesWatch:  make(chan struct{}, 1),
+		blocksAsk:   make(chan struct{}, 1),
 		requests:    make(chan applyRequest),
 		linkUp:      make(chan struct{}, 1),
 		contactsDue: make(chan int, 1),
@@ -675,6 +682,7 @@ func (s *Service) Start(ctx context.Context) {
 	run(func() { s.watchBack(ctx) })
 	run(func() { s.watchRegistrations(ctx) })
 	run(func() { s.watchNames(ctx) })
+	run(func() { s.watchBlocks(ctx) })
 	run(func() { s.watchAddresses(ctx) })
 	run(func() {
 		if err := s.eng.Run(ctx); err != nil {
@@ -1224,6 +1232,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	if s.o.Lookup != nil {
 		model.Asterisk.Names = s.names.Records(model.Asterisk.System, model.Asterisk.Trunks)
 	}
+	s.placeBlocks(&model.Asterisk)
 	files, err := astconf.Render(model.Asterisk)
 	if err != nil {
 		return fail(ErrCodeInvalid, err)
@@ -1420,6 +1429,9 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	s.o.Metrics.Applied(false)
 	// Asterisk runs this model now
 	s.applied(model)
+	if model.Asterisk.Blocked != nil && !s.ModuleHoldsBlocks() {
+		s.askBlocks()
+	}
 	// A reload of res_pjsip may bring up a transport: the next apply
 	// moves the devices onto it
 	if slices.Contains(res.Reloaded, "res_pjsip.so") && s.learnTransports(ctx) {
@@ -1573,6 +1585,7 @@ func (s *Service) onConnect(ctx context.Context) {
 		}
 		s.recheckRestart()
 	}
+	s.blocksAfterConnect()
 	s.seedTrunkReach(ictx)
 	if s.o.Control != nil {
 		// Now, not with the next look of watchRegistrations
@@ -1677,6 +1690,9 @@ type reloader struct {
 // names (LevelNames) does not know it, and there is nothing to reload.
 func (s *Service) reloadLink(ctx context.Context, name string) error {
 	err := s.o.Link.ReloadModule(ctx, name)
+	if err != nil && name == astconf.ModuleLimits {
+		s.askBlocks()
+	}
 	if ownModule(name) && errors.Is(err, asterisk.ErrNotFound) {
 		return nil
 	}

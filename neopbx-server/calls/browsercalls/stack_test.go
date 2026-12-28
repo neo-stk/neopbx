@@ -59,6 +59,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	link "github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
 )
@@ -228,13 +229,18 @@ func startStack(t *testing.T, s calls.Setup) stack {
 	done := make(chan struct{})
 	go func() { defer close(done); journal.Run(jctx) }()
 	t.Cleanup(func() { stop(); <-done })
+	// The address list, as if Asterisk's module held it: a spec blocks the
+	// browser's address (#3205)
+	sec := security.New(security.Options{DB: db})
+	sec.SetSIPBlocker(&security.SIPBlocker{S: sec, Reason: security.FirewallOff, InModule: func() bool { return true }})
 	s.Engine = func(_ *calls.PBX, cfg *engine.Config) {
 		cfg.Journal, cfg.Doors = teeJournal{cfg.Journal, journal}, theDoor
+		cfg.FromBlocked = func(dev engine.Device, source string) (string, bool) { return sec.FromBlocked(dev.ID, dev.Web, source) }
 	}
 	pbx := calls.Start(t, s)
 	sb := pbx.Sandbox
-	srv := startConsole(t, sb, pbx, ui, db, dir)
-	ctl := startControl(t, sb, pbx, srv.live, db)
+	srv := startConsole(t, sb, pbx, ui, db, sec, dir)
+	ctl := startControl(t, sb, pbx, srv.live, db, sec)
 	env := map[string]string{
 		"CALLS_URL":      srv.url,
 		"CALLS_CONTROL":  ctl.url,
@@ -341,7 +347,7 @@ func (l *liveConsole) restart(down time.Duration) error {
 // startConsole runs the console in the test process on the sandbox
 // network, with the web app's build, a SQLite store, an owner account
 // for the browser, and the SIP socket wired to the test's Asterisk.
-func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, db *store.DB, dir string) consoleServer {
+func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, db *store.DB, sec *security.Service, dir string) consoleServer {
 	t.Helper()
 	env := map[string]string{
 		"NEOPBX_DATA_DIR":         dir,
@@ -380,7 +386,7 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 	live.make = func() (*console.Server, error) {
 		srv, err := console.New(console.Options{
 			Config: cfg, Store: db, Bus: events.NewBus(), I18n: bundle, WebUI: ui2, Jobs: jobs.New(),
-			Secret: consoleSecret, Version: "0.0.0",
+			Secret: consoleSecret, Version: "0.0.0", Security: sec,
 			WebCaller: sipws.Options{
 				Devices:    devices,
 				Upstream:   upstream,

@@ -113,10 +113,11 @@ func (a amiFaxSessions) FaxSession(ctx context.Context, channel string) (engine.
 // the firewall helper runs: the installer starts it only with
 // --sip-firewall, and it alone may change the firewall. Elsewhere, or with
 // NEOPBX_SIP_FIREWALL=off, Asterisk's ACL keeps them out and the status
-// says why.
+// says why. While NeoPBX's module in Asterisk holds the list (inModule), the
+// set is empty.
 func startSIPBlocker(ctx context.Context, cfg *config.Config, sec *security.Service, contacts func(context.Context) (map[string][]netip.Addr, error),
-	resolve func(context.Context, string) ([]netip.Addr, error), held func() bool, heldReason func() string, registry *jobs.Registry) *security.SIPBlocker {
-	b := &security.SIPBlocker{S: sec, Contacts: contacts, Resolve: resolve, Held: held, HeldReason: heldReason}
+	resolve func(context.Context, string) ([]netip.Addr, error), held func() bool, heldReason func() string, inModule func() bool, registry *jobs.Registry) *security.SIPBlocker {
+	b := &security.SIPBlocker{S: sec, Contacts: contacts, Resolve: resolve, Held: held, HeldReason: heldReason, InModule: inModule}
 	switch {
 	case cfg.SIPFirewall == "off":
 		b.Reason = security.FirewallOff

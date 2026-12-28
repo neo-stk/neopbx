@@ -357,6 +357,8 @@
 		} else if (e.kind === 'limited') {
 			parts.push(t('security.event_left_out', { count: formatNumber(e.attempts) }));
 			if (e.username) parts.push(t('security.event_user', { name: e.username }));
+		} else if (e.kind === 'emergency_call') {
+			parts.push(`${e.username} → ${e.detail}`);
 		} else if (e.kind === 'feed_fetched') {
 			parts.push(t('security.event_feed_entries', { count: formatNumber(e.attempts) }));
 		} else if (e.kind === 'feed_failed') {
@@ -426,7 +428,11 @@
 				</p>
 			{/if}
 			{#if addrRows.some((e) => e.action === 'block')}
-				<p class="note">{t('security.blocked_phone_hint')}</p>
+				<p class="note">
+					{status?.sip_block.mode === 'module'
+						? t('security.blocked_phone_emergency')
+						: t('security.blocked_phone_hint')}
+				</p>
 			{/if}
 			<div class="toolbar">
 				<SegmentedFilter

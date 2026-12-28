@@ -421,6 +421,9 @@ type Call struct {
 	// shownNumber is the caller's number as devices show it, for calls
 	// from the outside world (the national form of the country).
 	shownNumber string
+	// fromBlocked is set for a call from a blocked address: it stays with
+	// its emergency number (blocked.go)
+	fromBlocked bool
 	// helpLine is set for a call to a help line: its number is kept
 	// nowhere (helpline.go).
 	helpLine bool
@@ -651,7 +654,11 @@ func (e *Engine) newCall(ev asterisk.StasisStart) {
 	}
 	switch kind {
 	case "device":
-		e.routeDeviceCall(c, ev.Channel)
+		source := ""
+		if len(ev.Args) > 1 {
+			source = ev.Args[1]
+		}
+		e.routeDeviceCall(c, ev.Channel, source)
 	case "trunk":
 		e.routeTrunkCall(c, ev.Channel)
 	case "guest":
@@ -662,8 +669,9 @@ func (e *Engine) newCall(ev asterisk.StasisStart) {
 	}
 }
 
-// routeDeviceCall works out where a call from a device goes.
-func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
+// routeDeviceCall works out where a call from a device goes. source is the
+// address it came from, "" when Asterisk doesn't say.
+func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel, source string) {
 	ctx, cancel := e.command()
 	dir := e.cfg.Directory
 	resource := strings.TrimPrefix(ch.Endpoint(), "PJSIP/")
@@ -698,6 +706,11 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	}
 	c.setCaller(dev, from)
 	e.readSIPCallID(c.caller)
+	if e.cfg.FromBlocked != nil {
+		if address, blocked := e.cfg.FromBlocked(dev, source); blocked && !c.mayPlaceFromBlocked(address, dev, from, ch.Dialplan.Extension) {
+			return
+		}
+	}
 	if !e.mayPlace(dev, from, ch.Dialplan.Extension) {
 		if e.isHelpLine(ch.Dialplan.Extension, dev) {
 			c.markHelpLine()

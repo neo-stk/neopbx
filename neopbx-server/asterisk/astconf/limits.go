@@ -2,9 +2,12 @@ package astconf
 
 import (
 	"fmt"
+	"maps"
 	"net/netip"
 	"slices"
 	"strings"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // The limit of SIP requests (#409). NeoPBX's own Asterisk module
@@ -33,6 +36,31 @@ type RequestLimit struct {
 	// server's own addresses, where web phones and the gateways of remote
 	// sites come from, and the addresses an admin allowed.
 	Shared []string
+}
+
+// Blocked is the address list as the module holds it from the level
+// pbx.LevelBlockedEmergency on: it refuses what comes from Networks like
+// Asterisk's own list, except calls to an emergency number.
+type Blocked struct {
+	// Networks are blocked, Except never is, also inside one of them. IPv4
+	// is written in IPv4 form.
+	Networks, Except []string
+}
+
+// MaxBlockedNetworks is the most networks a Blocked holds together: as many
+// as the firewall set took before.
+const MaxBlockedNetworks = 100000
+
+func (c *checker) blocked(b *Blocked, http HTTPServer) {
+	if b == nil {
+		return
+	}
+	if len(b.Networks)+len(b.Except) > MaxBlockedNetworks {
+		c.add("blocked", "holds more than %d networks", MaxBlockedNetworks)
+		return
+	}
+	c.networks("blocked.networks", b.Networks, ownAddresses(http))
+	c.networks("blocked.except", b.Except, nil)
 }
 
 // MaxRequestsPerSecond is the highest limit, MaxLimitNetworks the most
@@ -74,9 +102,17 @@ func renderLimits(cfg Config) *confWriter {
 	w.section("general")
 	w.setInt("address_per_second", l.AddressPerSecond)
 	w.setInt("phone_per_second", l.PhonePerSecond)
-	if l.AddressPerSecond == 0 && l.PhonePerSecond == 0 {
-		return w
+	if l.AddressPerSecond > 0 || l.PhonePerSecond > 0 {
+		renderLimitLists(w, cfg)
 	}
+	if cfg.Blocked != nil {
+		renderBlocked(w, cfg)
+	}
+	return w
+}
+
+func renderLimitLists(w *confWriter, cfg Config) {
+	l := cfg.RequestLimit
 	w.section("exempt", "Nothing is counted: the lines' providers.")
 	for _, n := range sortedNetworks(l.Exempt) {
 		w.set("network", n)
@@ -89,7 +125,99 @@ func renderLimits(cfg Config) *confWriter {
 	for _, n := range emergencyEndings(cfg.Emergency) {
 		w.set("number", n)
 	}
-	return w
+}
+
+// SectionBlocked is the section of neopbx_limits.conf that holds the
+// address list. It is there from the level that reads it on, also with
+// nothing blocked.
+const SectionBlocked = "blocked"
+
+// renderBlocked writes the address list for the module: an address of a
+// network reaches nothing but the emergency numbers, unless except holds it.
+func renderBlocked(w *confWriter, cfg Config) {
+	w.section(SectionBlocked, "The address list (docs/security.md): from these networks only a call to one of",
+		"the numbers goes on to the check of its password. The numbers are whole, an X is",
+		"any digit, and a code may stand before each.")
+	for _, n := range sortedNetworks(inOwnForm(cfg.Blocked.Networks)) {
+		w.set("network", n)
+	}
+	for _, n := range sortedNetworks(inOwnForm(cfg.Blocked.Except)) {
+		w.set("except", n)
+	}
+	numbers, codes := emergencyDialled(cfg.Emergency)
+	for _, c := range codes {
+		w.set("code", c)
+	}
+	for _, n := range numbers {
+		w.set("number", n)
+	}
+}
+
+// inOwnForm writes IPv4 networks given in IPv6 form as IPv4: the module
+// looks an IPv4 address up among the IPv4 networks alone.
+func inOwnForm(list []string) []string {
+	out := slices.Clone(list)
+	for i, n := range out {
+		if p, err := netip.ParsePrefix(n); err == nil && p.Addr().Is4In6() && p.Bits() >= 96 {
+			out[i] = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96).String()
+		}
+	}
+	return out
+}
+
+// HoldsBlocked reports whether a neopbx_limits.conf has the address list.
+func HoldsBlocked(limits []byte) bool {
+	return slices.Contains(strings.Split(strings.ReplaceAll(string(limits), "\r", ""), "\n"), "["+SectionBlocked+"]")
+}
+
+// emergencyDialled are the whole strings that dial an emergency number of
+// the configuration, as numbering.EmergencyKey leaves them, with an X for a
+// digit that may be any, and the codes that may stand before each. Behind an
+// outside line only one code is among them. It is a list for all countries
+// and companies: whether a number is one for the phone that calls is the
+// engine's and the failsafe's to say.
+func emergencyDialled(e Emergency) (numbers, codes []string) {
+	forms := map[string]bool{}
+	add := func(s string) {
+		if k, ok := numbering.EmergencyKey(s); ok && k != "" {
+			forms[k] = true
+		}
+	}
+	for _, n := range emergencyNumberSet(e) {
+		add(n)
+	}
+	for a, n := range emergencyAliases(e) {
+		add(a)
+		add(n)
+	}
+	codes = presentationCodes(e.Countries)
+	coded := func(f string) bool {
+		return slices.ContainsFunc(codes, func(c string) bool { return len(f) > len(c) && strings.HasPrefix(f, c) && forms[f[len(c):]] })
+	}
+	seen := map[string]bool{}
+	for f := range forms {
+		plain := !coded(f)
+		if plain {
+			seen[f] = true
+		}
+		for _, l := range e.OutsideLines {
+			if l.Prefix == "" && l.Digits == 0 {
+				continue
+			}
+			pre := l.Prefix + strings.Repeat("X", l.Digits)
+			seen[pre+f] = true
+			if rest, ok := strings.CutPrefix(f, l.Prepend); ok && rest != "" {
+				seen[pre+rest] = true
+			}
+			if !plain {
+				continue
+			}
+			for _, c := range codes {
+				seen[pre+c+f] = true
+			}
+		}
+	}
+	return slices.Sorted(maps.Keys(seen)), codes
 }
 
 // emergencyEndings are the digits every way of dialling an emergency

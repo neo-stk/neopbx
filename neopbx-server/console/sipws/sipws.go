@@ -218,6 +218,12 @@ type Proxy struct {
 	// deviceCalls ends the calls of a client that is gone for good; nil
 	// leaves them to Asterisk's audio timeout
 	deviceCalls DeviceCalls
+	// emergencyOnly says of a client's address that its socket is there for
+	// an emergency call alone (SetEmergencyOnly); nil for none
+	emergencyOnly func(address string) bool
+	// calledFrom is where the client of each device sent its last INVITE from
+	// (Address)
+	calledFrom map[string]calledFrom
 	// away are the devices whose client left with 4014 or 1001 and is not
 	// back yet, with the number of the socket it left
 	away  map[string]int64
@@ -252,6 +258,8 @@ type link struct {
 	// to Asterisk), and owner the owner it attached as
 	keeper string
 	owner  string
+	// address is where the client connects from
+	address string
 	// sip follows the SIP each way, for moves (move.go)
 	sip sipState
 	// fwd is held while a message is noted (sipState.saw) and while a
@@ -757,7 +765,7 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	if held {
 		conn.SetStopClose(CloseRestartHeld, "the server restarts; the phone system connection is held")
 	}
-	l := p.add(dev, conn, ast, keeperSocket, keeperOwner(ss))
+	l := p.add(dev, conn, ast, keeperSocket, keeperOwner(ss), kit.ClientIP(r))
 	l.kept.CompareAndSwap(keptNot, why)
 	if keeperSocket != "" {
 		p.rememberKeeper(dev.ID, keeperOwner(ss), keeperSocket, l.n)
@@ -986,11 +994,11 @@ func (p *Proxy) refuse(u *ws.Upgrade, status int, reason string) {
 }
 
 // add makes l the device's socket and closes the one it replaces.
-func (p *Proxy) add(dev Device, browser *ws.Conn, ast *websocket.Conn, keeper, owner string) *link {
+func (p *Proxy) add(dev Device, browser *ws.Conn, ast *websocket.Conn, keeper, owner, address string) *link {
 	deviceID := dev.ID
 	p.mu.Lock()
 	p.nextN++
-	l := &link{n: p.nextN, dev: dev, browser: browser, ast: ast, recheck: make(chan struct{}, 1), keeper: keeper, owner: owner}
+	l := &link{n: p.nextN, dev: dev, browser: browser, ast: ast, recheck: make(chan struct{}, 1), keeper: keeper, owner: owner, address: address}
 	l.heard.Store(p.now().UnixNano())
 	old := p.open[deviceID]
 	p.open[deviceID] = l
@@ -1065,6 +1073,15 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			}
 			if hiddenWhileKept(l.kept.Load(), data) {
 				continue
+			}
+			if p.forEmergencyOnly(l) {
+				if hiddenWhileKept(keptRemoved, data) {
+					continue
+				}
+				if p.ringsInVain(actx, dev.ID, data) {
+					_ = l.ast.Write(actx, typ, refusal(data, "480 Temporarily Unavailable"))
+					continue
+				}
 			}
 			p.metrics.Message("to_browser", len(data))
 			l.fwd.Lock()
@@ -1179,8 +1196,8 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			l.closeBrowser(ClosePolicy, "message refused")
 			break
 		}
-		if l.refusesWhileKept(data) {
-			if !l.browser.SendWait(binary, forbidden(data)) {
+		if l.refusesWhileKept(data) || p.forEmergencyOnly(l) && refusesWhileBlocked(data) {
+			if !l.browser.SendWait(binary, refusal(data, "403 Forbidden")) {
 				break
 			}
 			continue
@@ -1201,6 +1218,7 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 		}
 		l.sip.saw(data, true, p.now())
 		l.fwd.Unlock()
+		p.noteCall(dev.ID, l.address, data)
 		wctx, wcancel := context.WithTimeout(ctx, 10*time.Second)
 		err = l.ast.Write(wctx, typ, data)
 		wcancel()

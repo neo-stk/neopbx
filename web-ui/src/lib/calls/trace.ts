@@ -32,6 +32,7 @@ const WHAT_KEY: Readonly<Record<string, string>> = {
 	outbound_rule: 'audit.target_outbound_rule',
 	line: 'calls.col_trunk',
 	call_limit: 'calls.trace_limit',
+	blocked_address: 'calls.trace_blocked_address',
 	forward: 'calls.trace_forwarded_to',
 	cut: 'calls.trace_cut'
 };

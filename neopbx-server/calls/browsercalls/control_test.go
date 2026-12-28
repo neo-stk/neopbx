@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
 )
 
@@ -36,6 +37,7 @@ type control struct {
 	operator *phonefarm.Phone
 	console  *liveConsole
 	db       *store.DB
+	sec      *security.Service
 	sb       *sandbox.Sandbox
 
 	mu    sync.Mutex
@@ -61,12 +63,13 @@ type controlServer struct {
 
 const stepTimeout = 20 * time.Second
 
-func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, live *liveConsole, db *store.DB) controlServer {
+func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, live *liveConsole, db *store.DB, sec *security.Service) controlServer {
 	t.Helper()
 	c := &control{
 		pbx:     pbx,
 		console: live,
 		db:      db,
+		sec:     sec,
 		sb:      sb,
 		calls:   map[string]*phonefarm.Call{},
 		joined:  map[string]bool{},
@@ -94,6 +97,7 @@ func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, live *liveC
 	mux.HandleFunc("POST /browser-device/remove", c.removeDevice)
 	mux.HandleFunc("POST /browser-device/restore", c.restoreDevice)
 	mux.HandleFunc("POST /emergency-service/call-back", c.callBack)
+	mux.HandleFunc("POST /browser-address/{action}", c.blockBrowser)
 	mux.HandleFunc("POST /idle", c.idle)
 	mux.HandleFunc("POST /asterisk", c.cli)
 	mux.HandleFunc("POST /phones/{dev}/register", c.register)
@@ -533,6 +537,26 @@ func (c *control) deviceState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer(w, map[string]string{"state": state})
+}
+
+// blockBrowser blocks the address the browser's container calls from, as an
+// admin does, or takes the block away.
+func (c *control) blockBrowser(w http.ResponseWriter, r *http.Request) {
+	address, _, _ := net.SplitHostPort(r.RemoteAddr)
+	err := c.db.InTx(r.Context(), func(tx *store.Tx) error {
+		if r.PathValue("action") != "block" {
+			_, err := tx.Exec(r.Context(), `DELETE FROM security_addresses`)
+			return err
+		}
+		_, err := security.CreateEntry(r.Context(), tx, time.Now(), security.NewEntry{Action: security.ActionBlock, Address: address, Source: security.SourceManual})
+		return err
+	})
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	c.sec.Changed(r.Context())
+	answer(w, map[string]string{"address": address})
 }
 
 // removeDevice takes Ada's browser device away, as when an administrator

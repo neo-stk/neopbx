@@ -269,6 +269,11 @@ type Config struct {
 	// RequestLimit is how many SIP requests an address and a phone may
 	// send (neopbx_limits.conf, limits.go).
 	RequestLimit RequestLimit
+	// Blocked is the address list for NeoPBX's own module, which lets a
+	// blocked address reach emergency numbers (neopbx_limits.conf,
+	// limits.go); nil on an Asterisk whose module doesn't read it. ACL is
+	// empty once the module holds it.
+	Blocked *Blocked
 	// Names are the trunks' host names and where they lead (Names.Records):
 	// Asterisk sends to these addresses and asks no name server for them
 	// (neopbx_names.conf, #2991). A name without records leads nowhere. One

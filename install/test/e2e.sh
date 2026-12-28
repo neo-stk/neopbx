@@ -393,7 +393,11 @@ helper_table() {
 caps() { docker exec "$1" sed -n "s/^$2:[[:space:]]*//p" /proc/1/status; }
 
 FW_PASSWORD=$(owner_password)
-fw_acl_check docker logs "$ASTERISK"
+fw_log() { docker logs --since "$1" "$ASTERISK"; }
+fw_restart() { docker restart "$ASTERISK" >/dev/null; }
+fw_refuse_check module
+fw_module_away fw_restart docker exec -u 0 "$ASTERISK"
+fw_refuse_check acl
 
 step "the firewall helper: update --sip-firewall adds it, the server holds no right to the firewall"
 keep_logs
@@ -442,6 +446,8 @@ helper_start() { docker start $HELPER >/dev/null; }
 server_started=$(docker inspect -f '{{.State.StartedAt}}' $SERVER)
 fw_stop_check helper_stop helper_start helper_table
 [ "$(docker inspect -f '{{.State.StartedAt}}' $SERVER)" = "$server_started" ] || fail "the server was restarted with the helper"
+fw_module_back fw_restart helper_table docker exec -u 0 "$ASTERISK"
+[ "$(docker inspect -f '{{.State.StartedAt}}' $SERVER)" = "$server_started" ] || fail "the server was restarted with the module"
 
 step "dial-in by phone: the meetings fence keeps LiveKit SIP's RTP ports to this machine (#2407)"
 keep_logs

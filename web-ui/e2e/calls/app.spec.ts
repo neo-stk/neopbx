@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectNoAxeViolations } from '../fixtures.ts';
 import {
 	asterisk,
+	blockBrowser,
 	BROWSER_TONE,
 	browserHearsOnly,
 	cutSockets,
@@ -472,6 +473,36 @@ test('an emergency call outlives a session that ends elsewhere, and its hang-up 
 	await page.getByRole('button', { name: 'Hang up' }).click();
 	await incoming.do('wait-ended');
 	await expect(page).toHaveURL(/\/login/, { timeout: 20_000 });
+});
+
+// #3205: at an address an admin blocked, a person who is signed in still opens
+// the web caller and reaches the emergency service, and nobody else.
+test('112 goes out from an address an admin blocked, and no other call', async ({ page }) => {
+	await blockBrowser(true);
+	try {
+		await openApp(page);
+		const pad = page.getByRole('group', { name: 'Keys' });
+		for (const key of '202') await pad.getByRole('button', { name: key, exact: true }).click();
+		await page.locator('.np-call-button').click();
+		await expectCallState(page, await newestCallId(page), 'ended');
+		await page.reload();
+		await openApp(page);
+		const operator = phone('operator');
+		const tone = await operator.tone();
+		for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+		await page.locator('.np-call-button').click();
+		const id = await newestCallId(page);
+		const incoming = await operator.waitCall();
+		await incoming.do('answer');
+		await expectCallState(page, id, 'active');
+		await browserHearsOnly(page, id, tone);
+		await incoming.do('hears-only', { hz: BROWSER_TONE });
+		await shot(page, 'emergency-blocked-address');
+		await incoming.do('hangup');
+		await expectCallState(page, id, 'ended');
+	} finally {
+		await blockBrowser(false);
+	}
 });
 
 // #1904: no call leaves without the connection. An emergency number on the

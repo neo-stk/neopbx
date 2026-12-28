@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -470,17 +471,17 @@ func TestFinishUpdateSaysWhyNothingWasInstalled(t *testing.T) {
 // app as long as it runs, and not only appWait.
 func TestFinishUpdateWaitsForTheAppsOwnEnd(t *testing.T) {
 	l := newUpdateLab(t)
-	early := false
+	var early atomic.Bool
 	l.before = func() {
 		l.process(strconv.Itoa(appPid), "neopbx", 1000)
 		time.AfterFunc(6*l.appWait, func() {
-			early = len(l.installs()) != 0
+			early.Store(len(l.installs()) != 0)
 			_ = os.RemoveAll(l.proc + "/" + strconv.Itoa(appPid))
 		})
 	}
 	l.send(append(l.stdin(), "go\n"...), false)
-	if got := l.result(); got != "1.3.1 installed" || early {
-		t.Errorf("the result is %q, installed while the app ran: %v", got, early)
+	if got := l.result(); got != "1.3.1 installed" || early.Load() {
+		t.Errorf("the result is %q, installed while the app ran: %v", got, early.Load())
 	}
 }
 

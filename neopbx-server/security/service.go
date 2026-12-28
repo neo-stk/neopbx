@@ -85,7 +85,13 @@ type Service struct {
 	phones      map[netip.Addr]time.Time
 	phonesSaved time.Time
 	remembered  bool
-	notices     []Notice
+	// deviceAt is where each phone registered from last, by device, and tried
+	// the blocked address somebody signed in tried from, by account (hits.go)
+	deviceAt, tried map[string]lastSeen
+	devicesSaved    time.Time
+	// devicesChanged: a phone may have been removed since the last look
+	devicesChanged atomic.Bool
+	notices        []Notice
 	// noticeSeq is the number of the last notice made.
 	noticeSeq uint64
 	// limited are the sources of too many SIP requests (limits.go);
@@ -102,6 +108,8 @@ type Service struct {
 	sipWatcher atomic.Pointer[func() bool]
 	sipBlocker atomic.Pointer[SIPBlocker]
 	gateways   atomic.Pointer[func(context.Context) ([]netip.Addr, error)]
+	webPhones  atomic.Pointer[webPhones]
+	moduleList atomic.Pointer[blockedList]
 
 	feedMu sync.Mutex
 	// listMu orders the readings of the list (Load) and the blocks added
@@ -115,7 +123,8 @@ type Service struct {
 func New(o Options) *Service {
 	s := &Service{o: o, now: o.Now, log: o.Logger, counters: map[counterKey]*attempts{},
 		known: map[netip.Prefix]time.Time{}, spared: map[netip.Prefix]time.Time{},
-		phones: map[netip.Addr]time.Time{}, limited: map[limitedKey]*limitedSource{}}
+		phones: map[netip.Addr]time.Time{}, limited: map[limitedKey]*limitedSource{},
+		deviceAt: map[string]lastSeen{}, tried: map[string]lastSeen{}}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -178,6 +187,10 @@ func (s *Service) OnChange(fn func()) {
 	s.listeners = append(s.listeners, fn)
 	s.listenersMu.Unlock()
 }
+
+// BlocksMoved runs the listeners after the list moved between the firewall
+// and Asterisk's module, so the firewall follows at once.
+func (s *Service) BlocksMoved() { s.fire() }
 
 func (s *Service) fire() {
 	s.listenersMu.Lock()

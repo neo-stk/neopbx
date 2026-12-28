@@ -157,6 +157,7 @@ func (s *Service) remember(ctx context.Context, saved map[string]string) error {
 			s.phones[a] = laterOf(s.phones[a], at)
 		}
 	}
+	s.rememberDevices(saved[keyDevices], now)
 	for key, at := range signIns {
 		s.known[key] = laterOf(s.known[key], at)
 	}

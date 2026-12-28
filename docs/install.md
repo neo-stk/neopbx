@@ -256,7 +256,9 @@ The server container keeps one capability, `NET_BIND_SERVICE`, so it can open 80
 own user (`compose.yml` adds it, the entrypoint passes it on as an ambient capability). To drop
 blocked addresses' SIP packets in the firewall, run `neopbx-docker.sh install --sip-firewall` or
 `update --sip-firewall`: it adds a helper container of its own with `NET_ADMIN`
-([security.md](security.md#where-the-server-may-change-the-firewall)). With dial-in by phone, the
+([security.md](security.md#where-the-server-may-change-the-firewall)). With this version's Asterisk the
+firewall drops none of them, because [emergency calls](security.md#emergency-calls-from-a-blocked-address)
+from there have to reach Asterisk, which refuses the rest. With dial-in by phone, the
 meetings fence is the other container with `NET_ADMIN` ([meetings.md](meetings.md#the-compose-install)).
 
 ### Behind your own reverse proxy

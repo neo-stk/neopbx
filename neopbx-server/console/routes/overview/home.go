@@ -131,7 +131,13 @@ const (
 	// names how many, details the one that began first: address, and phone
 	// and extension when it is a phone that registered.
 	AttentionSIPRequestsLimited = "sip_requests_limited"
-	AttentionLinesDown          = "lines_down"
+	// AttentionAddressBlocked: a block of the address list keeps phones, people
+	// who are signed in or a remote site out (security.Hits), one item for each
+	// block, at most three. count is how many it keeps out, details names (who),
+	// address, and entry, the id of the entry to remove; without it the address
+	// is on a feed and has to be allowed. Only with server.config.
+	AttentionAddressBlocked = "address_blocked"
+	AttentionLinesDown      = "lines_down"
 	// AttentionLinesOnSecondServer: lines that registered at their second
 	// server because the first failed (#213); details names, and name and
 	// since for one.
@@ -648,6 +654,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		if item, ok := h.limitedAttention(ctx); ok {
 			attention = append(attention, item)
 		}
+		blocked, err := h.blockedAttention(ctx)
+		if err != nil {
+			routeutil.Internal(w, r, "home blocked addresses", err)
+			return
+		}
+		attention = append(attention, blocked...)
 		if item, ok, err := h.rtpAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home audio ports", err)
 			return
@@ -1392,6 +1404,124 @@ func (h *homeHandlers) limitedAttention(ctx context.Context) (AttentionItem, boo
 		Href: "/admin/settings/security#security-events", Details: details}, true
 }
 
+// maxBlockedItems is how many blocks Admin Home names at once.
+const maxBlockedItems = 3
+
+// blockedAttention are the items for the blocks that keep somebody out.
+func (h *homeHandlers) blockedAttention(ctx context.Context) ([]AttentionItem, error) {
+	if h.sec == nil {
+		return nil, nil
+	}
+	hits := h.sec.Hits()
+	names := make([][]string, len(hits))
+	add := func(i int, label string) {
+		// A person with two phones is named once
+		if label = strings.TrimSpace(label); label != "" && !slices.Contains(names[i], label) {
+			names[i] = append(names[i], label)
+		}
+	}
+	for _, q := range []struct {
+		ids                  func(security.Hit) []string
+		column, label, where string
+	}{
+		{func(hit security.Hit) []string { return hit.Devices }, "d.id",
+			`e.number || ' ' || e.name FROM devices d JOIN extensions e ON e.id = d.extension_id`, "d.enabled = 1 AND e.enabled = 1"},
+		{func(hit security.Hit) []string { return hit.Accounts }, "id",
+			`CASE WHEN first_name || last_name = '' THEN username ELSE first_name || ' ' || last_name END FROM accounts`, "status = 'active'"},
+	} {
+		var ids []int64
+		for _, hit := range hits {
+			for _, text := range q.ids(hit) {
+				if id, err := strconv.ParseInt(text, 10, 64); err == nil {
+					ids = append(ids, id)
+				}
+			}
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		labels, err := h.labels(ctx, "SELECT "+q.column+", "+q.label+" WHERE "+q.where+" AND "+store.AmongSQL(q.column, ids))
+		if err != nil {
+			return nil, err
+		}
+		for i, hit := range hits {
+			for _, id := range q.ids(hit) {
+				add(i, labels[id])
+			}
+		}
+	}
+	rows, err := h.d.Store.Query(ctx, `SELECT name, last_address FROM sites WHERE enabled = 1 AND secret_hash <> '' AND last_address <> '' ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name, address string
+		if err := rows.Scan(&name, &address); err != nil {
+			return nil, err
+		}
+		if host, _, err := net.SplitHostPort(address); err == nil {
+			address = host
+		}
+		v := h.sec.CheckConsole(address)
+		if !v.Blocked() || v.Reach != security.ReachAll {
+			continue
+		}
+		i := slices.IndexFunc(hits, func(b security.Hit) bool {
+			return v.EntryID != "" && b.EntryID == v.EntryID || v.EntryID == "" && b.Address == address
+		})
+		if i < 0 {
+			hits, names, i = append(hits, security.Hit{Address: address, EntryID: v.EntryID, FeedID: v.FeedID}), append(names, nil), len(hits)
+		}
+		add(i, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var out []AttentionItem
+	for i, hit := range hits {
+		if len(names[i]) == 0 {
+			continue
+		}
+		details := map[string]string{"address": hit.Address, "names": joinTop(names[i], 3)}
+		if id, err := strconv.ParseInt(hit.EntryID, 10, 64); err == nil {
+			e, err := security.GetEntry(ctx, h.d.Store, id)
+			if errors.Is(err, security.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			details["entry"], details["address"] = e.ID, e.Address
+		}
+		out = append(out, AttentionItem{Kind: AttentionAddressBlocked, Severity: SeverityWarning, Count: len(names[i]),
+			Href: "/admin/settings/security/protection", Details: details})
+		if len(out) == maxBlockedItems {
+			break
+		}
+	}
+	return out, nil
+}
+
+// labels are the rows of a query for an id and a text, by id.
+func (h *homeHandlers) labels(ctx context.Context, query string) (map[string]string, error) {
+	rows, err := h.d.Store.Query(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id int64
+		var label string
+		if err := rows.Scan(&id, &label); err != nil {
+			return nil, err
+		}
+		out[strconv.FormatInt(id, 10)] = label
+	}
+	return out, rows.Err()
+}
+
 // faxPrinterLate is how long a printer may be in trouble before Home says so:
 // somebody refilling the paper needs no notice.
 const faxPrinterLate = 2 * time.Minute
@@ -1408,7 +1538,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionLineAddressesCut, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong, AttentionPhonesAway:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionAddressBlocked, AttentionClockWrong, AttentionPhonesAway:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2

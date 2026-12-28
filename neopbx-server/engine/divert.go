@@ -106,6 +106,9 @@ func (c *Call) TakeRedirect(leg *Leg, x Extension) bool {
 // divertChecked is divert; check, when set, may refuse the resolved
 // decision before anything changes.
 func (c *Call) divertChecked(number, byExtensionID string, check func(Decision) error) error {
+	if c.fromBlocked {
+		return ErrFromBlocked
+	}
 	if !c.waiting() {
 		return ErrNotWaiting
 	}

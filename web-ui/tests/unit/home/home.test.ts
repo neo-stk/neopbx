@@ -640,6 +640,30 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'address_blocked',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/security/protection',
+				details: { address: '203.0.113.0/24', names: '201 Ada Lang, Harbour office', entry: '4' }
+			},
+			title: "201 Ada Lang, Harbour office can't connect: 203.0.113.0/24 is blocked",
+			detail: 'Unblocking removes the entry from the address list.',
+			action: 'Unblock'
+		},
+		{
+			item: {
+				kind: 'address_blocked',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/security/protection',
+				details: { address: '203.0.113.9', names: '201 Ada Lang' }
+			},
+			title: "201 Ada Lang can't connect: 203.0.113.9 is blocked",
+			detail: 'The address is on a feed. Unblocking adds it to the allowed ones.',
+			action: 'Unblock'
+		},
+		{
+			item: {
 				kind: 'clock_wrong',
 				severity: 'warning',
 				count: 1,

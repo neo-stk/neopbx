@@ -24,14 +24,15 @@ turned into the fewest networks that cover it exactly.
 
 - **An allow entry wins** over every block, also over automatic blocks and feeds.
 - **What a block shuts off** follows from its source (`security.Reach`). `manual`, `local` and feeds:
-  SIP and the console, for everybody, emergency calls included. `sip_password`, `sip_unknown_user` and
+  SIP and the console, for everybody, except for
+  [emergency calls](#emergency-calls-from-a-blocked-address). `sip_password`, `sip_unknown_user` and
   `sip_bad_request`: SIP alone, so the console, the web caller and the apps stay open there, and their
   calls, emergency calls included, go out: they reach Asterisk through the server. `web_sign_in`: SIP
   and the console, except for whoever is signed in there already
   ([below](#where-it-is-enforced)). When sign-ins fail from an address that is blocked for SIP, its entry becomes
   `web_sign_in` and keeps the later of the two ends.
 - A desk phone at a blocked address calls as long as it registered from there within the last day
-  ([below](#where-it-is-enforced)). One that is new there cannot call, emergency numbers included,
+  ([below](#where-it-is-enforced)). One that is new there reaches emergency numbers and nothing else
   until the entry is removed or ends. The Security page says so above the list.
 - Networks wider than /8 (IPv4) or /16 (IPv6) are refused, so one typing error cannot shut out half
   the internet. Loopback and unspecified addresses are never blocked: the server reaches Asterisk
@@ -56,6 +57,11 @@ distributed scan that blocks hundreds of addresses never reads every entry and f
 another process (the local command below) reaches a running server within 15 seconds.
 
 ### Where it is enforced
+
+From Asterisk's build level 15 on (`pbx.LevelBlockedEmergency`), NeoPBX's own module in Asterisk holds
+the list for SIP ([below](#emergency-calls-from-a-blocked-address)), and the ACL (1) and the firewall
+set (3) are empty: both refuse an address before anything reads the number it dials. On an older
+build, and whenever the module doesn't confirm that it has the list, they hold it as described here.
 
 1. **Asterisk's SIP ACL.** `security.Part` writes the blocked networks into `pjsip_acl.conf` as a
    PJSIP `type=acl` section (`neopbx-addresses`), followed by the allowed networks and every literal
@@ -122,6 +128,83 @@ another process (the local command below) reaches a running server within 15 sec
    The same addresses are permitted in Asterisk's ACL, after its denies, with or without the
    firewall, the server's own included (its interface addresses and its external address): a
    registered phone, a trunk or the host itself is never blocked, also inside a blocked network.
+
+### Emergency calls from a blocked address
+
+A device with a valid sign-in reaches the emergency numbers from a blocked address, whoever blocked it.
+Everything else from there stays refused (#3205).
+
+**Desk phones.** `res_pjsip_neopbx_limits.c` refuses what comes from the networks in the section
+`[blocked]` of `neopbx_limits.conf` as the ACL does: 403 before anything else, with the same line in the
+log. An INVITE to one of the section's numbers goes on to the check of its password, and a call that is
+up keeps its ACK, BYE, hold and keys. REFER and `Replaces` are refused, since they lead to another call.
+`security.Part` writes the same networks and the same exceptions as for the ACL, at most 100000 together,
+and `astconf` the numbers: every whole form of an emergency number of the server's countries, also behind
+an outside line, and the codes that may stand before one.
+
+That list is for the whole server. Whether a number is an emergency number **for the phone that calls**
+the call engine decides: the dial plan hands it the address a call came from, and from a blocked one it
+ends every other call (`engine/blocked.go`). With a site in another country, that country's numbers may be
+extensions for everybody else. Nobody transfers, joins, merges, parks or moves such a call. Without the
+engine the failsafe takes emergency numbers only, as always.
+
+**The web caller and the apps** reach Asterisk through the server. At an address an admin or a feed
+blocked, whoever is signed in gets what the call needs and nothing else: the page `/phone` with its files,
+its start (`/api/console/bootstrap`, `/api/console/strings`, `/api/webcaller/me`), the SIP login
+(`/api/webcaller/credentials`, `/api/app/sip-credentials`), the app's renewal of its sign-in
+(`/api/app/refresh`) and the SIP socket (`callsEmergency` in `console/routes/security`). The socket carries
+the registration and calls, which the engine checks as above, and no other request, also no call with
+`Replaces`. What counts is the address the client sent the call from, even when it is gone or back from
+somewhere else by the time the engine asks. When nobody knows that address, only an emergency call goes on.
+Other people's calls don't ring there; the emergency service that calls back does. Nobody can sign in from
+there. After failed sign-ins or failed SIP requests the web caller and the apps go on as
+[above](#the-address-list).
+
+**Who holds the list.** `pbx/blocks.go` moves it so that somebody always does:
+
+1. Asterisk names a level of 15 or more: `neopbx_limits.conf` gets the list too. The ACL and the firewall
+   still refuse everything.
+2. Asterisk confirms on its control socket that the module loaded the file ("reloaded successfully", which it
+   says neither for a module that is not there nor while it starts): the ACL and the firewall set are
+   emptied, and `res_pjsip.so` reloads once. Asterisk answers the same for a file it has seen, also one it
+   could not read, so the server sets the file's time first and it is read again.
+
+The server asks again after every start of Asterisk. An older build, a missing module or one that reports a
+failure brings the ACL and the firewall set back at once, and the log says why. When Asterisk has the module
+but did not load it, for a file it could not open at its start, the server loads it, with a few tries half a
+minute apart: without it SIP requests have no limit either. After a restart of the server the files say who
+holds the list, so nothing moves. A new block then reloads the module alone, which
+touches no call, so no reload waits for a moment without calls. An older server that runs over these files
+writes the ACL with its first apply.
+
+**The limits.** Calls to emergency numbers from a blocked address have an allowance of their own: 20
+requests a second per address and 1 a second per SIP user, ten seconds' worth at once, over TCP and TLS per
+connection, and ten wrong passwords per phone. UDP counts apart from TCP and TLS. Two things follow:
+
+- Others at the same address can use this up, and over UDP so can somebody who sends in its name. A phone on
+  TCP or TLS keeps its own part. Remove the entry when a phone has to work there.
+- Many desk phones don't dial while they aren't registered, and they can't register from a blocked address.
+  Such a phone shows an error instead of calling.
+
+**What is kept.** The call log says in the call's history that it came from a blocked address and names it for
+those who see the whole server, and the security event `emergency_call` holds the address, the extension and
+the number.
+
+### A block that keeps somebody out
+
+Admin Home names a block under **Needs attention** when it keeps a phone, a person or a remote site out
+(`address_blocked`, `security.Hits`), with whom and one click that lifts it. Scanners and feeds bring thousands of
+addresses nobody misses, so a block counts only when
+
+- a phone was registered from its address last, and Asterisk doesn't spare that address any more (a day after the phone
+  was there). The server keeps where each phone registered from last for 90 days, or until the phone is removed
+  (`security.device_addresses` of `server_config`);
+- somebody who is signed in sent a request from it within the last seven days, since the server started;
+- the gateway of a remote site connected from it last.
+
+Asterisk refuses a phone's own tries before it reads who calls, so a phone that never registered from the address isn't
+named. At most three blocks show, those with the most first, and only to those who may change the list. Lifting one is what
+the list does, with the same right, step-up and audit entry: an entry is removed, and an address of a feed is allowed.
 
 ### Where the server may change the firewall
 

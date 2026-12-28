@@ -6,11 +6,13 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/livepush"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
@@ -392,6 +394,88 @@ func TestFailedSignInsLeaveInWhoeverIsSignedInAtTheAddress(t *testing.T) {
 	})
 }
 
+// At an address an admin blocked, whoever is signed in reaches what an
+// emergency call needs once Asterisk's module lets one through: the web
+// caller's page and login, the app's renewal and login, and the SIP socket.
+// Everything else stays refused, and so does everybody without a sign-in.
+// Before the module does, nothing is open there.
+func TestAtAnAddressAnAdminBlockedWhoeverIsSignedInReachesAnEmergencyCallAlone(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, devices, _ := webCallerServer(t, db)
+		web := httptest.NewServer(s.srv)
+		t.Cleanup(web.Close)
+		owner := s.setup()
+		s.addUser(owner, "mia", defaultDepartment(t, owner), "user")
+		mia, stranger := s.login("mia", "mia-password", "192.0.2.60"), s.client("192.0.2.60")
+		devices.Add(accountID(t, mia), "web7", "207", "Mia", "pw-web7")
+		app := newPhoneApp(s)
+		app.ip = "192.0.2.60"
+		pair := passwordTokens(t, app.password("mia", "mia-password"))
+		token := mia.token()
+		ctx := context.Background()
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			_, err := security.CreateEntry(ctx, tx, s.clock.Now(), security.NewEntry{Action: security.ActionBlock, Address: "192.0.2.60", Source: security.SourceManual})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		sec := s.srv.security
+		sec.Changed(ctx)
+		var module atomic.Bool
+		sec.SetSIPBlocker(&security.SIPBlocker{S: sec, Reason: security.FirewallOff, InModule: module.Load})
+		const socket = "/ws/sip?device=web7"
+		blocked := func(a answer) bool {
+			return a.status == 403 && (a.code() == "address_blocked" || string(a.raw) == "Forbidden\n")
+		}
+
+		for _, open := range []bool{false, true} {
+			module.Store(open)
+			for _, path := range []string{"/phone", "/console-boot.js", "/api/console/bootstrap", "/api/console/strings/en", "/api/webcaller/me"} {
+				if a := mia.send("GET", path, nil, ""); blocked(a) == open {
+					t.Errorf("the module holds the list %v: GET %s: %d %s", open, path, a.status, a.raw)
+				}
+				if a := stranger.send("GET", path, nil, ""); !blocked(a) {
+					t.Errorf("GET %s without a sign-in: %d", path, a.status)
+				}
+			}
+			if a := mia.send("POST", "/api/webcaller/credentials", nil, token); blocked(a) == open {
+				t.Errorf("the module holds the list %v: the web caller's login: %d %s", open, a.status, a.raw)
+			}
+			if a := app.request("POST", "/api/app/sip-credentials", pair.AccessToken, "", nil); blocked(a) == open {
+				t.Errorf("the module holds the list %v: the app's login: %d %s", open, a.status, a.raw)
+			}
+			if status := socketFrom(t, web.URL, mia, socket); (status == http.StatusSwitchingProtocols) != open {
+				t.Errorf("the module holds the list %v: the SIP socket: %d", open, status)
+			}
+			if status := socketFrom(t, web.URL, stranger, socket); status != 403 && status != 401 {
+				t.Errorf("the SIP socket without a sign-in: %d", status)
+			}
+			for _, r := range []struct {
+				method, path string
+				body         any
+			}{
+				{"GET", "/", nil}, {"GET", "/admin", nil}, {"GET", "/phone/history", nil}, {"GET", "/api/me", nil}, {"GET", "/api/calls", nil}, {"GET", "/api/auth/state", nil},
+				{"POST", "/api/console/bootstrap", nil}, {"PUT", "/api/me/password", map[string]any{"current_password": "mia-password", "new_password": "mia-password-2"}},
+				{"POST", "/api/auth/step-up", map[string]any{"password": "mia-password"}}, {"POST", "/api/auth/login", map[string]any{"username": "mia", "password": "mia-password"}},
+			} {
+				if a := mia.send(r.method, r.path, r.body, token); !blocked(a) {
+					t.Errorf("the module holds the list %v: %s %s: %d %s", open, r.method, r.path, a.status, a.raw)
+				}
+			}
+			if a := app.request("GET", "/api/me", pair.AccessToken, "", nil); !blocked(a) {
+				t.Errorf("the app: %d %s", a.status, a.raw)
+			}
+			if status := socketFrom(t, web.URL, mia, livepush.Path); status != 403 {
+				t.Errorf("the console's events: %d", status)
+			}
+		}
+		app.refresh(pair.RefreshToken).want(t, 200, "the app renews its sign-in")
+		if a := app.refresh("not-a-refresh-token"); a.status != 401 {
+			t.Errorf("a renewal without a refresh token that holds: %d %s", a.status, a.raw)
+		}
+	})
+}
+
 // An admin who is signed in at an address blocked after failed sign-ins
 // removes the block from there with a step-up. Wrong passwords of a step-up
 // lock the account there as they do anywhere else.
@@ -431,5 +515,95 @@ func TestAStepUpAtABlockedAddressRemovesTheBlockAndCountsWrongPasswords(t *testi
 		here.stepUp(ownerPassword)
 		here.do("DELETE", entry, nil).want(t, 200, "remove the block")
 		s.login("olivia", ownerPassword, "192.0.2.60")
+	})
+}
+
+// Admin Home names a block that keeps somebody out, with whom, and the same
+// calls as on the address list lift it: an entry goes, an address of a feed is
+// allowed. Blocks nobody misses are not there, and only who may change the list
+// sees them.
+func TestHomeNamesTheBlocksThatKeepSomebodyOut(t *testing.T) {
+	setHealthyDisks(t)
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, _, _ := webCallerServer(t, db)
+		owner := s.setup()
+		dept := defaultDepartment(t, owner)
+		s.addUser(owner, "mia", dept, "user")
+		s.addUser(owner, "dora", dept, "group_admin")
+		dora := s.login("dora", "dora-password", "192.0.2.70")
+		schema := newSchemaCheck(t)
+		ctx := context.Background()
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			if _, err := security.CreateEntry(ctx, tx, s.clock.Now(), security.NewEntry{Action: security.ActionBlock, Address: "192.0.2.66", Source: security.SourceManual}); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE accounts SET first_name = 'Mia', last_name = 'Berg' WHERE username = 'mia'`); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `INSERT INTO sites (name, department_id, enabled, secret_hash, last_address, created_at, updated_at) VALUES ('Harbour office', ?, 1, 'x', '203.0.113.20:50100', ?, ?)`,
+				dept, store.TimeValue(s.clock.Now()), store.TimeValue(s.clock.Now()))
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		sec := s.srv.security
+		sec.Changed(ctx)
+		blocks := func(c *client) []map[string]any {
+			t.Helper()
+			h := c.do("GET", "/api/console/home", nil).want(t, 200, "home").data()
+			schema.want(h, "ConsoleHome")
+			var out []map[string]any
+			for _, x := range h["attention"].([]any) {
+				if item := x.(map[string]any); item["kind"] == "address_blocked" {
+					out = append(out, item)
+				}
+			}
+			return out
+		}
+		if got := blocks(owner); len(got) != 0 {
+			t.Fatalf("a block nobody misses: %v", got)
+		}
+
+		owner.stepUp(ownerPassword)
+		id := owner.do("POST", "/api/security/addresses", map[string]any{"action": "block", "address": "203.0.113.0/24"}).want(t, 201, "block").data()["id"].(string)
+		sec.Tried(strconv.FormatInt(accountID(t, s.login("mia", "mia-password", "192.0.2.71")), 10), "203.0.113.9")
+		got := blocks(owner)
+		if len(got) != 1 || got[0]["count"] != float64(2) {
+			t.Fatalf("the block: %v", got)
+		}
+		if d := got[0]["details"].(map[string]any); d["address"] != "203.0.113.0/24" || d["entry"] != id || d["names"] != "Mia Berg, Harbour office" {
+			t.Errorf("details %v", d)
+		}
+		if got := blocks(dora); len(got) != 0 {
+			t.Errorf("a department's admin sees %v", got)
+		}
+		owner.do("DELETE", "/api/security/addresses/"+id, nil).want(t, 200, "unblock")
+		if got := blocks(owner); len(got) != 0 {
+			t.Errorf("after the entry went: %v", got)
+		}
+
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			name, url, on := "List", "https://feed.example.com/list.txt", true
+			feed, err := security.CreateFeed(ctx, tx, s.clock.Now(), security.FeedFields{Name: &name, URL: &url, Enabled: &on})
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(ctx, `INSERT INTO security_feed_addresses (feed_id, address) VALUES (?, '203.0.113.9/32')`, feed)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		sec.Changed(ctx)
+		got = blocks(owner)
+		if len(got) != 1 {
+			t.Fatalf("the feed's address: %v", got)
+		}
+		if d := got[0]["details"].(map[string]any); d["address"] != "203.0.113.9" || d["entry"] != nil || d["names"] != "Mia Berg" {
+			t.Errorf("details %v", d)
+		}
+		owner.do("POST", "/api/security/addresses", map[string]any{"action": "allow", "address": "203.0.113.9"}).want(t, 201, "allow")
+		if got := blocks(owner); len(got) != 0 {
+			t.Errorf("after the address was allowed: %v", got)
+		}
 	})
 }

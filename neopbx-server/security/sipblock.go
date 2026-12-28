@@ -26,6 +26,9 @@ const (
 	// SIPBlockACL: Asterisk's ACL rejects them, and the Asterisk launcher
 	// keeps the two lines per rejected packet out of the log.
 	SIPBlockACL = "acl"
+	// SIPBlockModule: NeoPBX's module in Asterisk rejects them and lets
+	// their calls to emergency numbers through.
+	SIPBlockModule = "module"
 )
 
 // seenFor is how long an address a phone or trunk registered from stays
@@ -61,7 +64,7 @@ var lastSIP atomic.Pointer[sipModel]
 
 // SIPBlockStatus is what the security page shows of the firewall set.
 type SIPBlockStatus struct {
-	// Mode is SIPBlockFirewall or SIPBlockACL.
+	// Mode is SIPBlockFirewall, SIPBlockACL or SIPBlockModule.
 	Mode string `json:"mode"`
 	// Reason says why Asterisk's list is in effect and not the firewall
 	// (FirewallOff, FirewallNoHelper, FirewallHelperGone, FirewallNoNFT,
@@ -106,6 +109,10 @@ type SIPBlocker struct {
 	// (pbx.Service.ACLHeldReason); nil for never.
 	Held       func() bool
 	HeldReason func() string
+	// InModule reports whether NeoPBX's module in Asterisk holds the list
+	// (pbx.Service.ModuleHoldsBlocks); nil for never. The firewall then
+	// drops nothing: it would drop the emergency calls too.
+	InModule func() bool
 
 	mu   sync.Mutex
 	seen map[netip.Addr]time.Time
@@ -125,7 +132,9 @@ type SIPBlocker struct {
 	// answered says the helper answered once since the server started, so
 	// a helper that does not answer now went away (FirewallHelperGone)
 	answered atomic.Bool
-	wake     chan struct{}
+	// emptied says the last set the helper took was an empty one
+	emptied atomic.Bool
+	wake    chan struct{}
 }
 
 // errHelperGone is the end of the connection the server watches.
@@ -161,9 +170,15 @@ func (b *SIPBlocker) now() time.Time {
 	return time.Now()
 }
 
+func (b *SIPBlocker) inModule() bool { return b != nil && b.InModule != nil && b.InModule() }
+
 // Status is the set's state now.
 func (b *SIPBlocker) Status() SIPBlockStatus {
 	st := b.status0()
+	if b.inModule() && (st.Reason != FirewallHelperGone || b.emptied.Load()) {
+		// A helper that went before it took the set away keeps dropping
+		return SIPBlockStatus{Mode: SIPBlockModule, Left: []string{}}
+	}
 	if st.Left == nil {
 		st.Left = []string{}
 	}
@@ -230,9 +245,11 @@ func (b *SIPBlocker) protected(ctx context.Context, m *sipModel, rules []Rule) [
 	if b.Contacts != nil {
 		if contacts, err := b.Contacts(ctx); err == nil {
 			var phones []netip.Addr
+			proven := map[string][]netip.Addr{}
 			for endpoint, addrs := range contacts {
 				if m.fromConnection[endpoint] {
 					phones = append(phones, addrs...)
+					proven[endpoint] = addrs
 					continue
 				}
 				for _, a := range addrs {
@@ -240,6 +257,7 @@ func (b *SIPBlocker) protected(ctx context.Context, m *sipModel, rules []Rule) [
 				}
 			}
 			b.S.sawPhones(phones, now)
+			b.S.sawDevices(proven, now)
 		}
 	}
 	for _, a := range m.own {
@@ -325,9 +343,11 @@ func (b *SIPBlocker) Sync(ctx context.Context) error {
 	}
 	rules := b.S.Matcher().all()
 	var blocked []netip.Prefix
-	for _, r := range rules {
-		if r.Action == ActionBlock {
-			blocked = append(blocked, r.Prefix)
+	if !b.inModule() {
+		for _, r := range rules {
+			if r.Action == ActionBlock {
+				blocked = append(blocked, r.Prefix)
+			}
 		}
 	}
 	protected := b.protected(ctx, m, rules)
@@ -355,6 +375,7 @@ func (b *SIPBlocker) Sync(ctx context.Context) error {
 		return err
 	}
 	b.lastFingerprint.Store(&fp)
+	b.emptied.Store(len(entries) == 0)
 	held := entries
 	st := SIPBlockStatus{Mode: SIPBlockFirewall, Protected: len(protected), Left: []string{}}
 	if len(left) > 0 {
@@ -457,6 +478,7 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 			b.S.fire()
 		}
 		b.S.savePhones(ctx)
+		b.S.saveDevices(ctx)
 		if !b.wait(ctx, t.C, fast.C, &retry, &gone) {
 			return
 		}

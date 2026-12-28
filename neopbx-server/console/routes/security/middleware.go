@@ -3,6 +3,8 @@ package security
 import (
 	"net/http"
 	"path"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
@@ -17,14 +19,17 @@ import (
 // elsewhere, before any sign-in, body or route is looked at. A block after
 // failed SIP requests holds for SIP alone. After failed sign-ins, a request
 // that names a sign-in goes on to SignedIn, which refuses it unless that
-// sign-in holds. Loopback addresses always pass, so a command on the server
+// sign-in holds; at any other blocked address so does one that an emergency
+// call needs (callsEmergency). Loopback addresses always pass, so a command on the server
 // still reaches the API.
 func Middleware(s *security.Service) kit.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if s != nil {
-				v := s.CheckConsole(kit.ClientIP(r))
-				if v.Blocked() && !(v.Reach == security.ReachSignIn && (namesSignIn(r) || renews(r))) {
+				ip := kit.ClientIP(r)
+				v := s.CheckConsole(ip)
+				goesOn := renews(r) || namesSignIn(r) && (v.Reach == security.ReachSignIn || callsEmergency(r))
+				if v.Blocked() && !(goesOn && (v.Reach == security.ReachSignIn || s.EmergencyOnly(ip))) {
 					Refuse(w, r)
 					return
 				}
@@ -40,13 +45,22 @@ func Middleware(s *security.Service) kit.Middleware {
 // so their phones go on working. Everybody else is refused, and so is
 // everything that signs in or proves a password, whoever sends it, except a
 // session's step-up: an admin who is signed in there removes the block with
-// it, and authn's lockout counts wrong passwords there as elsewhere.
+// it, and authn's lockout counts wrong passwords there as elsewhere. At an
+// address an admin or a feed blocked, whoever is signed in gets what an
+// emergency call needs and nothing else.
 func SignedIn(s *security.Service) kit.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if s != nil && !renews(r) && (!signedIn(r) || provesPassword(r)) && s.CheckConsole(kit.ClientIP(r)).Blocked() {
-				Refuse(w, r)
-				return
+			if s != nil && !renews(r) {
+				ip := kit.ClientIP(r)
+				v := s.CheckConsole(ip)
+				if v.Blocked() && v.Reach == security.ReachAll && signedIn(r) {
+					s.Tried(strconv.FormatInt(authn.From(r).Account.ID, 10), ip)
+				}
+				if v.Blocked() && (!signedIn(r) || provesPassword(r) || v.Reach == security.ReachAll && !(s.EmergencyOnly(ip) && callsEmergency(r))) {
+					Refuse(w, r)
+					return
+				}
 			}
 			next.ServeHTTP(w, r)
 		})
@@ -73,6 +87,27 @@ func signedIn(r *http.Request) bool {
 // does nothing without a refresh token that holds.
 func renews(r *http.Request) bool {
 	return r.Method == http.MethodPost && r.URL.Path == "/api/app/refresh"
+}
+
+// callsEmergency reports whether a request is one of those that lead to an
+// emergency call: the web caller's page with what it starts with, and the SIP
+// login of the web caller and the apps. The call itself goes over the SIP
+// socket (sipws.Path), where the call engine lets no other call through.
+func callsEmergency(r *http.Request) bool {
+	p := path.Clean(r.URL.Path)
+	switch r.Method {
+	case http.MethodPost:
+		return p == "/api/webcaller/credentials" || p == "/api/app/sip-credentials"
+	case http.MethodGet, http.MethodHead:
+		switch p {
+		case "/phone", "/console-boot.js", "/css/branding.css", "/api/console/bootstrap", "/api/webcaller/me":
+			return true
+		}
+		return slices.ContainsFunc([]string{"/_ui/", "/fonts/", "/img/", "/branding/", "/api/console/strings/"}, func(dir string) bool {
+			return strings.HasPrefix(p, dir)
+		})
+	}
+	return false
 }
 
 // provesPassword reports whether a request signs in or proves a password, a

@@ -123,6 +123,7 @@ func Validate(cfg Config) error {
 	c.system(cfg.System)
 	c.acl(cfg.ACL, cfg.System.HTTP)
 	c.requestLimit(cfg.RequestLimit)
+	c.blocked(cfg.Blocked, cfg.System.HTTP)
 	c.guests(cfg.Guests)
 
 	moh := map[string]bool{}
@@ -766,29 +767,34 @@ func (c *checker) acl(a ACL, http HTTPServer) {
 		c.add("acl", "holds more than %d networks", MaxACLEntries)
 		return
 	}
+	c.networks("acl.deny", a.Deny, ownAddresses(http))
+	c.networks("acl.permit", a.Permit, nil)
+}
+
+// ownAddresses are where the server's own requests to Asterisk and the web
+// callers' come from.
+func ownAddresses(http HTTPServer) []netip.Addr {
 	own := []netip.Addr{netip.MustParseAddr("127.0.0.1"), netip.IPv6Loopback()}
 	if ip, err := netip.ParseAddr(http.Address); err == nil {
 		own = append(own, ip.Unmap())
 	}
-	for _, l := range []struct {
-		name string
-		list []string
-	}{{"deny", a.Deny}, {"permit", a.Permit}} {
-		for i, n := range l.list {
-			f := fmt.Sprintf("acl.%s[%d]", l.name, i)
-			p, err := netip.ParsePrefix(n)
-			if err != nil || p.Addr().Zone() != "" {
-				c.add(f, "is not a network in CIDR form")
-				continue
-			}
-			if l.name != "deny" {
-				continue
-			}
-			for _, ip := range own {
-				if p.Masked().Contains(ip) {
-					c.add(f, "holds %s, which the server's own requests come from", ip)
-					break
-				}
+	return own
+}
+
+// networks checks a list of networks in CIDR form, none of which may hold
+// an address of own.
+func (c *checker) networks(field string, list []string, own []netip.Addr) {
+	for i, n := range list {
+		f := fmt.Sprintf("%s[%d]", field, i)
+		p, err := netip.ParsePrefix(n)
+		if err != nil || p.Addr().Zone() != "" {
+			c.add(f, "is not a network in CIDR form")
+			continue
+		}
+		for _, ip := range own {
+			if p.Masked().Contains(ip) {
+				c.add(f, "holds %s, which the server's own requests come from", ip)
+				break
 			}
 		}
 	}

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"net/netip"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -12,7 +13,8 @@ import (
 //
 // A step can hold a time, words this file lists and the row id of a rule,
 // a line, a schedule or a destination, and nothing else: no number, no
-// name, no digits a caller pressed, no address of a webhook. What is not in
+// name, no digits a caller pressed, no address of a webhook. The one
+// exception is the IP address of a call that came from a blocked one. What is not in
 // the lists is left out (CleanTrace), here and again by the store before it
 // writes, so a code, a PIN, a password or a number cannot get into a trace
 // by any path. The names are read when somebody looks, with their rights.
@@ -42,6 +44,9 @@ const (
 	TraceLine TraceKind = "line"
 	// TraceCallLimit: a limit for outside calls refused the call.
 	TraceCallLimit TraceKind = "call_limit"
+	// TraceBlockedAddress: the call came from a blocked address (TargetAddress),
+	// from where only emergency calls go through.
+	TraceBlockedAddress TraceKind = "blocked_address"
 	// TraceForward: a forward, and why it was not taken.
 	TraceForward TraceKind = "forward"
 	// TraceCut: steps followed that the trace does not hold
@@ -83,7 +88,7 @@ type TraceStep struct {
 const maxTraceSteps = 200
 
 var traceKinds = set(TraceNumber, TraceIncomingLine, TraceCallerBlock, TraceInboundRule, TraceHours, TraceDestination,
-	TraceDialled, TraceOutboundRule, TraceLine, TraceCallLimit, TraceForward, TraceCut)
+	TraceDialled, TraceOutboundRule, TraceLine, TraceCallLimit, TraceBlockedAddress, TraceForward, TraceCut)
 
 // The kinds of a step's target. rowTargets have a row id; of the others
 // (an outside number, a person's mobile, a dial code) only the kind is
@@ -92,6 +97,8 @@ const (
 	TargetTrunk        DestinationKind = "trunk"
 	TargetInboundRule  DestinationKind = "inbound_rule"
 	TargetOutboundRule DestinationKind = "outbound_rule"
+	// TargetAddress has an IP address in place of the row id.
+	TargetAddress DestinationKind = "address"
 )
 
 var (
@@ -138,6 +145,10 @@ func CleanTrace(steps []TraceStep, helpLine bool) []TraceStep {
 		switch {
 		case s.Target.Kind == "":
 			s.Target = Ref{}
+		case s.Target.Kind == TargetAddress && s.Kind == TraceBlockedAddress:
+			if _, err := netip.ParseAddr(s.Target.ID); err != nil {
+				s.Target.ID = ""
+			}
 		case rowTargets[s.Target.Kind]:
 		case otherTargets[s.Target.Kind]:
 			s.Target.ID = ""
