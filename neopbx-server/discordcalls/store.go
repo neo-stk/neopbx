@@ -7,6 +7,7 @@ package discordcalls
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -41,6 +42,8 @@ func init() {
 			return dept, err
 		}, Departments: calling.DepartmentsIn("discord_channels")})
 	calling.RegisterNumberNames(KindDiscordChannel, "discord_channels")
+	calling.RegisterDestinationColumns(calling.DestinationColumns{Table: "discord_channels", KindColumn: "fallback_kind", IDColumn: "fallback_id",
+		OnRelease: calling.ReleaseClear, Department: "department_id", Owner: KindDiscordChannel})
 }
 
 func problem(status int, code string) error { return &calling.Problem{Status: status, Code: code} }
@@ -58,6 +61,7 @@ var (
 	ErrChannelInvalid   = problem(http.StatusBadRequest, "discord_channel_invalid")
 	ErrCallerInvalid    = problem(http.StatusBadRequest, "discord_caller_invalid")
 	ErrMaxMinutes       = problem(http.StatusBadRequest, "discord_max_minutes_invalid")
+	ErrAloneSeconds     = problem(http.StatusBadRequest, "discord_alone_seconds_invalid")
 	ErrDepartments      = problem(http.StatusBadRequest, "discord_departments_invalid")
 	ErrBotOff           = problem(http.StatusConflict, "discord_bot_off")
 	ErrNobodyInChannel  = problem(http.StatusConflict, "discord_channel_empty")
@@ -69,7 +73,7 @@ var (
 
 // Refusals lists the refusals above that the API answers.
 var Refusals = []error{ErrBotNotFound, ErrChannelNotFound, ErrTokenInvalid, ErrUserToken, ErrTokenRefused, ErrUnreachable,
-	ErrNameInvalid, ErrChannelTaken, ErrChannelInvalid, ErrCallerInvalid, ErrMaxMinutes, ErrDepartments, ErrBotOff,
+	ErrNameInvalid, ErrChannelTaken, ErrChannelInvalid, ErrCallerInvalid, ErrMaxMinutes, ErrAloneSeconds, ErrDepartments, ErrBotOff,
 	ErrNobodyInChannel, ErrPINInvalid, ErrPINSimple}
 
 // Limits.
@@ -78,6 +82,7 @@ const (
 	// admin sets another: calls from outside cost money.
 	DefaultMaxMinutes = 180
 	MaxMaxMinutes     = 24 * 60
+	MaxAloneSeconds   = 3600
 	MaxCallers        = 200
 	MaxNameLength     = 80
 )
@@ -113,14 +118,20 @@ type Channel struct {
 	// OutsideAnyone lets every caller from outside in whose number is
 	// shown. Else OutsidePeople lets a person's own mobile number in, and
 	// Callers lists other numbers that may call in (E.164).
-	OutsideAnyone  bool       `json:"outside_anyone"`
-	OutsidePeople  bool       `json:"outside_people"`
-	Callers        []string   `json:"callers"`
-	HasPIN         bool       `json:"has_pin"`
-	ShowCallerName bool       `json:"show_caller_name"`
-	MaxMinutes     int        `json:"max_minutes"`
-	CreatedAt      httpx.Time `json:"created_at"`
-	UpdatedAt      httpx.Time `json:"updated_at"`
+	OutsideAnyone  bool     `json:"outside_anyone"`
+	OutsidePeople  bool     `json:"outside_people"`
+	Callers        []string `json:"callers"`
+	HasPIN         bool     `json:"has_pin"`
+	ShowCallerName bool     `json:"show_caller_name"`
+	MaxMinutes     int      `json:"max_minutes"`
+	// AloneSeconds is how long a caller stays with nobody from Discord in
+	// the channel, 0 without end.
+	AloneSeconds int `json:"alone_seconds"`
+	// Fallback takes a call that came without a call flow when the channel
+	// cannot be reached or nobody is there; nil ends it.
+	Fallback  *calling.Destination `json:"fallback"`
+	CreatedAt httpx.Time           `json:"created_at"`
+	UpdatedAt httpx.Time           `json:"updated_at"`
 
 	pin string
 }
@@ -142,6 +153,9 @@ type ChannelInput struct {
 	PIN                 *string   `json:"pin"`
 	ShowCallerName      *bool     `json:"show_caller_name"`
 	MaxMinutes          *int      `json:"max_minutes"`
+	AloneSeconds        *int      `json:"alone_seconds"`
+	// Fallback: missing keeps it, null removes it.
+	Fallback json.RawMessage `json:"fallback"`
 }
 
 func idText(id int64) string { return strconv.FormatInt(id, 10) }
@@ -278,14 +292,19 @@ func DeleteBot(ctx context.Context, tx *store.Tx, id int64) ([]Channel, error) {
 }
 
 const channelColumns = `c.id, c.department_id, c.bot_id, c.guild_id, c.guild_name, c.channel_id, c.channel_name, c.number, c.name,
-	c.inside_everyone, c.outside_anyone, c.outside_people, c.pin, c.show_caller_name, c.max_minutes, c.created_at, c.updated_at`
+	c.inside_everyone, c.outside_anyone, c.outside_people, c.pin, c.show_caller_name, c.max_minutes, c.alone_seconds, c.fallback_kind, c.fallback_id,
+	c.created_at, c.updated_at`
 
 func scanChannel(row interface{ Scan(...any) error }) (Channel, error) {
 	var x Channel
 	var id, dept, bot int64
 	var everyone, anyone, people, show int
+	var fallback calling.Destination
 	err := row.Scan(&id, &dept, &bot, &x.GuildID, &x.GuildName, &x.ChannelID, &x.ChannelName, &x.Number, &x.Name,
-		&everyone, &anyone, &people, &x.pin, &show, &x.MaxMinutes, &x.CreatedAt, &x.UpdatedAt)
+		&everyone, &anyone, &people, &x.pin, &show, &x.MaxMinutes, &x.AloneSeconds, &fallback.Kind, &fallback.ID, &x.CreatedAt, &x.UpdatedAt)
+	if !fallback.IsZero() {
+		x.Fallback = &fallback
+	}
 	x.ID, x.DepartmentID, x.BotID = idText(id), idText(dept), idText(bot)
 	x.InsideEveryone, x.OutsideAnyone, x.OutsidePeople, x.ShowCallerName = everyone == 1, anyone == 1, people == 1, show == 1
 	x.HasPIN = x.pin != ""
@@ -415,6 +434,19 @@ func Apply(ctx context.Context, q store.Querier, x *Channel, in ChannelInput) (*
 	if in.MaxMinutes != nil {
 		x.MaxMinutes = *in.MaxMinutes
 	}
+	if in.AloneSeconds != nil {
+		x.AloneSeconds = *in.AloneSeconds
+	}
+	if len(in.Fallback) > 0 {
+		x.Fallback = nil
+		var d *calling.Destination
+		if json.Unmarshal(in.Fallback, &d) != nil {
+			return nil, calling.ErrDestinationInvalid
+		}
+		if d != nil && !d.IsZero() {
+			x.Fallback = d
+		}
+	}
 	if in.Callers != nil {
 		plan, err := calling.Plan(ctx, q)
 		if err != nil {
@@ -489,6 +521,17 @@ func check(ctx context.Context, q store.Querier, x Channel, dept int64) error {
 	if x.MaxMinutes < 0 || x.MaxMinutes > MaxMaxMinutes {
 		return ErrMaxMinutes
 	}
+	if x.AloneSeconds < 0 || x.AloneSeconds > MaxAloneSeconds {
+		return ErrAloneSeconds
+	}
+	if x.Fallback != nil {
+		if x.Fallback.Kind == KindDiscordChannel && x.Fallback.ID == x.ID {
+			return calling.ErrDestinationInvalid
+		}
+		if err := calling.CheckDestination(ctx, q, x.Fallback, dept); err != nil {
+			return err
+		}
+	}
 	if len(x.Callers) > MaxCallers {
 		return ErrCallerInvalid
 	}
@@ -545,12 +588,13 @@ func CreateChannel(ctx context.Context, tx *store.Tx, x Channel, pinHash *string
 		pin = *pinHash
 	}
 	bot, _ := parseID(x.BotID)
+	fallback := fallbackOf(x)
 	id, err := tx.Insert(ctx, `INSERT INTO discord_channels (department_id, bot_id, guild_id, guild_name, channel_id, channel_name, number, name,
-		inside_everyone, outside_anyone, outside_people, pin, show_caller_name, max_minutes, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		inside_everyone, outside_anyone, outside_people, pin, show_caller_name, max_minutes, alone_seconds, fallback_kind, fallback_id, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		dept, bot, x.GuildID, x.GuildName, x.ChannelID, x.ChannelName, x.Number, x.Name, boolInt(x.InsideEveryone),
 		boolInt(x.OutsideAnyone), boolInt(x.OutsidePeople),
-		pin, boolInt(x.ShowCallerName), x.MaxMinutes, store.TimeValue(now), store.TimeValue(now))
+		pin, boolInt(x.ShowCallerName), x.MaxMinutes, x.AloneSeconds, fallback.Kind, fallback.ID, store.TimeValue(now), store.TimeValue(now))
 	if err != nil {
 		return 0, err
 	}
@@ -561,6 +605,13 @@ func CreateChannel(ctx context.Context, tx *store.Tx, x Channel, pinHash *string
 		return 0, err
 	}
 	return id, nil
+}
+
+func fallbackOf(x Channel) calling.Destination {
+	if x.Fallback == nil {
+		return calling.Destination{}
+	}
+	return *x.Fallback
 }
 
 func saveLists(ctx context.Context, tx *store.Tx, id int64, x Channel) error {
@@ -613,11 +664,13 @@ func UpdateChannel(ctx context.Context, tx *store.Tx, x Channel, pinHash *string
 		pin = *pinHash
 	}
 	bot, _ := parseID(x.BotID)
+	fallback := fallbackOf(x)
 	res, err := tx.Exec(ctx, `UPDATE discord_channels SET department_id = ?, bot_id = ?, guild_id = ?, guild_name = ?, channel_id = ?,
 		channel_name = ?, number = ?, name = ?, inside_everyone = ?, outside_anyone = ?, outside_people = ?, pin = ?, show_caller_name = ?, max_minutes = ?,
-		updated_at = ? WHERE id = ?`,
+		alone_seconds = ?, fallback_kind = ?, fallback_id = ?, updated_at = ? WHERE id = ?`,
 		dept, bot, x.GuildID, x.GuildName, x.ChannelID, x.ChannelName, x.Number, x.Name, boolInt(x.InsideEveryone),
-		boolInt(x.OutsideAnyone), boolInt(x.OutsidePeople), pin, boolInt(x.ShowCallerName), x.MaxMinutes, store.TimeValue(now), id)
+		boolInt(x.OutsideAnyone), boolInt(x.OutsidePeople), pin, boolInt(x.ShowCallerName), x.MaxMinutes,
+		x.AloneSeconds, fallback.Kind, fallback.ID, store.TimeValue(now), id)
 	if err != nil {
 		return err
 	}

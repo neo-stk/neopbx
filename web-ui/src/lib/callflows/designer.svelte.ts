@@ -143,6 +143,10 @@ export class Designer {
 		this.prompts.map((p) => ({ value: p.key, label: promptText(p) }))
 	);
 	readonly queues = $derived.by(() => this.destinations.filter((d) => d.kind === 'queue').map(named));
+	/** The Discord channels a flow may connect a call to */
+	readonly discordChannels = $derived.by(() =>
+		this.destinations.filter((d) => d.kind === 'discord_channel').map(named)
+	);
 	/** The other flows a sub-flow step may run */
 	readonly flows = $derived.by(() =>
 		this.destinations

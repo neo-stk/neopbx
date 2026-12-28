@@ -9,7 +9,7 @@
 import type { FlowNode, Script, TraceEvent } from '#lib/api/callflows.ts';
 
 export type AskKind =
-	'menu' | 'input' | 'record' | 'speech' | 'hours' | 'queue' | 'lookup' | 'request' | 'extension';
+	'menu' | 'input' | 'record' | 'speech' | 'hours' | 'queue' | 'lookup' | 'request' | 'extension' | 'discord';
 
 export interface Ask {
 	kind: AskKind;
@@ -25,7 +25,8 @@ export type Answer =
 	| { kind: 'queue'; id: string; look: 'free' | 'busy' | 'nobody' }
 	| { kind: 'lookup'; node: string; found: boolean }
 	| { kind: 'request'; node: string; status: number; body: string; fail: boolean }
-	| { kind: 'extension'; id: string; state: string };
+	| { kind: 'extension'; id: string; state: string }
+	| { kind: 'discord'; node: string; end: string };
 
 export interface Caller {
 	number: string;
@@ -42,7 +43,7 @@ const QUEUE_LOOK = {
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
 
-/** The question a step asks when the call reaches it, unless an answer covers it already; each request and each lookup takes an answer of its own */
+/** The question a step asks when the call reaches it, unless an answer covers it already; each request, lookup and Discord channel takes an answer of its own */
 function askOf(node: FlowNode, given: readonly Answer[], live: boolean, times: number): Ask | null {
 	const c = node.config;
 	const has = (f: (a: Answer) => boolean) => given.some(f);
@@ -59,6 +60,10 @@ function askOf(node: FlowNode, given: readonly Answer[], live: boolean, times: n
 			return live || given.filter((a) => a.kind === 'request' && a.node === node.id).length >= times
 				? null
 				: { kind: 'request', node };
+		case 'discord':
+			return given.filter((a) => a.kind === 'discord' && a.node === node.id).length >= times
+				? null
+				: { kind: 'discord', node };
 		case 'extension_status':
 			return has((a) => a.kind === 'extension' && a.id === text(c.extension_id))
 				? null
@@ -173,6 +178,7 @@ export function scriptOf(caller: Caller, given: readonly Answer[], live = false)
 		speech: of('speech').at(-1)?.heard || undefined,
 		responses: of('request').map((a) => ({ node_id: a.node, status: a.status, body: a.body, fail: a.fail })),
 		lookups: of('lookup').map((a) => ({ node_id: a.node, found: a.found })),
+		discord: of('discord').map((a) => ({ node_id: a.node, end: a.end })),
 		hours: Object.fromEntries(of('hours').flatMap((a) => (a.state ? [[a.id, a.state]] : []))),
 		queues: Object.fromEntries(of('queue').map((a) => [a.id, QUEUE_LOOK[a.look]])),
 		extension_states: Object.fromEntries(of('extension').map((a) => [a.id, a.state]))

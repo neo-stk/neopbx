@@ -142,6 +142,27 @@ describe('the part of a call shown', () => {
 		expect(seen(events, [open, answer, answer], false, by).ask).toBeNull();
 	});
 
+	test('each visit to a Discord channel takes an answer of its own, and the script names them by step', () => {
+		const by = new Map([
+			['d', own('discord', 'd')],
+			['p', own('play', 'p')]
+		]);
+		const events = trace(
+			['d entered', 'd port no_answer', 'p entered', 'p port next', 'd entered', 'd port ended'],
+			by
+		);
+		const nobody: Answer = { kind: 'discord', node: 'd', end: 'no_answer' };
+		const over: Answer = { kind: 'discord', node: 'd', end: 'ended' };
+		expect(seen(events, [], false, by)).toEqual({ last: 1, ask: 'discord d' });
+		expect(seen(events, [nobody], false, by)).toEqual({ last: 5, ask: 'discord d' });
+		expect(seen(events, [nobody, over], false, by).ask).toBeNull();
+		const caller: Caller = { number: '', did: '', when: '', source: 'draft' };
+		expect(scriptOf(caller, [nobody, over]).discord).toEqual([
+			{ node_id: 'd', end: 'no_answer' },
+			{ node_id: 'd', end: 'ended' }
+		]);
+	});
+
 	test('the questions of a flow this one runs are its own, also where a step has the same id', () => {
 		const parent = new Map([
 			['ask', own('play', 'ask')],

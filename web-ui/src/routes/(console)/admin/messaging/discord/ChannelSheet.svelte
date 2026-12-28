@@ -19,6 +19,7 @@
 	} from '#lib/api/discord.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { channelForm, channelInput, voiceLabel, type ChannelForm } from '#lib/discord/discord.ts';
+	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -229,6 +230,24 @@
 			{#if channel?.has_pin}
 				<Checkbox label={t('discord.pin_remove')} bind:checked={form.remove_pin} />
 			{/if}
+		</FormSection>
+
+		<FormSection title={t('discord.fallback')}>
+			<Field
+				label={t('discord.fallback_to')}
+				hint={Number(form.alone_seconds) === 0
+					? t('discord.fallback_hint_waits')
+					: t('discord.fallback_hint')}
+			>
+				{#snippet children(f)}<DestinationPicker
+						{...f}
+						none={t('discord.fallback_none')}
+						bind:value={form.fallback}
+					/>{/snippet}
+			</Field>
+			<Field label={t('discord.alone_seconds')} hint={t('discord.alone_seconds_hint')} width="short">
+				{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={form.alone_seconds} />{/snippet}
+			</Field>
 		</FormSection>
 
 		<FormSection title={t('discord.section_call')}>

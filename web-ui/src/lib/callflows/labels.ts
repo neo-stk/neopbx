@@ -37,7 +37,12 @@ export const PORT_KEY: Readonly<Record<string, string>> = {
 	busy: 'callflows.port.busy',
 	nobody: 'callflows.port.nobody',
 	not_agent: 'callflows.port.not_agent',
-	after_call: 'callflows.port.after_call'
+	after_call: 'callflows.port.after_call',
+	no_answer: 'callflows.port.no_answer',
+	unavailable: 'callflows.port.unavailable',
+	not_allowed: 'callflows.port.not_allowed',
+	ended: 'callflows.port.ended',
+	time_up: 'callflows.port.time_up'
 };
 
 /** Outputs that mean something else at one kind of step */
@@ -73,6 +78,7 @@ export const TYPE_KEY: Readonly<Record<string, string>> = {
 	input: 'callflows.type.input',
 	record: 'callflows.type.record',
 	transfer: 'callflows.type.transfer',
+	discord: 'callflows.type.discord',
 	disconnect: 'callflows.type.disconnect',
 	speech_input: 'callflows.type.speech_input',
 	condition: 'callflows.type.condition',
@@ -107,6 +113,7 @@ export const TYPE_ABOUT_KEY: Readonly<Record<string, string>> = {
 	input: 'callflows.type_about.input',
 	record: 'callflows.type_about.record',
 	transfer: 'callflows.type_about.transfer',
+	discord: 'callflows.type_about.discord',
 	disconnect: 'callflows.type_about.disconnect',
 	speech_input: 'callflows.type_about.speech_input',
 	condition: 'callflows.type_about.condition',
@@ -204,7 +211,10 @@ export const FIELD_KEY: Readonly<Record<string, string>> = {
 	inputs: 'callflows.field.inputs',
 	outputs: 'callflows.field.outputs',
 	tag: 'callflows.field.tag',
-	name: 'callflows.field.name'
+	name: 'callflows.field.name',
+	channel_id: 'callflows.field.channel_id',
+	alone_seconds: 'callflows.field.alone_seconds',
+	max_minutes: 'callflows.field.max_minutes'
 };
 
 /** Hints under some settings */
@@ -227,7 +237,9 @@ export const FIELD_HINT_KEY: Readonly<Record<string, string>> = {
 	event: 'callflows.hint.event',
 	inputs: 'callflows.hint.inputs',
 	outputs: 'callflows.hint.outputs',
-	tag: 'callflows.hint.tag'
+	tag: 'callflows.hint.tag',
+	alone_seconds: 'callflows.hint.alone_seconds',
+	max_minutes: 'callflows.hint.max_minutes'
 };
 
 export const fieldLabel = (name: string) => textOf(FIELD_KEY, name);
@@ -283,6 +295,7 @@ export const ADD_KEY: Readonly<Record<string, string>> = {
 	speech_input: 'callflows.story.add.speech_input',
 	record: 'callflows.story.add.record',
 	transfer: 'callflows.story.add.transfer',
+	discord: 'callflows.story.add.discord',
 	disconnect: 'callflows.story.add.disconnect',
 	make_call: 'callflows.story.add.make_call',
 	office_hours: 'callflows.story.add.office_hours',
@@ -320,7 +333,7 @@ export const STEP_GROUPS: readonly { key: string; types: readonly string[] }[] =
 		key: 'callflows.story.group.systems',
 		types: ['http_request', 'lookup', 'send_sms', 'chat_post', 'webhook_event']
 	},
-	{ key: 'callflows.story.group.send', types: ['make_call', 'sub_flow', 'go_back'] },
+	{ key: 'callflows.story.group.send', types: ['discord', 'make_call', 'sub_flow', 'go_back'] },
 	{
 		key: 'callflows.story.group.keep',
 		types: ['record_call', 'tag_call', 'show_caller_as', 'agent_login', 'set', 'extension_status', 'log']

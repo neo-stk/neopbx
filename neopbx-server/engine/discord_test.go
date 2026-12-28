@@ -72,6 +72,8 @@ type discordLink struct {
 	leave chan struct{}
 	// rejoining is what Rejoining says.
 	rejoining chan bool
+	// people is what PeopleChanged says.
+	people chan struct{}
 }
 
 func (l *discordLink) Rejoining() <-chan bool { return l.rejoining }
@@ -80,7 +82,11 @@ func (l *discordLink) Address() string       { return "127.0.0.1:40000" }
 func (l *discordLink) Session() string       { return "0f6c3b5e-1d2a-4b7c-9e8f-102030405060" }
 func (l *discordLink) Done() <-chan struct{} { return l.done }
 func (l *discordLink) EndPrompt() string     { return l.prompt }
-func (l *discordLink) Humans() int           { return l.humans }
+func (l *discordLink) Humans() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.humans
+}
 func (l *discordLink) Callers(names []string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -114,6 +120,8 @@ type discordPeer struct {
 	opens int
 	links []*discordLink
 	fail  error
+	// empty opens links to a channel with nobody in it.
+	empty bool
 	gate  chan struct{}
 	// leave is given to every link the peer opens from now on.
 	leave chan struct{}
@@ -154,7 +162,10 @@ func (p *discordPeer) Open(ctx context.Context, ch DiscordChannel) (DiscordLink,
 	if fail != nil {
 		return nil, fail
 	}
-	l := &discordLink{done: make(chan struct{}), humans: 2, leave: leave, rejoining: make(chan bool, 4)}
+	l := &discordLink{done: make(chan struct{}), humans: 2, leave: leave, rejoining: make(chan bool, 4), people: make(chan struct{}, 4)}
+	if p.empty {
+		l.humans = 0
+	}
 	p.mu.Lock()
 	p.links = append(p.links, l)
 	p.mu.Unlock()
@@ -230,8 +241,12 @@ func newDiscordWorld(t *testing.T, ch DiscordChannel) *discordWorld {
 	w.cfg.Features = StaticFeatures{F: DefaultFeatures()}
 	inner := w.cfg.Directory
 	w.cfg.Directory = extraNumbers{Directory: inner, resolve: func(n string) (Ref, bool) {
-		if n == ch.Number {
+		switch n {
+		case ch.Number:
 			return Ref{Kind: DestinationDiscordChannel, ID: ch.ID}, true
+		case "859":
+			// A flow's step (TestAFlowsStepGetsTheEnd)
+			return Ref{Kind: "test_step", ID: "1"}, true
 		}
 		return Ref{}, false
 	}}
@@ -250,6 +265,12 @@ func newDiscordWorld(t *testing.T, ch DiscordChannel) *discordWorld {
 
 func supportChannel() DiscordChannel {
 	return DiscordChannel{ID: "dc1", Number: "850", Name: "Support", DepartmentID: "d1"}
+}
+
+func (w *discordWorld) companionCount() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.companions
 }
 
 func (w *discordWorld) said() string {

@@ -158,6 +158,12 @@ export function sentence(node: FlowNode, names: Names, t: Translate): string {
 			const name = names.destination(d.kind, d.id ?? '') ?? `${d.kind} ${d.id ?? ''}`.trim();
 			return t('callflows.story.transfer', { name });
 		}
+		case 'discord': {
+			const id = str(c.channel_id);
+			return id
+				? t('callflows.story.discord', { name: names.destination('discord_channel', id) ?? id })
+				: t('callflows.story.discord_none');
+		}
 		case 'disconnect':
 			return t('callflows.story.disconnect');
 		case 'speech_input':

@@ -25,6 +25,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
 // Calls into a Discord voice channel through the real Asterisk, the
@@ -53,7 +54,11 @@ type discordWorld struct {
 // channel, carol (203), an extension of nobody, the channel "Support" on
 // 850 and on a number from outside with a PIN, and the outside phone on
 // its list.
-func newDiscordWorld(t *testing.T) *discordWorld {
+func newDiscordWorld(t *testing.T) *discordWorld { return newDiscordWorldWith(t, nil, nil) }
+
+// newDiscordWorldWith is newDiscordWorld with a last change to the channel
+// (the extensions' ids by number) and to the setup.
+func newDiscordWorldWith(t *testing.T, channel func(x *discordcalls.Channel, exts map[string]string), change func(*store.DB, *calls.Setup)) *discordWorld {
 	t.Helper()
 	ctx := context.Background()
 	db := storetest.Migrated(t)
@@ -119,7 +124,15 @@ func newDiscordWorld(t *testing.T) *discordWorld {
 	// Asterisk reaches the bridge on.
 	prep, err := discordcalls.New(discordcalls.Options{DB: db, Secret: secret, API: f.API()})
 	must(t, err)
-	w.channel = setUpChannel(t, db, prep, main, carriersim.PhoneNumber(1))
+	w.channel = setUpChannel(t, db, prep, main, carriersim.PhoneNumber(1), func(x *discordcalls.Channel) {
+		if channel != nil {
+			ids := map[string]string{}
+			for _, e := range exts {
+				ids[e.Number] = e.ID
+			}
+			channel(x, ids)
+		}
+	})
 	f.AddSpeaker(discordfake.GuildID, discordfake.ChannelSupport, "1600000000000000001", aliceSpeakerTone)
 
 	setup := calls.Setup{
@@ -146,6 +159,9 @@ func newDiscordWorld(t *testing.T) *discordWorld {
 			c.Discord = w.svc.Engine(nil)
 		},
 	}
+	if change != nil {
+		change(db, &setup)
+	}
 	w.pbx = calls.Start(t, setup)
 	rctx := w.pbx.WaitRegistered()
 	w.outside, err = w.pbx.Carrier.RegisterPhone(rctx, w.pbx.Farm, "outside")
@@ -157,7 +173,7 @@ func newDiscordWorld(t *testing.T) *discordWorld {
 
 // setUpChannel connects the fake's bot and sets up "Support" with the PIN
 // 582946 for callers from outside, who must be on the list.
-func setUpChannel(t *testing.T, db *store.DB, svc *discordcalls.Service, dept int64, listed string) string {
+func setUpChannel(t *testing.T, db *store.DB, svc *discordcalls.Service, dept int64, listed string, change func(*discordcalls.Channel)) string {
 	t.Helper()
 	ctx := context.Background()
 	checked, err := svc.CheckToken(ctx, discordfake.Token)
@@ -175,6 +191,7 @@ func setUpChannel(t *testing.T, db *store.DB, svc *discordcalls.Service, dept in
 		}
 		x.DepartmentID, x.BotID, x.GuildID, x.ChannelID = strconv.FormatInt(dept, 10), strconv.FormatInt(bot, 10), discordfake.GuildID, discordfake.ChannelSupport
 		x.Number, x.Name, x.OutsidePeople, x.Callers = "850", "Support", false, []string{listed}
+		change(&x)
 		if id, err = discordcalls.CreateChannel(ctx, tx, x, nil, time.Now()); err != nil {
 			return err
 		}
@@ -328,6 +345,154 @@ func TestCallersTalkWithADiscordChannel(t *testing.T) {
 		if rec.Outcome != engine.OutcomeDiscordRefused {
 			t.Errorf("call %s (refused) ended %s", id, rec.Outcome)
 		}
+	}
+	w.pbx.AssertIdle(ctx)
+}
+
+// A caller alone in the channel goes on to its fallback after the time set:
+// the phone rings, the two hear each other though the caller had muted
+// themselves in the channel, and the rule that records every call records
+// the talk and nothing of the time in the channel.
+func TestACallerAloneInADiscordChannelGoesOnToAPerson(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	var svc *recording.Service
+	w := newDiscordWorldWith(t, func(x *discordcalls.Channel, exts map[string]string) {
+		x.AloneSeconds, x.Fallback = 6, &calling.Destination{Kind: calling.KindExtension, ID: exts["202"]}
+	}, func(db *store.DB, setup *calls.Setup) {
+		svc = recordsEverything(t, db)
+		setup.Companions, setup.Observe = svc.Companions, svc.Observe
+	})
+	svc.SetPort(w.pbx.ARI())
+	for _, s := range w.fakeSpeakers() {
+		s.Leave()
+	}
+	alice, bob := w.pbx.Phone(w.devOf["a"]), w.pbx.Phone(w.devOf["b"])
+	out, err := alice.Dial(ctx, "850")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	for w.fake.BotChannel(discordfake.GuildID) == "" {
+		must(t, ctx.Err())
+		time.Sleep(50 * time.Millisecond)
+	}
+	time.Sleep(time.Second)
+	must(t, out.SendDTMF(ctx, engine.DiscordMuteKey))
+	in, err := bob.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, in.Hears(ctx, alice.Tone()))
+	must(t, out.Hears(ctx, bob.Tone()))
+	if got := w.fake.BotChannel(discordfake.GuildID); got != "" {
+		t.Errorf("the bot is still in %q", got)
+	}
+	time.Sleep(2 * time.Second)
+	must(t, out.Hangup(ctx))
+	rec, err := w.pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	var talk, recorded engine.Segment
+	for _, s := range rec.Segments {
+		switch s.Kind {
+		case "talk":
+			talk = s
+		case "recording":
+			if !recorded.StartedAt.IsZero() {
+				t.Errorf("a second recording: %+v", s)
+			}
+			recorded = s
+		}
+	}
+	if recorded.RecordingID == "" || recorded.StartedAt.Before(talk.StartedAt) {
+		t.Errorf("the recording %+v, the talk %+v; segments %+v", recorded, talk, rec.Segments)
+	}
+	w.pbx.AssertIdle(ctx)
+}
+
+// recordsEverything is a recording service whose one rule records every call.
+func recordsEverything(t *testing.T, db *store.DB) *recording.Service {
+	t.Helper()
+	ctx := context.Background()
+	set := recording.DefaultSettings()
+	set.MinFreeBytes, set.Stereo = 0, false
+	must(t, recording.SaveSettings(ctx, db, set, time.Now()))
+	rule := recording.RuleRow{Name: "Everything", AppliesTo: recording.AppliesServer, Enabled: true, Mode: recording.ModeAlways, Direction: recording.DirectionAll, Announcement: recording.AnnounceNone}
+	must(t, recording.CheckRule(ctx, db, &rule))
+	_, err := recording.CreateRule(ctx, db, rule, time.Now())
+	must(t, err)
+	svc, err := recording.New(recording.Options{Store: db, MediaDir: t.TempDir(), Secret: "test-only-secret-0123456789",
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	must(t, err)
+	must(t, svc.Reload(ctx))
+	svc.CheckStorage(ctx)
+	runCtx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { svc.Run(runCtx); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+	return svc
+}
+
+// A call recorded before the channel and after it has two recordings, and
+// neither holds anything of the people in Discord.
+func TestACallIsRecordedAroundADiscordChannelNotInIt(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	var svc *recordingSvc
+	w := newDiscordWorldWith(t, func(x *discordcalls.Channel, exts map[string]string) {
+		x.Fallback = &calling.Destination{Kind: calling.KindExtension, ID: exts["203"]}
+	}, func(db *store.DB, setup *calls.Setup) {
+		svc = &recordingSvc{Service: recordsEverything(t, db), db: db}
+		setup.Companions, setup.Observe = svc.Companions, svc.Observe
+	})
+	svc.SetPort(w.pbx.ARI())
+	svc.SetFileTime(keepsTime(w.pbx.ARI()))
+	alice, bob, carol := w.pbx.Phone(w.devOf["a"]), w.pbx.Phone(w.devOf["b"]), w.pbx.Phone(w.devOf["c"])
+	speaker := w.fakeSpeakers()[0]
+
+	out, err := alice.Dial(ctx, "202")
+	must(t, err)
+	in, err := bob.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.Hears(ctx, bob.Tone()))
+	time.Sleep(time.Second)
+	// Bob sends her into the channel, where she talks with a person
+	must(t, in.Transfer(ctx, "850"))
+	must(t, out.Hears(ctx, aliceSpeakerTone))
+	must(t, speakerHears(ctx, speaker, alice.Tone()))
+	time.Sleep(2 * time.Second)
+	// The bot is taken out: the call goes on to carol
+	w.fake.KickBot(discordfake.GuildID)
+	on, err := carol.WaitCall(ctx)
+	must(t, err)
+	must(t, on.Answer(ctx))
+	must(t, out.Hears(ctx, carol.Tone()))
+	time.Sleep(2 * time.Second)
+	must(t, out.Hangup(ctx))
+	_, err = w.pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+
+	var rows []recording.Row
+	for {
+		rows, _, err = recording.List(ctx, svc.db, recording.Filter{Scope: "1=1", CallID: "c1", Limit: 10})
+		must(t, err)
+		if len(rows) == 2 && rows[0].State == recording.StateReady && rows[1].State == recording.StateReady {
+			break
+		}
+		svc.Changed()
+		time.Sleep(100 * time.Millisecond)
+	}
+	heardBob, heardCarol := false, false
+	for _, r := range rows {
+		file := channels(t, svc, r)[0]
+		if anyHeard(file, aliceSpeakerTone) {
+			t.Errorf("the recording %s holds a person in Discord", r.ID)
+		}
+		heardBob = heardBob || anyHeard(file, bob.Tone())
+		heardCarol = heardCarol || anyHeard(file, carol.Tone())
+	}
+	if !heardBob || !heardCarol {
+		t.Errorf("the talks before (%v) and after (%v) the channel are not both recorded", heardBob, heardCarol)
 	}
 	w.pbx.AssertIdle(ctx)
 }

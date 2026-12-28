@@ -514,6 +514,64 @@
         "fields": [
          {
           "default": null,
+          "kind": "discord_channel",
+          "max": null,
+          "min": null,
+          "name": "channel_id",
+          "options": null,
+          "required": true
+         },
+         {
+          "default": 60,
+          "kind": "integer",
+          "max": 3600,
+          "min": 0,
+          "name": "alone_seconds",
+          "options": null,
+          "required": false
+         },
+         {
+          "default": 0,
+          "kind": "integer",
+          "max": 1440,
+          "min": 0,
+          "name": "max_minutes",
+          "options": null,
+          "required": false
+         }
+        ],
+        "ports": [
+         {
+          "name": "no_answer",
+          "optional": false
+         },
+         {
+          "name": "unavailable",
+          "optional": false
+         },
+         {
+          "name": "not_allowed",
+          "optional": true
+         },
+         {
+          "name": "ended",
+          "optional": true
+         },
+         {
+          "name": "time_up",
+          "optional": true
+         }
+        ],
+        "terminal": true,
+        "type": "discord",
+        "waits": true
+       },
+       {
+        "category": "call",
+        "dynamic_ports": "",
+        "fields": [
+         {
+          "default": null,
           "kind": "prompts",
           "max": null,
           "min": null,

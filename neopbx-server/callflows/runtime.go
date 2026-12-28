@@ -203,6 +203,10 @@ type Runtime struct {
 	QueueState func(ctx context.Context, queueID string) (QueueState, error)
 	// DefaultLanguage is a department's language; "" is English.
 	DefaultLanguage func(departmentID int64) string
+	// Discord answers how a caller's time in a Discord channel ended, by
+	// node, without a channel; the debugger sets it. Nil sends the call
+	// into the channel.
+	Discord func(nodeID string) engine.DiscordEnd
 	// Trace gets each step of a call in a flow, for the debugger. It is
 	// called in the engine's loop and must not block.
 	Trace func(callID string, ev TraceEvent)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 )
 
@@ -341,6 +342,12 @@ func (c *checker) configs() {
 			default:
 				c.err(FindChoice, "target", nil)
 			}
+		case *DiscordConfig:
+			if c.required("channel_id", x.ChannelID) {
+				c.destination("channel_id", &calling.Destination{Kind: string(engine.DestinationDiscordChannel), ID: x.ChannelID})
+			}
+			c.integer("alone_seconds", x.AloneSeconds)
+			c.integer("max_minutes", x.MaxMinutes)
 		case *DisconnectConfig:
 			c.prompts("prompts", x.Prompts, false)
 		case *SpeechInputConfig:

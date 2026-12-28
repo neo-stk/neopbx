@@ -28,8 +28,12 @@ import (
 // channel's list, the permissions of a person inside); the engine asks
 // callers from outside for the channel's PIN when it has one. In the room
 // a caller mutes and unmutes itself with 1, the call ends after the
-// channel's longest time, and no call into a channel is recorded: such a
-// call gets no companions.
+// channel's longest time, and no call is recorded while it is in a
+// channel: it gets no companions there.
+//
+// A call that cannot get into the channel, or whose time there is over,
+// goes on where the call flow's step says (DiscordStep), or without a flow
+// to the channel's fallback; without either it hears why and ends.
 
 // DestinationDiscordChannel is a Discord voice channel. Ref.ID is the
 // channel's id in the phone system.
@@ -73,7 +77,54 @@ type DiscordChannel struct {
 	AskPIN bool
 	// MaxDuration ends a call after this long; zero means no limit.
 	MaxDuration time.Duration
+	// Alone is how long a caller stays with nobody from Discord in the
+	// channel; zero means without end.
+	Alone time.Duration
+	// Fallback takes a call that reached the channel without a call flow's
+	// step, when the channel cannot be reached or nobody is there; empty
+	// tells the caller why and ends the call.
+	Fallback Ref
 }
+
+// DiscordEnd is how a caller's time with a channel ended. A call flow's
+// step has a way for each.
+type DiscordEnd string
+
+const (
+	// DiscordEnded: the caller was with people in the channel, and they
+	// left.
+	DiscordEnded DiscordEnd = "ended"
+	// DiscordNoAnswer: nobody was in the channel within the time a caller
+	// waits alone.
+	DiscordNoAnswer DiscordEnd = "no_answer"
+	// DiscordUnavailable: the bot could not join, or its connection broke.
+	DiscordUnavailable DiscordEnd = "unavailable"
+	// DiscordNotAllowed: the channel's rules or its PIN kept the caller out.
+	DiscordNotAllowed DiscordEnd = "not_allowed"
+	// DiscordTimeUp: the longest call is over.
+	DiscordTimeUp DiscordEnd = "time_up"
+)
+
+// DiscordStep is a call flow's step that sends the call into a channel. Its
+// times are the step's; the channel's own longest call holds too.
+type DiscordStep struct {
+	Alone, MaxDuration time.Duration
+	// Ways are the ends the step has a way for. Without one the caller
+	// hears why, and the call ends.
+	Ways []DiscordEnd
+	// Next takes the call when its time with the channel ended in one of
+	// Ways. The call has left the channel's bridge. reason says more than
+	// the end: not_allowed, wrong_pin, busy, full, lost, ...
+	Next func(c *Call, end DiscordEnd, reason string)
+	// Left runs instead when the call ends or something else takes it.
+	Left func(c *Call, result string)
+}
+
+// maxDiscordVisits is how many channels one call may enter, so channels
+// that are each other's fallback do not send it round without end.
+const maxDiscordVisits = 20
+
+const valueDiscordVisits = "discord.visits"
 
 // DiscordCaller is who calls a channel.
 type DiscordCaller struct {
@@ -135,6 +186,13 @@ type DiscordLink interface {
 // meanwhile, so the engine tells them after discordRejoinNotice.
 type DiscordRejoiner interface {
 	Rejoining() <-chan bool
+}
+
+// DiscordPeople is a DiscordLink that says when somebody in Discord joined
+// or left its channel: PeopleChanged gets a value then, and Humans counts
+// them.
+type DiscordPeople interface {
+	PeopleChanged() <-chan struct{}
 }
 
 // Discord sets up Discord voice channels. A nil *Discord in Config turns
@@ -263,11 +321,51 @@ func (e *Engine) registerDiscord() {
 	}))
 }
 
+// DiscordFlow is the application of a call flow's step that sends the call
+// into a channel. It answers ErrDiscordOff without Discord channels and
+// ErrUnknown for a channel that is not there.
+func (c *Call) DiscordFlow(id string, step DiscordStep) (Application, error) {
+	if c.e.cfg.Discord == nil {
+		return nil, ErrDiscordOff
+	}
+	ref := Ref{Kind: DestinationDiscordChannel, ID: id}
+	c.Trace(TraceDestination, ref, "")
+	app, err := c.e.dests.Application(c, ref)
+	if err != nil {
+		return nil, err
+	}
+	a, ok := app.(*discordApp)
+	if !ok {
+		return nil, ErrUnknown
+	}
+	a.flow = &step
+	a.ch.Alone = step.Alone
+	if step.MaxDuration > 0 && (a.ch.MaxDuration == 0 || step.MaxDuration < a.ch.MaxDuration) {
+		a.ch.MaxDuration = step.MaxDuration
+	}
+	c.dest = Destination{Kind: ref.Kind, ID: ref.ID}
+	return a, nil
+}
+
 // discordApp is one caller's call into a channel.
 type discordApp struct {
 	ch     DiscordChannel
 	caller DiscordCaller
 	call   *Call
+	// flow is the call flow's step that sent the call here, nil without.
+	flow *DiscordStep
+	// asked is what companionsAsked was before the channel, for where the
+	// call goes next.
+	asked bool
+	// toName is whom the record named before the channel.
+	toName string
+	// room is the room the caller waits for or is in.
+	room *discordRoom
+	// met is set once somebody from Discord was in the channel with the
+	// caller.
+	met bool
+	// result is what a flow's step gets when the call ends here (Left).
+	result string
 
 	step     string // "admit", "pin", "checking", "waiting", "joined", "closing"
 	digits   string
@@ -279,6 +377,9 @@ type discordApp struct {
 	notice asterisk.PlaybackID
 	music  bool
 	muted  bool
+	// alone is set while the time alone in the channel runs, isAnswered
+	// once the channel counts as having answered the call.
+	alone, isAnswered bool
 	// person is who the caller is in the phone system, from Admit.
 	person   string
 	joinedAt time.Time
@@ -299,8 +400,123 @@ func (a *discordApp) say(c *Call, then func(), items ...Say) {
 	}
 }
 
-// refuse tells the caller why and ends the call.
+// discordEnds are the ends of a caller's time with a channel by the prompt
+// that says why. What an administrator ended goes on nowhere.
+var discordEnds = map[string]DiscordEnd{
+	"discord.not_allowed": DiscordNotAllowed, "discord.wrong_pin": DiscordNotAllowed, "discord.unavailable": DiscordUnavailable,
+	"discord.busy": DiscordUnavailable, "discord.full": DiscordUnavailable, "discord.removed": DiscordUnavailable, "discord.lost": DiscordUnavailable,
+	"discord.time_up": DiscordTimeUp,
+}
+
+// next is where the call goes at an end, nil when it ends here.
+func (a *discordApp) next(c *Call, end DiscordEnd, key string) func() bool {
+	if a.flow != nil {
+		if !slices.Contains(a.flow.Ways, end) {
+			return nil
+		}
+		return func() bool {
+			a.flow.Next(c, end, discordReason(key))
+			return true
+		}
+	}
+	ref := a.ch.Fallback
+	if ref.IsZero() || end == DiscordTimeUp || end == DiscordNotAllowed {
+		// Who may not enter the channel does not get past it either
+		return nil
+	}
+	if !c.MayReachFrom(a.ch.DepartmentID, ref) {
+		c.Logger().Warn("the Discord channel's fallback lies in another company", "channel", a.ch.Number, "kind", ref.Kind, "id", ref.ID)
+		return nil
+	}
+	return func() bool {
+		app := c.towards(ref)
+		if app == nil {
+			return false
+		}
+		c.save()
+		c.Enter(app)
+		return true
+	}
+}
+
+// goesOn takes the caller out of the channel and sends the call on. It
+// reports false when the call has nowhere to go.
+func (a *discordApp) goesOn(c *Call, end DiscordEnd, key string) bool {
+	next := a.next(c, end, key)
+	if next == nil {
+		return false
+	}
+	a.leaveRoom(c)
+	if c.segment < 0 || c.rec.Segments[c.segment].Kind != string(DestinationDiscordChannel) {
+		// Refused before the channel: the record says why all the same
+		c.openSegment(string(DestinationDiscordChannel), c.caller.Device.ExtensionID, c.caller.Device.ID)
+	}
+	c.closeSegment(discordReason(key))
+	c.Logger().Info("a call goes on from a Discord channel", "channel", a.ch.Number, "end", string(end), "reason", discordReason(key))
+	a.left = true
+	if next() {
+		return true
+	}
+	a.left = false
+	return false
+}
+
+// leaveRoom takes the caller out of the room: silent for it, out of its
+// bridge and heard again.
+func (a *discordApp) leaveRoom(c *Call) {
+	c.Cancel("pin")
+	c.Cancel("alone")
+	c.Cancel("limit")
+	a.stopSaying(c)
+	a.stopMusic(c)
+	if a.muted {
+		c.e.discordMute(a, false)
+	}
+	if a.step == "joined" {
+		if err := c.LeaveBridge(c.caller); err != nil {
+			c.Logger().Warn("could not take a caller out of a Discord channel's bridge", "err", err)
+		}
+	}
+	a.step = "left"
+	a.dropFromRoom(c)
+	if c.state == CallTalking {
+		// Nobody is on the line until somebody takes the call
+		c.state = CallRouting
+		c.publish(LiveCallChanged)
+	}
+	if !a.asked {
+		// The recording rules count again for whom the call goes to
+		c.companionsAsked, c.companionsDue = false, false
+	}
+	if c.rec.AnsweredAt.IsZero() {
+		c.rec.To.Name = a.toName
+	}
+}
+
+// stopSaying stops what the caller hears of the prompts.
+func (a *discordApp) stopSaying(c *Call) {
+	id := a.playback
+	a.playback, a.then, a.notice = "", nil, ""
+	if id != "" {
+		_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error { return p.StopPlayback(ctx, id) })
+	}
+}
+
+// refuse sends a caller who did not get into the channel on, or tells them
+// why and ends the call.
 func (a *discordApp) refuse(c *Call, key string) {
+	end := discordEnds[key]
+	if key == "discord.wrong_pin" && a.step != "told" && a.next(c, end, key) != nil {
+		// Whose PIN was wrong hears so before the call goes on
+		c.Cancel("pin")
+		a.step = "told"
+		a.say(c, func() { a.refuse(c, key) }, Say{Key: key})
+		return
+	}
+	if a.goesOn(c, end, key) {
+		return
+	}
+	a.result = string(end)
 	a.step = "closing"
 	c.Cancel("pin")
 	a.stopMusic(c)
@@ -312,13 +528,22 @@ func (a *discordApp) refuse(c *Call, key string) {
 
 func (a *discordApp) Enter(c *Call) {
 	a.call = c
-	if err := c.Answer(); err != nil {
+	if err := c.AnswerAsService(); err != nil {
 		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
 		return
 	}
-	// A call into a Discord channel is never recorded: it gets no
-	// companions, whatever the recording rules say.
+	// A call is never recorded in a Discord channel: it gets no
+	// companions there, whatever the recording rules say.
+	a.asked, a.toName = c.companionsAsked, c.rec.To.Name
 	c.companionsAsked = true
+	visits, _ := c.Value(valueDiscordVisits).(int)
+	c.SetValue(valueDiscordVisits, visits+1)
+	if visits >= maxDiscordVisits {
+		c.Logger().Warn("a call went round through Discord channels and ends", "channel", a.ch.Number)
+		a.flow, a.ch.Fallback = nil, Ref{}
+		a.refuse(c, "discord.unavailable")
+		return
+	}
 	c.rec.To.Name = a.ch.Name
 	// A trunk's default brings calls without a DID and so without a
 	// department; such a call belongs to the channel's, as one to an
@@ -398,6 +623,7 @@ func (a *discordApp) checkPIN(c *Call) {
 func (a *discordApp) connect(c *Call) {
 	e := c.e
 	r := e.discordRoom(a.ch)
+	a.room = r
 	if r.open {
 		a.join(c, r)
 		return
@@ -437,11 +663,7 @@ func (a *discordApp) stopMusic(c *Call) {
 // join moves the caller into the room's bridge.
 func (a *discordApp) join(c *Call, r *discordRoom) {
 	e := c.e
-	if a.playback != "" {
-		id := a.playback
-		a.playback, a.then = "", nil
-		_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error { return p.StopPlayback(ctx, id) })
-	}
+	a.stopSaying(c)
 	a.stopMusic(c)
 	leg := c.caller
 	if err := c.Do("join Discord channel", func(ctx context.Context, p asterisk.Port) error {
@@ -461,25 +683,21 @@ func (a *discordApp) join(c *Call, r *discordRoom) {
 	now := e.now()
 	a.joinedAt = now
 	r.members = append(r.members, a)
-	if c.rec.AnsweredAt.IsZero() {
-		c.rec.AnsweredAt = now
-	}
-	c.rec.AnsweredBy = &Party{Number: a.ch.Number, Name: a.ch.Name}
-	c.state = CallTalking
 	if c.segment < 0 || c.rec.Segments[c.segment].Kind != string(DestinationDiscordChannel) {
 		c.openSegment(string(DestinationDiscordChannel), c.caller.Device.ExtensionID, c.caller.Device.ID)
 	}
 	c.dirty = true
-	// Like any answered call the engine would offer it to the companions
-	// now; companionsAsked (set in Enter) is what keeps the recorder away.
-	c.partiesChanged()
-	c.publish(LiveCallAnswered)
+	a.met = r.people() > 0
+	if a.met || a.ch.Alone == 0 {
+		a.answered(c)
+	}
+	a.waitAlone(c)
 	c.Logger().Info("joined a Discord channel", "channel", a.ch.Number)
 	if a.ch.MaxDuration > 0 {
 		c.After("limit", a.ch.MaxDuration)
 	}
 	items := []Say{{Key: "discord.joined", Digits: map[string]string{"key": DiscordMuteKey}}}
-	if r.link != nil && r.link.Humans() == 0 {
+	if !a.met {
 		items = append(items, Say{Key: "discord.alone"})
 	}
 	a.say(c, func() {}, items...)
@@ -487,6 +705,61 @@ func (a *discordApp) join(c *Call, r *discordRoom) {
 		d.OnJoin(a.ch, c.ID, c.rec.From)
 	}
 	e.discordChanged(r)
+}
+
+// answered marks the call as answered by the channel. A caller who waits
+// for somebody for a set time is not answered before somebody comes.
+func (a *discordApp) answered(c *Call) {
+	if a.isAnswered {
+		return
+	}
+	a.isAnswered = true
+	if c.rec.AnsweredAt.IsZero() {
+		c.rec.AnsweredAt = c.e.now()
+	}
+	c.rec.AnsweredBy = &Party{Number: a.ch.Number, Name: a.ch.Name}
+	c.state = CallTalking
+	c.dirty = true
+	// Like any answered call the engine would offer it to the companions
+	// now; companionsAsked (set in Enter) is what keeps the recorder away.
+	c.partiesChanged()
+	c.publish(LiveCallAnswered)
+}
+
+// waitAlone starts the time a caller stays with nobody from Discord in the
+// channel, or ends it when somebody is there.
+func (a *discordApp) waitAlone(c *Call) {
+	if a.ch.Alone <= 0 || a.step != "joined" || a.room == nil {
+		return
+	}
+	if a.room.people() > 0 {
+		c.Cancel("alone")
+		a.alone = false
+		return
+	}
+	if !a.alone {
+		a.alone = true
+		c.After("alone", a.ch.Alone)
+	}
+}
+
+// nobody ends a caller's time in a channel where nobody is.
+func (a *discordApp) nobody(c *Call) {
+	// "ended" is the record's word for an administrator's end
+	end, word := DiscordNoAnswer, "no_answer"
+	if a.met {
+		end, word = DiscordEnded, "over"
+	}
+	// Without a flow a call people took is over when they left; the
+	// fallback is for one nobody took
+	if (!a.met || a.flow != nil) && a.goesOn(c, end, "discord."+word) {
+		return
+	}
+	a.result = string(end)
+	if c.segment >= 0 {
+		c.closeSegment(word)
+	}
+	a.closing(c, "discord.alone", "general.goodbye")
 }
 
 func (a *discordApp) Event(c *Call, leg *Leg, ev asterisk.Event) {
@@ -558,19 +831,38 @@ func (a *discordApp) Timer(c *Call, name string) {
 		a.askPIN(c)
 	case "limit":
 		if a.step == "joined" {
+			if a.goesOn(c, DiscordTimeUp, "discord.time_up") {
+				return
+			}
+			a.result = string(DiscordTimeUp)
 			a.closing(c, "discord.time_up")
+		}
+	case "alone":
+		a.alone = false
+		if a.step == "joined" && a.room != nil && a.room.people() == 0 {
+			a.nobody(c)
 		}
 	}
 }
 
 // closing tells a caller in the room why the call ends, then ends it.
-func (a *discordApp) closing(c *Call, key string) {
+func (a *discordApp) closing(c *Call, key string, more ...string) {
 	a.step = "closing"
 	a.stopMusic(c)
 	if c.segment >= 0 {
 		c.closeSegment(discordReason(key))
 	}
-	a.say(c, func() { c.End(OutcomeAnswered, EndedBySystem, asterisk.CauseNormal) }, Say{Key: key})
+	items := []Say{{Key: key}}
+	for _, k := range more {
+		items = append(items, Say{Key: k})
+	}
+	a.say(c, func() {
+		outcome := OutcomeAnswered
+		if c.rec.AnsweredAt.IsZero() {
+			outcome = OutcomeNoAnswer
+		}
+		c.End(outcome, EndedBySystem, asterisk.CauseNormal)
+	}, items...)
 	if !c.ended && c.dirty {
 		c.save()
 	}
@@ -585,8 +877,24 @@ func (a *discordApp) Leave(c *Call) {
 	if c.segment >= 0 && c.rec.Segments[c.segment].Kind == string(DestinationDiscordChannel) {
 		c.closeSegment("left")
 	}
+	if !a.asked {
+		c.companionsAsked = false
+	}
+	if a.flow != nil && a.flow.Left != nil {
+		if a.result == "" {
+			a.result = "left"
+		}
+		a.flow.Left(c, a.result)
+	}
+	a.dropFromRoom(c)
+}
+
+// dropFromRoom takes the caller off the room's lists and closes the room
+// after the last one.
+func (a *discordApp) dropFromRoom(c *Call) {
 	e := c.e
-	r := e.discords().rooms[a.ch.ID]
+	r := a.room
+	a.room = nil
 	if r == nil {
 		return
 	}
@@ -708,6 +1016,18 @@ func (e *Engine) discordOpened(r *discordRoom, link DiscordLink, err error) {
 			}
 		}()
 	}
+	if p, ok := link.(DiscordPeople); ok {
+		go func() {
+			for {
+				select {
+				case <-p.PeopleChanged():
+					e.post(func() { e.discordPeople(r, link) })
+				case <-link.Done():
+					return
+				}
+			}
+		}()
+	}
 	// The bot may leave on Discord's side at any time from now on.
 	go func() {
 		<-link.Done()
@@ -745,6 +1065,36 @@ func (e *Engine) discordOpened(r *discordRoom, link DiscordLink, err error) {
 			e.discordFailed(r, "discord.unavailable", errors.New("the audio channel did not enter the application in time"))
 		}
 	})
+}
+
+// people counts who is in the channel in Discord.
+func (r *discordRoom) people() int {
+	if r.link == nil {
+		return 0
+	}
+	return r.link.Humans()
+}
+
+// discordPeople runs when somebody in Discord joined or left the room's
+// channel.
+func (e *Engine) discordPeople(r *discordRoom, link DiscordLink) {
+	if r.closed || r.link != link {
+		return
+	}
+	there := r.people() > 0
+	for _, a := range slices.Clone(r.members) {
+		if a.call.ended || a.step != "joined" {
+			continue
+		}
+		if there {
+			a.met = true
+			a.answered(a.call)
+		}
+		a.waitAlone(a.call)
+		if !a.call.ended && a.call.dirty {
+			a.call.save()
+		}
+	}
 }
 
 // discordRejoining runs when the room's bot starts joining the channel
@@ -822,9 +1172,10 @@ func (e *Engine) discordMediaUp(r *discordRoom) {
 		r.mediaWait = nil
 	}
 	r.open = true
-	waiting := r.waiting
-	r.waiting = nil
-	for _, a := range waiting {
+	for _, a := range slices.Clone(r.waiting) {
+		// The others stay on the list: one who cannot join does not close
+		// the room under them
+		r.waiting = slices.DeleteFunc(r.waiting, func(x *discordApp) bool { return x == a })
 		if !a.call.ended {
 			a.join(a.call, r)
 			if !a.call.ended && a.call.dirty {
@@ -832,20 +1183,25 @@ func (e *Engine) discordMediaUp(r *discordRoom) {
 			}
 		}
 	}
-	if len(r.members) == 0 {
+	if len(r.members) == 0 && len(r.waiting) == 0 {
 		e.closeDiscordRoom(r)
 	}
 	e.discordChanged(r)
 }
 
-// discordFailed tells the waiting callers that the bot could not join and
-// closes the room.
+// discordFailed closes a room the bot could not join. The waiting callers
+// go on where their flow or the channel says, or hear why and their calls
+// end. The room closes first, so a caller who goes on to the same channel
+// gets a room of its own.
 func (e *Engine) discordFailed(r *discordRoom, prompt string, err error) {
-	e.log.Warn("a Discord channel could not be connected; its callers hear why and their calls end",
+	e.log.Warn("a Discord channel could not be connected",
 		"channel", r.ch.Number, "reason", discordReason(prompt), "callers", len(r.waiting), "err", err)
 	waiting := r.waiting
 	r.waiting = nil
+	e.closeDiscordRoom(r)
+	e.discordChanged(r)
 	for _, a := range waiting {
+		a.room = nil
 		if !a.call.ended {
 			a.refuse(a.call, prompt)
 			if !a.call.ended && a.call.dirty {
@@ -853,8 +1209,6 @@ func (e *Engine) discordFailed(r *discordRoom, prompt string, err error) {
 			}
 		}
 	}
-	e.closeDiscordRoom(r)
-	e.discordChanged(r)
 }
 
 // discordLost ends the calls of a room whose bot left on Discord's side.
@@ -868,16 +1222,44 @@ func (e *Engine) discordLost(r *discordRoom, prompt string) {
 		e.discordFailed(r, prompt, errors.New("the bot left before the room was open"))
 		return
 	}
-	e.log.Warn("a Discord channel's calls end", "channel", r.ch.Number, "reason", discordReason(prompt),
+	e.log.Warn("a Discord channel's connection ended with callers in it", "channel", r.ch.Number, "reason", discordReason(prompt),
 		"callers", len(r.members)+len(r.waiting))
-	for _, a := range append(append([]*discordApp(nil), r.members...), r.waiting...) {
-		if !a.call.ended {
-			a.closing(a.call, prompt)
+	callers := append(append([]*discordApp(nil), r.members...), r.waiting...)
+	var on []*discordApp
+	for _, a := range callers {
+		if a.call.ended {
+			continue
 		}
+		if a.step != "closing" && a.next(a.call, DiscordUnavailable, prompt) != nil {
+			// Out of the bridge before it goes, and on once the room is
+			// closed, so the same channel gives a room of its own
+			if err := a.call.LeaveBridge(a.call.caller); err != nil {
+				a.call.Logger().Warn("could not take a caller out of a Discord channel's bridge", "err", err)
+			}
+			on = append(on, a)
+			continue
+		}
+		a.result = string(DiscordUnavailable)
+		a.closing(a.call, prompt)
+	}
+	for _, a := range callers {
+		a.room = nil
 	}
 	r.members, r.waiting = nil, nil
 	e.closeDiscordRoom(r)
 	e.discordChanged(r)
+	for _, a := range on {
+		if a.call.ended {
+			continue
+		}
+		if !a.goesOn(a.call, DiscordUnavailable, prompt) {
+			a.result = string(DiscordUnavailable)
+			a.closing(a.call, prompt)
+		}
+		if !a.call.ended && a.call.dirty {
+			a.call.save()
+		}
+	}
 }
 
 // closeDiscordRoom lets the bot leave and removes the room's media.
@@ -1087,6 +1469,7 @@ func (e *Engine) DiscordEnd(ctx context.Context, channelID string) error {
 		}
 		for _, a := range append(append([]*discordApp(nil), r.members...), r.waiting...) {
 			if !a.call.ended {
+				a.result = "closed"
 				a.closing(a.call, "discord.ended")
 			}
 		}

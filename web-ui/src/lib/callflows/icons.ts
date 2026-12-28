@@ -7,6 +7,7 @@ const STEP_ICON: Readonly<Record<string, string>> = {
 	speech_input: 'mic',
 	record: 'voicemail',
 	transfer: 'phone_forwarded',
+	discord: 'group',
 	disconnect: 'call_end',
 	make_call: 'add_call',
 	set_language: 'language',

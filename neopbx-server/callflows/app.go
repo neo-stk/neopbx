@@ -105,6 +105,9 @@ type app struct {
 	// anything computed from it: such a flow is not handed over a restart
 	// (#2016).
 	outside bool
+	// back is where a flow goes on that sent the call into a Discord
+	// channel, nil otherwise.
+	back *comeBack
 	// call is the call in the flow, for its takeover snapshot.
 	call *engine.Call
 	// The variables' row in Runtime.Vars (#2016): varsSeq is the version
@@ -135,6 +138,11 @@ func (a *app) trace(c *engine.Call, event, port, detail string) {
 
 func (a *app) Enter(c *engine.Call) {
 	a.call, a.step, a.stepAgain = c, -1, -1
+	if a.back != nil {
+		// Back from a Discord channel: the step ends here, also when the
+		// flow may not go on
+		a.step = a.back.step
+	}
 	visits, _ := strconv.Atoi(c.StringValue(valueVisits))
 	visits++
 	c.SetValue(valueVisits, strconv.Itoa(visits))
@@ -148,6 +156,7 @@ func (a *app) Enter(c *engine.Call) {
 		a.duration = min(own, left)
 	}
 	if visits > MaxVisits {
+		a.closeStep(c, ResultLoopLimit)
 		c.CloseSegmentWith(ResultLoopLimit, "")
 		// Flows that send the call round end at the fallback (#1013), once
 		// per call and never in a call flow: two flows whose fallbacks are
@@ -186,6 +195,17 @@ func (a *app) Enter(c *engine.Call) {
 		return
 	}
 	c.After("limit", a.duration)
+	if b := a.back; b != nil {
+		// Back from a Discord channel: on at the step's way, with the
+		// variables the flow had
+		a.back = nil
+		maps.Copy(a.vars, b.vars)
+		maps.Copy(a.loops, b.loops)
+		a.path = append(a.path, b.path...)
+		a.node = a.p.Nodes[b.node]
+		a.discordWay(c, b.end, b.reason)
+		return
+	}
 	// Back from a flow this one ran: go on at the step's "done" way with
 	// the values it took back
 	if st := stackOf(c); len(st) > 0 && st[len(st)-1].flow == a.ref.ID && st[len(st)-1].back != nil {
@@ -412,6 +432,8 @@ func (a *app) goTo(c *engine.Call, id string) {
 		a.say(c, cfg.Prompts, stPlaying, func(c *engine.Call) { a.end(c, ResultDisconnect) })
 	case *TransferConfig:
 		a.transfer(c, cfg)
+	case *DiscordConfig:
+		a.discord(c, cfg)
 	case *ConditionConfig:
 		for _, b := range cfg.Branches {
 			v, err := a.eval(c, b.When)
@@ -1419,6 +1441,91 @@ func (a *app) transfer(c *engine.Call, cfg *TransferConfig) {
 	c.SendTo(ref)
 }
 
+// comeBack is where a flow goes on after a Discord channel: at the way of
+// its step for how the caller's time there ended.
+type comeBack struct {
+	resumeState
+	end engine.DiscordEnd
+	// reason says why, for the trace: not_allowed, busy, lost, ...
+	reason string
+	// step is the step's segment in the journal, which lasts as long as the
+	// caller is in the channel.
+	step int
+}
+
+// discord sends the call into a Discord channel, by the channel's own rules
+// for who may enter. When the caller's time there is over the flow goes on
+// at the step's way for it, in the version the call was in; the time in the
+// channel does not count against the flow's.
+func (a *app) discord(c *engine.Call, cfg *DiscordConfig) {
+	if !a.allowed(c, engine.Ref{Kind: engine.DestinationDiscordChannel, ID: cfg.ChannelID}) {
+		a.leave(c, string(engine.DiscordUnavailable), "out of reach")
+		return
+	}
+	if a.r.Discord != nil {
+		a.waited()
+		a.discordWay(c, a.r.Discord(a.node.ID), "")
+		return
+	}
+	at := comeBack{resumeState: resumeState{flow: a.ref.ID, node: a.node.ID, vars: maps.Clone(a.vars), loops: maps.Clone(a.loops),
+		path: slices.Clone(a.path)}, step: a.step}
+	back := app{r: a.r, run: a.run, ref: a.ref, outside: a.outside, recorded: a.recorded}
+	next, err := c.DiscordFlow(cfg.ChannelID, engine.DiscordStep{
+		Alone: time.Duration(cfg.AloneSeconds) * time.Second, MaxDuration: time.Duration(cfg.MaxMinutes) * time.Minute,
+		Ways: a.discordWays(),
+		Next: func(c *engine.Call, end engine.DiscordEnd, reason string) {
+			at.end, at.reason = end, reason
+			back.back = &at
+			c.Enter(&back)
+		},
+		Left: func(c *engine.Call, result string) {
+			c.UpdateSpan(at.step, func(s *engine.Segment) { s.EndedAt, s.Result = c.Now(), result })
+		},
+	})
+	if err != nil {
+		a.leave(c, string(engine.DiscordUnavailable), errorText(err))
+		return
+	}
+	a.trace(c, "end", "", ResultTransfer+": "+string(engine.DestinationDiscordChannel)+" "+cfg.ChannelID)
+	a.step = -1 // goes on while the caller is in the channel
+	a.st = stDone
+	a.closeSegment(c, ResultTransfer)
+	c.Enter(next)
+}
+
+// discordWays are the ends of a caller's time in a Discord channel the step
+// has a way for, its own or the one that stands in for it (discordElse). The
+// required ones count also in a flow that leaves them open, which then fails
+// there.
+func (a *app) discordWays() []engine.DiscordEnd {
+	var out []engine.DiscordEnd
+	for _, p := range a.node.Component.Ports {
+		_, own := a.node.Next[p.Name]
+		_, other := discordElse[engine.DiscordEnd(p.Name)]
+		if own || other || !p.Optional {
+			out = append(out, engine.DiscordEnd(p.Name))
+		}
+	}
+	return out
+}
+
+// discordWay goes on at the step's way for how the caller's time in the
+// channel ended. An end without a way ends the call, as in the channel.
+func (a *app) discordWay(c *engine.Call, end engine.DiscordEnd, reason string) {
+	if slices.Contains(a.discordWays(), end) {
+		if _, own := a.node.Next[string(end)]; !own && discordElse[end] != "" {
+			end = discordElse[end]
+		}
+		a.leave(c, string(end), reason)
+		return
+	}
+	a.st = stDone
+	a.trace(c, "end", "", ResultTransfer+": "+string(end))
+	a.closeStep(c, string(end))
+	a.closeSegment(c, ResultTransfer)
+	c.End(engine.OutcomeAnswered, engine.EndedBySystem, asterisk.CauseNormal)
+}
+
 // allowed keeps what a flow sends a call to inside its company in
 // multi-company mode (#584), with the engine's one reach rule for every
 // kind of destination: the call's own department may reach it
@@ -2423,7 +2530,7 @@ func (a *app) heardIn(ctx context.Context, c *engine.Call, name string, d time.D
 // or places a call, so it cannot run once they hung up.
 func needsCaller(n *CompiledNode) bool {
 	switch n.Config.(type) {
-	case *PlayConfig, *MenuConfig, *InputConfig, *RecordConfig, *SpeechInputConfig, *DisconnectConfig, *TransferConfig,
+	case *PlayConfig, *MenuConfig, *InputConfig, *RecordConfig, *SpeechInputConfig, *DisconnectConfig, *TransferConfig, *DiscordConfig,
 		*MakeCallConfig, *SubFlowConfig, *GoBackConfig, *RecordCallConfig:
 		return true
 	}

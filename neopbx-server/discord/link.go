@@ -95,6 +95,8 @@ type Link struct {
 	// rejoining says true when the link starts leaving and joining the
 	// channel again, false when it is back (Rejoining).
 	rejoining chan bool
+	// people is PeopleChanged.
+	people chan struct{}
 }
 
 // Open joins a voice channel for callers. It tries the channel's own bot
@@ -156,7 +158,7 @@ func (m *Manager) openWith(ctx context.Context, b *Bot, req LinkRequest) (*Link,
 	lctx, lcancel := context.WithCancel(context.Background())
 	l := &Link{m: m, bot: b, guild: req.GuildID, channel: req.ChannelID, swap: make(chan struct{}, 1), media: media, session: newUUID(),
 		nick: req.Nick, nickSet: make(chan struct{}, 1), done: make(chan struct{}), ctx: lctx, cancel: lcancel, dave: newDaveReport(),
-		rejoining: make(chan bool, 8)}
+		rejoining: make(chan bool, 8), people: make(chan struct{}, 1)}
 	// Claim the server's voice slot of this bot before joining, so a
 	// second channel of the same server waits for it.
 	b.mu.Lock()
@@ -288,8 +290,19 @@ func (l *Link) Err() error {
 	}
 }
 
-// Humans counts the people in the channel besides the bot.
-func (l *Link) Humans() int { return l.bot.HumansIn(l.guild, l.channel) }
+// Humans counts the people in the channel, bots left out.
+func (l *Link) Humans() int { return l.bot.PeopleIn(l.guild, l.channel) }
+
+// PeopleChanged gets a value after somebody joined or left the channel, or
+// another one of the server.
+func (l *Link) PeopleChanged() <-chan struct{} { return l.people }
+
+func (l *Link) peopleChanged() {
+	select {
+	case l.people <- struct{}{}:
+	default:
+	}
+}
 
 // SetNick changes the bot's nickname while it is in the channel.
 func (l *Link) SetNick(nick string) {

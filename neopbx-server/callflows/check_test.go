@@ -56,7 +56,7 @@ var testEnv = Env{
 		return nil, false
 	},
 	Destination: func(d calling.Destination) error {
-		if d.Kind == "extension" && d.ID == "1" {
+		if (d.Kind == "extension" || d.Kind == "discord_channel") && d.ID == "1" {
 			return nil
 		}
 		return errors.New("no")

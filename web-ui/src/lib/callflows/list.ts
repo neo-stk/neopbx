@@ -17,9 +17,12 @@ export type Row =
 	| { kind: 'open'; key: string; depth: number; lane: Lane }
 	| { kind: 'unreached'; key: string; depth: number };
 
-/** A lone way that needs no heading; one that may lead nowhere (after a call) says when it is taken */
+/** The ways of the steps that hand the call over: each says when it is taken, also the only one */
+const HANDED_OVER = new Set(['after_call', 'no_answer', 'unavailable', 'not_allowed', 'ended', 'time_up']);
+
+/** A lone way that needs no heading */
 export const isPlain = (lanes: readonly Lane[]): boolean =>
-	lanes.length === 1 && lanes[0]?.ports[0] !== 'after_call';
+	lanes.length === 1 && !HANDED_OVER.has(lanes[0]?.ports[0] ?? '');
 
 export function listRows(shape: Shape): Row[] {
 	const rows: Row[] = [];

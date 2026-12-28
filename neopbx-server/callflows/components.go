@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
 // The component types. docs/call-flows.md describes each.
@@ -16,6 +17,7 @@ const (
 	TypeInput        = "input"
 	TypeRecord       = "record"
 	TypeTransfer     = "transfer"
+	TypeDiscord      = "discord"
 	TypeDisconnect   = "disconnect"
 	TypeCondition    = "condition"
 	TypeDateTime     = "date_time"
@@ -60,6 +62,14 @@ const (
 	DefaultQuietLevel = -45
 	DefaultHeardMS    = 500
 )
+
+// discordElse are the ways of a Discord step that another one stands in for
+// while they lead nowhere.
+var discordElse = map[engine.DiscordEnd]engine.DiscordEnd{engine.DiscordNotAllowed: engine.DiscordUnavailable}
+
+// DefaultDiscordAlone is how many seconds a caller stays alone in a Discord
+// channel unless the step says otherwise.
+const DefaultDiscordAlone = 60
 
 // The configs of the components.
 type (
@@ -121,6 +131,17 @@ type (
 		// Number is a template that gives an outside number in E.164 or as
 		// dialled.
 		Number string `json:"number"`
+	}
+
+	DiscordConfig struct {
+		// ChannelID is the phone system's Discord channel.
+		ChannelID string `json:"channel_id"`
+		// AloneSeconds is how long the caller stays with nobody from Discord
+		// in the channel; 0 is without end.
+		AloneSeconds int `json:"alone_seconds"`
+		// MaxMinutes is the longest call; 0 leaves it to the channel, whose
+		// own longest call holds in any case.
+		MaxMinutes int `json:"max_minutes"`
 	}
 
 	DisconnectConfig struct {
@@ -355,10 +376,11 @@ const (
 	FieldNumbers     = "numbers" // a list of E.164 numbers
 	FieldSchedule    = "schedule"
 	FieldExtension   = "extension"
-	FieldLanguage    = "language"  // a language code, such as de or en-GB
-	FieldQueue       = "queue"     // the id of a queue
-	FieldVariables   = "variables" // a list of the flow's variables
-	FieldFlow        = "flow"      // the id of another call flow
+	FieldLanguage    = "language"        // a language code, such as de or en-GB
+	FieldQueue       = "queue"           // the id of a queue
+	FieldDiscord     = "discord_channel" // the id of a Discord channel
+	FieldVariables   = "variables"       // a list of the flow's variables
+	FieldFlow        = "flow"            // the id of another call flow
 )
 
 // Port is an output of a component.
@@ -450,6 +472,13 @@ var Components = []Component{
 		config: func() any { return &TransferConfig{} },
 		Fields: []Field{{Name: "target", Kind: FieldChoice, Required: true, Options: []string{"destination", "number"}, Default: "destination"},
 			{Name: "destination", Kind: FieldDestination}, {Name: "number", Kind: FieldTemplate}}},
+	{Type: TypeDiscord, Category: "call", Terminal: true, Waits: true,
+		Ports: append(ports(string(engine.DiscordNoAnswer), string(engine.DiscordUnavailable)),
+			Port{Name: string(engine.DiscordNotAllowed), Optional: true}, Port{Name: string(engine.DiscordEnded), Optional: true}, Port{Name: string(engine.DiscordTimeUp), Optional: true}),
+		config: func() any { return &DiscordConfig{AloneSeconds: DefaultDiscordAlone} },
+		Fields: []Field{{Name: "channel_id", Kind: FieldDiscord, Required: true},
+			{Name: "alone_seconds", Kind: FieldInteger, Min: ip(0), Max: ip(3600), Default: DefaultDiscordAlone},
+			{Name: "max_minutes", Kind: FieldInteger, Min: ip(0), Max: ip(1440), Default: 0}}},
 	{Type: TypeDisconnect, Category: "call", Terminal: true, Waits: true, config: func() any { return &DisconnectConfig{} },
 		Fields: []Field{{Name: "prompts", Kind: FieldPrompts}}},
 	{Type: TypeSetLanguage, Category: "call", Ports: ports("next"), config: func() any { return &SetLanguageConfig{} },

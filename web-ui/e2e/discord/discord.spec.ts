@@ -12,6 +12,16 @@ import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { confirm, dialog, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
 import { stackSecret } from '../roles.ts';
+import {
+	addStep,
+	deleteFlow,
+	draftOf,
+	leads,
+	newFlow,
+	openEnds,
+	panel,
+	saveDraft
+} from '../callflows/actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -69,6 +79,35 @@ test.describe('The bot', () => {
 	});
 });
 
+test('a call flow connects a call to the channel and goes on when nobody is there', async ({ page }) => {
+	await newFlow(page, 'E2E Discord', '869', /^An empty flow/);
+	await addStep(page, openEnds(page).first(), 'Connect to Discord');
+	const settings = panel(page, 'Connect to Discord');
+	await settings
+		.getByLabel('Discord channel', { exact: true })
+		.selectOption({ label: 'Support voice chat (853)' });
+	await expect(settings.getByLabel('Seconds the caller waits alone')).toHaveValue('60');
+	// Nobody there and not reachable share a line until they lead to different places
+	await expect(openEnds(page)).toHaveCount(1);
+	await addStep(page, openEnds(page).first(), 'Put the call through');
+	const to = panel(page, 'Put the call through').getByRole('combobox', { name: /^Destination/ });
+	await expect(to.getByRole('option', { name: /Support voice chat/ })).toHaveCount(0);
+	await to.selectOption({ label: 'Queue 700, Support line' });
+	await saveDraft(page);
+	const { draft, findings } = await draftOf(page);
+	expect(findings).toEqual([]);
+	expect(leads(draft, 'discord', 'no_answer')).toBe('transfer');
+	expect(leads(draft, 'discord', 'unavailable')).toBe('transfer');
+	await expectNoAxeViolations(page);
+
+	await page.getByRole('button', { name: 'Try it' }).click();
+	const tryIt = panel(page, 'Try it');
+	await tryIt.getByRole('button', { name: 'Nobody there' }).click();
+	await expect(tryIt.getByText('Sent the call on')).toBeVisible();
+	await tryIt.getByRole('button', { name: 'Close', exact: true }).click();
+	await deleteFlow(page, 'E2E Discord');
+});
+
 test.describe('The channels', () => {
 	test('the Discord tab has the Messaging head and tabs, and lists the seeded channel', async ({ page }) => {
 		await open(page, '/admin/messaging/discord', 'Messaging');
@@ -106,10 +145,18 @@ test.describe('The channels', () => {
 		await edit.getByRole('radio', { name: 'Everyone' }).check();
 		await edit.getByRole('checkbox', { name: /^Anyone who calls/ }).check();
 		await edit.getByLabel('PIN', { exact: true }).fill('4827');
+		await edit.getByLabel('The call goes to').selectOption({ label: 'Queue 700, Support line' });
+		await edit.getByLabel('Seconds a caller waits alone').fill('60');
 		await edit.getByRole('button', { name: 'Save' }).click();
 		await expect(toast(page, 'Lounge by phone is saved.')).toBeVisible();
 		await expect(row).toContainText('Inside: everyone');
 		await expect(row).toContainText('Outside: anyone with a shown number, with PIN');
+
+		// What was set is there again
+		await rowMenu(page, 'Actions for Lounge by phone', 'Change');
+		await expect(edit.getByLabel('The call goes to').locator('option:checked')).toHaveText(/Support line/);
+		await expect(edit.getByLabel('Seconds a caller waits alone')).toHaveValue('60');
+		await edit.getByRole('button', { name: 'Cancel' }).click();
 
 		await rowMenu(page, 'Actions for Lounge by phone', 'Delete');
 		await confirm(page, 'Delete the channel?', 'Delete');

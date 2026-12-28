@@ -5,6 +5,7 @@
  */
 
 import { formatNumber, formatWords } from '#lib/i18n/format.ts';
+import type { Destination } from '#lib/api/trunks.ts';
 import type {
 	BotState,
 	ChannelInput,
@@ -122,6 +123,8 @@ export interface ChannelForm {
 	remove_pin: boolean;
 	show_caller_name: boolean;
 	max_minutes: string;
+	alone_seconds: string;
+	fallback: Destination | null;
 }
 
 /** The form for a new channel or a channel to change. */
@@ -141,7 +144,9 @@ export function channelForm(c: DiscordChannel | null, defaultDepartment: string)
 			pin: '',
 			remove_pin: false,
 			show_caller_name: false,
-			max_minutes: '180'
+			max_minutes: '180',
+			alone_seconds: '0',
+			fallback: null
 		};
 	return {
 		department_id: c.department_id,
@@ -157,14 +162,20 @@ export function channelForm(c: DiscordChannel | null, defaultDepartment: string)
 		pin: '',
 		remove_pin: false,
 		show_caller_name: c.show_caller_name,
-		max_minutes: String(c.max_minutes)
+		max_minutes: String(c.max_minutes),
+		alone_seconds: String(c.alone_seconds),
+		fallback: c.fallback
 	};
 }
 
 /** What a save sends: all fields; the PIN only when it changes. */
 export function channelInput(f: ChannelForm): ChannelInput {
 	const [bot_id = '', guild_id = ''] = f.server.split('/');
-	const minutes = Number.parseInt(f.max_minutes, 10);
+	// What is no number is refused by the server, with the setting's own words
+	const whole = (s: string) => {
+		const n = Number.parseInt(s, 10);
+		return Number.isFinite(n) ? n : -1;
+	};
 	const body: ChannelInput = {
 		department_id: f.department_id,
 		bot_id,
@@ -178,7 +189,9 @@ export function channelInput(f: ChannelForm): ChannelInput {
 		outside_people: f.outside_people,
 		callers: parseCallers(f.callers),
 		show_caller_name: f.show_caller_name,
-		max_minutes: Number.isFinite(minutes) ? minutes : -1
+		max_minutes: whole(f.max_minutes),
+		alone_seconds: whole(f.alone_seconds),
+		fallback: f.fallback
 	};
 	if (f.remove_pin) body.pin = '';
 	else if (f.pin.trim() !== '') body.pin = f.pin.trim();

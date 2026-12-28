@@ -233,8 +233,10 @@ func (s *Service) channel(ctx context.Context, id string) (Channel, error) {
 }
 
 func engineChannel(c Channel) engine.DiscordChannel {
+	fallback := fallbackOf(c)
 	return engine.DiscordChannel{ID: c.ID, Number: c.Number, Name: c.Name, DepartmentID: c.DepartmentID, AskPIN: c.HasPIN,
-		MaxDuration: time.Duration(c.MaxMinutes) * time.Minute}
+		MaxDuration: time.Duration(c.MaxMinutes) * time.Minute, Alone: time.Duration(c.AloneSeconds) * time.Second,
+		Fallback: engine.Ref{Kind: engine.DestinationKind(fallback.Kind), ID: fallback.ID}}
 }
 
 // DiscordChannel implements engine.DiscordSource.
@@ -523,6 +525,8 @@ func (l *link) Callers(names []string) {
 }
 
 func (l *link) Rejoining() <-chan bool { return l.l.Rejoining() }
+
+func (l *link) PeopleChanged() <-chan struct{} { return l.l.PeopleChanged() }
 
 func (l *link) EndPrompt() string {
 	if l.l.Reason() == discord.ReasonLost {

@@ -31,6 +31,7 @@
 	import type { Designer } from './designer.svelte.ts';
 	import { stepIcon } from './icons.ts';
 	import { portLabel, PORT_KEY, RESULT_KEY, textOf } from './labels.ts';
+	import { portsOf } from './model.ts';
 	import { fillVars, readable, sentence } from './sentence.ts';
 	import type { TryCall } from './try.svelte.ts';
 	import type { Answer, Seen } from './try.ts';
@@ -358,6 +359,17 @@
 							>{t(
 								found ? 'callflows.story.try_lookup_found' : 'callflows.story.try_lookup_not_found'
 							)}</Button
+						>
+					{/each}
+				</div>
+			{:else if kind === 'discord'}
+				<p class="question">{t('callflows.story.try_discord')}</p>
+				<div class="choices">
+					{#each portsOf(call.ask.node, d.catalogue) as end (end)}
+						<Button
+							disabled={call.busy}
+							onclick={() => call.ask && give({ kind: 'discord', node: call.ask.node.id, end })}
+							>{portLabel(call.ask.node, end)}</Button
 						>
 					{/each}
 				</div>

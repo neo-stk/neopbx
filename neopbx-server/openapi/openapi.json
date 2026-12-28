@@ -72257,7 +72257,9 @@
                   },
                   "max_minutes": {
                     "type": "integer"
-                  }
+                  },
+                  "alone_seconds": {"type": "integer", "minimum": 0, "maximum": 3600, "description": "How many seconds a caller stays with nobody from Discord in the channel; 0 is without end."},
+                  "fallback": {"oneOf": [{"$ref": "#/components/schemas/Destination"}, {"type": "null"}], "description": "null for none; missing keeps it."}
                 }
               }
             }
@@ -72462,7 +72464,9 @@
                   },
                   "max_minutes": {
                     "type": "integer"
-                  }
+                  },
+                  "alone_seconds": {"type": "integer", "minimum": 0, "maximum": 3600, "description": "How many seconds a caller stays with nobody from Discord in the channel; 0 is without end."},
+                  "fallback": {"oneOf": [{"$ref": "#/components/schemas/Destination"}, {"type": "null"}], "description": "null for none; missing keeps it."}
                 }
               }
             }
@@ -91222,6 +91226,7 @@
         "required": [],
         "type": "object"
       },
+      "CallFlowConfigDiscord": {"additionalProperties": false, "description": "The settings of a discord component.", "properties": {"alone_seconds": {"maximum": 3600, "minimum": 0, "type": "integer"}, "channel_id": {"type": "string"}, "max_minutes": {"maximum": 1440, "minimum": 0, "type": "integer"}}, "required": [], "type": "object"},
       "CallFlowConfigDisconnect": {
         "additionalProperties": false,
         "description": "The settings of a disconnect component.",
@@ -92045,7 +92050,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "What the setting is: prompts, boolean, integer, text, expression, template, secret_template, variable, choice, keys, key, destination, branches, assignments, headers, extracts, times, dates, numbers, schedule or extension."
+            "description": "What the setting is: prompts, boolean, integer, text, expression, template, secret_template, variable, choice, keys, key, destination, branches, assignments, headers, extracts, times, dates, numbers, schedule, extension, language, queue, variables, flow or discord_channel."
           },
           "required": {
             "type": "boolean"
@@ -92226,6 +92231,7 @@
               {
                 "$ref": "#/components/schemas/CallFlowConfigTransfer"
               },
+              {"$ref": "#/components/schemas/CallFlowConfigDiscord"},
               {
                 "$ref": "#/components/schemas/CallFlowConfigDisconnect"
               },
@@ -92317,6 +92323,7 @@
               "input",
               "record",
               "transfer",
+              "discord",
               "disconnect",
               "set_language",
               "speech_input",
@@ -92661,6 +92668,7 @@
               "$ref": "#/components/schemas/CallFlowScriptQueue"
             }
           },
+          "discord": {"type": "array", "maxItems": 50, "items": {"$ref": "#/components/schemas/CallFlowScriptDiscord"}, "description": "How the caller's time in a Discord channel ends, by node, in order; the last entry holds for every further visit. A node not listed ended with people in the channel."},
           "max_seconds": {
             "type": "integer",
             "minimum": 0,
@@ -92683,6 +92691,7 @@
           }
         }
       },
+      "CallFlowScriptDiscord": {"type": "object", "additionalProperties": false, "description": "How a caller's time in a Discord channel ends in a test run.", "required": ["node_id", "end"], "properties": {"node_id": {"type": "string"}, "end": {"enum": ["no_answer", "unavailable", "not_allowed", "ended", "time_up"]}}},
       "CallFlowScriptLookup": {
         "type": "object",
         "additionalProperties": false,
@@ -107305,6 +107314,8 @@
           "has_pin",
           "show_caller_name",
           "max_minutes",
+          "alone_seconds",
+          "fallback",
           "created_at",
           "updated_at",
           "calls",
@@ -107388,6 +107399,8 @@
             "maximum": 1440,
             "description": "A call ends after this long; 0 for no limit."
           },
+          "alone_seconds": {"type": "integer", "minimum": 0, "maximum": 3600, "description": "How many seconds a caller stays with nobody from Discord in the channel; 0 is without end."},
+          "fallback": {"oneOf": [{"$ref": "#/components/schemas/Destination"}, {"type": "null"}], "description": "Where a call goes that came without a call flow when the channel cannot be reached or nobody is there; null tells the caller why and ends the call."},
           "created_at": {
             "type": "string",
             "format": "date-time",
