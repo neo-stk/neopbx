@@ -6632,6 +6632,10 @@
   "@updateNetwork": {
     "description": "Product key mobile.update.network"
   },
+  "updateNoPackage": "The new version has no package for this device.",
+  "@updateNoPackage": {
+    "description": "Product key mobile.update.no_package"
+  },
   "updateNoSpace": "There is not enough space on this phone for the update.",
   "@updateNoSpace": {
     "description": "Product key mobile.update.no_space"

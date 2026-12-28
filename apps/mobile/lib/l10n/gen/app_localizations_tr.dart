@@ -4604,6 +4604,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get updateNetwork => 'Android güncellemeyi denetleyemedi. Telefonu internete bağla ve tekrar dene.';
 
   @override
+  String get updateNoPackage => 'Yeni sürümde bu cihaz için paket yok.';
+
+  @override
   String get updateNoSpace => 'Bu telefonda güncelleme için yeterli yer yok.';
 
   @override

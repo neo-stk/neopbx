@@ -8313,6 +8313,7 @@
       "look": "Etsi päivityksiä",
       "looking": "Etsitään päivityksiä…",
       "network": "Android ei voinut tarkistaa päivitystä. Yhdistä puhelin internetiin ja yritä uudelleen.",
+      "no_package": "Uudessa versiossa ei ole pakettia tälle laitteelle.",
       "no_space": "Puhelimessa ei ole tarpeeksi tilaa päivitykselle.",
       "other_app": "NeoPBX:n asentanut sovellus myös päivittää sen.",
       "own_build": "Tämä kopio ei ole NeoPBX:n tekemä, joten se ei saa siltä päivityksiä.",

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -160,6 +161,11 @@ void main() {
       text.where((l) => l.isNotEmpty && !l.startsWith('#')).single.replaceAll(':', '').toLowerCase(),
       androidCertificate,
     );
+  });
+
+  test('the update is for the processor the app was built for, whatever the device has (#3295)', () {
+    expect(androidArch(Abi.androidArm64), 'arm64');
+    expect(androidArch(Abi.androidX64), 'x64');
   });
 
   group('a release with both apps', () {

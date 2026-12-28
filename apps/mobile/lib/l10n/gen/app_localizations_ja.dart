@@ -4521,6 +4521,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateNetwork => 'Android がアップデートを確認できませんでした。インターネットに接続してもう一度お試しください。';
 
   @override
+  String get updateNoPackage => '新しいバージョンには、このデバイス用のパッケージがありません。';
+
+  @override
   String get updateNoSpace => 'アップデートに必要な空き容量がありません。';
 
   @override

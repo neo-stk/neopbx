@@ -4621,6 +4621,9 @@ class AppLocalizationsHu extends AppLocalizations {
       'Az Android nem tudta ellenőrizni a frissítést. Csatlakoztasd a telefont az internethez, és próbáld újra.';
 
   @override
+  String get updateNoPackage => 'Az új verzióhoz nincs csomag ehhez az eszközhöz.';
+
+  @override
   String get updateNoSpace => 'Nincs elég hely a telefonon a frissítéshez.';
 
   @override

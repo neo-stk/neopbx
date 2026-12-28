@@ -4614,6 +4614,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get updateNetwork => 'Android tidak dapat memeriksa pembaruan. Hubungkan ponsel ke internet dan coba lagi.';
 
   @override
+  String get updateNoPackage => 'Versi baru tidak memiliki paket untuk perangkat ini.';
+
+  @override
   String get updateNoSpace => 'Ruang di ponsel ini tidak cukup untuk pembaruan.';
 
   @override

@@ -8313,6 +8313,7 @@
       "look": "Nach Updates suchen",
       "looking": "Suche nach Updates…",
       "network": "Android konnte das Update nicht prüfen. Verbinde das Telefon mit dem Internet und versuch es noch einmal.",
+      "no_package": "Die neue Version hat kein Paket für dieses Gerät.",
       "no_space": "Auf diesem Telefon ist nicht genug Platz für das Update.",
       "other_app": "Die App, die NeoPBX installiert hat, aktualisiert es auch.",
       "own_build": "Diese Kopie stammt nicht von NeoPBX und bekommt deshalb keine Updates.",

@@ -4594,6 +4594,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateNetwork => 'Android could not check the update. Connect the phone to the internet and try again.';
 
   @override
+  String get updateNoPackage => 'The new version has no package for this device.';
+
+  @override
   String get updateNoSpace => 'There is not enough space on this phone for the update.';
 
   @override

@@ -4523,6 +4523,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateNetwork => 'Android가 업데이트를 확인하지 못했습니다. 휴대전화를 인터넷에 연결하고 다시 시도하세요.';
 
   @override
+  String get updateNoPackage => '새 버전에는 이 기기용 패키지가 없습니다.';
+
+  @override
   String get updateNoSpace => '이 휴대전화에 업데이트할 공간이 부족합니다.';
 
   @override

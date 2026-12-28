@@ -4625,6 +4625,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Android no pudo comprobar la actualización. Conecta el teléfono a internet e inténtalo de nuevo.';
 
   @override
+  String get updateNoPackage => 'La nueva versión no tiene un paquete para este dispositivo.';
+
+  @override
   String get updateNoSpace => 'No hay espacio suficiente en este teléfono para la actualización.';
 
   @override

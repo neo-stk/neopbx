@@ -4603,6 +4603,9 @@ class AppLocalizationsDa extends AppLocalizations {
       'Android kunne ikke kontrollere opdateringen. Slut telefonen til internettet, og prøv igen.';
 
   @override
+  String get updateNoPackage => 'Den nye version har ingen pakke til denne enhed.';
+
+  @override
   String get updateNoSpace => 'Der er ikke plads nok på telefonen til opdateringen.';
 
   @override

@@ -144,6 +144,7 @@ class UpdatesSection extends ConsumerWidget {
               subtitle: switch (updates) {
                 AppUpdatesState(looking: true) => null,
                 AppUpdatesState(problem: UpdateProblem.badSignature) => l10n.desktopUpdateBadSignature,
+                AppUpdatesState(problem: UpdateProblem.noPackage) => l10n.updateNoPackage,
                 AppUpdatesState(problem: != null) => l10n.desktopUpdateCheckFailed,
                 AppUpdatesState(waitsForWifi: final v?) => l10n.updateWaitsWifi('$v'),
                 AppUpdatesState(checkedAt: != null) => l10n.updateUpToDate,

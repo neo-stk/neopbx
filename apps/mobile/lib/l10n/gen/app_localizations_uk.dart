@@ -4607,6 +4607,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get updateNetwork => 'Android не зміг перевірити оновлення. Під\'єднай телефон до інтернету й спробуй ще раз.';
 
   @override
+  String get updateNoPackage => 'Нова версія не має пакета для цього пристрою.';
+
+  @override
   String get updateNoSpace => 'На телефоні недостатньо місця для оновлення.';
 
   @override

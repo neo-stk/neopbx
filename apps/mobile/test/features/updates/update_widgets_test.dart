@@ -64,6 +64,12 @@ void main() {
     expect(find.byKey(const ValueKey('update-ready')), findsNothing);
   });
 
+  testWidgets('Settings says when the new version has no package for this device', (tester) async {
+    await show(tester, _Updates(const AppUpdatesState(problem: UpdateProblem.noPackage)));
+    expect(find.textContaining('The new version has no package for this device.'), findsOneWidget);
+    expect(find.textContaining('could not look'), findsNothing);
+  });
+
   testWidgets('Settings says who updates an app that does not do it itself, and shows nothing in a build for a store', (
     tester,
   ) async {

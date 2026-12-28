@@ -8313,6 +8313,7 @@
       "look": "尋找更新",
       "looking": "正在尋找更新…",
       "network": "Android 無法檢查更新。請將手機連上網路後再試一次。",
+      "no_package": "新版本沒有適用於此裝置的套件。",
       "no_space": "此手機空間不足，無法更新。",
       "other_app": "安裝 NeoPBX 的應用程式也會更新它。",
       "own_build": "此副本不是由 NeoPBX 製作，因此不會收到更新。",

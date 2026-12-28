@@ -1362,6 +1362,7 @@
   "updateLook": "查找更新",
   "updateLooking": "正在查找更新…",
   "updateNetwork": "Android 无法检查更新。请将手机连上网络后重试。",
+  "updateNoPackage": "新版本没有适用于此设备的安装包。",
   "updateNoSpace": "此手机空间不足，无法更新。",
   "updateOtherApp": "安装 NeoPBX 的应用也会更新它。",
   "updateOwnBuild": "此副本不是由 NeoPBX 制作，因此不会收到更新。",

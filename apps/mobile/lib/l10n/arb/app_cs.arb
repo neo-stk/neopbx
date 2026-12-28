@@ -1362,6 +1362,7 @@
   "updateLook": "Vyhledat aktualizace",
   "updateLooking": "Hledání aktualizací…",
   "updateNetwork": "Android nemohl aktualizaci ověřit. Připojte telefon k internetu a zkuste to znovu.",
+  "updateNoPackage": "Nová verze nemá balíček pro toto zařízení.",
   "updateNoSpace": "V telefonu není dost místa pro aktualizaci.",
   "updateOtherApp": "Aplikace, která NeoPBX nainstalovala, ji také aktualizuje.",
   "updateOwnBuild": "Tato kopie nepochází od NeoPBX, a proto od něj nedostává aktualizace.",

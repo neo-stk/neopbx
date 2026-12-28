@@ -4603,6 +4603,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Android không kiểm tra được bản cập nhật. Hãy kết nối điện thoại với internet và thử lại.';
 
   @override
+  String get updateNoPackage => 'Phiên bản mới không có gói cho thiết bị này.';
+
+  @override
   String get updateNoSpace => 'Điện thoại không đủ chỗ cho bản cập nhật.';
 
   @override

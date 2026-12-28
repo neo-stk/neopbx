@@ -4613,6 +4613,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get updateNetwork => 'Android ei voinut tarkistaa päivitystä. Yhdistä puhelin internetiin ja yritä uudelleen.';
 
   @override
+  String get updateNoPackage => 'Uudessa versiossa ei ole pakettia tälle laitteelle.';
+
+  @override
   String get updateNoSpace => 'Puhelimessa ei ole tarpeeksi tilaa päivitykselle.';
 
   @override

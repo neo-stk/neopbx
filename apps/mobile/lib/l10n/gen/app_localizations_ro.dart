@@ -4625,6 +4625,9 @@ class AppLocalizationsRo extends AppLocalizations {
       'Android nu a putut verifica actualizarea. Conectează telefonul la internet și încearcă din nou.';
 
   @override
+  String get updateNoPackage => 'Versiunea nouă nu are un pachet pentru acest dispozitiv.';
+
+  @override
   String get updateNoSpace => 'Nu este destul spațiu pe acest telefon pentru actualizare.';
 
   @override

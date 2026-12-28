@@ -1362,6 +1362,7 @@
   "updateLook": "업데이트 확인",
   "updateLooking": "업데이트 확인 중…",
   "updateNetwork": "Android가 업데이트를 확인하지 못했습니다. 휴대전화를 인터넷에 연결하고 다시 시도하세요.",
+  "updateNoPackage": "새 버전에는 이 기기용 패키지가 없습니다.",
   "updateNoSpace": "이 휴대전화에 업데이트할 공간이 부족합니다.",
   "updateOtherApp": "NeoPBX를 설치한 앱이 업데이트도 합니다.",
   "updateOwnBuild": "이 사본은 NeoPBX에서 만든 것이 아니어서 업데이트를 받지 않습니다.",

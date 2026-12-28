@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -37,6 +38,10 @@ enum UpdatesOff {
 /// What Android says about the installed app.
 typedef InstalledApp = ({UpdatesOff? off, int versionCode, String arch});
 
+/// The processor this copy of the app was built for, not the device's: a Chromebook runs the ARM app
+/// too, and its update is the ARM one (#3295).
+String androidArch(Abi abi) => abi == Abi.androidX64 ? 'x64' : 'arm64';
+
 /// The native side: channel org.neopbx.app/updates (AppUpdates.kt).
 class AppInstaller {
   AppInstaller([this._channel = const MethodChannel('org.neopbx.app/updates')]);
@@ -55,7 +60,6 @@ class AppInstaller {
   Future<InstalledApp> installed() async {
     final info = await _channel.invokeMapMethod<String, Object?>('info') ?? const {};
     final certificates = info['certificates'];
-    final abis = info['abis'];
     final code = info['versionCode'];
     return (
       off: info['fromAnotherApp'] != false
@@ -66,7 +70,7 @@ class AppInstaller {
           ? UpdatesOff.ownBuild
           : null,
       versionCode: code is int ? code : 0,
-      arch: abis is List && abis.isNotEmpty && abis.first == 'x86_64' ? 'x64' : 'arm64',
+      arch: androidArch(Abi.current()),
     );
   }
 

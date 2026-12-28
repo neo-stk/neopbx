@@ -8313,6 +8313,7 @@
       "look": "Naar updates zoeken",
       "looking": "Zoeken naar updates…",
       "network": "Android kon de update niet controleren. Verbind de telefoon met internet en probeer het opnieuw.",
+      "no_package": "De nieuwe versie heeft geen pakket voor dit apparaat.",
       "no_space": "Er is niet genoeg ruimte op deze telefoon voor de update.",
       "other_app": "De app die NeoPBX heeft geïnstalleerd, werkt het ook bij.",
       "own_build": "Deze kopie is niet door NeoPBX gemaakt en krijgt er dus geen updates van.",

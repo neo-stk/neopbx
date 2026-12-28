@@ -78,7 +78,6 @@ class AppUpdates private constructor(private val context: Context) {
             "versionCode" to own.versionCode,
             "fromAnotherApp" to UpdateCheck.fromAnotherApp(installer(), context.packageName),
             "allowed" to (restrictions.applicationRestrictions?.getBoolean(POLICY, true) ?: true),
-            "abis" to Build.SUPPORTED_ABIS.toList(),
         )
     }
 
