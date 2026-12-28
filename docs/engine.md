@@ -506,13 +506,23 @@ adopts the calls it can rebuild instead of ending them (#2016):
   counts as marked. It keeps its snapshot, and goes back to the takeover once Asterisk says what its
   mark is, or that it has none (#3028).
 - An emergency call Asterisk gives no answer about as the server starts goes on as it is, with every
-  channel marked as its own, and is taken over once Asterisk answers (#3230). It is asked about
-  every 5 seconds, and at once when one of its channels is answered or gone. A channel Asterisk
-  says nothing about is gone when the application's list no longer has it. A call that still rings
-  waits 10 seconds at most: it is then taken over with the caller's channel, the line's or the
-  snapshot left open, so a line that answers is connected and the next one is dialled. One that
-  talks is only given up on an answer. The doubt outlives a reconnect, also one after another
-  client had the application; then nothing but the call in doubt is taken over or ended.
+  channel marked as its own, and is taken over once Asterisk answers (#3230). It is asked about at
+  once, every 5 seconds, when one of its channels is answered or gone, and at the end of its wait,
+  always beside the loop. A channel Asterisk says nothing about is gone when the application's list
+  no longer has it. A call that still rings waits 10 seconds at most: it is then taken over with the
+  caller's channel, the line's or the snapshot left open, so a line that answers is connected and the
+  next one is dialled. One that talks is only given up on an answer. A snapshot that was read once is
+  kept for the takeover that follows, also when Asterisk does not tell it again. A caller without a
+  line whose snapshot nobody could read waits for it, since only the snapshot tells whether lines are
+  left to try. The doubt outlives a reconnect, also one after another client had the application; then
+  nothing but the call in doubt is taken over or ended.
+- An Asterisk that stands still holds the takeover up only briefly: after two commands in a row that
+  ran out, each further one of that look gets a twentieth of the command timeout (at least 50 ms)
+  until one is answered.
+- The orphan clean-up ends only what it found while that connection lasts. After another client had
+  the application, a marked channel nobody could pair is ended only when it has no snapshot: one that
+  has a snapshot is in a call of that client. The bridge of an unpaired call stays as long as one of
+  its channels is left alone.
 - An emergency call that was answered is never ended by a takeover, whatever its last snapshot says
   (#2625). The takeover goes on with the bridge of the call's id where there is one: a leg in it
   counts as answered, also when its channel cannot be read, and is preferred to another leg that is

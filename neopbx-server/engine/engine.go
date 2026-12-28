@@ -338,6 +338,9 @@ type Engine struct {
 	// theirs says that the last connect came after another client had the
 	// application: channels no call knows may be that client's.
 	theirs bool
+	// silences counts the commands in a row that ran out while the engine looks for
+	// calls to take over (command), nil at any other time.
+	silences *int
 	// pairUntil is how long marked channels may wait for a partner after the
 	// pairFor-th connect (emergencyPairWait)
 	pairFor   int
@@ -749,9 +752,29 @@ func (e *Engine) stopTimers() {
 	}
 }
 
+// takeoverSilences is how many commands of one look for calls to take over may run
+// out in a row before the rest of it gets a brief time each: Asterisk stands still,
+// and the loop serves no other call until the look is over.
+const takeoverSilences = 2
+
 // command returns a context for one Asterisk command.
 func (e *Engine) command() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(e.runCtx, e.cfg.CommandTimeout)
+	timeout, silences := e.cfg.CommandTimeout, e.silences
+	if silences == nil {
+		return context.WithTimeout(e.runCtx, timeout)
+	}
+	if *silences >= takeoverSilences {
+		timeout = max(timeout/20, min(timeout, 50*time.Millisecond))
+	}
+	ctx, cancel := context.WithTimeout(e.runCtx, timeout)
+	return ctx, func() {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			*silences++
+		} else {
+			*silences = 0
+		}
+		cancel()
+	}
 }
 
 func (e *Engine) now() time.Time { return e.clock.Now() }
@@ -1369,7 +1392,9 @@ func (e *Engine) findOrphans(about ...*doubt) {
 	if len(chans) == 0 && len(bridges) == 0 {
 		return
 	}
-	e.after(e.cfg.OrphanGrace, func() {
+	// The next connect looks anew: another client may have had the application by
+	// then, and what was nobody's may be its
+	e.whileConnected(e.cfg.OrphanGrace, func() {
 		for _, id := range chans {
 			if !e.unknownChannel(id) {
 				continue

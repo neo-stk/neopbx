@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -509,20 +510,14 @@ func (o *OutboundDial) recheck(c *Call) {
 	if o.winner != nil || c.ended {
 		return
 	}
-	again := false
-	for _, l := range o.lineLegs() {
-		if !l.unread {
-			continue
-		}
-		changed, silent := c.recheckLeg(l)
-		again = again || silent
-		if changed {
-			o.Event(c, l, nil)
-		}
-		if o.winner != nil || c.ended {
-			return
-		}
-	}
+	c.askAgain(o.lineLegs(), func() bool { return c.app == Application(o) && o.winner == nil }, func(l *Leg) { o.Event(c, l, nil) }, func(silent bool) {
+		o.rechecked(c, silent)
+	})
+}
+
+// rechecked is the rest of recheck, once Asterisk was asked about the line legs;
+// again says that it still told nothing about one.
+func (o *OutboundDial) rechecked(c *Call, again bool) {
 	var still []asterisk.ChannelID
 	for _, id := range o.doubtful {
 		if !c.e.unknownChannel(id) {
@@ -555,12 +550,53 @@ func (o *OutboundDial) recheck(c *Call) {
 	}
 }
 
-// recheckLeg asks Asterisk again about a leg a takeover could not read. changed
+// askAgain asks Asterisk again about those of the legs that a takeover could not
+// read, all at once and beside the loop: other calls do not wait for an Asterisk that
+// is silent about one. changed gets each that is gone or was answered, and then runs
+// with whether there is still no answer about one. Both only while the call goes on
+// and goesOn says so.
+func (c *Call) askAgain(legs []*Leg, goesOn func() bool, changed func(l *Leg), then func(silent bool)) {
+	legs = slices.DeleteFunc(slices.Clone(legs), func(l *Leg) bool { return !l.unread || l.Gone })
+	if len(legs) == 0 {
+		then(false)
+		return
+	}
+	ids := make([]asterisk.ChannelID, len(legs))
+	for i, l := range legs {
+		ids[i] = l.Channel
+	}
+	chans, errs := make([]asterisk.Channel, len(legs)), make([]error, len(legs))
+	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
+		var asked sync.WaitGroup
+		for i, id := range ids {
+			asked.Go(func() { chans[i], errs[i] = p.Channel(ctx, id) })
+		}
+		asked.Wait()
+		return nil
+	}, func(error) {
+		silent := false
+		for i, l := range legs {
+			if c.ended || !goesOn() {
+				return
+			}
+			if l.Gone || !l.unread {
+				continue // an event told it meanwhile
+			}
+			news, untold := c.legTold(l, chans[i], errs[i])
+			silent = silent || untold
+			if news {
+				changed(l)
+			}
+		}
+		if !c.ended && goesOn() {
+			then(silent)
+		}
+	})
+}
+
+// legTold takes what Asterisk said about a leg a takeover could not read. changed
 // says that it is gone or was answered, silent that there is still no answer.
-func (c *Call) recheckLeg(l *Leg) (changed, silent bool) {
-	ctx, cancel := c.e.command()
-	ch, err := c.e.port.Channel(ctx, l.Channel)
-	cancel()
+func (c *Call) legTold(l *Leg, ch asterisk.Channel, err error) (changed, silent bool) {
 	switch {
 	case errors.Is(err, asterisk.ErrNotFound):
 		l.unread = false

@@ -89,6 +89,8 @@ type snapStore struct {
 	known map[int]bool
 	// legacy: snapshots may still be in the channels (snapMarkerVar).
 	legacy bool
+	// begun is the connect at which begin had its answers (Engine.connects).
+	begun int
 	// loaded is set once the shards were read, or tried.
 	loaded bool
 	// stuck are the removals Asterisk did not take, for the retry.
@@ -308,15 +310,22 @@ func (st *snapStore) failed(failed []snapWrite, err error) {
 func (st *snapStore) begin() {
 	st.init()
 	e := st.e
+	if st.begun == e.connects {
+		return // adopt runs again
+	}
 	ctx, cancel := e.command()
 	v, err := e.port.GlobalVariable(ctx, snapMarkerVar)
 	cancel()
-	st.legacy = st.legacy || err == nil && v == "" // adopt may run again
+	st.legacy = st.legacy || err == nil && v == ""
+	told := err == nil
 	ctx, cancel = e.command()
-	if err := e.port.SetGlobalVariable(ctx, snapMarkerVar, "1"); err != nil {
+	if err = e.port.SetGlobalVariable(ctx, snapMarkerVar, "1"); err != nil {
 		e.log.Warn("could not mark the adoption snapshots as kept in globals", "err", err)
 	}
 	cancel()
+	if told && err == nil {
+		st.begun = e.connects
+	}
 }
 
 // loadShards reads the index shards whose contents are not known yet, up
