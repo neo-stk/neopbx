@@ -2018,12 +2018,13 @@ What wakes a phone that lies still:
 | | How often |
 |---|---|
 | The app's alarm (`USE_EXACT_ALARM`, on Android 12 `SCHEDULE_EXACT_ALARM`) | every 4 minutes; 10 where the person took that right away |
-| The server's ping on the SIP connection, and on the one for live events | every 30 seconds each |
+| The server's ping on the SIP connection and on the one for live events, both at the same moment | every 30 seconds |
 | Asterisk's OPTIONS | every 60 seconds |
 
 The app has timers of its own too, which run only while something else keeps the phone awake: a ping on both
 connections every 30 seconds and SIP's keep-alive every 25. An emulator does not stop them. Counted there over eight
-minutes, a phone sends or receives in about six short bursts a minute, and the server begins two to four of them.
+minutes, a phone sends or receives in about six short bursts a minute. The server begins two of them, since it pings all
+connections of a person together; people have moments of their own (`firstPing` in `console/ws/registry.go`).
 
 The notification says **Ready for calls**. A phone system that is away for more than 20 seconds is named there, and
 when all of them are, it says that calls do not ring now.
