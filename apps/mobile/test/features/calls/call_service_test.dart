@@ -5555,6 +5555,36 @@ void main() {
       expect(uas['fernhill'], isNot(same(removed)));
     });
 
+    test('a phone another copy took tries once when the app opens and once on a new network', () async {
+      await sync([_system('fernhill')]);
+      Future<void> taken() async {
+        uas['fernhill']!.onDisconnected!(4000, 'replaced');
+        await _pumpMicrotasks();
+        expect(service.registrationStateOf('fernhill'), ce.RegistrationState.failed);
+      }
+
+      await taken();
+      final starts = uaStarts;
+      await service.onAppResumed();
+      await _pumpMicrotasks();
+      expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
+
+      await taken();
+      connectivity.emit(const ce.NetworkStatus.online(ce.NetworkType.mobile));
+      await _pumpMicrotasks();
+      expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
+      expect(uaStarts, starts + 2);
+
+      await taken();
+      connectivity.emit(const ce.NetworkStatus.offline());
+      await _pumpMicrotasks();
+      expect(service.registrationStateOf('fernhill'), ce.RegistrationState.failed);
+      connectivity.emit(const ce.NetworkStatus.online(ce.NetworkType.mobile));
+      await _pumpMicrotasks();
+      expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
+      expect(uaStarts, starts + 3);
+    });
+
     // A refused password counts towards the block of the address, which an office shares (docs/security.md)
     for (final (reason, code, passwords) in const [
       (PhoneProblem.refused, '', 1),

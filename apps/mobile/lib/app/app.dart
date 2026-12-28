@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/logging/app_log.dart';
 import '../core/platform/desktop_platform.dart';
 import '../design/design.dart';
+import '../features/calls/call_over_pages.dart';
 import '../features/desktop/desktop_link.dart';
 import '../features/desktop/desktop_providers.dart';
 import '../features/desktop/fax_printer/paper_printers.dart';
@@ -176,7 +177,7 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
             // colours the app was started with
             systemNavigationBarContrastEnforced: false,
           ),
-          child: AppLockGate(child: child ?? const SizedBox.shrink()),
+          child: AppLockGate(child: CallOverPages(child: child ?? const SizedBox.shrink())),
         );
       },
     );

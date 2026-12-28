@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/api_caller.dart';
 import '../../core/api/app_session.dart';
 import '../../core/api/http_api_caller.dart';
 import '../../core/logging/app_log.dart';
@@ -749,11 +750,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     final hasFax = ref.watch(faxAvailableProvider);
-    final hasPrinter = isDesktopPlatform && hasFax && ref.watch(faxSendableBoxesProvider).value?.isNotEmpty == true;
+    // Who may send is asked each time Settings opens: the menu does not wait for it, the printer goes
+    // only when the server says no.
+    final sendable = isDesktopPlatform && hasFax ? ref.watch(faxSendableBoxesProvider) : null;
+    final hasPrinter =
+        sendable != null &&
+        switch (sendable.error) {
+          ApiException(status: 401 || 403) => false,
+          _ => sendable.value?.isEmpty != true,
+        };
     final faxAlert = LineRow(
       key: const ValueKey('settings-notify-fax'),
-      icon: hasPrinter ? NeoIcons.notifications : FaxIcons.fax,
-      label: hasPrinter ? l10n.settingsNotifications : l10n.settingsNotifyFax,
+      icon: isDesktopPlatform ? NeoIcons.notifications : FaxIcons.fax,
+      label: isDesktopPlatform ? l10n.settingsNotifications : l10n.settingsNotifyFax,
       switchValue: notifySettings.fax,
       onPressed: () =>
           unawaited(ref.read(notificationSettingsProvider.notifier).updateSettings((s) => s.copyWith(fax: !s.fax))),
@@ -771,7 +780,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ...permission,
       ...messages,
       voicemail,
-      if (hasFax && !hasPrinter) faxAlert,
+      if (hasFax && !isDesktopPlatform) faxAlert,
       missed,
     ];
 
@@ -933,8 +942,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           notifications: notificationsItems,
           permission: permission,
           printerManaged: hasPrinter && ref.watch(desktopPolicyProvider).value?.faxPrinter == true,
-          faxAlert: hasPrinter ? faxAlert : null,
-          hasFax: hasFax,
+          faxAlert: hasFax ? faxAlert : null,
+          hasPrinter: hasPrinter,
           security: securityItems,
           signOut: LineRow(
             icon: NeoIcons.signOut,

@@ -38,7 +38,7 @@ Future<WebSocket> openServerSocket(
   try {
     final uri = address.resolve(path, query);
     final key = base64.encode(List<int>.generate(16, (_) => Random.secure().nextInt(256)));
-    final request = await http.openUrl('GET', uri).timeout(timeout);
+    final request = await _request(http, uri, timeout);
     request.followRedirects = false;
     request.headers
       ..set(HttpHeaders.connectionHeader, 'Upgrade')
@@ -49,7 +49,7 @@ Future<WebSocket> openServerSocket(
     if (protocols.isNotEmpty) request.headers.set('Sec-WebSocket-Protocol', protocols.join(', '));
     final cookie = cookies.header;
     if (cookie != null) request.headers.set(HttpHeaders.cookieHeader, cookie);
-    final response = await request.close().timeout(timeout);
+    final response = await _answer(request, timeout);
     if (response.statusCode != HttpStatus.switchingProtocols) {
       await _discardSocket(response, timeout);
       throw SocketRefused(response.statusCode);
@@ -93,7 +93,7 @@ Future<WebSocket> openAppSocket(
     final headers = await authHeaders('GET', path);
     final uri = address.resolve(path, query);
     final key = base64.encode(List<int>.generate(16, (_) => Random.secure().nextInt(256)));
-    final request = await http.openUrl('GET', uri).timeout(timeout);
+    final request = await _request(http, uri, timeout);
     request.followRedirects = false;
     request.headers
       ..set(HttpHeaders.connectionHeader, 'Upgrade')
@@ -104,7 +104,7 @@ Future<WebSocket> openAppSocket(
     for (final entry in headers.entries) {
       request.headers.set(entry.key, entry.value);
     }
-    final response = await request.close().timeout(timeout);
+    final response = await _answer(request, timeout);
     if (response.statusCode != HttpStatus.switchingProtocols) {
       await _discardSocket(response, timeout);
       throw SocketRefused(response.statusCode);
@@ -127,6 +127,38 @@ Future<WebSocket> openAppSocket(
     if (ownsClient) http.close(force: true);
     rethrow;
   }
+}
+
+/// A connection that comes after [timeout] is closed, not kept.
+Future<HttpClientRequest> _request(HttpClient http, Uri uri, Duration timeout) {
+  final opening = http.openUrl('GET', uri);
+  return opening.timeout(
+    timeout,
+    onTimeout: () {
+      opening.then(_drop).ignore();
+      throw TimeoutException('websocket connection', timeout);
+    },
+  );
+}
+
+/// The server's answer. A handshake without one after [timeout] is given up
+/// with its connection: left open, the server would take it for the app's
+/// newest socket once the line moves again, and close the one in use.
+Future<HttpClientResponse> _answer(HttpClientRequest request, Duration timeout) {
+  final answer = request.close();
+  return answer.timeout(
+    timeout,
+    onTimeout: () {
+      answer.then((late) => _discardSocket(late, timeout)).ignore();
+      _drop(request);
+      throw TimeoutException('websocket handshake', timeout);
+    },
+  );
+}
+
+void _drop(HttpClientRequest request) {
+  request.done.ignore();
+  request.abort();
 }
 
 Future<void> _discardSocket(HttpClientResponse response, Duration timeout) async {

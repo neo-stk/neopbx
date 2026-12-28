@@ -22,6 +22,7 @@ import 'package:neopbx/features/desktop/shortcuts/global_shortcuts.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/updates/desktop_updater.dart';
 import 'package:neopbx/features/desktop/updates/update_providers.dart';
+import 'package:neopbx/features/fax/fax_models.dart';
 import 'package:neopbx/features/fax/fax_providers.dart';
 import 'package:neopbx/features/fax/fax_repository.dart';
 import 'package:neopbx/features/settings/call_audio_service.dart';
@@ -78,6 +79,32 @@ class _SilentLog extends AppLog {
   @override
   void log(String event, [Map<String, Object?> fields = const {}]) {}
 }
+
+/// A server that says who may send only when told to.
+class _SlowBoxes extends FakeFaxRepository {
+  final _asked = <Completer<List<FaxBoxInfo>>>[];
+
+  @override
+  Future<List<FaxBoxInfo>> sendableBoxes() {
+    final asked = Completer<List<FaxBoxInfo>>();
+    _asked.add(asked);
+    return asked.future;
+  }
+
+  void answer() {
+    for (final asked in _asked) {
+      asked.complete(boxes);
+    }
+    _asked.clear();
+  }
+}
+
+/// The menu's rows and where each stands.
+Map<String, double> _topics(WidgetTester tester) => {
+  for (final row in find.byType(LineRow).evaluate())
+    if (row.widget.key case ValueKey<String>(:final value) when value.startsWith('topic-'))
+      value: tester.getTopLeft(find.byWidget(row.widget)).dy,
+};
 
 Finder _topic(String name) => find.byKey(ValueKey('topic-$name'));
 Finder _label(String text) => find.descendant(of: find.byType(SettingsScreen), matching: find.text(text));
@@ -177,6 +204,23 @@ void main() {
     await tester.tap(_label('Dark'));
     await tester.pumpAndSettle();
     expect(container.read(themeModeProvider).value, ThemeMode.dark);
+  }, variant: _desktop);
+
+  testWidgets('the menu stands still: Fax is there before the server says who may send', (tester) async {
+    final fax = _SlowBoxes();
+    final container = await _show(tester, more: [faxRepositoryProvider.overrideWithValue(fax)]);
+    // Opened again: the server is asked each time
+    for (var i = 0; i < 2; i++) {
+      container.read(stripProvider.notifier).show(StripSection.recent);
+      await tester.pumpAndSettle();
+      container.read(stripProvider.notifier).show(StripSection.settings);
+      await tester.pump();
+      final before = _topics(tester);
+      fax.answer();
+      await tester.pumpAndSettle();
+      expect(before, _topics(tester));
+      expect(before.keys, contains('topic-fax'));
+    }
   }, variant: _desktop);
 
   testWidgets('the fax alert lives with the printer; other alerts keep their settings', (tester) async {
