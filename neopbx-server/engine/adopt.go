@@ -595,7 +595,13 @@ func (c *Call) lineStays(l *Leg) {
 // ok false for a channel without one. A channel it cannot ask about counts
 // as marked with no call: an orphan clean-up that is not sure leaves it.
 func (e *Engine) emergencyMarkOf(id asterisk.ChannelID) (callID string, role LegRole, ok bool) {
-	ctx, cancel := e.command()
+	return e.emergencyMarkWithin(e.command, id)
+}
+
+// emergencyMarkWithin is emergencyMarkOf with the time each question gets: command in
+// the loop, besideLoop beside it.
+func (e *Engine) emergencyMarkWithin(within questionTime, id asterisk.ChannelID) (callID string, role LegRole, ok bool) {
+	ctx, cancel := within()
 	v, err := e.port.Variable(ctx, id, EmergencyVar)
 	cancel()
 	switch {
@@ -1385,7 +1391,7 @@ func (e *Engine) endUnpaired(chans []unpairedChannel) {
 			back = append(back, id)
 			stays[asterisk.BridgeID(call)] = true
 			continue
-		case ok && e.talksUnpaired(call, id):
+		case ok && e.talksUnpaired(e.command, call, id):
 			stays[asterisk.BridgeID(call)] = true
 			u.bridge = asterisk.BridgeID(call)
 			talks[u.bridge] = append(talks[u.bridge], u)
@@ -1415,7 +1421,7 @@ func (e *Engine) watchUnpaired(bridge asterisk.BridgeID, chans []unpairedChannel
 		talk := true
 		e.beside(func(context.Context, asterisk.Port) error {
 			for _, u := range chans {
-				talk = talk && e.talksUnpaired(call, u.id)
+				talk = talk && e.talksUnpaired(e.besideLoop, call, u.id)
 			}
 			return nil
 		}, func(error) {
@@ -1433,9 +1439,10 @@ func (e *Engine) watchUnpaired(bridge asterisk.BridgeID, chans []unpairedChannel
 // that goes on without the engine. A mark that cannot be read counts as one.
 // When the bridge cannot be read, another channel of the application counts,
 // unless both are on lines and one of them only rings: those are hops of a dial
-// whose caller is gone. It only asks Asterisk, so it may run beside the loop.
-func (e *Engine) talksUnpaired(call string, id asterisk.ChannelID) bool {
-	ctx, cancel := e.command()
+// whose caller is gone. It only asks Asterisk, so it may run beside the loop, then
+// within besideLoop.
+func (e *Engine) talksUnpaired(within questionTime, call string, id asterisk.ChannelID) bool {
+	ctx, cancel := within()
 	br, err := e.port.Bridge(ctx, asterisk.BridgeID(call))
 	cancel()
 	if errors.Is(err, asterisk.ErrNotFound) {
@@ -1444,8 +1451,8 @@ func (e *Engine) talksUnpaired(call string, id asterisk.ChannelID) bool {
 	in, untold := br.Channels, err != nil
 	onLine, rings := false, false
 	if untold {
-		onLine, rings = e.lineRings(id)
-		ctx, cancel := e.command()
+		onLine, rings = e.lineRings(within, id)
+		ctx, cancel := within()
 		app, err := e.port.Application(ctx)
 		cancel()
 		if err != nil {
@@ -1457,21 +1464,21 @@ func (e *Engine) talksUnpaired(call string, id asterisk.ChannelID) bool {
 		if other == id {
 			return false
 		}
-		if of, _, ok := e.emergencyMarkOf(other); !ok || of != call && of != "" {
+		if of, _, ok := e.emergencyMarkWithin(within, other); !ok || of != call && of != "" {
 			return false
 		}
 		if !onLine {
 			return true
 		}
-		otherOnLine, otherRings := e.lineRings(other)
+		otherOnLine, otherRings := e.lineRings(within, other)
 		return !otherOnLine || !rings && !otherRings
 	})
 }
 
 // lineRings reports whether a channel is on a line, and whether it only rings
 // there. One that cannot be read is neither.
-func (e *Engine) lineRings(id asterisk.ChannelID) (onLine, rings bool) {
-	ctx, cancel := e.command()
+func (e *Engine) lineRings(within questionTime, id asterisk.ChannelID) (onLine, rings bool) {
+	ctx, cancel := within()
 	ch, err := e.port.Channel(ctx, id)
 	cancel()
 	onLine = err == nil && trunkOfEndpoint(ch.Endpoint()) != ""

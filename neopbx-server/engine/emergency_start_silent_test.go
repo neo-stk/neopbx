@@ -451,3 +451,38 @@ func TestNobodyWaitsForTheBridgeOfAnEmergencyTalkNoServerTook(t *testing.T) {
 		t.Errorf("the other calls wait: %v", err)
 	}
 }
+
+// The look at such a talk goes on beside the loop while the engine looks for calls to
+// take over again. Its questions are not that takeover's: they do not count as answers
+// or silences there, and get their full time.
+func TestALookAtATalkBesideATakeoverDoesNotCountInIt(t *testing.T) {
+	s, port := transferredTalk(t, 100*time.Millisecond)
+	s.advance(emergencyPairWait)
+	for len(port.asked) > 0 {
+		<-port.asked
+	}
+	s.clk.Advance(recheckEvery)
+	reached(t, "about the bridge of the first of the two", port.asked)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	silences, second := takeoverSilences, false
+	if err := s.eng.Exec(ctx, func() {
+		s.eng.silences = &silences // as in a takeover that Asterisk is silent about
+		select {
+		case <-port.asked: // the first look is over, with answers from Asterisk
+			second = true
+		case <-ctx.Done():
+		}
+		s.eng.silences = nil
+		s.eng.adopt()
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !second || silences != takeoverSilences {
+		t.Errorf("the second of the two was asked about %v, the takeover counts %d silences, want %d", second, silences, takeoverSilences)
+	}
+	s.advance(emergencyPairWait)
+	if !s.a1.TalksTo(s.b1) {
+		t.Errorf("the talk was ended: %v", s.ast.Leftovers())
+	}
+}

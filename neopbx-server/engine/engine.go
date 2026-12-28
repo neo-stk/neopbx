@@ -757,13 +757,21 @@ func (e *Engine) stopTimers() {
 // and the loop serves no other call until the look is over.
 const takeoverSilences = 2
 
+// questionTime gives one question its context: command, lookup or besideLoop.
+type questionTime func() (context.Context, context.CancelFunc)
+
 // lookup returns a context for a question to the database, which an Asterisk that
 // stands still does not shorten (command).
 func (e *Engine) lookup() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(e.runCtx, e.cfg.CommandTimeout)
 }
 
-// command returns a context for one Asterisk command.
+// besideLoop returns a context for one Asterisk command that runs beside the loop,
+// where command must not be called.
+func (e *Engine) besideLoop() (context.Context, context.CancelFunc) { return e.lookup() }
+
+// command returns a context for one Asterisk command. Loop only: it counts the
+// silences of a takeover.
 func (e *Engine) command() (context.Context, context.CancelFunc) {
 	timeout, silences := e.cfg.CommandTimeout, e.silences
 	if silences == nil {
