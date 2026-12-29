@@ -118,7 +118,7 @@ async function signInAndRegister(page: Page, username: string, password: string,
 	await page.waitForURL(/\/phone/);
 	await expect(page.getByRole('heading', { level: 1, name: 'Test your audio' })).toBeVisible();
 	await page.getByRole('button', { name: 'Start' }).click();
-	await expect(page.getByRole('group', { name: 'Keys' })).toBeVisible();
+	await expect(page.getByRole('combobox', { name: 'Name or number' })).toBeVisible();
 	await expect
 		.poll(
 			() =>
@@ -380,9 +380,7 @@ test('places a real call through Asterisk between two desktop apps with two-way 
 
 	// Caller (200) dials extension 202
 	const incomingWindowPromise = calleeApp.waitForEvent('window');
-	const pad = callerPage.getByRole('group', { name: 'Keys' });
-	for (const key of '202') await pad.getByRole('button', { name: key, exact: true }).click();
-	await expect(callerPage.getByRole('status', { name: '202' })).toBeVisible();
+	await callerPage.getByRole('combobox', { name: 'Name or number' }).fill('202');
 	await callerPage.locator('.np-call-button').click();
 	const callerCallId = await newestCallId(callerPage);
 

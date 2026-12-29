@@ -232,13 +232,13 @@ describe('what the field finds', () => {
 			entry({
 				numbers: [
 					{ kind: 'fax', number: '+493023125999' },
-					{ kind: 'mobile', number: '+491701234567' },
+					{ kind: 'mobile', number: '+493023125701' },
 					{ kind: 'work', number: '+493023125234' }
 				]
 			})
 		];
 		expect(findHits('praxis', { ...sources, entries }).map((h) => h.number)).toEqual(['+493023125234']);
-		expect(findHits('01701234', { ...sources, entries }).map((h) => h.number)).toEqual(['+491701234567']);
+		expect(findHits('0302312570', { ...sources, entries }).map((h) => h.number)).toEqual(['+493023125701']);
 		// One with nothing to call still opens
 		const mute = [entry({ numbers: [] })];
 		expect(findHits('praxis', { ...sources, entries: mute })[0]).toMatchObject({

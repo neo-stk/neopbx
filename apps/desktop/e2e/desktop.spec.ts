@@ -148,7 +148,7 @@ test('the first start checks the address and opens the server’s web caller', a
 	// The first run in this profile offers the audio test
 	await expect(phone.getByRole('heading', { level: 1, name: 'Test your audio' })).toBeVisible();
 	await phone.getByRole('button', { name: 'Start' }).click();
-	await expect(phone.getByRole('region', { name: 'Dial pad' })).toBeVisible();
+	await expect(phone.getByRole('combobox', { name: 'Name or number' })).toBeVisible();
 	expect(
 		await phone.evaluate(
 			() => (window as unknown as { neopbxDesktop?: { version: number } }).neopbxDesktop?.version
@@ -171,7 +171,7 @@ test('a tel: link puts its number on the dial pad', async () => {
 		.catch((error: unknown) => {
 			if (!confirmWin.isClosed()) throw error;
 		});
-	await expect(phone.getByRole('status', { name: '+49 30 23125 000' })).toBeVisible();
+	await expect(phone.getByRole('combobox', { name: 'Name or number' })).toHaveValue(/^\+49 ?30 ?23125 ?000$/);
 });
 
 test('the mini window stays on top at the corner of the screen and opens where it was moved to', async () => {

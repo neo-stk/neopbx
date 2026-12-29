@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 334 |
-| done | 146 |
+| planned | 333 |
+| done | 147 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -28,7 +28,7 @@ it names exist and pass.
 | 5 | Desk phones | 34 | 3 |
 | 6 | Reports and logs | 29 | 22 |
 | 7 | Security and system | 40 | 11 |
-| 8 | Chat and messaging | 26 | 0 |
+| 8 | Chat and messaging | 26 | 1 |
 | 9 | Call flows and API | 31 | 1 |
 | 10 | Speech and AI | 28 | 8 |
 | 11 | Video meetings | 26 | 5 |
