@@ -161,11 +161,9 @@ static.network.vlan.internet_port_priority = {{.Network.VLANPriority}}
 static.network.vlan.internet_port_enable = 0
 {{- end}}
 static.network.lldp.enable = {{if .Network.LLDP}}1{{else}}0{{end}}
-{{- if .Paging}}
 
-## Multicast paging ("Multicast Paging"): the groups the phone plays.
+## Multicast paging ("Multicast Paging"): the groups the phone plays. %NULL% clears a place without one.
 {{- range .Paging}}
-multicast.listen_address.{{.N}}.ip_address = {{v .Address}}
-multicast.listen_address.{{.N}}.label = {{v .Label}}
-{{- end}}
+multicast.listen_address.{{.N}}.ip_address = {{vc .Address}}
+multicast.listen_address.{{.N}}.label = {{vc .Label}}
 {{- end}}

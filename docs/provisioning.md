@@ -448,6 +448,10 @@ owner's acceptance run):
 - Answering by header: that a Yealink, Snom and Mitel phone answers a page and an intercom call, rings
   for every other call, and still takes calls with the setting that lets in the server alone
   (`sip.trust_ctrl`, `filter_registrar`, `sip whitelist`).
+- Yealink: that `%NULL%` clears a value on every firmware. A Yealink phone keeps what a file leaves out or
+  blank (`overwrite_mode` works in a boot file only, and NeoPBX serves none), so the files clear paging
+  groups by that name. The Auto Provisioning Guide V73.40 says so, V86.60 shows it for one parameter,
+  the guides in between do not mention it.
 - Older Yealink phones (nobody here has one; the list a person with a T46G checks is in the pull
   request that added them): that firmware 83 takes `static.lang.gui` (V83.10) and the 84 line
   `lang.gui`; that 28.83.0.136 completes TLS 1.2 with an ECDSA certificate and AES-GCM (the guide

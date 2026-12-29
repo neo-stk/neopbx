@@ -450,3 +450,48 @@ func TestCodecsTheModelLacksAreLeftOutWithAWarning(t *testing.T) {
 		}
 	}
 }
+
+// yealinkFiles are the settings of all files of a model for a profile.
+func yealinkFiles(t *testing.T, model string, change func(*Profile)) map[string][]string {
+	t.Helper()
+	c, drivers := testDrivers(t)
+	m := c.Model(model)
+	p := sampleProfile(model, "001565aabb01", 1)
+	if m.DECTHandsets > 0 {
+		p.Keys, p.Lines[0].Handset = nil, 1
+	}
+	change(&p)
+	out := map[string][]string{}
+	for _, spec := range drivers["yealink"].Files(m, p.MAC) {
+		r, err := drivers["yealink"].Render(spec, RenderInput{Profile: &p, Model: m, MAC: p.MAC})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for k, v := range yealinkLines(t, r.Body) {
+			out[k] = append(out[k], v...)
+		}
+	}
+	return out
+}
+
+// A Yealink phone keeps what a file leaves out or blank. A paging group taken
+// off the list is cleared by name, up to the last one a phone can have.
+func TestAYealinkForgetsRemovedPagingGroups(t *testing.T) {
+	groups := []PagingGroup{{Address: "239.1.1.1:5000", Label: "All"}, {Address: "239.1.1.2:5000"}}
+	for n := range len(groups) + 1 {
+		got := yealinkFiles(t, "yealink-t54w", func(p *Profile) { p.Paging = groups[:n] })
+		for i := 1; i <= 31; i++ {
+			address, label := "%NULL%", "%NULL%"
+			if i <= n {
+				address = groups[i-1].Address
+				if groups[i-1].Label != "" {
+					label = groups[i-1].Label
+				}
+			}
+			key := fmt.Sprintf("multicast.listen_address.%d.", i)
+			if a, l := one(t, got, key+"ip_address"), one(t, got, key+"label"); a != address || l != label {
+				t.Errorf("%d groups, place %d: %q %q, want %q %q", n, i, a, l, address, label)
+			}
+		}
+	}
+}
