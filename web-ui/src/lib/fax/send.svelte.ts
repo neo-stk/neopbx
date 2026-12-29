@@ -9,7 +9,7 @@
 
 import { ApiError } from '#lib/api/client.ts';
 import { getLimits, previewFax, sendFax, type Fax, type FaxLimits, type FaxPreview } from '#lib/api/fax.ts';
-import { listPhonebook } from '#lib/api/phonebook.ts';
+import { listPhonebook, type NumberKind, type PhonebookEntry } from '#lib/api/phonebook.ts';
 import { formatPhone } from '#lib/i18n/format.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
 import type { FaxDraft, FaxStore } from './store.svelte.ts';
@@ -25,10 +25,20 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 	});
 }
 
-/** A contact's fax number, for the To field */
+/** A contact's number, for the To field */
 export interface FaxContact {
 	name: string;
 	number: string;
+	/** What the phonebook says the number is */
+	kind?: NumberKind;
+}
+
+/** Every number of the contacts found: the fax numbers first, since many a fax is saved as another kind */
+export function faxContacts(items: readonly PhonebookEntry[]): FaxContact[] {
+	const all = items.flatMap((e) =>
+		e.numbers.map((n) => ({ name: e.display_name, number: n.number, kind: n.kind }))
+	);
+	return [...all.filter((n) => n.kind === 'fax'), ...all.filter((n) => n.kind !== 'fax')];
 }
 
 let limitsOnce: Promise<FaxLimits | null> | null = null;
@@ -59,6 +69,8 @@ export class FaxSend {
 	problem = $state('');
 	sending = $state(false);
 	matches = $state.raw<FaxContact[]>([]);
+	/** The name typed is in no contact with a number */
+	nobody = $state(false);
 	limits = $state.raw<FaxLimits | null>(null);
 	/** The page opened large to read before sending, null while the sender shows */
 	viewing = $state<number | null>(null);
@@ -135,6 +147,7 @@ export class FaxSend {
 	/** Typing in To: a name looks up contacts with a fax number */
 	typed(): void {
 		this.contact = null;
+		this.nobody = false;
 		const q = this.to.trim();
 		const my = ++this.searchGen;
 		if (q.length < 2 || /^[\d\s+()/-]+$/.test(q)) {
@@ -143,9 +156,8 @@ export class FaxSend {
 			listPhonebook({ search: q, limit: 20 })
 				.then((page) => {
 					if (my !== this.searchGen) return;
-					this.matches = page.items.flatMap((e) =>
-						e.numbers.filter((n) => n.kind === 'fax').map((n) => ({ name: e.display_name, number: n.number }))
-					);
+					this.matches = faxContacts(page.items);
+					this.nobody = !this.matches.length;
 				})
 				.catch(() => undefined);
 		}
