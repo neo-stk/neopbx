@@ -7,6 +7,8 @@
 -->
 <script lang="ts">
 	import ChatView from '#lib/chat/ChatView.svelte';
+	import NotAsThem from '#lib/shell/NotAsThem.svelte';
+	import { session } from '#lib/state/session.svelte.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 </script>
 
@@ -14,7 +16,11 @@
 	<div class="page-head">
 		<h1>{t('server.nav.chat')}</h1>
 	</div>
-	<ChatView base="/phone/chat/manage" settingsHref="/admin/messaging" />
+	{#if session.impersonation}
+		<NotAsThem />
+	{:else}
+		<ChatView base="/phone/chat/manage" settingsHref="/admin/messaging" />
+	{/if}
 </div>
 
 <style>

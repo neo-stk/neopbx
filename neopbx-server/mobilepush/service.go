@@ -404,6 +404,22 @@ type Item struct {
 	At         httpx.Time    `json:"at"`
 }
 
+// SignedInApp reports whether the credential is that of the push registration of
+// a device, or with device 0 of an account registration, whose sign-in goes on. A
+// store that does not answer counts as no.
+func (s *Service) SignedInApp(ctx context.Context, device int64, credential string) bool {
+	if s == nil || !validCredential(credential) {
+		return false
+	}
+	now := store.TimeValue(s.now())
+	query, args := `SELECT COUNT(*)`+deviceJoins+`WHERE `+deviceActive+` AND p.device_id = ? AND p.credential_hash = ?`, []any{now, now, device, digest(credential)}
+	if device == 0 {
+		query, args = `SELECT COUNT(*)`+installJoins+`WHERE `+installActive+` AND p.credential_hash = ?`, []any{now, now, digest(credential)}
+	}
+	var n int
+	return s.db.QueryRow(ctx, query, args...).Scan(&n) == nil && n > 0
+}
+
 func (s *Service) Pending(ctx context.Context, device int64, credential, handle string, limit, offset int) (out []Item, total int, err error) {
 	if !validCredential(credential) {
 		return nil, 0, ErrCredential

@@ -316,3 +316,22 @@ func TestOnOnlineBatchCoalescesSignInStormAndFlaps(t *testing.T) {
 		t.Fatalf("30 concurrent sign-ins were not coalesced: %d batches", batches)
 	}
 }
+
+// An admin who is signed in as somebody gets no word of their voicemail
+// messages and chats, and everything else as before.
+func TestAnAdminSignedInAsSomebodyGetsNoWordOfMessages(t *testing.T) {
+	for typ, held := range map[string]bool{
+		live.TypeChatMessage: true, live.TypeChatConversation: true, live.TypeChatRead: true, live.TypeChatTyping: true,
+		live.TypeVoicemailMessageCreated: true, live.TypeVoicemailMessageUpdated: true, live.TypeVoicemailMessageDeleted: true,
+		live.TypeVoicemailBoxUpdated: false, live.TypeStatus: false, live.TypeForwarding: false,
+	} {
+		for _, impersonating := range []bool{false, true} {
+			c, _ := newClient(t, "5")
+			c.impersonating = impersonating
+			c.queue(&live.Message{Type: typ, Audience: live.Audience{Extensions: []string{"5"}}})
+			if got, want := c.frame(10) != nil, !(held && impersonating); got != want {
+				t.Errorf("%s, an admin signed in as the person %v: sent %v, want %v", typ, impersonating, got, want)
+			}
+		}
+	}
+}

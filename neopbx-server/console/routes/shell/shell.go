@@ -10,6 +10,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -325,6 +326,12 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		routeutil.Internal(w, r, "navigation", err)
 		return
+	}
+	if p.Impersonator != nil {
+		// Their chats are closed while an admin is signed in as them
+		for i := range nav {
+			nav[i].Entries = slices.DeleteFunc(nav[i].Entries, func(e access.NavEntry) bool { return e.ID == "phone-chat" })
+		}
 	}
 	st := h.brand.State()
 	out := bootstrap{

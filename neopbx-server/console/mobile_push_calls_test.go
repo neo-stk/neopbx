@@ -175,65 +175,84 @@ func TestATestCallWakesOnlyThePersonsOwnApp(t *testing.T) {
 	})
 }
 
+// wokenPhone is a server with a call engine, where Nora (204) has a desk phone and
+// a sleeping phone app that a call wakes.
+type wokenPhone struct {
+	*server
+	relay        *fakeRelay
+	caller, desk *fake.Phone
+	asleep       *fake.Phone
+	// phone is Nora's session, which registered the app under its id with cred
+	phone     *client
+	app, cred string
+}
+
+func newWokenPhone(t *testing.T, db *store.DB) *wokenPhone {
+	t.Helper()
+	relay := newFakeRelay(t)
+	dir := t.TempDir()
+	src := &controlSource{dir: dir}
+	ast := fake.New(intclock.Real(), fake.Options{})
+	var mobile *mobilepush.Service
+	var svc *pbx.Service
+	s := newServerWith(t, db, nil, func(o *Options) {
+		o.Now = time.Now
+		var err error
+		mobile, err = mobilepush.New(mobilepush.Options{DB: db, Secret: o.Secret, Now: o.Now, HTTP: relay.srv.Client()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o.MobilePush = mobile
+		svc, err = pbx.New(pbx.Options{ConfigDir: dir, Source: src, Control: &pbxControl{}, Link: controlLink{ast}, Sink: mobile,
+			Tune: func(c *engine.Config) { c.Wakeable = mobile.Wakeable }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o.PBX = svc
+	})
+	svc.Start(context.Background())
+	t.Cleanup(svc.Stop)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); mobile.Run(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+
+	owner := s.setup()
+	owner.stepUp(ownerPassword)
+	owner.do("PATCH", pushSettingsPath, map[string]any{"mode": "own", "url": relay.srv.URL, "register": true}).want(t, 200, "register relay")
+	department := defaultDepartment(t, owner)
+	nora := s.addUser(owner, "nora", department, "user")
+	phone := s.login("nora", "nora-password", "192.0.2.50")
+	ext := owner.do("POST", "/api/extensions", map[string]any{"number": "204", "name": "Nora", "account_id": nora}).want(t, 201, "extension").data()["id"].(string)
+	callerExt := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Caller Example"}).want(t, 201, "caller").data()["id"].(string)
+	app, password := mobileDevice(t, owner, ext, "Nora phone")
+	desk := owner.do("POST", "/api/devices", map[string]any{"extension_id": ext, "name": "Desk", "kind": "desk_phone"}).want(t, 201, "desk").data()["id"].(string)
+	callerDev := owner.do("POST", "/api/devices", map[string]any{"extension_id": callerExt, "name": "Caller desk", "kind": "desk_phone"}).want(t, 201, "caller desk").data()["id"].(string)
+	cred := protocol.Handle() + protocol.Handle()
+	phone.headers["X-Neopbx-Sip-Password"] = password
+	phone.do("PUT", "/api/me/devices/"+app+"/push", pushRegistration(protocol.Android, strings.Repeat("d", 64), cred)).want(t, 200, "register")
+
+	src.mu.Lock()
+	src.users = []engine.Extension{{ID: ext, Number: "204", Name: "Nora", DepartmentID: department}, {ID: callerExt, Number: "201", Name: "Caller Example", DepartmentID: department}}
+	src.devices = []engine.Device{{ID: app, ExtensionID: ext}, {ID: desk, ExtensionID: ext}, {ID: callerDev, ExtensionID: callerExt}}
+	src.mu.Unlock()
+	if _, err := svc.Apply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	caller := ast.AddPhone("dev-"+callerDev, asterisk.Party{Name: "Caller Example", Number: "201"}, fake.Behaviour{})
+	deskPhone := ast.AddPhone("dev-"+desk, asterisk.Party{Name: "Nora", Number: "204"}, fake.Behaviour{})
+	asleep := ast.AddPhone("dev-"+app, asterisk.Party{Name: "Nora", Number: "204"}, fake.Behaviour{})
+	asleep.SetOnline(false)
+	return &wokenPhone{server: s, relay: relay, caller: caller, desk: deskPhone, asleep: asleep, phone: phone, app: app, cred: cred}
+}
+
 // A phone a wake rang declines the call (#860): it stops being offered,
 // the person's desk phone rings on, and declining twice or with another
 // credential is refused.
 func TestAWokenPhoneDeclinesItsCall(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
-		relay := newFakeRelay(t)
-		dir := t.TempDir()
-		src := &controlSource{dir: dir}
-		ast := fake.New(intclock.Real(), fake.Options{})
-		var mobile *mobilepush.Service
-		var svc *pbx.Service
-		s := newServerWith(t, db, nil, func(o *Options) {
-			o.Now = time.Now
-			var err error
-			mobile, err = mobilepush.New(mobilepush.Options{DB: db, Secret: o.Secret, Now: o.Now, HTTP: relay.srv.Client()})
-			if err != nil {
-				t.Fatal(err)
-			}
-			o.MobilePush = mobile
-			svc, err = pbx.New(pbx.Options{ConfigDir: dir, Source: src, Control: &pbxControl{}, Link: controlLink{ast}, Sink: mobile,
-				Tune: func(c *engine.Config) { c.Wakeable = mobile.Wakeable }})
-			if err != nil {
-				t.Fatal(err)
-			}
-			o.PBX = svc
-		})
-		svc.Start(context.Background())
-		t.Cleanup(svc.Stop)
-		ctx, cancel := context.WithCancel(t.Context())
-		done := make(chan struct{})
-		go func() { defer close(done); mobile.Run(ctx) }()
-		t.Cleanup(func() { cancel(); <-done })
-
-		owner := s.setup()
-		owner.stepUp(ownerPassword)
-		owner.do("PATCH", pushSettingsPath, map[string]any{"mode": "own", "url": relay.srv.URL, "register": true}).want(t, 200, "register relay")
-		department := defaultDepartment(t, owner)
-		nora := s.addUser(owner, "nora", department, "user")
-		phone := s.login("nora", "nora-password", "192.0.2.50")
-		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "204", "name": "Nora", "account_id": nora}).want(t, 201, "extension").data()["id"].(string)
-		callerExt := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Caller Example"}).want(t, 201, "caller").data()["id"].(string)
-		app, password := mobileDevice(t, owner, ext, "Nora phone")
-		desk := owner.do("POST", "/api/devices", map[string]any{"extension_id": ext, "name": "Desk", "kind": "desk_phone"}).want(t, 201, "desk").data()["id"].(string)
-		callerDev := owner.do("POST", "/api/devices", map[string]any{"extension_id": callerExt, "name": "Caller desk", "kind": "desk_phone"}).want(t, 201, "caller desk").data()["id"].(string)
-		cred := protocol.Handle() + protocol.Handle()
-		phone.headers["X-Neopbx-Sip-Password"] = password
-		phone.do("PUT", "/api/me/devices/"+app+"/push", pushRegistration(protocol.Android, strings.Repeat("d", 64), cred)).want(t, 200, "register")
-
-		src.mu.Lock()
-		src.users = []engine.Extension{{ID: ext, Number: "204", Name: "Nora", DepartmentID: department}, {ID: callerExt, Number: "201", Name: "Caller Example", DepartmentID: department}}
-		src.devices = []engine.Device{{ID: app, ExtensionID: ext}, {ID: desk, ExtensionID: ext}, {ID: callerDev, ExtensionID: callerExt}}
-		src.mu.Unlock()
-		if _, err := svc.Apply(context.Background()); err != nil {
-			t.Fatal(err)
-		}
-		caller := ast.AddPhone("dev-"+callerDev, asterisk.Party{Name: "Caller Example", Number: "201"}, fake.Behaviour{})
-		deskPhone := ast.AddPhone("dev-"+desk, asterisk.Party{Name: "Nora", Number: "204"}, fake.Behaviour{})
-		ast.AddPhone("dev-"+app, asterisk.Party{Name: "Nora", Number: "204"}, fake.Behaviour{}).SetOnline(false)
-
+		w := newWokenPhone(t, db)
+		s, relay, caller, deskPhone, app, cred := w.server, w.relay, w.caller, w.desk, w.app, w.cred
 		caller.Dial("204")
 		waitMobile(t, "the desk rings and the phone is woken", func() bool { return deskPhone.Ringing() && len(relay.sent()) == 1 })
 		handle := relay.sent()[0].Handle
@@ -420,6 +439,78 @@ func TestAWokenPhonesCallTakenAsAFax(t *testing.T) {
 				}
 			})
 		}
+	})
+}
+
+// At an address blocked after failed sign-ins a sleeping app belongs to the
+// phones that go on working there: a push wakes it, it reads who calls, and Answer
+// takes the call or Decline ends it. Nobody without its credential gets past the
+// block, and neither does the app once its sign-in ended.
+func TestAWokenAppTakesCallsWhereFailedSignInsBlockedTheAddress(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		w := newWokenPhone(t, db)
+		const here = "192.0.2.50" // where Nora signed in
+		if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+			_, err := security.CreateEntry(t.Context(), tx, w.clock.Now(), security.NewEntry{Action: security.ActionBlock, Address: here, Source: security.SourceWebSignIn})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		w.srv.security.Changed(t.Context())
+		// The app sends its device credential and no cookies
+		with := func(credential, method, path string, body any) answer {
+			c := w.client(here)
+			c.headers["Authorization"] = "Device " + credential
+			return c.send(method, path, body, "")
+		}
+		pending, decline := "/api/me/devices/"+w.app+"/push/pending", "/api/me/devices/"+w.app+"/push/decline"
+		refused := func(what string, a answer) {
+			t.Helper()
+			if a.status != 403 || a.code() != "address_blocked" {
+				t.Errorf("%s: %d %s", what, a.status, a.raw)
+			}
+		}
+		rings := func() (handle, call string) {
+			t.Helper()
+			pushes := func() (handles []string) {
+				for _, x := range w.relay.sent() {
+					if x.Kind == protocol.IncomingCall {
+						handles = append(handles, x.Handle)
+					}
+				}
+				return handles
+			}
+			before := len(pushes())
+			w.caller.Dial("204")
+			waitMobile(t, "the push", func() bool { return len(pushes()) == before+1 })
+			handle = pushes()[before]
+			items := with(w.cred, "GET", pending+"?handle="+handle, nil).want(t, 200, "who calls").items()
+			if len(items) != 1 || items[0].(map[string]any)["from_name"] != "Caller Example" {
+				t.Fatalf("who calls: %v", items)
+			}
+			return handle, items[0].(map[string]any)["item_id"].(string)
+		}
+
+		handle, _ := rings()
+		refused("another credential reads", with(newCredential(), "GET", pending+"?handle="+handle, nil))
+		refused("another credential declines", with(newCredential(), "POST", decline, map[string]any{"handle": handle}))
+		refused("another device's items", with(w.cred, "GET", "/api/me/devices/"+w.app+"1/push/pending", nil))
+		refused("the account's items with a device's credential", with(w.cred, "GET", "/api/me/push/pending", nil))
+		refused("the credential elsewhere", with(w.cred, "GET", "/api/me", nil))
+		refused("no credential", w.client(here).send("GET", pending, nil, ""))
+		with(w.cred, "POST", decline, map[string]any{"handle": handle}).want(t, 200, "decline")
+		w.caller.HangUp()
+		waitMobile(t, "the caller hung up", func() bool { return w.caller.Calls() == 0 })
+
+		_, call := rings()
+		w.asleep.SetOnline(true)
+		w.phone.do("POST", "/api/me/calls/"+call+"/answer", map[string]any{"device_id": w.app}).want(t, 200, "answer")
+		waitMobile(t, "the call at the app", w.asleep.Answer)
+		waitMobile(t, "the caller to talk", func() bool { return w.asleep.TalksTo(w.caller) })
+		w.caller.HangUp()
+
+		w.phone.do("POST", "/api/auth/logout", nil).want(t, 200, "sign out")
+		refused("the app once it is signed out", with(w.cred, "GET", pending, nil))
 	})
 }
 

@@ -27,7 +27,7 @@
 	import { searchable } from '#lib/speech/speech.ts';
 	import TranscriptPanel from '#lib/speech/TranscriptPanel.svelte';
 	import { HeldPushes } from '#lib/state/held-pushes.svelte.ts';
-	import { can, canWrite } from '#lib/state/session.svelte.ts';
+	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import {
 		EMPTY_SUPERVISOR_CALLS_VIEW,
 		callDurationSeconds,
@@ -906,18 +906,21 @@
 
 			<!-- MODE 3: Transcript search across recordings and voicemail -->
 		{:else}
-			<div class="source-bar" role="group" aria-label={t('speech.col_source')}>
-				{#each [{ value: '' as TranscriptSourceFilter, label: t('speech.source_any') }, { value: 'recording' as TranscriptSourceFilter, label: t('speech.source_recording') }, { value: 'voicemail' as TranscriptSourceFilter, label: t('speech.source_voicemail') }] as opt (opt.value)}
-					<button
-						type="button"
-						class={['chip', view.source === opt.value && 'is-active']}
-						aria-pressed={view.source === opt.value}
-						onclick={() => setTranscriptSource(opt.value)}
-					>
-						{opt.label}
-					</button>
-				{/each}
-			</div>
+			<!-- Only recordings are searched while an admin is signed in as somebody -->
+			{#if !session.impersonation}
+				<div class="source-bar" role="group" aria-label={t('speech.col_source')}>
+					{#each [{ value: '' as TranscriptSourceFilter, label: t('speech.source_any') }, { value: 'recording' as TranscriptSourceFilter, label: t('speech.source_recording') }, { value: 'voicemail' as TranscriptSourceFilter, label: t('speech.source_voicemail') }] as opt (opt.value)}
+						<button
+							type="button"
+							class={['chip', view.source === opt.value && 'is-active']}
+							aria-pressed={view.source === opt.value}
+							onclick={() => setTranscriptSource(opt.value)}
+						>
+							{opt.label}
+						</button>
+					{/each}
+				</div>
+			{/if}
 
 			{#if hitsLoading && hits.length === 0}
 				<div class="list-rows" aria-busy="true">

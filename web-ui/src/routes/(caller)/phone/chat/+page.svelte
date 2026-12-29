@@ -15,6 +15,8 @@
 	import { ui } from '#lib/caller/ui.svelte.ts';
 	import { SHOW_KEY } from '#lib/chat/logic.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import NotAsThem from '#lib/shell/NotAsThem.svelte';
+	import { session } from '#lib/state/session.svelte.ts';
 
 	const chat = callerChat.state;
 	const selected = $derived(page.url.searchParams.get('c'));
@@ -22,6 +24,7 @@
 	const person = $derived(ui.selected?.kind === 'party');
 
 	$effect(() => {
+		if (session.impersonation) return;
 		const s = SHOW_KEY[show] !== undefined ? show : '';
 		untrack(() => {
 			if (s !== chat.show || chat.listLoading) {
@@ -32,29 +35,43 @@
 	});
 
 	$effect(() => {
+		if (session.impersonation) return;
 		const id = selected;
 		untrack(() => {
 			if (id !== chat.selectedId) void chat.select(id, t('chat.load_failed'));
 		});
 	});
 
-	onMount(() => callerChat.acquire());
+	onMount(() => (session.impersonation ? undefined : callerChat.acquire()));
 </script>
 
 <h1 class="sr-only" tabindex="-1">{t('caller.tabs.chat')}</h1>
-<Split label={t('caller.tabs.chat')} open={!!selected || person} fixed={!person}>
-	{#snippet list()}<CallerChatList />{/snippet}
-	{#snippet side()}
-		{#if selected}
-			<div class="thread" hidden={person}>
-				{#key chat.selectedId}<CallerChatThread />{/key}
-			</div>
-		{/if}
-		{#if person}<PersonSide />{/if}
-	{/snippet}
-</Split>
+{#if session.impersonation}
+	<div class="closed"><NotAsThem /></div>
+{:else}
+	<Split label={t('caller.tabs.chat')} open={!!selected || person} fixed={!person}>
+		{#snippet list()}<CallerChatList />{/snippet}
+		{#snippet side()}
+			{#if selected}
+				<div class="thread" hidden={person}>
+					{#key chat.selectedId}<CallerChatThread />{/key}
+				</div>
+			{/if}
+			{#if person}<PersonSide />{/if}
+		{/snippet}
+	</Split>
+{/if}
 
 <style>
+	/* In line with the field above */
+	.closed {
+		padding-inline: 28px;
+	}
+	@media (max-width: 1099px) {
+		.closed {
+			padding-inline: var(--np-space-4);
+		}
+	}
 	.thread {
 		height: 100%;
 	}

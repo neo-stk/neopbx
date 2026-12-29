@@ -15,7 +15,7 @@
 	import { getBox, listMyBoxes, type Box, type MyBox } from '#lib/api/voicemail.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
-	import { can } from '#lib/state/session.svelte.ts';
+	import { can, session } from '#lib/state/session.svelte.ts';
 	import SegmentedFilter from '#lib/ui/SegmentedFilter.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Tabs from '#lib/ui/Tabs.svelte';
@@ -68,8 +68,10 @@
 	const canChange = $derived(!!box && (box.own || can('voicemail.edit')));
 	const canDelete = $derived(!!box && (member || can('voicemail.edit')));
 
+	const first = $derived(session.impersonation ? 'greetings' : 'messages');
 	const tabs = $derived([
-		{ id: 'messages', label: t('voicemail.tab_messages') },
+		// The messages are closed while an admin is signed in as the person
+		...(session.impersonation ? [] : [{ id: 'messages', label: t('voicemail.tab_messages') }]),
 		{ id: 'greetings', label: t('voicemail.tab_greetings') },
 		...(canChange ? [{ id: 'settings', label: t('voicemail.tab_settings') }] : [])
 	]);
@@ -121,9 +123,9 @@
 		{/if}
 		<Tabs
 			{tabs}
-			value={tabs.some((x) => x.id === tab) ? tab : 'messages'}
+			value={tabs.some((x) => x.id === tab) ? tab : first}
 			label={boxLabel(box)}
-			onchange={(id) => show({ tab: id === 'messages' ? null : id })}
+			onchange={(id) => show({ tab: id === first ? null : id })}
 		>
 			{#snippet children(id)}
 				{#if id === 'greetings'}

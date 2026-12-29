@@ -27,6 +27,7 @@ import { getForwarding } from '#lib/api/forwarding.ts';
 import { parkCall, type ParkedCall } from '#lib/api/parking.ts';
 import { listSMSNumbers } from '#lib/api/chat.ts';
 import { samePhoneNumber } from '#lib/caller/chat-peer.ts';
+import { session } from '#lib/state/session.svelte.ts';
 import {
 	answerMyCall,
 	callFromDevice,
@@ -291,7 +292,7 @@ class Caller {
 
 	private async loadSMS(): Promise<void> {
 		try {
-			this.hasSMS = (await listSMSNumbers()).some((n) => n.enabled);
+			this.hasSMS = !session.impersonation && (await listSMSNumbers()).some((n) => n.enabled);
 		} catch {
 			this.hasSMS = false;
 		}
