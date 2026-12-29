@@ -18731,6 +18731,104 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "postPhonePhonebook",
+        "tags": [
+          "phones"
+        ],
+        "summary": "A phone's phonebook, asked for with POST",
+        "description": "Snom desk phones ask for their phonebook with POST; the server reads no body. Only the phonebook's file name is answered, with the checks and the answers of GET; every other file is not there. Needs no sign-in.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The phone's id."
+          },
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The phone's token, 43 characters."
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The file name, as the phone asks for it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The phonebook, in the format of the phone's maker.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Refused, or nothing there. Every refusal gets the same answer: `404 page not found`. The fetch log says why.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from the address this minute.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until a request may be sent again.",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server's data could not be read.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/provisioning/mac/{file}": {

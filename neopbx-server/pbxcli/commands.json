@@ -26604,6 +26604,10 @@
       "reason": "What desk phones fetch, with their own URL, user agent and certificate; neopbx phones config shows the files."
     },
     {
+      "route": "POST /provisioning/{id}/{token}/{file}",
+      "reason": "How a Snom desk phone asks for its phonebook, with its own URL, user agent and certificate."
+    },
+    {
       "route": "GET /provisioning/mac/{file}",
       "reason": "What desk phones fetch through DHCP option 66 and SIP PnP; neopbx phones provisioning shows the address."
     },

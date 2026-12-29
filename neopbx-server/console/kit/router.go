@@ -246,8 +246,8 @@ type machineMark struct{ http.Handler }
 // no browser: an SMS provider's webhook. Such a request carries no
 // cookies, so a forged request from a browser could do nothing a server
 // could not do anyway; the route proves its caller by itself (a token in
-// the address, a signature). A request with cookies still needs the CSRF
-// token.
+// the address, a signature). A request with cookies, other than the CSRF
+// token's own, still needs the CSRF token.
 func MachineCall(next http.Handler) http.Handler { return &machineMark{Handler: next} }
 
 // MachineCallOf reports whether the route that answers r is a

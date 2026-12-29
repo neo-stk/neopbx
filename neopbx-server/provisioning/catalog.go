@@ -218,7 +218,7 @@ var (
 // new code needs a sentence there in every language.
 var UnconfirmedCodes = []string{
 	"user_agent_mac", "bootstrap_reboot", "device_ca_missing", "self_signed_trust", "redirect_answers",
-	"pnp_next_to_asterisk", "user_agent_firmware", "device_certificate_mac", "phonebook_paging",
+	"pnp_next_to_asterisk", "user_agent_firmware", "device_certificate_mac", "paging",
 	"sha1_certificates", "redirect_not_built", "user_agent_form", "common_files", "notify_events",
 	"first_contact_switch", "notify_auth", "redirect_partner", "tls_versions",
 }

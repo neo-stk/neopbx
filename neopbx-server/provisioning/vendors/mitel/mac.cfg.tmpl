@@ -59,6 +59,15 @@ time zone name: {{v .TimeZone}}
 tagging enabled: 1
 vlan id: {{.VLAN}}
 {{- end}}
+# The phonebook, a CSV directory the phone loads with its files; without one nothing is loaded or shown
+{{- with .Phonebook}}
+directory 1: {{v .URL}}
+directory 1 name: {{v .Name}}
+directory 1 enabled: 1
+{{- else}}
+directory 1:
+directory 1 enabled: 0
+{{- end}}
 {{- if .DailyResync}}
 auto resync mode: 1
 {{- end}}

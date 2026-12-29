@@ -135,6 +135,10 @@ func init() {
 			Name: "own-url-wrong-token", Path: "/provisioning/{phone}/not-the-token/001565aabb01.cfg", Roles: contract.Roles("system_admin"),
 			NoSession: true, Headers: map[string]string{"User-Agent": "Yealink SIP-T54W 96.86.0.100 00:15:65:aa:bb:01"},
 		},
+		contract.Case{
+			Name: "post-for-another-file", Method: "POST", Path: "/provisioning/{phone}/not-the-token/snom-000413AABB01.xml", Roles: contract.Roles("system_admin"),
+			NoCookies: true, Headers: map[string]string{"User-Agent": "Mozilla/4.0 (compatible; snomD385-SIP 10.1.198.19 1.1.5-dev 000413AABB01 SXM:0 UXM:0 UXMC:0)"},
+		},
 		// The phone is a desk phone, no DECT base: it has no handsets
 		contract.Case{
 			Name: "handset-of-a-desk-phone", Method: "PUT", Path: "/api/phones/{phone}/handsets/2",
