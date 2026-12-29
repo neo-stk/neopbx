@@ -154,6 +154,15 @@ void main() {
     await player.play();
     expect(native.argsOf('seek', 'positionMs').last, 0);
     expect(player.current.position, Duration.zero);
+
+    // Moved back from the end, it goes on from there.
+    native.playing = false;
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(player.current.status, VoicemailPlaybackStatus.completed);
+    await player.seek(const Duration(milliseconds: 1000));
+    await player.play();
+    expect(native.argsOf('seek', 'positionMs').last, 1000);
+    expect(player.current.position, const Duration(milliseconds: 1000));
   });
 
   test('a message played from the car plays as spoken media (#967)', () async {
