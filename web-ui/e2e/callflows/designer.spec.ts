@@ -380,6 +380,32 @@ test.describe('call flows as the owner', () => {
 		await saveDraft(page);
 	});
 
+	test('Escape takes a drag back: letting go afterwards places nothing', async ({ page, alone }) => {
+		await alone(SEEDED_FLOWS);
+		await openFlow(page, 'Order line');
+		const shop = (await step(page, 'Ask shop.example').boundingBox())!;
+		const start = { x: shop.x + 60, y: shop.y + 20 };
+		await page.mouse.move(start.x, start.y);
+		await page.mouse.down();
+		await page.mouse.move(start.x - 100, start.y + 60, { steps: 6 });
+		await expect
+			.poll(async () => (await step(page, 'Ask shop.example').boundingBox())!.x)
+			.toBeLessThan(shop.x - 50);
+		await page.keyboard.press('Escape');
+		await expect
+			.poll(async () => (await step(page, 'Ask shop.example').boundingBox())!.x)
+			.toBeCloseTo(shop.x, 0);
+		await page.mouse.move(start.x - 120, start.y + 70, { steps: 3 });
+		await page.mouse.up();
+		expect((await step(page, 'Ask shop.example').boundingBox())!.x).toBeCloseTo(shop.x, 0);
+		await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+		// The step is only taken, not opened, and the next drag works as ever
+		await expect(panel(page, 'Ask another system')).toHaveCount(0);
+		await drag(page, step(page, 'Looking it up'), plus(page, /^Add step at No key/));
+		await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+		await page.getByRole('button', { name: 'Undo' }).click();
+	});
+
 	test('a step from the sidebar goes on the line it is dropped at, and stands apart on free room', async ({
 		page
 	}) => {

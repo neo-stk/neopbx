@@ -334,6 +334,8 @@
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the page is drawn from it
 	const fingers = new Map<number, { x: number; y: number }>();
 	let moved = false;
+	/** A step or a line is being dragged on the map */
+	let carrying = false;
 	let grip: { kind: 'pan' } | { kind: 'place'; what: Placing } = { kind: 'pan' };
 	let from = { x: 0, y: 0 };
 	let creep: ReturnType<typeof setInterval> | undefined;
@@ -488,6 +490,7 @@
 		if (!moved) {
 			moved = true;
 			if (grip.kind === 'place') {
+				carrying = true;
 				d.placing = grip.what;
 				d.dragging = true;
 				if (grip.what.kind === 'move') {
@@ -525,23 +528,40 @@
 		carry(place(p));
 	}
 
-	function onup(e: PointerEvent) {
-		fingers.delete(e.pointerId);
-		if (fingers.size) return;
+	/** Ends the gesture; nothing that was dragged stays under the pointer */
+	function release() {
 		window.removeEventListener('pointermove', onmove);
 		window.removeEventListener('pointerup', onup);
 		window.removeEventListener('pointercancel', onup);
 		clearInterval(creep);
 		gesture = false;
+		if (!carrying) return;
+		carrying = false;
 		d.dragging = false;
-		const to = e.type === 'pointerup' ? drag?.over : '';
-		const { held } = d;
-		const by = taken?.by ?? { x: 0, y: 0 };
 		drag = null;
 		taken = null;
 		homes = null;
 		guide = [];
 		d.held = null;
+	}
+
+	// Escape takes back what waits for a place: then letting go places nothing any more
+	$effect(() => {
+		if (d.placing || !d.dragging) return;
+		untrack(() => {
+			if (!carrying) return;
+			fingers.clear();
+			release();
+		});
+	});
+
+	function onup(e: PointerEvent) {
+		fingers.delete(e.pointerId);
+		if (fingers.size) return;
+		const to = e.type === 'pointerup' ? drag?.over : '';
+		const { held } = d;
+		const by = taken?.by ?? { x: 0, y: 0 };
+		release();
 		if (!moved || grip.kind !== 'place') return;
 		const what = grip.what;
 		const ways = to ? target(to) : null;
@@ -566,10 +586,9 @@
 	}
 
 	$effect(() => () => {
-		clearInterval(creep);
-		window.removeEventListener('pointermove', onmove);
-		window.removeEventListener('pointerup', onup);
-		window.removeEventListener('pointercancel', onup);
+		// The list takes over in the middle of a drag
+		if (carrying) d.placing = null;
+		release();
 	});
 
 	/** A line with round corners; where ways part or meet, it leaves or joins the others at a right angle */
