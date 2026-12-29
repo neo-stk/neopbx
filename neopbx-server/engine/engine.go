@@ -349,8 +349,9 @@ type Engine struct {
 	// theirs says that the last connect came after another client had the
 	// application: channels no call knows may be that client's.
 	theirs bool
-	// theirsAt is when that connect was.
-	theirsAt time.Time
+	// stockAt is when the engine last compared its calls with Asterisk
+	// (takeStock).
+	stockAt time.Time
 	// silences counts the commands in a row that ran out while the engine looks for
 	// calls to take over (command), nil at any other time.
 	silences *int
@@ -1162,12 +1163,17 @@ func (e *Engine) forgetCall(c *Call) {
 // phones' own call screens, end it after two minutes.
 const ringsAtMost = 2 * time.Minute
 
-// callsUnknown says that a call may be up which the engine does not know. After
+// callsUnknown says that a call may be up of which the engine knows nothing. After
 // a start until it has taken the calls over from Asterisk, also when Asterisk
-// answers only later or not at all; and after another client had the
-// application, for as long as a call of that one may ring. Loop only.
+// answers only later or not at all. Then, for as long as such a call may ring:
+// after another client had the application, and while Asterisk does not say which
+// call a channel belongs to. A single call that is not taken over yet is known by
+// what was saved of it (savedOwnCalls). Loop only.
 func (e *Engine) callsUnknown() bool {
-	return !e.adopted || e.theirs && e.now().Sub(e.theirsAt) < ringsAtMost
+	if !e.adopted {
+		return true
+	}
+	return e.now().Sub(e.stockAt) < ringsAtMost && (e.theirs || e.untoldChannels())
 }
 
 // stockAgain is how long the engine waits before it asks Asterisk again for
@@ -1181,9 +1187,7 @@ const stockAgain = 5 * time.Second
 // not another client's: only then it takes calls over and removes orphans.
 func (e *Engine) takeStock(ours bool) {
 	e.theirs = !ours
-	if !ours {
-		e.theirsAt = e.now()
-	}
+	e.stockAt = e.now()
 	// The questions about what is in doubt went with the last connection
 	about := slices.Collect(maps.Keys(e.doubts))
 	if ours && len(about) > 0 {
@@ -1193,7 +1197,7 @@ func (e *Engine) takeStock(ours bool) {
 		for _, d := range about {
 			// What the other client did with the call nobody knows: only what
 			// Asterisk tells from now on counts
-			d.known = nil
+			d.known, d.saved = nil, nil
 			e.askDoubt(d)
 		}
 	}

@@ -810,9 +810,10 @@ type OwnCall struct {
 
 // OwnCalls returns the live calls a person takes part in on the devices of
 // their extension, oldest first. One of an extension they had stays among
-// them until it ends, but cannot move: the devices are someone else's. While a
-// call may be up that the engine does not know it is ErrCallsUnknown: a list
-// without a call says that the call is over.
+// them until it ends, but cannot move: the devices are someone else's. A list
+// without a call says that the call is over. So one that is not taken over yet
+// is listed as it was saved, and while a call may be up of which nothing is known
+// the answer is ErrCallsUnknown.
 func (e *Engine) OwnCalls(ctx context.Context, who Person) ([]OwnCall, error) {
 	return inLoop(ctx, e, func() ([]OwnCall, error) {
 		if e.callsUnknown() {
@@ -882,6 +883,10 @@ func (e *Engine) OwnCalls(ctx context.Context, who Person) ([]OwnCall, error) {
 			}
 			oc.Call = c.snapshot()
 			out = append(out, oc)
+		}
+		if saved := e.savedOwnCalls(who); len(saved) > 0 {
+			out = append(out, saved...)
+			slices.SortStableFunc(out, func(a, b OwnCall) int { return a.Call.StartedAt.Compare(b.Call.StartedAt) })
 		}
 		return out, nil
 	})

@@ -122,10 +122,20 @@ the people who may open it (`door`, [doors.md](doors.md)). The phone apps poll i
 answers without a permission and only the person's own calls: a person without `call.view` sees
 their calls here and in the web caller (#343).
 
-A call that is gone from the list is over. So while the server may not know every call that is up, it
-answers 503 `asterisk_unavailable` instead of a list without it: after a start until it has taken the
-calls over from Asterisk, for two minutes after another server had the phone system, and while it stops
-(#3346). Servers up to 1.4.0 answer with an empty list then. A client keeps what it had and asks again.
+A call that is gone from the list is over. So the server never leaves one out that may still be up
+(#3346):
+
+- After a start it takes the calls over from Asterisk. Until then it answers 503
+  `asterisk_unavailable` instead of a list, also while it stops.
+- A single call may take longer: Asterisk gives no answer about it, which can last until it does, or
+  the configuration of where it goes can't be read yet, for 30 seconds at most. The list shows such a
+  call as it was saved before the start, and it can't be moved.
+- When Asterisk doesn't say which call a channel belongs to, or another server had the phone system,
+  nothing is known of such a call. The answer is 503 then, for two minutes at most: no phone rings
+  longer.
+
+On a 503 a client keeps what it had and asks again. Servers up to 1.4.0 answer with a list without
+the call, or an empty one.
 
 ## Moving a live call
 
