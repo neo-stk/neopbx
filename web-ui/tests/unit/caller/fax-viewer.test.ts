@@ -121,8 +121,8 @@ test('To finds every number of a contact, the fax numbers first', () => {
 	const entry = (display_name: string, ...numbers: [string, string][]) =>
 		({ display_name, numbers: numbers.map(([kind, number]) => ({ kind, number })) }) as never;
 	const found = faxContacts([
-		entry('Family Kohl', ['home', '+4951112345']),
-		entry('Famous Prints', ['work', '+4951167890'], ['fax', '+4951167899'])
+		entry('Family Kohl', ['home', '+493023125418']),
+		entry('Famous Prints', ['work', '+493023125420'], ['fax', '+493023125421'])
 	]);
 	expect(found.map((c) => `${c.name} ${c.kind}`)).toEqual([
 		'Famous Prints fax',
