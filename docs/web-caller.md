@@ -57,7 +57,8 @@ JsSIP and the packages it brings (sdp-transform, events, debug, ms) are MIT and 
 console's port. It answers only an upgrade that:
 
 - comes from the console's origin (or one of `NEOPBX_WS_ALLOWED_ORIGINS`), checked by the socket
-  registry;
+  registry. A page over plain http at the server's name is another origin when the request came
+  over https or the console's saved address is https at that name;
 - carries the session cookie of an active session of an active account, not one that signs in as
   someone else and not one that must set up a second factor first, from an address the console's
   allow list takes;

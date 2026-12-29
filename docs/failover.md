@@ -35,7 +35,7 @@ one it has and was not made by itself (the manifest's secret fingerprint tells),
 check the manifest, the version, every checksum, the passphrase and the database, then keeps it
 in its backup folder and deletes the one before. A file whose manifest is another backup's than its
 name says is refused. A download ends at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`
-(20 GiB), and a larger one is not fetched: the sync fails and its error names the setting. Set it
+(20 GiB), and a larger one is not fetched: the sync's error names the setting. Set it
 higher on the standby when the active server's backups are larger.
 
 The backup counts for the source it came from: the active server's address, the target, and the
@@ -44,6 +44,23 @@ the failed health checks, syncs at once, and does not take over until it has che
 new source. That one replaces the old one in the backup folder. While the server takes over, the
 settings cannot be changed (409 `standby_busy`). While the server is a standby, its target cannot be
 deleted (409 `backup_target_used_by_standby`).
+
+**Whose backup it is.** A target is not trusted, and nobody looks at a backup before the standby
+restores it. So it takes only one that the saved passphrase opens, or one without a passphrase
+whose signature checks with a secret this server keeps from an earlier restore
+(`DATA_DIR/kept-secrets/`). Give the active server's schedule a passphrase and save the same one
+on the standby: without one a new standby cannot use the backups anyway, as they hold no keys. A
+file that does not pass is left out, and the next older one is tried. The sync's error names the
+file and the reason, also when an older backup was taken. The start of a file is checked before it
+is fetched, and one sync tries the passphrase on at most ten files and fetches at most three.
+
+At each sync the standby also checks the backup it has. If nothing vouches for it, it no longer
+counts: a takeover answers that there is no checked backup, and the sync takes the next one that
+passes. The same holds when its file is no longer in the backup folder, and the sync fetches it
+again while the target has it. While there is none, `failover.sync_failed` says so in the event log and the system
+notifications, at once and then once a day, and Admin home shows the reason. A file nothing vouches for stays in the
+backup folder. An admin who knows where it comes from restores it from the list of backups,
+confirmed by its name. That restore runs no hook, so the address has to be moved by hand.
 
 The database also holds which devices stay reachable for the call back after an emergency call
 ([web-caller.md](web-caller.md#an-emergency-call-when-the-device-or-the-session-ends)), sealed with
@@ -97,7 +114,9 @@ management interface) before the standby goes on.
    ([backup.md](backup.md#two-servers-with-the-same-id)). Admin home says so.
 
 The settings of the standby itself are gone after the takeover, because the database is the
-active server's. To have a standby again, set up the old active server as the new standby.
+active server's. To have a standby again, set up the old active server as the new standby, with a
+fresh data folder: with the old one it has the same secret as the new active server and takes that
+one's backups for its own.
 
 ## What a standby server does while it waits
 
@@ -160,7 +179,9 @@ folder and answers its health check; the standby takes the newest backup, skips 
 an older one, takes over after the third failed check, runs the hook, and after the restart's
 swap holds the active server's data and is active itself. A second test checks that without the
 automatic rule the standby only reports, that a backup with another passphrase is refused, and
-that a manual takeover leaves a restore waiting for the restart.
+that a manual takeover leaves a restore waiting for the restart. Others check that files nothing
+vouches for are left out, also one that is stored already, and that signed backups without a
+passphrase work where the standby keeps the active server's secret.
 
 ## Not built
 

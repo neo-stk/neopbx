@@ -88,6 +88,26 @@ describe('BackupSheet', () => {
 			{ name: 'Before the update', passphrase: 'correct horse battery', leave_out: [], target_ids: ['1'] }
 		]);
 	});
+
+	test('a backup with keys waits for the step-up and is then sent again', async () => {
+		server.reply('GET /api/backup-targets', { body: targets });
+		server.reply('POST /api/backups', fail(403, 'step_up_required', 'Confirm your password first.'));
+		const onstarted = vi.fn();
+		render(BackupSheet, { status: status.data as BackupStatus, onclose: vi.fn(), onstarted });
+		const user = userEvent.setup();
+		await user.type(screen.getByLabelText('Passphrase', { selector: 'input' }), 'correct horse battery');
+		await user.type(
+			screen.getByLabelText('Passphrase again', { selector: 'input' }),
+			'correct horse battery'
+		);
+		await user.click(screen.getByRole('button', { name: 'Start backup' }));
+		await waitFor(() => expect(stepUpRequest.open).toBe(true));
+		expect(onstarted).not.toHaveBeenCalled();
+		server.reply('POST /api/backups', { status: 202, body: operation });
+		stepUpRequest.finish(true);
+		await waitFor(() => expect(onstarted).toHaveBeenCalled());
+		expect(server.posted('POST /api/backups')).toHaveLength(2);
+	});
 });
 
 describe('RestoreDialog', () => {

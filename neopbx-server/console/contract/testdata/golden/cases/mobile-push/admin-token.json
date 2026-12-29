@@ -9,7 +9,10 @@
     "server.config",
     "device.edit"
    ]
-  }
+  },
+  "notes": [
+   "after a step-up"
+  ]
  },
  "answers": [
   {

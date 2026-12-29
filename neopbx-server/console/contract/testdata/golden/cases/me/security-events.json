@@ -2,7 +2,7 @@
  "id": "me/security-events",
  "request": {
   "method": "GET",
-  "path": "/api/me/security-events"
+  "path": "/api/me/security-events?limit=1"
  },
  "answers": [
   {

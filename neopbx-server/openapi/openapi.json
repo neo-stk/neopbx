@@ -11796,7 +11796,7 @@
         "operationId": "createToken",
         "tags": ["tokens"],
         "summary": "Make an API token",
-        "description": "Full (follows the creator) or scoped to permissions the creator holds, optionally read-only, with an end within a year. Browser sessions only.",
+        "description": "Full (follows the creator) or scoped to permissions the creator holds, optionally read-only, with an end within a year. Browser sessions only, after a step-up (403 `step_up_required`).",
         "x-permission": "token.create",
         "security": [
           { "session": [] }
@@ -17416,7 +17416,7 @@
         "operationId": "createBackup",
         "tags": ["backups"],
         "summary": "Make a backup",
-        "description": "Starts a backup in the background and answers its operation; GET /api/backups/status says when it is done. With a passphrase (at least 12 characters) the backup is encrypted and holds the server secret, the ARI password, the certificates and the settings file; without one it holds none of them. A passphrase needs `backup.restore` (403 permission_denied with `backup.run` alone). `leave_out` names optional groups (recordings) to leave out. `target_ids` are targets to copy it to. One backup or restore runs at a time (409 `backup_busy`). Needs `backup.run`.",
+        "description": "Starts a backup in the background and answers its operation; GET /api/backups/status says when it is done. With a passphrase (at least 12 characters) the backup is encrypted and holds the server secret, the ARI password, the certificates and the settings file; without one it holds none of them. A passphrase needs `backup.restore` (403 permission_denied with `backup.run` alone), and in a browser session a step-up (403 `step_up_required`); an API token needs none (decision P26). `leave_out` names optional groups (recordings) to leave out. `target_ids` are targets to copy it to. One backup or restore runs at a time (409 `backup_busy`). Needs `backup.run`.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -17594,7 +17594,7 @@
         "operationId": "setBackupSchedule",
         "tags": ["backups"],
         "summary": "Change the backup schedule",
-        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. So does a `frequency` with which the kept backups reach less far back.",
+        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`. In a browser session setting one, removing it and changing `target_ids` need a step-up (403 `step_up_required`). Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. So does a `frequency` with which the kept backups reach less far back.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -18156,7 +18156,7 @@
         "operationId": "createBackupTarget",
         "tags": ["backups"],
         "summary": "Add a backup target",
-        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. A target at the place of another one is refused with 409 `backup_target_same_place`: they would share their files. Secrets are stored sealed with the server secret. Needs `backup.restore`: backups leave the server there.",
+        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. A target at the place of another one is refused with 409 `backup_target_same_place`: they would share their files. Secrets are stored sealed with the server secret. A browser session needs a step-up first (403 `step_up_required`); an API token does not (decision P26). Needs `backup.restore`: backups leave the server there.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -18296,7 +18296,7 @@
         "operationId": "updateBackupTarget",
         "tags": ["backups"],
         "summary": "Change a backup target",
-        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. The place of another target is refused with 409 `backup_target_same_place`. Copies of recordings, voicemail, faxes and chats made before stay where they are: when the target then points to another server, account, folder, bucket or prefix without them, no copy is made or counts as removed until they are there or it points back, and Admin home says so (`backup_target_moved`). Needs `backup.restore`.",
+        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. The place of another target is refused with 409 `backup_target_same_place`. Copies of recordings, voicemail, faxes and chats made before stay where they are: when the target then points to another server, account, folder, bucket or prefix without them, no copy is made or counts as removed until they are there or it points back, and Admin home says so (`backup_target_moved`). A browser session needs a step-up first (403 `step_up_required`); an API token does not (decision P26). Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -62479,7 +62479,7 @@
           "chat"
         ],
         "summary": "List conversations",
-        "description": "The conversations the signed-in account may read, the newest first: its direct and group conversations, the conversation of each of its departments (made the first time), and the external conversations it took, that wait for it (an extension, ring group or queue it is in, with chat.view in their department), or that it supervises (chat.edit). 400 `chat_show_invalid`.",
+        "description": "The conversations the signed-in account may read, the newest first: its direct and group conversations, the conversation of each of its departments (made the first time), and the external conversations it took, that wait for it (an extension, ring group or queue it is in, with chat.view in their department), or that it supervises (chat.edit). 400 `chat_show_invalid`. A scoped API token gets them only when it names `chat.view` or `chat.edit`; the other routes of a conversation answer it 404 otherwise.",
         "security": [
           {
             "session": []
@@ -62592,7 +62592,7 @@
           "chat"
         ],
         "summary": "Start a conversation",
-        "description": "kind direct with account_id answers the conversation with that person, made when there is none (201) or as it is (200). kind group with title and account_ids makes a group with the account as its owner. kind external with channel sms, number_id (an SMS number of a department where the account holds chat.view), to (a number as people dial it) and an optional first body starts an SMS conversation the account owns; an open one with the same person is answered instead. People must be in a department the account reaches, never across companies. Writes `chat.conversation_created`. 400 `chat_kind_invalid`, `chat_self`, `chat_title_invalid`, `chat_members_invalid`, `chat_too_many_members`, `chat_crosses_companies`, `chat_number_invalid`; 404 `chat_person_not_found`, `chat_sms_number_not_found`; 409 `chat_channel_off`, `chat_contact_opted_out`.",
+        "description": "kind direct with account_id answers the conversation with that person, made when there is none (201) or as it is (200). kind group with title and account_ids makes a group with the account as its owner. kind external with channel sms, number_id (an SMS number of a department where the account holds chat.view), to (a number as people dial it) and an optional first body starts an SMS conversation the account owns; an open one with the same person is answered instead. People must be in a department the account reaches, never across companies. Writes `chat.conversation_created`. 400 `chat_kind_invalid`, `chat_self`, `chat_title_invalid`, `chat_members_invalid`, `chat_too_many_members`, `chat_crosses_companies`, `chat_number_invalid`; 404 `chat_person_not_found`, `chat_sms_number_not_found`; 409 `chat_channel_off`, `chat_contact_opted_out`. A scoped API token needs `chat.view` or `chat.edit` (403 permission_denied).",
         "security": [
           {
             "session": []
@@ -64393,7 +64393,7 @@
           "chat"
         ],
         "summary": "Upload a file to send",
-        "description": "A multipart form with the field file: PDF, Office and OpenDocument files, plain text and CSV, PNG, JPEG, GIF and WebP, whose content matches the name, up to `chat.max_file_bytes`; with a clamd set, checked for malware. A message takes it within a day (file_ids), or it is deleted. Writes `chat.file_uploaded`, or `chat.file_refused` for malware. 400 `chat_upload_missing`; 413 `chat_file_too_large`; 415 `chat_file_type_refused`; 422 `chat_file_infected`; 503 `chat_scan_failed`.",
+        "description": "A multipart form with the field file: PDF, Office and OpenDocument files, plain text and CSV, PNG, JPEG, GIF and WebP, whose content matches the name, up to `chat.max_file_bytes`; with a clamd set, checked for malware. A message takes it within a day (file_ids), or it is deleted. Writes `chat.file_uploaded`, or `chat.file_refused` for malware. 400 `chat_upload_missing`; 413 `chat_file_too_large`; 415 `chat_file_type_refused`; 422 `chat_file_infected`; 503 `chat_scan_failed`. A scoped API token needs `chat.view` or `chat.edit` (403 permission_denied).",
         "security": [
           {
             "session": []
@@ -64712,7 +64712,7 @@
           "chat"
         ],
         "summary": "List the people one may chat with",
-        "description": "Active accounts in the departments the account reaches (its own, those presence.view reaches, and published ones outside multi-company mode), without itself and without people whose extension has hide_in_phonebook.",
+        "description": "Active accounts in the departments the account reaches (its own, those presence.view reaches, and published ones outside multi-company mode), without itself and without people whose extension has hide_in_phonebook. A scoped API token needs `chat.view` or `chat.edit` (403 permission_denied).",
         "security": [
           {
             "session": []
@@ -64851,7 +64851,7 @@
           "chat"
         ],
         "summary": "Show the own chat settings",
-        "description": "Needs no permission.",
+        "description": "A session needs no permission. A scoped API token needs `chat.view` or `chat.edit` (403 permission_denied).",
         "security": [
           {
             "session": []
@@ -64904,7 +64904,7 @@
           "chat"
         ],
         "summary": "Change the own chat settings",
-        "description": "digest_mail turns the mails about missed messages on or off. Writes `chat.preferences_changed`.",
+        "description": "digest_mail turns the mails about missed messages on or off. Writes `chat.preferences_changed`. A scoped API token needs `chat.view` or `chat.edit` (403 permission_denied).",
         "security": [
           {
             "session": []
@@ -65576,7 +65576,7 @@
           "chat"
         ],
         "summary": "Change the chat's settings",
-        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. With the archive switched off (archive_target_id empty) chat retention deletes the messages the archive had not written yet on time again, and they are never archived; archive.not_archived_days counts their days, and so does the audit entry. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Switching the archive or its team chats off, or moving the archive to another target, counts too.",
+        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. With the archive switched off (archive_target_id empty) chat retention deletes the messages the archive had not written yet on time again, and they are never archived; archive.not_archived_days counts their days, and so does the audit entry. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Switching the archive or its team chats off, or moving the archive to another target, counts too. Another clamd_address also needs server.config from a system role (403 permission_denied).",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -72418,6 +72418,7 @@
           "discord"
         ],
         "summary": "List the Discord servers the bots are in",
+        "description": "In multi-company mode only those in which a department of the caller has a channel; whoever holds integration.edit gets all of them.",
         "x-permission": "discord.edit",
         "security": [
           {
@@ -72470,6 +72471,7 @@
           "discord"
         ],
         "summary": "List a Discord server's voice channels",
+        "description": "In multi-company mode a server that GET /api/discord/servers does not list answers 400 `discord_channel_invalid`.",
         "x-permission": "discord.edit",
         "security": [
           {
@@ -72541,7 +72543,7 @@
         }
       }
     },
-    "/api/discord/servers/{bot_id}/{guild_id}/roles": {"get": {"operationId": "listDiscordRoles", "tags": ["discord"], "summary": "List a Discord server's roles", "x-permission": "discord.edit", "security": [{"session": []}, {"apiToken": []}], "parameters": [{"name": "bot_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "The bot's id."}, {"name": "guild_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "The Discord server's id."}], "responses": {"200": {"description": "Done.", "content": {"application/json": {"schema": {"type": "object", "required": ["success", "data"], "additionalProperties": false, "properties": {"success": {"const": true}, "data": {"$ref": "#/components/schemas/DiscordRolePage"}}}}}}, "400": {"$ref": "#/components/responses/Error"}, "401": {"$ref": "#/components/responses/SignInRequired"}, "403": {"$ref": "#/components/responses/Forbidden"}, "409": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/RateLimited"}}}},
+    "/api/discord/servers/{bot_id}/{guild_id}/roles": {"get": {"operationId": "listDiscordRoles", "tags": ["discord"], "summary": "List a Discord server's roles", "description": "In multi-company mode a server that GET /api/discord/servers does not list answers 400 `discord_channel_invalid`.", "x-permission": "discord.edit", "security": [{"session": []}, {"apiToken": []}], "parameters": [{"name": "bot_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "The bot's id."}, {"name": "guild_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "The Discord server's id."}], "responses": {"200": {"description": "Done.", "content": {"application/json": {"schema": {"type": "object", "required": ["success", "data"], "additionalProperties": false, "properties": {"success": {"const": true}, "data": {"$ref": "#/components/schemas/DiscordRolePage"}}}}}}, "400": {"$ref": "#/components/responses/Error"}, "401": {"$ref": "#/components/responses/SignInRequired"}, "403": {"$ref": "#/components/responses/Forbidden"}, "409": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/RateLimited"}}}},
     "/api/discord/sounds/{sound}": {"get": {"operationId": "getDiscordSound", "tags": ["discord"], "summary": "Listen to a standard sound", "description": "What people in a Discord channel hear with the standard sound. 404 `not_found` for another name.", "security": [{"session": []}, {"apiToken": []}], "parameters": [{"name": "sound", "in": "path", "required": true, "schema": {"type": "string", "enum": ["join", "leave", "ring"]}, "description": "A caller joins, a caller leaves, a call rings."}], "responses": {"200": {"description": "The sound as 16 kHz mono WAV.", "content": {"audio/wav": {"schema": {"type": "string", "format": "binary"}}}}, "401": {"$ref": "#/components/responses/SignInRequired"}, "404": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/RateLimited"}}}},
     "/api/discord/channels": {
       "get": {
@@ -72623,7 +72625,7 @@
           "discord"
         ],
         "summary": "Set up a Discord channel callers can dial",
-        "description": "Needs discord.edit in the channel's department. The bot must see the voice channel.",
+        "description": "Needs discord.edit in the channel's department. The bot must see the voice channel. In multi-company mode the first channel of a department in a Discord server needs integration.edit too (403 permission_denied).",
         "x-permission": "discord.edit",
         "security": [
           {
@@ -72837,6 +72839,7 @@
           "discord"
         ],
         "summary": "Change a Discord channel and who may call into it",
+        "description": "In multi-company mode a new guild_id or department_id follows the rule of a new channel.",
         "x-permission": "discord.edit",
         "security": [
           {

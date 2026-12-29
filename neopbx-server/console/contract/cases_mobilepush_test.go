@@ -25,7 +25,7 @@ func init() {
 		contract.Case{Name: "settings-head", Method: "HEAD", Path: settings, Roles: admin},
 		contract.Case{Name: "settings-without-step-up", Path: settings, Method: "PATCH", Body: map[string]any{"mode": "off"}, Roles: all},
 		contract.Case{Name: "pending-without-device", Path: device + "/pending", Roles: all},
-		contract.Case{Name: "admin-token", Path: "/api/tokens", Method: "POST", Roles: admin, Body: map[string]any{"name": "Mobile push settings script", "permissions": []string{"server.config", "device.edit"}},
+		contract.Case{Name: "admin-token", Path: "/api/tokens", Method: "POST", StepUp: true, Roles: admin, Body: map[string]any{"name": "Mobile push settings script", "permissions": []string{"server.config", "device.edit"}},
 			Capture: map[string]string{"mobile_admin_token_id": "data.item.id"}, CaptureSecret: map[string]string{"mobile_admin_token": "data.token"}},
 		contract.Case{Name: "turn-off", Path: settings, Method: "PATCH", Headers: bearer, NoCookies: true, Body: map[string]any{"mode": "off"}, Roles: admin},
 		contract.Case{Name: "extension", Path: "/api/webcaller/me", Roles: admin, Capture: map[string]string{"mobile_extension": "data.extension.id"}, Volatile: []string{"?data.push.public_key"}},

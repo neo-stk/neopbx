@@ -71,7 +71,7 @@ func init() {
 			Body: map[string]any{"address": "192.168.1.30"},
 		},
 		contract.Case{
-			Name: "token", Method: "POST", Path: "/api/tokens",
+			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:          map[string]any{"name": "Site script", "permissions": []string{"trunk.edit"}},
 			Roles:         admin,
 			Capture:       map[string]string{"site_token_id": "data.item.id"},

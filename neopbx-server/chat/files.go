@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -16,6 +17,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,6 +27,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -242,6 +245,62 @@ type Scanner interface {
 type Clamd struct {
 	Address string
 	Timeout time.Duration
+	// NotSockets are the sockets of other programs on this server, which
+	// are never a clamd.
+	NotSockets []string
+}
+
+// clamdNetworks are where a clamd runs besides public addresses: this
+// server and its own networks. ssrfguard refuses the rest of what is not
+// public (link-local, multicast) and the cloud metadata addresses always.
+var clamdNetworks = []netip.Prefix{
+	netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128"),
+	netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("172.16.0.0/12"), netip.MustParsePrefix("192.168.0.0/16"),
+	netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("192.0.0.0/24"), netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("fc00::/7"),
+}
+
+// dial connects to the address, checked where the connection goes.
+func (c Clamd) dial(ctx context.Context, address string) (net.Conn, error) {
+	if !strings.HasPrefix(address, "/") {
+		return ssrfguard.Policy{Allowed: clamdNetworks}.Dialer(5*time.Second).DialContext(ctx, "tcp", address)
+	}
+	at, err := os.Stat(address)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range c.NotSockets {
+		if other, err := os.Stat(p); err == nil && os.SameFile(at, other) {
+			return nil, fmt.Errorf("%s is not clamd's socket", address)
+		}
+	}
+	d := net.Dialer{Timeout: 5 * time.Second}
+	return d.DialContext(ctx, "unix", address)
+}
+
+// ping asks whether a clamd answers at the address, and says where it
+// answered.
+func (c Clamd) ping(ctx context.Context, deadline time.Time) (string, error) {
+	conn, err := c.dial(ctx, c.Address)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(deadline)
+	if _, err := conn.Write([]byte("zPING\x00")); err != nil {
+		return "", err
+	}
+	reply, err := bufio.NewReader(io.LimitReader(conn, 64)).ReadString(0)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	if strings.TrimRight(reply, "\x00\n ") != "PONG" {
+		return "", errors.New("no clamd answers there")
+	}
+	if strings.HasPrefix(c.Address, "/") {
+		return c.Address, nil
+	}
+	return conn.RemoteAddr().String(), nil
 }
 
 // Scan sends data to clamd.
@@ -250,17 +309,17 @@ func (c Clamd) Scan(ctx context.Context, data []byte) (bool, string, error) {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	network := "tcp"
-	if strings.HasPrefix(c.Address, "/") {
-		network = "unix"
+	deadline := time.Now().Add(timeout)
+	at, err := c.ping(ctx, deadline)
+	if err != nil {
+		return false, "", err
 	}
-	d := net.Dialer{Timeout: 5 * time.Second}
-	conn, err := d.DialContext(ctx, network, c.Address)
+	conn, err := c.dial(ctx, at)
 	if err != nil {
 		return false, "", err
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(timeout))
+	_ = conn.SetDeadline(deadline)
 	if _, err := conn.Write([]byte("zINSTREAM\x00")); err != nil {
 		return false, "", err
 	}
@@ -299,7 +358,7 @@ func (s *Service) scanner(st Settings) Scanner {
 		return s.o.Scanner
 	}
 	if st.ClamdAddress != "" {
-		return Clamd{Address: st.ClamdAddress}
+		return Clamd{Address: st.ClamdAddress, NotSockets: s.o.OwnSockets}
 	}
 	return nil
 }
@@ -547,7 +606,7 @@ func (s *Service) ReadFile(ctx context.Context, v Viewer, id int64) (OpenFile, e
 			}
 			return OpenFile{}, err
 		}
-	} else if !uploader.Valid || uploader.Int64 != v.AccountID {
+	} else if !uploader.Valid || uploader.Int64 != v.AccountID || !v.OwnChats() {
 		return OpenFile{}, ErrFileNotFound
 	}
 	data, err := os.ReadFile(s.filePath(token))

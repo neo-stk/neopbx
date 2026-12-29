@@ -29,7 +29,7 @@ func init() {
 			Body: map[string]any{"action": "block", "address": "203.0.113.7"}, Roles: admins,
 		},
 		contract.Case{
-			Name: "token", Method: "POST", Path: "/api/tokens",
+			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:          map[string]any{"name": "Security script", "permissions": []string{"server.config"}},
 			Roles:         admin,
 			Capture:       map[string]string{"security_token_id": "data.item.id"},

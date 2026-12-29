@@ -53,7 +53,7 @@ func init() {
 			Body: map[string]any{"extension_id": "{ext}", "name": "Desk phone", "kind": "desk_phone"},
 		},
 		contract.Case{
-			Name: "device-token", Method: "POST", Path: "/api/tokens",
+			Name: "device-token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body: map[string]any{"name": "Calling script", "permissions": []string{"device.view", "device.edit"}},
 			As:   owner, Capture: map[string]string{"device_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"device_token": "data.token"},

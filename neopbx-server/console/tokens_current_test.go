@@ -4,8 +4,10 @@ import (
 	"context"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -236,5 +238,30 @@ func TestATokenListsOnlyItselfWithoutTokenCreate(t *testing.T) {
 			t.Errorf("Mia without token.create lists %v, want her three (#89)", got)
 		}
 		mia.do("DELETE", "/api/tokens/"+scopedID, nil).want(t, 200, "mia revokes her own")
+	})
+}
+
+// Making an API token takes a step-up of the last minutes. The token goes on
+// working after them.
+func TestMakingAnAPITokenAsksForAStepUp(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.ownStepUp = true
+		body := map[string]any{"name": "script", "full": true}
+		if a := owner.do("POST", "/api/tokens", body); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("without a step-up: %d %s", a.status, a.raw)
+		}
+		owner.stepUp(ownerPassword)
+		script := s.client("192.0.2.97")
+		script.bearer = owner.do("POST", "/api/tokens", body).want(t, 201, "after the step-up").data()["token"].(string)
+		s.clock.Add(authn.StepUpWindow + time.Second)
+		if a := owner.do("POST", "/api/tokens", body); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("once the step-up is over: %d %s", a.status, a.raw)
+		}
+		script.do("GET", "/api/users", nil).want(t, 200, "the token goes on")
+		if n := len(owner.do("GET", "/api/tokens", nil).want(t, 200, "tokens").items()); n != 1 {
+			t.Errorf("%d tokens, want 1", n)
+		}
 	})
 }

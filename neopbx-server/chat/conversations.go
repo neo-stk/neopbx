@@ -75,7 +75,7 @@ func (s *Service) People(ctx context.Context, v Viewer, search string, limit, of
 		if extID.Valid {
 			p.ExtensionID = idText(extID.Int64)
 		}
-		out = append(out, PersonResult{Person: p, Online: s.online(id), Departments: dept})
+		out = append(out, PersonResult{Person: p, Online: v.Grants.SeesPresence() && s.online(id), Departments: dept})
 	}
 	return out, total, rows.Err()
 }
@@ -743,7 +743,7 @@ func (s *Service) Members(ctx context.Context, v Viewer, id int64) ([]Member, er
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Member{Person: p, Role: r.role, Online: s.online(r.id), LastReadID: idText(r.lastRead), JoinedAt: r.joined})
+		out = append(out, Member{Person: p, Role: r.role, Online: v.Grants.SeesPresence() && s.online(r.id), LastReadID: idText(r.lastRead), JoinedAt: r.joined})
 	}
 	slices.SortFunc(out, func(a, b Member) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	return out, nil

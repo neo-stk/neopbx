@@ -658,7 +658,11 @@ extension for a scoped token (`access.Grants.ActsForSelf`). A route of one's own
 a scoped token with 403 `token_not_for_self` ("This token acts only through its permissions and
 has no extension of its own"), not with the answer for an account without an extension
 (`routeutil.RefuseTokenNotForSelf`). A route that also serves others, like the chat list, answers a
-scoped token without what reaches the account through its extension. Presence and statuses,
+scoped token without what reaches the account through its extension. The person's own chats (direct
+and group conversations, those of their departments, conversations with people outside that they
+took) take `chat.view` or `chat.edit` among the token's permissions, as their own meetings take
+`meeting.view`: without one the lists are empty, a conversation answers 404, and starting one,
+sending files, the list of people and the chat's preferences answer 403. Presence and statuses,
 in the API and on `/ws/api-events`, take `presence.view` among the token's permissions; the status
 of an extension also a permission over that extension
 ([presence.md](presence.md#who-may-see-whom)).
@@ -673,7 +677,7 @@ calls from the account's own extension; any other route answers 403 `token_purpo
 
 | Route | Who |
 |---|---|
-| `POST /api/tokens` | token.create, browser sessions only |
+| `POST /api/tokens` | token.create, browser sessions only, after a step-up |
 | `GET /api/tokens` | any account, for its own tokens; a token without token.create lists only itself; `all=1` (or `true`) needs token.manage from a system role |
 | `DELETE /api/tokens/{id}` | any account, for its own tokens (a token without token.create only itself); token.manage for anyone's |
 | `GET /api/tokens/current` | API tokens only: the token, its account and the permissions the request may use now |

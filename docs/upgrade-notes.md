@@ -11,6 +11,51 @@ the update. An update from the console doesn't bring it to a native install: run
 `sudo bash /opt/neopbx/neopbx.sh update --download` at a quiet moment, because calls end then. Until then **Hold** and
 **Resume** in the apps brings the sound back.
 
+## Standby servers need a passphrase on the active server's backups
+
+A standby server takes a backup only when its saved passphrase opens it, or when the backup is signed and the standby has
+the active server's secret from an earlier restore. Before the update, look at the active server's backup schedule. If it
+has no passphrase, set one there and enter the same one on the standby under **Settings**, **Backup and updates**,
+**Standby server**.
+
+Open Admin Home of the standby after the update. If a file on the target doesn't pass, it names the file and says why, and
+the standby goes on with the backup before it. If **Newest checked backup** is empty under **Standby server**, the standby
+waits for the next backup with a passphrase and can't take over until then. In an emergency, restore a backup from the
+standby's own list. You confirm it by its name. The hook doesn't run for that, so move the address yourself.
+
+## Your password for backups, backup targets and API tokens
+
+The console asks for your password again before it makes a backup with a passphrase, adds or changes a backup target, changes
+the passphrase or the targets of the backup schedule, or makes an API token. Scripts with an API token and the command line
+work as before.
+
+## Conversations go with the permission
+
+An SMS or website chat belongs to whoever took it while they have **See shared chats** in its department. When they move to
+another department, lose the permission, or their account is disabled, their open chats wait for the others within a minute.
+If nobody else can take one, the supervisors of the department get a push. Right after the update this can happen to chats
+that are open already.
+
+## Several companies on one server: who sets up a Discord channel
+
+This concerns servers with the switch for several companies on. The first channel of a company in a Discord server is made by
+somebody who may connect bots, an owner or system administrator. After that the company's own admins add more there.
+Channels that exist go on working. Each one names its department when an owner opens it under **Messaging**, **Discord**,
+and can be given to another one there.
+
+## The address of the malware check is a server setting
+
+Changing the address of clamd in the chat's settings needs **Change server settings** besides the permission for the chat.
+The address you have stays. The server asks clamd for an answer (`PING`) before it sends a file. If uploads fail after the
+update, the server log says why.
+
+## API tokens need a chat permission for the chat
+
+An API token with chosen permissions reads and writes the chats of the person who made it only when **See shared chats** or
+**Change chat, live chat and SMS settings** is among them. Without one, its lists are empty and it can't write. If a script
+of yours posts to the team chat, make it a new token with **See shared chats** or with all your permissions. Tokens with all
+your permissions work as before.
+
 ## Only an owner changes the mail server and where sign-ins go
 
 System administrators still see these settings, but only an owner changes them: the mail server, the console address, the

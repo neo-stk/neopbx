@@ -12,7 +12,10 @@
    "name": "Offsite S3",
    "prefix": "pbx",
    "region": "eu-central-1"
-  }
+  },
+  "notes": [
+   "after a step-up"
+  ]
  },
  "answers": [
   {

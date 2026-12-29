@@ -86,7 +86,7 @@ func init() {
 		},
 		contract.Case{Name: "provisioning-without-step-up", Path: "/api/phones/{phone}/provisioning", Roles: admin},
 		contract.Case{
-			Name: "token", Method: "POST", Path: "/api/tokens",
+			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:          map[string]any{"name": "Phones script", "permissions": []string{"server.config", "device.edit"}},
 			Roles:         admin,
 			Capture:       map[string]string{"phones_token_id": "data.item.id"},

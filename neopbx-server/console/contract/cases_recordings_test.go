@@ -65,7 +65,7 @@ func init() {
 			Body: map[string]any{"retention_days": 90},
 		},
 		contract.Case{
-			Name: "settings-token", Method: "POST", Path: "/api/tokens", Roles: contract.Roles("owner"),
+			Name: "settings-token", Method: "POST", Path: "/api/tokens", StepUp: true, Roles: contract.Roles("owner"),
 			Body:          map[string]any{"name": "Recording script", "permissions": []string{"server.config"}},
 			Capture:       map[string]string{"recording_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"recording_token": "data.token"},
@@ -98,7 +98,7 @@ func init() {
 			Query: url.Values{"leave_copy": {"/mnt/nas/recordings/5eed000000000005.wav"}}, Roles: contract.Roles("manager")},
 		// Nor does a script, whatever its rights
 		contract.Case{
-			Name: "delete-token", Method: "POST", Path: "/api/tokens", Roles: contract.Roles("owner"),
+			Name: "delete-token", Method: "POST", Path: "/api/tokens", StepUp: true, Roles: contract.Roles("owner"),
 			Body:          map[string]any{"name": "Deleting script", "permissions": []string{"recording.view", "recording.delete"}},
 			Capture:       map[string]string{"deleting_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"deleting_token": "data.token"},

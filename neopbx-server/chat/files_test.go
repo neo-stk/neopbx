@@ -11,14 +11,19 @@ import (
 	"io"
 	"log"
 	"net"
+	"net/netip"
 	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
@@ -158,8 +163,8 @@ func TestUploadsAreCheckedKeptAndOnlyTheirReadersOpenThem(t *testing.T) {
 	})
 }
 
-// fakeClamd answers one INSTREAM like clamd does: FOUND when the stream
-// holds the EICAR marker.
+// fakeClamd answers one PING or INSTREAM per connection like clamd does:
+// FOUND when the stream holds the EICAR marker.
 func fakeClamd(t *testing.T) string {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -175,8 +180,16 @@ func fakeClamd(t *testing.T) string {
 			}
 			go func(c net.Conn) {
 				defer c.Close()
-				cmd := make([]byte, 10)
-				if _, err := io.ReadFull(c, cmd); err != nil || string(cmd) != "zINSTREAM\x00" {
+				cmd := make([]byte, 6)
+				if _, err := io.ReadFull(c, cmd); err != nil {
+					return
+				}
+				if string(cmd) == "zPING\x00" {
+					_, _ = c.Write([]byte("PONG\x00"))
+					return
+				}
+				rest := make([]byte, 4)
+				if _, err := io.ReadFull(c, rest); err != nil || string(cmd)+string(rest) != "zINSTREAM\x00" {
 					return
 				}
 				var data []byte
@@ -218,6 +231,78 @@ func TestClamdSpeaksINSTREAM(t *testing.T) {
 	}
 	if _, _, err := (Clamd{Address: "127.0.0.1:1"}).Scan(context.Background(), []byte("x")); err == nil {
 		t.Error("a clamd that is not there answered")
+	}
+}
+
+// A file goes to a clamd: a program that answers its PING, at an address one
+// can have.
+func TestAFileGoesOnlyToAClamd(t *testing.T) {
+	// Another program: it takes what it gets and answers something else
+	listen := func(network, address string) (string, func() []byte) {
+		t.Helper()
+		l, err := net.Listen(network, address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mu sync.Mutex
+		var got []byte
+		t.Cleanup(func() { l.Close() })
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				b := make([]byte, 4096)
+				n, _ := c.Read(b)
+				mu.Lock()
+				got = append(got, b[:n]...)
+				mu.Unlock()
+				_, _ = c.Write([]byte("What?\x00"))
+				c.Close()
+			}
+		}()
+		return l.Addr().String(), func() []byte {
+			mu.Lock()
+			defer mu.Unlock()
+			return got
+		}
+	}
+	file := []byte("%PDF-1.7 the file")
+	other, got := listen("tcp", "127.0.0.1:0")
+	if _, _, err := (Clamd{Address: other, Timeout: 5 * time.Second}).Scan(t.Context(), file); err == nil {
+		t.Error("a program that is no clamd checked the file")
+	}
+	if string(got()) != "zPING\x00" {
+		t.Errorf("a program that is no clamd got %q, want the PING", got())
+	}
+	for _, address := range []string{"169.254.169.254:80", "[fe80::1]:3310", "0.0.0.0:3310", "224.0.0.1:3310", "100.100.100.200:80"} {
+		if _, _, err := (Clamd{Address: address, Timeout: 5 * time.Second}).Scan(t.Context(), file); !errors.Is(err, ssrfguard.ErrBlocked) {
+			t.Errorf("%s: %v", address, err)
+		}
+	}
+	for _, address := range []string{"10.1.2.3:3310", "192.168.10.4:3310", "172.18.0.2:3310", "[::1]:3310", "[fd12::4]:3310", "203.0.113.4:3310"} {
+		if err := (ssrfguard.Policy{Allowed: clamdNetworks}).Check(netip.MustParseAddrPort(address).Addr()); err != nil {
+			t.Errorf("a clamd at %s: %v", address, err)
+		}
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	own := filepath.Join(t.TempDir(), "other.sock")
+	_, gotOwn := listen("unix", own)
+	link := filepath.Join(t.TempDir(), "clamd.sock")
+	if err := os.Symlink(own, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, address := range []string{own, link} {
+		c := Clamd{Address: address, Timeout: 5 * time.Second, NotSockets: []string{"/run/not-there", own}}
+		if _, _, err := c.Scan(t.Context(), file); err == nil || !strings.Contains(err.Error(), "not clamd's socket") {
+			t.Errorf("%s: %v", address, err)
+		}
+	}
+	if len(gotOwn()) != 0 {
+		t.Errorf("the socket of another program got %q", gotOwn())
 	}
 }
 

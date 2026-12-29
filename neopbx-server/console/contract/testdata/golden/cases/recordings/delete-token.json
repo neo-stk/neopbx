@@ -9,7 +9,10 @@
     "recording.view",
     "recording.delete"
    ]
-  }
+  },
+  "notes": [
+   "after a step-up"
+  ]
  },
  "answers": [
   {

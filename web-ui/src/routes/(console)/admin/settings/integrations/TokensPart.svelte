@@ -15,6 +15,7 @@
 	import { pluralKey, t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { tokenState } from '#lib/people/people.ts';
+	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
@@ -234,6 +235,7 @@
 	{#if creating}
 		<TokenSheet onclose={() => (creating = false)} oncreated={() => void load()} />
 	{/if}
+	<StepUpHost />
 {/if}
 
 <style>

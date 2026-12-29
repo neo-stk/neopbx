@@ -11,8 +11,8 @@ var scheduleRevision = []string{"?data.revision"}
 
 // Backups. The seed made two backups (the newer one encrypted), the
 // folder target Fernhill NAS and a daily schedule. Download, upload and
-// restore need a step-up in a browser session: the system admin and the
-// owner show the refusal of their sessions, then work with a token each
+// restore need a step-up in a browser session, and so do a target, a
+// passphrase and the schedule's targets: the system admin and the owner show the refusal of their sessions, then work with a token each
 // makes and revokes. Downloading a backup with keys, uploading and
 // restoring need backup.restore, which only the owner holds (#263): the
 // system admin's token gets the backup without keys and refusals. Nothing here restores for real, which would restart the
@@ -45,7 +45,7 @@ func init() {
 		contract.Case{Name: "target-take-over-without-step-up", Method: "POST", Path: "/api/backup-targets/1/take-over", Roles: readers},
 		contract.Case{Name: "schedule", Path: "/api/backups/schedule", Volatile: scheduleRevision},
 		contract.Case{
-			Name: "schedule-save", Method: "PUT", Path: "/api/backups/schedule", Roles: admin, Volatile: scheduleRevision,
+			Name: "schedule-save", Method: "PUT", Path: "/api/backups/schedule", Roles: admin, StepUp: true, Volatile: scheduleRevision,
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "03:15", "weekday": 0,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
 		},
@@ -65,35 +65,52 @@ func init() {
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "keep_count": 0, "keep_days": 0},
 		},
 		contract.Case{
-			Name: "schedule-back", Method: "PUT", Path: "/api/backups/schedule", Roles: admin, Volatile: scheduleRevision,
+			Name: "schedule-back", Method: "PUT", Path: "/api/backups/schedule", Roles: admin, StepUp: true, Volatile: scheduleRevision,
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}},
 		},
 		contract.Case{Name: "targets", Path: "/api/backup-targets", Volatile: []string{"data.items[*].path"}},
 		contract.Case{
-			Name: "target-create", Method: "POST", Path: "/api/backup-targets", Roles: owner,
+			Name: "target-create", Method: "POST", Path: "/api/backup-targets", Roles: owner, StepUp: true,
 			Body:    map[string]any{"name": "Offsite S3", "kind": "s3", "endpoint": "https://s3.eu-central-1.amazonaws.com", "region": "eu-central-1", "bucket": "fernhill-pbx-backups", "access_key_id": "AKIDFERNHILLEXAMPLE", "secret_access_key": "{secret:e2e_password}"},
 			Capture: map[string]string{"target": "data.id"},
 		},
 		contract.Case{
-			Name: "target-same-place", Method: "POST", Path: "/api/backup-targets", Roles: owner,
+			Name: "target-same-place", Method: "POST", Path: "/api/backup-targets", Roles: owner, StepUp: true,
 			Body: map[string]any{"name": "Offsite S3 again", "kind": "s3", "endpoint": "https://S3.eu-central-1.amazonaws.com:443/", "region": "eu-central-1", "bucket": "fernhill-pbx-backups", "access_key_id": "AKIDFERNHILLEXAMPLE", "secret_access_key": "{secret:e2e_password}"},
 		},
 		contract.Case{
-			Name: "target-wrong-kind", Method: "POST", Path: "/api/backup-targets", Roles: owner,
+			Name: "target-wrong-kind", Method: "POST", Path: "/api/backup-targets", Roles: owner, StepUp: true,
 			Body: map[string]any{"name": "Floppy", "kind": "floppy"}, BadBody: "kind is folder, sftp or s3",
 		},
 		contract.Case{
-			Name: "target-no-secret", Method: "POST", Path: "/api/backup-targets", Roles: owner,
+			Name: "target-no-secret", Method: "POST", Path: "/api/backup-targets", Roles: owner, StepUp: true,
 			Body: map[string]any{"name": "Offsite SFTP", "kind": "sftp", "host": "backup.fernhill-it.example", "user": "pbx"},
 		},
 		contract.Case{
-			Name: "target-name-taken", Method: "POST", Path: "/api/backup-targets", Roles: owner,
+			Name: "target-name-taken", Method: "POST", Path: "/api/backup-targets", Roles: owner, StepUp: true,
 			Body: map[string]any{"name": "fernhill nas", "kind": "folder", "path": "/srv/neopbx-copies"},
+		},
+		contract.Case{
+			Name: "target-create-without-step-up", Method: "POST", Path: "/api/backup-targets", Roles: owner,
+			Body: map[string]any{"name": "Offsite folder", "kind": "folder", "path": "/srv/neopbx-offsite"},
+		},
+		contract.Case{
+			Name: "target-change-without-step-up", Method: "PATCH", Path: "/api/backup-targets/{target}", Roles: owner,
+			Body: map[string]any{"name": "Offsite folder", "kind": "folder", "path": "/srv/neopbx-offsite"},
+		},
+		contract.Case{
+			Name: "backup-with-keys-without-step-up", Method: "POST", Path: "/api/backups", Roles: owner,
+			Body: map[string]any{"name": "With keys", "passphrase": "a long passphrase for keys"},
+		},
+		contract.Case{
+			Name: "schedule-targets-without-step-up", Method: "PUT", Path: "/api/backups/schedule", Roles: readers,
+			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
+				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
 		},
 		contract.Case{Name: "target-get", Path: "/api/backup-targets/{target}", Roles: owner},
 		contract.Case{
-			Name: "target-change", Method: "PATCH", Path: "/api/backup-targets/{target}", Roles: owner,
+			Name: "target-change", Method: "PATCH", Path: "/api/backup-targets/{target}", Roles: owner, StepUp: true,
 			Body: map[string]any{"name": "Offsite S3", "kind": "s3", "enabled": false, "endpoint": "https://s3.eu-central-1.amazonaws.com",
 				"region": "eu-central-1", "bucket": "fernhill-pbx-backups", "prefix": "pbx", "access_key_id": "AKIDFERNHILLEXAMPLE"},
 		},
@@ -128,7 +145,7 @@ func init() {
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}, "passphrase": "a long passphrase for keys"},
 		},
 		contract.Case{
-			Name: "schedule-passphrase", Method: "PUT", Path: "/api/backups/schedule", As: "owner", Volatile: scheduleRevision,
+			Name: "schedule-passphrase", Method: "PUT", Path: "/api/backups/schedule", As: "owner", StepUp: true, Volatile: scheduleRevision,
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}, "passphrase": "a long passphrase for keys"},
 		},
@@ -139,12 +156,12 @@ func init() {
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
 		},
 		contract.Case{
-			Name: "schedule-targets", Method: "PUT", Path: "/api/backups/schedule", As: "owner", Volatile: scheduleRevision,
+			Name: "schedule-targets", Method: "PUT", Path: "/api/backups/schedule", As: "owner", StepUp: true, Volatile: scheduleRevision,
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
 		},
 		contract.Case{
-			Name: "schedule-passphrase-removed", Method: "PUT", Path: "/api/backups/schedule", As: "owner", Volatile: scheduleRevision,
+			Name: "schedule-passphrase-removed", Method: "PUT", Path: "/api/backups/schedule", As: "owner", StepUp: true, Volatile: scheduleRevision,
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}, "passphrase": ""},
 		},
@@ -154,7 +171,7 @@ func init() {
 			Body: map[string]any{"passphrase": "not the passphrase"},
 		},
 		contract.Case{
-			Name: "token", Method: "POST", Path: "/api/tokens", Roles: admin,
+			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true, Roles: admin,
 			Body:          map[string]any{"name": "Backup script", "permissions": []string{"backup.view", "backup.run"}},
 			Capture:       map[string]string{"backups_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"backups_token": "data.token"},
@@ -173,7 +190,7 @@ func init() {
 		contract.Case{Name: "delete-unknown", Method: "DELETE", Path: "/api/backups/neopbx-20261201-020000-manual-000000", Roles: admin},
 		contract.Case{Name: "token-revoke", Method: "DELETE", Path: "/api/tokens/{backups_token_id}", Roles: admin},
 		contract.Case{
-			Name: "owner-token", Method: "POST", Path: "/api/tokens", Roles: owner,
+			Name: "owner-token", Method: "POST", Path: "/api/tokens", StepUp: true, Roles: owner,
 			Body:          map[string]any{"name": "Restore script", "permissions": []string{"backup.view", "backup.run", "backup.restore"}},
 			Capture:       map[string]string{"owner_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"owner_backups_token": "data.token"},
@@ -197,7 +214,7 @@ func init() {
 		contract.Case{Name: "owner-token-revoke", Method: "DELETE", Path: "/api/tokens/{owner_token_id}", Roles: owner},
 		contract.Case{
 			// The owner: a system admin's passphrase is refused before its length
-			Name: "create-short-passphrase", Method: "POST", Path: "/api/backups", Roles: owner,
+			Name: "create-short-passphrase", Method: "POST", Path: "/api/backups", Roles: owner, StepUp: true,
 			Body: map[string]any{"name": "Contract run", "passphrase": "short"},
 		},
 		contract.Case{

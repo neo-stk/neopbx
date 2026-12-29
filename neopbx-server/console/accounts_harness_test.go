@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
 	"io"
@@ -24,6 +26,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/webui"
@@ -132,7 +135,10 @@ type client struct {
 	headers map[string]string
 	// noCSRF sends writes without fetching a token
 	noCSRF bool
-	https  bool
+	// ownStepUp leaves the step-up that making an API token takes to the
+	// test; otherwise do sees to it
+	ownStepUp bool
+	https     bool
 	// deadline ends each request's context after this long, so a request
 	// that waits on a lock fails instead of holding the test (0: none)
 	deadline time.Duration
@@ -268,7 +274,35 @@ func (c *client) do(method, path string, body any) answer {
 	if method != "GET" && method != "HEAD" && c.bearer == "" && !c.noCSRF {
 		tok = c.token()
 	}
+	if method == "POST" && path == "/api/tokens" && c.bearer == "" && !c.ownStepUp {
+		defer c.steppedUp()()
+	}
 	return c.send(method, path, body, tok)
+}
+
+// steppedUp gives the client's session a step-up for one request, by any
+// clock the server has, and answers what puts back the one it had: many
+// tests need an API token and are not about how it is made.
+func (c *client) steppedUp() func() {
+	c.t.Helper()
+	ck := c.cookies[session.CookieName]
+	if ck == nil {
+		return func() {}
+	}
+	ctx, hash := context.Background(), auth.HashToken(ck.Value)
+	var before sql.NullString
+	if err := c.s.db.QueryRow(ctx, `SELECT step_up_at FROM sessions WHERE token_hash = ?`, hash).Scan(&before); errors.Is(err, sql.ErrNoRows) {
+		return func() {}
+	} else if err != nil {
+		c.t.Fatal(err)
+	}
+	set := func(at any) {
+		if _, err := c.s.db.Exec(ctx, `UPDATE sessions SET step_up_at = ? WHERE token_hash = ?`, at, hash); err != nil {
+			c.t.Fatal(err)
+		}
+	}
+	set(store.TimeValue(time.Date(2999, 1, 1, 0, 0, 0, 0, time.UTC)))
+	return func() { set(before) }
 }
 
 // want fails the test when the answer's status is not status.

@@ -1,7 +1,12 @@
 package failover
 
 import (
+	"archive/tar"
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -9,10 +14,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"filippo.io/age"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
@@ -299,6 +307,327 @@ func TestAStandbyTakesOnlyABackupUnderItsOwnName(t *testing.T) {
 	next := a.backupTo(shared, passphrase)
 	if err := svc.Sync(ctx); err != nil || svc.State().BackupID != next.Manifest.ID {
 		t.Errorf("the next backup: %v, %+v", err, svc.State())
+	}
+}
+
+// plain makes a backup without a passphrase and a signature for the tests
+// out of another one, in the folder.
+func plain(t *testing.T, path, pass, dir string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := backup.ReadManifest(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := tar.NewReader(bytes.NewReader(raw))
+	for range 2 { // the manifest, then the payload
+		if _, err := tr.Next(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id, err := age.NewScryptIdentity(pass)
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, err := age.Decrypt(tr, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := io.ReadAll(open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(payload)
+	m.Encrypted, m.Signature = false, ""
+	m.Payload.File, m.Payload.SizeBytes, m.Payload.SHA256 = "payload.tar.gz", int64(len(payload)), hex.EncodeToString(sum[:])
+	manifest, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	tw := tar.NewWriter(&out)
+	for _, f := range []struct {
+		name string
+		data []byte
+	}{{"manifest.json", manifest}, {m.Payload.File, payload}} {
+		if err := tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o600, Size: int64(len(f.data)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write(f.data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	to := filepath.Join(dir, backup.FileName(m.ID))
+	if err := os.WriteFile(to, out.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return to
+}
+
+// at is backupTo by a clock of its own.
+func (s *server) at(now time.Time, dir, pass string) *backup.Info {
+	s.t.Helper()
+	env := s.env()
+	env.Now = func() time.Time { return now }
+	info, err := backup.Create(context.Background(), env, backup.CreateOptions{Kind: backup.KindScheduled, Passphrase: pass, Dir: dir})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return info
+}
+
+// A standby takes the newest backup that is its active server's. Newer files
+// that nothing shows to be are left out, and the sync names them.
+func TestAStandbyTakesOnlyBackupsOfItsActiveServer(t *testing.T) {
+	ctx := t.Context()
+	shared := t.TempDir()
+	a, b, c := newServer(t, "active"), newServer(t, "standby"), newServer(t, "another")
+	pass := passphrase
+	var restarts atomic.Int32
+	svc := standby(t, b, "http://127.0.0.1:9", shared, &pass, &restarts, nil)
+	now := time.Now()
+	first := a.at(now.Add(-2*time.Hour), shared, passphrase)
+	const theirs = "another server's passphrase"
+	soon := plain(t, c.at(now.Add(-time.Hour), t.TempDir(), theirs).Path, theirs, shared)
+	plain(t, c.at(now.AddDate(50, 0, 0), t.TempDir(), theirs).Path, theirs, shared)
+	c.at(now.AddDate(40, 0, 0), shared, theirs)
+	c.at(now.AddDate(30, 0, 0), shared, "")
+
+	if err := svc.Sync(ctx); !errors.Is(err, errUnvouched) {
+		t.Errorf("the sync: %v", err)
+	}
+	if st := svc.State(); st.BackupID != first.Manifest.ID || !strings.Contains(st.SyncError, "passphrase") {
+		t.Errorf("after the sync: %+v", st)
+	}
+	next := a.at(now, shared, passphrase)
+	if err := svc.Sync(ctx); !errors.Is(err, errUnvouched) || svc.State().BackupID != next.Manifest.ID {
+		t.Errorf("the next backup: %v, %+v", err, svc.State())
+	}
+	if list, _ := filepath.Glob(filepath.Join(b.cfg.BackupDir, "*.tar")); len(list) != 1 {
+		t.Errorf("the standby keeps %v", list)
+	}
+	// Neither does a restore take it
+	if _, err := backup.Stage(ctx, b.env(), soon, backup.StageOptions{}); !errors.Is(err, backup.ErrCorrupt) {
+		t.Errorf("a restore of it: %v", err)
+	}
+}
+
+// A stored backup nothing vouches for does not count: a takeover stops before
+// the hook, the event log says that there is none, also while an error is shown
+// already, and the sync takes the next one of the active server. The file
+// stays for an admin to look at.
+func TestAStandbyLetsGoOfABackupNothingVouchesFor(t *testing.T) {
+	ctx := t.Context()
+	shared := t.TempDir()
+	a, b, c := newServer(t, "active"), newServer(t, "standby"), newServer(t, "another")
+	pass := passphrase
+	var restarts atomic.Int32
+	now := time.Now()
+	stored := plain(t, c.at(now.AddDate(50, 0, 0), t.TempDir(), "another server's passphrase").Path, "another server's passphrase", t.TempDir())
+	f, err := os.Open(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	info, err := backup.Import(b.cfg.BackupDir, f, 1<<30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ran := filepath.Join(t.TempDir(), "ran")
+	hook := filepath.Join(t.TempDir(), "move-address.sh")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\ntouch "+ran+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	svc := standby(t, b, "http://127.0.0.1:9", shared, &pass, &restarts, func(s *Settings) { s.Hook = hook })
+	st, err := svc.Current(ctx) // with the source it is from
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.BackupID, st.BackupCreatedAt, st.SyncError = info.Manifest.ID, info.Manifest.CreatedAt, "the target did not answer"
+	raw, _ := json.Marshal(st)
+	if err := b.db.SetConfig(ctx, StateKey, string(raw)); err != nil {
+		t.Fatal(err)
+	}
+	svc = New(ctx, svc.o)
+	if err := svc.TakeOver(ctx, "automatic", auditlog.Actor{}); !errors.Is(err, ErrNoBackup) || restarts.Load() != 0 {
+		t.Errorf("a takeover: %v, restarts %d", err, restarts.Load())
+	}
+	if _, err := os.Stat(ran); !os.IsNotExist(err) {
+		t.Errorf("the hook ran: %v", err)
+	}
+	for range 2 {
+		if err := svc.Sync(ctx); !errors.Is(err, ErrNoneFound) || svc.State().BackupID != "" {
+			t.Errorf("a sync without another one: %v, %+v", err, svc.State())
+		}
+	}
+	if got := codes(t, b.db); !slices.Equal(got, []string{eventlog.CodeFailoverSyncFailed}) {
+		t.Errorf("events %v, want one", got)
+	}
+	own := a.at(now, shared, passphrase)
+	if err := svc.Sync(ctx); err != nil || svc.State().BackupID != own.Manifest.ID || svc.State().Dropped != "" {
+		t.Errorf("the sync: %v, %+v", err, svc.State())
+	}
+	if _, err := backup.Get(b.cfg.BackupDir, info.Manifest.ID); err != nil {
+		t.Errorf("the old file is gone: %v", err)
+	}
+	if err := svc.TakeOver(ctx, "manual", auditlog.Actor{}); err != nil || restarts.Load() != 1 {
+		t.Errorf("a takeover with it: %v, restarts %d", err, restarts.Load())
+	}
+}
+
+// A newer file of another kind of database is left out like any other file the
+// standby cannot use, and the sync names it.
+func TestAStandbyLeavesOutABackupOfAnotherKindOfDatabase(t *testing.T) {
+	ctx := t.Context()
+	shared := t.TempDir()
+	a, b := newServer(t, "active"), newServer(t, "standby")
+	pass := passphrase
+	var restarts atomic.Int32
+	svc := standby(t, b, "http://127.0.0.1:9", shared, &pass, &restarts, nil)
+	now := time.Now()
+	good := a.at(now.Add(-time.Hour), shared, passphrase)
+	other := a.at(now, shared, passphrase)
+	rewriteManifest(t, other.Path, func(m *backup.Manifest) {
+		m.Database.Dialect, m.Database.File = "postgres", "database/neopbx.sql"
+	})
+	if err := svc.Sync(ctx); !errors.Is(err, backup.ErrDialect) || !strings.Contains(err.Error(), backup.FileName(other.Manifest.ID)) {
+		t.Errorf("the sync: %v", err)
+	}
+	if st := svc.State(); st.BackupID != good.Manifest.ID {
+		t.Errorf("after the sync: %+v", st)
+	}
+}
+
+// rewriteManifest changes the manifest of a backup file and leaves the rest.
+func rewriteManifest(t *testing.T, path string, edit func(*backup.Manifest)) {
+	t.Helper()
+	m, err := backup.ReadManifest(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit(m)
+	manifest, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := tar.NewReader(bytes.NewReader(raw))
+	var out bytes.Buffer
+	tw := tar.NewWriter(&out)
+	for first := true; ; first = false {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first {
+			data = manifest
+			h.Size = int64(len(data))
+		}
+		if err := tw.WriteHeader(h); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, out.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A stored backup whose file is gone from the backup folder is fetched again.
+// While the target has none either, the state and the event log say so.
+func TestAStandbyFetchesAStoredBackupAgainWhenItsFileIsGone(t *testing.T) {
+	ctx := t.Context()
+	shared := t.TempDir()
+	a, b := newServer(t, "active"), newServer(t, "standby")
+	pass := passphrase
+	var restarts atomic.Int32
+	svc := standby(t, b, "http://127.0.0.1:9", shared, &pass, &restarts, nil)
+	first := a.backupTo(shared, passphrase)
+	gone := func() {
+		t.Helper()
+		if err := backup.Delete(b.cfg.BackupDir, first.Manifest.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := svc.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	gone()
+	if err := svc.Sync(ctx); err != nil || svc.State().BackupID != first.Manifest.ID || svc.State().Dropped != "" {
+		t.Errorf("the sync after the file went: %v, %+v", err, svc.State())
+	}
+	if _, err := backup.Get(b.cfg.BackupDir, first.Manifest.ID); err != nil {
+		t.Errorf("the file is not back: %v", err)
+	}
+
+	gone()
+	if err := os.Remove(first.Path); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Sync(ctx); !errors.Is(err, ErrNoneFound) {
+		t.Errorf("the target has none either: %v", err)
+	}
+	if st := svc.State(); st.BackupID != "" || !strings.Contains(st.Dropped, "is no longer in the backup folder") {
+		t.Errorf("without the file anywhere: %+v", st)
+	}
+	if got := codes(t, b.db); !slices.Equal(got, []string{eventlog.CodeFailoverSyncFailed}) {
+		t.Errorf("events %v, want one", got)
+	}
+}
+
+// Backups without a passphrase go on working on a standby that has the
+// active server's secret from a restore: their signature says whose they are.
+// Without the signature the sync says what to do.
+func TestAStandbyWithTheActiveServersSecretTakesSignedBackups(t *testing.T) {
+	ctx := t.Context()
+	shared := t.TempDir()
+	a, b := newServer(t, "active"), newServer(t, "standby")
+	secret, err := a.cfg.LoadSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := filepath.Join(b.cfg.DataDir, backup.KeptSecretsDir)
+	if err := os.MkdirAll(kept, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(kept, backup.Fingerprint(secret)), []byte(secret+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pass := ""
+	var restarts atomic.Int32
+	svc := standby(t, b, "http://127.0.0.1:9", shared, &pass, &restarts, nil)
+	now := time.Now()
+	signed := a.at(now.Add(-time.Hour), shared, "")
+	if err := svc.Sync(ctx); err != nil || svc.State().BackupID != signed.Manifest.ID {
+		t.Fatalf("a signed backup: %v, %+v", err, svc.State())
+	}
+	plain(t, a.at(now, t.TempDir(), passphrase).Path, passphrase, shared)
+	if err := svc.Sync(ctx); !errors.Is(err, errUnvouched) || svc.State().BackupID != signed.Manifest.ID {
+		t.Errorf("one without a signature: %v, %+v", err, svc.State())
+	}
+	if err := svc.TakeOver(ctx, "manual", auditlog.Actor{}); err != nil || restarts.Load() != 1 {
+		t.Errorf("a takeover: %v, restarts %d", err, restarts.Load())
 	}
 }
 

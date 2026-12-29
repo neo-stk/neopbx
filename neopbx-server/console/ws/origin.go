@@ -15,12 +15,17 @@ type OriginPolicy struct {
 	// Host is the request's host as the client asked for it, counting a
 	// trusted proxy's X-Forwarded-Host. nil: r.Host.
 	Host func(r *http.Request) string
+	// HTTPS reports whether browsers reach this server at that host over
+	// https. A page over plain http there is another origin then. nil:
+	// whether the request itself came over TLS.
+	HTTPS func(r *http.Request, host string) bool
 }
 
 // Allow reports whether an upgrade may go on, and when not, why:
 //
 //	no Origin (an app, not a browser page)   yes
-//	Origin http://<host> or https://<host>   yes
+//	Origin https://<host>                    yes, also when the request looks like plain http (a proxy)
+//	Origin http://<host>                     yes, unless HTTPS holds
 //	Origin in Allowed                        yes
 //	any other Origin                         no
 func (p OriginPolicy) Allow(r *http.Request) (bool, string) {
@@ -32,7 +37,10 @@ func (p OriginPolicy) Allow(r *http.Request) (bool, string) {
 	if p.Host != nil {
 		host = p.Host(r)
 	}
-	if host != "" && (strings.EqualFold(origin, "http://"+host) || strings.EqualFold(origin, "https://"+host)) {
+	if host != "" && strings.EqualFold(origin, "https://"+host) {
+		return true, ""
+	}
+	if host != "" && strings.EqualFold(origin, "http://"+host) && !p.https(r, host) {
 		return true, ""
 	}
 	for _, allowed := range p.Allowed {
@@ -41,4 +49,11 @@ func (p OriginPolicy) Allow(r *http.Request) (bool, string) {
 		}
 	}
 	return false, "origin " + origin + " is not allowed"
+}
+
+func (p OriginPolicy) https(r *http.Request, host string) bool {
+	if p.HTTPS == nil {
+		return r.TLS != nil
+	}
+	return p.HTTPS(r, host)
 }
