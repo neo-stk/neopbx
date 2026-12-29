@@ -111,7 +111,7 @@ func TestTheSupervisorsHearOfAConversationNobodyCanTake(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newSMSWorld(t, db)
 		must(w.s.UpdateSMSNumber(w.ctx, w.viewer(w.mia), act, w.number, SMSNumberInput{
-			Destination: &calling.Destination{Kind: calling.KindExtension, ID: idText(w.benExt)}}))
+			Destination: calling.DestPatch{Set: true, Value: &calling.Destination{Kind: calling.KindExtension, ID: idText(w.benExt)}}}))
 		w.inbound("+493023125844", "Is my order ready?")
 		w.inbound("+493023125845", "Do you deliver?")
 		id := mustID(w.only(w.viewer(w.ben), "mine")[0].ID)
