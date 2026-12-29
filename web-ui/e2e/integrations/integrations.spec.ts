@@ -3,12 +3,14 @@
  * (.github/test-stack/up.sh): the seeded webhooks of Fernhill IT and the
  * delivery log, a webhook added after a step-up with its secret shown
  * once, a test delivery, deleting it, the event catalogue, a route point
- * added and deleted, and what a manager sees. The tests change the
- * server's data, so they run in order.
+ * added and deleted, and what a manager and somebody who may only see call
+ * rules find there. The tests change the server's data, so they run in order.
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test integrations
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
+import { authFile, e2ePassword } from '../roles.ts';
+import { keptSession, signInApi, uniqueName, write } from '../stack.ts';
 import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
 import { openMore } from '../settings/actions.ts';
 
@@ -141,11 +143,61 @@ test.describe('API page', () => {
 test.describe('A manager', () => {
 	test.use({ role: 'manager' });
 
-	test('sees the API page without route points to change, and no webhooks', async ({ page }) => {
+	test('adds route points of her department on the API page, and sees no webhooks', async ({ page }) => {
 		await open(page, '/admin/settings/integrations/api', 'Settings');
-		await expect(page.getByRole('button', { name: 'Add route point' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Add route point' })).toBeVisible();
 		await page.goto('/admin/settings/integrations');
 		await expect(page.getByRole('heading', { level: 3, name: 'Webhooks' })).toHaveCount(0);
 		await expect(page.locator('#webhooks')).toHaveCount(0);
+	});
+});
+
+test.describe('Somebody who may see call rules and not change them', () => {
+	test.use({ role: 'anonymous' });
+
+	test('sees the route points of the department and no way to add or change one', async ({
+		page,
+		context,
+		baseURL
+	}) => {
+		const owner = await keptSession(baseURL!, authFile('owner'));
+		const departments = (
+			(await (await owner.ctx.get('/api/departments?limit=100')).json()) as {
+				data: { items: { id: string; name: string }[] };
+			}
+		).data.items;
+		const role = uniqueName('rules_view').replace(/-/g, '_');
+		const username = uniqueName('rules_user');
+		let userId = '';
+		try {
+			await write(owner, 'POST', '/api/roles', {
+				key: role,
+				name: 'Rules viewer',
+				base_role: 'receptionist',
+				permissions: ['token.create', 'route.view']
+			});
+			const created = await write<{ user: { id: string } }>(owner, 'POST', '/api/users', {
+				username,
+				first_name: 'Rita',
+				last_name: 'Rules',
+				email: `${username}@fernhill.example`,
+				password: e2ePassword(),
+				department_id: departments.find((d) => d.name === 'Fernhill IT')!.id,
+				role
+			});
+			userId = created.user.id;
+			const s = await signInApi(baseURL!, username, e2ePassword());
+			await context.addCookies((await s.ctx.storageState()).cookies);
+			await s.ctx.dispose();
+
+			await page.goto('/admin/settings/integrations/api');
+			await expect(page.getByRole('row', { name: /^265 Hotline router/ })).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Add route point' })).toHaveCount(0);
+			await expect(page.getByRole('button', { name: 'Actions for Hotline router' })).toHaveCount(0);
+		} finally {
+			if (userId) await write(owner, 'DELETE', `/api/users/${userId}`);
+			await write(owner, 'DELETE', `/api/roles/${role}`).catch(() => {});
+			await owner.ctx.dispose();
+		}
 	});
 });
