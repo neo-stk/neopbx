@@ -1171,10 +1171,12 @@ type testAnswer struct {
 	ErrorCode    *string  `json:"error_code"`
 	Error        *string  `json:"error"`
 	HostKey      *hostKey `json:"host_key"`
+	WarningCode  *string  `json:"warning_code"`
+	Warning      *string  `json:"warning"`
 }
 
-// testTarget answers POST /api/backup-targets/{id}/test: connect and
-// list. A refused host key comes back with the key the server showed, so
+// testTarget answers POST /api/backup-targets/{id}/test: connect, list, and
+// write a small file that is deleted again. A refused host key comes back with the key the server showed, so
 // the admin can compare and trust it.
 func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.targetID(w, r)
@@ -1187,8 +1189,16 @@ func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 	defer cancel()
-	objs, err := h.svc.TestTarget(ctx, id)
+	objs, limits, err := h.svc.TestTarget(ctx, id)
 	out := testAnswer{OK: err == nil, BackupsCount: len(objs)}
+	if limits != nil {
+		code := "backup_target_no_delete"
+		if errors.Is(limits, target.ErrNotTried) {
+			code = "backup_target_not_tried"
+		}
+		msg := kit.T(r, "api_errors."+code, kit.Vars{"file": target.TestFile})
+		out.WarningCode, out.Warning = &code, &msg
+	}
 	if err != nil {
 		code := "backup_target_failed"
 		var hk *target.HostKeyError
@@ -1196,9 +1206,13 @@ func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 			code = "backup_target_host_key"
 			out.HostKey = &hostKey{Presented: hk.Presented, Fingerprint: hk.Fingerprint}
 		}
+		var refused *backup.WriteError
+		if errors.As(err, &refused) {
+			code = "backup_target_write_failed"
+		}
 		out.ErrorCode = &code
 		msg := kit.T(r, "api_errors."+code, nil)
-		if code == "backup_target_failed" {
+		if code != "backup_target_host_key" {
 			msg = fmt.Sprintf("%s %s", msg, err.Error())
 		}
 		out.Error = &msg

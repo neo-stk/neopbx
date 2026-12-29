@@ -61,12 +61,13 @@ func (f *folder) Put(ctx context.Context, name, path string) (err error) {
 
 // notAllowed adds what to do to the error of a folder the server's sandbox keeps
 // it from writing to (ProtectSystem in the unit of a native install). A drive
-// that is mounted read-only gives the same error.
+// that is mounted read-only gives the same error, and so does its folder while
+// the drive is away.
 func notAllowed(err error) error {
 	if !errors.Is(err, syscall.EROFS) {
 		return err
 	}
-	return fmt.Errorf("%w. A native install writes only to folders it was given: run systemctl edit neopbx-server, add the lines [Service] and ReadWritePaths= with the target's folder, and restart it", err)
+	return fmt.Errorf("%w. Is its drive mounted, and not read-only? A native install writes only to folders it was given: run systemctl edit neopbx-server, add the lines [Service] and ReadWritePaths=- followed by the target's folder, and restart it", err)
 }
 
 func (f *folder) List(ctx context.Context) ([]Object, error) {

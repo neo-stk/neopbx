@@ -327,6 +327,12 @@ addresses are always refused (package `ssrfguard`). An S3 endpoint over plain `h
 with allowed networks. A copy goes to a temporary name first (folder, SFTP) and appears under its
 own name once it is complete.
 
+**Test** opens the target as a copy does and counts the backups there. Then it writes the small file `.neopbx-test` next to them and
+deletes it again, with the folders it had to make for it. So it finds a missing right, a full disk, or a drive that is away and held
+backups before. Where the server may not delete, Test says what it could not check: on S3 it asks to delete the file first and writes
+nothing when that is refused. A folder or an SFTP server does not tell before, so one test file can stay there. Test says so, and
+writes no second one.
+
 Two targets at one place would share their files, so a second one is refused with 409
 `backup_target_same_place`: the same folder; the same host, port, user and folder; or the same endpoint,
 bucket and prefix, however each is spelled. One place under two names, such as a share that is mounted and
@@ -344,17 +350,23 @@ when the passphrase is removed, until Chat settings is saved again.
 
 ### A folder on a native install
 
-systemd lets the server write only to its own folders. Give it the target's folder, such as a mounted drive, once. Run
+systemd lets the server write only to its own folders. A drive that is mounted after the server started works without a setting, but only
+until the server's next start. So give it the target's folder, such as a mounted drive, once. Run
 `sudo systemctl edit neopbx-server`, add these lines and save:
 
 ```ini
 [Service]
-ReadWritePaths=/mnt/backup
+ReadWritePaths=-/mnt/backup
 ```
 
-Then run `sudo systemctl restart neopbx-server`. The folder has to be there when the server starts, and the account `neopbx` has to be
-allowed to write to it. Updates keep the setting. **Test** only lists the folder, so make a backup with a copy to the target to see
-that the server may write there.
+Then run `sudo systemctl restart neopbx-server`. Only the server restarts: Asterisk runs on, and calls that are up go on, those of web
+callers and apps too. New calls take the failsafe until the server is back, a few seconds later. Updates keep the setting.
+
+- Keep the `-` before the path. Without it systemd does not start the server while the folder is missing, as when the drive is unplugged.
+- The drive may come and go while the server runs, also when it was away at the start. No restart is needed for it.
+- Mount the drive first and then give its top folder to the server: `sudo chown neopbx: /mnt/backup`. The empty folder below the drive
+  stays root's then, so the server cannot fill the system disk while the drive is away.
+- A folder below `/home`, `/root` or `/run/user` is out of the server's reach, also with this setting.
 
 ### Two servers with the same id
 
