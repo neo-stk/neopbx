@@ -274,7 +274,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		refuse = asterisk.CauseUnallocated
 	}
 	switch {
-	case !routing.MultiCompany && line.ID != own.ID:
+	case line.ID != own.ID && !routing.anotherCompanys(own, line, did):
 		c.Trace(TraceIncomingLine, trunkRef(own.ID), TraceOtherLine)
 	case refused != "" || line.ID != t.ID || c.caller.cameOn != "":
 		c.Trace(TraceNumber, Ref{}, TraceOtherCompany)
@@ -373,19 +373,19 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	c.sendTo(dest)
 }
 
-// foreignLine is the line a call on line t is for when that is not t. With
-// one company it is another line at t's provider (mateLine). With several it
-// is another company's (#2666): number (E.164) is that line's, or user, which a call to the
-// registered contact named in place of a number, is the account it signs in
-// with at t's provider, whose call came without what names the line (the
-// contact's line parameter). Such a call never takes t's default
-// destination: it goes where its own line sends it when both lines are at
-// one provider (Trunk.SameProvider), and is refused otherwise. A number of t
-// itself, one whose company t's default destination belongs to, one of a
-// line of no company and one no line has are not foreign.
+// foreignLine is the line a call on line t is for when that is not t: the
+// line at t's provider (mateLine) the number (E.164) belongs to, or that signs
+// in with the account user, which a call to the registered contact names in
+// place of a number. The call goes where that line sends it.
+//
+// In multi-company mode it is also the line of another company at another
+// provider (#2708), whose provider did not send the call: that is refused, and
+// never takes t's default destination. A number of t itself, one whose company
+// t's default destination belongs to, one of a line of no company and one no
+// line has are not foreign there.
 func (r *Routing) foreignLine(t Trunk, number, user string) (Trunk, bool) {
-	if !r.MultiCompany {
-		return r.mateLine(t, number, user)
+	if o, ok := r.mateLine(t, number, user); ok || !r.MultiCompany {
+		return o, ok
 	}
 	if number != "" && !t.HasNumber(number) {
 		if d, ok := r.DIDs[number]; ok && d.TrunkID == t.ID {
@@ -413,10 +413,19 @@ func (r *Routing) foreignLine(t Trunk, number, user string) (Trunk, bool) {
 // without the line parameter of the contact registered now: a provider may
 // drop that, and when Asterisk ended without signing the line out, the
 // provider still calls the old contact until the line has signed in again.
+//
+// Of several such lines it is the first by its id, in multi-company mode the
+// first of t's own company or of none before another company's.
 func (r *Routing) mateLine(t Trunk, number, user string) (Trunk, bool) {
+	first := func(a, b Trunk) bool {
+		if theirs := r.anotherCompanys(t, a, DID{}); theirs != r.anotherCompanys(t, b, DID{}) {
+			return !theirs
+		}
+		return a.ID < b.ID
+	}
 	mate := func(matches func(Trunk) bool) (found Trunk, ok bool) {
 		for id, o := range r.Trunks {
-			if id != t.ID && o.Bridge == nil && t.SameProvider(o) && matches(o) && (!ok || o.ID < found.ID) {
+			if id != t.ID && o.Bridge == nil && t.SameProvider(o) && matches(o) && (!ok || first(o, found)) {
 				found, ok = o, true
 			}
 		}
@@ -437,6 +446,16 @@ func (r *Routing) mateLine(t Trunk, number, user string) (Trunk, bool) {
 		return Trunk{}, false
 	}
 	return mate(func(o Trunk) bool { return slices.Contains(o.AccountUsers, user) })
+}
+
+// anotherCompanys reports whether a call for the number did (zero for none
+// that is known) of line o is for another company than those of line t.
+func (r *Routing) anotherCompanys(t, o Trunk, did DID) bool {
+	companies := o.Departments
+	if did.DepartmentID != "" {
+		companies = map[string]int{did.DepartmentID: 0}
+	}
+	return r.MultiCompany && len(companies) > 0 && !r.defaultIsOf(t, companies)
 }
 
 // namesNoLine reports whether a call on line t names, in multi-company

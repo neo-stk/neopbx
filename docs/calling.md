@@ -919,14 +919,10 @@ signing the trunk out, as in a power cut, until the trunk has signed in again. A
 not know: it goes to the trunk's default destination or is refused, and counts against no department's limit.
 What counts as the same provider stands below.
 
-In multi-company mode this holds between companies: a call for a number of another company's trunk (a DID, a trunk's main number, or
-the account name a provider puts into To when it calls the registered contact) goes where that trunk
-sends it, as if it had arrived there: that trunk's destination, call limit, switches and refusal cause
-count, and the call log names it (#2708). It happens when two companies have trunks at one provider address
-and the provider does not send back the `line` parameter of the registered contact, so Asterisk finds
-the trunk by the address only. The log says so for each such call. The default destination of the trunk
-it arrived on never takes it, because that would hand the call to the wrong company (#2666). Between two
-trunks of one company there, the call goes to the default destination of the trunk it arrived on.
+The same holds in multi-company mode, between trunks of one company and of two: the default destination of the
+trunk a call arrived on never takes a call for another trunk there, which could hand it to the wrong company
+(#2666, #2708). The log says so for each such call. When several trunks there sign in with the account a call
+names, it goes to one of the company of the trunk it arrived on first.
 
 This holds between trunks at the same provider: they have a host, an outbound proxy or another address of
 the provider's calls in common, or the same SIP domain. Trunks that name the provider's server by different
@@ -952,7 +948,7 @@ other company has a trunk at the same provider. On a trunk several companies sha
 another company has a trunk too, nothing says whose call it is, and it is refused (`unknown_number`). So
 enter every number of such trunks, as a DID or as the trunk's main number, also those that only go to the
 default destination. That destination still takes the trunk's own numbers without a destination of their
-own, its account name, a number of another trunk of the same company and one of a trunk without a company. On a trunk several companies share, a number of one of
+own, its account name, and a number at another provider of the same company or of a trunk without a company. On a trunk several companies share, a number of one of
 them, a main number included, never takes a default destination of another.
 
 The emergency service calling back is never refused: within an hour of an emergency call that can be

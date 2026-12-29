@@ -39,7 +39,7 @@ func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 		did := r.DIDs["+494066969002"]
 		did.DepartmentID = "d2"
 		r.DIDs[did.Number] = did
-		r.DIDs["+493023125301"] = DID{Number: "+493023125301", TrunkID: "3", DepartmentID: "d1", Destination: bob}
+		r.DIDs["+493023125301"] = DID{Number: "+493023125301", TrunkID: "3", DepartmentID: "d1", Destination: alice}
 	}
 	line := func(id string, change func(*Trunk)) func(*Routing) {
 		return func(r *Routing) {
@@ -129,18 +129,20 @@ func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 			line("1", func(tr *Trunk) { tr.MayBeSame = []string{"2"} })(r)
 		}, rings: "alice"},
 
-		// This company's calls take the default
-		{name: "a number of another line of the same company", on: "1", called: "03023125301", rings: "alice"},
-		{name: "the main number of another line of the same company", on: "1", called: "03023125300", rings: "alice"},
-		{name: "a call that names the account of the same company's other line", on: "1", called: "s", to: "account3", rings: "alice"},
+		// This company's other line has its calls too (#3456)
+		{name: "a number of another line of the same company", on: "1", called: "03023125301", rings: "alice", line: "3"},
+		{name: "the main number of another line of the same company", on: "1", called: "03023125300", rings: "alice", line: "3"},
+		{name: "a call that names the account of the same company's other line", on: "1", called: "s", to: "account3", rings: "alice", line: "3"},
+		{name: "an account both this company's line and one of the others have", on: "1", called: "s", to: "account2",
+			change: line("3", func(tr *Trunk) { tr.AccountUsers = []string{"account2"} }), rings: "alice", line: "3"},
 		{name: "a main number both companies' lines have", on: "1", called: "04066969000",
 			change: line("1", func(tr *Trunk) { tr.MainNumber = "+494066969000" }), rings: "alice"},
 		{name: "a main number of a line of no company", on: "1", called: "04066969000",
-			change: line("2", func(tr *Trunk) { tr.Departments = nil }), rings: "alice"},
+			change: line("2", func(tr *Trunk) { tr.Departments = nil }), rings: "bob", line: "2"},
 
 		// A line two companies share
 		{name: "a shared line whose default is the number's company's", on: "1", called: "04066969002",
-			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob"},
+			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob", line: "2"},
 		{name: "a shared line whose default is the other company's", on: "1", called: "04066969002",
 			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} }), rings: "bob", line: "2"},
 		{name: "a shared line, the main number of the other company's line", on: "1", called: "04066969000",
@@ -148,7 +150,7 @@ func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 		{name: "a shared line, the account of the other company's line", on: "1", called: "s", to: "account2",
 			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} }), rings: "bob", line: "2"},
 		{name: "a shared line whose default is the main number's company's", on: "1", called: "04066969000",
-			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob"},
+			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob", line: "2"},
 		{name: "a line whose default is a third company's", on: "1", called: "03023125301",
 			change: func(r *Routing) { r.Departments[alice] = "d3" }, line: "3", why: OutcomeNoRoute},
 
@@ -199,7 +201,7 @@ func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 			rec := h.call("c1")
 			if other := slices.ContainsFunc(rec.Trace, func(s TraceStep) bool {
 				return s.Result == TraceOtherLine && s.Target == trunkRef("1")
-			}); other != (strings.HasPrefix(c.name, "single company") && c.line == "2") {
+			}); other != (c.line != "" && !strings.Contains(c.name, "other company") && !strings.Contains(c.name, "third company")) {
 				t.Errorf("the trace says that line 1 brought it for another: %v, %+v", other, rec.Trace)
 			}
 			if want := cmp.Or(c.line, c.on); rec.TrunkID != want || rec.From.TrunkID != want || rec.Legs[0].TrunkID != want ||
