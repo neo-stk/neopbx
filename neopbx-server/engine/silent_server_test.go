@@ -81,6 +81,41 @@ func TestAnOutsideCallLeavesAServerThatSaysNothing(t *testing.T) {
 	}
 }
 
+// What is left to try counts as it is once the silent server has given its place back: the
+// second server of a line at its call limit, and that of a later line whose first is down.
+func TestAnOutsideCallFindsASecondServerToGoTo(t *testing.T) {
+	for name, tc := range map[string]struct {
+		line  string // whose second server takes the call
+		dials string
+	}{
+		"of the full line":   {line: "1", dials: "1 1-2"},
+		"of the line behind": {line: "2", dials: "1 2-2"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _ := silentServerHarness(t, func(r *Routing) {
+				line := r.Trunks[tc.line]
+				line.Second = true
+				if tc.line == "1" {
+					line.CallLimit = 1
+				}
+				r.Trunks[tc.line] = line
+			})
+			h.stopEngine()
+			h.cfg.TrunkDown = func(id string) bool { return id == "2" } // the first server of line 2
+			h.startEngine()
+			h.settle()
+			second := h.ast.AddPhone("trk-"+tc.line+SecondServerSuffix, asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+			h.a1.Dial(silentCallTo)
+			h.advance(serverSilence + 2*time.Second)
+			wantDials(t, h, tc.dials)
+			wantTalk(t, h, second, "after the silent server")
+			h.a1.HangUp()
+			h.advance(time.Minute)
+			h.assertClean()
+		})
+	}
+}
+
 // A server that said anything keeps the call, and so does a silent one when there is
 // nothing else to try: no other line, or none that can take the call now.
 func TestAnOutsideCallStaysWithItsServer(t *testing.T) {
