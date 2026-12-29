@@ -2,6 +2,7 @@ package transcripts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -785,6 +786,19 @@ func TestAskingAgainForAWaitingJobAddsNothing(t *testing.T) {
 	}
 	if pending, _ := e.svc.QueueList(); len(pending) != 1 {
 		t.Fatalf("%d jobs wait, want one", len(pending))
+	}
+}
+
+// A database that does not take the request is no full queue.
+func TestARequestTheDatabaseRefusesSaysSo(t *testing.T) {
+	e := newEnv(t, storetest.Migrated(t), nil)
+	e.close()
+	id := e.recording(1)
+	if _, err := e.db.Exec(e.ctx, `CREATE TRIGGER no_state BEFORE UPDATE OF transcript_state ON recordings BEGIN SELECT RAISE(ABORT, 'no'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.AskTranscript(e.ctx, SourceRecording, id); err == nil || errors.Is(err, ErrQueueFull) {
+		t.Fatalf("answered %v", err)
 	}
 }
 
