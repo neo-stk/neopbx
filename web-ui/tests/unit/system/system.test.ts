@@ -76,6 +76,11 @@ describe('the update summary', () => {
 		expect(updateSummary(status({ state: 'restarting', available: release })).key).toBe(
 			'system.updates.restarting'
 		);
+		expect(updateSummary(status({ state: 'downloading', available: release }))).toMatchObject({
+			key: 'system.updates.step_download',
+			vars: { version: '0.2.0' },
+			tone: 'waiting'
+		});
 		const requested = updateSummary(
 			status({ state: 'requested', requested_version: '0.2.0', available: release })
 		);

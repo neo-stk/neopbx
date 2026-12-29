@@ -68,11 +68,9 @@
 		untrack(() => void load());
 	});
 
-	// While the update service works, the page asks again every five
-	// seconds; the server's own restart only makes a few of them fail
-	const working = $derived(
-		status?.state === 'installing' || status?.state === 'requested' || status?.state === 'restarting'
-	);
+	// While an update downloads or the update service works, the page asks
+	// again every five seconds; the server's own restart only makes a few of them fail
+	const working = $derived(!!status && status.state !== 'idle');
 	$effect(() => {
 		if (!working) return;
 		const timer = setInterval(() => {
