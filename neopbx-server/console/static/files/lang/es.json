@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Para teléfonos que prueban primero por HTTP. Allí no reciben ningún archivo con contraseña. 0 lo desactiva.",
     "prov_port": "Puerto de aprovisionamiento",
     "prov_port_hint": "Los teléfonos descargan sus archivos por HTTPS en este puerto. La pasarela los pasa al servidor sin leerlos. 0 lo desactiva.",
-    "range_invalid": "Usa un rango como 20000-20999, por encima de 1023, con al menos cuatro puertos.",
+    "range_invalid": "Usa un rango como 20000-20999, por encima de 1023, con al menos cuatro puertos a partir de uno par.",
     "reason_auth_user_mismatch": "su inicio de sesión nombraba otro dispositivo",
     "reason_device_disabled": "el dispositivo está desactivado",
     "reason_device_not_of_site": "el dispositivo no es de esta sede",

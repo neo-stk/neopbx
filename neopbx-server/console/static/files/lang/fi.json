@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Puhelimille, jotka kokeilevat ensin HTTP:tä. Siellä ne eivät saa salasanan sisältävää tiedostoa. 0 poistaa sen käytöstä.",
     "prov_port": "Provisiointiportti",
     "prov_port_hint": "Puhelimet hakevat tiedostonsa HTTPS:llä tästä portista. Yhdyskäytävä välittää ne palvelimelle lukematta. 0 poistaa sen käytöstä.",
-    "range_invalid": "Käytä aluetta kuten 20000-20999, yli 1023, vähintään neljällä portilla.",
+    "range_invalid": "Käytä aluetta kuten 20000-20999, yli 1023, vähintään neljällä portilla parillisesta portista alkaen.",
     "reason_auth_user_mismatch": "sen kirjautuminen nimesi toisen laitteen",
     "reason_device_disabled": "laite on pois käytöstä",
     "reason_device_not_of_site": "laite ei kuulu tähän toimipisteeseen",

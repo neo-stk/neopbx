@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "For telefoner som først prøver over HTTP. Der får de ingen fil med passord. 0 slår den av.",
     "prov_port": "Provisjoneringsport",
     "prov_port_hint": "Telefonene henter filene sine over HTTPS på denne porten. Gatewayen sender dem ulest videre til serveren. 0 slår den av.",
-    "range_invalid": "Bruk et område som 20000-20999, over 1023, med minst fire porter.",
+    "range_invalid": "Bruk et område som 20000-20999, over 1023, med minst fire porter fra en partallsport.",
     "reason_auth_user_mismatch": "påloggingen nevnte en annen enhet",
     "reason_device_disabled": "enheten er av",
     "reason_device_not_of_site": "enheten hører ikke til denne lokasjonen",

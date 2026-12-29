@@ -12468,7 +12468,7 @@
     "prov_http_port_hint": "Pentru telefoanele care încearcă întâi prin HTTP. Acolo nu primesc niciun fișier cu parolă. 0 îl oprește.",
     "prov_port": "Port de configurare",
     "prov_port_hint": "Telefoanele își iau fișierele prin HTTPS pe acest port. Gateway-ul le trimite serverului fără să le citească. 0 îl oprește.",
-    "range_invalid": "Folosește un interval ca 20000-20999, peste 1023, cu cel puțin patru porturi.",
+    "range_invalid": "Folosește un interval ca 20000-20999, peste 1023, cu cel puțin patru porturi începând de la unul par.",
     "reason_auth_user_mismatch": "autentificarea lui numea alt dispozitiv",
     "reason_device_disabled": "dispozitivul e oprit",
     "reason_device_not_of_site": "dispozitivul nu aparține acestui sediu",

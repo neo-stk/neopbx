@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Per i telefoni che provano prima via HTTP. Lì non ricevono nessun file con password. 0 la disattiva.",
     "prov_port": "Porta di provisioning",
     "prov_port_hint": "I telefoni scaricano i loro file via HTTPS su questa porta. Il gateway li passa al server senza leggerli. 0 la disattiva.",
-    "range_invalid": "Usa un intervallo come 20000-20999, sopra 1023, con almeno quattro porte.",
+    "range_invalid": "Usa un intervallo come 20000-20999, sopra 1023, con almeno quattro porte a partire da una pari.",
     "reason_auth_user_mismatch": "il suo login indicava un altro dispositivo",
     "reason_device_disabled": "il dispositivo è disattivato",
     "reason_device_not_of_site": "il dispositivo non è di questa sede",

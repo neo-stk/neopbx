@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Azoknak a telefonoknak, amelyek először HTTP-n próbálkoznak. Itt nem kapnak jelszót tartalmazó fájlt. A 0 kikapcsolja.",
     "prov_port": "Beállítási port",
     "prov_port_hint": "A telefonok HTTPS-en töltik le a fájljaikat ezen a porton. Az átjáró olvasatlanul továbbítja őket a szervernek. A 0 kikapcsolja.",
-    "range_invalid": "Adj meg egy tartományt, például 20000-20999, 1023 felett, legalább négy porttal.",
+    "range_invalid": "Adj meg egy tartományt, például 20000-20999, 1023 felett, legalább négy porttal egy páros porttól kezdve.",
     "reason_auth_user_mismatch": "a bejelentkezése egy másik eszközt nevezett meg",
     "reason_device_disabled": "az eszköz ki van kapcsolva",
     "reason_device_not_of_site": "az eszköz nem ehhez a telephelyhez tartozik",

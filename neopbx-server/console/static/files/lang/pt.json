@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Para telefones que testam primeiro por HTTP. Ali eles não recebem nenhum arquivo com senha. 0 a desliga.",
     "prov_port": "Porta de provisionamento",
     "prov_port_hint": "Os telefones buscam seus arquivos por HTTPS nesta porta. O gateway os repassa ao servidor sem lê-los. 0 a desliga.",
-    "range_invalid": "Use um intervalo como 20000-20999, acima de 1023, com pelo menos quatro portas.",
+    "range_invalid": "Use um intervalo como 20000-20999, acima de 1023, com pelo menos quatro portas a partir de uma par.",
     "reason_auth_user_mismatch": "o login dele indicava outro dispositivo",
     "reason_device_disabled": "o dispositivo está desligado",
     "reason_device_not_of_site": "o dispositivo não é deste site",

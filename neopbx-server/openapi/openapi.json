@@ -100953,7 +100953,7 @@
           },
           "media_ports": {
             "type": "string",
-            "description": "Ports of the audio on the LAN, as 20000-20999; empty for that range."
+            "description": "Ports of the audio on the LAN, as 20000-20999; empty for that range. At least four, counted from the first even one."
           },
           "provisioning_port": {
             "type": "integer",

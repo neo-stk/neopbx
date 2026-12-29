@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "供先通过 HTTP 探测的电话使用。在这里它们拿不到含密码的文件。0 表示关闭。",
     "prov_port": "配置端口",
     "prov_port_hint": "电话在此端口通过 HTTPS 获取文件。网关不读取内容，直接转交服务器。0 表示关闭。",
-    "range_invalid": "请使用类似 20000-20999 的范围，高于 1023，至少四个端口。",
+    "range_invalid": "请使用类似 20000-20999 的范围，高于 1023，从偶数端口起至少四个端口。",
     "reason_auth_user_mismatch": "其登录名指向另一个设备",
     "reason_device_disabled": "设备已关闭",
     "reason_device_not_of_site": "设备不属于此站点",

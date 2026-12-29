@@ -12470,7 +12470,7 @@
     "prov_http_port_hint": "Dla telefonów, które najpierw próbują przez HTTP. Nie dostają tam żadnego pliku z hasłem. 0 go wyłącza.",
     "prov_port": "Port konfiguracji",
     "prov_port_hint": "Telefony pobierają pliki przez HTTPS na tym porcie. Bramka przekazuje je do serwera bez czytania. 0 go wyłącza.",
-    "range_invalid": "Użyj zakresu, np. 20000-20999, powyżej 1023, z co najmniej czterema portami.",
+    "range_invalid": "Użyj zakresu, np. 20000-20999, powyżej 1023, z co najmniej czterema portami, licząc od parzystego.",
     "reason_auth_user_mismatch": "jego login wskazywał inne urządzenie",
     "reason_device_disabled": "urządzenie jest wyłączone",
     "reason_device_not_of_site": "urządzenie nie należy do tej lokalizacji",

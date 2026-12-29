@@ -106,13 +106,13 @@ export function portOk(text: string, zeroOff = false): boolean {
 	return (zeroOff && n === 0) || (n >= 1 && n <= 65535);
 }
 
-/** The audio ports as typed: "20000-20999", above 1023, at least four ports */
+/** The audio ports as typed: "20000-20999", above 1023, at least four ports from the first even one on */
 export function rangeOk(text: string): boolean {
 	const m = /^\s*(\d{1,5})\s*-\s*(\d{1,5})\s*$/.exec(text);
 	if (!m) return false;
 	const lo = Number(m[1]);
 	const hi = Number(m[2]);
-	return lo >= 1024 && hi <= 65535 && hi - lo >= 3;
+	return lo >= 1024 && hi <= 65535 && hi - (lo + (lo % 2)) >= 3;
 }
 
 export interface SettingsForm {
@@ -122,11 +122,17 @@ export interface SettingsForm {
 	provisioning_http_port: string;
 }
 
-/** The language key of each setting that does not hold, as the server checks them */
-export function settingsErrors(f: SettingsForm): Partial<Record<keyof SettingsForm, string>> {
+/**
+ * The language key of each setting that does not hold, as the server checks
+ * them. The audio ports the site has already, savedPorts, may stay.
+ */
+export function settingsErrors(
+	f: SettingsForm,
+	savedPorts?: string
+): Partial<Record<keyof SettingsForm, string>> {
 	const out: Partial<Record<keyof SettingsForm, string>> = {};
 	if (!portOk(f.sip_port)) out.sip_port = 'sites.port_invalid';
-	if (!rangeOk(f.media_ports)) out.media_ports = 'sites.range_invalid';
+	if (f.media_ports !== savedPorts && !rangeOk(f.media_ports)) out.media_ports = 'sites.range_invalid';
 	if (!portOk(f.provisioning_port, true)) out.provisioning_port = 'sites.port_off_invalid';
 	if (!portOk(f.provisioning_http_port, true)) out.provisioning_http_port = 'sites.port_off_invalid';
 	if (Object.keys(out).length) return out;

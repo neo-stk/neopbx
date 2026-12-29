@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Für Telefone, die zuerst über HTTP fragen. Dort bekommen sie keine Datei mit Passwort. 0 schaltet ihn aus.",
     "prov_port": "Provisionierungsport",
     "prov_port_hint": "Telefone holen ihre Dateien über HTTPS auf diesem Port. Das Gateway reicht sie ungelesen an den Server weiter. 0 schaltet ihn aus.",
-    "range_invalid": "Nimm einen Bereich wie 20000-20999, über 1023, mit mindestens vier Ports.",
+    "range_invalid": "Nimm einen Bereich wie 20000-20999, über 1023, mit mindestens vier Ports ab einem geraden Port.",
     "reason_auth_user_mismatch": "seine Anmeldung nannte ein anderes Gerät",
     "reason_device_disabled": "das Gerät ist aus",
     "reason_device_not_of_site": "das Gerät gehört nicht zu diesem Standort",

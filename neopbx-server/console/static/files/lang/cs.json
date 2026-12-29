@@ -12468,7 +12468,7 @@
     "prov_http_port_hint": "Pro telefony, které nejdřív zkoušejí HTTP. Nedostanou tam žádný soubor s heslem. 0 ho vypne.",
     "prov_port": "Port zřizování",
     "prov_port_hint": "Telefony si stahují soubory přes HTTPS na tomto portu. Brána je předá serveru nepřečtené. 0 ho vypne.",
-    "range_invalid": "Použij rozsah jako 20000-20999, nad 1023, s aspoň čtyřmi porty.",
+    "range_invalid": "Použij rozsah jako 20000-20999, nad 1023, s aspoň čtyřmi porty počínaje sudým.",
     "reason_auth_user_mismatch": "jeho přihlášení uvádělo jiné zařízení",
     "reason_device_disabled": "zařízení je vypnuté",
     "reason_device_not_of_site": "zařízení nepatří k této pobočce",
