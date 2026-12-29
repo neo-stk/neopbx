@@ -57226,7 +57226,7 @@
           "fax"
         ],
         "summary": "Change the settings of mail to fax",
-        "description": "Changes the fields given. A browser session needs a step-up; an API token does not (decision P26). The password is sealed and never answered. 422 `fax_mail_settings_invalid`, `fax_mail_proof_required` (on without a trusted server and without secrets), `fax_mail_password_required` (a new host, port, security or user name without the password, or a saved password that does not open any more).",
+        "description": "Changes the fields given. A browser session needs a step-up; an API token does not (decision P26). The password is sealed and never answered. 422 `fax_mail_settings_invalid`, `fax_mail_proof_required` (on without a trusted server and without secrets), `fax_mail_password_required` (a new host, port, security or user name without the password, or, while mail to fax is on, a saved password that does not open any more).",
         "x-permission": "server.config",
         "security": [
           {
@@ -57379,7 +57379,7 @@
           "fax"
         ],
         "summary": "Sign in to the fax mailbox",
-        "description": "Signs in with the stored settings and opens the folder, without reading mail. 409 `fax_mail_off` without stored settings; 422 `fax_mail_password_required` when the saved password does not open any more; 502 `fax_mail_connect_failed`, `fax_mail_login_failed` or `fax_mail_folder_missing`.",
+        "description": "Signs in with the stored settings and opens the folder, without reading mail. 409 `fax_mail_off` without stored settings; 422 `fax_mail_password_required` when mail to fax is on and the saved password does not open any more; 502 `fax_mail_connect_failed`, `fax_mail_login_failed` or `fax_mail_folder_missing`.",
         "x-permission": "server.config",
         "security": [
           {
