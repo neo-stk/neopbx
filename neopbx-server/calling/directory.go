@@ -77,6 +77,8 @@ type snapshot struct {
 	handling CallHandling
 	// unanswered are the host names the resolver gave no answer for.
 	unanswered []string
+	// undecided are the lines with new names that had no answer yet, by id.
+	undecided map[string]bool
 	// sameHosts are the pairs of host names that agreed at a save, agreed
 	// those that do now.
 	sameHosts []hostPair
@@ -541,6 +543,16 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	}
 	if snap.unanswered, err = unansweredHosts(ctx, q); err != nil {
 		return nil, err
+	}
+	waiting, err := waitingHosts(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	snap.undecided = map[string]bool{}
+	for key, value := range waiting {
+		if strings.HasPrefix(value, newNames) {
+			snap.undecided[strings.TrimPrefix(key, keyHostsWaiting)] = true
+		}
 	}
 
 	// The department of every record a call can reach, for the reach

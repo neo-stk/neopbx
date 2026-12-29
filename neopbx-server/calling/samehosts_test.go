@@ -49,7 +49,7 @@ func TestTwoNamesOfOneServerAreOneProvider(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				return f.s.LookUpHosts(f.ctx, tx, id)
+				return f.s.LookUpHosts(f.ctx, tx, nil, id)
 			})
 			if err := f.s.Directory().lookUpSaved(f.ctx); err != nil {
 				t.Fatal(err)
@@ -164,10 +164,11 @@ func TestASlowNameDoesNotPartTheOthers(t *testing.T) {
 	}
 }
 
-// Until the names of a saved line were looked up it is at a provider of its
-// own, also when it takes a name another line had before; an edit that keeps
-// the names parts nothing. The mark of a line saved again during a lookup
-// stays (#2798).
+// Until the names of a saved line were looked up it may be at any other line's
+// provider, also when it takes a name another line had before, so a call on it
+// that names no number is taken for nobody's (#2810). The other lines keep
+// theirs, and an edit that keeps the names parts nothing. The mark of a line
+// saved again during a lookup stays (#2798).
 func TestASavedLineIsItsOwnProviderUntilTheLookup(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
@@ -191,17 +192,21 @@ func TestASavedLineIsItsOwnProviderUntilTheLookup(t *testing.T) {
 				if tr.ID, err = f.s.CreateTrunk(f.ctx, tx, tr, ""); err != nil {
 					return err
 				}
-				return f.s.LookUpHosts(f.ctx, tx, tr.ID)
+				return f.s.LookUpHosts(f.ctx, tx, nil, tr.ID)
 			})
 			return tr
 		}
 		update := func(tr Trunk) {
 			t.Helper()
 			f.tx(func(tx *store.Tx) error {
+				before, err := GetTrunk(f.ctx, tx, tr.ID)
+				if err != nil {
+					return err
+				}
 				if err := f.s.UpdateTrunk(f.ctx, tx, tr, nil); err != nil {
 					return err
 				}
-				return f.s.LookUpHosts(f.ctx, tx, tr.ID)
+				return f.s.LookUpHosts(f.ctx, tx, &before, tr.ID)
 			})
 		}
 		lookUp := func() {
@@ -221,9 +226,27 @@ func TestASavedLineIsItsOwnProviderUntilTheLookup(t *testing.T) {
 				t.Errorf("%s: same as %v, may be %v; want %v", when, got.SameAs, got.MayBeSame, want)
 			}
 		}
+		undecided := func(when string, tr Trunk, others ...string) {
+			t.Helper()
+			d.Invalidate()
+			r, err := d.Routing(f.ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := r.Trunks[idText(tr.ID)]
+			slices.Sort(got.MayBeSame)
+			mates, err := d.ProviderMates(f.ctx, idText(tr.ID))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.SameAs) > 0 || !slices.Equal(got.MayBeSame, others) || len(mates) > 0 {
+				t.Errorf("%s: same as %v, may be %v, listed at the provider %v; want it undecided against %v", when, got.SameAs, got.MayBeSame, mates, others)
+			}
+		}
 		a, b := create("sip.carrier.example"), create("voip.carrier.example")
 		A, B := idText(a.ID), idText(b.ID)
-		expect("before the lookup", a)
+		undecided("before the lookup", a, B)
+		undecided("before the lookup", b, A)
 		lookUp()
 		expect("after the lookup", a, B)
 		b.Name = "Another name"
@@ -239,6 +262,7 @@ func TestASavedLineIsItsOwnProviderUntilTheLookup(t *testing.T) {
 		b = create("voip.carrier.example")
 		B = idText(b.ID)
 		expect("a new line with the name of a deleted one", a)
+		undecided("the new line itself", b, A)
 		lookUp()
 		expect("after its lookup", a, B)
 
@@ -247,6 +271,7 @@ func TestASavedLineIsItsOwnProviderUntilTheLookup(t *testing.T) {
 		update(moved)
 		update(b)
 		expect("a name left and taken again", a)
+		undecided("a name left and taken again", b, A)
 
 		// Saved again while the lookup runs
 		var once sync.Once
@@ -280,12 +305,55 @@ func TestASavedLineIsItsOwnProviderUntilTheLookup(t *testing.T) {
 		c := create("third.carrier.example")
 		lookUp()
 		unanswered("the resolver is down", c, true)
+		undecided("the resolver is down", c, A, B)
 		// Nobody has to save the line again: the next round asks again
 		silent = false
 		lookUp()
 		unanswered("the name has no addresses", c, false)
+		expect("the name has no addresses", c)
 		if waiting, err := waitingHosts(f.ctx, db); err != nil || len(waiting) != 0 {
 			t.Errorf("marks after an answer: %v, %v", waiting, err)
+		}
+	})
+}
+
+// Only a line's own names leave it undecided: another line's name that never
+// answers holds up neither a new line nor one that was there before (#2810).
+func TestAnothersSilentNameLeavesALineDecided(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.tx(func(tx *store.Tx) error { return access.SetMultiCompany(f.ctx, tx, true) })
+		f.s.SetLookup(func(_ context.Context, name string) ([]netip.Addr, error) {
+			if name == "silent.example" {
+				return nil, errors.New("no answer")
+			}
+			return []netip.Addr{netip.MustParseAddr("203.0.113.1")}, nil
+		})
+		d := f.s.Directory()
+		create := func(host string) (id int64) {
+			t.Helper()
+			f.tx(func(tx *store.Tx) (err error) {
+				id, err = f.s.CreateTrunk(f.ctx, tx, Trunk{Name: host, TemplateID: GenericTemplate, Transport: "udp", Enabled: true, Inbound: true, Outbound: true,
+					Settings: GenericSettings{Mode: "address", Host: host, Port: 5060, CallerIDMode: "pai"}}, "")
+				if err != nil {
+					return err
+				}
+				return f.s.LookUpHosts(f.ctx, tx, nil, id)
+			})
+			if err := d.lookUpSaved(f.ctx); err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		old, silent, late := create("old.example"), create("silent.example"), create("192.0.2.7")
+		r, err := d.Routing(f.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for id, want := range map[int64]int{old: 0, silent: 2, late: 0} {
+			if got := r.Trunks[idText(id)].MayBeSame; len(got) != want {
+				t.Errorf("line %d may be at the provider of %v, want %d lines", id, got, want)
+			}
 		}
 	})
 }
@@ -316,7 +384,7 @@ func TestLinesSavedTogetherAreLookedUpOnce(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				return f.s.LookUpHosts(f.ctx, tx, id)
+				return f.s.LookUpHosts(f.ctx, tx, nil, id)
 			})
 			f.s.Changed()
 			f.s.HostsSaved()

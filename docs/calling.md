@@ -926,7 +926,9 @@ the provider's calls in common, or the same SIP domain. Trunks that name the pro
 host names count too when the names lead to exactly the same addresses, both right after one of the two
 trunks is saved and now (#2728, `calling/samehosts.go`). A save does not wait for that lookup (#2798): it
 runs in the background a second after the last save, once for all trunks saved together, and until it is
-done a new name agrees with none. A trunk whose save was not looked up before the server stopped is looked
+done a new name agrees with none. For those seconds, and as long as the new name gets no answer, a call on
+that trunk that names no number is refused as at a shared provider, since nothing says yet whose it is
+(#2810); the other trunks keep taking theirs. A trunk whose save was not looked up before the server stopped is looked
 up at the next start. When the resolver gives no answer within 3 seconds, the trunk's page says so
 (`names_unanswered`) and the name agrees with none until an answer comes: the server asks again once a
 minute. The server looks agreeing names up again at every reading of the
