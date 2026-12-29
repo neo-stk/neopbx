@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -20,12 +21,36 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/extkit"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	themestore "github.com/neodeskapp/neopbx/neopbx-server/themes"
 )
+
+var (
+	fetchOptsMu sync.RWMutex
+	fetchOptsFn func() extkit.FetchOptions
+)
+
+// SetFetchOptionsForTest overrides remote fetch options during tests only.
+// Passing nil restores the production SSRF-guarded HTTPS defaults.
+func SetFetchOptionsForTest(fn func() extkit.FetchOptions) {
+	fetchOptsMu.Lock()
+	fetchOptsFn = fn
+	fetchOptsMu.Unlock()
+}
+
+func currentFetchOptions() extkit.FetchOptions {
+	fetchOptsMu.RLock()
+	fn := fetchOptsFn
+	fetchOptsMu.RUnlock()
+	if fn != nil {
+		return fn()
+	}
+	return extkit.FetchOptions{}
+}
 
 const (
 	// PermissionManage allows installing, activating, exporting, and removing
@@ -126,26 +151,26 @@ func canListThemes(g *access.Grants) bool {
 
 // themeSummary is the API view of an installed theme package.
 type themeSummary struct {
-	ID                     string          `json:"id"`
-	PackageID              string          `json:"package_id"`
-	Name                   string          `json:"name"`
-	Version                string          `json:"version"`
-	Description            string          `json:"description"`
-	Author                 string          `json:"author"`
-	License                string          `json:"license"`
-	Signed                 bool            `json:"signed"`
-	Verified               bool            `json:"verified"`
-	SignerKeyID            string          `json:"signer_key_id"`
-	SourceKind             string          `json:"source_kind"`
-	Active                 bool            `json:"active"`
-	DepartmentConfigurable bool            `json:"department_configurable"`
-	HasCustomCSS           bool            `json:"has_custom_css"`
-	Revision               string          `json:"revision"`
-	LightSwatches          []string        `json:"light_swatches"`
-	DarkSwatches           []string        `json:"dark_swatches"`
+	ID                     string           `json:"id"`
+	PackageID              string           `json:"package_id"`
+	Name                   string           `json:"name"`
+	Version                string           `json:"version"`
+	Description            string           `json:"description"`
+	Author                 string           `json:"author"`
+	License                string           `json:"license"`
+	Signed                 bool             `json:"signed"`
+	Verified               bool             `json:"verified"`
+	SignerKeyID            string           `json:"signer_key_id"`
+	SourceKind             string           `json:"source_kind"`
+	Active                 bool             `json:"active"`
+	DepartmentConfigurable bool             `json:"department_configurable"`
+	HasCustomCSS           bool             `json:"has_custom_css"`
+	Revision               string           `json:"revision"`
+	LightSwatches          []string         `json:"light_swatches"`
+	DarkSwatches           []string         `json:"dark_swatches"`
 	Manifest               *extkit.Manifest `json:"manifest,omitempty"`
-	CreatedAt              httpx.Time      `json:"created_at"`
-	UpdatedAt              httpx.Time      `json:"updated_at"`
+	CreatedAt              httpx.Time       `json:"created_at"`
+	UpdatedAt              httpx.Time       `json:"updated_at"`
 }
 
 func (h *handlers) summaryOf(rec themestore.Record, includeManifest bool) themeSummary {
@@ -223,6 +248,17 @@ func (h *handlers) asset(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	g := authn.Grants(r)
+	canManage := g != nil && g.HasSystem(PermissionManage)
+	var accountID int64
+	if p := authn.From(r); p != nil {
+		accountID = p.Account.ID
+	}
+	allowed, isPublic := h.svc.CanReadAsset(r.Context(), id, accountID, canManage)
+	if !allowed {
+		http.NotFound(w, r)
+		return
+	}
 	a, found, err := themestore.GetAsset(r.Context(), h.d.Store, id, rel)
 	if err != nil || !found {
 		http.NotFound(w, r)
@@ -234,7 +270,10 @@ func (h *handlers) asset(w http.ResponseWriter, r *http.Request) {
 	if a.Kind != "font" {
 		w.Header().Set("Content-Security-Policy", assetCSP)
 	}
-	if v := r.URL.Query().Get("v"); v != "" && strings.HasPrefix(a.SHA256, v) && len(v) >= 12 {
+	if !isPublic {
+		w.Header().Set("Cache-Control", "private, no-cache")
+		httpx.AddVary(w.Header(), "Cookie")
+	} else if v := r.URL.Query().Get("v"); v != "" && strings.HasPrefix(a.SHA256, v) && len(v) >= 12 {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
@@ -293,7 +332,7 @@ func (h *handlers) getTheme(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, h.summaryOf(rec, true))
 }
 
-func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []byte, sourceKind, sourceURL string, allowUnsigned, requireVerified bool, extraKeys []extkit.TrustedKey) {
+func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []byte, sourceKind, sourceURL string, allowUnsigned, allowDowngrade, allowSignerChange, requireVerified bool, extraKeys []extkit.TrustedKey) {
 	keys := append(h.svc.TrustedKeys(), extraKeys...)
 	vr, err := extkit.VerifyBundleRaw(raw, keys)
 	if err != nil {
@@ -338,6 +377,19 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 		return
 	}
 	ctx := r.Context()
+	if existing, found, err := themestore.GetByPackageID(ctx, h.d.Store, b.Manifest.ID); err != nil {
+		routeutil.Internal(w, r, "check existing theme", err)
+		return
+	} else if found {
+		if existing.Signed && (!vr.Verified || vr.KeyID != existing.SignerKeyID) && !allowSignerChange {
+			kit.FailCode(w, r, http.StatusConflict, "This package is signed by a different key than the installed version. Confirm to replace it.", "theme_signer_changed")
+			return
+		}
+		if extkit.CompareSemver(b.Manifest.Version, existing.Version) < 0 && !allowDowngrade {
+			kit.FailCode(w, r, http.StatusConflict, fmt.Sprintf("Package version %s is older than installed version %s. Confirm to downgrade.", b.Manifest.Version, existing.Version), "theme_downgrade_confirm_required")
+			return
+		}
+	}
 	var saved themestore.Record
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		var err error
@@ -391,18 +443,22 @@ func (h *handlers) uploadTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	allowUnsigned := r.FormValue("allow_unsigned") == "true" || r.FormValue("allow_unsigned") == "1"
-	h.installArchive(w, r, raw, themestore.SourceUpload, "", allowUnsigned, false, nil)
+	allowDowngrade := r.FormValue("allow_downgrade") == "true" || r.FormValue("allow_downgrade") == "1"
+	allowSignerChange := r.FormValue("allow_signer_change") == "true" || r.FormValue("allow_signer_change") == "1"
+	h.installArchive(w, r, raw, themestore.SourceUpload, "", allowUnsigned, allowDowngrade, allowSignerChange, false, nil)
 }
 
 func (h *handlers) installURL(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		URL           string `json:"url"`
-		AllowUnsigned bool   `json:"allow_unsigned"`
+		URL               string `json:"url"`
+		AllowUnsigned     bool   `json:"allow_unsigned"`
+		AllowDowngrade    bool   `json:"allow_downgrade"`
+		AllowSignerChange bool   `json:"allow_signer_change"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	raw, err := extkit.FetchPackage(r.Context(), in.URL, extkit.FetchOptions{})
+	raw, err := extkit.FetchPackage(r.Context(), in.URL, currentFetchOptions())
 	if err != nil {
 		if errors.Is(err, ssrfguard.ErrBlocked) || errors.Is(err, ssrfguard.ErrURL) {
 			kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "theme_url_blocked")
@@ -411,13 +467,33 @@ func (h *handlers) installURL(w http.ResponseWriter, r *http.Request) {
 		kit.FailCode(w, r, http.StatusBadGateway, err.Error(), "theme_fetch_failed")
 		return
 	}
-	h.installArchive(w, r, raw, themestore.SourceURL, strings.TrimSpace(in.URL), in.AllowUnsigned, false, nil)
+	h.installArchive(w, r, raw, themestore.SourceURL, strings.TrimSpace(in.URL), in.AllowUnsigned, in.AllowDowngrade, in.AllowSignerChange, false, nil)
+}
+
+func checkIndexNotOlder(lastUpdatedAt, nextUpdatedAt string) error {
+	if lastUpdatedAt == "" {
+		return nil
+	}
+	oldT, err := time.Parse(time.RFC3339, lastUpdatedAt)
+	if err != nil {
+		return nil
+	}
+	newT, err := time.Parse(time.RFC3339, nextUpdatedAt)
+	if err != nil {
+		return err
+	}
+	if newT.Before(oldT) {
+		return fmt.Errorf("directory index timestamp %s is older than last seen %s", nextUpdatedAt, lastUpdatedAt)
+	}
+	return nil
 }
 
 func (h *handlers) installDirectory(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		DirectoryID string `json:"directory_id"`
-		PackageID   string `json:"package_id"`
+		DirectoryID       string `json:"directory_id"`
+		PackageID         string `json:"package_id"`
+		AllowDowngrade    bool   `json:"allow_downgrade"`
+		AllowSignerChange bool   `json:"allow_signer_change"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -446,13 +522,19 @@ func (h *handlers) installDirectory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dirKeys := []extkit.TrustedKey{{KeyID: dir.KeyID, Name: dir.Name, PublicKey: pub}}
-	idx, _, err := extkit.FetchDirectory(r.Context(), dir.URL, dirKeys, extkit.FetchOptions{})
+	opts := currentFetchOptions()
+	idx, _, err := extkit.FetchDirectory(r.Context(), dir.URL, dirKeys, opts)
 	if err != nil {
-		_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, err.Error(), h.now())
+		_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, "", err.Error(), h.now())
 		kit.FailCode(w, r, http.StatusBadGateway, err.Error(), "directory_fetch_failed")
 		return
 	}
-	_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, "", h.now())
+	if err := checkIndexNotOlder(dir.LastIndexUpdatedAt, idx.UpdatedAt); err != nil {
+		_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, "", err.Error(), h.now())
+		kit.FailCode(w, r, http.StatusUnprocessableEntity, err.Error(), "directory_index_stale")
+		return
+	}
+	_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, idx.UpdatedAt, "", h.now())
 	var entry *extkit.DirectoryEntry
 	for i := range idx.Packages {
 		if idx.Packages[i].ID == in.PackageID && idx.Packages[i].Kind == extkit.KindTheme {
@@ -464,7 +546,7 @@ func (h *handlers) installDirectory(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
 		return
 	}
-	raw, err := extkit.FetchPackage(r.Context(), entry.DownloadURL, extkit.FetchOptions{})
+	raw, err := extkit.FetchPackage(r.Context(), entry.DownloadURL, opts)
 	if err != nil {
 		kit.FailCode(w, r, http.StatusBadGateway, err.Error(), "theme_fetch_failed")
 		return
@@ -473,7 +555,7 @@ func (h *handlers) installDirectory(w http.ResponseWriter, r *http.Request) {
 		kit.FailCode(w, r, http.StatusUnprocessableEntity, err.Error(), "theme_digest_mismatch")
 		return
 	}
-	h.installArchive(w, r, raw, themestore.SourceDirectory, entry.DownloadURL, false, true, dirKeys)
+	h.installArchive(w, r, raw, themestore.SourceDirectory, entry.DownloadURL, false, in.AllowDowngrade, in.AllowSignerChange, true, dirKeys)
 }
 
 func (h *handlers) activateTheme(w http.ResponseWriter, r *http.Request) {
@@ -791,6 +873,9 @@ func (h *handlers) getPolicy(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) savePolicy(w http.ResponseWriter, r *http.Request) {
+	if !signinsettings.OwnerOnly(w, r) {
+		return
+	}
 	var in struct {
 		RequireSignedPackages *bool `json:"require_signed_packages"`
 	}
@@ -823,22 +908,23 @@ func (h *handlers) savePolicy(w http.ResponseWriter, r *http.Request) {
 }
 
 type directoryView struct {
-	ID           string      `json:"id"`
-	Name         string      `json:"name"`
-	URL          string      `json:"url"`
-	KeyID        string      `json:"key_id"`
-	PublicKey    string      `json:"public_key"`
-	Enabled      bool        `json:"enabled"`
-	LastSyncedAt *httpx.Time `json:"last_synced_at"`
-	LastError    string      `json:"last_error"`
-	CreatedAt    httpx.Time  `json:"created_at"`
-	UpdatedAt    httpx.Time  `json:"updated_at"`
+	ID                 string      `json:"id"`
+	Name               string      `json:"name"`
+	URL                string      `json:"url"`
+	KeyID              string      `json:"key_id"`
+	PublicKey          string      `json:"public_key"`
+	Enabled            bool        `json:"enabled"`
+	LastSyncedAt       *httpx.Time `json:"last_synced_at"`
+	LastIndexUpdatedAt string      `json:"last_index_updated_at"`
+	LastError          string      `json:"last_error"`
+	CreatedAt          httpx.Time  `json:"created_at"`
+	UpdatedAt          httpx.Time  `json:"updated_at"`
 }
 
 func directoryViewOf(d themestore.DirectoryRecord) directoryView {
 	return directoryView{
 		ID: routeutil.IDText(d.ID), Name: d.Name, URL: d.URL, KeyID: d.KeyID, PublicKey: d.PublicKey,
-		Enabled: d.Enabled, LastSyncedAt: d.LastSyncedAt, LastError: d.LastError, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		Enabled: d.Enabled, LastSyncedAt: d.LastSyncedAt, LastIndexUpdatedAt: d.LastIndexUpdatedAt, LastError: d.LastError, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
 }
 
@@ -856,6 +942,9 @@ func (h *handlers) listDirectories(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) addDirectory(w http.ResponseWriter, r *http.Request) {
+	if !signinsettings.OwnerOnly(w, r) {
+		return
+	}
 	var in struct {
 		Name      string `json:"name"`
 		URL       string `json:"url"`
@@ -918,6 +1007,9 @@ func (h *handlers) addDirectory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) deleteDirectory(w http.ResponseWriter, r *http.Request) {
+	if !signinsettings.OwnerOnly(w, r) {
+		return
+	}
 	id, ok := routeutil.ID(w, r, "id", "api_errors.directory_not_found", "directory_not_found")
 	if !ok {
 		return
@@ -967,13 +1059,18 @@ func (h *handlers) directoryCatalog(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "directory key", err)
 		return
 	}
-	idx, vr, err := extkit.FetchDirectory(r.Context(), dir.URL, []extkit.TrustedKey{{KeyID: dir.KeyID, Name: dir.Name, PublicKey: pub}}, extkit.FetchOptions{})
+	idx, vr, err := extkit.FetchDirectory(r.Context(), dir.URL, []extkit.TrustedKey{{KeyID: dir.KeyID, Name: dir.Name, PublicKey: pub}}, currentFetchOptions())
 	if err != nil {
-		_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, err.Error(), h.now())
+		_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, "", err.Error(), h.now())
 		kit.FailCode(w, r, http.StatusBadGateway, err.Error(), "directory_fetch_failed")
 		return
 	}
-	_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, "", h.now())
+	if err := checkIndexNotOlder(dir.LastIndexUpdatedAt, idx.UpdatedAt); err != nil {
+		_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, "", err.Error(), h.now())
+		kit.FailCode(w, r, http.StatusUnprocessableEntity, err.Error(), "directory_index_stale")
+		return
+	}
+	_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, idx.UpdatedAt, "", h.now())
 	kit.OK(w, r, map[string]any{"index": idx, "signature": vr})
 }
 
@@ -999,6 +1096,9 @@ func (h *handlers) listKeys(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) addKey(w http.ResponseWriter, r *http.Request) {
+	if !signinsettings.OwnerOnly(w, r) {
+		return
+	}
 	var in struct {
 		KeyID     string `json:"key_id"`
 		Name      string `json:"name"`
@@ -1055,6 +1155,9 @@ func (h *handlers) addKey(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) deleteKey(w http.ResponseWriter, r *http.Request) {
+	if !signinsettings.OwnerOnly(w, r) {
+		return
+	}
 	id, ok := routeutil.ID(w, r, "id", "api_errors.key_not_found", "key_not_found")
 	if !ok {
 		return

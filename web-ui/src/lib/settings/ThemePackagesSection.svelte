@@ -25,6 +25,7 @@
 	} from '#lib/api/themes.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import { session } from '#lib/state/session.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
@@ -313,6 +314,7 @@
 					<Switch
 						label={t('settings.appearance.packages_require_signed')}
 						checked={requireSigned}
+						disabled={!session.isOwner}
 						onchange={(e) => void toggleRequireSigned(e.currentTarget.checked)}
 					/>
 				{/snippet}
@@ -326,29 +328,34 @@
 							<ListRow title={d.name} sub={d.url}>
 								{#snippet actions()}
 									<Tag label={d.key_id} />
-									<Button size="sm" variant="ghost" onclick={() => void removeDir(d)}
-										>{t('settings.appearance.theme_delete')}</Button
-									>
+									{#if session.isOwner}
+										<Button size="sm" variant="ghost" onclick={() => void removeDir(d)}
+											>{t('settings.appearance.theme_delete')}</Button
+										>
+									{/if}
 								{/snippet}
 							</ListRow>
 						{/each}
 					</RowList>
 				{/if}
-				<div class="inline-form">
-					<Field label={t('settings.appearance.packages_name')}
-						>{#snippet children(f)}<Input {...f} bind:value={dirName} />{/snippet}</Field
-					>
-					<Field label={t('settings.appearance.packages_url_label')}
-						>{#snippet children(f)}<Input {...f} type="url" bind:value={dirURL} />{/snippet}</Field
-					>
-					<Field label={t('settings.appearance.packages_key_id')}
-						>{#snippet children(f)}<Input {...f} bind:value={dirKeyID} />{/snippet}</Field
-					>
-					<Field label={t('settings.appearance.packages_public_key')}
-						>{#snippet children(f)}<Input {...f} bind:value={dirPubKey} />{/snippet}</Field
-					>
-					<Button onclick={() => void submitDirectory()}>{t('settings.appearance.packages_dir_add')}</Button>
-				</div>
+				{#if session.isOwner}
+					<div class="inline-form">
+						<Field label={t('settings.appearance.packages_name')}
+							>{#snippet children(f)}<Input {...f} bind:value={dirName} />{/snippet}</Field
+						>
+						<Field label={t('settings.appearance.packages_url_label')}
+							>{#snippet children(f)}<Input {...f} type="url" bind:value={dirURL} />{/snippet}</Field
+						>
+						<Field label={t('settings.appearance.packages_key_id')}
+							>{#snippet children(f)}<Input {...f} bind:value={dirKeyID} />{/snippet}</Field
+						>
+						<Field label={t('settings.appearance.packages_public_key')}
+							>{#snippet children(f)}<Input {...f} bind:value={dirPubKey} />{/snippet}</Field
+						>
+						<Button onclick={() => void submitDirectory()}>{t('settings.appearance.packages_dir_add')}</Button
+						>
+					</div>
+				{/if}
 			</div>
 
 			<div class="sub-block">
@@ -358,26 +365,30 @@
 						{#each keys as k (k.id)}
 							<ListRow title={k.name} sub={k.key_id}>
 								{#snippet actions()}
-									<Button size="sm" variant="ghost" onclick={() => void removeKey(k)}
-										>{t('settings.appearance.theme_delete')}</Button
-									>
+									{#if session.isOwner}
+										<Button size="sm" variant="ghost" onclick={() => void removeKey(k)}
+											>{t('settings.appearance.theme_delete')}</Button
+										>
+									{/if}
 								{/snippet}
 							</ListRow>
 						{/each}
 					</RowList>
 				{/if}
-				<div class="inline-form">
-					<Field label={t('settings.appearance.packages_key_id')}
-						>{#snippet children(f)}<Input {...f} bind:value={keyID} />{/snippet}</Field
-					>
-					<Field label={t('settings.appearance.packages_name')}
-						>{#snippet children(f)}<Input {...f} bind:value={keyName} />{/snippet}</Field
-					>
-					<Field label={t('settings.appearance.packages_public_key')}
-						>{#snippet children(f)}<Input {...f} bind:value={keyPub} />{/snippet}</Field
-					>
-					<Button onclick={() => void submitKey()}>{t('settings.appearance.packages_key_add')}</Button>
-				</div>
+				{#if session.isOwner}
+					<div class="inline-form">
+						<Field label={t('settings.appearance.packages_key_id')}
+							>{#snippet children(f)}<Input {...f} bind:value={keyID} />{/snippet}</Field
+						>
+						<Field label={t('settings.appearance.packages_name')}
+							>{#snippet children(f)}<Input {...f} bind:value={keyName} />{/snippet}</Field
+						>
+						<Field label={t('settings.appearance.packages_public_key')}
+							>{#snippet children(f)}<Input {...f} bind:value={keyPub} />{/snippet}</Field
+						>
+						<Button onclick={() => void submitKey()}>{t('settings.appearance.packages_key_add')}</Button>
+					</div>
+				{/if}
 			</div>
 		</div>
 	</Disclosure>

@@ -4,14 +4,14 @@
   "method": "GET",
   "path": "/api/packages/directories/999999999/catalog",
   "notes": [
-   "header Authorization: Bearer {secret:themes_token}",
+   "header Authorization: Bearer {secret:owner_themes_token}",
    "no cookies"
   ]
  },
  "answers": [
   {
    "roles": [
-    "system_admin"
+    "owner"
    ],
    "status": 404,
    "headers": {

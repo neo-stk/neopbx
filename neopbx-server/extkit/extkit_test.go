@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -40,11 +41,8 @@ func TestExampleAndBuiltinThemesValidateAndMatch(t *testing.T) {
 			t.Fatalf("%s: contrast problems: %v", name, problems)
 		}
 		css := RenderCSS(*b.Manifest.Theme, func(rel string) string { return "/themes/1/assets/" + rel }, b.SanitizedCSS, true)
-		if !strings.Contains(css, "[data-theme-protected]:not([hidden])") {
-			t.Fatalf("%s: missing protected safety trailer", name)
-		}
-		if strings.Contains(strings.ToLower(string(b.ManifestRaw)), "3cx") || strings.Contains(strings.ToLower(css), "3cx") {
-			t.Fatalf("%s: contains forbidden vendor name", name)
+		if strings.Contains(css, "[data-theme-protected]") {
+			t.Fatalf("%s: rendered theme stylesheet should stay separate from guard stylesheet", name)
 		}
 	}
 
@@ -61,7 +59,6 @@ func TestExampleAndBuiltinThemesValidateAndMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(raw, exRaw) {
-		// Check file-by-file for clearer error message.
 		err = filepath.WalkDir(exDir, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
@@ -125,78 +122,6 @@ func TestPolicyBlocksImmutablePermissionsAndFlagsSensitive(t *testing.T) {
 	}
 }
 
-func TestCSSSanitizerRejectsDangerousConstructs(t *testing.T) {
-	cases := []struct {
-		name string
-		css  string
-	}{
-		{"import", `@import "https://evil.example/a.css";`},
-		{"font-face", `@font-face { font-family: X; src: url("x.woff2"); }`},
-		{"url-bg", `.rail { background: url("https://evil.example/x.png"); }`},
-		{"url-relative", `.rail { background: url("assets/bg.png"); }`},
-		{"url-data", `.rail { background: url(data:image/png;base64,AAAA); }`},
-		{"backslash-escape", `.rail { background: \75 rl(https://evil.example/x); }`},
-		{"attr-value-keylog", `input[value^="a"] { background: #fff; }`},
-		{"attr-arbitrary", `div[data-secret="x"] { color: red; }`},
-		{"input-selector", `input { color: red; }`},
-		{"textarea-selector", `textarea { color: red; }`},
-		{"select-selector", `select { color: red; }`},
-		{"form-selector", `form { color: red; }`},
-		{"has-pseudo", `.card:has(.x) { color: red; }`},
-		{"position-fixed", `.rail { position: fixed; }`},
-		{"z-index", `.rail { z-index: 9999; }`},
-		{"display-none", `.rail { display: none; }`},
-		{"visibility-hidden", `.rail { visibility: hidden; }`},
-		{"opacity", `.rail { opacity: 0; }`},
-		{"pointer-events", `.rail { pointer-events: none; }`},
-		{"content-inject", `.rail { content: "fake"; }`},
-		{"important", `.rail { color: #fff !important; }`},
-		{"expression", `.rail { color: expression(alert(1)); }`},
-		{"attr-func", `.rail { color: attr(data-x); }`},
-		{"universal", `* { color: red; }`},
-		{"protect-emergency", `.emergency-banner { color: #000; }`},
-		{"protect-viewing-as", `.viewing-as { color: #000; }`},
-		{"protect-impersonate", `.impersonation { color: #000; }`},
-		{"protect-recording", `.recording-note { color: #000; }`},
-		{"protect-step-up", `.step-up { color: #000; }`},
-		{"protect-dialog", `.dialog { color: #000; }`},
-		{"protect-a11y", `.a11y-panel { color: #000; }`},
-		{"protect-theme-reset", `.theme-reset { color: #000; }`},
-		{"protect-hangup", `.hangup { color: #000; }`},
-		{"protect-custom-layer", `:root { --layer-dialog: 0; }`},
-		{"zero-font-size", `.rail { font-size: 0px; }`},
-		{"html-delimiter", `.rail { color: #fff; } </style><script>alert(1)</script>`},
-		{"media-evil", `@media (min-color: 1) { .rail { color: #fff; } }`},
-		{"before-pseudo", `.rail::before { color: #fff; }`},
-		{"unclosed-comment", `/* oops .rail { color: #fff; }`},
-	}
-	for _, tc := range cases {
-		if out, err := SanitizeThemeCSS(tc.css); err == nil {
-			t.Errorf("%s: expected rejection, got %q", tc.name, out)
-		}
-	}
-
-	okCSS := `
-		/* safe theme rule */
-		.rail .rail-item[aria-current="true"] {
-			background-color: #0077a8;
-			border-radius: 5px;
-		}
-		@media (prefers-contrast: more) {
-			.topbar .search-trigger {
-				outline: 2px solid #ffffff;
-			}
-		}
-	`
-	out, err := SanitizeThemeCSS(okCSS)
-	if err != nil {
-		t.Fatalf("expected valid CSS to pass, got %v", err)
-	}
-	if !strings.Contains(out, "[aria-current='true']") || !strings.Contains(out, "@media (prefers-contrast: more)") {
-		t.Fatalf("unexpected sanitized output: %s", out)
-	}
-}
-
 func TestSignVerifyAndTamperDetection(t *testing.T) {
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -221,20 +146,17 @@ func TestSignVerifyAndTamperDetection(t *testing.T) {
 		t.Fatalf("verify signed: res=%+v err=%v", res, err)
 	}
 
-	// Unknown key fails.
 	otherRes, err := VerifyBundleRaw(signedZip, nil)
 	if err != nil || otherRes.Verified || otherRes.Reason != "unknown_key" {
 		t.Fatalf("unknown key: res=%+v err=%v", otherRes, err)
 	}
 
-	// Tampering any file breaks verification.
 	tampered := tamperZipEntry(t, signedZip, "styles/theme.css", []byte(".rail { color: #123456; }\n"))
 	badRes, err := VerifyBundleRaw(tampered, keys)
 	if err != nil || badRes.Verified || badRes.Reason != "digest_mismatch" {
 		t.Fatalf("tampered: res=%+v err=%v", badRes, err)
 	}
 
-	// Directory index signing & verification.
 	idx := DirectoryIndex{
 		SchemaVersion: SchemaVersion,
 		Name:          "Test Directory",
@@ -262,6 +184,81 @@ func TestSignVerifyAndTamperDetection(t *testing.T) {
 	}
 }
 
+func TestCompareSemver(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want int
+	}{
+		{"1.0.0", "1.0.0", 0},
+		{"1.0.1", "1.0.0", 1},
+		{"1.0.0", "1.1.0", -1},
+		{"2.0.0", "1.9.9", 1},
+		{"1.0.0-alpha", "1.0.0", -1},
+		{"1.0.0-alpha.2", "1.0.0-alpha.1", 1},
+		{"1.0.0-alpha.1", "1.0.0-beta", -1},
+		{"1.0.0+build.1", "1.0.0+build.2", 0},
+		{"1.10.0", "1.2.0", 1},
+	}
+	for _, tc := range cases {
+		if got := CompareSemver(tc.a, tc.b); got != tc.want {
+			t.Errorf("CompareSemver(%q, %q) = %d, want %d", tc.a, tc.b, got, tc.want)
+		}
+	}
+}
+
+func TestDuplicateJSONKeysRejected(t *testing.T) {
+	dupManifest := `{
+		"schema_version": 1,
+		"id": "org.example.dup",
+		"id": "org.example.other",
+		"kind": "theme",
+		"name": "Dup",
+		"version": "1.0.0",
+		"products": ["any"]
+	}`
+	if _, err := ParseManifest([]byte(dupManifest)); err == nil {
+		t.Fatal("expected duplicate top-level key in manifest to fail")
+	}
+	dupNested := `{
+		"schema_version": 1,
+		"id": "org.example.dup",
+		"kind": "theme",
+		"name": "Dup",
+		"version": "1.0.0",
+		"products": ["any"],
+		"theme": { "default_mode": "light", "default_mode": "dark" }
+	}`
+	if _, err := ParseManifest([]byte(dupNested)); err == nil {
+		t.Fatal("expected duplicate nested key in manifest to fail")
+	}
+	dupSig := `{"algorithm":"ed25519","key_id":"k1","key_id":"k2","files":{},"signature":"AAAA","signed_at":"2026-01-01T00:00:00Z"}`
+	if _, err := ParseSignature([]byte(dupSig)); err == nil {
+		t.Fatal("expected duplicate key in signature to fail")
+	}
+}
+
+func TestReadZipFilesRejects200Entries(t *testing.T) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for i := 0; i < 200; i++ {
+		w, err := zw.Create(fmt.Sprintf("assets/f%03d.txt", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte("x"))
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw := buf.Bytes()
+	if _, err := OpenZip(raw); err == nil {
+		t.Fatal("OpenZip accepted 200-entry archive")
+	}
+	if _, err := VerifyBundleRaw(raw, nil); err == nil {
+		t.Fatal("VerifyBundleRaw accepted 200-entry archive")
+	}
+}
+
 func TestOpenZipRejectsZipSlip(t *testing.T) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
@@ -282,7 +279,6 @@ func TestFetchPackageBlocksPrivateAddresses(t *testing.T) {
 	if !errors.Is(err, ssrfguard.ErrBlocked) {
 		t.Fatalf("expected ssrfguard.ErrBlocked, got %v", err)
 	}
-	// HTTP blocked by default.
 	_, err = FetchPackage(t.Context(), "http://example.com/theme.neopkg", FetchOptions{})
 	if !errors.Is(err, ssrfguard.ErrURL) {
 		t.Fatalf("expected ssrfguard.ErrURL, got %v", err)

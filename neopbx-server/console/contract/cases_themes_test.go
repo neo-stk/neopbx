@@ -14,14 +14,14 @@ import (
 )
 
 // Theme packages, department theme overrides, signed directory feeds, trusted
-// publisher keys, and package trust policy. Browser writes need step-up, so
-// the group mints a temporary system_admin API token with theme.manage and
-// theme.department, exercises every route, restores seeded state, and revokes
-// the token at the end.
+// publisher keys, and package trust policy. Browser writes need step-up, and
+// trust settings (policy, directories, trusted keys) require the owner role.
 func init() {
 	admins := contract.Roles("signed-out", "manager", "system_admin")
 	admin := contract.Roles("system_admin")
+	owner := contract.Roles("owner")
 	bearer := map[string]string{"Authorization": "Bearer {secret:themes_token}"}
+	ownerBearer := map[string]string{"Authorization": "Bearer {secret:owner_themes_token}"}
 
 	seed := bytes.Repeat([]byte{0x42}, ed25519.SeedSize)
 	priv := ed25519.NewKeyFromSeed(seed)
@@ -33,7 +33,7 @@ func init() {
 		contract.Case{Name: "active", Path: "/api/theme/active", Roles: admins},
 		contract.Case{Name: "active-safe", Path: "/api/theme/active", Query: url.Values{"safe": {"1"}}, Roles: contract.Roles("signed-out")},
 
-		// Seeded Slate Cyan theme package read, asset, and export.
+		// Seeded Slate Cyan theme package read, asset access (404 signed out when inactive, 200 for system_admin), and export.
 		contract.Case{
 			Name: "list", Path: "/api/themes", Roles: admins,
 			Capture: map[string]string{"slate_id": "data.items[0].id"},
@@ -41,7 +41,7 @@ func init() {
 		contract.Case{Name: "read", Path: "/api/themes/{slate_id}", Roles: admins},
 		contract.Case{
 			Name: "asset", Path: "/themes/{slate_id}/asset",
-			Query: url.Values{"path": {"assets/logo-light.svg"}}, Roles: contract.Roles("signed-out"),
+			Query: url.Values{"path": {"assets/logo-light.svg"}}, Roles: contract.Roles("signed-out", "system_admin"),
 			Volatile: []string{"$"},
 		},
 		contract.Case{
@@ -59,7 +59,7 @@ func init() {
 			Roles: admins,
 		},
 
-		// Mint temporary API token for state-changing requests.
+		// Mint temporary system_admin API token for theme install/activate/department routes.
 		contract.Case{
 			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:          map[string]any{"name": "Themes contract script", "permissions": []string{"theme.manage", "theme.department"}},
@@ -130,21 +130,54 @@ func init() {
 			Roles: admin, Headers: bearer, NoCookies: true,
 		},
 
-		// Package trust policy lifecycle.
+		// System admin cannot modify owner-only package trust settings.
 		contract.Case{Name: "policy-read", Path: "/api/packages/policy", Roles: admins},
+		contract.Case{
+			Name: "policy-enable-non-owner", Method: "PATCH", Path: "/api/packages/policy",
+			Body:  map[string]any{"require_signed_packages": true},
+			Roles: admin, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{Name: "directories-list", Path: "/api/packages/directories", Roles: admins},
+		contract.Case{
+			Name: "directory-add-non-owner", Method: "POST", Path: "/api/packages/directories",
+			Body: map[string]any{
+				"name":       "Contract feed",
+				"url":        "https://example.invalid/index.json",
+				"key_id":     "contract-key-1",
+				"public_key": pubB64,
+			},
+			Roles: admin, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{Name: "keys-list", Path: "/api/packages/keys", Roles: admins},
+		contract.Case{
+			Name: "key-add-non-owner", Method: "POST", Path: "/api/packages/keys",
+			Body: map[string]any{
+				"key_id":     "contract-pub-1",
+				"name":       "Contract Publisher",
+				"public_key": pubB64,
+			},
+			Roles: admin, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{Name: "token-revoke", Method: "DELETE", Path: "/api/tokens/{themes_token_id}", Roles: admin},
+
+		// Mint temporary owner token for owner-only trust policy, directory, and key lifecycle.
+		contract.Case{
+			Name: "owner-token", Method: "POST", Path: "/api/tokens", StepUp: true,
+			Body:          map[string]any{"name": "Owner themes contract script", "permissions": []string{"theme.manage"}},
+			Roles:         owner,
+			Capture:       map[string]string{"owner_themes_token_id": "data.item.id"},
+			CaptureSecret: map[string]string{"owner_themes_token": "data.token"},
+		},
 		contract.Case{
 			Name: "policy-enable", Method: "PATCH", Path: "/api/packages/policy",
 			Body:  map[string]any{"require_signed_packages": true},
-			Roles: admin, Headers: bearer, NoCookies: true,
+			Roles: owner, Headers: ownerBearer, NoCookies: true,
 		},
 		contract.Case{
 			Name: "policy-restore", Method: "PATCH", Path: "/api/packages/policy",
 			Body:  map[string]any{"require_signed_packages": false},
-			Roles: admin, Headers: bearer, NoCookies: true,
+			Roles: owner, Headers: ownerBearer, NoCookies: true,
 		},
-
-		// Directory feed lifecycle (catalog check hits missing id to stay offline).
-		contract.Case{Name: "directories-list", Path: "/api/packages/directories", Roles: admins},
 		contract.Case{
 			Name: "directory-add", Method: "POST", Path: "/api/packages/directories",
 			Body: map[string]any{
@@ -153,20 +186,17 @@ func init() {
 				"key_id":     "contract-key-1",
 				"public_key": pubB64,
 			},
-			Roles: admin, Headers: bearer, NoCookies: true,
+			Roles: owner, Headers: ownerBearer, NoCookies: true,
 			Capture: map[string]string{"dir_id": "data.id"},
 		},
 		contract.Case{
 			Name: "directory-catalog-missing", Path: "/api/packages/directories/" + contract.MissingID + "/catalog",
-			Roles: admin, Headers: bearer, NoCookies: true,
+			Roles: owner, Headers: ownerBearer, NoCookies: true,
 		},
 		contract.Case{
 			Name: "directory-delete", Method: "DELETE", Path: "/api/packages/directories/{dir_id}",
-			Roles: admin, Headers: bearer, NoCookies: true,
+			Roles: owner, Headers: ownerBearer, NoCookies: true,
 		},
-
-		// Trusted publisher Ed25519 key lifecycle.
-		contract.Case{Name: "keys-list", Path: "/api/packages/keys", Roles: admins},
 		contract.Case{
 			Name: "key-add", Method: "POST", Path: "/api/packages/keys",
 			Body: map[string]any{
@@ -174,16 +204,14 @@ func init() {
 				"name":       "Contract Publisher",
 				"public_key": pubB64,
 			},
-			Roles: admin, Headers: bearer, NoCookies: true,
+			Roles: owner, Headers: ownerBearer, NoCookies: true,
 			Capture: map[string]string{"key_id": "data.id"},
 		},
 		contract.Case{
 			Name: "key-delete", Method: "DELETE", Path: "/api/packages/keys/{key_id}",
-			Roles: admin, Headers: bearer, NoCookies: true,
+			Roles: owner, Headers: ownerBearer, NoCookies: true,
 		},
-
-		// Revoke temporary token.
-		contract.Case{Name: "token-revoke", Method: "DELETE", Path: "/api/tokens/{themes_token_id}", Roles: admin},
+		contract.Case{Name: "owner-token-revoke", Method: "DELETE", Path: "/api/tokens/{owner_themes_token_id}", Roles: owner},
 	)
 }
 

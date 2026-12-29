@@ -79,6 +79,7 @@ func RegisterWithThemes(d *kit.Deps, a *authn.Service, brand *branding.Service, 
 	h := &handlers{d: d, a: a, brand: brand, themes: themeSvc}
 	d.Router.Get("/console-boot.js", h.boot)
 	d.Router.Get("/css/branding.css", h.brandingCSS)
+	d.Router.Get("/css/theme-guard.css", h.themeGuardCSS)
 	d.Router.Get("/branding/favicon.svg", h.favicon)
 	d.Router.Get("/branding/logo", h.logo(branding.KindLogo))
 	d.Router.Get("/branding/logo-dark", h.logo(branding.KindLogoDark))

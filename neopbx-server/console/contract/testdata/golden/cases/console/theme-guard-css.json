@@ -1,0 +1,35 @@
+{
+ "id": "console/theme-guard-css",
+ "request": {
+  "method": "GET",
+  "path": "/css/theme-guard.css"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-cache",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "text/css; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "bytes",
+    "type": "text/css",
+    "length": 2873,
+    "sha256": "bf20be0fdaa7146a5828e1a1bedb2793beaf95c79b08280536140c73fe3f5953",
+    "head": "/* NeoPBX protected UI stylesheet */\n:root[data-theme='light'] [data-theme-protected],\n:root[data-theme='light'] .viewing-banner,\n:root[data-theme='light'] [data-testid='emergency-only'],\n:root[data-theme='light'] .modal-overlay,\n:root[data-theme='light'] .sheet-layer,\n:root[data-theme='light'] [rol"
+   }
+  }
+ ]
+}

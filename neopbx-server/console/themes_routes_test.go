@@ -1,22 +1,29 @@
 package console
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
 
+	themesroute "github.com/neodeskapp/neopbx/neopbx-server/console/routes/themes"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/extkit"
+	themestore "github.com/neodeskapp/neopbx/neopbx-server/themes"
 )
 
 func (c *client) uploadMultipart(path, field, filename string, data []byte, extra map[string]string) answer {
@@ -69,6 +76,73 @@ func (c *client) uploadMultipart(path, field, filename string, data []byte, extr
 	return out
 }
 
+func repackThemeWith(t *testing.T, baseRaw []byte, replace map[string][]byte) ([]byte, *extkit.Bundle) {
+	t.Helper()
+	zr, err := zip.NewReader(bytes.NewReader(baseRaw), int64(len(baseRaw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	zw := zip.NewWriter(&out)
+	seen := map[string]bool{}
+	for _, f := range zr.File {
+		if f.Name == "signature.json" {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if next, ok := replace[f.Name]; ok {
+			data = next
+			seen[f.Name] = true
+		}
+		w, err := zw.Create(f.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, data := range replace {
+		if seen[name] {
+			continue
+		}
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	b, err := extkit.OpenZip(out.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes(), b
+}
+
+func manifestWithVersion(t *testing.T, b *extkit.Bundle, version string) []byte {
+	t.Helper()
+	m := b.Manifest
+	m.Version = version
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
 func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
@@ -76,8 +150,12 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 		dept1 := defaultDepartment(t, owner)
 		dept2 := owner.do("POST", "/api/departments", map[string]any{"name": "Sales"}).want(t, 201, "dept2").data()["id"].(string)
 
+		owner.stepUp(ownerPassword)
+		sysID := s.addUser(owner, "sys1", dept1, "user")
+		owner.do("PUT", "/api/users/"+sysID+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "sys1 system_admin")
 		s.addUser(owner, "mgr1", dept1, "manager")
 		s.addUser(owner, "user2", dept2, "user")
+		sys1 := s.login("sys1", "sys1-password", "192.0.2.40")
 		mgr1 := s.login("mgr1", "mgr1-password", "192.0.2.41")
 		user2 := s.login("user2", "user2-password", "192.0.2.42")
 		anon := s.client("192.0.2.43")
@@ -94,10 +172,25 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 		}
 		demoID := demo["id"].(string)
 
-		// Default branding CSS stays untouched when no theme package or override is active.
+		// Default branding CSS stays separate from /css/theme-guard.css.
 		defaultCSS := anon.do("GET", "/css/branding.css", nil)
 		if defaultCSS.status != 200 || strings.Contains(string(defaultCSS.raw), "data-theme-protected") {
-			t.Fatalf("default branding.css should not include package safety trailer: %s", defaultCSS.raw)
+			t.Fatalf("default branding.css should not include guard sheet: %s", defaultCSS.raw)
+		}
+		guardCSS := anon.do("GET", "/css/theme-guard.css", nil)
+		if guardCSS.status != 200 || !strings.Contains(string(guardCSS.raw), ".viewing-banner") || !strings.Contains(string(guardCSS.raw), "[data-testid='emergency-only']") {
+			t.Fatalf("unexpected /css/theme-guard.css: status=%d", guardCSS.status)
+		}
+
+		// Inactive theme assets are visible only to theme.manage or an assigned department.
+		if a := anon.do("GET", "/themes/"+demoID+"/asset?path=assets/logo-light.svg", nil); a.status != 404 {
+			t.Fatalf("anon inactive asset: %d %s", a.status, a.raw)
+		}
+		if a := user2.do("GET", "/themes/"+demoID+"/asset?path=assets/logo-light.svg", nil); a.status != 404 {
+			t.Fatalf("user2 inactive asset: %d %s", a.status, a.raw)
+		}
+		if a := sys1.do("GET", "/themes/"+demoID+"/asset?path=assets/logo-light.svg", nil); a.status != 200 || !strings.Contains(a.header.Get("Cache-Control"), "private") {
+			t.Fatalf("sys1 inactive asset: status=%d cc=%q", a.status, a.header.Get("Cache-Control"))
 		}
 
 		// Ordinary user cannot list or install themes; manager can list but not manage server themes.
@@ -110,7 +203,7 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 		mgr1.do("GET", "/api/themes", nil).want(t, 200, "mgr1 list")
 
 		// Writes from a browser session require step-up.
-		if a := owner.do("POST", "/api/themes/"+demoID+"/activate", nil); a.status != 403 || a.code() != "step_up_required" {
+		if a := sys1.do("POST", "/api/themes/"+demoID+"/activate", nil); a.status != 403 || a.code() != "step_up_required" {
 			t.Fatalf("activate without step-up: %d %s", a.status, a.raw)
 		}
 
@@ -120,9 +213,13 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 			"theme_package_id": demoID,
 			"theme_mode":       "dark",
 		}).want(t, 200, "dept1 override")
-		// mgr1 cannot touch dept2.
 		if a := mgr1.do("PUT", "/api/departments/"+dept2+"/theme", map[string]any{"theme_package_id": demoID}); a.status != 403 {
 			t.Fatalf("mgr1 touch dept2: %d %s", a.status, a.raw)
+		}
+
+		// Assigned department member can read inactive asset with private cache headers.
+		if a := mgr1.do("GET", "/themes/"+demoID+"/asset?path=assets/logo-light.svg", nil); a.status != 200 || !strings.Contains(a.header.Get("Cache-Control"), "private") {
+			t.Fatalf("mgr1 dept asset: status=%d cc=%q", a.status, a.header.Get("Cache-Control"))
 		}
 
 		anonActive := anon.do("GET", "/api/theme/active", nil).want(t, 200, "anon active").data()
@@ -138,15 +235,15 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 			t.Fatalf("user2 should keep server default: %+v", user2Active)
 		}
 
-		// Activate server-wide and check CSS + safe=1 recovery + asset serving + export round-trip.
+		// Activate server-wide and check CSS + safe=1 recovery + public asset serving + export round-trip.
 		owner.stepUp(ownerPassword)
 		owner.do("POST", "/api/themes/"+demoID+"/activate", nil).want(t, 200, "activate")
 		cssAns := anon.do("GET", "/css/branding.css", nil)
-		if cssAns.status != 200 || !strings.Contains(string(cssAns.raw), "--rail-bg: #232629") || !strings.Contains(string(cssAns.raw), "[data-theme-protected]:not([hidden])") {
+		if cssAns.status != 200 || !strings.Contains(string(cssAns.raw), "--rail-bg: #1e2328") || strings.Contains(string(cssAns.raw), "[data-theme-protected]") {
 			t.Fatalf("unexpected branding CSS: status=%d len=%d", cssAns.status, len(cssAns.raw))
 		}
 		safeAns := anon.do("GET", "/css/branding.css?safe=1", nil)
-		if safeAns.status != 200 || strings.Contains(string(safeAns.raw), "--rail-bg: #232629") {
+		if safeAns.status != 200 || strings.Contains(string(safeAns.raw), "--rail-bg: #1e2328") {
 			t.Fatalf("safe mode should bypass custom theme: status=%d", safeAns.status)
 		}
 		assetAns := anon.do("GET", "/themes/"+demoID+"/asset?path=assets/logo-light.svg", nil)
@@ -167,43 +264,69 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 			t.Fatalf("expected builtin after deleting active theme: %+v", active)
 		}
 
-		// Audit entries exist for activate/delete/department change.
 		if len(auditActions(t, owner, "theme.activated")) == 0 || len(auditActions(t, owner, "theme.deleted")) == 0 || len(auditActions(t, owner, "department.theme_changed")) == 0 {
 			t.Fatal("missing expected theme audit log entries")
 		}
 	})
 }
 
-func TestThemeUploadSigningAndPolicyEnforcement(t *testing.T) {
+func TestThemeUploadSigningPinningAndOwnerPolicy(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
 		owner := s.setup()
+		dept1 := defaultDepartment(t, owner)
 		owner.stepUp(ownerPassword)
+		sysID := s.addUser(owner, "sys1", dept1, "user")
+		owner.do("PUT", "/api/users/"+sysID+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "sys1 system_admin")
+		sys1 := s.login("sys1", "sys1-password", "192.0.2.50")
+		sys1.stepUp("sys1-password")
 
 		b, raw, err := extkit.SlateCyanBundle()
 		if err != nil {
 			t.Fatal(err)
 		}
 
+		// Archive with 200 entries is rejected on upload before reading payloads.
+		var flood bytes.Buffer
+		zw := zip.NewWriter(&flood)
+		for i := 0; i < 200; i++ {
+			w, _ := zw.Create(fmt.Sprintf("assets/f%03d.txt", i))
+			_, _ = w.Write([]byte("x"))
+		}
+		_ = zw.Close()
+		if a := owner.uploadMultipart("/api/themes/upload", "file", "many.neopkg", flood.Bytes(), map[string]string{"allow_unsigned": "true"}); a.status != 400 || a.code() != "theme_package_invalid" {
+			t.Fatalf("200-entry upload: %d %s", a.status, a.raw)
+		}
+
 		// Unsigned upload requires explicit confirmation.
 		if a := owner.uploadMultipart("/api/themes/upload", "file", "slate.neopkg", raw, nil); a.status != 422 || a.code() != "theme_unsigned_confirm_required" {
 			t.Fatalf("unsigned without confirm: %d %s", a.status, a.raw)
 		}
-		// Confirmed unsigned upload succeeds while policy allows it.
 		owner.uploadMultipart("/api/themes/upload", "file", "slate.neopkg", raw, map[string]string{"allow_unsigned": "true"}).want(t, 200, "unsigned confirmed")
 
-		// Turn on require_signed_packages -> unsigned upload is rejected even with allow_unsigned=true.
+		// Trust policy, directory feeds, and trusted keys are owner-only.
+		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pubB64 := base64.StdEncoding.EncodeToString(pub)
+		if a := sys1.do("PATCH", "/api/packages/policy", map[string]any{"require_signed_packages": true}); a.status != 403 || a.code() != "owner_only_setting" {
+			t.Fatalf("sys1 policy patch: %d %s", a.status, a.raw)
+		}
+		if a := sys1.do("POST", "/api/packages/keys", map[string]any{"key_id": "sys-key", "name": "Sys", "public_key": pubB64}); a.status != 403 || a.code() != "owner_only_setting" {
+			t.Fatalf("sys1 add key: %d %s", a.status, a.raw)
+		}
+		if a := sys1.do("POST", "/api/packages/directories", map[string]any{"name": "Sys Feed", "url": "https://sys.example/index.json", "key_id": "sys-key", "public_key": pubB64}); a.status != 403 || a.code() != "owner_only_setting" {
+			t.Fatalf("sys1 add dir: %d %s", a.status, a.raw)
+		}
+
+		// Owner turns on require_signed_packages -> unsigned upload is rejected even with allow_unsigned=true.
 		owner.do("PATCH", "/api/packages/policy", map[string]any{"require_signed_packages": true}).want(t, 200, "enable require_signed")
 		if a := owner.uploadMultipart("/api/themes/upload", "file", "slate.neopkg", raw, map[string]string{"allow_unsigned": "true"}); a.status != 422 || a.code() != "theme_signature_required" {
 			t.Fatalf("unsigned with require_signed: %d %s", a.status, a.raw)
 		}
 
 		// Invalid key ID rejected; duplicate key rejected with 409.
-		pub, priv, err := ed25519.GenerateKey(rand.Reader)
-		if err != nil {
-			t.Fatal(err)
-		}
-		pubB64 := base64.StdEncoding.EncodeToString(pub)
 		if a := owner.do("POST", "/api/packages/keys", map[string]any{"key_id": "BAD KEY!", "name": "Bad", "public_key": pubB64}); a.status != 400 || a.code() != "key_id_invalid" {
 			t.Fatalf("bad key_id: %d %s", a.status, a.raw)
 		}
@@ -238,23 +361,229 @@ func TestThemeUploadSigningAndPolicyEnforcement(t *testing.T) {
 		if a := owner.do("GET", "/api/packages/directories/"+dirID+"/catalog", nil); a.status != 409 || a.code() != "directory_disabled" {
 			t.Fatalf("disabled dir catalog: %d %s", a.status, a.raw)
 		}
+		if a := sys1.do("DELETE", "/api/packages/directories/"+dirID, nil); a.status != 403 || a.code() != "owner_only_setting" {
+			t.Fatalf("sys1 delete dir: %d %s", a.status, a.raw)
+		}
 		owner.do("DELETE", "/api/packages/directories/"+dirID, nil).want(t, 200, "delete dir")
 
-		// Upload signed package -> succeeds!
-		sig, err := extkit.SignBundle(b, "org-release-1", priv, time.Now().UTC())
+		// Upload signed v2.0.0 with org-release-1.
+		v2Raw, v2B := repackThemeWith(t, raw, map[string][]byte{"manifest.json": manifestWithVersion(t, b, "2.0.0")})
+		v2Sig, err := extkit.SignBundle(v2B, "org-release-1", priv, time.Now().UTC())
 		if err != nil {
 			t.Fatal(err)
 		}
-		signedRaw, err := extkit.WithSignature(raw, sig)
+		v2Signed, err := extkit.WithSignature(v2Raw, v2Sig)
 		if err != nil {
 			t.Fatal(err)
 		}
-		uploaded := owner.uploadMultipart("/api/themes/upload", "file", "slate-signed.neopkg", signedRaw, nil).want(t, 200, "signed upload").data()
+		uploaded := owner.uploadMultipart("/api/themes/upload", "file", "slate-v2.neopkg", v2Signed, nil).want(t, 200, "signed v2 upload").data()
 		if uploaded["signed"] != true || uploaded["verified"] != true || uploaded["signer_key_id"] != "org-release-1" {
 			t.Fatalf("unexpected signed upload response: %+v", uploaded)
 		}
 
-		// Delete trusted key cleanly.
+		// Downgrade to v1.0.0 with the same signer requires confirmation.
+		v1Sig, err := extkit.SignBundle(b, "org-release-1", priv, time.Now().UTC())
+		if err != nil {
+			t.Fatal(err)
+		}
+		v1Signed, err := extkit.WithSignature(raw, v1Sig)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a := owner.uploadMultipart("/api/themes/upload", "file", "slate-v1.neopkg", v1Signed, nil); a.status != 409 || a.code() != "theme_downgrade_confirm_required" {
+			t.Fatalf("downgrade without confirm: %d %s", a.status, a.raw)
+		}
+		owner.uploadMultipart("/api/themes/upload", "file", "slate-v1.neopkg", v1Signed, map[string]string{"allow_downgrade": "true"}).want(t, 200, "downgrade confirmed")
+
+		// Signer change requires confirmation.
+		pub2, priv2, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		owner.do("POST", "/api/packages/keys", map[string]any{
+			"key_id":     "org-release-2",
+			"name":       "Second Key",
+			"public_key": base64.StdEncoding.EncodeToString(pub2),
+		}).want(t, 201, "add key 2")
+		v2Sig2, err := extkit.SignBundle(v2B, "org-release-2", priv2, time.Now().UTC())
+		if err != nil {
+			t.Fatal(err)
+		}
+		v2OtherSigner, err := extkit.WithSignature(v2Raw, v2Sig2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a := owner.uploadMultipart("/api/themes/upload", "file", "slate-other.neopkg", v2OtherSigner, nil); a.status != 409 || a.code() != "theme_signer_changed" {
+			t.Fatalf("signer change without confirm: %d %s", a.status, a.raw)
+		}
+		owner.uploadMultipart("/api/themes/upload", "file", "slate-other.neopkg", v2OtherSigner, map[string]string{"allow_signer_change": "true"}).want(t, 200, "signer change confirmed")
+
+		// System admin cannot delete trusted key; owner can.
+		if a := sys1.do("DELETE", "/api/packages/keys/"+key["id"].(string), nil); a.status != 403 || a.code() != "owner_only_setting" {
+			t.Fatalf("sys1 delete key: %d %s", a.status, a.raw)
+		}
 		owner.do("DELETE", "/api/packages/keys/"+key["id"].(string), nil).want(t, 200, "delete key")
+	})
+}
+
+func TestThemeDirectoryInstallRedirectsDigestDowngradeAndStaleIndex(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+
+		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pubB64 := base64.StdEncoding.EncodeToString(pub)
+
+		baseB, baseRaw, err := extkit.SlateCyanBundle()
+		if err != nil {
+			t.Fatal(err)
+		}
+		v2Raw, v2B := repackThemeWith(t, baseRaw, map[string][]byte{"manifest.json": manifestWithVersion(t, baseB, "2.0.0")})
+		v2Sig, _ := extkit.SignBundle(v2B, "dir-key-1", priv, time.Now().UTC())
+		v2Signed, _ := extkit.WithSignature(v2Raw, v2Sig)
+		v2Hash := sha256.Sum256(v2Signed)
+
+		v1Sig, _ := extkit.SignBundle(baseB, "dir-key-1", priv, time.Now().UTC())
+		v1Signed, _ := extkit.WithSignature(baseRaw, v1Sig)
+		v1Hash := sha256.Sum256(v1Signed)
+
+		var currentEnv []byte
+		var pkgBytes []byte
+		mux := http.NewServeMux()
+		mux.HandleFunc("/index.json", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/real/index.json", http.StatusFound)
+		})
+		mux.HandleFunc("/real/index.json", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(currentEnv)
+		})
+		mux.HandleFunc("/pkg.neopkg", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/real/pkg.neopkg", http.StatusFound)
+		})
+		mux.HandleFunc("/real/pkg.neopkg", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/zip")
+			_, _ = w.Write(pkgBytes)
+		})
+		srv := httptest.NewServer(mux)
+		defer srv.Close()
+
+		themesroute.SetFetchOptionsForTest(func() extkit.FetchOptions {
+			return extkit.FetchOptions{
+				AllowedNetworks: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("::1/128")},
+				AllowHTTP:       true,
+			}
+		})
+		defer themesroute.SetFetchOptionsForTest(nil)
+
+		var dirRec themestore.DirectoryRecord
+		if err := db.InTx(context.Background(), func(tx *store.Tx) error {
+			var err error
+			dirRec, err = themestore.AddDirectory(context.Background(), tx, "Local Dir", srv.URL+"/index.json", "dir-key-1", pubB64, time.Now().UTC())
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		dirID := fmt.Sprintf("%d", dirRec.ID)
+
+		signEnv := func(updatedAt, version, sumHex string) []byte {
+			idx := extkit.DirectoryIndex{
+				SchemaVersion: extkit.SchemaVersion,
+				Name:          "Local Dir",
+				UpdatedAt:     updatedAt,
+				Packages: []extkit.DirectoryEntry{{
+					ID:          "org.neopbx.theme.slate-cyan",
+					Kind:        extkit.KindTheme,
+					Name:        "Slate Cyan",
+					Version:     version,
+					Products:    []string{"any"},
+					DownloadURL: srv.URL + "/pkg.neopkg",
+					SHA256:      sumHex,
+				}},
+			}
+			idxRaw, _ := json.Marshal(idx)
+			sig, err := extkit.SignDirectoryIndex(idxRaw, "dir-key-1", priv, time.Now().UTC())
+			if err != nil {
+				t.Fatal(err)
+			}
+			env, _ := json.Marshal(extkit.DirectoryEnvelope{IndexJSON: idxRaw, Signature: sig})
+			return env
+		}
+
+		// 1. Wrong digest refused after following redirects.
+		currentEnv = signEnv("2026-12-20T10:00:00Z", "2.0.0", strings.Repeat("0", 64))
+		pkgBytes = v2Signed
+		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan"}); a.status != 422 || a.code() != "theme_digest_mismatch" {
+			t.Fatalf("wrong digest: %d %s", a.status, a.raw)
+		}
+
+		// 2. Valid digest succeeds through 302 redirects.
+		currentEnv = signEnv("2026-12-20T10:00:00Z", "2.0.0", hex.EncodeToString(v2Hash[:]))
+		pkgBytes = v2Signed
+		owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan"}).want(t, 200, "dir install v2")
+
+		// 3. Older index updated_at refused.
+		currentEnv = signEnv("2026-12-19T10:00:00Z", "2.0.0", hex.EncodeToString(v2Hash[:]))
+		if a := owner.do("GET", "/api/packages/directories/"+dirID+"/catalog", nil); a.status != 422 || a.code() != "directory_index_stale" {
+			t.Fatalf("stale index: %d %s", a.status, a.raw)
+		}
+
+		// 4. Newer index carrying older package version requires downgrade confirmation.
+		currentEnv = signEnv("2026-12-21T10:00:00Z", "1.0.0", hex.EncodeToString(v1Hash[:]))
+		pkgBytes = v1Signed
+		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan"}); a.status != 409 || a.code() != "theme_downgrade_confirm_required" {
+			t.Fatalf("dir downgrade without confirm: %d %s", a.status, a.raw)
+		}
+		owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan", "allow_downgrade": true}).want(t, 200, "dir downgrade confirmed")
+	})
+}
+
+func TestThemeStoreStoresRawCSSAndReSanitizesOnLoad(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		svc := themestore.New(db, nil)
+		b, _, err := extkit.SlateCyanBundle()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Keep a comment in raw CSS to verify the DB retains raw input while Load serves sanitized output.
+		b.RawCSS = "/* raw-comment */\n.rail {\n\tbackground-color: #1e2328;\n}\n"
+		var rec themestore.Record
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			var err error
+			rec, err = themestore.SaveBundle(ctx, tx, b, themestore.SourceUpload, "", extkit.VerifyResult{}, nil, time.Now().UTC())
+			if err != nil {
+				return err
+			}
+			return themestore.WriteActivePackageID(ctx, tx, rec.ID, time.Now().UTC())
+		}); err != nil {
+			t.Fatal(err)
+		}
+		stored, found, err := themestore.Get(ctx, db, rec.ID)
+		if err != nil || !found || !strings.Contains(stored.CustomCSS, "/* raw-comment */") {
+			t.Fatalf("expected raw CSS comment preserved in store, got found=%v css=%q err=%v", found, stored.CustomCSS, err)
+		}
+		if err := svc.Load(ctx); err != nil {
+			t.Fatal(err)
+		}
+		res := svc.ResolveFor(0, false)
+		if strings.Contains(res.CSS, "/* raw-comment */") || !strings.Contains(res.CSS, "background-color: #1e2328;") {
+			t.Fatalf("expected sanitized CSS from Load, got:\n%s", res.CSS)
+		}
+
+		// If stored CSS later fails stricter sanitization rules, Load skips custom CSS while keeping theme tokens active.
+		if _, err := db.Exec(ctx, `UPDATE theme_packages SET custom_css = ? WHERE id = ?`, `.rail { position: fixed; }`, rec.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.Load(ctx); err != nil {
+			t.Fatal(err)
+		}
+		res2 := svc.ResolveFor(0, false)
+		if strings.Contains(res2.CSS, "position: fixed") || !strings.Contains(res2.CSS, "--rail-bg: #1e2328") {
+			t.Fatalf("expected invalid stored CSS omitted while tokens remain:\n%s", res2.CSS)
+		}
 	})
 }

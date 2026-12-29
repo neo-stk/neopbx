@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"regexp"
 	"sort"
 	"strings"
@@ -75,6 +74,9 @@ func ParsePublicKey(raw string) (ed25519.PublicKey, error) {
 
 // ParseSignature parses signature.json strictly.
 func ParseSignature(raw []byte) (Signature, error) {
+	if err := checkNoDuplicateJSONKeys(raw); err != nil {
+		return Signature{}, fmt.Errorf("parse %s: %w", SignatureFile, err)
+	}
 	var s Signature
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -139,33 +141,12 @@ func SignBundle(b *Bundle, keyID string, priv ed25519.PrivateKey, now time.Time)
 	}, nil
 }
 
-// VerifyBundleRaw checks a raw archive's signature before SVG cleanup alters
-// any file digest, ensuring tampered or modified bytes never verify.
+// VerifyBundleRaw checks a raw archive's signature after enforcing archive
+// bounds and before asset normalization alters any file digest.
 func VerifyBundleRaw(zipRaw []byte, keys []TrustedKey) (VerifyResult, error) {
-	zr, err := zip.NewReader(bytes.NewReader(zipRaw), int64(len(zipRaw)))
+	files, err := readZipFiles(zipRaw)
 	if err != nil {
-		return VerifyResult{}, fmt.Errorf("open package archive: %w", err)
-	}
-	files := make(map[string][]byte, len(zr.File))
-	for _, f := range zr.File {
-		if f.FileInfo().IsDir() {
-			continue
-		}
-		rel, err := CleanRelativePath(f.Name)
-		if err != nil {
-			return VerifyResult{}, err
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return VerifyResult{}, err
-		}
-		var buf bytes.Buffer
-		_, err = buf.ReadFrom(io.LimitReader(rc, MaxSingleAssetBytes+1))
-		_ = rc.Close()
-		if err != nil {
-			return VerifyResult{}, err
-		}
-		files[rel] = buf.Bytes()
+		return VerifyResult{}, err
 	}
 	sigRaw, ok := files[SignatureFile]
 	if !ok {
@@ -248,27 +229,11 @@ func verifyPayload(payload []byte, keyID, sigB64 string, keys []TrustedKey) Veri
 // WithSignature returns a copy of a zip archive with signature.json written
 // or replaced.
 func WithSignature(zipRaw []byte, sig Signature) ([]byte, error) {
-	zr, err := zip.NewReader(bytes.NewReader(zipRaw), int64(len(zipRaw)))
+	files, err := readZipFiles(zipRaw)
 	if err != nil {
 		return nil, err
 	}
-	files := map[string][]byte{}
-	for _, f := range zr.File {
-		if f.FileInfo().IsDir() || f.Name == SignatureFile {
-			continue
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return nil, err
-		}
-		var b bytes.Buffer
-		_, err = b.ReadFrom(rc)
-		_ = rc.Close()
-		if err != nil {
-			return nil, err
-		}
-		files[f.Name] = b.Bytes()
-	}
+	delete(files, SignatureFile)
 	sigJSON, err := json.MarshalIndent(sig, "", "  ")
 	if err != nil {
 		return nil, err

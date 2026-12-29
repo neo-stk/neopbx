@@ -171,6 +171,8 @@ export const PERMISSION_KEY: Readonly<Record<string, string>> = {
 	'backup.restore': 'perm.backup_restore',
 	'server.config': 'perm.server_config',
 	'server.ssh': 'perm.server_ssh',
+	'theme.manage': 'perm.theme_manage',
+	'theme.department': 'perm.theme_department',
 	'metrics.view': 'perm.metrics_view'
 };
 
@@ -252,6 +254,8 @@ export const AUDIT_AREA_KEY: Readonly<Record<string, string>> = {
 	session: 'audit.area_session',
 	settings: 'audit.area_settings',
 	setup: 'audit.area_setup',
+	packages: 'audit.area_packages',
+	theme: 'audit.area_theme',
 	token: 'audit.area_token',
 	trunk: 'audit.area_trunk',
 	voicemail: 'audit.area_voicemail',
@@ -366,6 +370,8 @@ export const PERMISSION_SECTION: Readonly<Record<string, string>> = {
 	'backup.restore': 'backup',
 	'server.config': 'settings',
 	'server.ssh': 'settings',
+	'theme.manage': 'settings',
+	'theme.department': 'departments',
 	'metrics.view': ''
 };
 
@@ -400,6 +406,8 @@ export const TARGET_KEY: Readonly<Record<string, string>> = {
 	emergency: 'audit.target_emergency',
 	event_log: 'audit.target_event_log',
 	extension: 'audit.target_extension',
+	extension_directory: 'audit.target_extension_directory',
+	extension_key: 'audit.target_extension_key',
 	fax: 'audit.target_fax',
 	fax_box: 'audit.target_fax_box',
 	fax_printer: 'audit.target_fax_printer',

@@ -9,14 +9,14 @@
    "public_key": "IVL40Zt5HSRFMkLhXy6rbLfP+ntqXtMAl5YOBpiB2xI="
   },
   "notes": [
-   "header Authorization: Bearer {secret:themes_token}",
+   "header Authorization: Bearer {secret:owner_themes_token}",
    "no cookies"
   ]
  },
  "answers": [
   {
    "roles": [
-    "system_admin"
+    "owner"
    ],
    "status": 201,
    "headers": {

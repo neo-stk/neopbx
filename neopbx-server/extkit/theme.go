@@ -101,39 +101,132 @@ func RenderCSS(spec ThemeSpec, assetURL func(relPath string) string, sanitizedCS
 		}
 	}
 
-	// 4. Web caller Quiet tokens.
+	// 4. Web caller Quiet tokens (including display/text font overrides).
 	if spec.Caller != nil {
-		writeCallerCSS(&b, "light", spec.Caller.Light)
-		writeCallerCSS(&b, "dark", spec.Caller.Dark)
+		writeCallerCSS(&b, "light", spec.Caller.Light, spec.Tokens.Light.Fonts)
+		writeCallerCSS(&b, "dark", spec.Caller.Dark, spec.Tokens.Dark.Fonts)
+	}
+
+	// 4b. Optional framed sign-in surface tokens.
+	if spec.Login != nil {
+		writeLoginCSS(&b, "light", spec.Login.Light)
+		writeLoginCSS(&b, "dark", spec.Login.Dark)
 	}
 
 	// 5. Optional sanitized custom CSS.
 	if includeCustomCSS && strings.TrimSpace(sanitizedCSS) != "" {
-		b.WriteString("\n/* Theme custom CSS (validated) */\n")
+		b.WriteString("\n/* Theme custom CSS (allowlist-validated) */\n")
 		b.WriteString(strings.TrimSpace(sanitizedCSS))
 		b.WriteString("\n")
 	}
 
-	// 6. Immutable safety trailer: keep protected surfaces visible and usable.
-	b.WriteString(SafetyTrailerCSS())
 	return b.String()
 }
 
-// SafetyTrailerCSS is appended after every custom theme stylesheet so
-// emergency screens, impersonation banners, recording notices, dialogs,
-// permission/password prompts, and theme reset controls stay visible and
-// interactive regardless of theme styling.
-func SafetyTrailerCSS() string {
-	return `
-/* Protected UI safety rules */
+// GuardCSS is served from /css/theme-guard.css as its own stylesheet after
+// /css/branding.css. It locks protected UI variables and states to immutable
+// high-contrast colours so no theme stylesheet can obscure emergency screens,
+// viewing-as banners, dialogs, or theme reset controls.
+func GuardCSS() string {
+	return `/* NeoPBX protected UI stylesheet */
+:root[data-theme='light'] [data-theme-protected],
+:root[data-theme='light'] .viewing-banner,
+:root[data-theme='light'] [data-testid='emergency-only'],
+:root[data-theme='light'] .modal-overlay,
+:root[data-theme='light'] .sheet-layer,
+:root[data-theme='light'] [role='dialog'],
+:root[data-theme='light'] [role='alertdialog'],
+:root[data-theme='light'] [data-theme-reset] {
+	--bg: #ffffff;
+	--bg-subtle: #fff6e5;
+	--bg-float: #ffffff;
+	--text: #14171a;
+	--text-muted: #465058;
+	--warning: #8a4b00;
+	--danger: #b42318;
+	--rule: #c8d0d8;
+	--float-line: #b4bec8;
+	--accent: #005b8f;
+	--accent-ink: #ffffff;
+	--np-bg: #ffffff;
+	--np-ink: #14171a;
+	--np-ink-2: #465058;
+	--np-red: #b42318;
+	--layer-topbar: 40;
+	--layer-dialog: 60;
+}
+
+:root[data-theme='dark'] [data-theme-protected],
+:root[data-theme='dark'] .viewing-banner,
+:root[data-theme='dark'] [data-testid='emergency-only'],
+:root[data-theme='dark'] .modal-overlay,
+:root[data-theme='dark'] .sheet-layer,
+:root[data-theme='dark'] [role='dialog'],
+:root[data-theme='dark'] [role='alertdialog'],
+:root[data-theme='dark'] [data-theme-reset] {
+	--bg: #16191c;
+	--bg-subtle: #2b2316;
+	--bg-float: #1e2328;
+	--text: #eef2f5;
+	--text-muted: #bcc7d0;
+	--warning: #f5b951;
+	--danger: #ff8b7d;
+	--rule: #46505a;
+	--float-line: #586470;
+	--accent: #4ec3fa;
+	--accent-ink: #08151e;
+	--np-bg: #16191c;
+	--np-ink: #eef2f5;
+	--np-ink-2: #bcc7d0;
+	--np-red: #ff8b7d;
+	--layer-topbar: 40;
+	--layer-dialog: 60;
+}
+
+:root[data-theme='light'] .viewing-banner,
+:root[data-theme='light'] [data-testid='emergency-only'],
+:root[data-theme='light'] [role='dialog'],
+:root[data-theme='light'] [role='alertdialog'],
+:root[data-theme='light'] [data-theme-reset] {
+	background-color: #ffffff !important;
+	color: #14171a !important;
+	border-color: #b4bec8 !important;
+}
+
+:root[data-theme='light'] .viewing-banner {
+	background-color: #fff6e5 !important;
+	border-bottom-color: #8a4b00 !important;
+}
+
+:root[data-theme='dark'] .viewing-banner,
+:root[data-theme='dark'] [data-testid='emergency-only'],
+:root[data-theme='dark'] [role='dialog'],
+:root[data-theme='dark'] [role='alertdialog'],
+:root[data-theme='dark'] [data-theme-reset] {
+	background-color: #1e2328 !important;
+	color: #eef2f5 !important;
+	border-color: #586470 !important;
+}
+
+:root[data-theme='dark'] .viewing-banner {
+	background-color: #2b2316 !important;
+	border-bottom-color: #f5b951 !important;
+}
+
 [data-theme-protected]:not([hidden]),
+.viewing-banner:not([hidden]),
 [data-theme-reset]:not([hidden]),
 [data-testid='emergency-only']:not([hidden]),
+.modal-overlay:not([hidden]),
+.sheet-layer:not([hidden]),
 [role='dialog']:not([hidden]),
 [role='alertdialog']:not([hidden]) {
 	visibility: visible !important;
 	opacity: 1 !important;
 	pointer-events: auto !important;
+	clip-path: none !important;
+	filter: none !important;
+	transform: none !important;
 }
 `
 }
@@ -219,11 +312,25 @@ func writeChromeCSS(b *strings.Builder, mode string, c ChromeTokens) {
 	if c.TopbarBg != "" {
 		v := strings.ToLower(c.TopbarBg)
 		lines = append(lines, "--topbar-bg: "+v+";")
-		lines = append(lines, "--search-bg: color-mix(in srgb, "+v+" 88%, #ffffff);")
-		lines = append(lines, "--search-hover-bg: color-mix(in srgb, "+v+" 80%, #ffffff);")
-		lines = append(lines, "--search-line: color-mix(in srgb, "+v+" 72%, #9aa5b1);")
+		if c.SearchBg == "" {
+			lines = append(lines, "--search-bg: color-mix(in srgb, "+v+" 88%, #ffffff);")
+			lines = append(lines, "--search-hover-bg: color-mix(in srgb, "+v+" 80%, #ffffff);")
+		}
+		if c.SearchLine == "" {
+			lines = append(lines, "--search-line: color-mix(in srgb, "+v+" 72%, #9aa5b1);")
+		}
 	}
-	if c.TopbarText != "" {
+	if c.SearchBg != "" {
+		sv := strings.ToLower(c.SearchBg)
+		lines = append(lines, "--search-bg: "+sv+";")
+		lines = append(lines, "--search-hover-bg: color-mix(in srgb, "+sv+" 92%, #6b7280);")
+	}
+	if c.SearchLine != "" {
+		lines = append(lines, "--search-line: "+strings.ToLower(c.SearchLine)+";")
+	}
+	if c.SearchInk != "" {
+		lines = append(lines, "--search-ink: "+strings.ToLower(c.SearchInk)+";")
+	} else if c.TopbarText != "" {
 		lines = append(lines, "--search-ink: "+strings.ToLower(c.TopbarText)+";")
 	}
 	if len(lines) == 0 {
@@ -234,12 +341,41 @@ func writeChromeCSS(b *strings.Builder, mode string, c ChromeTokens) {
 		b.WriteString("\t" + l + "\n")
 	}
 	b.WriteString("}\n")
-	if c.TopbarText != "" {
-		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar {\n\tcolor: %s;\n}\n", mode, strings.ToLower(c.TopbarText))
+	if c.TopbarText != "" || c.TopbarLine != "" {
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar {\n", mode)
+		if c.TopbarText != "" {
+			fmt.Fprintf(b, "\tcolor: %s;\n", strings.ToLower(c.TopbarText))
+		}
+		if c.TopbarLine != "" {
+			fmt.Fprintf(b, "\tborder-bottom-color: %s;\n", strings.ToLower(c.TopbarLine))
+		}
+		b.WriteString("}\n")
+	}
+	if c.RailActiveBar != "" {
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .rail .rail-item[aria-current='true'] {\n\tbox-shadow: inset 3px 0 0 0 %s;\n}\n", mode, strings.ToLower(c.RailActiveBar))
 	}
 }
 
-func writeCallerCSS(b *strings.Builder, mode string, c CallerTokens) {
+func writeLoginCSS(b *strings.Builder, mode string, l LoginTokens) {
+	if l.Backdrop != "" {
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .public-root {\n\tbackground-color: %s;\n}\n", mode, strings.ToLower(l.Backdrop))
+	}
+	if l.BoxBg != "" || l.BoxBorder != "" || l.BoxRadius != "" {
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .public-box {\n", mode)
+		if l.BoxBg != "" {
+			fmt.Fprintf(b, "\tbackground-color: %s;\n", strings.ToLower(l.BoxBg))
+		}
+		if l.BoxBorder != "" {
+			fmt.Fprintf(b, "\tborder: 1px solid %s;\n", strings.ToLower(l.BoxBorder))
+		}
+		if l.BoxRadius != "" {
+			fmt.Fprintf(b, "\tborder-radius: %s;\n", l.BoxRadius)
+		}
+		fmt.Fprintf(b, "\tpadding: 28px;\n}\n")
+	}
+}
+
+func writeCallerCSS(b *strings.Builder, mode string, c CallerTokens, fonts FontStacks) {
 	pairs := [][2]string{
 		{"--np-bg", c.Bg},
 		{"--np-canvas", c.Canvas},
@@ -268,6 +404,14 @@ func writeCallerCSS(b *strings.Builder, mode string, c CallerTokens) {
 		{"--np-radius-l", c.RadiusL},
 	}
 	var lines []string
+	if fonts.Display != "" {
+		lines = append(lines, "--np-font-display: "+fonts.Display+";")
+	} else if fonts.Sans != "" {
+		lines = append(lines, "--np-font-display: "+fonts.Sans+";")
+	}
+	if fonts.Sans != "" {
+		lines = append(lines, "--np-font-text: "+fonts.Sans+";")
+	}
 	for _, p := range pairs {
 		if p[1] != "" {
 			lines = append(lines, p[0]+": "+strings.ToLower(p[1])+";")

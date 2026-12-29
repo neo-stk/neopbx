@@ -41,11 +41,13 @@ type Bundle struct {
 	ArchiveSHA256  string
 	ManifestSHA256 string
 	FilesSHA256    string
+	RawCSS         string
 	SanitizedCSS   string
 }
 
-// OpenZip reads, bounds-checks, parses, and validates a .neopkg/.zip bundle.
-func OpenZip(raw []byte) (*Bundle, error) {
+// readZipFiles extracts package entries after enforcing archive size, entry
+// count, symlink, duplicate path, single-file size, and total size limits.
+func readZipFiles(raw []byte) (map[string][]byte, error) {
 	if len(raw) == 0 {
 		return nil, errors.New("package archive is empty")
 	}
@@ -95,6 +97,15 @@ func OpenZip(raw []byte) (*Bundle, error) {
 			return nil, fmt.Errorf("package uncompressed size exceeds %d bytes", MaxUncompressedBytes)
 		}
 		files[rel] = data
+	}
+	return files, nil
+}
+
+// OpenZip reads, bounds-checks, parses, and validates a .neopkg/.zip bundle.
+func OpenZip(raw []byte) (*Bundle, error) {
+	files, err := readZipFiles(raw)
+	if err != nil {
+		return nil, err
 	}
 	sum := sha256.Sum256(raw)
 	return parseFiles(files, hex.EncodeToString(sum[:]))
@@ -258,6 +269,9 @@ func parseFiles(files map[string][]byte, archiveSHA string) (*Bundle, error) {
 	if len(manifestRaw) > MaxManifestBytes {
 		return nil, fmt.Errorf("manifest.json exceeds %d bytes", MaxManifestBytes)
 	}
+	if err := checkNoDuplicateJSONKeys(manifestRaw); err != nil {
+		return nil, fmt.Errorf("parse manifest.json: %w", err)
+	}
 	var m Manifest
 	dec := json.NewDecoder(bytes.NewReader(manifestRaw))
 	dec.DisallowUnknownFields()
@@ -351,6 +365,7 @@ func (b *Bundle) validateThemeAssets() error {
 		if err != nil {
 			return fmt.Errorf("custom CSS %q refused: %w", t.CustomCSS, err)
 		}
+		b.RawCSS = string(raw)
 		b.SanitizedCSS = cleaned
 	}
 	return nil

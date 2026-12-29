@@ -1,13 +1,16 @@
 package shell
 
 import (
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"net/http"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/extkit"
 )
 
 // favicon is the NeoPBX favicon, the file of web-ui/static/img/brand
@@ -65,6 +68,23 @@ func (h *handlers) brandingCSS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = w.Write([]byte(branding.CSS(st.Palettes)))
+}
+
+// themeGuardCSS answers /css/theme-guard.css, a standalone stylesheet loaded
+// after /css/branding.css that locks protected UI surfaces to immutable
+// high-contrast colours and interactive states.
+func (h *handlers) themeGuardCSS(w http.ResponseWriter, r *http.Request) {
+	body := extkit.GuardCSS()
+	sum := sha256.Sum256([]byte(body))
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("ETag", etag)
+	if match(r, etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	_, _ = w.Write([]byte(body))
 }
 
 // match reports an If-None-Match that names etag.

@@ -10,6 +10,7 @@ CREATE TABLE extension_directories (
     public_key TEXT NOT NULL,
     enabled INTEGER NOT NULL DEFAULT 1,
     last_synced_at TIMESTAMPTZ,
+    last_index_updated_at TEXT NOT NULL DEFAULT '',
     last_error TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL

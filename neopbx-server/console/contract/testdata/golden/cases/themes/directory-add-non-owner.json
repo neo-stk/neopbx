@@ -1,0 +1,49 @@
+{
+ "id": "themes/directory-add-non-owner",
+ "request": {
+  "method": "POST",
+  "path": "/api/packages/directories",
+  "body": {
+   "key_id": "contract-key-1",
+   "name": "Contract feed",
+   "public_key": "IVL40Zt5HSRFMkLhXy6rbLfP+ntqXtMAl5YOBpiB2xI=",
+   "url": "https://example.invalid/index.json"
+  },
+  "notes": [
+   "header Authorization: Bearer {secret:themes_token}",
+   "no cookies"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "owner_only_setting",
+     "error": "Only an owner can change this, because it decides where sign-ins and password mails go.",
+     "success": false
+    }
+   }
+  }
+ ]
+}

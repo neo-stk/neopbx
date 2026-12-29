@@ -107,6 +107,9 @@ func FetchDirectory(ctx context.Context, rawURL string, keys []TrustedKey, opts 
 	if err != nil {
 		return DirectoryIndex{}, VerifyResult{}, err
 	}
+	if err := checkNoDuplicateJSONKeys(raw); err != nil {
+		return DirectoryIndex{}, VerifyResult{}, fmt.Errorf("parse directory envelope: %w", err)
+	}
 	var env DirectoryEnvelope
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
@@ -120,6 +123,9 @@ func FetchDirectory(ctx context.Context, rawURL string, keys []TrustedKey, opts 
 	if !res.Verified {
 		return DirectoryIndex{}, res, fmt.Errorf("directory signature rejected: %s", res.Reason)
 	}
+	if err := checkNoDuplicateJSONKeys(env.IndexJSON); err != nil {
+		return DirectoryIndex{}, res, fmt.Errorf("parse directory index: %w", err)
+	}
 	var idx DirectoryIndex
 	idec := json.NewDecoder(strings.NewReader(string(env.IndexJSON)))
 	idec.DisallowUnknownFields()
@@ -129,9 +135,16 @@ func FetchDirectory(ctx context.Context, rawURL string, keys []TrustedKey, opts 
 	if idx.SchemaVersion != SchemaVersion {
 		return DirectoryIndex{}, res, fmt.Errorf("unsupported directory schema_version %d", idx.SchemaVersion)
 	}
+	if _, err := time.Parse(time.RFC3339, idx.UpdatedAt); err != nil {
+		return DirectoryIndex{}, res, fmt.Errorf("invalid directory updated_at %q", idx.UpdatedAt)
+	}
 	for _, entry := range idx.Packages {
-		if !validHTTPSURL(entry.DownloadURL) {
-			return DirectoryIndex{}, res, fmt.Errorf("directory entry %q has non-HTTPS download URL", entry.ID)
+		if !opts.AllowHTTP {
+			if !validHTTPSURL(entry.DownloadURL) {
+				return DirectoryIndex{}, res, fmt.Errorf("directory entry %q has non-HTTPS download URL", entry.ID)
+			}
+		} else if _, err := ssrfguard.CheckURL(entry.DownloadURL, true); err != nil {
+			return DirectoryIndex{}, res, fmt.Errorf("directory entry %q has invalid download URL: %w", entry.ID, err)
 		}
 		if len(entry.SHA256) != 64 {
 			return DirectoryIndex{}, res, fmt.Errorf("directory entry %q is missing a valid SHA-256 digest", entry.ID)

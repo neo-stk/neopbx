@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/extkit"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 // Service keeps resolved theme packages, department overrides, trusted keys,
@@ -38,6 +39,7 @@ type snapshot struct {
 	brandRev      string
 	activeID      int64
 	packages      map[int64]Record
+	sanitizedCSS  map[int64]string
 	assets        map[int64]map[string]AssetMeta
 	deptOverrides map[int64]DepartmentOverride
 	policy        Policy
@@ -58,6 +60,7 @@ func New(db *store.DB, brand *branding.Service) *Service {
 		brand: brand,
 		cur: snapshot{
 			packages:      map[int64]Record{},
+			sanitizedCSS:  map[int64]string{},
 			assets:        map[int64]map[string]AssetMeta{},
 			deptOverrides: map[int64]DepartmentOverride{},
 		},
@@ -132,9 +135,18 @@ func (s *Service) Load(ctx context.Context) error {
 		return err
 	}
 	pkgs := make(map[int64]Record, len(list))
+	sanitized := make(map[int64]string, len(list))
 	assets := make(map[int64]map[string]AssetMeta, len(list))
 	for _, r := range list {
 		pkgs[r.ID] = r
+		if r.CustomCSS != "" {
+			cleaned, err := extkit.SanitizeThemeCSS(r.CustomCSS)
+			if err != nil {
+				logging.Logf("themes", "WARN: skipping custom CSS of theme %s (%d): %v", r.PackageID, r.ID, err)
+			} else {
+				sanitized[r.ID] = cleaned
+			}
+		}
 		rows, err := s.db.Query(ctx, `SELECT path, kind, sha256 FROM theme_package_assets WHERE theme_id = ?`, r.ID)
 		if err != nil {
 			return err
@@ -179,6 +191,7 @@ func (s *Service) Load(ctx context.Context) error {
 		brandRev:      brandRev,
 		activeID:      activeID,
 		packages:      pkgs,
+		sanitizedCSS:  sanitized,
 		assets:        assets,
 		deptOverrides: deptMap,
 		policy:        policy,
@@ -268,6 +281,35 @@ type Resolved struct {
 	DepartmentUsed bool
 }
 
+// CanReadAsset reports whether a request may read an asset belonging to
+// themeID and whether the asset is part of the public server-wide theme.
+func (s *Service) CanReadAsset(ctx context.Context, themeID, accountID int64, canManage bool) (allowed bool, isPublic bool) {
+	if s == nil || themeID <= 0 {
+		return false, false
+	}
+	s.mu.RLock()
+	activeID := s.cur.activeID
+	hasOverrides := len(s.cur.deptOverrides) > 0
+	s.mu.RUnlock()
+	if activeID == themeID {
+		return true, true
+	}
+	if canManage {
+		return true, false
+	}
+	if accountID > 0 && hasOverrides {
+		if deptID := s.PrimaryDepartmentID(ctx, accountID); deptID > 0 {
+			s.mu.RLock()
+			ov, ok := s.cur.deptOverrides[deptID]
+			s.mu.RUnlock()
+			if ok && ov.ThemePackageID == themeID {
+				return true, false
+			}
+		}
+	}
+	return false, false
+}
+
 // ResolveFor computes the active theme payload and stylesheet for deptID
 // (0 means unauthenticated / sign-in page, always server-wide). safe forces
 // the built-in default palette with zero custom CSS.
@@ -293,7 +335,7 @@ func (s *Service) ResolveFor(deptID int64, safe bool) Resolved {
 				CSSURL:     "/css/branding.css?safe=1",
 				SafeCSSURL: "/css/branding.css?safe=1",
 			},
-			CSS: branding.CSS(basePal) + extkit.SafetyTrailerCSS(),
+			CSS: branding.CSS(basePal),
 		}
 	}
 
@@ -360,7 +402,7 @@ func (s *Service) ResolveFor(deptID int64, safe bool) Resolved {
 					CSSURL:         "/css/branding.css?v=" + rev,
 					SafeCSSURL:     "/css/branding.css?safe=1",
 				},
-				CSS:            branding.CSS(pal) + extkit.SafetyTrailerCSS(),
+				CSS:            branding.CSS(pal),
 				DepartmentUsed: true,
 			}
 		}
@@ -446,7 +488,7 @@ func (s *Service) ResolveFor(deptID int64, safe bool) Resolved {
 	}
 
 	rev := combineRev(brandState.Revision, rec.Revision+":"+snap.revision, deptID, ov)
-	css := extkit.RenderCSS(spec, assetURL, rec.CustomCSS, true)
+	css := extkit.RenderCSS(spec, assetURL, snap.sanitizedCSS[rec.ID], true)
 	return Resolved{
 		Active: extkit.ActiveTheme{
 			Source:         "package",
@@ -591,9 +633,14 @@ type memEntry struct {
 	size int64
 }
 
-func (e memEntry) Name() string               { return e.name }
-func (e memEntry) Size() int64                { return e.size }
-func (e memEntry) Mode() fs.FileMode          { if e.dir { return fs.ModeDir | 0o755 }; return 0o644 }
+func (e memEntry) Name() string { return e.name }
+func (e memEntry) Size() int64  { return e.size }
+func (e memEntry) Mode() fs.FileMode {
+	if e.dir {
+		return fs.ModeDir | 0o755
+	}
+	return 0o644
+}
 func (e memEntry) ModTime() time.Time         { return time.Time{} }
 func (e memEntry) IsDir() bool                { return e.dir }
 func (e memEntry) Sys() any                   { return nil }

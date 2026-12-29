@@ -46,26 +46,26 @@ var (
 
 // Record is one installed theme package row.
 type Record struct {
-	ID            int64             `json:"id"`
-	PackageID     string            `json:"package_id"`
-	Name          string            `json:"name"`
-	Version       string            `json:"version"`
-	Description   string            `json:"description"`
-	Author        string            `json:"author"`
-	License       string            `json:"license"`
-	ManifestJSON  string            `json:"-"`
-	Manifest      extkit.Manifest   `json:"manifest"`
-	SignatureJSON string            `json:"-"`
-	Signed        bool              `json:"signed"`
-	SignerKeyID   string            `json:"signer_key_id"`
-	SourceKind    string            `json:"source_kind"`
-	SourceURL     string            `json:"source_url"`
-	SHA256        string            `json:"sha256"`
-	CustomCSS     string            `json:"-"`
-	Revision      string            `json:"revision"`
-	InstalledBy   *int64            `json:"-"`
-	CreatedAt     httpx.Time        `json:"created_at"`
-	UpdatedAt     httpx.Time        `json:"updated_at"`
+	ID            int64           `json:"id"`
+	PackageID     string          `json:"package_id"`
+	Name          string          `json:"name"`
+	Version       string          `json:"version"`
+	Description   string          `json:"description"`
+	Author        string          `json:"author"`
+	License       string          `json:"license"`
+	ManifestJSON  string          `json:"-"`
+	Manifest      extkit.Manifest `json:"manifest"`
+	SignatureJSON string          `json:"-"`
+	Signed        bool            `json:"signed"`
+	SignerKeyID   string          `json:"signer_key_id"`
+	SourceKind    string          `json:"source_kind"`
+	SourceURL     string          `json:"source_url"`
+	SHA256        string          `json:"sha256"`
+	CustomCSS     string          `json:"-"`
+	Revision      string          `json:"revision"`
+	InstalledBy   *int64          `json:"-"`
+	CreatedAt     httpx.Time      `json:"created_at"`
+	UpdatedAt     httpx.Time      `json:"updated_at"`
 }
 
 // Asset is one validated file belonging to an installed theme package.
@@ -103,16 +103,17 @@ type TrustedKeyRecord struct {
 
 // DirectoryRecord is a configured signed extension directory feed.
 type DirectoryRecord struct {
-	ID           int64
-	Name         string
-	URL          string
-	KeyID        string
-	PublicKey    string
-	Enabled      bool
-	LastSyncedAt *httpx.Time
-	LastError    string
-	CreatedAt    httpx.Time
-	UpdatedAt    httpx.Time
+	ID                 int64
+	Name               string
+	URL                string
+	KeyID              string
+	PublicKey          string
+	Enabled            bool
+	LastSyncedAt       *httpx.Time
+	LastIndexUpdatedAt string
+	LastError          string
+	CreatedAt          httpx.Time
+	UpdatedAt          httpx.Time
 }
 
 // Policy holds server-wide package trust settings.
@@ -227,7 +228,7 @@ func SaveBundle(ctx context.Context, q store.Querier, b *extkit.Bundle, sourceKi
 			WHERE id = ?`,
 			b.Manifest.Name, b.Manifest.Version, b.Manifest.Description, b.Manifest.Author, b.Manifest.License,
 			string(b.ManifestRaw), sigJSON, signedInt, signerKeyID,
-			sourceKind, sourceURL, b.ArchiveSHA256, b.SanitizedCSS, rev,
+			sourceKind, sourceURL, b.ArchiveSHA256, b.RawCSS, rev,
 			installedBy, ts, existingID); err != nil {
 			return Record{}, err
 		}
@@ -239,7 +240,7 @@ func SaveBundle(ctx context.Context, q store.Querier, b *extkit.Bundle, sourceKi
 			(package_id, name, version, description, author, license, manifest_json, signature_json, signed, signer_key_id, source_kind, source_url, sha256, custom_css, revision, installed_by, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			b.Manifest.ID, b.Manifest.Name, b.Manifest.Version, b.Manifest.Description, b.Manifest.Author, b.Manifest.License,
-			string(b.ManifestRaw), sigJSON, signedInt, signerKeyID, sourceKind, sourceURL, b.ArchiveSHA256, b.SanitizedCSS, rev,
+			string(b.ManifestRaw), sigJSON, signedInt, signerKeyID, sourceKind, sourceURL, b.ArchiveSHA256, b.RawCSS, rev,
 			installedBy, ts, ts)
 		if err != nil {
 			return Record{}, err
@@ -544,7 +545,7 @@ func DeleteTrustedKey(ctx context.Context, q store.Querier, id int64) error {
 
 // ListDirectories returns all configured extension directory feeds.
 func ListDirectories(ctx context.Context, q store.Querier) ([]DirectoryRecord, error) {
-	rows, err := q.Query(ctx, `SELECT id, name, url, key_id, public_key, enabled, last_synced_at, last_error, created_at, updated_at FROM extension_directories ORDER BY lower(name), id`)
+	rows, err := q.Query(ctx, `SELECT id, name, url, key_id, public_key, enabled, last_synced_at, last_index_updated_at, last_error, created_at, updated_at FROM extension_directories ORDER BY lower(name), id`)
 	if err != nil {
 		return nil, err
 	}
@@ -553,7 +554,7 @@ func ListDirectories(ctx context.Context, q store.Querier) ([]DirectoryRecord, e
 	for rows.Next() {
 		var d DirectoryRecord
 		var enabled int
-		if err := rows.Scan(&d.ID, &d.Name, &d.URL, &d.KeyID, &d.PublicKey, &enabled, &d.LastSyncedAt, &d.LastError, &d.CreatedAt, &d.UpdatedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.URL, &d.KeyID, &d.PublicKey, &enabled, &d.LastSyncedAt, &d.LastIndexUpdatedAt, &d.LastError, &d.CreatedAt, &d.UpdatedAt); err != nil {
 			return nil, err
 		}
 		d.Enabled = enabled != 0
@@ -566,8 +567,8 @@ func ListDirectories(ctx context.Context, q store.Querier) ([]DirectoryRecord, e
 func GetDirectory(ctx context.Context, q store.Querier, id int64) (DirectoryRecord, bool, error) {
 	var d DirectoryRecord
 	var enabled int
-	err := q.QueryRow(ctx, `SELECT id, name, url, key_id, public_key, enabled, last_synced_at, last_error, created_at, updated_at FROM extension_directories WHERE id = ?`, id).
-		Scan(&d.ID, &d.Name, &d.URL, &d.KeyID, &d.PublicKey, &enabled, &d.LastSyncedAt, &d.LastError, &d.CreatedAt, &d.UpdatedAt)
+	err := q.QueryRow(ctx, `SELECT id, name, url, key_id, public_key, enabled, last_synced_at, last_index_updated_at, last_error, created_at, updated_at FROM extension_directories WHERE id = ?`, id).
+		Scan(&d.ID, &d.Name, &d.URL, &d.KeyID, &d.PublicKey, &enabled, &d.LastSyncedAt, &d.LastIndexUpdatedAt, &d.LastError, &d.CreatedAt, &d.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return DirectoryRecord{}, false, nil
 	}
@@ -592,9 +593,15 @@ func AddDirectory(ctx context.Context, q store.Querier, name, url, keyID, pubKey
 	return DirectoryRecord{ID: id, Name: name, URL: url, KeyID: keyID, PublicKey: pubKey, Enabled: true, CreatedAt: httpx.TimeOf(now), UpdatedAt: httpx.TimeOf(now)}, nil
 }
 
-// UpdateDirectorySync records the result of syncing a directory feed.
-func UpdateDirectorySync(ctx context.Context, q store.Querier, id int64, lastErr string, now time.Time) error {
+// UpdateDirectorySync records the result of syncing a directory feed. When
+// indexUpdatedAt is non-empty, last_index_updated_at advances to it.
+func UpdateDirectorySync(ctx context.Context, q store.Querier, id int64, indexUpdatedAt, lastErr string, now time.Time) error {
 	ts := store.TimeValue(now)
+	if indexUpdatedAt != "" {
+		_, err := q.Exec(ctx, `UPDATE extension_directories SET last_synced_at = ?, last_index_updated_at = ?, last_error = ?, updated_at = ? WHERE id = ?`,
+			ts, indexUpdatedAt, lastErr, ts, id)
+		return err
+	}
 	_, err := q.Exec(ctx, `UPDATE extension_directories SET last_synced_at = ?, last_error = ?, updated_at = ? WHERE id = ?`,
 		ts, lastErr, ts, id)
 	return err

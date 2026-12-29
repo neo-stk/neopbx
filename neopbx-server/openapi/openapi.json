@@ -83324,6 +83324,12 @@
                   },
                   "allow_unsigned": {
                     "type": "string"
+                  },
+                  "allow_downgrade": {
+                    "type": "string"
+                  },
+                  "allow_signer_change": {
+                    "type": "string"
                   }
                 }
               }
@@ -83371,6 +83377,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -83407,6 +83416,12 @@
                     "type": "string"
                   },
                   "allow_unsigned": {
+                    "type": "boolean"
+                  },
+                  "allow_downgrade": {
+                    "type": "boolean"
+                  },
+                  "allow_signer_change": {
                     "type": "boolean"
                   }
                 }
@@ -83455,6 +83470,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -83493,6 +83511,12 @@
                   },
                   "package_id": {
                     "type": "string"
+                  },
+                  "allow_downgrade": {
+                    "type": "boolean"
+                  },
+                  "allow_signer_change": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -83954,7 +83978,7 @@
           "themes"
         ],
         "summary": "Serve a validated theme package asset",
-        "description": "Serves a validated image, icon, or WOFF2 font from an installed theme package with a strict Content-Security-Policy header. Pass the relative package path in `path` and an optional SHA-256 prefix in `v` for immutable caching. Needs no sign-in.",
+        "description": "Serves a validated image, icon, or WOFF2 font from an installed theme package with a strict Content-Security-Policy header. Public for the active server-wide theme; inactive theme assets require `theme.manage` or membership in a department using that theme.",
         "security": [],
         "parameters": [
           {
@@ -83986,6 +84010,26 @@
           "200": {
             "description": "The validated asset bytes.",
             "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string"
+                }
+              },
               "image/*": {
                 "schema": {
                   "type": "string"
@@ -84076,7 +84120,7 @@
           "themes"
         ],
         "summary": "Update package trust policy settings",
-        "description": "A browser session needs a step-up.",
+        "description": "A browser session needs a step-up. Owner only.",
         "x-permission": "theme.manage",
         "security": [
           {
@@ -84217,7 +84261,7 @@
           "themes"
         ],
         "summary": "Add a signed package directory feed",
-        "description": "A browser session needs a step-up.",
+        "description": "A browser session needs a step-up. Owner only.",
         "x-permission": "theme.manage",
         "security": [
           {
@@ -84307,7 +84351,7 @@
           "themes"
         ],
         "summary": "Remove a package directory feed",
-        "description": "A browser session needs a step-up.",
+        "description": "A browser session needs a step-up. Owner only.",
         "x-permission": "theme.manage",
         "security": [
           {
@@ -84442,6 +84486,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -84519,7 +84566,7 @@
           "themes"
         ],
         "summary": "Add a trusted publisher Ed25519 key",
-        "description": "A browser session needs a step-up.",
+        "description": "A browser session needs a step-up. Owner only.",
         "x-permission": "theme.manage",
         "security": [
           {
@@ -84605,7 +84652,7 @@
           "themes"
         ],
         "summary": "Remove a trusted publisher Ed25519 key",
-        "description": "A browser session needs a step-up.",
+        "description": "A browser session needs a step-up. Owner only.",
         "x-permission": "theme.manage",
         "security": [
           {
@@ -84656,6 +84703,32 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/css/theme-guard.css": {
+      "get": {
+        "operationId": "getThemeGuardCSS",
+        "tags": [
+          "console"
+        ],
+        "summary": "Protected UI stylesheet loaded after branding.css",
+        "description": "Standalone stylesheet loaded after `/css/branding.css` that locks protected UI surfaces (viewing-as banner, emergency screens, dialogs, and theme reset controls) to immutable high-contrast colours and interactive states. Needs no sign-in.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The stylesheet.",
+            "content": {
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not changed."
           }
         }
       }
@@ -126033,7 +126106,8 @@
           "last_synced_at",
           "last_error",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "last_index_updated_at"
         ],
         "additionalProperties": false,
         "properties": {
@@ -126068,6 +126142,9 @@
             "type": "string"
           },
           "updated_at": {
+            "type": "string"
+          },
+          "last_index_updated_at": {
             "type": "string"
           }
         }

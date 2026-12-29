@@ -7,14 +7,14 @@
    "require_signed_packages": true
   },
   "notes": [
-   "header Authorization: Bearer {secret:themes_token}",
+   "header Authorization: Bearer {secret:owner_themes_token}",
    "no cookies"
   ]
  },
  "answers": [
   {
    "roles": [
-    "system_admin"
+    "owner"
    ],
    "status": 200,
    "headers": {

@@ -26283,6 +26283,20 @@
           "type": "bool",
           "help": "confirm installing an unsigned package",
           "field": "allow_unsigned"
+        },
+        {
+          "name": "allow-downgrade",
+          "in": "body",
+          "type": "bool",
+          "help": "confirm installing an older version than currently installed",
+          "field": "allow_downgrade"
+        },
+        {
+          "name": "allow-signer-change",
+          "in": "body",
+          "type": "bool",
+          "help": "confirm replacing a package signed by a different key",
+          "field": "allow_signer_change"
         }
       ],
       "examples": [
@@ -26309,6 +26323,20 @@
           "type": "bool",
           "help": "confirm installing an unsigned package",
           "field": "allow_unsigned"
+        },
+        {
+          "name": "allow-downgrade",
+          "in": "body",
+          "type": "bool",
+          "help": "confirm installing an older version than currently installed",
+          "field": "allow_downgrade"
+        },
+        {
+          "name": "allow-signer-change",
+          "in": "body",
+          "type": "bool",
+          "help": "confirm replacing a package signed by a different key",
+          "field": "allow_signer_change"
         }
       ],
       "examples": [
@@ -26336,6 +26364,20 @@
           "help": "package id inside the catalog",
           "field": "package_id",
           "required": true
+        },
+        {
+          "name": "allow-downgrade",
+          "in": "body",
+          "type": "bool",
+          "help": "confirm installing an older version than currently installed",
+          "field": "allow_downgrade"
+        },
+        {
+          "name": "allow-signer-change",
+          "in": "body",
+          "type": "bool",
+          "help": "confirm replacing a package signed by a different key",
+          "field": "allow_signer_change"
         }
       ],
       "examples": [
@@ -27322,6 +27364,10 @@
     {
       "route": "GET /themes/{id}/asset",
       "reason": "Validated theme asset files (images, icons, and fonts) loaded by browsers from the active theme stylesheet."
+    },
+    {
+      "route": "GET /css/theme-guard.css",
+      "reason": "Standalone protected UI stylesheet loaded by browsers after /css/branding.css."
     }
   ]
 }

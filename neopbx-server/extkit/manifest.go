@@ -86,6 +86,7 @@ type ThemeSpec struct {
 	FooterText     string            `json:"footer_text,omitempty"`
 	Tokens         ThemeTokensPair   `json:"tokens"`
 	Caller         *CallerTokensPair `json:"caller,omitempty"`
+	Login          *LoginTokensPair  `json:"login,omitempty"`
 	Mail           *MailTokensPair   `json:"mail,omitempty"`
 	Widget         *WidgetTokens     `json:"widget,omitempty"`
 	FontFiles      []FontFile        `json:"font_files,omitempty"`
@@ -102,15 +103,15 @@ type ThemeTokensPair struct {
 // ThemeTokens defines the colours, shape, spacing density, typography,
 // chart series, and shell chrome colours for one mode.
 type ThemeTokens struct {
-	Palette  branding.Palette `json:"palette"`
-	Radius   string           `json:"radius,omitempty"`
-	RadiusS  string           `json:"radius_s,omitempty"`
-	RadiusM  string           `json:"radius_m,omitempty"`
-	RadiusL  string           `json:"radius_l,omitempty"`
-	Density  string           `json:"density,omitempty"`
-	Fonts    FontStacks       `json:"fonts,omitempty"`
-	Series   *[3]string       `json:"series,omitempty"`
-	Chrome   *ChromeTokens    `json:"chrome,omitempty"`
+	Palette branding.Palette `json:"palette"`
+	Radius  string           `json:"radius,omitempty"`
+	RadiusS string           `json:"radius_s,omitempty"`
+	RadiusM string           `json:"radius_m,omitempty"`
+	RadiusL string           `json:"radius_l,omitempty"`
+	Density string           `json:"density,omitempty"`
+	Fonts   FontStacks       `json:"fonts,omitempty"`
+	Series  *[3]string       `json:"series,omitempty"`
+	Chrome  *ChromeTokens    `json:"chrome,omitempty"`
 }
 
 // FontStacks configures font-family stacks for UI text, display titles,
@@ -128,8 +129,27 @@ type ChromeTokens struct {
 	RailText       string `json:"rail_text,omitempty"`
 	RailActiveBg   string `json:"rail_active_bg,omitempty"`
 	RailActiveText string `json:"rail_active_text,omitempty"`
+	RailActiveBar  string `json:"rail_active_bar,omitempty"`
 	TopbarBg       string `json:"topbar_bg,omitempty"`
 	TopbarText     string `json:"topbar_text,omitempty"`
+	TopbarLine     string `json:"topbar_line,omitempty"`
+	SearchBg       string `json:"search_bg,omitempty"`
+	SearchInk      string `json:"search_ink,omitempty"`
+	SearchLine     string `json:"search_line,omitempty"`
+}
+
+// LoginTokensPair holds light and dark styling for public sign-in framing.
+type LoginTokensPair struct {
+	Light LoginTokens `json:"light"`
+	Dark  LoginTokens `json:"dark"`
+}
+
+// LoginTokens defines surface framing for the public sign-in box.
+type LoginTokens struct {
+	Backdrop  string `json:"backdrop,omitempty"`
+	BoxBg     string `json:"box_bg,omitempty"`
+	BoxBorder string `json:"box_border,omitempty"`
+	BoxRadius string `json:"box_radius,omitempty"`
 }
 
 // CallerTokensPair holds light and dark overrides for the web caller UI.
@@ -247,6 +267,9 @@ func ParseManifest(raw []byte) (Manifest, error) {
 	}
 	if len(raw) > MaxManifestBytes {
 		return Manifest{}, fmt.Errorf("manifest exceeds %d bytes", MaxManifestBytes)
+	}
+	if err := checkNoDuplicateJSONKeys(raw); err != nil {
+		return Manifest{}, fmt.Errorf("parse manifest: %w", err)
 	}
 	var m Manifest
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
@@ -378,6 +401,14 @@ func (t ThemeSpec) Validate(hasFile func(relPath string) bool) error {
 			return err
 		}
 		if err := t.Caller.Dark.validate("caller.dark"); err != nil {
+			return err
+		}
+	}
+	if t.Login != nil {
+		if err := t.Login.Light.validate("login.light"); err != nil {
+			return err
+		}
+		if err := t.Login.Dark.validate("login.dark"); err != nil {
 			return err
 		}
 	}
@@ -516,8 +547,13 @@ func (tt ThemeTokens) validate(mode string) error {
 			{"rail_text", c.RailText},
 			{"rail_active_bg", c.RailActiveBg},
 			{"rail_active_text", c.RailActiveText},
+			{"rail_active_bar", c.RailActiveBar},
 			{"topbar_bg", c.TopbarBg},
 			{"topbar_text", c.TopbarText},
+			{"topbar_line", c.TopbarLine},
+			{"search_bg", c.SearchBg},
+			{"search_ink", c.SearchInk},
+			{"search_line", c.SearchLine},
 		} {
 			if pair.val != "" && !branding.IsHexColor(strings.ToLower(strings.TrimSpace(pair.val))) {
 				return fmt.Errorf("tokens.%s.chrome.%s must be #rrggbb", mode, pair.name)
@@ -530,6 +566,9 @@ func (tt ThemeTokens) validate(mode string) error {
 			return err
 		}
 		if err := checkPairContrast(mode+".chrome.topbar", c.TopbarText, c.TopbarBg); err != nil {
+			return err
+		}
+		if err := checkPairContrast(mode+".chrome.search", c.SearchInk, c.SearchBg); err != nil {
 			return err
 		}
 	}
@@ -584,6 +623,19 @@ func (c CallerTokens) validate(label string) error {
 		return err
 	}
 	return nil
+}
+
+func (l LoginTokens) validate(label string) error {
+	for _, f := range []struct {
+		name, val string
+	}{
+		{"backdrop", l.Backdrop}, {"box_bg", l.BoxBg}, {"box_border", l.BoxBorder},
+	} {
+		if f.val != "" && !branding.IsHexColor(strings.ToLower(strings.TrimSpace(f.val))) {
+			return fmt.Errorf("%s.%s must be #rrggbb", label, f.name)
+		}
+	}
+	return validateRadius(label+".box_radius", l.BoxRadius)
 }
 
 func (m MailTokens) validate(label string) error {
@@ -705,4 +757,132 @@ func safeText(s string, minLen, maxLen int) bool {
 func validHTTPSURL(raw string) bool {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	return err == nil && u.Scheme == "https" && u.Host != "" && u.Hostname() != "" && u.User == nil && u.Fragment == ""
+}
+
+// checkNoDuplicateJSONKeys walks raw JSON tokens and refuses duplicate keys at
+// any object nesting depth as well as trailing tokens.
+func checkNoDuplicateJSONKeys(raw []byte) error {
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	if err := checkJSONValue(dec); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); err == nil {
+		return errors.New("unexpected trailing JSON data")
+	}
+	return nil
+}
+
+func checkJSONValue(dec *json.Decoder) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	delim, ok := tok.(json.Delim)
+	if !ok {
+		return nil
+	}
+	switch delim {
+	case '{':
+		seen := map[string]bool{}
+		for dec.More() {
+			kTok, err := dec.Token()
+			if err != nil {
+				return err
+			}
+			key, ok := kTok.(string)
+			if !ok {
+				return errors.New("JSON object key must be a string")
+			}
+			if seen[key] {
+				return fmt.Errorf("duplicate JSON key %q", key)
+			}
+			seen[key] = true
+			if err := checkJSONValue(dec); err != nil {
+				return err
+			}
+		}
+		_, err := dec.Token()
+		return err
+	case '[':
+		for dec.More() {
+			if err := checkJSONValue(dec); err != nil {
+				return err
+			}
+		}
+		_, err := dec.Token()
+		return err
+	}
+	return nil
+}
+
+// CompareSemver compares two valid SemVer 2.0.0 version strings (ignoring build
+// metadata). It returns -1 if a < b, 0 if a == b, and 1 if a > b.
+func CompareSemver(a, b string) int {
+	pa := parseSemver(a)
+	pb := parseSemver(b)
+	for i := range 3 {
+		if pa.nums[i] < pb.nums[i] {
+			return -1
+		}
+		if pa.nums[i] > pb.nums[i] {
+			return 1
+		}
+	}
+	if pa.pre == pb.pre {
+		return 0
+	}
+	if pa.pre == "" {
+		return 1
+	}
+	if pb.pre == "" {
+		return -1
+	}
+	as := strings.Split(pa.pre, ".")
+	bs := strings.Split(pb.pre, ".")
+	for i := 0; i < len(as) && i < len(bs); i++ {
+		if as[i] == bs[i] {
+			continue
+		}
+		an, aErr := strconv.Atoi(as[i])
+		bn, bErr := strconv.Atoi(bs[i])
+		switch {
+		case aErr == nil && bErr == nil:
+			if an < bn {
+				return -1
+			}
+			return 1
+		case aErr == nil:
+			return -1
+		case bErr == nil:
+			return 1
+		case as[i] < bs[i]:
+			return -1
+		default:
+			return 1
+		}
+	}
+	if len(as) < len(bs) {
+		return -1
+	}
+	if len(as) > len(bs) {
+		return 1
+	}
+	return 0
+}
+
+type semverParts struct {
+	nums [3]int
+	pre  string
+}
+
+func parseSemver(s string) semverParts {
+	s, _, _ = strings.Cut(s, "+")
+	core, pre, _ := strings.Cut(s, "-")
+	fields := strings.Split(core, ".")
+	var out semverParts
+	out.pre = pre
+	for i := 0; i < 3 && i < len(fields); i++ {
+		out.nums[i], _ = strconv.Atoi(fields[i])
+	}
+	return out
 }

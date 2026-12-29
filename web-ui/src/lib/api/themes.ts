@@ -67,6 +67,7 @@ export const ExtensionDirectory = v.object({
 	public_key: v.string(),
 	enabled: v.boolean(),
 	last_synced_at: v.nullable(v.string()),
+	last_index_updated_at: v.optional(v.string()),
 	last_error: v.string(),
 	created_at: v.string(),
 	updated_at: v.string()
@@ -131,24 +132,48 @@ export async function listThemePackages(signal?: AbortSignal): Promise<ThemePack
 	return res.items;
 }
 
-export function uploadThemePackage(file: File, allowUnsigned: boolean): Promise<ThemePackage> {
+export function uploadThemePackage(
+	file: File,
+	opts: boolean | { allowUnsigned?: boolean; allowDowngrade?: boolean; allowSignerChange?: boolean }
+): Promise<ThemePackage> {
+	const flags = typeof opts === 'boolean' ? { allowUnsigned: opts } : opts;
 	const form = new FormData();
 	form.set('file', file);
-	if (allowUnsigned) form.set('allow_unsigned', 'true');
+	if (flags.allowUnsigned) form.set('allow_unsigned', 'true');
+	if (flags.allowDowngrade) form.set('allow_downgrade', 'true');
+	if (flags.allowSignerChange) form.set('allow_signer_change', 'true');
 	return api(wrapped(ThemePackage), '/api/themes/upload', { method: 'POST', body: form });
 }
 
-export function installThemeFromURL(url: string, allowUnsigned: boolean): Promise<ThemePackage> {
+export function installThemeFromURL(
+	url: string,
+	allowUnsigned: boolean,
+	opts?: { allowDowngrade?: boolean; allowSignerChange?: boolean }
+): Promise<ThemePackage> {
 	return api(wrapped(ThemePackage), '/api/themes/install-url', {
 		method: 'POST',
-		body: { url, allow_unsigned: allowUnsigned }
+		body: {
+			url,
+			allow_unsigned: allowUnsigned,
+			allow_downgrade: opts?.allowDowngrade ?? false,
+			allow_signer_change: opts?.allowSignerChange ?? false
+		}
 	});
 }
 
-export function installThemeFromDirectory(directoryId: string, packageId: string): Promise<ThemePackage> {
+export function installThemeFromDirectory(
+	directoryId: string,
+	packageId: string,
+	opts?: { allowDowngrade?: boolean; allowSignerChange?: boolean }
+): Promise<ThemePackage> {
 	return api(wrapped(ThemePackage), '/api/themes/install-directory', {
 		method: 'POST',
-		body: { directory_id: directoryId, package_id: packageId }
+		body: {
+			directory_id: directoryId,
+			package_id: packageId,
+			allow_downgrade: opts?.allowDowngrade ?? false,
+			allow_signer_change: opts?.allowSignerChange ?? false
+		}
 	});
 }
 
