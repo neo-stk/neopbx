@@ -355,7 +355,8 @@ export class Config {
 			windowBounds: { ...s.windowBounds },
 			mini: s.mini,
 			faxPrinter: s.faxPrinter,
-			faxBackground: s.faxBackground
+			faxBackground: s.faxBackground,
+			faxUsed: s.faxUsed
 		};
 		fs.mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
 		const tmp = `${this.file}.tmp`;
