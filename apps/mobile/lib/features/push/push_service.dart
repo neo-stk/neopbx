@@ -75,6 +75,7 @@ class PushService {
     this.ringPoll = const Duration(seconds: 4),
     this.testCallDelay = const Duration(seconds: 10),
     this.offlineEndAfter = const Duration(seconds: 20),
+    this.registersWithin = const Duration(minutes: 3),
     DateTime Function()? clock,
     Random? random,
   }) : _random = random ?? Random.secure(),
@@ -139,6 +140,7 @@ class PushService {
   Set<String> _signedIn = const <String>{};
   StreamSubscription<tc.TelecomEvent>? _eventsSub;
   StreamSubscription<AppDevice>? _devicesSub;
+  final _late = <String, Timer>{};
   tc.PushTokens? _tokens;
   final _platformAsked = Completer<void>();
   bool _disposed = false;
@@ -181,13 +183,24 @@ class PushService {
       !_wakesFailing.contains(systemId);
 
   /// Whether it is certain that no push tells this install of [systemId]'s messages:
-  /// there is none in this build, or the phone system answered so. Until a phone with
-  /// push has registered, its last registration may still reach it, so that is a no.
+  /// there is none in this build, the phone system answered so, or it never registered
+  /// there, for [registersWithin] by now (no token, or refused each time). While a
+  /// registration of before is not renewed, a push may still reach it: that is a no.
   Future<bool> isOutOfReach(String systemId) async {
     await _platformAsked.future;
     if (!(_tokens?.pushCompiledIn ?? false)) return true;
-    return _registered.any((k) => k.startsWith('$systemId|')) && !isRegistered(systemId);
+    if (_registered.any((k) => k.startsWith('$systemId|'))) return !isRegistered(systemId);
+    final since = _since[systemId];
+    if (since == null || _clock().difference(since) < registersWithin) return false;
+    final before = await _state(systemId);
+    return !_unreadable.contains(systemId) && (before?.serverId ?? '').isEmpty;
   }
+
+  /// How long a phone with push has for its first registration with a phone system.
+  final Duration registersWithin;
+
+  /// Since when each phone system is signed in, in this run.
+  final _since = <String, DateTime>{};
 
   /// Registers this phone with [systemId] again, so that [isRegistered]
   /// says what the server knows now: push turned off, or wakes that no
@@ -225,12 +238,18 @@ class PushService {
     if (_disposed) return;
     _signedIn = Set.unmodifiable(signedIn);
     if (_signedIn.isNotEmpty) _hadSystems = true;
+    _since.removeWhere((id, _) => !_signedIn.contains(id));
+    for (final id in _signedIn) {
+      _since.putIfAbsent(id, _clock);
+    }
+    _awaitRegistrations();
     _unreadable.retainAll(_signedIn);
     for (final id in _states.keys.toList(growable: false)) {
       if (!_signedIn.contains(id)) {
         _states.remove(id);
         _registered.removeWhere((k) => k.startsWith('$id|'));
         _polls.remove(id)?.cancel();
+        _late.remove(id)?.cancel();
       }
     }
     if (!_systemsKnown.isCompleted) _systemsKnown.complete();
@@ -300,9 +319,21 @@ class PushService {
     }
   }
 
+  // What [isOutOfReach] says changes by itself once the time for a first
+  // registration is over.
+  void _awaitRegistrations() {
+    if (!(_tokens?.pushCompiledIn ?? false)) return;
+    for (final id in _signedIn) {
+      _late[id] ??= Timer(registersWithin, () {
+        if (!_reachChanges.isClosed) _reachChanges.add(null);
+      });
+    }
+  }
+
   void _setTokens(tc.PushTokens tokens) {
     if (_tokens == tokens) return;
     _tokens = tokens;
+    _awaitRegistrations();
     if (!_tokenChanges.isClosed) _tokenChanges.add(tokens);
     for (final id in _signedIn) {
       unawaited(_sync(id));
@@ -731,6 +762,9 @@ class PushService {
       timer.cancel();
     }
     _polls.clear();
+    for (final timer in _late.values) {
+      timer.cancel();
+    }
     await _eventsSub?.cancel();
     await _devicesSub?.cancel();
     await _tokenChanges.close();

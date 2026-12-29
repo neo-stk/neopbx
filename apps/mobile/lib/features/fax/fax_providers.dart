@@ -18,10 +18,14 @@ final _faxSystemProvider = Provider<String?>(
 /// ([faxAvailableProvider]) and until its connection is made.
 final faxRepositoryProvider = Provider<FaxRepository?>((ref) {
   final active = ref.watch(_faxSystemProvider);
-  if (active == null) return null;
-  final connection = ref.watch(connectionProvider(active)).value;
-  if (connection == null) return null;
-  return ServerFaxRepository(connection);
+  return active == null ? null : ref.watch(systemFaxRepositoryProvider(active));
+});
+
+/// The fax routes of one phone system, also while another one is active; null until its
+/// connection is made.
+final systemFaxRepositoryProvider = Provider.autoDispose.family<FaxRepository?, String>((ref, systemId) {
+  final connection = ref.watch(connectionProvider(systemId)).value;
+  return connection == null ? null : ServerFaxRepository(connection);
 });
 
 /// The faxes to show: none while [faxControllerProvider] still has those of the

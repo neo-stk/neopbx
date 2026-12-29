@@ -5451,6 +5451,21 @@ void main() {
         expect(await push.isOutOfReach('fernhill'), isFalse, reason: 'its last registration may still reach it');
         await push.dispose();
 
+        // Without an answer to this day: only one that registered before is left alone
+        var now = DateTime(2026, 12, 29, 12);
+        await startPush(connected: false, clock: () => now);
+        now = now.add(const Duration(minutes: 4));
+        expect(await push.isOutOfReach('fernhill'), isFalse);
+        await push.dispose();
+        final registeredBefore = secrets;
+        secrets = _PushSecretStore();
+        await startPush(connected: false, clock: () => now);
+        expect(await push.isOutOfReach('fernhill'), isFalse, reason: 'it may register any moment');
+        now = now.add(const Duration(minutes: 4));
+        expect(await push.isOutOfReach('fernhill'), isTrue);
+        await push.dispose();
+        secrets = registeredBefore;
+
         await startPush();
         expect(await push.isOutOfReach('fernhill'), isFalse);
         pushApi.serverId = '';

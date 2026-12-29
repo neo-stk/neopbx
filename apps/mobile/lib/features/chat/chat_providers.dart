@@ -212,7 +212,7 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
       }
       final (path, section) = switch (conversationId) {
         voicemailNotificationConversation => ('/voicemail', StripSection.voicemail),
-        faxNotificationConversation => ('/fax', StripSection.fax),
+        faxNotificationConversation || faxEndNotificationConversation => ('/fax', StripSection.fax),
         missedCallNotificationConversation => ('/recent', StripSection.recent),
         _ => ('/chat/${Uri.encodeComponent(conversationId)}', StripSection.chat),
       };
@@ -416,7 +416,8 @@ class _ChatCoordinator {
     if (!_reconciled) {
       _reconciled = true;
       final cachedIds = await cache.cachedSystemIds();
-      for (final id in cachedIds) {
+      // Also one signed out as the app ended: its notifications outlive the app, with or without chats
+      for (final id in {...cachedIds, ...current.keys}) {
         final now = current[id];
         if (now == null || !now.$1) {
           await cache.clearSystem(id);
