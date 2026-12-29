@@ -226,6 +226,8 @@ export function qualityBetween(prev: Sample, cur: Sample): Quality {
 export const WORST_MS = 10_000;
 
 interface Entry {
+	/** The reading before: a stretch's quality belongs to the time from there to `at` */
+	from: number;
 	at: number;
 	q: Quality;
 }
@@ -269,7 +271,7 @@ export class QualityTracker {
 		if (sample.relayed) this.relayed = true;
 		if (!prev) return null;
 		const q = qualityBetween(prev, sample);
-		this.entries.push({ at: sample.at, q });
+		this.entries.push({ from: prev.at, at: sample.at, q });
 		return q;
 	}
 
@@ -310,10 +312,8 @@ export class QualityTracker {
 			round1((all.filter((e) => e.q.level === level).length / all.length) * 100);
 		const codecs = all.map((e) => e.q.codec).filter((c): c is string => !!c);
 		const level = levelOf(avgMos);
-		const firstAt = worst[0]?.at ?? 0;
-		const lastAt = worst.at(-1)?.at ?? firstAt;
-		// A stretch's quality belongs to the time before its reading.
-		const stretch = all.length > 1 ? ((at.at(-1) ?? 0) - (at[0] ?? 0)) / (all.length - 1) : 0;
+		const worstStart = worst[0]?.from ?? 0;
+		const worstEnd = worst.at(-1)?.at ?? worstStart;
 		return {
 			duration_ms: Math.max(0, Math.round(durationMs)),
 			samples: all.length,
@@ -329,8 +329,8 @@ export class QualityTracker {
 				concealed_percent: r1(mean(pick((q) => q.concealed_percent)))
 			},
 			worst: {
-				offset_ms: Math.max(0, Math.round(firstAt - stretch - (this.startedAt ?? firstAt))),
-				duration_ms: Math.round(lastAt - firstAt + stretch),
+				offset_ms: Math.max(0, Math.round(worstStart - (this.startedAt ?? worstStart))),
+				duration_ms: Math.round(worstEnd - worstStart),
 				mos: round2(worstMos),
 				reason: mainReason(worst),
 				packets_lost_percent: r1(mean(worst.map((e) => e.q.packets_lost_percent))),
