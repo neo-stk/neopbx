@@ -378,8 +378,12 @@ func (a *enteredApp) Leave(*Call)                       {}
 // The link to Asterisk breaks while a call waits: the leg has no channel to ask
 // about, and the call waits on.
 func TestACallWaitsForAnAppOverALostConnection(t *testing.T) {
-	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
-	s.b2.SetOnline(false)
+	h := newHarness(t, func(c *Config) { c.ListsContacts = true })
+	s := &twoUsers{harness: h, alice: h.user("alice", "201", "Alice"), bob: h.user("bob", "202", "Bob")}
+	s.a1, s.b1 = h.device(s.alice, "a1", fake.Behaviour{}), h.device(s.bob, "b1", fake.Behaviour{})
+	unreached := asterisk.ContactsListed{Contacts: []asterisk.ListedContact{
+		{Resource: "dev-b1", Key: asterisk.ContactKey("sip:dev-b1@203.0.113.10:5060"), Status: asterisk.ContactUnreachable}}}
+	h.ast.Tell(unreached)
 	s.unreachable(s.b1, "b1")
 	s.keep(t, map[string]time.Duration{"b1": 20 * time.Second})
 	s.a1.Dial("202")
@@ -387,11 +391,16 @@ func TestACallWaitsForAnAppOverALostConnection(t *testing.T) {
 	s.ast.Disconnect()
 	s.settle()
 	s.ast.Reconnect()
+	h.ast.Tell(unreached)
 	s.advance(10 * time.Second)
 	if live := s.liveCalls(); len(live) != 1 {
 		t.Fatal("the call ended with the connection")
 	}
 	s.eng.DeviceChecked("b1")
+	s.settle()
+	if n := originates(s.harness, s.b1); n != 0 {
+		t.Fatal("the app was dialled before Asterisk reached it")
+	}
 	s.b1.SetOnline(true)
 	s.settle()
 	if !s.b1.Ringing() {
