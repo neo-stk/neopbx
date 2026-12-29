@@ -1153,7 +1153,9 @@ Who else can use the install key and the session on the same computer:
 - **One app per session, and links.** A second start hands its command line to the running app
   and ends: on Windows over `WM_COPYDATA` to the window, guarded by the mutex
   `Local\org.neopbx.app` (`windows/runner/single_instance.cpp`); on Linux through GApplication's
-  uniqueness on the session bus (`linux/runner/my_application.cc`); on macOS LaunchServices runs
+  uniqueness on the session bus (`linux/runner/my_application.cc`), where a start that finds the
+  running app closing waits for its end, up to 30 seconds, and then opens the app with its own link
+  (`main.cc`; not while an update installs, which starts the app itself); on macOS LaunchServices runs
   one app (`LSMultipleInstancesProhibited`) and sends links as Apple events. The channel
   `org.neopbx.app/desktop_links` gives Dart the start's links and each later one
   (`DesktopLinks`), and `classifyDesktopLink` (`lib/features/desktop/`) tells them apart:
@@ -1459,6 +1461,8 @@ Who else can use the install key and the session on the same computer:
   with Keep running and Quit, and the answer becomes the setting of that name (Settings, on by
   default, P87); after that the setting decides without asking. A start at sign-in goes straight to the tray. Where there is no tray (GNOME
   without the extension) the window closes and starts as usual, and the setting is not shown.
+- **Quit during an emergency call**, also one dialled while the app closes: the app stays and shows
+  the call, which the person hangs up first.
 - **The end of the computer's session**: the app quits without its question. On Linux the session
   manager's SIGTERM (or a closed terminal's SIGHUP) ends it with code 0 after the log line
   `session_ending` with `source` `sigterm` or `sighup` (`lib/app/session_end.dart`);
@@ -1648,7 +1652,8 @@ Who else can use the install key and the session on the same computer:
     new file is in place. Whether the app comes back in the tray or with its window is settled when
     the file is moved. When the new one ends with an error in its first 20 seconds while the session
     goes on, the shell puts the old one back and starts it; being told to end, as at a sign-out or a
-    shutdown, is no such error. The app takes the old file away once it has run for 25 seconds. When
+    shutdown, is no such error. The app takes the old file away once it has run for 25 seconds. The
+    download goes as soon as the new file is in its place. When
     the shell does not start, the old file goes back. A file that is no longer the one the app was
     started from is neither replaced nor kept. An AppImage in a folder the account cannot change
     (put in /opt by root) is not offered: Settings says to move it. Two accounts that share one
@@ -1681,7 +1686,8 @@ Who else can use the install key and the session on the same computer:
     the repositories' signature checks as they are. A shutdown before that ends it, and it takes its
     folder away. Meanwhile a second install on the computer is told that one is on its way. What
     came of it is in `/var/lib/neopbx-desktop/result`; a small shell of the account's waits for that
-    and starts the app again, installed or not, and never while the unit runs.
+    and starts the app again, installed or not, and never while the unit runs. Once the package is
+    installed the shell takes its download folder away; after a failure the folder stays.
     An install that broke off is repaired by the next one, also at the same version. After a dpkg
     that was killed, also in the middle of this install, apt-get installs nothing
     until `dpkg --configure -a` has run. That finishes other packages too, so the step leaves it to the

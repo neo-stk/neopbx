@@ -1992,6 +1992,7 @@ void main() {
         final waiting = service.current!;
         expect((waiting.party.number, waiting.phase, waiting.waitsForConnection), ('112', CallPhase.outgoing, true));
         expect(waiting.emergencyWait!.left, const Duration(milliseconds: 300));
+        expect(service.emergencyUpOn('fernhill'), isTrue, reason: 'Quit stays for it');
         expect(ua.dialedTargets, isEmpty);
         ua.simulateSocketBack();
         await placed;
@@ -2007,6 +2008,7 @@ void main() {
         await placed;
         await _pumpMicrotasks();
         expect(service.current, isNull);
+        expect(service.emergencyUpOn('fernhill'), isFalse);
         expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyNotPlaced]);
       });
 
