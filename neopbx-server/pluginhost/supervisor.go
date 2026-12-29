@@ -69,6 +69,7 @@ type helperProc struct {
 	socketPath string
 	cmd        *exec.Cmd
 	pipeW      *os.File
+	cbParent   *os.File
 	client     *http.Client
 	transport  *http.Transport
 	stderr     *limitedBuffer
@@ -122,6 +123,9 @@ type Supervisor struct {
 	restartCh    chan struct{}
 	helperUpCh   chan struct{}
 
+	invokesMu     sync.RWMutex
+	activeInvokes map[string]*activeInvoke
+
 	controlLn      *net.UnixListener
 	controlSrv     *http.Server
 	controlSock    string
@@ -170,6 +174,7 @@ func NewSupervisor(opts SupervisorOptions) (*Supervisor, error) {
 		watchdogDone:  make(chan struct{}),
 		restartCh:     make(chan struct{}, 1),
 		helperUpCh:    make(chan struct{}, 1),
+		activeInvokes: make(map[string]*activeInvoke),
 	}
 	if opts.DataDir != "" {
 		st, err := ReadState(opts.DataDir)
@@ -367,6 +372,14 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		return fmt.Errorf("create helper death pipe: %w", err)
 	}
 
+	cbParent, cbChild, err := makeCallbackSocketPair()
+	if err != nil {
+		_ = pipeR.Close()
+		_ = pipeW.Close()
+		cancelCount()
+		return fmt.Errorf("create helper callback socketpair: %w", err)
+	}
+
 	engineArg := s.engineMode
 	if engineArg == "" {
 		engineArg = "auto"
@@ -391,6 +404,9 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		"--engine", engineArg,
 		"--watch-parent-pipe",
 	}
+	if cbChild != nil {
+		args = append(args, "--host-call-fd")
+	}
 	if s.testEnableMDWE {
 		args = append(args, "--test-enable-mdwe")
 	}
@@ -410,7 +426,11 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		"TZ=UTC",
 		"LANG=C",
 	}
-	cmd.ExtraFiles = []*os.File{pipeR}
+	if cbChild != nil {
+		cmd.ExtraFiles = []*os.File{pipeR, cbChild}
+	} else {
+		cmd.ExtraFiles = []*os.File{pipeR}
+	}
 	cmd.SysProcAttr = helperSysProcAttr()
 	var stderrBuf limitedBuffer
 	stderrBuf.limit = 4096
@@ -419,10 +439,19 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 	if err := cmd.Start(); err != nil {
 		_ = pipeR.Close()
 		_ = pipeW.Close()
+		if cbChild != nil {
+			_ = cbChild.Close()
+		}
+		if cbParent != nil {
+			_ = cbParent.Close()
+		}
 		s.logf("[plugins] ERROR: failed to start plugin helper: %v", err)
 		return fmt.Errorf("start plugin helper: %w", err)
 	}
 	_ = pipeR.Close()
+	if cbChild != nil {
+		_ = cbChild.Close()
+	}
 
 	pid := cmd.Process.Pid
 	tr := &http.Transport{
@@ -436,11 +465,15 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		socketPath: sockPath,
 		cmd:        cmd,
 		pipeW:      pipeW,
+		cbParent:   cbParent,
 		transport:  tr,
 		client:     &http.Client{Transport: tr},
 		stderr:     &stderrBuf,
 		startedAt:  time.Now(),
 		exited:     make(chan struct{}),
+	}
+	if cbParent != nil {
+		go s.serveHostCalls(cbParent)
 	}
 
 	go func() {
@@ -448,6 +481,9 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		proc.waitErr = waitErr
 		close(proc.exited)
 		_ = pipeW.Close()
+		if cbParent != nil {
+			_ = cbParent.Close()
+		}
 		tr.CloseIdleConnections()
 		_ = os.Remove(sockPath)
 		s.onHelperExit(proc, waitErr, stderrBuf.String())
@@ -822,6 +858,44 @@ func (s *Supervisor) Invoke(ctx context.Context, req InvokeRequest) (InvokeResul
 	return res, err
 }
 
+// InvokeWithHost executes a WebAssembly invocation inside the isolated helper
+// process while binding an unforgeable per-invocation HostCallHandler on the
+// server side. Any host call from the plugin is authorized by handler.
+func (s *Supervisor) InvokeWithHost(ctx context.Context, req InvokeRequest, handler HostCallHandler) (InvokeResult, error) {
+	if handler == nil {
+		req.InvokeID = ""
+		return s.Invoke(ctx, req)
+	}
+	invokeID, err := newInvokeID()
+	if err != nil {
+		return InvokeResult{}, err
+	}
+	timeout := req.Timeout
+	if timeout <= 0 {
+		timeout = s.limits.DefaultCallTimeout
+	}
+	if timeout > s.limits.MaxCallTimeout {
+		timeout = s.limits.MaxCallTimeout
+	}
+	callCtx, cancel := context.WithTimeout(ctx, timeout+s.limits.CompileTimeout+500*time.Millisecond)
+	defer cancel()
+
+	s.invokesMu.Lock()
+	s.activeInvokes[invokeID] = &activeInvoke{
+		ctx:      callCtx,
+		handler:  handler,
+		maxCalls: MaxHostCallsPerInvoke,
+	}
+	s.invokesMu.Unlock()
+	defer func() {
+		s.invokesMu.Lock()
+		delete(s.activeInvokes, invokeID)
+		s.invokesMu.Unlock()
+	}()
+
+	req.InvokeID = invokeID
+	return s.Invoke(callCtx, req)
+}
 func (s *Supervisor) doInvoke(ctx context.Context, proc *helperProc, req InvokeRequest) (InvokeResult, bool, error) {
 	body, err := json.Marshal(req)
 	if err != nil {

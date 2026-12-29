@@ -75,6 +75,7 @@ func helperMain(args []string) int {
 	nice := fs.Int("nice", DefaultNice, "Unix nice priority delta")
 	engineMode := fs.String("engine", "auto", "wazero engine mode (auto, compiler, interpreter)")
 	watchParentPipe := fs.Bool("watch-parent-pipe", false, "exit when inherited fd 3 closes")
+	hostCallFD := fs.Bool("host-call-fd", false, "use inherited fd 4 socketpair for host callbacks")
 	testMDWE := fs.Bool("test-enable-mdwe", false, "enable Linux PR_SET_MDWE before engine init (for tests)")
 	testFailSandbox := fs.Bool("test-fail-sandbox", false, "simulate sandbox installation failure (for tests)")
 
@@ -161,6 +162,15 @@ func helperMain(args []string) int {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s%v\n", sandboxFailurePrefix, err)
 		return 3
+	}
+
+	if *hostCallFD {
+		cbFile := os.NewFile(4, "plugin-hostcall-child")
+		if cbFile != nil {
+			hc := newHostCallClient(cbFile)
+			defer func() { _ = hc.Close() }()
+			eng.SetHostCaller(hc)
+		}
 	}
 
 	started := time.Now()
