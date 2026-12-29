@@ -1060,6 +1060,39 @@ func TestAMailWaitsWhileTheConvertersAreBusy(t *testing.T) {
 	})
 }
 
+func TestACopyCannotCancelAWaitingFax(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.set.MaxPerHour = 1
+		m.save()
+		suffix, err := m.s.MailSecret(m.ctx, db, m.jana, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, withID := range []bool{true, false} {
+			raw := m.raw(msg{id: "copy@example.com", to: "fax+03023125417+" + suffix + "@fax.example.com", atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+			if !withID {
+				raw = bytes.Replace(raw, []byte("Message-ID: <copy@example.com>\r\n"), nil, 1)
+			}
+			free := m.busy()
+			m.srv.Add(raw)
+			m.waits()
+			m.srv.Add(raw)
+			m.waits()
+			if len(m.srv.Mails()) != 2 || len(m.outcomes()) != i {
+				t.Fatalf("with id %v: copy acknowledged while waiting: %v", withID, m.outcomes())
+			}
+			free()
+			m.poll()
+			if len(m.faxesOut()) != i+1 || len(m.srv.Mails()) != 0 {
+				t.Fatalf("with id %v: %d faxes, outcomes %v", withID, len(m.faxesOut()), m.outcomes())
+			}
+			m.advance(2 * time.Hour)
+		}
+	})
+}
+
 // After an hour of waiting each mail is refused with an answer of its own.
 // Waiting mails count towards the hourly limit. When no answer can go out,
 // the mail is set aside and stays in the mailbox.
