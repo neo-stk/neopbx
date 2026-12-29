@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 
@@ -29,29 +28,6 @@ import (
 	themestore "github.com/neodeskapp/neopbx/neopbx-server/themes"
 )
 
-var (
-	fetchOptsMu sync.RWMutex
-	fetchOptsFn func() extkit.FetchOptions
-)
-
-// SetFetchOptionsForTest overrides remote fetch options during tests only.
-// Passing nil restores the production SSRF-guarded HTTPS defaults.
-func SetFetchOptionsForTest(fn func() extkit.FetchOptions) {
-	fetchOptsMu.Lock()
-	fetchOptsFn = fn
-	fetchOptsMu.Unlock()
-}
-
-func currentFetchOptions() extkit.FetchOptions {
-	fetchOptsMu.RLock()
-	fn := fetchOptsFn
-	fetchOptsMu.RUnlock()
-	if fn != nil {
-		return fn()
-	}
-	return extkit.FetchOptions{}
-}
-
 const (
 	// PermissionManage allows installing, activating, exporting, and removing
 	// server-wide theme packages, directories, trusted keys, and policy.
@@ -63,15 +39,16 @@ const (
 )
 
 type handlers struct {
-	d     *kit.Deps
-	a     *authn.Service
-	brand *branding.Service
-	svc   *themestore.Service
+	d         *kit.Deps
+	a         *authn.Service
+	brand     *branding.Service
+	svc       *themestore.Service
+	fetchOpts extkit.FetchOptions
 }
 
 // Register adds all theme package, department theme, and extension trust routes.
-func Register(d *kit.Deps, a *authn.Service, brand *branding.Service, svc *themestore.Service) {
-	h := &handlers{d: d, a: a, brand: brand, svc: svc}
+func Register(d *kit.Deps, a *authn.Service, brand *branding.Service, svc *themestore.Service, fetchOpts extkit.FetchOptions) {
+	h := &handlers{d: d, a: a, brand: brand, svc: svc, fetchOpts: fetchOpts}
 	manage := d.RequirePermission(PermissionManage)
 	deptPerm := d.RequirePermission(PermissionDepartment)
 	step := a.StepUpForSessions
@@ -332,6 +309,59 @@ func (h *handlers) getTheme(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, h.summaryOf(rec, true))
 }
 
+type signerSummary struct {
+	Signed         bool   `json:"signed"`
+	KeyID          string `json:"key_id,omitempty"`
+	Name           string `json:"name,omitempty"`
+	KeyFingerprint string `json:"key_fingerprint,omitempty"`
+}
+
+type installConflict struct {
+	PackageID      string        `json:"package_id"`
+	PackageName    string        `json:"package_name"`
+	CurrentVersion string        `json:"current_version"`
+	NextVersion    string        `json:"next_version"`
+	CurrentSigner  signerSummary `json:"current_signer"`
+	NextSigner     signerSummary `json:"next_signer"`
+	SignerChanged  bool          `json:"signer_changed"`
+	Downgrade      bool          `json:"downgrade"`
+	RequiresOwner  bool          `json:"requires_owner"`
+}
+
+type installConflictResponse struct {
+	Success  bool            `json:"success"`
+	Error    string          `json:"error"`
+	Code     string          `json:"code"`
+	Conflict installConflict `json:"conflict"`
+}
+
+type installConflictErr struct {
+	code     string
+	message  string
+	conflict installConflict
+}
+
+func (e *installConflictErr) Error() string { return e.message }
+
+var errOwnerOnly = errors.New("owner_only_setting")
+
+func lookupSigner(keys []extkit.TrustedKey, signed bool, keyID, fallbackName string) signerSummary {
+	if !signed {
+		return signerSummary{Signed: false}
+	}
+	out := signerSummary{Signed: true, KeyID: keyID, Name: fallbackName}
+	for _, k := range keys {
+		if k.KeyID == keyID {
+			if out.Name == "" {
+				out.Name = k.Name
+			}
+			out.KeyFingerprint = extkit.ShortKeyFingerprint(k.PublicKey)
+			break
+		}
+	}
+	return out
+}
+
 func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []byte, sourceKind, sourceURL string, allowUnsigned, allowDowngrade, allowSignerChange, requireVerified bool, extraKeys []extkit.TrustedKey) {
 	keys := append(h.svc.TrustedKeys(), extraKeys...)
 	vr, err := extkit.VerifyBundleRaw(raw, keys)
@@ -377,22 +407,53 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 		return
 	}
 	ctx := r.Context()
-	if existing, found, err := themestore.GetByPackageID(ctx, h.d.Store, b.Manifest.ID); err != nil {
-		routeutil.Internal(w, r, "check existing theme", err)
-		return
-	} else if found {
-		if existing.Signed && (!vr.Verified || vr.KeyID != existing.SignerKeyID) && !allowSignerChange {
-			kit.FailCode(w, r, http.StatusConflict, "This package is signed by a different key than the installed version. Confirm to replace it.", "theme_signer_changed")
-			return
-		}
-		if extkit.CompareSemver(b.Manifest.Version, existing.Version) < 0 && !allowDowngrade {
-			kit.FailCode(w, r, http.StatusConflict, fmt.Sprintf("Package version %s is older than installed version %s. Confirm to downgrade.", b.Manifest.Version, existing.Version), "theme_downgrade_confirm_required")
-			return
-		}
-	}
 	var saved themestore.Record
+	var conflictErr *installConflictErr
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		var err error
+		if tx.Dialect() == store.Postgres {
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext(?))`, "theme_install:"+b.Manifest.ID); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `UPDATE theme_packages SET id = id WHERE package_id = ?`, b.Manifest.ID); err != nil {
+			return err
+		}
+		existing, found, err := themestore.GetByPackageID(ctx, tx, b.Manifest.ID)
+		if err != nil {
+			return err
+		}
+		signerChanged := found && existing.Signed && (!vr.Verified || vr.KeyID != existing.SignerKeyID)
+		isDowngrade := found && extkit.CompareSemver(b.Manifest.Version, existing.Version) < 0
+		if signerChanged && allowSignerChange && !signinsettings.IsOwner(r) {
+			return errOwnerOnly
+		}
+		if (signerChanged && !allowSignerChange) || (isDowngrade && !allowDowngrade) {
+			code := "theme_downgrade_confirm_required"
+			msg := fmt.Sprintf("Package version %s is older than installed version %s. Confirm to downgrade.", b.Manifest.Version, existing.Version)
+			if signerChanged && !allowSignerChange {
+				code = "theme_signer_changed"
+				if !vr.Verified {
+					msg = "This unsigned package replaces a signed installed version. Only the owner may confirm replacing it."
+				} else {
+					msg = "This package is signed by a different key than the installed version. Only the owner may confirm replacing it."
+				}
+			}
+			return &installConflictErr{
+				code:    code,
+				message: msg,
+				conflict: installConflict{
+					PackageID:      b.Manifest.ID,
+					PackageName:    b.Manifest.Name,
+					CurrentVersion: existing.Version,
+					NextVersion:    b.Manifest.Version,
+					CurrentSigner:  lookupSigner(keys, existing.Signed, existing.SignerKeyID, ""),
+					NextSigner:     lookupSigner(keys, vr.Signed && vr.Verified, vr.KeyID, vr.SignerName),
+					SignerChanged:  signerChanged,
+					Downgrade:      isDowngrade,
+					RequiresOwner:  signerChanged,
+				},
+			}
+		}
 		saved, err = themestore.SaveBundle(ctx, tx, b, sourceKind, sourceURL, vr, actorAccountID(r), h.now())
 		if err != nil {
 			return err
@@ -400,20 +461,53 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 		if _, err := themestore.BumpRevision(ctx, tx, h.now()); err != nil {
 			return err
 		}
+		nextSigner := lookupSigner(keys, vr.Signed && vr.Verified, vr.KeyID, vr.SignerName)
+		details := map[string]any{
+			"package_id":  saved.PackageID,
+			"version":     saved.Version,
+			"source_kind": sourceKind,
+			"signed":      vr.Signed,
+			"verified":    vr.Verified,
+			"signer_id":   vr.KeyID,
+		}
+		if nextSigner.KeyFingerprint != "" {
+			details["signer_fingerprint"] = nextSigner.KeyFingerprint
+		}
+		if found {
+			prevSigner := lookupSigner(keys, existing.Signed, existing.SignerKeyID, "")
+			details["previous_version"] = existing.Version
+			details["previous_signed"] = existing.Signed
+			details["previous_signer_id"] = existing.SignerKeyID
+			if prevSigner.KeyFingerprint != "" {
+				details["previous_signer_fingerprint"] = prevSigner.KeyFingerprint
+			}
+		}
+		if signerChanged {
+			details["confirmed_signer_change"] = true
+		}
+		if isDowngrade {
+			details["confirmed_downgrade"] = true
+		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
 			Action:     "theme.installed",
 			TargetType: "theme",
 			TargetID:   routeutil.IDText(saved.ID),
-			Details: map[string]any{
-				"package_id":    saved.PackageID,
-				"version":       saved.Version,
-				"source_kind":   sourceKind,
-				"signed":        vr.Signed,
-				"verified":      vr.Verified,
-				"signer_key_id": vr.KeyID,
-			},
+			Details:    details,
 		})
 	})
+	if errors.Is(err, errOwnerOnly) {
+		signinsettings.OwnerOnly(w, r)
+		return
+	}
+	if errors.As(err, &conflictErr) {
+		kit.JSON(w, r, http.StatusConflict, installConflictResponse{
+			Success:  false,
+			Error:    conflictErr.message,
+			Code:     conflictErr.code,
+			Conflict: conflictErr.conflict,
+		})
+		return
+	}
 	if err != nil {
 		routeutil.Internal(w, r, "install theme", err)
 		return
@@ -458,7 +552,7 @@ func (h *handlers) installURL(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	raw, err := extkit.FetchPackage(r.Context(), in.URL, currentFetchOptions())
+	raw, err := extkit.FetchPackage(r.Context(), in.URL, h.fetchOpts)
 	if err != nil {
 		if errors.Is(err, ssrfguard.ErrBlocked) || errors.Is(err, ssrfguard.ErrURL) {
 			kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "theme_url_blocked")
@@ -522,7 +616,7 @@ func (h *handlers) installDirectory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dirKeys := []extkit.TrustedKey{{KeyID: dir.KeyID, Name: dir.Name, PublicKey: pub}}
-	opts := currentFetchOptions()
+	opts := h.fetchOpts
 	idx, _, err := extkit.FetchDirectory(r.Context(), dir.URL, dirKeys, opts)
 	if err != nil {
 		_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, "", err.Error(), h.now())
@@ -1059,7 +1153,7 @@ func (h *handlers) directoryCatalog(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "directory key", err)
 		return
 	}
-	idx, vr, err := extkit.FetchDirectory(r.Context(), dir.URL, []extkit.TrustedKey{{KeyID: dir.KeyID, Name: dir.Name, PublicKey: pub}}, currentFetchOptions())
+	idx, vr, err := extkit.FetchDirectory(r.Context(), dir.URL, []extkit.TrustedKey{{KeyID: dir.KeyID, Name: dir.Name, PublicKey: pub}}, h.fetchOpts)
 	if err != nil {
 		_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, "", err.Error(), h.now())
 		kit.FailCode(w, r, http.StatusBadGateway, err.Error(), "directory_fetch_failed")

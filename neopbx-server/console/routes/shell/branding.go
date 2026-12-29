@@ -70,15 +70,37 @@ func (h *handlers) brandingCSS(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(branding.CSS(st.Palettes)))
 }
 
-// themeGuardCSS answers /css/theme-guard.css, a standalone stylesheet loaded
-// after /css/branding.css that locks protected UI surfaces to immutable
-// high-contrast colours and interactive states.
+// themeGuardCSS answers /css/theme-guard.css, loaded after /css/branding.css
+// only while a package theme is active for the request (server-wide or the
+// signed-in account's department). Without an active package theme, or under
+// ?safe=1, it returns an empty stylesheet.
 func (h *handlers) themeGuardCSS(w http.ResponseWriter, r *http.Request) {
-	body := extkit.GuardCSS()
+	body := "/* no active package theme */\n"
+	private := false
+	if h.themes != nil {
+		h.themes.RefreshIfChanged(r.Context())
+		safe := r.URL.Query().Get("safe") == "1"
+		deptID := int64(0)
+		if !safe {
+			if p := authn.From(r); p != nil {
+				deptID = h.themes.PrimaryDepartmentID(r.Context(), p.Account.ID)
+			}
+		}
+		res := h.themes.ResolveFor(deptID, safe)
+		private = h.themes.HasDepartmentOverrides() || deptID > 0
+		if !safe && res.Active.Source == "package" {
+			body = extkit.GuardCSS(h.brand.State().Palettes)
+		}
+	}
 	sum := sha256.Sum256([]byte(body))
 	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
+	if private {
+		w.Header().Set("Cache-Control", "private, no-cache")
+		httpx.AddVary(w.Header(), "Cookie")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
 	w.Header().Set("ETag", etag)
 	if match(r, etag) {
 		w.WriteHeader(http.StatusNotModified)

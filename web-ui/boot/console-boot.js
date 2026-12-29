@@ -38,9 +38,38 @@
     var safeTheme = false;
     try { safeTheme = new URLSearchParams(location.search).get('safe_theme') === '1'; } catch (e) { safeTheme = false; }
     window.__NEOPBX_SAFE_THEME__ = safeTheme;
-    if (safeTheme) {
+    function syncThemeLinks() {
         var cssLink = document.querySelector('link[href^="/css/branding.css"]');
-        if (cssLink) cssLink.setAttribute('href', '/css/branding.css?safe=1');
+        if (!cssLink) return false;
+        var existingGuard = document.querySelector('link[href^="/css/theme-guard.css"]');
+        if (safeTheme) {
+            cssLink.setAttribute('href', '/css/branding.css?safe=1');
+            if (existingGuard && existingGuard.parentNode) existingGuard.parentNode.removeChild(existingGuard);
+        } else if (boot.theme_package_active) {
+            var guardHref = '/css/theme-guard.css?v=' + encodeURIComponent(boot.branding_revision || '');
+            if (!existingGuard) {
+                var guard = document.createElement('link');
+                guard.rel = 'stylesheet';
+                guard.setAttribute('data-theme-guard', '1');
+                guard.href = guardHref;
+                if (cssLink.parentNode) cssLink.parentNode.insertBefore(guard, cssLink.nextSibling);
+            } else if (existingGuard.getAttribute('href') !== guardHref) {
+                existingGuard.setAttribute('href', guardHref);
+            }
+        } else if (existingGuard && existingGuard.parentNode) {
+            existingGuard.parentNode.removeChild(existingGuard);
+        }
+        return true;
+    }
+    if (!syncThemeLinks() && (safeTheme || boot.theme_package_active) && window.MutationObserver && document.head) {
+        var obs = new MutationObserver(function () {
+            if (syncThemeLinks()) obs.disconnect();
+        });
+        obs.observe(document.head, { childList: true });
+        document.addEventListener('DOMContentLoaded', function () {
+            syncThemeLinks();
+            obs.disconnect();
+        }, { once: true });
     }
     // Start both requests now, before the app's modules load
     var opts = { credentials: 'same-origin', headers: { Accept: 'application/json' } };

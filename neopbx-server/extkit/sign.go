@@ -27,6 +27,16 @@ var reKeyID = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,63}$`)
 // ValidKeyID reports whether id is a valid publisher or directory key ID.
 func ValidKeyID(id string) bool { return reKeyID.MatchString(id) }
 
+// ShortKeyFingerprint returns the first 12 lowercase hex characters of the
+// SHA-256 digest of an Ed25519 public key.
+func ShortKeyFingerprint(pub ed25519.PublicKey) string {
+	if len(pub) != ed25519.PublicKeySize {
+		return ""
+	}
+	sum := sha256.Sum256(pub)
+	return hex.EncodeToString(sum[:])[:12]
+}
+
 // Signature is a detached Ed25519 signature over a package's canonical hashes.
 type Signature struct {
 	Algorithm      string `json:"algorithm"`

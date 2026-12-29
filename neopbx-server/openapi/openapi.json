@@ -83379,7 +83379,7 @@
             "$ref": "#/components/responses/RateLimited"
           },
           "409": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ThemeInstallConflict"
           }
         }
       }
@@ -83472,7 +83472,7 @@
             "$ref": "#/components/responses/RateLimited"
           },
           "409": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ThemeInstallConflict"
           }
         }
       }
@@ -83554,7 +83554,7 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ThemeInstallConflict"
           },
           "422": {
             "$ref": "#/components/responses/Error"
@@ -84910,6 +84910,16 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ThemeInstallConflict": {
+        "description": "Replacement needs confirmation (older version or different signer), or the directory feed is disabled.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ThemeInstallConflictError"
             }
           }
         }
@@ -126200,6 +126210,93 @@
           },
           "created_at": {
             "type": "string"
+          }
+        }
+      },
+      "ThemeSignerSummary": {
+        "type": "object",
+        "required": [
+          "signed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "signed": {
+            "type": "boolean"
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "key_fingerprint": {
+            "type": "string"
+          }
+        }
+      },
+      "ThemeInstallConflict": {
+        "type": "object",
+        "required": [
+          "package_id",
+          "package_name",
+          "current_version",
+          "next_version",
+          "current_signer",
+          "next_signer",
+          "signer_changed",
+          "downgrade",
+          "requires_owner"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "package_id": {
+            "type": "string"
+          },
+          "package_name": {
+            "type": "string"
+          },
+          "current_version": {
+            "type": "string"
+          },
+          "next_version": {
+            "type": "string"
+          },
+          "current_signer": {
+            "$ref": "#/components/schemas/ThemeSignerSummary"
+          },
+          "next_signer": {
+            "$ref": "#/components/schemas/ThemeSignerSummary"
+          },
+          "signer_changed": {
+            "type": "boolean"
+          },
+          "downgrade": {
+            "type": "boolean"
+          },
+          "requires_owner": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ThemeInstallConflictError": {
+        "type": "object",
+        "required": [
+          "success",
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "const": false
+          },
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "conflict": {
+            "$ref": "#/components/schemas/ThemeInstallConflict"
           }
         }
       }

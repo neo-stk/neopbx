@@ -63,6 +63,7 @@ import (
 	webcallerroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/webcaller"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/static"
 	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
+	"github.com/neodeskapp/neopbx/neopbx-server/extkit"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
 	"github.com/neodeskapp/neopbx/neopbx-server/mobilepush"
@@ -76,7 +77,7 @@ import (
 // here; its routes go into openapi/openapi.json in the same change. The
 // account groups need the sign-in service, which exists when the server
 // has a store. It answers the chat, which learns later who is online.
-func registerRoutes(d *kit.Deps, a *authn.Service, phones *provisioning.Service, push *webpush.Service, mobile *mobilepush.Service, notifier *notifications.Notifier, flows *callflows.Store, meet *meetings.Service, discord *discordcalls.Service) *chatroutes.Chat {
+func registerRoutes(d *kit.Deps, a *authn.Service, phones *provisioning.Service, push *webpush.Service, mobile *mobilepush.Service, notifier *notifications.Notifier, flows *callflows.Store, meet *meetings.Service, discord *discordcalls.Service, themeFetchOpts extkit.FetchOptions) *chatroutes.Chat {
 	system.Register(d)
 	languages.Register(d)
 	pbx.Register(d, a)
@@ -101,7 +102,7 @@ func registerRoutes(d *kit.Deps, a *authn.Service, phones *provisioning.Service,
 	certificates.Register(d, a)
 	shell.RegisterWithThemes(d, a, brand, themeSvc)
 	settings.Register(d, a, brand)
-	themeroutes.Register(d, a, brand, themeSvc)
+	themeroutes.Register(d, a, brand, themeSvc, themeFetchOpts)
 	users.Register(d, a)
 	people.Register(d)
 	departments.Register(d, a)

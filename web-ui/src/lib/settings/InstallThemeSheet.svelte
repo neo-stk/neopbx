@@ -8,15 +8,20 @@
 		getDirectoryCatalog,
 		installThemeFromDirectory,
 		installThemeFromURL,
+		parseInstallConflict,
 		uploadThemePackage,
 		type DirectoryEntry,
 		type ExtensionDirectory,
-		type ThemePackage
+		type ThemeInstallConflict,
+		type ThemePackage,
+		type ThemeSignerSummary
 	} from '#lib/api/themes.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -54,6 +59,13 @@
 	let catalog = $state<DirectoryEntry[]>([]);
 	let loadingCatalog = $state(false);
 
+	// Replacement confirmation state (signer change or downgrade).
+	type InstallAttempt = (flags?: {
+		allowDowngrade?: boolean;
+		allowSignerChange?: boolean;
+	}) => Promise<ThemePackage>;
+	let pendingConflict = $state<{ conflict: ThemeInstallConflict; retry: InstallAttempt } | null>(null);
+
 	const tabs = $derived([
 		{ id: 'upload', label: t('settings.appearance.packages_tab_upload') },
 		{ id: 'url', label: t('settings.appearance.packages_tab_url') },
@@ -65,19 +77,27 @@
 		...directories.filter((d) => d.enabled).map((d) => ({ value: d.id, label: d.name }))
 	]);
 
-	async function installFile() {
-		const chosen = file;
-		if (!chosen) {
-			tone = 'error';
-			message = t('settings.appearance.packages_file_required');
-			return;
-		}
+	function formatSigner(s: ThemeSignerSummary): string {
+		if (!s.signed) return t('settings.appearance.packages_unsigned');
+		const label = s.name || s.key_id || '';
+		const details = [s.key_id && s.name ? s.key_id : '', s.key_fingerprint ?? ''].filter(Boolean).join(', ');
+		return details ? `${label} (${details})` : label;
+	}
+
+	async function runInstall(attempt: InstallAttempt) {
 		busy = true;
 		message = '';
 		try {
-			const saved = await withStepUp(() => uploadThemePackage(chosen, !requireSigned && allowUnsigned));
+			const saved = await withStepUp(() => attempt());
+			pendingConflict = null;
 			oninstalled(saved);
 		} catch (err) {
+			const conflict = parseInstallConflict(err);
+			if (conflict) {
+				pendingConflict = { conflict, retry: attempt };
+				return;
+			}
+			pendingConflict = null;
 			const text = failureText(err, t('settings.appearance.packages_install_failed'));
 			if (text !== null) {
 				tone = 'error';
@@ -88,20 +108,28 @@
 		}
 	}
 
-	async function installURL() {
-		if (!url.trim()) {
-			tone = 'error';
-			message = t('settings.appearance.packages_url_required');
-			return;
-		}
+	async function confirmConflict() {
+		const current = pendingConflict;
+		if (!current || (current.conflict.requires_owner && !session.isOwner)) return;
+		const { conflict, retry } = current;
 		busy = true;
 		message = '';
 		try {
 			const saved = await withStepUp(() =>
-				installThemeFromURL(url.trim(), !requireSigned && urlAllowUnsigned)
+				retry({
+					allowDowngrade: conflict.downgrade,
+					allowSignerChange: conflict.signer_changed
+				})
 			);
+			pendingConflict = null;
 			oninstalled(saved);
 		} catch (err) {
+			const next = parseInstallConflict(err);
+			if (next) {
+				pendingConflict = { conflict: next, retry };
+				return;
+			}
+			pendingConflict = null;
 			const text = failureText(err, t('settings.appearance.packages_install_failed'));
 			if (text !== null) {
 				tone = 'error';
@@ -110,6 +138,28 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	function installFile() {
+		const chosen = file;
+		if (!chosen) {
+			tone = 'error';
+			message = t('settings.appearance.packages_file_required');
+			return;
+		}
+		const unsigned = !requireSigned && allowUnsigned;
+		void runInstall((flags) => uploadThemePackage(chosen, { allowUnsigned: unsigned, ...flags }));
+	}
+
+	function installURL() {
+		const trimmed = url.trim();
+		if (!trimmed) {
+			tone = 'error';
+			message = t('settings.appearance.packages_url_required');
+			return;
+		}
+		const unsigned = !requireSigned && urlAllowUnsigned;
+		void runInstall((flags) => installThemeFromURL(trimmed, unsigned, flags));
 	}
 
 	async function loadCatalog(id: string) {
@@ -130,22 +180,10 @@
 		}
 	}
 
-	async function installFromDir(entry: DirectoryEntry) {
-		if (!selectedDirId) return;
-		busy = true;
-		message = '';
-		try {
-			const saved = await withStepUp(() => installThemeFromDirectory(selectedDirId, entry.id));
-			oninstalled(saved);
-		} catch (err) {
-			const text = failureText(err, t('settings.appearance.packages_install_failed'));
-			if (text !== null) {
-				tone = 'error';
-				message = text;
-			}
-		} finally {
-			busy = false;
-		}
+	function installFromDir(entry: DirectoryEntry) {
+		const dirId = selectedDirId;
+		if (!dirId) return;
+		void runInstall((flags) => installThemeFromDirectory(dirId, entry.id, flags));
 	}
 </script>
 
@@ -234,6 +272,52 @@
 	{/snippet}
 </Sheet>
 
+{#if pendingConflict}
+	{@const conflict = pendingConflict.conflict}
+	{@const blockedForRole = conflict.requires_owner && !session.isOwner}
+	<Dialog
+		over
+		size="small"
+		title={conflict.signer_changed
+			? t('settings.appearance.packages_confirm_signer_title')
+			: t('settings.appearance.packages_confirm_downgrade_title')}
+		beforeclose={() => !busy}
+		onclose={() => (pendingConflict = null)}
+	>
+		<div class="stack">
+			<dl class="conflict-facts">
+				<dt>{t('settings.appearance.packages_confirm_package')}</dt>
+				<dd>{conflict.package_name} ({conflict.package_id})</dd>
+				<dt>{t('settings.appearance.packages_confirm_current_version')}</dt>
+				<dd>{conflict.current_version}</dd>
+				<dt>{t('settings.appearance.packages_confirm_new_version')}</dt>
+				<dd>{conflict.next_version}</dd>
+				{#if conflict.signer_changed}
+					<dt>{t('settings.appearance.packages_confirm_current_signer')}</dt>
+					<dd>{formatSigner(conflict.current_signer)}</dd>
+					<dt>{t('settings.appearance.packages_confirm_new_signer')}</dt>
+					<dd>{formatSigner(conflict.next_signer)}</dd>
+				{/if}
+			</dl>
+			{#if blockedForRole}
+				<Notice tone="warning" message={t('settings.appearance.packages_confirm_owner_only')} />
+			{/if}
+		</div>
+		{#snippet footer()}
+			{#if blockedForRole}
+				<Button onclick={() => (pendingConflict = null)}>{t('common.close')}</Button>
+			{:else}
+				<Button disabled={busy} onclick={() => (pendingConflict = null)}>{t('common.cancel')}</Button>
+				<Button
+					variant={conflict.signer_changed ? 'danger' : 'primary'}
+					{busy}
+					onclick={() => void confirmConflict()}>{t('settings.appearance.packages_confirm_replace')}</Button
+				>
+			{/if}
+		{/snippet}
+	</Dialog>
+{/if}
+
 <style>
 	.stack {
 		display: flex;
@@ -244,5 +328,19 @@
 		margin: 0;
 		color: var(--text-muted);
 		font-size: var(--text-sm);
+	}
+	.conflict-facts {
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		gap: var(--space-2) var(--space-4);
+		margin: 0;
+		font-size: var(--text-sm);
+	}
+	.conflict-facts dt {
+		color: var(--text-muted);
+	}
+	.conflict-facts dd {
+		margin: 0;
+		overflow-wrap: anywhere;
 	}
 </style>

@@ -123,97 +123,88 @@ func RenderCSS(spec ThemeSpec, assetURL func(relPath string) string, sanitizedCS
 	return b.String()
 }
 
-// GuardCSS is served from /css/theme-guard.css as its own stylesheet after
-// /css/branding.css. It locks protected UI variables and states to immutable
-// high-contrast colours so no theme stylesheet can obscure emergency screens,
-// viewing-as banners, dialogs, or theme reset controls.
-func GuardCSS() string {
-	return `/* NeoPBX protected UI stylesheet */
-:root[data-theme='light'] [data-theme-protected],
-:root[data-theme='light'] .viewing-banner,
-:root[data-theme='light'] [data-testid='emergency-only'],
-:root[data-theme='light'] .modal-overlay,
-:root[data-theme='light'] .sheet-layer,
-:root[data-theme='light'] [role='dialog'],
-:root[data-theme='light'] [role='alertdialog'],
-:root[data-theme='light'] [data-theme-reset] {
-	--bg: #ffffff;
-	--bg-subtle: #fff6e5;
-	--bg-float: #ffffff;
-	--text: #14171a;
-	--text-muted: #465058;
-	--warning: #8a4b00;
-	--danger: #b42318;
-	--rule: #c8d0d8;
-	--float-line: #b4bec8;
-	--accent: #005b8f;
-	--accent-ink: #ffffff;
-	--np-bg: #ffffff;
-	--np-ink: #14171a;
-	--np-ink-2: #465058;
-	--np-red: #b42318;
-	--layer-topbar: 40;
-	--layer-dialog: 60;
+var defaultLightPalette = branding.Palette{
+	"bgPrimary":       "#ffffff",
+	"bgSecondary":     "#f3f4f4",
+	"bgTertiary":      "#e8ebeb",
+	"bgElevated":      "#ffffff",
+	"textPrimary":     "#1b1e1f",
+	"textSecondary":   "#566064",
+	"borderPrimary":   "#7e888b",
+	"borderSecondary": "#dde1e2",
+	"accentBlue":      "#1b62cf",
+	"accentBlueHover": "#1854b3",
+	"accentGreen":     "#1c793b",
+	"accentRed":       "#b3261e",
+	"accentRedHover":  "#8c1d17",
+	"accentYellow":    "#875b00",
+	"accentPurple":    "#4a5a62",
 }
 
-:root[data-theme='dark'] [data-theme-protected],
-:root[data-theme='dark'] .viewing-banner,
-:root[data-theme='dark'] [data-testid='emergency-only'],
-:root[data-theme='dark'] .modal-overlay,
-:root[data-theme='dark'] .sheet-layer,
-:root[data-theme='dark'] [role='dialog'],
-:root[data-theme='dark'] [role='alertdialog'],
-:root[data-theme='dark'] [data-theme-reset] {
-	--bg: #16191c;
-	--bg-subtle: #2b2316;
-	--bg-float: #1e2328;
-	--text: #eef2f5;
-	--text-muted: #bcc7d0;
-	--warning: #f5b951;
-	--danger: #ff8b7d;
-	--rule: #46505a;
-	--float-line: #586470;
-	--accent: #4ec3fa;
-	--accent-ink: #08151e;
-	--np-bg: #16191c;
-	--np-ink: #eef2f5;
-	--np-ink-2: #bcc7d0;
-	--np-red: #ff8b7d;
-	--layer-topbar: 40;
-	--layer-dialog: 60;
+var defaultDarkPalette = branding.Palette{
+	"bgPrimary":       "#141616",
+	"bgSecondary":     "#1b1e1e",
+	"bgTertiary":      "#262a2a",
+	"bgElevated":      "#1f2323",
+	"textPrimary":     "#e4e7e7",
+	"textSecondary":   "#a3abad",
+	"borderPrimary":   "#6a7474",
+	"borderSecondary": "#2c3131",
+	"accentBlue":      "#58a6ff",
+	"accentBlueHover": "#79b8ff",
+	"accentGreen":     "#72c98c",
+	"accentRed":       "#ff8f80",
+	"accentRedHover":  "#ffaba0",
+	"accentYellow":    "#e3b85a",
+	"accentPurple":    "#a9bcc4",
 }
 
-:root[data-theme='light'] .viewing-banner,
-:root[data-theme='light'] [data-testid='emergency-only'],
-:root[data-theme='light'] [role='dialog'],
-:root[data-theme='light'] [role='alertdialog'],
-:root[data-theme='light'] [data-theme-reset] {
-	background-color: #ffffff !important;
-	color: #14171a !important;
-	border-color: #b4bec8 !important;
+func resolvedGuardPalette(in branding.Palette, dark bool) branding.Palette {
+	fallback := defaultLightPalette
+	if dark {
+		fallback = defaultDarkPalette
+	}
+	out := fallback.Clone()
+	derived := in.Derive(dark)
+	for k := range out {
+		v := strings.ToLower(strings.TrimSpace(in[k]))
+		if !branding.IsHexColor(v) {
+			v = strings.ToLower(strings.TrimSpace(derived[k]))
+		}
+		if branding.IsHexColor(v) {
+			out[k] = v
+		}
+	}
+	return out
 }
 
-:root[data-theme='light'] .viewing-banner {
-	background-color: #fff6e5 !important;
-	border-bottom-color: #8a4b00 !important;
-}
-
-:root[data-theme='dark'] .viewing-banner,
-:root[data-theme='dark'] [data-testid='emergency-only'],
-:root[data-theme='dark'] [role='dialog'],
-:root[data-theme='dark'] [role='alertdialog'],
-:root[data-theme='dark'] [data-theme-reset] {
-	background-color: #1e2328 !important;
-	color: #eef2f5 !important;
-	border-color: #586470 !important;
-}
-
-:root[data-theme='dark'] .viewing-banner {
-	background-color: #2b2316 !important;
-	border-bottom-color: #f5b951 !important;
-}
-
-[data-theme-protected]:not([hidden]),
+// GuardCSS is served from /css/theme-guard.css while a package theme is active.
+// It re-binds protected UI surfaces to the server's standard or brand palette
+// (leaving layer numbers, high-contrast mode, and forced colours untouched) and
+// locks visibility and pointer interactivity so theme styles cannot hide or
+// disable emergency screens, viewing-as banners, dialogs, or reset controls.
+func GuardCSS(base branding.Palettes) string {
+	light := resolvedGuardPalette(base.Light, false)
+	dark := resolvedGuardPalette(base.Dark, true)
+	lightOnAccent := light.OnAccent()
+	darkOnAccent := dark.OnAccent()
+	var b strings.Builder
+	b.WriteString("/* NeoPBX protected UI stylesheet */\n")
+	b.WriteString("@media (forced-colors: none) {\n")
+	writeGuardPaletteBlock(&b, "light", light, lightOnAccent, "#cdd3cb",
+		"#ffffff", "#ffffff", "#f3f5f2", "#eef1ec", "#ededed", "#dfe0e0",
+		"#1b1e1f", "#59615d", "#636c67", "#ffffff", "#e4e8e2", "#cdd3cb",
+		"#c0272d", "#a82127", "#931c21", "#ffffff", "#b3232a", "#9a5b00", "#1f6feb")
+	writeGuardPaletteBlock(&b, "dark", dark, darkOnAccent, "#3d4645",
+		"#141616", "#1b1e1e", "#1e2222", "#232828", "#2f3131", "#3c3e3e",
+		"#e4e7e7", "#a3abaa", "#8a9492", "#141616", "#2b3231", "#3d4645",
+		"#d93036", "#c62a30", "#b2252a", "#ffffff", "#ff8a86", "#f0a43a", "#58a6ff")
+	b.WriteString("\thtml:root [data-testid='emergency-only'] {\n")
+	b.WriteString("\t\tbackground-color: var(--np-bg);\n")
+	b.WriteString("\t\tcolor: var(--np-ink);\n")
+	b.WriteString("\t}\n")
+	b.WriteString("}\n\n")
+	b.WriteString(`[data-theme-protected]:not([hidden]),
 .viewing-banner:not([hidden]),
 [data-theme-reset]:not([hidden]),
 [data-testid='emergency-only']:not([hidden]),
@@ -228,7 +219,101 @@ func GuardCSS() string {
 	filter: none !important;
 	transform: none !important;
 }
-`
+`)
+	return b.String()
+}
+
+func writeGuardPaletteBlock(
+	b *strings.Builder,
+	mode string,
+	pal branding.Palette,
+	onAccent, floatLine string,
+	npBg, npRaised, npFill, npHover, npFace, npFaceHover string,
+	npInk, npInk2, npInk3, npInverse, npLine, npLineStrong string,
+	npRed, npRedHover, npRedPressed, npOnRed, npRedInk, npAmber, npFocus string,
+) {
+	targets := []string{
+		"[data-theme-protected]",
+		".viewing-banner",
+		"[data-testid='emergency-only']",
+		".modal-overlay",
+		".sheet-layer",
+		"[role='dialog']",
+		"[role='alertdialog']",
+		"[data-theme-reset]",
+	}
+	prefix := fmt.Sprintf("\t:root[data-theme='%s']:not([data-a11y-more-contrast='true']) ", mode)
+	for i, sel := range targets {
+		b.WriteString(prefix)
+		b.WriteString(sel)
+		if i < len(targets)-1 {
+			b.WriteString(",\n")
+		} else {
+			b.WriteString(" {\n")
+		}
+	}
+	vars := [][2]string{
+		{"--bg-primary", pal["bgPrimary"]},
+		{"--bg-secondary", pal["bgSecondary"]},
+		{"--bg-tertiary", pal["bgTertiary"]},
+		{"--bg-elevated", pal["bgElevated"]},
+		{"--text-primary", pal["textPrimary"]},
+		{"--text-secondary", pal["textSecondary"]},
+		{"--border-primary", pal["borderPrimary"]},
+		{"--border-secondary", pal["borderSecondary"]},
+		{"--accent-blue", pal["accentBlue"]},
+		{"--accent-blue-hover", pal["accentBlueHover"]},
+		{"--accent-green", pal["accentGreen"]},
+		{"--accent-red", pal["accentRed"]},
+		{"--accent-red-hover", pal["accentRedHover"]},
+		{"--accent-yellow", pal["accentYellow"]},
+		{"--accent-purple", pal["accentPurple"]},
+		{"--bg", pal["bgPrimary"]},
+		{"--bg-subtle", pal["bgSecondary"]},
+		{"--hover", pal["bgTertiary"]},
+		{"--bg-float", pal["bgElevated"]},
+		{"--text", pal["textPrimary"]},
+		{"--text-muted", pal["textSecondary"]},
+		{"--border", pal["borderPrimary"]},
+		{"--rule", pal["borderSecondary"]},
+		{"--accent", pal["accentBlue"]},
+		{"--accent-hover", pal["accentBlueHover"]},
+		{"--on-accent", onAccent},
+		{"--success", pal["accentGreen"]},
+		{"--danger", pal["accentRed"]},
+		{"--danger-hover", pal["accentRedHover"]},
+		{"--warning", pal["accentYellow"]},
+		{"--info", pal["accentPurple"]},
+		{"--focus", pal["accentBlue"]},
+		{"--float-line", floatLine},
+		{"--btn-ink", pal["accentBlue"]},
+		{"--btn-primary-bg", pal["accentBlue"]},
+		{"--btn-primary-hover", pal["accentBlueHover"]},
+		{"--btn-primary-ink", onAccent},
+		{"--np-bg", npBg},
+		{"--np-raised", npRaised},
+		{"--np-fill", npFill},
+		{"--np-hover", npHover},
+		{"--np-face", npFace},
+		{"--np-face-hover", npFaceHover},
+		{"--np-ink", npInk},
+		{"--np-ink-2", npInk2},
+		{"--np-ink-3", npInk3},
+		{"--np-inverse", npInverse},
+		{"--np-line", npLine},
+		{"--np-line-strong", npLineStrong},
+		{"--np-red", npRed},
+		{"--np-red-hover", npRedHover},
+		{"--np-red-pressed", npRedPressed},
+		{"--np-on-red", npOnRed},
+		{"--np-red-ink", npRedInk},
+		{"--np-amber", npAmber},
+		{"--np-focus", npFocus},
+	}
+	for _, kv := range vars {
+		fmt.Fprintf(b, "\t\t%s: %s;\n", kv[0], kv[1])
+	}
+	b.WriteString("\t}\n")
 }
 
 func renderTokenLines(t ThemeTokens) []string {

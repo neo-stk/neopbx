@@ -393,22 +393,23 @@ func (t ThemeSpec) Validate(hasFile func(relPath string) bool) error {
 	if err := t.Tokens.Dark.validate("dark"); err != nil {
 		return err
 	}
-	if problems := branding.CheckBoth(t.Palettes()); len(problems) > 0 {
+	pals := t.Palettes()
+	if problems := branding.CheckBoth(pals); len(problems) > 0 {
 		return fmt.Errorf("theme contrast check failed: %s", problems[0].String())
 	}
 	if t.Caller != nil {
-		if err := t.Caller.Light.validate("caller.light"); err != nil {
+		if err := t.Caller.Light.validate("light", "caller.light"); err != nil {
 			return err
 		}
-		if err := t.Caller.Dark.validate("caller.dark"); err != nil {
+		if err := t.Caller.Dark.validate("dark", "caller.dark"); err != nil {
 			return err
 		}
 	}
 	if t.Login != nil {
-		if err := t.Login.Light.validate("login.light"); err != nil {
+		if err := t.Login.Light.validate("login.light", pals.Light); err != nil {
 			return err
 		}
-		if err := t.Login.Dark.validate("login.dark"); err != nil {
+		if err := t.Login.Dark.validate("login.dark", pals.Dark); err != nil {
 			return err
 		}
 	}
@@ -536,6 +537,11 @@ func (tt ThemeTokens) validate(mode string) error {
 			if !branding.IsHexColor(strings.ToLower(strings.TrimSpace(c))) {
 				return fmt.Errorf("tokens.%s.series[%d] must be #rrggbb", mode, i)
 			}
+			for _, surfKey := range []string{"bgPrimary", "bgSecondary"} {
+				if err := checkMinContrast(fmt.Sprintf("%s.series[%d] on %s", mode, i, surfKey), c, tt.Palette[surfKey], branding.MinPart); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	if tt.Chrome != nil {
@@ -559,23 +565,58 @@ func (tt ThemeTokens) validate(mode string) error {
 				return fmt.Errorf("tokens.%s.chrome.%s must be #rrggbb", mode, pair.name)
 			}
 		}
-		if err := checkPairContrast(mode+".chrome.rail", c.RailText, c.RailBg); err != nil {
-			return err
+		pick := func(vals ...string) string {
+			for _, v := range vals {
+				if v != "" {
+					return v
+				}
+			}
+			return ""
 		}
-		if err := checkPairContrast(mode+".chrome.rail_active", c.RailActiveText, c.RailActiveBg); err != nil {
-			return err
+		if c.RailText != "" || c.RailBg != "" {
+			if err := checkPairContrast(mode+".chrome.rail", pick(c.RailText, tt.Palette["textSecondary"]), pick(c.RailBg, tt.Palette["bgSecondary"])); err != nil {
+				return err
+			}
 		}
-		if err := checkPairContrast(mode+".chrome.topbar", c.TopbarText, c.TopbarBg); err != nil {
-			return err
+		if c.RailActiveText != "" || c.RailActiveBg != "" {
+			if err := checkPairContrast(mode+".chrome.rail_active", pick(c.RailActiveText, c.RailText, tt.Palette["textPrimary"]), pick(c.RailActiveBg, c.RailBg, tt.Palette["bgTertiary"])); err != nil {
+				return err
+			}
 		}
-		if err := checkPairContrast(mode+".chrome.search", c.SearchInk, c.SearchBg); err != nil {
-			return err
+		if c.RailActiveBar != "" {
+			if err := checkMinContrast(mode+".chrome.rail_active_bar", c.RailActiveBar, pick(c.RailActiveBg, c.RailBg, tt.Palette["bgTertiary"]), branding.MinPart); err != nil {
+				return err
+			}
+		}
+		if c.TopbarText != "" || c.TopbarBg != "" {
+			if err := checkPairContrast(mode+".chrome.topbar", pick(c.TopbarText, tt.Palette["textPrimary"]), pick(c.TopbarBg, tt.Palette["bgPrimary"])); err != nil {
+				return err
+			}
+		}
+		if c.SearchInk != "" || c.SearchBg != "" {
+			if err := checkPairContrast(mode+".chrome.search", pick(c.SearchInk, c.TopbarText, tt.Palette["textSecondary"]), pick(c.SearchBg, c.TopbarBg, tt.Palette["bgPrimary"])); err != nil {
+				return err
+			}
+		}
+		if c.SearchLine != "" {
+			if err := checkMinContrast(mode+".chrome.search_line", c.SearchLine, pick(c.SearchBg, c.TopbarBg, tt.Palette["bgPrimary"]), branding.MinPart); err != nil {
+				return err
+			}
+		}
+		if c.TopbarLine != "" {
+			if err := checkMinContrast(mode+".chrome.topbar_line", c.TopbarLine, pick(c.TopbarBg, tt.Palette["bgPrimary"]), 1.2); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
 func checkPairContrast(label, fg, bg string) error {
+	return checkMinContrast(label, fg, bg, branding.MinText)
+}
+
+func checkMinContrast(label, fg, bg string, minRatio float64) error {
 	if fg == "" || bg == "" {
 		return nil
 	}
@@ -583,13 +624,54 @@ func checkPairContrast(label, fg, bg string) error {
 	if !ok {
 		return fmt.Errorf("tokens.%s colours could not be read", label)
 	}
-	if r < branding.MinText {
-		return fmt.Errorf("tokens.%s contrast %.2f:1 is below %.1f:1", label, r, branding.MinText)
+	if r < minRatio {
+		return fmt.Errorf("tokens.%s contrast %.2f:1 is below %.1f:1", label, r, minRatio)
 	}
 	return nil
 }
 
-func (c CallerTokens) validate(label string) error {
+func defaultCallerTokens(mode string) CallerTokens {
+	if mode == "dark" {
+		return CallerTokens{
+			Bg: "#141616", Canvas: "#0c0e0e", Raised: "#1b1e1e", Fill: "#1e2222",
+			Hover: "#232828", Pressed: "#2c3232", Ink: "#e4e7e7", Ink2: "#a3abaa",
+			Ink3: "#8a9492", Line: "#2b3231", LineStrong: "#3d4645", Tint: "#1e2618",
+			Lime: "#a3e635", LimeHover: "#b2ee55", OnLime: "#141616", LimeInk: "#a3e635",
+			Red: "#d93036", RedHover: "#c62a30", OnRed: "#ffffff", RedInk: "#ff8a86",
+			Amber: "#f0a43a", Focus: "#58a6ff",
+		}
+	}
+	return CallerTokens{
+		Bg: "#ffffff", Canvas: "#eff1ed", Raised: "#ffffff", Fill: "#f3f5f2",
+		Hover: "#eef1ec", Pressed: "#e1e6de", Ink: "#1b1e1f", Ink2: "#59615d",
+		Ink3: "#636c67", Line: "#e4e8e2", LineStrong: "#cdd3cb", Tint: "#f6f9f1",
+		Lime: "#407a04", LimeHover: "#376b03", OnLime: "#ffffff", LimeInk: "#3a7104",
+		Red: "#c0272d", RedHover: "#a82127", OnRed: "#ffffff", RedInk: "#b3232a",
+		Amber: "#9a5b00", Focus: "#1f6feb",
+	}
+}
+
+func (c CallerTokens) mergeOver(base CallerTokens) CallerTokens {
+	pick := func(v, def string) string {
+		if v != "" {
+			return v
+		}
+		return def
+	}
+	return CallerTokens{
+		Bg: pick(c.Bg, base.Bg), Canvas: pick(c.Canvas, base.Canvas), Raised: pick(c.Raised, base.Raised),
+		Fill: pick(c.Fill, base.Fill), Hover: pick(c.Hover, base.Hover), Pressed: pick(c.Pressed, base.Pressed),
+		Ink: pick(c.Ink, base.Ink), Ink2: pick(c.Ink2, base.Ink2), Ink3: pick(c.Ink3, base.Ink3),
+		Line: pick(c.Line, base.Line), LineStrong: pick(c.LineStrong, base.LineStrong), Tint: pick(c.Tint, base.Tint),
+		Lime: pick(c.Lime, base.Lime), LimeHover: pick(c.LimeHover, base.LimeHover),
+		OnLime: pick(c.OnLime, base.OnLime), LimeInk: pick(c.LimeInk, base.LimeInk),
+		Red: pick(c.Red, base.Red), RedHover: pick(c.RedHover, base.RedHover),
+		OnRed: pick(c.OnRed, base.OnRed), RedInk: pick(c.RedInk, base.RedInk),
+		Amber: pick(c.Amber, base.Amber), Focus: pick(c.Focus, base.Focus),
+	}
+}
+
+func (c CallerTokens) validate(mode, label string) error {
 	for _, f := range []struct {
 		name, val string
 	}{
@@ -613,19 +695,66 @@ func (c CallerTokens) validate(label string) error {
 			return err
 		}
 	}
-	if err := checkPairContrast(label+".ink", c.Ink, c.Bg); err != nil {
-		return err
+	eff := c.mergeOver(defaultCallerTokens(mode))
+	textPairs := []struct {
+		fgName, fg string
+		surfs      [][2]string
+	}{
+		{"ink", eff.Ink, [][2]string{{"bg", eff.Bg}, {"raised", eff.Raised}, {"fill", eff.Fill}, {"hover", eff.Hover}, {"pressed", eff.Pressed}, {"canvas", eff.Canvas}, {"tint", eff.Tint}}},
+		{"ink_2", eff.Ink2, [][2]string{{"bg", eff.Bg}, {"raised", eff.Raised}, {"fill", eff.Fill}, {"hover", eff.Hover}, {"canvas", eff.Canvas}, {"tint", eff.Tint}}},
+		{"ink_3", eff.Ink3, [][2]string{{"bg", eff.Bg}, {"raised", eff.Raised}, {"fill", eff.Fill}, {"canvas", eff.Canvas}, {"tint", eff.Tint}}},
+		{"lime_ink", eff.LimeInk, [][2]string{{"bg", eff.Bg}, {"raised", eff.Raised}, {"fill", eff.Fill}, {"canvas", eff.Canvas}, {"tint", eff.Tint}}},
+		{"red_ink", eff.RedInk, [][2]string{{"bg", eff.Bg}, {"raised", eff.Raised}, {"fill", eff.Fill}, {"canvas", eff.Canvas}, {"tint", eff.Tint}}},
+		{"amber", eff.Amber, [][2]string{{"bg", eff.Bg}, {"raised", eff.Raised}, {"fill", eff.Fill}, {"tint", eff.Tint}}},
 	}
-	if err := checkPairContrast(label+".on_lime", c.OnLime, c.Lime); err != nil {
-		return err
+	for _, tp := range textPairs {
+		for _, s := range tp.surfs {
+			if err := checkPairContrast(label+"."+tp.fgName+" on "+s[0], tp.fg, s[1]); err != nil {
+				return err
+			}
+		}
 	}
-	if err := checkPairContrast(label+".on_red", c.OnRed, c.Red); err != nil {
-		return err
+	for _, pair := range []struct {
+		label, fg, bg string
+		minRatio      float64
+	}{
+		{label + ".on_lime on lime", eff.OnLime, eff.Lime, branding.MinText},
+		{label + ".on_lime on lime_hover", eff.OnLime, eff.LimeHover, branding.MinText},
+		{label + ".on_red on red", eff.OnRed, eff.Red, branding.MinText},
+		{label + ".on_red on red_hover", eff.OnRed, eff.RedHover, branding.MinText},
+		{label + ".lime on bg", eff.Lime, eff.Bg, branding.MinPart},
+		{label + ".red on bg", eff.Red, eff.Bg, branding.MinPart},
+		{label + ".focus on bg", eff.Focus, eff.Bg, branding.MinPart},
+		{label + ".focus on raised", eff.Focus, eff.Raised, branding.MinPart},
+		{label + ".focus on fill", eff.Focus, eff.Fill, branding.MinPart},
+		{label + ".focus on hover", eff.Focus, eff.Hover, branding.MinPart},
+	} {
+		if err := checkMinContrast(pair.label, pair.fg, pair.bg, pair.minRatio); err != nil {
+			return err
+		}
+	}
+	if c.LineStrong != "" {
+		for _, s := range [][2]string{{"bg", eff.Bg}, {"raised", eff.Raised}, {"fill", eff.Fill}} {
+			if err := checkMinContrast(label+".line_strong on "+s[0], eff.LineStrong, s[1], branding.MinPart); err != nil {
+				return err
+			}
+		}
+	} else {
+		for _, s := range [][2]string{{"bg", eff.Bg}, {"raised", eff.Raised}} {
+			if err := checkMinContrast(label+".line_strong on "+s[0], eff.LineStrong, s[1], 1.2); err != nil {
+				return err
+			}
+		}
+	}
+	for _, s := range [][2]string{{"bg", eff.Bg}, {"raised", eff.Raised}} {
+		if err := checkMinContrast(label+".line on "+s[0], eff.Line, s[1], 1.2); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-func (l LoginTokens) validate(label string) error {
+func (l LoginTokens) validate(label string, pal branding.Palette) error {
 	for _, f := range []struct {
 		name, val string
 	}{
@@ -633,6 +762,33 @@ func (l LoginTokens) validate(label string) error {
 	} {
 		if f.val != "" && !branding.IsHexColor(strings.ToLower(strings.TrimSpace(f.val))) {
 			return fmt.Errorf("%s.%s must be #rrggbb", label, f.name)
+		}
+	}
+	if l.BoxBg != "" {
+		for _, k := range []string{"textPrimary", "textSecondary", "accentBlue", "accentRed", "accentGreen", "accentYellow"} {
+			if err := checkPairContrast(label+"."+k+" on box_bg", pal[k], l.BoxBg); err != nil {
+				return err
+			}
+		}
+		if err := checkMinContrast(label+".borderPrimary on box_bg", pal["borderPrimary"], l.BoxBg, branding.MinPart); err != nil {
+			return err
+		}
+	}
+	if l.Backdrop != "" {
+		for _, k := range []string{"textPrimary", "textSecondary", "accentBlue", "accentRed"} {
+			if err := checkPairContrast(label+"."+k+" on backdrop", pal[k], l.Backdrop); err != nil {
+				return err
+			}
+		}
+		if l.BoxBg == "" {
+			for _, k := range []string{"accentGreen", "accentYellow"} {
+				if err := checkPairContrast(label+"."+k+" on backdrop", pal[k], l.Backdrop); err != nil {
+					return err
+				}
+			}
+			if err := checkMinContrast(label+".borderPrimary on backdrop", pal["borderPrimary"], l.Backdrop, branding.MinPart); err != nil {
+				return err
+			}
 		}
 	}
 	return validateRadius(label+".box_radius", l.BoxRadius)
@@ -793,10 +949,11 @@ func checkJSONValue(dec *json.Decoder) error {
 			if !ok {
 				return errors.New("JSON object key must be a string")
 			}
-			if seen[key] {
+			norm := strings.ToLower(key)
+			if seen[norm] {
 				return fmt.Errorf("duplicate JSON key %q", key)
 			}
-			seen[key] = true
+			seen[norm] = true
 			if err := checkJSONValue(dec); err != nil {
 				return err
 			}

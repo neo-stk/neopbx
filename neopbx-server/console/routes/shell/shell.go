@@ -130,18 +130,19 @@ func (h *handlers) stringsURL(code string) string {
 }
 
 type bootObject struct {
-	Lang             string            `json:"lang"`
-	Dir              string            `json:"dir"`
-	ThemeMode        string            `json:"theme_mode"`
-	Palettes         branding.Palettes `json:"palettes"`
-	BrandingRevision string            `json:"branding_revision"`
-	AppName          string            `json:"app_name"`
-	ServerName       string            `json:"server_name"`
-	LogoURL          string            `json:"logo_url"`
-	LogoDarkURL      string            `json:"logo_dark_url"`
-	SignedIn         bool              `json:"signed_in"`
-	StringsURL       string            `json:"strings_url"`
-	PublicPaths      []string          `json:"public_paths"`
+	Lang               string            `json:"lang"`
+	Dir                string            `json:"dir"`
+	ThemeMode          string            `json:"theme_mode"`
+	Palettes           branding.Palettes `json:"palettes"`
+	BrandingRevision   string            `json:"branding_revision"`
+	AppName            string            `json:"app_name"`
+	ServerName         string            `json:"server_name"`
+	LogoURL            string            `json:"logo_url"`
+	LogoDarkURL        string            `json:"logo_dark_url"`
+	ThemePackageActive bool              `json:"theme_package_active,omitempty"`
+	SignedIn           bool              `json:"signed_in"`
+	StringsURL         string            `json:"strings_url"`
+	PublicPaths        []string          `json:"public_paths"`
 }
 
 // boot answers the boot script: the head, the boot object, ");". Every
@@ -154,6 +155,7 @@ func (h *handlers) boot(w http.ResponseWriter, r *http.Request) {
 	appName := st.Settings.ShownAppName()
 	logoURL := st.FileURL(branding.KindLogo)
 	logoDarkURL := st.FileURL(branding.KindLogoDark)
+	themePackageActive := false
 	themeMode := h.themeMode(r, st.Settings)
 	if h.themes != nil {
 		h.themes.RefreshIfChanged(r.Context())
@@ -170,6 +172,7 @@ func (h *handlers) boot(w http.ResponseWriter, r *http.Request) {
 		appName = res.Active.AppName
 		logoURL = res.Active.Assets.LogoURL
 		logoDarkURL = res.Active.Assets.LogoDarkURL
+		themePackageActive = !safe && res.Active.Source == "package"
 		if p := authn.From(r); p == nil || !branding.ValidThemeMode(p.Account.Theme) {
 			themeMode = res.Active.ThemeMode
 		}
@@ -185,7 +188,7 @@ func (h *handlers) boot(w http.ResponseWriter, r *http.Request) {
 	obj := bootObject{
 		Lang: lang, Dir: dir(lang), ThemeMode: themeMode, Palettes: pal, BrandingRevision: rev,
 		AppName: appName, ServerName: gen.ServerName, LogoURL: logoURL,
-		LogoDarkURL: logoDarkURL, SignedIn: authn.CookieSession(r), StringsURL: h.stringsURL(lang),
+		LogoDarkURL: logoDarkURL, ThemePackageActive: themePackageActive, SignedIn: authn.CookieSession(r), StringsURL: h.stringsURL(lang),
 		PublicPaths: publicPaths(h.uiBase()),
 	}
 	body, err := json.Marshal(obj)

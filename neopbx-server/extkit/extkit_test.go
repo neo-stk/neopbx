@@ -207,33 +207,158 @@ func TestCompareSemver(t *testing.T) {
 }
 
 func TestDuplicateJSONKeysRejected(t *testing.T) {
-	dupManifest := `{
-		"schema_version": 1,
-		"id": "org.example.dup",
-		"id": "org.example.other",
-		"kind": "theme",
-		"name": "Dup",
-		"version": "1.0.0",
-		"products": ["any"]
-	}`
-	if _, err := ParseManifest([]byte(dupManifest)); err == nil {
-		t.Fatal("expected duplicate top-level key in manifest to fail")
+	b, _, err := SlateCyanBundle()
+	if err != nil {
+		t.Fatal(err)
 	}
-	dupNested := `{
-		"schema_version": 1,
-		"id": "org.example.dup",
-		"kind": "theme",
-		"name": "Dup",
-		"version": "1.0.0",
-		"products": ["any"],
-		"theme": { "default_mode": "light", "default_mode": "dark" }
-	}`
-	if _, err := ParseManifest([]byte(dupNested)); err == nil {
-		t.Fatal("expected duplicate nested key in manifest to fail")
+	// Baseline valid manifest parses cleanly.
+	if _, err := ParseManifest(b.ManifestRaw); err != nil {
+		t.Fatalf("baseline manifest failed: %v", err)
 	}
-	dupSig := `{"algorithm":"ed25519","key_id":"k1","key_id":"k2","files":{},"signature":"AAAA","signed_at":"2026-01-01T00:00:00Z"}`
-	if _, err := ParseSignature([]byte(dupSig)); err == nil {
-		t.Fatal("expected duplicate key in signature to fail")
+	injectAfterOpen := func(raw []byte, pair string) []byte {
+		i := bytes.IndexByte(raw, '{')
+		if i < 0 {
+			t.Fatal("missing opening brace")
+		}
+		out := make([]byte, 0, len(raw)+len(pair)+2)
+		out = append(out, raw[:i+1]...)
+		out = append(out, pair...)
+		out = append(out, ',')
+		out = append(out, raw[i+1:]...)
+		return out
+	}
+	for _, tc := range []struct {
+		name string
+		raw  []byte
+	}{
+		{"manifest-exact-name", injectAfterOpen(b.ManifestRaw, `"name": "Slate Cyan"`)},
+		{"manifest-case-name", injectAfterOpen(b.ManifestRaw, `"Name": "Slate Cyan"`)},
+		{"manifest-nested-exact", bytes.Replace(b.ManifestRaw, []byte(`"default_mode": "light",`), []byte(`"default_mode": "light", "default_mode": "light",`), 1)},
+		{"manifest-nested-case", bytes.Replace(b.ManifestRaw, []byte(`"bgPrimary": "#ffffff",`), []byte(`"bgPrimary": "#ffffff", "bgprimary": "#ffffff",`), 1)},
+	} {
+		_, err := ParseManifest(tc.raw)
+		if err == nil || !strings.Contains(err.Error(), "duplicate JSON key") {
+			t.Errorf("%s: expected duplicate JSON key error, got %v", tc.name, err)
+		}
+	}
+
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	sig, err := SignBundle(b, "publisher-1", priv, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sigRaw, err := json.Marshal(sig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParseSignature(sigRaw); err != nil {
+		t.Fatalf("baseline signature failed: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		raw  []byte
+	}{
+		{"sig-exact-key-id", injectAfterOpen(sigRaw, `"key_id":"publisher-1"`)},
+		{"sig-case-key-id", injectAfterOpen(sigRaw, `"Key_ID":"publisher-1"`)},
+	} {
+		_, err := ParseSignature(tc.raw)
+		if err == nil || !strings.Contains(err.Error(), "duplicate JSON key") {
+			t.Errorf("%s: expected duplicate JSON key error, got %v", tc.name, err)
+		}
+	}
+
+	idx := DirectoryIndex{
+		SchemaVersion: SchemaVersion,
+		Name:          "Test Directory",
+		UpdatedAt:     now.Format(time.RFC3339),
+		Packages: []DirectoryEntry{{
+			ID:          "org.neopbx.theme.slate-cyan",
+			Kind:        KindTheme,
+			Name:        "Slate Cyan",
+			Version:     "1.0.0",
+			Products:    []string{"any"},
+			DownloadURL: "https://directory.example/slate-cyan.neopkg",
+			SHA256:      strings.Repeat("a", 64),
+		}},
+	}
+	idxRaw, err := json.Marshal(idx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkNoDuplicateJSONKeys(idxRaw); err != nil {
+		t.Fatalf("baseline directory index failed: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		raw  []byte
+	}{
+		{"dir-exact-name", injectAfterOpen(idxRaw, `"name":"Test Directory"`)},
+		{"dir-case-name", injectAfterOpen(idxRaw, `"NAME":"Test Directory"`)},
+	} {
+		err := checkNoDuplicateJSONKeys(tc.raw)
+		if err == nil || !strings.Contains(err.Error(), "duplicate JSON key") {
+			t.Errorf("%s: expected duplicate JSON key error, got %v", tc.name, err)
+		}
+	}
+}
+
+func TestExtendedContrastChecksRejected(t *testing.T) {
+	b, _, err := SlateCyanBundle()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cloneTheme := func() ThemeSpec {
+		raw, err := json.Marshal(b.Manifest.Theme)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cp ThemeSpec
+		if err := json.Unmarshal(raw, &cp); err != nil {
+			t.Fatal(err)
+		}
+		return cp
+	}
+
+	cases := []struct {
+		name string
+		edit func(*ThemeSpec)
+	}{
+		{"login-box-bg-low-contrast", func(s *ThemeSpec) { s.Login.Light.BoxBg = "#202020" }},
+		{"login-backdrop-low-contrast", func(s *ThemeSpec) { s.Login.Light.Backdrop = "#1e2328" }},
+		{"login-backdrop-no-box-low-contrast", func(s *ThemeSpec) {
+			s.Login.Light.BoxBg = ""
+			s.Login.Light.Backdrop = "#777777"
+		}},
+		{"caller-ink-2", func(s *ThemeSpec) { s.Caller.Light.Ink2 = "#d0d0d0" }},
+		{"caller-ink-3", func(s *ThemeSpec) { s.Caller.Light.Ink3 = "#d0d0d0" }},
+		{"caller-lime-ink", func(s *ThemeSpec) { s.Caller.Light.LimeInk = "#b0e0b0" }},
+		{"caller-red-ink", func(s *ThemeSpec) { s.Caller.Light.RedInk = "#f0b0b0" }},
+		{"caller-amber", func(s *ThemeSpec) { s.Caller.Light.Amber = "#f0d090" }},
+		{"caller-focus", func(s *ThemeSpec) { s.Caller.Light.Focus = "#efefef" }},
+		{"caller-line-strong", func(s *ThemeSpec) { s.Caller.Light.LineStrong = "#d6dde4" }},
+		{"caller-line-invisible", func(s *ThemeSpec) { s.Caller.Light.Line = "#fefefe" }},
+		{"caller-partial-bg-only", func(s *ThemeSpec) {
+			s.Caller.Light = CallerTokens{Bg: "#111111"}
+		}},
+		{"series-low-contrast", func(s *ThemeSpec) { s.Tokens.Light.Series = &[3]string{"#eeeeee", "#b85c1b", "#147a74"} }},
+		{"chrome-rail-active-bar", func(s *ThemeSpec) { s.Tokens.Light.Chrome.RailActiveBar = "#2b3238" }},
+		{"chrome-search-line", func(s *ThemeSpec) { s.Tokens.Light.Chrome.SearchLine = "#e5e9ec" }},
+		{"chrome-topbar-line", func(s *ThemeSpec) { s.Tokens.Light.Chrome.TopbarLine = "#fefefe" }},
+		{"chrome-single-sided-rail-bg", func(s *ThemeSpec) {
+			s.Tokens.Light.Chrome.RailBg = "#111111"
+			s.Tokens.Light.Chrome.RailText = ""
+		}},
+	}
+	for _, tc := range cases {
+		spec := cloneTheme()
+		tc.edit(&spec)
+		if err := spec.Validate(nil); err == nil {
+			t.Errorf("%s: expected contrast validation error", tc.name)
+		}
 	}
 }
 

@@ -40,24 +40,29 @@
 		const s = await extendImpersonation();
 		session.impersonation = { ...current, expires_at: s.expires_at, can_extend: s.can_extend };
 	}
+
+	$effect(() => {
+		if (!imp) return;
+		document.querySelector('.viewing-banner')?.setAttribute('data-theme-protected', '');
+	});
 </script>
 
 {#if imp}
-	<div data-theme-protected>
-		<ViewingAsBanner
-			username={viewedName(session.user)}
-			expiresAt={imp.expires_at}
-			serverNow={imp.server_now}
-			canExtend={imp.can_extend}
-			extendMinutes={15}
-			onextend={extend}
-			onstop={stop}
-			onexpire={back}
-		/>
-		{#if leftOut.length}
-			<p class="left-out">{t('impersonation.left_out', { rights: leftOut.join(', ') })}</p>
-		{/if}
-	</div>
+	<ViewingAsBanner
+		username={viewedName(session.user)}
+		expiresAt={imp.expires_at}
+		serverNow={imp.server_now}
+		canExtend={imp.can_extend}
+		extendMinutes={15}
+		onextend={extend}
+		onstop={stop}
+		onexpire={back}
+	/>
+	{#if leftOut.length}
+		<p class="left-out" data-theme-protected>
+			{t('impersonation.left_out', { rights: leftOut.join(', ') })}
+		</p>
+	{/if}
 {/if}
 
 <style>

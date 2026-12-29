@@ -50,7 +50,7 @@
           "topbar_line": "#dfe4e8",
           "search_bg": "#f1f4f7",
           "search_ink": "#2b3540",
-          "search_line": "#d3dbe2"
+          "search_line": "#6b7782"
         }
       },
       "dark": {
@@ -91,7 +91,7 @@
           "topbar_line": "#2d353d",
           "search_bg": "#242b32",
           "search_ink": "#e4ebf1",
-          "search_line": "#37414b"
+          "search_line": "#6b7985"
         }
       }
     },
@@ -107,7 +107,7 @@
         "ink_2": "#46525c",
         "ink_3": "#586570",
         "line": "#d6dde4",
-        "line_strong": "#b4c0ca",
+        "line_strong": "#6b7782",
         "tint": "#e8f4fa",
         "lime": "#197a42",
         "lime_hover": "#156737",
@@ -134,7 +134,7 @@
         "ink_2": "#a2b0bb",
         "ink_3": "#8c9ba6",
         "line": "#2f3740",
-        "line_strong": "#444f5a",
+        "line_strong": "#6b7985",
         "tint": "#132836",
         "lime": "#1b7a43",
         "lime_hover": "#166638",

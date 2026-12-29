@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
 )
 
 func TestSanitizeThemeCSSRejectsUnlistedConstructs(t *testing.T) {
@@ -42,6 +44,14 @@ func TestSanitizeThemeCSSRejectsUnlistedConstructs(t *testing.T) {
 		{"var-warning", `:root[data-theme='light'] { --warning: #000000; }`},
 		{"var-text", `:root[data-theme='light'] { --text: #ffffff; }`},
 		{"var-layer-dialog", `:root[data-theme='light'] { --layer-dialog: 0; }`},
+		{"var-layer-topbar", `:root[data-theme='light'] { --layer-topbar: 0; }`},
+		{"var-layer-menu", `:root[data-theme='light'] { --layer-menu: 0; }`},
+		{"var-layer-search", `:root[data-theme='light'] { --layer-search: 0; }`},
+		{"var-on-accent", `:root[data-theme='dark'] { --on-accent: #111111; }`},
+		{"var-np-bg", `:root[data-theme='light'] { --np-bg: #111111; }`},
+		{"var-np-ink", `:root[data-theme='dark'] { --np-ink: #111111; }`},
+		{"var-np-red", `:root[data-theme='light'] { --np-red: #111111; }`},
+		{"var-danger-on-ui", `.rail { --danger: #ffffff; }`},
 		{"mixed-root-and-ui", `:root[data-theme='light'], .rail { --rail-bg: #112233; }`},
 		{"multiline-string-lf", ":root[data-theme='light'] { --font-sans: 'foo\nbar'; }"},
 		{"multiline-string-cr", ":root[data-theme='light'] { --font-sans: 'foo\rbar'; }"},
@@ -111,26 +121,84 @@ func TestSanitizeThemeCSSAcceptsValidRulesAndSlateCyan(t *testing.T) {
 	}
 }
 
-func TestGuardCSSLocksProtectedSurfaces(t *testing.T) {
-	css := GuardCSS()
+func TestSanitizerBlocksEveryProtectedVariable(t *testing.T) {
+	protected := []string{
+		"--bg", "--bg-subtle", "--bg-float", "--text", "--text-muted",
+		"--border", "--rule", "--warning", "--danger", "--accent", "--on-accent",
+		"--float-line", "--np-bg", "--np-ink", "--np-ink-2", "--np-red",
+		"--layer-topbar", "--layer-dialog", "--layer-menu", "--layer-search",
+	}
+	for _, mode := range []string{"light", "dark"} {
+		for _, v := range protected {
+			css := ":root[data-theme='" + mode + "'] { " + v + ": #112233; }"
+			if out, err := SanitizeThemeCSS(css); err == nil {
+				t.Errorf("%s %s: expected rejection, got %q", mode, v, out)
+			}
+		}
+	}
+}
+
+func TestGuardCSSPreservesBrandAndSkipsLayersAndForcedColors(t *testing.T) {
+	brand := branding.Palettes{
+		Light: branding.Palette{
+			"bgPrimary":       "#fafafa",
+			"bgSecondary":     "#f0f2f4",
+			"bgTertiary":      "#e3e7ea",
+			"bgElevated":      "#ffffff",
+			"textPrimary":     "#122026",
+			"textSecondary":   "#42525a",
+			"borderPrimary":   "#64747c",
+			"borderSecondary": "#cfd8dc",
+			"accentBlue":      "#0d5c75",
+			"accentGreen":     "#1b6e3c",
+			"accentRed":       "#b3261e",
+			"accentYellow":    "#7e5400",
+			"accentPurple":    "#3b5260",
+		}.Derive(false),
+		Dark: branding.Palette{
+			"bgPrimary":       "#101417",
+			"bgSecondary":     "#171c20",
+			"bgTertiary":      "#22292f",
+			"bgElevated":      "#1c2227",
+			"textPrimary":     "#edf1f3",
+			"textSecondary":   "#a6b4bd",
+			"borderPrimary":   "#6d7b85",
+			"borderSecondary": "#313b44",
+			"accentBlue":      "#5bc0eb",
+			"accentGreen":     "#6bcf93",
+			"accentRed":       "#ff8f80",
+			"accentYellow":    "#f0be59",
+			"accentPurple":    "#a8bcc8",
+		}.Derive(true),
+	}
+	css := GuardCSS(brand)
 	for _, want := range []string{
-		":root[data-theme='light'] .viewing-banner",
-		":root[data-theme='dark'] .viewing-banner",
+		"@media (forced-colors: none)",
+		":root[data-theme='light']:not([data-a11y-more-contrast='true']) .viewing-banner",
+		":root[data-theme='dark']:not([data-a11y-more-contrast='true']) .viewing-banner",
 		"[data-testid='emergency-only']",
 		"[role='dialog']",
 		"[role='alertdialog']",
 		"[data-theme-reset]",
 		"[data-theme-protected]",
-		"background-color: #fff6e5 !important;",
-		"background-color: #2b2316 !important;",
-		"color: #14171a !important;",
-		"color: #eef2f5 !important;",
+		"html:root [data-testid='emergency-only']",
+		"--bg-subtle: #f0f2f4;",
+		"--bg-subtle: #171c20;",
+		"--text: #122026;",
+		"--text: #edf1f3;",
+		"--warning: #7e5400;",
+		"--accent: #0d5c75;",
 		"visibility: visible !important;",
 		"opacity: 1 !important;",
 		"pointer-events: auto !important;",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("GuardCSS missing %q", want)
+		}
+	}
+	for _, forbid := range []string{"--layer-topbar", "--layer-dialog", "#fff6e5", "#2b2316"} {
+		if strings.Contains(css, forbid) {
+			t.Errorf("GuardCSS must not contain %q", forbid)
 		}
 	}
 }

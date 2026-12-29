@@ -26,9 +26,9 @@
    "body": {
     "kind": "bytes",
     "type": "text/css",
-    "length": 2873,
-    "sha256": "bf20be0fdaa7146a5828e1a1bedb2793beaf95c79b08280536140c73fe3f5953",
-    "head": "/* NeoPBX protected UI stylesheet */\n:root[data-theme='light'] [data-theme-protected],\n:root[data-theme='light'] .viewing-banner,\n:root[data-theme='light'] [data-testid='emergency-only'],\n:root[data-theme='light'] .modal-overlay,\n:root[data-theme='light'] .sheet-layer,\n:root[data-theme='light'] [rol"
+    "length": 30,
+    "sha256": "dd7a377faced44f5f2f3d493a761b9a2b9ea10e4706d7acd50524c1f2d364e73",
+    "head": "/* no active package theme */\n"
    }
   }
  ]

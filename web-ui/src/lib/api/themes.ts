@@ -5,7 +5,7 @@
  */
 
 import * as v from 'valibot';
-import { Ok, api, wrapped } from './client.ts';
+import { ApiError, Ok, api, wrapped } from './client.ts';
 
 export const ThemePackage = v.object({
 	id: v.string(),
@@ -114,12 +114,71 @@ export const DirectoryCatalog = v.object({
 });
 export type DirectoryCatalog = v.InferOutput<typeof DirectoryCatalog>;
 
-/** Reloads the live branding stylesheet without flickering the page. */
-export function applyStylesheetRevision(cssURL: string): void {
+export const ThemeSignerSummary = v.object({
+	signed: v.boolean(),
+	key_id: v.optional(v.string()),
+	name: v.optional(v.string()),
+	key_fingerprint: v.optional(v.string())
+});
+export type ThemeSignerSummary = v.InferOutput<typeof ThemeSignerSummary>;
+
+export const ThemeInstallConflict = v.object({
+	package_id: v.string(),
+	package_name: v.string(),
+	current_version: v.string(),
+	next_version: v.string(),
+	current_signer: ThemeSignerSummary,
+	next_signer: ThemeSignerSummary,
+	signer_changed: v.boolean(),
+	downgrade: v.boolean(),
+	requires_owner: v.boolean()
+});
+export type ThemeInstallConflict = v.InferOutput<typeof ThemeInstallConflict>;
+
+const ThemeInstallConflictBody = v.looseObject({
+	success: v.literal(false),
+	code: v.string(),
+	conflict: ThemeInstallConflict
+});
+
+/** Extracts structured conflict details from a 409 theme install response. */
+export function parseInstallConflict(err: unknown): ThemeInstallConflict | null {
+	if (!(err instanceof ApiError) || err.status !== 409) return null;
+	const parsed = v.safeParse(ThemeInstallConflictBody, err.data);
+	return parsed.success ? parsed.output.conflict : null;
+}
+
+/** Inserts or removes /css/theme-guard.css right after /css/branding.css. */
+export function syncThemeGuardStylesheet(active: boolean, revision?: string): void {
+	if (typeof document === 'undefined') return;
+	const existing = document.querySelector<HTMLLinkElement>('link[href^="/css/theme-guard.css"]');
+	if (!active) {
+		existing?.remove();
+		return;
+	}
+	const href = `/css/theme-guard.css?v=${encodeURIComponent(revision ?? '')}`;
+	if (existing) {
+		existing.href = href;
+		return;
+	}
+	const branding = document.querySelector<HTMLLinkElement>('link[href^="/css/branding.css"]');
+	if (!branding?.parentNode) return;
+	const link = document.createElement('link');
+	link.rel = 'stylesheet';
+	link.setAttribute('data-theme-guard', '1');
+	link.href = href;
+	branding.parentNode.insertBefore(link, branding.nextSibling);
+}
+
+/** Reloads the live branding stylesheet and keeps the guard stylesheet in sync. */
+export function applyStylesheetRevision(cssURL: string, packageActive?: boolean, revision?: string): void {
 	if (typeof document === 'undefined') return;
 	const existing = document.querySelector<HTMLLinkElement>('link[href^="/css/branding.css"]');
 	if (existing) {
 		existing.href = cssURL;
+	}
+	if (packageActive !== undefined) {
+		syncThemeGuardStylesheet(packageActive, revision);
 	}
 }
 

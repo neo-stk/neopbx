@@ -17,10 +17,11 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
-	themesroute "github.com/neodeskapp/neopbx/neopbx-server/console/routes/themes"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/extkit"
 	themestore "github.com/neodeskapp/neopbx/neopbx-server/themes"
@@ -172,14 +173,19 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 		}
 		demoID := demo["id"].(string)
 
-		// Default branding CSS stays separate from /css/theme-guard.css.
+		// Without an active package theme, branding.css matches branding.CSS(base),
+		// theme-guard.css is empty, and console-boot.js omits theme_package_active.
+		wantBaseCSS := branding.CSS(newBranding(s.srv.deps).Base())
 		defaultCSS := anon.do("GET", "/css/branding.css", nil)
-		if defaultCSS.status != 200 || strings.Contains(string(defaultCSS.raw), "data-theme-protected") {
-			t.Fatalf("default branding.css should not include guard sheet: %s", defaultCSS.raw)
+		if defaultCSS.status != 200 || string(defaultCSS.raw) != wantBaseCSS {
+			t.Fatalf("default branding.css differs from base branding.CSS: status=%d\ngot:\n%s\nwant:\n%s", defaultCSS.status, defaultCSS.raw, wantBaseCSS)
 		}
 		guardCSS := anon.do("GET", "/css/theme-guard.css", nil)
-		if guardCSS.status != 200 || !strings.Contains(string(guardCSS.raw), ".viewing-banner") || !strings.Contains(string(guardCSS.raw), "[data-testid='emergency-only']") {
-			t.Fatalf("unexpected /css/theme-guard.css: status=%d", guardCSS.status)
+		if guardCSS.status != 200 || strings.Contains(string(guardCSS.raw), "{") {
+			t.Fatalf("expected no rules in /css/theme-guard.css without active package theme: status=%d body=%q", guardCSS.status, guardCSS.raw)
+		}
+		if boot := string(anon.do("GET", "/console-boot.js", nil).raw); strings.Contains(boot, `"theme_package_active":true`) {
+			t.Fatalf("expected boot script to omit theme_package_active without active package theme")
 		}
 
 		// Inactive theme assets are visible only to theme.manage or an assigned department.
@@ -234,13 +240,38 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 		if user2Active["source"] != "builtin" {
 			t.Fatalf("user2 should keep server default: %+v", user2Active)
 		}
+		// Guard sheet and boot flag activate only for the department with an override.
+		if g := mgr1.do("GET", "/css/theme-guard.css", nil); g.status != 200 || !strings.Contains(string(g.raw), ".viewing-banner") || !strings.Contains(g.header.Get("Cache-Control"), "private") || !strings.Contains(g.header.Get("Vary"), "Cookie") {
+			t.Fatalf("mgr1 dept guard CSS: status=%d cc=%q vary=%q len=%d", g.status, g.header.Get("Cache-Control"), g.header.Get("Vary"), len(g.raw))
+		}
+		if b := string(mgr1.do("GET", "/console-boot.js", nil).raw); !strings.Contains(b, `"theme_package_active":true`) {
+			t.Fatalf("mgr1 boot script missing theme_package_active")
+		}
+		if g := user2.do("GET", "/css/theme-guard.css", nil); g.status != 200 || strings.Contains(string(g.raw), "{") {
+			t.Fatalf("user2 should get guard CSS with no rules: status=%d len=%d", g.status, len(g.raw))
+		}
+		if g := anon.do("GET", "/css/theme-guard.css", nil); g.status != 200 || strings.Contains(string(g.raw), "{") {
+			t.Fatalf("anon should get guard CSS with no rules: status=%d len=%d", g.status, len(g.raw))
+		}
 
-		// Activate server-wide and check CSS + safe=1 recovery + public asset serving + export round-trip.
+		// Activate server-wide and check CSS + guard sheet + safe=1 recovery + public asset serving + export round-trip.
 		owner.stepUp(ownerPassword)
 		owner.do("POST", "/api/themes/"+demoID+"/activate", nil).want(t, 200, "activate")
 		cssAns := anon.do("GET", "/css/branding.css", nil)
 		if cssAns.status != 200 || !strings.Contains(string(cssAns.raw), "--rail-bg: #1e2328") || strings.Contains(string(cssAns.raw), "[data-theme-protected]") {
 			t.Fatalf("unexpected branding CSS: status=%d len=%d", cssAns.status, len(cssAns.raw))
+		}
+		if g := anon.do("GET", "/css/theme-guard.css", nil); g.status != 200 || !strings.Contains(string(g.raw), ".viewing-banner") || !strings.Contains(string(g.raw), "[data-testid='emergency-only']") {
+			t.Fatalf("expected active guard CSS: status=%d len=%d", g.status, len(g.raw))
+		}
+		if g := anon.do("GET", "/css/theme-guard.css?safe=1", nil); g.status != 200 || strings.Contains(string(g.raw), "{") {
+			t.Fatalf("expected guard CSS with no rules in safe mode: status=%d len=%d", g.status, len(g.raw))
+		}
+		if b := string(anon.do("GET", "/console-boot.js", nil).raw); !strings.Contains(b, `"theme_package_active":true`) {
+			t.Fatalf("expected theme_package_active in boot script")
+		}
+		if b := string(anon.do("GET", "/console-boot.js?safe_theme=1", nil).raw); strings.Contains(b, `"theme_package_active":true`) {
+			t.Fatalf("expected safe_theme=1 boot script to omit theme_package_active")
 		}
 		safeAns := anon.do("GET", "/css/branding.css?safe=1", nil)
 		if safeAns.status != 200 || strings.Contains(string(safeAns.raw), "--rail-bg: #1e2328") {
@@ -262,6 +293,9 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 		owner.do("DELETE", "/api/themes/"+demoID, nil).want(t, 200, "delete active")
 		if active := anon.do("GET", "/api/theme/active", nil).want(t, 200, "after delete").data(); active["source"] != "builtin" {
 			t.Fatalf("expected builtin after deleting active theme: %+v", active)
+		}
+		if g := anon.do("GET", "/css/theme-guard.css", nil); g.status != 200 || strings.Contains(string(g.raw), "{") {
+			t.Fatalf("expected guard CSS with no rules after delete: status=%d len=%d", g.status, len(g.raw))
 		}
 
 		if len(auditActions(t, owner, "theme.activated")) == 0 || len(auditActions(t, owner, "theme.deleted")) == 0 || len(auditActions(t, owner, "department.theme_changed")) == 0 {
@@ -381,7 +415,7 @@ func TestThemeUploadSigningPinningAndOwnerPolicy(t *testing.T) {
 			t.Fatalf("unexpected signed upload response: %+v", uploaded)
 		}
 
-		// Downgrade to v1.0.0 with the same signer requires confirmation.
+		// Downgrade to v1.0.0 with the same signer requires confirmation; system_admin may confirm it.
 		v1Sig, err := extkit.SignBundle(b, "org-release-1", priv, time.Now().UTC())
 		if err != nil {
 			t.Fatal(err)
@@ -390,12 +424,16 @@ func TestThemeUploadSigningPinningAndOwnerPolicy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if a := owner.uploadMultipart("/api/themes/upload", "file", "slate-v1.neopkg", v1Signed, nil); a.status != 409 || a.code() != "theme_downgrade_confirm_required" {
-			t.Fatalf("downgrade without confirm: %d %s", a.status, a.raw)
+		dgAns := sys1.uploadMultipart("/api/themes/upload", "file", "slate-v1.neopkg", v1Signed, nil)
+		if dgAns.status != 409 || dgAns.code() != "theme_downgrade_confirm_required" {
+			t.Fatalf("downgrade without confirm: %d %s", dgAns.status, dgAns.raw)
 		}
-		owner.uploadMultipart("/api/themes/upload", "file", "slate-v1.neopkg", v1Signed, map[string]string{"allow_downgrade": "true"}).want(t, 200, "downgrade confirmed")
+		if conflict, _ := dgAns.body["conflict"].(map[string]any); conflict["requires_owner"] != false || conflict["current_version"] != "2.0.0" || conflict["next_version"] != "1.0.0" {
+			t.Fatalf("unexpected downgrade conflict payload: %+v", dgAns.body)
+		}
+		sys1.uploadMultipart("/api/themes/upload", "file", "slate-v1.neopkg", v1Signed, map[string]string{"allow_downgrade": "true"}).want(t, 200, "sys1 downgrade confirmed")
 
-		// Signer change requires confirmation.
+		// Signer change is owner-only and returns both signers with short key fingerprints.
 		pub2, priv2, err := ed25519.GenerateKey(rand.Reader)
 		if err != nil {
 			t.Fatal(err)
@@ -413,10 +451,75 @@ func TestThemeUploadSigningPinningAndOwnerPolicy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if a := owner.uploadMultipart("/api/themes/upload", "file", "slate-other.neopkg", v2OtherSigner, nil); a.status != 409 || a.code() != "theme_signer_changed" {
-			t.Fatalf("signer change without confirm: %d %s", a.status, a.raw)
+		scAns := sys1.uploadMultipart("/api/themes/upload", "file", "slate-other.neopkg", v2OtherSigner, nil)
+		if scAns.status != 409 || scAns.code() != "theme_signer_changed" {
+			t.Fatalf("signer change without confirm: %d %s", scAns.status, scAns.raw)
 		}
-		owner.uploadMultipart("/api/themes/upload", "file", "slate-other.neopkg", v2OtherSigner, map[string]string{"allow_signer_change": "true"}).want(t, 200, "signer change confirmed")
+		conflict, _ := scAns.body["conflict"].(map[string]any)
+		curSigner, _ := conflict["current_signer"].(map[string]any)
+		nextSigner, _ := conflict["next_signer"].(map[string]any)
+		if conflict["requires_owner"] != true ||
+			curSigner["key_id"] != "org-release-1" || curSigner["key_fingerprint"] != extkit.ShortKeyFingerprint(pub) ||
+			nextSigner["key_id"] != "org-release-2" || nextSigner["key_fingerprint"] != extkit.ShortKeyFingerprint(pub2) {
+			t.Fatalf("unexpected signer conflict payload: %+v", scAns.body)
+		}
+		if a := sys1.uploadMultipart("/api/themes/upload", "file", "slate-other.neopkg", v2OtherSigner, map[string]string{"allow_signer_change": "true"}); a.status != 403 || a.code() != "owner_only_setting" {
+			t.Fatalf("sys1 signer change confirm: %d %s", a.status, a.raw)
+		}
+		owner.uploadMultipart("/api/themes/upload", "file", "slate-other.neopkg", v2OtherSigner, map[string]string{"allow_signer_change": "true"}).want(t, 200, "owner signer change confirmed")
+
+		// Replacing a signed package with an unsigned package is owner-only too.
+		owner.do("PATCH", "/api/packages/policy", map[string]any{"require_signed_packages": false}).want(t, 200, "disable require_signed")
+		unAns := sys1.uploadMultipart("/api/themes/upload", "file", "slate-unsigned.neopkg", raw, map[string]string{"allow_unsigned": "true"})
+		if unAns.status != 409 || unAns.code() != "theme_signer_changed" {
+			t.Fatalf("unsigned over signed without confirm: %d %s", unAns.status, unAns.raw)
+		}
+		uConflict, _ := unAns.body["conflict"].(map[string]any)
+		uNext, _ := uConflict["next_signer"].(map[string]any)
+		if uConflict["requires_owner"] != true || uConflict["downgrade"] != true || uNext["signed"] != false {
+			t.Fatalf("unexpected unsigned-over-signed conflict payload: %+v", unAns.body)
+		}
+		if a := sys1.uploadMultipart("/api/themes/upload", "file", "slate-unsigned.neopkg", raw, map[string]string{"allow_unsigned": "true", "allow_signer_change": "true", "allow_downgrade": "true"}); a.status != 403 || a.code() != "owner_only_setting" {
+			t.Fatalf("sys1 unsigned over signed confirm: %d %s", a.status, a.raw)
+		}
+		owner.uploadMultipart("/api/themes/upload", "file", "slate-unsigned.neopkg", raw, map[string]string{"allow_unsigned": "true", "allow_signer_change": "true", "allow_downgrade": "true"}).want(t, 200, "owner unsigned over signed confirmed")
+
+		// Verify audit details recorded confirmations and previous signer/version.
+		var sawDowngrade, sawSignerChange, sawUnsignedOverSigned bool
+		for _, entry := range auditActions(t, owner, "theme.installed") {
+			det, _ := entry["details"].(map[string]any)
+			if det["confirmed_downgrade"] == true && det["previous_version"] == "2.0.0" && det["previous_signer_id"] == "org-release-1" {
+				sawDowngrade = true
+			}
+			if det["confirmed_signer_change"] == true && det["previous_signer_id"] == "org-release-1" && det["signer_id"] == "org-release-2" {
+				sawSignerChange = true
+			}
+			if det["confirmed_signer_change"] == true && det["confirmed_downgrade"] == true && det["previous_signer_id"] == "org-release-2" && det["signed"] == false {
+				sawUnsignedOverSigned = true
+			}
+		}
+		if !sawDowngrade || !sawSignerChange || !sawUnsignedOverSigned {
+			t.Fatalf("missing audit confirmation details: downgrade=%v signer=%v unsigned=%v", sawDowngrade, sawSignerChange, sawUnsignedOverSigned)
+		}
+
+		// Concurrent installs of the same package serialize inside one transaction.
+		var wg sync.WaitGroup
+		results := make([]int, 2)
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			results[0] = owner.uploadMultipart("/api/themes/upload", "file", "race-signed.neopkg", v2Signed, map[string]string{"allow_signer_change": "true"}).status
+		}()
+		go func() {
+			defer wg.Done()
+			results[1] = owner.uploadMultipart("/api/themes/upload", "file", "race-unsigned.neopkg", raw, map[string]string{"allow_unsigned": "true"}).status
+		}()
+		wg.Wait()
+		for i, code := range results {
+			if code != 200 && code != 409 {
+				t.Fatalf("concurrent upload %d returned unexpected HTTP %d (results=%v)", i, code, results)
+			}
+		}
 
 		// System admin cannot delete trusted key; owner can.
 		if a := sys1.do("DELETE", "/api/packages/keys/"+key["id"].(string), nil); a.status != 403 || a.code() != "owner_only_setting" {
@@ -428,7 +531,12 @@ func TestThemeUploadSigningPinningAndOwnerPolicy(t *testing.T) {
 
 func TestThemeDirectoryInstallRedirectsDigestDowngradeAndStaleIndex(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
-		s := newServer(t, db, nil)
+		s := newServerWith(t, db, nil, func(o *Options) {
+			o.ThemeFetchOptions = extkit.FetchOptions{
+				AllowedNetworks: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("::1/128")},
+				AllowHTTP:       true,
+			}
+		})
 		owner := s.setup()
 		owner.stepUp(ownerPassword)
 
@@ -470,14 +578,6 @@ func TestThemeDirectoryInstallRedirectsDigestDowngradeAndStaleIndex(t *testing.T
 		})
 		srv := httptest.NewServer(mux)
 		defer srv.Close()
-
-		themesroute.SetFetchOptionsForTest(func() extkit.FetchOptions {
-			return extkit.FetchOptions{
-				AllowedNetworks: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("::1/128")},
-				AllowHTTP:       true,
-			}
-		})
-		defer themesroute.SetFetchOptionsForTest(nil)
 
 		var dirRec themestore.DirectoryRecord
 		if err := db.InTx(context.Background(), func(tx *store.Tx) error {

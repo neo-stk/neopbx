@@ -47,6 +47,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ws"
 	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/extkit"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
@@ -208,6 +209,10 @@ type Options struct {
 	// RoutePoints runs the route points in the call engine; nil makes one
 	// without an engine, which keeps them in the store only.
 	RoutePoints *routepoints.Runtime
+
+	// ThemeFetchOptions configures remote fetches for theme URLs and directory
+	// feeds; the zero value enforces HTTPS with SSRF protection.
+	ThemeFetchOptions extkit.FetchOptions
 
 	// The seams where the sign-in part plugs in. When all are nil and the
 	// server has a store, console/authn fills them; a test may set its own.
@@ -611,7 +616,7 @@ func New(o Options) (*Server, error) {
 			o.Fax.SetReceivedPush(o.Notifier.FaxReceived)
 		}
 	}
-	chatGroup := registerRoutes(d, auth, phones, o.Push, o.MobilePush, o.Notifier, flows, o.Meetings, o.Discord)
+	chatGroup := registerRoutes(d, auth, phones, o.Push, o.MobilePush, o.Notifier, flows, o.Meetings, o.Discord, o.ThemeFetchOptions)
 	meetingroutes.Register(d, auth, o.Meetings)
 	discordroutes.Register(d, auth, o.Discord)
 	bindMCP, err := startWebhooks(d, auth, &o)
