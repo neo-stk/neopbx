@@ -161,7 +161,9 @@ one address, and by phone the calling number does, over all its calls. A meeting
 ones within an hour from everywhere is only slowed down: one try every two seconds, so someone with
 the link cannot lock its real guests out (#580). Passcodes are compared in constant time, the table
 of counts keeps at most 10,000 entries (the oldest go first), and the participant limit is counted
-and filled under one lock, so two joins at once cannot both pass it.
+and filled under one lock, so two joins at once cannot both pass it. It also holds for admitting the
+whole lobby and for people who wait for an organiser, where whoever does not fit waits on, and for
+calling a phone into the meeting (`meeting_full`).
 
 Organisers can admit and deny people in the lobby (one or all), lock and unlock, mute a
 participant's microphone, stop their camera or screen, make a participant co-organiser and back,
@@ -210,7 +212,7 @@ built yet.
 | `NEOPBX_MEETINGS` | off | Runs meetings. Off, the console's meetings still work and everything that needs the SFU answers `meetings_off` |
 | `NEOPBX_MEETINGS_SFU_URL` | `http://127.0.0.1:7880` | LiveKit's HTTP address, always a loopback address |
 | `NEOPBX_MEETINGS_EVENTS_PORT` | 3378 | The server's listener on 127.0.0.1 for LiveKit's webhooks |
-| `NEOPBX_MEETINGS_CONFIG_DIR` | `DATA_DIR/meetings` | Where the server writes `livekit.yaml`, `sip.yaml`, `egress.yaml` and `valkey.conf` |
+| `NEOPBX_MEETINGS_CONFIG_DIR` | `DATA_DIR/meetings` | Where the server writes `livekit.yaml`, `sip.yaml`, `egress.yaml` and `valkey.conf`. In the Docker install it stays `DATA_DIR/meetings`: only that folder is mounted into the other containers |
 | `NEOPBX_MEETINGS_RTC_PORT_START`, `_END` | 50000, 50999 | The UDP media ports; must not overlap Asterisk's RTP ports |
 | `NEOPBX_MEETINGS_RTC_TCP_PORT` | 7881 | ICE over TCP for networks that block UDP |
 | `NEOPBX_MEETINGS_NODE_IP` | (none) | The address browsers reach the media ports by, such as the public one behind NAT |
@@ -219,7 +221,7 @@ built yet.
 | `NEOPBX_MEETINGS_SIP_PORT` | 5070 | LiveKit SIP on 127.0.0.1; its RTP ports follow the media range (200 ports after it) |
 | `NEOPBX_MEETINGS_BUS_ADDRESS` | `127.0.0.1:6390` | Valkey, which LiveKit SIP and Egress need |
 | `NEOPBX_MEETINGS_RECORDING` | off | Runs Egress |
-| `NEOPBX_MEETINGS_RECORDINGS_DIR` | `DATA_DIR/meetings/recordings` | Where Egress writes; the same path for Egress and the server |
+| `NEOPBX_MEETINGS_RECORDINGS_DIR` | `DATA_DIR/meetings/recordings` | Where Egress writes; the same path for Egress and the server. In the Docker install a folder outside `DATA_DIR/meetings` also has to be mounted into the `egress` service in `compose.yml` |
 
 Settings people change in the console (`PUT /api/meetings/settings`): the most people in one
 meeting (100), how long recordings are kept (90 days, 0 keeps them) and the dial-in number

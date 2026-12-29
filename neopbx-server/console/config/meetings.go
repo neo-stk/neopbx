@@ -143,8 +143,11 @@ func busAddressOK(bus string) bool {
 // ("DATA_DIR/...").
 func (r *reader) dataPath(c *Config, env, def string) string {
 	v := r.text(env)
-	if v == "" || strings.HasPrefix(v, "DATA_DIR/") {
+	if v == "" {
 		return filepath.Join(c.DataDir, def)
+	}
+	if rest, ok := strings.CutPrefix(v, "DATA_DIR/"); ok {
+		return filepath.Join(c.DataDir, rest)
 	}
 	return r.absPath(env)
 }
