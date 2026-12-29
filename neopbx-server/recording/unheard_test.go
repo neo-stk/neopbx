@@ -337,3 +337,32 @@ func TestTheQuestionsForManyRecordingsAreBounded(t *testing.T) {
 		t.Errorf("%d questions at once", cnt.most)
 	}
 }
+
+// A recording without a file whose entry the database does not take as failed
+// is looked at again, not left as one that is still being made.
+func TestAFailedRecordingIsMarkedOnceTheDatabaseTakesIt(t *testing.T) {
+	h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(s *Settings) { s.Stereo = false })
+	h.ast.LoseRecordingStarts(true)
+	h.ast.QueueRecordings(1)
+	a := h.callUp()
+	h.advance(time.Minute)
+	if _, err := h.db.Exec(t.Context(), `CREATE TRIGGER no_failed BEFORE UPDATE OF state ON recordings WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'no'); END`); err != nil {
+		t.Fatal(err)
+	}
+	a.HangUp()
+	h.settle()
+	h.ast.BeginLate()
+	h.advance(time.Minute)
+	if r := h.recordings(); len(r) != 1 || r[0].State == StateFailed || h.svc.recovered || h.svc.recover(t.Context()) {
+		t.Fatalf("done with it although it is not marked: %+v", r)
+	}
+	if _, err := h.db.Exec(t.Context(), `DROP TRIGGER no_failed`); err != nil {
+		t.Fatal(err)
+	}
+	if !h.svc.recover(t.Context()) {
+		t.Error("not done")
+	}
+	if r := h.recordings(); len(r) != 1 || r[0].State != StateFailed {
+		t.Errorf("%+v", r)
+	}
+}
