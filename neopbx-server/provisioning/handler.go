@@ -250,6 +250,9 @@ type outcome struct {
 	quiet bool
 	// unaudited leaves a request out of the audit log that says nothing new
 	unaudited bool
+	// got notes that the phone has the file. A HEAD or a connection that
+	// breaks calls it not.
+	got func()
 }
 
 // ServePhone answers a phone. Every request, served or refused, goes into
@@ -303,7 +306,7 @@ func (s *Service) ServePhone(w http.ResponseWriter, r *http.Request, req PhoneRe
 		h.Set("Content-Length", strconv.Itoa(len(o.body)))
 		w.WriteHeader(http.StatusOK)
 		if r.Method != http.MethodHead {
-			_, _ = w.Write(o.body)
+			deliver(w, o.body, o.got)
 		}
 	case http.StatusTooManyRequests:
 		h.Set("Content-Type", "text/plain; charset=utf-8")
@@ -319,6 +322,20 @@ func (s *Service) ServePhone(w http.ResponseWriter, r *http.Request, req PhoneRe
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte(refusal))
 	}
+}
+
+// deliver writes a file and calls got once all of it went out but the last
+// byte: the phone's next request then finds what this one left, and a
+// connection that broke before leaves nothing.
+func deliver(w http.ResponseWriter, body []byte, got func()) {
+	last := max(len(body)-1, 0)
+	if _, err := w.Write(body[:last]); err != nil {
+		return
+	}
+	if got != nil {
+		got()
+	}
+	_, _ = w.Write(body[last:])
 }
 
 func (s *Service) audit(ctx context.Context, e AuditEvent) {
@@ -421,9 +438,11 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 		logging.Logf("provisioning", "ERROR: write %s for %s: %v", spec.Name, ph, err)
 		return notReady()
 	}
-	config := s.took(d, m, &ph, spec.Name, mark)
-	if spec.Keeps && m.DECTHandsets == 0 {
-		config = keepsToItsFolder
+	config := func() string {
+		if spec.Keeps && m.DECTHandsets == 0 {
+			return keepsToItsFolder
+		}
+		return s.took(d, m, &ph, spec.Name, mark)
 	}
 	return s.served(ctx, set, req, &ph, o, ReasonConfig, r.Body, spec.ContentType, config, trust, s.hostsFor(set, ph).tlsHosts(p.overTLS()))
 }
@@ -513,7 +532,7 @@ func (s *Service) decideMAC(ctx context.Context, set Settings, req PhoneRequest)
 			logging.Logf("provisioning", "ERROR: write %s for %s: %v", spec.Name, ph, err)
 			return notReady()
 		}
-		return s.served(ctx, set, req, &ph, o, ReasonBootstrap, r.Body, spec.ContentType, "", nil, nil)
+		return s.served(ctx, set, req, &ph, o, ReasonBootstrap, r.Body, spec.ContentType, nil, nil, nil)
 	}
 	return refuse(ReasonUnknownFile, false)
 }
@@ -673,10 +692,11 @@ func userAgentForm(raw string, ua UserAgent) string {
 	return macInText.ReplaceAllString(raw, "")
 }
 
-// served records what the phone showed and answers the file. config marks the
-// configuration the phone has whole with this file (took), "" for none, and
-// trust is what the file handed over and hosts those it named.
-func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph *Phone, o outcome, reason string, body []byte, ctype, config string, trust *PhoneTrust, hosts []string) outcome {
+// served answers the file and, once the phone has it, records what the phone
+// showed. config marks the configuration the phone has whole with this file
+// (took), "" or nil for none, and trust is what the file handed over and hosts
+// those it named.
+func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph *Phone, o outcome, reason string, body []byte, ctype string, config func() string, trust *PhoneTrust, hosts []string) outcome {
 	now := s.now()
 	remember := ""
 	if s.windowOpen(ph, req.Address) && !req.Proxied {
@@ -709,11 +729,16 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	if last.Hosts = hosts; reason != ReasonConfig && ph.LastFetch != nil {
 		last.Hosts = ph.LastFetch.Hosts
 	}
-	if last.Config, last.Settles = config, config != ""; config == "" && ph.LastFetch != nil {
-		last.Config = ph.LastFetch.Config
-	}
-	if err := s.Store.RecordPhoneFetch(ctx, ph.ID, last, remember); err != nil {
-		logging.Logf("provisioning", "ERROR: remember the fetch of %s: %v", ph, err)
+	o.got = func() {
+		if config != nil {
+			last.Config = config()
+		}
+		if last.Settles = last.Config != ""; !last.Settles && ph.LastFetch != nil {
+			last.Config = ph.LastFetch.Config
+		}
+		if err := s.Store.RecordPhoneFetch(ctx, ph.ID, last, remember); err != nil {
+			logging.Logf("provisioning", "ERROR: remember the fetch of %s: %v", ph, err)
+		}
 	}
 	o.status, o.reason, o.body, o.ctype = http.StatusOK, reason, body, ctype
 	return o
