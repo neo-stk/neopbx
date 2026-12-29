@@ -10887,6 +10887,7 @@
       "failover_active_back": "Den aktive server på {url} svarer igen.",
       "failover_active_down": "Den aktive server på {url} svarer ikke.",
       "failover_sync_failed": "Standby-serveren kunne ikke hente den nyeste backup ({error}).",
+      "failover_takeover_failed": "Standby-serveren kunne ikke overtage fra den aktive server ({error}).",
       "failover_took_over": "Denne server overtog fra den aktive server ({reason}).",
       "recording_message_lost": "En besked, som en opkalder indtalte i flowet {flow}, kunne ikke gemmes.",
       "recording_message_no_notice": "En opkalder kunne ikke indtale en besked i flowet {flow}, fordi meddelelsen om optagelse ikke blev afspillet.",

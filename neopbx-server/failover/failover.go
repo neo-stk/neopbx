@@ -43,6 +43,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 )
 
 // The roles of a server.
@@ -239,6 +240,8 @@ type Service struct {
 	// changed and changed back from one that stayed.
 	drops int
 	busy  bool
+	// takeOverError is what stopped the last automatic takeover, "" for none.
+	takeOverError string
 }
 
 // New makes the service and reads the state a run before kept.
@@ -652,7 +655,28 @@ func (s *Service) Probe(ctx context.Context) {
 		s.keep(ctx)
 	}
 	if now == ActiveDown && set.AutoTakeOver {
-		_ = s.TakeOver(ctx, "automatic", auditlog.Actor{Via: auditlog.ViaSystem})
+		s.tookOver(ctx, s.TakeOver(ctx, "automatic", auditlog.Actor{Via: auditlog.ViaSystem}))
+	} else if now == ActiveUp {
+		s.tookOver(ctx, nil)
+	}
+}
+
+// tookOver tells the admin that the automatic takeover did not work. Each
+// check tries it again, so the same error is told once.
+func (s *Service) tookOver(ctx context.Context, err error) {
+	if errors.Is(err, ErrBusy) || ctx.Err() != nil {
+		return
+	}
+	text := ""
+	if err != nil {
+		text = cleantext.Cut(err.Error(), 500)
+	}
+	s.mu.Lock()
+	told := s.takeOverError == text
+	s.takeOverError = text
+	s.mu.Unlock()
+	if text != "" && !told {
+		s.event(ctx, eventlog.CodeFailoverTakeoverFailed, map[string]string{"error": text})
 	}
 }
 

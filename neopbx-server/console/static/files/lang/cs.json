@@ -10888,6 +10888,7 @@
       "failover_active_back": "Aktivní server na {url} opět odpovídá.",
       "failover_active_down": "Aktivní server na {url} neodpovídá.",
       "failover_sync_failed": "Záložní server nemohl převzít nejnovější zálohu ({error}).",
+      "failover_takeover_failed": "Záložní server nemohl převzít práci aktivního serveru ({error}).",
       "failover_took_over": "Tento server převzal práci aktivního serveru ({reason}).",
       "recording_message_lost": "Zprávu, kterou volající nechal v toku {flow}, se nepodařilo uložit.",
       "recording_message_no_notice": "Volající nemohl nechat zprávu v toku {flow}, protože se nepřehrálo upozornění na nahrávání.",

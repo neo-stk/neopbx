@@ -10887,6 +10887,7 @@
       "failover_active_back": "{url} adresindeki etkin sunucu yeniden yanıt veriyor.",
       "failover_active_down": "{url} adresindeki etkin sunucu yanıt vermiyor.",
       "failover_sync_failed": "Yedek sunucu en yeni yedeği alamadı ({error}).",
+      "failover_takeover_failed": "Yedek sunucu etkin sunucudan devralamadı ({error}).",
       "failover_took_over": "Bu sunucu etkin sunucudan devraldı ({reason}).",
       "recording_message_lost": "Bir arayanın {flow} akışında bıraktığı mesaj saklanamadı.",
       "recording_message_no_notice": "Kayıt duyurusu çalınmadığı için bir arayan {flow} akışında mesaj bırakamadı.",

@@ -10888,6 +10888,7 @@
       "failover_active_back": "Serverul activ de la {url} răspunde din nou.",
       "failover_active_down": "Serverul activ de la {url} nu răspunde.",
       "failover_sync_failed": "Serverul de rezervă nu a putut prelua cea mai nouă copie ({error}).",
+      "failover_takeover_failed": "Serverul de rezervă nu a putut prelua rolul serverului activ ({error}).",
       "failover_took_over": "Acest server a preluat rolul serverului activ ({reason}).",
       "recording_message_lost": "Un mesaj lăsat de un apelant în fluxul {flow} nu a putut fi păstrat.",
       "recording_message_no_notice": "Un apelant nu a putut lăsa un mesaj în fluxul {flow}, deoarece anunțul de înregistrare nu a fost redat.",

@@ -702,3 +702,39 @@ func TestATakeoverWithATargetThatDoesNotRead(t *testing.T) {
 		t.Errorf("nothing was saved since: %v", err)
 	}
 }
+
+// An automatic takeover that fails says why, once for each reason: every
+// check tries it again.
+func TestAnAutomaticTakeoverThatFailsSaysWhy(t *testing.T) {
+	ctx := t.Context()
+	shared := t.TempDir()
+	a, b := newServer(t, "active"), newServer(t, "standby")
+	down := httptest.NewServer(http.NotFoundHandler())
+	defer down.Close()
+	hook := filepath.Join(t.TempDir(), "move-address.sh")
+	says := func(text string) {
+		if err := os.WriteFile(hook, []byte("#!/bin/sh\necho "+text+"\nexit 1\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	says("the address did not move")
+	pass := passphrase
+	var restarts atomic.Int32
+	svc := standby(t, b, down.URL, shared, &pass, &restarts, func(s *Settings) { s.Hook, s.FailuresToTakeOver = hook, 2 })
+	a.backupTo(shared, passphrase)
+	if err := svc.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for range 4 {
+		svc.Probe(ctx)
+	}
+	says("the provider refused")
+	svc.Probe(ctx)
+	if got := strings.Join(codes(t, b.db), ","); got != "failover.active_down,failover.takeover_failed,failover.takeover_failed" || restarts.Load() != 0 {
+		t.Fatalf("events %s, %d restarts", got, restarts.Load())
+	}
+	list, _, err := eventlog.List(ctx, b.db, eventlog.Filter{Source: eventlog.SourceFailover}, 1, 0)
+	if err != nil || !strings.Contains(list[0].Details["error"], "the provider refused") {
+		t.Errorf("the event says %v, %v", list, err)
+	}
+}

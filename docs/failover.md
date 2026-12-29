@@ -82,7 +82,8 @@ management interface) before the standby goes on.
    through the hosting provider's or the DNS provider's API. It runs inside the server's
    sandbox (on a native install the systemd unit allows no privileges), so a step that needs
    root goes through something the admin set up for it, such as a unit the server's user may
-   start. If the hook fails, the takeover stops and nothing changes.
+   start. If the hook fails, the takeover stops and nothing changes. An automatic one runs it again
+   with the next check.
 2. **The restore.** The newest checked backup is staged and prepared like a restore in the
    console, and the server restarts (exit status 3). At the start the swap runs before the store
    opens; the server then starts as the active server, with Asterisk.
@@ -144,7 +145,8 @@ the code in `error`. One that goes through restores the active server's backup a
 which replaces the standby's database: the restore carries the takeover, and the start that swaps
 it in writes `standby.take_over` with `outcome` `taken_over`, who asked for it (none for an
 automatic one) and `reason`, and `failover.took_over`, into the restored database. The event log has `failover.sync_failed`,
-`failover.active_down`, `failover.active_back` and `failover.took_over`, which the system
+`failover.active_down`, `failover.active_back`, `failover.took_over` and, when an automatic takeover
+fails, `failover.takeover_failed` with the reason, once for each reason. The system
 notifications mail ([system.md](system.md)).
 
 While the last sync failed, Admin home of the standby says so with the reason and the date of the newest

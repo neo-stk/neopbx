@@ -10887,6 +10887,7 @@
       "failover_active_back": "Der aktive Server unter {url} antwortet wieder.",
       "failover_active_down": "Der aktive Server unter {url} antwortet nicht.",
       "failover_sync_failed": "Der Standby-Server konnte das neueste Backup nicht übernehmen ({error}).",
+      "failover_takeover_failed": "Der Standby-Server konnte nicht vom aktiven Server übernehmen ({error}).",
       "failover_took_over": "Dieser Server hat vom aktiven Server übernommen ({reason}).",
       "recording_message_lost": "Eine Nachricht, die ein Anrufer im Call Flow {flow} hinterlassen hat, konnte nicht gespeichert werden.",
       "recording_message_no_notice": "Ein Anrufer konnte im Call Flow {flow} keine Nachricht hinterlassen, weil der Aufnahmehinweis nicht abgespielt wurde.",

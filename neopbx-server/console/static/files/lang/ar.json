@@ -10890,6 +10890,7 @@
       "failover_active_back": "الخادم النشط على {url} يستجيب مجددًا.",
       "failover_active_down": "الخادم النشط على {url} لا يستجيب.",
       "failover_sync_failed": "تعذّر على الخادم الاحتياطي أخذ أحدث نسخة احتياطية ({error}).",
+      "failover_takeover_failed": "تعذّر على الخادم الاحتياطي تولّي العمل ({error}).",
       "failover_took_over": "تولّى هذا الخادم العمل بدلًا من الخادم النشط ({reason}).",
       "recording_message_lost": "تعذّر حفظ رسالة تركها متصل في التدفق {flow}.",
       "recording_message_no_notice": "لم يتمكن متصل من ترك رسالة في التدفق {flow} لأن إشعار التسجيل لم يُشغَّل.",

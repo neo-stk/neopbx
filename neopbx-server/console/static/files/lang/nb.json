@@ -10887,6 +10887,7 @@
       "failover_active_back": "Den aktive serveren på {url} svarer igjen.",
       "failover_active_down": "Den aktive serveren på {url} svarer ikke.",
       "failover_sync_failed": "Reserveserveren kunne ikke hente den nyeste sikkerhetskopien ({error}).",
+      "failover_takeover_failed": "Reserveserveren kunne ikke overta fra den aktive serveren ({error}).",
       "failover_took_over": "Denne serveren overtok fra den aktive serveren ({reason}).",
       "recording_message_lost": "En beskjed som en innringer la igjen i flyten {flow}, kunne ikke lagres.",
       "recording_message_no_notice": "En innringer kunne ikke legge igjen en beskjed i flyten {flow} fordi varselet om opptak ikke ble spilt av.",

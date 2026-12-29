@@ -10887,6 +10887,7 @@
       "failover_active_back": "位于 {url} 的主服务器又有响应了。",
       "failover_active_down": "位于 {url} 的主服务器没有响应。",
       "failover_sync_failed": "备用服务器无法获取最新备份（{error}）。",
+      "failover_takeover_failed": "备用服务器无法接管主服务器（{error}）。",
       "failover_took_over": "此服务器已接管主服务器（{reason}）。",
       "recording_message_lost": "来电者在流程 {flow} 中的留言未能保存。",
       "recording_message_no_notice": "录音提示未能播放，来电者无法在流程 {flow} 中留言。",

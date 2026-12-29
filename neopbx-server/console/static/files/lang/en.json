@@ -10887,6 +10887,7 @@
       "failover_active_back": "The active server at {url} answers again.",
       "failover_active_down": "The active server at {url} does not answer.",
       "failover_sync_failed": "The standby server could not take the newest backup ({error}).",
+      "failover_takeover_failed": "The standby server could not take over from the active server ({error}).",
       "failover_took_over": "This server took over from the active server ({reason}).",
       "recording_message_lost": "A message a caller left in the call flow {flow} could not be kept.",
       "recording_message_no_notice": "A caller could not leave a message in the call flow {flow}, because the recording notice did not play.",
