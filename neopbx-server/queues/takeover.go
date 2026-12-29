@@ -56,20 +56,13 @@ func (a *waitApp) Resume(c *engine.Call, state []byte, legs []*engine.Leg) {
 		c.GiveUp(engine.OutcomeNoRoute, asterisk.CauseNoRoute)
 		return
 	}
-	rec := c.Record()
-	number, internal := rec.From.Extension, true
-	if number == "" {
-		number, internal = rec.From.Number, false
-	}
+	number, name, internal := onTheLine(c)
 	m.seq++
 	cl := &caller{
 		seq: m.seq, q: q, call: c, app: a, arrived: st.Arrived, priority: st.Priority,
-		number: number, internal: internal, name: rec.From.Name,
+		number: number, internal: internal, name: name,
 		ringers: map[string]*engine.Ringer{}, mobiles: map[string]*mobileOffer{}, tried: map[string]bool{},
 		start: m.opts.Rand.IntN(max(1, len(q.members))), slaBreached: st.SLA,
-	}
-	if rec.Anonymous {
-		cl.number = ""
 	}
 	a.cl, a.offered, a.comfort = cl, st.Offered, st.Comfort
 	m.insert(cl)
@@ -119,13 +112,8 @@ func (a *waitApp) Resume(c *engine.Call, state []byte, legs []*engine.Leg) {
 	if q.cfg.SLA > 0 && !st.SLA {
 		c.After(timerSLA, max(q.cfg.SLA-waited, 0))
 	}
-	if q.cfg.PositionEvery > 0 {
-		c.After(timerPosition, q.cfg.PositionEvery)
-	}
-	if q.cfg.ComfortEvery > 0 && len(q.cfg.Comfort) > 0 {
-		c.After(timerComfort, q.cfg.ComfortEvery)
-	}
-	if q.cfg.Callback == CallbackOffer && cl.number != "" && !st.Offered {
+	a.announceEvery(c)
+	if q.cfg.Callback == CallbackOffer && cl.callable() && !st.Offered {
 		c.After(timerCallback, max(q.cfg.CallbackAfter-waited, 0))
 	}
 	if skills, _ := q.cfg.Strategy.skills(); skills && q.cfg.Escalation != EscalateAvailability && q.cfg.Escalation != "" && q.cfg.EscalationAfter > 0 {

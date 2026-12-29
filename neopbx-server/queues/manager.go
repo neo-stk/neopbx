@@ -147,6 +147,9 @@ type agentState struct {
 	wrapUntil  time.Time
 	wrapCancel func()
 	freeSince  time.Time
+	// serves are the queue's calls the agent took that still go on, with
+	// them or with whoever they handed the call to.
+	serves []*service
 	// unreachableUntil holds back an agent none of whose devices could
 	// ring, for RetryPause, and one whose mobile rang alone and gave up,
 	// until that offer's ring time is over (holdBack).
@@ -238,8 +241,9 @@ func (m *Manager) Attach(ctx context.Context, eng *engine.Engine) error {
 			m.republish()
 		})
 		// A call outside the queue makes its agents busy or free too: the
-		// states and the agent state report see it at once (#541)
-		eng.OnBusyChange(m.republishFor)
+		// states and the agent state report see it at once (#541), and an
+		// agent who is free again gets the next caller
+		eng.OnBusyChange(m.busyChanged)
 		eng.OnConnect(func() { m.syncLamps(true) })
 		if snap != nil {
 			m.apply(*snap)
@@ -345,6 +349,11 @@ func (m *Manager) apply(snap Snapshot) {
 		a.onBreak = snap.Breaks[ext]
 	}
 	m.sortWaiting()
+	for _, cl := range m.waiting {
+		if cl.call != nil {
+			cl.app.announceEvery(cl.call)
+		}
+	}
 	for _, q := range m.queues {
 		m.publish(q)
 	}
@@ -605,11 +614,18 @@ func (m *Manager) dispatchOnce() {
 			continue
 		}
 		q := cl.q
-		var cands, tried []*member
+		var open, cands, tried []*member
 		for _, mb := range q.members {
-			if !m.free(mb, busy, now) {
-				continue
+			if m.free(mb, busy, now) {
+				open = append(open, mb)
 			}
+		}
+		if q.timedLevels() {
+			// Only the levels on offer now count: an agent of another one
+			// is no reason to wait with the next round
+			open = m.levels(cl, open, now)
+		}
+		for _, mb := range open {
 			if cl.tried[mb.ext] {
 				tried = append(tried, mb)
 				continue
@@ -742,6 +758,13 @@ func cyclic(cands []*member, pos int) *member {
 		}
 	}
 	return cands[0]
+}
+
+// timedLevels reports whether the time a caller waited decides which skill
+// levels they reach.
+func (q *queueState) timedLevels() bool {
+	skills, _ := q.cfg.Strategy.skills()
+	return skills && (q.cfg.Escalation == EscalateTime || q.cfg.Escalation == EscalateCumulative)
 }
 
 // levels keeps the candidates of the skill levels the caller may reach
@@ -881,14 +904,13 @@ func (m *Manager) answered(cl *caller, ext string, leg *engine.Leg) {
 	cl.app.winner = leg
 	cl.app.why = "answered"
 	m.remove(cl, "answered")
-	c.OnEnd(func(c *engine.Call) {
-		m.talkEnded(q.cfg.ID, ext, c.Record().TalkDuration())
-	})
+	m.serve(&service{queueID: q.cfg.ID, ext: ext, call: c})
 	c.Connect(leg)
 }
 
-// talkEnded counts an agent's talk time and starts the wrap-up.
-func (m *Manager) talkEnded(queueID, ext string, talk time.Duration) {
+// talkEnded counts an agent's talk time and starts the wrap-up. again is
+// set for a call that counted already and came back to the agent.
+func (m *Manager) talkEnded(queueID, ext string, talk time.Duration, again bool) {
 	q := m.queues[queueID]
 	a := m.agents[ext]
 	if q == nil {
@@ -897,7 +919,9 @@ func (m *Manager) talkEnded(queueID, ext string, talk time.Duration) {
 	}
 	if talk > 0 { // 0 for a callback the caller did not answer
 		q.stats.TalkMS += talk.Milliseconds()
-		q.stats.Talked++
+		if !again {
+			q.stats.Talked++
+		}
 	}
 	if a == nil {
 		m.dispatch()

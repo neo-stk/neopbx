@@ -110,7 +110,7 @@ type LineParty struct {
 // otherwise the one who started it.
 func (c *Call) LineCaller() LineParty {
 	l := c.caller
-	if l == nil || len(c.legs) == 0 || l == c.legs[0] {
+	if l == nil || len(c.legs) == 0 || c.startedBy(l) {
 		name := c.rec.From.Name
 		if c.rec.Anonymous {
 			name = ""
@@ -132,6 +132,11 @@ func (c *Call) LineCaller() LineParty {
 	}
 	return LineParty{Number: p.Number, Name: p.Name}
 }
+
+// startedBy reports whether l is the leg the call started with. After a
+// restart the first leg may be another's: the one who started the call left
+// it, and Leg.joined says so.
+func (c *Call) startedBy(l *Leg) bool { return len(c.legs) > 0 && l == c.legs[0] && !l.joined }
 
 // DepartmentID is the department the call belongs to: the DID's for a
 // call from the outside world, the caller's extension's otherwise.

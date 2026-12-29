@@ -94,8 +94,11 @@ type Leg struct {
 	anonymous bool
 	// exposed: the caller hides their number and Asterisk still has it on
 	// this channel (Call.hide).
-	exposed  bool
-	e164     string
+	exposed bool
+	e164    string
+	// joined is set on a leg taken over after a restart that is not the one
+	// the call started with (Call.startedBy).
+	joined   bool
 	mobileOf Extension
 	// outside is set for an outside leg that counts by itself in the call
 	// limits (legOutside).
@@ -1311,7 +1314,9 @@ func (c *Call) dropLeg(l *Leg) {
 		return
 	}
 	c.legs = c.legs[:n-1]
-	c.rec.Legs = c.rec.Legs[:n-1]
+	// By the leg's own place: after a restart the record also has the legs that
+	// left before it
+	c.rec.Legs = c.rec.Legs[:l.index]
 	delete(c.e.legs, l.Channel)
 	c.dirty = true
 }
