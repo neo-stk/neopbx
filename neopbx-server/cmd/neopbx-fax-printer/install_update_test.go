@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -36,8 +37,9 @@ type updateLab struct {
 	pkg       []byte
 	list      map[string]any
 	installed string
-	dpkg      string // its state in dpkg
-	calls     string // what the package calls itself
+	dpkg      string     // its state in dpkg
+	calls     string     // what the package calls itself
+	mu        sync.Mutex // around called, which a timer reads too
 	called    [][]string
 	fail      error // what the package manager ends with
 	detached  [][]string
@@ -91,7 +93,9 @@ func (l *updateLab) write(path, text string) {
 }
 
 func (l *updateLab) run(_ context.Context, name string, args ...string) (out, errs []byte, err error) {
+	l.mu.Lock()
 	l.called = append(l.called, append([]string{name}, args...))
+	l.mu.Unlock()
 	switch filepath.Base(name) {
 	case "systemctl":
 		if l.system != "" {
@@ -185,6 +189,8 @@ func (l *updateLab) result() string {
 
 // installs reports whether the package manager was asked to change something.
 func (l *updateLab) installs() (cmds [][]string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	for _, c := range l.called {
 		if slices.Contains([]string{"apt-get", "dnf", "zypper"}, filepath.Base(c[0])) {
 			cmds = append(cmds, c)
