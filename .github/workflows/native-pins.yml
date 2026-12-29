@@ -8,8 +8,8 @@
 # Docker publish and Asterisk build start this workflow on main after they
 # published. It looks at main as it is then, and does nothing while one of
 # the four files is not published yet (the other workflow starts it again
-# when it is done). Its commit is pushed with the workflow token, which
-# starts no workflow, so the version bump does not run for it.
+# when it is done). The push of its commit starts no workflow
+# (.github/push-main.sh), so the version bump does not run for it.
 #
 # By hand: gh workflow run native-pins.yml --ref main
 name: Native pins
@@ -29,6 +29,11 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The key that main's rules let through; deployment: false keeps the runs
+    # out of the repository's deployments (docs/updates.md)
+    environment:
+      name: main-push
+      deployment: false
     permissions:
       contents: write
       packages: read
@@ -95,7 +100,8 @@ jobs:
           go -C neopbx-server run ./cmd/repotool native-pins --set $ARGS
           go -C neopbx-server run ./cmd/repotool native-pins --check
 
-      - name: Commit and push the pins
+      - name: Commit the pins
+        id: commit
         if: steps.build.outputs.ready == 'true'
         env:
           VERSION: ${{ steps.build.outputs.version }}
@@ -107,18 +113,17 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: pin the native install to ${VERSION}"
-          for attempt in 1 2 3 4 5; do
-            if git push origin HEAD:refs/heads/main; then
-              echo "Pinned $VERSION" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            echo "Push failed (attempt ${attempt} of 5), rebasing and trying again"
-            if ! git pull --rebase origin refs/heads/main; then
-              git rebase --abort || true
-              echo "The pins do not rebase onto main without conflicts"
-              exit 1
-            fi
-          done
-          echo "The pins could not be pushed"
-          exit 1
+          git commit -m "chore: pin the native install to ${VERSION}" -m "[skip ci]"
+          echo "made=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push it to main
+        if: steps.commit.outputs.made == 'true'
+        env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
+        run: .github/push-main.sh
+
+      - name: Say what is pinned
+        if: steps.commit.outputs.made == 'true'
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+        run: echo "Pinned $VERSION" >> "$GITHUB_STEP_SUMMARY"

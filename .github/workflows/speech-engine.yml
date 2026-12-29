@@ -109,6 +109,11 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # The key that main's rules let through; deployment: false keeps the runs
+    # out of the repository's deployments (docs/updates.md)
+    environment:
+      name: main-push
+      deployment: false
     permissions:
       contents: write
       packages: write
@@ -145,6 +150,7 @@ jobs:
       # is the file's SHA-256, which engines.json pins. A tag that is there
       # keeps its bytes: its digest is pinned, not the new build's.
       - name: Publish the new builds and pin them
+        id: commit
         run: |
           . docker/whisper/source.env
           lock=neopbx-server/speech/whisper/engines.json
@@ -176,17 +182,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$lock"
-          git commit -m "chore: pin the speech engine of $(git rev-parse --short HEAD)"
-          for attempt in 1 2 3 4 5; do
-            if git push origin HEAD:refs/heads/main; then
-              exit 0
-            fi
-            echo "Push failed (attempt $attempt of 5), rebasing and trying again"
-            if ! git pull --rebase origin refs/heads/main; then
-              git rebase --abort || true
-              echo "The pin does not rebase onto main without conflicts"
-              exit 1
-            fi
-          done
-          echo "The pin could not be pushed"
-          exit 1
+          git commit -m "chore: pin the speech engine of $(git rev-parse --short HEAD)" -m "[skip ci]"
+          echo "made=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push it to main
+        if: steps.commit.outputs.made == 'true'
+        env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
+        run: .github/push-main.sh

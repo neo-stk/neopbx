@@ -3,8 +3,8 @@
 # becomes 1.0.0-rc.1.dev.1, 1.0.0 becomes 1.0.1-dev.1) in every file that
 # names it, through repotool bump-version. Releases come from v* tags, not
 # from here. After the bump it starts Docker publish, which builds the
-# server image of the bumped commit (a push with the workflow token starts
-# no workflow). A release commit ("chore: release X.Y.Z") keeps its
+# server image of the bumped commit (the push itself starts no workflow,
+# .github/push-main.sh). A release commit ("chore: release X.Y.Z") keeps its
 # version, and Docker publish builds that commit's image, which the
 # release's tag needs (docs/updates.md, Making a release).
 name: Version Bump
@@ -23,12 +23,22 @@ concurrency:
 
 jobs:
   bump-patch:
-    # Skip by the subject line, not by a marker somewhere in the message
+    # Skip by the subject line, not by a marker somewhere in the message. The
+    # bumps and pins start nothing anyway (.github/push-main.sh); should one
+    # ever do, it ends here instead of going round
     if: |
       !startsWith(github.event.head_commit.message, 'chore: bump version') &&
+      !startsWith(github.event.head_commit.message, 'chore: pin the native install to ') &&
+      !startsWith(github.event.head_commit.message, 'chore: pin the sound packs of ') &&
+      !startsWith(github.event.head_commit.message, 'chore: pin the speech engine of ') &&
       !startsWith(github.event.head_commit.message, 'chore: release ')
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The key that main's rules let through; deployment: false keeps the runs
+    # out of the repository's deployments (docs/updates.md)
+    environment:
+      name: main-push
+      deployment: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -43,8 +53,8 @@ jobs:
           go -C neopbx-server run ./cmd/repotool bump-version --patch
           echo "version=$(tr -d '\n' < VERSION)" >> "$GITHUB_OUTPUT"
 
-      - name: Commit and push version bump
-        id: push
+      - name: Commit the version bump
+        id: commit
         env:
           NEW_VERSION: ${{ steps.bump.outputs.version }}
         run: |
@@ -55,24 +65,17 @@ jobs:
             echo "No version files changed, nothing to commit"
             exit 0
           fi
-          git commit -m "chore: bump version to ${NEW_VERSION} [version-bump]"
-          for attempt in 1 2 3 4 5; do
-            if git push origin HEAD:refs/heads/main; then
-              echo "pushed=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "Push failed (attempt ${attempt} of 5), rebasing and trying again"
-            if ! git pull --rebase origin refs/heads/main; then
-              git rebase --abort || true
-              echo "The bump does not rebase onto main without conflicts"
-              exit 1
-            fi
-          done
-          echo "The version bump could not be pushed"
-          exit 1
+          git commit -m "chore: bump version to ${NEW_VERSION} [version-bump]" -m "[skip ci]"
+          echo "made=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push it to main
+        if: steps.commit.outputs.made == 'true'
+        env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
+        run: .github/push-main.sh
 
       - name: Publish the server image of the new version
-        if: steps.push.outputs.pushed == 'true'
+        if: steps.commit.outputs.made == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
