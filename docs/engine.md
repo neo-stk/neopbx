@@ -578,6 +578,12 @@ line goes just as the server takes the call over (`whyLineLeft`). A recording of
 a time that is missing or still to come, a line that is gone ends the call as any other. A server that does not know
 the time takes the call over as it always did, and the end of the line ends the call.
 
+A call taken over from its marks because Asterisk did not tell its state counts as one whose line has a hang-up out
+(`adoptedRing.untold`, #3334): for half a minute after Asterisk answers about the state again. When the line goes for
+that, or fails before it answers, the route is built anew from the number the caller dialled, and the lines in it are
+dialled from the start, the one that went last. A caller who did not dial the number themselves, as after a transfer,
+has no such route, and the call ends.
+
 The lines and the caller of an emergency call that ends
 while it rings are hung up beside the loop as well, until Asterisk answers; the call counts as over at
 once. A call with a bridge ends in the loop, as every other call does.

@@ -144,6 +144,8 @@ type unsureLine struct {
 	// former engine had it.
 	dial  *OutboundDial
 	place *adoptDial
+	// untold: Asterisk did not tell the call's state, and stands still until it does.
+	untold bool
 	// until is when Asterisk will have answered at once for long enough, zero while
 	// it stands still.
 	until time.Time
@@ -168,10 +170,13 @@ func (o *OutboundDial) connect(c *Call, leg *Leg) {
 		c.Connect(leg)
 		return
 	}
+	c.connectUnsure(&unsureLine{leg: leg, dial: o})
+}
+
+func (c *Call) connectUnsure(u *unsureLine) {
 	c.lineSure()
-	u := &unsureLine{leg: leg, dial: o}
 	c.unsure = u
-	c.Connect(leg)
+	c.Connect(u.leg)
 	u.ask(c)
 }
 
@@ -244,10 +249,13 @@ func (u *unsureLine) ask(c *Call) {
 	if c.unsure != u {
 		return
 	}
-	quick := false
+	quick, untold := false, u.untold
 	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
 		began := time.Now()
 		_, err := p.Channel(ctx, u.leg.Channel)
+		if err == nil && untold {
+			_, err = p.GlobalVariable(ctx, SnapshotVar(u.leg.Channel))
+		}
 		quick = time.Since(began) <= readsOn
 		return err
 	}, func(err error) {

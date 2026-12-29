@@ -687,3 +687,78 @@ func TestTheTimeOfAHangupCountsFromWhenItGotNoAnswer(t *testing.T) {
 	wantDials(t, h, "1 2")
 	h.overAndClean()
 }
+
+// Asterisk tells about the channels of an emergency call as the server starts, and not
+// the call's state, so the caller is taken over with the line alone. Nobody knows then
+// whether a hang-up of it is out: when it goes for one, the call goes on with the next
+// line, and once Asterisk has told the state for long enough its end ends the call.
+func TestALineGoesOfACallWhoseStateWasNotTold(t *testing.T) {
+	for name, tc := range map[string]struct {
+		goes  func(t *testing.T, h *routingHarness, line asterisk.ChannelID)
+		dials string
+	}{
+		"while it is not told": {func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			hangsUpLate(t, h, line)
+			h.ast.Stall("get global variable", -forGood)
+		}, "1 2"},
+		"just after it is told": {func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			h.ast.Stall("get global variable", -forGood)
+			h.advance(2 * time.Second)
+			hangsUpLate(t, h, line)
+		}, "1 2"},
+		"long after it is told": {func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			h.ast.Stall("get global variable", -forGood)
+			h.advance(hangupReadFor + 2*recheckEvery)
+			hangsUpLate(t, h, line)
+		}, "1"},
+		"and the other side hung up": {func(_ *testing.T, h *routingHarness, _ asterisk.ChannelID) {
+			h.carrierA.HangUp()
+			h.ast.Stall("get global variable", -forGood)
+		}, "1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, line := leftAsItAnswers(t)
+			h.carrierA.Answer()
+			h.settle()
+			h.restart(func() { h.ast.Stall("get global variable", forGood) })
+			h.advance(hangupReadFor + 5*time.Second)
+			wantTalk(t, h, h.carrierA, "while the state is not told")
+			tc.goes(t, h, line)
+			h.settle()
+			if wantDials(t, h, tc.dials); tc.dials == "1" {
+				if h.a1.Calls() != 0 {
+					t.Errorf("the call did not end: %v", h.ast.Leftovers())
+				}
+				h.advance(time.Minute)
+				h.assertClean()
+				return
+			}
+			h.carrierB.Answer()
+			h.settle()
+			wantTalk(t, h, h.carrierB, "after the hang-up")
+			h.overAndClean()
+		})
+	}
+}
+
+// So does one whose line only rings, and fails.
+func TestALineFailsOfACallWhoseStateWasNotTold(t *testing.T) {
+	for _, only := range []bool{false, true} {
+		h := silentHarness(t, time.Hour)
+		if only {
+			onlyLines(h, "1")
+		}
+		h.restart(func() { h.ast.Stall("get global variable", forGood) })
+		h.advance(emergencyPairWait + time.Second)
+		h.ast.Stall("get global variable", -forGood)
+		h.carrierA.SetNumber("112", answers)
+		h.carrierA.Refuse(asterisk.CauseCongestion)
+		h.advance(2 * time.Second)
+		next := h.carrierB
+		if only {
+			next = h.carrierA
+		}
+		wantTalk(t, h, next, "after its line failed")
+		h.overAndClean()
+	}
+}
