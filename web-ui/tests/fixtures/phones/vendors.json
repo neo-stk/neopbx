@@ -265,7 +265,7 @@
 				"unconfirmed": [
 					"user_agent_firmware",
 					"device_certificate_mac",
-					"phonebook_paging",
+					"paging",
 					"sha1_certificates",
 					"redirect_not_built",
 					"pnp_next_to_asterisk"

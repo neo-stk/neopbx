@@ -84,6 +84,7 @@ type audiocodesData struct {
 	Language, ProvisioningURL         string
 	// AuthorityURLs are the addresses of the authorities, one each
 	AuthorityURLs []string
+	PhonebookURL  string
 }
 
 // audiocodesKeyIndex is the n of personal_settings/functional_key/n for a
@@ -189,8 +190,11 @@ func audiocodesView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, 
 	if p.ResyncMinutes != 0 {
 		warn("set the AudioCodes provisioning period on the phone")
 	}
-	if p.Phonebook != nil || len(p.Paging) > 0 || p.Syslog != nil || p.Firmware != nil {
-		warn("set the AudioCodes phone book, paging, syslog and firmware on the phone")
+	if p.Phonebook != nil {
+		d.PhonebookURL = p.Phonebook.URL
+	}
+	if len(p.Paging) > 0 || p.Syslog != nil || p.Firmware != nil {
+		warn("set the AudioCodes paging, syslog and firmware on the phone")
 	}
 	return d, nil
 }

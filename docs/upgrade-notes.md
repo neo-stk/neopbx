@@ -3,6 +3,19 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Snom, Mitel and AudioCodes phones load the phonebook
+
+Where **Phones load the phonebook** is on in the provisioning settings, these phones load it too from their next fetch, as
+Yealink and Grandstream phones do. On a Snom phone the list replaces the phone's own directory: entries that somebody typed
+in at the phone are deleted. To keep them, turn the setting off before the update, or give that phone a phone book address of
+its own under **More settings**.
+
+## Grandstream phones leave their own call features to NeoPBX
+
+On Grandstream desk phones the phone's own star codes and local call features are off from the phone's next fetch, so its do
+not disturb button can set the person's status. A call forward that somebody set in the phone's own menu may stop then. Set
+it in NeoPBX instead: **Settings**, **Forwarding**, or the dial codes.
+
 ## Web callers and apps are heard after a change of the network
 
 Somebody who changes their network during a call while muted, for example from Wi-Fi to mobile data, is heard again when

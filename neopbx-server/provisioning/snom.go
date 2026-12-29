@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"text/template"
 )
@@ -168,6 +169,9 @@ type snomData struct {
 	Keys                                    []snomKey
 	Syslog, UpdatePolicy, FirmwareURL       string
 	RefreshSeconds                          int
+	// WritesPhonebook: the model loads a remote directory, every PhonebookSeconds
+	WritesPhonebook  bool
+	PhonebookSeconds int
 	// QuickTransfer is quick_transfer, "" to leave it out
 	QuickTransfer string
 	// PA1Dial is what the PA1+'s small button dials (pa1_nr_to_dial)
@@ -300,8 +304,14 @@ func snomView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any
 		}
 		d.Keys = append(d.Keys, k)
 	}
-	if p.Phonebook != nil {
-		warn("the Snom driver does not set a remote phone book yet")
+	if snomLoadsPhonebook(m) {
+		// extdir_interval takes an hour to 14 days
+		d.WritesPhonebook = true
+		if p.Phonebook != nil {
+			d.PhonebookSeconds = min(max(p.Phonebook.RefreshSeconds, 3600), 1209600)
+		}
+	} else if p.Phonebook != nil {
+		warn("the %s loads no phone book from an address", m.Name)
 	}
 	if len(p.Paging) > 0 {
 		warn("the Snom driver does not set multicast paging yet")
@@ -323,6 +333,15 @@ func snomView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any
 	}
 	d.RefreshSeconds = p.ResyncMinutes * 60
 	return d, nil
+}
+
+// snomLoadsPhonebook reports whether the model has the remote directory of
+// firmware 10.1.178.0 (Snom Service Hub, "Remote XML Directory"): the desk
+// phones, without those whose last firmware is older (vendor.json, the release
+// pages).
+func snomLoadsPhonebook(m *Model) bool {
+	return strings.HasPrefix(m.ID, "snom-d") &&
+		!slices.Contains([]string{"snom-d120", "snom-d305", "snom-d345", "snom-d375", "snom-d725", "snom-d745", "snom-d765"}, m.ID)
 }
 
 // hostForURI puts an IPv6 address in brackets.

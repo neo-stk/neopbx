@@ -226,6 +226,21 @@ func TestUntrustedProxyIsToldByForwardingHeadersAndLoopback(t *testing.T) {
 	}
 }
 
+// Of what a phone may send with POST the listeners let the request for the
+// phonebook through alone, as Snom phones ask for it.
+func TestThePhonesListenersTakeAPostForThePhonebookAlone(t *testing.T) {
+	h := PhoneOnly(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	for path, want := range map[string]int{"/provisioning/7/TOKEN/phonebook.xml": 204, "/provisioning/7/TOKEN/snom-000413AABB01.xml": 404,
+		"/provisioning/../phonebook.xml": 404, "/api/phonebook.xml": 404} {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodPost, "http://pbx.example.com/", nil)
+		r.URL.Path = path
+		if h.ServeHTTP(w, r); w.Code != want {
+			t.Errorf("POST %s: %d, want %d", path, w.Code, want)
+		}
+	}
+}
+
 // On the phones' own listeners nobody stands in front of the server, so a
 // forwarding header is the sender's claim: RequestOf takes the socket's
 // address and the connection's TLS, whatever the console's trusted proxy

@@ -22,7 +22,6 @@
     "cross-origin-resource-policy": "same-origin",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "neopbx_csrf=<value>; Path=/; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },

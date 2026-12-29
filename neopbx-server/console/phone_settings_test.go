@@ -205,7 +205,7 @@ func TestTheCatalogSaysWhichSettingsAModelCarries(t *testing.T) {
 		owner := newServer(t, db, nil).setup()
 		for model, want := range map[string]string{
 			"yealink-t54w":      "[phonebook firmware syslog vlan lldp paging key_transfer]",
-			"snom-d385":         "[firmware syslog vlan lldp key_transfer]",
+			"snom-d385":         "[phonebook firmware syslog vlan lldp key_transfer]",
 			"grandstream-wp856": "[phonebook syslog paging]",
 			"fanvil-x1s":        "[]",
 		} {

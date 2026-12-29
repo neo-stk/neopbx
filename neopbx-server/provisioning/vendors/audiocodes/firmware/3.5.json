@@ -8,6 +8,7 @@
     }
   ],
   "settings": [
+    "lync/corporate_directory/enabled",
     "network/lan/vlan/id",
     "network/lan/vlan/mode",
     "network/lan/vlan/priority",
@@ -17,6 +18,7 @@
     "personal_settings/functional_key/n/type",
     "personal_settings/language",
     "provisioning/configuration/url",
+    "provisioning/corporate_directory_uri",
     "provisioning/method",
     "security/SSLCertificateErrorsMode",
     "security/ca_certificate/n/uri",

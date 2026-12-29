@@ -2,6 +2,7 @@ package provisioning
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,7 +35,11 @@ func newBookEnv(t *testing.T) (*testEnv, *bookStore) {
 	return e, b
 }
 
-const grandstreamUAStr = "Grandstream GRP2614 1.0.15.23 00:0b:82:aa:bb:01"
+const (
+	grandstreamUAStr = "Grandstream GRP2614 1.0.15.23 00:0b:82:aa:bb:01"
+	mitelUAStr       = "Mitel 6930 SIP 6.4.0.136 00:00:5E:00:53:F4"
+	audiocodesUAStr  = "AudioCodes 445HD 3.5.1.1 00:00:5E:00:53:E9"
+)
 
 // A phone's file names the phonebook in the phone's own folder, and the
 // phone reads it there in its maker's format (#2664).
@@ -75,6 +80,28 @@ func TestAPhoneLoadsThePhonebookInItsMakersFormat(t *testing.T) {
     </Phone>
   </Contact>
 </AddressBook>`},
+		{"000413aabb01", "snom-d385", snomUAStr, `<extdir_url idx="1" perm="R">https://pbx.example.com/provisioning/`, "/phonebook.xml</extdir_url>", `<?xml version="1.0" encoding="UTF-8"?>
+<tbook e="2" complete="true" version="2.0">
+  <contact fav="false" vip="false" blocked="false">
+    <first_name>Ben Krause</first_name>
+    <last_name></last_name>
+    <numbers>
+      <number no="202" type="extension" outgoing_id="0"></number>
+    </numbers>
+  </contact>
+  <contact fav="false" vip="false" blocked="false">
+    <first_name>Clara &lt;Nord&gt; &amp; Co</first_name>
+    <last_name></last_name>
+    <numbers>
+      <number no="03023125417" type="business" outgoing_id="0"></number>
+      <number no="03023125418" type="mobile" outgoing_id="0"></number>
+    </numbers>
+  </contact>
+</tbook>`},
+		{"00005e0053f4", "mitel-6930", mitelUAStr, "directory 1: https://pbx.example.com/provisioning/", "/phonebook-7-3-1.csv\n",
+			"Ben Krause,,,,,,,,,,,,,,,,,1,1,1,202\nClara <Nord> & Co,,Nordlicht,,,,,,,,,,,,,,,2,1,1,03023125417,3,1,03023125418\n"},
+		{"00005e0053e9", "audiocodes-445hd", audiocodesUAStr, "provisioning/corporate_directory_uri=https://pbx.example.com/provisioning/", "/phonebook-7-3-1.txt\n",
+			"Ben Krause,202,,\nClara <Nord> & Co,03023125417,,03023125418\n"},
 	} {
 		e, _ := newBookEnv(t)
 		ph := e.phone(tc.mac, tc.model, "17")
@@ -198,6 +225,13 @@ func TestAPhonebookGoesWithItsPerson(t *testing.T) {
 			[]string{`"phonebook.download.mode">EnabledUseHTTPS<`, `"phonebook.download.interval">5<`}, []string{"phonebook.xml"}},
 		{"a GXV3370, which takes two hours at least", "000b82aabb01", "grandstream-gxv3370", "8-5-1", &Shared{Person: true},
 			[]string{`"phonebook.download.interval">120<`}, nil},
+		{"a Snom phone", "000413aabb01", "snom-d385", "7-3-1", nil, []string{"/phonebook.xml</extdir_url>", `<extdir_interval idx="1" perm="R">21600<`}, nil},
+		{"a Snom phone with nobody", "000413aabb01", "snom-d385", "", &Shared{}, []string{"/phonebook.xml</extdir_url>", `<extdir_interval idx="1" perm="R">3600<`}, nil},
+		{"a Snom phone whose last firmware loads none", "000413aabb01", "snom-d345", "7-3-1", nil, nil, []string{"extdir", "phonebook"}},
+		{"a Mitel phone with another person", "00005e0053f4", "mitel-6930", "7-4-1", nil, []string{"/phonebook-7-4-1.csv\n", "directory 1 enabled: 1\n"}, nil},
+		{"a Mitel phone with nobody", "00005e0053f4", "mitel-6930", "", &Shared{}, []string{"directory 1:\n", "directory 1 enabled: 0\n"}, []string{"/phonebook"}},
+		{"a shared AudioCodes phone, which nobody can tell of a logout", "00005e0053e9", "audiocodes-445hd", "8-5-1", &Shared{Person: true},
+			[]string{"provisioning/corporate_directory_uri=\n", "lync/corporate_directory/enabled=0\n"}, []string{"phonebook"}},
 	} {
 		e, b := newBookEnv(t)
 		b.of = tc.of
@@ -278,6 +312,36 @@ func TestGuessesAtThePhonebookCount(t *testing.T) {
 		}
 		if got := e.get(e.own(ph, "001565aabb01.cfg", yealinkUAStr)); got.status != tc.status {
 			t.Errorf("after 30 requests as %q the phone's file answers %d, want %d", tc.ua, got.status, tc.status)
+		}
+	}
+}
+
+// What the makers' text formats cannot carry is left out or takes a place of its
+// own, and a phone gets no more entries than it keeps.
+func TestAPhonebookFitsItsMakersFormat(t *testing.T) {
+	odd := []Contact{{Name: "Meyer, \"Lu\"\nAnna", Company: "A, B", Numbers: []ContactNumber{{"work", "1"}, {"work", "2"}, {"work", "3"}, {"home", "4"}, {"other", "5"}}},
+		{Name: "Nobody"}}
+	if got, want := mitelPhonebook(odd), "Meyer Lu Anna,,A B,,,,,,,,,,,,,,,4,1,1,1,2,1,2,7,1,3,4,1,4\n"; got != want {
+		t.Errorf("Mitel:\n%s\nwant\n%s", got, want)
+	}
+	if got, want := audiocodesPhonebook(odd), "Meyer Lu Anna,1,4,\nMeyer Lu Anna,2,,\nMeyer Lu Anna,3,,\nMeyer Lu Anna,5,,\n"; got != want {
+		t.Errorf("AudioCodes:\n%s\nwant\n%s", got, want)
+	}
+	if mitelPhonebook(nil) != "" || audiocodesPhonebook(nil) != "" {
+		t.Error("an empty phonebook has a line")
+	}
+	for _, tc := range []struct {
+		mac, model, ua, entry string
+		most                  int
+	}{
+		{"000413aabb01", "snom-d385", snomUAStr, "<contact ", 1000}, {"00005e0053f4", "mitel-6930", mitelUAStr, "\n", MaxContacts},
+		{"00005e0053e9", "audiocodes-445hd", audiocodesUAStr, "\n", 700}, {"001565aabb01", "yealink-t54w", yealinkUAStr, "<DirectoryEntry>", MaxContacts},
+	} {
+		e, b := newBookEnv(t)
+		b.contacts = slices.Repeat(b.contacts[:1], MaxContacts)
+		got := e.get(e.own(e.phone(tc.mac, tc.model, "17"), PhonebookFile, tc.ua))
+		if n := strings.Count(got.body, tc.entry); got.status != 200 || n != tc.most {
+			t.Errorf("%s: %d with %d entries, want %d", tc.model, got.status, n, tc.most)
 		}
 	}
 }
