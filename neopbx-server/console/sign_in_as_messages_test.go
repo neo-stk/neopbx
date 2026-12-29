@@ -11,8 +11,8 @@ import (
 )
 
 // While an admin is signed in as somebody, that person's voicemail messages
-// and chats are closed, and their status, forwarding, voicemail PIN and
-// greetings are not (#3206).
+// and chats are closed, and where those messages are mailed; their status,
+// forwarding, voicemail PIN and greetings are not (#3206).
 func TestSignedInAsSomebodyTheirMessagesAndChatsAreClosed(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
@@ -113,11 +113,25 @@ func TestSignedInAsSomebodyTheirMessagesAndChatsAreClosed(t *testing.T) {
 		owner.do("PATCH", "/api/extensions/"+ext+"/forwarding", map[string]any{}).want(t, 200, "forwarding")
 		owner.do("PUT", "/api/voicemail/boxes/"+box+"/pin", map[string]any{"pin": "481516"}).want(t, 200, "PIN")
 		owner.do("GET", "/api/voicemail/boxes/"+box+"/greetings", nil).want(t, 200, "greetings")
+		owner.do("PATCH", "/api/voicemail/boxes/"+box, map[string]any{"play_caller_id": true}).want(t, 200, "a setting of the mailbox")
+		// Where the messages are mailed is closed like the messages, and nothing else of such a change is saved
+		for _, change := range []map[string]any{{"mail_address": "ada@example.com"}, {"delivery": "attach"}, {"mail_address": ""},
+			{"delivery": "attach", "play_caller_id": false}} {
+			if a := owner.do("PATCH", "/api/voicemail/boxes/"+box, change); a.status != http.StatusForbidden || a.code() != "not_while_impersonating" {
+				t.Errorf("the mails of the mailbox, %v: %d %s", change, a.status, a.raw)
+			}
+		}
+		if b := person.do("GET", "/api/voicemail/boxes/"+box, nil).want(t, 200, "mailbox").data(); b["mail_address"] != "" || b["play_caller_id"] != true {
+			t.Errorf("the mailbox now: %v", b)
+		}
 		theirs()
 
 		owner.do("POST", "/api/impersonation/stop", nil).want(t, 200, "stop")
 		delete(owner.headers, "X-NeoPBX-Viewing-As")
 		owner.do("GET", "/api/chat/conversations", nil).want(t, 200, "the admin's own chats")
+		// From their own account, as far as their rights go
+		owner.do("PATCH", "/api/voicemail/boxes/"+box, map[string]any{"mail_address": "ada@example.com"}).want(t, 200, "the mail address")
+		person.do("PATCH", "/api/voicemail/boxes/"+box, map[string]any{"mail_address": "", "delivery": "none"}).want(t, 200, "the person's own change")
 		theirs()
 	})
 }

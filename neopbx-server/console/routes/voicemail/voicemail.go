@@ -567,6 +567,11 @@ func (h *handlers) updateBox(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, PermEdit)
 		return
 	}
+	// Where the messages are mailed is closed like the messages while an admin is signed in as the person
+	if (in.Delivery != nil || in.MailAddress != nil) && authn.From(r).Impersonator != nil {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.not_while_impersonating", "not_while_impersonating")
+		return
+	}
 	if !routeutil.Unchanged(w, r, b.UpdatedAt) {
 		return
 	}
