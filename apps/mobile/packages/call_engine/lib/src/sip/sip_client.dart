@@ -431,9 +431,10 @@ class SipClient implements SipUserAgent {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _reconnectAttempt = 0;
-    // A ringing call's dialog stays with the SIP keeper for the new socket:
-    // its answer can still come (#2370)
-    if (code == 1000 && _sessionsByCallId.values.any((s) => s._ringingOut)) {
+    // A ringing call's dialog stays with the SIP keeper for the new socket: its
+    // answer can still come (#2370), or that the caller gave up (#3346)
+    if (code == 1000 &&
+        _sessionsByCallId.values.any((s) => s._ringingOut || s._ringingIn)) {
       code = sipCloseComingBack;
       reason = 'a new socket follows';
     }
@@ -2015,6 +2016,10 @@ class _SipClientSession implements SipCallSession {
   /// Placed from here, not answered, not ended: it rings there.
   bool get _ringingOut =>
       !_ended && direction == CallDirection.outgoing && !_answered;
+
+  /// Rings here, not answered, not ended.
+  bool get _ringingIn =>
+      !_ended && direction == CallDirection.incoming && !_answered;
 
   Timer? _ringingWatch;
 

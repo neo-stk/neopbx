@@ -630,19 +630,21 @@ class CallEngine {
   ///
   /// Pass `statusCode: 486, reasonPhrase: 'Busy Here'` when rejecting a second
   /// incoming call locally (call waiting off) so other devices stay ringing.
+  /// [endReason] says why it ended when nobody here refused it.
   Future<void> decline(
     String callId, {
     int statusCode = 603,
     String reasonPhrase = 'Decline',
+    CallEndReason? endReason,
   }) async {
     _ensureNotDisposed();
     final call = _requireLiveCall(callId);
     if (call.state != CallState.ringingIn) {
       return;
     }
-    final endReason =
-        statusCode == 486 ? CallEndReason.busy : CallEndReason.declined;
-    await _finishCall(call, endReason, sipStatusCode: statusCode);
+    final reason = endReason ??
+        (statusCode == 486 ? CallEndReason.busy : CallEndReason.declined);
+    await _finishCall(call, reason, sipStatusCode: statusCode);
     await call.session.hangup(
       rejectStatusCode: statusCode,
       rejectReason: reasonPhrase,

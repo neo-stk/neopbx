@@ -283,10 +283,15 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
     (an emergency number says it was not placed), and its CANCEL goes out on the next socket. An
     answer that still comes, also after a later failed attempt or for a call cancelled in the
     restart, gets its ACK and BYE.
-  - A call that rings while the app gives up its socket itself (a network change) keeps its
-    dialog: the app closes the old socket with 4010, so the keeper keeps Asterisk's side for the
-    new one, and the answer comes there. With no answer at all for 3 minutes it ends with its
-    CANCEL ([#2370](https://github.com/neo-stk/neopbx/issues/2370)).
+  - A call that rings, here or there, while the app gives up its socket itself (a network change)
+    keeps its dialog: the app closes the old socket with 4010, so the keeper keeps Asterisk's side
+    for the new one, and the answer or the caller's hang-up comes there. A call placed here with no
+    answer at all for 3 minutes ends with its CANCEL
+    ([#2370](https://github.com/neo-stk/neopbx/issues/2370)).
+  - What the server sends while the app has no network is lost with the old socket. So once the app
+    is registered again, it reads the person's own calls while a call rings here. One the server
+    listed before and that two reads in a row miss ends here as missed
+    ([#3346](https://github.com/neo-stk/neopbx/issues/3346)).
   - An emergency number that rings while its socket is down says after 5 seconds that it may not
     have gone out and to use another phone if possible, until the socket is back or "not placed"
     replaces it. Emergency notices stay until closed; other notices wait behind them.

@@ -88,6 +88,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     bool? refusesEmergencyNumbers,
     this.emergencyRegistrationWait = const Duration(seconds: 20),
     this.emergencyCheckWait = const Duration(seconds: 2),
+    this.ringLookAgain = const Duration(seconds: 1),
     this.emergencyReadAgain = const [Duration(seconds: 5), Duration(seconds: 10), Duration(seconds: 25)],
     this.ringsItself = false,
     this.onEmergencyCall,
@@ -142,6 +143,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// server's call is not known: well within the two minutes after which
   /// Android's side ends a call that is none (#3167).
   final List<Duration> emergencyReadAgain;
+
+  /// Time between two looks whether a call still rings, once the phone is
+  /// registered again ([_endRingsThatAreOver]).
+  final Duration ringLookAgain;
 
   /// Whether the app rings for an incoming call itself. A phone's call
   /// system rings (CallKit, the Android ringer); a computer has none, so
@@ -1863,10 +1868,59 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     for (final own in slot.ownCalls) {
       for (final snap in slot.engine.state.calls) {
         if (snap.isEnded || snap.serverCallId != own.id) continue;
-        _callMeta[_callKey(slot.system.id, snap.id)]?.callBack = own.outlivesSession ?? false;
+        _callMeta[_callKey(slot.system.id, snap.id)]
+          ?..callBack = own.outlivesSession ?? false
+          ..listed = true;
       }
     }
     _updateSystemsInCall();
+  }
+
+  /// Ends what still rings here though the server no longer has the call: the
+  /// caller gave up while the phone had no network, or the server keeps no
+  /// connection for a phone that comes back (no SIP keeper), and the word of it
+  /// went to one that was gone (#3346). Only a call the server listed before,
+  /// and only when two looks in a row miss it.
+  Future<void> _endRingsThatAreOver(_SystemSlot slot) async {
+    List<ce.CallSnapshot> ringing() => [
+      for (final snap in slot.engine.state.calls)
+        if (snap.state == ce.CallState.ringingIn && (_callMeta[_callKey(slot.system.id, snap.id)]?.listed ?? false))
+          snap,
+    ];
+    var missed = <String>{};
+    var wait = ringLookAgain;
+    // A phone rings for two minutes at most
+    for (var look = 0; look < 40 && ringing().isNotEmpty; look++) {
+      await Future<void>.delayed(wait);
+      if (_disposed || !identical(_slots[slot.system.id], slot)) return;
+      final Set<String> there;
+      try {
+        final own = await slot.connection.api.listMyLiveCalls(limit: 20);
+        if (own.items.length < own.total) return;
+        there = {
+          for (final c in own.items)
+            if (c.state != 'ended') c.id,
+        };
+      } on Object {
+        continue;
+      }
+      final gone = {
+        for (final snap in ringing())
+          if (!there.contains(snap.serverCallId)) snap.id,
+      };
+      for (final id in gone.intersection(missed)) {
+        unawaited(
+          slot.engine.decline(
+            id,
+            statusCode: 480,
+            reasonPhrase: 'Temporarily Unavailable',
+            endReason: ce.CallEndReason.remoteHangup,
+          ),
+        );
+      }
+      missed = gone;
+      wait = gone.isEmpty ? ringLookAgain * 4 : ringLookAgain;
+    }
   }
 
   /// Whether the server's own call of [snap] is known, past the moment in
@@ -2413,6 +2467,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       slot.errorShown = null;
       unawaited(_refreshSlotOwnState(slot.system.id));
       _askTakesAgain(slot.system.id);
+      unawaited(_endRingsThatAreOver(slot));
     }
 
     if (!slot.parted) _watchPhone(slot, state);
@@ -4711,6 +4766,9 @@ class _CallMeta {
   /// The emergency service may be calling this phone back, and the person
   /// answered: the call outlives the session (#3183).
   bool callBack = false;
+
+  /// The server listed it among the person's own calls.
+  bool listed = false;
 
   /// An ordinary call to an extension whose digits are a help line where the
   /// phone is (#2692): the phone's call system may take them for an emergency
