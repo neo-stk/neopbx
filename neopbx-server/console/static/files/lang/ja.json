@@ -13834,6 +13834,7 @@
     "set_temporary": "一時的な挨拶を流す",
     "set_temporary_help": "発信者はほかの挨拶の代わりにこれを聞きます。",
     "set_temporary_missing": "先に一時的な挨拶を録音またはアップロードしてください。",
+    "set_temporary_until": "発信者は {time} までこれを聞きます。",
     "srv_archive_after": "アーカイブまでの日数",
     "srv_archive_after_help": "0 では各メッセージを 1 時間以内にコピーします。メッセージはサーバーに残ります。",
     "srv_archive_copies_stay": "削除したメッセージのうち、コピーを削除できなかった件数: {count}。{error}",

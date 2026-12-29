@@ -265,6 +265,18 @@ describe('BoxSettings', () => {
 		expect(fields.length).toBeGreaterThan(0);
 	});
 
+	test('says until when callers hear a temporary greeting', async () => {
+		server({});
+		const box = {
+			...ownerBox,
+			greetings: ['temporary' as const],
+			temporary_greeting: true,
+			temporary_until: '2099-01-02T08:00:00.000Z'
+		};
+		render(BoxSettings, { box, admin: false });
+		expect(await screen.findByText(/^Callers hear it until .*2099/)).toBeInTheDocument();
+	});
+
 	test('the admin group shows only with voicemail.edit', async () => {
 		server({});
 		const { unmount } = render(BoxSettings, { box: ownerBox, admin: false });

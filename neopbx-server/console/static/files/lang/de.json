@@ -13834,6 +13834,7 @@
     "set_temporary": "Vorübergehende Ansage abspielen",
     "set_temporary_help": "Anrufer hören sie statt der anderen Ansagen.",
     "set_temporary_missing": "Nimm zuerst eine vorübergehende Ansage auf oder lade sie hoch.",
+    "set_temporary_until": "Anrufer hören sie bis {time}.",
     "srv_archive_after": "Archivieren nach (Tagen)",
     "srv_archive_after_help": "0 kopiert jede Nachricht innerhalb einer Stunde. Die Nachrichten bleiben auf dem Server.",
     "srv_archive_copies_stay": "Kopien gelöschter Nachrichten, die sich nicht entfernen ließen: {count}. {error}",

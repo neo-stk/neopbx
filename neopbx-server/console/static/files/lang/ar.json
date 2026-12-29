@@ -13843,6 +13843,7 @@
     "set_temporary": "تشغيل التحية المؤقتة",
     "set_temporary_help": "يسمعها المتصلون بدلًا من التحيات الأخرى.",
     "set_temporary_missing": "سجّل أو ارفع تحية مؤقتة أولًا.",
+    "set_temporary_until": "يسمعها المتصلون حتى {time}.",
     "srv_archive_after": "الأرشفة بعد (أيام)",
     "srv_archive_after_help": "القيمة 0 تنسخ كل رسالة خلال ساعة. تبقى الرسائل على الخادم.",
     "srv_archive_copies_stay": "نسخ رسائل محذوفة تعذرت إزالتها: {count}. {error}",

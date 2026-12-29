@@ -13834,6 +13834,7 @@
     "set_temporary": "Az ideiglenes köszöntés lejátszása",
     "set_temporary_help": "A hívók ezt hallják a többi köszöntés helyett.",
     "set_temporary_missing": "Előbb vegyél fel vagy tölts fel egy ideiglenes köszöntést.",
+    "set_temporary_until": "A hívók ezt hallják eddig: {time}.",
     "srv_archive_after": "Archiválás ennyi nap után",
     "srv_archive_after_help": "0 esetén minden üzenet egy órán belül átmásolódik. Az üzenetek a szerveren maradnak.",
     "srv_archive_copies_stay": "Törölt üzenetek másolatai, amelyeket nem sikerült eltávolítani: {count}. {error}",

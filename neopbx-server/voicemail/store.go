@@ -550,6 +550,10 @@ func UpdateBox(ctx context.Context, tx *store.Tx, b Box, p Patch, languages []st
 		}
 		b.Language = *p.Language
 	}
+	if p.TemporaryGreeting != nil && *p.TemporaryGreeting && b.TemporaryUntil != nil && !b.TemporaryUntil.After(now) {
+		// Switched on again after its time was over, it starts without one
+		b.TemporaryUntil = nil
+	}
 	if p.TemporaryUntil != nil {
 		if p.TemporaryUntil.IsZero() {
 			b.TemporaryUntil = nil

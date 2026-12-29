@@ -13834,6 +13834,7 @@
     "set_temporary": "De tijdelijke begroeting afspelen",
     "set_temporary_help": "Bellers horen hem in plaats van de andere begroetingen.",
     "set_temporary_missing": "Neem eerst een tijdelijke begroeting op of upload er een.",
+    "set_temporary_until": "Bellers horen hem tot {time}.",
     "srv_archive_after": "Archiveren na (dagen)",
     "srv_archive_after_help": "0 kopieert elk bericht binnen een uur. De berichten blijven op de server.",
     "srv_archive_copies_stay": "Kopieën van verwijderde berichten die niet weg konden: {count}. {error}",

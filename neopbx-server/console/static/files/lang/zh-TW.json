@@ -13834,6 +13834,7 @@
     "set_temporary": "播放暫時問候語",
     "set_temporary_help": "來電者會聽到它，而不是其他問候語。",
     "set_temporary_missing": "請先錄製或上傳暫時問候語。",
+    "set_temporary_until": "來電者會聽到它，直到 {time}。",
     "srv_archive_after": "幾天後封存",
     "srv_archive_after_help": "0 表示在一小時內複製每則留言。留言仍保留在伺服器上。",
     "srv_archive_copies_stay": "無法移除的已刪除留言副本：{count}。{error}",

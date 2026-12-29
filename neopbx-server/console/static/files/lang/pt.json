@@ -13834,6 +13834,7 @@
     "set_temporary": "Tocar a saudação temporária",
     "set_temporary_help": "Quem liga a ouve no lugar das outras saudações.",
     "set_temporary_missing": "Primeiro grave ou envie uma saudação temporária.",
+    "set_temporary_until": "Quem liga a ouve até {time}.",
     "srv_archive_after": "Arquivar depois de (dias)",
     "srv_archive_after_help": "0 copia cada mensagem no prazo de uma hora. As mensagens ficam no servidor.",
     "srv_archive_copies_stay": "Cópias de mensagens eliminadas que não foi possível remover: {count}. {error}",

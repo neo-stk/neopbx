@@ -163,7 +163,7 @@ func (a *leave) greetingMedia() []any {
 	}
 	b := a.box
 	switch {
-	case b.TemporaryGreeting && a.greetings[GreetingTemporary] != "" && (b.TemporaryUntil == nil || a.s.Now().Before(b.TemporaryUntil.Time)):
+	case b.temporaryOn(a.s.Now()) && a.greetings[GreetingTemporary] != "":
 		return []any{ref(GreetingTemporary)}
 	case a.reason == ReasonBusy && a.greetings[GreetingBusy] != "":
 		return []any{ref(GreetingBusy)}

@@ -13834,6 +13834,7 @@
     "set_temporary": "Toista tilapäinen tervehdys",
     "set_temporary_help": "Soittajat kuulevat sen muiden tervehdysten sijaan.",
     "set_temporary_missing": "Nauhoita tai lataa ensin tilapäinen tervehdys.",
+    "set_temporary_until": "Soittajat kuulevat sen {time} asti.",
     "srv_archive_after": "Arkistoi (päivän päästä)",
     "srv_archive_after_help": "0 kopioi jokaisen viestin tunnin kuluessa. Viestit jäävät palvelimelle.",
     "srv_archive_copies_stay": "Poistettujen viestien kopioita, joita ei voitu poistaa: {count}. {error}",

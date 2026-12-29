@@ -9,6 +9,7 @@
 	import { untrack } from 'svelte';
 	import { DELIVERIES, setPin, unlockBox, updateBox, type Box, type Delivery } from '#lib/api/voicemail.ts';
 	import type { RecordingTranscripts } from '#lib/api/speech.ts';
+	import { formatDateTime } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { transcriptOptions } from '#lib/speech/transcripts.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -25,7 +26,14 @@
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
-	import { DELIVERY_KEY, boxChange, boxValues, pinShapeOk, type BoxValues } from './voicemail.ts';
+	import {
+		DELIVERY_KEY,
+		boxChange,
+		boxValues,
+		pinShapeOk,
+		temporaryOn,
+		type BoxValues
+	} from './voicemail.ts';
 
 	interface Props {
 		box: Box;
@@ -285,9 +293,11 @@
 		<SettingRow
 			id="vm-temporary-on"
 			label={t('voicemail.set_temporary')}
-			help={box.greetings.includes('temporary')
-				? t('voicemail.set_temporary_help')
-				: t('voicemail.set_temporary_missing')}
+			help={!box.greetings.includes('temporary')
+				? t('voicemail.set_temporary_missing')
+				: box.temporary_until && temporaryOn(box)
+					? t('voicemail.set_temporary_until', { time: formatDateTime(box.temporary_until) })
+					: t('voicemail.set_temporary_help')}
 			checked={draft.values.temporary_greeting}
 			changed={draft.isChanged('temporary_greeting')}
 			onchange={(on) => draft.set('temporary_greeting', on)}

@@ -13834,6 +13834,7 @@
     "set_temporary": "Spill av den midlertidige hilsenen",
     "set_temporary_help": "Innringere hører den i stedet for de andre hilsenene.",
     "set_temporary_missing": "Spill inn eller last opp en midlertidig hilsen først.",
+    "set_temporary_until": "Innringere hører den til {time}.",
     "srv_archive_after": "Arkiver etter (dager)",
     "srv_archive_after_help": "0 kopierer hver melding innen en time. Meldingene blir på serveren.",
     "srv_archive_copies_stay": "Kopier av slettede meldinger som ikke kunne fjernes: {count}. {error}",

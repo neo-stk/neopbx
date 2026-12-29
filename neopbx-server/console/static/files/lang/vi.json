@@ -13834,6 +13834,7 @@
     "set_temporary": "Phát lời chào tạm thời",
     "set_temporary_help": "Người gọi nghe lời chào này thay cho các lời chào khác.",
     "set_temporary_missing": "Hãy ghi âm hoặc tải lên lời chào tạm thời trước.",
+    "set_temporary_until": "Người gọi nghe lời chào này đến {time}.",
     "srv_archive_after": "Lưu trữ sau (ngày)",
     "srv_archive_after_help": "0 sao chép mỗi tin nhắn trong vòng một giờ. Tin nhắn vẫn nằm trên máy chủ.",
     "srv_archive_copies_stay": "Bản sao của tin nhắn đã xóa không gỡ bỏ được: {count}. {error}",

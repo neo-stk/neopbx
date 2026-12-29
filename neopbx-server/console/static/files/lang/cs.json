@@ -13837,6 +13837,7 @@
     "set_temporary": "Přehrávat dočasný pozdrav",
     "set_temporary_help": "Volající ho uslyší místo ostatních pozdravů.",
     "set_temporary_missing": "Nejdřív namluv nebo nahraj dočasný pozdrav.",
+    "set_temporary_until": "Volající ho uslyší do {time}.",
     "srv_archive_after": "Archivovat po (dnech)",
     "srv_archive_after_help": "0 zkopíruje každou zprávu do hodiny. Zprávy zůstávají na serveru.",
     "srv_archive_copies_stay": "Kopie smazaných zpráv, které nešlo odstranit: {count}. {error}",

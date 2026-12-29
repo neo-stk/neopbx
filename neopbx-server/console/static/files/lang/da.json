@@ -13834,6 +13834,7 @@
     "set_temporary": "Afspil den midlertidige hilsen",
     "set_temporary_help": "Opkaldere hører den i stedet for de andre hilsner.",
     "set_temporary_missing": "Indtal eller upload først en midlertidig hilsen.",
+    "set_temporary_until": "Opkaldere hører den indtil {time}.",
     "srv_archive_after": "Arkivér efter (dage)",
     "srv_archive_after_help": "0 kopierer hver besked inden for en time. Beskederne bliver på serveren.",
     "srv_archive_copies_stay": "Kopier af slettede beskeder, der ikke kunne fjernes: {count}. {error}",

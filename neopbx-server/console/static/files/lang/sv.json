@@ -13834,6 +13834,7 @@
     "set_temporary": "Spela den tillfälliga hälsningen",
     "set_temporary_help": "Uppringare hör den i stället för de andra hälsningarna.",
     "set_temporary_missing": "Spela in eller ladda upp en tillfällig hälsning först.",
+    "set_temporary_until": "Uppringare hör den till {time}.",
     "srv_archive_after": "Arkivera efter (dagar)",
     "srv_archive_after_help": "0 kopierar varje meddelande inom en timme. Meddelandena ligger kvar på servern.",
     "srv_archive_copies_stay": "Kopior av raderade meddelanden som inte kunde tas bort: {count}. {error}",

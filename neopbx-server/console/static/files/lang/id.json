@@ -13834,6 +13834,7 @@
     "set_temporary": "Putar salam sementara",
     "set_temporary_help": "Penelepon mendengarnya sebagai ganti salam lain.",
     "set_temporary_missing": "Rekam atau unggah salam sementara terlebih dahulu.",
+    "set_temporary_until": "Penelepon mendengarnya sampai {time}.",
     "srv_archive_after": "Arsipkan setelah (hari)",
     "srv_archive_after_help": "0 menyalin setiap pesan dalam satu jam. Pesan tetap ada di server.",
     "srv_archive_copies_stay": "Salinan pesan terhapus yang tidak bisa dihapus: {count}. {error}",

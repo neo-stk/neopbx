@@ -13834,6 +13834,7 @@
     "set_temporary": "임시 인사말 재생",
     "set_temporary_help": "발신자는 다른 인사말 대신 이것을 듣습니다.",
     "set_temporary_missing": "먼저 임시 인사말을 녹음하거나 업로드하세요.",
+    "set_temporary_until": "발신자는 {time}까지 이것을 듣습니다.",
     "srv_archive_after": "보관 전환 기간(일)",
     "srv_archive_after_help": "0이면 각 메시지를 한 시간 안에 복사합니다. 메시지는 서버에 남습니다.",
     "srv_archive_copies_stay": "삭제된 메시지 중 사본을 제거하지 못한 수: {count}. {error}",

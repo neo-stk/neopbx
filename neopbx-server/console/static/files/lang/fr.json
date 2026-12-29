@@ -13834,6 +13834,7 @@
     "set_temporary": "Diffuser l'annonce temporaire",
     "set_temporary_help": "Les appelants l'entendent à la place des autres annonces.",
     "set_temporary_missing": "Enregistre ou téléverse d'abord une annonce temporaire.",
+    "set_temporary_until": "Les appelants l'entendent jusqu'au {time}.",
     "srv_archive_after": "Archiver après (jours)",
     "srv_archive_after_help": "0 copie chaque message dans l’heure. Les messages restent sur le serveur.",
     "srv_archive_copies_stay": "Copies de messages supprimés qui n'ont pas pu être retirées : {count}. {error}",

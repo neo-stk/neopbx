@@ -13834,6 +13834,7 @@
     "set_temporary": "Play the temporary greeting",
     "set_temporary_help": "Callers hear it instead of the other greetings.",
     "set_temporary_missing": "Record or upload a temporary greeting first.",
+    "set_temporary_until": "Callers hear it until {time}.",
     "srv_archive_after": "Archive after (days)",
     "srv_archive_after_help": "0 copies each message within the hour. The messages stay on the server.",
     "srv_archive_copies_stay": "Copies of deleted messages that could not be removed: {count}. {error}",

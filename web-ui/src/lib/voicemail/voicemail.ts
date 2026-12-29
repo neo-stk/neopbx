@@ -77,6 +77,11 @@ export interface BoxValues {
 	transcripts: RecordingTranscripts;
 }
 
+/** Whether the temporary greeting plays now: once its time is over it is off, whatever the box says */
+export function temporaryOn(b: Pick<Box, 'temporary_greeting' | 'temporary_until'>): boolean {
+	return b.temporary_greeting && (!b.temporary_until || Date.parse(b.temporary_until) > Date.now());
+}
+
 export function boxValues(b: Box | null): BoxValues {
 	return {
 		enabled: b?.enabled ?? true,
@@ -85,7 +90,7 @@ export function boxValues(b: Box | null): BoxValues {
 		play_caller_id: b?.play_caller_id ?? true,
 		play_received_at: b?.play_received_at ?? true,
 		language: b?.language ?? '',
-		temporary_greeting: b?.temporary_greeting ?? false,
+		temporary_greeting: !!b && temporaryOn(b),
 		delivery: b?.delivery ?? 'notify',
 		mail_address: b?.mail_address ?? '',
 		name: b?.name ?? '',

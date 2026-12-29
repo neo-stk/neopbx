@@ -67,7 +67,8 @@ func (s *Service) writeGreeting(parent string, c media.Converted, original []byt
 
 // PutGreeting stores a greeting of a box in the transaction and returns
 // the folder of the greeting it replaced, for RemoveFiles after the
-// commit. A temporary greeting switches the temporary greeting on.
+// commit. A temporary greeting switches the temporary greeting on, without
+// a time that is over.
 func PutGreeting(ctx context.Context, tx *store.Tx, boxID int64, kind, folder, ext, source string, durationMS, by int64, now time.Time) (string, error) {
 	if !validGreeting(kind) {
 		return "", ErrGreetingKind
@@ -78,7 +79,8 @@ func PutGreeting(ctx context.Context, tx *store.Tx, boxID int64, kind, folder, e
 		return "", err
 	}
 	if kind == GreetingTemporary {
-		if _, err := tx.Exec(ctx, `UPDATE voicemail_boxes SET temporary_greeting = 1 WHERE id = ?`, boxID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE voicemail_boxes SET temporary_greeting = 1,
+			temporary_until = CASE WHEN temporary_until > ? THEN temporary_until END WHERE id = ?`, store.TimeValue(now), boxID); err != nil {
 			return "", err
 		}
 	}
