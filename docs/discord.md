@@ -175,6 +175,7 @@ and who ended it. It can notify one role, once, when it is written.
   role now, by the roles Discord sends with the press, and that the call is still in the state the button was for. A second press, or
   two people at once, do one thing. Whoever may not press or comes too late is told so in a message only they
   see. The audit log has each press that counted, with the person's Discord id.
+- When the last person leaves the voice channel, the message says that the caller waits, and when somebody is back, that they talk again since then.
 - A mute belongs to who set it: a caller muted in Discord stays muted until **Unmute** there, and hears the mute tone when
   they press 1; a caller who muted themselves stays muted when Discord takes back its own mute.
 - A message changes at most once a second. What comes in between is left out, the last state is always written.

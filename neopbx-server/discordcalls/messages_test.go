@@ -231,6 +231,8 @@ func TestOneMessageFollowsACall(t *testing.T) {
 	w.says("Answered by <@1600000000000000001>", "Mute", "Send on", "Hang up")
 	w.state(engine.DiscordTalking, func(d *engine.DiscordCall) { d.Muted = true })
 	w.says("The caller is muted.", "Unmute", "Send on", "Hang up")
+	w.state(engine.DiscordWaiting, func(d *engine.DiscordCall) { d.Muted = false })
+	w.says("has been waiting in the channel since", "Send on", "Hang up")
 	w.state(engine.DiscordOver, func(d *engine.DiscordCall) { d.Reason = "left" })
 	m = w.says("ended at <t:")
 	for _, c := range m.Contents {

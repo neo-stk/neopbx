@@ -1497,6 +1497,8 @@ func (e *Engine) discordPeople(r *discordRoom, link DiscordLink) {
 			a.met = true
 			a.answered(a.call)
 			a.tell(a.call, DiscordTalking)
+		} else {
+			a.tell(a.call, DiscordWaiting)
 		}
 		a.waitAlone(a.call)
 		if !a.call.ended && a.call.dirty {

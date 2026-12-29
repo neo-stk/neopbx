@@ -307,6 +307,28 @@ func TestDiscordSendsACallerOn(t *testing.T) {
 	}
 }
 
+// The message says that a caller waits once the last person left the channel,
+// and since when they talk once somebody is back.
+func TestTheMessageSaysWhenACallerIsLeftAlone(t *testing.T) {
+	w, h := messageWorld(t, Ref{})
+	w.a1.Dial("850")
+	w.until("the talk", func() bool { return h.last().State == DiscordTalking })
+	first := h.last().Since
+	w.advance(time.Minute)
+	w.peer.link(0).setPeople(0)
+	w.until("the caller to be alone", func() bool { return h.last().State == DiscordWaiting })
+	w.advance(time.Minute)
+	w.peer.link(0).setPeople(1)
+	w.until("the second talk", func() bool { return h.last().State == DiscordTalking })
+	if got := h.last().Since.Sub(first); got < 2*time.Minute {
+		t.Fatalf("the second talk began %s after the first", got)
+	}
+	w.a1.HangUp()
+	w.until("the call to end", w.ended("c1"))
+	wantSegments(t, w.call("c1"), "discord_channel:alice:left")
+	w.assertClean()
+}
+
 // A call the channel does not let in is no message at all.
 func TestARefusedCallerIsNotTold(t *testing.T) {
 	w, h, _ := ringingWorld(t, DiscordNotAllowed)
