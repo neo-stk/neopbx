@@ -54,7 +54,11 @@ type waitingCall struct {
 
 // lineTry is a call the site's own line dials. waiting.mu guards it.
 type lineTry struct {
-	key    string // of the INVITE it is for, "" while the phone calls again
+	key string // of the INVITE it is for, "" while the phone calls again
+	// number and seq are the number and the CSeq of the INVITE the server answered
+	// with a challenge: the phone's next one has the same number and a higher CSeq.
+	number string
+	seq    uint64
 	giveUp func(server bool)
 	// moves tells the line's call of the phone's new INVITE.
 	moves func(flow string, invite []byte)
@@ -165,7 +169,14 @@ func (w *waiting) note(m *sbc.Message, n newCall) bool {
 	if r.calls >= maxWaiting || r.bytes+c.size() > maxWaitingBytes {
 		return false
 	}
-	if t := w.moving[tryKey(n.flow, m)]; t != nil && n.number != "" {
+	t := w.moving[tryKey(n.flow, m)]
+	switch {
+	case t == nil:
+	case m.CSeqNumber() <= t.seq:
+		// The INVITE from before the challenge once more: the phone is done with it, so
+		// the line does not try it
+		c.tried = true
+	case n.number == t.number:
 		delete(w.moving, tryKey(n.flow, m))
 		t.key, c.try, c.trying = key, t, true
 		t.moves(n.flow, n.raw)
@@ -218,7 +229,7 @@ func (w *waiting) answered(flow string, m *sbc.Message) (late bool) {
 			return true
 		}
 		if t := c.try; t != nil && (m.Status == 401 || m.Status == 407) {
-			w.challenged(tryKey(flow, m), t)
+			w.challenged(tryKey(flow, m), t, c.number, m.CSeqNumber())
 		} else if t != nil {
 			t.giveUp(true)
 		}
@@ -312,16 +323,19 @@ func tryKey(flow string, m *sbc.Message) string {
 	return at.Addr().String() + "|" + m.CallID()
 }
 
-// challenged keeps a try at the line for the phone's next INVITE. w.mu is held.
-func (w *waiting) challenged(key string, t *lineTry) {
+// challenged keeps a try at the line for the phone's next INVITE, which follows the
+// one with this number and CSeq. w.mu is held.
+func (w *waiting) challenged(key string, t *lineTry, number string, seq uint64) {
 	if w.moving == nil {
 		w.moving = map[string]*lineTry{}
 	}
 	if old := w.moving[key]; old != nil {
 		old.giveUp(false)
+		close(old.moved)
 	}
 	moved := make(chan struct{})
 	w.moving[key], t.key, t.moved = t, "", moved
+	t.number, t.seq = number, seq
 	time.AfterFunc(phoneCallsAgain, func() {
 		w.mu.Lock()
 		defer w.mu.Unlock()

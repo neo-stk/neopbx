@@ -266,9 +266,10 @@ nobody speaks on; the gateway cancels it as soon as it reaches the server.
   and a tunnel that is silent gets it 5 seconds after it was dialled, because the line may only stand
   still. The server's first word ends the try at the line; a refusal of the server does not, and neither does its
   question for the phone's password (`401`), which Asterisk asks at every call. The line goes on with the phone's
-  second `INVITE`, until the server has taken that one or the line rings. A phone that does not call again within 5
-  seconds ends the try. When the 20
-  seconds are over and there is no server, the phone hears `503`.
+  second `INVITE`, until the server has taken that one or the line rings. That `INVITE` has the same `Call-ID` and
+  number and a higher `CSeq`. When none comes within 5 seconds, as from a phone that takes a new `Call-ID` for it,
+  the try ends and the server alone has the call. When the 20 seconds are over and there is no server, the phone
+  hears `503`.
 - **A call stays where it is.** Once it rings on the line it stays there when the server is back, and
   one that was answered ends only when one of the two hangs up. If the phone's confirmation of the
   answer never comes, the call goes on as long as the phone sends or answers anything.
@@ -287,7 +288,8 @@ nobody speaks on; the gateway cancels it as soon as it reaches the server.
   call log and the event log and tells the people on site ([who hears of an emergency
   call](trunks-and-call-rules.md)). Their phones ring only for a call of the last 5 minutes. Until the
   server has written a call down, the gateway keeps it in `line-calls.json`, at most 200. The server writes down
-  500 calls of a site at once, and further ones one every 10 seconds, in the order they came.
+  500 calls of a site at once, and further ones one every 10 seconds, in the order they came. A site has one queue
+  for them, also when its tunnel comes back in between.
 - **The number shown** is the site's emergency caller ID, in From and `P-Asserted-Identity`. Whether the
   device or its line uses it is up to them.
 - **Audio** goes through the gateway, from the phone to the device. The two agree on the codec

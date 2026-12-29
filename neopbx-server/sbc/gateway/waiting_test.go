@@ -355,3 +355,34 @@ func TestACallAtTheLineGoesToTheServerToo(t *testing.T) {
 		t.Error("the line does not have the call it took")
 	}
 }
+
+// Two tries of a phone at the same call, each waiting for its next INVITE: the newer one
+// replaces the older one, which does not wait on.
+func TestATryThatIsReplacedDoesNotWait(t *testing.T) {
+	var w waiting
+	gaveUp := make(chan string, 2)
+	try := func(name string) *lineTry {
+		return &lineTry{giveUp: func(bool) { gaveUp <- name }, moves: func(string, []byte) {}}
+	}
+	first, second := try("first"), try("second")
+	challenged := func(l *lineTry) {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.challenged("192.168.1.20|sos", l, "112", 1)
+	}
+	challenged(first)
+	over := make(chan *waitingCall)
+	go func() { over <- w.taken(first, func() {}) }()
+	challenged(second)
+	select {
+	case c := <-over:
+		if c != nil {
+			t.Error("the try that was replaced has the call")
+		}
+	case <-time.After(phoneCallsAgain / 2):
+		t.Fatal("the try that was replaced waits on")
+	}
+	if name := <-gaveUp; name != "first" {
+		t.Errorf("the %s try ends", name)
+	}
+}
