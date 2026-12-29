@@ -1565,7 +1565,7 @@ class ChatThreadController extends Notifier<ChatThreadState> {
         }
         state = state.copyWith(messages: merged);
         // After an id the server answers the oldest first, and never says that there are more
-        if (afterId == null || page.items.length < limit) break;
+        if (afterId == null || page.items.length < limit || page.items.last.id == afterId) break;
         afterId = page.items.last.id;
       }
       await _cache.writeMessages(systemId, conversationId, merged);

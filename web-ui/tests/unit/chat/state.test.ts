@@ -82,6 +82,16 @@ describe('ChatState', () => {
 		s.onEvent({ type: 'resync' });
 		await vi.waitFor(() => expect(s.messages.at(-1)?.id).toBe('412'));
 		expect(s.messages).toHaveLength(403);
+		// A server that gives the same messages again is not asked forever
+		let asked = 0;
+		api.listMessages.mockImplementation(async (_: string, q: { after_id?: string; limit: number }) => {
+			if (q.after_id && ++asked > 5) throw new Error('asked forever');
+			return page(all.slice(-q.limit));
+		});
+		s.onEvent({ type: 'resync' });
+		await vi.waitFor(() => expect(asked).toBeGreaterThan(0));
+		await new Promise((r) => setTimeout(r, 20));
+		expect(asked).toBe(1);
 	});
 
 	test('nothing is marked read while the tab is hidden', async () => {

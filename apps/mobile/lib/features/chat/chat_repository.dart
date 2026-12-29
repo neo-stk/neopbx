@@ -1089,6 +1089,12 @@ class FakeChatRepository implements ChatRepository {
   ApiException? failSend;
   ApiException? failEdit;
 
+  /// For tests: a read after an id gives the last messages again.
+  bool repeatsMessages = false;
+
+  /// How often messages after an id were read.
+  int newerReads = 0;
+
   /// What the next sends wait for, and a people search by its text.
   Future<void>? holdSend;
   final holdPeople = <String, Future<void>>{};
@@ -1441,7 +1447,11 @@ class FakeChatRepository implements ChatRepository {
     if (failMessages != null) throw failMessages!;
     final all = _messages[id] ?? const <ChatMessage>[];
     if (afterId != null && afterId.isNotEmpty) {
-      final newer = all.where((m) => compareChatIds(m.id, afterId) > 0).take(limit).toList();
+      newerReads++;
+      if (repeatsMessages && newerReads > 5) throw StateError('asked forever');
+      final newer = repeatsMessages
+          ? all.sublist(max(0, all.length - limit))
+          : all.where((m) => compareChatIds(m.id, afterId) > 0).take(limit).toList();
       return ChatMessagePage(items: newer, total: all.length, limit: limit, offset: 0, hasMore: false);
     }
     final end = max(0, all.length - offset);
