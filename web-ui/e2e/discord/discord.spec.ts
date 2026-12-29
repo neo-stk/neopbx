@@ -91,6 +91,11 @@ test('a call flow connects a call to the channel and goes on when nobody is ther
 	await expect(settings.getByLabel('Seconds it rings')).toHaveCount(0);
 	await settings.getByLabel('When a call comes').selectOption({ label: 'Ring first' });
 	await expect(settings.getByLabel('Seconds it rings')).toHaveValue('30');
+	// Such a call sounds like one unless the step says otherwise, whatever the channel has
+	await settings.getByText('More settings').click();
+	const waiting = settings.getByLabel('While waiting');
+	await expect(waiting).toHaveValue('ringing');
+	await expect(waiting.getByRole('option', { name: 'As the channel' })).toHaveCount(0);
 	// Nobody there and not reachable share a line until they lead to different places
 	await expect(openEnds(page)).toHaveCount(1);
 	await addStep(page, openEnds(page).first(), 'Put the call through');
