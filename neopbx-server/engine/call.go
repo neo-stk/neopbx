@@ -537,6 +537,9 @@ type Call struct {
 	// channels, adoptFailed set once a write failed (adopt.go).
 	adoptWritten string
 	adoptFailed  bool
+	// adoptRang is the last one when it says that the call rings: it stands while
+	// the call is connected (connecting).
+	adoptRang string
 	// adoptOn are the channels the last snapshot was written on.
 	adoptOn []asterisk.ChannelID
 	// takingOver is set while the application of an adopted call is made
