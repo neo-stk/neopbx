@@ -262,10 +262,13 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
       return;
     }
     final gen = ++_loadGeneration;
+    // A message deleted or taken back meanwhile: what was read counts it wrong
+    bool deletionChanged() => !identical(state.value?.pendingDelete, current.pendingDelete);
     try {
       final boxes = await _repo.listMyBoxes();
       if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
+      if (deletionChanged()) return await refresh();
       final selected =
           boxes.where((b) => b.id == current.selectedBoxId).firstOrNull ??
           boxes.where((b) => b.own).firstOrNull ??
@@ -285,25 +288,33 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
       final page = await _repo.listMessages(selected.id, filter: current.filter, limit: _pageSize, offset: 0);
       if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
-      final pendingId = current.pendingDelete?.message.id;
+      if (deletionChanged()) return await refresh();
+      final pending = current.pendingDelete?.message;
+      final pendingId = pending?.id;
       final visible = pendingId == null ? page.items : page.items.where((m) => m.id != pendingId).toList();
-      final keepExpanded = current.expandedMessageId != null && visible.any((m) => m.id == current.expandedMessageId);
+      final latest = state.value ?? current;
+      final keepExpanded = latest.expandedMessageId != null && visible.any((m) => m.id == latest.expandedMessageId);
       state = AsyncData(
-        current.copyWith(
-          boxes: boxes,
+        latest.copyWith(
+          // The server still counts the message that waits for Undo
+          boxes: pending == null
+              ? boxes
+              : _adjustBoxCount(boxes, pending.boxId, newDelta: pending.heard ? 0 : -1, totalDelta: -1),
           selectedBoxId: selected.id,
           messages: visible,
           totalMessages: pendingId == null ? page.total : (page.total - (page.items.length - visible.length)),
           loadingMessages: false,
           clearMessagesError: true,
-          expandedMessageId: keepExpanded ? current.expandedMessageId : null,
+          expandedMessageId: keepExpanded ? latest.expandedMessageId : null,
           clearExpanded: !keepExpanded,
         ),
       );
     } on Object catch (e) {
       if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
-      state = AsyncData(current.copyWith(loadingMessages: false, messagesError: e));
+      if (deletionChanged()) return await refresh();
+      final latest = state.value ?? current;
+      state = AsyncData(latest.copyWith(loadingMessages: false, messagesError: e));
     }
   }
 
