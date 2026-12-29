@@ -192,6 +192,33 @@ func TestTheAdvancedSettingsSearchAndNameTheSource(t *testing.T) {
 	})
 }
 
+func TestTheAdvancedSettingsAnswerInTheReadersLanguage(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		de := s.client("192.0.2.90")
+		de.cookies, de.headers = owner.cookies, map[string]string{"Accept-Language": "de"}
+		about := func(c *client, q string) map[string]string {
+			out := map[string]string{}
+			for _, it := range c.do("GET", "/api/system/parameters?q="+q, nil).want(t, 200, q).items() {
+				p := it.(map[string]any)
+				out[p["name"].(string)] = p["about"].(string)
+			}
+			return out
+		}
+		if got := about(owner, "NEOPBX_SIP_TLS_PORT")["NEOPBX_SIP_TLS_PORT"]; got != "Port of SIP over TLS." {
+			t.Errorf("English: %q", got)
+		}
+		// The word of the reader's language finds a setting, and so does the English one
+		for _, q := range []string{"Ansagenpaketen", "archives"} {
+			got := about(de, q)
+			if len(got) != 1 || got["NEOPBX_SOUND_PACKS_DIR"] != "Ordner mit Archiven von Ansagenpaketen, die der Server beim Start installiert." {
+				t.Errorf("German, %s: %v", q, got)
+			}
+		}
+	})
+}
+
 func TestTheStandbySettingsNeedTheRestoreRight(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)

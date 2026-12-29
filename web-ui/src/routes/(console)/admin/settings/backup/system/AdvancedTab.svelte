@@ -4,8 +4,8 @@
   the environment, the default) and whether a change needs a restart.
   Read only: environment settings are changed in the env file, saved ones
   on their pages. Secrets show only whether they are set. The search and
-  the source filter go to the server; the descriptions are the settings
-  table's English lines.
+  the source filter go to the server, which answers the descriptions in the
+  reader's language.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -116,7 +116,7 @@
 				<ListRow title={p.name}>
 					{#snippet sub()}{@render valueText(p)},
 						{p.restart ? t('system.advanced.restart') : t('system.advanced.on_its_page')}
-						<span class="about" lang="en" dir="ltr">{p.about}</span>{/snippet}
+						<span class="about">{p.about}</span>{/snippet}
 					{#snippet end()}<Tag label={t(SOURCE_KEY[p.source])} />{/snippet}
 				</ListRow>
 			{:else}

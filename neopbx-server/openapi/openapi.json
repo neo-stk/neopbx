@@ -106608,7 +106608,7 @@
           },
           "about": {
             "type": "string",
-            "description": "What it does, in English."
+            "description": "What it does, in the reader's language."
           }
         },
         "description": "A documented setting of the server."

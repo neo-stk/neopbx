@@ -154,9 +154,9 @@ The sender's name and address are the mail settings' (Settings, Mail).
 
 `?q=` searches the name, the saved key and the text; `?source=` keeps one source. The list is
 read only: environment settings are changed in the env file (`NEOPBX_ENV_FILE`) and take a
-restart, saved settings on their pages. The texts (`about`) are the English lines of the settings
-table, as the env file template has them; they are not translated yet
-(#606).
+restart, saved settings on their pages. The texts (`about`) come in the reader's language from
+`server.parameters.*` of the language files. Their English is the line of the settings table
+(`console/config`), which the env file template has too; a test keeps the two equal.
 
 This is NeoPBX's form of 3CX's parameters table. NeoDesk's `advancedconfig` edits configuration
 files on disk; NeoPBX does not copy it, because the native install's unit cannot write its env

@@ -30,8 +30,15 @@ type Parameter struct {
 	// of the environment does. A saved setting applies as its page says.
 	Restart bool `json:"restart"`
 	// About is the setting's line of the table in English, as the env file
-	// template carries it.
+	// template carries it. The route answers the text of TextKey in the
+	// reader's language instead.
 	About string `json:"about"`
+}
+
+// TextKey is the language key of what a setting does:
+// server.parameters.sip_port for NEOPBX_SIP_PORT.
+func TextKey(env string) string {
+	return "server.parameters." + strings.ToLower(strings.TrimPrefix(env, "NEOPBX_"))
 }
 
 // secretSetting reports whether a setting holds a secret or a value with
