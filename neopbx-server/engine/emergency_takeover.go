@@ -120,7 +120,9 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	// can have failed, and its line's other server
 	var was []adoptHop
 	if fresh && snapHop != nil {
-		left := s.Dial == nil || leftFor(hop, s.Dial.Ends)
+		left := s.Dial == nil || leftFor(hop, s.Dial.Ends) || !snapHop.HangupAt.IsZero() ||
+			// Or for saying nothing, in the short first round
+			s.Dial.Pass == 0 && !snapHop.Started.IsZero() && hop.StartedAt.Sub(snapHop.Started) >= e.firstWord(line)
 		if left || s.Dial.Location {
 			was = append(was, adoptHop{Line: line, Second: second, NoLocation: true})
 		}
@@ -229,7 +231,11 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	if inRoute {
 		o.otherServer(e, other)
 	}
-	if hop == nil && inRoute && s.Dial != nil && snapHop != nil {
+	if hop == nil && inRoute && s.Dial != nil && snapHop != nil && !carried && !snapHop.HangupAt.IsZero() && e.now().Before(s.Dial.Ends) {
+		// It was left for saying nothing (dropSilent)
+		choice.silent = true
+		o.owe(choice)
+	} else if hop == nil && inRoute && s.Dial != nil && snapHop != nil {
 		o.wentUnseen(c, choice, s.Dial.Ends)
 	}
 	c.app = o
@@ -304,8 +310,19 @@ func dialFrom(choices []TrunkChoice, number string, built builtFor, place *adopt
 	}
 	// The hops left at the ring time to go back to (#2264); a snapshot from before
 	// has none
-	refused := func(h adoptHop) bool { return h.Refused }
-	o.left = hopsAgain(slices.DeleteFunc(slices.Clone(place.Left), refused), choices)
+	refused := func(h adoptHop) bool { return h.Refused && !h.Waited }
+	o.left = hopsAgain(slices.DeleteFunc(slices.Clone(place.Left), func(h adoptHop) bool { return h.Refused || h.Waited }), choices)
+	for _, h := range place.Left {
+		if !h.Waited {
+			continue
+		}
+		for _, ch := range hopsAgain([]adoptHop{h}, choices) {
+			if !rings(ch) {
+				ch.silent = !h.Refused
+				o.owe(ch)
+			}
+		}
+	}
 	o.again, o.pass = hopsAgain(place.Again, choices), place.Pass
 	for i, ch := range hopsAgain(slices.DeleteFunc(slices.Clone(place.Left), func(h adoptHop) bool { return !refused(h) }), choices) {
 		if !rings(ch) {

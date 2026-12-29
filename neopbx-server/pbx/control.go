@@ -177,14 +177,19 @@ var errStoodStill = errors.New("asterisk stood still during the check of a line"
 // every second: the first check may go out over a TCP or TLS connection that died
 // with the provider's server. The calls that wait for the same line share its looks
 // and its checks.
-func LineAnswers(c Controller) func(ctx context.Context, endpoint string) (bool, error) {
+//
+// anew is for a line whose provider said nothing to a call, which Asterisk may call
+// available until its next check: then only an answer from now on counts. Asterisk
+// measures the time of every answer, so a new one shows in that.
+func LineAnswers(c Controller) func(ctx context.Context, endpoint string, anew bool) (bool, error) {
 	lines := &lineAsks{c: c, asks: map[string]*lineAsk{}, took: map[string]time.Time{}}
-	return func(ctx context.Context, endpoint string) (bool, error) {
+	return func(ctx context.Context, endpoint string, anew bool) (bool, error) {
 		const again = int(lineAsked / lineLooks)
 		n := 0                  // looks since the last check that counts
 		var sent time.Time      // the first check
 		var stands bool         // Asterisk stood still or turned a command away
 		var stood time.Duration // for so long since then
+		was := ""               // the time of the last answer from before
 		timed := func(ask func() error) error {
 			began := time.Now()
 			err := ask()
@@ -209,8 +214,13 @@ func LineAnswers(c Controller) func(ctx context.Context, endpoint string) (bool,
 				out, err = lines.ask(ctx, "pjsip show aor "+endpoint, 0)
 				return err
 			})
-			switch status := ParseContactLines(out)[endpoint].Status; {
-			case err == nil && status == "Avail":
+			contact := ParseContactLines(out)[endpoint]
+			status := contact.Status
+			if err == nil && status == "Avail" && anew && sent.IsZero() {
+				was = contact.RTT
+			}
+			switch {
+			case err == nil && status == "Avail" && (!anew || !sent.IsZero() && (contact.RTT != was || time.Since(sent)-stood >= lineSettles)):
 				if !sent.IsZero() {
 					go lines.checkOnceMore(context.WithoutCancel(ctx), endpoint)
 				}
@@ -221,7 +231,7 @@ func LineAnswers(c Controller) func(ctx context.Context, endpoint string) (bool,
 				// It says nothing of the provider: look again
 				n--
 				stands, stood = true, stood+lineLooks
-			case status != "Unavail":
+			case status != "Unavail" && (status != "Avail" || !anew):
 				return false, nil // Asterisk refused it for something else
 			case n%again == 0:
 				first := sent.IsZero()

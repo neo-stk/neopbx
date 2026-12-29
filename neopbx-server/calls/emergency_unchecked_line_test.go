@@ -585,8 +585,8 @@ func TestAnUncheckedLineGetsTheCallersLocation(t *testing.T) {
 		if r, ok := cfg.Routing.(engine.StaticRouting); ok {
 			delete(r.R.Trunks, calls.TrunkRegistration)
 		}
-		cfg.LineAnswers = func(ctx context.Context, endpoint string) (bool, error) {
-			return pbx.LineAnswers(controlOf(p.Asterisk))(ctx, endpoint)
+		cfg.LineAnswers = func(ctx context.Context, endpoint string, _ bool) (bool, error) {
+			return pbx.LineAnswers(controlOf(p.Asterisk))(ctx, endpoint, false)
 		}
 	})
 	back := providerAway(ctx, t, p)
@@ -626,12 +626,12 @@ func TestAnEmergencyCallOutlastsAnAsteriskThatStandsStillDuringTheCheck(t *testi
 	var back func()
 	setup.Engine = func(p *calls.PBX, cfg *engine.Config) {
 		answers := pbx.LineAnswers(controlOf(p.Asterisk))
-		cfg.LineAnswers = func(ctx context.Context, endpoint string) (bool, error) {
+		cfg.LineAnswers = func(ctx context.Context, endpoint string, _ bool) (bool, error) {
 			once.Do(func() {
 				back()
 				goesOn = standStill(t, p.Asterisk)
 			})
-			return answers(ctx, endpoint)
+			return answers(ctx, endpoint, false)
 		}
 	}
 	p := calls.Start(t, setup)
@@ -719,7 +719,7 @@ func TestALineThatAnsweredItsCheckStaysAvailable(t *testing.T) {
 	time.AfterFunc(500*time.Millisecond, func() { provider.back.Store(true) })
 	began := time.Now()
 	check, over := context.WithTimeout(ctx, 12*time.Second)
-	up, err := pbx.LineAnswers(controlOf(p.Asterisk))(check, engine.TrunkEndpointPrefix+calls.TrunkAddress)
+	up, err := pbx.LineAnswers(controlOf(p.Asterisk))(check, engine.TrunkEndpointPrefix+calls.TrunkAddress, false)
 	over()
 	t.Logf("answered %v after %.1f s", up, time.Since(began).Seconds())
 	if err != nil || !up {

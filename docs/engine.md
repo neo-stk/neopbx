@@ -598,6 +598,29 @@ left, also when the engine had not hung it up yet. A hop with early media and no
 counts as ringing, so it is left and dialled again too. The failsafe does the same in
 `neopbx-failsafe-emergency-next` ([asterisk-config.md](asterisk-config.md)).
 
+**The short first round** (#3262). While the route has another hop, a hop that sends nothing back at all is left after
+4 seconds, 8 over TCP and TLS (`hearLine`, `dropSilent`). It goes to the end of the route (`OutboundDial.owe`,
+`TrunkChoice.waited`), and once the route was tried, those hops have their turn with the emergency ring time. The hops
+Asterisk refused in that round have theirs among them, in the route's order (`queueRefused`). From then on the call
+follows the timetable it would have without the short round (`wholeRounds`), so that nothing comes earlier than that:
+
+- A line that is alone in its turn, because the others failed, is left at its ring time all the same when it was not the
+  last one of the route (`wasNotLast`), and dialled again.
+- When the route is through sooner, because a line refused the call at once now, the time that is left is for checks of
+  the silent and refused hops (`waitsForRoute`). One that answers has its turn at once. A check that fails in that time is
+  not the last one.
+- A hop Asterisk refuses only since the call is later (`refusedTurn`, `Engine.linesDown`) counts for its whole ring time
+  there: without the short round the call would be out for it.
+
+No hop that says nothing is given up while the call goes on: it rests (`OutboundDial.resting`). While a line rings as the
+last one, the resting hops are checked every 10 seconds (`checkResting`), and so are the silent ones the call left. One
+whose provider answers has its turn after the ringing line's ring time. In the end each is dialled once by its address
+(`Trunk.Address`), which Asterisk does not refuse, for 8 seconds, and checked a last time before the call ends.
+
+The snapshot keeps all of it among the hops the dial left: `waited` for one that has its turn to come, `refused` for one
+that rests. A server that does not know the first goes back to it as to any hop it left. A server that takes the call
+over does not leave its ringing hop early.
+
 Asterisk refuses to create a channel to a line whose last check got no answer. The dial goes on to the
 next hop at once and keeps the refused one apart (`OutboundDial.refused`, #3224). Once no hop is left to
 try but those, it has all of them checked again at the same time, beside the loop
@@ -605,13 +628,13 @@ try but those, it has all of them checked again at the same time, beside the loo
 
 - The checks have 4 seconds together (`lineCheckFor`). A hop whose provider answers is dialled as any other,
   with the caller's location where the line takes one, and rings for the emergency ring time while another
-  hop is to go. The rest have failed. Then the dial goes back to the hops it left at the ring time.
+  hop is to go. The rest rest (above). Then the dial goes back to the hops it left at the ring time.
 - The first hop whose provider answers is dialled at once, while the other checks go on: a dead line holds
   up none that lives. It only waits a quarter of a second (`lineOrderFor`) for a hop before it in the route,
   whose answer may be a moment behind. An answer that comes while a line rings counts once that line is
   through; nothing is dialled beside it.
 - When Asterisk refuses the hop again although its provider answered, it is checked once more, in the time
-  left, or in 4 new seconds when that time ran out while a line rang. Then it has failed.
+  left, or in 4 new seconds when that time ran out while a line rang. Then it rests.
 - An error from `Config.LineAnswers` says that Asterisk stood still or turned the commands away, and the
   provider had less than 2 seconds to answer: nobody knows about the line, so it is checked anew, with 4 new
   seconds and 7 times more at most (`lineStands`).

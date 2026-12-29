@@ -36,6 +36,10 @@ type Trunk struct {
 	// Connects: calls go to the provider over TCP or TLS, which open a connection
 	// first, so its first word may take longer.
 	Connects bool
+	// Address and SecondAddress are the SIP addresses of the line's servers
+	// (astconf.Trunk.Address): an emergency call can go there when Asterisk refuses
+	// the line for a check without an answer.
+	Address, SecondAddress string
 	// CallLimit is how many calls the trunk carries at once, inbound and
 	// outbound together; 0 for no limit.
 	CallLimit int

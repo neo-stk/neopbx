@@ -255,6 +255,10 @@ type adoptHop struct {
 	// Refused says that Asterisk refused to dial the hop: it is checked before
 	// the call goes back to it (#3224). An older server just goes back to it.
 	Refused bool `json:"refused,omitempty"`
+	// Waited says that the hop has its turn with its whole ring time to come, after the
+	// short first round (#3262): it said nothing there, or with Refused was not dialled
+	// at all. An older server just goes back to it, or checks it first.
+	Waited bool `json:"waited,omitempty"`
 }
 
 // CompanionTakeover is an optional part of a Companion whose work goes on
