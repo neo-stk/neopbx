@@ -103,7 +103,7 @@ func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 		if err := buildPostgres(ctx, tx, migrations[:version]); err != nil {
 			return err
 		}
-		if err := data.load(ctx, tx, file, target); err != nil {
+		if err := data.load(ctx, tx, tx.Conn(), file, target); err != nil {
 			return err
 		}
 		if err := checkHistory(ctx, tx, migrations[:version]); err != nil {
@@ -192,7 +192,7 @@ func sameHistory(rows interface {
 type ownedSequence struct{ Name, Table, Column string }
 
 // ownedSequences are the sequences of a schema that belong to a column.
-func ownedSequences(ctx context.Context, tx pgx.Tx, schema string) ([]ownedSequence, error) {
+func ownedSequences(ctx context.Context, tx queries, schema string) ([]ownedSequence, error) {
 	rows, err := tx.Query(ctx, `SELECT seq.relname, tab.relname, col.attname
 		FROM pg_catalog.pg_class seq JOIN pg_catalog.pg_namespace ns ON ns.oid = seq.relnamespace
 		JOIN pg_catalog.pg_depend dep ON dep.objid = seq.oid AND dep.deptype IN ('a', 'i')
@@ -206,7 +206,16 @@ func ownedSequences(ctx context.Context, tx pgx.Tx, schema string) ([]ownedSeque
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[ownedSequence])
 }
 
-func (data *postgresData) load(ctx context.Context, tx pgx.Tx, file *os.File, schema string) error {
+// queries is a transaction, or a connection on which each statement is one.
+type queries interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// load puts the rows of a dump into the tables of schema with tx, whose
+// connection is conn.
+func (data *postgresData) load(ctx context.Context, tx queries, conn *pgx.Conn, file *os.File, schema string) error {
 	rows, err := tx.Query(ctx, `SELECT c.relname, c.relkind::text, COALESCE(string_agg(a.attname, ', ' ORDER BY a.attnum), '')
 		FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 		LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
@@ -252,9 +261,6 @@ func (data *postgresData) load(ctx context.Context, tx pgx.Tx, file *os.File, sc
 	if len(data.sequences) > 0 {
 		data.skipped["sequence_positions"] = len(data.sequences)
 	}
-	if _, err := tx.Exec(ctx, `TRUNCATE `+strings.Join(names, ", ")); err != nil {
-		return err
-	}
 	// The references go while the rows come and are checked a table at a time
 	// when they are back: PostgreSQL checks them row by row otherwise, which
 	// takes minutes on a large database.
@@ -277,8 +283,12 @@ func (data *postgresData) load(ctx context.Context, tx pgx.Tx, file *os.File, sc
 		}
 	}
 	for index, block := range tables {
+		// Some migrations put rows into a new table
+		if _, err := tx.Exec(ctx, `TRUNCATE `+names[index]); err != nil {
+			return postgresLoadError(err, "rows for "+names[index])
+		}
 		reader := io.NewSectionReader(file, block.start, block.size)
-		if _, err := tx.Conn().PgConn().CopyFrom(ctx, reader, `COPY `+names[index]+` FROM STDIN`); err != nil {
+		if _, err := conn.PgConn().CopyFrom(ctx, reader, `COPY `+names[index]+` FROM STDIN`); err != nil {
 			return postgresLoadError(err, "rows for "+names[index])
 		}
 	}

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"maps"
 	"os"
 	"path/filepath"
@@ -39,9 +40,10 @@ import (
 // restore before anything of the install changes (MoveError).
 //
 // Rows for PostgreSQL are written as pg_dump writes them, which the swap loads
-// (restorePostgres). Stage loads them once itself, into a schema of its own in
-// a transaction it takes back: a row PostgreSQL refuses shows there and not
-// while the server is stopped.
+// (restorePostgres). Stage loads them once itself, into a schema of its own that
+// it drops again: a row PostgreSQL refuses shows there and not while the server
+// is stopped. The server may run meanwhile, so each step is a transaction of its
+// own: one for all would hold most of the locks PostgreSQL has by default.
 
 // Where the moved database is in the staged folder.
 const (
@@ -370,8 +372,8 @@ func noRoom(err error) error {
 }
 
 // moveToPostgres writes the SQLite database src as a dump into dst and loads
-// it once, in a transaction that is taken back.
-func moveToPostgres(ctx context.Context, dsn, src string, version int, dst string) (schema string, err error) {
+// it once, into a schema that goes again.
+func moveToPostgres(ctx context.Context, dsn, src string, version int, dst string) (made string, err error) {
 	migrations, err := store.Migrations(store.Postgres)
 	if err != nil {
 		return "", err
@@ -386,20 +388,38 @@ func moveToPostgres(ctx context.Context, dsn, src string, version int, dst strin
 			err = &lockMemoryError{cause: err}
 		}
 	}()
-	tx, err := conn.Begin(ctx)
-	if err != nil {
+	var own string
+	if err := conn.QueryRow(ctx, `SELECT current_schema()`).Scan(&own); err != nil {
 		return "", err
 	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	schema = movedSchemaPrefix + strings.ToLower(rand.Text())
+	schema := movedSchemaPrefix + strings.ToLower(rand.Text())
 	quoted := pgx.Identifier{schema}.Sanitize()
-	if _, err := tx.Exec(ctx, `CREATE SCHEMA `+quoted+`; SET LOCAL search_path TO `+quoted); err != nil {
+	if _, err := conn.Exec(ctx, `CREATE SCHEMA `+quoted+`; COMMENT ON SCHEMA `+quoted+` IS '`+strings.ReplaceAll(movedSchemaMark(own), "'", "''")+`'`); err != nil {
 		return "", fmt.Errorf("make a schema to check the backup's rows in: %w", err)
 	}
-	if err := buildPostgres(ctx, tx, migrations[:version]); err != nil {
-		return "", err
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		if dErr := dropMoved(ctx, dsn, schema); dErr != nil {
+			log.Printf("WARN: the rows a restore tried are still in PostgreSQL, in the schema %s; the next start deletes them: %v", schema, dErr)
+		}
+	}()
+	// The path is set for a transaction, as a pooler gives the next one another
+	// connection
+	inSchema := func(f func(tx pgx.Tx) error) error {
+		return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `SET LOCAL search_path TO `+quoted); err != nil {
+				return err
+			}
+			return f(tx)
+		})
 	}
-	tables, sequences, err := postgresTables(ctx, tx, schema)
+	for i := range migrations[:version] {
+		if err := inSchema(func(tx pgx.Tx) error { return buildPostgres(ctx, tx, migrations[i:i+1]) }); err != nil {
+			return "", err
+		}
+	}
+	tables, sequences, err := postgresTables(ctx, conn, schema)
 	if err != nil {
 		return "", err
 	}
@@ -417,10 +437,10 @@ func moveToPostgres(ctx context.Context, dsn, src string, version int, dst strin
 	if err != nil {
 		return "", err
 	}
-	if err := data.load(ctx, tx, file, schema); err != nil {
+	if err := data.load(ctx, conn, conn, file, schema); err != nil {
 		return "", refusedByPostgres(err)
 	}
-	if err := checkHistory(ctx, tx, migrations[:version]); err != nil {
+	if err := inSchema(func(tx pgx.Tx) error { return checkHistory(ctx, tx, migrations[:version]) }); err != nil {
 		return "", err
 	}
 	got := map[string]tableSum{}
@@ -432,6 +452,36 @@ func moveToPostgres(ctx context.Context, dsn, src string, version int, dst strin
 		got[t.name] = sum.sum
 	}
 	return schema, compare(store.Postgres, want, got)
+}
+
+// movedSchemaMark is the comment on a schema a move tries its rows in. It names
+// the server's own, as oldSchemaMark does.
+func movedSchemaMark(schema string) string {
+	return "neopbx check of a restore into schema " + schema
+}
+
+// dropMoved drops a schema of a move, a table at a time, on a connection of its
+// own: the one of the move may have ended.
+func dropMoved(ctx context.Context, dsn, schema string) error {
+	conn, err := connectPostgres(ctx, dsn)
+	if err != nil {
+		return err
+	}
+	defer conn.Close(context.WithoutCancel(ctx))
+	rows, err := conn.Query(ctx, `SELECT format('DROP TABLE IF EXISTS %I.%I CASCADE', schemaname, tablename) FROM pg_catalog.pg_tables WHERE schemaname = $1`, schema)
+	if err != nil {
+		return err
+	}
+	drops, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	for _, drop := range append(drops, `DROP SCHEMA IF EXISTS `+pgx.Identifier{schema}.Sanitize()+` CASCADE`) {
+		if _, err := conn.Exec(ctx, drop); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // lineSum adds up the rows COPY writes into it.
@@ -487,7 +537,7 @@ func refusedByPostgres(err error) error {
 
 // postgresTables reads the tables of a schema with their columns in order, and
 // its sequences.
-func postgresTables(ctx context.Context, tx pgx.Tx, schema string) ([]movedTable, []ownedSequence, error) {
+func postgresTables(ctx context.Context, tx queries, schema string) ([]movedTable, []ownedSequence, error) {
 	rows, err := tx.Query(ctx, `SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod)
 		FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 		JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
@@ -792,14 +842,13 @@ const (
 // setSQLiteSequences has the tables that never use a number again go on after
 // the highest one PostgreSQL gave out.
 func setSQLiteSequences(ctx context.Context, tx *sql.Tx, data *postgresData) error {
-	for name, table := range data.owners {
-		at, ok := data.sequences[name]
+	counts := map[string]bool{}
+	for _, name := range slices.Sorted(maps.Keys(data.sequences)) {
+		at, table := data.sequences[name], data.owners[name]
 		if _, known := data.tables[table]; !known {
-			continue
+			return &MoveError{To: store.SQLite, Why: "the backup does not say which table the sequence " + name + " counts for"}
 		}
-		if !ok {
-			return invalidDump("missing sequence position for " + name)
-		}
+		counts[table] = true
 		if !at.called {
 			at.value--
 		}
@@ -811,5 +860,19 @@ func setSQLiteSequences(ctx context.Context, tx *sql.Tx, data *postgresData) err
 			return err
 		}
 	}
-	return nil
+	rows, err := tx.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' AND upper(sql) LIKE '%AUTOINCREMENT%'`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var table string
+		if err := rows.Scan(&table); err != nil {
+			return err
+		}
+		if !counts[table] {
+			return &MoveError{To: store.SQLite, Table: table, Why: "the backup does not say which number comes next"}
+		}
+	}
+	return rows.Err()
 }

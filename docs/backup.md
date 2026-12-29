@@ -491,7 +491,7 @@ blank lines or `--` comments. When a sequence would reuse a restored ID, NeoPBX 
 to the highest ID in its column and lists its name in `adjusted_postgres_sequences`.
 If the backup lacks required data or has a different migration history, restore stops and keeps
 the previous installation. Use a complete backup from a compatible NeoPBX release.
-A restore locks every table and index it makes: about 3,300 locks with the schema of 1.0.1, and as
+A restore locks every table and index it makes: about 5,100 locks with the schema of 1.4, and as
 many again when it drops the old schema afterwards. A PostgreSQL server with default settings
 (`max_locks_per_transaction` 64, `max_connections` 100) has room for at least 6,400 across all its
 sessions. When other databases on the server fill that table, the restore stops with "PostgreSQL's
@@ -521,8 +521,9 @@ NeoPBX's own migrations up to the backup's version, the rows from the backup:
 
 - Every value moves as it is: texts, numbers up to 64 bits, bytes, empty values. Times are kept to the microsecond, which is all
   PostgreSQL has; NeoPBX writes milliseconds. New rows get numbers after the highest one ever given out.
-- For PostgreSQL the check loads the rows once into a schema of its own (`neopbx_move_<ID>`), in a transaction it takes
-  back. So PostgreSQL's own rules decide there, and not while the server is stopped. The account needs the right to
+- For PostgreSQL the check loads the rows once into a schema of its own (`neopbx_move_<ID>`), which it drops again. It does so in
+  small steps that hold under a hundred locks, as the server may run meanwhile. What a killed server leaves of it goes at the next
+  start. So PostgreSQL's own rules decide there, and not while the server is stopped. The account needs the right to
   create schemas, as for every restore.
 - At the end the rows of every table are compared with the backup's: their number, and a checksum of all values.
 - What does not go into the other database as it is refuses the restore (`backup_database_kind`), and the error names the table
@@ -587,7 +588,7 @@ NEOPBX_TEST_POSTGRES_DSN=postgres://... NEOPBX_TEST_POSTGRES_BIN_DIR=/path/to/pg
 The PostgreSQL tests need `pg_dump` of the server's version in
 `NEOPBX_TEST_POSTGRES_BIN_DIR`; CI makes a wrapper that runs it from the `postgres:17-alpine`
 image. Start the test server with `-c max_locks_per_transaction=1024`: one restore holds over
-3,000 locks, and the tests run four at once. `install/test/e2e.sh` makes a backup of one install and restores it on a fresh one.
+5,000 locks, and the tests run four at once. `install/test/e2e.sh` makes a backup of one install and restores it on a fresh one.
 
 ## Not there yet
 

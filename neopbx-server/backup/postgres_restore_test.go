@@ -5,20 +5,25 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 type disconnectedCopy struct{ pgx.Tx }
 
-func (tx disconnectedCopy) Conn() *pgx.Conn {
-	conn := tx.Tx.Conn()
-	_ = conn.Close(context.Background())
-	return conn
+// Exec loses the connection right before the rows of a table.
+func (tx disconnectedCopy) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	tag, err := tx.Tx.Exec(ctx, sql, args...)
+	if strings.HasPrefix(sql, "TRUNCATE") {
+		_ = tx.Conn().Close(context.Background())
+	}
+	return tag, err
 }
 
 func TestPostgresRestoreDistinguishesFailedCopyFromBadRows(t *testing.T) {
@@ -55,13 +60,69 @@ func TestPostgresRestoreDistinguishesFailedCopyFromBadRows(t *testing.T) {
 			tx = disconnectedCopy{tx}
 		}
 		data := postgresData{tables: map[string]copyBlock{"sample": {columns: "id", size: int64(length)}}}
-		err = data.load(ctx, tx, file, schema)
+		err = data.load(ctx, tx, tx.Conn(), file, schema)
 		if err == nil || !strings.Contains(err.Error(), "sample") || strings.Contains(err.Error(), "invalid-value") {
 			t.Fatal("copy failure should identify the table without printing the row")
 		}
 		if errors.Is(err, ErrCorrupt) == disconnect || disconnect && !strings.Contains(err.Error(), "try again") {
 			t.Fatal("only invalid rows should be reported as a damaged backup")
 		}
+	}
+}
+
+// constraintsOf are all references, keys and checks of a server's tables with
+// their names and rules.
+func constraintsOf(t *testing.T, db *store.DB) []string {
+	t.Helper()
+	rows, err := db.Query(t.Context(), `SELECT c.relname || ' ' || f.conname || ' ' || pg_get_constraintdef(f.oid) || ' ' || f.convalidated || ' ' || f.condeferrable || ' ' || f.condeferred
+		FROM pg_constraint f JOIN pg_class c ON c.oid = f.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = current_schema() ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var line string
+		if err := rows.Scan(&line); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, line)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// A restore takes the references between the tables out while the rows come. All
+// of them are back at the end, by the same names and rules, and hold.
+func TestARestoreIntoPostgresKeepsAllReferences(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	in := newInstall(t, "postgres")
+	want := constraintsOf(t, in.env.Store)
+	if n := strings.Count(strings.Join(want, "\n"), "FOREIGN KEY"); n < 100 {
+		t.Fatalf("%d references before the restore", n)
+	}
+	info, err := Create(ctx, in.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := in.restore(info.Path, StageOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	got := constraintsOf(t, in.env.Store)
+	for _, line := range want {
+		if !slices.Contains(got, line) {
+			t.Errorf("gone or changed: %s", line)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("%d constraints, want %d", len(got), len(want))
+	}
+	if _, err := in.env.Store.Exec(ctx, `INSERT INTO account_pictures (account_id, updated_at) VALUES (99, now())`); err == nil {
+		t.Error("a picture of nobody went in")
 	}
 }
 

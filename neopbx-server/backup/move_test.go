@@ -236,6 +236,8 @@ func TestAMoveThatWouldLoseSomethingIsRefused(t *testing.T) {
 		{"sqlite", "words instead of a time", []string{department("x"), `UPDATE departments SET created_at = 'secret'`}, "table departments, column created_at: a value is no time"},
 		{"sqlite", "a row without the one it belongs to", []string{`INSERT INTO account_pictures (account_id, updated_at) VALUES (99, '2026-01-01T00:00:00.000Z')`}, "table account_pictures: a row belongs to one that is not there (account_pictures_account_id_fkey)"},
 		{"sqlite", "a table of somebody else", []string{`CREATE TABLE notes (secret TEXT)`}, "table notes: NeoPBX has no such table"},
+		{"postgres", "a sequence that belongs to no table", []string{`ALTER SEQUENCE departments_id_seq RESTART`, `ALTER TABLE chat_contacts ALTER COLUMN id DROP DEFAULT`, `ALTER SEQUENCE chat_contacts_id_seq OWNED BY NONE`}, "does not say which table the sequence chat_contacts_id_seq counts for"},
+		{"postgres", "a table without its sequence", []string{`DROP SEQUENCE chat_contacts_id_seq CASCADE`}, "table chat_contacts: the backup does not say which number comes next"},
 		{"postgres", "a table of somebody else", []string{`CREATE TABLE notes (secret TEXT)`}, "table notes: NeoPBX has no such table"},
 		{"postgres", "a time without end", []string{department("x"), `UPDATE departments SET created_at = 'infinity'`}, "table departments, column created_at: a value is no time"},
 		{"postgres", "a time before the year 1", []string{department("x"), `UPDATE departments SET created_at = make_timestamptz(-44, 3, 15, 0, 0, 0)`}, "table departments, column created_at: a value is no time"},
@@ -285,13 +287,63 @@ func TestAMoveThatWouldLoseSomethingIsRefused(t *testing.T) {
 	}
 }
 
+// noMoveSchemas checks that no move of this server left its schema.
 func noMoveSchemas(t *testing.T, db *store.DB) {
 	t.Helper()
 	var n int
-	if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM pg_namespace n JOIN pg_class c ON c.relnamespace = n.oid
-		WHERE nspname LIKE 'neopbx\_move\_%'`).Scan(&n); err != nil || n != 0 {
-		t.Errorf("%d tables of a move are left, %v", n, err)
+	if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM pg_namespace WHERE nspname LIKE 'neopbx\_move\_%'
+		AND obj_description(oid, 'pg_namespace') LIKE '% ' || current_schema()`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("%d schemas of a move are left, %v", n, err)
 	}
+}
+
+// The server may run while a move tries its rows in PostgreSQL, so the move
+// holds few of the locks that all sessions share, and leaves nothing.
+func TestAMoveHoldsFewLocks(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	from, to := newInstall(t, "sqlite"), newInstall(t, "postgres")
+	info, err := Create(ctx, from.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What a killed server left
+	var own string
+	if err := to.env.Store.QueryRow(ctx, `SELECT current_schema()`).Scan(&own); err != nil {
+		t.Fatal(err)
+	}
+	left := movedSchemaPrefix + strings.ToLower(randomHex(t))
+	if _, err := to.env.Store.Exec(ctx, `CREATE SCHEMA `+left+`; CREATE TABLE `+left+`.t (id INTEGER); COMMENT ON SCHEMA `+left+` IS '`+movedSchemaMark(own)+`'`); err != nil {
+		t.Fatal(err)
+	}
+	done, most := make(chan struct{}), make(chan int)
+	go func() {
+		highest := 0
+		for {
+			select {
+			case <-done:
+				most <- highest
+				return
+			case <-time.After(5 * time.Millisecond):
+			}
+			// Other tests move too: the session that made this server's schema
+			var n int
+			if err := to.env.Store.QueryRow(ctx, `SELECT COALESCE(max(n), 0) FROM (SELECT count(*) AS n FROM pg_locks l
+				JOIN pg_class c ON c.oid = l.relation JOIN pg_namespace s ON s.oid = c.relnamespace
+				WHERE s.nspname LIKE 'neopbx\_move\_%' AND obj_description(s.oid, 'pg_namespace') = ? GROUP BY l.pid) x`, movedSchemaMark(own)).Scan(&n); err == nil {
+				highest = max(highest, n)
+			}
+		}
+	}()
+	_, err = Stage(ctx, to.env, info.Path, StageOptions{Passphrase: testPassphrase})
+	close(done)
+	if n := <-most; err != nil || n > 500 {
+		t.Errorf("%d locks at once, %v", n, err)
+	} else {
+		t.Logf("%d locks at once", n)
+	}
+	DropOldSchemas(ctx, to.cfg())
+	noMoveSchemas(t, to.env.Store)
 }
 
 // A standby takes only backups of its own kind of database: it has to be ready
