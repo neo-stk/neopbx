@@ -115,3 +115,56 @@ func TestTheLongLastDialGoesToALineThatNeverHadItsTime(t *testing.T) {
 	}
 	h.overAndClean()
 }
+
+// Line 2 is back during the long time of line 1 and refuses the call: line 1 is dialled again.
+func TestTheLongLastDialIsNotLostToALineThatRefuses(t *testing.T) {
+	h, l := lastDial(t, 0, 0)
+	h.advance(connectSilence + 3*time.Second)
+	h.carrierB.SetNumber("112", refuses)
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second, FirstWordAfter: 12 * time.Second})
+	l.mu.Lock()
+	l.away["trk-2"] = false
+	l.mu.Unlock()
+	h.advance(quietAgain + ownFirst + 20*time.Second)
+	if !h.a1.TalksTo(h.carrierA) || len(h.carrierB.Dials()) != 1 {
+		t.Errorf("line 2 was dialled %d times; the call: %+v", len(h.carrierB.Dials()), h.call("c1"))
+	}
+	h.overAndClean()
+}
+
+// A line that said nothing until Asterisk gave it up had its whole time.
+func TestALineThatSaidNothingToTheEndHadItsTime(t *testing.T) {
+	h, _ := lastDial(t, 0, 0)
+	var o *OutboundDial
+	if err := h.eng.Exec(t.Context(), func() { o = h.eng.calls["c1"].app.(*OutboundDial) }); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(inviteLasts + time.Second)
+	if err := h.eng.Exec(t.Context(), func() {
+		if !o.hadTime["trk-1"] || o.hadTime["trk-2"] {
+			t.Errorf("the lines that had their time: %v", o.hadTime)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.overAndClean()
+}
+
+// Nothing came back during the long time, and line 1 answers the last check after it: it is
+// dialled once more, as after a short last dial.
+func TestTheLastLookFollowsTheLongLastDial(t *testing.T) {
+	h, l := lastDial(t, 0, 0)
+	if err := h.eng.Exec(t.Context(), func() { h.eng.calls["c1"].app.(*OutboundDial).looked = false }); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(inviteLasts - time.Second)
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	l.mu.Lock()
+	l.away["trk-1"] = false
+	l.mu.Unlock()
+	h.advance(5 * time.Second)
+	if !h.a1.TalksTo(h.carrierA) {
+		t.Errorf("line 1 is not dialled once more: %+v", h.call("c1"))
+	}
+	h.overAndClean()
+}

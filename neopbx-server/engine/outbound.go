@@ -2389,7 +2389,7 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 			// Its ring time was over: a server that stopped as it left the line
 			// may have had it hung up (#3246)
 			o.comesBack(o.choice)
-		} else if o.emergency && !owed && !o.choice.atLast && leg.Trunk == o.choice.TrunkID &&
+		} else if o.emergency && !owed && (!o.choice.atLast || o.patient == leg) && leg.Trunk == o.choice.TrunkID &&
 			leg.Cause == asterisk.CauseNoUserResponse && leg.RingingAt.IsZero() && !leg.progress {
 			// Nothing came back until Asterisk gave the call up
 			o.rest(c, o.choice)
