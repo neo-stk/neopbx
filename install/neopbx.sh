@@ -3900,6 +3900,21 @@ came_late() {
 	[ "$SNAPSHOT_MADE" = false ] && [ "$(copy_info at)" = "$COPY_BEFORE" ] && [ "$(running_version)" = "$NEW_SERVER_VERSION" ]
 }
 
+# drop_older SHA256: the new server runs, so the binary from before the one
+# before goes. When --force put the same binary in again, which SHA256 names, it
+# stays the way back; without one there is none.
+drop_older() {
+	local bin
+	bin=$(at "$OPT/bin/neopbx-server")
+	if [ "$1" != "$(sha256 "$bin")" ]; then
+		rm -f "$bin.older"
+	elif [ -f "$bin.older" ]; then
+		mv -f "$bin.older" "$bin.prev"
+	else
+		rm -f "$bin.prev"
+	fi
+}
+
 # update_server: the new binary, and back to the old one when it does not
 # come up
 update_server() {
@@ -3964,12 +3979,16 @@ update_server() {
 	base=$(restarts "$SERVER_UNIT")
 	systemctl start "$SERVER_UNIT" || true
 	if wait_server "$base"; then
-		rm -f "$bin.older"
+		drop_older "$have"
+		if [ "$have" = "$(sha256 "$bin")" ]; then
+			ok "The server runs $NEW_SERVER_VERSION again, with the same binary"
+			return
+		fi
 		ok "The server runs $NEW_SERVER_VERSION; the binary before is $OPT/bin/neopbx-server.prev"
 		return
 	fi
 	if came_late; then
-		rm -f "$bin.older"
+		drop_older "$have"
 		warn "The server $NEW_SERVER_VERSION came up only now. It stays: it has changed the database, and there is no copy to go back to."
 		return
 	fi

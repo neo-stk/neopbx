@@ -1126,6 +1126,21 @@ for step in 'starts_on_its_own() { false; }' \
 		"$(grep -q 'runs 0.0.9 again' <<<"$out" && grep -q 'status 1' <<<"$out" && echo yes || echo no) $(stands | sed 's/stop stop/stop/')"
 	rm -rf "$D/before-update" "$D"/neopbx.db.before-rollback-*
 done
+# --force puts the same binary in again: the version before stays the way back
+fake_server "$B.prev" 0.0.7
+# shellcheck disable=SC2329
+out=$( (
+	set -e
+	systemctl() { :; }
+	restarts() { echo 0; }
+	wait_server() { return 0; }
+	write_system_files() { :; }
+	NEW_SERVER=$work/s2 NEW_SERVER_VERSION=0.0.9 FORCE=true
+	update_server
+) 2>&1)
+check "a forced update to the same binary keeps the version before" "0 0.0.9 0.0.7 no" \
+	"$? $(binary_version "$B") $(binary_version "$B.prev") $([ -e "$B.older" ] && echo yes || echo no)"
+rm -rf "$B.prev" "$D/before-update" "$D"/neopbx.db.before-rollback-*
 rm -f "$units" "$B.prev"
 cp "$work/s1" "$B.prev"
 # So does every other call of systemctl: with the new program in place the
