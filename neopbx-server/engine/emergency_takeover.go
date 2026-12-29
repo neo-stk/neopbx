@@ -270,7 +270,7 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	for _, l := range o.lineLegs() {
 		var end time.Time
 		switch {
-		case l == hop && !fresh && s.Dial != nil:
+		case l == hop && !fresh && s.Dial != nil && !s.Dial.Ends.IsZero():
 			end = s.Dial.Ends
 		default:
 			// A leg the snapshot does not name, or the hop of an older
@@ -291,6 +291,11 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	}
 	if choice.Location != "" {
 		c.After(hearTimer, locationSilence)
+	} else if hop != nil && hop.State == LegNew && !hop.unread {
+		// The former server may have stopped before Asterisk dialled it: it is left when
+		// nothing came back, for the same line too when there is no other (#3216)
+		o.noSign, o.undialled = true, hop
+		c.After(hearTimer, max(0, hop.StartedAt.Add(e.firstWord(hop.Trunk)).Sub(e.now())))
 	}
 	if len(doubtful) > 0 {
 		o.doubtful, o.holdUntil = doubtful, e.now().Add(emergencyPairWait)
@@ -302,6 +307,11 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	if l := c.answeredLeg(o.lineLegs()); l != nil {
 		o.answer(c, l)
 		return true
+	}
+	if s.unsaved && len(o.lineLegs()) > 0 {
+		// Nobody knows whether the caller hears anything yet
+		caller := c.caller.Channel
+		c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error { return p.Ring(ctx, caller) })
 	}
 	if len(o.lineLegs()) == 0 {
 		// No line leg is left: the next hop, the caller still ringing
@@ -534,8 +544,12 @@ func (e *Engine) unnamedLineLegs(c *Call, app asterisk.Application) (legs []*Leg
 // Asterisk just told as ch. When it cannot tell a second time, an answer it
 // told the first time still counts: no event for it is to come.
 func (e *Engine) lineLegOf(c *Call, id asterisk.ChannelID, ch asterisk.Channel, trunk string) (*Leg, string) {
+	state := LegRinging
+	if ch.State == asterisk.StateDown {
+		state = LegNew // nothing rings there, and maybe nobody dialled it
+	}
 	l, why := e.adoptLegOf(adoptLeg{Channel: string(id), Role: RoleCallee, Index: len(c.legs), Trunk: trunk,
-		State: LegRinging, Started: ch.CreatedAt, Emergency: true, OnTrunk: true}, adoptRinging, false)
+		State: state, Started: ch.CreatedAt, Emergency: true, OnTrunk: true}, adoptRinging, false)
 	if why == "" && l.unread && ch.State == asterisk.StateUp {
 		l.State, l.AnsweredAt, l.unread = LegUp, e.now(), false
 	}

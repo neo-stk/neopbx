@@ -152,6 +152,9 @@ type Setup struct {
 	// for the test that is its own authority.
 	Certificate     func(asterisk, tests string) (certPEM, keyPEM []byte, err error)
 	OmitFailureLogs bool
+	// ARITransport, when set, carries the requests of each engine that starts
+	// to Asterisk, so a test can end them as when the server is killed.
+	ARITransport func(http.RoundTripper) http.RoundTripper
 	// IPv6 puts the PBX's Asterisk on an IPv6 network of the run too, so
 	// it has a global IPv6 host address as a hosted server does (#256).
 	// The phones stay on IPv4.
@@ -1105,7 +1108,12 @@ func (p *PBX) StartEngine() {
 		p.t.Fatal("calls: the engine runs already")
 	}
 	logger := slog.New(slog.NewTextHandler(logWriter{p.trace}, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	var web *http.Client
+	if p.setup.ARITransport != nil {
+		web = &http.Client{Transport: p.setup.ARITransport(http.DefaultTransport)}
+	}
 	client, err := ari.New(ari.Config{
+		HTTPClient: web,
 		URL:        p.ariURL,
 		Username:   astconf.ARIUser,
 		Password:   p.Config.System.ARIPassword,
