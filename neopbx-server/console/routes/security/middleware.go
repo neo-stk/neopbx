@@ -90,8 +90,8 @@ func renews(r *http.Request) bool {
 }
 
 // callsEmergency reports whether a request is one of those that lead to an
-// emergency call: the web caller's page with what it starts with, and the SIP
-// login of the web caller and the apps. The call itself goes over the SIP
+// emergency call: the web caller's page with what it starts with, the SIP
+// login of the web caller and the apps, and the relay their sound may need. The call itself goes over the SIP
 // socket (sipws.Path), where the call engine lets no other call through.
 func callsEmergency(r *http.Request) bool {
 	p := path.Clean(r.URL.Path)
@@ -100,7 +100,7 @@ func callsEmergency(r *http.Request) bool {
 		return p == "/api/webcaller/credentials" || p == "/api/app/sip-credentials"
 	case http.MethodGet, http.MethodHead:
 		switch p {
-		case "/phone", "/console-boot.js", "/css/branding.css", "/api/console/bootstrap", "/api/webcaller/me":
+		case "/phone", "/console-boot.js", "/css/branding.css", "/api/console/bootstrap", "/api/webcaller/me", "/api/media/ice-servers":
 			return true
 		}
 		return slices.ContainsFunc([]string{"/_ui/", "/fonts/", "/img/", "/branding/", "/api/console/strings/"}, func(dir string) bool {

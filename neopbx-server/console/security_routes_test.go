@@ -405,6 +405,8 @@ func TestAtAnAddressAnAdminBlockedWhoeverIsSignedInReachesAnEmergencyCallAlone(t
 		web := httptest.NewServer(s.srv)
 		t.Cleanup(web.Close)
 		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/media/settings", map[string]any{"turn_server": "turn.example.net", "turn_secret": "test-only-turn-secret", "turn_transports": []string{"tls"}}).want(t, 200, "a relay")
 		s.addUser(owner, "mia", defaultDepartment(t, owner), "user")
 		mia, stranger := s.login("mia", "mia-password", "192.0.2.60"), s.client("192.0.2.60")
 		devices.Add(accountID(t, mia), "web7", "207", "Mia", "pw-web7")
@@ -430,7 +432,7 @@ func TestAtAnAddressAnAdminBlockedWhoeverIsSignedInReachesAnEmergencyCallAlone(t
 
 		for _, open := range []bool{false, true} {
 			module.Store(open)
-			for _, path := range []string{"/phone", "/console-boot.js", "/api/console/bootstrap", "/api/console/strings/en", "/api/webcaller/me"} {
+			for _, path := range []string{"/phone", "/console-boot.js", "/api/console/bootstrap", "/api/console/strings/en", "/api/webcaller/me", "/api/media/ice-servers"} {
 				if a := mia.send("GET", path, nil, ""); blocked(a) == open {
 					t.Errorf("the module holds the list %v: GET %s: %d %s", open, path, a.status, a.raw)
 				}
@@ -444,6 +446,11 @@ func TestAtAnAddressAnAdminBlockedWhoeverIsSignedInReachesAnEmergencyCallAlone(t
 			if a := app.request("POST", "/api/app/sip-credentials", pair.AccessToken, "", nil); blocked(a) == open {
 				t.Errorf("the module holds the list %v: the app's login: %d %s", open, a.status, a.raw)
 			}
+			for who, a := range map[string]answer{"web caller": mia.send("GET", "/api/media/ice-servers", nil, ""), "app": app.request("GET", "/api/media/ice-servers", pair.AccessToken, "", nil)} {
+				if blocked(a) == open || open && !strings.Contains(string(a.raw), "turns:turn.example.net") {
+					t.Errorf("the module holds the list %v: the %s's relay: %d %s", open, who, a.status, a.raw)
+				}
+			}
 			if status := socketFrom(t, web.URL, mia, socket); (status == http.StatusSwitchingProtocols) != open {
 				t.Errorf("the module holds the list %v: the SIP socket: %d", open, status)
 			}
@@ -455,6 +462,7 @@ func TestAtAnAddressAnAdminBlockedWhoeverIsSignedInReachesAnEmergencyCallAlone(t
 				body         any
 			}{
 				{"GET", "/", nil}, {"GET", "/admin", nil}, {"GET", "/phone/history", nil}, {"GET", "/api/me", nil}, {"GET", "/api/calls", nil}, {"GET", "/api/auth/state", nil},
+				{"GET", "/api/media/settings", nil}, {"PUT", "/api/media/settings", map[string]any{"stun_server": "stun.example.com:3478"}}, {"POST", "/api/media/ice-servers", nil},
 				{"POST", "/api/console/bootstrap", nil}, {"PUT", "/api/me/password", map[string]any{"current_password": "mia-password", "new_password": "mia-password-2"}},
 				{"POST", "/api/auth/step-up", map[string]any{"password": "mia-password"}}, {"POST", "/api/auth/login", map[string]any{"username": "mia", "password": "mia-password"}},
 			} {

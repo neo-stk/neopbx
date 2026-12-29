@@ -151,7 +151,8 @@ engine the failsafe takes emergency numbers only, as always.
 **The web caller and the apps** reach Asterisk through the server. At an address an admin or a feed
 blocked, whoever is signed in gets what the call needs and nothing else: the page `/phone` with its files,
 its start (`/api/console/bootstrap`, `/api/console/strings`, `/api/webcaller/me`), the SIP login
-(`/api/webcaller/credentials`, `/api/app/sip-credentials`), the app's renewal of its sign-in
+(`/api/webcaller/credentials`, `/api/app/sip-credentials`), the relay the sound may need
+(`/api/media/ice-servers`), the app's renewal of its sign-in
 (`/api/app/refresh`) and the SIP socket (`callsEmergency` in `console/routes/security`). The socket carries
 the registration and calls, which the engine checks as above, and no other request, also no call with
 `Replaces`. What counts is the address the client sent the call from, even when it is gone or back from
