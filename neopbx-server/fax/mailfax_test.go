@@ -1133,6 +1133,27 @@ func TestAnAutomaticReplyTakesNoPlaceWhileFaxesWait(t *testing.T) {
 	})
 }
 
+func TestExpiredFaxesWaitOnlyOncePerPoll(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = mailNextWait
+		for range 6 {
+			m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		}
+		free := m.busy()
+		defer free()
+		m.waits()
+		m.advance(mailWaits)
+		// Six full waits take 9 s, one and five short ones 2 s.
+		m.s.o.ConvertWait = 1500 * time.Millisecond
+		start := time.Now()
+		m.poll()
+		if took := time.Since(start); took > 6*time.Second || len(refusals(m.sinkMails())) != 6 || len(m.srv.Mails()) != 0 {
+			t.Fatalf("final attempts took %s, outcomes %v", took, m.outcomes())
+		}
+	})
+}
+
 // After an hour of waiting each mail is refused with an answer of its own.
 // Waiting mails count towards the hourly limit. When no answer can go out,
 // the mail is set aside and stays in the mailbox.

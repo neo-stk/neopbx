@@ -409,10 +409,13 @@ func (r *reading) takeAll(ctx context.Context, limit int, mails []newMail) error
 				continue
 			}
 		}
-		_, _, err = r.s.take(ctx, r.set, raw, &mailTry{header: header, wait: max(r.wait, mailNextWait), waited: m.waited, last: m.last})
+		try := mailTry{header: header, wait: max(r.wait, mailNextWait), waited: m.waited, last: m.last}
+		_, _, err = r.s.take(ctx, r.set, raw, &try)
+		if try.busy {
+			r.wait, r.busy[m.account] = 0, true
+		}
 		switch {
 		case errors.Is(err, ErrBusy):
-			r.wait, r.busy[m.account] = 0, true
 			r.waitOn(m)
 			reserved[m.key] = m.uid
 		case errors.Is(err, errNoMailReply):
@@ -1043,6 +1046,8 @@ type mailTry struct {
 	// in key when the header alone identifies it.
 	screen bool
 	key    string
+	// busy reports a converter timeout even when a final refusal went out.
+	busy bool
 	// wait is how long the mail waits for a converter, waited says it did
 	// at an earlier reading, and last that it does not wait again.
 	wait         time.Duration
@@ -1221,7 +1226,8 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, try *m
 	if err != nil {
 		t.faxID = 0
 		p, ok := AsProblem(err)
-		if !ok || p == ErrBusy && !try.last {
+		try.busy = p == ErrBusy
+		if !ok || try.busy && !try.last {
 			return 0, false, err
 		}
 		t.outcome = submitRefusal(p)
