@@ -165,6 +165,14 @@ describe('import and export', () => {
 		});
 	});
 
+	test('a step without a label, a place or settings gets empty ones', () => {
+		const d = parseImport(
+			'{"format":"neopbx.call_flow","nodes":[{"id":"start","type":"start"}],"edges":[],"limits":{"max_steps":9}}'
+		);
+		expect(d?.nodes).toEqual([node('start', 'start', {})]);
+		expect(d?.limits).toEqual({ max_steps: 9, max_seconds: 0, max_requests: 0, max_mails: 0, max_calls: 0 });
+	});
+
 	test('the file name carries the number and a safe name', () => {
 		expect(exportName('870', 'Order line / Bestell-Hotline')).toBe(
 			'call-flow-870-order-line-bestell-hotline.json'

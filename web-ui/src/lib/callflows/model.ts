@@ -157,7 +157,13 @@ export function exportName(number: string, name: string): string {
 	return `call-flow-${number}${safe ? '-' + safe : ''}.json`;
 }
 
-/** Reads an imported file: the document, or null when it is no JSON object of the format */
+const BARE_STEP: FlowNode = { id: '', type: '', label: '', x: 0, y: 0, config: {} };
+const NO_LIMITS = { max_steps: 0, max_seconds: 0, max_requests: 0, max_mails: 0, max_calls: 0 };
+
+/**
+ * Reads an imported file: the document, or null when it is no JSON object of the format. What the server takes
+ * as left out (a step's label, place and settings) gets its empty value.
+ */
 export function parseImport(text: string): FlowDocument | null {
 	let raw: unknown;
 	try {
@@ -174,9 +180,9 @@ export function parseImport(text: string): FlowDocument | null {
 		time_zone: typeof d.time_zone === 'string' ? d.time_zone : '',
 		language: typeof d.language === 'string' ? d.language : '',
 		variables: Array.isArray(d.variables) ? d.variables : [],
-		nodes: d.nodes,
+		nodes: d.nodes.map((n: Partial<FlowNode>) => ({ ...BARE_STEP, ...n, config: n.config ?? {} })),
 		edges: d.edges as Edge[],
-		limits: d.limits ?? { max_steps: 0, max_seconds: 0, max_requests: 0, max_mails: 0, max_calls: 0 },
+		limits: { ...NO_LIMITS, ...d.limits },
 		fallback: d.fallback ?? null
 	};
 }
