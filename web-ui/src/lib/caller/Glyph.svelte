@@ -58,6 +58,8 @@
 		play: 'play_arrow',
 		audio: 'volume_up',
 		transfer: 'phone_forwarded',
+		/** Takes a call that rings at somebody else: Transfer's arrow, the other way */
+		pickup: 'phone_callback',
 		record: 'fiber_manual_record',
 		move: 'devices',
 		desktop: 'desktop_windows',

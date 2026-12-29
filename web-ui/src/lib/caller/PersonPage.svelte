@@ -327,7 +327,7 @@
 	{:else}
 		<div class="actions">
 			{#if ringsThere && !own}
-				<Btn variant="lime" glyph="call" disabled={!canCall()} onclick={() => void pick()}
+				<Btn variant="lime" glyph="pickup" disabled={!canCall()} onclick={() => void pick()}
 					>{t('webcaller.favourites.pickup')}</Btn
 				>
 			{:else if main && !own}

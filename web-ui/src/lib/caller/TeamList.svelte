@@ -47,7 +47,7 @@
 			label: t(rings ? 'webcaller.favourites.pickup_name' : 'webcaller.favourites.call_name', {
 				name: c.name
 			}),
-			glyph: 'call' as const,
+			glyph: rings ? ('pickup' as const) : ('call' as const),
 			disabled: !canCall(),
 			onclick: () => void (rings ? pick(c) : ui.dial(c.number))
 		};
