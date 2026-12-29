@@ -491,7 +491,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
   /// paused, its waiting printouts let go ([confirmQuit] with stop false).
   PrinterLink? _quitHeld;
 
-  /// [finishQuit] stopped the program, and the app has not ended yet.
+  /// [confirmQuit] or [finishQuit] stopped the program, and the app has not ended yet.
   bool _quitStopped = false;
 
   /// Asks about waiting printouts and pauses the printer for the app's end.
@@ -510,8 +510,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
       }
       faxPrinterLog('let_go', kind: 'quit');
       _exiting = true;
-      _link = null;
-      unawaited(_events?.cancel());
+      _quitStopped = true;
+      _forgetLink();
       await link.stop();
       return true;
     }
@@ -536,8 +536,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
         return true;
       }
       _exiting = true;
-      _link = null;
-      unawaited(_events?.cancel());
+      _quitStopped = true;
+      _forgetLink();
       await link.stop();
       return true;
     } on Object {
@@ -559,7 +559,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
   }
 
   /// The app does not end after all: the held program takes printouts
-  /// again, and one that [finishQuit] stopped already starts anew.
+  /// again, and one that was stopped already starts anew.
   Future<void> cancelQuit() async {
     final link = _quitHeld;
     _quitHeld = null;

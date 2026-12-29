@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/app/providers.dart';
@@ -203,6 +204,25 @@ void main() {
       'os_build': 0,
     });
     expect(File(log.path).readAsStringSync(), isNot(contains('greta')));
+    await log.close();
+  });
+
+  test('a close of the window that the app does not follow leaves the log on', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final log = appLog = AppLog(dir.path);
+    addTearDown(() => appLog = null);
+    PlatformDesktopWindow();
+    const channel = PlatformDesktopWindow.defaultChannel;
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(const MethodCall('beforeQuit')),
+      null,
+    );
+    log.log('lifecycle', {'state': 'resumed'});
+    await log.flush(limit: _wait);
+    expect(_plain(log.path), [
+      {'event': 'lifecycle', 'state': 'resumed'},
+    ]);
     await log.close();
   });
 

@@ -210,6 +210,15 @@ Future<TrayCloseChoice?> showTrayCloseSheet(BuildContext context) {
   );
 }
 
+/// Whether an emergency call is up: Quit then shows it instead, and the
+/// person hangs up first.
+Future<bool> _staysForEmergency(Ref ref, DesktopWindow window) async {
+  final up = ref.read(emergencyUpProvider);
+  if (!(ref.read(phoneSystemsProvider).value?.systems.any((s) => up(s.id)) ?? false)) return false;
+  await window.show();
+  return true;
+}
+
 final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
   Future<bool>? decision;
   Future<bool> decide() async {
@@ -224,6 +233,7 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
 
     var confirmed = false;
     try {
+      if (await _staysForEmergency(ref, window)) return false;
       await window.setClosing(true);
       // A hang-up that waits for the server gets a few seconds; when it
       // still waits, the person decides knowing the other side may still be
@@ -237,6 +247,11 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
       confirmed = await ref
           .read(faxPrinterProvider.notifier)
           .confirmQuit((count) => asking(() => askAboutWaitingPrintouts(ref, window, count)));
+      // One dialled while the app was closing
+      if (confirmed && await _staysForEmergency(ref, window)) {
+        confirmed = false;
+        await ref.read(faxPrinterProvider.notifier).cancelQuit();
+      }
       return confirmed;
     } finally {
       if (!confirmed) {
@@ -335,6 +350,7 @@ Future<void> _quit(Ref ref, DesktopWindow window) async {
       return;
     case InstallOutcome.notStarted:
       // Quit's question was asked and the fax printer ended with the install's: quit, without asking again
+      if (await _staysForEmergency(ref, window)) return ref.read(faxPrinterProvider.notifier).cancelQuit();
       await window.quit();
       return;
     case InstallOutcome.notNow || InstallOutcome.refused || InstallOutcome.opened:

@@ -8,6 +8,7 @@ import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
+import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/fax_printer/printer_controller.dart';
@@ -82,6 +83,7 @@ Future<(ProviderContainer, FixedDesktopWindow, _Tray)> _pump(
   WidgetTester tester, {
   Map<String, String> prefs = const {},
   bool printout = false,
+  bool Function()? emergency,
 }) async {
   final window = FixedDesktopWindow(const DockCapabilities(DockMode.appBar), const [
     _screen,
@@ -97,6 +99,7 @@ Future<(ProviderContainer, FixedDesktopWindow, _Tray)> _pump(
         DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
       ),
       systemTrayProvider.overrideWithValue(tray),
+      if (emergency != null) emergencyUpProvider.overrideWithValue((_) => emergency()),
       if (printout) faxPrinterProvider.overrideWith(_HeldPage.new),
       desktopLinksProvider.overrideWithValue(const _Links()),
       // The icon is drawn from an image, which needs real time: not here.
@@ -133,6 +136,27 @@ void main() {
     expect(window.closing, isTrue, reason: 'a new start waits for the end');
     expect(window.events.where((event) => event == 'quit'), hasLength(1));
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
+  }, variant: _desktop);
+
+  testWidgets('Quit never ends the app during an emergency call, also one dialled while the app closes', (
+    tester,
+  ) async {
+    // Looked at as Quit begins, and again once the app could end
+    final up = [true, false, true];
+    final (container, window, _) = await _pump(tester, emergency: () => up.isNotEmpty && up.removeAt(0));
+    final quit = container.read(desktopQuitProvider);
+    for (var i = 0; i < 2; i++) {
+      window.events.clear();
+      final native = tester.binding.handleRequestAppExit();
+      await _settle(tester);
+      expect(await native, AppExitResponse.cancel);
+      expect(window.events, ['show'], reason: 'the call is there to hang up');
+      expect(window.closing, isFalse);
+    }
+    expect(up, isEmpty);
+    final over = quit();
+    await _settle(tester);
+    expect(await over, isTrue);
   }, variant: _desktop);
 
   testWidgets('the first close asks once; Keep running hides the window now and at every close after', (tester) async {

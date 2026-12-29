@@ -191,8 +191,9 @@ class PlatformDesktopWindow implements DesktopWindow {
       // nobody answers.
       if (call.method == 'onClose') _closes.add(null);
       // A close without the tray quits: what the log still holds goes to its
-      // file first (the runner closes after the answer, or after 1.5 s).
-      if (call.method == 'beforeQuit') await appLog?.close();
+      // file first (the runner closes after the answer, or after 1.5 s). The
+      // log stays on: the app may stay, for an emergency call or a question.
+      if (call.method == 'beforeQuit') await appLog?.flush(limit: const Duration(milliseconds: 500));
     });
   }
 

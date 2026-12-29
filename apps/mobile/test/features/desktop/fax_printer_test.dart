@@ -1792,10 +1792,12 @@ void main() {
       await _settle(tester);
       expect(starts, 1);
       final controller = container.read(faxPrinterProvider.notifier);
-      for (var round = 2; round <= 3; round++) {
+      for (var round = 2; round <= 4; round++) {
+        // The last one as Quit does it, for a call dialled while the app was closing
+        final stop = round == 4;
         printer.applied.clear();
-        expect(await controller.confirmQuit((_) async => false, stop: false), isTrue);
-        await controller.finishQuit();
+        expect(await controller.confirmQuit((_) async => false, stop: stop), isTrue);
+        if (!stop) await controller.finishQuit();
         expect(printer.stopped, isTrue);
         container.invalidate(printerAccessProvider);
         await _settle(tester);

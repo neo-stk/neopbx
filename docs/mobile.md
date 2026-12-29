@@ -1459,6 +1459,8 @@ Who else can use the install key and the session on the same computer:
   with Keep running and Quit, and the answer becomes the setting of that name (Settings, on by
   default, P87); after that the setting decides without asking. A start at sign-in goes straight to the tray. Where there is no tray (GNOME
   without the extension) the window closes and starts as usual, and the setting is not shown.
+- **Quit during an emergency call**, also one dialled while the app closes: the app stays and shows
+  the call, which the person hangs up first.
 - **The end of the computer's session**: the app quits without its question. On Linux the session
   manager's SIGTERM (or a closed terminal's SIGHUP) ends it with code 0 after the log line
   `session_ending` with `source` `sigterm` or `sighup` (`lib/app/session_end.dart`);
