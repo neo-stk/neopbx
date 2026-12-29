@@ -178,6 +178,11 @@ what happens at the other end stay the same:
   second recovery cap and 3 retry attempts. Another change during that starts it over, with the
   addresses of the new network. A hold or resume that comes meanwhile goes out with it or right
   after its answer.
+- **Network handoff on a computer**: no desktop system reports a change in a way all three share. So
+  `DesktopConnectivityMonitor` asks the system every 2 seconds which address it would reach the
+  signed-in phone systems from (a UDP `connect` and `getsockname`, which send nothing). Another
+  address, seen twice half a second apart, is another network. No address at all means offline. A new
+  interface the phone system isn't reached over, such as a container's or a VPN's, changes nothing.
 - **Audio gating**: does not start OS call audio or open the microphone during `ringingIn` or
   `dialing`. Audio activates on `180`/`183` or `answer()`, and the microphone opens only when a
   call is answered.

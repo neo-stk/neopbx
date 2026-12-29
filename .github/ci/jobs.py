@@ -123,7 +123,9 @@ OWN = {
     # The phone app on a desktop. Its Linux part places calls and sends a fax
     # through Asterisk, so every change of the app runs it.
     "desktop-app": ["apps/mobile/**", "@helper"],
-    "desktop-app-macos": ["@macos"],
+    "desktop-app-macos": ["@macos", "apps/mobile/lib/core/platform/network_route.dart",
+                          "apps/mobile/lib/core/platform/desktop_connectivity.dart",
+                          "apps/mobile/test/core/platform/desktop_connectivity_test.dart"],
     "desktop-packages": ["apps/mobile/linux/**", "apps/mobile/windows/**", "apps/mobile/tool/package_*",
                          "apps/mobile/tool/ci_desktop_packages.sh", "apps/mobile/tool/*fax_printer*",
                          "@helper"],
@@ -241,6 +243,7 @@ GROUPS = {
         "apps/mobile/lib/features/desktop/**",
         "apps/mobile/integration_test/desktop_smoke_test.dart",
         "apps/mobile/test/core/api/app_session_test.dart",
+        "apps/mobile/test/core/platform/desktop_connectivity_test.dart",
         "apps/mobile/test/core/platform/windows_registry_test.dart",
         "apps/mobile/test/features/desktop/update*",
         "apps/mobile/test/features/desktop/windows*",

@@ -11,6 +11,7 @@ import '../../app/providers.dart';
 import '../../core/api/app_session.dart';
 import '../../core/phone_systems/phone_system.dart';
 import '../../core/platform/app_permissions.dart';
+import '../../core/platform/desktop_connectivity.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../core/platform/phone_platform.dart';
 import '../desktop/backed_sound_player.dart';
@@ -51,6 +52,16 @@ final phoneDialerProvider = Provider<PhoneDialer>((ref) => const PlatformPhoneDi
 
 /// Live network change stream for SIP reconnect and ICE restart.
 final connectivityMonitorProvider = Provider<ce.ConnectivityMonitor>((ref) {
+  if (isDesktopPlatform) {
+    final monitor = DesktopConnectivityMonitor(
+      servers: () => [
+        for (final s in ref.read(phoneSystemsProvider).value?.systems ?? const <PhoneSystem>[])
+          if (s.signedIn) s.address.uri.host,
+      ],
+    );
+    ref.onDispose(() => unawaited(monitor.dispose()));
+    return monitor;
+  }
   final monitor = PlatformConnectivityMonitor();
   ref.onDispose(() => unawaited(monitor.dispose()));
   return monitor;

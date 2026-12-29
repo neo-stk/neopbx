@@ -1680,8 +1680,7 @@ class CallEngine {
     if (!_everConnected) {
       // Back online, or on another network (Wi-Fi to mobile data) while the
       // first socket opens: that socket may be stuck on the old one (#1061).
-      if (next.connected &&
-          (!previous.connected || previous.type != next.type)) {
+      if (next.movedFrom(previous)) {
         ua.reconnectNow();
       }
       return;
@@ -1697,11 +1696,8 @@ class CallEngine {
       return;
     }
 
-    final cameOnline = !previous.connected && next.connected;
-    final switchedTransport =
-        previous.connected && next.connected && previous.type != next.type;
-
-    if (cameOnline || switchedTransport) {
+    if (next.movedFrom(previous)) {
+      final switchedTransport = previous.connected;
       final hasCalls = _liveCalls().isNotEmpty;
       if (hasCalls) {
         for (final call in _liveCalls()) {

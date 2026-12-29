@@ -2431,7 +2431,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (_disposed || _replacedWatch != null) return;
     var last = _connectivity.current;
     _replacedWatch = _connectivity.changes.listen((next) {
-      final moved = next.connected && (!last.connected || next.type != last.type);
+      final moved = next.movedFrom(last);
       last = next;
       if (!moved) return;
       for (final slot in _slots.values) {
