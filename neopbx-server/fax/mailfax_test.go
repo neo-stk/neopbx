@@ -1060,6 +1060,32 @@ func TestAMailWaitsWhileTheConvertersAreBusy(t *testing.T) {
 	})
 }
 
+// A reading full of new mails does not get to one that waits, and still says
+// that one does.
+func TestAFullReadingSaysThatAMailStillWaits(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.set.MaxPerHour = 500
+		m.save()
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		free := m.busy()
+		m.waits()
+		free()
+		for range mailPerPoll {
+			m.add(msg{auth: []string{dkimPass}}) // nothing to send: refused
+		}
+		m.waits()
+		if n := len(m.srv.Mails()); n != 1 || len(m.faxesOut()) != 0 {
+			t.Fatalf("%d mails left, %d faxes", n, len(m.faxesOut()))
+		}
+		m.poll()
+		if n := len(m.faxesOut()); n != 1 || m.s.MailStatus().LastError != "" {
+			t.Fatalf("%d faxes, last error %q", n, m.s.MailStatus().LastError)
+		}
+	})
+}
+
 func TestACopyCannotCancelAWaitingFax(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)

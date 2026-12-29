@@ -296,6 +296,10 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 	if err := r.takeAll(ctx, limit, slices.Concat(due, pending, waiting)); err != nil {
 		return err
 	}
+	if r.err == nil && len(r.waits) > 0 {
+		// Mails still wait, though this reading did not get to them
+		r.err = ErrBusy
+	}
 	if len(r.deleted) > 0 {
 		if err := c.Expunge(r.deleted); err != nil {
 			return ErrMailConnect
