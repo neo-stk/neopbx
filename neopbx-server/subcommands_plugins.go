@@ -84,9 +84,11 @@ func runPlugins(args []string, stdout, stderr io.Writer) int {
 		if !snap.ConfigEnabled {
 			fmt.Fprintln(stdout, "Cleared the plugin disable switch, but NEOPBX_PLUGINS=off still keeps plugins off.")
 		} else if live && snap.HelperRunning {
-			fmt.Fprintf(stdout, "Plugins enabled; helper running (pid %d).\n", snap.HelperPID)
+			fmt.Fprintf(stdout, "Plugins enabled; helper running (pid %d, engine %s).\n", snap.HelperPID, snap.EngineMode)
+		} else if live {
+			fmt.Fprintln(stdout, "Plugins enabled; helper stays stopped until plugins are active.")
 		} else {
-			fmt.Fprintln(stdout, "Plugins enabled; the helper will start with the server.")
+			fmt.Fprintln(stdout, "Plugins enabled; the helper will start on demand when plugins are active.")
 		}
 	case "status":
 		state := "enabled"
@@ -101,16 +103,20 @@ func runPlugins(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "Consecutive failed starts: %d/%d\n", snap.FailedStarts, pluginhost.MaxFailedStarts)
 		}
 		if live && snap.HelperRunning {
-			fmt.Fprintf(stdout, "Helper: running (pid %d, nice %d, rss %d MiB, active %d, restarts %d)\n",
-				snap.HelperPID, snap.HelperNice, snap.HelperRSS>>20, snap.ActiveCalls, snap.Restarts)
+			fmt.Fprintf(stdout, "Helper: running (pid %d, engine %s, nice %d, rss %d MiB, active %d, restarts %d)\n",
+				snap.HelperPID, snap.EngineMode, snap.HelperNice, snap.HelperRSS>>20, snap.ActiveCalls, snap.Restarts)
+			if snap.EngineNote != "" {
+				fmt.Fprintf(stdout, "Note: %s\n", snap.EngineNote)
+			}
 		} else if live {
 			fmt.Fprintln(stdout, "Helper: stopped (server running)")
 		} else {
 			fmt.Fprintln(stdout, "Helper: stopped (server not running)")
 		}
-		fmt.Fprintf(stdout, "Limits: concurrency %d, helper memory %d MiB, instance memory %d MiB, module max %d MiB\n",
+		fmt.Fprintf(stdout, "Limits: concurrency %d, helper ceiling %d MiB, wasm pool %d MiB, instance memory %d MiB, module max %d MiB\n",
 			snap.Limits.Concurrency,
 			snap.Limits.HelperMemoryBytes>>20,
+			snap.Limits.WasmPoolBytes>>20,
 			(uint64(snap.Limits.MaxMemoryPages)*pluginhost.WasmPageBytes)>>20,
 			snap.Limits.MaxModuleBytes>>20,
 		)

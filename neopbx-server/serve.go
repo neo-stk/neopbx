@@ -248,6 +248,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// The first start of a new version runs on a copy of the database until
 	// it is through (docs/updates.md)
 	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(signals)
 	first, err := beginFirstStart(ctx, cfg, exe, signals)
 	if err != nil {
@@ -297,7 +298,19 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 
 	pluginsAllowed, pluginState, pluginsLatched, err := pluginhost.BeginStart(cfg.DataDir, cfg.Plugins, time.Now())
 	if err != nil {
-		log.Printf("WARN: plugin state could not be read; keeping plugins off: %v", err)
+		log.Printf("WARN: plugin state could not be read or updated; continuing safely: %v", err)
+	}
+	if pluginsAllowed {
+		// Quick stops or restarts requested by an admin (SIGINT, SIGTERM, or
+		// exitRestart) before the server finishes starting must not count as
+		// failed starts.
+		defer func() {
+			if !up && (code == exitOK || code == exitRestart) {
+				if cerr := pluginhost.CancelStart(cfg.DataDir); cerr != nil {
+					log.Printf("WARN: plugins: clear canceled start: %v", cerr)
+				}
+			}
+		}()
 	}
 	if pluginsLatched {
 		log.Printf("WARN: plugins were switched off automatically after %d failed server starts; run `neopbx-server plugins enable` once the server is healthy", pluginhost.MaxFailedStarts)
@@ -306,9 +319,11 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	} else if pluginState.Disabled {
 		log.Printf("Plugins are switched off (%s); run `neopbx-server plugins enable` to turn them back on", pluginState.Reason)
 	}
+	// A server without active plugins starts no helper process (LazyStart: true).
 	pluginHost, err := pluginhost.NewSupervisor(pluginhost.SupervisorOptions{
 		DataDir:       cfg.DataDir,
 		ConfigEnabled: cfg.Plugins,
+		LazyStart:     true,
 		Logf:          log.Printf,
 	})
 	if err != nil {
@@ -317,11 +332,6 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		defer pluginHost.Close()
 		if err := pluginHost.ListenControl(ctx); err != nil {
 			log.Printf("WARN: plugin control socket: %v", err)
-		}
-		if pluginsAllowed {
-			if err := pluginHost.Start(ctx); err != nil {
-				log.Printf("WARN: plugin helper did not start; continuing without plugins: %v", err)
-			}
 		}
 	}
 
@@ -686,7 +696,6 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		link.Stop()
 		return exitFailed
 	}
-	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
 	// An update is through once the server answers: its database takes its
 	// place before the jobs start, which also delete
 	if err := finishFirstStart(ctx, first, ln.Addr(), db, signals, hooks.stop); err != nil {
@@ -697,6 +706,27 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		httpSrv.Close()
 		link.Stop()
 		return exitFailed
+	}
+	// If an admin stopped the server while it was still starting, exit cleanly
+	// without counting a failed start.
+	select {
+	case sig := <-signals:
+		log.Printf("Stopping on %s", sig)
+		certManager.Stop()
+		phoneSrv.shutdown(context.Background())
+		web.shutdown(context.Background())
+		httpSrv.Close()
+		link.Stop()
+		return exitOK
+	case <-hooks.stop:
+		log.Printf("Stopping")
+		certManager.Stop()
+		phoneSrv.shutdown(context.Background())
+		web.shutdown(context.Background())
+		httpSrv.Close()
+		link.Stop()
+		return exitOK
+	default:
 	}
 	up = true
 	if err := pluginhost.MarkReady(cfg.DataDir); err != nil {

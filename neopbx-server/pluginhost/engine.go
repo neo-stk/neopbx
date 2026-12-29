@@ -7,8 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"runtime"
-	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -16,6 +14,13 @@ import (
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/experimental"
+)
+
+// Execution engine modes reported in HelperHealth and StatusSnapshot.
+const (
+	EngineModeCompiler    = "compiler"
+	EngineModeInterpreter = "interpreter"
 )
 
 // InvokeRequest describes one isolated plugin execution.
@@ -54,7 +59,10 @@ type cachedModule struct {
 // concurrency, compile-time, execution-time, and memory limits.
 type Engine struct {
 	limits     Limits
+	engineMode string
+	engineNote string
 	rt         wazero.Runtime
+	memPool    *memoryPool
 	execSem    chan struct{}
 	compileSem chan struct{}
 
@@ -67,12 +75,20 @@ type Engine struct {
 }
 
 // NewEngine creates a new wazero-backed execution engine enforcing limits.
+// When executable anonymous memory is blocked by the service sandbox (for
+// example systemd's MemoryDenyWriteExecute=yes), it falls back cleanly to
+// wazero's interpreter and records the reason in EngineNote.
 func NewEngine(ctx context.Context, limits Limits) *Engine {
 	limits = limits.Normalize()
-	rt := newRuntime(ctx, limits.MaxMemoryPages)
+	mode, note := selectEngineMode()
+	rt := newRuntime(ctx, mode, limits.MaxMemoryPages)
+	perInstBytes := uint64(limits.MaxMemoryPages) * WasmPageBytes
 	return &Engine{
 		limits:     limits,
+		engineMode: mode,
+		engineNote: note,
 		rt:         rt,
+		memPool:    newMemoryPool(limits.WasmPoolBytes, perInstBytes),
 		execSem:    make(chan struct{}, limits.Concurrency),
 		compileSem: make(chan struct{}, limits.CompileSlots),
 		cacheOrder: list.New(),
@@ -80,8 +96,21 @@ func NewEngine(ctx context.Context, limits Limits) *Engine {
 	}
 }
 
-func newRuntime(ctx context.Context, maxMemoryPages uint32) wazero.Runtime {
-	cfg := wazero.NewRuntimeConfig().
+func selectEngineMode() (mode, note string) {
+	if err := probeExecutableMemory(); err != nil {
+		return EngineModeInterpreter, fmt.Sprintf("running plugins in the interpreter because %v", err)
+	}
+	return EngineModeCompiler, ""
+}
+
+func newRuntime(ctx context.Context, mode string, maxMemoryPages uint32) wazero.Runtime {
+	var cfg wazero.RuntimeConfig
+	if mode == EngineModeInterpreter {
+		cfg = wazero.NewRuntimeConfigInterpreter()
+	} else {
+		cfg = wazero.NewRuntimeConfigCompiler()
+	}
+	cfg = cfg.
 		WithCoreFeatures(api.CoreFeaturesV2).
 		WithCloseOnContextDone(true).
 		WithMemoryLimitPages(maxMemoryPages).
@@ -89,8 +118,18 @@ func newRuntime(ctx context.Context, maxMemoryPages uint32) wazero.Runtime {
 	return wazero.NewRuntimeWithConfig(ctx, cfg)
 }
 
+// EngineMode returns "compiler" or "interpreter".
+func (e *Engine) EngineMode() string { return e.engineMode }
+
+// EngineNote explains why the interpreter fallback was selected, or "" when
+// running in compiler mode.
+func (e *Engine) EngineNote() string { return e.engineNote }
+
 // Active returns the number of currently executing plugin invocations.
 func (e *Engine) Active() int64 { return e.active.Load() }
+
+// WasmPoolUsed returns the bytes currently committed across all Wasm instances.
+func (e *Engine) WasmPoolUsed() uint64 { return e.memPool.UsedBytes() }
 
 // CompiledCount returns the number of compiled modules held in the LRU cache.
 func (e *Engine) CompiledCount() int {
@@ -117,6 +156,32 @@ func (e *Engine) Close(ctx context.Context) error {
 
 // errCacheMiss signals to the HTTP handler that ModuleID was not cached.
 var errCacheMiss = errors.New("compiled module not cached")
+
+// scopedAllocator tracks allocations made during one InstantiateModule call so
+// any failed initialization never leaks an mmap reservation.
+type scopedAllocator struct {
+	pool  *memoryPool
+	mu    sync.Mutex
+	alloc []experimental.LinearMemory
+}
+
+func (a *scopedAllocator) Allocate(cap, max uint64) experimental.LinearMemory {
+	lm := a.pool.Allocate(cap, max)
+	a.mu.Lock()
+	a.alloc = append(a.alloc, lm)
+	a.mu.Unlock()
+	return lm
+}
+
+func (a *scopedAllocator) freeAll() {
+	a.mu.Lock()
+	items := a.alloc
+	a.alloc = nil
+	a.mu.Unlock()
+	for _, lm := range items {
+		lm.Free()
+	}
+}
 
 // Invoke compiles (if needed) and runs one WebAssembly invocation.
 func (e *Engine) Invoke(ctx context.Context, req InvokeRequest) (InvokeResult, error) {
@@ -178,7 +243,7 @@ func (e *Engine) Invoke(ctx context.Context, req InvokeRequest) (InvokeResult, e
 		}
 		sum := sha256.Sum256(req.Wasm)
 		modID = hex.EncodeToString(sum[:])
-		ephemeral = newRuntime(context.Background(), req.MaxMemoryPages)
+		ephemeral = newRuntime(context.Background(), e.engineMode, req.MaxMemoryPages)
 		defer func() { _ = ephemeral.Close(context.Background()) }()
 		rt = ephemeral
 		compiled, err = e.compileBounded(ctx, rt, req.Wasm)
@@ -197,12 +262,29 @@ func (e *Engine) Invoke(ctx context.Context, req InvokeRequest) (InvokeResult, e
 		return InvokeResult{}, err
 	}
 
+	// Pre-check minimum exported memory against available pool capacity before
+	// InstantiateModule so a saturated pool returns ErrOOM cleanly.
+	var minMemBytes uint64
+	for _, mdef := range compiled.ExportedMemories() {
+		minMemBytes += uint64(mdef.Min()) * WasmPageBytes
+	}
+	if minMemBytes > 0 && e.memPool.UsedBytes()+minMemBytes > e.memPool.limitBytes {
+		return InvokeResult{}, &Error{
+			Code:    CodeOOM,
+			Message: "helper memory pool ceiling reached",
+			Cause:   ErrOOM,
+		}
+	}
+
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	scoped := &scopedAllocator{pool: e.memPool}
+	allocCtx := experimental.WithMemoryAllocator(callCtx, scoped)
+
 	started := time.Now()
 	modCfg := wazero.NewModuleConfig().WithName("")
-	inst, err := rt.InstantiateModule(callCtx, compiled, modCfg)
+	inst, err := instantiateSafely(allocCtx, rt, compiled, modCfg, scoped)
 	if err != nil {
 		return InvokeResult{}, classifyExecError(callCtx, err)
 	}
@@ -214,11 +296,7 @@ func (e *Engine) Invoke(ctx context.Context, req InvokeRequest) (InvokeResult, e
 			}
 		}
 		_ = inst.Close(context.Background())
-		// Promptly return large Wasm linear memory arenas to Go's allocator/OS.
-		if peakMem >= 8<<20 {
-			runtime.GC()
-			debug.FreeOSMemory()
-		}
+		scoped.freeAll()
 	}()
 
 	fn := inst.ExportedFunction(fnName)
@@ -278,6 +356,28 @@ func (e *Engine) Invoke(ctx context.Context, req InvokeRequest) (InvokeResult, e
 	res.Duration = time.Since(started)
 	res.MemoryBytes = peakMem
 	return res, nil
+}
+
+// instantiateSafely wraps rt.InstantiateModule so that if a custom
+// MemoryAllocator denies an initial allocation (for example when the shared
+// pool fills concurrently between pre-check and allocation), wazero's bounds
+// check panic is converted into ErrOOM and all mappings are freed.
+func instantiateSafely(ctx context.Context, rt wazero.Runtime, compiled wazero.CompiledModule, cfg wazero.ModuleConfig, scoped *scopedAllocator) (inst api.Module, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			scoped.freeAll()
+			err = &Error{
+				Code:    CodeOOM,
+				Message: "helper memory pool ceiling reached during instantiation",
+				Cause:   ErrOOM,
+			}
+		}
+	}()
+	inst, err = rt.InstantiateModule(ctx, compiled, cfg)
+	if err != nil {
+		scoped.freeAll()
+	}
+	return inst, err
 }
 
 func (e *Engine) callWithPayload(ctx context.Context, inst api.Module, fn api.Function, input []byte) ([]byte, error) {
@@ -432,6 +532,10 @@ func validateNoHostImports(mod wazero.CompiledModule) error {
 func classifyExecError(callCtx context.Context, err error) error {
 	if err == nil {
 		return nil
+	}
+	var pe *Error
+	if errors.As(err, &pe) {
+		return pe
 	}
 	if errors.Is(callCtx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
 		return &Error{Code: CodeTimeout, Message: "execution exceeded deadline", Cause: ErrTimeout}

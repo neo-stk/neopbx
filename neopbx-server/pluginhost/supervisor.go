@@ -29,6 +29,10 @@ type SupervisorOptions struct {
 	DataDir string
 	// ConfigEnabled reflects NEOPBX_PLUGINS (true unless explicitly turned off).
 	ConfigEnabled bool
+	// LazyStart keeps the helper stopped until plugins are actually invoked
+	// (or Start is called explicitly), so a server with no plugins starts no
+	// helper process.
+	LazyStart bool
 	// Limits configures resource ceilings. Zero fields take defaults.
 	Limits Limits
 	// Logf logs lifecycle events; nil discards log lines.
@@ -47,6 +51,8 @@ type StatusSnapshot struct {
 	HelperNice    int           `json:"helper_nice,omitempty"`
 	HelperRSS     uint64        `json:"helper_rss_bytes,omitempty"`
 	HelperCPU     time.Duration `json:"helper_cpu_ns,omitempty"`
+	EngineMode    string        `json:"engine_mode,omitempty"`
+	EngineNote    string        `json:"engine_note,omitempty"`
 	Restarts      int           `json:"restarts"`
 	ActiveCalls   int           `json:"active_calls"`
 	Limits        Limits        `json:"limits"`
@@ -60,6 +66,8 @@ type helperProc struct {
 	client     *http.Client
 	transport  *http.Transport
 	stderr     *limitedBuffer
+	engineMode string
+	engineNote string
 	startedAt  time.Time
 	exited     chan struct{}
 }
@@ -68,13 +76,16 @@ type helperProc struct {
 // memory footprint, restarts it after crashes or hangs, and enforces the live
 // disable switch.
 type Supervisor struct {
-	binary        string
-	dataDir       string
-	configEnabled bool
-	limits        Limits
-	logf          func(format string, args ...any)
+	binary         string
+	dataDir        string
+	configEnabled  bool
+	lazyStart      bool
+	testEnableMDWE bool
+	limits         Limits
+	logf           func(format string, args ...any)
 
 	execSem chan struct{}
+	startMu sync.Mutex
 
 	mu           sync.Mutex
 	socketDir    string
@@ -83,6 +94,7 @@ type Supervisor struct {
 	disabledAt   *time.Time
 	failedStarts int
 	closed       bool
+	everStarted  bool
 	restarts     int
 	backoff      time.Duration
 	gen          int
@@ -123,6 +135,7 @@ func NewSupervisor(opts SupervisorOptions) (*Supervisor, error) {
 		binary:        bin,
 		dataDir:       opts.DataDir,
 		configEnabled: opts.ConfigEnabled,
+		lazyStart:     opts.LazyStart,
 		limits:        limits,
 		logf:          logf,
 		execSem:       make(chan struct{}, limits.Concurrency),
@@ -133,7 +146,11 @@ func NewSupervisor(opts SupervisorOptions) (*Supervisor, error) {
 		restartCh:     make(chan struct{}, 1),
 	}
 	if opts.DataDir != "" {
-		if st, err := ReadState(opts.DataDir); err == nil {
+		st, err := ReadState(opts.DataDir)
+		if err != nil {
+			s.disabled = true
+			s.reason = ReasonFailedStarts
+		} else {
 			s.disabled = st.Disabled
 			s.reason = st.Reason
 			s.disabledAt = st.DisabledAt
@@ -173,6 +190,9 @@ func (s *Supervisor) Start(ctx context.Context) error {
 }
 
 func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
+	s.startMu.Lock()
+	defer s.startMu.Unlock()
+
 	s.mu.Lock()
 	if s.closed || !s.configEnabled || s.disabled {
 		s.mu.Unlock()
@@ -202,6 +222,7 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		"--max-payload-bytes", strconv.Itoa(s.limits.MaxPayloadBytes),
 		"--max-memory-pages", strconv.FormatUint(uint64(s.limits.MaxMemoryPages), 10),
 		"--helper-memory-bytes", strconv.FormatUint(s.limits.HelperMemoryBytes, 10),
+		"--wasm-pool-bytes", strconv.FormatUint(s.limits.WasmPoolBytes, 10),
 		"--compile-timeout-ms", strconv.FormatInt(s.limits.CompileTimeout.Milliseconds(), 10),
 		"--compile-slots", strconv.Itoa(s.limits.CompileSlots),
 		"--max-compiled", strconv.Itoa(s.limits.MaxCompiled),
@@ -210,15 +231,17 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		"--nice", strconv.Itoa(s.limits.Nice),
 		"--watch-parent-pipe",
 	}
+	if s.testEnableMDWE {
+		args = append(args, "--test-enable-mdwe")
+	}
 
 	cmd := exec.Command(s.binary, args...)
 	// Deliberately stripped environment: no server config, database URL, or secrets.
-	softMem := (s.limits.HelperMemoryBytes * 80) / 100
-	if softMem < 32<<20 {
-		softMem = s.limits.HelperMemoryBytes
-	}
+	// Wasm linear memories live in mmap outside the Go heap, so GOMEMLIMIT bounds
+	// only the Go runtime and wazero metadata.
+	_, goHeapLimit := wasmPoolForHelperCeiling(s.limits.HelperMemoryBytes)
 	cmd.Env = []string{
-		fmt.Sprintf("GOMEMLIMIT=%d", softMem),
+		fmt.Sprintf("GOMEMLIMIT=%d", goHeapLimit),
 		"GOGC=25",
 		fmt.Sprintf("GOMAXPROCS=%d", s.limits.Concurrency),
 		"TZ=UTC",
@@ -267,7 +290,8 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 
 	startCtx, cancel := context.WithTimeout(ctx, s.limits.StartTimeout)
 	defer cancel()
-	if err := waitForHelperHealth(startCtx, proc); err != nil {
+	health, err := waitForHelperHealth(startCtx, proc)
+	if err != nil {
 		killProcessGroup(pid, syscall.SIGKILL)
 		<-proc.exited
 		detail := stderrBuf.String()
@@ -276,6 +300,8 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		}
 		return fmt.Errorf("plugin helper did not become ready: %w", err)
 	}
+	proc.engineMode = health.EngineMode
+	proc.engineNote = health.EngineNote
 
 	s.mu.Lock()
 	if s.closed || !s.configEnabled || s.disabled {
@@ -285,10 +311,14 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		return nil
 	}
 	s.proc = proc
+	s.everStarted = true
 	s.mu.Unlock()
 
-	s.logf("[plugins] helper started (pid %d, concurrency %d, nice %d, mem limit %d MiB)",
-		pid, s.limits.Concurrency, s.limits.Nice, s.limits.HelperMemoryBytes>>20)
+	s.logf("[plugins] helper started (pid %d, engine %s, concurrency %d, nice %d, pool %d MiB, ceiling %d MiB)",
+		pid, proc.engineMode, s.limits.Concurrency, s.limits.Nice, s.limits.WasmPoolBytes>>20, s.limits.HelperMemoryBytes>>20)
+	if proc.engineNote != "" {
+		s.logf("[plugins] %s", proc.engineNote)
+	}
 	return nil
 }
 
@@ -432,7 +462,17 @@ func (s *Supervisor) Invoke(ctx context.Context, req InvokeRequest) (InvokeResul
 		return InvokeResult{}, ErrDisabled
 	}
 	proc := s.proc
+	needLazy := proc == nil && s.lazyStart && !s.everStarted
 	s.mu.Unlock()
+
+	if needLazy {
+		if err := s.spawnAndVerify(ctx); err != nil {
+			return InvokeResult{}, ErrHelperUnavailable
+		}
+		s.mu.Lock()
+		proc = s.proc
+		s.mu.Unlock()
+	}
 
 	if proc == nil {
 		return InvokeResult{}, ErrHelperUnavailable
@@ -591,10 +631,13 @@ func (s *Supervisor) Enable(ctx context.Context) (StatusSnapshot, error) {
 	s.disabledAt = nil
 	s.failedStarts = 0
 	s.backoff = s.limits.BackoffMin
+	shouldStart := !s.lazyStart || s.everStarted
 	s.mu.Unlock()
 
-	if err := s.Start(ctx); err != nil {
-		return s.Status(), err
+	if shouldStart {
+		if err := s.Start(ctx); err != nil {
+			return s.Status(), err
+		}
 	}
 	return s.Status(), nil
 }
@@ -628,6 +671,8 @@ func (s *Supervisor) Status() StatusSnapshot {
 	if proc != nil {
 		snap.HelperRunning = true
 		snap.HelperPID = proc.pid
+		snap.EngineMode = proc.engineMode
+		snap.EngineNote = proc.engineNote
 		if stats, ok := ReadProcessStats(proc.pid); ok {
 			snap.HelperRSS = stats.RSSBytes
 			snap.HelperCPU = stats.CPUTime
@@ -694,33 +739,33 @@ func (s *Supervisor) Close() error {
 	return nil
 }
 
-func waitForHelperHealth(ctx context.Context, proc *helperProc) error {
+func waitForHelperHealth(ctx context.Context, proc *helperProc) (HelperHealth, error) {
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
 	var lastErr error
 	for {
 		select {
 		case <-proc.exited:
-			return errors.New("helper exited during startup")
+			return HelperHealth{}, errors.New("helper exited during startup")
 		case <-ctx.Done():
 			if lastErr != nil {
-				return fmt.Errorf("%w: %v", ctx.Err(), lastErr)
+				return HelperHealth{}, fmt.Errorf("%w: %v", ctx.Err(), lastErr)
 			}
-			return ctx.Err()
+			return HelperHealth{}, ctx.Err()
 		default:
 		}
 		probeCtx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
-		_, err := fetchHelperHealth(probeCtx, proc)
+		h, err := fetchHelperHealth(probeCtx, proc)
 		cancel()
 		if err == nil {
-			return nil
+			return h, nil
 		}
 		lastErr = err
 		select {
 		case <-proc.exited:
-			return errors.New("helper exited during startup")
+			return HelperHealth{}, errors.New("helper exited during startup")
 		case <-ctx.Done():
-			return fmt.Errorf("%w: %v", ctx.Err(), lastErr)
+			return HelperHealth{}, fmt.Errorf("%w: %v", ctx.Err(), lastErr)
 		case <-ticker.C:
 		}
 	}

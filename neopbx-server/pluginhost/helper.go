@@ -21,14 +21,17 @@ import (
 
 // HelperHealth is returned by the helper's GET /health endpoint.
 type HelperHealth struct {
-	PID       int      `json:"pid"`
-	Active    int64    `json:"active"`
-	Compiled  int      `json:"compiled"`
-	RSSBytes  uint64   `json:"rss_bytes"`
-	HeapBytes uint64   `json:"heap_bytes"`
-	Nice      int      `json:"nice"`
-	UptimeMS  int64    `json:"uptime_ms"`
-	EnvKeys   []string `json:"env_keys,omitempty"`
+	PID          int      `json:"pid"`
+	EngineMode   string   `json:"engine_mode"`
+	EngineNote   string   `json:"engine_note,omitempty"`
+	Active       int64    `json:"active"`
+	Compiled     int      `json:"compiled"`
+	WasmPoolUsed uint64   `json:"wasm_pool_used_bytes"`
+	RSSBytes     uint64   `json:"rss_bytes"`
+	HeapBytes    uint64   `json:"heap_bytes"`
+	Nice         int      `json:"nice"`
+	UptimeMS     int64    `json:"uptime_ms"`
+	EnvKeys      []string `json:"env_keys,omitempty"`
 }
 
 type invokeHTTPResponse struct {
@@ -59,6 +62,7 @@ func helperMain(args []string) int {
 	maxPayloadBytes := fs.Int("max-payload-bytes", DefaultMaxPayloadBytes, "maximum payload size in bytes")
 	maxMemoryPages := fs.Uint("max-memory-pages", DefaultMaxMemoryPages, "maximum linear memory pages per plugin")
 	helperMemBytes := fs.Uint64("helper-memory-bytes", DefaultHelperMemoryBytes, "helper memory ceiling in bytes")
+	wasmPoolBytes := fs.Uint64("wasm-pool-bytes", 0, "shared Wasm linear memory pool ceiling in bytes")
 	compileTimeoutMS := fs.Int64("compile-timeout-ms", DefaultCompileTimeout.Milliseconds(), "compile timeout in ms")
 	compileSlots := fs.Int("compile-slots", DefaultCompileSlots, "concurrent compilations")
 	maxCompiled := fs.Int("max-compiled", DefaultMaxCompiled, "compiled module LRU capacity")
@@ -66,10 +70,18 @@ func helperMain(args []string) int {
 	maxTimeoutMS := fs.Int64("max-timeout-ms", MaxCallTimeout.Milliseconds(), "maximum call timeout in ms")
 	nice := fs.Int("nice", DefaultNice, "Unix nice priority delta")
 	watchParentPipe := fs.Bool("watch-parent-pipe", false, "exit when inherited fd 3 closes")
+	testMDWE := fs.Bool("test-enable-mdwe", false, "enable Linux PR_SET_MDWE before engine init (for tests)")
 
 	if err := fs.Parse(args); err != nil || *socketPath == "" {
 		fmt.Fprintln(os.Stderr, "plugin-helper-exec: missing or invalid flags")
 		return 2
+	}
+
+	if *testMDWE {
+		if err := enableMDWE(); err != nil {
+			fmt.Fprintf(os.Stderr, "plugin-helper-exec: enable mdwe: %v\n", err)
+			return 1
+		}
 	}
 
 	limits := Limits{
@@ -78,6 +90,7 @@ func helperMain(args []string) int {
 		MaxPayloadBytes:    *maxPayloadBytes,
 		MaxMemoryPages:     uint32(*maxMemoryPages),
 		HelperMemoryBytes:  *helperMemBytes,
+		WasmPoolBytes:      *wasmPoolBytes,
 		CompileTimeout:     time.Duration(*compileTimeoutMS) * time.Millisecond,
 		CompileSlots:       *compileSlots,
 		MaxCompiled:        *maxCompiled,
@@ -91,11 +104,8 @@ func helperMain(args []string) int {
 		return 1
 	}
 
-	softMem := int64((limits.HelperMemoryBytes * 80) / 100)
-	if softMem < 32<<20 {
-		softMem = int64(limits.HelperMemoryBytes)
-	}
-	debug.SetMemoryLimit(softMem)
+	_, goHeapLimit := wasmPoolForHelperCeiling(limits.HelperMemoryBytes)
+	debug.SetMemoryLimit(int64(goHeapLimit))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
@@ -138,14 +148,17 @@ func helperMain(args []string) int {
 		stats, _ := ReadProcessStats(os.Getpid())
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(HelperHealth{
-			PID:       os.Getpid(),
-			Active:    eng.Active(),
-			Compiled:  eng.CompiledCount(),
-			RSSBytes:  stats.RSSBytes,
-			HeapBytes: ms.HeapAlloc,
-			Nice:      stats.Nice,
-			UptimeMS:  time.Since(started).Milliseconds(),
-			EnvKeys:   currentEnvKeys(),
+			PID:          os.Getpid(),
+			EngineMode:   eng.EngineMode(),
+			EngineNote:   eng.EngineNote(),
+			Active:       eng.Active(),
+			Compiled:     eng.CompiledCount(),
+			WasmPoolUsed: eng.WasmPoolUsed(),
+			RSSBytes:     stats.RSSBytes,
+			HeapBytes:    ms.HeapAlloc,
+			Nice:         stats.Nice,
+			UptimeMS:     time.Since(started).Milliseconds(),
+			EnvKeys:      currentEnvKeys(),
 		})
 	})
 

@@ -55,10 +55,10 @@ func TestMeasureHostilePluginsBesideCallEngine(t *testing.T) {
 		ConfigEnabled: true,
 	})
 	limits := sup.Status().Limits
-	t.Logf("LIMITS: concurrency=%d nice=%d max_memory_pages=%d (%d MiB) helper_memory_ceiling=%d MiB default_timeout=%v",
-		limits.Concurrency, limits.Nice, limits.MaxMemoryPages,
+	t.Logf("LIMITS: engine=%s concurrency=%d nice=%d max_memory_pages=%d (%d MiB) wasm_pool=%d MiB helper_memory_ceiling=%d MiB default_timeout=%v",
+		sup.Status().EngineMode, limits.Concurrency, limits.Nice, limits.MaxMemoryPages,
 		(uint64(limits.MaxMemoryPages)*WasmPageBytes)>>20,
-		limits.HelperMemoryBytes>>20, limits.DefaultCallTimeout)
+		limits.WasmPoolBytes>>20, limits.HelperMemoryBytes>>20, limits.DefaultCallTimeout)
 
 	samplePeak := func(ctx context.Context, getPID func() int) (peakRSS *atomic.Uint64, totalCPU *atomic.Int64, done chan struct{}) {
 		peakRSS = &atomic.Uint64{}
@@ -244,12 +244,51 @@ func TestMeasureHostilePluginsBesideCallEngine(t *testing.T) {
 			return sup.HelperPID() != 0
 		})
 		restartsAfter := sup.Status().Restarts
-		t.Logf("MEMORY_HOG_BURST (%d x 64 MiB vs 256 MiB ceiling beside call engine): aborted=%d watchdog_restarts=%d helper_cpu=%v helper_peak_rss=%d MiB server_rss=%d MiB (delta=%d MiB) call_engine=%v (baseline=%v)",
-			limits.Concurrency, aborted.Load(), restartsAfter-restartsBefore,
+		t.Logf("MEMORY_HOG_BURST (%d x %d MiB vs %d MiB pool / %d MiB ceiling beside call engine): aborted=%d watchdog_restarts=%d helper_cpu=%v helper_peak_rss=%d MiB server_rss=%d MiB (delta=%d MiB) call_engine=%v (baseline=%v)",
+			limits.Concurrency, (uint64(limits.MaxMemoryPages)*WasmPageBytes)>>20,
+			limits.WasmPoolBytes>>20, limits.HelperMemoryBytes>>20,
+			aborted.Load(), restartsAfter-restartsBefore,
 			time.Duration(totalCPU.Load()).Round(time.Millisecond),
 			peakRSS.Load()>>20, afterSelf.RSSBytes>>20,
 			int64(afterSelf.RSSBytes-beforeSelf.RSSBytes)>>20,
 			engDur.Round(time.Millisecond), baseDur.Round(time.Millisecond))
+		if peakRSS.Load() > limits.HelperMemoryBytes {
+			t.Errorf("helper peak RSS %d MiB exceeded ceiling %d MiB", peakRSS.Load()>>20, limits.HelperMemoryBytes>>20)
+		}
+	}
+
+	// 5b. Repeat memory-hog burst under simulated 1 GiB server limits (128 MiB ceiling).
+	{
+		lim1G := DefaultLimitsFor(2, 1<<30)
+		sup1G := startTestSupervisor(t, SupervisorOptions{
+			ConfigEnabled: true,
+			Limits:        lim1G,
+		})
+		sctx, cancel := context.WithCancel(context.Background())
+		peakRSS, totalCPU, sdone := samplePeak(sctx, sup1G.HelperPID)
+		var wg sync.WaitGroup
+		hogMod := wasmMemoryHogTouch(16, true)
+		for range lim1G.Concurrency {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, _ = sup1G.Invoke(context.Background(), InvokeRequest{
+					Wasm:    hogMod,
+					Timeout: time.Second,
+				})
+			}()
+		}
+		wg.Wait()
+		cancel()
+		<-sdone
+		t.Logf("1GIB_SERVER_BURST (conc=%d, %d MiB/inst, %d MiB pool, %d MiB ceiling): helper_cpu=%v helper_peak_rss=%d MiB restarts=%d",
+			lim1G.Concurrency, (uint64(lim1G.MaxMemoryPages)*WasmPageBytes)>>20,
+			lim1G.WasmPoolBytes>>20, lim1G.HelperMemoryBytes>>20,
+			time.Duration(totalCPU.Load()).Round(time.Millisecond),
+			peakRSS.Load()>>20, sup1G.Status().Restarts)
+		if peakRSS.Load() > lim1G.HelperMemoryBytes {
+			t.Errorf("1 GiB helper peak RSS %d MiB exceeded ceiling %d MiB", peakRSS.Load()>>20, lim1G.HelperMemoryBytes>>20)
+		}
 	}
 
 	// 6. Helper SIGKILL mid-call: measure fallback latency and restart recovery.

@@ -19,6 +19,38 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+func TestDefaultLimitsForHostSizes(t *testing.T) {
+	cases := []struct {
+		name      string
+		cpus      int
+		memBytes  uint64
+		wantConc  int
+		wantCeil  uint64
+		wantPool  uint64
+		wantPages uint32
+	}{
+		{"512MiB 2-CPU", 2, 512 << 20, 2, 64 << 20, 32 << 20, 256},
+		{"1GiB 2-CPU", 2, 1 << 30, 2, 128 << 20, 80 << 20, 512},
+		{"1GiB 8-CPU", 8, 1 << 30, 2, 128 << 20, 80 << 20, 512},
+		{"2GiB 4-CPU", 4, 2 << 30, 2, 256 << 20, 192 << 20, 1024},
+		{"43GiB 24-CPU", 24, 43 << 30, 8, 256 << 20, 192 << 20, 1024},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := DefaultLimitsFor(tc.cpus, tc.memBytes)
+			if got.Concurrency != tc.wantConc ||
+				got.HelperMemoryBytes != tc.wantCeil ||
+				got.WasmPoolBytes != tc.wantPool ||
+				got.MaxMemoryPages != tc.wantPages {
+				t.Errorf("DefaultLimitsFor(%d, %d MiB) = conc:%d ceil:%dMiB pool:%dMiB pages:%d; want conc:%d ceil:%dMiB pool:%dMiB pages:%d",
+					tc.cpus, tc.memBytes>>20,
+					got.Concurrency, got.HelperMemoryBytes>>20, got.WasmPoolBytes>>20, got.MaxMemoryPages,
+					tc.wantConc, tc.wantCeil>>20, tc.wantPool>>20, tc.wantPages)
+			}
+		})
+	}
+}
+
 func TestDefaultConcurrencyFor(t *testing.T) {
 	cases := []struct {
 		cpus int
@@ -310,12 +342,17 @@ func TestWatchdogKillsHelperOverMemoryCeiling(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("RSS watchdog reads /proc on Linux")
 	}
+	// Configure WasmPoolBytes equal to HelperMemoryBytes (48 MiB) so Go runtime
+	// overhead (~11-27 MiB) plus 48 MiB of touched Wasm pages exceeds the 48 MiB
+	// ceiling and exercises the defense-in-depth RSS watchdog while staying above
+	// idle RSS (including under -race).
 	sup := startTestSupervisor(t, SupervisorOptions{
 		ConfigEnabled: true,
 		Limits: Limits{
 			Concurrency:       2,
-			MaxMemoryPages:    1024,     // 64 MiB Wasm cap
-			HelperMemoryBytes: 32 << 20, // 32 MiB hard ceiling to trigger watchdog deterministically
+			MaxMemoryPages:    768, // 48 MiB
+			WasmPoolBytes:     48 << 20,
+			HelperMemoryBytes: 48 << 20,
 			HealthInterval:    100 * time.Millisecond,
 			BackoffMin:        50 * time.Millisecond,
 			BackoffMax:        250 * time.Millisecond,
@@ -339,6 +376,159 @@ func TestWatchdogKillsHelperOverMemoryCeiling(t *testing.T) {
 	res, err := sup.Invoke(context.Background(), InvokeRequest{Wasm: wasmReturn42()})
 	if err != nil || res.ExitCode != 42 {
 		t.Fatalf("call after watchdog restart: res=%+v err=%v", res, err)
+	}
+}
+
+func TestSharedMemoryPoolCapsConcurrentHogsWithoutOvershoot(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("RSS verification reads /proc on Linux")
+	}
+	// 128 MiB ceiling (1 GiB server sizing): 80 MiB shared Wasm pool, 32 MiB/instance.
+	sup := startTestSupervisor(t, SupervisorOptions{
+		ConfigEnabled: true,
+		Limits:        DefaultLimitsFor(4, 1<<30),
+	})
+	lim := sup.Status().Limits
+	firstPID := sup.HelperPID()
+
+	var peakRSS uint64
+	stopSample := make(chan struct{})
+	sampleDone := make(chan struct{})
+	go func() {
+		defer close(sampleDone)
+		ticker := time.NewTicker(15 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			if st, ok := ReadProcessStats(sup.HelperPID()); ok && st.RSSBytes > peakRSS {
+				peakRSS = st.RSSBytes
+			}
+			select {
+			case <-stopSample:
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+
+	var wg sync.WaitGroup
+	hog := wasmMemoryHogTouch(16, true)
+	for range lim.Concurrency {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = sup.Invoke(context.Background(), InvokeRequest{
+				Wasm:    hog,
+				Timeout: 500 * time.Millisecond,
+			})
+		}()
+	}
+	wg.Wait()
+	close(stopSample)
+	<-sampleDone
+
+	if peakRSS > lim.HelperMemoryBytes {
+		t.Errorf("peak RSS %d MiB exceeded ceiling %d MiB", peakRSS>>20, lim.HelperMemoryBytes>>20)
+	}
+	if sup.HelperPID() != firstPID {
+		t.Errorf("helper restarted unexpectedly under bounded pool (old=%d new=%d)", firstPID, sup.HelperPID())
+	}
+}
+
+func TestHelperRunsUnderMemoryDenyWriteExecute(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("PR_SET_MDWE is Linux-only")
+	}
+	sup, err := NewSupervisor(SupervisorOptions{
+		ConfigEnabled: true,
+		Limits: Limits{
+			Concurrency:    2,
+			MaxMemoryPages: 256, // 16 MiB
+		},
+		Logf: t.Logf,
+	})
+	if err != nil {
+		t.Fatalf("NewSupervisor: %v", err)
+	}
+	sup.testEnableMDWE = true
+	t.Cleanup(func() { _ = sup.Close() })
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := sup.Start(ctx); err != nil {
+		t.Fatalf("Start under PR_SET_MDWE: %v", err)
+	}
+
+	snap := sup.Status()
+	if snap.EngineMode != EngineModeInterpreter {
+		t.Errorf("EngineMode under MDWE = %q, want %q", snap.EngineMode, EngineModeInterpreter)
+	}
+	if !strings.Contains(snap.EngineNote, "MemoryDenyWriteExecute=yes") {
+		t.Errorf("EngineNote = %q, want explanation mentioning MemoryDenyWriteExecute=yes", snap.EngineNote)
+	}
+
+	res, err := sup.Invoke(context.Background(), InvokeRequest{Wasm: wasmReturn42()})
+	if err != nil || res.ExitCode != 42 {
+		t.Fatalf("return42 under MDWE: res=%+v err=%v", res, err)
+	}
+	echo, err := sup.Invoke(context.Background(), InvokeRequest{Wasm: wasmEcho(), Input: []byte("mdwe-ok")})
+	if err != nil || string(echo.Output) != "mdwe-ok" {
+		t.Fatalf("echo under MDWE: res=%+v err=%v", echo, err)
+	}
+	if _, err := sup.Invoke(context.Background(), InvokeRequest{
+		Wasm:    wasmEndlessLoop(),
+		Timeout: 200 * time.Millisecond,
+	}); !errors.Is(err, ErrTimeout) {
+		t.Errorf("endless loop under MDWE = %v, want ErrTimeout", err)
+	}
+	hogRes, err := sup.Invoke(context.Background(), InvokeRequest{
+		Wasm:    wasmMemoryHogTouch(16, false),
+		Timeout: 2 * time.Second,
+	})
+	if err != nil || hogRes.ExitCode > 256 {
+		t.Fatalf("memory hog under MDWE: res=%+v err=%v", hogRes, err)
+	}
+}
+
+func TestLazyStartSpawnsHelperOnlyOnFirstInvoke(t *testing.T) {
+	sup, err := NewSupervisor(SupervisorOptions{
+		ConfigEnabled: true,
+		LazyStart:     true,
+		Logf:          t.Logf,
+	})
+	if err != nil {
+		t.Fatalf("NewSupervisor: %v", err)
+	}
+	t.Cleanup(func() { _ = sup.Close() })
+
+	if sup.HelperPID() != 0 || sup.Status().HelperRunning {
+		t.Fatalf("lazy supervisor must not spawn helper before first invoke: %+v", sup.Status())
+	}
+
+	res, err := sup.Invoke(context.Background(), InvokeRequest{Wasm: wasmReturn42()})
+	if err != nil || res.ExitCode != 42 {
+		t.Fatalf("first lazy Invoke: res=%+v err=%v", res, err)
+	}
+	if sup.HelperPID() == 0 || !sup.Status().HelperRunning {
+		t.Fatalf("helper should be running after first Invoke: %+v", sup.Status())
+	}
+}
+
+func TestCancelStartPreventsAdminRestartsFromLatching(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 29, 22, 0, 0, 0, time.UTC)
+
+	for i := 1; i <= 5; i++ {
+		allow, _, latched, err := BeginStart(dir, true, now)
+		if err != nil || !allow || latched {
+			t.Fatalf("admin restart %d: allow=%v latched=%v err=%v", i, allow, latched, err)
+		}
+		if err := CancelStart(dir); err != nil {
+			t.Fatalf("CancelStart %d: %v", i, err)
+		}
+	}
+	st, err := ReadState(dir)
+	if err != nil || st.Disabled || st.FailedStarts != 0 {
+		t.Fatalf("after 5 admin restarts: st=%+v err=%v", st, err)
 	}
 }
 

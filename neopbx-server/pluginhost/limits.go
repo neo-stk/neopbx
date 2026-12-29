@@ -27,13 +27,15 @@ const WasmPageBytes = 64 * 1024
 
 // Default resource and lifecycle limits.
 const (
-	// DefaultMaxConcurrencyCap bounds the default concurrency on large hosts so
+	// DefaultMaxConcurrencyCap bounds default concurrency on large hosts so
 	// concurrent instances stay within the helper memory ceiling.
 	DefaultMaxConcurrencyCap = 8
 	DefaultMaxModuleBytes    = 8 << 20   // 8 MiB
 	DefaultMaxPayloadBytes   = 1 << 20   // 1 MiB
-	DefaultMaxMemoryPages    = 1024      // 64 MiB per instance
-	DefaultHelperMemoryBytes = 256 << 20 // 256 MiB total helper ceiling
+	DefaultMaxMemoryPages    = 1024      // 64 MiB per instance on >= 2 GiB hosts
+	MinMaxMemoryPages        = 256       // 16 MiB minimum per-instance ceiling
+	MinHelperMemoryBytes     = 64 << 20  // 64 MiB minimum helper ceiling
+	DefaultHelperMemoryBytes = 256 << 20 // 256 MiB helper ceiling on >= 2 GiB hosts
 	DefaultCompileTimeout    = 2 * time.Second
 	DefaultCompileSlots      = 1
 	DefaultMaxCompiled       = 32
@@ -136,6 +138,76 @@ func DefaultConcurrency() int {
 	return DefaultConcurrencyFor(cpus)
 }
 
+// wasmPoolForHelperCeiling derives the synchronous Wasm linear-memory pool cap
+// and Go heap reserve from the total helper memory ceiling so combined Wasm
+// mmap pages plus Go runtime overhead stay strictly below helperCeiling.
+func wasmPoolForHelperCeiling(helperCeiling uint64) (poolBytes, goHeapLimit uint64) {
+	switch {
+	case helperCeiling <= 64<<20:
+		// 512 MiB host: 32 MiB Wasm pool + 24 MiB Go heap soft limit <= 64 MiB.
+		return 32 << 20, 24 << 20
+	case helperCeiling <= 128<<20:
+		// 1 GiB host: 80 MiB Wasm pool + 36 MiB Go heap soft limit <= 128 MiB.
+		return 80 << 20, 36 << 20
+	default:
+		// Reserve 64 MiB for Go runtime, wazero code cache, and IPC buffers;
+		// cap Go heap softly at 48 MiB so total RSS stays below helperCeiling.
+		pool := helperCeiling - (64 << 20)
+		return pool, 48 << 20
+	}
+}
+
+// DefaultLimitsFor returns machine-sized limits for a host or container with
+// cpus processors and totalMemBytes of RAM (0 uses DefaultHelperMemoryBytes).
+//
+// Sizing examples:
+//   - 1 GiB host (2 CPUs): 128 MiB helper ceiling, 80 MiB combined Wasm pool,
+//     32 MiB per instance, concurrency 2.
+//   - 2 GiB+ host (8 CPUs): 256 MiB helper ceiling, 192 MiB combined Wasm pool,
+//     64 MiB per instance, concurrency 4.
+//   - 24-CPU host: 256 MiB helper ceiling, 192 MiB combined Wasm pool, 64 MiB
+//     per instance, concurrency 8.
+func DefaultLimitsFor(cpus int, totalMemBytes uint64) Limits {
+	helperMem := uint64(DefaultHelperMemoryBytes)
+	if totalMemBytes > 0 {
+		share := totalMemBytes / 8 // 12.5% of machine/container memory
+		if share < MinHelperMemoryBytes {
+			share = MinHelperMemoryBytes
+		}
+		if share > DefaultHelperMemoryBytes {
+			share = DefaultHelperMemoryBytes
+		}
+		helperMem = share
+	}
+	poolBytes, _ := wasmPoolForHelperCeiling(helperMem)
+
+	// Per-instance linear memory: 64 MiB on 2+ GiB hosts, 32 MiB on 1 GiB hosts,
+	// 16 MiB on 512 MiB hosts, rounded down to 16 MiB multiples so two concurrent
+	// instances fit comfortably inside the combined Wasm pool.
+	perInstBytes := uint64(DefaultMaxMemoryPages) * WasmPageBytes
+	if halfPool := poolBytes / 2; halfPool < perInstBytes {
+		const step = 16 << 20
+		perInstBytes = (halfPool / step) * step
+		if perInstBytes < MinMaxMemoryPages*WasmPageBytes {
+			perInstBytes = MinMaxMemoryPages * WasmPageBytes
+		}
+	}
+	maxPages := uint32(perInstBytes / WasmPageBytes)
+
+	conc := DefaultConcurrencyFor(cpus)
+	// On small-RAM hosts keep concurrency bounded by the memory pool as well.
+	if memSlots := int(poolBytes / perInstBytes); memSlots >= 2 && totalMemBytes > 0 && totalMemBytes < 2<<30 && conc > memSlots {
+		conc = memSlots
+	}
+
+	return Limits{
+		Concurrency:       conc,
+		MaxMemoryPages:    maxPages,
+		HelperMemoryBytes: helperMem,
+		WasmPoolBytes:     poolBytes,
+	}.Normalize()
+}
+
 // Limits configures the resource ceilings for the helper process and each
 // plugin invocation. Zero fields take their defaults via Normalize.
 type Limits struct {
@@ -149,6 +221,9 @@ type Limits struct {
 	MaxMemoryPages uint32 `json:"max_memory_pages"`
 	// HelperMemoryBytes is the total memory ceiling for the helper process.
 	HelperMemoryBytes uint64 `json:"helper_memory_bytes"`
+	// WasmPoolBytes is the synchronous byte ceiling shared across all
+	// concurrent Wasm linear memories in the helper process.
+	WasmPoolBytes uint64 `json:"wasm_pool_bytes"`
 	// CompileTimeout bounds Wasm compilation before execution starts.
 	CompileTimeout time.Duration `json:"compile_timeout"`
 	// CompileSlots bounds concurrent Wasm compilations in the helper.
@@ -172,9 +247,13 @@ type Limits struct {
 	BackoffMax time.Duration `json:"backoff_max"`
 }
 
-// DefaultLimits returns the machine-derived default limits.
+// DefaultLimits returns the machine-derived default limits for this host.
 func DefaultLimits() Limits {
-	return Limits{}.Normalize()
+	cpus := runtime.NumCPU()
+	if p := runtime.GOMAXPROCS(0); p > 0 && p < cpus {
+		cpus = p
+	}
+	return DefaultLimitsFor(cpus, ReadSystemMemoryBytes())
 }
 
 // Normalize fills zero fields with safe defaults and clamps invalid values.
@@ -188,11 +267,21 @@ func (l Limits) Normalize() Limits {
 	if l.MaxPayloadBytes <= 0 {
 		l.MaxPayloadBytes = DefaultMaxPayloadBytes
 	}
+	if l.HelperMemoryBytes == 0 {
+		l.HelperMemoryBytes = DefaultLimits().HelperMemoryBytes
+	}
+	if l.WasmPoolBytes == 0 {
+		l.WasmPoolBytes, _ = wasmPoolForHelperCeiling(l.HelperMemoryBytes)
+	}
+	if l.WasmPoolBytes > l.HelperMemoryBytes {
+		l.WasmPoolBytes = l.HelperMemoryBytes
+	}
 	if l.MaxMemoryPages == 0 {
 		l.MaxMemoryPages = DefaultMaxMemoryPages
 	}
-	if l.HelperMemoryBytes == 0 {
-		l.HelperMemoryBytes = DefaultHelperMemoryBytes
+	// Never let a single instance exceed the combined pool.
+	if maxPoolPages := uint32(l.WasmPoolBytes / WasmPageBytes); maxPoolPages > 0 && l.MaxMemoryPages > maxPoolPages {
+		l.MaxMemoryPages = maxPoolPages
 	}
 	if l.CompileTimeout <= 0 {
 		l.CompileTimeout = DefaultCompileTimeout

@@ -172,6 +172,25 @@ func MarkReady(dataDir string) error {
 	return WriteState(dataDir, st)
 }
 
+// CancelStart rolls back the in-flight start increment when the server stops
+// cleanly before becoming ready (for example on SIGTERM, SIGINT, or an
+// operator-requested restart), so quick admin restarts never count as failed
+// starts.
+func CancelStart(dataDir string) error {
+	if dataDir == "" {
+		return nil
+	}
+	st, err := ReadState(dataDir)
+	if err != nil {
+		return err
+	}
+	if st.FailedStarts <= 0 {
+		return nil
+	}
+	st.FailedStarts--
+	return WriteState(dataDir, st)
+}
+
 // SetDisabled updates the persistent switch in state.json. Enabling also clears
 // the failed-start counter and disabled reason.
 func SetDisabled(dataDir string, disabled bool, reason string, now time.Time) (State, error) {
