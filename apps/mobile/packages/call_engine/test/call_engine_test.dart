@@ -18,6 +18,7 @@ class _TestHarness {
     Duration recoveryTimeout = const Duration(seconds: 30),
     int maxIceRestartAttempts = 3,
     FakeMicrophoneWatch? microphoneWatch,
+    void Function(SipCallSession session)? onSession,
   })  : server = FakeSipServer(digestAlgorithm: digestAlgorithm),
         media = FakeMediaEngine(),
         connectivity = FakeConnectivityMonitor(),
@@ -31,6 +32,13 @@ class _TestHarness {
         credentialProvider: credentials,
         mediaEngine: media,
         socketConnector: server.connect,
+        userAgentFactory: onSession == null
+            ? null
+            : (config) => _SeenClient(
+                  config: config,
+                  connectSocket: server.connect,
+                  onSession: onSession,
+                ),
         iceServers: initialIceServers,
         iceServerProvider: iceServerProvider,
         connectivityMonitor: connectivity,
@@ -61,6 +69,32 @@ class _TestHarness {
     await connectivity.dispose();
     await audioRoute.dispose();
   }
+}
+
+/// Shows a test the session of each call it places.
+class _SeenClient extends SipClient {
+  _SeenClient({
+    required super.config,
+    required super.connectSocket,
+    required this.onSession,
+  });
+
+  final void Function(SipCallSession session) onSession;
+
+  @override
+  Future<SipCallSession> invite(
+    String target,
+    String localSdpOffer, {
+    void Function(SipCallSession session)? onCreated,
+  }) =>
+      super.invite(
+        target,
+        localSdpOffer,
+        onCreated: (session) {
+          onCreated?.call(session);
+          onSession(session);
+        },
+      );
 }
 
 void main() {
@@ -2306,6 +2340,47 @@ void main() {
         });
       });
     }
+
+    test('an emergency number whose search found an address once has no more '
+        'than its 5 seconds for another', () {
+      fakeAsync((async) {
+        late SipCallSession session;
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          onSession: (created) => session = created,
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        h.media.offline = true;
+        h.server
+          ..challengeInviteWith407 = true
+          ..autoAnswerOutgoing = false;
+        unawaited(h.engine.dial('112', microphoneOptional: true));
+        async.flushMicrotasks();
+        final media = h.media.createdPeers.last..offline = false;
+        async.elapse(const Duration(seconds: 1));
+        expect(
+          h.server.receivedMessages
+              .whereType<SipRequest>()
+              .where((r) => r.method == 'INVITE')
+              .last
+              .body,
+          contains('a=candidate:'),
+        );
+
+        media.offline = true;
+        String? offer;
+        final again = (session as dynamic).onNewOffer as Future<String> Function();
+        unawaited(again().then((o) => offer = o));
+        async.elapse(const Duration(milliseconds: 3900));
+        expect(offer, isNull);
+        async.elapse(const Duration(milliseconds: 200));
+        expect(offer, contains('m=audio'));
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
 
     // 3 seconds of them are over before the server hears of the call at all
     for (final refuses in [false, true]) {

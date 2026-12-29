@@ -2049,7 +2049,8 @@ class CallEngine {
   /// without sound: whoever takes it sees the number and can call back. Its 5
   /// seconds began when it was dialled.
   Future<String> _offerWithAddress(_ManagedCall call) async {
-    final limit = call.addressLimit ?? _Limit(_addressWait);
+    final emergencyLimit = call.addressLimit;
+    final limit = emergencyLimit ?? _Limit(_addressWait);
     try {
       while (!limit.isOver && !call.isEnded) {
         try {
@@ -2071,7 +2072,11 @@ class CallEngine {
         }
       }
     } finally {
-      limit.cancel();
+      // The emergency call's runs on: cancelled, it would never be over, and
+      // another search would have no end
+      if (emergencyLimit == null) {
+        limit.cancel();
+      }
     }
     if (call.microphoneOptional && !call.isEnded) {
       return call.offer;
