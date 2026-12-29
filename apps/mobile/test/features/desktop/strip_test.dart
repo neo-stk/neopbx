@@ -509,6 +509,14 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.go);
       await _settle(tester);
       expect(starter.placed, hasLength(placed));
+      // Cut down to one digit it is a number like a typed one
+      for (final text in ['11.2', '11.', '11', '1']) {
+        await tester.enterText(find.byKey(const ValueKey('strip-field')), text);
+        await tester.pump();
+      }
+      await tester.testTextInput.receiveAction(TextInputAction.go);
+      await _settle(tester);
+      expect(starter.placed.last, '1');
     }, variant: _desktop);
   }
 
