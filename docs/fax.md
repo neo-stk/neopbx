@@ -1412,7 +1412,8 @@ Taking mail over SMTP directly, without a mailbox, is #775.
 | `delete` | on | Delete handled mails; off only marks them read |
 
 `GET/PATCH /api/fax/mail-to-fax` (`server.config`, step-up for sessions) also answers the last
-reading (`last_poll_at`, `last_error`). `POST /api/fax/mail-to-fax/check` signs in and opens the
+reading (`last_poll_at`, `last_error`). A saved password that does not open any more, after the server
+secret changed, shows there as `fax_mail_password_required` until it is entered again. `POST /api/fax/mail-to-fax/check` signs in and opens the
 folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address with their secret
 (made on first use), which the console shows in the form to send a fax;
 `POST /api/fax/mail-to-fax/me/secret` makes a new one and ends the old. Both give the secret only to

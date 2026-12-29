@@ -1,6 +1,7 @@
 package console
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -72,6 +73,33 @@ func TestMailToFaxSettingsAndThePersonalAddress(t *testing.T) {
 			t.Errorf("after the change %v", got)
 		}
 
+		// One that the server's secret does not open any more is entered again
+		stored := func(password string) {
+			t.Helper()
+			var v map[string]any
+			_ = db.QueryRow(t.Context(), `SELECT value FROM server_config WHERE key = 'fax.mail_to_fax'`).Scan(&raw)
+			if err := json.Unmarshal([]byte(raw), &v); err != nil {
+				t.Fatal(err)
+			}
+			v["password"] = password
+			b, _ := json.Marshal(v)
+			if _, err := db.Exec(t.Context(), `UPDATE server_config SET value = ? WHERE key = 'fax.mail_to_fax'`, string(b)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stored("sealed by another server")
+		if got := owner.do("GET", "/api/fax/mail-to-fax", nil).want(t, 200, "without the password").data(); got["password_set"] != false || got["enabled"] != true {
+			t.Errorf("a password that does not open: %v", got)
+		}
+		for _, a := range []answer{owner.do("PATCH", "/api/fax/mail-to-fax", map[string]any{"cover": false}), owner.do("POST", "/api/fax/mail-to-fax/check", map[string]any{})} {
+			if a.status != 422 || a.code() != "fax_mail_password_required" {
+				t.Errorf("without the password: %d %s", a.status, a.raw)
+			}
+		}
+		if got := owner.do("PATCH", "/api/fax/mail-to-fax", map[string]any{"password": "imap-route-test-pw"}).want(t, 200, "entered again").data(); got["password_set"] != true {
+			t.Errorf("entered again: %v", got)
+		}
+
 		// Ben has neither a box nor an extension: he cannot send by mail.
 		if me := b.do("GET", "/api/fax/mail-to-fax/me", nil).want(t, 200, "me without a box").data(); me["enabled"] != true || me["can_send"] != false || me["personal_address"] != "" {
 			t.Errorf("me without a box %v", me)
@@ -104,8 +132,8 @@ func TestMailToFaxSettingsAndThePersonalAddress(t *testing.T) {
 
 		var audits int
 		_ = db.QueryRow(t.Context(), `SELECT COUNT(*) FROM audit_log WHERE action IN ('fax_settings.mail_updated', 'fax.mail_secret_renewed')`).Scan(&audits)
-		if audits != 3 {
-			t.Errorf("%d audit entries, want 3", audits)
+		if audits != 4 {
+			t.Errorf("%d audit entries, want 4", audits)
 		}
 		var details string
 		_ = db.QueryRow(t.Context(), `SELECT details FROM audit_log WHERE action = 'fax_settings.mail_updated' ORDER BY id LIMIT 1`).Scan(&details)

@@ -137,7 +137,10 @@ func (s *Service) RunMail(ctx context.Context) {
 		wait := time.Minute
 		if s.o.Sealer != nil {
 			set, err := LoadMailSettings(ctx, s.o.DB, s.o.Sealer)
-			if err == nil && set.Enabled {
+			if err != nil && !errors.Is(err, ErrMailPasswordRequired) && ctx.Err() == nil {
+				logging.Logf("fax", "WARN: mail to fax: read the settings: %v", err)
+			}
+			if set.Enabled {
 				wait = time.Duration(set.PollSeconds) * time.Second
 				if err := s.PollMail(ctx); err != nil && ctx.Err() == nil {
 					logging.Logf("fax", "WARN: mail to fax: %v", err)

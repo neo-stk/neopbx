@@ -1437,3 +1437,24 @@ func TestAMailWithAHugeHeaderIsSetAsideAndTheReadingGoesOn(t *testing.T) {
 		}
 	})
 }
+
+// A saved password that the server's secret does not open any more shows as
+// the last reading's error.
+func TestAPasswordThatDoesNotOpenIsReported(t *testing.T) {
+	m := newMailFixture(t, storetest.Migrated(t))
+	other, err := auth.NewSealer(strings.Repeat("o", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.s.SetSealer(other)
+	ctx, cancel := context.WithCancel(m.ctx)
+	done := make(chan struct{})
+	go func() { defer close(done); m.s.RunMail(ctx) }()
+	defer func() { cancel(); <-done }()
+	for end := time.Now().Add(10 * time.Second); m.s.MailStatus().LastError == "" && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if st := m.s.MailStatus(); st.LastError != ErrMailPasswordRequired.Code {
+		t.Fatalf("status %+v", st)
+	}
+}
