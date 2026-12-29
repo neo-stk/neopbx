@@ -1041,6 +1041,11 @@ func TestQuickRepliesFollowChatEditInTheirDepartment(t *testing.T) {
 		if all.DepartmentID != nil {
 			t.Errorf("the system admin's reply %+v", all)
 		}
+		nowhere := "999999"
+		_, err = w.s.CreateQuickReply(w.ctx, w.viewer(boss), act, QuickReplyInput{DepartmentID: &nowhere, Title: &title, Body: &body})
+		wantErr(t, "a reply for a department that does not exist", err, ErrQuickReplyInvalid)
+		_, err = w.s.UpdateQuickReply(w.ctx, w.viewer(boss), act, mustID(all.ID), QuickReplyInput{DepartmentID: &nowhere})
+		wantErr(t, "a reply moved to a department that does not exist", err, ErrQuickReplyInvalid)
 		_, err = w.s.CreateQuickReply(w.ctx, w.viewer(ben), act, QuickReplyInput{Title: &title, Body: &body})
 		wantErr(t, "a user adds a reply", err, ErrForbidden)
 		list, _, err := w.s.QuickReplies(w.ctx, w.viewer(ben), QuickReplyFilter{}, 50, 0)
