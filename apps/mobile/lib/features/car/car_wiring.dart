@@ -66,11 +66,17 @@ final carServiceProvider = Provider<CarService>((ref) {
 
 /// The texts of the car in [languageCode], from the product's language files.
 CarStrings carStringsFor(String languageCode) {
+  final l = _appTexts(languageCode);
+  return CarStrings({for (final t in CarText.values) t: _text(l, t)});
+}
+
+/// The app's texts in [languageCode] ("de", "zh_TW"), English for a language
+/// the app does not have.
+AppLocalizations _appTexts(String languageCode) {
   final parts = languageCode.split(RegExp('[-_]'));
   final locale = Locale(parts.first, parts.length > 1 ? parts[1] : null);
   final supported = AppLocalizations.supportedLocales.any((l) => l.languageCode == locale.languageCode);
-  final l = lookupAppLocalizations(supported ? locale : const Locale('en'));
-  return CarStrings({for (final t in CarText.values) t: _text(l, t)});
+  return lookupAppLocalizations(supported ? locale : const Locale('en'));
 }
 
 /// The language the app speaks: the one chosen in Settings, else the phone's.
@@ -255,7 +261,7 @@ final carStateProvider = Provider<CarState>((ref) {
         picture: i < CarLimits.maxListItems && !c.fax ? pictureOf(c.number) : null,
       ),
   ];
-  final appL10n = lookupAppLocalizations(Locale(language.split('_').first));
+  final appL10n = _appTexts(language);
 
   return CarState(
     languageCode: language,

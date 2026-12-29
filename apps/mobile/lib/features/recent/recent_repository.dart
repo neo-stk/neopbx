@@ -7,6 +7,7 @@ import '../../core/api/generated/neopbx_api.g.dart';
 import '../../core/phone_systems/connection.dart';
 import '../dialpad/number_format.dart';
 import '../recordings/recordings_repository.dart' show MissingSide;
+import '../team/team_repository.dart' show loadAllPresence;
 import 'recent_models.dart';
 
 /// Loads the person's recent calls, call details, recordings and transcripts.
@@ -90,10 +91,10 @@ class ServerRecentRepository implements RecentRepository {
   Future<void> _loadPresenceNumbers(NeoPbxApi api) async {
     if (_extNumbers != null && _extNumbers!.isNotEmpty) return;
     try {
-      final page = await api.listPresence(limit: 200);
-      _extNumbers = {...?_extNumbers, for (final p in page.items) p.extensionId: p.number};
+      final presence = await loadAllPresence(api);
+      _extNumbers = {...?_extNumbers, for (final p in presence) p.extensionId: p.number};
     } on Object {
-      _extNumbers ??= const {};
+      _extNumbers ??= {};
     }
   }
 

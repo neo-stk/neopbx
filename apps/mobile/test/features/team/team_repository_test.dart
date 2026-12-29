@@ -16,6 +16,7 @@ class _FakeTeamServer {
   bool departmentsForbidden = false;
   bool hasWebDevice = true;
   bool queueNoExtension = false;
+  bool queuesFail = false;
   int maxKeys = 12;
   List<Map<String, Object?>> deviceKeys = [
     {
@@ -274,6 +275,7 @@ class _FakeTeamServer {
     }
 
     if (path == '/api/me/queues') {
+      if (queuesFail) return _json(r, 500, {'success': false, 'error': 'Failed.', 'code': 'internal'});
       if (queueNoExtension) {
         return _json(r, 409, {'success': false, 'error': 'No extension.', 'code': 'queue_no_extension'});
       }
@@ -386,11 +388,16 @@ void main() {
     final jonas = snap.colleagues.firstWhere((c) => c.extensionId == 'ext-201');
     expect(jonas.extraNumbers.single.number, '+493023125201');
 
-    // Adding Mira as a favourite writes PUT /api/devices/dev-web/keys and keeps the speed_dial key.
+    // Adding Mira as a favourite writes PUT /api/devices/dev-web/keys and keeps the speed_dial keys,
+    // also one added in the console since the load.
+    server.deviceKeys = [
+      ...server.deviceKeys,
+      {...server.deviceKeys.first, 'position': 3, 'label': 'Door', 'number': '102', 'value': '102'},
+    ];
     final mira = snap.colleagues.firstWhere((c) => c.extensionId == 'ext-300');
     final nextFavs = await repo.setFavourite(mira, favourite: true);
     expect(nextFavs, {'ext-201', 'ext-300'});
-    expect(server.deviceKeys.where((k) => k['kind'] == 'speed_dial'), hasLength(1));
+    expect(server.deviceKeys.where((k) => k['kind'] == 'speed_dial'), hasLength(2));
 
     // Queue login and agent break mutate server state and return refreshed queues.
     expect(snap.queues.queues.single.waiting, 3);
@@ -399,6 +406,19 @@ void main() {
     final afterBreak = await repo.setAgentState(onBreak: true, loggedIn: true);
     expect(afterBreak.onBreak, isTrue);
     expect(afterBreak.queues.single.state, 'on_break');
+  });
+
+  test("the queues stay, with the change made, when they can't be read again", () async {
+    final server = _FakeTeamServer();
+    final conn = await server.start();
+    addTearDown(server.close);
+    final repo = ServerTeamRepository(connection: conn, preferences: MemoryPreferencesStore(), systemId: 'fernhill');
+    await repo.load();
+    server.queuesFail = true;
+    await expectLater(repo.loadQueues(), throwsA(isA<ApiException>()));
+    final afterLogout = await repo.setQueueLogin('q-support', loggedIn: false);
+    expect(afterLogout.queues.single.loggedIn, isFalse);
+    expect((await repo.load()).queues.queues.single.loggedIn, isFalse);
   });
 
   test(

@@ -161,6 +161,7 @@ class TeamSnapshot {
     required this.favouritesStorage,
     this.statusNames = const CustomStatusNames(),
     this.queues = const AgentQueuesStatus(),
+    this.country,
   });
 
   final List<TeamColleague> colleagues;
@@ -169,6 +170,9 @@ class TeamSnapshot {
   final FavouritesStorage favouritesStorage;
   final CustomStatusNames statusNames;
   final AgentQueuesStatus queues;
+
+  /// The phone system's country, which national numbers belong to.
+  final String? country;
 
   TeamSnapshot copyWith({
     List<TeamColleague>? colleagues,
@@ -184,5 +188,6 @@ class TeamSnapshot {
     favouritesStorage: favouritesStorage ?? this.favouritesStorage,
     statusNames: statusNames ?? this.statusNames,
     queues: queues ?? this.queues,
+    country: country,
   );
 }

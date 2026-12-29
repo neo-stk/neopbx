@@ -18,6 +18,7 @@ class _LocalStatusServer {
   final List<WebSocket> sockets = [];
   final List<Map<String, Object?>> putBodies = [];
 
+  int statusReads = 0;
   int statusGetStatus = 200;
   String? statusGetErrorCode;
   int forwardingGetStatus = 200;
@@ -94,6 +95,7 @@ class _LocalStatusServer {
         continue;
       }
       if (req.method == 'GET' && req.uri.path == '/api/me/status') {
+        statusReads++;
         if (statusGetStatus != 200) {
           _reply(req, statusGetStatus, {'success': false, 'code': statusGetErrorCode ?? 'error', 'error': 'Failed.'});
           continue;
@@ -347,10 +349,16 @@ void main() {
     }
     expect(server.sockets, isNotEmpty);
 
+    // A colleague's status is none of ours, one's own is
     server.statusData = {...server.statusData, 'status': 'dnd', 'message': 'Changed on desk phone'};
+    final reads = server.statusReads;
     server.sendLive({
       'type': 'extension.status',
-      'extension': {'id': '200'},
+      'status': {'extension_id': '201', 'extension': '201', 'status': 'away', 'message': '', 'until': null},
+    });
+    server.sendLive({
+      'type': 'extension.status',
+      'status': {'extension_id': '200', 'extension': '200', 'status': 'dnd', 'message': '', 'until': null},
     });
     for (var i = 0; i < 40 && updates.isEmpty; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 25));
@@ -358,6 +366,7 @@ void main() {
     expect(updates, isNotEmpty);
     expect(updates.last.status, 'dnd');
     expect(updates.last.message, 'Changed on desk phone');
+    expect(server.statusReads, reads + 1);
 
     server.statusData = {
       ...server.statusData,

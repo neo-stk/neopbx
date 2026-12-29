@@ -15,6 +15,10 @@ class _FakeRecentServer {
   bool profileFail = false;
   bool recordingsForbidden = false;
   bool helpLineOnly = false;
+
+  /// Presence is refused, and only then do the filters answer.
+  bool presenceForbidden = false;
+  final _presenceAnswered = Completer<void>();
   final requests = <({String method, String path, Map<String, String> query})>[];
 
   Future<ServerConnection> start() async {
@@ -78,6 +82,7 @@ class _FakeRecentServer {
     }
 
     if (path == '/api/calls/filters') {
+      if (presenceForbidden) await _presenceAnswered.future;
       return _json(r, 200, {
         'success': true,
         'data': {
@@ -141,6 +146,10 @@ class _FakeRecentServer {
     }
 
     if (path == '/api/presence') {
+      if (presenceForbidden) {
+        _json(r, 403, {'success': false, 'error': 'Forbidden.', 'code': 'forbidden'});
+        return r.response.done.then((_) => _presenceAnswered.complete());
+      }
       return _json(r, 200, {
         'success': true,
         'data': {'items': <Object>[], 'total': 0, 'limit': 200, 'offset': 0},
@@ -550,6 +559,15 @@ void main() {
     // On-demand transcription hits POST /api/speech/recordings/{id}/transcribe.
     final pending = await repo.requestTranscription('rec-1');
     expect(pending.state, 'pending');
+  });
+
+  test('names lines and extensions also when presence is refused before the filters answer', () async {
+    final server = _FakeRecentServer()..presenceForbidden = true;
+    final conn = await server.start();
+    addTearDown(server.close);
+    final repo = ServerRecentRepository(connection: conn);
+    expect((await repo.listCalls(limit: 2)).items.map((c) => c.lineName), contains('Main line'));
+    expect((await repo.listCalls(limit: 2, offset: 2)).items.single.number, '202');
   });
 
   test('marks recordingsForbidden on 403 when call has a recording segment', () async {

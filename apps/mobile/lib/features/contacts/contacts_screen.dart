@@ -253,7 +253,14 @@ class _ContactsListPane extends ConsumerWidget {
     return RefreshIndicator(
       color: c.ink,
       backgroundColor: c.raised,
-      onRefresh: notifier.refresh,
+      onRefresh: () async {
+        try {
+          await notifier.refresh();
+        } on Object {
+          if (!context.mounted) return;
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.contactsLoadFailed)));
+        }
+      },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s5, NeoSpace.s3, NeoSpace.s5, NeoSpace.s7),

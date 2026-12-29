@@ -345,6 +345,7 @@ class TelecomPlugin : FlutterPlugin, ActivityAware, TelecomHostApi {
             )
             "setLabels" -> {
                 TelecomLabels.apply(args)
+                appContext?.let { TelecomLabels.save(it, args) }
                 // Channel names follow the language; a channel keeps its other settings.
                 coord.configure(coord.currentConfig())
                 result.success(null)

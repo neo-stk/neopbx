@@ -24,6 +24,7 @@ import 'package:neopbx/features/team/team_repository.dart';
 import 'package:neopbx/features/voicemail/voicemail_player.dart';
 import 'package:neopbx/features/voicemail/voicemail_providers.dart';
 import 'package:neopbx/features/voicemail/voicemail_repository.dart';
+import 'package:neopbx/l10n/l10n.dart';
 import 'package:neopbx_car/neopbx_car.dart';
 
 import '../../support/harness.dart';
@@ -363,6 +364,21 @@ void main() {
     await connect(tester);
     expect(car.latest!.languageCode, 'de');
     expect(car.strings('de')[CarText.signedOutText], 'Melde dich bei NeoPBX an, wenn du parkst.');
+  });
+
+  testWidgets('a phone in a language the app does not have shows the lists, with English status names', (tester) async {
+    await start(tester, more: [carLanguageProvider.overrideWithValue('el')]);
+    await connect(tester);
+    expect(car.latest!.team, isNotEmpty);
+    expect(car.latest!.status!.options.map((o) => o.name), contains('Available'));
+  });
+
+  testWidgets('Traditional Chinese names the status in its own script', (tester) async {
+    await start(tester, more: [carLanguageProvider.overrideWithValue('zh_TW')]);
+    await connect(tester);
+    final own = lookupAppLocalizations(const Locale('zh', 'TW')).statusAway;
+    expect(own, isNot(lookupAppLocalizations(const Locale('zh')).statusAway));
+    expect(car.latest!.status!.options.map((o) => o.name), contains(own));
   });
 
   test('every language of the app has every car text, and they are its own', () {

@@ -9,6 +9,23 @@ import '../../core/storage/stores.dart';
 import '../dialpad/number_format.dart';
 import 'team_models.dart';
 
+/// The presence of every colleague, page by page, at most 2000.
+Future<List<PresenceEntry>> loadAllPresence(NeoPbxApi api, {int pageSize = 200}) async {
+  final out = <PresenceEntry>[];
+  final seen = <String>{};
+  var offset = 0;
+  while (out.length < 2000) {
+    final page = await api.listPresence(limit: pageSize, offset: offset);
+    if (page.items.isEmpty) break;
+    for (final item in page.items) {
+      if (seen.add(item.extensionId)) out.add(item);
+    }
+    offset += page.items.length;
+    if (offset >= page.total) break;
+  }
+  return out;
+}
+
 /// Loads colleagues, visible departments, favourites and the person's queues.
 abstract interface class TeamRepository {
   Future<TeamSnapshot> load();
@@ -28,16 +45,21 @@ class ServerTeamRepository implements TeamRepository {
     required this.connection,
     required this.preferences,
     required this.systemId,
+    this.country,
     this.pageSize = 200,
   });
 
   final ServerConnection? connection;
   final PreferencesStore preferences;
   final String systemId;
+
+  /// The phone system's country, null while it is not known.
+  final Future<String?> Function()? country;
   final int pageSize;
 
   String? _webDeviceId;
   DeviceKeys? _cachedKeys;
+  AgentQueuesStatus _queues = const AgentQueuesStatus();
 
   String get _prefsKey => 'favourites:$systemId';
 
@@ -55,20 +77,23 @@ class ServerTeamRepository implements TeamRepository {
     final api = conn.api;
 
     // Presence is required: if it fails, let the screen show error + retry.
-    final presence = await _loadAllPresence(api);
+    final presence = await loadAllPresence(api, pageSize: pageSize);
 
     // Auxiliary data loads independently so 403s on restricted routes never
     // block the directory.
     final statusNamesFuture = _loadStatusNames(api);
     final deptNamesFuture = _loadDepartmentNames(api, presence);
     final favouritesFuture = _loadFavourites(api);
-    final phonebookFuture = _loadPhonebookNumbers(api);
-    final queuesFuture = loadQueues();
+    final countryFuture = this.country?.call();
+    final phonebookFuture = _loadPhonebookNumbers(api, countryFuture);
+    // Without an answer the queues stay as they were.
+    final queuesFuture = loadQueues().catchError((Object _) => _queues);
 
     final statusNames = await statusNamesFuture;
     final deptNames = await deptNamesFuture;
     final (favouriteIds, storage) = await favouritesFuture;
     final phonebookByName = await phonebookFuture;
+    final country = await countryFuture;
     final queues = await queuesFuture;
 
     // Only keep departments that actually belong to visible colleagues.
@@ -85,7 +110,7 @@ class ServerTeamRepository implements TeamRepository {
       for (final p in presence)
         () {
           final displayName = p.name.trim().isNotEmpty ? p.name.trim() : p.number;
-          final extra = _extraNumbersFor(displayName, p.number, phonebookByName);
+          final extra = _extraNumbersFor(displayName, p.number, phonebookByName, country);
           return TeamColleague(
             extensionId: p.extensionId,
             number: p.number,
@@ -109,23 +134,8 @@ class ServerTeamRepository implements TeamRepository {
       favouritesStorage: storage,
       statusNames: statusNames,
       queues: queues,
+      country: country,
     );
-  }
-
-  Future<List<PresenceEntry>> _loadAllPresence(NeoPbxApi api) async {
-    final out = <PresenceEntry>[];
-    final seen = <String>{};
-    var offset = 0;
-    while (out.length < 2000) {
-      final page = await api.listPresence(limit: pageSize, offset: offset);
-      if (page.items.isEmpty) break;
-      for (final item in page.items) {
-        if (seen.add(item.extensionId)) out.add(item);
-      }
-      offset += page.items.length;
-      if (offset >= page.total) break;
-    }
-    return out;
   }
 
   Future<CustomStatusNames> _loadStatusNames(NeoPbxApi api) async {
@@ -225,7 +235,9 @@ class ServerTeamRepository implements TeamRepository {
     final conn = connection;
     final webId = _webDeviceId;
     if (conn != null && webId != null && webId.isNotEmpty && (_cachedKeys?.canEdit ?? false)) {
-      final current = _cachedKeys ?? await conn.api.getDeviceKeys(id: webId);
+      // Read anew: the list is written whole, and the keys may have changed in
+      // the console since.
+      final current = await conn.api.getDeviceKeys(id: webId);
       final kept = <SetDeviceKeysBodyKeysItem>[
         for (final k in current.keys)
           if (!(k.kind == 'blf' && k.extensionId == person.extensionId))
@@ -272,25 +284,31 @@ class ServerTeamRepository implements TeamRepository {
     return local;
   }
 
-  Future<Map<String, List<TeamNumber>>> _loadPhonebookNumbers(NeoPbxApi api) async {
+  Future<Map<String, List<TeamNumber>>> _loadPhonebookNumbers(NeoPbxApi api, Future<String?>? countryFuture) async {
+    final country = await countryFuture;
     final byName = <String, List<TeamNumber>>{};
     for (final scope in const ['company', 'personal']) {
       try {
-        final page = await api.listPhonebook(scope: scope, limit: pageSize);
-        for (final entry in page.items) {
-          final full = '${entry.firstName} ${entry.lastName}'.trim();
-          final name = entry.displayName.trim().isNotEmpty ? entry.displayName.trim() : full;
-          final key = name.toLowerCase();
-          if (key.isEmpty || entry.numbers.isEmpty) continue;
-          final list = byName.putIfAbsent(key, () => []);
-          for (final n in entry.numbers) {
-            if (n.kind == 'fax') continue;
-            final dialable = normalizePastedNumber(n.number);
-            if (dialable.isEmpty) continue;
-            if (!list.any((existing) => sameNumber(existing.number, dialable))) {
-              list.add(TeamNumber(number: dialable, label: n.kind));
+        var offset = 0;
+        while (offset < 2000) {
+          final page = await api.listPhonebook(scope: scope, limit: pageSize, offset: offset);
+          for (final entry in page.items) {
+            final full = '${entry.firstName} ${entry.lastName}'.trim();
+            final name = entry.displayName.trim().isNotEmpty ? entry.displayName.trim() : full;
+            final key = name.toLowerCase();
+            if (key.isEmpty || entry.numbers.isEmpty) continue;
+            final list = byName.putIfAbsent(key, () => []);
+            for (final n in entry.numbers) {
+              if (n.kind == 'fax') continue;
+              final dialable = normalizePastedNumber(n.number);
+              if (dialable.isEmpty) continue;
+              if (!list.any((existing) => sameNumber(existing.number, dialable, country: country))) {
+                list.add(TeamNumber(number: dialable, label: n.kind));
+              }
             }
           }
+          offset += page.items.length;
+          if (page.items.isEmpty || offset >= page.total) break;
         }
       } on Object {
         // Ignore 403 or missing phonebook access.
@@ -303,17 +321,22 @@ class ServerTeamRepository implements TeamRepository {
     String name,
     String extension,
     Map<String, List<TeamNumber>> phonebookByName,
+    String? country,
   ) {
     final matches = phonebookByName[name.trim().toLowerCase()];
     if (matches == null || matches.isEmpty) return const [];
     return [
       for (final m in matches)
-        if (!sameNumber(m.number, extension)) m,
+        if (!sameNumber(m.number, extension, country: country)) m,
     ];
   }
 
+  /// The person's queues, none without an extension or the right to them.
+  /// Throws when the server gives no answer.
   @override
-  Future<AgentQueuesStatus> loadQueues() async {
+  Future<AgentQueuesStatus> loadQueues() async => _queues = await _readQueues();
+
+  Future<AgentQueuesStatus> _readQueues() async {
     final conn = connection;
     if (conn == null) return const AgentQueuesStatus();
     final api = conn.api;
@@ -341,9 +364,28 @@ class ServerTeamRepository implements TeamRepository {
       if (e.code == 'queue_no_extension' || e.status == 403 || e.status == 404) {
         return const AgentQueuesStatus();
       }
-      return const AgentQueuesStatus();
+      rethrow;
+    }
+  }
+
+  /// The queues after a change the server took: read again, else as they were
+  /// with the change.
+  Future<AgentQueuesStatus> _queuesAfter({
+    required AgentQueueItem Function(AgentQueueItem q) change,
+    MyAgent? agent,
+  }) async {
+    try {
+      return await loadQueues();
     } on Object {
-      return const AgentQueuesStatus();
+      final queues = [for (final q in _queues.queues) change(q)];
+      final since = agent == null ? _queues.breakStartedAt : DateTime.tryParse(agent.breakStartedAt ?? '')?.toLocal();
+      return _queues = AgentQueuesStatus(
+        queues: queues,
+        onBreak: agent?.onBreak ?? _queues.onBreak,
+        breakStartedAt: since,
+        loggedInQueues: queues.where((q) => q.loggedIn).length,
+        totalQueues: _queues.totalQueues,
+      );
     }
   }
 
@@ -351,21 +393,32 @@ class ServerTeamRepository implements TeamRepository {
   Future<AgentQueuesStatus> setQueueLogin(String queueId, {required bool loggedIn}) async {
     final conn = connection;
     if (conn == null) throw const ApiException(ApiFailure.network, message: 'Not connected.');
-    await conn.api.setMyQueue(
+    final saved = await conn.api.setMyQueue(
       id: queueId,
       body: SetMyQueueBody(loggedIn: loggedIn),
     );
-    return loadQueues();
+    return _queuesAfter(
+      change: (q) => q.queueId == queueId ? q.copyWith(loggedIn: saved.loggedIn, state: saved.state) : q,
+    );
   }
 
   @override
   Future<AgentQueuesStatus> setAgentState({bool? onBreak, bool? loggedIn}) async {
     final conn = connection;
     if (conn == null) throw const ApiException(ApiFailure.network, message: 'Not connected.');
-    await conn.api.setMyAgent(
+    final saved = await conn.api.setMyAgent(
       body: SetMyAgentBody(onBreak: onBreak, loggedIn: loggedIn),
     );
-    return loadQueues();
+    return _queuesAfter(
+      agent: saved,
+      change: (q) {
+        final inQueue = loggedIn ?? q.loggedIn;
+        return q.copyWith(
+          loggedIn: inQueue,
+          state: !inQueue ? 'logged_out' : (saved.onBreak ? 'on_break' : 'available'),
+        );
+      },
+    );
   }
 }
 

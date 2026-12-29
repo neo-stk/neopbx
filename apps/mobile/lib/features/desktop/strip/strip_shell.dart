@@ -988,7 +988,7 @@ class _WidthHandleState extends ConsumerState<_WidthHandle> {
 }
 
 /// The field at the top of the column: type a name or number, Enter calls
-/// the first match or the number; Esc folds.
+/// the name's first match or the number; Esc folds.
 class _Head extends ConsumerWidget {
   const _Head({required this.field, required this.docks, required this.left, required this.section});
 
@@ -1074,18 +1074,24 @@ class _CallNumber extends ConsumerWidget {
   }
 }
 
-/// Enter in the field: the first match, or what was typed when it is a
-/// number.
+/// The number typed in the field, null for a name. Enter calls it whoever
+/// matches, so 112 never reaches the extension 1120.
+String? _typedNumber(String query) => isNameQuery(query) ? null : extractPastedPhoneNumber(query);
+
+/// Enter in the field: the typed number, or a name's first match.
 Future<void> _callFirst(WidgetRef ref, String text, StripSection section) async {
   final query = text.trim();
   if (query.isEmpty) return;
+  final typed = _typedNumber(query);
   final String? number;
-  if (section == StripSection.team) {
-    // The first colleague the list shows, or the typed number.
+  if (typed != null) {
+    number = typed;
+  } else if (section == StripSection.team) {
+    // The first colleague the list shows, or the number in the text.
     final first = ref.read(teamProvider).value?.filteredColleagues.firstOrNull;
     number = first?.number ?? extractPastedPhoneNumber(query);
   } else if (section == StripSection.contacts) {
-    // The first contact the list shows, or the typed number.
+    // The first contact the list shows, or the number in the text.
     final first = ref.read(contactsProvider).value?.activeList.firstOrNull;
     number = first?.primaryCallableNumber?.number ?? extractPastedPhoneNumber(query);
   } else {
@@ -1101,7 +1107,8 @@ Future<void> _callFirst(WidgetRef ref, String text, StripSection section) async 
 /// People and numbers for what is typed, best first.
 final stripMatchesProvider = FutureProvider.family<List<DialContact>, String>((ref, query) async {
   final repo = ref.watch(dialContactsProvider);
-  return rankMatches(query, await repo.candidates(query), limit: 8);
+  final country = ref.watch(systemCountryProvider).value;
+  return rankMatches(query, await repo.candidates(query), limit: 8, country: country);
 });
 
 class _Results extends ConsumerWidget {
@@ -1150,19 +1157,27 @@ class _Results extends ConsumerWidget {
         ],
       ),
     );
-    final typed = number != null && !matches.any((m) => sameNumber(m.number, number));
+    final country = ref.watch(systemCountryProvider).value;
+    final offered = number != null && !matches.any((m) => sameNumber(m.number, number, country: country));
+    // A typed number is what Enter calls, so it stands above the matches.
+    final numberFirst = offered && (matches.isEmpty || _typedNumber(query) != null);
+    final numberRow = offered ? row(formatNumber(number), l10n.call, number, first: numberFirst, person: false) : null;
     return ListView(
       key: const ValueKey('strip-results'),
       children: [
+        if (numberFirst) ?numberRow,
         for (final (i, m) in matches.indexed)
           row(
             m.name,
-            [?m.presenceLabel, m.extension ?? formatNumber(m.number)].join(', '),
+            [
+              if (m.presence case final kind?) presenceKindLabel(l10n, kind),
+              m.extension ?? formatNumber(m.number),
+            ].join(', '),
             m.number,
-            first: i == 0,
+            first: i == 0 && !numberFirst,
             presence: m.presence,
           ),
-        if (typed) row(formatNumber(number), l10n.call, number, first: matches.isEmpty, person: false),
+        if (!numberFirst) ?numberRow,
       ],
     );
   }

@@ -18,6 +18,10 @@ private final class FakeCarPlayInterfaceController: CarPlayInterfaceControlling 
         return (rootTemplate == nil ? 0 : 1) + pushedTemplates.count
     }
 
+    func holds(_ template: CPTemplate) -> Bool {
+        return rootTemplate === template || pushedTemplates.contains { $0 === template }
+    }
+
     var displayScale: CGFloat = 3
 
     func setRoot(_ template: CPTemplate, animated: Bool) {
@@ -326,6 +330,23 @@ struct RunnerTests {
         #expect(controller.poppedToRoot == 1)
         #expect(controller.pushedTemplates.isEmpty)
         #expect(coordinator.openScreens.isEmpty)
+    }
+
+    @Test func aScreenTheDriverLeftDoesNotCloseTheOneOpenNow() {
+        let store = CarDataStore()
+        store.updateModel(sampleModel())
+        let controller = FakeCarPlayInterfaceController()
+        let coordinator = CarPlaySceneCoordinator(configuration: .enabled, store: store, maxItemsProvider: { 12 })
+        coordinator.connect(interfaceController: controller)
+        coordinator.open("vm/v1")
+        controller.pushedTemplates.removeLast()
+        coordinator.open("team")
+
+        store.updateModel(sampleModel(withVoicemail: false))
+        coordinator.refresh()
+        #expect(controller.poppedToRoot == 0)
+        #expect(controller.pushedTemplates.count == 1)
+        #expect(coordinator.openScreens.map { $0.id } == ["team"])
     }
 
     @Test func anIncomingCallIsAnInformationTemplateWithAnswerAndDecline() {

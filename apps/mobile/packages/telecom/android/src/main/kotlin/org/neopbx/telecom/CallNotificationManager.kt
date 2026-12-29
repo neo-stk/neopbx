@@ -29,7 +29,6 @@ class CallNotificationManager(context: Context) : NotificationPort {
             TelecomLabels.channelIncoming,
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Full-screen incoming call alerts for ${config.appName}"
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             enableVibration(false)
             setSound(null, null)
@@ -40,7 +39,6 @@ class CallNotificationManager(context: Context) : NotificationPort {
             TelecomLabels.channelOngoing,
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Active and held calls for ${config.appName}"
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setSound(null, null)
             enableVibration(false)

@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/core/platform/device_contacts.dart';
 import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
+import 'package:neopbx/features/contacts/contacts_models.dart';
 import 'package:neopbx/features/contacts/contacts_providers.dart';
 import 'package:neopbx/features/contacts/contacts_repository.dart';
 
@@ -15,6 +17,18 @@ class _Calls implements CallStarter {
 
   @override
   Future<void> call(String target) async => placed.add(target);
+}
+
+class _LostRepository implements ContactsRepository {
+  final _inner = FakeContactsRepository.sample();
+  bool lost = false;
+
+  @override
+  Future<PhonebookSnapshot> loadPhonebook({String? search}) =>
+      lost ? Future.error(const ApiException(ApiFailure.network)) : _inner.loadPhonebook(search: search);
+
+  @override
+  Future<ContactRecord?> getPhonebookEntry(String id) => _inner.getPhonebookEntry(id);
 }
 
 void main() {
@@ -148,6 +162,18 @@ void main() {
     await tester.tap(find.text('Open phone settings'));
     await tester.pumpAndSettle();
     expect(perms.openedSettingsCount, 1);
+  });
+
+  testWidgets('a pull to refresh without the server says that the phonebook was not loaded', (tester) async {
+    final repo = _LostRepository();
+    await pumpApp(tester, overrides: [contactsRepositoryProvider.overrideWithValue(repo)]);
+    await tester.tap(find.text('Contacts'));
+    await tester.pumpAndSettle();
+    repo.lost = true;
+    await tester.drag(find.text('Nordlicht Bäckerei'), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    expect(find.text('The phonebook could not be loaded.'), findsOneWidget);
+    expect(find.text('Nordlicht Bäckerei'), findsOneWidget);
   });
 
   testWidgets('Contacts shows split list and detail on a tablet', (tester) async {

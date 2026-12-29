@@ -21,13 +21,6 @@ class _SpyCalls implements CallStarter {
   Future<void> call(String target) async => placed.add(target);
 }
 
-class _SpyVideo implements VideoCallStarter {
-  final started = <String>[];
-
-  @override
-  Future<void> startVideo(String target) async => started.add(target);
-}
-
 void main() {
   testWidgets('team shows empty and error-with-retry states', (tester) async {
     await pumpApp(tester, overrides: [teamRepositoryProvider.overrideWithValue(FakeTeamRepository.empty())]);
@@ -182,9 +175,8 @@ void main() {
     expect(find.text('Nobody in the team matches.'), findsOneWidget);
   });
 
-  testWidgets('person sheet supports call, chat, video, extra numbers, copy and favourite toggle', (tester) async {
+  testWidgets('person sheet supports call, chat, extra numbers, copy and favourite toggle', (tester) async {
     final spyCalls = _SpyCalls();
-    final spyVideo = _SpyVideo();
     String? clipboardText;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -205,11 +197,7 @@ void main() {
     final repo = FakeTeamRepository.sample(withQueues: false);
     await pumpApp(
       tester,
-      overrides: [
-        teamRepositoryProvider.overrideWithValue(repo),
-        callStarterProvider.overrideWithValue(spyCalls),
-        videoCallStarterProvider.overrideWithValue(spyVideo),
-      ],
+      overrides: [teamRepositoryProvider.overrideWithValue(repo), callStarterProvider.overrideWithValue(spyCalls)],
     );
     await tester.tap(find.text('Team'));
     await tester.pumpAndSettle();
@@ -230,14 +218,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.snapshot.favouriteIds.contains('ext-201'), isFalse);
 
-    // Start video call.
-    await tester.tap(find.text('Video'));
-    await tester.pumpAndSettle();
-    expect(spyVideo.started, ['201']);
-
-    // Reopen sheet and start voice call.
-    await tester.tap(find.text('Jonas Weber'));
-    await tester.pumpAndSettle();
+    // Start a call.
     await tester.tap(find.widgetWithText(NeoButton, 'Call'));
     await tester.pumpAndSettle();
     expect(spyCalls.placed, ['201']);

@@ -5,30 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/events/live_events.dart';
-import '../calls/call_providers.dart';
 import '../dialpad/number_format.dart';
 import 'team_models.dart';
 import 'team_repository.dart';
-
-/// Starts a video call to [target]. Defaults to delegating to
-/// [callStarterProvider] so the video workstream can plug in without editing
-/// the Team screens.
-abstract interface class VideoCallStarter {
-  Future<void> startVideo(String target);
-}
-
-class _DefaultVideoCallStarter implements VideoCallStarter {
-  const _DefaultVideoCallStarter(this._calls);
-
-  final CallStarter _calls;
-
-  @override
-  Future<void> startVideo(String target) => _calls.call(target);
-}
-
-final Provider<VideoCallStarter> videoCallStarterProvider = Provider<VideoCallStarter>(
-  (ref) => _DefaultVideoCallStarter(ref.watch(callStarterProvider)),
-);
 
 /// Repository loading colleagues, departments, favourites and agent queues.
 final Provider<TeamRepository> teamRepositoryProvider = Provider<TeamRepository>((ref) {
@@ -36,7 +15,12 @@ final Provider<TeamRepository> teamRepositoryProvider = Provider<TeamRepository>
   final connection = (system == null || !system.signedIn) ? null : ref.watch(connectionProvider(system.id)).value;
   final prefs = ref.watch(preferencesProvider);
   final systemId = system?.id ?? 'default';
-  return ServerTeamRepository(connection: connection, preferences: prefs, systemId: systemId);
+  return ServerTeamRepository(
+    connection: connection,
+    preferences: prefs,
+    systemId: systemId,
+    country: () => ref.read(systemCountryProvider.future),
+  );
 });
 
 /// UI state of the Team tab.
@@ -62,12 +46,12 @@ class TeamState {
 
   List<TeamColleague> get filteredColleagues {
     final q = query.trim().toLowerCase();
-    final qDigits = canonicalNumber(q);
+    final qDigits = canonicalNumber(q, country: snapshot.country);
     return [
       for (final c in snapshot.colleagues)
         if ((!favouritesOnly || snapshot.favouriteIds.contains(c.extensionId)) &&
             (selectedDepartmentId == null || c.departmentId == selectedDepartmentId) &&
-            (q.isEmpty || _matches(c, q, qDigits)))
+            (q.isEmpty || _matches(c, q, qDigits, snapshot.country)))
           c,
     ];
   }
@@ -84,14 +68,14 @@ class TeamState {
 
   TeamColleague? byId(String id) => snapshot.colleagues.where((c) => c.extensionId == id).firstOrNull;
 
-  static bool _matches(TeamColleague c, String lower, String digits) {
+  static bool _matches(TeamColleague c, String lower, String digits, String? country) {
     if (c.name.toLowerCase().contains(lower)) return true;
     if (c.departmentName.toLowerCase().contains(lower)) return true;
     if (c.number.toLowerCase().contains(lower)) return true;
-    if (digits.isNotEmpty && canonicalNumber(c.number).contains(digits)) return true;
+    if (digits.isNotEmpty && canonicalNumber(c.number, country: country).contains(digits)) return true;
     for (final n in c.extraNumbers) {
       if (n.number.toLowerCase().contains(lower)) return true;
-      if (digits.isNotEmpty && canonicalNumber(n.number).contains(digits)) return true;
+      if (digits.isNotEmpty && canonicalNumber(n.number, country: country).contains(digits)) return true;
     }
     return false;
   }

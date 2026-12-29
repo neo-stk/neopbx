@@ -1304,6 +1304,25 @@ final activeConnectionProvider = FutureProvider<ServerConnection?>((ref) async {
   return ref.watch(connectionProvider(id).future);
 });
 
+/// The country of the phone system in use, whose rules its people's numbers
+/// follow; null while it is not known.
+final systemCountryProvider = FutureProvider<String?>((ref) async {
+  String? country;
+  ref.listen(liveEventMessagesProvider, (_, next) {
+    final type = next.value?.type;
+    if (type == LiveMessage.emergencyChanged || (type == LiveMessage.resync && country == null)) {
+      ref.invalidateSelf();
+    }
+  });
+  final connection = await ref.watch(activeConnectionProvider.future);
+  if (connection == null) return null;
+  try {
+    return country = (await connection.api.getEmergencyNumbers()).country;
+  } on Object {
+    return null;
+  }
+});
+
 /// Reads a typed address with the build's http rule.
 (ServerAddress?, AddressProblem?) parseAddress(Ref ref, String input) =>
     ServerAddress.parse(input, allowPlainHttp: ref.read(appConfigProvider).allowPlainHttp);

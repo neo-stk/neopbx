@@ -678,9 +678,8 @@ action and setting is left out.
   Favourites are stored on the server in `GET`/`PUT /api/devices/{web_device_id}/keys` (kind `blf`,
   preserving other keys) when the account has an editable web device, and fall back to
   `PreferencesStore` on the phone when it does not. A colleague's sheet (`showPersonSheet` on phones
-  or split view on wide tablet panes) offers Call (`callStarterProvider`), Chat (`/chat`), Video
-  (`videoCallStarterProvider`, delegating to `callStarterProvider`), formatted numbers and the
-  favourite switch. When the person is an agent of one or more queues, My queues (`GET /api/me/queues`,
+  or split view on wide tablet panes) offers Call (`callStarterProvider`), Chat (`/chat`),
+  formatted numbers and the favourite switch. When the person is an agent of one or more queues, My queues (`GET /api/me/queues`,
   `PATCH /api/me/queues/{id}`, `GET`/`PATCH /api/me/agent`) shows waiting counts, per-queue login,
   log in/out of all and taking or ending a break.
 - **Native channels**: `org.neopbx.app/contacts` (`lib/core/platform/device_contacts.dart`,

@@ -338,6 +338,12 @@ void main() {
       CarVoiceContact(id: '201', name: 'Jonas Weber', number: '201', phoneSystemId: 's'),
     ]);
     expect(host.donations.last, isEmpty);
+    // Unlocked: the people count at once, before the car has the new model.
+    bridge.update(sampleState);
+    await bridge.donateContacts(const [
+      CarVoiceContact(id: '201', name: 'Jonas Weber', number: '201', phoneSystemId: 's'),
+    ]);
+    expect(host.donations.last.single.name, 'Jonas Weber');
   });
 
   test('a voice call taken at start while the app still loads waits and is placed once signed in (#981)', () async {

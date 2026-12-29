@@ -68,6 +68,7 @@ class RealDialContactsRepository implements DialContactsRepository {
     required this.connection,
     required this.deviceContacts,
     this.ownExtensionNumber,
+    this.country,
     this.pageSize = 200,
     this.maxPerSource = 2000,
   });
@@ -75,6 +76,9 @@ class RealDialContactsRepository implements DialContactsRepository {
   final ServerConnection? connection;
   final DeviceContacts deviceContacts;
   final String? ownExtensionNumber;
+
+  /// The phone system's country, null while it is not known.
+  final Future<String?> Function()? country;
   final int pageSize;
   final int maxPerSource;
 
@@ -143,7 +147,6 @@ class RealDialContactsRepository implements DialContactsRepository {
                 source: c.source,
                 extension: c.extension,
                 presence: next,
-                presenceLabel: c.presenceLabel,
                 recentRank: c.recentRank,
                 doNotDisturb: now == 'dnd',
               );
@@ -242,12 +245,14 @@ class RealDialContactsRepository implements DialContactsRepository {
     final companyFuture = _loadPhonebook(api, 'company');
     final recentFuture = _loadRecent(api);
     final deviceFuture = _loadDeviceContacts();
+    final countryFuture = this.country?.call();
 
     final colleagues = await colleaguesFuture;
     final personal = await personalFuture;
     final company = await companyFuture;
     final recent = await recentFuture;
     final device = await deviceFuture;
+    final country = await countryFuture;
 
     final byKey = <String, _MergedEntry>{};
     final ordered = <_MergedEntry>[];
@@ -256,7 +261,7 @@ class RealDialContactsRepository implements DialContactsRepository {
     var hasDeviceContacts = false;
 
     void addIfAbsent(DialContact contact) {
-      final key = canonicalNumber(contact.number);
+      final key = canonicalNumber(contact.number, country: country);
       if (key.isEmpty || byKey.containsKey(key)) return;
       if (contact.source == DialSource.device) hasDeviceContacts = true;
       final entry = _MergedEntry(contact: contact, canonicalKey: key);
@@ -338,7 +343,7 @@ class RealDialContactsRepository implements DialContactsRepository {
           : (call.fromNumber.isNotEmpty ? call.fromNumber : (extNumberById[call.fromExtensionId] ?? ''));
       final dialable = normalizePastedNumber(rawNumber);
       if (dialable.isEmpty) continue;
-      final key = canonicalNumber(dialable);
+      final key = canonicalNumber(dialable, country: country);
       if (key.isEmpty) continue;
 
       final rawName = (outgoing ? call.toName : call.fromName).trim();
@@ -368,7 +373,6 @@ class RealDialContactsRepository implements DialContactsRepository {
             source: c.source,
             extension: c.extension,
             presence: c.presence,
-            presenceLabel: c.presenceLabel,
             recentRank: rank,
             doNotDisturb: c.doNotDisturb,
           );
@@ -396,7 +400,7 @@ class RealDialContactsRepository implements DialContactsRepository {
     final contacts = [for (final e in ordered) e.contact];
     return _Snapshot(
       contacts: contacts,
-      index: ContactSearchIndex(contacts),
+      index: ContactSearchIndex(contacts, country: country),
       lastDialled: lastDialled,
       rawLastDialled: rawLastDialled,
       statusByExtensionId: statusByExtensionId,

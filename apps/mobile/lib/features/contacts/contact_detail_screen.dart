@@ -213,7 +213,7 @@ class _ContactDetailPaneState extends ConsumerState<ContactDetailPane> {
                 ),
                 NeoIconButton(
                   icon: NeoIcons.copy,
-                  label: l10n.contactsEmail,
+                  label: l10n.chatCopy,
                   color: c.ink2,
                   onPressed: () => unawaited(_copy(contact.email)),
                 ),

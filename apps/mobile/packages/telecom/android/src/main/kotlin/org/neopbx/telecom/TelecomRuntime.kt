@@ -211,6 +211,7 @@ object TelecomRuntime {
         synchronized(this) {
             if (initialized) return
             val appContext = context.applicationContext
+            TelecomLabels.load(appContext)
             AppVisibility.register(appContext)
             AppVisibility.addListener { visible ->
                 if (visible) CallForegroundService.onAppVisible()

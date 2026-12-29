@@ -427,19 +427,46 @@ List<String> _national(String rest) {
 
 List<String> _threes(String s) => [for (var i = 0; i < s.length; i += 3) s.substring(i, (i + 3).clamp(0, s.length))];
 
-/// A comparable form of a number: "+49 (0)30 23125-417", "0049 30 23125 417"
-/// and "030 23125 417" all become "03023125417".
-String canonicalNumber(String value) {
+/// The calling code of each country a phone system can be in and what comes
+/// before a national number there (neopbx-server/numbering/countries). A
+/// number in the US is mostly written without its 1.
+const _homeNumbers = {
+  'AT': ('+43', '0'),
+  'BE': ('+32', '0'),
+  'CH': ('+41', '0'),
+  'CZ': ('+420', ''),
+  'DE': ('+49', '0'),
+  'DK': ('+45', ''),
+  'ES': ('+34', ''),
+  'FR': ('+33', '0'),
+  'GB': ('+44', '0'),
+  'IE': ('+353', '0'),
+  'IT': ('+39', ''),
+  'LI': ('+423', ''),
+  'LU': ('+352', ''),
+  'NL': ('+31', '0'),
+  'PL': ('+48', ''),
+  'US': ('+1', ''),
+};
+
+/// A comparable form of a number, as a phone system in [country] reads it
+/// (null while the app does not know it: Germany). In Germany
+/// "+49 (0)30 23125-417", "0049 30 23125 417" and "030 23125 417" all become
+/// "03023125417"; in Austria the last one is another number.
+String canonicalNumber(String value, {String? country}) {
   final withoutTrunk = value.trim().replaceFirstMapped(_trunkPrefix, (m) => m[1]!);
   var digits = dialDigits(withoutTrunk);
   if (digits.startsWith('00') && digits.length > 2) {
     digits = '+${digits.substring(2)}';
   }
-  if (digits.startsWith('+49') && digits.length > 3) {
-    return '0${digits.substring(3)}';
+  final home = _homeNumbers[country ?? 'DE'];
+  if (home case (final code, final prefix) when digits.startsWith(code) && digits.length > code.length) {
+    return '$prefix${digits.substring(code.length)}';
   }
   return digits;
 }
 
-/// The same number written two ways: "+49 30 23125 417" and "030 23125 417".
-bool sameNumber(String a, String b) => canonicalNumber(a) == canonicalNumber(b);
+/// The same number written two ways for a phone system in [country]:
+/// "+49 30 23125 417" and "030 23125 417" in Germany.
+bool sameNumber(String a, String b, {String? country}) =>
+    canonicalNumber(a, country: country) == canonicalNumber(b, country: country);
