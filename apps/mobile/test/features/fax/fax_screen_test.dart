@@ -290,11 +290,24 @@ void main() {
       await tester.drag(find.byKey(const ValueKey('fax-pages')), const Offset(-400, 0));
       await tester.pumpAndSettle();
       expect(find.text('Page 2 of 3'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('fax-more')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('fax-more-unread')));
-      await tester.pumpAndSettle();
-      expect(repo.calls, contains('unread 40'));
+
+      Future<void> markUnread() async {
+        await tester.tap(find.byKey(const ValueKey('fax-more')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('fax-more-unread')));
+        await tester.pumpAndSettle();
+      }
+
+      // Refused: the fax stays open and says so
+      final fax = repo.faxes.firstWhere((f) => f.id == '40');
+      repo.faxes.remove(fax);
+      await markUnread();
+      expect(find.byKey(const ValueKey('fax-pages')), findsOneWidget);
+      expect(find.text('That did not work. Try again.'), findsOneWidget);
+      repo.faxes.add(fax);
+      await markUnread();
+      expect(find.byKey(const ValueKey('fax-pages')), findsNothing);
+      expect(repo.faxes.firstWhere((f) => f.id == '40').readAt, isNull);
     });
 
     testWidgets('Print is offered where the box has a printer, and not twice at once', (tester) async {
