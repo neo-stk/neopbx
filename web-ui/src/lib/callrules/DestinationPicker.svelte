@@ -6,8 +6,9 @@
   numbers; KIND_KEY gives the kinds the console has words for. Inside a
   Field: <DestinationPicker {...f} bind:value />. With none, the first
   choice is "Nowhere" (the trunk's default destination takes the call).
-  department narrows the choice to one department's destinations, as
-  multi-company mode needs.
+  department narrows the choice to one department's destinations; usedBy to
+  what a record of that department may point at, which only multi-company
+  mode limits.
 -->
 <script lang="ts">
 	import { listDestinations, type Destination, type DestinationOption } from '#lib/api/trunks.ts';
@@ -20,6 +21,7 @@
 		/** The label of the empty choice; without it a destination must be picked */
 		none?: string;
 		department?: string;
+		usedBy?: string;
 		id?: string;
 		'aria-label'?: string;
 		describedby?: string | undefined;
@@ -27,6 +29,8 @@
 		disabled?: boolean;
 		/** A kind that is picked elsewhere; a value of it stays shown */
 		without?: string | undefined;
+		/** The record itself, which cannot send a call to itself */
+		self?: Destination | null;
 		/** The destinations to pick from, when the page loaded them once for several pickers */
 		choices?: DestinationOption[];
 		onchange?: (value: Destination | null) => void;
@@ -36,12 +40,14 @@
 		value = $bindable(),
 		none,
 		department,
+		usedBy,
 		id,
 		'aria-label': ariaLabel,
 		describedby,
 		invalid = false,
 		disabled = false,
 		without,
+		self = null,
 		choices: given,
 		onchange
 	}: Props = $props();
@@ -52,8 +58,11 @@
 	$effect(() => {
 		if (given) return;
 		const ctrl = new AbortController();
-		const dept = department;
-		listDestinations(dept ? { department_id: dept } : {}, ctrl.signal).then(
+		const query = {
+			...(department && { department_id: department }),
+			...(usedBy && { for_department: usedBy })
+		};
+		listDestinations(query, ctrl.signal).then(
 			(list) => {
 				options = list;
 				failed = false;
@@ -80,7 +89,11 @@
 	}
 
 	const from = $derived(
-		(given ?? options).filter((o) => o.kind !== without || (value?.kind === o.kind && value.id === o.id))
+		(given ?? options).filter(
+			(o) =>
+				(value?.kind === o.kind && value.id === o.id) ||
+				(o.kind !== without && !(self?.kind === o.kind && self.id === o.id))
+		)
 	);
 
 	const items = $derived.by(() => {

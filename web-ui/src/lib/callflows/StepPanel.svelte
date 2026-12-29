@@ -54,8 +54,13 @@
 	const shown = (f: CatalogueField) =>
 		!(node.type === 'transfer' && f.name === 'destination' && node.config.target !== 'destination') &&
 		!(node.type === 'transfer' && f.name === 'number' && node.config.target !== 'number') &&
-		// Another class of music only where music plays
-		!(node.type === 'discord' && f.name === 'music_class' && node.config.waiting !== 'music') &&
+		// Another class of music only where music plays, or where one is set all the same
+		!(
+			node.type === 'discord' &&
+			f.name === 'music_class' &&
+			node.config.waiting !== 'music' &&
+			!node.config.music_class
+		) &&
 		// How long and with which sound a call rings only where it does; its message always comes
 		!(
 			node.type === 'discord' &&
@@ -104,7 +109,13 @@
 			);
 			return;
 		}
-		let next = updateNode(d.doc, node.id, { config: { ...node.config, [field.name]: value } });
+		const config = { ...node.config, [field.name]: value };
+		if (node.type === 'discord') {
+			// What goes out of sight with this choice goes with it, or it would still count
+			if (field.name === 'waiting' && value !== 'music' && config.music_class) config.music_class = '';
+			if (field.name === 'enter' && value !== 'ring' && config.sound_ring) config.sound_ring = '';
+		}
+		let next = updateNode(d.doc, node.id, { config });
 		if (field.kind === 'variable' && typeof value === 'string' && value)
 			next = ensureVariable(next, value, kindOf(field.name));
 		if ((field.kind === 'assignments' || field.kind === 'extracts') && Array.isArray(value))

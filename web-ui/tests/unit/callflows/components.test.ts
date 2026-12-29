@@ -295,6 +295,68 @@ describe('SMS permission', () => {
 		expect(d.doc.nodes[1]?.config.recording).toBe('');
 	});
 
+	test('a Discord step offers the channels its department may use, and keeps the one it has', () => {
+		const channel = (id: string) => ({
+			kind: 'discord_channel',
+			id,
+			number: `85${id}`,
+			name: `Room ${id}`,
+			department_id: '1'
+		});
+		const d = designer({ nodes: [detail.draft.nodes[0]!, node('talk', 'discord', { channel_id: '7' })] });
+		d.destinations = ['5', '6', '7'].map(channel);
+		const offered = () => d.discordChannels.map((o) => o.value);
+		expect(offered()).toEqual(['5', '6', '7']);
+		d.usableChannels = new Set(['5']);
+		expect(offered()).toEqual(['5', '7']);
+	});
+
+	test('music and the ringing sound of a Discord step go when nothing plays them any more', async () => {
+		const choice = (name: string, options: string[]) => ({
+			name,
+			kind: 'choice',
+			required: false,
+			min: null,
+			max: null,
+			default: null,
+			options
+		});
+		const cat = {
+			...catalogue,
+			components: [
+				...catalogue.components.filter((c) => c.type !== 'discord'),
+				{
+					...catalogue.components.find((c) => c.type === 'record')!,
+					type: 'discord',
+					fields: [choice('enter', ['join', 'ring']), choice('waiting', ['', 'music', 'none'])]
+				}
+			]
+		};
+		const config = {
+			channel_id: '5',
+			enter: 'ring',
+			sound_ring: 'announcement.3',
+			waiting: 'music',
+			music_class: 'jazz'
+		};
+		const d = designer({ nodes: [detail.draft.nodes[0]!, node('talk', 'discord', config)] }, {}, cat);
+		const now = () => d.doc.nodes[1]!.config;
+		const pick = async (from: string, to: string) => {
+			const view = settings(d, 'talk');
+			const box = screen
+				.getAllByRole<HTMLSelectElement>('combobox', { hidden: true })
+				.find((s) => s.value === from)!;
+			await fireEvent.change(box, { target: { value: to } });
+			view.unmount();
+		};
+		await pick('music', '');
+		expect(now()).toEqual({ ...config, waiting: '', music_class: '' });
+		d.undo();
+		expect(now()).toEqual(config);
+		await pick('ring', 'join');
+		expect(now()).toEqual({ ...config, enter: 'join', sound_ring: '' });
+	});
+
 	test('a loop warning names steps by what they do, never by their ids', () => {
 		const d = designer({});
 		d.findings = [

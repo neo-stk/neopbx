@@ -116,7 +116,11 @@ func (h *handlers) listAnnouncements(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g := authn.Grants(r)
-	items, total, err := announcements.List(r.Context(), h.d.Store, g.Scope(PermView), limit, offset)
+	scope, ok := routeutil.ForDepartment(w, r, h.d.Store, g.Scope(PermView))
+	if !ok {
+		return
+	}
+	items, total, err := announcements.List(r.Context(), h.d.Store, scope, limit, offset)
 	if err != nil {
 		routeutil.Internal(w, r, "list the announcements", err)
 		return

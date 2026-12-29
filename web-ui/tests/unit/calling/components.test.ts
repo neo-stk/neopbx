@@ -100,6 +100,35 @@ describe('DestinationPicker', () => {
 	});
 });
 
+describe('DestinationPicker for a record', () => {
+	const channels = ['5', '6'].map((id) => ({
+		kind: 'discord_channel',
+		id,
+		number: `85${id}`,
+		name: `Room ${id}`,
+		department_id: '1'
+	}));
+	const names = () => screen.getAllByRole('option').map((o) => o.textContent.trim());
+
+	test('asks for what its department may use and leaves the record itself out', async () => {
+		const calls = serve(
+			at('GET', '/api/destinations', () => ({
+				success: true,
+				data: { items: channels, total: 2, limit: 500, offset: 0 }
+			}))
+		);
+		const self = { kind: 'discord_channel', id: '5' };
+		const { rerender } = render(DestinationPicker, { value: null, usedBy: '1', self });
+		await screen.findByRole('option', { name: /Room 6/ });
+		expect(names().some((n) => n.includes('Room 5'))).toBe(false);
+		expect(calls.at(-1)?.path).toContain('for_department=1');
+		// One that is set stays shown, so it can be changed; another department is asked for again
+		await rerender({ value: self, usedBy: '2', self });
+		await vi.waitFor(() => expect(calls.at(-1)?.path).toContain('for_department=2'));
+		expect(names().some((n) => n.includes('Room 5'))).toBe(true);
+	});
+});
+
 describe('TryNumber', () => {
 	test('a phone picked sends its id, and the page says where the emergency caller ID comes from', async () => {
 		const phone = {

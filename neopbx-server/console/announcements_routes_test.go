@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -149,6 +150,19 @@ func TestAnnouncementsStayInTheirDepartmentAndCompany(t *testing.T) {
 		}
 		if got := gero.do("GET", "/api/announcements", nil).want(t, 200, "list"); len(got.items()) != 0 {
 			t.Errorf("another department's announcements are listed: %s", got.raw)
+		}
+		forB := "/api/announcements?for_department=" + other
+		if got := owner.do("GET", forB, nil).want(t, 200, "one company"); len(got.items()) != 1 {
+			t.Errorf("one company: a record of B may play %s", got.raw)
+		}
+		if err := db.InTx(t.Context(), func(tx *store.Tx) error { return access.SetMultiCompany(t.Context(), tx, true) }); err != nil {
+			t.Fatal(err)
+		}
+		if got := owner.do("GET", forB, nil).want(t, 200, "several companies"); len(got.items()) != 0 {
+			t.Errorf("several companies: a record of B may play %s", got.raw)
+		}
+		if err := db.InTx(t.Context(), func(tx *store.Tx) error { return access.SetMultiCompany(t.Context(), tx, false) }); err != nil {
+			t.Fatal(err)
 		}
 		if got := gero.do("POST", "/api/announcements", map[string]any{"name": "B", "department_id": home}); got.status != 404 {
 			t.Errorf("add to another department: %d", got.status)

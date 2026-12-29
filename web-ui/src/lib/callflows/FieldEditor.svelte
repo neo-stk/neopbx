@@ -199,6 +199,7 @@
 		{#snippet children(f)}<AnnouncementPicker
 				{...f}
 				choices={(field.options ?? []).map((o) => ({ value: o, label: choiceLabel(o) }))}
+				department={departmentId}
 				value={str(value)}
 				{disabled}
 				{onchange}
@@ -213,6 +214,7 @@
 					label: textOf(SOUND_CHOICE_KEY, o),
 					sound: o === 'standard' ? soundPath(field.name.replace('sound_', '') as DiscordSound) : undefined
 				}))}
+				department={departmentId}
 				value={str(value)}
 				{disabled}
 				{onchange}

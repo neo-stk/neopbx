@@ -99,6 +99,8 @@ export class Designer {
 	findings = $state.raw<Finding[]>([]);
 	prompts = $state.raw<Prompt[]>([]);
 	destinations = $state.raw<DestinationOption[]>([]);
+	/** The Discord channels the flow's department may use, by id: with several companies its own; null while not known */
+	usableChannels = $state.raw<ReadonlySet<string> | null>(null);
 	extensions = $state.raw<Option[]>([]);
 	schedules = $state.raw<(HoursChoice & { name: string })[]>([]);
 	/** The real calls of the last days at each step and way */
@@ -163,9 +165,17 @@ export class Designer {
 	);
 	readonly queues = $derived.by(() => this.destinations.filter((d) => d.kind === 'queue').map(named));
 	/** The Discord channels a flow may connect a call to */
-	readonly discordChannels = $derived.by(() =>
-		this.destinations.filter((d) => d.kind === 'discord_channel').map(named)
-	);
+	readonly discordChannels = $derived.by(() => {
+		// One a step has already stays shown, so it can be changed
+		const set = this.doc.nodes.filter((n) => n.type === 'discord').map((n) => n.config.channel_id);
+		return this.destinations
+			.filter(
+				(d) =>
+					d.kind === 'discord_channel' &&
+					(!this.usableChannels || this.usableChannels.has(d.id) || set.includes(d.id))
+			)
+			.map(named);
+	});
 	/** The other flows a sub-flow step may run */
 	readonly flows = $derived.by(() =>
 		this.destinations
