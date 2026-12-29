@@ -103,12 +103,19 @@ describe('registration', () => {
 		[{ status: 409, code: 'no_extension' }, 'no_extension'],
 		[{ status: 409, code: 'device_disabled' }, 'device_disabled'],
 		[{ status: 409, code: 'device_limit' }, 'device_limit'],
-		[{ status: 401, code: 'session_required' }, 'signed_out']
+		[{ status: 401, code: 'session_required' }, 'signed_out'],
+		[{ status: 403, code: 'not_while_impersonating' }, 'viewing_as']
 	])('a refused credentials request %o stops with %s', async (failure, code) => {
 		r.credentials = [failure];
 		await started();
 		expect(phone.snapshot()).toMatchObject({ registration: 'failed', error: code });
 		expect(r.uas).toHaveLength(0);
+	});
+
+	test('a call while an admin is signed in as the person says why it cannot leave', async () => {
+		r.credentials = [{ status: 403, code: 'not_while_impersonating' }];
+		await started();
+		await expect(phone.call('201')).rejects.toMatchObject({ code: 'viewing_as' });
 	});
 
 	test('a server that cannot be reached is tried again', async () => {

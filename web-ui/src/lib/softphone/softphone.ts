@@ -623,6 +623,7 @@ export class Softphone {
 
 	private failFromCredentials(f: CredentialsFailure): ErrorCode {
 		if (f.status === 401) return 'signed_out';
+		if (f.code === 'not_while_impersonating') return 'viewing_as';
 		if (f.code === 'no_extension') return 'no_extension';
 		if (f.code === 'device_disabled') return 'device_disabled';
 		if (f.code === 'device_limit') return 'device_limit';
@@ -1399,7 +1400,7 @@ export class Softphone {
 				this.recoverConnection();
 				throw new SoftphoneError('emergency_unavailable');
 			}
-			throw new SoftphoneError('network');
+			throw new SoftphoneError(this.error === 'viewing_as' ? 'viewing_as' : 'network');
 		}
 		// The server says whether this is an emergency call while the
 		// microphone opens; a call that gets its microphone needs no answer

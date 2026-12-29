@@ -75,7 +75,7 @@
 	import { sessionOver } from '#lib/shell/session-over.svelte.ts';
 	import ViewingAs from '#lib/shell/ViewingAs.svelte';
 	import { viewedName, viewingTitle } from '#lib/shell/viewing-as.ts';
-	import { EMERGENCY_NOTICE_KEY, ERROR_KEY } from '#lib/softphone/labels.ts';
+	import { EMERGENCY_NOTICE_KEY, ERROR_KEY, NO_RETRY } from '#lib/softphone/labels.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
 	import { poll } from '#lib/state/live.ts';
 	import { emergencyHere } from '#lib/state/keep-page.ts';
@@ -665,7 +665,7 @@
 						<button type="button" onclick={() => phone?.phone.takeOver()}>{t('webcaller.take_over')}</button>
 					{:else if snap?.error}
 						<span>{t(ERROR_KEY[snap.error])}</span>
-						{#if snap.error !== 'no_extension' && snap.error !== 'unsupported_browser'}
+						{#if !NO_RETRY.includes(snap.error)}
 							<button type="button" onclick={() => phone?.start()}>{t('errors.try_again')}</button>
 						{/if}
 					{/if}

@@ -12541,7 +12541,8 @@
       "replaced": "The web caller was opened in another browser or tab.",
       "server": "The server sent an answer the web caller did not expect.",
       "signed_out": "You were signed out. Sign in again to take calls.",
-      "unsupported_browser": "This browser cannot make calls."
+      "unsupported_browser": "This browser cannot make calls.",
+      "viewing_as": "This browser cannot make or take calls while you view NeoPBX as another account."
     },
     "microphone": {
       "asking": "Waiting for your answer",

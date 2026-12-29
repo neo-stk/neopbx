@@ -12541,7 +12541,8 @@
       "replaced": "Selainpuhelin avattiin toisessa selaimessa tai välilehdessä.",
       "server": "Palvelin lähetti odottamattoman vastauksen.",
       "signed_out": "Sinut kirjattiin ulos. Kirjaudu uudelleen vastaanottaaksesi puheluita.",
-      "unsupported_browser": "Tällä selaimella ei voi soittaa."
+      "unsupported_browser": "Tällä selaimella ei voi soittaa.",
+      "viewing_as": "Tällä selaimella ei voi soittaa, kun katsot NeoPBXiä toisena käyttäjänä."
     },
     "microphone": {
       "asking": "Odottaa vastaustasi",

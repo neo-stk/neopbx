@@ -12541,7 +12541,8 @@
       "replaced": "Le téléphone web a été ouvert dans un autre navigateur ou onglet.",
       "server": "Le serveur a envoyé une réponse inattendue.",
       "signed_out": "Vous avez été déconnecté. Reconnectez-vous pour recevoir des appels.",
-      "unsupported_browser": "Ce navigateur ne peut pas passer d'appels."
+      "unsupported_browser": "Ce navigateur ne peut pas passer d'appels.",
+      "viewing_as": "Ce navigateur ne peut ni passer ni recevoir d’appels lorsque vous utilisez NeoPBX en tant qu’autre compte."
     },
     "microphone": {
       "asking": "En attente de votre réponse",

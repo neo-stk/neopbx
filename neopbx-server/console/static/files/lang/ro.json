@@ -12543,7 +12543,8 @@
       "replaced": "Telefonul web a fost deschis în alt browser sau altă filă.",
       "server": "Serverul a trimis un răspuns neașteptat.",
       "signed_out": "Ai fost deconectat. Autentifică-te din nou ca să primești apeluri.",
-      "unsupported_browser": "Acest browser nu poate efectua apeluri."
+      "unsupported_browser": "Acest browser nu poate efectua apeluri.",
+      "viewing_as": "Acest browser nu poate efectua sau primi apeluri cât timp folosești NeoPBX în numele altui cont."
     },
     "microphone": {
       "asking": "Se așteaptă răspunsul tău",

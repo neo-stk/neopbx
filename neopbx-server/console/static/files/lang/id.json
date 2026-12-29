@@ -12541,7 +12541,8 @@
       "replaced": "Telepon web dibuka di peramban atau tab lain.",
       "server": "Server mengirim jawaban yang tidak terduga.",
       "signed_out": "Anda telah keluar. Masuk lagi untuk menerima panggilan.",
-      "unsupported_browser": "Peramban ini tidak bisa melakukan panggilan."
+      "unsupported_browser": "Peramban ini tidak bisa melakukan panggilan.",
+      "viewing_as": "Peramban ini tidak bisa melakukan atau menerima panggilan saat Anda melihat NeoPBX sebagai akun lain."
     },
     "microphone": {
       "asking": "Menunggu jawaban Anda",

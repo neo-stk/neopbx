@@ -12541,7 +12541,8 @@
       "replaced": "Web telefonu başka bir tarayıcıda veya sekmede açıldı.",
       "server": "Sunucu beklenmeyen bir yanıt gönderdi.",
       "signed_out": "Oturumunuz kapatıldı. Arama almak için yeniden giriş yapın.",
-      "unsupported_browser": "Bu tarayıcı arama yapamıyor."
+      "unsupported_browser": "Bu tarayıcı arama yapamıyor.",
+      "viewing_as": "NeoPBX'i başka bir hesap olarak görüntülerken bu tarayıcıyla arama yapamaz ve arama alamazsın."
     },
     "microphone": {
       "asking": "Yanıtınız bekleniyor",

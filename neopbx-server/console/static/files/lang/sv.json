@@ -12541,7 +12541,8 @@
       "replaced": "Webbtelefonen öppnades i en annan webbläsare eller flik.",
       "server": "Servern skickade ett oväntat svar.",
       "signed_out": "Du har loggats ut. Logga in igen för att ta emot samtal.",
-      "unsupported_browser": "Den här webbläsaren kan inte ringa."
+      "unsupported_browser": "Den här webbläsaren kan inte ringa.",
+      "viewing_as": "Den här webbläsaren kan inte ringa eller ta emot samtal när du visar NeoPBX som ett annat konto."
     },
     "microphone": {
       "asking": "Väntar på ditt svar",

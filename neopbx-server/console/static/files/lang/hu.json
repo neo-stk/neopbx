@@ -12541,7 +12541,8 @@
       "replaced": "A webes telefont egy másik böngészőben vagy lapon nyitották meg.",
       "server": "A szerver váratlan választ küldött.",
       "signed_out": "Kijelentkeztettünk. Jelentkezz be újra a hívások fogadásához.",
-      "unsupported_browser": "Ezzel a böngészővel nem lehet telefonálni."
+      "unsupported_browser": "Ezzel a böngészővel nem lehet telefonálni.",
+      "viewing_as": "Ezzel a böngészővel nem lehet telefonálni, amíg másik fiók nevében használod a NeoPBXet."
     },
     "microphone": {
       "asking": "A válaszodra vár",

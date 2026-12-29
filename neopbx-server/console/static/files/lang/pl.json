@@ -12545,7 +12545,8 @@
       "replaced": "Telefon w przeglądarce otwarto w innej przeglądarce lub karcie.",
       "server": "Serwer wysłał nieoczekiwaną odpowiedź.",
       "signed_out": "Zostałeś wylogowany. Zaloguj się ponownie, aby odbierać połączenia.",
-      "unsupported_browser": "Ta przeglądarka nie może wykonywać połączeń."
+      "unsupported_browser": "Ta przeglądarka nie może wykonywać połączeń.",
+      "viewing_as": "Ta przeglądarka nie może wykonywać ani odbierać połączeń, gdy korzystasz z NeoPBX jako inny użytkownik."
     },
     "microphone": {
       "asking": "Czeka na twoją odpowiedź",

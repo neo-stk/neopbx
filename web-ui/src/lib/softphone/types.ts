@@ -101,6 +101,8 @@ export const ERROR_CODES = [
 	'device_removed',
 	/** The session ended (401, socket 4401). */
 	'signed_out',
+	/** An admin is signed in as the person: no calls from this browser (403 not_while_impersonating). */
+	'viewing_as',
 	/** Another socket of the same device took over (socket 4000). */
 	'replaced',
 	/** Asterisk refused the registration (wrong or expired password). */

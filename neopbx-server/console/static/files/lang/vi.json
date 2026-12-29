@@ -12541,7 +12541,8 @@
       "replaced": "Điện thoại web đã được mở trong trình duyệt hoặc thẻ khác.",
       "server": "Máy chủ gửi một câu trả lời không mong đợi.",
       "signed_out": "Bạn đã bị đăng xuất. Hãy đăng nhập lại để nhận cuộc gọi.",
-      "unsupported_browser": "Trình duyệt này không thể gọi điện."
+      "unsupported_browser": "Trình duyệt này không thể gọi điện.",
+      "viewing_as": "Trình duyệt này không thể gọi hoặc nhận cuộc gọi khi đang xem NeoPBX dưới danh nghĩa tài khoản khác."
     },
     "microphone": {
       "asking": "Đang chờ bạn trả lời",

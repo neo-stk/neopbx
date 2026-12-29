@@ -299,7 +299,8 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
 ## Credentials of a web device
 
 `POST /api/webcaller/credentials` requires the person's own browser session. An administrator
-using Sign in as cannot use it. It answers the device's SIP user `dev-<device_id>`, its password, the
+using Sign in as cannot use it (403 `not_while_impersonating`), and the web caller says that this
+browser cannot make or take calls then, without Try again. It answers the device's SIP user `dev-<device_id>`, its password, the
 extension, the display name, the device's name and its client's kind, the host for SIP URIs and
 when the password stops working. Every browser, desktop app and phone app install is a device of
 its own: the client sends its kept client id (`client_id`, `client_kind` as `web`, `desktop` or
