@@ -1124,7 +1124,9 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, try *m
 		}
 		return 0, false, s.refuse(ctx, set, t)
 	}
-	if try.screen {
+	// Automatic mail never reserves a converter or a place in the hourly
+	// allowance. Fetch it whole only when its key needs the body.
+	if try.screen && (!m.Automatic || m.MessageID == "") {
 		if m.MessageID != "" {
 			try.key = sent
 		}

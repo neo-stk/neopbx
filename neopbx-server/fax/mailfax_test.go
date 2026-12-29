@@ -1113,6 +1113,26 @@ func TestAnExpiredCorruptFaxStaysInTheMailboxWithoutAReply(t *testing.T) {
 	})
 }
 
+func TestAnAutomaticReplyTakesNoPlaceWhileFaxesWait(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.set.MaxPerHour = 2
+		m.save()
+		send := msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}}
+		m.add(send)
+		m.add(msg{auth: []string{dkimPass}, headers: []string{"Auto-Submitted: auto-replied"}})
+		m.add(send)
+		free := m.busy()
+		m.waits()
+		free()
+		m.poll()
+		if got := m.outcomes(); !slices.Equal(got, []string{MailAutomatic, MailQueued, MailQueued}) || len(refusals(m.sinkMails())) != 0 {
+			t.Fatalf("outcomes %v", got)
+		}
+	})
+}
+
 // After an hour of waiting each mail is refused with an answer of its own.
 // Waiting mails count towards the hourly limit. When no answer can go out,
 // the mail is set aside and stays in the mailbox.
