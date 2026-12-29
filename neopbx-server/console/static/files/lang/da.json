@@ -4688,6 +4688,7 @@
     "on": "Til",
     "overlaps": "Overlapper {feature}, ændr en af dem",
     "save": "Gem",
+    "starts_alike": "Begynder som {code}. En telefon, der ringer op af sig selv, kan sende den korteste kode for tidligt.",
     "w_barge": "Efterfulgt af et lokalnummer går den ind i dets nyeste besvarede opkald, hørt af begge sider.",
     "w_dnd_toggle": "Slår forstyr ikke til, eller tilbage til tilgængelig.",
     "w_forward": "Fulgt af et nummer viderestilles opkaldene dertil, alene til det senest brugte nummer. Med dit eget nummer slår den viderestillingen fra, også på telefoner, hvor tasten # ringer op.",

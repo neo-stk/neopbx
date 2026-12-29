@@ -4688,6 +4688,7 @@
     "on": "On",
     "overlaps": "Overlaps {feature}, change one of the two",
     "save": "Save",
+    "starts_alike": "Starts like {code}. A phone that dials by itself may send the shorter code too early.",
     "w_barge": "Followed by an extension, joins its newest answered call, heard by both sides.",
     "w_dnd_toggle": "Turns do not disturb on, or back to available.",
     "w_forward": "Followed by a number, forwards the calls there; alone, to the number used last. Followed by your own number, it switches the forward off, also on phones whose # key dials.",

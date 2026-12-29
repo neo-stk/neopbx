@@ -4688,6 +4688,7 @@
     "on": "Aktif",
     "overlaps": "Tumpang tindih dengan {feature}, ubah salah satunya",
     "save": "Simpan",
+    "starts_alike": "Awalannya sama dengan {code}. Telepon yang memanggil sendiri bisa mengirim kode yang lebih pendek terlalu cepat.",
     "w_barge": "Diikuti ekstensi, bergabung ke panggilan terjawab terbarunya, terdengar oleh kedua pihak.",
     "w_dnd_toggle": "Menyalakan jangan ganggu, atau kembali ke tersedia.",
     "w_forward": "Diikuti nomor, meneruskan panggilan ke sana; sendiri, ke nomor yang terakhir dipakai. Diikuti nomor sendiri, mematikan penerusan, juga di telepon yang tombol #-nya langsung memanggil.",

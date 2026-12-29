@@ -3,6 +3,7 @@ package forwarding_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -363,9 +364,9 @@ func TestFeatureCodesAreDataAndStayUnique(t *testing.T) {
 			}
 		}
 		row := rows[9] // *32, do not disturb
-		for code, want := range map[string]error{"*31": forwarding.ErrFeatureCodeTaken, "*3": forwarding.ErrFeatureCodeInvalid,
-			"30": forwarding.ErrFeatureCodeInvalid, "*301": forwarding.ErrFeatureCodeInvalid, "*2": forwarding.ErrFeatureCodeInvalid,
-			"*20*": forwarding.ErrFeatureCodeTaken} {
+		for code, want := range map[string]error{"*31": forwarding.ErrFeatureCodeTaken, "30": forwarding.ErrFeatureCodeInvalid,
+			"*20*1": forwarding.ErrFeatureCodeInvalid, // behind pickup's *20*, which takes digits
+			"*20*":  forwarding.ErrFeatureCodeTaken} {
 			r := row
 			r.Code = code
 			if err := f.try(func(tx *store.Tx) error { return f.s.UpdateFeatureCode(f.ctx, tx, r) }); !errors.Is(err, want) {
@@ -714,6 +715,48 @@ func TestAnOverlapFromBeforeShowsAndANewOneIsRefused(t *testing.T) {
 		pickup.Code = "*5"
 		if err := f.try(func(tx *store.Tx) error { return f.s.UpdateFeatureCode(f.ctx, tx, pickup) }); !errors.Is(err, forwarding.ErrFeatureCodeInvalid) {
 			t.Fatalf("a new code that starts the office hours codes: %v", err)
+		}
+	})
+}
+
+// *21 switches a forward off beside *21*, which takes a number: a code may start
+// another when it takes no digits itself, whichever of the two is saved last, and
+// the list names no overlap. One that takes digits still may not.
+func TestACodeWithoutDigitsMayStartAnother(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		set := func(feature, code string) error {
+			t.Helper()
+			rows, err := forwarding.ListFeatureCodes(f.ctx, db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(rows, func(r forwarding.FeatureCodeRow) bool { return r.Feature == feature })
+			rows[i].Code, rows[i].Enabled = code, true
+			return f.try(func(tx *store.Tx) error { return f.s.UpdateFeatureCode(f.ctx, tx, rows[i]) })
+		}
+		for _, c := range []struct {
+			feature, code string
+			want          error
+		}{
+			{"forward.all_off", "*21", nil},
+			{"forward.all", "*21*", nil},                                                               // the longer one again
+			{"forward.all", "*22", nil}, {"forward.all_off", "*22*", forwarding.ErrFeatureCodeInvalid}, // *22 takes a number
+			{"forward.all_off", "*22", forwarding.ErrFeatureCodeTaken},
+			{"forward.all", "*21*", nil},
+		} {
+			if err := set(c.feature, c.code); !errors.Is(err, c.want) {
+				t.Errorf("%s %s: %v, want %v", c.feature, c.code, err, c.want)
+			}
+		}
+		rows, err := forwarding.ListFeatureCodes(f.ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows {
+			if r.Overlaps != "" {
+				t.Errorf("%s %s overlaps %s", r.Feature, r.Code, r.Overlaps)
+			}
 		}
 	})
 }

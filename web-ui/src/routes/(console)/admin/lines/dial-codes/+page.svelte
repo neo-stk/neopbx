@@ -116,6 +116,7 @@
 		<DialCodeSheet
 			code={editing}
 			name={nameOf(editing)}
+			others={rows.filter((c) => c.id !== editing?.id).map((c) => c.code)}
 			onclose={() => (editing = null)}
 			onsaved={() => {
 				editing = null;

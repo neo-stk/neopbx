@@ -4688,6 +4688,7 @@
     "on": "Ligado",
     "overlaps": "Sobrepõe-se a {feature}, muda um dos dois",
     "save": "Guardar",
+    "starts_alike": "Começa como {code}. Um telefone que liga sozinho pode enviar o código mais curto cedo demais.",
     "w_barge": "Seguido de uma extensão, entra na sua chamada atendida mais recente, ouvido pelos dois lados.",
     "w_dnd_toggle": "Liga o não incomodar, ou volta a disponível.",
     "w_forward": "Seguido de um número, reencaminha as chamadas para lá; sozinho, para o último número usado. Seguido do próprio número, desliga o reencaminhamento, também em telefones cuja tecla # faz a chamada.",

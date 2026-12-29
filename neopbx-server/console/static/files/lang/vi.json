@@ -4688,6 +4688,7 @@
     "on": "Bật",
     "overlaps": "Trùng với {feature}, hãy đổi một trong hai",
     "save": "Lưu",
+    "starts_alike": "Bắt đầu giống {code}. Điện thoại tự quay số có thể gửi mã ngắn hơn quá sớm.",
     "w_barge": "Theo sau là số máy lẻ, tham gia cuộc gọi đã trả lời mới nhất, cả hai bên đều nghe thấy.",
     "w_dnd_toggle": "Bật không làm phiền, hoặc trở lại sẵn sàng.",
     "w_forward": "Kèm theo một số thì chuyển cuộc gọi đến đó; bấm một mình thì đến số dùng gần nhất. Kèm theo số của chính mình thì tắt chuyển tiếp, kể cả trên điện thoại có phím # để gọi.",

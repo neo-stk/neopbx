@@ -4688,6 +4688,7 @@
     "on": "Attivo",
     "overlaps": "Si sovrappone a {feature}, cambia uno dei due",
     "save": "Salva",
+    "starts_alike": "Inizia come {code}. Un telefono che compone da solo può inviare il codice più corto troppo presto.",
     "w_barge": "Seguito da un interno, entra nella sua chiamata risposta più recente, sentito da entrambe le parti.",
     "w_dnd_toggle": "Attiva non disturbare, o torna a disponibile.",
     "w_forward": "Seguito da un numero, devia lì le chiamate; da solo, all’ultimo numero usato. Seguito dal proprio numero, disattiva la deviazione, anche sui telefoni il cui tasto # avvia la chiamata.",

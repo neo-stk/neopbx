@@ -244,9 +244,9 @@ func TestAnEmergencyCallBackRingsDespiteTheForwardForAllCalls(t *testing.T) {
 }
 
 // codeHarness adds the forwards' dial codes, saved in the harness's source.
-func codeHarness(t *testing.T) (*harness, func() []forwarding.ForwardChange) {
+func codeHarness(t *testing.T, off string) (*harness, func() []forwarding.ForwardChange) {
 	h := newHarness(t)
-	codes := engine.NewDialCodes(engine.StaticDialCodes{{Code: "*21*", Feature: forwarding.FeatureForwardAll}, {Code: "#21", Feature: forwarding.FeatureForwardAllOff}})
+	codes := engine.NewDialCodes(engine.StaticDialCodes{{Code: "*21*", Feature: forwarding.FeatureForwardAll}, {Code: off, Feature: forwarding.FeatureForwardAllOff}})
 	var got []forwarding.ForwardChange
 	forwarding.RegisterForwardCodes(codes, nil, func(_ context.Context, ch forwarding.ForwardChange) (forwarding.ForwardInfo, error) {
 		h.mu.Lock()
@@ -278,7 +278,7 @@ func codeHarness(t *testing.T) (*harness, func() []forwarding.ForwardChange) {
 // line and one the extension may not call are refused. The number stays out
 // of the call log.
 func TestForwardDialCodes(t *testing.T) {
-	h, saved := codeHarness(t)
+	h, saved := codeHarness(t, "#21")
 	for i, c := range []struct {
 		dial, record string
 		want         *forwarding.ForwardChange
@@ -386,4 +386,23 @@ func TestCallForwardsAreSaved(t *testing.T) {
 			t.Errorf("a forward to a colleague: %v", err)
 		}
 	})
+}
+
+// *21 alone switches the forward off beside *21*, which takes a number or the last
+// one, also with the send key behind it.
+func TestTheOffCodeMayStartTheOnCode(t *testing.T) {
+	h, saved := codeHarness(t, "*21")
+	for dial, on := range map[string]bool{"*21": false, "*21#": false, "*21*": true, "*21*202": true} {
+		h.a1.Dial(dial)
+		// The save runs beside the engine's loop
+		var got []forwarding.ForwardChange
+		for end := time.Now().Add(10 * time.Second); len(got) == 0 && time.Now().Before(end); time.Sleep(time.Millisecond) {
+			h.settle()
+			got = saved()
+		}
+		if len(got) != 1 || got[0].On != on || got[0].Case != "all" || (got[0].Target.ID != "") != (dial == "*21*202") {
+			t.Errorf("%s: %+v, want on %v", dial, got, on)
+		}
+		h.advance(2 * time.Second)
+	}
 }

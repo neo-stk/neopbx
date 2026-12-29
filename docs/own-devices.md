@@ -35,7 +35,8 @@ POST /api/webcaller/credentials
   the computer's name it sends (`client_name`, "Desktop app on clara-laptop"), a phone app's from its
   model ("Phone app on Pixel 8"). A second device of the same name gets a number: "Chrome on
   Windows (2)". The person changes the name under Your devices.
-- `last_seen_at` is set on each credentials request and when the device's socket opens.
+- `last_seen_at` is set on each credentials request and when the device's socket opens, beside
+  the socket: calls do not wait for it.
 - A client without an id gets the person's one web device without one, as before (#270). The web
   device the web caller made before clients had ids ("Web caller") becomes the first client's, with
   its favourites; it gets a new password.

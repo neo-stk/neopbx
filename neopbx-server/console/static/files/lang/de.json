@@ -4688,6 +4688,7 @@
     "on": "An",
     "overlaps": "Überschneidet sich mit {feature}, ändere einen der beiden",
     "save": "Speichern",
+    "starts_alike": "Beginnt wie {code}. Ein Telefon, das von selbst wählt, schickt den kürzeren Code vielleicht zu früh.",
     "w_barge": "Gefolgt von einer Nebenstelle, schaltet sich in ihren neuesten angenommenen Anruf, von beiden Seiten gehört.",
     "w_dnd_toggle": "Schaltet Nicht stören an oder wieder auf verfügbar.",
     "w_forward": "Mit einer Nummer dahinter gehen die Anrufe dorthin, allein an die zuletzt benutzte Nummer. Mit der eigenen Nummer dahinter ist die Umleitung aus, auch an Telefonen, deren Taste # wählt.",

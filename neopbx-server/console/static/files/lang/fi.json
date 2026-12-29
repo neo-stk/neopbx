@@ -4688,6 +4688,7 @@
     "on": "Päällä",
     "overlaps": "Menee päällekkäin koodin {feature} kanssa, muuta toista",
     "save": "Tallenna",
+    "starts_alike": "Alkaa kuten {code}. Itse valitseva puhelin voi lähettää lyhyemmän koodin liian aikaisin.",
     "w_barge": "Alanumeron kanssa liittyy sen uusimpaan vastattuun puheluun, molempien osapuolten kuultavana.",
     "w_dnd_toggle": "Kytkee älä häiritse -tilan päälle tai takaisin tavoitettavaksi.",
     "w_forward": "Numeron kanssa siirtää puhelut siihen, yksinään viimeksi käytettyyn numeroon. Oman numeron kanssa kytkee siirron pois, myös puhelimissa, joiden #-näppäin soittaa.",
