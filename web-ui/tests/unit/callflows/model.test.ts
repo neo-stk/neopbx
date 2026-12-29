@@ -152,6 +152,10 @@ describe('import and export', () => {
 		expect(parseImport('not json')).toBeNull();
 		expect(parseImport('[]')).toBeNull();
 		expect(parseImport('{"format":"other","nodes":[],"edges":[]}')).toBeNull();
+		for (const entry of ['null', '"start"', '7', '[]']) {
+			expect(parseImport(`{"format":"neopbx.call_flow","nodes":[${entry}],"edges":[]}`)).toBeNull();
+			expect(parseImport(`{"format":"neopbx.call_flow","nodes":[],"edges":[${entry}]}`)).toBeNull();
+		}
 	});
 
 	test('a partial document gets the members it lacks', () => {

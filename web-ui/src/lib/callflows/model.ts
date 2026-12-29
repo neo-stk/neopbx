@@ -174,6 +174,9 @@ export function parseImport(text: string): FlowDocument | null {
 	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 	const d = raw as Partial<FlowDocument>;
 	if (d.format !== 'neopbx.call_flow' || !Array.isArray(d.nodes) || !Array.isArray(d.edges)) return null;
+	const objects = (list: readonly unknown[]) =>
+		list.every((x) => !!x && typeof x === 'object' && !Array.isArray(x));
+	if (!objects(d.nodes) || !objects(d.edges)) return null;
 	return {
 		format: 'neopbx.call_flow',
 		version: 1,
