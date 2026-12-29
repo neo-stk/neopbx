@@ -11388,7 +11388,7 @@
         "history_stays": "El {model} conserva su lista de llamadas cuando entra la siguiente persona, que ve así las llamadas de la anterior. Bórrala en el teléfono.",
         "ipui_missing": "El terminal {slot} aún no tiene IPUI, así que la base no lo admite. Introdúcelo en la página de la base.",
         "no_codec": "El {model} no tiene ninguno de los códecs de su dispositivo, así que sus llamadas fallan. Dale al dispositivo uno de {codecs} en los ajustes de medios.",
-        "no_tones": "{vendor} no tiene tonos para {country}, así que este teléfono usa los suyos. Edítalo y elige un país con los mismos tonos, por ejemplo Alemania para Luxemburgo.",
+        "no_tones": "{vendor} no tiene tonos para {country}, así que este teléfono usa los suyos. Edítalo y elige un país con tonos parecidos.",
         "server_unchecked": "El {model} no comprueba que habla con tu servidor: el certificado del servidor no es de una autoridad pública y este modelo no puede recibir la del servidor. Usa un certificado de una autoridad pública, por ejemplo Let's Encrypt.",
         "syslog_outside": "El servidor de registros {host} está fuera de las redes del servidor o su nombre no se conoce, así que el archivo del teléfono lo omite."
       }

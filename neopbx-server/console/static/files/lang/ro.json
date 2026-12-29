@@ -11389,7 +11389,7 @@
         "history_stays": "{model} își păstrează lista de apeluri când se autentifică persoana următoare, care vede astfel apelurile celei dinainte. Șterge-o pe telefon.",
         "ipui_missing": "Receptorul {slot} nu are încă IPUI, așa că baza nu îl acceptă. Introdu-l pe pagina bazei.",
         "no_codec": "{model} nu are niciunul dintre codecurile dispozitivului său, așa că apelurile eșuează. Dă-i dispozitivului unul dintre {codecs} în setările media.",
-        "no_tones": "{vendor} nu are tonuri pentru {country}, așa că telefonul le redă pe ale sale. Editează-l și alege o țară cu aceleași tonuri, de exemplu Germania pentru Luxemburg.",
+        "no_tones": "{vendor} nu are tonuri pentru {country}, așa că telefonul le redă pe ale sale. Editează-l și alege o țară cu tonuri asemănătoare.",
         "server_unchecked": "{model} nu verifică dacă vorbește chiar cu serverul tău: certificatul serverului nu este de la o autoritate publică, iar acest model nu o poate primi pe cea a serverului. Folosește un certificat de la o autoritate publică, de exemplu Let's Encrypt.",
         "syslog_outside": "Serverul de jurnal {host} este în afara rețelelor serverului sau numele lui este necunoscut, așa că fișierul telefonului îl omite."
       }

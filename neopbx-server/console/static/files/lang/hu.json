@@ -11388,7 +11388,7 @@
         "history_stays": "A {model} megtartja a híváslistáját, amikor a következő személy bejelentkezik, aki így látja az előző hívásait. Töröld a telefonon.",
         "ipui_missing": "A(z) {slot}. kézibeszélőnek még nincs IPUI-ja, ezért a bázis nem veszi fel. Add meg a bázis oldalán.",
         "no_codec": "A(z) {model} nem ismeri az eszköze egyik kodekjét sem, ezért a hívásai meghiúsulnak. Adj az eszköznek egyet ezek közül a médiabeállításokban: {codecs}.",
-        "no_tones": "A(z) {vendor} nem ad hangjelzéseket ehhez az országhoz: {country}, ezért a telefon a sajátjait játssza le. Szerkeszd, és válassz egy országot azonos hangokkal, például Luxemburghoz Németországot.",
+        "no_tones": "A(z) {vendor} nem ad hangjelzéseket ehhez az országhoz: {country}, ezért a telefon a sajátjait játssza le. Szerkeszd, és válassz egy országot hasonló hangokkal.",
         "server_unchecked": "A(z) {model} nem ellenőrzi, hogy tényleg a szervereddel beszél: a szerver tanúsítványa nem nyilvános hitelesítőtől származik, és ez a modell nem kaphatja meg a szerverét. Használj nyilvános hitelesítőtől származó tanúsítványt, például a Let's Encryptét.",
         "syslog_outside": "A(z) {host} naplószerver a szerver hálózatain kívül van, vagy a neve ismeretlen, ezért kimarad a telefon fájljából."
       }

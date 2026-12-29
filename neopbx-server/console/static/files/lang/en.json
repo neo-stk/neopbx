@@ -11388,7 +11388,7 @@
         "history_stays": "The {model} keeps its list of calls when the next person logs in, so they see the calls of the one before. Clear it on the phone.",
         "ipui_missing": "Handset {slot} has no IPUI yet, so the base does not take it in. Enter it on the base's page.",
         "no_codec": "The {model} has none of its device's codecs, so its calls fail. Give the device one of {codecs} in the media settings.",
-        "no_tones": "{vendor} has no tones for {country}, so this phone plays its own. Edit it and pick a country with the same tones, for example Germany for Luxembourg.",
+        "no_tones": "{vendor} has no tones for {country}, so this phone plays its own. Edit it and pick a country with similar tones.",
         "server_unchecked": "The {model} does not check that it talks to your server: the server's certificate is not from a public authority, and this model cannot be given the server's own. Use a certificate from a public authority, for example Let's Encrypt.",
         "syslog_outside": "The log server {host} is outside the server's networks or its name is unknown, so the phone's file leaves it out."
       }

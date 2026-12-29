@@ -11390,7 +11390,7 @@
         "history_stays": "{model} zachowuje listę połączeń, gdy loguje się następna osoba, która widzi wtedy połączenia poprzedniej. Usuń listę w telefonie.",
         "ipui_missing": "Słuchawka {slot} nie ma jeszcze IPUI, więc baza jej nie przyjmie. Wpisz go na stronie bazy.",
         "no_codec": "{model} nie ma żadnego kodeka swojego urządzenia, więc połączenia się nie udają. Nadaj urządzeniu jeden z {codecs} w ustawieniach mediów.",
-        "no_tones": "{vendor} nie ma sygnałów dla kraju {country}, więc telefon odtwarza własne. Edytuj go i wybierz kraj z takimi samymi sygnałami, na przykład Niemcy dla Luksemburga.",
+        "no_tones": "{vendor} nie ma sygnałów dla kraju {country}, więc telefon odtwarza własne. Edytuj go i wybierz kraj z podobnymi sygnałami.",
         "server_unchecked": "{model} nie sprawdza, czy łączy się z twoim serwerem: certyfikat serwera nie pochodzi od publicznego urzędu, a ten model nie może dostać urzędu serwera. Użyj certyfikatu publicznego urzędu, na przykład Let's Encrypt.",
         "syslog_outside": "Serwer dziennika {host} jest poza sieciami serwera albo jego nazwa jest nieznana, więc plik telefonu go pomija."
       }

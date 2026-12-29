@@ -11388,7 +11388,7 @@
         "history_stays": "{model} säilyttää puhelulistansa, kun seuraava henkilö kirjautuu, ja tämä näkee edellisen puhelut. Tyhjennä lista puhelimessa.",
         "ipui_missing": "Luurilla {slot} ei ole vielä IPUI-tunnusta, joten tukiasema ei ota sitä mukaan. Anna se tukiaseman sivulla.",
         "no_codec": "Mallissa {model} ei ole yhtään laitteensa koodekkia, joten puhelut epäonnistuvat. Anna laitteelle media-asetuksissa jokin näistä: {codecs}.",
-        "no_tones": "{vendor} ei tarjoa ääniä maalle {country}, joten puhelin käyttää omiaan. Muokkaa sitä ja valitse maa, jossa on samat äänet, esimerkiksi Saksa Luxemburgille.",
+        "no_tones": "{vendor} ei tarjoa ääniä maalle {country}, joten puhelin käyttää omiaan. Muokkaa sitä ja valitse maa, jossa on samankaltaiset äänet.",
         "server_unchecked": "{model} ei tarkista, puhuuko se palvelimesi kanssa: palvelimen varmenne ei ole julkiselta myöntäjältä, eikä tälle mallille voi antaa palvelimen omaa. Käytä julkisen myöntäjän varmennetta, esimerkiksi Let's Encryptin.",
         "syslog_outside": "Lokipalvelin {host} on palvelimen verkkojen ulkopuolella tai sen nimeä ei tunneta, joten puhelimen tiedosto jättää sen pois."
       }

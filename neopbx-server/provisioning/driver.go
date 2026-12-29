@@ -293,6 +293,9 @@ func lookup(v *Vendor, mapName, key, what string, warn func(string, ...any)) str
 		return ""
 	}
 	val, ok := v.Map(mapName, key)
+	if same := sameTones[key]; !ok && what == "country" && same != "" {
+		val, ok = v.Map(mapName, same)
+	}
 	if !ok && what == "country" {
 		warnCode(warn, WarnNoTones, v.Name, key)
 	} else if !ok {

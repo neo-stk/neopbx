@@ -11388,7 +11388,7 @@
         "history_stays": "{model}, sıradaki kişi oturum açtığında arama listesini korur; o kişi de öncekinin aramalarını görür. Listeyi telefondan sil.",
         "ipui_missing": "{slot} numaralı el cihazının henüz IPUI'si yok, bu yüzden baz onu almaz. Bazın sayfasında gir.",
         "no_codec": "{model}, cihazının kodeklerinden hiçbirini desteklemiyor; aramaları başarısız oluyor. Medya ayarlarında cihaza şunlardan birini ver: {codecs}.",
-        "no_tones": "{vendor}, {country} için ton sunmuyor; bu telefon kendi tonlarını çalıyor. Telefonu düzenle ve aynı tonları kullanan bir ülke seç, örneğin Lüksemburg için Almanya.",
+        "no_tones": "{vendor}, {country} için ton sunmuyor; bu telefon kendi tonlarını çalıyor. Telefonu düzenle ve benzer tonları kullanan bir ülke seç.",
         "server_unchecked": "{model}, gerçekten senin sunucunla konuştuğunu denetlemiyor: sunucunun sertifikası genel bir yetkiliden değil ve bu modele sunucunun kendi yetkilisi verilemiyor. Genel bir yetkiliden sertifika kullan, örneğin Let's Encrypt.",
         "syslog_outside": "Günlük sunucusu {host} sunucunun ağlarının dışında veya adı bilinmiyor, bu yüzden telefonun dosyasında yer almıyor."
       }
