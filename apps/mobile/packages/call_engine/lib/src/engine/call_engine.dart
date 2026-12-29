@@ -805,14 +805,19 @@ class CallEngine {
   /// Asks for the hold the server refused again after [wait], and on with
   /// longer pauses up to [_holdAgainAtMost], until it is taken or the call is
   /// resumed or ended: until then the other side hears silence instead of music
-  /// (#3329). A call that reconnects asks with that.
+  /// (#3329). A call that reconnects asks with that. An emergency call is asked
+  /// for once: it goes on when the server refuses.
   void _sendHoldAgain(
     _ManagedCall call,
     CallPeerConnection pc, [
     Duration wait = const Duration(seconds: 1),
   ]) {
     bool over() =>
-        _disposed || call.isEnded || !call.localHold || call.holdTaken;
+        _disposed ||
+        call.isEnded ||
+        call.microphoneOptional ||
+        !call.localHold ||
+        call.holdTaken;
     if (over()) {
       return;
     }

@@ -2913,6 +2913,23 @@ void main() {
       expect(media.receives, isTrue);
     }
 
+    test(
+        'an emergency call is asked for its hold once: refused, it stays heard '
+        'on both sides and nothing more goes out (#3329)', () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) =
+            talkingAndRinging(async, List.filled(100, 488), emergency: true);
+        answer(h, second, async);
+        int asked() =>
+            h.server.clientReInvites.where((r) => r.callId == first).length;
+        expect(asked(), 1);
+        async.elapse(const Duration(seconds: 120));
+        expect(asked(), 1);
+        expectTalking(h, first, media);
+        done(h, async);
+      });
+    });
+
     test('comes back also when the server refuses every request', () {
       fakeAsync((async) {
         final (:h, :first, :second, :media) =
