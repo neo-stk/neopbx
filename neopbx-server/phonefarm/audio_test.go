@@ -399,3 +399,22 @@ func TestG722MatchesTheReference(t *testing.T) {
 		}
 	}
 }
+
+func TestALatePacketAcrossTheWrapIsNotLost(t *testing.T) {
+	for _, c := range []struct {
+		seqs []uint16
+		lost int
+	}{
+		{[]uint16{65534, 0, 65535, 1, 2}, 0},
+		{[]uint16{65534, 65535, 2, 3}, 2},
+		{[]uint16{10, 12, 11, 13}, 0},
+	} {
+		m := &mediaSession{ssrcs: map[uint32]*ssrcState{}}
+		for _, seq := range c.seqs {
+			m.countLocked("192.0.2.1:4000", 1, seq)
+		}
+		if m.stats.PacketsLost != c.lost {
+			t.Errorf("%v: %d packets lost, want %d", c.seqs, m.stats.PacketsLost, c.lost)
+		}
+	}
+}
