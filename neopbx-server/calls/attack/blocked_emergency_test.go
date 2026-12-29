@@ -349,6 +349,34 @@ func TestABlockedAddressCallsEmergencyNumbersAlone(t *testing.T) {
 	p.AssertIdle(p.Context())
 }
 
+// TestTheListTheServerWritesLetsCodesOnBothSidesOfAnOutsideLineThrough: with the
+// file as astconf writes it, a phone at a blocked address dials 112 with codes
+// that hide or show its number before the outside line, behind it and on both
+// sides. The same codes open no other number.
+func TestTheListTheServerWritesLetsCodesOnBothSidesOfAnOutsideLineThrough(t *testing.T) {
+	t.Parallel()
+	p, ip, registrar := startBlockable(t, carriersim.Options{})
+	if _, err := p.Reconfigure(p.Context(), func(c *astconf.Config) {
+		c.Emergency.OutsideLines = []numbering.OutsideLine{{Prefix: "9"}}
+		c.Blocked = &astconf.Blocked{Networks: []string{netip.PrefixFrom(netip.MustParseAddr(ip), 24).Masked().String()}}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	raw := 0
+	for want, numbers := range map[int][]string{
+		401: {"112", "9112", "9#31#112", "9#31#*31#112", "9*31##31#110", "#31#9*31#112", "#31#*31#9#31#*31#112", "9*67#31#0049112"},
+		403: {"202", "9202", "9#31#*31#202", "9#31#*31#", "9#31#9112", "99112", "9#31#*31#1120", "8#31#*31#112", "9#32#*31#112"},
+	} {
+		for _, number := range numbers {
+			raw++
+			got := newRawPhone(t, ip, registrar, fmt.Sprintf("y%d", raw)).status("INVITE", strings.ReplaceAll(number, "#", "%23"))
+			if got != want {
+				t.Errorf("a call to %s: %d, want %d", number, got, want)
+			}
+		}
+	}
+}
+
 // TestWrongPasswordsUseUpOnePhonesEmergencyCallsFromABlockedAddress: ten
 // wrong passwords for a phone are counted as from any address, then its
 // calls from there are left out, whatever is written behind its name. Another

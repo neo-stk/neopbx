@@ -140,7 +140,8 @@ log. An INVITE to one of the section's numbers goes on to the check of its passw
 up keeps its ACK, BYE, hold and keys. REFER and `Replaces` are refused, since they lead to another call.
 `security.Part` writes the same networks and the same exceptions as for the ACL, at most 100000 together,
 and `astconf` the numbers: every whole form of an emergency number of the server's countries, also behind
-an outside line, and the codes that may stand before one.
+an outside line with up to two codes that hide or show the number behind it, and the codes that may stand
+before one.
 
 That list is for the whole server. Whether a number is an emergency number **for the phone that calls**
 the call engine decides: the dial plan hands it the address a call came from, and from a blocked one it

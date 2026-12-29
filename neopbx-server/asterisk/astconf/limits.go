@@ -172,10 +172,11 @@ func HoldsBlocked(limits []byte) bool {
 
 // emergencyDialled are the whole strings that dial an emergency number of
 // the configuration, as numbering.EmergencyKey leaves them, with an X for a
-// digit that may be any, and the codes that may stand before each. Behind an
-// outside line only one code is among them. It is a list for all countries
-// and companies: whether a number is one for the phone that calls is the
-// engine's and the failsafe's to say.
+// digit that may be any, and the codes that may stand before each. The module
+// takes codes off the start of a number alone, so the forms behind an outside
+// line are there with up to two of them: one that the phone adds and one that the
+// caller dials. It is a list for all countries and companies: whether a number is
+// one for the phone that calls is the engine's and the failsafe's to say.
 func emergencyDialled(e Emergency) (numbers, codes []string) {
 	forms := map[string]bool{}
 	add := func(s string) {
@@ -213,7 +214,9 @@ func emergencyDialled(e Emergency) (numbers, codes []string) {
 				continue
 			}
 			for _, c := range codes {
-				seen[pre+c+f] = true
+				for _, second := range append([]string{""}, codes...) {
+					seen[pre+c+second+f] = true
+				}
 			}
 		}
 	}
