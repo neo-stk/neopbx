@@ -3,7 +3,7 @@
 NeoPBX is two programs: the server (console, API, call engine) and Asterisk (SIP and audio). It
 installs in one of two ways:
 
-- **On Docker Compose**, as two containers. `install/install.sh` checks the system, installs
+- **On Docker Compose**, as containers from two images: the server, Asterisk and two SIP keepers. `install/install.sh` checks the system, installs
   Docker when it is missing and hands over to `install/neopbx-docker.sh`, which installs NeoPBX
   into `/opt/neopbx` and manages it from then on.
 - **Natively**, as two systemd units, without Docker: `install/install.sh --native` hands over to
@@ -26,7 +26,7 @@ What is there today, plainly:
   Port 3376 stays plain HTTP for a reverse proxy. The Docker and the native install both turn
   HTTPS on in a new settings file; an update adds the HTTPS keys to an older file commented out,
   so it keeps running as before.
-- **Linux only.** Both containers use the host's network. Docker Desktop on Windows and macOS
+- **Linux only.** All containers use the host's network. Docker Desktop on Windows and macOS
   runs containers in a virtual machine, whose network is not the computer's, so phones cannot
   reach Asterisk there the way this compose file expects.
 
@@ -44,14 +44,15 @@ What is there today, plainly:
 
 ## Ports
 
-Both containers use the host's network, so these are the host's ports. Nothing is published
+All containers use the host's network, so these are the host's ports. Nothing is published
 through Docker's port mapping.
 
 | Port | Protocol | Who listens | On | Setting | What for |
 |---|---|---|---|---|---|
 | 443 | TCP | server | all addresses (`NEOPBX_HOST`) | `NEOPBX_HTTPS_PORT` | Console, API, web caller, provisioning over HTTPS (`NEOPBX_HTTPS`) |
 | 80 | TCP | server | all addresses | `NEOPBX_HTTP_PORT` | Let's Encrypt's HTTP-01 challenges; everything else is sent to HTTPS |
-| 3376 | TCP | server | all addresses (`NEOPBX_PLAIN_HOST`, else `NEOPBX_HOST`) | `NEOPBX_PORT` | The same over plain HTTP, for a reverse proxy. Without a proxy on another machine, set `NEOPBX_PLAIN_HOST=127.0.0.1` |
+| 3376 | TCP | server | 127.0.0.1 on a new install (`NEOPBX_PLAIN_HOST`; without it `NEOPBX_HOST`) | `NEOPBX_PORT` | The same over plain HTTP, for a reverse proxy. For a proxy on another machine, set `NEOPBX_PLAIN_HOST` to the address it reaches |
+| 443 | UDP | server | all addresses (`NEOPBX_HOST`) | `NEOPBX_SITES_TUNNEL_PORT` | The remote site gateways' QUIC tunnel ([sbc.md](sbc.md)); with 0, or when UDP is blocked, gateways use the WebSocket |
 | 3377 | TCP | server | all addresses | `NEOPBX_PROVISIONING_PORT` | Desk phones only, over HTTPS: the server asks for their device certificates ([provisioning.md](provisioning.md)). The installers set it; the server's default is 0 (off) |
 | off | TCP | server | all addresses | `NEOPBX_PROVISIONING_HTTP_PORT` | Desk phones only, plain HTTP for the files without secrets; 0 (off) by default |
 | 5060 | UDP and TCP | Asterisk | all addresses | `NEOPBX_SIP_PORT` | SIP for phones and trunks |
@@ -59,6 +60,7 @@ through Docker's port mapping.
 | 10082 to 10999 | UDP | Asterisk | all addresses | `NEOPBX_RTP_PORT_START`, `NEOPBX_RTP_PORT_END` | Audio and video (RTP). A rule or port forward for 10000 to 10999 still fits |
 | 4000 to 4999 | UDP | Asterisk | all addresses, per fax call | (fixed) | T.38 fax |
 | 8088 | TCP | Asterisk | 127.0.0.1 only | `NEOPBX_ASTERISK_ARI_URL` | ARI, for the server only |
+| 5038 | TCP | Asterisk | 127.0.0.1 only (the ARI address) | `NEOPBX_ASTERISK_AMI_PORT` | Asterisk's manager interface, for the server only: SIP attacks and fax progress (`0`: off) |
 | 50000 to 50999 | UDP | LiveKit | all addresses | `NEOPBX_MEETINGS_RTC_PORT_START`, `NEOPBX_MEETINGS_RTC_PORT_END` | Video meetings' audio and video, with `NEOPBX_MEETINGS` on ([meetings.md](meetings.md)) |
 | 7881 | TCP | LiveKit | all addresses | `NEOPBX_MEETINGS_RTC_TCP_PORT` | Video meetings' media over TCP for networks that block UDP |
 | 7880 | TCP | LiveKit | 127.0.0.1 only | `NEOPBX_MEETINGS_SFU_URL` | The SFU's API and signalling; browsers reach it through the server's `/sfu` socket |
@@ -68,7 +70,8 @@ through Docker's port mapping.
 | 6390 | TCP | Valkey | 127.0.0.1 only | `NEOPBX_MEETINGS_BUS_ADDRESS` | The bus of LiveKit SIP and Egress, in the Docker install. The native install takes no port for it: Valkey's socket is `/run/neopbx-bus/valkey.sock` |
 
 Open 80, 443, 5060, 5061 and the RTP range in the firewall for phones, trunks and browsers, and
-3377 for desk phones that provision from outside the local network. Keep 3376 closed to the
+3377 for desk phones that provision from outside the local network. For remote site gateways, also open
+UDP 443. With video meetings on, also open UDP 50000 to 50999 and TCP 7881. Keep 3376 closed to the
 internet: with HTTPS off, `install` and `status` print the console at the machine's LAN address on
 3376 with a note saying so, never at the external address. An update leaves `NEOPBX_PROVISIONING_PORT` commented out in an existing settings file;
 set it to turn the phones' port on. SIP and RTP values saved in the console win over the settings file.
@@ -535,7 +538,7 @@ hold any the rollback changes nothing and says how many; `--force` goes back any
 
 The backup holds no keys, so the way back needs no passphrase: the update leaves the keys in the
 data folder, and a restore there keeps them. It holds no recordings, voicemail or faxes either;
-step 4 keeps their newer files. It is a backup like any other in Settings › Backups, named "Before
+step 4 keeps their newer files. It is a backup like any other in Admin › Settings › Backup and updates, named "Before
 the update", and the next update that replaces the server removes it; so does an update after one
 that did not end healthy. The way back can be used once; the next update installs the new version
 again (pin `SERVER_TAG` and `ASTERISK_TAG` in `.env` to stay). When the server from before does not
@@ -589,7 +592,7 @@ sudo bash /opt/neopbx/neopbx-docker.sh restore FILE --passphrase-file /root/neop
 
 `backup` makes a backup while NeoPBX runs, into `data/neopbx/backups`, with `.env` when it has a
 passphrase. `restore` stops the server, restores FILE (after a safety backup) and starts it again;
-Asterisk keeps running. Backups are also made in the console (Settings › Backups) and by a schedule
+Asterisk keeps running. Backups are also made in the console (Admin › Settings › Backup and updates) and by a schedule
 that copies them to a folder, an SFTP server or S3 storage. [backup.md](backup.md) describes what a
 backup holds, the passphrase and the rules of a restore.
 
@@ -871,7 +874,7 @@ voicemail, uploaded prompts and music, and with a passphrase also the server's k
 Without one it only restores on the same server, or with the old server's secret. With PostgreSQL
 the machine needs `pg_dump`, at least as new as the database server
 ([backup.md](backup.md#postgresql)). Copy the file to another machine and keep the passphrase
-apart from it. Backups by a schedule and to a target are under Settings › Backups.
+apart from it. Backups by a schedule and to a target are under Admin › Settings › Backup and updates.
 
 To move to a new machine, install NeoPBX there, copy the file and the passphrase to it, then:
 

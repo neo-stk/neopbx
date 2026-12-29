@@ -54,8 +54,8 @@ Rules:
 - Tokens are made in the console (Admin › Settings › Integrations and API, API tokens), or for automation on the server
   machine with `neopbx local api-token create` ([accounts.md](accounts.md)): a token never makes
   another one.
-  `neopbx api-tokens list` and `neopbx api-tokens revoke` handle the account's own tokens without
-  a permission.
+  `neopbx api-tokens list` and `neopbx api-tokens revoke` need no permission, but a token without
+  `token.create` lists and revokes only itself.
 
 ## Passwords and other secrets
 

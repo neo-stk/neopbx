@@ -202,7 +202,7 @@ for the Pod being pinned to that node.
 
 ## Backup and uninstall
 
-Make an encrypted backup from Settings › Backups and copy it off the volume. Configure a
+Make an encrypted backup from Admin › Settings › Backup and updates and copy it off the volume. Configure a
 remote target for scheduled backups. The console restore restarts the server so it can swap
 the restored files in. It uses the same server-container restart path. Keep a separate copy
 of your Helm values and the referenced database and TLS Secrets. Include a storage snapshot
