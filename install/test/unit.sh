@@ -814,6 +814,10 @@ rollback_set A=1 B=2
 rollback_set A=3 B=
 check "rollback.env takes new values and drops empty ones" "3||600" "$(rollback_get A)|$(rollback_get B)|$(stat -c %a "$DIR/rollback.env")"
 
+out=$( (trap '' XFSZ; ulimit -f 0; rollback_set C=4) 2>&1)
+check "one that cannot be written stays whole and says so" "1 A=3 yes" \
+	"$? $(cat "$DIR/rollback.env") $(grep -q 'Could not write .*rollback.env' <<<"$out" && echo yes || echo no)"
+
 # The backup before an update: the server's own backup command, without
 # keys and without the groups an update does not change
 # shellcheck disable=SC2329 # the stubs run inside the functions

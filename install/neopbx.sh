@@ -946,17 +946,30 @@ state_get() {
 	sed -n "s/^$1=//p" "$file" | tail -n 1
 }
 
-# state_set KEY VALUE: changes one line of the state file
+# state_set KEY VALUE [KEY VALUE]...: changes these lines of the state file,
+# all of them or none. On a full disk the file stays as it was, with a warning:
+# what is under way goes on, and put_right catches up with it later.
 state_set() {
-	local file tmp
+	local file tmp sum=0
+	local -a drop=() add=()
 	file=$(at "$STATE_FILE")
 	tmp=$file.tmp
-	{
-		[ -f "$file" ] && grep -v "^$1=" "$file"
-		printf '%s=%s\n' "$1" "$2"
-	} >"$tmp" || true
-	mv -f "$tmp" "$file"
-	chmod 0644 "$file"
+	while [ $# -gt 0 ]; do
+		drop+=(-e "^$1=")
+		add+=("$1=$2")
+		shift 2
+	done
+	if [ -f "$file" ]; then
+		# 1 is no other line, above it an error
+		grep -v "${drop[@]}" "$file" >"$tmp" || sum=$?
+	else
+		: >"$tmp" || sum=2
+	fi
+	if [ "$sum" -le 1 ] && printf '%s\n' "${add[@]}" >>"$tmp" && chmod 0644 "$tmp" && mv -f "$tmp" "$file"; then
+		return 0
+	fi
+	rm -f "$tmp"
+	warn "Could not note ${add[*]} in $file. Is the disk full? df -h $OPT"
 }
 
 installed() {

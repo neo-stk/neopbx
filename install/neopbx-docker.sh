@@ -1969,19 +1969,24 @@ rollback_get() {
 	sed -n "s/^$1=//p" "$DIR/$ROLLBACK_FILE" | tail -n 1
 }
 
-# rollback_set KEY=VALUE...: rollback.env with these values; an empty
-# value removes its key
+# rollback_set KEY=VALUE...: rollback.env with these values, all of them or
+# none; an empty value removes its key
 rollback_set() {
-	local file=$DIR/$ROLLBACK_FILE tmp kv
-	tmp=$(mktemp "$DIR/.rollback.XXXXXX")
-	[ -f "$file" ] && cat "$file" >"$tmp"
+	local file=$DIR/$ROLLBACK_FILE tmp kv sum=0
+	local -a drop=() add=()
 	for kv in "$@"; do
-		grep -v "^${kv%%=*}=" "$tmp" >"$tmp.k" || true
-		mv -f "$tmp.k" "$tmp"
-		[ -z "${kv#*=}" ] || printf '%s\n' "$kv" >>"$tmp"
+		drop+=(-e "^${kv%%=*}=")
+		[ -z "${kv#*=}" ] || add+=("$kv")
 	done
-	chmod 0600 "$tmp"
-	mv -f "$tmp" "$file"
+	tmp=$(mktemp "$DIR/.rollback.XXXXXX")
+	# grep's 1 is no other line, above it an error
+	[ ! -f "$file" ] || grep -v "${drop[@]}" "$file" >"$tmp" || sum=$?
+	if [ "$sum" -le 1 ] && { [ ${#add[@]} -eq 0 ] || printf '%s\n' "${add[@]}" >>"$tmp"; } &&
+		chmod 0600 "$tmp" && mv -f "$tmp" "$file"; then
+		return 0
+	fi
+	rm -f "$tmp"
+	die "Could not write $file, which notes the way back from an update." "Free some disk space (df -h $DIR), then run this again."
 }
 
 # drop_update_backup NAME: removes a backup an earlier update made

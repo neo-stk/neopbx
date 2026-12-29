@@ -692,6 +692,17 @@ check "--force goes back anyway" yes "$(yes_no bash -c "$(declare -f rollback_ca
 check "no call up: it goes back" yes "$(yes_no eval '(active() { return 0; }; active_calls() { echo 0; }; rollback_calls_check 0.0.9)')"
 state_set asterisk_changed_by ""
 
+# A full disk while the state is written: every line it had stays. A program
+# that may write nothing (ulimit -f 0) stands for it
+noted=$(cat "$ROOT/opt/neopbx/state")
+out=$( (trap '' XFSZ; ulimit -f 0; state_set asterisk_changed_by 0.0.9 asterisk_ref x) 2>&1)
+check "a state file that cannot be written stays whole, and the run goes on" "0 $noted" "$? $(cat "$ROOT/opt/neopbx/state")"
+check "it is said, and no half file is left" "yes no" \
+	"$(grep -q 'Could not note asterisk_changed_by=0.0.9 asterisk_ref=x' <<<"$out" && echo yes || echo no) $([ -e "$ROOT/opt/neopbx/state.tmp" ] && echo yes || echo no)"
+state_set asterisk_changed_by 0.0.7 new_key 1
+check "several values go in at once" "0.0.7 1 1" "$(state_get asterisk_changed_by) $(state_get new_key) $(grep -c '^asterisk_changed_by=' "$ROOT/opt/neopbx/state")"
+state_set asterisk_changed_by "" new_key ""
+
 sed -i '/NEOPBX_DATABASE_URL/d' "$env_file"
 mkdir -p "$ROOT/var/lib/neopbx"
 echo "the database" >"$ROOT/var/lib/neopbx/neopbx.db"
