@@ -4,12 +4,12 @@
  * says why it failed (P84b (4)): the browser blocks it, there is no
  * microphone, or another program holds it.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { ui } from '../../../src/lib/caller/ui.svelte.ts';
+import type { SoftphoneState } from '../../../src/lib/softphone/softphone.svelte.ts';
 import { microphoneProblem } from '../../../src/lib/softphone/media.ts';
 import { SoftphoneError } from '../../../src/lib/softphone/types.ts';
+import { caller } from '../../../src/lib/webcaller/caller.svelte.ts';
 
 const named = (name: string) => Object.assign(new Error(name), { name });
 
@@ -37,13 +37,16 @@ describe('a microphone that does not open', () => {
 		]);
 	});
 
-	test("Turn on microphone says the softphone's reason", () => {
-		const src = fs.readFileSync(path.resolve(__dirname, '../../../src/lib/caller/CallArea.svelte'), 'utf8');
-		const fn = src.slice(
-			src.indexOf('async function turnOnMicrophone'),
-			src.indexOf('\n\t}\n', src.indexOf('async function turnOnMicrophone'))
-		);
-		expect(fn).toMatch(/ui\.say\(ui\.errorText\(err\)\)/);
-		expect(fn).not.toMatch(/microphone_denied/);
+	test("Turn on microphone says the softphone's reason, and rests when it is through", async () => {
+		let busy = false;
+		const turnOnMicrophone = async () => {
+			busy = ui.micBusy;
+			throw new SoftphoneError('microphone_unavailable', undefined, 'busy');
+		};
+		caller.phone = { phone: { turnOnMicrophone } } as unknown as SoftphoneState;
+		await ui.turnOnMicrophone('c1');
+		expect(ui.notice).toBe('softphone.error.microphone_busy');
+		expect([busy, ui.micBusy]).toEqual([true, false]);
+		caller.phone = null;
 	});
 });

@@ -33,6 +33,7 @@ func (h *handlers) registerCalls() {
 	d.Router.Get("/api/calls/{id}/trace", h.callTrace, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/hangup", h.hangUp, d.RequireAuth)
 	h.registerCallerIDs()
+	d.Router.Get("/api/me/history", h.history, d.RequireAuth)
 }
 
 // ownExtension is the extension of the signed-in account, "" for none.

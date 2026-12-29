@@ -12,15 +12,17 @@
 		label: string;
 		disabled?: boolean;
 		dense?: boolean;
+		/** Beside the field: as wide as its word */
+		inline?: boolean;
 		onclick: () => void;
 	}
 
-	let { text, label, disabled = false, dense = false, onclick }: Props = $props();
+	let { text, label, disabled = false, dense = false, inline = false, onclick }: Props = $props();
 </script>
 
 <button
 	type="button"
-	class={['np-call-button', dense && 'dense']}
+	class={['np-call-button', dense && 'dense', inline && 'inline']}
 	aria-label={label}
 	aria-keyshortcuts="Enter"
 	{disabled}
@@ -55,6 +57,12 @@
 	}
 	.np-call-button.dense {
 		width: min(100%, calc(var(--np-key) * 3 + 36px));
+	}
+	.np-call-button.inline {
+		width: auto;
+		height: 48px;
+		margin-top: 0;
+		padding: 0 var(--np-space-5);
 	}
 	.np-call-button:active:not(:disabled) {
 		background: var(--np-lime-pressed);

@@ -241,6 +241,7 @@ test("Move this call moves the browser's call to the desk phone with audio both 
 	await expectCallState(page, id, 'active');
 	await browserHearsOnly(page, id, benTone);
 
+	await page.getByRole('button', { name: 'Show the call large' }).last().click();
 	await page.getByRole('button', { name: 'Move this call' }).click();
 	const sheet = page.getByRole('dialog', { name: 'Move this call' });
 	await expect(sheet.getByRole('radio', { name: /Chrome on Linux/ })).toHaveAttribute(

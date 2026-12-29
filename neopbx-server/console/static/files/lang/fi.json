@@ -2212,6 +2212,7 @@
       "ringing": "Hälyttää: {name}…",
       "title": "Lisää henkilö puheluun"
     },
+    "back": "Takaisin luetteloon",
     "call": {
       "action_not_sent": "Se ei mennyt läpi. Palvelimeen ei saada yhteyttä.",
       "add": "Lisää henkilö",
@@ -2243,11 +2244,13 @@
       "mute": "Mykistä",
       "noise": "Kohinanvaimennus",
       "on_hold": "Pidossa {time}",
+      "open_large": "Näytä puhelu suurena",
       "reconnecting": "Yhdistetään uudelleen, {seconds} s",
       "record": "Nauhoita",
       "resume": "Jatka",
       "second_call": "Toinen puhelu",
       "shown": "Näkyy: {number}",
+      "shrink": "Pienennä puhelu",
       "swap": "Vaihda",
       "take_fax": "Ota vastaan faksina",
       "transfer": "Siirrä",
@@ -2259,7 +2262,6 @@
       "write": "Kirjoita viesti"
     },
     "close": "Sulje",
-    "close_settings": "Sulje asetukset",
     "day": {
       "at": "{day}, {time}",
       "today": "Tänään",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} soi. Vastaa, niin puhelu alkaa.",
       "show_number": "Näytettävä numero",
       "title": "Numeronäppäimistö",
-      "tones_sent": "Lähetetyt äänet",
-      "tones_to": "Näppäimet lähettävät ääniä: {name}"
+      "tones_sent": "Lähetetyt äänet"
     },
     "done": "Valmis",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Ohjattu vastaajaan."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Risuaita",
       "star": "Tähti"
     },
     "loading": "Ladataan",
+    "menu": {
+      "calls": "Puhelut",
+      "people": "Henkilöt"
+    },
     "mic": {
       "allowed": "Mikrofoni sallittu",
       "ask_again": "Kysy uudelleen",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Pysäköity paikkaan {slot}, pysäköijä {name}",
       "parked": "{name} on pysäköity.",
-      "take": "Ota takaisin",
-      "waiting": "{name}, odottaa {time}"
+      "take": "Ota takaisin"
+    },
+    "person": {
+      "admin_page": "Avaa ylläpidossa",
+      "called_you": "Soitti sinulle, {time}",
+      "called_you_on": "Soitti sinulle, {line}, {time}",
+      "direct": "Suora numero",
+      "fax_failed": "Faksia ei lähetetty",
+      "fax_in": "Faksi vastaanotettu",
+      "fax_out": "Faksi lähetetty",
+      "more_numbers": "Lisää numeroita",
+      "new": "Uusi yhteystieto",
+      "recent": "Viimeisimmät",
+      "save": "Tallenna yhteystieto",
+      "you_called": "Soitit, {time}",
+      "you_called_none": "Soitit, ei vastattu",
+      "you_wrote": "Sinä: {text}"
     },
     "pick": {
       "colleagues": "Kollegat",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Lisää yhteystietoihin",
-      "back": "Takaisin viimeisimpiin puheluihin",
       "chat_failed": "Keskustelua ei voitu avata.",
-      "empty_text": "Puhelut, jotka soitat ja otat vastaan laitteillasi, näkyvät täällä.",
       "empty_title": "Ei vielä puheluita",
-      "fact_call": "Puhelu",
-      "fact_length": "Kesto",
-      "fact_when": "Milloin",
       "filter": "Näytä puhelut",
-      "line_incoming": "Saapuva, {number}",
       "line_incoming_on": "Saapuva linjalla {line}",
-      "line_missed": "Vastaamaton, {number}",
       "line_missed_on": "Vastaamaton linjalla {line}",
-      "line_outgoing": "Lähtevä, {number}",
       "mark_handled": "Merkitse hoidetuksi",
       "missed_fax": "Vastaamaton puhelu, kuulosti faksilta",
       "no_extension_title": "Ei vielä alanumeroa",
-      "none_incoming": "Ei saapuvia puheluita.",
       "none_missed": "Ei vastaamattomia puheluita.",
-      "none_outgoing": "Ei lähteviä puheluita.",
       "none_queues": "Ei jonopuheluita seurattavana.",
       "none_recorded": "Ei tallennettuja puheluita.",
-      "open_dial_pad": "Avaa numeronäppäimistö",
       "queue_waited": "{queue}, odotti {time}",
-      "queues": "Jonot",
       "recorded": "Tallennetut",
-      "recording": "Nauhoitus",
       "recording_failed": "Puhelun tallennetta ei voitu tallentaa.",
       "recording_pending": "Tallennetta valmistellaan vielä.",
       "unseen": "uutta vastaamatonta puhelua"
     },
     "search": {
-      "call_number": "Soita numeroon {number}",
-      "label": "Hae henkilöitä, numeroita ja puheluita",
+      "label": "Nimi tai numero",
       "nothing": "Ei osumia.",
       "numbers": "Numerot",
-      "open": "Avaa",
-      "people": "Henkilöt",
-      "providers": "Muut järjestelmät",
-      "recent": "Viimeisimmät puhelut",
       "results": "Hakutulokset"
     },
     "sections": "Osiot",
     "settings": {
-      "console": "Avaa konsoli",
       "input_level": "Tulotaso",
       "last_sent": "Viimeisin ilmoitus {when}",
       "sound": "Ääni",
@@ -2557,7 +2556,6 @@
       "title": "Testaa äänesi"
     },
     "status": {
-      "button": "Tilasi: {status}. Vaihda tila",
       "title": "Tilasi"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chat",
-      "dial": "Näppäimistö",
       "fax": "Faksi",
-      "recent": "Viimeisimmät",
       "team": "Tiimi",
       "voicemail": "Vastaaja"
     },
     "team": {
-      "back": "Takaisin tiimiin",
-      "choose_favourites": "Valitse heidät kohdassa Tiimi",
       "everyone": "Kaikki",
       "extension": "Alanumero",
-      "favourite": "Suosikki",
-      "favourites_only": "Näytä vain suosikit",
-      "nobody": "Kukaan tiimistä ei vastaa hakua.",
-      "phonebook": "Puhelinluettelo",
-      "search": "Hae tiimistä"
+      "phonebook": "Puhelinluettelo"
     },
     "transfer": {
       "done": "{name} on nyt yhteydessä: {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Siirretään {name} → {target}"
     },
     "voicemail": {
-      "back": "Takaisin vastaajaan",
       "delete": "Poista",
       "delete_ask": "Poista…",
       "delete_message": "Viesti poistetaan vastaajastasi.",
@@ -2607,9 +2596,7 @@
       "none": "Ei viestejä.",
       "none_heard": "Ei kuunneltuja viestejä.",
       "none_new": "Ei uusia viestejä.",
-      "transcript": "Litterointi",
-      "transcript_pending": "Litterointia kirjoitetaan.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "Litterointia kirjoitetaan."
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "Tila tuntematon"
     },
     "contacts": {
-      "actions_for": "Toiminnot: {name}",
       "add": "Lisää yhteystieto",
       "add_to": "Lisää kohteeseen",
       "added": "{name} lisättiin.",
       "added_at": "{name} lisättiin palveluun {provider}.",
-      "call_kind": "Soita: {kind}",
-      "colleagues": "Kollegat",
       "colleagues_failed": "Kollegoita ei voitu ladata.",
       "company": "Yritys",
       "delete": "Poista",
@@ -14068,7 +14052,6 @@
       "delete_message": "Yhteystieto ja sen numerot poistetaan puhelinluettelosta.",
       "delete_title": "Poistetaanko {name}?",
       "deleted": "{name} poistettiin.",
-      "edit": "Muokkaa…",
       "edit_title": "Muokkaa yhteystietoa",
       "email": "Sähköposti",
       "empty_company": "Yrityksen puhelinluettelo on tyhjä.",
@@ -14115,7 +14098,6 @@
       "add": "Lisää suosikkeihin",
       "added": "{name} on nyt suosikki.",
       "call_name": "Soita: {name}",
-      "empty": "Ei vielä suosikkeja.",
       "failed": "Suosikkeja ei voitu tallentaa.",
       "pickup": "Poimi",
       "pickup_name": "Poimi puhelu, joka soi kohteessa {name}",
@@ -14137,7 +14119,6 @@
       "announce": "Saapuva puhelu: {name}",
       "answer": "Vastaa",
       "decline": "Hylkää",
-      "holds_current": "Kun vastaat, nykyinen puhelu siirtyy pitoon.",
       "title": "Saapuva puhelu"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "Tilaa ei voitu muuttaa.",
       "changed": "Tilasi on nyt {status}.",
       "custom_1": "Lounas",
-      "custom_2": "Työmatka",
-      "forwarding": "Soitonsiirtosäännöt"
+      "custom_2": "Työmatka"
     },
     "take_over": "Käytä puhelinta tässä",
     "title": "Puhelin",

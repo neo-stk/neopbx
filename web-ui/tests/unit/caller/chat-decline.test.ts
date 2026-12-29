@@ -66,7 +66,7 @@ beforeEach(() => {
 
 test('a waiting chat the agent may take but is not offered shows Take without Decline', () => {
 	open(waiting(false));
-	render(CallerChatThread, { side: true });
+	render(CallerChatThread);
 	expect(screen.getByRole('button', { name: en.chat.take })).toBeInTheDocument();
 	expect(screen.queryByRole('button', { name: en.chat.decline })).toBeNull();
 	// The composer stays: answering takes the chat
@@ -82,7 +82,7 @@ test('Decline on an offered chat hands it on and the chat leaves the list', asyn
 		can: { ...c.can, write: false, take: false, decline: false }
 	});
 	api.listConversations.mockResolvedValue({ items: [], total: 0 });
-	render(CallerChatThread, { side: true });
+	render(CallerChatThread);
 	expect(screen.getByText(/offered to you/)).toBeInTheDocument();
 	expect(screen.getByRole('button', { name: en.chat.take })).toBeInTheDocument();
 	await fireEvent.click(screen.getByRole('button', { name: en.chat.decline }));

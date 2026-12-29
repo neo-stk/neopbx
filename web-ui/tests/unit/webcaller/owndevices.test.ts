@@ -1,15 +1,14 @@
 /**
  * The parts of own devices with the real English strings
- * (docs/own-devices.md): the strip for a call on another device with Take it
- * here (DeskCallStrip), the call screen's Move this call (CallPanel +
- * MoveCallSheet), and Your devices (OwnDevices).
+ * (docs/own-devices.md): the call screen's Move this call (CallPanel +
+ * MoveCallSheet), and Your devices (OwnDevices). The row of a call on
+ * another device is in caller/call-host.svelte.test.ts.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import type { OwnDevice } from '../../../src/lib/api/owndevices.ts';
 import CallPanel from '../../../src/lib/caller/CallPanel.svelte';
-import DeskCallStrip from '../../../src/lib/caller/DeskCallStrip.svelte';
 import MoveCallSheet from '../../../src/lib/caller/MoveCallSheet.svelte';
 import type { CallFeatures, CallView } from '../../../src/lib/caller/types.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
@@ -50,50 +49,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-describe('DeskCallStrip', () => {
-	test('says where the call is and takes it here', async () => {
-		const ontake = vi.fn();
-		render(DeskCallStrip, { device: 'Desk phone', name: 'Ben Kohl', ontake });
-		expect(screen.getByRole('group', { name: 'In a call on your Desk phone' })).toHaveTextContent('Ben Kohl');
-		await fireEvent.click(screen.getByRole('button', { name: 'Take it here' }));
-		expect(ontake).toHaveBeenCalledOnce();
-	});
-
-	test('says that it takes the call while ringing, and why not when it failed', async () => {
-		const { rerender } = render(DeskCallStrip, {
-			device: 'Desk phone',
-			name: 'Ben Kohl',
-			busy: true,
-			status: 'Taking the call…',
-			ontake: () => undefined
-		});
-		expect(screen.getByRole('status')).toHaveTextContent('Taking the call…');
-		expect(screen.getByRole('button', { name: 'Take it here' })).toBeDisabled();
-		await rerender({
-			device: 'Desk phone',
-			name: 'Ben Kohl',
-			busy: false,
-			status: 'The call could not be taken. It stays on Desk phone.',
-			error: true,
-			ontake: () => undefined
-		});
-		expect(screen.getByRole('status')).toHaveTextContent(
-			'The call could not be taken. It stays on Desk phone.'
-		);
-		expect(screen.getByRole('button', { name: 'Take it here' })).toBeEnabled();
-	});
-
-	test('cannot take while this device is not registered', () => {
-		render(DeskCallStrip, {
-			device: 'Desk phone',
-			name: 'Ben Kohl',
-			disabled: true,
-			ontake: () => undefined
-		});
-		expect(screen.getByRole('button', { name: 'Take it here' })).toBeDisabled();
-	});
-});
-
 const baseCall: CallView = {
 	id: 'c1',
 	name: 'Ben Kohl',
@@ -130,11 +85,6 @@ function callHandlers() {
 		add: vi.fn(),
 		record: vi.fn(),
 		hangup: vi.fn(),
-		swap: vi.fn(),
-		join: vi.fn(),
-		completeTransfer: vi.fn(),
-		answerWaiting: vi.fn(),
-		declineWaiting: vi.fn(),
 		move: vi.fn(),
 		moveBack: vi.fn(),
 		mini: vi.fn()

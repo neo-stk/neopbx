@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
@@ -38,6 +39,8 @@ type handlers struct {
 	// logins counts the SIP logins and devices an account gets (#1152,
 	// P91, P98)
 	logins *siplogins.Limits
+	// chats reads the messages with somebody for the history
+	chats *chat.Service
 }
 
 // Register adds the group's routes.
@@ -45,7 +48,11 @@ func Register(d *kit.Deps, a *authn.Service) {
 	if d.Calling == nil {
 		return
 	}
-	h := &handlers{d: d, a: a, s: d.Calling, logins: siplogins.For(d)}
+	o := chat.Options{DB: d.Store, Now: a.Now}
+	if d.Queues != nil && d.Queues.Manager != nil {
+		o.Queues = d.Queues.Manager
+	}
+	h := &handlers{d: d, a: a, s: d.Calling, logins: siplogins.For(d), chats: chat.New(o)}
 	h.registerExtensions()
 	h.registerTrunks()
 	h.registerRules()

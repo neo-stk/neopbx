@@ -32,7 +32,7 @@ test.describe('Your devices', () => {
 
 	test('lists the devices, renames one and removes this browser', async ({ page }) => {
 		await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
-		await open(page, '/phone/settings', 'Settings');
+		await open(page, '/phone/settings/devices', 'Devices');
 		// Other workers' browsers signed in as Ben add devices of their own
 		// meanwhile, so the test looks for its devices instead of counting
 		const list = page.getByRole('list', { name: 'Your devices' });

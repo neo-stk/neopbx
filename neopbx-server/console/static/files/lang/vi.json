@@ -2212,6 +2212,7 @@
       "ringing": "Đang đổ chuông tại {name}…",
       "title": "Thêm một người vào cuộc gọi"
     },
+    "back": "Quay lại danh sách",
     "call": {
       "action_not_sent": "Không thực hiện được. Không thể kết nối tới máy chủ.",
       "add": "Thêm người",
@@ -2243,11 +2244,13 @@
       "mute": "Tắt tiếng",
       "noise": "Giảm tiếng ồn",
       "on_hold": "Đang giữ {time}",
+      "open_large": "Hiện cuộc gọi lớn",
       "reconnecting": "Đang kết nối lại, {seconds} giây",
       "record": "Ghi âm",
       "resume": "Tiếp tục",
       "second_call": "Cuộc gọi thứ hai",
       "shown": "Hiển thị: {number}",
+      "shrink": "Thu nhỏ cuộc gọi",
       "swap": "Đổi",
       "take_fax": "Nhận thành fax",
       "transfer": "Chuyển",
@@ -2259,7 +2262,6 @@
       "write": "Viết tin nhắn"
     },
     "close": "Đóng",
-    "close_settings": "Đóng cài đặt",
     "day": {
       "at": "{day}, {time}",
       "today": "Hôm nay",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} đang đổ chuông. Nhấc máy để bắt đầu cuộc gọi.",
       "show_number": "Số hiển thị",
       "title": "Bàn phím quay số",
-      "tones_sent": "Âm đã gửi",
-      "tones_to": "Phím gửi âm tới {name}"
+      "tones_sent": "Âm đã gửi"
     },
     "done": "Xong",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Đã chuyển vào hộp thư thoại."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Thăng",
       "star": "Sao"
     },
     "loading": "Đang tải",
+    "menu": {
+      "calls": "Cuộc gọi",
+      "people": "Nhân sự"
+    },
     "mic": {
       "allowed": "Đã cho phép micrô",
       "ask_again": "Hỏi lại",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Đã giữ ở {slot} bởi {name}",
       "parked": "Đã giữ cuộc gọi {name}.",
-      "take": "Lấy lại",
-      "waiting": "{name}, đang chờ {time}"
+      "take": "Lấy lại"
+    },
+    "person": {
+      "admin_page": "Mở trong Admin",
+      "called_you": "Đã gọi cho bạn, {time}",
+      "called_you_on": "Đã gọi cho bạn qua {line}, {time}",
+      "direct": "Số trực tiếp",
+      "fax_failed": "Fax chưa gửi được",
+      "fax_in": "Đã nhận fax",
+      "fax_out": "Đã gửi fax",
+      "more_numbers": "Thêm số",
+      "new": "Liên hệ mới",
+      "recent": "Gần đây",
+      "save": "Lưu liên hệ",
+      "you_called": "Bạn đã gọi, {time}",
+      "you_called_none": "Bạn đã gọi, không trả lời",
+      "you_wrote": "Bạn: {text}"
     },
     "pick": {
       "colleagues": "Đồng nghiệp",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Thêm vào danh bạ",
-      "back": "Quay lại cuộc gọi gần đây",
       "chat_failed": "Không thể mở cuộc trò chuyện.",
-      "empty_text": "Các cuộc gọi bạn thực hiện và nhận trên mọi thiết bị hiện ở đây.",
       "empty_title": "Chưa có cuộc gọi",
-      "fact_call": "Cuộc gọi",
-      "fact_length": "Thời lượng",
-      "fact_when": "Khi nào",
       "filter": "Hiện cuộc gọi",
-      "line_incoming": "Gọi đến, {number}",
       "line_incoming_on": "Gọi đến qua {line}",
-      "line_missed": "Gọi nhỡ, {number}",
       "line_missed_on": "Gọi nhỡ qua {line}",
-      "line_outgoing": "Gọi đi, {number}",
       "mark_handled": "Đánh dấu đã xử lý",
       "missed_fax": "Cuộc gọi nhỡ, nghe như máy fax",
       "no_extension_title": "Chưa có số máy lẻ",
-      "none_incoming": "Không có cuộc gọi đến.",
       "none_missed": "Không có cuộc gọi nhỡ.",
-      "none_outgoing": "Không có cuộc gọi đi.",
       "none_queues": "Không có cuộc gọi hàng chờ cần theo dõi.",
       "none_recorded": "Không có cuộc gọi nào được ghi âm.",
-      "open_dial_pad": "Mở bàn phím quay số",
       "queue_waited": "{queue}, đã chờ {time}",
-      "queues": "Hàng chờ",
       "recorded": "Đã ghi âm",
-      "recording": "Bản ghi âm",
       "recording_failed": "Không thể lưu bản ghi âm của cuộc gọi này.",
       "recording_pending": "Bản ghi âm vẫn đang được chuẩn bị.",
       "unseen": "cuộc gọi nhỡ mới"
     },
     "search": {
-      "call_number": "Gọi {number}",
-      "label": "Tìm người, số và cuộc gọi",
+      "label": "Tên hoặc số",
       "nothing": "Không có gì khớp.",
       "numbers": "Số",
-      "open": "Mở",
-      "people": "Mọi người",
-      "providers": "Hệ thống khác",
-      "recent": "Cuộc gọi gần đây",
       "results": "Kết quả tìm kiếm"
     },
     "sections": "Phần",
     "settings": {
-      "console": "Mở bảng điều khiển",
       "input_level": "Mức đầu vào",
       "last_sent": "Thông báo gần nhất {when}",
       "sound": "Âm thanh",
@@ -2557,7 +2556,6 @@
       "title": "Kiểm tra âm thanh"
     },
     "status": {
-      "button": "Trạng thái của bạn: {status}. Đổi trạng thái",
       "title": "Trạng thái của bạn"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Trò chuyện",
-      "dial": "Bàn phím",
       "fax": "Fax",
-      "recent": "Gần đây",
       "team": "Nhóm",
       "voicemail": "Thư thoại"
     },
     "team": {
-      "back": "Quay lại nhóm",
-      "choose_favourites": "Chọn họ trong Nhóm",
       "everyone": "Mọi người",
       "extension": "Số máy lẻ",
-      "favourite": "Yêu thích",
-      "favourites_only": "Chỉ hiện mục yêu thích",
-      "nobody": "Không ai trong nhóm khớp.",
-      "phonebook": "Danh bạ",
-      "search": "Tìm trong nhóm"
+      "phonebook": "Danh bạ"
     },
     "transfer": {
       "done": "{name} đang nói chuyện với {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Đang chuyển {name} tới {target}"
     },
     "voicemail": {
-      "back": "Quay lại thư thoại",
       "delete": "Xóa",
       "delete_ask": "Xóa…",
       "delete_message": "Tin nhắn được xóa khỏi hộp thư thoại của bạn.",
@@ -2607,9 +2596,7 @@
       "none": "Không có tin nhắn.",
       "none_heard": "Không có tin nhắn đã nghe.",
       "none_new": "Không có tin nhắn mới.",
-      "transcript": "Bản ghi lời",
-      "transcript_pending": "Bản ghi lời đang được tạo.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "Bản ghi lời đang được tạo."
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "Không rõ trạng thái"
     },
     "contacts": {
-      "actions_for": "Thao tác cho {name}",
       "add": "Thêm liên hệ",
       "add_to": "Thêm vào",
       "added": "Đã thêm {name}.",
       "added_at": "Đã thêm {name} tại {provider}.",
-      "call_kind": "Gọi: {kind}",
-      "colleagues": "Đồng nghiệp",
       "colleagues_failed": "Không thể tải danh sách đồng nghiệp.",
       "company": "Công ty",
       "delete": "Xóa",
@@ -14068,7 +14052,6 @@
       "delete_message": "Liên hệ và các số của nó bị xóa khỏi danh bạ.",
       "delete_title": "Xóa {name}?",
       "deleted": "Đã xóa {name}.",
-      "edit": "Sửa…",
       "edit_title": "Sửa liên hệ",
       "email": "Email",
       "empty_company": "Danh bạ công ty trống.",
@@ -14115,7 +14098,6 @@
       "add": "Thêm vào mục yêu thích",
       "added": "{name} giờ là mục yêu thích.",
       "call_name": "Gọi {name}",
-      "empty": "Chưa có mục yêu thích.",
       "failed": "Không thể lưu mục yêu thích.",
       "pickup": "Nhấc máy thay",
       "pickup_name": "Nhấc máy thay cuộc gọi đang đổ chuông ở {name}",
@@ -14137,7 +14119,6 @@
       "announce": "Cuộc gọi đến từ {name}",
       "answer": "Nghe máy",
       "decline": "Từ chối",
-      "holds_current": "Nghe máy sẽ giữ cuộc gọi hiện tại của bạn.",
       "title": "Cuộc gọi đến"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "Không thể đổi trạng thái.",
       "changed": "Trạng thái của bạn giờ là {status}.",
       "custom_1": "Ăn trưa",
-      "custom_2": "Đi công tác",
-      "forwarding": "Quy tắc chuyển tiếp"
+      "custom_2": "Đi công tác"
     },
     "take_over": "Dùng điện thoại ở đây",
     "title": "Điện thoại",

@@ -8,35 +8,53 @@
 
 	interface Props {
 		label: string;
-		glyph: GlyphName;
+		/** Without one the row is a setting: the words at the start, as wide as the rows with a choice */
+		glyph?: GlyphName;
 		/** A switch: on or off */
 		checked?: boolean;
 		haspopup?: boolean;
+		/** A few words before the chevron, in ink 2 */
+		note?: string;
+		/** A count before the chevron */
+		count?: string;
 		disabled?: boolean;
 		href?: string;
+		target?: '_blank' | undefined;
 		onclick?: (e: MouseEvent) => void;
 	}
 
-	let { label, glyph, checked, haspopup = false, disabled = false, href, onclick }: Props = $props();
+	let {
+		label,
+		glyph,
+		checked,
+		haspopup = false,
+		note = '',
+		count = '',
+		disabled = false,
+		href,
+		target,
+		onclick
+	}: Props = $props();
 </script>
 
 {#if href}
-	<a class="np-line-row" {href}
-		><Glyph name={glyph} /><span class="label">{label}</span><Glyph name="next" /></a
+	<a class={['np-line-row', !glyph && 'setting']} {href} {target} rel={target && 'noopener'}
+		>{#if glyph}<Glyph name={glyph} />{/if}<span class="label">{label}</span><Glyph name="next" /></a
 	>
 {:else}
 	<button
 		type="button"
-		class="np-line-row"
+		class={['np-line-row', !glyph && 'setting']}
 		role={checked === undefined ? undefined : 'switch'}
 		aria-checked={checked}
 		aria-haspopup={haspopup ? 'dialog' : undefined}
 		{disabled}
 		{onclick}
 	>
-		<Glyph name={glyph} /><span class="label">{label}</span>
-		{#if checked === undefined}<Glyph name="next" />{:else}<span class="switch" aria-hidden="true"
-			></span>{/if}
+		{#if glyph}<Glyph name={glyph} />{/if}<span class="label">{label}</span>
+		{#if checked === undefined}<span class="tail"
+				>{#if note}<span>{note}</span>{/if}{#if count}<b>{count}</b>{/if}<Glyph name="next" /></span
+			>{:else}<span class="switch" aria-hidden="true"></span>{/if}
 	</button>
 {/if}
 
@@ -60,6 +78,23 @@
 	}
 	.np-line-row > :global(.np-glyph) {
 		color: var(--np-ink-2);
+	}
+	.tail {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--np-space-2);
+		color: var(--np-ink-2);
+	}
+	b {
+		color: var(--np-ink);
+		font-weight: 600;
+		font-variant-numeric: var(--np-numbers);
+	}
+	.setting {
+		grid-template-columns: minmax(0, 1fr) auto;
+		min-height: 60px;
+		padding: 0;
+		font-size: 15px;
 	}
 	.np-line-row:disabled {
 		opacity: 0.38;

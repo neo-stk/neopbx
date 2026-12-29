@@ -9,24 +9,23 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
+import CallBar from '../../../src/lib/caller/CallBar.svelte';
+import CallList from '../../../src/lib/caller/CallList.svelte';
 import CallPanel from '../../../src/lib/caller/CallPanel.svelte';
 import Chips from '../../../src/lib/caller/Chips.svelte';
 import Control from '../../../src/lib/caller/Control.svelte';
-import DeskCallStrip from '../../../src/lib/caller/DeskCallStrip.svelte';
 import IncomingPanel from '../../../src/lib/caller/IncomingPanel.svelte';
 import Keypad from '../../../src/lib/caller/Keypad.svelte';
 import LineRow from '../../../src/lib/caller/LineRow.svelte';
 import MiniCall from '../../../src/lib/caller/MiniCall.svelte';
 import MoveCallSheet from '../../../src/lib/caller/MoveCallSheet.svelte';
 import QualityBars from '../../../src/lib/caller/QualityBars.svelte';
-import RecentList from '../../../src/lib/caller/RecentList.svelte';
 import Sheet from '../../../src/lib/caller/Sheet.svelte';
 import TeamList from '../../../src/lib/caller/TeamList.svelte';
 import TypedNumber from '../../../src/lib/caller/TypedNumber.svelte';
 import { recent } from '../../../src/lib/caller/recent.svelte.ts';
 import type { CallFeatures, CallView } from '../../../src/lib/caller/types.ts';
 import { ui } from '../../../src/lib/caller/ui.svelte.ts';
-import { viewport } from '../../../src/lib/caller/viewport.svelte.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { caller } from '../../../src/lib/webcaller/caller.svelte.ts';
 
@@ -69,11 +68,6 @@ function handlers() {
 		add: vi.fn(),
 		record: vi.fn(),
 		hangup: vi.fn(),
-		swap: vi.fn(),
-		join: vi.fn(),
-		completeTransfer: vi.fn(),
-		answerWaiting: vi.fn(),
-		declineWaiting: vi.fn(),
 		move: vi.fn(),
 		moveBack: vi.fn(),
 		mini: vi.fn()
@@ -365,11 +359,6 @@ describe('the call screen', () => {
 		]);
 	});
 
-	test('the desktop has no Keypad control, because its dial pad is on the screen', () => {
-		render(CallPanel, { call: base, features: { ...features, keypad: false }, on: handlers() });
-		expect(screen.queryByRole('button', { name: 'Keypad' })).toBeNull();
-	});
-
 	test('a control the server cannot carry out is not there', () => {
 		render(CallPanel, { call: base, features: { ...features, record: false }, on: handlers() });
 		expect(screen.queryByRole('button', { name: 'Record' })).toBeNull();
@@ -406,47 +395,12 @@ describe('the call screen', () => {
 		expect(on.hangup).toHaveBeenCalledOnce();
 	});
 
-	test('two calls: the one on hold is a row at the top with Swap and Join; a transfer that asks first adds Transfer', async () => {
-		const on = handlers();
-		render(CallPanel, {
-			call: base,
-			features,
-			parked: { id: 'p', name: 'Praxis Dr. Albrecht', heldSeconds: 42 },
-			transferring: true,
-			on
-		});
-		const row = screen.getByRole('group', { name: 'Call with Praxis Dr. Albrecht' });
-		expect(row).toHaveTextContent('On hold 00:42');
-		await fireEvent.click(within(row).getByRole('button', { name: 'Swap' }));
-		expect(on.swap).toHaveBeenCalledOnce();
-		await fireEvent.click(within(row).getByRole('button', { name: 'Join' }));
-		expect(on.join).toHaveBeenCalledOnce();
-		await fireEvent.click(within(row).getByRole('button', { name: 'Transfer' }));
-		expect(on.completeTransfer).toHaveBeenCalledOnce();
-		// No second transfer or added person while two calls are up: dimmed in their places
+	test('while a second call is up, Transfer and Add person wait in their places', () => {
+		render(CallPanel, { call: base, features, two: true, on: handlers() });
 		const controls = screen.getByRole('group', { name: 'Call controls' });
 		expect(within(controls).getByRole('button', { name: 'Transfer' })).toBeDisabled();
 		expect(within(controls).getByRole('button', { name: 'Add person' })).toBeDisabled();
-		// The other call's actions are pills a thumb can hit, not small words
-		for (const name of ['Swap', 'Join', 'Transfer'])
-			expect(within(row).getByRole('button', { name })).toHaveClass('np-pill');
-	});
-
-	test('a second call that rings: a row with Decline and Hold and answer', async () => {
-		const on = handlers();
-		render(CallPanel, {
-			call: base,
-			features,
-			waiting: { id: 'w', name: 'Praxis Dr. Albrecht', detail: '030 23125 234', line: '' },
-			on
-		});
-		const row = screen.getByRole('group', { name: 'Second call' });
-		expect(row).toHaveTextContent('Praxis Dr. Albrecht030 23125 234');
-		await fireEvent.click(within(row).getByRole('button', { name: 'Hold and answer' }));
-		expect(on.answerWaiting).toHaveBeenCalledOnce();
-		await fireEvent.click(within(row).getByRole('button', { name: 'Decline' }));
-		expect(on.declineWaiting).toHaveBeenCalledOnce();
-		expect(within(row).getByRole('button', { name: 'Decline' })).toHaveClass('np-pill', 'red');
+		expect(within(controls).getByRole('button', { name: 'Hold' })).toBeEnabled();
 	});
 
 	test('a call that moved to another device says where, with Move back instead of the controls', async () => {
@@ -467,31 +421,76 @@ describe('the call screen', () => {
 	});
 });
 
+describe('the bar of a running call', () => {
+	const bar = (over: Partial<CallView> = {}, props = {}) => {
+		const on = { ...handlers(), large: vi.fn() };
+		return { on, ...render(CallBar, { call: { ...base, ...over }, features: { tips: true }, on, ...props }) };
+	};
+
+	test('says who, the number and the time, and has each action by its name', async () => {
+		const { on } = bar();
+		const section = screen.getByRole('region', { name: 'Call with Nordlicht Bäckerei' });
+		expect(section).toHaveTextContent('+49 30 23125 417');
+		expect(within(section).getByRole('timer')).toHaveTextContent('01:37');
+		for (const [name, fn] of [
+			['Mute', on.mute],
+			['Hold', on.hold],
+			['Keypad', on.keypad],
+			['Transfer', on.transfer],
+			['Hang up', on.hangup]
+		] as const) {
+			await fireEvent.click(within(section).getByRole('button', { name }));
+			expect(fn).toHaveBeenCalledOnce();
+		}
+		await fireEvent.click(within(section).getByRole('button', { name: 'Show the call large' }));
+		expect(on.large).toHaveBeenCalledOnce();
+	});
+
+	test('on hold offers Resume and says since when; a second call leaves no room for a transfer', () => {
+		bar({ held: true, heldSeconds: 42 }, { two: true });
+		expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();
+		expect(screen.getByText(/On hold 00:42/)).toBeVisible();
+		expect(screen.queryByRole('timer')).toBeNull();
+		expect(screen.getByRole('button', { name: 'Transfer' })).toBeDisabled();
+	});
+
+	test('Hang up works while the call reconnects, before the answer and for a fax', () => {
+		const { unmount } = bar({ reconnectingSeconds: 4 });
+		expect(screen.getByRole('button', { name: 'Mute' })).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Hang up' })).toBeEnabled();
+		unmount();
+		bar({ fax: { direction: 'in', box: 'Personal', page: 2, pages: 0 } });
+		expect(screen.queryByRole('button', { name: 'Mute' })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Hang up' })).toBeEnabled();
+	});
+});
+
 describe('incoming calls and the mini window', () => {
 	const ringing = { id: 'r', name: 'Praxis Dr. Albrecht', detail: '030 23125 234', line: 'Incoming call' };
 
-	test('the phone screen: round Decline and Answer; Answer has the focus so Enter answers', async () => {
+	test('round Decline and Answer; Answer has the focus so Enter answers', async () => {
 		const onanswer = vi.fn();
-		const { container } = render(IncomingPanel, { call: ringing, onanswer, ondecline: vi.fn() });
+		render(IncomingPanel, { call: ringing, onanswer, ondecline: vi.fn() });
 		const answer = screen.getByRole('button', { name: 'Answer' });
 		expect(answer).toHaveFocus();
 		expect(answer).toHaveClass('np-round');
-		expect(container.querySelector('.np-incoming')).not.toHaveClass('panel');
 		await fireEvent.click(answer);
 		expect(onanswer).toHaveBeenCalledOnce();
 	});
 
-	test('the desktop panel: pills, and the note that answering holds the current call', () => {
-		const { container } = render(IncomingPanel, {
-			call: ringing,
-			panel: true,
-			othersUp: true,
-			onanswer: vi.fn(),
-			ondecline: vi.fn()
+	test('the mini window says when the emergency service hears nothing, and turns the microphone on', async () => {
+		const on = { mute: vi.fn(), hold: vi.fn(), hangup: vi.fn(), answer: vi.fn(), decline: vi.fn() };
+		const turnOn = vi.fn();
+		render(MiniCall, {
+			call: base,
+			ringing: null,
+			microphone: { off: true, missing: true, busy: false, turnOn },
+			on
 		});
-		expect(container.querySelector('.np-incoming')).toHaveClass('panel');
-		expect(screen.getByRole('button', { name: 'Decline' })).toHaveClass('np-pill');
-		expect(screen.getByText('Answering puts your current call on hold.')).toBeVisible();
+		expect(screen.getByRole('status')).toHaveTextContent(en.caller.call.mic_off);
+		await fireEvent.click(screen.getByRole('button', { name: 'Turn on microphone' }));
+		expect(turnOn).toHaveBeenCalledOnce();
+		expect(screen.getByRole('button', { name: 'Hang up' })).toBeVisible();
 	});
 
 	test('the mini window: a call with mute, hold and hang up; a ringing call with decline and answer', async () => {
@@ -539,20 +538,10 @@ describe('the parts of the several devices part', () => {
 		await fireEvent.click(screen.getByRole('radio', { name: /Desk phone/ }));
 		expect(onpick).toHaveBeenCalledWith('d1');
 	});
-
-	test('a call on another device can be taken here, once', async () => {
-		const ontake = vi.fn();
-		const { rerender } = render(DeskCallStrip, { device: 'desk phone', name: 'Nordlicht Bäckerei', ontake });
-		expect(screen.getByRole('group', { name: 'In a call on your desk phone' })).toBeVisible();
-		await fireEvent.click(screen.getByRole('button', { name: 'Take it here' }));
-		expect(ontake).toHaveBeenCalledOnce();
-		await rerender({ device: 'desk phone', name: 'Nordlicht Bäckerei', busy: true, ontake });
-		expect(screen.getByRole('button', { name: 'Take it here' })).toBeDisabled();
-	});
 });
 
 describe('team favourites and recent call details (#739)', () => {
-	test('TeamList hides favourites when the wide favourites column is showing, and keeps their order elsewhere', async () => {
+	test('TeamList puts the favourites on top in their order, then everyone else', () => {
 		caller.profile = {
 			extension: { id: '200', number: '200', name: 'Clara Fernhill', department_id: '1', enabled: true },
 			web_device_id: 'd1',
@@ -619,36 +608,20 @@ describe('team favourites and recent call details (#739)', () => {
 			{ position: 2, label: 'Jonas', extension_id: '201', number: '201', name: 'Jonas Weber' }
 		];
 		ui.selected = null;
-		ui.micPrompt = false;
-		viewport.layout = 'wide';
 
 		const { container, unmount } = render(TeamList);
-		expect(screen.queryByRole('heading', { level: 3, name: 'Favourites' })).toBeNull();
-		expect(screen.getByRole('heading', { level: 3, name: 'Everyone' })).toBeVisible();
-		expect(container.querySelectorAll('.np-row')).toHaveLength(1);
-		expect(screen.getByText('Lukas Meyer')).toBeVisible();
-
-		// Searching still finds favourites in their order
-		await fireEvent.input(screen.getByRole('searchbox', { name: 'Search the team' }), {
-			target: { value: '20' }
-		});
-		const favGroup = screen.getByRole('heading', { level: 3, name: 'Favourites' }).nextElementSibling!;
-		const names = [...favGroup.querySelectorAll('strong')].map((el) => el.textContent);
-		expect(names).toEqual(['Lea Brandt', 'Jonas Weber']);
-		unmount();
-
-		// On a phone (no side favourites column), favourites appear first in their order
-		viewport.layout = 'phone';
-		const phoneView = render(TeamList);
-		const phoneFavs = screen.getByRole('heading', { level: 3, name: 'Favourites' }).nextElementSibling!;
-		expect([...phoneFavs.querySelectorAll('strong')].map((el) => el.textContent)).toEqual([
+		const favs = screen.getByRole('heading', { level: 3, name: 'Favourites' }).nextElementSibling!;
+		expect([...favs.querySelectorAll('strong')].map((el) => el.textContent)).toEqual([
 			'Lea Brandt',
 			'Jonas Weber'
 		]);
-		phoneView.unmount();
+		expect(screen.getByRole('heading', { level: 3, name: 'Everyone' })).toBeVisible();
+		expect(container.querySelectorAll('.np-row')).toHaveLength(3);
+		expect(screen.getByRole('button', { name: 'Call Lea Brandt' })).toBeInTheDocument();
+		unmount();
 	});
 
-	test('RecentList does not repeat an unnamed caller number and shows the line when present', () => {
+	test('CallList does not repeat an unnamed caller number and shows the line when present', () => {
 		caller.profile = {
 			extension: { id: '200', number: '200', name: 'Clara Fernhill', department_id: '1', enabled: true },
 			web_device_id: 'd1',
@@ -732,9 +705,8 @@ describe('team favourites and recent call details (#739)', () => {
 			}
 		];
 		ui.selected = null;
-		viewport.layout = 'wide';
 
-		const { container, unmount } = render(RecentList);
+		const { container, unmount } = render(CallList);
 		const rows = [...container.querySelectorAll('.np-row')];
 		expect(rows).toHaveLength(2);
 		expect(rows[0]!.querySelector('strong')).toHaveTextContent('+49 30 23125 329');
@@ -745,16 +717,16 @@ describe('team favourites and recent call details (#739)', () => {
 		unmount();
 	});
 
-	test('RecentList offers Recorded only while there are recorded calls, and it lists just them (#417)', async () => {
+	test('CallList offers Recorded only while there are recorded calls, and it lists just them (#417)', async () => {
 		// The calls of the test before stay in recent
 		recent.recorded = [];
-		const before = render(RecentList);
+		const before = render(CallList);
 		const chips = () => screen.getByRole('group', { name: 'Show calls' });
 		expect(within(chips()).queryByRole('button', { name: 'Recorded' })).toBeNull();
 		before.unmount();
 
 		recent.recorded = [recent.calls[1]!];
-		const { container, unmount } = render(RecentList);
+		const { container, unmount } = render(CallList);
 		await fireEvent.click(within(chips()).getByRole('button', { name: 'Recorded' }));
 		const rows = [...container.querySelectorAll('.np-row')];
 		expect(rows).toHaveLength(1);
@@ -777,7 +749,6 @@ describe('IncomingPanel voicemail and reply actions (#668)', () => {
 		const onreply = vi.fn();
 		const { rerender, unmount } = render(IncomingPanel, {
 			call: ringing,
-			panel: true,
 			autofocus: false,
 			onanswer: vi.fn(),
 			ondecline: vi.fn(),
@@ -791,7 +762,6 @@ describe('IncomingPanel voicemail and reply actions (#668)', () => {
 
 		await rerender({
 			call: ringing,
-			panel: true,
 			autofocus: false,
 			onanswer: vi.fn(),
 			ondecline: vi.fn(),

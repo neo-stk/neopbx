@@ -174,6 +174,7 @@ AREAS = {
         "web": ["lib/webcaller", "lib/caller", "lib/softphone", "lib/desktop", "routes/(caller)/+error.svelte",
                 "routes/(caller)/+layout.svelte", "routes/(caller)/phone/+page.svelte", "routes/(caller)/phone/recent",
                 "routes/(caller)/phone/settings", "routes/(console)/phone", "lib/api/webcaller.ts",
+                "lib/api/history.ts",
                 "lib/api/mobile-push.ts", "lib/settings/tabs/MobilePushSettings.svelte", "service-worker"],
         "words": ["opus"],
         "calls": ["web_*", "keeper_reopen", "opus_missing", "socket_loss"],

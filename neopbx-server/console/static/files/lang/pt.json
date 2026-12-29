@@ -2212,6 +2212,7 @@
       "ringing": "Tocando em {name}…",
       "title": "Adicionar uma pessoa à chamada"
     },
+    "back": "Voltar à lista",
     "call": {
       "action_not_sent": "A ação falhou. Não é possível contactar o servidor.",
       "add": "Adicionar pessoa",
@@ -2243,11 +2244,13 @@
       "mute": "Mudo",
       "noise": "Supressão de ruído",
       "on_hold": "Em espera {time}",
+      "open_large": "Mostrar a chamada em grande",
       "reconnecting": "Reconectando, {seconds} s",
       "record": "Gravar",
       "resume": "Retomar",
       "second_call": "Segunda chamada",
       "shown": "Mostrado: {number}",
+      "shrink": "Reduzir a chamada",
       "swap": "Trocar",
       "take_fax": "Receber como fax",
       "transfer": "Transferir",
@@ -2259,7 +2262,6 @@
       "write": "Escreva uma mensagem"
     },
     "close": "Fechar",
-    "close_settings": "Fechar configurações",
     "day": {
       "at": "{day}, {time}",
       "today": "Hoje",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} está a tocar. Atenda e a chamada começa.",
       "show_number": "Número mostrado",
       "title": "Teclado de discagem",
-      "tones_sent": "Tons enviados",
-      "tones_to": "As teclas enviam tons para {name}"
+      "tones_sent": "Tons enviados"
     },
     "done": "Concluído",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Enviado para o correio de voz."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Cerquilha",
       "star": "Asterisco"
     },
     "loading": "Carregando",
+    "menu": {
+      "calls": "Chamadas",
+      "people": "Pessoas"
+    },
     "mic": {
       "allowed": "Microfone permitido",
       "ask_again": "Perguntar de novo",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Estacionada em {slot} por {name}",
       "parked": "{name} está estacionada.",
-      "take": "Retomar",
-      "waiting": "{name}, a aguardar {time}"
+      "take": "Retomar"
+    },
+    "person": {
+      "admin_page": "Abrir em Admin",
+      "called_you": "Ligou para você, {time}",
+      "called_you_on": "Ligou para você em {line}, {time}",
+      "direct": "Número direto",
+      "fax_failed": "Fax não enviado",
+      "fax_in": "Fax recebido",
+      "fax_out": "Fax enviado",
+      "more_numbers": "Mais números",
+      "new": "Novo contato",
+      "recent": "Recentes",
+      "save": "Salvar contato",
+      "you_called": "Você ligou, {time}",
+      "you_called_none": "Você ligou, sem resposta",
+      "you_wrote": "Você: {text}"
     },
     "pick": {
       "colleagues": "Colegas",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Adicionar aos contactos",
-      "back": "Voltar às chamadas recentes",
       "chat_failed": "Não foi possível abrir o chat.",
-      "empty_text": "As chamadas que você faz e recebe em qualquer dispositivo aparecem aqui.",
       "empty_title": "Ainda não há chamadas",
-      "fact_call": "Chamada",
-      "fact_length": "Duração",
-      "fact_when": "Quando",
       "filter": "Mostrar chamadas",
-      "line_incoming": "Recebida, {number}",
       "line_incoming_on": "Recebida em {line}",
-      "line_missed": "Perdida, {number}",
       "line_missed_on": "Perdida em {line}",
-      "line_outgoing": "Realizada, {number}",
       "mark_handled": "Marcar como tratada",
       "missed_fax": "Chamada perdida, parecia um fax",
       "no_extension_title": "Ainda sem ramal",
-      "none_incoming": "Nenhuma chamada recebida.",
       "none_missed": "Nenhuma chamada perdida.",
-      "none_outgoing": "Nenhuma chamada realizada.",
       "none_queues": "Não há chamadas de fila a acompanhar.",
       "none_recorded": "Nenhuma chamada gravada.",
-      "open_dial_pad": "Abrir o teclado",
       "queue_waited": "{queue}, esperou {time}",
-      "queues": "Filas",
       "recorded": "Gravadas",
-      "recording": "Gravação",
       "recording_failed": "Não foi possível guardar a gravação desta chamada.",
       "recording_pending": "A gravação ainda está a ser preparada.",
       "unseen": "novas chamadas perdidas"
     },
     "search": {
-      "call_number": "Ligar para {number}",
-      "label": "Pesquisar pessoas, números e chamadas",
+      "label": "Nome ou número",
       "nothing": "Nada corresponde.",
       "numbers": "Números",
-      "open": "Abrir",
-      "people": "Pessoas",
-      "providers": "Outros sistemas",
-      "recent": "Chamadas recentes",
       "results": "Resultados da pesquisa"
     },
     "sections": "Seções",
     "settings": {
-      "console": "Abrir o console",
       "input_level": "Nível de entrada",
       "last_sent": "Última notificação {when}",
       "sound": "Som",
@@ -2557,7 +2556,6 @@
       "title": "Teste seu áudio"
     },
     "status": {
-      "button": "Seu status: {status}. Mudar status",
       "title": "Seu status"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chat",
-      "dial": "Teclado",
       "fax": "Fax",
-      "recent": "Recentes",
       "team": "Equipe",
       "voicemail": "Correio de voz"
     },
     "team": {
-      "back": "Voltar à equipe",
-      "choose_favourites": "Escolha-os em Equipe",
       "everyone": "Todos",
       "extension": "Ramal",
-      "favourite": "Favorito",
-      "favourites_only": "Mostrar só favoritos",
-      "nobody": "Ninguém da equipe corresponde.",
-      "phonebook": "Agenda",
-      "search": "Pesquisar na equipe"
+      "phonebook": "Agenda"
     },
     "transfer": {
       "done": "{name} agora está com {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Transferindo {name} para {target}"
     },
     "voicemail": {
-      "back": "Voltar ao correio de voz",
       "delete": "Excluir",
       "delete_ask": "Excluir…",
       "delete_message": "A mensagem é removida do seu correio de voz.",
@@ -2607,9 +2596,7 @@
       "none": "Nenhuma mensagem.",
       "none_heard": "Nenhuma mensagem ouvida.",
       "none_new": "Nenhuma mensagem nova.",
-      "transcript": "Transcrição",
-      "transcript_pending": "A transcrição está sendo feita.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "A transcrição está sendo feita."
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "Estado desconhecido"
     },
     "contacts": {
-      "actions_for": "Ações para {name}",
       "add": "Adicionar contacto",
       "add_to": "Adicionar a",
       "added": "{name} foi adicionado.",
       "added_at": "{name} foi adicionado em {provider}.",
-      "call_kind": "Ligar: {kind}",
-      "colleagues": "Colegas",
       "colleagues_failed": "Não foi possível carregar os colegas.",
       "company": "Empresa",
       "delete": "Eliminar",
@@ -14068,7 +14052,6 @@
       "delete_message": "O contacto e os seus números são retirados da agenda.",
       "delete_title": "Eliminar {name}?",
       "deleted": "{name} foi eliminado.",
-      "edit": "Editar…",
       "edit_title": "Editar contacto",
       "email": "Email",
       "empty_company": "A agenda da empresa está vazia.",
@@ -14115,7 +14098,6 @@
       "add": "Adicionar aos favoritos",
       "added": "{name} é agora um favorito.",
       "call_name": "Ligar a {name}",
-      "empty": "Ainda não há favoritos.",
       "failed": "Não foi possível guardar os favoritos.",
       "pickup": "Atender",
       "pickup_name": "Atender a chamada que toca em {name}",
@@ -14137,7 +14119,6 @@
       "announce": "Chamada recebida de {name}",
       "answer": "Atender",
       "decline": "Recusar",
-      "holds_current": "Ao atender, a chamada atual fica em espera.",
       "title": "Chamada recebida"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "Não foi possível alterar o estado.",
       "changed": "O seu estado é agora {status}.",
       "custom_1": "Almoço",
-      "custom_2": "Viagem de trabalho",
-      "forwarding": "Regras de reencaminhamento"
+      "custom_2": "Viagem de trabalho"
     },
     "take_over": "Usar o telefone aqui",
     "title": "Telefone",

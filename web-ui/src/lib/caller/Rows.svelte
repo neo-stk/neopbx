@@ -1,6 +1,7 @@
 <!--
-  A group of rows with a hairline on top, and optionally its small label
-  above ("Today", "Favourites"). `role` radiogroup for sheet choices.
+  A group of rows, and optionally its small label above ("Today",
+  "Favourites"). `role` radiogroup for the choices of a sheet, which have a
+  hairline on top.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -17,20 +18,24 @@
 </script>
 
 {#if label}<h3 class="np-group-label">{label}</h3>{/if}
-<div class="np-rows" {role} aria-label={role ? (name ?? label) : undefined}>
+<div
+	class={['np-rows', role === 'radiogroup' && 'choices']}
+	{role}
+	aria-label={role ? (name ?? label) : undefined}
+>
 	{@render children()}
 </div>
 
 <style>
 	.np-group-label {
 		margin: 0;
-		padding: var(--np-space-4) var(--np-space-1) var(--np-space-2);
+		padding: 18px var(--np-space-3) var(--np-space-2);
 		color: var(--np-ink-2);
-		font-size: var(--np-size-1);
-		font-weight: 500;
-		line-height: var(--np-line-1);
+		font-size: 13px;
+		font-weight: 400;
+		line-height: 18px;
 	}
-	.np-rows {
+	.choices {
 		border-top: 1px solid var(--np-line);
 	}
 </style>

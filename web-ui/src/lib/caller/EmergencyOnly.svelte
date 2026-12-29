@@ -65,11 +65,6 @@
 					transfer: none,
 					add: none,
 					record: none,
-					swap: none,
-					join: none,
-					completeTransfer: none,
-					answerWaiting: none,
-					declineWaiting: none,
 					move: none,
 					moveBack: none,
 					mini: none

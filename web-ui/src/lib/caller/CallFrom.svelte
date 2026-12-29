@@ -157,6 +157,8 @@
 		white-space: nowrap;
 		cursor: pointer;
 		appearance: none;
+		/* As wide as the chosen one, where the browser can */
+		field-sizing: content;
 	}
 	:global([dir='rtl']) select {
 		padding: 0 30px 0 24px;

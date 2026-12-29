@@ -2212,6 +2212,7 @@
       "ringing": "Ringer hos {name}…",
       "title": "Legg til en person i samtalen"
     },
+    "back": "Tilbake til listen",
     "call": {
       "action_not_sent": "Det gikk ikke gjennom. Serveren kan ikke nås.",
       "add": "Legg til person",
@@ -2243,11 +2244,13 @@
       "mute": "Demp",
       "noise": "Støydemping",
       "on_hold": "På vent {time}",
+      "open_large": "Vis samtalen stort",
       "reconnecting": "Kobler til igjen, {seconds} s",
       "record": "Ta opp",
       "resume": "Fortsett",
       "second_call": "Andre samtale",
       "shown": "Vises: {number}",
+      "shrink": "Gjør samtalen liten",
       "swap": "Bytt",
       "take_fax": "Ta imot som faks",
       "transfer": "Sett over",
@@ -2259,7 +2262,6 @@
       "write": "Skriv en melding"
     },
     "close": "Lukk",
-    "close_settings": "Lukk innstillinger",
     "day": {
       "at": "{day}, {time}",
       "today": "I dag",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} ringer. Ta den, så starter samtalen.",
       "show_number": "Vist nummer",
       "title": "Talltastatur",
-      "tones_sent": "Sendte toner",
-      "tones_to": "Tastene sender toner til {name}"
+      "tones_sent": "Sendte toner"
     },
     "done": "Ferdig",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Sendt til telefonsvarer."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Firkant",
       "star": "Stjerne"
     },
     "loading": "Laster inn",
+    "menu": {
+      "calls": "Samtaler",
+      "people": "Personer"
+    },
     "mic": {
       "allowed": "Mikrofon tillatt",
       "ask_again": "Spør igjen",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Parkert på {slot} av {name}",
       "parked": "{name} er parkert.",
-      "take": "Ta tilbake",
-      "waiting": "{name}, venter {time}"
+      "take": "Ta tilbake"
+    },
+    "person": {
+      "admin_page": "Åpne i Admin",
+      "called_you": "Ringte deg, {time}",
+      "called_you_on": "Ringte deg via {line}, {time}",
+      "direct": "Direktenummer",
+      "fax_failed": "Faks ikke sendt",
+      "fax_in": "Faks mottatt",
+      "fax_out": "Faks sendt",
+      "more_numbers": "Flere numre",
+      "new": "Ny kontakt",
+      "recent": "Siste",
+      "save": "Lagre kontakt",
+      "you_called": "Du ringte, {time}",
+      "you_called_none": "Du ringte, ikke besvart",
+      "you_wrote": "Du: {text}"
     },
     "pick": {
       "colleagues": "Kolleger",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Legg til i kontakter",
-      "back": "Tilbake til siste samtaler",
       "chat_failed": "Chatten kunne ikke åpnes.",
-      "empty_text": "Samtaler du ringer og tar imot på enhetene dine, vises her.",
       "empty_title": "Ingen samtaler ennå",
-      "fact_call": "Samtale",
-      "fact_length": "Varighet",
-      "fact_when": "Når",
       "filter": "Vis samtaler",
-      "line_incoming": "Innkommende, {number}",
       "line_incoming_on": "Innkommende på {line}",
-      "line_missed": "Tapt, {number}",
       "line_missed_on": "Tapt på {line}",
-      "line_outgoing": "Utgående, {number}",
       "mark_handled": "Merk som håndtert",
       "missed_fax": "Tapt anrop, hørtes ut som en faks",
       "no_extension_title": "Ikke noe internnummer ennå",
-      "none_incoming": "Ingen innkommende samtaler.",
       "none_missed": "Ingen tapte samtaler.",
-      "none_outgoing": "Ingen utgående samtaler.",
       "none_queues": "Ingen køanrop å følge opp.",
       "none_recorded": "Ingen innspilte samtaler.",
-      "open_dial_pad": "Åpne talltastaturet",
       "queue_waited": "{queue}, ventet {time}",
-      "queues": "Køer",
       "recorded": "Tatt opp",
-      "recording": "Opptak",
       "recording_failed": "Opptaket av samtalen kunne ikke lagres.",
       "recording_pending": "Opptaket blir fortsatt klargjort.",
       "unseen": "nye tapte anrop"
     },
     "search": {
-      "call_number": "Ring {number}",
-      "label": "Søk etter personer, numre og samtaler",
+      "label": "Navn eller nummer",
       "nothing": "Ingenting passer.",
       "numbers": "Numre",
-      "open": "Åpne",
-      "people": "Personer",
-      "providers": "Andre systemer",
-      "recent": "Siste samtaler",
       "results": "Søkeresultater"
     },
     "sections": "Deler",
     "settings": {
-      "console": "Åpne konsollen",
       "input_level": "Inngangsnivå",
       "last_sent": "Siste varsel {when}",
       "sound": "Lyd",
@@ -2557,7 +2556,6 @@
       "title": "Test lyden din"
     },
     "status": {
-      "button": "Statusen din: {status}. Endre status",
       "title": "Statusen din"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chat",
-      "dial": "Talltastatur",
       "fax": "Faks",
-      "recent": "Siste",
       "team": "Team",
       "voicemail": "Talepost"
     },
     "team": {
-      "back": "Tilbake til teamet",
-      "choose_favourites": "Velg dem under Team",
       "everyone": "Alle",
       "extension": "Internnummer",
-      "favourite": "Favoritt",
-      "favourites_only": "Vis bare favoritter",
-      "nobody": "Ingen i teamet passer.",
-      "phonebook": "Telefonkatalog",
-      "search": "Søk i teamet"
+      "phonebook": "Telefonkatalog"
     },
     "transfer": {
       "done": "{name} er nå hos {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Setter {name} over til {target}"
     },
     "voicemail": {
-      "back": "Tilbake til taleposten",
       "delete": "Slett",
       "delete_ask": "Slett…",
       "delete_message": "Meldingen fjernes fra taleposten din.",
@@ -2607,9 +2596,7 @@
       "none": "Ingen meldinger.",
       "none_heard": "Ingen hørte meldinger.",
       "none_new": "Ingen nye meldinger.",
-      "transcript": "Transkripsjon",
-      "transcript_pending": "Transkripsjonen skrives.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "Transkripsjonen skrives."
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "Tilstand ukjent"
     },
     "contacts": {
-      "actions_for": "Handlinger for {name}",
       "add": "Legg til kontakt",
       "add_to": "Legg til i",
       "added": "{name} ble lagt til.",
       "added_at": "{name} ble lagt til hos {provider}.",
-      "call_kind": "Ring {kind}",
-      "colleagues": "Kolleger",
       "colleagues_failed": "Kollegene kunne ikke lastes inn.",
       "company": "Firma",
       "delete": "Slett",
@@ -14068,7 +14052,6 @@
       "delete_message": "Kontakten og numrene fjernes fra telefonboken.",
       "delete_title": "Slette {name}?",
       "deleted": "{name} ble slettet.",
-      "edit": "Rediger…",
       "edit_title": "Rediger kontakt",
       "email": "E-post",
       "empty_company": "Firmaets telefonbok er tom.",
@@ -14115,7 +14098,6 @@
       "add": "Legg til i favoritter",
       "added": "{name} er nå en favoritt.",
       "call_name": "Ring {name}",
-      "empty": "Ingen favoritter ennå.",
       "failed": "Favorittene kunne ikke lagres.",
       "pickup": "Plukk opp",
       "pickup_name": "Plukk opp samtalen som ringer hos {name}",
@@ -14137,7 +14119,6 @@
       "announce": "Innkommende samtale fra {name}",
       "answer": "Svar",
       "decline": "Avvis",
-      "holds_current": "Når du svarer, settes den pågående samtalen på vent.",
       "title": "Innkommende samtale"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "Statusen kunne ikke endres.",
       "changed": "Statusen din er nå {status}.",
       "custom_1": "Lunsj",
-      "custom_2": "Forretningsreise",
-      "forwarding": "Viderekoblingsregler"
+      "custom_2": "Forretningsreise"
     },
     "take_over": "Bruk telefonen her",
     "title": "Telefon",

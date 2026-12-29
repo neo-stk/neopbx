@@ -337,11 +337,11 @@ The limit is for searches alone. The names of callers, the test function and new
 same rule, with their name and whether they can be searched and take contacts, and none of their
 settings. In the web caller:
 
-- the search of the phonebook (`/phone/contacts`) and the search in the top bar show the providers'
-  contacts under the provider's name, with Call and a link that opens the contact there. A search
-  starts after a pause in the typing, from two letters or digits on;
-- **Add to contacts**, on the call screen for an outside caller nobody knows and in a recent call,
-  offers the providers that take contacts next to the phonebooks.
+- the field on top shows the providers' contacts after everybody else it finds, each with the
+  provider's name and Call; the page of such a contact has the link that opens it at the provider. A
+  search starts after a pause in the typing, from two letters or digits on;
+- **Save contact**, on the page of a number nobody knows, offers the providers that take contacts next
+  to the phonebooks. The call screen's Add to contacts leads there.
 
 **What this shows to whom.** The provider sees one account, the server's, whoever searches. So
 everybody who may search a provider finds all contacts that account can read, also those the provider

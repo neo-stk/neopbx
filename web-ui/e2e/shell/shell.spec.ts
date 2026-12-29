@@ -273,7 +273,7 @@ test.describe('owner shell, tabs, Settings, search, redirects and themes', () =>
 		}
 	});
 
-	test('owner can switch from Admin to Supervisor and Phone via the rail and open personal pages from Phone More', async ({
+	test('owner can switch from Admin to Supervisor and Phone via the rail and open personal pages from the caller', async ({
 		page
 	}) => {
 		await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
@@ -288,11 +288,16 @@ test.describe('owner shell, tabs, Settings, search, redirects and themes', () =>
 		await rail.getByRole('link', { name: 'Phone' }).click();
 		await expect(page).toHaveURL(/\/phone$/);
 		await expect(page.locator('.np-app')).toBeVisible();
-		await expect(areaRail(page)).toBeVisible();
+		// The caller has one menu: the other areas stand in it, not in a rail beside it
+		await expect(areaRail(page)).toHaveCount(0);
+		const sections = page.getByRole('navigation', { name: 'Sections' });
+		await expect(sections.getByRole('link', { name: 'Supervisor' })).toBeVisible();
+		await expect(sections.getByRole('link', { name: 'Admin' })).toBeVisible();
 
-		// Phone's More menu exposes personal pages without repeating Phone itself
-		await page.getByRole('button', { name: 'More' }).click();
-		await expect(page.getByRole('menuitem', { name: 'Phone', exact: true })).toHaveCount(0);
+		// The console's personal pages open from the place they belong to
+		await sections.getByRole('link', { name: /^Chat/ }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Chat' })).toBeAttached();
+		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Meetings' }).click();
 		await expect(page).toHaveURL(/\/phone\/meetings$/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Meetings' })).toBeVisible();

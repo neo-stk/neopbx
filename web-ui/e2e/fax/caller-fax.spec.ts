@@ -188,7 +188,8 @@ test.describe('the fax tab of someone who reads two boxes', () => {
 		await expect(row(page, subject)).toHaveCount(1);
 		await expect(row(page, subject)).toContainText('Caller test A');
 		await filter.getByRole('button', { name: 'All', exact: true }).click();
-		// The search: by subject, and none
+		// The search opens on demand: by subject, and none
+		await page.getByRole('button', { name: 'Search faxes' }).click();
 		await page.getByRole('searchbox', { name: 'Search faxes' }).fill(subject);
 		await expect(page.locator('.np-fax-row')).toHaveCount(2);
 		await page.getByRole('searchbox', { name: 'Search faxes' }).fill('no fax has this subject');
@@ -674,10 +675,11 @@ test.describe('the sender', () => {
 	});
 
 	test('opens from a contact with a fax number', async ({ page }) => {
-		await open(page, '/phone/contacts', /Contacts/);
-		await page.getByRole('button', { name: 'Company', exact: true }).click();
-		await page.getByRole('button', { name: 'Actions for Fernhill Supplies' }).first().click();
-		await page.getByRole('menuitem', { name: 'Send fax' }).click();
+		await open(page, '/phone/contacts', 'People');
+		await page.getByRole('button', { name: 'More actions', exact: true }).click();
+		await page.getByRole('menuitemradio', { name: 'Company' }).click();
+		await page.locator('.np-row', { hasText: 'Fernhill Supplies' }).first().click();
+		await page.getByRole('article').getByRole('button', { name: 'Fax', exact: true }).click();
 		await expect(page).toHaveURL(/\/phone\/fax$/);
 		const sender = dialog(page, 'New fax');
 		await expect(sender.getByText('Fernhill Supplies')).toBeVisible();
@@ -824,8 +826,9 @@ test.describe('the fax part of Settings', () => {
 	}
 
 	test('shows the own fax number, and no address while mail to fax is off', async ({ page }) => {
-		await open(page, '/phone/settings', /Settings/);
-		const part = page.locator('#fax');
+		// The address of before leads to the topic
+		await open(page, '/phone/settings#fax', 'Fax');
+		const part = page.locator('.topic');
 		await expect(part.getByText('Your fax number')).toBeVisible();
 		await expect(part.getByText('+49 30 23125 004')).toBeVisible();
 		await expect(part.getByText('Send faxes by mail')).toHaveCount(0);
@@ -845,8 +848,8 @@ test.describe('the fax part of Settings', () => {
 			await open(page, '/phone/fax', 'Fax');
 			await page.getByRole('button', { name: 'Send fax' }).click();
 			await dialog(page, 'New fax').getByRole('link', { name: 'You can also send by mail' }).click();
-			await expect(page).toHaveURL(/\/phone\/settings#fax$/);
-			const part = page.locator('#fax');
+			await expect(page).toHaveURL(/\/phone\/settings\/fax$/);
+			const part = page.locator('.topic');
 			const address = part.locator('.address');
 			await expect(address).toHaveText(/^fax\+<number>\+\w+@fernhill\.example\.com$/);
 			const before = await address.textContent();
@@ -1034,13 +1037,11 @@ test.describe('on a phone', () => {
 
 	test('shows the list, then the fax with Back, and axe finds nothing', async ({ page }) => {
 		await open(page, '/phone/fax', 'Fax');
-		await expect(
-			page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /^Fax/ })
-		).toBeVisible();
+		await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
 		await page.locator('.np-fax-row').first().getByRole('button').click();
 		await expect(page.getByRole('button', { name: 'Back to faxes' })).toBeVisible();
 		await expectNoAxeViolations(page);
 		await page.getByRole('button', { name: 'Back to faxes' }).click();
-		await expect(page.getByRole('searchbox', { name: 'Search faxes' })).toBeVisible();
+		await expect(page.locator('.np-fax-row').first()).toBeVisible();
 	});
 });

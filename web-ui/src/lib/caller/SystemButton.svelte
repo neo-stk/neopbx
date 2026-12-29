@@ -11,19 +11,24 @@
 	import Glyph from './Glyph.svelte';
 	import { ui } from './ui.svelte.ts';
 
+	let { narrow = false }: { narrow?: boolean } = $props();
+
 	const label = $derived(desktopSystems.active?.name || session.appName);
 	const dot = $derived(desktopSystems.hasOtherActivity);
 </script>
 
 <button
 	type="button"
-	class="np-system-button"
+	class={['np-system-button', narrow && 'narrow']}
 	aria-haspopup="dialog"
 	aria-label={t('caller.system.button', { name: label })}
 	onclick={(e) => ui.openSheet('system', e.currentTarget)}
 >
 	{#if dot}<span class="dot" aria-hidden="true"></span>{/if}
-	<span class="name">{label}</span><Glyph name="down" size={18} />
+	{#if narrow}<Glyph name="system" />{:else}<span class="name">{label}</span><Glyph
+			name="down"
+			size={18}
+		/>{/if}
 </button>
 
 <style>
@@ -42,6 +47,16 @@
 		font-weight: 500;
 		white-space: nowrap;
 		cursor: pointer;
+	}
+	.narrow {
+		position: relative;
+		justify-content: center;
+		width: 100%;
+	}
+	.narrow .dot {
+		position: absolute;
+		inset-block-start: 8px;
+		inset-inline-start: calc(50% + 10px);
 	}
 	.dot {
 		flex: none;

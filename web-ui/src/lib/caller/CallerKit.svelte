@@ -2,8 +2,8 @@
   The caller's components in the component kit (/kit), in every state,
   with plain props: keys and the typed number at each size step, the
   controls with their on-states, the call and answer buttons, the call
-  screen in a call, on hold, with a second call, two calls, weak,
-  reconnecting and moved, the incoming call as a screen and as a panel,
+  as its bar and large, on hold, weak, reconnecting and moved, the rows of
+  other calls, the incoming call,
   the mini window, the rows, the sheet as a bottom sheet and a popover,
   and the parts the several devices and call quality parts connect
   (docs/caller-design.md). Sample text is developer text, not translated.
@@ -11,11 +11,12 @@
 <script lang="ts">
 	import Avatar from './Avatar.svelte';
 	import Btn from './Btn.svelte';
+	import CallBar from './CallBar.svelte';
 	import CallButton from './CallButton.svelte';
 	import CallPanel from './CallPanel.svelte';
+	import CallRow from './CallRow.svelte';
 	import Chips from './Chips.svelte';
 	import Control from './Control.svelte';
-	import DeskCallStrip from './DeskCallStrip.svelte';
 	import Glyph, { GLYPH_NAMES } from './Glyph.svelte';
 	import Hangup from './Hangup.svelte';
 	import IncomingPanel from './IncomingPanel.svelte';
@@ -27,7 +28,6 @@
 	import Pill from './Pill.svelte';
 	import PresenceMark from './PresenceMark.svelte';
 	import QualityBars from './QualityBars.svelte';
-	import ReturnStrip from './ReturnStrip.svelte';
 	import RoundAction from './RoundAction.svelte';
 	import Row from './Row.svelte';
 	import Rows from './Rows.svelte';
@@ -82,7 +82,6 @@
 		noCallsText: 'Calls you make and take on any of your devices show up here.',
 		weak: 'Weak connection: your network is losing audio',
 		ringing: 'Ringing',
-		back: 'Back to the call',
 		keys: 'Keys',
 		state: 'State',
 		small: '64 px keys'
@@ -123,11 +122,6 @@
 		add: noop,
 		record: noop,
 		hangup: noop,
-		swap: noop,
-		join: noop,
-		completeTransfer: noop,
-		answerWaiting: noop,
-		declineWaiting: noop,
 		move: noop,
 		moveBack: noop,
 		mini: noop,
@@ -137,17 +131,13 @@
 	const STATES: {
 		id: string;
 		call: CallView;
-		parked?: boolean;
-		waiting?: boolean;
-		transferring?: boolean;
+		two?: boolean;
 		features?: CallFeatures;
 	}[] = [
 		{ id: 'in-call', call: { ...base, muted: true, recordingSeconds: 12 } },
 		{ id: 'ringing-out', call: { ...base, seconds: null, stateWord: S.ringing, talking: false } },
 		{ id: 'on-hold', call: { ...base, held: true, heldSeconds: 42 } },
-		{ id: 'second-call-rings', call: base, waiting: true },
-		{ id: 'two-calls', call: { ...base, name: S.second, seconds: 23 }, parked: true },
-		{ id: 'ask-first', call: { ...base, name: S.lea, seconds: 8 }, parked: true, transferring: true },
+		{ id: 'two-calls', call: { ...base, name: S.second, seconds: 23 }, two: true },
 		{ id: 'weak', call: { ...base, quality: 'weak', weakText: S.weak } },
 		{ id: 'reconnecting', call: { ...base, reconnectingSeconds: 4 } },
 		{ id: 'moved', call: { ...base, movedTo: S.desktop } },
@@ -264,9 +254,6 @@
 			<LineRow label={S.noise} glyph="noise" checked onclick={noop} />
 			<LineRow label={S.noise} glyph="noise" checked={false} onclick={noop} />
 			<LineRow label={S.move} glyph="move" haspopup onclick={noop} />
-			<ReturnStrip name={S.name} time="01:37" onclick={noop} />
-			<DeskCallStrip device={S.desk} name={S.name} ontake={noop} />
-			<DeskCallStrip device={S.desk} name={S.name} busy ontake={noop} />
 		</div>
 		<div class="cell wide">
 			<Btn variant="primary" onclick={() => (bottomOpen = true)}>{S.open}</Btn>
@@ -275,15 +262,28 @@
 		</div>
 	</div>
 
+	<div class="bars">
+		{#each [base, { ...base, held: true, heldSeconds: 42 }, { ...base, quality: 'weak', weakText: S.weak }, { ...base, reconnectingSeconds: 4 }] as c, i (i)}
+			<CallBar call={{ ...(c as CallView), id: `bar${i}` }} {features} on={{ ...on, large: noop }} />
+		{/each}
+		<CallBar call={{ ...base, id: 'strip' }} {features} phone on={{ ...on, large: noop }} />
+		<CallRow label={S.second} title={S.second} detail={S.detail}>
+			<Pill tone="lime" glyph="call" label={S.holdAnswer} onclick={noop} />
+			<Pill tone="plain" glyph="end" label={S.decline} onclick={noop} />
+		</CallRow>
+		<CallRow label={S.desk} title={S.name} detail={S.deskPhone} glyph="deskphone">
+			<Pill tone="plain" glyph="call" label={S.answer} disabled onclick={noop} />
+		</CallRow>
+	</div>
+
 	<div class="row calls">
 		{#each STATES as s (s.id)}
 			<div class="frame phone" data-state={s.id}>
 				<CallPanel
 					call={{ ...s.call, id: s.id }}
 					features={s.features ?? features}
-					parked={s.parked ? { id: 'p', name: S.name, heldSeconds: 42 } : null}
-					waiting={s.waiting ? ringing : null}
-					transferring={s.transferring}
+					two={s.two ?? false}
+					onshrink={noop}
 					here="phone"
 					{on}
 				/>
@@ -299,21 +299,6 @@
 				onreply={noop}
 			/>
 		</div>
-		<div class="frame column">
-			<IncomingPanel
-				call={ringing}
-				panel
-				othersUp
-				autofocus={false}
-				onanswer={noop}
-				ondecline={noop}
-				onvoicemail={noop}
-				onreply={noop}
-			/>
-		</div>
-		<div class="frame column np-live-col">
-			<CallPanel call={{ ...base, id: 'column' }} {features} column {on} />
-		</div>
 	</div>
 
 	<div class="row">
@@ -325,6 +310,14 @@
 				call={{ ...base, id: 'm2', held: true, heldSeconds: 42 }}
 				ringing={null}
 				parkedName={S.second}
+				on={{ ...on, answer: noop, decline: noop }}
+			/>
+		</div>
+		<div class="frame mini">
+			<MiniCall
+				call={{ ...base, id: 'm5', emergency: true }}
+				ringing={null}
+				microphone={{ off: true, missing: true, busy: false, turnOn: noop }}
 				on={{ ...on, answer: noop, decline: noop }}
 			/>
 		</div>
@@ -404,11 +397,6 @@
 		width: 390px;
 		max-width: 100%;
 		height: 760px;
-	}
-	.column {
-		width: 364px;
-		max-width: 100%;
-		height: 700px;
 	}
 	.mini {
 		width: 320px;

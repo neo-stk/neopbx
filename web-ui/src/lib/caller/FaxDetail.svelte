@@ -14,15 +14,16 @@
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import { session } from '#lib/state/session.svelte.ts';
-	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import Btn from './Btn.svelte';
 	import DetailHead from './DetailHead.svelte';
 	import FaxPrint from '#lib/fax/FaxPrint.svelte';
 	import FaxPrinterSheet from './FaxPrinterSheet.svelte';
 	import FaxState from '#lib/fax/FaxState.svelte';
 	import { boxName, callerFax, nameOf } from './fax.svelte.ts';
+	import { canCall } from './handover.ts';
+	import { numberParty } from './party.ts';
 	import Sheet from './Sheet.svelte';
-	import { ui, upCalls } from './ui.svelte.ts';
+	import { ui } from './ui.svelte.ts';
 	import { viewport } from './viewport.svelte.ts';
 	import { whenText } from './when.ts';
 
@@ -51,9 +52,6 @@
 	);
 
 	const name = $derived(nameOf(f));
-	const busy = $derived(
-		caller.phone?.snapshot.registration !== 'registered' || upCalls(caller.phone?.snapshot ?? null).length > 0
-	);
 	const subLine = $derived.by(() => {
 		const parts = [whenText(f.created_at)];
 		if (f.remote_number && name !== formatPhone(f.remote_number)) parts.push(formatPhone(f.remote_number));
@@ -121,7 +119,13 @@
 </script>
 
 <section class={['np-fax-detail', side && 'side']} aria-label={name}>
-	<DetailHead title={name} back={t('caller.fax.back')} {side} onclose={() => callerFax.open(null)}>
+	<DetailHead
+		title={name}
+		back={t('caller.fax.back')}
+		{side}
+		onclose={() => callerFax.open(null)}
+		onwho={f.remote_number ? () => ui.open(numberParty(f.remote_number, name)) : undefined}
+	>
 		{#snippet sub()}{subLine}{/snippet}
 	</DetailHead>
 
@@ -146,7 +150,7 @@
 			>
 		{/if}
 		{#if f.remote_number}
-			<Btn glyph="call" disabled={busy} onclick={() => void ui.dial(f.remote_number)}
+			<Btn glyph="call" disabled={!canCall()} onclick={() => void ui.dial(f.remote_number)}
 				>{t('caller.fax.call')}</Btn
 			>
 		{/if}
@@ -271,7 +275,13 @@
 		display: grid;
 		align-content: start;
 		gap: var(--np-space-4);
-		padding: 0 var(--np-space-5) var(--np-space-5);
+		max-width: 1000px;
+		padding: 34px 44px var(--np-space-6);
+	}
+	@media (max-width: 1099px) {
+		.np-fax-detail {
+			padding: var(--np-space-3) var(--np-space-5) var(--np-space-5);
+		}
 	}
 	.np-fax-detail > :global(.bar) {
 		margin-bottom: calc(var(--np-space-4) * -1);

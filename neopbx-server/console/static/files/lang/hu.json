@@ -2212,6 +2212,7 @@
       "ringing": "Csörög itt: {name}…",
       "title": "Személy hozzáadása a híváshoz"
     },
+    "back": "Vissza a listához",
     "call": {
       "action_not_sent": "Ez nem sikerült. A szerver nem érhető el.",
       "add": "Személy hozzáadása",
@@ -2243,11 +2244,13 @@
       "mute": "Némítás",
       "noise": "Zajszűrés",
       "on_hold": "Tartásban {time}",
+      "open_large": "Hívás megjelenítése nagyban",
       "reconnecting": "Újracsatlakozás, {seconds} mp",
       "record": "Felvétel",
       "resume": "Folytatás",
       "second_call": "Második hívás",
       "shown": "Megjelenik: {number}",
+      "shrink": "Hívás kicsinyítése",
       "swap": "Váltás",
       "take_fax": "Átvétel faxként",
       "transfer": "Átkapcsolás",
@@ -2259,7 +2262,6 @@
       "write": "Írjon üzenetet"
     },
     "close": "Bezárás",
-    "close_settings": "Beállítások bezárása",
     "day": {
       "at": "{day}, {time}",
       "today": "Ma",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} csörög. Vedd fel, és indul a hívás.",
       "show_number": "Megjelenített szám",
       "title": "Tárcsázó",
-      "tones_sent": "Elküldött hangok",
-      "tones_to": "A billentyűk hangot küldenek neki: {name}"
+      "tones_sent": "Elküldött hangok"
     },
     "done": "Kész",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Hangpostára küldve."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Kettőskereszt",
       "star": "Csillag"
     },
     "loading": "Betöltés",
+    "menu": {
+      "calls": "Hívások",
+      "people": "Személyek"
+    },
     "mic": {
       "allowed": "Mikrofon engedélyezve",
       "ask_again": "Kérdezd újra",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Parkolva itt: {slot}, parkoltatta: {name}",
       "parked": "{name} parkolva.",
-      "take": "Visszavétel",
-      "waiting": "{name}, vár: {time}"
+      "take": "Visszavétel"
+    },
+    "person": {
+      "admin_page": "Megnyitás az Adminban",
+      "called_you": "Hívott, {time}",
+      "called_you_on": "Hívott, vonal: {line}, {time}",
+      "direct": "Közvetlen szám",
+      "fax_failed": "A fax nem ment el",
+      "fax_in": "Fax érkezett",
+      "fax_out": "Fax elküldve",
+      "more_numbers": "További számok",
+      "new": "Új névjegy",
+      "recent": "Legutóbbiak",
+      "save": "Névjegy mentése",
+      "you_called": "Hívtad, {time}",
+      "you_called_none": "Hívtad, nem vette fel",
+      "you_wrote": "Te: {text}"
     },
     "pick": {
       "colleagues": "Kollégák",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Hozzáadás a névjegyekhez",
-      "back": "Vissza a legutóbbi hívásokhoz",
       "chat_failed": "A csevegés nem nyitható meg.",
-      "empty_text": "Az eszközeiden indított és fogadott hívások itt jelennek meg.",
       "empty_title": "Még nincsenek hívások",
-      "fact_call": "Hívás",
-      "fact_length": "Hossz",
-      "fact_when": "Mikor",
       "filter": "Hívások megjelenítése",
-      "line_incoming": "Bejövő, {number}",
       "line_incoming_on": "Bejövő itt: {line}",
-      "line_missed": "Nem fogadott, {number}",
       "line_missed_on": "Nem fogadott itt: {line}",
-      "line_outgoing": "Kimenő, {number}",
       "mark_handled": "Kezeltnek jelöl",
       "missed_fax": "Nem fogadott hívás, faxnak hangzott",
       "no_extension_title": "Még nincs mellék",
-      "none_incoming": "Nincsenek bejövő hívások.",
       "none_missed": "Nincsenek nem fogadott hívások.",
-      "none_outgoing": "Nincsenek kimenő hívások.",
       "none_queues": "Nincs utánkövetendő sorhívás.",
       "none_recorded": "Nincs rögzített hívás.",
-      "open_dial_pad": "Tárcsázó megnyitása",
       "queue_waited": "{queue}, várt {time}",
-      "queues": "Sorok",
       "recorded": "Rögzített",
-      "recording": "Felvétel",
       "recording_failed": "A hívás felvételét nem sikerült menteni.",
       "recording_pending": "A felvétel előkészítése még folyamatban van.",
       "unseen": "új nem fogadott hívás"
     },
     "search": {
-      "call_number": "{number} hívása",
-      "label": "Emberek, számok és hívások keresése",
+      "label": "Név vagy szám",
       "nothing": "Semmi sem egyezik.",
       "numbers": "Számok",
-      "open": "Megnyitás",
-      "people": "Emberek",
-      "providers": "Más rendszerek",
-      "recent": "Legutóbbi hívások",
       "results": "Keresési találatok"
     },
     "sections": "Részek",
     "settings": {
-      "console": "Konzol megnyitása",
       "input_level": "Bemeneti szint",
       "last_sent": "Utolsó értesítés {when}",
       "sound": "Hang",
@@ -2557,7 +2556,6 @@
       "title": "Hang tesztelése"
     },
     "status": {
-      "button": "Állapotod: {status}. Állapot módosítása",
       "title": "Állapotod"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Csevegés",
-      "dial": "Tárcsázó",
       "fax": "Fax",
-      "recent": "Legutóbbiak",
       "team": "Csapat",
       "voicemail": "Hangposta"
     },
     "team": {
-      "back": "Vissza a csapathoz",
-      "choose_favourites": "Válaszd ki őket a Csapat lapon",
       "everyone": "Mindenki",
       "extension": "Mellék",
-      "favourite": "Kedvenc",
-      "favourites_only": "Csak a kedvencek",
-      "nobody": "A csapatban senki sem egyezik.",
-      "phonebook": "Telefonkönyv",
-      "search": "Keresés a csapatban"
+      "phonebook": "Telefonkönyv"
     },
     "transfer": {
       "done": "{name} most ővele beszél: {target}",
@@ -2592,7 +2582,6 @@
       "sent": "{name} átkapcsolása ide: {target}"
     },
     "voicemail": {
-      "back": "Vissza a hangpostához",
       "delete": "Törlés",
       "delete_ask": "Törlés…",
       "delete_message": "Az üzenet törlődik a hangpostádból.",
@@ -2607,9 +2596,7 @@
       "none": "Nincsenek üzenetek.",
       "none_heard": "Nincsenek meghallgatott üzenetek.",
       "none_new": "Nincsenek új üzenetek.",
-      "transcript": "Átirat",
-      "transcript_pending": "Az átirat készül.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "Az átirat készül."
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "Állapot ismeretlen"
     },
     "contacts": {
-      "actions_for": "Műveletek: {name}",
       "add": "Névjegy hozzáadása",
       "add_to": "Hozzáadás ehhez",
       "added": "{name} hozzáadva.",
       "added_at": "{name} hozzáadva itt: {provider}.",
-      "call_kind": "Hívás: {kind}",
-      "colleagues": "Kollégák",
       "colleagues_failed": "A kollégákat nem sikerült betölteni.",
       "company": "Cég",
       "delete": "Törlés",
@@ -14068,7 +14052,6 @@
       "delete_message": "A névjegy és a számai kikerülnek a telefonkönyvből.",
       "delete_title": "Törlöd: {name}?",
       "deleted": "{name} törölve.",
-      "edit": "Szerkesztés…",
       "edit_title": "Névjegy szerkesztése",
       "email": "E-mail",
       "empty_company": "A céges telefonkönyv üres.",
@@ -14115,7 +14098,6 @@
       "add": "Hozzáadás a kedvencekhez",
       "added": "{name} mostantól kedvenc.",
       "call_name": "Hívás: {name}",
-      "empty": "Még nincsenek kedvencek.",
       "failed": "A kedvenceket nem sikerült menteni.",
       "pickup": "Átvétel",
       "pickup_name": "A(z) {name} számán csörgő hívás átvétele",
@@ -14137,7 +14119,6 @@
       "announce": "Bejövő hívás: {name}",
       "answer": "Felvétel",
       "decline": "Elutasítás",
-      "holds_current": "A felvétel tartásba teszi a folyamatban lévő hívást.",
       "title": "Bejövő hívás"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "Az állapotot nem sikerült módosítani.",
       "changed": "Az állapotod mostantól: {status}.",
       "custom_1": "Ebéd",
-      "custom_2": "Üzleti út",
-      "forwarding": "Átirányítási szabályok"
+      "custom_2": "Üzleti út"
     },
     "take_over": "A telefon használata itt",
     "title": "Telefon",

@@ -108,7 +108,7 @@
 			<p class="drop" aria-hidden="true">{t('caller.fax.drop')}</p>
 			{#if faxByMail.usable}
 				<!-- Mail to fax is on: one quiet line to where its address is -->
-				<a class="by-mail" href={link('/phone/settings#fax')} onclick={() => (callerFax.draft = null)}
+				<a class="by-mail" href={link('/phone/settings/fax')} onclick={() => (callerFax.draft = null)}
 					>{t('caller.fax.also_by_mail')}</a
 				>
 			{/if}

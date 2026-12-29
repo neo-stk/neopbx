@@ -1,5 +1,5 @@
 /**
- * The plain shapes the call components take. A container (CallArea in the
+ * The plain shapes the call components take. A container (CallHost in the
  * layout, the kit, a test) fills them from the softphone; the components
  * draw them and call back. docs/caller-design.md lists which part fills
  * which member.
@@ -10,6 +10,8 @@ import type { QualityLevel } from './quality.ts';
 
 /** One call as the call screen draws it */
 export interface CallView {
+	/** With the emergency service: the person stays on the call: it is not handed on and nobody is added */
+	emergency?: boolean;
 	id: string;
 	/** The name, or the number when no name is known */
 	name: string;

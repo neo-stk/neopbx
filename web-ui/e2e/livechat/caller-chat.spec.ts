@@ -120,7 +120,7 @@ test('a visitor and an agent in the web caller chat both ways, and the agent’s
 		const row = list.getByRole('button', { name: new RegExp(`^(\\d+ )?Pia ${stamp}\\b`) });
 		await expect(row).toBeVisible({ timeout: 30_000 });
 		await row.click();
-		const side = ben.locator('.np-live-col');
+		const side = ben.locator('.np-chat-thread');
 		await expect(side.getByRole('heading', { level: 2, name: `Pia ${stamp}`, exact: true })).toBeVisible();
 		const thread = side.getByRole('list', { name: `Messages with Pia ${stamp}` });
 		await expect(thread.getByText('Is my backup running?')).toBeVisible();
@@ -173,7 +173,7 @@ test('the visitor ending the chat closes the agent’s conversation', async ({ b
 			.getByRole('button', { name: new RegExp(`^(\\d+ )?Max ${stamp}\\b`) });
 		await expect(row).toBeVisible({ timeout: 30_000 });
 		await row.click();
-		const side = ben.locator('.np-live-col');
+		const side = ben.locator('.np-chat-thread');
 		await visitor.getByRole('button', { name: 'End chat' }).click();
 		await expect(side.getByText('The visitor left the chat.')).toBeVisible({ timeout: 30_000 });
 		await expect(side.getByRole('textbox', { name: `Message to Max ${stamp}` })).toHaveCount(0);

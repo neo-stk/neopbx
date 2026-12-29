@@ -2212,6 +2212,7 @@
       "ringing": "{name} で着信中…",
       "title": "通話に人を追加"
     },
+    "back": "一覧に戻る",
     "call": {
       "action_not_sent": "実行できませんでした。サーバーに接続できません。",
       "add": "人を追加",
@@ -2243,11 +2244,13 @@
       "mute": "ミュート",
       "noise": "ノイズ抑制",
       "on_hold": "保留中 {time}",
+      "open_large": "通話を大きく表示",
       "reconnecting": "再接続中、{seconds} 秒",
       "record": "録音",
       "resume": "再開",
       "second_call": "2 件目の通話",
       "shown": "通知番号: {number}",
+      "shrink": "通話を小さくする",
       "swap": "切り替え",
       "take_fax": "ファクスとして受ける",
       "transfer": "転送",
@@ -2259,7 +2262,6 @@
       "write": "メッセージを入力"
     },
     "close": "閉じる",
-    "close_settings": "設定を閉じる",
     "day": {
       "at": "{day} {time}",
       "today": "今日",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} が鳴っています。応答すると発信します。",
       "show_number": "通知する番号",
       "title": "ダイヤルパッド",
-      "tones_sent": "送信したトーン",
-      "tones_to": "キーで {name} にトーンを送信"
+      "tones_sent": "送信したトーン"
     },
     "done": "完了",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "留守番電話へ転送しました。"
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "シャープ",
       "star": "アスタリスク"
     },
     "loading": "読み込み中",
+    "menu": {
+      "calls": "通話",
+      "people": "メンバー"
+    },
     "mic": {
       "allowed": "マイクを許可しました",
       "ask_again": "もう一度確認",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "{name} が {slot} にパーク",
       "parked": "{name} をパークしました。",
-      "take": "取り戻す",
-      "waiting": "{name}、待機 {time}"
+      "take": "取り戻す"
+    },
+    "person": {
+      "admin_page": "管理で開く",
+      "called_you": "着信、{time}",
+      "called_you_on": "{line}への着信、{time}",
+      "direct": "直通番号",
+      "fax_failed": "ファックス未送信",
+      "fax_in": "ファックス受信",
+      "fax_out": "ファックス送信済み",
+      "more_numbers": "その他の番号",
+      "new": "新しい連絡先",
+      "recent": "最近",
+      "save": "連絡先を保存",
+      "you_called": "発信、{time}",
+      "you_called_none": "発信、応答なし",
+      "you_wrote": "自分: {text}"
     },
     "pick": {
       "colleagues": "同僚",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "連絡先に追加",
-      "back": "最近の通話に戻る",
       "chat_failed": "チャットを開けませんでした。",
-      "empty_text": "どのデバイスで発信・着信した通話もここに表示されます。",
       "empty_title": "まだ通話はありません",
-      "fact_call": "通話",
-      "fact_length": "長さ",
-      "fact_when": "日時",
       "filter": "通話を表示",
-      "line_incoming": "着信、{number}",
       "line_incoming_on": "{line}への着信",
-      "line_missed": "不在着信、{number}",
       "line_missed_on": "{line}への不在着信",
-      "line_outgoing": "発信、{number}",
       "mark_handled": "対応済みにする",
       "missed_fax": "不在着信（ファクスの音でした）",
       "no_extension_title": "まだ内線がありません",
-      "none_incoming": "着信はありません。",
       "none_missed": "不在着信はありません。",
-      "none_outgoing": "発信はありません。",
       "none_queues": "フォローするキュー着信はありません。",
       "none_recorded": "録音された通話はありません。",
-      "open_dial_pad": "ダイヤルパッドを開く",
       "queue_waited": "{queue}、待ち時間 {time}",
-      "queues": "キュー",
       "recorded": "録音あり",
-      "recording": "録音",
       "recording_failed": "この通話の録音を保存できませんでした。",
       "recording_pending": "録音はまだ準備中です。",
       "unseen": "件の新しい不在着信"
     },
     "search": {
-      "call_number": "{number} に発信",
-      "label": "人、番号、通話を検索",
+      "label": "名前または番号",
       "nothing": "一致するものはありません。",
       "numbers": "番号",
-      "open": "開く",
-      "people": "人",
-      "providers": "ほかのシステム",
-      "recent": "最近の通話",
       "results": "検索結果"
     },
     "sections": "セクション",
     "settings": {
-      "console": "コンソールを開く",
       "input_level": "入力レベル",
       "last_sent": "最終通知 {when}",
       "sound": "サウンド",
@@ -2557,7 +2556,6 @@
       "title": "オーディオをテスト"
     },
     "status": {
-      "button": "ステータス: {status}。ステータスを変更",
       "title": "あなたのステータス"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "チャット",
-      "dial": "ダイヤル",
       "fax": "ファクス",
-      "recent": "最近",
       "team": "チーム",
       "voicemail": "ボイスメール"
     },
     "team": {
-      "back": "チームに戻る",
-      "choose_favourites": "チームで選んでください",
       "everyone": "全員",
       "extension": "内線",
-      "favourite": "お気に入り",
-      "favourites_only": "お気に入りのみ表示",
-      "nobody": "一致するチームメンバーはいません。",
-      "phonebook": "電話帳",
-      "search": "チームを検索"
+      "phonebook": "電話帳"
     },
     "transfer": {
       "done": "{name} は {target} とつながりました",
@@ -2592,7 +2582,6 @@
       "sent": "{name} を {target} に転送中"
     },
     "voicemail": {
-      "back": "ボイスメールに戻る",
       "delete": "削除",
       "delete_ask": "削除…",
       "delete_message": "メッセージはボイスメールから削除されます。",
@@ -2607,9 +2596,7 @@
       "none": "メッセージはありません。",
       "none_heard": "再生済みのメッセージはありません。",
       "none_new": "新着メッセージはありません。",
-      "transcript": "文字起こし",
-      "transcript_pending": "文字起こしを作成中です。",
-      "when_from": "{when}、{number}"
+      "transcript_pending": "文字起こしを作成中です。"
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "状態不明"
     },
     "contacts": {
-      "actions_for": "{name} の操作",
       "add": "連絡先を追加",
       "add_to": "追加先",
       "added": "{name} を追加しました。",
       "added_at": "{name} を {provider} に追加しました。",
-      "call_kind": "発信: {kind}",
-      "colleagues": "同僚",
       "colleagues_failed": "同僚を読み込めませんでした。",
       "company": "会社",
       "delete": "削除",
@@ -14068,7 +14052,6 @@
       "delete_message": "連絡先とその番号が電話帳から削除されます。",
       "delete_title": "{name} を削除しますか？",
       "deleted": "{name} を削除しました。",
-      "edit": "編集…",
       "edit_title": "連絡先を編集",
       "email": "メール",
       "empty_company": "会社の電話帳は空です。",
@@ -14115,7 +14098,6 @@
       "add": "お気に入りに追加",
       "added": "{name} をお気に入りにしました。",
       "call_name": "{name} に発信",
-      "empty": "お気に入りはまだありません。",
       "failed": "お気に入りを保存できませんでした。",
       "pickup": "代理応答",
       "pickup_name": "{name} で鳴っている通話に代理応答",
@@ -14137,7 +14119,6 @@
       "announce": "{name} から着信",
       "answer": "応答",
       "decline": "拒否",
-      "holds_current": "応答すると今の通話は保留になります。",
       "title": "着信"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "状態を変更できませんでした。",
       "changed": "状態は {status} になりました。",
       "custom_1": "昼休み",
-      "custom_2": "出張",
-      "forwarding": "転送ルール"
+      "custom_2": "出張"
     },
     "take_over": "ここで電話を使う",
     "title": "電話",

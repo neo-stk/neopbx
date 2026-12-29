@@ -27,6 +27,8 @@
 	--np-fill: #f3f5f2;
 	--np-hover: #eef1ec;
 	--np-pressed: #e1e6de;
+	--np-face: #ededed;
+	--np-face-hover: #dfe0e0;
 	--np-ink: #1b1e1f;
 	--np-ink-2: #59615d;
 	--np-ink-3: #636c67;
@@ -43,6 +45,7 @@
 	--np-red-hover: #a82127;
 	--np-red-pressed: #931c21;
 	--np-on-red: #ffffff;
+	--np-red-ink: #b3232a;
 	--np-amber: #9a5b00;
 	--np-focus: #1f6feb;
 	--np-scrim: rgb(20 26 23 / 0.28);
@@ -53,7 +56,7 @@
  * Type, sizes, space and motion: also inside .np-shared, an element of a
  * console page that holds parts the caller shares (lib/fax: the fax list,
  * reader and sender), so they keep their size there. The console has its
- * own colours of the same names; .np-shared maps the two it lacks.
+ * own colours of the same names; .np-shared adds those it lacks.
  */
 :root:where(:has(.np-app, .np-mini-root)),
 .np-shared {
@@ -102,7 +105,11 @@
 }
 
 .np-shared {
+	--np-start: left;
+	--np-face: color-mix(in srgb, var(--np-ink) 8%, var(--np-bg));
+	--np-face-hover: color-mix(in srgb, var(--np-ink) 14%, var(--np-bg));
 	--np-red: var(--danger);
+	--np-red-ink: var(--danger);
 	--np-focus: var(--focus);
 }
 
@@ -115,13 +122,15 @@
 		--np-fill: #1e2222;
 		--np-hover: #232828;
 		--np-pressed: #2c3232;
+		--np-face: #2f3131;
+		--np-face-hover: #3c3e3e;
 		--np-ink: #e4e7e7;
 		--np-ink-2: #a3abaa;
 		--np-ink-3: #8a9492;
 		--np-inverse: #141616;
 		--np-line: #2b3231;
 		--np-line-strong: #3d4645;
-		--np-tint: #171c14;
+		--np-tint: #1e2618;
 		--np-lime: #a3e635;
 		--np-lime-hover: #b2ee55;
 		--np-lime-pressed: #bdf26b;
@@ -131,6 +140,7 @@
 		--np-red-hover: #c62a30;
 		--np-red-pressed: #b2252a;
 		--np-on-red: #ffffff;
+		--np-red-ink: #ff8a86;
 		--np-amber: #f0a43a;
 		--np-focus: #58a6ff;
 		--np-scrim: rgb(0 0 0 / 0.55);
@@ -144,13 +154,15 @@
 	--np-fill: #1e2222;
 	--np-hover: #232828;
 	--np-pressed: #2c3232;
+	--np-face: #2f3131;
+	--np-face-hover: #3c3e3e;
 	--np-ink: #e4e7e7;
 	--np-ink-2: #a3abaa;
 	--np-ink-3: #8a9492;
 	--np-inverse: #141616;
 	--np-line: #2b3231;
 	--np-line-strong: #3d4645;
-	--np-tint: #171c14;
+	--np-tint: #1e2618;
 	--np-lime: #a3e635;
 	--np-lime-hover: #b2ee55;
 	--np-lime-pressed: #bdf26b;
@@ -160,10 +172,18 @@
 	--np-red-hover: #c62a30;
 	--np-red-pressed: #b2252a;
 	--np-on-red: #ffffff;
+	--np-red-ink: #ff8a86;
 	--np-amber: #f0a43a;
 	--np-focus: #58a6ff;
 	--np-scrim: rgb(0 0 0 / 0.55);
 	--np-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
+}
+
+/* The console's high contrast (a11y.css) sets ink and background; the buttons and the call bar follow them */
+:root[data-a11y-more-contrast='true']:where(:has(.np-app, .np-mini-root)) {
+	--np-face: color-mix(in srgb, var(--np-ink) 18%, var(--np-bg));
+	--np-face-hover: color-mix(in srgb, var(--np-ink) 30%, var(--np-bg));
+	--np-tint: var(--np-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -182,6 +202,8 @@
  * that still uses one of them looks like the rest of the caller.
  */
 .np-app {
+	/* A line that takes its own direction (a Latin name in an Arabic page) still starts at the page's side */
+	--np-start: left;
 	--bg: var(--np-bg);
 	--bg-subtle: var(--np-fill);
 	--bg-float: var(--np-raised);
@@ -194,6 +216,11 @@
 	--accent-hover: var(--np-ink-2);
 	--accent-tint: var(--np-fill);
 	--on-accent: var(--np-inverse);
+	--btn-ink: var(--np-ink);
+	--btn-hover-bg: var(--np-hover);
+	--btn-primary-bg: var(--np-ink);
+	--btn-primary-hover: var(--np-ink-2);
+	--btn-primary-ink: var(--np-inverse);
 	--focus: var(--np-focus);
 	--danger: var(--np-red);
 	--danger-hover: var(--np-red-hover);
@@ -205,4 +232,48 @@
 	font-size: var(--np-size-2);
 	line-height: var(--np-line-2);
 	font-variant-numeric: var(--np-numbers);
+}
+
+[dir='rtl'] :is(.np-app, .np-shared) {
+	--np-start: right;
+}
+
+/*
+ * A contrast theme of the system takes every fill away: what the fills say
+ * (the open entry, a pressed key, a switch that is on, the level, the marks
+ * of presence) is drawn with the system's own colours, and the round
+ * buttons get an edge.
+ */
+@media (forced-colors: active) {
+	.np-app :is([aria-current='true'], [aria-current='page'], [aria-pressed='true']) {
+		outline: 2px solid Highlight;
+		outline-offset: -2px;
+	}
+	.np-app
+		:is(.np-control .face, .np-pill, .np-transfer, .np-row-place .act, .np-callbar .end, .np-call-button) {
+		border: 1px solid ButtonText;
+	}
+	.np-app .switch::before,
+	.np-app .meter i {
+		background: CanvasText;
+		forced-color-adjust: none;
+	}
+	.np-app [aria-checked='true'] > .switch {
+		background: Highlight;
+		forced-color-adjust: none;
+	}
+	.np-app [aria-checked='true'] > .switch::before {
+		background: HighlightText;
+	}
+	.np-app .meter {
+		border: 1px solid CanvasText;
+	}
+	.np-app .pm {
+		border: 1.5px solid CanvasText;
+	}
+	.np-app .pm:is(.available, .busy),
+	.np-app .pm.dnd::after {
+		background: CanvasText;
+		forced-color-adjust: none;
+	}
 }

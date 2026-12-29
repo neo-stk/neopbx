@@ -113,10 +113,13 @@ type them: `030 2312` finds `+49302312...`.
 
 ## In the web caller
 
-Contacts (`/phone/contacts`) has the tabs Colleagues, Personal and Company: search, Add contact
-in a sheet, Edit and Delete in each row's menu, Import from a file and Export as CSV or vCard. The
-company tab offers changes only with `phonebook.edit`. The dial pad's search and the transfer
-dialog search the books too, and every incoming and outgoing call is looked up once.
+People, Contacts (`/phone/contacts`) lists both books together; All, Personal and Company in the menu
+above it choose what it shows (`?tab=personal`, `?tab=company`). The field on top searches the books with everybody else.
+A contact opens on the page of its person, where Edit fills it in in place, for every contact one may
+change (`can_edit`), with Delete at the end of the form. New contact stands above the list, the import
+from a file and the export as CSV or vCard in the menu beside it, for the book the list shows. An
+unknown number offers Save contact on its page. The transfer dialog searches the books too, and every
+incoming and outgoing call is looked up once.
 
 ## In the console
 

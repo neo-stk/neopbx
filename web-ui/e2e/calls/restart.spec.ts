@@ -290,8 +290,7 @@ async function appCallsBen(page: Page) {
 	await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
 	await page.goto('/phone');
 	await expect.poll(() => registrationOf(page), { timeout: 30_000 }).toBe('registered');
-	const pad = page.getByRole('group', { name: 'Keys' });
-	for (const key of '202') await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('202');
 	await page.locator('.np-call-button').click();
 	const id = await newestCallId(page);
 	const far = await phone('b1').waitCall();

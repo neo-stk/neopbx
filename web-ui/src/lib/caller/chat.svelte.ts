@@ -103,6 +103,8 @@ class CallerChat {
 	}
 
 	open(id: string | null): void {
+		// A person's page over the conversation gives way to it
+		ui.selected = null;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(this.address({ c: id }), { reset: false });
 	}

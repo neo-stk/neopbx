@@ -2212,6 +2212,7 @@
       "ringing": "{name} पर घंटी बज रही है…",
       "title": "कॉल में किसी व्यक्ति को जोड़ें"
     },
+    "back": "सूची पर वापस",
     "call": {
       "action_not_sent": "यह नहीं हो सका। सर्वर तक नहीं पहुँचा जा सकता।",
       "add": "व्यक्ति जोड़ें",
@@ -2243,11 +2244,13 @@
       "mute": "म्यूट",
       "noise": "शोर कम करना",
       "on_hold": "होल्ड पर {time}",
+      "open_large": "कॉल बड़ी दिखाएँ",
       "reconnecting": "फिर से जुड़ रहा है, {seconds} से",
       "record": "रिकॉर्ड करें",
       "resume": "फिर शुरू करें",
       "second_call": "दूसरी कॉल",
       "shown": "दिख रहा है: {number}",
+      "shrink": "कॉल छोटी करें",
       "swap": "बदलें",
       "take_fax": "फ़ैक्स के रूप में लें",
       "transfer": "ट्रांसफ़र करें",
@@ -2259,7 +2262,6 @@
       "write": "संदेश लिखें"
     },
     "close": "बंद करें",
-    "close_settings": "सेटिंग्स बंद करें",
     "day": {
       "at": "{day}, {time}",
       "today": "आज",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} बज रहा है। उठाएँ, कॉल शुरू हो जाएगी।",
       "show_number": "दिखने वाला नंबर",
       "title": "डायल पैड",
-      "tones_sent": "भेजे गए टोन",
-      "tones_to": "कुंजियाँ {name} को टोन भेजती हैं"
+      "tones_sent": "भेजे गए टोन"
     },
     "done": "हो गया",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "वॉइसमेल पर भेजा गया।"
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "हैश",
       "star": "स्टार"
     },
     "loading": "लोड हो रहा है",
+    "menu": {
+      "calls": "कॉल",
+      "people": "लोग"
+    },
     "mic": {
       "allowed": "माइक्रोफ़ोन की अनुमति है",
       "ask_again": "फिर से पूछें",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "{name} ने {slot} पर पार्क किया",
       "parked": "{name} पार्क किया गया।",
-      "take": "वापस लें",
-      "waiting": "{name}, {time} से प्रतीक्षा में"
+      "take": "वापस लें"
+    },
+    "person": {
+      "admin_page": "Admin में खोलें",
+      "called_you": "आपको कॉल किया, {time}",
+      "called_you_on": "आपको {line} पर कॉल किया, {time}",
+      "direct": "सीधा नंबर",
+      "fax_failed": "फ़ैक्स नहीं भेजा गया",
+      "fax_in": "फ़ैक्स मिला",
+      "fax_out": "फ़ैक्स भेजा गया",
+      "more_numbers": "और नंबर",
+      "new": "नया संपर्क",
+      "recent": "हाल की",
+      "save": "संपर्क सहेजें",
+      "you_called": "आपने कॉल किया, {time}",
+      "you_called_none": "आपने कॉल किया, जवाब नहीं मिला",
+      "you_wrote": "आप: {text}"
     },
     "pick": {
       "colleagues": "सहकर्मी",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "संपर्कों में जोड़ें",
-      "back": "हाल की कॉल पर वापस जाएँ",
       "chat_failed": "चैट नहीं खोली जा सकी।",
-      "empty_text": "अपने किसी भी डिवाइस पर की और ली गई कॉल यहाँ दिखती हैं।",
       "empty_title": "अभी कोई कॉल नहीं",
-      "fact_call": "कॉल",
-      "fact_length": "अवधि",
-      "fact_when": "कब",
       "filter": "कॉल दिखाएँ",
-      "line_incoming": "आने वाली, {number}",
       "line_incoming_on": "{line} पर आने वाली",
-      "line_missed": "छूटी हुई, {number}",
       "line_missed_on": "{line} पर छूटी हुई",
-      "line_outgoing": "जाने वाली, {number}",
       "mark_handled": "संभाला हुआ चिह्नित करें",
       "missed_fax": "छूटी हुई कॉल, फ़ैक्स मशीन जैसी लगी",
       "no_extension_title": "अभी कोई एक्सटेंशन नहीं",
-      "none_incoming": "कोई आने वाली कॉल नहीं।",
       "none_missed": "कोई छूटी हुई कॉल नहीं।",
-      "none_outgoing": "कोई जाने वाली कॉल नहीं।",
       "none_queues": "फ़ॉलो-अप के लिए कोई कतार कॉल नहीं।",
       "none_recorded": "कोई रिकॉर्ड की गई कॉल नहीं।",
-      "open_dial_pad": "डायल पैड खोलें",
       "queue_waited": "{queue}, {time} प्रतीक्षा की",
-      "queues": "कतारें",
       "recorded": "रिकॉर्ड किए गए",
-      "recording": "रिकॉर्डिंग",
       "recording_failed": "इस कॉल की रिकॉर्डिंग सहेजी नहीं जा सकी।",
       "recording_pending": "रिकॉर्डिंग अभी तैयार हो रही है।",
       "unseen": "नई छूटी हुई कॉल"
     },
     "search": {
-      "call_number": "{number} पर कॉल करें",
-      "label": "लोग, नंबर और कॉल खोजें",
+      "label": "नाम या नंबर",
       "nothing": "कुछ भी मेल नहीं खाता।",
       "numbers": "नंबर",
-      "open": "खोलें",
-      "people": "लोग",
-      "providers": "अन्य सिस्टम",
-      "recent": "हाल की कॉल",
       "results": "खोज परिणाम"
     },
     "sections": "अनुभाग",
     "settings": {
-      "console": "कंसोल खोलें",
       "input_level": "इनपुट स्तर",
       "last_sent": "अंतिम सूचना {when}",
       "sound": "ध्वनि",
@@ -2557,7 +2556,6 @@
       "title": "अपना ऑडियो जाँचें"
     },
     "status": {
-      "button": "आपकी स्थिति: {status}. स्थिति बदलें",
       "title": "आपकी स्थिति"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "चैट",
-      "dial": "डायल पैड",
       "fax": "फ़ैक्स",
-      "recent": "हाल की",
       "team": "टीम",
       "voicemail": "वॉइसमेल"
     },
     "team": {
-      "back": "टीम पर वापस जाएँ",
-      "choose_favourites": "उन्हें टीम में चुनें",
       "everyone": "सभी",
       "extension": "एक्सटेंशन",
-      "favourite": "पसंदीदा",
-      "favourites_only": "केवल पसंदीदा दिखाएँ",
-      "nobody": "टीम में कोई मेल नहीं खाता।",
-      "phonebook": "फ़ोनबुक",
-      "search": "टीम में खोजें"
+      "phonebook": "फ़ोनबुक"
     },
     "transfer": {
       "done": "{name} अब {target} के साथ हैं",
@@ -2592,7 +2582,6 @@
       "sent": "{name} को {target} पर ट्रांसफ़र किया जा रहा है"
     },
     "voicemail": {
-      "back": "वॉइसमेल पर वापस जाएँ",
       "delete": "हटाएँ",
       "delete_ask": "हटाएँ…",
       "delete_message": "संदेश आपके वॉइसमेल से हटा दिया जाता है।",
@@ -2607,9 +2596,7 @@
       "none": "कोई संदेश नहीं।",
       "none_heard": "कोई सुना गया संदेश नहीं।",
       "none_new": "कोई नया संदेश नहीं।",
-      "transcript": "ट्रांसक्रिप्ट",
-      "transcript_pending": "ट्रांसक्रिप्ट लिखा जा रहा है।",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "ट्रांसक्रिप्ट लिखा जा रहा है।"
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "स्थिति अज्ञात"
     },
     "contacts": {
-      "actions_for": "{name} के लिए कार्रवाइयाँ",
       "add": "संपर्क जोड़ें",
       "add_to": "इसमें जोड़ें",
       "added": "{name} जोड़ा गया।",
       "added_at": "{name} को {provider} पर जोड़ा गया।",
-      "call_kind": "कॉल करें: {kind}",
-      "colleagues": "सहकर्मी",
       "colleagues_failed": "सहकर्मी लोड नहीं हो सके।",
       "company": "कंपनी",
       "delete": "हटाएँ",
@@ -14068,7 +14052,6 @@
       "delete_message": "संपर्क और उसके नंबर फ़ोनबुक से हटा दिए जाते हैं।",
       "delete_title": "{name} हटाएँ?",
       "deleted": "{name} हटाया गया।",
-      "edit": "संपादित करें…",
       "edit_title": "संपर्क संपादित करें",
       "email": "ईमेल",
       "empty_company": "कंपनी फ़ोनबुक खाली है।",
@@ -14115,7 +14098,6 @@
       "add": "पसंदीदा में जोड़ें",
       "added": "{name} अब पसंदीदा है।",
       "call_name": "{name} को कॉल करें",
-      "empty": "अभी कोई पसंदीदा नहीं।",
       "failed": "पसंदीदा सहेजे नहीं जा सके।",
       "pickup": "उठाएँ",
       "pickup_name": "{name} पर बज रही कॉल उठाएँ",
@@ -14137,7 +14119,6 @@
       "announce": "{name} की आने वाली कॉल",
       "answer": "उठाएँ",
       "decline": "अस्वीकार करें",
-      "holds_current": "उठाने पर आपकी मौजूदा कॉल होल्ड हो जाती है।",
       "title": "आने वाली कॉल"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "स्थिति बदली नहीं जा सकी।",
       "changed": "आपकी स्थिति अब {status} है।",
       "custom_1": "लंच",
-      "custom_2": "व्यावसायिक यात्रा",
-      "forwarding": "फ़ॉरवर्डिंग नियम"
+      "custom_2": "व्यावसायिक यात्रा"
     },
     "take_over": "फ़ोन यहाँ इस्तेमाल करें",
     "title": "फ़ोन",

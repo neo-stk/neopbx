@@ -75,6 +75,11 @@
 	.column .line.empty {
 		font-size: var(--np-size-3);
 	}
+	@media (max-width: 359px) {
+		.line.empty {
+			font-size: var(--np-size-3);
+		}
+	}
 	.d {
 		display: inline-block;
 		animation: digit-in var(--np-motion-digit) var(--np-ease-out) both;

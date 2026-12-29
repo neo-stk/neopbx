@@ -2212,6 +2212,7 @@
       "ringing": "Berdering di {name}…",
       "title": "Tambahkan orang ke panggilan"
     },
+    "back": "Kembali ke daftar",
     "call": {
       "action_not_sent": "Tidak berhasil. Server tidak dapat dihubungi.",
       "add": "Tambah orang",
@@ -2243,11 +2244,13 @@
       "mute": "Bisukan",
       "noise": "Peredam bising",
       "on_hold": "Ditahan {time}",
+      "open_large": "Tampilkan panggilan besar",
       "reconnecting": "Menyambung ulang, {seconds} dtk",
       "record": "Rekam",
       "resume": "Lanjutkan",
       "second_call": "Panggilan kedua",
       "shown": "Ditampilkan: {number}",
+      "shrink": "Kecilkan panggilan",
       "swap": "Tukar",
       "take_fax": "Terima sebagai faks",
       "transfer": "Alihkan",
@@ -2259,7 +2262,6 @@
       "write": "Tulis pesan"
     },
     "close": "Tutup",
-    "close_settings": "Tutup pengaturan",
     "day": {
       "at": "{day}, {time}",
       "today": "Hari ini",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} berdering. Angkat dan panggilan dimulai.",
       "show_number": "Nomor yang ditampilkan",
       "title": "Papan panggil",
-      "tones_sent": "Nada terkirim",
-      "tones_to": "Tombol mengirim nada ke {name}"
+      "tones_sent": "Nada terkirim"
     },
     "done": "Selesai",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Dikirim ke pesan suara."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Pagar",
       "star": "Bintang"
     },
     "loading": "Memuat",
+    "menu": {
+      "calls": "Panggilan",
+      "people": "Orang"
+    },
     "mic": {
       "allowed": "Mikrofon diizinkan",
       "ask_again": "Tanya lagi",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Diparkir di {slot} oleh {name}",
       "parked": "{name} diparkir.",
-      "take": "Ambil kembali",
-      "waiting": "{name}, menunggu {time}"
+      "take": "Ambil kembali"
+    },
+    "person": {
+      "admin_page": "Buka di Admin",
+      "called_you": "Menelepon Anda, {time}",
+      "called_you_on": "Menelepon Anda lewat {line}, {time}",
+      "direct": "Nomor langsung",
+      "fax_failed": "Faks tidak terkirim",
+      "fax_in": "Faks diterima",
+      "fax_out": "Faks terkirim",
+      "more_numbers": "Nomor lain",
+      "new": "Kontak baru",
+      "recent": "Terbaru",
+      "save": "Simpan kontak",
+      "you_called": "Anda menelepon, {time}",
+      "you_called_none": "Anda menelepon, tidak dijawab",
+      "you_wrote": "Anda: {text}"
     },
     "pick": {
       "colleagues": "Rekan kerja",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Tambahkan ke kontak",
-      "back": "Kembali ke panggilan terbaru",
       "chat_failed": "Obrolan tidak dapat dibuka.",
-      "empty_text": "Panggilan yang Anda buat dan terima di perangkat mana pun muncul di sini.",
       "empty_title": "Belum ada panggilan",
-      "fact_call": "Panggilan",
-      "fact_length": "Durasi",
-      "fact_when": "Kapan",
       "filter": "Tampilkan panggilan",
-      "line_incoming": "Masuk, {number}",
       "line_incoming_on": "Masuk di {line}",
-      "line_missed": "Tak terjawab, {number}",
       "line_missed_on": "Tak terjawab di {line}",
-      "line_outgoing": "Keluar, {number}",
       "mark_handled": "Tandai sudah ditangani",
       "missed_fax": "Panggilan tak terjawab, terdengar seperti mesin faks",
       "no_extension_title": "Belum ada ekstensi",
-      "none_incoming": "Tidak ada panggilan masuk.",
       "none_missed": "Tidak ada panggilan tak terjawab.",
-      "none_outgoing": "Tidak ada panggilan keluar.",
       "none_queues": "Tidak ada panggilan antrean untuk ditindaklanjuti.",
       "none_recorded": "Tidak ada panggilan yang direkam.",
-      "open_dial_pad": "Buka papan panggil",
       "queue_waited": "{queue}, menunggu {time}",
-      "queues": "Antrean",
       "recorded": "Direkam",
-      "recording": "Rekaman",
       "recording_failed": "Rekaman panggilan ini tidak dapat disimpan.",
       "recording_pending": "Rekaman masih disiapkan.",
       "unseen": "panggilan tak terjawab baru"
     },
     "search": {
-      "call_number": "Telepon {number}",
-      "label": "Cari orang, nomor, dan panggilan",
+      "label": "Nama atau nomor",
       "nothing": "Tidak ada yang cocok.",
       "numbers": "Nomor",
-      "open": "Buka",
-      "people": "Orang",
-      "providers": "Sistem lain",
-      "recent": "Panggilan terbaru",
       "results": "Hasil pencarian"
     },
     "sections": "Bagian",
     "settings": {
-      "console": "Buka konsol",
       "input_level": "Level masukan",
       "last_sent": "Notifikasi terakhir {when}",
       "sound": "Suara",
@@ -2557,7 +2556,6 @@
       "title": "Uji audio Anda"
     },
     "status": {
-      "button": "Status Anda: {status}. Ubah status",
       "title": "Status Anda"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Obrolan",
-      "dial": "Papan panggil",
       "fax": "Faks",
-      "recent": "Terbaru",
       "team": "Tim",
       "voicemail": "Pesan suara"
     },
     "team": {
-      "back": "Kembali ke tim",
-      "choose_favourites": "Pilih mereka di Tim",
       "everyone": "Semua",
       "extension": "Ekstensi",
-      "favourite": "Favorit",
-      "favourites_only": "Hanya tampilkan favorit",
-      "nobody": "Tidak ada anggota tim yang cocok.",
-      "phonebook": "Buku telepon",
-      "search": "Cari di tim"
+      "phonebook": "Buku telepon"
     },
     "transfer": {
       "done": "{name} sekarang bersama {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Mengalihkan {name} ke {target}"
     },
     "voicemail": {
-      "back": "Kembali ke pesan suara",
       "delete": "Hapus",
       "delete_ask": "Hapus…",
       "delete_message": "Pesan dihapus dari kotak pesan suara Anda.",
@@ -2607,9 +2596,7 @@
       "none": "Tidak ada pesan.",
       "none_heard": "Tidak ada pesan yang sudah didengar.",
       "none_new": "Tidak ada pesan baru.",
-      "transcript": "Transkrip",
-      "transcript_pending": "Transkrip sedang ditulis.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "Transkrip sedang ditulis."
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "Status tidak diketahui"
     },
     "contacts": {
-      "actions_for": "Tindakan untuk {name}",
       "add": "Tambah kontak",
       "add_to": "Tambahkan ke",
       "added": "{name} ditambahkan.",
       "added_at": "{name} ditambahkan di {provider}.",
-      "call_kind": "Panggil: {kind}",
-      "colleagues": "Rekan kerja",
       "colleagues_failed": "Rekan kerja tidak dapat dimuat.",
       "company": "Perusahaan",
       "delete": "Hapus",
@@ -14068,7 +14052,6 @@
       "delete_message": "Kontak dan nomornya dihapus dari buku telepon.",
       "delete_title": "Hapus {name}?",
       "deleted": "{name} dihapus.",
-      "edit": "Edit…",
       "edit_title": "Edit kontak",
       "email": "Email",
       "empty_company": "Buku telepon perusahaan kosong.",
@@ -14115,7 +14098,6 @@
       "add": "Tambahkan ke favorit",
       "added": "{name} sekarang favorit.",
       "call_name": "Panggil {name}",
-      "empty": "Belum ada favorit.",
       "failed": "Favorit tidak dapat disimpan.",
       "pickup": "Ambil alih",
       "pickup_name": "Ambil alih panggilan yang berdering di {name}",
@@ -14137,7 +14119,6 @@
       "announce": "Panggilan masuk dari {name}",
       "answer": "Jawab",
       "decline": "Tolak",
-      "holds_current": "Menjawab akan menahan panggilan yang sedang berlangsung.",
       "title": "Panggilan masuk"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "Status tidak dapat diubah.",
       "changed": "Statusmu sekarang {status}.",
       "custom_1": "Makan siang",
-      "custom_2": "Perjalanan dinas",
-      "forwarding": "Aturan pengalihan"
+      "custom_2": "Perjalanan dinas"
     },
     "take_over": "Gunakan telepon di sini",
     "title": "Telepon",

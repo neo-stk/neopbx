@@ -2212,6 +2212,7 @@
       "ringing": "Sună la {name}…",
       "title": "Adaugă o persoană la apel"
     },
+    "back": "Înapoi la listă",
     "call": {
       "action_not_sent": "Nu a reușit. Serverul nu poate fi contactat.",
       "add": "Adaugă persoană",
@@ -2243,11 +2244,13 @@
       "mute": "Fără sunet",
       "noise": "Reducerea zgomotului",
       "on_hold": "În așteptare {time}",
+      "open_large": "Arată apelul mare",
       "reconnecting": "Reconectare, {seconds} s",
       "record": "Înregistrează",
       "resume": "Reia",
       "second_call": "Al doilea apel",
       "shown": "Afișat: {number}",
+      "shrink": "Micșorează apelul",
       "swap": "Comută",
       "take_fax": "Preia ca fax",
       "transfer": "Transferă",
@@ -2259,7 +2262,6 @@
       "write": "Scrie un mesaj"
     },
     "close": "Închide",
-    "close_settings": "Închide setările",
     "day": {
       "at": "{day}, {time}",
       "today": "Azi",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} sună. Răspunde și apelul începe.",
       "show_number": "Număr afișat",
       "title": "Tastatură de apelare",
-      "tones_sent": "Tonuri trimise",
-      "tones_to": "Tastele trimit tonuri către {name}"
+      "tones_sent": "Tonuri trimise"
     },
     "done": "Gata",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Trimis la mesageria vocală."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Diez",
       "star": "Stea"
     },
     "loading": "Se încarcă",
+    "menu": {
+      "calls": "Apeluri",
+      "people": "Persoane"
+    },
     "mic": {
       "allowed": "Microfon permis",
       "ask_again": "Întreabă din nou",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Parcat pe {slot} de {name}",
       "parked": "{name} este parcat.",
-      "take": "Preia înapoi",
-      "waiting": "{name}, așteaptă {time}"
+      "take": "Preia înapoi"
+    },
+    "person": {
+      "admin_page": "Deschide în Admin",
+      "called_you": "Te-a sunat, {time}",
+      "called_you_on": "Te-a sunat pe {line}, {time}",
+      "direct": "Număr direct",
+      "fax_failed": "Fax netrimis",
+      "fax_in": "Fax primit",
+      "fax_out": "Fax trimis",
+      "more_numbers": "Mai multe numere",
+      "new": "Contact nou",
+      "recent": "Recente",
+      "save": "Salvează contactul",
+      "you_called": "Ai sunat, {time}",
+      "you_called_none": "Ai sunat, fără răspuns",
+      "you_wrote": "Tu: {text}"
     },
     "pick": {
       "colleagues": "Colegi",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Adaugă la contacte",
-      "back": "Înapoi la apelurile recente",
       "chat_failed": "Chatul nu a putut fi deschis.",
-      "empty_text": "Apelurile pe care le faci și le primești pe dispozitivele tale apar aici.",
       "empty_title": "Încă niciun apel",
-      "fact_call": "Apel",
-      "fact_length": "Durată",
-      "fact_when": "Când",
       "filter": "Arată apelurile",
-      "line_incoming": "Primit, {number}",
       "line_incoming_on": "Primit pe {line}",
-      "line_missed": "Pierdut, {number}",
       "line_missed_on": "Pierdut pe {line}",
-      "line_outgoing": "Efectuat, {number}",
       "mark_handled": "Marchează ca rezolvat",
       "missed_fax": "Apel pierdut, suna ca un fax",
       "no_extension_title": "Încă fără interior",
-      "none_incoming": "Niciun apel primit.",
       "none_missed": "Niciun apel pierdut.",
-      "none_outgoing": "Niciun apel efectuat.",
       "none_queues": "Niciun apel din coadă de urmărit.",
       "none_recorded": "Niciun apel înregistrat.",
-      "open_dial_pad": "Deschide tastatura",
       "queue_waited": "{queue}, a așteptat {time}",
-      "queues": "Cozi",
       "recorded": "Înregistrate",
-      "recording": "Înregistrare",
       "recording_failed": "Înregistrarea acestui apel nu a putut fi salvată.",
       "recording_pending": "Înregistrarea este încă în pregătire.",
       "unseen": "apeluri pierdute noi"
     },
     "search": {
-      "call_number": "Sună la {number}",
-      "label": "Caută persoane, numere și apeluri",
+      "label": "Nume sau număr",
       "nothing": "Nu se potrivește nimic.",
       "numbers": "Numere",
-      "open": "Deschide",
-      "people": "Persoane",
-      "providers": "Alte sisteme",
-      "recent": "Apeluri recente",
       "results": "Rezultatele căutării"
     },
     "sections": "Secțiuni",
     "settings": {
-      "console": "Deschide consola",
       "input_level": "Nivel de intrare",
       "last_sent": "Ultima notificare {when}",
       "sound": "Sunet",
@@ -2557,7 +2556,6 @@
       "title": "Testează-ți sunetul"
     },
     "status": {
-      "button": "Starea ta: {status}. Schimbă starea",
       "title": "Starea ta"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chat",
-      "dial": "Tastatură",
       "fax": "Fax",
-      "recent": "Recente",
       "team": "Echipă",
       "voicemail": "Mesagerie vocală"
     },
     "team": {
-      "back": "Înapoi la echipă",
-      "choose_favourites": "Alege-i în Echipă",
       "everyone": "Toți",
       "extension": "Interior",
-      "favourite": "Favorit",
-      "favourites_only": "Arată doar favoriții",
-      "nobody": "Nu se potrivește nimeni din echipă.",
-      "phonebook": "Agendă",
-      "search": "Caută în echipă"
+      "phonebook": "Agendă"
     },
     "transfer": {
       "done": "{name} este acum cu {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Se transferă {name} către {target}"
     },
     "voicemail": {
-      "back": "Înapoi la mesageria vocală",
       "delete": "Șterge",
       "delete_ask": "Șterge…",
       "delete_message": "Mesajul este eliminat din mesageria ta vocală.",
@@ -2607,9 +2596,7 @@
       "none": "Niciun mesaj.",
       "none_heard": "Niciun mesaj ascultat.",
       "none_new": "Niciun mesaj nou.",
-      "transcript": "Transcriere",
-      "transcript_pending": "Transcrierea se scrie.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "Transcrierea se scrie."
     }
   },
   "callflows": {
@@ -14056,13 +14043,10 @@
       "state_unknown": "Stare necunoscută"
     },
     "contacts": {
-      "actions_for": "Acțiuni pentru {name}",
       "add": "Adaugă contact",
       "add_to": "Adaugă la",
       "added": "{name} a fost adăugat.",
       "added_at": "{name} a fost adăugat la {provider}.",
-      "call_kind": "Sună: {kind}",
-      "colleagues": "Colegi",
       "colleagues_failed": "Colegii nu au putut fi încărcați.",
       "company": "Firmă",
       "delete": "Șterge",
@@ -14071,7 +14055,6 @@
       "delete_message": "Contactul și numerele lui sunt scoase din agendă.",
       "delete_title": "Ștergi {name}?",
       "deleted": "{name} a fost șters.",
-      "edit": "Editează…",
       "edit_title": "Editează contactul",
       "email": "E-mail",
       "empty_company": "Agenda firmei este goală.",
@@ -14118,7 +14101,6 @@
       "add": "Adaugă la favorite",
       "added": "{name} este acum favorit.",
       "call_name": "Sună-l pe {name}",
-      "empty": "Încă nu există favorite.",
       "failed": "Favoritele nu au putut fi salvate.",
       "pickup": "Preia",
       "pickup_name": "Preia apelul care sună la {name}",
@@ -14140,7 +14122,6 @@
       "announce": "Apel primit de la {name}",
       "answer": "Răspunde",
       "decline": "Respinge",
-      "holds_current": "Răspunzând, apelul curent trece în așteptare.",
       "title": "Apel primit"
     },
     "lamp": {
@@ -14246,8 +14227,7 @@
       "change_failed": "Starea nu a putut fi schimbată.",
       "changed": "Starea ta este acum {status}.",
       "custom_1": "Prânz",
-      "custom_2": "Deplasare",
-      "forwarding": "Reguli de redirecționare"
+      "custom_2": "Deplasare"
     },
     "take_over": "Folosește telefonul aici",
     "title": "Telefon",

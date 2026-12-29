@@ -2212,6 +2212,7 @@
       "ringing": "{name}에서 울리는 중…",
       "title": "통화에 사람 추가"
     },
+    "back": "목록으로 돌아가기",
     "call": {
       "action_not_sent": "처리되지 않았습니다. 서버에 연결할 수 없습니다.",
       "add": "사람 추가",
@@ -2243,11 +2244,13 @@
       "mute": "음소거",
       "noise": "소음 억제",
       "on_hold": "보류 중 {time}",
+      "open_large": "통화 크게 보기",
       "reconnecting": "다시 연결 중, {seconds}초",
       "record": "녹음",
       "resume": "재개",
       "second_call": "두 번째 통화",
       "shown": "표시 번호: {number}",
+      "shrink": "통화 작게 보기",
       "swap": "전환",
       "take_fax": "팩스로 받기",
       "transfer": "돌려주기",
@@ -2259,7 +2262,6 @@
       "write": "메시지 입력"
     },
     "close": "닫기",
-    "close_settings": "설정 닫기",
     "day": {
       "at": "{day}, {time}",
       "today": "오늘",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device}이(가) 울립니다. 받으면 통화가 시작됩니다.",
       "show_number": "표시 번호",
       "title": "다이얼 패드",
-      "tones_sent": "보낸 톤",
-      "tones_to": "키로 {name}에게 톤을 보냅니다"
+      "tones_sent": "보낸 톤"
     },
     "done": "완료",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "음성 사서함으로 보냈습니다."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "샵",
       "star": "별표"
     },
     "loading": "불러오는 중",
+    "menu": {
+      "calls": "통화",
+      "people": "구성원"
+    },
     "mic": {
       "allowed": "마이크 허용됨",
       "ask_again": "다시 묻기",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "{name}님이 {slot}에 파킹",
       "parked": "{name} 통화를 파킹했습니다.",
-      "take": "다시 받기",
-      "waiting": "{name}, 대기 {time}"
+      "take": "다시 받기"
+    },
+    "person": {
+      "admin_page": "관리에서 열기",
+      "called_you": "걸려 온 전화, {time}",
+      "called_you_on": "{line}(으)로 걸려 온 전화, {time}",
+      "direct": "직통 번호",
+      "fax_failed": "팩스 전송 안 됨",
+      "fax_in": "팩스 수신",
+      "fax_out": "팩스 전송됨",
+      "more_numbers": "번호 더 보기",
+      "new": "새 연락처",
+      "recent": "최근",
+      "save": "연락처 저장",
+      "you_called": "건 전화, {time}",
+      "you_called_none": "건 전화, 응답 없음",
+      "you_wrote": "나: {text}"
     },
     "pick": {
       "colleagues": "동료",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "연락처에 추가",
-      "back": "최근 통화로 돌아가기",
       "chat_failed": "채팅을 열 수 없습니다.",
-      "empty_text": "어느 기기에서든 걸고 받은 통화가 여기에 표시됩니다.",
       "empty_title": "아직 통화가 없습니다",
-      "fact_call": "통화",
-      "fact_length": "길이",
-      "fact_when": "언제",
       "filter": "통화 보기",
-      "line_incoming": "수신, {number}",
       "line_incoming_on": "{line} 수신",
-      "line_missed": "부재중, {number}",
       "line_missed_on": "{line} 부재중",
-      "line_outgoing": "발신, {number}",
       "mark_handled": "처리됨으로 표시",
       "missed_fax": "부재중 전화, 팩스 기기 소리였습니다",
       "no_extension_title": "아직 내선이 없습니다",
-      "none_incoming": "수신 통화가 없습니다.",
       "none_missed": "부재중 통화가 없습니다.",
-      "none_outgoing": "발신 통화가 없습니다.",
       "none_queues": "후속 조치할 대기열 통화가 없습니다.",
       "none_recorded": "녹음된 통화가 없습니다.",
-      "open_dial_pad": "다이얼 패드 열기",
       "queue_waited": "{queue}, 대기 {time}",
-      "queues": "대기열",
       "recorded": "녹음됨",
-      "recording": "녹음",
       "recording_failed": "이 통화의 녹음을 저장하지 못했습니다.",
       "recording_pending": "녹음을 아직 준비하는 중입니다.",
       "unseen": "개의 새 부재중 전화"
     },
     "search": {
-      "call_number": "{number}에 전화",
-      "label": "사람, 번호, 통화 검색",
+      "label": "이름 또는 번호",
       "nothing": "일치하는 항목이 없습니다.",
       "numbers": "번호",
-      "open": "열기",
-      "people": "사람",
-      "providers": "다른 시스템",
-      "recent": "최근 통화",
       "results": "검색 결과"
     },
     "sections": "구역",
     "settings": {
-      "console": "콘솔 열기",
       "input_level": "입력 레벨",
       "last_sent": "마지막 알림 {when}",
       "sound": "소리",
@@ -2557,7 +2556,6 @@
       "title": "오디오 테스트"
     },
     "status": {
-      "button": "내 상태: {status}. 상태 바꾸기",
       "title": "내 상태"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "채팅",
-      "dial": "다이얼",
       "fax": "팩스",
-      "recent": "최근",
       "team": "팀",
       "voicemail": "음성사서함"
     },
     "team": {
-      "back": "팀으로 돌아가기",
-      "choose_favourites": "팀에서 고르세요",
       "everyone": "모두",
       "extension": "내선",
-      "favourite": "즐겨찾기",
-      "favourites_only": "즐겨찾기만 보기",
-      "nobody": "일치하는 팀원이 없습니다.",
-      "phonebook": "전화번호부",
-      "search": "팀 검색"
+      "phonebook": "전화번호부"
     },
     "transfer": {
       "done": "{name}님이 이제 {target}님과 연결되었습니다",
@@ -2592,7 +2582,6 @@
       "sent": "{name}님을 {target}님에게 돌려주는 중"
     },
     "voicemail": {
-      "back": "음성사서함으로 돌아가기",
       "delete": "삭제",
       "delete_ask": "삭제…",
       "delete_message": "메시지가 음성사서함에서 삭제됩니다.",
@@ -2607,9 +2596,7 @@
       "none": "메시지가 없습니다.",
       "none_heard": "들은 메시지가 없습니다.",
       "none_new": "새 메시지가 없습니다.",
-      "transcript": "받아쓰기",
-      "transcript_pending": "받아쓰기를 작성하고 있습니다.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "받아쓰기를 작성하고 있습니다."
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "상태 알 수 없음"
     },
     "contacts": {
-      "actions_for": "{name} 작업",
       "add": "연락처 추가",
       "add_to": "추가할 곳",
       "added": "{name}을(를) 추가했습니다.",
       "added_at": "{provider}에 {name}을(를) 추가했습니다.",
-      "call_kind": "전화 걸기: {kind}",
-      "colleagues": "동료",
       "colleagues_failed": "동료를 불러올 수 없습니다.",
       "company": "회사",
       "delete": "삭제",
@@ -14068,7 +14052,6 @@
       "delete_message": "연락처와 번호가 전화번호부에서 삭제됩니다.",
       "delete_title": "{name}을(를) 삭제할까요?",
       "deleted": "{name}을(를) 삭제했습니다.",
-      "edit": "편집…",
       "edit_title": "연락처 편집",
       "email": "이메일",
       "empty_company": "회사 전화번호부가 비어 있습니다.",
@@ -14115,7 +14098,6 @@
       "add": "즐겨찾기에 추가",
       "added": "{name}이(가) 즐겨찾기에 추가되었습니다.",
       "call_name": "{name}에게 전화 걸기",
-      "empty": "아직 즐겨찾기가 없습니다.",
       "failed": "즐겨찾기를 저장할 수 없습니다.",
       "pickup": "당겨 받기",
       "pickup_name": "{name}에서 울리는 전화 당겨 받기",
@@ -14137,7 +14119,6 @@
       "announce": "{name}의 전화",
       "answer": "받기",
       "decline": "거절",
-      "holds_current": "받으면 현재 통화는 보류됩니다.",
       "title": "수신 전화"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "상태를 바꿀 수 없습니다.",
       "changed": "이제 상태는 {status}입니다.",
       "custom_1": "점심",
-      "custom_2": "출장",
-      "forwarding": "착신 전환 규칙"
+      "custom_2": "출장"
     },
     "take_over": "여기서 전화 사용",
     "title": "전화",

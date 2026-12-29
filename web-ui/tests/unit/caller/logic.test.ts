@@ -1,8 +1,8 @@
 /**
  * The caller's pure parts: how numbers are written, the typed number's
- * size steps, the keyboard map, the dial pad's matches, call quality,
- * initials and presence marks, the address of each tab, the layouts by
- * width, the search and the call views.
+ * size steps, the keyboard map, what the field finds and what Enter does,
+ * call quality, initials and presence marks, the place of each address, the
+ * layouts by width, calls in a row as one, and the call views.
  */
 import { ltr } from '../../../src/lib/i18n/phone.ts';
 import { beforeEach, describe, expect, test } from 'vitest';
@@ -12,12 +12,12 @@ import type { PhonebookEntry } from '../../../src/lib/api/phonebook.ts';
 import type { PresenceEntry } from '../../../src/lib/api/presence.ts';
 import { pickStep, stepByLength } from '../../../src/lib/caller/fit.ts';
 import { HANGUP_CONFIRM_MS, keyAction, type KeyState } from '../../../src/lib/caller/keyboard.ts';
-import { dialMatches, t9 } from '../../../src/lib/caller/matches.ts';
+import { enterDoes, findHits, namedNumber, t9 } from '../../../src/lib/caller/find.ts';
 import { miniKind } from '../../../src/lib/caller/mini.ts';
 import { initials, presenceOf, statusMark } from '../../../src/lib/caller/people.ts';
 import { qualityLevel, weakReason } from '../../../src/lib/caller/quality.ts';
-import { searchAll } from '../../../src/lib/caller/search.ts';
-import { tabOf } from '../../../src/lib/caller/tabs.ts';
+import { callParty, groupCalls, groupParty } from '../../../src/lib/caller/party.ts';
+import { placeOf } from '../../../src/lib/caller/places.ts';
 import { layoutFor } from '../../../src/lib/caller/viewport.svelte.ts';
 import {
 	callView,
@@ -55,6 +55,7 @@ function colleague(over: Partial<PresenceEntry>): PresenceEntry {
 		number: '201',
 		name: 'Jonas Weber',
 		department_id: '1',
+		numbers: [],
 		status: 'available',
 		status_message: '',
 		line: 'idle',
@@ -138,12 +139,12 @@ describe('the keyboard map', () => {
 	const key = (k: string, s: Partial<KeyState> = {}, mods: Partial<{ ctrl: boolean; meta: boolean }> = {}) =>
 		keyAction({ key: k, ctrl: !!mods.ctrl, meta: !!mods.meta, alt: false }, { ...idle, ...s });
 
-	test('digits dial, Backspace deletes, Enter calls the best match once something is typed', () => {
+	test('digits dial, Backspace deletes, Enter does what it does in the field once something is typed', () => {
 		expect(key('5')).toEqual({ do: 'digit', key: '5' });
 		expect(key('#')).toEqual({ do: 'digit', key: '#' });
 		expect(key('Backspace')).toEqual({ do: 'erase' });
 		expect(key('Enter')).toEqual({ do: 'none' });
-		expect(key('Enter', { hasNumber: true })).toEqual({ do: 'call' });
+		expect(key('Enter', { hasNumber: true })).toEqual({ do: 'enter' });
 		expect(key('Enter', { hasNumber: true, onButton: true })).toEqual({ do: 'none' });
 	});
 
@@ -182,6 +183,7 @@ describe('the keyboard map', () => {
 			do: 'arm_hangup'
 		});
 		expect(key('Escape', { inCall: true, typing: true })).toEqual({ do: 'none' });
+		expect(key('Escape', { ringing: true, typing: true })).toEqual({ do: 'none' });
 		expect(key('Escape')).toEqual({ do: 'none' });
 	});
 
@@ -193,39 +195,116 @@ describe('the keyboard map', () => {
 	});
 });
 
-describe('the dial pad matches', () => {
+describe('what the field finds', () => {
 	const colleagues = [
 		colleague({ extension_id: '1', name: 'Jonas Weber', number: '201' }),
-		colleague({ extension_id: '2', name: 'Lea Brandt', number: '202', line: 'in_call' }),
+		colleague({
+			extension_id: '2',
+			name: 'Lea Brandt',
+			number: '202',
+			numbers: [{ kind: 'mobile', number: '+491713920055' }]
+		}),
 		colleague({ extension_id: '3', name: 'Lukas Meyer', number: '203' })
 	];
-	const sources = { colleagues, entries: [entry({})], recents: [] };
+	const sources = { colleagues, favourites: [colleagues[1]!], entries: [entry({})], recents: [] };
+	const names = (q: string, over = {}) => findHits(q, { ...sources, ...over }).map((h) => h.name);
 
 	test('spells names on the keys', () => {
 		expect(t9('Lea')).toBe('532');
 		expect(t9('Müller')).toBe('685537');
-		expect(dialMatches('532', sources).map((m) => m.name)).toEqual(['Lea Brandt']);
+		expect(names('532')).toEqual(['Lea Brandt']);
 	});
 
-	test('an exact extension comes first, then extensions that start with the digits, at most three', () => {
-		const m = dialMatches('20', sources);
-		expect(m).toHaveLength(3);
-		expect(dialMatches('202', sources)[0]?.name).toBe('Lea Brandt');
+	test('an exact extension comes first, then extensions that start with the digits', () => {
+		expect(names('20')).toHaveLength(3);
+		expect(names('202')[0]).toBe('Lea Brandt');
 	});
 
-	test('finds outside numbers whichever way they are written, and names by letters', () => {
-		expect(dialMatches('030231252', sources)[0]?.name).toBe('Praxis Dr. Albrecht');
-		expect(dialMatches('praxis', sources)[0]?.number).toBe('+493023125234');
-		expect(dialMatches('weber', sources)[0]?.name).toBe('Jonas Weber');
-		expect(dialMatches('zzz', sources)).toEqual([]);
-		expect(dialMatches('', sources)).toEqual([]);
+	test('finds outside numbers whichever way they are written, a colleague by their mobile, and names by letters', () => {
+		expect(names('030231252')[0]).toBe('Praxis Dr. Albrecht');
+		expect(names('0171 392')).toEqual(['Lea Brandt']);
+		expect(findHits('praxis', sources)[0]?.number).toBe('+493023125234');
+		expect(names('weber')[0]).toBe('Jonas Weber');
+		expect(names('zzz')).toEqual([]);
 	});
 
-	test('a recent call lifts a match, and one number counts once', () => {
-		const recents = [{ name: 'Lukas Meyer', number: '203' }];
-		const m = dialMatches('20', { ...sources, recents });
-		expect(m[0]?.name).toBe('Lukas Meyer');
-		expect(m.filter((x) => x.number === '203')).toHaveLength(1);
+	test('a contact is one hit, with the number that was typed, else the one a call dials first', () => {
+		const entries = [
+			entry({
+				numbers: [
+					{ kind: 'fax', number: '+493023125999' },
+					{ kind: 'mobile', number: '+493023125701' },
+					{ kind: 'work', number: '+493023125234' }
+				]
+			})
+		];
+		expect(findHits('praxis', { ...sources, entries }).map((h) => h.number)).toEqual(['+493023125234']);
+		expect(findHits('0302312570', { ...sources, entries }).map((h) => h.number)).toEqual(['+493023125701']);
+		// One with nothing to call still opens
+		const mute = [entry({ numbers: [] })];
+		expect(findHits('praxis', { ...sources, entries: mute })[0]).toMatchObject({
+			number: '',
+			name: 'Praxis Dr. Albrecht'
+		});
+	});
+
+	test('a recent call lifts a hit, a number counts once, and one nobody has named is found by its digits', () => {
+		const recents = [
+			{ name: 'Lukas Meyer', number: '203' },
+			{ name: '', number: '+493023125929' }
+		];
+		expect(names('20', { recents })[0]).toBe('Lukas Meyer');
+		expect(names('20', { recents }).filter((n) => n === 'Lukas Meyer')).toHaveLength(1);
+		expect(findHits('030 23125 9', { ...sources, recents })[0]).toMatchObject({
+			name: '',
+			number: '+493023125929'
+		});
+	});
+
+	test('with nothing typed: the favourites, then the last numbers, each once', () => {
+		const recents = [
+			{ name: 'Lea Brandt', number: '202' },
+			{ name: '', number: '+493023125929' },
+			{ name: '', number: '030 23125 929' }
+		];
+		expect(findHits('', { ...sources, recents }).map((h) => h.number)).toEqual(['202', '+493023125929']);
+	});
+
+	test('the lookup providers’ contacts come last, without those that are found already', () => {
+		const contact = (id: string, numbers: string[]) =>
+			({
+				provider_id: '1',
+				provider_name: 'NeoDesk',
+				id,
+				name: 'Praxis ' + id,
+				company: '',
+				numbers,
+				open_url: ''
+			}) as never;
+		const hits = findHits('praxis', {
+			...sources,
+			contacts: [contact('a', ['+493023125234']), contact('b', ['+493023125777']), contact('c', [])]
+		});
+		expect(hits.map((h) => h.name)).toEqual(['Praxis Dr. Albrecht', 'Praxis b']);
+	});
+
+	test('Enter calls a number, or the Call that was chosen; on a name it opens the person', () => {
+		const hits = findHits('lea', sources);
+		expect(enterDoes('lea', '', hits, null)).toMatchObject({ do: 'open', hit: { name: 'Lea Brandt' } });
+		expect(enterDoes('lea', '', hits, { index: 0, call: false })).toMatchObject({ do: 'open' });
+		expect(enterDoes('lea', '', hits, { index: 0, call: true })).toEqual({ do: 'call', number: '202' });
+		// A typed number is called as it is, also when somebody is found for it
+		const digits = findHits('202', sources);
+		expect(enterDoes('202', '202', digits, null)).toEqual({ do: 'call', number: '202' });
+		expect(enterDoes('202', '202', digits, { index: 0, call: false })).toMatchObject({ do: 'open' });
+		expect(enterDoes('zzz', '', [], null)).toEqual({ do: 'none' });
+		// Nothing typed: Enter must not open the first suggestion
+		expect(enterDoes('', '', findHits('', sources), null)).toEqual({ do: 'none' });
+	});
+
+	test('a typed number is named only when it is exactly theirs', () => {
+		expect(namedNumber('202', findHits('202', sources))?.name).toBe('Lea Brandt');
+		expect(namedNumber('20', findHits('20', sources))).toBeNull();
 	});
 });
 
@@ -283,19 +362,21 @@ describe('people', () => {
 });
 
 describe('places and layouts', () => {
-	test('the address says the tab; /phone is the dial pad only on the phone', () => {
-		expect(tabOf('/phone', 'phone')).toBe('dial');
-		expect(tabOf('/phone', 'wide')).toBe('recent');
-		expect(tabOf('/console/phone/team', 'wide')).toBe('team');
-		expect(tabOf('/phone/history', 'phone')).toBe('recent');
-		expect(tabOf('/phone/settings/', 'split')).toBe('settings');
+	test('the address says the place; /phone is the keypad only on the phone', () => {
+		expect(placeOf('/phone', 'phone')).toBe('dial');
+		expect(placeOf('/phone', 'wide')).toBe('calls');
+		expect(placeOf('/console/phone/team', 'wide')).toBe('people');
+		expect(placeOf('/phone/contacts', 'phone')).toBe('people');
+		expect(placeOf('/phone/history', 'phone')).toBe('calls');
+		expect(placeOf('/phone/settings/sound/', 'narrow')).toBe('settings');
+		expect(placeOf('/phone/fax', 'wide')).toBe('fax');
 	});
 
 	test('widths pick the layout', () => {
 		expect(layoutFor(320)).toBe('phone');
 		expect(layoutFor(719)).toBe('phone');
-		expect(layoutFor(720)).toBe('split');
-		expect(layoutFor(1099)).toBe('split');
+		expect(layoutFor(720)).toBe('narrow');
+		expect(layoutFor(1099)).toBe('narrow');
 		expect(layoutFor(1100)).toBe('wide');
 		expect(layoutFor(2560)).toBe('wide');
 	});
@@ -314,7 +395,7 @@ describe('places and layouts', () => {
 	});
 });
 
-describe('the search', () => {
+describe('calls in a row', () => {
 	const row = (over: Partial<HistoryRow>): HistoryRow => ({
 		id: 'c1',
 		kind: 'missed',
@@ -329,23 +410,43 @@ describe('the search', () => {
 		asFax: false,
 		...over
 	});
-	const s = {
-		colleagues: [colleague({}), colleague({ extension_id: '2', name: 'Lea Brandt', number: '202' })],
-		favourites: [colleague({ extension_id: '2', name: 'Lea Brandt', number: '202' })],
-		entries: [],
-		rows: [row({})]
-	};
+	const day = (at: string) => at.slice(0, 10);
+	const kohl = '+493023125418';
 
-	test('offers the favourites and recent calls with nothing typed', () => {
-		const hits = searchAll('', s);
-		expect(hits.map((h) => h.group)).toEqual(['people', 'recent']);
+	test('with the same party are one row, however the number was written', () => {
+		const rows = [
+			row({ id: 'a', number: kohl, callback: kohl }),
+			row({ id: 'b', number: '030 23125 418', callback: '030 23125 418' }),
+			row({ id: 'c' }),
+			row({ id: 'd', number: kohl, callback: kohl })
+		];
+		expect(groupCalls(rows, day).map((g) => g.rows.map((r) => r.id))).toEqual([['a', 'b'], ['c'], ['d']]);
 	});
 
-	test('a number can be called as typed; names find people and recent calls', () => {
-		expect(searchAll('030 23125', s)[0]).toMatchObject({ group: 'numbers', number: '03023125' });
-		expect(searchAll('030.23125', s)[0]).toMatchObject({ group: 'numbers', number: '03023125' });
-		expect(searchAll('praxis', s).map((h) => h.group)).toEqual(['recent']);
-		expect(searchAll('lea', s).map((h) => h.group)).toEqual(['people']);
+	test('a missed call does not hide among answered ones, a day ends a row, and hidden numbers stay apart', () => {
+		const rows = [
+			row({ id: 'a' }),
+			row({ id: 'b', kind: 'incoming' }),
+			row({ id: 'c', kind: 'outgoing' }),
+			row({ id: 'd', kind: 'outgoing', at: '2026-12-06T09:18:00.000Z' }),
+			row({ id: 'e', name: '', number: '', callback: '' }),
+			row({ id: 'f', name: '', number: '', callback: '' })
+		];
+		expect(groupCalls(rows, day).map((g) => g.rows.map((r) => r.id).join(''))).toEqual([
+			'a',
+			'bc',
+			'd',
+			'e',
+			'f'
+		]);
+	});
+
+	test('a colleague is the same party by extension, whatever number shows', () => {
+		expect(callParty(row({ extension_id: '7', callback: '202' }))).toBe(
+			callParty(row({ extension_id: '7', callback: '+493023125202' }))
+		);
+		const [g] = groupCalls([row({ id: 'z', name: '', number: '', callback: '' })], day);
+		expect(groupParty(g!)).toMatchObject({ key: 'cz', number: '', calls: [{ id: 'z' }] });
 	});
 });
 
@@ -691,6 +792,11 @@ describe('who a call is with', () => {
 	test('a call moved here from another browser is named by its far party, not by the person (#970)', () => {
 		// The move rings this browser from the person's own extension, 200
 		const c = withFarParty(sip('200', 'Clara Fernhill'), [own({})], 'web2', '200');
+		expect(c.remote).toMatchObject({ number: '201', name: 'Jonas Weber' });
+	});
+
+	test('a call picked up from a colleague is named by who called, not by the code that took it', () => {
+		const c = withFarParty(sip('*20*300'), [own({})], 'web2', '200');
 		expect(c.remote).toMatchObject({ number: '201', name: 'Jonas Weber' });
 	});
 

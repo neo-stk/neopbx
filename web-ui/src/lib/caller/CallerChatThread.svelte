@@ -33,27 +33,23 @@
 	import { session } from '#lib/state/session.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import Btn from './Btn.svelte';
-	import type { PhonebookEntry } from '#lib/api/phonebook.ts';
-	import { can } from '#lib/state/session.svelte.ts';
-	import { callerChatTitle, formatIfPhone, phonebookEntryOf, prefillContact } from './chat-peer.ts';
-	import ContactSheet from './ContactSheet.svelte';
+	import { callerChatTitle, formatIfPhone, phonebookEntryOf } from './chat-peer.ts';
+	import { bookVersion } from './contacts.svelte.ts';
 	import Glyph from './Glyph.svelte';
 	import LineRow from './LineRow.svelte';
 	import ListState from './ListState.svelte';
 	import PresenceMark from './PresenceMark.svelte';
 	import Sheet from './Sheet.svelte';
 	import { callerChat } from './chat.svelte.ts';
+	import { canCall } from './handover.ts';
+	import { colleagueParty, numberParty } from './party.ts';
 	import { presenceOf } from './people.ts';
-	import { ui, upCalls } from './ui.svelte.ts';
+	import { ui } from './ui.svelte.ts';
 	import { viewport } from './viewport.svelte.ts';
 	import { dayWord } from './when.ts';
 
-	interface Props {
-		/** True when shown in the desktop's right column; false when filling the screen */
-		side: boolean;
-	}
-
-	let { side }: Props = $props();
+	/** The list has made room for the conversation: Back leads to it */
+	const alone = $derived(!viewport.panes);
 
 	const chat = callerChat.state;
 	const c = $derived(chat.current);
@@ -80,10 +76,6 @@
 			: ''
 	);
 	const me = $derived(session.raw?.user.id ?? '');
-	const callBusy = $derived(
-		upCalls(caller.phone?.snapshot ?? null).length > 0 || caller.phone?.snapshot.registration !== 'registered'
-	);
-
 	// Resolve direct chat peer's extension so we show live presence and a Call button
 	let peerExtension = $state<string | null>(null);
 	$effect(() => {
@@ -114,8 +106,8 @@
 	);
 	let bookChecked = $state(false);
 	let bookName = $state('');
-	let contactOpen = $state(false);
 	$effect(() => {
+		void bookVersion.at;
 		const num = smsAddress;
 		bookChecked = false;
 		bookName = '';
@@ -131,12 +123,14 @@
 		return () => ac.abort();
 	});
 	const canAddContact = $derived(!!smsAddress && bookChecked && !bookName);
-	const contactInitial = $derived(prefillContact(c?.contact?.name ?? '', smsAddress));
-
-	function contactSaved(entry: PhonebookEntry) {
-		bookName = entry.display_name;
-		ui.say(t('webcaller.contacts.added', { name: entry.display_name }));
-	}
+	/** The page of the one other side: a colleague, or who writes from a number */
+	const party = $derived(
+		peerColleague
+			? colleagueParty(peerColleague)
+			: smsAddress
+				? numberParty(smsAddress, bookName || (c?.contact?.name ?? ''))
+				: null
+	);
 
 	const callNumber = $derived.by(() => {
 		if (!c) return '';
@@ -343,10 +337,10 @@
 	{/if}
 {/snippet}
 
-<section class={['np-chat-thread', side && 'side']} aria-label={c ? title : t('chat.no_conversation')}>
+<section class="np-chat-thread" aria-label={c ? title : t('chat.no_conversation')}>
 	{#if c}
 		<header class="head">
-			{#if !side}
+			{#if alone}
 				<button
 					type="button"
 					class="icon-btn"
@@ -357,7 +351,11 @@
 				</button>
 			{/if}
 			<div class="title-col">
-				<h2>{title}</h2>
+				<h2>
+					{#if party}
+						<button type="button" class="who" onclick={() => ui.open(party)}>{title}</button>
+					{:else}{title}{/if}
+				</h2>
 				{#if peerPresence}
 					<p class="sub">
 						<PresenceMark mark={peerPresence.mark} />
@@ -374,7 +372,7 @@
 					<button
 						type="button"
 						class="call-btn"
-						disabled={callBusy}
+						disabled={!canCall()}
 						aria-label={t('webcaller.favourites.call_name', { name: title })}
 						onclick={() => void ui.dial(callNumber)}
 					>
@@ -393,16 +391,6 @@
 				>
 					<Glyph name="more" size={20} />
 				</button>
-				{#if side}
-					<button
-						type="button"
-						class="icon-btn"
-						aria-label={t('chat.back_to_list')}
-						onclick={() => callerChat.open(null)}
-					>
-						<Glyph name="close" size={20} />
-					</button>
-				{/if}
 			</div>
 		</header>
 
@@ -618,7 +606,7 @@
 				haspopup
 				onclick={() => {
 					actionsOpen = false;
-					contactOpen = true;
+					if (party) ui.open(party, true);
 				}}
 			/>
 		{/if}
@@ -668,15 +656,6 @@
 		{/if}
 	{/if}
 </Sheet>
-
-<ContactSheet
-	bind:open={contactOpen}
-	scope="personal"
-	chooseScope={can('phonebook.edit')}
-	initial={contactInitial}
-	anchor={actionsAnchor}
-	onsaved={contactSaved}
-/>
 
 <Sheet
 	open={visitorOpen && c !== null}
@@ -756,12 +735,30 @@
 		padding: var(--np-space-3) var(--np-space-4);
 		border-bottom: 1px solid var(--np-line);
 	}
-	.side .head,
-	.side .scroll,
-	.side .typing,
-	.side .banner,
-	.side .composer {
-		padding-inline: var(--np-space-5);
+	.who {
+		max-width: 100%;
+		padding: 0;
+		overflow: hidden;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		unicode-bidi: plaintext;
+		cursor: pointer;
+	}
+	.who:focus-visible {
+		outline: 2px solid var(--np-focus);
+		outline-offset: 2px;
+	}
+	@media (hover: hover) {
+		.who:hover {
+			text-decoration: underline;
+			text-decoration-thickness: 1px;
+			text-underline-offset: 4px;
+		}
 	}
 	.title-col {
 		flex: 1;
@@ -774,6 +771,7 @@
 		letter-spacing: -0.02em;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.sub {
@@ -908,6 +906,7 @@
 		line-height: var(--np-line-2);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.body.deleted {
@@ -1072,5 +1071,24 @@
 	.confirm-copy {
 		margin: 0;
 		color: var(--np-ink-2);
+	}
+	/* The bubbles and the field stop at a readable width; the lines go on */
+	@media (min-width: 720px) {
+		.head,
+		.scroll,
+		.typing,
+		.banner,
+		.composer {
+			padding-inline: 44px max(44px, 100% - 44px - 860px);
+		}
+	}
+	@media (min-width: 720px) and (max-width: 1099px) {
+		.head,
+		.scroll,
+		.typing,
+		.banner,
+		.composer {
+			padding-inline: var(--np-space-5);
+		}
 	}
 </style>

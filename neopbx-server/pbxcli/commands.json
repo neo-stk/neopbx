@@ -26717,6 +26717,10 @@
       "reason": "The SMS provider calls it with incoming messages and delivery reports; nobody calls it by hand."
     },
     {
+      "route": "GET /api/me/history",
+      "reason": "What the caller apps show on somebody's page; neopbx calls list, voicemail, fax and chat show each part on the command line."
+    },
+    {
       "route": "GET /api/me/missed-calls",
       "reason": "The unseen missed-call badge count of the caller apps; neopbx calls list shows the journal on the command line."
     },

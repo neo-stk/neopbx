@@ -1,13 +1,13 @@
 /**
- * The web caller wrapped in the console shell, in Chromium and Firefox
+ * The web caller between the console's pages, in Chromium and Firefox
  * against a seeded server (.github/test-stack/up.sh):
  * - as a plain user (Phone only), a floor supervisor (Phone + Supervisor)
  *   and the owner (Phone + Supervisor + Admin),
  * - at desktop width (1440x900) and at phone width (390x844),
  * - opening /phone from a clean first run, passing the audio check with Skip,
- *   waiting until Recent draws, opening the More menu and every personal
- *   page under /phone, and switching areas on the rail (or bottom area rail)
- *   to Supervisor and Admin and back to Phone,
+ *   waiting until the calls draw, opening the settings and every personal
+ *   page under /phone, and going to Supervisor and Admin from the caller's
+ *   menu and back to Phone from the console's rail,
  * - wrapping console.error so Error values print their message and stack,
  *   and failing on any page error or console error (#792).
  */
@@ -140,56 +140,57 @@ async function runCallerShellFlow(
 	await expect(page.getByRole('heading', { level: 1, name: 'Test your audio' })).toHaveCount(0);
 	await expectNoErrorScreen(page);
 
-	// Wait until Recent draws
+	// Wait until the calls draw
+	const menu = page.getByRole('navigation', { name: 'Sections' });
 	if (opts.mobile) {
-		await expect(page.getByRole('heading', { level: 1, name: 'Dial pad' })).toBeAttached();
-		await page.locator('nav.np-tabbar').getByRole('link', { name: 'Recent' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Keypad' })).toBeAttached();
+		await menu.getByRole('link', { name: /^Calls/ }).click();
 		await expect(page).toHaveURL(/\/phone\/recent$/, NAV_TIMEOUT);
 	} else {
-		await expect(
-			page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Recent' })
-		).toHaveAttribute('aria-current', 'page');
+		await expect(menu.getByRole('link', { name: /^Calls/ })).toHaveAttribute('aria-current', 'page');
 	}
-	await expect(page.getByRole('heading', { level: 1, name: 'Recent' })).toBeAttached();
-	await expect(page.getByRole('region', { name: 'Recent' }).or(page.getByText('No calls yet'))).toBeVisible(
-		NAV_TIMEOUT
-	);
+	await expect(page.getByRole('heading', { level: 1, name: 'Calls' })).toBeAttached();
+	await expect(page.locator('.np-row').first().or(page.getByText('No calls yet'))).toBeVisible(NAV_TIMEOUT);
 
-	// Area rail presence on /phone matches the person's allowed areas
-	if (opts.areas.length === 1) {
-		await expect(areaRail(page)).toHaveCount(0);
-		await expect(page.locator('nav.phone-bottom-rail')).toHaveCount(0);
-	} else if (opts.mobile) {
-		// At phone width the one navigation named "Areas" is the bottom bar; the far-left rail is hidden
-		await expect(areaRail(page)).toHaveCount(1);
-		const bottomRail = page.locator('nav.phone-bottom-rail');
-		await expect(bottomRail).toBeVisible();
-		await expect(bottomRail.getByRole('link')).toHaveText([...opts.areas]);
-	} else {
-		const rail = areaRail(page);
-		await expect(rail).toBeVisible();
-		await expect(areaLinks(rail)).toHaveText([...opts.areas]);
+	// One menu: no rail and no second bar, and Supervisor and Admin only with the right to them
+	await expect(areaRail(page)).toHaveCount(0);
+	await expect(page.locator('nav.phone-bottom-rail')).toHaveCount(0);
+	const more = page.locator('[data-sheet="more"]');
+	const others = ['Supervisor', 'Admin'] as const;
+	if (opts.mobile) await page.locator('.np-tabbar').getByRole('button', { name: /^More/ }).click();
+	for (const area of others) {
+		const entry = opts.mobile
+			? more.getByRole('button', { name: area, exact: true })
+			: menu.getByRole('link', { name: area });
+		await expect(entry).toHaveCount(opts.areas.includes(area) ? 1 : 0);
 	}
 
-	// Open caller Settings (audio device lists) and close back to caller
-	await page.getByRole('link', { name: 'Settings' }).click();
+	// The settings, and back to the calls
+	if (opts.mobile) await more.getByRole('button', { name: 'Settings' }).click();
+	else await menu.getByRole('link', { name: 'Settings' }).click();
 	await expect(page).toHaveURL(/\/phone\/settings$/, NAV_TIMEOUT);
 	await expectNoErrorScreen(page);
-	await page.getByRole('link', { name: 'Close settings' }).click();
-	await expect(page).toHaveURL(/\/phone$/, NAV_TIMEOUT);
+	await menu.getByRole('link', { name: /^Calls/ }).click();
+	await expect(page).toHaveURL(/\/phone\/recent$/, NAV_TIMEOUT);
 
-	// Open More menu, confirm every personal page is listed (and Phone does not list itself)
-	await page.getByRole('button', { name: 'More' }).click();
-	const moreMenu = page.getByRole('menu', { name: 'More' });
-	await expect(moreMenu).toBeVisible();
-	await expect(moreMenu.getByRole('menuitem', { name: 'Phone', exact: true })).toHaveCount(0);
-	for (const item of PERSONAL_PAGES) {
-		await expect(moreMenu.getByRole('menuitem', { name: item.label, exact: true })).toBeVisible();
-	}
+	// The personal pages stand with the lists they belong to
+	const morePages = page
+		.getByRole('button', { name: 'More', exact: true })
+		.and(page.locator('[aria-haspopup="menu"]'));
+	await morePages.click();
+	const pages = page.getByRole('menu', { name: 'More' });
+	for (const label of ['Call log', 'Recordings', 'Transcripts', 'My queues'])
+		await expect(pages.getByRole('menuitem', { name: label, exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await menu.getByRole('link', { name: /^Chat/ }).click();
+	// The page before has a More of its own
+	await expect(page.getByRole('heading', { level: 1, name: 'Chat' })).toBeAttached();
+	await morePages.click();
+	await expect(pages.getByRole('menuitem', { name: 'Meetings', exact: true })).toBeVisible();
 
-	// Enter the first personal page from More, then visit every remaining personal page
+	// Enter the first personal page from there, then visit every remaining one
 	const [first, ...rest] = PERSONAL_PAGES;
-	await moreMenu.getByRole('menuitem', { name: first!.label, exact: true }).click();
+	await pages.getByRole('menuitem', { name: first!.label, exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`${first!.path}$`), NAV_TIMEOUT);
 	await expect(page.getByRole('heading', { level: 1, name: first!.heading })).toBeVisible(NAV_TIMEOUT);
 	await expectNoErrorScreen(page);
@@ -227,22 +228,21 @@ async function runCallerShellFlow(
 	await expect(page).toHaveURL(/\/phone$/, NAV_TIMEOUT);
 	await expect(page.locator('.np-app')).toBeVisible(NAV_TIMEOUT);
 
-	// Switch areas on the rail (or bottom area rail) to Supervisor and Admin and back to Phone
-	if (opts.areas.length > 1) {
-		const railOf = () => (opts.mobile ? page.locator('nav.phone-bottom-rail') : areaRail(page));
-
-		if (opts.areas.includes('Supervisor')) {
-			await railOf().getByRole('link', { name: 'Supervisor', exact: true }).click();
-			await expect(page).toHaveURL(/\/supervisor\/live$/, NAV_TIMEOUT);
-			await expect(page.getByRole('heading', { level: 1, name: 'Live' })).toBeVisible(NAV_TIMEOUT);
-			await expectNoErrorScreen(page);
-		}
-		if (opts.areas.includes('Admin')) {
-			await railOf().getByRole('link', { name: 'Admin', exact: true }).click();
-			await expect(page).toHaveURL(/\/admin$/, NAV_TIMEOUT);
-			await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible(NAV_TIMEOUT);
-			await expectNoErrorScreen(page);
-		}
+	// To Supervisor and Admin from the caller's menu, and back to Phone from the console's rail
+	const railOf = () => (opts.mobile ? page.locator('nav.phone-bottom-rail') : areaRail(page));
+	for (const [area, url, heading] of [
+		['Supervisor', /\/supervisor\/live$/, 'Live'],
+		['Admin', /\/admin$/, 'Home']
+	] as const) {
+		if (!opts.areas.includes(area)) continue;
+		if (opts.mobile) {
+			await page.locator('.np-tabbar').getByRole('button', { name: /^More/ }).click();
+			await more.getByRole('button', { name: area, exact: true }).click();
+		} else await menu.getByRole('link', { name: area }).click();
+		await expect(page).toHaveURL(url, NAV_TIMEOUT);
+		await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible(NAV_TIMEOUT);
+		await expectNoErrorScreen(page);
+		await expect(areaLinks(railOf())).toHaveText([...opts.areas]);
 		await railOf().getByRole('link', { name: 'Phone', exact: true }).click();
 		await expect(page).toHaveURL(/\/phone$/, NAV_TIMEOUT);
 		await expect(page.locator('.np-app')).toBeVisible(NAV_TIMEOUT);

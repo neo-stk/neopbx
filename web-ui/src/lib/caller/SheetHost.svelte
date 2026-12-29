@@ -1,6 +1,7 @@
 <!--
-  The caller's sheets, one at a time (ui.sheet): status, phone system,
-  audio devices, the keypad of a call, transfer and add a person. Each is
+  The caller's sheets, one at a time (ui.sheet): the person's own (status,
+  account, help, sign out), the rest of the menu on a phone, the phone
+  system, audio devices, the keypad of a call, transfer and add a person. Each is
   the one Sheet: a bottom sheet on the phone, a popover next to its
   control elsewhere. Every action says near the call or the pad whether it
   worked (ui.say).
@@ -10,13 +11,17 @@
 	import { desktopSystems } from '#lib/desktop/systems.svelte.ts';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { goto } from '$app/navigation';
 	import { link } from '#lib/nav.ts';
+	import { signOut } from '#lib/shell/sign-out.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import Btn from './Btn.svelte';
 	import ForwardRows from './ForwardRows.svelte';
 	import Keypad from './Keypad.svelte';
 	import LineRow from './LineRow.svelte';
+	import { areaLinks, arrive, leavesCall, menuPlaces, placeCount } from './menu.svelte.ts';
+	import { mini } from './mini.svelte.ts';
 	import MoveCallSheet from './MoveCallSheet.svelte';
 	import Option from './Option.svelte';
 	import { statusMark } from './people.ts';
@@ -25,14 +30,20 @@
 	import Rows from './Rows.svelte';
 	import Sheet from './Sheet.svelte';
 	import { myStatus } from './status.svelte.ts';
-	import { ui, upCalls } from './ui.svelte.ts';
+	import { ui } from './ui.svelte.ts';
 	import { MOVE_MOBILE_ID, moveDevices } from './views.ts';
 	import { viewport } from './viewport.svelte.ts';
+
+	let { onhelp }: { onhelp: () => void } = $props();
 
 	const phone = $derived(caller.phone);
 	const snap = $derived(phone?.snapshot ?? null);
 	const kind = $derived(ui.sheet?.kind ?? null);
-	const call = $derived(phone?.currentCall ?? upCalls(snap)[0] ?? null);
+	const call = $derived(ui.currentCall());
+	// A sheet acts on the call it was opened for, never on one that came in its place
+	$effect(() => {
+		if (ui.sheet?.call && ui.sheet.call !== call?.id) ui.closeSheet();
+	});
 	const callName = $derived(
 		call ? caller.nameOf(call.remote.number, call.remote.name) || formatPhone(call.remote.number) : ''
 	);
@@ -79,7 +90,7 @@
 	}
 
 	const TITLE: Record<string, string> = {
-		status: 'caller.status.title',
+		more: 'phone.more',
 		system: 'caller.system.title',
 		audio: 'caller.call.audio',
 		keypad: 'caller.call.keypad',
@@ -91,9 +102,11 @@
 			? t('webcaller.transfer.title', { name: callName })
 			: kind === 'reply'
 				? t('caller.incoming.reply_title', { name: replyName })
-				: kind
-					? t(TITLE[kind] ?? '')
-					: ''
+				: kind === 'me'
+					? session.raw?.user.display_name || (session.raw?.user.username ?? '')
+					: kind
+						? t(TITLE[kind] ?? '')
+						: ''
 	);
 
 	function deviceName(
@@ -110,6 +123,21 @@
 		if (!ext) return;
 		ui.say(await myStatus.choose(ext.id, s));
 	}
+
+	/** A page outside the caller: it would end a running call, so then it opens in a window of its own */
+	function leave(href: string) {
+		ui.closeSheet();
+		if (leavesCall()) window.open(link(href), '_blank', 'noopener');
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		else void goto(link(href));
+	}
+	function show(href: string) {
+		ui.closeSheet();
+		arrive();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(link(href));
+	}
+	const systems = $derived(desktopSystems.list.length > 1 || desktopSystems.canManage);
 </script>
 
 {#snippet done()}
@@ -131,17 +159,78 @@
 				? replyFoot
 				: done}
 >
-	{#if kind === 'status' && myStatus.current}
-		{@const now = myStatus.current.status}
-		<Rows role="radiogroup" name={t('caller.status.title')}>
-			{#each STATUSES as s (s)}
-				<Option title={myStatus.word(s)} checked={now === s} onpick={() => void chooseStatus(s)}>
-					{#snippet start()}<PresenceMark mark={statusMark(s)} />{/snippet}
-				</Option>
-			{/each}
-		</Rows>
-		<ForwardRows />
-		<LineRow label={t('webcaller.status.forwarding')} glyph="transfer" href={link('/phone/status')} />
+	{#if kind === 'more'}
+		<!-- What the bar of a phone has no room for -->
+		{#each menuPlaces().filter((p) => p.id === 'voicemail' || p.id === 'fax') as p (p.id)}
+			{@const n = placeCount(p.id, 'dial').count}
+			<LineRow
+				label={t(p.key)}
+				glyph={p.glyph}
+				count={n ? formatNumber(n) : ''}
+				onclick={() => show(p.href)}
+			/>
+		{/each}
+		{#each areaLinks() as a (a.area.id)}
+			<LineRow label={a.area.text} glyph={a.glyph} onclick={() => leave(a.area.href)} />
+		{/each}
+		<LineRow label={t('caller.settings.title')} glyph="settings" onclick={() => show('/phone/settings')} />
+		{#if systems}
+			<LineRow
+				label={desktopSystems.active?.name || session.appName}
+				glyph="system"
+				haspopup
+				onclick={() => ui.openSheet('system', null)}
+			/>
+		{/if}
+		<LineRow
+			label={session.raw?.user.display_name || (session.raw?.user.username ?? '')}
+			glyph="person"
+			note={caller.profile?.features.status && myStatus.current ? myStatus.word(myStatus.current.status) : ''}
+			haspopup
+			onclick={() => ui.openSheet('me', null)}
+		/>
+	{:else if kind === 'me'}
+		{#if myStatus.current && caller.profile?.features.status}
+			{@const now = myStatus.current.status}
+			<Rows role="radiogroup" name={t('caller.status.title')}>
+				{#each STATUSES as s (s)}
+					<Option title={myStatus.word(s)} checked={now === s} onpick={() => void chooseStatus(s)}>
+						{#snippet start()}<PresenceMark mark={statusMark(s)} />{/snippet}
+					</Option>
+				{/each}
+			</Rows>
+			<ForwardRows />
+		{/if}
+		<div>
+			{#if mini.kind && !mini.open && viewport.layout !== 'phone'}
+				<!-- The pop-out phone (#402): a small window on top with the dial pad and the call -->
+				<LineRow
+					label={t('caller.mini.popout')}
+					glyph="mini"
+					onclick={() => {
+						ui.closeSheet();
+						void mini.show({ dialer: true });
+					}}
+				/>
+			{/if}
+			<LineRow label={t('account.title')} glyph="person" onclick={() => leave('/account')} />
+			<LineRow
+				label={t('nav.help')}
+				glyph="help"
+				onclick={() => {
+					ui.closeSheet();
+					onhelp();
+				}}
+			/>
+			<LineRow
+				label={t('user_menu.sign_out')}
+				glyph="sign_out"
+				onclick={() => {
+					ui.closeSheet();
+					void signOut();
+				}}
+			/>
+		</div>
 	{:else if kind === 'system'}
 		{@const activeDetail = caller.profile?.extension
 			? t('caller.system.detail', {

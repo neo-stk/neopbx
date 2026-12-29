@@ -2212,6 +2212,7 @@
       "ringing": "Sonne chez {name}…",
       "title": "Ajouter une personne à l’appel"
     },
+    "back": "Retour à la liste",
     "call": {
       "action_not_sent": "Cela n'a pas abouti. Le serveur est injoignable.",
       "add": "Ajouter une personne",
@@ -2243,11 +2244,13 @@
       "mute": "Muet",
       "noise": "Réduction du bruit",
       "on_hold": "En attente {time}",
+      "open_large": "Afficher l’appel en grand",
       "reconnecting": "Reconnexion, {seconds} s",
       "record": "Enregistrer",
       "resume": "Reprendre",
       "second_call": "Deuxième appel",
       "shown": "Numéro affiché : {number}",
+      "shrink": "Réduire l’appel",
       "swap": "Basculer",
       "take_fax": "Prendre en fax",
       "transfer": "Transférer",
@@ -2259,7 +2262,6 @@
       "write": "Écrire un message"
     },
     "close": "Fermer",
-    "close_settings": "Fermer les paramètres",
     "day": {
       "at": "{day}, {time}",
       "today": "Aujourd’hui",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} sonne. Décrochez et l'appel démarre.",
       "show_number": "Numéro affiché",
       "title": "Clavier de numérotation",
-      "tones_sent": "Tonalités envoyées",
-      "tones_to": "Les touches envoient des tonalités à {name}"
+      "tones_sent": "Tonalités envoyées"
     },
     "done": "Terminé",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Envoyé vers la messagerie."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Entrée",
       "hash": "Dièse",
       "star": "Étoile"
     },
     "loading": "Chargement",
+    "menu": {
+      "calls": "Appels",
+      "people": "Personnes"
+    },
     "mic": {
       "allowed": "Microphone autorisé",
       "ask_again": "Redemander",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Mis en parking sur {slot} par {name}",
       "parked": "{name} est mis en parking.",
-      "take": "Reprendre",
-      "waiting": "{name}, attend depuis {time}"
+      "take": "Reprendre"
+    },
+    "person": {
+      "admin_page": "Ouvrir dans Admin",
+      "called_you": "Vous a appelé, {time}",
+      "called_you_on": "Vous a appelé via {line}, {time}",
+      "direct": "Numéro direct",
+      "fax_failed": "Fax non envoyé",
+      "fax_in": "Fax reçu",
+      "fax_out": "Fax envoyé",
+      "more_numbers": "Autres numéros",
+      "new": "Nouveau contact",
+      "recent": "Récents",
+      "save": "Enregistrer le contact",
+      "you_called": "Vous avez appelé, {time}",
+      "you_called_none": "Vous avez appelé, sans réponse",
+      "you_wrote": "Vous : {text}"
     },
     "pick": {
       "colleagues": "Collègues",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Ajouter aux contacts",
-      "back": "Retour aux appels récents",
       "chat_failed": "Impossible d’ouvrir la discussion.",
-      "empty_text": "Les appels que vous passez et recevez sur vos appareils apparaissent ici.",
       "empty_title": "Aucun appel pour l’instant",
-      "fact_call": "Appel",
-      "fact_length": "Durée",
-      "fact_when": "Quand",
       "filter": "Afficher les appels",
-      "line_incoming": "Entrant, {number}",
       "line_incoming_on": "Entrant sur {line}",
-      "line_missed": "Manqué, {number}",
       "line_missed_on": "Manqué sur {line}",
-      "line_outgoing": "Sortant, {number}",
       "mark_handled": "Marquer comme traité",
       "missed_fax": "Appel manqué, ressemblait à un fax",
       "no_extension_title": "Pas encore de poste",
-      "none_incoming": "Aucun appel entrant.",
       "none_missed": "Aucun appel manqué.",
-      "none_outgoing": "Aucun appel sortant.",
       "none_queues": "Aucun appel de file à rappeler.",
       "none_recorded": "Aucun appel enregistré.",
-      "open_dial_pad": "Ouvrir le clavier",
       "queue_waited": "{queue}, a attendu {time}",
-      "queues": "Files",
       "recorded": "Enregistrés",
-      "recording": "Enregistrement",
       "recording_failed": "L'enregistrement de cet appel n'a pas pu être sauvegardé.",
       "recording_pending": "L'enregistrement est encore en préparation.",
       "unseen": "nouveaux appels manqués"
     },
     "search": {
-      "call_number": "Appeler le {number}",
-      "label": "Chercher des personnes, des numéros et des appels",
+      "label": "Nom ou numéro",
       "nothing": "Aucun résultat.",
       "numbers": "Numéros",
-      "open": "Ouvrir",
-      "people": "Personnes",
-      "providers": "Autres systèmes",
-      "recent": "Appels récents",
       "results": "Résultats de la recherche"
     },
     "sections": "Sections",
     "settings": {
-      "console": "Ouvrir la console",
       "input_level": "Niveau d’entrée",
       "last_sent": "Dernière notification {when}",
       "sound": "Son",
@@ -2557,7 +2556,6 @@
       "title": "Tester votre audio"
     },
     "status": {
-      "button": "Votre statut : {status}. Changer de statut",
       "title": "Votre statut"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chat",
-      "dial": "Clavier",
       "fax": "Fax",
-      "recent": "Récents",
       "team": "Équipe",
       "voicemail": "Messagerie"
     },
     "team": {
-      "back": "Retour à l’équipe",
-      "choose_favourites": "Choisissez-les dans Équipe",
       "everyone": "Tout le monde",
       "extension": "Poste",
-      "favourite": "Favori",
-      "favourites_only": "Afficher seulement les favoris",
-      "nobody": "Personne dans l’équipe ne correspond.",
-      "phonebook": "Annuaire",
-      "search": "Chercher dans l’équipe"
+      "phonebook": "Annuaire"
     },
     "transfer": {
       "done": "{name} est maintenant avec {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Transfert de {name} vers {target}"
     },
     "voicemail": {
-      "back": "Retour à la messagerie",
       "delete": "Supprimer",
       "delete_ask": "Supprimer…",
       "delete_message": "Le message est retiré de votre messagerie.",
@@ -2607,9 +2596,7 @@
       "none": "Aucun message.",
       "none_heard": "Aucun message écouté.",
       "none_new": "Aucun nouveau message.",
-      "transcript": "Transcription",
-      "transcript_pending": "La transcription est en cours.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "La transcription est en cours."
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "État inconnu"
     },
     "contacts": {
-      "actions_for": "Actions pour {name}",
       "add": "Ajouter un contact",
       "add_to": "Ajouter à",
       "added": "{name} a été ajouté.",
       "added_at": "{name} a été ajouté chez {provider}.",
-      "call_kind": "Appeler : {kind}",
-      "colleagues": "Collègues",
       "colleagues_failed": "Les collègues n'ont pas pu être chargés.",
       "company": "Entreprise",
       "delete": "Supprimer",
@@ -14068,7 +14052,6 @@
       "delete_message": "Le contact et ses numéros sont retirés de l'annuaire.",
       "delete_title": "Supprimer {name} ?",
       "deleted": "{name} a été supprimé.",
-      "edit": "Modifier…",
       "edit_title": "Modifier le contact",
       "email": "E-mail",
       "empty_company": "L'annuaire de l'entreprise est vide.",
@@ -14115,7 +14098,6 @@
       "add": "Ajouter aux favoris",
       "added": "{name} est maintenant un favori.",
       "call_name": "Appeler {name}",
-      "empty": "Pas encore de favoris.",
       "failed": "Les favoris n'ont pas pu être enregistrés.",
       "pickup": "Intercepter",
       "pickup_name": "Intercepter l'appel qui sonne chez {name}",
@@ -14137,7 +14119,6 @@
       "announce": "Appel entrant de {name}",
       "answer": "Répondre",
       "decline": "Refuser",
-      "holds_current": "Répondre met votre appel en cours en attente.",
       "title": "Appel entrant"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "Le statut n'a pas pu être modifié.",
       "changed": "Votre statut est maintenant : {status}.",
       "custom_1": "Déjeuner",
-      "custom_2": "Déplacement",
-      "forwarding": "Règles de renvoi"
+      "custom_2": "Déplacement"
     },
     "take_over": "Utiliser le téléphone ici",
     "title": "Téléphone",

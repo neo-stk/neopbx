@@ -2212,6 +2212,7 @@
       "ringing": "{name} çalıyor…",
       "title": "Aramaya bir kişi ekle"
     },
+    "back": "Listeye dön",
     "call": {
       "action_not_sent": "Bu gerçekleşmedi. Sunucuya ulaşılamıyor.",
       "add": "Kişi ekle",
@@ -2243,11 +2244,13 @@
       "mute": "Sessiz",
       "noise": "Gürültü azaltma",
       "on_hold": "Beklemede {time}",
+      "open_large": "Görüşmeyi büyük göster",
       "reconnecting": "Yeniden bağlanıyor, {seconds} sn",
       "record": "Kaydet",
       "resume": "Sürdür",
       "second_call": "İkinci arama",
       "shown": "Görünen: {number}",
+      "shrink": "Görüşmeyi küçült",
       "swap": "Değiştir",
       "take_fax": "Faks olarak al",
       "transfer": "Aktar",
@@ -2259,7 +2262,6 @@
       "write": "Bir mesaj yazın"
     },
     "close": "Kapat",
-    "close_settings": "Ayarları kapat",
     "day": {
       "at": "{day}, {time}",
       "today": "Bugün",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} çalıyor. Açın, arama başlasın.",
       "show_number": "Gösterilen numara",
       "title": "Tuş takımı",
-      "tones_sent": "Gönderilen tonlar",
-      "tones_to": "Tuşlar {name} kişisine ton gönderir"
+      "tones_sent": "Gönderilen tonlar"
     },
     "done": "Tamam",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Sesli mesaja gönderildi."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Kare",
       "star": "Yıldız"
     },
     "loading": "Yükleniyor",
+    "menu": {
+      "calls": "Aramalar",
+      "people": "Kişiler"
+    },
     "mic": {
       "allowed": "Mikrofona izin verildi",
       "ask_again": "Yeniden sor",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "{name} tarafından {slot} üzerine park edildi",
       "parked": "{name} park edildi.",
-      "take": "Geri al",
-      "waiting": "{name}, bekliyor {time}"
+      "take": "Geri al"
+    },
+    "person": {
+      "admin_page": "Yönetimde aç",
+      "called_you": "Seni aradı, {time}",
+      "called_you_on": "Seni {line} üzerinden aradı, {time}",
+      "direct": "Doğrudan numara",
+      "fax_failed": "Faks gönderilmedi",
+      "fax_in": "Faks alındı",
+      "fax_out": "Faks gönderildi",
+      "more_numbers": "Daha fazla numara",
+      "new": "Yeni kişi",
+      "recent": "Son",
+      "save": "Kişiyi kaydet",
+      "you_called": "Aradın, {time}",
+      "you_called_none": "Aradın, yanıtlanmadı",
+      "you_wrote": "Sen: {text}"
     },
     "pick": {
       "colleagues": "İş arkadaşları",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Kişilere ekle",
-      "back": "Son aramalara dön",
       "chat_failed": "Sohbet açılamadı.",
-      "empty_text": "Cihazlarında yaptığın ve aldığın aramalar burada görünür.",
       "empty_title": "Henüz arama yok",
-      "fact_call": "Arama",
-      "fact_length": "Süre",
-      "fact_when": "Ne zaman",
       "filter": "Aramaları göster",
-      "line_incoming": "Gelen, {number}",
       "line_incoming_on": "{line} hattından gelen",
-      "line_missed": "Cevapsız, {number}",
       "line_missed_on": "{line} hattından cevapsız",
-      "line_outgoing": "Giden, {number}",
       "mark_handled": "İşlendi olarak işaretle",
       "missed_fax": "Cevapsız arama, faks makinesi gibi duyuldu",
       "no_extension_title": "Henüz dahili yok",
-      "none_incoming": "Gelen arama yok.",
       "none_missed": "Cevapsız arama yok.",
-      "none_outgoing": "Giden arama yok.",
       "none_queues": "Takip edilecek kuyruk çağrısı yok.",
       "none_recorded": "Kaydedilmiş arama yok.",
-      "open_dial_pad": "Tuş takımını aç",
       "queue_waited": "{queue}, bekledi {time}",
-      "queues": "Kuyruklar",
       "recorded": "Kaydedilen",
-      "recording": "Kayıt",
       "recording_failed": "Bu aramanın kaydı kaydedilemedi.",
       "recording_pending": "Kayıt hâlâ hazırlanıyor.",
       "unseen": "yeni cevapsız arama"
     },
     "search": {
-      "call_number": "{number} numarasını ara",
-      "label": "Kişi, numara ve arama ara",
+      "label": "Ad veya numara",
       "nothing": "Eşleşen bir şey yok.",
       "numbers": "Numaralar",
-      "open": "Aç",
-      "people": "Kişiler",
-      "providers": "Diğer sistemler",
-      "recent": "Son aramalar",
       "results": "Arama sonuçları"
     },
     "sections": "Bölümler",
     "settings": {
-      "console": "Konsolu aç",
       "input_level": "Giriş seviyesi",
       "last_sent": "Son bildirim {when}",
       "sound": "Ses",
@@ -2557,7 +2556,6 @@
       "title": "Sesini test et"
     },
     "status": {
-      "button": "Durumun: {status}. Durumu değiştir",
       "title": "Durumun"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Sohbet",
-      "dial": "Tuş takımı",
       "fax": "Faks",
-      "recent": "Son",
       "team": "Ekip",
       "voicemail": "Sesli mesaj"
     },
     "team": {
-      "back": "Ekibe dön",
-      "choose_favourites": "Onları Ekip bölümünden seç",
       "everyone": "Herkes",
       "extension": "Dahili",
-      "favourite": "Favori",
-      "favourites_only": "Yalnızca favorileri göster",
-      "nobody": "Ekipte eşleşen kimse yok.",
-      "phonebook": "Telefon rehberi",
-      "search": "Ekipte ara"
+      "phonebook": "Telefon rehberi"
     },
     "transfer": {
       "done": "{name} şimdi {target} ile görüşüyor",
@@ -2592,7 +2582,6 @@
       "sent": "{name}, {target} kişisine aktarılıyor"
     },
     "voicemail": {
-      "back": "Sesli mesaja dön",
       "delete": "Sil",
       "delete_ask": "Sil…",
       "delete_message": "Mesaj sesli mesaj kutundan kaldırılır.",
@@ -2607,9 +2596,7 @@
       "none": "Mesaj yok.",
       "none_heard": "Dinlenmiş mesaj yok.",
       "none_new": "Yeni mesaj yok.",
-      "transcript": "Metin dökümü",
-      "transcript_pending": "Metin dökümü yazılıyor.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "Metin dökümü yazılıyor."
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "Durum bilinmiyor"
     },
     "contacts": {
-      "actions_for": "{name} için işlemler",
       "add": "Kişi ekle",
       "add_to": "Şuraya ekle",
       "added": "{name} eklendi.",
       "added_at": "{name}, {provider} üzerinde eklendi.",
-      "call_kind": "Ara: {kind}",
-      "colleagues": "İş arkadaşları",
       "colleagues_failed": "İş arkadaşları yüklenemedi.",
       "company": "Şirket",
       "delete": "Sil",
@@ -14068,7 +14052,6 @@
       "delete_message": "Kişi ve numaraları rehberden kaldırılır.",
       "delete_title": "{name} silinsin mi?",
       "deleted": "{name} silindi.",
-      "edit": "Düzenle…",
       "edit_title": "Kişiyi düzenle",
       "email": "E-posta",
       "empty_company": "Şirket rehberi boş.",
@@ -14115,7 +14098,6 @@
       "add": "Sık kullanılanlara ekle",
       "added": "{name} artık sık kullanılanlarda.",
       "call_name": "{name} kişisini ara",
-      "empty": "Henüz sık kullanılan yok.",
       "failed": "Sık kullanılanlar kaydedilemedi.",
       "pickup": "Devral",
       "pickup_name": "{name} kişisinde çalan aramayı devral",
@@ -14137,7 +14119,6 @@
       "announce": "{name} arıyor",
       "answer": "Yanıtla",
       "decline": "Reddet",
-      "holds_current": "Yanıtlamak mevcut aramanı bekletir.",
       "title": "Gelen arama"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "Durum değiştirilemedi.",
       "changed": "Durumun artık {status}.",
       "custom_1": "Öğle yemeği",
-      "custom_2": "İş seyahati",
-      "forwarding": "Yönlendirme kuralları"
+      "custom_2": "İş seyahati"
     },
     "take_over": "Telefonu burada kullan",
     "title": "Telefon",

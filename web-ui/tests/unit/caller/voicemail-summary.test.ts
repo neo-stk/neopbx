@@ -10,7 +10,7 @@ vi.mock('../../../src/lib/api/speech.ts', async (original) => ({
 	getTranscript
 }));
 
-const VoicemailDetail = (await import('../../../src/lib/caller/VoicemailDetail.svelte')).default;
+const VoicemailMessage = (await import('../../../src/lib/caller/VoicemailMessage.svelte')).default;
 
 afterEach(() => {
 	cleanup();
@@ -32,12 +32,15 @@ const message = (over: Partial<Message> = {}) =>
 
 test('a message with a transcript shows its summary under it (#604)', async () => {
 	getTranscript.mockResolvedValue({ summary_state: 'done', summary: 'The VPN is down.' } as SpeechResult);
-	render(VoicemailDetail, { message: message(), side: true });
+	render(VoicemailMessage, { message: message(), ondeleted: () => undefined });
 	expect(await screen.findByText('The VPN is down.')).toBeInTheDocument();
 	expect(getTranscript).toHaveBeenCalledWith('voicemail', '7', expect.anything());
 });
 
 test('a message without a transcript asks for no summary', () => {
-	render(VoicemailDetail, { message: message({ transcript: '', transcript_status: '' }), side: true });
+	render(VoicemailMessage, {
+		message: message({ transcript: '', transcript_status: '' }),
+		ondeleted: () => undefined
+	});
 	expect(getTranscript).not.toHaveBeenCalled();
 });

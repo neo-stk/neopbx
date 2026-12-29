@@ -1,25 +1,20 @@
 <!--
-  A call that rings here: who, the number, which line was called when it
-  is known, Decline and Answer. On the phone (`panel` false) it fills the
-  screen with the name in the middle and Decline and Answer as 72 px
-  circles at the bottom. On the desktop it is the top of the call column,
-  with pills. Send to voicemail and Reply stay quiet words.
-  Answer takes the focus, so Enter answers; Escape declines (the layout's
-  keyboard map). `othersUp` says that answering holds the current call.
+  A call that rings here with no other one up: who, the number, which line
+  was called when it is known, and Decline and Answer as 72 px circles. It
+  fills the screen of a phone and the page elsewhere, whose content waits
+  behind it. Send to voicemail and Reply stay quiet words. Answer takes the
+  focus, so Enter answers; Escape declines (the layout's keyboard map).
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Avatar from './Avatar.svelte';
-	import Pill from './Pill.svelte';
 	import RoundAction from './RoundAction.svelte';
 	import DoorPicture from './DoorPicture.svelte';
 	import type { DoorView, RingingView } from './types.ts';
 
 	interface Props {
 		call: RingingView;
-		panel?: boolean;
-		othersUp?: boolean;
 		/** Answer takes the focus when it shows, so Enter answers */
 		autofocus?: boolean;
 		/** A door station rings: its camera stands where the picture of a person would */
@@ -30,17 +25,7 @@
 		onreply?: (anchor: HTMLElement | null) => void;
 	}
 
-	let {
-		call,
-		panel = false,
-		othersUp = false,
-		autofocus = true,
-		door = null,
-		onanswer,
-		ondecline,
-		onvoicemail,
-		onreply
-	}: Props = $props();
+	let { call, autofocus = true, door = null, onanswer, ondecline, onvoicemail, onreply }: Props = $props();
 
 	let answer = $state<HTMLButtonElement | null>(null);
 	onMount(() => {
@@ -48,10 +33,7 @@
 	});
 </script>
 
-<section
-	class={['np-incoming', panel && 'panel']}
-	aria-label={t('webcaller.incoming.announce', { name: call.name })}
->
+<section class="np-incoming" aria-label={t('webcaller.incoming.announce', { name: call.name })}>
 	<div class="party">
 		{#if door?.camera}
 			<DoorPicture call={door.call} name={door.name}
@@ -64,7 +46,6 @@
 		{#if call.detail}<p class="meta">{call.detail}</p>{/if}
 		{#if call.line}<p class="line">{call.line}</p>{/if}
 	</div>
-	{#if othersUp}<p class="note">{t('webcaller.incoming.holds_current')}</p>{/if}
 	{#if onvoicemail || onreply}
 		<div class="quiet-actions">
 			{#if onvoicemail}
@@ -85,41 +66,21 @@
 		</div>
 	{/if}
 	<div class="actions">
-		{#if panel}
-			<Pill
-				tone="red"
-				glyph="end"
-				tall
-				label={t('webcaller.incoming.decline')}
-				keyshortcuts="Escape"
-				onclick={ondecline}
-			/>
-			<Pill
-				tone="lime"
-				glyph="call"
-				tall
-				label={t('webcaller.incoming.answer')}
-				keyshortcuts="Enter"
-				bind:element={answer}
-				onclick={onanswer}
-			/>
-		{:else}
-			<RoundAction
-				tone="red"
-				glyph="end"
-				label={t('webcaller.incoming.decline')}
-				keyshortcuts="Escape"
-				onclick={ondecline}
-			/>
-			<RoundAction
-				tone="lime"
-				glyph="call"
-				label={t('webcaller.incoming.answer')}
-				keyshortcuts="Enter"
-				bind:element={answer}
-				onclick={onanswer}
-			/>
-		{/if}
+		<RoundAction
+			tone="red"
+			glyph="end"
+			label={t('webcaller.incoming.decline')}
+			keyshortcuts="Escape"
+			onclick={ondecline}
+		/>
+		<RoundAction
+			tone="lime"
+			glyph="call"
+			label={t('webcaller.incoming.answer')}
+			keyshortcuts="Enter"
+			bind:element={answer}
+			onclick={onanswer}
+		/>
 	</div>
 </section>
 
@@ -127,8 +88,11 @@
 	.np-incoming {
 		display: flex;
 		flex-direction: column;
+		width: 100%;
+		max-width: 560px;
 		min-height: 100%;
-		padding: 0 var(--np-space-5) var(--np-space-5);
+		margin-inline: auto;
+		padding: var(--np-space-5);
 	}
 	.party {
 		margin: auto 0;
@@ -150,11 +114,6 @@
 		color: var(--np-ink-2);
 		font-variant-numeric: var(--np-numbers);
 	}
-	.note {
-		margin: 0 0 var(--np-space-3);
-		color: var(--np-ink-2);
-		text-align: center;
-	}
 	.quiet-actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -171,7 +130,7 @@
 		border-radius: var(--np-radius-m);
 		background: none;
 		color: var(--np-ink-2);
-		font-size: var(--np-size-2);
+		font: inherit;
 		font-weight: 500;
 		line-height: var(--np-line-2);
 		cursor: pointer;
@@ -187,50 +146,19 @@
 			color: var(--np-ink);
 		}
 	}
+	/* Beside a page there is room: the actions stand under the name, not at the bottom edge */
+	@media (min-width: 720px) {
+		.np-incoming {
+			justify-content: center;
+		}
+		.np-incoming > .party {
+			margin: 0;
+		}
+	}
 	.actions {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		justify-items: center;
 		margin-top: var(--np-space-5);
-	}
-	.panel {
-		min-height: 0;
-		padding: var(--np-space-5) var(--np-space-5) var(--np-space-5);
-		border-bottom: 1px solid var(--np-line);
-	}
-	.panel .party {
-		margin: 0;
-		text-align: start;
-	}
-	.panel .party > :global(.np-avatar) {
-		width: 48px;
-		height: 48px;
-		margin: 0 0 var(--np-space-3);
-	}
-	.panel .name {
-		font-size: var(--np-size-4);
-		line-height: var(--np-line-4);
-	}
-	.panel .meta,
-	.panel .line {
-		margin-top: 0;
-	}
-	.panel .note {
-		margin: var(--np-space-3) 0 0;
-		text-align: start;
-	}
-	.panel .quiet-actions {
-		justify-content: flex-start;
-		margin: var(--np-space-2) calc(var(--np-space-3) * -1) 0;
-	}
-	.panel .actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--np-space-2);
-		margin-top: var(--np-space-3);
-	}
-	.panel .actions > :global(.np-pill) {
-		flex: 1 1 0;
-		min-width: max-content;
 	}
 </style>

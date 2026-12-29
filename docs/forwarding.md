@@ -89,7 +89,7 @@ colleagues do not. Queues keep to their agents' log-ins: do not disturb logs an 
 and a logged-out agent is not rung for a call-back either ([queues.md](queues.md)).
 
 The web caller and the phone app learn of such a call from `may_be_callback` of `GET /api/me/calls`:
-**Transfer** and **Add person** then let people pick a colleague in do not disturb. Send now hands the call
+**Transfer** and **Add person** then let people pick a colleague in do not disturb. Transfer now hands the call
 over and Add to call goes through `POST /api/calls/{id}/add`, so the phone system rings the colleague for the
 outside call. **Ask first** stays off for them: it is a call between colleagues, which do not disturb refuses.
 

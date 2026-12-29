@@ -226,6 +226,8 @@ func init() {
 			Body: map[string]any{"journal_retention_days": 30}},
 		contract.Case{Name: "refused-delete-missing", Method: "DELETE", Path: "/api/refused-ranges/999999999", Roles: contract.Roles("owner")},
 		contract.Case{Name: "calls", Path: "/api/calls", Query: url.Values{"limit": {"2"}}},
+		contract.Case{Name: "history", Path: "/api/me/history", Query: url.Values{"number": {"030 23125 417"}, "extension_id": {"3"}, "limit": {"5"}}},
+		contract.Case{Name: "history-nobody", Path: "/api/me/history", Roles: contract.Roles("user")},
 		contract.Case{Name: "missed-calls", Path: "/api/me/missed-calls"},
 		contract.Case{Name: "missed-calls-seen", Method: "POST", Path: "/api/me/missed-calls/seen", Body: map[string]any{}},
 		contract.Case{

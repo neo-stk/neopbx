@@ -44,7 +44,7 @@ async function openApp(page: Page, state = 'registered'): Promise<void> {
 	// The first run's audio test is done in this browser
 	await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
 	await page.goto('/phone');
-	await expect(page.getByRole('group', { name: 'Keys' })).toBeVisible();
+	await expect(page.getByRole('combobox', { name: 'Name or number' })).toBeVisible();
 	await expect
 		.poll(
 			() =>
@@ -60,17 +60,22 @@ async function openApp(page: Page, state = 'registered'): Promise<void> {
 		.toBe('online');
 }
 
-/** Dials a number on the pad and presses Call; the phone answers; both hear each other. */
-async function dialFromPad(
+/** Signs out from the sheet behind the person's name in the menu, and says yes to the question. */
+async function signOutFromMenu(page: Page): Promise<void> {
+	await page.locator('.np-menu .me').click();
+	await page.locator('[data-sheet="me"]').getByRole('button', { name: 'Sign out' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+}
+
+/** Dials a number in the field and presses Call; the phone answers; both hear each other. */
+async function dialFromField(
 	page: Page,
 	number: string,
 	device: string
 ): Promise<{ id: string; far: PhoneCall; farTone: number }> {
 	const far = phone(device);
 	const farTone = await far.tone();
-	const pad = page.getByRole('group', { name: 'Keys' });
-	for (const key of number) await pad.getByRole('button', { name: key, exact: true }).click();
-	await expect(page.getByRole('status', { name: number })).toBeVisible();
+	await page.getByRole('combobox', { name: 'Name or number' }).fill(number);
 	await page.locator('.np-call-button').click();
 	const id = await newestCallId(page);
 	const incoming = await far.waitCall();
@@ -82,11 +87,11 @@ async function dialFromPad(
 	return { id, far: incoming, farTone };
 }
 
-test('the app calls a phone from the dial pad; mute, hold and Hang up work from the call screen', async ({
+test('the app calls a phone from the field; mute, hold and Hang up work from the bar of the call', async ({
 	page
 }) => {
 	await openApp(page);
-	const { id, far, farTone } = await dialFromPad(page, '202', 'b1');
+	const { id, far, farTone } = await dialFromField(page, '202', 'b1');
 	await expect(page.getByRole('timer', { name: 'Call duration' })).toBeVisible();
 	await expectNoAxeViolations(page);
 
@@ -97,11 +102,10 @@ test('the app calls a phone from the dial pad; mute, hold and Hang up work from 
 	await mute.click();
 	await far.do('hears-only', { hz: BROWSER_TONE });
 
-	const hold = page.getByRole('button', { name: 'Hold' });
-	await hold.click();
+	await page.getByRole('button', { name: 'Hold' }).click();
 	await expectCallState(page, id, 'held');
 	await far.do('hears-other');
-	await hold.click();
+	await page.getByRole('button', { name: 'Resume' }).click();
 	await expectCallState(page, id, 'active');
 	await browserHearsOnly(page, id, farTone);
 
@@ -114,10 +118,8 @@ test('signing out during a call ends it on the phone too, not only in the browse
 	page
 }) => {
 	await openApp(page);
-	const { far } = await dialFromPad(page, '202', 'b1');
-	await page.getByRole('button', { name: 'More' }).click();
-	await page.getByRole('menuitem', { name: 'Sign out' }).click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+	const { far } = await dialFromField(page, '202', 'b1');
+	await signOutFromMenu(page);
 	// The BYE went out before the server closed the socket with the session:
 	// the phone hangs up within the step's 20 s, not after Asterisk's 45 s
 	// of no audio
@@ -133,9 +135,7 @@ for (const [what, leave] of [
 		async (page: Page) => {
 			const second = await page.context().newPage();
 			await openApp(second, 'other_tab');
-			await second.getByRole('button', { name: 'More' }).click();
-			await second.getByRole('menuitem', { name: 'Sign out' }).click();
-			await second.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+			await signOutFromMenu(second);
 		}
 	],
 	// Ended through the API: no tab is told
@@ -144,7 +144,7 @@ for (const [what, leave] of [
 ] as const)
 	test(`${what} during a call ends it on the phone too (#1834)`, async ({ page }) => {
 		await openApp(page);
-		const { far } = await dialFromPad(page, '202', 'b1');
+		const { far } = await dialFromField(page, '202', 'b1');
 		await leave(page);
 		await far.do('wait-ended');
 	});
@@ -164,8 +164,7 @@ for (const [what, leave] of [
 			)
 		);
 		await openApp(page);
-		const pad = page.getByRole('group', { name: 'Keys' });
-		for (const key of '202') await pad.getByRole('button', { name: key, exact: true }).click();
+		await page.getByRole('combobox', { name: 'Name or number' }).fill('202');
 		await page.locator('.np-call-button').click();
 		await inviteOut;
 		await leave(page);
@@ -185,7 +184,7 @@ for (const [what, leave] of [
 // person can: the server leaves it to Asterisk's 45 s of no audio
 test('a reload during a call does not hang it up (#1834)', async ({ page }) => {
 	await openApp(page);
-	const { far } = await dialFromPad(page, '202', 'b1');
+	const { far } = await dialFromField(page, '202', 'b1');
 	await openApp(page);
 	// Past the 5 s the server gives a page that said it leaves
 	await page.waitForTimeout(8_000);
@@ -212,10 +211,9 @@ test('an incoming call shows Answer and Decline; Answer takes it, the keypad sen
 	await browserHearsOnly(page, id, benTone);
 	await out.do('hears-only', { hz: BROWSER_TONE });
 
-	// On the desktop the keypad is the left column, always on the screen: its keys send tones to the call
-	await expect(page.getByRole('button', { name: 'Keypad' })).toHaveCount(0);
-	await expect(page.getByText(/^Keys send tones to /)).toBeVisible();
-	const pad = page.locator('.np-dial-col').getByRole('group', { name: 'Keys' });
+	// The keypad of the call opens under its button and sends tones, the field above dials
+	await page.getByRole('button', { name: 'Keypad' }).click();
+	const pad = page.getByRole('dialog', { name: 'Keypad' }).getByRole('group', { name: 'Keys' });
 	for (const key of ['1', '5', 'Hash']) await pad.getByRole('button', { name: key, exact: true }).click();
 	await out.do('wait-dtmf', { keys: '15#' });
 	await out.do('hangup');
@@ -224,11 +222,10 @@ test('an incoming call shows Answer and Decline; Answer takes it, the keypad sen
 
 test('a call to a number nobody has ends at once and says why', async ({ page }) => {
 	await openApp(page);
-	const pad = page.getByRole('group', { name: 'Keys' });
-	for (const key of '2999') await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('2999');
 	await page.locator('.np-call-button').click();
-	// In place on the dial pad, and still there after the short notices would have gone
-	const why = page.locator('.np-dial .failed');
+	// In place under the field, and still there after the short notices would have gone
+	const why = page.locator('.np-top .line');
 	await expect(why).toHaveText('This number does not exist.');
 	await page.waitForTimeout(3500);
 	await expect(why).toHaveText('This number does not exist.');
@@ -246,7 +243,7 @@ test('Decline refuses a ringing call', async ({ page }) => {
 
 test('a call that rings during another one is answered and the first waits on hold', async ({ page }) => {
 	await openApp(page);
-	const { id: first, far: ben } = await dialFromPad(page, '202', 'b1');
+	const { id: first, far: ben } = await dialFromField(page, '202', 'b1');
 	const cleo = phone('c1');
 	const cleoTone = await cleo.tone();
 	const out = await cleo.dial('201');
@@ -274,14 +271,14 @@ test('a call that rings during another one is answered and the first waits on ho
 
 test('Transfer now from the call screen hands the phone to another one', async ({ page }) => {
 	await openApp(page);
-	const { id, far, farTone } = await dialFromPad(page, '202', 'b1');
+	const { id, far, farTone } = await dialFromField(page, '202', 'b1');
 	const cleo = phone('c1');
 	const cleoTone = await cleo.tone();
 	await page.getByRole('group', { name: 'Call controls' }).getByRole('button', { name: 'Transfer' }).click();
 	const dialog = page.getByRole('dialog', { name: /^Transfer / });
 	await dialog.getByRole('searchbox', { name: 'Find a colleague or type a number' }).fill('203');
 	await dialog.getByRole('radio').filter({ hasText: '203' }).first().click();
-	await dialog.getByRole('button', { name: 'Send now' }).click();
+	await dialog.getByRole('button', { name: 'Transfer now' }).click();
 	const toCleo = await cleo.waitCall();
 	await toCleo.do('answer');
 	await expectCallState(page, id, 'ended');
@@ -298,7 +295,7 @@ test('Ask first calls the target while the first call waits, then Transfer conne
 	page
 }) => {
 	await openApp(page);
-	const { id, far, farTone } = await dialFromPad(page, '202', 'b1');
+	const { id, far, farTone } = await dialFromField(page, '202', 'b1');
 	const cleo = phone('c1');
 	const cleoTone = await cleo.tone();
 	await page.getByRole('group', { name: 'Call controls' }).getByRole('button', { name: 'Transfer' }).click();
@@ -313,7 +310,7 @@ test('Ask first calls the target while the first call waits, then Transfer conne
 	await expectCallState(page, id, 'held');
 	await far.do('hears-other');
 	await browserHearsOnly(page, consult, cleoTone);
-	await page.locator('.np-call .other').getByRole('button', { name: 'Transfer' }).click();
+	await page.locator('.np-call-row').getByRole('button', { name: 'Transfer' }).click();
 	await far.do('hears-only', { hz: cleoTone });
 	await toCleo.do('hears-only', { hz: farTone });
 	await expectCallState(page, id, 'ended');
@@ -325,9 +322,9 @@ test('the call screen shows the connection only when it goes bad, and how long a
 	page
 }) => {
 	await openApp(page);
-	const { id, far, farTone } = await dialFromPad(page, '202', 'b1');
+	const { id, far, farTone } = await dialFromField(page, '202', 'b1');
 	// A good call shows its timer and nothing about the connection
-	const bars = page.locator('.np-call .np-bars');
+	const bars = page.locator('.np-callbar .np-bars');
 	const timer = page.getByRole('timer', { name: 'Call duration' });
 	await expect(timer).toBeVisible();
 	await expect(bars).toHaveCount(0);
@@ -375,8 +372,7 @@ test('an emergency call goes out with the microphone blocked and the call screen
 	});
 	await openApp(page);
 	const operator = phone('operator');
-	const pad = page.getByRole('group', { name: 'Keys' });
-	for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('112');
 	await page.locator('.np-call-button').click();
 	const id = await newestCallId(page);
 	const incoming = await operator.waitCall();
@@ -396,6 +392,47 @@ test('an emergency call goes out with the microphone blocked and the call screen
 	await expectCallState(page, id, 'ended');
 });
 
+// A call without the microphone goes nowhere: what to do lies over the page,
+// and what was typed there is still there after it.
+test('a call that fails for want of the microphone leaves a contact that is being filled in alone', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const w = window as unknown as { micAllowed: boolean };
+		w.micAllowed = false;
+		const md = navigator.mediaDevices;
+		const open = md.getUserMedia.bind(md);
+		md.getUserMedia = (c) =>
+			w.micAllowed ? open(c) : Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+	});
+	await openApp(page);
+	await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'People' }).click();
+	await page.getByRole('link', { name: 'Contacts' }).click();
+	await page.getByRole('button', { name: 'New contact' }).click();
+	const first = page.getByRole('textbox', { name: 'First name' });
+	await first.fill('Ella');
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('202');
+	await page.locator('.np-call-button').click();
+	const again = page.getByRole('button', { name: 'Ask again' });
+	await expect(again).toBeVisible();
+	// Back and Escape lead to the page behind without asking the browser
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(again).toHaveCount(0);
+	await expect(first).toHaveValue('Ella');
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('202');
+	await page.locator('.np-call-button').click();
+	await expect(again).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(again).toHaveCount(0);
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('202');
+	await page.locator('.np-call-button').click();
+	await expect(again).toBeVisible();
+	await page.evaluate(() => ((window as unknown as { micAllowed: boolean }).micAllowed = true));
+	await again.click();
+	await expect(again).toHaveCount(0);
+	await expect(first).toHaveValue('Ella');
+});
+
 // #2598: the person signs out during an emergency call. The session ends at
 // once, the call goes on alone on the page, and its hang-up still arrives.
 test('an emergency call outlives the sign-out: only the call with Mute and Hang up is left, then the sign-in', async ({
@@ -404,17 +441,14 @@ test('an emergency call outlives the sign-out: only the call with Mute and Hang 
 	await openApp(page);
 	const operator = phone('operator');
 	const operatorTone = await operator.tone();
-	const pad = page.getByRole('group', { name: 'Keys' });
-	for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('112');
 	await page.locator('.np-call-button').click();
 	const id = await newestCallId(page);
 	const incoming = await operator.waitCall();
 	await incoming.do('answer');
 	await expectCallState(page, id, 'active');
 
-	await page.getByRole('button', { name: 'More' }).click();
-	await page.getByRole('menuitem', { name: 'Sign out' }).click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+	await signOutFromMenu(page);
 	const only = page.getByTestId('emergency-only');
 	await expect(only).toBeVisible();
 	await expect(page.getByRole('button')).toHaveCount(2);
@@ -452,8 +486,7 @@ test('an emergency call outlives a session that ends elsewhere, and its hang-up 
 	await openApp(page);
 	const operator = phone('operator');
 	const operatorTone = await operator.tone();
-	const pad = page.getByRole('group', { name: 'Keys' });
-	for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('112');
 	await page.locator('.np-call-button').click();
 	const id = await newestCallId(page);
 	const incoming = await operator.waitCall();
@@ -483,15 +516,14 @@ test('112 goes out from an address an admin blocked, and no other call', async (
 	await blockBrowser(true);
 	try {
 		await openApp(page);
-		const pad = page.getByRole('group', { name: 'Keys' });
-		for (const key of '202') await pad.getByRole('button', { name: key, exact: true }).click();
+		await page.getByRole('combobox', { name: 'Name or number' }).fill('202');
 		await page.locator('.np-call-button').click();
 		await expectCallState(page, await newestCallId(page), 'ended');
 		await page.reload();
 		await openApp(page);
 		const operator = phone('operator');
 		const tone = await operator.tone();
-		for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+		await page.getByRole('combobox', { name: 'Name or number' }).fill('112');
 		await page.locator('.np-call-button').click();
 		const id = await newestCallId(page);
 		const incoming = await operator.waitCall();
@@ -517,8 +549,7 @@ test('at a blocked address the call back rings, and signing out leaves it with a
 	try {
 		await openApp(page);
 		const operator = phone('operator');
-		const pad = page.getByRole('group', { name: 'Keys' });
-		for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+		await page.getByRole('combobox', { name: 'Name or number' }).fill('112');
 		await page.locator('.np-call-button').click();
 		const id = await newestCallId(page);
 		const incoming = await operator.waitCall();
@@ -536,9 +567,7 @@ test('at a blocked address the call back rings, and signing out leaves it with a
 		await browserHearsOnly(page, back, serviceTone);
 
 		const refused = page.waitForResponse((r) => r.url().endsWith('/api/auth/logout'));
-		await page.getByRole('button', { name: 'More' }).click();
-		await page.getByRole('menuitem', { name: 'Sign out' }).click();
-		await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+		await signOutFromMenu(page);
 		expect((await refused).status()).toBe(403);
 		// Longer than several checks of the socket
 		await page.waitForTimeout(3000);
@@ -549,6 +578,33 @@ test('at a blocked address the call back rings, and signing out leaves it with a
 	} finally {
 		await blockBrowser(false);
 	}
+});
+
+// Nobody is connected with the emergency service by a transfer: on a call
+// with Ben, 112 is asked first from the Transfer sheet; Ben's row then has
+// Swap, no Transfer, and nothing else calls or hands on while it is up.
+test('the emergency service asked first from the Transfer sheet is handed to nobody', async ({ page }) => {
+	await openApp(page);
+	const { id } = await dialFromField(page, '202', 'b1');
+	const operator = phone('operator');
+	await page.getByRole('group', { name: 'Call controls' }).getByRole('button', { name: 'Transfer' }).click();
+	const sheet = page.getByRole('dialog', { name: /^Transfer / });
+	await sheet.getByRole('searchbox').fill('112');
+	await sheet.getByRole('radio').first().click();
+	await sheet.getByRole('button', { name: 'Ask first' }).click();
+	const incoming = await operator.waitCall();
+	await incoming.do('answer');
+	const waits = page.locator('.np-call-row');
+	await expect(waits.getByRole('button', { name: 'Swap' })).toBeVisible();
+	await expect.poll(() => newestCallId(page)).not.toBe(id);
+	const help = await newestCallId(page);
+	await expectCallState(page, help, 'active');
+	await expect(page.getByRole('button', { name: /^Transfer/ })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Hold', exact: true })).toBeVisible();
+	await phoneDo(page, 'hangup', help);
+	await expectCallState(page, help, 'ended');
+	await phoneDo(page, 'hangup', id);
+	await expectCallState(page, id, 'ended');
 });
 
 // #1904: no call leaves without the connection. An emergency number on the
@@ -568,8 +624,7 @@ test('112 on the dial pad while the connection is down says to use another phone
 			)
 		)
 		.toMatch(/reconnecting|failed/);
-	const pad = page.getByRole('group', { name: 'Keys' });
-	for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('112');
 	const line = page.getByRole('alert');
 	await expect(line).toHaveText(
 		"This phone can't call the emergency services right now. Use another phone, such as a mobile."
@@ -589,7 +644,7 @@ test("a page's stylesheet fails while a call is up: the page says the connection
 	let loads = 0;
 	page.on('load', () => loads++);
 	await openApp(page);
-	const { id, far, farTone } = await dialFromPad(page, '202', 'b1');
+	const { id, far, farTone } = await dialFromField(page, '202', 'b1');
 	const before = loads;
 
 	// The next page's own stylesheet fails once, as when the network changes

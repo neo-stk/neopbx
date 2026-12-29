@@ -42,7 +42,7 @@ async function open(page: Page, who: Colleague): Promise<void> {
 	await serveColleague(page, who);
 	await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
 	await page.goto('/phone');
-	await expect(page.getByRole('group', { name: 'Keys' })).toBeVisible();
+	await expect(page.getByRole('combobox', { name: 'Name or number' })).toBeVisible();
 	await expect
 		.poll(
 			() =>
@@ -67,8 +67,7 @@ async function colleague(browser: Browser, who: Colleague): Promise<Page> {
 
 /** Ada dials a number on the pad and presses Call. */
 async function dial(page: Page, number: string): Promise<string> {
-	const pad = page.getByRole('group', { name: 'Keys' });
-	for (const key of number) await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.getByRole('combobox', { name: 'Name or number' }).fill(number);
 	await page.locator('.np-call-button').click();
 	return newestCallId(page);
 }
@@ -83,6 +82,12 @@ async function answer(page: Page): Promise<string> {
 }
 
 const camera = (page: Page) => page.getByRole('button', { name: 'Camera' });
+
+/** The running call large: the camera's key is there, not on the bar. */
+async function large(page: Page): Promise<void> {
+	await page.locator('.np-callbar').getByRole('button', { name: 'Show the call large' }).click();
+	await expect(page.locator('.np-call')).toBeVisible();
+}
 
 /**
  * The call screen with both pictures in light and dark, on a phone and a
@@ -115,6 +120,8 @@ test('two colleagues see each other, each camera only by its own click', async (
 	const danaId = await answer(dana);
 	await expectCallState(page, id, 'active');
 	await browserHearsOnly(page, id, BROWSER_TONE);
+	await large(page);
+	await large(dana);
 
 	// The server marks the call: both get the camera toggle, nobody's camera is on
 	await expect(camera(page)).toBeVisible({ timeout: 40_000 });
@@ -135,13 +142,10 @@ test('two colleagues see each other, each camera only by its own click', async (
 	await camera(dana).click();
 	await expect.poll(() => showsPictures(page, 'video.far'), { timeout: 20_000 }).toBe(true);
 	await videoShots(page, 'video-call');
-	// On a phone the pictures leave Hang up above both tab bars
+	// On a phone the pictures leave Hang up on the screen
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect.poll(() => showsPictures(page, 'video.far'), { timeout: 10_000 }).toBe(true);
-	const end = await page.getByRole('button', { name: 'Hang up' }).boundingBox();
-	const tabs = await page.getByRole('navigation', { name: 'Sections' }).boundingBox();
-	expect(end && tabs).toBeTruthy();
-	expect(end!.y + end!.height).toBeLessThanOrEqual(tabs!.y);
+	await expect(page.getByRole('button', { name: 'Hang up' })).toBeInViewport({ ratio: 1 });
 	await page.setViewportSize({ width: 1280, height: 900 });
 	// The pictures keep coming, also after the screen changed its layout
 	await page.waitForTimeout(5000);
@@ -177,6 +181,7 @@ test('with its camera on, a call to a desk phone stays audio both ways and offer
 	await phoneDo(page, 'turnOnCamera', id);
 	await browserHearsOnly(page, id, benTone);
 	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	await large(page);
 	// No toggle and no pictures: the server does not mark the call
 	await expect(camera(page)).toHaveCount(0);
 	await expect(page.locator('video')).toHaveCount(0);
@@ -207,6 +212,8 @@ test('a call with a colleague whose department has video calls off stays audio',
 		}
 	}, erikId);
 	expect(erikCamera).toBe('camera_unavailable');
+	await large(page);
+	await large(erik);
 	await page.waitForTimeout(3000);
 	await expect(camera(page)).toHaveCount(0);
 	await expect(camera(erik)).toHaveCount(0);
@@ -282,6 +289,7 @@ test('a video call goes on once the camera is off, and ends when the browser is 
 	const id = await dial(page, '204');
 	const danaId = await answer(dana);
 	await expectCallState(page, id, 'active');
+	await large(page);
 	await expect(camera(page)).toBeVisible({ timeout: 40_000 });
 	await camera(page).click();
 	await expect.poll(() => showsPictures(dana, 'video.far'), { timeout: 20_000 }).toBe(true);

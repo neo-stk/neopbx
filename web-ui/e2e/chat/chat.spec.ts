@@ -212,12 +212,17 @@ test.describe('Chat', () => {
 			await openConversation(page, shown);
 			await page.getByRole('button', { name: 'Conversation actions' }).click();
 			await page.getByRole('button', { name: 'Add to contacts' }).click();
-			const sheet = page.getByRole('dialog', { name: 'Add contact' });
-			await sheet.getByLabel('First name').fill('Greta');
-			await sheet.getByLabel('Last name').fill('Lindqvist');
-			await sheet.getByRole('button', { name: 'Add contact' }).click();
+			// Filled in on the page of the person, over the conversation
+			const form = page.getByRole('form', { name: 'Add contact' });
+			await form.getByRole('textbox', { name: 'First name' }).fill('Greta');
+			await form.getByRole('textbox', { name: 'Last name' }).fill('Lindqvist');
+			await form.getByRole('button', { name: 'Add contact' }).click();
 			await expect(page.getByText('Greta Lindqvist was added.').first()).toBeVisible();
 			// The conversation takes the phonebook's name, and the action is gone
+			await page
+				.getByRole('list', { name: 'Conversations' })
+				.getByRole('button', { name: exactly(shown) })
+				.click();
 			await expect(
 				page.getByRole('heading', { level: 2, name: 'Greta Lindqvist', exact: true })
 			).toBeVisible();
@@ -245,8 +250,17 @@ test.describe('Chat', () => {
 			await expect(page.getByRole('list', { name: 'Conversations' })).toBeVisible();
 			await openConversation(page, 'Clara Fernhill');
 			await expect(thread(page).getByText('Done, it prints again.')).toBeVisible();
-			await page.getByRole('button', { name: 'Back to the conversations' }).click();
-			await expect(page.getByRole('list', { name: 'Conversations' })).toBeVisible();
+			// The list stands beside the conversation; on a phone they take turns
+			const list = page.getByRole('list', { name: 'Conversations' });
+			const back = page.getByRole('button', { name: 'Back to the conversations' });
+			await expect(list).toBeVisible();
+			await expect(back).toHaveCount(0);
+			await page.setViewportSize({ width: 390, height: 844 });
+			await expect(list).toBeHidden();
+			await expect(thread(page).getByText('Done, it prints again.')).toBeVisible();
+			await back.click();
+			await expect(list).toBeVisible();
+			await expect(thread(page)).toHaveCount(0);
 		});
 	});
 

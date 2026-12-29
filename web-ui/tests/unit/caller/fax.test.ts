@@ -21,7 +21,7 @@ import {
 	type FaxProgress
 } from '../../../src/lib/fax/faxes.ts';
 import { ERROR_KEY } from '../../../src/lib/fax/fax.ts';
-import { tabOf } from '../../../src/lib/caller/tabs.ts';
+import { placeOf } from '../../../src/lib/caller/places.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 
 type Strings = Parameters<typeof setStrings>[2];
@@ -79,8 +79,8 @@ function progress(over: Partial<FaxProgress> & Pick<FaxProgress, 'phase'>): FaxP
 
 describe('the fax tab', () => {
 	test('is at /phone/fax', () => {
-		expect(tabOf('/phone/fax', 'wide')).toBe('fax');
-		expect(tabOf('/console/phone/fax/', 'phone')).toBe('fax');
+		expect(placeOf('/phone/fax', 'wide')).toBe('fax');
+		expect(placeOf('/console/phone/fax/', 'phone')).toBe('fax');
 	});
 
 	test('names the other side by the fax, a known name, or the number', () => {

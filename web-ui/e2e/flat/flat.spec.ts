@@ -33,6 +33,10 @@ const CALLER_PAGES = [
 	'/phone/voicemail',
 	'/phone/contacts',
 	'/phone/settings',
+	'/phone/settings/notifications',
+	'/phone/settings/status',
+	'/phone/settings/devices',
+	'/phone/settings/appearance',
 	'/phone/history',
 	// The call states through the demo line (builds with the component kit, as CI's): the round keys
 	// are filled discs without a frame, the other call's actions and a strip's action are pills
@@ -51,9 +55,10 @@ const CALLER_ALLOW: FlatAllow[] = [
 		reason: "the dial pad's keys are a phone's keys: round outlined keys are how people find and hit them"
 	},
 	{
-		selector: '.phone-bottom-rail',
+		selector: '.np-callbar, .np-call-row',
 		kinds: ['box'],
-		reason: 'the area rail at phone width is the frame of the console, as .rail is on a wide screen'
+		reason:
+			'the running call and the calls beside it are one band under the field, on every page (docs/caller-design.md)'
 	}
 ];
 
@@ -208,13 +213,15 @@ test.describe('web caller pages', () => {
 					.catch(() => undefined);
 				// A demo call comes up a moment after the page; two calls need the second answered
 				if (href.includes('demo=')) {
-					await expect(page.locator('.np-incoming, .np-call').first()).toBeVisible({ timeout: 10_000 });
+					await expect(page.locator('.np-incoming, .np-call, .np-callbar').first()).toBeVisible({
+						timeout: 10_000
+					});
 					if (href.endsWith('=two')) {
 						// The demo answers the second call itself 100 ms after it rings: the
 						// button can go while the click waits for it, which is fine
 						const take = page.getByRole('button', { name: 'Hold and answer' });
 						if (await take.isVisible()) await take.click({ timeout: 2_000 }).catch(() => undefined);
-						await expect(page.locator('.np-call .other')).toBeVisible();
+						await expect(page.locator('.np-call-row')).toBeVisible();
 					}
 				}
 				await page.mouse.move(1, run.height - 1);

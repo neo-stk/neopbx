@@ -5,9 +5,7 @@
   (full width on a phone).
 
   `mode` "bottom": it rises from the bottom over a scrim (the phone).
-  `mode` "popover": a box next to `anchor` (the desktop); for a control in
-  the call column (an element inside `.np-live-col`) it opens to the
-  inline-start side of the column, else under or over the control.
+  `mode` "popover": a box next to `anchor` (the desktop), under or over it.
 
   Like the console's sheets it is a modal dialog: labelled by its title,
   focus starts on the first field or the chosen row, Tab stays inside,
@@ -67,7 +65,7 @@
 		(pick ?? el).focus({ preventScroll: true });
 	}
 
-	/** The popover's place: beside the call column, or under or over its control */
+	/** The popover's place: under or over its control */
 	function measure(el: HTMLElement, a: HTMLElement | null) {
 		const margin = 12;
 		const vw = window.innerWidth;
@@ -76,16 +74,6 @@
 		const w = el.offsetWidth;
 		if (!box) {
 			place = { left: Math.max(margin, (vw - w) / 2), top: 72, maxHeight: vh - 72 - margin, side: 'below' };
-			return;
-		}
-		const rtl = document.documentElement.dir === 'rtl';
-		const column = a?.closest('.np-live-col')?.getBoundingClientRect();
-		if (column) {
-			const maxHeight = vh - margin * 2;
-			const h = Math.min(el.scrollHeight, maxHeight);
-			const top = Math.min(Math.max(box.top + box.height / 2 - h / 2, margin), vh - h - margin);
-			const left = rtl ? column.right + 8 : column.left - w - 8;
-			place = { left: Math.max(margin, Math.min(left, vw - w - margin)), top, maxHeight, side: 'beside' };
 			return;
 		}
 		const below = vh - box.bottom - margin - 8;

@@ -178,7 +178,7 @@ async function launch(): Promise<void> {
 	}
 	phone = app.windows().find((w) => w.url().startsWith(origin))!;
 	const username = phone.getByLabel('Username');
-	const fax = phone.getByRole('link', { name: 'Fax', exact: true }).first();
+	const fax = phone.getByRole('link', { name: /^Fax/ }).first();
 	await expect(username.or(fax)).toBeVisible({ timeout: 30_000 });
 	if (await username.isVisible()) await signIn();
 	await expect(fax).toBeVisible({ timeout: 30_000 });
@@ -256,7 +256,7 @@ async function signIn(): Promise<void> {
 	await phone.waitForURL(/\/phone/);
 	// The first sign-in on a device asks to test the audio
 	const audio = phone.getByRole('heading', { level: 1, name: 'Test your audio' });
-	await expect(audio.or(phone.getByRole('link', { name: 'Fax', exact: true }).first())).toBeVisible({ timeout: 30_000 });
+	await expect(audio.or(phone.getByRole('link', { name: /^Fax/ }).first())).toBeVisible({ timeout: 30_000 });
 	if (await audio.isVisible()) await phone.getByRole('button', { name: 'Start' }).click();
 }
 
@@ -315,7 +315,7 @@ test('a printout the print system kept until the printer program ran is offered 
 	await new Promise((r) => setTimeout(r, 3000));
 	expect(heldJobs()).toContain(job);
 	await launch();
-	await phone.getByRole('link', { name: 'Team', exact: true }).first().click();
+	await phone.getByRole('link', { name: 'People', exact: true }).first().click();
 	await phone.waitForURL(/\/phone\/team$/);
 	const offer = phone.getByText(/^1 printout waiting since \d/).first();
 	await expect(offer.or(sheet()).first()).toBeVisible({ timeout: 60_000 });
@@ -325,7 +325,7 @@ test('a printout the print system kept until the printer program ran is offered 
 	await expect.poll(async () => (await notes()).map((n) => n.title)).toContain('1 printout waiting');
 	await phone.waitForTimeout(2000);
 	await expect(sheet()).toBeHidden();
-	await phone.getByRole('link', { name: 'Fax', exact: true }).first().click();
+	await phone.getByRole('link', { name: /^Fax/ }).first().click();
 	await phone.getByRole('button', { name: 'Open', exact: true }).click();
 	await expect(sheet()).toBeVisible();
 	await expect(documents()).toHaveCount(1);
@@ -440,7 +440,7 @@ test('the fax goes to the phone system with every page as printed', async () => 
 });
 
 test('a printout opens the sender with its pages while the web caller shows another tab, and brings the window up from the tray', async () => {
-	await phone.getByRole('link', { name: 'Team', exact: true }).first().click();
+	await phone.getByRole('link', { name: 'People', exact: true }).first().click();
 	await phone.waitForURL(/\/phone\/team$/);
 	// To the tray: the window is hidden, as when its close button was clicked
 	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.hide()));
@@ -495,7 +495,7 @@ test('a printout made while Ben is signed out waits, and is offered at his sign-
 	await said;
 	await phone.waitForTimeout(2000);
 	await expect(sheet()).toBeHidden();
-	await phone.getByRole('link', { name: 'Fax', exact: true }).first().click();
+	await phone.getByRole('link', { name: /^Fax/ }).first().click();
 	await expect(phone.getByText(/^1 printout waiting since \d/).first()).toBeVisible();
 	if (process.env.FAX_SHOTS_DIR) {
 		await expect(phone.getByText(/^1 printout waiting since \d/)).toHaveCount(1);

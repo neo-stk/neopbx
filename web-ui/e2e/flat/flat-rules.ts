@@ -57,6 +57,11 @@ export const ALLOW: FlatAllow[] = [
 		kinds: ['outlined'],
 		reason:
 			"the top bar's search opens the search dialog; it is drawn as the search field it stands for, outlined like every field"
+	},
+	{
+		selector: '.np-row-place.picked',
+		kinds: ['box'],
+		reason: 'the fill of the row that is open beside its list is a state, as on a hovered row'
 	}
 ];
 

@@ -696,6 +696,8 @@ type FaxFilter struct {
 	Direction string
 	Status    string
 	Unread    bool
+	// RemoteNumbers keeps the faxes from and to these numbers.
+	RemoteNumbers []string
 }
 
 // ListFaxes lists the faxes of the boxes an account sees, newest first.
@@ -715,6 +717,12 @@ func ListFaxes(ctx context.Context, q store.Querier, f FaxFilter, limit, offset 
 	}
 	if f.Unread {
 		cond += ` AND f.direction = 'in' AND f.status = 'received' AND f.read_at IS NULL`
+	}
+	if len(f.RemoteNumbers) > 0 {
+		cond += ` AND f.remote_number IN (?` + strings.Repeat(`, ?`, len(f.RemoteNumbers)-1) + `)`
+		for _, n := range f.RemoteNumbers {
+			args = append(args, n)
+		}
 	}
 	// A fax received whose first page has not begun is nobody's yet.
 	cond += ` AND f.status <> 'connecting'`

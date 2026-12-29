@@ -1,9 +1,10 @@
 <!--
-  The caller's conversation list in the Quiet design: search + New button,
-  optional filter chips for agents, and 56 px hairline rows with Avatar,
-  title, message preview and time.
+  The caller's conversations: above them New conversation, the search (a field that opens on demand, so the
+  field on top stays the one people see), the pages that belong to the chat
+  and an agent's filter; then a row for each with its preview and time.
 -->
 <script lang="ts">
+	import { tick, untrack } from 'svelte';
 	import type { ChatConversation, Show } from '#lib/api/chat.ts';
 	import { SHOW_KEY } from '#lib/chat/logic.ts';
 	import { dayKey, formatDate, formatNumber, formatTime } from '#lib/i18n/format.ts';
@@ -13,15 +14,18 @@
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import Avatar from './Avatar.svelte';
 	import { callerChatPreview, callerChatTitle } from './chat-peer.ts';
+	import Btn from './Btn.svelte';
 	import Chips from './Chips.svelte';
+	import IconBtn from './IconBtn.svelte';
 	import Glyph from './Glyph.svelte';
 	import ListState from './ListState.svelte';
+	import ListHead from './ListHead.svelte';
+	import MorePages from './MorePages.svelte';
 	import NewChatSheet from './NewChatSheet.svelte';
 	import { initials } from './people.ts';
 	import Row from './Row.svelte';
 	import SearchField from './SearchField.svelte';
 	import { callerChat } from './chat.svelte.ts';
-	import { viewport } from './viewport.svelte.ts';
 
 	const chat = callerChat.state;
 	const agent = $derived(can('chat.view'));
@@ -31,6 +35,8 @@
 	);
 
 	let query = $derived(chat.search);
+	let searching = $state(untrack(() => chat.search !== ''));
+	let searchField = $state<HTMLInputElement | null>(null);
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let newOpen = $state(false);
 	let newAnchor = $state<HTMLElement | null>(null);
@@ -39,6 +45,14 @@
 		query = val;
 		if (timer) clearTimeout(timer);
 		timer = setTimeout(() => callerChat.setSearch(val.trim()), 200);
+	}
+
+	async function toggleSearch() {
+		searching = !searching;
+		if (searching) {
+			await tick();
+			searchField?.focus();
+		} else if (query) onSearchInput('');
 	}
 
 	function timeLabel(iso: string): string {
@@ -52,39 +66,44 @@
 	}
 </script>
 
-<section class="np-chat-col" aria-label={t('caller.tabs.chat')}>
-	<div class="tools">
+<div class="np-chat-col">
+	<ListHead>
+		<Btn
+			variant="plain"
+			glyph="plus"
+			haspopup
+			onclick={(e) => {
+				newAnchor = e.currentTarget as HTMLElement;
+				newOpen = true;
+			}}>{t('chat.new')}</Btn
+		>
+		{#snippet end()}
+			<IconBtn
+				label={t('chat.search_conversations')}
+				glyph="search"
+				expanded={searching}
+				onclick={() => void toggleSearch()}
+			/>
+			<MorePages ids={['phone-chat', 'phone-meetings']} />
+		{/snippet}
+	</ListHead>
+	{#if searching}
 		<SearchField
+			bind:element={searchField}
 			value={query}
 			label={t('chat.search_conversations')}
 			placeholder={t('chat.search_conversations')}
 			oninput={onSearchInput}
 		/>
-		<button
-			type="button"
-			class="add-btn"
-			aria-label={t('chat.new')}
-			aria-haspopup="dialog"
-			onclick={(e) => {
-				newAnchor = e.currentTarget;
-				newOpen = true;
-			}}
-		>
-			<Glyph name="plus" size={20} />
-		</button>
-	</div>
-
-	{#if showOptions.length > 0}
-		<div class="filters">
-			<Chips
-				label={t('chat.show_label')}
-				options={showOptions}
-				value={chat.show}
-				onchange={(s) => callerChat.setShow(s)}
-			/>
-		</div>
 	{/if}
-
+	{#if showOptions.length}
+		<Chips
+			label={t('chat.show_label')}
+			options={showOptions}
+			value={chat.show}
+			onchange={(v) => callerChat.setShow(v)}
+		/>
+	{/if}
 	{#if agent}<BusyWidgets class="caller-busy" version={chat.conversations} />{/if}
 
 	{#if chat.listLoading && chat.conversations.length === 0}
@@ -108,7 +127,7 @@
 						{title}
 						detail={callerChatPreview(c, t)}
 						strong={c.unread_count > 0}
-						selected={viewport.layout === 'wide' && chat.selectedId === c.id}
+						selected={chat.selectedId === c.id}
 						onclick={() => callerChat.open(c.id)}
 					>
 						{#snippet start()}
@@ -134,43 +153,11 @@
 			{/each}
 		</ul>
 	{/if}
-</section>
+</div>
 
 <NewChatSheet open={newOpen} anchor={newAnchor} onclose={() => (newOpen = false)} onstarted={onStarted} />
 
 <style>
-	.np-chat-col {
-		padding: 0 var(--np-space-4) var(--np-space-5);
-	}
-	.tools {
-		display: flex;
-		gap: var(--np-space-2);
-		padding-top: var(--np-space-3);
-	}
-	.add-btn {
-		display: inline-grid;
-		flex: none;
-		place-items: center;
-		width: var(--np-touch);
-		height: var(--np-touch);
-		padding: 0;
-		border: 0;
-		border-radius: var(--np-radius-round);
-		background: none;
-		color: var(--np-ink-2);
-		cursor: pointer;
-	}
-	.add-btn:hover {
-		background: var(--np-hover);
-		color: var(--np-ink);
-	}
-	.add-btn:focus-visible {
-		outline: 2px solid var(--np-focus);
-		outline-offset: 2px;
-	}
-	.filters {
-		padding-top: var(--np-space-3);
-	}
 	.np-chat-list {
 		margin: var(--np-space-2) 0 0;
 		padding: 0;
@@ -214,7 +201,8 @@
 		font-variant-numeric: var(--np-numbers);
 	}
 	.quiet {
-		margin: var(--np-space-5) 0;
+		margin: 0;
+		padding: var(--np-space-4) var(--np-space-3);
 		color: var(--np-ink-2);
 	}
 	:global(.caller-busy) {

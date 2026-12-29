@@ -96,7 +96,7 @@
 			</div>
 		{:else}
 			<div class="np-actions">
-				<Btn glyph="mobile" disabled={enrolment.busy} onclick={() => void create()}
+				<Btn variant="plain" glyph="mobile" disabled={enrolment.busy} onclick={() => void create()}
 					>{t('app_sign_in.show')}</Btn
 				>
 			</div>
@@ -163,13 +163,10 @@
 		display: block;
 	}
 	.np-label {
-		margin: 0;
-		padding: var(--np-space-4) var(--np-space-1) var(--np-space-2);
-		border-bottom: 1px solid var(--np-line);
-		color: var(--np-ink-2);
-		font-size: var(--np-size-1);
-		font-weight: 500;
-		line-height: var(--np-line-1);
+		margin: 30px 0 6px;
+		font-size: 15px;
+		font-weight: 600;
+		line-height: 20px;
 	}
 	.np-quiet {
 		margin: var(--np-space-3) 0 0;

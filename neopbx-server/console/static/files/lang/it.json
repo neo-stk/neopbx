@@ -2212,6 +2212,7 @@
       "ringing": "Squilla su {name}…",
       "title": "Aggiungi una persona alla chiamata"
     },
+    "back": "Torna all’elenco",
     "call": {
       "action_not_sent": "Non è andato a buon fine. Il server non è raggiungibile.",
       "add": "Aggiungi persona",
@@ -2243,11 +2244,13 @@
       "mute": "Muto",
       "noise": "Riduzione del rumore",
       "on_hold": "In attesa {time}",
+      "open_large": "Mostra la chiamata in grande",
       "reconnecting": "Riconnessione, {seconds} s",
       "record": "Registra",
       "resume": "Riprendi",
       "second_call": "Seconda chiamata",
       "shown": "Mostrato: {number}",
+      "shrink": "Riduci la chiamata",
       "swap": "Scambia",
       "take_fax": "Ricevi come fax",
       "transfer": "Trasferisci",
@@ -2259,7 +2262,6 @@
       "write": "Scrivi un messaggio"
     },
     "close": "Chiudi",
-    "close_settings": "Chiudi le impostazioni",
     "day": {
       "at": "{day}, {time}",
       "today": "Oggi",
@@ -2280,8 +2282,7 @@
       "rings_on": "{device} squilla. Rispondi e la chiamata parte.",
       "show_number": "Numero mostrato",
       "title": "Tastiera",
-      "tones_sent": "Toni inviati",
-      "tones_to": "I tasti inviano toni a {name}"
+      "tones_sent": "Toni inviati"
     },
     "done": "Fatto",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Inviato in segreteria."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Invio",
       "hash": "Cancelletto",
       "star": "Asterisco"
     },
     "loading": "Caricamento",
+    "menu": {
+      "calls": "Chiamate",
+      "people": "Persone"
+    },
     "mic": {
       "allowed": "Microfono consentito",
       "ask_again": "Chiedi di nuovo",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Parcheggiata su {slot} da {name}",
       "parked": "{name} è parcheggiata.",
-      "take": "Riprendi",
-      "waiting": "{name}, in attesa da {time}"
+      "take": "Riprendi"
+    },
+    "person": {
+      "admin_page": "Apri in Admin",
+      "called_you": "Ti ha chiamato, {time}",
+      "called_you_on": "Ti ha chiamato su {line}, {time}",
+      "direct": "Numero diretto",
+      "fax_failed": "Fax non inviato",
+      "fax_in": "Fax ricevuto",
+      "fax_out": "Fax inviato",
+      "more_numbers": "Altri numeri",
+      "new": "Nuovo contatto",
+      "recent": "Recenti",
+      "save": "Salva contatto",
+      "you_called": "Hai chiamato, {time}",
+      "you_called_none": "Hai chiamato, senza risposta",
+      "you_wrote": "Tu: {text}"
     },
     "pick": {
       "colleagues": "Colleghi",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Aggiungi ai contatti",
-      "back": "Torna alle chiamate recenti",
       "chat_failed": "Impossibile aprire la chat.",
-      "empty_text": "Le chiamate che fai e ricevi su uno qualsiasi dei tuoi dispositivi compaiono qui.",
       "empty_title": "Ancora nessuna chiamata",
-      "fact_call": "Chiamata",
-      "fact_length": "Durata",
-      "fact_when": "Quando",
       "filter": "Mostra chiamate",
-      "line_incoming": "In arrivo, {number}",
       "line_incoming_on": "In arrivo su {line}",
-      "line_missed": "Persa, {number}",
       "line_missed_on": "Persa su {line}",
-      "line_outgoing": "In uscita, {number}",
       "mark_handled": "Segna come gestita",
       "missed_fax": "Chiamata persa, sembrava un fax",
       "no_extension_title": "Ancora nessun interno",
-      "none_incoming": "Nessuna chiamata in arrivo.",
       "none_missed": "Nessuna chiamata persa.",
-      "none_outgoing": "Nessuna chiamata in uscita.",
       "none_queues": "Nessuna chiamata in coda da seguire.",
       "none_recorded": "Nessuna chiamata registrata.",
-      "open_dial_pad": "Apri la tastiera",
       "queue_waited": "{queue}, ha atteso {time}",
-      "queues": "Code",
       "recorded": "Registrate",
-      "recording": "Registrazione",
       "recording_failed": "Non è stato possibile salvare la registrazione di questa chiamata.",
       "recording_pending": "La registrazione è ancora in preparazione.",
       "unseen": "nuove chiamate perse"
     },
     "search": {
-      "call_number": "Chiama {number}",
-      "label": "Cerca persone, numeri e chiamate",
+      "label": "Nome o numero",
       "nothing": "Niente corrisponde.",
       "numbers": "Numeri",
-      "open": "Apri",
-      "people": "Persone",
-      "providers": "Altri sistemi",
-      "recent": "Chiamate recenti",
       "results": "Risultati della ricerca"
     },
     "sections": "Sezioni",
     "settings": {
-      "console": "Apri la console",
       "input_level": "Livello di ingresso",
       "last_sent": "Ultima notifica {when}",
       "sound": "Suono",
@@ -2557,7 +2556,6 @@
       "title": "Prova il tuo audio"
     },
     "status": {
-      "button": "Il tuo stato: {status}. Cambia stato",
       "title": "Il tuo stato"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chat",
-      "dial": "Tastiera",
       "fax": "Fax",
-      "recent": "Recenti",
       "team": "Team",
       "voicemail": "Segreteria"
     },
     "team": {
-      "back": "Torna al team",
-      "choose_favourites": "Sceglili in Team",
       "everyone": "Tutti",
       "extension": "Interno",
-      "favourite": "Preferito",
-      "favourites_only": "Mostra solo i preferiti",
-      "nobody": "Nessuno del team corrisponde.",
-      "phonebook": "Rubrica",
-      "search": "Cerca nel team"
+      "phonebook": "Rubrica"
     },
     "transfer": {
       "done": "{name} ora è con {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Trasferimento di {name} a {target}"
     },
     "voicemail": {
-      "back": "Torna alla segreteria",
       "delete": "Elimina",
       "delete_ask": "Elimina…",
       "delete_message": "Il messaggio viene tolto dalla tua segreteria.",
@@ -2607,9 +2596,7 @@
       "none": "Nessun messaggio.",
       "none_heard": "Nessun messaggio ascoltato.",
       "none_new": "Nessun messaggio nuovo.",
-      "transcript": "Trascrizione",
-      "transcript_pending": "La trascrizione è in preparazione.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "La trascrizione è in preparazione."
     }
   },
   "callflows": {
@@ -14053,13 +14040,10 @@
       "state_unknown": "Stato sconosciuto"
     },
     "contacts": {
-      "actions_for": "Azioni per {name}",
       "add": "Aggiungi contatto",
       "add_to": "Aggiungi a",
       "added": "{name} è stato aggiunto.",
       "added_at": "{name} è stato aggiunto presso {provider}.",
-      "call_kind": "Chiama: {kind}",
-      "colleagues": "Colleghi",
       "colleagues_failed": "Non è stato possibile caricare i colleghi.",
       "company": "Azienda",
       "delete": "Elimina",
@@ -14068,7 +14052,6 @@
       "delete_message": "Il contatto e i suoi numeri vengono rimossi dalla rubrica.",
       "delete_title": "Eliminare {name}?",
       "deleted": "{name} è stato eliminato.",
-      "edit": "Modifica…",
       "edit_title": "Modifica contatto",
       "email": "Email",
       "empty_company": "La rubrica aziendale è vuota.",
@@ -14115,7 +14098,6 @@
       "add": "Aggiungi ai preferiti",
       "added": "{name} è ora un preferito.",
       "call_name": "Chiama {name}",
-      "empty": "Ancora nessun preferito.",
       "failed": "Non è stato possibile salvare i preferiti.",
       "pickup": "Rispondi per",
       "pickup_name": "Rispondi alla chiamata che squilla da {name}",
@@ -14137,7 +14119,6 @@
       "announce": "Chiamata in arrivo da {name}",
       "answer": "Rispondi",
       "decline": "Rifiuta",
-      "holds_current": "Rispondendo, la chiamata in corso va in attesa.",
       "title": "Chiamata in arrivo"
     },
     "lamp": {
@@ -14243,8 +14224,7 @@
       "change_failed": "Non è stato possibile cambiare lo stato.",
       "changed": "Il tuo stato ora è {status}.",
       "custom_1": "Pranzo",
-      "custom_2": "Trasferta",
-      "forwarding": "Regole di inoltro"
+      "custom_2": "Trasferta"
     },
     "take_over": "Usa il telefono qui",
     "title": "Telefono",
