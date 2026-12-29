@@ -296,6 +296,7 @@ test.describe('owner shell, tabs, Settings, search, redirects and themes', () =>
 
 		// The console's personal pages open from the place they belong to
 		await sections.getByRole('link', { name: /^Chat/ }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Chat' })).toBeAttached();
 		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Meetings' }).click();
 		await expect(page).toHaveURL(/\/phone\/meetings$/);

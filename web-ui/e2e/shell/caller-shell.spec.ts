@@ -183,6 +183,8 @@ async function runCallerShellFlow(
 		await expect(pages.getByRole('menuitem', { name: label, exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await menu.getByRole('link', { name: /^Chat/ }).click();
+	// The page before has a More of its own
+	await expect(page.getByRole('heading', { level: 1, name: 'Chat' })).toBeAttached();
 	await morePages.click();
 	await expect(pages.getByRole('menuitem', { name: 'Meetings', exact: true })).toBeVisible();
 
