@@ -47,6 +47,16 @@ const AdoptVar = "NPBX_ADOPT"
 // EmergencyVar marks a channel of an emergency call: "<call id>:<role>".
 const EmergencyVar = "NPBX_EMERGENCY"
 
+// CallerVar marks the caller of an emergency call who was up before a line answered, as
+// after a menu or a transfer: callerWaits until they are connected, callerConnected from
+// then on. Of any other caller Asterisk says it: who is up was connected.
+const CallerVar = "NPBX_EMERGENCY_CALLER"
+
+const (
+	callerWaits     = "waits"
+	callerConnected = "connected"
+)
+
 // adoptVersion is the snapshot's format; a fresh engine skips other ones.
 const adoptVersion = 2
 
@@ -211,7 +221,8 @@ type adoptSnapshot struct {
 	// unsaved: paired, for nothing was saved of the call, and its caller was never
 	// connected (neverSaved).
 	unsaved bool
-	// callerRings: paired, and Asterisk said that the caller is not up.
+	// callerRings: paired, and nobody was connected to the caller: Asterisk said that
+	// they are not up, or their mark that they wait (CallerVar).
 	callerRings bool
 }
 
@@ -470,6 +481,9 @@ func (c *Call) keepForAdoption() {
 		c.clearSnapshot()
 		return
 	}
+	if state == adoptRinging {
+		c.markCaller(callerWaits)
+	}
 	head := c.rec.clone()
 	c.scrubHelpLine(&head)
 	head.Legs, head.Segments = nil, nil
@@ -615,6 +629,58 @@ func (c *Call) clearSnapshot() {
 	}
 	c.adoptOn = nil
 	c.e.snaps.next()
+}
+
+// markCaller writes CallerVar for a caller who is up while the call rings, or who had it
+// as somebody has them now. It goes out beside the loop, and again until Asterisk
+// answers: no call waits for it.
+func (c *Call) markCaller(mark string) {
+	l := c.caller
+	if l == nil || !c.rec.Emergency || l.State != LegUp || l.Gone || l.mark == mark {
+		return
+	}
+	l.mark = mark
+	var ask func()
+	ask = func() {
+		if l.mark != mark || l.Gone || c.ended {
+			return
+		}
+		c.e.beside(func(ctx context.Context, p asterisk.Port) error {
+			return p.SetVariable(ctx, l.Channel, CallerVar, mark)
+		}, func(err error) {
+			if unanswered(err) {
+				c.e.after(dialAgainWait, ask)
+			}
+		})
+	}
+	ask()
+}
+
+// callerMark reads CallerVar, "" when it is not there or Asterisk does not tell.
+func (e *Engine) callerMark(id asterisk.ChannelID) string {
+	ctx, cancel := e.command()
+	defer cancel()
+	v, err := e.port.Variable(ctx, id, CallerVar)
+	if err != nil {
+		return ""
+	}
+	return v
+}
+
+// wasConnected reports whether the caller of a ringing emergency call was connected
+// since its state was saved, when they were as before says. The line that had them is
+// gone: the emergency service hung up.
+func (e *Engine) wasConnected(caller *Leg, before LegState) bool {
+	if caller.State != LegUp || caller.unread {
+		return false
+	}
+	switch e.callerMark(caller.Channel) {
+	case callerWaits:
+		return false
+	case callerConnected:
+		return true
+	}
+	return before != LegUp
 }
 
 // emergencyMark is a leg's EmergencyVar value.
@@ -1619,7 +1685,7 @@ func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, roles map[
 			c := ch
 			caller = &c
 			s.Head.From = Party{Number: ch.Caller.Number, Name: ch.Caller.Name, DeviceID: l.DeviceID}
-			s.callerRings = err == nil && l.State != LegUp
+			s.callerRings = err == nil && (l.State != LegUp || e.callerMark(id) == callerWaits)
 			s.Legs = append([]adoptLeg{l}, s.Legs...)
 			continue
 		}
@@ -2435,7 +2501,7 @@ type adoptedRing struct {
 // whether a hang-up of it is out, it counts as out from now on.
 func (a *adoptedRing) connect(c *Call, leg *Leg) {
 	a.winner = leg
-	if !a.untold {
+	if !a.untold || !leg.onTrunk {
 		c.Connect(leg)
 		return
 	}
