@@ -485,16 +485,16 @@ const _homeNumbers = {
   'US': ('+1', ''),
 };
 
-/// A comparable form of a number, as a phone system in [country] reads it
-/// (null while the app does not know it: Germany). In Germany
-/// "+49 (0)30 23125-417", "0049 30 23125 417" and "030 23125 417" all become
-/// "03023125417"; in Austria the last one is another number.
+/// A comparable form of a number, as a phone system in [country] reads it. In
+/// Germany "+49 (0)30 23125-417", "0049 30 23125 417" and "030 23125 417" all
+/// become "03023125417"; in Austria the last one is another number. While the
+/// app does not know the country (null), a national number is only itself.
 String canonicalNumber(String value, {String? country}) {
   var digits = dialDigits(_withoutTrunkZero(value.trim()));
   if (digits.startsWith('00') && digits.length > 2) {
     digits = '+${digits.substring(2)}';
   }
-  final home = _homeNumbers[country ?? 'DE'];
+  final home = _homeNumbers[country];
   if (home case (final code, final prefix) when digits.startsWith(code) && digits.length > code.length) {
     return '$prefix${digits.substring(code.length)}';
   }

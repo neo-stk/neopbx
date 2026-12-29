@@ -92,9 +92,11 @@ void main() {
   });
 
   test('the same number written two ways', () {
-    expect(sameNumber('+49 30 23125 417', '030 23125 417'), isTrue);
+    expect(sameNumber('+49 30 23125 417', '030 23125 417', country: 'DE'), isTrue);
     expect(sameNumber('0049 30 23125 417', '+49 (0)30 23125-417'), isTrue);
-    expect(sameNumber('+49 30 23125 417', '030 23125 418'), isFalse);
+    expect(sameNumber('+49 30 23125 417', '030 23125 418', country: 'DE'), isFalse);
+    // Not Germany's while the country is not known
+    expect(sameNumber('+49 30 23125 417', '030 23125 417'), isFalse);
     // A national number is the phone system's country's
     expect(sameNumber('+49 30 23125 417', '030 23125 417', country: 'AT'), isFalse);
     expect(sameNumber('+43 1 0123456', '01 0123456', country: 'AT'), isTrue);
