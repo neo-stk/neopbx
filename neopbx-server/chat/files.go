@@ -215,8 +215,8 @@ func webpSize(b []byte) (*int, *int) {
 	var w, h int
 	switch string(b[12:16]) {
 	case "VP8X":
-		w = 1 + int(b[24]) | int(b[25])<<8 | int(b[26])<<16
-		h = 1 + int(b[27]) | int(b[28])<<8 | int(b[29])<<16
+		w = 1 + (int(b[24]) | int(b[25])<<8 | int(b[26])<<16)
+		h = 1 + (int(b[27]) | int(b[28])<<8 | int(b[29])<<16)
 	case "VP8L":
 		bits := binary.LittleEndian.Uint32(b[21:25])
 		w = int(bits&0x3FFF) + 1

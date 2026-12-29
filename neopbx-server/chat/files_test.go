@@ -231,6 +231,12 @@ func TestWebPSizeReadsTheCanvas(t *testing.T) {
 	if w == nil || *w != 640 || *h != 480 {
 		t.Errorf("the size %v %v", w, h)
 	}
+	// 512 x 256: the low bytes are full
+	b[24], b[25] = 0xff, 0x01
+	b[27], b[28] = 0xff, 0
+	if w, h := webpSize(b); w == nil || *w != 512 || *h != 256 {
+		t.Errorf("the size %d %d, want 512 x 256", *w, *h)
+	}
 }
 
 // webSession makes a live chat widget of the main department with one
