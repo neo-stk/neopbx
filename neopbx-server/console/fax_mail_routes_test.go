@@ -117,6 +117,18 @@ func TestMailToFaxSettingsAndThePersonalAddress(t *testing.T) {
 		if again := b.do("GET", "/api/fax/mail-to-fax/me", nil).want(t, 200, "me again").data(); again["personal_address"] != addr {
 			t.Errorf("the secret changed by reading it: %v", again)
 		}
+		// One that the server's secret does not open any more is made anew
+		if _, err := db.Exec(t.Context(), `UPDATE fax_mail_secrets SET secret = 'sealed by another server'`); err != nil {
+			t.Fatal(err)
+		}
+		fresh := b.do("GET", "/api/fax/mail-to-fax/me", nil).want(t, 200, "me with a secret that does not open").data()["personal_address"].(string)
+		if fresh == addr || !strings.HasPrefix(fresh, "fax+<number>+") {
+			t.Errorf("a secret that does not open: %q", fresh)
+		}
+		if again := b.do("GET", "/api/fax/mail-to-fax/me", nil).want(t, 200, "me once more").data(); again["personal_address"] != fresh {
+			t.Errorf("the new secret is not kept: %v", again)
+		}
+		addr = fresh
 		// The secret works from any mail program, so an admin signed in as Ben
 		// does not see it (#3159)
 		owner.stepUp(ownerPassword)

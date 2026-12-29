@@ -57447,7 +57447,7 @@
           "fax"
         ],
         "summary": "Read how I send faxes by mail",
-        "description": "The address the signed-in person writes to, with their secret, made on first use. A read-only API token and a limited one without fax.send get the address without the secret, an admin signed in as the person gets no address. 409 `fax_mail_off` on a server without a secret.",
+        "description": "The address the signed-in person writes to, with their secret, made on first use and again when the saved one does not open any more. A read-only API token and a limited one without fax.send get the address without the secret, an admin signed in as the person gets no address. 409 `fax_mail_off` on a server without a secret.",
         "security": [
           {
             "session": []

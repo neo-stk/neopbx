@@ -1415,7 +1415,8 @@ Taking mail over SMTP directly, without a mailbox, is #775.
 reading (`last_poll_at`, `last_error`). A saved password that does not open any more, after the server
 secret changed, shows there as `fax_mail_password_required` until it is entered again. `POST /api/fax/mail-to-fax/check` signs in and opens the
 folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address with their secret
-(made on first use), which the console shows in the form to send a fax;
+(made on first use, and again when the saved one does not open any more after the server secret
+changed; the old address then stops working), which the console shows in the form to send a fax;
 `POST /api/fax/mail-to-fax/me/secret` makes a new one and ends the old. Both give the secret only to
 a request that may send from the person's own box: a read-only API token and a limited one without
 `fax.send` get the address without it. An admin signed in as the person gets no address. The CLI has them as
