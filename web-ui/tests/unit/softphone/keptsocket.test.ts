@@ -243,6 +243,22 @@ describe('a renewal the web caller asks for', () => {
 		expect(told.connects).toBe(1);
 	});
 
+	test('on a socket that closes already sends what had no answer again and tries until one opens', () => {
+		const s = up();
+		s.send(request('BYE', 'b-bye'));
+		// The close frame came, its event did not yet
+		last().readyState = 2;
+		expect(s.renew()).toBe(true);
+		const tries = FakeWS.all.length;
+		last().gone(1006);
+		vi.advanceTimersByTime(5000);
+		expect(FakeWS.all.length).toBeGreaterThan(tries);
+		last().open();
+		s.release();
+		expect(last().sent).toEqual([request('BYE', 'b-bye')]);
+		expect(told.disconnects).toEqual([]);
+	});
+
 	test('is refused while JsSIP knows the socket gone', () => {
 		const s = up();
 		last().gone(1006);
