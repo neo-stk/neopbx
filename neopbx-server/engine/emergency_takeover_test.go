@@ -269,7 +269,7 @@ func TestTakeoverRule1ResumesOnlyAnEmergencyDial(t *testing.T) {
 			}
 		}
 	})
-	t.Run("channels paired without a snapshot end at the first failure", func(t *testing.T) {
+	t.Run("channels paired without a snapshot ring on, and go on with the next line", func(t *testing.T) {
 		h := newRoutingHarness(t)
 		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
 		h.restart(func() { putSnapshots(h, nil) })
@@ -280,8 +280,8 @@ func TestTakeoverRule1ResumesOnlyAnEmergencyDial(t *testing.T) {
 		h.carrierA.HangUp()
 		h.settle()
 		h.advance(2 * time.Second)
-		if len(h.carrierB.Dials()) != 0 || len(h.liveCalls()) != 0 {
-			t.Errorf("a paired call went on: line 2 %d dials, live %d", len(h.carrierB.Dials()), len(h.liveCalls()))
+		if len(h.carrierA.Dials()) != 1 || len(h.carrierB.Dials()) != 1 || len(h.liveCalls()) != 1 {
+			t.Errorf("line 1 has %d dials, line 2 %d, live %d; want one each", len(h.carrierA.Dials()), len(h.carrierB.Dials()), len(h.liveCalls()))
 		}
 	})
 }
