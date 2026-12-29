@@ -450,7 +450,7 @@ owner's acceptance run):
   (`sip.trust_ctrl`, `filter_registrar`, `sip whitelist`).
 - Yealink: that `%NULL%` clears a value on every firmware. A Yealink phone keeps what a file leaves out or
   blank (`overwrite_mode` works in a boot file only, and NeoPBX serves none), so the files clear paging
-  groups and the voicemail number by that name. The Auto Provisioning Guide V73.40 says so, V86.60 shows it for one parameter,
+  groups, the voicemail number, a removed phone book and the login of a handset that is gone by that name. The Auto Provisioning Guide V73.40 says so, V86.60 shows it for one parameter,
   the guides in between do not mention it.
 - Older Yealink phones (nobody here has one; the list a person with a T46G checks is in the pull
   request that added them): that firmware 83 takes `static.lang.gui` (V83.10) and the 84 line
@@ -1556,7 +1556,7 @@ audit log names the old and the new target.
 - Without a log server, and without a phonebook to load, the file switches it off, so one removed here does not
   live on in the phone, and one typed on the phone itself is gone after the next fetch. Each maker's
   file says it with the value its guide gives as the default (Yealink `static.syslog.enable = 0`,
-  an empty `remote_phonebook.data.1.url` and `features.remote_phonebook.enable = 0`; Snom an empty
+  `remote_phonebook.data.1.url = %NULL%` and `features.remote_phonebook.enable = 0`; Snom an empty
   `syslog_server`, on the C620 and C520 `log.syslog_enable = 0`; Grandstream the level None and the
   download mode Disabled; Mitel `0.0.0.0`; Algo `log.method = local`; Avaya, Cisco, Mediatrix and
   Panasonic an empty server). A log server whose name has no address at that moment is left out

@@ -108,11 +108,11 @@ account.{{$n}}.codec.{{.Name}}.priority = {{.Priority}}
 ## The other accounts are off and empty, so a removed handset's login does not stay here.
 {{- range .UnusedAccounts}}
 account.{{.}}.enable = 0
-account.{{.}}.label = {{v ""}}
-account.{{.}}.display_name = {{v ""}}
-account.{{.}}.auth_name = {{v ""}}
-account.{{.}}.user_name = {{v ""}}
-account.{{.}}.password = {{v ""}}
+account.{{.}}.label = {{vc ""}}
+account.{{.}}.display_name = {{vc ""}}
+account.{{.}}.auth_name = {{vc ""}}
+account.{{.}}.user_name = {{vc ""}}
+account.{{.}}.password = {{vc ""}}
 {{- end}}
 
 ## Calls the handsets list ("Call Log Configuration"): none on a phone people share.
@@ -127,8 +127,8 @@ features.remote_phonebook.flash_time = {{$.PhonebookRefresh}}
 {{- else}}
 
 ## No remote phone book.
-remote_phonebook.data.1.url =
-remote_phonebook.data.1.name =
+remote_phonebook.data.1.url = {{vc ""}}
+remote_phonebook.data.1.name = {{vc ""}}
 features.remote_phonebook.enable = 0
 {{- end}}
 {{- if .FirmwareURL}}

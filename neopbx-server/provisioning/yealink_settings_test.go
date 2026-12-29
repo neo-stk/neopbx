@@ -397,7 +397,7 @@ func TestAW70BHandsetRingsOnItsOwnAccountOnly(t *testing.T) {
 	}
 	// A base keeps what a file leaves out: account 2's old login is emptied
 	for _, key := range []string{"account.2.user_name", "account.2.auth_name", "account.2.password", "account.2.label"} {
-		if got := one(t, lines, key); got != "" {
+		if got := one(t, lines, key); got != "%NULL%" {
 			t.Errorf("%s = %q on a handset without an extension", key, got)
 		}
 	}
@@ -517,6 +517,23 @@ func TestAYealinkForgetsItsSecondTimeServer(t *testing.T) {
 			got := yealinkFiles(t, model, func(p *Profile) { p.NTPServers = servers })
 			if first, second := one(t, got, "local_time.ntp_server1"), one(t, got, "local_time.ntp_server2"); first != servers[0] || second != servers[len(servers)-1] {
 				t.Errorf("%s with %q: %q and %q", model, servers, first, second)
+			}
+		}
+	}
+}
+
+// A removed phone book and the login of an account nobody has are cleared by
+// name, and no line of a file clears by being blank, which a phone ignores.
+func TestAYealinkForgetsPhoneBooksAndLogins(t *testing.T) {
+	for _, model := range []string{"yealink-t54w", "yealink-w70b", "yealink-w80dm"} {
+		got := yealinkFiles(t, model, func(p *Profile) { p.Phonebook = nil })
+		keys := []string{"remote_phonebook.data.1.url", "remote_phonebook.data.1.name"}
+		if model != "yealink-t54w" {
+			keys = append(keys, "account.2.label", "account.2.display_name", "account.2.auth_name", "account.2.user_name", "account.2.password")
+		}
+		for _, k := range keys {
+			if v := one(t, got, k); v != "%NULL%" {
+				t.Errorf("%s: %s = %q", model, k, v)
 			}
 		}
 	}

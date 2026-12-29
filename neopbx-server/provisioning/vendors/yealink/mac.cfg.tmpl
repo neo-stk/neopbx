@@ -44,11 +44,11 @@ account.{{$n}}.codec.{{.Name}}.priority = {{.Priority}}
 {{- range .UnusedAccounts}}
 account.{{.}}.enable = 0
 {{- if $.ClearUnused}}
-account.{{.}}.label = {{v ""}}
-account.{{.}}.display_name = {{v ""}}
-account.{{.}}.auth_name = {{v ""}}
-account.{{.}}.user_name = {{v ""}}
-account.{{.}}.password = {{v ""}}
+account.{{.}}.label = {{vc ""}}
+account.{{.}}.display_name = {{vc ""}}
+account.{{.}}.auth_name = {{vc ""}}
+account.{{.}}.user_name = {{vc ""}}
+account.{{.}}.password = {{vc ""}}
 {{- end}}
 {{- end}}
 {{- end}}
