@@ -322,23 +322,18 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// The clock check's settings; SIGHUP gives it the saved ones again
 	clockConfig := func(c *config.Config) timesync.Config {
 		return timesync.Config{
-			Servers: c.NTPServers, Interval: time.Hour,
-			MaxSkew: time.Duration(c.NTPMaxSkewMS) * time.Millisecond, TrustOSNTP: true,
+			Servers: c.NTPServers,
+			MaxSkew: time.Duration(c.NTPMaxSkewMS) * time.Millisecond,
 			OnStatus: func(st timesync.Status) {
-				mc.Clock().Checked(st.State(), st.OffsetMS)
+				mc.Clock().Checked(st)
 				bus.Publish(events.Event{Type: eventlog.ClockChecked, Payload: st})
 			},
 		}
 	}
 	var clockCheck *timesync.Service
 	if cfg.TimeSync {
-		clock := timesync.NewService(clockConfig(cfg))
-		clockCheck = clock
-		registry.Add("clock check", func(ctx context.Context) {
-			clock.Start(ctx)
-			<-ctx.Done()
-			clock.Stop()
-		})
+		clockCheck = timesync.NewService(clockConfig(cfg))
+		registry.Add("clock check", clockCheck.Run)
 	}
 
 	// The prompt catalogue is in the binary; the media folder holds the

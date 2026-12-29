@@ -27,9 +27,7 @@ func (h *handlers) getClock(w http.ResponseWriter, r *http.Request) {
 	out := Clock{State: h.d.Clock.State(), MaxOffsetMS: st.MaxSkewMS, CheckedAt: routeutil.TimeOrNil(st.LastCheckAt.Time)}
 	if st.NTPServer != "" {
 		out.TimeServer = &st.NTPServer
-		// The operating system says only that its clock is synced, not how
-		// far it is off
-		if st.Stratum > 0 {
+		if st.OffsetKnown() {
 			out.OffsetMS = &st.OffsetMS
 		}
 	}
