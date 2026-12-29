@@ -376,8 +376,13 @@ export function createTrunk(body: TrunkFields): Promise<Trunk> {
 	return api(wrapped(Trunk), '/api/trunks', { method: 'POST', body });
 }
 
-export function updateTrunk(id: string, body: TrunkFields): Promise<Trunk> {
-	return api(wrapped(Trunk), `/api/trunks/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+/** With `version` (the copy's updated_at), a change on an older copy is refused with 412 changed_meanwhile */
+export function updateTrunk(id: string, body: TrunkFields, version?: string): Promise<Trunk> {
+	return api(wrapped(Trunk), `/api/trunks/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body,
+		...(version ? { headers: { 'If-Match': `"${version}"` } } : {})
+	});
 }
 
 export function deleteTrunk(id: string): Promise<unknown> {

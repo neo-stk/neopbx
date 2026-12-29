@@ -78,7 +78,7 @@ func TestAChangeOnAnOldCopyIsRefused(t *testing.T) {
 	})
 }
 
-// Two editors open the same number, office hours or queue. What the second one
+// Two editors open the same number, office hours, queue or line. What the second one
 // saves on the copy from before is refused, and what the first one changed
 // stays, whatever the second one's form still says.
 func TestARecordOfTheCallPathsOnAnOldCopyIsRefused(t *testing.T) {
@@ -107,6 +107,8 @@ func TestARecordOfTheCallPathsOnAnOldCopyIsRefused(t *testing.T) {
 				map[string]any{"hours": []any{map[string]any{"day": "monday", "start": "09:00", "end": "17:00"}}, "holidays": []any{}}, "holidays"},
 			{queue, map[string]any{"agents": []any{map[string]any{"extension_id": strings.TrimPrefix(agent, "/api/extensions/")}}},
 				map[string]any{"name": "Help desk", "agents": []any{}}, "agents"},
+			{trunk, map[string]any{"settings": map[string]any{"mode": "address", "host": "192.0.2.11"}},
+				map[string]any{"settings": map[string]any{"mode": "address", "host": "192.0.2.10", "second_server": map[string]any{"host": "192.0.2.12"}}}, "settings"},
 		} {
 			loaded := owner.do("GET", c.path, nil).want(t, 200, c.path).data()["updated_at"].(string)
 			s.clock.Add(1500e6) // a later updated_at, also on a store that keeps seconds

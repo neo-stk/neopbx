@@ -407,6 +407,9 @@ func (h *handlers) updateTrunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if err := routeutil.StillUnchanged(r.Context(), tx, r, "trunks", t.ID); err != nil {
+			return err
+		}
 		if err := h.s.UpdateTrunk(r.Context(), tx, t, in.Password); err != nil {
 			return err
 		}
