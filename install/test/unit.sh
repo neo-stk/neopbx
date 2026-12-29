@@ -538,6 +538,24 @@ half() {
 	) 2>&1
 }
 check "a failed install says how to start again" yes "$(grep -q 'uninstall --yes' <<<"$(half images)" && echo yes || echo no)"
+# Without compose.yml an uninstall names the containers itself: all of them
+out=$( (
+	need_root() { :; }
+	need_docker() { :; }
+	realnet_timer_off() { :; }
+	remove_docker_updater() { :; }
+	# shellcheck disable=SC2329 # cmd_uninstall runs it
+	docker() { [ "$1 $2" != "rm -f" ] || echo "$*" >>"$work/rm"; [ "$1" != inspect ] || echo sha256:1; }
+	# shellcheck disable=SC2030,SC2034 # neopbx-docker.sh's, for this one run
+	DIR=$work/gone ASSUME_YES=true PURGE=false
+	mkdir -p "$DIR"
+	cmd_uninstall
+) 2>&1)
+missed=""
+while read -r c; do
+	grep -qE -- " $c( |\$)" "$work/rm" || missed="$missed $c"
+done < <(sed -n 's/^    container_name: //p' "$install/compose.yml")
+check "an uninstall without compose.yml removes every container" "" "$missed"
 check "a refused port check leaves nothing to clean up" no "$(grep -q 'uninstall --yes' <<<"$(half ports)" && echo yes || echo no)"
 
 # --- The data folders, as root ---
@@ -593,6 +611,7 @@ check "a target goes with stop, start and logs only" "ERROR: \"server\" goes wit
 check "--images-from and --pull together are refused" "ERROR: Use --images-from or --pull, not both." "$(COMMAND="" IMAGES_FROM="" PULL=false args install --pull --images-from /x)"
 check "an owner name the server refuses is refused" "ERROR: --owner takes 1 to 64 lower-case letters, digits, dots, dashes, underscores and @, starting with a letter or digit." \
 	"$(COMMAND="" OWNER=owner args install --owner 'x","role":"y')"
+# shellcheck disable=SC2031 # DIR is this run's own
 check "a relative install folder becomes absolute" "$PWD/rel/opt" "$( (COMMAND="" && parse_args status --dir rel/opt/ && echo "$DIR") 2>&1)"
 check "an unknown option is refused" "ERROR: Unknown argument: --nope" "$(COMMAND="" args install --nope | head -n 1)"
 check "restore takes the file after it" "/tmp/b.tar|/tmp/p" "$( (COMMAND="" RESTORE_FILE="" PASSPHRASE_FILE="" && parse_args restore /tmp/b.tar --passphrase-file /tmp/p --yes && echo "$RESTORE_FILE|$PASSPHRASE_FILE") 2>&1)"

@@ -349,8 +349,8 @@ apply_sip_firewall() {
 # remove_firewall_table removes the helper's table, which it keeps when it
 # stops, through a one-off container with NET_ADMIN alone
 remove_firewall_table() {
-	local image
-	image=$(image_of server)
+	local image=${1:-}
+	[ -n "$image" ] || image=$(image_of server)
 	[ -n "$image" ] || return 0
 	docker run --rm --network host --cap-drop ALL --cap-add NET_ADMIN --entrypoint /bin/sh "$image" -c \
 		'nft list table inet neopbx_sip_neopbx >/dev/null 2>&1 && nft delete table inet neopbx_sip_neopbx || true' >/dev/null 2>&1 || true
@@ -414,8 +414,8 @@ apply_meetings_fence() {
 # stops, and its mark while the volume is there, through a one-off
 # container with NET_ADMIN alone
 remove_fence_table() {
-	local image volume=()
-	image=$(image_of server)
+	local image=${1:-} volume=()
+	[ -n "$image" ] || image=$(image_of server)
 	[ -n "$image" ] || return 0
 	# Only a volume compose made: docker run would make a plain one
 	docker volume inspect "$FENCE_VOLUME" >/dev/null 2>&1 && volume=(-v "$FENCE_VOLUME:/run/neopbx-meetings-fence")
@@ -2677,7 +2677,7 @@ cmd_uninstall() {
 	fi
 	realnet_timer_off
 	remove_docker_updater
-	local server="" asterisk=""
+	local server="" asterisk="" image
 	if [ -f "$DIR/compose.yml" ]; then
 		server=$(image_of server)
 		asterisk=$(image_of asterisk)
@@ -2687,7 +2687,15 @@ cmd_uninstall() {
 		docker rm -f "$FENCE_CONTAINER" >/dev/null 2>&1 || true
 		remove_fence_table
 	else
-		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER" "$KEEPER_CONTAINER_B" "$FIREWALL_CONTAINER" "$SIP_CONTAINER" "$FENCE_CONTAINER" >/dev/null 2>&1 || true
+		# Every container_name of compose.yml. The tables go with the image the
+		# server ran, as after compose down
+		image=$(docker inspect -f '{{.Image}}' "$SERVER_CONTAINER" 2>/dev/null || true)
+		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER" "$KEEPER_CONTAINER_B" "$FIREWALL_CONTAINER" \
+			"$SIP_CONTAINER" "$FENCE_CONTAINER" neopbx-livekit neopbx-valkey neopbx-egress >/dev/null 2>&1 || true
+		if [ -n "$image" ]; then
+			remove_firewall_table "$image"
+			remove_fence_table "$image"
+		fi
 	fi
 	rm -f "$DIR/compose.yml" "$DIR/compose.yml.prev" "$DIR/neopbx-docker.sh" "$DIR/$FIREWALL_FILE" "$DIR/$ROLLBACK_FILE" "$DIR/$KEEPER_DRAINED_FILE"
 	if [ "$PURGE" = true ]; then
@@ -2695,7 +2703,6 @@ cmd_uninstall() {
 		# holds other things too
 		rm -rf "$root/neopbx" "$root/asterisk" "$DIR/.env"
 		rmdir "$root" "$DIR" 2>/dev/null || true
-		local image
 		for image in "$server" "$asterisk"; do
 			[ -n "$image" ] && docker image rm "$image" >/dev/null 2>&1 || true
 		done
