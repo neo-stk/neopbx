@@ -405,6 +405,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   final Map<String, int> _pendingTelecomHolds = <String, int>{};
   final Map<String, int> _pendingTelecomMutes = <String, int>{};
   final Map<String, bool> _inFlightEngineHold = <String, bool>{};
+
+  /// The call the person placed, answered or resumed last, on any phone system
+  /// (its key, an object of its own while it is being placed); each engine
+  /// knows it only of its own.
+  Object? _turnedTo;
+
   int _pendingTelecomSwaps = 0;
   int _pendingTelecomGroups = 0;
 
@@ -2350,6 +2356,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }) async {
     _clearMovedCall();
     final emergency = emergencyCall || (!extension && await _matchEmergency(target, slot: slot) != null);
+    final before = _turnedTo;
+    final turn = _turnedTo = Object();
     // A sign-out in the moment before the engine has the call leaves it its phone
     if (emergency) {
       slot.placingEmergency++;
@@ -2359,10 +2367,16 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       // An emergency call never waits for a socket that dropped: the person
       // is told at once (#2311)
       final engineCallId = await slot.engine.dial(target, microphoneOptional: emergency, waitForSocket: !emergency);
-      if (emergency || (slot.engine.state.callById(engineCallId)?.isLive ?? false)) {
-        _putOthersAside(slot, forEmergency: emergency);
-      }
       final key = _callKey(slot.system.id, engineCallId);
+      // The call the person answered or resumed while this one was being placed:
+      // they talk there. An emergency call comes first all the same
+      final talking = emergency ? null : _allLiveCalls().where((c) => c.key == _turnedTo).firstOrNull;
+      final placed = slot.engine.state.callById(engineCallId);
+      if (emergency || (placed?.isLive ?? false)) {
+        _putOthersAside(slot, except: talking);
+        if (talking != null) _putAside(_LiveCallRef(slot: slot, snapshot: placed!, key: key));
+      }
+      if (emergency || identical(_turnedTo, turn)) _turnedTo = key;
       final meta = _callMeta.putIfAbsent(key, () => _CallMeta(systemId: slot.system.id, engineCallId: engineCallId));
       meta
         ..emergency = meta.emergency || emergency
@@ -2428,6 +2442,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       unawaited(_lookupAndRefreshParty(slot, key, target));
       return engineCallId;
     } on Object catch (error) {
+      if (identical(_turnedTo, turn)) _turnedTo = before;
       // Every failure to place a call ends here, emergency calls' notice
       // included: none escapes the call path (#2311)
       final code = error is ce.CallEngineException ? error.code : ce.CallEngineErrorCode.network;
@@ -2837,6 +2852,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     slot.answeredInvites.remove(snap.id);
     final wasIncomingUnanswered = snap.direction == ce.CallDirection.incoming && !meta.everAnswered;
     final reason = snap.endReason;
+    if (key == _turnedTo) _backToDials(slot);
 
     // An emergency call whose phone system could not be reached before it
     // was answered, as when a server does not come back from a restart:
@@ -3048,7 +3064,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       unawaited(slot.engine.decline(engineCallId, statusCode: 480, reasonPhrase: 'Temporarily Unavailable'));
       return;
     }
-    if (slot.engine.state.callById(engineCallId)?.state == ce.CallState.ringingIn) _putOthersAside(slot);
+    if (slot.engine.state.callById(engineCallId)?.state == ce.CallState.ringingIn) {
+      _putOthersAside(slot);
+      _turnedTo = key;
+    }
     try {
       await slot.engine.answer(engineCallId);
     } on ce.CallEngineException catch (e) {
@@ -3205,6 +3224,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       if (held) {
         await active.slot.engine.hold(active.snapshot.id);
       } else {
+        _turnedTo = active.key;
         await active.slot.engine.resume(active.snapshot.id);
       }
       if (telecomId != null) {
@@ -3233,16 +3253,24 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   /// Puts the calls of the other phone systems aside for one answered on
   /// [slot], or a call placed there; the engine does so with those of its own.
-  /// Another emergency call is left as it is. Calls that nobody answered yet go
-  /// aside for an emergency call only.
-  void _putOthersAside(_SystemSlot slot, {bool forEmergency = false}) {
+  /// Another emergency call is left as it is, and so is [except].
+  void _putOthersAside(_SystemSlot slot, {_LiveCallRef? except}) {
     for (final c in _allLiveCalls()) {
-      if (identical(c.slot, slot) || (_callMeta[c.key]?.emergency ?? false)) continue;
-      final up = switch (c.snapshot.state) {
-        ce.CallState.connecting || ce.CallState.answered || ce.CallState.heldByRemote || ce.CallState.heldByMe => true,
+      if (identical(c.slot, slot) || c.key == except?.key || (_callMeta[c.key]?.emergency ?? false)) continue;
+      _putAside(c);
+    }
+  }
+
+  /// The call the person turned to last is over: a dial of another phone
+  /// system they left for it goes on, as the engine does with those of its own.
+  void _backToDials(_SystemSlot slot) {
+    for (final c in _allLiveCalls()) {
+      final ringsOut = switch (c.snapshot.state) {
+        ce.CallState.dialing || ce.CallState.ringingOut || ce.CallState.earlyMedia => true,
         _ => false,
       };
-      if (up || forEmergency) _putAside(c);
+      if (!ringsOut || identical(c.slot, slot)) continue;
+      unawaited(c.slot.engine.resume(c.snapshot.id).catchError((Object _) {}));
     }
   }
 
@@ -3266,6 +3294,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       if (held) {
         await ref.slot.engine.hold(ref.engineCallId, forAnotherCall: forAnotherCall || _inAnotherCall(ref.key));
       } else {
+        _turnedTo = ref.key;
         await ref.slot.engine.resume(ref.engineCallId);
       }
     } on Object catch (e) {
@@ -3622,6 +3651,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   ({_LiveCallRef active, _LiveCallRef held})? _swapEngineOnly() {
     final pair = _twoCallPair();
     if (pair == null) return null;
+    _turnedTo = pair.held.key;
     if (pair.active.slot.system.id == pair.held.slot.system.id) {
       unawaited(pair.active.slot.engine.swap());
     } else {

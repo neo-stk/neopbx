@@ -860,10 +860,14 @@ class CallEngine {
   /// and the call that was left for it goes on if the server still has it.
   /// When the person turns to another call before this one is back, it stays
   /// on hold: the last one they turned to has the microphone.
+  /// A dial put aside that still rings gets it when it is answered.
   Future<void> resume(String callId) async {
     _ensureNotDisposed();
     final call = _requireLiveCall(callId);
     if (!call.localHold) {
+      if (call.putAside && call.ringsOut) {
+        await _backToDials();
+      }
       return;
     }
     final pc = call.peerConnection;
