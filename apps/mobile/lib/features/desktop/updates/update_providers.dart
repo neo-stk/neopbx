@@ -1177,6 +1177,7 @@ class Updates extends Notifier<UpdateState> {
       _log('installing', version: version, reason: unasked ? 'quiet' : null);
       state = UpdateState(checkedAt: state.checkedAt);
       // One that began while the new version took its place goes on: the app ends once it is over
+      await appLog?.settle();
       if (busyNow()) {
         _log('restart_waits', version: version);
         state = UpdateState(inPlace: version, checkedAt: state.checkedAt);
@@ -1229,6 +1230,7 @@ class Updates extends Notifier<UpdateState> {
       if (!await gate.ask()) return InstallOutcome.cancelled;
       if (!busy()) {
         await gate.stop();
+        await appLog?.settle();
         if (!busy()) {
           _ended = true;
           await ref.read(desktopWindowProvider).quit();

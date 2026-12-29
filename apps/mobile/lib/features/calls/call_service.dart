@@ -521,9 +521,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     return meta != null && (meta.emergency || meta.callBack);
   }
 
-  /// Whether an emergency call is up on [systemId]: one the person placed, or a call back.
+  /// Whether an emergency call is up on [systemId]: one the person placed, or a call back. One that still
+  /// waits for a connection counts on each, as any of them may take it.
   bool emergencyUpOn(String systemId) => switch (_slots[systemId]) {
-    final slot? => _emergencyUp(slot),
+    final slot? => _emergencyWaits.isNotEmpty || _emergencyUp(slot),
     null => false,
   };
 

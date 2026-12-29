@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
@@ -22,6 +23,7 @@ import 'package:neopbx/l10n/gen/app_localizations_en.dart';
 
 import '../../support/harness.dart';
 import '../../support/settings.dart';
+import '../../support/slow_log.dart';
 
 /// Closing the window while the tray is there (P87): the first close says
 /// once, in one sentence, that the app keeps running so calls still ring;
@@ -157,6 +159,23 @@ void main() {
     final over = quit();
     await _settle(tester);
     expect(await over, isTrue);
+  }, variant: _desktop);
+
+  testWidgets('an emergency call dialled while the log is written keeps the app', (tester) async {
+    var up = false;
+    final (_, window, tray) = await _pump(tester, emergency: () => up);
+    appLog = SlowLog(() => up = true);
+    addTearDown(() => appLog = null);
+    tray.click(TrayAction.quit);
+    await _settle(tester);
+    expect(window.events, ['show']);
+    expect(window.closing, isFalse);
+    // Over, and Quit asked again
+    appLog = SlowLog(() => up = false);
+    up = false;
+    tray.click(TrayAction.quit);
+    await _settle(tester);
+    expect(window.events, ['show', 'quit']);
   }, variant: _desktop);
 
   testWidgets('the first close asks once; Keep running hides the window now and at every close after', (tester) async {
