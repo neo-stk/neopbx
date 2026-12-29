@@ -590,3 +590,115 @@ func TestTheStateOfRelease130CountsForTheSourceItIsFrom(t *testing.T) {
 		kept("the target saved since", 0, 2*time.Hour, "")
 	})
 }
+
+// A health check that began on the source before says nothing about the new
+// one, whose failures start at none.
+func TestAHealthCheckOfTheSourceBeforeDoesNotCount(t *testing.T) {
+	var during func()
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if during != nil {
+			during()
+		}
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer down.Close()
+	m := newMoved(t, down.URL, nil)
+	m.Probe(t.Context())
+	during = func() {
+		during = nil
+		if err := m.change(t, func(s *Settings) { s.TargetID = 2 }); err != nil {
+			t.Errorf("a change during a check: %v", err)
+		}
+	}
+	m.Probe(t.Context())
+	if st := m.State(); st.Failures != 0 || st.Active != ActiveUnknown || !st.ProbedAt.IsZero() {
+		t.Errorf("after the check that began before the change: %+v", st)
+	}
+	m.Probe(t.Context())
+	if st := m.State(); st.Failures != 1 {
+		t.Errorf("after the first check of the new source: %+v", st)
+	}
+}
+
+// The settings name another source and the one from before again, before the
+// service looks or while it syncs. The state was dropped, so it syncs at once
+// and not at the next interval.
+func TestASourceChangedAndChangedBackIsSyncedAtOnce(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer up.Close()
+	thereAndBack := func(t *testing.T, m *moved) {
+		t.Helper()
+		for _, id := range []int64{2, 1} {
+			if err := m.change(t, func(s *Settings) { s.TargetID = id }); err != nil {
+				t.Errorf("the change to target %d: %v", id, err)
+			}
+		}
+		if st := m.State(); st.BackupID != "" {
+			t.Errorf("the backup from before the change still counts: %+v", st)
+		}
+	}
+	t.Run("between two looks", func(t *testing.T) {
+		m := newMoved(t, up.URL, nil)
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() { m.Run(ctx); close(done) }()
+		defer func() { cancel(); <-done }()
+		wait := func(what string, there func(State) bool) {
+			t.Helper()
+			for range 300 {
+				if there(m.State()) {
+					return
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			t.Fatalf("%s: %+v", what, m.State())
+		}
+		// The first look synced and probed, the next one is 5 seconds away
+		wait("the first look", func(st State) bool { return st.Active == ActiveUp })
+		thereAndBack(t, m)
+		wait("after the change", func(st State) bool { return st.BackupID == m.first.Manifest.ID })
+	})
+	t.Run("during a sync that finds nothing newer", func(t *testing.T) {
+		m := newMoved(t, up.URL, nil)
+		read, looks := m.o.Target, 0
+		m.o.Target = func(ctx context.Context, id int64) (target.Settings, error) {
+			// The sync reads the settings first, then opens the target
+			if looks++; looks == 2 {
+				thereAndBack(t, m)
+			}
+			return read(ctx, id)
+		}
+		if err := m.Sync(t.Context()); err != nil || m.State().BackupID != m.first.Manifest.ID {
+			t.Errorf("after the sync: %+v, %v", m.State(), err)
+		}
+		if _, err := backup.Get(m.b.cfg.BackupDir, m.first.Manifest.ID); err != nil {
+			t.Errorf("its file: %v", err)
+		}
+	})
+}
+
+// A takeover needs the checked backup on this server, not the target: one
+// whose row does not read holds it up only when something was saved since.
+func TestATakeoverWithATargetThatDoesNotRead(t *testing.T) {
+	m := newMoved(t, "https://first.example", nil)
+	at := store.TimeValue(time.Now().Add(-time.Hour))
+	if _, err := m.b.db.Exec(t.Context(), `INSERT INTO backup_targets (id, name, kind, settings, created_at, updated_at) VALUES (1, 'Shared', 'folder', '{', ?, ?)`, at, at); err != nil {
+		t.Fatal(err)
+	}
+	broken := errors.New("target 1: unexpected end of JSON input")
+	m.o.Target = func(context.Context, int64) (target.Settings, error) { return target.Settings{}, broken }
+	saved := func(when time.Time) {
+		t.Helper()
+		if _, err := m.b.db.Exec(t.Context(), `UPDATE backup_targets SET updated_at = ? WHERE id = 1`, store.TimeValue(when)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	saved(time.Now().Add(time.Hour))
+	if err := m.TakeOver(t.Context(), "manual", auditlog.Actor{}); !errors.Is(err, broken) {
+		t.Errorf("the target was saved since: %v", err)
+	}
+	saved(time.Now().Add(-time.Hour))
+	if err := m.TakeOver(t.Context(), "manual", auditlog.Actor{}); err != nil || m.restarts.Load() != 1 {
+		t.Errorf("nothing was saved since: %v", err)
+	}
+}

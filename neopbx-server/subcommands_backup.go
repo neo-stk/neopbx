@@ -296,7 +296,7 @@ func restoreAsIs(ctx context.Context, cfg *config.Config, file string, from back
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
-	res, err := backup.Apply(ctx, env)
+	res, err := backup.ApplyNow(ctx, env)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
@@ -477,7 +477,7 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "The backup %s is checked and prepared. Restart the server: it swaps the backup in at its start.\n", staged.Manifest.ID)
 		return exitOK
 	}
-	res, err := backup.Apply(ctx, backup.Env{Config: cfg, Version: version()})
+	res, err := backup.ApplyNow(ctx, backup.Env{Config: cfg, Version: version()})
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed

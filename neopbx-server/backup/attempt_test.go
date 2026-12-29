@@ -291,3 +291,44 @@ func TestAPlanOfRelease130RunsOnlyWithItsRequest(t *testing.T) {
 		}
 	})
 }
+
+// A local command says at once how its restore ended. When the swap cannot
+// even begin, the next start does not run it.
+func TestALocalRestoreThatCannotBeginNeverRuns(t *testing.T) {
+	path := backupWithCustomFiles(t, "sqlite")
+	b := newInstall(t, "sqlite")
+	b.setConfig("timezone", "UTC")
+	prepared(t, b, path)
+	full := errors.New("disk full")
+	failpoint = func(step string) error {
+		if step == "write swapping plan" {
+			return full
+		}
+		return nil
+	}
+	_, err := ApplyNow(t.Context(), b.env)
+	failpoint = nil
+	if !errors.Is(err, full) {
+		t.Fatalf("the command: %v", err)
+	}
+	if a := LastAttempt(b.cfg().DataDir); a == nil || a.Outcome != "rolled_back" || a.Code != "restore_failed" {
+		t.Errorf("how it ended: %+v", a)
+	}
+	if res, err := Apply(t.Context(), b.env); res != nil || err != nil {
+		t.Errorf("the next start: %+v, %v", res, err)
+	}
+	b.open()
+	if b.config("timezone") != "UTC" {
+		t.Errorf("timezone %q", b.config("timezone"))
+	}
+	if left := leftovers(t, b.dir); len(left) > 0 {
+		t.Errorf("copies left: %v", left)
+	}
+
+	// One that is stopped in its swap keeps the plan, which puts it back
+	prepared(t, b, path)
+	crashAt(t, b, "swap asterisk_custom")
+	if err := Cancel(b.cfg().DataDir); !errors.Is(err, ErrPending) {
+		t.Errorf("a restore in its swap can be dropped: %v", err)
+	}
+}

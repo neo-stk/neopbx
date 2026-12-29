@@ -251,3 +251,33 @@ func TestARollbackThatRelease130StartedKeepsTheFiles(t *testing.T) {
 		})
 	}
 }
+
+// Once the rollback is done, its copies are removed. A stop in the middle of
+// that leaves the next start only copies to remove: it does not take a file
+// whose staged copy is gone for one the restore made.
+func TestARestoreStoppedWhileItsCopiesAreRemovedKeepsTheFiles(t *testing.T) {
+	eachDialect(t, func(t *testing.T, dialect string) {
+		path := backupWithCustomFiles(t, dialect)
+		b := newInstall(t, dialect)
+		b.setConfig("timezone", "UTC")
+		writeFile(t, filepath.Join(b.dir, "etc/custom/live.conf"), "from b\n")
+		secretB := b.read("data/secret")
+		prepared(t, b, path)
+		// The swap never reached the custom folder
+		crashAt(t, b, "swap asterisk_custom")
+		crashAt(t, b, "cleaned asterisk_custom")
+		if _, err := Apply(t.Context(), b.env); !errors.Is(err, ErrInterrupted) {
+			t.Fatalf("the start after it: %v", err)
+		}
+		b.open()
+		if raw, err := os.ReadFile(filepath.Join(b.dir, "etc/custom/live.conf")); err != nil || string(raw) != "from b\n" {
+			t.Errorf("the custom folder: %q, %v", raw, err)
+		}
+		if b.read("data/secret") != secretB || b.config("timezone") != "UTC" {
+			t.Errorf("secret %v, timezone %q", b.read("data/secret") == secretB, b.config("timezone"))
+		}
+		if left := leftovers(t, b.dir); len(left) > 0 {
+			t.Errorf("copies left: %v", left)
+		}
+	})
+}

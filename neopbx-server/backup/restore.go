@@ -782,6 +782,25 @@ func Apply(ctx context.Context, env Env) (*Result, error) {
 	return res, err
 }
 
+// ApplyNow is Apply for a command that prepared the restore itself and says
+// how it ended. One whose swap could not begin, such as on a full disk, is
+// dropped: reported as failed, it must not run at the server's next start.
+func ApplyNow(ctx context.Context, env Env) (*Result, error) {
+	res, err := Apply(ctx, env)
+	if err == nil {
+		return res, nil
+	}
+	p, readErr := readPlan(env.Config.DataDir)
+	if readErr != nil || p == nil || p.State != "prepared" {
+		return nil, err
+	}
+	if cErr := Cancel(env.Config.DataDir); cErr != nil {
+		return nil, fmt.Errorf("%w. The prepared restore could not be dropped either (%v): the server's next start runs it", err, cErr)
+	}
+	recordAttempt(env, p, nil, err)
+	return nil, err
+}
+
 func apply(ctx context.Context, env Env) (*Result, error) {
 	cfg := env.Config
 	p, err := readPlan(cfg.DataDir)
@@ -1145,6 +1164,7 @@ func cleanup(dataDir string, p *Plan) {
 		if !pt.Inside || !pt.keepOld {
 			_ = os.RemoveAll(pt.staged())
 		}
+		_ = hit("cleaned " + pt.Name)
 		if !pt.keepOld {
 			_ = os.RemoveAll(pt.Target + oldSuffix)
 		}

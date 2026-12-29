@@ -235,6 +235,9 @@ type Service struct {
 
 	mu    sync.Mutex
 	state State
+	// drops counts how often with dropped a state. It tells a source that was
+	// changed and changed back from one that stayed.
+	drops int
 	busy  bool
 }
 
@@ -285,6 +288,11 @@ func (s *Service) with(ctx context.Context, f func(Settings, *State) error) erro
 	src := ""
 	if err == nil {
 		src, err = s.source(ctx, set)
+		if err != nil && s.unchangedSince(ctx, set, s.state) {
+			// The target's row does not read. Nothing was saved since the
+			// backup was taken, and a takeover needs only its local file
+			src, err = s.state.Source, nil
+		}
 	}
 	if err != nil {
 		s.mu.Unlock()
@@ -300,6 +308,7 @@ func (s *Service) with(ctx context.Context, f func(Settings, *State) error) erro
 			next.Replaced = s.state.Replaced
 		}
 		s.state = next
+		s.drops++
 	}
 	err = f(set, &s.state)
 	s.mu.Unlock()
@@ -309,9 +318,9 @@ func (s *Service) with(ctx context.Context, f func(Settings, *State) error) erro
 	return err
 }
 
-// unchangedSince reports whether the backup in st, the state of a release that
-// did not keep its source (1.3.0 and older), is of the one set names: neither
-// the settings nor the target were saved after it was taken.
+// unchangedSince reports whether the backup in st is of the source set names
+// where the source itself does not tell: neither the settings nor the target
+// were saved after it was taken. A state of 1.3.0 or older has no source.
 func (s *Service) unchangedSince(ctx context.Context, set Settings, st State) bool {
 	if st.BackupID == "" {
 		return false
@@ -397,6 +406,7 @@ var errOtherSource = errors.New("failover: the standby's source was changed")
 func (s *Service) syncOnce(ctx context.Context) error {
 	var set Settings
 	var cur State
+	drops := 0
 	err := s.with(ctx, func(now Settings, st *State) error {
 		switch {
 		case now.Role != RoleStandby:
@@ -404,7 +414,7 @@ func (s *Service) syncOnce(ctx context.Context) error {
 		case s.busy:
 			return ErrBusy
 		}
-		set, cur, s.busy = now, *st, true
+		set, cur, drops, s.busy = now, *st, s.drops, true
 		return nil
 	})
 	if errors.Is(err, ErrNotStandby) || errors.Is(err, ErrBusy) {
@@ -430,9 +440,9 @@ func (s *Service) syncOnce(ctx context.Context) error {
 		var info *backup.Info
 		info, err = s.fetch(ctx, set, cur)
 		// Fetching and checking can take long. What came from a source that
-		// is no longer the standby's is not taken
+		// is no longer the standby's, or was not in between, is not taken
 		if wErr := s.with(ctx, func(_ Settings, st *State) error {
-			if st.Source != cur.Source {
+			if s.drops != drops {
 				if info != nil && info.Manifest.ID != st.Replaced {
 					s.prune(info.Manifest.ID)
 				}
@@ -607,9 +617,9 @@ func (s *Service) prune(previous string) {
 // FailuresToTakeOver checks in a row and a checked backup is there.
 func (s *Service) Probe(ctx context.Context) {
 	var set Settings
-	src := ""
-	if err := s.with(ctx, func(now Settings, st *State) error {
-		set, src = now, st.Source
+	drops := 0
+	if err := s.with(ctx, func(now Settings, _ *State) error {
+		set, drops = now, s.drops
 		return nil
 	}); err != nil || set.Role != RoleStandby {
 		return
@@ -618,7 +628,7 @@ func (s *Service) Probe(ctx context.Context) {
 	var prev, now string
 	var failures int
 	if err := s.with(ctx, func(_ Settings, st *State) error {
-		if st.Source != src {
+		if s.drops != drops {
 			return errOtherSource
 		}
 		prev, st.ProbedAt = st.Active, s.o.Now().UTC()
@@ -733,23 +743,24 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) e
 
 // Run syncs and probes on the settings' intervals while the server is a
 // standby; it looks at the settings every few seconds, so a change applies
-// without a restart, and another source is synced and probed at once.
+// without a restart, and it syncs and probes at once when the state was
+// dropped, also when the settings name the source from before again.
 func (s *Service) Run(ctx context.Context) {
 	var lastSync, lastProbe time.Time
-	last := ""
+	last := 0
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
 	for {
 		var set Settings
-		src := ""
-		err := s.with(ctx, func(now Settings, st *State) error {
-			set, src = now, st.Source
+		drops := 0
+		err := s.with(ctx, func(now Settings, _ *State) error {
+			set, drops = now, s.drops
 			return nil
 		})
 		if err == nil && set.Role == RoleStandby {
 			now := s.o.Now()
-			if src != last {
-				last, lastSync, lastProbe = src, time.Time{}, time.Time{}
+			if drops != last {
+				last, lastSync, lastProbe = drops, time.Time{}, time.Time{}
 			}
 			if now.Sub(lastSync) >= time.Duration(set.SyncMinutes)*time.Minute {
 				lastSync = now
