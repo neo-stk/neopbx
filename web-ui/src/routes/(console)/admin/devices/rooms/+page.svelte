@@ -72,6 +72,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 	import ChangeSeveralSheet from './ChangeSeveralSheet.svelte';
 	import AddSeveralSheet from './AddSeveralSheet.svelte';
 	import ExtensionSheet from '#lib/extensions/ExtensionSheet.svelte';
@@ -87,28 +88,16 @@
 	/* ── The view, from the address ── */
 
 	const view = $derived(roomsViewFromParams(page.url.searchParams));
-	let searchInput = $state(untrack(() => view.q));
 
 	function show(next: ExtensionListView, push = true) {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(link(`/admin/devices/rooms${roomsViewSearch(next)}`), { replace: !push, reset: false });
 	}
 
-	$effect(() => {
-		const q = searchInput.trim();
-		if (q === untrack(() => view.q)) return;
-		const timer = setTimeout(() => show({ ...untrack(() => view), q, page: 1 }, false), 250);
-		return () => clearTimeout(timer);
-	});
-	// Only a change of q in the address may set the field: another filter
-	// changing the address must not undo what is being typed.
-	const viewQ = $derived(view.q);
-	$effect(() => {
-		const q = viewQ;
-		untrack(() => {
-			if (q !== searchInput.trim()) searchInput = q;
-		});
-	});
+	const typed = searchWord(
+		() => view.q,
+		(word) => show({ ...view, q: word, page: 1 }, false)
+	);
 
 	/* ── Data ── */
 
@@ -426,7 +415,7 @@
 		<section class="section" aria-labelledby="extensions-list-title">
 			<h2 id="extensions-list-title" class="sr-only">{t('server.nav.extensions')}</h2>
 			<Toolbar class="extensions-filters">
-				{#snippet search()}<SearchField label={t('extensions.search')} bind:value={searchInput} />{/snippet}
+				{#snippet search()}<SearchField label={t('extensions.search')} bind:value={typed.text} />{/snippet}
 				{#if departments.length > 1}
 					<Select
 						class="department-filter"
@@ -458,7 +447,7 @@
 						size="sm"
 						variant="ghost"
 						onclick={() => {
-							searchInput = '';
+							typed.text = '';
 							show({ q: '', department: '', status: '', link: 'none', page: 1 });
 						}}>{t('extensions.filters_clear')}</Button
 					>

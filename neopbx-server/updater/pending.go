@@ -50,8 +50,8 @@ type Result struct {
 	// Error is the reason of a failure, in English for the log; the
 	// console shows the outcome in the reader's language.
 	Error string `json:"error,omitempty"`
-	// Reason is what the console words besides the outcome (ReasonNoSpace,
-	// ReasonIncomplete, ReasonAsteriskWaits), "" for nothing; NeedBytes and
+	// Reason is what the console words besides the outcome (ReasonNoSpace
+	// and the others below), "" for nothing; NeedBytes and
 	// FreeBytes go with ReasonNoSpace.
 	Reason    string `json:"reason,omitempty"`
 	NeedBytes int64  `json:"need_bytes,omitempty"`
@@ -68,7 +68,23 @@ const (
 	// ReasonAsteriskWaits is an installed update whose new Asterisk build
 	// waits: calls were up, so the build before keeps running.
 	ReasonAsteriskWaits = "asterisk_waits"
+	// ReasonSourceFailed is a release source that did not answer.
+	ReasonSourceFailed = "source_failed"
+	// ReasonBadRelease is a release whose files or signature do not check.
+	ReasonBadRelease = "bad_release"
 )
+
+// reasonOf is the reason the console words for an update err stopped before
+// it changed anything.
+func reasonOf(err error) string {
+	switch {
+	case errors.Is(err, ErrSource):
+		return ReasonSourceFailed
+	case errors.Is(err, ErrBadSignature), errors.Is(err, ErrBadManifest), errors.Is(err, ErrBadBinary), errors.Is(err, ErrBadBundle):
+		return ReasonBadRelease
+	}
+	return ""
+}
 
 // WriteMarker writes the marker beside the binary.
 func WriteMarker(p Paths, m Marker) error { return writeJSON(p.Pending, m) }

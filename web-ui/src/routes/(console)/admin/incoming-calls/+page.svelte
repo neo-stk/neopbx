@@ -46,6 +46,7 @@
 	import Toolbar from '#lib/ui/Toolbar.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 	import DIDSheet from './DIDSheet.svelte';
 	import ImportSheet from './ImportSheet.svelte';
 
@@ -55,28 +56,16 @@
 	const canEdit = canWrite('number.edit');
 
 	const view = $derived(numberViewFromParams(page.url.searchParams));
-	let searchInput = $state(untrack(() => view.q));
 
 	function show(next: NumberView, push = true) {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(link(`/admin/incoming-calls${numberViewSearch(next)}`), { replace: !push, reset: false });
 	}
 
-	$effect(() => {
-		const q = searchInput.trim();
-		if (q === untrack(() => view.q)) return;
-		const timer = setTimeout(() => show({ ...untrack(() => view), q, page: 1 }, false), 250);
-		return () => clearTimeout(timer);
-	});
-	// Only a change of the search in the address may set the field: another
-	// filter changing the address must not undo what is being typed.
-	const viewSearched = $derived(view.q);
-	$effect(() => {
-		const q = viewSearched;
-		untrack(() => {
-			if (q !== searchInput.trim()) searchInput = q;
-		});
-	});
+	const typed = searchWord(
+		() => view.q,
+		(word) => show({ ...view, q: word, page: 1 }, false)
+	);
 
 	let rows = $state.raw<IncomingPath[]>([]);
 	let total = $state(0);
@@ -210,7 +199,7 @@
 			<h2 id="numbers-title" class="sr-only">{t('incoming.paths_title')}</h2>
 			{#if total > 8 || filtered || departments.length > 1 || trunks.length > 1}
 				<Toolbar class="numbers-filters">
-					{#snippet search()}<SearchField label={t('numbers.search')} bind:value={searchInput} />{/snippet}
+					{#snippet search()}<SearchField label={t('numbers.search')} bind:value={typed.text} />{/snippet}
 					{#if departments.length > 1}
 						<Select
 							class="department-filter"
@@ -240,7 +229,7 @@
 							size="sm"
 							variant="ghost"
 							onclick={() => {
-								searchInput = '';
+								typed.text = '';
 								show({ q: '', trunk: '', department: '', page: 1 });
 							}}>{t('numbers.filters_clear')}</Button
 						>

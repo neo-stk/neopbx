@@ -131,6 +131,13 @@ func (s *Server) Replace(version, name string, data []byte) {
 	s.files["v"+version+"/"+name] = data
 }
 
+// Remove takes a file of a release away, though the release still lists it.
+func (s *Server) Remove(version, name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.files, "v"+version+"/"+name)
+}
+
 // BinaryName is the release's binary for the running platform.
 func BinaryName() string { return updater.Product + "-" + runtime.GOOS + "-" + runtime.GOARCH }
 

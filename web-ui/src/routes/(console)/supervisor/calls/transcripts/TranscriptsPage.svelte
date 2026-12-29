@@ -29,6 +29,7 @@
 	import Time from '#lib/ui/Time.svelte';
 	import Toolbar from '#lib/ui/Toolbar.svelte';
 	import type { Column } from '#lib/ui/table.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 
 	const PAGE_SIZE = 50;
 
@@ -86,24 +87,10 @@
 		});
 	}
 
-	let searchInput = $state(untrack(() => view.q));
-	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => {
-		const value = searchInput.trim();
-		if (value === untrack(() => view.q)) return;
-		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => show({ ...untrack(() => view), q: value, page: 1 }), 300);
-		return () => clearTimeout(searchTimer);
-	});
-	// Only a change of the search in the address may set the field: another
-	// filter changing the address must not undo what is being typed.
-	const viewSearched = $derived(view.q);
-	$effect(() => {
-		const value = viewSearched;
-		untrack(() => {
-			if (value !== searchInput.trim()) searchInput = value;
-		});
-	});
+	const typed = searchWord(
+		() => view.q,
+		(word) => show({ ...view, q: word, page: 1 })
+	);
 
 	const sourceOptions = $derived([
 		{ value: '', label: t('speech.source_any') },
@@ -146,7 +133,7 @@
 	<section class="section" aria-labelledby="transcripts-title">
 		<h2 id="transcripts-title" class="sr-only">{t('speech.search_results')}</h2>
 		<Toolbar class="transcript-filters">
-			{#snippet search()}<SearchField label={t('speech.search_label')} bind:value={searchInput} />{/snippet}
+			{#snippet search()}<SearchField label={t('speech.search_label')} bind:value={typed.text} />{/snippet}
 			<!-- Only recordings are searched while an admin is signed in as somebody -->
 			{#if !session.impersonation}
 				<Select
