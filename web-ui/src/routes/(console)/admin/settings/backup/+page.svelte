@@ -151,6 +151,7 @@
 			standby_probe_seconds: { label: t('system.standby.probe_seconds') },
 			standby_failures_to_take_over: { label: t('system.standby.failures') },
 			standby_auto_take_over: { label: t('system.standby.auto') },
+			standby_witness: { label: t('system.standby.witness') },
 			standby_hook: { label: t('system.standby.hook') },
 			standby_passphrase: { label: t('system.standby.passphrase'), format: () => t('identity.secret_hidden') }
 		}
@@ -361,6 +362,10 @@
 					probe_seconds: draft.values.standby_probe_seconds,
 					failures_to_take_over: draft.values.standby_failures_to_take_over,
 					auto_take_over: draft.values.standby_auto_take_over,
+					// Saving something else decides nothing about it
+					...(draft.isChanged('standby_witness') || standby?.witness_decided
+						? { witness: draft.values.standby_witness }
+						: {}),
 					hook: draft.values.standby_hook,
 					...(draft.values.standby_passphrase ? { passphrase: draft.values.standby_passphrase } : {})
 				};
@@ -413,7 +418,7 @@
 		}
 	}
 
-	let standbyBusy = $state<'' | 'sync' | 'take'>('');
+	let standbyBusy = $state<'' | 'sync' | 'take' | 'witness'>('');
 	let standbyActionLine = $state<{ message: string; tone: 'ok' | 'error' | 'neutral' }>({
 		message: '',
 		tone: 'neutral'
@@ -435,6 +440,18 @@
 			};
 			// The state says in full why there is none
 			standby = await getStandby().catch(() => standby);
+		} finally {
+			standbyBusy = '';
+		}
+	}
+
+	async function leaveWitnessOff() {
+		standbyBusy = 'witness';
+		try {
+			standby = await withStepUp(() => saveStandby({ witness: false }));
+			standbyActionLine = { message: '', tone: 'neutral' };
+		} catch (err) {
+			standbyActionLine = { message: failureText(err, t('system.save_failed')) ?? '', tone: 'error' };
 		} finally {
 			standbyBusy = '';
 		}
@@ -527,6 +544,14 @@
 	/>{/snippet}
 {#snippet standbyProbed()}<Time value={standby?.state.probed_at} empty={t('system.never')} />{/snippet}
 {#snippet standbySynced()}<Time value={standby?.state.synced_at} empty={t('system.never')} />{/snippet}
+{#snippet standbySigns()}
+	{@const s = standby?.state}
+	{#if s?.witness_state === 'alive' || s?.witness_state === 'silent'}<Time
+			value={s.witness_seen_at}
+			empty={t('system.never')}
+		/>{:else}{t(s?.witness_state === 'away' ? 'system.standby.signs_away' : 'system.standby.signs_none')}{/if}
+	{s?.witness_error ?? ''}
+{/snippet}
 {#snippet standbyBackupMade()}<Time
 		value={standby?.state.backup_created_at}
 		empty={t('system.none')}
@@ -1041,6 +1066,9 @@
 												items={[
 													{ label: t('system.standby.active_server'), value: standbyActive },
 													{ label: t('system.standby.last_check'), value: standbyProbed },
+													...(standby.state.witness_state === 'off'
+														? []
+														: [{ label: t('system.standby.signs'), value: standbySigns }]),
 													{ label: t('system.standby.newest_backup'), value: standbyBackupMade },
 													{
 														label: t('system.standby.backup_version'),
@@ -1240,6 +1268,36 @@
 												/>
 											{/snippet}
 										</SettingRow>
+										<ShowWhen
+											id="standby-witness-field"
+											when={draft.values.standby_auto_take_over}
+											whenLabel={t('system.standby.auto')}
+										>
+											<SettingRow
+												id="standby-witness"
+												label={t('system.standby.witness')}
+												help={t('system.standby.witness_hint')}
+												changed={draft.isChanged('standby_witness')}
+											>
+												{#snippet control(f)}
+													<RailToggle
+														id={f.id}
+														describedby={f.describedby}
+														checked={draft.values.standby_witness}
+														disabled={!canBackupRestore}
+														onchange={(on) => draft.set('standby_witness', on)}
+													/>
+													{#if canBackupRestore && standby && !standby.witness_decided && !draft.values.standby_witness}
+														<Button
+															size="sm"
+															busy={standbyBusy === 'witness'}
+															onclick={() => void leaveWitnessOff()}
+															>{t('system.standby.witness_leave_off')}</Button
+														>
+													{/if}
+												{/snippet}
+											</SettingRow>
+										</ShowWhen>
 										<SettingRow
 											id="standby-hook"
 											label={t('system.standby.hook')}
@@ -1304,6 +1362,11 @@
 {/if}
 
 <style>
+	/* A block inside another one: that one's gap is enough */
+	:global(#standby-witness-field) {
+		margin-bottom: 0;
+	}
+
 	.sub-block {
 		display: flex;
 		flex-direction: column;

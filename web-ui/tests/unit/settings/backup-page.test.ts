@@ -364,6 +364,34 @@ describe('One Save bar for the whole section', () => {
 		expect(screen.queryByText(en.system.standby.synced)).toBeNull();
 	});
 
+	test('decides about the witness only when somebody does', async () => {
+		const data = {
+			...standby.data,
+			role: 'standby',
+			running: true,
+			active_url: 'https://pbx.fernhill.example',
+			target_id: '1',
+			auto_take_over: true,
+			witness: false,
+			witness_decided: false
+		};
+		server.reply('GET /api/system/standby', ok(data));
+		serve();
+		server.reply('PUT /api/system/standby', ok(data));
+		server.reply('PUT /api/system/standby', ok({ ...data, witness_decided: true }));
+		render(BackupPage);
+		await fireEvent.input(await screen.findByLabelText('Hook script'), {
+			target: { value: '/usr/local/bin/move' }
+		});
+		await saveBar();
+		await waitFor(() => expect(server.posted('PUT /api/system/standby')).toHaveLength(1));
+		expect(server.posted('PUT /api/system/standby')[0]).not.toHaveProperty('witness');
+		await userEvent.click(await screen.findByRole('button', { name: 'Leave off' }));
+		await waitFor(() => expect(server.posted('PUT /api/system/standby')).toHaveLength(2));
+		expect(server.posted('PUT /api/system/standby')[1]).toEqual({ witness: false });
+		await waitFor(() => expect(screen.queryByRole('button', { name: 'Leave off' })).toBeNull());
+	});
+
 	test('reads the state again after a sync that failed, which says why in full', async () => {
 		const data = { ...standby.data, role: 'standby', running: true };
 		const why = "the target has no backup of the active server; it left out 3 with this server's own id";

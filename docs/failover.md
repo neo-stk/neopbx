@@ -95,13 +95,58 @@ second timeout. An answer of 200 counts as up; anything else, or no answer, as a
 as down, and the event log says so (`failover.active_down`, and `failover.active_back` when it
 answers again).
 
-The rule has **no quorum**: the standby decides alone from what it sees. If the network between
-the two breaks while the active server still serves its phones, the standby thinks it is gone.
-With the automatic rule on it takes over, and two servers answer for the same numbers (split
-brain): both register the same trunks, phones register with whichever they reach, and calls get
-lost. That is why the automatic rule is off by default, and why the hook below is where an admin
-fences the old server (for example by taking its floating address or stopping it over its own
-management interface) before the standby goes on.
+An unanswered check can also mean that only the way between the two servers is broken. If the standby took over then,
+two servers would answer for the same numbers (split brain): both register the same trunks, phones register with
+whichever they reach, and calls get lost. So the automatic takeover is off by default, and it asks a witness first.
+
+### The witness
+
+The witness is the backup target both servers use anyway (`failover/witness.go`).
+
+- While an automatic takeover is on, the standby leaves a note on the target, renewed every hour. The active server looks
+  for it at its start and then every five minutes on the targets of its backup schedule, and leaves a **sign of life** there
+  every minute. As long as no standby ever asked, it looks once an hour, so a new standby may wait that long for the first sign.
+  Restart the active server to have it look at once.
+- When the health check fails often enough, the standby goes by the signs:
+
+| Signs of life | What it means | The standby |
+|---|---|---|
+| New ones came since the first failed check | The active server runs, and this one does not reach it | stays a standby |
+| The target answers, and none came for as long as the failed checks take, three minutes at least | The active server is gone | takes over |
+| They came before, and cannot be read now | This server may be the one that is cut off | stays a standby |
+| None ever came | The active server is older, its schedule does not copy to this target, or the standby may not write there | takes over as without a witness |
+
+  A standby that stays one says why on Admin home (`standby_witness`), in the event log and in the system notifications
+  (`failover.takeover_failed`). **Take over** by hand always works.
+  When a server dies, its last sign is from right before. The standby then waits without a word until none has come for that long.
+- The standby counts by its own clock from the last new sign, so the clocks of the two need not agree.
+
+What it does not guard against:
+
+- **The target stands beside the active server**, such as a NAS in the same rack. A power cut takes both, so the standby
+  cannot tell and does not take over by itself. Use a target elsewhere, or turn **Look for signs of life first** off.
+- The active server loses the target and the standby at once, but still serves its phones. Then the standby takes over and
+  both are active, until somebody stops the old one. Have the hook fence it, for example by taking its floating address or
+  stopping it over its own management interface.
+- The server program runs, but Asterisk does not. As with the health check, that counts as alive.
+
+It is on for an automatic takeover that is turned on now. One from before there was a witness stays as it was, and Admin home
+suggests it until somebody turns it on or chooses **Leave off**.
+
+**The notes.** They are in `standby/` on the target: `<server id>.standby` and `<server id>.alive`, a few hundred bytes with the
+random ids of the servers, a count and a signature. They hold no name, no address and no secret. The key of the signature
+comes from the active server's secret, and the standby gets it from the backup it checks, so the witness begins with the first
+backup it takes after the update. A sign counts only when it is signed with that key and its count is higher than all before.
+So somebody who can write to the target, but has no key, cannot make a server look alive: an old note put back, or one of
+another pair of servers, counts for nothing. They can delete the notes. Then the standby cannot tell and stays one.
+On S3 the keys of both servers need to list, read and write below `standby/`. With a key that may only read, the standby has
+no witness, and its settings say why.
+
+After a restore of another server's backup on the active server its signs have another key. Admin home of the standby says so.
+Make a backup on the active server by hand with a copy to the target: the standby gets the key from it.
+
+**What it costs.** With a check every 30 seconds the standby makes about 2,900 lists and 2,900 reads a day, and the active server
+1,440 writes and 290 lists. At Amazon's prices that is roughly a dollar a month. A server without a standby makes 24 lists a day.
 
 ## What moves when it takes over
 
@@ -178,6 +223,7 @@ id too: delete the file on the copy before you make that one the standby.
 | `probe_seconds` | 10 to 600, default 30 |
 | `failures_to_take_over` | 2 to 100, default 6 |
 | `auto_take_over` | Take over by itself once the active server is down; off by default |
+| `witness` | Look for signs of life of the active server on the target before an automatic takeover; on, but for one from before there was a witness (`witness_decided` is false then) |
 | `hook` | Absolute path of the hook script, empty for none |
 
 Changing them needs `backup.restore` (the owner by default) and a step-up in a browser, because
@@ -220,12 +266,13 @@ swap holds the active server's data and is active itself. A second test checks t
 automatic rule the standby only reports, that a backup with another passphrase is refused, and
 that a manual takeover leaves a restore waiting for the restart. Others check that files nothing
 vouches for are left out, also one that is stored already, and that signed backups without a
-passphrase work where the standby keeps the active server's secret.
+passphrase work where the standby keeps the active server's secret. `failover/witness_test.go` runs a pair with one clock: a
+broken way between them, a standby that is cut off, an older active server, and notes that are old, forged or of another pair.
 
 ## Not built
 
 What is left is in #607.
 
 - Moving phones' registrations without a floating address or DNS: the hook is the place for it.
-- A quorum or a witness that would avoid split brain.
+- An old active server that comes back and notices by itself that another one has taken over.
 - Copying recordings and voicemail between backups (they come with the next backup only).

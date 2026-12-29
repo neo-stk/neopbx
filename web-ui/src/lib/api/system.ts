@@ -406,6 +406,7 @@ export function listParameters(
 
 export const ROLES = ['active', 'standby'] as const;
 export const ACTIVE_STATES = ['unknown', 'up', 'down'] as const;
+export const WITNESS_STATES = ['off', 'none', 'alive', 'silent', 'away'] as const;
 export const StandbyState = v.object({
 	backup_id: v.string(),
 	backup_created_at: nullableTime,
@@ -415,7 +416,10 @@ export const StandbyState = v.object({
 	active: v.picklist(ACTIVE_STATES),
 	failures: v.number(),
 	probed_at: nullableTime,
-	took_over_at: nullableTime
+	took_over_at: nullableTime,
+	witness_state: v.picklist(WITNESS_STATES),
+	witness_seen_at: nullableTime,
+	witness_error: v.string()
 });
 export const Standby = v.object({
 	role: v.picklist(ROLES),
@@ -425,6 +429,8 @@ export const Standby = v.object({
 	probe_seconds: v.number(),
 	failures_to_take_over: v.number(),
 	auto_take_over: v.boolean(),
+	witness: v.boolean(),
+	witness_decided: v.boolean(),
 	hook: v.string(),
 	passphrase_set: v.boolean(),
 	running: v.boolean(),
@@ -440,6 +446,7 @@ export interface StandbyChange {
 	probe_seconds?: number;
 	failures_to_take_over?: number;
 	auto_take_over?: boolean;
+	witness?: boolean;
 	hook?: string;
 	passphrase?: string;
 }

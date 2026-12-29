@@ -568,6 +568,32 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'standby_witness',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup#system-standby',
+				details: { reason: 'suggest' }
+			},
+			title: 'A broken network can make both servers active',
+			detail:
+				'This standby server takes over by itself without looking for signs of life of the active server. Turn on “Look for signs of life first”, or leave it off there if the backup target stands beside the active server.',
+			action: 'Open standby settings'
+		},
+		{
+			item: {
+				kind: 'standby_witness',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup#system-standby',
+				details: { reason: 'away', error: 'connection refused' }
+			},
+			title: 'The standby server cannot tell whether the active server is gone',
+			detail:
+				'It does not answer, and its signs of life cannot be read, so this server does not take over by itself. If the active server is gone, take over by hand. connection refused',
+			action: 'Open standby settings'
+		},
+		{
+			item: {
 				kind: 'malware_check_failing',
 				severity: 'warning',
 				count: 1,

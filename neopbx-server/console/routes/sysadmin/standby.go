@@ -28,8 +28,14 @@ type Standby struct {
 	ProbeSeconds       int    `json:"probe_seconds"`
 	FailuresToTakeOver int    `json:"failures_to_take_over"`
 	AutoTakeOver       bool   `json:"auto_take_over"`
-	Hook               string `json:"hook"`
-	PassphraseSet      bool   `json:"passphrase_set"`
+	// Witness says whether an automatic takeover looks for the active server's
+	// signs of life on the backup target first.
+	Witness bool `json:"witness"`
+	// WitnessDecided is false for an automatic takeover from before there was a
+	// witness, until somebody turns it on or leaves it off.
+	WitnessDecided bool   `json:"witness_decided"`
+	Hook           string `json:"hook"`
+	PassphraseSet  bool   `json:"passphrase_set"`
 	// Running says whether this start runs as a standby (without
 	// Asterisk); a role saved since applies at the next start.
 	Running bool         `json:"running"`
@@ -47,10 +53,16 @@ type StandbyState struct {
 	Failures        int         `json:"failures"`
 	ProbedAt        *httpx.Time `json:"probed_at"`
 	TookOverAt      *httpx.Time `json:"took_over_at"`
+	// WitnessState is what the signs of life tell: "off", "none" (none ever came),
+	// "alive", "silent" (none for a while) or "away" (the target does not say).
+	WitnessState  string      `json:"witness_state"`
+	WitnessSeenAt *httpx.Time `json:"witness_seen_at"`
+	WitnessError  string      `json:"witness_error"`
 }
 
 func newStandby(d *kit.Deps, a *authn.Service) *failover.Service {
-	backups := backup.NewService(backup.Options{Env: backup.Env{Config: d.Config, Store: d.Store, Version: d.Version}, Sealer: a.Sealer()})
+	sealer := a.Sealer()
+	backups := backup.NewService(backup.Options{Env: backup.Env{Config: d.Config, Store: d.Store, Version: d.Version}, Sealer: sealer})
 	return failover.New(context.Background(), failover.Options{Config: d.Config, DB: d.Store, Version: d.Version,
 		Target: func(ctx context.Context, id int64) (target.Settings, error) {
 			row, err := backups.Target(ctx, id)
@@ -61,7 +73,21 @@ func newStandby(d *kit.Deps, a *authn.Service) *failover.Service {
 			if err != nil || !ok || sealed == "" {
 				return "", err
 			}
-			return a.Sealer().Open(sealed)
+			return sealer.Open(sealed)
+		},
+		Seal: sealer.Seal, Open: sealer.Open,
+		CopiesTo: func(ctx context.Context) ([]target.Settings, error) {
+			sch, err := backups.Schedule(ctx)
+			if err != nil || !sch.Enabled || d.Config != nil && d.Config.BackupScheduleOff {
+				return nil, err
+			}
+			var out []target.Settings
+			for _, id := range sch.TargetIDs {
+				if row, err := backups.Target(ctx, id); err == nil && row.Enabled {
+					out = append(out, row.Settings)
+				}
+			}
+			return out, nil
 		},
 		Restart: d.Restart})
 }
@@ -72,7 +98,7 @@ func (h *handlers) standbyAnswer(ctx context.Context) (Standby, error) {
 		return Standby{}, err
 	}
 	out := Standby{Role: s.Role, ActiveURL: s.ActiveURL, SyncMinutes: s.SyncMinutes, ProbeSeconds: s.ProbeSeconds,
-		FailuresToTakeOver: s.FailuresToTakeOver, AutoTakeOver: s.AutoTakeOver, Hook: s.Hook, Running: h.standbyRunning}
+		FailuresToTakeOver: s.FailuresToTakeOver, AutoTakeOver: s.AutoTakeOver, Witness: s.UsesWitness(), WitnessDecided: s.Witness != nil || !s.AutoTakeOver, Hook: s.Hook, Running: h.standbyRunning}
 	if s.TargetID > 0 {
 		out.TargetID = routeutil.IDText(s.TargetID)
 	}
@@ -85,7 +111,11 @@ func (h *handlers) standbyAnswer(ctx context.Context) (Standby, error) {
 	}
 	out.State = StandbyState{BackupID: st.BackupID, BackupVersion: st.BackupVersion, SyncError: st.SyncError, Active: st.Active,
 		Failures: st.Failures, BackupCreatedAt: routeutil.TimeOrNil(st.BackupCreatedAt), SyncedAt: routeutil.TimeOrNil(st.SyncedAt),
-		ProbedAt: routeutil.TimeOrNil(st.ProbedAt), TookOverAt: routeutil.TimeOrNil(st.TookOverAt)}
+		ProbedAt: routeutil.TimeOrNil(st.ProbedAt), TookOverAt: routeutil.TimeOrNil(st.TookOverAt),
+		WitnessState: st.Witness.Now(s, time.Now()), WitnessSeenAt: routeutil.TimeOrNil(st.Witness.SeenAt), WitnessError: st.Witness.Error}
+	if out.State.WitnessError == "" {
+		out.State.WitnessError = st.Witness.AskError
+	}
 	return out, nil
 }
 
@@ -107,6 +137,7 @@ func (h *handlers) saveStandby(w http.ResponseWriter, r *http.Request) {
 		ProbeSeconds       *int    `json:"probe_seconds"`
 		FailuresToTakeOver *int    `json:"failures_to_take_over"`
 		AutoTakeOver       *bool   `json:"auto_take_over"`
+		Witness            *bool   `json:"witness"`
 		Hook               *string `json:"hook"`
 		Passphrase         *string `json:"passphrase"`
 	}
@@ -146,6 +177,9 @@ func (h *handlers) saveStandby(w http.ResponseWriter, r *http.Request) {
 	if in.AutoTakeOver != nil {
 		s.AutoTakeOver = *in.AutoTakeOver
 	}
+	if in.Witness != nil {
+		s.Witness = in.Witness
+	}
 	if err := s.Check(); err != nil {
 		var bad *failover.ErrSettings
 		field := "role"
@@ -184,7 +218,7 @@ func (h *handlers) saveStandby(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "standby.changed", TargetType: "settings",
-			Details: map[string]any{"role": s.Role, "active_url": s.ActiveURL, "auto_take_over": s.AutoTakeOver,
+			Details: map[string]any{"role": s.Role, "active_url": s.ActiveURL, "auto_take_over": s.AutoTakeOver, "witness": s.UsesWitness(),
 				"passphrase_changed": sealed != nil}})
 	})
 	if errors.Is(err, failover.ErrBusy) {

@@ -71704,6 +71704,10 @@
                   "auto_take_over": {
                     "type": "boolean"
                   },
+                  "witness": {
+                    "type": "boolean",
+                    "description": "Have an automatic takeover look for the active server's signs of life on the backup target first."
+                  },
                   "hook": {
                     "type": "string"
                   },
@@ -89076,6 +89080,7 @@
               "backup_target_other_server",
               "standby_sync_failed",
               "standby_takeover_unfinished",
+              "standby_witness",
               "malware_check_failing",
               "voicemail_wrong_pins",
               "phone_identity_changed",
@@ -106640,7 +106645,10 @@
           "active",
           "failures",
           "probed_at",
-          "took_over_at"
+          "took_over_at",
+          "witness_state",
+          "witness_seen_at",
+          "witness_error"
         ],
         "additionalProperties": false,
         "properties": {
@@ -106709,6 +106717,31 @@
                 "type": "null"
               }
             ]
+          },
+          "witness_state": {
+            "enum": [
+              "off",
+              "none",
+              "alive",
+              "silent",
+              "away"
+            ],
+            "description": "What the active server's signs of life on the backup target tell an automatic takeover: `none` ever came, the last is recent (`alive`), none for a while (`silent`), or they cannot be read now (`away`). It takes over with `off`, `none` and `silent`."
+          },
+          "witness_seen_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "witness_error": {
+            "type": "string",
+            "description": "Why the signs of life cannot be read, or asked for."
           }
         },
         "description": "What the standby server knows now."
@@ -106723,6 +106756,8 @@
           "probe_seconds",
           "failures_to_take_over",
           "auto_take_over",
+          "witness",
+          "witness_decided",
           "hook",
           "passphrase_set",
           "running",
@@ -106754,6 +106789,14 @@
           },
           "auto_take_over": {
             "type": "boolean"
+          },
+          "witness": {
+            "type": "boolean",
+            "description": "Whether an automatic takeover looks for the active server's signs of life on the backup target first. It does not take over while they go on or cannot be read."
+          },
+          "witness_decided": {
+            "type": "boolean",
+            "description": "False for an automatic takeover from before there was a witness, until `witness` is set."
           },
           "hook": {
             "type": "string",

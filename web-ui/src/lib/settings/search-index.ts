@@ -993,6 +993,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'system',
+		'standby-witness',
+		'system.standby.witness',
+		'system.standby.title',
+		['system.standby.witness_hint'],
+		'server.config'
+	],
+	[
+		'system',
 		'standby-hook',
 		'system.standby.hook',
 		'system.standby.title',

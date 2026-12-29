@@ -162,6 +162,14 @@ export function natProblemText(
 /** Folders in the media folder that take uploads, which the server refuses while their drive is away */
 const UPLOAD_FOLDERS = ['voicemail/greetings', 'custom', 'menu-greetings', 'moh', 'chat'];
 
+/** What Admin home says of a standby's witness, by its reason */
+const WITNESS_KEYS = {
+	suggest: ['home.att_witness_suggest_title', 'home.att_witness_suggest'],
+	not_working: ['home.att_witness_not_working_title', 'home.att_witness_not_working'],
+	alive: ['home.att_witness_alive_title', 'home.att_witness_alive'],
+	away: ['home.att_witness_away_title', 'home.att_witness_away']
+} as const;
+
 /** Plain title, detail sentence and action label for an attention item */
 export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 	const d = item.details;
@@ -506,6 +514,15 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 					`${t('home.att_takeover_detail', { date: formatDateTime(d.since ?? ''), rule: t('system.standby.auto') })} ${d.error ?? ''}`.trim(),
 				actionLabel: t('home.att_standby_sync_action')
 			};
+		case 'standby_witness': {
+			const [title, detail] =
+				WITNESS_KEYS[(d.reason ?? '') as keyof typeof WITNESS_KEYS] ?? WITNESS_KEYS.away;
+			return {
+				title: t(title),
+				detail: `${t(detail, { rule: t('system.standby.witness') })} ${d.error ?? ''}`.trim(),
+				actionLabel: t('home.att_standby_sync_action')
+			};
+		}
 		case 'malware_check_failing':
 			return {
 				title: t('home.att_malware_check_title'),

@@ -85,6 +85,8 @@ type Staged struct {
 	Dir      string
 	// secret is the secret the restore writes, "" to keep the install's.
 	secret string
+	// used is the secret the backup was made with.
+	used   string
 	schema string
 }
 
@@ -308,6 +310,7 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 	if err := checkSignature(used, m); err != nil {
 		return nil, err
 	}
+	s.used = used
 	return s, nil
 }
 
