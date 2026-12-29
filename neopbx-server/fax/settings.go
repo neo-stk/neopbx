@@ -286,7 +286,9 @@ func (s Settings) YRes() float64 {
 
 // LoadSettings reads the settings; a server without saved ones has the
 // defaults, and a saved value that does not read falls back field by
-// field to them.
+// field to them. Only the retention then keeps faxes for good and
+// forwarding is off, since their defaults delete and allow more than was
+// saved.
 func LoadSettings(ctx context.Context, q store.Querier) (Settings, error) {
 	s := DefaultSettings()
 	var raw string
@@ -329,6 +331,13 @@ func LoadSettings(ctx context.Context, q store.Querier) (Settings, error) {
 				delete(good, name)
 			}
 		}
+	}
+	lost := func(name string) bool { return fields[name] != nil && good[name] == nil }
+	if lost("retention_days") {
+		s.RetentionDays = 0
+	}
+	if lost("forward") {
+		s.Forward = ForwardOff
 	}
 	return s, nil
 }
