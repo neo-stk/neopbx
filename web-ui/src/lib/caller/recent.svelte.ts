@@ -15,6 +15,13 @@ import { historyRow, type HistoryRow } from '#lib/webcaller/history.ts';
 
 export const RECENT_PAGE = 50;
 
+/**
+ * How long after a call the server says who its number belongs to
+ * (GET /api/phonebook/lookup, 24 hours), less some minutes for a clock
+ * that is behind the server's
+ */
+const LOOKUP_WINDOW = (24 * 60 - 10) * 60_000;
+
 class Recent {
 	calls = $state.raw<Call[]>([]);
 	/** The extension's recorded calls; a failed load leaves the last ones */
@@ -61,6 +68,18 @@ class Recent {
 	/** The rows as seen from the extension; numbers of colleagues the journal names by id come from `extNumber` */
 	rows(extNumber: (id: string) => string = () => ''): HistoryRow[] {
 		return this.calls.map((c) => historyRow(c, this.extension, extNumber, t('calls.help_line')));
+	}
+
+	/** Whether GET /api/phonebook/lookup answers for a number: a call of today's extension with it ended lately */
+	answersLookup(number: string): boolean {
+		const since = Date.now() - LOOKUP_WINDOW;
+		return this.calls.some(
+			(c) =>
+				!!c.ended_at &&
+				Date.parse(c.ended_at) > since &&
+				(!c.own_extension_id || c.own_extension_id === this.extension) &&
+				historyRow(c, this.extension).callback === number
+		);
 	}
 
 	/** The recorded calls' rows, as `rows` */
