@@ -27,6 +27,9 @@ const (
 	// emergency call never is while there is a tunnel: a line that only stood
 	// still brings it there all the same.
 	goneAfter = 12 * time.Second
+	// ownAfter is how long a silent server gets until the site's own line takes
+	// the emergency calls: silentAfter, and what a search takes to find it.
+	ownAfter = silentAfter + 2*time.Second
 	// endAfter is how long a tunnel may be silent, over the WebSocket as over
 	// QUIC, which ends it by itself.
 	endAfter = 30 * time.Second
@@ -225,11 +228,15 @@ func (g *Gateway) find(ctx context.Context, soon bool, short int, old func() boo
 				return tunnel{}, false
 			}
 			var t tunnel
+			g.findLAN(ctx)
 			if t, err = hello(ctx, l, g.hello()); err == nil {
 				return t, true
 			}
 			l.Close("")
 			var no refusedError
+			if errors.As(err, &no) && no.reason == sbc.ReasonUnknownGateway {
+				g.notKnown(ctx)
+			}
 			if errors.As(err, &no) && no.reason != sbc.ReasonStopping {
 				soon = false
 			}
@@ -355,7 +362,7 @@ func (g *Gateway) hello() sbc.Frame {
 	secret := g.state.Secret
 	g.mu.Unlock()
 	host, _ := os.Hostname()
-	b, _ := json.Marshal(sbc.Hello{Secret: secret, Version: g.Version, Host: host, Arch: runtime.GOARCH, LANAddress: g.LAN.String()})
+	b, _ := json.Marshal(sbc.Hello{Secret: secret, Version: g.Version, Host: host, Arch: runtime.GOARCH, LANAddress: g.lanAddress().String(), Can: []string{sbc.CanLine}})
 	return sbc.Frame{Type: sbc.FrameHello, Body: b}
 }
 
@@ -390,11 +397,12 @@ func (g *Gateway) take(ctx context.Context, t tunnel) (*outbox, error) {
 	go out.run()
 	g.mu.Lock()
 	g.link, g.out, g.since, g.lastErr = t.link, out, time.Now(), ""
-	g.gone, g.byWS = false, t.link.Transport() == "websocket"
+	g.gone, g.away, g.byWS, g.unknown = false, false, t.link.Transport() == "websocket", time.Time{}
 	g.mu.Unlock()
 	g.log().Infof("the tunnel is up over %s", t.link.Transport())
 	g.lan.waiting.again()
 	g.deliver()
+	g.lan.own.tellAll()
 	return out, nil
 }
 
@@ -403,13 +411,15 @@ func (g *Gateway) take(ctx context.Context, t tunnel) (*outbox, error) {
 func (g *Gateway) down(err error) {
 	goodbye := endedBy(err, sbc.ReasonStopping)
 	g.mu.Lock()
-	g.link, g.out, g.gone = nil, nil, false
+	g.link, g.out, g.gone, g.away = nil, nil, false, false
 	g.holdUntil, g.goodbye = time.Now().Add(holdFor), goodbye
 	g.mu.Unlock()
 	if goodbye {
+		g.lan.divert()
 		g.lan.unanswered(false)
 	}
 	time.AfterFunc(holdFor, func() {
+		g.lan.divert()
 		if !g.takes(true) {
 			g.lan.unanswered(true)
 		}
@@ -497,6 +507,12 @@ func (g *Gateway) session(ctx context.Context, t tunnel) (next tunnel, looking *
 				g.setGone(true)
 				g.lan.unanswered(false)
 			}
+			if silent := now.Sub(at); silent >= ownAfter && (!g.reached.Load() || silent >= ownAfter+holdFor) {
+				g.mu.Lock()
+				g.away = true
+				g.mu.Unlock()
+				g.lan.divert()
+			}
 			if now.Sub(at) >= endAfter {
 				return tunnel{}, looking, fmt.Errorf("nothing came from the server for %s", endAfter)
 			}
@@ -544,6 +560,7 @@ func (g *Gateway) setGone(v bool) {
 	defer g.mu.Unlock()
 	g.gone = v
 	if !v {
+		g.away = false
 		g.lastErr = ""
 	}
 }
@@ -594,6 +611,8 @@ func (g *Gateway) frames(ctx context.Context, l sbc.Link) error {
 			if json.Unmarshal(f.Body, &r) == nil {
 				g.log().Errorf("the server refused a request of %s (user %q): %s", r.Flow, r.User, r.Reason)
 			}
+		case sbc.FrameLine:
+			g.lan.own.hear(f.Body)
 		case sbc.FramePing:
 			g.send(sbc.Frame{Type: sbc.FramePong, Body: f.Body})
 		}
@@ -642,7 +661,7 @@ func (g *Gateway) send(f sbc.Frame) bool {
 // deliver sends the tunnel what the server is to get of the calls that wait. The
 // tunnel is read under the calls' lock: what still went into one that a new one
 // replaces is due again, since take asks for everything after the change.
-func (g *Gateway) deliver() { g.lan.waiting.deliver(g.send) }
+func (g *Gateway) deliver() { g.lan.waiting.deliver(g.send, g.serverAway()) }
 
 // takes reports whether a new call goes to the server or waits for a tunnel to
 // it. A silent server does not count as away for an emergency call.
@@ -653,6 +672,18 @@ func (g *Gateway) takes(emergency bool) bool {
 		return emergency || !g.gone
 	}
 	return time.Now().Before(g.holdUntil) && (emergency || !g.goodbye)
+}
+
+// serverAway reports whether the site's own line takes the emergency calls now:
+// without a tunnel after a goodbye or the time calls wait for the next one, and
+// while the server is silent for ownAfter.
+func (g *Gateway) serverAway() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.link != nil {
+		return g.away
+	}
+	return g.goodbye || !time.Now().Before(g.holdUntil)
 }
 
 // probeQUIC tries QUIC from time to time while the tunnel is a WebSocket, and

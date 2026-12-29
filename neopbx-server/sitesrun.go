@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	siteroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/onsite"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
@@ -37,8 +38,10 @@ type siteParts struct {
 // answers for no tunnel of the server that runs.
 //
 // ports is the row of the phones' ports, and check has Asterisk ask devices
-// whether they are there.
-func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret, ports string, check func(context.Context, []string)) *siteParts {
+// whether they are there. secrets opens the passwords of the sites' own emergency
+// lines, and tell hears of the calls over them.
+func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret, ports string, check func(context.Context, []string),
+	secrets sites.Secrets, tell func(onsite.Notice)) *siteParts {
 	p := &siteParts{https: newConnListener(), http: newConnListener()}
 	asterisk := netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(cfg.SIPPort))
 	var resetKey []byte
@@ -47,6 +50,7 @@ func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret, ports 
 	}
 	p.svc = sites.New(sites.Options{
 		DB: db, Asterisk: asterisk, ResetKey: resetKey, Ports: ports, Check: check,
+		Secrets: secrets, LineCalled: siteLineCalled(db, tell),
 		Pins: func() []string {
 			if m == nil {
 				return []string{}

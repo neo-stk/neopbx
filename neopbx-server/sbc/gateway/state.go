@@ -30,6 +30,9 @@ type State struct {
 	TunnelPort int          `json:"tunnel_port"`
 	Pins       []string     `json:"pins"`
 	Settings   sbc.Settings `json:"settings"`
+	// Line is the site's own emergency line with the numbers it is for, so it
+	// works when the gateway starts without the server.
+	Line *sbc.EmergencyLine `json:"emergency_line,omitempty"`
 }
 
 // ErrNotPaired is a folder without state.
@@ -75,7 +78,12 @@ func SaveState(dir string, s State) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".state-*")
+	return writePrivate(filepath.Join(dir, StateFile), append(b, '\n'))
+}
+
+// writePrivate replaces a file whole; only its owner may read it.
+func writePrivate(path string, b []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".state-*")
 	if err != nil {
 		return err
 	}
@@ -84,7 +92,7 @@ func SaveState(dir string, s State) error {
 		tmp.Close()
 		return err
 	}
-	if _, err := tmp.Write(append(b, '\n')); err != nil {
+	if _, err := tmp.Write(b); err != nil {
 		tmp.Close()
 		return err
 	}
@@ -95,5 +103,5 @@ func SaveState(dir string, s State) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), filepath.Join(dir, StateFile))
+	return os.Rename(tmp.Name(), path)
 }

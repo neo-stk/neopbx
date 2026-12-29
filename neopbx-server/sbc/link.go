@@ -55,6 +55,11 @@ func (e EndedError) Error() string { return "the other end closed the tunnel: " 
 // ReasonStopping is the goodbye of a server that stops.
 const ReasonStopping = "server_stopping"
 
+// ReasonUnknownGateway refuses a gateway whose secret no site has: its site was
+// deleted or paired anew. Nothing else is refused so, since the gateway forgets the
+// site's emergency line then.
+const ReasonUnknownGateway = "site_auth_failed"
+
 // goodbyeLimit is how long the WebSocket gets to take the reason.
 const goodbyeLimit = time.Second
 

@@ -67,6 +67,10 @@ func init() {
 		contract.Case{Name: "discovered", Path: "/api/sites/{site}/discovered"},
 		contract.Case{Name: "code-without-step-up", Method: "POST", Path: "/api/sites/{site}/code", Volatile: codeParts},
 		contract.Case{
+			Name: "line-without-step-up", Method: "PUT", Path: "/api/sites/{site}/emergency-line",
+			Body: map[string]any{"address": "192.168.1.30"},
+		},
+		contract.Case{
 			Name: "token", Method: "POST", Path: "/api/tokens",
 			Body:          map[string]any{"name": "Site script", "permissions": []string{"trunk.edit"}},
 			Roles:         admin,
@@ -77,6 +81,31 @@ func init() {
 			Name: "code", Method: "POST", Path: "/api/sites/{site}/code", Roles: admin, Headers: bearer, NoCookies: true,
 			Volatile:      codeParts,
 			CaptureSecret: map[string]string{"site_code": "data.code"},
+		},
+		// A line of the site's own for emergency calls (#2868): the password
+		// goes in and never comes out again.
+		contract.Case{
+			Name: "line-address-outside", Method: "PUT", Path: "/api/sites/{site}/emergency-line", Roles: admin, Headers: bearer, NoCookies: true,
+			Body: map[string]any{"address": "203.0.113.7"},
+		},
+		contract.Case{
+			Name: "line", Method: "PUT", Path: "/api/sites/{site}/emergency-line", Roles: admin, Headers: bearer, NoCookies: true,
+			Body: map[string]any{"address": "192.168.1.30", "user": "gateway", "password": "test-only-line-password"},
+		},
+		contract.Case{Name: "line-status", Path: "/api/sites/{site}/status", Roles: admin},
+		contract.Case{
+			Name: "line-test-emergency-number", Method: "POST", Path: "/api/sites/{site}/emergency-line/test", Roles: admin, Headers: bearer, NoCookies: true,
+			Body: map[string]any{"number": "112"},
+		},
+		contract.Case{
+			Name: "line-test-no-gateway", Method: "POST", Path: "/api/sites/{site}/emergency-line/test", Roles: admin, Headers: bearer, NoCookies: true,
+			Body: map[string]any{"number": "+493023125000"},
+		},
+		contract.Case{
+			Name: "line-remove", Method: "DELETE", Path: "/api/sites/{site}/emergency-line", Roles: admin, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{
+			Name: "line-remove-none", Method: "DELETE", Path: "/api/sites/{site}/emergency-line", Roles: admin, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{Name: "token-revoke", Method: "DELETE", Path: "/api/tokens/{site_token_id}", Roles: admin},
 		contract.Case{

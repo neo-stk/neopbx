@@ -112,6 +112,7 @@
       "department_id": null,
       "device_count": 0,
       "emergency_caller_id": "",
+      "emergency_line": null,
       "enabled": true,
       "gateway_arch": "",
       "gateway_host": "",

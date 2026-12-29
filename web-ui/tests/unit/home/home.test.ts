@@ -817,6 +817,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'site_own_line',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/lines/sites/3',
+				details: { site: 'Potsdam warehouse', line_state: 'refused' }
+			},
+			title: 'The emergency line of Potsdam warehouse does not work',
+			detail:
+				'The device refuses the user name or password. If the site loses the connection to the server, emergency calls may not go out.',
+			action: 'Open'
+		},
+		{
+			item: {
 				kind: 'rtp_blocked_port',
 				severity: 'warning',
 				count: 1,

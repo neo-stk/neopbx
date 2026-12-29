@@ -37,11 +37,21 @@ type lanSide struct {
 	flows     map[string]time.Time
 	newcomers newcomers
 	waiting   waiting
+	own       ownLine
 	noOwn     sync.Once
 }
 
 func newLANSide(g *Gateway) *lanSide {
-	return &lanSide{g: g, flows: map[string]time.Time{}}
+	s := &lanSide{g: g, flows: map[string]time.Time{}}
+	s.own.g, s.own.s = g, s
+	return s
+}
+
+// ports are the media ports of the settings and the SIP port.
+func (s *lanSide) ports() (media string, sip int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.settings.MediaPorts, s.settings.SIPPort
 }
 
 func (s *lanSide) bind() netip.Addr {
@@ -92,7 +102,7 @@ func (s *lanSide) apply(ctx context.Context, set sbc.Settings) error {
 				go s.sipLoop(c)
 			}
 		}
-		s.g.log().Infof("phones register at %s:%d", s.g.LAN, set.SIPPort)
+		s.g.log().Infof("phones register at %s:%d", s.g.lanAddress(), set.SIPPort)
 	}
 	if s.sipTCP == nil {
 		// Another program on the TCP port must not keep the phones on UDP
@@ -113,7 +123,7 @@ func (s *lanSide) apply(ctx context.Context, set sbc.Settings) error {
 		if s.media != nil {
 			s.media.Close()
 		}
-		s.media = &sbc.Media{Phones: true, Bind: s.g.Bind, Advertise: s.g.LAN, PortLo: lo, PortHi: hi,
+		s.media = &sbc.Media{Phones: true, Bind: s.g.Bind, Advertise: s.g.lanAddress(), PortLo: lo, PortHi: hi,
 			Emergency: numbering.EmergencyAnywhere, Send: s.sendMedia}
 		go s.sweep(ctx, s.media)
 	}
@@ -136,7 +146,7 @@ func (s *lanSide) apply(ctx context.Context, set sbc.Settings) error {
 		s.pnp = &provisioning.PnP{URL: func(context.Context) string {
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			return "https://" + net.JoinHostPort(s.g.LAN.String(), strconv.Itoa(s.settings.ProvisioningPort)) + "/provisioning/mac/"
+			return "https://" + net.JoinHostPort(s.g.lanAddress().String(), strconv.Itoa(s.settings.ProvisioningPort)) + "/provisioning/mac/"
 		}}
 		go func() {
 			_ = s.pnp.Serve(pctx, in, out)
@@ -195,6 +205,7 @@ func (s *lanSide) close() {
 	if s.pnpStop != nil {
 		s.pnpStop()
 	}
+	s.own.close()
 }
 
 func (s *lanSide) mediaNow() *sbc.Media {
@@ -311,7 +322,7 @@ func (s *lanSide) sendUDP(flow string, to netip.AddrPort, raw []byte) {
 // fromPhone passes a phone's message into the tunnel; answer sends the
 // phone what the gateway says itself.
 func (s *lanSide) fromPhone(flow string, msg *sbc.Message, answer func([]byte)) {
-	if s.waiting.repeated(flow, msg, answer) {
+	if s.own.takes(flow, msg) || s.waiting.ofLine(flow, msg) && s.own.takes(flow, msg) || s.waiting.repeated(flow, msg, answer) || s.own.registers(flow, msg, answer) {
 		return
 	}
 	if s.waiting.cancelled(flow, msg, answer) {
@@ -329,8 +340,11 @@ func (s *lanSide) fromPhone(flow string, msg *sbc.Message, answer func([]byte)) 
 	isNew := begins(msg)
 	if isNew {
 		call.ended, call.emergency = no(487, "Request Terminated"), numbering.EmergencyAnywhere(sbc.Dialled(msg))
+		if n := s.own.reads(sbc.Dialled(msg)); n != "" && s.own.serves(flow) {
+			call.emergency, call.number, call.raw = true, n, msg.Bytes()
+		}
 	}
-	if isNew && !s.g.takes(call.emergency) || !isNew && s.g.current() == nil {
+	if isNew && !s.g.takes(call.emergency) && !(call.number != "" && s.g.serverAway()) || !isNew && s.g.current() == nil {
 		// A call that waits gets its refusal once, with the others
 		if call.away != nil && !(isNew && s.waiting.has(flow, msg)) {
 			answer(call.away)
@@ -345,6 +359,7 @@ func (s *lanSide) fromPhone(flow string, msg *sbc.Message, answer func([]byte)) 
 	if isNew {
 		call.invite, call.cancel = msg.Bytes(), sbc.Cancel(msg)
 		if s.waiting.note(msg, call) {
+			s.divert()
 			s.g.deliver()
 			if !s.g.takes(call.emergency) {
 				s.unanswered(call.emergency) // the server was given up in between
@@ -357,6 +372,47 @@ func (s *lanSide) fromPhone(flow string, msg *sbc.Message, answer func([]byte)) 
 		if call.away != nil {
 			answer(call.away)
 		}
+	}
+}
+
+// divert has the site's own line try the emergency calls that wait, once the
+// server is away.
+func (s *lanSide) divert() {
+	if !s.g.serverAway() {
+		return
+	}
+	for key, w := range s.waiting.divert() {
+		var c *ownCall
+		invite, err := sbc.ParseMessage(w.raw)
+		if err == nil {
+			c, err = s.own.begin(w.flow, invite, w.number)
+		}
+		if err != nil {
+			if !errors.Is(err, errLineBusy) {
+				s.g.log().Errorf("an emergency call cannot go out over the site's own line: %v", err)
+			}
+			s.waiting.untried(key, errors.Is(err, errLineBusy))
+			continue
+		}
+		w.answer(sbc.Response(invite, 100, "Trying"))
+		s.waiting.tries(key, c.giveUp)
+		go c.run(func() bool {
+			w := s.waiting.taken(key, c.own)
+			if w == nil {
+				return false
+			}
+			if msg, err := sbc.ParseMessage(w.cancel); err == nil {
+				s.mediaNow().Learn(w.flow, msg)
+			}
+			s.g.deliver() // the CANCEL, if the server may have the call
+			return true
+		}, func(busy bool) {
+			s.waiting.untried(key, busy)
+			s.g.deliver()
+			if !s.g.takes(true) {
+				s.unanswered(true)
+			}
+		})
 	}
 }
 
@@ -407,7 +463,7 @@ func (s *lanSide) toPhone(flow string, raw []byte) {
 			s.mu.Lock()
 			port := s.settings.SIPPort
 			s.mu.Unlock()
-			msg.PointContactsAt(netip.AddrPortFrom(s.g.LAN, uint16(port)).String())
+			msg.PointContactsAt(netip.AddrPortFrom(s.g.lanAddress(), uint16(port)).String())
 			if tcp {
 				msg.SetContactTransport("tcp")
 			}
@@ -441,6 +497,20 @@ func (s *lanSide) toPhone(flow string, raw []byte) {
 	if msg.Request && msg.Method != "ACK" {
 		msg.SetViaTransport("UDP")
 		s.g.send(sbc.SIPFrame(flow, sbc.Response(msg, 480, "Temporarily Unavailable")))
+	}
+}
+
+// sendPhone sends a phone what the gateway says itself.
+func (s *lanSide) sendPhone(flow string, raw []byte, inCall bool) {
+	to, tcp, ok := sbc.ParseFlow(flow)
+	switch {
+	case !ok:
+	case !tcp:
+		s.sendUDP(flow, to, raw)
+	default:
+		if p := s.tcpPhones.find(flow, inCall); p != nil {
+			p.send(raw)
+		}
 	}
 }
 

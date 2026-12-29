@@ -84,6 +84,13 @@ func EmergencyReadingOf(plans []*Plan, lines []OutsideLine) func(dialled string)
 	return emergencyReading(forms, PresentationCodesOf(plans), lines)
 }
 
+// EmergencyReadingFrom reads dialled strings with forms (EmergencyForms), codes
+// (PresentationCodes) and outside lines that somebody else worked out: a remote
+// site's gateway reads them as its server told it.
+func EmergencyReadingFrom(forms map[string]string, codes []string, lines []OutsideLine) func(dialled string) (string, bool) {
+	return emergencyReading(forms, codes, lines)
+}
+
 var anywhere = sync.OnceValue(func() func(string) (string, bool) {
 	var all []*Plan
 	for _, c := range Countries() {

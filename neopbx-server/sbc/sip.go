@@ -406,6 +406,11 @@ func (m *Message) SetContactTransport(transport string) {
 // tunnel is down). It copies Via, From, To, Call-ID and CSeq and adds a
 // tag to To when it has none.
 func Response(req *Message, status int, reason string) []byte {
+	return ResponseWith(req, status, reason, nil, nil)
+}
+
+// ResponseWith is Response with more header lines and an SDP body.
+func ResponseWith(req *Message, status int, reason string, headers []string, sdp []byte) []byte {
 	var b bytes.Buffer
 	b.WriteString("SIP/2.0 ")
 	b.WriteString(strconv.Itoa(status))
@@ -424,9 +429,33 @@ func Response(req *Message, status int, reason string) []byte {
 	b.WriteString("Call-ID: " + req.CallID() + "\r\n")
 	b.WriteString("CSeq: " + req.Header("CSeq") + "\r\n")
 	b.WriteString("Server: neopbx-sbc\r\n")
-	b.WriteString("Content-Length: 0\r\n\r\n")
+	for _, h := range headers {
+		b.WriteString(h + "\r\n")
+	}
+	if len(sdp) > 0 {
+		b.WriteString("Content-Type: application/sdp\r\n")
+	}
+	b.WriteString("Content-Length: " + strconv.Itoa(len(sdp)) + "\r\n\r\n")
+	b.Write(sdp)
 	return b.Bytes()
 }
+
+// URI is the first URI of a header value such as `"Alice" <sip:a@b;x>;tag=1`,
+// "" without one.
+func URI(v string) string {
+	if i := strings.LastIndexByte(v, '<'); i >= 0 {
+		v, _, _ = strings.Cut(v[i+1:], ">")
+	} else {
+		v, _, _ = strings.Cut(v, ";")
+	}
+	if v = strings.TrimSpace(v); !strings.HasPrefix(strings.ToLower(v), "sip") {
+		return ""
+	}
+	return v
+}
+
+// CSeqNumber is the number of the CSeq header, 0 without one.
+func (m *Message) CSeqNumber() uint64 { return m.cseq() }
 
 // Dialled is the number a request is for, "" when it names none.
 func Dialled(m *Message) string {

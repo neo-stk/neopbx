@@ -51,8 +51,10 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/music"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
@@ -319,6 +321,10 @@ const (
 	// their emergency calls take the server's lines, which may not reach
 	// that country's emergency services. Details site names the first.
 	AttentionSiteEmergencyLine = "site_emergency_line"
+	// AttentionSiteOwnLine: sites whose own emergency line did not answer its
+	// gateway's last check, or refused its account (#2868). Details site and
+	// line_state ("silent", "refused") are the first's.
+	AttentionSiteOwnLine = "site_own_line"
 	// AttentionLiveChatFull: live chat widgets that took no new chats for
 	// LiveChatFullFor or longer (#1069).
 	AttentionLiveChatFull = "live_chat_widget_full"
@@ -964,6 +970,14 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			attention = append(attention, item)
 		}
 	}
+	if g.Has("trunk.view") {
+		if item, ok, err := h.siteOwnLineAttention(ctx, g.Scope("trunk.view")); err != nil {
+			routeutil.Internal(w, r, "home own lines of the sites", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+	}
 
 	// 4. Numbers / DIDs (number.view)
 	didStepDone := false
@@ -1537,7 +1551,7 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
-	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionEmergencyCallerID, AttentionLineAddressesCut, AttentionNATAddress, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
+	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionSiteOwnLine, AttentionEmergencyCallerID, AttentionLineAddressesCut, AttentionNATAddress, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
 		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionAddressBlocked, AttentionClockWrong, AttentionPhonesAway:
 		return 1
 	case AttentionPeopleUnreachable:
@@ -3023,6 +3037,33 @@ func (h *homeHandlers) dialCodeAttention(ctx context.Context) (AttentionItem, bo
 	}
 	return AttentionItem{Kind: AttentionDialCodeEmergency, Severity: SeverityWarning, Count: len(clashes),
 		Href: "/admin/lines/dial-codes", Details: map[string]string{"code": clashes[0].Code, "feature": clashes[0].Feature, "codes": firstThree(names)}}, true, nil
+}
+
+// siteOwnLineAttention names the sites in the scope whose own emergency line does
+// not work, as their gateway found.
+func (h *homeHandlers) siteOwnLineAttention(ctx context.Context, scope access.Scope) (AttentionItem, bool, error) {
+	if h.d.Sites == nil {
+		return AttentionItem{}, false, nil
+	}
+	all, err := sites.List(ctx, h.d.Store, scope)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	var item AttentionItem
+	for _, s := range all {
+		if s.EmergencyLine == nil || !s.Enabled {
+			continue
+		}
+		st := h.d.Sites.LineStatus(s.ID)
+		if st.State != sbc.LineSilent && st.State != sbc.LineRefused {
+			continue
+		}
+		if item.Count++; item.Count == 1 {
+			item = AttentionItem{Kind: AttentionSiteOwnLine, Severity: SeverityWarning, Count: 1, Href: "/admin/lines/sites/" + idText(s.ID),
+				Details: map[string]string{"site": s.Name, "line_state": st.State}}
+		}
+	}
+	return item, item.Count > 0, nil
 }
 
 // siteLineAttention names the sites in the scope with their own country
