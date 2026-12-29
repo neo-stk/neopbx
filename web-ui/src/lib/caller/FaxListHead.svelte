@@ -1,28 +1,56 @@
 <!--
-  The top of the fax list: the search, Send fax (the tab's one primary
-  action), and the boxes as a filter when the person reads more than one.
+  The top of the fax list: Send fax, the search (a field that opens on
+  demand) and what else the list offers (`end`), and the boxes as a filter
+  when the person reads more than one.
 -->
 <script lang="ts">
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Btn from './Btn.svelte';
 	import Chips from './Chips.svelte';
 	import { boxName, callerFax } from './fax.svelte.ts';
+	import IconBtn from './IconBtn.svelte';
+	import ListHead from './ListHead.svelte';
 	import SearchField from './SearchField.svelte';
 
-	let { oncompose = () => callerFax.compose() }: { oncompose?: () => void } = $props();
+	let { end }: { end?: Snippet } = $props();
+
+	let searching = $state(untrack(() => callerFax.query !== ''));
+	let field = $state<HTMLInputElement | null>(null);
+	async function toggleSearch() {
+		searching = !searching;
+		if (searching) {
+			await tick();
+			field?.focus();
+		} else callerFax.query = '';
+	}
 </script>
 
-<div class="np-fax-head">
-	<div class="line">
+<div>
+	<ListHead>
+		{#if callerFax.canSend}
+			<Btn variant="plain" glyph="fax" haspopup onclick={() => callerFax.compose()}
+				>{t('caller.fax.send')}</Btn
+			>
+		{/if}
+		{#snippet end()}
+			<IconBtn
+				label={t('caller.fax.search')}
+				glyph="search"
+				expanded={searching}
+				onclick={() => void toggleSearch()}
+			/>
+			{@render end?.()}
+		{/snippet}
+	</ListHead>
+	{#if searching}
 		<SearchField
+			bind:element={field}
 			bind:value={callerFax.query}
 			label={t('caller.fax.search')}
 			placeholder={t('caller.fax.search_placeholder')}
 		/>
-		{#if callerFax.canSend}
-			<Btn variant="primary" glyph="fax" haspopup onclick={oncompose}>{t('caller.fax.send')}</Btn>
-		{/if}
-	</div>
+	{/if}
 	{#if !callerFax.canSend}
 		<!-- A person without an extension reads their box but sends nothing: said once, where Send fax would be -->
 		<p class="quiet">{t('caller.fax.refuse.no_extension')}</p>
@@ -41,22 +69,8 @@
 </div>
 
 <style>
-	.np-fax-head {
-		padding-block-start: var(--np-space-4);
-	}
-	.line {
-		display: flex;
-		align-items: center;
-		gap: var(--np-space-2);
-	}
 	.quiet {
-		margin: var(--np-space-2) 0 0;
+		margin: var(--np-space-2) var(--np-space-3);
 		color: var(--np-ink-2);
-	}
-	.np-fax-head :global(.np-chips) {
-		padding-block-end: var(--np-space-2);
-	}
-	.np-fax-head:not(:has(.np-chips)) {
-		padding-block-end: var(--np-space-3);
 	}
 </style>

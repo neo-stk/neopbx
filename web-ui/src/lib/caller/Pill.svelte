@@ -1,7 +1,7 @@
 <!--
   A round-ended button in lime (picks up a call) or red (ends or declines
-  one): the desktop's incoming panel, the second call's card. 44 px high,
-  48 with `tall`.
+  one), or plain for every other action: the rows of calls under the field.
+  44 px high.
 -->
 <script lang="ts">
 	import Glyph, { type GlyphName } from './Glyph.svelte';
@@ -11,9 +11,7 @@
 		/** lime picks up a call, red ends or declines one, plain is every other action */
 		tone: 'lime' | 'red' | 'plain';
 		glyph: GlyphName;
-		tall?: boolean;
-		keyshortcuts?: string;
-		element?: HTMLButtonElement | null;
+		disabled?: boolean;
 		onclick: () => void;
 	}
 
@@ -21,20 +19,12 @@
 		label,
 		tone,
 		glyph,
-		tall = false,
-		keyshortcuts,
-		element = $bindable(null),
+		disabled = false,
 		onclick
 	}: Props = $props();
 </script>
 
-<button
-	bind:this={element}
-	type="button"
-	class={['np-pill', tone, tall && 'tall']}
-	aria-keyshortcuts={keyshortcuts}
-	{onclick}
->
+<button type="button" class={['np-pill', tone]} {disabled} {onclick}>
 	<Glyph name={glyph} /><span>{label}</span>
 </button>
 
@@ -56,10 +46,11 @@
 			transform var(--np-motion-press) var(--np-ease-out),
 			background-color var(--np-motion-press);
 	}
-	.np-pill.tall {
-		min-height: 48px;
+	.np-pill:disabled {
+		color: var(--np-ink-3);
+		cursor: default;
 	}
-	.np-pill:active {
+	.np-pill:active:not(:disabled) {
 		transform: scale(var(--np-press-scale));
 	}
 	.lime {
@@ -85,7 +76,7 @@
 		.lime:hover {
 			background: var(--np-lime-hover);
 		}
-		.plain:hover {
+		.plain:hover:not(:disabled) {
 			background: color-mix(in srgb, var(--np-ink) 14%, var(--np-bg));
 		}
 		.red:hover {

@@ -1,8 +1,7 @@
 <!--
-  The Fax tab (decision P105): the list at the left as the Voicemail tab
-  has it, the opened fax beside it with one large page and the strip of
-  pages, the sender as a sheet over the page. On a phone, or beside a
-  live call, the opened fax takes the list's place with Back.
+  The faxes (decision P105): the list, and beside it the opened fax with
+  one large page and the strip of its pages; the sender is a sheet over the
+  page. Without room for both the opened fax takes the list's place.
 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
@@ -11,7 +10,6 @@
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import Btn from './Btn.svelte';
-	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import FaxDetail from './FaxDetail.svelte';
 	import FaxListHead from './FaxListHead.svelte';
 	import FaxReader from '#lib/fax/FaxReader.svelte';
@@ -20,8 +18,10 @@
 	import { callerFax, callerPrintouts, isLive, waitingText } from './fax.svelte.ts';
 	import { faxPictures } from '#lib/fax/pictures.svelte.ts';
 	import ListState from './ListState.svelte';
+	import PersonSide from './PersonSide.svelte';
+	import Split from './Split.svelte';
 	import StateScreen from './StateScreen.svelte';
-	import { ringingCalls, ui, upCalls } from './ui.svelte.ts';
+	import { ui } from './ui.svelte.ts';
 	import { viewport } from './viewport.svelte.ts';
 
 	// A link names a box (the desktop app's printout notification: ?box=) or a fax (?fax=)
@@ -84,9 +84,9 @@
 		return () => faxPictures.forget();
 	});
 
-	const snap = $derived(caller.phone?.snapshot ?? null);
-	/** The tab has the list and the side column: list and fax side by side */
-	const roomy = $derived(viewport.layout === 'wide' && !upCalls(snap).length && !ringingCalls(snap).length);
+	/** The list and the fax stand side by side */
+	const roomy = $derived(viewport.panes);
+	const person = $derived(ui.selected?.kind === 'party');
 	const opened = $derived(callerFax.opened);
 	const shown = $derived(callerFax.shown);
 
@@ -96,12 +96,6 @@
 		untrack(() => faxPictures.forget(id));
 	});
 
-	// Side by side, the newest fax that is not on its way is open from the start, unread still
-	$effect(() => {
-		if (!roomy || callerFax.openId || callerFax.state !== 'ready') return;
-		const first = shown.find((f) => !isLive(f, callerFax.progressFor(f))) ?? shown[0];
-		if (first) callerFax.open(first, false);
-	});
 </script>
 
 {#if callerFax.state === 'none'}
@@ -113,10 +107,15 @@
 		<ListState state="error" message={callerFax.error} onretry={() => void callerFax.load()} />
 	</div>
 {:else}
-	<div class={['np-fax-tab', roomy && 'roomy']}>
-		{#if roomy || !opened}
-			<section class="list" aria-label={t('caller.tabs.fax')}>
-				<FaxListHead />
+	<Split label={t('caller.tabs.fax')} open={!!opened || person}>
+		{#snippet list()}
+				<FaxListHead>
+					{#snippet end()}
+						{#if !picking && shown.some(pickable)}
+							<Btn variant="text" onclick={() => (picking = true)}>{t('caller.fax.select')}</Btn>
+						{/if}
+					{/snippet}
+				</FaxListHead>
 				{#if callerPrintouts.waiting && !callerPrintouts.held.length && !callerFax.draft}
 					<p class="printouts">
 						<span>{waitingText(callerPrintouts.waiting, callerPrintouts.since)}</span>
@@ -136,12 +135,8 @@
 						>
 						<Btn variant="text" onclick={stopPicking}>{t('caller.fax.done')}</Btn>
 					</div>
-				{:else if shown.some(pickable)}
-					<div class="pick-line">
-						<Btn variant="text" onclick={() => (picking = true)}>{t('caller.fax.select')}</Btn>
-					</div>
 				{/if}
-				<div class="rows">
+				<div>
 					{#each shown as f (f.id)}
 						<FaxRow
 							store={callerFax}
@@ -155,18 +150,17 @@
 						<p class="quiet">{t(callerFax.query ? 'caller.fax.none_found' : 'caller.fax.none')}</p>
 					{/each}
 				</div>
-			</section>
-		{/if}
-		{#if opened}
-			<div class="reader">
+		{/snippet}
+		{#snippet side()}
+			{#if person}<PersonSide />{:else if opened}
 				{#key opened.id}
 					<FaxDetail fax={opened} side={roomy}
 						><FaxReader fax={opened} store={callerFax} side={roomy} /></FaxDetail
 					>
 				{/key}
-			</div>
-		{/if}
-	</div>
+			{/if}
+		{/snippet}
+	</Split>
 {/if}
 
 <FaxSendSheet />
@@ -184,30 +178,7 @@
 		margin-inline-end: auto;
 	}
 	.pad {
-		padding: 0 var(--np-space-4);
-	}
-	.np-fax-tab.roomy {
-		display: grid;
-		grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
-		height: 100%;
-	}
-	.list {
-		padding: 0 var(--np-space-4) var(--np-space-5);
-	}
-	.roomy .list,
-	.roomy .reader {
-		min-height: 0;
-		overflow: auto;
-		scrollbar-width: thin;
-	}
-	.roomy .reader {
-		border-inline-start: 1px solid var(--np-line);
-	}
-	.roomy .reader :global(.np-fax-detail) {
-		max-width: 920px;
-	}
-	.rows {
-		border-top: 1px solid var(--np-line);
+		padding: var(--np-space-4);
 	}
 	.printouts {
 		display: flex;
@@ -216,8 +187,7 @@
 		justify-content: space-between;
 		gap: var(--np-space-2);
 		margin: 0;
-		padding: var(--np-space-3) 0;
-		border-top: 1px solid var(--np-line);
+		padding: var(--np-space-2) var(--np-space-3);
 	}
 	.printout-actions {
 		display: flex;
@@ -225,7 +195,7 @@
 	}
 	.quiet {
 		margin: 0;
-		padding: var(--np-space-4) 0;
+		padding: var(--np-space-4) var(--np-space-3);
 		color: var(--np-ink-2);
 	}
 </style>

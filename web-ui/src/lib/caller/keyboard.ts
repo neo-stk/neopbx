@@ -3,18 +3,18 @@
  * state the caller is in. The layout calls it on every keydown and carries
  * out the answer (docs/caller-design.md has the table).
  *
- *   digits, * and #   dial (on the dial pad), or send tones (in a call on the desktop)
- *   + and letters     dial, and letters search (desktop)
+ *   digits, * and #   type into the field, or send tones (in a call on the desktop)
+ *   + and letters     type into the field (letters on the desktop)
  *   Backspace         delete the last character
- *   Enter             call the best match, or the number; answer a ringing call
+ *   Enter             call the number; answer a ringing call
  *   M, H              mute, hold (in a call)
  *   Escape            close a sheet (the sheet does it), decline a ringing call,
  *                     ask, then hang up on a second Escape within 2 seconds
- *   Ctrl+K, Cmd+K     open the search (desktop)
+ *   Ctrl+K, Cmd+K     go to the field (desktop)
  */
 
 export interface KeyState {
-	/** The wide layout (search, letters, tones from the left column) */
+	/** Not a phone: the field stands above every page, letters and tones come from the keyboard */
 	desktop: boolean;
 	/** A sheet or dialog is open: it handles the keys itself */
 	layer: boolean;
@@ -26,7 +26,7 @@ export interface KeyState {
 	inCall: boolean;
 	/** The call is a fax: the machines talk, so no key mutes, holds or sends tones; Escape twice still hangs up */
 	fax?: boolean;
-	/** The dial pad takes keys: its tab is shown, or the desktop's left column */
+	/** The field, or on a phone the keypad, is there to take keys */
 	dialing: boolean;
 	hasNumber: boolean;
 	/** When Escape was pressed in a call before, ms; 0 for never */

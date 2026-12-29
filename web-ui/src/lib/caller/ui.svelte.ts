@@ -1,17 +1,16 @@
 /**
  * What the caller's screens share beyond the softphone (lib/webcaller/caller.svelte.ts):
- * the number on the dial pad, the open sheet, the short notice, what the
- * side column shows, a transfer that asks first, recordings, and since
- * when a call is on hold or reconnecting. The layout starts it once and
- * every screen reads it, so the dial pad in the left column and the call
- * in the right one act on the same state.
+ * what is typed in the field, the open sheet, the short notice, who or
+ * what was picked from a list, whether the call is shown large, a transfer
+ * that asks first, recordings, and since when a call is on hold or
+ * reconnecting. The layout starts it once and every screen reads it.
  *
- *   ui.type('2'); await ui.dial();        // the dial pad
+ *   ui.type('2'); await ui.dial(ui.number);
  *   ui.openSheet('transfer', button);     // a sheet next to its control
  */
 
 import { ApiError } from '#lib/api/client.ts';
-import { liveCalls, transferCall, type Call } from '#lib/api/calls.ts';
+import { liveCalls, transferCall } from '#lib/api/calls.ts';
 import type { MoveTarget } from '#lib/api/owndevices.ts';
 import type { Message } from '#lib/api/voicemail.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -23,15 +22,15 @@ import { caller } from '#lib/webcaller/caller.svelte.ts';
 import { parked } from './parked.svelte.ts';
 import { engineCallFor } from '#lib/webcaller/callmatch.ts';
 import { appendKey, cleanNumber, pasted } from '#lib/webcaller/dial.ts';
-import type { HistoryRow } from '#lib/webcaller/history.ts';
+import type { Party } from './party.ts';
+import { viewport } from './viewport.svelte.ts';
 
 /** The sheets of the caller, one at a time */
-export type SheetKind = 'transfer' | 'add' | 'audio' | 'keypad' | 'status' | 'system' | 'move' | 'reply';
+export type SheetKind = 'transfer' | 'add' | 'audio' | 'keypad' | 'me' | 'more' | 'system' | 'move' | 'reply';
 
-/** What the side column (wide layout) or the page (phone) shows besides a list */
+/** What was picked from a list: it fills the side beside the list, on a phone the page */
 export type Selection =
-	| { kind: 'recent'; row: HistoryRow; call: Call | null }
-	| { kind: 'person'; extensionId: string }
+	| { kind: 'party'; party: Party; editing?: boolean }
 	| { kind: 'voicemail'; message: Message };
 
 /** Why nobody joined the call (AddState of the live calls) */
@@ -63,20 +62,22 @@ function without<T>(rec: Record<string, T>, ...ids: string[]): Record<string, T>
 export const FIRST_RUN_PREF = 'neopbx_caller_first_run';
 
 class CallerUi {
-	/** What is typed on the dial pad */
+	/** What is typed in the field (on a phone on the keypad): a number or a name */
 	number = $state('');
 	/** The key typed on the keyboard just now, for the pressed look */
 	pressed = $state<string | null>(null);
 	/** Tones sent in the current call */
 	dtmf = $state('');
-	/** Phone and split layout: the person looks at a tab while a call is up */
-	browsing = $state(false);
+	/** The running call fills the page (on a phone the screen) instead of its bar */
+	large = $state(false);
+	/** A call rang while the person was typing: it shows as a row, so nothing covers what they write */
+	quietRing = $state(false);
 	selected = $state.raw<Selection | null>(null);
 	sheet = $state.raw<{ kind: SheetKind; anchor: HTMLElement | null } | null>(null);
 	/** The ringing call the Reply sheet writes to */
 	replyTarget = $state.raw<CallSnapshot | null>(null);
 	notice = $state('');
-	/** Why the last call failed, shown on the dial pad until the next key, call or click */
+	/** Why the last call failed, shown under the field until the next key, call or click */
 	failure = $state('');
 	/** A transfer that asks first: the call that waits, and the call to the target */
 	consult = $state.raw<{ original: string; consult: string } | null>(null);
@@ -89,9 +90,9 @@ class CallerUi {
 	micPrompt = $state(false);
 	/**
 	 * The web caller was registered on this page (the connection may go
-	 * down since), and the dial pad shows that an emergency number can't
-	 * go out now (#1904). Kept here, since the dial pad mounts anew when
-	 * the layout changes.
+	 * down since), and the field says that an emergency number can't go out
+	 * now (#1904). Kept here, since the field mounts anew when the layout
+	 * changes.
 	 */
 	wasRegistered = $state(false);
 	emergencyDownShown = $state(false);
@@ -145,7 +146,7 @@ class CallerUi {
 		this.firstRun = false;
 	}
 
-	/* The dial pad */
+	/* The field */
 
 	type(key: string): void {
 		this.failure = '';
@@ -194,7 +195,7 @@ class CallerUi {
 			}
 			this.number = '';
 			this.dtmf = '';
-			this.browsing = false;
+			this.large = viewport.layout === 'phone';
 			this.micPrompt = false;
 			return true;
 		} catch (err) {
@@ -247,7 +248,7 @@ class CallerUi {
 	async answer(call: CallSnapshot): Promise<void> {
 		try {
 			await caller.phone?.phone.answer(call.id);
-			this.browsing = false;
+			this.large = viewport.layout === 'phone' && !this.quietRing;
 		} catch (err) {
 			this.say(this.errorText(err));
 		}
@@ -450,6 +451,11 @@ class CallerUi {
 		}
 	}
 
+	/** Opens the page of somebody; `editing` starts with their contact to fill in */
+	open(party: Party, editing = false): void {
+		this.selected = { kind: 'party', party, editing };
+	}
+
 	openSheet(kind: SheetKind, anchor: HTMLElement | null): void {
 		this.sheet = { kind, anchor };
 	}
@@ -504,7 +510,7 @@ class CallerUi {
 		const up = upCalls(s);
 		if (!up.length) {
 			this.dtmf = '';
-			this.browsing = false;
+			this.large = false;
 			if (this.sheet && ['transfer', 'add', 'keypad', 'move'].includes(this.sheet.kind)) this.sheet = null;
 		}
 		if (

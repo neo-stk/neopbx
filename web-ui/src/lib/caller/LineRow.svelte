@@ -12,12 +12,14 @@
 		/** A switch: on or off */
 		checked?: boolean;
 		haspopup?: boolean;
+		/** A count before the chevron */
+		count?: string;
 		disabled?: boolean;
 		href?: string;
 		onclick?: (e: MouseEvent) => void;
 	}
 
-	let { label, glyph, checked, haspopup = false, disabled = false, href, onclick }: Props = $props();
+	let { label, glyph, checked, haspopup = false, count = '', disabled = false, href, onclick }: Props = $props();
 </script>
 
 {#if href}
@@ -35,7 +37,9 @@
 		{onclick}
 	>
 		<Glyph name={glyph} /><span class="label">{label}</span>
-		{#if checked === undefined}<Glyph name="next" />{:else}<span class="switch" aria-hidden="true"
+		{#if checked === undefined}<span class="tail"
+				>{#if count}<b>{count}</b>{/if}<Glyph name="next" /></span
+			>{:else}<span class="switch" aria-hidden="true"
 			></span>{/if}
 	</button>
 {/if}
@@ -60,6 +64,17 @@
 	}
 	.np-line-row > :global(.np-glyph) {
 		color: var(--np-ink-2);
+	}
+	.tail {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--np-space-2);
+		color: var(--np-ink-2);
+	}
+	b {
+		color: var(--np-ink);
+		font-weight: 600;
+		font-variant-numeric: var(--np-numbers);
 	}
 	.np-line-row:disabled {
 		opacity: 0.38;

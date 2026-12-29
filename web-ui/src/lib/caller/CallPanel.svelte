@@ -1,11 +1,11 @@
 <!--
-  The call screen, drawn flat: the name large, the number under it, the
+  The call shown large (on a phone over the whole screen, elsewhere over the
+  page), drawn flat: the name large, the number under it, the
   timer (with the quality bars and their sentence only when the call goes
   bad), then every action of the call as a round key with its word under
   it, four to a row, and Hang up at the bottom, the widest thing on the
   screen. On hold the time says "On hold 00:42" and Resume is the lime
-  action. The other call (on hold, or ringing during this one) is a plain
-  row at the top with its actions as pills. While a call rings out or
+  action. Other calls are rows above it (CallHost). While a call rings out or
   reconnects, the keys that will work again stay in place, dimmed, and
   Hang up works. Everything comes in through props (types.ts); the
   component keeps no call state.
@@ -21,22 +21,19 @@
 	import Glyph from './Glyph.svelte';
 	import Hangup from './Hangup.svelte';
 	import LineRow from './LineRow.svelte';
-	import Pill from './Pill.svelte';
 	import QualityBars from './QualityBars.svelte';
 	import ContactPanel from '#lib/webcaller/ContactPanel.svelte';
 	import { hasDetails } from '#lib/webcaller/contact.ts';
 	import DoorPicture from './DoorPicture.svelte';
-	import type { CallFeatures, CallView, DoorView, ParkedView, RingingView, VideoView } from './types.ts';
+	import type { CallFeatures, CallView, DoorView, VideoView } from './types.ts';
 
 	interface Props {
 		call: CallView;
 		features: CallFeatures;
-		parked?: ParkedView | null;
-		/** The second call is the target of a transfer that asked first */
-		transferring?: boolean;
-		waiting?: RingingView | null;
-		/** The desktop's column: less space above the name, popovers to its side */
-		column?: boolean;
+		/** A second call is up: Transfer and Add person wait */
+		two?: boolean;
+		/** Makes the call small again: its bar, on a phone its strip */
+		onshrink?: () => void;
 		/** The call outlived the person's session (EmergencyOnly.svelte): Mute and Hang up, and Resume while it is on hold */
 		only?: boolean;
 		/** Where you are: "phone" or "computer", for Move back */
@@ -68,11 +65,6 @@
 			add: (anchor: HTMLElement) => void;
 			record: () => void;
 			hangup: () => void;
-			swap: () => void;
-			join: () => void;
-			completeTransfer: () => void;
-			answerWaiting: () => void;
-			declineWaiting: () => void;
 			move: (anchor: HTMLElement) => void;
 			moveBack: () => void;
 			mini: () => void;
@@ -90,10 +82,8 @@
 	let {
 		call,
 		features,
-		parked = null,
-		transferring = false,
-		waiting = null,
-		column = false,
+		two = false,
+		onshrink,
 		only = false,
 		here = 'computer',
 		contact = null,
@@ -123,7 +113,6 @@
 	/** Answered (talking, on hold or reconnecting): the controls belong to it */
 	const answered = $derived(call.talking || call.held);
 	const off = $derived(reconnecting || !call.talking);
-	const two = $derived(!!parked);
 	const clock = (s: number) => formatClock(s, { pad: true });
 	const tip = (id: string, key: string) => (features.tips ? { id: `np-tip-${call.id}-${id}`, key } : null);
 
@@ -133,44 +122,13 @@
 </script>
 
 <section
-	class={['np-call', column && 'column', two && 'two', only && 'only']}
+	class={['np-call', only && 'only']}
 	aria-label={t('caller.call.label', { name: call.name })}
 >
-	{#if waiting}
-		<div class="other" role="group" aria-label={t('caller.call.second_call')}>
-			<p class="other-who">
-				<strong>{waiting.name}</strong>{#if waiting.detail}<span>{waiting.detail}</span>{/if}
-			</p>
-			<div class="other-actions">
-				<Pill tone="red" glyph="end" label={t('webcaller.incoming.decline')} onclick={on.declineWaiting} />
-				<Pill tone="lime" glyph="call" label={t('caller.call.hold_and_answer')} onclick={on.answerWaiting} />
-			</div>
-		</div>
-	{/if}
-
-	{#if parked}
-		<div class="other" role="group" aria-label={t('caller.call.label', { name: parked.name })}>
-			<p class="other-who">
-				<strong>{parked.name}</strong><span
-					>{t('caller.call.on_hold', { time: clock(parked.heldSeconds) })}</span
-				>
-			</p>
-			<div class="other-actions">
-				<Pill tone="plain" glyph="swap" label={t('caller.call.swap')} onclick={on.swap} />
-				{#if features.join}<Pill
-						tone="plain"
-						glyph="merge"
-						label={t('caller.call.join')}
-						onclick={on.join}
-					/>{/if}
-				{#if transferring}<Pill
-						tone="plain"
-						glyph="transfer"
-						label={t('caller.call.transfer')}
-						onclick={on.completeTransfer}
-					/>{/if}
-			</div>
-		</div>
+	{#if onshrink}
+		<button type="button" class="shrink" aria-label={t('caller.call.shrink')} onclick={onshrink}
+			><Glyph name="down" /></button
+		>
 	{/if}
 
 	<div
@@ -426,8 +384,23 @@
 		margin-inline: auto;
 		padding: 0 var(--np-space-5) var(--np-space-4);
 	}
-	.column {
-		padding-bottom: var(--np-space-5);
+	.shrink {
+		display: grid;
+		flex: none;
+		align-self: flex-end;
+		place-items: center;
+		width: var(--np-touch);
+		height: var(--np-touch);
+		margin: var(--np-space-2) calc(var(--np-space-3) * -1) 0 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--np-radius-m);
+		background: none;
+		color: var(--np-ink-2);
+		cursor: pointer;
+	}
+	.shrink + .party {
+		padding-top: 0;
 	}
 	.party {
 		padding-top: var(--np-space-7);
@@ -513,10 +486,6 @@
 		inset-inline-end: calc(var(--np-space-2) * -6);
 		width: 72px;
 	}
-	.column .party,
-	.two .party {
-		padding-top: var(--np-space-5);
-	}
 	.name {
 		margin: 0;
 		font: 500 var(--np-size-5) / var(--np-line-5) var(--np-font-display);
@@ -589,10 +558,6 @@
 	.only .controls {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.column .controls,
-	.two .controls {
-		margin-top: var(--np-space-5);
-	}
 	.mini-line {
 		display: inline-flex;
 		align-self: center;
@@ -610,11 +575,13 @@
 		cursor: pointer;
 	}
 	.resume:focus-visible,
+	.shrink:focus-visible,
 	.mini-line:focus-visible {
 		outline: 2px solid var(--np-focus);
 		outline-offset: 2px;
 	}
 	@media (hover: hover) {
+		.shrink:hover,
 		.mini-line:hover {
 			background: var(--np-hover);
 			color: var(--np-ink);
@@ -626,11 +593,11 @@
 		text-align: center;
 	}
 	.move-note.err {
-		color: var(--np-red);
+		color: var(--np-red-ink);
 	}
 	.mic-off {
 		margin: var(--np-space-3) 0 0;
-		color: var(--np-red);
+		color: var(--np-red-ink);
 		text-align: center;
 	}
 	.mic-off:empty {
@@ -654,9 +621,6 @@
 		margin-top: auto;
 		padding-top: var(--np-space-5);
 	}
-	.column .end {
-		padding-top: var(--np-space-4);
-	}
 	.moved {
 		display: flex;
 		flex-direction: column;
@@ -671,43 +635,6 @@
 		margin: 0;
 		font-size: var(--np-size-3);
 		font-weight: 500;
-	}
-	/*
-	 * The other call: a plain row with a hairline under it, its name and
-	 * state, then its actions as pills a thumb can hit
-	 */
-	.other {
-		display: grid;
-		gap: var(--np-space-3);
-		padding: var(--np-space-3) 0 var(--np-space-4);
-		border-bottom: 1px solid var(--np-line);
-	}
-	.other-who {
-		display: grid;
-		min-width: 0;
-		margin: 0;
-	}
-	.other-who strong {
-		overflow: hidden;
-		font-size: var(--np-size-3);
-		font-weight: 500;
-		line-height: var(--np-line-3);
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.other-who span {
-		color: var(--np-ink-2);
-		font-variant-numeric: var(--np-numbers);
-	}
-	/* Side by side, as wide as they can be; long words (German) wrap to a second line */
-	.other-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--np-space-2);
-	}
-	.other-actions > :global(.np-pill) {
-		flex: 1 1 0;
-		min-width: max-content;
 	}
 	@media (hover: hover) {
 		.resume:hover {

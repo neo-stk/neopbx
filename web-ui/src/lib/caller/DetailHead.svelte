@@ -14,10 +14,12 @@
 		back: string;
 		side: boolean;
 		onclose: () => void;
+		/** Opens the page of whoever the title names */
+		onwho?: (() => void) | undefined;
 		sub?: Snippet;
 	}
 
-	let { title, back, side, onclose, sub }: Props = $props();
+	let { title, back, side, onclose, onwho, sub }: Props = $props();
 </script>
 
 <div class={['bar', side && 'end']}>
@@ -25,7 +27,9 @@
 		><Glyph name={side ? 'close' : 'back'} /></button
 	>
 </div>
-<h2 class="title">{title}</h2>
+<h2 class="title">
+	{#if onwho}<button type="button" class="who" onclick={onwho}>{title}</button>{:else}{title}{/if}
+</h2>
 {#if sub}<p class="sub">{@render sub()}</p>{/if}
 
 <style>
@@ -61,6 +65,20 @@
 		overflow-wrap: anywhere;
 		unicode-bidi: plaintext;
 	}
+	.who {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.who:focus-visible {
+		outline: 2px solid var(--np-focus);
+		outline-offset: 2px;
+	}
 	.sub {
 		margin: var(--np-space-1) 0 0;
 		color: var(--np-ink-2);
@@ -68,6 +86,11 @@
 	@media (hover: hover) {
 		.icon:hover {
 			background: var(--np-hover);
+		}
+		.who:hover {
+			text-decoration: underline;
+			text-decoration-thickness: 1px;
+			text-underline-offset: 4px;
 		}
 	}
 </style>

@@ -43,6 +43,7 @@
 	--np-red-hover: #a82127;
 	--np-red-pressed: #931c21;
 	--np-on-red: #ffffff;
+	--np-red-ink: #b3232a;
 	--np-amber: #9a5b00;
 	--np-focus: #1f6feb;
 	--np-scrim: rgb(20 26 23 / 0.28);
@@ -103,6 +104,7 @@
 
 .np-shared {
 	--np-red: var(--danger);
+	--np-red-ink: var(--danger);
 	--np-focus: var(--focus);
 }
 
@@ -131,6 +133,7 @@
 		--np-red-hover: #c62a30;
 		--np-red-pressed: #b2252a;
 		--np-on-red: #ffffff;
+		--np-red-ink: #ff8a86;
 		--np-amber: #f0a43a;
 		--np-focus: #58a6ff;
 		--np-scrim: rgb(0 0 0 / 0.55);
@@ -160,6 +163,7 @@
 	--np-red-hover: #c62a30;
 	--np-red-pressed: #b2252a;
 	--np-on-red: #ffffff;
+	--np-red-ink: #ff8a86;
 	--np-amber: #f0a43a;
 	--np-focus: #58a6ff;
 	--np-scrim: rgb(0 0 0 / 0.55);
