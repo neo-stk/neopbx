@@ -154,6 +154,13 @@ class LiveEventSocket {
   bool _restEver = false;
   final _live = QuietCuts();
   final _sip = QuietCuts();
+  bool _rests = false;
+  bool _shown = true;
+  bool _loadWhenShown = false;
+
+  /// Runs when the app's connections begin to rest and when they no longer do, also
+  /// because something on the way cuts quiet ones.
+  void Function(bool rests)? onRest;
   LiveConnection _state = const LiveConnection(LiveStatus.stopped);
 
   /// Every message, a batch's one by one in their order.
@@ -199,7 +206,24 @@ class LiveEventSocket {
       _live.reset();
       _sip.reset();
     }
+    _tellRest();
     if (on != _restSaid) _sayRest();
+  }
+
+  void _tellRest() {
+    final rests = _resting && !_live.tooMany && !_sip.tooMany;
+    if (rests == _rests) return;
+    _rests = rests;
+    onRest?.call(rests);
+  }
+
+  /// Whether the app is on the screen. The server leaves messages out for an app that
+  /// rests, and says so afterwards ("held", docs/live-events.md). When a call ends the
+  /// rest, everything is loaded again only once somebody opens the app: until then
+  /// nobody sees it, and the call has the line to itself (#3425).
+  set shown(bool on) {
+    _shown = on;
+    if (on && _loadWhenShown) _resync();
   }
 
   /// The app's SIP connection opened: it rests together with this one.
@@ -210,6 +234,7 @@ class LiveEventSocket {
   /// The app's SIP connection ended with [code].
   void sipLost(int code) {
     _sip.ended(code, _now());
+    _tellRest();
     if (_restSaid && _sip.tooMany) _sayRest();
   }
 
@@ -220,7 +245,7 @@ class LiveEventSocket {
   void _sayRest() {
     final socket = _socket;
     if (socket == null) return;
-    final on = _resting && !_live.tooMany && !_sip.tooMany;
+    final on = _rests;
     if (!on && !_restSaid && !_restEver) return;
     socket.add(jsonEncode({'type': 'rest', 'on': on}));
     if (on) {
@@ -235,6 +260,7 @@ class LiveEventSocket {
   }
 
   void _resync() {
+    _loadWhenShown = false;
     if (_messages.isClosed) return;
     _messages.add(LiveMessage(LiveMessage.resync, _now().toUtc(), const {'type': LiveMessage.resync}));
   }
@@ -351,6 +377,10 @@ class LiveEventSocket {
   void _emit(Map<String, Object?> message) {
     final type = message['type'];
     if (type is! String) return;
+    if (type == LiveMessage.resync) {
+      _loadWhenShown = message['held'] == true && !_shown;
+      if (_loadWhenShown) return;
+    }
     final at = message['at'] is String ? DateTime.tryParse(message['at']! as String) : null;
     if (!_messages.isClosed) _messages.add(LiveMessage(type, at, message));
   }
@@ -358,6 +388,7 @@ class LiveEventSocket {
   void _lost(int? closeCode) {
     _socket = null;
     _live.ended(closeCode, _now());
+    _tellRest();
     unawaited(_subscription?.cancel());
     _subscription = null;
     if (!_running) return;

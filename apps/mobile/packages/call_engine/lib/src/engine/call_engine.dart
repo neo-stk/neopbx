@@ -277,6 +277,10 @@ class CallEngine {
     });
   }
 
+  /// Asterisk checked this phone, as it does once a minute: the phone is awake for
+  /// it (#3425).
+  void Function()? onChecked;
+
   bool _resting = false;
 
   /// The app rests, connected only to ring (#3235).
@@ -1307,6 +1311,9 @@ class CallEngine {
           !_deliveries.isClosed) {
         _deliveries.add((callId: callId, what: what));
       }
+    };
+    ua.onChecked = () {
+      if (isMine()) onChecked?.call();
     };
     ua.onStep = (step, ms, status) {
       if (!isMine()) {

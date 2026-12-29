@@ -379,6 +379,8 @@ class _FakeSipUa implements ce.SipUserAgent {
 
   @override
   bool resting = false;
+  @override
+  void Function()? onChecked;
 
   @override
   void start() {
@@ -1932,6 +1934,7 @@ void main() {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
       final said = <String>[];
+      final renewals = <Duration>[];
       server.listen((r) async => (await WebSocketTransformer.upgrade(r)).listen((m) => said.add(m as String)));
       final system = _system('fernhill');
       final connection = ServerConnection(
@@ -1939,21 +1942,28 @@ void main() {
         cookies: CookieJar(),
         caller: _FakeApiCaller(),
         openLive: () => WebSocket.connect('ws://127.0.0.1:${server.port}'),
+        renewAccess: (ahead) async => renewals.add(ahead),
       );
       addTearDown(connection.close);
       await service.syncSystems([system], activeSystemId: 'fernhill', connectionFor: (_) async => connection);
       while (connection.liveEvents().state.status != LiveStatus.open) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
+      final ua = uas['fernhill']!..onChecked!();
+      expect(renewals, isEmpty, reason: 'an app in use renews with its requests');
       service
         ..setScreenShown(false)
         ..keptWithoutPush = {'fernhill'};
+      expect(ua.resting, isTrue);
+      ua.onChecked!();
+      expect(renewals, [MobileCallService.accessRenewAhead]);
       for (var i = 0; i < 2; i++) {
         uas['fernhill']!.onStep!(ce.SipStep.socketLost, 0, 1006);
         uas['fernhill']!.onStep!(ce.SipStep.socketOpen, 0, null);
       }
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(said, ['{"type":"rest","on":true}', '{"type":"rest","on":false}']);
+      expect(ua.resting, isFalse);
     });
 
     test('kept without push, the app rests off the screen and without a call (#3235)', () async {
@@ -1976,6 +1986,10 @@ void main() {
       expect(ua.resting, isFalse, reason: 'a call rings');
       call.simulateRemoteEnd();
       await _pumpMicrotasks();
+      expect(ua.resting, isTrue);
+      service.shownInCar = true;
+      expect(ua.resting, isFalse, reason: "the car's display shows the app");
+      service.shownInCar = false;
       expect(ua.resting, isTrue);
       service.setScreenShown(true);
       expect(ua.resting, isFalse);

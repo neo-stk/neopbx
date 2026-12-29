@@ -132,6 +132,8 @@ class SipClient implements SipUserAgent {
 
   @override
   void Function(SipStep step, int ms, int? status)? onStep;
+  @override
+  void Function()? onChecked;
 
   @override
   void Function(String callId, SipDelivery what)? onDelivery;
@@ -1329,6 +1331,7 @@ class SipClient implements SipUserAgent {
     switch (request.method) {
       case 'OPTIONS':
         _replySimple(request, 200, 'OK', includeAllow: true);
+        onChecked?.call();
         return;
       case 'INVITE':
         _handleIncomingInvite(request);

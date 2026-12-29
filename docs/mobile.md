@@ -2056,12 +2056,21 @@ seconds, and the connection ends 30 seconds after that. So a line that is gone e
 without reception for up to a minute keeps its connections.
 The usual pings stay
 
-- while the app is on the screen, or a call is up or rings;
+- while the app is on the screen or a car's display, or a call is up or rings;
 - behind a reverse proxy, because many close a connection that is quiet for a minute;
 - when the SIP connection or the one for live events was cut twice in a row within three minutes, as something on the
   way may close quiet connections too. They stay until the person has opened the app again;
 - for a phone system that reaches the app by push, for a second one, whose live events the app does not follow off the
   screen, and with an older server or app.
+
+A resting app also gets only the live events its person has to hear of at once: their own calls, chat messages,
+voicemail, faxes, and missed calls seen elsewhere ([live-events.md](live-events.md#the-socket), #3425). When somebody
+opens the app, it loads its lists again if anything was left out. A call alone does not load them.
+
+The access token lasts 10 minutes, and the server closes the live connection when the newest one ended. The resting app
+renews it at one of Asterisk's checks in its last two and a half minutes, while the phone is awake for the check
+(`MobileCallService.accessRenewAhead`), so the connection stays. Calls do not depend on it: the SIP connection
+lasts as long as the sign-in.
 
 The app has timers of its own too, which run only while something else keeps the phone awake: a ping on both
 connections every 30 seconds, and SIP's keep-alive every 25 except while it rests. An emulator does

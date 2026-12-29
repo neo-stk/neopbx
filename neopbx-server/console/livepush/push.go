@@ -211,6 +211,10 @@ type client struct {
 	pending   map[string]*live.Message
 	order     []string
 	resync    bool
+	// rests reports whether the phone app of this socket rests, nil for any
+	// other client; held is set while messages were left out for it (rest.go)
+	rests func() bool
+	held  bool
 }
 
 func (c *client) who() (*access.Grants, string) {
@@ -243,6 +247,12 @@ func (c *client) queue(m *live.Message) {
 	} else if !full {
 		return
 	}
+	if c.rests != nil && c.rests() && !reachesAtRest(m, g, ext) {
+		c.mu.Lock()
+		c.held = true
+		c.mu.Unlock()
+		return
+	}
 	if m.Call != nil && m.Call.TrunkName != "" && !m.CallLine.MayNameInCall(g) {
 		message, call := *m, *m.Call
 		call.TrunkName = ""
@@ -266,10 +276,16 @@ func (c *client) frame(max int) []byte {
 	c.mu.Lock()
 	order, pending, resync := c.order, c.pending, c.resync
 	c.order, c.pending, c.resync = nil, nil, false
+	held := c.held && !c.rests()
+	if held {
+		c.held = false
+	}
 	c.mu.Unlock()
 	switch {
 	case resync || len(order) > max:
 		return marshal(map[string]string{"type": TypeResync})
+	case held:
+		return marshal(heldFrame(order, pending))
 	case len(order) == 0:
 		return nil
 	case len(order) == 1:
@@ -330,6 +346,9 @@ func (s *Service) serve(u *ws.Upgrade) {
 	}
 	defer conn.Wait()
 	c := &client{send: func(b []byte) { conn.SendText(string(b)) }, impersonating: cs.Impersonating(), recheck: make(chan struct{}, 1), grants: g, extension: ext}
+	if cs.App.SocketSession() != "" {
+		c.rests = conn.Resting
+	}
 	s.add(c)
 	defer s.remove(c)
 	stop := s.watch(conn, c, cs)
@@ -348,6 +367,10 @@ func (s *Service) serve(u *ws.Upgrade) {
 		}
 		if json.Unmarshal(data, &said) == nil && said.Type == "rest" {
 			conn.Rest(said.On)
+			if !said.On {
+				// What was held back is wanted now, not at the next tick
+				s.flush(c)
+			}
 		}
 	}
 }
@@ -638,13 +661,17 @@ func (s *Service) resyncAll() {
 // Flush sends each socket what waits for it, one frame at most.
 func (s *Service) Flush() {
 	for _, c := range s.list() {
-		if b := c.frame(s.o.MaxBatch); b != nil {
-			c.send(b)
-			s.mu.Lock()
-			s.frames++
-			s.sent += int64(len(b))
-			s.mu.Unlock()
-		}
+		s.flush(c)
+	}
+}
+
+func (s *Service) flush(c *client) {
+	if b := c.frame(s.o.MaxBatch); b != nil {
+		c.send(b)
+		s.mu.Lock()
+		s.frames++
+		s.sent += int64(len(b))
+		s.mu.Unlock()
 	}
 }
 

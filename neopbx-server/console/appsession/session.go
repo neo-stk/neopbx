@@ -560,6 +560,18 @@ func (s *Store) Active(ctx context.Context, sess Session) (bool, error) {
 	return active == 1, err
 }
 
+// AccessActive is Active, and the session's newest access token has not ended: an
+// app that renews it keeps the sockets it opened with an older one.
+func (s *Store) AccessActive(ctx context.Context, sess Session) (bool, error) {
+	var current int
+	err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM app_sessions WHERE id = ? AND created_at = ? AND access_expires_at > ?`,
+		sess.ID, store.TimeValue(sess.CreatedAt.Time), store.TimeValue(s.now())).Scan(&current)
+	if err != nil || current != 1 {
+		return false, err
+	}
+	return s.Active(ctx, sess)
+}
+
 func (s *Store) SetStepUp(ctx context.Context, sess Session, actor auditlog.Actor, method string) error {
 	return s.db.InTx(ctx, func(tx *store.Tx) error {
 		res, err := tx.Exec(ctx, `UPDATE app_sessions SET step_up_at = ? WHERE id = ? AND created_at = ? AND expires_at > ?`,

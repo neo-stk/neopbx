@@ -134,9 +134,12 @@ void main() {
         h.engine.resting = false;
 
         // Incoming OPTIONS receives 200 OK.
+        var checks = 0;
+        h.engine.onChecked = () => checks++;
         final optFuture = h.server.sendOptions();
         async.flushMicrotasks();
         expect(h.server.optionsOkCount, 1);
+        expect(checks, 1);
         unawaited(optFuture);
 
         // Re-REGISTER fires before 300s expiry (at 240s = 80%).

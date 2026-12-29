@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../calls/call_providers.dart';
+import '../car/car_wiring.dart' show carConnectedProvider;
 import '../push/push_providers.dart';
 import '../settings/settings_providers.dart';
 import 'app_updates.dart';
@@ -100,6 +101,7 @@ class StayConnected extends AsyncNotifier<bool?> {
     final changes = calls.registrationChanges.listen((_) => _follow());
     final push = ref.watch(pushServiceProvider).reachChanges.listen((_) => _follow());
     ref
+      ..listen(carConnectedProvider, (_, on) => calls.shownInCar = on, fireImmediately: true)
       ..listen(phoneSystemsProvider, (_, _) => _follow())
       ..listen(localeProvider, (_, _) => _follow())
       ..onDispose(() {
