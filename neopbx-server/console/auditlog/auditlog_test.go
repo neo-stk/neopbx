@@ -15,7 +15,7 @@ func TestSecretsNeverReachTheLog(t *testing.T) {
 	ctx := context.Background()
 	err := Write(ctx, db, Actor{ID: 0, Name: "", Via: ViaSession, IP: "192.0.2.1"}, Entry{
 		Action: "account.updated", TargetType: "account", TargetID: "7", DepartmentID: 1,
-		Details: map[string]any{"new_password": "hunter2hunter2", "nested": map[string]any{"api_token": "npt_x", "name": "Mia"}, "role": "user"},
+		Details: map[string]any{"new_password": "hunter2hunter2", "nested": map[string]any{"api_token": "npt_x", "name": "Mia"}, "role": "user", "dial_code": "*32", "setup_code": "ABCD-EFGH"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -26,7 +26,7 @@ func TestSecretsNeverReachTheLog(t *testing.T) {
 	}
 	var raw string
 	_ = db.QueryRow(ctx, `SELECT details FROM audit_log`).Scan(&raw)
-	if strings.Contains(raw, "hunter2") || strings.Contains(raw, "npt_x") || !strings.Contains(raw, "Mia") {
+	if strings.Contains(raw, "hunter2") || strings.Contains(raw, "npt_x") || strings.Contains(raw, "ABCD") || !strings.Contains(raw, "Mia") || !strings.Contains(raw, "*32") {
 		t.Errorf("stored details %s", raw)
 	}
 	if rows[0].DepartmentID == nil || *rows[0].DepartmentID != "1" || rows[0].ActorID != nil {
