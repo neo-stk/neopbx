@@ -15,6 +15,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/target/targettest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -294,5 +295,43 @@ func TestATargetTheStandbyMayNotWriteTo(t *testing.T) {
 	p.run(settleIn+time.Minute, true)
 	if reason, why, _ := WitnessHint(t.Context(), p.b.db, p.now); reason != HintNotWorking || why == "" {
 		t.Errorf("Admin home says %q %q", reason, why)
+	}
+}
+
+// The notes go over every kind of target: nothing there yet, one left, read
+// back, and replaced.
+func TestNotesOverEachKindOfTarget(t *testing.T) {
+	for kind, settings := range map[string]target.Settings{
+		"folder": {Kind: target.KindFolder, Path: t.TempDir()},
+		"sftp":   targettest.SFTP(t, t.TempDir()),
+		"s3":     targettest.NewS3(t, "backups").Settings,
+	} {
+		t.Run(kind, func(t *testing.T) {
+			ctx, key := t.Context(), []byte("a key")
+			active, waiting := strings.Repeat("a", 32), strings.Repeat("b", 32)
+			tg, err := notes(ctx, settings, target.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tg.Close()
+			if _, err := readNote(ctx, tg, key, noteAlive, active); !errors.Is(err, errNoNote) {
+				t.Errorf("before the first: %v", err)
+			}
+			if list, err := notesFor(ctx, tg, key, noteStandby, active); err != nil || len(list) != 0 {
+				t.Errorf("before the first: %v, %v", list, err)
+			}
+			for count := range int64(3) {
+				if err := errors.Join(leaveNote(ctx, tg, key, note{Kind: noteAlive, From: active, Count: count}),
+					leaveNote(ctx, tg, key, note{Kind: noteStandby, From: waiting, To: active, Count: count})); err != nil {
+					t.Fatal(err)
+				}
+				if n, err := readNote(ctx, tg, key, noteAlive, active); err != nil || n.Count != count {
+					t.Errorf("read back: %+v, %v", n, err)
+				}
+				if list, err := notesFor(ctx, tg, key, noteStandby, active); err != nil || len(list) != 1 || list[0].Count != count {
+					t.Errorf("asked: %+v, %v", list, err)
+				}
+			}
+		})
 	}
 }
