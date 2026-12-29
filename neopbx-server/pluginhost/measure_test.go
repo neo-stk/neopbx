@@ -1,3 +1,5 @@
+//go:build pluginhost_measure
+
 package pluginhost
 
 import (
@@ -6,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -323,5 +326,71 @@ func TestMeasureHostilePluginsBesideCallEngine(t *testing.T) {
 		}
 		t.Logf("HELPER_SIGKILL: old_pid=%d new_pid=%d fallback_latency=%v recovery_latency=%v fallback_err=%q",
 			firstPID, newPID, fallbackLatency.Round(time.Millisecond), recoveryLatency.Round(time.Millisecond), fallbackErr)
+	}
+}
+
+// TestMeasureInterpreterCallerLookup benchmarks a realistic caller-lookup
+// WebAssembly plugin (JSON parsing, E.164 digit normalization, and worst-case
+// linear scan over 256 directory entries) in both compiler and interpreter
+// modes inside the sandboxed helper process, verifying that DefaultCallTimeout
+// and DefaultCompileTimeout fit the interpreter comfortably.
+func TestMeasureInterpreterCallerLookup(t *testing.T) {
+	mod := wasmCallerLookup(256)
+	input := []byte(`{"number":"+49 (30) 23125-417"}`)
+	want := `{"name":"Nordlicht Baeckerei","source":"crm"}`
+
+	for _, mode := range []string{EngineModeCompiler, EngineModeInterpreter} {
+		t.Run(mode, func(t *testing.T) {
+			sup := startTestSupervisor(t, SupervisorOptions{
+				ConfigEnabled: true,
+				EngineMode:    mode,
+				Limits:        DefaultLimits(),
+			})
+			snap := sup.Status()
+			if snap.EngineMode != mode {
+				t.Fatalf("EngineMode = %q, want %q", snap.EngineMode, mode)
+			}
+
+			// Cold call (compile + instantiate + run).
+			coldStart := time.Now()
+			res, err := sup.Invoke(context.Background(), InvokeRequest{Wasm: mod, Input: input})
+			coldDur := time.Since(coldStart)
+			if err != nil {
+				t.Fatalf("cold Invoke(%s): %v", mode, err)
+			}
+			if string(res.Output) != want {
+				t.Fatalf("cold Output = %q, want %q", string(res.Output), want)
+			}
+
+			// 50 warm calls (cached compiled module, fresh instance per call).
+			const runs = 50
+			durs := make([]time.Duration, 0, runs)
+			for range runs {
+				st := time.Now()
+				r, err := sup.Invoke(context.Background(), InvokeRequest{Wasm: mod, Input: input})
+				d := time.Since(st)
+				if err != nil {
+					t.Fatalf("warm Invoke(%s): %v", mode, err)
+				}
+				if string(r.Output) != want {
+					t.Fatalf("warm Output = %q, want %q", string(r.Output), want)
+				}
+				durs = append(durs, d)
+			}
+			slices.Sort(durs)
+			p50 := durs[len(durs)/2]
+			p95 := durs[(len(durs)*95)/100]
+			maxD := durs[len(durs)-1]
+			t.Logf("CALLER_LOOKUP(%s, 256 entries, wasm=%dB): cold=%v warm_p50=%v warm_p95=%v warm_max=%v (default_timeout=%v compile_timeout=%v)",
+				mode, len(mod), coldDur.Round(time.Microsecond), p50.Round(time.Microsecond),
+				p95.Round(time.Microsecond), maxD.Round(time.Microsecond),
+				DefaultCallTimeout, DefaultCompileTimeout)
+			if coldDur > DefaultCompileTimeout {
+				t.Errorf("cold %s duration %v exceeded DefaultCompileTimeout %v", mode, coldDur, DefaultCompileTimeout)
+			}
+			if maxD > DefaultCallTimeout {
+				t.Errorf("max warm %s duration %v exceeded DefaultCallTimeout %v", mode, maxD, DefaultCallTimeout)
+			}
+		})
 	}
 }

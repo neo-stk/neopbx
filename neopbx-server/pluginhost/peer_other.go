@@ -13,7 +13,7 @@ func peerCreds(_ *net.UnixConn) (uid, pid int, err error) {
 	return os.Getuid(), 0, nil
 }
 
-func applyHelperOSLimits(_ int) error {
+func applyHelperOSLimits(_ int, _ uint64) error {
 	return nil
 }
 
@@ -28,6 +28,17 @@ func killProcessGroup(pid int, sig syscall.Signal) {
 	if p, err := os.FindProcess(pid); err == nil {
 		_ = p.Signal(sig)
 	}
+}
+
+func processAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+	return p.Signal(syscall.Signal(0)) == nil
 }
 
 // ProcessStats captures live process memory, CPU time, and nice value.

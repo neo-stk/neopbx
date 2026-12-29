@@ -103,13 +103,16 @@ func runPlugins(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "Consecutive failed starts: %d/%d\n", snap.FailedStarts, pluginhost.MaxFailedStarts)
 		}
 		if live && snap.HelperRunning {
-			fmt.Fprintf(stdout, "Helper: running (pid %d, engine %s, nice %d, rss %d MiB, active %d, restarts %d)\n",
-				snap.HelperPID, snap.EngineMode, snap.HelperNice, snap.HelperRSS>>20, snap.ActiveCalls, snap.Restarts)
+			fmt.Fprintf(stdout, "Helper: running (pid %d, engine %s, sandbox seccomp=%s landlock=%s, nice %d, rss %d MiB, active %d, restarts %d)\n",
+				snap.HelperPID, snap.EngineMode, snap.Sandbox.Seccomp, snap.Sandbox.Landlock, snap.HelperNice, snap.HelperRSS>>20, snap.ActiveCalls, snap.Restarts)
 			if snap.EngineNote != "" {
 				fmt.Fprintf(stdout, "Note: %s\n", snap.EngineNote)
 			}
 		} else if live {
 			fmt.Fprintln(stdout, "Helper: stopped (server running)")
+			if snap.SandboxError != "" {
+				fmt.Fprintf(stdout, "Sandbox error: %s\n", snap.SandboxError)
+			}
 		} else {
 			fmt.Fprintln(stdout, "Helper: stopped (server not running)")
 		}

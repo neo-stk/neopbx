@@ -144,11 +144,14 @@ func DefaultConcurrency() int {
 func wasmPoolForHelperCeiling(helperCeiling uint64) (poolBytes, goHeapLimit uint64) {
 	switch {
 	case helperCeiling <= 64<<20:
-		// 512 MiB host: 32 MiB Wasm pool + 24 MiB Go heap soft limit <= 64 MiB.
-		return 32 << 20, 24 << 20
+		// 512 MiB host: 32 MiB Wasm pool + 20 MiB Go heap soft limit <= 64 MiB.
+		return 32 << 20, 20 << 20
+	case helperCeiling <= 96<<20:
+		// 1 GiB / 1-core host: 48 MiB Wasm pool + 28 MiB Go heap soft limit <= 96 MiB.
+		return 48 << 20, 28 << 20
 	case helperCeiling <= 128<<20:
-		// 1 GiB host: 80 MiB Wasm pool + 36 MiB Go heap soft limit <= 128 MiB.
-		return 80 << 20, 36 << 20
+		// 1 GiB / multi-core host: 64 MiB Wasm pool + 36 MiB Go heap soft limit <= 128 MiB.
+		return 64 << 20, 36 << 20
 	default:
 		// Reserve 64 MiB for Go runtime, wazero code cache, and IPC buffers;
 		// cap Go heap softly at 48 MiB so total RSS stays below helperCeiling.
@@ -161,7 +164,9 @@ func wasmPoolForHelperCeiling(helperCeiling uint64) (poolBytes, goHeapLimit uint
 // cpus processors and totalMemBytes of RAM (0 uses DefaultHelperMemoryBytes).
 //
 // Sizing examples:
-//   - 1 GiB host (2 CPUs): 128 MiB helper ceiling, 80 MiB combined Wasm pool,
+//   - 1 GiB host (1 CPU): 96 MiB helper ceiling, 48 MiB combined Wasm pool,
+//     16 MiB per instance, concurrency 2.
+//   - 1 GiB host (2+ CPUs): 128 MiB helper ceiling, 64 MiB combined Wasm pool,
 //     32 MiB per instance, concurrency 2.
 //   - 2 GiB+ host (8 CPUs): 256 MiB helper ceiling, 192 MiB combined Wasm pool,
 //     64 MiB per instance, concurrency 4.
@@ -171,6 +176,9 @@ func DefaultLimitsFor(cpus int, totalMemBytes uint64) Limits {
 	helperMem := uint64(DefaultHelperMemoryBytes)
 	if totalMemBytes > 0 {
 		share := totalMemBytes / 8 // 12.5% of machine/container memory
+		if cpus <= 1 && totalMemBytes <= 1<<30 && share > 96<<20 {
+			share = 96 << 20
+		}
 		if share < MinHelperMemoryBytes {
 			share = MinHelperMemoryBytes
 		}
@@ -181,9 +189,9 @@ func DefaultLimitsFor(cpus int, totalMemBytes uint64) Limits {
 	}
 	poolBytes, _ := wasmPoolForHelperCeiling(helperMem)
 
-	// Per-instance linear memory: 64 MiB on 2+ GiB hosts, 32 MiB on 1 GiB hosts,
-	// 16 MiB on 512 MiB hosts, rounded down to 16 MiB multiples so two concurrent
-	// instances fit comfortably inside the combined Wasm pool.
+	// Per-instance linear memory: 64 MiB on 2+ GiB hosts, 32 MiB on 1 GiB
+	// multi-core hosts, 16 MiB on 1 GiB 1-core and 512 MiB hosts, rounded down
+	// to 16 MiB multiples so two concurrent instances fit inside the pool.
 	perInstBytes := uint64(DefaultMaxMemoryPages) * WasmPageBytes
 	if halfPool := poolBytes / 2; halfPool < perInstBytes {
 		const step = 16 << 20

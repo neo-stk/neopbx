@@ -5,8 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -16,7 +20,33 @@ import (
 
 func TestMain(m *testing.M) {
 	MaybeHelperMain()
+	if os.Getenv("NEOPBX_TEST_PARENT_HELPER_EXIT") == "1" {
+		runParentHelperExitChild()
+		os.Exit(0)
+	}
 	os.Exit(m.Run())
+}
+
+// runParentHelperExitChild starts a real Supervisor+helper, prints the helper
+// PID to stdout, and then blocks forever so the parent test can SIGKILL this
+// process and prove the helper exits on death-pipe EOF.
+func runParentHelperExitChild() {
+	sup, err := NewSupervisor(SupervisorOptions{
+		ConfigEnabled: true,
+		Limits:        Limits{Concurrency: 2},
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "NewSupervisor: %v\n", err)
+		os.Exit(2)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := sup.Start(ctx); err != nil {
+		fmt.Fprintf(os.Stderr, "Start: %v\n", err)
+		os.Exit(3)
+	}
+	fmt.Printf("HELPER_PID=%d\n", sup.HelperPID())
+	select {}
 }
 
 func TestDefaultLimitsForHostSizes(t *testing.T) {
@@ -30,8 +60,9 @@ func TestDefaultLimitsForHostSizes(t *testing.T) {
 		wantPages uint32
 	}{
 		{"512MiB 2-CPU", 2, 512 << 20, 2, 64 << 20, 32 << 20, 256},
-		{"1GiB 2-CPU", 2, 1 << 30, 2, 128 << 20, 80 << 20, 512},
-		{"1GiB 8-CPU", 8, 1 << 30, 2, 128 << 20, 80 << 20, 512},
+		{"1GiB 1-CPU", 1, 1 << 30, 2, 96 << 20, 48 << 20, 256},
+		{"1GiB 2-CPU", 2, 1 << 30, 2, 128 << 20, 64 << 20, 512},
+		{"1GiB 8-CPU", 8, 1 << 30, 2, 128 << 20, 64 << 20, 512},
 		{"2GiB 4-CPU", 4, 2 << 30, 2, 256 << 20, 192 << 20, 1024},
 		{"43GiB 24-CPU", 24, 43 << 30, 8, 256 << 20, 192 << 20, 1024},
 	}
@@ -655,6 +686,581 @@ func TestCompileTimeoutWhenSlotBusy(t *testing.T) {
 	_, err := eng.Invoke(context.Background(), InvokeRequest{Wasm: wasmReturn42()})
 	if !errors.Is(err, ErrCompileTimeout) {
 		t.Fatalf("blocked compile error = %v, want ErrCompileTimeout", err)
+	}
+}
+
+func TestHelperSandboxBlocksFileNetworkAndExec(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux OS sandbox test")
+	}
+
+	// Create a real file in a temporary data folder and a real TCP listener on
+	// loopback so any successful file read or TCP connect proves a sandbox leak.
+	secretDir := t.TempDir()
+	secretFile := filepath.Join(secretDir, "server.secret")
+	if err := os.WriteFile(secretFile, []byte("top-secret-data"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tcpLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tcpLn.Close()
+	go func() {
+		for {
+			c, err := tcpLn.Accept()
+			if err != nil {
+				return
+			}
+			_ = c.Close()
+		}
+	}()
+
+	sup := startTestSupervisor(t, SupervisorOptions{
+		ConfigEnabled: true,
+		Limits:        Limits{Concurrency: 2},
+	})
+	pid := sup.HelperPID()
+	snap := sup.Status()
+	if !snap.Sandbox.Active || !snap.Sandbox.NoNewPrivs || !snap.Sandbox.CapsDropped || snap.Sandbox.Seccomp != "allowlist-tsync" {
+		t.Fatalf("unexpected sandbox status: %+v", snap.Sandbox)
+	}
+
+	// Verify kernel-reported sandbox and memory hardening flags in /proc.
+	statusRaw, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
+	if err != nil {
+		t.Fatalf("read /proc/%d/status: %v", pid, err)
+	}
+	statusText := string(statusRaw)
+	for _, want := range []string{"NoNewPrivs:\t1", "Seccomp:\t2", "CapEff:\t0000000000000000", "CapPrm:\t0000000000000000"} {
+		if !strings.Contains(statusText, want) {
+			t.Errorf("/proc/%d/status missing %q", pid, want)
+		}
+	}
+	if adj, err := os.ReadFile(fmt.Sprintf("/proc/%d/oom_score_adj", pid)); err == nil {
+		if strings.TrimSpace(string(adj)) != "1000" {
+			t.Errorf("oom_score_adj = %q, want 1000", strings.TrimSpace(string(adj)))
+		}
+	}
+
+	// Run breakout probes from INSIDE the live sandboxed helper.
+	probe, err := sup.ProbeSandbox(context.Background(), SandboxProbeRequest{
+		FilePath: secretFile,
+		DialAddr: tcpLn.Addr().String(),
+		ExecPath: "/bin/true",
+	})
+	if err != nil {
+		t.Fatalf("ProbeSandbox: %v", err)
+	}
+	t.Logf("sandbox probe (seccomp=%s landlock=%s): file=%v (%s) net=%v (%s) exec=%v (%s)",
+		snap.Sandbox.Seccomp, snap.Sandbox.Landlock,
+		probe.FileBlocked, probe.FileError,
+		probe.NetBlocked, probe.NetError,
+		probe.ExecBlocked, probe.ExecError)
+	if !probe.FileBlocked {
+		t.Errorf("sandbox failed to block file read of %s", secretFile)
+	}
+	if !probe.NetBlocked {
+		t.Errorf("sandbox failed to block outbound TCP dial to %s", tcpLn.Addr().String())
+	}
+	if !probe.ExecBlocked {
+		t.Errorf("sandbox failed to block exec of /bin/true")
+	}
+}
+
+func TestHelperSandboxFailClosedRefusesPlugins(t *testing.T) {
+	sup, err := NewSupervisor(SupervisorOptions{
+		ConfigEnabled: true,
+		Limits:        Limits{Concurrency: 2, StartTimeout: 2 * time.Second},
+		Logf:          t.Logf,
+	})
+	if err != nil {
+		t.Fatalf("NewSupervisor: %v", err)
+	}
+	sup.testFailSandbox = true
+	t.Cleanup(func() { _ = sup.Close() })
+
+	if err := sup.Start(context.Background()); err == nil {
+		t.Fatal("expected Start to fail closed when sandbox installation fails")
+	}
+	snap := sup.Status()
+	if snap.HelperRunning || snap.HelperPID != 0 {
+		t.Fatalf("helper must not run when sandbox failed: %+v", snap)
+	}
+	if !snap.Disabled || snap.Reason != ReasonSandbox || snap.SandboxError == "" {
+		t.Fatalf("expected Disabled=true reason=%q with SandboxError, got %+v", ReasonSandbox, snap)
+	}
+	if _, err := sup.Invoke(context.Background(), InvokeRequest{Wasm: wasmReturn42()}); !errors.Is(err, ErrDisabled) {
+		t.Fatalf("Invoke after sandbox failure = %v, want ErrDisabled", err)
+	}
+}
+
+func TestPeerCredsRejectWrongUIDOrPIDOnBothSockets(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("SO_PEERCRED is Linux-only")
+	}
+	dir := t.TempDir()
+	sock := filepath.Join(dir, "peer.sock")
+	ln, err := listenPrivateUnix(sock)
+	if err != nil {
+		t.Fatalf("listenPrivateUnix: %v", err)
+	}
+	defer func() {
+		_ = ln.Close()
+		_ = os.Remove(sock)
+	}()
+
+	// 1. Server-side strictPeerListener rejects a peer whose UID does not match.
+	wrongUIDListener := strictPeerListener{UnixListener: ln, expectedUID: os.Getuid() + 1}
+	accepted := make(chan error, 1)
+	go func() {
+		c, err := wrongUIDListener.Accept()
+		if err == nil {
+			_ = c.Close()
+		}
+		accepted <- err
+	}()
+	c, err := net.Dial("unix", sock)
+	if err != nil {
+		t.Fatalf("dial unix: %v", err)
+	}
+	_ = c.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+	var buf [1]byte
+	if _, rerr := c.Read(buf[:]); rerr == nil {
+		t.Fatal("expected strictPeerListener to close connection from mismatched UID")
+	}
+	_ = c.Close()
+	_ = ln.Close()
+	<-accepted
+
+	// 2. Client-side dialPeerUnix rejects a server whose PID or UID does not match.
+	sock2 := filepath.Join(dir, "peer2.sock")
+	ln2, err := listenPrivateUnix(sock2)
+	if err != nil {
+		t.Fatalf("listenPrivateUnix 2: %v", err)
+	}
+	defer func() {
+		_ = ln2.Close()
+		_ = os.Remove(sock2)
+	}()
+	go func() {
+		for {
+			conn, err := ln2.Accept()
+			if err != nil {
+				return
+			}
+			_ = conn.Close()
+		}
+	}()
+
+	// Wrong UID rejected.
+	if conn, err := dialPeerUnix(sock2, os.Getuid()+1, 0)(context.Background(), "unix", sock2); err == nil {
+		_ = conn.Close()
+		t.Fatal("expected dialPeerUnix to reject wrong expectedUID")
+	}
+	// Wrong PID rejected.
+	if conn, err := dialPeerUnix(sock2, os.Getuid(), os.Getpid()+1)(context.Background(), "unix", sock2); err == nil {
+		_ = conn.Close()
+		t.Fatal("expected dialPeerUnix to reject wrong expectedPID")
+	}
+	// Matching UID + PID accepted.
+	conn, err := dialPeerUnix(sock2, os.Getuid(), os.Getpid())(context.Background(), "unix", sock2)
+	if err != nil {
+		t.Fatalf("expected matching peer to succeed, got %v", err)
+	}
+	_ = conn.Close()
+}
+
+func TestWatchdogKillsHungHelperOnSIGSTOP(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("SIGSTOP watchdog test requires Unix signals")
+	}
+	sup := startTestSupervisor(t, SupervisorOptions{
+		ConfigEnabled: true,
+		Limits: Limits{
+			Concurrency:    2,
+			HealthInterval: 80 * time.Millisecond,
+			HealthTimeout:  200 * time.Millisecond,
+			BackoffMin:     40 * time.Millisecond,
+			BackoffMax:     200 * time.Millisecond,
+		},
+	})
+	firstPID := sup.HelperPID()
+	if firstPID == 0 {
+		t.Fatal("expected running helper PID")
+	}
+
+	// Freeze the helper without killing it so it stops answering /health probes.
+	killProcessGroup(firstPID, syscall.SIGSTOP)
+
+	// Watchdog must detect the hung probe, SIGKILL the frozen helper, and restart a new one.
+	waitUntil(t, 5*time.Second, "replacement helper after SIGSTOP", func() bool {
+		pid := sup.HelperPID()
+		return pid != 0 && pid != firstPID && sup.Status().Restarts >= 1
+	})
+	res, err := sup.Invoke(context.Background(), InvokeRequest{Wasm: wasmReturn42()})
+	if err != nil || res.ExitCode != 42 {
+		t.Fatalf("Invoke after hung helper restart: res=%+v err=%v", res, err)
+	}
+}
+
+func TestRestartBackoffDoublesAndCaps(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("shell wrapper test requires Unix")
+	}
+	dir := t.TempDir()
+	stampFile := filepath.Join(dir, "stamps.txt")
+	wrapper := filepath.Join(dir, "fail-helper.sh")
+	script := fmt.Sprintf("#!/bin/sh\ndate +%%s%%3N >> %q\nexit 1\n", stampFile)
+	if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	sup, err := NewSupervisor(SupervisorOptions{
+		Binary:        wrapper,
+		ConfigEnabled: true,
+		Limits: Limits{
+			Concurrency:  2,
+			StartTimeout: 500 * time.Millisecond,
+			BackoffMin:   60 * time.Millisecond,
+			BackoffMax:   240 * time.Millisecond,
+		},
+		Logf: t.Logf,
+	})
+	if err != nil {
+		t.Fatalf("NewSupervisor: %v", err)
+	}
+	defer func() { _ = sup.Close() }()
+
+	// Initial Start fails and triggers background backoff retries.
+	_ = sup.Start(context.Background())
+
+	waitUntil(t, 3*time.Second, "at least 4 helper launch attempts", func() bool {
+		raw, err := os.ReadFile(stampFile)
+		if err != nil {
+			return false
+		}
+		lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+		return len(lines) >= 4
+	})
+	_ = sup.Close()
+
+	raw, err := os.ReadFile(stampFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(lines) < 4 {
+		t.Fatalf("got %d attempts, want >= 4", len(lines))
+	}
+	var ts []int64
+	for _, l := range lines[:4] {
+		v, err := strconv.ParseInt(strings.TrimSpace(l), 10, 64)
+		if err != nil {
+			t.Fatalf("parse timestamp %q: %v", l, err)
+		}
+		ts = append(ts, v)
+	}
+	d1 := ts[1] - ts[0] // ~60ms
+	d2 := ts[2] - ts[1] // ~120ms
+	d3 := ts[3] - ts[2] // ~240ms
+	t.Logf("backoff deltas (ms): d1=%d d2=%d d3=%d", d1, d2, d3)
+	if d2 <= d1 || d3 <= d2 {
+		t.Errorf("expected growing backoff delays, got d1=%dms d2=%dms d3=%dms", d1, d2, d3)
+	}
+	if d3 < 180 {
+		t.Errorf("expected 3rd retry delay near BackoffMax (240ms), got %dms", d3)
+	}
+}
+
+func TestHelperExitsWhenParentServerDies(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("process death test requires Linux /proc")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(exe, "-test.run=^$")
+	cmd.Env = append(os.Environ(), "NEOPBX_TEST_PARENT_HELPER_EXIT=1")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stderrBuf bytes.Buffer
+	cmd.Stderr = &stderrBuf
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start parent test process: %v", err)
+	}
+	t.Cleanup(func() {
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+		}
+	})
+
+	lineCh := make(chan string, 1)
+	go func() {
+		buf := make([]byte, 256)
+		n, _ := stdout.Read(buf)
+		lineCh <- string(buf[:n])
+	}()
+
+	var line string
+	select {
+	case line = <-lineCh:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out waiting for parent child to print HELPER_PID (stderr: %s)", stderrBuf.String())
+	}
+	var helperPID int
+	if _, err := fmt.Sscanf(strings.TrimSpace(line), "HELPER_PID=%d", &helperPID); err != nil || helperPID <= 0 {
+		t.Fatalf("unexpected child output %q (stderr: %s)", line, stderrBuf.String())
+	}
+	if !processAlive(helperPID) {
+		t.Fatalf("helper pid %d was not alive before parent SIGKILL", helperPID)
+	}
+
+	// Hard-kill the parent process; helper must detect death-pipe EOF and exit.
+	if err := cmd.Process.Kill(); err != nil {
+		t.Fatalf("SIGKILL parent: %v", err)
+	}
+	_ = cmd.Wait()
+
+	waitUntil(t, 3*time.Second, "helper exit after parent SIGKILL", func() bool {
+		return !processAlive(helperPID)
+	})
+}
+
+func TestTimeLimitEnforcedInsideHelper(t *testing.T) {
+	sup := startTestSupervisor(t, SupervisorOptions{
+		ConfigEnabled: true,
+		Limits: Limits{
+			Concurrency:        2,
+			DefaultCallTimeout: 5 * time.Second,
+			MaxCallTimeout:     5 * time.Second,
+		},
+	})
+	// Pass a generous 5s outer context while requesting a 150ms execution timeout:
+	// the helper itself must cancel the endless loop internally in ~150ms.
+	start := time.Now()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, err := sup.Invoke(ctx, InvokeRequest{
+		Wasm:    wasmEndlessLoop(),
+		Timeout: 150 * time.Millisecond,
+	})
+	elapsed := time.Since(start)
+	if !errors.Is(err, ErrTimeout) {
+		t.Fatalf("error = %v, want ErrTimeout", err)
+	}
+	if elapsed > 1200*time.Millisecond {
+		t.Fatalf("helper took %v to enforce 150ms timeout (should be enforced inside helper)", elapsed)
+	}
+}
+
+func TestCloseCancelsHangingRestartPromptly(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("shell wrapper test requires Unix")
+	}
+	dir := t.TempDir()
+	hanging := filepath.Join(dir, "hang-helper.sh")
+	if err := os.WriteFile(hanging, []byte("#!/bin/sh\nsleep 30\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	sup, err := NewSupervisor(SupervisorOptions{
+		Binary:        hanging,
+		ConfigEnabled: true,
+		Limits: Limits{
+			Concurrency:  2,
+			StartTimeout: 5 * time.Second,
+			BackoffMin:   20 * time.Millisecond,
+			BackoffMax:   100 * time.Millisecond,
+		},
+		Logf: t.Logf,
+	})
+	if err != nil {
+		t.Fatalf("NewSupervisor: %v", err)
+	}
+	// Kick off a hanging restart in the background.
+	sup.triggerRestart()
+	time.Sleep(150 * time.Millisecond)
+
+	start := time.Now()
+	if err := sup.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("Close took %v while a restart was hanging, want < 1s", elapsed)
+	}
+}
+
+func TestEnableDuringRestartBackoffSpawnsOnlyOneHelper(t *testing.T) {
+	sup := startTestSupervisor(t, SupervisorOptions{
+		ConfigEnabled: true,
+		Limits: Limits{
+			Concurrency: 2,
+			BackoffMin:  400 * time.Millisecond,
+			BackoffMax:  800 * time.Millisecond,
+		},
+	})
+	firstPID := sup.HelperPID()
+	killProcessGroup(firstPID, syscall.SIGKILL)
+
+	// Wait until the supervisor notices exit and enters the 400ms backoff sleep.
+	waitUntil(t, 2*time.Second, "helper cleared after kill", func() bool {
+		return sup.HelperPID() == 0
+	})
+
+	// Enable during the restart wait must spawn a single helper and cancel the sleeping retry.
+	snap, err := sup.Enable(context.Background())
+	if err != nil {
+		t.Fatalf("Enable during restart wait: %v", err)
+	}
+	if !snap.HelperRunning || snap.HelperPID == 0 || snap.HelperPID == firstPID {
+		t.Fatalf("unexpected snap after Enable: %+v", snap)
+	}
+	pidAfterEnable := snap.HelperPID
+
+	// Wait past the original 400ms backoff timer and confirm the same single helper is still tracked.
+	time.Sleep(600 * time.Millisecond)
+	if got := sup.HelperPID(); got != pidAfterEnable {
+		t.Fatalf("helper PID changed from %d to %d after backoff window elapsed", pidAfterEnable, got)
+	}
+}
+
+func TestFailedFirstStartRetriesAutomatically(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("shell wrapper test requires Unix")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "failed-once")
+	wrapper := filepath.Join(dir, "flaky-helper.sh")
+	script := fmt.Sprintf("#!/bin/sh\nif [ ! -f %q ]; then\n  touch %q\n  exit 1\nfi\nexec %q \"$@\"\n", marker, marker, exe)
+	if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	sup, err := NewSupervisor(SupervisorOptions{
+		Binary:        wrapper,
+		ConfigEnabled: true,
+		Limits: Limits{
+			Concurrency:  2,
+			StartTimeout: 5 * time.Second,
+			BackoffMin:   50 * time.Millisecond,
+			BackoffMax:   200 * time.Millisecond,
+		},
+		Logf: t.Logf,
+	})
+	if err != nil {
+		t.Fatalf("NewSupervisor: %v", err)
+	}
+	defer func() { _ = sup.Close() }()
+
+	if err := sup.Start(context.Background()); err == nil {
+		t.Fatal("expected first start to fail")
+	}
+	// Supervisor must automatically retry and bring the helper up.
+	waitUntil(t, 5*time.Second, "helper recovers after failed first start", func() bool {
+		return sup.HelperPID() != 0
+	})
+	res, err := sup.Invoke(context.Background(), InvokeRequest{Wasm: wasmReturn42()})
+	if err != nil || res.ExitCode != 42 {
+		t.Fatalf("Invoke after first-start recovery: res=%+v err=%v", res, err)
+	}
+}
+
+func TestCleanupStaleAndControlSocketUnderDataDir(t *testing.T) {
+	dir := t.TempDir()
+	staleRun := filepath.Join(HelperRunDir(dir), "srv-999999")
+	if err := os.MkdirAll(staleRun, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	staleSock := filepath.Join(StateDir(dir), "stale.sock")
+	if err := os.WriteFile(staleSock, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteControlEndpoint(dir, ControlEndpoint{Socket: staleSock, PID: 999999}); err != nil {
+		t.Fatal(err)
+	}
+
+	sup, err := NewSupervisor(SupervisorOptions{
+		DataDir:       dir,
+		ConfigEnabled: true,
+		LazyStart:     true,
+		Logf:          t.Logf,
+	})
+	if err != nil {
+		t.Fatalf("NewSupervisor: %v", err)
+	}
+	defer func() { _ = sup.Close() }()
+
+	if _, err := os.Stat(staleRun); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("stale helper run dir was not cleaned up: %v", err)
+	}
+	if _, err := os.Stat(staleSock); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("stale control socket was not cleaned up: %v", err)
+	}
+
+	if err := sup.ListenControl(context.Background()); err != nil {
+		t.Fatalf("ListenControl: %v", err)
+	}
+	ep, err := ReadControlEndpoint(dir)
+	if err != nil {
+		t.Fatalf("ReadControlEndpoint: %v", err)
+	}
+	if len(ControlSocketPath(dir)) <= maxUnixSocketPathLen && ep.Socket != ControlSocketPath(dir) {
+		t.Errorf("control socket = %q, want %q under DATA_DIR/plugins", ep.Socket, ControlSocketPath(dir))
+	}
+}
+
+func TestUnreachableLiveServerControlReturnsError(t *testing.T) {
+	dir := t.TempDir()
+	// Record our own live PID with a non-existent control socket path to simulate
+	// an unreachable running server (for example a broken path or PrivateTmp mismatch).
+	badSock := filepath.Join(dir, "missing.sock")
+	if err := WriteControlEndpoint(dir, ControlEndpoint{Socket: badSock, PID: os.Getpid()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ControlStatus(context.Background(), dir, true); err == nil {
+		t.Error("ControlStatus: expected error when recorded PID is alive and socket is unreachable")
+	}
+	if _, _, err := ControlDisable(context.Background(), dir, true); err == nil {
+		t.Error("ControlDisable: expected error when recorded PID is alive and socket is unreachable")
+	}
+	// Disabled switch must still be persisted to state.json even when live server was unreachable.
+	st, err := ReadState(dir)
+	if err != nil || !st.Disabled {
+		t.Fatalf("expected state.json disabled=true despite unreachable server: st=%+v err=%v", st, err)
+	}
+	if _, _, err := ControlEnable(context.Background(), dir, true); err == nil {
+		t.Error("ControlEnable: expected error when recorded PID is alive and socket is unreachable")
+	}
+}
+
+func TestCallerLookupWasmRunsInCompilerAndInterpreter(t *testing.T) {
+	mod := wasmCallerLookup(128)
+	input := []byte(`{"number":"+49 (30) 23125-417"}`)
+	for _, mode := range []string{EngineModeCompiler, EngineModeInterpreter} {
+		t.Run(mode, func(t *testing.T) {
+			eng := NewEngineWithMode(context.Background(), Limits{Concurrency: 2}, mode)
+			defer func() { _ = eng.Close(context.Background()) }()
+			res, err := eng.Invoke(context.Background(), InvokeRequest{
+				Wasm:  mod,
+				Input: input,
+			})
+			if err != nil {
+				t.Fatalf("Invoke(%s): %v", mode, err)
+			}
+			want := `{"name":"Nordlicht Baeckerei","source":"crm"}`
+			if string(res.Output) != want {
+				t.Fatalf("Output = %q, want %q", string(res.Output), want)
+			}
+		})
 	}
 }
 

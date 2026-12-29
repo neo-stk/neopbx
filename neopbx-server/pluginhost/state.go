@@ -7,11 +7,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
-// MaxFailedStarts is how many consecutive server starts may fail before plugins
-// stay switched off automatically on the next start.
+// MaxFailedStarts is how many consecutive helper/plugin starts may fail before
+// plugins stay switched off automatically until an operator re-enables them.
 const MaxFailedStarts = 3
 
 // Reasons stored in State.Reason when plugins are switched off.
@@ -19,6 +20,7 @@ const (
 	ReasonOperator     = "operator"
 	ReasonFailedStarts = "failed_starts"
 	ReasonConfig       = "config"
+	ReasonSandbox      = "sandbox"
 )
 
 // State is the persistent switch and startup-crash tracker stored in
@@ -51,6 +53,53 @@ func StatePath(dataDir string) string {
 // ControlPath returns DATA_DIR/plugins/control.json.
 func ControlPath(dataDir string) string {
 	return filepath.Join(StateDir(dataDir), "control.json")
+}
+
+// ControlSocketPath returns DATA_DIR/plugins/control.sock, which is visible to
+// both the server (even under systemd PrivateTmp=yes) and local CLI commands.
+func ControlSocketPath(dataDir string) string {
+	return filepath.Join(StateDir(dataDir), "control.sock")
+}
+
+// HelperRunDir returns DATA_DIR/plugins/run for per-server helper sockets.
+func HelperRunDir(dataDir string) string {
+	return filepath.Join(StateDir(dataDir), "run")
+}
+
+// CleanupStale removes leftover control.json entries, control sockets, and
+// helper socket folders left behind by a previously crashed server process.
+// It leaves files untouched if the PID recorded in control.json is still alive.
+func CleanupStale(dataDir string) {
+	if dataDir == "" {
+		return
+	}
+	ep, err := ReadControlEndpoint(dataDir)
+	if err == nil {
+		if ep.PID > 0 && ep.PID != os.Getpid() && processAlive(ep.PID) {
+			// Another server instance is currently running against this dataDir.
+			return
+		}
+		if ep.Socket != "" {
+			_ = os.Remove(ep.Socket)
+		}
+		_ = os.Remove(ControlPath(dataDir))
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		// Corrupt control.json left behind by a crash.
+		_ = os.Remove(ControlPath(dataDir))
+	}
+
+	// Clean up stale control.sock or run/ subdirs when no live owner exists.
+	_ = os.Remove(ControlSocketPath(dataDir))
+	runDir := HelperRunDir(dataDir)
+	entries, rerr := os.ReadDir(runDir)
+	if rerr == nil {
+		for _, e := range entries {
+			name := e.Name()
+			if strings.HasPrefix(name, "h-") || strings.HasPrefix(name, "srv-") {
+				_ = os.RemoveAll(filepath.Join(runDir, name))
+			}
+		}
+	}
 }
 
 // ReadState reads state.json; a missing file returns a zero (enabled) State.
@@ -123,8 +172,8 @@ func WriteState(dataDir string, st State) error {
 	return writeJSONAtomic(StatePath(dataDir), st)
 }
 
-// BeginStart records a server start attempt when plugins are configured on.
-// If three prior starts failed before MarkReady ran, BeginStart latches
+// BeginStart records a plugin helper start attempt when plugins are configured
+// on. If three prior attempts failed before MarkReady ran, BeginStart latches
 // plugins off with ReasonFailedStarts and returns allow=false.
 func BeginStart(dataDir string, configEnabled bool, now time.Time) (allow bool, st State, latched bool, err error) {
 	st, err = ReadState(dataDir)
@@ -155,8 +204,8 @@ func BeginStart(dataDir string, configEnabled bool, now time.Time) (allow bool, 
 	return true, st, false, nil
 }
 
-// MarkReady resets FailedStarts to zero once the server has completed startup.
-// It preserves Disabled if plugins were switched off in the meantime.
+// MarkReady resets FailedStarts to zero once the plugin helper has started
+// cleanly. It preserves Disabled if plugins were switched off in the meantime.
 func MarkReady(dataDir string) error {
 	if dataDir == "" {
 		return nil
@@ -172,10 +221,9 @@ func MarkReady(dataDir string) error {
 	return WriteState(dataDir, st)
 }
 
-// CancelStart rolls back the in-flight start increment when the server stops
-// cleanly before becoming ready (for example on SIGTERM, SIGINT, or an
-// operator-requested restart), so quick admin restarts never count as failed
-// starts.
+// CancelStart rolls back the in-flight start increment when a helper start is
+// canceled cleanly (for example on server shutdown or operator disable), so
+// quick admin restarts never count as failed starts.
 func CancelStart(dataDir string) error {
 	if dataDir == "" {
 		return nil

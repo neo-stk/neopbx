@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -12,14 +13,27 @@ import (
 	"time"
 )
 
+const (
+	maxControlRespBytes = 64 << 10
+	// Linux sun_path holds 108 bytes including the trailing NUL byte.
+	maxUnixSocketPathLen = 100
+)
+
 // ListenControl opens a private Unix control socket so local CLI commands
 // (neopbx-server plugins disable|enable|status) can control the running server
-// even when the HTTP console is unreachable.
+// even when the HTTP console is unreachable. The socket lives under
+// DATA_DIR/plugins/control.sock so systemd PrivateTmp=yes never hides it from
+// operator CLI commands.
 func (s *Supervisor) ListenControl(ctx context.Context) error {
 	if s.dataDir == "" {
 		return nil
 	}
-	sockPath := filepath.Join(s.socketDir, "control.sock")
+	CleanupStale(s.dataDir)
+
+	sockPath := ControlSocketPath(s.dataDir)
+	if len(sockPath) > maxUnixSocketPathLen {
+		sockPath = filepath.Join(s.socketDir, "control.sock")
+	}
 	ln, err := listenPrivateUnix(sockPath)
 	if err != nil {
 		return fmt.Errorf("listen plugin control socket: %w", err)
@@ -75,11 +89,17 @@ func (s *Supervisor) ListenControl(ctx context.Context) error {
 }
 
 // ControlStatus queries the running server's control socket when available,
-// falling back to reading state.json directly when the server is stopped.
+// falling back to reading state.json directly when no server is running.
+// If control.json points at a live PID whose socket cannot be reached, it
+// returns an explicit error instead of reporting that the server is stopped.
 func ControlStatus(ctx context.Context, dataDir string, configEnabled bool) (snap StatusSnapshot, live bool, err error) {
 	if ep, rerr := ReadControlEndpoint(dataDir); rerr == nil && ep.Socket != "" {
-		if s, derr := callControl(ctx, ep.Socket, http.MethodGet, "/status"); derr == nil {
+		s, derr := callControl(ctx, ep.Socket, http.MethodGet, "/status")
+		if derr == nil {
 			return s, true, nil
+		}
+		if ep.PID > 0 && processAlive(ep.PID) {
+			return StatusSnapshot{}, false, fmt.Errorf("server (pid %d) appears to be running, but its plugin control socket %s could not be reached: %w", ep.PID, ep.Socket, derr)
 		}
 	}
 	st, err := ReadState(dataDir)
@@ -103,14 +123,27 @@ func ControlStatus(ctx context.Context, dataDir string, configEnabled bool) (sna
 
 // ControlDisable persists the disabled switch to state.json and immediately
 // stops the plugin helper in any running server via its control socket.
+// If a running server PID cannot be reached over its control socket, the state
+// file is still updated and an error is returned so the caller exits non-zero.
 func ControlDisable(ctx context.Context, dataDir string, configEnabled bool) (snap StatusSnapshot, live bool, err error) {
 	st, err := SetDisabled(dataDir, true, ReasonOperator, time.Now())
 	if err != nil {
 		return StatusSnapshot{}, false, err
 	}
 	if ep, rerr := ReadControlEndpoint(dataDir); rerr == nil && ep.Socket != "" {
-		if s, derr := callControl(ctx, ep.Socket, http.MethodPost, "/disable"); derr == nil {
+		s, derr := callControl(ctx, ep.Socket, http.MethodPost, "/disable")
+		if derr == nil {
 			return s, true, nil
+		}
+		if ep.PID > 0 && processAlive(ep.PID) {
+			return StatusSnapshot{
+				ConfigEnabled: configEnabled,
+				Disabled:      st.Disabled,
+				Reason:        st.Reason,
+				DisabledAt:    st.DisabledAt,
+				FailedStarts:  st.FailedStarts,
+				Limits:        DefaultLimits(),
+			}, false, fmt.Errorf("saved disabled switch in state.json, but could not reach running server (pid %d) at %s to stop the live helper: %w", ep.PID, ep.Socket, derr)
 		}
 	}
 	return StatusSnapshot{
@@ -124,16 +157,20 @@ func ControlDisable(ctx context.Context, dataDir string, configEnabled bool) (sn
 }
 
 // ControlEnable clears the disabled switch and failed-start counter in
-// state.json and starts the plugin helper in any running server via its control
-// socket (unless NEOPBX_PLUGINS=off overrides it).
+// state.json and notifies any running server via its control socket.
+// If a running server PID cannot be reached, an explicit error is returned.
 func ControlEnable(ctx context.Context, dataDir string, configEnabled bool) (snap StatusSnapshot, live bool, err error) {
 	st, err := SetDisabled(dataDir, false, "", time.Now())
 	if err != nil {
 		return StatusSnapshot{}, false, err
 	}
 	if ep, rerr := ReadControlEndpoint(dataDir); rerr == nil && ep.Socket != "" {
-		if s, derr := callControl(ctx, ep.Socket, http.MethodPost, "/enable"); derr == nil {
+		s, derr := callControl(ctx, ep.Socket, http.MethodPost, "/enable")
+		if derr == nil {
 			return s, true, nil
+		}
+		if ep.PID > 0 && processAlive(ep.PID) {
+			return StatusSnapshot{}, false, fmt.Errorf("saved enabled state in state.json, but could not reach running server (pid %d) at %s: %w", ep.PID, ep.Socket, derr)
 		}
 	}
 	disabled := !configEnabled
@@ -170,8 +207,15 @@ func callControl(ctx context.Context, socket, method, path string) (StatusSnapsh
 	if resp.StatusCode != http.StatusOK {
 		return StatusSnapshot{}, fmt.Errorf("control %s %s answered %d", method, path, resp.StatusCode)
 	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxControlRespBytes+1))
+	if err != nil {
+		return StatusSnapshot{}, err
+	}
+	if len(raw) > maxControlRespBytes {
+		return StatusSnapshot{}, fmt.Errorf("control %s %s response exceeded %d bytes", method, path, maxControlRespBytes)
+	}
 	var snap StatusSnapshot
-	if err := json.NewDecoder(resp.Body).Decode(&snap); err != nil {
+	if err := json.Unmarshal(raw, &snap); err != nil {
 		return StatusSnapshot{}, err
 	}
 	return snap, nil

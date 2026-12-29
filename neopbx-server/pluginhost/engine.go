@@ -75,12 +75,18 @@ type Engine struct {
 }
 
 // NewEngine creates a new wazero-backed execution engine enforcing limits.
-// When executable anonymous memory is blocked by the service sandbox (for
-// example systemd's MemoryDenyWriteExecute=yes), it falls back cleanly to
-// wazero's interpreter and records the reason in EngineNote.
+// It deliberately selects the compiler or interpreter based on whether
+// executable anonymous memory is permitted (for example under systemd's
+// MemoryDenyWriteExecute=yes), recording the choice and reason.
 func NewEngine(ctx context.Context, limits Limits) *Engine {
+	return NewEngineWithMode(ctx, limits, "auto")
+}
+
+// NewEngineWithMode creates an Engine with an explicit mode ("auto",
+// "compiler", or "interpreter").
+func NewEngineWithMode(ctx context.Context, limits Limits, requestedMode string) *Engine {
 	limits = limits.Normalize()
-	mode, note := selectEngineMode()
+	mode, note := selectEngineMode(requestedMode)
 	rt := newRuntime(ctx, mode, limits.MaxMemoryPages)
 	perInstBytes := uint64(limits.MaxMemoryPages) * WasmPageBytes
 	return &Engine{
@@ -96,11 +102,21 @@ func NewEngine(ctx context.Context, limits Limits) *Engine {
 	}
 }
 
-func selectEngineMode() (mode, note string) {
-	if err := probeExecutableMemory(); err != nil {
-		return EngineModeInterpreter, fmt.Sprintf("running plugins in the interpreter because %v", err)
+func selectEngineMode(requested string) (mode, note string) {
+	switch strings.ToLower(strings.TrimSpace(requested)) {
+	case EngineModeInterpreter:
+		return EngineModeInterpreter, "interpreter mode selected explicitly"
+	case EngineModeCompiler:
+		if err := probeExecutableMemory(); err != nil {
+			return EngineModeInterpreter, fmt.Sprintf("interpreter mode chosen because %v", err)
+		}
+		return EngineModeCompiler, ""
+	default:
+		if err := probeExecutableMemory(); err != nil {
+			return EngineModeInterpreter, fmt.Sprintf("interpreter mode chosen because %v", err)
+		}
+		return EngineModeCompiler, ""
 	}
-	return EngineModeCompiler, ""
 }
 
 func newRuntime(ctx context.Context, mode string, maxMemoryPages uint32) wazero.Runtime {

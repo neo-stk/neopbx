@@ -296,30 +296,16 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	logging.Setup(cfg.LogFormat, cfg.LogLevel)
 	serverzone.Set(cfg.TimeZone)
 
-	pluginsAllowed, pluginState, pluginsLatched, err := pluginhost.BeginStart(cfg.DataDir, cfg.Plugins, time.Now())
-	if err != nil {
-		log.Printf("WARN: plugin state could not be read or updated; continuing safely: %v", err)
-	}
-	if pluginsAllowed {
-		// Quick stops or restarts requested by an admin (SIGINT, SIGTERM, or
-		// exitRestart) before the server finishes starting must not count as
-		// failed starts.
-		defer func() {
-			if !up && (code == exitOK || code == exitRestart) {
-				if cerr := pluginhost.CancelStart(cfg.DataDir); cerr != nil {
-					log.Printf("WARN: plugins: clear canceled start: %v", cerr)
-				}
-			}
-		}()
-	}
-	if pluginsLatched {
-		log.Printf("WARN: plugins were switched off automatically after %d failed server starts; run `neopbx-server plugins enable` once the server is healthy", pluginhost.MaxFailedStarts)
-	} else if !cfg.Plugins {
+	// A server without active plugins starts no helper process (LazyStart: true)
+	// and never blocks startup waiting for the helper. Only helper/plugin start
+	// failures count toward the three-failed-starts latch.
+	if !cfg.Plugins {
 		log.Printf("Plugins are off (NEOPBX_PLUGINS=off)")
-	} else if pluginState.Disabled {
-		log.Printf("Plugins are switched off (%s); run `neopbx-server plugins enable` to turn them back on", pluginState.Reason)
+	} else if st, rerr := pluginhost.ReadState(cfg.DataDir); rerr != nil {
+		log.Printf("WARN: plugin state could not be read; keeping plugins off safely: %v", rerr)
+	} else if st.Disabled {
+		log.Printf("Plugins are switched off (%s); run `neopbx-server plugins enable` to turn them back on", st.Reason)
 	}
-	// A server without active plugins starts no helper process (LazyStart: true).
 	pluginHost, err := pluginhost.NewSupervisor(pluginhost.SupervisorOptions{
 		DataDir:       cfg.DataDir,
 		ConfigEnabled: cfg.Plugins,
@@ -729,9 +715,6 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	default:
 	}
 	up = true
-	if err := pluginhost.MarkReady(cfg.DataDir); err != nil {
-		log.Printf("WARN: plugins: reset failed-start counter: %v", err)
-	}
 	go first.keepSettled(ctx, dbupdate.FilesOf(sqliteFile(cfg), cfg.DataDir))
 	registry.Start(ctx)
 	siteSrv.listenQUIC(ctx, cfg, certManager)

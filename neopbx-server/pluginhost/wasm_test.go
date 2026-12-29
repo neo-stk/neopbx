@@ -1,5 +1,7 @@
 package pluginhost
 
+import "fmt"
+
 // Minimal hand-assembled WebAssembly 1.0 binary modules for sandbox tests.
 // Building them directly in Go avoids any external wat2wasm toolchain dependency.
 
@@ -257,4 +259,230 @@ func wasmMemoryHogTouch(chunkPages int32, spinAfterOOM bool) []byte {
 	body := wasmCodeBody(locals, instrs)
 	codeSec := wasmSection(10, append([]byte{1}, body...))
 	return wasmModule(typeSec, funcSec, memSec, expSec, codeSec)
+}
+
+// wasmCallerLookup builds a realistic WebAssembly caller-lookup module with
+// `entries` embedded directory records (128 bytes each: 32-byte digit key +
+// 96-byte JSON response). Given a JSON payload like `{"number":"+49 (30) 23125-417"}`,
+// it strips non-digits into a scratch buffer, scans all `entries` records
+// sequentially (placing the matching record last for worst-case linear scan),
+// and returns the matching JSON payload.
+func wasmCallerLookup(entries int) []byte {
+	if entries < 1 {
+		entries = 1
+	}
+	const (
+		normBuf   = 512
+		inBuf     = 1024
+		tableBase = 4096
+		recStride = 128
+		valOff    = 32
+	)
+	tableBytes := make([]byte, entries*recStride)
+	for i := 0; i < entries; i++ {
+		off := i * recStride
+		var key, val string
+		if i == entries-1 {
+			key = "493023125417"
+			val = `{"name":"Nordlicht Baeckerei","source":"crm"}`
+		} else {
+			key = fmt.Sprintf("49309900%04d", i)
+			val = fmt.Sprintf(`{"name":"Contact %04d","source":"crm"}`, i)
+		}
+		copy(tableBytes[off:off+valOff-1], key)
+		copy(tableBytes[off+valOff:off+recStride-1], val)
+	}
+	totalMemBytes := tableBase + len(tableBytes)
+	pages := (totalMemBytes + WasmPageBytes - 1) / WasmPageBytes
+	if pages < 2 {
+		pages = 2
+	}
+
+	// Type 0: (i32) -> (i32)
+	// Type 1: (i32, i32) -> (i64)
+	typeSec := wasmSection(1, []byte{
+		2,
+		0x60, 1, 0x7f, 1, 0x7f,
+		0x60, 2, 0x7f, 0x7f, 1, 0x7e,
+	})
+	funcSec := wasmSection(3, []byte{2, 0, 1})
+	memPayload := []byte{1, 0x00}
+	memPayload = appendULEB128(memPayload, uint32(pages))
+	memSec := wasmSection(5, memPayload)
+
+	expPayload := []byte{3}
+	expPayload = append(expPayload, wasmExport("memory", 0x02, 0)...)
+	expPayload = append(expPayload, wasmExport("alloc", 0x00, 0)...)
+	expPayload = append(expPayload, wasmExport("run", 0x00, 1)...)
+	expSec := wasmSection(7, expPayload)
+
+	allocBody := wasmCodeBody([]byte{0}, append([]byte{0x41}, appendSLEB128(nil, inBuf)...))
+
+	// run(inPtr=0, inLen=1) -> i64
+	// Locals (6 x i32):
+	//   2: i (loop index)
+	//   3: b (byte)
+	//   4: nlen (normalized digit length)
+	//   5: recOff (current record byte offset)
+	//   6: j (char compare index)
+	//   7: outLen (matched JSON length)
+	locals := []byte{1, 6, 0x7f}
+	var ins []byte
+	i32Const := func(v int32) {
+		ins = append(ins, 0x41)
+		ins = appendSLEB128(ins, v)
+	}
+
+	// Phase 1: extract ASCII digits ('0'..'9') from input into normBuf (max 30 digits).
+	ins = append(ins,
+		0x02, 0x40, // block $normDone
+		0x03, 0x40, // loop $norm
+		0x20, 0x02, // i
+		0x20, 0x01, // inLen
+		0x4f,       // i32.ge_u
+		0x0d, 0x01, // br_if $normDone
+
+		// b = mem[inPtr + i]
+		0x20, 0x00,
+		0x20, 0x02,
+		0x6a,             // i32.add
+		0x2d, 0x00, 0x00, // i32.load8_u
+		0x22, 0x03, // local.tee 3 (b)
+
+		// if b >= '0' && b <= '9' && nlen < 30
+		0x41, '0',
+		0x4f, // i32.ge_u
+		0x20, 0x03,
+		0x41, '9',
+		0x4d, // i32.le_u
+		0x71, // i32.and
+		0x20, 0x04,
+		0x41, 30,
+		0x49,       // i32.lt_u
+		0x71,       // i32.and
+		0x04, 0x40, // if
+	)
+	i32Const(normBuf)
+	ins = append(ins,
+		0x20, 0x04,
+		0x6a,       // normBuf + nlen
+		0x20, 0x03, // b
+		0x3a, 0x00, 0x00, // i32.store8
+		0x20, 0x04, 0x41, 0x01, 0x6a, 0x21, 0x04, // nlen++
+		0x0b, // end if
+
+		// i++
+		0x20, 0x02, 0x41, 0x01, 0x6a, 0x21, 0x02,
+		0x0c, 0x00, // br $norm
+		0x0b, // end loop
+		0x0b, // end block $normDone
+	)
+
+	// Phase 2: linear scan through `entries` records at tableBase.
+	ins = append(ins, 0x41, 0x00, 0x21, 0x02) // i = 0
+	ins = append(ins,
+		0x02, 0x40, // block $scanDone
+		0x03, 0x40, // loop $scan
+		0x20, 0x02, // i
+	)
+	i32Const(int32(entries))
+	ins = append(ins,
+		0x4f,       // i32.ge_u
+		0x0d, 0x01, // br_if $scanDone
+	)
+	// recOff = tableBase + i * recStride
+	i32Const(tableBase)
+	ins = append(ins, 0x20, 0x02)
+	i32Const(recStride)
+	ins = append(ins,
+		0x6c,       // i32.mul
+		0x6a,       // i32.add
+		0x21, 0x05, // local.set 5 (recOff)
+		0x41, 0x00, 0x21, 0x06, // j = 0
+
+		// block $mismatch
+		0x02, 0x40,
+		0x03, 0x40, // loop $cmp
+		0x20, 0x06, // j
+		0x20, 0x04, // nlen
+		0x4f,       // i32.ge_u
+		0x0d, 0x01, // br_if $mismatch? Wait: if j >= nlen, all digits matched!
+	)
+	// Fix: check j == nlen -> check trailing NUL and return!
+	// Pop last 2 bytes (br_if) and handle cleanly:
+	ins = ins[:len(ins)-2]
+	ins = append(ins,
+		0x04, 0x40, // if j >= nlen (all digits matched so far)
+		// check mem[recOff + nlen] == 0
+		0x20, 0x05, 0x20, 0x04, 0x6a, 0x2d, 0x00, 0x00,
+		0x45,       // i32.eqz
+		0x04, 0x40, // if exact match -> compute outLen and return
+		0x41, 0x00, 0x21, 0x07, // outLen = 0
+		0x02, 0x40, // block $lenDone
+		0x03, 0x40, // loop $len
+		0x20, 0x05,
+	)
+	i32Const(valOff)
+	ins = append(ins,
+		0x6a, 0x20, 0x07, 0x6a, 0x2d, 0x00, 0x00, // mem[recOff + valOff + outLen]
+		0x45,       // i32.eqz
+		0x0d, 0x01, // br_if $lenDone
+		0x20, 0x07, 0x41, 0x01, 0x6a, 0x21, 0x07, // outLen++
+		0x0c, 0x00, // br $len
+		0x0b, // end loop
+		0x0b, // end block $lenDone
+		// return ((recOff + valOff) << 32) | outLen
+		0x20, 0x05,
+	)
+	i32Const(valOff)
+	ins = append(ins,
+		0x6a,
+		0xad,       // i64.extend_i32_u
+		0x42, 0x20, // i64.const 32
+		0x86, // i64.shl
+		0x20, 0x07,
+		0xad,       // i64.extend_i32_u
+		0x84,       // i64.or
+		0x0f,       // return
+		0x0b,       // end if exact match
+		0x0c, 0x02, // br $mismatch (prefix matched but key longer)
+		0x0b, // end if j >= nlen
+	)
+
+	// Compare mem[normBuf + j] vs mem[recOff + j]
+	i32Const(normBuf)
+	ins = append(ins,
+		0x20, 0x06, 0x6a, 0x2d, 0x00, 0x00,
+		0x20, 0x05, 0x20, 0x06, 0x6a, 0x2d, 0x00, 0x00,
+		0x47,       // i32.ne
+		0x0d, 0x01, // br_if $mismatch
+		0x20, 0x06, 0x41, 0x01, 0x6a, 0x21, 0x06, // j++
+		0x0c, 0x00, // br $cmp
+		0x0b, // end loop $cmp
+		0x0b, // end block $mismatch
+
+		// i++
+		0x20, 0x02, 0x41, 0x01, 0x6a, 0x21, 0x02,
+		0x0c, 0x00, // br $scan
+		0x0b, // end loop $scan
+		0x0b, // end block $scanDone
+
+		// No match -> return 0
+		0x42, 0x00,
+	)
+
+	runBody := wasmCodeBody(locals, ins)
+	codePayload := append([]byte{2}, allocBody...)
+	codePayload = append(codePayload, runBody...)
+	codeSec := wasmSection(10, codePayload)
+
+	// Data section (id 11): active segment initializing memory 0 at offset tableBase.
+	dataPayload := []byte{1, 0x00, 0x41}
+	dataPayload = appendSLEB128(dataPayload, tableBase)
+	dataPayload = append(dataPayload, 0x0b)
+	dataPayload = appendULEB128(dataPayload, uint32(len(tableBytes)))
+	dataPayload = append(dataPayload, tableBytes...)
+	dataSec := wasmSection(11, dataPayload)
+
+	return wasmModule(typeSec, funcSec, memSec, expSec, codeSec, dataSec)
 }

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"sort"
@@ -21,17 +22,16 @@ import (
 
 // HelperHealth is returned by the helper's GET /health endpoint.
 type HelperHealth struct {
-	PID          int      `json:"pid"`
-	EngineMode   string   `json:"engine_mode"`
-	EngineNote   string   `json:"engine_note,omitempty"`
-	Active       int64    `json:"active"`
-	Compiled     int      `json:"compiled"`
-	WasmPoolUsed uint64   `json:"wasm_pool_used_bytes"`
-	RSSBytes     uint64   `json:"rss_bytes"`
-	HeapBytes    uint64   `json:"heap_bytes"`
-	Nice         int      `json:"nice"`
-	UptimeMS     int64    `json:"uptime_ms"`
-	EnvKeys      []string `json:"env_keys,omitempty"`
+	PID          int         `json:"pid"`
+	EngineMode   string      `json:"engine_mode"`
+	EngineNote   string      `json:"engine_note,omitempty"`
+	Sandbox      SandboxInfo `json:"sandbox"`
+	Active       int64       `json:"active"`
+	Compiled     int         `json:"compiled"`
+	WasmPoolUsed uint64      `json:"wasm_pool_used_bytes"`
+	HeapBytes    uint64      `json:"heap_bytes"`
+	UptimeMS     int64       `json:"uptime_ms"`
+	EnvKeys      []string    `json:"env_keys,omitempty"`
 }
 
 type invokeHTTPResponse struct {
@@ -40,6 +40,10 @@ type invokeHTTPResponse struct {
 	Code   string        `json:"code,omitempty"`
 	Error  string        `json:"error,omitempty"`
 }
+
+// sandboxFailurePrefix marks fatal sandbox setup errors on helper stderr so
+// the supervisor can surface the exact reason in StatusSnapshot.
+const sandboxFailurePrefix = "sandbox_error: "
 
 // MaybeHelperMain runs the isolated helper process and exits when the binary
 // was invoked with HelperArg as its first argument. Otherwise it returns.
@@ -69,8 +73,10 @@ func helperMain(args []string) int {
 	defaultTimeoutMS := fs.Int64("default-timeout-ms", DefaultCallTimeout.Milliseconds(), "default call timeout in ms")
 	maxTimeoutMS := fs.Int64("max-timeout-ms", MaxCallTimeout.Milliseconds(), "maximum call timeout in ms")
 	nice := fs.Int("nice", DefaultNice, "Unix nice priority delta")
+	engineMode := fs.String("engine", "auto", "wazero engine mode (auto, compiler, interpreter)")
 	watchParentPipe := fs.Bool("watch-parent-pipe", false, "exit when inherited fd 3 closes")
 	testMDWE := fs.Bool("test-enable-mdwe", false, "enable Linux PR_SET_MDWE before engine init (for tests)")
+	testFailSandbox := fs.Bool("test-fail-sandbox", false, "simulate sandbox installation failure (for tests)")
 
 	if err := fs.Parse(args); err != nil || *socketPath == "" {
 		fmt.Fprintln(os.Stderr, "plugin-helper-exec: missing or invalid flags")
@@ -99,7 +105,7 @@ func helperMain(args []string) int {
 		Nice:               *nice,
 	}.Normalize()
 
-	if err := applyHelperOSLimits(limits.Nice); err != nil {
+	if err := applyHelperOSLimits(limits.Nice, limits.HelperMemoryBytes); err != nil {
 		fmt.Fprintf(os.Stderr, "plugin-helper-exec: %v\n", err)
 		return 1
 	}
@@ -107,36 +113,48 @@ func helperMain(args []string) int {
 	_, goHeapLimit := wasmPoolForHelperCeiling(limits.HelperMemoryBytes)
 	debug.SetMemoryLimit(int64(goHeapLimit))
 
+	// Snapshot environment key names before seccomp blocks file/proc operations.
+	envKeys := currentEnvKeys()
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
 	if *watchParentPipe {
 		// FD 3 is the read end of the supervisor's death pipe. When the parent
-		// exits or crashes for any reason, Read returns EOF and we exit.
-		go func() {
-			pipe := os.NewFile(3, "parent-death-pipe")
-			if pipe == nil {
-				return
-			}
-			var b [1]byte
-			_, _ = pipe.Read(b[:])
-			_ = pipe.Close()
-			stop()
-		}()
+		// exits or crashes for any reason, Read returns EOF and we exit promptly.
+		pipe := os.NewFile(3, "parent-death-pipe")
+		if pipe != nil {
+			go func() {
+				var b [1]byte
+				_, _ = pipe.Read(b[:])
+				_ = pipe.Close()
+				stop()
+				time.AfterFunc(500*time.Millisecond, func() { os.Exit(0) })
+			}()
+		}
 	}
 
+	// Open and bind the private IPC Unix socket BEFORE installing the OS sandbox
+	// (seccomp and Landlock disallow socket(), bind(), and openat() afterwards).
 	ln, err := listenPrivateUnix(*socketPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "plugin-helper-exec: listen %s: %v\n", *socketPath, err)
 		return 1
 	}
-	defer func() {
-		_ = ln.Close()
-		_ = os.Remove(*socketPath)
-	}()
+	defer func() { _ = ln.Close() }()
 
-	eng := NewEngine(ctx, limits)
+	// Select and initialize the wazero engine before locking down the process.
+	eng := NewEngineWithMode(ctx, limits, *engineMode)
 	defer func() { _ = eng.Close(context.Background()) }()
+
+	// Install the OS-level sandbox (drop caps, no_new_privs, Landlock, seccomp
+	// allowlist across all threads) BEFORE accepting any RPC or running plugins.
+	// Fail closed: if the sandbox cannot be installed, refuse to serve plugins.
+	sandbox, err := installHelperSandbox(*testFailSandbox)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s%v\n", sandboxFailurePrefix, err)
+		return 3
+	}
 
 	started := time.Now()
 	maxBody := int64(limits.MaxModuleBytes*4/3 + limits.MaxPayloadBytes*4/3 + 64<<10)
@@ -145,21 +163,37 @@ func helperMain(args []string) int {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		var ms runtime.MemStats
 		runtime.ReadMemStats(&ms)
-		stats, _ := ReadProcessStats(os.Getpid())
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(HelperHealth{
 			PID:          os.Getpid(),
 			EngineMode:   eng.EngineMode(),
 			EngineNote:   eng.EngineNote(),
+			Sandbox:      sandbox,
 			Active:       eng.Active(),
 			Compiled:     eng.CompiledCount(),
 			WasmPoolUsed: eng.WasmPoolUsed(),
-			RSSBytes:     stats.RSSBytes,
 			HeapBytes:    ms.HeapAlloc,
-			Nice:         stats.Nice,
 			UptimeMS:     time.Since(started).Milliseconds(),
-			EnvKeys:      currentEnvKeys(),
+			EnvKeys:      envKeys,
 		})
+	})
+
+	mux.HandleFunc("POST /sandbox-probe", func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(io.LimitReader(r.Body, 8<<10))
+		if err != nil {
+			http.Error(w, "unreadable probe request", http.StatusBadRequest)
+			return
+		}
+		var req SandboxProbeRequest
+		if len(raw) > 0 {
+			if err := json.Unmarshal(raw, &req); err != nil {
+				http.Error(w, "invalid probe JSON", http.StatusBadRequest)
+				return
+			}
+		}
+		res := runSandboxProbe(req)
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(res)
 	})
 
 	mux.HandleFunc("POST /invoke", func(w http.ResponseWriter, r *http.Request) {
@@ -239,11 +273,17 @@ func currentEnvKeys() []string {
 	return keys
 }
 
+// listenPrivateUnix binds a Unix socket inside a 0700 parent directory without
+// mutating process-wide umask (safe across concurrent goroutines and portable
+// to non-Unix builds).
 func listenPrivateUnix(path string) (*net.UnixListener, error) {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	_ = os.Chmod(dir, 0o700)
 	_ = os.Remove(path)
-	old := syscall.Umask(0o177)
 	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
-	syscall.Umask(old)
 	if err != nil {
 		return nil, err
 	}

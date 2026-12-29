@@ -3,6 +3,7 @@
 package pluginhost
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -33,9 +34,10 @@ func peerCreds(c *net.UnixConn) (uid, pid int, err error) {
 	return int(cred.Uid), int(cred.Pid), nil
 }
 
-// applyHelperOSLimits lowers scheduling priority, disables core dumps and file
-// writes, and tightens open file descriptors for the helper process.
-func applyHelperOSLimits(nice int) error {
+// applyHelperOSLimits lowers scheduling priority, marks the helper as the
+// first OOM-killer target (oom_score_adj=1000), disables core dumps and file
+// writes, tightens file descriptors, and enforces a kernel RLIMIT_DATA cap.
+func applyHelperOSLimits(nice int, helperMemBytes uint64) error {
 	// PRIO_PGRP covers every OS thread in this process group (created with
 	// Setpgid: true by the supervisor) so all Go worker threads run at the
 	// lowered priority, not just the initial thread.
@@ -47,6 +49,11 @@ func applyHelperOSLimits(nice int) error {
 			}
 		}
 	}
+	// Raising oom_score_adj to 1000 requires no privileges and guarantees the
+	// kernel kills the plugin helper before Asterisk or the NeoPBX server under
+	// host memory pressure.
+	_ = os.WriteFile("/proc/self/oom_score_adj", []byte("1000\n"), 0o644)
+
 	_ = unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0)
 	lowerLimit := func(which int, want uint64) {
 		var cur syscall.Rlimit
@@ -61,15 +68,46 @@ func applyHelperOSLimits(nice int) error {
 	lowerLimit(syscall.RLIMIT_CORE, 0)
 	lowerLimit(syscall.RLIMIT_FSIZE, 0)
 	lowerLimit(syscall.RLIMIT_NOFILE, 128)
+
+	// Enforce kernel RLIMIT_DATA (brk + writable anonymous mmap) outside -race
+	// builds (the race detector reserves multi-terabyte shadow memory).
+	// Anchor the limit above Go's current virtual data baseline (VmData) so
+	// additional writable memory (Wasm linear memory mprotect + Go heap growth)
+	// cannot exceed helperMemBytes.
+	if !raceEnabled && helperMemBytes > 0 {
+		baseData := readSelfVmDataBytes()
+		if baseData == 0 {
+			baseData = 160 << 20
+		}
+		lowerLimit(syscall.RLIMIT_DATA, baseData+helperMemBytes+(32<<20))
+	}
 	return nil
 }
 
-// helperSysProcAttr configures the child helper to run in its own process group
-// and receive SIGKILL automatically if the parent server process dies.
+func readSelfVmDataBytes() uint64 {
+	raw, err := os.ReadFile("/proc/self/status")
+	if err != nil {
+		return 0
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, "VmData:") {
+			fields := strings.Fields(line)
+			if len(fields) >= 2 {
+				if kb, err := strconv.ParseUint(fields[1], 10, 64); err == nil {
+					return kb * 1024
+				}
+			}
+			break
+		}
+	}
+	return 0
+}
+
+// helperSysProcAttr configures the child helper to run in its own process group.
+// Parent death is handled by the inherited death pipe rather than Pdeathsig.
 func helperSysProcAttr() *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{
-		Setpgid:   true,
-		Pdeathsig: syscall.SIGKILL,
+		Setpgid: true,
 	}
 }
 
@@ -80,6 +118,15 @@ func killProcessGroup(pid int, sig syscall.Signal) {
 	}
 	_ = syscall.Kill(-pid, sig)
 	_ = syscall.Kill(pid, sig)
+}
+
+// processAlive reports whether pid currently exists on this machine.
+func processAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
 }
 
 // ProcessStats captures live Linux process memory, CPU time, and nice value.

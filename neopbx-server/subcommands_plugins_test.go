@@ -2,9 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -74,10 +79,6 @@ func TestPluginsSubcommandOfflineAndLive(t *testing.T) {
 	if !snap.Live || snap.Disabled || snap.HelperRunning || snap.HelperPID != 0 {
 		t.Fatalf("server without plugins must not start a helper: %+v", snap)
 	}
-	// MarkReady must have reset FailedStarts to 0.
-	if st, err := pluginhost.ReadState(dir); err != nil || st.FailedStarts != 0 {
-		t.Fatalf("expected FailedStarts=0 after ready, got %+v err=%v", st, err)
-	}
 
 	// Live disable persists and stays off while the server keeps running.
 	out.Reset()
@@ -97,28 +98,113 @@ func TestPluginsSubcommandOfflineAndLive(t *testing.T) {
 	}
 }
 
-func TestServeLatchesPluginsOffAfterThreeFailedStarts(t *testing.T) {
+func TestUnrelatedServerStartFailuresDoNotLatchPluginsOff(t *testing.T) {
 	dir := isolate(t)
-	// Simulate three consecutive failed starts prior to this boot.
-	if err := pluginhost.WriteState(dir, pluginhost.State{FailedStarts: pluginhost.MaxFailedStarts}); err != nil {
-		t.Fatalf("WriteState: %v", err)
+
+	// Occupy a local TCP port so four consecutive server starts fail for an
+	// unrelated reason (port already in use), never touching plugin startup.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	t.Setenv("NEOPBX_HOST", "127.0.0.1")
+	t.Setenv("NEOPBX_PORT", port)
+
+	for i := 1; i <= pluginhost.MaxFailedStarts+1; i++ {
+		if code := serve(nil, io.Discard, io.Discard, serveHooks{}); code == exitOK {
+			t.Fatalf("attempt %d unexpectedly succeeded on occupied port %s", i, port)
+		}
 	}
 
-	startServer(t)
+	st, err := pluginhost.ReadState(dir)
+	if err != nil {
+		t.Fatalf("ReadState: %v", err)
+	}
+	if st.Disabled || st.FailedStarts != 0 {
+		t.Fatalf("unrelated port-collision failures must not count or latch plugins off: %+v", st)
+	}
+}
 
+func TestThreeHelperStartupFailuresLatchPluginsOff(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("uses /bin/false helper binary")
+	}
+	dir := isolate(t)
+
+	// Fail 3 real helper start attempts using a failing helper binary.
+	for i := 1; i <= pluginhost.MaxFailedStarts; i++ {
+		sup, err := pluginhost.NewSupervisor(pluginhost.SupervisorOptions{
+			Binary:        "/bin/false",
+			DataDir:       dir,
+			ConfigEnabled: true,
+			LazyStart:     true,
+		})
+		if err != nil {
+			t.Fatalf("NewSupervisor %d: %v", i, err)
+		}
+		if err := sup.Start(context.Background()); err == nil {
+			_ = sup.Close()
+			t.Fatalf("attempt %d unexpectedly succeeded", i)
+		}
+		_ = sup.Close()
+	}
+
+	// Fourth attempt with the real server binary must latch plugins off and refuse
+	// to start the helper.
+	sup, err := pluginhost.NewSupervisor(pluginhost.SupervisorOptions{
+		DataDir:       dir,
+		ConfigEnabled: true,
+		LazyStart:     true,
+	})
+	if err != nil {
+		t.Fatalf("NewSupervisor 4: %v", err)
+	}
+	defer func() { _ = sup.Close() }()
+
+	if err := sup.Start(context.Background()); !errors.Is(err, pluginhost.ErrDisabled) {
+		t.Fatalf("4th Start error = %v, want ErrDisabled", err)
+	}
+	liveSnap := sup.Status()
+	if !liveSnap.Disabled || liveSnap.Reason != pluginhost.ReasonFailedStarts || liveSnap.HelperRunning {
+		t.Fatalf("expected plugins latched off: %+v", liveSnap)
+	}
+
+	// Persisted state.json and CLI status must agree.
+	st, err := pluginhost.ReadState(dir)
+	if err != nil || !st.Disabled || st.Reason != pluginhost.ReasonFailedStarts || st.FailedStarts != pluginhost.MaxFailedStarts {
+		t.Fatalf("state.json disagrees with latch: st=%+v err=%v", st, err)
+	}
 	var out, errOut bytes.Buffer
 	if code := run([]string{"plugins", "status", "--json"}, &out, &errOut); code != exitOK {
 		t.Fatalf("status after latch: code=%d err=%q", code, errOut.String())
 	}
-	var snap struct {
+	var cliSnap struct {
 		Live bool `json:"live"`
 		pluginhost.StatusSnapshot
 	}
-	if err := json.Unmarshal(out.Bytes(), &snap); err != nil {
+	if err := json.Unmarshal(out.Bytes(), &cliSnap); err != nil {
 		t.Fatalf("decode status: %v", err)
 	}
-	if !snap.Live || !snap.Disabled || snap.Reason != pluginhost.ReasonFailedStarts || snap.HelperRunning {
-		t.Fatalf("expected plugins latched off after 3 failed starts: %+v", snap)
+	if !cliSnap.Disabled || cliSnap.Reason != pluginhost.ReasonFailedStarts || cliSnap.FailedStarts != pluginhost.MaxFailedStarts {
+		t.Fatalf("CLI status disagrees with state.json: %+v", cliSnap)
+	}
+}
+
+func TestPluginsDisableExitsNonZeroWhenLiveServerUnreachable(t *testing.T) {
+	dir := isolate(t)
+	badSock := filepath.Join(dir, "unreachable.sock")
+	if err := pluginhost.WriteControlEndpoint(dir, pluginhost.ControlEndpoint{Socket: badSock, PID: os.Getpid()}); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	code := run([]string{"plugins", "disable"}, &out, &errOut)
+	if code == exitOK {
+		t.Fatalf("expected non-zero exit when live server control socket is unreachable (stdout=%q stderr=%q)", out.String(), errOut.String())
+	}
+	if !strings.Contains(errOut.String(), "could not reach running server") {
+		t.Errorf("stderr = %q, want message explaining live server was unreachable", errOut.String())
 	}
 }
 

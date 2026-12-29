@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -24,7 +25,7 @@ import (
 type SupervisorOptions struct {
 	// Binary overrides os.Executable() (primarily for tests).
 	Binary string
-	// DataDir is NEOPBX_DATA_DIR, used for state.json and control.json.
+	// DataDir is NEOPBX_DATA_DIR, used for state.json, control.json, and sockets.
 	// Empty disables persistent state and the control socket.
 	DataDir string
 	// ConfigEnabled reflects NEOPBX_PLUGINS (true unless explicitly turned off).
@@ -33,6 +34,8 @@ type SupervisorOptions struct {
 	// (or Start is called explicitly), so a server with no plugins starts no
 	// helper process.
 	LazyStart bool
+	// EngineMode forces "auto", "compiler", or "interpreter" (empty = "auto").
+	EngineMode string
 	// Limits configures resource ceilings. Zero fields take defaults.
 	Limits Limits
 	// Logf logs lifecycle events; nil discards log lines.
@@ -53,6 +56,8 @@ type StatusSnapshot struct {
 	HelperCPU     time.Duration `json:"helper_cpu_ns,omitempty"`
 	EngineMode    string        `json:"engine_mode,omitempty"`
 	EngineNote    string        `json:"engine_note,omitempty"`
+	Sandbox       SandboxInfo   `json:"sandbox,omitempty"`
+	SandboxError  string        `json:"sandbox_error,omitempty"`
 	Restarts      int           `json:"restarts"`
 	ActiveCalls   int           `json:"active_calls"`
 	Limits        Limits        `json:"limits"`
@@ -68,6 +73,7 @@ type helperProc struct {
 	stderr     *limitedBuffer
 	engineMode string
 	engineNote string
+	sandbox    SandboxInfo
 	startedAt  time.Time
 	exited     chan struct{}
 }
@@ -76,16 +82,21 @@ type helperProc struct {
 // memory footprint, restarts it after crashes or hangs, and enforces the live
 // disable switch.
 type Supervisor struct {
-	binary         string
-	dataDir        string
-	configEnabled  bool
-	lazyStart      bool
-	testEnableMDWE bool
-	limits         Limits
-	logf           func(format string, args ...any)
+	binary          string
+	dataDir         string
+	configEnabled   bool
+	lazyStart       bool
+	engineMode      string
+	testEnableMDWE  bool
+	testFailSandbox bool
+	limits          Limits
+	logf            func(format string, args ...any)
 
 	execSem chan struct{}
 	startMu sync.Mutex
+
+	lifeCtx    context.Context
+	lifeCancel context.CancelFunc
 
 	mu           sync.Mutex
 	socketDir    string
@@ -93,6 +104,7 @@ type Supervisor struct {
 	reason       string
 	disabledAt   *time.Time
 	failedStarts int
+	sandboxError string
 	closed       bool
 	everStarted  bool
 	restarts     int
@@ -100,10 +112,13 @@ type Supervisor struct {
 	gen          int
 	proc         *helperProc
 	activeCalls  int
+	spawnCancel  context.CancelFunc
+	restartWake  chan struct{}
 
 	stopCh       chan struct{}
 	watchdogDone chan struct{}
 	restartCh    chan struct{}
+	helperUpCh   chan struct{}
 
 	controlLn   *net.UnixListener
 	controlSrv  *http.Server
@@ -125,25 +140,33 @@ func NewSupervisor(opts SupervisorOptions) (*Supervisor, error) {
 	if logf == nil {
 		logf = func(string, ...any) {}
 	}
-	sockDir, err := os.MkdirTemp("", "neopbx-ph-*")
+	if opts.DataDir != "" {
+		CleanupStale(opts.DataDir)
+	}
+	sockDir, err := createHelperSocketDir(opts.DataDir)
 	if err != nil {
 		return nil, fmt.Errorf("create plugin helper socket dir: %w", err)
 	}
-	_ = os.Chmod(sockDir, 0o700)
 
+	lifeCtx, lifeCancel := context.WithCancel(context.Background())
 	s := &Supervisor{
 		binary:        bin,
 		dataDir:       opts.DataDir,
 		configEnabled: opts.ConfigEnabled,
 		lazyStart:     opts.LazyStart,
+		engineMode:    opts.EngineMode,
 		limits:        limits,
 		logf:          logf,
 		execSem:       make(chan struct{}, limits.Concurrency),
+		lifeCtx:       lifeCtx,
+		lifeCancel:    lifeCancel,
 		socketDir:     sockDir,
 		backoff:       limits.BackoffMin,
+		restartWake:   make(chan struct{}, 1),
 		stopCh:        make(chan struct{}),
 		watchdogDone:  make(chan struct{}),
 		restartCh:     make(chan struct{}, 1),
+		helperUpCh:    make(chan struct{}, 1),
 	}
 	if opts.DataDir != "" {
 		st, err := ReadState(opts.DataDir)
@@ -167,9 +190,33 @@ func NewSupervisor(opts SupervisorOptions) (*Supervisor, error) {
 	return s, nil
 }
 
+func createHelperSocketDir(dataDir string) (string, error) {
+	if dataDir != "" {
+		runDir := HelperRunDir(dataDir)
+		// Reserve ~24 chars for "/srv-<pid>/h-<gen>.sock".
+		if len(runDir)+32 <= maxUnixSocketPathLen {
+			if err := os.MkdirAll(runDir, 0o700); err == nil {
+				_ = os.Chmod(runDir, 0o700)
+				dir, err := os.MkdirTemp(runDir, fmt.Sprintf("srv-%d-", os.Getpid()))
+				if err == nil {
+					_ = os.Chmod(dir, 0o700)
+					return dir, nil
+				}
+			}
+		}
+	}
+	dir, err := os.MkdirTemp("", "neopbx-ph-*")
+	if err != nil {
+		return "", err
+	}
+	_ = os.Chmod(dir, 0o700)
+	return dir, nil
+}
+
 // Start starts the helper process if plugins are enabled. When disabled by
 // configuration or persistent state, Start returns nil without launching a
-// helper process.
+// helper process. If the initial start fails transiently, a background restart
+// with backoff is scheduled so the helper can recover automatically.
 func (s *Supervisor) Start(ctx context.Context) error {
 	s.mu.Lock()
 	if s.closed {
@@ -186,7 +233,16 @@ func (s *Supervisor) Start(ctx context.Context) error {
 	}
 	s.mu.Unlock()
 
-	return s.spawnAndVerify(ctx)
+	err := s.spawnAndVerify(ctx)
+	if err != nil {
+		s.mu.Lock()
+		retry := !s.closed && s.configEnabled && !s.disabled && s.sandboxError == "" && s.proc == nil
+		s.mu.Unlock()
+		if retry {
+			s.triggerRestart()
+		}
+	}
+	return err
 }
 
 func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
@@ -194,7 +250,11 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 	defer s.startMu.Unlock()
 
 	s.mu.Lock()
-	if s.closed || !s.configEnabled || s.disabled {
+	if s.closed {
+		s.mu.Unlock()
+		return ErrHelperUnavailable
+	}
+	if !s.configEnabled || s.disabled {
 		s.mu.Unlock()
 		return nil
 	}
@@ -205,13 +265,79 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 	s.gen++
 	gen := s.gen
 	sockPath := filepath.Join(s.socketDir, fmt.Sprintf("h-%d.sock", gen))
+	spawnCtx, spawnCancel := context.WithCancel(s.lifeCtx)
+	s.spawnCancel = spawnCancel
 	s.mu.Unlock()
+
+	defer func() {
+		spawnCancel()
+		s.mu.Lock()
+		s.spawnCancel = nil
+		s.mu.Unlock()
+	}()
+
+	// Link caller ctx cancellation to spawnCancel as well.
+	if ctx != nil && ctx.Done() != nil {
+		stopLink := context.AfterFunc(ctx, spawnCancel)
+		defer stopLink()
+	}
+
+	// Count only plugin/helper startup attempts toward the 3-failed-starts latch
+	// (unrelated server startup failures such as an occupied port never touch this).
+	counted := false
+	if s.dataDir != "" {
+		allow, st, latched, err := BeginStart(s.dataDir, s.configEnabled, time.Now())
+		if err != nil {
+			s.logf("[plugins] WARN: plugin state could not be read or updated: %v", err)
+		}
+		if latched {
+			s.mu.Lock()
+			s.disabled = true
+			s.reason = ReasonFailedStarts
+			s.disabledAt = st.DisabledAt
+			s.failedStarts = st.FailedStarts
+			s.mu.Unlock()
+			s.logf("[plugins] WARN: plugins switched off automatically after %d failed helper starts; run `neopbx-server plugins enable` to re-enable", MaxFailedStarts)
+			return ErrDisabled
+		}
+		if !allow {
+			s.mu.Lock()
+			s.disabled = st.Disabled || !s.configEnabled
+			s.reason = st.Reason
+			s.disabledAt = st.DisabledAt
+			s.failedStarts = st.FailedStarts
+			s.mu.Unlock()
+			return ErrDisabled
+		}
+		counted = true
+		s.mu.Lock()
+		s.failedStarts = st.FailedStarts
+		s.mu.Unlock()
+	}
+
+	cancelCount := func() {
+		if !counted || s.dataDir == "" {
+			return
+		}
+		counted = false
+		_ = CancelStart(s.dataDir)
+		if st, err := ReadState(s.dataDir); err == nil {
+			s.mu.Lock()
+			s.failedStarts = st.FailedStarts
+			s.mu.Unlock()
+		}
+	}
 
 	pipeR, pipeW, err := os.Pipe()
 	if err != nil {
+		cancelCount()
 		return fmt.Errorf("create helper death pipe: %w", err)
 	}
 
+	engineArg := s.engineMode
+	if engineArg == "" {
+		engineArg = "auto"
+	}
 	args := []string{
 		HelperArg,
 		"--socket", sockPath,
@@ -229,10 +355,14 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		"--default-timeout-ms", strconv.FormatInt(s.limits.DefaultCallTimeout.Milliseconds(), 10),
 		"--max-timeout-ms", strconv.FormatInt(s.limits.MaxCallTimeout.Milliseconds(), 10),
 		"--nice", strconv.Itoa(s.limits.Nice),
+		"--engine", engineArg,
 		"--watch-parent-pipe",
 	}
 	if s.testEnableMDWE {
 		args = append(args, "--test-enable-mdwe")
+	}
+	if s.testFailSandbox {
+		args = append(args, "--test-fail-sandbox")
 	}
 
 	cmd := exec.Command(s.binary, args...)
@@ -288,38 +418,103 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		s.onHelperExit(proc, waitErr, stderrBuf.String())
 	}()
 
-	startCtx, cancel := context.WithTimeout(ctx, s.limits.StartTimeout)
+	startCtx, cancel := context.WithTimeout(spawnCtx, s.limits.StartTimeout)
 	defer cancel()
 	health, err := waitForHelperHealth(startCtx, proc)
 	if err != nil {
 		killProcessGroup(pid, syscall.SIGKILL)
 		<-proc.exited
-		detail := stderrBuf.String()
+		detail := strings.TrimSpace(stderrBuf.String())
+		// If the server is shutting down or plugins were disabled mid-start,
+		// do not count this as a failed start.
+		s.mu.Lock()
+		canceledCleanly := s.closed || s.disabled
+		s.mu.Unlock()
+		if canceledCleanly {
+			cancelCount()
+			return ErrHelperUnavailable
+		}
+		// If the OS sandbox failed to install, fail closed and surface the reason.
+		if idx := strings.Index(detail, sandboxFailurePrefix); idx >= 0 {
+			msg := strings.TrimSpace(detail[idx+len(sandboxFailurePrefix):])
+			if nl := strings.IndexByte(msg, '\n'); nl >= 0 {
+				msg = strings.TrimSpace(msg[:nl])
+			}
+			cancelCount()
+			s.mu.Lock()
+			s.sandboxError = msg
+			s.disabled = true
+			s.reason = ReasonSandbox
+			s.mu.Unlock()
+			s.logf("[plugins] ERROR: helper OS sandbox could not be installed (%s); plugins will not run", msg)
+			return fmt.Errorf("plugin helper sandbox failed: %s", msg)
+		}
 		if detail != "" {
 			return fmt.Errorf("plugin helper did not become ready: %w (stderr: %s)", err, detail)
 		}
 		return fmt.Errorf("plugin helper did not become ready: %w", err)
 	}
+	if !health.Sandbox.Active {
+		killProcessGroup(pid, syscall.SIGKILL)
+		<-proc.exited
+		cancelCount()
+		msg := health.Sandbox.Error
+		if msg == "" {
+			msg = "helper reported inactive OS sandbox"
+		}
+		s.mu.Lock()
+		s.sandboxError = msg
+		s.disabled = true
+		s.reason = ReasonSandbox
+		s.mu.Unlock()
+		return fmt.Errorf("plugin helper sandbox inactive: %s", msg)
+	}
 	proc.engineMode = health.EngineMode
 	proc.engineNote = health.EngineNote
+	proc.sandbox = health.Sandbox
 
 	s.mu.Lock()
 	if s.closed || !s.configEnabled || s.disabled {
 		s.mu.Unlock()
 		killProcessGroup(pid, syscall.SIGKILL)
 		<-proc.exited
+		cancelCount()
 		return nil
 	}
 	s.proc = proc
 	s.everStarted = true
+	s.sandboxError = ""
 	s.mu.Unlock()
 
-	s.logf("[plugins] helper started (pid %d, engine %s, concurrency %d, nice %d, pool %d MiB, ceiling %d MiB)",
-		pid, proc.engineMode, s.limits.Concurrency, s.limits.Nice, s.limits.WasmPoolBytes>>20, s.limits.HelperMemoryBytes>>20)
+	if counted && s.dataDir != "" {
+		if merr := MarkReady(s.dataDir); merr == nil {
+			s.mu.Lock()
+			s.failedStarts = 0
+			s.mu.Unlock()
+		}
+	}
+	s.signalHelperUp()
+
+	s.logf("[plugins] helper started (pid %d, engine %s, sandbox seccomp=%s landlock=%s, concurrency %d, nice %d, pool %d MiB, ceiling %d MiB)",
+		pid, proc.engineMode, proc.sandbox.Seccomp, proc.sandbox.Landlock, s.limits.Concurrency, s.limits.Nice, s.limits.WasmPoolBytes>>20, s.limits.HelperMemoryBytes>>20)
 	if proc.engineNote != "" {
 		s.logf("[plugins] %s", proc.engineNote)
 	}
 	return nil
+}
+
+func (s *Supervisor) signalHelperUp() {
+	select {
+	case s.helperUpCh <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Supervisor) wakeRestartSleep() {
+	select {
+	case s.restartWake <- struct{}{}:
+	default:
+	}
 }
 
 func (s *Supervisor) onHelperExit(proc *helperProc, waitErr error, stderr string) {
@@ -328,7 +523,7 @@ func (s *Supervisor) onHelperExit(proc *helperProc, waitErr error, stderr string
 	if isCurrent {
 		s.proc = nil
 	}
-	shouldRestart := isCurrent && !s.closed && s.configEnabled && !s.disabled
+	shouldRestart := isCurrent && !s.closed && s.configEnabled && !s.disabled && s.sandboxError == ""
 	if shouldRestart {
 		s.restarts++
 		if time.Since(proc.startedAt) >= 30*time.Second {
@@ -356,16 +551,46 @@ func (s *Supervisor) triggerRestart() {
 
 func (s *Supervisor) watchLoop() {
 	defer close(s.watchdogDone)
-	ticker := time.NewTicker(s.limits.HealthInterval)
-	defer ticker.Stop()
+	var (
+		ticker *time.Ticker
+		tickC  <-chan time.Time
+	)
+	stopTicker := func() {
+		if ticker != nil {
+			ticker.Stop()
+			ticker = nil
+			tickC = nil
+		}
+	}
+	startTicker := func() {
+		if ticker == nil {
+			ticker = time.NewTicker(s.limits.HealthInterval)
+			tickC = ticker.C
+		}
+	}
+	defer stopTicker()
 
 	for {
+		// Ensure ticker is only active while a helper process is running so
+		// an idle server with no plugins wakes zero times per second.
+		s.mu.Lock()
+		hasProc := s.proc != nil && !s.closed && !s.disabled && s.configEnabled
+		s.mu.Unlock()
+		if hasProc {
+			startTicker()
+		} else {
+			stopTicker()
+		}
+
 		select {
 		case <-s.stopCh:
 			return
+		case <-s.helperUpCh:
+			// Re-evaluate at top of loop and arm ticker.
 		case <-s.restartCh:
+			stopTicker()
 			s.handleRestart()
-		case <-ticker.C:
+		case <-tickC:
 			s.checkHelperHealth()
 		}
 	}
@@ -374,7 +599,7 @@ func (s *Supervisor) watchLoop() {
 func (s *Supervisor) handleRestart() {
 	for {
 		s.mu.Lock()
-		if s.closed || !s.configEnabled || s.disabled || s.proc != nil {
+		if s.closed || !s.configEnabled || s.disabled || s.proc != nil || s.sandboxError != "" {
 			s.mu.Unlock()
 			return
 		}
@@ -385,18 +610,31 @@ func (s *Supervisor) handleRestart() {
 		}
 		s.mu.Unlock()
 
+		// Drain any stale wake signal before sleeping.
+		select {
+		case <-s.restartWake:
+		default:
+		}
+
 		timer := time.NewTimer(wait)
 		select {
 		case <-s.stopCh:
 			timer.Stop()
 			return
+		case <-s.restartWake:
+			timer.Stop()
+			// Re-check state at loop top (Disable/Enable woke us).
+			continue
 		case <-timer.C:
 		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), s.limits.StartTimeout)
+		ctx, cancel := context.WithTimeout(s.lifeCtx, s.limits.StartTimeout)
 		err := s.spawnAndVerify(ctx)
 		cancel()
 		if err == nil {
+			return
+		}
+		if errors.Is(err, ErrDisabled) || s.lifeCtx.Err() != nil {
 			return
 		}
 		s.logf("[plugins] WARN: helper restart failed: %v", err)
@@ -419,7 +657,7 @@ func (s *Supervisor) checkHelperHealth() {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), s.limits.HealthTimeout)
+	ctx, cancel := context.WithTimeout(s.lifeCtx, s.limits.HealthTimeout)
 	_, err := fetchHelperHealth(ctx, proc)
 	cancel()
 	if err != nil {
@@ -467,6 +705,9 @@ func (s *Supervisor) Invoke(ctx context.Context, req InvokeRequest) (InvokeResul
 
 	if needLazy {
 		if err := s.spawnAndVerify(ctx); err != nil {
+			if errors.Is(err, ErrDisabled) {
+				return InvokeResult{}, ErrDisabled
+			}
 			return InvokeResult{}, ErrHelperUnavailable
 		}
 		s.mu.Lock()
@@ -533,6 +774,46 @@ func (s *Supervisor) Invoke(ctx context.Context, req InvokeRequest) (InvokeResul
 	return res, err
 }
 
+// ProbeSandbox asks the running helper process to attempt file read, network
+// dial, and command execution from inside its OS sandbox.
+func (s *Supervisor) ProbeSandbox(ctx context.Context, req SandboxProbeRequest) (SandboxProbeResult, error) {
+	s.mu.Lock()
+	proc := s.proc
+	s.mu.Unlock()
+	if proc == nil {
+		return SandboxProbeResult{}, ErrHelperUnavailable
+	}
+	body, err := json.Marshal(req)
+	if err != nil {
+		return SandboxProbeResult{}, err
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://plugin-helper/sandbox-probe", bytes.NewReader(body))
+	if err != nil {
+		return SandboxProbeResult{}, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	resp, err := proc.client.Do(httpReq)
+	if err != nil {
+		return SandboxProbeResult{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return SandboxProbeResult{}, fmt.Errorf("sandbox probe answered %d", resp.StatusCode)
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxControlRespBytes+1))
+	if err != nil {
+		return SandboxProbeResult{}, err
+	}
+	if len(raw) > maxControlRespBytes {
+		return SandboxProbeResult{}, errors.New("sandbox probe response too large")
+	}
+	var out SandboxProbeResult
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return SandboxProbeResult{}, err
+	}
+	return out, nil
+}
+
 func (s *Supervisor) doInvoke(ctx context.Context, proc *helperProc, req InvokeRequest) (InvokeResult, bool, error) {
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -579,7 +860,8 @@ func (s *Supervisor) doInvoke(ctx context.Context, proc *helperProc, req InvokeR
 }
 
 // Disable immediately kills the helper process, stops all running plugins at
-// once, and persists the disabled state to state.json when DataDir is set.
+// once, cancels any pending restart or in-flight start, and persists the
+// disabled state to state.json when DataDir is set.
 func (s *Supervisor) Disable(reason string) (StatusSnapshot, error) {
 	if reason == "" {
 		reason = ReasonOperator
@@ -593,24 +875,38 @@ func (s *Supervisor) Disable(reason string) (StatusSnapshot, error) {
 		st = State{Disabled: true, Reason: reason, DisabledAt: &now}
 	}
 
+	// Mark disabled and cancel any in-flight spawn or backoff sleep first, then
+	// synchronize on startMu so no concurrent spawn can leave an untracked helper.
 	s.mu.Lock()
 	s.disabled = true
 	s.reason = st.Reason
 	s.disabledAt = st.DisabledAt
+	s.failedStarts = st.FailedStarts
+	if s.spawnCancel != nil {
+		s.spawnCancel()
+	}
+	s.mu.Unlock()
+	s.wakeRestartSleep()
+
+	s.startMu.Lock()
+	s.mu.Lock()
 	proc := s.proc
 	s.proc = nil
 	s.mu.Unlock()
-
 	if proc != nil {
 		killProcessGroup(proc.pid, syscall.SIGKILL)
 		<-proc.exited
 		s.logf("[plugins] disabled (%s): stopped helper pid %d", reason, proc.pid)
 	}
+	s.startMu.Unlock()
+
 	return s.Status(), persistErr
 }
 
 // Enable clears the persistent disabled switch and failed-start counter and
 // starts the helper process unless NEOPBX_PLUGINS=off overrides it.
+// Synchronized with any pending restart wait so a second helper can never be
+// registered untracked.
 func (s *Supervisor) Enable(ctx context.Context) (StatusSnapshot, error) {
 	if s.dataDir != "" {
 		if _, err := SetDisabled(s.dataDir, false, "", time.Now()); err != nil {
@@ -623,6 +919,7 @@ func (s *Supervisor) Enable(ctx context.Context) (StatusSnapshot, error) {
 		s.reason = ReasonConfig
 		s.disabledAt = nil
 		s.failedStarts = 0
+		s.sandboxError = ""
 		s.mu.Unlock()
 		return s.Status(), nil
 	}
@@ -630,9 +927,13 @@ func (s *Supervisor) Enable(ctx context.Context) (StatusSnapshot, error) {
 	s.reason = ""
 	s.disabledAt = nil
 	s.failedStarts = 0
+	s.sandboxError = ""
 	s.backoff = s.limits.BackoffMin
 	shouldStart := !s.lazyStart || s.everStarted
 	s.mu.Unlock()
+
+	// Cancel any sleeping backoff wait before starting under startMu.
+	s.wakeRestartSleep()
 
 	if shouldStart {
 		if err := s.Start(ctx); err != nil {
@@ -661,9 +962,13 @@ func (s *Supervisor) Status() StatusSnapshot {
 		Reason:        s.reason,
 		DisabledAt:    s.disabledAt,
 		FailedStarts:  s.failedStarts,
+		SandboxError:  s.sandboxError,
 		Restarts:      s.restarts,
 		ActiveCalls:   s.activeCalls,
 		Limits:        s.limits,
+	}
+	if s.sandboxError != "" {
+		snap.Sandbox = SandboxInfo{Active: false, Error: s.sandboxError}
 	}
 	proc := s.proc
 	s.mu.Unlock()
@@ -673,6 +978,7 @@ func (s *Supervisor) Status() StatusSnapshot {
 		snap.HelperPID = proc.pid
 		snap.EngineMode = proc.engineMode
 		snap.EngineNote = proc.engineNote
+		snap.Sandbox = proc.sandbox
 		if stats, ok := ReadProcessStats(proc.pid); ok {
 			snap.HelperRSS = stats.RSSBytes
 			snap.HelperCPU = stats.CPUTime
@@ -682,8 +988,9 @@ func (s *Supervisor) Status() StatusSnapshot {
 	return snap
 }
 
-// Close shuts down the control socket, stops the watchdog, terminates the
-// helper cleanly, and removes temporary socket files.
+// Close shuts down the control socket, cancels any in-flight start or restart
+// immediately, stops the watchdog, terminates the helper cleanly, and removes
+// temporary socket files.
 func (s *Supervisor) Close() error {
 	s.mu.Lock()
 	if s.closed {
@@ -691,15 +998,25 @@ func (s *Supervisor) Close() error {
 		return nil
 	}
 	s.closed = true
-	proc := s.proc
-	s.proc = nil
+	if s.spawnCancel != nil {
+		s.spawnCancel()
+	}
 	ctrlSrv := s.controlSrv
 	ctrlSock := s.controlSock
 	sockDir := s.socketDir
 	s.mu.Unlock()
 
+	s.lifeCancel()
 	close(s.stopCh)
 	<-s.watchdogDone
+
+	// Acquire startMu so any in-flight spawn has exited before we clean up.
+	s.startMu.Lock()
+	s.mu.Lock()
+	proc := s.proc
+	s.proc = nil
+	s.mu.Unlock()
+	s.startMu.Unlock()
 
 	if ctrlSrv != nil {
 		cctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -784,8 +1101,15 @@ func fetchHelperHealth(ctx context.Context, proc *helperProc) (HelperHealth, err
 	if resp.StatusCode != http.StatusOK {
 		return HelperHealth{}, fmt.Errorf("health status %d", resp.StatusCode)
 	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxControlRespBytes+1))
+	if err != nil {
+		return HelperHealth{}, err
+	}
+	if len(raw) > maxControlRespBytes {
+		return HelperHealth{}, fmt.Errorf("health response exceeded %d bytes", maxControlRespBytes)
+	}
 	var h HelperHealth
-	if err := json.NewDecoder(resp.Body).Decode(&h); err != nil {
+	if err := json.Unmarshal(raw, &h); err != nil {
 		return HelperHealth{}, err
 	}
 	return h, nil
@@ -798,13 +1122,17 @@ func dialPeerUnix(socket string, expectedUID, expectedPID int) func(ctx context.
 		if err != nil {
 			return nil, err
 		}
-		uc := c.(*net.UnixConn)
+		uc, ok := c.(*net.UnixConn)
+		if !ok {
+			_ = c.Close()
+			return nil, errors.New("unexpected non-unix connection")
+		}
 		uid, pid, err := peerCreds(uc)
 		if err != nil || uid != expectedUID || (expectedPID > 0 && pid != expectedPID) {
-			_ = c.Close()
-			return nil, fmt.Errorf("unexpected peer on %s (uid=%d pid=%d)", socket, uid, pid)
+			_ = uc.Close()
+			return nil, fmt.Errorf("peer credentials mismatch (got uid=%d pid=%d)", uid, pid)
 		}
-		return c, nil
+		return uc, nil
 	}
 }
 
