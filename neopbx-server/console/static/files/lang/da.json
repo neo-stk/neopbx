@@ -11388,7 +11388,7 @@
         "history_stays": "{model} beholder sin opkaldsliste, når den næste person logger ind, som så ser den forriges opkald. Slet den på telefonen.",
         "ipui_missing": "Håndsæt {slot} har ingen IPUI endnu, så basen optager det ikke. Indtast den på basens side.",
         "no_codec": "{model} har ingen af enhedens codecs, så opkald mislykkes. Giv enheden en af {codecs} i medieindstillingerne.",
-        "no_tones": "{vendor} har ingen toner for {country}, så telefonen afspiller sine egne. Rediger den, og vælg et land med lignende toner.",
+        "no_tones": "{vendor} har ingen toner for telefonens land ({country}), så telefonen afspiller sine egne. Rediger den, og vælg et land med lignende toner.",
         "server_unchecked": "{model} kontrollerer ikke, om den taler med din server: serverens certifikat er ikke fra en offentlig udsteder, og denne model kan ikke få serverens egen. Brug et certifikat fra en offentlig udsteder, for eksempel Let's Encrypt.",
         "syslog_outside": "Logserveren {host} ligger uden for serverens netværk, eller dens navn er ukendt, så telefonens fil udelader den."
       }

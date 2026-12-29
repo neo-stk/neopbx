@@ -14,6 +14,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/people"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 )
 
 // The ways a desk phone is set up.
@@ -76,9 +79,33 @@ func (h *handlers) warnings(r *http.Request, set prov.Settings, ph prov.Phone) (
 func warningMessage(r *http.Request, w prov.Warning) string {
 	vars := kit.Vars{}
 	for k, v := range w.Vars {
+		if k == "country" {
+			v = countryName(kit.Lang(r), v)
+		}
 		vars[k] = v
 	}
 	return kit.T(r, "server.provisioning.warning."+w.Code, vars)
+}
+
+// countryName is a country's name in a language of the console, its code
+// where there is none.
+func countryName(lang, code string) string {
+	region, err := language.ParseRegion(code)
+	if err != nil {
+		return code
+	}
+	if lang == "nb" {
+		// The package has Norwegian as "no" and gives Danish names for "nb"
+		lang = "no"
+	}
+	for _, l := range []string{lang, "en"} {
+		if names := display.Regions(language.Make(l)); names != nil {
+			if name := names.Name(region); name != "" {
+				return name
+			}
+		}
+	}
+	return code
 }
 
 // deskPhones lists every desk phone the permission reaches: the

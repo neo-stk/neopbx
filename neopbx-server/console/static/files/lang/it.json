@@ -11388,7 +11388,7 @@
         "history_stays": "Il {model} conserva l'elenco delle chiamate quando accede la persona successiva, che vede così le chiamate di quella prima. Cancellalo sul telefono.",
         "ipui_missing": "Il portatile {slot} non ha ancora un IPUI, quindi la base non lo accetta. Inseriscilo nella pagina della base.",
         "no_codec": "Il {model} non ha nessuno dei codec del suo dispositivo, quindi le chiamate falliscono. Dai al dispositivo uno tra {codecs} nelle impostazioni media.",
-        "no_tones": "{vendor} non ha toni per {country}, quindi questo telefono usa i propri. Modificalo e scegli un paese con toni simili.",
+        "no_tones": "{vendor} non ha toni per il paese di questo telefono ({country}), quindi questo telefono usa i propri. Modificalo e scegli un paese con toni simili.",
         "server_unchecked": "Il {model} non controlla di parlare davvero con il tuo server: il certificato del server non è di un'autorità pubblica e questo modello non può ricevere quella del server. Usa un certificato di un'autorità pubblica, per esempio Let's Encrypt.",
         "syslog_outside": "Il server dei log {host} è fuori dalle reti del server o il suo nome è sconosciuto, quindi il file del telefono lo omette."
       }

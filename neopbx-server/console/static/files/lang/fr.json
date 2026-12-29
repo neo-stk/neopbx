@@ -11388,7 +11388,7 @@
         "history_stays": "Le {model} garde sa liste d'appels quand la personne suivante se connecte, qui voit donc les appels de la précédente. Effacez-la sur le téléphone.",
         "ipui_missing": "Le combiné {slot} n'a pas encore d'IPUI, la base ne l'accepte donc pas. Saisissez-la sur la page de la base.",
         "no_codec": "Le {model} n'a aucun des codecs de son appareil, ses appels échouent donc. Donnez à l'appareil l'un de {codecs} dans les réglages média.",
-        "no_tones": "{vendor} n'a pas de tonalités pour {country}, ce téléphone joue donc les siennes. Modifiez-le et choisissez un pays aux tonalités proches.",
+        "no_tones": "{vendor} n'a pas de tonalités pour le pays de ce téléphone ({country}), ce téléphone joue donc les siennes. Modifiez-le et choisissez un pays aux tonalités proches.",
         "server_unchecked": "Le {model} ne vérifie pas qu'il parle bien à ton serveur : le certificat du serveur ne vient pas d'une autorité publique, et ce modèle ne peut pas recevoir celle du serveur. Utilise un certificat d'une autorité publique, par exemple Let's Encrypt.",
         "syslog_outside": "Le serveur de journaux {host} est hors des réseaux du serveur ou son nom est inconnu, le fichier du téléphone l'omet donc."
       }

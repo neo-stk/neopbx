@@ -116,7 +116,7 @@ func TestAPhoneWithoutItsCountrysTonesSaysSoInTheList(t *testing.T) {
 			"settings": map[string]any{"country": "IE"}}).want(t, 201, "phone").data()["id"].(string)
 		de := s.client("192.0.2.90")
 		de.cookies, de.headers = owner.cookies, map[string]string{"Accept-Language": "de"}
-		for c, want := range map[*client]string{owner: "Yealink has no tones for IE", de: "Yealink hat keine Töne für IE"} {
+		for c, want := range map[*client]string{owner: "Yealink has no tones for this phone's country (Ireland)", de: "Yealink hat keine Töne für das Land dieses Telefons (Irland)"} {
 			items, _ := deskItems(t, c, "")
 			warnings, _ := items[0]["warnings"].([]any)
 			if len(warnings) != 1 {

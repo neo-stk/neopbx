@@ -11388,7 +11388,7 @@
         "history_stays": "De {model} bewaart de gesprekslijst als de volgende persoon zich aanmeldt. Die ziet dan de gesprekken van de vorige. Wis de lijst op de telefoon.",
         "ipui_missing": "Handset {slot} heeft nog geen IPUI, dus het basisstation neemt hem niet op. Vul die in op de pagina van het basisstation.",
         "no_codec": "De {model} heeft geen van de codecs van zijn apparaat, dus gesprekken mislukken. Geef het apparaat een van {codecs} in de media-instellingen.",
-        "no_tones": "{vendor} heeft geen tonen voor {country}, dus deze telefoon speelt zijn eigen tonen. Bewerk hem en kies een land met vergelijkbare tonen.",
+        "no_tones": "{vendor} heeft geen tonen voor het land van deze telefoon ({country}), dus deze telefoon speelt zijn eigen tonen. Bewerk hem en kies een land met vergelijkbare tonen.",
         "server_unchecked": "De {model} controleert niet of hij echt met je server praat: het certificaat van de server komt niet van een openbare instantie en dit model kan die van de server niet krijgen. Gebruik een certificaat van een openbare instantie, bijvoorbeeld Let's Encrypt.",
         "syslog_outside": "De logserver {host} ligt buiten de netwerken van de server of de naam is onbekend, dus het bestand van de telefoon laat hem weg."
       }
