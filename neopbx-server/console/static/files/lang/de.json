@@ -12541,7 +12541,8 @@
       "replaced": "Das Web-Telefon wurde in einem anderen Browser oder Tab geöffnet.",
       "server": "Der Server hat etwas geantwortet, das das Web-Telefon nicht erwartet hat.",
       "signed_out": "Du wurdest abgemeldet. Melde dich wieder an, um Anrufe anzunehmen.",
-      "unsupported_browser": "Mit diesem Browser kannst du nicht telefonieren."
+      "unsupported_browser": "Mit diesem Browser kannst du nicht telefonieren.",
+      "viewing_as": "Mit diesem Browser kannst du nicht telefonieren, solange du NeoPBX als anderes Konto siehst."
     },
     "microphone": {
       "asking": "Wartet auf deine Antwort",

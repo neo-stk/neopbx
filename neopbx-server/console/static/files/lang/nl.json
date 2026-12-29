@@ -12541,7 +12541,8 @@
       "replaced": "De webtelefoon is in een andere browser of een ander tabblad geopend.",
       "server": "De server gaf een onverwacht antwoord.",
       "signed_out": "Je bent afgemeld. Meld je opnieuw aan om gesprekken aan te nemen.",
-      "unsupported_browser": "Met deze browser kun je niet bellen."
+      "unsupported_browser": "Met deze browser kun je niet bellen.",
+      "viewing_as": "Met deze browser kun je niet bellen zolang je NeoPBX als ander account bekijkt."
     },
     "microphone": {
       "asking": "Wacht op je antwoord",

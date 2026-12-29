@@ -12541,7 +12541,8 @@
       "replaced": "网页电话已在另一个浏览器或标签页中打开。",
       "server": "服务器发送了意外的回答。",
       "signed_out": "你已退出登录。请重新登录以接听来电。",
-      "unsupported_browser": "此浏览器无法拨打电话。"
+      "unsupported_browser": "此浏览器无法拨打电话。",
+      "viewing_as": "以其他账户的身份查看 NeoPBX 时，此浏览器无法通话。"
     },
     "microphone": {
       "asking": "等待你的回答",

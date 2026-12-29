@@ -12541,7 +12541,8 @@
       "replaced": "Nettelefonen ble åpnet i en annen nettleser eller fane.",
       "server": "Serveren sendte et uventet svar.",
       "signed_out": "Du ble logget ut. Logg på igjen for å ta imot samtaler.",
-      "unsupported_browser": "Denne nettleseren kan ikke ringe."
+      "unsupported_browser": "Denne nettleseren kan ikke ringe.",
+      "viewing_as": "Denne nettleseren kan ikke ringe eller ta imot anrop mens du viser NeoPBX som en annen konto."
     },
     "microphone": {
       "asking": "Venter på svaret ditt",

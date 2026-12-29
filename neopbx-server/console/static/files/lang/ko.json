@@ -12541,7 +12541,8 @@
       "replaced": "웹 전화가 다른 브라우저나 탭에서 열렸습니다.",
       "server": "서버가 예상하지 못한 응답을 보냈습니다.",
       "signed_out": "로그아웃되었습니다. 전화를 받으려면 다시 로그인하세요.",
-      "unsupported_browser": "이 브라우저로는 전화를 걸 수 없습니다."
+      "unsupported_browser": "이 브라우저로는 전화를 걸 수 없습니다.",
+      "viewing_as": "다른 계정으로 NeoPBX를 보는 동안에는 이 브라우저로 통화할 수 없습니다."
     },
     "microphone": {
       "asking": "응답을 기다리는 중",

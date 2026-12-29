@@ -12541,7 +12541,8 @@
       "replaced": "El teléfono web se abrió en otro navegador o pestaña.",
       "server": "El servidor envió una respuesta inesperada.",
       "signed_out": "Se cerró tu sesión. Vuelve a iniciarla para recibir llamadas.",
-      "unsupported_browser": "Este navegador no puede hacer llamadas."
+      "unsupported_browser": "Este navegador no puede hacer llamadas.",
+      "viewing_as": "Este navegador no puede hacer ni recibir llamadas mientras uses NeoPBX como otra cuenta."
     },
     "microphone": {
       "asking": "Esperando tu respuesta",

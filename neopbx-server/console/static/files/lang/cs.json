@@ -12543,7 +12543,8 @@
       "replaced": "Webový telefon byl otevřen v jiném prohlížeči nebo kartě.",
       "server": "Server poslal neočekávanou odpověď.",
       "signed_out": "Byl jsi odhlášen. Přihlas se znovu, abys mohl přijímat hovory.",
-      "unsupported_browser": "Tento prohlížeč neumí volat."
+      "unsupported_browser": "Tento prohlížeč neumí volat.",
+      "viewing_as": "Z tohoto prohlížeče nelze volat, dokud vidíte NeoPBX pod jiným účtem."
     },
     "microphone": {
       "asking": "Čeká na tvou odpověď",
