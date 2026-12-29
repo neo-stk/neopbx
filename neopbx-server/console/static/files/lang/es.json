@@ -10128,6 +10128,7 @@
     "deleted_done": "La grabación se ha eliminado.",
     "deleted_many_one": "{count} grabación eliminada.",
     "deleted_many_other": "{count} grabaciones eliminadas.",
+    "deleted_so_far": "Eliminadas hasta ahora: al menos {count}.",
     "direction_any": "Todas las direcciones",
     "direction_emergency": "Emergencia",
     "direction_inbound": "Entrante",

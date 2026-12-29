@@ -8,12 +8,15 @@ export interface BulkResult {
 	left: number;
 	/** Not deleted either: its copy or its file could not be removed, and the server tries again */
 	failed: number;
+	/** What ended it before every part was sent. The part under way may be deleted too, uncounted */
+	stopped?: unknown;
 }
 
 /**
  * Deletes the recordings the person confirmed and no others, in parts. The
  * server leaves those pending it had no time for, so they are sent again
- * until none is left or none of them moves.
+ * until none is left or none of them moves. An error after some are deleted
+ * comes back in `stopped`, so the page can say how many.
  */
 export async function deleteAll(
 	ids: string[],
@@ -24,7 +27,13 @@ export async function deleteAll(
 	for (let i = 0; i < ids.length; i += RECORDINGS_AT_ONCE) {
 		let batch = ids.slice(i, i + RECORDINGS_AT_ONCE);
 		while (batch.length) {
-			const r = await send({ ids: batch });
+			let r: RecordingsDeleted;
+			try {
+				r = await send({ ids: batch });
+			} catch (err) {
+				if (!deleted) throw err;
+				return { deleted, failed, left: ids.length - deleted - failed, stopped: err };
+			}
 			deleted += r.deleted;
 			failed += r.items.filter((x) => x.result === 'failed').length;
 			const pending = r.items.filter((x) => x.result === 'pending').map((x) => x.id);

@@ -10128,6 +10128,7 @@
     "deleted_done": "錄音已刪除。",
     "deleted_many_one": "已刪除 {count} 筆錄音。",
     "deleted_many_other": "已刪除 {count} 筆錄音。",
+    "deleted_so_far": "目前至少已刪除 {count} 筆。",
     "direction_any": "所有方向",
     "direction_emergency": "緊急",
     "direction_inbound": "來電",

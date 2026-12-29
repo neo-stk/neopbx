@@ -10128,6 +10128,7 @@
     "deleted_done": "Nahrávka je smazaná.",
     "deleted_many_one": "Smazané nahrávky: {count}.",
     "deleted_many_other": "Smazané nahrávky: {count}.",
+    "deleted_so_far": "Dosud smazáno: nejméně {count}.",
     "direction_any": "Každý směr",
     "direction_emergency": "Tísňové",
     "direction_inbound": "Příchozí",

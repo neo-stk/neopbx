@@ -50,4 +50,16 @@ describe('deleting several recordings', () => {
 		expect(await deleteAll(ids, s.send)).toEqual({ deleted: 200, failed: 1, left: 0 });
 		expect(s.asked).toEqual([{ ids: ids.slice(0, 200) }, { ids: ['199'] }, { ids: ['200'] }]);
 	});
+
+	it('says how many are deleted when the connection drops between two parts, and nothing when none is', async () => {
+		const ids = Array.from({ length: 201 }, (_, i) => String(i));
+		const s = server([{ matched: 200, deleted: 200, remaining: 0, items: [] }]);
+		expect(await deleteAll(ids, s.send)).toEqual({
+			deleted: 200,
+			failed: 0,
+			left: 1,
+			stopped: new Error('one request too many')
+		});
+		await expect(deleteAll(ids, server([]).send)).rejects.toThrow('one request too many');
+	});
 });

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"strconv"
@@ -170,41 +171,60 @@ func TestSeveralRecordingsAreDeletedOnlyWhereThePersonMayDelete(t *testing.T) {
 	})
 }
 
-// A call that goes on while somebody asks what the filters match may be ready
-// before they confirm. It was never in the number they saw, so it stays: the
-// dry run names what it counted, and the same filters do not match it either.
-func TestARecordingThatGetsReadyAfterTheQuestionStays(t *testing.T) {
+// Only the ids a dry run names are exact. A recording that was not finished at
+// the question is not among them and stays, whatever became of it since. The
+// same filters leave it alone only when its call ended after to: when a
+// recording was finished is not kept (docs/recording.md).
+func TestOnlyTheIDsOfADryRunDeleteExactlyWhatItCounted(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
 		owner := s.setup()
 		main := defaultDepartment(t, owner)
-		const done, live = "00000000000000f1", "00000000000000f2"
-		addRecording(t, s, done, main)
-		file := addRecording(t, s, live, main)
 		asked := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
-		set := func(state string, ended any) {
-			t.Helper()
-			if _, err := db.Exec(t.Context(), "UPDATE recordings SET state = ?, ended_at = ? WHERE id = ?", state, ended, live); err != nil {
-				t.Fatal(err)
+		before, after := store.TimeValue(asked.Add(-time.Minute)), store.TimeValue(asked.Add(time.Minute))
+		type at struct {
+			state string
+			ended any
+		}
+		for i, tc := range []struct {
+			name           string
+			question, then at
+			filterTakes    bool
+		}{
+			{"was being saved", at{"processing", before}, at{"ready", before}, true},
+			{"was going on and failed without an end", at{"recording", nil}, at{"failed", nil}, true},
+			{"was going on and ended later", at{"recording", nil}, at{"ready", after}, false},
+		} {
+			done, late := fmt.Sprintf("00000000000000a%d", i), fmt.Sprintf("00000000000000b%d", i)
+			addRecording(t, s, done, main)
+			addRecording(t, s, late, main)
+			set := func(a at) {
+				t.Helper()
+				if _, err := db.Exec(t.Context(), "UPDATE recordings SET state = ?, ended_at = ? WHERE id = ?", a.state, a.ended, late); err != nil {
+					t.Fatal(err)
+				}
+			}
+			set(tc.question)
+			const path = "/api/recordings/delete"
+			filter := map[string]any{"direction": "inbound", "to": "2026-12-06T00:00:00.000Z", "dry_run": true}
+			got := owner.do("POST", path, filter).want(t, 200, "the question").data()
+			items := got["items"].([]any)
+			if got["matched"] != 1.0 || got["remaining"] != 1.0 || got["deleted"] != 0.0 || len(items) != 1 ||
+				items[0].(map[string]any)["id"] != done || items[0].(map[string]any)["result"] != "pending" {
+				t.Fatalf("%s: the question: %v", tc.name, got)
+			}
+			set(tc.then)
+			owner.do("POST", path, map[string]any{"ids": []any{items[0].(map[string]any)["id"]}}).want(t, 200, "by id")
+			owner.do("GET", "/api/recordings/"+done, nil).want(t, 404, "the one that was counted")
+			owner.do("GET", "/api/recordings/"+late, nil).want(t, 200, "the one that was not: "+tc.name)
+			delete(filter, "dry_run")
+			want := 0.0
+			if tc.filterTakes {
+				want = 1
+			}
+			if got := owner.do("POST", path, filter).want(t, 200, "by filter").data(); got["deleted"] != want {
+				t.Errorf("%s: the filter took %v, want %v", tc.name, got["deleted"], want)
 			}
 		}
-		set("recording", nil)
-		const path = "/api/recordings/delete"
-		filter := map[string]any{"direction": "inbound", "to": "2026-12-06T00:00:00.000Z", "dry_run": true}
-		got := owner.do("POST", path, filter).want(t, 200, "the question").data()
-		items := got["items"].([]any)
-		if got["matched"] != 1.0 || got["remaining"] != 1.0 || got["deleted"] != 0.0 || len(items) != 1 ||
-			items[0].(map[string]any)["id"] != done || items[0].(map[string]any)["result"] != "pending" {
-			t.Fatalf("the question: %v", got)
-		}
-		set("ready", store.TimeValue(asked.Add(time.Minute)))
-		delete(filter, "dry_run")
-		for what, body := range map[string]any{"by id": map[string]any{"ids": []any{items[0].(map[string]any)["id"]}}, "by filter": filter} {
-			owner.do("POST", path, body).want(t, 200, what)
-			if _, err := os.Stat(file); err != nil {
-				t.Fatalf("%s: the recording nobody confirmed: %v", what, err)
-			}
-		}
-		owner.do("GET", "/api/recordings/"+done, nil).want(t, 404, "the confirmed one")
 	})
 }

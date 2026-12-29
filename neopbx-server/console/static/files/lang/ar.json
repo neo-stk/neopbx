@@ -10128,6 +10128,7 @@
     "deleted_done": "تم حذف التسجيل.",
     "deleted_many_one": "التسجيلات المحذوفة: {count}.",
     "deleted_many_other": "التسجيلات المحذوفة: {count}.",
+    "deleted_so_far": "المحذوف حتى الآن: {count} على الأقل.",
     "direction_any": "كل الاتجاهات",
     "direction_emergency": "طوارئ",
     "direction_inbound": "واردة",

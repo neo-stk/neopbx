@@ -10128,6 +10128,7 @@
     "deleted_done": "L'enregistrement est supprimé.",
     "deleted_many_one": "{count} enregistrement supprimé.",
     "deleted_many_other": "{count} enregistrements supprimés.",
+    "deleted_so_far": "Supprimés jusque-là : au moins {count}.",
     "direction_any": "Tous les sens",
     "direction_emergency": "Urgence",
     "direction_inbound": "Entrant",

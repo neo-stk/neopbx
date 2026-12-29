@@ -10128,6 +10128,7 @@
     "deleted_done": "Запис видалено.",
     "deleted_many_one": "Видалені записи: {count}.",
     "deleted_many_other": "Видалені записи: {count}.",
+    "deleted_so_far": "Уже видалено: щонайменше {count}.",
     "direction_any": "Будь-який напрямок",
     "direction_emergency": "Екстрений",
     "direction_inbound": "Вхідний",

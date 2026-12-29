@@ -10128,6 +10128,7 @@
     "deleted_done": "Înregistrarea a fost ștearsă.",
     "deleted_many_one": "Înregistrări șterse: {count}.",
     "deleted_many_other": "Înregistrări șterse: {count}.",
+    "deleted_so_far": "Șterse până acum: cel puțin {count}.",
     "direction_any": "Orice direcție",
     "direction_emergency": "Urgență",
     "direction_inbound": "Primit",

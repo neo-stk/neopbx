@@ -10128,6 +10128,7 @@
     "deleted_done": "ลบการบันทึกแล้ว",
     "deleted_many_one": "ลบการบันทึก {count} รายการแล้ว",
     "deleted_many_other": "ลบการบันทึก {count} รายการแล้ว",
+    "deleted_so_far": "ลบไปแล้วอย่างน้อย {count} รายการ",
     "direction_any": "ทุกทิศทาง",
     "direction_emergency": "ฉุกเฉิน",
     "direction_inbound": "สายเข้า",

@@ -15952,7 +15952,7 @@
     {
       "name": "recordings delete-many",
       "summary": "Delete several recordings, by their ids or by filters.",
-      "description": "Give --ids, or filters with --to, the time up to which recordings go. The answer says what became of each. Start with --dry-run: it names what matches and deletes nothing. While remaining is more than 0, run it again; stop when nothing was deleted and only the same ones fail.",
+      "description": "Give --ids, or filters with --to, the time up to which recordings go. The answer says what became of each. Start with --dry-run: it names what matches and deletes nothing. Then give those ids with --ids, up to 200 at a time: that deletes these and no others. The same filters without --dry-run also take a recording that was still being saved at the dry run. While remaining is more than 0, run it again; stop when nothing was deleted and only the same ones fail.",
       "route": "POST /api/recordings/delete",
       "permission": "recording.delete",
       "flags": [

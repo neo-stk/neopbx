@@ -10128,6 +10128,7 @@
     "deleted_done": "録音を削除しました。",
     "deleted_many_one": "録音 {count} 件を削除しました。",
     "deleted_many_other": "録音 {count} 件を削除しました。",
+    "deleted_so_far": "ここまでに少なくとも {count} 件を削除しました。",
     "direction_any": "すべての方向",
     "direction_emergency": "緊急",
     "direction_inbound": "着信",

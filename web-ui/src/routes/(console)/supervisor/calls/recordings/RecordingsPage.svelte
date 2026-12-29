@@ -211,6 +211,15 @@
 		});
 		if (!ok) return;
 		const r = await deleteAll(ids);
+		if (r.stopped) {
+			const why = r.stopped instanceof Error ? r.stopped.message : '';
+			throw new Error(
+				`${why || t('recordings.action_failed')} ${t('recordings.deleted_so_far', { count: r.deleted })}`,
+				{
+					cause: r.stopped
+				}
+			);
+		}
 		// One message for all: a second toast would wait behind the first
 		const said = [
 			r.deleted > 0 && tn('recordings.deleted_many_one', 'recordings.deleted_many_other', r.deleted),

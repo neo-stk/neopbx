@@ -10128,6 +10128,7 @@
     "deleted_done": "Đã xóa bản ghi.",
     "deleted_many_one": "Đã xóa {count} bản ghi.",
     "deleted_many_other": "Đã xóa {count} bản ghi.",
+    "deleted_so_far": "Đã xóa đến lúc này: ít nhất {count}.",
     "direction_any": "Mọi hướng",
     "direction_emergency": "Khẩn cấp",
     "direction_inbound": "Gọi đến",

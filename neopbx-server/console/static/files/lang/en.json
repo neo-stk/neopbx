@@ -10128,6 +10128,7 @@
     "deleted_done": "The recording is deleted.",
     "deleted_many_one": "{count} recording deleted.",
     "deleted_many_other": "{count} recordings deleted.",
+    "deleted_so_far": "Deleted so far: at least {count}.",
     "direction_any": "Every direction",
     "direction_emergency": "Emergency",
     "direction_inbound": "Inbound",

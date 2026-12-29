@@ -10128,6 +10128,7 @@
     "deleted_done": "A felvétel törölve.",
     "deleted_many_one": "{count} felvétel törölve.",
     "deleted_many_other": "{count} felvétel törölve.",
+    "deleted_so_far": "Eddig törölve: legalább {count}.",
     "direction_any": "Minden irány",
     "direction_emergency": "Segélyhívás",
     "direction_inbound": "Bejövő",

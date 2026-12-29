@@ -10128,6 +10128,7 @@
     "deleted_done": "Nagranie zostało usunięte.",
     "deleted_many_one": "Usunięte nagrania: {count}.",
     "deleted_many_other": "Usunięte nagrania: {count}.",
+    "deleted_so_far": "Usunięto dotąd: co najmniej {count}.",
     "direction_any": "Każdy kierunek",
     "direction_emergency": "Alarmowe",
     "direction_inbound": "Przychodzące",

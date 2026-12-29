@@ -573,10 +573,12 @@ transcript with the speakers and the summary, and offers to transcribe on demand
 **Several at once.** Each recording is held against the rights in its own department and writes its
 own audit entry. A delete takes up to 200 ids, or the list's filters with `to`, and says for each what
 became of it (`deleted`, `not_found`, `forbidden`, `not_ready`, `failed`, `pending`); while `remaining`
-is more than 0, the same request goes on. `to` is the time the person looked: a recording made after
-it, or one whose call still went on then, is never deleted unseen. `dry_run` deletes nothing and names
-every match as `pending`. The console asks with their number and then deletes these ids, 200 at a time,
-so what matches only later stays. A download is all or nothing: one recording the person may not open,
+is more than 0, the same request goes on. `to` is the time the person looked: a recording that started
+after it, or whose call ended after it, stays. `dry_run` deletes nothing and names every match as
+`pending`. **Only a delete by these ids is exact.** The server does not keep when a recording was
+finished, so the same filters without `dry_run` also take one that was still being saved at the dry run
+and is `ready` or `failed` by now. The console asks with the number of matches and then deletes their
+ids, 200 at a time. A download is all or nothing: one recording the person may not open,
 or one that is not ready, stops it and is named. The ZIP file is built while it goes out and holds at
 most 200 recordings and 2 GiB of audio.
 

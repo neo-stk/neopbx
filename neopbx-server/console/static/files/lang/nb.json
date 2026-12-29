@@ -10128,6 +10128,7 @@
     "deleted_done": "Opptaket er slettet.",
     "deleted_many_one": "{count} opptak slettet.",
     "deleted_many_other": "{count} opptak slettet.",
+    "deleted_so_far": "Slettet så langt: minst {count}.",
     "direction_any": "Alle retninger",
     "direction_emergency": "Nødanrop",
     "direction_inbound": "Innkommende",

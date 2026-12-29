@@ -10128,6 +10128,7 @@
     "deleted_done": "Kayıt silindi.",
     "deleted_many_one": "{count} kayıt silindi.",
     "deleted_many_other": "{count} kayıt silindi.",
+    "deleted_so_far": "Şu ana kadar silinen: en az {count}.",
     "direction_any": "Her yön",
     "direction_emergency": "Acil",
     "direction_inbound": "Gelen",

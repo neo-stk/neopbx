@@ -10128,6 +10128,7 @@
     "deleted_done": "Rekaman sudah dihapus.",
     "deleted_many_one": "{count} rekaman dihapus.",
     "deleted_many_other": "{count} rekaman dihapus.",
+    "deleted_so_far": "Dihapus sejauh ini: setidaknya {count}.",
     "direction_any": "Semua arah",
     "direction_emergency": "Darurat",
     "direction_inbound": "Masuk",

@@ -10128,6 +10128,7 @@
     "deleted_done": "녹음을 삭제했습니다.",
     "deleted_many_one": "녹음 {count}개를 삭제했습니다.",
     "deleted_many_other": "녹음 {count}개를 삭제했습니다.",
+    "deleted_so_far": "지금까지 최소 {count}개를 삭제했습니다.",
     "direction_any": "모든 방향",
     "direction_emergency": "긴급",
     "direction_inbound": "수신",

@@ -122,10 +122,10 @@ func (h *handlers) remove(r *http.Request, run *recording.Removal, row recording
 
 // deleteMany answers POST /api/recordings/delete: the recordings ids
 // names, or those the filters match that the person may delete. Filters
-// need to, the moment the person looked: a recording made after it was
-// never confirmed and stays. dry_run deletes nothing and names the matches, so
-// the person confirms those and no others: a match that came later, such as a
-// call that was still being saved, is not among them.
+// need to, the moment the person looked: a recording that started after it,
+// or whose call ended after it, stays. dry_run deletes nothing and names the
+// matches. Only a delete by these ids is exact: the same filters also match a
+// recording that was still being saved at the dry run and is finished by now.
 func (h *handlers) deleteMany(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		IDs         []string    `json:"ids"`
@@ -190,7 +190,9 @@ func (h *handlers) deleteMany(w http.ResponseWriter, r *http.Request) {
 		}
 		// Only what may go is matched, so the count is the one to confirm
 		cond, args := authn.Grants(r).Scope("recording.delete").SQL("r.department_id")
-		// A call that still went on at to was not there to see either
+		// A call that is known to have ended after to was not there to see
+		// either. When a recording was finished is not kept, so one that was
+		// being saved at to matches now (the ids of a dry run do not have it)
 		f.Also = "(" + cond + ") AND r.state IN (?, ?) AND (r.ended_at IS NULL OR r.ended_at < ?)"
 		f.AlsoArgs = append(args, recording.StateReady, recording.StateFailed, store.TimeValue(in.To.Time))
 		if in.DryRun {

@@ -10128,6 +10128,7 @@
     "deleted_done": "Inspelningen är borttagen.",
     "deleted_many_one": "{count} inspelning borttagen.",
     "deleted_many_other": "{count} inspelningar borttagna.",
+    "deleted_so_far": "Borttagna hittills: minst {count}.",
     "direction_any": "Alla riktningar",
     "direction_emergency": "Nödsamtal",
     "direction_inbound": "Inkommande",
