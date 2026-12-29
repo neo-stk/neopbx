@@ -964,6 +964,8 @@ type doubt struct {
 	// known is the emergency call's snapshot, once it could be read, until another
 	// client had the application
 	known *adoptSnapshot
+	// saved is any other call's snapshot, as known is an emergency call's
+	saved *adoptSnapshot
 	// ask is what Asterisk has to answer before the takeover is tried again
 	ask func(ctx context.Context, p asterisk.Port) error
 	// due asks at once when an emergency call waited long enough
@@ -979,7 +981,7 @@ func (e *Engine) doubtCall(s adoptSnapshot) {
 		return
 	}
 	e.logDoubt(s.Call, false)
-	d := &doubt{chans: s.channels(), bridges: s.bridges()}
+	d := &doubt{chans: s.channels(), bridges: s.bridges(), saved: &s}
 	first := asterisk.BridgeID("")
 	if len(d.bridges) > 0 {
 		first = d.bridges[0]

@@ -367,8 +367,10 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 	var list []engine.OwnCall
 	if h.d.Moves != nil {
 		list, err = h.d.Moves.OwnCalls(r.Context(), person)
-		if err != nil && !errors.Is(err, engine.ErrStopped) {
-			routeutil.Internal(w, r, "own calls", err)
+		if err != nil {
+			// Never an empty list for calls that are not known: an app takes
+			// a call that is gone from it as over (#3346)
+			moveFailed(w, r, err)
 			return
 		}
 	}
@@ -627,7 +629,7 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request, take bool) {
 func moveFailed(w http.ResponseWriter, r *http.Request, err error) {
 	var refused *engine.MoveRefused
 	switch {
-	case errors.Is(err, pbx.ErrOff), errors.Is(err, engine.ErrStopped):
+	case errors.Is(err, pbx.ErrOff), errors.Is(err, engine.ErrStopped), errors.Is(err, engine.ErrCallsUnknown):
 		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.pbx_asterisk_not_running", "asterisk_unavailable")
 	case errors.Is(err, engine.ErrCallNotFound):
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found")

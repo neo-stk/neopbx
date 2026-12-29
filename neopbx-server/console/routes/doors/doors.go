@@ -374,7 +374,7 @@ func (h *handlers) on(w http.ResponseWriter, r *http.Request) (engine.Person, en
 		return nil, engine.OwnCall{}, false
 	}
 	list, err := h.d.Moves.OwnCalls(r.Context(), person)
-	if err != nil && !errors.Is(err, engine.ErrStopped) && !errors.Is(err, pbx.ErrOff) {
+	if err != nil && !errors.Is(err, engine.ErrStopped) && !errors.Is(err, engine.ErrCallsUnknown) && !errors.Is(err, pbx.ErrOff) {
 		routeutil.Internal(w, r, "own calls", err)
 		return nil, engine.OwnCall{}, false
 	}

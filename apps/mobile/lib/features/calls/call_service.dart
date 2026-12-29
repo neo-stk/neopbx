@@ -88,6 +88,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     bool? refusesEmergencyNumbers,
     this.emergencyRegistrationWait = const Duration(seconds: 20),
     this.emergencyCheckWait = const Duration(seconds: 2),
+    this.ringLookAgain = const Duration(seconds: 1),
+    this.ownCallsAgain = const Duration(seconds: 10),
     this.emergencyReadAgain = const [Duration(seconds: 5), Duration(seconds: 10), Duration(seconds: 25)],
     this.ringsItself = false,
     this.onEmergencyCall,
@@ -142,6 +144,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// server's call is not known: well within the two minutes after which
   /// Android's side ends a call that is none (#3167).
   final List<Duration> emergencyReadAgain;
+
+  /// Time between two looks whether a call still rings, once the phone is
+  /// registered again ([_endRingsThatAreOver]).
+  final Duration ringLookAgain;
+
+  /// Time until the person's own calls are asked for again after a failure.
+  final Duration ownCallsAgain;
 
   /// Whether the app rings for an incoming call itself. A phone's call
   /// system rings (CallKit, the Android ringer); a computer has none, so
@@ -1566,6 +1575,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     slot.attachSubscription(engine.states.listen((state) => _onEngineState(slot, state)));
     slot.attachStepSubscription(
       engine.sipSteps.listen((s) {
+        slot
+          ..sipSince = _uptime.elapsed
+          ..serverRestarts =
+              s.step == ce.SipStep.serverRestart || slot.serverRestarts && s.step != ce.SipStep.registerAnswer;
         diagnostics.sipStep(_slots.keys.toList().indexOf(slot.system.id) + 1, s.step, s.ms, s.status);
         _emergencyThroughRestart(slot, s.step);
       }),
@@ -1829,10 +1842,16 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     try {
       final calls = await slot.connection.api.listMyLiveCalls(limit: 20);
       slot.ownCalls = calls.items;
+      slot.ownCallsAgain?.cancel();
       _markServerEmergencies(slot);
       _markCallBacks(slot);
     } on Object {
-      // Keep previous list on transient failure.
+      // Keep previous list on transient failure. No event says that a call in
+      // it ended while the server restarted
+      if (slot.ownCalls.isNotEmpty) {
+        slot.ownCallsAgain?.cancel();
+        slot.ownCallsAgain = Timer(ownCallsAgain, () => unawaited(_refreshSlotOwnState(systemId)));
+      }
     }
     _recomputeElsewhere();
     _rebuildAndEmit();
@@ -1860,6 +1879,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// them past the end of the session (`outlives_session`). Only the call id of the INVITE tells which
   /// call it is.
   void _markCallBacks(_SystemSlot slot) {
+    _noteListed(slot, slot.ownCalls);
     for (final own in slot.ownCalls) {
       for (final snap in slot.engine.state.calls) {
         if (snap.isEnded || snap.serverCallId != own.id) continue;
@@ -1867,6 +1887,94 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       }
     }
     _updateSystemsInCall();
+  }
+
+  /// Ends what still rings here though the server no longer has the call: the
+  /// caller gave up while the phone had no network, or the server keeps no
+  /// connection for a phone that comes back (no SIP keeper), and the word of it
+  /// went to one that was gone (#3346).
+  ///
+  /// Only a call the server listed before, and only when two looks in a row miss
+  /// it: an end sent by mistake would take the call from the person. A server
+  /// that just started may list no calls until it has taken them over from the
+  /// phone system, up to 1.4.0 without a word. So an empty list counts only once
+  /// it stayed empty for [_emptyFor], with the same connection for calls. What
+  /// may be the emergency service calling back rings until the server ends it.
+  Future<void> _endRingsThatAreOver(_SystemSlot slot) async {
+    if (slot.looksAtRings) return;
+    slot.looksAtRings = true;
+    try {
+      List<ce.CallSnapshot> ringing() => [
+        for (final snap in slot.engine.state.calls)
+          if (snap.state == ce.CallState.ringingIn &&
+              (_callMeta[_callKey(slot.system.id, snap.id)]?.mayEndUnseen ?? false))
+            snap,
+      ];
+      var missed = <String>{};
+      Duration? emptySince;
+      var wait = ringLookAgain;
+      // A phone rings for two minutes at most
+      final until = _uptime.elapsed + ringLookAgain * 125;
+      while (ringing().isNotEmpty && _uptime.elapsed < until) {
+        await Future<void>.delayed(wait);
+        if (_disposed || !identical(_slots[slot.system.id], slot)) return;
+        wait = ringLookAgain;
+        final List<api.OwnCall> own;
+        try {
+          if (slot.serverRestarts) throw StateError('the server restarts');
+          final page = await slot.connection.api.listMyLiveCalls(limit: 20);
+          if (page.items.length < page.total) return;
+          own = page.items;
+        } on Object {
+          missed = {};
+          emptySince = null;
+          continue;
+        }
+        _noteListed(slot, own);
+        final there = {
+          for (final c in own)
+            if (c.state != 'ended') c.id,
+        };
+        final gone = {
+          for (final snap in ringing())
+            if (!there.contains(snap.serverCallId)) snap.id,
+        };
+        final now = _uptime.elapsed;
+        emptySince = own.isEmpty ? emptySince ?? now : null;
+        final counts = emptySince == null || now - emptySince >= _emptyFor && now - slot.sipSince >= _emptyFor;
+        for (final id in counts ? gone.intersection(missed) : const <String>{}) {
+          unawaited(
+            slot.engine.decline(
+              id,
+              statusCode: 480,
+              reasonPhrase: 'Temporarily Unavailable',
+              endReason: ce.CallEndReason.remoteHangup,
+            ),
+          );
+        }
+        missed = gone;
+        if (gone.isEmpty) wait = ringLookAgain * 4;
+      }
+    } finally {
+      slot.looksAtRings = false;
+    }
+  }
+
+  Duration get _emptyFor => ringLookAgain * 15;
+
+  /// Time since the service began, whatever the clock does.
+  final Stopwatch _uptime = Stopwatch()..start();
+
+  /// Notes which calls the server lists, and which of them may be emergency
+  /// calls back.
+  void _noteListed(_SystemSlot slot, List<api.OwnCall> listed) {
+    for (final snap in slot.engine.state.calls) {
+      final own = listed.where((c) => c.id == snap.serverCallId).firstOrNull;
+      if (own == null) continue;
+      final meta = _callMeta[_callKey(slot.system.id, snap.id)];
+      meta?.listed = true;
+      if (own.emergency || (own.mayBeCallback ?? false) || (own.outlivesSession ?? false)) meta?.maybeCallBack = true;
+    }
   }
 
   /// Whether the server's own call of [snap] is known, past the moment in
@@ -2413,6 +2521,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       slot.errorShown = null;
       unawaited(_refreshSlotOwnState(slot.system.id));
       _askTakesAgain(slot.system.id);
+      unawaited(_endRingsThatAreOver(slot));
     }
 
     if (!slot.parted) _watchPhone(slot, state);
@@ -4600,6 +4709,15 @@ class _SystemSlot {
   Timer? emergencyRestartTimer;
   bool emergencyRestartTold = false;
 
+  /// The server said that it restarts, and no new connection for calls is up.
+  bool serverRestarts = false;
+
+  /// When the connection for calls last changed, by the service's uptime.
+  Duration sipSince = Duration.zero;
+
+  /// [MobileCallService._endRingsThatAreOver] runs.
+  bool looksAtRings = false;
+
   void attachLiveSubscription(StreamSubscription<LiveMessage> sub) {
     _liveSub = sub;
   }
@@ -4632,6 +4750,7 @@ class _SystemSlot {
     _pendingSub = null;
     emergencyRestartTimer?.cancel();
     emergencyRestartTimer = null;
+    ownCallsAgain?.cancel();
     await endLive();
   }
 
@@ -4648,6 +4767,7 @@ class _SystemSlot {
   String mobileNumber = '';
   List<api.OwnDevice> devices = const <api.OwnDevice>[];
   List<api.OwnCall> ownCalls = const <api.OwnCall>[];
+  Timer? ownCallsAgain;
 
   /// The names of the fax boxes the person reads, for a fax call's screen.
   Map<String, String> faxBoxNames = const {};
@@ -4711,6 +4831,15 @@ class _CallMeta {
   /// The emergency service may be calling this phone back, and the person
   /// answered: the call outlives the session (#3183).
   bool callBack = false;
+
+  /// The server listed it among the person's own calls.
+  bool listed = false;
+
+  /// The server said once that it may be the emergency service calling back.
+  bool maybeCallBack = false;
+
+  /// Whether it may end here when the server lists it no more.
+  bool get mayEndUnseen => listed && !maybeCallBack;
 
   /// An ordinary call to an extension whose digits are a help line where the
   /// phone is (#2692): the phone's call system may take them for an emergency

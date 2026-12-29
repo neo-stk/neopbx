@@ -2167,6 +2167,30 @@ void main() {
     });
 
     test(
+        'a call that rings here goes on through a network change: the old '
+        'socket says it comes back, and the caller who gives up ends it on '
+        'the new one (#3346)', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = h.server.sendIncomingInvite(callId: 'in-network');
+        async.flushMicrotasks();
+        final old = h.server.activeSocket!;
+        h.connectivity
+            .setStatus(const NetworkStatus.online(NetworkType.mobile));
+        async.elapse(const Duration(seconds: 3));
+        expect(old.clientCloseCode, sipCloseComingBack);
+        expect(h.server.activeSocket, isNot(same(old)));
+        expect(h.engine.state.callById(callId)?.state, CallState.ringingIn);
+        h.server.sendCancelForIncoming(callId);
+        async.flushMicrotasks();
+        expect(h.engine.state.callById(callId)?.state, CallState.ended);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
         'a ringing call that hears nothing after a network change ends '
         'after 3 minutes with its CANCEL, never rings for good (#2370)', () {
       fakeAsync((async) {
