@@ -813,8 +813,10 @@ Run from a newer checkout, the script first puts itself into `/opt/neopbx`. Then
 settings the file lacks, checks the folders and:
 
 1. The server, when its binary changed (`--force`: also when not): it checks that the disk has room
-   for a copy of the SQLite database, stops the server, puts the new binary in place and keeps the
-   one before as `neopbx-server.prev`, and starts it. The new server works on a copy of the
+   for a copy of the SQLite database, writes the new binary and a copy of the one that runs beside
+   it, stops the server, renames both into place (the one before stays as `neopbx-server.prev`), and
+   starts it. Without room in `/opt` the server is not stopped, and when a later step fails before
+   the start, the server before runs again. The new server works on a copy of the
    database until it is healthy, and then keeps the one from before in
    `/var/lib/neopbx/before-update` ([updates.md](updates.md#the-database-at-an-update)). When the server does not
    answer `GET /api/health` within `--timeout` (240 seconds), or systemd restarted it three

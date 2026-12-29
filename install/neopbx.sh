@@ -311,13 +311,18 @@ arch() {
 	esac
 }
 
+# clear_work: the folder workdir made goes
+WORK_MADE=false
+clear_work() { [ "$WORK_MADE" != true ] || rm -rf "$WORK"; }
+
 # workdir: WORK becomes a folder for downloads and unpacking, removed at
 # the end. Call it as a command, never in $(...): the folder and its trap
 # must belong to this shell, not to a subshell that ends at once.
 workdir() {
 	if [ -z "$WORK" ]; then
 		WORK=$(mktemp -d "${TMPDIR:-/var/tmp}/neopbx.XXXXXX")
-		trap 'rm -rf "$WORK"' EXIT
+		WORK_MADE=true
+		trap clear_work EXIT
 	fi
 }
 
@@ -2561,25 +2566,42 @@ write_system_files() {
 	ok "Wrote $UNIT_DIR/$SERVER_UNIT, $UNIT_DIR/$ASTERISK_UNIT, the SIP keeper's two units, $LOGROTATE with its timer, and $CLI"
 }
 
-# install_server BIN: BIN becomes the server binary; the one before stays
-# as neopbx-server.prev
-install_server() {
+# stage_server BIN: BIN and a copy of the server binary that runs, beside it, so
+# that install_server only renames. It fails when they do not fit.
+stage_server() {
 	local bin
 	bin=$(at "$OPT/bin/neopbx-server")
 	mkdir -p "$(dirname "$bin")"
 	chmod 0755 "$(dirname "$bin")"
+	if cp "$1" "$bin.new" && chmod 0755 "$bin.new" && { [ ! -f "$bin" ] || cp -p "$bin" "$bin.prev.tmp"; }; then
+		return 0
+	fi
+	unstage_server
+	return 1
+}
+
+# unstage_server: what stage_server put beside goes
+unstage_server() {
+	local bin
+	bin=$(at "$OPT/bin/neopbx-server")
+	rm -f "$bin.new" "$bin.prev.tmp"
+}
+
+# install_server: the binary stage_server put beside becomes the server binary;
+# the one before stays as neopbx-server.prev
+install_server() {
+	local bin
+	bin=$(at "$OPT/bin/neopbx-server")
 	if [ -f "$bin" ]; then
-		cp -p "$bin" "$bin.prev.tmp"
 		# The one before that comes back when this update fails, so the
 		# copy of its database still has its server (rollback_server)
 		rm -f "$bin.older"
 		[ ! -f "$bin.prev" ] || ln "$bin.prev" "$bin.older"
 		mv -f "$bin.prev.tmp" "$bin.prev"
 	fi
-	place "$1" "$OPT/bin/neopbx-server" 0755
+	mv -f "$bin.new" "$bin"
 	ln -sfn neopbx-server "$(at "$OPT/bin/neopbx")"
-	state_set server_version "$(binary_version "$bin" || echo unknown)"
-	state_set server_sha256 "$(sha256 "$bin")"
+	state_set server_version "$(binary_version "$bin" || echo unknown)" server_sha256 "$(sha256 "$bin")"
 }
 
 # unpack_asterisk TARBALL: the tree into $OPT/asterisk.new, checked that
@@ -2590,7 +2612,11 @@ unpack_asterisk() {
 	stage=$(at "$OPT/.unpack")
 	rm -rf "$new" "$stage"
 	mkdir -p "$stage"
-	tar -xzf "$1" -C "$stage" --no-same-owner
+	if ! tar -xzf "$1" -C "$stage" --no-same-owner; then
+		rm -rf "$stage"
+		die "Asterisk's build $1 could not be unpacked into $OPT: $(free_bytes "$(at "$OPT")") bytes free there. The Asterisk that is there stays." \
+			"Free some disk space (df -h $OPT) and run this again."
+	fi
 	mv "$stage/opt/neopbx/asterisk" "$new"
 	rm -rf "$stage"
 	chown -R root:root "$new"
@@ -3086,7 +3112,8 @@ cmd_install() {
 	install_sounds
 	unpack_asterisk "$NEW_TARBALL"
 	swap_asterisk "$NEW_TARBALL"
-	install_server "$NEW_SERVER"
+	stage_server "$NEW_SERVER" || die "Could not write $OPT/bin/neopbx-server. Is the disk full? df -h $OPT"
+	install_server
 	server_env_missing "$(at "$OPT/bin/neopbx-server")"
 	write_system_files
 	write_livekit
@@ -3723,7 +3750,7 @@ put_right() {
 			mv -f "$f" "$bin.left-$(binary_version "$f" 2>/dev/null | tr -cd '0-9A-Za-z.-')"
 		fi
 	done
-	rm -f "$bin.prev.tmp"
+	unstage_server
 	now=$(binary_version "$bin" 2>/dev/null || true)
 	if [ -n "$now" ] && [ "$(state_get server_version)" != "$now" ]; then
 		state_set server_version "$now"
@@ -3829,6 +3856,37 @@ rollback_server() {
 	[ "$STAYS" = false ]
 }
 
+# server_comes_back SHA256: the update ended between the server's stop and its
+# start, such as on a full disk. When the new binary was in place already, the
+# one before (with this sum) goes back. The server starts again.
+server_comes_back() {
+	local bin base up=false
+	trap - EXIT
+	set +e
+	bin=$(at "$OPT/bin/neopbx-server")
+	warn "The update stopped half way; going back to the server before."
+	if [ -f "$bin" ] && [ "$(sha256 "$bin")" = "$1" ]; then
+		# mv does nothing between two names of one file
+		if [ "$bin.older" -ef "$bin.prev" ]; then
+			rm -f "$bin.older"
+		elif [ -f "$bin.older" ]; then
+			mv -f "$bin.older" "$bin.prev"
+		fi
+		unstage_server
+		base=$(restarts "$SERVER_UNIT")
+		systemctl start "$SERVER_UNIT"
+		! wait_server "$base" || up=true
+	else
+		! rollback_server || up=true
+	fi
+	if [ "$up" = true ]; then
+		ok "The server runs $(state_get server_version) again."
+	else
+		warn "The server before does not come up. Its log: sudo bash $OPT/neopbx.sh logs server"
+	fi
+	clear_work
+}
+
 # running_version: the version a healthy server answers with, empty for none
 running_version() { api /api/health 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'; }
 
@@ -3866,28 +3924,37 @@ update_server() {
 		active "$SERVER_UNIT" || way="$way. $(way_on)"
 		die "NeoPBX $NEW_SERVER_VERSION cannot open the database: a newer version changed it. Nothing changed." "$way"
 	fi
+	stage_server "$NEW_SERVER" ||
+		die "There is no room in $OPT for the new server beside the one that runs: $(free_bytes "$(at "$OPT")") bytes free, it needs $(($(stat -c %s "$NEW_SERVER") + $(stat -c %s "$bin"))). Nothing changed; the server runs on." \
+			"Free some disk space (df -h $OPT) and update again."
 	local fits
 	fits=$(opens "$bin")
 	COPY_BEFORE=$(copy_info at)
 	SNAPSHOT_MADE=false
 	if ! systemctl stop "$SERVER_UNIT" && active "$SERVER_UNIT"; then
+		unstage_server
 		die "The update stopped before it changed anything: systemd could not stop the server. It runs $(state_get server_version)." \
 			"systemctl status $SERVER_UNIT says why. Then update again."
 	fi
 	if [ "$SERVER_COPIES" != true ] && ! snapshot_db; then
 		# Nothing changed yet: the server before starts again
 		local again
+		unstage_server
 		again=$(restarts "$SERVER_UNIT")
 		systemctl start "$SERVER_UNIT" || true
 		wait_server "$again" || warn "The server did not come up again; its log: sudo bash $OPT/neopbx.sh logs server"
 		die "The update stopped before it changed anything: there is no copy of the database to go back to. The server runs $(state_get server_version) again." \
 			"Free some disk space (df -h $DATA) and update again."
 	fi
+	# Until the new server is started, whatever ends this script brings the one
+	# before back
+	trap 'server_comes_back "$have"' EXIT
 	starts_on_its_own "$NEW_SERVER_VERSION" "$fits"
-	install_server "$NEW_SERVER"
+	install_server
 	SERVER_CHANGED=true
 	server_env_missing "$bin"
 	write_system_files
+	trap clear_work EXIT
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	systemctl enable "$SERVER_UNIT" >/dev/null 2>&1 || warn "The server may not start with the computer: systemctl enable $SERVER_UNIT says why."
 	local base

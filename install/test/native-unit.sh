@@ -670,11 +670,11 @@ check "an answer without a count: unknown, not none" failed "$(calls)"
 
 fake_server "$work/s1" 0.0.8
 fake_server "$work/s2" 0.0.9
-install_server "$work/s1" >/dev/null
+stage_server "$work/s1" && install_server >/dev/null
 check "the first binary goes in" "$(sha256 "$work/s1")" "$(sha256 "$ROOT/opt/neopbx/bin/neopbx-server")"
 check "the first install keeps no .prev" no "$([ -e "$ROOT/opt/neopbx/bin/neopbx-server.prev" ] && echo yes || echo no)"
 check "neopbx is the server binary" neopbx-server "$(readlink "$ROOT/opt/neopbx/bin/neopbx")"
-install_server "$work/s2" >/dev/null
+stage_server "$work/s2" && install_server >/dev/null
 check "the new binary goes in" "$(sha256 "$work/s2")" "$(sha256 "$ROOT/opt/neopbx/bin/neopbx-server")"
 check "the one before stays as .prev" "$(sha256 "$work/s1")" "$(sha256 "$ROOT/opt/neopbx/bin/neopbx-server.prev")"
 check "the state names the new version" 0.0.9 "$(state_get server_version)"
@@ -697,6 +697,11 @@ tar -C "$work/x" -czf "$work/t3.tar.gz" opt
 out=$( (unpack_asterisk "$work/t3.tar.gz") 2>&1)
 check "a tree whose Asterisk does not start is refused" yes "$(grep -q 'does not start on this system' <<<"$out" && echo yes || echo no)"
 check "and leaves no half tree" no "$([ -e "$ROOT/opt/neopbx/asterisk.new" ] && echo yes || echo no)"
+
+# shellcheck disable=SC2329 # unpack_asterisk runs the stub
+out=$( (tar() { mkdir -p "$ROOT/opt/neopbx/.unpack/opt"; return 2; }; unpack_asterisk "$work/t2.tar.gz") 2>&1)
+check "a build that does not fit leaves the tree there and nothing half unpacked" "1 yes recipe_ref=24.0.0-222222222222 no" \
+	"$? $(grep -q 'could not be unpacked into /opt/neopbx.*stays' <<<"$out" && echo yes || echo no) $(cat "$ROOT/opt/neopbx/asterisk/share/neopbx/buildinfo.txt") $([ -e "$ROOT/opt/neopbx/.unpack" ] && echo yes || echo no)"
 
 # Going back puts back the Asterisk tree of the update it leaves, and
 # going forward again swaps the trees once more (#823)
@@ -784,6 +789,7 @@ for age in new old; do
 		trees "$age"
 		unpack_asterisk "$work/t2.tar.gz" >/dev/null
 		NEW_SERVER_VERSION=0.0.9 swap_asterisk "$work/t2.tar.gz"
+		# shellcheck disable=SC2329 # cut_after runs it
 		cut=$(wait_asterisk() { :; }; cut_after "$renames" rollback_asterisk 0.0.9 0.0.8)
 		sh -c "$pre" 2>/dev/null
 		started=$(yes_no "$A/sbin/asterisk" -V)
@@ -797,6 +803,7 @@ for age in new old; do
 	# The first of them unpacks the build, two swap it in
 	for renames in 4 5; do
 		trees "$age"
+		# shellcheck disable=SC2329 # cut_after runs it
 		cut=$(wait_asterisk() { return 1; }; NEW_SERVER_VERSION=0.0.9 NEW_ASTERISK_REF=two NEW_TARBALL=$work/t2.tar.gz cut_after "$renames" update_asterisk)
 		sh -c "$pre" 2>/dev/null
 		started=$(yes_no "$A/sbin/asterisk" -V)
@@ -1082,6 +1089,45 @@ check "a start that returns an error puts the server from before back" "1 yes 0.
 	"$? $(grep -q 'rolled back: the server runs 0.0.9 again' <<<"$out" && echo yes || echo no) $(binary_version "$B") $(grep start "$units" | xargs)"
 rm -rf "$D/before-update" "$D"/neopbx.db.before-rollback-*
 rm -f "$units"
+# No room beside the server that runs: it is not stopped. A write that fails
+# once it is stopped, at whatever step, brings it back
+# shellcheck disable=SC2329,SC2030,SC2031 # the stubs run inside update_server
+stops_at() { # STUBS: the update from 0.0.9 to 0.0.8 with these functions replaced
+	cp "$work/s2" "$B"
+	cp "$work/s0" "$B.prev"
+	rm -f "$B".older "$B".new "$B".prev.tmp "$units"
+	state_set server_version 0.0.9
+	(
+		set -e
+		systemctl() { case "$1" in show) ;; stop | start) echo "$1" >>"$units" ;; esac; }
+		restarts() { echo 0; }
+		active() { return 0; }
+		wait_server() { return 0; }
+		write_system_files() { :; }
+		NEW_SERVER=$work/s1 NEW_SERVER_VERSION=0.0.8
+		eval "$1"
+		update_server
+	) 2>&1
+	echo "status $?"
+}
+stands() { echo "$(binary_version "$B") $(binary_version "$B.prev") $(state_get server_version) [$(xargs <"$units" 2>/dev/null)] $(find "${B%/*}" -name 'neopbx-server*' ! -name '*.sha256' -printf '%f\n' | sort | xargs)"; }
+fake_server "$work/s0" 0.0.7
+# shellcheck disable=SC2016 # expanded by the script under test
+out=$(stops_at 'cp() { case "$*" in *prev.tmp*) return 1 ;; esac; command cp "$@"; }')
+check "without room for both binaries the server is not stopped" "yes 0.0.9 0.0.7 0.0.9 [] neopbx-server neopbx-server.prev" \
+	"$(grep -q 'There is no room in /opt/neopbx.*Nothing changed; the server runs on' <<<"$out" && grep -q 'status 1' <<<"$out" && echo yes || echo no) $(stands)"
+for step in 'starts_on_its_own() { false; }' \
+	'mv() { case "$*" in *prev.tmp*) return 1 ;; esac; command mv "$@"; }' \
+	'mv() { case "$*" in *server.new*) return 1 ;; esac; command mv "$@"; }' \
+	'ln() { case "$*" in *-sfn*) return 1 ;; esac; command ln "$@"; }' \
+	'write_system_files() { die "Could not write /etc/systemd/system/neopbx-server.service."; }'; do
+	out=$(stops_at "$step")
+	check "it stops with [$step]: the server before runs again" "yes 0.0.9 0.0.7 0.0.9 [stop start] neopbx-server neopbx-server.prev" \
+		"$(grep -q 'runs 0.0.9 again' <<<"$out" && grep -q 'status 1' <<<"$out" && echo yes || echo no) $(stands | sed 's/stop stop/stop/')"
+	rm -rf "$D/before-update" "$D"/neopbx.db.before-rollback-*
+done
+rm -f "$units" "$B.prev"
+cp "$work/s1" "$B.prev"
 # So does every other call of systemctl: with the new program in place the
 # check goes on and says it, and before that nothing has changed
 # shellcheck disable=SC2329
