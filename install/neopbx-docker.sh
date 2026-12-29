@@ -2022,19 +2022,20 @@ drop_update_backup() {
 	rm -f "$(data_root)/neopbx/backups/$1"
 }
 
-# update_backup: the backup before an update, made by the running server;
-# prints its file name
+# update_backup: the backup before an update, made by the running server into
+# the folder the way back takes it from, also when NEOPBX_BACKUP_DIR names
+# another one; prints its file name
 update_backup() {
-	local out file errs
+	local out file errs dir=/var/lib/neopbx/backups
 	errs=$(mktemp)
 	# What the server says while it works (the conversion of transcripts
 	# can take long) shows as it comes; its answer is read afterwards
-	if ! out=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server backup --name "Before the update" \
+	if ! out=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server backup --name "Before the update" --out "$dir" \
 		--leave-out "$UPDATE_LEAVE_OUT" 2> >(tee "$errs" | LC_ALL=C tr -d '\000-\010\013-\037\177' | sed 's/^/  | /' >&2)); then
 		if grep -q 'can be left out' "$errs"; then
 			# A server that knows other optional groups: the whole backup
 			warn "The server does not take the groups this script leaves out ($UPDATE_LEAVE_OUT); the backup holds them."
-			out=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server backup --name "Before the update" \
+			out=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server backup --name "Before the update" --out "$dir" \
 				2> >(LC_ALL=C tr -d '\000-\010\013-\037\177' | sed 's/^/  | /' >&2)) || out=""
 		else
 			out=""
@@ -2049,6 +2050,8 @@ update_backup() {
 	file=${file##*/}
 	[ -n "$file" ] || die "The backup before the update did not name its file, so nothing was updated." \
 		"Update without a way back: --no-backup"
+	[ -f "$(host_path "$dir/$file")" ] || die "The backup before the update, $file, is not in $(host_path "$dir"), so nothing was updated." \
+		"Is that folder the one the server's container has as /var/lib/neopbx? Or update without a way back: --no-backup"
 	printf '%s\n' "$file"
 }
 
@@ -2229,11 +2232,13 @@ cmd_rollback() {
 	[ -f "$root/neopbx/backups/$file" ] || die "The backup from before the update, $file, is no longer in $root/neopbx/backups."
 	docker image inspect "$server" >/dev/null 2>&1 || die "The server's image from before the update ($server) is no longer on this machine."
 	# The restore keeps the database as it lies in the backup folder
-	local need free
+	local need free copies
 	need=$(database_kb)
-	free=$(df -Pk "$root/neopbx/backups" 2>/dev/null | awk 'NR == 2 {print $4}')
+	# The restore puts the copy into the server's own backup folder
+	copies=$(host_path "$(env_get NEOPBX_BACKUP_DIR /var/lib/neopbx/backups)")
+	free=$({ [ -z "$copies" ] || df -Pk "$copies" 2>/dev/null || true; } | awk 'NR == 2 {print $4}')
 	if [ -n "$need" ] && [ -n "$free" ] && [ "$free" -lt $((need + need / 10)) ]; then
-		die "The copy of the database the restore keeps needs about $((need / 1024)) MB, and $root/neopbx/backups has $((free / 1024)) MB free. Nothing changed." \
+		die "The copy of the database the restore keeps needs about $((need / 1024)) MB, and $copies has $((free / 1024)) MB free. Nothing changed." \
 			"Free some disk space, then run rollback again."
 	fi
 	local moved_to
@@ -2711,7 +2716,7 @@ cmd_backup() {
 	if [ -n "$PASSPHRASE_FILE" ] && [ ! -r "$PASSPHRASE_FILE" ]; then
 		die "The passphrase file $PASSPHRASE_FILE cannot be read."
 	fi
-	local root settings args rc=0
+	local root settings args out file rc=0
 	root=$(data_root)
 	settings="$root/neopbx/.backup-settings.env"
 	args=(neopbx-server backup)
@@ -2722,13 +2727,20 @@ cmd_backup() {
 	[ -n "$BACKUP_NAME" ] && args+=(--name "$BACKUP_NAME")
 	if [ -n "$PASSPHRASE_FILE" ]; then
 		args+=(--passphrase-file -)
-		docker exec -i -u neopbx "$SERVER_CONTAINER" "${args[@]}" <"$PASSPHRASE_FILE" || rc=$?
+		out=$(docker exec -i -u neopbx "$SERVER_CONTAINER" "${args[@]}" <"$PASSPHRASE_FILE") || rc=$?
 	else
-		docker exec -u neopbx "$SERVER_CONTAINER" "${args[@]}" || rc=$?
+		out=$(docker exec -u neopbx "$SERVER_CONTAINER" "${args[@]}") || rc=$?
 	fi
 	rm -f "$settings"
+	[ -z "$out" ] || printf '%s\n' "$out"
 	[ "$rc" = 0 ] || die "The backup failed."
-	ok "The backup is in $root/neopbx/backups. Copy it off this machine."
+	# NEOPBX_BACKUP_DIR can be another folder than data/neopbx/backups
+	file=$(sed -n 's/^Wrote \([^ ]*\.tar\) .*/\1/p' <<<"$out" | head -n 1)
+	if [ -n "$(host_path "$file")" ]; then
+		ok "The backup is $(host_path "$file"). Copy it off this machine."
+	else
+		ok "The backup is $file in the container $SERVER_CONTAINER. Copy it off this machine."
+	fi
 }
 
 # cmd_restore: stop the server (Asterisk keeps running with the

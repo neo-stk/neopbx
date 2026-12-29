@@ -472,7 +472,8 @@ checks the folders, loads or pulls the images, and:
 
 1. When the server's image changed, first makes a backup with the running server (without keys,
    recordings, voicemail and faxes), and notes it with the images it replaces in
-   `/opt/neopbx/rollback.env` (see [The way back](#the-way-back)). When the backup fails, or the
+   `/opt/neopbx/rollback.env` (see [The way back](#the-way-back)). It always goes into
+   `data/neopbx/backups`, also when `NEOPBX_BACKUP_DIR` names another folder. When the backup fails, or the
    server does not run, the update stops before it changes anything; `--no-backup` updates
    without it, and without a way back.
 2. Recreates the server when its image or configuration changed, and waits until it is healthy.
@@ -590,7 +591,7 @@ sudo bash /opt/neopbx/neopbx-docker.sh backup --passphrase-file /root/neopbx-pas
 sudo bash /opt/neopbx/neopbx-docker.sh restore FILE --passphrase-file /root/neopbx-passphrase
 ```
 
-`backup` makes a backup while NeoPBX runs, into `data/neopbx/backups`, with `.env` when it has a
+`backup` makes a backup while NeoPBX runs, into `data/neopbx/backups` or the folder `NEOPBX_BACKUP_DIR` names, with `.env` when it has a
 passphrase. `restore` stops the server, restores FILE (after a safety backup) and starts it again;
 Asterisk keeps running. Backups are also made in the console (Admin › Settings › Backup and updates) and by a schedule
 that copies them to a folder, an SFTP server or S3 storage. [backup.md](backup.md) describes what a

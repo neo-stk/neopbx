@@ -824,15 +824,41 @@ check "one that cannot be written stays whole and says so" "1 A=3 yes" \
 docker() {
 	echo "docker $*" >>"$work/wb.log"
 	case "$1 $2" in
-	"exec -u") printf 'Wrote /var/lib/neopbx/backups/neopbx-20261217-120000-manual-abc123.tar (1234 bytes): database, asterisk_custom.\nThe backup has no keys.\n' ;;
+	"exec -u")
+		: >"$backups/neopbx-20261217-120000-manual-abc123.tar"
+		printf 'Wrote /var/lib/neopbx/backups/neopbx-20261217-120000-manual-abc123.tar (1234 bytes): database, asterisk_custom.\nThe backup has no keys.\n' ;;
 	"inspect -f") echo sha256:ast-old ;;
 	esac
 }
 : >"$work/wb.log"
 check "the backup before an update names its file" neopbx-20261217-120000-manual-abc123.tar "$(update_backup)"
 check "it asks the server for a backup without keys or the optional groups" \
-	"docker exec -u neopbx neopbx-server neopbx-server backup --name Before the update --leave-out recordings,voicemail,fax" \
+	"docker exec -u neopbx neopbx-server neopbx-server backup --name Before the update --out /var/lib/neopbx/backups --leave-out recordings,voicemail,fax" \
 	"$(head -n 1 "$work/wb.log")"
+# A backup that is not where the way back looks for it is none
+rm "$backups"/neopbx-*.tar
+# shellcheck disable=SC2329
+docker() { echo "Wrote /var/lib/neopbx/snapshots/b0.tar (1 bytes): database."; }
+out=$( (update_backup) 2>&1)
+check "a backup that is not in its folder stops the update" "1 yes" \
+	"$? $(grep -q "b0.tar, is not in $backups, so nothing was updated" <<<"$out" && echo yes || echo no)"
+# The backup an admin asks for says where it is, with NEOPBX_BACKUP_DIR too
+backup_says() { # PATH: where the server wrote it
+	(
+		need_root() { :; }
+		need_docker() { :; }
+		running() { true; }
+		install() { :; }
+		eval "docker() { echo 'Wrote $1 (1 bytes): database.'; }"
+		cmd_backup
+	) 2>&1 | tail -n 1
+}
+touch "$DIR/compose.yml"
+check "the backup names its file on this machine" "OK  The backup is $work/wayback-data/neopbx/snapshots/a.tar. Copy it off this machine." \
+	"$(backup_says /var/lib/neopbx/snapshots/a.tar)"
+check "or in the container, when its folder is not in the data" "OK  The backup is /backup/a.tar in the container neopbx-server. Copy it off this machine." \
+	"$(backup_says /backup/a.tar)"
+rm "$DIR/compose.yml"
 # shellcheck disable=SC2329
 docker() { echo "the disk is full" >&2; return 1; }
 out=$( (update_backup) 2>&1)
@@ -841,7 +867,7 @@ check "a failed backup stops the update and says why and the way out" "1 yes yes
 
 # keep_way_back notes the backup and the images it replaces
 # shellcheck disable=SC2329
-docker() { case "$1 $2" in "exec -u") echo "Wrote /var/lib/neopbx/backups/b2.tar (1 bytes): database." ;; "inspect -f") echo sha256:ast-old ;; esac; }
+docker() { case "$1 $2" in "exec -u") : >"$backups/b2.tar"; echo "Wrote /var/lib/neopbx/backups/b2.tar (1 bytes): database." ;; "inspect -f") echo sha256:ast-old ;; esac; }
 # shellcheck disable=SC2329
 running() { [ "$wb_running" = true ]; }
 rollback_set UPDATE_BACKUP=b1.tar
