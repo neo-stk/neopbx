@@ -6,7 +6,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
+import type { ChatFile } from '../../../src/lib/api/chat.ts';
 import Composer from '../../../src/lib/chat/Composer.svelte';
+import { ChatDraft } from '../../../src/lib/chat/draft.svelte.ts';
 import MessageItem from '../../../src/lib/chat/MessageItem.svelte';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { msg } from './fixtures.ts';
@@ -132,6 +134,21 @@ describe('Composer', () => {
 		expect(screen.getByText('The message is longer than 5 characters.')).toBeTruthy();
 		await fireEvent.keyDown(field, { key: 'Enter' });
 		expect(onsend).not.toHaveBeenCalled();
+	});
+
+	test('an edit leaves the attached files for the next message', async () => {
+		const draft = new ChatDraft();
+		draft.files = [
+			{ id: 'f1', name: 'plan.pdf', media_type: 'application/pdf', size_bytes: 1024 } as ChatFile
+		];
+		draft.edit(msg('10', { body: 'Helo' }));
+		const onedit = vi.fn().mockResolvedValue(undefined);
+		render(Composer, { label: 'Message', files: true, maxRunes: 4000, onsend: vi.fn(), onedit, draft });
+		await fireEvent.keyDown(screen.getByRole('textbox', { name: 'Message' }), { key: 'Enter' });
+		await waitFor(() => expect(draft.editing).toBeNull());
+		expect(onedit).toHaveBeenCalledOnce();
+		expect(draft.text).toBe('');
+		expect(screen.getByText('plan.pdf')).toBeInTheDocument();
 	});
 
 	test('a refused message keeps the text and says why', async () => {
