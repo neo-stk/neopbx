@@ -357,6 +357,9 @@ class HttpConnectionFactory implements ConnectionFactory {
     // A refused certificate shows its reason in the shell, for the live
     // events' socket and the calls' alike; the next one that opens clears it.
     Future<WebSocket> openSocket(String path, {Map<String, String>? query, List<String> protocols = const []}) async {
+      // Never over a connection kept from a request: after a change of the
+      // network that one leads nowhere, and only a time limit would tell (#3336)
+      final own = _client();
       try {
         final socket = await openAppSocket(
           address,
@@ -364,16 +367,21 @@ class HttpConnectionFactory implements ConnectionFactory {
           query: query,
           protocols: protocols,
           authHeaders: socketAuthHeaders,
-          client: http,
+          client: own,
         );
+        own.close();
         if (manager.reachabilityBlock?.kind == AppReachabilityKind.certificate) manager.clearReachabilityBlock();
         return socket;
       } on TlsException catch (e) {
-        final refused = certificateException(e, http, address.uri.host);
+        final refused = certificateException(e, own, address.uri.host);
+        own.close(force: true);
         if (refused.certificate != null) {
           manager.recordReachabilityBlock(AppReachabilityBlock.certificateRefused(refused.certificate!));
         }
         throw refused;
+      } on Object {
+        own.close(force: true);
+        rethrow;
       }
     }
 
