@@ -64,16 +64,7 @@ class _ChatLifecycleObserverState extends ConsumerState<ChatLifecycleObserver> w
     final l10n = context.l10n;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref
-          .read(chatNotificationStringsProvider.notifier)
-          .update(
-            ChatNotificationStrings(
-              replyLabel: l10n.chatNotificationReply,
-              replyHint: l10n.chatNotificationReplyHint,
-              channelName: l10n.chatNotificationChannel,
-              newMessageFallback: l10n.chatNewMessage,
-            ),
-          );
+      ref.read(chatNotificationStringsProvider.notifier).update(ChatNotificationStrings(l10n));
     });
     return widget.child;
   }
@@ -128,16 +119,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void _syncNotificationStrings(AppLocalizations l10n) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref
-          .read(chatNotificationStringsProvider.notifier)
-          .update(
-            ChatNotificationStrings(
-              replyLabel: l10n.chatNotificationReply,
-              replyHint: l10n.chatNotificationReplyHint,
-              channelName: l10n.chatNotificationChannel,
-              newMessageFallback: l10n.chatNewMessage,
-            ),
-          );
+      ref.read(chatNotificationStringsProvider.notifier).update(ChatNotificationStrings(l10n));
     });
   }
 

@@ -95,13 +95,12 @@ class ChatOpenConversationNotifier extends Notifier<(String, String)?> {
 /// Localized labels used for OS notifications (updated from the active locale).
 @immutable
 class ChatNotificationStrings {
-  const ChatNotificationStrings({
-    this.replyLabel = 'Reply',
-    this.replyHint = 'Write a reply',
-    this.channelName = 'Chat messages',
-    this.newMessageFallback = 'New message',
-    this.readLabel = 'Mark as read',
-  });
+  ChatNotificationStrings(AppLocalizations l10n)
+    : replyLabel = l10n.chatNotificationReply,
+      replyHint = l10n.chatNotificationReplyHint,
+      channelName = l10n.chatNotificationChannel,
+      newMessageFallback = l10n.chatNewMessage,
+      readLabel = l10n.chatNotificationMarkRead;
 
   final String replyLabel;
   final String replyHint;
@@ -130,14 +129,7 @@ ChatNotificationStrings _resolveNotificationStringsForLocale(Locale? chosen) {
       }).firstOrNull ??
       AppLocalizations.supportedLocales.where((l) => l.languageCode == candidate.languageCode).firstOrNull ??
       const Locale('en');
-  final l10n = lookupAppLocalizations(matched);
-  return ChatNotificationStrings(
-    replyLabel: l10n.chatNotificationReply,
-    replyHint: l10n.chatNotificationReplyHint,
-    channelName: l10n.chatNotificationChannel,
-    newMessageFallback: l10n.chatNewMessage,
-    readLabel: l10n.chatNotificationMarkRead,
-  );
+  return ChatNotificationStrings(lookupAppLocalizations(matched));
 }
 
 class ChatNotificationStringsNotifier extends Notifier<ChatNotificationStrings> {
