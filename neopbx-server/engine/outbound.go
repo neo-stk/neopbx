@@ -124,6 +124,9 @@ func (o *OutboundDial) answer(c *Call, leg *Leg) {
 	others := o.lineLegs()
 	o.connect(c, leg)
 	c.whenConnected(func() {
+		if o.winner != leg || !c.isParty(leg) {
+			return // the line went as it was connected, and another has the caller (lineCut)
+		}
 		for _, l := range others {
 			if l != leg && !l.Gone {
 				c.hangupBeside(l, asterisk.CauseAnsweredElsewhere, LegAnsweredElsewhere)
@@ -136,11 +139,14 @@ func (o *OutboundDial) answer(c *Call, leg *Leg) {
 // the dial left it, Asterisk stood still and gave no answer, and the provider
 // answered. Asterisk may still carry the hang-up out when it goes on.
 type unsureLine struct {
-	leg  *Leg
-	dial *OutboundDial
-	// since is when Asterisk first told that the channel is there, and has told so
-	// at once since then.
-	since time.Time
+	leg *Leg
+	// dial is what goes on without the line; place says where it goes on when a
+	// former engine had it.
+	dial  *OutboundDial
+	place *adoptDial
+	// until is when Asterisk will have answered at once for long enough, zero while
+	// it stands still.
+	until time.Time
 	timer *timer // for the next question
 }
 
@@ -148,6 +154,10 @@ type unsureLine struct {
 // it was sent before: that can wait for something of the channel's while questions
 // are answered. Nobody waits for it: the caller talks.
 const hangupReadFor = 30 * time.Second
+
+// hangupWatchFor is how long a line is watched at least once Asterisk answers: after a
+// restart that half minute may be over although nobody saw whether Asterisk did.
+const hangupWatchFor = 10 * time.Second
 
 // connect connects the caller to the line that answered, at once also when a
 // hang-up of it is out: most such lines stay, and nobody at the emergency service
@@ -165,8 +175,70 @@ func (o *OutboundDial) connect(c *Call, leg *Leg) {
 	u.ask(c)
 }
 
-// ask asks beside the loop, every recheckEvery, until Asterisk has told for
-// hangupReadFor that the channel is there: then the hang-up is lost, and an end of
+// lineUnsure takes over from the snapshot that a hang-up of the line the caller talks
+// to is out. Its time goes on.
+func (c *Call) lineUnsure(s adoptSnapshot) {
+	i := s.unsureLeg()
+	if c == nil || i < 0 || c.ended || c.unsure != nil {
+		return
+	}
+	leg := c.e.legs[asterisk.ChannelID(s.Legs[i].Channel)]
+	if leg == nil || leg.call != c || leg.Gone {
+		return
+	}
+	leg.hangupLost, leg.hangupAt = true, s.Legs[i].HangupAt
+	c.unsure = &unsureLine{leg: leg, place: s.Dial}
+	c.unsure.ask(c)
+}
+
+// where is where the call goes on without the line, for its snapshot.
+func (u *unsureLine) where(c *Call) *adoptDial {
+	o := u.dial
+	if o == nil {
+		return u.place
+	}
+	p := o.place(c)
+	if o.leg != u.leg {
+		// The hop rang until this line answered: the call comes back to it
+		hops := []TrunkChoice{o.choice}
+		if o.second != nil {
+			hops = append(hops, *o.second)
+		}
+		for _, h := range hopsOf(hops) {
+			if !slices.ContainsFunc(p.Left, func(l adoptHop) bool { return l.Line == h.Line && l.Second == h.Second }) {
+				p.Left = append(p.Left, h)
+			}
+		}
+		p.Second, p.Other, p.Location = u.leg.shown.Second, "", false
+	}
+	return p
+}
+
+// dialAgainAt is the dial of a former engine at a place, whose hop had the call on
+// leg.
+func (e *Engine) dialAgainAt(c *Call, place *adoptDial, leg *Leg) *OutboundDial {
+	number := place.Number
+	if number == "" && !c.helpLine {
+		number = c.rec.To.Number
+	}
+	choices, number, built := e.emergencyChoicesAgain(c, place, number)
+	at := func(ch TrunkChoice) bool { return ch.at(leg.Trunk, place.Second) }
+	o := dialFrom(choices, number, built, place, append(slices.Clone(place.Reached), leg.Trunk), at)
+	i := slices.IndexFunc(choices, func(ch TrunkChoice) bool { return ch.TrunkID == leg.Trunk })
+	if i < 0 {
+		return o // the line is not in the route any more
+	}
+	o.choice, o.leg, o.ends = choices[i], leg, place.Ends
+	o.choice.Second, o.choice.noLocation = place.Second, !place.Location
+	if place.Location {
+		o.choice.Location = locationSent
+	}
+	o.otherServer(e, place.Other)
+	return o
+}
+
+// ask asks beside the loop, every recheckEvery, until Asterisk has answered at once
+// for hangupReadFor, and for hangupWatchFor to this server, and the channel is there: then the hang-up is lost, and an end of
 // the line ends the call as always.
 func (u *unsureLine) ask(c *Call) {
 	if c.unsure != u {
@@ -190,15 +262,21 @@ func (u *unsureLine) ask(c *Call) {
 				c.e.dispatch(u.leg, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: u.leg.Channel}, Cause: asterisk.CauseNormal})
 			})
 			return
-		case err != nil || !quick:
-			u.since = time.Time{} // it stands still
-		case u.since.IsZero():
-			u.since = c.e.now()
-		case !c.e.now().Before(u.since.Add(hangupReadFor)):
+		case err != nil || !quick || u.leg.hangupAt.After(c.e.now()):
+			// It stands still, or the clock of the server before was ahead
+			u.leg.hangupAt, u.until = c.e.now(), time.Time{}
+		case u.until.IsZero():
+			u.until = u.leg.hangupAt.Add(hangupReadFor)
+			if watched := c.e.now().Add(hangupWatchFor); watched.After(u.until) {
+				u.until = watched
+			}
+		case !c.e.now().Before(u.until):
 			c.lineSure()
 			u.leg.hangupLost = false
+			c.keepForAdoption()
 			return
 		}
+		c.keepForAdoption() // again when Asterisk did not take it
 		u.timer = c.e.after(recheckEvery, func() {
 			u.timer = nil
 			u.ask(c)
@@ -236,8 +314,12 @@ func (c *Call) lineCut(leg *Leg, ev asterisk.Event) bool {
 		return true
 	}
 	c.publish(LiveCallChanged)
-	u.dial.cut = leg
-	c.Enter(u.dial)
+	o := u.dial
+	if o == nil {
+		o = c.e.dialAgainAt(c, u.place, leg)
+	}
+	o.cut = leg
+	c.Enter(o)
 	return true
 }
 
@@ -442,7 +524,8 @@ func (o *OutboundDial) hearLine(c *Call) {
 // not be hung up is connected when it answered, else it is asked about again.
 func (o *OutboundDial) dropSilent(c *Call, leg *Leg) {
 	c.Logger().Warn("an emergency call goes out again without its location: nothing came back from the line", "trunk", leg.Trunk)
-	o.dropped = leg
+	o.dropped, leg.hangupAt = leg, c.e.now()
+	c.dirty = true // the next server has to know of the hang-up
 	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
 		return p.Hangup(ctx, leg.Channel, asterisk.CauseNormal)
 	}, func(err error) {
@@ -1215,9 +1298,10 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 		o.hopLeft(c, a)
 		return
 	}
+	c.dirty = true // the next server has to know of the hang-up
 	ids, errs := make([]asterisk.ChannelID, len(a.legs)), make([]error, len(a.legs))
 	for i, l := range a.legs {
-		ids[i] = l.Channel
+		ids[i], l.hangupAt = l.Channel, c.e.now()
 	}
 	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
 		var asked sync.WaitGroup
@@ -1302,6 +1386,12 @@ func (o *OutboundDial) place(c *Call) *adoptDial {
 		p.Left = append(p.Left, adoptHop{Line: h.TrunkID, Second: h.Second, NoLocation: h.noLocation, Refused: true})
 	}
 	return p
+}
+
+// hangsUp reports whether Asterisk was asked to hang a line leg up and has not
+// answered yet.
+func (o *OutboundDial) hangsUp(l *Leg) bool {
+	return o != nil && (l == o.dropped || o.leaving != nil && slices.Contains(o.leaving.legs, l))
 }
 
 // hopsOf is the snapshot's form of hops left at the ring time.

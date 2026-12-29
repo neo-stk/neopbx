@@ -56,6 +56,17 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		return false
 	}
 	c.state = CallRinging
+	if s.cut {
+		// As in Call.lineCut: a recording of the talk ends with it
+		c.closeSegment("left")
+		c.stopBridgeMOH()
+		c.ringingTone = c.caller.State == LegUp
+		c.state = CallRouting
+		c.takeCompanions(s, app)
+		if c.notifyCompanions(); c.ended {
+			return true
+		}
+	}
 	// The snapshot's ringing hop: its line and number, also when its leg
 	// left during the restart
 	var snapHop *adoptLeg
@@ -177,27 +188,7 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		}
 	}
 	reach(line)
-	var rest []TrunkChoice
-	for _, ch := range choices {
-		if !reached[ch.TrunkID] {
-			rest = append(rest, ch)
-		}
-	}
-	o := newEmergencyDial(Decision{Kind: DecideEmergency, Number: number, Trunks: rest}, built.ext, built.dev)
-	o.reached = order
-	if s.Dial != nil {
-		// The hops left at the ring time to go back to (#2264); a snapshot
-		// from before has none
-		refused := func(h adoptHop) bool { return h.Refused }
-		o.left = hopsAgain(slices.DeleteFunc(slices.Clone(s.Dial.Left), refused), choices)
-		o.again, o.pass = hopsAgain(s.Dial.Again, choices), s.Dial.Pass
-		for i, ch := range hopsAgain(slices.DeleteFunc(slices.Clone(s.Dial.Left), func(h adoptHop) bool { return !refused(h) }), choices) {
-			if hop == nil || ch.TrunkID != line || ch.Second != second {
-				o.refused = append(o.refused, &refusedHop{TrunkChoice: ch, place: i})
-			}
-			o.places = i + 1
-		}
-	}
+	o := dialFrom(choices, number, built, s.Dial, order, func(ch TrunkChoice) bool { return hop != nil && ch.at(line, second) })
 	if fresh {
 		o.wentOn(hopsAgain(was, choices), line, second)
 	}
@@ -234,24 +225,16 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		plain.noLocation = true
 		o.comesBack(plain)
 	}
-	if inRoute && (other == "first" || other == "second" && e.hasSecond(line)) {
-		next := choice
-		next.Second = other == "second"
-		// One Asterisk refused is among those already (o.refused), and one of the
-		// round the ringing hop began has its turn in it (takeUp)
-		known := slices.ContainsFunc(o.refused, func(h *refusedHop) bool { return h.at(line, next.Second) }) ||
-			slices.ContainsFunc(o.again, func(ch TrunkChoice) bool { return ch.at(line, next.Second) })
-		if next.Second != choice.Second && !known {
-			o.second = &next
-		}
-	}
 	o.choice, o.leg, o.others, o.learnedAt = choice, hop, others, e.now()
+	if inRoute {
+		o.otherServer(e, other)
+	}
 	if hop == nil && inRoute && s.Dial != nil && snapHop != nil {
 		o.wentUnseen(c, choice, s.Dial.Ends)
 	}
 	c.app = o
 	c.Logger().Info("took over an emergency call that rang at the start", "line", line, "second_server", second,
-		"lines_left", len(rest), "other_server", o.second != nil, "line_legs", len(o.lineLegs()),
+		"lines_left", len(o.d.Trunks), "other_server", o.second != nil, "line_legs", len(o.lineLegs()),
 		"not_in_snapshot", len(unnamed), "doubtful", len(doubtful))
 
 	// Rule 4: each live leg's ring time; the dial gives up, or moves on to
@@ -307,6 +290,47 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		o.tryNext(c)
 	}
 	return true
+}
+
+// dialFrom is the dial of an emergency call that goes on in its route as built now:
+// reached are the lines it has been to, place what the snapshot says besides (nil for
+// one from before), and rings says which hop has the call.
+func dialFrom(choices []TrunkChoice, number string, built builtFor, place *adoptDial, reached []string, rings func(TrunkChoice) bool) *OutboundDial {
+	rest := slices.DeleteFunc(slices.Clone(choices), func(ch TrunkChoice) bool { return slices.Contains(reached, ch.TrunkID) })
+	o := newEmergencyDial(Decision{Kind: DecideEmergency, Number: number, Trunks: rest}, built.ext, built.dev)
+	o.reached = reached
+	if place == nil {
+		return o
+	}
+	// The hops left at the ring time to go back to (#2264); a snapshot from before
+	// has none
+	refused := func(h adoptHop) bool { return h.Refused }
+	o.left = hopsAgain(slices.DeleteFunc(slices.Clone(place.Left), refused), choices)
+	o.again, o.pass = hopsAgain(place.Again, choices), place.Pass
+	for i, ch := range hopsAgain(slices.DeleteFunc(slices.Clone(place.Left), func(h adoptHop) bool { return !refused(h) }), choices) {
+		if !rings(ch) {
+			o.refused = append(o.refused, &refusedHop{TrunkChoice: ch, place: i})
+		}
+		o.places = i + 1
+	}
+	return o
+}
+
+// otherServer has the ringing line's other server, "first" or "second", still to try.
+func (o *OutboundDial) otherServer(e *Engine, other string) {
+	line := o.choice.TrunkID
+	if other != "first" && (other != "second" || !e.hasSecond(line)) {
+		return
+	}
+	next := o.choice
+	next.Second = other == "second"
+	// One Asterisk refused is among those already (o.refused), and one of the
+	// round the ringing hop began has its turn in it (takeUp)
+	known := slices.ContainsFunc(o.refused, func(h *refusedHop) bool { return h.at(line, next.Second) }) ||
+		slices.ContainsFunc(o.again, func(ch TrunkChoice) bool { return ch.at(line, next.Second) })
+	if next.Second != o.choice.Second && !known {
+		o.second = &next
+	}
 }
 
 // leftFor reports whether the former engine may have left the snapshot's hop at
@@ -719,16 +743,55 @@ func (c *Call) legTold(l *Leg, ch asterisk.Channel, err error) (changed, silent 
 		return false, true
 	}
 	l.unread = false
-	if l.Trunk == "" && l.Device.ID == "" {
-		l.Trunk = trunkOfEndpoint(ch.Endpoint())
-		c.syncLeg(l)
-	}
+	c.lineTold(l, ch)
 	if ch.State == asterisk.StateUp && l.State != LegUp {
 		l.State, l.AnsweredAt = LegUp, c.e.now()
 		c.syncLeg(l)
 		return true, false
 	}
 	return false, false
+}
+
+// lineTold takes the line of a leg that was known by its mark alone from its channel.
+func (c *Call) lineTold(l *Leg, ch asterisk.Channel) {
+	if l.Trunk != "" || l.Device.ID != "" {
+		return
+	}
+	if l.Trunk = trunkOfEndpoint(ch.Endpoint()); l.Trunk == "" {
+		return
+	}
+	if c.rec.TrunkID == "" {
+		c.rec.TrunkID = l.Trunk
+	}
+	c.dirty = true
+	c.syncLeg(l)
+	c.lineStays(l)
+}
+
+// learnLine asks for the line of such a leg, beside the loop, until Asterisk tells:
+// from then on the call counts on the line. Also while the caller talks on it.
+func (c *Call) learnLine(l *Leg) {
+	if !l.onTrunk || l.Trunk != "" || l.Gone || c.ended {
+		return
+	}
+	id := l.Channel
+	var ch asterisk.Channel
+	c.e.beside(func(ctx context.Context, p asterisk.Port) (err error) {
+		ch, err = p.Channel(ctx, id)
+		return err
+	}, func(err error) {
+		if c.ended || l.Gone || errors.Is(err, asterisk.ErrNotFound) {
+			return
+		}
+		if err != nil {
+			c.e.after(recheckEvery, func() { c.learnLine(l) })
+			return
+		}
+		c.lineTold(l, ch)
+		if c.dirty {
+			c.save()
+		}
+	})
 }
 
 // lateLineLeg takes a live line channel of an emergency call the engine

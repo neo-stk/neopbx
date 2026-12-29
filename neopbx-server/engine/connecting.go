@@ -202,6 +202,7 @@ func (a *connecting) try(c *Call) {
 				}
 			}
 		case unanswered(err) && c.e.now().Before(a.until):
+			c.keepForAdoption()
 			c.e.after(dialAgainWait, func() {
 				if !c.ended && c.app == Application(a) {
 					a.try(c)

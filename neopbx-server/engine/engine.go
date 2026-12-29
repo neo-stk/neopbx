@@ -280,7 +280,9 @@ type Engine struct {
 
 	// Owned by the loop.
 	runCtx context.Context
-	calls  map[string]*Call
+	// began is when Run did.
+	began time.Time
+	calls map[string]*Call
 	// keeperMoves are the devices the server moves to another SIP keeper,
 	// with the timer that ends their move; keeperWaits are the dials that
 	// wait for it (keepermove.go, #2319)
@@ -531,7 +533,7 @@ func (e *Engine) Run(ctx context.Context) error {
 	if !e.started.CompareAndSwap(false, true) {
 		return errors.New("engine: Run called twice")
 	}
-	e.runCtx = ctx
+	e.runCtx, e.began = ctx, e.now()
 	defer close(e.done)
 	defer e.stopTimers()
 	e.readJournal(ctx)
