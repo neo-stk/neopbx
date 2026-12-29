@@ -206,6 +206,9 @@ func (h *handlers) goSooner(ctx context.Context, before, s cdr.Settings) (bool, 
 		return false, nil
 	}
 	journal, err := calling.RetentionDays(ctx, h.d.Store)
+	if errors.Is(err, calling.ErrRetentionSetting) {
+		journal, err = 0, nil // the journal deletes nothing then
+	}
 	if err != nil {
 		return false, err
 	}

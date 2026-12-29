@@ -392,7 +392,7 @@ func statusOf(err error) Status {
 	}
 	msg := err.Error()
 	if len(msg) > 300 {
-		msg = msg[:300]
+		msg = strings.ToValidUTF8(msg[:300], "")
 	}
 	return Status{State: StateFailed, Message: strings.TrimPrefix(msg, "faxprinter: ")}
 }

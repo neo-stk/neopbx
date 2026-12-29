@@ -3,6 +3,7 @@ package fax
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/mail"
 	"strings"
@@ -156,7 +157,8 @@ func validHost(h string) bool {
 
 // LoadMailSettings reads the settings with the password opened; a server
 // without saved ones has the defaults. Without a sealer the password
-// stays empty.
+// stays empty; with one that cannot open it the settings come without it
+// and with ErrMailPasswordRequired.
 func LoadMailSettings(ctx context.Context, q store.Querier, sealer *auth.Sealer) (MailSettings, error) {
 	m := DefaultMailSettings()
 	var raw string
@@ -174,7 +176,8 @@ func LoadMailSettings(ctx context.Context, q store.Querier, sealer *auth.Sealer)
 		if sealer == nil {
 			m.Password = ""
 		} else if m.Password, err = sealer.Open(m.Password); err != nil {
-			return m, err
+			m.Password = ""
+			return m, fmt.Errorf("%w: %w", ErrMailPasswordRequired, err)
 		}
 	}
 	return m, nil

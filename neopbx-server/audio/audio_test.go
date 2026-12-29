@@ -161,6 +161,13 @@ func TestLoudnessOfASine(t *testing.T) {
 	if a, b := Loudness(tone), Loudness(mixed); math.Abs(a-b) > 0.2 {
 		t.Errorf("a part 20 dB down changed the loudness from %.2f to %.2f", a, b)
 	}
+	// Below -60 LUFS the absolute gate is the higher one: a part under -70
+	// stays out
+	faint, fainter := sine(48000, 1000, -62, 5*time.Second), sine(48000, 1000, -69, 5*time.Second)
+	mixed = Signal{Rate: 48000, Samples: append(append([]float64(nil), faint.Samples...), fainter.Samples...)}
+	if a, b := Loudness(faint), Loudness(mixed); math.Abs(a-b) > 0.3 {
+		t.Errorf("a part under the absolute gate changed the loudness from %.2f to %.2f", a, b)
+	}
 	// K-weighting: 100 Hz counts less than 1 kHz, 4 kHz more
 	if l100, l4k := Loudness(sine(48000, 100, -20, 5*time.Second)), Loudness(sine(48000, 4000, -20, 5*time.Second)); !(l100 < -23.2 && l4k > -21) {
 		t.Errorf("100 Hz %.2f, 4 kHz %.2f LUFS: the K-weighting is off", l100, l4k)

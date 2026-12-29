@@ -61,23 +61,28 @@ func (r recordingSeam) Queue(row recording.Row) {
 		s.log.Warn("could not tell whether a recording gets a transcript; it gets none", "id", row.ID, "err", err)
 	}
 	if auto && !refuses(err) {
-		s.queueRecording(row.ID, true)
+		ok, _, err := s.queueRecording(row.ID, true)
+		switch {
+		case err != nil:
+			s.log.Warn("could not queue the transcript of a recording; it gets none", "id", row.ID, "err", err)
+		case !ok:
+			s.log.Warn("the speech queue is full; a recording goes without a transcript", "id", row.ID)
+		}
 	}
 }
 
-func (s *Service) queueRecording(id string, auto bool) (ok, added bool) {
+func (s *Service) queueRecording(id string, auto bool) (ok, added bool, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	mark := 0
 	if auto {
 		mark = 1
 	}
-	ok, added, _ = s.addMarked(&job{Kind: JobTranscript, Source: SourceRecording, SourceID: id, Priority: 1, Auto: auto}, func() error {
+	return s.addMarked(&job{Kind: JobTranscript, Source: SourceRecording, SourceID: id, Priority: 1, Auto: auto}, func() error {
 		_, err := s.o.Store.Exec(ctx, `UPDATE recordings SET transcript_state = ?, transcript_auto = ? WHERE id = ?`,
 			recording.TranscriptPending, mark, id)
 		return err
 	})
-	return ok, added
 }
 
 // language is the language a transcript expects: the settings' language,
@@ -162,7 +167,10 @@ func (s *Service) AskTranscript(ctx context.Context, source, id string) (bool, e
 		if _, err := s.allowed(ctx, s.o.Store, row); err != nil && !errors.Is(err, errCallGoesOn) {
 			return false, err
 		}
-		ok, added := s.queueRecording(id, false)
+		ok, added, err := s.queueRecording(id, false)
+		if err != nil {
+			return false, err
+		}
 		if !ok {
 			return false, ErrQueueFull
 		}

@@ -119,7 +119,7 @@ func Decode(data []byte, o Options) (*Image, error) {
 			if o.Coding == MR {
 				tag, ok := d.b.bit()
 				if !ok {
-					img.Truncated = row > 0
+					img.Truncated = true
 					return img, nil
 				}
 				twoD = tag == 0

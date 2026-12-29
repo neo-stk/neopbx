@@ -137,7 +137,10 @@ func (s *Service) RunMail(ctx context.Context) {
 		wait := time.Minute
 		if s.o.Sealer != nil {
 			set, err := LoadMailSettings(ctx, s.o.DB, s.o.Sealer)
-			if err == nil && set.Enabled {
+			if err != nil && !errors.Is(err, ErrMailPasswordRequired) && ctx.Err() == nil {
+				logging.Logf("fax", "WARN: mail to fax: read the settings: %v", err)
+			}
+			if set.Enabled {
 				wait = time.Duration(set.PollSeconds) * time.Second
 				if err := s.PollMail(ctx); err != nil && ctx.Err() == nil {
 					logging.Logf("fax", "WARN: mail to fax: %v", err)
@@ -1006,7 +1009,8 @@ func newSecret() string {
 	return string(b)
 }
 
-// MailSecret returns a person's secret, made on first use. renew makes a
+// MailSecret returns a person's secret, made on first use and again when
+// the server's secret does not open the stored one any more. renew makes a
 // new one, which ends the old.
 func (s *Service) MailSecret(ctx context.Context, q store.Querier, accountID int64, renew bool) (string, error) {
 	if s.o.Sealer == nil {
@@ -1015,11 +1019,15 @@ func (s *Service) MailSecret(ctx context.Context, q store.Querier, accountID int
 	if !renew {
 		var sealed string
 		err := q.QueryRow(ctx, `SELECT secret FROM fax_mail_secrets WHERE account_id = ?`, accountID).Scan(&sealed)
-		if err == nil {
-			return s.o.Sealer.Open(sealed)
-		}
-		if !isNoRows(err) {
+		if err != nil && !isNoRows(err) {
 			return "", err
+		}
+		if err == nil {
+			secret, err := s.o.Sealer.Open(sealed)
+			if err == nil {
+				return secret, nil
+			}
+			logging.Logf("fax", "WARN: mail to fax: the secret of account %d does not open, it gets a new one: %v", accountID, err)
 		}
 	}
 	secret := newSecret()
@@ -1044,6 +1052,7 @@ func (s *Service) secretMatches(ctx context.Context, accountID int64, got string
 	}
 	want, err := s.o.Sealer.Open(sealed)
 	if err != nil {
+		logging.Logf("fax", "WARN: mail to fax: the secret of account %d does not open: %v", accountID, err)
 		return false
 	}
 	return subtle.ConstantTimeCompare([]byte(strings.ToLower(got)), []byte(want)) == 1

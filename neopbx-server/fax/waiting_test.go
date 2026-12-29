@@ -117,6 +117,17 @@ func TestAFaxThatComesWhileTheDriveIsAwayMovesThereOnceItIsBack(t *testing.T) {
 		if !there(filepath.Join(drive, token, pdfName)) || f.s.waits(token) || f.s.waits(gone) || there(filepath.Join(drive, gone)) {
 			t.Error("the files are not where they should be once the drive is back")
 		}
+
+		// The last one that waited was deleted: why it could not be moved goes too
+		if err := store.PutConfig(f.ctx, db, keyWaitingError, "no space left", f.now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.s.bringBack(f.ctx); err != nil {
+			t.Fatal(err)
+		}
+		if why, _, err := db.GetConfig(f.ctx, keyWaitingError); why != "" || err != nil {
+			t.Errorf("nothing waits, and the last error is %q, %v", why, err)
+		}
 	})
 }
 

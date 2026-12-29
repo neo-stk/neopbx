@@ -966,14 +966,25 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 	err := s.makeFile(ctx, id, p.end.Tracks, keep, start, p.end.At, p.end.cutAt(p.overAt), p.keepCopy)
 	if err != nil {
 		s.log.Error("could not make the file of a recording", "recording", id, "err", err)
-		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), id)
-		s.notKept(p)
-	}
-	if err != nil {
-		s.dropSpan(ctx, id)
+		if s.markFailed(ctx, id, errorCode(err)) {
+			s.notKept(p)
+			s.dropSpan(ctx, id)
+		} else {
+			s.recovered = false // recover sees to it
+		}
 	}
 	s.CheckStorage(ctx)
 	p.answer(err)
+}
+
+// markFailed writes that a recording has no file, and reports whether the
+// database took it.
+func (s *Service) markFailed(ctx context.Context, id, code string) bool {
+	_, err := s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, code, id)
+	if err != nil {
+		s.log.Error("could not save that a recording failed; it is tried again", "recording", id, "err", err)
+	}
+	return err == nil
 }
 
 // dropEmpty removes what Asterisk has of a span that held nothing. While it
@@ -1281,11 +1292,17 @@ func (s *Service) recover(ctx context.Context) bool {
 		var l left
 		var tracks string
 		var at httpx.Time
-		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept, &l.reason, &l.call, &l.to, &l.keep, &l.retention, &l.room) == nil {
-			_ = json.Unmarshal([]byte(tracks), &l.tracks)
-			l.at = at.Time
-			list = append(list, l)
+		if err := rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept, &l.reason, &l.call, &l.to, &l.keep, &l.retention, &l.room); err != nil {
+			s.log.Error("could not read a recording a stopped server left", "recording", l.id, "err", err)
+			continue
 		}
+		_ = json.Unmarshal([]byte(tracks), &l.tracks)
+		l.at = at.Time
+		list = append(list, l)
+	}
+	if err := rows.Err(); err != nil {
+		s.log.Warn("could not read every recording a stopped server left; the rest is tried again", "err", err)
+		done = false
 	}
 	rows.Close()
 	lost := func(l left) {
@@ -1299,7 +1316,10 @@ func (s *Service) recover(ctx context.Context) bool {
 			continue
 		}
 		if s.recordings() == nil {
-			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
+			if !s.markFailed(ctx, l.id, "server_stopped") {
+				done = false
+				continue
+			}
 			lost(l)
 			continue
 		}
@@ -1382,7 +1402,10 @@ func (s *Service) recover(ctx context.Context) bool {
 			continue
 		}
 		if err != nil {
-			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
+			if !s.markFailed(ctx, l.id, "server_stopped") {
+				done = false
+				continue
+			}
 			lost(l)
 		} else if cut.Unseen && s.lasts(ctx, l.id, l.limit) {
 			s.writeNote(ctx, noteCut(l.id, l.dept.String, l.limit))

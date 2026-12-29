@@ -101,8 +101,11 @@ type waitingFile struct {
 // that cannot be moved stays where it is and holds none of the others back.
 func (s *Service) bringBack(ctx context.Context) (moved int, err error) {
 	n, had, err := s.waitingMessages(ctx)
-	if err != nil || n == 0 {
+	if err != nil {
 		return 0, err
+	}
+	if n == 0 {
+		return 0, s.o.DB.ClearConfig(ctx, keyWaitingError, s.o.Now())
 	}
 	why := ""
 	for after := int64(0); ; {

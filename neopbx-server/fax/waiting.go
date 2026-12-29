@@ -101,7 +101,7 @@ func (s *Service) bringBack(ctx context.Context) (moved int, err error) {
 		if s.o.MediaDir != "" {
 			_ = os.Remove(s.waitingFolder("")) // only an empty one goes
 		}
-		return 0, nil
+		return 0, s.o.DB.ClearConfig(ctx, keyWaitingError, s.now())
 	}
 	_, had, err := s.Waiting(ctx)
 	if err != nil {

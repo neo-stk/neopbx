@@ -76,6 +76,18 @@ func TestParseReadsWordsAndDropsMarkers(t *testing.T) {
 	}
 }
 
+// A character of two bytes split over two tokens is whole in its word.
+func TestParseJoinsACharacterSplitOverTokens(t *testing.T) {
+	got, err := Parse([]byte("{\"transcription\": [{\"text\": \" Да \\\"так\\\"\", \"tokens\": [{\"text\": \" \xd0\"}, {\"text\": \"\x94а\"}, " +
+		"{\"text\": \" \\\"та\"}, {\"text\": \"к\\\"\"}, {\"text\": \" \xd0\"}]}]}"))
+	if err != nil || len(got.Segments) != 1 || len(got.Segments[0].Words) != 3 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if w := got.Segments[0].Words; w[0].Text != "Да" || w[1].Text != `"так"` || w[2].Text != "\uFFFD" {
+		t.Fatalf("words %+v", w)
+	}
+}
+
 // fakeHelper writes a helper that answers like whisper-cli and writes
 // what it ran with (its nice level, its CPU limit, the language) next to
 // its output. With sleep it waits first.

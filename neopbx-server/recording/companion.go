@@ -542,7 +542,7 @@ func (r *recorder) Changed(c *engine.Call) {
 			if !r.flowTried && r.decision.MayStart("") {
 				r.flowTried = true
 				if !r.svc.MayRecord() {
-					r.svc.storageFullHit()
+					r.storageFull(c, "")
 					return
 				}
 				r.begin(c, ReasonFlow, "", 0, "")
@@ -624,10 +624,16 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 	}
 }
 
+// storageFull says in the journal that the call goes on unrecorded because the
+// storage has no room; by is the extension that started it, "" for none.
+func (r *recorder) storageFull(c *engine.Call, by string) {
+	c.AddSpan(engine.Segment{Kind: "recording", Result: "storage_full", ExtensionID: by, EndedAt: c.Now()})
+	r.svc.storageFullHit()
+}
+
 func (r *recorder) startSpan(c *engine.Call) {
 	if !r.svc.MayRecord() {
-		c.AddSpan(engine.Segment{Kind: "recording", Result: "storage_full", ExtensionID: r.by, EndedAt: c.Now()})
-		r.svc.storageFullHit()
+		r.storageFull(c, r.by)
 		return
 	}
 	parties := []*engine.Leg{}
@@ -1011,7 +1017,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 			return ErrStopFailed
 		}
 		if !r.svc.MayRecord() {
-			r.svc.storageFullHit()
+			r.storageFull(c, ext)
 			return ErrStorageFull
 		}
 		r.stopped = false
@@ -1119,7 +1125,7 @@ func (r *recorder) controlHeld(c *engine.Call, action string) error {
 			return ErrNotAllowed
 		}
 		if !r.svc.MayRecord() {
-			r.svc.storageFullHit()
+			r.storageFull(c, h.by)
 			return ErrStorageFull
 		}
 		r.begin(c, h.reason, h.by, h.account, h.ruleID)
