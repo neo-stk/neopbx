@@ -215,7 +215,7 @@ class EmergencyNumbers {
 
   /// Whether a "(0)" between the calling code [code] and [rest] belongs to the
   /// number: only landlines in Italy begin with one ("+39 (0)6 ..."), neither
-  /// mobiles there ("+39 (0)335 123 4567") nor emergency numbers.
+  /// mobiles there ("+39 (0)333 123 4567") nor emergency numbers.
   static bool keepsZero(String code, String rest) {
     final digits = rest.replaceAll(RegExp(r'\D'), '');
     return code == '39' && !_italianMobile.hasMatch(digits) && !byCountry.values.any((n) => n.contains(digits));

@@ -80,7 +80,7 @@ describe('a selection', () => {
 			expect(numberInSelection(s, home, all), s).toBeNull();
 		expect(numberInSelection('030/23125417', home, all)).toBe('03023125417');
 		expect(numberInSelection('030 23125 - 100', home, all)).toBe('03023125100');
-		expect(numberInSelection('0711 / 12345 - 110', home, all)).toBe('071112345110');
+		expect(numberInSelection('069 / 90009 - 110', home, all)).toBe('06990009110');
 		expect(numberInSelection('0711/112', home, all)).toBe('0711112');
 		expect(numberInSelection('00 49 / 112', home, all)).toBe('0049112');
 		expect(numberInSelection('#31#/112', home, all)).toBe('#31#112');
@@ -90,8 +90,8 @@ describe('a selection', () => {
 		const all = countries() as Plan[];
 		for (const [s, want] of [
 			['+39 (0)6 1234 5678', '+390612345678'],
-			['+39 (0)335 123 4567', '+393351234567'],
-			['+48 (0)22 123 45 67', '+48221234567']
+			['+39 (0)333 123 4567', '+393331234567'],
+			['+48 (0)90 123 45 67', '+48901234567']
 		] as const)
 			expect(numberInSelection(s, DE, all), s).toBe(want);
 	});

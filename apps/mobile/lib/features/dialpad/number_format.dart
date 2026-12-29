@@ -143,7 +143,7 @@ bool holdsSeparateHelpNumber(String text) {
   final before = parts.take(parts.length - 1).join().replaceAll(RegExp(r'[\s()]'), '');
   if (!help(parts.first) && help(parts.last) && _dialPrefix.hasMatch(before)) return false;
   if (parts.length == 2) return true;
-  // Of several groups some look like one: "06 / 12 / 34 / 17 / 78",
+  // Of several groups some look like one: "06 / 39 / 98 / 17 / 78",
   // "0800 / 100 / 2030"
   return _spacedSlash.hasMatch(t) && [parts.first, parts.last].any((p) => help(p) && p.length > 2);
 }

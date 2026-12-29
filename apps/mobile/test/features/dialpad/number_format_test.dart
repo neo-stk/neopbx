@@ -63,8 +63,8 @@ void main() {
     expect(formatNumber('+39 (0)6 1234 5678'), formatNumber('+390612345678'));
     expect(sameNumber('+39 (0)6 1234 5678', '+390612345678'), isTrue);
     expect(EmergencyNumbers.normalize('+39 (0)6 1234 5678'), '+390612345678');
-    expect(formatNumber('+39 (0)335 123 4567'), formatNumber('+393351234567'));
-    expect(sameNumber('+48 (0)22 123 45 67', '+48221234567'), isTrue);
+    expect(formatNumber('+39 (0)333 123 4567'), formatNumber('+393331234567'));
+    expect(sameNumber('+48 (0)90 123 45 67', '+48901234567'), isTrue);
     expect(EmergencyNumbers.normalize('+49 (0)30 23125 417'), '+493023125417');
   });
 

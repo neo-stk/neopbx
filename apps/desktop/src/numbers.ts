@@ -108,7 +108,7 @@ export function cleanNumber(text: string): string | null {
 	let t = text.trim();
 	// "+49 (0)30 ...": the national prefix in parentheses is not dialled. Only
 	// landlines in Italy begin with the zero ("+39 (0)6 ..."), no mobiles
-	// there ("+39 (0)335 123 4567"). Without a national prefix the server
+	// there ("+39 (0)333 123 4567"). Without a national prefix the server
 	// reads no emergency number behind a zero: "+352 (0) 113" stays as it is
 	t = t.replace(/^\+(\d{1,3})\s*\(0\)/, (all: string, cc: string) => {
 		const rest = t.slice(all.length).replace(/\D/g, '');
@@ -315,7 +315,7 @@ function holdsSeparateHelpNumber(text: string): boolean {
 	const prefix = /^(?:[*#]\d{2}#?|3651|141|067)?9?(?:\+\d{0,6}|00\d{0,6}|0\d{0,5}|\d)?$/.test(before);
 	if (!help(parts[0]!) && help(parts.at(-1)!) && prefix) return false;
 	if (parts.length === 2) return true;
-	// Of several groups some look like one: "06 / 12 / 34 / 17 / 78",
+	// Of several groups some look like one: "06 / 39 / 98 / 17 / 78",
 	// "0800 / 100 / 2030"
 	return /\s\/|\/\s/.test(text) && [parts[0]!, parts.at(-1)!].some((p) => help(p) && p.length > 2);
 }

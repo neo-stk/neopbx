@@ -99,8 +99,8 @@ describe('cleanNumber keeps the 0 that belongs to the number', () => {
 	it('drops "(0)" after +49 and +48, keeps it of a landline in Italy', () => {
 		expect(cleanNumber('+49 (0)30 23125000')).toBe('+493023125000');
 		expect(cleanNumber('+39 (0)6 1234567')).toBe('+39061234567');
-		expect(cleanNumber('+39 (0)335 123 4567')).toBe('+393351234567');
-		expect(cleanNumber('+48 (0)22 123 45 67')).toBe('+48221234567');
+		expect(cleanNumber('+39 (0)333 123 4567')).toBe('+393331234567');
+		expect(cleanNumber('+48 (0)90 123 45 67')).toBe('+48901234567');
 		expect(cleanNumber('+352 (0) 113')).toBe('+3520113');
 		expect(
 			new Set(

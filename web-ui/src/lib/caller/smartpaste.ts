@@ -68,7 +68,7 @@ export const EMERGENCY: ReadonlySet<string> = new Set(
 /**
  * Removes the national prefix in brackets after a country code, which is not
  * dialled: "+49 (0)30 ...". Only landlines in Italy begin with the zero
- * ("+39 (0)6 ..."), neither mobiles there ("+39 (0)335 123 4567") nor
+ * ("+39 (0)6 ..."), neither mobiles there ("+39 (0)333 123 4567") nor
  * emergency numbers.
  */
 export function withoutTrunkZero(text: string): string {
@@ -100,7 +100,7 @@ function holdsSeparateHelpNumber(text: string): boolean {
 	const prefix = /^(?:[*#]\d{2}#?|3651|141|067)?9?(?:\+\d{0,6}|00\d{0,6}|0\d{0,5}|\d)?$/.test(before);
 	if (!help(parts[0]) && help(parts.at(-1)) && prefix) return false;
 	if (parts.length === 2) return true;
-	// Of several groups some look like one: "06 / 12 / 34 / 17 / 78",
+	// Of several groups some look like one: "06 / 39 / 98 / 17 / 78",
 	// "0800 / 100 / 2030"
 	return /\s\/|\/\s/.test(text) && [parts[0] ?? '', parts.at(-1) ?? ''].some((p) => help(p) && p.length > 2);
 }

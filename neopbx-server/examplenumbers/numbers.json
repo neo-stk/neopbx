@@ -206,6 +206,8 @@
     {"number": "+390612345679", "why": "a placeholder for Italy, where no range is reserved for made-up numbers"},
     {"number": "+390111234567", "why": "a placeholder for Italy, where no range is reserved for made-up numbers"},
     {"number": "+393331234567", "why": "a placeholder for Italy, where no range is reserved for made-up numbers"},
+    {"number": "+3903331234567", "why": "the placeholder +393331234567 written with a 0 in brackets, which a mobile does not have"},
+    {"number": "+390351234567", "why": "a placeholder for Italy, a landline whose area code begins with 3 like a mobile"},
     {"number": "+3901121234", "why": "an Italian number that begins like an emergency number"},
     {"number": "+39061234567890", "why": "too long to be an Italian number"},
     {"number": "+35247961234", "why": "a placeholder for Luxembourg, where no range is reserved for made-up numbers"},
