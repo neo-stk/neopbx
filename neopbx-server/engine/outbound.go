@@ -144,6 +144,9 @@ type unsureLine struct {
 	// former engine had it.
 	dial  *OutboundDial
 	place *adoptDial
+	// until is when Asterisk will have answered at once for long enough, zero while
+	// it stands still.
+	until time.Time
 	timer *timer // for the next question
 }
 
@@ -151,6 +154,10 @@ type unsureLine struct {
 // it was sent before: that can wait for something of the channel's while questions
 // are answered. Nobody waits for it: the caller talks.
 const hangupReadFor = 30 * time.Second
+
+// hangupWatchFor is how long a line is watched at least once Asterisk answers: after a
+// restart that half minute may be over although nobody saw whether Asterisk did.
+const hangupWatchFor = 10 * time.Second
 
 // connect connects the caller to the line that answered, at once also when a
 // hang-up of it is out: most such lines stay, and nobody at the emergency service
@@ -231,7 +238,7 @@ func (e *Engine) dialAgainAt(c *Call, place *adoptDial, leg *Leg) *OutboundDial 
 }
 
 // ask asks beside the loop, every recheckEvery, until Asterisk has answered at once
-// for hangupReadFor and the channel is there: then the hang-up is lost, and an end of
+// for hangupReadFor, and for hangupWatchFor to this server, and the channel is there: then the hang-up is lost, and an end of
 // the line ends the call as always.
 func (u *unsureLine) ask(c *Call) {
 	if c.unsure != u {
@@ -257,8 +264,13 @@ func (u *unsureLine) ask(c *Call) {
 			return
 		case err != nil || !quick || u.leg.hangupAt.After(c.e.now()):
 			// It stands still, or the clock of the server before was ahead
-			u.leg.hangupAt = c.e.now()
-		case !c.e.now().Before(u.leg.hangupAt.Add(hangupReadFor)):
+			u.leg.hangupAt, u.until = c.e.now(), time.Time{}
+		case u.until.IsZero():
+			u.until = u.leg.hangupAt.Add(hangupReadFor)
+			if watched := c.e.now().Add(hangupWatchFor); watched.After(u.until) {
+				u.until = watched
+			}
+		case !c.e.now().Before(u.until):
 			c.lineSure()
 			u.leg.hangupLost = false
 			c.keepForAdoption()

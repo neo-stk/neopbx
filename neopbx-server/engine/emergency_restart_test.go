@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -112,6 +113,18 @@ func hangsUpLate(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
 	}
 }
 
+// setHangupAt changes the time of a hang-up that is out in the saved state.
+func setHangupAt(t *testing.T, h *routingHarness, set func(leg map[string]any)) {
+	t.Helper()
+	editSnapshots(t, h, func(m map[string]any) {
+		for _, l := range m["legs"].([]any) {
+			if leg := l.(map[string]any); leg["hangup_at"] != nil {
+				set(leg)
+			}
+		}
+	})
+}
+
 func wantTalk(t *testing.T, h *routingHarness, line *fake.Phone, when string) {
 	t.Helper()
 	if !h.a1.TalksTo(line) {
@@ -170,6 +183,53 @@ func TestAHangupFromBeforeARestartDoesNotEndTheCall(t *testing.T) {
 			h.advance(emergencyPairWait + time.Second)
 			h.ast.Stall("get bridge", -forGood)
 			wantTalk(t, h, h.carrierA, "after the wait")
+			hangsUpLate(t, h, line)
+		},
+		"early in the downtime, and Asterisk tells the state late": func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			h.carrierA.Answer()
+			h.settle()
+			h.restart(func() {
+				h.clk.Advance(2 * time.Second)
+				hangsUpLate(t, h, line)
+				h.ast.Stall("get global variable", forGood)
+			})
+			h.advance(hangupReadFor + 5*time.Second)
+			h.ast.Stall("get global variable", -forGood)
+			h.advance(2 * stockAgain)
+		},
+		"as an Asterisk goes on that stood still over the start": func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			h.carrierA.Answer()
+			h.settle()
+			h.restart(func() { h.ast.Stall("get application", forGood) })
+			h.advance(hangupReadFor + 5*time.Second)
+			hangsUpLate(t, h, line)
+			h.ast.Stall("get application", -forGood)
+			h.advance(2 * stockAgain)
+		},
+		"soon after a start that came late": func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			h.carrierA.Answer()
+			h.settle()
+			h.restart(func() { h.clk.Advance(hangupReadFor + time.Second) })
+			wantTalk(t, h, h.carrierA, "after the restart")
+			h.advance(hangupWatchFor - time.Second)
+			hangsUpLate(t, h, line)
+		},
+		"in the downtime, and the clock steps back": func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			h.carrierA.Answer()
+			h.settle()
+			h.restart(func() {
+				setHangupAt(t, h, func(leg map[string]any) { leg["hangup_at"] = h.clk.Now().Add(2 * time.Second) })
+				hangsUpLate(t, h, line)
+			})
+		},
+		"after an Asterisk that stood still": func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			h.carrierA.Answer()
+			h.settle()
+			h.restart(nil)
+			h.ast.Stall("get channel", forGood)
+			h.advance(hangupReadFor + 10*time.Second)
+			h.ast.Stall("get channel", -forGood)
+			h.advance(hangupReadFor / 2)
 			hangsUpLate(t, h, line)
 		},
 		"while they are connected": func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
@@ -404,7 +464,7 @@ func (p *cutsAsAsked) Channel(ctx context.Context, id asterisk.ChannelID) (aster
 }
 
 // Asterisk carries the old hang-up out while the next server takes the call over: the
-// line is there as it asks what is, and not any more as it asks about the call.
+// line is there as it asks what is, and not any more as it asks about the call. So it goes on after any time away.
 func TestAHangupFromBeforeARestartIsCarriedOutDuringTheTakeover(t *testing.T) {
 	for name, set := range map[string]func(t *testing.T, h *routingHarness, port *cutsAsAsked, line asterisk.ChannelID){
 		"before the bridge is read": func(t *testing.T, h *routingHarness, p *cutsAsAsked, line asterisk.ChannelID) {
@@ -421,26 +481,29 @@ func TestAHangupFromBeforeARestartIsCarriedOutDuringTheTakeover(t *testing.T) {
 			}
 		},
 	} {
-		t.Run(name, func(t *testing.T) {
-			h, line := leftAsItAnswers(t)
-			h.carrierA.Answer()
-			h.settle()
-			wantTalk(t, h, h.carrierA, "before the restart")
-			h.restart(func() {
-				port := &cutsAsAsked{Port: h.ast}
-				h.cfg.Asterisk = port
-				set(t, h, port, line)
+		for _, away := range []time.Duration{0, hangupReadFor} {
+			t.Run(name+", away for "+away.String(), func(t *testing.T) {
+				h, line := leftAsItAnswers(t)
+				h.carrierA.Answer()
+				h.settle()
+				wantTalk(t, h, h.carrierA, "before the restart")
+				h.restart(func() {
+					h.clk.Advance(away)
+					port := &cutsAsAsked{Port: h.ast}
+					h.cfg.Asterisk = port
+					set(t, h, port, line)
+				})
+				if wantDials(t, h, "1 2"); h.carrierA.Calls() != 0 || h.a1.Calls() != 1 {
+					t.Fatalf("line 1 has %d calls, the caller %d: %v", h.carrierA.Calls(), h.a1.Calls(), h.ast.Leftovers())
+				}
+				h.carrierB.Answer()
+				h.settle()
+				wantTalk(t, h, h.carrierB, "after the hang-up")
+				h.advance(emergencyPairWait + time.Second)
+				wantTalk(t, h, h.carrierB, "after the clean-up")
+				h.overAndClean()
 			})
-			if wantDials(t, h, "1 2"); h.carrierA.Calls() != 0 || h.a1.Calls() != 1 {
-				t.Fatalf("line 1 has %d calls, the caller %d: %v", h.carrierA.Calls(), h.a1.Calls(), h.ast.Leftovers())
-			}
-			h.carrierB.Answer()
-			h.settle()
-			wantTalk(t, h, h.carrierB, "after the hang-up")
-			h.advance(emergencyPairWait + time.Second)
-			wantTalk(t, h, h.carrierB, "after the clean-up")
-			h.overAndClean()
-		})
+		}
 	}
 }
 
@@ -484,15 +547,6 @@ func TestAHangupFromBeforeARestartAtALinesSecondServer(t *testing.T) {
 // for good: the call ends, and nobody is dialled. So it does when the saved time is of
 // no use.
 func TestAHangupFromBeforeARestartCountsForHalfAMinute(t *testing.T) {
-	at := func(t *testing.T, h *routingHarness, set func(leg map[string]any)) {
-		editSnapshots(t, h, func(m map[string]any) {
-			for _, l := range m["legs"].([]any) {
-				if leg := l.(map[string]any); leg["hangup_at"] != nil {
-					set(leg)
-				}
-			}
-		})
-	}
 	for name, goes := range map[string]func(t *testing.T, h *routingHarness){
 		"the server was away for long": func(_ *testing.T, h *routingHarness) {
 			h.restart(func() {
@@ -508,27 +562,28 @@ func TestAHangupFromBeforeARestartCountsForHalfAMinute(t *testing.T) {
 			wantTalk(t, h, h.carrierA, "after the restarts")
 			h.restart(func() { h.carrierA.HangUp() })
 		},
-		"it is there again after long, and the line then goes": func(t *testing.T, h *routingHarness) {
+		"the server was away for long, and has watched the line since": func(t *testing.T, h *routingHarness) {
 			h.restart(func() { h.clk.Advance(hangupReadFor) })
 			wantTalk(t, h, h.carrierA, "after the restart")
-			h.carrierA.HangUp()
+			h.advance(hangupWatchFor + recheckEvery)
+			hangsUpLate(t, h, lineChannel(h, "1"))
 		},
 		"the time is still to come": func(t *testing.T, h *routingHarness) {
 			h.restart(func() {
-				at(t, h, func(leg map[string]any) { leg["hangup_at"] = h.clk.Now().Add(24 * time.Hour) })
+				setHangupAt(t, h, func(leg map[string]any) { leg["hangup_at"] = h.clk.Now().Add(24 * time.Hour) })
 				h.carrierA.HangUp()
 			})
 		},
 		"the time is still to come, and the line goes later": func(t *testing.T, h *routingHarness) {
 			h.restart(func() {
-				at(t, h, func(leg map[string]any) { leg["hangup_at"] = h.clk.Now().Add(24 * time.Hour) })
+				setHangupAt(t, h, func(leg map[string]any) { leg["hangup_at"] = h.clk.Now().Add(24 * time.Hour) })
 			})
 			h.advance(hangupReadFor + recheckEvery)
 			hangsUpLate(t, h, lineChannel(h, "1"))
 		},
 		"there is no time": func(t *testing.T, h *routingHarness) {
 			h.restart(func() {
-				at(t, h, func(leg map[string]any) { delete(leg, "hangup_at") })
+				setHangupAt(t, h, func(leg map[string]any) { delete(leg, "hangup_at") })
 				h.carrierA.HangUp()
 			})
 		},
@@ -585,4 +640,50 @@ func TestTheStateNamesAHangupThatIsOut(t *testing.T) {
 		h.settle()
 		h.overAndClean()
 	})
+}
+
+// losesHangup is an Asterisk that gives no answer to the first hang-up, once told to.
+type losesHangup struct {
+	*heldReads
+	once      sync.Once
+	out, lost chan struct{}
+}
+
+func (p *losesHangup) Hangup(ctx context.Context, id asterisk.ChannelID, cause asterisk.Cause) error {
+	first := false
+	p.once.Do(func() { first = true })
+	if !first {
+		return p.heldReads.Hangup(ctx, id, cause)
+	}
+	close(p.out)
+	<-p.lost
+	return errNoAnswer
+}
+
+// While the server waits for the answer to the hang-up Asterisk stands still: the half
+// minute counts from the end of that.
+func TestTheTimeOfAHangupCountsFromWhenItGotNoAnswer(t *testing.T) {
+	h, _, port := ringsUntilTheEnd(t, time.Minute, 2, false)
+	h.stopEngine()
+	loses := &losesHangup{heldReads: port, out: make(chan struct{}), lost: make(chan struct{})}
+	h.cfg.Asterisk = loses
+	h.startEngine()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.settle()
+	line := lineChannel(h, "1")
+	h.clk.Advance(time.Second)
+	reached(t, "to hang the line up", loses.out)
+	h.clk.Advance(20 * time.Second)
+	h.handled()
+	close(loses.lost)
+	h.carrierA.Answer()
+	h.settle()
+	wantTalk(t, h, h.carrierA, "before the restart")
+	h.restart(func() {
+		h.clk.Advance(15 * time.Second)
+		hangsUpLate(t, h, line)
+	})
+	wantDials(t, h, "1 2")
+	h.overAndClean()
 }

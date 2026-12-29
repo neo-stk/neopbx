@@ -570,12 +570,13 @@ end of the line ends the call as always.
 The same holds after a restart. The call's snapshot says of the line since when its hang-up is out (`hangup_at`,
 moved on while Asterisk stands still), from the moment Asterisk is asked until that half minute is over, and keeps
 the dial's place while the caller talks on the line. The next server goes on with that time, also after several
-restarts, and builds the dial from the place only when the line goes (`Engine.dialAgainAt`). When the line went
-within that time while no server ran, nobody saw why: the call goes on with its next hop too, as long as the caller
-is there (`adoptSnapshot.afterLineCut`), also when it goes just as the server takes the call over (`whyLineLeft`),
-and a recording of the talk ends there. Later, or with a time that is missing or still to come, a line that is gone
-ends the call as any other. A server that does not know the time takes the call over as it always did, and the end
-of the line ends the call.
+restarts, but watches a line that is still there for 10 seconds at least (`hangupWatchFor`). It builds the dial from
+the place only when the line goes (`Engine.dialAgainAt`). When the line was gone as the server started, nobody saw
+why: if the server began within the half minute, the call goes on with its next hop too, as long as the caller is
+there (`Engine.lineCut`, `adoptSnapshot.afterLineCut`), however late Asterisk tells the state. So it does when the
+line goes just as the server takes the call over (`whyLineLeft`). A recording of the talk ends there. Else, also with
+a time that is missing or still to come, a line that is gone ends the call as any other. A server that does not know
+the time takes the call over as it always did, and the end of the line ends the call.
 
 The lines and the caller of an emergency call that ends
 while it rings are hung up beside the loop as well, until Asterisk answers; the call counts as over at

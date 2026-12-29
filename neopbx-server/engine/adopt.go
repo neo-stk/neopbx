@@ -765,7 +765,7 @@ func (e *Engine) adopt(about ...*doubt) bool {
 	rest := found[:0:0]
 	snapOf, inDoubt := map[string]adoptSnapshot{}, map[string]bool{}
 	takeEmergency := func(s adoptSnapshot) {
-		if s.lineCut(app, e.now()) {
+		if e.lineCut(s, app) {
 			s = s.afterLineCut()
 		}
 		snapOf[s.Call] = s
@@ -927,7 +927,7 @@ func (e *Engine) adopt(about ...*doubt) bool {
 const whyNoAnswer = "Asterisk did not answer a question about it"
 
 // whyLineLeft is its answer when the line of an emergency call that a hang-up may
-// have ended (cutLeg) went between two of its questions: the call goes on without
+// still end (unsureLeg) went between two of its questions: the call goes on without
 // it (afterLineCut).
 const whyLineLeft = "its line is gone"
 
@@ -1652,22 +1652,22 @@ func (s adoptSnapshot) unsureLeg() int {
 	return slices.IndexFunc(s.Legs, func(l adoptLeg) bool { return !l.HangupAt.IsZero() && l.Role == RoleCallee && l.Trunk != "" })
 }
 
-// cutLeg is that leg while the hang-up may be why it is gone. Later its end is one as
-// always, as with a time that is still to come.
-func (s adoptSnapshot) cutLeg(now time.Time) int {
-	i := s.unsureLeg()
-	if i >= 0 && (s.Legs[i].HangupAt.After(now) || !now.Before(s.Legs[i].HangupAt.Add(hangupReadFor))) {
-		return -1
-	}
-	return i
-}
-
 // lineCut reports whether the hang-up may have ended the line while no server ran,
-// and the caller is there.
-func (s adoptSnapshot) lineCut(app asterisk.Application, now time.Time) bool {
-	i := s.cutLeg(now)
-	return i >= 0 && len(s.Legs) == 2 && !slices.Contains(app.Channels, asterisk.ChannelID(s.Legs[i].Channel)) &&
-		slices.Contains(app.Channels, asterisk.ChannelID(s.Legs[1-i].Channel))
+// and the caller is there: when this server began within hangupReadFor of it. Nobody
+// saw the line go before that, however long Asterisk then takes to tell the state.
+// Another client may have written the state since; then now counts. Else its end is one
+// as always, also with a time that is further ahead than a clock steps back.
+func (e *Engine) lineCut(s adoptSnapshot, app asterisk.Application) bool {
+	i := s.unsureLeg()
+	if i < 0 || len(s.Legs) != 2 || slices.Contains(app.Channels, asterisk.ChannelID(s.Legs[i].Channel)) ||
+		!slices.Contains(app.Channels, asterisk.ChannelID(s.Legs[1-i].Channel)) {
+		return false
+	}
+	at, seen := s.Legs[i].HangupAt, e.began
+	if at.After(seen) {
+		seen = e.now()
+	}
+	return seen.Sub(at).Abs() < hangupReadFor
 }
 
 // afterLineCut is the snapshot of a call whose line went that way: one that rings,
@@ -1721,8 +1721,11 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 				want = append(want, asterisk.ChannelID(sl.Channel))
 			}
 		}
-		if i := s.cutLeg(e.now()); i >= 0 && !slices.Contains(br.Channels, asterisk.ChannelID(s.Legs[i].Channel)) {
-			return whyLineLeft
+		if i := s.unsureLeg(); i >= 0 {
+			line := asterisk.ChannelID(s.Legs[i].Channel)
+			if slices.Contains(app.Channels, line) && !slices.Contains(br.Channels, line) {
+				return whyLineLeft
+			}
 		}
 		got := slices.Clone(br.Channels)
 		slices.Sort(want)
@@ -1754,7 +1757,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		if why == whyNoAnswer && s.Head.Emergency && !listed {
 			why = "a channel is gone"
 		}
-		if why == "a channel is gone" && i == s.cutLeg(e.now()) {
+		if why == "a channel is gone" && i == s.unsureLeg() {
 			return whyLineLeft
 		}
 		if why != "" {
