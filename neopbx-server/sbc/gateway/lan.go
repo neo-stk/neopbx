@@ -391,13 +391,14 @@ func (s *lanSide) divert() {
 			if !errors.Is(err, errLineBusy) {
 				s.g.log().Errorf("an emergency call cannot go out over the site's own line: %v", err)
 			}
-			s.waiting.untried(key, errors.Is(err, errLineBusy))
+			s.waiting.unbegun(key, errors.Is(err, errLineBusy))
 			continue
 		}
 		w.answer(sbc.Response(invite, 100, "Trying"))
-		s.waiting.tries(key, c.giveUp)
+		t := &lineTry{giveUp: c.giveUp, moves: c.moves}
+		s.waiting.tries(key, t)
 		go c.run(func() bool {
-			w := s.waiting.taken(key, c.own)
+			w := s.waiting.taken(t, c.own)
 			if w == nil {
 				return false
 			}
@@ -407,7 +408,7 @@ func (s *lanSide) divert() {
 			s.g.deliver() // the CANCEL, if the server may have the call
 			return true
 		}, func(busy bool) {
-			s.waiting.untried(key, busy)
+			s.waiting.untried(t, busy)
 			s.g.deliver()
 			if !s.g.takes(true) {
 				s.unanswered(true)

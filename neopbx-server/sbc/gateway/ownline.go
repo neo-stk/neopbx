@@ -452,6 +452,21 @@ func (c *ownCall) giveUp(server bool) {
 	})
 }
 
+// moves has the call go on for the phone's new INVITE, which it sent for a challenge
+// of the server. The line does not have the call yet.
+func (c *ownCall) moves(flow string, raw []byte) {
+	invite, err := sbc.ParseMessage(raw)
+	if err != nil {
+		return
+	}
+	c.o.mu.Lock()
+	c.invite = invite
+	c.o.mu.Unlock()
+	c.mu.Lock()
+	c.flow = flow
+	c.mu.Unlock()
+}
+
 // own makes the call the line's: from now on it gets the phone's messages.
 func (c *ownCall) own() {
 	c.mu.Lock()

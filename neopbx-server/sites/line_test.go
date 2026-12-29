@@ -40,6 +40,7 @@ type adapter struct {
 	seen     []string // what it got, "INVITE 112", "ACK", ...
 	froms    []string
 	hangUp   func()
+	ring     func()       // has a call it only tries ring, and takes it
 	heard    atomic.Int64 // packets of sound
 }
 
@@ -143,10 +144,16 @@ func (a *adapter) run() {
 			send(sbc.Response(m, refuses, "No"))
 		default:
 			send(sbc.Response(m, 100, "Trying"))
+			invite := m
 			if tries {
+				a.set(func() {
+					a.ring = func() {
+						send(sbc.ResponseWith(invite, 180, "Ringing", []string{contact}, nil))
+						send(sbc.ResponseWith(invite, 200, "OK", []string{contact}, sdp))
+					}
+				})
 				continue
 			}
-			invite := m
 			a.set(func() {
 				a.hangUp = func() {
 					ok, _ := sbc.ParseMessage(sbc.Response(invite, 200, "OK"))
@@ -753,6 +760,87 @@ func TestALineThatOnlyTriesLeavesTheCallToAServerThatIsBack(t *testing.T) {
 	defer st.called.mu.Unlock()
 	if len(st.called.calls) != 0 {
 		t.Errorf("the server is told of %+v", st.called.calls)
+	}
+}
+
+// The server is back while the line still tries, and asks the phone for its password, as
+// Asterisk does with every call. The line goes on until the server takes the phone's
+// second INVITE, and the emergency services hear of the call once.
+func TestTheLineGoesOnWhileThePhoneAnswersAChallenge(t *testing.T) {
+	for name, then := range map[string]func(t *testing.T, st *stack, a *adapter, ph *phone, again func()){
+		"the server takes the call": func(t *testing.T, st *stack, a *adapter, ph *phone, again func()) {
+			again()
+			m, from := st.asteriskRead(t)
+			if m.Method != "INVITE" || m.CSeqNumber() != 2 {
+				t.Fatalf("Asterisk gets %s %d", m.Method, m.CSeqNumber())
+			}
+			a.got("before the server took it")
+			st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 180, "", "")), from)
+			if got := ph.hears("sos"); got.Status != 180 || got.CSeqNumber() != 2 {
+				t.Fatalf("the phone hears %d", got.Status)
+			}
+			a.got("once the server has it", "CANCEL")
+		},
+		"the server refuses it": func(t *testing.T, st *stack, a *adapter, ph *phone, again func()) {
+			again()
+			m, from := st.asteriskRead(t)
+			st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 503, "", "")), from)
+			time.Sleep(200 * time.Millisecond)
+			a.set(func() { a.ring() })
+			talksOverTheLine(t, a, ph)
+		},
+		"the line rings before the phone calls again": func(t *testing.T, st *stack, a *adapter, ph *phone, again func()) {
+			a.set(func() { a.ring() })
+			time.Sleep(200 * time.Millisecond)
+			again()
+			talksOverTheLine(t, a, ph)
+			ph.dial("next")
+			st.gets(t, "INVITE next") // and nothing of the call before
+		},
+		"the phone does not call again": func(t *testing.T, _ *stack, a *adapter, _ *phone, _ func()) {
+			a.got("once the phone had its time", "CANCEL")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAdapter(t)
+			a.set(func() { a.tries = true })
+			st, o, w := lineOffice(t, a, "", 1)
+			st.away(t, o, w, "goodbye")
+			ph := newPhone(t, o, o.mine)
+			ph.dial("sos")
+			a.got("while the server is away", "INVITE 112")
+			st.again(t, w)
+			st.back(t, o, 15*time.Second)
+			m, from := st.asteriskRead(t)
+			if m.Method != "INVITE" || m.CallID() != "sos" {
+				t.Fatalf("Asterisk gets %s %s", m.Method, m.CallID())
+			}
+			st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 401, "WWW-Authenticate: Digest realm=\"neopbx\", nonce=\"n1\"\r\n", "")), from)
+			if got := ph.hears("sos"); got.Status != 401 {
+				t.Fatalf("the phone hears %d", got.Status)
+			}
+			then(t, st, a, ph, func() {
+				ph.send(invite(ph.sip.LocalAddr().String(), ph.user, "112", "sos", 2, sdp("127.0.0.3", ph.rtp.LocalAddr().(*net.UDPAddr).Port)))
+			})
+		})
+	}
+}
+
+// talksOverTheLine checks that the phone hears the line's answer to its second INVITE
+// and has sound both ways.
+func talksOverTheLine(t *testing.T, a *adapter, ph *phone) {
+	t.Helper()
+	for _, want := range []int{180, 200} {
+		m := ph.hears("sos")
+		if m.Status != want || m.CSeqNumber() != 2 {
+			t.Fatalf("the phone hears %d to its INVITE %d, want %d", m.Status, m.CSeqNumber(), want)
+		}
+		if want == 200 {
+			ph.talks(m)
+			a.got("the call", "ACK")
+			ph.inCall("BYE", m)
+		}
 	}
 }
 

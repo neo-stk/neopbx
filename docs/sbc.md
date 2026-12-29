@@ -237,7 +237,10 @@ that takes calls over SIP on UDP, such as an analogue adapter with an outside po
 the router with the office's phone line. The gateway calls the emergency numbers of the site's country
 over it, in every form the server reads there (`0112`, `9112` with an outside line of 9), and nothing
 else. A number that is only the server's country's, such as 110 at a site in Austria, would reach nobody
-over the line and waits for the server. The server keeps the line's settings and gives them to the gateway with the numbers, and the
+over the line and waits for the server. The server says how the site dials its emergency numbers, and the gateway
+checks each against its own list of all countries: nothing else goes over the line but a test call. When a new version
+brings a number the gateway does not know yet, the gateway says so in its log and leaves that number to the server until
+it is updated. The server keeps the line's settings and gives them to the gateway with the numbers, and the
 gateway keeps them in `state.json`, so the line works when gateway and server lost power together.
 
 | The server | When a call to 112 goes over the site's line |
@@ -261,7 +264,10 @@ nobody speaks on; the gateway cancels it as soon as it reaches the server.
 - **A device that says only that it is trying** (`100`) has 20 seconds to ring, since a mobile adapter may
   look for its network first. The call does not wait for it alone: a server that is back gets it at once,
   and a tunnel that is silent gets it 5 seconds after it was dialled, because the line may only stand
-  still. The server's first word ends the try at the line; a refusal of the server does not. When the 20
+  still. The server's first word ends the try at the line; a refusal of the server does not, and neither does its
+  question for the phone's password (`401`), which Asterisk asks at every call. The line goes on with the phone's
+  second `INVITE`, until the server has taken that one or the line rings. A phone that does not call again within 5
+  seconds ends the try. When the 20
   seconds are over and there is no server, the phone hears `503`.
 - **A call stays where it is.** Once it rings on the line it stays there when the server is back, and
   one that was answered ends only when one of the two hangs up. If the phone's confirmation of the
@@ -280,7 +286,8 @@ nobody speaks on; the gateway cancels it as soon as it reaches the server.
   was, since a small machine may have the wrong time after a power cut. The server writes it into the
   call log and the event log and tells the people on site ([who hears of an emergency
   call](trunks-and-call-rules.md)). Their phones ring only for a call of the last 5 minutes. Until the
-  server has written a call down, the gateway keeps it in `line-calls.json`, at most 200.
+  server has written a call down, the gateway keeps it in `line-calls.json`, at most 200. The server writes down
+  500 calls of a site at once, and further ones one every 10 seconds, in the order they came.
 - **The number shown** is the site's emergency caller ID, in From and `P-Asserted-Identity`. Whether the
   device or its line uses it is up to them.
 - **Audio** goes through the gateway, from the phone to the device. The two agree on the codec
