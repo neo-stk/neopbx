@@ -466,6 +466,13 @@ func writeChromeCSS(b *strings.Builder, mode string, c ChromeTokens) {
 			fmt.Fprintf(b, "\tborder-bottom-color: %s;\n", strings.ToLower(c.TopbarLine))
 		}
 		b.WriteString("}\n")
+		topbarLine := strings.ToLower(c.TopbarLine)
+		if topbarLine == "" && c.TopbarBg != "" {
+			topbarLine = fmt.Sprintf("color-mix(in srgb, %s 82%%, #88929b)", strings.ToLower(c.TopbarBg))
+		}
+		if topbarLine != "" {
+			fmt.Fprintf(b, "html:root[data-theme='%s'] .area-nav-head {\n\tmargin-inline-end: -1px;\n\tborder-inline-end: 1px solid %s;\n}\n", mode, topbarLine)
+		}
 	}
 	if c.TopbarText != "" {
 		tt := strings.ToLower(c.TopbarText)

@@ -256,12 +256,12 @@
 		}
 	}
 	:global(:root[data-caller-layout='operator']) .np-row-place {
-		border-radius: 5px;
+		border-radius: 0;
 		border-bottom: 1px solid var(--np-line);
 	}
 	:global(:root[data-caller-layout='operator']) .np-row {
 		min-height: 54px;
-		border-radius: 5px;
+		border-radius: 0;
 	}
 	:global(:root[data-caller-layout='operator']) .picked {
 		background: var(--np-tint);
