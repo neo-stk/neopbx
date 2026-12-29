@@ -227,6 +227,14 @@ ARI is on 127.0.0.1 and answers in about a millisecond, and every command has a 
 loop until that timeout and then fails like any other error: the call it belongs to fails, goes
 on without it or has it asked again beside the loop, and every other call goes on. No command from the loop waits without a deadline.
 
+**The end of a call goes out beside the loop** (`engine/soon.go`, #3221): the hang-ups, the bridges, and the time of the
+last emergency call for the failsafe. The loop waits a quarter of a second for the answers of one step (`moment`), so with
+an Asterisk that answers all is as if the loop had asked. Without an answer it goes on with the other calls, and what
+depends on the answer follows it: the leg is gone, the bridge goes after the last hang-up, and a call that could not be
+cleaned up is tried again, for which nobody waits. Until the first hang-up is answered, or its time is over, its phone
+counts as busy and its place on the line as taken. A new call to that phone is dialled after it, and one that needs that
+place waits for it; an emergency call waits for neither.
+
 ### What it needs
 
 ```go

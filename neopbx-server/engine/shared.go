@@ -58,12 +58,13 @@ func (e *Engine) AfterFuncAt(at time.Time, fn func()) (cancel func()) {
 func (e *Engine) Now() time.Time { return e.now() }
 
 // BusyExtensions returns the extensions that have a leg on a call that is
-// not over: talking, ringing or calling, or talking on their own mobile.
+// not over: talking, ringing or calling, or talking on their own mobile. One whose hang-up is
+// out still counts (hangupSoon).
 // Loop only.
 func (e *Engine) BusyExtensions() map[string]bool {
 	out := map[string]bool{}
 	for _, l := range e.legs {
-		if l.Gone || l.call.ended {
+		if l.Gone || l.call.ended && !l.holds() {
 			continue
 		}
 		switch {
@@ -261,11 +262,16 @@ func (c *Call) ReleaseHold() {
 		return p.DestroyBridge(ctx, c.holdBridge)
 	})
 	if err == nil || errors.Is(err, asterisk.ErrNotFound) {
-		c.holdBridgeAlive = false
-		if err == nil && c.caller != nil && !c.caller.Gone && c.caller.bridge == c.holdBridge {
-			// The caller leaves it a moment later (ChannelLeftBridge)
-			c.leavingHold = c.holdBridge
-		}
+		c.holdReleased(err)
+	}
+}
+
+// holdReleased notes that the holding bridge is gone, err when it was already.
+func (c *Call) holdReleased(err error) {
+	c.holdBridgeAlive = false
+	if err == nil && c.caller != nil && !c.caller.Gone && c.caller.bridge == c.holdBridge {
+		// The caller leaves it a moment later (ChannelLeftBridge)
+		c.leavingHold = c.holdBridge
 	}
 }
 

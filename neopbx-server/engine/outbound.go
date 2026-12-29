@@ -2552,6 +2552,7 @@ func (e *Engine) trunkUnusableAt(c *Call, trunkID string, emergency bool, except
 	if !ok {
 		return SkipUnknown
 	}
+	e.awaitLine(trunkID, t.CallLimit, except)
 	if t.CallLimit > 0 && e.trunkCallsExcept(trunkID, "", except) >= t.CallLimit {
 		return "call_limit"
 	}

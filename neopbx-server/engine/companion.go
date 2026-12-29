@@ -525,8 +525,12 @@ func (c *Call) HangupSnoop(id asterisk.ChannelID) {
 	if !ok || ref.gone {
 		return
 	}
-	err := c.Do("hang up snoop", func(ctx context.Context, p asterisk.Port) error { return p.Hangup(ctx, id, asterisk.CauseNormal) })
-	if err == nil || errors.Is(err, asterisk.ErrNotFound) {
+	ask := func(ctx context.Context, p asterisk.Port) error { return p.Hangup(ctx, id, asterisk.CauseNormal) }
+	if c.ending {
+		c.e.soon(ask, func(err error, _ bool) { ref.gone = ref.gone || err == nil || errors.Is(err, asterisk.ErrNotFound) })
+		return
+	}
+	if err := c.Do("hang up snoop", ask); err == nil || errors.Is(err, asterisk.ErrNotFound) {
 		ref.gone = true
 	}
 }

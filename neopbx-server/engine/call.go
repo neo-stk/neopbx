@@ -128,6 +128,10 @@ type Leg struct {
 	// hangupAt is when Asterisk was asked to, or last stood still since: how much
 	// longer it may do so counts from then (hangupReadFor).
 	hangupAt time.Time
+	// hangsUp is set while the hang-up of a leg of an ended call is out, and closed with
+	// Asterisk's answer (hangupSoon). afterHangup is what waits for that.
+	hangsUp     chan struct{}
+	afterHangup []func()
 	// asking: a try is out, or the hang-up of a silent leg. The events of its channel
 	// wait in early until Asterisk's answer says whether it is the leg's (dialled), or
 	// whether the leg is gone (leaveLeg).
@@ -324,6 +328,7 @@ func (l *Leg) gone(now time.Time) {
 	}
 	l.Gone = true
 	l.EndedAt = now
+	l.runAfterHangup()
 	if l.call != nil {
 		if l.outside == nil {
 			l.call.ownOutsideLeft(l)
@@ -515,6 +520,12 @@ type Call struct {
 	// failed (see Call.retryCleanup); retries counts the runs.
 	retry   *timer
 	retries int
+	// ending is set once the call ends: its hang-ups go out beside the loop from then on
+	// (soon.go). hangups and bridgesOut count those whose answer is not in, and bridgesDue
+	// says that the bridges are still to go after the hang-ups.
+	ending              bool
+	hangups, bridgesOut int
+	bridgesDue          bool
 	// pickedUp is set when a pickup code took the call while it rang: the
 	// devices that still ring stop as answered elsewhere.
 	pickedUp bool
@@ -1278,6 +1289,13 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		c.syncLeg(l)
 		return l, ErrNotRegistered
 	}
+	if old := c.e.hangsUpOn(dev.ID); old != nil && !c.rec.Emergency {
+		// Its last call is over and not hung up yet: it would have two
+		c.held++
+		l.unmade = true
+		old.afterHangup = append(old.afterHangup, func() { c.tryDial(l, req, c.e.now().Add(dialAgainFor)) })
+		return l, nil
+	}
 	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
 		_, err := p.Originate(ctx, req)
 		return err
@@ -1325,7 +1343,7 @@ func (c *Call) dropLeg(l *Leg) {
 // result unless it has one. Once Asterisk took the request the leg counts
 // as gone. A leg that is gone is left alone.
 func (c *Call) Hangup(l *Leg, cause asterisk.Cause, result LegResult) {
-	if l.Gone {
+	if l.Gone || l.hangsUp != nil {
 		return
 	}
 	if l.Result == "" && result != "" {
@@ -1336,6 +1354,10 @@ func (c *Call) Hangup(l *Leg, cause asterisk.Cause, result LegResult) {
 		// There is no channel to hang up; a try that is out ends by itself
 		l.apply(asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: cause}, c.e.now())
 		c.syncLeg(l)
+		return
+	}
+	if c.ending {
+		c.hangupSoon(l, cause)
 		return
 	}
 	err := c.Do("hang up", func(ctx context.Context, p asterisk.Port) error {
@@ -2029,6 +2051,7 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 	if c.lineLost(by) {
 		by = EndedBySystem
 	}
+	c.ending = true
 	var last Application
 	if c.app != nil {
 		last = c.app
@@ -2106,7 +2129,8 @@ func callerResult(o Outcome) LegResult {
 }
 
 // cleanup hangs up what is left of an ended call and destroys its bridge.
-// After a lost connection it runs again on reconnect.
+// After a lost connection it runs again on reconnect. What Asterisk does not answer in a
+// moment goes on beside the loop (cleanedUp).
 func (c *Call) cleanup() {
 	c.cleanupSnoops()
 	for _, l := range c.legs {
@@ -2128,19 +2152,9 @@ func (c *Call) cleanup() {
 		}
 		c.Hangup(l, cause, result)
 	}
-	if c.bridgeAlive {
-		err := c.Do("destroy bridge", func(ctx context.Context, p asterisk.Port) error {
-			return p.DestroyBridge(ctx, c.bridge)
-		})
-		if err == nil || errors.Is(err, asterisk.ErrNotFound) {
-			c.bridgeAlive = false
-		}
+	if c.bridgesDue = true; !c.cleanupOut() {
+		c.cleanupBridges()
 	}
-	if c.bridgeAsked && !c.bridgeAlive {
-		c.bridgeAsked = false
-		c.e.lateBridge(asterisk.BridgeID(c.ID))
-	}
-	c.ReleaseHold()
 }
 
 // cleanupTries is how often the engine tries the clean-up of an ended
@@ -2167,7 +2181,7 @@ func (c *Call) unclean() bool {
 // runs the engine forgets the call and leaves its channels and bridge to
 // the orphan check.
 func (c *Call) retryCleanup() {
-	if !c.ended || c.retry != nil || !c.unclean() {
+	if !c.ended || c.retry != nil || c.cleanupOut() || !c.unclean() {
 		return
 	}
 	if _, ok := c.e.calls[c.ID]; !ok {
@@ -2179,18 +2193,9 @@ func (c *Call) retryCleanup() {
 			return
 		}
 		c.retries++
+		c.e.hurried = true // no other call waits for a second try
 		c.cleanup()
-		c.e.maybeRemove(c)
-		if !c.unclean() {
-			return
-		}
-		if c.retries >= cleanupTries {
-			c.Logger().Warn("could not clean up an ended call; leaving it to the orphan check")
-			c.e.forgetCall(c)
-			c.e.findOrphans()
-			return
-		}
-		c.retryCleanup()
+		c.cleanedUp()
 	})
 }
 

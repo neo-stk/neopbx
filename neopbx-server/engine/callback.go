@@ -108,12 +108,7 @@ func (e *Engine) tellFailsafe() {
 	if last.IsZero() || !e.connected {
 		return // told once connected (ConnectionRestored)
 	}
-	at := strconv.FormatInt(last.Unix(), 10)
-	ctx, cancel := e.command()
-	defer cancel()
-	if err := e.port.SetGlobalVariable(ctx, astconf.EmergencyAtVar, at); err != nil {
-		e.log.Warn("could not tell Asterisk when the last emergency call was", "err", err)
-	}
+	e.tellEmergencyAt(strconv.FormatInt(last.Unix(), 10))
 	if keep := e.cfg.KeepEmergencyAt; keep != nil {
 		e.beside(func(ctx context.Context, _ asterisk.Port) error { return keep(ctx, last) }, func(err error) {
 			if err != nil {
@@ -121,6 +116,26 @@ func (e *Engine) tellFailsafe() {
 			}
 		})
 	}
+}
+
+// tellEmergencyAt sets the variable of tellFailsafe. One write is out at a time, so that an
+// older time never comes after a newer one.
+func (e *Engine) tellEmergencyAt(at string) {
+	if e.tellNext = at; e.telling {
+		return
+	}
+	e.telling = !e.soon(func(ctx context.Context, p asterisk.Port) error {
+		return p.SetGlobalVariable(ctx, astconf.EmergencyAtVar, at)
+	}, func(err error, late bool) {
+		if err != nil {
+			e.log.Warn("could not tell Asterisk when the last emergency call was", "err", err)
+		}
+		if late {
+			if e.telling = false; e.tellNext != at {
+				e.tellEmergencyAt(e.tellNext)
+			}
+		}
+	})
 }
 
 // recentOf is who an emergency call that was last up at at can be called back at.

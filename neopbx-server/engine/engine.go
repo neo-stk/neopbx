@@ -380,6 +380,12 @@ type Engine struct {
 
 	dests         *Destinations
 	trunkFailures map[string]trunkFailure
+	// hurried says that this step of the loop waited for Asterisk in vain (soon).
+	hurried bool
+	// telling is set while the time of the last emergency call is on its way to Asterisk,
+	// tellNext the last one asked for (tellEmergencyAt).
+	telling  bool
+	tellNext string
 	// linesDown says since when a line's check gets no answer, by its endpoint.
 	linesDown map[string]time.Time
 	// endWatchers run when any call ends (OnCallEnd), moveWatchers after
@@ -565,6 +571,7 @@ func (e *Engine) Run(ctx context.Context) error {
 			fn()
 			e.stepDone()
 		}
+		e.hurried = false
 	}
 }
 
