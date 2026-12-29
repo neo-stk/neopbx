@@ -27,6 +27,18 @@ class VoicemailBoxChoice {
   final String name;
 }
 
+/// A queue, a ring group or another place of the phone system the person can
+/// forward calls to.
+@immutable
+class PlaceChoice {
+  const PlaceChoice({required this.kind, required this.id, required this.number, required this.name});
+
+  final String kind;
+  final String id;
+  final String number;
+  final String name;
+}
+
 /// Everything the forwarding screen needs for the signed-in person's own
 /// extension.
 @immutable
@@ -38,6 +50,7 @@ class ForwardingSnapshot {
     required this.serverNames,
     required this.colleagues,
     required this.voicemailBoxes,
+    this.places = const [],
     this.hasExtension = true,
     this.permissionDenied = false,
   });
@@ -49,6 +62,7 @@ class ForwardingSnapshot {
       serverNames = const StatusNames(custom1: '', custom2: ''),
       colleagues = const [],
       voicemailBoxes = const [],
+      places = const [],
       hasExtension = false,
       permissionDenied = false;
 
@@ -59,6 +73,7 @@ class ForwardingSnapshot {
       serverNames = const StatusNames(custom1: '', custom2: ''),
       colleagues = const [],
       voicemailBoxes = const [],
+      places = const [],
       hasExtension = true,
       permissionDenied = true;
 
@@ -68,6 +83,7 @@ class ForwardingSnapshot {
   final StatusNames serverNames;
   final List<ColleagueChoice> colleagues;
   final List<VoicemailBoxChoice> voicemailBoxes;
+  final List<PlaceChoice> places;
   final bool hasExtension;
   final bool permissionDenied;
 
@@ -87,6 +103,7 @@ class ForwardingSnapshot {
     serverNames: serverNames,
     colleagues: colleagues,
     voicemailBoxes: voicemailBoxes,
+    places: places,
     hasExtension: hasExtension,
     permissionDenied: permissionDenied,
   );
@@ -139,6 +156,7 @@ class ServerForwardingRepository implements ForwardingRepository {
     final serverNames = await _loadServerNames(conn);
     final colleagues = await _loadColleagues(conn, me.extensionId);
     final boxes = await _loadVoicemailBoxes(conn);
+    final places = await _loadPlaces(conn, me.extensionId);
 
     return ForwardingSnapshot(
       extensionId: me.extensionId,
@@ -147,6 +165,7 @@ class ServerForwardingRepository implements ForwardingRepository {
       serverNames: serverNames,
       colleagues: List.unmodifiable(colleagues),
       voicemailBoxes: List.unmodifiable(boxes),
+      places: List.unmodifiable(places),
     );
   }
 
@@ -185,6 +204,22 @@ class ServerForwardingRepository implements ForwardingRepository {
       ];
     } on ApiException {
       return const [];
+    }
+  }
+
+  Future<List<PlaceChoice>> _loadPlaces(ServerConnection conn, String extensionId) async {
+    final places = <PlaceChoice>[];
+    try {
+      for (;;) {
+        final page = await conn.api.listForwardTargets(id: extensionId, limit: 500, offset: places.length);
+        places.addAll([
+          for (final p in page.items) PlaceChoice(kind: p.kind, id: p.id, number: p.number, name: p.name),
+        ]);
+        if (page.items.isEmpty || places.length >= page.total) return places;
+      }
+    } on ApiException {
+      // A server of before this list
+      return places;
     }
   }
 
@@ -235,7 +270,11 @@ class FakeForwardingRepository implements ForwardingRepository {
     this.deleteError,
   }) : _snapshot = initial ?? defaultSnapshot();
 
-  static ForwardingSnapshot defaultSnapshot({List<ForwardException>? exceptions}) => ForwardingSnapshot(
+  static ForwardingSnapshot defaultSnapshot({
+    List<ForwardException>? exceptions,
+    List<PlaceChoice> places = const [],
+    bool hasOfficeHours = false,
+  }) => ForwardingSnapshot(
     extensionId: '200',
     forwarding: Forwarding(
       forwardedCaller: 'server',
@@ -246,7 +285,7 @@ class FakeForwardingRepository implements ForwardingRepository {
       custom2Name: '',
       profiles: FakeStatusRepository.defaultProfiles(),
       officeHours: const HoursStatuses(enabled: false, open: 'available', closed: 'dnd', breakValue: 'away'),
-      hasOfficeHours: false,
+      hasOfficeHours: hasOfficeHours,
       updatedAt: '2026-12-01T08:00:00.000Z',
     ),
     exceptions:
@@ -276,6 +315,7 @@ class FakeForwardingRepository implements ForwardingRepository {
       VoicemailBoxChoice(id: 'vm-200', number: '200', name: 'Clara Fernhill'),
       VoicemailBoxChoice(id: 'vm-300', number: '300', name: 'Support'),
     ],
+    places: places,
   );
 
   ForwardingSnapshot _snapshot;

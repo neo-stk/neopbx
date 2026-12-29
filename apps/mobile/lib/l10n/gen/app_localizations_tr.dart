@@ -3073,6 +3073,13 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Durumu çalışma saatleriyle değiştir';
+
+  @override
+  String get forwardingFollowHoursHint =>
+      'Elle ayarlanan durum, çalışma saatleri bir sonraki kez değişene kadar geçerlidir.';
+
+  @override
   String get forwardingFrom => 'Başlangıç';
 
   @override
@@ -3142,6 +3149,12 @@ class AppLocalizationsTr extends AppLocalizations {
       'Hesabınızın dahilisi yok, bu yüzden durumu ve yönlendirmesi de yok. Bir yöneticiden isteyin.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Çalışma saatleri';
+
+  @override
+  String get forwardingPickPlace => 'Bir hedef seçin';
+
+  @override
   String get forwardingPush => 'Gelen aramaları uygulamalara bildir';
 
   @override
@@ -3159,6 +3172,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Kuyruklarımdan çıkış yap';
+
+  @override
+  String get forwardingRebound => 'Orada kimse açmazsa burada yeniden çaldır';
 
   @override
   String get forwardingRingDevices => 'Cihazlarımı çaldır';
@@ -3205,6 +3221,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get forwardingSendTo => 'Aramaları gönder';
 
   @override
+  String get forwardingSkipHolidays => 'Tatil günlerinde değil';
+
+  @override
   String get forwardingStatusCustom1 => 'Öğle arası';
 
   @override
@@ -3214,15 +3233,24 @@ class AppLocalizationsTr extends AppLocalizations {
   String get forwardingTargetBusy => 'Meşgul sinyali';
 
   @override
+  String get forwardingTargetCallFlow => 'Çağrı akışı';
+
+  @override
   String get forwardingTargetExtension => 'Başka bir dahili';
 
   @override
   String get forwardingTargetExternal => 'Dış numara';
 
   @override
+  String get forwardingTargetFax => 'Faks kutusu';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return '$status kurallarından birinde dahili veya numara eksik.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menü';
 
   @override
   String get forwardingTargetMissing => 'Bir dahili seçin veya bir numara girin.';
@@ -3232,6 +3260,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Hiçbir yere, aramayı bitir';
+
+  @override
+  String get forwardingTargetQueue => 'Kuyruk';
+
+  @override
+  String get forwardingTargetRingGroup => 'Çalma grubu';
+
+  @override
+  String get forwardingTargetUnknown => 'Göremediğin bir hedef';
 
   @override
   String get forwardingTargetVoicemail => 'Sesli mesaj';
@@ -3245,16 +3282,31 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'Molalarda';
+
+  @override
   String get forwardingWhenBusy => 'Meşgulken';
 
   @override
   String get forwardingWhenBusyHint => 'Başka arama almadığınızda veya birini reddettiğinizde.';
 
   @override
+  String get forwardingWhenClosed => 'Mesai saatleri dışında';
+
+  @override
+  String get forwardingWhenHoliday => 'Tatillerde';
+
+  @override
   String get forwardingWhenNoAnswer => 'Kimse cevap vermezse';
 
   @override
   String get forwardingWhenNoAnswerHint => 'Çalma süresinden sonra veya hiçbir cihaz çalmıyorsa hemen.';
+
+  @override
+  String get forwardingWhenOpen => 'Mesai saatlerinde';
+
+  @override
+  String get forwardingWhenTimes => 'Belirli gün ve saatlerde';
 
   @override
   String get forwardingWhenUnregistered => 'Hiçbir cihaz çevrimiçi değilse';

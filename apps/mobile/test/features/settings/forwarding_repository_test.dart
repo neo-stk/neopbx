@@ -39,6 +39,9 @@ class _LocalForwardingServer {
     'updated_at': '2026-12-01T08:00:00.000Z',
   };
 
+  /// Empty for a server of before this list.
+  List<Map<String, Object?>> places = [];
+
   List<Map<String, Object?>> exceptions = [
     {
       'id': '10',
@@ -234,6 +237,15 @@ class _LocalForwardingServer {
         });
         continue;
       }
+      if (req.method == 'GET' && path == '/api/extensions/200/forwarding/targets' && places.isNotEmpty) {
+        // A page at a time, however many are asked for
+        final offset = int.parse(req.uri.queryParameters['offset'] ?? '0');
+        _reply(req, 200, {
+          'success': true,
+          'data': {'items': places.skip(offset).take(2).toList(), 'total': places.length, 'limit': 2, 'offset': offset},
+        });
+        continue;
+      }
       if (req.method == 'GET' && path == '/api/voicemail/my-boxes') {
         _reply(req, 200, {
           'success': true,
@@ -345,6 +357,23 @@ void main() {
     expect(snapshot.serverNames.custom2, 'Offsite');
     expect(snapshot.colleagues.map((c) => c.id), ['201']);
     expect(snapshot.voicemailBoxes.map((b) => b.id), ['vm-200']);
+    expect(snapshot.places, isEmpty);
+  });
+
+  test('loads every place a forward can go to (#2681)', () async {
+    final server = await _LocalForwardingServer.start();
+    addTearDown(server.close);
+    server.places = [
+      for (final (kind, id) in const [('queue', '3'), ('ring_group', '4'), ('fax', '5')])
+        {'kind': kind, 'id': id, 'number': '60$id', 'name': 'Place $id', 'department_id': ''},
+    ];
+    final conn = server.connection();
+    final snapshot = await ServerForwardingRepository(getConnection: () async => conn).load();
+    expect(snapshot.places.map((p) => (p.kind, p.id, p.number)), [
+      ('queue', '3', '603'),
+      ('ring_group', '4', '604'),
+      ('fax', '5', '605'),
+    ]);
   });
 
   test('updates forwarding, creates, edits and deletes exceptions, and surfaces server errors', () async {

@@ -3025,6 +3025,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => '随营业时间更改状态';
+
+  @override
+  String get forwardingFollowHoursHint => '手动设置的状态会保持到营业时间下次变化为止。';
+
+  @override
   String get forwardingFrom => '从';
 
   @override
@@ -3090,6 +3096,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get forwardingNoExtension => '你的账户没有分机，因此没有状态和转接。请向管理员申请一个分机。';
 
   @override
+  String get forwardingOfficeHoursTitle => '营业时间';
+
+  @override
+  String get forwardingPickPlace => '选择目的地';
+
+  @override
   String get forwardingPush => '向应用推送来电通知';
 
   @override
@@ -3106,6 +3118,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => '退出我的队列';
+
+  @override
+  String get forwardingRebound => '那边无人接听时，在此再次响铃';
 
   @override
   String get forwardingRingDevices => '让我的设备振铃';
@@ -3150,6 +3165,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get forwardingSendTo => '来电转到';
 
   @override
+  String get forwardingSkipHolidays => '节假日除外';
+
+  @override
   String get forwardingStatusCustom1 => '午休';
 
   @override
@@ -3159,15 +3177,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get forwardingTargetBusy => '忙音';
 
   @override
+  String get forwardingTargetCallFlow => '呼叫流程';
+
+  @override
   String get forwardingTargetExtension => '其他分机';
 
   @override
   String get forwardingTargetExternal => '外部号码';
 
   @override
+  String get forwardingTargetFax => '传真箱';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return '$status 的某条规则缺少分机或号码。';
   }
+
+  @override
+  String get forwardingTargetMenu => '菜单';
 
   @override
   String get forwardingTargetMissing => '请选择分机或输入号码。';
@@ -3177,6 +3204,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => '不转接，结束通话';
+
+  @override
+  String get forwardingTargetQueue => '队列';
+
+  @override
+  String get forwardingTargetRingGroup => '振铃组';
+
+  @override
+  String get forwardingTargetUnknown => '你无权查看的目的地';
 
   @override
   String get forwardingTargetVoicemail => '语音信箱';
@@ -3190,16 +3226,31 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => '休息期间';
+
+  @override
   String get forwardingWhenBusy => '忙线时';
 
   @override
   String get forwardingWhenBusyHint => '当你不再接听来电或拒接一个来电时。';
 
   @override
+  String get forwardingWhenClosed => '营业时间外';
+
+  @override
+  String get forwardingWhenHoliday => '节假日';
+
+  @override
   String get forwardingWhenNoAnswer => '无人接听时';
 
   @override
   String get forwardingWhenNoAnswerHint => '振铃时间结束后，或在没有设备振铃时立即。';
+
+  @override
+  String get forwardingWhenOpen => '营业时间内';
+
+  @override
+  String get forwardingWhenTimes => '按日期和时间';
 
   @override
   String get forwardingWhenUnregistered => '没有设备在线时';
@@ -7958,6 +8009,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get forwardingFollowHours => '隨營業時間變更狀態';
+
+  @override
+  String get forwardingFollowHoursHint => '手動設定的狀態會維持到營業時間下次變更為止。';
+
+  @override
   String get forwardingFrom => '從';
 
   @override
@@ -8023,6 +8080,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get forwardingNoExtension => '你的帳戶沒有分機，因此沒有狀態和轉接。請向管理員申請一個分機。';
 
   @override
+  String get forwardingOfficeHoursTitle => '營業時間';
+
+  @override
+  String get forwardingPickPlace => '選擇目的地';
+
+  @override
   String get forwardingPush => '向應用程式推送來電通知';
 
   @override
@@ -8039,6 +8102,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get forwardingQueuesLogOut => '登出我的佇列';
+
+  @override
+  String get forwardingRebound => '那邊無人接聽時，在此再次響鈴';
 
   @override
   String get forwardingRingDevices => '讓我的裝置響鈴';
@@ -8083,6 +8149,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get forwardingSendTo => '來電轉到';
 
   @override
+  String get forwardingSkipHolidays => '國定假日除外';
+
+  @override
   String get forwardingStatusCustom1 => '午休';
 
   @override
@@ -8092,15 +8161,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get forwardingTargetBusy => '忙線音';
 
   @override
+  String get forwardingTargetCallFlow => '通話流程';
+
+  @override
   String get forwardingTargetExtension => '其他分機';
 
   @override
   String get forwardingTargetExternal => '外部號碼';
 
   @override
+  String get forwardingTargetFax => '傳真箱';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return '$status 的某條規則缺少分機或號碼。';
   }
+
+  @override
+  String get forwardingTargetMenu => '選單';
 
   @override
   String get forwardingTargetMissing => '請選擇分機或輸入號碼。';
@@ -8110,6 +8188,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get forwardingTargetNone => '不轉接，結束通話';
+
+  @override
+  String get forwardingTargetQueue => '佇列';
+
+  @override
+  String get forwardingTargetRingGroup => '響鈴群組';
+
+  @override
+  String get forwardingTargetUnknown => '你無權檢視的目的地';
 
   @override
   String get forwardingTargetVoicemail => '語音信箱';
@@ -8123,16 +8210,31 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get forwardingWhenBreak => '休息期間';
+
+  @override
   String get forwardingWhenBusy => '忙線時';
 
   @override
   String get forwardingWhenBusyHint => '當你不再接聽來電或拒接一通來電時。';
 
   @override
+  String get forwardingWhenClosed => '營業時間外';
+
+  @override
+  String get forwardingWhenHoliday => '假日';
+
+  @override
   String get forwardingWhenNoAnswer => '無人接聽時';
 
   @override
   String get forwardingWhenNoAnswerHint => '響鈴時間結束後，或在沒有裝置響鈴時立即。';
+
+  @override
+  String get forwardingWhenOpen => '營業時間內';
+
+  @override
+  String get forwardingWhenTimes => '依日期和時間';
 
   @override
   String get forwardingWhenUnregistered => '沒有裝置在線時';

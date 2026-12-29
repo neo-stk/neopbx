@@ -382,10 +382,15 @@ because keys and sessions cannot move to another phone.
   `ServerForwardingRepository` reads the person's own extension via `GET /api/me/status`, reads
   and updates rules via `GET`/`PATCH /api/extensions/{id}/forwarding`, reads server status names
   via `GET /api/status-settings`, lists colleague targets via `GET /api/statuses` (excluding self)
-  and voicemail boxes via `GET /api/voicemail/my-boxes`, and manages exceptions via
+  and voicemail boxes via `GET /api/voicemail/my-boxes`, the queues, ring groups, menus, call flows and
+  fax boxes via `GET /api/extensions/{id}/forwarding/targets`, and manages exceptions via
   `GET`/`POST /api/extensions/{id}/forwarding/exceptions` and
   `PATCH`/`DELETE /api/extensions/{id}/forwarding/exceptions/{exception_id}`. Server validation
-  messages are shown at the field that failed.
+  messages are shown at the field that failed. An exception offers what the console's does
+  ([forwarding.md](forwarding.md), #2681): the department's office hours instead of days and times, days
+  and times without the holidays, and ringing here again. The office hours show only where the
+  department has some, or where the exception follows them already. The same goes for the status by
+  office hours. A place the person cannot see stays as it is when they save.
 - **Settings** (`lib/features/settings/`): one screen (two columns on a tablet) with Phone systems
   (active system for the dial pad, add, sign in again, rename on this phone, reorder and remove
   with confirmation clearing the session and per-system keys), Appearance and language (system,

@@ -3074,6 +3074,13 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Skift status med åbningstiderne';
+
+  @override
+  String get forwardingFollowHoursHint =>
+      'En status, der er sat i hånden, gælder, til åbningstiderne skifter næste gang.';
+
+  @override
   String get forwardingFrom => 'Fra';
 
   @override
@@ -3143,6 +3150,12 @@ class AppLocalizationsDa extends AppLocalizations {
       'Din konto har intet lokalnummer og derfor ingen status eller viderestilling. Bed en administrator om et.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Åbningstider';
+
+  @override
+  String get forwardingPickPlace => 'Vælg et mål';
+
+  @override
   String get forwardingPush => 'Giv apps besked om indgående opkald';
 
   @override
@@ -3160,6 +3173,9 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Log mig af mine køer';
+
+  @override
+  String get forwardingRebound => 'Ring her igen, hvis ingen svarer der';
 
   @override
   String get forwardingRingDevices => 'Lad mine enheder ringe';
@@ -3206,6 +3222,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get forwardingSendTo => 'Send opkaldene til';
 
   @override
+  String get forwardingSkipHolidays => 'Ikke på helligdage';
+
+  @override
   String get forwardingStatusCustom1 => 'Frokost';
 
   @override
@@ -3215,15 +3234,24 @@ class AppLocalizationsDa extends AppLocalizations {
   String get forwardingTargetBusy => 'Optagettone';
 
   @override
+  String get forwardingTargetCallFlow => 'Opkaldsflow';
+
+  @override
   String get forwardingTargetExtension => 'Et andet lokalnummer';
 
   @override
   String get forwardingTargetExternal => 'Eksternt nummer';
 
   @override
+  String get forwardingTargetFax => 'Faxboks';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'En regel for $status mangler lokalnummer eller nummer.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menu';
 
   @override
   String get forwardingTargetMissing => 'Vælg et lokalnummer, eller indtast et nummer.';
@@ -3233,6 +3261,15 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Ingen steder, afslut opkaldet';
+
+  @override
+  String get forwardingTargetQueue => 'Kø';
+
+  @override
+  String get forwardingTargetRingGroup => 'Ringegruppe';
+
+  @override
+  String get forwardingTargetUnknown => 'Et mål, du ikke kan se';
 
   @override
   String get forwardingTargetVoicemail => 'Telefonsvarer';
@@ -3246,16 +3283,31 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'I pauser';
+
+  @override
   String get forwardingWhenBusy => 'Ved optaget';
 
   @override
   String get forwardingWhenBusyHint => 'Når du ikke tager flere opkald eller afviser et.';
 
   @override
+  String get forwardingWhenClosed => 'Uden for åbningstid';
+
+  @override
+  String get forwardingWhenHoliday => 'På helligdage';
+
+  @override
   String get forwardingWhenNoAnswer => 'Når ingen svarer';
 
   @override
   String get forwardingWhenNoAnswerHint => 'Efter ringetiden, eller straks når ingen enhed ringer.';
+
+  @override
+  String get forwardingWhenOpen => 'I åbningstiden';
+
+  @override
+  String get forwardingWhenTimes => 'På dage og tidspunkter';
 
   @override
   String get forwardingWhenUnregistered => 'Når ingen enhed er online';
