@@ -24,7 +24,7 @@ import (
 // Two lines that name one provider's server by different host names are at
 // the same provider (engine.Trunk.SameAs, #2728) when the names led to the
 // same addresses right after one of the lines was saved and do so now. That
-// decides whose call it is in multi-company mode, so nothing is read from the
+// decides which line's call it is, so nothing is read from the
 // names themselves, and one that does not resolve agrees with none. A save
 // does not wait for the lookup (#2798): it marks the line, and until
 // Directory.lookUpSaved looked the names up, a new name agrees with none. The
@@ -405,10 +405,6 @@ func sameHosts(ctx context.Context, q store.Querier) ([]hostPair, error) {
 // provider under another name, and which were and cannot be told now. For a
 // line whose new names had no answer yet that is every other one.
 func (s *Store) joinSameHosts(ctx context.Context, snap *snapshot) {
-	if !snap.routing.MultiCompany {
-		snap.sameHosts = nil
-		return
-	}
 	trunks := snap.routing.Trunks
 	inUse := map[string]bool{}
 	for _, t := range trunks {
@@ -466,7 +462,7 @@ func noteSameHosts(before, now *snapshot, at time.Time) {
 			if before != nil {
 				now.parted[p] = at
 			}
-			logging.Logf("calling", "WARN: the lines at %s and %s no longer lead to the same addresses: a call on one for a number of another company on the other is refused", p[0], p[1])
+			logging.Logf("calling", "WARN: the lines at %s and %s no longer lead to the same addresses: a call on one for a number of the other does not reach that number", p[0], p[1])
 		case !was && now.agreed[p]:
 			logging.Logf("calling", "The lines at %s and %s lead to the same addresses again and count as one provider", p[0], p[1])
 		}

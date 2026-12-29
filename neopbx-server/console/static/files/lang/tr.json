@@ -3800,6 +3800,7 @@
     "trace_no_line": "kullanılmadı: hiçbir trunk aramayı alamadı",
     "trace_not_registered": "denenmedi: kayıtlı değil",
     "trace_other_company": "başka bir şirketin numarası",
+    "trace_other_line": "başka bir trunk'ın numarası",
     "trace_own_number": "arayanın numarasını reddetti, bizimkiyle yeniden denendi",
     "trace_refused": "reddedildi",
     "trace_second_server": "ikinci sunucu denendi",

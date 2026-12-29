@@ -57,6 +57,7 @@ const TRACE_KEY: Readonly<Record<string, string>> = {
 	not_registered: 'calls.trace_not_registered',
 	unknown: 'calls.trace_unknown_number',
 	other_company: 'calls.trace_other_company',
+	other_line: 'calls.trace_other_line',
 	loop: 'calls.trace_loop',
 	limit: 'calls.trace_forward_limit',
 	refused: 'calls.trace_refused',

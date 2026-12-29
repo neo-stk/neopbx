@@ -67,6 +67,16 @@ describe('why a call went where it went', () => {
 		]);
 	});
 
+	test('a call that came in on another trunk names both (#3456)', () => {
+		const trunk = { kind: 'incoming_line', target_kind: 'trunk' };
+		expect(
+			say(
+				step({ ...trunk, target_name: 'Telekom', result: 'other_line' }),
+				step({ ...trunk, target_name: 'Plusnet', result: 'taken' })
+			)
+		).toEqual(['0 | Trunk | Telekom | a number of another trunk', '0 | Trunk | Plusnet | took the call']);
+	});
+
 	test('a destination says its kind, an outside number and a hidden one no more than that', () => {
 		expect(
 			say(

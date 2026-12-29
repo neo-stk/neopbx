@@ -3800,6 +3800,7 @@
     "trace_no_line": "não usada: nenhum tronco pôde atender a chamada",
     "trace_not_registered": "não tentado: não registado",
     "trace_other_company": "número de outra empresa",
+    "trace_other_line": "número de outro tronco",
     "trace_own_number": "recusou o número de quem liga, nova tentativa com o nosso",
     "trace_refused": "recusado",
     "trace_second_server": "segundo servidor tentado",

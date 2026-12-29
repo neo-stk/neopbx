@@ -139,7 +139,7 @@ func TestTwoNamesOfOneServerAreOneProvider(t *testing.T) {
 		f.tx(func(tx *store.Tx) error { return access.SetMultiCompany(f.ctx, tx, false) })
 		dns["voip.carrier.example"] = dns["sip.carrier.example"]
 		save(b, "voip.carrier.example")
-		expect("one company", "", "")
+		expect("one company", B, "")
 	})
 }
 
