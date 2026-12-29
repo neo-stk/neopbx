@@ -450,8 +450,9 @@ owner's acceptance run):
   (`sip.trust_ctrl`, `filter_registrar`, `sip whitelist`).
 - Yealink: that `%NULL%` clears a value on every firmware. A Yealink phone keeps what a file leaves out or
   blank (`overwrite_mode` works in a boot file only, and NeoPBX serves none), so the files clear paging
-  groups, the voicemail number, a removed phone book and the login of a handset that is gone by that name. The Auto Provisioning Guide V73.40 says so, V86.60 shows it for one parameter,
-  the guides in between do not mention it.
+  groups, the voicemail number, a removed phone book and the login of a handset that is gone by that
+  name. The Auto Provisioning Guide V73.40 says so, V86.60 shows it for one parameter, the guides in
+  between do not mention it.
 - Older Yealink phones (nobody here has one; the list a person with a T46G checks is in the pull
   request that added them): that firmware 83 takes `static.lang.gui` (V83.10) and the 84 line
   `lang.gui`; that 28.83.0.136 completes TLS 1.2 with an ECDSA certificate and AES-GCM (the guide
@@ -1154,6 +1155,10 @@ request is served only when it identifies itself as the phone did at its last fe
   does the version the phone's own firmware setting tells it to install;
 - the User-Agent with its version and MAC address taken out is the same text.
 
+A phone that gets another MAC address is another phone: it takes a window once, whatever addresses are
+known. Behind a proxy no window opens; there it comes in only while the first contact is open, as a new
+phone does.
+
 Any other request is refused with `identity_changed`, which does not count against the address, so
 one phone after a firmware update to another line cannot lock its office out: open its window once.
 Admin home lists such a phone under **Needs attention** until its next served fetch.
@@ -1452,7 +1457,7 @@ The `phones` table:
 | `known_addresses` | text (JSON) | at most eight |
 | `admin_password` | text | sealed with the server's secret (purpose `neopbx phone admin passwords`); a Mitel phone and a Snom C520 or C620 take its first 15 characters, which the console shows |
 | `redirect` | text | `yealink-rps`, `snom-sraps` or empty |
-| `last_fetch_at`, `last_fetch_address`, `last_fetch_user_agent`, `last_fetch_firmware` | time, text | |
+| `last_fetch_at`, `last_fetch_address`, `last_fetch_user_agent`, `last_fetch_firmware` | time, text | empty again with another MAC address, but for the user agent: without a time it marks that phone |
 | `last_fetch_authorities` | text | the SHA-256 of the authorities the phone holds after its last fetch, separated by spaces; `unchecked` for a model whose file turned the check off, `checked` next to them for an Algo unit whose check is on |
 | `last_fetch_hosts` | text | the hosts the phone's files named that it reaches over TLS, separated by spaces |
 | `last_fetch_config`, `config_waiting_since` | text; time, nullable | the mark of the configuration a DECT base took, and since when it is another one; it starts with `own-folder` for a phone whose file keeps it to its own folder ([The MAC path](#the-mac-path)) |

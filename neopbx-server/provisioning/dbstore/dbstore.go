@@ -111,6 +111,8 @@ func (s *Store) scanPhone(row interface{ Scan(...any) error }) (prov.Phone, erro
 		p.LastFetch = &prov.LastFetch{At: lastAt.Time, Address: lastAddr, UserAgent: lastUA, Firmware: lastFW, IPUIs: strings.Fields(lastIPUIs),
 			Authorities: strings.Fields(lastAuthorities), Hosts: strings.Fields(lastHosts), Config: lastConfig}
 	}
+	// ChangePhoneInTx leaves the user agent of the phone before
+	p.Replaced = lastAt.IsZero() && lastUA != ""
 	p.WaitingSince = waiting.Time
 	p.CreatedAt, p.UpdatedAt = created.Time, updated.Time
 	p.Version = p.UpdatedAt
@@ -454,7 +456,9 @@ func (s *Store) ChangePhoneInTx(ctx context.Context, tx *store.Tx, p prov.Phone,
 		return err
 	}
 	if v.mac != mac {
-		if _, err := tx.Exec(ctx, `UPDATE phones SET last_fetch_at = NULL, last_fetch_address = '', last_fetch_user_agent = '', last_fetch_firmware = '',
+		// last_fetch_user_agent stays: without a time it says that another
+		// phone fetched here before (Phone.Replaced)
+		if _, err := tx.Exec(ctx, `UPDATE phones SET last_fetch_at = NULL, last_fetch_address = '', last_fetch_firmware = '',
 			last_fetch_ipuis = '', last_fetch_authorities = '', last_fetch_hosts = '', last_fetch_config = '', config_waiting_since = NULL,
 			served_endpoint = '' WHERE id = ?`, id); err != nil {
 			return err

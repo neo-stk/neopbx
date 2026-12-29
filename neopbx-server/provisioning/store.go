@@ -124,6 +124,10 @@ type Phone struct {
 	Redirect string
 	// LastFetch is the last file the phone got, nil before the first.
 	LastFetch *LastFetch
+	// Replaced says that the phone took the place of one that had fetched
+	// (UpdatePhone with another MAC address) and has not fetched yet itself:
+	// what is known of the other says nothing about it.
+	Replaced bool
 	// WaitingSince is since when a DECT base's configuration is another one
 	// than the one it fetched last, zero while it is not (Waiting).
 	WaitingSince time.Time
@@ -186,11 +190,6 @@ func (p Phone) Devices() []string {
 	}
 	return out
 }
-
-// replaced reports whether the phone took the place of one that fetched from
-// the known addresses (UpdatePhone with another MAC address) and has not
-// fetched yet itself: they say nothing about it.
-func (p Phone) replaced() bool { return p.LastFetch == nil && len(p.KnownAddresses) > 0 }
 
 // LastFetch is what the phone said when it last got a file.
 type LastFetch struct {
@@ -544,6 +543,7 @@ func (s *MemoryStore) UpdatePhone(_ context.Context, p Phone) error {
 	}
 	if p.MAC != cur.MAC {
 		// Another phone, which has fetched nothing yet
+		p.Replaced = cur.Replaced || cur.LastFetch != nil
 		p.LastFetch, p.WaitingSince = nil, time.Time{}
 	}
 	s.phones[p.ID] = clonePhone(p)
@@ -593,7 +593,7 @@ func (s *MemoryStore) RecordPhoneFetch(_ context.Context, id string, last LastFe
 	default:
 		last.Config = ""
 	}
-	p.LastFetch = &last
+	p.LastFetch, p.Replaced = &last, false
 	if last.Certified {
 		p.CertifiedMAC = p.MAC
 	}

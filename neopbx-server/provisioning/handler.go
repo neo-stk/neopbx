@@ -582,7 +582,7 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 	if fw := ph.Settings.Firmware; fw != nil {
 		pushed = fw.Version
 	}
-	base.identityChanged = ph.replaced() || identityChanged(d, ph.LastFetch, req.UserAgent, ua, pushed)
+	base.identityChanged = ph.Replaced || identityChanged(d, ph.LastFetch, req.UserAgent, ua, pushed)
 	switch {
 	case base.cert == CertInvalid:
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertInvalid, true
@@ -633,8 +633,10 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 	// Outside a window a person opened, the request must identify itself as
 	// the phone did last time: a known address is often a whole office's,
 	// and a window a resync opens is bound to it. Not counted against the
-	// address, so an office is not locked out by one phone
-	if base.identityChanged && !(open && ph.WindowAddress == "") {
+	// address, so an office is not locked out by one phone. Behind a proxy no
+	// window opens: with an open first contact, a phone that took another's
+	// place comes in there as a new one does
+	if base.identityChanged && !(open && ph.WindowAddress == "") && !(req.Proxied && ph.Replaced) {
 		base.status, base.reason = http.StatusNotFound, ReasonIdentity
 		return base
 	}

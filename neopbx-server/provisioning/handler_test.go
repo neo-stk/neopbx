@@ -408,14 +408,52 @@ func TestAnOlderPhoneGetsTheFirmwareAtOnce(t *testing.T) {
 // its place: it needs a window a person opened, once, and is not counted
 // against its office's address until then.
 func TestAReplacedPhoneNeedsAWindow(t *testing.T) {
+	for _, first := range []string{FirstContactWindow, FirstContactOpen} {
+		t.Run(first, func(t *testing.T) { replacedPhone(t, first) })
+	}
+}
+
+// Behind a proxy, where no window opens, an open first contact lets the phone
+// that took another's place in like a new one, once: then it is known.
+func TestAReplacedPhoneBehindAProxy(t *testing.T) {
 	e := newTestEnv(t)
+	e.set.FirstContact = FirstContactOpen
+	ph := e.phone("000413aabb01", "snom-d385", "17")
+	m := e.svc.Catalog.Model(ph.Model)
+	get := func(ua string) int {
+		t.Helper()
+		ph := e.reload(ph.ID)
+		req := e.own(ph, e.svc.Drivers[m.VendorID].Files(m, ph.MAC)[0].Name, ua)
+		req.Proxied = true
+		return e.get(req).status
+	}
+	if status := get(snomUAStr); status != 200 {
+		t.Fatalf("the first phone: %d %+v", status, e.lastFetch())
+	}
+	next := e.reload(ph.ID)
+	next.MAC = "000413aabb02"
+	if err := e.store.UpdatePhone(t.Context(), next); err != nil {
+		t.Fatal(err)
+	}
+	ua := strings.Replace(snomUAStr, "000413AABB01", "000413AABB02", 1)
+	if status := get(ua); status != 200 || !e.lastFetch().IdentityChanged {
+		t.Fatalf("the replacement: %d %+v", status, e.lastFetch())
+	}
+	if status := get(strings.Replace(ua, "10.1.159.12", "8.9.3.80", 1)); status != 404 || e.lastFetch().Reason != ReasonIdentity {
+		t.Fatalf("something else after it: %d %+v", status, e.lastFetch())
+	}
+}
+
+func replacedPhone(t *testing.T, first string) {
+	e := newTestEnv(t)
+	e.set.FirstContact = first
 	ph := e.phone("000413aabb01", "snom-d385", "17")
 	m := e.svc.Catalog.Model(ph.Model)
 	get := func(mac string) (int, Fetch) {
 		t.Helper()
 		ph := e.reload(ph.ID)
-		got := e.get(e.own(ph, e.svc.Drivers[m.VendorID].Files(m, ph.MAC)[0].Name, strings.Replace(snomUAStr, "000413AABB01", mac, 1)))
-		return got.status, e.lastFetch()
+		req := e.own(ph, e.svc.Drivers[m.VendorID].Files(m, ph.MAC)[0].Name, strings.Replace(snomUAStr, "000413AABB01", mac, 1))
+		return e.get(req).status, e.lastFetch()
 	}
 	if status, f := get("000413AABB01"); status != 200 {
 		t.Fatalf("the first phone: %d %+v", status, f)

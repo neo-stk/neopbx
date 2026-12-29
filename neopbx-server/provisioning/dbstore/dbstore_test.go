@@ -347,13 +347,16 @@ func TestAnotherMACAddressHasFetchedNothing(t *testing.T) {
 		if err := f.s.UpdatePhone(f.ctx, p); err != nil {
 			t.Fatal(err)
 		}
-		if p = phone(); p.LastFetch != nil || !p.WaitingSince.IsZero() || !slices.Equal(p.KnownAddresses, []string{"192.0.2.1"}) {
+		if p = phone(); p.LastFetch != nil || !p.Replaced || !p.WaitingSince.IsZero() || !slices.Equal(p.KnownAddresses, []string{"192.0.2.1"}) {
 			t.Fatalf("the new phone has %+v, waits since %s, known %v", p.LastFetch, p.WaitingSince, p.KnownAddresses)
 		}
 		if err := f.s.RecordPhoneFetch(f.ctx, id, prov.LastFetch{At: time.Now()}, ""); err != nil {
 			t.Fatal(err)
 		}
-		if lf := phone().LastFetch; lf == nil || lf.Config != "" || len(lf.IPUIs)+len(lf.Authorities)+len(lf.Hosts) != 0 {
+		if p = phone(); p.Replaced {
+			t.Error("it still counts as not having fetched")
+		}
+		if lf := p.LastFetch; lf == nil || lf.Config != "" || len(lf.IPUIs)+len(lf.Authorities)+len(lf.Hosts) != 0 {
 			t.Fatalf("its first fetch brought back %+v", lf)
 		}
 	})
