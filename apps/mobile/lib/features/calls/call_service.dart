@@ -3941,6 +3941,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         waiting == null &&
         conference == null;
     return CallViewState(
+      id: primary.key,
       fax: fax,
       door: _doorOf(own),
       takeFaxAllowed: takeFaxAllowed,
