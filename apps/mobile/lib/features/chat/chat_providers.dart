@@ -100,12 +100,14 @@ class ChatNotificationStrings {
       replyHint = l10n.chatNotificationReplyHint,
       channelName = l10n.chatNotificationChannel,
       newMessageFallback = l10n.chatNewMessage,
+      sendFailed = l10n.chatSendFailed,
       readLabel = l10n.chatNotificationMarkRead;
 
   final String replyLabel;
   final String replyHint;
   final String channelName;
   final String newMessageFallback;
+  final String sendFailed;
   final String readLabel;
 }
 
@@ -144,6 +146,7 @@ class ChatNotificationStringsNotifier extends Notifier<ChatNotificationStrings> 
         state.replyHint == next.replyHint &&
         state.channelName == next.channelName &&
         state.newMessageFallback == next.newMessageFallback &&
+        state.sendFailed == next.sendFailed &&
         state.readLabel == next.readLabel) {
       return;
     }
@@ -163,6 +166,7 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
     replyHint: strings.replyHint,
     channelName: strings.channelName,
     newMessageFallback: strings.newMessageFallback,
+    sendFailed: strings.sendFailed,
     readLabel: strings.readLabel,
     resolveReadLabel: () async {
       final chosen = ref.read(localeProvider).value;
@@ -257,6 +261,7 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
         replyHint: resolved.replyHint,
         channelName: resolved.channelName,
         newMessageFallback: resolved.newMessageFallback,
+        sendFailed: resolved.sendFailed,
       );
     },
   );

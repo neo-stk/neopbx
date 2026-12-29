@@ -270,8 +270,9 @@ abstract interface class ChatNotificationHandler {
     required String myAccountId,
   });
 
-  /// Sends an inline reply typed inside a notification (queuing into the
-  /// phone system's outbox if offline) and clears the notification.
+  /// Sends an inline reply typed inside a notification and clears the
+  /// notification. Offline it waits in the phone system's outbox; one the
+  /// server refused stays there as not sent, and a notification says so.
   Future<void> handleNotificationReply({
     required String systemId,
     required String conversationId,
@@ -304,7 +305,10 @@ typedef ChatMessagesEnabledChecker = FutureOr<bool> Function();
 /// Callback returning localized notification labels, awaiting cold-start locale
 /// storage when needed.
 typedef ChatNotificationStringsResolver =
-    FutureOr<({String replyLabel, String replyHint, String channelName, String newMessageFallback})> Function();
+    FutureOr<
+      ({String replyLabel, String replyHint, String channelName, String newMessageFallback, String sendFailed})
+    >
+    Function();
 
 /// Default [ChatNotificationHandler] wiring server fetches, per-system cache,
 /// offline outbox fallback and [ChatLocalNotifier].
@@ -322,6 +326,7 @@ class DefaultChatNotificationHandler implements ChatNotificationHandler {
     this.replyHint = 'Write a reply',
     this.channelName = 'Chat messages',
     this.newMessageFallback = 'New message',
+    this.sendFailed = 'The message could not be sent.',
     this.readLabel = 'Mark as read',
     this.resolveReadLabel,
   });
@@ -338,6 +343,7 @@ class DefaultChatNotificationHandler implements ChatNotificationHandler {
   final String replyHint;
   final String channelName;
   final String newMessageFallback;
+  final String sendFailed;
   final String readLabel;
 
   /// The mark-as-read label in the person's language, read when a message
@@ -479,6 +485,7 @@ class DefaultChatNotificationHandler implements ChatNotificationHandler {
     if (trimmed.isEmpty) return;
     final clientId = 'nr-${DateTime.now().millisecondsSinceEpoch}-${++_replySeq}';
     final repo = await resolveRepository(systemId);
+    ApiException? refused;
     if (repo != null) {
       try {
         final sent = await repo.sendMessage(conversationId, body: trimmed, clientId: clientId);
@@ -492,9 +499,7 @@ class DefaultChatNotificationHandler implements ChatNotificationHandler {
         await notifier.cancelConversation(systemId: systemId, conversationId: conversationId);
         return;
       } on ApiException catch (e) {
-        if (e.failure != ApiFailure.network) {
-          return;
-        }
+        if (e.failure != ApiFailure.network) refused = e;
       }
     }
     // Offline: persist reply in the phone system's ordered outbox so it sends on reconnect.
@@ -505,11 +510,32 @@ class DefaultChatNotificationHandler implements ChatNotificationHandler {
           conversationId: conversationId,
           body: trimmed,
           createdAt: DateTime.now().toUtc().toIso8601String(),
-          status: OutboxStatus.queued,
+          status: refused == null ? OutboxStatus.queued : OutboxStatus.failed,
+          error: refused == null ? null : (refused.message.isNotEmpty ? refused.message : refused.failure.name),
         ),
       );
     await cache.writeOutbox(systemId, outbox);
     await notifier.cancelConversation(systemId: systemId, conversationId: conversationId);
+    if (refused == null) return;
+    final strings = await resolveStrings?.call();
+    final text = strings?.sendFailed ?? sendFailed;
+    await notifier.initialize(
+      channelName: strings?.channelName ?? channelName,
+      replyLabel: strings?.replyLabel ?? replyLabel,
+      replyHint: strings?.replyHint ?? replyHint,
+    );
+    await notifier.showMessage(
+      ChatLocalNotification(
+        systemId: systemId,
+        conversationId: conversationId,
+        title: 'NeoPBX',
+        body: text,
+        messageId: clientId,
+        channelName: strings?.channelName ?? channelName,
+        publicBody: text,
+        hidePreview: true,
+      ),
+    );
   }
 
   @override

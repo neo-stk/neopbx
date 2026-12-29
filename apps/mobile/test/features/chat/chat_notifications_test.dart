@@ -137,6 +137,16 @@ void main() {
     expect(outbox.single.status, OutboxStatus.queued);
   });
 
+  test('a reply the server refuses stays in the chat as not sent, and a notification says so', () async {
+    repo.failSend = const ApiException(ApiFailure.refused, status: 429, message: 'Too many requests.');
+    final handler = makeHandler();
+    await handler.handleNotificationReply(systemId: 'fernhill', conversationId: '1', replyText: 'On my way');
+    final kept = (await cache.readOutbox('fernhill')).single;
+    expect((kept.body, kept.status, kept.error), ('On my way', OutboxStatus.failed, 'Too many requests.'));
+    expect(notifier.shown.single.conversationId, '1');
+    expect(notifier.shown.single.body, 'The message could not be sent.');
+  });
+
   test('notification tap cancels notification and opens the conversation', () async {
     final handler = makeHandler();
     await handler.handleNotificationOpen(systemId: 'fernhill', conversationId: '4');
