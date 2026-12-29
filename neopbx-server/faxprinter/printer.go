@@ -645,7 +645,7 @@ func (p *Printer) createOrValidate(m *Message, ctx RequestContext, mode string) 
 		}
 	}
 	if len(name) > 255 {
-		name = name[:255]
+		name = strings.ToValidUTF8(name[:255], "")
 	}
 	status := uint16(statusOK)
 	if len(unsupported) > 0 {
