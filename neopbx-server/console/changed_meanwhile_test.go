@@ -3,6 +3,8 @@ package console
 import (
 	"context"
 	"fmt"
+	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
@@ -73,6 +75,48 @@ func TestAChangeOnAnOldCopyIsRefused(t *testing.T) {
 		mira.headers = map[string]string{"If-Match": `"` + loaded + `"`}
 		mira.do("PATCH", "/api/extensions/"+ext+"/forwarding", map[string]any{"custom_1_name": "Lunch break"}).want(t, 200, "forwarding after a status change")
 		mira.headers = nil
+	})
+}
+
+// Two editors open the same number. What the second one
+// saves on the copy from before is refused, and what the first one changed
+// stays, whatever the second one's form still says.
+func TestARecordOfTheCallPathsOnAnOldCopyIsRefused(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		made := func(path string, body map[string]any) string {
+			t.Helper()
+			return path + "/" + owner.do("POST", path, body).want(t, 201, path).data()["id"].(string)
+		}
+		trunk := made("/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+			"settings": map[string]any{"mode": "address", "host": "192.0.2.10"}})
+		menu := made("/api/ivr-menus", map[string]any{"number": "805", "name": "Reception"})
+		did := made("/api/dids", map[string]any{"number": "+493023125100", "trunk_id": strings.TrimPrefix(trunk, "/api/trunks/")})
+		for _, c := range []struct {
+			path          string
+			first, second map[string]any
+			member        string
+		}{
+			{did, map[string]any{"destination": map[string]any{"kind": "ivr_menu", "id": strings.TrimPrefix(menu, "/api/ivr-menus/")}},
+				map[string]any{"name": "Reception", "destination": nil}, "destination"},
+		} {
+			loaded := owner.do("GET", c.path, nil).want(t, 200, c.path).data()["updated_at"].(string)
+			s.clock.Add(1500e6) // a later updated_at, also on a store that keeps seconds
+			first := owner.do("PATCH", c.path, c.first).want(t, 200, "the first change of "+c.path).data()
+			owner.headers = map[string]string{"If-Match": `"` + loaded + `"`}
+			if a := owner.do("PATCH", c.path, c.second); a.status != 412 || a.code() != "changed_meanwhile" {
+				t.Errorf("%s on an old copy: %d %s", c.path, a.status, a.raw)
+			}
+			owner.headers = nil
+			got := owner.do("GET", c.path, nil).want(t, 200, c.path).data()
+			if !reflect.DeepEqual(got[c.member], first[c.member]) {
+				t.Errorf("%s: %s is %v after the refused save, want %v", c.path, c.member, got[c.member], first[c.member])
+			}
+			owner.headers = map[string]string{"If-Match": `"` + got["updated_at"].(string) + `"`}
+			owner.do("PATCH", c.path, c.second).want(t, 200, "on the copy that holds now")
+			owner.headers = nil
+		}
 	})
 }
 

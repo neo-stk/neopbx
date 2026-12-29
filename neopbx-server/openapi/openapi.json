@@ -25023,7 +25023,8 @@
               "type": "string"
             },
             "description": "The record's id."
-          }
+          },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -25145,6 +25146,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "413": {

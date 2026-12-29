@@ -13,6 +13,7 @@
 	import {
 		createDID,
 		createDIDRange,
+		getDID,
 		updateDID,
 		type DID,
 		type Destination,
@@ -32,8 +33,9 @@
 	import SegmentedFilter from '#lib/ui/SegmentedFilter.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
-	import { createForm } from '#lib/ui/form.svelte.ts';
+	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { changedFields, saveOnTop } from '#lib/util/edits.ts';
 
 	interface Props {
 		/** null adds numbers */
@@ -73,17 +75,31 @@
 	const mine = $derived(startDepartments('number.edit', departments));
 	const start = $derived(adding ? mine.start : '');
 
+	const valuesOf = (d: DID | null): Values => ({
+		number: d ? formatPhone(d.number) : '',
+		first: '',
+		last: '',
+		trunk_id: d?.trunk_id ?? (trunkId || trunks[0]?.id || ''),
+		department_id: d?.department_id ?? '',
+		name: d?.name ?? '',
+		show_name: d?.show_name ?? 'off',
+		destination: d?.destination ?? null
+	});
+	const fieldsOf = (v: Values) => {
+		const department = v.department_id || start;
+		return {
+			trunk_id: v.trunk_id,
+			name: v.name.trim(),
+			show_name: v.show_name,
+			destination: v.destination,
+			...(department ? { department_id: department } : {})
+		};
+	};
+	/** The copy the form was filled from: a save sends what changed on it */
+	let record = untrack(() => did);
+
 	const form = createForm<Values>({
-		initial: untrack(() => ({
-			number: did ? formatPhone(did.number) : '',
-			first: '',
-			last: '',
-			trunk_id: did?.trunk_id ?? (trunkId || trunks[0]?.id || ''),
-			department_id: did?.department_id ?? '',
-			name: did?.name ?? '',
-			show_name: did?.show_name ?? 'off',
-			destination: did?.destination ?? null
-		})),
+		initial: untrack(() => valuesOf(did)),
 		validate: (v) => {
 			const range = rangeSize(v.first, v.last);
 			return {
@@ -96,26 +112,30 @@
 			};
 		},
 		submit: async (v) => {
-			const department = v.department_id || start;
-			const common = {
-				trunk_id: v.trunk_id,
-				name: v.name.trim(),
-				show_name: v.show_name,
-				destination: v.destination,
-				...(department ? { department_id: department } : {})
-			};
-			if (did) {
-				let saved: DID;
-				try {
+			const common = fieldsOf(v);
+			if (record) {
+				const id = record.id;
+				const all = (x: Values) => ({ ...fieldsOf(x), number: toE164(x.number) ?? x.number });
+				const result = await saveOnTop({
+					record,
+					mine: v,
+					valuesOf,
 					// A move that keeps recordings for less needs a step-up (#2891)
-					saved = await withStepUp(() =>
-						updateDID(did.id, { ...common, number: toE164(v.number) ?? v.number })
-					);
-				} catch (err) {
-					if (err instanceof StepUpCancelled) return;
+					send: (mine, d) =>
+						withStepUp(() => updateDID(d.id, changedFields(all(mine), all(valuesOf(d))), d.updated_at)),
+					read: () => getDID(id)
+				}).catch((err: unknown) => {
+					if (err instanceof StepUpCancelled) return null;
 					throw err;
+				});
+				if (!result) return;
+				if ('fresh' in result) {
+					record = result.fresh;
+					form.reset(valuesOf(record));
+					form.values = result.values;
+					throw new FormError(t('errors.changed_meanwhile'));
 				}
-				toast.success(t('numbers.saved_done', { number: phoneText(saved.number) }));
+				toast.success(t('numbers.saved_done', { number: phoneText(result.saved.number) }));
 			} else if (mode === 'range') {
 				const made = await createDIDRange({
 					...common,

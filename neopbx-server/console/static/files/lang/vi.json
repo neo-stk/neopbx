@@ -4922,6 +4922,7 @@
     "tones_rtp": "Âm báo (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Trong lúc đó có người khác đã thay đổi mục này. Trang hiển thị trạng thái hiện tại; các thay đổi của bạn vẫn còn đây. Hãy lưu lại.",
     "connection_message": "Một phần của trang này không đến được, ví dụ vì mạng đã đổi. Máy chủ vẫn ổn: hãy thử lại.",
     "connection_title": "Kết nối bị ngắt khi trang đang tải",
     "error_details": "Chi tiết lỗi",

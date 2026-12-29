@@ -4922,6 +4922,7 @@
     "tones_rtp": "Toni (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Nel frattempo qualcun altro ha modificato questi dati. La pagina mostra lo stato attuale; le tue modifiche sono ancora qui. Salva di nuovo.",
     "connection_message": "Una parte di questa pagina non è arrivata, per esempio perché la rete è cambiata. Il server funziona: riprova.",
     "connection_title": "La connessione si è interrotta mentre la pagina si caricava",
     "error_details": "Dettagli dell'errore",

@@ -72,7 +72,6 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
-	import { keepEdits } from '#lib/people/people.ts';
 	import PasswordLinkView from '#lib/people/PasswordLinkView.svelte';
 	import PersonMark from '#lib/people/PersonMark.svelte';
 	import { applyEvent, deviceWords, markOf, personState } from '#lib/people/reach.ts';
@@ -99,6 +98,7 @@
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import type { FormStatus } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { keepEdits } from '#lib/util/edits.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import AccessSection from './AccessSection.svelte';
 	import DevicesSection from './DevicesSection.svelte';

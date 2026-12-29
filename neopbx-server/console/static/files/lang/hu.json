@@ -4922,6 +4922,7 @@
     "tones_rtp": "Hangok (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Időközben valaki más módosította ezt. Az oldal az aktuális állapotot mutatja; a módosításaid megmaradtak. Mentsd el újra.",
     "connection_message": "Az oldal egy része nem érkezett meg, például mert megváltozott a hálózat. A kiszolgáló rendben van: próbálja újra.",
     "connection_title": "Az oldal betöltése közben megszakadt a kapcsolat",
     "error_details": "Hiba részletei",

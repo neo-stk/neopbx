@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tonlar (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Bu arada başka biri bunu değiştirdi. Sayfa şu anki durumu gösteriyor; değişiklikleriniz hâlâ burada. Yeniden kaydedin.",
     "connection_message": "Bu sayfanın bir kısmı ulaşmadı, örneğin ağ değiştiği için. Sunucu sorunsuz: yeniden deneyin.",
     "connection_title": "Sayfa yüklenirken bağlantı koptu",
     "error_details": "Hata ayrıntıları",

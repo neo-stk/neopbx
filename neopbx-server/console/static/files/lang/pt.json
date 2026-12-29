@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tons (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Entretanto, outra pessoa alterou isto. A página mostra o estado atual; as suas alterações continuam aqui. Guarde novamente.",
     "connection_message": "Uma parte desta página não chegou, por exemplo porque a rede mudou. O servidor está bem: tente de novo.",
     "connection_title": "A ligação caiu enquanto a página carregava",
     "error_details": "Detalhes do erro",

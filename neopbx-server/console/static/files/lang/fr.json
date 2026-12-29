@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tonalités (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Quelqu'un d'autre a modifié ceci entre-temps. La page affiche l'état actuel ; vos modifications sont toujours là. Enregistrez à nouveau.",
     "connection_message": "Une partie de cette page n'est pas arrivée, par exemple parce que le réseau a changé. Le serveur va bien : réessayez.",
     "connection_title": "La connexion a été coupée pendant le chargement de la page",
     "error_details": "Détails de l'erreur",

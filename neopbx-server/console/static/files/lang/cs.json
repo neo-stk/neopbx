@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tóny (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Mezitím to změnil někdo jiný. Stránka ukazuje aktuální stav; tvoje změny tu zůstaly. Ulož znovu.",
     "connection_message": "Část této stránky nedorazila, například protože se změnila síť. Server je v pořádku: zkuste to znovu.",
     "connection_title": "Spojení se při načítání stránky přerušilo",
     "error_details": "Podrobnosti chyby",

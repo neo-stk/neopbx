@@ -4922,6 +4922,7 @@
     "tones_rtp": "Nada (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Sementara itu orang lain mengubah ini. Halaman menampilkan yang berlaku sekarang; perubahan Anda masih ada di sini. Simpan lagi.",
     "connection_message": "Sebagian halaman ini tidak sampai, misalnya karena jaringan berganti. Server baik-baik saja: coba lagi.",
     "connection_title": "Koneksi terputus saat halaman dimuat",
     "error_details": "Detail kesalahan",

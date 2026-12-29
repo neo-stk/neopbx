@@ -247,19 +247,6 @@ export function rangeProblem(start: string, end: string): 'both' | 'digits' | 'l
 	return null;
 }
 
-/**
- * The members of `next` whose value differs from `before`, for a PATCH
- * that sends only what the person changed (a company admin may not send
- * the range or the published flag at all in multi-company mode, P22)
- */
-export function changedOnly<T extends Record<string, unknown>>(before: Partial<T>, next: T): Partial<T> {
-	const out: Partial<T> = {};
-	for (const key of Object.keys(next) as (keyof T)[]) {
-		if (before[key] !== next[key]) out[key] = next[key];
-	}
-	return out;
-}
-
 /** Seconds as whole minutes for a field, and back */
 export const toMinutes = (seconds: number): number => Math.round(seconds / 60);
 export const fromMinutes = (minutes: number): number => Math.round(minutes * 60);
@@ -337,17 +324,4 @@ export function undoPermissions(
 		else back.delete(c.field);
 	}
 	return [...back].sort();
-}
-
-/**
- * A form after the record was loaded again (a live resync): the fresh
- * values, with each field the person edited since the last load (`mine`
- * differs from `was`) kept as they typed it, so nothing unsaved is lost.
- */
-export function keepEdits<T extends object>(fresh: T, mine: T, was: T): T {
-	const out = { ...fresh };
-	for (const key of Object.keys(fresh) as (keyof T)[]) {
-		if (JSON.stringify(mine[key]) !== JSON.stringify(was[key])) out[key] = mine[key];
-	}
-	return out;
 }

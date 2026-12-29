@@ -4922,6 +4922,7 @@
     "tones_rtp": "按键音 (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "其间有人更改了此内容。页面现在显示当前状态；你的更改仍在这里。请再次保存。",
     "connection_message": "此页面的部分内容没有送达,例如因为网络切换。服务器运行正常,请重试。",
     "connection_title": "页面加载时连接中断",
     "error_details": "错误详情",

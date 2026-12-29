@@ -4922,6 +4922,7 @@
     "tones_rtp": "Toner (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "En anden har ændret dette i mellemtiden. Siden viser, hvad der gælder nu; dine ændringer er her stadig. Gem igen.",
     "connection_message": "En del af siden kom ikke frem, fx fordi netværket skiftede. Serveren er i orden: prøv igen.",
     "connection_title": "Forbindelsen blev afbrudt, mens siden indlæste",
     "error_details": "Fejldetaljer",

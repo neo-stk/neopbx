@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tony (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "W międzyczasie ktoś inny to zmienił. Strona pokazuje aktualny stan; Twoje zmiany nadal tu są. Zapisz ponownie.",
     "connection_message": "Część tej strony nie dotarła, na przykład z powodu zmiany sieci. Serwer działa: spróbuj ponownie.",
     "connection_title": "Połączenie zostało przerwane podczas ładowania strony",
     "error_details": "Szczegóły błędu",

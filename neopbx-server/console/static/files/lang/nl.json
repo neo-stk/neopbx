@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tonen (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Iemand anders heeft dit intussen gewijzigd. De pagina toont de huidige stand; je wijzigingen staan er nog. Sla opnieuw op.",
     "connection_message": "Een deel van deze pagina kwam niet aan, bijvoorbeeld omdat het netwerk wisselde. De server is in orde: probeer het opnieuw.",
     "connection_title": "De verbinding viel weg terwijl de pagina laadde",
     "error_details": "Foutdetails",

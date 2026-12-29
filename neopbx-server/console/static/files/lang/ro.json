@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tonuri (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Între timp, altcineva a modificat aceste date. Pagina arată starea actuală; modificările tale sunt încă aici. Salvează din nou.",
     "connection_message": "O parte din această pagină nu a ajuns, de exemplu pentru că s-a schimbat rețeaua. Serverul funcționează: încercați din nou.",
     "connection_title": "Conexiunea s-a întrerupt în timp ce pagina se încărca",
     "error_details": "Detaliile erorii",

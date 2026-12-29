@@ -4922,6 +4922,7 @@
     "tones_rtp": "Äänet (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Joku muu muutti tätä sillä välin. Sivu näyttää nykyisen tilan; muutoksesi ovat yhä tallella. Tallenna uudelleen.",
     "connection_message": "Osa sivusta ei tullut perille, esimerkiksi koska verkko vaihtui. Palvelin on kunnossa: yritä uudelleen.",
     "connection_title": "Yhteys katkesi sivun latautuessa",
     "error_details": "Virheen tiedot",

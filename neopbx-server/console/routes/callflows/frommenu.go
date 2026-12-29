@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -134,7 +135,7 @@ func (h *handlers) fromMenu(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if in.MoveNumbers {
-			err = moveNumbers(ctx, r, tx, menuID, &out)
+			err = moveNumbers(ctx, r, tx, menuID, time.Now(), &out)
 		}
 		return err
 	}) {
@@ -151,7 +152,7 @@ func sameSet(a, b []string) bool {
 
 // moveNumbers sends the numbers that sent calls to the menu to the flow,
 // those the person may change (number.edit in their department).
-func moveNumbers(ctx context.Context, r *http.Request, tx *store.Tx, menu int64, out *FromMenu) error {
+func moveNumbers(ctx context.Context, r *http.Request, tx *store.Tx, menu int64, now time.Time, out *FromMenu) error {
 	rows, err := tx.Query(ctx, `SELECT id, number, department_id FROM dids WHERE destination_kind = ? AND destination_id = ? ORDER BY number`,
 		ivr.Kind, strconv.FormatInt(menu, 10))
 	if err != nil {
@@ -188,8 +189,8 @@ func moveNumbers(ctx context.Context, r *http.Request, tx *store.Tx, menu int64,
 			out.Skipped++
 			continue
 		}
-		if _, err := tx.Exec(ctx, `UPDATE dids SET destination_kind = ?, destination_id = ? WHERE id = ?`,
-			destination.Kind, destination.ID, d.id); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE dids SET destination_kind = ?, destination_id = ?, updated_at = ? WHERE id = ?`,
+			destination.Kind, destination.ID, store.TimeValue(now), d.id); err != nil {
 			return err
 		}
 		if err := auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "did.updated", TargetType: "did",

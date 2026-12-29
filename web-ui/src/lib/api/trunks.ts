@@ -14,7 +14,7 @@
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
 import { allItems } from './pages.ts';
-import { DID, DIDPage } from './schedules.ts';
+import { DID, DIDPage, type HoursFields } from './schedules.ts';
 import { pageOf } from './users.ts';
 
 /* ── Provider templates ── */
@@ -450,8 +450,13 @@ export function getDID(id: string, signal?: AbortSignal): Promise<DID> {
 	return api(wrapped(DID), `/api/dids/${encodeURIComponent(id)}`, { signal });
 }
 
-export function updateDID(id: string, body: DIDFields): Promise<DID> {
-	return api(wrapped(DID), `/api/dids/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+/** With `version` (the copy's updated_at), a change on an older copy is refused with 412 changed_meanwhile */
+export function updateDID(id: string, body: DIDFields & Partial<HoursFields>, version: string): Promise<DID> {
+	return api(wrapped(DID), `/api/dids/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body,
+		headers: { 'If-Match': `"${version}"` }
+	});
 }
 
 export function deleteDID(id: string): Promise<unknown> {
