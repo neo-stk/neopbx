@@ -275,10 +275,11 @@ func (c *Call) originateDeferred(d deferredDial) {
 		// Asterisk would refuse it with two errors in its log (#255)
 		err = ErrNotRegistered
 	} else {
-		err = c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
-			_, err := p.Originate(ctx, d.req)
-			return err
-		})
+		until := c.e.now()
+		if !c.rec.Emergency {
+			until = until.Add(dialAgainFor)
+		}
+		_, err = c.place(d.l, d.req, until)
 	}
 	again := unanswered(err) && !c.rec.Emergency
 	if again {

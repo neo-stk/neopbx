@@ -181,17 +181,12 @@ func (c *Call) takePlace(l *Leg, limit int, req asterisk.OriginateRequest) {
 		return
 	}
 	l.awaitsPlace = false
-	if l.word != nil {
-		// The provider's time to say something begins now
-		c.e.cancel(l.word)
-		c.LeaveSilent(l, l.rest)
-	}
 	c.tryDial(l, req, c.e.now().Add(dialAgainFor))
 }
 
 // afterDial is After for a time that begins with the dial of a leg.
 func (c *Call) afterDial(l *Leg, name string, d time.Duration) {
-	if l.awaitsPlace {
+	if l.unmade {
 		c.AfterDials(name, d)
 		return
 	}

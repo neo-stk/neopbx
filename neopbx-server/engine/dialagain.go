@@ -24,6 +24,9 @@ const (
 	dialAgainFor = 30 * time.Second
 )
 
+// errHungUp says that a leg was hung up before Asterisk answered its dial.
+var errHungUp = errors.New("engine: hung up before Asterisk answered")
+
 // unanswered reports whether a request failed because Asterisk gave no answer:
 // it was not refused, and may still be carried out.
 func unanswered(err error) bool {
@@ -32,6 +35,39 @@ func unanswered(err error) bool {
 		return false
 	}
 	return errors.Is(err, asterisk.ErrUnavailable) || errors.Is(err, context.DeadlineExceeded)
+}
+
+// place sends the dial of a leg to Asterisk beside the loop (soon). Its answer is here in a
+// moment and returned, as if the loop had asked. Without one the leg waits (out): it is not
+// made yet, its events wait too, and dialled goes on with the answer. until is how long a dial
+// that gets none is tried again then.
+func (c *Call) place(l *Leg, req asterisk.OriginateRequest, until time.Time) (out bool, err error) {
+	if c.e.soon(func(ctx context.Context, p asterisk.Port) error {
+		_, err := p.Originate(ctx, req)
+		return err
+	}, func(e error, late bool) {
+		if e != nil {
+			c.Logger().Warn("Asterisk command failed", "op", "originate", "err", e)
+		}
+		if late {
+			c.dialled(l, req, until, e)
+			return
+		}
+		err = e
+	}) {
+		return false, err
+	}
+	c.held++
+	l.unmade, l.asking = true, true
+	return true, nil
+}
+
+// notDialled ends a leg Asterisk made no channel for.
+func (c *Call) notDialled(l *Leg) {
+	l.Result = LegUnavailable
+	l.gone(c.e.now())
+	l.Destroyed = true
+	c.syncLeg(l)
 }
 
 // dialAgain has a leg wait for its next try. The call's ring time begins once no
@@ -108,9 +144,21 @@ func (c *Call) dialled(l *Leg, req asterisk.OriginateRequest, until time.Time, e
 	case err == nil && over:
 		c.dialWent()
 		c.e.lateChannel(req.ID, "leg")
+		if l.answered != nil && !c.ended {
+			l.answered(errHungUp)
+		}
 	case err == nil:
 		l.unmade = false
 		c.dialWent()
+		if l.word != nil {
+			// The provider's time to say something begins now
+			c.e.cancel(l.word)
+			c.LeaveSilent(l, l.rest)
+		}
+		if answered := l.answered; answered != nil {
+			l.answered = nil
+			answered(nil)
+		}
 		for _, ev := range early {
 			c.e.dispatch(l, ev)
 		}
@@ -124,7 +172,16 @@ func (c *Call) dialled(l *Leg, req asterisk.OriginateRequest, until time.Time, e
 	default:
 		c.dialWent()
 		if over {
+			if l.answered != nil && !c.ended {
+				l.answered(err)
+			}
 			return
+		}
+		if answered := l.answered; answered != nil {
+			l.answered = nil
+			c.notDialled(l)
+			answered(err)
+			break
 		}
 		cause := asterisk.CauseSubscriberAbsent
 		switch {
