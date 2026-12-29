@@ -69,18 +69,21 @@ class RecordingsController extends AsyncNotifier<RecordingsState> {
   Future<void> loadMore() async {
     final now = state.value;
     if (now == null || now.loadingMore || !now.hasMore) return;
+    final repo = ref.read(recordingsRepositoryProvider);
     state = AsyncData(RecordingsState(items: now.items, total: now.total, loadingMore: true));
     var items = now.items;
     var total = now.total;
     try {
-      final page = await ref.read(recordingsRepositoryProvider).list(limit: pageSize, offset: now.items.length);
+      final page = await repo.list(limit: pageSize, offset: now.items.length);
       final known = {for (final r in now.items) r.id};
       items = [...now.items, ...page.items.where((r) => known.add(r.id))];
       total = page.items.isEmpty ? items.length : page.total;
     } on Object {
       // The next scroll or tap asks again.
     }
-    if (ref.mounted) state = AsyncData(RecordingsState(items: items, total: total));
+    // Another phone system since: its list has begun anew
+    if (!ref.mounted || !identical(repo, ref.read(recordingsRepositoryProvider))) return;
+    state = AsyncData(RecordingsState(items: items, total: total));
   }
 
   /// Deletes [entry]. It leaves the list only once the server says it is

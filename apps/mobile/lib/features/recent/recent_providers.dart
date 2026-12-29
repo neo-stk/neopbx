@@ -125,10 +125,13 @@ class RecentListController extends AsyncNotifier<RecentListState> {
   Future<void> loadMore() async {
     final current = state.value;
     if (current == null || current.loadingMore || !current.hasMore) return;
+    final repo = ref.read(recentRepositoryProvider);
+    // Another phone system since: its list has begun anew
+    bool stale() => !ref.mounted || !identical(repo, ref.read(recentRepositoryProvider));
     state = AsyncData(current.copyWith(loadingMore: true));
     try {
-      final repo = ref.read(recentRepositoryProvider);
       final page = await repo.listCalls(limit: pageSize, offset: current.items.length);
+      if (stale()) return;
       final latest = state.value ?? current;
       final seenIds = {for (final i in latest.items) i.id};
       final merged = [
@@ -140,6 +143,7 @@ class RecentListController extends AsyncNotifier<RecentListState> {
         latest.copyWith(items: merged, total: page.total, loadingMore: false, noExtension: page.noExtension),
       );
     } on Object {
+      if (stale()) return;
       final latest = state.value;
       if (latest != null) state = AsyncData(latest.copyWith(loadingMore: false));
     }
