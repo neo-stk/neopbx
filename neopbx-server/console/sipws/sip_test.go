@@ -49,6 +49,12 @@ func TestOnlyTheDevicesOwnRequestsPass(t *testing.T) {
 		{"credentials behind a bare CR", sipMsg("REGISTER sip:pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", "To: <sip:dev-web1@pbx.example>",
 			`X-Note: a`+"\r"+`Authorization: Digest username="dev-web2", realm="neopbx"`), errLineEnd},
 		{"a body with bare line feeds", []byte("MESSAGE sip:202@pbx.example SIP/2.0\r\nFrom: <sip:dev-web1@pbx.example>;tag=a\r\nTo: <sip:202@pbx.example>\r\nContent-Length: 18\r\n\r\nline one\nline two\r"), nil},
+		{"the Contact of a client", sipMsg("REGISTER sip:pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", "To: <sip:dev-web1@pbx.example>", `Contact: <sip:q1w2@abc.invalid;transport=ws>;+sip.instance="<urn:uuid:1>";expires=300`), nil},
+		{"a Contact that brings a header", sipMsg("REGISTER sip:pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", "To: <sip:dev-web1@pbx.example>", "Contact: <sip:q1w2@abc.invalid;transport=ws?X-NeoPBX-Callback=stays>"), errContact},
+		{"a short Contact that brings a header", sipMsg("REGISTER sip:pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", "To: <sip:dev-web1@pbx.example>", "m : <sip:q1w2@abc.invalid>, <sip:q1w2@abc.invalid?X-NeoPBX-Callback=stays>"), errContact},
+		{"a folded Contact that brings a header", sipMsg("SIP/2.0 200 OK", "Contact:", " <sip:q1w2@abc.invalid?X-NeoPBX-Callback=stays>"), errContact},
+		{"an answer whose Contact brings a header", sipMsg("SIP/2.0 302 Moved Temporarily", "From: <sip:202@pbx.example>;tag=x", "To: <sip:dev-web1@pbx.example>;tag=y", "Contact: <sip:203@pbx.example?X-NeoPBX-Callback=stays>"), errContact},
+		{"a transfer to a call that waits", sipMsg("REFER sip:asterisk SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=b", "To: <sip:202@pbx.example>;tag=a", "Contact: <sip:q1w2@abc.invalid>", "Refer-To: <sip:203@pbx.example?Replaces=x>"), nil},
 		{"a folded header", sipMsg("INVITE sip:202@pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", " ;x=y", "To: <sip:202@pbx.example>"), errHeaderFolded},
 	}
 	for _, c := range cases {

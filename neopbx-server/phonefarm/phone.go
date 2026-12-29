@@ -695,6 +695,14 @@ func (p *Phone) register(ctx context.Context, expires time.Duration) error {
 	return nil
 }
 
+// RegisterWithContactHeader is Register with a header in the URI of the phone's
+// Contact, which it keeps from then on.
+func (p *Phone) RegisterWithContactHeader(ctx context.Context, name, value string) error {
+	p.contact.Address.Headers = sip.NewParams()
+	p.contact.Address.Headers.Add(name, value)
+	return p.Register(ctx)
+}
+
 // registerOnce sends a REGISTER and returns how long the registrar granted
 // the registration.
 func (p *Phone) registerOnce(ctx context.Context, expires time.Duration) (time.Duration, error) {

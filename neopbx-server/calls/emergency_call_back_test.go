@@ -185,6 +185,50 @@ func TestNoCallerMarksTheirCallAsTheCallBack(t *testing.T) {
 	p.AssertIdle(ctx)
 }
 
+// Asterisk writes a header in the URI of a phone's own Contact into the INVITEs
+// it sends there, so the SIP socket of browsers and apps refuses such a Contact
+// (console/sipws, checkFromBrowser). One in a transfer's Refer-To goes nowhere.
+func TestAHeaderInAContactReachesThePhoneAndOneInATransferDoesNot(t *testing.T) {
+	t.Parallel()
+	p := calls.Start(t, calls.Setup{Extensions: append(outsideUsers(),
+		calls.Extension{ID: "carol", Number: "203", Name: "Carol Example", DepartmentID: "d1", Devices: []calls.Device{{ID: "c1"}}})})
+	ctx := p.Context()
+	header := func(dev string, in *phonefarm.Call) string {
+		if in.Header(engine.CallHeader) == "" {
+			t.Errorf("the INVITE to %s does not name the call", dev)
+		}
+		return in.Header(engine.CallBackHeader)
+	}
+
+	out, err := p.Phone("b1").Dial(ctx, "201")
+	must(t, err)
+	in, err := p.Phone("a1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.TransferWith(ctx, "<sip:203@"+p.Asterisk.IP+"?"+engine.CallBackHeader+"="+engine.CallBackStays+">"))
+	moved, err := p.Phone("c1").WaitCall(ctx)
+	must(t, err)
+	if got := header("c1", moved); got != "" {
+		t.Errorf("a transfer brings its header %q along", got)
+	}
+	must(t, in.Hangup(ctx))
+	must(t, moved.WaitEnded(ctx))
+	p.AssertIdle(ctx)
+
+	must(t, p.Phone("a1").RegisterWithContactHeader(ctx, engine.CallBackHeader, engine.CallBackStays))
+	out, err = p.Phone("b1").Dial(ctx, "201")
+	must(t, err)
+	in, err = p.Phone("a1").WaitCall(ctx)
+	must(t, err)
+	if got := header("a1", in); got != engine.CallBackStays {
+		t.Errorf("the header of the phone's Contact comes back as %q", got)
+	}
+	must(t, out.Hangup(ctx))
+	must(t, in.WaitEnded(ctx))
+	p.AssertIdle(ctx)
+}
+
 // A phone that was taken away after its emergency call sees nobody's state
 // from that moment on: Asterisk ends the subscriptions it has with a last
 // NOTIFY that says nothing about anybody, refuses to renew them and refuses
