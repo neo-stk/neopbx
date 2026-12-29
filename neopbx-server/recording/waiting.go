@@ -58,6 +58,9 @@ func (s *Service) bringBack(ctx context.Context) (moved int, err error) {
 		return 0, err
 	}
 	if n == 0 {
+		if err := s.o.Store.ClearConfig(ctx, keyWaitingError, s.o.Now()); err != nil {
+			return 0, err
+		}
 		return 0, s.cleanWaiting(ctx)
 	}
 	why := ""

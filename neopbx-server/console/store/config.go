@@ -59,6 +59,14 @@ func PutConfig(ctx context.Context, q Querier, key, value string, now time.Time)
 	return PutConfigProved(ctx, q, signinproof.Proof{}, key, value, now)
 }
 
+// ClearConfig empties a setting that is not empty.
+func (d *DB) ClearConfig(ctx context.Context, key string, now time.Time) error {
+	if v, _, err := d.GetConfig(ctx, key); err != nil || v == "" {
+		return err
+	}
+	return PutConfig(ctx, d, key, "", now)
+}
+
 // PutConfigProved is PutConfig with the proof a sign-in setting needs.
 func PutConfigProved(ctx context.Context, q Querier, p signinproof.Proof, key, value string, now time.Time) error {
 	if err := guard(p, key); err != nil {
