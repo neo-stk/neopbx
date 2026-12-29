@@ -1,7 +1,8 @@
 /**
- * An open conversation in the web caller while messages arrive.
+ * An open conversation in the web caller while messages arrive, and what
+ * the chat loads once for every conversation.
  */
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
@@ -10,7 +11,7 @@ import { callerChat } from '../../../src/lib/caller/chat.svelte.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { conv } from '../chat/fixtures.ts';
 
-const api = vi.hoisted(() => ({ listPeople: vi.fn() }));
+const api = vi.hoisted(() => ({ listPeople: vi.fn(), getPreferences: vi.fn() }));
 vi.mock('#lib/api/chat.ts', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/api/chat.ts')>()),
 	...api
@@ -38,4 +39,17 @@ test('a message that arrives leaves the draft, and the extension of the other si
 	await tick();
 	expect(field).toHaveValue('On my way');
 	expect(api.listPeople).toHaveBeenCalledOnce();
+});
+
+test('the accepted files are asked for again after a failure', async () => {
+	api.getPreferences.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ file_types: ['pdf'] });
+	const leave = callerChat.acquire();
+	await waitFor(() => expect(api.getPreferences).toHaveBeenCalledOnce());
+	await tick();
+	leave();
+	const again = callerChat.acquire();
+	await waitFor(() => expect(callerChat.accept).toContain('pdf'));
+	again();
+	callerChat.acquire()();
+	expect(api.getPreferences).toHaveBeenCalledTimes(2);
 });

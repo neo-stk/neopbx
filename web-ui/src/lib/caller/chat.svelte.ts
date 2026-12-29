@@ -52,26 +52,15 @@ class CallerChat {
 		this.refs++;
 		if (this.refs === 1) {
 			this.stopEvents = onConsoleEvents(this.state.onEvent);
-			this.onFocus = () => void this.state.read();
+			this.onFocus = () => {
+				void this.state.read();
+				this.loadMeta();
+			};
 			if (typeof window !== 'undefined') {
 				window.addEventListener('focus', this.onFocus);
 				document.addEventListener('visibilitychange', this.onFocus);
 			}
-			if (!this.loadedMeta) {
-				this.loadedMeta = true;
-				void getPreferences()
-					.then((p) => {
-						this.accept = acceptOf(p.file_types);
-					})
-					.catch(() => undefined);
-				if (can('chat.view')) {
-					void listQuickReplies()
-						.then((p) => {
-							this.quickReplies = p.items;
-						})
-						.catch(() => undefined);
-				}
-			}
+			this.loadMeta();
 		}
 		return () => {
 			this.refs = Math.max(0, this.refs - 1);
@@ -85,6 +74,23 @@ class CallerChat {
 				this.onFocus = null;
 			}
 		};
+	}
+
+	/** The accepted files and the quick replies, once; after a failure the next look at the chat asks again */
+	private loadMeta(): void {
+		if (this.loadedMeta) return;
+		this.loadedMeta = true;
+		const failed = () => {
+			this.loadedMeta = false;
+		};
+		getPreferences().then((p) => {
+			this.accept = acceptOf(p.file_types);
+		}, failed);
+		if (can('chat.view')) {
+			listQuickReplies().then((p) => {
+				this.quickReplies = p.items;
+			}, failed);
+		}
 	}
 
 	address(params: { c?: string | null; show?: Show }): string {
