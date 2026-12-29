@@ -9,9 +9,9 @@ import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import CallerChatThread from '../../../src/lib/caller/CallerChatThread.svelte';
 import { callerChat } from '../../../src/lib/caller/chat.svelte.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
-import { conv } from '../chat/fixtures.ts';
+import { conv, msg } from '../chat/fixtures.ts';
 
-const api = vi.hoisted(() => ({ listPeople: vi.fn(), getPreferences: vi.fn() }));
+const api = vi.hoisted(() => ({ listPeople: vi.fn(), getPreferences: vi.fn(), sendMessage: vi.fn() }));
 vi.mock('#lib/api/chat.ts', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/api/chat.ts')>()),
 	...api
@@ -52,4 +52,23 @@ test('the accepted files are asked for again after a failure', async () => {
 	again();
 	callerChat.acquire()();
 	expect(api.getPreferences).toHaveBeenCalledTimes(2);
+});
+
+test('what is typed while a message is being sent stays in the field', async () => {
+	const c = conv({ kind: 'group' });
+	const s = callerChat.state;
+	s.conversations = [c];
+	s.selectedId = c.id;
+	s.current = c;
+	s.messages = [];
+	let answer: (m: unknown) => void = () => undefined;
+	api.sendMessage.mockReturnValue(new Promise((r) => (answer = r)));
+	render(CallerChatThread);
+	const field = screen.getByRole('textbox');
+	await fireEvent.input(field, { target: { value: 'On my way' } });
+	await fireEvent.keyDown(field, { key: 'Enter' });
+	await fireEvent.input(field, { target: { value: 'On my way, five minutes' } });
+	answer(msg('9', { body: 'On my way' }));
+	await waitFor(() => expect(field).toHaveValue(', five minutes'));
+	expect(api.sendMessage.mock.calls[0]?.[1]).toMatchObject({ body: 'On my way' });
 });
