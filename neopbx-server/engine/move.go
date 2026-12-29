@@ -51,6 +51,15 @@ const TakeHeader = "X-NeoPBX-Take"
 // the call in the API by id instead of by the caller's number.
 const CallHeader = "X-NeoPBX-Call"
 
+// CallBackHeader is the SIP header on an INVITE of a call that may be the
+// emergency service calling back the person the device is of (callsBack). A
+// device at a blocked address rings for such a call and no other
+// (console/sipws).
+const (
+	CallBackHeader = "X-NeoPBX-Callback"
+	CallBackRings  = "rings"
+)
+
 // The errors of a move.
 var (
 	ErrMoveInProgress = errors.New("engine: the call is moving already")

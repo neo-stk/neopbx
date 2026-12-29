@@ -158,7 +158,8 @@ its start (`/api/console/bootstrap`, `/api/console/strings`, `/api/webcaller/me`
 the registration and calls, which the engine checks as above, and no other request, also no call with
 `Replaces`. What counts is the address the client sent the call from, even when it is gone or back from
 somewhere else by the time the engine asks. When nobody knows that address, only an emergency call goes on.
-Other people's calls don't ring there; the emergency service that calls back does. Nobody can sign in from
+Other people's calls don't ring there; the emergency service that calls back does, on every device of the
+person who called: the engine marks such an INVITE with `X-NeoPBX-Callback`. Nobody can sign in from
 there. After failed sign-ins or failed SIP requests the web caller and the apps go on as
 [above](#the-address-list).
 

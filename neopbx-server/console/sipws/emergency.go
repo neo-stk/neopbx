@@ -413,13 +413,23 @@ func (p *Proxy) forEmergencyOnly(l *link) bool {
 }
 
 // ringsInVain reports whether a message is a new call to a device at a blocked
-// address that is not the emergency service calling back.
+// address that is not the emergency service calling back. The engine marks the
+// call back on the INVITE, also for a device that placed no emergency call:
+// another one of the same person.
 func (p *Proxy) ringsInVain(ctx context.Context, deviceID string, msg []byte) bool {
-	if method, inDialog, _ := sipRequest(msg); method != "INVITE" || inDialog {
+	if method, inDialog, _ := sipRequest(msg); method != "INVITE" || inDialog || callsBack(msg) {
 		return false
 	}
 	_, stays := p.staysForEmergency(ctx, deviceID)
 	return !stays
+}
+
+// callsBack reports whether an INVITE of Asterisk has the engine's mark of a
+// possible call back. Asterisk hands no header of the caller on.
+func callsBack(msg []byte) bool {
+	head, _, _ := strings.Cut(string(msg), "\r\n\r\n")
+	name := strings.ToLower(engine.CallBackHeader)
+	return strings.TrimSpace(headerOf(strings.Split(head, "\r\n")[1:], name, name)) != ""
 }
 
 // refusal is the answer with status to a request that is not passed on.
