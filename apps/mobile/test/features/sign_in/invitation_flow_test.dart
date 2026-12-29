@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -32,13 +33,24 @@ class _FakePasskeyCreator implements PasskeyCreator {
   }
 }
 
-/// A computer's keyring that can refuse to keep a session.
-class _Keyring extends MemorySecretStore {
+/// A computer's keyring that can refuse to keep a session, take its time for
+/// one, or be locked: then it finds nothing, and a write asks the person.
+class _Keyring extends MemorySecretStore implements SecretStoreLock {
   bool refuse = false;
+  bool locked = false;
+  Completer<void>? hold;
+  final waits = Completer<void>();
+
+  @override
+  Future<bool> isUnlocked() async => !locked;
 
   @override
   Future<void> write(String key, String value) async {
-    if (refuse && key.startsWith('session.')) throw const SecretStoreException(SecretStoreFailure.locked);
+    if (locked || (refuse && key.startsWith('session.'))) throw const SecretStoreException(SecretStoreFailure.locked);
+    if (hold case final hold? when key.startsWith('session.')) {
+      if (!waits.isCompleted) waits.complete();
+      await hold.future;
+    }
     await super.write(key, value);
   }
 }
@@ -51,6 +63,7 @@ void main() {
   late MemoryInstallKeyStore keys;
   late _FakePasskeyCreator creator;
   late FakeEnrolmentPlatform enrolment;
+  late ProviderSubscription<SignInState> screen;
 
   setUp(() async {
     HttpOverrides.global = null;
@@ -72,7 +85,7 @@ void main() {
         enrolmentPlatformProvider.overrideWithValue(enrolment),
       ],
     );
-    container.listen(signInProvider, (_, _) {});
+    screen = container.listen(signInProvider, (_, _) {});
   });
   tearDown(() async {
     await enrolment.dispose();
@@ -238,9 +251,9 @@ void main() {
 
   // The app closed between the invitation and the own password (#835).
   Future<void> closeApp() async {
-    container.invalidate(signInProvider);
-    container.listen(signInProvider, (_, _) {});
-    await Future<void>.delayed(Duration.zero);
+    screen.close();
+    await container.pump();
+    screen = container.listen(signInProvider, (_, _) {});
   }
 
   test('an app closed during the setup goes on with it at the next start', () async {
@@ -292,6 +305,119 @@ void main() {
     expect(state().step, SignInStep.address);
     expect(keys.keyIds, isEmpty);
     expect(await secrets.read(unfinishedSetupKey), isNull);
+  });
+
+  test('leaving while the phone system is stored forgets the setup, and its key stays', () async {
+    await flow().offerEnrolmentLink(server.mintInvitationLink());
+    await flow().confirmEnrolment();
+    final setupKey = keys.keyIds.single;
+    final hold = secrets.hold = Completer<void>();
+    final done = flow().setupPassword('nora-own-password-7', 'nora-own-password-7');
+    await secrets.waits.future;
+    await closeApp();
+    hold.complete();
+    await done;
+
+    expect(container.read(phoneSystemsProvider).value!.active!.signedIn, isTrue);
+    expect(await secrets.read(unfinishedSetupKey), isNull);
+    expect(await flow().resumeUnfinishedSetup(), isFalse);
+    await flow().cancelSetup();
+    expect(keys.keyIds, [setupKey], reason: 'the phone system signs in with it');
+  });
+
+  test('a setup the app did not get to forget is no setup once its phone system is stored', () async {
+    await flow().offerEnrolmentLink(server.mintInvitationLink());
+    await flow().confirmEnrolment();
+    final saved = (await secrets.read(unfinishedSetupKey))!;
+    await flow().setupPassword('nora-own-password-7', 'nora-own-password-7');
+    expect(state().step, SignInStep.done);
+    await secrets.write(unfinishedSetupKey, saved);
+    await closeApp();
+
+    expect(await flow().resumeUnfinishedSetup(), isFalse);
+    expect(await secrets.read(unfinishedSetupKey), isNull);
+    expect(keys.keyIds, hasLength(1), reason: 'the phone system signs in with it');
+  });
+
+  test('a setup left after the own password only has to be stored at the next start', () async {
+    await flow().offerEnrolmentLink(server.mintInvitationLink());
+    await flow().confirmEnrolment();
+    secrets.refuse = true;
+    await flow().setupPassword('nora-own-password-7', 'nora-own-password-7');
+    expect(state().setupDone, isTrue);
+    await closeApp();
+    expect(await flow().resumeUnfinishedSetup(), isTrue);
+    expect(state().step, SignInStep.setupSignIn);
+    expect(state().setupDone, isTrue, reason: 'no other password is asked for');
+
+    await closeApp();
+    secrets.refuse = false;
+    expect(await flow().resumeUnfinishedSetup(), isTrue);
+    expect(state().step, SignInStep.done);
+  });
+
+  test('a password the server took although its answer got lost finishes the setup', () async {
+    await flow().offerEnrolmentLink(server.mintInvitationLink());
+    await flow().confirmEnrolment();
+    secrets.refuse = true;
+    await flow().setupPassword('nora-own-password-7', 'nora-own-password-7');
+    final saved = jsonDecode((await secrets.read(unfinishedSetupKey))!) as Map<String, Object?>..remove('done');
+    await secrets.write(unfinishedSetupKey, jsonEncode(saved));
+    secrets.refuse = false;
+    await closeApp();
+    expect(await flow().resumeUnfinishedSetup(), isTrue);
+    expect(state().setupDone, isFalse);
+    await flow().setupPassword('nora-own-password-7', 'nora-own-password-7');
+    expect(state().step, SignInStep.done);
+  });
+
+  test('a session renewed while the phone system is stored is the one the next try goes on with', () async {
+    await flow().offerEnrolmentLink(server.mintInvitationLink());
+    await flow().confirmEnrolment();
+    secrets.refuse = true;
+    final bootstrap = Completer<void>();
+    server.holds['GET /api/console/bootstrap'] = bootstrap.future;
+    final first = flow().setupPassword('nora-own-password-7', 'nora-own-password-7');
+    while (!server.requests.contains('GET /api/console/bootstrap')) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    server.endAppAccess();
+    bootstrap.complete();
+    await first;
+    expect(server.requests.where((r) => r == 'POST /api/app/refresh'), hasLength(2));
+    expect(state().setupDone, isTrue);
+
+    secrets.refuse = false;
+    await flow().finishSetup();
+    expect(state().problem, isNull);
+    expect(state().step, SignInStep.done);
+    expect(server.activeAppSessionIds, hasLength(1), reason: 'the server did not end the session');
+  });
+
+  test('a setup whose session the server ended stores no phone system', () async {
+    await flow().offerEnrolmentLink(server.mintInvitationLink());
+    await flow().confirmEnrolment();
+    secrets.refuse = true;
+    await flow().setupPassword('nora-own-password-7', 'nora-own-password-7');
+    secrets.refuse = false;
+    server.endAppSessions();
+    await flow().finishSetup();
+    expect(state().problem, SignInProblem.inviteInvalid);
+    expect(container.read(phoneSystemsProvider).value!.systems, isEmpty);
+    expect(await secrets.read(unfinishedSetupKey), isNull);
+  });
+
+  test('a locked keyring is said before the invitation is spent', () async {
+    await flow().offerEnrolmentLink(server.mintInvitationLink());
+    secrets.locked = true;
+    await flow().confirmEnrolment();
+    expect(state().problem, SignInProblem.noKeyring);
+    expect(server.requests, isNot(contains('POST /api/app/sign-in/invitation')));
+
+    secrets.locked = false;
+    await flow().confirmEnrolment();
+    expect(state().step, SignInStep.setupSignIn);
+    expect(await secrets.read('keyring.probe'), isNull);
   });
 
   test('leaving the setup signs the install out', () async {
