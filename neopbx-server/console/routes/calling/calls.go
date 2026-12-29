@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonebook"
 )
 
 // A person's own calls need no permission: the journal and the live list
@@ -157,6 +158,16 @@ func (h *handlers) listCalls(w http.ResponseWriter, r *http.Request) {
 	if err := calling.ResolveCallListMeta(r.Context(), h.d.Store, items, acc); err != nil {
 		routeutil.Internal(w, r, "meta", err)
 		return
+	}
+	if f.OnlyOwn && len(items) > 0 {
+		v, err := phonebook.ViewerOf(r.Context(), h.d.Store, authn.From(r).Account.ID, authn.Grants(r))
+		if err == nil {
+			err = calling.NameByBook(r.Context(), h.d.Store, v, items)
+		}
+		if err != nil {
+			routeutil.Internal(w, r, "names", err)
+			return
+		}
 	}
 	kit.OK(w, r, page(items, total, limit, offset))
 }

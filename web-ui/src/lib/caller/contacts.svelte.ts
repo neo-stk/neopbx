@@ -7,8 +7,15 @@
 import { ApiError } from '#lib/api/client.ts';
 import { listPhonebook, type PhonebookEntry, type PhonebookScope } from '#lib/api/phonebook.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
+import { recent } from './recent.svelte.ts';
 
 export const bookVersion = $state({ at: 0 });
+
+/** A contact was saved or deleted here: the call list takes its names from the phonebooks too */
+export function bookChanged(): void {
+	bookVersion.at++;
+	void recent.reload();
+}
 
 const PAGE = 200;
 

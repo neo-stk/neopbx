@@ -27551,7 +27551,7 @@
                 "false"
               ]
             },
-            "description": "true for one's own calls only: those of the extension one has and of the ones one had, while they were one's own. extension_id is not read then."
+            "description": "true for one's own calls only: those of the extension one has and of the ones one had, while they were one's own. extension_id is not read then. An outside number that is in a phonebook one sees has the name from there, else the one of the time of the call."
           },
           {
             "name": "extension_id",

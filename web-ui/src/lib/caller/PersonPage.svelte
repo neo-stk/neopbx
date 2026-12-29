@@ -38,7 +38,7 @@
 		samePhoneNumber
 	} from './chat-peer.ts';
 	import ContactForm from './ContactForm.svelte';
-	import { bookVersion } from './contacts.svelte.ts';
+	import { bookChanged, bookVersion } from './contacts.svelte.ts';
 	import { callerFax } from './fax.svelte.ts';
 	import Glyph from './Glyph.svelte';
 	import { canCall, onTheLine, takesCall, transferable } from './handover.ts';
@@ -237,19 +237,19 @@
 		filling = false;
 		ui.say(t(created ? 'webcaller.contacts.added' : 'webcaller.contacts.saved', { name: e.display_name }));
 		caller.contactSaved(e);
-		bookVersion.at++;
+		bookChanged();
 	}
 	function added(c: LookupContact) {
 		filling = false;
 		ui.say(t('webcaller.contacts.added_at', { name: c.name || c.company, provider: c.provider_name }));
 		caller.contactAdded(c, party.number);
-		bookVersion.at++;
+		bookChanged();
 	}
 	function deleted() {
 		if (entry) caller.contactGone(entry.id);
 		entry = null;
 		filling = false;
-		bookVersion.at++;
+		bookChanged();
 		if (party.entry) ui.selected = null;
 	}
 </script>
