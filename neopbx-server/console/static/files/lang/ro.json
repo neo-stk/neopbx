@@ -14048,7 +14048,6 @@
       "add_to": "Adaugă la",
       "added": "{name} a fost adăugat.",
       "added_at": "{name} a fost adăugat la {provider}.",
-      "call_kind": "Sună: {kind}",
       "colleagues_failed": "Colegii nu au putut fi încărcați.",
       "company": "Firmă",
       "delete": "Șterge",
@@ -14229,8 +14228,7 @@
       "change_failed": "Starea nu a putut fi schimbată.",
       "changed": "Starea ta este acum {status}.",
       "custom_1": "Prânz",
-      "custom_2": "Deplasare",
-      "forwarding": "Reguli de redirecționare"
+      "custom_2": "Deplasare"
     },
     "take_over": "Folosește telefonul aici",
     "title": "Telefon",

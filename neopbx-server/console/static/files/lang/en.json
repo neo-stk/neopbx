@@ -14045,7 +14045,6 @@
       "add_to": "Add to",
       "added": "{name} was added.",
       "added_at": "{name} was added at {provider}.",
-      "call_kind": "Call {kind}",
       "colleagues_failed": "The colleagues could not be loaded.",
       "company": "Company",
       "delete": "Delete",
@@ -14226,8 +14225,7 @@
       "change_failed": "The status could not be changed.",
       "changed": "Your status is {status} now.",
       "custom_1": "Lunch",
-      "custom_2": "Business trip",
-      "forwarding": "Forwarding rules"
+      "custom_2": "Business trip"
     },
     "take_over": "Use the phone here",
     "title": "Phone",

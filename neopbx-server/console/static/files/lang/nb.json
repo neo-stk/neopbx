@@ -14045,7 +14045,6 @@
       "add_to": "Legg til i",
       "added": "{name} ble lagt til.",
       "added_at": "{name} ble lagt til hos {provider}.",
-      "call_kind": "Ring {kind}",
       "colleagues_failed": "Kollegene kunne ikke lastes inn.",
       "company": "Firma",
       "delete": "Slett",
@@ -14226,8 +14225,7 @@
       "change_failed": "Statusen kunne ikke endres.",
       "changed": "Statusen din er nå {status}.",
       "custom_1": "Lunsj",
-      "custom_2": "Forretningsreise",
-      "forwarding": "Viderekoblingsregler"
+      "custom_2": "Forretningsreise"
     },
     "take_over": "Bruk telefonen her",
     "title": "Telefon",

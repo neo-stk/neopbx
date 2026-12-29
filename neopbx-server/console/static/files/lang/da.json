@@ -14045,7 +14045,6 @@
       "add_to": "Føj til",
       "added": "{name} blev tilføjet.",
       "added_at": "{name} blev tilføjet hos {provider}.",
-      "call_kind": "Ring til {kind}",
       "colleagues_failed": "Kollegerne kunne ikke indlæses.",
       "company": "Firma",
       "delete": "Slet",
@@ -14226,8 +14225,7 @@
       "change_failed": "Status kunne ikke ændres.",
       "changed": "Din status er nu {status}.",
       "custom_1": "Frokost",
-      "custom_2": "Forretningsrejse",
-      "forwarding": "Viderestillingsregler"
+      "custom_2": "Forretningsrejse"
     },
     "take_over": "Brug telefonen her",
     "title": "Telefon",

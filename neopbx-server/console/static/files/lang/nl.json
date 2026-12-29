@@ -14045,7 +14045,6 @@
       "add_to": "Toevoegen aan",
       "added": "{name} is toegevoegd.",
       "added_at": "{name} is toegevoegd bij {provider}.",
-      "call_kind": "{kind} bellen",
       "colleagues_failed": "De collega's konden niet worden geladen.",
       "company": "Bedrijf",
       "delete": "Verwijderen",
@@ -14226,8 +14225,7 @@
       "change_failed": "De status kon niet worden gewijzigd.",
       "changed": "Je status is nu {status}.",
       "custom_1": "Lunch",
-      "custom_2": "Zakenreis",
-      "forwarding": "Doorschakelregels"
+      "custom_2": "Zakenreis"
     },
     "take_over": "De telefoon hier gebruiken",
     "title": "Telefoon",

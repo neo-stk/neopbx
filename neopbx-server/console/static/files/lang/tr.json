@@ -14045,7 +14045,6 @@
       "add_to": "Şuraya ekle",
       "added": "{name} eklendi.",
       "added_at": "{name}, {provider} üzerinde eklendi.",
-      "call_kind": "Ara: {kind}",
       "colleagues_failed": "İş arkadaşları yüklenemedi.",
       "company": "Şirket",
       "delete": "Sil",
@@ -14226,8 +14225,7 @@
       "change_failed": "Durum değiştirilemedi.",
       "changed": "Durumun artık {status}.",
       "custom_1": "Öğle yemeği",
-      "custom_2": "İş seyahati",
-      "forwarding": "Yönlendirme kuralları"
+      "custom_2": "İş seyahati"
     },
     "take_over": "Telefonu burada kullan",
     "title": "Telefon",

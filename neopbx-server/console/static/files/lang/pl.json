@@ -14051,7 +14051,6 @@
       "add_to": "Dodaj do",
       "added": "Dodano: {name}.",
       "added_at": "Dodano u {provider}: {name}.",
-      "call_kind": "Zadzwoń: {kind}",
       "colleagues_failed": "Nie udało się wczytać współpracowników.",
       "company": "Firma",
       "delete": "Usuń",
@@ -14232,8 +14231,7 @@
       "change_failed": "Nie udało się zmienić statusu.",
       "changed": "Twój status to teraz: {status}.",
       "custom_1": "Obiad",
-      "custom_2": "Podróż służbowa",
-      "forwarding": "Reguły przekierowania"
+      "custom_2": "Podróż służbowa"
     },
     "take_over": "Używaj telefonu tutaj",
     "title": "Telefon",

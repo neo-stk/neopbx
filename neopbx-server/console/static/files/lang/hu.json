@@ -14045,7 +14045,6 @@
       "add_to": "Hozzáadás ehhez",
       "added": "{name} hozzáadva.",
       "added_at": "{name} hozzáadva itt: {provider}.",
-      "call_kind": "Hívás: {kind}",
       "colleagues_failed": "A kollégákat nem sikerült betölteni.",
       "company": "Cég",
       "delete": "Törlés",
@@ -14226,8 +14225,7 @@
       "change_failed": "Az állapotot nem sikerült módosítani.",
       "changed": "Az állapotod mostantól: {status}.",
       "custom_1": "Ebéd",
-      "custom_2": "Üzleti út",
-      "forwarding": "Átirányítási szabályok"
+      "custom_2": "Üzleti út"
     },
     "take_over": "A telefon használata itt",
     "title": "Telefon",

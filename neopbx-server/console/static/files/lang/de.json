@@ -14045,7 +14045,6 @@
       "add_to": "Hinzufügen zu",
       "added": "{name} wurde hinzugefügt.",
       "added_at": "{name} wurde bei {provider} hinzugefügt.",
-      "call_kind": "{kind} anrufen",
       "colleagues_failed": "Die Kollegen konnten nicht geladen werden.",
       "company": "Firma",
       "delete": "Löschen",
@@ -14226,8 +14225,7 @@
       "change_failed": "Der Status konnte nicht geändert werden.",
       "changed": "Dein Status ist jetzt {status}.",
       "custom_1": "Mittagspause",
-      "custom_2": "Dienstreise",
-      "forwarding": "Weiterleitungsregeln"
+      "custom_2": "Dienstreise"
     },
     "take_over": "Telefon hier nutzen",
     "title": "Telefon",

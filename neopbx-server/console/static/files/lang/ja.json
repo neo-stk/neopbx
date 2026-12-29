@@ -14045,7 +14045,6 @@
       "add_to": "追加先",
       "added": "{name} を追加しました。",
       "added_at": "{name} を {provider} に追加しました。",
-      "call_kind": "発信: {kind}",
       "colleagues_failed": "同僚を読み込めませんでした。",
       "company": "会社",
       "delete": "削除",
@@ -14226,8 +14225,7 @@
       "change_failed": "状態を変更できませんでした。",
       "changed": "状態は {status} になりました。",
       "custom_1": "昼休み",
-      "custom_2": "出張",
-      "forwarding": "転送ルール"
+      "custom_2": "出張"
     },
     "take_over": "ここで電話を使う",
     "title": "電話",

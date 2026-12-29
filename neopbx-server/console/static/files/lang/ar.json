@@ -14054,7 +14054,6 @@
       "add_to": "إضافة إلى",
       "added": "تمت إضافة {name}.",
       "added_at": "تمت إضافة {name} لدى {provider}.",
-      "call_kind": "اتصال: {kind}",
       "colleagues_failed": "تعذر تحميل الزملاء.",
       "company": "الشركة",
       "delete": "حذف",
@@ -14235,8 +14234,7 @@
       "change_failed": "تعذر تغيير الحالة.",
       "changed": "حالتك الآن {status}.",
       "custom_1": "الغداء",
-      "custom_2": "رحلة عمل",
-      "forwarding": "قواعد التحويل"
+      "custom_2": "رحلة عمل"
     },
     "take_over": "استخدام الهاتف هنا",
     "title": "الهاتف",

@@ -1,5 +1,5 @@
 /**
- * The plain shapes the call components take. A container (CallArea in the
+ * The plain shapes the call components take. A container (CallHost in the
  * layout, the kit, a test) fills them from the softphone; the components
  * draw them and call back. docs/caller-design.md lists which part fills
  * which member.

@@ -14045,7 +14045,6 @@
       "add_to": "Tambahkan ke",
       "added": "{name} ditambahkan.",
       "added_at": "{name} ditambahkan di {provider}.",
-      "call_kind": "Panggil: {kind}",
       "colleagues_failed": "Rekan kerja tidak dapat dimuat.",
       "company": "Perusahaan",
       "delete": "Hapus",
@@ -14226,8 +14225,7 @@
       "change_failed": "Status tidak dapat diubah.",
       "changed": "Statusmu sekarang {status}.",
       "custom_1": "Makan siang",
-      "custom_2": "Perjalanan dinas",
-      "forwarding": "Aturan pengalihan"
+      "custom_2": "Perjalanan dinas"
     },
     "take_over": "Gunakan telepon di sini",
     "title": "Telepon",

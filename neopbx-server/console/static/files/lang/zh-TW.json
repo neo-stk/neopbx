@@ -14045,7 +14045,6 @@
       "add_to": "加入到",
       "added": "已新增 {name}。",
       "added_at": "已在 {provider} 新增 {name}。",
-      "call_kind": "撥打：{kind}",
       "colleagues_failed": "無法載入同事。",
       "company": "公司",
       "delete": "刪除",
@@ -14226,8 +14225,7 @@
       "change_failed": "無法變更狀態。",
       "changed": "你的狀態現在是 {status}。",
       "custom_1": "午餐",
-      "custom_2": "出差",
-      "forwarding": "轉接規則"
+      "custom_2": "出差"
     },
     "take_over": "在這裡使用電話",
     "title": "電話",

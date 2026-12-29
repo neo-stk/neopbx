@@ -14045,7 +14045,6 @@
       "add_to": "Lägg till i",
       "added": "{name} lades till.",
       "added_at": "{name} lades till hos {provider}.",
-      "call_kind": "Ring {kind}",
       "colleagues_failed": "Kollegorna kunde inte läsas in.",
       "company": "Företag",
       "delete": "Ta bort",
@@ -14226,8 +14225,7 @@
       "change_failed": "Statusen kunde inte ändras.",
       "changed": "Din status är nu {status}.",
       "custom_1": "Lunch",
-      "custom_2": "Tjänsteresa",
-      "forwarding": "Regler för vidarekoppling"
+      "custom_2": "Tjänsteresa"
     },
     "take_over": "Använd telefonen här",
     "title": "Telefon",

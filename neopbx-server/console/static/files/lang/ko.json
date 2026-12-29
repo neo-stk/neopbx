@@ -14045,7 +14045,6 @@
       "add_to": "추가할 곳",
       "added": "{name}을(를) 추가했습니다.",
       "added_at": "{provider}에 {name}을(를) 추가했습니다.",
-      "call_kind": "전화 걸기: {kind}",
       "colleagues_failed": "동료를 불러올 수 없습니다.",
       "company": "회사",
       "delete": "삭제",
@@ -14226,8 +14225,7 @@
       "change_failed": "상태를 바꿀 수 없습니다.",
       "changed": "이제 상태는 {status}입니다.",
       "custom_1": "점심",
-      "custom_2": "출장",
-      "forwarding": "착신 전환 규칙"
+      "custom_2": "출장"
     },
     "take_over": "여기서 전화 사용",
     "title": "전화",

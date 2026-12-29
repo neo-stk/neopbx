@@ -14045,7 +14045,6 @@
       "add_to": "Lisää kohteeseen",
       "added": "{name} lisättiin.",
       "added_at": "{name} lisättiin palveluun {provider}.",
-      "call_kind": "Soita: {kind}",
       "colleagues_failed": "Kollegoita ei voitu ladata.",
       "company": "Yritys",
       "delete": "Poista",
@@ -14226,8 +14225,7 @@
       "change_failed": "Tilaa ei voitu muuttaa.",
       "changed": "Tilasi on nyt {status}.",
       "custom_1": "Lounas",
-      "custom_2": "Työmatka",
-      "forwarding": "Soitonsiirtosäännöt"
+      "custom_2": "Työmatka"
     },
     "take_over": "Käytä puhelinta tässä",
     "title": "Puhelin",

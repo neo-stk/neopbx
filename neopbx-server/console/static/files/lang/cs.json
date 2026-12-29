@@ -14048,7 +14048,6 @@
       "add_to": "Přidat do",
       "added": "Přidáno: {name}.",
       "added_at": "Přidáno u {provider}: {name}.",
-      "call_kind": "Volat: {kind}",
       "colleagues_failed": "Kolegy se nepodařilo načíst.",
       "company": "Firma",
       "delete": "Smazat",
@@ -14229,8 +14228,7 @@
       "change_failed": "Stav se nepodařilo změnit.",
       "changed": "Váš stav je teď: {status}.",
       "custom_1": "Oběd",
-      "custom_2": "Služební cesta",
-      "forwarding": "Pravidla přesměrování"
+      "custom_2": "Služební cesta"
     },
     "take_over": "Používat telefon zde",
     "title": "Telefon",

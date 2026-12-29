@@ -14045,7 +14045,6 @@
       "add_to": "Adicionar a",
       "added": "{name} foi adicionado.",
       "added_at": "{name} foi adicionado em {provider}.",
-      "call_kind": "Ligar: {kind}",
       "colleagues_failed": "Não foi possível carregar os colegas.",
       "company": "Empresa",
       "delete": "Eliminar",
@@ -14226,8 +14225,7 @@
       "change_failed": "Não foi possível alterar o estado.",
       "changed": "O seu estado é agora {status}.",
       "custom_1": "Almoço",
-      "custom_2": "Viagem de trabalho",
-      "forwarding": "Regras de reencaminhamento"
+      "custom_2": "Viagem de trabalho"
     },
     "take_over": "Usar o telefone aqui",
     "title": "Telefone",

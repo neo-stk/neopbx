@@ -14045,7 +14045,6 @@
       "add_to": "Thêm vào",
       "added": "Đã thêm {name}.",
       "added_at": "Đã thêm {name} tại {provider}.",
-      "call_kind": "Gọi: {kind}",
       "colleagues_failed": "Không thể tải danh sách đồng nghiệp.",
       "company": "Công ty",
       "delete": "Xóa",
@@ -14226,8 +14225,7 @@
       "change_failed": "Không thể đổi trạng thái.",
       "changed": "Trạng thái của bạn giờ là {status}.",
       "custom_1": "Ăn trưa",
-      "custom_2": "Đi công tác",
-      "forwarding": "Quy tắc chuyển tiếp"
+      "custom_2": "Đi công tác"
     },
     "take_over": "Dùng điện thoại ở đây",
     "title": "Điện thoại",
