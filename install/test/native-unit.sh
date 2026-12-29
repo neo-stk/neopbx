@@ -730,6 +730,86 @@ state_set asterisk_changed_by 0.0.7 new_key 1
 check "several values go in at once" "0.0.7 1 1" "$(state_get asterisk_changed_by) $(state_get new_key) $(grep -c '^asterisk_changed_by=' "$ROOT/opt/neopbx/state")"
 state_set asterisk_changed_by "" new_key ""
 
+# A cut after each rename of an update, of one that fails and of a rollback:
+# the unit finds an Asterisk to start, and the manager's next run leaves trees
+# and state that belong together. Trees of 1.4.0 and older do not say which
+# tarball they are of.
+A=$ROOT/opt/neopbx/asterisk
+pre=$(asterisk_unit | sed -n "s/^ExecStartPre=-+\/bin\/sh -c '\(.*\)'$/\1/p" | sed "s#/opt/neopbx#$ROOT/opt/neopbx#g")
+sha1=$(sha256 "$work/t1.tar.gz") sha2=$(sha256 "$work/t2.tar.gz")
+one="24.0.0-111111111111 $sha1" two="24.0.0-222222222222 $sha2"
+trees() { # AGE: 0.0.8 with the first build runs, as after an install
+	rm -rf "$A" "$A".*
+	unpack_asterisk "$work/t1.tar.gz" >/dev/null && swap_asterisk "$work/t1.tar.gz"
+	[ "$1" = new ] || rm "$A/share/neopbx/tarball.sha256"
+}
+# shellcheck disable=SC2329 # the stubs run inside the functions
+cut_after() { # RENAMES COMMAND...: whether it was cut
+	(
+		left=$1
+		shift
+		mv() {
+			command mv "$@"
+			case "$*" in *asterisk.*) left=$((left - 1)) ;; esac
+			[ "$left" -gt 0 ] || exit 9
+		}
+		systemctl() { :; }
+		active() { return 1; }
+		journal() { :; }
+		"$@"
+	) >/dev/null 2>&1
+	[ $? = 9 ] && echo cut || echo through
+}
+matches() { # the build in place, what the state says, and whether both agree
+	local say=wrong with
+	with="$(tree_ref "$A") $(state_get asterisk_sha256)"
+	[ "$with" != "$one" ] || say=one
+	[ "$with" != "$two" ] || say=two
+	[ "$(state_get asterisk_ref)" = "$(tree_ref "$A")" ] || say=wrong
+	if [ "$say" = two ] && [ "$(tree_ref "$A.prev") $(state_get asterisk_prev_sha256)" != "$one" ]; then say="two, before it wrong"; fi
+	echo "$say, back from [$(state_get asterisk_changed_by)] $(cd "$A/.." && echo asterisk.*)"
+}
+for age in new old; do
+	for renames in 1 2; do
+		trees "$age"
+		unpack_asterisk "$work/t2.tar.gz" >/dev/null
+		cut=$(NEW_SERVER_VERSION=0.0.9 cut_after "$renames" swap_asterisk "$work/t2.tar.gz")
+		sh -c "$pre" 2>/dev/null
+		started=$(yes_no "$A/sbin/asterisk" -V)
+		(binary_version() { echo 0.0.9; }; put_right_asterisk) >/dev/null
+		case $renames in 1) want="one, back from [] asterisk.new" ;; 2) want="two, back from [0.0.9] asterisk.prev" ;; esac
+		check "an update cut after rename $renames, trees of an $age release: one starts, and all agree" "cut yes $want" "$cut $started $(matches)"
+	done
+	for renames in 1 2 3; do
+		trees "$age"
+		unpack_asterisk "$work/t2.tar.gz" >/dev/null
+		NEW_SERVER_VERSION=0.0.9 swap_asterisk "$work/t2.tar.gz"
+		cut=$(wait_asterisk() { :; }; cut_after "$renames" rollback_asterisk 0.0.9 0.0.8)
+		sh -c "$pre" 2>/dev/null
+		started=$(yes_no "$A/sbin/asterisk" -V)
+		(binary_version() { echo 0.0.8; }; put_right_asterisk) >/dev/null
+		case $renames in
+		1) want="two, back from [0.0.9] asterisk.prev" ;;
+		*) want="one, back from [0.0.8] asterisk.prev" ;;
+		esac
+		check "a rollback cut after rename $renames, trees of an $age release: one starts, and all agree" "cut yes $want" "$cut $started $(matches)"
+	done
+	# The first of them unpacks the build, two swap it in
+	for renames in 4 5; do
+		trees "$age"
+		cut=$(wait_asterisk() { return 1; }; NEW_SERVER_VERSION=0.0.9 NEW_ASTERISK_REF=two NEW_TARBALL=$work/t2.tar.gz cut_after "$renames" update_asterisk)
+		sh -c "$pre" 2>/dev/null
+		started=$(yes_no "$A/sbin/asterisk" -V)
+		(binary_version() { echo 0.0.9; }; put_right_asterisk) >/dev/null
+		check "an update that fails and is cut after rename $renames, trees of an $age release: the one before is back" "cut yes one, back from [] asterisk.*" \
+			"$cut $started $(matches)"
+	done
+done
+trees new
+before=$(cat "$ROOT/opt/neopbx/state")
+put_right_asterisk
+check "without a cut nothing changes" "$before" "$(cat "$ROOT/opt/neopbx/state")"
+
 sed -i '/NEOPBX_DATABASE_URL/d' "$env_file"
 mkdir -p "$ROOT/var/lib/neopbx"
 echo "the database" >"$ROOT/var/lib/neopbx/neopbx.db"

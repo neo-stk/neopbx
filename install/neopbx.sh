@@ -2242,6 +2242,9 @@ Type=simple
 User=$ASTERISK_USER
 Group=$ASTERISK_USER
 Environment=TZ=UTC
+# An update or a rollback that a power cut ended between two renames: the build
+# that was in place comes back (put_right_asterisk does the same)
+ExecStartPre=-+/bin/sh -c '[ -d $OPT/asterisk ] || mv -T $OPT/asterisk.swap $OPT/asterisk || mv -T $OPT/asterisk.prev $OPT/asterisk'
 ExecStart=$OPT/asterisk/sbin/asterisk -f -n -C $AST_ETC/asterisk.conf
 WorkingDirectory=$AST_LIB
 RuntimeDirectory=asterisk
@@ -2597,22 +2600,69 @@ unpack_asterisk() {
 		rm -rf "$new"
 		die "The Asterisk of $1 does not start on this system: $out"
 	}
+	# Which build it is, for put_right_asterisk
+	mkdir -p "$new/share/neopbx"
+	sha256 "$1" >"$new/share/neopbx/tarball.sha256"
 	say "    $out"
 }
 
+# tree_ref DIR: the recipe ref of an installed Asterisk
+tree_ref() { sed -n 's/^recipe_ref=//p' "$1/share/neopbx/buildinfo.txt" 2>/dev/null || true; }
+
+# tree_sha DIR: the SHA-256 of the tarball an installed Asterisk came from,
+# empty for one that 1.4.0 or older put there
+tree_sha() { cat "$1/share/neopbx/tarball.sha256" 2>/dev/null || true; }
+
 # swap_asterisk TARBALL: the unpacked tree in place; the one before stays
-# as asterisk.prev
+# as asterisk.prev, and going back from this server puts it back too (#823)
 swap_asterisk() {
-	local dir
+	local dir was="" from=""
 	dir=$(at "$OPT/asterisk")
 	if [ -d "$dir" ]; then
-		rm -rf "$dir.prev"
-		mv "$dir" "$dir.prev"
-		state_set asterisk_prev_sha256 "$(state_get asterisk_sha256)"
+		was=$(state_get asterisk_sha256)
+		from=${NEW_SERVER_VERSION:-}
+		# Gone at once, not half: a cut leaves no broken tree to go back to
+		rm -rf "$dir.failed"
+		[ ! -d "$dir.prev" ] || mv -T "$dir.prev" "$dir.failed"
+		rm -rf "$dir.failed"
+		mv -T "$dir" "$dir.prev"
 	fi
-	mv "$dir.new" "$dir"
-	state_set asterisk_ref "$(tarball_ref "$1")"
-	state_set asterisk_sha256 "$(sha256 "$1")"
+	mv -T "$dir.new" "$dir"
+	state_set asterisk_ref "$(tarball_ref "$1")" asterisk_sha256 "$(sha256 "$1")" asterisk_prev_sha256 "$was" \
+		asterisk_changed_by "$from"
+}
+
+# put_right_asterisk: finishes what a cut left between the renames of an update
+# or a rollback. The build that was in place comes back when none is, and the
+# state says which one is there.
+put_right_asterisk() {
+	local dir f have was sha
+	dir=$(at "$OPT/asterisk")
+	for f in "$dir.swap" "$dir.prev"; do
+		if [ ! -d "$dir" ] && [ -d "$f" ]; then
+			mv -T "$f" "$dir"
+			ok "Put back $dir, which a cut had left as $(basename "$f")"
+		fi
+	done
+	[ -d "$dir" ] || return 0
+	if [ -d "$dir.swap" ] && [ ! -d "$dir.prev" ]; then
+		mv -T "$dir.swap" "$dir.prev"
+	fi
+	rm -rf "$dir.swap" "$dir.failed"
+	sha=$(state_get asterisk_sha256)
+	have=$(tree_sha "$dir")
+	was=$(tree_sha "$dir.prev")
+	if [ -n "$have" ]; then
+		[ "$have" != "$sha" ] || return 0
+	elif [ "$(tree_ref "$dir")" = "$(state_get asterisk_ref)" ] && { [ -z "$was" ] || [ "$was" != "$sha" ]; }; then
+		return 0
+	fi
+	# The trees changed places and the state does not say so yet. The server had
+	# changed before them, so going back from it changes them again
+	f=""
+	[ ! -d "$dir.prev" ] || f=$(binary_version "$(at "$OPT/bin/neopbx-server")" || true)
+	state_set asterisk_ref "$(tree_ref "$dir")" asterisk_sha256 "${have:-$(state_get asterisk_prev_sha256)}" \
+		asterisk_prev_sha256 "${was:-$sha}" asterisk_changed_by "$f"
 }
 
 # ---- Running state ----
@@ -3679,6 +3729,7 @@ put_right() {
 		state_set server_version "$now"
 		state_set server_sha256 "$(sha256 "$bin")"
 	fi
+	put_right_asterisk
 	dir=$(at "$DATA/before-update")
 	rm -rf "$dir.snap"
 	if [ -d "$dir.old" ]; then
@@ -3927,8 +3978,6 @@ update_asterisk() {
 	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 	if wait_asterisk; then
 		ok "Asterisk runs $NEW_ASTERISK_REF; the tree before is $OPT/asterisk.prev"
-		# Going back from this version puts that tree back too (#823)
-		state_set asterisk_changed_by "$NEW_SERVER_VERSION"
 		return
 	fi
 	journal "$ASTERISK_UNIT"
@@ -3938,12 +3987,10 @@ update_asterisk() {
 	systemctl stop "$ASTERISK_UNIT" || true
 	if [ -d "$dir.prev" ]; then
 		rm -rf "$dir.failed"
-		mv "$dir" "$dir.failed"
-		mv "$dir.prev" "$dir"
+		mv -T "$dir" "$dir.failed"
+		mv -T "$dir.prev" "$dir"
 		rm -rf "$dir.failed"
-		state_set asterisk_sha256 "$have"
-		state_set asterisk_ref "$(cat "$dir/share/neopbx/buildinfo.txt" 2>/dev/null | sed -n 's/^recipe_ref=//p')"
-		state_set asterisk_changed_by ""
+		state_set asterisk_sha256 "$have" asterisk_ref "$(tree_ref "$dir")" asterisk_changed_by ""
 	fi
 	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
 	systemctl start "$ASTERISK_UNIT" || true
@@ -3969,13 +4016,10 @@ rollback_asterisk() {
 	prev=$(state_get asterisk_prev_sha256)
 	step "Putting back the Asterisk build from before $1"
 	systemctl stop "$ASTERISK_UNIT" || true
-	mv "$dir" "$dir.swap"
-	mv "$dir.prev" "$dir"
-	mv "$dir.swap" "$dir.prev"
-	state_set asterisk_sha256 "$prev"
-	state_set asterisk_prev_sha256 "$now"
-	state_set asterisk_ref "$(sed -n 's/^recipe_ref=//p' "$dir/share/neopbx/buildinfo.txt" 2>/dev/null)"
-	state_set asterisk_changed_by "$2"
+	mv -T "$dir" "$dir.swap"
+	mv -T "$dir.prev" "$dir"
+	mv -T "$dir.swap" "$dir.prev"
+	state_set asterisk_sha256 "$prev" asterisk_prev_sha256 "$now" asterisk_ref "$(tree_ref "$dir")" asterisk_changed_by "$2"
 	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
 	systemctl start "$ASTERISK_UNIT" || true
 	wait_asterisk || die "The Asterisk build from before does not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
@@ -4384,6 +4428,7 @@ cmd_start() {
 		[ "$was" = true ] || state_set meetings_settings "$(meetings_settings)"
 	fi
 	if [ "$TARGET" != server ]; then
+		put_right_asterisk
 		systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
 		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 		wait_asterisk || {

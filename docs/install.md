@@ -826,6 +826,8 @@ settings the file lacks, checks the folders and:
    running and the script says so; `update --force` replaces it anyway and ends those calls. The
    new tree is unpacked next to the old one and must start (`asterisk -V`) before Asterisk stops.
    The tree before stays as `asterisk.prev`; when the new Asterisk does not come up, it goes back.
+   After a power cut between the two renames, the unit puts the tree back that was in place before
+   it starts, and the next `update`, `rollback` or `start` brings the notes in line with it.
 3. The units are written again; a change to the Asterisk unit applies at its next start.
 4. The SIP keeper, after a new server binary, starts with it in its free slot: the one whose
    keeper holds no connection (restarted in place), else the unit that does not run. Once the new
