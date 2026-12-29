@@ -51,7 +51,7 @@ const ownerBox = { ...boxFixture.data, own: true } as MyBox;
 const userBoxes = mine.data.items as MyBox[];
 
 /** A fetch that answers by method and path, and records every request */
-function server(routes: Record<string, (body: unknown) => Response>) {
+function server(routes: Record<string, (body: unknown, url: URL) => Response>) {
 	const calls: { method: string; path: string; body: unknown }[] = [];
 	const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = new URL(String(input), 'http://localhost');
@@ -59,7 +59,7 @@ function server(routes: Record<string, (body: unknown) => Response>) {
 		const body = typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body;
 		calls.push({ method, path: url.pathname, body });
 		const h = routes[`${method} ${url.pathname}`];
-		return h ? h(body) : json({ success: false, error: 'not here', code: 'not_found' }, 404);
+		return h ? h(body, url) : json({ success: false, error: 'not here', code: 'not_found' }, 404);
 	});
 	vi.stubGlobal('fetch', fetchMock);
 	return calls;
@@ -83,6 +83,37 @@ describe('MessagesPanel', () => {
 		await waitFor(() =>
 			expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/voicemail/messages/1')).toBe(true)
 		);
+	});
+
+	test('shows the page before when the only message of the last page is deleted', async () => {
+		const first = messages.data.items[0]!;
+		let total = 51;
+		// Page one says how many there are, page two holds the last one, then nothing
+		const calls = server({
+			'GET /api/voicemail/boxes/1/messages': (_body, url) => {
+				const second = url.searchParams.get('offset') === '50';
+				const items = second
+					? total > 50
+						? [{ ...first, id: '99', caller_name: 'Last Caller' }]
+						: []
+					: [first];
+				return json({ success: true, data: { items, total, limit: 50, offset: second ? 50 : 0 } });
+			},
+			'DELETE /api/voicemail/messages/99': () => {
+				total = 50;
+				return json({ success: true });
+			}
+		});
+		render(DialogHost);
+		render(MessagesPanel, { box: ownerBox, canDelete: true });
+		await screen.findByText('Lena Brandt');
+		await fireEvent.click(screen.getByRole('button', { name: /next/i }));
+		await screen.findByText('Last Caller');
+		await fireEvent.click(screen.getByRole('button', { name: 'Actions for the message from Last Caller' }));
+		await fireEvent.click(await screen.findByRole('menuitem', { name: vm.delete_menu }));
+		await fireEvent.click(await screen.findByRole('button', { name: vm.delete }));
+		expect(await screen.findByText('Lena Brandt')).toBeInTheDocument();
+		expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
 	});
 
 	test('a person who only listens gets no delete', async () => {
