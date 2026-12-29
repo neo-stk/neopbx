@@ -113,8 +113,8 @@ type them: `030 2312` finds `+49302312...`.
 
 ## In the web caller
 
-People, Contacts (`/phone/contacts`) lists both books together; All, Personal and Company choose what
-it shows (`?tab=personal`, `?tab=company`). The field on top searches the books with everybody else.
+People, Contacts (`/phone/contacts`) lists both books together; All, Personal and Company in the menu
+above it choose what it shows (`?tab=personal`, `?tab=company`). The field on top searches the books with everybody else.
 A contact opens on the page of its person, where Edit fills it in in place, for every contact one may
 change (`can_edit`), with Delete at the end of the form. New contact stands above the list, the import
 from a file and the export as CSV or vCard in the menu beside it, for the book the list shows. An

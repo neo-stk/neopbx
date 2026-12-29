@@ -33,7 +33,10 @@ Colour:
 - Flat, as the console ("Flat" in design/console/README.md): no cards, frames or shadows on the page.
   The bar of the running call has the tint, the rows of other calls under it the raised surface; the
   row that is picked or pointed at has the hover fill with a radius of 10 px. Lists have no hairlines
-  between their rows, facts and settings do.
+  between their rows, facts and settings do. The fill of a round key and of a pill is `--np-face`; on
+  a row that is picked or pointed at a button takes `--np-face-hover`.
+- High contrast (a11y.css in the kit) and a contrast theme of the system both keep what is open,
+  pressed and switched on visible: the end of `tokens.css` has the rules for them.
 - Text on lime is white in light and on-lime (dark) in dark. Text on red is white.
 
 Numbers:
@@ -50,7 +53,7 @@ Sizes:
 - Type scale: 12, 14, 16, 24, 32, 44 px (`--np-size-1` to `--np-size-6`). Nothing else.
 - Dial pad keys 72 px on a phone, 64 px where the pad opens beside the field. A call shown large has
   every action as a round key, a filled disc without a frame, with its word under it, four to a row
-  (three below 360 px): 64 px on a phone, 76 px elsewhere. In the bar the keys are 52 px without
+  (three below 360 px), the last row in the middle: 64 px on a phone, 76 px elsewhere. In the bar the keys are 52 px without
   words; each has its name and a tooltip. A key that works again in a moment (while the call rings
   out or reconnects, Transfer and Add person during a second call) stays in its place, dimmed, so the
   grid never jumps; one this server or device cannot do is not drawn. The other calls' actions (Swap,
@@ -91,13 +94,18 @@ under `caller.` (or an older `webcaller.` key) in all 26 language files.
 Beside the menu stand, from the top: the field with the dial pad's button, Call and, where there is a
 choice, the device and the number a call goes out with; a strip when the phone is open in another tab
 or cannot register; the rows of calls (`CallHost`); and the page. The page uses the whole width: a
-list of a fixed width (`--np-list`: 520 px from 1500 px on, 440 px, below 1100 px 340 px) and at its
-side what is picked, whose text and rows stop at a readable width. With nothing picked the side is
+list of a fixed width (`--np-list`: 520 px from 1500 px on, 440 px, below 1100 px 340 px; the field on
+top ends on the line beside it) and at its side what is picked, whose text and rows stop at a readable width. With nothing picked the side is
 empty. From 900 px on list and side stand next to each other, below that they take turns (`Split`).
 
 A call shown large, and one that rings with no other call up, lies over the page, which stays mounted
 and `inert` behind it. A call that rings while a field has the focus is a row instead and takes no
-focus.
+focus. No microphone (`NoMicrophone`) lies over the page the same way, so a message or a contact that
+was being written is still there after it.
+
+A row's button takes the place of the time or the extension while the row is pointed at or has the
+keyboard's focus; on the row that is open it stands beside it. Transfer has a place of its own, and
+the place of Call stays empty during a call.
 
 Nothing overflows from 320 px to 2560 px: below 360 px the dial pad's gaps and the call controls
 shrink.
@@ -111,7 +119,8 @@ shrink.
 | 0 to 9, *, #, + | nothing has the focus | go into the field, on a phone onto the keypad |
 | letters | nothing has the focus, not on a phone | go into the field |
 | Backspace | keypad | delete the last character |
-| Enter | the field | call the typed number or the chosen Call, else open the person |
+| Enter | the field, or nothing has the focus and something is typed | call the typed number or the chosen Call, else open the person |
+| Ctrl+Enter, Cmd+Enter | the field | call the person Enter would open |
 | Up, Down | the field | move through what it found |
 | Right, Left | a hit is chosen | choose its Call, and back |
 | Enter | a call rings large | answer (Answer has the focus) |
@@ -139,7 +148,7 @@ section "Caller (Quiet)") in every state.
 | `CallButton`, `Hangup`, `RoundAction`, `Pill`, `Btn` | The lime Call button, red Hang up, the 72 px Answer and Decline, the pills of panels, the plain button |
 | `Control`, `KeyTip` | A 64 px round control with its on-state; the tooltip with key caps |
 | `QualityBars`, `PresenceMark`, `Avatar` | Four bars (only when the call goes bad), the presence mark, initials in a hairline circle (lists, not the call screen) |
-| `Row`, `Rows`, `Option`, `LineRow`, `Chips`, `SearchField` | List rows with their second button (Call or Transfer), choices in sheets, quiet rows with a switch or chevron, a filter, a search field |
+| `Row`, `Rows`, `TransferButton`, `Option`, `LineRow`, `Chips`, `SearchField` | List rows with their second button (Call, Pick up), Transfer with its menu, choices in sheets, quiet rows with a switch or chevron, a filter, a search field |
 | `Split`, `ListTabs`, `ListHead`, `MorePages`, `IconBtn` | The frame of a list and its side, the words and icons above a list, the menu of the console's pages that belong to it |
 | `SideMenu`, `PhoneBar`, `menu.svelte.ts` | The menu, a phone's bar, and what stands in both |
 | `TopField`, `Hits`, `PadOffers`, `find.ts`, `finder.svelte.ts` | The field, what it found, redial and paste, and the search behind them |
