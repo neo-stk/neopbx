@@ -455,3 +455,51 @@ func TestATakeoverThatConnectsMarksTheCaller(t *testing.T) {
 	}
 	h.assertClean()
 }
+
+// Two lines ring in the saved state, and a hang-up from before was out for one of them. The
+// other one answered, and that talk was not saved: when its line is gone too, nobody knows
+// that an old hang-up ended it. The emergency service hung up, and nobody is dialled.
+func TestAnOldHangupOfAnotherLineDoesNotGoOnWithTheCall(t *testing.T) {
+	for _, old := range []string{"1", "2"} {
+		t.Run("line "+old, func(t *testing.T) {
+			h, _, _ := checkedHarness(t)
+			lines := map[string]*fake.Phone{"1": h.carrierA, "2": h.carrierB}
+			for _, p := range lines {
+				p.SetNumber("112", rings)
+			}
+			h.a1.Dial("112")
+			h.settle()
+			h.restart(func() { strayLegOn(t, h, "2") })
+			// The next server saves it once it knows both
+			h.advance(recheckEvery)
+			rang := snapshots(h)
+			other := lines[map[string]string{"1": "2", "2": "1"}[old]]
+			other.Answer()
+			h.settle()
+			wantTalk(t, h, other, "before the restart")
+			dials := lineDials(h)
+			h.restart(func() {
+				putSnapshots(h, rang)
+				named := 0
+				editSnapshots(t, h, func(m map[string]any) {
+					for _, l := range m["legs"].([]any) {
+						if leg := l.(map[string]any); leg["trunk"] != nil && leg["trunk"] != "" {
+							if named++; leg["trunk"] == old {
+								leg["hangup_at"] = h.clk.Now()
+							}
+						}
+					}
+				})
+				if named < 2 {
+					t.Fatalf("the saved state has %d line legs", named)
+				}
+				other.HangUp()
+			})
+			h.advance(2*emergencyPairWait + 5*time.Second)
+			if wantDials(t, h, dials); h.a1.Calls() != 0 {
+				t.Errorf("the caller waits for nobody: %v", h.ast.Leftovers())
+			}
+			h.assertClean()
+		})
+	}
+}

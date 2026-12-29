@@ -47,7 +47,15 @@ func (a *connecting) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	}
 }
 
-func (*connecting) Timer(*Call, string) {}
+// leftTimer ends a call as failed when one of the two left the application and did not
+// hang up (notConnected).
+const leftTimer = "left"
+
+func (*connecting) Timer(c *Call, name string) {
+	if name == leftTimer {
+		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+	}
+}
 
 // Leave does nothing: the end of the call and a fax, the only ways out before the
 // two are connected, hang up whoever answered.

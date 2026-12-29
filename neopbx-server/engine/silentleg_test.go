@@ -10,55 +10,60 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
+const outsideNational, outsideE164 = "03023125099", "+493023125099"
+
+// callsOutside are the calls that dial an outside number with code of their own. ready runs
+// before the number is dialled.
+var callsOutside = map[string]func(t *testing.T, ready func(h *routingHarness)) *routingHarness{
+	"a fax": func(t *testing.T, ready func(h *routingHarness)) *routingHarness {
+		h := newFaxHarness(t, thirdLine)
+		ready(h.routingHarness)
+		if _, err := h.send(outsideNational); err != nil {
+			t.Fatal(err)
+		}
+		return h.routingHarness
+	},
+	"somebody a room calls": func(t *testing.T, ready func(h *routingHarness)) *routingHarness {
+		w := newCallInWorld(t, openRoom())
+		thirdLine(w.r)
+		ready(w.routingHarness)
+		w.b1.Dial("800")
+		w.settle()
+		if _, err := w.callIn(outsideE164); err != nil {
+			t.Fatal(err)
+		}
+		return w.routingHarness
+	},
+	"somebody who is added": func(t *testing.T, ready func(h *routingHarness)) *routingHarness {
+		h := newRoutingHarness(t, thirdLine)
+		ready(h)
+		h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
+		h.a1.Dial("202")
+		h.advance(2 * time.Second)
+		if err := h.eng.AddParty(t.Context(), "c1", "bob", outsideNational); err != nil {
+			t.Fatal(err)
+		}
+		return h
+	},
+	"a call that moves": func(t *testing.T, ready func(h *routingHarness)) *routingHarness {
+		h := newRoutingHarness(t, thirdLine)
+		ready(h)
+		h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
+		h.a1.Dial("202")
+		h.advance(2 * time.Second)
+		if _, err := h.eng.MoveCall(t.Context(), MoveRequest{CallID: "c1", ExtensionID: "alice", Number: outsideE164}); err != nil {
+			t.Fatal(err)
+		}
+		return h
+	},
+}
+
 // The calls that dial an outside number with code of their own leave a server that says
 // nothing after the same time as a dialled call (#3390).
 func TestEveryCallToAnOutsideNumberLeavesAServerThatSaysNothing(t *testing.T) {
-	const national, e164 = "03023125099", "+493023125099"
-	for name, start := range map[string]func(t *testing.T) *routingHarness{
-		"a fax": func(t *testing.T) *routingHarness {
-			h := newFaxHarness(t, thirdLine)
-			h.carrierA.SetBehaviour(saysNothing)
-			if _, err := h.send(national); err != nil {
-				t.Fatal(err)
-			}
-			return h.routingHarness
-		},
-		"somebody a room calls": func(t *testing.T) *routingHarness {
-			w := newCallInWorld(t, openRoom())
-			thirdLine(w.r)
-			w.carrierA.SetBehaviour(saysNothing)
-			w.b1.Dial("800")
-			w.settle()
-			if _, err := w.callIn(e164); err != nil {
-				t.Fatal(err)
-			}
-			return w.routingHarness
-		},
-		"somebody who is added": func(t *testing.T) *routingHarness {
-			h := newRoutingHarness(t, thirdLine)
-			h.carrierA.SetBehaviour(saysNothing)
-			h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
-			h.a1.Dial("202")
-			h.advance(2 * time.Second)
-			if err := h.eng.AddParty(t.Context(), "c1", "bob", national); err != nil {
-				t.Fatal(err)
-			}
-			return h
-		},
-		"a call that moves": func(t *testing.T) *routingHarness {
-			h := newRoutingHarness(t, thirdLine)
-			h.carrierA.SetBehaviour(saysNothing)
-			h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
-			h.a1.Dial("202")
-			h.advance(2 * time.Second)
-			if _, err := h.eng.MoveCall(t.Context(), MoveRequest{CallID: "c1", ExtensionID: "alice", Number: e164}); err != nil {
-				t.Fatal(err)
-			}
-			return h
-		},
-	} {
+	for name, start := range callsOutside {
 		t.Run(name, func(t *testing.T) {
-			h := start(t)
+			h := start(t, func(h *routingHarness) { h.carrierA.SetBehaviour(saysNothing) })
 			third := h.ast.AddPhone("trk-3", asterisk.Party{}, fake.Behaviour{})
 			h.carrierB.SetBehaviour(fake.Behaviour{AnswerAfter: time.Hour})
 			h.settle()
@@ -76,6 +81,53 @@ func TestEveryCallToAnOutsideNumberLeavesAServerThatSaysNothing(t *testing.T) {
 			h.advance(time.Second)
 			if n := len(third.Dials()); n != 0 {
 				t.Errorf("line 3 was dialled %d times while line 2 rings", n)
+			}
+		})
+	}
+}
+
+// The person answers as their leg is left, and Asterisk tells so only after it hung the leg
+// up: that answer is dropped, whatever kind of call it is. The next line rings on alone.
+func TestAnAnswerAfterALegWasLeftIsDropped(t *testing.T) {
+	for name, start := range callsOutside {
+		t.Run(name, func(t *testing.T) {
+			h := start(t, func(h *routingHarness) {
+				port := &lineHooks{Port: h.ast, silent: true}
+				h.stopEngine()
+				h.cfg.Asterisk = port
+				h.startEngine()
+				h.settle()
+				port.set(&port.hangup, func(context.Context) error {
+					port.set(&port.hangup, nil)
+					if !h.carrierA.Answer() {
+						t.Error("line 1 has no call to answer")
+					}
+					return nil
+				})
+				h.carrierA.SetBehaviour(fake.Behaviour{RespondAfter: serverSilence - 100*time.Millisecond, AnswerAfter: time.Hour})
+			})
+			third := h.ast.AddPhone("trk-3", asterisk.Party{}, fake.Behaviour{})
+			h.carrierB.SetBehaviour(fake.Behaviour{AnswerAfter: time.Hour})
+			h.settle()
+			var leg *Leg
+			for _, l := range h.eng.legs {
+				if l.Trunk == "1" {
+					leg = l
+				}
+			}
+			h.ast.HoldEvents(leg.Channel)
+			h.advance(serverSilence + 100*time.Millisecond)
+			if !h.carrierB.Ringing() {
+				t.Fatal("line 2 does not ring")
+			}
+			h.ast.ReleaseEvents(leg.Channel)
+			h.advance(time.Second)
+			if !h.carrierB.Ringing() || h.carrierA.Calls() != 0 || len(h.carrierB.Dials()) != 1 || len(third.Dials()) != 0 {
+				t.Errorf("line 2 rings: %v, line 1 has %d calls, dialled line 2 %d times, line 3 %d times",
+					h.carrierB.Ringing(), h.carrierA.Calls(), len(h.carrierB.Dials()), len(third.Dials()))
+			}
+			if l := h.call(leg.call.ID).Legs[leg.index]; l.Result != LegUnavailable || !l.AnsweredAt.IsZero() {
+				t.Errorf("the leg that was left is %s, answered at %s", l.Result, l.AnsweredAt)
 			}
 		})
 	}

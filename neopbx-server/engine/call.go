@@ -1848,8 +1848,9 @@ func (c *Call) bridgeTwo(leg *Leg) error {
 // notConnected ends a call whose answer Asterisk refused to connect. A party who
 // hung up in the instant the other side answered (its hang-up not read yet) is
 // gone from Asterisk: the call was answered and that party ended it, also an
-// emergency call. Asterisk is asked which channel is gone; anything else ends
-// the call as failed.
+// emergency call. Asterisk is asked which channel is gone. One that has only left
+// the application is gone in a moment, and its events say whose it is. Anything
+// else ends the call as failed.
 func (c *Call) notConnected(leg *Leg, err error) {
 	if u := c.unsure; u != nil && u.leg == leg && errors.Is(err, asterisk.ErrNotInApplication) && leg.bridge != c.bridge {
 		// The channel left the application and is gone in a moment, for the old
@@ -1871,6 +1872,11 @@ func (c *Call) notConnected(leg *Leg, err error) {
 				return
 			}
 		}
+	}
+	if errors.Is(err, asterisk.ErrNotInApplication) {
+		c.app = &connecting{leg: leg}
+		c.After(leftTimer, whyWaits)
+		return
 	}
 	c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
 }

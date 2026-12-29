@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -70,4 +71,65 @@ func TestACallWhoseFarEndHangsUpAsItAnswersIsEndedByTheCallee(t *testing.T) {
 		t.Fatalf("record %+v", rec)
 	}
 	h.assertClean()
+}
+
+// leavesAsItEnters is an Asterisk where a channel leaves the application as it is put into
+// the bridge: it is there for a moment more, and its events come after the refusal.
+type leavesAsItEnters struct {
+	asterisk.Port
+	leaves func(id asterisk.ChannelID) bool
+}
+
+func (p leavesAsItEnters) AddToBridge(ctx context.Context, bridge asterisk.BridgeID, id asterisk.ChannelID, opts asterisk.BridgeOptions) error {
+	if p.leaves(id) {
+		return &asterisk.Error{Op: "add channel to bridge", Kind: asterisk.ErrNotInApplication, Status: 422, Message: "Channel not in Stasis application"}
+	}
+	return p.Port.AddToBridge(ctx, bridge, id, opts)
+}
+
+// One of the two hangs up while they are being connected, and Asterisk says that the channel
+// is not in the application instead of that it is gone. The call was answered and that party
+// ended it, an emergency call as any other. Nobody who hung up: the call has failed.
+func TestACallWhoseOnePartyHangsUpAsTheyAreConnectedIsAnswered(t *testing.T) {
+	for _, number := range []string{"112", "03023125099", "202"} {
+		for name, by := range map[string]EndedBy{"the caller": EndedByCaller, "the other side": EndedByCallee, "nobody": EndedBySystem} {
+			t.Run(number+", "+name+" hangs up", func(t *testing.T) {
+				h := newRoutingHarness(t)
+				h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
+				far := h.carrierA
+				if number == "202" {
+					far = h.b1
+				}
+				who := h.a1
+				if by == EndedByCallee {
+					who = far
+				}
+				var left asterisk.ChannelID
+				h.stopEngine()
+				h.cfg.Asterisk = leavesAsItEnters{h.ast, func(id asterisk.ChannelID) bool {
+					if left != "" || (id == dialler(h)) != (who == h.a1) {
+						return id == left
+					}
+					if left = id; by != EndedBySystem {
+						h.ast.HoldEvents(id)
+						who.HangUp()
+					}
+					return true
+				}}
+				h.startEngine()
+				h.settle()
+				h.a1.Dial(number)
+				h.advance(1100 * time.Millisecond)
+				h.ast.ReleaseEvents(left)
+				h.advance(2 * time.Second)
+				rec := h.call("c1")
+				want := map[bool]Outcome{true: OutcomeFailed, false: OutcomeAnswered}[by == EndedBySystem]
+				if left == "" || rec.Outcome != want || rec.EndedBy != by || rec.AnsweredAt.IsZero() != (want == OutcomeFailed) {
+					t.Errorf("channel %q left, outcome %s by %s, answered at %s", left, rec.Outcome, rec.EndedBy, rec.AnsweredAt)
+				}
+				h.advance(time.Minute)
+				h.assertClean()
+			})
+		}
+	}
 }
