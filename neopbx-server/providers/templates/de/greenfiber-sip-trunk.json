@@ -9,8 +9,8 @@
   ],
   "sources": [
     {
-      "url": "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung_web.pdf",
-      "read_date": "2026-12-10"
+      "url": "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung.pdf",
+      "read_date": "2026-12-30"
     }
   ],
   "variants": [
@@ -31,10 +31,19 @@
           "input": "login"
         }
       },
+      "caller_id": [
+        {
+          "header": "ppi",
+          "use": "required"
+        }
+      ],
+      "clir": {
+        "privacy": "id"
+      },
       "media": {},
       "quirks": [
-        "One user name and password carry all numbers (SIP trunk with different numbers); Greenfiber writes the numbers in E.164, such as +493023125000.",
-        "Greenfiber names no transport; sip.greenfiber.de publishes SRV records for SIP over UDP on port 5060 only (DNS, 2026-12-10)."
+        "One user name and password carry all numbers (SIP trunk with different numbers); Greenfiber writes the numbers in E.164, such as +493023125000. The caller's number goes in P-Preferred-Identity.",
+        "Greenfiber names no transport; sip.greenfiber.de publishes SRV records for SIP over UDP on port 5060 only (DNS, 2026-12-30)."
       ],
       "fields": [
         {
@@ -55,24 +64,28 @@
       ],
       "citations": {
         "/auth": [
-          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung_web.pdf"
+          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung.pdf"
+        ],
+        "/caller_id": [
+          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung.pdf"
+        ],
+        "/clir": [
+          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung.pdf"
         ],
         "/mode": [
-          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung_web.pdf"
+          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung.pdf"
         ],
         "/quirks": [
-          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung_web.pdf"
+          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung.pdf"
         ],
         "/registrar": [
-          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung_web.pdf"
+          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung.pdf"
         ],
         "/transports": [
-          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung_web.pdf"
+          "https://www.greenfiber.de/assets/downloads/greenfiber_sip_trunk_telefonieanleitung.pdf"
         ]
       },
       "unknown": [
-        "/caller_id",
-        "/clir",
         "/dial_formats",
         "/emergency",
         "/inbound",
