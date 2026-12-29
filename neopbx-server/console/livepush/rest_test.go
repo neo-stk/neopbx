@@ -23,9 +23,13 @@ func TestARestingAppGetsOnlyWhatReachesItsPersonAtOnce(t *testing.T) {
 		{Type: live.TypeChatMessage, Chat: &live.Chat{ConversationID: "1", MessageID: "9"}, Audience: mine},
 		{Type: live.TypeChatConversation, Chat: &live.Chat{ConversationID: "1"}, Audience: mine},
 		{Type: live.TypeChatRead, Chat: &live.Chat{ConversationID: "1", AccountID: "42"}, Audience: mine},
-		{Type: live.TypeVoicemailMessageCreated, Voicemail: &live.Voicemail{}, Audience: own},
+		// A person's own box is addressed to the account, a shared one to its extensions
+		{Type: live.TypeVoicemailMessageCreated, Voicemail: &live.Voicemail{BoxID: "1"}, Audience: mine},
+		{Type: live.TypeVoicemailMessageCreated, Voicemail: &live.Voicemail{BoxID: "2"}, Audience: own},
 		{Type: live.TypeFax, Fax: &live.Fax{ID: "1", Event: "received"}, Audience: mine},
 		{Type: live.TypeFax, Fax: &live.Fax{ID: "3", Event: "progress", Direction: "out"}, Audience: mine},
+		// Sent from a box of the department that the person doesn't read themselves
+		{Type: live.TypeFax, Fax: &live.Fax{ID: "4", Event: "sent", Direction: "out", SentBy: me}, Audience: sees},
 		{Type: live.TypeCallsMissedSeen, Audience: mine},
 		{Type: live.TypeEmergencyChanged, Audience: everyone},
 	}
@@ -33,6 +37,7 @@ func TestARestingAppGetsOnlyWhatReachesItsPersonAtOnce(t *testing.T) {
 		{Type: live.TypeCallRinging, Call: call("3"), Audience: sees},
 		{Type: live.TypeCallFax, Call: call("4"), Audience: mine},
 		{Type: live.TypeFax, Fax: &live.Fax{ID: "2", Event: "progress", Direction: "in"}, Audience: mine},
+		{Type: live.TypeFax, Fax: &live.Fax{ID: "5", Event: "sent", Direction: "out", SentBy: colleague}, Audience: sees},
 		{Type: live.TypePresence, Extension: &live.Presence{ID: "5"}, Audience: own},
 		{Type: live.TypeChatRead, Chat: &live.Chat{ConversationID: "1", AccountID: "43"}, Audience: mine},
 		{Type: live.TypeChatTyping, Chat: &live.Chat{ConversationID: "1", AccountID: "43"}, Audience: mine},

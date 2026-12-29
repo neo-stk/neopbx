@@ -52,8 +52,8 @@ drops everything else a client sends, and closes the socket with 1009 for a mess
 
 An app that rests gets only what reaches its person at once (`console/livepush/rest.go`, #3425): their own
 calls and moves, `chat.message`, `chat.conversation` and their own `chat.read`, the `voicemail.*` of their
-own and shared boxes, `fax.changed` of their boxes except the `progress` of a fax they receive, `calls.missed_seen` and
-`emergency.changed`. When it left anything out, the server says `{"type":"resync","held":true}` as soon as
+own and shared boxes, `fax.changed` of their boxes and of the faxes they sent, except the `progress` of one
+received, `calls.missed_seen` and `emergency.changed`. When it left anything out, the server says `{"type":"resync","held":true}` as soon as
 the rest ends, and the app loads its lists again.
 
 ## Frames

@@ -25,11 +25,12 @@ func reachesAtRest(m *live.Message, g *access.Grants, extension string) bool {
 		// Read on another device: its notification goes. Others' only show in an open chat
 		return g != nil && m.Chat != nil && m.Chat.AccountID == strconv.FormatInt(g.AccountID, 10)
 	case live.TypeVoicemailMessageCreated, live.TypeVoicemailMessageUpdated, live.TypeVoicemailMessageDeleted, live.TypeVoicemailBoxUpdated:
-		return extension != "" && slices.Contains(m.Audience.Extensions, extension)
+		// An account's own box names the account, a shared one the extensions that read it
+		return own || extension != "" && slices.Contains(m.Audience.Extensions, extension)
 	case live.TypeFax:
 		// How far a running one got comes up to once a second: a sent one's shows in a
 		// notification, a received one's nowhere
-		return own && m.Fax != nil && (m.Fax.Event != "progress" || m.Fax.Direction == "out")
+		return m.Fax != nil && (own || g != nil && m.Fax.SentBy != 0 && m.Fax.SentBy == g.AccountID) && (m.Fax.Event != "progress" || m.Fax.Direction == "out")
 	case live.TypeCallFax:
 		return false
 	}
