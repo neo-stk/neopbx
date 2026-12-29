@@ -179,9 +179,11 @@ type output struct {
 			From int64 `json:"from"`
 			To   int64 `json:"to"`
 		} `json:"offsets"`
-		Text   string `json:"text"`
+		// The texts are the strings as written: a token can end in the
+		// middle of a character that the next one goes on with.
+		Text   json.RawMessage `json:"text"`
 		Tokens []struct {
-			Text    string `json:"text"`
+			Text    json.RawMessage `json:"text"`
 			Offsets struct {
 				From int64 `json:"from"`
 				To   int64 `json:"to"`
@@ -199,39 +201,50 @@ var ErrOutput = errors.New("whisper: the output is not whisper-cli's JSON")
 // out. The times are the tokens' and are approximate.
 func Parse(raw []byte) (speech.Transcript, error) {
 	var o output
-	// whisper-cli writes the text as it came from the model, which can
-	// hold broken UTF-8 in a token cut in the middle of a character.
-	raw = bytes.ToValidUTF8(raw, []byte("�"))
 	if err := json.Unmarshal(raw, &o); err != nil {
 		return speech.Transcript{}, ErrOutput
 	}
 	t := speech.Transcript{Language: o.Result.Language, Segments: []speech.Segment{}}
 	for _, s := range o.Transcription {
-		text := strings.TrimSpace(s.Text)
+		text := strings.TrimSpace(unquote(s.Text))
+		var word []byte // the last word's text in its quotes
 		if text == "" || isNoise(text) {
 			continue
 		}
 		seg := speech.Segment{StartMS: s.Offsets.From, EndMS: s.Offsets.To, Text: text, Words: []speech.Word{}}
 		for _, tok := range s.Tokens {
-			if strings.HasPrefix(tok.Text, "[_") || tok.Text == "" {
+			text := unquote(tok.Text)
+			if strings.HasPrefix(text, "[_") || text == "" {
 				continue
 			}
-			if strings.HasPrefix(tok.Text, " ") || len(seg.Words) == 0 {
-				w := strings.TrimSpace(tok.Text)
+			if strings.HasPrefix(text, " ") || len(seg.Words) == 0 {
+				w := strings.TrimSpace(text)
 				if w == "" {
 					continue
 				}
+				word = append([]byte(nil), tok.Text...)
 				seg.Words = append(seg.Words, speech.Word{Text: w, StartMS: tok.Offsets.From, EndMS: tok.Offsets.To})
 				continue
 			}
 			last := &seg.Words[len(seg.Words)-1]
-			last.Text += tok.Text
+			word = append(word[:len(word)-1], tok.Text[1:]...)
+			last.Text = strings.TrimLeft(unquote(word), " ")
 			last.EndMS = tok.Offsets.To
 		}
 		t.Segments = append(t.Segments, seg)
 	}
 	t.Text = speech.JoinSegments(t.Segments, nil)
 	return t, nil
+}
+
+// unquote reads a JSON string that can hold broken UTF-8, "" for anything
+// else.
+func unquote(raw []byte) string {
+	var s string
+	if json.Unmarshal(bytes.ToValidUTF8(raw, []byte("\uFFFD")), &s) != nil {
+		return ""
+	}
+	return s
 }
 
 // isNoise reports whether a segment is only a marker Whisper writes for
