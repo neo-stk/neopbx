@@ -367,56 +367,62 @@
 		min-height: 60px;
 		height: 60px;
 		padding: 0 20px;
-		background: var(--topbar-bg, #27292b);
-		border-bottom: 1px solid color-mix(in srgb, var(--topbar-bg, #27292b) 82%, #ffffff);
-		color: var(--theme-topbar-text, #ffffff);
+		background: var(--topbar-bg, var(--np-bg));
+		border-bottom: 1px solid
+			var(
+				--theme-topbar-line,
+				color-mix(in srgb, var(--topbar-bg, var(--np-bg)) 86%, var(--theme-topbar-text, var(--np-ink)))
+			);
+		color: var(--theme-topbar-text, var(--np-ink));
 	}
 	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .field {
 		height: 38px;
 		border-radius: var(--np-radius-s, 5px);
-		background: var(--search-bg, #363a3e);
-		border-color: var(--search-line, #838b93);
-		color: var(--search-ink, #e8ecef);
+		background: var(--search-bg, var(--np-fill));
+		border-color: var(--search-line, var(--np-line-strong));
+		color: var(--search-ink, var(--np-ink));
 	}
 	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) input {
-		color: #ffffff;
+		color: var(--search-ink, var(--np-ink));
 	}
 	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) input::placeholder {
-		color: #c4cbd1;
+		color: var(--search-ink, var(--np-ink-2));
+		opacity: 1;
 	}
 	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .clear {
-		color: #d4d8dc;
+		color: var(--search-ink, var(--np-ink));
 	}
 	:global(:root[data-caller-layout='operator']) .np-top.phone .field {
 		min-height: 44px;
 		border-radius: var(--np-radius-s, 5px);
 		background: var(--search-bg, var(--np-fill));
 		border-color: var(--search-line, var(--np-line-strong));
+		color: var(--search-ink, var(--np-ink));
 	}
 	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .pad-button {
 		width: 38px;
 		height: 38px;
 		border-radius: var(--np-radius-s, 5px);
-		background: var(--search-bg, #363a3e);
-		color: #e8ecef;
+		background: var(--search-bg, var(--np-fill));
+		color: var(--search-ink, var(--np-ink));
 	}
 	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .pad-button[aria-expanded='true'] {
-		background: var(--rail-current-bg, #007db0);
-		color: #ffffff;
+		background: var(--rail-current-bg, var(--np-pressed));
+		color: var(--rail-current-ink, var(--np-ink));
 	}
 	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .line {
-		color: #f1f3f5;
+		color: var(--theme-topbar-text, var(--np-ink));
 	}
 	@media (hover: hover) {
 		:global(:root[data-caller-layout='operator'])
 			.np-top:not(.phone)
 			.pad-button:hover:not([aria-expanded='true']) {
-			background: color-mix(in srgb, var(--search-bg, #363a3e) 82%, #ffffff);
-			color: #ffffff;
+			background: var(--search-hover-bg, var(--np-hover));
+			color: var(--search-ink, var(--np-ink));
 		}
 		:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .clear:hover {
-			background: color-mix(in srgb, var(--search-bg, #363a3e) 82%, #ffffff);
-			color: #ffffff;
+			background: var(--search-hover-bg, var(--np-hover));
+			color: var(--search-ink, var(--np-ink));
 		}
 	}
 </style>

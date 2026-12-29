@@ -86,16 +86,20 @@
 		height: 38px;
 		padding: 0 16px;
 		border-radius: 5px;
-		background: var(--rail-current-bg, #007db0);
-		color: #ffffff;
+		background: var(--rail-current-bg, var(--np-pressed));
+		color: var(--rail-current-ink, var(--np-ink));
 	}
 	:global(:root[data-caller-layout='operator']) .np-call-button.inline:disabled {
-		background: var(--search-bg, #363a3e);
-		color: #9ea6ae;
+		background: var(--search-bg, var(--np-fill));
+		color: var(--search-ink, var(--np-ink-2));
 	}
 	@media (hover: hover) {
 		:global(:root[data-caller-layout='operator']) .np-call-button.inline:not(:disabled):hover {
-			background: color-mix(in srgb, var(--rail-current-bg, #007db0) 86%, #000000);
+			background: color-mix(
+				in srgb,
+				var(--rail-current-bg, var(--np-pressed)) 90%,
+				var(--rail-current-ink, var(--np-ink))
+			);
 		}
 	}
 </style>

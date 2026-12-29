@@ -331,9 +331,10 @@
 	:global(:root[data-caller-layout='operator']) .np-menu {
 		width: 80px;
 		padding: 0 4px 12px;
-		background: var(--rail-bg, #27292b);
-		color: var(--rail-ink, #d4d8dc);
-		border-inline-end: 1px solid color-mix(in srgb, var(--rail-bg, #27292b) 82%, #ffffff);
+		background: var(--rail-bg, var(--np-rail));
+		color: var(--rail-ink, var(--np-ink-2));
+		border-inline-end: 1px solid
+			color-mix(in srgb, var(--rail-bg, var(--np-rail)) 86%, var(--rail-ink, var(--np-ink-2)));
 	}
 	:global(:root[data-caller-layout='operator']) .logo {
 		display: grid;
@@ -341,10 +342,10 @@
 		width: 100%;
 		height: 60px;
 		margin: 0;
-		color: var(--rail-ink, #d4d8dc);
+		color: var(--rail-ink, var(--np-ink-2));
 	}
 	:global(:root[data-caller-layout='operator']) .logo :global(.brand-name) {
-		color: var(--rail-ink, #d4d8dc);
+		color: var(--rail-ink, var(--np-ink-2));
 	}
 	:global(:root[data-caller-layout='operator']) .system {
 		margin: 4px 0 8px;
@@ -362,7 +363,7 @@
 		margin: 0 auto;
 		padding: 6px 2px;
 		border-radius: 5px;
-		color: var(--rail-ink, #d4d8dc);
+		color: var(--rail-ink, var(--np-ink-2));
 		font-size: 11px;
 		line-height: 14px;
 		text-align: center;
@@ -371,8 +372,8 @@
 		max-width: 100%;
 	}
 	:global(:root[data-caller-layout='operator']) .entry[aria-current='page'] {
-		background: var(--rail-current-bg, #007db0);
-		color: var(--rail-current-ink, #ffffff);
+		background: var(--rail-current-bg, var(--np-pressed));
+		color: var(--rail-current-ink, var(--np-ink));
 		box-shadow: none;
 	}
 	:global(:root[data-caller-layout='operator']) b,
@@ -386,15 +387,15 @@
 		margin: 0;
 		padding: 0 4px;
 		border-radius: 999px;
-		background: var(--rail-current-bg, #007db0);
-		color: var(--rail-current-ink, #ffffff);
+		background: var(--rail-current-bg, var(--np-pressed));
+		color: var(--rail-current-ink, var(--np-ink));
 		font-size: 11px;
 		line-height: 17px;
 		text-align: center;
 	}
 	:global(:root[data-caller-layout='operator']) .entry[aria-current='page'] b {
-		background: rgba(255, 255, 255, 0.22);
-		color: #ffffff;
+		background: color-mix(in srgb, var(--rail-current-ink, var(--np-ink)) 18%, transparent);
+		color: var(--rail-current-ink, var(--np-ink));
 	}
 	:global(:root[data-caller-layout='operator']) .me {
 		justify-content: center;
@@ -403,22 +404,22 @@
 		margin: 4px auto 0;
 		padding: 0;
 		border-radius: 5px;
-		color: var(--rail-ink, #d4d8dc);
+		color: var(--rail-ink, var(--np-ink-2));
 	}
 	:global(:root[data-caller-layout='operator']) .corner {
-		background: var(--rail-bg, #27292b);
+		background: var(--rail-bg, var(--np-rail));
 	}
 	:global(:root[data-caller-layout='operator']) .entry:focus-visible,
 	:global(:root[data-caller-layout='operator']) .me:focus-visible,
 	:global(:root[data-caller-layout='operator']) .logo:focus-visible {
-		outline: 2px solid var(--rail-current-ink, #ffffff);
+		outline: 2px solid var(--rail-current-ink, var(--np-ink));
 		outline-offset: -2px;
 	}
 	@media (hover: hover) {
 		:global(:root[data-caller-layout='operator']) .entry:not([aria-current='page']):hover,
 		:global(:root[data-caller-layout='operator']) .me:hover {
-			background: var(--rail-hover-bg, #36393c);
-			color: #ffffff;
+			background: var(--rail-hover-bg, var(--np-hover));
+			color: var(--rail-ink, var(--np-ink));
 		}
 	}
 </style>

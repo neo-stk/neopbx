@@ -16,7 +16,7 @@
  */
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures.ts';
-import { UI, e2ePassword } from '../roles.ts';
+import { UI, authFile, e2ePassword } from '../roles.ts';
 import { openMore, owner, ownerSteppedUp } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -816,5 +816,240 @@ test.describe('operator caller layout', () => {
 
 		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 		expect(overflow).toBeLessThanOrEqual(0);
+	});
+
+	test('keeps readable contrast in top bar and rail across operator layout alone, light bars, and demo theme', async ({
+		browser,
+		baseURL
+	}) => {
+		test.setTimeout(90_000);
+		await ownerSteppedUp(baseURL!);
+		const s = await owner(baseURL!);
+		const uploadedIds: string[] = [];
+		try {
+			const baseManifest = JSON.parse(
+				themeManifest('org.example.theme.op-alone', 'Operator Layout Alone')
+			) as Record<string, unknown>;
+			const themeObj = baseManifest.theme as Record<string, unknown>;
+			delete themeObj.custom_css;
+			themeObj.default_mode = 'system';
+			themeObj.caller = { layout: 'operator' };
+
+			const lightBarsManifest = JSON.parse(JSON.stringify(baseManifest)) as Record<string, unknown>;
+			lightBarsManifest.id = 'org.example.theme.op-light-bars';
+			lightBarsManifest.name = 'Operator Light Bars';
+			const lightBarChrome = {
+				rail_bg: '#eef2f6',
+				rail_text: '#171c20',
+				rail_active_bg: '#d0e6f5',
+				rail_active_text: '#0b2538',
+				topbar_bg: '#eef2f6',
+				topbar_text: '#171c20',
+				topbar_line: '#c5d0da',
+				search_bg: '#ffffff',
+				search_ink: '#171c20',
+				search_line: '#6b7782'
+			};
+			const lbTokens = (
+				lightBarsManifest.theme as {
+					tokens: { light: Record<string, unknown>; dark: Record<string, unknown> };
+				}
+			).tokens;
+			lbTokens.light.chrome = lightBarChrome;
+			lbTokens.dark.chrome = lightBarChrome;
+
+			const uploadTheme = async (fileName: string, manifestObj: Record<string, unknown>): Promise<string> => {
+				const zipBuf = makeZip({ 'manifest.json': JSON.stringify(manifestObj) });
+				const up = await s.ctx.post('/api/themes/upload', {
+					headers: { 'X-CSRF-Token': s.csrf },
+					multipart: {
+						allow_unsigned: 'true',
+						file: { name: fileName, mimeType: 'application/zip', buffer: zipBuf }
+					}
+				});
+				expect(up.status(), `upload ${fileName} failed: ${await up.text()}`).toBe(200);
+				const id = (await up.json()).data.id as string;
+				uploadedIds.push(id);
+				return id;
+			};
+
+			const aloneId = await uploadTheme('op-alone.neopkg', baseManifest);
+			const lightBarsId = await uploadTheme('op-light-bars.neopkg', lightBarsManifest);
+			const list = (await (await s.ctx.get('/api/themes')).json()).data.items as Array<{
+				id: string;
+				package_id: string;
+			}>;
+			const slateId = list.find((t) => t.package_id === 'org.neopbx.theme.slate-cyan')?.id;
+			if (!slateId) throw new Error('Slate Cyan demo theme not found');
+
+			const cases = [
+				{ label: 'operator-alone', id: aloneId },
+				{ label: 'operator-light-bars', id: lightBarsId },
+				{ label: 'slate-cyan', id: slateId }
+			];
+
+			const measureContrast = async (page: Page, selector: string) =>
+				page.evaluate((sel) => {
+					const el = document.querySelector(sel) as HTMLElement | null;
+					if (!el) return { found: false as const, ratio: 0, fg: '', bg: '' };
+					const cs = getComputedStyle(el);
+					const parse = (str: string): [number, number, number, number] | null => {
+						const m = str.match(/rgba?\(\s*([0-9.]+)[,\s]+([0-9.]+)[,\s]+([0-9.]+)(?:[,/\s]+([0-9.]+))?\)/);
+						return m
+							? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])]
+							: null;
+					};
+					const blend = (
+						top: [number, number, number, number],
+						bot: [number, number, number]
+					): [number, number, number] => [
+						top[0] * top[3] + bot[0] * (1 - top[3]),
+						top[1] * top[3] + bot[1] * (1 - top[3]),
+						top[2] * top[3] + bot[2] * (1 - top[3])
+					];
+					const layers: [number, number, number, number][] = [];
+					let cur: HTMLElement | null = el;
+					while (cur) {
+						const p = parse(getComputedStyle(cur).backgroundColor);
+						if (p && p[3] > 0) layers.push(p);
+						if (p && p[3] >= 1) break;
+						cur = cur.parentElement;
+					}
+					let bg: [number, number, number] = [255, 255, 255];
+					for (let i = layers.length - 1; i >= 0; i--) bg = blend(layers[i]!, bg);
+					const fgParsed = parse(cs.color);
+					const fg: [number, number, number] = fgParsed ? blend(fgParsed, bg) : [0, 0, 0];
+					const lum = ([r, g, b]: [number, number, number]) => {
+						const lin = [r, g, b].map((c) => {
+							const v = c / 255;
+							return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+						});
+						return 0.2126 * lin[0]! + 0.7152 * lin[1]! + 0.0722 * lin[2]!;
+					};
+					const l1 = Math.max(lum(fg), lum(bg));
+					const l2 = Math.min(lum(fg), lum(bg));
+					return {
+						found: true as const,
+						ratio: (l1 + 0.05) / (l2 + 0.05),
+						fg: cs.color,
+						bg: `rgb(${Math.round(bg[0])}, ${Math.round(bg[1])}, ${Math.round(bg[2])})`
+					};
+				}, selector);
+
+			for (const tc of cases) {
+				const act = await s.ctx.post(`/api/themes/${encodeURIComponent(tc.id)}/activate`, {
+					headers: { 'X-CSRF-Token': s.csrf }
+				});
+				expect(act.ok(), `activate ${tc.label}`).toBe(true);
+
+				for (const scheme of ['light', 'dark'] as const) {
+					const ctx = await browser.newContext({
+						baseURL,
+						colorScheme: scheme,
+						viewport: { width: 1280, height: 800 },
+						storageState: authFile('owner'),
+						serviceWorkers: 'block'
+					});
+					try {
+						const page = await ctx.newPage();
+						await pinMode(page, scheme);
+
+						// Provide two outbound numbers so CallFrom renders in the operator topbar.
+						await page.route('**/api/me/caller-ids', (route) =>
+							route.fulfill({
+								status: 200,
+								contentType: 'application/json',
+								body: JSON.stringify({
+									success: true,
+									data: {
+										default: '+493023125400',
+										items: [
+											{ number: '+493023125400', line: 'Main' },
+											{ number: '+493023125401', line: 'Support' }
+										]
+									}
+								})
+							})
+						);
+
+						await page.goto(`${UI}/phone?demo=idle`, { waitUntil: 'load' });
+						const startBtn = page.getByRole('button', { name: 'Start', exact: true });
+						if (await startBtn.count()) await startBtn.first().click();
+
+						await expect(page.locator('.np-top')).toBeVisible();
+						await expect(page.locator('.np-call-from select').first()).toBeVisible();
+						expect(await page.evaluate(() => document.documentElement.dataset.callerLayout ?? '')).toBe(
+							'operator'
+						);
+
+						// 1. Disabled Call button (before typing a number).
+						const disabledCall = await measureContrast(page, '.np-top .np-call-button.inline');
+						expect(disabledCall.found, `${tc.label}/${scheme} disabled call button`).toBe(true);
+						expect(
+							disabledCall.ratio,
+							`${tc.label}/${scheme} disabled call button (${disabledCall.fg} on ${disabledCall.bg})`
+						).toBeGreaterThanOrEqual(4.5);
+
+						// 2. Dialpad icon button.
+						const padBtn = await measureContrast(page, '.np-top .pad-button');
+						expect(padBtn.found, `${tc.label}/${scheme} dialpad button`).toBe(true);
+						expect(
+							padBtn.ratio,
+							`${tc.label}/${scheme} dialpad button (${padBtn.fg} on ${padBtn.bg})`
+						).toBeGreaterThanOrEqual(4.5);
+
+						// 3. CallFrom selector text on topbar background.
+						const callFrom = await measureContrast(page, '.np-top .np-call-from select');
+						expect(callFrom.found, `${tc.label}/${scheme} call-from select`).toBe(true);
+						expect(
+							callFrom.ratio,
+							`${tc.label}/${scheme} call-from select (${callFrom.fg} on ${callFrom.bg})`
+						).toBeGreaterThanOrEqual(4.5);
+
+						// 4. Typed number in top field and enabled Call button.
+						const input = page.getByRole('combobox', { name: /Name or number/i });
+						await input.fill('201');
+						const typedInput = await measureContrast(page, '.np-top input');
+						expect(typedInput.found, `${tc.label}/${scheme} top field input`).toBe(true);
+						expect(
+							typedInput.ratio,
+							`${tc.label}/${scheme} top field input (${typedInput.fg} on ${typedInput.bg})`
+						).toBeGreaterThanOrEqual(4.5);
+
+						const enabledCall = await measureContrast(page, '.np-top .np-call-button.inline:not(:disabled)');
+						expect(enabledCall.found, `${tc.label}/${scheme} enabled call button`).toBe(true);
+						expect(
+							enabledCall.ratio,
+							`${tc.label}/${scheme} enabled call button (${enabledCall.fg} on ${enabledCall.bg})`
+						).toBeGreaterThanOrEqual(4.5);
+
+						// 5. Operator rail active and inactive entries.
+						const railActive = await measureContrast(page, '.np-menu nav a[aria-current="page"]');
+						expect(railActive.found, `${tc.label}/${scheme} active rail entry`).toBe(true);
+						expect(
+							railActive.ratio,
+							`${tc.label}/${scheme} active rail entry (${railActive.fg} on ${railActive.bg})`
+						).toBeGreaterThanOrEqual(4.5);
+
+						const railInactive = await measureContrast(page, '.np-menu nav a:not([aria-current="page"])');
+						expect(railInactive.found, `${tc.label}/${scheme} inactive rail entry`).toBe(true);
+						expect(
+							railInactive.ratio,
+							`${tc.label}/${scheme} inactive rail entry (${railInactive.fg} on ${railInactive.bg})`
+						).toBeGreaterThanOrEqual(4.5);
+					} finally {
+						await ctx.close();
+					}
+				}
+			}
+		} finally {
+			await s.ctx.post('/api/themes/reset', { headers: { 'X-CSRF-Token': s.csrf } });
+			for (const id of uploadedIds) {
+				await s.ctx.delete(`/api/themes/${encodeURIComponent(id)}`, {
+					headers: { 'X-CSRF-Token': s.csrf }
+				});
+			}
+			await s.ctx.dispose();
+		}
 	});
 });

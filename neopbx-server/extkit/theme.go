@@ -391,6 +391,9 @@ func renderTokenLines(t ThemeTokens) []string {
 		if c.TopbarText != "" {
 			lines = append(lines, "--theme-topbar-text: "+strings.ToLower(c.TopbarText)+";")
 		}
+		if c.TopbarLine != "" {
+			lines = append(lines, "--theme-topbar-line: "+strings.ToLower(c.TopbarLine)+";")
+		}
 	}
 	return lines
 }
@@ -412,6 +415,8 @@ func writeChromeCSS(b *strings.Builder, mode string, c ChromeTokens) {
 	}
 	if c.RailActiveText != "" {
 		lines = append(lines, "--rail-current-ink: "+strings.ToLower(c.RailActiveText)+";")
+	} else if c.RailText != "" {
+		lines = append(lines, "--rail-current-ink: "+strings.ToLower(c.RailText)+";")
 	}
 	if c.RailActiveBar != "" {
 		lines = append(lines, "--np-rail-bar: "+strings.ToLower(c.RailActiveBar)+";")
