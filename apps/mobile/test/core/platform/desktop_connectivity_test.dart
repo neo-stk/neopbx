@@ -14,9 +14,15 @@ class _Route implements NetworkRoute {
 }
 
 void main() {
-  test('the system says which address it sends from, without a packet', () {
+  test('the system says which address it sends from, without a packet', () async {
     final route = SystemNetworkRoute();
     expect(route.sourceFor(InternetAddress('127.0.0.1')), '127.0.0.1');
+    try {
+      await (await ServerSocket.bind(InternetAddress.loopbackIPv6, 0)).close();
+      expect(route.sourceFor(InternetAddress('::1')), '::1');
+    } on SocketException {
+      // This machine has no IPv6
+    }
     for (var i = 0; i < 2000; i++) {
       route.sourceFor(InternetAddress('127.0.0.1'));
     }

@@ -64,6 +64,7 @@ void main() {
     await ask();
     await ask();
     expect(requests.toSet(), hasLength(1), reason: 'requests share a connection, or this would prove nothing');
+    // ignore: close_sinks
     final sip = await connection.openSipSocket(deviceId: '1');
     expect(sip.protocol, 'sip');
     expect(sockets.single, isNot(requests.first));

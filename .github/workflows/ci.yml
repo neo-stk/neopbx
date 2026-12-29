@@ -3004,6 +3004,11 @@ jobs:
         if: matrix.part == 'windows'
         working-directory: apps/mobile
         run: flutter test test/core/platform/windows_registry_test.dart --reporter expanded
+      # Which address the computer sends from, asked of Windows itself (#3344)
+      - name: The network change on Windows
+        if: matrix.part == 'windows'
+        working-directory: apps/mobile
+        run: flutter test test/core/platform/desktop_connectivity_test.dart --reporter expanded
       # The refresh lock against another process: Windows locks files its own way (#2660)
       - name: The refresh lock on Windows
         if: matrix.part == 'windows'
@@ -3900,6 +3905,10 @@ jobs:
       - name: The updater's tests on macOS
         working-directory: apps/mobile
         run: dart run tool/gen_api.dart && flutter test test/features/desktop/updates_test.dart test/features/desktop/update_http_test.dart
+      # Which address the computer sends from, asked of macOS itself (#3344)
+      - name: The network change on macOS
+        working-directory: apps/mobile
+        run: flutter test test/core/platform/desktop_connectivity_test.dart --reporter expanded
       # The refresh lock against another process (#2660)
       - name: The refresh lock on macOS
         working-directory: apps/mobile
