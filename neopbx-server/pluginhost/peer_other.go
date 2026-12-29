@@ -1,0 +1,43 @@
+//go:build !linux
+
+package pluginhost
+
+import (
+	"net"
+	"os"
+	"syscall"
+	"time"
+)
+
+func peerCreds(_ *net.UnixConn) (uid, pid int, err error) {
+	return os.Getuid(), 0, nil
+}
+
+func applyHelperOSLimits(_ int) error {
+	return nil
+}
+
+func helperSysProcAttr() *syscall.SysProcAttr {
+	return nil
+}
+
+func killProcessGroup(pid int, sig syscall.Signal) {
+	if pid <= 0 {
+		return
+	}
+	if p, err := os.FindProcess(pid); err == nil {
+		_ = p.Signal(sig)
+	}
+}
+
+// ProcessStats captures live process memory, CPU time, and nice value.
+type ProcessStats struct {
+	RSSBytes uint64
+	CPUTime  time.Duration
+	Nice     int
+}
+
+// ReadProcessStats returns false on platforms without /proc.
+func ReadProcessStats(_ int) (ProcessStats, bool) {
+	return ProcessStats{}, false
+}

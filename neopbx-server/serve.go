@@ -53,6 +53,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/mobilepush"
 	"github.com/neodeskapp/neopbx/neopbx-server/notifications"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/pluginhost"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning/dbstore"
@@ -84,6 +85,7 @@ var flagVars = []struct {
 	{"log-level", "NEOPBX_LOG_LEVEL", "error, warn, info or debug", false},
 	{"web-ui-dir", "NEOPBX_WEB_UI_DIR", "a web app build on disk", false},
 	{"metrics", "NEOPBX_METRICS", "serve GET /metrics (on/off)", true},
+	{"plugins", "NEOPBX_PLUGINS", "run the isolated plugin helper process (on/off)", true},
 }
 
 // serveFlags defines the server's flags. values holds what each flag was
@@ -292,6 +294,36 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	}
 	logging.Setup(cfg.LogFormat, cfg.LogLevel)
 	serverzone.Set(cfg.TimeZone)
+
+	pluginsAllowed, pluginState, pluginsLatched, err := pluginhost.BeginStart(cfg.DataDir, cfg.Plugins, time.Now())
+	if err != nil {
+		log.Printf("WARN: plugin state could not be read; keeping plugins off: %v", err)
+	}
+	if pluginsLatched {
+		log.Printf("WARN: plugins were switched off automatically after %d failed server starts; run `neopbx-server plugins enable` once the server is healthy", pluginhost.MaxFailedStarts)
+	} else if !cfg.Plugins {
+		log.Printf("Plugins are off (NEOPBX_PLUGINS=off)")
+	} else if pluginState.Disabled {
+		log.Printf("Plugins are switched off (%s); run `neopbx-server plugins enable` to turn them back on", pluginState.Reason)
+	}
+	pluginHost, err := pluginhost.NewSupervisor(pluginhost.SupervisorOptions{
+		DataDir:       cfg.DataDir,
+		ConfigEnabled: cfg.Plugins,
+		Logf:          log.Printf,
+	})
+	if err != nil {
+		log.Printf("WARN: plugin supervisor could not initialize; continuing without plugins: %v", err)
+	} else {
+		defer pluginHost.Close()
+		if err := pluginHost.ListenControl(ctx); err != nil {
+			log.Printf("WARN: plugin control socket: %v", err)
+		}
+		if pluginsAllowed {
+			if err := pluginHost.Start(ctx); err != nil {
+				log.Printf("WARN: plugin helper did not start; continuing without plugins: %v", err)
+			}
+		}
+	}
 
 	if cfg.SessionLimitsAdjusted {
 		log.Printf("WARN: Raised short session limits to their minimums. Effective idle limit: %d seconds, maximum age: %d seconds. Check Sign-in settings.", cfg.SessionIdleSeconds, cfg.SessionMaxAgeSeconds)
@@ -667,6 +699,9 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		return exitFailed
 	}
 	up = true
+	if err := pluginhost.MarkReady(cfg.DataDir); err != nil {
+		log.Printf("WARN: plugins: reset failed-start counter: %v", err)
+	}
 	go first.keepSettled(ctx, dbupdate.FilesOf(sqliteFile(cfg), cfg.DataDir))
 	registry.Start(ctx)
 	siteSrv.listenQUIC(ctx, cfg, certManager)

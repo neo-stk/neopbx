@@ -141,6 +141,7 @@ var Settings = []Setting{
 	{Env: "NEOPBX_DISK_EVENTS", Default: "on", About: "Off keeps the disk watcher from writing storage.low, storage.full and storage.ok, for test servers on a shared disk."},
 	{Env: "NEOPBX_STATUS_SCHEDULE", Default: "on", About: "Off stops the status schedule, so statuses change only by hand, for test servers that must answer the same at every hour."},
 	{Env: "NEOPBX_BACKUP_SCHEDULE", Default: "on", About: "Off makes no backup at the times the backup schedule names, for test servers that must answer the same at every hour."},
+	{Env: "NEOPBX_PLUGINS", Default: "on", About: "Off stops the plugin helper process and keeps all plugins disabled."},
 	{Env: "NEOPBX_INSTALL_KIND", Default: "auto", About: "How this server is installed and updated: auto, binary, native, docker or appliance."},
 	{Env: "NEOPBX_SETUP_CODE_FILE", About: "File with the code the first-run setup asks for, which the VM image shows on its console; empty asks for no code."},
 	{Env: "NEOPBX_MEETINGS", Default: "off", About: "On runs video meetings through the SFU next to the server (docs/meetings.md)."},
@@ -368,6 +369,9 @@ type Config struct {
 	// (NEOPBX_BACKUP_SCHEDULE=off, package backup). Off rather than on, so
 	// a Config made by hand runs the schedule.
 	BackupScheduleOff bool
+	// Plugins runs the isolated plugin helper process (NEOPBX_PLUGINS,
+	// package pluginhost).
+	Plugins bool
 
 	// getenv is the environment Load read, for Reload.
 	getenv func(string) string
@@ -716,6 +720,7 @@ func Load(getenv func(string) string, saved map[string]string) (*Config, error) 
 		DiskEvents:           r.on("NEOPBX_DISK_EVENTS"),
 		StatusSchedule:       r.on("NEOPBX_STATUS_SCHEDULE"),
 		BackupScheduleOff:    !r.on("NEOPBX_BACKUP_SCHEDULE"),
+		Plugins:              r.on("NEOPBX_PLUGINS"),
 	}
 	idle := SessionLimit(c.SessionIdleSeconds, MinIdleSeconds)
 	age := SessionLimit(c.SessionMaxAgeSeconds, MinSessionAgeSeconds)

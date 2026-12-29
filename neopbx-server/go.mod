@@ -38,6 +38,8 @@ require (
 	rsc.io/qr v0.2.0
 )
 
+require github.com/tetratelabs/wazero v1.12.0
+
 require (
 	filippo.io/hpke v0.4.0 // indirect
 	github.com/Azure/go-ntlmssp v0.1.1 // indirect

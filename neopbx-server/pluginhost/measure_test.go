@@ -1,0 +1,288 @@
+package pluginhost
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"runtime"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+)
+
+// TestMeasureHostilePluginsBesideCallEngine measures helper and server memory,
+// CPU time, kill/restart latency, and call engine test runtime while hostile
+// endless-loop and memory-hog plugins run beside a real call engine test.
+//
+// Run with:
+//
+//	go test -c -o /tmp/neopbx-engine.test ./engine
+//	PLUGINHOST_MEASURE=1 PLUGINHOST_ENGINE_BIN=/tmp/neopbx-engine.test go test -v -count=1 -run TestMeasureHostilePluginsBesideCallEngine ./pluginhost
+func TestMeasureHostilePluginsBesideCallEngine(t *testing.T) {
+	if os.Getenv("PLUGINHOST_MEASURE") == "" {
+		t.Skip("set PLUGINHOST_MEASURE=1 to run isolation measurements")
+	}
+	engineBin := os.Getenv("PLUGINHOST_ENGINE_BIN")
+	if engineBin == "" {
+		t.Fatal("set PLUGINHOST_ENGINE_BIN to a pre-built `go test -c ./engine` binary")
+	}
+
+	const enginePattern = `^(TestAnEmergencyCallAnsweredAsTheCallerHangsUpIsAnswered|TestEveryDeviceRingsAndTheFirstAnswerWins|TestCalleeHangingUpEndsTheCall|TestCallerGivesUpWhileRinging)$`
+
+	runEngine := func() (time.Duration, error) {
+		start := time.Now()
+		cmd := exec.Command(engineBin, "-test.count=20", "-test.run="+enginePattern)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Logf("engine test output:\n%s", string(out))
+		}
+		return time.Since(start), err
+	}
+
+	// 1. Baseline call engine test alone (no helper running).
+	baseDur, err := runEngine()
+	if err != nil {
+		t.Fatalf("baseline engine test failed: %v", err)
+	}
+	t.Logf("BASELINE call engine (20x 4 tests): %v (cpus=%d, default_concurrency=%d)",
+		baseDur.Round(time.Millisecond), runtime.NumCPU(), DefaultConcurrency())
+
+	// Start supervisor with real machine-derived default limits.
+	sup := startTestSupervisor(t, SupervisorOptions{
+		ConfigEnabled: true,
+	})
+	limits := sup.Status().Limits
+	t.Logf("LIMITS: concurrency=%d nice=%d max_memory_pages=%d (%d MiB) helper_memory_ceiling=%d MiB default_timeout=%v",
+		limits.Concurrency, limits.Nice, limits.MaxMemoryPages,
+		(uint64(limits.MaxMemoryPages)*WasmPageBytes)>>20,
+		limits.HelperMemoryBytes>>20, limits.DefaultCallTimeout)
+
+	samplePeak := func(ctx context.Context, getPID func() int) (peakRSS *atomic.Uint64, totalCPU *atomic.Int64, done chan struct{}) {
+		peakRSS = &atomic.Uint64{}
+		totalCPU = &atomic.Int64{}
+		done = make(chan struct{})
+		go func() {
+			defer close(done)
+			var lastPID int
+			var lastCPU time.Duration
+			var accum time.Duration
+			ticker := time.NewTicker(25 * time.Millisecond)
+			defer ticker.Stop()
+			for {
+				if pid := getPID(); pid > 0 {
+					if st, ok := ReadProcessStats(pid); ok {
+						for {
+							cur := peakRSS.Load()
+							if st.RSSBytes <= cur || peakRSS.CompareAndSwap(cur, st.RSSBytes) {
+								break
+							}
+						}
+						if pid != lastPID {
+							lastPID = pid
+							lastCPU = st.CPUTime
+						} else if st.CPUTime >= lastCPU {
+							accum += st.CPUTime - lastCPU
+							lastCPU = st.CPUTime
+						}
+						totalCPU.Store(int64(accum))
+					}
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+				}
+			}
+		}()
+		return peakRSS, totalCPU, done
+	}
+
+	// 2. Single endless-loop plugin (1s timeout).
+	{
+		pid := sup.HelperPID()
+		beforeHelper, _ := ReadProcessStats(pid)
+		beforeSelf, _ := ReadProcessStats(os.Getpid())
+
+		sctx, cancel := context.WithCancel(context.Background())
+		peakRSS, _, sdone := samplePeak(sctx, sup.HelperPID)
+
+		t0 := time.Now()
+		_, err := sup.Invoke(context.Background(), InvokeRequest{
+			Wasm:    wasmEndlessLoop(),
+			Timeout: time.Second,
+		})
+		wall := time.Since(t0)
+		cancel()
+		<-sdone
+
+		afterHelper, _ := ReadProcessStats(pid)
+		afterSelf, _ := ReadProcessStats(os.Getpid())
+		if !errors.Is(err, ErrTimeout) {
+			t.Fatalf("single endless loop error = %v, want ErrTimeout", err)
+		}
+		t.Logf("ENDLESS_LOOP (1 instance, 1s timeout): wall=%v helper_cpu=%v helper_peak_rss=%d MiB helper_nice=%d server_cpu=%v server_rss=%d MiB",
+			wall.Round(time.Millisecond),
+			(afterHelper.CPUTime - beforeHelper.CPUTime).Round(time.Millisecond),
+			peakRSS.Load()>>20, afterHelper.Nice,
+			(afterSelf.CPUTime - beforeSelf.CPUTime).Round(time.Millisecond),
+			afterSelf.RSSBytes>>20)
+	}
+
+	// 3. Saturated endless-loop burst (concurrency+2 callers) beside live call engine test.
+	{
+		sctx, cancel := context.WithCancel(context.Background())
+		peakRSS, totalCPU, sdone := samplePeak(sctx, sup.HelperPID)
+		beforeSelf, _ := ReadProcessStats(os.Getpid())
+
+		var timeouts, rejected atomic.Int32
+		var wg sync.WaitGroup
+		loopMod := wasmEndlessLoop()
+		// Launch concurrency+2 endless loops while the call engine test runs beside them.
+		for range limits.Concurrency + 2 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, ierr := sup.Invoke(context.Background(), InvokeRequest{
+					Wasm:    loopMod,
+					Timeout: time.Second,
+				})
+				switch {
+				case errors.Is(ierr, ErrTimeout):
+					timeouts.Add(1)
+				case errors.Is(ierr, ErrConcurrencyLimit):
+					rejected.Add(1)
+				}
+			}()
+		}
+
+		// Wait briefly for slots to fill, then run the call engine test beside the storm.
+		time.Sleep(100 * time.Millisecond)
+		engDur, engErr := runEngine()
+		wg.Wait()
+		cancel()
+		<-sdone
+		afterSelf, _ := ReadProcessStats(os.Getpid())
+		if engErr != nil {
+			t.Fatalf("engine test failed during endless-loop burst: %v", engErr)
+		}
+		t.Logf("ENDLESS_LOOP_BURST (%d concurrent + 2 overflow beside call engine): timeouts=%d rejected=%d helper_cpu=%v helper_peak_rss=%d MiB server_cpu=%v call_engine=%v (baseline=%v)",
+			limits.Concurrency, timeouts.Load(), rejected.Load(),
+			time.Duration(totalCPU.Load()).Round(time.Millisecond),
+			peakRSS.Load()>>20,
+			(afterSelf.CPUTime - beforeSelf.CPUTime).Round(time.Millisecond),
+			engDur.Round(time.Millisecond), baseDur.Round(time.Millisecond))
+	}
+
+	// 4. Single memory-hog plugin touching every 4 KiB page (1s timeout).
+	{
+		pid := sup.HelperPID()
+		beforeHelper, _ := ReadProcessStats(pid)
+		beforeSelf, _ := ReadProcessStats(os.Getpid())
+
+		sctx, cancel := context.WithCancel(context.Background())
+		peakRSS, _, sdone := samplePeak(sctx, sup.HelperPID)
+
+		t0 := time.Now()
+		_, err := sup.Invoke(context.Background(), InvokeRequest{
+			Wasm:    wasmMemoryHogTouch(16, true),
+			Timeout: time.Second,
+		})
+		wall := time.Since(t0)
+		cancel()
+		<-sdone
+
+		afterHelper, _ := ReadProcessStats(sup.HelperPID())
+		afterSelf, _ := ReadProcessStats(os.Getpid())
+		if !errors.Is(err, ErrTimeout) {
+			t.Fatalf("single memory hog error = %v, want ErrTimeout", err)
+		}
+		t.Logf("MEMORY_HOG (1 instance, 64 MiB cap, 1s timeout): wall=%v helper_cpu=%v helper_peak_rss=%d MiB server_rss=%d MiB (delta=%d MiB)",
+			wall.Round(time.Millisecond),
+			(afterHelper.CPUTime - beforeHelper.CPUTime).Round(time.Millisecond),
+			peakRSS.Load()>>20, afterSelf.RSSBytes>>20,
+			int64(afterSelf.RSSBytes-beforeSelf.RSSBytes)>>20)
+	}
+
+	// 5. Concurrent memory-hog burst (trying to allocate concurrency * 64 MiB against 256 MiB ceiling)
+	// running beside the call engine test.
+	{
+		restartsBefore := sup.Status().Restarts
+		beforeSelf, _ := ReadProcessStats(os.Getpid())
+		sctx, cancel := context.WithCancel(context.Background())
+		peakRSS, totalCPU, sdone := samplePeak(sctx, sup.HelperPID)
+
+		var aborted atomic.Int32
+		var wg sync.WaitGroup
+		hogMod := wasmMemoryHogTouch(16, true)
+		for range limits.Concurrency {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, ierr := sup.Invoke(context.Background(), InvokeRequest{
+					Wasm:    hogMod,
+					Timeout: 2 * time.Second,
+				})
+				if ierr != nil {
+					aborted.Add(1)
+				}
+			}()
+		}
+		time.Sleep(100 * time.Millisecond)
+		engDur, engErr := runEngine()
+		wg.Wait()
+		cancel()
+		<-sdone
+		afterSelf, _ := ReadProcessStats(os.Getpid())
+		if engErr != nil {
+			t.Fatalf("engine test failed during memory-hog burst: %v", engErr)
+		}
+		// Wait for helper to be ready again if watchdog restarted it.
+		waitUntil(t, 5*time.Second, "helper ready after memory-hog burst", func() bool {
+			return sup.HelperPID() != 0
+		})
+		restartsAfter := sup.Status().Restarts
+		t.Logf("MEMORY_HOG_BURST (%d x 64 MiB vs 256 MiB ceiling beside call engine): aborted=%d watchdog_restarts=%d helper_cpu=%v helper_peak_rss=%d MiB server_rss=%d MiB (delta=%d MiB) call_engine=%v (baseline=%v)",
+			limits.Concurrency, aborted.Load(), restartsAfter-restartsBefore,
+			time.Duration(totalCPU.Load()).Round(time.Millisecond),
+			peakRSS.Load()>>20, afterSelf.RSSBytes>>20,
+			int64(afterSelf.RSSBytes-beforeSelf.RSSBytes)>>20,
+			engDur.Round(time.Millisecond), baseDur.Round(time.Millisecond))
+	}
+
+	// 6. Helper SIGKILL mid-call: measure fallback latency and restart recovery.
+	{
+		firstPID := sup.HelperPID()
+		callDone := make(chan error, 1)
+		go func() {
+			_, ierr := sup.Invoke(context.Background(), InvokeRequest{
+				Wasm:    wasmEndlessLoop(),
+				Timeout: 5 * time.Second,
+			})
+			callDone <- ierr
+		}()
+		waitUntil(t, 2*time.Second, "active call before SIGKILL", func() bool {
+			return sup.Status().ActiveCalls == 1
+		})
+
+		killedAt := time.Now()
+		killProcessGroup(firstPID, syscall.SIGKILL)
+		fallbackErr := <-callDone
+		fallbackLatency := time.Since(killedAt)
+
+		waitUntil(t, 5*time.Second, "helper restart after SIGKILL", func() bool {
+			pid := sup.HelperPID()
+			return pid != 0 && pid != firstPID
+		})
+		newPID := sup.HelperPID()
+		res, okErr := sup.Invoke(context.Background(), InvokeRequest{Wasm: wasmReturn42()})
+		recoveryLatency := time.Since(killedAt)
+		if !errors.Is(fallbackErr, ErrHelperUnavailable) || okErr != nil || res.ExitCode != 42 {
+			t.Fatalf("kill/restart check failed: fallbackErr=%v okErr=%v res=%+v", fallbackErr, okErr, res)
+		}
+		t.Logf("HELPER_SIGKILL: old_pid=%d new_pid=%d fallback_latency=%v recovery_latency=%v fallback_err=%q",
+			firstPID, newPID, fallbackLatency.Round(time.Millisecond), recoveryLatency.Round(time.Millisecond), fallbackErr)
+	}
+}
