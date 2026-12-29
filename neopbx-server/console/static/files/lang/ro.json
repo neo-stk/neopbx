@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "Cea mai nouă copie verificată este din {date}.",
     "att_standby_sync_none": "Nu există încă nicio copie verificată.",
     "att_standby_sync_title": "Serverul de rezervă nu poate obține copia serverului activ",
+    "att_takeover_detail": "Scriptul hook a mutat adresa pe acest server la {date}. Acest server continuă singur până preia, așa că serverul vechi nu trebuie să ruleze în paralel. Dacă ai mutat adresa înapoi, oprește \"{rule}\".",
+    "att_takeover_title": "Preluarea nu s-a încheiat",
     "att_target_away_backups": "Până atunci serverul își păstrează propriile copii de rezervă programate.",
     "att_target_away_detail": "Dosarul destinației {targets} nu conține copiile pe care le așteaptă serverul. Nicio copie nu se face și nu se elimină acolo până nu revine unitatea.",
     "att_target_away_title": "O destinație de backup lipsește",

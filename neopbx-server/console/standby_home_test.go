@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -193,6 +194,47 @@ func TestSyncNowAnswersTheStateWithABackup(t *testing.T) {
 	}
 	owner.do("PUT", "/api/system/standby", map[string]any{"role": "active"}).want(t, 200, "active again")
 	owner.do("DELETE", "/api/backups/"+good, nil).want(t, 200, "deleting it on an active server")
+}
+
+// While the address is here and the takeover is not through, Admin home of the
+// standby says so, until the rule is turned off.
+func TestAdminHomeSaysThatATakeoverIsNotFinished(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		moved := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+		raw, err := json.Marshal(failover.State{Attempts: failover.Attempts{Hook: "/opt/move.sh", Moved: moved, Tries: 2, Error: "the disk is full"}})
+		if err == nil {
+			err = store.PutConfig(t.Context(), db, failover.StateKey, string(raw), time.Now())
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		item := func() map[string]any {
+			t.Helper()
+			return homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["standby_takeover_unfinished"]
+		}
+		if got := item(); got != nil {
+			t.Errorf("an active server: %v", got)
+		}
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": t.TempDir()}).want(t, 201, "target").data()
+		id, _ := strconv.ParseInt(tgt["id"].(string), 10, 64)
+		set := failover.Defaults()
+		set.Role, set.ActiveURL, set.TargetID, set.AutoTakeOver, set.Hook = failover.RoleStandby, "https://pbx.fernhill-it.example", id, true, "/opt/move.sh"
+		if err := failover.Save(t.Context(), db, set, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		got := item()
+		if got == nil || got["severity"] != "critical" || got["details"].(map[string]any)["error"] != "the disk is full" ||
+			got["details"].(map[string]any)["since"] != "2026-12-01T03:00:00.000Z" {
+			t.Errorf("a standby whose takeover is not through: %v", got)
+		}
+		owner.do("PUT", "/api/system/standby", map[string]any{"auto_take_over": false}).want(t, 200, "the rule off")
+		if got := item(); got != nil {
+			t.Errorf("with the rule off: %v", got)
+		}
+	})
 }
 
 // While the malware check of chat files fails, Admin home says so to whoever

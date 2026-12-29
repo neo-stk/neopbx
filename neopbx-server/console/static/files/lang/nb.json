@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "Den nyeste kontrollerte sikkerhetskopien er fra {date}.",
     "att_standby_sync_none": "Det finnes ingen kontrollert sikkerhetskopi ennå.",
     "att_standby_sync_title": "Reserveserveren får ikke hentet sikkerhetskopien til den aktive serveren",
+    "att_takeover_detail": "Hook-skriptet flyttet adressen til denne serveren {date}. Denne serveren fortsetter av seg selv til den har tatt over, så den gamle serveren må ikke kjøre ved siden av. Hvis du har flyttet adressen tilbake, slår du av \"{rule}\".",
+    "att_takeover_title": "Overtakelsen er ikke ferdig",
     "att_target_away_backups": "Serveren beholder sine egne planlagte sikkerhetskopier til da.",
     "att_target_away_detail": "Mappen på {targets} har ikke kopiene serveren venter. Ingen kopi lages eller fjernes der før stasjonen er tilbake.",
     "att_target_away_title": "Et sikkerhetskopimål er borte",

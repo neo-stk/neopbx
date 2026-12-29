@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "Das neueste geprüfte Backup ist vom {date}.",
     "att_standby_sync_none": "Es gibt noch kein geprüftes Backup.",
     "att_standby_sync_title": "Der Standby-Server bekommt das Backup des aktiven Servers nicht",
+    "att_takeover_detail": "Das Hook-Skript hat die Adresse am {date} auf diesen Server verschoben. Dieser Server macht von selbst weiter, bis er übernommen hat, deshalb darf der alte Server nicht daneben laufen. Wenn du die Adresse zurückverschoben hast, schalte \"{rule}\" aus.",
+    "att_takeover_title": "Die Übernahme ist nicht abgeschlossen",
     "att_target_away_backups": "So lange behält der Server seine eigenen geplanten Sicherungen.",
     "att_target_away_detail": "Im Ordner von {targets} fehlen die Kopien, die der Server dort erwartet. Bis das Laufwerk wieder da ist, wird dort keine Kopie angelegt oder entfernt.",
     "att_target_away_title": "Ein Sicherungsziel ist nicht da",

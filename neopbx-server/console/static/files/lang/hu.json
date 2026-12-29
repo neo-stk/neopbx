@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "A legújabb ellenőrzött mentés ideje: {date}.",
     "att_standby_sync_none": "Még nincs ellenőrzött mentés.",
     "att_standby_sync_title": "A tartalék szerver nem kapja meg az aktív szerver mentését",
+    "att_takeover_detail": "A hook szkript {date} időpontban erre a szerverre helyezte át a címet. Ez a szerver magától folytatja, amíg át nem vette a működést, ezért a régi szerver nem futhat mellette. Ha visszahelyezted a címet, kapcsold ki ezt: \"{rule}\".",
+    "att_takeover_title": "Az átvétel nem fejeződött be",
     "att_target_away_backups": "A szerver addig megtartja a saját ütemezett mentéseit.",
     "att_target_away_detail": "A(z) {targets} mappájában nincsenek ott a másolatok, amelyeket a szerver vár. Amíg a meghajtó vissza nem jön, ott nem készül és nem törlődik másolat.",
     "att_target_away_title": "Egy mentési cél nem érhető el",

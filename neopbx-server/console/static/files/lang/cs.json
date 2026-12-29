@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "Nejnovější ověřená záloha je z {date}.",
     "att_standby_sync_none": "Zatím není žádná ověřená záloha.",
     "att_standby_sync_title": "Záložní server nemůže získat zálohu aktivního serveru",
+    "att_takeover_detail": "Skript hook přesunul adresu na tento server {date}. Tento server pokračuje sám, dokud nepřevezme provoz, takže starý server vedle něj nesmí běžet. Pokud jste adresu vrátili zpět, vypněte \"{rule}\".",
+    "att_takeover_title": "Převzetí není dokončené",
     "att_target_away_backups": "Do té doby si server ponechá své vlastní plánované zálohy.",
     "att_target_away_detail": "Ve složce cíle {targets} chybí kopie, které tam server čeká. Dokud se disk nevrátí, žádná kopie se tam nevytvoří ani neodstraní.",
     "att_target_away_title": "Cíl zálohy není dostupný",

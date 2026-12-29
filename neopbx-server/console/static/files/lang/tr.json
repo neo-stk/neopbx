@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "Denetlenmiş en yeni yedek {date} tarihli.",
     "att_standby_sync_none": "Henüz denetlenmiş bir yedek yok.",
     "att_standby_sync_title": "Yedek sunucu etkin sunucunun yedeğini alamıyor",
+    "att_takeover_detail": "Hook betiği adresi {date} tarihinde bu sunucuya taşıdı. Bu sunucu devralana kadar kendiliğinden devam eder, bu yüzden eski sunucu onunla birlikte çalışmamalı. Adresi geri taşıdıysan \"{rule}\" seçeneğini kapat.",
+    "att_takeover_title": "Devralma tamamlanmadı",
     "att_target_away_backups": "Sunucu o zamana kadar kendi zamanlanmış yedeklerini saklar.",
     "att_target_away_detail": "{targets} klasöründe sunucunun beklediği kopyalar yok. Sürücü geri gelene kadar orada kopya oluşturulmaz ve kaldırılmaz.",
     "att_target_away_title": "Bir yedekleme hedefi yerinde değil",

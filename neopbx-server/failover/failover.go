@@ -205,8 +205,13 @@ type State struct {
 // restart: each unpacks the backup, and the hook runs only until it worked
 // once. Then the address is here, and the ones after it go on without the hook.
 type Attempts struct {
-	// Hook is the hook script that worked, "" for none.
-	Hook string `json:"hook,omitempty"`
+	// Hook is the hook script that worked, "" for none, and Moved is when. Until
+	// the takeover is through or the rule is turned off, however long that
+	// takes, Admin home and the event say that the address is here.
+	Hook  string    `json:"hook,omitempty"`
+	Moved time.Time `json:"moved,omitzero"`
+	// Error is why the last one did not go through.
+	Error string `json:"error,omitempty"`
 	// Tries counts them, and Next is when the next one may begin.
 	Tries int       `json:"tries,omitempty"`
 	Next  time.Time `json:"next,omitzero"`
@@ -390,7 +395,7 @@ func (s *Service) Change(ctx context.Context, set Settings, extra func(*store.Tx
 	// through, so the next one waits no longer
 	_ = s.with(ctx, func(now Settings, st *State) error {
 		if !now.AutoTakeOver || st.Attempts.Hook != now.Hook {
-			st.Attempts.Hook = ""
+			st.Attempts.Hook, st.Attempts.Moved = "", time.Time{}
 		}
 		st.Attempts.Tries, st.Attempts.Next = 0, time.Time{}
 		return nil
@@ -863,7 +868,7 @@ func (s *Service) Probe(ctx context.Context) {
 		}
 		now, failures = st.Active, st.Failures
 		if set.AutoTakeOver && st.Attempts.Hook != set.Hook {
-			st.Attempts.Hook = ""
+			st.Attempts.Hook, st.Attempts.Moved = "", time.Time{}
 		}
 		if now == ActiveUp && st.Attempts.Hook == "" {
 			st.Attempts = Attempts{}
@@ -913,13 +918,20 @@ func (s *Service) tookOver(ctx context.Context, err error) {
 		reason = err.Error()
 	}
 	s.mu.Lock()
-	told := s.takeOverError == reason
-	s.takeOverError = reason
+	next := ""
+	if reason != "" && s.state.Attempts.Hook != "" {
+		next = addressMoved
+	}
+	told := s.takeOverError == reason+next
+	s.takeOverError = reason + next
 	s.mu.Unlock()
 	if reason != "" && !told {
-		s.event(ctx, eventlog.CodeFailoverTakeoverFailed, map[string]string{"error": cleantext.Cut(err.Error(), 500)})
+		s.event(ctx, eventlog.CodeFailoverTakeoverFailed, map[string]string{"error": cleantext.Cut(err.Error(), 500) + next})
 	}
 }
+
+// addressMoved follows the error of a takeover whose hook worked.
+const addressMoved = ". The hook moved the address to this server, which goes on by itself until it has taken over: the old server must not run beside it. If you moved the address back, turn off automatic takeover"
 
 func (s *Service) healthy(ctx context.Context, base string) bool {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -988,7 +1000,7 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) (
 		s.attempt(ctx, func(a *Attempts) { a.Tries++ })
 		defer func() {
 			if err != nil {
-				s.attempt(ctx, func(*Attempts) {})
+				s.attempt(ctx, func(a *Attempts) { a.Error = cleantext.Cut(err.Error(), 500) })
 			}
 		}()
 	}
@@ -1018,7 +1030,7 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) (
 			return &hookError{failed: fmt.Sprintf("the hook %s: %v", set.Hook, err), output: strings.TrimSpace(string(out))}
 		}
 		if why == whyAutomatic {
-			s.attempt(ctx, func(a *Attempts) { a.Hook = set.Hook })
+			s.attempt(ctx, func(a *Attempts) { a.Hook, a.Moved = set.Hook, s.o.Now().UTC() })
 		}
 	}
 	if _, err := backup.Prepare(ctx, env, staged, "", backup.Request{RequestedBy: "failover (" + why + ")",

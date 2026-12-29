@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "A cópia de segurança verificada mais recente é de {date}.",
     "att_standby_sync_none": "Ainda não há nenhuma cópia de segurança verificada.",
     "att_standby_sync_title": "O servidor de reserva não consegue obter a cópia de segurança do servidor ativo",
+    "att_takeover_detail": "O script hook moveu o endereço para este servidor em {date}. Este servidor continua sozinho até assumir, por isso o servidor antigo não pode funcionar ao mesmo tempo. Se repôs o endereço, desative \"{rule}\".",
+    "att_takeover_title": "A tomada de controlo não terminou",
     "att_target_away_backups": "Até lá, o servidor mantém as suas próprias cópias de segurança agendadas.",
     "att_target_away_detail": "A pasta de {targets} não contém as cópias que o servidor espera. Nenhuma cópia é criada ou removida lá até a unidade voltar.",
     "att_target_away_title": "Um destino de cópia de segurança não está disponível",

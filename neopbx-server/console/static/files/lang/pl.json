@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "Najnowsza sprawdzona kopia jest z {date}.",
     "att_standby_sync_none": "Nie ma jeszcze żadnej sprawdzonej kopii.",
     "att_standby_sync_title": "Serwer zapasowy nie może pobrać kopii serwera aktywnego",
+    "att_takeover_detail": "Skrypt hook przeniósł adres na ten serwer {date}. Ten serwer działa dalej samodzielnie, aż przejmie pracę, więc stary serwer nie może działać obok niego. Jeśli adres został przywrócony, wyłącz \"{rule}\".",
+    "att_takeover_title": "Przejęcie nie jest zakończone",
     "att_target_away_backups": "Do tego czasu serwer zachowuje własne zaplanowane kopie zapasowe.",
     "att_target_away_detail": "W folderze celu {targets} nie ma kopii, których oczekuje serwer. Dopóki dysk nie wróci, żadna kopia nie zostanie tam utworzona ani usunięta.",
     "att_target_away_title": "Cel kopii zapasowej jest niedostępny",

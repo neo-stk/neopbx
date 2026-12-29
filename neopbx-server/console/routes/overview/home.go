@@ -388,6 +388,10 @@ const (
 	// check the active server's backup at its last sync (#2815). Details
 	// error, and backup_created_at of the newest backup it checked.
 	AttentionStandbySyncFailed = "standby_sync_failed"
+	// AttentionTakeoverUnfinished: the hook of an automatic takeover moved the
+	// address to this standby server, which has not taken over yet and goes on
+	// by itself. Details since, and error of the last try.
+	AttentionTakeoverUnfinished = "standby_takeover_unfinished"
 	// AttentionMalwareCheckFailing: the clamd of the chat's settings does not
 	// check, so every file is refused (chat.ReadScanFailure). Details since,
 	// and error with server.config.
@@ -1276,6 +1280,14 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			attention = append(attention, AttentionItem{Kind: AttentionStandbySyncFailed, Severity: SeverityWarning, Count: 1,
 				Href: "/admin/settings/backup#system-standby", Details: details})
 		}
+		if a := sync.Attempts; a.Hook != "" {
+			details := map[string]string{"since": httpx.ISOTime(a.Moved)}
+			if a.Error != "" {
+				details["error"] = a.Error
+			}
+			attention = append(attention, AttentionItem{Kind: AttentionTakeoverUnfinished, Severity: SeverityCritical, Count: 1,
+				Href: "/admin/settings/backup#system-standby", Details: details})
+		}
 		st, err := voicemail.ReadArchiveStatus(ctx, h.d.Store, now)
 		if err != nil {
 			routeutil.Internal(w, r, "home voicemail archive", err)
@@ -1573,7 +1585,7 @@ func severityRank(s string) int {
 
 func kindRank(kind string) int {
 	switch kind {
-	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
+	case AttentionTakeoverUnfinished, AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionSiteOwnLine, AttentionEmergencyCallerID, AttentionLineAddressesCut, AttentionNATAddress, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
 		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionAddressBlocked, AttentionClockWrong, AttentionPhonesAway:

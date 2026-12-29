@@ -556,6 +556,18 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'standby_takeover_unfinished',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup#system-standby',
+				details: { since: '2026-12-22T01:30:00.000Z', error: 'the disk is full' }
+			},
+			title: 'The takeover is not finished',
+			detail: `The hook script moved the address to this server on ${formatDateTime('2026-12-22T01:30:00.000Z')}. This server goes on by itself until it has taken over, so the old server must not run beside it. If you moved the address back, turn off "Take over by itself". the disk is full`,
+			action: 'Open standby settings'
+		},
+		{
+			item: {
 				kind: 'malware_check_failing',
 				severity: 'warning',
 				count: 1,

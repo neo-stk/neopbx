@@ -126,8 +126,10 @@ management interface) before the standby goes on.
 An automatic takeover that does not go through is tried again after a minute, then after 2, 4 and 8, and
 then every 10. The hook runs until it worked once. From then on the address is here, so the standby
 goes on with the restore without the hook, also after a restart and also when the health check answers
-again, as this server may be the one that answers it. Turning the automatic rule off or changing the
-hook ends that, and saving the standby's settings has the next try begin at once. **Take over** by hand
+again, as this server may be the one that answers it. Only turning the automatic rule off, or
+changing the hook or the source, ends that, however long it takes. Until then Admin home of the standby and `failover.takeover_failed` say
+that the address is here, that the old server must not run beside it, and to turn the rule off if you moved the
+address back. Saving the standby's settings has the next try begin at once. **Take over** by hand
 runs the hook each time.
 
 The settings of the standby itself are gone after the takeover, because the database is the

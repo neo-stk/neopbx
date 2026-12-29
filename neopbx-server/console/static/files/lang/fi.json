@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "Uusin tarkistettu varmuuskopio on ajalta {date}.",
     "att_standby_sync_none": "Tarkistettua varmuuskopiota ei vielä ole.",
     "att_standby_sync_title": "Varapalvelin ei saa aktiivisen palvelimen varmuuskopiota",
+    "att_takeover_detail": "Hook-skripti siirsi osoitteen tälle palvelimelle {date}. Palvelin jatkaa itse, kunnes se on ottanut vastuun, joten vanha palvelin ei saa olla käynnissä sen rinnalla. Jos siirsit osoitteen takaisin, poista käytöstä \"{rule}\".",
+    "att_takeover_title": "Vastuun siirto on kesken",
     "att_target_away_backups": "Palvelin säilyttää siihen asti omat ajastetut varmuuskopionsa.",
     "att_target_away_detail": "Kohteen {targets} kansiossa ei ole kopioita, joita palvelin odottaa. Sinne ei tehdä eikä sieltä poisteta kopioita, ennen kuin asema on takaisin.",
     "att_target_away_title": "Varmuuskopiokohde on poissa",

@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "De nieuwste gecontroleerde back-up is van {date}.",
     "att_standby_sync_none": "Er is nog geen gecontroleerde back-up.",
     "att_standby_sync_title": "De standby-server krijgt de back-up van de actieve server niet",
+    "att_takeover_detail": "Het hookscript heeft het adres op {date} naar deze server verplaatst. Deze server gaat zelf door tot hij het heeft overgenomen, dus de oude server mag er niet naast draaien. Heb je het adres teruggezet, zet dan \"{rule}\" uit.",
+    "att_takeover_title": "De overname is niet klaar",
     "att_target_away_backups": "Tot dan bewaart de server zijn eigen geplande back-ups.",
     "att_target_away_detail": "In de map van {targets} staan niet de kopieën die de server verwacht. Er wordt daar geen kopie gemaakt of verwijderd tot de schijf terug is.",
     "att_target_away_title": "Een back-updoel is weg",
