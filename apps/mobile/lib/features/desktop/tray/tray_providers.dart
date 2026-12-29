@@ -213,23 +213,36 @@ Future<TrayCloseChoice?> showTrayCloseSheet(BuildContext context) {
 final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
   Future<bool>? decision;
   Future<bool> decide() async {
+    final window = ref.read(desktopWindowProvider);
+    // A new start waits for the app's end, but not for a question's answer: that one shows the window
+    Future<bool> asking(Future<bool> Function() ask) async {
+      await window.setClosing(false);
+      final quit = await ask();
+      await window.setClosing(true);
+      return quit;
+    }
+
     var confirmed = false;
     try {
+      await window.setClosing(true);
       // A hang-up that waits for the server gets a few seconds; when it
       // still waits, the person decides knowing the other side may still be
       // connected (#2324)
       final hangups = ref.read(waitingHangupsProvider);
       if (hangups.hasPendingHangups &&
           !await hangups.sendWaitingHangups(const Duration(seconds: 5)) &&
-          !await askAboutWaitingHangup(ref, ref.read(desktopWindowProvider))) {
+          !await asking(() => askAboutWaitingHangup(ref, window))) {
         return false;
       }
       confirmed = await ref
           .read(faxPrinterProvider.notifier)
-          .confirmQuit((count) => askAboutWaitingPrintouts(ref, ref.read(desktopWindowProvider), count));
+          .confirmQuit((count) => asking(() => askAboutWaitingPrintouts(ref, window, count)));
       return confirmed;
     } finally {
-      if (!confirmed) decision = null;
+      if (!confirmed) {
+        decision = null;
+        await window.setClosing(false);
+      }
     }
   }
 

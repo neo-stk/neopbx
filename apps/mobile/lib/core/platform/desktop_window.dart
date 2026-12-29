@@ -143,6 +143,10 @@ abstract interface class DesktopWindow {
   /// back and to quit.
   Future<void> setCloseToTray(bool on);
 
+  /// The app is on its way out, or stays after all: on Linux a start that
+  /// comes meanwhile waits for its end and then opens the app.
+  Future<void> setClosing(bool on);
+
   /// Ends the app, giving back the screen edge first.
   Future<void> quit();
 
@@ -237,7 +241,11 @@ class PlatformDesktopWindow implements DesktopWindow {
   Future<void> setCloseToTray(bool on) => _call('closeToTray', on);
 
   @override
+  Future<void> setClosing(bool on) => _call('closing', on);
+
+  @override
   Future<void> quit() async {
+    await setClosing(true);
     // What the log still holds goes to its file first, briefly.
     await appLog?.close();
     await _call('quit');
@@ -406,6 +414,11 @@ class FixedDesktopWindow implements DesktopWindow {
 
   @override
   Future<void> setCloseToTray(bool on) async => closeToTray = on;
+
+  bool closing = false;
+
+  @override
+  Future<void> setClosing(bool on) async => closing = on;
 
   @override
   Future<void> quit() async => events.add('quit');

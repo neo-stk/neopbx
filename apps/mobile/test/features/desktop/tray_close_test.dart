@@ -116,9 +116,11 @@ void main() {
     window.close();
     await _settle(tester);
     expect(find.text(l10n.desktopFaxQuitDiscard), findsOneWidget);
+    expect(window.closing, isFalse, reason: 'a new start shows the question');
     await tester.tap(find.text(l10n.desktopFaxQuitBack));
     await _settle(tester);
     expect(window.events, isNot(contains('quit')));
+    expect(window.closing, isFalse, reason: 'the app stays');
     tray.click(TrayAction.quit);
     await _settle(tester);
     final native = tester.binding.handleRequestAppExit();
@@ -128,6 +130,7 @@ void main() {
     await _settle(tester);
     expect(find.text(l10n.desktopFaxQuitDiscard), findsNothing);
     expect(await native, AppExitResponse.exit);
+    expect(window.closing, isTrue, reason: 'a new start waits for the end');
     expect(window.events.where((event) => event == 'quit'), hasLength(1));
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
   }, variant: _desktop);

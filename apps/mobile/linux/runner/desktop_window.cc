@@ -20,6 +20,8 @@ struct State {
   gboolean dock_type = FALSE;
   // The tray is there: closing the window hides it instead.
   gboolean close_to_tray = FALSE;
+  // The app is on its way out (desktop_window_closing).
+  bool closing = false;
   // The strip's edge, also for the incoming-call window.
   bool right = true;
   // The window is the incoming-call window.
@@ -412,6 +414,9 @@ void MethodCall(FlMethodChannel* channel, FlMethodCall* call, gpointer) {
     g_state.close_to_tray = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
                             fl_value_get_bool(args);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "closing") == 0) {
+    g_state.closing = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL && fl_value_get_bool(args);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (strcmp(name, "quit") == 0) {
     g_state.close_to_tray = FALSE;
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
@@ -485,6 +490,8 @@ gboolean OnDelete(GtkWidget*, GdkEvent*, gpointer) {
 }
 
 }  // namespace
+
+bool desktop_window_closing() { return g_state.closing; }
 
 void desktop_window_prepare(GtkWindow* window) {
   g_state.window = window;
