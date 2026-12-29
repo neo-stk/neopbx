@@ -318,6 +318,7 @@ const standby = (over: Partial<Standby> = {}, state: Partial<Standby['state']> =
 	witness: true,
 	witness_decided: true,
 	hook: '',
+	other_active: null,
 	state: {
 		witness_state: 'off',
 		witness_seen_at: null,

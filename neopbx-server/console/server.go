@@ -47,6 +47,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ws"
 	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/failover"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
@@ -139,6 +140,9 @@ type Options struct {
 
 	// Restart asks the process to restart (exit status 3).
 	Restart func()
+	// Pair is the active server's side of a pair with a standby, nil on a
+	// standby server.
+	Pair *failover.Active
 	// StartCheck holds the health check back while an update is not
 	// through; nil holds nothing.
 	StartCheck *kit.StartCheck
@@ -522,6 +526,7 @@ func New(o Options) (*Server, error) {
 		BuildDate:    o.BuildDate,
 		Permitted:    o.Seams.Permitted,
 		Restart:      o.Restart,
+		Pair:         o.Pair,
 		StartCheck:   o.StartCheck,
 	}
 	d.Router.ReadJSONBodies(cfg.BodyLimitBytes)

@@ -17,6 +17,7 @@ import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setCsrfToken } from '../../../src/lib/api/client.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { session } from '../../../src/lib/state/session.svelte.ts';
+import DialogHost from '#lib/ui/DialogHost.svelte';
 import BackupPage from '../../../src/routes/(console)/admin/settings/backup/+page.svelte';
 import { fail, fakeServer, ok } from '../public/fake-server.ts';
 import backups from '../../fixtures/backups/backups.json';
@@ -362,6 +363,28 @@ describe('One Save bar for the whole section', () => {
 		await userEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
 		expect(await screen.findAllByText(left)).toHaveLength(2);
 		expect(screen.queryByText(en.system.standby.synced)).toBeNull();
+	});
+
+	test('offers the two choices when another server has taken over', async () => {
+		const other_active = {
+			state: 'stepped_back',
+			since: '2026-12-22T01:30:00.000Z',
+			active_url: 'https://pbx.fernhill.example',
+			target_id: '1'
+		};
+		server.reply('GET /api/system/standby', ok({ ...standby.data, other_active }));
+		serve();
+		server.reply('POST /api/system/standby/go-on', ok(standby.data));
+		render(DialogHost);
+		render(BackupPage);
+		await userEvent.click(await screen.findByRole('button', { name: 'Make this one the standby' }));
+		expect(screen.getByLabelText('Role')).toHaveValue('standby');
+		expect(screen.getByLabelText('Address of the active server')).toHaveValue('https://pbx.fernhill.example');
+		await userEvent.click(screen.getByRole('button', { name: 'Go on with this one' }));
+		expect(await screen.findByText(/^This server signs its lines in\./)).toBeInTheDocument();
+		await userEvent.click(screen.getAllByRole('button', { name: 'Go on with this one' }).at(-1)!);
+		await waitFor(() => expect(server.posted('POST /api/system/standby/go-on')).toHaveLength(1));
+		await waitFor(() => expect(screen.queryByText('Another server has taken over from this one')).toBeNull());
 	});
 
 	test('decides about the witness only when somebody does', async () => {

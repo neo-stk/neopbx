@@ -28,6 +28,7 @@
 		getStorage,
 		measureStorage,
 		saveAlerts,
+		goOnActive,
 		saveStandby,
 		saveStorageThresholds,
 		saveUpdateSettings,
@@ -418,7 +419,7 @@
 		}
 	}
 
-	let standbyBusy = $state<'' | 'sync' | 'take' | 'witness'>('');
+	let standbyBusy = $state<'' | 'sync' | 'take' | 'witness' | 'go-on'>('');
 	let standbyActionLine = $state<{ message: string; tone: 'ok' | 'error' | 'neutral' }>({
 		message: '',
 		tone: 'neutral'
@@ -449,6 +450,33 @@
 		standbyBusy = 'witness';
 		try {
 			standby = await withStepUp(() => saveStandby({ witness: false }));
+			standbyActionLine = { message: '', tone: 'neutral' };
+		} catch (err) {
+			standbyActionLine = { message: failureText(err, t('system.save_failed')) ?? '', tone: 'error' };
+		} finally {
+			standbyBusy = '';
+		}
+	}
+
+	/** Another server took over: this one becomes its standby, once saved */
+	function becomeStandby() {
+		const other = standby?.other_active;
+		if (!other) return;
+		draft.set('standby_role', 'standby');
+		if (!draft.values.standby_active_url) draft.set('standby_active_url', other.active_url);
+		if (!draft.values.standby_target_id) draft.set('standby_target_id', other.target_id);
+	}
+
+	async function goOn() {
+		const ok = await confirm({
+			title: t('system.standby.go_on_title'),
+			message: t('system.standby.go_on_message'),
+			confirmLabel: t('system.standby.go_on')
+		});
+		if (!ok) return;
+		standbyBusy = 'go-on';
+		try {
+			standby = await withStepUp(() => goOnActive());
 			standbyActionLine = { message: '', tone: 'neutral' };
 		} catch (err) {
 			standbyActionLine = { message: failureText(err, t('system.save_failed')) ?? '', tone: 'error' };
@@ -1055,7 +1083,31 @@
 										{#if !canBackupRestore}
 											<ReadOnlyHint writable={false} writes={['backup.restore']} />
 										{/if}
-										{#if standbySaid}
+										{#if standby?.other_active}
+											{@const back = standby.other_active.state === 'stepped_back'}
+											<p class="summary">
+												<Status
+													tone="danger"
+													label={t(
+														back ? 'system.standby.other_back_title' : 'system.standby.other_both_title'
+													)}
+												/>
+											</p>
+											<p class="note">
+												{t(back ? 'system.standby.other_back' : 'system.standby.other_both', {
+													date: formatDateTime(standby.other_active.since)
+												})}
+											</p>
+											{#if canBackupRestore}
+												<div class="actions">
+													<Button size="sm" onclick={becomeStandby}>{t('system.standby.become')}</Button>
+													<Button size="sm" busy={standbyBusy === 'go-on'} onclick={() => void goOn()}
+														>{t('system.standby.go_on')}</Button
+													>
+													<FormStatus message={standbyActionLine.message} tone={standbyActionLine.tone} />
+												</div>
+											{/if}
+										{:else if standbySaid}
 											<p class="summary">
 												<Status tone={standbySaid.tone} label={t(standbySaid.key, standbySaid.vars)} />
 											</p>

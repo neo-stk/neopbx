@@ -509,35 +509,53 @@ func (s *Service) signInNewLogins(trunks []astconf.Trunk, moved bool) {
 		}
 	}
 	s.logins = logins
+	for _, name := range send {
+		if moved {
+			s.sendAgain(name, true, "the server has a new external address")
+		} else {
+			s.sendAgain(name, false, "it has a new login after a refusal")
+		}
+	}
+}
+
+// SignInAgain sends the sign-in of every line once more: another server signed
+// in at the same accounts and may have taken their calls.
+func (s *Service) SignInAgain() {
+	if s == nil || s.o.Control == nil {
+		return
+	}
+	if m := s.regs.Load(); m != nil {
+		for name := range *m {
+			s.sendAgain(name, true, "another server had signed in with its account")
+		}
+	}
+}
+
+// sendAgain signs a line in again in the background and follows the answer.
+// With wait it waits for a sign-in that is under way, which may still be from
+// before.
+func (s *Service) sendAgain(name string, wait bool, why string) {
 	life := s.life
 	if life == nil {
 		life = context.Background()
 	}
-	for _, name := range send {
-		go func() {
-			// A sign-in under way may still name the old address, so the one
-			// for a new address waits for it instead of giving up
-			err := s.signInNow(life, name)
-			for until := s.now().Add(signInLimit); moved && errors.Is(err, ErrSignInUnderWay) && s.now().Before(until); {
-				t := s.clock.NewTimer(signInAgain)
-				select {
-				case <-life.Done():
-					t.Stop()
-					return
-				case <-t.C():
-				}
-				err = s.signInNow(life, name)
-			}
-			if err != nil {
-				logging.Logf("pbx", "WARN: %s has a new login or the server a new address, the sign-in did not go out: %v", name, err)
+	go func() {
+		err := s.signInNow(life, name)
+		for until := s.now().Add(signInLimit); wait && errors.Is(err, ErrSignInUnderWay) && s.now().Before(until); {
+			t := s.clock.NewTimer(signInAgain)
+			select {
+			case <-life.Done():
+				t.Stop()
 				return
+			case <-t.C():
 			}
-			if moved {
-				logging.Logf("pbx", "%s signed in again: the server has a new external address", name)
-			} else {
-				logging.Logf("pbx", "%s has a new login after a refusal: signed in again", name)
-			}
-			s.WatchRegistration(name)
-		}()
-	}
+			err = s.signInNow(life, name)
+		}
+		if err != nil {
+			logging.Logf("pbx", "WARN: %s has to sign in again, as %s, and the sign-in did not go out: %v", name, why, err)
+			return
+		}
+		logging.Logf("pbx", "%s signed in again: %s", name, why)
+		s.WatchRegistration(name)
+	}()
 }

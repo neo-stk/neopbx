@@ -98,6 +98,7 @@ export const ATTENTION_KINDS = [
 	'standby_sync_failed',
 	'standby_takeover_unfinished',
 	'standby_witness',
+	'standby_other_active',
 	'malware_check_failing',
 	'voicemail_wrong_pins',
 	'phone_identity_changed',

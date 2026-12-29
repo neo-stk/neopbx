@@ -71848,6 +71848,79 @@
         }
       }
     },
+    "/api/system/standby/go-on": {
+      "post": {
+        "operationId": "goOnActive",
+        "tags": [
+          "system"
+        ],
+        "summary": "Go on as the active server",
+        "description": "Another server says that it took over from this one (`other_active`). This server signs its lines in and leaves its word on the backup target, by which the other one signs its lines out. 409 `standby_no_other` when there is none. A browser session needs a step-up first; an API token gets 403 `standby_needs_console`.",
+        "x-permission": "backup.restore",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Standby"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "Not a standby (`standby_not_standby`), no checked backup (`standby_no_backup`, `standby_none_found`), or busy (`standby_busy`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The target or the backup failed (`standby_failed`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/system/standby/take-over": {
       "post": {
         "operationId": "takeOver",
@@ -89081,6 +89154,7 @@
               "standby_sync_failed",
               "standby_takeover_unfinished",
               "standby_witness",
+              "standby_other_active",
               "malware_check_failing",
               "voicemail_wrong_pins",
               "phone_identity_changed",
@@ -106746,6 +106820,38 @@
         },
         "description": "What the standby server knows now."
       },
+      "StandbyOtherActive": {
+        "type": "object",
+        "required": [
+          "state",
+          "since",
+          "active_url",
+          "target_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "stepped_back",
+              "both_active"
+            ],
+            "description": "`stepped_back`: the other one took over while this server was off, or a person chose it, and this one's lines are signed out. `both_active`: it says so although this server ran, so a person decides."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the other server took over."
+          },
+          "active_url": {
+            "type": "string",
+            "description": "This server's own address, which leads to the other one once it moved."
+          },
+          "target_id": {
+            "type": "string",
+            "description": "The backup target both use, empty for none."
+          }
+        }
+      },
       "Standby": {
         "type": "object",
         "required": [
@@ -106761,7 +106867,8 @@
           "hook",
           "passphrase_set",
           "running",
-          "state"
+          "state",
+          "other_active"
         ],
         "additionalProperties": false,
         "properties": {
@@ -106811,6 +106918,17 @@
           },
           "state": {
             "$ref": "#/components/schemas/StandbyState"
+          },
+          "other_active": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StandbyOtherActive"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Another server that says it took over from this one, null for none."
           }
         },
         "description": "The standby server's settings and state."

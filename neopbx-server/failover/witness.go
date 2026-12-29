@@ -12,7 +12,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 // The witness is the backup target both servers use. While an automatic
@@ -43,10 +42,6 @@ const (
 	// keepEvery is how often the count of the signs is saved.
 	keepEvery = 10 * time.Minute
 )
-
-// askedKey is the server_config key of a server that a standby asked for signs
-// of life once.
-const askedKey = "failover.asked"
 
 // WitnessKey is the server_config key of the key a standby checks the signs of
 // life with, sealed.
@@ -269,109 +264,6 @@ func (s *Service) askAndRead(ctx context.Context, set Settings, server, me strin
 			w.AskedAt, w.AskError = now, ""
 		}
 	}
-}
-
-// signs is what an active server knows of a place it leaves signs of life at.
-type signs struct {
-	lookedAt time.Time
-	// ever says that a standby asked at this place since the start.
-	wanted, ever bool
-	count        int64
-	failed       bool
-}
-
-// giveSigns leaves a sign of life on each target of the backup schedule where a
-// standby of this server wants it. The server's own health check would answer:
-// the database did just now.
-func (s *Service) giveSigns(ctx context.Context) {
-	if s.o.CopiesTo == nil {
-		return
-	}
-	key, me := backup.StandbyKey(s.env()), backup.ServerID(s.o.Config.DataDir)
-	if key == nil || me == "" {
-		return
-	}
-	to, err := s.o.CopiesTo(ctx)
-	if err != nil {
-		return
-	}
-	_, asked, err := s.o.DB.GetConfig(ctx, askedKey)
-	if err != nil {
-		return
-	}
-	places := map[string]*signs{}
-	done := make(chan struct{})
-	for _, ts := range to {
-		if places[ts.Place()] != nil {
-			continue
-		}
-		at := s.places[ts.Place()]
-		if at == nil {
-			at = &signs{}
-		}
-		places[ts.Place()] = at
-		// One target that does not answer keeps no sign from another
-		go func() {
-			defer func() { done <- struct{}{} }()
-			err := s.giveSign(ctx, ts, key, me, at, asked)
-			// A key that may only write is no fault of a server without a standby
-			if err != nil && asked && !at.failed && ctx.Err() == nil {
-				logging.Logf("failover", "WARN: leave a sign of life for the standby server on %s: %v", ts.Place(), err)
-			}
-			at.failed = err != nil
-		}()
-	}
-	for range places {
-		<-done
-	}
-	s.places = places
-}
-
-func (s *Service) giveSign(ctx context.Context, ts target.Settings, key []byte, me string, at *signs, asked bool) error {
-	now := s.o.Now()
-	every := lookForFirst
-	if asked || at.ever {
-		every = lookForStandby
-	}
-	look := now.Sub(at.lookedAt) >= every
-	if !look && !at.wanted {
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(ctx, noteTime)
-	defer cancel()
-	t, err := notes(ctx, ts, s.o.TargetOptions)
-	if err != nil {
-		return err
-	}
-	defer t.Close()
-	if look {
-		// Also after a look that fails: the next one is due as late
-		at.lookedAt = now
-		asks, err := notesFor(ctx, t, key, noteStandby, me)
-		if err != nil {
-			return err
-		}
-		at.wanted = false
-		for _, n := range asks {
-			at.wanted = at.wanted || now.Sub(time.UnixMilli(n.Count)).Abs() < asksFor
-		}
-		if at.ever = at.ever || at.wanted; at.wanted && !asked {
-			if err := setConfig(ctx, s.o.DB, askedKey, "1", now); err != nil {
-				return err
-			}
-		}
-	}
-	if !at.wanted {
-		return nil
-	}
-	if at.count == 0 {
-		// Goes on from its own last one, should the clock have been set back
-		if last, err := readNote(ctx, t, key, noteAlive, me); err == nil {
-			at.count = last.Count
-		}
-	}
-	at.count = max(now.UnixMilli(), at.count+1)
-	return leaveNote(ctx, t, key, note{Kind: noteAlive, From: me, Count: at.count})
 }
 
 // The reasons a WitnessHint has.

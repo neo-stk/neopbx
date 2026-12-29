@@ -212,6 +212,14 @@ func TestALineSignsInAgainWithANewExternalAddress(t *testing.T) {
 		h.clk.Advance(500 * time.Millisecond)
 		return sent() == 2
 	})
+	// And once more when another server had signed in with its account
+	h.svc.dropSignIn("trk-7")
+	h.svc.SignInAgain()
+	h.eventually("the line signs in after the other server", func() bool { return sent() == 3 })
+	time.Sleep(100 * time.Millisecond)
+	if n := sent(); n != 3 {
+		t.Errorf("%d sign-ins after the other server's, want one", n-2)
+	}
 }
 
 type outgoing struct{ r *engine.Routing }

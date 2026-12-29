@@ -568,6 +568,18 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'standby_other_active',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup#system-standby',
+				details: { state: 'both_active', since: '2026-12-22T01:30:00.000Z' }
+			},
+			title: 'Two servers are active',
+			detail: `Another server took over on ${formatDateTime('2026-12-22T01:30:00.000Z')} although this one was running. Say which one goes on.`,
+			action: 'Open standby settings'
+		},
+		{
+			item: {
 				kind: 'standby_witness',
 				severity: 'warning',
 				count: 1,

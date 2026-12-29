@@ -434,7 +434,15 @@ export const Standby = v.object({
 	hook: v.string(),
 	passphrase_set: v.boolean(),
 	running: v.boolean(),
-	state: StandbyState
+	state: StandbyState,
+	other_active: v.nullable(
+		v.object({
+			state: v.picklist(['stepped_back', 'both_active']),
+			since: v.string(),
+			active_url: v.string(),
+			target_id: v.string()
+		})
+	)
 });
 export type Standby = v.InferOutput<typeof Standby>;
 
@@ -459,6 +467,9 @@ export function saveStandby(body: StandbyChange): Promise<Standby> {
 }
 export function syncStandby(): Promise<Standby> {
 	return api(wrapped(Standby), '/api/system/standby/sync', { method: 'POST' });
+}
+export function goOnActive(): Promise<Standby> {
+	return api(wrapped(Standby), '/api/system/standby/go-on', { method: 'POST' });
 }
 export function takeOver(): Promise<Standby> {
 	return api(wrapped(Standby), '/api/system/standby/take-over', { method: 'POST' });

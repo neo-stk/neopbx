@@ -120,6 +120,9 @@ type Options struct {
 	// Full reports whether the disk of the backup folder would count as
 	// full with more bytes on it; nil never says so.
 	Full func(ctx context.Context, more int64) bool
+	// Paused reports whether the schedule makes no backups for now; nil never
+	// says so.
+	Paused func() bool
 }
 
 // Service runs backups and restores one at a time, the schedule, and
@@ -132,6 +135,7 @@ type Service struct {
 	notify        func(op Operation)
 	targetOptions target.Options
 	full          func(ctx context.Context, more int64) bool
+	paused        func() bool
 
 	mu      sync.Mutex
 	running *Operation
@@ -159,7 +163,7 @@ func NewService(o Options) *Service {
 	if env.Now == nil {
 		env.Now = c.Now
 	}
-	s := &Service{env: env, sealer: o.Sealer, clock: c, restart: o.Restart, notify: o.Notify, targetOptions: o.Targets, full: o.Full}
+	s := &Service{env: env, sealer: o.Sealer, clock: c, restart: o.Restart, notify: o.Notify, targetOptions: o.Targets, full: o.Full, paused: o.Paused}
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	return s
 }
@@ -763,6 +767,8 @@ func (s *Service) Rearm(ctx context.Context) {
 	s.timer = clock.AfterFuncAt(s.clock, next, func() {
 		if s.env.Config != nil && s.env.Config.BackupScheduleOff {
 			log.Printf("backup: the schedule is off (NEOPBX_BACKUP_SCHEDULE=off); no backup at %s", next.UTC().Format(time.RFC3339))
+		} else if s.paused != nil && s.paused() {
+			log.Printf("backup: another server took over from this one; no backup at %s", next.UTC().Format(time.RFC3339))
 		} else {
 			s.RunScheduled(s.ctx)
 		}

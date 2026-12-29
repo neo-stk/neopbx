@@ -514,6 +514,16 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 					`${t('home.att_takeover_detail', { date: formatDateTime(d.since ?? ''), rule: t('system.standby.auto') })} ${d.error ?? ''}`.trim(),
 				actionLabel: t('home.att_standby_sync_action')
 			};
+		case 'standby_other_active': {
+			const back = d.state === 'stepped_back';
+			return {
+				title: t(back ? 'system.standby.other_back_title' : 'system.standby.other_both_title'),
+				detail: t(back ? 'system.standby.other_back' : 'system.standby.other_both', {
+					date: formatDateTime(d.since ?? '')
+				}),
+				actionLabel: t('home.att_standby_sync_action')
+			};
+		}
 		case 'standby_witness': {
 			const [title, detail] =
 				WITNESS_KEYS[(d.reason ?? '') as keyof typeof WITNESS_KEYS] ?? WITNESS_KEYS.away;

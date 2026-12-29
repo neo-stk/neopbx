@@ -68,7 +68,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	tlsSource pbx.TLSSource, calls *calling.Store, statuses *forwarding.Store, pres *presence.Service, sec *security.Service, registry *jobs.Registry,
 	voice *prompts.Library, qs *queuestore.Service, hub *live.Hub, vm *voicemail.Service, push *notifications.Notifier, rec *recording.Service,
 	feats *callFeatures, folder *media.Service, faxes *fax.Service, sup *supervisor.Service, points *routepoints.Runtime,
-	flows *callflows.Runtime, mt *meetings.Service, widgets *widget.Service, lookups *lookup.Service, dsc *discordcalls.Service, texts *i18n.Bundle, readings *refresh.Readings) (*pbx.Service, error) {
+	flows *callflows.Runtime, mt *meetings.Service, widgets *widget.Service, lookups *lookup.Service, dsc *discordcalls.Service, texts *i18n.Bundle, readings *refresh.Readings, pair *standbyPair) (*pbx.Service, error) {
 	if !cfg.Asterisk {
 		log.Printf("NEOPBX_ASTERISK is off: no link to Asterisk")
 		return nil, nil
@@ -118,6 +118,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// Core calling writes its devices, trunks and failsafe into the
 	// configuration and gives the engine its directory and journal.
 	source.Add(calls.Part())
+	if pair != nil {
+		source.Add(pair)
+	}
 	// Bridges to other phone systems are trunks of their own.
 	source.Add(bridges.Part{DB: db, Sealer: calls})
 	// Presence puts the hints into departments, adds the server's own

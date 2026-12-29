@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ws"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/failover"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
@@ -219,6 +220,9 @@ type Deps struct {
 	// Restart asks the process to stop and exit with status 3, which the
 	// service manager answers with a start. nil in tests.
 	Restart func()
+	// Pair knows of another server that took over from this one; nil on a
+	// standby server and in most tests, where it does nothing.
+	Pair *failover.Active
 	// StartCheck holds the health check back while an update is not
 	// through; nil holds nothing.
 	StartCheck *StartCheck

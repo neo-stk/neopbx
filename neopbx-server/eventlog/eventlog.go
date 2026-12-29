@@ -116,6 +116,9 @@ const (
 	CodeFailoverTookOver   = "failover.took_over"
 	// The standby's own takeover did not work, such as when its hook failed.
 	CodeFailoverTakeoverFailed = "failover.takeover_failed"
+	// CodeFailoverOtherActive: another server took over from this one. Details
+	// state: failover.OtherSteppedBack or OtherBothActive.
+	CodeFailoverOtherActive = "failover.other_active"
 	// The directory check disabled accounts whose entry is gone, enabled
 	// them again when it came back, or held back because the directory
 	// answered for too many entries at once that they are gone
@@ -179,6 +182,7 @@ var Codes = map[string][2]string{
 	CodeFailoverActiveBack:     {LevelInfo, SourceFailover},
 	CodeFailoverTookOver:       {LevelWarning, SourceFailover},
 	CodeFailoverTakeoverFailed: {LevelError, SourceFailover},
+	CodeFailoverOtherActive:    {LevelError, SourceFailover},
 	CodeDirectoryDisabled:      {LevelWarning, SourceAccounts},
 	CodeDirectoryEnabled:       {LevelInfo, SourceAccounts},
 	CodeDirectoryCheckHeld:     {LevelWarning, SourceAccounts},

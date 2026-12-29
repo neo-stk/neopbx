@@ -398,6 +398,10 @@ const (
 	// from before there was one), "not_working", or, while it keeps a takeover
 	// back, "alive" or "away"; and error.
 	AttentionStandbyWitness = "standby_witness"
+	// AttentionOtherActive: another server took over from this one
+	// (failover.Active). Details state, "stepped_back" or "both_active", and
+	// since.
+	AttentionOtherActive = "standby_other_active"
 	// AttentionMalwareCheckFailing: the clamd of the chat's settings does not
 	// check, so every file is refused (chat.ReadScanFailure). Details since,
 	// and error with server.config.
@@ -1294,6 +1298,10 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			attention = append(attention, AttentionItem{Kind: AttentionTakeoverUnfinished, Severity: SeverityCritical, Count: 1,
 				Href: "/admin/settings/backup#system-standby", Details: details})
 		}
+		if state, since := h.d.Pair.Other(); state != "" {
+			attention = append(attention, AttentionItem{Kind: AttentionOtherActive, Severity: SeverityCritical, Count: 1,
+				Href: "/admin/settings/backup#system-standby", Details: map[string]string{"state": state, "since": httpx.ISOTime(since)}})
+		}
 		reason, why, err := failover.WitnessHint(ctx, h.d.Store, now)
 		if err != nil {
 			routeutil.Internal(w, r, "home standby witness", err)
@@ -1607,7 +1615,7 @@ func severityRank(s string) int {
 
 func kindRank(kind string) int {
 	switch kind {
-	case AttentionTakeoverUnfinished, AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
+	case AttentionTakeoverUnfinished, AttentionOtherActive, AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionSiteOwnLine, AttentionEmergencyCallerID, AttentionLineAddressesCut, AttentionNATAddress, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
 		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionAddressBlocked, AttentionClockWrong, AttentionPhonesAway:
@@ -2445,6 +2453,10 @@ func (h *homeHandlers) backupAttention(ctx context.Context, now time.Time) (Atte
 		}
 	}
 
+	// It makes none while another server has taken over
+	if h.d.Pair.LinesAreOut() {
+		return AttentionItem{}, false, nil
+	}
 	// Check whether an enabled schedule is overdue.
 	var schRaw string
 	var schUpdated httpx.Time

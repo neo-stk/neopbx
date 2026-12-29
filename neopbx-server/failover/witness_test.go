@@ -22,13 +22,14 @@ import (
 
 // pair is an active server and its standby with one target and one clock.
 type pair struct {
-	t               *testing.T
-	a, b            *server
-	active, standby *Service
-	shared          string
-	now             time.Time
-	answers         atomic.Bool
-	restarts        atomic.Int32
+	t        *testing.T
+	a, b     *server
+	active   *Active
+	standby  *Service
+	shared   string
+	now      time.Time
+	answers  atomic.Bool
+	restarts atomic.Int32
 }
 
 func plainSeal(s string) (string, error) { return "sealed " + s, nil }
@@ -60,8 +61,8 @@ func newPair(t *testing.T, set func(*Settings)) *pair {
 		}
 	})
 	p.standby.o.Now, p.standby.o.Seal, p.standby.o.Open = clock, plainSeal, plainOpen
-	p.active = New(t.Context(), Options{Config: p.a.cfg, DB: p.a.db, Version: "1.2.3", Now: clock,
-		CopiesTo: func(context.Context) ([]target.Settings, error) {
+	p.active = NewActive(ActiveOptions{Config: p.a.cfg, Now: clock,
+		Targets: func(context.Context) ([]target.Settings, error) {
 			return []target.Settings{{Kind: target.KindFolder, Path: p.shared}}, nil
 		}})
 	p.a.at(p.now.Add(-time.Minute), p.shared, passphrase)
@@ -77,7 +78,7 @@ func (p *pair) run(d time.Duration, alive bool) {
 	for end := p.now.Add(d); p.now.Before(end) && p.restarts.Load() == 0; p.now = p.now.Add(30 * time.Second) {
 		p.standby.Probe(p.t.Context())
 		if alive && p.now.Sub(end)%time.Minute == 0 {
-			p.active.giveSigns(p.t.Context())
+			p.active.Round(p.t.Context())
 		}
 	}
 }
@@ -121,7 +122,7 @@ func TestAStandbyAsksTheWitnessBeforeItTakesOver(t *testing.T) {
 func TestAStandbyDoesNotCallADeadServerAlive(t *testing.T) {
 	p := newPair(t, nil)
 	p.run(10*time.Minute, true)
-	p.active.giveSigns(t.Context())
+	p.active.Round(t.Context())
 	p.answers.Store(false)
 	p.run(5*time.Minute, false)
 	if got := strings.Join(codes(t, p.b.db), ","); p.restarts.Load() == 0 || got != "failover.active_down,failover.took_over" {
@@ -154,7 +155,7 @@ func TestSignsAfterAClockThatWasSetBack(t *testing.T) {
 	p.run(10*time.Minute, true)
 	o := p.active.o
 	o.Now = func() time.Time { return p.now.Add(-24 * time.Hour) }
-	p.active = New(t.Context(), o)
+	p.active = NewActive(o)
 	p.answers.Store(false)
 	p.run(30*time.Minute, true)
 	if got := p.says(); got != WitnessAlive || p.restarts.Load() != 0 {
@@ -170,7 +171,6 @@ func TestSignsWithTheKeyOfAnotherBackup(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(p.a.cfg.DataDir, "secret"), []byte("a secret of another server, long enough\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p.active.places = nil
 	// The standby's note has the old key too, so nobody asks: the last sign goes on
 	key := backup.StandbyKey(p.a.env())
 	tg, err := notes(t.Context(), target.Settings{Kind: target.KindFolder, Path: p.shared}, target.Options{})
@@ -291,7 +291,7 @@ func TestNotesThatDoNotCount(t *testing.T) {
 func TestAnActiveServerLeavesSignsOnlyForItsStandby(t *testing.T) {
 	p := newPair(t, nil)
 	alive := filepath.Join(p.shared, notesDir, backup.ServerID(p.a.cfg.DataDir)+".alive")
-	p.active.giveSigns(t.Context())
+	p.active.Round(t.Context())
 	if _, err := os.Stat(alive); !os.IsNotExist(err) {
 		t.Fatalf("a sign without a standby: %v", err)
 	}
@@ -303,7 +303,7 @@ func TestAnActiveServerLeavesSignsOnlyForItsStandby(t *testing.T) {
 	}
 	// Nobody asked yet, so the next look is an hour after the first
 	p.now = p.now.Add(lookForFirst - time.Second)
-	p.active.giveSigns(t.Context())
+	p.active.Round(t.Context())
 	if _, err := os.Stat(alive); !os.IsNotExist(err) {
 		t.Errorf("it looked again within the hour: %v", err)
 	}
@@ -312,7 +312,7 @@ func TestAnActiveServerLeavesSignsOnlyForItsStandby(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.now = p.now.Add(lookForFirst)
-	p.active.giveSigns(t.Context())
+	p.active.Round(t.Context())
 	if _, err := os.Stat(alive); !os.IsNotExist(err) {
 		t.Errorf("a sign for a note with a wrong signature: %v", err)
 	}
@@ -320,16 +320,16 @@ func TestAnActiveServerLeavesSignsOnlyForItsStandby(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.now = p.now.Add(lookForFirst)
-	p.active.giveSigns(t.Context())
+	p.active.Round(t.Context())
 	if _, err := os.Stat(alive); err != nil {
 		t.Errorf("no sign for the standby: %v", err)
 	}
 	// The standby is gone for days
 	p.now = p.now.Add(asksFor)
-	p.active.giveSigns(t.Context())
+	p.active.Round(t.Context())
 	before, _ := os.ReadFile(alive)
 	p.now = p.now.Add(time.Minute)
-	p.active.giveSigns(t.Context())
+	p.active.Round(t.Context())
 	if after, _ := os.ReadFile(alive); string(after) != string(before) {
 		t.Error("it goes on for a standby that is gone")
 	}
@@ -412,9 +412,6 @@ func TestNotesOverEachKindOfTarget(t *testing.T) {
 			if _, err := readNote(ctx, tg, key, noteAlive, active); !errors.Is(err, errNoNote) {
 				t.Errorf("before the first: %v", err)
 			}
-			if list, err := notesFor(ctx, tg, key, noteStandby, active); err != nil || len(list) != 0 {
-				t.Errorf("before the first: %v, %v", list, err)
-			}
 			for count := range int64(3) {
 				if err := errors.Join(leaveNote(ctx, tg, key, note{Kind: noteAlive, From: active, Count: count}),
 					leaveNote(ctx, tg, key, note{Kind: noteStandby, From: waiting, To: active, Count: count})); err != nil {
@@ -423,8 +420,11 @@ func TestNotesOverEachKindOfTarget(t *testing.T) {
 				if n, err := readNote(ctx, tg, key, noteAlive, active); err != nil || n.Count != count {
 					t.Errorf("read back: %+v, %v", n, err)
 				}
-				if list, err := notesFor(ctx, tg, key, noteStandby, active); err != nil || len(list) != 1 || list[0].Count != count {
-					t.Errorf("asked: %+v, %v", list, err)
+				if n, err := readNote(ctx, tg, key, noteStandby, waiting); err != nil || n.To != active || n.Count != count {
+					t.Errorf("asked: %+v, %v", n, err)
+				}
+				if list, err := tg.List(ctx); err != nil || len(list) != 2 {
+					t.Errorf("listed: %v, %v", list, err)
 				}
 			}
 		})

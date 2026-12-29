@@ -126,8 +126,8 @@ What it does not guard against:
 - **The target stands beside the active server**, such as a NAS in the same rack. A power cut takes both, so the standby
   cannot tell and does not take over by itself. Use a target elsewhere, or turn **Look for signs of life first** off.
 - The active server loses the target and the standby at once, but still serves its phones. Then the standby takes over and
-  both are active, until somebody stops the old one. Have the hook fence it, for example by taking its floating address or
-  stopping it over its own management interface.
+  both are active, until a person chooses on Admin home which one goes on. Have the hook fence the old one, for example by taking its
+  floating address or stopping it over its own management interface.
 - The server program runs, but Asterisk does not. As with the health check, that counts as alive.
 
 It is on for an automatic takeover that is turned on now. One from before there was a witness stays as it was, and Admin home
@@ -184,11 +184,53 @@ address back. Saving the standby's settings has the next try begin at once. **Ta
 runs the hook each time.
 
 The settings of the standby itself are gone after the takeover, because the database is the
-active server's. To have a standby again, set up the old active server as the new standby. It can keep
-its data folder. It comes back as the active server it was, with its lines signed in, also by itself after a power cut.
-So stop its Asterisk first (`docker stop neopbx-asterisk`, native `systemctl stop neopbx-asterisk`), or keep the machine
-off the network until then. Turn its backup schedule off, so it doesn't go on copying to the same target, save the role
-**Standby**, restart the server, and start Asterisk again.
+active server's.
+
+### When the old active server comes back
+
+It comes back as the active server it was, also by itself after a power cut, and Asterisk signs its lines in before the
+NeoPBX server runs. That is on purpose: Asterisk's failsafe can place an emergency call then whatever else is missing. Then the
+server steps back by itself (`failover/active.go`):
+
+1. After a takeover the new active server leaves a signed note on the backup target, `standby/<server id>.active`: it took over
+   from the server with this id, at this time.
+2. The old one looks there when it starts, before it connects to Asterisk, then every minute for ten minutes and every five after that. When it finds the note, reads it
+   again four seconds later and was off when the other one took over, it signs its lines out and answers with
+   `standby/<server id>.back`.
+3. The new one sees the answer within a minute and signs its lines in again, once: at a provider that knows one sign-in for an
+   account the old server had taken its place.
+
+Only the sign-ins go. Calls that are up go on. The lines still carry calls out, and emergency calls go out over them as before, from
+the server and from Asterisk's failsafe. The backup schedule makes no backups while a server has stepped back. Admin home
+(`standby_other_active`), the event log and the system notifications (`failover.other_active`) say what happened, and
+**Settings**, **Backup and updates** offers two choices:
+
+- **Make this one the standby** fills in the role, the address and the target; save it and restart the server. It can keep its
+  data folder, and takes the passphrase from its own backup schedule.
+- **Go on with this one** signs the lines in and leaves a note of its own with a higher count, by which the other server steps back.
+
+**What callers notice.** Measured with two Docker installs and a provider that gives the calls to whoever signed in last: 34 seconds
+passed from the old server's sign-in until calls reached the new one again. For the first ten Asterisk on the old server refused them
+(503), as its NeoPBX server was not up yet. Then nobody was signed in, and it is the provider that answers. A machine that starts
+slowly adds to the first part, and the second can take a minute longer, as the new server looks once a minute.
+
+To avoid even that, keep the old machine off the network until it is the standby: unplug it before you turn it on, or start it without
+its uplink, open the console on the machine's own network, choose **Make this one the standby** and connect it again.
+
+What keeps a server from losing its lines by mistake:
+
+- A note counts only with the signature of this pair, when it names this server as the one replaced, and when it is newer than all
+  this server knows: the higher count wins, and with the same one the later takeover. An old note put back or one of other
+  servers on the same target counts for nothing.
+- A server steps back once for each note.
+- A server that **ran** while another one took over keeps its lines. That can be a copy of the standby that somebody started for a
+  test, or a standby that saw neither the server nor its signs of life. Both are active then, Admin home says so, and a person
+  chooses which one goes on. The server knows its own times from `DATA_DIR/standby-pair.json`, from the first sign of life on.
+- When the target cannot be read, the lines stay in, and the server goes on looking.
+
+A backup made before NeoPBX had server ids names no server, so the old one cannot learn of that takeover: stop its Asterisk first then
+(`docker stop neopbx-asterisk`, native `systemctl stop neopbx-asterisk`), or keep it off the network.
+
 Both servers have the same secret then, and tell their backups apart by the random id in
 `DATA_DIR/server-id`, which no backup holds and no restore replaces. A backup made before NeoPBX had
 these ids names no server, and one with the same secret counts as the standby's own, so update the
@@ -274,5 +316,4 @@ broken way between them, a standby that is cut off, an older active server, and 
 What is left is in #607.
 
 - Moving phones' registrations without a floating address or DNS: the hook is the place for it.
-- An old active server that comes back and notices by itself that another one has taken over.
 - Copying recordings and voicemail between backups (they come with the next backup only).

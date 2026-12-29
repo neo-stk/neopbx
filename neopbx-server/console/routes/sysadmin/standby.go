@@ -40,6 +40,68 @@ type Standby struct {
 	// Asterisk); a role saved since applies at the next start.
 	Running bool         `json:"running"`
 	State   StandbyState `json:"state"`
+	// OtherActive is another server that took over from this one, null for none.
+	OtherActive *OtherActive `json:"other_active"`
+}
+
+// OtherActive is another server that says it is the active one in this one's
+// place.
+type OtherActive struct {
+	// State is "stepped_back", when this server signed its lines out, or
+	// "both_active".
+	State string     `json:"state"`
+	Since httpx.Time `json:"since"`
+	// ActiveURL and TargetID are what this server would have as its standby: its
+	// own address, which moved, and the target its schedule copies to.
+	ActiveURL string `json:"active_url"`
+	TargetID  string `json:"target_id"`
+}
+
+func (h *handlers) otherActive(ctx context.Context) (*OtherActive, error) {
+	state, since := h.d.Pair.Other()
+	if state == "" {
+		return nil, nil
+	}
+	out := &OtherActive{State: state, Since: httpx.TimeOf(since)}
+	if h.d.Config != nil {
+		out.ActiveURL = h.d.Config.PublicURL
+	}
+	sch, err := h.schedule(ctx)
+	if len(sch.TargetIDs) > 0 {
+		out.TargetID = routeutil.IDText(sch.TargetIDs[0])
+	}
+	return out, err
+}
+
+// schedule is the backup schedule.
+func (h *handlers) schedule(ctx context.Context) (backup.Schedule, error) {
+	return h.backups().Schedule(ctx)
+}
+
+func (h *handlers) schedulePassphrase(ctx context.Context) (string, error) {
+	return h.backups().SchedulePassphrase(ctx)
+}
+
+func (h *handlers) backups() *backup.Service {
+	return backup.NewService(backup.Options{Env: backup.Env{Config: h.d.Config, Store: h.d.Store}, Sealer: h.sealer()})
+}
+
+// goOn answers POST /api/system/standby/go-on: a person says that this server
+// is the active one, and the other one steps back.
+func (h *handlers) goOn(w http.ResponseWriter, r *http.Request) {
+	err := h.d.Pair.GoOn(r.Context())
+	if errors.Is(err, failover.ErrNoOther) {
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.standby_no_other", "standby_no_other")
+		return
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "standby", err)
+		return
+	}
+	if err := auditlog.Write(r.Context(), h.d.Store, authn.Actor(r), auditlog.Entry{Action: "standby.goes_on", TargetType: "server"}); err != nil {
+		log.Printf("WARN: standby: audit entry: %v", err)
+	}
+	h.getStandby(w, r)
 }
 
 // StandbyState is what the standby knows now.
@@ -76,19 +138,6 @@ func newStandby(d *kit.Deps, a *authn.Service) *failover.Service {
 			return sealer.Open(sealed)
 		},
 		Seal: sealer.Seal, Open: sealer.Open,
-		CopiesTo: func(ctx context.Context) ([]target.Settings, error) {
-			sch, err := backups.Schedule(ctx)
-			if err != nil || !sch.Enabled || d.Config != nil && d.Config.BackupScheduleOff {
-				return nil, err
-			}
-			var out []target.Settings
-			for _, id := range sch.TargetIDs {
-				if row, err := backups.Target(ctx, id); err == nil && row.Enabled {
-					out = append(out, row.Settings)
-				}
-			}
-			return out, nil
-		},
 		Restart: d.Restart})
 }
 
@@ -115,6 +164,9 @@ func (h *handlers) standbyAnswer(ctx context.Context) (Standby, error) {
 		WitnessState: st.Witness.Now(s, time.Now()), WitnessSeenAt: routeutil.TimeOrNil(st.Witness.SeenAt), WitnessError: st.Witness.Error}
 	if out.State.WitnessError == "" {
 		out.State.WitnessError = st.Witness.AskError
+	}
+	if out.OtherActive, err = h.otherActive(ctx); err != nil {
+		return Standby{}, err
 	}
 	return out, nil
 }
@@ -201,6 +253,20 @@ func (h *handlers) saveStandby(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var sealed *string
+	if state, _ := h.d.Pair.Other(); state != "" && in.Passphrase == nil && s.Role == failover.RoleStandby {
+		// The other server has this one's schedule, and with it its passphrase
+		v, ok, err := h.d.Store.GetConfig(ctx, failover.PassphraseKey)
+		if err == nil && (!ok || v == "") {
+			var pass string
+			if pass, err = h.schedulePassphrase(ctx); pass != "" {
+				in.Passphrase = &pass
+			}
+		}
+		if err != nil {
+			routeutil.Internal(w, r, "standby", err)
+			return
+		}
+	}
 	if in.Passphrase != nil {
 		v := ""
 		if *in.Passphrase != "" {
