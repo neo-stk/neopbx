@@ -180,8 +180,19 @@ final recordingAudioPlayerProvider = Provider<RecordingAudioPlayer>((ref) {
 /// socket, including synthetic [LiveMessage.resync] frames after reconnects.
 final liveEventMessagesProvider = StreamProvider<LiveMessage>((ref) {
   final system = ref.watch(activeSystemProvider);
-  final connection = (system == null || !system.signedIn) ? null : ref.watch(connectionProvider(system.id)).value;
-  if (system == null || connection == null) return const Stream<LiveMessage>.empty();
+  return system != null && system.signedIn ? _liveMessages(ref, system.id) : const Stream<LiveMessage>.empty();
+});
+
+/// The same of one phone system, also while another one is active. It keeps that
+/// connection open as long as somebody listens.
+final systemLiveMessagesProvider = StreamProvider.autoDispose.family<LiveMessage, String>((ref, systemId) {
+  final signedIn = ref.watch(phoneSystemsProvider.select((v) => v.value?.byId(systemId)?.signedIn ?? false));
+  return signedIn ? _liveMessages(ref, systemId) : const Stream<LiveMessage>.empty();
+});
+
+Stream<LiveMessage> _liveMessages(Ref ref, String systemId) {
+  final connection = ref.watch(connectionProvider(systemId)).value;
+  if (connection == null) return const Stream<LiveMessage>.empty();
   final controller = StreamController<LiveMessage>();
   final socket = connection.liveEvents();
   final msgSub = socket.messages.listen((msg) {
@@ -193,7 +204,7 @@ final liveEventMessagesProvider = StreamProvider<LiveMessage>((ref) {
         ref
             .read(phoneSystemsProvider.notifier)
             .markSignedOut(
-              system.id,
+              systemId,
               reason: AppSignOutReason.refreshRefused,
               // Only this socket's session: a newer sign-in stays.
               session: connection.appSessionId == null ? null : (sessionId: connection.appSessionId!, keyId: ''),
@@ -212,7 +223,7 @@ final liveEventMessagesProvider = StreamProvider<LiveMessage>((ref) {
     unawaited(controller.close());
   });
   return controller.stream;
-});
+}
 
 /// Per-phone-system cleanup callback invoked when a phone system is removed.
 typedef SystemDataCleaner = Future<void> Function(String systemId);

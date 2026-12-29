@@ -2088,9 +2088,17 @@ notifications as with push, from the connection for live events (`liveAlertsProv
 `lib/features/push/live_alerts.dart`, #3433). They follow the same switches and the language chosen in the app, and
 name no caller or sender. A voicemail or fax counts only for a box the person reads, not for one their rights let them
 look into. What came while the phone had no connection, or was off, shows once it is connected again: the app keeps the
-newest one it knows of. The notification goes when everything was heard or opened elsewhere. A phone system whose
-push reaches the app shows none of these from the connection, so nobody gets one twice. Like chat messages, they come
-from the active phone system only (#3444).
+newest one it knows of. The notification goes when everything was heard or opened elsewhere, also one that stands since
+before a restart of the app. A phone system whose push reaches the app shows none of these from the connection, so
+nobody gets one twice. A phone with push that registered there before counts as reached, one that never could for
+three minutes does not (`PushService.isOutOfReach`).
+
+This holds for every phone system the person is signed in to (#3444): the app keeps the connection for live events to
+each that no push reaches, and says the chat messages of one that is not the active one too, also while the app is in
+front, since no screen shows them. Of the chat and `liveAlertsProvider`, which both listen, the first to take a message says
+it (`SaidChats`), so none is lost or said twice in the moment of a switch. Events that come within half a second are
+one question to the server. A tap opens the message on its phone system. After a sign-out the notifications of
+that phone system go, at the latest at the app's next start.
 
 What a person can rely on:
 

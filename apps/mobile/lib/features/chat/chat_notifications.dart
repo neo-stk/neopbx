@@ -17,6 +17,9 @@ const voicemailNotificationConversation = 'neopbx-voicemail';
 /// The notification "conversation" of faxes: a tap opens Fax.
 const faxNotificationConversation = 'neopbx-fax';
 
+/// How a fax the person sent ended: beside "New fax", and a tap opens Fax too.
+const faxEndNotificationConversation = 'neopbx-fax-end';
+
 /// The notification that shows how far a fax sent from here is.
 const faxProgressNotificationConversation = 'neopbx-fax-progress';
 

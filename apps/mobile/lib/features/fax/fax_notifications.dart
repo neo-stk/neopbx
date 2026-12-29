@@ -52,7 +52,7 @@ Future<void> showFaxNotification(
   await notifier.showMessage(
     ChatLocalNotification(
       systemId: systemId,
-      conversationId: faxNotificationConversation,
+      conversationId: fax != null && !fax.incoming ? faxEndNotificationConversation : faxNotificationConversation,
       title: 'NeoPBX',
       body: body,
       messageId: 'fax-$faxId',

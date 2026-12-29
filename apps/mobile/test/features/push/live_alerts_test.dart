@@ -4,8 +4,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/events/live_events.dart';
+import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/chat/chat_cache.dart';
 import 'package:neopbx/features/chat/chat_notifications.dart';
 import 'package:neopbx/features/chat/chat_providers.dart';
 import 'package:neopbx/features/chat/chat_repository.dart';
@@ -24,8 +27,20 @@ import '../../support/harness.dart';
 import '../fax/fax_samples.dart';
 
 // ignore_for_file: close_sinks
+final _branch = PhoneSystem(
+  id: 'branch',
+  address: ServerAddress.parse('branch.fernhill.example').$1!,
+  name: 'Fernhill branch',
+  username: 'clara',
+  signedIn: true,
+  installKeyId: 'key-branch',
+);
+
 class _Push extends Fake implements PushService {
   final reached = <String>{};
+  final changes = StreamController<void>.broadcast();
+  @override
+  Stream<void> get reachChanges => changes.stream;
   @override
   Future<bool> isOutOfReach(String systemId) async => !reached.contains(systemId);
 }
@@ -45,13 +60,17 @@ class _Entry extends Fake implements VoicemailEntry {
 }
 
 class _Voicemail extends Fake implements VoicemailRepository {
+  /// How often it was asked for the boxes.
+  int asked = 0;
+
   /// The ids nobody heard yet, by box: the person's own and a shared one.
   final waiting = <String, List<int>>{'1': [], '2': []};
 
   @override
-  Future<List<VoicemailBox>> listMyBoxes() async => [
-    for (final MapEntry(:key, :value) in waiting.entries) _Box(key, value.length),
-  ];
+  Future<List<VoicemailBox>> listMyBoxes() async {
+    asked++;
+    return [for (final MapEntry(:key, :value) in waiting.entries) _Box(key, value.length)];
+  }
 
   @override
   Future<VoicemailMessageList> listMessages(
@@ -75,6 +94,8 @@ class _Voicemail extends Fake implements VoicemailRepository {
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late StreamController<LiveMessage> live;
+  late StreamController<LiveMessage> second;
+  late FakeChatRepository secondChat;
   late FakeChatLocalNotifier notifier;
   late _Push push;
   late _Voicemail voicemail;
@@ -91,6 +112,8 @@ void main() {
 
   setUp(() {
     live = StreamController<LiveMessage>();
+    second = StreamController<LiveMessage>();
+    secondChat = FakeChatRepository.fernhill();
     notifier = FakeChatLocalNotifier();
     push = _Push();
     voicemail = _Voicemail();
@@ -108,12 +131,13 @@ void main() {
         preferencesProvider.overrideWithValue(preferences),
         secretStoreProvider.overrideWithValue(secrets),
         chatLocalNotifierProvider.overrideWithValue(notifier),
-        chatSystemRepositoryProvider.overrideWith((ref, id) async => FakeChatRepository.fernhill()),
+        chatCacheStoreProvider.overrideWithValue(MemoryChatCacheStore()),
+        chatSystemRepositoryProvider.overrideWith((ref, id) async => secondChat),
         connectionProvider.overrideWith((ref, id) async => null),
         pushServiceProvider.overrideWithValue(push),
-        voicemailRepositoryProvider.overrideWithValue(voicemail),
-        faxRepositoryProvider.overrideWithValue(faxes),
-        liveEventMessagesProvider.overrideWith((ref) => live.stream),
+        systemVoicemailRepositoryProvider.overrideWith((ref, id) => voicemail),
+        systemFaxRepositoryProvider.overrideWith((ref, id) => faxes),
+        systemLiveMessagesProvider.overrideWith((ref, id) => id == 'fernhill' ? live.stream : second.stream),
       ],
     );
     addTearDown(container.dispose);
@@ -129,6 +153,8 @@ void main() {
     await pumpEventQueue();
     return [for (final n in notifier.shown) n.body];
   }
+
+  Future<void> asksOnce() => Future<void>.delayed(LiveAlerts.together + const Duration(milliseconds: 100));
 
   Future<List<String>> recorded(int id, {String box = '1'}) {
     voicemail.waiting[box]?.add(id);
@@ -202,15 +228,110 @@ void main() {
     await recorded(5);
     await recorded(6);
     await received('7');
+    notifier.cancelledConversations.clear();
     voicemail.waiting['1'] = [6];
     await after('voicemail.message_updated', 'voicemail', {'box_id': '1', 'message_id': '5', 'heard': true});
+    await asksOnce();
     expect(notifier.cancelledConversations, isEmpty);
     voicemail.waiting['1'] = [];
     await after('voicemail.message_updated', 'voicemail', {'box_id': '1', 'message_id': '6', 'heard': true});
+    await asksOnce();
     expect(notifier.cancelledConversations, [('fernhill', voicemailNotificationConversation)]);
     faxes.faxes.clear();
     await after('fax.changed', 'fax', {'id': '7', 'box_id': '1', 'direction': 'in', 'event': 'read'});
+    await asksOnce();
     expect(notifier.cancelledConversations.last, ('fernhill', faxNotificationConversation));
+  });
+
+  test('one that stands since before a restart goes too, once it was heard', () async {
+    voicemail.waiting['1'] = [5];
+    await start();
+    expect(notifier.shown, isEmpty);
+    notifier.cancelledConversations.clear();
+    voicemail.waiting['1'] = [];
+    await after('voicemail.message_updated', 'voicemail', {'box_id': '1', 'message_id': '5', 'heard': true});
+    await asksOnce();
+    expect(notifier.cancelledConversations, [('fernhill', voicemailNotificationConversation)]);
+  });
+
+  test('another phone system says its messages too, also in front, and none once push reaches it', () async {
+    (preferences, secrets) = storesWith([fernhill(), _branch]);
+    final container = await start();
+    screen(on: true);
+    Future<List<ChatLocalNotification>> chat(String type, Map<String, Object?> value) async {
+      notifier.shown.clear();
+      second.add(LiveMessage(type, null, {'type': type, 'chat': value}));
+      await pumpEventQueue();
+      return [...notifier.shown];
+    }
+
+    Map<String, Object?> from(String account) => {
+      'conversation_id': '1',
+      'message_id': '103',
+      'message': {
+        'author': {'kind': 'account', 'id': account},
+      },
+    };
+    final shown = await chat('chat.message', from('2'));
+    expect((shown.single.systemId, shown.single.title), ('branch', 'Jonas Weber'));
+    expect(await chat('chat.message', from('1')), isEmpty, reason: 'the person wrote it elsewhere');
+    await chat('chat.read', {'conversation_id': '1', 'account_id': '2'});
+    expect(notifier.cancelledConversations, isNot(contains(('branch', '1'))));
+    await chat('chat.read', {'conversation_id': '1', 'account_id': '1'});
+    expect(notifier.cancelledConversations.last, ('branch', '1'));
+
+    // Registered this moment, and the connection is still there: the push says it
+    push.reached.add('branch');
+    expect(await chat('chat.message', {...from('2'), 'message_id': '104'}), isEmpty);
+    push.changes.add(null);
+    await pumpEventQueue();
+    expect(second.hasListener, isFalse, reason: 'its connection may rest');
+
+    push
+      ..reached.clear()
+      ..changes.add(null);
+    second = StreamController<LiveMessage>();
+    await pumpEventQueue();
+    expect(second.hasListener, isTrue);
+    await container.read(phoneSystemsProvider.notifier).markSignedOut('branch');
+    await pumpEventQueue();
+    expect(second.hasListener, isFalse);
+  });
+
+  test('a chat message of the active phone system that no chat listens to is said once', () async {
+    final container = await start();
+    Future<int> says(String id) async {
+      await after('chat.message', 'chat', {
+        'conversation_id': '1',
+        'message_id': id,
+        'message': {
+          'author': {'kind': 'account', 'id': '2'},
+        },
+      });
+      await Future<void>.delayed(LiveAlerts.chatHasTime + const Duration(milliseconds: 200));
+      return notifier.shown.length;
+    }
+
+    expect(await says('103'), 1);
+    expect(await says('103'), 0);
+    container.read(saidChatsProvider).take('fernhill', '104');
+    expect(await says('104'), 0, reason: 'the chat said it');
+  });
+
+  test('events that come together are one question to the server', () async {
+    await start();
+    voicemail.asked = 0;
+    for (var id = 5; id < 10; id++) {
+      voicemail.waiting['1']!.add(id);
+      await after('voicemail.message_created', 'voicemail', {'box_id': '1', 'message_id': '$id', 'heard': false});
+      expect(notifier.shown, hasLength(1));
+    }
+    expect(voicemail.asked, 1);
+    for (var id = 5; id < 10; id++) {
+      await after('voicemail.message_updated', 'voicemail', {'box_id': '1', 'message_id': '$id', 'heard': true});
+    }
+    await asksOnce();
+    expect(voicemail.asked, 2);
   });
 
   test('says how a fax the person sent elsewhere ended, not one of a colleague', () async {
