@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -15,17 +17,35 @@ import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
+import 'package:neopbx/features/chat/chat_models.dart';
 import 'package:neopbx/features/chat/chat_platform.dart';
 import 'package:neopbx/features/fax/fax_files.dart';
+import 'package:neopbx/features/fax/fax_image.dart';
 import 'package:neopbx/features/fax/fax_models.dart';
 import 'package:neopbx/features/fax/fax_providers.dart';
 import 'package:neopbx/features/fax/fax_repository.dart';
 import 'package:neopbx/features/fax/fax_scan.dart';
 import 'package:neopbx/features/fax/fax_sender.dart';
 import 'package:neopbx/features/voicemail/voicemail_providers.dart';
+import 'package:neopbx/l10n/l10n.dart';
 
 import '../../support/harness.dart';
 import 'fax_samples.dart';
+
+/// A camera whose first photo is there and whose second cannot be read.
+class _SecondPhotoFails extends FakeChatPlatform {
+  _SecondPhotoFails(String path)
+    : super(
+        nextCameraPhoto: ChatPickedFile(path: path, name: 'page.png', mimeType: 'image/png', sizeBytes: 1),
+      );
+
+  @override
+  Future<ChatPickedFile?> takePhoto() async {
+    final photo = await super.takePhoto();
+    photoUnsupported = true;
+    return photo;
+  }
+}
 
 /// A number the tests' emergency list knows.
 const _emergency = '112';
@@ -761,6 +781,43 @@ void main() {
       expect(await problemOf(FakeChatPlatform(cameraUnavailable: true)), FaxScanProblem.noCamera);
       // Allowed: the camera app opens, and closing it without a photo ends the scan
       expect(await problemOf(FakeChatPlatform()), isNull);
+    });
+
+    testWidgets('a photo that fails after the first page fails the scan, never a fax with a page missing', (
+      tester,
+    ) async {
+      late BuildContext ctx;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: neoTheme(neoLight),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (c) {
+              ctx = c;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      final dir = Directory.systemTemp.createTempSync('fax-scan');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final photo = File('${dir.path}/page.png');
+      Object? outcome;
+      await tester.runAsync(() async {
+        photo.writeAsBytesSync(await encodePng(GrayImage(40, 60, Uint8List(40 * 60)..fillRange(0, 40 * 60, 230))));
+      });
+      final scan = CameraFaxScanner(_SecondPhotoFails(photo.path))
+          .scan(ctx, firstNumber: 1)
+          .then<void>((pages) => outcome = pages, onError: (Object e) => outcome = e);
+      for (var i = 0; i < 500 && outcome == null; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 500));
+        final use = find.byKey(const ValueKey('crop-use')).hitTestable();
+        if (use.evaluate().isNotEmpty) await tester.tap(use);
+      }
+      expect(outcome, isA<FaxScanException>().having((e) => e.problem, 'problem', FaxScanProblem.failed));
+      await scan;
     });
 
     testWidgets('retrying a failed connection previews the same fax draft', (tester) async {
