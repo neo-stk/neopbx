@@ -191,6 +191,25 @@ func button(t *testing.T, m discordfake.Message, label string) string {
 	return ""
 }
 
+// A channel whose answering role was deleted in Discord lets no call ring: the
+// engine sends it on at once instead of ringing where nobody can answer.
+func TestACallCannotRingAfterItsAnsweringRoleWasRemoved(t *testing.T) {
+	var botID string
+	w := newMessageWorld(t, func(ch *discordcalls.Channel) { botID = ch.BotID })
+	if !w.call.Channel.Answerable {
+		t.Fatal("the support role cannot answer")
+	}
+	w.fake.RemoveRole(discordfake.GuildID, discordfake.RoleSupport)
+	w.until("the role to disappear", func() bool {
+		roles, err := w.svc.Roles(botID, discordfake.GuildID)
+		return err == nil && !slices.ContainsFunc(roles, func(r discord.RoleInfo) bool { return r.ID == discordfake.RoleSupport })
+	})
+	ch, ok, err := w.svc.DiscordChannel(t.Context(), w.call.Channel.ID)
+	if err != nil || !ok || ch.Answerable {
+		t.Fatalf("channel available %v, answerable %v: %v", ok, ch.Answerable, err)
+	}
+}
+
 // One message follows a call from ringing to its end, notifies the role once
 // and names nobody unless the channel lets it.
 func TestOneMessageFollowsACall(t *testing.T) {

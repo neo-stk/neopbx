@@ -243,13 +243,13 @@ func (s *Service) channel(ctx context.Context, id string) (Channel, error) {
 	return ch, nil
 }
 
-func engineChannel(c Channel) engine.DiscordChannel {
+func (s *Service) engineChannel(c Channel) engine.DiscordChannel {
 	fallback := fallbackOf(c)
 	ch := engine.DiscordChannel{ID: c.ID, Number: c.Number, Name: c.Name, DepartmentID: c.DepartmentID, AskPIN: c.HasPIN,
 		MaxDuration: time.Duration(c.MaxMinutes) * time.Minute, Alone: time.Duration(c.AloneSeconds) * time.Second,
 		Fallback: engine.Ref{Kind: engine.DestinationKind(fallback.Kind), ID: fallback.ID},
 		Hears:    Hears(c.Welcome, c.Waiting, c.MusicClass, c.MuteHint),
-		Message:  c.Message, Answerable: c.ControlRole != ""}
+		Message:  c.Message, Answerable: s.Unanswerable(c) == ""}
 	ch.Sounds.Set(c.SoundJoin, c.SoundLeave, c.SoundRing)
 	return ch
 }
@@ -263,7 +263,7 @@ func (s *Service) DiscordChannel(ctx context.Context, id string) (engine.Discord
 	if err != nil {
 		return engine.DiscordChannel{}, false, err
 	}
-	return engineChannel(ch), true, nil
+	return s.engineChannel(ch), true, nil
 }
 
 // Admit implements engine.DiscordSource. Inside, a person gets in with
