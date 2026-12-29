@@ -13685,6 +13685,7 @@
     "box_delete_menu": "Eliminar…",
     "box_delete_title": "¿Eliminar este buzón?",
     "box_deleted": "Se ha eliminado {name}.",
+    "box_messages_changed": "Los mensajes han cambiado mientras tanto, así que aún no se ha eliminado nada.",
     "box_off": "Desactivado: quien llama no puede dejar mensajes",
     "box_open": "Abrir",
     "box_pages": "Páginas de buzones",

@@ -13685,6 +13685,7 @@
     "box_delete_menu": "Excluir…",
     "box_delete_title": "Excluir esta caixa postal?",
     "box_deleted": "{name} foi excluída.",
+    "box_messages_changed": "Entretanto, as mensagens mudaram, por isso ainda nada foi excluído.",
     "box_off": "Desligada: quem liga não pode deixar mensagens",
     "box_open": "Abrir",
     "box_pages": "Páginas de caixas postais",

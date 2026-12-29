@@ -13685,6 +13685,7 @@
     "box_delete_menu": "Sil…",
     "box_delete_title": "Bu posta kutusu silinsin mi?",
     "box_deleted": "{name} silindi.",
+    "box_messages_changed": "Bu arada mesajlar değişti, bu yüzden henüz hiçbir şey silinmedi.",
     "box_off": "Kapalı: arayanlar mesaj bırakamaz",
     "box_open": "Aç",
     "box_pages": "Posta kutusu sayfaları",

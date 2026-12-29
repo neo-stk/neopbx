@@ -13691,6 +13691,7 @@
     "box_delete_menu": "Usuń…",
     "box_delete_title": "Usunąć tę skrzynkę?",
     "box_deleted": "Usunięto {name}.",
+    "box_messages_changed": "W międzyczasie wiadomości się zmieniły, więc nic jeszcze nie usunięto.",
     "box_off": "Wyłączona: dzwoniący nie mogą zostawiać wiadomości",
     "box_open": "Otwórz",
     "box_pages": "Strony skrzynek",

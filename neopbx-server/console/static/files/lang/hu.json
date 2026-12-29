@@ -13685,6 +13685,7 @@
     "box_delete_menu": "Törlés…",
     "box_delete_title": "Törlöd ezt a hangpostát?",
     "box_deleted": "{name} törölve.",
+    "box_messages_changed": "Az üzenetek időközben megváltoztak, ezért még semmi sem lett törölve.",
     "box_off": "Ki: a hívók nem hagyhatnak üzenetet",
     "box_open": "Megnyitás",
     "box_pages": "Hangposták oldalai",

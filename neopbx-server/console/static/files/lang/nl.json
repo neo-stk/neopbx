@@ -13685,6 +13685,7 @@
     "box_delete_menu": "Verwijderen…",
     "box_delete_title": "Deze voicemailbox verwijderen?",
     "box_deleted": "{name} is verwijderd.",
+    "box_messages_changed": "De berichten zijn intussen veranderd, daarom is er nog niets verwijderd.",
     "box_off": "Uit: bellers kunnen geen bericht achterlaten",
     "box_open": "Openen",
     "box_pages": "Pagina's met voicemailboxen",

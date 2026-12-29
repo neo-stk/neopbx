@@ -13685,6 +13685,7 @@
     "box_delete_menu": "Supprimer…",
     "box_delete_title": "Supprimer cette messagerie ?",
     "box_deleted": "{name} a été supprimée.",
+    "box_messages_changed": "Les messages ont changé entre-temps ; rien n'a encore été supprimé.",
     "box_off": "Désactivée : les appelants ne peuvent pas laisser de message",
     "box_open": "Ouvrir",
     "box_pages": "Pages des messageries",

@@ -13688,6 +13688,7 @@
     "box_delete_menu": "Smazat…",
     "box_delete_title": "Smazat tuto schránku?",
     "box_deleted": "{name} byla smazána.",
+    "box_messages_changed": "Zprávy se mezitím změnily, takže zatím nebylo nic smazáno.",
     "box_off": "Vypnuto: volající nemohou zanechat zprávy",
     "box_open": "Otevřít",
     "box_pages": "Stránky schránek",

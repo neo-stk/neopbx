@@ -340,7 +340,7 @@ in the message's sheet. A box's `transcripts` follows the server or overrides it
 | `GET /api/voicemail/forward-targets?source_box_id={id}` | the console and the phone app send the source mailbox to exclude it and, in multi-company mode, limit the choices to its company even for a system administrator. A missing mailbox or one the caller cannot listen to returns 404 |
 | `GET /api/voicemail/boxes`, `POST` | voicemail.view (list), voicemail.edit (a shared box) |
 | `GET`, `PATCH /api/voicemail/boxes/{id}`, `PUT .../pin`, `POST .../unlock` | the owner; members read; voicemail.view reads, voicemail.edit changes; name, number, operator, size, dialling out and members need voicemail.edit |
-| `DELETE /api/voicemail/boxes/{id}` | voicemail.edit, shared boxes only |
+| `DELETE /api/voicemail/boxes/{id}` | voicemail.edit, shared boxes only. The console reads the box with `?messages_revision=true`, asks with the number of its messages, and sends that revision in `If-Match`: when a message came in or went before the answer, nothing is deleted (412 `changed_meanwhile`) and it asks again |
 | `GET .../messages`, `GET`, `PATCH /api/voicemail/messages/{id}`, `GET .../audio`, `POST .../forward` | owner, members, voicemail.view |
 | `DELETE /api/voicemail/messages/{id}`, `POST .../move` | owner, members, voicemail.edit |
 | `GET .../greetings`, `PUT`, `DELETE .../greetings/{kind}`, `GET .../audio`, `POST .../record` | owner or voicemail.edit change; listeners read |

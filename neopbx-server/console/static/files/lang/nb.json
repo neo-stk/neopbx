@@ -13685,6 +13685,7 @@
     "box_delete_menu": "Slett…",
     "box_delete_title": "Slette denne talepostkassen?",
     "box_deleted": "{name} ble slettet.",
+    "box_messages_changed": "Meldingene har endret seg i mellomtiden, så ingenting er slettet ennå.",
     "box_off": "Av: innringere kan ikke legge igjen meldinger",
     "box_open": "Åpne",
     "box_pages": "Sider med talepostkasser",

@@ -13685,6 +13685,7 @@
     "box_delete_menu": "삭제…",
     "box_delete_title": "이 음성 사서함을 삭제할까요?",
     "box_deleted": "{name}을(를) 삭제했습니다.",
+    "box_messages_changed": "그사이 메시지가 바뀌어 아직 아무것도 삭제하지 않았습니다.",
     "box_off": "꺼짐: 발신자가 메시지를 남길 수 없습니다",
     "box_open": "열기",
     "box_pages": "음성 사서함 페이지",

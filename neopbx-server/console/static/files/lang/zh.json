@@ -13685,6 +13685,7 @@
     "box_delete_menu": "删除…",
     "box_delete_title": "删除此语音信箱？",
     "box_deleted": "已删除 {name}。",
+    "box_messages_changed": "其间留言有变动，因此尚未删除任何内容。",
     "box_off": "关闭：来电者无法留言",
     "box_open": "打开",
     "box_pages": "语音信箱分页",

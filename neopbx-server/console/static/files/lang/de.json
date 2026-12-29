@@ -13685,6 +13685,7 @@
     "box_delete_menu": "Löschen…",
     "box_delete_title": "Diese Mailbox löschen?",
     "box_deleted": "{name} wurde gelöscht.",
+    "box_messages_changed": "Die Nachrichten haben sich inzwischen geändert, deshalb wurde noch nichts gelöscht.",
     "box_off": "Aus: Anrufer können keine Nachrichten hinterlassen",
     "box_open": "Öffnen",
     "box_pages": "Seiten der Mailboxen",

@@ -13685,6 +13685,7 @@
     "box_delete_menu": "削除…",
     "box_delete_title": "このボイスメールボックスを削除しますか？",
     "box_deleted": "{name} を削除しました。",
+    "box_messages_changed": "その間にメッセージが変わったため、まだ何も削除していません。",
     "box_off": "オフ: 発信者はメッセージを残せません",
     "box_open": "開く",
     "box_pages": "ボイスメールボックスのページ",

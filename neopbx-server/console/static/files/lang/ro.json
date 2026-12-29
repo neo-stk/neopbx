@@ -13688,6 +13688,7 @@
     "box_delete_menu": "Șterge…",
     "box_delete_title": "Ștergi această căsuță?",
     "box_deleted": "{name} a fost ștearsă.",
+    "box_messages_changed": "Mesajele s-au schimbat între timp, așa că încă nu s-a șters nimic.",
     "box_off": "Oprită: apelanții nu pot lăsa mesaje",
     "box_open": "Deschide",
     "box_pages": "Pagini de căsuțe",

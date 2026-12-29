@@ -37529,6 +37529,15 @@
               "type": "string"
             },
             "description": "The box's id."
+          },
+          {
+            "name": "messages_revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Answers `messages_revision` too, for the question before the box is deleted."
           }
         ],
         "responses": {
@@ -37763,6 +37772,15 @@
               "type": "string"
             },
             "description": "The box's id."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The `messages_revision` of the box the person was asked about. When a message came in or went since, nothing is deleted (412 `changed_meanwhile`); without the header the box goes with every message it has."
           }
         ],
         "responses": {
@@ -37795,6 +37813,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -95010,6 +95031,10 @@
           "new_messages": {
             "type": "integer",
             "minimum": 0
+          },
+          "messages_revision": {
+            "type": "string",
+            "description": "Names the messages `total_messages` counts. Only when `messages_revision` was asked for."
           },
           "total_messages": {
             "type": "integer",

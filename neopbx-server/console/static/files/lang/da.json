@@ -13685,6 +13685,7 @@
     "box_delete_menu": "Slet…",
     "box_delete_title": "Slet denne telefonsvarer?",
     "box_deleted": "{name} blev slettet.",
+    "box_messages_changed": "Beskederne har ændret sig i mellemtiden, så intet er slettet endnu.",
     "box_off": "Fra: opkaldere kan ikke lægge beskeder",
     "box_open": "Åbn",
     "box_pages": "Sider med telefonsvarere",

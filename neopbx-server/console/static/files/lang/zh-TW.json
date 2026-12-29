@@ -13685,6 +13685,7 @@
     "box_delete_menu": "刪除…",
     "box_delete_title": "刪除此語音信箱？",
     "box_deleted": "已刪除 {name}。",
+    "box_messages_changed": "這段期間留言有變動，因此尚未刪除任何內容。",
     "box_off": "關閉：來電者無法留言",
     "box_open": "開啟",
     "box_pages": "語音信箱分頁",
