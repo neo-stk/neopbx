@@ -133,13 +133,16 @@
 				{:else if id === 'settings' && canChange}
 					<BoxSettings {box} admin={can('voicemail.edit')} onsaved={changed} />
 				{:else}
-					<MessagesPanel
-						{box}
-						{canDelete}
-						open={wantedMessage}
-						onopened={() => show({ message: null })}
-						onchanged={() => changed()}
-					/>
+					<!-- Another box begins at its first page -->
+					{#key box.id}
+						<MessagesPanel
+							{box}
+							{canDelete}
+							open={wantedMessage}
+							onopened={() => show({ message: null })}
+							onchanged={() => changed()}
+						/>
+					{/key}
 				{/if}
 			{/snippet}
 		</Tabs>
