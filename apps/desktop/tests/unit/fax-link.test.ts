@@ -116,6 +116,15 @@ describe('the link to the printer program', () => {
 		expect(await link.apply(false, true)).toEqual({ state: 'off', secret_changed: true });
 		await expect.poll(() => events.length, { timeout: 10_000 }).toBeGreaterThan(1);
 	});
+
+	it('says no when the program is there but cannot be run', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-link-'));
+		const prog = path.join(dir, 'prog');
+		fs.writeFileSync(prog, 'not a program', { mode: 0o600 });
+		link = new PrinterLink(prog, path.join(dir, 'state'), [], () => undefined, () => undefined);
+		expect(await link.start()).toBe(false);
+		expect(link.running).toBe(false);
+	});
 });
 
 describe('the link to the printer at sign-in', () => {
