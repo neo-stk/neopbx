@@ -1276,7 +1276,7 @@ none of those that need one):
 | New password, `POST /api/devices/{id}/password` | 1 |
 | A phone's URL or QR code, `GET /api/phones/{id}/provisioning` and `/qr`, and the new URL of a rotation | one per device the phone's file can hold: its own and a DECT base's handsets, also one that is switched off for now (a base with six handsets: 6) |
 | A phone's window, `POST /api/phones/{id}/provisioning/window`, a redirect, and a new phone with a device | the same |
-| A login put into a phone's file: a handset on a base, another device on a phone | 1 |
+| A login put into a phone's file: a handset on a base, another device on a phone | 1, also when the same change replaces a redirected phone by another MAC address |
 
 A device whose login the account got through a phone in its current hour does not count again; a
 device the phone gained since does. The window is an hour from the account's first counted login. Past the limit the answer
@@ -1431,8 +1431,8 @@ none. `provisioning.MemoryStore` stays for the engine's own tests.
 | Call | How |
 |---|---|
 | `Phone`, `PhoneByMAC`, `Phones` | the `phones` table joined to the device and its extension for the department, the device's name and the extension's number and name; ordered by MAC address |
-| `CreatePhone`, `UpdatePhone`, `DeletePhone` | in a transaction that names `ErrMACTaken`, `ErrDeviceTaken` and a missing device; unique indexes hold the rule against a race. `UpdatePhone` never writes the last fetch |
-| `RecordPhoneFetch` | one transaction (`FOR UPDATE` on PostgreSQL) that reads the known addresses and writes them with the last fetch, nothing else |
+| `CreatePhone`, `UpdatePhone`, `DeletePhone` | in a transaction that names `ErrMACTaken`, `ErrDeviceTaken` and a missing device; unique indexes hold the rule against a race. `UpdatePhone` never writes the last fetch, but clears it with another MAC address, which is another phone |
+| `RecordPhoneFetch` | called once the phone has the file, so not for a `HEAD` or a broken connection; one transaction (`FOR UPDATE` on PostgreSQL) that reads the known addresses and writes them with the last fetch, nothing else |
 | `SetWaiting`, `Fetched`, `NoteHosts` | write since when a base waits, unless it fetched in between; list the phones that fetched with the authorities and hosts they took; note the hosts of a phone that fetched before the server remembered them |
 | `SetWindow` | writes the window and the address it is bound to, nothing else |
 | `Device` | core calling's device with its SIP password unsealed, the extension's name and number, the language of its person, enabled only when device and extension are, and the device's keys |

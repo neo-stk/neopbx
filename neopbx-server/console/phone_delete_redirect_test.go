@@ -205,3 +205,39 @@ func TestANewMACOfARedirectedPhoneTakesAStepUp(t *testing.T) {
 		}
 	})
 }
+
+// A redirected phone replaced by another one and given to somebody else in one
+// change puts one login on it, which counts once; a refused change counts
+// nothing.
+func TestAReplacedPhoneWithAnotherDeviceCountsOneLogin(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		fake := provisioning.NewFakeRedirector()
+		server := newServerWith(t, db, nil, func(options *Options) {
+			options.PhoneRedirector = func(context.Context, string) (provisioning.Redirector, error) { return fake, nil }
+		})
+		owner := server.setup()
+		dept := defaultDepartment(t, owner)
+		server.addUser(owner, "mia", dept, "manager")
+		mia := server.login("mia", "mia-password", "192.0.2.61")
+		mia.stepUp("mia-password")
+		first, _ := storeDevice(t, owner, dept, "201")
+		second, _ := deviceIn(t, owner, dept, "202")
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example"}).want(t, 200, "settings")
+		path := "/api/phones/" + owner.do("POST", "/api/phones", map[string]any{"mac": "001565aabb02", "model": "yealink-t54w", "device_id": first}).
+			want(t, 201, "phone").data()["id"].(string)
+		owner.do("POST", path+"/redirect", nil).want(t, 200, "redirect")
+		reveal := func() answer { return mia.do("POST", "/api/devices/"+first+"/password/reveal", nil) }
+		for range siplogins.LoginsPerHour - 1 {
+			reveal().want(t, 200, "Show password")
+		}
+		change := map[string]any{"mac": "001565aabb03", "device_id": second}
+		mia.do("PATCH", path, map[string]any{"mac": "001565aabb03", "device_id": second, "model": "no-such-model"}).want(t, 400, "a refused change")
+		mia.do("PATCH", path, change).want(t, 200, "the last login of the hour")
+		if fake.URL("001565aabb03") == "" || fake.URL("001565aabb02") != "" {
+			t.Error("the service did not follow the phone")
+		}
+		if a := reveal(); a.status != 429 {
+			t.Errorf("one more login: %d %s", a.status, a.raw)
+		}
+	})
+}
