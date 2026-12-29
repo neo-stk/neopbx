@@ -1837,7 +1837,16 @@ class CallEngine {
           // new one takes over, and its registration goes on with this
           alive = alive ||
               (await _ua?.checkAlive(const Duration(seconds: 2)) ?? false);
-          if (!alive || call.isEnded) {
+          if (call.isEnded) {
+            return;
+          }
+          if (networkChanged.isCompleted) {
+            // Changed during that check, its new socket can be up already
+            alive = false;
+            restartIce = true;
+            continue;
+          }
+          if (!alive) {
             return;
           }
           if (_isHold(dir) != _isHold(_desiredOfferDirection(call))) {

@@ -2404,6 +2404,29 @@ void main() {
       });
     });
 
+    test(
+        'a switch while a reconnect asks whether its connection is alive goes '
+        'on with the new network', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = answeredCall(h, async);
+        final media = h.media.createdPeers.last;
+        h.server.halfOpen.add(h.server.activeSocket!);
+        media.emitIceState(PeerIceState.failed);
+        async.elapse(const Duration(seconds: 1));
+        expect(media.reInviteOffers, hasLength(1));
+        h.connectivity
+            .setStatus(const NetworkStatus.online(NetworkType.mobile));
+        async.elapse(const Duration(seconds: 2));
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+        expect(media.reInviteOffers, hasLength(2));
+        expect(h.server.clientReInvites.single.iceUfrag, 'ufrag3');
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test('a dial that got lost with the network goes out on the new connection',
         () {
       fakeAsync((async) {
