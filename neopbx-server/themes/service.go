@@ -552,17 +552,6 @@ func (s *Service) MailTheme() brandmail.Theme {
 	if res.Active.Source != "package" {
 		return brandmail.Theme{}
 	}
-	pickButtonText := func(accent string) string {
-		rw, okW := branding.ContrastRatio("#ffffff", accent)
-		rd, okD := branding.ContrastRatio("#0b1a2e", accent)
-		if okW && (!okD || rw >= rd) && rw >= 4.5 {
-			return "#ffffff"
-		}
-		if okD {
-			return "#0b1a2e"
-		}
-		return "#ffffff"
-	}
 	lp := res.Active.Palettes.Light
 	dp := res.Active.Palettes.Dark
 	out := brandmail.Theme{
@@ -573,7 +562,7 @@ func (s *Service) MailTheme() brandmail.Theme {
 			Muted:      lp["textSecondary"],
 			Rule:       lp["borderSecondary"],
 			Accent:     lp["accentBlue"],
-			ButtonText: pickButtonText(lp["accentBlue"]),
+			ButtonText: extkit.PickMailButtonText(lp["accentBlue"]),
 		},
 		Dark: brandmail.Palette{
 			PageBg:     dp["bgPrimary"],
@@ -581,7 +570,7 @@ func (s *Service) MailTheme() brandmail.Theme {
 			Muted:      dp["textSecondary"],
 			Rule:       dp["borderSecondary"],
 			Accent:     dp["accentBlue"],
-			ButtonText: pickButtonText(dp["accentBlue"]),
+			ButtonText: extkit.PickMailButtonText(dp["accentBlue"]),
 		},
 		Logo: logo,
 	}
@@ -606,7 +595,7 @@ func (s *Service) MailTheme() brandmail.Theme {
 			if src.Accent != "" {
 				dst.Accent = src.Accent
 				if src.ButtonText == "" {
-					dst.ButtonText = pickButtonText(src.Accent)
+					dst.ButtonText = extkit.PickMailButtonText(src.Accent)
 				}
 			}
 			if src.ButtonText != "" {

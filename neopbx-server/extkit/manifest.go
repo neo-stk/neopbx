@@ -414,15 +414,15 @@ func (t ThemeSpec) Validate(hasFile func(relPath string) bool) error {
 		}
 	}
 	if t.Mail != nil {
-		if err := t.Mail.Light.validate("mail.light"); err != nil {
+		if err := t.Mail.Light.validate("mail.light", pals.Light); err != nil {
 			return err
 		}
-		if err := t.Mail.Dark.validate("mail.dark"); err != nil {
+		if err := t.Mail.Dark.validate("mail.dark", pals.Dark); err != nil {
 			return err
 		}
 	}
 	if t.Widget != nil {
-		if err := t.Widget.validate(); err != nil {
+		if err := t.Widget.validate(pals); err != nil {
 			return err
 		}
 	}
@@ -794,7 +794,28 @@ func (l LoginTokens) validate(label string, pal branding.Palette) error {
 	return validateRadius(label+".box_radius", l.BoxRadius)
 }
 
-func (m MailTokens) validate(label string) error {
+func pickHex(val, fallback string) string {
+	if s := strings.TrimSpace(val); s != "" {
+		return s
+	}
+	return fallback
+}
+
+// PickMailButtonText chooses the higher-contrast label colour (#ffffff or
+// #0b1a2e) for an email CTA button painted with accent.
+func PickMailButtonText(accent string) string {
+	rw, okW := branding.ContrastRatio("#ffffff", accent)
+	rd, okD := branding.ContrastRatio("#0b1a2e", accent)
+	if okW && (!okD || rw >= rd) && rw >= 4.5 {
+		return "#ffffff"
+	}
+	if okD {
+		return "#0b1a2e"
+	}
+	return "#ffffff"
+}
+
+func (m MailTokens) validate(label string, pal branding.Palette) error {
 	for _, f := range []struct {
 		name, val string
 	}{
@@ -805,17 +826,30 @@ func (m MailTokens) validate(label string) error {
 			return fmt.Errorf("%s.%s must be #rrggbb", label, f.name)
 		}
 	}
+	effPageBg := pickHex(m.PageBg, pal["bgPrimary"])
+	effInk := pickHex(m.Ink, pal["textPrimary"])
+	effMuted := pickHex(m.Muted, pal["textSecondary"])
+	effRule := pickHex(m.Rule, pal["borderSecondary"])
+	effAccent := pickHex(m.Accent, pal["accentBlue"])
+	effButtonText := pickHex(m.ButtonText, PickMailButtonText(effAccent))
+
 	for _, pair := range []struct {
 		fgName, fg, bgName, bg string
 	}{
-		{"ink", m.Ink, "page_bg", m.PageBg},
-		{"muted", m.Muted, "page_bg", m.PageBg},
-		{"button_text", m.ButtonText, "accent", m.Accent},
+		{"ink", effInk, "page_bg", effPageBg},
+		{"muted", effMuted, "page_bg", effPageBg},
+		{"accent", effAccent, "page_bg", effPageBg},
+		{"button_text", effButtonText, "accent", effAccent},
 	} {
 		if pair.fg != "" && pair.bg != "" {
 			if r, ok := branding.ContrastRatio(pair.fg, pair.bg); !ok || r < 4.5 {
 				return fmt.Errorf("%s.%s on %s.%s contrast %.2f:1 is below 4.5:1", label, pair.fgName, label, pair.bgName, r)
 			}
+		}
+	}
+	if (m.Rule != "" || m.PageBg != "") && effRule != "" && effPageBg != "" {
+		if err := checkMinContrast(label+".rule on "+label+".page_bg", effRule, effPageBg, 1.2); err != nil {
+			return err
 		}
 	}
 	if m.Font != "" && (len(m.Font) > 160 || !reSafeFont.MatchString(m.Font)) {
@@ -824,7 +858,7 @@ func (m MailTokens) validate(label string) error {
 	return validateRadius(label+".radius", m.Radius)
 }
 
-func (w WidgetTokens) validate() error {
+func (w WidgetTokens) validate(pals branding.Palettes) error {
 	for _, f := range []struct {
 		name, val string
 	}{
@@ -835,11 +869,18 @@ func (w WidgetTokens) validate() error {
 			return fmt.Errorf("widget.%s must be #rrggbb", f.name)
 		}
 	}
+	effAccent := pickHex(w.Accent, pals.Light["accentBlue"])
+	effSurfaceLight := pickHex(w.SurfaceLight, pals.Light["bgPrimary"])
+	effSurfaceDark := pickHex(w.SurfaceDark, pals.Dark["bgPrimary"])
+	effTextLight := pickHex(w.TextLight, pals.Light["textPrimary"])
+	effTextDark := pickHex(w.TextDark, pals.Dark["textPrimary"])
+
 	for _, pair := range []struct {
 		fgName, fg, bgName, bg string
 	}{
-		{"text_light", w.TextLight, "surface_light", w.SurfaceLight},
-		{"text_dark", w.TextDark, "surface_dark", w.SurfaceDark},
+		{"text_light", effTextLight, "surface_light", effSurfaceLight},
+		{"text_dark", effTextDark, "surface_dark", effSurfaceDark},
+		{"#ffffff", "#ffffff", "accent", effAccent},
 	} {
 		if pair.fg != "" && pair.bg != "" {
 			if r, ok := branding.ContrastRatio(pair.fg, pair.bg); !ok || r < 4.5 {
