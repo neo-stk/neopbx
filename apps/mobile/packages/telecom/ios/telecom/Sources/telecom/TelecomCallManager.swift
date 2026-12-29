@@ -24,6 +24,8 @@ struct ActiveCallRecord {
   var isHeld: Bool
   var isMuted: Bool
   var groupWithCallId: String?
+  /// The audio route the person chose for this call; nil for the one iOS picks.
+  var chosenRouteId: String?
 }
 
 /// Coordinates CallKit, PushKit, AVAudioSession and proximity monitoring behind testable protocols.
@@ -60,6 +62,9 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
   private var callIdByUuid: [UUID: String] = [:]
   private var pushKeyToCallId: [String: String] = [:]
   private var recentlyHeldCallId: String?
+  /// The call the person hears. A route they choose is this call's: another
+  /// call never starts on the speaker because of it.
+  private var heardCallId: String?
 
   private var eventSink: ((TelecomManagerEvent) -> Void)?
   private var activeSinkId: UUID?
@@ -251,6 +256,9 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
   }
 
   func startOutgoingCall(_ request: WireOutgoingCallRequest) async throws {
+    // Before CallKit is asked: a call it refuses goes out without it, and is heard then
+    heardCallId = nil
+    audioSession.useRoute(id: nil)
     try ensureCallCapacity(excludingCallId: request.callId)
     let uuid = allocateUuid(for: request.callId)
 
@@ -271,6 +279,7 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
       groupWithCallId: nil
     )
     storeCall(record)
+    heardCallId = request.callId
 
     let cxHandle = Self.mapHandle(request.handle, type: request.handleType)
     let startAction = CXStartCallAction(call: uuid, handle: cxHandle)
@@ -288,6 +297,7 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
       )
       provider.reportCall(with: uuid, updated: update)
     } catch {
+      heardCallId = nil
       removeCall(callId: request.callId)
       throw error
     }
@@ -437,6 +447,11 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
 
   func setAudioRoute(routeId: String) throws {
     try audioSession.selectRoute(id: routeId)
+    // The speaker tapped while the only call still rings counts for it too
+    let only = callsById.count == 1 ? callsById.values.first : nil
+    if let callId = heardCallId ?? (only?.isHeld == false ? only?.callId : nil) {
+      callsById[callId]?.chosenRouteId = routeId
+    }
     emitCurrentAudioRoutes()
   }
 
@@ -737,6 +752,7 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     callIdByUuid.removeAll()
     pushKeyToCallId.removeAll()
     recentlyHeldCallId = nil
+    heardCallId = nil
     cleanupAfterCallEnd()
     if isAudioSessionActive {
       isAudioSessionActive = false
@@ -784,6 +800,7 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
       groupWithCallId: nil
     )
     storeCall(record)
+    hear(callId)
     emit(.outgoingCallStarted(callId: callId, handle: handle, hasVideo: hasVideo))
     fulfill()
   }
@@ -802,6 +819,7 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     record.isConnected = true
     record.isHeld = false
     callsById[callId] = record
+    hear(callId)
     if recentlyHeldCallId != nil && recentlyHeldCallId != callId {
       recentlyHeldCallId = nil
     }
@@ -839,6 +857,9 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     }
     record.isHeld = onHold
     callsById[callId] = record
+    if !onHold {
+      hear(callId)
+    }
     emit(.callHeld(callId: callId, held: onHold))
 
     if onHold {
@@ -987,9 +1008,33 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     callIdByUuid[record.uuid] = record.callId
   }
 
+  /// The person hears [callId] from now on, on the route they chose for it.
+  private func hear(_ callId: String) {
+    heardCallId = callId
+    audioSession.useRoute(id: callsById[callId]?.chosenRouteId)
+  }
+
+  /// The call the person heard is gone: the one that goes on beside it is heard now.
+  private func hearNext(after gone: ActiveCallRecord) {
+    heardCallId = nil
+    guard let next = callsById.values.first(where: { !$0.isHeld && ($0.isConnected || $0.isOutgoing) }) else {
+      return
+    }
+    if next.groupWithCallId == gone.callId || gone.groupWithCallId == next.callId {
+      // Merged: the conversation goes on as it sounds
+      callsById[next.callId]?.chosenRouteId = gone.chosenRouteId
+      heardCallId = next.callId
+    } else {
+      hear(next.callId)
+    }
+  }
+
   private func removeCall(callId: String) {
     if let record = callsById.removeValue(forKey: callId) {
       callIdByUuid.removeValue(forKey: record.uuid)
+      if heardCallId == callId {
+        hearNext(after: record)
+      }
     }
     pushKeyToCallId = pushKeyToCallId.filter { $0.value != callId }
     if recentlyHeldCallId == callId {

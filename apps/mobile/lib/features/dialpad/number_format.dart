@@ -128,6 +128,11 @@ final _spacedSlash = RegExp(r'\s/|/\s');
 /// number, the 9 for an outside line, a country or area code.
 final _dialPrefix = RegExp(r'^(?:[*#]\d{2}#?|3651|141|067)?9?(?:\+\d{0,6}|00\d{0,6}|0\d{0,5}|\d)?$');
 
+/// A few digits with a slash and no area code before it, such as "1/12", "24/7"
+/// or "9/11": a date, a fraction, nobody's number.
+bool _isFraction(String text) => _fraction.hasMatch(text) && text.replaceAll(RegExp(r'\D'), '').length <= 6;
+final _fraction = RegExp(r'^\s*[1-9][\d\s]*(?:/[\d\s]+)+$');
+
 /// Whether [text] holds an emergency number or help line beside another
 /// number: "030 23125 417 / 112" is not one number to dial. What only goes
 /// before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one,
@@ -274,7 +279,7 @@ String? _unwrapPhoneUri(String uriText) {
 
 bool _looksLikeNonPhoneToken(String token) {
   final t = token.trim();
-  if (t.isEmpty || holdsSeparateHelpNumber(t)) return true;
+  if (t.isEmpty || _isFraction(t) || holdsSeparateHelpNumber(t)) return true;
   if (_isoDatePattern.stringMatch(t) == t) return true;
   if (_dottedOrSlashedDate.stringMatch(t) == t) return true;
   if (_dashedDate.hasMatch(t)) return true;

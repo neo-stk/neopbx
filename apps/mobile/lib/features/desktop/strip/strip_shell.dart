@@ -1078,10 +1078,13 @@ class _CallNumber extends ConsumerWidget {
 /// The number in the field's text. One that was typed is called as typed, such
 /// as 0, *8 or *67 before a number; a pasted text is read for the number in it.
 String? _numberIn(String text, {required bool pasted}) {
-  if (pasted || isNameQuery(text)) return extractPastedPhoneNumber(text);
+  if (isNameQuery(text) || (pasted && !_oneKey.hasMatch(text))) return extractPastedPhoneNumber(text);
   final typed = dialDigits(text);
   return typed.isEmpty || typed == '+' ? null : typed;
 }
+
+/// What is left of a pasted text the person cut down to a digit, or a code of one (*8).
+final _oneKey = RegExp(r'^\s*[*#]?\d\s*$');
 
 /// Enter in the field: the number, or a name's first match. Without a letter
 /// it is never somebody who only matches, so 112 never reaches the extension

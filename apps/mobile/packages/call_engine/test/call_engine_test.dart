@@ -3163,6 +3163,70 @@ void main() {
       });
     });
 
+    for (final (what, back) in <(String, bool)>[
+      ('is busy', true),
+      ('is given up while it rings', true),
+      ('was answered', false),
+      ('was left for a third one', false),
+    ]) {
+      test(
+          'the conversation ${back ? 'goes on' : 'stays on hold'} when the '
+          'call placed beside it $what', () {
+        fakeAsync((async) {
+          final (:h, :first, :second, :media) = talkingAndRinging(async, []);
+          h.server
+            ..autoAnswerOutgoing = back || what == 'was answered'
+            ..outgoingInviteStatus = what == 'is busy' ? 486 : 200;
+          if (what == 'is given up while it rings') {
+            h.server.autoAnswerOutgoing = false;
+          }
+          late String placed;
+          unawaited(h.engine.dial('203').then((id) => placed = id));
+          async.elapse(const Duration(milliseconds: 50));
+          if (what == 'was left for a third one') {
+            answer(h, second, async);
+          }
+          if (what != 'is busy') {
+            unawaited(h.engine.hangup(placed));
+          }
+          async.elapse(const Duration(seconds: 3));
+          expect(h.engine.state.callById(placed)?.isLive ?? false, isFalse);
+          if (back) {
+            expectTalking(h, first, media);
+            expect(h.engine.state.activeCallId, first);
+          } else {
+            expectAside(h, first, media);
+          }
+          done(h, async);
+        });
+      });
+    }
+
+    test('a call the person held themselves stays on hold when another fails',
+        () {
+      fakeAsync((async) {
+        final (:h, :first, second: _, :media) = talkingAndRinging(async, []);
+        unawaited(h.engine.hold(first));
+        async.elapse(const Duration(seconds: 1));
+        h.server.outgoingInviteStatus = 486;
+        unawaited(h.engine.dial('203'));
+        async.elapse(const Duration(seconds: 3));
+        expectAside(h, first, media);
+        done(h, async);
+      });
+    });
+
+    test('an emergency call that fails leaves the conversation on hold', () {
+      fakeAsync((async) {
+        final (:h, :first, second: _, :media) = talkingAndRinging(async, []);
+        h.server.outgoingInviteStatus = 486;
+        unawaited(h.engine.dial('112', microphoneOptional: true));
+        async.elapse(const Duration(seconds: 3));
+        expectAside(h, first, media);
+        done(h, async);
+      });
+    });
+
     test('an emergency number goes out at once, whatever becomes of the hold',
         () {
       for (final (what, delay, refusals) in <(String, Duration, List<int>)>[

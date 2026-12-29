@@ -382,8 +382,9 @@ export class ChatState {
 				if (id !== this.selectedId) return;
 				for (const m of page.items) this.messages = upsertMessage(this.messages, m);
 				// After an id the server answers the oldest first, and never says that there are more
-				if (!after || page.items.length < limit) break;
-				after = newestId(page.items);
+				const last = newestId(page.items);
+				if (!after || page.items.length < limit || last === after) break;
+				after = last;
 			}
 			void this.reload(id);
 		} catch {

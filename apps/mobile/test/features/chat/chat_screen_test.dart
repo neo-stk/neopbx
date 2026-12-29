@@ -1002,6 +1002,29 @@ void main() {
     expect(shown.where((b) => b.startsWith('Missed')), [for (var i = 1; i <= 201; i++) 'Missed $i']);
   });
 
+  testWidgets('a server that gives the same messages again is not asked forever', (tester) async {
+    final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repo.dispose);
+    await pumpApp(
+      tester,
+      chatRepositoryFor: (_) => repo,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jonas Weber'));
+    await tester.pumpAndSettle();
+    repo.emitConnection(const LiveConnection(LiveStatus.waiting));
+    await tester.pump();
+    for (var i = 1; i <= 100; i++) {
+      await repo.sendMessage('1', body: 'Missed $i');
+    }
+    repo.repeatsMessages = true;
+    repo.emitConnection(const LiveConnection(LiveStatus.open));
+    await tester.pumpAndSettle();
+    expect(repo.newerReads, 2);
+  });
+
   testWidgets('messages waiting on another phone system go out once a send on the one before ends', (tester) async {
     final cache = MemoryChatCacheStore();
     final repoA = FakeChatRepository.fernhill(referenceNow: fixedNow);

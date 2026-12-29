@@ -14,7 +14,9 @@ work="${RUNNER_TEMP:-/tmp}/neopbx-sound"
 rm -rf "$work"
 mkdir -p "$work/sync"
 
-brew install --cask blackhole-2ch blackhole-16ch
+# One after the other: Homebrew's downloads side by side take each other's folder away
+brew install --cask blackhole-2ch
+brew install --cask blackhole-16ch
 brew install switchaudio-osx ffmpeg
 # The audio server takes new drivers at its start
 sudo killall coreaudiod || true

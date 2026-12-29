@@ -2377,14 +2377,16 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       // they talk there. An emergency call comes first all the same
       final talking = emergency ? null : _allLiveCalls().where((c) => c.key == _turnedTo).firstOrNull;
       final placed = slot.engine.state.callById(engineCallId);
+      var left = const <String>[];
       if (emergency || (placed?.isLive ?? false)) {
-        _putOthersAside(slot, except: talking);
+        left = _putOthersAside(slot, except: talking);
         if (talking != null) _putAside(_LiveCallRef(slot: slot, snapshot: placed!, key: key));
       }
       if (emergency || identical(_turnedTo, turn)) _turnedTo = key;
       final meta = _callMeta.putIfAbsent(key, () => _CallMeta(systemId: slot.system.id, engineCallId: engineCallId));
       meta
         ..emergency = meta.emergency || emergency
+        ..leftForIt = left
         ..extensionBeforeHelpLine = extension;
       if (emergency && !slot.answeredInvites.contains(engineCallId)) _doubtEmergency(slot, engineCallId);
       final resolved = _resolvedParties[(slot.system.id, EmergencyNumbers.normalize(target))];
@@ -2857,7 +2859,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     slot.answeredInvites.remove(snap.id);
     final wasIncomingUnanswered = snap.direction == ce.CallDirection.incoming && !meta.everAnswered;
     final reason = snap.endReason;
-    if (key == _turnedTo) _backToDials(slot);
+    if (key == _turnedTo) {
+      _backToDials(slot);
+      if (!meta.everAnswered && !meta.emergency) _backToConversation(meta.leftForIt);
+    }
 
     // An emergency call whose phone system could not be reached before it
     // was answered, as when a server does not come back from a restart:
@@ -3258,12 +3263,25 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   /// Puts the calls of the other phone systems aside for one answered on
   /// [slot], or a call placed there; the engine does so with those of its own.
-  /// Another emergency call is left as it is, and so is [except].
-  void _putOthersAside(_SystemSlot slot, {_LiveCallRef? except}) {
+  /// Another emergency call is left as it is, and so is [except]. Returns the
+  /// conversations among them, by their keys.
+  List<String> _putOthersAside(_SystemSlot slot, {_LiveCallRef? except}) {
+    final talking = <String>[];
     for (final c in _allLiveCalls()) {
       if (identical(c.slot, slot) || c.key == except?.key || (_callMeta[c.key]?.emergency ?? false)) continue;
+      if (c.snapshot.state case ce.CallState.answered || ce.CallState.heldByRemote) talking.add(c.key);
       _putAside(c);
     }
+    return talking;
+  }
+
+  /// Nobody took the call the person placed on another phone system: the
+  /// conversation they left for it ([left]) goes on, as in the engine with one of its own.
+  void _backToConversation(List<String> left) {
+    final call = _allLiveCalls().where((c) => left.contains(c.key)).firstOrNull;
+    if (call == null) return;
+    _turnedTo = call.key;
+    unawaited(call.slot.engine.resume(call.snapshot.id).catchError((Object _) {}));
   }
 
   /// The call the person turned to last is over: a dial of another phone
@@ -4964,6 +4982,9 @@ class _CallMeta {
 
   /// Whether it may end here when the server lists it no more.
   bool get mayEndUnseen => listed && !maybeCallBack;
+
+  /// The conversations on other phone systems put on hold to place this call.
+  List<String> leftForIt = const [];
 
   /// An ordinary call to an extension whose digits are a help line where the
   /// phone is (#2692): the phone's call system may take them for an emergency

@@ -136,6 +136,10 @@ protocol AudioSessionProtocol: AnyObject {
   /// Applies the route the person chose again where iOS dropped it: the
   /// speaker override ends with every activation and many route changes.
   func reapplyChosenRoute()
+
+  /// The person hears another call now: the route [id] they chose for that
+  /// one, or the one iOS picks (nil).
+  func useRoute(id: String?)
 }
 
 /// Abstraction over UIDevice proximity monitoring.
