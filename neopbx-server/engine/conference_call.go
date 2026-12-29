@@ -302,6 +302,7 @@ func (d *confDial) dialNext(c *Call) error {
 			c.rec.CallerIDPresented = "anonymous"
 		}
 		d.legs = append(d.legs, leg)
+		c.LeaveSilent(leg, d.trunks[d.next:])
 		c.dirty = true
 		return nil
 	}

@@ -123,11 +123,17 @@ type Leg struct {
 	// hangupAt is when Asterisk was asked to, or last stood still since: how much
 	// longer it may do so counts from then (hangupReadFor).
 	hangupAt time.Time
-	// asking: a try is out. The events of its channel wait in early until
-	// Asterisk's answer says whether it is the leg's (dialled).
+	// asking: a try is out, or the hang-up of a silent leg. The events of its channel
+	// wait in early until Asterisk's answer says whether it is the leg's (dialled), or
+	// whether the leg is gone (leaveLeg).
 	asking bool
 	early  []asterisk.Event
-	index  int // position in the call record's Legs
+	// rest are the lines left for the leg when its own says nothing, word the timer of
+	// that question, and leftSilent says that it was left (LeaveSilent).
+	rest       []TrunkChoice
+	word       *timer
+	leftSilent bool
+	index      int // position in the call record's Legs
 	// cameOn is the line whose endpoint the channel is on, when the call
 	// is another line's (Trunk): a provider that did not say which (#2708).
 	cameOn string
@@ -257,7 +263,7 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 		}
 		l.gone(now)
 	case asterisk.ChannelDestroyed:
-		if ev.Cause != 0 {
+		if ev.Cause != 0 && !l.leftSilent {
 			l.Cause = ev.Cause
 		}
 		l.lineLost = l.lineLost || noAnswerAnyMore(ev.SIPCause)
@@ -1539,6 +1545,12 @@ func (c *Call) cancelTimers() {
 	c.afterHeld = nil
 	for name := range c.timers {
 		c.Cancel(name)
+	}
+	for _, l := range c.legs {
+		if l.word != nil {
+			c.e.cancel(l.word)
+			l.word = nil
+		}
 	}
 }
 

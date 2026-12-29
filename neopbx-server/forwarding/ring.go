@@ -322,6 +322,7 @@ func (r *ringer) dialMobile(c *engine.Call) {
 		}
 		r.mobileLeg = leg
 		r.mobiles = append(r.mobiles, leg)
+		c.LeaveSilent(leg, r.mobile.Trunks[r.nextTrunk:])
 		return
 	}
 	r.mobileLeg = nil
