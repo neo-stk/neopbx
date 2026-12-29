@@ -32,7 +32,7 @@ describe('deleting several recordings', () => {
 			},
 			{ matched: 1, deleted: 1, remaining: 0, items: [{ id: 'd', result: 'deleted' }] }
 		]);
-		expect(await deleteAll({ ids: ['a', 'b', 'c', 'd'] }, s.send)).toEqual({
+		expect(await deleteAll(['a', 'b', 'c', 'd'], s.send)).toEqual({
 			deleted: 3,
 			failed: 0,
 			left: 1
@@ -40,27 +40,14 @@ describe('deleting several recordings', () => {
 		expect(s.asked[1]).toEqual({ ids: ['d'] });
 	});
 
-	it('sends a filter again until nothing remains, and stops when nothing can be deleted', async () => {
-		const filter = { direction: 'inbound', to: '2026-12-07T09:00:00.000Z' };
+	it('sends only the confirmed ids, even across batches and retries', async () => {
+		const ids = Array.from({ length: 201 }, (_, i) => String(i));
 		const s = server([
-			{ matched: 300, deleted: 200, remaining: 100, items: [] },
-			{ matched: 100, deleted: 0, remaining: 100, items: [{ id: 'x', result: 'pending' }] }
+			{ matched: 200, deleted: 199, remaining: 1, items: [{ id: '199', result: 'pending' }] },
+			{ matched: 1, deleted: 0, remaining: 0, items: [{ id: '199', result: 'failed' }] },
+			{ matched: 1, deleted: 1, remaining: 0, items: [{ id: '200', result: 'deleted' }] }
 		]);
-		expect(await deleteAll(filter, s.send)).toEqual({ deleted: 200, failed: 0, left: 100 });
-		expect(s.asked).toEqual([filter, filter]);
-	});
-
-	it('goes past the ones whose copy cannot be removed, and tries each of them once', async () => {
-		const filter = { direction: 'inbound', to: '2026-12-07T09:00:00.000Z' };
-		const failed = (n: number) =>
-			Array.from({ length: n }, (_, i) => ({ id: `f${i}`, result: 'failed' as const }));
-		const s = server([
-			{ matched: 350, deleted: 0, remaining: 150, items: failed(200) },
-			// They match again, behind the 150 that nobody tried yet
-			{ matched: 350, deleted: 150, remaining: 150, items: failed(50) },
-			{ matched: 200, deleted: 0, remaining: 0, items: failed(200) }
-		]);
-		expect(await deleteAll(filter, s.send)).toEqual({ deleted: 150, failed: 200, left: 0 });
-		expect(s.asked).toHaveLength(3);
+		expect(await deleteAll(ids, s.send)).toEqual({ deleted: 200, failed: 1, left: 0 });
+		expect(s.asked).toEqual([{ ids: ids.slice(0, 200) }, { ids: ['199'] }, { ids: ['200'] }]);
 	});
 });

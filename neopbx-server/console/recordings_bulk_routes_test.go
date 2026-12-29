@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -166,5 +167,44 @@ func TestSeveralRecordingsAreDeletedOnlyWhereThePersonMayDelete(t *testing.T) {
 		if _, err := os.Stat(file); err != nil {
 			t.Errorf("the recording she may only hear: %v", err)
 		}
+	})
+}
+
+// A call that goes on while somebody asks what the filters match may be ready
+// before they confirm. It was never in the number they saw, so it stays: the
+// dry run names what it counted, and the same filters do not match it either.
+func TestARecordingThatGetsReadyAfterTheQuestionStays(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		const done, live = "00000000000000f1", "00000000000000f2"
+		addRecording(t, s, done, main)
+		file := addRecording(t, s, live, main)
+		asked := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
+		set := func(state string, ended any) {
+			t.Helper()
+			if _, err := db.Exec(t.Context(), "UPDATE recordings SET state = ?, ended_at = ? WHERE id = ?", state, ended, live); err != nil {
+				t.Fatal(err)
+			}
+		}
+		set("recording", nil)
+		const path = "/api/recordings/delete"
+		filter := map[string]any{"direction": "inbound", "to": "2026-12-06T00:00:00.000Z", "dry_run": true}
+		got := owner.do("POST", path, filter).want(t, 200, "the question").data()
+		items := got["items"].([]any)
+		if got["matched"] != 1.0 || got["remaining"] != 1.0 || got["deleted"] != 0.0 || len(items) != 1 ||
+			items[0].(map[string]any)["id"] != done || items[0].(map[string]any)["result"] != "pending" {
+			t.Fatalf("the question: %v", got)
+		}
+		set("ready", store.TimeValue(asked.Add(time.Minute)))
+		delete(filter, "dry_run")
+		for what, body := range map[string]any{"by id": map[string]any{"ids": []any{items[0].(map[string]any)["id"]}}, "by filter": filter} {
+			owner.do("POST", path, body).want(t, 200, what)
+			if _, err := os.Stat(file); err != nil {
+				t.Fatalf("%s: the recording nobody confirmed: %v", what, err)
+			}
+		}
+		owner.do("GET", "/api/recordings/"+done, nil).want(t, 404, "the confirmed one")
 	})
 }

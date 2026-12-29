@@ -123,7 +123,9 @@ func (h *handlers) remove(r *http.Request, run *recording.Removal, row recording
 // deleteMany answers POST /api/recordings/delete: the recordings ids
 // names, or those the filters match that the person may delete. Filters
 // need to, the moment the person looked: a recording made after it was
-// never confirmed and stays. dry_run counts and deletes nothing.
+// never confirmed and stays. dry_run deletes nothing and names the matches, so
+// the person confirms those and no others: a match that came later, such as a
+// call that was still being saved, is not among them.
 func (h *handlers) deleteMany(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		IDs         []string    `json:"ids"`
@@ -188,8 +190,22 @@ func (h *handlers) deleteMany(w http.ResponseWriter, r *http.Request) {
 		}
 		// Only what may go is matched, so the count is the one to confirm
 		cond, args := authn.Grants(r).Scope("recording.delete").SQL("r.department_id")
-		f.Also = "(" + cond + ") AND r.state IN (?, ?)"
-		f.AlsoArgs = append(args, recording.StateReady, recording.StateFailed)
+		// A call that still went on at to was not there to see either
+		f.Also = "(" + cond + ") AND r.state IN (?, ?) AND (r.ended_at IS NULL OR r.ended_at < ?)"
+		f.AlsoArgs = append(args, recording.StateReady, recording.StateFailed, store.TimeValue(in.To.Time))
+		if in.DryRun {
+			ids, err := recording.MatchingIDs(ctx, h.d.Store, f)
+			if err != nil {
+				routeutil.Internal(w, r, "preview recordings", err)
+				return
+			}
+			for _, id := range ids {
+				out.Items = append(out.Items, bulkItem{id, resultPending})
+			}
+			out.Matched, out.Remaining = len(ids), len(ids)
+			kit.OK(w, r, out)
+			return
+		}
 		var err error
 		if rows, out.Matched, err = recording.List(ctx, h.d.Store, f); err != nil {
 			routeutil.Internal(w, r, "list recordings", err)
@@ -197,10 +213,7 @@ func (h *handlers) deleteMany(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if in.DryRun {
-		out.Remaining = out.Matched
-		if !filters {
-			out.Remaining = len(rows)
-		}
+		out.Remaining = len(rows)
 		kit.OK(w, r, out)
 		return
 	}

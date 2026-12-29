@@ -20,8 +20,7 @@
 		downloadManyHref,
 		getRecording,
 		listRecordings,
-		type Recording,
-		type RecordingsChoice
+		type Recording
 	} from '#lib/api/recordings.ts';
 	import { formatBytes, formatClock } from '#lib/i18n/format.ts';
 	import { pluralKey, t, tn } from '#lib/i18n/i18n.svelte.ts';
@@ -202,16 +201,16 @@
 	}
 
 	/** Asks with the number that goes, deletes, and says how many went and how many did not */
-	async function removeMany(count: number, choice: RecordingsChoice) {
+	async function removeMany(ids: string[]) {
 		const ok = await confirm({
-			title: tn('recordings.delete_many_title_one', 'recordings.delete_many_title_other', count),
+			title: tn('recordings.delete_many_title_one', 'recordings.delete_many_title_other', ids.length),
 			message: t('recordings.delete_many_confirm'),
 			confirmLabel: t('recordings.delete'),
 			confirmIcon: ICONS.delete,
 			danger: true
 		});
 		if (!ok) return;
-		const r = await deleteAll(choice);
+		const r = await deleteAll(ids);
 		// One message for all: a second toast would wait behind the first
 		const said = [
 			r.deleted > 0 && tn('recordings.deleted_many_one', 'recordings.deleted_many_other', r.deleted),
@@ -236,7 +235,7 @@
 		}
 	}
 
-	const removeSelected = () => busy(() => removeMany(selection.size, { ids: [...selection] }));
+	const removeSelected = () => busy(() => removeMany([...selection]));
 
 	/** What the search and the filters match now; a recording made later stays */
 	const removeMatching = () =>
@@ -247,8 +246,8 @@
 				...(view.state && { state: view.state }),
 				to: new Date().toISOString()
 			};
-			const { matched } = await deleteRecordings({ ...choice, dry_run: true });
-			if (matched > 0) await removeMany(matched, choice);
+			const { items } = await deleteRecordings({ ...choice, dry_run: true });
+			if (items.length > 0) await removeMany(items.map((x) => x.id));
 			else toast.error(t('recordings.not_deleted', { count: total }));
 		});
 

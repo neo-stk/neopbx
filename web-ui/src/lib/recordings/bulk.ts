@@ -1,10 +1,6 @@
-/**
- * Deleting several recordings without a DOM: the server deletes a part of
- * a long list per request and says how many remain, so the same choice is
- * sent until nothing does.
- */
+/** Deleting several recordings without a DOM. */
 
-import { deleteRecordings, type RecordingsChoice, type RecordingsDeleted } from '#lib/api/recordings.ts';
+import { RECORDINGS_AT_ONCE, deleteRecordings, type RecordingsDeleted } from '#lib/api/recordings.ts';
 
 export interface BulkResult {
 	deleted: number;
@@ -14,27 +10,29 @@ export interface BulkResult {
 	failed: number;
 }
 
+/**
+ * Deletes the recordings the person confirmed and no others, in parts. The
+ * server leaves those pending it had no time for, so they are sent again
+ * until none is left or none of them moves.
+ */
 export async function deleteAll(
-	choice: RecordingsChoice,
-	send: (choice: RecordingsChoice) => Promise<RecordingsDeleted> = deleteRecordings
+	ids: string[],
+	send: (choice: { ids: string[] }) => Promise<RecordingsDeleted> = deleteRecordings
 ): Promise<BulkResult> {
-	let next = choice;
-	let matched = -1;
 	let deleted = 0;
-	const failed = new Set<string>();
-	for (;;) {
-		const r = await send(next);
-		if (matched < 0) matched = r.matched;
-		deleted += r.deleted;
-		const before = failed.size;
-		for (const x of r.items) if (x.result === 'failed') failed.add(x.id);
-		// Those that failed match again, behind the others: a round that
-		// deletes nothing and fails with no other one has tried them all
-		if (r.remaining === 0 || (r.deleted === 0 && failed.size === before)) {
-			return { deleted, failed: failed.size, left: Math.max(0, matched - deleted - failed.size) };
+	let failed = 0;
+	for (let i = 0; i < ids.length; i += RECORDINGS_AT_ONCE) {
+		let batch = ids.slice(i, i + RECORDINGS_AT_ONCE);
+		while (batch.length) {
+			const r = await send({ ids: batch });
+			deleted += r.deleted;
+			failed += r.items.filter((x) => x.result === 'failed').length;
+			const pending = r.items.filter((x) => x.result === 'pending').map((x) => x.id);
+			if (pending.length >= batch.length) break;
+			batch = pending;
 		}
-		if ('ids' in next) next = { ids: r.items.filter((x) => x.result === 'pending').map((x) => x.id) };
 	}
+	return { deleted, failed, left: ids.length - deleted - failed };
 }
 
 /** The most audio one ZIP file holds, as the server has it (2 GiB) */
