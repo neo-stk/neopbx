@@ -111,7 +111,10 @@ class RecentListController extends AsyncNotifier<RecentListState> {
   Future<void> setFilter(RecentFilter filter) async {
     final current = state.value;
     if (current == null || current.filter == filter) return;
-    state = AsyncData(current.copyWith(filter: filter));
+    final next = current.copyWith(filter: filter);
+    // The open call goes with its row: Call back is for a call in the list
+    final open = next.filteredItems.any((c) => c.id == next.selectedId);
+    state = AsyncData(open ? next : next.copyWith(clearSelected: true));
     var attempts = 0;
     while (attempts < 2) {
       final now = state.value;
@@ -156,17 +159,20 @@ class RecentListController extends AsyncNotifier<RecentListState> {
       final repo = ref.read(recentRepositoryProvider);
       final targetLimit = previous == null ? pageSize : previous.items.length.clamp(pageSize, 100);
       final page = await repo.listCalls(limit: targetLimit);
+      if (!ref.mounted || !identical(repo, ref.read(recentRepositoryProvider))) return;
+      // Another filter or call chosen meanwhile stays
+      final latest = state.value;
       state = AsyncData(
         RecentListState(
           items: _dedup(page.items),
           total: page.total,
-          filter: previous?.filter ?? RecentFilter.all,
+          filter: latest?.filter ?? RecentFilter.all,
           noExtension: page.noExtension,
-          selectedId: previous?.selectedId,
+          selectedId: latest?.selectedId,
         ),
       );
     } on Object catch (err, stack) {
-      if (previous == null) {
+      if (ref.mounted && state.value == null) {
         state = AsyncError(err, stack);
       }
     }
