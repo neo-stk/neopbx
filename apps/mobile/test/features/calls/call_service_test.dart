@@ -573,6 +573,12 @@ class _FakeApiCaller implements ApiCaller {
   List<Map<String, Object?>> ownDevices = <Map<String, Object?>>[];
   List<Map<String, Object?>> ownCalls = <Map<String, Object?>>[];
 
+  /// Holds the answers with [ownCalls], when set.
+  Completer<void>? ownCallsGate;
+
+  /// How many times [ownCalls] was asked for.
+  int get ownCallReads => requests.where((r) => r.method == 'GET' && r.path == '/api/me/calls').length;
+
   /// How many of the next reads of [ownCalls] find none.
   int missOwnCalls = 0;
 
@@ -700,6 +706,7 @@ class _FakeApiCaller implements ApiCaller {
       return <String, Object?>{'items': ownDevices, 'total': ownDevices.length, 'limit': 50, 'offset': 0};
     }
     if (method == 'GET' && path == '/api/me/calls') {
+      await ownCallsGate?.future;
       if (failOwnCalls > 0 && failOwnCalls-- > 0) throw const ApiException(ApiFailure.network);
       final items = missOwnCalls > 0 && missOwnCalls-- > 0 ? const <Object?>[] : ownCalls;
       return <String, Object?>{'items': items, 'total': items.length, 'limit': 20, 'offset': 0};
@@ -1269,7 +1276,13 @@ void main() {
     late Set<String> refusing;
     late int uaStarts;
     late MobileCallService service;
-    late MobileCallService Function({Duration phoneMissingAfter, Duration phoneRetryAfter, Duration removeLimit}) build;
+    late MobileCallService Function({
+      Duration phoneMissingAfter,
+      Duration phoneRetryAfter,
+      Duration removeLimit,
+      Duration ownCallsAgain,
+    })
+    build;
     // Phone systems with a sign-out that waits for their last call
     late Set<String> signingOut;
     late Duration statisticsEvery;
@@ -1314,6 +1327,7 @@ void main() {
             phoneMissingAfter = const Duration(seconds: 15),
             phoneRetryAfter = const Duration(seconds: 5),
             removeLimit = const Duration(seconds: 10),
+            ownCallsAgain = const Duration(seconds: 10),
           }) => MobileCallService(
             telecom: telecom,
             permissions: permissions,
@@ -1326,6 +1340,7 @@ void main() {
             removeLimit: removeLimit,
             qualityRetryDelay: Duration.zero,
             ringLookAgain: const Duration(milliseconds: 5),
+            ownCallsAgain: ownCallsAgain,
             tickInterval: const Duration(hours: 1),
             wakeRegistrationTimeout: const Duration(seconds: 2),
             idleUnregisterAfter: const Duration(milliseconds: 40),
@@ -4000,6 +4015,106 @@ void main() {
         await rings(listed: false);
         await back(rings: true);
       });
+
+      test('ends at once when the server lists others and not this one', () async {
+        await rings();
+        api.ownCalls = [ownCall(id: 'srv-2', number: '202')];
+        final watch = Stopwatch()..start();
+        await back(rings: false);
+        expect(ring.lastRejectStatus, 480);
+        expect(api.ownCallReads, lessThan(15), reason: '${watch.elapsed}');
+      });
+
+      test('rings on while a server that just started lists no calls', () async {
+        await rings();
+        // The registration's read, a few looks, then the call again
+        api.missOwnCalls = 6;
+        await back(rings: true);
+        expect(api.missOwnCalls, 0);
+      });
+
+      for (final (after, event) in [
+        ('a failed look', () => api.failOwnCalls = 1),
+        ('another connection', () => uas['fernhill']!.onStep?.call(ce.SipStep.socketOpen, 1, null)),
+      ]) {
+        test('an empty list counts anew after $after', () async {
+          await rings();
+          api.ownCalls = [];
+          uas['fernhill']!.onRegistered?.call();
+          // Each time before the list was empty for long enough (75 ms)
+          for (var i = 0; i < 12; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+            event();
+          }
+          expect(ring.hungUp, isFalse);
+          await back(rings: false, again: false);
+        });
+      }
+
+      test('nothing is looked at while the server restarts', () async {
+        await rings();
+        await back(rings: true);
+        uas['fernhill']!.simulateServerRestart();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        final reads = api.ownCallReads;
+        api.ownCalls = [];
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(api.ownCallReads, reads);
+        expect(ring.hungUp, isFalse);
+        uas['fernhill']!.onStep?.call(ce.SipStep.registerAnswer, 1, 200);
+        await back(rings: false, again: false);
+      });
+
+      test('what may be the emergency service calling back rings on', () async {
+        api = _FakeApiCaller()
+          ..deviceId = 'dev-app-1'
+          ..ownCalls = [
+            {...ownCall(id: 'srv-1', number: '201'), 'may_be_callback': true},
+          ];
+        callers['fernhill'] = api;
+        await sync([_system('fernhill')]);
+        ring = uas['fernhill']!.simulateIncoming(number: '201', serverCallId: 'srv-1');
+        await _pumpMicrotasks();
+        uas['fernhill']!.simulateSocketDrop();
+        api.ownCalls = [ownCall(id: 'srv-2', number: '202')];
+        await back(rings: true);
+      });
+
+      test('two registrations in a row look once', () async {
+        await rings();
+        final gate = api.ownCallsGate = Completer<void>();
+        final reads = api.ownCallReads;
+        uas['fernhill']!.onRegistered?.call();
+        await _pumpMicrotasks();
+        uas['fernhill']!.simulateSocketDrop();
+        await _pumpMicrotasks();
+        uas['fernhill']!.onRegistered?.call();
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        // Two reads at the registrations, and one look that waits for its answer
+        expect(api.ownCallReads - reads, 3);
+        gate.complete();
+        await back(rings: true, again: false);
+      });
+    });
+
+    test('calls the server could not list are asked for again, so none stays that ended meanwhile (#3346)', () async {
+      await service.dispose();
+      service = build(ownCallsAgain: const Duration(milliseconds: 5));
+      final api = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..ownCalls = [ownCall(id: 'srv-1', number: '201')];
+      callers['fernhill'] = api;
+      await sync([_system('fernhill')]);
+      api
+        ..ownCalls = []
+        ..failOwnCalls = 3;
+      final reads = api.ownCallReads;
+      service.handleLiveMessage('fernhill', LiveMessage('call.ended', now, const {'type': 'call.ended'}));
+      for (var i = 0; i < 200 && api.ownCallReads < reads + 4; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(api.ownCallReads, reads + 4);
     });
 
     test('a ringing call says which queue or which former extension it came in on (#2881)', () async {

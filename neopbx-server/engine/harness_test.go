@@ -67,6 +67,11 @@ func newHarnessWith(t *testing.T, opts fake.Options, change ...func(*Config)) *h
 		fn(&h.cfg)
 	}
 	h.startEngine()
+	// The first engine is connected from the start, without the event the real
+	// connection sends (ConnectionRestored), to an Asterisk without calls
+	if err := h.eng.Exec(t.Context(), func() { h.eng.adopted = true }); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(h.close)
 	return h
 }

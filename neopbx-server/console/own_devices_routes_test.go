@@ -743,3 +743,49 @@ func (a *fakeVoicemailApp) Enter(c *engine.Call)                            { _ 
 func (a *fakeVoicemailApp) Event(*engine.Call, *engine.Leg, asterisk.Event) {}
 func (a *fakeVoicemailApp) Timer(*engine.Call, string)                      {}
 func (a *fakeVoicemailApp) Leave(*engine.Call)                              {}
+
+// quietLink is an Asterisk that is not there before connected is closed.
+type quietLink struct {
+	controlLink
+	connected chan struct{}
+}
+
+func (l quietLink) Run(ctx context.Context) error {
+	select {
+	case <-l.connected:
+		l.Disconnect()
+		l.Reconnect()
+	case <-ctx.Done():
+	}
+	<-ctx.Done()
+	return nil
+}
+
+// A list without a call says that the call is over, so until the server knows
+// which calls are up it answers 503, not an empty list (#3346).
+func TestOwnCallsAreUnavailableUntilTheServerKnowsThem(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ast := fake.New(intclock.Real(), fake.Options{})
+		link := quietLink{controlLink{ast}, make(chan struct{})}
+		svc, err := pbx.New(pbx.Options{ConfigDir: t.TempDir(), Source: &controlSource{dir: t.TempDir()}, Control: &pbxControl{}, Link: link})
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc.Start(context.Background())
+		t.Cleanup(svc.Stop)
+		s := newServerWith(t, db, nil, func(o *Options) { o.PBX = svc })
+		owner := s.setup()
+		id := owner.do("GET", "/api/me", nil).want(t, 200, "me").data()["id"].(string)
+		owner.do("POST", "/api/extensions", map[string]any{"number": "205", "name": "Olivia Example", "account_id": id}).want(t, 201, "extension")
+
+		if a := owner.do("GET", "/api/me/calls", nil); a.status != 503 || a.code() != "asterisk_unavailable" {
+			t.Fatalf("before Asterisk is there: %d %s", a.status, a.raw)
+		}
+		close(link.connected)
+		waitFor(t, func() bool { return owner.do("GET", "/api/me/calls", nil).status == 200 })
+		svc.Stop()
+		if a := owner.do("GET", "/api/me/calls", nil); a.status != 503 || a.code() != "asterisk_unavailable" {
+			t.Errorf("of a server that stops: %d %s", a.status, a.raw)
+		}
+	})
+}

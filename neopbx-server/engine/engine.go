@@ -349,6 +349,8 @@ type Engine struct {
 	// theirs says that the last connect came after another client had the
 	// application: channels no call knows may be that client's.
 	theirs bool
+	// theirsAt is when that connect was.
+	theirsAt time.Time
 	// silences counts the commands in a row that ran out while the engine looks for
 	// calls to take over (command), nil at any other time.
 	silences *int
@@ -441,6 +443,10 @@ type mediaRef struct {
 
 // ErrStopped is returned by Sync and Calls when the engine does not run.
 var ErrStopped = errors.New("engine: stopped")
+
+// ErrCallsUnknown is returned by OwnCalls while the engine may not know every
+// call that is up ([Engine.callsUnknown]).
+var ErrCallsUnknown = errors.New("engine: the calls that are up are not known yet")
 
 // New returns an engine. It does nothing until Run.
 func New(cfg Config) (*Engine, error) {
@@ -1152,6 +1158,18 @@ func (e *Engine) forgetCall(c *Call) {
 	e.forgetSnoops(c)
 }
 
+// ringsAtMost is how long a phone rings for a call at most: the apps, and the
+// phones' own call screens, end it after two minutes.
+const ringsAtMost = 2 * time.Minute
+
+// callsUnknown says that a call may be up which the engine does not know. After
+// a start until it has taken the calls over from Asterisk, also when Asterisk
+// answers only later or not at all; and after another client had the
+// application, for as long as a call of that one may ring. Loop only.
+func (e *Engine) callsUnknown() bool {
+	return !e.adopted || e.theirs && e.now().Sub(e.theirsAt) < ringsAtMost
+}
+
 // stockAgain is how long the engine waits before it asks Asterisk again for
 // what it could not read after a connect.
 const stockAgain = 5 * time.Second
@@ -1163,6 +1181,9 @@ const stockAgain = 5 * time.Second
 // not another client's: only then it takes calls over and removes orphans.
 func (e *Engine) takeStock(ours bool) {
 	e.theirs = !ours
+	if !ours {
+		e.theirsAt = e.now()
+	}
 	// The questions about what is in doubt went with the last connection
 	about := slices.Collect(maps.Keys(e.doubts))
 	if ours && len(about) > 0 {

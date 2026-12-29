@@ -291,7 +291,10 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   - What the server sends while the app has no network is lost with the old socket. So once the app
     is registered again, it reads the person's own calls while a call rings here. One the server
     listed before and that two reads in a row miss ends here as missed
-    ([#3346](https://github.com/neo-stk/neopbx/issues/3346)).
+    ([#3346](https://github.com/neo-stk/neopbx/issues/3346)). An empty list counts only after 15
+    seconds in which every read was empty, none failed and the socket stayed the same: a server that
+    just started may not know its calls yet. Nothing is read while the server restarts. An emergency
+    call, and one that may be the emergency service calling back, rings until the server ends it.
   - An emergency number that rings while its socket is down says after 5 seconds that it may not
     have gone out and to use another phone if possible, until the socket is back or "not placed"
     replaces it. Emergency notices stay until closed; other notices wait behind them.
