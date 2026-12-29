@@ -3,6 +3,7 @@
 @DefaultAsset('package:sip_core/src/bindings.dart')
 library;
 
+import 'dart:convert';
 import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
@@ -103,7 +104,7 @@ final class SipcoreAudioDevice extends Struct {
   external int isDefault;
 }
 
-/// A zero-terminated string out of a fixed C array.
+/// A zero-terminated UTF-8 string out of a fixed C array, which may end inside a character.
 String cString(Array<Uint8> a, int size) {
   final bytes = <int>[];
   for (var i = 0; i < size; i++) {
@@ -111,7 +112,7 @@ String cString(Array<Uint8> a, int size) {
     if (b == 0) break;
     bytes.add(b);
   }
-  return String.fromCharCodes(bytes);
+  return utf8.decode(bytes, allowMalformed: true);
 }
 
 @Native<Int32 Function(Pointer<SipcoreConfig>)>(symbol: 'sipcore_start')
