@@ -300,11 +300,21 @@ func (s *Service) Previous() string {
 
 // Check asks the source for the newest release of the channel.
 func (s *Service) Check(ctx context.Context) Status {
-	rel, err := s.o.Source.Newest(ctx, s.o.Channel, s.o.Version)
+	channel := s.channel()
+	rel, err := s.o.Source.Newest(ctx, channel, s.o.Version)
 	s.mu.Lock()
-	s.checkedAt, s.available, s.checkErr = s.o.Now().UTC(), rel, err
+	// The answer for a channel the server left in between says nothing
+	if s.o.Channel == channel {
+		s.checkedAt, s.available, s.checkErr = s.o.Now().UTC(), rel, err
+	}
 	s.mu.Unlock()
 	return s.Status()
+}
+
+func (s *Service) channel() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.o.Channel
 }
 
 // Install installs the newest release: on a binary install it downloads,
@@ -358,7 +368,7 @@ func (s *Service) install(ctx context.Context, by string, byRoot bool) (*Release
 			return nil, room.Err()
 		}
 	}
-	rel, err := s.o.Source.Newest(ctx, s.o.Channel, s.o.Version)
+	rel, err := s.o.Source.Newest(ctx, s.channel(), s.o.Version)
 	if err != nil {
 		return nil, err
 	}

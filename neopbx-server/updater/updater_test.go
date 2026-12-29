@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -691,5 +692,25 @@ func TestAnInstallThatRunsOutOfTimePutsTheOldBinaryBack(t *testing.T) {
 	}
 	if r := updater.LastResult(data); r == nil || r.Outcome != updater.OutcomeRolledBack {
 		t.Errorf("the kept result is %+v", r)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// An answer that comes after the channel was changed is of the old one.
+func TestALateAnswerOfTheChannelBeforeIsDropped(t *testing.T) {
+	src := updatertest.New(t)
+	src.Add("1.2.0-rc.1", "", true, updatertest.Script("1.2.0-rc.1", "", 0))
+	source := src.Source()
+	var s *updater.Service
+	source.Client = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		s.SetChannel(updater.ChannelStable)
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	s = updater.New(updater.Options{Source: source, Kind: updater.KindBinary, DataDir: t.TempDir(), Version: "1.0.0", Channel: updater.ChannelPrerelease})
+	if st := s.Check(t.Context()); st.Available != nil {
+		t.Errorf("the stable channel offers %s", st.Available.Version)
 	}
 }
