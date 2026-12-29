@@ -140,18 +140,63 @@ func TestNoLineIsLostWhenAsteriskStandsStillForLong(t *testing.T) {
 	h.overAndClean()
 }
 
-// The second dial of line 1 gets no answer either: the call goes on as ever, line 2 has its turn
-// and line 1 another one after it.
+// The second dial of line 1 gets no answer either, and line 2 refuses the call then: the call does
+// not end, and line 1 is dialled once more.
 func TestALineWhoseSecondDialGetsNoAnswerIsNotLost(t *testing.T) {
 	h, port := noAnswersHarness(t, 1)
 	h.a1.Dial("112")
 	h.advance(serverSilence - time.Second)
 	port.set(func() { port.next = 1 })
-	h.advance(3 * time.Second)
-	wantDials(t, h, "2 2")
-	h.advance(DefaultEmergencyRing + 2*time.Second)
+	h.carrierB.SetNumber("112", refuses)
+	h.advance(5 * time.Second)
 	if wantDials(t, h, "2 2 1"); !h.a1.TalksTo(h.carrierA) {
 		t.Error("a1 does not talk to line 1")
 	}
 	h.overAndClean()
+}
+
+// Line 1 says nothing either at its second dial. Both have their whole ring time in the route's
+// order then, as if Asterisk had answered at once.
+func TestALineKeepsItsTurnWhenItsDialGotNoAnswer(t *testing.T) {
+	h, _ := noAnswersHarness(t, 1)
+	h.carrierA.SetNumber("112", saysNothing)
+	h.a1.Dial("112")
+	h.advance(2*serverSilence + time.Second)
+	wantDials(t, h, "2 1 1")
+	h.advance(DefaultEmergencyRing + time.Second)
+	wantDials(t, h, "2 1 1 2")
+	h.overAndClean()
+}
+
+// Line 1 rings as the last one, and line 2 is back just before the ring time is over: the call
+// takes one more look at it and goes there, and does not end (#3465).
+func TestAnEmergencyCallLooksOnceMoreBeforeItsRingTimeEndsIt(t *testing.T) {
+	for _, back := range []bool{true, false} {
+		h, _, l := checkedHarness(t)
+		onlyLines(h, "1", "2")
+		h.carrierA.SetNumber("112", rings)
+		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: 100 * time.Millisecond})
+		h.a1.Dial("112")
+		h.settle()
+		// The dial as it is once every line had its turn, and line 2 answers no check
+		if err := h.eng.Exec(t.Context(), func() {
+			c := h.eng.calls["c1"]
+			o := c.app.(*OutboundDial)
+			rests := o.d.Trunks[o.next]
+			o.next, o.pass, o.limited = len(o.d.Trunks), 1, false
+			o.resting, o.addressed = []TrunkChoice{rests}, map[string]bool{hopEndpoint(rests): true}
+			c.Cancel(restTimer)
+			c.After("outbound", time.Minute)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if !back {
+			l.away["trk-2"] = true
+		}
+		h.advance(time.Minute + lineCheckFor + 2*time.Second)
+		if rec := h.call("c1"); h.a1.TalksTo(h.carrierB) != back || !back && rec.Outcome != OutcomeNoAnswer {
+			t.Errorf("line 2 back %v: talks to it %v, the record says %q", back, h.a1.TalksTo(h.carrierB), rec.Outcome)
+		}
+		h.overAndClean()
+	}
 }

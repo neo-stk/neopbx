@@ -102,6 +102,7 @@ type OutboundDial struct {
 	addressed, asking map[string]bool
 	restSince         time.Time // when the last of them began to rest
 	looked            bool      // for the last time, before the call ends
+	lookedLast        bool      // the same while the last line rings (endRing)
 	// sooner is the hop whose provider answers a check while the ringing line says
 	// nothing: that line is hung up, and this one dialled at once. soon are those that had
 	// that: once in a call each, since a provider may answer checks and no calls.
@@ -1873,6 +1874,14 @@ func (o *OutboundDial) endRing(c *Call) {
 		// Before the call ends, the lines that rest have their try by address
 		o.until = c.e.now()
 		o.leaveRinging(c)
+		return
+	}
+	if o.emergency && !o.lookedLast && len(o.lineLegs()) > 0 && len(o.resting) > 0 && c.e.cfg.LineAnswers != nil {
+		// Before the call ends, one more look at the lines that rest: one may be back since its
+		// last check. The line rings on meanwhile (isBack)
+		o.lookedLast = true
+		c.After("outbound", lineCheckFor)
+		o.checkResting(c)
 		return
 	}
 	c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
